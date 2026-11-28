@@ -11,7 +11,13 @@ import { adminTokenMatches } from "./admin-token";
 import { AgentMarketplace, AgentMarketplaceError } from "./agent-marketplace";
 import { AgentTemplates } from "./agent-templates";
 import { type FcmRelaySender, sharedFcmSender } from "./android-notification-relay";
-import { AuthOperationError, AuthService, AuthServiceError, readStoreReviewSignIn } from "./auth-service";
+import {
+  AuthOperationError,
+  AuthService,
+  AuthServiceError,
+  isStrictAccountWrite,
+  readStoreReviewSignIn,
+} from "./auth-service";
 import { BillingError, type BillingService } from "./billing-service";
 import { cloudflareAccessAllows } from "./cloudflare-access";
 import { CompanySignInError, CompanySignInService } from "./company-sign-in";
@@ -491,18 +497,10 @@ export function marketplaceErrorResponse(error: unknown): Response {
   return skillErrorResponse(error);
 }
 
-const STRICT_ACCOUNT_PATHS = [/^\/v1\/me\/(?:billing|license|credits)(?:\/|$)/u, /\/checkout(?:\/|$)/u];
-
-function strictSessionRequest(request: Request): boolean {
-  if (request.method === "GET" || request.method === "HEAD") return false;
-  const path = new URL(request.url).pathname;
-  return STRICT_ACCOUNT_PATHS.some((pattern) => pattern.test(path));
-}
-
 export function requestUser(request: Request, reads: SessionReads = "replica") {
   const credential = bearerCredential(request);
   if (!credential) return Effect.succeed(null);
-  const checked = strictSessionRequest(request) ? "strict" : reads;
+  const checked = isStrictAccountWrite(request.method, new URL(request.url).pathname) ? "strict" : reads;
   const service = requestAuthService();
   return isAccessToken(credential)
     ? service.authenticateAccessToken(credential, checked)
