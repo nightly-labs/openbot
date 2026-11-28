@@ -12,6 +12,7 @@ export const messages = {
   "error.auth.chatColorUnavailable": "계정 서비스가 아직 채팅 색상을 지원하지 않아요. 나중에 다시 시도해 주세요.",
   "error.auth.accountChangedDuringRegister": "이 서버를 등록하는 동안 로그인한 계정이 바뀌었어요.",
   "error.auth.hostCredentialUnavailable": "원격 호스트 자격 증명을 사용할 수 없어요. 호스트를 다시 등록해 주세요.",
+  "error.auth.earlierCodeExpired": "이 코드는 만료됐어요. 가장 최근 이메일의 코드를 사용해 주세요.",
   "error.auth.codeNotVerified": "로그인 코드를 확인할 수 없었어요.",
   "error.auth.serviceError": "계정 서비스에서 오류가 발생했어요.",
   "error.auth.serviceUnreachable":

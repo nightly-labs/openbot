@@ -12,6 +12,7 @@ export const messages = {
   "error.auth.chatColorUnavailable": "خدمة الحساب لا تدعم ألوان الدردشة بعد. حاول مرة أخرى لاحقًا.",
   "error.auth.accountChangedDuringRegister": "تغيّر الحساب المسجّل الدخول أثناء تسجيل هذا الخادم.",
   "error.auth.hostCredentialUnavailable": "بيانات اعتماد المضيف البعيد غير متاحة. سجّل المضيف مرة أخرى.",
+  "error.auth.earlierCodeExpired": "انتهت صلاحية هذا الرمز. استخدم الرمز من أحدث بريد إلكتروني.",
   "error.auth.codeNotVerified": "تعذّر التحقق من رمز تسجيل الدخول.",
   "error.auth.serviceError": "أعادت خدمة الحساب خطأً.",
   "error.auth.serviceUnreachable": "تعذّر على OpenBot الوصول إلى خدمة الحساب. تحقّق من اتصالك، ثم أعد المحاولة.",

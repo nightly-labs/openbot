@@ -14,6 +14,7 @@ export const messages = {
   "error.auth.accountChangedDuringRegister": "Bu sunucu kaydedilirken oturum açmış olan hesap değişti.",
   "error.auth.hostCredentialUnavailable":
     "Uzak ana makine kimlik bilgisi kullanılamıyor. Ana makineyi tekrar kaydedin.",
+  "error.auth.earlierCodeExpired": "Bu kodun süresi doldu. En yeni e-postanızdaki kodu kullanın.",
   "error.auth.codeNotVerified": "Giriş kodu doğrulanamadı.",
   "error.auth.serviceError": "Hesap hizmeti bir hata döndürdü.",
   "error.auth.serviceUnreachable":
