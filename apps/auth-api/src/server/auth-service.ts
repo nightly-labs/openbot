@@ -116,6 +116,13 @@ export function readChatColor(body: DynamicRecord): AvatarColor | null | undefin
   return isAvatarColor(body.chatColor) ? body.chatColor : undefined;
 }
 
+const STRICT_ACCOUNT_PATHS = [/^\/v1\/me\/(?:billing|license|credits)(?:\/|$)/u, /\/checkout(?:\/|$)/u];
+
+export function isStrictAccountWrite(method: string, pathname: string): boolean {
+  if (method === "GET" || method === "HEAD") return false;
+  return STRICT_ACCOUNT_PATHS.some((pattern) => pattern.test(pathname));
+}
+
 export function ownAccountReadsFor(request: Request): SessionReads {
   return (request.method === "GET" || request.method === "HEAD") &&
     isAccountBookmark(request.headers.get(ACCOUNT_BOOKMARK_HEADER))
