@@ -716,9 +716,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     canRelease: (runtime) => runtime.config.persistSession && runtime.backgroundTasks === 0,
     snapshot: (runtime) => runtime.config,
     dispose: (runtime) => this.#closeRuntime(runtime),
-    reopen: (threadId, config) => this.#startThread(threadId, config, true),
+    reopen: (threadId, config) => this.#startThread(threadId, config, !this.#unpromptedThreads.has(threadId)),
   });
   readonly #takenPrompts = new Map<string, Set<string>>();
+  readonly #unpromptedThreads = new Set<string>();
   readonly #serverRequests = new PendingServerRequests((request) => this.emit("request", request));
   readonly #modelEffortCapabilities = new Map<string, ClaudeEffortCapability>();
   readonly #modelSdkValues = new Map<string, string>();
@@ -1518,7 +1519,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   #userSetupChanged(runtime: ThreadRuntime): boolean {
     if (runtime.userSetup === (!runtime.config.profileGeneration && this.#userSetup())) return false;
     if (runtime.activeTurn || !runtime.config.persistSession) return false;
-    return runtime.userSetup || runtime.backgroundTasks === 0;
+    return runtime.userSetup || (runtime.backgroundTasks === 0 && !runtime.awaitsResultTurn);
   }
 
   readonly #wakeThread = Effect.fn("ClaudeAgentClient.wakeThread")(function* (
@@ -1526,18 +1527,18 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     threadId: string,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
+    this.#unpromptedThreads.delete(threadId);
     const runtime = this.#threads.get(threadId);
     if (!runtime || !this.#userSetupChanged(runtime)) return;
     queryLogger.info("Restarting a Claude query.", {
       reason: "claude-setup-change",
       count: ++this.#queryRestarts,
     });
-    const resume = runtime.resumedUsage || runtime.promptIds.size > 0;
-    yield* this.#threads.close(runtime).pipe(toProviderClientOperationError);
-    const opened = yield* this.#threads
-      .opening(threadId, () => this.#startThread(threadId, runtime.config, resume))
-      .pipe(toProviderClientOperationError);
-    if (!opened) yield* this.#threads.opened(threadId);
+    if (!runtime.resumedUsage && runtime.promptIds.size === 0) this.#unpromptedThreads.add(threadId);
+    yield* this.#threads.releaseNow(runtime).pipe(toProviderClientOperationError);
+    if (runtime.consume) yield* Fiber.await(runtime.consume);
+    yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
+    this.#unpromptedThreads.delete(threadId);
   });
 
   readonly #startThread = Effect.fn("ClaudeAgentClient.startThread")(function* (

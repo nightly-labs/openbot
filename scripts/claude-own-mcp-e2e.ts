@@ -54,10 +54,11 @@ const claude = (...args: string[]) => {
   assert.equal(run.status, 0, run.stderr || run.stdout);
 };
 
-async function launchedStrict(): Promise<boolean> {
+async function launchedWith(flag: string): Promise<boolean> {
   const deadline = Date.now() + START_DEADLINE_MS;
   while (!existsSync(launchArguments) && Date.now() < deadline) await Bun.sleep(50);
-  return (await readFile(launchArguments, "utf8")).split("\n").includes("--strict-mcp-config");
+  const launched = (await readFile(launchArguments, "utf8")).split("\n");
+  return launched.some((argument) => argument === flag || argument.startsWith(`${flag}=`));
 }
 
 function handedOver(name: string): McpServerSource {
@@ -138,7 +139,7 @@ async function startedServers(
       ],
       `${name}: the in-process servers`,
     );
-    assert.equal(await launchedStrict(), options.strict, `${name}: --strict-mcp-config`);
+    assert.equal(await launchedWith("--strict-mcp-config"), options.strict, `${name}: --strict-mcp-config`);
   } finally {
     await runCauseEffect(client.stop()).catch(() => undefined);
   }
@@ -149,9 +150,16 @@ async function switchChangeInOpenSession(cwd: string): Promise<void> {
   await rm(launchArguments, { force: true });
   await mkdir(started, { recursive: true });
   let userSetup = true;
+  let failNextLaunch = false;
   const client = new ClaudeAgentClient(
     { executable: launcher, version, source: "system" },
-    query,
+    (params) => {
+      if (failNextLaunch) {
+        failNextLaunch = false;
+        throw new Error("One failed launch.");
+      }
+      return query(params);
+    },
     undefined,
     30_000,
     handedOver("handed"),
@@ -184,14 +192,19 @@ async function switchChangeInOpenSession(cwd: string): Promise<void> {
       );
       await completed;
     };
-    const strict = [await launchedStrict()];
+    const resumed: boolean[] = [];
+    const strict = [await launchedWith("--strict-mcp-config")];
     for (const next of [false, true]) {
       userSetup = next;
+      failNextLaunch = true;
+      await assert.rejects(turn(), "The turn reports the failed launch.");
       await rm(launchArguments, { force: true });
       await turn();
-      strict.push(await launchedStrict());
+      strict.push(await launchedWith("--strict-mcp-config"));
+      resumed.push(await launchedWith("--resume"));
     }
     assert.deepEqual(strict, [false, true, false], "An open session follows the switch at its next turn.");
+    assert.deepEqual(resumed, [false, true], "A session with no prompt yet starts again, and a used one resumes.");
     report.cases["switch changed in an open session"] = strict.map(String);
   } finally {
     await runCauseEffect(client.stop()).catch(() => undefined);
