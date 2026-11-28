@@ -33,7 +33,7 @@ interface Report {
   endpoint?: { baseURL: string | null; zenKey: string | null };
   authRequired?: { error: string };
   refusedV2?: { saved: string; notSaved: string; refused401: string | null; refused403: string | null };
-  providerRefused?: { error: string };
+  providerRefused?: { error: string; keyRefused: string };
   inheritedEnvKey?: { envKey: string | null; configKey: string | null };
   ownGoKey?: { error: string };
   sameGoKey?: { error: string };
@@ -277,7 +277,23 @@ try {
     sourceText("error.provider.opencodeProviderRefused", { provider: "anthropic" }),
     "A provider with a stored key reads as a refused request, not a missing sign-in.",
   );
-  report.providerRefused = { error: refused };
+  const keyRefusedSession = await startThread(eighth, { cwd: workspace });
+  const refusedTurns = new DatabaseSync(join(openCodeData, "opencode.db"));
+  try {
+    const error = { type: "provider.auth", message: "Invalid API key", status: 401, response: { body: "{}" } };
+    refusedTurns
+      .prepare("INSERT INTO session_message (id, session_id, type, seq, data) VALUES (?, ?, ?, ?, ?)")
+      .run(`${keyRefusedSession}-1`, keyRefusedSession, "idle", 1, JSON.stringify({ outcome: "failed", error }));
+  } finally {
+    refusedTurns.close();
+  }
+  const { error: keyRefused } = await runTurn(eighth, keyRefusedSession);
+  assert.equal(
+    keyRefused,
+    sourceText("error.provider.opencodeProviderKeyRefused", { provider: "anthropic" }),
+    "A 401 for a provider with a stored key names the refused key, not the network.",
+  );
+  report.providerRefused = { error: refused, keyRefused };
   const otherKeySpawn = (await readJsonl<LogEntry>(log)).filter((entry) => entry.event === "spawn").at(-1);
   const otherProviderKey = [otherKeySpawn?.imageTool ?? null, otherKeySpawn?.videoTool ?? null];
   assert.deepEqual(
