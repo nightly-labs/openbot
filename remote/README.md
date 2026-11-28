@@ -201,25 +201,38 @@ events {
 ```
 
 A machine with 4 vCPUs has only 4 workers, so 8192 connections for each worker hold only about
-16,000 sockets. On such a machine, set `worker_connections 32768` and `worker_rlimit_nofile 65535`.
+32,000 connections, and each WebSocket uses two of them. When the busiest worker
+(`ls /proc/<worker pid>/fd | wc -l`) is near 8192, set `worker_connections 32768` and
+`worker_rlimit_nofile 65535`.
 
-Nginx connects to Signal on `127.0.0.1:8081`. One source address can open only one connection for
-each local port, so the Linux default port range (32768-60999) limits Nginx to about 28,000
-connections to Signal. The configuration spreads these connections over the source addresses
-`127.0.0.2` to `127.0.0.5` (`split_clients` and `proxy_bind`). Linux has all of `127.0.0.0/8` on
-`lo`, so these addresses need no setup. Signal reads the client address from `X-Forwarded-For`
-(`REMOTE_TRUST_PROXY=true`), not from the source address. Also make the port range larger, and
-reserve the ports that the services listen on, in `/etc/sysctl.d/90-openbot-signal.conf`:
+One source address can open only one connection to the same address and port for each local port, so
+the Linux default port range (32768-60999) limits each hop to about 28,000 connections to Signal.
+On a slots home, Nginx connects to Bun directly, and the configuration spreads these connections over
+the source addresses `127.0.0.2` to `127.0.0.5` (`split_clients` and `proxy_bind`). Linux has all of
+`127.0.0.0/8` on `lo`, so these addresses need no setup. Signal reads the client address from
+`X-Forwarded-For` (`REMOTE_TRUST_PROXY=true`), not from the source address. On a single home, the
+Docker proxy opens a second hop from one address to the container, and `proxy_bind` does not change
+that hop. Count both hops with `ss -tanH state established '( dport = :8081 )' | wc -l`.
+
+When a hop is near the limit, make the port range larger in `/etc/sysctl.d/90-openbot-signal.conf`.
+Keep the start above the fixed ports of the machine, and reserve each TCP port that a service on the
+machine listens on in the new range (`ss -ltnH`), also the ports of stopped containers. For example,
+on `signal1`:
 
 ```ini
-net.ipv4.ip_local_port_range = 1024 65535
-net.ipv4.ip_local_reserved_ports = 3478,5349,8080,8081,8091,8443,9642,9643
+net.ipv4.ip_local_port_range = 10000 65535
+net.ipv4.ip_local_reserved_ports = 11211,18123,45432
 ```
 
-Apply it with `sudo sysctl --system`. Before you reload Nginx with this configuration, make sure that
-Signal accepts a connection from another loopback address:
-`curl -fsS --interface 127.0.0.2 http://127.0.0.1:8081/health/live` (use the Signal port of the
-machine).
+Apply only this file with `sudo sysctl -p /etc/sysctl.d/90-openbot-signal.conf`. Do not use
+`sysctl --system`: it applies all files again and can undo settings made at run time. To roll back,
+set `net.ipv4.ip_local_port_range = 32768 60999` and an empty `ip_local_reserved_ports`, then delete
+the file. The coturn relay range (16384-65535) already shares ports with the default range; coturn
+tries another port when one is in use.
+
+Before you reload Nginx with `proxy_bind`, make sure that Signal accepts a connection from another
+loopback address: `curl -fsS --interface 127.0.0.2 http://127.0.0.1:8081/health/live` (use the
+Signal port of the machine).
 
 The configuration in `nginx/signal.openbot.run.conf` uses the certificate from the ACME volume. Install
 `openbot-remote-nginx-reload.path` and `openbot-remote-nginx-reload.service` into `/etc/systemd/system/` as
