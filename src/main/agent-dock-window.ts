@@ -66,7 +66,7 @@ interface DockWindow {
   reportedExtent?: AgentDockExtent | null;
   interactive?: boolean;
   keyboard?: boolean;
-  inputShapeTimer?: ReturnType<typeof setTimeout>;
+  inputShapeTimer?: ReturnType<typeof setTimeout> | undefined;
 }
 
 export class AgentDockWindowController {
