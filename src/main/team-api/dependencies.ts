@@ -222,11 +222,16 @@ export type TeamApiMcpServers = Pick<
   "listMcpServers" | "saveMcpServer" | "removeMcpServer" | "setMcpServerEnabled" | "testMcpServer"
 >;
 
-export type TeamApiMcpServerOwners = Pick<McpServerOwnersStore, "addedBy" | "add" | "remove"> & {
+export type TeamApiMcpServerOwners = Pick<McpServerOwnersStore, "addedBy" | "add" | "remove" | "entries"> & {
   level?(mcpServerId: string, memberId: string): McpAccessLevel;
 };
 
 export type TeamApiMcpAccess = McpAccessControl;
+
+export interface TeamApiMcpNewServerScope {
+  managedAgentIds(memberId: string): string[];
+  limit(mcpServerId: string, agents: readonly string[]): Effect.Effect<void, PreferenceFileFailure>;
+}
 
 export type TeamApiMcpSignIns = Pick<
   McpHostSignIns,
