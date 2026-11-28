@@ -14471,13 +14471,7 @@ try {
           ["hit-chat", "hit-pi"],
         ) &&
         list(field(released.body, "results")).every((result) => field(result, "taskId") === undefined) &&
-        isDeepStrictEqual(callsOf("searchConversationMessages").at(-1), [
-          "report",
-          undefined,
-          undefined,
-          50,
-          undefined,
-        ]),
+        isDeepStrictEqual(callsOf("searchConversationMessages").at(-1), ["report", undefined, undefined, 50, false]),
       [summary(released), callsOf("searchConversationMessages").at(-1)],
     );
   }
