@@ -164,6 +164,16 @@
       "name": "WATCH_TICKET_RATE_LIMITER",
       "namespace_id": "2026112501",
       "simple": { "limit": 30, "period": 60 }
+    },
+    {
+      "name": "NEAR_RELAY_RATE_LIMITER",
+      "namespace_id": "2026112821",
+      "simple": { "limit": 120, "period": 60 }
+    },
+    {
+      "name": "NEAR_CREATE_RATE_LIMITER",
+      "namespace_id": "2026112822",
+      "simple": { "limit": 20, "period": 60 }
     }
   ],
   "env": {
@@ -267,6 +277,16 @@
           "name": "WATCH_TICKET_RATE_LIMITER",
           "namespace_id": "2026112502",
           "simple": { "limit": 30, "period": 60 }
+        },
+        {
+          "name": "NEAR_RELAY_RATE_LIMITER",
+          "namespace_id": "2026112841",
+          "simple": { "limit": 120, "period": 60 }
+        },
+        {
+          "name": "NEAR_CREATE_RATE_LIMITER",
+          "namespace_id": "2026112842",
+          "simple": { "limit": 20, "period": 60 }
         }
       ]
     },
@@ -383,6 +403,16 @@
           "name": "WATCH_TICKET_RATE_LIMITER",
           "namespace_id": "2026112503",
           "simple": { "limit": 30, "period": 60 }
+        },
+        {
+          "name": "NEAR_RELAY_RATE_LIMITER",
+          "namespace_id": "2026112861",
+          "simple": { "limit": 120, "period": 60 }
+        },
+        {
+          "name": "NEAR_CREATE_RATE_LIMITER",
+          "namespace_id": "2026112862",
+          "simple": { "limit": 20, "period": 60 }
         }
       ]
     }

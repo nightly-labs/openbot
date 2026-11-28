@@ -84,7 +84,9 @@ adding a module or moving ownership between workspaces.
   the active upstream, work in that repository and deploy its Worker as its README says.
   Exception: the crypto wallet sends its NEAR Intents Agent API calls through the account service
   (`/v1/near/*`), which adds the partner key (`NEAR_INTENTS_PARTNER_KEY`, a secret). It passes them
-  through in transit only, and keeps only the wallet ID, its owner and its creation time in D1.
+  through in transit only, and keeps only the wallet ID, its owner and its creation time in D1. It
+  also keeps the request ID of each wallet action with its owner and time for 30 days, and a
+  reservation for each wallet that is being made for 5 minutes.
 - The user's SQLite database is the source of truth, not a remote cache.
 - Agents keep their workspace, thread, and identity across provider switches and restarts.
   Do not reset an agent to simplify state.
