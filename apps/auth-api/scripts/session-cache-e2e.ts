@@ -25,6 +25,8 @@ const RATE_LIMITERS = [
   "LIVE_ACTIVITY_RATE_LIMITER",
   "FEEDBACK_RATE_LIMITER",
   "WATCH_TICKET_RATE_LIMITER",
+  "NEAR_RELAY_RATE_LIMITER",
+  "NEAR_CREATE_RATE_LIMITER",
 ];
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
