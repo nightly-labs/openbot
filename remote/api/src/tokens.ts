@@ -62,6 +62,8 @@ const RESUME_AUDIENCE = "openbot-remote-resume";
 const RESUME_TTL_SECONDS = 10 * 60;
 const MAXIMUM_STALE_RESUME_SECONDS = 24 * 60 * 60;
 const MAXIMUM_TRUSTED_RESUME_TOKENS = 100_000;
+const TRUSTED_RESUME_PRUNE_SECONDS = 10;
+const FULL_TRUSTED_RESUME_PRUNE_SECONDS = 1;
 const jwksSchema = z.object({ keys: z.array(z.object({ kty: z.string() }).loose()).min(1) });
 const remoteTicketClaimsSchema = z.object({
   aud: z.literal(REMOTE_TICKET_AUDIENCE),
@@ -202,6 +204,8 @@ export class RemoteTokenService {
     { expiresAt: number; hostId: string; sessionId: string; authEpoch: number }
   >();
   #trusted: ((entry: TrustedResumeTokenEntry) => void) | null = null;
+  #trustedResumeTokensPrunedAt = Number.NEGATIVE_INFINITY;
+  #trustedResumeTokenOrder: MapIterator<string> | null = null;
 
   constructor(
     config: Pick<
@@ -423,7 +427,7 @@ export class RemoteTokenService {
 
   readonly verifyResumeToken = Effect.fn("RemoteTokens.verifyResumeToken")((token: string, now = new Date()) =>
     Effect.gen({ self: this }, function* () {
-      this.#pruneTrustedResumeTokens(Math.floor(now.getTime() / 1_000));
+      this.#pruneTrustedResumeTokensOnSchedule(Math.floor(now.getTime() / 1_000));
       const current = yield* Effect.gen({ self: this }, function* () {
         const { payload } = yield* tokenCall(() =>
           jwtVerify(token, this.#sessionSecret, {
@@ -531,13 +535,24 @@ export class RemoteTokenService {
   }
 
   #storeTrustedResumeToken(jti: string, token: TrustedResumeTokenEntry[1]): void {
-    this.#pruneTrustedResumeTokens();
+    this.#pruneTrustedResumeTokensOnSchedule(Math.floor(Date.now() / 1_000));
+    this.#setTrustedResumeToken(jti, token);
+  }
+
+  #setTrustedResumeToken(jti: string, token: TrustedResumeTokenEntry[1]): void {
     while (this.#trustedResumeTokens.size >= MAXIMUM_TRUSTED_RESUME_TOKENS) {
-      const oldest = this.#trustedResumeTokens.keys().next().value;
+      const oldest = this.#oldestTrustedResumeToken();
       if (!oldest) break;
       this.#trustedResumeTokens.delete(oldest);
     }
     this.#trustedResumeTokens.set(jti, token);
+  }
+
+  #oldestTrustedResumeToken(): string | undefined {
+    const next = this.#trustedResumeTokenOrder?.next();
+    if (next && !next.done) return next.value;
+    this.#trustedResumeTokenOrder = this.#trustedResumeTokens.keys();
+    return this.#trustedResumeTokenOrder.next().value;
   }
 
   exportTrustedResumeTokens(): TrustedResumeTokenEntry[] {
@@ -550,10 +565,11 @@ export class RemoteTokenService {
     refused: (entry: TrustedResumeTokenEntry[1]) => boolean,
   ): number {
     const nowSeconds = Math.floor(Date.now() / 1_000);
+    this.#pruneTrustedResumeTokensOnSchedule(nowSeconds);
     let imported = 0;
     for (const [jti, token] of entries) {
       if (token.expiresAt <= nowSeconds || refused(token) || this.#trustedResumeTokens.has(jti)) continue;
-      this.#storeTrustedResumeToken(jti, { ...token });
+      this.#setTrustedResumeToken(jti, { ...token });
       imported += 1;
     }
     return imported;
@@ -567,7 +583,18 @@ export class RemoteTokenService {
     this.#trusted = listener;
   }
 
+  #pruneTrustedResumeTokensOnSchedule(nowSeconds: number): void {
+    const interval =
+      this.#trustedResumeTokens.size >= MAXIMUM_TRUSTED_RESUME_TOKENS
+        ? FULL_TRUSTED_RESUME_PRUNE_SECONDS
+        : TRUSTED_RESUME_PRUNE_SECONDS;
+    if (nowSeconds >= this.#trustedResumeTokensPrunedAt && nowSeconds - this.#trustedResumeTokensPrunedAt < interval)
+      return;
+    this.#pruneTrustedResumeTokens(nowSeconds);
+  }
+
   #pruneTrustedResumeTokens(nowSeconds = Math.floor(Date.now() / 1_000)): void {
+    this.#trustedResumeTokensPrunedAt = nowSeconds;
     for (const [jti, token] of this.#trustedResumeTokens) {
       if (token.expiresAt <= nowSeconds) this.#trustedResumeTokens.delete(jti);
     }

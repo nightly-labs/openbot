@@ -200,6 +200,27 @@ events {
 }
 ```
 
+A machine with 4 vCPUs has only 4 workers, so 8192 connections for each worker hold only about
+16,000 sockets. On such a machine, set `worker_connections 32768` and `worker_rlimit_nofile 65535`.
+
+Nginx connects to Signal on `127.0.0.1:8081`. One source address can open only one connection for
+each local port, so the Linux default port range (32768-60999) limits Nginx to about 28,000
+connections to Signal. The configuration spreads these connections over the source addresses
+`127.0.0.2` to `127.0.0.5` (`split_clients` and `proxy_bind`). Linux has all of `127.0.0.0/8` on
+`lo`, so these addresses need no setup. Signal reads the client address from `X-Forwarded-For`
+(`REMOTE_TRUST_PROXY=true`), not from the source address. Also make the port range larger, and
+reserve the ports that the services listen on, in `/etc/sysctl.d/90-openbot-signal.conf`:
+
+```ini
+net.ipv4.ip_local_port_range = 1024 65535
+net.ipv4.ip_local_reserved_ports = 3478,5349,8080,8081,8091,8443,9642,9643
+```
+
+Apply it with `sudo sysctl --system`. Before you reload Nginx with this configuration, make sure that
+Signal accepts a connection from another loopback address:
+`curl -fsS --interface 127.0.0.2 http://127.0.0.1:8081/health/live` (use the Signal port of the
+machine).
+
 The configuration in `nginx/signal.openbot.run.conf` uses the certificate from the ACME volume. Install
 `openbot-remote-nginx-reload.path` and `openbot-remote-nginx-reload.service` into `/etc/systemd/system/` as
 well. The unit reloads Nginx after the certificate is renewed:
