@@ -406,7 +406,7 @@ export class D1AuthRepository implements AuthRepository {
       };
       const namedMatch = constantTimeEqual(challenge.code_hash, input.codeHash);
       const earlierMatch = namedMatch ? null : yield* this.#earlierChallengeWithCode(scope, input.codeHash, input.now);
-      if (earlierMatch?.expired) return { status: "expired" };
+      if (earlierMatch?.expired) return { status: "earlier_code_expired" };
       const matchedIdHash = namedMatch ? input.idHash : (earlierMatch?.idHash ?? null);
       if (matchedIdHash === null) {
         const result = yield* storeCall(() =>

@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect, Exit } from "effect";
 import { getPlatformProxy } from "wrangler";
 import { AuthService } from "../src/server/auth-service";
@@ -92,13 +93,16 @@ async function start(
   return { challengeId: started.challengeId, code: delivered.code, expiresAt: started.expiresAt };
 }
 
+let lastMessage = "";
 async function verify(challengeId: string, code: string): Promise<string> {
+  lastMessage = "";
   const exit = await Effect.runPromiseExit(
     service.verifyEmailCode({ challengeId, code, sourceIp: nextIp(), surface: "web" }),
   );
   if (Exit.isSuccess(exit)) return "verified";
   const failure = exit.cause.reasons.find((reason) => reason._tag === "Fail");
   const error = failure && "error" in failure ? failure.error : null;
+  if (error && typeof error === "object" && "message" in error) lastMessage = String(error.message);
   return error && typeof error === "object" && "code" in error ? String(error.code) : "failed";
 }
 
@@ -141,9 +145,11 @@ try {
   clock += 30 * MINUTE;
   const newer = await start(old);
   clock += 31 * MINUTE;
+  const expiredEarlier = await verify(newer.challengeId, oldest.code);
   check(
-    "code of an expired earlier request says expired, not incorrect",
-    (await verify(newer.challengeId, oldest.code)) === "sign_in_code_expired",
+    "code of an expired earlier request says that it expired and keeps the newest request usable",
+    expiredEarlier === "invalid_sign_in_code" && lastMessage === sourceText("error.auth.earlierCodeExpired"),
+    { code: expiredEarlier, message: lastMessage },
   );
   check("newest code still works after that", (await verify(newer.challengeId, newer.code)) === "verified");
 

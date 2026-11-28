@@ -13,6 +13,7 @@ export const messages = {
   "error.auth.chatColorUnavailable": "Usługa kont nie obsługuje jeszcze kolorów czatu. Spróbuj ponownie później.",
   "error.auth.accountChangedDuringRegister": "Zalogowane konto zmieniło się podczas rejestrowania tego serwera.",
   "error.auth.hostCredentialUnavailable": "Poświadczenie zdalnego hosta jest niedostępne. Zarejestruj hosta ponownie.",
+  "error.auth.earlierCodeExpired": "Ten kod wygasł. Użyj kodu z najnowszej wiadomości e-mail.",
   "error.auth.codeNotVerified": "Nie udało się zweryfikować kodu logowania.",
   "error.auth.serviceError": "Usługa kont zwróciła błąd.",
   "error.auth.serviceUnreachable":

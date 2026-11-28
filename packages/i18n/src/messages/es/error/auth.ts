@@ -15,6 +15,7 @@ export const messages = {
     "La cuenta con sesión iniciada cambió mientras se registraba este servidor.",
   "error.auth.hostCredentialUnavailable":
     "La credencial del host remoto no está disponible. Registra el host de nuevo.",
+  "error.auth.earlierCodeExpired": "Este código caducó. Usa el código de tu correo más reciente.",
   "error.auth.codeNotVerified": "No se pudo verificar el código de inicio de sesión.",
   "error.auth.serviceError": "El servicio de cuentas devolvió un error.",
   "error.auth.serviceUnreachable":

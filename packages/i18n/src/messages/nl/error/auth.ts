@@ -15,6 +15,7 @@ export const messages = {
     "Het ingelogde account is gewijzigd terwijl deze server werd geregistreerd.",
   "error.auth.hostCredentialUnavailable":
     "De inloggegevens van de externe host zijn niet beschikbaar. Registreer de host opnieuw.",
+  "error.auth.earlierCodeExpired": "Deze code is verlopen. Gebruik de code uit je nieuwste e-mail.",
   "error.auth.codeNotVerified": "De inlogcode kon niet worden geverifieerd.",
   "error.auth.serviceError": "De accountservice gaf een fout.",
   "error.auth.serviceUnreachable":

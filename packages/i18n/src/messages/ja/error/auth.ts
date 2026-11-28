@@ -14,6 +14,7 @@ export const messages = {
     "アカウントサービスはまだチャットの色に対応していません。後でもう一度お試しください。",
   "error.auth.accountChangedDuringRegister": "このサーバーの登録中に、サインイン中のアカウントが変わりました。",
   "error.auth.hostCredentialUnavailable": "リモートホストの認証情報を利用できません。ホストを再登録してください。",
+  "error.auth.earlierCodeExpired": "このコードは有効期限が切れています。最新のメールのコードを使用してください。",
   "error.auth.codeNotVerified": "サインインコードを確認できませんでした。",
   "error.auth.serviceError": "アカウントサービスがエラーを返しました。",
   "error.auth.serviceUnreachable":
