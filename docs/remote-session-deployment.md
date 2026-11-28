@@ -187,7 +187,8 @@ second TURN relay (see [TURN relays](../remote/README.md#turn-relays)).
 - The firewall (ufw) allows 443/tcp, 3478/tcp, 3478/udp, 5349/tcp and the coturn relay range UDP
   16384-65535, as on production (see [coturn configuration update](#coturn-configuration-update)).
 - Nginx has `worker_rlimit_nofile 65535`, `worker_connections 8192` and `reuseport`, as on production
-  ([production requirements](../remote/README.md#production-requirements)). With the Nginx default of
+  ([production requirements](../remote/README.md#production-requirements)). Also apply the
+  port settings of `/etc/sysctl.d/90-openbot-signal.conf` from there. With the Nginx default of
   768 connections, this machine holds only about 12,000 Signal sockets, less than both machines have
   together.
 - Tags before `ACME_EXTRA_DOMAINS` lack it in `remote/acme/renew.sh` and `remote/compose.yaml`. For
