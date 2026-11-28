@@ -1205,16 +1205,20 @@ export class HostedServerService {
         );
       }
       if (restored !== undefined) return yield* this.#reportRestored(hostId, restored);
-      const row = yield* hostedCall(() =>
-        dependencies.database
-          .prepare(
-            `SELECT ${ROW_COLUMNS}, claim_token_hash FROM hosted_servers
+      const claimedServer = (database: D1Database) =>
+        hostedCall(() =>
+          database
+            .prepare(
+              `SELECT ${ROW_COLUMNS}, claim_token_hash FROM hosted_servers
          WHERE operator_host = ? AND desired_state = 'running' AND claim_expires_at > ?
            AND (${POOL_FIRST_START_SQL} OR ${POOL_RESTORE_SQL})`,
-          )
-          .bind(hostId, now)
-          .first<HostedServerRow & { claim_token_hash: string | null }>(),
-      );
+            )
+            .bind(hostId, now)
+            .first<HostedServerRow & { claim_token_hash: string | null }>(),
+        );
+      const replicaClaim = yield* claimedServer(replicaD1(dependencies.database));
+      if (!replicaClaim?.claim_token_hash) return { state: "waiting" };
+      const row = yield* claimedServer(primaryD1(dependencies.database));
       const secret = yield* this.#claimKey();
       if (!row?.claim_token_hash || !secret) return { state: "waiting" };
       const claim = yield* hostedPoolClaim(secret, row.server_id, hostId).pipe(Effect.mapError(hostedFailure));

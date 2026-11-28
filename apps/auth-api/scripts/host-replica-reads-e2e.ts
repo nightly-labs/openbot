@@ -55,6 +55,7 @@ async function migratedDatabase() {
 
 type Target = "primary" | "replica";
 const counts = new Map<string, Record<Target, number>>();
+const primarySelects = new Map<string, number>();
 let requestType = "setup";
 
 function countingD1(database: DatabaseSync, target: Target) {
@@ -64,6 +65,8 @@ function countingD1(database: DatabaseSync, target: Target) {
       const entry = counts.get(requestType) ?? { primary: 0, replica: 0 };
       entry[target] += 1;
       counts.set(requestType, entry);
+      if (target === "primary" && /^\s*SELECT\b/i.test(query))
+        primarySelects.set(requestType, (primarySelects.get(requestType) ?? 0) + 1);
       return source.prepare(query);
     },
     batch: source.batch.bind(source),
@@ -377,6 +380,11 @@ check(
   queriesPer100["host list of an account with no server, with no client bookmark"],
 );
 check(
+  "a waiting pool machine reads its claim only on the replica",
+  (primarySelects.get("pool assignment poll") ?? 0) === 0,
+  { primarySelects: primarySelects.get("pool assignment poll") ?? 0, queries: queriesPer100["pool assignment poll"] },
+);
+check(
   `each measured request type answers all ${REQUESTS} requests`,
   Object.values(measured).every((answered) => answered === REQUESTS),
   measured,
@@ -502,6 +510,24 @@ async function scenario() {
     !(await accepted(hosted.poolAssignment("leaseweb:200", POOL_TOKEN_WRONG))),
   );
   catchUp();
+  replica
+    .prepare(
+      `INSERT INTO hosted_servers(server_id, owner_user_id, name, operator_host, size, plan, billing_interval, currency,
+         desired_state, observed_state, last_wake_reason, claim_token_hash, claim_expires_at, idempotency_key,
+         created_at, updated_at)
+       VALUES ('hosted-stale-claim', 'member', 'Stale claim', 'leaseweb:200', 'small', 'starter', 'month', 'eur',
+         'running', 'starting', 'create', 'stale-claim-hash', ?, 'stale-claim-key', 1, 1)`,
+    )
+    .run(clock.now + 600_000);
+  requestType = "pool poll with a claim that only the replica shows";
+  const staleClaim = await value(hosted.poolAssignment("leaseweb:200", POOL_TOKEN_200));
+  requestType = "setup";
+  check(
+    "a claim that only the replica shows is read again on the primary and the machine waits",
+    staleClaim?.state === "waiting" && primarySelects.get("pool poll with a claim that only the replica shows") === 1,
+    { state: staleClaim?.state, queries: counts.get("pool poll with a claim that only the replica shows") },
+  );
+  replica.prepare("DELETE FROM hosted_servers WHERE server_id = 'hosted-stale-claim'").run();
 }
 
 try {
