@@ -311,6 +311,8 @@ export const messages = {
   "provider.settings.claudeUserSetupDescription":
     "Los agentes cargan tu CLAUDE.md, skills, agentes, hooks y plugins de ~/.claude. También pueden usar tus conectores de claude.ai y las herramientas de tus plugins sin preguntar antes. Desactivado, cada turno envía un prompt más corto. Los archivos del espacio de trabajo se siguen cargando.",
   "provider.settings.claudeUserSetupServerDescription":
+    "Los agentes cargan CLAUDE.md, skills, agentes, hooks y plugins desde ~/.claude en el servidor. Desactivado, cada turno envía un prompt más corto. Los archivos del espacio de trabajo se siguen cargando.",
+  "provider.settings.claudeUserSetupServerConnectorsDescription":
     "Los agentes cargan CLAUDE.md, skills, agentes, hooks y plugins desde ~/.claude en el servidor. También pueden usar los conectores de claude.ai y las herramientas de plugins del servidor sin preguntar antes. Desactivado, cada turno envía un prompt más corto. Los archivos del espacio de trabajo se siguen cargando.",
   "provider.settings.claudeUserSetupLoadFailed": "No se pudo cargar el ajuste de Claude Code.",
   "provider.settings.context": "Contexto",

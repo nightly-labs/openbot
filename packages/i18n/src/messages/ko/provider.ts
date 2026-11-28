@@ -339,6 +339,8 @@ export const messages = {
   "provider.settings.claudeUserSetupDescription":
     "에이전트가 ~/.claude에서 CLAUDE.md, 스킬, 에이전트, 훅, 플러그인을 불러옵니다. claude.ai 커넥터와 플러그인 도구도 먼저 묻지 않고 사용할 수 있습니다. 끄면 각 턴에서 더 짧은 프롬프트를 보냅니다. 작업 공간 파일은 계속 불러옵니다.",
   "provider.settings.claudeUserSetupServerDescription":
+    "에이전트가 서버의 ~/.claude에서 CLAUDE.md, 스킬, 에이전트, 훅, 플러그인을 불러와요. 끄면 각 턴에서 더 짧은 프롬프트를 보내요. 워크스페이스 파일은 계속 불러와요.",
+  "provider.settings.claudeUserSetupServerConnectorsDescription":
     "에이전트가 서버의 ~/.claude에서 CLAUDE.md, 스킬, 에이전트, 훅, 플러그인을 불러와요. 서버의 claude.ai 커넥터와 플러그인 도구도 먼저 묻지 않고 사용할 수 있어요. 끄면 각 턴에서 더 짧은 프롬프트를 보내요. 워크스페이스 파일은 계속 불러와요.",
   "provider.settings.claudeUserSetupLoadFailed": "Claude Code 설정을 불러오지 못했습니다.",
   "provider.settings.context": "컨텍스트",

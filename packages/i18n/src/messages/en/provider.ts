@@ -359,6 +359,8 @@ export const messages = defineMessages("provider", {
   "provider.settings.claudeUserSetupDescription":
     "Agents load your CLAUDE.md, skills, agents, hooks and plugins from ~/.claude. They can also use your claude.ai connectors and plugin tools, without asking first. Off, each turn sends a shorter prompt. Workspace files still load.",
   "provider.settings.claudeUserSetupServerDescription":
+    "Agents load the CLAUDE.md, skills, agents, hooks and plugins from ~/.claude on the server. Off, each turn sends a shorter prompt. Workspace files still load.",
+  "provider.settings.claudeUserSetupServerConnectorsDescription":
     "Agents load the CLAUDE.md, skills, agents, hooks and plugins from ~/.claude on the server. They can also use the server's claude.ai connectors and plugin tools, without asking first. Off, each turn sends a shorter prompt. Workspace files still load.",
   "provider.settings.claudeUserSetupLoadFailed": "Could not load the Claude Code setting.",
   "provider.settings.context": "Context",

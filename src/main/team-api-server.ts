@@ -87,7 +87,10 @@ import { CHANNEL_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/cha
 import { CHAT_COLORS_CAPABILITY } from "@openbot/contracts/team-protocol/chat-colors-v1";
 import { CLAUDE_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { CLAUDE_COMPACT_WINDOW_CAPABILITY } from "@openbot/contracts/team-protocol/claude-compact-window-v1";
-import { CLAUDE_USER_SETUP_CAPABILITY } from "@openbot/contracts/team-protocol/claude-user-setup-v1";
+import {
+  CLAUDE_SETUP_CONNECTORS_CAPABILITY,
+  CLAUDE_USER_SETUP_CAPABILITY,
+} from "@openbot/contracts/team-protocol/claude-user-setup-v1";
 import {
   CLIENT_BROWSER_CAPABILITY,
   type ClientBrowserCommandEvent,
@@ -3258,7 +3261,8 @@ export class TeamApiServer {
         if (capability === REMOTE_CHAT_CONTENT_CAPABILITY) return this.#options.admin?.remoteChatContent !== undefined;
         if (capability === PROMPT_CACHE_TTL_CAPABILITY || capability === PROMPT_CACHE_TTL_PI_CAPABILITY)
           return this.#options.admin?.promptCacheTtl !== undefined;
-        if (capability === CLAUDE_USER_SETUP_CAPABILITY) return this.#options.admin?.claudeUserSetup !== undefined;
+        if (capability === CLAUDE_USER_SETUP_CAPABILITY || capability === CLAUDE_SETUP_CONNECTORS_CAPABILITY)
+          return this.#options.admin?.claudeUserSetup !== undefined;
         if (capability === CLAUDE_COMPACT_WINDOW_CAPABILITY)
           return this.#options.admin?.claudeCompactWindow !== undefined;
         if (capability === CACHE_EXPIRY_COMPACTION_CAPABILITY)

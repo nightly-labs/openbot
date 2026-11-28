@@ -85,7 +85,9 @@ the denial would block both and Claude uses OpenBot's server. The in-process ser
 name is denied, so a project server named `openbot` cannot replace one. When a file cannot be read, or
 a name is empty or has outer spaces (Claude does not match it), the session keeps `strictMcpConfig`.
 OpenBot does not hold the keys of these servers, so it logs no failure text of a server that it did
-not hand over. `bun run test:claude-own-mcp` checks this against the real CLI. The panel masks header and
+not hand over. An open session restarts with
+the new value at its next turn: when the switch goes off also with background work, else after it.
+`bun run test:claude-own-mcp` checks this against the real CLI. The panel masks header and
 environment values, `src/backend/mcp-redaction.ts` removes them from logs, and OAuth tokens are in
 `safeStorage`.
 

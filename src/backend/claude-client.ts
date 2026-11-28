@@ -442,6 +442,7 @@ interface ThreadRuntime {
   nextTurnId: string | null;
   unreadSteers: Map<string, { deliveryId: string; turnId: string }>;
   streamMessage: { id: string | null; thinkingBlocks: Map<number, string> };
+  userSetup: boolean;
   mcpServerNames: ReadonlySet<string>;
   mcpConfigFile: string | null;
   settingsFile: string | null;
@@ -933,7 +934,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     threadId: string,
     lost: LostBackgroundWork,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
-    yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
+    yield* this.#wakeThread(threadId);
     const runtime = this.#threads.get(threadId);
     if (!runtime || runtime.activeTurn) return;
     runtime.endedTaskTurns = [...runtime.endedTaskTurns, ...lost.origins];
@@ -1514,6 +1515,31 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     }
   });
 
+  #userSetupChanged(runtime: ThreadRuntime): boolean {
+    if (runtime.userSetup === (!runtime.config.profileGeneration && this.#userSetup())) return false;
+    if (runtime.activeTurn || !runtime.config.persistSession) return false;
+    return runtime.userSetup || runtime.backgroundTasks === 0;
+  }
+
+  readonly #wakeThread = Effect.fn("ClaudeAgentClient.wakeThread")(function* (
+    this: ClaudeAgentClient,
+    threadId: string,
+  ): Effect.fn.Return<void, ProviderClientOperationError> {
+    yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
+    const runtime = this.#threads.get(threadId);
+    if (!runtime || !this.#userSetupChanged(runtime)) return;
+    queryLogger.info("Restarting a Claude query.", {
+      reason: "claude-setup-change",
+      count: ++this.#queryRestarts,
+    });
+    const resume = runtime.resumedUsage || runtime.promptIds.size > 0;
+    yield* this.#threads.close(runtime).pipe(toProviderClientOperationError);
+    const opened = yield* this.#threads
+      .opening(threadId, () => this.#startThread(threadId, runtime.config, resume))
+      .pipe(toProviderClientOperationError);
+    if (!opened) yield* this.#threads.opened(threadId);
+  });
+
   readonly #startThread = Effect.fn("ClaudeAgentClient.startThread")(function* (
     this: ClaudeAgentClient,
     threadId: string,
@@ -1800,6 +1826,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       nextTurnId: null,
       unreadSteers: new Map(),
       streamMessage: { id: null, thinkingBlocks: new Map<number, string>() },
+      userSetup,
       mcpServerNames: new Set(Object.keys({ ...handoff?.servers, ...openBotServers })),
       mcpConfigFile,
       settingsFile,
@@ -1844,7 +1871,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     params: unknown,
   ): Effect.fn.Return<TurnResponse, ProviderClientOperationError> {
     this.#lostWork.delete(threadId);
-    yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
+    yield* this.#wakeThread(threadId);
     const runtime = yield* providerSync(() => this.#requireThread(threadId));
     if (runtime.activeTurn) return yield* providerFailure(this.#turnActiveError(runtime.activeTurn));
     runtime.contextRequest += 1;
@@ -1908,7 +1935,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this: ClaudeAgentClient,
     threadId: string,
   ): Effect.fn.Return<TurnResponse, ProviderClientOperationError> {
-    yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
+    yield* this.#wakeThread(threadId);
     const runtime = yield* providerSync(() => this.#requireThread(threadId));
     if (runtime.activeTurn) return yield* providerFailure(this.#turnActiveError(runtime.activeTurn));
     runtime.contextRequest += 1;

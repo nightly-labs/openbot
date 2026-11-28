@@ -330,6 +330,8 @@ export const messages = {
   "provider.settings.claudeUserSetupDescription":
     "Agenci wczytują Twój CLAUDE.md, umiejętności, agentów, hooki i wtyczki z ~/.claude. Mogą też używać Twoich łączników claude.ai i narzędzi wtyczek bez pytania o zgodę. Po wyłączeniu każda tura wysyła krótszy prompt. Pliki obszaru roboczego nadal się wczytują.",
   "provider.settings.claudeUserSetupServerDescription":
+    "Agenci wczytują CLAUDE.md, umiejętności, agentów, hooki i wtyczki z ~/.claude na serwerze. Po wyłączeniu każda tura wysyła krótszy prompt. Pliki obszaru roboczego nadal się wczytują.",
+  "provider.settings.claudeUserSetupServerConnectorsDescription":
     "Agenci wczytują CLAUDE.md, umiejętności, agentów, hooki i wtyczki z ~/.claude na serwerze. Mogą też używać łączników claude.ai i narzędzi wtyczek serwera bez pytania o zgodę. Po wyłączeniu każda tura wysyła krótszy prompt. Pliki obszaru roboczego nadal się wczytują.",
   "provider.settings.claudeUserSetupLoadFailed": "Nie udało się wczytać ustawienia Claude Code.",
   "provider.settings.context": "Kontekst",
