@@ -372,8 +372,8 @@ check(
   queriesPer100["host list of an account with no server, with a client bookmark"],
 );
 check(
-  "the host list of an account with no server reads the primary when the client sends no bookmark",
-  (queriesPer100["host list of an account with no server, with no client bookmark"]?.primary ?? 0) > 0,
+  "the host list of an account with no server reads only the host list again on the primary when the client sends no bookmark",
+  queriesPer100["host list of an account with no server, with no client bookmark"]?.primary === REQUESTS,
   queriesPer100["host list of an account with no server, with no client bookmark"],
 );
 check(
