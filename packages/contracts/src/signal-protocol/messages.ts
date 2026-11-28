@@ -180,7 +180,14 @@ export type SignalServerMessage =
       sessionExpiresAt: number;
       resumed: boolean;
     }
-  | { type: "error"; version: SignalProtocolVersion; code: string; message: string; connectionId?: string }
+  | {
+      type: "error";
+      version: SignalProtocolVersion;
+      code: string;
+      message: string;
+      connectionId?: string;
+      retryAfterMs?: number;
+    }
   | {
       type: "slack-delivery";
       version: SignalProtocolVersion;

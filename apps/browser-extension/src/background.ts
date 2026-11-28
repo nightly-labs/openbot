@@ -7,6 +7,7 @@ import {
 } from "@openbot/contracts/browser-extension-x";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { track } from "./analytics";
+import { decodeSharingEnabled, SHARING_KEY } from "./client-browser-messages";
 import { startClientBrowser } from "./client-browser-worker";
 import { openXChat } from "./extension-storage";
 import {
@@ -106,7 +107,25 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
-const clientBrowser = startClientBrowser({ panelOpen: () => panels.size > 0, ensureOffscreen });
+async function hasPendingOutbox(): Promise<boolean> {
+  return (await readOutbox()).length > 0;
+}
+
+async function closeOffscreenIfIdle(): Promise<void> {
+  if (panels.size > 0) return;
+  const sharing = decodeSharingEnabled((await chrome.storage.local.get(SHARING_KEY))[SHARING_KEY]);
+  if (sharing || (await hasPendingOutbox())) return;
+  if (await chrome.offscreen.hasDocument()) {
+    await chrome.offscreen.closeDocument().catch(() => undefined);
+  }
+}
+
+const clientBrowser = startClientBrowser({
+  panelOpen: () => panels.size > 0,
+  ensureOffscreen,
+  closeOffscreenIfIdle,
+  hasPendingOutbox,
+});
 
 async function ask<T>(request: XRequest, decode: (value: unknown) => T): Promise<T> {
   const panel = await chrome.runtime.sendMessage({ ...request, kind: X_PANEL_MESSAGE }).catch(() => undefined);
@@ -203,7 +222,10 @@ function flushOutbox(force = false): Promise<void> {
       });
       const due = Math.min(...next.map((post) => post.nextAt));
       if (Number.isFinite(due)) await chrome.alarms.create(OUTBOX_ALARM, { when: Math.max(due, Date.now() + 1_000) });
-      else await chrome.alarms.clear(OUTBOX_ALARM);
+      else {
+        await chrome.alarms.clear(OUTBOX_ALARM);
+        await closeOffscreenIfIdle();
+      }
     } finally {
       flushing = null;
     }

@@ -11,6 +11,16 @@ export {
   structuredCause,
 } from "./events";
 export { currentAnalyticsInstallId, newAnalyticsInstallId } from "./install-id";
-export type { ReportStorage, ReportTransport } from "./queue";
-export { REPORT_BYTES, REPORT_LIMIT, REPORT_TTL, ReportQueue, TelemetryFailure, telemetryIO } from "./queue";
-export { openPanelTransport } from "./transport";
+export type { ReportQueueOptions, ReportStorage, ReportTransport, ReportTransportOutcome } from "./queue";
+export {
+  REPORT_BYTES,
+  REPORT_FLUSH_BATCH_LIMIT,
+  REPORT_FLUSH_PACE_MS,
+  REPORT_LIMIT,
+  REPORT_PERSIST_DEBOUNCE_MS,
+  REPORT_TTL,
+  ReportQueue,
+  TelemetryFailure,
+  telemetryIO,
+} from "./queue";
+export { openPanelTransport, parseRetryAfterMs } from "./transport";

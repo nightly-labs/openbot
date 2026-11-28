@@ -75,6 +75,7 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         code: identifier(value.code),
         message: text(value.message),
         ...(value.connectionId === undefined ? {} : { connectionId: identifier(value.connectionId) }),
+        ...(value.retryAfterMs === undefined ? {} : { retryAfterMs: duration(value.retryAfterMs) }),
       };
     case "offer":
     case "answer":

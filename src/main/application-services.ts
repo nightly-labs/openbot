@@ -431,7 +431,7 @@ import {
   createRemoteNetworkRoutePreferenceStore,
   type RemoteNetworkRoutePreferenceStore,
 } from "./remote-network-route-preference-store";
-import { watchServerClaims } from "./remote-server-host-directory";
+import { jitteredPollDelay, watchServerClaims } from "./remote-server-host-directory";
 import { RemoteServerManager } from "./remote-server-manager";
 import { RemoteWorkflowError, toRemoteWorkflowError } from "./remote-service-effects";
 import { RemoteSessionCache } from "./remote-session-cache";
@@ -1278,14 +1278,18 @@ export async function createApplicationServices({
       profileRefreshing = false;
     }
   };
-  let profileTimer: ReturnType<typeof setInterval> | null = null;
+  let profileTimer: ReturnType<typeof setTimeout> | null = null;
   const stopProfileTimer = () => {
-    if (profileTimer !== null) clearInterval(profileTimer);
+    if (profileTimer !== null) clearTimeout(profileTimer);
     profileTimer = null;
   };
   const startProfileTimer = () => {
     stopProfileTimer();
-    profileTimer = setInterval(() => void refreshAccountProfile(), REMOTE_ACCOUNT_CHECK_INTERVAL_MS);
+    profileTimer = setTimeout(() => {
+      profileTimer = null;
+      void refreshAccountProfile();
+      if (profileRefreshActive && mainWindow.isFocused()) startProfileTimer();
+    }, jitteredPollDelay(REMOTE_ACCOUNT_CHECK_INTERVAL_MS));
     profileTimer.unref();
   };
   if (mainWindow.isFocused()) startProfileTimer();

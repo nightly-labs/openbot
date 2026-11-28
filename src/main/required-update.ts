@@ -6,8 +6,8 @@ import {
 import type { UpdateStatus } from "@openbot/contracts/ipc";
 import { Effect, Exit, Result, Schema, Scope } from "effect";
 
-const INITIAL_DELAY_MS = 15_000;
-const INTERVAL_MS = 6 * 60 * 60 * 1000;
+export const REQUIRED_UPDATE_INITIAL_DELAY_MS = 15_000;
+export const REQUIRED_UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 10_000;
 
 class RequiredUpdateCheckError extends Schema.TaggedError<RequiredUpdateCheckError>()("RequiredUpdateCheckError", {
@@ -24,6 +24,9 @@ export interface RequiredUpdateOptions {
   setRequired: (required: boolean) => void;
   log: (message: string) => void;
   fetch?: RequiredUpdateFetch;
+  initialDelayMs?: number;
+  intervalMs?: number;
+  random?: () => number;
 }
 
 type RequiredUpdateOutcome = "supported" | "required" | "unknown";
@@ -31,6 +34,9 @@ type RequiredUpdateOutcome = "supported" | "required" | "unknown";
 export class RequiredUpdate {
   readonly #options: RequiredUpdateOptions;
   readonly #fetch: RequiredUpdateFetch;
+  readonly #initialDelayMs: number;
+  readonly #intervalMs: number;
+  readonly #random: () => number;
   readonly #workScope = Scope.makeUnsafe();
   #timer: ReturnType<typeof setTimeout> | null = null;
   #required: string | null = null;
@@ -39,10 +45,13 @@ export class RequiredUpdate {
   constructor(options: RequiredUpdateOptions) {
     this.#options = options;
     this.#fetch = options.fetch ?? fetch;
+    this.#initialDelayMs = options.initialDelayMs ?? REQUIRED_UPDATE_INITIAL_DELAY_MS;
+    this.#intervalMs = options.intervalMs ?? REQUIRED_UPDATE_INTERVAL_MS;
+    this.#random = options.random ?? Math.random;
   }
 
   start(): void {
-    this.#schedule(INITIAL_DELAY_MS);
+    this.#schedule(this.#initialDelayMs);
   }
 
   readonly check = Effect.fn("RequiredUpdate.check")(function* (this: RequiredUpdate) {
@@ -94,13 +103,15 @@ export class RequiredUpdate {
 
   #schedule(delayMs: number): void {
     if (this.#disposed) return;
+    const sample = Math.min(1, Math.max(0, this.#random()));
+    const jitteredMs = delayMs <= 0 ? 0 : Math.round(delayMs * (0.7 + sample * 0.6));
     this.#timer = setTimeout(() => {
       this.#timer = null;
-      const next = Effect.sync(() => this.#schedule(INTERVAL_MS));
+      const next = Effect.sync(() => this.#schedule(this.#intervalMs));
       Effect.runFork(
         Effect.forkIn(this.check().pipe(Effect.ensuring(next)), this.#workScope, { startImmediately: true }),
       );
-    }, delayMs);
+    }, jitteredMs);
     this.#timer.unref?.();
   }
 }

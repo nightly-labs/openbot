@@ -119,6 +119,7 @@ interface UpdateServiceOptions {
   checkTimeoutMs?: number;
   downloadStallTimeoutMs?: number;
   installTimeoutMs?: number;
+  random?: () => number;
 }
 
 export interface UpdateDiagnosticEvent {
@@ -127,7 +128,8 @@ export interface UpdateDiagnosticEvent {
   errorCode: UpdateFailureCode | null;
 }
 
-const DEFAULT_CHECK_INTERVAL = 4 * 60 * 1_000;
+export const DEFAULT_UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1_000;
+const DEFAULT_INITIAL_CHECK_DELAY_MS = 12_000;
 const MAX_LOG_BYTES = 1024 * 1024;
 const MAX_DIAGNOSTIC_EVENTS = 20;
 
@@ -157,6 +159,7 @@ function unsupportedMessage(): string {
 
 export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   readonly #updater: UpdateAdapter;
+  readonly #random: () => number;
   readonly #options: Required<
     Pick<UpdateServiceOptions, "currentVersion" | "enabled" | "platform" | "initialCheckDelayMs" | "checkIntervalMs">
   > &
@@ -213,12 +216,13 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   constructor(updater: UpdateAdapter, options: UpdateServiceOptions) {
     super();
     this.#updater = updater;
+    this.#random = options.random ?? Math.random;
     this.#autoDownload = options.autoDownload;
     this.#options = {
       ...options,
       platform: options.platform ?? process.platform,
-      initialCheckDelayMs: options.initialCheckDelayMs ?? 12_000,
-      checkIntervalMs: options.checkIntervalMs ?? DEFAULT_CHECK_INTERVAL,
+      initialCheckDelayMs: options.initialCheckDelayMs ?? DEFAULT_INITIAL_CHECK_DELAY_MS,
+      checkIntervalMs: options.checkIntervalMs ?? DEFAULT_UPDATE_CHECK_INTERVAL_MS,
       phaseTimeoutsMs: {
         checking: options.checkTimeoutMs ?? DEFAULT_PHASE_TIMEOUTS.checking,
         downloading: options.downloadStallTimeoutMs ?? DEFAULT_PHASE_TIMEOUTS.downloading,
@@ -298,7 +302,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
 
     this.#checksScheduled = scheduleChecks;
     if (scheduleChecks && this.#options.enabled) {
-      this.#scheduleCheck(this.#options.initialCheckDelayMs);
+      this.#scheduleCheck(this.#options.initialCheckDelayMs, true);
     }
   }
 
@@ -306,7 +310,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     if (!this.#started) return;
     if (!this.#phaseTimer) this.#armPhaseTimer();
     if (!this.#checksScheduled || !this.#options.enabled || this.#checkTimer) return;
-    this.#scheduleCheck(this.#options.initialCheckDelayMs);
+    this.#scheduleCheck(this.#options.initialCheckDelayMs, true);
   }
 
   getStatus(): UpdateStatus {
@@ -376,7 +380,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       message: null,
       errorCode: null,
     });
-    if (!managed && this.#options.enabled) this.#scheduleCheck(this.#options.initialCheckDelayMs);
+    if (!managed && this.#options.enabled) this.#scheduleCheck(this.#options.initialCheckDelayMs, true);
   }
 
   setHostState(state: HostUpdateState): void {
@@ -741,9 +745,15 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     });
   }
 
-  #scheduleCheck(delayMs: number): void {
+  #jitteredCheckDelay(delayMs: number, initial: boolean): number {
+    if (delayMs <= 0) return 0;
+    const sample = Math.min(1, Math.max(0, this.#random()));
+    return initial ? Math.round(delayMs * (1 + sample)) : Math.round(delayMs * (0.75 + sample * 0.5));
+  }
+
+  #scheduleCheck(delayMs: number, initial = false): void {
     if (this.#checkTimer) clearTimeout(this.#checkTimer);
-    this.#checkTimer = setTimeout(() => this.#fork(this.#check(false)), delayMs);
+    this.#checkTimer = setTimeout(() => this.#fork(this.#check(false)), this.#jitteredCheckDelay(delayMs, initial));
     this.#checkTimer.unref?.();
   }
 
