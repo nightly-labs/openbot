@@ -96,6 +96,8 @@ function readShape(xid: number, kind: number): unknown[] {
       height: "unsigned short",
     });
     const display = x11.func("void *XOpenDisplay(const char *name)")(null);
+    if (!display) throw new Error("The harness cannot open the X display to read the dock shapes.");
+    const free = x11.func("int XFree(void *data)");
     const sync = x11.func("int XSync(void *display, int discard)");
     const rectangles = xext.func(
       "E2EXShapeRectangle *XShapeGetRectangles(void *display, unsigned long window, int kind, _Out_ int *count, _Out_ int *ordering)",
@@ -104,7 +106,10 @@ function readShape(xid: number, kind: number): unknown[] {
       sync(display, 0);
       const count = [0];
       const first = rectangles(display, window, shapeKind, count, [0]);
-      return count[0] ? koffi.decode(first, rectangle, count[0]) : [];
+      if (!count[0]) return [];
+      const shape = koffi.decode(first, rectangle, count[0]);
+      free(first);
+      return shape;
     };
   })();
   return readShapeAfterFirstUse(xid, kind);

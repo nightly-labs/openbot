@@ -229,7 +229,8 @@ export class AgentDockWindowController {
       entry.inputShapeTimer = undefined;
       if (!this.#windows.includes(entry)) return;
       const rects = (entry.shape ?? []).map((rect) => zoomedRect(rect, this.#zoom()));
-      setX11InputShape(entry.window, rects, this.#displayOf(entry)?.scaleFactor ?? 1);
+      const display = this.#displayOf(entry) ?? this.#options.screen.getDisplayMatching(entry.window.getBounds());
+      setX11InputShape(entry.window, rects, display.scaleFactor);
     }, 0);
   }
 
