@@ -37,9 +37,11 @@ A home moves from single to slots with one cold restart, with developer approval
    and the Discord flag. It does not drain yet.
 4. The new process opens the snapshot, imports the refusals, the cutoffs and the trusted resume
    tokens, and reads the auth events since `writtenAt − 120 s` (3 s limit). Then it listens.
-5. While both run, they ping each other every 1 s. Two missed pings unlink the pair, and each process
-   continues alone. Trusted resume tokens go to the other process every 250 ms. Auth events and
-   used tickets go at once.
+5. While both run, they ping each other every 1 s, with a 1 s limit, and send the next ping only
+   after the answer. Two refused pings (no listener, or the other process is not linked) or five
+   missed pings of any kind (also no answer or an error) unlink the pair, and each process continues
+   alone. Trusted resume tokens go to the other process every 250 ms. Auth events and used tickets go
+   at once.
 6. The script waits up to 120 s for the new slot to be `ready` and `linked`. Else it stops the new
    slot, and the old slot keeps all sockets.
 7. `docker compose stop -t 120` sends SIGTERM to the old slot. The old process:
