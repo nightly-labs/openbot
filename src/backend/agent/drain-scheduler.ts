@@ -960,13 +960,19 @@ export class DrainScheduler {
           .flatMap((requestId) => this.#mailbox.unansweredRecipients(requestId))
           .filter((recipientId) => !stillWorking.has(recipientId)),
       );
+      const sentRecapWorkSteps = new Map<string, string>();
       const promptInput = (executionText: string | undefined) => {
         const continued = new Set<string>();
         const input = combinedPromptInput(
           batch.map((item) => {
             const { resumeAfterUsageLimit, ...rest } = item;
-            const repeated = resumeAfterUsageLimit !== undefined && continued.has(resumeAfterUsageLimit.turnId);
-            if (resumeAfterUsageLimit) continued.add(resumeAfterUsageLimit.turnId);
+            const repeated =
+              resumeAfterUsageLimit !== undefined &&
+              (resumeAfterUsageLimit.recapSent === true || continued.has(resumeAfterUsageLimit.turnId));
+            if (resumeAfterUsageLimit && !repeated) {
+              continued.add(resumeAfterUsageLimit.turnId);
+              sentRecapWorkSteps.set(resumeAfterUsageLimit.turnId, resumeAfterUsageLimit.workSteps);
+            }
             const routineRun =
               item.delivery.sender.kind === "routine" ? this.#routines.runForDelivery(item.delivery.id) : null;
             return deliveryPromptInput(repeated ? rest : item, {
@@ -1147,6 +1153,10 @@ export class DrainScheduler {
       });
       for (const item of batch)
         yield* this.#mailbox.markRunning(item.delivery.id, response.turn.id).pipe(toDeliveryStartFailed);
+      if (sentRecapWorkSteps.size > 0)
+        yield* this.#mailbox
+          .markContinuationRecapsSent(agent.id, sentRecapWorkSteps, new Set(batch.map((item) => item.delivery.id)))
+          .pipe(toDeliveryStartFailed);
       if (this.#channels)
         yield* this.#channels.accepted(delivery.id, threadId, response.turn.id).pipe(toDeliveryStartFailed);
       if (messagingDelivery) this.#messaging?.accepted(delivery.id, threadId);
