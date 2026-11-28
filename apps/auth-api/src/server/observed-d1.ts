@@ -1,4 +1,4 @@
-import { d1RequestReplicaTarget, d1RequestTarget } from "./d1-request-session";
+import { d1RequestReplicaTarget, d1RequestShowsClientWrites, d1RequestTarget } from "./d1-request-session";
 
 type D1FailureClass = "overloaded" | "constraint" | "network" | "other";
 
@@ -176,4 +176,8 @@ export function replicaD1(database: D1Database): D1Database {
 
 export function primaryD1(database: D1Database): D1Database {
   return observedWith(database, "primary", primaryDatabases);
+}
+
+export function replicaShowsClientWrites(database: D1Database): boolean {
+  return d1RequestShowsClientWrites(database instanceof ObservedDatabase ? database.source : database);
 }
