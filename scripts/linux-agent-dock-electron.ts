@@ -1,11 +1,13 @@
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { extname, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import type { AgentDockAgent, AgentDockInputRect, AgentDockPresentation } from "@openbot/contracts/ipc";
 import { IPC_ENDPOINTS } from "@openbot/contracts/ipc";
 import { Effect, Schema } from "effect";
 import { app, BrowserWindow, ipcMain, screen } from "electron";
+import type * as Koffi from "koffi";
 import { AgentDockWindowController } from "../src/main/agent-dock-window";
 import { agentDockIpcHandlers } from "../src/main/ipc/agent-dock-handlers";
 import { registerIpcGroup } from "../src/main/ipc/define-ipc-group";
@@ -77,6 +79,37 @@ const PRESENTATION: AgentDockPresentation = {
   results: [],
 };
 
+const SHAPE_BOUNDING = 0;
+const SHAPE_INPUT = 2;
+const requireModule = createRequire(import.meta.url);
+let readShapeAfterFirstUse: ((xid: number, kind: number) => unknown[]) | undefined;
+
+function readShape(xid: number, kind: number): unknown[] {
+  readShapeAfterFirstUse ??= (() => {
+    const koffi: typeof Koffi = requireModule("koffi");
+    const x11 = koffi.load("libX11.so.6");
+    const xext = koffi.load("libXext.so.6");
+    const rectangle = koffi.struct("E2EXShapeRectangle", {
+      x: "short",
+      y: "short",
+      width: "unsigned short",
+      height: "unsigned short",
+    });
+    const display = x11.func("void *XOpenDisplay(const char *name)")(null);
+    const sync = x11.func("int XSync(void *display, int discard)");
+    const rectangles = xext.func(
+      "E2EXShapeRectangle *XShapeGetRectangles(void *display, unsigned long window, int kind, _Out_ int *count, _Out_ int *ordering)",
+    );
+    return (window: number, shapeKind: number) => {
+      sync(display, 0);
+      const count = [0];
+      const first = rectangles(display, window, shapeKind, count, [0]);
+      return count[0] ? koffi.decode(first, rectangle, count[0]) : [];
+    };
+  })();
+  return readShapeAfterFirstUse(xid, kind);
+}
+
 const sent: string[] = [];
 const regions: { at: number; rects: AgentDockInputRect[] }[] = [];
 const rendererErrors: string[] = [];
@@ -133,14 +166,17 @@ async function run(command: Command): Promise<void> {
   switch (command.op) {
     case "dock": {
       const window = dockWindow();
+      const xid = window?.getNativeWindowHandle().readUInt32LE(0) ?? 0;
       answer(
         command.id,
         window && {
           bounds: window.getBounds(),
-          xid: window.getNativeWindowHandle().readUInt32LE(0),
+          xid,
           visible: window.isVisible(),
           allWorkspaces: window.isVisibleOnAllWorkspaces(),
           mainPid: process.pid,
+          boundingShape: readShape(xid, SHAPE_BOUNDING),
+          inputShape: readShape(xid, SHAPE_INPUT),
         },
       );
       return;
