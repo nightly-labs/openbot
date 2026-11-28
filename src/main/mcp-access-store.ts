@@ -77,6 +77,7 @@ export interface McpAccessControl {
     existing: ReadonlySet<string>,
   ): Effect.Effect<void, McpAccessStale | PreferenceFileFailure | AgentLifecycleFailed>;
   remove(mcpServerId: string): Effect.Effect<void, PreferenceFileFailure>;
+  limitNewServer(mcpServerId: string, agents: readonly string[]): Effect.Effect<void, PreferenceFileFailure>;
 }
 
 interface StoredAccess {
@@ -152,6 +153,19 @@ export class McpAccessStore {
       return next;
     }, 1);
     if (!saved) return yield* new McpAccessStale();
+  }).bind(this);
+
+  readonly limitNewServer = Effect.fn("McpAccessStore.limitNewServer")(function* (
+    this: McpAccessStore,
+    mcpServerId: string,
+    agents: readonly string[],
+  ) {
+    yield* this.#replace((servers) => {
+      if (this.#closed || servers.has(mcpServerId)) return null;
+      const next = new Map(servers);
+      next.set(mcpServerId, { ...copyMcpServerAccess(DEFAULT_MCP_SERVER_ACCESS), agents: [...new Set(agents)] });
+      return next;
+    }, 1);
   }).bind(this);
 
   readonly remove = Effect.fn("McpAccessStore.remove")(function* (this: McpAccessStore, mcpServerId: string) {

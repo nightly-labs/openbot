@@ -399,7 +399,12 @@ import { RemoteScreenError } from "./remote-screen-gateway";
 import { RemoteWorkflowError, remoteCall, toRemoteWorkflowError } from "./remote-service-effects";
 import { createAttachmentSizeCache } from "./team-api/attachment-sizes";
 import { isClientUse } from "./team-api/client-use";
-import type { TeamApiMcpServerOwners, TeamApiOptions, TeamApiSidebarLayout } from "./team-api/dependencies";
+import type {
+  TeamApiMcpNewServerScope,
+  TeamApiMcpServerOwners,
+  TeamApiOptions,
+  TeamApiSidebarLayout,
+} from "./team-api/dependencies";
 import { HttpError } from "./team-api/http-error";
 import {
   hiddenAgentView,
@@ -1390,8 +1395,13 @@ export class TeamApiServer {
       )
         return;
       if (
-        (await routeMcpServers(context, mcpServers, this.#options.mcpToolRuntimePreparation, mcpServerOwners)) ===
-        "handled"
+        (await routeMcpServers(
+          context,
+          mcpServers,
+          this.#options.mcpToolRuntimePreparation,
+          mcpServerOwners,
+          this.#mcpNewServerScope(),
+        )) === "handled"
       )
         return;
       if (
@@ -2927,6 +2937,19 @@ export class TeamApiServer {
     const serverId = this.#options.store.getIdentity()?.serverId;
     const levels = serverId ? this.#options.agentAccess?.levels(serverId) : undefined;
     return levels && levels !== "closed" ? levels.roles : [];
+  }
+
+  #mcpNewServerScope(): TeamApiMcpNewServerScope | undefined {
+    const { mcpAccess } = this.#options;
+    if (!mcpAccess) return undefined;
+    return {
+      managedAgentIds: (memberId) =>
+        this.#options.agents
+          .listAgents()
+          .filter((agent) => this.agentLevel(memberId, agent.id) === "manage")
+          .map((agent) => agent.id),
+      limit: (mcpServerId, agents) => mcpAccess.limitNewServer(mcpServerId, agents),
+    };
   }
 
   #mcpServerOwners(): TeamApiMcpServerOwners | undefined {

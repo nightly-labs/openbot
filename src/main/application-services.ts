@@ -3336,6 +3336,7 @@ export async function createApplicationServices({
           );
       }),
     remove: (mcpServerId) => mcpAccessStore.remove(mcpServerId),
+    limitNewServer: (mcpServerId, agents) => mcpAccessStore.limitNewServer(mcpServerId, agents),
   };
   const remoteDesktopRuntimeCredentials = { username: "openbot", password: randomBytes(32).toString("base64url") };
   const attachmentPreviews = new AttachmentPreviews(join(app.getPath("userData"), "attachment-previews"));

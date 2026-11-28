@@ -228,6 +228,11 @@ export type TeamApiMcpServerOwners = Pick<McpServerOwnersStore, "addedBy" | "add
 
 export type TeamApiMcpAccess = McpAccessControl;
 
+export interface TeamApiMcpNewServerScope {
+  managedAgentIds(memberId: string): string[];
+  limit(mcpServerId: string, agents: readonly string[]): Effect.Effect<void, PreferenceFileFailure>;
+}
+
 export type TeamApiMcpSignIns = Pick<
   McpHostSignIns,
   "start" | "status" | "cancel" | "signOut" | "list" | "app" | "saveApp" | "removeApp"
