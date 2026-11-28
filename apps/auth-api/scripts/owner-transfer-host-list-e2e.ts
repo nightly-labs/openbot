@@ -212,8 +212,11 @@ async function main() {
   resetCounts(counts);
   const stranger = await Effect.runPromise(plane.listHostsWithTransfers(authUser("user-none", "none@example.test")));
   check(
-    "an account with no servers and no transfers reads the replica batch, then the primary batch",
-    stranger.hosts.length === 0 && stranger.pendingIncomingTransfers.length === 0 && counts.batches === 2,
+    "an account with no servers and no transfers reads the replica batch, then only the host list on the primary",
+    stranger.hosts.length === 0 &&
+      stranger.pendingIncomingTransfers.length === 0 &&
+      counts.batches === 1 &&
+      counts.statements === 3,
     { batches: counts.batches, statements: counts.statements },
   );
 
