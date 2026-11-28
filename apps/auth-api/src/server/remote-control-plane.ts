@@ -96,7 +96,7 @@ import {
   hostStateStore,
 } from "./host-state";
 import type { HostStateCopy, HostStateCredential, HostStateListing, HostStateSession } from "./host-state-object";
-import { primaryD1, replicaD1 } from "./observed-d1";
+import { primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
 import { CHECKOUT_LIFETIME_SECONDS } from "./stripe-client";
 import type { AuthUser, WorkerBindings } from "./types";
@@ -269,6 +269,12 @@ function remoteCall<A>(operation: () => Promise<A>): Effect.Effect<A, RemoteFail
 }
 
 type RemoteReads = "request" | "replica" | "primary";
+
+function memberHostRows(database: D1Database, userId: string) {
+  return remoteCall(() => database.prepare(LISTED_HOSTS_SQL).bind(userId).all<ListedHostRow>()).pipe(
+    Effect.map((result) => result.results ?? []),
+  );
+}
 
 function readsFrom(database: D1Database, reads: RemoteReads): D1Database {
   if (reads === "replica") return replicaD1(database);
@@ -1458,12 +1464,11 @@ export class RemoteControlPlane {
       if (dependencies.hostState?.mode === "read") {
         return listedHosts(yield* this.#copiedHostList(userId), dependencies.now());
       }
-      const memberHosts = (database: D1Database) =>
-        remoteCall(() => database.prepare(LISTED_HOSTS_SQL).bind(userId).all<ListedHostRow>()).pipe(
-          Effect.map((result) => result.results ?? []),
-        );
-      const replica = yield* memberHosts(replicaD1(dependencies.database));
-      const rows = replica.length > 0 ? replica : yield* memberHosts(primaryD1(dependencies.database));
+      const replica = yield* memberHostRows(replicaD1(dependencies.database), userId);
+      const rows =
+        replica.length > 0 || replicaShowsClientWrites(dependencies.database)
+          ? replica
+          : yield* memberHostRows(primaryD1(dependencies.database), userId);
       return listedHosts(rows, dependencies.now());
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1491,23 +1496,21 @@ export class RemoteControlPlane {
           pendingIncomingTransfers: (transfers.results ?? []).map(ownerTransferRecord),
         };
       }
-      const hostsAndTransfers = (database: D1Database) =>
-        remoteCall(() =>
-          database.batch<ListedHostRow | OwnerTransferRow>([
-            database.prepare(LISTED_HOSTS_SQL).bind(user.id),
-            database.prepare(INCOMING_OWNER_TRANSFERS_SQL).bind(user.email.trim().toLowerCase(), now),
-          ]),
-        ).pipe(
-          Effect.map(([hosts, transfers]) => ({
-            hosts: (hosts?.results ?? []).filter(isListedHostRow),
-            transfers: (transfers?.results ?? []).filter(isOwnerTransferRow),
-          })),
-        );
-      const replica = yield* hostsAndTransfers(replicaD1(dependencies.database));
-      const listed = replica.hosts.length > 0 ? replica : yield* hostsAndTransfers(primaryD1(dependencies.database));
+      const replicaDatabase = replicaD1(dependencies.database);
+      const [replicaHosts, transfers] = yield* remoteCall(() =>
+        replicaDatabase.batch<ListedHostRow | OwnerTransferRow>([
+          replicaDatabase.prepare(LISTED_HOSTS_SQL).bind(user.id),
+          replicaDatabase.prepare(INCOMING_OWNER_TRANSFERS_SQL).bind(user.email.trim().toLowerCase(), now),
+        ]),
+      );
+      const replica = (replicaHosts?.results ?? []).filter(isListedHostRow);
+      const hosts =
+        replica.length > 0 || replicaShowsClientWrites(dependencies.database)
+          ? replica
+          : yield* memberHostRows(primaryD1(dependencies.database), user.id);
       return {
-        hosts: listedHosts(listed.hosts, now),
-        pendingIncomingTransfers: listed.transfers.map(ownerTransferRecord),
+        hosts: listedHosts(hosts, now),
+        pendingIncomingTransfers: (transfers?.results ?? []).filter(isOwnerTransferRow).map(ownerTransferRecord),
       };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),

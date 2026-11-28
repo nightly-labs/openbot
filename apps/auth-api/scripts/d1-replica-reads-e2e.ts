@@ -49,7 +49,10 @@ function migratedDatabase(): DatabaseSync {
 interface ReplicaCounts {
   replica: number;
   primary: number;
+  activityWrites: number;
 }
+
+const ACTIVITY_WRITE = /^\s*UPDATE auth_sessions SET last_used_at\b/iu;
 
 function laggingReplicaD1(primary: DatabaseSync, replica: DatabaseSync, counts: ReplicaCounts): D1Database {
   const primaryD1 = sqliteD1(primary);
@@ -58,11 +61,15 @@ function laggingReplicaD1(primary: DatabaseSync, replica: DatabaseSync, counts: 
     (target: D1Database, key: keyof ReplicaCounts) =>
     (query: string): D1PreparedStatement => {
       counts[key] += 1;
+      if (ACTIVITY_WRITE.test(query)) counts.activityWrites += 1;
       return target.prepare(query);
     };
   const session: D1DatabaseSession = {
-    prepare: (query: string) =>
-      /^\s*SELECT\b/iu.test(query) ? countedPrepare(replicaD1, "replica")(query) : primaryD1.prepare(query),
+    prepare: (query: string) => {
+      if (/^\s*SELECT\b/iu.test(query)) return countedPrepare(replicaD1, "replica")(query);
+      if (ACTIVITY_WRITE.test(query)) counts.activityWrites += 1;
+      return primaryD1.prepare(query);
+    },
     batch: (statements) => primaryD1.batch(statements),
     getBookmark: () => null,
   };
@@ -81,7 +88,7 @@ async function main() {
   addSession(primary, "new-session", "user", "new-token");
   primary.prepare("UPDATE users SET name = 'New name' WHERE id = 'user'").run();
 
-  const counts: ReplicaCounts = { replica: 0, primary: 0 };
+  const counts: ReplicaCounts = { replica: 0, primary: 0, activityWrites: 0 };
   const repository = new D1AuthRepository(observedD1(laggingReplicaD1(primary, replica, counts)));
 
   const other = await observedD1(laggingReplicaD1(primary, replica, counts))
@@ -158,6 +165,26 @@ async function main() {
   check("the activity update after a replica read writes to the primary", touched === AFTER_ACTIVITY_INTERVAL, {
     touched,
   });
+
+  const writesBeforeBurst = counts.activityWrites;
+  for (let request = 1; request <= 20; request += 1)
+    await Effect.runPromise(repository.authenticate("old-token", AFTER_ACTIVITY_INTERVAL + request * 1_000, "replica"));
+  check(
+    "lookups while the replica still shows the old activity time do not write the activity again",
+    counts.activityWrites === writesBeforeBurst,
+    { writesBeforeBurst, writesAfterBurst: counts.activityWrites },
+  );
+
+  const nextInterval = AFTER_ACTIVITY_INTERVAL + 61 * 60_000;
+  await Effect.runPromise(repository.authenticate("old-token", nextInterval, "replica"));
+  const touchedAgain = primary
+    .prepare("SELECT last_used_at FROM auth_sessions WHERE id = 'old-session'")
+    .get()?.last_used_at;
+  check(
+    "the activity is written again after the next interval",
+    counts.activityWrites === writesBeforeBurst + 1 && touchedAgain === nextInterval,
+    { touchedAgain, writes: counts.activityWrites },
+  );
 
   const passed = checks.every((entry) => entry.passed);
   await mkdir(OUT, { recursive: true });

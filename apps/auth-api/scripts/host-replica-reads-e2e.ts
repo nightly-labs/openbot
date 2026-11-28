@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { ACCOUNT_BOOKMARK_HEADER } from "@openbot/contracts/account-bookmark";
 import { Effect, Exit } from "effect";
 import { BillingService } from "../src/server/billing-service";
+import { withD1RequestSession } from "../src/server/d1-request-session";
 import { HostedServerService } from "../src/server/hosted-server-service";
 import { RemoteControlPlane, type RemoteResumeClaims } from "../src/server/remote-control-plane";
 import { sqliteD1 } from "./sqlite-d1";
@@ -23,6 +25,7 @@ const SESSION_EXPIRES_AT = START + 30 * 86_400_000;
 const POOL_TOKEN_100 = "pool-token-100-".padEnd(48, "a");
 const POOL_TOKEN_200 = "pool-token-200-".padEnd(48, "b");
 const POOL_TOKEN_WRONG = "pool-token-200-".padEnd(48, "c");
+const CLIENT_BOOKMARK = "00000001-00000002-00004f9a";
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
 function check(name: string, passed: boolean, detail?: unknown) {
@@ -52,6 +55,7 @@ async function migratedDatabase() {
 
 type Target = "primary" | "replica";
 const counts = new Map<string, Record<Target, number>>();
+const primarySelects = new Map<string, number>();
 let requestType = "setup";
 
 function countingD1(database: DatabaseSync, target: Target) {
@@ -61,6 +65,8 @@ function countingD1(database: DatabaseSync, target: Target) {
       const entry = counts.get(requestType) ?? { primary: 0, replica: 0 };
       entry[target] += 1;
       counts.set(requestType, entry);
+      if (target === "primary" && /^\s*SELECT\b/i.test(query))
+        primarySelects.set(requestType, (primarySelects.get(requestType) ?? 0) + 1);
       return source.prepare(query);
     },
     batch: source.batch.bind(source),
@@ -76,11 +82,15 @@ function staleReplicaD1(primary: DatabaseSync, replica: DatabaseSync): D1Databas
     prepare: (query) => primaryD1.prepare(query),
     batch: (statements) => primaryD1.batch(statements),
     exec: (query) => primaryD1.exec(query),
-    withSession: () => ({
-      prepare: (query) => replicaD1.prepare(query),
-      batch: (statements) => replicaD1.batch(statements),
-      getBookmark: () => null,
-    }),
+    withSession: (constraint) => {
+      const target = constraint === "first-primary" ? primaryD1 : replicaD1;
+      if (constraint !== undefined && constraint !== "first-primary" && constraint !== "first-unconstrained") catchUp();
+      return {
+        prepare: (query) => target.prepare(query),
+        batch: (statements) => target.batch(statements),
+        getBookmark: () => null,
+      };
+    },
     dump: () => primaryD1.dump(),
   };
 }
@@ -256,11 +266,38 @@ async function value<A, E>(effect: Effect.Effect<A, E>): Promise<A | null> {
 user("owner");
 user("member");
 user("admin");
+user("no-server");
 host("host-measure", "token-measure");
 member("host-measure", "member", "member");
 member("host-measure", "admin", "admin");
 session("session-measure", "host-measure", "member");
 operatorHost("leaseweb:100", POOL_TOKEN_100);
+
+function accountUser(id: string) {
+  return { id, email: `${id}@example.test`, name: null, avatarUrl: null, analyticsEnabled: null, chatColor: null };
+}
+
+async function inAccountRequest(bookmark: string | null, run: () => Promise<boolean>): Promise<boolean> {
+  let answered = false;
+  const request = new Request("https://api.openbot.test/v2/remote/hosts", {
+    headers: { Authorization: "Bearer account", ...(bookmark === null ? {} : { [ACCOUNT_BOOKMARK_HEADER]: bookmark }) },
+  });
+  await withD1RequestSession(request, database, async () => {
+    answered = await run();
+    return new Response("{}");
+  });
+  return answered;
+}
+
+async function listedHostIds(userId: string, bookmark: string | null): Promise<string[] | null> {
+  let hostIds: string[] | null = null;
+  await inAccountRequest(bookmark, async () => {
+    hostIds =
+      (await value(plane.listHostsWithTransfers(accountUser(userId))))?.hosts.map((entry) => entry.hostId) ?? null;
+    return true;
+  });
+  return hostIds;
+}
 
 async function measure(type: string, request: (index: number) => Promise<boolean>) {
   requestType = type;
@@ -299,6 +336,14 @@ const measured: Record<string, number> = {
     return answers?.every(Boolean) ?? false;
   }),
   "host list": await measure("host list", async () => ((await value(plane.listHosts("member")))?.length ?? 0) === 1),
+  "host list of an account with no server, with a client bookmark": await measure(
+    "host list of an account with no server, with a client bookmark",
+    async () => (await listedHostIds("no-server", CLIENT_BOOKMARK))?.length === 0,
+  ),
+  "host list of an account with no server, with no client bookmark": await measure(
+    "host list of an account with no server, with no client bookmark",
+    async () => (await listedHostIds("no-server", null))?.length === 0,
+  ),
   "member list": await measure("member list", async () =>
     Boolean(await value(plane.listMembers("member", "host-measure"))),
   ),
@@ -323,6 +368,21 @@ check(
     poolSeenAtWriteTimes.length <= Math.ceil(REQUESTS / (POOL_SEEN_WRITE_AFTER_MS / 1000)) + 1 &&
     poolSeenAtGaps.every((gap) => gap >= POOL_SEEN_WRITE_AFTER_MS),
   { writes: poolSeenAtWriteTimes.length, gaps: poolSeenAtGaps },
+);
+check(
+  "the host list of an account with no server does not read the primary when the client sends a bookmark",
+  queriesPer100["host list of an account with no server, with a client bookmark"]?.primary === 0,
+  queriesPer100["host list of an account with no server, with a client bookmark"],
+);
+check(
+  "the host list of an account with no server reads only the host list again on the primary when the client sends no bookmark",
+  queriesPer100["host list of an account with no server, with no client bookmark"]?.primary === REQUESTS,
+  queriesPer100["host list of an account with no server, with no client bookmark"],
+);
+check(
+  "a waiting pool machine reads its claim only on the replica",
+  (primarySelects.get("pool assignment poll") ?? 0) === 0,
+  { primarySelects: primarySelects.get("pool assignment poll") ?? 0, queries: queriesPer100["pool assignment poll"] },
 );
 check(
   `each measured request type answers all ${REQUESTS} requests`,
@@ -374,6 +434,16 @@ async function scenario() {
   check(
     "the host list of an account whose first server only the primary has reads the primary",
     ((await value(plane.listHosts("joiner"))) ?? []).some((entry) => entry.hostId === "host-new"),
+  );
+  check(
+    "the host list request with no client bookmark shows a first server that only the primary has",
+    ((await listedHostIds("joiner", null)) ?? []).includes("host-new"),
+  );
+  user("joiner-bookmark", "primaryOnly");
+  member("host-new", "joiner-bookmark", "member", "primaryOnly");
+  check(
+    "the host list request with the bookmark of the invitation accept shows the new server",
+    ((await listedHostIds("joiner-bookmark", CLIENT_BOOKMARK)) ?? []).includes("host-new"),
   );
 
   user("member-new");
@@ -440,6 +510,24 @@ async function scenario() {
     !(await accepted(hosted.poolAssignment("leaseweb:200", POOL_TOKEN_WRONG))),
   );
   catchUp();
+  replica
+    .prepare(
+      `INSERT INTO hosted_servers(server_id, owner_user_id, name, operator_host, size, plan, billing_interval, currency,
+         desired_state, observed_state, last_wake_reason, claim_token_hash, claim_expires_at, idempotency_key,
+         created_at, updated_at)
+       VALUES ('hosted-stale-claim', 'member', 'Stale claim', 'leaseweb:200', 'small', 'starter', 'month', 'eur',
+         'running', 'starting', 'create', 'stale-claim-hash', ?, 'stale-claim-key', 1, 1)`,
+    )
+    .run(clock.now + 600_000);
+  requestType = "pool poll with a claim that only the replica shows";
+  const staleClaim = await value(hosted.poolAssignment("leaseweb:200", POOL_TOKEN_200));
+  requestType = "setup";
+  check(
+    "a claim that only the replica shows is read again on the primary and the machine waits",
+    staleClaim?.state === "waiting" && primarySelects.get("pool poll with a claim that only the replica shows") === 1,
+    { state: staleClaim?.state, queries: counts.get("pool poll with a claim that only the replica shows") },
+  );
+  replica.prepare("DELETE FROM hosted_servers WHERE server_id = 'hosted-stale-claim'").run();
 }
 
 try {
