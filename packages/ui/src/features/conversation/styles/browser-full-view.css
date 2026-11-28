@@ -142,7 +142,16 @@ body[data-browser-full-view] .app-frame {
 }
 
 .browser-page-elsewhere {
+  display: grid;
+  height: 100%;
+  place-content: center;
   gap: var(--openbot-space-3);
+}
+
+.browser-page-elsewhere > span {
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  text-align: center;
 }
 
 .browser-page-elsewhere .browser-preview-card {

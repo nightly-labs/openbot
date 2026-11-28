@@ -349,7 +349,7 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
             </Show>
             <Show when={props.pageShownElsewhere && props.activeTab}>
               {(tab) => (
-                <div class="browser-empty-state browser-page-elsewhere">
+                <div class="browser-page-elsewhere">
                   <span>{t("browser.fullView.pageShownElsewhere")}</span>
                   <BrowserPreviewCard
                     tab={tab()}
