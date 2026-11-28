@@ -63,11 +63,20 @@ export interface D1AuthRepositoryOptions {
 interface ChallengeRow {
   email: string;
   code_hash: string;
+  source_ip_hash: string;
+  created_at: number;
   expires_at: number;
   failed_attempts: number;
   max_attempts: number;
   consumed_at: number | null;
   delivery_state: EmailChallengeDeliveryState;
+}
+
+interface EarlierChallengeScope {
+  email: string;
+  sourceIpHash: string;
+  createdAt: number;
+  idHash: string;
 }
 
 interface HostBindingRow {
@@ -215,8 +224,7 @@ export class D1AuthRepository implements AuthRepository {
 
   readonly #earlierChallengeWithCode = Effect.fn("D1AuthRepository.earlierChallengeWithCode")(function* (
     this: D1AuthRepository,
-    email: string,
-    excludedIdHash: string,
+    scope: EarlierChallengeScope,
     codeHash: string,
     now: number,
   ): Effect.fn.Return<{ idHash: string; expired: boolean } | null, AuthStoreError, AuthDatabase> {
@@ -225,11 +233,11 @@ export class D1AuthRepository implements AuthRepository {
       database
         .prepare(
           `SELECT id_hash, code_hash, expires_at FROM email_login_challenges
-         WHERE email = ? AND id_hash != ? AND consumed_at IS NULL AND delivery_state != 'failed'
-           AND failed_attempts < max_attempts
+         WHERE email = ? AND source_ip_hash = ? AND created_at <= ? AND id_hash != ? AND consumed_at IS NULL
+           AND delivery_state != 'failed' AND failed_attempts < max_attempts
          ORDER BY created_at DESC LIMIT ?`,
         )
-        .bind(email, excludedIdHash, EARLIER_CHALLENGE_LIMIT)
+        .bind(scope.email, scope.sourceIpHash, scope.createdAt, scope.idHash, EARLIER_CHALLENGE_LIMIT)
         .all<{ id_hash: string; code_hash: string; expires_at: number }>(),
     );
     const matches = rows.results.filter((row) => constantTimeEqual(row.code_hash, codeHash));
@@ -376,7 +384,8 @@ export class D1AuthRepository implements AuthRepository {
       const challenge = yield* storeCall(() =>
         database
           .prepare(
-            `SELECT email, code_hash, expires_at, failed_attempts, max_attempts, consumed_at, delivery_state
+            `SELECT email, code_hash, source_ip_hash, created_at, expires_at, failed_attempts, max_attempts,
+              consumed_at, delivery_state
          FROM email_login_challenges WHERE id_hash = ?`,
           )
           .bind(input.idHash)
@@ -389,10 +398,14 @@ export class D1AuthRepository implements AuthRepository {
       if (challenge.failed_attempts >= challenge.max_attempts) {
         return { status: "too_many_attempts" };
       }
+      const scope: EarlierChallengeScope = {
+        email: challenge.email,
+        sourceIpHash: challenge.source_ip_hash,
+        createdAt: challenge.created_at,
+        idHash: input.idHash,
+      };
       const namedMatch = constantTimeEqual(challenge.code_hash, input.codeHash);
-      const earlierMatch = namedMatch
-        ? null
-        : yield* this.#earlierChallengeWithCode(challenge.email, input.idHash, input.codeHash, input.now);
+      const earlierMatch = namedMatch ? null : yield* this.#earlierChallengeWithCode(scope, input.codeHash, input.now);
       if (earlierMatch?.expired) return { status: "expired" };
       const matchedIdHash = namedMatch ? input.idHash : (earlierMatch?.idHash ?? null);
       if (matchedIdHash === null) {
@@ -422,12 +435,6 @@ export class D1AuthRepository implements AuthRepository {
           .run(),
       );
       if (consumed.meta.changes !== 1) return { status: "invalid" };
-      yield* storeCall(() =>
-        database
-          .prepare(`UPDATE email_login_challenges SET consumed_at = ? WHERE email = ? AND consumed_at IS NULL`)
-          .bind(input.now, challenge.email)
-          .run(),
-      );
 
       const { user, created } = yield* this.#upsertEmailUserEffect(challenge.email, input.now);
       const tokenHash = yield* sha256(input.session.token).pipe(
@@ -454,6 +461,15 @@ export class D1AuthRepository implements AuthRepository {
       } else {
         yield* storeCall(() => insertSession.run());
       }
+      yield* storeCall(() =>
+        database
+          .prepare(
+            `UPDATE email_login_challenges SET consumed_at = ?
+         WHERE email = ? AND source_ip_hash = ? AND created_at <= ? AND consumed_at IS NULL`,
+          )
+          .bind(input.now, scope.email, scope.sourceIpHash, scope.createdAt)
+          .run(),
+      );
       return {
         status: "verified",
         session: { sessionToken: input.session.token, user },
