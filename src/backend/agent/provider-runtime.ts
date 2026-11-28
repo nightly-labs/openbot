@@ -4103,6 +4103,7 @@ export class ProviderRuntime implements ProviderPort {
       client.provider === "codex" ? `openbot_${providerMcpServerName(config?.name ?? "")}` : config?.name;
     if (config?.id === GITHUB_CONNECTOR_MCP_SERVER_ID && key === githubKey)
       this.#reportGitHubToolsFailure(client.provider);
+    if (config?.id === COMPUTER_USE_MCP_SERVER_ID) this.#reportComputerUseFailure(client.provider);
     if (!config || !server) return;
     this.#recordMcpStartFailure?.(config);
     const signIn = getString(params, "failureReason") === "reauthenticationRequired" || isMcpSignInDiagnostic(message);
@@ -4538,6 +4539,16 @@ export class ProviderRuntime implements ProviderPort {
     this.#emitError(
       "mcp_server_not_started",
       sourceText("error.backend.githubToolsNotStarted", { provider: providerLabel(provider) }),
+    );
+  }
+
+  #reportComputerUseFailure(provider: AgentProvider): void {
+    const key = [provider, COMPUTER_USE_MCP_SERVER_ID].join("\u0000");
+    if (this.#reportedMcpFailures.has(key)) return;
+    this.#reportedMcpFailures.add(key);
+    this.#emitError(
+      `${provider}_computer_use_not_started`,
+      sourceText("error.backend.computerUseNotStarted", { provider: providerLabel(provider) }),
     );
   }
 

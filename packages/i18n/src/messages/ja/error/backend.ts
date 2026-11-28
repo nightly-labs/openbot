@@ -375,6 +375,8 @@ export const messages = {
     "{provider} は MCP サーバー {name} に接続できませんでした。マーケットプレイス、アプリで {name} を開き、アドレスが正しいことと、サーバーが動作していることを確認してください。その後、新しいチャットを開始して、もう一度お試しください。",
   "error.backend.githubToolsNotStarted":
     "GitHub が応答しなかったため、{provider} は GitHub のツールを取得できませんでした。マーケットプレイス、アプリで GitHub を開き、求められた場合はもう一度接続してください。その後、新しいチャットを開始して、もう一度お試しください。",
+  "error.backend.computerUseNotStarted":
+    "{provider} が Computer Use を開始できなかったため、エージェントは今ほかのアプリを使えません。新しいチャットを開始してもう一度試してください。再び失敗した場合は、OpenBot を再起動し、設定、Computer Use でセットアップを確認してください。",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot はこのサーバーのローカルサインイン接続を開始できませんでした。OpenBot を再起動してから、もう一度お試しください。",
   "error.backend.mcpOAuthSignInNeeded":
