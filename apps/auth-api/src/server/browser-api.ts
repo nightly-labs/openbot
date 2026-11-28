@@ -26,6 +26,7 @@ import { type AccountAttribution, requestFirstTouch } from "./account-attributio
 import {
   type AuthService,
   AuthServiceError,
+  isStrictAccountWrite,
   ownAccountReadsFor,
   readAnalyticsAnswer,
   readChatColor,
@@ -47,7 +48,7 @@ import { startOwnerTransfer } from "./owner-transfer";
 import { type Referrals, referralPageQuery, referralState } from "./referrals";
 import { type RemoteControlPlane, RemoteControlPlaneError } from "./remote-control-plane";
 import { sendTeamInviteEmail } from "./team-invite-email";
-import type { AuthUser, OwnerTransferEmailDelivery, TeamInviteEmailDelivery } from "./types";
+import type { AuthUser, OwnerTransferEmailDelivery, SessionReads, TeamInviteEmailDelivery } from "./types";
 
 const COOKIE = "__Host-openbot-web";
 const PREFIX = "/api/browser/";
@@ -167,6 +168,11 @@ function cookieValue(request: Request, name: string): string | null {
   const [value] = values;
   if (values.length !== 1 || value === undefined) return null;
   return value.slice(name.length + 1);
+}
+
+function browserSessionReads(request: Request, path: string): SessionReads {
+  if (isStrictAccountWrite(request.method, `/${path}`)) return "strict";
+  return path === "session" ? ownAccountReadsFor(request) : "replica";
 }
 
 function browserSessionToken(request: Request): string | null {
@@ -333,9 +339,7 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
       yield* services.remote.issueSignedInSessionTicket(signedIn, yield* requiredString(body, "clientPublicKey")),
     );
   }
-  const user = token
-    ? yield* services.auth.authenticate(token, path === "session" ? ownAccountReadsFor(request) : "replica")
-    : null;
+  const user = token ? yield* services.auth.authenticate(token, browserSessionReads(request, path)) : null;
   if (path === "logout" && request.method === "POST") {
     if (token && user) yield* services.remote.endAccountSession(user.id, yield* sha256(token));
     const response = json({ signedOut: true });
