@@ -106,6 +106,10 @@ function storedHome(database: DatabaseSync, hostId: string): string {
   return row?.signal_home === null || row?.signal_home === undefined ? "none" : String(row.signal_home);
 }
 
+function endFailureHold(database: DatabaseSync, hostId: string) {
+  database.prepare("UPDATE remote_hosts SET signal_home_failed_at = 1 WHERE host_id = ?").run(hostId);
+}
+
 const downMachines = new Set<string>();
 const healthRequests: string[] = [];
 async function healthFetch(input: string | URL | Request): Promise<Response> {
@@ -427,6 +431,14 @@ async function hostsGetANearHome() {
     failed.signal === "us" && storedHome(database, "near-2") === "us",
     { failed },
   );
+  healthRequests.length = 0;
+  const held = await hostTicket(remote, "near-2", asksFrom(PLACES.sydney));
+  check(
+    "within an hour of the failure, the host keeps the San Jose home with no health request and no write",
+    held.signal === "us" && storedHome(database, "near-2") === "us" && healthRequests.length === 0,
+    { held, healthRequests: [...healthRequests] },
+  );
+  endFailureHold(database, "near-2");
   downMachines.add("signal-au.test");
   healthRequests.length = 0;
   const stillDown = await hostTicket(remote, "near-2", asksFrom(PLACES.sydney));
@@ -456,6 +468,7 @@ async function hostsGetANearHome() {
     { firstHome, failedAway, healthRequests: [...healthRequests] },
   );
   database.prepare("UPDATE remote_hosts SET signal_home = 'us' WHERE host_id = 'near-1'").run();
+  endFailureHold(database, "near-1");
   const tokyo = await hostTicket(remote, "near-1", asksFrom(PLACES.tokyo));
   check(
     "a host whose stored home is within the margin of the nearest home keeps it (Tokyo: Sydney 7,800 km, San Jose 8,200 km)",
@@ -498,6 +511,14 @@ async function aChosenHomeWinsAndFallsBack() {
     failed.signal !== "au" && storedHome(database, "chosen-1") === failed.signal,
     { failed },
   );
+  healthRequests.length = 0;
+  const held = await hostTicket(remote, "chosen-1", chooses("au"));
+  check(
+    "within an hour of the failure, the host keeps the near home and does not check the chosen home",
+    held.signal === failed.signal && storedHome(database, "chosen-1") === failed.signal && healthRequests.length === 0,
+    { held, healthRequests: [...healthRequests] },
+  );
+  endFailureHold(database, "chosen-1");
   downMachines.add("signal-au.test");
   const stillDown = await hostTicket(remote, "chosen-1", chooses("au"));
   downMachines.delete("signal-au.test");
@@ -682,6 +703,40 @@ async function invalidCountriesFailClosed() {
   );
 }
 
+async function aSignalLearnsWhichHostsHaveAnotherHome() {
+  const database = await hostsWithSessions(["host-here", "host-moved", "host-entry", "host-retired"]);
+  const remote = plane(database, HOMES);
+  const setHome = (hostId: string, home: string | null) =>
+    database.prepare("UPDATE remote_hosts SET signal_home = ? WHERE host_id = ?").run(home, hostId);
+  setHome("host-here", "a");
+  setHome("host-moved", "b");
+  setHome("host-entry", null);
+  setHome("host-retired", "old");
+  const reported = ["host-here", "host-moved", "host-entry", "host-retired", "host-unknown", "host-moved"];
+  const fromA = await Effect.runPromise(remote.signalHostsHomedElsewhere("a", reported));
+  check(
+    "Signal a learns that only the host with the stored home b has another home",
+    JSON.stringify(fromA) === JSON.stringify(["host-moved"]),
+    { fromA },
+  );
+  const fromB = await Effect.runPromise(remote.signalHostsHomedElsewhere("b", reported));
+  check(
+    "Signal b learns that the host with the stored home a has another home",
+    JSON.stringify(fromB) === JSON.stringify(["host-here"]),
+    { fromB },
+  );
+  const fromUnknown = await Effect.runPromise(remote.signalHostsHomedElsewhere("zz", reported));
+  check("a Signal that is not a configured home learns no host", fromUnknown.length === 0, { fromUnknown });
+  const stored = reported.slice(0, 4).map((hostId) => storedHome(database, hostId));
+  check(
+    "the check does not change a stored home",
+    JSON.stringify(stored) === JSON.stringify(["a", "b", "none", "old"]),
+    { stored },
+  );
+  const withoutHomes = await Effect.runPromise(plane(database, "").signalHostsHomedElsewhere("a", reported));
+  check("with no home list, no Signal learns a host", withoutHomes.length === 0, { withoutHomes });
+}
+
 const scenarios = [
   aHostGetsKeepsAndMovesItsHome,
   noHomesKeepsTheEntrySignal,
@@ -693,6 +748,7 @@ const scenarios = [
   invalidLocationsFailClosed,
   hostsInAListedCountryGetItsHomes,
   invalidCountriesFailClosed,
+  aSignalLearnsWhichHostsHaveAnotherHome,
 ];
 for (const scenario of scenarios) {
   try {
