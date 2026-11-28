@@ -1027,7 +1027,7 @@ export class AuthService {
   });
 }
 
-export const enforceSourceIpLimit = Effect.fn("AuthService.enforceSourceIpLimit")(function* (
+const enforceSourceIpLimit = Effect.fn("AuthService.enforceSourceIpLimit")(function* (
   allow: SourceIpAllowance,
   key: string,
 ) {

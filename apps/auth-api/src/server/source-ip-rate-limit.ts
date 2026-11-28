@@ -7,7 +7,7 @@ export const SOURCE_IP_RETRY_AFTER_SECONDS = 60;
 
 export const allowEverySourceIp: SourceIpAllowance = () => Effect.succeed(true);
 
-export function sourceIpAllowance(limiter: RateLimit | undefined): SourceIpAllowance {
+function sourceIpAllowance(limiter: RateLimit | undefined): SourceIpAllowance {
   if (!limiter) return allowEverySourceIp;
   return (key) =>
     Effect.tryPromise(() => limiter.limit({ key })).pipe(
