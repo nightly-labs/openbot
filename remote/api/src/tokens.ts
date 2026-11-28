@@ -640,7 +640,7 @@ export function verifyGitHubSignature(body: Uint8Array, signature: string, secre
   return actualBytes.length === expectedBytes.length && timingSafeEqual(actualBytes, expectedBytes);
 }
 
-export interface TelegramChatLink {
+interface TelegramChatLink {
   hostId: string;
   linkedAt: number;
 }
