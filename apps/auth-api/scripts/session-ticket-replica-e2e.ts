@@ -338,7 +338,7 @@ function seededWorld(seed: Seed = {}): World {
   next.both(
     "INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES ('membership-1', 'host-1', 'user', 'member', 'active', 1, 1)",
   );
-  const boundTo = seed.boundTo === undefined ? TOKEN : seed.boundTo;
+  const boundTo = seed.boundTo === undefined ? accountToken : seed.boundTo;
   next.both(
     "INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash) VALUES (?, 'host-1', 'user', 'membership-1', 1, ?, ?)",
     SESSION,
@@ -356,6 +356,7 @@ const END_SESSION = "UPDATE remote_sessions SET ended_at = 1 WHERE session_id = 
 interface TicketCase {
   name: string;
   seed?: Seed;
+  accountSessionPerClient?: true;
   token?: string | null;
   body?: unknown;
   setup?: (current: World) => void;
@@ -363,7 +364,11 @@ interface TicketCase {
 
 const TICKET_CASES: TicketCase[] = [
   { name: "valid session" },
-  { name: "valid session with an hourly activity write", seed: { lastUsedAt: NOW - 2 * HOUR_MS } },
+  {
+    name: "valid session with an hourly activity write",
+    seed: { lastUsedAt: NOW - 2 * HOUR_MS },
+    accountSessionPerClient: true,
+  },
   { name: "no token", token: null },
   { name: "unknown token", token: "browser-session-token-9999" },
   { name: "missing client public key", body: {} },
@@ -457,11 +462,12 @@ const results: Record<string, Outcome> = {};
 async function ticketCases() {
   for (const entry of TICKET_CASES) {
     for (const client of ["v2", "browser"] as const) {
+      accountToken = entry.accountSessionPerClient ? `${TOKEN}-${client}` : TOKEN;
       world = seededWorld(entry.seed);
       entry.setup?.(world);
       const outcome = await ticketRequest(
         client,
-        entry.token === undefined ? TOKEN : entry.token,
+        entry.token === undefined ? accountToken : entry.token,
         entry.body ?? { clientPublicKey: CLIENT_KEY },
       );
       const key = `${client} ticket: ${entry.name}`;
