@@ -1858,11 +1858,19 @@ export function createConversationViewScope(props: ConversationProps) {
         requestAnimationFrame(() => {
           if (handledMessageFocusRequests.has(request)) return;
           const messageId = CSS.escape(request.messageId);
-          const target = scrollElement?.querySelector<HTMLElement>(
-            `[data-chat-search-message="${messageId}"], [data-chat-search-group~="${messageId}"]`,
-          );
+          const target =
+            scrollElement?.querySelector<HTMLElement>(
+              `[data-chat-search-message="${messageId}"], [data-chat-search-group~="${messageId}"]`,
+            ) ??
+            (index === undefined
+              ? null
+              : scrollElement?.querySelector<HTMLElement>(`.virtual-chat-row[data-index="${index}"]`));
           if (!target) {
-            if (index === undefined || frame >= MESSAGE_FOCUS_ROW_FRAMES) return;
+            if (index === undefined) return;
+            if (frame >= MESSAGE_FOCUS_ROW_FRAMES) {
+              handledMessageFocusRequests.add(request);
+              return;
+            }
             messageVirtualizer.scrollToIndex(index);
             focus(frame + 1);
             return;
