@@ -1816,7 +1816,7 @@ DELETE, end every session of the account, spend its open email and company sign-
 create for a person who exists sets `active` as a PATCH does. Off → on joins the person again,
 also after that revocation. A repeated on does not change a membership that the owner revoked.
 
-The daily retention task removes flows after 10 minutes, and codes after they expire or are used.
+The hourly retention task removes flows after 10 minutes, and codes after they expire or are used.
 
 Known limits:
 
