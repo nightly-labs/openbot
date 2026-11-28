@@ -401,6 +401,7 @@ export class NearIntentsRelay {
 function limit(limiter: RateLimit | undefined, key: string): Effect.Effect<void, NearIntentsRelayError> {
   if (!limiter) return Effect.void;
   return relayIo(() => limiter.limit({ key })).pipe(
+    Effect.orElseSucceed(() => ({ success: true })),
     Effect.flatMap((outcome) => (outcome.success ? Effect.void : Effect.fail(rateLimited()))),
   );
 }
