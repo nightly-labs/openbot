@@ -1744,6 +1744,21 @@ export class TurnLifecycle {
           });
           return;
         }
+        if (
+          notification.method === "error" &&
+          causeCode === "empty_answer" &&
+          agentId &&
+          errorTurnId &&
+          this.#answeredTeammateTurn(agentId, errorTurnId)
+        ) {
+          this.#quietEmptyAnswers.add(errorTurnId);
+          logger.info("A turn that answered its teammate requests ended with no text.", {
+            agentId,
+            turnId: errorTurnId,
+            provider: source.provider,
+          });
+          return;
+        }
         const accountSettingsFailure =
           notification.method === "error" && source.provider === "codex" && isCodexAccountSettingsFailure(message);
         if (accountSettingsFailure)
@@ -2091,6 +2106,15 @@ export class TurnLifecycle {
     return (
       this.#continuesQuietTurns(running.continues, deliveries) ||
       this.#quietRoutineTurn(agentId, threadId, deliveries, true)
+    );
+  }
+
+  #answeredTeammateTurn(agentId: string, turnId: string): boolean {
+    if (!this.#runningTurns.has(turnId) || this.#reportedFailures.has(turnId)) return false;
+    const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
+    return (
+      deliveries.length > 0 &&
+      deliveries.every(({ delivery }) => teammateRequest(delivery) && this.#mailbox.hasOwnReplyFrom(delivery.id))
     );
   }
 
