@@ -83,6 +83,8 @@ export const messages = {
   "browser.preview.image": "{title} のプレビュー",
   "browser.preview.openLabel": "開く",
   "browser.preview.close": "{title} を閉じる",
+  "browser.fullView.pageShownElsewhere":
+    "ブラウザーは現在別のページを表示しています。このページを選択するとここに表示されます。",
   "browser.secret.label": "安全な認証",
   "browser.secret.title.password": "パスワードを入力してください",
   "browser.secret.title.authenticator": "認証アプリのコードを入力してください",

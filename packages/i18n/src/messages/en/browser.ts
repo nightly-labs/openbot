@@ -83,6 +83,7 @@ export const messages = defineMessages("browser", {
   "browser.preview.image": "Preview of {title}",
   "browser.preview.openLabel": "Open",
   "browser.preview.close": "Close {title}",
+  "browser.fullView.pageShownElsewhere": "The browser shows another page now. Select this page to show it here.",
   "browser.secret.label": "Secure authentication",
   "browser.secret.title.password": "Enter your password",
   "browser.secret.title.authenticator": "Enter your authenticator code",

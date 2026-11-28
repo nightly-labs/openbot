@@ -84,6 +84,8 @@ export const messages = {
   "browser.preview.image": "{title} önizlemesi",
   "browser.preview.openLabel": "Aç",
   "browser.preview.close": "{title} sayfasını kapat",
+  "browser.fullView.pageShownElsewhere":
+    "Tarayıcı şu anda başka bir sayfa gösteriyor. Burada göstermek için bu sayfayı seçin.",
   "browser.secret.label": "Güvenli kimlik doğrulama",
   "browser.secret.title.password": "Şifrenizi girin",
   "browser.secret.title.authenticator": "Kimlik doğrulayıcı kodunuzu girin",
