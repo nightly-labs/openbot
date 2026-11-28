@@ -1600,6 +1600,19 @@ async function main(): Promise<void> {
         browser.listTabs().find((candidate) => candidate.id === v2Tab.id)?.diagnosticErrorCount ?? 0;
       return changedEventCount > changesBeforeDiagnosticError && currentErrors > errorsBeforeDiagnosticError;
     }, "the diagnostic error count to change");
+    const changesBeforeErrorBurst = changedEventCount;
+    let lastBurstErrorCount = -1;
+    const stopBurstWatch = browser.onChanged((tabs) => {
+      lastBurstErrorCount = tabs.find((candidate) => candidate.id === v2Tab.id)?.diagnosticErrorCount ?? 0;
+    });
+    await v2Contents.executeJavaScript(
+      "for (let index = 0; index < 2000; index += 1) console.error('smoke burst ' + index); true",
+      true,
+    );
+    await waitFor(async () => lastBurstErrorCount === 100, "the last tab update to carry the full error count");
+    stopBurstWatch();
+    const burstChanges = changedEventCount - changesBeforeErrorBurst;
+    if (burstChanges > 20) throw new Error(`A burst of 2000 console errors sent ${burstChanges} tab updates.`);
     const oversizedEnvironment = await callBrowserTool(browser, "set_environment", {
       tabId: v2Tab.id,
       preset: "custom",
