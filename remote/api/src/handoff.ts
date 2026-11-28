@@ -42,6 +42,7 @@ const SYNC_TIMEOUT_MILLISECONDS = 5_000;
 const PING_TIMEOUT_MILLISECONDS = 1_000;
 const PING_INTERVAL_MILLISECONDS = 1_000;
 const PEER_GONE_PINGS = 2;
+const PEER_HUNG_PINGS = 5;
 const TRUST_FLUSH_MILLISECONDS = 250;
 const TRUST_BATCH_LIMIT = 5_000;
 const HANDOFF_BODY_BYTES_LIMIT = 64 * 1024 * 1024;
@@ -105,6 +106,8 @@ export class SignalHandoff {
   #state: HandoffState = "starting";
   #role: SiblingRole | null = null;
   #missedPings = 0;
+  #unansweredPings = 0;
+  #pinging = false;
   #pingTimer: ReturnType<typeof setInterval> | null = null;
   #trustTimer: ReturnType<typeof setInterval> | null = null;
   #pendingTrust: TrustedResumeTokenEntry[] = [];
@@ -163,6 +166,7 @@ export class SignalHandoff {
   link(role: SiblingRole): void {
     this.#role = role;
     this.#missedPings = 0;
+    this.#unansweredPings = 0;
     this.#dependencies.signal.setSibling(this.#sibling(role));
     this.#dependencies.tokens.onTrustedResumeToken((entry) => {
       if (this.#pendingTrust.length < TRUST_BATCH_LIMIT) this.#pendingTrust.push(entry);
@@ -304,22 +308,34 @@ export class SignalHandoff {
   }
 
   async #ping(): Promise<void> {
-    if (this.#role === null) return;
+    if (this.#role === null || this.#pinging) return;
+    this.#pinging = true;
+    try {
+      this.#countPing(await this.#pingAnswer());
+    } finally {
+      this.#pinging = false;
+    }
+  }
+
+  async #pingAnswer(): Promise<"answered" | "gone" | "unanswered"> {
     const answer = await this.#post("/handoff/ping", "{}", PING_TIMEOUT_MILLISECONDS);
-    if (answer === "refused") {
-      this.#missedPings += 1;
-      if (this.#missedPings >= PEER_GONE_PINGS) this.#unlink("gone");
+    if (answer === "refused") return "gone";
+    if (answer === "failed") return "unanswered";
+    await answer.body?.cancel();
+    if (answer.status === 404 || answer.status === 409) return "gone";
+    return answer.ok ? "answered" : "unanswered";
+  }
+
+  #countPing(result: "answered" | "gone" | "unanswered"): void {
+    if (this.#role === null) return;
+    if (result === "answered") {
+      this.#missedPings = 0;
+      this.#unansweredPings = 0;
       return;
     }
-    if (typeof answer !== "string") {
-      await answer.body?.cancel();
-      if (answer.status === 404 || answer.status === 409) {
-        this.#missedPings += 1;
-        if (this.#missedPings >= PEER_GONE_PINGS) this.#unlink("gone");
-        return;
-      }
-    }
-    this.#missedPings = 0;
+    if (result === "gone") this.#missedPings += 1;
+    this.#unansweredPings += 1;
+    if (this.#missedPings >= PEER_GONE_PINGS || this.#unansweredPings >= PEER_HUNG_PINGS) this.#unlink("gone");
   }
 
   routes(): Record<string, (request: Request, server: Server<unknown>) => Response | Promise<Response>> {
