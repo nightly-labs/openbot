@@ -1,4 +1,5 @@
 import { stat } from "node:fs/promises";
+import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import {
   TELEGRAM_FILE_BYTES_LIMIT,
   TELEGRAM_TEXT_LIMIT,
@@ -24,6 +25,7 @@ import {
   type MessagingDriverOptions,
   type MessagingIngress,
   type MessagingPlaces,
+  type MessagingUploadSkip,
   type RecentMessages,
   type StatusReaction,
   TelegramCallError,
@@ -37,6 +39,7 @@ import { TELEGRAM_CALLBACK_PREFIXES, telegramPlacement, telegramThreadKey } from
 const RATE_LIMIT_RETRIES = 3;
 const RATE_LIMIT_WAIT_LIMIT_S = 60;
 const RATE_LIMIT_NOTICE_S = 5;
+const TOO_LARGE: MessagingUploadSkip = { reason: "too_large", limitBytes: TELEGRAM_FILE_BYTES_LIMIT };
 
 const REACTIONS: Record<StatusReaction, string> = {
   received: "👀",
@@ -184,15 +187,17 @@ class TelegramAdapter implements MessagingAdapter {
     files: MessagingAnswerFile[],
   ) {
     const skipped: string[] = [];
+    const skipReasons = new Map<string, MessagingUploadSkip>();
     let firstId: string | null = null;
     for (const file of files) {
       const sent = yield* Effect.result(
         Effect.gen({ self: this }, function* () {
           const size = yield* Effect.tryPromise({
             try: () => stat(file.path).then((info) => info.size),
-            catch: (cause) => new MessagingAdapterError({ cause }),
+            catch: () => new MessagingAdapterError({ cause: new Error("unreadable") }),
           });
-          if (size === 0 || size > TELEGRAM_FILE_BYTES_LIMIT) return false;
+          if (size === 0) return { reason: "empty" } as const;
+          if (size > TELEGRAM_FILE_BYTES_LIMIT) return TOO_LARGE;
           const ticket = yield* this.#call("sendDocument", {
             chat_id: this.#chatNumber(target),
             file_name: file.name.slice(0, 255) || "file",
@@ -202,12 +207,15 @@ class TelegramAdapter implements MessagingAdapter {
           const messageId = yield* this.#gateway.upload(ticket.uploadToken, file.path);
           this.#state.rememberThread(messageId, telegramThreadKey(target));
           firstId ??= String(messageId);
-          return true;
+          return null;
         }),
       );
-      if (Result.isFailure(sent) || !sent.success) skipped.push(file.name);
+      const skip = Result.isFailure(sent) ? uploadSkip(sent.failure.cause) : sent.success;
+      if (!skip) continue;
+      skipped.push(file.name);
+      skipReasons.set(file.name, skip);
     }
-    return { skipped, firstId };
+    return { skipped, firstId, skipReasons };
   });
 
   history(
@@ -362,6 +370,18 @@ class TelegramAdapter implements MessagingAdapter {
       }),
     );
   }
+}
+
+function uploadSkip(cause: unknown): MessagingUploadSkip {
+  if (cause instanceof TelegramCallError) {
+    if (cause.errorCode === 413 || cause.message.endsWith("file is too big")) return TOO_LARGE;
+    if (cause.errorCode === 503 && cause.message === "relay_unavailable") return { reason: "offline" };
+    if (cause.errorCode >= 500 || cause.message === "upload_failed") return { reason: "no_answer" };
+    return { reason: "refused", code: cause.code };
+  }
+  const localRead = isDynamicRecord(cause) && isString(cause.syscall);
+  if (localRead || (cause instanceof Error && cause.message === "unreadable")) return { reason: "unreadable" };
+  return { reason: "no_answer" };
 }
 
 function notModified(failure: MessagingAdapterError): boolean {
