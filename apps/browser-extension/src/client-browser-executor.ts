@@ -37,6 +37,7 @@ export interface CommandContext {
 
 interface Attached {
   idle: ReturnType<typeof setTimeout> | undefined;
+  takesInput: boolean;
 }
 
 const attached = new Map<number, Attached>();
@@ -124,17 +125,23 @@ async function attach(tabId: number): Promise<Attached> {
     await chrome.debugger.attach({ tabId }, "1.3").catch((error: unknown) => {
       throw new BrowserCommandError("failed", `Chrome could not attach to the tab: ${errorText(error)}`);
     });
-    entry = { idle: undefined };
+    entry = { idle: undefined, takesInput: false };
     attached.set(tabId, entry);
     await send(tabId, "Page.enable");
-    await send(tabId, "Emulation.setFocusEmulationEnabled", { enabled: true }).catch((error: unknown) => {
-      if (error instanceof TabNotAnswering) throw error;
-    });
   }
   clearTimeout(entry.idle);
   entry.idle = undefined;
   await overlay(tabId, { step: "show", label: workingLabel, x: 0, y: 0 });
   return entry;
+}
+
+async function attachForInput(tabId: number): Promise<void> {
+  const entry = await attach(tabId);
+  if (entry.takesInput) return;
+  entry.takesInput = true;
+  await send(tabId, "Emulation.setFocusEmulationEnabled", { enabled: true }).catch((error: unknown) => {
+    if (error instanceof TabNotAnswering) throw error;
+  });
 }
 
 type OverlayInput = Parameters<typeof pageOverlay>[0];
@@ -247,7 +254,7 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
       case "press":
         await context.allow("site", url, command.key);
         if (looksLikeGrant(url)) await context.allow("sign-in", url, command.key);
-        await attach(id);
+        await attachForInput(id);
         if (typesText(command.key)) {
           const focused = await inPage(id, focusedField, {});
           if (focused.password === true) await context.allow("password", url, command.key);
@@ -456,7 +463,7 @@ async function click(
   context: CommandContext,
 ): Promise<ClientBrowserResult> {
   await context.allow("site", url, targetWords(target));
-  await attach(id);
+  await attachForInput(id);
   const found = await locate(id, target, false);
   if (looksLikeGrant(url) || looksLikeGrant(found.href)) await context.allow("sign-in", url, found.label);
   if (found.download) await context.allow("download", url, found.href || found.label);
@@ -475,7 +482,7 @@ async function typeText(
   context: CommandContext,
 ): Promise<ClientBrowserResult> {
   await context.allow("site", url, targetWords(command.target));
-  await attach(id);
+  await attachForInput(id);
   const found = await locate(id, command.target, false);
   if (found.password) await context.allow("password", url, found.label);
   else if (found.payment) await context.allow("payment", url, found.label);
@@ -493,7 +500,7 @@ async function typeText(
 }
 
 async function scroll(id: number, deltaX: number, deltaY: number): Promise<ClientBrowserResult> {
-  await attach(id);
+  await attachForInput(id);
   const before = await viewport(id);
   await send(id, "Input.dispatchMouseEvent", {
     type: "mouseWheel",
@@ -676,7 +683,7 @@ async function pageOverlay(input: {
   const EDGE = "217 138 201";
   const INK = "#040007";
   const LIFE_MS = 36_000;
-  const reduced = document.hidden || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let host = document.querySelector<HTMLElement>(TAG);
   if (input.step === "remove") {
     host?.remove();
@@ -778,7 +785,7 @@ async function pageOverlay(input: {
       : cursor.style.transform;
   cursor.style.display = "block";
   cursor.style.transform = to;
-  if (!reduced && from !== to)
+  if (!reduced && !document.hidden && from !== to)
     await cursor
       .animate([{ transform: from }, { transform: to }], { duration: 350, easing: "cubic-bezier(0.22, 1, 0.36, 1)" })
       .finished.catch(() => undefined);
