@@ -127,6 +127,9 @@ async function attach(tabId: number): Promise<Attached> {
     entry = { idle: undefined };
     attached.set(tabId, entry);
     await send(tabId, "Page.enable");
+    await send(tabId, "Emulation.setFocusEmulationEnabled", { enabled: true }).catch((error: unknown) => {
+      if (error instanceof TabNotAnswering) throw error;
+    });
   }
   clearTimeout(entry.idle);
   entry.idle = undefined;
@@ -500,6 +503,7 @@ async function scroll(id: number, deltaX: number, deltaY: number): Promise<Clien
     deltaY,
   });
   await sleep(300);
+  await inPage(id, pageFrames, { count: 2, limitMs: 1_500 });
   const after = await viewport(id);
   return result(
     `Scrolled to ${Math.round(after.y)} of ${Math.max(0, Math.round(after.page - after.height))} px.`,
@@ -672,7 +676,7 @@ async function pageOverlay(input: {
   const EDGE = "217 138 201";
   const INK = "#040007";
   const LIFE_MS = 36_000;
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = document.hidden || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let host = document.querySelector<HTMLElement>(TAG);
   if (input.step === "remove") {
     host?.remove();
@@ -803,6 +807,15 @@ async function pageOverlay(input: {
         );
     press.onfinish = () => ripple.remove();
   }
+  return { done: true };
+}
+
+async function pageFrames(input: { count: number; limitMs: number }) {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, input.limitMs);
+    const step = (left: number) => (left === 0 ? resolve() : requestAnimationFrame(() => step(left - 1)));
+    step(input.count);
+  });
   return { done: true };
 }
 
