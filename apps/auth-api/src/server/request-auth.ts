@@ -68,6 +68,7 @@ import {
 import { SessionCache } from "./session-cache";
 import { SkillMarketplace, SkillMarketplaceError } from "./skill-marketplace";
 import { SlackAppError, SlackAppService } from "./slack-app";
+import { SOURCE_IP_RETRY_AFTER_SECONDS, sourceIpAllowances } from "./source-ip-rate-limit";
 import {
   type OwnerTransferEmailDelivery,
   requireWorkerBindings,
@@ -111,6 +112,7 @@ export function requestAuthService(): AuthService {
       new CompanySignInService(bindings)
         .usesCompanySignIn(email)
         .pipe(Effect.mapError(() => new AuthOperationError({ message: "Account operation failed." }))),
+    sourceIpAllowances: sourceIpAllowances(bindings),
   });
 }
 
@@ -118,6 +120,7 @@ export function requestCompanySignIn(): CompanySignInService {
   const bindings = requireWorkerBindings(env);
   const remote = lazyRemoteControlPlane(bindings);
   return new CompanySignInService(bindings, {
+    allowSourceIp: sourceIpAllowances(bindings).signIn,
     flushSessionRevocations: () => Effect.sync(() => schedule(deliverPendingRemoteAuthEvents(bindings, Date.now()))),
     revokeMembership: (actorUserId, hostId, membershipId) =>
       remote().changeMembership(actorUserId, { hostId, membershipId, revoke: true }).pipe(Effect.asVoid),
@@ -541,11 +544,24 @@ export const requireServerClaimsAdmin = Effect.fn("Auth.requireServerClaimsAdmin
   return yield* adminRequestAllowed(request, (bindings) => bindings.SERVER_CLAIMS_ADMIN_TOKEN);
 });
 
+export const enforceInvitePreviewRateLimit = Effect.fn("RemoteInvites.enforcePreviewRateLimit")(function* (
+  sourceIp: string,
+) {
+  if (yield* sourceIpAllowances(requireWorkerBindings(env)).signIn(`invite-preview:ip:${sourceIp}`)) return;
+  return yield* new AuthServiceError(
+    429,
+    "rate_limited",
+    "Too many requests. Try again later.",
+    SOURCE_IP_RETRY_AFTER_SECONDS,
+  );
+});
+
 export function requestContactMessageServices(): ContactMessageServices {
   const bindings = requireWorkerBindings(env);
   return {
     repository: new D1AuthRepository(bindings.DB),
     now: () => Date.now(),
+    allowSourceIp: sourceIpAllowances(bindings).contact,
     delivery: () => createContactMessageDelivery(bindings, accountAnalytics(bindings)),
   };
 }
