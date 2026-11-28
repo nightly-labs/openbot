@@ -483,6 +483,10 @@ export function createRemoteApiApp(
         const linked = update.linkCode
           ? await runtime.runPromise(signal.linkTelegramChat(botId, update.chatId, update.linkCode))
           : false;
+        if (typeof linked === "string") {
+          signal.refuseTelegramLink(botId, update.chatId, linked);
+          return emptyResponse(200);
+        }
         signal.deliverTelegram(
           botId,
           update.chatId,

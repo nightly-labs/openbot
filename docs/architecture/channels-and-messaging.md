@@ -719,8 +719,12 @@ must not reach any host. Only Signal has it (`TELEGRAM_BOT_TOKENS`), and the con
   (`telegram_chat_routes`, `telegram_link_codes`: hashes only, no chat name), routes the chat to that
   host's socket at once, and passes the update on with `linked: true`; the host makes the
   connection only on that flag, because anyone in a routed chat can send a `/start` with any code.
-  The open code holds the host's socket until the link or its expiry, as no connection may hold it. Another
-  account's host gets `telegram_chat_taken`.
+  The open code holds the host's socket until the link or its expiry, as no connection may hold it. When
+  the Worker refuses the link (`telegram_chat_taken` for a chat of another account, `telegram_chat_limit`,
+  `telegram_link_invalid` for an expired or used code) or does not answer, Signal does not pass the
+  update on. It posts one `status.messaging.telegramLink*` reply in the chat, at most once in 30 s for
+  each chat: a generic text in a group, the reason in a direct chat. The host gets nothing, so the
+  OpenBot dialog keeps waiting until the user closes it.
 - **Updates.** Telegram posts to `https://signal.openbot.run/v1/telegram/updates/<bot ID>` with a
   secret header that Signal derives for each bot. Signal reads only the chat ID, a link code and a
   callback query ID, and sends `telegram-delivery` to the socket that holds the chat. It always

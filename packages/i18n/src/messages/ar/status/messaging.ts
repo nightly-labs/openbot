@@ -38,6 +38,14 @@ export const messages = {
   "status.messaging.telegramLinked": "OpenBot متصل بهذه الدردشة. اذكر {bot} أو ردّ على رسالة من OpenBot لسؤال الوكلاء.",
   "status.messaging.telegramNotLinked":
     "OpenBot غير متصل بهذه الدردشة. لربطه، افتح تطبيق OpenBot وانتقل إلى المتجر ← التطبيقات ← Telegram، ثم اختر «إضافة إلى مجموعة» أو «فتح دردشة مباشرة».",
+  "status.messaging.telegramLinkTaken":
+    "حساب OpenBot آخر متصل بهذه الدردشة. لربطها بحسابك في OpenBot، اقطع الاتصال أولًا في الحساب الآخر: المتجر ← التطبيقات ← Telegram ← «قطع الاتصال».",
+  "status.messaging.telegramLinkLimit":
+    "وصل خادم OpenBot هذا إلى الحد الأقصى لدردشات Telegram. لربط هذه الدردشة، اقطع الاتصال بدردشة أخرى في OpenBot: المتجر ← التطبيقات ← Telegram.",
+  "status.messaging.telegramLinkExpired":
+    "انتهت صلاحية هذا الرابط أو سبق استخدامه. في OpenBot، انتقل إلى المتجر ← التطبيقات ← Telegram واختر «فتح دردشة مباشرة» أو «إضافة إلى مجموعة» مرة أخرى.",
+  "status.messaging.telegramLinkFailed":
+    "تعذّر على OpenBot ربط هذه الدردشة. انتظر بضع دقائق، ثم في OpenBot انتقل إلى المتجر ← التطبيقات ← Telegram واختر «إضافة إلى مجموعة» أو «فتح دردشة مباشرة» مرة أخرى.",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "يجيب في Telegram ويسأل الفريق",
   "status.messaging.whatsappNoAgent": "لا يوجد وكيل يستطيع الإجابة هنا بعد. أضف WhatsApp Orchestrator في OpenBot.",

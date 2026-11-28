@@ -42,6 +42,14 @@ export const messages = {
     "OpenBot はこのチャットに接続されています。エージェントに依頼するには、{bot} をメンションするか、OpenBot のメッセージに返信してください。",
   "status.messaging.telegramNotLinked":
     "OpenBot はこのチャットに接続されていません。接続するには、OpenBot アプリを開き、マーケットプレイス → アプリ → Telegram で「グループに追加」または「ダイレクトチャットを開く」を選択してください。",
+  "status.messaging.telegramLinkTaken":
+    "別の OpenBot アカウントがこのチャットに接続されています。あなたの OpenBot に接続するには、まず別のアカウントで切断してください: マーケットプレイス → アプリ → Telegram →「切断」。",
+  "status.messaging.telegramLinkLimit":
+    "この OpenBot サーバーの Telegram チャット数は上限に達しています。このチャットを接続するには、OpenBot で別のチャットを切断してください: マーケットプレイス → アプリ → Telegram。",
+  "status.messaging.telegramLinkExpired":
+    "このリンクは期限切れか、すでに使用されています。OpenBot でマーケットプレイス → アプリ → Telegram を開き、もう一度「ダイレクトチャットを開く」または「グループに追加」を選択してください。",
+  "status.messaging.telegramLinkFailed":
+    "OpenBot はこのチャットを接続できませんでした。数分待ってから、OpenBot でマーケットプレイス → アプリ → Telegram を開き、もう一度「グループに追加」または「ダイレクトチャットを開く」を選択してください。",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Telegram で回答し、チームに依頼します",
   "status.messaging.whatsappNoAgent":

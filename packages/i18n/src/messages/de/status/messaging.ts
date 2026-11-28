@@ -41,6 +41,14 @@ export const messages = {
     "OpenBot ist mit diesem Chat verbunden. Erwähne {bot} oder antworte auf eine Nachricht von OpenBot, um die Agenten zu fragen.",
   "status.messaging.telegramNotLinked":
     "OpenBot ist nicht mit diesem Chat verbunden. Öffne zum Verbinden die OpenBot-App, gehe zu Marketplace → Apps → Telegram und wähle „Zu Gruppe hinzufügen“ oder „Direkten Chat öffnen“.",
+  "status.messaging.telegramLinkTaken":
+    "Ein anderes OpenBot-Konto ist mit diesem Chat verbunden. Um ihn mit deinem OpenBot zu verbinden, trenne ihn zuerst im anderen Konto: Marketplace → Apps → Telegram → „Trennen“.",
+  "status.messaging.telegramLinkLimit":
+    "Dieser OpenBot-Server hat die maximale Anzahl an Telegram-Chats. Um diesen Chat zu verbinden, trenne in OpenBot einen anderen Chat: Marketplace → Apps → Telegram.",
+  "status.messaging.telegramLinkExpired":
+    "Dieser Link ist abgelaufen oder wurde schon verwendet. Gehe in OpenBot zu Marketplace → Apps → Telegram und wähle erneut „Direkten Chat öffnen“ oder „Zu Gruppe hinzufügen“.",
+  "status.messaging.telegramLinkFailed":
+    "OpenBot konnte diesen Chat nicht verbinden. Warte ein paar Minuten. Gehe dann in OpenBot zu Marketplace → Apps → Telegram und wähle erneut „Zu Gruppe hinzufügen“ oder „Direkten Chat öffnen“.",
   "status.messaging.telegramOrchestratorName": "Telegram-Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Antwortet in Telegram und fragt das Team",
   "status.messaging.whatsappNoAgent":

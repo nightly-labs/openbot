@@ -77,6 +77,43 @@ const GITHUB_REPOSITORY = 77;
 const LINK_HOST_ID = "host-link-e2e";
 const LINK_CHAT = "-500";
 const LINK_CODE = randomBytes(32).toString("base64url");
+const REFUSED_LINKS = [
+  {
+    chatId: "880001",
+    code: randomBytes(32).toString("base64url"),
+    status: 409,
+    error: "telegram_chat_taken",
+    text: "status.messaging.telegramLinkTaken",
+  },
+  {
+    chatId: "880002",
+    code: randomBytes(32).toString("base64url"),
+    status: 409,
+    error: "telegram_chat_limit",
+    text: "status.messaging.telegramLinkLimit",
+  },
+  {
+    chatId: "880003",
+    code: randomBytes(32).toString("base64url"),
+    status: 404,
+    error: "telegram_link_invalid",
+    text: "status.messaging.telegramLinkExpired",
+  },
+  {
+    chatId: "880004",
+    code: randomBytes(32).toString("base64url"),
+    status: 503,
+    error: "internal_error",
+    text: "status.messaging.telegramLinkFailed",
+  },
+  {
+    chatId: "-880005",
+    code: randomBytes(32).toString("base64url"),
+    status: 409,
+    error: "telegram_chat_taken",
+    text: "status.messaging.telegramLinkFailed",
+  },
+] as const;
 const OFFLINE_LINKED_CHAT = "-700";
 const FAILED_LOOKUP_CHAT = "-701";
 const UNLINKED_CHAT = "-702";
@@ -284,6 +321,9 @@ function startControlPlane(port: number): Promise<Server> {
       return answer(200, { valid: payload.hostId !== INACTIVE_HOST_ID });
     }
     if (path === "/v2/remote/telegram-route/validate") return answer(200, { chats: payload.chats });
+    const refusedLink = REFUSED_LINKS.find((link) => link.code === payload.code);
+    if (path === "/v2/remote/telegram-route/link" && refusedLink)
+      return answer(refusedLink.status, { error: { code: refusedLink.error, message: "refused" } });
     if (path === "/v2/remote/telegram-route/link")
       return payload.code === LINK_CODE ? answer(200, { hostId: LINK_HOST_ID, linkedAt: Date.now() }) : answer(404);
     if (path === "/v2/remote/route-wake") {
@@ -909,6 +949,43 @@ try {
       return `one notice in ${expected.join(", ")}; none for a linked chat, a failed lookup, plain text, a reply, a thread, a rename, a button or a link`;
     },
   );
+
+  await check("A refused Telegram link gets one reason in the chat and reaches no host", async () => {
+    const start = (chatId: string, code: string) =>
+      JSON.stringify({
+        update_id: 1,
+        message: {
+          message_id: 1,
+          from: { id: 5 },
+          chat: { id: Number(chatId), type: chatId.startsWith("-") ? "group" : "private" },
+          text: `/start ${code}`,
+          entities: [{ type: "bot_command", offset: 0, length: 6 }],
+        },
+      });
+    for (const link of REFUSED_LINKS) {
+      const answer = await postUpdate(start(link.chatId, link.code));
+      expect(answer.status === 200, `webhook answer ${answer.status}`);
+    }
+    const [taken] = REFUSED_LINKS;
+    const again = await postUpdate(start(taken.chatId, taken.code));
+    expect(again.status === 200, `repeated webhook answer ${again.status}`);
+    const repliesIn = (chatId: string) => botApiCalls.filter((call) => call.chatId === Number(chatId));
+    const deadline = Date.now() + 5_000;
+    while (REFUSED_LINKS.some((link) => repliesIn(link.chatId).length === 0) && Date.now() < deadline)
+      await new Promise((next) => setTimeout(next, 20));
+    for (const link of REFUSED_LINKS) {
+      const replies = repliesIn(link.chatId);
+      expect(replies.length === 1, `${replies.length} replies in ${link.chatId}`);
+      expect(
+        replies[0]?.method === "sendMessage" &&
+          replies[0].body === JSON.stringify({ chat_id: Number(link.chatId), text: sourceText(link.text) }),
+        `reply in ${link.chatId}: ${replies[0]?.body}`,
+      );
+    }
+    const passedOn = routeWakes.filter((call) => REFUSED_LINKS.some((link) => link.chatId === call.chatId));
+    expect(passedOn.length === 0, `route lookups for refused links: ${passedOn.length}`);
+    return "taken, limit, expired and unavailable each gave one reason; a group got the generic text; a repeat got none; no update went on";
+  });
 
   await check("An account event with a bad or stale signature gets 401; a signed one revokes the route", async () => {
     const body = JSON.stringify({ type: "telegram-route-revoked", botId: BOT_ID, chatId: ROUTED_CHAT, through: 2_000 });

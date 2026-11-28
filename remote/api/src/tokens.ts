@@ -191,7 +191,7 @@ export class RemoteTokenService {
     botId: string,
     chatId: string,
     code: string,
-  ) => Effect.Effect<TelegramChatLink | null, RemoteTokenError>;
+  ) => Effect.Effect<TelegramLinkAnswer, RemoteTokenError>;
   readonly #validateDiscordRoute: (
     hostId: string,
     guilds: DiscordRouteGuild[],
@@ -229,7 +229,7 @@ export class RemoteTokenService {
         botId: string,
         chatId: string,
         code: string,
-      ) => Effect.Effect<TelegramChatLink | null, RemoteTokenError>;
+      ) => Effect.Effect<TelegramLinkAnswer, RemoteTokenError>;
       validateDiscordRoute?: (hostId: string, guilds: DiscordRouteGuild[]) => Effect.Effect<string[], RemoteTokenError>;
       validateWebhookRoute?: (hostId: string, routes: WebhookRoute[]) => Effect.Effect<string[], RemoteTokenError>;
     } = {},
@@ -644,6 +644,12 @@ export interface TelegramChatLink {
   hostId: string;
   linkedAt: number;
 }
+
+export const TELEGRAM_LINK_REFUSALS = ["telegram_chat_taken", "telegram_chat_limit", "telegram_link_invalid"] as const;
+
+export type TelegramLinkRefusal = (typeof TELEGRAM_LINK_REFUSALS)[number];
+
+export type TelegramLinkAnswer = TelegramChatLink | TelegramLinkRefusal | null;
 
 export function telegramWebhookSecret(webhookSecret: string, botId: string): string {
   return createHmac("sha256", webhookSecret).update(`telegram-webhook:${botId}`).digest("base64url");
