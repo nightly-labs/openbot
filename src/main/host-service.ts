@@ -1601,6 +1601,10 @@ export class HostService extends EventEmitter<HostEvents> {
     (operation) => this.#provide(operation),
   ).bind(this);
 
+  limitEarlierMemberMcpServers(): Effect.Effect<void> {
+    return this.#api.limitEarlierMemberMcpServers();
+  }
+
   copyAgentAccess(sourceAgentId: string, agentId: string): Effect.Effect<void> {
     return this.#api.copyAgentAccess(sourceAgentId, agentId);
   }

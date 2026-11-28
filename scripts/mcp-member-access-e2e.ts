@@ -273,6 +273,7 @@ async function startHost(withAccess = false): Promise<Host> {
     mcpSignIns: signIns,
     signInRelay: relay,
   });
+  await Effect.runPromise(server.limitEarlierMemberMcpServers());
   const port = await Effect.runPromise(server.start());
   return { database, agentStore, agents, server, team, roles, port };
 }
@@ -930,6 +931,69 @@ try {
     } finally {
       await recorder.stop(true);
     }
+  });
+
+  await step("access: a start limits a server that a member added before, only once", async () => {
+    const before = current();
+    const ownerId = before.team.listMembers().find((candidate) => candidate.role === "owner")?.id;
+    assert.ok(ownerId, "The team has no owner.");
+    const memberAgentId = before.agents.listAgents().find((agent) => agent.name === "Member agent")?.id;
+    assert.ok(memberAgentId, "The member's agent is missing.");
+    const rows = new McpServerStore(before.database);
+    const noEntry = rows.save(httpServer("old-member-no-entry", "https://mcp.asana.com/sse"));
+    const openEntry = rows.save(httpServer("old-member-open-entry", "https://mcp.atlassian.com/v1/sse"));
+    const byOwner = rows.save(httpServer("old-owner-server", "https://mcp.stripe.com"));
+    const byGoneMember = rows.save(httpServer("old-gone-member-server", "https://mcp.paypal.com/sse"));
+    const ownerBefore = await login(OWNER);
+    const linearId = servers((await call("GET", MCP_ROUTES.list, { token: ownerBefore })).body).find(
+      (row) => row.name === "linear",
+    )?.id;
+    assert.ok(linearId, "The member's new server is missing.");
+    const linearBefore = (await readAccess(ownerBefore)).servers?.[linearId];
+    assert.ok(linearBefore?.agents, "The member's new server has no list of agents.");
+    await stopHost();
+
+    const ownersPath = join(userData, MCP_SERVER_OWNERS_FILE);
+    const ownersFile = JSON.parse(await readFile(ownersPath, "utf8"));
+    const olderOwners = {
+      ...ownersFile.owners,
+      [noEntry.id]: memberId,
+      [openEntry.id]: memberId,
+      [byOwner.id]: ownerId,
+      [byGoneMember.id]: "member-removed-earlier",
+    };
+    writeFileSync(ownersPath, JSON.stringify({ ...ownersFile, owners: olderOwners }));
+    const accessPath = join(userData, MCP_ACCESS_FILE);
+    const { memberServersLimited, ...olderAccess } = JSON.parse(await readFile(accessPath, "utf8"));
+    assert.equal(memberServersLimited, true, "The first start with access did not record the step.");
+    const keptFields: McpServerAccess = { agents: null, everyone: "none", roles: { [roleId]: "use" } };
+    olderAccess.servers[openEntry.id] = keptFields;
+    writeFileSync(accessPath, JSON.stringify(olderAccess));
+
+    host = await startHost(true);
+    const ownerAgain = await login(OWNER);
+    const entries = (await readAccess(ownerAgain)).servers ?? {};
+    assert.deepEqual(entries[noEntry.id], { ...OPEN, agents: [memberAgentId] }, "A member server with no entry.");
+    assert.deepEqual(entries[openEntry.id], { ...keptFields, agents: [memberAgentId] }, "A member server at null.");
+    assert.deepEqual(entries[byOwner.id], OPEN, "The step limited the owner's server.");
+    assert.deepEqual(entries[byGoneMember.id], OPEN, "The step limited the server of a removed member.");
+    assert.deepEqual(entries[linearId], linearBefore, "The step changed an entry that had a list of agents.");
+    const stored = JSON.parse(await readFile(accessPath, "utf8"));
+    assert.equal(stored.memberServersLimited, true, "The step did not record that it ran.");
+    assert.equal(stored.servers[byOwner.id], undefined, "The step wrote an entry for the owner's server.");
+    assert.deepEqual(JSON.parse(await readFile(ownersPath, "utf8")).owners, olderOwners, "The owner records changed.");
+
+    assert.equal((await setAccess(ownerAgain, noEntry.id, OPEN)).status, 200);
+    await stopHost();
+    host = await startHost(true);
+    const afterSecondStart = (await readAccess(await login(OWNER))).servers ?? {};
+    assert.deepEqual(afterSecondStart[noEntry.id], OPEN, "A second start undid the admin's choice.");
+    assert.deepEqual(afterSecondStart[openEntry.id], { ...keptFields, agents: [memberAgentId] });
+    return {
+      limited: entries[noEntry.id],
+      keptFields: entries[openEntry.id],
+      afterAdmin: afterSecondStart[noEntry.id],
+    };
   });
 
   await step("access: a removed server loses its entry", async () => {
