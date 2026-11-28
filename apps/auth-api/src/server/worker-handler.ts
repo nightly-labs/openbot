@@ -182,7 +182,7 @@ export function createWorkerHandler(
         yield* pruneExpiredRateLimits(bindings.DB, now).pipe(
           Effect.catch(() => Effect.sync(() => console.warn("Rate limit retention failed."))),
         );
-        return isDailyRetentionRun(now) ? yield* prune(bindings.DB, now) : null;
+        return isAuthRetentionRun(now) ? yield* prune(bindings.DB, now) : null;
       });
       const [retention, , sites] = await runApiEffect(
         Effect.all(
@@ -491,9 +491,10 @@ function isEmailSignInStart(request: Request): boolean {
   );
 }
 
-function isDailyRetentionRun(scheduledTime: number): boolean {
-  const scheduled = new Date(scheduledTime);
-  return scheduled.getUTCHours() === 0 && scheduled.getUTCMinutes() === 0;
+const AUTH_RETENTION_MINUTE = 35;
+
+function isAuthRetentionRun(scheduledTime: number): boolean {
+  return new Date(scheduledTime).getUTCMinutes() === AUTH_RETENTION_MINUTE;
 }
 
 function logRetentionResult(result: AuthRetentionResult): void {
