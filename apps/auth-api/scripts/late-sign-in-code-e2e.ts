@@ -74,14 +74,19 @@ const service = new AuthService({
   now: () => clock,
 });
 
+const DEVICE = "198.51.100.10";
+const OTHER_DEVICE = "203.0.113.20";
 let ip = 0;
 function nextIp(): string {
   ip += 1;
-  return `198.51.100.${ip}`;
+  return `192.0.2.${ip}`;
 }
 
-async function start(email: string): Promise<{ challengeId: string; code: string; expiresAt: number }> {
-  const started = await Effect.runPromise(service.startEmailSignIn(email, nextIp()));
+async function start(
+  email: string,
+  device = DEVICE,
+): Promise<{ challengeId: string; code: string; expiresAt: number }> {
+  const started = await Effect.runPromise(service.startEmailSignIn(email, device));
   const delivered = sent.at(-1);
   if (!delivered || delivered.email !== email) throw new Error("No code was sent.");
   return { challengeId: started.challengeId, code: delivered.code, expiresAt: started.expiresAt };
@@ -117,7 +122,7 @@ try {
     "late code from the first email works after a new code was sent",
     (await verify(second.challengeId, first.code)) === "verified",
   );
-  check("sign-in uses up every open code of the email", (await openChallenges(resend)) === 0);
+  check("sign-in uses up the earlier codes of this device", (await openChallenges(resend)) === 0);
   check(
     "newest code cannot start a second session",
     (await verify(second.challengeId, second.code)) === "invalid_sign_in_code",
@@ -147,6 +152,17 @@ try {
   const theirs = await start(other);
   check("code of another email is refused", (await verify(mine.challengeId, theirs.code)) === "invalid_sign_in_code");
   check("refused code leaves the other email's request open", (await openChallenges(other)) === 1);
+
+  const seen = "seen@example.test";
+  const victim = await start(seen);
+  clock += 2 * MINUTE;
+  const attacker = await start(seen, OTHER_DEVICE);
+  check(
+    "a code seen by another device does not sign it in",
+    (await verify(attacker.challengeId, victim.code)) === "invalid_sign_in_code",
+  );
+  check("the code still works on its own device", (await verify(victim.challengeId, victim.code)) === "verified");
+  check("sign-in leaves the request of another device open", (await openChallenges(seen)) === 1);
 
   const guess = "guess@example.test";
   const guessed = await start(guess);
