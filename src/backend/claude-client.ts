@@ -90,6 +90,7 @@ import {
   claudeWakeTurnId,
   isClaudeNoResponsePlaceholder,
 } from "./claude-history";
+import { claudeOwnMcpServerNames } from "./claude-own-mcp";
 import { readClaudeStoredSignIn } from "./claude-stored-sign-in";
 import {
   CLAUDE_WORKSPACE_MANAGED_SETTINGS,
@@ -441,6 +442,7 @@ interface ThreadRuntime {
   nextTurnId: string | null;
   unreadSteers: Map<string, { deliveryId: string; turnId: string }>;
   streamMessage: { id: string | null; thinkingBlocks: Map<number, string> };
+  mcpServerNames: ReadonlySet<string>;
   mcpConfigFile: string | null;
   settingsFile: string | null;
   stderr: ClaudeStderrTail;
@@ -869,7 +871,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     runtime: ThreadRuntime,
     message: ClaudeStreamMessage,
   ) {
-    const failed = failedClaudeMcpServers(message.mcp_servers);
+    const failed = failedClaudeMcpServers(message.mcp_servers).filter((name) => runtime.mcpServerNames.has(name));
     if (failed.length === 0) return;
     const query = runtime.query;
     yield* Effect.forkIn(
@@ -1605,6 +1607,18 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           )
         : null;
     const plugins = [skillPlugin, homeSkillPlugin].filter((plugin) => plugin !== null);
+    const ownMcpNames =
+      userSetup && !config.workspaceOnly
+        ? yield* claudeOwnMcpServerNames(configDirectory, config.cwd).pipe(
+            Effect.catch((error) =>
+              Effect.sync(() => {
+                queryLogger.warn("Claude starts with only the MCP servers of OpenBot.", { path: error.path });
+                return null;
+              }),
+            ),
+          )
+        : null;
+    const blockedMcpNames = ownMcpNames?.filter((name) => !Object.hasOwn(handoff?.servers ?? {}, name)) ?? [];
     const launchPath = yield* cliLaunchPath(this.#cli.executable, this.#cli.source);
     const openBotServers = handoff ? this.#createOpenBotServers(threadId, config.channelTools) : {};
     const nodeOptions = this.#agentEnvironment?.().NODE_OPTIONS;
@@ -1651,6 +1665,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const flagSettings: Settings = {
       ...openBotSettings,
       ...nodeOptionsSettings,
+      ...(blockedMcpNames.length > 0
+        ? { deniedMcpServers: blockedMcpNames.map((serverName) => ({ serverName })) }
+        : {}),
       ...(openBotSettings.env || nodeOptionsSettings.env
         ? { env: { ...openBotSettings.env, ...nodeOptionsSettings.env } }
         : {}),
@@ -1709,7 +1726,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             ? { tools: [] }
             : { disallowedTools: [...CLAUDE_NATIVE_SCHEDULING, ...CLAUDE_DUPLICATE_TOOLS, ...CLAUDE_HOST_TOOLS] }),
           settingSources,
-          strictMcpConfig: true,
+          strictMcpConfig: ownMcpNames === null,
           permissionMode: "default",
           includePartialMessages: true,
           persistSession: config.persistSession,
@@ -1783,6 +1800,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       nextTurnId: null,
       unreadSteers: new Map(),
       streamMessage: { id: null, thinkingBlocks: new Map<number, string>() },
+      mcpServerNames: new Set(Object.keys({ ...handoff?.servers, ...openBotServers })),
       mcpConfigFile,
       settingsFile,
       stderr,

@@ -344,9 +344,9 @@ export const messages = {
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Mijn Claude Code-configuratie gebruiken",
   "provider.settings.claudeUserSetupDescription":
-    "Agents laden je CLAUDE.md, skills, agents, hooks en plug-ins uit ~/.claude. Uit: elke beurt stuurt een kortere prompt. Bestanden van de werkruimte worden nog steeds geladen.",
+    "Agents laden je CLAUDE.md, skills, agents, hooks en plug-ins uit ~/.claude. Ze kunnen ook je claude.ai-connectors en plug-intools gebruiken zonder eerst te vragen. Uit: elke beurt stuurt een kortere prompt. Bestanden van de werkruimte worden nog steeds geladen.",
   "provider.settings.claudeUserSetupServerDescription":
-    "Agents laden CLAUDE.md, skills, agents, hooks en plug-ins uit ~/.claude op de server. Uit: elke beurt stuurt een kortere prompt. Bestanden van de werkruimte worden nog steeds geladen.",
+    "Agents laden CLAUDE.md, skills, agents, hooks en plug-ins uit ~/.claude op de server. Ze kunnen ook de claude.ai-connectors en plug-intools van de server gebruiken zonder eerst te vragen. Uit: elke beurt stuurt een kortere prompt. Bestanden van de werkruimte worden nog steeds geladen.",
   "provider.settings.claudeUserSetupLoadFailed": "Kan de Claude Code-instelling niet laden.",
   "provider.settings.context": "Context",
   "provider.settings.compactWindow": "Chats comprimeren bij",

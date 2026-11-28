@@ -371,6 +371,7 @@
     "test:opencode-azure-responses": "bun scripts/opencode-azure-responses-e2e.ts",
     "test:opencode-mistral-reasoning": "bun scripts/opencode-mistral-reasoning-e2e.ts",
     "test:claude-api-key": "bun scripts/claude-api-key-e2e.ts",
+    "test:claude-own-mcp": "bun scripts/claude-own-mcp-e2e.ts",
     "test:claude-stored-sign-in": "bun scripts/claude-stored-sign-in-e2e.ts",
     "test:cursor-usage": "bun scripts/cursor-usage-e2e.ts",
     "test:cursor-key-accounts": "bun scripts/cursor-key-accounts-e2e.ts",
