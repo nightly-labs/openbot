@@ -96,7 +96,7 @@ import {
   hostStateStore,
 } from "./host-state";
 import type { HostStateCopy, HostStateCredential, HostStateListing, HostStateSession } from "./host-state-object";
-import { primaryD1, replicaD1 } from "./observed-d1";
+import { primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
 import { CHECKOUT_LIFETIME_SECONDS } from "./stripe-client";
 import type { AuthUser, WorkerBindings } from "./types";
@@ -1462,7 +1462,10 @@ export class RemoteControlPlane {
           Effect.map((result) => result.results ?? []),
         );
       const replica = yield* memberHosts(replicaD1(dependencies.database));
-      const rows = replica.length > 0 ? replica : yield* memberHosts(primaryD1(dependencies.database));
+      const rows =
+        replica.length > 0 || replicaShowsClientWrites(dependencies.database)
+          ? replica
+          : yield* memberHosts(primaryD1(dependencies.database));
       return listedHosts(rows, dependencies.now());
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1503,7 +1506,10 @@ export class RemoteControlPlane {
           })),
         );
       const replica = yield* hostsAndTransfers(replicaD1(dependencies.database));
-      const listed = replica.hosts.length > 0 ? replica : yield* hostsAndTransfers(primaryD1(dependencies.database));
+      const listed =
+        replica.hosts.length > 0 || replicaShowsClientWrites(dependencies.database)
+          ? replica
+          : yield* hostsAndTransfers(primaryD1(dependencies.database));
       return {
         hosts: listedHosts(listed.hosts, now),
         pendingIncomingTransfers: listed.transfers.map(ownerTransferRecord),
