@@ -179,6 +179,16 @@
       "name": "CONTACT_IP_RATE_LIMITER",
       "namespace_id": "2026112813",
       "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      "name": "NEAR_RELAY_RATE_LIMITER",
+      "namespace_id": "2026112821",
+      "simple": { "limit": 120, "period": 60 }
+    },
+    {
+      "name": "NEAR_CREATE_RATE_LIMITER",
+      "namespace_id": "2026112822",
+      "simple": { "limit": 20, "period": 60 }
     }
   ],
   "env": {
@@ -297,6 +307,16 @@
           "name": "CONTACT_IP_RATE_LIMITER",
           "namespace_id": "2026112833",
           "simple": { "limit": 10, "period": 60 }
+        },
+        {
+          "name": "NEAR_RELAY_RATE_LIMITER",
+          "namespace_id": "2026112841",
+          "simple": { "limit": 120, "period": 60 }
+        },
+        {
+          "name": "NEAR_CREATE_RATE_LIMITER",
+          "namespace_id": "2026112842",
+          "simple": { "limit": 20, "period": 60 }
         }
       ]
     },
@@ -428,6 +448,16 @@
           "name": "CONTACT_IP_RATE_LIMITER",
           "namespace_id": "2026112853",
           "simple": { "limit": 10, "period": 60 }
+        },
+        {
+          "name": "NEAR_RELAY_RATE_LIMITER",
+          "namespace_id": "2026112861",
+          "simple": { "limit": 120, "period": 60 }
+        },
+        {
+          "name": "NEAR_CREATE_RATE_LIMITER",
+          "namespace_id": "2026112862",
+          "simple": { "limit": 20, "period": 60 }
         }
       ]
     }

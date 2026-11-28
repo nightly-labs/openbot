@@ -228,6 +228,8 @@ export function requestNearIntentsRelay(): NearIntentsRelay {
     database: bindings.DB,
     partnerKey: bindings.NEAR_INTENTS_PARTNER_KEY,
     upstream: bindings.NEAR_INTENTS_AGENT_API_URL,
+    ownerLimiter: bindings.NEAR_RELAY_RATE_LIMITER,
+    createLimiter: bindings.NEAR_CREATE_RATE_LIMITER,
   });
 }
 

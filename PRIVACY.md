@@ -1574,7 +1574,9 @@ Network traffic can also occur when:
   account service (`api.openbot.run/v1/near/*`), which adds the OpenBot partner key and passes them
   through in transit only. It does not store or log them. It keeps only the wallet ID, the OpenBot
   account or server that owns it, and the time it was made, so that only that owner can use the
-  wallet. The owner signs on the OpenBot page
+  wallet. It also keeps the request ID of each wallet action with its owner and time for 30 days, so
+  that only that owner can sign the action or read its status, and a short record for each wallet
+  that is being made, which it deletes after 5 minutes. The owner signs on the OpenBot page
   `nearintents.openbot.run/near/sign` in the system browser; the request is in the address fragment, which the
   browser does not send to the server, and the page sends the signature back to OpenBot only. The
   agent's reason and the domain of a payment stay on this computer. The chat card and the Crypto tab
