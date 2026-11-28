@@ -23,7 +23,7 @@ export interface BrowserTeachBarProps {
   onClose: () => void;
 }
 
-export interface BrowserPageShownElsewhere {
+interface BrowserPageShownElsewhere {
   capturePreview?: ((tabId: string) => Promise<BrowserPreview>) | undefined;
   onShowHere: (tabId: string) => void;
 }
