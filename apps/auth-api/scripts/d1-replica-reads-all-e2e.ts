@@ -325,6 +325,14 @@ async function measure() {
   const apnsPkcs8 = Buffer.from(await crypto.subtle.exportKey("pkcs8", apnsKeys.privateKey)).toString("base64");
   const bucket = { get: async () => null, put: async () => null, delete: async () => undefined };
   const limiter = { limit: async () => ({ success: true }) };
+  const sourceIpKeys: string[] = [];
+  const sourceIpLimits = { refuse: false, keys: sourceIpKeys };
+  const sourceIpLimiter = {
+    limit: async ({ key }: { key: string }) => {
+      sourceIpLimits.keys.push(key);
+      return { success: !sourceIpLimits.refuse };
+    },
+  };
   const gatewayJobs: string[] = [];
   const MEDIA_GATEWAY = {
     fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -351,6 +359,9 @@ async function measure() {
     SITE_REPORT_RATE_LIMITER: limiter,
     GITHUB_TOKEN_RATE_LIMITER: limiter,
     LIVE_ACTIVITY_RATE_LIMITER: limiter,
+    AUTH_IP_RATE_LIMITER: sourceIpLimiter,
+    AUTH_TICKET_IP_RATE_LIMITER: sourceIpLimiter,
+    CONTACT_IP_RATE_LIMITER: sourceIpLimiter,
     MEDIA_GATEWAY,
     AUTH_EXPOSE_DEVELOPMENT_CODE: "true",
     REMOTE_SIGNAL_URL: "wss://signal.openbot.test",
@@ -428,6 +439,13 @@ async function measure() {
     ["POST", /^\/v1\/auth\/email\/start$/u, "v1/auth/email/start.ts", []],
     ["POST", /^\/v1\/auth\/email\/verify$/u, "v1/auth/email/verify.ts", []],
     ["POST", /^\/v1\/media\/jobs\/?$/u, "v1/media/jobs/index.ts", []],
+    ["POST", /^\/v1\/auth\/company\/start$/u, "v1/auth/company/start.ts", []],
+    ["POST", /^\/v2\/hosting\/claims\/redeem$/u, "v2/hosting/claims/redeem.ts", []],
+    ["POST", /^\/v2\/server-claims\/redeem$/u, "v2/server-claims/redeem.ts", []],
+    ["POST", /^\/v2\/remote\/invites\/preview$/u, "v2/remote/invites/preview.ts", []],
+    ["POST", /^\/v1\/team-auth\/redeem$/u, "v1/team-auth/redeem.ts", []],
+    ["POST", /^\/v1\/mobile-auth\/redeem$/u, "v1/mobile-auth/redeem.ts", []],
+    ["POST", /^\/v1\/contact$/u, "v1/contact.ts", []],
   ];
   const loaded = new Map<string, LoadedRoute>();
   for (const [, , file] of ROUTES) loaded.set(file, await import(join(SOURCE, "src", "routes", file)));
@@ -974,6 +992,67 @@ async function measure() {
   );
   await catchUp();
   world.lag = false;
+
+  const keysBeforeSignIn = sourceIpLimits.keys.length;
+  const allowedSignIn = await signIn("source-ip-allowed@example.test");
+  const signInKeys = sourceIpLimits.keys.slice(keysBeforeSignIn);
+  check(
+    "a sign-in under the Cloudflare source IP limit still works and checks the limit once for each step, per IP",
+    allowedSignIn.token !== null &&
+      signInKeys.length === 2 &&
+      /^start:ip:198\.51\.\d+\.\d+$/u.test(signInKeys[0] ?? "") &&
+      /^verify:ip:198\.51\.\d+\.\d+$/u.test(signInKeys[1] ?? ""),
+    { start: allowedSignIn.start.status, verify: allowedSignIn.verify.status, keys: signInKeys },
+  );
+  const sourceIpRefusals: [path: string, init: RequestInit, code: string][] = [
+    ["/v1/auth/email/start", json("POST", { email: "flood@example.test" }), "rate_limited"],
+    ["/v1/auth/email/verify", json("POST", { challengeId: "flood-challenge", code: "AAAAAA" }), "rate_limited"],
+    [
+      "/v1/auth/company/start",
+      json("POST", {
+        email: "flood@example.test",
+        returnTo: "https://example.test/",
+        clientState: "flood-state",
+        clientChallenge: "flood-challenge",
+      }),
+      "rate_limited",
+    ],
+    ["/v2/hosting/claims/redeem", json("POST", { claim: "flood-claim-000000000000" }), "rate_limited"],
+    ["/v2/server-claims/redeem", json("POST", { claim: "flood-claim-000000000000" }), "rate_limited"],
+    ["/v2/remote/invites/preview", json("POST", { token: "flood-invite-token" }), "rate_limited"],
+    [
+      "/v1/team-auth/redeem",
+      json("POST", { ticket: "flood-ticket", serverId: "00000000-0000-4000-8000-000000000001" }),
+      "rate_limited",
+    ],
+    [
+      "/v1/mobile-auth/redeem",
+      json("POST", { ticket: "flood-ticket", deviceId: "flood-device", deviceName: "Flood", platform: "ios" }),
+      "rate_limited",
+    ],
+    [
+      "/v1/contact",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: API },
+        body: JSON.stringify({ email: "flood@example.test", topic: "other", message: "Flood" }),
+      },
+      "contact_rate_limited",
+    ],
+  ];
+  sourceIpLimits.refuse = true;
+  for (const [path, init, code] of sourceIpRefusals) {
+    const answer = await send(path, init);
+    check(
+      `${path} refuses a source IP over its Cloudflare limit with 429 ${code} and sends no D1 statement`,
+      answer.status === 429 &&
+        isDynamicRecord(answer.body.error) &&
+        answer.body.error.code === code &&
+        answer.statements.length === 0,
+      { status: answer.status, body: answer.body, statements: answer.statements.map(describe) },
+    );
+  }
+  sourceIpLimits.refuse = false;
 
   function describe(statement: Statement): string {
     return `${statement.constraint}->${statement.instance}${statement.write ? ":write" : ""} ${statement.sql.slice(0, 90)}`;

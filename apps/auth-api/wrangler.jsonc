@@ -164,6 +164,21 @@
       "name": "WATCH_TICKET_RATE_LIMITER",
       "namespace_id": "2026112501",
       "simple": { "limit": 30, "period": 60 }
+    },
+    {
+      "name": "AUTH_IP_RATE_LIMITER",
+      "namespace_id": "2026112811",
+      "simple": { "limit": 60, "period": 60 }
+    },
+    {
+      "name": "AUTH_TICKET_IP_RATE_LIMITER",
+      "namespace_id": "2026112812",
+      "simple": { "limit": 600, "period": 60 }
+    },
+    {
+      "name": "CONTACT_IP_RATE_LIMITER",
+      "namespace_id": "2026112813",
+      "simple": { "limit": 10, "period": 60 }
     }
   ],
   "env": {
@@ -267,6 +282,21 @@
           "name": "WATCH_TICKET_RATE_LIMITER",
           "namespace_id": "2026112502",
           "simple": { "limit": 30, "period": 60 }
+        },
+        {
+          "name": "AUTH_IP_RATE_LIMITER",
+          "namespace_id": "2026112831",
+          "simple": { "limit": 60, "period": 60 }
+        },
+        {
+          "name": "AUTH_TICKET_IP_RATE_LIMITER",
+          "namespace_id": "2026112832",
+          "simple": { "limit": 600, "period": 60 }
+        },
+        {
+          "name": "CONTACT_IP_RATE_LIMITER",
+          "namespace_id": "2026112833",
+          "simple": { "limit": 10, "period": 60 }
         }
       ]
     },
@@ -383,6 +413,21 @@
           "name": "WATCH_TICKET_RATE_LIMITER",
           "namespace_id": "2026112503",
           "simple": { "limit": 30, "period": 60 }
+        },
+        {
+          "name": "AUTH_IP_RATE_LIMITER",
+          "namespace_id": "2026112851",
+          "simple": { "limit": 60, "period": 60 }
+        },
+        {
+          "name": "AUTH_TICKET_IP_RATE_LIMITER",
+          "namespace_id": "2026112852",
+          "simple": { "limit": 600, "period": 60 }
+        },
+        {
+          "name": "CONTACT_IP_RATE_LIMITER",
+          "namespace_id": "2026112853",
+          "simple": { "limit": 10, "period": 60 }
         }
       ]
     }
