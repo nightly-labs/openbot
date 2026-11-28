@@ -2960,7 +2960,7 @@ export class TeamApiServer {
       const { mcpAccess, mcpServerOwners, mcpServers, agentAccess, store } = this.#options;
       if (!mcpAccess || !mcpServerOwners || !mcpServers || mcpAccess.memberServersLimited()) return Effect.void;
       const serverId = store.getIdentity()?.serverId;
-      if (serverId && agentAccess?.levels(serverId) === "closed") return Effect.void;
+      if (!serverId || agentAccess?.levels(serverId) === "closed") return Effect.void;
       const saved = new Set(mcpServers.listMcpServers().map((server) => server.id));
       const limits = new Map<string, string[]>();
       for (const [mcpServerId, memberId] of mcpServerOwners.entries()) {
