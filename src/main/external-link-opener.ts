@@ -13,6 +13,7 @@ import {
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Result, Schema } from "effect";
+import { windowsSystemTool } from "../backend/cli";
 import { PreferenceStore } from "./preference-file";
 
 const logger = createOpenBotLogger("external-links");
@@ -147,7 +148,7 @@ function readRegistryDefaultValue(key: string): Effect.Effect<string | null, Ext
     try: () =>
       new Promise<string | null>((resolve, reject) => {
         execFile(
-          "reg",
+          windowsSystemTool("reg.exe"),
           ["query", key, "/ve"],
           { timeout: REGISTRY_QUERY_TIMEOUT_MS, windowsHide: true },
           (error, stdout) => {
