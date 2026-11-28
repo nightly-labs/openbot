@@ -144,11 +144,11 @@ export function DynamicIslandBridge() {
       setPendingIslandAction(action);
       return;
     }
-    if (action.type === "review-attention") {
+    const opened = selectAgent(action.agentId);
+    if (action.type === "review-attention" && opened) {
       const threadId = requestThreadId(action.agentId, action.requestId);
       if (threadId) setPendingThreadSelection({ agentId: action.agentId, threadId });
     }
-    const opened = selectAgent(action.agentId);
     if (action.type === "open-browser-takeover" && opened)
       setBrowserTakeoverPageRequest({ agentId: action.agentId, tabId: action.tabId });
     if (action.type === "open-message") await openAgentMessage(action.agentId, action.messageId);
