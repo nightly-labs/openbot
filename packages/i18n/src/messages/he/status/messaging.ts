@@ -47,6 +47,8 @@ export const messages = {
     "תוקף הקישור הזה פג או שכבר השתמשו בו. ב-OpenBot יש לעבור אל חנות ← אפליקציות ← Telegram ולבחור שוב „פתיחת צ'אט ישיר” או „הוספה לקבוצה”.",
   "status.messaging.telegramLinkFailed":
     "ל-OpenBot לא הצליח לחבר את הצ'אט הזה. יש להמתין כמה דקות, ואז ב-OpenBot לעבור אל חנות ← אפליקציות ← Telegram ולבחור שוב „הוספה לקבוצה” או „פתיחת צ'אט ישיר”.",
+  "status.messaging.telegramLinkRefusedGroup":
+    "ל-OpenBot לא הצליח לחבר את הקבוצה הזו. סיבות אפשריות: תוקף הקישור פג, בשרת OpenBot יש את המספר המרבי של צ'אטים, או שחשבון OpenBot אחר מחובר לקבוצה הזו. ב-OpenBot יש לעבור אל חנות ← אפליקציות ← Telegram ולבחור שוב „הוספה לקבוצה”.",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "עונה ב-Telegram ושואל את הצוות",
   "status.messaging.whatsappNoAgent": "עדיין אין סוכן שיכול לענות כאן. יש להוסיף את WhatsApp Orchestrator ב-OpenBot.",

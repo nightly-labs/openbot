@@ -49,6 +49,8 @@ export const messages = {
     "Questo link è scaduto o è già stato usato. In OpenBot, vai su Marketplace → App → Telegram e seleziona di nuovo «Apri una chat diretta» o «Aggiungi a un gruppo».",
   "status.messaging.telegramLinkFailed":
     "OpenBot non è riuscito a collegare questa chat. Attendi qualche minuto. Poi, in OpenBot, vai su Marketplace → App → Telegram e seleziona di nuovo «Aggiungi a un gruppo» o «Apri una chat diretta».",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot non è riuscito a collegare questo gruppo. Cause possibili: il link è scaduto, il server OpenBot ha il numero massimo di chat oppure un altro account OpenBot è collegato a questo gruppo. In OpenBot, vai su Marketplace → App → Telegram e seleziona di nuovo «Aggiungi a un gruppo».",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Risponde su Telegram e consulta il team",
   "status.messaging.whatsappNoAgent":

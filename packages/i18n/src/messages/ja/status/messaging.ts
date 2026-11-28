@@ -50,6 +50,8 @@ export const messages = {
     "このリンクは期限切れか、すでに使用されています。OpenBot でマーケットプレイス → アプリ → Telegram を開き、もう一度「ダイレクトチャットを開く」または「グループに追加」を選択してください。",
   "status.messaging.telegramLinkFailed":
     "OpenBot はこのチャットを接続できませんでした。数分待ってから、OpenBot でマーケットプレイス → アプリ → Telegram を開き、もう一度「グループに追加」または「ダイレクトチャットを開く」を選択してください。",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot はこのグループを接続できませんでした。考えられる原因: リンクの期限切れ、OpenBot サーバーのチャット数が上限に達している、または別の OpenBot アカウントがこのグループに接続されている。OpenBot でマーケットプレイス → アプリ → Telegram を開き、もう一度「グループに追加」を選択してください。",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Telegram で回答し、チームに依頼します",
   "status.messaging.whatsappNoAgent":

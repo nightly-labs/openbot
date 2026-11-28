@@ -48,6 +48,8 @@ export const messages = {
     "Срок действия этой ссылки истёк, или она уже использована. В OpenBot перейдите в Каталог → Приложения → Telegram и снова выберите «Открыть личный чат» или «Добавить в группу».",
   "status.messaging.telegramLinkFailed":
     "OpenBot не удалось подключить этот чат. Подождите несколько минут. Затем в OpenBot перейдите в Каталог → Приложения → Telegram и снова выберите «Добавить в группу» или «Открыть личный чат».",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot не удалось подключить эту группу. Возможные причины: срок действия ссылки истёк, на сервере OpenBot уже максимальное число чатов, или к этой группе подключён другой аккаунт OpenBot. В OpenBot перейдите в Каталог → Приложения → Telegram и снова выберите «Добавить в группу».",
   "status.messaging.telegramOrchestratorName": "Оркестратор Telegram",
   "status.messaging.telegramOrchestratorTitle": "Отвечает в Telegram и обращается к команде",
   "status.messaging.whatsappNoAgent":

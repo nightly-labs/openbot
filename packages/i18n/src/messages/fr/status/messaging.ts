@@ -48,6 +48,8 @@ export const messages = {
     "Ce lien a expiré ou a déjà été utilisé. Dans OpenBot, allez dans Marketplace → Apps → Telegram et sélectionnez à nouveau « Discuter en privé » ou « Ajouter à un groupe ».",
   "status.messaging.telegramLinkFailed":
     "OpenBot n’a pas pu connecter cette discussion. Attendez quelques minutes. Ensuite, dans OpenBot, allez dans Marketplace → Apps → Telegram et sélectionnez à nouveau « Ajouter à un groupe » ou « Discuter en privé ».",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot n’a pas pu connecter ce groupe. Causes possibles : le lien a expiré, le serveur OpenBot a atteint le nombre maximal de discussions, ou un autre compte OpenBot est connecté à ce groupe. Dans OpenBot, allez dans Marketplace → Apps → Telegram et sélectionnez à nouveau « Ajouter à un groupe ».",
   "status.messaging.telegramOrchestratorName": "Orchestrateur Telegram",
   "status.messaging.telegramOrchestratorTitle": "Répond dans Telegram et consulte l’équipe",
   "status.messaging.whatsappNoAgent":

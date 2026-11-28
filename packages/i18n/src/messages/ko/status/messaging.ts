@@ -49,6 +49,8 @@ export const messages = {
     "이 링크는 만료되었거나 이미 사용되었어요. OpenBot에서 마켓플레이스 → 앱 → Telegram으로 이동해 '1:1 채팅 열기' 또는 '그룹에 추가'를 다시 선택하세요.",
   "status.messaging.telegramLinkFailed":
     "OpenBot이 이 채팅을 연결하지 못했어요. 몇 분 기다린 다음 OpenBot에서 마켓플레이스 → 앱 → Telegram으로 이동해 '그룹에 추가' 또는 '1:1 채팅 열기'를 다시 선택하세요.",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot이 이 그룹을 연결하지 못했어요. 가능한 원인: 링크가 만료되었거나, OpenBot 서버의 채팅 수가 최대치에 도달했거나, 다른 OpenBot 계정이 이 그룹에 연결되어 있어요. OpenBot에서 마켓플레이스 → 앱 → Telegram으로 이동해 '그룹에 추가'를 다시 선택하세요.",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Telegram에서 답변하고 팀에 요청해요",
   "status.messaging.whatsappNoAgent":

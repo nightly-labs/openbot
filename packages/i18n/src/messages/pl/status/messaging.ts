@@ -48,6 +48,8 @@ export const messages = {
     "Ten link wygasł lub został już użyty. W OpenBot przejdź do Marketplace → Aplikacje → Telegram i ponownie wybierz „Otwórz czat prywatny” lub „Dodaj do grupy”.",
   "status.messaging.telegramLinkFailed":
     "OpenBot nie mógł połączyć tego czatu. Poczekaj kilka minut. Następnie w OpenBot przejdź do Marketplace → Aplikacje → Telegram i ponownie wybierz „Dodaj do grupy” lub „Otwórz czat prywatny”.",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot nie mógł połączyć tej grupy. Możliwe przyczyny: link wygasł, serwer OpenBot ma maksymalną liczbę czatów albo inne konto OpenBot jest połączone z tą grupą. W OpenBot przejdź do Marketplace → Aplikacje → Telegram i ponownie wybierz „Dodaj do grupy”.",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Odpowiada w Telegramie i pyta zespół",
   "status.messaging.whatsappNoAgent":

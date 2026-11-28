@@ -46,6 +46,8 @@ export const messages = {
     "该链接已过期或已被使用。请在 OpenBot 中前往 市场 → 应用 → Telegram，然后再次选择“开启私聊”或“加入群组”。",
   "status.messaging.telegramLinkFailed":
     "OpenBot 无法连接该聊天。请等待几分钟，然后在 OpenBot 中前往 市场 → 应用 → Telegram，再次选择“加入群组”或“开启私聊”。",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot 无法连接该群组。可能的原因：链接已过期、OpenBot 服务器的聊天数已达上限，或另一个 OpenBot 账户已连接到该群组。请在 OpenBot 中前往 市场 → 应用 → Telegram，然后再次选择“加入群组”。",
   "status.messaging.telegramOrchestratorName": "Telegram 调度助手",
   "status.messaging.telegramOrchestratorTitle": "在 Telegram 中回答并调度团队",
   "status.messaging.whatsappNoAgent": "这里还没有助手能回答。请在 OpenBot 中添加 WhatsApp 调度助手。",

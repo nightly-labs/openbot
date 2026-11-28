@@ -46,6 +46,8 @@ export const messages = defineMessages("status.messaging", {
     "This link expired or was already used. In OpenBot, go to Marketplace → Apps → Telegram and select Open a direct chat or Add to a group again.",
   "status.messaging.telegramLinkFailed":
     "OpenBot could not connect this chat. Wait a few minutes. Then, in OpenBot, go to Marketplace → Apps → Telegram and select Add to a group or Open a direct chat again.",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot could not connect this group. Possible causes: the link expired, the OpenBot server has the maximum number of chats, or a different OpenBot account is connected to this group. In OpenBot, go to Marketplace → Apps → Telegram and select Add to a group again.",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Answers in Telegram and asks the team",
   "status.messaging.whatsappNoAgent": "No agent can answer here yet. Add the WhatsApp Orchestrator in OpenBot.",

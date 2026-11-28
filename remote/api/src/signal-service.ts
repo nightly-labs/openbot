@@ -1577,7 +1577,7 @@ export class SignalService {
   );
 
   refuseTelegramLink(botId: string, chatId: string, failure: TelegramLinkFailure): void {
-    const route = telegramRouteKey(botId, chatId);
+    const route = `${telegramRouteKey(botId, chatId)}:${failure}`;
     const now = Date.now();
     const last = this.#telegramLinkRefusalTimes.get(route);
     if (!this.#telegram || (last !== undefined && now - last < TELEGRAM_LINK_REFUSAL_INTERVAL_MILLISECONDS)) return;
@@ -1591,7 +1591,10 @@ export class SignalService {
     }
     this.#telegramLinkRefusalTimes.delete(route);
     this.#telegramLinkRefusalTimes.set(route, now);
-    const key = chatId.startsWith("-") ? "status.messaging.telegramLinkFailed" : TELEGRAM_LINK_FAILURE_TEXT[failure];
+    const key =
+      chatId.startsWith("-") && failure !== "telegram_link_unavailable"
+        ? "status.messaging.telegramLinkRefusedGroup"
+        : TELEGRAM_LINK_FAILURE_TEXT[failure];
     this.#fork(this.#telegram.bot.call(botId, "sendMessage", { chat_id: Number(chatId), text: sourceText(key) }));
   }
 

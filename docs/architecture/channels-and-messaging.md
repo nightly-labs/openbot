@@ -723,7 +723,8 @@ must not reach any host. Only Signal has it (`TELEGRAM_BOT_TOKENS`), and the con
   the Worker refuses the link (`telegram_chat_taken` for a chat of another account, `telegram_chat_limit`,
   `telegram_link_invalid` for an expired or used code) or does not answer, Signal does not pass the
   update on. It posts one `status.messaging.telegramLink*` reply in the chat, at most once in 30 s for
-  each chat: a generic text in a group, the reason in a direct chat. The host gets nothing, so the
+  each chat and reason: a generic text in a group (the try-again text when the Worker did not answer),
+  the reason in a direct chat. The host gets nothing, so the
   OpenBot dialog keeps waiting until the user closes it.
 - **Updates.** Telegram posts to `https://signal.openbot.run/v1/telegram/updates/<bot ID>` with a
   secret header that Signal derives for each bot. Signal reads only the chat ID, a link code and a

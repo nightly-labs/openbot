@@ -111,7 +111,21 @@ const REFUSED_LINKS = [
     code: randomBytes(32).toString("base64url"),
     status: 409,
     error: "telegram_chat_taken",
+    text: "status.messaging.telegramLinkRefusedGroup",
+  },
+  {
+    chatId: "-880006",
+    code: randomBytes(32).toString("base64url"),
+    status: 503,
+    error: "internal_error",
     text: "status.messaging.telegramLinkFailed",
+  },
+  {
+    chatId: "880001",
+    code: randomBytes(32).toString("base64url"),
+    status: 404,
+    error: "telegram_link_invalid",
+    text: "status.messaging.telegramLinkExpired",
   },
 ] as const;
 const OFFLINE_LINKED_CHAT = "-700";
@@ -969,22 +983,28 @@ try {
     const [taken] = REFUSED_LINKS;
     const again = await postUpdate(start(taken.chatId, taken.code));
     expect(again.status === 200, `repeated webhook answer ${again.status}`);
-    const repliesIn = (chatId: string) => botApiCalls.filter((call) => call.chatId === Number(chatId));
+    const replyOf = (link: (typeof REFUSED_LINKS)[number]) =>
+      JSON.stringify({ chat_id: Number(link.chatId), text: sourceText(link.text) });
+    const repliesFor = (link: (typeof REFUSED_LINKS)[number]) =>
+      botApiCalls.filter(
+        (call) => call.method === "sendMessage" && call.chatId === Number(link.chatId) && call.body === replyOf(link),
+      );
     const deadline = Date.now() + 5_000;
-    while (REFUSED_LINKS.some((link) => repliesIn(link.chatId).length === 0) && Date.now() < deadline)
+    while (REFUSED_LINKS.some((link) => repliesFor(link).length === 0) && Date.now() < deadline)
       await new Promise((next) => setTimeout(next, 20));
     for (const link of REFUSED_LINKS) {
-      const replies = repliesIn(link.chatId);
-      expect(replies.length === 1, `${replies.length} replies in ${link.chatId}`);
-      expect(
-        replies[0]?.method === "sendMessage" &&
-          replies[0].body === JSON.stringify({ chat_id: Number(link.chatId), text: sourceText(link.text) }),
-        `reply in ${link.chatId}: ${replies[0]?.body}`,
-      );
+      const replies = repliesFor(link);
+      expect(replies.length === 1, `${replies.length} replies of ${link.text} in ${link.chatId}`);
     }
+    const chats = [...new Set(REFUSED_LINKS.map((link) => Number(link.chatId)))];
+    const allReplies = botApiCalls.filter((call) => call.chatId !== null && chats.includes(call.chatId));
+    expect(
+      allReplies.length === REFUSED_LINKS.length,
+      `${allReplies.length} replies for ${REFUSED_LINKS.length} refusals`,
+    );
     const passedOn = routeWakes.filter((call) => REFUSED_LINKS.some((link) => link.chatId === call.chatId));
     expect(passedOn.length === 0, `route lookups for refused links: ${passedOn.length}`);
-    return "taken, limit, expired and unavailable each gave one reason; a group got the generic text; a repeat got none; no update went on";
+    return "taken, limit, expired and unavailable each gave one reason; a group got the generic text, or the wait text for an outage; a repeat got none; a different reason in the same chat got its own reply; no update went on";
   });
 
   await check("An account event with a bad or stale signature gets 401; a signed one revokes the route", async () => {

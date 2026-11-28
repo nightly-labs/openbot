@@ -48,6 +48,8 @@ export const messages = {
     "Este enlace caducó o ya se usó. En OpenBot, ve a Marketplace → Apps → Telegram y selecciona otra vez «Abrir un chat directo» o «Añadir a un grupo».",
   "status.messaging.telegramLinkFailed":
     "OpenBot no pudo conectar este chat. Espera unos minutos. Después, en OpenBot, ve a Marketplace → Apps → Telegram y selecciona otra vez «Añadir a un grupo» o «Abrir un chat directo».",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot no pudo conectar este grupo. Causas posibles: el enlace caducó, el servidor de OpenBot tiene el número máximo de chats u otra cuenta de OpenBot está conectada a este grupo. En OpenBot, ve a Marketplace → Apps → Telegram y selecciona otra vez «Añadir a un grupo».",
   "status.messaging.telegramOrchestratorName": "Orquestador de Telegram",
   "status.messaging.telegramOrchestratorTitle": "Responde en Telegram y consulta al equipo",
   "status.messaging.whatsappNoAgent":

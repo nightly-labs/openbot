@@ -46,6 +46,8 @@ export const messages = {
     "انتهت صلاحية هذا الرابط أو سبق استخدامه. في OpenBot، انتقل إلى المتجر ← التطبيقات ← Telegram واختر «فتح دردشة مباشرة» أو «إضافة إلى مجموعة» مرة أخرى.",
   "status.messaging.telegramLinkFailed":
     "تعذّر على OpenBot ربط هذه الدردشة. انتظر بضع دقائق، ثم في OpenBot انتقل إلى المتجر ← التطبيقات ← Telegram واختر «إضافة إلى مجموعة» أو «فتح دردشة مباشرة» مرة أخرى.",
+  "status.messaging.telegramLinkRefusedGroup":
+    "تعذّر على OpenBot ربط هذه المجموعة. الأسباب المحتملة: انتهت صلاحية الرابط، أو وصل خادم OpenBot إلى الحد الأقصى للدردشات، أو أن حساب OpenBot آخر متصل بهذه المجموعة. في OpenBot، انتقل إلى المتجر ← التطبيقات ← Telegram واختر «إضافة إلى مجموعة» مرة أخرى.",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "يجيب في Telegram ويسأل الفريق",
   "status.messaging.whatsappNoAgent": "لا يوجد وكيل يستطيع الإجابة هنا بعد. أضف WhatsApp Orchestrator في OpenBot.",

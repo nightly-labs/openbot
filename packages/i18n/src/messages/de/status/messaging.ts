@@ -49,6 +49,8 @@ export const messages = {
     "Dieser Link ist abgelaufen oder wurde schon verwendet. Gehe in OpenBot zu Marketplace → Apps → Telegram und wähle erneut „Direkten Chat öffnen“ oder „Zu Gruppe hinzufügen“.",
   "status.messaging.telegramLinkFailed":
     "OpenBot konnte diesen Chat nicht verbinden. Warte ein paar Minuten. Gehe dann in OpenBot zu Marketplace → Apps → Telegram und wähle erneut „Zu Gruppe hinzufügen“ oder „Direkten Chat öffnen“.",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot konnte diese Gruppe nicht verbinden. Mögliche Ursachen: Der Link ist abgelaufen, der OpenBot-Server hat die maximale Anzahl an Chats, oder ein anderes OpenBot-Konto ist mit dieser Gruppe verbunden. Gehe in OpenBot zu Marketplace → Apps → Telegram und wähle erneut „Zu Gruppe hinzufügen“.",
   "status.messaging.telegramOrchestratorName": "Telegram-Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Antwortet in Telegram und fragt das Team",
   "status.messaging.whatsappNoAgent":
