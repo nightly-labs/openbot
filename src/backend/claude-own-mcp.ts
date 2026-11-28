@@ -10,7 +10,6 @@ const USER_CONFIG_FILES = [".config.json", ".claude.json"];
 
 class ClaudeOwnMcpUnknown extends Schema.TaggedError<ClaudeOwnMcpUnknown>()("ClaudeOwnMcpUnknown", {
   path: Schema.String,
-  cause: Schema.Defect(),
 }) {}
 
 export const claudeOwnMcpServerNames = Effect.fn("ClaudeOwnMcp.serverNames")(function* (
@@ -20,14 +19,13 @@ export const claudeOwnMcpServerNames = Effect.fn("ClaudeOwnMcp.serverNames")(fun
   const userFiles = [...USER_CONFIG_FILES.map((file) => join(configDirectory, file)), join(homedir(), ".claude.json")];
   const folder = yield* Effect.tryPromise({
     try: () => realpath(cwd),
-    catch: (cause) => new ClaudeOwnMcpUnknown({ path: cwd, cause }),
+    catch: () => new ClaudeOwnMcpUnknown({ path: cwd }),
   });
   const projectFiles = foldersUpFrom(folder).map((parent) => join(parent, PROJECT_MCP_FILE));
   const names = new Set<string>();
   for (const path of new Set([...userFiles, ...projectFiles])) {
     for (const name of declaredServerNames(yield* readConfigFile(path))) {
-      if (name === "" || name !== name.trim())
-        return yield* new ClaudeOwnMcpUnknown({ path, cause: new Error("Claude cannot block this server name.") });
+      if (name === "" || name !== name.trim()) return yield* new ClaudeOwnMcpUnknown({ path });
       names.add(name);
     }
   }
@@ -60,6 +58,6 @@ const readConfigFile = Effect.fn("ClaudeOwnMcp.readConfigFile")(function* (
       if (!isDynamicRecord(parsed)) throw new Error("The file is not a JSON object.");
       return parsed;
     },
-    catch: (cause) => new ClaudeOwnMcpUnknown({ path, cause }),
+    catch: () => new ClaudeOwnMcpUnknown({ path }),
   });
 });
