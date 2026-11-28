@@ -4037,6 +4037,10 @@ export class ProviderRuntime implements ProviderPort {
         stderrLogger.warn("A custom agent logged a diagnostic.", { provider: client.provider, message });
         return;
       }
+      if (client.provider === "devin" && origin?.stderr) {
+        stderrLogger.warn("Devin logged a diagnostic.", { provider: client.provider, message });
+        return;
+      }
       if (client.provider === "mistral") {
         stderrLogger.warn("Mistral Vibe logged a diagnostic.", { provider: client.provider, message });
         return;
