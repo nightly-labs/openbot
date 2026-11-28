@@ -685,9 +685,6 @@ export class SignalService {
 
   settledHosts(signalId: string, settledBefore: number): SignalHostSocket[] {
     const settled: SignalHostSocket[] = [];
-    for (const socketId of this.#hostSocketSince.keys()) {
-      if (!this.#peers.has(socketId)) this.#hostSocketSince.delete(socketId);
-    }
     for (const hostId of this.#hostsHomedElsewhere.keys()) this.#homedElsewhere(hostId);
     for (const hostId of this.#hosts.keys()) {
       const host = this.#currentHost(hostId);
@@ -871,6 +868,7 @@ export class SignalService {
   readonly disconnect = Effect.fn("Signal.disconnect")((socket: SignalSocket) =>
     Effect.gen({ self: this }, function* () {
       this.#sockets.delete(socket.id);
+      this.#hostSocketSince.delete(socket.id);
       const peer = this.#peers.get(socket.id);
       this.#clearPeerExpiration(socket.id);
       this.#clearHelloTimer(socket.id);
@@ -2045,6 +2043,7 @@ export class SignalService {
             Math.max(0, hostSockets.size - MAXIMUM_SOCKETS_PER_HOST + 1),
           )) {
             hostSockets.delete(socketId);
+            this.#hostSocketSince.delete(socketId);
             this.#peers.delete(socketId);
             this.#clearPeerExpiration(socketId);
             this.#sockets.get(socketId)?.close(1013, "Host has too many Signal connections.");

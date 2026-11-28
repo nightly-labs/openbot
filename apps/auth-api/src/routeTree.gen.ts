@@ -1470,11 +1470,6 @@ const V2RemoteSignalHostsHomedElsewhereRoute =
     path: '/v2/remote/signal-hosts/homed-elsewhere',
     getParentRoute: () => rootRouteImport,
   } as any)
-const V2RemoteSessionsIndexRoute = V2RemoteSessionsIndexRouteImport.update({
-  id: '/v2/remote/sessions/',
-  path: '/v2/remote/sessions/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const V2RemoteSlackRouteValidateRoute =
   V2RemoteSlackRouteValidateRouteImport.update({
     id: '/v2/remote/slack-route/validate',
