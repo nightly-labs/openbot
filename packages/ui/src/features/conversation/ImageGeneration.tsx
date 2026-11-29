@@ -60,7 +60,10 @@ export function ImageGeneration(props: ImageGenerationProps) {
   };
   const copy = () =>
     props.presentation === "attachment" && !copyFailed() && copyIsSharp() ? props.copyUrl : undefined;
-  const imageUrl = createSteadyImageUrl(() => copy() ?? props.attachment?.previewUrl);
+  const imageUrl = createSteadyImageUrl(
+    () => copy() ?? props.attachment?.previewUrl,
+    (address) => retry.giveUp(address),
+  );
   const retry = createImageLoadRetry(imageUrl);
   const pending = () => props.loading === true || retry.waiting();
   let image: HTMLImageElement | undefined;

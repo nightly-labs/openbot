@@ -138,7 +138,10 @@ export function ImageGallery(props: {
           const box = () => layout().boxes[index];
           const [loaded, setLoaded] = createSignal(false);
           const copy = () => copies()?.copyUrl(image());
-          const url = createSteadyImageUrl(() => copy() ?? image().previewUrl);
+          const url = createSteadyImageUrl(
+            () => copy() ?? image().previewUrl,
+            (address) => retry.giveUp(address),
+          );
           const retry = createImageLoadRetry(url);
           const key = () => url() ?? image().id;
           const isMissing = () => missing[key()] === true;
