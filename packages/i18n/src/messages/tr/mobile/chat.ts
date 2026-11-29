@@ -528,6 +528,8 @@ export const messages = {
   "mobile.chat.history.syncing": "Yeni mesajlar denetleniyor",
   "mobile.chat.history.loadFailed": "Sohbet geçmişi yüklenemedi",
   "mobile.chat.scrollToLatest": "En son mesaja kaydır",
+  "mobile.chat.keepWorking": "Çalışmaya devam et",
+  "mobile.chat.keepWorkingMessage": "Talebim üzerinde kaldığın yerden çalışmaya devam et.",
   "mobile.chat.agentUnavailable.title": "Ajan kullanılamıyor",
   "mobile.chat.agentUnavailable.body": "Bu ajan seçilen sunucuda artık kullanılamıyor.",
   "mobile.chat.agentUnavailable.goBack": "Geri dön",
