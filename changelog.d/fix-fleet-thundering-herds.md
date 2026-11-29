@@ -1,9 +1,9 @@
 ### Changed
 
-- Turn off tab sharing by default in the browser extension. Turn on "Share open tabs with agents"
-  in the extension settings to let agents see and use your open tabs. Shared tab addresses no longer
-  include query strings or page fragments, and the extension stops keeping a background server link
-  open while tab sharing is off.
+- Add a "Share browser tabs" switch to the browser extension settings. Tab sharing stays on after
+  the update; turn the switch off to stop agents from seeing and using your open tabs. Shared tab
+  addresses no longer include query strings or page fragments, and the extension stops keeping a
+  background server link open while tab sharing is off.
 
 ### Fixed
 
