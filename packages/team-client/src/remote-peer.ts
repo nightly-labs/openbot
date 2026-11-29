@@ -89,6 +89,17 @@ const SIGNAL_ERROR_TEXT = new Map<string, string>([
   ["protocol_error", sourceText("error.remote.signalProtocolError")],
 ]);
 const SIGNAL_RATE_LIMIT_MS = 60_000;
+const SIGNAL_RATE_LIMIT_MAX_MS = 5 * 60_000;
+
+function signalRateLimitDelayMs(previousDelayMs: number): number {
+  const upper = Math.min(SIGNAL_RATE_LIMIT_MAX_MS, Math.max(SIGNAL_RATE_LIMIT_MS * 2, previousDelayMs * 3));
+  return Math.round(SIGNAL_RATE_LIMIT_MS + Math.random() * Math.max(0, upper - SIGNAL_RATE_LIMIT_MS));
+}
+
+function jitterAroundMs(baseMs: number, ratio = 0.3): number {
+  if (baseMs <= 0) return 0;
+  return Math.round(baseMs * (1 - ratio + Math.random() * ratio * 2));
+}
 const peerCall = <A>(operation: () => Promise<A> | A) =>
   Effect.tryPromise({ try: async () => operation(), catch: peerError });
 const peerDecode = <A>(operation: () => A) => Effect.try({ try: operation, catch: peerError });
@@ -520,7 +531,15 @@ export function createRemoteTeamPeer(
   let inactiveSince: number | null = null;
   let peer: PeerState | null = null;
   let signalRetryAt = 0;
+  let signalRateLimitDelay = 0;
   let generation = 0;
+
+  function applySignalRateLimit(): number {
+    const delayMs = signalRateLimitDelayMs(signalRateLimitDelay);
+    signalRateLimitDelay = delayMs;
+    signalRetryAt = Math.max(signalRetryAt, Date.now() + delayMs);
+    return Math.max(0, signalRetryAt - Date.now());
+  }
   const pendingRequests = new Map<string, PendingRequest>();
   const files = createRemoteFileSender(
     (data) =>
@@ -1253,8 +1272,8 @@ export function createRemoteTeamPeer(
       if (state.closed || peer !== state) return;
       if (!state.signalAnswered) state.failedOpens += 1;
       if (event) state.lastSignalClose = event.code;
-      if (event?.code === 1008 && (refusal === null || refusal === "rate_limited"))
-        signalRetryAt = Date.now() + SIGNAL_RATE_LIMIT_MS;
+      if (event?.code === 1008 && (refusal === null || refusal === "rate_limited") && Date.now() >= signalRetryAt)
+        applySignalRateLimit();
       diagnose(
         state,
         "signal-closed",
@@ -1300,7 +1319,7 @@ export function createRemoteTeamPeer(
         const reference = referenceFrom("signal", message.code);
         yield* notify(diagnosticCall(state, "signal-error", message.code));
         if (message.code === "rate_limited") {
-          signalRetryAt = Date.now() + SIGNAL_RATE_LIMIT_MS;
+          const delayMs = applySignalRateLimit();
           state.socket?.close();
           if (!state.authenticated) {
             yield* notify(
@@ -1308,7 +1327,9 @@ export function createRemoteTeamPeer(
                 actions.current.onConnectionUpdate({
                   hostId: state.hostId,
                   state: "connecting",
-                  message: sourceText("error.remote.signalRateLimited", { seconds: SIGNAL_RATE_LIMIT_MS / 1000 }),
+                  message: sourceText("error.remote.signalRateLimited", {
+                    seconds: Math.max(1, Math.ceil(delayMs / 1000)),
+                  }),
                   ...(reference ? { reference } : {}),
                 }),
               ),
@@ -1326,6 +1347,7 @@ export function createRemoteTeamPeer(
         return;
       }
       if (message.type === "host-waiting") {
+        signalRateLimitDelay = 0;
         state.reconnectAttempt = 0;
         state.failedOpens = 0;
         state.signalAnswered = true;
@@ -1337,13 +1359,13 @@ export function createRemoteTeamPeer(
             state.hostWaitTicketTimer = null;
             if (active && !state.closed && peer === state && state.hostWaitingSince !== null)
               void runPeerEffect(followHost(state, actions)).catch(() => undefined);
-          }, HOST_WAIT_TICKET_MS);
+          }, jitterAroundMs(HOST_WAIT_TICKET_MS));
         }
         if (state.hostWaitTimer !== null) clearTimeout(state.hostWaitTimer);
         state.hostWaitTimer = setTimeout(() => {
           state.hostWaitTimer = null;
           if (active && !state.closed && peer === state) renewSignal(state, actions);
-        }, HOST_WAIT_RENEW_MS);
+        }, jitterAroundMs(HOST_WAIT_RENEW_MS));
         if (state.waitingForHost || !state.connected) return;
         state.waitingForHost = true;
         if (state.connectedTimer !== null) clearTimeout(state.connectedTimer);
@@ -1362,6 +1384,7 @@ export function createRemoteTeamPeer(
         return;
       }
       if (message.type === "ready") {
+        signalRateLimitDelay = 0;
         state.reconnectAttempt = 0;
         state.failedOpens = 0;
         state.signalAnswered = true;
@@ -2329,12 +2352,13 @@ export function createRemoteTeamPeer(
       clearTimeout(state.connectedTimer);
       state.connectedTimer = null;
     }
-    const delay = Math.max(
-      signalRetryAt - Date.now(),
-      isPeerOnline(state) || canRecoverPeer(state) || state.waitingForHost
-        ? signalRetryDelay(state.reconnectAttempt++)
-        : 60_000,
-    );
+    const rateLimitWait = signalRetryAt - Date.now();
+    const delay =
+      rateLimitWait > 0
+        ? rateLimitWait
+        : isPeerOnline(state) || canRecoverPeer(state) || state.waitingForHost
+          ? signalRetryDelay(state.reconnectAttempt++)
+          : jitterAroundMs(SIGNAL_RATE_LIMIT_MS);
     diagnose(state, "signal-retry", `in ${delay} ms`);
     state.reconnectTimer = setTimeout(() => {
       state.reconnectTimer = null;
