@@ -305,12 +305,25 @@ export class OpenBotDatabase {
     cursor?: string,
     requestedLimit = 100,
     includeSideThreads = false,
+    excludedAgentIds: ReadonlySet<string> = new Set(),
   ): ConversationSearchPage {
-    return this.#conversations.searchConversationMessages(query, agentId, cursor, requestedLimit, includeSideThreads);
+    return this.#conversations.searchConversationMessages(
+      query,
+      agentId,
+      cursor,
+      requestedLimit,
+      includeSideThreads,
+      excludedAgentIds,
+    );
   }
 
-  searchConversationFiles(query: string, cursor?: string, requestedLimit = 50): ConversationFileSearchPage {
-    return this.#conversations.searchConversationFiles(query, cursor, requestedLimit);
+  searchConversationFiles(
+    query: string,
+    cursor?: string,
+    requestedLimit = 50,
+    excludedAgentIds: ReadonlySet<string> = new Set(),
+  ): ConversationFileSearchPage {
+    return this.#conversations.searchConversationFiles(query, cursor, requestedLimit, excludedAgentIds);
   }
 
   readSentMessageStats(): SentMessageStats {

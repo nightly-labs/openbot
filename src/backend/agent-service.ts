@@ -1595,13 +1595,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               }),
               Effect.mapError((failure) => {
                 const failed: { causeCode: CauseCode; message: string } | null = providerError;
+                const ended =
+                  failure instanceof ProfileGenerationFailed && failure.cause instanceof Error ? failure.cause : null;
+                const exited = ended?.message === sourceText("error.agent.profileDisconnected");
                 const shown =
-                  background || selected !== lead || !failed ? null : channelLeadFailureText(failed.causeCode);
-                return shown &&
-                  failure instanceof ProfileGenerationFailed &&
-                  failure.cause instanceof Error &&
-                  failure.cause.message === sourceText("error.agent.profileFailed")
-                  ? new ProfileGenerationFailed({ cause: new Error(shown, { cause: failure.cause }) })
+                  background || selected !== lead
+                    ? null
+                    : ((failed ? channelLeadFailureText(failed.causeCode) : null) ??
+                      (exited ? channelLeadFailureText("provider_exited") : null));
+                return shown && ended && (exited || ended.message === sourceText("error.agent.profileFailed"))
+                  ? new ProfileGenerationFailed({ cause: new Error(shown, { cause: ended }) })
                   : failure;
               }),
             );
@@ -6343,12 +6346,18 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     cursor?: string,
     limit?: number,
     includeSideThreads = false,
+    excludedAgentIds: ReadonlySet<string> = new Set(),
   ): ConversationSearchPage {
-    return this.#reader.search(query, agentId, cursor, limit, includeSideThreads);
+    return this.#reader.search(query, agentId, cursor, limit, includeSideThreads, excludedAgentIds);
   }
 
-  searchConversationFiles(query: string, cursor?: string, limit?: number): ConversationFileSearchPage {
-    return this.#reader.searchFiles(query, cursor, limit);
+  searchConversationFiles(
+    query: string,
+    cursor?: string,
+    limit?: number,
+    excludedAgentIds: ReadonlySet<string> = new Set(),
+  ): ConversationFileSearchPage {
+    return this.#reader.searchFiles(query, cursor, limit, excludedAgentIds);
   }
 
   readSentMessageStats(): SentMessageStats {

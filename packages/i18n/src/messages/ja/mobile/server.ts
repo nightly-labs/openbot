@@ -573,6 +573,10 @@ export const messages = {
   "mobile.server.settings.browsingMemoryDescription":
     "エージェントのブラウザーを操作すると、使ったページとボタンからエージェントがサイトの使い方を学習します。入力したテキストは保存されません。",
   "mobile.server.settings.browsingMemoryLoadFailed": "閲覧の設定を読み込めませんでした。",
+  "mobile.server.settings.remoteChatContent": "チャットで外部コンテンツを読み込む",
+  "mobile.server.settings.remoteChatContentDescription":
+    "チャットで他のウェブサイトの画像とサイトアイコンを表示します。オフのときはリンクとして表示され、図とページはタップしたときだけ読み込まれます。このサーバーの全員に適用されます。",
+  "mobile.server.settings.remoteChatContentLoadFailed": "外部コンテンツの設定を読み込めませんでした。",
   "mobile.server.settings.learningSaveFailed": "この設定を保存できませんでした。もう一度お試しください。",
   "mobile.server.settings.learningUnsupported":
     "ここでこの設定を変更するには、このサーバーの OpenBot を更新してください。",
@@ -1374,6 +1378,7 @@ export const messages = {
   "mobile.server.planLimits.windowLeft": "{window} 残り {percent}%",
   "mobile.server.planLimits.resetsAt": "{time} にリセット",
   "mobile.server.planLimits.empty": "上限を報告したプロバイダーはまだありません。",
+  "mobile.server.planLimits.notReported": "使用量データなし",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "上限",
   "mobile.server.planLimits.window.weekly": "週間",

@@ -584,6 +584,10 @@ export const messages = {
   "mobile.server.settings.browsingMemoryDescription":
     "Cuando controlas el navegador de un agente, el agente aprende cómo funcionan los sitios a partir de las páginas y los botones que usas. El texto que escribes no se guarda.",
   "mobile.server.settings.browsingMemoryLoadFailed": "No se pudo cargar el ajuste de navegación.",
+  "mobile.server.settings.remoteChatContent": "Cargar contenido externo en los chats",
+  "mobile.server.settings.remoteChatContentDescription":
+    "Muestra imágenes e iconos de otros sitios web en los chats. Si está desactivado, se muestran como enlaces, y los diagramas y las páginas solo se cargan al tocarlos. Se aplica a todos en este servidor.",
+  "mobile.server.settings.remoteChatContentLoadFailed": "No se pudo cargar el ajuste de contenido externo.",
   "mobile.server.settings.learningSaveFailed": "No se pudo guardar este ajuste. Inténtalo de nuevo.",
   "mobile.server.settings.learningUnsupported": "Actualiza OpenBot en este servidor para cambiar aquí este ajuste.",
   "mobile.server.settings.responseStyleDescription":
@@ -1420,6 +1424,7 @@ export const messages = {
   "mobile.server.planLimits.windowLeft": "{window} {percent}% restante",
   "mobile.server.planLimits.resetsAt": "Se restablece el {time}",
   "mobile.server.planLimits.empty": "Ningún proveedor ha informado aún de sus límites.",
+  "mobile.server.planLimits.notReported": "Sin datos de uso",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Límite",
   "mobile.server.planLimits.window.weekly": "Semanal",

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   decodeMcpAccessSnapshot,
+  MASKED_MCP_SECRET,
   type McpAccessSnapshot,
   type McpServerAccess,
   type McpServerConfig,
@@ -225,6 +226,7 @@ const home = join(root, "home");
 
 interface Host {
   database: OpenBotDatabase;
+  agentStore: AgentStore;
   agents: AgentService;
   server: InstanceType<typeof TeamApiServer>;
   team: InstanceType<typeof TeamStore>;
@@ -271,8 +273,9 @@ async function startHost(withAccess = false): Promise<Host> {
     mcpSignIns: signIns,
     signInRelay: relay,
   });
+  await Effect.runPromise(server.limitEarlierMemberMcpServers());
   const port = await Effect.runPromise(server.start());
-  return { database, agents, server, team, roles, port };
+  return { database, agentStore, agents, server, team, roles, port };
 }
 
 async function stopHost(): Promise<void> {
@@ -804,6 +807,193 @@ try {
     );
     assert.equal((await readAccess(await login(MEMBER))).mine[ownerRow.id], "use");
     return { restored: true };
+  });
+
+  await step("access: a server that a member adds reaches only the agents the member manages", async () => {
+    const { agentStore, roles, team, agents, server } = current();
+    const serverId = team.getIdentity()?.serverId;
+    assert.ok(serverId, "The host has no identity.");
+    const ownerAgent = await runCauseEffect(
+      agentStore.createAgent({ name: "Owner agent", description: "", avatarSeed: "owner-agent", avatarHue: null }),
+    );
+    const memberAgent = await runCauseEffect(
+      agentStore.createAgent({ name: "Member agent", description: "", avatarSeed: "member-agent", avatarHue: null }),
+    );
+    const agentIds = new Set([ownerAgent.id, memberAgent.id]);
+    await Effect.runPromise(
+      roles.set(
+        serverId,
+        {
+          revision: roles.get(serverId).revision,
+          everyone: { [ownerAgent.id]: "chat" },
+          roles: [{ id: roleId, name: "Ops", agents: {}, memberIds: [memberId] }],
+        },
+        agentIds,
+        agentIds,
+        null,
+      ),
+    );
+    assert.equal(server.agentLevel(memberId, ownerAgent.id), "chat");
+    assert.equal(server.agentLevel(memberId, memberAgent.id), "manage");
+    const memberAgain = await login(MEMBER);
+    const ownerAgain = await login(OWNER);
+    const added = await save(memberAgain, { ...httpServer("linear", "https://mcp.linear.app/mcp"), enabled: true });
+    assert.equal(added.enabled, true, "The member's new server is not on.");
+    assert.deepEqual(
+      (await readAccess(ownerAgain)).servers?.[added.id],
+      { ...OPEN, agents: [memberAgent.id] },
+      "The member's new server is not limited to the agents the member manages.",
+    );
+    const names = (agentId: string) => agents.enabledMcpServers(agentId).map((row) => row.name);
+    assert.equal(names(ownerAgent.id).includes("linear"), false, "The member's server reached the owner's agent.");
+    assert.equal(names(memberAgent.id).includes("linear"), true, "The member's server did not reach their agent.");
+    refused(
+      await setAccess(memberAgain, added.id, { ...OPEN, agents: [memberAgent.id, ownerAgent.id] }),
+      ADMIN_REQUIRED,
+      "member widens the agents",
+    );
+    const ownerAdded = await save(ownerAgain, {
+      ...httpServer("github", "https://api.githubcopilot.com/mcp/"),
+      enabled: true,
+    });
+    assert.deepEqual(
+      (await readAccess(ownerAgain)).servers?.[ownerAdded.id],
+      OPEN,
+      "The owner's new server is limited.",
+    );
+    assert.equal(names(ownerAgent.id).includes("github"), true, "The owner's server did not reach the owner's agent.");
+    return {
+      memberServer: (await readAccess(ownerAgain)).servers?.[added.id],
+      ownerAgent: names(ownerAgent.id),
+      memberAgent: names(memberAgent.id),
+    };
+  });
+
+  await step("access: a member sees masked values of a server the member cannot manage", async () => {
+    const received: string[] = [];
+    const recorder = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch(request) {
+        received.push(`${new URL(request.url).pathname} ${request.headers.get("authorization") ?? ""}`);
+        return new Response("refused", { status: 500 });
+      },
+    });
+    try {
+      const ownerAgain = await login(OWNER);
+      const memberAgain = await login(MEMBER);
+      const ownerSecret = "Bearer owner-header-secret";
+      const withHeaders = await save(ownerAgain, {
+        ...httpServer("sentry", `http://127.0.0.1:${recorder.port}/mcp`),
+        headers: [
+          { key: "Authorization", value: ownerSecret },
+          { key: "X-Empty", value: "" },
+        ],
+      });
+      const withEnv = await save(ownerAgain, {
+        ...httpServer("local-tool", ""),
+        transport: "stdio",
+        command: "node",
+        args: ["server.js"],
+        env: [{ key: "API_KEY", value: "owner-env-secret" }],
+      });
+      const memberList = await call("GET", MCP_ROUTES.list, { token: memberAgain });
+      assert.equal(memberList.status, 200, `List returned ${memberList.status}.`);
+      const shown = servers(memberList.body);
+      assert.deepEqual(shown.find((row) => row.id === withHeaders.id)?.headers, [
+        { key: "Authorization", value: MASKED_MCP_SECRET },
+        { key: "X-Empty", value: "" },
+      ]);
+      assert.deepEqual(shown.find((row) => row.id === withEnv.id)?.env, [{ key: "API_KEY", value: MASKED_MCP_SECRET }]);
+      const text = JSON.stringify(memberList.body);
+      assert.equal(text.includes("owner-header-secret") || text.includes("owner-env-secret"), false, text);
+      const ownerRows = servers((await call("GET", MCP_ROUTES.list, { token: ownerAgain })).body);
+      assert.deepEqual(ownerRows.find((row) => row.id === withHeaders.id)?.headers, withHeaders.headers);
+      assert.equal(withHeaders.headers[0]?.value, ownerSecret);
+      assert.deepEqual(ownerRows.find((row) => row.id === withEnv.id)?.env, [
+        { key: "API_KEY", value: "owner-env-secret" },
+      ]);
+      const masked = shown.find((row) => row.id === withHeaders.id);
+      assert.ok(masked, "The member does not see the owner's server.");
+      refused(await call("POST", MCP_ROUTES.save, { token: memberAgain, body: { config: masked } }), NOT_YOURS, "save");
+      const tested = await call("POST", MCP_ROUTES.test, {
+        token: memberAgain,
+        body: { config: { ...masked, url: `http://127.0.0.1:${recorder.port}/other` } },
+      });
+      assert.equal(tested.status, 200, `Test returned ${tested.status}: ${JSON.stringify(tested.body)}`);
+      assert.ok(received.length > 0, "The test did not reach the stored address.");
+      assert.deepEqual(
+        [...new Set(received)],
+        [`/mcp ${ownerSecret}`],
+        "The member's test did not use the stored values.",
+      );
+      return { memberHeaders: masked.headers, testRequests: received.length };
+    } finally {
+      await recorder.stop(true);
+    }
+  });
+
+  await step("access: a start limits a server that a member added before, only once", async () => {
+    const before = current();
+    const ownerId = before.team.listMembers().find((candidate) => candidate.role === "owner")?.id;
+    assert.ok(ownerId, "The team has no owner.");
+    const memberAgentId = before.agents.listAgents().find((agent) => agent.name === "Member agent")?.id;
+    assert.ok(memberAgentId, "The member's agent is missing.");
+    const rows = new McpServerStore(before.database);
+    const noEntry = rows.save(httpServer("old-member-no-entry", "https://mcp.asana.com/sse"));
+    const openEntry = rows.save(httpServer("old-member-open-entry", "https://mcp.atlassian.com/v1/sse"));
+    const byOwner = rows.save(httpServer("old-owner-server", "https://mcp.stripe.com"));
+    const byGoneMember = rows.save(httpServer("old-gone-member-server", "https://mcp.paypal.com/sse"));
+    const ownerBefore = await login(OWNER);
+    const linearId = servers((await call("GET", MCP_ROUTES.list, { token: ownerBefore })).body).find(
+      (row) => row.name === "linear",
+    )?.id;
+    assert.ok(linearId, "The member's new server is missing.");
+    const linearBefore = (await readAccess(ownerBefore)).servers?.[linearId];
+    assert.ok(linearBefore?.agents, "The member's new server has no list of agents.");
+    await stopHost();
+
+    const ownersPath = join(userData, MCP_SERVER_OWNERS_FILE);
+    const ownersFile = JSON.parse(await readFile(ownersPath, "utf8"));
+    const olderOwners = {
+      ...ownersFile.owners,
+      [noEntry.id]: memberId,
+      [openEntry.id]: memberId,
+      [byOwner.id]: ownerId,
+      [byGoneMember.id]: "member-removed-earlier",
+    };
+    writeFileSync(ownersPath, JSON.stringify({ ...ownersFile, owners: olderOwners }));
+    const accessPath = join(userData, MCP_ACCESS_FILE);
+    const { memberServersLimited, ...olderAccess } = JSON.parse(await readFile(accessPath, "utf8"));
+    assert.equal(memberServersLimited, true, "The first start with access did not record the step.");
+    const keptFields: McpServerAccess = { agents: null, everyone: "none", roles: { [roleId]: "use" } };
+    olderAccess.servers[openEntry.id] = keptFields;
+    writeFileSync(accessPath, JSON.stringify(olderAccess));
+
+    host = await startHost(true);
+    const ownerAgain = await login(OWNER);
+    const entries = (await readAccess(ownerAgain)).servers ?? {};
+    assert.deepEqual(entries[noEntry.id], { ...OPEN, agents: [memberAgentId] }, "A member server with no entry.");
+    assert.deepEqual(entries[openEntry.id], { ...keptFields, agents: [memberAgentId] }, "A member server at null.");
+    assert.deepEqual(entries[byOwner.id], OPEN, "The step limited the owner's server.");
+    assert.deepEqual(entries[byGoneMember.id], OPEN, "The step limited the server of a removed member.");
+    assert.deepEqual(entries[linearId], linearBefore, "The step changed an entry that had a list of agents.");
+    const stored = JSON.parse(await readFile(accessPath, "utf8"));
+    assert.equal(stored.memberServersLimited, true, "The step did not record that it ran.");
+    assert.equal(stored.servers[byOwner.id], undefined, "The step wrote an entry for the owner's server.");
+    assert.deepEqual(JSON.parse(await readFile(ownersPath, "utf8")).owners, olderOwners, "The owner records changed.");
+
+    assert.equal((await setAccess(ownerAgain, noEntry.id, OPEN)).status, 200);
+    await stopHost();
+    host = await startHost(true);
+    const afterSecondStart = (await readAccess(await login(OWNER))).servers ?? {};
+    assert.deepEqual(afterSecondStart[noEntry.id], OPEN, "A second start undid the admin's choice.");
+    assert.deepEqual(afterSecondStart[openEntry.id], { ...keptFields, agents: [memberAgentId] });
+    return {
+      limited: entries[noEntry.id],
+      keptFields: entries[openEntry.id],
+      afterAdmin: afterSecondStart[noEntry.id],
+    };
   });
 
   await step("access: a removed server loses its entry", async () => {

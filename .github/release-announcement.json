@@ -1,10 +1,10 @@
 {
-  "version": "0.80.0",
+  "version": "0.81.2",
   "highlights": [
-    "Update your joined servers to this version too. It makes a server with a large chat history fast again after 0.79.0, and the new features below work there only then.",
-    "Use the OpenBot Apple Watch app when OpenBot on iPhone is closed. Your server answers the watch directly, end to end encrypted.",
-    "See the pointer and the selected step of each other person who has the same workflow open.",
-    "Spread agents over all your pooled provider accounts with the new Spread choice in Settings › Providers.",
-    "Type with no lag while an agent writes its reply, and use much less memory in long chats with many images."
+    "Stay connected to your servers while an OpenBot Signal server restarts.",
+    "Keep up to 100 accounts for one provider.",
+    "Get an answer from a Codex agent to a message that you send while it works.",
+    "On a joined server, an MCP server that a member adds runs only in that member's agents, and its secret values stay hidden from other members.",
+    "Let agents click and type in a shared Chrome tab that is not in front."
   ]
 }
