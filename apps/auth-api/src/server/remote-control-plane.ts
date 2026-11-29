@@ -1,3 +1,4 @@
+import { newerAccountBookmark } from "@openbot/contracts/account-bookmark";
 import type { AccountLiveTopic } from "@openbot/contracts/account-live";
 import { BILLING_PLAN_IDS, storageTierGb, storageTierOf } from "@openbot/contracts/billing";
 import { CUSTOM_SERVER_PAID_STATUSES } from "@openbot/contracts/custom-server-plans";
@@ -97,8 +98,14 @@ import {
   hostCopyFresh,
   hostStateStore,
 } from "./host-state";
-import type { HostStateCopy, HostStateCredential, HostStateListing, HostStateSession } from "./host-state-object";
-import { clientReplicaD1, primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
+import type {
+  HostStateCopy,
+  HostStateCredential,
+  HostStateFill,
+  HostStateListing,
+  HostStateSession,
+} from "./host-state-object";
+import { clientReplicaD1, observedD1Session, primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
 import { CHECKOUT_LIFETIME_SECONDS } from "./stripe-client";
 import type { AuthUser, WorkerBindings } from "./types";
@@ -546,6 +553,13 @@ const HOST_LISTING_COLUMNS = `${keyHandoversJsonSql("h.host_id")} AS key_handove
            ${serverMemberLimitValueSql("h.host_id")} AS custom_member_limit,
            ${serverEntitlementsJsonSql("h.host_id")} AS server_entitlements`;
 
+const HOST_COPY_CREDENTIALS_SQL = `SELECT ${HOST_CREDENTIAL_COLUMNS} FROM remote_hosts WHERE host_id IN (SELECT value FROM json_each(?))`;
+
+const HOST_COPY_SESSIONS_SQL = `SELECT ${SESSION_COPY_COLUMNS} WHERE s.session_id IN (SELECT value FROM json_each(?))`;
+
+const HOST_COPY_LISTINGS_SQL = `SELECT h.host_id, ${HOST_LISTING_COLUMNS}
+             FROM remote_hosts h WHERE h.host_id IN (SELECT value FROM json_each(?))`;
+
 const LISTED_HOST_SOURCE = `FROM remote_memberships m
          JOIN remote_hosts h ON h.host_id = m.host_id
          LEFT JOIN custom_server_offers o ON o.host_id = h.host_id
@@ -620,6 +634,112 @@ interface HostCopies {
 
 interface HostListingRow extends HostStateListing {
   host_id: string;
+}
+
+type HostCopyRead = D1SessionBookmark | "first-primary";
+
+interface HostCopyMisses {
+  hosts: string[];
+  sessions: string[];
+  listings: string[];
+}
+
+interface HostCopyRows {
+  hosts: RemoteHostRow[];
+  sessions: HostStateSession[];
+  listings: HostListingRow[];
+  bookmark: string | null;
+}
+
+interface SessionRows<T> {
+  rows: T[];
+  bookmark: string | null;
+}
+
+const NO_HOST_COPY_ROWS: HostCopyRows = { hosts: [], sessions: [], listings: [], bookmark: null };
+
+function sessionRows<T>(
+  database: D1Database,
+  read: HostCopyRead,
+  sql: string,
+  binds: readonly unknown[],
+): Effect.Effect<SessionRows<T>, RemoteFailure> {
+  if (binds.length === 0) return Effect.succeed({ rows: [], bookmark: null });
+  return remoteCall(async () => {
+    const session = observedD1Session(database, read);
+    const result = await session
+      .prepare(sql)
+      .bind(...binds)
+      .all<T>();
+    return { rows: result.results ?? [], bookmark: session.getBookmark() };
+  });
+}
+
+function idsBind(ids: readonly string[]): string[] {
+  return ids.length === 0 ? [] : [JSON.stringify(ids)];
+}
+
+function hostCopyRows(
+  database: D1Database,
+  read: HostCopyRead,
+  misses: HostCopyMisses,
+  now: number,
+): Effect.Effect<HostCopyRows, RemoteFailure> {
+  const sessionBinds = misses.sessions.length === 0 ? [] : [now, JSON.stringify(misses.sessions)];
+  return Effect.all(
+    [
+      sessionRows<RemoteHostRow>(database, read, HOST_COPY_CREDENTIALS_SQL, idsBind(misses.hosts)),
+      sessionRows<HostStateSession>(database, read, HOST_COPY_SESSIONS_SQL, sessionBinds),
+      sessionRows<HostListingRow>(database, read, HOST_COPY_LISTINGS_SQL, idsBind(misses.listings)),
+    ],
+    { concurrency: "unbounded" },
+  ).pipe(
+    Effect.map(([hosts, sessions, listings]) => ({
+      hosts: hosts.rows,
+      sessions: sessions.rows,
+      listings: listings.rows,
+      bookmark: [hosts, sessions, listings].reduce<string | null>(
+        (latest, read) => newerAccountBookmark(latest, read.bookmark),
+        null,
+      ),
+    })),
+  );
+}
+
+function unreadHostCopies(misses: HostCopyMisses, rows: HostCopyRows): HostCopyMisses {
+  const hosts = new Set(rows.hosts.map((host) => host.host_id));
+  const sessions = new Set(rows.sessions.map((session) => session.session_id));
+  const listings = new Set(rows.listings.map((listing) => listing.host_id));
+  return {
+    hosts: misses.hosts.filter((hostId) => !hosts.has(hostId)),
+    sessions: misses.sessions.filter((sessionId) => !sessions.has(sessionId)),
+    listings: misses.listings.filter((hostId) => !listings.has(hostId)),
+  };
+}
+
+function joinedHostCopyMisses(first: HostCopyMisses, second: HostCopyMisses): HostCopyMisses {
+  return {
+    hosts: [...first.hosts, ...second.hosts],
+    sessions: [...first.sessions, ...second.sessions],
+    listings: [...first.listings, ...second.listings],
+  };
+}
+
+function joinedHostCopyRows(first: HostCopyRows, second: HostCopyRows): HostCopyRows {
+  return {
+    hosts: [...first.hosts, ...second.hosts],
+    sessions: [...first.sessions, ...second.sessions],
+    listings: [...first.listings, ...second.listings],
+    bookmark: newerAccountBookmark(first.bookmark, second.bookmark),
+  };
+}
+
+function bookmarkFill(bookmark: string | null, checkedAt: number): Pick<HostStateFill, "bookmark"> {
+  return bookmark ? { bookmark: { value: bookmark, checkedAt } } : {};
+}
+
+function hasHostCopyMisses(misses: HostCopyMisses): boolean {
+  return misses.hosts.length + misses.sessions.length + misses.listings.length > 0;
 }
 
 function hostCopyRequest(hostId: string, request: Partial<HostCopyRequest>): Map<string, HostCopyRequest> {
@@ -1625,10 +1745,7 @@ export class RemoteControlPlane {
     const dependencies = yield* RemoteDependencies;
     const result = yield* remoteCall(() =>
       readsFrom(dependencies.database, "primary")
-        .prepare(
-          `SELECT h.host_id, ${HOST_LISTING_COLUMNS}
-             FROM remote_hosts h WHERE h.host_id IN (SELECT value FROM json_each(?))`,
-        )
+        .prepare(HOST_COPY_LISTINGS_SQL)
         .bind(JSON.stringify(hostIds))
         .all<HostListingRow>(),
     );
@@ -4522,10 +4639,25 @@ export class RemoteControlPlane {
     const snapshot = yield* hostState.read(hostId, { credential: true });
     if (!snapshot) return null;
     const checkedAt = dependencies.now();
-    if (hostCopyFresh(snapshot.credential, checkedAt) && machineTokenMatches(snapshot.credential.value, providedHash))
-      return { host: snapshot.credential.value };
-    const host = yield* this.#host(hostId, "primary");
-    if (host) yield* hostState.fill(hostId, snapshot.generation, checkedAt, { credential: { value: host, checkedAt } });
+    const credential = snapshot.credential;
+    const fresh = hostCopyFresh(credential, checkedAt);
+    if (fresh && machineTokenMatches(credential.value, providedHash)) return { host: credential.value };
+    const misses: HostCopyMisses = { hosts: [hostId], sessions: [], listings: [] };
+    const replica =
+      !fresh && snapshot.bookmark
+        ? yield* hostCopyRows(dependencies.database, snapshot.bookmark, misses, checkedAt)
+        : NO_HOST_COPY_ROWS;
+    const replicaHost = replica.hosts.find((row) => row.host_id === hostId);
+    const read =
+      replicaHost && machineTokenMatches(replicaHost, providedHash)
+        ? replica
+        : yield* hostCopyRows(dependencies.database, "first-primary", misses, checkedAt);
+    const host = read.hosts.find((row) => row.host_id === hostId) ?? null;
+    if (host)
+      yield* hostState.fill(hostId, snapshot.generation, checkedAt, {
+        credential: { value: host, checkedAt },
+        ...bookmarkFill(newerAccountBookmark(snapshot.bookmark ?? null, read.bookmark), checkedAt),
+      });
     return { host };
   });
 
@@ -4542,48 +4674,39 @@ export class RemoteControlPlane {
       concurrency: "unbounded",
     });
     const copies: HostCopies = { hosts: new Map(), sessions: new Map(), listings: new Map() };
-    const missingHosts: string[] = [];
-    const missingSessions: string[] = [];
-    const missingListings: string[] = [];
-    entries.forEach(([hostId, request], index) => {
+    const replicaMisses: HostCopyMisses = { hosts: [], sessions: [], listings: [] };
+    const primaryMisses: HostCopyMisses = { hosts: [], sessions: [], listings: [] };
+    let replicaBookmark: string | null = null;
+    for (const [index, [hostId, request]] of entries.entries()) {
       const snapshot = snapshots[index];
+      const bookmark = snapshot?.bookmark ?? null;
+      const misses = bookmark ? replicaMisses : primaryMisses;
+      const missedBefore = misses.hosts.length + misses.sessions.length + misses.listings.length;
       const credential = snapshot?.credential;
       if (request.credential && hostCopyFresh(credential, now)) copies.hosts.set(hostId, credential.value);
-      else if (request.credential) missingHosts.push(hostId);
+      else if (request.credential) misses.hosts.push(hostId);
       const listing = snapshot?.listing;
       if (request.listing && listingCopyFresh(listing, now)) copies.listings.set(hostId, listing.value);
-      else if (request.listing) missingListings.push(hostId);
+      else if (request.listing) misses.listings.push(hostId);
       for (const sessionId of request.sessions) {
         const copy = snapshot?.sessions[sessionId];
         if (hostCopyFresh(copy, now)) copies.sessions.set(sessionId, copy);
-        else missingSessions.push(sessionId);
+        else misses.sessions.push(sessionId);
       }
-    });
-    const primary = readsFrom(dependencies.database, "primary");
-    const [hostRows, sessionRows, listingRows] = yield* Effect.all(
-      [
-        missingHosts.length === 0
-          ? Effect.succeed([])
-          : remoteCall(() =>
-              primary
-                .prepare(
-                  `SELECT ${HOST_CREDENTIAL_COLUMNS} FROM remote_hosts WHERE host_id IN (SELECT value FROM json_each(?))`,
-                )
-                .bind(JSON.stringify(missingHosts))
-                .all<RemoteHostRow>(),
-            ).pipe(Effect.map((result) => result.results)),
-        missingSessions.length === 0
-          ? Effect.succeed([])
-          : remoteCall(() =>
-              primary
-                .prepare(`SELECT ${SESSION_COPY_COLUMNS} WHERE s.session_id IN (SELECT value FROM json_each(?))`)
-                .bind(now, JSON.stringify(missingSessions))
-                .all<HostStateSession>(),
-            ).pipe(Effect.map((result) => result.results)),
-        missingListings.length === 0 ? Effect.succeed([]) : this.#hostListings(missingListings),
-      ],
-      { concurrency: "unbounded" },
-    );
+      const missed = misses.hosts.length + misses.sessions.length + misses.listings.length > missedBefore;
+      if (bookmark && missed) replicaBookmark = newerAccountBookmark(replicaBookmark, bookmark);
+    }
+    const replica =
+      replicaBookmark === null
+        ? NO_HOST_COPY_ROWS
+        : yield* hostCopyRows(dependencies.database, replicaBookmark, replicaMisses, now);
+    const recheck = joinedHostCopyMisses(primaryMisses, unreadHostCopies(replicaMisses, replica));
+    const primary = hasHostCopyMisses(recheck)
+      ? yield* hostCopyRows(dependencies.database, "first-primary", recheck, now)
+      : NO_HOST_COPY_ROWS;
+    const read = joinedHostCopyRows(replica, primary);
+    const hostRows = read.hosts;
+    const listingRows = read.listings;
     const readHosts = new Map(hostRows.map((host) => [host.host_id, host]));
     const readListings = new Map<string, HostStateListing>();
     for (const { host_id, ...listing } of listingRows) {
@@ -4591,13 +4714,13 @@ export class RemoteControlPlane {
       copies.listings.set(host_id, listing);
     }
     for (const host of hostRows) copies.hosts.set(host.host_id, host);
-    for (const session of sessionRows) copies.sessions.set(session.session_id, { value: session, checkedAt: now });
+    for (const session of read.sessions) copies.sessions.set(session.session_id, { value: session, checkedAt: now });
     yield* Effect.forEach(
       entries,
       ([hostId, request], index) => {
         const snapshot = snapshots[index];
         const credential = request.credential ? readHosts.get(hostId) : undefined;
-        const sessions = sessionRows
+        const sessions = read.sessions
           .filter(
             (session) =>
               session.session_host_id === hostId &&
@@ -4611,6 +4734,7 @@ export class RemoteControlPlane {
           ...(credential ? { credential: { value: credential, checkedAt: now } } : {}),
           ...(sessions.length > 0 ? { sessions } : {}),
           ...(listing ? { listing: { value: listing, checkedAt: now } } : {}),
+          ...bookmarkFill(read.bookmark, now),
         });
       },
       { concurrency: "unbounded", discard: true },
