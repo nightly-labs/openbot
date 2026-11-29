@@ -38,6 +38,7 @@ import {
   SIDE_PANEL_DEFAULT,
   saveSidePanelWidth,
 } from "../../components/side-panel-width";
+import { reportNotification } from "../../error-reports";
 import { deviceQuoteShortcut } from "../../send-shortcut-preference";
 import { type AgentTemplatePublishCalls, agentTemplatesPort } from "../agent-templates/agent-templates-port";
 import { createPublishAgent } from "../agent-templates/PublishAgent";
@@ -1225,20 +1226,29 @@ function AgentSettingsBoundary(props: {
   const [width, setWidth] = createSidePanelWidth();
   return (
     <Errored
-      fallback={(_error, reset) => (
-        <AgentSettingsUnavailable
-          width={width()}
-          maxWidth={props.maxWidth}
-          onResize={(next) => {
-            setWidth(next);
-            props.onWidthChange(next);
-          }}
-          onResizeEnd={saveSidePanelWidth}
-          preferredWidth={readSidePanelWidth}
-          onRetry={reset}
-          onClose={props.onClose}
-        />
-      )}
+      fallback={(error, reset) => {
+        reportNotification({
+          operation: "settings",
+          source: "system",
+          severity: "error",
+          presentation: "alert",
+          cause_code: classifyFailure(untrack(error)),
+        });
+        return (
+          <AgentSettingsUnavailable
+            width={width()}
+            maxWidth={props.maxWidth}
+            onResize={(next) => {
+              setWidth(next);
+              props.onWidthChange(next);
+            }}
+            onResizeEnd={saveSidePanelWidth}
+            preferredWidth={readSidePanelWidth}
+            onRetry={reset}
+            onClose={props.onClose}
+          />
+        );
+      }}
     >
       <Loading>{props.children}</Loading>
     </Errored>
