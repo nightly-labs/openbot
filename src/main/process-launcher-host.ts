@@ -28,6 +28,7 @@ function start(request: Extract<ProcessLauncherRequest, { kind: "spawn" }>, send
       env: request.env,
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
+      windowsVerbatimArguments: request.windowsVerbatimArguments,
     });
   } catch (error) {
     send({ kind: "error", id, message: errorMessage(error), code: errorCode(error), spawnFailed: true });

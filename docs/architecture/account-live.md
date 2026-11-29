@@ -1,0 +1,115 @@
+# Account live socket
+
+Status: on in production since 2026-11-29 (developer decision), and in `env.test`. `env.preview`
+has no binding and no mode. To stop it, set `ACCOUNT_LIVE_MODE` to `off`: the routes return 404 and
+the clients go back to the 15-minute checks.
+
+Decided by the developer on 2026-11-29: one Durable Object for each user that tells the clients of
+that user when the server list, the profile or the credits change. D1 stays the source of truth.
+The object keeps no account data.
+
+## Goal
+
+Before, each client asked the account service for changes on a timer: the server list and the
+profile each 15 minutes (`REMOTE_ACCOUNT_CHECK_INTERVAL_MS`), and the web client also on each focus
+after 60 s. A change on one device showed on another device only after the next check. With the
+socket, a change shows in about 1 s, and the timers run once an hour as a fallback.
+
+## Parts
+
+| Part | File |
+| --- | --- |
+| Wire contract (paths, messages, close codes, limits) | `packages/contracts/src/account-live.ts` |
+| Durable Object `AccountLive` (`idFromName(userId)`, hibernating WebSockets) | `apps/auth-api/src/server/account-live-object.ts` |
+| Upgrade route `/v1/live` (bearer) and `/api/browser/live` (cookie) | `apps/auth-api/src/server/account-live-route.ts` |
+| Change fan-out from the Worker | `apps/auth-api/src/server/account-live.ts` |
+| Shared client (retry, heartbeat, version check, suspend) | `packages/team-client/src/account-live.ts` |
+| Desktop main process | `src/main/account-live-connection.ts`, `src/main/application-services.ts` |
+| Web client | `src/renderer/src/features/web-client/web-account-live.ts`, `web-client-context.tsx` |
+| Mobile | `apps/mobile/src/features/auth/model/mobile-account-live.ts`, `mobile-session-context.tsx` |
+| E2E | `apps/auth-api/scripts/account-live-e2e.ts` (`bun run test:account-live`) |
+
+## Flow
+
+1. The client opens `wss://<api>/v1/live` with `Authorization: Bearer <session or access token>`.
+   The web client opens `/api/browser/live` with its cookie. The route refuses a browser request
+   with another `Origin` or with `Sec-Fetch-Site: cross-site`.
+2. The route reads the session from the D1 replica. The session read goes to the primary when the
+   replica does not have the session. Then it sends the upgrade to the object of that user.
+3. The object accepts the socket with hibernation and sends `{type: "state", version}`.
+4. A Worker write that changes account data adds `account-servers-changed` or
+   `account-profile-changed` to the `remote_auth_events` outbox. The outbox dispatch calls
+   `changed(topics, bookmark)` on the object of each target user, at the same time as the Signal
+   webhooks. A credit action that changes a balance calls it with `credits` after the write. The bookmark is a D1 primary bookmark.
+5. The object increments its version and sends `{type: "changed", version, topics, bookmark}` to
+   each socket.
+6. The client adopts the bookmark for its next account read, so that read sees the write, and
+   reloads only the topics in the message:
+
+| Topic | Desktop | Web | Mobile |
+| --- | --- | --- | --- |
+| `servers` | host directory refresh | `retryHosts()` | server list refresh |
+| `profile` | `/v1/me` refresh | session check | profile refresh |
+| `credits` | credits event to the renderer | credits summary, and the open credits page | credit queries |
+
+When the version in a message is more than the last version plus 1, or the `state` version after a
+reconnect is different, the client reloads all topics.
+
+## Fallback
+
+- When the mode is not `on` or the binding is missing, the route returns 404. The client retries
+  from 2 s to 1 h with jitter, and the 15-minute checks stay. A window focus starts a new try only
+  after the client was live one time.
+- After 12 failed tries in sequence (about 1 to 2 hours), the client stops. Then a window focus, or
+  the return of the mobile app to the foreground, starts one new try at most once an hour. A window
+  focus does this only after the client was live one time. The next failure stops the client again.
+- When a live socket closes (for example, at a Worker deploy), the client connects again after 2 s
+  to 32 s, so that all clients do not connect in the same second. A host or a Worker without the socket
+  works as before.
+- The client counts as live only after it gets a `state` message. Only then do the checks go to
+  once an hour.
+- Close code 4000: a newer socket replaced this one (more than 32 sockets for the user). The client
+  waits 10 minutes.
+- Close code 4001: the socket is older than 24 h. The client connects again, which checks the
+  session again.
+- A 401 on the upgrade drops the cached access token, so the next try gets a new one.
+- Mobile closes the socket in the background and opens it in the foreground. The version found on
+  return reloads the topics that changed in the background.
+- The client sends `ping` each 45 s. The object answers with an automatic `pong`, which does not
+  wake it. With no answer in 15 s, the client connects again.
+
+## Cost and limits
+
+- One socket for each signed-in client in the foreground: desktop, web tab, phone.
+- Each upgrade is one Durable Object request and one D1 session read.
+- Each change is one Durable Object request for each user it targets, and one message for each
+  socket.
+- A logo or appearance change of a server adds one `account-servers-changed` outbox event for each
+  active member, so that their server lists show the new picture. This occurs only when the mode is
+  `on`. Each event also goes to the Signal webhooks. When the outbox write fails, the change is
+  still saved, and the hourly check shows it.
+- The pings reach the object as WebSocket messages. Cloudflare bills incoming WebSocket messages at
+  20 messages for one request. Not confirmed: whether an automatic response counts as an incoming
+  message. At 1 ping each 45 s, that is at most 96 billed requests a day for each socket.
+- The object stores one row (`live_state.version`). Rows written, from the write-budget checks of
+  the E2E test: 0 for an upgrade, a ping or a reconnect; 3 for the first change of a user (the
+  table one time, then the version); 1 for each later change. The object writes nothing else.
+- A user can have at most 32 sockets. Cloudflare allows 32,768 hibernated WebSockets for one object.
+
+## Known gaps
+
+- A change between the first load of a client and its first `state` message is found only by the
+  hourly check.
+- The 24-hour session check runs only when a change arrives. An idle socket of a revoked session
+  stays open until the next change, the next reconnect or the next hourly check. A Signal revocation
+  still ends the remote sessions at once.
+- Outbox rows written before the deploy cause no message.
+- The `credits` message is a notification, not state: the Worker sends it after the response, with
+  no outbox. When it fails, D1 still has the balance, and the next check shows it.
+- A member of a server gets no `credits` message when the server wallet changes. Only the user who
+  made the credit action gets one.
+- Without `REMOTE_AUTH_WEBHOOK_SECRET`, the dispatch sends no webhook. When the mode is `on`, it
+  marks each outbox event delivered after the object gets it, and Signal does not get the event.
+  Production and `env.test` require the secret, so this occurs only in local development.
+- The E2E test does not cover the dispatch from the scheduled Worker handler.
+- While the mode is `off`, a web client logs a failed WebSocket in the browser console at each retry.

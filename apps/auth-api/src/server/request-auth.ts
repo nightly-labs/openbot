@@ -7,6 +7,7 @@ import { Effect } from "effect";
 import { isAccessToken } from "./access-tokens";
 import { type AccountAnalytics, createAccountAnalytics } from "./account-analytics";
 import { AccountAttribution } from "./account-attribution";
+import { withAccountLiveCredits } from "./account-live";
 import { adminTokenMatches } from "./admin-token";
 import { AgentMarketplace, AgentMarketplaceError } from "./agent-marketplace";
 import { AgentTemplates } from "./agent-templates";
@@ -85,13 +86,14 @@ import {
 import { WatchSessionStoreError, WatchSessions } from "./watch-sessions";
 
 function accountAnalytics(bindings: WorkerBindings): AccountAnalytics {
-  return createAccountAnalytics({
+  const analytics = createAccountAnalytics({
     clientId: bindings.OPENPANEL_CLIENT_ID,
     clientSecret: bindings.OPENPANEL_CLIENT_SECRET,
     fetch: (input, init) => fetch(input, init),
     schedule,
     database: bindings.DB,
   });
+  return withAccountLiveCredits(analytics, bindings, schedule);
 }
 
 export function requestAccountAttribution(): AccountAttribution {

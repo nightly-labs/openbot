@@ -116,6 +116,7 @@ function spawnDirectly(child: LauncherChild, options: ProcessLaunchOptions): voi
       env: definedEnvironment(options.env),
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
+      windowsVerbatimArguments: options.windowsVerbatimArguments === true,
     });
   } catch (error) {
     queueMicrotask(() => child.failed(error instanceof Error ? error : new Error(String(error))));
@@ -243,6 +244,7 @@ export class ProcessLauncher {
       args: [...options.args],
       cwd: options.cwd,
       env: definedEnvironment(options.env),
+      windowsVerbatimArguments: options.windowsVerbatimArguments === true,
     });
     child.attach({
       write: (chunk) => host.send({ kind: "stdin", id, data: new Uint8Array(chunk) }),
