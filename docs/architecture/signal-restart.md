@@ -18,7 +18,7 @@ run as the image user `bun` and cannot bind port 443. Each slot listens on the s
 Each slot has its own health port on 127.0.0.1: blue 9642, green 9643. The health port of the other
 slot is the handoff peer port. `/metrics`, `/health/*` and `/handoff/*` are on the health port only.
 The slots share the volume `remote-api-state` at `/var/lib/openbot-signal` (mode 700, user `bun`).
-The containers stay `read_only`, with `tmpfs` and `no-new-privileges`. `stop_grace_period` is 120 s.
+The containers stay `read_only`, with `tmpfs` and `no-new-privileges`. `stop_grace_period` is 1080 s.
 
 coturn and acme do not change: coturn already uses host networking, and acme writes the same volume.
 Nginx keeps `proxy_pass http://127.0.0.1:8081`. The capacity report reads the metrics of each slot
@@ -44,15 +44,23 @@ A home moves from single to slots with one cold restart, with developer approval
    at once.
 6. The script waits up to 120 s for the new slot to be `ready` and `linked`. Else it stops the new
    slot, and the old slot keeps all sockets.
-7. `docker compose stop -t 120` sends SIGTERM to the old slot. The old process:
+7. `docker compose stop -t 1080` sends SIGTERM to the old slot. The old process:
    1. stops listening, so all new sockets go to the new process;
    2. closes the hello of each new socket with 1012;
    3. writes the snapshot and sends its refusals;
-   4. closes the ingress sockets in waves of 1 s, and waits up to 5 s for them to go;
-   5. hands over the Discord gateway session and the ingress queue (in memory, never on disk);
-   6. closes the host and client sockets in waves over `REMOTE_DRAIN_SECONDS` (90 s);
-   7. waits until 10 s after the window, closes the rest, flushes the trust, sends `/handoff/leave`
-      with the last refusals, and exits.
+   4. starts two wave series at the same time:
+      - the ingress series closes `REMOTE_DRAIN_INGRESS_PER_SECOND` (10) ingress sockets each
+        second, waits up to 5 s for them to go, then hands over the Discord gateway session and the
+        ingress queue (in memory, never on disk). Each ingress socket that opens again asks the
+        account service for new route tickets, which read D1 on the primary. On 2026-11-29, 5.8k
+        ingress sockets in 45 s raised the D1 primary from 4.7k to 13.5k queries a minute. At 10 a
+        second, the rise is less than 3k. When the ingress sockets need more than 900 s at this
+        rate, the waves get larger so that they end in 900 s;
+      - the host series closes each host with its clients in waves over `REMOTE_DRAIN_SECONDS`
+        (90 s). It does not wait for the ingress series: a client on the new process cannot reach
+        a host on the old process;
+   5. waits until 10 s after the longer series, closes the rest, flushes the trust, sends
+      `/handoff/leave` with the last refusals, and exits.
 8. The script prints the drain report and the status of the new slot.
 
 `restart: unless-stopped` does not restart a slot that `docker compose stop` stopped. SIGINT stops
@@ -72,7 +80,7 @@ the trust came over in the snapshot and the live sync.
 | Desktop ingress | `src/main/signal-ingress.ts` | Any code: state `unavailable`. | 2 s backoff, plus up to 14 s spread when it was online |
 | Client peer (desktop, web, mobile) | `packages/team-client/src/remote-peer.ts` | 1008 holds. Others reconnect. `followHost` only after 2 failed opens, after 10 s waiting for the host, or on `go-away`. With `home-watch` in `host-waiting`, the wait ticket comes after about 60 min. | `signalRetryDelay` backoff, resume token kept |
 
-The waves spread the reconnects over 90 s, and the new process checks no trusted token with D1.
+The waves spread the host and client reconnects over 90 s, and the new process checks no trusted token with D1.
 
 ## Snapshot
 
