@@ -144,6 +144,23 @@ async function run() {
     pending: flight.pending().length,
   });
 
+  const off = createHarness(() => 0);
+  off.loop.retryLater("host");
+  check("a later retry for a server that is off does not connect at once", off.attempts.length === 0, {
+    attempts: off.attempts.length,
+  });
+  check("a later retry waits the first fast delay", off.lastDelay() === 500, { delay: off.lastDelay() });
+  off.setOutcome("online");
+  await off.fireNext();
+  check(
+    "the server connects at the later retry when it is on",
+    off.attempts.length === 1 && off.pending().length === 0,
+    {
+      attempts: off.attempts.length,
+      pending: off.pending().length,
+    },
+  );
+
   const fatal = createHarness(() => 0);
   const failing = createReconnectLoop({
     async connectAgain() {
