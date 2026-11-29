@@ -17,6 +17,11 @@ function changesCredits(event: AccountAnalyticsEvent): boolean {
 export interface AccountLiveBindings {
   readonly ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   readonly ACCOUNT_LIVE_MODE?: string;
+  readonly ACCOUNT_LIVE_TICKETS?: string;
+}
+
+export function accountLiveTicketsOn(bindings: AccountLiveBindings): boolean {
+  return bindings.ACCOUNT_LIVE_TICKETS?.trim() === "on";
 }
 
 interface AccountLiveChange {
