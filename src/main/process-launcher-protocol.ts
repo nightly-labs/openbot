@@ -16,6 +16,7 @@ export type ProcessLauncherRequest =
 
 export type ProcessLauncherEvent =
   | { readonly kind: "ready" }
+  | { readonly kind: "spawned"; readonly id: number; readonly pid: number }
   | { readonly kind: "stdout"; readonly id: number; readonly data: Uint8Array }
   | { readonly kind: "stderr"; readonly id: number; readonly data: Uint8Array }
   | {

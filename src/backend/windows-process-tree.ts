@@ -1,7 +1,8 @@
-import { type ChildProcess, type ExecFileException, execFile } from "node:child_process";
+import { type ExecFileException, execFile } from "node:child_process";
 import { win32 } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Fiber, Schema } from "effect";
+import type { RunningProcess } from "./process-launch";
 import { isProcessGroupLeader } from "./provider-process-group";
 
 class ProcessTreeFailed extends Schema.TaggedError<ProcessTreeFailed>()("ProcessTreeFailed", {
@@ -12,7 +13,7 @@ const logger = createOpenBotLogger("windows-process-tree");
 
 const TASKKILL_PROCESS_NOT_FOUND_EXIT_CODE = 128;
 
-const stoppingTrees = new WeakMap<ChildProcess, Deferred.Deferred<void, ProcessTreeFailed>>();
+const stoppingTrees = new WeakMap<RunningProcess, Deferred.Deferred<void, ProcessTreeFailed>>();
 
 const taskkillTree = (pid: number) =>
   Effect.tryPromise({
@@ -28,7 +29,7 @@ const taskkillTree = (pid: number) =>
     catch: (cause) => new ProcessTreeFailed({ cause }),
   });
 
-export const stopWindowsProcessTree = Effect.fn("WindowsProcessTree.stop")(function* (child: ChildProcess) {
+export const stopWindowsProcessTree = Effect.fn("WindowsProcessTree.stop")(function* (child: RunningProcess) {
   const pid = child.pid;
   if (pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
   const running = stoppingTrees.get(child);
@@ -45,7 +46,7 @@ export const stopWindowsProcessTree = Effect.fn("WindowsProcessTree.stop")(funct
   );
 }, Effect.uninterruptible);
 
-const stopTree = Effect.fn("WindowsProcessTree.stopTree")(function* (child: ChildProcess, pid: number) {
+const stopTree = Effect.fn("WindowsProcessTree.stopTree")(function* (child: RunningProcess, pid: number) {
   const exited = yield* Effect.forkChild(
     Effect.callback<void>((resume) => {
       const onExit = () => {
@@ -77,7 +78,7 @@ const stopTree = Effect.fn("WindowsProcessTree.stopTree")(function* (child: Chil
   yield* Fiber.join(exited);
 });
 
-function signalPosixProcess(child: ChildProcess, signal: NodeJS.Signals): void {
+function signalPosixProcess(child: RunningProcess, signal: NodeJS.Signals): void {
   const pid = child.pid;
   if (pid !== undefined && isProcessGroupLeader(child)) {
     try {
@@ -88,7 +89,7 @@ function signalPosixProcess(child: ChildProcess, signal: NodeJS.Signals): void {
   child.kill(signal);
 }
 
-export const endProcessTree = Effect.fn("ProcessTree.end")(function* (child: ChildProcess) {
+export const endProcessTree = Effect.fn("ProcessTree.end")(function* (child: RunningProcess) {
   if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
   if (process.platform === "win32") return yield* stopWindowsProcessTree(child);
   yield* Effect.callback<void>((resume) => {
@@ -108,7 +109,7 @@ export const endProcessTree = Effect.fn("ProcessTree.end")(function* (child: Chi
   });
 });
 
-export const stopProcessTree = Effect.fn("ProcessTree.stop")(function* (child: ChildProcess) {
+export const stopProcessTree = Effect.fn("ProcessTree.stop")(function* (child: RunningProcess) {
   if (child.exitCode !== null || child.signalCode !== null) return;
   if (process.platform === "win32") yield* stopWindowsProcessTree(child);
   else
