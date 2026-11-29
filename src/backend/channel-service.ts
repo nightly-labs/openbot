@@ -2744,7 +2744,11 @@ export class ChannelService {
       )
         continue;
       const task = taskOf(assignment.taskId);
-      const result = existing(channelResultId(assignment));
+      const firstResult = existing(channelResultId(assignment));
+      const result =
+        late !== undefined && message.turnId !== undefined && firstResult?.message.turnId !== message.turnId
+          ? (existing(lateResultId(assignment, message.turnId)) ?? firstResult)
+          : firstResult;
       if (result?.message.text === message.text && original?.message.status !== "streaming") continue;
       const end =
         result?.message.turnId === message.turnId
