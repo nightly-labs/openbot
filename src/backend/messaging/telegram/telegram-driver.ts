@@ -194,7 +194,7 @@ class TelegramAdapter implements MessagingAdapter {
         Effect.gen({ self: this }, function* () {
           const size = yield* Effect.tryPromise({
             try: () => stat(file.path).then((info) => info.size),
-            catch: () => new MessagingAdapterError({ cause: new Error("unreadable") }),
+            catch: (cause) => new MessagingAdapterError({ cause }),
           });
           if (size === 0) return { reason: "empty" } as const;
           if (size > TELEGRAM_FILE_BYTES_LIMIT) return TOO_LARGE;
@@ -379,8 +379,7 @@ function uploadSkip(cause: unknown): MessagingUploadSkip {
     if (cause.errorCode >= 500 || cause.message === "upload_failed") return { reason: "no_answer" };
     return { reason: "refused", code: cause.code };
   }
-  const localRead = isDynamicRecord(cause) && isString(cause.syscall);
-  if (localRead || (cause instanceof Error && cause.message === "unreadable")) return { reason: "unreadable" };
+  if (isDynamicRecord(cause) && isString(cause.syscall)) return { reason: "unreadable" };
   return { reason: "no_answer" };
 }
 
