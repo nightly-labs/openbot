@@ -474,6 +474,7 @@ import { SkillMarketplaceService } from "./skill-marketplace-service";
 import { SLACK_DEV_CALLBACK_PATH, startSlackDevCallbackServer } from "./slack-dev-callback-server";
 import { SpeechPreferenceStore } from "./speech-preference-store";
 import { StartupTiming } from "./startup-timing";
+import { workBlockingStuckSetupRestart } from "./stuck-setup-restart";
 import { AGENT_CERTIFICATES_FILE, agentCertificateEnvironment } from "./system-certificates";
 import { createSystemCliTracker } from "./system-cli-tracker";
 import { mcpSignInSharedWithOthers } from "./team-api/mcp-member-access";
@@ -735,6 +736,7 @@ export interface ApplicationServices {
   browserView: BrowserViewClient;
   updater: UpdateService;
   describeRestartReadiness: () => RestartReadiness;
+  describeStuckSetupRestartWork: () => string[];
   hostUpdateCoordinator: HostUpdateCoordinator;
   requestedUpdate: RequestedUpdate;
   idleRestart: IdleRestart;
@@ -4388,10 +4390,10 @@ export async function createApplicationServices({
       yield* routineResultRuntime.recover();
     }),
   );
-  const describeRestartReadiness = (): RestartReadiness =>
+  const restartReadinessWith = (agentServiceWork: readonly string[]): RestartReadiness =>
     checkRestartReadiness({
       agentWork: [
-        ...service.workBeforeRestart(),
+        ...agentServiceWork,
         ...(workflowRuntime.working() ? ["routine-run"] : []),
         ...(localServers && localServers.workingAgents().length > 0 ? ["agent-turn"] : []),
       ],
@@ -4400,6 +4402,13 @@ export async function createApplicationServices({
       activeFileTransfers: remoteServers.hasActiveTransfers(),
       updaterBusy: !updater.getStatus().managedByHost && isUpdateBusyPhase(updater.getStatus().phase),
       initializationPending: !agentInitialization.succeeded,
+    });
+  const describeRestartReadiness = (): RestartReadiness => restartReadinessWith(service.workBeforeRestart());
+  const describeStuckSetupRestartWork = (): string[] =>
+    workBlockingStuckSetupRestart({
+      turnRunning: service.hasRunningTurn() || (localServers?.workingAgents().length ?? 0) > 0,
+      agentServiceWork: service.workBeforeRestart(),
+      restartReasons: (agentServiceWork) => restartReadinessWith(agentServiceWork).reasons,
     });
   const hostUpdateCoordinator = new HostUpdateCoordinator({
     uid: typeof process.getuid === "function" ? process.getuid() : 0,
@@ -4686,6 +4695,7 @@ export async function createApplicationServices({
     idleRestart,
     requiredUpdate,
     describeRestartReadiness,
+    describeStuckSetupRestartWork,
     sidebarLayout,
     host,
     remoteDesktop,

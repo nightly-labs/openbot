@@ -51,6 +51,7 @@ class LauncherChild extends EventEmitter implements LaunchedProcess {
   readonly stdin = new PassThrough();
   readonly stdout = new PassThrough();
   readonly stderr = new PassThrough();
+  pid: number | undefined = undefined;
   killed = false;
   exitCode: number | null = null;
   signalCode: NodeJS.Signals | null = null;
@@ -73,6 +74,12 @@ class LauncherChild extends EventEmitter implements LaunchedProcess {
     return true;
   }
 
+  spawned(pid: number): void {
+    if (this.#done || this.pid !== undefined) return;
+    this.pid = pid;
+    this.emit("spawn");
+  }
+
   output(stream: "stdout" | "stderr", data: Uint8Array): void {
     if (!this.#done) this[stream].write(data);
   }
@@ -82,6 +89,7 @@ class LauncherChild extends EventEmitter implements LaunchedProcess {
     this.exitCode = code;
     this.signalCode = signal;
     this.emit("exit", code, signal);
+    setImmediate(() => this.emit("close", code, signal));
   }
 
   failed(error: Error): void {
@@ -122,6 +130,9 @@ function spawnDirectly(child: LauncherChild, options: ProcessLaunchOptions): voi
     queueMicrotask(() => child.failed(error instanceof Error ? error : new Error(String(error))));
     return;
   }
+  spawned.once("spawn", () => {
+    if (spawned.pid !== undefined) child.spawned(spawned.pid);
+  });
   spawned.stdout?.on("data", (data: Buffer) => child.output("stdout", data));
   spawned.stderr?.on("data", (data: Buffer) => child.output("stderr", data));
   spawned.stdin?.on("error", () => {});
@@ -219,6 +230,9 @@ export class ProcessLauncher {
     const child = this.#children.get(event.id);
     if (!child) return;
     switch (event.kind) {
+      case "spawned":
+        child.spawned(event.pid);
+        return;
       case "stdout":
       case "stderr":
         child.output(event.kind, event.data);

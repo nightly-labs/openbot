@@ -15,6 +15,7 @@ import { isMissingFileError } from "./file-errors";
 import { MCP_STDIO_PROBE_TIMEOUT_MS } from "./mcp-probe";
 import type { McpDropReporter, McpEndpointSource, McpServerSource, McpToolRuntimeSource } from "./mcp-provider-shapes";
 import { confineSpawnTarget, grokHomeDirectory, grokStatePaths, type ProcessConfinement } from "./process-confinement";
+import type { ProcessLaunch } from "./process-launch";
 import { type AccountRateLimitsReadResult, getRecord, getString, isRecord } from "./protocol";
 import { providerCall } from "./provider-client-effects";
 
@@ -32,6 +33,7 @@ export class GrokAgentClient extends AcpAgentClient {
     history?: AcpHistoryPersistence,
     fitImage?: ImageFitter | null,
     discoveryFolder?: () => string,
+    launchProcess?: ProcessLaunch,
   ) {
     let usedDiscoveryCwd: string | null = null;
     const discoveryCwd =
@@ -66,6 +68,7 @@ export class GrokAgentClient extends AcpAgentClient {
       profileGeneration: profileGeneration !== false,
       mediaGeneration: profileGeneration === "media",
       mcpServers: profileGeneration !== false ? () => [] : mcpServers,
+      launchProcess,
       reportMcpDrops,
       mcpToolRuntimes,
       mcpEndpoint,
