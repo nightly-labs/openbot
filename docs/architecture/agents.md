@@ -95,6 +95,9 @@ request always shows.
 
 A teammate's request that does not reply to a message of the agent ends quiet in the same way after
 the agent sent its result to that teammate with `send_message` (`quietTeammateTurnDelivery`, #7465).
+A request (`expectsReply` true) that replies to the agent's own answer is a follow-up request, not a
+result for the agent, and is handled as such a request (`teammateRequest`, #18340): its prompt asks for
+the work and a result to the sender, and the desktop chat folds its quiet answers under its marker.
 The turn does not need `routine_no_update`, and the prompt does not name it: Claude often does not
 load the tool, which waits behind its tool search. When only answered requests started the turn and
 its answers are text alone, that text repeats the reply, so it becomes quiet answers as after the tool

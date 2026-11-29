@@ -1293,7 +1293,7 @@ export class MailboxStore {
       delivery.sender.kind === "agent" &&
       delivery.sender.agentId !== agentId &&
       channelId === undefined &&
-      delivery.replyToMessageId === null &&
+      (delivery.replyToMessageId === null || this.followsUpOwnAnswer(delivery)) &&
       this.expectsReply(delivery.messageId) &&
       !this.hasReplyFrom(agentId, delivery.messageId)
         ? [delivery.messageId]
@@ -2608,7 +2608,7 @@ export class MailboxStore {
   }
 
   followsUpOwnAnswer(delivery: QueueDelivery): boolean {
-    if (delivery.sender.kind !== "agent" || !delivery.replyToMessageId || delivery.expectsReply !== false) return false;
+    if (delivery.sender.kind !== "agent" || !delivery.replyToMessageId) return false;
     const replied = this.#messageById(delivery.replyToMessageId);
     return replied !== undefined && isAnswer(replied) && replied.sender.agentId === delivery.recipientAgentId;
   }
