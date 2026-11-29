@@ -8,6 +8,7 @@ const steers = process.env.FAKE_NO_STEERING !== "1";
 const neverRunning = process.env.FAKE_NEVER_RUNNING === "1";
 const idleSteer = process.env.FAKE_IDLE_STEER;
 const replyIds = process.env.FAKE_REPLY_IDS === "1";
+const workAfterSteer = process.env.FAKE_WORK_AFTER_STEER === "1";
 const open = new Map<string, AcpRequest>();
 let count = 0;
 
@@ -29,6 +30,17 @@ function answerSteer(peer: AcpPeer, sessionId: string, steer: string): void {
     const prompt = open.get(sessionId);
     open.delete(sessionId);
     sayInMessage(peer, sessionId, "msg-answer", `answer: ${steer}`);
+    if (workAfterSteer) {
+      peer.update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: "tool-2",
+        title: "Switch branch",
+        kind: "execute",
+        status: "in_progress",
+      });
+      peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "tool-2", status: "completed" });
+      sayInMessage(peer, sessionId, "msg-done", "done");
+    }
     if (prompt) peer.reply(prompt, { stopReason: "end_turn" });
   }, 200);
 }

@@ -297,6 +297,7 @@ interface AcpTurn {
   textMessageId: string | null;
   textMessageStart: number;
   steeredReplyId: string | null;
+  heldReply: ThreadItem | null;
   messageChunks: number;
   lastChunkAt: number | null;
   wake: boolean;
@@ -2715,6 +2716,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       textMessageId: null,
       textMessageStart: 0,
       steeredReplyId: null,
+      heldReply: null,
       messageChunks: 0,
       lastChunkAt: null,
       wake,
@@ -3086,6 +3088,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     blocks: ContentBlock[],
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     if (messageId !== null) turn.unreadSteers.set(messageId, false);
+    const openReplyId = turn.text ? turn.textMessageId : null;
     const sent = yield* Effect.exit(
       steer(this.#sessionConnection(thread), { sessionId: thread.id, messageId, blocks }),
     );
@@ -3095,7 +3098,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
     if (thread.activeTurn !== turn || turn.completing)
       return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
-    if (turn.text) turn.steeredReplyId = turn.textMessageId;
+    if (openReplyId !== null && openReplyId === turn.textMessageId) turn.steeredReplyId = openReplyId;
     if (messageId !== null) turn.unreadSteers.set(messageId, true);
   });
 
@@ -3668,7 +3671,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         messageId !== turn.textMessageId &&
         turn.text
       ) {
-        if (answersSteer(turn, text)) this.#completeMessage(thread, turn, "final_answer");
+        if (answersSteer(turn)) this.#holdReply(turn);
         else {
           text = `${turn.text.endsWith("\n\n") ? "" : turn.text.endsWith("\n") ? "\n" : "\n\n"}${text}`;
           turn.textMessageStart = turn.text.length + text.length - update.content.text.length;
@@ -3803,12 +3806,31 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
   }
 
+  #holdReply(turn: AcpTurn): void {
+    const item = { id: turn.itemId, type: "agentMessage", text: turn.text } satisfies ThreadItem;
+    turn.messages.push(item);
+    turn.heldReply = item;
+    this.#endMessage(turn);
+  }
+
+  #settleHeldReply(thread: AcpThread, turn: AcpTurn, phase: "commentary" | "final_answer"): void {
+    const held = turn.heldReply;
+    if (!held) return;
+    turn.heldReply = null;
+    held.phase = phase;
+    this.emit("notification", {
+      method: "item/completed",
+      params: { threadId: thread.id, turnId: turn.id, item: held },
+    });
+  }
+
   #completeMessage(
     thread: AcpThread,
     turn: AcpTurn,
     phase: "commentary" | "final_answer",
     failureReport = false,
   ): void {
+    this.#settleHeldReply(thread, turn, phase);
     if (phase === "final_answer") {
       if (!turn.text.trim() && turn.interruptedAnswer) turn.text = turn.interruptedAnswer;
       turn.interruptedAnswer = null;
@@ -5150,13 +5172,8 @@ class MissingAcpSessionError extends Error {
   }
 }
 
-function answersSteer(turn: AcpTurn, text: string): boolean {
-  return (
-    turn.steeredReplyId === turn.textMessageId &&
-    text.trim() !== "" &&
-    turn.sdkFailureAt === null &&
-    turn.textToolCallAt === null
-  );
+function answersSteer(turn: AcpTurn): boolean {
+  return turn.steeredReplyId === turn.textMessageId && turn.sdkFailureAt === null && turn.textToolCallAt === null;
 }
 
 function contentMessageId(update: SessionNotification["update"]): string | null {

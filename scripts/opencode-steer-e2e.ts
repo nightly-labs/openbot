@@ -41,6 +41,7 @@ interface ShownReply {
 interface Report {
   passed: boolean;
   answerAfterSteer?: { status: string | null; replies: ShownReply[] };
+  workAfterSteer?: { status: string | null; replies: ShownReply[] };
   catalog?: { withMethod: CatalogSteering; withoutMethod: CatalogSteering };
   steered?: { turnId: string; reply: string; status: string | null; steering: LogEntry };
   wrongTurn?: { refused: string; requests: number };
@@ -272,6 +273,21 @@ try {
   );
   assert.notEqual(answerAfterSteer.replies[0]?.id, answerAfterSteer.replies[1]?.id);
   report.answerAfterSteer = answerAfterSteer;
+
+  const work = await open("work-after-steer", { FAKE_REPLY_IDS: "1", FAKE_WORK_AFTER_STEER: "1" });
+  const workThread = await startThread(work.client, { cwd: root });
+  const workAfterSteer = await steerDuringReply(work.client, workThread, work.log, "switch the branch");
+  assert.equal(workAfterSteer.status, "completed");
+  assert.deepEqual(
+    workAfterSteer.replies.map(({ text, phase, startedBeforeSteer }) => ({ text, phase, startedBeforeSteer })),
+    [
+      { text: "Ready.", phase: "commentary", startedBeforeSteer: true },
+      { text: "answer: switch the branch", phase: "commentary", startedBeforeSteer: false },
+      { text: "done", phase: "final_answer", startedBeforeSteer: false },
+    ],
+    "When work follows the steer, the reply before it stays a step note and is not the answer of the turn.",
+  );
+  report.workAfterSteer = workAfterSteer;
 
   const idle = await open("prompt-required", { FAKE_NEVER_RUNNING: "1" });
   const idleThread = await startThread(idle.client, { cwd: root });
