@@ -29,4 +29,5 @@ export const messages = {
   "error.messaging.whatsappSenderNotFound": "איש הקשר או הקבוצה האלה כבר לא ברשימה.",
   "error.messaging.whatsappRequestEnded": "הבקשה הזו הסתיימה. יש לבקש מהאדם לכתוב שוב כדי לקבל קוד חדש.",
   "error.messaging.memoryLimit": "לסביבת עבודה מחוברת יכולים להיות עד {limit} זיכרונות. יש למחוק אחד קודם.",
+  "error.messaging.wechatNotConnected": "בוט WeChat זה אינו מחובר.",
 } as const satisfies PartialTranslation<typeof source>;

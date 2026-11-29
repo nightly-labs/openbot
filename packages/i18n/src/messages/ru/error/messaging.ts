@@ -30,4 +30,5 @@ export const messages = {
     "Срок этого запроса истёк. Попросите человека написать снова, чтобы получить новый код.",
   "error.messaging.memoryLimit":
     "В подключённом рабочем пространстве может быть не более {limit} записей памяти. Сначала удалите одну.",
+  "error.messaging.wechatNotConnected": "Этот бот WeChat не подключён.",
 } as const satisfies PartialTranslation<typeof source>;

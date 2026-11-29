@@ -29,4 +29,5 @@ export const messages = {
   "error.messaging.whatsappRequestEnded": "Ta prośba wygasła. Poproś tę osobę, aby napisała ponownie po nowy kod.",
   "error.messaging.memoryLimit":
     "Połączony obszar roboczy może mieć maksymalnie {limit} wspomnień. Najpierw usuń jedno.",
+  "error.messaging.wechatNotConnected": "Ten bot WeChat nie jest połączony.",
 } as const satisfies PartialTranslation<typeof source>;

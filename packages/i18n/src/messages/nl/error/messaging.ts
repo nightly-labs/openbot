@@ -30,4 +30,5 @@ export const messages = {
     "Dit verzoek is beëindigd. Vraag de persoon opnieuw te schrijven voor een nieuwe code.",
   "error.messaging.memoryLimit":
     "Een verbonden werkruimte kan maximaal {limit} herinneringen hebben. Verwijder er eerst een.",
+  "error.messaging.wechatNotConnected": "Deze WeChat-bot is niet verbonden.",
 } as const satisfies PartialTranslation<typeof source>;

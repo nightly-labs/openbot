@@ -10,12 +10,14 @@ import {
   isMessagingOverview,
   isTelegramOverview,
   isWhatsAppAgentOverview,
+  isWeChatLinkState,
   isWhatsAppGroupList,
   isWhatsAppLinkState,
   isWhatsAppOverview,
   type MessagingOverview,
   type TelegramOverview,
   type WhatsAppAgentOverview,
+  type WeChatLinkState,
   type WhatsAppGroupList,
   type WhatsAppLinkState,
   type WhatsAppOverview,
@@ -68,5 +70,10 @@ export function decodeWhatsAppAgentOverviewReply(value: unknown): WhatsAppAgentO
 
 export function decodeConnectWhatsAppAgentReply(value: unknown): ConnectWhatsAppAgentResult {
   if (!isConnectWhatsAppAgentResult(value)) throw new Error("Invalid WhatsApp response.");
+  return value;
+}
+
+export function decodeWeChatLinkStateReply(value: unknown): WeChatLinkState {
+  if (!isWeChatLinkState(value)) throw new Error("Invalid WeChat link response.");
   return value;
 }

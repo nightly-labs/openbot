@@ -128,6 +128,12 @@ interface MessagingIpcDependencies {
     | "whatsappAgentOverview"
     | "connectWhatsAppAgent"
     | "disconnectWhatsAppAgent"
+    | "wechatOverview"
+    | "wechatLinkState"
+    | "startWeChatLink"
+    | "cancelWeChatLink"
+    | "disconnectWeChatAccount"
+    | "addWeChatOrchestrator"
   >;
   remoteServers: {
     supportsCapability(serverId: string, capability: TeamCurrentCapability): boolean;
@@ -305,6 +311,22 @@ export function messagingIpcHandlers({
       ),
       addWhatsAppOrchestrator: payloadHandler(parseAddTelegramOrchestratorInput, (input) =>
         runCauseEffect(messaging.addWhatsAppOrchestrator(input)),
+      ),
+      getWeChatOverview: handler(() => messaging.wechatOverview()),
+      startWeChatLink: handler(() => runCauseEffect(messaging.startWeChatLink())),
+      getWeChatLinkState: handler(() => messaging.wechatLinkState()),
+      cancelWeChatLink: handler(() => runCauseEffect(messaging.cancelWeChatLink())),
+      disconnectWeChatAccount: payloadHandler(parseMessagingWorkspaceInput, ({ workspaceId }) =>
+        runCauseEffect(messaging.disconnectWeChatAccount(workspaceId)),
+      ),
+      reconnectWeChatAccount: payloadHandler(parseMessagingWorkspaceInput, ({ workspaceId }) =>
+        runCauseEffect(Effect.asVoid(messaging.reconnect("wechat", workspaceId, true))),
+      ),
+      setWeChatEnabled: payloadHandler(parseSetMessagingEnabledInput, ({ workspaceId, enabled }) =>
+        runCauseEffect(messaging.setEnabled("wechat", workspaceId, enabled)),
+      ),
+      addWeChatOrchestrator: payloadHandler(parseAddTelegramOrchestratorInput, (input) =>
+        runCauseEffect(messaging.addWeChatOrchestrator(input)),
       ),
       listWhatsAppGroups: payloadHandler(parseMessagingWorkspaceInput, ({ workspaceId }) =>
         runCauseEffect(messaging.listWhatsAppGroups(workspaceId)),

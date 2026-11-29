@@ -682,4 +682,5 @@ export const messages = {
   "marketplace.error.uninstallPartial": "{name} 中有一部分没能移除。{failures}",
   "marketplace.error.actionFailed": "无法完成市场操作。请重试。",
   "marketplace.thisAgent": "此智能体",
+  "marketplace.app.wechatTagline": "通过微信扫码登录进行直接对话",
 } as const satisfies PartialTranslation<typeof source>;
