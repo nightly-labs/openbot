@@ -258,6 +258,7 @@
     "test:acp-flavors": "bun scripts/acp-flavor-e2e.ts",
     "test:acp-subagents": "bun scripts/acp-subagents-e2e.ts",
     "test:process-launcher": "bun scripts/process-launcher-e2e.ts",
+    "test:windows-launcher-acp-start": "bun scripts/windows-launcher-acp-start-e2e.ts",
     "test:windows-launcher-short-commands": "bun scripts/windows-launcher-short-commands-e2e.ts",
     "test:memory-changes-wire": "bun scripts/memory-changes-e2e.ts",
     "test:sign-in-relay-paste": "bun scripts/sign-in-relay-paste-e2e.ts",
