@@ -342,6 +342,8 @@ export const messages = {
     "Bir hız sınırına veya planın kotasına ulaşıldığı için Gemini isteği reddetti. Birkaç dakika bekleyin ya da başka bir model seçin, sonra yeniden deneyin.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google, bir Gemini kullanım sınırına ulaşıldığını bildiriyor. Sınır tek bir model için olabilir; bu yüzden planınızın kullanım sayfası hâlâ kalan hak gösterebilir. Başka bir Gemini modeli seçin ya da sıfırlanmayı bekleyin.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google, planınızdaki bir model grubunu sınır sıfırlanana kadar durdurdu. Başka bir Gemini modeli de aynı sınıra sahip olabilir. Sıfırlanmayı bekleyin ya da başka bir sağlayıcının modelini seçin.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini şu anda bu modeli kullanamıyor. Başka bir model seçin, sonra yeniden deneyin.\n{detail}",
   "error.provider.antigravityServiceFailure":

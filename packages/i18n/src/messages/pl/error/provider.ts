@@ -336,6 +336,8 @@ export const messages = {
     "Gemini odrzucił żądanie, ponieważ osiągnięto limit zapytań lub limit planu. Zaczekaj kilka minut lub wybierz inny model, a potem spróbuj ponownie.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google zgłasza, że osiągnięto limit użycia Gemini. Limit może dotyczyć jednego modelu, więc strona użycia planu może pokazywać jeszcze wolne zasoby. Wybierz inny model Gemini albo poczekaj na reset.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google zatrzymał grupę modeli w Twoim planie do resetu limitu. Inny model Gemini może mieć ten sam limit. Poczekaj na reset albo wybierz model innego dostawcy.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini nie może teraz użyć tego modelu. Wybierz inny model i spróbuj ponownie.\n{detail}",
   "error.provider.antigravityServiceFailure":
