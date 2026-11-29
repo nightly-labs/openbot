@@ -1199,25 +1199,8 @@ export class ChannelStore {
           payload: { memberId, throughSequence },
         },
       ],
-      (db, sequences) => {
+      (db) => {
         this.#unreadCounts.delete(channelId);
-        const sequence = sequences[0];
-        if (sequence !== undefined) {
-          const olderCommandIds = databaseRows(
-            db
-              .prepare(
-                `DELETE FROM orchestration_events
-                 WHERE aggregate_type = 'channel'
-                   AND aggregate_id = ?
-                   AND event_type = 'channel.read'
-                   AND json_extract(payload_json, '$.memberId') = ?
-                   AND sequence < ?
-                 RETURNING command_id`,
-              )
-              .all(channelId, memberId, sequence),
-          ).map((row) => requiredStringColumn(row, "command_id"));
-          deleteReceiptsOf(db, olderCommandIds);
-        }
         db.prepare(
           "INSERT INTO projection_channel_reads VALUES (?, ?, ?) ON CONFLICT(channel_id, member_id) DO UPDATE SET through_sequence = MAX(through_sequence, excluded.through_sequence)",
         ).run(channelId, memberId, throughSequence);
