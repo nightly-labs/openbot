@@ -1546,7 +1546,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     function* (
       this: CentralAuthManager,
     ): Effect.fn.Return<OwnerTransfer[], CentralAuthOperationError, CentralAuthTransport> {
-      const listed = this.#listedTransfersToken === this.#sessionToken ? this.#listedTransfers.fresh() : null;
+      const listed = this.#listedTransfersToken === this.#sessionToken ? this.#listedTransfers.live() : null;
       if (listed) return listed;
       return yield* this.#authorizedRequestEffect(
         "/v2/remote/owner-transfers/",

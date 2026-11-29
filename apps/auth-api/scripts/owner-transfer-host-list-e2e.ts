@@ -2,7 +2,8 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { decodeIncomingOwnerTransfers, decodeListedOwnerTransfers } from "@openbot/contracts/owner-transfer";
-import { Effect } from "effect";
+import { Effect, Exit } from "effect";
+import type { HostStateStore } from "../src/server/host-state";
 import { observedD1 } from "../src/server/observed-d1";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
 import type { AuthUser } from "../src/server/types";
@@ -130,6 +131,31 @@ function seed(database: DatabaseSync) {
   );
 }
 
+function serverChangeEvents(database: DatabaseSync): string[] {
+  return database
+    .prepare(
+      `SELECT json_extract(payload, '$.userId') AS user_id FROM remote_auth_events
+        WHERE json_extract(payload, '$.type') = 'account-servers-changed' ORDER BY rowid`,
+    )
+    .all()
+    .map((row) => String(row.user_id));
+}
+
+function newEvents(database: DatabaseSync, before: number): string[] {
+  return serverChangeEvents(database).slice(before).sort();
+}
+
+const readModeHostState: HostStateStore = {
+  mode: "read",
+  read: () => Effect.succeed(null),
+  fill: () => Effect.void,
+  invalidate: () => Effect.succeed(true),
+};
+
+function transferIds(transfers: readonly { transferId: string }[]): string {
+  return transfers.map((transfer) => transfer.transferId).join(",");
+}
+
 async function main() {
   const database = await migratedDatabase();
   seed(database);
@@ -137,15 +163,18 @@ async function main() {
   const publicJwk = await crypto.subtle.exportKey("jwk", ticketKeys.publicKey);
   const privateJwk = await crypto.subtle.exportKey("jwk", ticketKeys.privateKey);
   const counts: D1Counts = { statements: 0, batches: 0, queries: [] };
-  const plane = new RemoteControlPlane(
-    {
-      DB: observedD1(countedD1(database, counts)),
-      REMOTE_TICKET_PRIVATE_JWK: JSON.stringify({ ...privateJwk, kid: "ticket-1" }),
-      REMOTE_TICKET_PUBLIC_JWKS: JSON.stringify({ keys: [{ ...publicJwk, kid: "ticket-1" }] }),
-      REMOTE_TICKET_KEY_ID: "ticket-1",
-    },
-    { now: () => NOW, schedule: () => undefined },
-  );
+  const bindings = {
+    DB: observedD1(countedD1(database, counts)),
+    REMOTE_TICKET_PRIVATE_JWK: JSON.stringify({ ...privateJwk, kid: "ticket-1" }),
+    REMOTE_TICKET_PUBLIC_JWKS: JSON.stringify({ keys: [{ ...publicJwk, kid: "ticket-1" }] }),
+    REMOTE_TICKET_KEY_ID: "ticket-1",
+  };
+  const plane = new RemoteControlPlane(bindings, { now: () => NOW, schedule: () => undefined, hostState: null });
+  const readModePlane = new RemoteControlPlane(bindings, {
+    now: () => NOW,
+    schedule: () => undefined,
+    hostState: readModeHostState,
+  });
   const recipient = authUser("user-recipient", " Recipient@Example.test ");
 
   const listed = await Effect.runPromise(plane.listHostsWithTransfers(recipient));
@@ -219,6 +248,84 @@ async function main() {
       counts.statements === 3,
     { batches: counts.batches, statements: counts.statements },
   );
+
+  const owner = authUser("user-owner", "owner@example.test");
+  const other = authUser("user-other", "other@example.test");
+  const sameAsOldRoute = async (user: AuthUser, expected: string) => {
+    const field = (await Effect.runPromise(plane.listHostsWithTransfers(user))).pendingIncomingTransfers;
+    const route = await Effect.runPromise(plane.incomingOwnerTransfers(user));
+    return {
+      equal: JSON.stringify(field) === JSON.stringify(route) && transferIds(field) === expected,
+      field: transferIds(field),
+      route: transferIds(route),
+    };
+  };
+  const recipientOne = await sameAsOldRoute(recipient, "transfer-pending");
+  check("the field equals the old route for an account with one pending transfer", recipientOne.equal, recipientOne);
+  const strangerZero = await sameAsOldRoute(authUser("user-none", "none@example.test"), "");
+  check("the field equals the old route for an account with no pending transfer", strangerZero.equal, strangerZero);
+  const otherOne = await sameAsOldRoute(other, "transfer-elsewhere");
+  check("the field equals the old route for an account with no servers and one transfer", otherOne.equal, otherOne);
+
+  const readList = await Effect.runPromise(readModePlane.listHostsWithTransfers(recipient));
+  check(
+    "the host state read path gives the same hosts and transfers",
+    JSON.stringify(readList) === JSON.stringify(listed),
+    { hosts: readList.hosts.map((host) => host.hostId), transfers: transferIds(readList.pendingIncomingTransfers) },
+  );
+
+  let before = serverChangeEvents(database).length;
+  const replacement = await Effect.runPromise(
+    plane.createOwnerTransfer(owner, { hostId: "host-offered", email: "other@example.test" }),
+  );
+  const replaceEvents = newEvents(database, before);
+  check(
+    "a new request to another email notifies the earlier and the new recipient",
+    replaceEvents.join(",") === "user-other,user-recipient",
+    { events: replaceEvents },
+  );
+  const afterReplace = await sameAsOldRoute(recipient, "");
+  check("the earlier recipient no longer gets the replaced request", afterReplace.equal, afterReplace);
+
+  before = serverChangeEvents(database).length;
+  await Effect.runPromise(plane.createOwnerTransfer(owner, { hostId: "host-offered", email: "other@example.test" }));
+  const repeatEvents = newEvents(database, before);
+  check("a new request to the same email notifies that recipient once", repeatEvents.join(",") === "user-other", {
+    events: repeatEvents,
+  });
+
+  before = serverChangeEvents(database).length;
+  await Effect.runPromise(plane.cancelOwnerTransfer(owner, "host-offered"));
+  const cancelEvents = newEvents(database, before);
+  check("a cancel notifies the recipient", cancelEvents.join(",") === "user-other", { events: cancelEvents });
+  const afterCancel = await sameAsOldRoute(other, "transfer-elsewhere");
+  check(
+    "the recipient no longer gets the cancelled request",
+    afterCancel.equal && !afterCancel.field.includes(replacement.transferId),
+    afterCancel,
+  );
+
+  before = serverChangeEvents(database).length;
+  await Effect.runPromise(plane.cancelOwnerTransfer(owner, "host-offered"));
+  check("a cancel with no pending request notifies nobody", newEvents(database, before).length === 0, {
+    events: newEvents(database, before),
+  });
+
+  before = serverChangeEvents(database).length;
+  await Effect.runPromise(plane.declineOwnerTransfer(other, "transfer-elsewhere"));
+  const declineEvents = newEvents(database, before);
+  check("a decline notifies the account that declined", declineEvents.join(",") === "user-other", {
+    events: declineEvents,
+  });
+  const afterDecline = await sameAsOldRoute(other, "");
+  check("the declined request leaves the host list", afterDecline.equal, afterDecline);
+
+  before = serverChangeEvents(database).length;
+  const declinedAgain = await Effect.runPromise(Effect.exit(plane.declineOwnerTransfer(other, "transfer-elsewhere")));
+  check("a failed decline notifies nobody", Exit.isFailure(declinedAgain) && newEvents(database, before).length === 0, {
+    failed: Exit.isFailure(declinedAgain),
+    events: newEvents(database, before),
+  });
 
   const passed = checks.every((entry) => entry.passed);
   await mkdir(OUT, { recursive: true });

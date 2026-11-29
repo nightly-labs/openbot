@@ -153,6 +153,22 @@ export interface OwnerTransferRecord {
   expiresAt: number;
 }
 
+function ownerTransferRecipientEventsStatement(
+  database: D1Database,
+  hostId: string,
+  now: number,
+  keptEmail: string | null = null,
+): D1PreparedStatement {
+  return database
+    .prepare(
+      `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
+       SELECT lower(hex(randomblob(16))), json_object('type', 'account-servers-changed', 'userId', u.id), ?, 0, ?
+         FROM remote_owner_transfers t JOIN users u ON u.email = t.to_email
+        WHERE t.host_id = ? AND t.status = 'pending' AND (? IS NULL OR t.to_email <> ?)`,
+    )
+    .bind(now, now, hostId, keptEmail, keptEmail);
+}
+
 function ownerTransferRecord(row: OwnerTransferRow): OwnerTransferRecord {
   return {
     transferId: row.transfer_id,
@@ -2331,8 +2347,9 @@ export class RemoteControlPlane {
       const now = dependencies.now();
       const transferId = crypto.randomUUID();
       const expiresAt = now + OWNER_TRANSFER_TTL_MS;
-      const [, created] = yield* remoteCall(() =>
+      const [, , created] = yield* remoteCall(() =>
         dependencies.database.batch([
+          ownerTransferRecipientEventsStatement(dependencies.database, input.hostId, now, email),
           dependencies.database
             .prepare(
               `UPDATE remote_owner_transfers SET status = 'cancelled', updated_at = ?
@@ -2405,15 +2422,19 @@ export class RemoteControlPlane {
     function* (this: RemoteControlPlane, user: AuthUser, hostId: string) {
       const dependencies = yield* RemoteDependencies;
       yield* this.#requireRole(hostId, user.id, ["owner"]);
+      const now = dependencies.now();
       yield* remoteCall(() =>
-        dependencies.database
-          .prepare(
-            `UPDATE remote_owner_transfers SET status = 'cancelled', updated_at = ?
+        dependencies.database.batch([
+          ownerTransferRecipientEventsStatement(dependencies.database, hostId, now),
+          dependencies.database
+            .prepare(
+              `UPDATE remote_owner_transfers SET status = 'cancelled', updated_at = ?
            WHERE host_id = ? AND status = 'pending'`,
-          )
-          .bind(dependencies.now(), hostId)
-          .run(),
+            )
+            .bind(now, hostId),
+        ]),
       );
+      yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -2435,16 +2456,24 @@ export class RemoteControlPlane {
   readonly declineOwnerTransfer = Effect.fn("RemoteControlPlane.declineOwnerTransfer")(
     function* (this: RemoteControlPlane, user: AuthUser, transferId: string) {
       const dependencies = yield* RemoteDependencies;
-      const declined = yield* remoteCall(() =>
-        dependencies.database
-          .prepare(
-            `UPDATE remote_owner_transfers SET status = 'declined', updated_at = ?
+      const now = dependencies.now();
+      const email = user.email.trim().toLowerCase();
+      const [, declined] = yield* remoteCall(() =>
+        dependencies.database.batch([
+          this.#authEventStatement({ type: "account-servers-changed", userId: user.id }, now, {
+            sql: "EXISTS(SELECT 1 FROM remote_owner_transfers WHERE transfer_id = ? AND to_email = ? AND status = 'pending')",
+            binds: [transferId, email],
+          }),
+          dependencies.database
+            .prepare(
+              `UPDATE remote_owner_transfers SET status = 'declined', updated_at = ?
            WHERE transfer_id = ? AND to_email = ? AND status = 'pending'`,
-          )
-          .bind(dependencies.now(), transferId, user.email.trim().toLowerCase())
-          .run(),
+            )
+            .bind(now, transferId, email),
+        ]),
       );
-      if ((declined.meta.changes ?? 0) !== 1) return yield* ownerTransferInvalid();
+      if ((declined?.meta.changes ?? 0) !== 1) return yield* ownerTransferInvalid();
+      yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);

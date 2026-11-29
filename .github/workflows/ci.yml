@@ -307,6 +307,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:owner-transfer-host-drop
 
+      - name: Run the client home watch E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:client-home-watch
+
+      - name: Run the web hidden host peers E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:web-hidden-host-peers
+
+      - name: Run the browser extension reconnect backoff E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:browser-extension-reconnect-backoff
+
       - name: Run the account service database replica E2E test
         if: ${{ !cancelled() }}
         run: bun run test:d1-replica-reads
@@ -328,6 +340,9 @@ jobs:
             .openbot-build/signal-security-e2e/
             .openbot-build/signal-cross-home/
             .openbot-build/signal-host-home-check/
+            .openbot-build/client-home-watch/
+            .openbot-build/web-hidden-host-peers-e2e/
+            .openbot-build/browser-extension-reconnect-backoff-e2e/
             .openbot-build/signal-handoff/
             .openbot-build/host-signal-home-follow-e2e/
             .openbot-build/remote-protocol-e2e/
