@@ -3991,7 +3991,12 @@ export async function createApplicationServices({
         bridge: teamWebRtcBridge,
         listHosts: () => centralAuth.listRemoteHosts(),
         startSession: (hostId) => centralAuth.startRemoteSession(hostId),
-        issueTicket: (sessionId, clientPublicKey) => centralAuth.issueRemoteSessionTicket(sessionId, clientPublicKey),
+        issueTicket: (sessionId, clientPublicKey) =>
+          (accountLive?.requestTicket(sessionId, clientPublicKey) ?? Effect.succeed(null)).pipe(
+            Effect.flatMap((ticket) =>
+              ticket ? Effect.succeed(ticket) : centralAuth.issueRemoteSessionTicket(sessionId, clientPublicKey),
+            ),
+          ),
         endSession: (sessionId) => centralAuth.endRemoteSession(sessionId),
         createInvite: (hostId, input) => centralAuth.createRemoteInvite(hostId, input),
         listInvites: (hostId) => centralAuth.listRemoteInvites(hostId),

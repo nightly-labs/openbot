@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -12,6 +12,7 @@ const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
 const APP = join(ROOT, "apps", "auth-api");
 const PROBE_WORKER = join(APP, "scripts", "account-live-worker.ts");
+const CLIENT_PROBE = join(ROOT, "scripts", "account-live-client-probe.ts");
 const MIGRATIONS = join(APP, "migrations");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const OUT = join(ROOT, ".openbot-build", "account-live");
@@ -229,6 +230,28 @@ function upgradeStatus(url: string, headers: Record<string, string>): Promise<nu
       socket.close();
     });
     socket.on("error", () => resolveStatus(0));
+  });
+}
+
+interface ClientProbeStep {
+  name: string;
+  passed: boolean;
+  detail?: unknown;
+}
+
+function clientProbe(input: Record<string, string>): Promise<ClientProbeStep[]> {
+  return new Promise((resolveSteps, rejectSteps) => {
+    const child = spawn("bun", [CLIENT_PROBE], { cwd: ROOT, stdio: ["pipe", "pipe", "inherit"] });
+    let output = "";
+    child.stdout.on("data", (chunk) => {
+      output += chunk.toString();
+    });
+    child.on("error", rejectSteps);
+    child.on("close", (code) => {
+      if (code !== 0) rejectSteps(new Error(`Client probe exited with ${code}.`));
+      else resolveSteps(JSON.parse(output));
+    });
+    child.stdin.end(JSON.stringify(input));
   });
 }
 
@@ -555,6 +578,19 @@ try {
     isError(webLegacy.reply, webLegacy.id, 403, "session_inactive"),
     webLegacy,
   );
+
+  const clientSteps = await clientProbe({
+    origin,
+    liveUrl,
+    bearer: sessionToken("bob"),
+    hostId: HOST_ID,
+    signalUrl: SIGNAL_URL,
+    clientPublicKey: CLIENT_PUBLIC_KEY,
+    session: "session-bob",
+    endedSession: "session-bob-ended",
+  });
+  check("client probe ran its steps", clientSteps.length > 0, clientSteps.length);
+  for (const step of clientSteps) check(`client: ${step.name}`, step.passed, step.detail);
 } catch (error) {
   check("run completed", false, error instanceof Error ? error.message : String(error));
 } finally {
