@@ -436,28 +436,33 @@ try {
     return { tickets: client.counts.tickets, status: client.status() };
   });
 
-  await step("home-watch: a wait of 6 min with focus, wake and retry makes no Worker ticket request", async () => {
-    const before = watch.counts.tickets;
-    await advance(3 * MINUTE, () => watch.bridge.renewWaitingSockets());
-    await runCauseEffect(watch.manager.setAppFocused(false));
-    await runCauseEffect(watch.manager.setAppFocused(true));
-    await runCauseEffect(watch.manager.invalidateDirectory());
-    await runCauseEffect(watch.manager.wake());
-    const retry = await Effect.runPromise(Effect.result(watch.transport.retry(watch.hostId)));
-    assert.ok(Result.isFailure(retry), "A retry while the host is away must fail at once.");
-    await advance(3 * MINUTE + 10_000, () => watch.bridge.renewWaitingSockets());
-    assert.equal(watch.counts.tickets, before, "The wait asked the Worker for a ticket.");
-    assert.equal(watch.counts.sessions, 1);
-    assert.equal(watch.bridge.connects.length, 1, "The wait opened a new bridge connection.");
-    assert.equal(watch.bridge.moves.length, 0);
-    assert.equal(watch.status().issue, offlineText);
-    assert.equal(watch.transport.isWaitingForHost(watch.hostId), true);
-    return {
-      virtualMinutes: (Date.now() - clockStart) / MINUTE,
-      tickets: watch.counts.tickets,
-      status: watch.status(),
-    };
-  });
+  await step(
+    "home-watch: a wait of 6 min with focus makes no Worker ticket request; wake and retry make one check",
+    async () => {
+      const before = watch.counts.tickets;
+      await advance(3 * MINUTE, () => watch.bridge.renewWaitingSockets());
+      await runCauseEffect(watch.manager.setAppFocused(false));
+      await runCauseEffect(watch.manager.setAppFocused(true));
+      await runCauseEffect(watch.manager.invalidateDirectory());
+      await advance(10_000, () => watch.bridge.renewWaitingSockets());
+      assert.equal(watch.counts.tickets, before, "Focus or a directory reload asked the Worker for a ticket.");
+      await runCauseEffect(watch.manager.wake());
+      const retry = await Effect.runPromise(Effect.result(watch.transport.retry(watch.hostId)));
+      assert.ok(Result.isFailure(retry), "A retry while the host is away must fail at once.");
+      await advance(3 * MINUTE, () => watch.bridge.renewWaitingSockets());
+      assert.equal(watch.counts.tickets, before + 1, "Wake and retry in 30 s must check the host home once.");
+      assert.equal(watch.counts.sessions, 1);
+      assert.equal(watch.bridge.connects.length, 1, "The wait opened a new bridge connection.");
+      assert.equal(watch.bridge.moves.length, 1, "The check must move the waiting socket with the new ticket.");
+      assert.equal(watch.status().issue, offlineText);
+      assert.equal(watch.transport.isWaitingForHost(watch.hostId), true);
+      return {
+        virtualMinutes: (Date.now() - clockStart) / MINUTE,
+        tickets: watch.counts.tickets,
+        status: watch.status(),
+      };
+    },
+  );
 
   await step("home-watch: the client connects when the host arrives, with a fresh ticket", async () => {
     const before = watch.counts.tickets;
@@ -481,8 +486,8 @@ try {
     watch.bridge.goAway(30_000);
     await advance(31_000);
     assert.equal(watch.counts.tickets, before + 1);
-    assert.equal(watch.bridge.moves.length, 1);
-    assert.ok(watch.bridge.moves[0]?.token, "The move must carry the new ticket.");
+    assert.equal(watch.bridge.moves.length, 2);
+    assert.ok(watch.bridge.moves[1]?.token, "The move must carry the new ticket.");
     assert.equal(watch.transport.isWaitingForHost(watch.hostId), true);
     return { tickets: watch.counts.tickets, moves: watch.bridge.moves.length };
   });
@@ -493,7 +498,7 @@ try {
     assert.equal(watch.counts.tickets, before, "A ticket came before 60 min.");
     await advance(20 * MINUTE, () => watch.bridge.renewWaitingSockets());
     assert.equal(watch.counts.tickets, before + 1, "The safety ticket did not come between 60 and 79 min.");
-    assert.equal(watch.bridge.moves.length, 2);
+    assert.equal(watch.bridge.moves.length, 3);
     assert.equal(watch.status().issue, offlineText);
     return { tickets: watch.counts.tickets, moves: watch.bridge.moves.length };
   });

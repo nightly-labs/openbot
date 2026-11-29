@@ -81,6 +81,7 @@ const CONNECT_LIMIT_MILLISECONDS = 30_000;
 const HOST_WAIT_LIMIT_MILLISECONDS = 60_000;
 const HOST_WAIT_TICKET_MILLISECONDS = 60 * 60_000;
 const HOST_WAIT_TICKET_SPREAD = 0.3;
+const HOST_WAIT_RETRY_CHECK_MILLISECONDS = 30_000;
 const HOST_ARRIVAL_TICKET_MARGIN_MILLISECONDS = 60_000;
 const TYPING_REFRESH_MILLISECONDS = 2_000;
 const SIGNAL_HOLD_LIMIT_MILLISECONDS = 70_000;
@@ -206,6 +207,7 @@ interface ActiveHost {
 interface HostWait {
   hostPresent: boolean;
   following: boolean;
+  retryCheckedAt: number;
   ticketTimer: ReturnType<typeof setTimeout> | null;
   goAwayTimer: ReturnType<typeof setTimeout> | null;
 }
@@ -497,6 +499,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     return this.#owned(
       Effect.gen({ self: this }, function* () {
         const checked = this.#active.get(hostId);
+        if (checked) this.#checkHostHomeOnRetry(hostId, checked);
         if (checked?.connected) {
           const answer = yield* this.requestResponse(hostId, "/v1/compatibility").pipe(Effect.result);
           if (Result.isSuccess(answer)) return;
@@ -1260,7 +1263,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       active.hostWait.hostPresent = false;
       return false;
     }
-    active.hostWait = { hostPresent: false, following: false, ticketTimer: null, goAwayTimer: null };
+    active.hostWait = { hostPresent: false, following: false, retryCheckedAt: 0, ticketTimer: null, goAwayTimer: null };
     this.#scheduleHostWaitTicket(hostId, active);
     return true;
   }
@@ -1321,6 +1324,14 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         ),
       ),
     );
+  }
+
+  #checkHostHomeOnRetry(hostId: string, active: ActiveHost): void {
+    const hostWait = active.hostWait;
+    if (!hostWait || !this.#watchingHost(hostId, active)) return;
+    if (Date.now() - hostWait.retryCheckedAt < HOST_WAIT_RETRY_CHECK_MILLISECONDS) return;
+    hostWait.retryCheckedAt = Date.now();
+    this.#followHost(hostId, active);
   }
 
   #followHost(hostId: string, active: ActiveHost): void {

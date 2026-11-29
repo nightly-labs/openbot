@@ -1,10 +1,4 @@
-import {
-  REMOTE_RETRY_COOLDOWN_MAX_MS,
-  REMOTE_RETRY_COOLDOWN_MS,
-  REMOTE_RETRY_DELAYS_MS,
-} from "@openbot/team-client/remote-recovery";
-
-const RECONNECT_JITTER = 0.2;
+import { REMOTE_RETRY_DELAYS_MS, remoteCooldownDelay } from "@openbot/team-client/remote-recovery";
 
 export type ReconnectTimers = (run: () => void, delayMs: number) => () => void;
 
@@ -16,9 +10,7 @@ const browserTimers: ReconnectTimers = (run, delayMs) => {
 function reconnectDelayMs(tries: number, random: () => number = Math.random): number {
   const fast = REMOTE_RETRY_DELAYS_MS[tries];
   if (fast !== undefined) return fast;
-  const cooldowns = tries - REMOTE_RETRY_DELAYS_MS.length;
-  const cooldown = Math.min(REMOTE_RETRY_COOLDOWN_MS * 2 ** cooldowns, REMOTE_RETRY_COOLDOWN_MAX_MS);
-  return Math.round(cooldown * (1 + RECONNECT_JITTER * random()));
+  return remoteCooldownDelay(tries - REMOTE_RETRY_DELAYS_MS.length, random);
 }
 
 export function createReconnectLoop(options: {
