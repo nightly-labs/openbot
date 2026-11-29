@@ -73,6 +73,15 @@ const OUTPUT_ITEM_TYPES: ReadonlySet<unknown> = new Set(["agentMessage", "reason
 
 const logger = createOpenBotLogger("codex-app-server");
 
+interface SteerInFlight {
+  readonly threadId: string;
+  readonly turnId: string;
+  readonly deliveryId: string;
+  readonly text: string;
+  accepted: boolean;
+  turnEnd: "running" | "unread" | "stopped";
+}
+
 interface TurnClock {
   threadId: string;
   turnId: string;
@@ -87,6 +96,13 @@ const THREAD_WORK_METHODS: ReadonlySet<string> = new Set([
   "turn/start",
   "turn/steer",
 ]);
+
+function inputText(content: unknown): string {
+  if (!Array.isArray(content)) return "";
+  return content
+    .flatMap((part) => (isRecord(part) && part.type === "text" && isString(part.text) ? [part.text] : []))
+    .join("\n");
+}
 
 function notificationTurnKey(params: unknown): string | null {
   if (!isRecord(params) || !isString(params.threadId)) return null;
@@ -127,6 +143,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly #stoppedParents = new Set<string>();
   readonly #turnClocks = new Map<string, TurnClock>();
   readonly #hostRequests = new Map<string, { threadId: string; turnKey: string }>();
+  readonly #steers = new Map<string, SteerInFlight[]>();
+  readonly #userInputs = new Map<string, Set<string>>();
   #stallCheck: { timer: ReturnType<typeof setInterval>; at: number } | null = null;
   #threadWork = 0;
   readonly #sandboxWarnings = new Map<string, string>();
@@ -418,6 +436,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         return yield* Effect.fail(new ProviderClientOperationError({ cause: new ProviderSessionBusyError("Codex") }));
     }
     let counted = false;
+    const steer = this.#trackSteer(method, params);
     return yield* Effect.callback<T, ProviderClientOperationError>((resume) => {
       if (THREAD_WORK_METHODS.has(method)) {
         this.#threadWork += 1;
@@ -427,6 +446,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         resolve: (value) => {
           answered = true;
           this.#trackTurnContext(method, params, value);
+          if (steer) this.#acceptSteer(steer);
           resume(
             Effect.try({
               try: () => decoder(value),
@@ -462,12 +482,79 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         Effect.sync(() => {
           this.#pending.delete(id);
           if (counted) this.#threadWork -= 1;
+          if (steer && !answered) this.#dropSteer(steer);
           if (method === "turn/start" && !answered && isRecord(params) && isString(params.threadId))
             this.#turnContext.resend(params.threadId);
         }),
       ),
     );
   });
+
+  #trackSteer(method: string, params: unknown): SteerInFlight | null {
+    if (
+      method !== "turn/steer" ||
+      !isRecord(params) ||
+      !isString(params.threadId) ||
+      !isString(params.expectedTurnId) ||
+      !isString(params.clientUserMessageId)
+    )
+      return null;
+    const steer: SteerInFlight = {
+      threadId: params.threadId,
+      turnId: params.expectedTurnId,
+      deliveryId: params.clientUserMessageId,
+      text: inputText(params.input),
+      accepted: false,
+      turnEnd: "running",
+    };
+    const key = JSON.stringify([steer.threadId, steer.turnId]);
+    this.#steers.set(key, [...(this.#steers.get(key) ?? []), steer]);
+    return steer;
+  }
+
+  #acceptSteer(steer: SteerInFlight): void {
+    steer.accepted = true;
+    if (steer.turnEnd !== "unread") return;
+    this.emit("notification", {
+      method: "openbot/unread-steers",
+      params: { threadId: steer.threadId, turnId: steer.turnId, unreadSteers: [steer.deliveryId] },
+    });
+  }
+
+  #dropSteer(steer: SteerInFlight): void {
+    const key = JSON.stringify([steer.threadId, steer.turnId]);
+    const steers = this.#steers.get(key)?.filter((candidate) => candidate !== steer);
+    if (steers?.length) this.#steers.set(key, steers);
+    else this.#steers.delete(key);
+  }
+
+  #takeSteer(method: string, params: unknown, turnKey: string | null): void {
+    if ((method !== "item/started" && method !== "item/completed") || turnKey === null || !isRecord(params)) return;
+    const item = params.item;
+    if (!isRecord(item) || item.type !== "userMessage" || !isString(item.id)) return;
+    const inputs = this.#userInputs.get(turnKey) ?? new Set<string>();
+    if (inputs.has(item.id)) return;
+    inputs.add(item.id);
+    this.#userInputs.set(turnKey, inputs);
+    const steers = this.#steers.get(turnKey);
+    if (!steers) return;
+    const text = inputText(item.content);
+    const matched = steers.findIndex((steer) => steer.text === text);
+    const taken = matched >= 0 ? matched : inputs.size > 1 ? 0 : -1;
+    if (taken >= 0) steers.splice(taken, 1);
+  }
+
+  #withUnreadSteers(params: unknown, turnKey: string | null): unknown {
+    if (turnKey === null) return params;
+    const steers = this.#steers.get(turnKey) ?? [];
+    this.#steers.delete(turnKey);
+    this.#userInputs.delete(turnKey);
+    const stopped = this.#interruptedTurns.has(turnKey);
+    for (const steer of steers) steer.turnEnd = stopped ? "stopped" : "unread";
+    const unreadSteers = stopped ? [] : steers.filter((steer) => steer.accepted).map((steer) => steer.deliveryId);
+    if (unreadSteers.length === 0 || !isRecord(params) || !isRecord(params.turn)) return params;
+    return { ...params, turn: { ...params.turn, unreadSteers } };
+  }
 
   notify(method: string, params: unknown = {}): void {
     this.#write({ method, params });
@@ -646,6 +733,9 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
           return;
         }
         if (turnKey !== null && message.method === "turn/started") this.#liveTurns.add(turnKey);
+        this.#takeSteer(message.method, message.params, turnKey);
+        const params =
+          message.method === "turn/completed" ? this.#withUnreadSteers(message.params, turnKey) : message.params;
         this.#observeTurnClock(message.method, message.params, turnKey);
         if (turnKey !== null && message.method === "turn/completed") this.#endStopWatch(turnKey);
         this.#observeSubagents(message.method, message.params);
@@ -660,7 +750,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
           this.#interruptedTurns.delete(JSON.stringify([message.params.threadId, message.params.turn.id]));
         }
         this.#observeTurnContext(message.method, message.params);
-        this.emit("notification", { method: message.method, params: message.params });
+        this.emit("notification", { method: message.method, params });
         this.#warnSandboxFailure(message.method, message.params);
       }
       return;
@@ -880,6 +970,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this.#stoppedParents.clear();
     this.#turnClocks.clear();
     this.#hostRequests.clear();
+    this.#steers.clear();
+    this.#userInputs.clear();
     if (this.#stallCheck) clearInterval(this.#stallCheck.timer);
     this.#stallCheck = null;
   }
