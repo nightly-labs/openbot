@@ -501,7 +501,14 @@ export function QueuePanel(props: QueuePanelProps) {
                       <Show when={editing}>
                         <span class="agent-queue-editing-badge">{t("queue.item.editing")}</span>
                       </Show>
-                      <Show when={!editing && delivery.status === "queued" && delivery.steerFallback}>
+                      <Show
+                        when={
+                          !editing &&
+                          delivery.status === "queued" &&
+                          delivery.steerFallback !== "provider-unsupported" &&
+                          delivery.steerFallback
+                        }
+                      >
                         {(fallback) => {
                           const reason = () =>
                             t(
