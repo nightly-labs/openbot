@@ -297,7 +297,7 @@ interface AcpTurn {
   textMessageId: string | null;
   textMessageStart: number;
   steeredReplyId: string | null;
-  heldReply: ThreadItem | null;
+  readonly heldReplies: ThreadItem[];
   messageChunks: number;
   lastChunkAt: number | null;
   wake: boolean;
@@ -2716,7 +2716,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       textMessageId: null,
       textMessageStart: 0,
       steeredReplyId: null,
-      heldReply: null,
+      heldReplies: [],
       messageChunks: 0,
       lastChunkAt: null,
       wake,
@@ -3809,19 +3809,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #holdReply(turn: AcpTurn): void {
     const item = { id: turn.itemId, type: "agentMessage", text: turn.text } satisfies ThreadItem;
     turn.messages.push(item);
-    turn.heldReply = item;
+    turn.heldReplies.push(item);
     this.#endMessage(turn);
   }
 
-  #settleHeldReply(thread: AcpThread, turn: AcpTurn, phase: "commentary" | "final_answer"): void {
-    const held = turn.heldReply;
-    if (!held) return;
-    turn.heldReply = null;
-    held.phase = phase;
-    this.emit("notification", {
-      method: "item/completed",
-      params: { threadId: thread.id, turnId: turn.id, item: held },
-    });
+  #settleHeldReplies(thread: AcpThread, turn: AcpTurn, phase: "commentary" | "final_answer"): void {
+    for (const held of turn.heldReplies.splice(0)) {
+      held.phase = phase;
+      this.emit("notification", {
+        method: "item/completed",
+        params: { threadId: thread.id, turnId: turn.id, item: held },
+      });
+    }
   }
 
   #completeMessage(
@@ -3830,7 +3829,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     phase: "commentary" | "final_answer",
     failureReport = false,
   ): void {
-    this.#settleHeldReply(thread, turn, phase);
+    this.#settleHeldReplies(thread, turn, phase);
     if (phase === "final_answer") {
       if (!turn.text.trim() && turn.interruptedAnswer) turn.text = turn.interruptedAnswer;
       turn.interruptedAnswer = null;

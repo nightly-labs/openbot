@@ -35,13 +35,14 @@ interface ShownReply {
   id: string;
   text: string;
   phase: string | null;
-  startedBeforeSteer: boolean;
+  steersBefore: number;
 }
 
 interface Report {
   passed: boolean;
   answerAfterSteer?: { status: string | null; replies: ShownReply[] };
   workAfterSteer?: { status: string | null; replies: ShownReply[] };
+  twoSteers?: { status: string | null; replies: ShownReply[] };
   catalog?: { withMethod: CatalogSteering; withoutMethod: CatalogSteering };
   steered?: { turnId: string; reply: string; status: string | null; steering: LogEntry };
   wrongTurn?: { refused: string; requests: number };
@@ -161,12 +162,17 @@ async function catalogSteering(client: AgentClient): Promise<CatalogSteering> {
 const requests = async (log: string) =>
   (await readJsonl<LogEntry>(log)).filter((entry) => entry.event === "steering").length;
 
-async function steerDuringReply(client: AgentClient, thread: string, log: string, message: string) {
+async function steerDuringReply(client: AgentClient, thread: string, log: string, messages: readonly string[]) {
   const started = new Map<string, number>();
   const completed: { id: string; text: string; phase: string | null }[] = [];
   let events = 0;
   let listener: ((notification: AppServerNotification) => void) | undefined;
-  const firstReply = Promise.withResolvers<void>();
+  const replyStarts: (() => void)[] = [];
+  const replyStarted = (count: number) =>
+    new Promise<void>((resolve) => {
+      if (started.size >= count) resolve();
+      else replyStarts.push(() => started.size >= count && resolve());
+    });
   const done = new Promise<string | null>((finish, fail) => {
     const timer = setTimeout(() => fail(new Error("The turn did not complete.")), TURN_TIMEOUT_MS);
     listener = (notification) => {
@@ -177,7 +183,7 @@ async function steerDuringReply(client: AgentClient, thread: string, log: string
       if (id && getString(item, "type") === "agentMessage") {
         if (notification.method === "item/started" && !started.has(id)) {
           started.set(id, events);
-          firstReply.resolve();
+          for (const check of replyStarts) check();
         }
         if (notification.method === "item/completed")
           completed.push({ id, text: getString(item, "text") ?? "", phase: getString(item, "phase") });
@@ -201,14 +207,17 @@ async function steerDuringReply(client: AgentClient, thread: string, log: string
   const turnId = getString(getRecord(response, "turn"), "id");
   if (!turnId) throw new Error("turn/start answers no turn id.");
   await waitForEntry(log, (entry) => entry.event === "prompt" && entry.text === "ask");
-  await firstReply.promise;
-  const steerAt = events;
-  await steer(client, thread, turnId, [{ type: "text", text: message, text_elements: [] }]);
+  const steerTimes: number[] = [];
+  for (const [index, message] of messages.entries()) {
+    await replyStarted(index + 1);
+    steerTimes.push(events);
+    await steer(client, thread, turnId, [{ type: "text", text: message, text_elements: [] }]);
+  }
   const status = await done;
-  const replies = completed.map((reply) => ({
-    ...reply,
-    startedBeforeSteer: (started.get(reply.id) ?? Number.POSITIVE_INFINITY) <= steerAt,
-  }));
+  const replies = completed.map((reply) => {
+    const at = started.get(reply.id) ?? Number.POSITIVE_INFINITY;
+    return { ...reply, steersBefore: steerTimes.filter((time) => time < at).length };
+  });
   return { status, replies };
 }
 
@@ -261,13 +270,13 @@ try {
 
   const ids = await open("reply-ids", { FAKE_REPLY_IDS: "1" });
   const idsThread = await startThread(ids.client, { cwd: root });
-  const answerAfterSteer = await steerDuringReply(ids.client, idsThread, ids.log, "what is the answer");
+  const answerAfterSteer = await steerDuringReply(ids.client, idsThread, ids.log, ["what is the answer"]);
   assert.equal(answerAfterSteer.status, "completed");
   assert.deepEqual(
-    answerAfterSteer.replies.map(({ text, phase, startedBeforeSteer }) => ({ text, phase, startedBeforeSteer })),
+    answerAfterSteer.replies.map(({ text, phase, steersBefore }) => ({ text, phase, steersBefore })),
     [
-      { text: "Ready.", phase: "final_answer", startedBeforeSteer: true },
-      { text: "answer: what is the answer", phase: "final_answer", startedBeforeSteer: false },
+      { text: "Ready.", phase: "final_answer", steersBefore: 0 },
+      { text: "answer: what is the answer", phase: "final_answer", steersBefore: 1 },
     ],
     "The reply open at the steer stays whole, and the answer to the steer is a new reply that starts after it.",
   );
@@ -276,18 +285,33 @@ try {
 
   const work = await open("work-after-steer", { FAKE_REPLY_IDS: "1", FAKE_WORK_AFTER_STEER: "1" });
   const workThread = await startThread(work.client, { cwd: root });
-  const workAfterSteer = await steerDuringReply(work.client, workThread, work.log, "switch the branch");
+  const workAfterSteer = await steerDuringReply(work.client, workThread, work.log, ["switch the branch"]);
   assert.equal(workAfterSteer.status, "completed");
   assert.deepEqual(
-    workAfterSteer.replies.map(({ text, phase, startedBeforeSteer }) => ({ text, phase, startedBeforeSteer })),
+    workAfterSteer.replies.map(({ text, phase, steersBefore }) => ({ text, phase, steersBefore })),
     [
-      { text: "Ready.", phase: "commentary", startedBeforeSteer: true },
-      { text: "answer: switch the branch", phase: "commentary", startedBeforeSteer: false },
-      { text: "done", phase: "final_answer", startedBeforeSteer: false },
+      { text: "Ready.", phase: "commentary", steersBefore: 0 },
+      { text: "answer: switch the branch", phase: "commentary", steersBefore: 1 },
+      { text: "done", phase: "final_answer", steersBefore: 1 },
     ],
     "When work follows the steer, the reply before it stays a step note and is not the answer of the turn.",
   );
   report.workAfterSteer = workAfterSteer;
+
+  const twice = await open("two-steers", { FAKE_REPLY_IDS: "1", FAKE_STEERS_PER_TURN: "2" });
+  const twiceThread = await startThread(twice.client, { cwd: root });
+  const twoSteers = await steerDuringReply(twice.client, twiceThread, twice.log, ["first question", "second question"]);
+  assert.equal(twoSteers.status, "completed");
+  assert.deepEqual(
+    twoSteers.replies.map(({ text, phase, steersBefore }) => ({ text, phase, steersBefore })),
+    [
+      { text: "Ready.", phase: "final_answer", steersBefore: 0 },
+      { text: "answer: first question", phase: "final_answer", steersBefore: 1 },
+      { text: "answer: second question", phase: "final_answer", steersBefore: 2 },
+    ],
+    "Each steer in one turn gets its own reply below it, and each earlier reply completes.",
+  );
+  report.twoSteers = twoSteers;
 
   const idle = await open("prompt-required", { FAKE_NEVER_RUNNING: "1" });
   const idleThread = await startThread(idle.client, { cwd: root });

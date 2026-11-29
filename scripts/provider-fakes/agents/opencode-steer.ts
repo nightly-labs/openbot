@@ -9,7 +9,9 @@ const neverRunning = process.env.FAKE_NEVER_RUNNING === "1";
 const idleSteer = process.env.FAKE_IDLE_STEER;
 const replyIds = process.env.FAKE_REPLY_IDS === "1";
 const workAfterSteer = process.env.FAKE_WORK_AFTER_STEER === "1";
+const steersPerTurn = Number(process.env.FAKE_STEERS_PER_TURN ?? "1");
 const open = new Map<string, AcpRequest>();
+const steered = new Map<string, number>();
 let count = 0;
 
 function text(blocks: AcpRequest["params"]["prompt"]): string {
@@ -25,11 +27,14 @@ function sayInMessage(peer: AcpPeer, sessionId: string, messageId: string, value
 }
 
 function answerSteer(peer: AcpPeer, sessionId: string, steer: string): void {
-  sayInMessage(peer, sessionId, "msg-ready", "dy.");
+  const index = (steered.get(sessionId) ?? 0) + 1;
+  steered.set(sessionId, index);
+  if (index === 1) sayInMessage(peer, sessionId, "msg-ready", "dy.");
   setTimeout(() => {
+    sayInMessage(peer, sessionId, `msg-answer-${index}`, `answer: ${steer}`);
+    if (index < steersPerTurn) return;
     const prompt = open.get(sessionId);
     open.delete(sessionId);
-    sayInMessage(peer, sessionId, "msg-answer", `answer: ${steer}`);
     if (workAfterSteer) {
       peer.update(sessionId, {
         sessionUpdate: "tool_call",
