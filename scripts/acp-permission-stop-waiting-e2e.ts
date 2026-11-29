@@ -19,7 +19,7 @@ import { installFakeAgent, readJsonl, startThread, stopClients, xorCipher } from
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-permission-stop-waiting-e2e");
 const WAIT_MS = 15_000;
 
-type Mode = "answer" | "give up" | "cancel";
+type Mode = "answer" | "give up" | "cancel" | "cancel at once";
 
 interface LogEntry {
   event: string;
@@ -180,8 +180,42 @@ try {
 
   const cancelled = await runCase(client, thread, flags, log, "cancel");
   assert.equal(cancelled.abortReason, PROVIDER_STOPPED_WAITING, "A cancelled request must close its card.");
+  assert.equal(cancelled.agentOutcome, "cancelled");
   assert.equal(cancelled.status, "completed");
   report.cases.cancel = cancelled;
+
+  const shown: AppServerRequest[] = [];
+  const watch = (request: AppServerRequest) => {
+    if (request.method.endsWith("/requestApproval")) shown.push(request);
+  };
+  client.on("request", watch);
+  const atOnceEnded = turnEnd(client, thread);
+  await runCauseEffect(
+    client.request(
+      "turn/start",
+      { threadId: thread, input: [{ type: "text", text: "cancel at once", text_elements: [] }] },
+      (value) => value,
+    ),
+  );
+  const atOnce = await within(atOnceEnded, "the cancel at once turn");
+  client.off("request", watch);
+  const atOnceOutcome = (await readJsonl<LogEntry>(log)).find(
+    (entry) => entry.event === "outcome" && entry.text === "cancel at once",
+  )?.outcome;
+  assert.equal(atOnceOutcome, "cancelled", "An early cancel must still answer the agent.");
+  assert.ok(
+    shown.every((request) => request.signal?.aborted === true),
+    "An early cancel must not leave a card open.",
+  );
+  report.cases["cancel at once"] = {
+    method: shown[0]?.method ?? "none",
+    command: null,
+    aborted: shown.every((request) => request.signal?.aborted === true),
+    abortReason: shown[0]?.signal?.reason === undefined ? null : String(shown[0].signal.reason),
+    agentOutcome: atOnceOutcome,
+    reply: atOnce.reply,
+    status: atOnce.status,
+  };
 
   report.passed = true;
 } catch (error) {

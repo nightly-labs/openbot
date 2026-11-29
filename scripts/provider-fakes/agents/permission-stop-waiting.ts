@@ -47,7 +47,7 @@ serveFakeAcpAgent({
   "session/prompt": async (request, peer) => {
     const sessionId = request.params.sessionId ?? "";
     const mode = promptText(request);
-    if (!["answer", "give up", "cancel"].includes(mode)) {
+    if (!["answer", "give up", "cancel", "cancel at once"].includes(mode)) {
       peer.say(sessionId, "ok");
       peer.reply(request, { stopReason: "end_turn" });
       return;
@@ -72,7 +72,7 @@ serveFakeAcpAgent({
     );
     logEntry({ event: "asked", text: mode, sessionId });
     if (mode !== "answer") {
-      await waitForFlag(mode);
+      if (mode !== "cancel at once") await waitForFlag(mode);
       if (mode === "give up")
         peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "failed" });
       else peer.notify("$/cancel_request", { requestId });

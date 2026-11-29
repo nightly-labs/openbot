@@ -267,6 +267,7 @@
     "test:acp-mcp-names": "bun scripts/acp-mcp-server-names-e2e.ts",
     "test:copilot-mcp-relay": "bun scripts/copilot-mcp-relay-e2e.ts",
     "test:acp-mcp-shared-token": "bun scripts/acp-mcp-shared-token-e2e.ts",
+    "test:acp-permission-stop-waiting": "bun scripts/acp-permission-stop-waiting-e2e.ts",
     "test:acp-turn-stall": "bun scripts/acp-turn-stall-e2e.ts",
     "test:agent-database-host-start": "bun scripts/agent-database-host-start-e2e.ts",
     "test:versioned-json-stores": "bun scripts/versioned-json-stores-e2e.ts",

@@ -615,6 +615,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   readonly #openQuestionToolCalls = new Map<string, AbortController>();
   readonly #openPermissionToolCalls = new Map<string, AbortController>();
   readonly #permissionRequestCalls = new Map<string | number, string>();
+  readonly #cancelledPermissionCalls = new Set<string>();
   #initialized: Deferred.Deferred<void, ProviderClientOperationError> | null = null;
   #scope = Scope.makeUnsafe();
   #initialization: InitializeResponse | null = null;
@@ -889,6 +890,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           this.#startingThreads.clear();
           this.#stopSubagents();
           this.#serverRequests.rejectAll("ACP session stopped.");
+          this.#permissionRequestCalls.clear();
+          this.#cancelledPermissionCalls.clear();
           yield* this.#bridge.close().pipe(toProviderClientOperationError);
         }),
       )
@@ -3575,11 +3578,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const call = this.#permissionRequestCalls.get(requestId);
     if (call === undefined) return;
     this.#permissionRequestCalls.delete(requestId);
-    this.#openPermissionToolCalls.get(call)?.abort(PROVIDER_STOPPED_WAITING);
+    const waiting = this.#openPermissionToolCalls.get(call);
+    if (waiting) waiting.abort(PROVIDER_STOPPED_WAITING);
+    else this.#cancelledPermissionCalls.add(call);
   }
 
   #forgetPermissionRequest(params: RequestPermissionRequest): void {
     const call = toolCallKey(params.sessionId, params.toolCall.toolCallId);
+    this.#cancelledPermissionCalls.delete(call);
     for (const [requestId, requestCall] of this.#permissionRequestCalls) {
       if (requestCall !== call) continue;
       this.#permissionRequestCalls.delete(requestId);
@@ -4772,6 +4778,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const permissionCall = toolCallKey(params.sessionId, toolCallId);
     const stoppedWaiting = new AbortController();
     this.#openPermissionToolCalls.set(permissionCall, stoppedWaiting);
+    if (this.#cancelledPermissionCalls.delete(permissionCall)) stoppedWaiting.abort(PROVIDER_STOPPED_WAITING);
     const result = yield* this.#waitForUser(
       turn,
       this.#serverRequests.call(
