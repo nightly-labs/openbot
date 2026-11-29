@@ -124,6 +124,28 @@ export function decodeAccountLiveTicketRequest(text: unknown): AccountLiveTicket
   return { type: "ticket-request", id: value.id, sessionId: value.sessionId, clientPublicKey: value.clientPublicKey };
 }
 
+export function encodeAccountLiveTicketRequest(request: Omit<AccountLiveTicketRequest, "type">): string {
+  return JSON.stringify({ type: "ticket-request", ...request } satisfies AccountLiveTicketRequest);
+}
+
+export function decodeAccountLiveTicketReply(text: unknown): AccountLiveTicketReply | null {
+  const value = parsedRecord(text);
+  if (!value || !isTicketId(value.id)) return null;
+  if (value.type === "ticket-error") {
+    if (!isNumber(value.status) || !Number.isSafeInteger(value.status) || !isString(value.code)) return null;
+    return { type: "ticket-error", id: value.id, status: value.status, code: value.code };
+  }
+  if (value.type !== "ticket") return null;
+  if (!isTicketField(value.ticket) || !isString(value.signalUrl) || !isNumber(value.expiresAt)) return null;
+  return {
+    type: "ticket",
+    id: value.id,
+    ticket: value.ticket,
+    expiresAt: value.expiresAt,
+    signalUrl: value.signalUrl,
+  };
+}
+
 export function encodeAccountLiveTicketReply(reply: AccountLiveTicketReply): string {
   return JSON.stringify(reply);
 }
