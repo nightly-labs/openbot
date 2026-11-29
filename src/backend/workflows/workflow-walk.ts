@@ -2,6 +2,7 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   DEFAULT_PROVIDER_ACCOUNT_ID,
   isWorkflowStepKind,
+  WORKFLOW_ANSWER_FIELD,
   WORKFLOW_VIDEO_VOICES,
   type WorkflowEdge,
   type WorkflowFields,
@@ -23,6 +24,19 @@ export function unsupportedNode(node: WorkflowNode): boolean {
   if (node.kind === "trigger") return node.fields.trigger === "message";
   if (node.kind === "output") return node.fields.target === "file";
   return false;
+}
+
+export function walksAlike(left: WorkflowGraph, right: WorkflowGraph): boolean {
+  return walkKey(left) === walkKey(right);
+}
+
+function walkKey(graph: WorkflowGraph): string {
+  const nodes = graph.nodes
+    .filter((node) => isWorkflowStepKind(node.kind))
+    .map((node) => [node.id, node.kind, node.fields[WORKFLOW_ANSWER_FIELD] ?? ""].join("\u0000"))
+    .sort();
+  const edges = graph.edges.map((edge) => [edge.from, edge.to, edge.type, edge.branch ?? ""].join("\u0000")).sort();
+  return JSON.stringify([nodes, edges]);
 }
 
 export interface RunStart {

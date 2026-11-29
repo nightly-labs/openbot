@@ -194,6 +194,7 @@ import {
   stepRecord,
   unsupportedNode,
   usedMediaSettings,
+  walksAlike,
 } from "./workflow-walk";
 
 const logger = createOpenBotLogger("workflows");
@@ -2222,6 +2223,22 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           );
         });
 
+        const retryInNewRun = Effect.fn("Workflows.retryInNewRun")(function* (
+          detail: WorkflowDetail,
+          node: WorkflowNode,
+          requestId: string,
+        ) {
+          const { run } = yield* begin(detail, node, {
+            source: "manual",
+            scheduledFor: null,
+            idempotencyKey: `retry:${requestId}`,
+            payload: null,
+          });
+          const step = latestSteps(run.id).get(node.id);
+          if (!step) return yield* refuse("missing", sourceText("error.workflow.stepMissing"));
+          return shownStep(step);
+        });
+
         const retryStep = Effect.fn("Workflows.retryStep")(function* (input: RetryWorkflowStepInput) {
           return yield* locked(
             Effect.gen(function* () {
@@ -2230,11 +2247,14 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               if (failed.status !== "failed" && failed.status !== "stopped")
                 return yield* refuse("refused", sourceText("error.workflow.notRetryable"));
               const run = failed.runId ? runs.run(failed.runId) : null;
-              const current = (yield* attempt(() => detailOf(failed.workflowId))).graph;
+              const detail = yield* attempt(() => detailOf(failed.workflowId));
+              const current = detail.graph;
               const ranNode = run?.graph.nodes.find((candidate) => candidate.id === failed.nodeId);
               const currentNode = current.nodes.find(
                 (candidate) => candidate.id === failed.nodeId && candidate.kind === failed.kind,
               );
+              if (run && currentNode && !walksAlike(run.graph, current))
+                return yield* retryInNewRun(detail, currentNode, input.requestId);
               const node = currentNode ? withRunAnswerSpec(currentNode, ranNode) : ranNode;
               if (!node) return yield* refuse("missing", sourceText("error.workflow.nodeMissing"));
               if (run && runs.reopenRun(run.id, now())) changed(run.workflowId);

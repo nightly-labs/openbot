@@ -1,5 +1,5 @@
 import type { WorkflowStep } from "@openbot/contracts/ipc";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import Square from "lucide-react-native/icons/square";
 import { useMemo, useState } from "react";
@@ -44,6 +44,7 @@ export function WorkflowRunScreen() {
   const steps = useWorkflowStepActions(serverId, workflowId);
   const github = useWorkflowGitHubHistory(serverId, workflowId, runDetail?.run.source === "github");
   const busy = steps.busy;
+  const retry = (step: WorkflowStep) => steps.retry(step, (next) => router.setParams({ runId: next }));
 
   const run = runDetail?.run;
   const githubItem = run ? github.data?.runs.find((entry) => entry.runId === run.id)?.item : undefined;
@@ -181,7 +182,7 @@ export function WorkflowRunScreen() {
                       agents={serverAgents}
                       busy={busy}
                       onDecide={steps.decide}
-                      onRetry={steps.retry}
+                      onRetry={retry}
                       onStop={steps.stop}
                     />
                   </SettingsSection>
@@ -210,7 +211,7 @@ export function WorkflowRunScreen() {
                           agents={serverAgents}
                           busy={busy}
                           onDecide={steps.decide}
-                          onRetry={steps.retry}
+                          onRetry={retry}
                           onStop={steps.stop}
                           depth={row.depth}
                         />
