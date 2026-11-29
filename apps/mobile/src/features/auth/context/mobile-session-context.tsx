@@ -1,3 +1,4 @@
+import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { createRemoteAccountRefresh, runTeamEffect } from "@openbot/team-client";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS, type AccountLiveClient } from "@openbot/team-client/account-live";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
@@ -58,6 +59,7 @@ interface MobileSessionContextValue {
   sendAnalyticsChoice: () => Promise<void>;
   accountCheckIntervalMs: () => number;
   subscribeAccountLive: (listener: (event: MobileAccountLiveEvent) => void) => () => void;
+  requestLiveTicket: (sessionId: string, clientPublicKey: string) => Promise<RemoteSessionTicket | null>;
 }
 
 const MobileSessionContext = createContext<MobileSessionContextValue | null>(null);
@@ -93,6 +95,11 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       listeners.delete(listener);
     };
   }, []);
+  const requestLiveTicket = useCallback(
+    (sessionId: string, clientPublicKey: string) =>
+      accountLive.current?.requestTicket(sessionId, clientPublicKey) ?? Promise.resolve(null),
+    [],
+  );
   const notifyAccountLive = useCallback((event: MobileAccountLiveEvent) => {
     for (const listener of accountLiveListeners.current) listener(event);
   }, []);
@@ -264,6 +271,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       sendAnalyticsChoice: sendUnsentAnalytics,
       accountCheckIntervalMs,
       subscribeAccountLive,
+      requestLiveTicket,
     }),
     [
       sessionState,
@@ -275,6 +283,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       refreshProfile,
       accountCheckIntervalMs,
       subscribeAccountLive,
+      requestLiveTicket,
     ],
   );
 
