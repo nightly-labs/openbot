@@ -13,6 +13,7 @@ import {
   type CoverBrowserPage,
 } from "@openbot/ui/features/browser/browser-page-cover";
 import { BROWSER_NEW_TAB_URL, browserDisplayUrl } from "@openbot/ui/features/browser/browser-suggestions";
+import { AgentSettingsUnavailable } from "@openbot/ui/features/conversation/AgentSettingsUnavailable";
 import {
   type SidePanelBrowsers,
   SidePanelHeader,
@@ -31,6 +32,7 @@ import { useText } from "@openbot/ui/text";
 import { actionToast } from "../../action-toast";
 import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import {
+  createSidePanelWidth,
   readSidePanelWidth,
   resetSidePanelWidth,
   SIDE_PANEL_DEFAULT,
@@ -79,8 +81,19 @@ import { setVoiceTalkMode, useVoiceTalkMode } from "./voice-talk-mode";
 const loadAgentSettingsPanel = () => import("./AgentSettingsPanel");
 
 import { type HostFolderPick, HostFolderPicker } from "@openbot/ui/features/conversation/HostFolderPicker";
-import { Portal } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, For, Loading, lazy, onSettled, Show, untrack } from "solid-js";
+import { type JSX, Portal } from "@solidjs/web";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  Errored,
+  For,
+  Loading,
+  lazy,
+  onSettled,
+  Show,
+  untrack,
+} from "solid-js";
 import {
   agentFolderCalls,
   agentInstructionsCalls,
@@ -795,7 +808,11 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       ) : null}
       <Show when={props.agent}>
         {(agent) => (
-          <Loading>
+          <AgentSettingsBoundary
+            maxWidth={sidePanelMaxWidth}
+            onWidthChange={paneWidthChange(split)}
+            onClose={() => closeSidePanelPane("settings")}
+          >
             <AgentSettingsPanel
               remoteClient={Boolean(props.runtime)}
               localHost={props.server?.kind === "local"}
@@ -930,7 +947,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               routines={props.runtime?.routines}
               memoriesApi={props.runtime?.agentMemories}
             />
-          </Loading>
+          </AgentSettingsBoundary>
         )}
       </Show>
     </>
@@ -1196,6 +1213,35 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
         )}
       </Show>
     </>
+  );
+}
+
+function AgentSettingsBoundary(props: {
+  maxWidth: () => number;
+  onWidthChange: (width: number) => void;
+  onClose: () => void;
+  children: JSX.Element;
+}) {
+  const [width, setWidth] = createSidePanelWidth();
+  return (
+    <Errored
+      fallback={(_error, reset) => (
+        <AgentSettingsUnavailable
+          width={width()}
+          maxWidth={props.maxWidth}
+          onResize={(next) => {
+            setWidth(next);
+            props.onWidthChange(next);
+          }}
+          onResizeEnd={saveSidePanelWidth}
+          preferredWidth={readSidePanelWidth}
+          onRetry={reset}
+          onClose={props.onClose}
+        />
+      )}
+    >
+      <Loading>{props.children}</Loading>
+    </Errored>
   );
 }
 
