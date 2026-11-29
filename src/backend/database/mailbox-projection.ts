@@ -3,7 +3,6 @@ import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { type DatabaseCore, deleteReceiptsOf } from "./database-core";
 import { databaseRow, databaseRows, requiredStringColumn } from "./database-rows";
-import { withTransaction } from "./sqlite-transaction";
 
 interface MailboxProjectionAttachment {
   id: string;
@@ -78,17 +77,6 @@ export interface MailboxProjectionChanges {
   idempotencyDeletes?: ReadonlySet<string>;
   rowLookup?: MailboxRowLookup;
 }
-
-export interface MailboxRetentionOptions {
-  nowMs?: number;
-  retentionMs?: number;
-}
-
-export interface MailboxRetentionResult {
-  idempotencyRemoved: number;
-}
-
-const MAILBOX_RETENTION_MS = 30 * 24 * 60 * 60_000;
 
 export interface MailboxRowLookup {
   message: (id: string) => MailboxProjectionState["messages"][number] | undefined;
@@ -279,36 +267,6 @@ export class MailboxProjection {
          SET attempts = attempts + 1, last_error = ? WHERE id = ?`,
       )
       .run(error.slice(0, 2_000), id);
-  }
-
-  pruneMailboxHistory(options: MailboxRetentionOptions = {}): MailboxRetentionResult {
-    const nowMs = options.nowMs ?? Date.now();
-    const retentionMs = options.retentionMs ?? MAILBOX_RETENTION_MS;
-    const cutoffIso = new Date(nowMs - retentionMs).toISOString();
-    return withTransaction(this.#core.connection, () => {
-      const db = this.#core.connection;
-      const idempotencyRemoved = Number(
-        db
-          .prepare(
-            `DELETE FROM projection_mailbox_idempotency
-             WHERE NOT EXISTS (
-               SELECT 1 FROM projection_mailbox_messages m
-               WHERE m.message_id = projection_mailbox_idempotency.message_id
-             )
-             OR (
-               created_at < ?
-               AND NOT EXISTS (
-                 SELECT 1 FROM projection_deliveries d
-                 WHERE d.message_id = projection_mailbox_idempotency.message_id
-                   AND d.status IN ('queued', 'starting', 'running')
-               )
-               AND (idempotency_key LIKE 'user-send:%' OR idempotency_key LIKE 'agent-create:%')
-             )`,
-          )
-          .run(cutoffIso).changes,
-      );
-      return { idempotencyRemoved };
-    });
   }
 
   readMailboxState(): unknown | null {

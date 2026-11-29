@@ -54,12 +54,7 @@ export type { ExportedAttachmentFile, GeneratedAttachmentSource } from "./attach
 
 import { isEmptyStoredFile, parseStoredJson } from "./atomic-json-file";
 import { routineNameInLimit } from "./database/legacy-conversation-message";
-import {
-  type MailboxRetentionOptions,
-  type MailboxRetentionResult,
-  type MailboxRowLookup,
-  mailboxReactionRowKey,
-} from "./database/mailbox-projection";
+import { type MailboxRowLookup, mailboxReactionRowKey } from "./database/mailbox-projection";
 import { MailboxDeliveryGate } from "./mailbox-delivery-gate";
 import { runIdOrigins } from "./message-run-ids";
 import type { OpenBotDatabase } from "./openbot-database";
@@ -345,8 +340,6 @@ export class MailboxStore {
   #savedIdempotency: IdempotencyMark | undefined;
   #keptTurnIds: { mark: IdempotencyMark; turnIds: Map<string, string | undefined> } | undefined;
   #initialized = false;
-  #lastPrunedAt = Date.now();
-  #terminalUpdatesSincePrune = 0;
   readonly #changes = {
     messageIds: new Set<string>(),
     deliveryIds: new Set<string>(),
@@ -376,8 +369,6 @@ export class MailboxStore {
         { concurrency: "unbounded" },
       );
       yield* this.#database.initialize();
-      this.#database.pruneMailboxHistory();
-      this.#lastPrunedAt = Date.now();
       const stored = this.#database.readMailboxState();
       const skippedDraftIds: string[] = [];
       if (stored !== null && stored !== undefined) {
@@ -542,16 +533,6 @@ export class MailboxStore {
     this.#changes.idempotencyUpserts.delete(key);
     this.#changes.idempotencyDeletes.add(key);
     this.#idempotencyChanged();
-  }
-
-  pruneRetainedHistory(options?: MailboxRetentionOptions): MailboxRetentionResult {
-    const result = this.#database.pruneMailboxHistory(options);
-    this.#lastPrunedAt = options?.nowMs ?? Date.now();
-    this.#terminalUpdatesSincePrune = 0;
-    if (result.idempotencyRemoved > 0) {
-      this.restorePersistedState();
-    }
-    return result;
   }
 
   taskIdForKey(key: string): string | null {
@@ -4162,15 +4143,6 @@ export class MailboxStore {
         this.#changes.deliveryIds.delete(delivery.id);
         throw error;
       }
-      if (
-        patch.status === "completed" ||
-        patch.status === "failed" ||
-        patch.status === "cancelled" ||
-        patch.status === "interrupted"
-      ) {
-        this.#terminalUpdatesSincePrune += 1;
-        this.#maybePruneRetainedHistory();
-      }
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
@@ -4271,16 +4243,6 @@ export class MailboxStore {
     this.#changes.idempotencyDeletes.clear();
     for (const key of snapshot.idempotencyDeletes) this.#changes.idempotencyDeletes.add(key);
     this.#idempotencyRevision = snapshot.idempotencyRevision;
-  }
-
-  #maybePruneRetainedHistory(): void {
-    if (this.#database.connection.isTransaction) return;
-    if (this.#terminalUpdatesSincePrune < 250 || Date.now() - this.#lastPrunedAt < 60 * 60_000) return;
-    try {
-      this.pruneRetainedHistory();
-    } catch (error) {
-      logger.warn("OpenBot could not prune old mailbox history.", { error });
-    }
   }
 
   #drainFileDeletionOutboxEffect = Effect.fn("MailboxStore.drainFileDeletionOutbox")(function* (this: MailboxStore) {

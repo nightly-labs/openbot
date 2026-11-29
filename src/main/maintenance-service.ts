@@ -105,7 +105,16 @@ export const exportOpenBotData = Effect.fn("Archive.exportOpenBotData")(function
           );
           yield* archiveCall(() => copyFile(attachment.sourcePath, target)).pipe(Effect.uninterruptible);
         }
-        if (process.platform === "darwin") {
+        if (process.platform === "win32") {
+          yield* archiveCall(() =>
+            execFileAsync("powershell.exe", [
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              `Compress-Archive -LiteralPath '${powerShellLiteral(exportRoot)}' -DestinationPath '${powerShellLiteral(archiveCandidate)}' -Force`,
+            ]),
+          ).pipe(Effect.uninterruptible);
+        } else if (process.platform === "darwin") {
           yield* archiveCall(() =>
             execFileAsync("/usr/bin/ditto", ["-c", "-k", "--keepParent", exportRoot, archiveCandidate]),
           ).pipe(Effect.uninterruptible);
@@ -125,6 +134,10 @@ export const exportOpenBotData = Effect.fn("Archive.exportOpenBotData")(function
       }),
   );
 });
+
+function powerShellLiteral(value: string): string {
+  return value.replaceAll("'", "''");
+}
 
 export const exportDiagnostics = Effect.fn("Archive.exportDiagnostics")(function* (
   context: Pick<

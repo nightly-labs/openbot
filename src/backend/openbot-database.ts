@@ -29,8 +29,6 @@ import {
   MailboxProjection,
   type MailboxProjectionChanges,
   type MailboxProjectionState,
-  type MailboxRetentionOptions,
-  type MailboxRetentionResult,
 } from "./database/mailbox-projection";
 import {
   type PinnedThreadMessage,
@@ -711,10 +709,6 @@ export class OpenBotDatabase {
 
   readMailboxState(): unknown | null {
     return this.#mailbox.readMailboxState();
-  }
-
-  pruneMailboxHistory(options?: MailboxRetentionOptions): MailboxRetentionResult {
-    return this.#mailbox.pruneMailboxHistory(options);
   }
 
   pruneRetention(options?: RetentionPruneOptions): RetentionPruneResult {
