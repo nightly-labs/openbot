@@ -80,11 +80,14 @@ const GEMINI_REQUEST_FAILURES = [
     "error.provider.antigravityModelAtCapacity",
     /\bMODEL_CAPACITY_EX(?:HAUSTED|CEEDED)\b|\b[Nn]o capacity available for model\b/u,
   ],
-  ["error.provider.antigravityQuotaReached", /\bquota\b.{0,40}\breached\b/iu],
+  [
+    "error.provider.antigravityQuotaReached",
+    /\bquota\b.{0,40}\b(?:reached|exhausted|exceeded)\b|\b(?:reached|exhausted|exceeded)\s+(?:your\s+|the\s+)?(?:current\s+|model\s+)?quota\b|\bquota will reset\b|\bQUOTA_EXHAUSTED\b/iu,
+  ],
   ["error.provider.antigravityRateLimited", /\bRESOURCE_EXHAUSTED\b/u],
   [
     "error.provider.antigravityRateLimited",
-    /\b(?:status|code|HTTP(?:\/[\d.]+)?)\W{0,4}429\b|\bresource has been exhausted\b|\brate[ _-]?limit|\btoo many requests\b|\bquota\b.{0,40}\b(?:exceeded|exhausted)\b/iu,
+    /\b(?:status|code|HTTP(?:\/[\d.]+)?)\W{0,4}429\b|\bresource has been exhausted\b|\brate[ _-]?limit|\btoo many requests\b/iu,
   ],
   [
     "error.provider.antigravityModelUnavailable",
@@ -164,7 +167,7 @@ export function geminiSavedKeyLimitFailure(text: string, error?: unknown): strin
   )
     return null;
   const key = GEMINI_REQUEST_FAILURES.find(([, pattern]) => pattern.test(reason))?.[0];
-  if (key !== "error.provider.antigravityRateLimited") return null;
+  if (key !== "error.provider.antigravityRateLimited" && key !== "error.provider.antigravityQuotaReached") return null;
   return sourceText(
     GEMINI_ZERO_LIMIT.test(reason) ? "error.provider.geminiKeyQuotaZero" : "error.provider.geminiKeyRateLimited",
     { detail: shownFailureDetail(reason) },

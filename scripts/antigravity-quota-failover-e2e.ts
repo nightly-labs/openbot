@@ -5,6 +5,8 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
+import { classifyFailure, structuredCause } from "@openbot/telemetry";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
@@ -31,6 +33,7 @@ const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { providerResetDelayMs } = await import("../src/backend/agent/provider-diagnostics");
+const { geminiSavedKeyLimitFailure } = await import("../src/backend/acp-flavor-antigravity");
 
 const FAKE_AGY = `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -41,7 +44,7 @@ if (process.argv[2] === "--version") {
 }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify(entry) + NL);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-flash"];
+const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-reset-b", "gemini-reset-c", "gemini-flash"];
 const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })) };
 const current = new Map();
 const setup = (sessionId) => ({ sessionId, models: { ...models, currentModelId: current.get(sessionId) ?? MODELS[0] } });
@@ -68,7 +71,7 @@ function handle(message) {
     const license = model === "gemini-license" && text.includes("LICENSE-NOW");
     const credits = model.startsWith("gemini-credits-") && text.includes("CREDITS-NOW");
     const lost = model === "gemini-lost" && text.includes("LOST-NOW");
-    const reset = model === "gemini-reset" && text.includes("RESET-NOW");
+    const reset = model.startsWith("gemini-reset") && text.includes("RESET-NOW");
     log({ model, quota: quota || credits || reset, rate: rate || net || gone || license || lost, text });
     if (lost || reset) {
       if (text.includes("ACT-FIRST"))
@@ -385,8 +388,138 @@ try {
       passed: resetDelayMs === 3_600_000,
     });
     assert.ok(error.includes("quotaResetDelay:1h0m0s"), `${name}: the error keeps Google's reset delay: ${error}`);
+    assert.ok(
+      error.startsWith(sourceText("error.provider.antigravityQuotaReached", { detail: "" }).trim()),
+      `${name}: the error uses the quota-reached message: ${error}`,
+    );
     assert.equal(resetDelayMs, 3_600_000, `${name}: the hold uses quotaResetDelay, not retryDelay`);
   }
+
+  {
+    const quotaAfterAsk = await runCase(
+      "mid-turn 429 quota exhausted, ask before switching",
+      "gemini-reset-b",
+      false,
+      "ACT-FIRST RESET-NOW",
+    );
+    assert.deepEqual(
+      quotaAfterAsk.prompts.map((prompt) => [prompt.model, prompt.continuation, prompt.workSteps]),
+      [
+        ["gemini-reset-b", false, false],
+        [BACKUP, true, true],
+      ],
+      "Ask mode continues started work on the backup when mid-turn 429 says Quota exhausted.",
+    );
+    quotaAfterAsk.passed = true;
+  }
+
+  {
+    const name = "mid-turn 429 quota exhausted stays on backup while reset delay holds";
+    const agent = await runCauseEffect(
+      agents.createAgent({
+        name,
+        description: "Checks that a held Gemini model does not take the next turn before its reset delay.",
+        avatarSeed: "gemini-reset-c",
+        avatarHue: null,
+        provider: "antigravity",
+        model: "gemini-reset-c",
+        initialMessage: "Hello.",
+      }),
+    );
+    await waitFor(`${name}: the first turn`, () => idle(agent.id));
+    await runCauseEffect(
+      agents.updateAgent({
+        agentId: agent.id,
+        backupModels: { automatic: true, order: [{ provider: "antigravity", model: BACKUP }] },
+      }),
+    );
+    const before = prompts().length;
+    const first = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "ACT-FIRST RESET-NOW" }));
+    const firstId = first.deliveries[0]?.id;
+    assert.ok(firstId, `${name}: the first message has a delivery`);
+    const firstStatus = await waitFor(`${name}: the first message to end`, () => {
+      const value = mailbox.getDelivery(firstId)?.delivery.status;
+      return value === "completed" || value === "failed" || value === "interrupted" ? value : null;
+    });
+    assert.equal(firstStatus, "completed", `${name}: the first message finishes on backup`);
+    const second = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Follow up." }));
+    const secondId = second.deliveries[0]?.id;
+    assert.ok(secondId, `${name}: the follow-up has a delivery`);
+    const secondStatus = await waitFor(`${name}: the follow-up to end`, () => {
+      const value = mailbox.getDelivery(secondId)?.delivery.status;
+      return value === "completed" || value === "failed" || value === "interrupted" ? value : null;
+    });
+    assert.equal(secondStatus, "completed", `${name}: the follow-up completes on backup`);
+    const turnPrompts = prompts().slice(before);
+    assert.deepEqual(
+      turnPrompts.map((prompt) => prompt.model),
+      ["gemini-reset-c", BACKUP, BACKUP],
+      `${name}: the follow-up stays on the backup model instead of returning early`,
+    );
+    report.cases.push({
+      name,
+      status: secondStatus,
+      model: store.list().find((candidate) => candidate.id === agent.id)?.model,
+      prompts: turnPrompts.map((prompt) => ({
+        model: prompt.model,
+        quota: prompt.quota,
+        rate: prompt.rate,
+        continuation: prompt.text.includes(CONTINUATION),
+        workSteps: prompt.text.includes("Read notes.txt"),
+      })),
+      errors: 0,
+      passed: true,
+    });
+  }
+
+  assert.equal(
+    classifyFailure("Error 429, Message: Quota exhausted for this model., Status: RESOURCE_EXHAUSTED, Details: []"),
+    "usage_limit",
+    "Mid-turn 429 Quota exhausted with RESOURCE_EXHAUSTED classifies as usage_limit.",
+  );
+  assert.equal(
+    classifyFailure(
+      "Error 429, Message: Resource has been exhausted (e.g. check quota)., Status: RESOURCE_EXHAUSTED, Details: []",
+    ),
+    "rate_limit",
+    "Generic RESOURCE_EXHAUSTED burst throttle stays rate_limit.",
+  );
+  assert.equal(
+    structuredCause("rate_limit", "usage_limit"),
+    "usage_limit",
+    "HTTP 429 rate_limit does not override a text usage_limit cause.",
+  );
+  assert.equal(
+    structuredCause("rate_limit", "billing"),
+    "billing",
+    "HTTP 429 rate_limit does not override a text billing cause.",
+  );
+  assert.equal(
+    providerResetDelayMs('Details: {"quotaResetDelay": "2h30m0s"}'),
+    9_000_000,
+    "JSON quotaResetDelay parses into milliseconds.",
+  );
+  assert.equal(
+    providerResetDelayMs("metadata:map[quotaResetDelay:6d22h0m0s]"),
+    (6 * 24 + 22) * 3_600_000,
+    "Multi-day quotaResetDelay parses into milliseconds.",
+  );
+  assert.ok(
+    providerResetDelayMs(`{"quotaResetTimeStamp": "${new Date(Date.now() + 3_600_000).toISOString()}"}`) !== null,
+    "JSON quotaResetTimeStamp parses into milliseconds.",
+  );
+  assert.ok(
+    geminiSavedKeyLimitFailure(
+      "Error 429, Message: Quota exhausted for this model., Status: RESOURCE_EXHAUSTED",
+    )?.startsWith(sourceText("error.provider.geminiKeyRateLimited", { detail: "" }).trim()),
+    "Saved Gemini API key still reports key limit on Quota exhausted.",
+  );
+  assert.ok(
+    geminiSavedKeyLimitFailure("Error 429, Message: You exceeded your current quota, limit: 0")?.startsWith(
+      sourceText("error.provider.geminiKeyQuotaZero", { detail: "" }).trim(),
+    ),
+    "Saved Gemini API key still reports zero quota when limit: 0.",
+  );
 
   for (const [name, model, text] of [
     ["dropped connection before work", "gemini-net", "NET-NOW"],
