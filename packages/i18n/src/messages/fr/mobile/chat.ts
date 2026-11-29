@@ -541,6 +541,8 @@ export const messages = {
   "mobile.chat.history.syncing": "Recherche de nouveaux messages",
   "mobile.chat.history.loadFailed": "Impossible de charger l’historique de la discussion",
   "mobile.chat.scrollToLatest": "Aller au dernier message",
+  "mobile.chat.keepWorking": "Continuer le travail",
+  "mobile.chat.keepWorkingMessage": "Continue à travailler sur ma demande là où tu t'es arrêté.",
   "mobile.chat.agentUnavailable.title": "Agent non disponible",
   "mobile.chat.agentUnavailable.body": "Cet agent n’est plus disponible sur le serveur sélectionné.",
   "mobile.chat.agentUnavailable.goBack": "Revenir",
