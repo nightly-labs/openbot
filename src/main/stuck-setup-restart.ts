@@ -8,8 +8,12 @@ export const STUCK_SETUP_RESTART_DELAY = Duration.minutes(15);
 export const STUCK_SETUP_RECHECK_INTERVAL = Duration.minutes(1);
 export const LINUX_BOOT_ID_PATH = "/proc/sys/kernel/random/boot_id";
 
-export function workBlockingStuckSetupRestart(reasons: readonly string[]): string[] {
-  return blockersAfterMaximumWait(reasons, false).filter((reason) => reason !== "queued-delivery");
+const WORK_THAT_WAITS_FOR_SETUP = new Set(["queued-delivery"]);
+const WORK_THAT_WAITS_FOR_PROVIDERS = new Set(["queued-delivery", "agent-turn"]);
+
+export function workBlockingStuckSetupRestart(reasons: readonly string[], providersReady: boolean): string[] {
+  const waiting = providersReady ? WORK_THAT_WAITS_FOR_SETUP : WORK_THAT_WAITS_FOR_PROVIDERS;
+  return blockersAfterMaximumWait(reasons, false).filter((reason) => !waiting.has(reason));
 }
 
 const StuckSetupRestartRecord = Schema.Struct({

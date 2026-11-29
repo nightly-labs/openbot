@@ -1920,7 +1920,11 @@ if (!hasSingleInstanceLock) {
             delay: STUCK_SETUP_RESTART_DELAY,
             recheckInterval: STUCK_SETUP_RECHECK_INTERVAL,
             setupPending: () => built.agentInitialization.pending,
-            workBlockingRestart: () => workBlockingStuckSetupRestart(built.describeRestartReadiness().reasons),
+            workBlockingRestart: () =>
+              workBlockingStuckSetupRestart(
+                built.describeRestartReadiness().reasons,
+                built.service.getStatus().phase === "ready",
+              ),
             restart: Effect.sync(() => {
               void prepareForShutdown(SHUTDOWN_DEADLINE_MS)
                 .catch((error) => logger.error("The stop before the restart failed:", toLogValue(error)))

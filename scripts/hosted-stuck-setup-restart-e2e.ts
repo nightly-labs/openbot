@@ -71,7 +71,7 @@ const recordedBootId = (userDataPath: string) =>
 const unit = readFileSync(SERVICE_UNIT, "utf8");
 assert.match(unit, /^Restart=always$/m, "The hosted service does not start OpenBot again after it stops.");
 
-const blockingWork = workBlockingStuckSetupRestart([
+const restartReasons = [
   "agent-turn",
   "queued-delivery",
   "provider-process",
@@ -79,11 +79,20 @@ const blockingWork = workBlockingStuckSetupRestart([
   "initialization",
   "routine-run",
   "file-transfer",
-]);
+];
+const blockingWork = {
+  providersReady: workBlockingStuckSetupRestart(restartReasons, true),
+  providersNotReady: workBlockingStuckSetupRestart(restartReasons, false),
+};
 assert.deepEqual(
-  blockingWork,
+  blockingWork.providersReady,
   ["agent-turn", "routine-run", "file-transfer"],
   "Work that waits for the stuck setup, or that the setup owns, blocks the restart.",
+);
+assert.deepEqual(
+  blockingWork.providersNotReady,
+  ["routine-run", "file-transfer"],
+  "A turn that the last run left open blocks the restart before the providers are ready.",
 );
 
 bootTheComputer();
