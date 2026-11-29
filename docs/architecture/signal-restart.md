@@ -189,6 +189,10 @@ new process resumes it. Discord deliveries that the old process holds go to the 
 Watch these on the health port of each slot. The counters start at 0 in a new process.
 
 - `openbot_remote_auth_unavailable_total`: the 1013 closes when the control plane does not answer.
+- `openbot_remote_auth_unavailable_reasons_total{reason}`: the same closes by cause. `ticket`: the
+  account service did not confirm a ticket issued before the cutoff. `resume`: it did not confirm a
+  resume token that is not trusted. `sibling`: the other process did not answer the ticket claim in
+  2 s.
   There is no separate counter for each 1013 cause.
 - The socket counts in `/handoff/status` (`sockets`, `drain`).
 - Worker D1 errors 7429.

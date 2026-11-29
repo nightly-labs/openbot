@@ -135,8 +135,10 @@ Signal closed hosts with 1013 for about 5 minutes.
 - After each restart, go to the next home only when `/health/ready` succeeds, the gauge is again at
   90% or more of the value before (or 5 minutes went by), and `openbot_remote_auth_unavailable_total`
   stays 0. That counter grows when Signal closes a host with 1013 because the account service did
-  not answer. A new process starts the counter at 0, so read it on the new slot. If it grows, or the
-  account Worker log shows D1 `7429` errors, stop and report. Do not restart the next home.
+  not answer, or because the other slot did not answer a ticket claim. A new process starts the
+  counter at 0, so read it on the new slot. Report `openbot_remote_auth_unavailable_reasons_total`
+  with it: `ticket` and `resume` are the account service, `sibling` is the other slot. If it grows,
+  or the account Worker log shows D1 `7429` errors, stop and report. Do not restart the next home.
 
 ### Drain a home with go-away
 
