@@ -1,7 +1,7 @@
 import { type McpServerConfig, relayCallbackQuery } from "@openbot/contracts/ipc";
 import { useEffect, useRef, useState } from "react";
 import { Linking } from "react-native";
-import { relayPage } from "@/features/servers/model/provider-admin";
+import { relayPage, relayStatusFailedTooLong } from "@/features/servers/model/provider-admin";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { useText } from "@/shared/lib/text";
 
@@ -45,8 +45,18 @@ export function useMcpSignInRelay(serverId: string) {
     try {
       setState({ phase: "waiting", flowId });
       let opened = false;
+      let failingSince: number | null = null;
       while (mounted.current && activeFlow.current === flowId) {
-        const status = await relay.status(flowId);
+        const status = await relay.status(flowId).catch((cause: unknown) => {
+          failingSince ??= Date.now();
+          if (relayStatusFailedTooLong(failingSince)) throw cause;
+          return null;
+        });
+        if (!status) {
+          await pause();
+          continue;
+        }
+        failingSince = null;
         if (status.result) {
           activeFlow.current = null;
           if (status.result.error) throw new Error(sourceText(status.result.error));

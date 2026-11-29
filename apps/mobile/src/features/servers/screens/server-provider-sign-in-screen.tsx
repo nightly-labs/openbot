@@ -10,7 +10,7 @@ import { Linking } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { PasteButton } from "@/features/servers/components/paste-button";
 import { SignInSteps } from "@/features/servers/components/sign-in-steps";
-import { type ProviderAdmin, relayPage } from "@/features/servers/model/provider-admin";
+import { type ProviderAdmin, relayPage, relayStatusFailedTooLong } from "@/features/servers/model/provider-admin";
 import { useRefreshProviderAccounts, useServerProviders } from "@/features/servers/model/use-server-providers";
 import {
   SettingsContent,
@@ -135,10 +135,12 @@ export function ServerProviderSignInScreen() {
   useEffect(() => {
     if (!admin || !relayFlow) return;
     let current = true;
+    let failingSince: number | null = null;
     const timer = setInterval(() => {
       admin.relayStatus(relayFlow).then(
         (relay) => {
           if (!current) return;
+          failingSince = null;
           if (relay.result) {
             if (!relay.result.error) {
               finish();
@@ -166,6 +168,8 @@ export function ServerProviderSignInScreen() {
         },
         (cause: unknown) => {
           if (!current) return;
+          failingSince ??= Date.now();
+          if (!relayStatusFailedTooLong(failingSince)) return;
           setSignIn(null);
           setAddress("");
           setError(currentText().errorMessage(cause, currentText().t("mobile.server.providers.actionFailed")));
