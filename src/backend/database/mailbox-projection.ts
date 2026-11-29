@@ -82,17 +82,13 @@ export interface MailboxProjectionChanges {
 export interface MailboxRetentionOptions {
   nowMs?: number;
   retentionMs?: number;
-  maxTerminalPerAgent?: number;
 }
 
 export interface MailboxRetentionResult {
-  deliveriesRemoved: number;
-  messagesRemoved: number;
   idempotencyRemoved: number;
 }
 
 const MAILBOX_RETENTION_MS = 30 * 24 * 60 * 60_000;
-const MAILBOX_MAX_TERMINAL_DELIVERIES_PER_AGENT = 200;
 
 export interface MailboxRowLookup {
   message: (id: string) => MailboxProjectionState["messages"][number] | undefined;
@@ -288,72 +284,9 @@ export class MailboxProjection {
   pruneMailboxHistory(options: MailboxRetentionOptions = {}): MailboxRetentionResult {
     const nowMs = options.nowMs ?? Date.now();
     const retentionMs = options.retentionMs ?? MAILBOX_RETENTION_MS;
-    const maxTerminalPerAgent = Math.max(0, options.maxTerminalPerAgent ?? MAILBOX_MAX_TERMINAL_DELIVERIES_PER_AGENT);
     const cutoffIso = new Date(nowMs - retentionMs).toISOString();
     return withTransaction(this.#core.connection, () => {
       const db = this.#core.connection;
-      const deliveriesRemoved = Number(
-        db
-          .prepare(
-            `WITH ranked_terminal AS (
-               SELECT delivery_id, message_id, created_at,
-                      ROW_NUMBER() OVER (PARTITION BY recipient_agent_id ORDER BY created_at DESC, rowid DESC) AS rank
-               FROM projection_deliveries
-               WHERE status IN ('completed', 'failed', 'cancelled', 'interrupted')
-             )
-             DELETE FROM projection_deliveries
-             WHERE delivery_id IN (
-               SELECT rt.delivery_id
-               FROM ranked_terminal rt
-               WHERE rt.created_at < ?
-                 AND rt.rank > ?
-                 AND NOT EXISTS (
-                   SELECT 1 FROM projection_deliveries active
-                   WHERE active.message_id = rt.message_id
-                     AND active.status IN ('queued', 'starting', 'running')
-                 )
-                 AND NOT EXISTS (
-                   SELECT 1 FROM projection_mailbox_messages reply
-                   WHERE reply.reply_to_message_id = rt.message_id
-                     AND (
-                       reply.created_at >= ?
-                       OR EXISTS (
-                         SELECT 1 FROM projection_deliveries active_reply
-                         WHERE active_reply.message_id = reply.message_id
-                           AND active_reply.status IN ('queued', 'starting', 'running')
-                       )
-                     )
-                 )
-             )`,
-          )
-          .run(cutoffIso, maxTerminalPerAgent, cutoffIso).changes,
-      );
-      const messagesRemoved = Number(
-        db
-          .prepare(
-            `DELETE FROM projection_mailbox_messages
-             WHERE created_at < ?
-               AND NOT EXISTS (
-                 SELECT 1 FROM projection_deliveries d
-                 WHERE d.message_id = projection_mailbox_messages.message_id
-               )
-               AND NOT EXISTS (
-                 SELECT 1 FROM projection_attachments a
-                 WHERE a.owner_kind = 'mailbox-message' AND a.owner_id = projection_mailbox_messages.message_id
-               )
-               AND NOT EXISTS (
-                 SELECT 1 FROM projection_reactions r
-                 WHERE r.message_id = projection_mailbox_messages.message_id
-               )
-               AND json_extract(message_json, '$.channelId') IS NULL
-               AND json_extract(message_json, '$.voiceRecording') IS NULL
-               AND NOT EXISTS (
-                 SELECT 1 FROM projection_mailbox_messages child
-                 WHERE child.reply_to_message_id = projection_mailbox_messages.message_id
-               )`,
-          )
-          .run(cutoffIso).changes,
-      );
       const idempotencyRemoved = Number(
         db
           .prepare(
@@ -374,7 +307,7 @@ export class MailboxProjection {
           )
           .run(cutoffIso).changes,
       );
-      return { deliveriesRemoved, messagesRemoved, idempotencyRemoved };
+      return { idempotencyRemoved };
     });
   }
 

@@ -548,7 +548,7 @@ export class MailboxStore {
     const result = this.#database.pruneMailboxHistory(options);
     this.#lastPrunedAt = options?.nowMs ?? Date.now();
     this.#terminalUpdatesSincePrune = 0;
-    if (result.deliveriesRemoved > 0 || result.messagesRemoved > 0 || result.idempotencyRemoved > 0) {
+    if (result.idempotencyRemoved > 0) {
       this.restorePersistedState();
     }
     return result;

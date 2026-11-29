@@ -1,7 +1,9 @@
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { arch, release as osRelease, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { promisify } from "node:util";
 import type { AgentSummary, ExportResult } from "@openbot/contracts/ipc";
 import type { AppTranslate } from "@openbot/i18n";
 import { Effect } from "effect";
@@ -15,6 +17,8 @@ import type { ResourceMonitor } from "./resource-monitor";
 import type { StartAttemptsSummary } from "./start-attempts";
 import { TraceFile } from "./trace-file";
 import type { UpdateService } from "./update-service";
+
+const execFileAsync = promisify(execFile);
 
 interface MaintenanceContext {
   service: AgentService;
@@ -101,9 +105,15 @@ export const exportOpenBotData = Effect.fn("Archive.exportOpenBotData")(function
           );
           yield* archiveCall(() => copyFile(attachment.sourcePath, target)).pipe(Effect.uninterruptible);
         }
-        yield* archiveCall(() => writeDirectoryZip(exportRoot, archiveCandidate, "OpenBot Backup")).pipe(
-          Effect.uninterruptible,
-        );
+        if (process.platform === "darwin") {
+          yield* archiveCall(() =>
+            execFileAsync("/usr/bin/ditto", ["-c", "-k", "--keepParent", exportRoot, archiveCandidate]),
+          ).pipe(Effect.uninterruptible);
+        } else {
+          yield* archiveCall(() => writeDirectoryZip(exportRoot, archiveCandidate, "OpenBot Backup")).pipe(
+            Effect.uninterruptible,
+          );
+        }
         yield* archiveCall(() => rename(archiveCandidate, destination)).pipe(Effect.uninterruptible);
         return { saved: true };
       }),

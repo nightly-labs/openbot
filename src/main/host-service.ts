@@ -577,7 +577,6 @@ export class HostService extends EventEmitter<HostEvents> {
           bridge: options.teamWebRtcBridge,
           store: options.store,
           appVersion: options.appVersion,
-          webRtcGatewayToken: this.#api.webRtcGatewayToken,
           transferDirectory: join(options.logDirectory ?? ".openbot-remote", "transfers"),
           renewSignal: (hostId, failedSignalUrl) =>
             Effect.gen(function* () {

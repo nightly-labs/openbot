@@ -19,6 +19,11 @@ export const V73_STABILITY_INDEXES_AND_SEARCH_SQL = `
     message_id TEXT NOT NULL,
     UNIQUE(thread_id, message_id)
   );
+  CREATE TABLE IF NOT EXISTS thread_message_search_state (
+    id INTEGER PRIMARY KEY CHECK(id = 1),
+    backfilled INTEGER NOT NULL DEFAULT 0 CHECK(backfilled IN (0, 1)),
+    after_rowid INTEGER NOT NULL DEFAULT 0 CHECK(after_rowid >= 0)
+  );
   CREATE VIRTUAL TABLE IF NOT EXISTS thread_message_search USING fts5(
     text, tokenize='trigram', content='', contentless_delete=1
   );

@@ -55,6 +55,7 @@ const ARCHIVED_SIDE_THREAD_EXCLUSION = `${CHANNEL_THREAD_EXCLUSION}
 
 export class ConversationQueries {
   readonly #core: DatabaseCore;
+  #searchStateLoaded = false;
   #messageSearchBackfilled = false;
   #backfillAfterRowid = 0;
   readonly #latestReplies = new Map<
@@ -66,7 +67,35 @@ export class ConversationQueries {
     this.#core = options.core;
   }
 
+  #ensureSearchStateLoaded(): void {
+    if (this.#searchStateLoaded) return;
+    const row = databaseRow(
+      this.#core.connection
+        .prepare("SELECT backfilled, after_rowid FROM thread_message_search_state WHERE id = 1")
+        .get(),
+    );
+    if (row) {
+      this.#messageSearchBackfilled = requiredNumberColumn(row, "backfilled") === 1;
+      this.#backfillAfterRowid = requiredNumberColumn(row, "after_rowid");
+    }
+    this.#searchStateLoaded = true;
+  }
+
+  #saveSearchState(backfilled: boolean, afterRowid: number): void {
+    this.#core.connection
+      .prepare(
+        `INSERT INTO thread_message_search_state (id, backfilled, after_rowid)
+         VALUES (1, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET backfilled = excluded.backfilled, after_rowid = excluded.after_rowid`,
+      )
+      .run(backfilled ? 1 : 0, afterRowid);
+    this.#messageSearchBackfilled = backfilled;
+    this.#backfillAfterRowid = afterRowid;
+    this.#searchStateLoaded = true;
+  }
+
   isMessageSearchReady(): boolean {
+    this.#ensureSearchStateLoaded();
     if (this.#messageSearchBackfilled) return true;
     const missing = this.#core.connection
       .prepare(
@@ -80,13 +109,14 @@ export class ConversationQueries {
       )
       .get(this.#backfillAfterRowid);
     if (!missing) {
-      this.#messageSearchBackfilled = true;
+      this.#saveSearchState(true, this.#backfillAfterRowid);
       return true;
     }
     return false;
   }
 
   backfillMessageSearchBatch(batchSize = 500): number {
+    this.#ensureSearchStateLoaded();
     if (this.#messageSearchBackfilled) return 0;
     const limit = Math.max(1, Math.floor(batchSize));
     return withTransaction(this.#core.connection, () => {
@@ -107,7 +137,7 @@ export class ConversationQueries {
           .all(this.#backfillAfterRowid, limit),
       );
       if (batch.length === 0) {
-        this.#messageSearchBackfilled = true;
+        this.#saveSearchState(true, this.#backfillAfterRowid);
         return 0;
       }
       const beforeRow = databaseRow(
@@ -135,8 +165,7 @@ export class ConversationQueries {
            WHERE fts_map.search_rowid > ?`,
         ).run(beforeMax);
       }
-      this.#backfillAfterRowid = lastRowid;
-      if (batch.length < limit) this.#messageSearchBackfilled = true;
+      this.#saveSearchState(batch.length < limit, lastRowid);
       return inserted;
     });
   }

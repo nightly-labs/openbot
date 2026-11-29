@@ -726,7 +726,6 @@ export interface TeamApiOptions {
   pluginCatalogLoaded?: (() => boolean) | undefined;
   focusUse?: boolean | undefined;
   rateLimitCapacity?: number | undefined;
-  webRtcGatewayToken?: string | undefined;
   workflowSpotStaleMs?: number | undefined;
   now?: (() => number) | undefined;
   logger?: Logger | undefined;

@@ -177,7 +177,6 @@ export interface TeamWebRtcHostPeerOptions {
   verifyClientTicket?:
     | ((ticket: string) => Effect.Effect<VerifiedRemoteSessionTicket, RemoteWorkflowError>)
     | undefined;
-  webRtcGatewayToken?: string | undefined;
 }
 
 export interface IncomingConnection {
@@ -215,7 +214,6 @@ export class TeamWebRtcHostPeer {
   readonly #verifyClientTicket:
     | ((ticket: string) => Effect.Effect<VerifiedRemoteSessionTicket, RemoteWorkflowError>)
     | null;
-  readonly #webRtcGatewayToken: string | null;
   readonly #responses = new Map<string, string>();
   #responseCharacters = 0;
   readonly #responsesInFlight = new Map<string, Fiber.Fiber<string, RemoteWorkflowError>>();
@@ -278,7 +276,6 @@ export class TeamWebRtcHostPeer {
     this.#memberConnected = options.memberConnected ?? (() => undefined);
     this.#peerMemberChanged = options.peerMemberChanged ?? (() => undefined);
     this.#verifyClientTicket = options.verifyClientTicket ?? null;
-    this.#webRtcGatewayToken = options.webRtcGatewayToken ?? null;
     this.#bridge.on("connected", this.#onConnected);
     this.#bridge.on("data", this.#onData);
     this.#bridge.on("disconnected", this.#onDisconnected);
@@ -827,12 +824,6 @@ export class TeamWebRtcHostPeer {
             "OpenBot-Capabilities": forwarded.capabilities.join(","),
             ...(forwarded.absent.length ? { [TEAM_ABSENT_CAPABILITIES_HEADER]: forwarded.absent.join(",") } : {}),
             ...(this.#localSessionId ? { "X-OpenBot-WebRTC-Session": this.#localSessionId } : {}),
-            ...(this.#webRtcGatewayToken
-              ? {
-                  "X-OpenBot-WebRTC-Gateway-Token": this.#webRtcGatewayToken,
-                  "X-OpenBot-WebRTC-Peer": peerId,
-                }
-              : {}),
           },
           ...(requestBody === undefined ? {} : { body: requestBody }),
         }),

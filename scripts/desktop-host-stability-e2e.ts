@@ -168,11 +168,9 @@ try {
   await Effect.runPromise(store.configure("Test Host", "alice", "correct-password-123"));
   const invite = await Effect.runPromise(store.createInvite("member"));
   const agents = new AgentService({ store: agentStore, mailbox, browser: agentBrowser, sidebarLayout: sidebar });
-  const gatewayToken = "test-gateway-secret-token";
   const api = new TeamApiServer({
     appVersion: "1.0.0",
     rateLimitCapacity: 3,
-    webRtcGatewayToken: gatewayToken,
     store,
     agents,
     mailbox,
@@ -194,103 +192,41 @@ try {
       });
 
     for (let i = 0; i < 6; i += 1) {
-      const ok = await post(
-        TEAM_API_ROUTES.auth.login,
-        { username: "alice", password: "correct-password-123" },
-        { "X-OpenBot-WebRTC-Gateway-Token": gatewayToken, "X-OpenBot-WebRTC-Peer": "peer-good" },
-      );
+      const ok = await post(TEAM_API_ROUTES.auth.login, { username: "alice", password: "correct-password-123" });
       assert.equal(ok.status, 200);
     }
     for (let i = 0; i < 5; i += 1) {
-      const bad = await post(
-        TEAM_API_ROUTES.auth.login,
-        { username: "alice", password: "wrong" },
-        { "X-OpenBot-WebRTC-Gateway-Token": gatewayToken, "X-OpenBot-WebRTC-Peer": "peer-attacker" },
-      );
+      const bad = await post(TEAM_API_ROUTES.auth.login, { username: "alice", password: "wrong" });
       assert.equal(bad.status, 400);
     }
     assert.equal(
-      (
-        await post(
-          TEAM_API_ROUTES.auth.login,
-          { username: "alice", password: "correct-password-123" },
-          { "X-OpenBot-WebRTC-Gateway-Token": gatewayToken, "X-OpenBot-WebRTC-Peer": "peer-attacker" },
-        )
-      ).status,
+      (await post(TEAM_API_ROUTES.auth.login, { username: "alice", password: "correct-password-123" })).status,
       429,
     );
     for (let i = 0; i < 6; i += 1) {
       assert.equal(
-        (
-          await post(
-            TEAM_API_ROUTES.auth.login,
-            { username: `random-${i}`, password: "wrong" },
-            { "X-OpenBot-WebRTC-Gateway-Token": gatewayToken, "X-OpenBot-WebRTC-Peer": `peer-spam-${i}` },
-          )
-        ).status,
+        (await post(TEAM_API_ROUTES.auth.login, { username: `random-${i}`, password: "wrong" })).status,
         400,
       );
     }
     assert.equal(
-      (
-        await post(
-          TEAM_API_ROUTES.auth.login,
-          { username: "alice", password: "correct-password-123" },
-          { "X-OpenBot-WebRTC-Gateway-Token": gatewayToken, "X-OpenBot-WebRTC-Peer": "peer-attacker" },
-        )
-      ).status,
+      (await post(TEAM_API_ROUTES.auth.login, { username: "alice", password: "correct-password-123" })).status,
       429,
     );
     for (let i = 0; i < 5; i += 1) {
-      assert.equal(
-        (
-          await post(
-            TEAM_API_ROUTES.join.invitationPreview,
-            { inviteToken: `bad-${i}` },
-            { "X-OpenBot-WebRTC-Gateway-Token": gatewayToken, "X-OpenBot-WebRTC-Peer": "peer-preview" },
-          )
-        ).status,
-        400,
-      );
+      assert.equal((await post(TEAM_API_ROUTES.join.invitationPreview, { inviteToken: `bad-${i}` })).status, 400);
     }
-    assert.equal(
-      (
-        await post(
-          TEAM_API_ROUTES.join.invitationPreview,
-          { inviteToken: invite.token },
-          { "X-OpenBot-WebRTC-Gateway-Token": gatewayToken, "X-OpenBot-WebRTC-Peer": "peer-preview" },
-        )
-      ).status,
-      429,
-    );
+    assert.equal((await post(TEAM_API_ROUTES.join.invitationPreview, { inviteToken: invite.token })).status, 429);
     for (let i = 0; i < 5; i += 1) {
-      assert.equal(
-        (
-          await post(
-            TEAM_API_ROUTES.auth.login,
-            { username: "bob", password: "wrong" },
-            { "X-OpenBot-WebRTC-Gateway-Token": "wrong-token", "X-OpenBot-WebRTC-Peer": `spoof-${i}` },
-          )
-        ).status,
-        400,
-      );
+      assert.equal((await post(TEAM_API_ROUTES.auth.login, { username: "bob", password: "wrong" })).status, 400);
     }
-    assert.equal(
-      (
-        await post(
-          TEAM_API_ROUTES.auth.login,
-          { username: "charlie", password: "wrong" },
-          { "X-OpenBot-WebRTC-Gateway-Token": gatewayToken, "X-OpenBot-WebRTC-Peer": "peer-overflow" },
-        )
-      ).status,
-      429,
-    );
+    assert.equal((await post(TEAM_API_ROUTES.auth.login, { username: "charlie", password: "wrong" })).status, 429);
   } finally {
     await Effect.runPromise(api.stop());
     await Effect.runPromise(agents.stop());
     database.close();
   }
-  checks.push({ name: "TeamApiServer peer rate limits, lockout preservation, and overflow", status: "pass" });
+  checks.push({ name: "TeamApiServer rate limits, lockout preservation, and overflow", status: "pass" });
 
   const zipDir = join(root, "zip");
   const source = join(zipDir, "OpenBot Backup");
@@ -365,13 +301,17 @@ try {
     eventType: "conversation.snapshot-updated",
   });
   stabilityDb.connection.exec(
-    "INSERT INTO thread_message_search(thread_message_search) VALUES ('delete-all'); DELETE FROM thread_message_search_map;",
+    "INSERT INTO thread_message_search(thread_message_search) VALUES ('delete-all'); DELETE FROM thread_message_search_map; DELETE FROM thread_message_search_state;",
   );
   assert.equal(stabilityDb.searchConversationMessages("postgresql cluster").total, 1);
   assert.equal(stabilityDb.backfillMessageSearchBatch(1), 1);
   assert.equal(stabilityDb.backfillMessageSearchBatch(1), 1);
   assert.equal(stabilityDb.backfillMessageSearchBatch(10), 0);
   assert.equal(stabilityDb.searchConversationMessages("postgresql cluster").total, 1);
+  const stateRow = stabilityDb.connection
+    .prepare("SELECT backfilled, after_rowid FROM thread_message_search_state WHERE id = 1")
+    .get();
+  assert.equal(stateRow && "backfilled" in stateRow ? stateRow.backfilled : null, 1);
 
   const stabilityMailbox = new MailboxStore(join(dbDir, "mb-data"), join(dbDir, "mb-shared"), stabilityDb);
   await Effect.runPromise(stabilityMailbox.initialize());

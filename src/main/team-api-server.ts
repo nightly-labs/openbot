@@ -1,4 +1,3 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -723,7 +722,6 @@ export class TeamApiServer {
             : false,
   });
   readonly #rateLimitCapacity: number;
-  readonly #webRtcGatewayToken: string;
   readonly #now: () => number;
   #server: Server | null = null;
   readonly #lifecycle = new LifecycleGate<number, RemoteWorkflowError>();
@@ -755,7 +753,6 @@ export class TeamApiServer {
       paths: (attachmentIds) => options.mailbox.attachmentPaths?.(attachmentIds) ?? new Map(),
     });
     this.#rateLimitCapacity = options.rateLimitCapacity ?? RATE_LIMIT_CAPACITY;
-    this.#webRtcGatewayToken = options.webRtcGatewayToken ?? randomBytes(32).toString("base64url");
     this.#now = options.now ?? Date.now;
     options.admin?.remoteChatContent?.onChange(() => this.refreshRemoteChatContent());
     this.#workflowPresence = new WorkflowPresenceRelay(
@@ -766,10 +763,6 @@ export class TeamApiServer {
 
   get port(): number | null {
     return this.#port;
-  }
-
-  get webRtcGatewayToken(): string {
-    return this.#webRtcGatewayToken;
   }
 
   watchTeamApi(): WatchRelayTeamApi {
@@ -1826,19 +1819,6 @@ export class TeamApiServer {
 
   #rateLimitSource(request: IncomingMessage): string {
     const address = request.socket.remoteAddress ?? "local";
-    if (isLoopbackAddress(address)) {
-      const gatewayToken = request.headers["x-openbot-webrtc-gateway-token"];
-      const peerId = request.headers["x-openbot-webrtc-peer"];
-      if (
-        isString(gatewayToken) &&
-        isString(peerId) &&
-        peerId.length > 0 &&
-        peerId.length <= 256 &&
-        safeTokenEqual(gatewayToken, this.#webRtcGatewayToken)
-      ) {
-        return `webrtc-peer:${peerId}`;
-      }
-    }
     const webRtcSession = request.headers["x-openbot-webrtc-session"];
     const token = bearerToken(request.headers.authorization);
     if (!isString(webRtcSession) || !token) return address;
@@ -3747,14 +3727,4 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "browser-changed" || event.type === "browser-control-changed") return "browser-control";
   if (event.type === "conversation-page") return "conversation-pagination";
   return null;
-}
-
-function isLoopbackAddress(address: string): boolean {
-  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
-}
-
-function safeTokenEqual(left: string, right: string): boolean {
-  const leftBuf = Buffer.from(left, "utf8");
-  const rightBuf = Buffer.from(right, "utf8");
-  return leftBuf.length === rightBuf.length && timingSafeEqual(leftBuf, rightBuf);
 }
