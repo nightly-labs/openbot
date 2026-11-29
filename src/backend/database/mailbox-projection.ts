@@ -73,8 +73,8 @@ export interface MailboxProjectionChanges {
   draftIds: ReadonlySet<string>;
   generatedAttachmentIds: ReadonlySet<string>;
   reactionKeys: ReadonlySet<string>;
-  idempotencyUpserts?: ReadonlyMap<string, string>;
-  idempotencyDeletes?: ReadonlySet<string>;
+  idempotencyUpserts: ReadonlyMap<string, string>;
+  idempotencyDeletes: ReadonlySet<string>;
   rowLookup?: MailboxRowLookup;
 }
 
@@ -145,7 +145,6 @@ export class MailboxProjection {
     changes: MailboxProjectionChanges,
     eventType: string,
     fileDeletions: string[] = [],
-    writeIdempotency = true,
   ): boolean {
     return this.#write(commandId, state, eventType, fileDeletions, (_db, statements, sequence) => {
       const messages = changedRows(
@@ -192,13 +191,9 @@ export class MailboxProjection {
         ...[...generated.values()].map(generatedAttachmentRow),
       ];
       for (const attachment of attachments) statements.attachmentUpsert.run(...attachment, sequence);
-      if (changes.idempotencyUpserts || changes.idempotencyDeletes) {
-        for (const key of changes.idempotencyDeletes ?? []) statements.idempotencyDelete.run(key);
-        for (const [key, messageId] of changes.idempotencyUpserts ?? []) {
-          statements.idempotencyUpsert.run(key, messageId);
-        }
-      } else if (writeIdempotency) {
-        syncIdempotencyTable(_db, statements, state);
+      for (const key of changes.idempotencyDeletes) statements.idempotencyDelete.run(key);
+      for (const [key, messageId] of changes.idempotencyUpserts) {
+        statements.idempotencyUpsert.run(key, messageId);
       }
     });
   }

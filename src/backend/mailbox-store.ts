@@ -337,7 +337,6 @@ export class MailboxStore {
   #keptDeliveriesByMessage: KeptIndex<StoredDelivery, Map<string, StoredDelivery[]>> | undefined;
   #keptOpenDeliveries: OpenDeliveryIndex | undefined;
   #idempotencyRevision = 0;
-  #savedIdempotency: IdempotencyMark | undefined;
   #keptTurnIds: { mark: IdempotencyMark; turnIds: Map<string, string | undefined> } | undefined;
   #initialized = false;
   readonly #changes = {
@@ -4183,7 +4182,6 @@ export class MailboxStore {
   ): void {
     this.#keptConversationIndex = undefined;
     const ownsTransaction = !this.#database.connection.isTransaction;
-    const idempotency = this.#idempotencyMark();
     const wrote = replaceAll
       ? this.#database.replaceMailboxState(commandId, this.#state, eventType, fileDeletions, true)
       : this.#database.applyMailboxChanges(
@@ -4192,10 +4190,8 @@ export class MailboxStore {
           { ...this.#changes, rowLookup: this.#rowLookup },
           eventType,
           fileDeletions,
-          !this.#savedIdempotency || !sameIdempotencyMark(this.#savedIdempotency, idempotency),
         );
     if (!wrote || !ownsTransaction) return;
-    this.#savedIdempotency = idempotency;
     this.#clearChanges();
   }
 

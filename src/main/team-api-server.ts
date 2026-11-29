@@ -1286,11 +1286,9 @@ export class TeamApiServer {
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.invitationPreview) {
         const body = await readJson(request);
-        this.#assertRateLimit(request, "__invitation_preview__");
         const preview = this.#options.store.previewInvite(
           stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
         );
-        this.#clearRateLimit(request, "__invitation_preview__");
         return this.#json(response, 200, preview);
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.server) {
@@ -1310,7 +1308,6 @@ export class TeamApiServer {
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.account) {
         const body = await readJson(request);
         const user = await this.#redeemCentralAccountTicket(
-          request,
           stringField(body, "accountTicket", false, INPUT_LIMITS.identifier),
         );
         if (!user) return this.#json(response, 401, { error: sourceText("error.team.signInRequired") });
@@ -1337,7 +1334,6 @@ export class TeamApiServer {
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.auth.account) {
         const body = await readJson(request);
         const user = await this.#redeemCentralAccountTicket(
-          request,
           stringField(body, "accountTicket", false, INPUT_LIMITS.identifier),
         );
         if (!user) return this.#json(response, 401, { error: sourceText("error.team.signInRequired") });
@@ -1767,14 +1763,10 @@ export class TeamApiServer {
     return routeEvents(context, { events: this.#options.events });
   }
 
-  async #redeemCentralAccountTicket(request: IncomingMessage, accountTicket: string) {
-    this.#assertRateLimit(request, "__account_ticket__");
+  async #redeemCentralAccountTicket(accountTicket: string) {
     const identity = this.#options.store.getIdentity();
     if (!identity || !this.#options.redeemCentralTicket) return null;
-    const user = await runCauseEffect(this.#options.redeemCentralTicket(accountTicket, identity.serverId));
-    if (!user) return null;
-    this.#clearRateLimit(request, "__account_ticket__");
-    return user;
+    return runCauseEffect(this.#options.redeemCentralTicket(accountTicket, identity.serverId));
   }
 
   #rateLimitKey(request: IncomingMessage, subject: string): string {

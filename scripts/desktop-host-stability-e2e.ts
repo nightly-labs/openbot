@@ -166,7 +166,6 @@ try {
   await Effect.runPromise(mailbox.initialize());
   await Effect.runPromise(store.initialize());
   await Effect.runPromise(store.configure("Test Host", "alice", "correct-password-123"));
-  const invite = await Effect.runPromise(store.createInvite("member"));
   const agents = new AgentService({ store: agentStore, mailbox, browser: agentBrowser, sidebarLayout: sidebar });
   const api = new TeamApiServer({
     appVersion: "1.0.0",
@@ -214,9 +213,9 @@ try {
       429,
     );
     for (let i = 0; i < 5; i += 1) {
-      assert.equal((await post(TEAM_API_ROUTES.join.invitationPreview, { inviteToken: `bad-${i}` })).status, 400);
+      assert.equal((await post(TEAM_API_ROUTES.auth.login, { username: "dana", password: "wrong" })).status, 400);
     }
-    assert.equal((await post(TEAM_API_ROUTES.join.invitationPreview, { inviteToken: invite.token })).status, 429);
+    assert.equal((await post(TEAM_API_ROUTES.auth.login, { username: "dana", password: "wrong" })).status, 429);
     for (let i = 0; i < 5; i += 1) {
       assert.equal((await post(TEAM_API_ROUTES.auth.login, { username: "bob", password: "wrong" })).status, 400);
     }
