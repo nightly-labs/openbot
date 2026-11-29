@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import { readFile, rm, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
+  CLIENT_METHODS,
   type ClientSideConnection,
   type ContentBlock,
   type CreateElicitationRequest,
@@ -13,6 +14,7 @@ import {
   type LoadSessionResponse,
   type McpServer,
   type PermissionOption,
+  PROTOCOL_METHODS,
   type PromptResponse,
   RequestError,
   type RequestPermissionRequest,
@@ -611,6 +613,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   readonly #privatePromptLock = Semaphore.makeUnsafe(1);
   readonly #serverRequests = new PendingServerRequests((request) => this.emit("request", request));
   readonly #openQuestionToolCalls = new Map<string, AbortController>();
+  readonly #openPermissionToolCalls = new Map<string, AbortController>();
+  readonly #permissionRequestCalls = new Map<string | number, string>();
   #initialized: Deferred.Deferred<void, ProviderClientOperationError> | null = null;
   #scope = Scope.makeUnsafe();
   #initialization: InitializeResponse | null = null;
@@ -671,7 +675,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       privateTemp: this.options.privateTemp,
       label: () => this.#label,
       redact: (text) => this.#redact(text),
-      peek: this.options.flavor.replyEvent ? (message) => this.#peekMessage(message) : undefined,
+      peek: (message) => this.#peekMessage(message),
       diagnostic: (message, origin) => {
         const failedSession = this.options.flavor.sdkHarness?.failedSession(message);
         const failedTurn = failedSession ? this.#threads.get(failedSession)?.activeTurn : undefined;
@@ -680,7 +684,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       },
       exit,
       client: () => ({
-        requestPermission: (params) => runCauseEffect(this.#requestPermission(params)),
+        requestPermission: (params) =>
+          runCauseEffect(
+            this.#requestPermission(params).pipe(
+              Effect.ensuring(Effect.sync(() => this.#forgetPermissionRequest(params))),
+            ),
+          ),
         sessionUpdate: (params) => this.#sessionUpdate(params),
         createElicitation: (params) => runCauseEffect(this.#createElicitation(params)),
         extMethod: (method, params) => runCauseEffect(this.#requestUserInput(method, params)),
@@ -3545,10 +3554,37 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #peekMessage(message: unknown): void {
     if (!isRecord(message) || typeof message.method !== "string" || !isRecord(message.params)) return;
+    if (message.method === CLIENT_METHODS.session_request_permission)
+      this.#notePermissionRequest(message.id, message.params);
+    if (message.method === PROTOCOL_METHODS.cancel_request) this.#permissionRequestCancelled(message.params.requestId);
     const event = this.#flavor.replyEvent?.(message.method, message.params);
     const turn = event ? this.#threads.get(event.sessionId)?.activeTurn : undefined;
     if (!event || !turn || turn.completing || turn.stopped) return;
     turn.eventReplies.push({ reply: event.reply, failure: event.failure });
+  }
+
+  #notePermissionRequest(id: unknown, params: DynamicRecord): void {
+    const sessionId = getString(params, "sessionId");
+    const toolCallId = getString(getRecord(params, "toolCall"), "toolCallId");
+    if ((typeof id === "string" || typeof id === "number") && sessionId && toolCallId)
+      this.#permissionRequestCalls.set(id, toolCallKey(sessionId, toolCallId));
+  }
+
+  #permissionRequestCancelled(requestId: unknown): void {
+    if (typeof requestId !== "string" && typeof requestId !== "number") return;
+    const call = this.#permissionRequestCalls.get(requestId);
+    if (call === undefined) return;
+    this.#permissionRequestCalls.delete(requestId);
+    this.#openPermissionToolCalls.get(call)?.abort(PROVIDER_STOPPED_WAITING);
+  }
+
+  #forgetPermissionRequest(params: RequestPermissionRequest): void {
+    const call = toolCallKey(params.sessionId, params.toolCall.toolCallId);
+    for (const [requestId, requestCall] of this.#permissionRequestCalls) {
+      if (requestCall !== call) continue;
+      this.#permissionRequestCalls.delete(requestId);
+      return;
+    }
   }
 
   #releaseBeforeWakeEcho(thread: AcpThread, turn: AcpTurn): void {
@@ -3769,10 +3805,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         },
       });
       if (reported === "completed" || reported === "failed") {
-        if (!turn.stopped)
-          this.#openQuestionToolCalls
-            .get(questionToolCallKey(thread.id, update.toolCallId))
-            ?.abort(PROVIDER_STOPPED_WAITING);
+        if (!turn.stopped) {
+          const call = toolCallKey(thread.id, update.toolCallId);
+          this.#openQuestionToolCalls.get(call)?.abort(PROVIDER_STOPPED_WAITING);
+          this.#openPermissionToolCalls.get(call)?.abort(PROVIDER_STOPPED_WAITING);
+        }
         turn.messages.push(shown);
         turn.toolItems.delete(update.toolCallId);
         turn.toolLocations.delete(update.toolCallId);
@@ -4732,6 +4769,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
     const requestedPermissions = kind === "permissions" ? { [params.toolCall.kind ?? "file-system"]: true } : null;
     const filePaths = kind === "file-change" ? permissionFilePaths(toolCall, thread?.cwd) : [];
+    const permissionCall = toolCallKey(params.sessionId, toolCallId);
+    const stoppedWaiting = new AbortController();
+    this.#openPermissionToolCalls.set(permissionCall, stoppedWaiting);
     const result = yield* this.#waitForUser(
       turn,
       this.#serverRequests.call(
@@ -4745,16 +4785,23 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           grantRoot: filePaths.length === 1 ? filePaths[0] : null,
           ...(this.options.confine && toolKind !== "move" ? { confinedWritePaths: filePaths } : {}),
         },
-        turn?.stop.signal,
+        turn ? AbortSignal.any([turn.stop.signal, stoppedWaiting.signal]) : stoppedWaiting.signal,
       ),
     ).pipe(
       toProviderClientOperationError,
       Effect.catchIf(
-        () => turn?.stopped === true,
+        () => turn?.stopped === true || stoppedWaiting.signal.aborted,
         () => Effect.succeed(null),
       ),
+      Effect.ensuring(
+        Effect.sync(() => {
+          if (this.#openPermissionToolCalls.get(permissionCall) === stoppedWaiting)
+            this.#openPermissionToolCalls.delete(permissionCall);
+        }),
+      ),
     );
-    if (turn?.stopped || turn?.completing) return { outcome: { outcome: "cancelled" } };
+    if (turn?.stopped || turn?.completing || (result === null && stoppedWaiting.signal.aborted))
+      return { outcome: { outcome: "cancelled" } };
     const accepted =
       isRecord(result) &&
       (result.decision === "accept" ||
@@ -4791,7 +4838,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         }))
       : null;
     const toolCallId = own ? getString(params, "toolCallId") : null;
-    const questionCall = sessionId && toolCallId ? questionToolCallKey(sessionId, toolCallId) : null;
+    const questionCall = sessionId && toolCallId ? toolCallKey(sessionId, toolCallId) : null;
     const stoppedWaiting = new AbortController();
     if (questionCall) this.#openQuestionToolCalls.set(questionCall, stoppedWaiting);
     const result = yield* this.#waitForUser(
@@ -5016,7 +5063,7 @@ function printableInput(value: unknown): string | null {
 
 type AcpToolCallUpdate = Extract<SessionUpdate, { sessionUpdate: "tool_call" | "tool_call_update" }>;
 
-function questionToolCallKey(sessionId: string, toolCallId: string): string {
+function toolCallKey(sessionId: string, toolCallId: string): string {
   return JSON.stringify([sessionId, toolCallId]);
 }
 
