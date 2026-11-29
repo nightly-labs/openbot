@@ -420,6 +420,13 @@ function decoded(path: string, reply: Reply, peer: Peer): DynamicRecord {
   return body;
 }
 
+function codecRefuses(path: string, reply: Reply, peer: Peer, message: string): void {
+  assert.equal(reply.status, 200, `${path} returned ${reply.status}: ${JSON.stringify(reply.body)}`);
+  const codec = teamSideRouteCodec(path);
+  assert.ok(codec, `${path} has no side-route codec.`);
+  assert.throws(() => codec.response(path, reply.status, reply.body, codecOptions(peer)), message);
+}
+
 function firstRow(list: unknown, label: string): DynamicRecord {
   assert.ok(Array.isArray(list) && isDynamicRecord(list[0]), `${label} has no row.`);
   return list[0];
@@ -535,7 +542,7 @@ try {
     const counts = await listCounts(token, "twenty", PROVIDER_MANY_ACCOUNTS_LIMIT);
     for (const path of LIST_ROUTES) {
       const reply = await call(path, { token, peer: "twenty", body: { provider: PROVIDER } });
-      assert.throws(() => decoded(path, reply, "released"), `${path}: the frozen codec read 20 accounts.`);
+      codecRefuses(path, reply, "released", `${path}: the frozen codec read 20 accounts.`);
     }
     return counts;
   });
@@ -564,7 +571,7 @@ try {
     const counts = await listCounts(token, "current", PROVIDER_MANY_ACCOUNTS_V2_LIMIT);
     for (const path of LIST_ROUTES) {
       const reply = await call(path, { token, body: { provider: PROVIDER } });
-      assert.throws(() => decoded(path, reply, "twenty"), `${path}: the 20-account codec read 100 accounts.`);
+      codecRefuses(path, reply, "twenty", `${path}: the 20-account codec read 100 accounts.`);
     }
     return counts;
   });
@@ -596,7 +603,7 @@ try {
     assert.equal(saved.status, 200, `Pool update returned ${saved.status}: ${JSON.stringify(saved.body)}`);
     const reply = await call(PROVIDER_ACCOUNT_POOL_ROUTES.list, { token });
     assert.equal(listedAccounts(PROVIDER_ACCOUNT_POOL_ROUTES.list, reply, "current"), PROVIDER_MANY_ACCOUNTS_V2_LIMIT);
-    assert.throws(() => decoded(PROVIDER_ACCOUNT_POOL_ROUTES.list, reply, "twenty"));
+    codecRefuses(PROVIDER_ACCOUNT_POOL_ROUTES.list, reply, "twenty", "The 20-account codec read 100 pool rows.");
     return { leftOut: leftOut.length };
   });
 
