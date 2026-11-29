@@ -543,6 +543,7 @@ export class ProviderRuntime implements ProviderPort {
             const temp = provider === "antigravity" ? antigravityTemp(this.#credentials) : undefined;
             return temp && { ...temp, provider: providerLabel(provider) };
           },
+          signInVariables: (provider) => this.#signInVariables(provider),
           authenticate: (provider, cli, accountEnvironment, longStart) =>
             this.#authenticateClient(provider, cli, {
               accountEnvironment,
@@ -873,6 +874,10 @@ export class ProviderRuntime implements ProviderPort {
       yield* this.#stopConfined(agentId, confined);
     }
   }, Effect.uninterruptible);
+
+  #signInVariables(provider: AgentProvider): Readonly<Record<string, string>> {
+    return provider === "antigravity" ? (this.#credentials.providerEnvironment?.("antigravity") ?? {}) : {};
+  }
 
   #providerInUse(provider: AgentProvider, apartFrom?: string): boolean {
     const busy =
@@ -1689,7 +1694,7 @@ export class ProviderRuntime implements ProviderPort {
             return startAcpAuthentication({
               executable: cli.executable,
               argv: signIn.argv,
-              env: { ...signIn.env },
+              env: { ...signIn.env, ...this.#signInVariables(provider) },
               methodId: signIn.methodId,
               timeoutMs: signIn.timeoutMs,
               ...(fresh
@@ -2126,13 +2131,14 @@ export class ProviderRuntime implements ProviderPort {
         .pipe(toProviderOperationFailed);
     }
     const { command, flow } = codeSignIn;
+    const variables = this.#signInVariables(provider);
     return yield* this.#cliLogin
       .startCode(
         provider,
         (cli) =>
           Effect.gen(function* () {
             const argv = typeof command.argv === "function" ? yield* command.argv(cli, "global") : command.argv;
-            const env = { ...cliPathEnvironment(cli), ...command.env(cli, "global") };
+            const env = { ...cliPathEnvironment(cli), ...command.env(cli, "global"), ...variables };
             return yield* startCliCodeLogin({
               flow,
               executable: cli.executable,
