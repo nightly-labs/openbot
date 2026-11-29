@@ -576,6 +576,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:hosted-update-idle-wait
 
+      - name: Run the hosted stuck setup restart E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:hosted-stuck-setup-restart
+
       - name: Run the hosted watchdog E2E test
         if: ${{ !cancelled() }}
         run: bun run test:hosted-watchdog
@@ -1039,6 +1043,7 @@ jobs:
             .openbot-build/agent-create-retry-e2e/
             .openbot-build/update-host-takeover-e2e/
             .openbot-build/hosted-update-idle-wait-e2e/
+            .openbot-build/hosted-stuck-setup-restart-e2e/
             .openbot-build/hosted-watchdog-e2e/
             .openbot-build/messaging-pause-resume-e2e/
             .openbot-build/messaging-discord-access-e2e/
