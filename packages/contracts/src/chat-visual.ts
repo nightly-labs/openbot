@@ -221,11 +221,11 @@ export function chatVisualFrameUrl(src: string, theme: ChatVisualTheme): string 
   return `${base}#${CHAT_VISUAL_THEME_FRAGMENT}${encodeURIComponent(JSON.stringify(theme))}`;
 }
 
-export function chatVisualThemeMessage(theme: ChatVisualTheme) {
+export function chatVisualThemeMessage(theme: ChatVisualTheme, appearance: ChatVisualAppearance) {
   return {
     jsonrpc: "2.0",
     method: CHAT_VISUAL_HOST_CONTEXT_CHANGED,
-    params: { theme: "dark", styles: { variables: theme } },
+    params: { theme: appearance, styles: { variables: theme } },
   } as const;
 }
 
@@ -344,7 +344,7 @@ function webUrl(value: string): string | null {
 }
 
 const BASE_STYLE = [
-  ":root{color-scheme:dark;--background:transparent;--foreground:CanvasText;--muted-foreground:GrayText;",
+  ":where(:root){color-scheme:light dark;--background:transparent;--foreground:CanvasText;--muted-foreground:GrayText;",
   "--border:rgba(127,127,127,.3);--card:rgba(127,127,127,.12);--radius:12px;",
   "--font-sans:system-ui,sans-serif;--font-mono:ui-monospace,monospace;scrollbar-width:none}",
   "::-webkit-scrollbar{display:none}",
@@ -496,7 +496,7 @@ function themeStyle({ theme = {}, appearance }: ChatVisualDocumentOptions): stri
     .filter(([name, value]) => /^--[\w-]+$/u.test(name) && !/[<>{};]/u.test(value))
     .map(([name, value]) => `${name}:${value};`);
   if (appearance) declarations.unshift(`color-scheme:${appearance};`);
-  return declarations.length ? `:root{${declarations.join("")}}` : "";
+  return declarations.length ? `:where(:root){${declarations.join("")}}` : "";
 }
 
 function preamble(options: ChatVisualDocumentOptions): string {

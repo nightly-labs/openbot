@@ -53,7 +53,12 @@ const config: KnipConfig = {
   ],
   workspaces: {
     ".": {
-      entry: ["scripts/**/*.ts", "tools/**/*.ts", "src/renderer/stories/prototype-support.tsx"],
+      entry: [
+        "scripts/**/*.ts",
+        "scripts/html-preview-color-scheme/renderer.tsx",
+        "tools/**/*.ts",
+        "src/renderer/stories/prototype-support.tsx",
+      ],
       project: ["src/**/*.{ts,tsx,css}", "scripts/**/*.ts", "tools/**/*.ts"],
       ignoreDependencies: [
         "@speed-highlight/core",

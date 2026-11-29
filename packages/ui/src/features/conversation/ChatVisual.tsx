@@ -19,7 +19,7 @@ import type { AttachmentSummary } from "@openbot/contracts/ipc";
 import { Button, Maximize2, PanelRight, Wallpaper } from "@openbot/ui";
 import { Portal } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
-import { documentColorScheme } from "../../document-color-scheme";
+import { type DocumentColorScheme, documentColorScheme } from "../../document-color-scheme";
 import { useText } from "../../text";
 import { CloseIcon } from "./ConversationIcons";
 import { ImageLightbox, type ImageLightboxOpening } from "./ImageLightbox";
@@ -127,10 +127,14 @@ function VisualFrame(props: ChatVisualProps) {
     const current = theme();
     if (!current || props.html === undefined) return undefined;
     return staticPage()
-      ? chatVisualStaticDocument(props.html, { theme: current })
+      ? chatVisualStaticDocument(props.html, { theme: current, appearance: untrack(documentColorScheme) })
       : chatVisualDocument(props.html, { theme: current });
   };
   const filled = () => props.fill === true || fullscreen();
+  const postTheme = (scheme: DocumentColorScheme) => {
+    if (frame && untrack(theme))
+      frame.contentWindow?.postMessage(chatVisualThemeMessage(visualTheme(frame), scheme), "*");
+  };
   const pageFrame = (isStatic: boolean) => (
     <iframe
       ref={(element) => (frame = element)}
@@ -142,9 +146,7 @@ function VisualFrame(props: ChatVisualProps) {
       src={url()}
       srcdoc={pageDocument()}
       style={filled() ? undefined : `height: ${chatVisualFrameHeight(reported(), props.height)}px`}
-      onLoad={() => {
-        if (frame && untrack(theme)) frame.contentWindow?.postMessage(chatVisualThemeMessage(visualTheme(frame)), "*");
-      }}
+      onLoad={() => postTheme(documentColorScheme())}
     />
   );
 
@@ -286,7 +288,11 @@ function VisualFrame(props: ChatVisualProps) {
   createEffect(documentColorScheme, (scheme) => {
     if (scheme === shownScheme) return;
     shownScheme = scheme;
-    if (frame && untrack(theme)) frame.contentWindow?.postMessage(chatVisualThemeMessage(visualTheme(frame)), "*");
+    if (untrack(staticPage)) {
+      if (frame) setTheme(visualTheme(frame));
+    } else {
+      postTheme(scheme);
+    }
   });
 
   return (
