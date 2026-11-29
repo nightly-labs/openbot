@@ -245,6 +245,7 @@ interface AcpTurn {
   thought: string;
   thoughtStarted: boolean;
   receivedOutput: boolean;
+  promptConfirmed: boolean;
   reasoned: boolean;
   showedPlanOrCompaction: boolean;
   interruptedAnswer: string | null;
@@ -2038,7 +2039,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             if (this.#flavor.mcpServersLoadWithSession && !mcp.reached())
               throw new Error(sourceText("error.provider.acpMcpNotLoaded", { provider: this.#label }));
             mcp.setThreadId(id);
-            const kept = resume && this.#flavor.reopenKeepsPrompts ? this.#threads.released(id) : undefined;
+            const kept =
+              resume && this.#flavor.reopenKeepsPrompts
+                ? ((this.#flavor.keepsFailedPrompts ? this.#threads.get(id) : undefined) ?? this.#threads.released(id))
+                : undefined;
             const thread: AcpThread = {
               id,
               cwd,
@@ -2666,6 +2670,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       thought: "",
       thoughtStarted: false,
       receivedOutput: false,
+      promptConfirmed: false,
       reasoned: false,
       showedPlanOrCompaction: false,
       interruptedAnswer: null,
@@ -3444,6 +3449,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (!thread) return;
     const update = notification.update;
     const active = thread.activeTurn;
+    if (active && this.#confirmsPrompt(update)) active.promptConfirmed = true;
     if (active && !this.#flavor.modelRetryUpdate?.(update)) {
       active.lastActivityAt = Date.now();
       active.modelRetries = 0;
@@ -4396,6 +4402,20 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     for (const turnId of turnIds) if (!this.#subagents.turns.has(turnId)) this.#subagentThreads.delete(turnId);
   }
 
+  #confirmsPrompt(update: SessionUpdate): boolean {
+    if (update.sessionUpdate === "user_message_chunk") return true;
+    if (update.sessionUpdate === "config_option_update") return false;
+    if (!SESSION_STATE_UPDATES.has(update.sessionUpdate)) return true;
+    return this.#flavor.retryUpdate?.(update) != null || this.#flavor.modelRetryUpdate?.(update) === true;
+  }
+
+  #promptMayBeLost(thread: AcpThread, turn: AcpTurn, status: string, error: unknown): boolean {
+    if (status === "completed") return false;
+    if (!this.#flavor.keepsFailedPrompts) return status === "failed";
+    if (turn.sessionLost || isSessionNotFound(error, thread.id, this.#flavor)) return true;
+    return !turn.promptConfirmed && (status === "failed" || thread.needsResume);
+  }
+
   readonly #completeTurn = Effect.fn("AcpAgentClient.completeTurn")(function* (
     this: AcpAgentClient,
     thread: AcpThread,
@@ -4408,7 +4428,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.completing = true;
     endAnswerWait(turn);
     if (this.#flavor.childSessionUpdates) yield* Effect.promise(() => new Promise<void>((next) => setImmediate(next)));
-    if (status === "failed") {
+    if (this.#promptMayBeLost(thread, turn, status, error)) {
       thread.instructionsSent = null;
       this.#turnContext.resend(thread.id);
     }

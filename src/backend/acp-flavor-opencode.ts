@@ -307,6 +307,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   unsentBackgroundTurns: true,
   contextCompaction: "handoff",
   reopenKeepsPrompts: true,
+  keepsFailedPrompts: true,
   modelRetryUpdate: isOpenCodeTimeoutRetry,
   retryUpdate: openCodeRetryUpdate,
   messagePerId: true,
