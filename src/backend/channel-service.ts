@@ -3162,18 +3162,26 @@ export class ChannelService {
     const assignments = yield* channelSync(() => this.store.assignments(channelId));
     if (assignments.some((item) => item.agentId === agentId && item.turnId === turnId && activeAssignment(item)))
       return null;
-    const { assignment, task } = yield* this.#resultTask(channelId, agentId, turnId);
-    const posted = (yield* channelSync(() => this.store.message(channelId, channelResultId(assignment)))) !== null;
+    const assignment = assignments.filter((item) => item.agentId === agentId && item.turnId !== null).at(-1);
+    if (assignment?.state !== "completed" || (yield* channelSync(() => this.store.get(channelId))).archived)
+      return null;
+    const tasks = yield* channelSync(() => this.store.tasks(channelId));
+    const task = tasks.find((item) => item.id === assignment.taskId);
+    if (!task || task.revision !== assignment.taskRevision || task.state !== "completed") return null;
+    const result = yield* channelSync(() => this.store.message(channelId, channelResultId(assignment)));
+    if (tool === "channel_result" && (!result || result.message.turnId === turnId)) return null;
     logger.warn("A channel tool was refused in a turn after the task completed.", { channelId, agentId, tool });
-    const complete = "Your channel task is complete, so this turn can only post its result.";
-    return {
-      accepted: false,
-      reason: posted
-        ? `${complete} Your result is in the shared chat. End your turn now with no more text. Do not mention this refusal.`
-        : task.parentTaskId === null
-          ? `${complete} Post your new findings once with channel_result, and in it ask the person to send a new request for the next step, such as a review. Then end your turn. Do not mention this refusal.`
-          : `${complete} Post your new findings once with channel_result: the task that asked for them reads them and decides the next step. Then end your turn. Do not mention this refusal.`,
-    };
+    const askPerson =
+      lateResultParent(tasks, task) === undefined
+        ? ", and in it ask the person to send a new request for the next step, such as a review"
+        : "";
+    const reason =
+      result?.message.turnId === turnId
+        ? "Your channel task is complete, and your result is in the shared chat. End your turn now with no more text."
+        : result
+          ? `Your channel task is complete, and its result is already in the shared chat. Write your new findings as a short message${askPerson}. Then end your turn.`
+          : `Your channel task is complete, so this turn can only post its result. Post your new findings once with channel_result${askPerson || ": the task that asked for them reads them and decides the next step"}. Then end your turn.`;
+    return { accepted: false, reason: `${reason} Do not mention this refusal.` };
   });
 
   #requester(channelId: string, task: ChannelTask, tasks: readonly ChannelTask[]) {
@@ -3234,12 +3242,12 @@ export class ChannelService {
     tool: string,
     args: unknown,
   ): Effect.fn.Return<unknown, ChannelOperationError> {
-    if (tool !== "channel_result" && this.#providerTurns.has(turnId)) {
+    if (tool !== "channel_history" && this.#providerTurns.has(turnId)) {
       const refusal = yield* this.#lateTurnRefusal(channelId, agentId, turnId, tool);
       if (refusal) return refusal;
     }
     const { channel, assignment, tasks, task } =
-      tool === "channel_result"
+      tool === "channel_result" || tool === "channel_history"
         ? yield* this.#resultTask(channelId, agentId, turnId)
         : yield* this.#runningTask(channelId, agentId, turnId);
     if (!isDynamicRecord(args)) return yield* channelFailure(new Error("Provide channel tool arguments."));
@@ -3349,7 +3357,7 @@ export class ChannelService {
       const parentAssignment =
         parent?.state === "running"
           ? (yield* channelSync(() => this.store.assignments(channelId))).find(
-              (item) => item.taskId === parent.id && item.state === "running",
+              (item) => item.taskId === parent.id && activeAssignment(item),
             )
           : undefined;
       yield* channelSync(() =>
