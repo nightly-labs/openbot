@@ -26,7 +26,7 @@ import type { TeamApiAgents } from "./team-api/dependencies";
 import type { markerExclusionsForCapabilities } from "./team-api/request-helpers";
 
 const EVENT_DELAY_MS = 1_000;
-const SAME_MODE_INTERVAL_MS = 5_000;
+const CHANGE_INTERVAL_MS = 30_000;
 const STALE_AFTER_MS = 15 * 60 * 1000;
 const KEEPALIVE_MS = 10 * 60 * 1000;
 const RETRY_MS = 15_000;
@@ -67,7 +67,7 @@ interface Registration {
   alert: LiveActivityRelayPush["alert"];
   connected: boolean;
   timer: { handle: ReturnType<typeof setTimeout>; at: number } | null;
-  sent: { key: string; mode: string | null; item: string | null; workers: string[] | null; at: number } | null;
+  sent: { key: string; item: string | null; workers: string[] | null; at: number } | null;
   timestamp: number;
   sending: boolean;
   failures: number;
@@ -213,7 +213,6 @@ export class LiveActivityPushService {
     }
     const view = this.#view(registration);
     const props = view.props;
-    const mode = props?.mode ?? null;
     const item = props ? view.item : null;
     const workers = props ? view.workers : null;
     const key = JSON.stringify(props);
@@ -228,8 +227,9 @@ export class LiveActivityPushService {
     const repeats = !sent && registration.value.away && registration.connected;
     const urgent =
       alert !== null || (item !== null && !repeats && item !== sent?.item) || finished || (!props && !sent);
-    if (!urgent && sent && sent.mode === mode && now - sent.at < SAME_MODE_INTERVAL_MS) {
-      this.#schedule(registration, sent.at + SAME_MODE_INTERVAL_MS - now);
+    const sameItem = sent !== null && props !== null && item === sent.item;
+    if (!urgent && sameItem && now - sent.at < CHANGE_INTERVAL_MS) {
+      this.#schedule(registration, sent.at + CHANGE_INTERVAL_MS - now);
       return;
     }
     const timestamp = Math.max(registration.timestamp + 1, Math.ceil(now / 1000));
@@ -245,7 +245,7 @@ export class LiveActivityPushService {
       alert,
     };
     registration.sending = true;
-    registration.sent = { key, mode, item, workers, at: now };
+    registration.sent = { key, item, workers, at: now };
     yield* this.#options.send(push).pipe(
       Effect.tap((result) =>
         Effect.sync(() => {
