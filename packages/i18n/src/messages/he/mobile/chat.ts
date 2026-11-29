@@ -247,6 +247,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice נעצר",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "אפשרו ל-OpenBot להשתמש במיקרופון בהגדרות. אחר כך בטלו את ההשתקה כדי לנסות שוב.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "קול GPT חי לא זמין בשרת הזה",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT לא הורד במחשב שמריץ את השרת הזה, לכן קול GPT חי לא יכול להתחיל. הצ׳אט הזה משתמש בקול של הטלפון הזה.",
   "mobile.chat.composer.addAttachment": "הוספת קובץ מצורף",
   "mobile.chat.composer.ask": "שאלה ל-{name}",
   "mobile.chat.composer.stopFailed": "לא ניתן לעצור את הסוכן. ייתכן שכבר סיים.",

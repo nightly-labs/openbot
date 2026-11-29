@@ -233,6 +233,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptFailedTitle": "无法启动 GPT Live Voice",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice 已停止",
   "mobile.chat.liveVoice.gptMicrophoneOff": "请在“设置”中允许 OpenBot 使用麦克风，然后取消静音以重试。",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "此服务器上没有 GPT 实时语音",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "运行此服务器的电脑上没有下载 ChatGPT，因此无法开始 GPT 实时语音。此聊天会使用这部手机的语音。",
   "mobile.chat.composer.addAttachment": "添加附件",
   "mobile.chat.composer.ask": "问 {name}",
   "mobile.chat.composer.stopFailed": "无法停止该助手，它可能已经完成了。",

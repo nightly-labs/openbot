@@ -247,6 +247,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice が停止しました",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "設定で OpenBot にマイクの使用を許可してから、ミュートを解除して再試行してください。",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "このサーバーでは GPT ライブ音声を使えません",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "このサーバーを実行するコンピューターに ChatGPT がダウンロードされていないため、GPT ライブ音声を開始できません。このチャットではこの電話の音声を使います。",
   "mobile.chat.composer.addAttachment": "添付ファイルを追加",
   "mobile.chat.composer.ask": "{name} に質問",
   "mobile.chat.composer.stopFailed": "エージェントを停止できませんでした。すでに終了している可能性があります。",

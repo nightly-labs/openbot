@@ -305,6 +305,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice остановлен",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "Разрешите OpenBot использовать микрофон в Настройках. Затем включите микрофон, чтобы повторить.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "Живой голос GPT недоступен на этом сервере",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT не загружен на компьютер, на котором работает этот сервер, поэтому живой голос GPT не может запуститься. Этот чат использует голос этого телефона.",
   "mobile.chat.composer.addAttachment": "Добавить вложение",
   "mobile.chat.composer.ask": "Спросить: {name}",
   "mobile.chat.composer.stopFailed": "Не удалось остановить агента. Возможно, он уже закончил.",

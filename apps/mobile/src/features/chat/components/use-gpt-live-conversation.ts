@@ -5,7 +5,9 @@ import {
   type LiveVoiceSessionResponse,
   type LiveVoiceStartRequest,
 } from "@openbot/contracts/team-protocol/live-voice-v1";
+import { matchingSourceKeys } from "@openbot/i18n/source";
 import { useEffect, useRef, useState } from "react";
+import { Alert } from "react-native";
 import { type SharedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import type { MediaStream, MediaStreamTrack, RTCPeerConnection } from "react-native-webrtc";
 import { scheduleOnRN } from "react-native-worklets";
@@ -34,6 +36,7 @@ interface GptLiveConversationInput {
   startSession: (input: LiveVoiceStartRequest) => Promise<LiveVoiceSessionResponse>;
   stopSession: (sessionId: string) => Promise<void>;
   serverId: string;
+  onPhoneVoice: () => void;
 }
 
 interface GptLiveState {
@@ -62,7 +65,10 @@ export function useGptLiveConversation(input: GptLiveConversationInput): LiveCon
   inputRef.current = input;
   const presence = useSharedValue(0);
   const level = useSharedValue(0);
-  const [controller] = useState(() => createController({ input: () => inputRef.current, setState, presence, level }));
+  const [codexMissingServer, setCodexMissingServer] = useState<string | null>(null);
+  const [controller] = useState(() =>
+    createController({ input: () => inputRef.current, setState, presence, level, codexMissing: setCodexMissingServer }),
+  );
 
   useEffect(() => subscribeLiveVoiceEvents(controller.hostEvent), [controller]);
 
@@ -85,7 +91,7 @@ export function useGptLiveConversation(input: GptLiveConversationInput): LiveCon
     error: state.error,
     exit: state.exit,
     speakerId: null,
-    available: input.active && liveVoiceWebRtc !== null,
+    available: input.active && liveVoiceWebRtc !== null && codexMissingServer !== input.serverId,
     micOpen: state.connected && state.phase === "listening",
     level,
     presence,
@@ -101,11 +107,13 @@ function createController({
   setState,
   presence,
   level,
+  codexMissing,
 }: {
   input: () => GptLiveConversationInput;
   setState: (change: (current: GptLiveState) => GptLiveState) => void;
   presence: SharedValue<number>;
   level: SharedValue<number>;
+  codexMissing: (serverId: string) => void;
 }) {
   let open = false;
   let exiting = false;
@@ -205,6 +213,22 @@ function createController({
     if (detail === caption) return;
     void haptics.notification("error");
     showFailureAlert(error, "voice", title, detail);
+  }
+
+  function switchToPhoneVoice(): void {
+    release();
+    open = false;
+    exiting = false;
+    presence.set(0);
+    setState(() => CLOSED);
+    codexMissing(input().serverId);
+    const text = currentText();
+    Alert.alert(
+      text.t("mobile.chat.liveVoice.gptCodexMissingTitle"),
+      text.t("mobile.chat.liveVoice.gptCodexMissing"),
+      [{ text: text.t("common.continue"), onPress: () => input().onPhoneVoice() }],
+      { cancelable: false },
+    );
   }
 
   function failEnded(error: string | null): void {
@@ -361,6 +385,10 @@ function createController({
         result: "failed",
         failure_code: "connection_failed",
       });
+      if (isCodexMissing(error)) {
+        switchToPhoneVoice();
+        return;
+      }
       const text = currentText();
       const caption = text.t("mobile.chat.liveVoice.gptFailed");
       failWithAlert(text.t("mobile.chat.liveVoice.gptFailedTitle"), caption, text.errorMessage(error, caption), error);
@@ -462,4 +490,8 @@ function createController({
       open = false;
     },
   };
+}
+
+function isCodexMissing(error: unknown): boolean {
+  return error instanceof Error && matchingSourceKeys(error.message).includes("error.provider.codexMissing");
 }

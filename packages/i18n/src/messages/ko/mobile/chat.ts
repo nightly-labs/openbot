@@ -243,6 +243,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice가 중지되었습니다",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "설정에서 OpenBot이 마이크를 사용하도록 허용하세요. 그런 다음 음소거를 해제하여 다시 시도하세요.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "이 서버에는 GPT 라이브 음성이 없습니다",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "이 서버를 실행하는 컴퓨터에 ChatGPT가 다운로드되어 있지 않아 GPT 라이브 음성을 시작할 수 없습니다. 이 채팅은 이 휴대폰의 음성을 사용합니다.",
   "mobile.chat.composer.addAttachment": "첨부 파일 추가",
   "mobile.chat.composer.ask": "{name}에게 물어보기",
   "mobile.chat.composer.stopFailed": "에이전트를 중지할 수 없어요. 이미 끝났을 수 있어요.",

@@ -209,6 +209,9 @@ export const messages = {
   "mobile.chat.voice.listening": "Luisteren…",
   "mobile.chat.liveVoice.gptFailedTitle": "GPT Live Voice kon niet starten",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice is gestopt",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "GPT Live Voice is niet beschikbaar op deze server",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT is niet gedownload op de computer van deze server, dus GPT Live Voice kan niet starten. Deze chat gebruikt de stem van deze telefoon.",
   "mobile.chat.composer.addAttachment": "Voeg bijlage toe",
   "mobile.chat.composer.ask": "Vraag {name}",
   "mobile.chat.composer.stopFailed": "Kan de agent niet stoppen. Misschien is die al klaar.",

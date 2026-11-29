@@ -321,6 +321,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "توقّف GPT Live Voice",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "اسمح لـ OpenBot باستخدام الميكروفون في الإعدادات. ثم ألغِ الكتم للمحاولة مرة أخرى.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "صوت GPT المباشر غير متاح على هذا الخادم",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT غير مُنزَّل على الكمبيوتر الذي يشغّل هذا الخادم، لذا لا يمكن بدء صوت GPT المباشر. تستخدم هذه المحادثة صوت هذا الهاتف.",
   "mobile.chat.composer.addAttachment": "إضافة مرفق",
   "mobile.chat.composer.ask": "اسأل {name}",
   "mobile.chat.composer.stopFailed": "تعذّر إيقاف الوكيل. ربما انتهى بالفعل.",
