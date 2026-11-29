@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Aggiorna anche ogni server a cui ti sei unito a questa versione. Il limite più alto di account, le modifiche all’accesso MCP e molte delle correzioni qui sotto funzionano su un server solo se il server ha questa versione."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "L’estensione Chrome ha un interruttore «Condividi le schede del browser» nelle sue impostazioni. La condivisione delle schede resta attiva finché non disattivi l’interruttore."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Un provider può ora tenere fino a 100 account. Prima il limite era 20.",
+          "Le connessioni ai server restano aperte mentre un server Signal di OpenBot si riavvia o si ferma per manutenzione.",
+          "Su un server a cui ti sei unito, un server MCP aggiunto da un membro viene eseguito solo negli agenti che questo membro può gestire. I membri non vedono più i valori segreti dei server MCP che non possono gestire."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agente Codex ora risponde a un messaggio che invii mentre lavora. Prima, il messaggio poteva non ricevere risposta.",
+          "Un agente può fare clic, digitare e scorrere in una scheda Chrome condivisa che non è in primo piano. Prima, ogni azione si fermava dopo 20 secondi.",
+          "Quando cambi server, il workspace dell’altro server appare appena è pronto.",
+          "Menu, popover e suggerimenti tornano opachi su un computer che disegna con la CPU, come una macchina virtuale.",
+          "In una chat lunga, ogni risposta appare sotto il messaggio a cui risponde."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.0",
     "date": "2026-11-27",
     "notices": [

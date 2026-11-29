@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Zaktualizuj także do tej wersji każdy dołączony serwer. Wyższy limit kont, zmiany w dostępie do MCP i wiele poprawek poniżej działają na serwerze tylko wtedy, gdy serwer ma tę wersję."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Rozszerzenie Chrome ma przełącznik „Udostępniaj karty przeglądarki” w swoich ustawieniach. Udostępnianie kart pozostaje włączone, dopóki nie wyłączysz przełącznika."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Dostawca może teraz mieć do 100 kont. Wcześniej limit wynosił 20.",
+          "Twoje połączenia z serwerami pozostają otwarte, gdy serwer Signal OpenBot uruchamia się ponownie albo zatrzymuje na konserwację.",
+          "Na dołączonym serwerze serwer MCP, który dodaje członek, działa tylko w agentach, którymi ten członek może zarządzać. Członkowie nie widzą już wartości sekretnych serwerów MCP, którymi nie mogą zarządzać."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Agent Codex odpowiada teraz na wiadomość, którą wyślesz, gdy pracuje. Wcześniej wiadomość mogła nie dostać odpowiedzi.",
+          "Agent może klikać, pisać i przewijać we współdzielonej karcie Chrome, która nie jest na wierzchu. Wcześniej każda akcja zatrzymywała się po 20 sekundach.",
+          "Gdy przełączasz serwery, obszar roboczy drugiego serwera pokazuje się, gdy tylko jest gotowy.",
+          "Menu, wyskakujące okna i podpowiedzi znów są nieprzezroczyste na komputerze, który rysuje na procesorze, na przykład w maszynie wirtualnej.",
+          "W długim czacie każda odpowiedź pokazuje się pod wiadomością, na którą odpowiada."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.0",
     "date": "2026-11-27",
     "notices": [
