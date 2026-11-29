@@ -725,7 +725,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #lostWork = new Map<string, { runtime: ThreadRuntime; work: LostBackgroundWork }>();
   #running = false;
   #scope = Scope.makeUnsafe();
-  #weeklyWindows = new Map<string, ClaudeUsageWindow>();
 
   constructor(
     cli: ClaudeCliInfo,
@@ -1354,8 +1353,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       );
       if (isDynamicRecord(usage) && usage.rate_limits_available === true && !isDynamicRecord(usage.rate_limits))
         return yield* providerFailure(new Error("Claude could not read the plan usage."));
-      if (isDynamicRecord(usage) && isDynamicRecord(usage.rate_limits))
-        this.#weeklyWindows = claudeWeeklyWindows(usage.rate_limits);
       return yield* providerSync(() => claudeRateLimits(usage, model));
     }).pipe(
       Effect.ensuring(
@@ -2278,7 +2275,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (turn && info.status === "rejected") {
         turn.usageLimit = { resetsAt: claudeResetSeconds(info.resetsAt), text: turn.usageLimit?.text ?? null };
       }
-      const windows = claudePushedWindows(info, this.#weeklyWindows);
+      const windows = claudePushedWindows(info);
       if (windows)
         this.emit("notification", {
           method: "account/rateLimits/updated",
@@ -3532,8 +3529,6 @@ function claudeRateLimits(value: unknown, model: string | null): AccountRateLimi
 
 const CLAUDE_WEEK_MINS = 10_080;
 
-const CLAUDE_WEEKLY_KEYS = ["seven_day", "seven_day_opus", "seven_day_sonnet"] as const;
-
 function claudeWeeklyKeys(model: string | null): string[] {
   const name = model?.toLowerCase() ?? "";
   const familyKey = name.includes("opus") ? "seven_day_opus" : name.includes("sonnet") ? "seven_day_sonnet" : null;
@@ -3541,15 +3536,6 @@ function claudeWeeklyKeys(model: string | null): string[] {
 }
 
 type ClaudeUsageWindow = AccountRateLimitWindowResult & { usedPercent: number; resetsAt: number | null };
-
-function claudeWeeklyWindows(rateLimits: DynamicRecord): Map<string, ClaudeUsageWindow> {
-  const windows = new Map<string, ClaudeUsageWindow>();
-  for (const key of CLAUDE_WEEKLY_KEYS) {
-    const window = claudeUsageWindow(rateLimits[key], CLAUDE_WEEK_MINS);
-    if (window) windows.set(key, window);
-  }
-  return windows;
-}
 
 function claudeBlockingWindow(candidates: readonly (ClaudeUsageWindow | null | undefined)[]): ClaudeUsageWindow | null {
   const now = Date.now() / 1_000;
@@ -3562,7 +3548,6 @@ function claudeBlockingWindow(candidates: readonly (ClaudeUsageWindow | null | u
 
 function claudePushedWindows(
   info: DynamicRecord,
-  weeklyWindows: Map<string, ClaudeUsageWindow>,
 ): { primary?: AccountRateLimitWindowResult; secondary?: AccountRateLimitWindowResult } | null {
   const windows = isDynamicRecord(info.unifiedWindows)
     ? info.unifiedWindows
@@ -3570,15 +3555,7 @@ function claudePushedWindows(
       ? { [info.rateLimitType]: info }
       : {};
   const primary = claudePushedWindow(windows.five_hour, 300);
-  const shownKeys = claudeWeeklyKeys(defaultProviderModel("claude"));
-  let weeklyChanged = false;
-  for (const key of CLAUDE_WEEKLY_KEYS) {
-    const window = claudePushedWindow(windows[key], CLAUDE_WEEK_MINS);
-    if (!window) continue;
-    weeklyWindows.set(key, window);
-    weeklyChanged ||= shownKeys.includes(key);
-  }
-  const secondary = weeklyChanged ? claudeBlockingWindow(shownKeys.map((key) => weeklyWindows.get(key))) : null;
+  const secondary = claudePushedWindow(windows.seven_day, CLAUDE_WEEK_MINS);
   if (!primary && !secondary) return null;
   return { ...(primary && { primary }), ...(secondary && { secondary }) };
 }
