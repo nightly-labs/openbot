@@ -50,6 +50,7 @@ const INGRESS_GONE_WAIT_MILLISECONDS = 5_000;
 const DRAIN_EXIT_GRACE_MILLISECONDS = 10_000;
 const ALONE_CLOSE_WAIT_MILLISECONDS = 2_000;
 const WAVE_MILLISECONDS = 1_000;
+const INGRESS_DRAIN_MILLISECONDS_LIMIT = 900_000;
 const HOP_HEADERS = new Set(["host", "connection", "content-length", "transfer-encoding", "keep-alive"]);
 
 export type HandoffState = "starting" | "ready" | "draining";
@@ -68,6 +69,7 @@ export interface HandoffDependencies {
   readonly peerPort: number | null;
   readonly token: string | null;
   readonly drainSeconds: number;
+  readonly drainIngressPerSecond: number;
   readonly signal: SignalService;
   readonly tokens: RemoteTokenService;
   readonly runtime: ManagedRuntime.ManagedRuntime<SignalTokens, never>;
@@ -96,6 +98,16 @@ function connectionRefused(error: unknown): boolean {
 
 function totalSockets(counts: SignalSocketCounts): number {
   return counts.unauthenticated + counts.ingress + counts.host + counts.client;
+}
+
+function ingressPerWave(ingress: number, perSecond: number): number {
+  const waves = Math.floor(INGRESS_DRAIN_MILLISECONDS_LIMIT / WAVE_MILLISECONDS);
+  return Math.max(perSecond, Math.ceil(ingress / waves));
+}
+
+function drainWindowMilliseconds(ingress: number, perWave: number, drainSeconds: number): number {
+  const ingressMilliseconds = Math.ceil(ingress / perWave) * WAVE_MILLISECONDS + INGRESS_GONE_WAIT_MILLISECONDS;
+  return Math.max(ingressMilliseconds, drainSeconds * 1_000);
 }
 
 const wait = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
@@ -128,6 +140,12 @@ export class SignalHandoff {
 
   ready(): void {
     if (this.#state === "starting") this.#state = "ready";
+  }
+
+  drainMilliseconds(): number {
+    const ingress = this.#dependencies.signal.socketCounts().ingress;
+    const perWave = ingressPerWave(ingress, this.#dependencies.drainIngressPerSecond);
+    return drainWindowMilliseconds(ingress, perWave, this.#dependencies.drainSeconds);
   }
 
   readonly app: AppHandoff = {
@@ -497,16 +515,21 @@ export class SignalHandoff {
       return report;
     }
     await this.#sendRefusals("/handoff/refusals");
-    const windowMilliseconds = this.#dependencies.drainSeconds * 1_000;
-    const deadline = Date.now() + windowMilliseconds + DRAIN_EXIT_GRACE_MILLISECONDS;
-    const groups = signal.drainGroups();
-    const waves = Math.max(1, Math.floor(windowMilliseconds / WAVE_MILLISECONDS));
-    const perWave = Math.max(1, Math.ceil((groups.ingress.length + groups.hosts.length) / waves));
-    report.waves += await this.#closeInWaves(groups.ingress, perWave);
-    await this.#waitForSockets(Date.now() + INGRESS_GONE_WAIT_MILLISECONDS, (counts) => counts.ingress === 0);
-    report.discordHandedOver = await this.#handOverDiscord();
     report.queueHandedOver = await this.#handOverQueue();
-    report.waves += await this.#closeInWaves(groups.hosts, perWave);
+    const windowMilliseconds = this.#dependencies.drainSeconds * 1_000;
+    const groups = signal.drainGroups();
+    const ingressWave = ingressPerWave(groups.ingress.length, this.#dependencies.drainIngressPerSecond);
+    const deadline =
+      Date.now() +
+      drainWindowMilliseconds(groups.ingress.length, ingressWave, this.#dependencies.drainSeconds) +
+      DRAIN_EXIT_GRACE_MILLISECONDS;
+    const waves = Math.max(1, Math.floor(windowMilliseconds / WAVE_MILLISECONDS));
+    const perWave = Math.max(1, Math.ceil(groups.hosts.length / waves));
+    const [ingressWaves, hostWaves] = await Promise.all([
+      this.#drainIngress(groups.ingress, ingressWave, report),
+      this.#closeInWaves(groups.hosts, perWave),
+    ]);
+    report.waves += ingressWaves + hostWaves;
     await this.#waitForSockets(deadline, (counts) => totalSockets(counts) === 0);
     report.sockets = signal.socketCounts();
     signal.closeAllForHandoff();
@@ -515,6 +538,14 @@ export class SignalHandoff {
     this.#unlink("left");
     await this.#dependencies.exit();
     return report;
+  }
+
+  async #drainIngress(groups: string[][], perWave: number, report: DrainReport): Promise<number> {
+    const waves = await this.#closeInWaves(groups, perWave);
+    await this.#waitForSockets(Date.now() + INGRESS_GONE_WAIT_MILLISECONDS, (counts) => counts.ingress === 0);
+    report.discordHandedOver = await this.#handOverDiscord();
+    report.queueHandedOver += await this.#handOverQueue();
+    return waves;
   }
 
   async #closeInWaves(groups: string[][], perWave: number): Promise<number> {
