@@ -18,6 +18,7 @@ import { useText } from "../../text";
 import type { AttachmentMediaSource } from "./AttachmentCards";
 import { CheckIcon, CloseIcon, CopyIcon, DownloadIcon } from "./ConversationIcons";
 import { justifiedGalleryLayout } from "./image-gallery-layout";
+import { createImageLoadRetry } from "./image-load-retry";
 import {
   BACKDROP_IN,
   BACKDROP_OUT,
@@ -138,6 +139,7 @@ export function ImageGallery(props: {
           const [loaded, setLoaded] = createSignal(false);
           const copy = () => copies()?.copyUrl(image());
           const url = createSteadyImageUrl(() => copy() ?? image().previewUrl);
+          const retry = createImageLoadRetry(url);
           const key = () => url() ?? image().id;
           const isMissing = () => missing[key()] === true;
           let element: HTMLImageElement | undefined;
@@ -189,21 +191,24 @@ export function ImageGallery(props: {
                       <Spinner />
                     </span>
                   </Show>
-                  <img
-                    src={url() ?? ""}
-                    alt=""
-                    decoding="async"
-                    draggable={false}
-                    ref={(node) => {
-                      element = node;
-                    }}
-                    onLoad={(event) => measure(event.currentTarget)}
-                    onError={() =>
-                      setMissing((state) => {
-                        state[key()] = true;
-                      })
-                    }
-                  />
+                  <Show when={retry.attempt() + 1} keyed>
+                    <img
+                      src={url() ?? ""}
+                      alt=""
+                      decoding="async"
+                      draggable={false}
+                      ref={(node) => {
+                        element = node;
+                      }}
+                      onLoad={(event) => measure(event.currentTarget)}
+                      onError={() => {
+                        if (retry.failed()) return;
+                        setMissing((state) => {
+                          state[key()] = true;
+                        });
+                      }}
+                    />
+                  </Show>
                 </Show>
               </Button>
             </li>
