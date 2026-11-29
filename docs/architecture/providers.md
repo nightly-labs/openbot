@@ -9,7 +9,11 @@ To add a provider, or to see how a provider signs in on a joined server, read
 Claude uses its native question tool instead of `ask_user`. The direct tools are `ask_user`,
 `attach_files_to_response`, `list_agents`, `send_message`, `search_memories`, `remember`,
 `forget_memory`, `react_to_user_message`, `request_api_key`, `routine_no_update`, and
-`routine_report_failure`. External plugin registration stays with each provider adapter.
+`routine_report_failure`. `generate_image` and `generate_video` are direct tools too: as a
+deferred tool behind `tool_call`, Claude did not find `generate_video` and made a video with ffmpeg.
+`list_media_models` stays behind `tool_call`. The guidance tells an agent with its own image or video tool,
+such as Codex `image_gen`, to use that tool. It uses the credits tools only when the user asks for
+OpenBot credits, or names a model that its own tool cannot make. External plugin registration stays with each provider adapter.
 
 A Claude session of a channel thread also gets `channel_result` and `channel_reply` as direct tools,
 and names them in `CLAUDE_CODE_TERMINAL_MCP_TOOLS`. Their accepted call tells the agent to end the
@@ -240,7 +244,11 @@ must fire (a correction of how the agent does a class of task, a technique that 
 worked, or a listed skill that was wrong), an update of a covering skill comes before a new skill,
 a new skill has a class-level name, and environment failures, claims that a tool does not work,
 errors that went away, tasks done once and attempts that never worked are not skills. The review
-suggests at most one skill, and only when a signal fired.
+suggests at most one skill, and only when a signal fired. Main also passes `reviewSkillsFull`: true
+when the agent's skill lock holds `INPUT_LIMITS.agentSkills` skills, so the install of a new skill
+would fail. Then the prompt forbids `create` and the review drops a `create` answer, which an idea
+from the OpenClaw skill workshop (MIT) suggested: check a limit when the review proposes, not when
+the save fails. Update suggestions stay. When the read fails, the review can still suggest `create`.
 
 Skill learning is a setting of the server that runs the agents: Server settings > Memory >
 Skill learning, with Automatic (the default), Ask first, or Off. An owner or admin of a joined server
@@ -335,6 +343,10 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   the session's process (`AcpThread.workHold`, #9551). No idle release closes it, and the provider
   process stays, until the session does not change for 30 minutes, or for 4 hours at most. When memory
   is low, `releaseQuietBackgroundThreads` closes a held session that did not change for 10 minutes.
+  When Antigravity loads a session again, it can tell the agent that a server restart stopped its
+  subagents and background tasks, also when nothing ran (#15853). So when OpenBot stops a session
+  with no turn and no held work, the next prompt to that session starts with a note
+  (`SESSION_RELOAD_NOTE`): no server restarted, and the agent's teammates and OpenBot tasks still run.
 - One Codex app server holds every thread of its account, and stops the MCP servers of a thread only
   when it unloads that thread. `CodexIdleSessions` (`src/backend/agent/codex-idle-sessions.ts`)
   releases an agent session 5 minutes after its last turn ends. When a turn ends, it releases at once
@@ -346,6 +358,11 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   default) with no activity. That unload ends the thread's unified exec processes and its MCP servers.
   An agent delete sends `thread/archive` after the unsubscribe: Codex ends the thread before it answers,
   so Windows can remove the workspace (#6266).
+- The Codex app server keeps the tool list of each MCP server in memory for 30 minutes. With a valid
+  list, a resumed thread does not wait for its MCP servers to start; without one, the first turn waits
+  up to `mcp_optional_startup_grace_ms` (10 s) for each slow server. So `ProviderRuntime` stops an
+  idle Codex app server 30 minutes after its last use, not after the 10 minutes of the other
+  provider CLIs (#16388). A Workspace only Codex process still stops after 10 minutes.
 - When the memory of a server is critical, `MemoryHold` releases every idle session of each kind at once.
 - A routine session is ephemeral and is not released.
 - Outside Windows, the Claude, Codex and Pi CLIs start as the leaders of their own process groups
@@ -449,6 +466,20 @@ Claude sessions, sign-in and sign-out) start with the resolved `launchPath`: the
 folders, then OpenBot's own, then the CLI's folder for a system copy. An app that Finder starts can
 then run a `#!/usr/bin/env node` CLI. A CLI that exists but does not start reports whether the
 managed copy or the user's copy failed.
+
+A native system Codex with no `codex-code-mode-host` beside it, or in `codex-resources`, is
+`incomplete`: GPT-6 and other code-mode models cannot run tools with it. It runs only when no
+complete Codex starts, and Settings > Providers offers the managed copy. A desktop window waits for
+the user to click Download. A server (hosted, server mode, or a local server child) runs agents in
+the background, often for routines that nobody watches, so `createSystemCliTracker` in `src/main/system-cli-tracker.ts`
+downloads the managed copy once per process when an agent uses ChatGPT, the provider is on, the
+managed copy is not downloaded, and the user did not choose "Use installed version". It checks
+again at each provider status and each change to the agent list, so a server's first ChatGPT agent
+starts the download without a restart. An explicit
+`OPENBOT_CODEX_PATH` is never `incomplete`. The download replaces the CLI as Download in Settings
+does. `bun run test:server-incomplete-codex` (CI runs it in `test:provider-update-busy`) checks
+these decisions with the real runtime manager and resolver. It calls the tracker directly, so it
+does not cover the agent-list event or the server kinds.
 
 Installed runtimes live in one store per computer, `appData/OpenBot/provider-runtimes`, which is the
 path the packaged app always used: its `userData` is `appData/OpenBot`. Development profiles differ
@@ -632,8 +663,9 @@ a delivery on its way to one, which holds no turn id yet, or a context compactio
 `turn/started` `ContextCompaction.claimTurn` takes away from the agent - therefore makes the
 update wait, as a restart the user asked for waits, before anything is downloaded. Main shows the
 wait as a `downloading` runtime with no progress and the message `status.provider.updateWaiting`;
-its Cancel aborts the wait. New turns of the provider wait for the update from the start of the
-wait, so a busy provider still gets a moment without turns. No turn may start on that provider until the new client is ready: the drain
+its Cancel aborts the wait. The wait does not hold new turns, so one long turn does not stop the
+other agents of the provider; the update runs at the first moment with no turn. The check that finds
+that moment also starts the hold, in one step. No turn may start on that provider until the new client is ready: the drain
 scheduler skips an agent whose provider reports `isReplacingCli`, before it can reschedule the
 delivery, and `onProviderResumed` schedules the held deliveries when the replacement ends, after a
 failure as well as after a success.
@@ -657,6 +689,15 @@ its token in the local MCP bridge. OpenCode gives a server 30 s to connect, then
 and does not connect again while the settings stay the same (#10749). When the bridge did not list
 its tools within that time after the session request, OpenBot gives the directory a new token and
 resumes the session once. The earlier tokens stay valid until the last session of the directory closes.
+
+On Windows, OpenCode picks PowerShell 7 first and accepts its Microsoft Store alias in `WindowsApps`.
+Its process service (`@opencode/pty` 0.6.0) starts that alias only some of the time: Windows refuses it
+with error 5 while another process of the Store package runs (anomalyco/opencode#64803). When `pwsh` on
+the `PATH` is only that alias and `SHELL` is not set, `opencode-windows-shell.ts` sets `SHELL` to
+Windows PowerShell in `System32`. A `shell` in the OpenCode config comes before `SHELL`, so the
+user's choice still wins. OpenCode has no variable of its own for the shell, so the commands and the
+stdio MCP servers of these agents also see this `SHELL`; GNU make on Windows reads it. Remove this
+when an OpenCode release ships anomalyco/opencode#64901.
 
 OpenCode adds its own system prompt, tools, skill listing and Code Mode catalog to each request of an
 agent. `opencode-agent-defaults.ts` denies the parts that an OpenBot agent does not use: the
@@ -718,6 +759,15 @@ only while that provider has no key, so a refused key there failed every free mo
 reach the next process with no other plumbing, and what carries `OPENCODE_DISABLE_AUTOUPDATE` to a
 managed install so the CLI cannot update past the pin. `src/main/provider-credential-store.ts` holds
 that optional key, encrypted by `safeStorage` in a `0o600` envelope under `userData`.
+
+OpenCode uses its own key before that config key: the newest active `credential` row (OpenCode 2.4
+also copies an `auth.json` key into that table once, when it makes its database), then
+`OPENCODE_API_KEY` (checked on OpenCode 2.2.5 and 2.4.1, #15988). An old `OPENCODE_API_KEY` in the
+host's environment, for example in a server's service file, thus shadowed the key saved in Settings.
+With a stored key, `clearedInheritedOpenCodeKeyEnv` sets an inherited `OPENCODE_API_KEY` to an empty
+value, which OpenCode treats as no key: the `opencode-go` provider uses the stored key, and the free
+tier keeps its anonymous key as #7550 requires. A paid Zen model that used only that variable is not
+listed while a key is stored.
 Only a status (`missing`, `saved` or `unreadable`) crosses IPC; no getter returns the key. A file the store cannot read does not stop
 startup: OpenCode runs keyless, Settings reports the key as unreadable, and the file stays until the
 user saves or removes a key. The store writes a change to disk before it changes memory, so a
@@ -732,10 +782,44 @@ to Zen in OpenCode itself (`opencode auth login`). That sign-in buys the model, 
 each model that OpenCode lists. Checked in OpenCode 2.2.5 and 2.3.0: a key on `opencode-go` lists
 the Go models and no paid Zen model (#6185).
 
+The anonymous-key filter of OpenCode turns off only a model whose token price has an input cost
+above 0. A Zen image or video model has its price under `cost.image`, so OpenCode lists it as `input
+0`, keeps it, and offers its `generate_image` (2.2 and 2.3: `experimental_image_generate`) and
+`generate_video` tools to a free model. The OpenCode service refuses each request with "Invalid
+credential" or "Missing API key" (#15281, #6432). OpenCode Go has no image or video model, so the
+Go key does not help. When `hasOpenCodeMediaSignIn` finds no sign-in that can pay for these models,
+`openCodeAgentConfig` sends `experimental.image_generate` and `experimental.video_generate` as
+`false`, which removes both tools. OpenBot's own `generate_image` and `generate_video` (OpenBot
+credits) stay, and their guidance sends an agent to them when it has no media tool of its own. The check counts a non-empty environment variable whose name ends in
+`_API_KEY` (`OPENCODE_API_KEY` after `clearedInheritedOpenCodeKeyEnv`, or a provider key such as
+`OPENAI_API_KEY`: 291 of the 326 key variables in the OpenCode 2.4.2 catalog end so), and an
+`auth.json` entry or an active `credential` row for any provider except `opencode-go`. It also counts
+a custom endpoint with a key or headers (`hasCustomProviderCredentials`), and a user OpenCode config
+(the global config files or `OPENCODE_CONFIG`) that sets a provider `apiKey` or
+`experimental.image_generate`/`video_generate`, or that OpenBot cannot decode. A key for another
+provider keeps the tools, because that provider can have its own image models: a custom endpoint
+with the id `openai` and a key gets the OpenAI image models of the catalog in OpenCode 2.4.2. Checked with the real OpenCode 2.4.0 and 2.4.2 on a free
+model; 2.2.5 and 2.3.2 have the same switch. `test:opencode-expired-key` checks the config.
+
 OpenCode first lists the models of a cached or built-in catalog and fetches the new catalog in the
 background, about 3 s later. A first start of OpenCode 2.2.5 listed 80 of 88 models. The OpenCode
 driver thus sets `catalog.relistAfterStart`: the list is read again 5 s after each start, and agents
-do not leave a model that only the first list lacks.
+do not leave a model that only the first list lacks. When the catalog fetch takes longer, for example
+right after the computer wakes, also the second list lacks new models (#16212). So for a provider with
+`catalog.partialListAtStart`, an agent leaves its model only when two starts in a row do not list it
+(`moveAgentsOffModelsUnlistedTwice`). The count is kept in memory, so the first start after an
+OpenBot restart never moves an agent. A model that is really gone moves at the next provider start,
+for example after the idle release.
+
+The same partial list is the session's model list right after a start. Before a turn, `applyConfig`
+fails a model that the session does not list (#11964), so a queued message failed with "does not
+offer" although OpenCode offered the model a moment later (#15963). OpenCode reloads its catalog when
+it gets a model that it does not list, and refuses a model that is still missing with -32602 and
+`data.modelId` (OpenCode 1.19 and 2). The OpenCode flavor sets `modelNotOffered` to match that
+error, so OpenBot sends the model and lets OpenCode decide. That refusal fails the turn with
+`ProviderModelNotOfferedError`, and so does a reply whose model list still does not have the model:
+OpenCode 1.15 sets any model with no check. Other ACP agents keep the check before the send, because Antigravity
+kept its own model and gave no error for a model that it did not list (#11797).
 
 The CLI reports no Go quota over ACP. `readOpenCodeGoUsage` (`src/backend/opencode-usage.ts`)
 sends `opencode.ai/zen/go/v1/usage` the key the CLI uses. A saved key is the only key: the CLI
@@ -743,8 +827,10 @@ applies config `options.apiKey` last. With no saved key, it reads the CLI's own 
 T3 Code uses: the active OpenCode Console row (`integration_id = 'opencode'`, `type: "key"`, no
 self-hosted `metadata.server`) in the `credential` table of `$XDG_DATA_HOME/opencode/opencode.db`
 (or `OPENCODE_DB`), then the Go key: the `opencode-go` key of `auth.json` (or `OPENCODE_AUTH_CONTENT`,
-which also skips the database), or `OPENCODE_API_KEY` when that has none (#3548). A 401 or 403 on the
-Console key tries the Go key. The
+which also skips the database), or `OPENCODE_API_KEY` when that has none (#3548), then the `opencode`
+key of `auth.json` with no self-hosted `metadata.server` (#16230). OpenCode 1 keeps the Console key only
+there; OpenCode 2 copies it into the `credential` table once. A 401 or 403 tries the next key, and Go
+answers 403 for a key with no Go subscription. The
 database is opened read-only with a 100 ms busy timeout, because Effect cannot interrupt a blocked
 SQLite call. `scripts/opencode-go-usage-e2e.ts` covers it.
 
@@ -799,6 +885,14 @@ flavor shows `error.provider.opencodeProviderRefused`: the provider refused the 
 a proxy or a blocked country can be the cause. A key in an environment variable or a config file is
 not found, so the text stays `error.provider.opencodeAuthRequired`. An `opencode-go/` model keeps
 that text too, because it names the fix in OpenBot's settings for an expired Go key.
+
+A `credential` row for `opencode-go` wins over OpenBot's saved key, and OpenBot cannot override it
+(OpenCode issue anomalyco/opencode#58394). With a saved key, the client's `savedKeyShadowed` option
+reads the newest active row read-only (`readOpenCodeStoredKey` in `opencode-usage.ts`). When that key
+differs from the saved key, a refused turn shows `error.provider.opencodeOwnGoKeyRefused`: OpenCode
+used its own other key, and `opencode auth logout opencode-go` removes it (#15988). The same key, no
+row, or an `auth.json` entry alone keeps `error.provider.opencodeKeyRefused`; OpenCode 2.2.5 uses
+the config key before an `auth.json` entry.
 
 #### Turns of a background subagent or shell command
 
@@ -944,7 +1038,7 @@ sign-out. Runtime installation alone does not confirm authentication.
 On Ubuntu 24.04, install a desktop browser and `xdg-utils` before sign-in. The Google
 callback uses `127.0.0.1` on the host, so complete sign-in in a desktop session on that same
 VM. A browser on another computer cannot complete this loopback callback. A server with no
-desktop can install and start Gemini, but cannot complete the interactive Google sign-in.
+desktop signs Gemini in with the code sign-in below.
 
 The local Server settings > Providers screen offers Connect for both a managed runtime and an
 external runtime. Gemini has no device-code flow, so a remote host signs it in on a page in its
@@ -954,7 +1048,20 @@ from the CLI in a private tab of its browser. The client polls `status`, shows t
 the live view (`browser-view`), and closes the dialog on the `result`. The Google callback goes to
 `127.0.0.1` on the host, so the host's browser completes it. No route carries the link or a
 credential, and every route requires an owner or admin. A host on another platform does not
-advertise the capability; open OpenBot in the host's desktop session to connect it there. A runtime status of "Runtime installed" means only that the files are
+advertise the capability; open OpenBot in the host's desktop session to connect it there.
+
+A host on any platform also advertises the `antigravity-code-sign-in-v1` marker (Team API v10). It
+adds nothing to the wire: it tells a client that the released providers-v8 `codeLoginStart` route
+signs Gemini in with `agy acp --login` (`ANTIGRAVITY_CODE_SIGN_IN` in `provider-drivers.ts`) and
+answers with the `paste` shape. The CLI prints the Google link and also runs `open` or `xdg-open` with
+it, so each start would open a Google tab on the host (#16705). The code sign-in, also of an added
+account, therefore gets `SSH_CONNECTION` (`ANTIGRAVITY_LINK_ONLY_ENV`): then 1.5.4 prints the link
+only. The ACP `authenticate` sign-in does not get it, because the CLI then refuses a browser sign-in.
+The user opens the link on any device and
+pastes the code, or the URL of the page they land on, with the released `codeLoginSubmit`. This
+works on a server with no desktop and on a Windows host. A host before this marker refuses Gemini on
+that route, so the desktop with a joined server, the web client and mobile offer the code sign-in
+only when the host advertises it. It signs in the default Gemini account of the host. A runtime status of "Runtime installed" means only that the files are
 available; "Connected" requires a successful provider check. A known authentication or launch
 error takes priority over runtime readiness.
 
@@ -974,9 +1081,7 @@ app data folder. Its own log there (`log/`) contains the Google account email (`
 OpenBot does not read that folder into its log or a diagnostics export. In the 1.5.4 tests the CLI wrote
 nothing to stderr. So Gemini can hold more than one account: each account after the first gets
 `GEMINI_HOME` set to its own folder, which `antigravityArgv` passes as `--gemini-dir`, and
-`antigravityStatePaths` confines its process to that folder. A usage read needs an access token that
-has not expired, and only a running CLI refreshes it, so a usage read of an account with no agent
-process starts no process: the account shows its reading from the sign-in check. The sandbox cannot
+`antigravityStatePaths` confines its process to that folder. The sandbox cannot
 create folders in a new account's home, so OpenBot makes them.
 A plan can serve models that the first account's does not, so the account check also reads the account's own
 `model/list` (`ModelCatalog.read`) after it marks the account connected (#5217). The account row carries as
@@ -994,43 +1099,22 @@ account, and a second account with the same email is refused as already added. A
 client's browser with `provider-account-relay-v2`. A host with only `provider-account-relay-v1`, which
 names Codex and Claude only, signs the account in through the live view.
 
-Antigravity 1.5 has no `/usage` command. The driver's `readRateLimits`
-(`src/backend/antigravity-usage.ts`) reads the access token from the account's token file and calls
-Google's Code Assist service as the CLI does: `loadCodeAssist` gives the account's project, and
-`retrieveUserQuotaSummary` gives each quota group with its buckets. Google refuses these calls (403)
-unless the User-Agent names Antigravity, and it sends the "Gemini Models" group only to the desktop app's
-version, not to the CLI's, so the User-Agent names the desktop version (#7215). It is the desktop app's own
-form, `antigravity/hub/<version> (aidev_client; os_type=<os>; arch=<arch>; cl=<build>)`: with
-`antigravity/<version> <os>/<arch>`, Pro plans got no "Gemini 4 Argon" group (#10934). 
-`loadCodeAssist` goes to `cloudcode-pa`. The summary comes only from `daily-cloudcode-pa`, the host
-that meters a Google account sign-in: the other host's room for the account can be wrong, and a wrong
-"spent" reading would hold Gemini turns. OpenBot does not refresh the token: it
-does not keep the CLI's client secret. An expired token, an API key sign-in, or a failed call gives no
-reading. Only a new CLI session refreshes the token, so an idle sign-in loses it after an hour. The
-driver sets `usageLeavesSession`: an account after the first and the own sign-in keep their last
-reading when a read gives none, so the account stays in the usage popover. A sign-out, a sign-in or a
-key change clears it (`#forgetUsage`). `OPENBOT_DEV_ANTIGRAVITY_CODE_ASSIST_URL` points the read at a loopback test server
-(`scripts/antigravity-usage-e2e.ts`); any other URL is ignored, because the token goes to it.
-Google can give a model a group of its own, such as Gemini 4
-Argon, so a read for a model takes the group whose "Models within this group" list names it (#3055),
-and a model that no group names has no reading. Google lists no models for the Argon group (its
-description is a plan note), so a group with no list takes its own name as its model while other groups
-list theirs (#9864). Google's JSON leaves a zero `remainingFraction` out: a bucket with a reset time and
-no fraction, no `remainingAmount` and no `disabled` is spent. The dock's read, with no model, takes the "Gemini
-Models" group. Each reading also carries every group by name and models (`AccountUsageLimit.groups`),
-so the usage popover shows one line per group and the composer notice uses the group of the agent's
-model (`usageGroupForModel`). The ring stays on the reading's own group. The Team API codecs do not
-send `groups`, so a remote client shows the one reading. The Claude and GPT models that Antigravity
-also runs share another limit, so `accountUsageCoversModel` keeps them out of the plan-limit hold.
+Antigravity 1.5 has no `/usage` command, and its ACP server reports no plan usage. The descriptor
+sets `reportsUsage: false`, and the driver has no `readRateLimits`, so Gemini shows no plan usage.
+OpenBot does not call Google's internal Code Assist API (`cloudcode-pa`, `daily-cloudcode-pa`,
+`v1internal`) for the quota or for an account verification link: Antigravity supports only ACP for
+other clients, and Google can flag an account that calls its internal API. The verification link comes
+only from the answer text or the CLI's own log (`antigravityAccountLink`). The token file is read only
+for the account's email (`readAntigravityEmail`). Add plan usage again only when Antigravity reports it
+over ACP.
 A saved Gemini API key comes before the Google sign-in, so the provider
 status sets `apiKeyInUse`, and the API key section of the Gemini provider page says that the key,
-not the plan, serves the turns. The dock shows no Gemini row then, because it has no reading.
+not the plan, serves the turns.
 A rate limit or quota refusal on the saved key says that the key reached it and that removing the
 key gives back the plan (`savedKeyLimitMessage`, `geminiSavedKeyLimitFailure`). A quota of 0 for the
 model, such as a free-tier key on Gemini 4 Argon (`limit: 0`), does not say to wait (#9517).
 
-A limit failure stays a turn error even though the descriptor sets `reportsUsage: true`, because
-many Gemini setups have no reading to explain it. `GEMINI_REQUEST_FAILURES` in
+A limit failure stays a turn error, because Gemini has no usage reading to explain it. `GEMINI_REQUEST_FAILURES` in
 `src/backend/acp-flavor-antigravity.ts` names a rate limit or quota, an unavailable model, and a
 service failure from Google's status text. Antigravity does not document these texts.
 
@@ -1109,7 +1193,19 @@ as Connect JSON to `https://api2.cursor.sh` or `CURSOR_API_ENDPOINT`, with the C
 The token comes from where the CLI keeps it: on macOS the login Keychain item `cursor-access-token`
 (account `cursor-user`), read with `/usr/bin/security` because the CLI writes it with that tool,
 then `~/.cursor/auth.json`; on Linux `$XDG_CONFIG_HOME/cursor/auth.json` or
-`~/.config/cursor/auth.json`; on Windows `%APPDATA%\Cursor\auth.json`. Cursor does not document
+`~/.config/cursor/auth.json`; on Windows `%APPDATA%\Cursor\auth.json`. A Linux CLI from 2026.11.22 with
+a desktop keyring keeps its sign-in in the Secret Service (service `cursor-credentials`, account
+`cursor-user`) and leaves only `{"storedIn":"os-secret-store"}` in `auth.json`. With that marker the
+reader runs `secret-tool search`, not `lookup`, so a locked keyring gives no reading and no unlock
+prompt at each poll. It keeps a token until the CLI rewrites `auth.json`, which the CLI does after
+each keyring write, and a read with no token (locked keyring, no session bus, no `secret-tool`) for 30
+minutes. A Windows CLI from 2026.11.22 leaves the same marker and keeps its sign-in in `auth.dpapi`
+next to `auth.json`: `{"version":1,"dpapi":"<base64>"}`, encrypted with DPAPI for the current user.
+With that marker the reader decrypts the blob with `ProtectedData.Unprotect` in the system Windows
+PowerShell, as the CLI does, and sends the blob on standard input. It keeps the result by the
+modification time of `auth.dpapi`, with the same 30 minute reuse for a read with no token. The CLI
+uses the Windows Credential Manager only when `CURSOR_CLI_WINDOWS_CREDENTIAL_MANAGER=1`; the reader
+does not read it. Cursor does not document
 this API. `autoPercentUsed` (Cursor's own models) fills the primary window and `apiPercentUsed`
 (all other models) the secondary one, both for the billing cycle; the dock names them by slot for a
 `cursor` row, because both windows have the same length. The total of that split plan
@@ -1397,7 +1493,12 @@ closed.
 The Hermes provider (id `hermes`) starts the user's own Hermes Agent with `hermes acp`. OpenBot has
 no managed runtime for it: a newer Hermes moves `state.db` and `config.yaml` in `~/.hermes` forward,
 and the user's own older Hermes then cannot read them. `resolveHermesCli` looks for `hermes` on
-`PATH` and in `~/.local/bin`, and reads the version from `Hermes Agent vX.Y.Z` in `hermes --version`.
+`PATH` and in `~/.local/bin`, and on Windows also in `bin` of `HERMES_HOME` and of
+`%LOCALAPPDATA%\hermes`, where the Hermes Windows installer puts it. It reads the version from
+`hermes acp --version`, or from `Hermes Agent vX.Y.Z` in `hermes --version` before Hermes 0.14.
+On Windows, `where.exe` for each provider CLI also searches the User and Machine `PATH` that the registry
+holds now, after the `PATH` that OpenBot got at start, so a check finds a CLI that was installed or
+repaired while OpenBot was open.
 
 A missing CLI is `not-installed`. On macOS and Linux, with no `OPENBOT_HERMES_PATH`, its row has a
 Download: `HermesInstaller` (`src/main/hermes-installer.ts`) runs the official installer as the
@@ -1430,15 +1531,17 @@ Hermes 0.21.5 advertises `session/resume`, but a resume of a missing session mak
 and the reply does not carry its id: each later prompt to the saved id would end as "refusal".
 `HERMES_ACP_FLAVOR.loadInsteadOfResume` restores with `session/load`, whose reply for a missing
 session is null, which the SDK gives as `{}`; a reply with no `modes` is a missing session.
-Hermes before 0.22.1 keeps one MCP server of each name for its whole process, so in one shared
-process each session's `openbot` call went out with the bearer token of the first session. OpenBot
-then ran it as that session's agent, and a message to that agent was refused as a message to
-itself (#13120). Hermes 0.22.1 gives each session its own servers (`GatewayACPAgent`). Both Hermes
-flavors set `sessionProcessesBefore: "0.22.1"`: when `initialize` reports an older `agentInfo.version`,
+Hermes before 0.22.1, and Hermes 0.22.2, keep one MCP server of each name for the whole process,
+so in one shared process each session's `openbot` call went out with the bearer token of the first
+session. OpenBot then ran it as that session's agent, and a message to that agent was refused as a message to
+itself (#13120). Hermes 0.22.3 gives each session its own servers (`GatewayACPAgent`,
+`gateway/session_local_mcp.py`). Hermes 0.22.1 had them too, but Hermes 0.22.2 is a rebuild of the
+older line without them, and shares the servers again (#15923). Both Hermes flavors set
+`sessionProcessesBefore: "0.22.3"`: when `initialize` reports an older `agentInfo.version`,
 each session runs in a Hermes process of its own, as for Mistral. Hermes keeps its sessions in
 `state.db`, so an idle session closes with its process and loads again in a new one. A version that
 `isVersion` does not read keeps the shared process. `bun run test:hermes-session-processes` checks
-both versions with a fake `hermes` agent.
+0.21.3, 0.22.2 and 0.22.3 with a fake `hermes` agent.
 Hermes reads only one project context file: `.hermes.md` or `HERMES.md` before `AGENTS.md`. It
 reads project skills only in a git root that `skills.trusted_project_dirs` names. A turn that fails
 with an exception in Hermes ends as answer text `Error: …`, not as a failed turn. Team API
@@ -1615,6 +1718,9 @@ The settings page, the admin route `agent-backup-models-v1`, and the `update_pro
 When the list is automatic, `UsageLimitGate` and `AgentService.#usageLimitMove` move the agent to the
 first ready model in the order that no hold covers. `usageLimitReturn` keeps the model the agent
 left, and the agent goes back to it when its hold ends. A model the user picks drops the return.
+An effort that the user or an agent picks on the backup model is also the effort that the agent goes
+back with, when its own model takes that effort (#16007). Otherwise the agent goes back with the effort
+that it had before the move.
 
 Two holds move an agent:
 
@@ -1706,23 +1812,59 @@ without the capability gives no flag, and the client shows **Usage limit reached
 
 ### How many accounts a provider keeps
 
-A provider keeps up to 20 accounts, the default account included (`MAX_PROVIDER_ACCOUNTS`).
+A provider keeps up to 100 accounts, the default account included (`MAX_PROVIDER_ACCOUNTS`).
 `ProviderAccountStore` refuses the next account with `error.provider.accountLimit`. The released
 codecs of `provider-accounts-v1`, `provider-account-models-v1`, `provider-account-pool-v1` and
-`provider-usage-reset-v1` read at most 10 accounts of one provider, and they are frozen. The protocol 10
-capability `provider-many-accounts-v1`
+`provider-usage-reset-v1` read at most 10 accounts of one provider, and they are frozen. Two protocol 10
+capabilities make these lists, and the `leftOut` list of a pool update, longer when both peers send them:
+`provider-many-accounts-v1`
 ([`provider-many-accounts-v1.ts`](../../packages/contracts/src/team-protocol/provider-many-accounts-v1.ts))
-lets these lists, and the `leftOut` list of a pool update, hold 20 accounts when both peers send it. The rows
-keep their frozen shapes.
+lets them hold 20 accounts, and `provider-many-accounts-v2`
+([`provider-many-accounts-v2.ts`](../../packages/contracts/src/team-protocol/provider-many-accounts-v2.ts))
+lets them hold 100. The rows keep their frozen shapes. `peerProviderAccountLimit` gives the limit of a
+peer from its capabilities.
 
 | Peer | Rule |
 | --- | --- |
-| Client with the capability | Reads and sends lists of up to 20 accounts of one provider. Settings allows 20 accounts. |
-| Client without it | Works while each provider has 10 accounts or fewer. When a list would hold more, or a sign-in, a code sign-in, a key, a saved Claude API key or a relay sign-in would add the 11th account, the host refuses it with 409 `error.team.providerAccountListNeedsUpdate` before it changes anything (`requireProviderAccountsFit` in [`route-provider-accounts.ts`](../../src/main/team-api/route-provider-accounts.ts)). |
-| Current client, host without it | Settings allows 10 accounts, and the host keeps its own limit of 10. |
-| Older app on the same computer | Does not delete or change an account file with more than 10 accounts: its store reads the `accounts` list without a limit, and opens the file read-only if a pool leaves out more than 10 accounts. But its preload decoder refuses an agent status with more than 10 accounts of one provider ("Invalid agent status response."), so that app cannot show agent status until it is updated again. |
+| Client with `provider-many-accounts-v2` | Reads and sends lists of up to 100 accounts of one provider. Settings allows 100 accounts. |
+| Client with only `provider-many-accounts-v1` | Works while each provider has 20 accounts or fewer. When a list would hold more, or an add would make the 21st account, the host refuses it with 409 `error.team.providerAccountListNeedsUpdate` before it changes anything. |
+| Client with neither | Works while each provider has 10 accounts or fewer. When a list would hold more, or a sign-in, a code sign-in, a key, a saved Claude API key or a relay sign-in would add the 11th account, the host refuses it with 409 `error.team.providerAccountListNeedsUpdate` before it changes anything (`requireProviderAccountsFit` in [`route-provider-accounts.ts`](../../src/main/team-api/route-provider-accounts.ts)). |
+| Current client, host without `provider-many-accounts-v2` | Settings allows 20 accounts when the host has `provider-many-accounts-v1`, and 10 when it has neither. The host keeps its own limit. |
+| Older app on the same computer | Does not delete or change an account file with more accounts than its limit: its store reads the `accounts` list without a limit, and opens the file read-only if a pool leaves out more accounts than its limit (10 or 20). But its preload decoder refuses an agent status with more accounts of one provider than its limit ("Invalid agent status response."), so that app cannot show agent status until it is updated again. |
 
 Run `bun run test:provider-many-accounts` to check the limits through the Team API and the account store.
+
+### How the account pool picks an account
+
+A provider with a pool (`pools[provider]` in `provider-accounts.json`) gives each agent turn an account
+from the pool. `ProviderAccountPool.strategy` selects how
+([`provider-account-pool.ts`](../../src/backend/agent/provider-account-pool.ts)):
+
+- **Fill first** (`fillFirst`, the default, not written to the file): `pickPoolAccount` keeps all
+  agents on the open account whose longest window resets first. The next account starts only when the
+  first one is near its limit (85% of a window of 24 hours or less, 95% of a longer window).
+- **Spread** (`spread`): `pickSpreadPoolAccount` gives each open account a share: the room left
+  (the smallest `100 - buffer - used` of its windows) divided by the agents on it, plus one. An
+  account with no usage reading gets the mean room of the read accounts, or 50 when no account has a
+  reading. A new agent goes to the account with the largest share. An agent with an account stays on
+  it until another account has a share 1.25 times larger, so agents do not move at each reading.
+
+When no account is open, both strategies use the least used account. `setPool` keeps the strategy
+when an update gives none, so a pool change from a client without the strategy keeps Spread. Turning
+the pool off deletes the entry and its strategy. An older app on the same computer ignores the
+`strategy` key and uses Fill first; its next pool write drops the key.
+
+A joined server reads and sets the strategy through the protocol 10 capability
+`provider-account-pool-strategy-v1`
+([`provider-account-pool-strategy-v1.ts`](../../packages/contracts/src/team-protocol/provider-account-pool-strategy-v1.ts)).
+The frozen `provider-account-pool-v1` rows keep their shape, and the client merges the strategy list
+into them (`withProviderAccountPoolStrategies`). An update when the pool is off does nothing. A client
+sends the strategy only after the v1 pool update, and only to a host with the capability; Settings
+hides the choice for a host without it.
+
+When an admin removes an account that a running turn uses, the account stays until the turn ends
+(`status.provider.accountRemovesAfterTurn`). Then OpenBot moves its agents to other accounts and
+removes it. A restart before the turn ends cancels the removal.
 
 ### Account code sign-in
 

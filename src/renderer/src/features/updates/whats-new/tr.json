@@ -1,5 +1,221 @@
 [
   {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. Daha yüksek hesap sınırı, MCP erişim değişiklikleri ve aşağıdaki birçok düzeltme bir sunucuda yalnızca sunucu bu sürümdeyse çalışır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Chrome uzantısının ayarlarında \"Tarayıcı sekmelerini paylaş\" anahtarı var. Anahtarı kapatana kadar sekme paylaşımı açık kalır."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Bir sağlayıcı artık en fazla 100 hesap tutabilir. Önceden sınır 20'ydi.",
+          "Bir OpenBot Signal sunucusu yeniden başlarken veya bakım için durdurulurken sunucularla bağlantılarınız açık kalır.",
+          "Katıldığınız bir sunucuda, bir üyenin eklediği MCP sunucusu yalnızca bu üyenin yönetebildiği ajanlarda çalışır. Üyeler, yönetemedikleri MCP sunucularının gizli değerlerini artık görmez."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Bir Codex ajanı, çalışırken gönderdiğiniz mesaja artık yanıt verir. Önceden mesaj yanıtsız kalabiliyordu.",
+          "Bir ajan, öne gelmemiş paylaşılan bir Chrome sekmesinde tıklayabilir, yazabilir ve kaydırabilir. Önceden her işlem 20 saniye sonra duruyordu.",
+          "Sunucu değiştirdiğinizde, diğer sunucunun çalışma alanı hazır olur olmaz görünür.",
+          "Menüler, açılır pencereler ve ipuçları, sanal makine gibi CPU ile çizim yapan bir bilgisayarda yeniden düz renkli olur.",
+          "Uzun bir sohbette her yanıt, yanıtladığı mesajın altında görünür."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.0",
+    "date": "2026-11-27",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. Uzak içerik ayarı, daha hızlı sohbetler ve kanallar, tuvaldeki videolar ve aşağıdaki birçok düzeltme bir sunucuda yalnızca sunucu bu sürümdeyse çalışır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Tuvale video ve ses dosyaları koyun. Resimlerde olduğu gibi bırakın, yapıştırın veya yükleyin. Varlık adımı klibi oynatır ve bir ajana ya da bir video adımına gönderebilir.",
+          "Yeni bir sunucu ayarı, \"Sohbetlerde uzak içeriği yükle\", Sunucu ayarları › Genel › Gizlilik bölümündedir. Varsayılan olan kapalı durumdayken sohbetler, siz tıklayana kadar başka web sitelerinden hiçbir şey yüklemez.",
+          "Chrome uzantısının sohbetine resim yapıştırın: ajan sohbetlerinde, mesaj dizilerinde ve kanallarda."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Katıldığınız bir sunucuda masaüstü uygulaması ve web istemcisi ajanları, kanalları, rutinleri, iş akışlarını ve en yeni mesajları kendiliğinden güncel tutar. Sunucu yalnızca değişenleri gönderir.",
+          "Katıldığınız bir sunucuda tepkiler, okundu işaretleri, rutin geçişleri, kanal komutları ve sıradaki mesajlardaki değişiklikler hemen görünür. Sohbetler ve kanallar daha hızlı açılır.",
+          "Çok sayıda ajanı veya uzun bir mesaj geçmişi olan sunucu çok daha az CPU kullanır. 70.000 mesajla, mesaj göndermek ve bir konuşmayı açmak 5 ila 30 kat daha hızlıdır.",
+          "OpenBot kredilerinin resim ve video fiyatlarının çoğu daha düşük, en fazla %80 daha düşük.",
+          "Menüler, seçiciler, ipuçları ve kullanım ile Credits kartları artık buzlu cam. Bulanıklık efektlerini kapattığınızda ise düz renkli olurlar."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Başka bir MCP sunucusunun adresiyle eklediğiniz bir MCP sunucusu artık kendi hesabıyla oturum açar. Önceden iki sunucu tek bir oturum açma kullanıyordu.",
+          "Kanal lideri bir iletiyi yönlendiremediğinde kanal artık nedenini ve sonraki adımı söyler.",
+          "Katıldığınız bir sunucudaki sohbetteki resimler yüklenmeden önce doğru boyuta sahip olur; böylece sohbet kaymaz.",
+          "Windows'ta uygulama, Claude plan kullanımını okurken yaklaşık her 5 dakikada birkaç saniyeliğine durmaz artık.",
+          "Modelin güvenlik denetimi bir OpenBot kredili resmi veya videoyu reddettiğinde iş akışı ve ajan artık nedenini söyler. Kredi kullanılmaz."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.80.0",
+    "date": "2026-11-26",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. 0.79.0'dan sonra büyük sohbet geçmişi olan bir sunucu yeniden hızlı çalışır. Apple Watch uygulaması, canlı iş akışı işaretçileri, Dağıt ve aşağıdaki birçok düzeltme bir sunucuda yalnızca sunucu bu sürümdeyse çalışır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Sunucunuz OpenBot Apple Watch uygulamasına doğrudan yanıt verir. OpenBot iPhone'da arka plandayken veya kapalıyken de saat çalışır. İstekler ve yanıtlar saat ile sunucu arasında uçtan uca şifrelenir.",
+          "Aynı iş akışını açan diğer her kişinin imlecini ve seçili adımını görürsünüz.",
+          "Ayarlar › Sağlayıcılar › Hesapları havuzla bölümünde yeni bir seçenek var: Dağıt. Ajanları en çok kullanım hakkı kalan hesaplara yerleştirir, böylece tüm hesaplar kullanılır. Önce doldur varsayılan olarak kalır.",
+          "Her NEAR cüzdan ödemesi sohbette durumu ve işlem bağlantısıyla bir kart gösterir. Cüzdanı kurarken veya harcamasını değiştirirken kendi günlük limitinizi yazabilirsiniz.",
+          "MAGI-2, OpenBot kredileriyle sesli 1080p video klipleri üretir. Video modeli adı verilmeyen bir ajan artık bunu kullanır."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Kullanım sayfası maliyeti ve token sayısını sağlayıcı başına bir renkle yığılmış çubuklar olarak gösterir. Yeni bir rapor yüklenirken son raporu ekranda tutar.",
+          "Buy credits sayfası her kredi paketini kendi rengi, fiyatı ve tek kredinin fiyatıyla bir kart olarak gösterir.",
+          "Team lisansı artık en fazla 25 kullanıcı içerebilir. Önceden en fazla 10 idi."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "0.79.0'a yükseltmeden sonra büyük sohbet geçmişi olan bir sunucu yeniden hızlı çalışır. Önceden eski sohbet olaylarının temizliği sunucuyu her dakika birkaç saniye durduruyordu.",
+          "Ajan yanıt yazarken mesaj kutusuna yazmak artık gecikmez.",
+          "Windows'ta Bilgisayar Kullanımı ajanları masaüstünü yeniden görür. 0.77.0'dan beri siyah bir görüntü alıyorlardı.",
+          "Çok sayıda resim içeren uzun bir sohbet çok daha az bellek kullanır.",
+          "Zamanlanmış rutinler, kısa bir veritabanı hatasından sonra kendiliğinden yeniden başlar. Önceden tek bir başarısız okuma tüm zamanlanmış rutinleri durduruyordu."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.79.0",
+    "date": "2026-11-25",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. Kredili resim ve video araçları, konum istekleri ve aşağıdaki birçok düzeltme bir sunucuda yalnızca sunucu bu sürümdeyse çalışır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Ajanlar OpenBot kredileriyle resim ve video oluşturabilir ve resimlerinizi düzenleyebilir. Onay kartı modeli, fiyatı ve istemi gösterir. İzin vermeden önce başka bir model seçebilirsiniz. Sol şeritteki \"Credits\" öğesi bakiyenizi gösterir. Bir sahip veya yönetici \"Ajanlar kredi kullanabilir\" seçeneğini açabilir veya kapatabilir.",
+          "Ajanlar, bir NEAR Intents cüzdanından sitelere kripto ile ödeme yapabilir. Cüzdanı Sunucu ayarları › Vault › Kripto bölümünde geçiş anahtarıyla bağlayın, sonra para yatırın. Her ödeme sohbette onayınızı bekler; ancak o site için \"Her zaman izin ver\" seçeneğini seçerseniz beklemez. Günlük bütçe ajanların harcayabileceği tutarı sınırlar. Cüzdan yalnızca bu bilgisayar içindir ve ödemelerde gerçek para kullanılır.",
+          "Her hesap 10 ücretsiz hoş geldin kredisi alır. Ayrıca Credits sayfasında Redeem code ile bir kredi kodunu kullanabilirsiniz.",
+          "Bir ajanın tarayıcı sekmesi konumunuzu isteyebilir. Sohbet önce size sorar; Engelle, Her zaman izin ver veya İzin ver seçersiniz. Önceden tarayıcı isteği her zaman engelliyordu.",
+          "Kenar çubuğunda sohbet listesinin üstünde sekmeler var: \"Tümü\", \"Okunmamış\" ve sizin seçtiğiniz klasörler. Her sekme, o sekmenin okunmamış sohbetlerini gösterir."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Yeni bir iş akışı adımı artık çalışabilen bir modelle başlar. Metin adımı tercih ettiğiniz modeli veya bağlı bir sağlayıcının olağan modelini kullanır.",
+          "Yalnızca ücretsiz krediniz olduğunda, onay kartındaki model listesi ücretsiz kredilerle ödenen modelleri \"Ücretsiz kredi\" ile işaretler.",
+          "Yan panel, en fazla üç grubu üst üste bölebilir. Bir grubun yüksekliğini değiştirmek için iki grup arasındaki çizgiyi sürükleyin."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Uygulama daha az donar, çoğunlukla Windows'ta. Yavaş denetimlerin sonuçlarını kısa süre tutar ve yavaş işi arka planda yapar.",
+          "Bir Claude ajanı plan modunda bir planı bitirdiğinde, sohbet artık planı Onayla ve Stop planning ile gösterir. Önceden onay görünmüyor ve ajan yapmaya başlıyordu.",
+          "Başka bir ajanın veya bir rutinin iletisi artık meşgul bir Claude ajanının işini durdurmaz.",
+          "Bir ajanın tarayıcı sekmesindeki bir web sitesinin uyarısı, siz \"Tamam\"a tıklayana kadar OpenBot penceresini kaplamaz. Uyarı kendiliğinden kapanır ve ajan metnini alır.",
+          "Linux X11 masaüstünde, bir ajan başka bir uygulamada Bilgisayar Kullanımı'nı kullandıktan sonra OpenBot'ta yazmak artık durmaz. Yazma zaten durduysa bir kez çıkış yapıp yeniden giriş yapın."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.78.0",
+    "date": "2026-11-24",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. Aşağıdaki düzeltmelerin çoğu bir sunucuda yalnızca sunucu bu sürümdeyse çalışır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Kanallarda ses kullanın. Bir kanala sesle ileti dikte ettiğinizde uygulama bir ajanın yanıtını sesli okur. Kanalın ileti kutusundan sesli bir konuşma da başlatabilirsiniz.",
+          "Bir sunucuyu sunucu çubuğundan gizleyin. Sunucu diğer bilgisayarlarınızda da gizli olur. Yeniden göstermek için \"Gizli sunucular\" klasöründe seçin."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Görevler sayfası artık Mesaj dizileri olarak adlandırılıyor; telefon uygulamasında ve sohbet yan panelinde olduğu gibi.",
+          "Akış halindeki yanıtlar ve aynı anda çalışan iş akışları daha az CPU kullanır; web istemcisi bir sunucuyu daha hızlı açar."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "macOS'te Claude için Bağlan ve Hesap ekle artık OpenBot'tan Claude oturum açma sayfasını açar.",
+          "Katıldığınız bir sunucuyla bağlantı veri göndermeyi durdurduğunda uygulama artık kendiliğinden yeniden bağlanır.",
+          "Katıldığınız bir sunucuda uzun kanallar daha hızlı açılır ve güncellenir.",
+          "Bir iş akışının \"Bildirim\" çıktısı veya onay bekleyen bir adım artık telefona bildirim gönderir.",
+          "Bir Gemini sohbeti, Google bir araç sonucunu reddettikten sonra devam eder. Önceden sonraki her ileti başarısız oluyordu."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.77.0",
+    "date": "2026-11-23",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. Sunucuda, OpenBot kredi modelleri, duraklatılmış ve dışa aktarılmış iş akışları, WhatsApp salt okunur sohbetleri, konum istekleri ve Signal sunucu seçimi yalnızca sunucu bu sürümdeyse çalışır.",
+      "Bu güncellemeden sonra OpenBot'un eski bir sürümü verilerinizi açamaz."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Kendiniz veya bir sunucu için OpenBot kredisi satın alın. Sayfa çubuğundaki \"Credits\" düğmesini veya Ayarlar → Faturalandırma bölümünü kullanın. Ücretli lisans ayrıca her ay ücretsiz kredi verir.",
+          "İş akışındaki resim ve video adımları, kredilerinizin karşıladığı OpenBot modellerini başka bir oturum açma olmadan kullanabilir. Bir adımda Adet ayarını yapın; aynı anda en fazla 4 sonuç alın.",
+          "İş akışı menüsünden bir iş akışını duraklatın. Ayrıca bir iş akışını dosyaya aktarabilir ve başka bir bilgisayarda veya sunucuda içe aktarabilirsiniz.",
+          "Önceki bir adımdan alan eklemek için bir iş akışı adımına {{ yazın. Zamanlama, GitHub, Discord, Telegram ve Slack tetikleyicileri artık alan da verir.",
+          "Bir istek buna ihtiyaç duyduğunda, örneğin \"yakınımdaki restoranlar\" gibi, ajan konumunuzu isteyebilir. Siz yanıt verene kadar hiçbir şey gönderilmez.",
+          "İzin verilen bir WhatsApp kişisini veya grubunu salt okunur yapın. Ajanlarınız sohbeti okuyabilir, OpenBot ise sohbete hiçbir zaman yazmaz."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Bağlamı 200K veya daha fazla token olan boşta bir Claude veya Pi sohbeti, 1 saatlik istem önbelleği dolmadan önce kendini sıkıştırır. Bu, tüm bağlamı yeniden okumaktan daha az maliyetlidir. Bunu Sunucu ayarları → Sağlayıcılar bölümünden kapatın.",
+          "Bir sunucunun Signal sunucusunu Sunucu ayarları → Genel bölümünden seçin. \"Otomatik\" en yakın olanı tutar.",
+          "\"Tam erişim\" ile çalışan Gemini ajanları, bellek, tarayıcı ve kanallar gibi OpenBot araçlarını onay kartı olmadan kullanır."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Bir Claude ajanı çalışırken ona gönderdiğiniz ileti artık hemen ajana ulaşır; alt ajan veya uzun bir araç çalışırken de.",
+          "\"Önce sor\" olarak ayarlanmış bir ChatGPT (Codex) ajanı, artık bir komut çalıştırmadan veya bir dosyayı değiştirmeden önce size sorar.",
+          "Yanıt vermeyi bırakan barındırılan veya kendi kendine barındırılan bir sunucu artık 10 dakika sonra kendiliğinden yeniden başlar.",
+          "macOS'te ajan yuvası artık OpenBot'u ve tüm bilgisayarı yavaşlatmaz.",
+          "Uzun sohbetler yumuşak kayar. Önceden 100'den fazla iletisi olan bir sohbet, kaydırırken takılıyordu."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.76.0",
     "date": "2026-11-21",
     "notices": [

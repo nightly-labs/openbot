@@ -16,7 +16,7 @@ import { isString } from "@openbot/contracts/runtime-values";
 import { Deferred, Effect, Exit } from "effect";
 import { runCauseEffect } from "./effect-boundary";
 import { type McpOperationError, mcpCall, mcpFailure, mcpResult, mcpSync } from "./mcp-effects";
-import type { DynamicToolResult } from "./protocol";
+import { type DynamicToolResult, PROVIDER_STOPPED_WAITING } from "./protocol";
 import type { ProviderClientOperationError } from "./provider-client-effects";
 
 interface DynamicToolDefinition {
@@ -44,6 +44,7 @@ export interface LocalMcpSession {
   reached(): boolean;
   dropped(sentAt: number, limitMs: number): boolean;
   listedWithin(from: number, limitMs: number, namespace?: string): boolean;
+  calledSince(from: number): boolean;
   renew(): LocalMcpSession["servers"];
   close(): void;
 }
@@ -79,6 +80,7 @@ interface BridgeMember {
   threadId: string;
   activeTurnId: () => string | null;
   namespaces: ReadonlyMap<string, DynamicToolNamespace>;
+  calledAt: number | null;
 }
 
 interface BridgeRoute {
@@ -132,6 +134,7 @@ export class LocalMcpBridge {
       threadId,
       activeTurnId,
       namespaces: new Map(namespaces.map((namespace) => [namespace.name, namespace])),
+      calledAt: null,
     };
     const routes = namespaces.map((namespace) => {
       const shareKey = directory === undefined ? null : JSON.stringify([directory, namespace.name]);
@@ -194,6 +197,7 @@ export class LocalMcpBridge {
             (namespace === undefined || route.namespace.name === namespace) &&
             route.listedTimes.some((at) => at >= from && at - from <= limitMs),
         ),
+      calledSince: (from) => member.calledAt !== null && member.calledAt >= from,
       renew: () => {
         for (const route of routes) if (route.dropped) this.#renewToken(route, member);
         current.splice(0, current.length, ...servers());
@@ -218,6 +222,7 @@ export class LocalMcpBridge {
     route.listedAt = null;
     route.listedTimes = [];
     route.dropped = false;
+    member.calledAt = null;
     this.#routes.set(token, route);
     if (route.shareKey !== null) this.#shared.set(route.shareKey, token);
   }
@@ -352,9 +357,11 @@ export class LocalMcpBridge {
             .get(route.namespace.name)
             ?.tools.find((candidate) => candidate.name === params.name);
           if (!tool) return yield* mcpFailure(new Error(`Unknown ${route.namespace.name} tool: ${params.name}`));
+          if (token === route.tokens.at(-1)) member.calledAt = Date.now();
           const abandoned = new AbortController();
           const abandon = () => abandoned.abort();
-          extra.signal.addEventListener("abort", abandon, { once: true });
+          const stopWaiting = () => abandoned.abort(PROVIDER_STOPPED_WAITING);
+          extra.signal.addEventListener("abort", stopWaiting, { once: true });
           route.running.set(extra.requestId, abandoned);
           const progressToken = extra._meta?.progressToken;
           let progress = 0;
@@ -388,7 +395,7 @@ export class LocalMcpBridge {
             Effect.ensuring(
               Effect.sync(() => {
                 clearInterval(keepAlive);
-                extra.signal.removeEventListener("abort", abandon);
+                extra.signal.removeEventListener("abort", stopWaiting);
                 if (route.running.get(extra.requestId) === abandoned) route.running.delete(extra.requestId);
               }),
             ),
@@ -418,7 +425,7 @@ export class LocalMcpBridge {
         for (const message of Array.isArray(body) ? body : body ? [body] : []) {
           const cancelled = CancelledNotificationSchema.safeParse(message);
           const requestId = cancelled.success ? cancelled.data.params.requestId : undefined;
-          if (requestId !== undefined) route.running.get(requestId)?.abort();
+          if (requestId !== undefined) route.running.get(requestId)?.abort(PROVIDER_STOPPED_WAITING);
         }
         mcpResult(yield* Effect.result(mcpCall(() => transport.handleRequest(request, response, body))));
       } catch {

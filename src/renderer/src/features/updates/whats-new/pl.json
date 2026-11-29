@@ -1,5 +1,221 @@
 [
   {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Zaktualizuj także do tej wersji każdy dołączony serwer. Wyższy limit kont, zmiany w dostępie do MCP i wiele poprawek poniżej działają na serwerze tylko wtedy, gdy serwer ma tę wersję."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Rozszerzenie Chrome ma przełącznik „Udostępniaj karty przeglądarki” w swoich ustawieniach. Udostępnianie kart pozostaje włączone, dopóki nie wyłączysz przełącznika."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Dostawca może teraz mieć do 100 kont. Wcześniej limit wynosił 20.",
+          "Twoje połączenia z serwerami pozostają otwarte, gdy serwer Signal OpenBot uruchamia się ponownie albo zatrzymuje na konserwację.",
+          "Na dołączonym serwerze serwer MCP, który dodaje członek, działa tylko w agentach, którymi ten członek może zarządzać. Członkowie nie widzą już wartości sekretnych serwerów MCP, którymi nie mogą zarządzać."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Agent Codex odpowiada teraz na wiadomość, którą wyślesz, gdy pracuje. Wcześniej wiadomość mogła nie dostać odpowiedzi.",
+          "Agent może klikać, pisać i przewijać we współdzielonej karcie Chrome, która nie jest na wierzchu. Wcześniej każda akcja zatrzymywała się po 20 sekundach.",
+          "Gdy przełączasz serwery, obszar roboczy drugiego serwera pokazuje się, gdy tylko jest gotowy.",
+          "Menu, wyskakujące okna i podpowiedzi znów są nieprzezroczyste na komputerze, który rysuje na procesorze, na przykład w maszynie wirtualnej.",
+          "W długim czacie każda odpowiedź pokazuje się pod wiadomością, na którą odpowiada."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.0",
+    "date": "2026-11-27",
+    "notices": [
+      "Zaktualizuj także do tej wersji każdy dołączony serwer. Ustawienie zdalnych treści, szybsze czaty i kanały, filmy na kanwie oraz wiele poprawek poniżej działają na serwerze tylko wtedy, gdy serwer ma tę wersję."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Umieszczaj filmy i pliki audio na kanwie. Upuszczaj je, wklejaj lub wysyłaj, tak jak obrazy. Krok zasobu odtwarza klip i może wysłać go do agenta albo do kroku wideo.",
+          "Nowe ustawienie serwera „Wczytuj treści zdalne w czatach” znajduje się w Ustawienia serwera › Ogólne › Prywatność. Gdy jest wyłączone, co jest domyślne, czaty nie wczytują nic z innych stron, dopóki nie klikniesz.",
+          "Wklejaj obrazy do czatu rozszerzenia Chrome: w czatach z agentami, w wątkach i na kanałach."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Na dołączonym serwerze aplikacja na komputer i klient webowy same na bieżąco aktualizują agentów, kanały, rutyny, przepływy pracy i najnowsze wiadomości. Serwer wysyła tylko to, co się zmieniło.",
+          "Na dołączonym serwerze reakcje, oznaczenia przeczytania, przełączniki rutyn, polecenia kanałów i zmiany w wiadomościach w kolejce pokazują się od razu. Czaty i kanały otwierają się szybciej.",
+          "Serwer z wieloma agentami lub długą historią wiadomości zużywa znacznie mniej procesora. Przy 70 000 wiadomości wysyłanie wiadomości i otwieranie rozmowy są od 5 do 30 razy szybsze.",
+          "Ceny kredytów OpenBot za obrazy i wideo są w większości niższe, nawet o 80%.",
+          "Menu, listy wyboru, podpowiedzi oraz karty użycia i kredytów mają teraz efekt matowego szkła. Gdy wyłączysz efekty rozmycia, są jednolite."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Serwer MCP, który dodajesz pod adresem innego serwera MCP, teraz loguje się na własne konto. Wcześniej oba serwery używały jednego logowania.",
+          "Gdy lider kanału nie może przekierować wiadomości, kanał teraz mówi, dlaczego i co zrobić dalej.",
+          "Obrazy w czacie na dołączonym serwerze mają poprawny rozmiar, zanim się wczytają, więc czat się nie przesuwa.",
+          "W Windows aplikacja nie zatrzymuje się już na kilka sekund mniej więcej co 5 minut, gdy odczytuje zużycie planu Claude.",
+          "Gdy kontrola bezpieczeństwa modelu odrzuci obraz lub wideo za kredyty OpenBot, przepływ pracy i agent teraz mówią dlaczego. Kredyty nie są zużywane."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.80.0",
+    "date": "2026-11-26",
+    "notices": [
+      "Zaktualizuj także do tej wersji każdy dołączony serwer. Serwer z dużą historią czatów znów działa szybko po wersji 0.79.0. Aplikacja Apple Watch, wskaźniki przepływów pracy na żywo, opcja Rozkładaj i wiele poprawek poniżej działają na serwerze tylko wtedy, gdy serwer ma tę wersję."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Twój serwer odpowiada bezpośrednio aplikacji OpenBot Apple Watch. Zegarek działa, gdy OpenBot na iPhonie działa w tle albo jest zamknięty. Zapytania i odpowiedzi są szyfrowane od końca do końca między zegarkiem a serwerem.",
+          "Zobacz wskaźnik i wybrany krok każdej innej osoby, która ma otwarty ten sam przepływ pracy.",
+          "Ustawienia › Dostawcy › Łącz konta w pulę mają nową opcję: Rozkładaj. Przydziela agentów do kont z największą ilością pozostałego użycia, dzięki czemu wszystkie konta są wykorzystywane. Najpierw zapełniaj pozostaje domyślną opcją.",
+          "Każda płatność z portfela NEAR pokazuje w czacie kartę z jej stanem i linkiem do transakcji. Gdy konfigurujesz portfel albo zmieniasz wydatki, możesz wpisać własny dzienny limit.",
+          "MAGI-2 tworzy klipy wideo 1080p z dźwiękiem za kredyty OpenBot. Agent, który nie podaje modelu wideo, używa go teraz."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Strona Użycie pokazuje koszt i tokeny jako słupki skumulowane, z jednym kolorem dla każdego dostawcy. Ostatni raport zostaje na ekranie, gdy ładuje się nowy.",
+          "Strona Buy credits pokazuje każdy pakiet kredytów jako kartę we własnym kolorze, z ceną i ceną jednego kredytu.",
+          "Licencja Team obejmuje teraz do 25 użytkowników. Wcześniej maksimum wynosiło 10."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Serwer z dużą historią czatów znów działa szybko po aktualizacji do wersji 0.79.0. Wcześniej czyszczenie starych zdarzeń czatu zatrzymywało serwer na wiele sekund co minutę.",
+          "Pisanie w polu wiadomości już nie zacina się, gdy agent pisze odpowiedź.",
+          "W Windows agenci z funkcją Sterowanie komputerem znów widzą pulpit. Od wersji 0.77.0 dostawali czarny obraz.",
+          "Długi czat z wieloma obrazami zużywa dużo mniej pamięci.",
+          "Zaplanowane rutyny uruchamiają się znów same po krótkim błędzie bazy danych. Wcześniej jeden nieudany odczyt zatrzymywał wszystkie zaplanowane rutyny."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.79.0",
+    "date": "2026-11-25",
+    "notices": [
+      "Zaktualizuj także do tej wersji każdy dołączony serwer. Narzędzia do obrazów i wideo za kredyty, prośby o lokalizację oraz wiele poprawek poniżej działają na serwerze tylko wtedy, gdy serwer ma tę wersję."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agenci mogą tworzyć obrazy i filmy za kredyty OpenBot oraz edytować twoje zdjęcia. Karta zatwierdzenia pokazuje model, cenę i prompt. Zanim zezwolisz, możesz wybrać inny model. Pozycja Credits w lewym pasku pokazuje twoje saldo. Właściciel lub administrator może włączyć albo wyłączyć opcję „Agenci mogą używać kredytów”.",
+          "Agenci mogą płacić na stronach kryptowalutami z portfela NEAR Intents. Połącz go w Ustawienia serwera › Sejf › Krypto za pomocą klucza dostępu, a potem dodaj środki. Każda płatność czeka na twoje zatwierdzenie w czacie, chyba że dla danej strony wybierzesz „Zawsze zezwalaj”. Budżet dzienny ogranicza wydatki agentów. Portfel działa tylko na tym komputerze, a płatności używają prawdziwych środków.",
+          "Każde konto dostaje 10 darmowych kredytów powitalnych. Na stronie Credits możesz też zrealizować kod kredytowy przyciskiem Redeem code.",
+          "Karta przeglądarki agenta może poprosić o twoją lokalizację. Czat najpierw cię pyta, a ty wybierasz Blokuj, Zawsze zezwalaj albo Zezwól. Wcześniej przeglądarka zawsze blokowała prośbę.",
+          "Pasek boczny ma karty nad listą czatów: Wszystkie, Nieprzeczytane oraz foldery, które wybierzesz. Każda karta pokazuje swoje nieprzeczytane czaty."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Nowy krok przepływu pracy zaczyna się teraz od modelu, który może działać. Krok tekstowy używa twojego ulubionego modelu albo zwykłego modelu połączonego dostawcy.",
+          "Gdy masz tylko darmowe kredyty, lista modeli na karcie zatwierdzenia oznacza modele, za które płacą darmowe kredyty, znacznikiem „Darmowe kredyty”.",
+          "Panel boczny może podzielić się na do trzech grup, jedna nad drugą. Przeciągnij linię między dwiema grupami, aby zmienić ich wysokość."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Aplikacja zamarza rzadziej, głównie w Windows. Przez krótki czas zachowuje wyniki wolnych sprawdzeń i wykonuje wolną pracę w tle.",
+          "Gdy agent Claude kończy plan w trybie planowania, czat pokazuje teraz plan z przyciskami Zatwierdź i Stop planning. Wcześniej nie pojawiało się zatwierdzenie i agent zaczynał budować.",
+          "Wiadomość od innego agenta lub rutyny nie zatrzymuje już pracy zajętego agenta Claude.",
+          "Alert ze strony w karcie przeglądarki agenta nie zasłania już okna OpenBot, dopóki nie klikniesz OK. Alert zamyka się sam, a agent dostaje jego tekst.",
+          "Na pulpicie Linux X11 pisanie w OpenBot nie zatrzymuje się już po tym, jak agent użyje Sterowania komputerem w innej aplikacji. Jeśli pisanie już się zatrzymało, wyloguj się i zaloguj ponownie."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.78.0",
+    "date": "2026-11-24",
+    "notices": [
+      "Zaktualizuj także do tej wersji każdy dołączony serwer. Wiele poprawek poniżej działa na serwerze tylko wtedy, gdy serwer ma tę wersję."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Używaj głosu na kanałach. Gdy podyktujesz wiadomość na kanał, aplikacja odczytuje na głos odpowiedź agenta. Rozmowę głosową możesz też zacząć z pola wiadomości kanału.",
+          "Ukryj serwer na pasku serwerów. Serwer jest też ukryty na twoich pozostałych komputerach. Wybierz go w folderze „Ukryte serwery”, aby znów go pokazać."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Strona Zadania nazywa się teraz Wątki, tak jak w aplikacji na telefon i w panelu bocznym czatu.",
+          "Odpowiedzi strumieniowe i przepływy pracy działające jednocześnie zużywają mniej procesora, a klient webowy otwiera serwer szybciej."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Na Macu przyciski Połącz i Dodaj konto dla Claude otwierają teraz stronę logowania Claude z poziomu OpenBot.",
+          "Gdy połączenie z dołączonym serwerem przestaje przesyłać dane, aplikacja sama łączy się ponownie.",
+          "Długie kanały na dołączonym serwerze otwierają się i aktualizują szybciej.",
+          "Wynik przepływu pracy „Powiadomienie” albo krok czekający na zatwierdzenie wysyła teraz powiadomienie na telefon.",
+          "Czat z Gemini działa dalej, gdy Google odrzuca wynik narzędzia. Wcześniej każda kolejna wiadomość kończyła się błędem."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.77.0",
+    "date": "2026-11-23",
+    "notices": [
+      "Zaktualizuj także do tej wersji każdy serwer, do którego dołączyłeś. Na serwerze modele płatne kredytami OpenBot, wstrzymane i wyeksportowane przepływy pracy, czaty WhatsApp tylko do odczytu, prośby o lokalizację oraz wybór serwera Signal działają tylko wtedy, gdy serwer ma tę wersję.",
+      "Po tej aktualizacji starsza wersja OpenBot nie może otworzyć twoich danych."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Kup kredyty OpenBot dla siebie lub dla serwera przyciskiem „Credits” w pasku stron albo w Ustawienia → Rozliczenia. Płatna licencja daje też darmowe kredyty co miesiąc.",
+          "Kroki z obrazami i wideo w przepływie pracy mogą używać modeli OpenBot opłacanych twoimi kredytami, bez dodatkowego logowania. Ustaw w kroku opcję „Liczba”, aby uzyskać jednocześnie do 4 wyników.",
+          "Wstrzymaj przepływ pracy z jego menu. Możesz też wyeksportować przepływ pracy do pliku i zaimportować go na innym komputerze lub serwerze.",
+          "Wpisz {{ w kroku przepływu pracy, aby dodać pole z wcześniejszego kroku. Wyzwalacze Harmonogram, GitHub, Discord, Telegram i Slack też teraz podają pola.",
+          "Agent może poprosić o twoją lokalizację, gdy prośba jej wymaga, na przykład „restauracje w pobliżu”. Nic nie jest wysyłane, dopóki nie odpowiesz.",
+          "Ustaw dozwolony kontakt lub grupę WhatsApp jako tylko do odczytu. Twoi agenci mogą czytać czat, a OpenBot nigdy w nim nie pisze."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Bezczynny czat Claude lub Pi z 200K lub więcej tokenów kontekstu sam się kompaktuje, zanim wygaśnie jego 1-godzinna pamięć podręczna promptu. Kosztuje to mniej niż ponowne odczytanie pełnego kontekstu. Wyłącz to w Ustawienia serwera → Dostawcy.",
+          "Wybierz serwer Signal danego serwera w Ustawienia serwera → Ogólne. „Automatycznie” zachowuje najbliższy.",
+          "Agenci Gemini z „Pełnym dostępem” używają narzędzi OpenBot, takich jak pamięć, przeglądarka i kanały, bez karty zatwierdzenia."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Wiadomość wysłana do agenta Claude podczas jego pracy trafia do niego od razu, także gdy uruchamia subagenta lub długie narzędzie.",
+          "Agent ChatGPT (Codex) ustawiony na „Najpierw pytaj” pyta cię teraz, zanim uruchomi polecenie lub zmieni plik.",
+          "Hostowany lub samodzielnie hostowany serwer, który przestaje odpowiadać, uruchamia się znowu sam po 10 minutach.",
+          "Na macOS dok agentów nie spowalnia już OpenBot ani całego komputera.",
+          "Długie czaty przewijają się płynnie. Wcześniej czat z ponad 100 wiadomościami szarpał podczas przewijania."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.76.0",
     "date": "2026-11-21",
     "notices": [

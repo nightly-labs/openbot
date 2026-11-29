@@ -13,7 +13,9 @@ export interface RouteWake {
 
 export type RouteWaker = (route: IngressRoute, wake: boolean) => Effect.Effect<RouteWake | null>;
 
-type OfflineOutcome = "queued" | "hosted" | "unavailable";
+type OfflineOutcome = "queued" | "hosted" | "unavailable" | "unlinked";
+
+const FAILED_LOOKUP: RouteWake = { hostId: null, state: "not_hosted" };
 
 export interface IngressQueueLimits {
   ttlMilliseconds: number;
@@ -54,6 +56,19 @@ interface QueueEntry extends QueuedFrame {
   sentTo: string | null;
   bytes: number;
   expiresAt: number;
+}
+
+export interface HandedOverQueue {
+  keys: [string, string][];
+  entries: {
+    id: string;
+    hostId: string;
+    route: IngressRoute;
+    routeKey: string;
+    sealed: string;
+    telegramCallback: QueuedFrame["telegramCallback"];
+    expiresAt: number;
+  }[];
 }
 
 export function queueRouteKey(platform: IngressRoute["platform"], key: string): string {
@@ -103,6 +118,60 @@ export class IngressQueue {
     this.#bytes = 0;
   }
 
+  handOver(): HandedOverQueue {
+    const now = this.#now();
+    const entries: HandedOverQueue["entries"] = [];
+    for (const [hostId, queue] of this.#queues) {
+      for (const entry of queue) {
+        if (!entry.sealed || entry.expiresAt <= now) continue;
+        entries.push({
+          id: entry.id,
+          hostId,
+          route: entry.ingressRoute,
+          routeKey: entry.route,
+          sealed: entry.sealed,
+          telegramCallback: entry.telegramCallback,
+          expiresAt: entry.expiresAt,
+        });
+      }
+    }
+    const keys = [...this.#keys];
+    this.#queues.clear();
+    this.#bytes = 0;
+    return { keys, entries };
+  }
+
+  adopt(queue: HandedOverQueue): void {
+    for (const [hostId, key] of queue.keys) if (!this.#keys.has(hostId)) this.rememberKey(hostId, key);
+    const now = this.#now();
+    for (const item of queue.entries) {
+      const entries = this.#queues.get(item.hostId) ?? [];
+      const bytes = item.sealed.length;
+      if (
+        item.expiresAt <= now ||
+        entries.length >= this.#limits.maximumPerHost ||
+        this.#bytes + bytes > this.#limits.maximumBytes ||
+        entries.reduce((total, entry) => total + entry.bytes, 0) + bytes > this.#limits.maximumBytesPerHost
+      )
+        continue;
+      if (entries.some((entry) => entry.id === item.id)) continue;
+      entries.push({
+        id: item.id,
+        ingressRoute: item.route,
+        route: item.routeKey,
+        sealed: item.sealed,
+        telegramCallback: item.telegramCallback,
+        order: ++this.#order,
+        sentTo: null,
+        bytes,
+        expiresAt: Math.min(item.expiresAt, now + this.#limits.ttlMilliseconds),
+      });
+      this.#queues.set(item.hostId, entries);
+      this.#bytes += bytes;
+    }
+    if (queue.entries.length > 0) this.#startExpiry();
+  }
+
   readonly offline = Effect.fn("IngressQueue.offline")(function* (
     this: IngressQueue,
     route: IngressRoute,
@@ -114,6 +183,7 @@ export class IngressQueue {
     const order = ++this.#order;
     if (!this.#waker) return "unavailable";
     const wake = yield* this.#check(route, routeKey, wakes);
+    if (wake.hostId === null && wake !== FAILED_LOOKUP) return "unlinked";
     if (!wakes) return wake.state === "sleeping" || wake.state === "starting" ? "hosted" : "unavailable";
     if (wake.state !== "starting" || !wake.hostId) return "unavailable";
     return yield* this.#add(order, wake.hostId, route, routeKey, message, telegramCallback);
@@ -245,7 +315,7 @@ export class IngressQueue {
     this.#pending.set(routeKey, { answer: result, wake });
     const waker = this.#waker;
     const asked = waker ? yield* waker(route, wake) : null;
-    const answer: RouteWake = asked ?? { hostId: null, state: "not_hosted" };
+    const answer: RouteWake = asked ?? FAILED_LOOKUP;
     if (asked) {
       this.#routes.delete(routeKey);
       dropOldest(this.#routes, MAXIMUM_ROUTES);

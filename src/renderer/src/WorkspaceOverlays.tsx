@@ -13,6 +13,7 @@ import { VAULT_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/vault-
 import { VAULT_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v1";
 import { VAULT_V2_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v3";
+import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import { classifyFailure } from "@openbot/telemetry";
 import { isAgentAccount } from "@openbot/ui/components/provider-accounts";
 import type { AcpRegistrySettingsApi } from "@openbot/ui/features/custom-providers/AcpRegistrySettings";
@@ -76,6 +77,7 @@ import { useUpdates } from "./features/updates/updates-context";
 import { useWhatsNew } from "./features/updates/whats-new-context";
 import { usePlanLimitRows } from "./features/usage/plan-limit-rows";
 import { createLinkAccountStore } from "./features/vault/stores/link-account-store";
+import { createNearWalletStore } from "./features/vault/stores/near-wallet-store";
 import { createVaultStore } from "./features/vault/stores/vault-store";
 import { desktopVaultCalls, hostVaultCalls } from "./features/vault/vault-port";
 import { useWindowPage } from "./features/window/window-page-context";
@@ -126,8 +128,6 @@ export function WorkspaceOverlays(props: AccountProps) {
   );
 }
 
-const OWNER_TRANSFER_FOCUS_RELOAD_MS = 60_000;
-
 function OwnerTransfers() {
   const platform = usePlatform();
   const { refreshServers } = useServers();
@@ -139,7 +139,7 @@ function OwnerTransfers() {
   };
   const unsubscribe = appPort().auth.onOwnerTransfersChanged(reload);
   const focus = () => {
-    if (Date.now() - reloadedAt >= OWNER_TRANSFER_FOCUS_RELOAD_MS) reload();
+    if (Date.now() - reloadedAt >= REMOTE_ACCOUNT_CHECK_INTERVAL_MS) reload();
   };
   window.addEventListener("focus", focus);
   onCleanup(() => {
@@ -225,11 +225,11 @@ export function SkillsMarketplace() {
 
 function PlanReminder() {
   const platform = usePlatform();
-  const { orderedServers, callbacks } = useServerActions();
+  const { allServers, callbacks } = useServerActions();
   return (
     <Show when={platform.chatWindow === null}>
       <ServerPlanReminder
-        servers={orderedServers()}
+        servers={allServers()}
         planDeletesAt={callbacks.planDeletesAt}
         onRenew={callbacks.onRenewPlan}
       />
@@ -609,6 +609,7 @@ function ServerSettings() {
   });
   const vaultApiKeys = createMemo(() => serverCanAdminister(serverSettingsTarget(), VAULT_V2_CAPABILITY));
   const vaultTwoStep = createMemo(() => serverCanAdminister(serverSettingsTarget(), VAULT_V3_CAPABILITY));
+  const nearAgents = () => (activeServer()?.kind === "local" ? agentList() : undefined);
   const vaultImport = createMemo(() => serverCanAdminister(serverSettingsTarget(), VAULT_IMPORT_CAPABILITY));
   const vault = createMemo(() => {
     const serverId = vaultServerId();
@@ -619,6 +620,8 @@ function ServerSettings() {
       apiKeys: vaultApiKeys(),
       twoStep: vaultTwoStep(),
       link: local ? createLinkAccountStore() : undefined,
+      near: local ? createNearWalletStore() : undefined,
+      nearAgents,
       listAgents: () => appPort().agent.listAgents(serverId),
     };
   });
@@ -910,7 +913,10 @@ function ServerSettings() {
           }
           hostUpdate={{}}
           hostTimezone={{}}
+          hostVoiceModel={{}}
+          hostSignalHome={{}}
           hostTurnLimits={{}}
+          mediaApprovalCredits={{}}
           hostPersonality={{}}
           hostMemoryLimit={{}}
           memoryReview={{}}
@@ -1013,7 +1019,12 @@ function AppSettings(props: AccountProps) {
     const choose = providerAccounts()?.setLiveVoiceAccount;
     const codex = agentStatus().providers?.find((row) => row.id === "codex");
     if (!choose || !codex?.accounts) return undefined;
-    return { accounts: codex.accounts, accountId: codex.liveVoiceAccount ?? null, choose };
+    return {
+      accounts: codex.accounts,
+      accountId: codex.liveVoiceAccount ?? null,
+      defaultUsesKey: codex.apiKeyInUse === true,
+      choose,
+    };
   };
   const {
     appSettingsOpen,
@@ -1079,6 +1090,9 @@ function AppSettings(props: AccountProps) {
         billingApi={appPort().billing}
         referralApi={appPort().referral}
         licenseApi={appPort().license}
+        creditsApi={appPort().credits}
+        onCreditsChange={windowPage.adoptCredits}
+        onBuyCredits={(serverId) => windowPage.openCredits(serverId)}
         onContactUs={() => void appPort().openExternal("hosted-server-contact")}
         hostedServersApi={appPort().hostedServers}
         onAddHostedServer={() => {

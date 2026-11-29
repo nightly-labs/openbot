@@ -17,8 +17,10 @@ import {
   isProviderEnvironmentProvider,
   MAX_PROVIDER_ACCOUNTS,
   PROMPT_CACHE_TTLS,
+  PROVIDER_ACCOUNT_POOL_STRATEGIES,
   type PromptCacheTtl,
   type ProviderAccountPool,
+  type ProviderAccountPoolStrategy,
   type ProviderAccountState,
   type ProviderEnvironment,
   type ProviderEnvironmentVariableInput,
@@ -83,6 +85,7 @@ import { ProviderAccountRenameField } from "../../components/ProviderAccountList
 import type { ProviderPickerOption } from "../../components/ProviderPicker";
 import {
   accountCodeSignInOffered,
+  earlierAccountWithSameEmail,
   hasKeyAccounts,
   isApiKeyAccount,
   isProviderKeyAccount,
@@ -118,9 +121,18 @@ export type ProviderDefaultChoice = AgentProviderId | "custom";
 
 export interface ProviderPromptCache {
   value: PromptCacheTtl | null;
+  appliesToPi: boolean;
   pending: boolean;
   error: string | null;
   onChange: (ttl: PromptCacheTtl) => void;
+  compaction?: ProviderCacheExpiryCompaction | undefined;
+}
+
+export interface ProviderCacheExpiryCompaction {
+  value: boolean | null;
+  pending: boolean;
+  error: string | null;
+  onChange: (enabled: boolean) => void;
 }
 
 export interface ProviderClaudeCompactWindow {
@@ -604,7 +616,12 @@ function ProviderPage(props: PageProps) {
           <ApiKeySection {...props} row={row} />
         </Show>
         <RuntimeSection {...props} row={row} />
-        <Show when={props.option.id === "claude" && props.promptCache}>
+        <Show
+          when={
+            (props.option.id === "claude" || (props.option.id === "pi" && props.promptCache?.appliesToPi)) &&
+            props.promptCache
+          }
+        >
           {(cache) => <PromptCacheSection cache={cache()} disabled={props.disabled} menuMount={props.menuMount} />}
         </Show>
         <Show when={props.option.id === "claude" && props.claudeCompactWindow}>
@@ -803,8 +820,11 @@ function AccountsSection(props: SectionProps) {
   const poolOffered = () => Boolean(props.accountActions?.setPool) && (planAccounts().length > 1 || Boolean(pool()));
   const poolLabelId = `provider-settings-${props.option.id}-pool-label`;
   const maxAccounts = () => props.accountActions?.maxAccounts ?? MAX_PROVIDER_ACCOUNTS;
-  const setPool = (enabled: boolean, leftOut: readonly string[]) =>
-    run(props.option.name, () => props.accountActions?.setPool?.(props.option.id, enabled, leftOut));
+  const setPool = (enabled: boolean, leftOut: readonly string[], strategy?: ProviderAccountPoolStrategy) =>
+    run(props.option.name, () => props.accountActions?.setPool?.(props.option.id, enabled, leftOut, strategy));
+  const poolStrategy = () => pool()?.strategy ?? "fillFirst";
+  const poolDescription = (): AppTextKey =>
+    poolStrategy() === "spread" ? "provider.account.poolSpreadDescription" : "provider.account.poolDescription";
   const removeDescription = (account: ProviderPickerAccount | null) => {
     if (!account) return "";
     const first = accounts()[0];
@@ -860,7 +880,7 @@ function AccountsSection(props: SectionProps) {
           <Item class="settings-modal-row">
             <ItemContent>
               <ItemTitle id={poolLabelId}>{t("provider.account.pool")}</ItemTitle>
-              <ItemDescription>{t("provider.account.poolDescription")}</ItemDescription>
+              <ItemDescription>{t(poolDescription())}</ItemDescription>
             </ItemContent>
             <ItemActions>
               <Switch
@@ -868,6 +888,21 @@ function AccountsSection(props: SectionProps) {
                 disabled={props.disabled === true}
                 aria-labelledby={poolLabelId}
                 onChange={(enabled: boolean) => setPool(enabled, pool()?.leftOut ?? [])}
+              />
+            </ItemActions>
+          </Item>
+        </Show>
+        <Show when={poolOffered() && pool() && props.accountActions?.poolStrategy}>
+          <Item class="settings-modal-row">
+            <ItemContent>
+              <ItemTitle>{t("provider.account.poolStrategy")}</ItemTitle>
+            </ItemContent>
+            <ItemActions>
+              <PoolStrategySelect
+                value={poolStrategy()}
+                disabled={props.disabled === true}
+                menuMount={props.menuMount}
+                onChange={(strategy) => setPool(true, pool()?.leftOut ?? [], strategy)}
               />
             </ItemActions>
           </Item>
@@ -1017,6 +1052,48 @@ const OTHER_VERSION_ACTION = {
   system: "provider.settings.useDownloadedVersion",
 } as const satisfies Record<NonNullable<AgentProviderStatus["cliSource"]>, keyof AppMessages>;
 
+interface PoolStrategyOption {
+  readonly id: ProviderAccountPoolStrategy;
+  readonly labelKey: AppTextKey;
+}
+
+const POOL_STRATEGY_OPTION: Record<ProviderAccountPoolStrategy, PoolStrategyOption> = {
+  fillFirst: { id: "fillFirst", labelKey: "provider.account.poolFillFirst" },
+  spread: { id: "spread", labelKey: "provider.account.poolSpread" },
+};
+const POOL_STRATEGY_OPTIONS = PROVIDER_ACCOUNT_POOL_STRATEGIES.map((id) => POOL_STRATEGY_OPTION[id]);
+
+function PoolStrategySelect(props: {
+  value: ProviderAccountPoolStrategy;
+  disabled: boolean;
+  menuMount: HTMLElement | undefined;
+  onChange: (strategy: ProviderAccountPoolStrategy) => void;
+}) {
+  const { t } = useText();
+  return (
+    <Select<PoolStrategyOption>
+      class="provider-settings-select"
+      options={POOL_STRATEGY_OPTIONS}
+      optionValue="id"
+      optionTextValue={(option) => t(option.labelKey)}
+      value={POOL_STRATEGY_OPTION[props.value]}
+      disabled={props.disabled}
+      onChange={(option) => {
+        if (option && option.id !== props.value) props.onChange(option.id);
+      }}
+      placement="bottom-end"
+      itemComponent={(itemProps) => (
+        <SelectItem item={itemProps.item}>{t(itemProps.item.rawValue.labelKey)}</SelectItem>
+      )}
+    >
+      <SelectTrigger size="sm" aria-label={t("provider.account.poolStrategy")}>
+        <SelectValue<PoolStrategyOption>>{(state) => t(state.selectedOption().labelKey)}</SelectValue>
+      </SelectTrigger>
+      <SelectContent mount={props.menuMount} />
+    </Select>
+  );
+}
+
 function AccountRow(
   props: SectionProps & {
     account: ProviderPickerAccount;
@@ -1034,6 +1111,12 @@ function AccountRow(
   const { t, format, sourceText } = useText();
   const [renaming, setRenaming] = createSignal(false);
   const name = () => providerAccountName(t, props.accounts, props.account.id);
+  const sameEmailNote = () => {
+    const earlier = earlierAccountWithSameEmail(props.accounts, props.account.id);
+    return earlier
+      ? t("provider.account.sameEmail", { name: providerAccountName(t, props.accounts, earlier.id) })
+      : null;
+  };
   const own = () => props.account.id === DEFAULT_PROVIDER_ACCOUNT_ID;
   const apiKey = () => isApiKeyAccount(props.account.id);
   const keyAccount = () => isProviderKeyAccount(props.option.id, props.account.id);
@@ -1051,6 +1134,7 @@ function AccountRow(
   const detail = () =>
     [
       props.account.email && props.account.email !== name() ? props.account.email : null,
+      sameEmailNote(),
       agents().length > 0 ? t("provider.account.usedBy", { agents: format.list(agents()) }) : null,
     ]
       .filter(Boolean)
@@ -1406,11 +1490,16 @@ function SignInSection(props: SectionProps & { keyShown: boolean; runtimeMissing
                 type="button"
                 variant="outline"
                 size="sm"
-                aria-label={t("provider.aria.codeFallback", { name: props.option.name })}
+                aria-label={t(
+                  row().alternative() === "address" ? "provider.aria.addressFallback" : "provider.aria.codeFallback",
+                  { name: props.option.name },
+                )}
                 disabled={props.disabled}
                 onClick={row().signInAlternative}
               >
-                {t("provider.action.signInWithCode")}
+                {t(
+                  row().alternative() === "address" ? "provider.action.pasteAddress" : "provider.action.signInWithCode",
+                )}
               </Button>
             </Show>
             <Show when={row().signingIn() && props.onCancelProviderSignIn}>
@@ -1545,7 +1634,9 @@ function ApiKeySection(props: SectionProps) {
                       ? saved()
                         ? t("provider.settings.codexKeyInUse")
                         : t("provider.settings.codexKeyAlternative")
-                      : t("provider.settings.keyAlternative", { name: props.option.name })}
+                      : props.option.id === "muse" && saved()
+                        ? t("provider.settings.museKeyInUse")
+                        : t("provider.settings.keyAlternative", { name: props.option.name })}
             </ItemDescription>
           </ItemContent>
           <ItemActions>
@@ -1815,8 +1906,45 @@ function PromptCacheSection(props: {
             )}
           </Show>
         </Item>
+        <Show when={props.cache.compaction}>
+          {(compaction) => <CacheExpiryCompactionRow compaction={compaction()} disabled={props.disabled} />}
+        </Show>
       </ItemGroup>
     </SettingsSection>
+  );
+}
+
+function CacheExpiryCompactionRow(props: { compaction: ProviderCacheExpiryCompaction; disabled: boolean | undefined }) {
+  const { t } = useText();
+  return (
+    <Item class="settings-modal-row">
+      <ItemContent>
+        <ItemTitle id="provider-settings-cache-expiry-compaction-label">
+          {t("provider.settings.cacheExpiryCompaction")}
+        </ItemTitle>
+        <Show
+          when={props.compaction.error}
+          fallback={<ItemDescription>{t("provider.settings.cacheExpiryCompactionDescription")}</ItemDescription>}
+        >
+          {(message) => (
+            <ItemDescription class="provider-settings-error" role="alert">
+              {message()}
+            </ItemDescription>
+          )}
+        </Show>
+      </ItemContent>
+      <Show when={props.compaction.value !== null}>
+        <ItemActions>
+          <Switch
+            checked={props.compaction.value === true}
+            disabled={Boolean(props.disabled || props.compaction.pending)}
+            aria-busy={props.compaction.pending ? "true" : "false"}
+            aria-labelledby="provider-settings-cache-expiry-compaction-label"
+            onChange={(enabled: boolean) => props.compaction.onChange(enabled)}
+          />
+        </ItemActions>
+      </Show>
+    </Item>
   );
 }
 
@@ -2464,12 +2592,25 @@ function servesCustomEndpoints(props: ProviderSettingsPageProps): boolean {
 }
 
 function CustomEndpointsPage(props: ProviderSettingsPageProps) {
-  const { t, format } = useText();
+  const { t, format, errorMessage } = useText();
   const endpoints = () => props.customProviders ?? [];
   const engine = () => props.options.find((option) => option.id === "opencode");
   const ready = () => servesCustomEndpoints(props);
+  const engineOff = () => !ready() && Boolean(engine()?.off);
+  const turnOnOffered = () => engineOff() && Boolean(props.onSetProviderOn);
+  const [turningOn, setTurningOn] = createSignal(false);
+  async function turnEngineOn() {
+    setTurningOn(true);
+    try {
+      await props.onSetProviderOn?.("opencode", true);
+    } catch (error) {
+      toast.error(errorMessage(error, t("error.provider.useChangeFailed")));
+    } finally {
+      setTurningOn(false);
+    }
+  }
   const engineAction = () => {
-    if (ready() || (!props.onDownloadProvider && !props.onCancelProviderDownload)) return undefined;
+    if (ready() || turnOnOffered() || (!props.onDownloadProvider && !props.onCancelProviderDownload)) return undefined;
     return customEngineDownloadAction(engine());
   };
   const runsOn = (endpoint: CustomProviderSummary) =>
@@ -2491,7 +2632,9 @@ function CustomEndpointsPage(props: ProviderSettingsPageProps) {
         subtitle={
           ready() || !engine()
             ? t("provider.custom.description")
-            : providerStatusLabel(t, format, engine()?.state ?? "checking")
+            : engineOff()
+              ? t("provider.settings.turnOnFirst", { name: engine()?.name ?? "" })
+              : providerStatusLabel(t, format, engine()?.state ?? "checking")
         }
       />
       <SettingsSection
@@ -2500,17 +2643,33 @@ function CustomEndpointsPage(props: ProviderSettingsPageProps) {
           <Show
             when={engineAction()}
             fallback={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={t("provider.custom.addLabel")}
-                disabled={props.disabled || !ready()}
-                onClick={() => props.onAddCustomProvider?.()}
+              <Show
+                when={turnOnOffered()}
+                fallback={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={t("provider.custom.addLabel")}
+                    disabled={props.disabled || !ready()}
+                    onClick={() => props.onAddCustomProvider?.()}
+                  >
+                    <Plus aria-hidden="true" />
+                    {t("common.add")}
+                  </Button>
+                }
               >
-                <Plus aria-hidden="true" />
-                {t("common.add")}
-              </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  aria-label={t("provider.aria.use", { name: engine()?.name ?? "" })}
+                  loading={turningOn()}
+                  disabled={props.disabled || turningOn()}
+                  onClick={() => void turnEngineOn()}
+                >
+                  {t("provider.settings.useTitle", { name: engine()?.name ?? "" })}
+                </Button>
+              </Show>
             }
           >
             {(action) => (

@@ -4,11 +4,13 @@ import { isDynamicRecord, isFunction } from "@openbot/contracts/runtime-values";
 import type { Effect } from "effect";
 import type { AuthStoreError } from "./d1-auth-repository";
 import type { EmailDeliveryError } from "./email-delivery";
+import type { HostState } from "./host-state-object";
 import { observedD1 } from "./observed-d1";
 import type { SmtpContactMessage, SmtpFailure, SmtpLicenseMessage, SmtpWelcomeMessage } from "./smtp-email-delivery";
 
 export interface WorkerBindings {
   DB: D1Database;
+  CF_VERSION_METADATA?: WorkerVersionMetadata;
   AVATARS: R2Bucket;
   SKILLS: R2Bucket;
   SITES: R2Bucket;
@@ -19,11 +21,24 @@ export interface WorkerBindings {
   GITHUB_TOKEN_RATE_LIMITER: RateLimit;
   LIVE_ACTIVITY_RATE_LIMITER?: RateLimit;
   FEEDBACK_RATE_LIMITER?: RateLimit;
+  WATCH_TICKET_RATE_LIMITER?: RateLimit;
+  AUTH_IP_RATE_LIMITER?: RateLimit;
+  AUTH_TICKET_IP_RATE_LIMITER?: RateLimit;
+  CONTACT_IP_RATE_LIMITER?: RateLimit;
+  NEAR_RELAY_RATE_LIMITER?: RateLimit;
+  NEAR_CREATE_RATE_LIMITER?: RateLimit;
   AUTH_EXPOSE_DEVELOPMENT_CODE?: string;
+  BROWSER_EXTENSION_IDS?: string;
   EMAIL_SMTP_HOST?: string;
   EMAIL_SMTP_PORT?: string;
   EMAIL_SMTP_USERNAME?: string;
   EMAIL_SMTP_PASSWORD?: string;
+  EMAIL_SMTP_OVERFLOW_USERNAME?: string;
+  EMAIL_SMTP_OVERFLOW_PASSWORD?: string;
+  EMAIL_SMTP_OVERFLOW_2_USERNAME?: string;
+  EMAIL_SMTP_OVERFLOW_2_PASSWORD?: string;
+  EMAIL_SMTP_OVERFLOW_3_USERNAME?: string;
+  EMAIL_SMTP_OVERFLOW_3_PASSWORD?: string;
   EMAIL_FROM?: string;
   EMAIL_REPLY_TO?: string;
   EMAIL_LICENSE_FROM?: string;
@@ -33,8 +48,15 @@ export interface WorkerBindings {
   EMAIL_DELIVERY_WEBHOOK_URL?: string;
   EMAIL_DELIVERY_WEBHOOK_SECRET?: string;
   SKILLS_ADMIN_TOKEN?: string;
+  MEDIA_GATEWAY?: Fetcher;
+  NEAR_INTENTS_PARTNER_KEY?: string;
+  NEAR_INTENTS_AGENT_API_URL?: string;
   SITE_OPERATIONS_ADMIN_TOKEN?: string;
   SERVER_CLAIMS_ADMIN_TOKEN?: string;
+  CF_ACCESS_TEAM_DOMAIN?: string;
+  CF_ACCESS_ADMIN_AUD?: string;
+  STORE_REVIEW_EMAIL?: string;
+  STORE_REVIEW_CODE?: string;
   SITE_REPORT_HASH_SECRET?: string;
   COMPANY_SIGN_IN_SECRET?: string;
   HOSTED_ARCHIVE_KEY_SECRET?: string;
@@ -53,6 +75,8 @@ export interface WorkerBindings {
   REMOTE_AUTH_WEBHOOK_URL?: string;
   REMOTE_AUTH_WEBHOOK_URLS?: string;
   REMOTE_AUTH_WEBHOOK_SECRET?: string;
+  HOST_STATE?: DurableObjectNamespace<HostState>;
+  HOST_STATE_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
   SIGNAL_ENTRY_DNS_TOKEN?: string;
   SLACK_ROUTE_PRIVATE_JWK?: string;
@@ -232,6 +256,8 @@ export interface EmailChallengeRecord {
   deliveryState: EmailChallengeDeliveryState;
 }
 
+export type SessionReads = "replica" | "primary" | "strict";
+
 export interface AuthRepository {
   listAccountSessions(
     userId: string,
@@ -267,9 +293,24 @@ export interface AuthRepository {
     windowStart: number,
     limit: number,
   ): Effect.Effect<{ allowed: boolean; count: number; windowStart: number }, AuthStoreError>;
-  authenticate(sessionToken: string, now: number): Effect.Effect<AuthUser | null, AuthStoreError>;
-  authenticateDesktopSession(sessionToken: string, now: number): Effect.Effect<AuthUser | null, AuthStoreError>;
+  authenticate(sessionToken: string, now: number, reads?: SessionReads): Effect.Effect<AuthUser | null, AuthStoreError>;
+  authenticateDesktopSession(
+    sessionToken: string,
+    now: number,
+    reads?: SessionReads,
+  ): Effect.Effect<AuthUser | null, AuthStoreError>;
+  authenticateSessionId(
+    sessionId: string,
+    userId: string,
+    now: number,
+    reads?: SessionReads,
+  ): Effect.Effect<AuthUser | null, AuthStoreError>;
+  sessionForToken(
+    sessionToken: string,
+    now: number,
+  ): Effect.Effect<{ sessionId: string; user: AuthUser; expiresAt: number } | null, AuthStoreError>;
   revokeSession(sessionToken: string, now: number): Effect.Effect<void, AuthStoreError>;
+  forgetSessionToken(sessionToken: string, now: number): Effect.Effect<void, AuthStoreError>;
   revokeMobileSession(sessionToken: string, now: number): Effect.Effect<boolean, AuthStoreError>;
   updateUserName(userId: string, name: string, now: number): Effect.Effect<AuthUser, AuthStoreError>;
   updateUserAnalytics(
@@ -336,7 +377,11 @@ export interface AuthRepository {
     session: { id: string; token: string; expiresAt: number };
     device: MobileAuthDeviceIdentity;
   }): Effect.Effect<MobileAuthSessionResult | null, AuthStoreError>;
-  authenticateMobileSession(sessionToken: string, now: number): Effect.Effect<AuthUser | null, AuthStoreError>;
+  authenticateMobileSession(
+    sessionToken: string,
+    now: number,
+    reads?: SessionReads,
+  ): Effect.Effect<AuthUser | null, AuthStoreError>;
   listMobileAuthDevices(
     userId: string,
     now: number,

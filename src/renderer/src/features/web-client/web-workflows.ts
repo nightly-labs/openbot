@@ -2,10 +2,14 @@ import {
   type AgentEvent,
   type AttachmentSummary,
   decodeWorkflowFoldersSnapshot,
+  fillWorkflowFileExport,
   STORAGE_CAPABILITY,
   type TeamRealtimeEvent,
+  WORKFLOW_MEDIA_CATALOG_MAX,
+  type WorkflowFileMediaKind,
+  type WorkflowFileSaveResult,
   type WorkflowFolderAction,
-  type WorkflowMediaKind,
+  type WorkflowSummary,
 } from "@openbot/contracts/ipc";
 import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
@@ -15,10 +19,23 @@ import {
   WORKFLOW_FOLDERS_CAPABILITY,
   WORKFLOW_FOLDERS_ROUTES,
 } from "@openbot/contracts/team-protocol/workflow-folders-v1";
+import {
+  WORKFLOW_PRESENCE_CAPABILITY,
+  WORKFLOW_SPOT_EVENT,
+  type WorkflowSpotInput,
+} from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { WORKFLOWS_AGENT_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-agent-files-v1";
 import { WORKFLOWS_ANSWERS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-answers-v1";
 import { WORKFLOWS_CHANNELS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-channels-v1";
 import { WORKFLOWS_CHATS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-chats-v1";
+import {
+  WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_CAPABILITY,
+  WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_ROUTES,
+} from "@openbot/contracts/team-protocol/workflows-credit-media-unavailable-v1";
+import {
+  WORKFLOWS_CREDIT_MEDIA_CAPABILITY,
+  WORKFLOWS_CREDIT_MEDIA_ROUTES,
+} from "@openbot/contracts/team-protocol/workflows-credit-media-v1";
 import {
   WORKFLOWS_GITHUB_CAPABILITY,
   WORKFLOWS_GITHUB_ROUTES,
@@ -36,6 +53,7 @@ import {
   WORKFLOWS_MEDIA_CATALOG_V2_CAPABILITY,
   WORKFLOWS_MEDIA_CATALOG_V2_ROUTES,
 } from "@openbot/contracts/team-protocol/workflows-media-catalog-v2";
+import { WORKFLOWS_MEDIA_CLIPS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-media-clips-v1";
 import {
   WORKFLOWS_MEDIA_SERVICE_ACCOUNT_CAPABILITY,
   WORKFLOWS_MEDIA_SERVICE_ACCOUNT_ROUTES,
@@ -47,6 +65,14 @@ import {
   WORKFLOWS_MEDIA_ROUTES,
 } from "@openbot/contracts/team-protocol/workflows-media-v1";
 import {
+  WORKFLOWS_PAUSE_CAPABILITY,
+  WORKFLOWS_PAUSE_ROUTES,
+} from "@openbot/contracts/team-protocol/workflows-pause-v1";
+import {
+  WORKFLOWS_PORTABLE_CAPABILITY,
+  WORKFLOWS_PORTABLE_ROUTES,
+} from "@openbot/contracts/team-protocol/workflows-portable-v1";
+import {
   WORKFLOWS_STEP_SETTINGS_CAPABILITY,
   WORKFLOWS_STEP_SETTINGS_ROUTES,
 } from "@openbot/contracts/team-protocol/workflows-step-settings-v1";
@@ -56,7 +82,7 @@ import {
 } from "@openbot/contracts/team-protocol/workflows-sunra-v1";
 import { WORKFLOWS_CAPABILITY, WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/workflows-v1";
 import { runTeamEffect } from "@openbot/team-client";
-import { bytesToBase64 } from "@openbot/team-client/base64";
+import { base64ToBytes, bytesToBase64 } from "@openbot/team-client/base64";
 import {
   getHostAgentAccess,
   getStorageUsage,
@@ -70,11 +96,13 @@ import {
   uploadAttachmentDraft,
 } from "@openbot/team-client/team-api-requests";
 import {
+  decodeRemoteCreditMediaCredits,
   decodeRemoteHiggsfieldCredits,
   decodeRemoteHiggsfieldProviders,
   decodeRemoteMediaServiceAccounts,
   decodeRemoteMediaServiceCredits,
   decodeRemoteWorkflowDetail,
+  decodeRemoteWorkflowFileExport,
   decodeRemoteWorkflowGitHubCatalog,
   decodeRemoteWorkflowGitHubHistory,
   decodeRemoteWorkflowGitHubOptions,
@@ -83,6 +111,7 @@ import {
   decodeRemoteWorkflowMediaCredits,
   decodeRemoteWorkflowMediaPrice,
   decodeRemoteWorkflowMediaProviders,
+  decodeRemoteWorkflowMediaUnavailable,
   decodeRemoteWorkflowPicture,
   decodeRemoteWorkflowRunDetail,
   decodeRemoteWorkflowRunPage,
@@ -111,20 +140,29 @@ export interface WebWorkflowHostOptions {
   hostName: () => string | undefined;
   onHostEvent: (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
   onReconnect: (listener: () => void) => () => void;
+  setSpot: (input: WorkflowSpotInput) => void;
   githubConnector: GitHubConnectorPort;
   attachmentMedia: AttachmentMediaSource | undefined;
   previewMedia: AttachmentMediaSource | undefined;
+  download: (attachmentId: string) => Promise<{ base64: string }>;
+  saveFile: (file: { name: string; blob: Blob }) => void;
+  syncedList?: () => Promise<WorkflowSummary[] | null>;
 }
 
-function mediaSummary(id: string, kind: WorkflowMediaKind): AttachmentSummary {
-  const video = kind === "video";
+const MEDIA_SUMMARY_FILES: Record<WorkflowFileMediaKind, { name: string; mimeType: string }> = {
+  image: { name: "image.png", mimeType: "image/png" },
+  video: { name: "video.mp4", mimeType: "video/mp4" },
+  audio: { name: "audio.mp3", mimeType: "audio/mpeg" },
+};
+
+function mediaSummary(id: string, kind: WorkflowFileMediaKind): AttachmentSummary {
+  const image = kind === "image";
   return {
     id,
-    name: video ? "video.mp4" : "image.png",
-    mimeType: video ? "video/mp4" : "image/png",
+    ...MEDIA_SUMMARY_FILES[kind],
     size: 0,
-    kind: video ? "file" : "image",
-    previewKind: video ? "none" : "image",
+    kind: image ? "image" : "file",
+    previewKind: image ? "image" : "none",
     previewUrl: null,
   };
 }
@@ -135,13 +173,14 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
   const chatsSupported = () => placesSupported() && has(WORKFLOWS_CHATS_CAPABILITY);
   const channelsSupported = () => options.admin() && has(WORKFLOWS_CHANNELS_CAPABILITY);
   const githubSupported = () => has(WORKFLOWS_GITHUB_CAPABILITY);
+  const clipsSupported = () => has(WORKFLOWS_MEDIA_CAPABILITY) && has(WORKFLOWS_MEDIA_CLIPS_CAPABILITY);
   const tooOld = () => new Error(currentText().t("error.workflow.serverTooOld"));
   const [unloaded, setUnloaded] = createSignal<ReadonlySet<string>>(new Set());
   options.onReconnect(() => setUnloaded(new Set()));
   const loaded = (
     media: AttachmentMediaSource,
     attachmentId: string,
-    kind: WorkflowMediaKind,
+    kind: WorkflowFileMediaKind,
     size: "thumbnail" | "generated",
     key: string,
   ) => {
@@ -151,7 +190,7 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     });
     return media.url(attachmentId);
   };
-  const mediaUrl = (attachmentId: string, kind: WorkflowMediaKind) => {
+  const mediaUrl = (attachmentId: string, kind: WorkflowFileMediaKind) => {
     const media = options.attachmentMedia;
     return media ? loaded(media, attachmentId, kind, "thumbnail", `file:${attachmentId}`) : undefined;
   };
@@ -174,6 +213,23 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     return post(path, decodeWorkflowFoldersSnapshot, body);
   };
   const folders = () => postFolders(WORKFLOW_FOLDERS_ROUTES.read, {});
+  const presenceSupported = () => has(WORKFLOW_PRESENCE_CAPABILITY);
+  const setSpot = (input: WorkflowSpotInput) => {
+    if (presenceSupported()) options.setSpot(input);
+  };
+  const exportFile = async (workflowId: string): Promise<WorkflowFileSaveResult> => {
+    if (!has(WORKFLOWS_PORTABLE_CAPABILITY)) throw tooOld();
+    const source = await post(WORKFLOWS_PORTABLE_ROUTES.export, decodeRemoteWorkflowFileExport, { workflowId });
+    const filled = await fillWorkflowFileExport(source, (fileId) =>
+      options.download(fileId).then(
+        (file) => base64ToBytes(file.base64),
+        () => null,
+      ),
+    );
+    if (!filled.ok) return { saved: false, problem: filled.problem };
+    options.saveFile({ name: filled.name, blob: new Blob([filled.text], { type: "application/json" }) });
+    return { saved: true, problem: null };
+  };
   const folderAction = (action: WorkflowFolderAction) => postFolders(WORKFLOW_FOLDERS_ROUTES.actions, action);
   const empty = () => undefined;
   const run = <T>(effect: (request: TeamApiRequest) => Effect.Effect<T, TeamAdminRequestError>) =>
@@ -186,13 +242,62 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     });
     return optionsCall;
   };
+  const serviceProviders = async () => {
+    if (has(WORKFLOWS_MEDIA_SERVICE_ACCOUNT_CAPABILITY)) {
+      const accounts = await post(
+        WORKFLOWS_MEDIA_SERVICE_ACCOUNT_ROUTES.accounts,
+        decodeRemoteMediaServiceAccounts,
+        {},
+      );
+      return workflowMediaProvidersOf(accounts);
+    }
+    const [sunra, higgsfield] = await Promise.all([
+      has(WORKFLOWS_SUNRA_CAPABILITY)
+        ? post(WORKFLOWS_SUNRA_ROUTES.providers, decodeRemoteWorkflowMediaProviders, {})
+        : { sunra: false },
+      has(WORKFLOWS_HIGGSFIELD_CAPABILITY)
+        ? post(WORKFLOWS_HIGGSFIELD_ROUTES.providers, decodeRemoteHiggsfieldProviders, {})
+        : { higgsfield: false },
+    ]);
+    return { ...sunra, ...higgsfield, accounts: null };
+  };
+  const serviceCredits = async () => {
+    if (has(WORKFLOWS_MEDIA_SERVICE_ACCOUNT_CAPABILITY)) {
+      const accounts = await post(WORKFLOWS_MEDIA_SERVICE_ACCOUNT_ROUTES.credits, decodeRemoteMediaServiceCredits, {});
+      return workflowMediaCreditsOf(accounts);
+    }
+    const [sunra, higgsfield] = await Promise.all([
+      has(WORKFLOWS_SUNRA_CAPABILITY)
+        ? post(WORKFLOWS_SUNRA_ROUTES.credits, decodeRemoteWorkflowMediaCredits, {})
+        : { sunra: null },
+      has(WORKFLOWS_HIGGSFIELD_CAPABILITY)
+        ? post(WORKFLOWS_HIGGSFIELD_ROUTES.credits, decodeRemoteHiggsfieldCredits, {})
+        : { higgsfield: null },
+    ]);
+    return { ...sunra, ...higgsfield, accounts: null };
+  };
+  const serviceCatalog = async () =>
+    has(WORKFLOWS_MEDIA_CATALOG_V2_CAPABILITY)
+      ? post(WORKFLOWS_MEDIA_CATALOG_V2_ROUTES.catalog, decodeRemoteWorkflowMediaCatalog, {})
+      : has(WORKFLOWS_MEDIA_CATALOG_CAPABILITY)
+        ? post(WORKFLOWS_MEDIA_CATALOG_ROUTES.catalog, decodeRemoteWorkflowMediaCatalog, {})
+        : { models: [] };
 
   return {
     workflows: {
-      list: () => post(WORKFLOWS_ROUTES.list, decodeRemoteWorkflowList, {}),
+      list: async () => (await options.syncedList?.()) ?? post(WORKFLOWS_ROUTES.list, decodeRemoteWorkflowList, {}),
       get: (workflowId) => post(WORKFLOWS_ROUTES.get, decodeRemoteWorkflowDetail, { workflowId }),
-      create: (input) => post(WORKFLOWS_ROUTES.create, decodeRemoteWorkflowDetail, input),
+      create: ({ paused, ...input }) =>
+        post(WORKFLOWS_ROUTES.create, decodeRemoteWorkflowDetail, {
+          ...input,
+          ...(paused && has(WORKFLOWS_PAUSE_CAPABILITY) ? { paused } : {}),
+        }),
       rename: (input) => post(WORKFLOWS_ROUTES.rename, decodeRemoteWorkflowSummary, input),
+      setPaused: async (input) => {
+        if (!has(WORKFLOWS_PAUSE_CAPABILITY)) throw tooOld();
+        return post(WORKFLOWS_PAUSE_ROUTES.pause, decodeRemoteWorkflowSummary, input);
+      },
+      exportFile,
       delete: (workflowId) => post(WORKFLOWS_ROUTES.delete, empty, { workflowId }),
       saveGraph: (input) => post(WORKFLOWS_ROUTES.saveGraph, decodeRemoteWorkflowSaveResult, input),
       versions: (workflowId) => post(WORKFLOWS_ROUTES.versions, decodeRemoteWorkflowVersions, { workflowId }),
@@ -218,50 +323,36 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
       githubRunLastEvent: (input) =>
         postGitHub(WORKFLOWS_GITHUB_ROUTES.runLastEvent, decodeRemoteWorkflowRunDetail, input),
       keepPicture: (draftId) => postMedia(WORKFLOWS_MEDIA_ROUTES.keepPicture, decodeRemoteWorkflowPicture, { draftId }),
-      mediaProviders: async () => {
-        if (has(WORKFLOWS_MEDIA_SERVICE_ACCOUNT_CAPABILITY)) {
-          const accounts = await post(
-            WORKFLOWS_MEDIA_SERVICE_ACCOUNT_ROUTES.accounts,
-            decodeRemoteMediaServiceAccounts,
-            {},
-          );
-          return workflowMediaProvidersOf(accounts);
-        }
-        const [sunra, higgsfield] = await Promise.all([
-          has(WORKFLOWS_SUNRA_CAPABILITY)
-            ? post(WORKFLOWS_SUNRA_ROUTES.providers, decodeRemoteWorkflowMediaProviders, {})
-            : { sunra: false },
-          has(WORKFLOWS_HIGGSFIELD_CAPABILITY)
-            ? post(WORKFLOWS_HIGGSFIELD_ROUTES.providers, decodeRemoteHiggsfieldProviders, {})
-            : { higgsfield: false },
-        ]);
-        return { ...sunra, ...higgsfield, accounts: null };
-      },
+      mediaProviders: async () => ({
+        ...(await serviceProviders()),
+        ...(has(WORKFLOWS_CREDIT_MEDIA_CAPABILITY) ? { openbot: true } : {}),
+      }),
       mediaCredits: async () => {
-        if (has(WORKFLOWS_MEDIA_SERVICE_ACCOUNT_CAPABILITY)) {
-          const accounts = await post(
-            WORKFLOWS_MEDIA_SERVICE_ACCOUNT_ROUTES.credits,
-            decodeRemoteMediaServiceCredits,
-            {},
-          );
-          return workflowMediaCreditsOf(accounts);
-        }
-        const [sunra, higgsfield] = await Promise.all([
-          has(WORKFLOWS_SUNRA_CAPABILITY)
-            ? post(WORKFLOWS_SUNRA_ROUTES.credits, decodeRemoteWorkflowMediaCredits, {})
-            : { sunra: null },
-          has(WORKFLOWS_HIGGSFIELD_CAPABILITY)
-            ? post(WORKFLOWS_HIGGSFIELD_ROUTES.credits, decodeRemoteHiggsfieldCredits, {})
-            : { higgsfield: null },
+        const [services, credit] = await Promise.all([
+          serviceCredits(),
+          has(WORKFLOWS_CREDIT_MEDIA_CAPABILITY)
+            ? post(WORKFLOWS_CREDIT_MEDIA_ROUTES.credits, decodeRemoteCreditMediaCredits, {})
+            : {},
         ]);
-        return { ...sunra, ...higgsfield, accounts: null };
+        return { ...services, ...credit };
       },
-      mediaCatalog: async () =>
-        has(WORKFLOWS_MEDIA_CATALOG_V2_CAPABILITY)
-          ? post(WORKFLOWS_MEDIA_CATALOG_V2_ROUTES.catalog, decodeRemoteWorkflowMediaCatalog, {})
-          : has(WORKFLOWS_MEDIA_CATALOG_CAPABILITY)
-            ? post(WORKFLOWS_MEDIA_CATALOG_ROUTES.catalog, decodeRemoteWorkflowMediaCatalog, {})
+      mediaCatalog: async () => {
+        const [credit, services, unavailable] = await Promise.all([
+          has(WORKFLOWS_CREDIT_MEDIA_CAPABILITY)
+            ? post(WORKFLOWS_CREDIT_MEDIA_ROUTES.catalog, decodeRemoteWorkflowMediaCatalog, {})
             : { models: [] },
+          serviceCatalog(),
+          has(WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_CAPABILITY)
+            ? post(WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_ROUTES.list, decodeRemoteWorkflowMediaUnavailable, {}).catch(
+                () => [],
+              )
+            : [],
+        ]);
+        return {
+          models: [...credit.models, ...services.models].slice(0, WORKFLOW_MEDIA_CATALOG_MAX),
+          ...(unavailable.length > 0 ? { unavailable } : {}),
+        };
+      },
       mediaPrice: async (input) =>
         has(WORKFLOWS_MEDIA_CATALOG_V2_CAPABILITY)
           ? post(WORKFLOWS_MEDIA_CATALOG_V2_ROUTES.price, decodeRemoteWorkflowMediaPrice, input)
@@ -270,6 +361,7 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
             : { credits: null },
       folders,
       folderAction,
+      setSpot: async (input) => setSpot(input),
     },
     onChanged(changed) {
       const events = options.onHostEvent((event) => {
@@ -288,6 +380,12 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     onFoldersChanged: (changed) =>
       options.onHostEvent((event) => {
         if (event.type === "workflow-folders-changed") changed();
+      }),
+    presenceSupported,
+    setSpot,
+    onSpot: (changed) =>
+      options.onHostEvent((event) => {
+        if (event.type === WORKFLOW_SPOT_EVENT) changed(event);
       }),
     async places() {
       if (!placesSupported()) return [];
@@ -334,17 +432,17 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     async pictures() {
       if (!has(WORKFLOWS_MEDIA_CAPABILITY) || !has(STORAGE_CAPABILITY)) return [];
       const usage = await run((request) => getStorageUsage(request, { scope: "host" }));
-      return libraryPictures(usage).map((file) => ({ ...file, previewUrl: null }));
+      return libraryPictures(usage, clipsSupported()).map((file) => ({ ...file, previewUrl: null }));
     },
     async uploadPicture(file) {
       if (!has(WORKFLOWS_MEDIA_CAPABILITY)) throw tooOld();
-      checkPicture(file, TEAM_PROTOCOL_V2_MAX_FILE_BYTES);
+      const mimeType = checkPicture(file, TEAM_PROTOCOL_V2_MAX_FILE_BYTES, clipsSupported());
       const bytes = new Uint8Array(await file.arrayBuffer());
       const request = options.request();
       const draft = await runTeamEffect(
         uploadAttachmentDraft(request, {
           name: file.name,
-          mimeType: file.type,
+          mimeType,
           base64: bytesToBase64(bytes),
           maxBytes: TEAM_PROTOCOL_V2_MAX_FILE_BYTES,
         }).pipe(Effect.mapError((error) => error.cause)),
@@ -357,16 +455,19 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
         ).catch(() => undefined);
         throw error;
       });
-      return keptPicture(fileId, file, null);
+      return keptPicture(fileId, file, mimeType, null);
     },
     githubSupported,
     mediaSupported: () => has(WORKFLOWS_MEDIA_CAPABILITY),
+    clipsSupported,
     mediaAccountSupported: () => has(WORKFLOWS_MEDIA_CAPABILITY) && has(WORKFLOWS_MEDIA_ACCOUNT_CAPABILITY),
     mediaTransparentSupported: () => has(WORKFLOWS_MEDIA_CAPABILITY) && has(WORKFLOWS_MEDIA_TRANSPARENT_CAPABILITY),
     mediaSizeSupported: () => has(WORKFLOWS_MEDIA_CAPABILITY) && has(WORKFLOWS_MEDIA_SIZE_CAPABILITY),
     agentFilesSupported: () => has(WORKFLOWS_AGENT_FILES_CAPABILITY),
     answersSupported: () => has(WORKFLOWS_ANSWERS_CAPABILITY),
     stepSettingsSupported: () => has(WORKFLOWS_STEP_SETTINGS_CAPABILITY),
+    pauseSupported: () => has(WORKFLOWS_PAUSE_CAPABILITY),
+    portableSupported: () => has(WORKFLOWS_PORTABLE_CAPABILITY),
     mediaUrl,
     mediaPreviewUrl(attachmentId) {
       const previews = options.previewMedia;
@@ -378,6 +479,7 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     },
     githubConnector: options.githubConnector,
     hostName: options.hostName,
+    remote: () => true,
     openUrl: openWebLink,
   };
 }

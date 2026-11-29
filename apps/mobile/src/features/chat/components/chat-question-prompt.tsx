@@ -8,6 +8,7 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import X from "lucide-react-native/icons/x";
 import { View } from "react-native";
 import { useChatCardSurface } from "@/features/chat/components/chat-bubble-fill";
+import { ChatLocationRequest } from "@/features/chat/components/chat-location-request";
 import {
   answeredSelect,
   ChatChoicePrompt,
@@ -15,13 +16,17 @@ import {
   ConfirmBody,
   choiceBlockOf,
   confirmBlockOf,
+  formTitleOf,
   PromptStatus,
+  QuestionDetail,
   QuestionText,
 } from "@/features/chat/components/chat-ui-block-cards";
 import { ChatVaultRequest } from "@/features/chat/components/chat-vault-request";
 import type { QuestionPromptController } from "@/features/chat/components/use-question-prompt";
+import { isLocationRequest } from "@/features/chat/model/location-request";
 import { promptAnswerLabel } from "@/features/chat/model/question-prompt";
 import { vaultRequestOf } from "@/features/chat/model/vault-request";
+import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
@@ -46,6 +51,7 @@ export function ChatQuestionPrompt({
   const card = useChatCardSurface();
   const muted = useThemeColor("muted");
   const canEditPreview = useMobileWorkspaceSelector((workspace) => workspace.canEditUiBlockPreview(serverId));
+  const remoteContent = useRemoteChatContent(serverId);
   const vaultRequest = vaultRequestOf(uiBlock);
   if (vaultRequest && uiBlock)
     return (
@@ -59,15 +65,34 @@ export function ChatQuestionPrompt({
         onActivate={onActivate}
       />
     );
+  if (uiBlock && isLocationRequest(uiBlock))
+    return (
+      <ChatLocationRequest
+        serverId={serverId}
+        prompt={prompt}
+        uiBlock={uiBlock}
+        controller={controller}
+        canSend={canSend}
+        onActivate={onActivate}
+      />
+    );
   const confirm = confirmBlockOf(prompt, uiBlock);
   const choice = choiceBlockOf(prompt, uiBlock);
+  const formTitle = formTitleOf(uiBlock, prompt.questions[0]?.question);
   if (!prompt.resolution && !controller && onActivate) {
     return (
-      <View className={`max-w-[92%] self-start gap-2 rounded-[20px] ${card.fillClass} px-4 py-3`} style={card.style}>
+      <View
+        className={`w-full max-w-[92%] self-start gap-2 rounded-[20px] ${card.fillClass} px-4 py-3`}
+        style={card.style}
+      >
         {confirm ? (
           <ConfirmBody spec={confirm} compact selectValue={answeredSelect(prompt, null, t)} />
         ) : (
-          <QuestionText question={prompt.questions[0]?.question ?? ""} variant="body" />
+          <QuestionText
+            question={formTitle ?? prompt.questions[0]?.question ?? ""}
+            variant="body"
+            remoteContent={remoteContent}
+          />
         )}
         <Button variant="ghost" onPress={onActivate}>
           <Button.Label>{t("mobile.chat.question.answerForm")}</Button.Label>
@@ -79,7 +104,10 @@ export function ChatQuestionPrompt({
     prompt.resolution ?? controller?.resolution ?? (controller ? null : { status: "expired" as const });
   if (resolution) {
     return (
-      <View className={`max-w-[92%] self-start gap-2 rounded-[20px] ${card.fillClass} px-4 py-3`} style={card.style}>
+      <View
+        className={`w-full max-w-[92%] self-start gap-2 rounded-[20px] ${card.fillClass} px-4 py-3`}
+        style={card.style}
+      >
         <View className="flex-row items-center gap-2">
           {resolution.status === "answered" ? <Check color={String(muted)} size={18} /> : null}
           <Typography type="body-sm" className="text-text-secondary">
@@ -96,12 +124,13 @@ export function ChatQuestionPrompt({
                 : t("mobile.chat.question.formExpired")}
           </Typography>
         </View>
+        {formTitle ? <QuestionText question={formTitle} variant="body" remoteContent={remoteContent} /> : null}
         {confirm ? (
           <ConfirmBody spec={confirm} closed selectValue={answeredSelect(prompt, resolution, t)} />
         ) : (
           prompt.questions.map((item) => (
             <View key={item.id} className="gap-1">
-              <QuestionText question={item.question} variant="secondary" />
+              <QuestionText question={item.question} variant="secondary" remoteContent={remoteContent} />
               {resolution.status === "answered" ? (
                 <Typography>
                   {item.id === UI_CHOICE_QUESTION_ID
@@ -129,16 +158,24 @@ export function ChatQuestionPrompt({
         canEditPreview={canEditPreview}
       />
     );
-  if (choice) return <ChatChoicePrompt spec={choice} controller={controller} canSend={canSend} />;
+  if (choice)
+    return <ChatChoicePrompt spec={choice} controller={controller} canSend={canSend} remoteContent={remoteContent} />;
   const { question, index, disabled, setIndex, answer, submit, replyInChat, setReplyInChat, picked, togglePick } =
     controller;
 
   const described = question.options?.filter((option) => option.description) ?? [];
+  const pageTitle = formTitleOf(uiBlock, question.question);
 
   return (
     <View className="w-full gap-2.5" accessibilityLabel={t("mobile.chat.question.form")}>
       <View className={`max-w-[92%] self-start gap-1 rounded-[20px] ${card.fillClass} px-4 py-3`} style={card.style}>
-        <QuestionText question={question.question} variant="title" />
+        {pageTitle ? <QuestionText question={pageTitle} variant="title" remoteContent={remoteContent} /> : null}
+        <QuestionText
+          question={question.question}
+          variant={pageTitle ? "body" : "title"}
+          remoteContent={remoteContent}
+        />
+        {question.detail ? <QuestionDetail detail={question.detail} remoteContent={remoteContent} /> : null}
         {described.length ? (
           <View className="gap-2 pt-1">
             {described.map((option) => (

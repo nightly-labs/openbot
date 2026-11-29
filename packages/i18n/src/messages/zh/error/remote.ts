@@ -16,6 +16,8 @@ export const messages = {
   "error.remote.testPanelFailed": "主机无法打开测试面板。",
   "error.remote.sessionCapacity": "主机已有四个活跃会话。",
   "error.remote.linuxNeedsX11": "Linux 上的远程桌面需要 X11 会话，不支持 Wayland。",
+  "error.remote.macosUpdateRequired":
+    "远程桌面需要主机运行 macOS {version} 或更高版本。请在主机上更新 macOS，然后重试。",
   "error.remote.runtimeMissing":
     "缺少 Sunshine 与 Moonlight Web 运行时，或该主机不受支持。请在 Mac、Windows x64 主机或 Linux x64 主机上安装完整的 OpenBot 正式版，然后重启 OpenBot。",
   "error.remote.testActive": "远程桌面测试正在进行，请等它结束后重试。",
@@ -27,6 +29,7 @@ export const messages = {
   "error.remote.macScreenLocked": "Mac 已锁定，无法共享屏幕。请在 Mac 的屏幕上解锁，然后重试。",
   "error.remote.streamTooSlowLowerQuality": "与主机的连接太慢，无法显示画面。请重试：下一次连接将使用较低的画质。",
   "error.remote.streamTooSlow": "与主机的连接太慢，无法显示画面。请使用更快的网络，然后重试。",
+  "error.remote.noPictureSwitchEncoder": "主机没有发送画面。请重试：下一次连接会使用适用于更多电脑的视频设置。",
   "error.remote.teamSessionExpired": "团队会话已过期。",
   "error.remote.finishTestBeforeSwitch": "切换显示器前请先结束远程桌面测试。",
   "error.remote.displayNotFound": "未找到远程显示器。",
@@ -82,7 +85,13 @@ export const messages = {
   "error.remote.hostKeyMissing":
     "此服务器的安全密钥缺失或已更改，OpenBot 无法验证此服务器。请让服务器所有者检查服务器。",
   "error.remote.connectionNotStarted": "OpenBot 无法开始连接此服务器。如果问题持续，请退出 OpenBot 并重新打开。",
-  "error.remote.hostDidNotConnect": "WebRTC 主机未连接。",
+  "error.remote.connectionServiceUnreachable":
+    "此电脑无法连接 OpenBot 连接服务。请检查网络连接。OpenBot 会自动重新连接。",
+  "error.remote.deviceConnectionServiceUnreachable":
+    "此设备无法连接 OpenBot 连接服务。请检查网络连接和 VPN。OpenBot 会自动重新连接。",
+  "error.remote.serverAnswerTimeout": "服务器未及时响应。OpenBot 会自动重新连接。",
+  "error.remote.signInConnectionClosed":
+    "登录时与服务器的连接已关闭。如果反复出现，请确认服务器和此设备的日期和时间正确。",
   "error.remote.connectionCancelled": "远程连接已取消。",
   "error.remote.hostDisconnected": "与服务器的连接已断开。请确认该操作是否已完成，然后重试。",
   "error.remote.eventGap": "主机事件序列存在断档。",

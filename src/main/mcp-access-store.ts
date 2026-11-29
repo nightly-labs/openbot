@@ -28,6 +28,11 @@ export function sameMcpAgents(left: McpServerAccess["agents"], right: McpServerA
   return agents.size === new Set(right).size && right.every((agentId) => agents.has(agentId));
 }
 
+export function mcpAgentsOnlyAdded(before: McpServerAccess["agents"], after: McpServerAccess["agents"]): boolean {
+  if (after === null) return true;
+  return before?.every((agentId) => after.includes(agentId)) === true;
+}
+
 export function mcpAccessLevel(
   access: McpServerAccess,
   member: Pick<TeamMemberSummary, "id" | "role">,
@@ -72,11 +77,15 @@ export interface McpAccessControl {
     existing: ReadonlySet<string>,
   ): Effect.Effect<void, McpAccessStale | PreferenceFileFailure | AgentLifecycleFailed>;
   remove(mcpServerId: string): Effect.Effect<void, PreferenceFileFailure>;
+  limitNewServer(mcpServerId: string, agents: readonly string[]): Effect.Effect<void, PreferenceFileFailure>;
+  memberServersLimited(): boolean;
+  limitMemberServers(limits: ReadonlyMap<string, readonly string[]>): Effect.Effect<void, PreferenceFileFailure>;
 }
 
 interface StoredAccess {
   revision: number;
   servers: Map<string, McpServerAccess>;
+  memberServersLimited: boolean;
 }
 
 function decodeStored(parsed: unknown): StoredAccess | null {
@@ -86,7 +95,7 @@ function decodeStored(parsed: unknown): StoredAccess | null {
   const servers = new Map<string, McpServerAccess>();
   for (const [mcpServerId, access] of Object.entries(parsed.servers))
     servers.set(mcpServerId, parseSetMcpAccessInput({ revision, mcpServerId, access }).access);
-  return { revision, servers };
+  return { revision, servers, memberServersLimited: parsed.memberServersLimited === true };
 }
 
 export class McpAccessStore {
@@ -94,6 +103,7 @@ export class McpAccessStore {
   #servers = new Map<string, McpServerAccess>();
   #revision = 0;
   #closed = false;
+  #memberServersLimited = false;
   readonly #writes = Semaphore.makeUnsafe(1);
 
   constructor(path: string) {
@@ -107,6 +117,7 @@ export class McpAccessStore {
         if (loaded.success) {
           this.#servers = loaded.success.servers;
           this.#revision = loaded.success.revision;
+          this.#memberServersLimited = loaded.success.memberServersLimited;
         }
         this.#closed = loaded.success === null;
         return !this.#closed;
@@ -119,6 +130,10 @@ export class McpAccessStore {
 
   revision(): number {
     return this.#revision;
+  }
+
+  memberServersLimited(): boolean {
+    return this.#memberServersLimited;
   }
 
   get(mcpServerId: string): McpServerAccess {
@@ -149,6 +164,39 @@ export class McpAccessStore {
     if (!saved) return yield* new McpAccessStale();
   }).bind(this);
 
+  readonly limitNewServer = Effect.fn("McpAccessStore.limitNewServer")(function* (
+    this: McpAccessStore,
+    mcpServerId: string,
+    agents: readonly string[],
+  ) {
+    yield* this.#replace((servers) => {
+      if (this.#closed || servers.has(mcpServerId)) return null;
+      const next = new Map(servers);
+      next.set(mcpServerId, { ...copyMcpServerAccess(DEFAULT_MCP_SERVER_ACCESS), agents: [...new Set(agents)] });
+      return next;
+    }, 1);
+  }).bind(this);
+
+  readonly limitMemberServers = Effect.fn("McpAccessStore.limitMemberServers")(function* (
+    this: McpAccessStore,
+    limits: ReadonlyMap<string, readonly string[]>,
+  ) {
+    yield* this.#replace(
+      (servers) => {
+        if (this.#closed || this.#memberServersLimited) return null;
+        const next = new Map(servers);
+        for (const [mcpServerId, agents] of limits) {
+          const access = servers.get(mcpServerId) ?? DEFAULT_MCP_SERVER_ACCESS;
+          if (access.agents === null)
+            next.set(mcpServerId, { ...copyMcpServerAccess(access), agents: [...new Set(agents)] });
+        }
+        return next;
+      },
+      limits.size > 0 ? 1 : 0,
+      true,
+    );
+  }).bind(this);
+
   readonly remove = Effect.fn("McpAccessStore.remove")(function* (this: McpAccessStore, mcpServerId: string) {
     yield* this.#replace((servers) => {
       if (this.#closed || !servers.has(mcpServerId)) return null;
@@ -161,6 +209,7 @@ export class McpAccessStore {
   #replace(
     next: (servers: ReadonlyMap<string, McpServerAccess>) => Map<string, McpServerAccess> | null,
     step: 0 | 1,
+    memberServersLimited = this.#memberServersLimited,
   ): Effect.Effect<boolean, PreferenceFileFailure> {
     return this.#writes.withPermit(
       Effect.uninterruptible(
@@ -168,9 +217,15 @@ export class McpAccessStore {
           const servers = next(this.#servers);
           if (!servers) return false;
           const revision = this.#revision + step;
-          yield* writePreferenceFile(this.#path, { version: 1, revision, servers: Object.fromEntries(servers) });
+          yield* writePreferenceFile(this.#path, {
+            version: 1,
+            revision,
+            servers: Object.fromEntries(servers),
+            ...(memberServersLimited ? { memberServersLimited } : {}),
+          });
           this.#servers = servers;
           this.#revision = revision;
+          this.#memberServersLimited = memberServersLimited;
           this.#closed = false;
           return true;
         }),

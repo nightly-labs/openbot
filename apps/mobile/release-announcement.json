@@ -1,10 +1,10 @@
 {
-  "version": "1.4.12",
+  "version": "1.4.15",
   "highlights": [
-    "Added chat backdrops with animated scenes or your own photo, and a redesigned Appearance screen.",
-    "Added side questions: ask an agent about a chat without adding to it.",
-    "Added an Open Agent shortcut for the iPhone Home Screen and Action button.",
-    "Redesigned the chat header and made chats faster and smoother while agents reply.",
-    "Improved server connections, with clear reasons when a server cannot start or is too old."
+    "Chats open faster, and long chats scroll and stream more smoothly.",
+    "Agents, channels and the newest messages now stay up to date by themselves.",
+    "Change the provider or model of an agent while it works: it uses the new choice from its next turn.",
+    "New privacy setting: \"Load remote content in chats\", in Server Settings > Agents.",
+    "On Android, dictation now continues until you tap Stop."
   ]
 }

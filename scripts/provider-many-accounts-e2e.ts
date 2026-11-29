@@ -19,6 +19,10 @@ import {
   PROVIDER_MANY_ACCOUNTS_CAPABILITY,
   PROVIDER_MANY_ACCOUNTS_LIMIT,
 } from "@openbot/contracts/team-protocol/provider-many-accounts-v1";
+import {
+  PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY,
+  PROVIDER_MANY_ACCOUNTS_V2_LIMIT,
+} from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { PROVIDER_USAGE_RESET_ROUTES } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
 import { PROVIDERS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/providers-v1";
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
@@ -91,7 +95,7 @@ const report: { passed: boolean; unverified: string[]; steps: Step[] } = {
   passed: false,
   unverified: [
     "The WebRTC transports. They pass the same codec option as the HTTP transport, which this check drives.",
-    "A real released client build. This check sends the current capability list without `provider-many-accounts-v1`.",
+    "A real released client build. This check sends the current capability list without `provider-many-accounts-v1` and `provider-many-accounts-v2`, or without only `provider-many-accounts-v2`.",
     "Provider sign-in. The host behind the Team API saves accounts in the real account store, without a provider CLI.",
   ],
   steps: [],
@@ -149,6 +153,7 @@ const teamBrowser: TeamApiBrowser = {
   navigate: unused,
   reload: unused,
   stop: unused,
+  answerPermission: unused,
   takeUserControl: unused,
   startTeach: unused,
   stopTeach: () => [],
@@ -164,7 +169,9 @@ const teamBrowser: TeamApiBrowser = {
   startView: unused,
   dispatchViewInput: unused,
   copyViewSelection: unused,
+  answerViewDialog: unused,
   importSignIn: unused,
+  answerHttpSignIn: unused,
 };
 
 const root = await mkdtemp(join(tmpdir(), "openbot-provider-many-accounts-"));
@@ -238,6 +245,8 @@ function providerAccounts(store: ProviderAccountStore): TeamApiProviderAccounts 
     },
     setPool: (provider, enabled, leftOut) =>
       store.setPool(provider === "acp" ? PROVIDER : provider, enabled ? { leftOut } : null).pipe(Effect.orDie),
+    poolStrategies: () => ({ strategies: [] }),
+    setPoolStrategy: unused,
     liveVoiceAccount: () => ({ accountId: null }),
     setLiveVoiceAccount: unused,
     usage: unused,
@@ -355,20 +364,28 @@ function heldAccounts(): number {
 }
 
 const CURRENT = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
-const RELEASED = CURRENT.filter((capability) => capability !== PROVIDER_MANY_ACCOUNTS_CAPABILITY);
+const PEERS = {
+  current: CURRENT,
+  twenty: CURRENT.filter((capability) => capability !== PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
+  released: CURRENT.filter(
+    (capability) =>
+      capability !== PROVIDER_MANY_ACCOUNTS_CAPABILITY && capability !== PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY,
+  ),
+} as const;
+type Peer = keyof typeof PEERS;
 
 interface Reply {
   status: number;
   body: unknown;
 }
 
-async function call(path: string, input: { token?: string; body?: unknown; released?: boolean } = {}): Promise<Reply> {
+async function call(path: string, input: { token?: string; body?: unknown; peer?: Peer } = {}): Promise<Reply> {
   const headers: Record<string, string> = {
     Accept: "application/json",
     "Content-Type": "application/json",
     [TEAM_PROTOCOL_VERSION_HEADER]: String(TEAM_PROTOCOL_V10),
     [TEAM_APP_VERSION_HEADER]: HOST_VERSION,
-    ...teamCapabilityHeaders(TEAM_PROTOCOL_V10, input.released ? RELEASED : CURRENT),
+    ...teamCapabilityHeaders(TEAM_PROTOCOL_V10, PEERS[input.peer ?? "current"]),
   };
   if (input.token) headers.Authorization = `Bearer ${input.token}`;
   const response = await fetch(`http://127.0.0.1:${current().port}${path}`, {
@@ -388,18 +405,26 @@ async function login(): Promise<string> {
   return String(body.sessionToken);
 }
 
-function decoded(path: string, reply: Reply, manyAccounts: boolean): DynamicRecord {
+function codecOptions(peer: Peer) {
+  if (peer === "current") return { providerManyAccounts: true, providerManyAccountsV2: true };
+  if (peer === "twenty") return { providerManyAccounts: true };
+  return undefined;
+}
+
+function decoded(path: string, reply: Reply, peer: Peer): DynamicRecord {
   assert.equal(reply.status, 200, `${path} returned ${reply.status}: ${JSON.stringify(reply.body)}`);
   const codec = teamSideRouteCodec(path);
   assert.ok(codec, `${path} has no side-route codec.`);
-  const body = codec.response(
-    path,
-    reply.status,
-    reply.body,
-    manyAccounts ? { providerManyAccounts: true } : undefined,
-  );
+  const body = codec.response(path, reply.status, reply.body, codecOptions(peer));
   assert.ok(isDynamicRecord(body), `${path} is not an object.`);
   return body;
+}
+
+function codecRefuses(path: string, reply: Reply, peer: Peer, message: string): void {
+  assert.equal(reply.status, 200, `${path} returned ${reply.status}: ${JSON.stringify(reply.body)}`);
+  const codec = teamSideRouteCodec(path);
+  assert.ok(codec, `${path} has no side-route codec.`);
+  assert.throws(() => codec.response(path, reply.status, reply.body, codecOptions(peer)), message);
 }
 
 function firstRow(list: unknown, label: string): DynamicRecord {
@@ -412,8 +437,8 @@ function rowCount(list: unknown, label: string): number {
   return list.length;
 }
 
-function listedAccounts(path: string, reply: Reply, manyAccounts: boolean): number {
-  const body = decoded(path, reply, manyAccounts);
+function listedAccounts(path: string, reply: Reply, peer: Peer): number {
+  const body = decoded(path, reply, peer);
   if (path === PROVIDER_USAGE_RESET_ROUTES.list) return rowCount(body.accounts, "accounts");
   if (path === PROVIDER_ACCOUNT_POOL_ROUTES.list) return rowCount(firstRow(body.pools, "pools").leftOut, "leftOut");
   return rowCount(firstRow(body.providers, "providers").accounts, "accounts");
@@ -425,54 +450,68 @@ const LIST_ROUTES = [
   PROVIDER_USAGE_RESET_ROUTES.list,
 ] as const;
 
-const NEEDS_UPDATE = sourceText("error.team.providerAccountListNeedsUpdate", { limit: PROVIDER_FROZEN_ACCOUNTS_LIMIT });
-
-function needsUpdate(reply: Reply, label: string): void {
+function needsUpdate(reply: Reply, label: string, limit: number = PROVIDER_FROZEN_ACCOUNTS_LIMIT): void {
+  const text = sourceText("error.team.providerAccountListNeedsUpdate", { limit });
   assert.equal(reply.status, 409, `${label}: expected 409, got ${reply.status}.`);
-  assert.equal(JSON.stringify(reply.body).includes(NEEDS_UPDATE), true, `${label}: ${JSON.stringify(reply.body)}`);
+  assert.equal(JSON.stringify(reply.body).includes(text), true, `${label}: ${JSON.stringify(reply.body)}`);
 }
 
-function addAccount(token: string, index: number, released = false): Promise<Reply> {
+function addAccount(token: string, index: number, peer: Peer = "current"): Promise<Reply> {
   return call(PROVIDER_ACCOUNT_KEYS_ROUTES.connect, {
     token,
-    released,
+    peer,
     body: { provider: PROVIDER, accountId: null, key: `e2e-key-${index}` },
   });
 }
 
+async function addAccountsUpTo(token: string, limit: number, peer: Peer): Promise<void> {
+  for (let index = heldAccounts() + 1; index <= limit; index += 1) {
+    const added = await addAccount(token, index, peer);
+    assert.equal(added.status, 200, `Add ${index} returned ${added.status}: ${JSON.stringify(added.body)}`);
+  }
+}
+
+async function listCounts(token: string, peer: Peer, expected: number): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const path of LIST_ROUTES) {
+    counts[path] = listedAccounts(path, await call(path, { token, peer, body: { provider: PROVIDER } }), peer);
+    assert.equal(counts[path], expected, path);
+  }
+  return counts;
+}
+
+function accountRouteTries(token: string, peer: Peer) {
+  const input = { token, peer };
+  return Promise.all([
+    call(PROVIDER_ACCOUNTS_ROUTES.list, input),
+    call(PROVIDER_ACCOUNT_MODELS_ROUTES.list, input),
+    call(PROVIDER_ACCOUNT_POOL_ROUTES.list, input),
+    call(PROVIDER_ACCOUNT_POOL_ROUTES.update, { ...input, body: { provider: PROVIDER, enabled: false, leftOut: [] } }),
+    call(PROVIDER_USAGE_RESET_ROUTES.list, { ...input, body: { provider: PROVIDER } }),
+  ]).then(([list, models, pool, poolUpdate, usageReset]) => ({ list, models, pool, poolUpdate, usageReset }));
+}
+
 try {
-  assert.equal(MAX_PROVIDER_ACCOUNTS, PROVIDER_MANY_ACCOUNTS_LIMIT, "The store and the wire limits differ.");
+  assert.equal(MAX_PROVIDER_ACCOUNTS, PROVIDER_MANY_ACCOUNTS_V2_LIMIT, "The store and the wire limits differ.");
   host = await startHost();
   const token = await login();
 
   await step("a released client adds accounts up to 10 and reads them with the frozen codecs", async () => {
-    for (let index = heldAccounts() + 1; index <= PROVIDER_FROZEN_ACCOUNTS_LIMIT; index += 1) {
-      const added = await addAccount(token, index, true);
-      assert.equal(added.status, 200, `Add ${index} returned ${added.status}: ${JSON.stringify(added.body)}`);
-    }
-    const counts: Record<string, number> = {};
-    for (const path of LIST_ROUTES) {
-      counts[path] = listedAccounts(
-        path,
-        await call(path, { token, released: true, body: { provider: PROVIDER } }),
-        false,
-      );
-      assert.equal(counts[path], PROVIDER_FROZEN_ACCOUNTS_LIMIT, path);
-    }
-    return counts;
+    await addAccountsUpTo(token, PROVIDER_FROZEN_ACCOUNTS_LIMIT, "released");
+    return listCounts(token, "released", PROVIDER_FROZEN_ACCOUNTS_LIMIT);
   });
 
   await step("the host refuses a released client the 11th account, before it saves", async () => {
     const tries = {
-      key: await addAccount(token, PROVIDER_FROZEN_ACCOUNTS_LIMIT + 1, true),
+      key: await addAccount(token, PROVIDER_FROZEN_ACCOUNTS_LIMIT + 1, "released"),
       signIn: await call(PROVIDER_ACCOUNTS_ROUTES.signInStart, {
         token,
-        released: true,
+        peer: "released",
         body: { provider: PROVIDER, accountId: null },
       }),
       code: await call(PROVIDER_ACCOUNT_CODE_ROUTES.start, {
         token,
-        released: true,
+        peer: "released",
         body: { provider: PROVIDER, accountId: null },
       }),
     };
@@ -486,7 +525,7 @@ try {
     while (accountIds(store, KEY_PROVIDER).length < PROVIDER_FROZEN_ACCOUNTS_LIMIT)
       await runCauseEffect(store.create(KEY_PROVIDER));
     const body = { provider: KEY_PROVIDER, key: "e2e-claude-key" };
-    const refused = await call(PROVIDERS_ADMIN_ROUTES.apiKeySet, { token, released: true, body });
+    const refused = await call(PROVIDERS_ADMIN_ROUTES.apiKeySet, { token, peer: "released", body });
     needsUpdate(refused, "apiKeySet");
     assert.equal(store.get(KEY_PROVIDER, CLAUDE_API_KEY_ACCOUNT_ID), null, "A refused key added an account.");
     const saved = await call(PROVIDERS_ADMIN_ROUTES.apiKeySet, { token, body });
@@ -498,75 +537,98 @@ try {
     return { refused: refused.status, saved: saved.status, claudeAccounts: held.length };
   });
 
-  await step("a current client adds accounts up to 20 and reads all of them", async () => {
-    for (let index = heldAccounts() + 1; index <= PROVIDER_MANY_ACCOUNTS_LIMIT; index += 1) {
-      const added = await addAccount(token, index);
-      assert.equal(added.status, 200, `Add ${index} returned ${added.status}: ${JSON.stringify(added.body)}`);
-    }
-    const counts: Record<string, number> = {};
+  await step("a client with only provider-many-accounts-v1 adds accounts up to 20 and reads them", async () => {
+    await addAccountsUpTo(token, PROVIDER_MANY_ACCOUNTS_LIMIT, "twenty");
+    const counts = await listCounts(token, "twenty", PROVIDER_MANY_ACCOUNTS_LIMIT);
     for (const path of LIST_ROUTES) {
-      const reply = await call(path, { token, body: { provider: PROVIDER } });
-      counts[path] = listedAccounts(path, reply, true);
-      assert.equal(counts[path], PROVIDER_MANY_ACCOUNTS_LIMIT, path);
-      assert.throws(() => decoded(path, reply, false), `${path}: the frozen codec read 20 accounts.`);
+      const reply = await call(path, { token, peer: "twenty", body: { provider: PROVIDER } });
+      codecRefuses(path, reply, "released", `${path}: the frozen codec read 20 accounts.`);
     }
     return counts;
   });
 
-  await step("the host refuses the 21st account", async () => {
-    const extra = await addAccount(token, PROVIDER_MANY_ACCOUNTS_LIMIT + 1);
+  await step("the host refuses that client the 21st account, before it saves", async () => {
+    const tries = {
+      key: await addAccount(token, PROVIDER_MANY_ACCOUNTS_LIMIT + 1, "twenty"),
+      signIn: await call(PROVIDER_ACCOUNTS_ROUTES.signInStart, {
+        token,
+        peer: "twenty",
+        body: { provider: PROVIDER, accountId: null },
+      }),
+      code: await call(PROVIDER_ACCOUNT_CODE_ROUTES.start, {
+        token,
+        peer: "twenty",
+        body: { provider: PROVIDER, accountId: null },
+      }),
+    };
+    for (const [label, reply] of Object.entries(tries)) needsUpdate(reply, label, PROVIDER_MANY_ACCOUNTS_LIMIT);
+    assert.equal(heldAccounts(), PROVIDER_MANY_ACCOUNTS_LIMIT, "A refused add was stored.");
+    return Object.fromEntries(Object.entries(tries).map(([label, reply]) => [label, reply.status]));
+  });
+
+  await step("a current client adds accounts up to 100 and reads all of them", async () => {
+    await addAccountsUpTo(token, PROVIDER_MANY_ACCOUNTS_V2_LIMIT, "current");
+    const counts = await listCounts(token, "current", PROVIDER_MANY_ACCOUNTS_V2_LIMIT);
+    for (const path of LIST_ROUTES) {
+      const reply = await call(path, { token, body: { provider: PROVIDER } });
+      codecRefuses(path, reply, "twenty", `${path}: the 20-account codec read 100 accounts.`);
+    }
+    return counts;
+  });
+
+  await step("the host refuses the 101st account", async () => {
+    const extra = await addAccount(token, PROVIDER_MANY_ACCOUNTS_V2_LIMIT + 1);
     const limit = sourceText("error.provider.accountLimit", {
       provider: providerLabel(PROVIDER),
       limit: MAX_PROVIDER_ACCOUNTS,
     });
     assert.equal(extra.status, 409, `Expected 409, got ${extra.status}.`);
     assert.equal(JSON.stringify(extra.body).includes(limit), true, JSON.stringify(extra.body));
-    assert.equal(heldAccounts(), PROVIDER_MANY_ACCOUNTS_LIMIT);
+    assert.equal(heldAccounts(), PROVIDER_MANY_ACCOUNTS_V2_LIMIT);
     return { status: extra.status };
   });
 
-  await step("a current client leaves 20 accounts out of the pool and reads them back", async () => {
+  await step("a current client leaves 100 accounts out of the pool and reads them back", async () => {
     const leftOut = accountIds(current().accountStore);
     const body = { provider: PROVIDER, enabled: true, leftOut };
     const codec = teamSideRouteCodec(PROVIDER_ACCOUNT_POOL_ROUTES.update);
     assert.ok(codec, "The pool update has no side-route codec.");
-    assert.throws(() => codec.request(PROVIDER_ACCOUNT_POOL_ROUTES.update, body), "The frozen codec sent 20 rows.");
-    codec.request(PROVIDER_ACCOUNT_POOL_ROUTES.update, body, { providerManyAccounts: true });
+    assert.throws(() => codec.request(PROVIDER_ACCOUNT_POOL_ROUTES.update, body), "The frozen codec sent 100 rows.");
+    assert.throws(
+      () => codec.request(PROVIDER_ACCOUNT_POOL_ROUTES.update, body, codecOptions("twenty")),
+      "The 20-account codec sent 100 rows.",
+    );
+    codec.request(PROVIDER_ACCOUNT_POOL_ROUTES.update, body, codecOptions("current"));
     const saved = await call(PROVIDER_ACCOUNT_POOL_ROUTES.update, { token, body });
     assert.equal(saved.status, 200, `Pool update returned ${saved.status}: ${JSON.stringify(saved.body)}`);
     const reply = await call(PROVIDER_ACCOUNT_POOL_ROUTES.list, { token });
-    assert.equal(listedAccounts(PROVIDER_ACCOUNT_POOL_ROUTES.list, reply, true), PROVIDER_MANY_ACCOUNTS_LIMIT);
-    assert.throws(() => decoded(PROVIDER_ACCOUNT_POOL_ROUTES.list, reply, false));
+    assert.equal(listedAccounts(PROVIDER_ACCOUNT_POOL_ROUTES.list, reply, "current"), PROVIDER_MANY_ACCOUNTS_V2_LIMIT);
+    codecRefuses(PROVIDER_ACCOUNT_POOL_ROUTES.list, reply, "twenty", "The 20-account codec read 100 pool rows.");
     return { leftOut: leftOut.length };
   });
 
-  await step("a released client gets the update message on every account route, and changes nothing", async () => {
-    const released = { token, released: true };
-    const tries = {
-      list: await call(PROVIDER_ACCOUNTS_ROUTES.list, released),
-      models: await call(PROVIDER_ACCOUNT_MODELS_ROUTES.list, released),
-      pool: await call(PROVIDER_ACCOUNT_POOL_ROUTES.list, released),
-      poolUpdate: await call(PROVIDER_ACCOUNT_POOL_ROUTES.update, {
-        ...released,
-        body: { provider: PROVIDER, enabled: false, leftOut: [] },
-      }),
-      usageReset: await call(PROVIDER_USAGE_RESET_ROUTES.list, { ...released, body: { provider: PROVIDER } }),
-    };
-    for (const [label, reply] of Object.entries(tries)) needsUpdate(reply, label);
-    assert.equal(heldAccounts(), PROVIDER_MANY_ACCOUNTS_LIMIT);
-    assert.equal(current().accountStore.pool(PROVIDER)?.leftOut.length, PROVIDER_MANY_ACCOUNTS_LIMIT);
-    return Object.fromEntries(Object.entries(tries).map(([label, reply]) => [label, reply.status]));
+  await step("older clients get the update message on every account route, and change nothing", async () => {
+    const released = await accountRouteTries(token, "released");
+    const twenty = await accountRouteTries(token, "twenty");
+    for (const [label, reply] of Object.entries(released)) needsUpdate(reply, `released ${label}`);
+    for (const [label, reply] of Object.entries(twenty))
+      needsUpdate(reply, `twenty ${label}`, PROVIDER_MANY_ACCOUNTS_LIMIT);
+    assert.equal(heldAccounts(), PROVIDER_MANY_ACCOUNTS_V2_LIMIT);
+    assert.equal(current().accountStore.pool(PROVIDER)?.leftOut.length, PROVIDER_MANY_ACCOUNTS_V2_LIMIT);
+    const statuses = (tries: Record<string, Reply>) =>
+      Object.fromEntries(Object.entries(tries).map(([label, reply]) => [label, reply.status]));
+    return { released: statuses(released), twenty: statuses(twenty) };
   });
 
-  await step("the 20 accounts and the pool stay after a restart", async () => {
+  await step("the 100 accounts and the pool stay after a restart", async () => {
     const before = accountIds(current().accountStore);
     await stopHost();
     host = await startHost();
     const again = await login();
     assert.deepEqual(accountIds(current().accountStore), before, "The account file did not load again.");
-    assert.equal(current().accountStore.pool(PROVIDER)?.leftOut.length, PROVIDER_MANY_ACCOUNTS_LIMIT);
+    assert.equal(current().accountStore.pool(PROVIDER)?.leftOut.length, PROVIDER_MANY_ACCOUNTS_V2_LIMIT);
     const reply = await call(PROVIDER_ACCOUNTS_ROUTES.list, { token: again });
-    assert.equal(listedAccounts(PROVIDER_ACCOUNTS_ROUTES.list, reply, true), PROVIDER_MANY_ACCOUNTS_LIMIT);
+    assert.equal(listedAccounts(PROVIDER_ACCOUNTS_ROUTES.list, reply, "current"), PROVIDER_MANY_ACCOUNTS_V2_LIMIT);
     return { accounts: before.length };
   });
 

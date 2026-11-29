@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { isCauseCode } from "@openbot/telemetry";
 import { visibleDynamicTools } from "../src/backend/agent/tool-catalog";
 import { FAILOVER_CAUSES } from "../src/backend/agent/turn-lifecycle";
@@ -10,7 +11,7 @@ import type { AgentClient } from "../src/backend/agent-client";
 import type { AgentCliInfo } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { McpServerDrop } from "../src/backend/mcp-provider-shapes";
-import { getRecord, getString } from "../src/backend/protocol";
+import { type AppServerRequest, getRecord, getString } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
 import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, type TurnResult } from "./provider-fakes/host";
 
@@ -43,6 +44,7 @@ interface Report {
   googleDrops?: McpServerDrop[];
   blingDrops?: McpServerDrop[];
   aaveDrops?: McpServerDrop[];
+  openmotionDrops?: McpServerDrop[];
   error?: string;
 }
 
@@ -274,6 +276,20 @@ try {
   report.turns.ownRefusedTool = ownRefused;
   assert.equal(ownRefused.status, "failed", "The turn fails.");
   assert.equal(refusedDrops.length, 1, "No server of OpenBot is left out.");
+  const stopped = sourceText("error.provider.antigravityTurnStopped");
+  assert.equal(ownRefused.error, stopped, "The turn shows the plain message, not the CLI's text.");
+
+  const failures: Record<string, TurnResult> = {};
+  for (const word of ["FAIL_KEY", "FAIL_OTHER", "FAIL_QUIET"]) {
+    const turn = await runTurn(refusedClient, refusedThread, { text: word, timeoutMs: 30_000 });
+    failures[word] = turn;
+    report.turns[word] = turn;
+    assert.equal(turn.status, "failed", `The ${word} turn fails.`);
+  }
+  assert.equal(failures.FAIL_KEY?.error, sourceText("error.provider.geminiKeyRefused"), "A refused key is named.");
+  assert.equal(failures.FAIL_OTHER?.error, stopped, "An unknown cause gives the plain message.");
+  assert.equal(failures.FAIL_QUIET?.error, stopped, "A log with no cause gives the plain message.");
+  assert.equal(refusedDrops.length, 1, "No server is left out for these failures.");
 
   const dropsBefore = refusedDrops.length;
   const answerThread = await startThread(refusedClient, { cwd: refusedWorkspace });
@@ -439,6 +455,51 @@ try {
   );
   assert.match(aaveDrops[0]?.detail ?? "", /get_reserve_holders/u, "The report names the tool.");
 
+  const openmotionDrops: McpServerDrop[] = [];
+  const openmotionClient = requireProviderDriver("antigravity").createClient(
+    { executable: googleExecutable, version: "1.5.6", source: "managed" },
+    20_000,
+    {
+      apiKey: () => null,
+      customProviders: () => [],
+      mcpServers: () => [
+        httpServer("atlas", "atlas", "https://atlas.example/mcp"),
+        httpServer("openmotion", "openmotion", "https://openmotion.example/mcp"),
+      ],
+      reportMcpDrops: (_provider, dropped) => openmotionDrops.push(...dropped),
+    },
+  );
+  clients.push(openmotionClient);
+  openmotionClient.start();
+  const openmotionWorkspace = join(root, "openmotion-workspace");
+  await mkdir(openmotionWorkspace, { recursive: true });
+  report.openmotionDrops = openmotionDrops;
+  for (const [name, text] of [
+    ["googleRefusedTypelessEnum", "Reply with OK only."],
+    ["googleRefusedTypelessEnumAnswer", "CLI_1_5_9 Reply with OK only."],
+  ] as const) {
+    const dropsBefore = openmotionDrops.length;
+    const openmotionThread = await startThread(openmotionClient, { cwd: openmotionWorkspace });
+    const openmotionTurn = await runTurn(openmotionClient, openmotionThread, { text, timeoutMs: 30_000 });
+    report.turns[name] = openmotionTurn;
+    assert.equal(openmotionTurn.error, null, "The turn that Google refused for an enum with no type has no error.");
+    assert.equal(openmotionTurn.reply, "OK", "The turn answers without the server.");
+    assert.deepEqual(
+      openmotionDrops.slice(dropsBefore).map((drop) => drop.name),
+      ["openmotion"],
+      "Only the server of the tool that Google names is left out.",
+    );
+    assert.match(openmotionDrops.at(-1)?.detail ?? "", /openmotion_restore_version/u, "The report names the tool.");
+    const openmotionPrompts = (await readJsonl<RefusedEntry>(googleLog)).filter(
+      (entry) => entry.method === "session/prompt" && entry.sessionId === openmotionThread,
+    );
+    assert.deepEqual(
+      openmotionPrompts.map((entry) => entry.refused),
+      ["openmotion", null],
+      "The prompt runs once more, and then without the refused server.",
+    );
+  }
+
   const listCauses = new Map<string, string | null>();
   const listAgent = async (name: string, env: Record<string, string>, resumeId?: string) => {
     const executable = join(root, `agy-list-${name}`, "bin", "antigravity");
@@ -451,6 +512,10 @@ try {
       { apiKey: () => null, customProviders: () => [], mcpServers: () => [] },
     );
     clients.push(listClient);
+    listClient.on("request", (request: AppServerRequest) => {
+      if (request.method !== "item/tool/call") return;
+      listClient.respond(request.id, { success: true, contentItems: [{ type: "inputText", text: "Research" }] });
+    });
     listClient.on("notification", (notification: { method: string; params?: unknown }) => {
       if (notification.method !== "error") return;
       const threadId = getString(notification.params, "threadId");
@@ -504,6 +569,24 @@ try {
   const keptTurn = await runTurn(never.listClient, never.threadId, plain);
   report.turns.toolsKept = keptTurn;
   assert.equal(keptTurn.status, "completed", "The session keeps the tools for the next prompt.");
+
+  const called = await listAgent("called", { FAKE_OPEN_LIST: "never" });
+  const calledTurn = await runTurn(called.listClient, called.threadId, { ...plain, text: "call the tool" });
+  report.turns.toolCalledWithoutList = calledTurn;
+  assert.equal(calledTurn.status, "completed", "A turn that ran an OpenBot tool completes.");
+  assert.equal(calledTurn.error, null, "A turn that ran an OpenBot tool has no error.");
+  const calledLog = await readJsonl<{ method: string; listed: number | null; called?: boolean | null }>(called.log);
+  assert.ok(
+    calledLog.some((entry) => entry.method === "session/prompt" && entry.called === true),
+    "The fake ran an OpenBot tool over the bridge with no tool list.",
+  );
+  assert.ok(
+    calledLog.every((entry) => (entry.listed ?? 0) === 0),
+    "The fake did not list OpenBot's tools.",
+  );
+  const afterCallTurn = await runTurn(called.listClient, called.threadId, plain);
+  report.turns.toolsKeptAfterCall = afterCallTurn;
+  assert.equal(afterCallTurn.status, "completed", "The session keeps the tools after a tool call.");
 
   const older = await listAgent("older", { FAKE_OPEN_LIST: "never", FAKE_VERSION: "1.5.10" });
   const olderTurn = await runTurn(older.listClient, older.threadId, plain);

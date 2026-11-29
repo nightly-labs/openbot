@@ -4,17 +4,24 @@ import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import * as Crypto from "expo-crypto";
 import { Link, router } from "expo-router";
 import { Typography } from "heroui-native";
-import { useThemeColor } from "heroui-native/hooks";
 import { memo, type ReactNode, useMemo, useRef, useState } from "react";
 import { Alert, View } from "react-native";
 import { AndroidRowMenu, OpenRowMenu } from "@/features/agents/components/agent-context-menu";
-import { AgentPinAvatar } from "@/features/agents/components/agent-pin-avatar";
 import { AgentPinSwipeRow } from "@/features/agents/components/agent-pin-swipe-row";
-import { useAgentPinTransition } from "@/features/agents/components/agent-pin-transition";
+import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
+import { AvatarCutout } from "@/features/agents/components/avatar-cutout";
 import { ChatDragArea, DRAG_AVATAR_SIZE, useChatDrag, useHoldMenu } from "@/features/agents/components/chat-drag";
 import { ChatLinkPressable } from "@/features/agents/components/chat-link-pressable";
 import { useChatRowBackground } from "@/features/agents/components/chat-list-pane-context";
+import {
+  CHAT_ROW_AVATAR_SIZE,
+  ChatRowHeading,
+  ChatRowTime,
+  PINNED_AVATAR_SIZE,
+} from "@/features/agents/components/chat-row";
+import { useChatRowDormant } from "@/features/agents/components/chat-row-activation";
 import { PinnedChatItem } from "@/features/agents/components/pinned-agents-grid";
+import { useChatPinToggle } from "@/features/agents/components/use-chat-pin-toggle";
 import { useChatSectionMenu } from "@/features/agents/components/use-chat-section-menu";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import {
@@ -33,11 +40,11 @@ import { currentText, useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
 import { ChannelAvatar } from "./channel-avatar";
 
-function useChannelMenuActions(channel: ChannelSummary, serverId: string) {
+function useChannelMenuActions(channel: ChannelSummary, serverId: string, sectionMenuMounted = true) {
   const { t } = useText();
   const workspace = useMobileWorkspaceReader();
-  const { toggleChannelPinAnimated } = useAgentPinTransition();
-  const sectionMenu = useChatSectionMenu(serverId, channel.id);
+  const { toggleChannelPin } = useChatPinToggle();
+  const sectionMenu = useChatSectionMenu(serverId, channel.id, sectionMenuMounted);
   const isPinned = useMobileWorkspaceSelector(({ pinnedChannelIds }) => pinnedChannelIds.includes(channel.id));
   const canPin = useMobileWorkspaceSelector(({ pinnedAgentIds, pinnedChannelIds }) =>
     canToggleChatPin(pinnedAgentIds, pinnedChannelIds, channel.id),
@@ -51,7 +58,7 @@ function useChannelMenuActions(channel: ChannelSummary, serverId: string) {
   const canDelete = online && !isMember && !channel.archived;
   const deleteBlocked = channel.activeTasks > 0;
   const deleting = useRef(false);
-  const handlePin = (withHaptic = true) => toggleChannelPinAnimated(channel, serverId, { haptic: withHaptic });
+  const handlePin = (withHaptic = true) => toggleChannelPin(channel, serverId, { haptic: withHaptic });
   const handleHide = () => {
     if (workspace().hideChannel(channel.id, serverId)) void haptics.impact();
   };
@@ -107,10 +114,12 @@ function useChannelMenuActions(channel: ChannelSummary, serverId: string) {
 function ChannelContextMenuLink({
   channel,
   serverId,
+  dormant,
   children,
 }: {
   channel: ChannelSummary;
   serverId: string;
+  dormant: boolean;
   children: ReactNode;
 }) {
   const { t } = useText();
@@ -125,7 +134,7 @@ function ChannelContextMenuLink({
     handleInfo,
     handleCopyId,
     handleDelete,
-  } = useChannelMenuActions(channel, serverId);
+  } = useChannelMenuActions(channel, serverId, !dormant);
   return (
     <Link href={{ pathname: "/channel/[channelId]", params: { channelId: channel.id, serverId } }} asChild>
       <Link.Trigger>{children}</Link.Trigger>
@@ -261,9 +270,8 @@ export const ChannelListRow = memo(function ChannelListRow({
   rightInset?: number;
 }) {
   const { t, format, sourceText } = useText();
-  const [background, accent] = useThemeColor(["background", "accent"]);
   const rowBackground = useChatRowBackground(channel.id);
-  const { toggleChannelPinAnimated } = useAgentPinTransition();
+  const { toggleChannelPin } = useChatPinToggle();
   const isPinned = useMobileWorkspaceSelector(({ pinnedChannelIds }) => pinnedChannelIds.includes(channel.id));
   const pinBlocked = useMobileWorkspaceSelector(
     ({ pinnedAgentIds, pinnedChannelIds }) => !canToggleChatPin(pinnedAgentIds, pinnedChannelIds, channel.id),
@@ -271,6 +279,7 @@ export const ChannelListRow = memo(function ChannelListRow({
   const disconnected = useMobileWorkspaceSelector(
     ({ servers }) => !servers.some((server) => server.id === serverId && showsOnline(server)),
   );
+  const dormant = useChatRowDormant(pinned ? null : `channel:${channel.id}`);
   const [menuKey, setMenuKey] = useState(0);
   const drag = useChatDrag(pinned ? "pin" : "row", () => ({
     chat: { kind: "channel", id: channel.id },
@@ -296,21 +305,30 @@ export const ChannelListRow = memo(function ChannelListRow({
   );
   const title = channel.title.trim();
   const unread = channel.unreadCount > 0;
-  const togglePin = (withHaptic = true) => toggleChannelPinAnimated(channel, serverId, { haptic: withHaptic });
+  const togglePin = (withHaptic = true) => toggleChannelPin(channel, serverId, { haptic: withHaptic });
   const openLabel = title
     ? t("mobile.channel.list.openWithTitle", { name: channel.name, title })
     : t("mobile.channel.list.open", { name: channel.name });
-  const size = pinned ? 64 : 54;
+  const size = pinned ? PINNED_AVATAR_SIZE : CHAT_ROW_AVATAR_SIZE;
+  const channelAvatar = (
+    <ChannelAvatar channel={channel} agents={agents} size={size} serverId={serverId} disconnected={disconnected} />
+  );
   const avatar = (
-    <AgentPinAvatar agentId={channel.id} location={pinned ? "pinned" : "row"} size={size}>
-      <ChannelAvatar channel={channel} agents={agents} size={size} serverId={serverId} disconnected={disconnected} />
-      {pinned && unread ? (
-        <View
-          className="absolute right-0 top-0 size-3.5 rounded-full border-2 bg-accent"
-          style={{ borderColor: background, backgroundColor: accent }}
-        />
-      ) : null}
-    </AgentPinAvatar>
+    <View style={{ width: size, height: size }}>
+      {pinned ? (
+        <AvatarCutout
+          size={size}
+          badge={unread ? <AgentUnreadBadge count={channel.unreadCount} avatarSize={size} /> : null}
+        >
+          {channelAvatar}
+        </AvatarCutout>
+      ) : (
+        <>
+          {channelAvatar}
+          {unread ? <AgentUnreadBadge count={channel.unreadCount} avatarSize={size} ringColor={rowBackground} /> : null}
+        </>
+      )}
+    </View>
   );
 
   const trigger = (
@@ -338,31 +356,19 @@ export const ChannelListRow = memo(function ChannelListRow({
       {pinned ? (
         <>
           {avatar}
-          <View className="w-full gap-0.5">
-            <Typography.Paragraph
-              align="center"
-              className="w-full text-text-secondary"
-              numberOfLines={1}
-              style={typeScale.small}
-            >
-              {channel.name}
-            </Typography.Paragraph>
-            {title ? (
-              <Typography.Paragraph
-                align="center"
-                className="w-full text-muted"
-                numberOfLines={1}
-                style={typeScale.small}
-              >
-                {title}
-              </Typography.Paragraph>
-            ) : null}
-          </View>
+          <Typography.Paragraph
+            align="center"
+            className="w-full text-text-secondary"
+            numberOfLines={1}
+            style={typeScale.pinnedName}
+          >
+            {channel.name}
+          </Typography.Paragraph>
         </>
       ) : (
         ({ pressed }) => (
           <View
-            className="min-h-20 w-full flex-row items-center gap-3 py-1"
+            className="min-h-17 w-full flex-row items-center gap-3.5 py-1"
             style={{
               backgroundColor: rowBackground,
               opacity: pressed ? 0.58 : 1,
@@ -372,25 +378,12 @@ export const ChannelListRow = memo(function ChannelListRow({
           >
             {avatar}
             <View className="min-w-0 flex-1 gap-0.5">
-              <View className="flex-row items-center gap-2">
-                {unread ? <View className="size-2 rounded-full bg-accent" /> : null}
-                <Typography.Paragraph
-                  className="font-semibold min-w-0 flex-1"
-                  numberOfLines={1}
-                  style={typeScale.rowTitle}
-                >
-                  {channel.name}
-                </Typography.Paragraph>
-                <Typography.Paragraph className="text-muted" style={typeScale.caption}>
-                  {formatUpdatedAt(channel.lastMessage?.at ?? channel.createdAt, format)}
-                </Typography.Paragraph>
-              </View>
-              {title ? (
-                <Typography.Paragraph className="text-muted" numberOfLines={1} style={typeScale.caption}>
-                  {title}
-                </Typography.Paragraph>
-              ) : null}
-              <Typography.Paragraph className="text-text-secondary" numberOfLines={1} style={typeScale.preview}>
+              <ChatRowHeading
+                name={channel.name}
+                title={title}
+                trailing={<ChatRowTime label={formatUpdatedAt(channel.lastMessage?.at ?? channel.createdAt, format)} />}
+              />
+              <Typography.Paragraph className="text-text-secondary" numberOfLines={1} style={typeScale.chatDetail}>
                 {previewLine}
               </Typography.Paragraph>
             </View>
@@ -409,18 +402,25 @@ export const ChannelListRow = memo(function ChannelListRow({
       ) : null}
     </View>
   ) : (
-    <ChannelContextMenuLink channel={channel} serverId={serverId}>
+    <ChannelContextMenuLink channel={channel} serverId={serverId} dormant={dormant}>
       {trigger}
     </ChannelContextMenuLink>
   );
   return pinned ? (
-    <PinnedChatItem>
+    <PinnedChatItem chatId={channel.id}>
       <ChatDragArea drag={drag} fill>
         {content}
       </ChatDragArea>
     </PinnedChatItem>
   ) : (
-    <AgentPinSwipeRow pinned={isPinned} agentName={channel.name} pinBlocked={pinBlocked} onPin={togglePin} drag={drag}>
+    <AgentPinSwipeRow
+      pinned={isPinned}
+      agentName={channel.name}
+      pinBlocked={pinBlocked}
+      onPin={togglePin}
+      drag={drag}
+      dormant={dormant}
+    >
       {content}
     </AgentPinSwipeRow>
   );

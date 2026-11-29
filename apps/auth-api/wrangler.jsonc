@@ -29,6 +29,10 @@
     {
       "pattern": "api.openbot.run",
       "custom_domain": true
+    },
+    {
+      "pattern": "nearintents.openbot.run",
+      "custom_domain": true
     }
   ],
   "secrets": {
@@ -43,9 +47,13 @@
   },
   "vars": {
     "AUTH_EXPOSE_DEVELOPMENT_CODE": "false",
+    "BROWSER_EXTENSION_IDS": "eggdpikcggoicfcfdpdihfkinajchpfj",
     "EMAIL_SMTP_HOST": "mail.privateemail.com",
     "EMAIL_SMTP_PORT": "465",
     "EMAIL_SMTP_USERNAME": "no_reply@openbot.run",
+    "EMAIL_SMTP_OVERFLOW_USERNAME": "hello@openbot.run",
+    "EMAIL_SMTP_OVERFLOW_2_USERNAME": "signin@openbot.run",
+    "EMAIL_SMTP_OVERFLOW_3_USERNAME": "sign@openbot.run",
     "EMAIL_FROM": "no_reply@openbot.run",
     "EMAIL_REPLY_TO": "hello@openbot.run",
     "EMAIL_LICENSE_REPLY_TO": "licenses@openbot.run",
@@ -64,13 +72,24 @@
     "BILLING_COUNTRY_REQUIRED": "true",
     "GITHUB_APP_CLIENT_ID": "Iv23lik5pzHz70cb0RUL",
     "FEEDBACK_WITHDRAWN_REPOSITORY": "",
+    "CF_ACCESS_TEAM_DOMAIN": "openbot-run.cloudflareaccess.com",
+    "CF_ACCESS_ADMIN_AUD": "087700ccf63ad1cec5cdf08e7036f8be2c246d0a76ea48046392a40a5671d18a",
     "APNS_TEAM_ID": "8A47NKRZSJ",
-    "APNS_TOPIC": "run.openbot.mobile"
+    "APNS_TOPIC": "run.openbot.mobile",
+    "HOST_STATE_MODE": "read"
   },
+  "durable_objects": {
+    "bindings": [{ "name": "HOST_STATE", "class_name": "HostState" }]
+  },
+  "migrations": [{ "tag": "host-state-v1", "new_sqlite_classes": ["HostState"] }],
   "services": [
     {
       "binding": "EMAIL_RELAY",
       "service": "openbot-email-relay"
+    },
+    {
+      "binding": "MEDIA_GATEWAY",
+      "service": "openbot-media-gateway"
     }
   ],
   "send_email": [
@@ -79,6 +98,7 @@
       "allowed_sender_addresses": ["no_reply@openbot.run"]
     }
   ],
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "d1_databases": [
     {
       "binding": "DB",
@@ -139,6 +159,36 @@
       "name": "FEEDBACK_RATE_LIMITER",
       "namespace_id": "2026110801",
       "simple": { "limit": 3, "period": 60 }
+    },
+    {
+      "name": "WATCH_TICKET_RATE_LIMITER",
+      "namespace_id": "2026112501",
+      "simple": { "limit": 30, "period": 60 }
+    },
+    {
+      "name": "AUTH_IP_RATE_LIMITER",
+      "namespace_id": "2026112811",
+      "simple": { "limit": 60, "period": 60 }
+    },
+    {
+      "name": "AUTH_TICKET_IP_RATE_LIMITER",
+      "namespace_id": "2026112812",
+      "simple": { "limit": 600, "period": 60 }
+    },
+    {
+      "name": "CONTACT_IP_RATE_LIMITER",
+      "namespace_id": "2026112813",
+      "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      "name": "NEAR_RELAY_RATE_LIMITER",
+      "namespace_id": "2026112821",
+      "simple": { "limit": 120, "period": 60 }
+    },
+    {
+      "name": "NEAR_CREATE_RATE_LIMITER",
+      "namespace_id": "2026112822",
+      "simple": { "limit": 20, "period": 60 }
     }
   ],
   "env": {
@@ -158,6 +208,9 @@
         "EMAIL_SMTP_HOST": "mail.privateemail.com",
         "EMAIL_SMTP_PORT": "465",
         "EMAIL_SMTP_USERNAME": "no_reply@openbot.run",
+        "EMAIL_SMTP_OVERFLOW_USERNAME": "hello@openbot.run",
+        "EMAIL_SMTP_OVERFLOW_2_USERNAME": "signin@openbot.run",
+        "EMAIL_SMTP_OVERFLOW_3_USERNAME": "sign@openbot.run",
         "EMAIL_FROM": "no_reply@openbot.run",
         "EMAIL_REPLY_TO": "hello@openbot.run",
         "EMAIL_LICENSE_REPLY_TO": "licenses@openbot.run",
@@ -169,8 +222,14 @@
         "REMOTE_SIGNAL_HOMES": "",
         "REMOTE_AUTH_WEBHOOK_URL": "http://127.0.0.1:8081/internal/auth-events",
         "REMOTE_AUTH_WEBHOOK_URLS": "",
-        "SIGNAL_ENTRY_ZONE_ID": ""
+        "SIGNAL_ENTRY_ZONE_ID": "",
+        "CF_ACCESS_TEAM_DOMAIN": "",
+        "CF_ACCESS_ADMIN_AUD": "",
+        "HOST_STATE_MODE": "off"
       },
+      "durable_objects": { "bindings": [] },
+      "migrations": [],
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {
           "binding": "DB",
@@ -228,6 +287,36 @@
           "name": "FEEDBACK_RATE_LIMITER",
           "namespace_id": "2026110802",
           "simple": { "limit": 3, "period": 60 }
+        },
+        {
+          "name": "WATCH_TICKET_RATE_LIMITER",
+          "namespace_id": "2026112502",
+          "simple": { "limit": 30, "period": 60 }
+        },
+        {
+          "name": "AUTH_IP_RATE_LIMITER",
+          "namespace_id": "2026112831",
+          "simple": { "limit": 60, "period": 60 }
+        },
+        {
+          "name": "AUTH_TICKET_IP_RATE_LIMITER",
+          "namespace_id": "2026112832",
+          "simple": { "limit": 600, "period": 60 }
+        },
+        {
+          "name": "CONTACT_IP_RATE_LIMITER",
+          "namespace_id": "2026112833",
+          "simple": { "limit": 10, "period": 60 }
+        },
+        {
+          "name": "NEAR_RELAY_RATE_LIMITER",
+          "namespace_id": "2026112841",
+          "simple": { "limit": 120, "period": 60 }
+        },
+        {
+          "name": "NEAR_CREATE_RATE_LIMITER",
+          "namespace_id": "2026112842",
+          "simple": { "limit": 20, "period": 60 }
         }
       ]
     },
@@ -254,6 +343,9 @@
         "EMAIL_SMTP_HOST": "mail.privateemail.com",
         "EMAIL_SMTP_PORT": "465",
         "EMAIL_SMTP_USERNAME": "no_reply@openbot.run",
+        "EMAIL_SMTP_OVERFLOW_USERNAME": "hello@openbot.run",
+        "EMAIL_SMTP_OVERFLOW_2_USERNAME": "signin@openbot.run",
+        "EMAIL_SMTP_OVERFLOW_3_USERNAME": "sign@openbot.run",
         "EMAIL_FROM": "no_reply@openbot.run",
         "EMAIL_REPLY_TO": "hello@openbot.run",
         "EMAIL_LICENSE_REPLY_TO": "licenses@openbot.run",
@@ -267,10 +359,18 @@
         "REMOTE_AUTH_WEBHOOK_URLS": "",
         "SIGNAL_ENTRY_ZONE_ID": "",
         "HOSTED_SERVERS_ENABLED": "true",
+        "CF_ACCESS_TEAM_DOMAIN": "",
+        "CF_ACCESS_ADMIN_AUD": "",
         "GITHUB_APP_CLIENT_ID": "Iv23lik5pzHz70cb0RUL",
         "APNS_TEAM_ID": "8A47NKRZSJ",
-        "APNS_TOPIC": "run.openbot.mobile"
+        "APNS_TOPIC": "run.openbot.mobile",
+        "HOST_STATE_MODE": "off"
       },
+      "durable_objects": {
+        "bindings": [{ "name": "HOST_STATE", "class_name": "HostState" }]
+      },
+      "migrations": [{ "tag": "host-state-v1", "new_sqlite_classes": ["HostState"] }],
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {
           "binding": "DB",
@@ -328,6 +428,36 @@
           "name": "FEEDBACK_RATE_LIMITER",
           "namespace_id": "2026110803",
           "simple": { "limit": 3, "period": 60 }
+        },
+        {
+          "name": "WATCH_TICKET_RATE_LIMITER",
+          "namespace_id": "2026112503",
+          "simple": { "limit": 30, "period": 60 }
+        },
+        {
+          "name": "AUTH_IP_RATE_LIMITER",
+          "namespace_id": "2026112851",
+          "simple": { "limit": 60, "period": 60 }
+        },
+        {
+          "name": "AUTH_TICKET_IP_RATE_LIMITER",
+          "namespace_id": "2026112852",
+          "simple": { "limit": 600, "period": 60 }
+        },
+        {
+          "name": "CONTACT_IP_RATE_LIMITER",
+          "namespace_id": "2026112853",
+          "simple": { "limit": 10, "period": 60 }
+        },
+        {
+          "name": "NEAR_RELAY_RATE_LIMITER",
+          "namespace_id": "2026112861",
+          "simple": { "limit": 120, "period": 60 }
+        },
+        {
+          "name": "NEAR_CREATE_RATE_LIMITER",
+          "namespace_id": "2026112862",
+          "simple": { "limit": 20, "period": 60 }
         }
       ]
     }

@@ -1,10 +1,13 @@
 import {
+  decodeWorkflowFile,
   isWorkflowStepKind,
   type StoredFileRow,
+  WORKFLOW_FILE_MAX_BYTES,
   WORKFLOW_GROUP_FIELDS,
-  WORKFLOW_PICTURE_TYPES,
   WORKFLOW_STEP_NAME_FIELD,
   type WorkflowDetail,
+  type WorkflowFile,
+  type WorkflowFileSaveResult,
   type WorkflowFolderAction,
   type WorkflowFoldersSnapshot,
   type WorkflowGraph,
@@ -13,6 +16,10 @@ import {
   type WorkflowTriggerState,
   type WorkflowVersion,
   type WorkflowVersionKind,
+  workflowAssetClipMedia,
+  workflowAssetType,
+  workflowFieldsWithoutIds,
+  workflowStepFields,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey, AppTranslate } from "@openbot/i18n";
 import {
@@ -33,6 +40,7 @@ import {
   Group as GroupIcon,
   Hand,
   Highlighter,
+  Input,
   Kbd,
   Lock,
   LockOpen,
@@ -49,9 +57,9 @@ import {
   Spinner,
   Trash2,
   Type,
+  toast,
   Undo2,
   Ungroup,
-  Zap,
 } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import {
@@ -61,8 +69,11 @@ import {
   createStore,
   createUniqueId,
   For,
+  flush,
+  getOwner,
   onCleanup,
   onSettled,
+  runWithOwner,
   Show,
   untrack,
 } from "solid-js";
@@ -79,7 +90,7 @@ import {
 } from "./WorkflowAddMenu";
 import { AgentNode } from "./WorkflowAgentNode";
 import { ApprovalNode } from "./WorkflowApprovalNode";
-import { AssetNode, assetPicture } from "./WorkflowAssetNode";
+import { AssetNode, assetFields, assetPicture } from "./WorkflowAssetNode";
 import {
   ColorButtons,
   HudButton,
@@ -92,6 +103,7 @@ import {
 import { ConditionNode } from "./WorkflowConditionNode";
 import { showWorkflowDeleteToast } from "./WorkflowDeleteUndoToast";
 import { ImageNode } from "./WorkflowImageNode";
+import { WorkflowImportDialog } from "./WorkflowImportDialog";
 import { LlmNode } from "./WorkflowLlmNode";
 import { WorkflowMediaComposer } from "./WorkflowMediaComposer";
 import { minimapLayout, WorkflowMinimap } from "./WorkflowMinimap";
@@ -140,6 +152,7 @@ import {
 import { type WorkflowBuild, workflowBuildPlan } from "./workflow-build";
 import { type Camera, type CameraMotion, glideCamera } from "./workflow-camera";
 import { CLIP_TYPE, type Clip, copied, setCopied } from "./workflow-clipboard";
+import { workflowExportProblemText, workflowImportProblemText } from "./workflow-file-text";
 import type { WorkflowGitHubCanvas } from "./workflow-github";
 import {
   type CanvasGroup,
@@ -183,7 +196,7 @@ import {
 import { workflowLoops } from "./workflow-loops";
 import { mediaTakes } from "./workflow-media-step";
 import { mergeWorkflowGraphs } from "./workflow-merge";
-import type { WorkflowCatalogs, WorkflowFeatures } from "./workflow-model";
+import { type WorkflowCatalogs, type WorkflowFeatures, workflowClipsAllowed } from "./workflow-model";
 import {
   BLOCK_RESIZE,
   type CanvasColor,
@@ -196,6 +209,7 @@ import {
   ToolAction,
   translated,
 } from "./workflow-node-parts";
+import { CardPictureLoading } from "./workflow-picture";
 import {
   BuilderCursor,
   FollowFrame,
@@ -203,10 +217,26 @@ import {
   PresenceBar,
   peersOf,
   type WorkflowBuilderSpot,
+  type WorkflowCursorRoom,
+  type WorkflowOwnSpot,
   type WorkflowPeer,
   type WorkflowPresence,
 } from "./workflow-presence";
-import { activeRun, indexRunView, isOpenRun, type WorkflowRunView } from "./workflow-run-view";
+import {
+  activeRun,
+  indexRunView,
+  isOpenRun,
+  sameNodeRunState,
+  type WorkflowNodeRunState,
+  type WorkflowRunView,
+} from "./workflow-run-view";
+import {
+  templateAvailable,
+  templateClip,
+  WORKFLOW_TEMPLATES,
+  WorkflowStart,
+  type WorkflowTemplate,
+} from "./workflow-start";
 import { type TidyUnit, tidyLayout } from "./workflow-tidy";
 import { DrawArt, ShapesArt, StickyArt } from "./workflow-tool-art";
 
@@ -223,8 +253,10 @@ export interface WorkflowCanvasProps {
   opening?: boolean | undefined;
   readOnly?: boolean | undefined;
   presence?: WorkflowPresence | undefined;
+  onSpot?: ((spot: WorkflowOwnSpot) => void) | undefined;
   build?: WorkflowBuild | undefined;
   frame?: "window" | undefined;
+  server?: string | undefined;
   agentProgress?: ((agentId: string) => WorkflowAgentProgress | undefined) | undefined;
   onGraphChange: (graph: WorkflowGraph) => void;
   onRun: (input: { fromNodeId?: string }) => void;
@@ -238,8 +270,10 @@ export interface WorkflowCanvasProps {
   onRestoreVersion: (versionId: string) => void;
   onPreviewVersion?: ((versionId: string | null) => void) | undefined;
   onSelect: (workflowId: string) => void;
-  onCreate: (input: { title: string; graph?: WorkflowGraph }) => void;
+  onCreate: (input: { title: string; graph?: WorkflowGraph; paused?: true }) => Promise<boolean>;
   onRename: (workflowId: string, title: string) => void;
+  onSetPaused?: ((workflowId: string, paused: boolean) => void) | undefined;
+  onExport?: ((workflowId: string) => Promise<WorkflowFileSaveResult>) | undefined;
   onDelete: (workflowId: string) => Promise<unknown>;
   tabs?: WorkflowCanvasTabs | undefined;
   folders?: WorkflowFoldersSnapshot | undefined;
@@ -352,7 +386,7 @@ const SEARCH_FIELDS: Record<WorkflowNodeKind, readonly string[]> = {
   image: ["prompt"],
   condition: ["rule"],
   approval: ["question"],
-  output: ["path", "title"],
+  output: ["path", "title", "message"],
   text: ["text"],
   note: ["text"],
   shape: ["text"],
@@ -447,13 +481,24 @@ function textFont(node: HTMLElement) {
   return input ? Number.parseFloat(getComputedStyle(input).fontSize) : TEXT_FONT.min;
 }
 
-const DRAG_FIELD = "textarea, input.wfn-input, input.wfn-step-name";
+const DRAG_FIELD = "textarea, input.wfn-input, input.wfn-step-name, .wfn-name-field";
 
 const ITEM_FIELD = ".wfn-note-input, .wfn-shape-input, .wfn-text-input, .wfn-step-name";
 
-function caretAt(field: HTMLTextAreaElement | HTMLInputElement, x: number, y: number) {
+function caretAt(field: HTMLElement, x: number, y: number): () => void {
   const position = document.caretPositionFromPoint?.(x, y);
-  return position?.offsetNode === field ? position.offset : field.value.length;
+  if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
+    const caret = position?.offsetNode === field ? position.offset : field.value.length;
+    return () => field.setSelectionRange(caret, caret);
+  }
+  return () => {
+    const selection = document.getSelection();
+    if (position && field.contains(position.offsetNode)) selection?.collapse(position.offsetNode, position.offset);
+    else {
+      selection?.selectAllChildren(field);
+      selection?.collapseToEnd();
+    }
+  };
 }
 
 const NO_DRAG = [
@@ -524,8 +569,16 @@ const savedJson = (graph: WorkflowGraph) => stableJson(asSaved(graph));
 
 const SENT_LIMIT = 200;
 
+interface Arriving {
+  key: string;
+  workflow: string;
+  at: WfnPoint;
+  media: "image" | "video" | "audio" | "file";
+  url: string | undefined;
+}
+
 export function WorkflowCanvas(props: WorkflowCanvasProps) {
-  const { t, format } = useText();
+  const { t, format, errorMessage } = useText();
   const initial = untrack(() => snapshotFromGraph(props.workflow.graph));
   const [nodes, setNodes] = createSignal<readonly CanvasItem[]>(initial.nodes);
   const [positions, setPositions] = createStore<Record<string, WfnPoint>>(initial.positions);
@@ -536,15 +589,34 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       for (const entry of entries) {
         if (!(entry.target instanceof HTMLElement)) continue;
         const id = entry.target.dataset.slot;
-        if (id) draft[id] = { width: entry.target.offsetWidth, height: entry.target.offsetHeight };
+        if (!id) continue;
+        const width = entry.target.offsetWidth;
+        const height = entry.target.offsetHeight;
+        const previous = draft[id];
+        if (previous?.width === width && previous.height === height) continue;
+        draft[id] = { width, height };
       }
     }),
   );
   const [camera, setCamera] = createStore({ x: 0, y: 0, scale: 1 });
 
   const running = () => openRun() !== undefined;
-  const statusOf = (id: string) => runIndex().get(id)?.status;
-  const stepOf = (id: string) => runIndex().get(id)?.step.id;
+  const canvasOwner = getOwner();
+  const runStates = new Map<string, () => WorkflowNodeRunState | undefined>();
+  const runStateOf = (id: string) => {
+    let state = runStates.get(id);
+    if (!state) {
+      state = runWithOwner(canvasOwner, () => createMemo(() => runIndex().get(id), { equals: sameNodeRunState }));
+      runStates.set(id, state);
+    }
+    return state();
+  };
+  const statusOf = (id: string) => runStateOf(id)?.status;
+  const waitingOf = (id: string) => {
+    const state = runStateOf(id);
+    return state?.status === "running" && state.step.waiting === true;
+  };
+  const stepOf = (id: string) => runStateOf(id)?.step.id;
 
   let viewport: HTMLElement | undefined;
   let root: HTMLElement | undefined;
@@ -601,13 +673,14 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       return kind ? stretchOf(kind) : "x";
     },
     status: statusOf,
+    waiting: waitingOf,
     progress: (id) => {
-      const agentId = statusOf(id) === "running" ? runIndex().get(id)?.step.agentId : null;
+      const agentId = statusOf(id) === "running" && !waitingOf(id) ? runStateOf(id)?.step.agentId : null;
       return agentId ? props.agentProgress?.(agentId) : undefined;
     },
-    error: (id) => runIndex().get(id)?.error,
-    resultsOf: (id) => runIndex().get(id)?.results ?? [],
-    pendingOf: (id) => (kindOf(id) === "image" ? (runIndex().get(id)?.pending ?? []) : []),
+    error: (id) => runStateOf(id)?.error,
+    resultsOf: (id) => runStateOf(id)?.results ?? [],
+    pendingOf: (id) => (kindOf(id) === "image" ? (runStateOf(id)?.pending ?? []) : []),
     duplicate: (id) => duplicateNodes([id]),
     resetSize: (id) => resetSize(id),
     beforeChange: () => commit(),
@@ -633,7 +706,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     rotateWebhookSecret: untrack(() => props.onRotateWebhookSecret),
     runStep: (id) => runNode(id),
     stopStep: (id) => {
-      const pending = runIndex().get(id)?.pending ?? [];
+      const pending = runStateOf(id)?.pending ?? [];
       if (pending.length === 0) {
         const step = stepOf(id);
         if (step) props.onStopStep(step);
@@ -745,15 +818,20 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   };
   onCleanup(dropFrames);
   let stopGesture = () => {};
+  const followRename = (workflowId: string, from: string, to: string) => {
+    if (workflowId === openId() && name() === from) renameTab(workflowId, to);
+  };
   const undo = () => {
     stopGesture();
     dropFrames();
-    edits.undo();
+    const rename = edits.undo();
+    if (rename) followRename(rename.workflowId, rename.after, rename.before);
   };
   const redo = () => {
     stopGesture();
     dropFrames();
-    edits.redo();
+    const rename = edits.redo();
+    if (rename) followRename(rename.workflowId, rename.before, rename.after);
   };
 
   let liveCanvas: CanvasSnapshot | undefined;
@@ -949,6 +1027,8 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       draft.fill = color;
     });
   const allows = (kind: WorkflowNodeKind) => props.features.kinds.includes(kind);
+  const [arriving, setArriving] = createSignal<readonly Arriving[]>([]);
+  const arrivingHere = () => arriving().filter((item) => item.workflow === openId());
   const [ghost, setGhost] = createSignal<WfnPoint | null>(null);
   const placing = () => ui.tool === "note" || ui.tool === "shape";
   const [drawn, setDrawn] = createSignal<Box | null>(null);
@@ -1124,29 +1204,77 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   });
 
   const openId = () => props.workflow.summary.id;
+  const serverKey = () => props.server ?? "";
   const listed = (): readonly SwitcherWorkflow[] => {
     const list = props.library.some((workflow) => workflow.id === openId())
       ? props.library
       : [props.workflow.summary, ...props.library];
     return list.map((workflow) =>
       workflow.id === openId()
-        ? { id: workflow.id, title: name(), steps: live().filter((node) => isWorkflowStepKind(node.kind)).length }
-        : { id: workflow.id, title: workflow.title, steps: workflow.steps },
+        ? {
+            id: workflow.id,
+            title: name(),
+            steps: live().filter((node) => isWorkflowStepKind(node.kind)).length,
+            paused: workflow.paused === true,
+          }
+        : { id: workflow.id, title: workflow.title, steps: workflow.steps, paused: workflow.paused === true },
     );
   };
   const onSwitcher = (action: SwitcherAction) => {
     if (action.startsWith("version:")) return openVersion(action.slice("version:".length));
     if (action === "live") return closeVersion();
     if (action !== "rename") closeVersion();
-    if (action === "new") props.onCreate({ title: t("workflow.canvas.untitled") });
+    if (action === "new") void props.onCreate({ title: t("workflow.canvas.untitled") });
     else if (action === "rename") startRename();
     else if (action === "duplicate")
-      props.onCreate({
+      void props.onCreate({
         title: t("workflow.canvas.copyOf", { name: name() }),
         graph: liveCanvas ? graphFromSnapshot(liveCanvas) : graph(),
+        ...(props.onSetPaused ? { paused: true } : {}),
       });
+    else if (action === "pause" || action === "resume") props.onSetPaused?.(openId(), action === "pause");
+    else if (action === "export") exportWorkflow();
+    else if (action === "import") importInput?.click();
     else if (action === "delete") deleteWorkflow();
     else if (action !== `open:${openId()}`) props.onSelect(action.slice("open:".length));
+  };
+  let importInput: HTMLInputElement | undefined;
+  const [importing, setImporting] = createSignal<WorkflowFile>();
+  const [exporting, setExporting] = createSignal(false);
+  const exportWorkflow = () => {
+    const run = props.onExport;
+    if (!run || exporting()) return;
+    setExporting(true);
+    const nodes = graph().nodes;
+    run(openId())
+      .then(
+        (result) => {
+          if (result.problem) toast.error(workflowExportProblemText(t, result.problem, nodes));
+        },
+        (cause: unknown) => {
+          toast.error(errorMessage(cause, t("workflow.file.export.failed")));
+        },
+      )
+      .finally(() => setExporting(false));
+  };
+  const chooseImport = (file: File) => {
+    if (file.size > WORKFLOW_FILE_MAX_BYTES) {
+      toast.error(t("workflow.file.import.invalid"));
+      return;
+    }
+    file.text().then(
+      (text) => {
+        const decoded = decodeWorkflowFile(text);
+        if (decoded.ok) setImporting(decoded.file);
+        else toast.error(workflowImportProblemText(t, decoded.problem));
+      },
+      (cause: unknown) => {
+        toast.error(errorMessage(cause, t("workflow.file.import.failed")));
+      },
+    );
+  };
+  const finishImport = async (input: { title: string; graph: WorkflowGraph }) => {
+    if (await props.onCreate({ ...input, ...(props.onSetPaused ? { paused: true } : {}) })) setImporting(undefined);
   };
   const startRename = () => {
     setFolderEdit(undefined);
@@ -1230,6 +1358,12 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     if (renaming()) endRename(keep);
     else endFolderEdit(keep);
   };
+  const paused = () => props.workflow.summary.paused === true;
+  const switcherPaused = () => (props.onSetPaused ? paused() : undefined);
+  const resumeAction = () => {
+    const setPaused = props.readOnly ? undefined : props.onSetPaused;
+    return setPaused && (() => setPaused(openId(), false));
+  };
   const switcherFolders = () =>
     props.folders && props.onFolderAction
       ? { folders: props.folders.folders, placement: props.folders.placement }
@@ -1249,6 +1383,9 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           viewing={props.versionPreview?.versionId}
           versionsDisabled={running()}
           readOnly={props.readOnly === true}
+          paused={switcherPaused()}
+          portable={props.onExport !== undefined}
+          copyable={props.workflow.needsNewerApp !== true}
           folders={switcherFolders()}
           onAction={onSwitcher}
           onFolder={onFolderMenu}
@@ -1261,6 +1398,14 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
 
   const clampScale = (scale: number) => Math.min(Math.max(scale, MIN_SCALE), MAX_SCALE);
   const view = () => ({ width: viewport?.clientWidth ?? 0, height: viewport?.clientHeight ?? 0 });
+  const [viewSize, setViewSize] = createSignal({ width: 0, height: 0 });
+  const cursorRoom = (at: WfnPoint): WorkflowCursorRoom => {
+    const size = viewSize();
+    return {
+      right: size.width - (at.x * camera.scale + camera.x),
+      bottom: size.height - (at.y * camera.scale + camera.y),
+    };
+  };
   const local = (event: { clientX: number; clientY: number }): WfnPoint => {
     const rect = viewport?.getBoundingClientRect();
     return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) };
@@ -1269,6 +1414,22 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     x: (point.x - camera.x) / camera.scale,
     y: (point.y - camera.y) / camera.scale,
   });
+  const ownSelection = () => canvas.selection()[0] ?? null;
+  const reportSpot = (selected: string | null) => {
+    const at = pointer;
+    props.onSpot?.({ at: at ? untrack(() => toWorld(at)) : null, selected });
+  };
+  createEffect(ownSelection, (selected) => {
+    untrack(() => reportSpot(selected));
+  });
+  createEffect(
+    () => `${camera.x} ${camera.y} ${camera.scale}`,
+    () => {
+      untrack(() => {
+        if (pointer) reportSpot(ownSelection());
+      });
+    },
+  );
   const placeCamera = (next: Camera) => {
     setCamera((draft) => {
       draft.x = next.x;
@@ -1545,8 +1706,8 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       shown.filter((entry) => entry.status === status).map((entry) => entry.id);
     for (const status of ["approval", "failed", "running"] as const) {
       const ids = find(status);
-      const id = ids[0];
-      if (id !== undefined) return { id, status, name: stepName(id), more: ids.length - 1 };
+      const id = ids.find((candidate) => !waitingOf(candidate)) ?? ids[0];
+      if (id !== undefined) return { id, status, waiting: waitingOf(id), name: stepName(id), more: ids.length - 1 };
     }
     return undefined;
   };
@@ -1670,7 +1831,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           draft[id] = snapPoint({ x: at.x, y: at.y - label });
         });
       canvas.select([id]);
-      element?.querySelector<HTMLElement>(".wfn-card textarea")?.focus();
+      element?.querySelector<HTMLElement>(".wfn-card :is(textarea, .wfn-name-field)")?.focus();
     });
   };
 
@@ -1695,6 +1856,19 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     for (const node of clip.nodes) {
       ids.set(node.id, `${node.kind}-${tag}-${crypto.randomUUID()}`);
     }
+    const kinds = new Map(clip.nodes.map((node) => [node.id, node.kind]));
+    const kept = new Set(clip.edges.map((edge) => `${edge.from}>${edge.to}`));
+    const relinked = (id: string, fields: WfnFields): WfnFields => {
+      const kind = kinds.get(id);
+      if (!kind) return fields;
+      const next = { ...fields };
+      for (const name of workflowStepFields(kind)) {
+        const value = fields[name];
+        if (typeof value === "string" && value !== "")
+          next[name] = ids.get(value) ?? (kept.has(`${value}>${id}`) ? value : "");
+      }
+      return next;
+    };
     const copies = clip.nodes.map((node) => ({
       ...node,
       id: ids.get(node.id) ?? node.id,
@@ -1706,7 +1880,8 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     setSizes((draft) => {
       for (const [id, size] of Object.entries(clip.sizes)) draft[ids.get(id) ?? id] = { ...size };
     });
-    for (const [id, fields] of Object.entries(regroupCopies(clip.fields))) canvas.putFields(ids.get(id) ?? id, fields);
+    for (const [id, fields] of Object.entries(regroupCopies(clip.fields)))
+      canvas.putFields(ids.get(id) ?? id, relinked(id, fields));
     setNodes((list) => [...list, ...copies]);
     canvas.addEdges(
       clip.edges.flatMap((edge) => {
@@ -1724,6 +1899,51 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       }),
     );
     canvas.select(copies.map((node) => node.id));
+  };
+
+  const [blankFor, setBlankFor] = createSignal<string>();
+  const starting = () =>
+    live().length === 0 && strokes().length === 0 && !frozen() && !props.opening && blankFor() !== openId();
+  const templateHost = () => ({ t, features: props.features, catalogs: props.catalogs });
+  const templates = createMemo(() => WORKFLOW_TEMPLATES.filter((choice) => templateAvailable(choice, templateHost())));
+  const startFromTemplate = (choice: WorkflowTemplate) => {
+    const template = templateClip(choice, templateHost());
+    place(
+      {
+        ...template,
+        fields: Object.fromEntries(
+          template.nodes.map((node) => {
+            const fields = template.fields[node.id] ?? {};
+            const defaults =
+              node.kind === "output" ? {} : hostDefaults(node.kind, props.catalogs, props.features, fields);
+            return [node.id, { ...defaults, ...fields }];
+          }),
+        ),
+      },
+      { x: 0, y: 0 },
+      "template",
+    );
+    canvas.select([]);
+    const before = name();
+    if (before === t("workflow.canvas.untitled")) {
+      const after = t(choice.title);
+      edits.renamedWith({ workflowId: openId(), before, after });
+      renameTab(openId(), after);
+    }
+    afterLayout(() => fitView(true));
+  };
+
+  const withoutIds = (clip: Clip): Clip => {
+    const kinds = new Map(clip.nodes.map((node) => [node.id, node.kind]));
+    return {
+      ...clip,
+      fields: Object.fromEntries(
+        Object.entries(clip.fields).map(([id, fields]) => {
+          const kind = kinds.get(id);
+          return [id, kind ? workflowFieldsWithoutIds(kind, fields) : fields];
+        }),
+      ),
+    };
   };
 
   const referencesInto = (clip: Clip): WfnEdge[] => {
@@ -1947,6 +2167,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   const blocksBut = (group?: string) =>
     untrack(() => [
       ...live().flatMap((node) => shownBox(node.id) ?? []),
+      ...arrivingHere().map((item) => ({ ...item.at, ...NEW_NODE })),
       ...nodeGroups().flatMap((entry) => (entry.id === group ? [] : (frameOf(entry) ?? []))),
     ]);
   const rowsBox = (at: WfnPoint, count: number): Box => {
@@ -1954,45 +2175,56 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     if (count < 2) return { ...at, ...size };
     return frameBox({ id: "", name: "", folded: false, members: [] }, { ...at, ...size });
   };
+  const packRows = (elements: readonly (HTMLElement | undefined)[], from: WfnPoint) => {
+    const places: (WfnPoint | undefined)[] = [];
+    let y = from.y;
+    for (let row = 0; row * PICTURE_ROW < elements.length; row++) {
+      let x = from.x;
+      let tallest = 0;
+      for (let index = row * PICTURE_ROW; index < Math.min(elements.length, (row + 1) * PICTURE_ROW); index++) {
+        const element = elements[index];
+        if (!element) continue;
+        places[index] = snapPoint({ x, y });
+        x += element.offsetWidth + GRID * 2;
+        tallest = Math.max(tallest, element.offsetHeight);
+      }
+      y += tallest + GRID * 2;
+    }
+    return places;
+  };
   const reflowRows = (ids: readonly string[], from: WfnPoint) =>
     afterLayout(() => {
+      const places = packRows(
+        ids.map((id) => (board.isRemoved(id) ? undefined : slot(id))),
+        from,
+      );
       const next: Record<string, WfnPoint> = {};
-      let y = from.y;
-      for (let row = 0; row * PICTURE_ROW < ids.length; row++) {
-        let x = from.x;
-        let tallest = 0;
-        for (const id of ids.slice(row * PICTURE_ROW, (row + 1) * PICTURE_ROW)) {
-          const element = slot(id);
-          if (!element || board.isRemoved(id)) continue;
-          next[id] = snapPoint({ x, y });
-          x += element.offsetWidth + GRID * 2;
-          tallest = Math.max(tallest, element.offsetHeight);
-        }
-        y += tallest + GRID * 2;
-      }
+      ids.forEach((id, index) => {
+        const at = places[index];
+        if (at) next[id] = at;
+      });
       setPositions((draft) => {
         for (const [id, at] of Object.entries(next)) draft[id] = at;
       });
     });
   const filesName = (files: readonly StoredFileRow[]) =>
     files.every((file) => file.previewKind === "image") ? t("workflow.canvas.group.imagesName") : "";
+  const rowsStart = (count: number, from?: WfnPoint): WfnPoint => {
+    const blocks = blocksBut();
+    const fits = (at: WfnPoint) => !blocks.some((block) => overlaps(rowsBox(at, count), block));
+    if (from && fits(from)) return from;
+    const room = rowsBox({ x: 0, y: 0 }, count);
+    const at = freePlace({ width: room.width, height: room.height }, "");
+    return { x: at.x - room.x, y: at.y - room.y };
+  };
   const addFiles = (files: readonly StoredFileRow[], from?: WfnPoint) => {
     if (files.length === 0 || deleted() || frozen() || !allows("asset")) return;
-    const blocks = blocksBut();
-    const fits = (at: WfnPoint) => !blocks.some((block) => overlaps(rowsBox(at, files.length), block));
-    const room = rowsBox({ x: 0, y: 0 }, files.length);
-    const free = () => {
-      const at = freePlace({ width: room.width, height: room.height }, "");
-      return { x: at.x - room.x, y: at.y - room.y };
-    };
-    const start = from && fits(from) ? from : free();
+    const start = rowsStart(files.length, from);
     commit();
     const release = edits.join();
     try {
       const places = rowPlaces(files.length, start);
-      const ids = files.map((file, index) =>
-        addNode("asset", places[index] ?? start, { file: file.name, fileId: file.id }),
-      );
+      const ids = files.map((file, index) => addNode("asset", places[index] ?? start, assetFields(file)));
       if (ids.length > 1) canvas.patchFields(joinPatch(ids, filesName(files)));
       canvas.select(ids);
       reflowRows(ids, snapPoint(start));
@@ -2000,12 +2232,72 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       release();
     }
   };
+  const clipsOn = () => workflowClipsAllowed(props.features);
+  const takesFile = (file: File) => !props.catalogs.upload || workflowAssetType(file, clipsOn()) !== null;
+  const takenFiles = (files: readonly File[]) => {
+    const taken = files.filter(takesFile);
+    if (taken.length < files.length)
+      toast.error(t(clipsOn() ? "error.workflow.assetType" : "error.workflow.pictureType"));
+    return taken;
+  };
   const uploadAll = (files: readonly File[]) =>
-    Promise.allSettled(files.map((file) => board.upload(file))).then((results) =>
-      results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : [])),
+    Promise.allSettled(files.map((file) => board.upload(file))).then((results) => {
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed) toast.error(errorMessage(failed.reason, t("composer.upload.failed")));
+      return results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+    });
+  const arrivingFor = (file: File, at: WfnPoint): Arriving => {
+    const type = workflowAssetType(file, clipsOn());
+    const media = type ? (workflowAssetClipMedia(type) ?? "image") : "file";
+    return {
+      key: crypto.randomUUID(),
+      workflow: openId(),
+      at,
+      media,
+      url: undefined,
+    };
+  };
+  const showCopy = (file: File, item: Arriving) => {
+    if (item.media !== "image" && item.media !== "video") return;
+    void board.localCopy(file).then((url) => {
+      if (url) setArriving((list) => list.map((each) => (each.key === item.key ? { ...each, url } : each)));
+    });
+  };
+  const insertFiles = (chosen: readonly File[], from?: WfnPoint) => {
+    const files = takenFiles(chosen);
+    if (files.length === 0 || deleted() || frozen() || !allows("asset")) return;
+    if (starting()) setBlankFor(openId());
+    const start = snapPoint(rowsStart(files.length, from));
+    const places = rowPlaces(files.length, start);
+    const shown = files.map((file, index) => arrivingFor(file, places[index] ?? start));
+    const keys = new Set(shown.map((item) => item.key));
+    setArriving((list) => [...list, ...shown]);
+    flush();
+    const packed = packRows(
+      shown.map((item) => viewport?.querySelector<HTMLElement>(`[data-arriving="${item.key}"]`) ?? undefined),
+      start,
     );
-  const dropOnAsset = (id: string, files: readonly File[]) => {
+    setArriving((list) =>
+      list.map((each) => {
+        const at = packed[shown.findIndex((item) => item.key === each.key)];
+        return at ? { ...each, at } : each;
+      }),
+    );
+    files.forEach((file, index) => {
+      const item = shown[index];
+      if (item) showCopy(file, item);
+    });
+    const workflow = openId();
+    void uploadAll(files).then((stored) => {
+      setArriving((list) => list.filter((item) => !keys.has(item.key)));
+      flush();
+      if (openId() === workflow) addFiles(stored, start);
+    });
+  };
+  const dropOnAsset = (id: string, chosen: readonly File[]) => {
     if (frozen() || !props.features.uploads) return;
+    const files = takenFiles(chosen);
+    if (files.length === 0) return;
     void uploadAll(files).then((stored) => {
       const [first, ...rest] = stored;
       if (!first || deleted() || frozen() || board.isRemoved(id) || !allows("asset")) return;
@@ -2015,10 +2307,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       commit();
       const release = edits.join();
       try {
-        canvas.patchFields({ [id]: { file: first.name, fileId: first.id } });
+        canvas.patchFields({ [id]: { media: undefined, ...assetFields(first) } });
         if (rest.length === 0) return;
         const places = start ? rowPlaces(rest.length, start) : [];
-        const added = rest.map((file, index) => addNode("asset", places[index], { file: file.name, fileId: file.id }));
+        const added = rest.map((file, index) => addNode("asset", places[index], assetFields(file)));
         canvas.patchFields(
           entry
             ? Object.fromEntries(
@@ -2041,7 +2333,9 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     });
   };
 
-  const peers = createMemo(() => (props.features.presence && props.presence ? peersOf(props.presence) : []));
+  const peers = createMemo<readonly WorkflowPeer[]>((previous) =>
+    props.features.presence && props.presence ? peersOf(props.presence, previous) : [],
+  );
   const self = () =>
     props.features.presence ? props.presence?.members.find((member) => member.id === props.presence?.self) : undefined;
   const spots = () => props.presence?.spots ?? {};
@@ -2329,14 +2623,16 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     copying = ids;
     const written = document.execCommand("copy");
     copying = undefined;
-    if (!written) setCopied({ key: "", clip, from: openId() });
+    if (!written) setCopied({ key: "", clip, from: openId(), server: serverKey() });
   };
 
   const pasteNodes = (point?: WfnPoint) => {
     const held = copied();
-    const clip = held?.clip;
+    const foreign = held !== undefined && held.server !== serverKey();
+    const clip = held && (foreign ? withoutIds(held.clip) : held.clip);
     const box = clip ? union(clip.nodes.map((node) => ({ ...node.at, width: 0, height: 0 }))) : undefined;
     if (!held || !clip || !box) return;
+    if (starting()) setBlankFor(openId());
     const center = () => {
       const middle = toWorld({ x: view().width / 2, y: view().height / 2 });
       return { x: middle.x - box.width / 2, y: middle.y - box.height / 2 };
@@ -2346,7 +2642,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     const target =
       at && !again
         ? at
-        : held.from === openId()
+        : held.from === openId() && !foreign
           ? snapPoint({ x: box.x + DUPLICATE_OFFSET, y: box.y + DUPLICATE_OFFSET })
           : snapPoint(center());
     pastedAt = at;
@@ -2355,6 +2651,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     setCopied({
       key: held.key,
       from: openId(),
+      server: serverKey(),
       clip: {
         ...clip,
         nodes: clip.nodes.map((node) => ({ ...node, at: { x: node.at.x + shift.x, y: node.at.y + shift.y } })),
@@ -2377,6 +2674,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     return kind !== undefined && kind !== "approval" && isWorkflowStepKind(kind) && !running() && !frozen();
   };
   const runNode = (id: string) => {
+    if (board.creditsShort(id)) return;
     if (kindOf(id) === "trigger") props.onRun({ fromNodeId: id });
     else props.onRunStep(id, takesOf(id));
   };
@@ -2561,7 +2859,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           start: WfnPoint;
           origin: WfnPoint;
           moved: boolean;
-          focus?: { field: HTMLTextAreaElement | HTMLInputElement; caret: number };
+          focus?: { field: HTMLElement; place: () => void };
           group: readonly { id: string; origin: WfnPoint }[];
           box: Box;
           others: readonly Box[];
@@ -2591,6 +2889,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       | undefined;
     let space = false;
     const onResize = new ResizeObserver(() => {
+      setViewSize(view());
       if (!cameraMoved) fitView(false);
     });
     const stopClick = (event: MouseEvent) => {
@@ -2601,7 +2900,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       if (event.target instanceof Element && event.target.closest(":popover-open")) return;
       if (
         event.target instanceof Element &&
-        event.target.closest(event.ctrlKey ? "[data-wfn-portal]" : "textarea, [data-wfn-portal]")
+        event.target.closest(event.ctrlKey ? "[data-wfn-portal]" : "textarea, .wfn-name-field, [data-wfn-portal]")
       )
         return;
       event.preventDefault();
@@ -2840,9 +3139,9 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       }
       if (current.kind === "node" && !current.moved) {
         if (current.focus && event.type !== "pointercancel") {
-          const { field, caret } = current.focus;
+          const { field, place } = current.focus;
           field.focus({ preventScroll: true });
-          field.setSelectionRange(caret, caret);
+          place();
         }
         if (current.group.length > 1 && !current.whole) canvas.select([current.id]);
       }
@@ -2988,7 +3287,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       const id = target.closest<HTMLElement>("[data-node-id]")?.dataset.nodeId;
       const at = id && !board.isLocked(id) ? positions[id] : undefined;
       if (id && at) {
-        const field = target.closest<HTMLTextAreaElement | HTMLInputElement>(DRAG_FIELD);
+        const field = target.closest<HTMLElement>(DRAG_FIELD);
         if (field && document.activeElement === field) return;
         if (event.shiftKey) return;
         const edits = field !== null && (board.isSelected(id) || !field.matches(ITEM_FIELD));
@@ -3014,7 +3313,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           group: moving,
           box,
           others: shownBoxes(live().flatMap((node) => (members.includes(node.id) ? [] : [node.id]))),
-          ...(field && edits ? { focus: { field, caret: caretAt(field, event.clientX, event.clientY) } } : {}),
+          ...(field && edits ? { focus: { field, place: caretAt(field, event.clientX, event.clientY) } } : {}),
         };
       } else if (!target.closest("[data-node-id]")) {
         event.preventDefault();
@@ -3046,6 +3345,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     const onHover = (event: PointerEvent) => {
       const over = event.target instanceof Element && !event.target.closest("[data-wfn-portal]");
       pointer = over ? local(event) : undefined;
+      reportSpot(untrack(ownSelection));
       if (placing()) setGhost(over ? local(event) : null);
       const show = ui.tool === "draw" && ui.draw === "eraser" && over;
       if (!show && ink.eraser === null) return;
@@ -3056,6 +3356,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     };
     const onLeave = () => {
       pointer = undefined;
+      reportSpot(untrack(ownSelection));
       setGhost(null);
       setInk((draft) => {
         draft.eraser = null;
@@ -3099,20 +3400,20 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       event.preventDefault();
       const key = crypto.randomUUID();
       event.clipboardData.setData(CLIP_TYPE, key);
-      setCopied({ key, clip, from: openId() });
+      setCopied({ key, clip, from: openId(), server: serverKey() });
       pastedAt = undefined;
       if (event.type === "cut") canvas.deleteNodes(ids);
     };
     const pastePictures = (event: ClipboardEvent) => {
       const data = event.clipboardData;
       const active = document.activeElement;
-      const pictures = [...(data?.files ?? [])].filter((file) => WORKFLOW_PICTURE_TYPES.has(file.type));
+      const pictures = [...(data?.files ?? [])];
       if (pictures.length === 0 || !allows("asset") || !props.features.uploads) return;
       if (!inCanvas(root, active) && (!pointer || isEditable(active))) return;
       if (isEditable(active) && data?.types.includes("text/plain")) return;
       event.preventDefault();
       const start = pointer ? toWorld(pointer) : undefined;
-      void uploadAll(pictures).then((files) => addFiles(files, start));
+      insertFiles(pictures, start);
     };
     const takesFiles = (event: DragEvent) =>
       event.dataTransfer?.types.includes("Files") === true &&
@@ -3120,7 +3421,9 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       !editsBlocked() &&
       allows("asset") &&
       props.features.uploads === true &&
-      !(event.target instanceof Element && event.target.closest("[data-node-id], [data-wfn-portal], .wfn-hud"));
+      event.target instanceof Element &&
+      event.target.closest(".wfn-viewport, .wfn-empty") !== null &&
+      !event.target.closest("[data-node-id], [data-wfn-portal], .wfn-hud");
     const onDragOver = (event: DragEvent) => {
       if (!takesFiles(event) || !event.dataTransfer) return;
       event.preventDefault();
@@ -3130,8 +3433,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       const files = [...(event.dataTransfer?.files ?? [])];
       if (!takesFiles(event) || files.length === 0) return;
       event.preventDefault();
-      const at = toWorld(local(event));
-      void uploadAll(files).then((stored) => addFiles(stored, at));
+      insertFiles(files, toWorld(local(event)));
     };
     const onPaste = (event: ClipboardEvent) => {
       const key = event.clipboardData?.getData(CLIP_TYPE);
@@ -3207,7 +3509,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           return () =>
             node
               .querySelector<HTMLElement>(
-                ".wfn-card :is(textarea, input, button:not(:disabled)), .wfn-text-input, textarea, input",
+                ".wfn-card :is(textarea, .wfn-name-field, input, button:not(:disabled)), .wfn-text-input, textarea, input",
               )
               ?.focus();
         if (event.shiftKey && event.code === "Digit1") return () => fitView(true);
@@ -3247,8 +3549,9 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       } else delete area.dataset.space;
     };
     area.addEventListener("dblclick", onDoubleClick);
-    area.addEventListener("dragover", onDragOver);
-    area.addEventListener("drop", onDrop);
+    const surface = root ?? area;
+    surface.addEventListener("dragover", onDragOver);
+    surface.addEventListener("drop", onDrop);
     area.addEventListener("contextmenu", onNativeMenu, { capture: true });
     document.addEventListener("keydown", onShortcut);
     document.addEventListener("copy", onCopy);
@@ -3264,8 +3567,8 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       area.removeEventListener("pointermove", onHover);
       area.removeEventListener("pointerleave", onLeave);
       area.removeEventListener("dblclick", onDoubleClick);
-      area.removeEventListener("dragover", onDragOver);
-      area.removeEventListener("drop", onDrop);
+      surface.removeEventListener("dragover", onDragOver);
+      surface.removeEventListener("drop", onDrop);
       area.removeEventListener("contextmenu", onNativeMenu, { capture: true });
       document.removeEventListener("keydown", onShortcut);
       document.removeEventListener("copy", onCopy);
@@ -3416,6 +3719,41 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
                   );
                 }}
               </For>
+              <For each={arrivingHere()} keyed={(item) => item.key}>
+                {(item) => (
+                  <div
+                    class="wfn-slot wfn-arriving"
+                    data-arriving={item().key}
+                    aria-hidden="true"
+                    style={{ left: `${item().at.x}px`, top: `${item().at.y}px` }}
+                  >
+                    <div class="wfn-node" data-kind="asset">
+                      <span class="wfn-label">{t("workflow.asset.title")}</span>
+                      <div class="wfn-card-frame">
+                        <div class="wfn-card" data-media="" style={{ "--wfn-aspect": "4 / 3" }}>
+                          <Show when={item().url} fallback={<CardPictureLoading />}>
+                            {(url) => (
+                              <>
+                                <Show
+                                  when={item().media === "video"}
+                                  fallback={
+                                    <img class="wfn-media" src={url()} alt="" decoding="async" draggable="false" />
+                                  }
+                                >
+                                  <video class="wfn-media" src={url()} muted playsinline preload="metadata" />
+                                </Show>
+                                <span class="wfn-media-spinner">
+                                  <Spinner label={t("common.loading")} />
+                                </span>
+                              </>
+                            )}
+                          </Show>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </For>
               <svg class="wfn-ink" aria-hidden="true">
                 <For each={strokes()}>
                   {(stroke) => <InkLine stroke={stroke} erasing={ink.erasing.includes(stroke.id)} />}
@@ -3522,8 +3860,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
                   </div>
                 )}
               </Show>
-              <PeerCursors peers={peers()} spots={spots()} />
-              <Show when={builder()}>{(spot) => <BuilderCursor spot={spot()} glide={BUILD_GLIDE} />}</Show>
+              <PeerCursors peers={peers()} spots={spots()} room={cursorRoom} />
+              <Show when={builder()}>
+                {(spot) => <BuilderCursor spot={spot()} glide={BUILD_GLIDE} room={cursorRoom} />}
+              </Show>
             </div>
             <Show when={marquee()}>
               {(box) => (
@@ -3594,7 +3934,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
                 {(id) => (
                   <>
                     <Show when={runnable(id())}>
-                      <ContextMenu.Item onSelect={() => board.runStep(id())}>
+                      <ContextMenu.Item disabled={board.creditsShort(id())} onSelect={() => board.runStep(id())}>
                         <Play aria-hidden="true" />
                         <span class="wfn-menu-text">
                           {kindOf(id()) === "trigger"
@@ -3779,19 +4119,40 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
             <Spinner label={t("workflow.canvas.opening")} />
           </div>
         </Show>
-        <Show when={live().length === 0 && !frozen() && !props.opening && allows("trigger")}>
-          <div class="wfn-empty">
-            <span class="wfn-menu-icon wfn-empty-icon" data-kind="trigger" aria-hidden="true">
-              <Zap />
-            </span>
-            <h2 class="wfn-empty-title">{t("workflow.canvas.empty.title")}</h2>
-            <Button size="sm" onClick={() => addNode("trigger")}>
-              <Plus aria-hidden="true" />
-              {t("workflow.canvas.empty.add")}
-            </Button>
-          </div>
+        <Show when={starting()}>
+          <WorkflowStart templates={templates()} onTemplate={startFromTemplate} onBlank={() => setBlankFor(openId())} />
         </Show>
         <Show when={props.frame === "window"}>{corner()}</Show>
+        <Show when={props.onExport && !props.readOnly}>
+          <Input
+            ref={(element) => {
+              importInput = element;
+            }}
+            class="sr-only"
+            type="file"
+            accept=".json,application/json"
+            tabindex={-1}
+            aria-label={t("workflow.canvas.switcher.import")}
+            onChange={(event) => {
+              const chosen = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (chosen) chooseImport(chosen);
+            }}
+          />
+        </Show>
+        <Show when={importing()}>
+          {(file) => (
+            <WorkflowImportDialog
+              file={file()}
+              agents={props.catalogs.agents}
+              channels={props.catalogs.channels ?? []}
+              paused={props.onSetPaused !== undefined}
+              upload={props.catalogs.upload}
+              onCancel={() => setImporting(undefined)}
+              onImport={finishImport}
+            />
+          )}
+        </Show>
         <Show when={deleted()}>
           <WorkflowsEmpty
             next={nextWorkflowAfterDelete(listed(), openId())}
@@ -3830,6 +4191,8 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           progress={progress()}
           onRun={() => props.onRun({})}
           onStop={stopRun}
+          paused={paused()}
+          onResume={resumeAction()}
           people={
             <Show when={peers().length > 0}>
               <PresenceBar self={self()} peers={peers()} following={following()} onFollow={toggleFollow} />
@@ -3930,7 +4293,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           class="wfn-hud wfn-hud-tools"
           role="toolbar"
           aria-label={t("workflow.canvas.tool.label")}
-          hidden={frozen()}
+          hidden={frozen() || starting()}
         >
           <HudButton
             label={t("workflow.canvas.tool.select")}
@@ -4023,30 +4386,32 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           onHeight={setDropHeight}
         />
 
-        <Show when={minimap()}>
+        <Show when={!starting() && minimap()}>
           {(map) => <WorkflowMinimap map={map()} selected={board.selected()} onPan={panMinimap} />}
         </Show>
 
-        <WorkflowZoomMenu
-          scale={camera.scale}
-          minScale={MIN_SCALE}
-          maxScale={MAX_SCALE}
-          minimap={ui.minimap}
-          canTidy={canTidy()}
-          onTidy={tidyUp}
-          onZoom={(action) => {
-            if (action === "in") zoomBy(ZOOM_STEP);
-            else if (action === "out") zoomBy(1 / ZOOM_STEP);
-            else if (action === "reset") zoomTo(1);
-            else fitView(true);
-          }}
-          onZoomTo={zoomTo}
-          onToggleMinimap={() =>
-            setUi((draft) => {
-              draft.minimap = !draft.minimap;
-            })
-          }
-        />
+        <Show when={!starting()}>
+          <WorkflowZoomMenu
+            scale={camera.scale}
+            minScale={MIN_SCALE}
+            maxScale={MAX_SCALE}
+            minimap={ui.minimap}
+            canTidy={canTidy()}
+            onTidy={tidyUp}
+            onZoom={(action) => {
+              if (action === "in") zoomBy(ZOOM_STEP);
+              else if (action === "out") zoomBy(1 / ZOOM_STEP);
+              else if (action === "reset") zoomTo(1);
+              else fitView(true);
+            }}
+            onZoomTo={zoomTo}
+            onToggleMinimap={() =>
+              setUi((draft) => {
+                draft.minimap = !draft.minimap;
+              })
+            }
+          />
+        </Show>
 
         <Show when={ui.hidden}>
           <Button variant="secondary" size="sm" class="wfn-hud-show" onClick={toggleHud}>

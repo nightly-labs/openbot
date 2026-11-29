@@ -16,9 +16,11 @@ const STEP_LINES = 40;
 const STEP_CHARACTERS = 160;
 const RESULT_CHARACTERS = 240;
 const MISSING_CHARACTERS = 600;
+const EARLIER_ANSWERS = 3;
+const EARLIER_ANSWER_CHARACTERS = 2_000;
 
 export const FinishCheckResult = Schema.Struct({
-  verdict: Schema.Literals(["done", "continue", "user", "blocked"]),
+  verdict: Schema.Literals(["done", "continue", "user", "blocked", "waiting"]),
   missing: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export type FinishCheckResult = typeof FinishCheckResult.Type;
@@ -34,7 +36,10 @@ export interface FinishCheckInput {
   steps: readonly FinishCheckStep[];
   plan: ConversationPlan | null;
   answer: string;
+  earlierAnswers?: readonly string[];
+  earlierGaps?: readonly string[];
   continuations: number;
+  awaitsTeammate?: boolean;
 }
 
 const clip = (text: string, limit: number) =>
@@ -47,6 +52,35 @@ const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 function resultPart(result: string): string {
   const text = oneLine(result);
   return text.startsWith("…") ? clipEnd(text, RESULT_CHARACTERS) : clip(text, RESULT_CHARACTERS);
+}
+
+function earlierTurnLines(answers: readonly string[], gaps: readonly string[]): string[] {
+  if (answers.length === 0 && gaps.length === 0) return [];
+  return [
+    "",
+    "OpenBot already continued this request automatically. The work of the earlier turns counts for the request.",
+    ...(answers.length > 0
+      ? [
+          "The agent's earlier answers to the user in this request, oldest first. The user already sees them:",
+          "<earlier-answers>",
+          ...answers
+            .slice(-EARLIER_ANSWERS)
+            .flatMap((answer, index) => [
+              `--- answer ${index + 1} ---`,
+              clip(answer.trim(), EARLIER_ANSWER_CHARACTERS),
+            ]),
+          "</earlier-answers>",
+        ]
+      : []),
+    ...(gaps.length > 0
+      ? [
+          "What the earlier checks said was not done, oldest first:",
+          "<earlier-checks>",
+          ...gaps.map((gap) => `- ${clip(oneLine(gap), MISSING_CHARACTERS)}`),
+          "</earlier-checks>",
+        ]
+      : []),
+  ];
 }
 
 function stepLine(step: FinishCheckStep): string {
@@ -64,6 +98,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const tools = input.steps.filter((step) => step.kind === "tool");
   const shownTools = tools.slice(-STEP_LINES);
   const plan = input.plan?.steps.map((step) => `- [${step.status}] ${oneLine(step.text)}`) ?? [];
+  const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? []);
   return [
     `${FINISH_CHECK_MARKER}. You check whether an AI agent finished the user's request. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
     "",
@@ -82,6 +117,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           "</context>",
         ]
       : []),
+    ...earlier,
     "",
     ...(tools.length === 0
       ? ["The agent used no tools in its last turn."]
@@ -99,15 +135,31 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     "</answer>",
     "",
     `The request continued automatically ${input.continuations} times before this turn.`,
+    ...(input.awaitsTeammate
+      ? [
+          "",
+          "The agent sent requests to teammate agents, and they still work on them. OpenBot gives each reply to the agent automatically, and the reply starts a new turn of the agent.",
+        ]
+      : []),
     "",
     "Choose one verdict:",
     '- "done": the answer completes the whole request, or it says truthfully which part cannot be done and why. A question, a chat message, or a request for an opinion is done when it is answered.',
     '- "continue": a part of the request is not done and the agent can do it now without the user. For example: it did only some of the items; it says what it will do next and stops; it offers to do work that the request already asked for; it says done but did not check a result that it can check, such as a test, a build, a page or a file it changed; a step failed and it did not try another way.',
     '- "user": the agent needs something that only the user can give: a choice that changes the result, missing information, a sign-in, a payment, or approval of an action that sends, posts, publishes, buys, deletes, or changes something outside the agent\'s own work. A question of this kind in the answer is "user".',
     '- "blocked": the agent tried the other ways that it has, and it cannot go on for a reason that the user must fix. One failed step with no other try is "continue", not "blocked".',
+    ...(input.awaitsTeammate
+      ? [
+          '- "waiting": the parts that are not done need the replies of these teammates first. Do not choose "continue" only to make the agent check again or say again that it waits.',
+        ]
+      : []),
     'Do not ask for more than the request asked for. Do not choose "continue" for extra polish, a nice-to-have, or a risky action. When you are not sure, choose "done".',
+    ...(earlier.length > 0
+      ? [
+          "Judge the earlier answers and the last answer together. When the agent did or checked what an earlier check said, or showed that it was not needed, do not ask for it again, also not in different words.",
+        ]
+      : []),
     "",
-    'JSON shape: {"verdict":"done"|"continue"|"user"|"blocked","missing":"for continue only: what is not done, as at most 3 short instructions to the agent"}',
+    `JSON shape: {"verdict":"done"|"continue"|"user"|"blocked"${input.awaitsTeammate ? '|"waiting"' : ""},"missing":"for continue only: what is not done, as at most 3 short instructions to the agent"}`,
   ].join("\n");
 }
 

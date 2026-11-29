@@ -16,6 +16,8 @@ export const messages = {
   "error.remote.testPanelFailed": "Хосту не удалось открыть панель проверки.",
   "error.remote.sessionCapacity": "На хосте уже четыре активные сессии.",
   "error.remote.linuxNeedsX11": "Для удалённого рабочего стола в Linux нужна сессия X11. Wayland не поддерживается.",
+  "error.remote.macosUpdateRequired":
+    "Для удалённого рабочего стола на хосте нужна macOS {version} или новее. Обновите macOS на хосте и повторите попытку.",
   "error.remote.runtimeMissing":
     "Среда Sunshine и Moonlight Web отсутствует или не поддерживается на этом хосте. Установите полный релиз OpenBot на Mac, хост Windows x64 или хост Linux x64 и перезапустите OpenBot.",
   "error.remote.testActive": "Идёт проверка удалённого рабочего стола. Повторите попытку, когда она закончится.",
@@ -31,6 +33,8 @@ export const messages = {
     "Соединение с хостом слишком медленное для изображения. Повторите попытку: следующее подключение будет с более низким качеством.",
   "error.remote.streamTooSlow":
     "Соединение с хостом слишком медленное для изображения. Используйте более быструю сеть и повторите попытку.",
+  "error.remote.noPictureSwitchEncoder":
+    "Хост не передал изображение. Повторите попытку: следующее подключение использует настройку видео, которая работает на большем числе компьютеров.",
   "error.remote.teamSessionExpired": "Сессия команды истекла.",
   "error.remote.finishTestBeforeSwitch": "Завершите проверку удалённого рабочего стола, прежде чем переключать экраны.",
   "error.remote.displayNotFound": "Удалённый экран не найден.",
@@ -93,7 +97,13 @@ export const messages = {
     "OpenBot не может проверить этот сервер: его ключ безопасности отсутствует или изменился. Попросите владельца сервера проверить сервер.",
   "error.remote.connectionNotStarted":
     "OpenBot не удалось начать подключение к этому серверу. Если проблема повторяется, закройте OpenBot и откройте его снова.",
-  "error.remote.hostDidNotConnect": "Хост WebRTC не подключился.",
+  "error.remote.connectionServiceUnreachable":
+    "Этот компьютер не может подключиться к сервису соединений OpenBot. Проверьте его подключение к интернету. OpenBot подключится снова автоматически.",
+  "error.remote.deviceConnectionServiceUnreachable":
+    "Это устройство не может подключиться к сервису соединений OpenBot. Проверьте его подключение к интернету и VPN. OpenBot подключится снова автоматически.",
+  "error.remote.serverAnswerTimeout": "Сервер не ответил вовремя. OpenBot подключится снова автоматически.",
+  "error.remote.signInConnectionClosed":
+    "Соединение с сервером закрылось при входе. Если это повторяется, проверьте дату и время на сервере и на этом устройстве.",
   "error.remote.connectionCancelled": "Удалённое подключение отменено.",
   "error.remote.hostDisconnected":
     "Соединение с сервером прервано. Проверьте, выполнено ли действие, и повторите попытку.",

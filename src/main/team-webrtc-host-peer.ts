@@ -8,9 +8,15 @@ import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-work-v1";
 import { AGENT_PENDING_RUNTIME_CAPABILITY } from "@openbot/contracts/team-protocol/agent-pending-runtime-v1";
 import { AGENT_TASK_UI_BLOCKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-ui-blocks-v1";
+import {
+  addAttachmentDimensions,
+  TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY,
+  withAttachmentDimensions,
+} from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
 import { browserViewStreamSessionId } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { TEAM_PROTOCOL_CAPABILITY_LIMITS } from "@openbot/contracts/team-protocol/capability-limits";
 import {
+  AGENT_ERROR_LINK_CAPABILITY,
   BROWSER_SIGN_IN_CAPABILITY,
   BROWSER_VAULT_SKIP_CAPABILITY,
   CHANNEL_BROWSER_CAPABILITY,
@@ -32,13 +38,25 @@ import {
   TEAM_SUBAGENTS_CAPABILITY,
   TEAM_UI_BLOCKS_CAPABILITY,
   TEAM_USAGE_GROUPS_CAPABILITY,
+  TEAM_USAGE_READ_FAILED_CAPABILITY,
   TEAM_USAGE_TERTIARY_CAPABILITY,
   TEAM_VIDEO_GENERATION_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
 import { toWireAgentKeysObjectForPath } from "@openbot/contracts/team-protocol/current-agent-keys";
 import { MCP_MANY_SERVERS_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-many-servers-v1";
+import {
+  addNearPayments,
+  TEAM_NEAR_PAYMENT_CAPABILITY,
+  withNearPayments,
+} from "@openbot/contracts/team-protocol/near-payment-v1";
 import { optionalTeamEvent } from "@openbot/contracts/team-protocol/optional-events";
+import {
+  addPromptQuestionDetails,
+  TEAM_PROMPT_DETAIL_CAPABILITY,
+  withPromptQuestionDetails,
+} from "@openbot/contracts/team-protocol/prompt-detail-v1";
 import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-many-accounts-v1";
+import { PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
 import { ROUTINE_RESULTS_WHATSAPP_CAPABILITY } from "@openbot/contracts/team-protocol/routine-results-whatsapp-v1";
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
@@ -48,11 +66,17 @@ import {
   withSkillSuggestionNames,
 } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { STORAGE_WORKFLOW_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/storage-workflow-files-v1";
+import { decodeSyncServerMessage, isSyncClientMessage } from "@openbot/contracts/team-protocol/sync-v1";
 import {
   addUiBlockAutoAnswers,
   TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY,
   withUiBlockAutoAnswers,
 } from "@openbot/contracts/team-protocol/ui-block-auto-answer-v1";
+import {
+  addUiBlockLocationRequests,
+  TEAM_UI_BLOCK_LOCATION_CAPABILITY,
+  withUiBlockLocationRequests,
+} from "@openbot/contracts/team-protocol/ui-block-location-v1";
 import {
   addUiBlockVaultRequests,
   TEAM_UI_BLOCK_VAULT_CAPABILITY,
@@ -112,9 +136,12 @@ import {
   TEAM_PROTOCOL_V10,
   TEAM_PROTOCOL_V10_ABSENT_LIMIT,
 } from "@openbot/contracts/team-protocol/v10";
+import { WORKFLOW_SPOT_CONTROL } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { sourceText } from "@openbot/i18n/source";
-import { Context, Deferred, Effect, Exit, Fiber, Layer, ManagedRuntime } from "effect";
+import { createOpenBotLogger } from "@openbot/logging";
+import { Cause, Context, Deferred, Effect, Exit, Fiber, Layer, ManagedRuntime } from "effect";
 import type * as Ws from "ws";
+import { reportOriginalFailure } from "../backend/effect-boundary";
 import type { VerifiedRemoteSessionTicket } from "./central-auth-manager";
 import { contentDispositionFileName } from "./content-disposition";
 import {
@@ -131,7 +158,9 @@ import { rawDataBytes, sendableCloseCode } from "./ws-raw-data";
 
 const requireModule = createRequire(import.meta.url);
 const webSockets: typeof Ws = requireModule(join(dirname(requireModule.resolve("ws/package.json")), "index.js"));
+const logger = createOpenBotLogger("team-webrtc-host-peer");
 const MAXIMUM_BUFFERED_EVENTS = 2_000;
+const MAXIMUM_PENDING_SYNC_CONTROLS = 256;
 const MAXIMUM_BUFFERED_EVENT_CHARACTERS = 32 * 1024 * 1024;
 const MAXIMUM_KEPT_RESPONSES = 1_000;
 const MAXIMUM_KEPT_RESPONSE_CHARACTERS = 4 * 1024 * 1024;
@@ -144,7 +173,7 @@ export interface TeamWebRtcHostPeerOptions {
   transferDirectory: string;
   closeSession?: (sessionId: string) => Effect.Effect<void, RemoteWorkflowError>;
   pathChanged?: (sessionId: string, lost: boolean) => void;
-  unknownMemberConnected?: (membershipId: string) => void;
+  memberConnected?: (membershipId: string, role: IncomingConnection["role"]) => void;
   peerMemberChanged?: (peerId: string, membershipId: string | null) => void;
   verifyClientTicket?:
     | ((ticket: string) => Effect.Effect<VerifiedRemoteSessionTicket, RemoteWorkflowError>)
@@ -180,7 +209,7 @@ export class TeamWebRtcHostPeer {
   readonly #files: TeamWebRtcFileTransfer;
   readonly #closeSession: (sessionId: string) => Effect.Effect<void, RemoteWorkflowError>;
   readonly #pathChanged: (sessionId: string, lost: boolean) => void;
-  readonly #unknownMemberConnected: (membershipId: string) => void;
+  readonly #memberConnected: (membershipId: string, role: IncomingConnection["role"]) => void;
   readonly #peerMemberChanged: (peerId: string, membershipId: string | null) => void;
   #sessionMembershipId: string | null = null;
   readonly #verifyClientTicket:
@@ -203,6 +232,7 @@ export class TeamWebRtcHostPeer {
   #nextEventSequence = 1;
   #eventsSentThrough = 0;
   #eventResetPending = false;
+  #pendingSyncControls: string[] = [];
   #eventSender: string | null = null;
   readonly #desktopSockets = new Map<string, Ws.WebSocket>();
   #sessionExpirationTimer: ReturnType<typeof setTimeout> | null = null;
@@ -244,7 +274,7 @@ export class TeamWebRtcHostPeer {
     );
     this.#closeSession = options.closeSession ?? (() => Effect.void);
     this.#pathChanged = options.pathChanged ?? (() => undefined);
-    this.#unknownMemberConnected = options.unknownMemberConnected ?? (() => undefined);
+    this.#memberConnected = options.memberConnected ?? (() => undefined);
     this.#peerMemberChanged = options.peerMemberChanged ?? (() => undefined);
     this.#verifyClientTicket = options.verifyClientTicket ?? null;
     this.#bridge.on("connected", this.#onConnected);
@@ -356,6 +386,7 @@ export class TeamWebRtcHostPeer {
     this.#nextEventSequence = 1;
     this.#eventsSentThrough = 0;
     this.#eventResetPending = false;
+    this.#pendingSyncControls = [];
     const expiresAt = connection.sessionExpiresAt * 1_000;
     if (expiresAt <= Date.now()) return;
     const session = yield* remoteDecode(() => this.#store.openRemoteSession({ ...connection, expiresAt }));
@@ -363,7 +394,7 @@ export class TeamWebRtcHostPeer {
     this.#localSessionId = connection.sessionId;
     this.#sessionMembershipId = connection.membershipId;
     this.#scheduleSessionExpiration(expiresAt);
-    if (!this.#store.getMember(connection.membershipId)) this.#unknownMemberConnected(connection.membershipId);
+    this.#memberConnected(connection.membershipId, connection.role);
   });
 
   #scheduleSessionExpiration(expiresAt: number): void {
@@ -388,13 +419,17 @@ export class TeamWebRtcHostPeer {
     const authFrame = channel === "rpc" && isString(data) ? authenticationFrame(data) : null;
     if (authFrame?.type === "auth-init") {
       this.#dispatch(
-        this.#handleAuthentication(peerId, authFrame).pipe(Effect.catchCause(() => this.#failProtocol(peerId))),
+        this.#handleAuthentication(peerId, authFrame).pipe(
+          Effect.catchCause((cause) => this.#rejectAuthentication(peerId, authFrame.type, cause)),
+        ),
       );
       return;
     }
     if (authFrame?.type === "auth-complete") {
       this.#dispatch(
-        this.#completeAuthentication(peerId, authFrame).pipe(Effect.catchCause(() => this.#failProtocol(peerId))),
+        this.#completeAuthentication(peerId, authFrame).pipe(
+          Effect.catchCause((cause) => this.#rejectAuthentication(peerId, authFrame.type, cause)),
+        ),
       );
       return;
     }
@@ -759,6 +794,7 @@ export class TeamWebRtcHostPeer {
                       channelPicture: peerCapabilities.has(CHANNEL_PICTURE_CAPABILITY),
                       channelBrowser: peerCapabilities.has(CHANNEL_BROWSER_CAPABILITY),
                       providerManyAccounts: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY),
+                      providerManyAccountsV2: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
                     }),
                   );
                 const decoded = decodeRequest(input.method, input.path, input.body, {
@@ -838,6 +874,7 @@ export class TeamWebRtcHostPeer {
             channelTaskWaits: peerCapabilities.has(CHANNEL_TASK_WAITS_CAPABILITY),
             mcpManyServers: peerCapabilities.has(MCP_MANY_SERVERS_CAPABILITY),
             providerManyAccounts: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY),
+            providerManyAccountsV2: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
             routineResultsWhatsApp: peerCapabilities.has(ROUTINE_RESULTS_WHATSAPP_CAPABILITY),
             storageWorkflowFiles: peerCapabilities.has(STORAGE_WORKFLOW_FILES_CAPABILITY),
             agentTaskUiBlocks: peerCapabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
@@ -848,6 +885,7 @@ export class TeamWebRtcHostPeer {
             memoryChanges: peerCapabilities.has(TEAM_MEMORY_CHANGES_CAPABILITY),
             usageTertiary: peerCapabilities.has(TEAM_USAGE_TERTIARY_CAPABILITY),
             usageGroups: peerCapabilities.has(TEAM_USAGE_GROUPS_CAPABILITY),
+            usageReadFailed: peerCapabilities.has(TEAM_USAGE_READ_FAILED_CAPABILITY),
             agentPendingRuntime: peerCapabilities.has(AGENT_PENDING_RUNTIME_CAPABILITY),
             queueHold: peerCapabilities.has(QUEUE_HOLD_CAPABILITY),
             queueHoldSignIn: peerCapabilities.has(QUEUE_HOLD_SIGN_IN_CAPABILITY),
@@ -878,7 +916,12 @@ export class TeamWebRtcHostPeer {
 
   #connectLocalEvents(token: string): void {
     if (!this.#localApiPort) return;
-    this.#eventsSocket?.close();
+    if (this.#eventsReconnectTimer) clearTimeout(this.#eventsReconnectTimer);
+    this.#eventsReconnectTimer = null;
+    if (this.#eventsSocket) {
+      this.#eventsSocket.close();
+      this.#eventResetPending = true;
+    }
     const socket = new webSockets.WebSocket(`ws://127.0.0.1:${this.#localApiPort}${TEAM_API_ROUTES.events}`, [
       "openbot-team-v1",
       `openbot-token.${token}`,
@@ -887,15 +930,21 @@ export class TeamWebRtcHostPeer {
     socket.once("open", () => {
       this.#eventsReconnectAttempts = 0;
       this.#sendAgentEventScope();
+      const pending = this.#pendingSyncControls;
+      this.#pendingSyncControls = [];
+      for (const control of pending) socket.send(control);
     });
     socket.on("message", (data, binary) => {
       if (binary || !this.#peerId) return;
       let frame: string;
       try {
         const event = JSON.parse(data.toString());
-        const channel = optionalTeamEvent(event, {
-          agentTaskUiBlocks: this.#peerCapabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
-        });
+        const sync = decodeSyncServerMessage(event);
+        const channel =
+          sync ??
+          optionalTeamEvent(event, {
+            agentTaskUiBlocks: this.#peerCapabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
+          });
         frame = encodeTeamProtocolV2Frame(
           channel
             ? decodeTeamProtocolV2EventFrame({
@@ -923,9 +972,11 @@ export class TeamWebRtcHostPeer {
                 backgroundWork: this.#peerCapabilities.has(AGENT_BACKGROUND_WORK_CAPABILITY),
                 usageTertiary: this.#peerCapabilities.has(TEAM_USAGE_TERTIARY_CAPABILITY),
                 usageGroups: this.#peerCapabilities.has(TEAM_USAGE_GROUPS_CAPABILITY),
+                usageReadFailed: this.#peerCapabilities.has(TEAM_USAGE_READ_FAILED_CAPABILITY),
                 agentPendingRuntime: this.#peerCapabilities.has(AGENT_PENDING_RUNTIME_CAPABILITY),
                 queueHold: this.#peerCapabilities.has(QUEUE_HOLD_CAPABILITY),
                 queueHoldSignIn: this.#peerCapabilities.has(QUEUE_HOLD_SIGN_IN_CAPABILITY),
+                errorLink: this.#peerCapabilities.has(AGENT_ERROR_LINK_CAPABILITY),
                 uiBlocks: this.#peerCapabilities.has(TEAM_UI_BLOCKS_CAPABILITY),
                 subagents: this.#peerCapabilities.has(TEAM_SUBAGENTS_CAPABILITY),
                 promptMultiSelect: this.#peerCapabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
@@ -936,7 +987,13 @@ export class TeamWebRtcHostPeer {
         if (this.#peerCapabilities.has(TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY))
           frame = withUiBlockAutoAnswers(frame, event);
         if (this.#peerCapabilities.has(TEAM_UI_BLOCK_VAULT_CAPABILITY)) frame = withUiBlockVaultRequests(frame, event);
+        if (this.#peerCapabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY))
+          frame = withUiBlockLocationRequests(frame, event);
+        if (this.#peerCapabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)) frame = withNearPayments(frame, event);
         if (this.#peerCapabilities.has(SKILL_LEARNING_CAPABILITY)) frame = withSkillSuggestionNames(frame, event);
+        if (this.#peerCapabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)) frame = withPromptQuestionDetails(frame, event);
+        if (this.#peerCapabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY))
+          frame = withAttachmentDimensions(frame, event);
       } catch {
         return;
       }
@@ -960,6 +1017,8 @@ export class TeamWebRtcHostPeer {
     socket.once("close", () => {
       if (this.#eventsSocket !== socket) return;
       this.#eventsSocket = null;
+      this.#pendingSyncControls = [];
+      this.#eventResetPending = true;
       this.#scheduleLocalEventsReconnect();
     });
   }
@@ -993,9 +1052,18 @@ export class TeamWebRtcHostPeer {
     const frame = yield* remoteDecode(() => decodeTeamProtocolV2EventFrame(data));
     if (!this.#eventsSocket && this.#localSessionToken) this.#connectLocalEvents(this.#localSessionToken);
     if (frame.type === "event-control") {
-      if (this.#eventsSocket?.readyState === webSockets.WebSocket.OPEN) {
-        this.#eventsSocket.send(encodeTeamProtocolV1ClientEvent(frame.control));
+      const control = frame.control;
+      const socket = this.#eventsSocket?.readyState === webSockets.WebSocket.OPEN ? this.#eventsSocket : null;
+      if (isSyncClientMessage(control)) {
+        if (socket) socket.send(JSON.stringify(control));
+        else if (this.#pendingSyncControls.length < MAXIMUM_PENDING_SYNC_CONTROLS)
+          this.#pendingSyncControls.push(JSON.stringify(control));
+        else return yield* new RemoteWorkflowError({ cause: new Error("Too many sync controls are waiting.") });
+        return;
       }
+      socket?.send(
+        control.type === WORKFLOW_SPOT_CONTROL ? JSON.stringify(control) : encodeTeamProtocolV1ClientEvent(control),
+      );
       return;
     }
     if (frame.type !== "event-ack")
@@ -1034,6 +1102,22 @@ export class TeamWebRtcHostPeer {
       if (!sent) this.#eventResetPending = true;
     }
     if (this.#eventSender === sessionId) this.#eventSender = null;
+  });
+
+  readonly #rejectAuthentication = Effect.fn("TeamHostPeer.rejectAuthentication")(function* (
+    this: TeamWebRtcHostPeer,
+    peerId: string,
+    step: TeamProtocolV2AuthFrame["type"],
+    cause: Cause.Cause<RemoteWorkflowError>,
+  ) {
+    if (peerId !== this.#peerId) return;
+    if (!Cause.hasInterruptsOnly(cause))
+      yield* reportOriginalFailure(cause, (failure) =>
+        logger.warn(
+          `A remote client did not pass the ${step} sign-in step (${authenticationFailureReason(failure)}). The server closed the connection.`,
+        ),
+      );
+    yield* this.#failProtocol(peerId);
   });
 
   readonly #failProtocol = Effect.fn("TeamHostPeer.failProtocol")(function* (this: TeamWebRtcHostPeer, peerId: string) {
@@ -1276,6 +1360,16 @@ function encodeRpcResponse(response: TeamProtocolV2RpcFrame): string {
   }
 }
 
+function authenticationFailureReason(failure: unknown): string {
+  let error = failure;
+  for (let depth = 0; depth < 4 && isDynamicRecord(error); depth += 1) {
+    if (isString(error.code) && /^[A-Z][A-Z0-9_]{2,}$/u.test(error.code))
+      return isString(error.claim) ? `${error.code} ${error.claim}` : error.code;
+    error = error.cause;
+  }
+  return failure instanceof Error ? failure.message : "unknown";
+}
+
 function authenticationFrame(data: string): TeamProtocolV2AuthFrame | null {
   try {
     return decodeTeamProtocolV2AuthFrame(data);
@@ -1301,6 +1395,10 @@ function withBlockExtensions(
 ): TeamProtocolV2Json {
   if (capabilities.has(TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY)) addUiBlockAutoAnswers(encoded, source);
   if (capabilities.has(TEAM_UI_BLOCK_VAULT_CAPABILITY)) addUiBlockVaultRequests(encoded, source);
+  if (capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)) addUiBlockLocationRequests(encoded, source);
+  if (capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)) addNearPayments(encoded, source);
   if (capabilities.has(SKILL_LEARNING_CAPABILITY)) addSkillSuggestionNames(encoded, source);
+  if (capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)) addPromptQuestionDetails(encoded, source);
+  if (capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)) addAttachmentDimensions(encoded, source);
   return encoded;
 }

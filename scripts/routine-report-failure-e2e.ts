@@ -667,6 +667,14 @@ try {
       !healthPrompt.includes("delete, list, or test routines"),
     healthPrompt,
   );
+  const routineLanguageLine =
+    "in the language that the routine task names, else the language that your instructions name, else the language of the user's chat messages";
+  pass(
+    "The routine prompt names the routine task as the language of the user-facing lines, before the task",
+    healthPrompt?.includes(routineLanguageLine) === true &&
+      healthPrompt.indexOf(routineLanguageLine) < healthPrompt.lastIndexOf("--- routine task ---"),
+    healthPrompt,
+  );
   const listRoutinesTool = toolResults(healthRun.delivery.turnId, "list_routines")[0]?.result;
   pass(
     "A routine run can list routines",
@@ -1019,6 +1027,47 @@ try {
     linkedPrompt?.includes("Do not create, update, delete, or test routines during this run.") === true &&
       !linkedPrompt.includes(`routineId "${relayed.id}"`),
     linkedPrompt,
+  );
+  pass(
+    "A linked step of a Test run reads as a Test run",
+    linkedPrompt?.includes("Run type: manual Test run") === true,
+    linkedPrompt,
+  );
+
+  const quietRelay = createRoutine(
+    relay.id,
+    "Quiet relay",
+    `Report and hand on. <<NEXT${JSON.stringify([noUpdate])}NEXT>>`,
+  );
+  await connect(quietRelay.id, relay.id, responder.id);
+  await connect(quietRelay.id, responder.id, finisher.id);
+  await runCauseEffect(agents.updateAgent({ agentId: relay.id, allowAutomation: true }));
+  const quietRelayRun = await settledRun(
+    "Quiet relay",
+    await runCauseEffect(agents.runRoutineFromAutomation({ agentId: relay.id, routineId: quietRelay.id, payload: "" })),
+  );
+  const quietRelaySteps = await steps("Quiet relay", quietRelayRun.run.id, 3);
+  const quietLinked = quietRelaySteps.find((step) => step.agentId === responder.id);
+  const quietLinkedTurnId = quietLinked?.deliveryId
+    ? (mailbox.getDelivery(quietLinked.deliveryId)?.delivery.turnId ?? null)
+    : null;
+  const quietLinkedResult = toolResults(quietLinkedTurnId, "routine_no_update")[0]?.result;
+  const quietLinkedAnswers = quietLinkedTurnId
+    ? store.database.readTurnAssistantMessages(responder.id, quietLinkedTurnId)
+    : [];
+  pass(
+    "A linked step of a script run ends quiet after routine_no_update (#14510)",
+    quietLinked?.status === "succeeded" &&
+      quietLinkedResult?.success === true &&
+      quietLinkedResult.contentItems.some((item) => item.text.includes('"quiet"')) &&
+      quietLinkedAnswers.length > 0 &&
+      quietLinkedAnswers.every((message) => message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE),
+    { steps: report.flowSteps["Quiet relay"], quietLinkedResult, quietLinkedAnswers },
+  );
+  pass(
+    "The agent after a quiet linked step is skipped",
+    quietRelaySteps.find((step) => step.agentId === finisher.id)?.status === "skipped",
+    report.flowSteps["Quiet relay"],
   );
 
   const selfPausing = async (name: string, routineCalls: (routineId: string) => FakeCall[]) => {

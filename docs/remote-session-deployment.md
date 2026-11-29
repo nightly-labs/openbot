@@ -187,7 +187,8 @@ second TURN relay (see [TURN relays](../remote/README.md#turn-relays)).
 - The firewall (ufw) allows 443/tcp, 3478/tcp, 3478/udp, 5349/tcp and the coturn relay range UDP
   16384-65535, as on production (see [coturn configuration update](#coturn-configuration-update)).
 - Nginx has `worker_rlimit_nofile 65535`, `worker_connections 8192` and `reuseport`, as on production
-  ([production requirements](../remote/README.md#production-requirements)). With the Nginx default of
+  ([production requirements](../remote/README.md#production-requirements)). Also apply the
+  port settings of `/etc/sysctl.d/90-openbot-signal.conf` from there. With the Nginx default of
   768 connections, this machine holds only about 12,000 Signal sockets, less than both machines have
   together.
 - Tags before `ACME_EXTRA_DOMAINS` lack it in `remote/acme/renew.sh` and `remote/compose.yaml`. For
@@ -248,10 +249,29 @@ What moves when a machine stops:
 - Its hosts: after 20 seconds without Signal, the host asks the Worker for a new ticket and names its
   home as failed. The Worker gives it the other machine.
 - Their clients: after 2 failed sockets, or 10 seconds of `host-waiting`, a client gets a new ticket,
-  which names the host's new home. The client drops its resume token, because the other machine does
-  not know the socket.
+  which names the host's new home. When `host-waiting` has the `home-watch` capability, the client
+  does not use the 10-second timer: it waits for `go-away` from its home, which the host-home check
+  sends when the host is homed elsewhere, and it gets a safety ticket each 60 to 78 minutes. The other machine does not know the socket, so the client sends
+  the new ticket as `token` and its last resume token as `resumeFrom`. The new home checks the
+  `resumeFrom` signature with `REMOTE_SESSION_SECRET` and its session, host, user, membership, auth
+  epoch and client key against the new ticket. When they agree, the host gets `peer-ready` with
+  `resumed: true` and keeps the client's WebRTC peer. Otherwise, or for a client from before this
+  field, the host builds the peer again. The ticket keeps the `signal` claim check, and a revoked
+  session cannot get a ticket. The homes must have the same `REMOTE_SESSION_SECRET`; with different
+  values, clients build the peer again.
+- Open peers: a host that moves only its Signal socket keeps each client whose WebRTC data channel is
+  open. It drops the others. A client that does not reconfirm on the new home within the reconfirm
+  window goes.
+- Planned moves: `POST /admin/go-away` on the health port (loopback in the container, with
+  `REMOTE_ADMIN_TOKEN`) sends `go-away` in waves to the hosts of the home that announced `goAway` in
+  their hello. Body: `waveSize` (default 50), `waveIntervalMs` (default 10000) and `withinMs` (default
+  60000, at most 600000). Each host moves at a random time in `withinMs`, with the home as
+  `failedSignalUrl`, and keeps its open peers. When a drained host leaves, its clients that announced
+  `goAway` get `go-away` and follow it within 5 seconds. Signal sends the `go-away` and `resume-from`
+  capabilities in `ready` only to peers that announced `goAway`. Old hosts and clients see no change.
+  Without `REMOTE_ADMIN_TOKEN`, the route gives 404. The steps are in the `signal-deploy` skill.
 - The entry: each minute the account Worker checks `/health/ready` of the machine that
-  `signal.openbot.run` gives. When it fails two checks 20 seconds apart, the Worker sets the record to
+  `signal.openbot.run` gives. When it fails three checks 20 seconds apart, the Worker sets the record to
   the address of the first other home in `REMOTE_SIGNAL_HOMES` that answers. When no machine answers,
   or the records do not show one entry machine (proxied, two A records, or an address of no home),
   it changes nothing. The name does not go back when the old machine starts again. With the 60-second
@@ -265,6 +285,11 @@ its clients connect on `signal1` within 1 minute, then start it again. Hosts sta
 until it fails, or until it is no longer near (see "Regional Signal machines"). Then do the same for `sui-alexandria` in a quiet hour, which also moves the entry:
 check that `dig signal.openbot.run` gives `65.109.88.58` within 3 minutes and that
 `openbot_remote_signal_entry` is 1 on `signal2`. To move the entry back, set the A record by hand.
+
+A host whose owner or admin chose a home in Server settings sends it as `preferredSignalHome`. It gets
+that home while the home answers, also when the home is far. When the chosen home stops, the host moves
+as above, and it asks for the chosen home again every 15 minutes. Deploy the Worker before a desktop
+release that lists the homes: an older Worker has no `signal-homes` route, so the row shows an error.
 
 Known limits: the host status shows the home URL from its first ticket and does not change after a
 move. A host that goes back to a released desktop sends no `signalHome`; its ticket request removes the

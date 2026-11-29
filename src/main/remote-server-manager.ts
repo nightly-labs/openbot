@@ -104,6 +104,7 @@ import type { LiveVoiceEvent } from "@openbot/contracts/team-protocol/live-voice
 import type { MachineAlertEvent } from "@openbot/contracts/team-protocol/machine-resources-v1";
 import { PROVIDER_MODEL_SOURCE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-model-source-v1";
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
+import type { SyncClientMessage } from "@openbot/contracts/team-protocol/sync-v1";
 import {
   decodeThreadMessageSearchResponse,
   THREAD_MESSAGE_SEARCH_CAPABILITY,
@@ -112,6 +113,12 @@ import {
   type ThreadMessageSearchRequest,
 } from "@openbot/contracts/team-protocol/thread-message-search-v1";
 import { decodeTeamProtocolV1CurrentHttpResponse } from "@openbot/contracts/team-protocol/v1-adapter";
+import {
+  WORKFLOW_PRESENCE_CAPABILITY,
+  WORKFLOW_SPOT_CONTROL,
+  type WorkflowSpotControl,
+  type WorkflowSpotInput,
+} from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createFocusUsePing } from "@openbot/team-client/focus-use";
 import { followHostKeyHandovers } from "@openbot/team-client/host-key-handover";
@@ -173,9 +180,10 @@ import {
 } from "./remote-server-host-directory";
 import { requestJson, throwRemoteResponseError } from "./remote-server-http";
 import { RemotePresenceCache } from "./remote-server-presence";
-import { RemoteServerStore, type TokenCipher } from "./remote-server-store";
+import { RemoteServerStore, type StoredRemoteServerView, type TokenCipher } from "./remote-server-store";
 import type { StoredRemoteServer } from "./remote-server-stored-shape";
 import { remoteServerSummaries } from "./remote-server-summaries";
+import { RemoteServerSync } from "./remote-server-sync";
 import { addRemotePreviewUrls, isLocalDevelopmentApi, pageQuery } from "./remote-server-urls";
 import {
   type RemoteFileProgress,
@@ -215,6 +223,8 @@ interface RemoteServerEvents {
   directTyping: [serverId: string, event: DirectTypingRealtimeEvent];
   machineAlert: [serverId: string, event: MachineAlertEvent];
   liveVoice: [serverId: string, event: LiveVoiceEvent];
+  syncChanged: [serverId: string, name: string];
+  remoteChatContent: [serverId: string, enabled: boolean];
   attachmentDownload: [progress: AttachmentDownloadProgress];
   attachmentImportProgress: [progress: AttachmentImportProgress];
 }
@@ -243,6 +253,7 @@ interface RemoteServerManagerOptions {
   accountReady?: Effect.Effect<unknown, RemoteWorkflowError>;
   localNotificationLevels?: LocalNotificationLevels;
   computerActivity?: ComputerActivityOptions;
+  headlessHost?: boolean;
 }
 
 interface ComputerActivityOptions {
@@ -297,6 +308,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly #refresh: RemoteEventRefresh;
   readonly #events: RemoteEventStream;
   readonly #presence: RemotePresenceCache;
+  readonly sync: RemoteServerSync;
   readonly #attachments = new RemoteAttachmentCache();
   readonly #attachmentPreviews = new RemoteAttachmentCache(Date.now, REMOTE_ATTACHMENT_PREVIEW_LIMITS);
   readonly #pictures: RemotePictureCache;
@@ -310,10 +322,13 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly #appVersion: string | null;
   #duplicateIds = retryOperationIds(randomUUID);
   readonly #hostRestartAway = new Map<string, number>();
+  readonly #hostWaitReported = new Set<string>();
   readonly #webrtcTransport: TeamWebRtcClientTransport | null;
+  readonly #workflowSpotSends = new Map<string, WorkflowSpotControl | null>();
   readonly #getLocalHostId: () => string | null;
-  #localMemberLimit: number | null = null;
+  #localMemberLimit: Pick<ServerSummary, "memberLimit" | "licenseRaisesMemberLimit"> = {};
   #keyChangedAt = new Map<string, number>();
+  #accountHidden: ReadonlyMap<string, boolean> = new Map();
   #thisComputerServers: ReadonlySet<string> = new Set();
   #registeredThisComputerServers: ReadonlySet<string> = new Set();
   #thisComputerMembersChanged: (serverId: string) => void = () => undefined;
@@ -330,6 +345,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.#background(this.request(serverId, FOCUS_USE_ROUTES.ping, acceptEmpty, { method: "POST", body: {} })),
   );
   readonly #computerActivity: ComputerActivityReport | null;
+  readonly #headlessHost: boolean;
   readonly #remoteViewerProxy: RemoteViewerProxy | null;
   #selections = Semaphore.makeUnsafe(1);
   readonly #directorySync = Semaphore.makeUnsafe(1);
@@ -337,6 +353,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly #connectTrace: RemoteConnectTrace | null;
   readonly #accountReady: Effect.Effect<unknown, RemoteWorkflowError>;
   #muteExpiryTimer: ReturnType<typeof setTimeout> | null = null;
+  readonly #rejectedHostKeys = new Set<string>();
 
   constructor(
     path: string,
@@ -365,6 +382,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.#connectTrace = options.connectTrace ?? null;
     this.#accountReady = options.accountReady ?? Effect.void;
     this.#localLevels = options.localNotificationLevels ?? null;
+    this.#headlessHost = options.headlessHost ?? false;
     const activity = options.computerActivity;
     this.#computerActivity = activity
       ? new ComputerActivityReport({
@@ -415,6 +433,8 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       hasUsageLimits: (serverId) => this.supportsCapability(serverId, AGENT_USAGE_LIMIT_CAPABILITY),
       hasModelSources: (serverId) => this.supportsCapability(serverId, PROVIDER_MODEL_SOURCE_CAPABILITY),
       hasAgentWaits: (serverId) => this.supportsCapability(serverId, AGENT_WAITS_CAPABILITY),
+      hasSyncedQueue: (serverId, agentId) => this.sync.queues.isSynced(serverId, agentId),
+      hasSyncedConversation: (serverId, agentId) => this.sync.agentPages.isSynced(serverId, agentId),
       emit: (serverId, event, bufferedLive) => {
         if (event.type === "agent-notification-levels-changed")
           this.#rememberLevels(serverId, { server: event.server, agents: event.agents });
@@ -439,6 +459,17 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         return this.#centralAccount.sendTeamInviteEmail(input);
       },
     });
+    this.sync = new RemoteServerSync({
+      supports: (serverId, capability) => this.supportsCapability(serverId, capability),
+      send: (serverId, message) => this.#sendSync(serverId, message),
+      onChanged: (serverId, name) => this.emit("syncChanged", serverId, name),
+    });
+    this.sync.queues.onSynced((serverId, _agentId, [snapshot]) => {
+      if (snapshot) this.emit("agent", serverId, { type: "queue-changed", snapshot });
+    });
+    this.sync.agentPages.onPage((serverId, _agentId, page) => {
+      this.emit("agent", serverId, { type: "conversation-page", page });
+    });
     this.#events = new RemoteEventStream({
       appVersion: this.#appVersion,
       servers: this.#store,
@@ -452,10 +483,14 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       onDirectTyping: (serverId, event) => this.emit("directTyping", serverId, event),
       onHostRestart: (serverId, event) => this.#applyHostRestart(serverId, event),
       onHostAppearance: (serverId, event) => this.#applyHostAppearance(serverId, event),
+      onRemoteChatContent: (serverId, enabled) => this.emit("remoteChatContent", serverId, enabled),
       onMachineAlert: (serverId, event) => this.emit("machineAlert", serverId, event),
       onLiveVoice: (serverId, event) => this.emit("liveVoice", serverId, event),
       onOffline: (serverId) => this.#presence.markOffline(serverId),
       onChanged: () => this.#emitChanged(),
+      onEventsOpen: (serverId) => this.#syncOnline(serverId),
+      onEventsClosed: (serverId) => this.sync.offline(serverId),
+      onSync: (serverId, message) => this.sync.receive(serverId, message),
     });
     this.#remoteViewerProxy = this.#webrtcTransport
       ? new RemoteViewerProxy({
@@ -464,6 +499,8 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         })
       : null;
     this.#webrtcTransport?.on("connected", (serverId) => {
+      this.#rejectedHostKeys.delete(serverId);
+      this.#hostWaitReported.delete(serverId);
       this.#events.transportConnected(serverId);
       this.#events.markSeenOnline(serverId);
       this.#hostRestartAway.delete(serverId);
@@ -479,17 +516,9 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this.#background(
         this.#owned(
           Effect.gen({ self: this }, function* () {
-            if (server && capabilityRead !== null)
-              yield* this.#client.refreshWebRtcCompatibility(server).pipe(
-                Effect.catch(() => Effect.void),
-                Effect.ensuring(
-                  Effect.sync(() => {
-                    this.#connections.endCapabilityRead(serverId, capabilityRead);
-                    this.#emitChanged();
-                  }),
-                ),
-              );
+            if (server && capabilityRead !== null) yield* this.#readCapabilities(server, capabilityRead);
             this.#connectTrace?.mark(serverId, "compatibility");
+            if (this.#webrtcTransport?.isConnected(serverId)) this.#syncOnline(serverId);
             if (capabilityRead === null) this.#emitChanged();
             yield* Effect.all(
               [
@@ -517,21 +546,33 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       );
     });
     this.#webrtcTransport?.on("disconnected", (serverId) => {
+      this.sync.offline(serverId);
       const wasOnline = this.#connections.statusFor(serverId).state === "online";
       if (wasOnline) this.#events.markSeenOnline(serverId);
       if (!this.#events.isReconnectSuspended(serverId)) this.#connections.setState(serverId, "offline");
       this.#presence.markOffline(serverId);
       this.#emitChanged();
-      const firstDrop = this.#events.transportDisconnected(serverId);
+      this.#events.transportDisconnected(serverId);
       this.#events.scheduleReconnect(serverId);
-      if (wasOnline && firstDrop) this.emit("directoryInvalidated");
+    });
+    this.#webrtcTransport?.on("hostKeyRejected", (serverId) => {
+      if (this.#rejectedHostKeys.has(serverId) || !this.#store.has(serverId)) return;
+      this.#rejectedHostKeys.add(serverId);
+      this.emit("directoryInvalidated");
     });
     this.#webrtcTransport?.on("connectFailed", (serverId, failure) => {
       if (!this.#store.has(serverId) || this.#connections.hasIssue(serverId)) return;
       this.#connections.reportConnectFailure(serverId, failure);
       this.#emitChanged();
     });
+    this.#webrtcTransport?.on("hostWaiting", (serverId) => this.#reportHostWaiting(serverId));
+    this.#webrtcTransport?.on("hostWaitFailed", (serverId) => {
+      this.#hostWaitReported.delete(serverId);
+      this.#events.scheduleReconnect(serverId);
+    });
     this.#webrtcTransport?.on("event", (serverId, event) => this.#handleWebRtcEvent(serverId, event));
+    this.#webrtcTransport?.on("sync", (serverId, message) => this.sync.receive(serverId, message));
+    this.#webrtcTransport?.on("eventReset", (serverId) => this.sync.reset(serverId));
     this.#webrtcTransport?.on("error", (serverId, code, message) => {
       const hostedStarting = this.#awaitsHostedStart(serverId);
       const hostRestarting =
@@ -546,9 +587,28 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
           ),
         );
       }
-      if (!this.#connections.reportTransportError(serverId, code, message)) this.#events.scheduleReconnect(serverId);
+      if (
+        !this.#connections.reportTransportError(serverId, code, message) &&
+        !this.#webrtcTransport?.isWaitingForHost(serverId)
+      )
+        this.#events.scheduleReconnect(serverId);
       if (code === "session_revoked") this.emit("directoryInvalidated");
     });
+  }
+
+  #reportHostWaiting(serverId: string): void {
+    if (!this.#store.has(serverId) || this.#awaitsHostedStart(serverId)) return;
+    if (!this.#awaitsHostRestart(serverId) && !this.#hostWaitReported.has(serverId)) {
+      this.#hostWaitReported.add(serverId);
+      this.#events.markHostOffline(serverId);
+      Effect.runFork(
+        this.#checkHostedServer(
+          serverId,
+          !this.#hostedStartExpired.has(serverId) && this.#appFocused && serverId === this.#store.activeServerId,
+        ),
+      );
+    }
+    this.#connections.reportTransportError(serverId, "host_unavailable", sourceText("error.remote.hostOffline"));
   }
 
   #parseInvite(inviteUrl: string): InviteLinkPayload {
@@ -560,7 +620,22 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     return invite;
   }
 
+  #syncOnline(serverId: string): void {
+    if (this.#store.find(serverId)?.transport === "webrtc-v2" || this.#events.declaresSync(serverId))
+      this.sync.online(serverId);
+    else this.sync.forget(serverId);
+  }
+
+  #sendSync(serverId: string, message: SyncClientMessage): Promise<void> {
+    const offline = () => Promise.reject(new Error(sourceText("error.remote.hostConnectionOffline")));
+    if (this.#store.find(serverId)?.transport !== "webrtc-v2")
+      return this.#events.sendSync(serverId, message) ? Promise.resolve() : offline();
+    const transport = this.#webrtcTransport;
+    return transport ? Effect.runPromise(transport.sendSync(serverId, message)) : offline();
+  }
+
   #suspendServer(serverId: string): void {
+    this.sync.offline(serverId);
     this.#events.suspendReconnect(serverId);
     if (this.#connections.statusFor(serverId).issue?.code === "authentication_required")
       this.#background(this.#owned(this.#pictures.forget(serverId)));
@@ -634,6 +709,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   }).bind(this);
 
   connectActiveServer(): void {
+    if (this.#headlessHost) return;
     const transport = this.#webrtcTransport;
     const server = this.#store.find(this.#store.activeServerId);
     if (!transport || server?.transport !== "webrtc-v2") return;
@@ -658,11 +734,13 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       (serverId) => this.#keyChangedAt.get(serverId),
     ).map((server) => {
       const mute = this.#store.muteState(server.id);
+      const hidden = this.#accountHidden.get(server.id);
       return {
         ...server,
         notificationsMuted: mute.muted,
         notificationsMutedUntil: mute.mutedUntil,
         notificationLevel: this.cachedNotificationLevels(server.id).server ?? this.#store.notificationLevel(server.id),
+        ...(hidden === undefined ? {} : { hidden }),
       };
     });
   }
@@ -683,12 +761,12 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   ) {
     if (serverId === LOCAL_SERVER_ID || !this.supportsCapability(serverId, AGENT_NOTIFICATION_LEVELS_CAPABILITY))
       return this.cachedNotificationLevels(serverId);
-    const snapshot = yield* this.request(
-      serverId,
-      AGENT_NOTIFICATION_LEVELS_ROUTES.read,
-      decodeAgentNotificationLevelsFromHost,
-      { method: "POST", body: {} },
-    );
+    const snapshot =
+      this.sync.notificationLevels.value(serverId) ??
+      (yield* this.request(serverId, AGENT_NOTIFICATION_LEVELS_ROUTES.read, decodeAgentNotificationLevelsFromHost, {
+        method: "POST",
+        body: {},
+      }));
     this.#rememberLevels(serverId, snapshot);
     return snapshot;
   }).bind(this);
@@ -866,6 +944,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly startEventConnections = Effect.fn("RemoteManager.startEventConnections")(function* (
     this: RemoteServerManager,
   ) {
+    if (this.#headlessHost) return;
     this.#computerActivity?.start();
     yield* this.#events.start();
   }).bind(this);
@@ -873,6 +952,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly refreshRuntimeSnapshots = Effect.fn("RemoteManager.refreshRuntimeSnapshots")(function* (
     this: RemoteServerManager,
   ) {
+    if (this.#headlessHost) return;
     yield* this.#events.refreshRuntimeSnapshots();
   }).bind(this);
 
@@ -916,6 +996,27 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       yield* this.#store.setMuted(serverId, muted, durationMs === undefined ? null : Date.now() + durationMs);
       this.#scheduleMuteExpiry();
       this.#emitChanged();
+      return this.list();
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly setHidden = Effect.fn("RemoteManager.setHidden")(
+    function* (
+      this: RemoteServerManager,
+      serverId: string,
+      hidden: boolean,
+    ): Effect.fn.Return<ServerSummary[], RemoteWorkflowError, RemoteRequest> {
+      const transport = this.#webrtcTransport;
+      if (!transport)
+        return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.webRtcUnavailable")) });
+      const hostId = serverId === LOCAL_SERVER_ID ? this.#getLocalHostId() : serverId;
+      if (hostId === null || !this.#accountHidden.has(serverId))
+        return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.serverNotFound")) });
+      yield* transport.setHostHidden(hostId, hidden);
+      this.#accountHidden = new Map(this.#accountHidden).set(serverId, hidden);
+      this.#emitChanged();
+      this.requestDirectoryRefresh();
       return this.list();
     },
     (operation) => this.#owned(operation),
@@ -1350,9 +1451,13 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
           yield* transport.retry(serverId);
           if (this.#connections.stateFor(serverId) === "connecting" && transport.isConnected(serverId)) {
             const hostRestart = this.#connections.hostRestartFor(serverId);
+            const compatibility = this.#connections.compatibilityFor(serverId);
             this.#connections.markConnected(serverId);
             this.#connections.setHostRestart(serverId, hostRestart);
+            if (compatibility) this.#connections.setCompatibility(serverId, compatibility);
+            const capabilityRead = this.#connections.startCapabilityRead(serverId);
             this.#emitChanged();
+            this.#background(this.#owned(this.#readCapabilities(server, capabilityRead)));
           }
           return yield* remoteDecode(() => requiredServerSummary(this.list(), serverId));
         }
@@ -1594,10 +1699,12 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   }
 
   #clearServerConnectionState(serverId: string): void {
+    this.#hostWaitReported.delete(serverId);
     this.#hostedStartRevision.set(serverId, (this.#hostedStartRevision.get(serverId) ?? 0) + 1);
     this.#clearHostedStart(serverId);
     this.#hostedStartExpired.delete(serverId);
     this.#events.forget(serverId);
+    this.sync.forget(serverId);
     this.#refresh.forget(serverId);
     this.#connections.forget(serverId);
     this.#client.forget(serverId);
@@ -1648,6 +1755,8 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   listAgentConversationReads(
     serverId = this.#store.activeServerId,
   ): Effect.Effect<Record<string, ConversationReadState>, RemoteWorkflowError> {
+    const synced = this.sync.conversationReadRecord(serverId);
+    if (synced) return Effect.succeed(synced);
     return this.request(serverId, TEAM_API_ROUTES.agents.conversationReads, decodeConversationReadStates);
   }
 
@@ -1882,6 +1991,40 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       recipientMemberId: input.memberId,
       typing: input.typing,
     });
+  }).bind(this);
+
+  readonly setWorkflowSpot = Effect.fn("RemoteManager.setWorkflowSpot")(function* (
+    this: RemoteServerManager,
+    serverId: string,
+    input: WorkflowSpotInput,
+  ) {
+    if (!this.supportsCapability(serverId, WORKFLOW_PRESENCE_CAPABILITY)) return;
+    const control: WorkflowSpotControl = { type: WORKFLOW_SPOT_CONTROL, ...input };
+    if (this.#store.find(serverId)?.transport === "webrtc-v2") {
+      const transport = this.#webrtcTransport;
+      if (!transport) return;
+      const sending = this.#workflowSpotSends.has(serverId);
+      this.#workflowSpotSends.set(serverId, control);
+      if (!sending) yield* Effect.forkIn(this.#owned(this.#sendWorkflowSpots(transport, serverId)), this.#scope);
+      return;
+    }
+    this.#events.sendWorkflowSpot(serverId, control);
+  }).bind(this);
+
+  readonly #sendWorkflowSpots = Effect.fn("RemoteManager.sendWorkflowSpots")(function* (
+    this: RemoteServerManager,
+    transport: TeamWebRtcClientTransport,
+    serverId: string,
+  ) {
+    const sends = this.#workflowSpotSends;
+    const drain = Effect.gen(function* () {
+      for (let control = sends.get(serverId); control; control = sends.get(serverId)) {
+        sends.set(serverId, null);
+        yield* transport.setWorkflowSpot(serverId, control).pipe(Effect.catch(() => Effect.void));
+      }
+      sends.delete(serverId);
+    });
+    yield* drain.pipe(Effect.onInterrupt(() => Effect.sync(() => sends.delete(serverId))));
   }).bind(this);
 
   checkRemoteDesktopSetup(serverId: string) {
@@ -2314,6 +2457,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
           channelPicture: true,
           channelBrowser: true,
           providerManyAccounts: true,
+          providerManyAccountsV2: true,
         }),
       );
       if (!response.ok) {
@@ -2579,6 +2723,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this.#focusUse.dispose();
       this.#computerActivity?.dispose();
       yield* this.#events.stop();
+      this.sync.stop();
       this.#refresh.clear();
       this.#client.clear();
       this.#attachments.clear();
@@ -2605,6 +2750,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     function* (this: RemoteServerManager): Effect.fn.Return<void, RemoteWorkflowError, RemoteRequest> {
       const transport = this.#webrtcTransport;
 
+      if (this.#accountHidden.size > 0) {
+        this.#accountHidden = new Map();
+        this.#emitChanged();
+      }
       this.#attachments.clear();
       this.#attachmentPreviews.clear();
       yield* this.#pictures.clear();
@@ -2634,7 +2783,13 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     const hosts = yield* transport.listHosts();
     const email = yield* remoteDecode(() => this.#centralAccount.getEmail());
     const localHostId = this.#getLocalHostId();
-    this.#localMemberLimit = hosts.find((host) => host.hostId === localHostId)?.memberLimit ?? null;
+    const localHost = hosts.find((host) => host.hostId === localHostId);
+    this.#localMemberLimit = {
+      ...(localHost?.memberLimit === undefined ? {} : { memberLimit: localHost.memberLimit }),
+      ...(localHost?.licenseRaisesMemberLimit === undefined
+        ? {}
+        : { licenseRaisesMemberLimit: localHost.licenseRaisesMemberLimit }),
+    };
     const followedHandovers = yield* followedHostKeyHandovers({
       hosts,
       servers: this.#store.servers,
@@ -2660,6 +2815,9 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.#keyChangedAt = new Map(
       [...changeTimes].map(([hostId, changedAt]) => [hostId === localHostId ? LOCAL_SERVER_ID : hostId, changedAt]),
     );
+    this.#accountHidden = new Map(
+      hosts.map((host) => [host.hostId === localHostId ? LOCAL_SERVER_ID : host.hostId, host.hidden === true]),
+    );
     for (const serverId of removedHostIds) {
       yield* transport.disconnect(serverId).pipe(Effect.catch(() => Effect.void));
       this.#clearServerConnectionState(serverId);
@@ -2678,8 +2836,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     else if (event.type === "team-direct-typing") this.emit("directTyping", serverId, event);
     else if (event.type === "host-restart") this.#applyHostRestart(serverId, event);
     else if (event.type === "host-appearance") this.#applyHostAppearance(serverId, event);
+    else if (event.type === "remote-chat-content") this.emit("remoteChatContent", serverId, event.enabled);
     else if (event.type === "machine-alert") this.emit("machineAlert", serverId, event);
     else if (event.type === "live-voice") this.emit("liveVoice", serverId, event);
+    else if (event.type === "client-browser-command") return;
     else this.#background(this.#owned(this.#refresh.forward(serverId, event)));
   }
 
@@ -2717,6 +2877,18 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
           Effect.tap(() => Effect.sync(() => this.#emitChanged())),
           Effect.catch(() => Effect.void),
         ),
+      ),
+    );
+  }
+
+  #readCapabilities(server: StoredRemoteServerView, capabilityRead: number): Effect.Effect<void> {
+    return this.#client.refreshWebRtcCompatibility(server).pipe(
+      Effect.catch(() => Effect.void),
+      Effect.ensuring(
+        Effect.sync(() => {
+          this.#connections.endCapabilityRead(server.id, capabilityRead);
+          this.#emitChanged();
+        }),
       ),
     );
   }

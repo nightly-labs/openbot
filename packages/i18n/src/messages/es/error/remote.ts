@@ -17,6 +17,8 @@ export const messages = {
   "error.remote.testPanelFailed": "El host no pudo abrir el panel de prueba.",
   "error.remote.sessionCapacity": "El host ya tiene cuatro sesiones activas.",
   "error.remote.linuxNeedsX11": "El escritorio remoto en Linux necesita una sesión X11. Wayland no es compatible.",
+  "error.remote.macosUpdateRequired":
+    "El escritorio remoto necesita macOS {version} o posterior en el host. Actualiza macOS en el host y vuelve a intentarlo.",
   "error.remote.runtimeMissing":
     "El entorno de ejecución de Sunshine y Moonlight Web falta o no es compatible con este host. Instala la versión completa de OpenBot en un Mac, un host Windows x64 o un host Linux x64 y reinicia OpenBot.",
   "error.remote.testActive": "Hay una prueba de escritorio remoto activa. Inténtalo de nuevo cuando termine.",
@@ -32,6 +34,8 @@ export const messages = {
     "La conexión con el host es demasiado lenta para la imagen. Inténtalo de nuevo: la próxima conexión usará una calidad más baja.",
   "error.remote.streamTooSlow":
     "La conexión con el host es demasiado lenta para la imagen. Usa una red más rápida e inténtalo de nuevo.",
+  "error.remote.noPictureSwitchEncoder":
+    "El host no envió ninguna imagen. Inténtalo de nuevo: la próxima conexión usa un ajuste de vídeo que funciona en más ordenadores.",
   "error.remote.teamSessionExpired": "La sesión del equipo caducó.",
   "error.remote.finishTestBeforeSwitch": "Termina la prueba de escritorio remoto antes de cambiar de pantalla.",
   "error.remote.displayNotFound": "No se encontró la pantalla remota.",
@@ -95,7 +99,14 @@ export const messages = {
     "OpenBot no puede verificar este servidor porque falta su clave de seguridad o ha cambiado. Pide al propietario del servidor que lo revise.",
   "error.remote.connectionNotStarted":
     "OpenBot no pudo iniciar la conexión con este servidor. Si continúa, cierra OpenBot y vuelve a abrirlo.",
-  "error.remote.hostDidNotConnect": "El host WebRTC no se conectó.",
+  "error.remote.connectionServiceUnreachable":
+    "Este ordenador no puede acceder al servicio de conexión de OpenBot. Comprueba su conexión a internet. OpenBot se vuelve a conectar automáticamente.",
+  "error.remote.deviceConnectionServiceUnreachable":
+    "Este dispositivo no puede acceder al servicio de conexión de OpenBot. Comprueba su conexión a internet y la VPN. OpenBot se vuelve a conectar automáticamente.",
+  "error.remote.serverAnswerTimeout":
+    "El servidor no respondió a tiempo. OpenBot se vuelve a conectar automáticamente.",
+  "error.remote.signInConnectionClosed":
+    "La conexión con el servidor se cerró al iniciar sesión. Si vuelve a pasar, comprueba que la fecha y la hora sean correctas en el servidor y en este dispositivo.",
   "error.remote.connectionCancelled": "Se canceló la conexión remota.",
   "error.remote.hostDisconnected":
     "Se perdió la conexión con el servidor. Comprueba si la acción se completó y vuelve a intentarlo.",

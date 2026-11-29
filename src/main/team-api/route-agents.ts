@@ -3,6 +3,7 @@ import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
 import { AVATAR_IMAGE_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   BROWSER_SECRET_RESPONSE_PATH,
+  type ConversationReadState,
   type CreateAgentInput,
   canAdministerServer,
   type DuplicateAgentResult,
@@ -11,6 +12,7 @@ import {
   parseGenerateAgentProfile,
   parseHostAnalyticsInput,
   parseSaveAgentProfile,
+  type SidebarLayoutAction,
   WORKFLOWS_USAGE_ID,
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -24,6 +26,10 @@ import {
   PROVIDER_MODEL_SOURCE_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-model-source-v1";
 import { SKILL_PROBLEMS_CAPABILITY } from "@openbot/contracts/team-protocol/skill-problems-v1";
+import {
+  TEAM_USAGE_READ_FAILED_CAPABILITY,
+  usageWithoutReadFailed,
+} from "@openbot/contracts/team-protocol/usage-read-failed-v1";
 import { V5_AGENT_MODEL } from "@openbot/contracts/team-protocol/v5-adapter";
 import { V6_AGENT_MODEL } from "@openbot/contracts/team-protocol/v6-adapter";
 import { WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-v1";
@@ -36,7 +42,7 @@ import { parseSidebarLayoutAction } from "../ipc/agent-inputs";
 import type { ModelVisibility } from "../model-visibility";
 import type { TeamApiAgents, TeamApiLibraryFolders, TeamApiOptions, TeamApiSidebarLayout } from "./dependencies";
 import { HttpError } from "./http-error";
-import { hiddenProviderAgentIds, isPeerHiddenProvider } from "./provider-visibility";
+import { isPeerHiddenProvider } from "./provider-visibility";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import {
   agentCreate,
@@ -67,14 +73,32 @@ export interface AgentRouteDependencies {
   libraryFolders?: Pick<TeamApiLibraryFolders, "removeAgent"> | undefined;
   duplicateAgent: (agentId: string, operationId: string) => Effect.Effect<DuplicateAgentResult, AgentDuplicationFailed>;
   visibleModels?: Pick<ModelVisibility, "picker">;
+  hiddenAgentIds: ReadonlySet<string>;
+}
+
+export function visibleConversationReads(
+  agents: Pick<TeamApiAgents, "listConversationReads">,
+  memberId: string,
+  capabilities: ReadonlySet<string>,
+  hiddenAgentIds: ReadonlySet<string>,
+): Record<string, ConversationReadState> {
+  const reads = agents.listConversationReads(memberId, markerExclusionsForCapabilities(capabilities));
+  return Object.fromEntries(Object.entries(reads).filter(([agentId]) => !hiddenAgentIds.has(agentId)));
 }
 
 export async function routeAgents(
   context: TeamApiRequestContext,
-  { agents, skills, sidebarLayout, libraryFolders, duplicateAgent, visibleModels }: AgentRouteDependencies,
+  {
+    agents,
+    skills,
+    sidebarLayout,
+    libraryFolders,
+    duplicateAgent,
+    visibleModels,
+    hiddenAgentIds,
+  }: AgentRouteDependencies,
 ): Promise<RouteOutcome> {
   const { method, url, request, response, member, capabilities, json, empty } = context;
-  const hidden = hiddenProviderAgentIds(agents.listAgents(), context.protocol);
   function requireCompatibleDefault(): void {
     if (context.protocol < 4 && agents.preferredProvider() === "opencode") {
       throw new HttpError(400, sourceText("error.team.defaultProviderRequiresV4"));
@@ -91,7 +115,7 @@ export async function routeAgents(
     }
   }
   function requireVisible(id: string | undefined | null): void {
-    if (id && hidden.has(id)) throw new HttpError(404, sourceText("error.team.agentNotFound"));
+    if (id && hiddenAgentIds.has(id)) throw new HttpError(404, sourceText("error.team.agentNotFound"));
   }
   function requireRequestAgent(agentId: string | undefined): void {
     if (agentId === undefined) return;
@@ -115,7 +139,7 @@ export async function routeAgents(
       !agents.listAgents().some((agent) => agent.id === input.agentId)
     )
       throw new HttpError(404, sourceText("error.team.agentNotFound"));
-    const { skills: _localOnly, ...report } = agents.getHostAnalytics(input);
+    const { skills: _localOnly, ...report } = await runCauseEffect(agents.getHostAnalytics(input));
     return json(
       200,
       workflows ? report : { ...report, agents: report.agents.filter((row) => row.agentId !== WORKFLOWS_USAGE_ID) },
@@ -134,17 +158,13 @@ export async function routeAgents(
       requireVisibleProvider();
     }
     if (url.pathname === TEAM_API_ROUTES.agents.generateProfile) {
-      return json(
-        200,
-        await runCauseEffect(
-          agents.generateProfile(parseGenerateAgentProfile(body), sidebarLayout.getSnapshot().sections),
-        ),
-      );
+      const input = parseGenerateAgentProfile(body);
+      if (input.agentId !== undefined) requireAgentLevel(context, input.agentId, "chat");
+      return json(200, await runCauseEffect(agents.generateProfile(input, sidebarLayout.getSnapshot().sections)));
     }
-    return json(
-      200,
-      await runCauseEffect(agents.saveProfile(parseSaveAgentProfile(body), sidebarLayout, memberSender(member))),
-    );
+    const input = parseSaveAgentProfile(body);
+    if (input.agentId !== undefined) requireAgentLevel(context, input.agentId, "manage");
+    return json(200, await runCauseEffect(agents.saveProfile(input, sidebarLayout, memberSender(member))));
   }
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.messages.search) {
     const query = url.searchParams.get("q") ?? "";
@@ -156,7 +176,7 @@ export async function routeAgents(
     return json(
       200,
       searchPageWithinFrame(
-        (limit) => agents.searchConversationMessages(query, agentId, cursor, limit),
+        (limit) => agents.searchConversationMessages(query, agentId, cursor, limit, false, hiddenAgentIds),
         pageLimit(url),
       ),
     );
@@ -178,21 +198,26 @@ export async function routeAgents(
   }
   if (method === "POST" && url.pathname === TEAM_API_ROUTES.sidebarLayout.actions) {
     const action = parseSidebarLayoutAction(await readJson(request));
-    if ("agentId" in action) requireVisible(action.agentId);
-    if ("beforeAgentId" in action) requireVisible(action.beforeAgentId);
+    for (const agentId of sidebarActionAgentIds(action)) requireVisible(agentId);
+    if ("agentId" in action && action.agentId !== undefined) requireAgentLevel(context, action.agentId, "chat");
     const layout = await runCauseEffect(sidebarLayout.mutate(action, agents.sidebarChatIds()));
     return json(200, layout);
   }
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.agents.usage) {
     const usage = await runCauseEffect(agents.getUsage());
-    return json(200, { ...usage, limits: usage.limits.filter((limit) => limit.accountId === undefined) });
+    const signIns = { ...usage, limits: usage.limits.filter((limit) => limit.accountId === undefined) };
+    return json(200, capabilities.has(TEAM_USAGE_READ_FAILED_CAPABILITY) ? signIns : usageWithoutReadFailed(signIns));
   }
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.agents.models) {
     const modelId = context.protocol < 6 ? V5_AGENT_MODEL : V6_AGENT_MODEL;
     const models = (await agents.listModels())
       .filter((model) => modelId.test(model.id))
       .map(({ steersTurns: _steersTurns, ...model }) => model);
-    if (!visibleModels) return json(200, models);
+    if (!visibleModels)
+      return json(
+        200,
+        models.map(({ listing: _listing, ...model }) => model),
+      );
     const listed = await runCauseEffect(visibleModels.picker(models));
     return json(
       200,
@@ -203,7 +228,7 @@ export async function routeAgents(
     return json(200, agents.listAgents());
   }
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.agents.conversationReads) {
-    return json(200, agents.listConversationReads(member.id, markerExclusionsForCapabilities(capabilities)));
+    return json(200, visibleConversationReads(agents, member.id, capabilities, hiddenAgentIds));
   }
   if (method === "POST" && url.pathname === TEAM_API_ROUTES.agents.all) {
     requireCompatibleDefault();
@@ -331,7 +356,7 @@ export async function routeAgents(
       throw new HttpError(400, sourceText("error.team.secureAuthUnsupported"));
     const input = parseBrowserSecretResponse(await readJson(request));
     requireRequestAgent(input.agentId);
-    await runCauseEffect(agents.respondToBrowserSecret(input));
+    await runCauseEffect(agents.respondToBrowserSecret(input)).catch(inactiveAsConflict);
     return empty(204);
   }
   if (method === "POST" && url.pathname === BROWSER_SECRET_VAULT_ROUTES.respond) {
@@ -341,7 +366,7 @@ export async function routeAgents(
       throw new HttpError(400, sourceText("error.team.vaultUnsupported"));
     const input = parseBrowserSecretResponse({ ...(await readJson(request)), decision: "submit" });
     requireRequestAgent(input.agentId);
-    await runCauseEffect(agents.respondToBrowserSecret({ ...input, saveToVault: true }));
+    await runCauseEffect(agents.respondToBrowserSecret({ ...input, saveToVault: true })).catch(inactiveAsConflict);
     return json(200, {});
   }
   if (method === "POST" && url.pathname === TEAM_API_ROUTES.respond.browserTakeover) {
@@ -361,6 +386,12 @@ export async function routeAgents(
   }
 
   return "unmatched";
+}
+
+function sidebarActionAgentIds(action: SidebarLayoutAction): string[] {
+  const agentIds = "agentId" in action && action.agentId !== undefined ? [action.agentId] : [];
+  if ("beforeAgentId" in action && action.beforeAgentId !== null) agentIds.push(action.beforeAgentId);
+  return agentIds;
 }
 
 const OWN_ACTIONS = new Set(["conversation/read", "conversation/unread"]);

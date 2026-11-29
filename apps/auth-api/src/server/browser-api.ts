@@ -2,6 +2,13 @@ import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
 import { parseBillingPortalRequest, parseBillingStorageRequest } from "@openbot/contracts/billing";
 import { parseBillingDetailsRequest } from "@openbot/contracts/billing-details";
 import { WEB_APP_COMPANY_SIGN_IN_ERROR_PARAM } from "@openbot/contracts/company-sign-in";
+import {
+  CREDITS_UNAVAILABLE_STATE,
+  EMPTY_CREDIT_ACTIVITY,
+  parseCreditCheckoutRequest,
+  parseCreditRedeemRequest,
+  parseCreditTransferRequest,
+} from "@openbot/contracts/credits";
 import { parseHostedServerLifecycleInput } from "@openbot/contracts/hosted-servers";
 import {
   LICENSE_UNAVAILABLE_STATE,
@@ -16,7 +23,14 @@ import { type DynamicRecord, isBoolean, isNumber, isString } from "@openbot/cont
 import { sourceText } from "@openbot/i18n/source";
 import { Cause, Effect } from "effect";
 import { type AccountAttribution, requestFirstTouch } from "./account-attribution";
-import { type AuthService, AuthServiceError, readAnalyticsAnswer, readChatColor } from "./auth-service";
+import {
+  type AuthService,
+  AuthServiceError,
+  isStrictAccountWrite,
+  ownAccountReadsFor,
+  readAnalyticsAnswer,
+  readChatColor,
+} from "./auth-service";
 import { AvatarUploadError, readAvatarUpload, removeAccountAvatar, storeAccountAvatar } from "./avatar-storage";
 import { BILLING_UNAVAILABLE_STATE, BillingError, type BillingService } from "./billing-service";
 import { withSuggestedCountry } from "./billing-tax";
@@ -34,7 +48,7 @@ import { startOwnerTransfer } from "./owner-transfer";
 import { type Referrals, referralPageQuery, referralState } from "./referrals";
 import { type RemoteControlPlane, RemoteControlPlaneError } from "./remote-control-plane";
 import { sendTeamInviteEmail } from "./team-invite-email";
-import type { AuthUser, OwnerTransferEmailDelivery, TeamInviteEmailDelivery } from "./types";
+import type { AuthUser, OwnerTransferEmailDelivery, SessionReads, TeamInviteEmailDelivery } from "./types";
 
 const COOKIE = "__Host-openbot-web";
 const PREFIX = "/api/browser/";
@@ -59,10 +73,12 @@ export interface BrowserApiServices {
   >;
   remote: Pick<
     RemoteControlPlane,
-    | "listHosts"
+    | "listHostsWithTransfers"
     | "removeOwnedHost"
+    | "setHostHidden"
     | "startSession"
-    | "issueSessionTicket"
+    | "findSignedInSession"
+    | "issueSignedInSessionTicket"
     | "endSession"
     | "endAccountSession"
     | "previewInvite"
@@ -100,6 +116,7 @@ export interface BrowserApiServices {
     | "getBillingDetails"
     | "setBillingDetails"
     | "license"
+    | "credits"
     | "referralCredit"
   > | null;
   referrals: () => Pick<Referrals, "page">;
@@ -151,6 +168,11 @@ function cookieValue(request: Request, name: string): string | null {
   const [value] = values;
   if (values.length !== 1 || value === undefined) return null;
   return value.slice(name.length + 1);
+}
+
+function browserSessionReads(request: Request, path: string): SessionReads {
+  if (isStrictAccountWrite(request.method, `/${path}`)) return "strict";
+  return path === "session" ? ownAccountReadsFor(request) : "replica";
 }
 
 function browserSessionToken(request: Request): string | null {
@@ -302,7 +324,22 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
     return json({ accepted: true });
   }
   const token = browserSessionToken(request);
-  const user = token ? yield* services.auth.authenticate(token) : null;
+  const [, encodedTicketSessionId] = /^v2\/remote\/sessions\/([^/]+)\/ticket$/u.exec(path) ?? [];
+  if (encodedTicketSessionId !== undefined && request.method === "POST") {
+    const signedIn = token
+      ? yield* services.remote.findSignedInSession({
+          authSessionHash: yield* sha256(token),
+          sessionId: decodeURIComponent(encodedTicketSessionId),
+          boundToAuthSession: true,
+        })
+      : null;
+    if (!signedIn) return failure(401, "sign_in_required", "Sign in is required.");
+    const body = yield* readJsonObject(request);
+    return json(
+      yield* services.remote.issueSignedInSessionTicket(signedIn, yield* requiredString(body, "clientPublicKey")),
+    );
+  }
+  const user = token ? yield* services.auth.authenticate(token, browserSessionReads(request, path)) : null;
   if (path === "logout" && request.method === "POST") {
     if (token && user) yield* services.remote.endAccountSession(user.id, yield* sha256(token));
     const response = json({ signedOut: true });
@@ -311,11 +348,27 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
   }
   if (!token || !user) return failure(401, "sign_in_required", "Sign in is required.");
   if (path === "session" && request.method === "GET") return json({ user });
+  if (path === "extension/code" && request.method === "POST") {
+    const body = yield* readJsonObject(request);
+    const extensionId = yield* requiredString(body, "extensionId");
+    const clientChallenge = yield* requiredString(body, "clientChallenge");
+    return yield* services
+      .companySignIn()
+      .issueBrowserExtensionCode(user.id, { extensionId, clientChallenge })
+      .pipe(Effect.map(json), refuseWith(CompanySignInError));
+  }
   if (path === "v2/remote/hosts" && request.method === "GET")
-    return json({ hosts: yield* services.remote.listHosts(user.id) });
+    return json(yield* services.remote.listHostsWithTransfers(user));
   const [, removedHostId] = /^v2\/remote\/hosts\/([^/]+)$/u.exec(path) ?? [];
   if (removedHostId !== undefined && request.method === "DELETE") {
     yield* services.remote.removeOwnedHost(user.id, decodeURIComponent(removedHostId));
+    return new Response(null, { status: 204 });
+  }
+  const [, hiddenHostId] = /^v2\/remote\/hosts\/([^/]+)\/hidden$/u.exec(path) ?? [];
+  if (hiddenHostId !== undefined && request.method === "PUT") {
+    const body = yield* readJsonObject(request);
+    if (!isBoolean(body.hidden)) return yield* invalidRemoteRequest("The request is invalid.");
+    yield* services.remote.setHostHidden(user.id, decodeURIComponent(hiddenHostId), body.hidden);
     return new Response(null, { status: 204 });
   }
   const [, checkoutHostId] = /^v2\/remote\/hosts\/([^/]+)\/checkout$/u.exec(path) ?? [];
@@ -361,21 +414,10 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
       yield* services.remote.startSession(user.id, yield* requiredString(body, "hostId"), yield* sha256(token)),
       201,
     );
-  const [, encodedSessionId, sessionAction] = /^v2\/remote\/sessions\/([^/]+)\/(ticket|end)$/u.exec(path) ?? [];
-  if (encodedSessionId !== undefined) {
-    const sessionId = decodeURIComponent(encodedSessionId);
-    if (sessionAction === "end") {
-      yield* services.remote.endSession(user.id, sessionId, yield* sha256(token));
-      return json({ ended: true });
-    }
-    return json(
-      yield* services.remote.issueSessionTicket(
-        user.id,
-        sessionId,
-        yield* requiredString(body, "clientPublicKey"),
-        yield* sha256(token),
-      ),
-    );
+  const [, encodedEndedSessionId] = /^v2\/remote\/sessions\/([^/]+)\/end$/u.exec(path) ?? [];
+  if (encodedEndedSessionId !== undefined) {
+    yield* services.remote.endSession(user.id, decodeURIComponent(encodedEndedSessionId), yield* sha256(token));
+    return json({ ended: true });
   }
   if (path === "v2/remote/invites/preview")
     return json(yield* services.remote.previewInvite(yield* requiredString(body, "token")));
@@ -432,6 +474,8 @@ const handleAccount = Effect.fn("BrowserApi.handleAccount")(function* (
     return json(yield* services.auth.createServerClaimForUser(user.id));
   if (path.startsWith("v1/me/billing") || path.startsWith("v1/me/license"))
     return yield* handleBilling(request, path, user, services);
+  if (path === "v1/me/credits" || path.startsWith("v1/me/credits/"))
+    return yield* handleCredits(request, path, user, services);
   if (path === "v1/me/referrals" && request.method === "GET") {
     const url = new URL(request.url);
     const billing = services.billing();
@@ -507,6 +551,39 @@ const handleBilling = Effect.fn("BrowserApi.handleBilling")(function* (
     const input = parseLicenseRenewalRequest(body);
     if (!input) return failure(400, "invalid_billing_request", "The billing request is invalid.");
     return json(yield* billing.license.setRenewal(user.id, input.cancel));
+  }
+  return null;
+}, refuseWith(BillingError));
+
+const handleCredits = Effect.fn("BrowserApi.handleCredits")(function* (
+  request: Request,
+  path: string,
+  user: AuthUser,
+  services: BrowserApiServices,
+) {
+  const billing = services.billing();
+  if (path === "v1/me/credits" && request.method === "GET")
+    return json(billing ? yield* billing.credits.getState(user.id, "replica") : CREDITS_UNAVAILABLE_STATE);
+  if (path === "v1/me/credits/activity" && request.method === "GET")
+    return json(billing ? yield* billing.credits.activity(user.id) : EMPTY_CREDIT_ACTIVITY);
+  if (request.method !== "POST") return null;
+  if (!billing) return failure(503, "billing_unavailable", "Billing is not available.");
+  const body = yield* readJsonObject(request);
+  if (path === "v1/me/credits/checkout") {
+    const input = parseCreditCheckoutRequest(body);
+    if (!input) return failure(400, "invalid_billing_request", "The billing request is invalid.");
+    const origin = new URL(request.url).origin;
+    return json(yield* billing.credits.createCheckout({ user, request: input, target: "web", origin }));
+  }
+  if (path === "v1/me/credits/transfer") {
+    const input = parseCreditTransferRequest(body);
+    if (!input) return failure(400, "invalid_billing_request", "The billing request is invalid.");
+    return json(yield* billing.credits.transfer(user.id, input));
+  }
+  if (path === "v1/me/credits/redeem") {
+    const input = parseCreditRedeemRequest(body);
+    if (!input) return failure(400, "invalid_billing_request", "The billing request is invalid.");
+    return json(yield* billing.credits.redeem(user.id, input, services.sourceIp(request)));
   }
   return null;
 }, refuseWith(BillingError));

@@ -1,5 +1,221 @@
 [
   {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. De hogere accountlimiet, de wijzigingen in MCP-toegang en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "De Chrome-extensie heeft een schakelaar “Browsertabbladen delen” in zijn instellingen. Het delen van tabbladen blijft aan tot je de schakelaar uitzet."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Een aanbieder kan nu tot 100 accounts bewaren. Eerder was de limiet 20.",
+          "Je verbindingen met servers blijven open terwijl een OpenBot Signal-server herstart of stopt voor onderhoud.",
+          "Op een server waarbij je bent aangesloten, draait een MCP-server die een lid toevoegt alleen in de agents die dit lid mag beheren. Leden zien de geheime waarden van MCP-servers die ze niet mogen beheren niet meer."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een Codex-agent beantwoordt nu een bericht dat je stuurt terwijl hij werkt. Eerder kon het bericht geen antwoord krijgen.",
+          "Een agent kan klikken, typen en scrollen in een gedeeld Chrome-tabblad dat niet vooraan staat. Eerder stopte elke actie na 20 seconden.",
+          "Wanneer je van server wisselt, toont de werkruimte van de andere server zodra die klaar is.",
+          "Menu’s, pop-ups en tooltips zijn weer effen op een computer die met de CPU tekent, zoals een virtuele machine.",
+          "In een lange chat staat elk antwoord onder het bericht dat het beantwoordt."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.0",
+    "date": "2026-11-27",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. De instelling voor externe inhoud, de snellere chats en kanalen, video’s op het canvas en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Zet video’s en audiobestanden op een canvas. Sleep ze erheen, plak ze of upload ze, zoals bij afbeeldingen. Een bestandsstap speelt de clip af en kan die naar een agent of naar een videostap sturen.",
+          "Een nieuwe serverinstelling, “Externe inhoud laden in chats”, staat onder Serverinstellingen › Algemeen › Privacy. Zolang die uit staat, wat de standaard is, laden chats niets van andere websites tot je klikt.",
+          "Plak afbeeldingen in de chat van de Chrome-extensie: in agentchats, in threads en in kanalen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Op een server waarbij je bent aangesloten, houden de desktopapp en de webclient agents, kanalen, routines, workflows en de nieuwste berichten uit zichzelf up-to-date. De server stuurt alleen wat is veranderd.",
+          "Op een server waarbij je bent aangesloten, verschijnen reacties, leesmarkeringen, wisselingen van routines, kanaalopdrachten en wijzigingen in berichten in de wachtrij meteen. Chats en kanalen openen sneller.",
+          "Een server met veel agents of een lange berichtgeschiedenis gebruikt veel minder CPU. Met 70.000 berichten zijn het versturen van een bericht en het openen van een gesprek 5 tot 30 keer sneller.",
+          "De meeste OpenBot-creditprijzen voor afbeeldingen en video’s zijn lager, met tot 80%.",
+          "Menu’s, keuzelijsten, tooltips en de kaarten voor gebruik en credits zijn nu matglas. Als je vervagingseffecten uitzet, zijn ze effen."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een MCP-server die je toevoegt op het adres van een andere MCP-server meldt zich nu aan bij het eigen account. Eerder gebruikten beide servers één aanmelding.",
+          "Als de kanaalleider een bericht niet kan doorsturen, zegt het kanaal nu waarom en wat je daarna kunt doen.",
+          "Afbeeldingen in een chat op een server waarbij je bent aangesloten hebben hun juiste formaat voordat ze laden, dus de chat schuift niet meer.",
+          "Op Windows stopt de app niet langer enkele seconden ongeveer elke 5 minuten terwijl hij het gebruik van het Claude-abonnement leest.",
+          "Wanneer de veiligheidscontrole van het model een OpenBot-creditafbeelding of -video weigert, zeggen de workflow en de agent nu waarom. Er worden geen credits gebruikt."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.80.0",
+    "date": "2026-11-26",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. Het maakt een server met een grote chatgeschiedenis weer snel na 0.79.0. De Apple Watch-app, live aanwijzers van workflows, de keuze Spreiden en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Je server beantwoordt de OpenBot Apple Watch-app rechtstreeks. Het horloge werkt wanneer OpenBot op de iPhone op de achtergrond draait of gesloten is. De verzoeken en antwoorden zijn end-to-end versleuteld tussen het horloge en de server.",
+          "Zie de aanwijzer en de geselecteerde stap van elke andere persoon die dezelfde workflow open heeft.",
+          "Instellingen › Aanbieders › Accounts bundelen heeft een nieuwe keuze: Spreiden. Die zet agents op de accounts met het meeste resterende gebruik, zodat alle accounts worden gebruikt. Eerst vullen blijft de standaard.",
+          "Elke betaling met de NEAR-portemonnee toont een kaart in de chat, met de status en een link naar de transactie. Wanneer je de portemonnee instelt of de uitgaven wijzigt, kun je zelf een dagelijkse limiet invoeren.",
+          "MAGI-2 maakt video’s van 1080p met geluid voor OpenBot-credits. Een agent die geen videomodel noemt, gebruikt het nu."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "De pagina Gebruik toont kosten en tokens als gestapelde balken, met één kleur voor elke aanbieder. Het laatste rapport blijft op het scherm terwijl er een nieuw wordt geladen.",
+          "De pagina Buy credits toont elk creditpakket als kaart met een eigen kleur, de prijs en de prijs van één credit.",
+          "Een Team-licentie heeft nu tot 25 gebruikers. Eerder was het maximum 10."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een server met een grote chatgeschiedenis is na de update naar 0.79.0 weer snel. Eerder stopte een opschoning van oude chatgebeurtenissen de server elke minuut vele seconden.",
+          "Typen in het berichtvak hapert niet meer terwijl een agent zijn antwoord schrijft.",
+          "Op Windows zien agents met Computerbesturing het bureaublad weer. Sinds 0.77.0 kregen ze een zwart beeld.",
+          "Een lange chat met veel afbeeldingen gebruikt veel minder geheugen.",
+          "Geplande routines starten weer vanzelf na een korte databasefout. Eerder stopte één mislukte lezing alle geplande routines."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.79.0",
+    "date": "2026-11-25",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. Afbeeldings- en videotools met credits, locatieverzoeken en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agents kunnen met OpenBot-credits afbeeldingen en video’s maken en je foto’s bewerken. De goedkeuringskaart toont het model, de prijs en de prompt. Je kunt een ander model kiezen voordat je toestaat. Het item Credits in de linkerbalk toont je saldo. Een eigenaar of beheerder kan “Agents mogen credits gebruiken” aan- of uitzetten.",
+          "Agents kunnen sites in crypto betalen vanuit een NEAR Intents-wallet. Koppel de wallet in Serverinstellingen › Kluis › Crypto met een toegangssleutel en stort daarna geld. Elke betaling wacht in de chat op je goedkeuring, tenzij je “Altijd toestaan” kiest voor die site. Een dagbudget beperkt wat agents kunnen uitgeven. De wallet is alleen voor deze computer, en betalingen gebruiken echt geld.",
+          "Elk account krijgt 10 gratis welkomstcredits. Je kunt ook op de pagina Credits een creditcode inwisselen met Redeem code.",
+          "Een browsertab van een agent kan om je locatie vragen. De chat vraagt je eerst, en je kiest Blokkeren, Altijd toestaan of Toestaan. Vroeger blokkeerde de browser het verzoek altijd.",
+          "De zijbalk heeft tabbladen boven de chatlijst: Alle, Ongelezen en de mappen die je kiest. Elk tabblad toont zijn ongelezen chats."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Een nieuwe workflowstap start nu met een model dat kan draaien. Een tekststap gebruikt je voorkeursmodel of het gebruikelijke model van een verbonden aanbieder.",
+          "Als je alleen gratis credits hebt, markeert de modellijst op een goedkeuringskaart de modellen die gratis credits betalen met “Gratis credits”.",
+          "Het zijpaneel kan splitsen in maximaal drie groepen, de ene boven de andere. Sleep de lijn tussen twee groepen om hun hoogte te wijzigen."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "De app hangt minder vaak, vooral op Windows. Hij bewaart de resultaten van trage controles kort en doet het trage werk op de achtergrond.",
+          "Wanneer een Claude-agent een plan in de plan-modus afrondt, toont de chat nu het plan met Goedkeuren en Stop planning. Vroeger verscheen geen goedkeuring en begon de agent met bouwen.",
+          "Een bericht van een andere agent of een routine stopt het werk van een drukke Claude-agent niet meer.",
+          "Een melding van een website in het browsertabblad van een agent bedekt het OpenBot-venster niet meer totdat je op OK klikt. De melding sluit zichzelf en de agent krijgt de tekst.",
+          "Op een Linux X11-bureaublad stopt typen in OpenBot niet meer nadat een agent Computerbesturing in een andere app gebruikt. Als typen al gestopt is, log dan één keer uit en weer in."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.78.0",
+    "date": "2026-11-24",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. Veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gebruik spraak in kanalen. Wanneer je een bericht voor een kanaal dicteert, leest de app het antwoord van een agent hardop voor. Je kunt ook een spraakgesprek starten vanuit het berichtvak van het kanaal.",
+          "Verberg een server op de serverbalk. De server is ook verborgen op je andere computers. Selecteer hem in de map “Verborgen servers” om hem weer te tonen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "De pagina Taken heet nu Threads, zoals in de telefoon-app en in het zijpaneel van de chat.",
+          "Gestreamde antwoorden en workflows die tegelijk lopen, gebruiken minder CPU, en de webclient opent een server sneller."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Op een Mac openen Koppelen en Account toevoegen voor Claude nu de aanmeldpagina van Claude vanuit OpenBot.",
+          "Wanneer de verbinding met een server waarbij je bent aangesloten stopt met het verzenden van gegevens, maakt de app zelf weer verbinding.",
+          "Lange kanalen op een server waarbij je bent aangesloten, openen en updaten sneller.",
+          "Een workflowuitvoer “Melding” of een stap die op goedkeuring wacht, stuurt nu een melding naar je telefoon.",
+          "Een Gemini-chat gaat door nadat Google een toolresultaat weigert. Eerder mislukte elk volgend bericht."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.77.0",
+    "date": "2026-11-23",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. Op een server werken OpenBot-creditmodellen, gepauzeerde en geëxporteerde workflows, alleen-lezen WhatsApp-chats, locatieverzoeken en de keuze van de Signal-server alleen als de server deze versie heeft.",
+      "Na deze update kan een oudere versie van OpenBot je gegevens niet openen."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Koop OpenBot-credits voor jezelf of voor een server via de knop “Credits” in de paginabalk of onder Instellingen → Facturering. Een betaalde licentie geeft ook elke maand gratis credits.",
+          "Beeld- en videostappen in een workflow kunnen OpenBot-modellen gebruiken die je credits betalen, zonder extra aanmelding. Stel bij een stap “Aantal” in om tot 4 resultaten tegelijk te maken.",
+          "Pauzeer een workflow via het workflowmenu. Je kunt een workflow ook naar een bestand exporteren en op een andere computer of server importeren.",
+          "Typ {{ in een workflowstap om een veld uit een eerdere stap toe te voegen. Triggers voor Planning, GitHub, Discord, Telegram en Slack geven nu ook velden.",
+          "Een agent kan om je locatie vragen wanneer een verzoek die nodig heeft, zoals “restaurants bij mij in de buurt”. Er wordt niets verstuurd tot je antwoordt.",
+          "Maak een toegestaan WhatsApp-contact of een toegestane groep alleen-lezen. Je agents kunnen de chat lezen, en OpenBot schrijft er nooit in."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Een inactieve Claude- of Pi-chat met 200K of meer tokens context comprimeert zichzelf voordat de prompt-cache van 1 uur verloopt. Dat kost minder dan de volledige context opnieuw lezen. Zet het uit in Serverinstellingen → Aanbieders.",
+          "Kies de Signal-server van een server in Serverinstellingen → Algemeen. “Automatisch” houdt de dichtstbijzijnde.",
+          "Gemini-agents met Volledige toegang gebruiken OpenBot-tools, zoals geheugen, de browser en kanalen, zonder goedkeuringskaart."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een bericht dat je naar een Claude-agent stuurt terwijl die werkt, komt nu meteen bij de agent aan, ook terwijl hij een subagent of een lange tool uitvoert.",
+          "Een ChatGPT (Codex)-agent die op “Eerst vragen” staat, vraagt je nu voordat hij een opdracht uitvoert of een bestand wijzigt.",
+          "Een gehoste of zelf gehoste server die niet meer reageert, start na 10 minuten vanzelf weer.",
+          "Op macOS maakt het agentdock OpenBot en de hele computer niet meer traag.",
+          "Lange chats scrollen soepel. Eerder haperde een chat met meer dan 100 berichten tijdens het scrollen."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.76.0",
     "date": "2026-11-21",
     "notices": [

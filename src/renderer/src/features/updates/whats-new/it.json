@@ -1,5 +1,221 @@
 [
   {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Aggiorna anche ogni server a cui ti sei unito a questa versione. Il limite più alto di account, le modifiche all’accesso MCP e molte delle correzioni qui sotto funzionano su un server solo se il server ha questa versione."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "L’estensione Chrome ha un interruttore «Condividi le schede del browser» nelle sue impostazioni. La condivisione delle schede resta attiva finché non disattivi l’interruttore."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Un provider può ora tenere fino a 100 account. Prima il limite era 20.",
+          "Le connessioni ai server restano aperte mentre un server Signal di OpenBot si riavvia o si ferma per manutenzione.",
+          "Su un server a cui ti sei unito, un server MCP aggiunto da un membro viene eseguito solo negli agenti che questo membro può gestire. I membri non vedono più i valori segreti dei server MCP che non possono gestire."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agente Codex ora risponde a un messaggio che invii mentre lavora. Prima, il messaggio poteva non ricevere risposta.",
+          "Un agente può fare clic, digitare e scorrere in una scheda Chrome condivisa che non è in primo piano. Prima, ogni azione si fermava dopo 20 secondi.",
+          "Quando cambi server, il workspace dell’altro server appare appena è pronto.",
+          "Menu, popover e suggerimenti tornano opachi su un computer che disegna con la CPU, come una macchina virtuale.",
+          "In una chat lunga, ogni risposta appare sotto il messaggio a cui risponde."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.0",
+    "date": "2026-11-27",
+    "notices": [
+      "Aggiorna anche ogni server a cui ti sei unito a questa versione. L’impostazione dei contenuti remoti, le chat e i canali più veloci, i video sulla tela e molte delle correzioni qui sotto funzionano su un server solo se il server ha questa versione."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Metti video e file audio su una tela. Trascinali, incollali o caricali, come faresti con le immagini. Un passaggio risorsa riproduce la clip e può inviarla a un agente o a un passaggio video.",
+          "Una nuova impostazione del server, «Carica contenuti remoti nelle chat», si trova in Impostazioni server › Generali › Privacy. Quando è disattivata, cioè per impostazione predefinita, le chat non caricano nulla da altri siti web finché non fai clic.",
+          "Incolla immagini nella chat dell’estensione Chrome: nelle chat degli agenti, nei thread e nei canali."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Su un server a cui ti sei unito, l’app desktop e il client web tengono aggiornati da soli agenti, canali, routine, flussi di lavoro e i messaggi più recenti. Il server invia solo ciò che è cambiato.",
+          "Su un server a cui ti sei unito, reazioni, contrassegni di lettura, attivazioni delle routine, comandi dei canali e modifiche ai messaggi in coda compaiono subito. Chat e canali si aprono prima.",
+          "Un server con molti agenti o una lunga cronologia di messaggi usa molta meno CPU. Con 70.000 messaggi, inviare un messaggio e aprire una conversazione sono da 5 a 30 volte più veloci.",
+          "La maggior parte dei prezzi in crediti OpenBot per immagini e video è più bassa, fino all’80%.",
+          "Menu, selettori, suggerimenti e le schede di utilizzo e crediti ora hanno un effetto vetro smerigliato. Quando disattivi gli effetti di sfocatura, diventano opachi."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un server MCP che aggiungi all’indirizzo di un altro server MCP ora accede con il proprio account. Prima, i due server usavano un solo accesso.",
+          "Quando il responsabile del canale non può instradare un messaggio, il canale ora dice il motivo e cosa fare dopo.",
+          "Le immagini in una chat su un server a cui ti sei unito hanno la dimensione corretta prima di caricarsi, quindi la chat non si sposta.",
+          "Su Windows, l’app non si blocca più per alcuni secondi circa ogni 5 minuti mentre legge l’utilizzo del piano Claude.",
+          "Quando il controllo di sicurezza del modello rifiuta un’immagine o un video con i crediti OpenBot, il flusso di lavoro e l’agente ora spiegano il motivo. Nessun credito viene usato."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.80.0",
+    "date": "2026-11-26",
+    "notices": [
+      "Aggiorna anche ogni server a cui ti sei unito a questa versione. Dopo la 0.79.0, rende di nuovo veloce un server con una lunga cronologia di chat. L’app Apple Watch, i puntatori live dei flussi di lavoro, Distribuisci e molte delle correzioni qui sotto funzionano su un server solo se il server ha questa versione."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Il tuo server risponde direttamente all’app OpenBot per Apple Watch. L’orologio funziona anche quando OpenBot su iPhone è in background o chiuso. Le richieste e le risposte sono cifrate end-to-end tra l’orologio e il server.",
+          "Vedi il puntatore e il passaggio selezionato di ogni altra persona che ha aperto lo stesso flusso di lavoro.",
+          "In Impostazioni › Provider › Raggruppa account c’è una nuova scelta, Distribuisci. Distribuisce gli agenti sugli account con più utilizzo disponibile, così tutti gli account vengono usati. Riempi prima resta l’impostazione predefinita.",
+          "Ogni pagamento con il wallet NEAR mostra una scheda in chat, con il suo stato e un link alla transazione. Quando configuri il wallet o ne cambi le spese, puoi digitare il tuo limite giornaliero.",
+          "MAGI-2 crea clip video 1080p con audio con i crediti di OpenBot. Un agente che non indica un modello video ora usa questo."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "La pagina Utilizzo mostra costi e token come barre impilate, con un colore per ogni provider. Mantiene l’ultimo report sullo schermo mentre ne carica uno nuovo.",
+          "La pagina Buy credits mostra ogni pacchetto di crediti come una scheda con un colore suo, il prezzo e il prezzo di un credito.",
+          "Una licenza Team ora ha fino a 25 utenti. Prima il massimo era 10."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un server con una lunga cronologia di chat è di nuovo veloce dopo l’aggiornamento alla 0.79.0. Prima, una pulizia dei vecchi eventi delle chat fermava il server per molti secondi ogni minuto.",
+          "Scrivere nella casella del messaggio non rallenta più mentre un agente scrive la risposta.",
+          "Su Windows gli agenti con Controllo del computer vedono di nuovo il desktop. Dalla 0.77.0 ricevevano un’immagine nera.",
+          "Una chat lunga con molte immagini usa molta meno memoria.",
+          "Le routine programmate ripartono da sole dopo un breve errore del database. Prima, una lettura non riuscita fermava tutte le routine programmate."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.79.0",
+    "date": "2026-11-25",
+    "notices": [
+      "Aggiorna anche ogni server a cui ti sei unito a questa versione. Gli strumenti per immagini e video con crediti, le richieste di posizione e molte delle correzioni qui sotto funzionano su un server solo se il server ha questa versione."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gli agenti possono creare immagini e video con i crediti di OpenBot e modificare le tue foto. La scheda di approvazione mostra il modello, il prezzo e il prompt. Puoi scegliere un altro modello prima di consentire. La voce Credits nella barra a sinistra mostra il tuo saldo. Un proprietario o un amministratore può attivare o disattivare «Gli agenti possono usare crediti».",
+          "Gli agenti possono pagare i siti in crypto da un wallet NEAR Intents. Collegalo in Impostazioni server › Vault › Crypto con una passkey, poi fai un deposito. Ogni pagamento attende la tua approvazione nella chat, a meno che tu non scelga «Consenti sempre» per quel sito. Un budget giornaliero limita quanto possono spendere gli agenti. Il wallet vale solo per questo computer e i pagamenti usano fondi reali.",
+          "Ogni account riceve 10 crediti gratuiti di benvenuto. Puoi anche riscattare un codice nella pagina Credits con Redeem code.",
+          "La scheda del browser di un agente può chiedere la tua posizione. La chat ti chiede prima, e tu scegli Blocca, Consenti sempre o Consenti. Prima il browser bloccava sempre la richiesta.",
+          "La barra laterale ha schede sopra l’elenco delle chat: Tutte, Non lette e le cartelle che scegli. Ogni scheda mostra le sue chat non lette."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Un nuovo passaggio di un flusso di lavoro ora parte con un modello che può funzionare. Un passaggio di testo usa il tuo modello preferito, o il modello abituale di un provider collegato.",
+          "Se hai solo crediti gratuiti, l’elenco dei modelli di una scheda di approvazione contrassegna con «Crediti gratuiti» i modelli che pagano con i crediti gratuiti.",
+          "Il pannello laterale può dividersi in massimo tre gruppi, uno sopra l’altro. Trascina la linea tra due gruppi per cambiarne le altezze."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "L’app si blocca meno spesso, soprattutto su Windows. Conserva per poco tempo i risultati dei controlli lenti e svolge il lavoro lento in background.",
+          "Quando un agente Claude finisce un piano in modalità piano, la chat ora mostra il piano con Approva e Stop planning. Prima non compariva nessuna approvazione e l’agente iniziava a costruire.",
+          "Un messaggio di un altro agente o di una routine non ferma più il lavoro di un agente Claude occupato.",
+          "Un avviso di un sito nella scheda del browser di un agente non copre più la finestra di OpenBot finché non clicchi OK. L’avviso si chiude da solo e l’agente riceve il suo testo.",
+          "Su un desktop Linux X11, digitare in OpenBot non si interrompe più dopo che un agente usa Controllo del computer in un’altra app. Se la digitazione si è già interrotta, esci e rientra una volta."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.78.0",
+    "date": "2026-11-24",
+    "notices": [
+      "Aggiorna anche ogni server a cui ti sei unito a questa versione. Molte delle correzioni qui sotto funzionano su un server solo se il server ha questa versione."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Usa la voce nei canali. Quando detti un messaggio a un canale, l’app legge ad alta voce la risposta di un agente. Puoi anche avviare una conversazione vocale dalla casella dei messaggi del canale.",
+          "Nascondi un server dalla barra dei server. Il server è nascosto anche sugli altri tuoi computer. Selezionalo nella cartella «Server nascosti» per mostrarlo di nuovo."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "La pagina Attività ora si chiama Thread, come nell’app per il telefono e nel pannello laterale della chat.",
+          "Le risposte in streaming e i flussi di lavoro che girano nello stesso momento usano meno CPU, e il client web apre un server più in fretta."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Su Mac, Connetti e Aggiungi account per Claude ora aprono la pagina di accesso di Claude da OpenBot.",
+          "Quando la connessione a un server a cui ti sei unito smette di inviare dati, l’app si riconnette da sola.",
+          "I canali lunghi di un server a cui ti sei unito si aprono e si aggiornano più in fretta.",
+          "Un output «Notifica» di un flusso di lavoro o un passaggio che aspetta un’approvazione ora invia una notifica sul telefono.",
+          "Una chat con Gemini continua dopo che Google rifiuta un risultato di uno strumento. Prima, ogni messaggio successivo falliva."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.77.0",
+    "date": "2026-11-23",
+    "notices": [
+      "Aggiorna a questa versione anche ogni server a cui ti sei unito. Su un server, i modelli OpenBot che usano crediti, i flussi di lavoro in pausa ed esportati, le chat WhatsApp in sola lettura, le richieste di posizione e la scelta del server Signal funzionano solo se il server ha questa versione.",
+      "Dopo questo aggiornamento, una versione precedente di OpenBot non può aprire i tuoi dati."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Acquista crediti OpenBot per te o per un server dal pulsante Credits nella barra delle pagine o in Impostazioni → Fatturazione. Una licenza a pagamento dà anche crediti gratuiti ogni mese.",
+          "I passaggi di immagini e video di un flusso di lavoro possono usare i modelli OpenBot pagati dai tuoi crediti, senza un altro accesso. Imposta Lotto su un passaggio per ottenere fino a 4 risultati nello stesso momento.",
+          "Metti in pausa un flusso di lavoro dal menu del flusso di lavoro. Puoi anche esportare un flusso di lavoro in un file e importarlo su un altro computer o server.",
+          "Scrivi {{ in un passaggio del flusso di lavoro per aggiungere un campo di un passaggio precedente. Anche i trigger Pianificazione, GitHub, Discord, Telegram e Slack ora forniscono campi.",
+          "Un agente può chiedere la tua posizione quando una richiesta la richiede, ad esempio «ristoranti vicino a me». Non viene inviato nulla finché non rispondi.",
+          "Imposta un contatto o un gruppo WhatsApp consentito in sola lettura. I tuoi agenti possono leggere la chat, e OpenBot non ci scrive mai."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Una chat inattiva di Claude o Pi con 200K o più token di contesto si compatta da sola prima che scada la sua cache dei prompt di 1 ora. Costa meno che rileggere tutto il contesto. Disattivala in Impostazioni server → Provider.",
+          "Scegli il server Signal di un server in Impostazioni server → Generali. «Automatico» mantiene quello più vicino.",
+          "Gli agenti Gemini con Accesso completo usano gli strumenti di OpenBot, come memoria, browser e canali, senza una scheda di approvazione."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un messaggio che invii a un agente Claude mentre lavora ora arriva subito all’agente, anche mentre esegue un subagente o uno strumento lungo.",
+          "Un agente ChatGPT (Codex) impostato su Chiedi prima ora ti chiede conferma prima di eseguire un comando o modificare un file.",
+          "Un server ospitato o self-hosted che smette di rispondere ora riparte da solo dopo 10 minuti.",
+          "Su macOS, il dock degli agenti non rende più lenti OpenBot e tutto il computer.",
+          "Le chat lunghe scorrono in modo fluido. Prima una chat con più di 100 messaggi scattava mentre scorrevi."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.76.0",
     "date": "2026-11-21",
     "notices": [

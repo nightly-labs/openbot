@@ -1,10 +1,10 @@
 {
-  "version": "0.76.1",
+  "version": "0.81.2",
   "highlights": [
-    "Update your joined servers to this version too, so that parallel tasks, workflow folders, typed workflow answers and up to 20 provider accounts work there.",
-    "Agents can split unrelated work into tasks that run at the same time and combine the results for you.",
-    "Open the agent browser in its own window and move it to a second monitor.",
-    "Word documents open in the file preview, and the Files panel opens the workspace folder of the agent.",
-    "Change any keyboard shortcut in the new Keyboard tab of Settings."
+    "Stay connected to your servers while an OpenBot Signal server restarts.",
+    "Keep up to 100 accounts for one provider.",
+    "Get an answer from a Codex agent to a message that you send while it works.",
+    "On a joined server, an MCP server that a member adds runs only in that member's agents, and its secret values stay hidden from other members.",
+    "Let agents click and type in a shared Chrome tab that is not in front."
   ]
 }

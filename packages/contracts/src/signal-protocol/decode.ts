@@ -4,8 +4,12 @@ import { DISCORD_ROUTE_GUILDS_LIMIT } from "./discord-route";
 import { GITHUB_DELIVERY_BODY_BYTES_LIMIT, GITHUB_DELIVERY_ID_PATTERN, GITHUB_EVENT_PATTERN } from "./github-route";
 import {
   type IceServer,
+  INGRESS_ROUTES_STATUSES,
+  type IngressRoutesStatus,
   QUEUED_DELIVERY_SEALED_LIMIT,
+  SIGNAL_GO_AWAY_WITHIN_MS_LIMIT,
   SIGNAL_PROTOCOL_VERSION,
+  SIGNAL_SESSIONS_ENDED_LIMIT,
   type SignalChannel,
   type SignalServerMessage,
   SLACK_DELIVERY_BODY_BYTES_LIMIT,
@@ -18,6 +22,7 @@ import {
   TELEGRAM_UPDATE_BYTES_LIMIT,
   type TelegramCallResult,
 } from "./telegram-route";
+import { decodeWatchRelayHttpRequest } from "./watch-relay";
 import {
   STANDARD_WEBHOOK_SIGNATURE_PATTERN,
   STANDARD_WEBHOOKS_FORMAT,
@@ -46,7 +51,16 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         ...(value.reconnectGraceMs === undefined ? {} : { reconnectGraceMs: duration(value.reconnectGraceMs) }),
       };
     case "host-waiting":
-      return { type: kind, version, resumeToken: identifier(value.resumeToken) };
+      return {
+        type: kind,
+        version,
+        resumeToken: identifier(value.resumeToken),
+        ...(value.capabilities === undefined ? {} : { capabilities: capabilities(value.capabilities) }),
+      };
+    case "go-away":
+      return { type: kind, version, withinMs: goAwayWindow(value.withinMs) };
+    case "sessions-ended":
+      return { type: kind, version, sessionIds: sessionIdList(value.sessionIds) };
     case "peer-ready":
       return {
         type: kind,
@@ -127,6 +141,8 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
     case "webhook-ready":
     case "github-ready":
       return { type: kind, version };
+    case "ingress-routes-result":
+      return { type: kind, version, requestId: identifier(value.requestId), status: ingressRoutesStatus(value.status) };
     case "github-delivery":
       return {
         type: kind,
@@ -148,6 +164,20 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
       if (sealed.length === 0 || sealed.length > QUEUED_DELIVERY_SEALED_LIMIT || !/^[A-Za-z0-9_-]+$/u.test(sealed))
         invalid();
       return { type: kind, version, id: identifier(value.id), sealed };
+    }
+    case "watch-delivery": {
+      const request = decodeWatchRelayHttpRequest({ v: 1, ts: value.ts, sealed: value.sealed, proof: value.proof });
+      const ticket = text(value.ticket);
+      if (!request || ticket.length === 0 || ticket.length > 8_192) invalid();
+      return {
+        type: kind,
+        version,
+        requestId: identifier(value.requestId),
+        ticket,
+        ts: request.ts,
+        proof: request.proof,
+        sealed: request.sealed,
+      };
     }
     case "telegram-delivery":
       if (value.linked !== undefined && value.linked !== true) invalid();
@@ -221,6 +251,12 @@ function duration(value: unknown): number {
   return candidate;
 }
 
+function goAwayWindow(value: unknown): number {
+  const candidate = integer(value);
+  if (candidate < 0 || candidate > SIGNAL_GO_AWAY_WITHIN_MS_LIMIT) invalid();
+  return candidate;
+}
+
 function flag(value: unknown): boolean {
   if (!isBoolean(value)) invalid();
   return value;
@@ -251,6 +287,11 @@ function matching(value: unknown, pattern: RegExp): string {
 
 function guildList(value: unknown): string[] {
   if (!Array.isArray(value) || value.length > DISCORD_ROUTE_GUILDS_LIMIT) invalid();
+  return value.map(identifier);
+}
+
+function sessionIdList(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > SIGNAL_SESSIONS_ENDED_LIMIT) invalid();
   return value.map(identifier);
 }
 
@@ -298,4 +339,10 @@ function iceServer(value: unknown): IceServer {
 function urlList(value: unknown): string[] {
   if (!Array.isArray(value)) invalid();
   return value.map(text);
+}
+
+function ingressRoutesStatus(value: unknown): IngressRoutesStatus {
+  const status = INGRESS_ROUTES_STATUSES.find((entry) => entry === value);
+  if (!status) invalid();
+  return status;
 }

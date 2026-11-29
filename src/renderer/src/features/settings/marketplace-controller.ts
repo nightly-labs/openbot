@@ -1,3 +1,4 @@
+import { X_AGENT_LISTING_ID, X_EXTENSION_URL } from "@openbot/contracts/browser-extension-x";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AddedAgent,
@@ -31,7 +32,12 @@ import {
   mcpConfigErrors,
 } from "@openbot/contracts/ipc";
 import { createMarketplaceShareUrl, type MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
-import { mcpAccountFragment, mcpAccountUrl } from "@openbot/contracts/mcp-accounts";
+import {
+  mcpAccountFragment,
+  mcpAccountUrl,
+  sameSignInAddress,
+  withOwnMcpAccount,
+} from "@openbot/contracts/mcp-accounts";
 import { type McpConnectFlow, mcpFlowFields, savedKeyFlow } from "@openbot/contracts/mcp-connect-flows";
 import { createPluginShareUrl } from "@openbot/contracts/plugin-links";
 import { TOAST_DURATION, toast } from "@openbot/ui";
@@ -43,6 +49,7 @@ import { safeBrowserUrl } from "@openbot/ui/features/conversation/RichMessageTex
 import type {
   AgentListingState,
   GithubSkillRead,
+  MarketplaceAgent,
   MarketplaceApp,
   MarketplaceAppConnection,
   MarketplaceAppStatus,
@@ -55,7 +62,7 @@ import type {
   MarketplaceSkillRef,
   SkillRead,
 } from "@openbot/ui/features/marketplace/marketplace-model";
-import { pluginNeedsMac } from "@openbot/ui/features/marketplace/marketplace-model";
+import { pluginNeedsMac, X_APP_ID } from "@openbot/ui/features/marketplace/marketplace-model";
 import { serverAddress } from "@openbot/ui/features/marketplace/marketplace-view";
 import type { McpConnectSubject } from "@openbot/ui/features/settings/McpConnectShell";
 import {
@@ -121,6 +128,7 @@ export interface MarketplaceControllerProps {
   hostServerId?: string | undefined;
   agentServerId?: string | undefined;
   agentUpdateServerId?: string | undefined;
+  xApp?: boolean | undefined;
   githubSkills?: boolean | undefined;
   onRunPluginPrompt?: ((agentId: string, prompt: MarketplacePluginPrompt) => void) | undefined;
   connectors?: ConnectorRegistry | undefined;
@@ -144,15 +152,6 @@ export interface PendingSkillConfirm {
   kind: "replace" | "remove";
   agents: string;
   settle: (confirmed: boolean) => void;
-}
-
-function sameSignInAddress(a: string, b: string): boolean {
-  if (!URL.canParse(a.trim()) || !URL.canParse(b.trim())) return false;
-  if (mcpAccountFragment(a) !== mcpAccountFragment(b)) return false;
-  const [first, second] = [new URL(a.trim()), new URL(b.trim())];
-  first.hash = "";
-  second.hash = "";
-  return first.href === second.href;
 }
 
 export interface PendingServerReplace {
@@ -231,7 +230,7 @@ export function createMarketplaceController(
   props: MarketplaceControllerProps,
   serverSlots?: (tools: McpServerTools) => MarketplaceServerSlots,
 ) {
-  const { t, format } = useText();
+  const { t, format, sourceText } = useText();
   const calls = () => props.calls ?? desktopMarketplaceCalls();
   const skillCalls = () => calls().agentSkills(props.hostServerId);
   const agents = createMemo(() => props.agents);
@@ -834,12 +833,13 @@ export function createMarketplaceController(
       accounts,
       multipleAccounts: accounts.length > 0 && accountsOffered(app),
       keySaved: rows[0] !== undefined && savedKeyFlow(app.server.auth, rows[0]) !== null,
+      paused: rows.length > 0 && rows.every((row) => !row.enabled),
     };
   }
   const pluginAgentId = () => activeAgentId() || agents()[0]?.id || "";
   const pluginSkillHeld = (skillId: string) => Boolean(installedSkill(pluginAgentId(), skillId));
   function pluginStatus(plugin: MarketplacePluginDetail): MarketplaceAppStatus {
-    if (plugin.apps.some((app) => appConnection(app).signInNeeded)) return "attention";
+    if (plugin.apps.some((app) => appConnection(app).signInNeeded || appConnection(app).paused)) return "attention";
     const parts = [
       ...plugin.apps.map((app) => Boolean(heldApp(app))),
       ...plugin.skills.map((skill) => pluginSkillHeld(skill.id)),
@@ -855,6 +855,20 @@ export function createMarketplaceController(
     const entry = props.connectors?.get(id);
     return entry?.access === "available" ? entry.controller : undefined;
   };
+
+  const xAgent = createMemo((): MarketplaceAgent | null => {
+    const copy = agents().find((agent) => agent.marketplaceSource?.listingId === X_AGENT_LISTING_ID);
+    return copy
+      ? {
+          id: copy.id,
+          name: copy.name,
+          title: copy.title,
+          avatarSeed: copy.avatarSeed,
+          avatarHue: copy.avatarHue,
+          avatarUrl: copy.avatarUrl,
+        }
+      : null;
+  });
 
   const apps = createMemo((): MarketplaceApp[] => {
     const plugins = localPlugins();
@@ -872,6 +886,20 @@ export function createMarketplaceController(
           status: status === "unavailable" ? "idle" : status,
         };
       }),
+      ...(props.xApp
+        ? [
+            {
+              kind: "x",
+              id: X_APP_ID,
+              name: t("marketplace.xApp.title"),
+              tagline: t("marketplace.xApp.tagline"),
+              category: "productivity",
+              status: xAgent() ? "connected" : "idle",
+              agent: xAgent(),
+              extensionUrl: X_EXTENSION_URL,
+            } satisfies MarketplaceApp,
+          ]
+        : []),
       ...plugins.map(
         (plugin): MarketplaceApp => ({
           kind: "plugin",
@@ -1015,7 +1043,7 @@ export function createMarketplaceController(
     const here = flowsHere(app);
     const saved = savedKeyFlow(here, row);
     const [first, ...rest] = saved ? [saved, ...here.filter((flow) => flow !== saved)] : here;
-    if (!first) return Promise.resolve(config);
+    if (!first) return startedApp(app, config);
     return new Promise((resolve) => {
       setConnecting({
         subject: { name: app.name, iconUrl: app.iconUrl, config },
@@ -1035,11 +1063,19 @@ export function createMarketplaceController(
     return calls().mcp.testMcpServer({ config }, serverId);
   }
 
+  async function startedApp(app: MarketplacePluginApp, config: McpServerConfig): Promise<McpServerConfig | null> {
+    const result = await testPluginApp(config);
+    if (!result.error) return config;
+    setError(t("marketplace.error.appNotConnected", { name: app.name, reason: sourceText(result.error) }));
+    return null;
+  }
+
   const signInRelay = () => (props.pluginSignInRelay ? calls().signInRelay : undefined);
   const [relayed, setRelayed] = createSignal<MarketplaceSignInRelayState | null>(null);
   const [hostTabbed, setHostTabbed] = createSignal<{ url: string; tabId: string } | null>(null);
   let stopSignIn: (() => void) | undefined;
   let copySignIn: (() => Promise<void>) | undefined;
+  let pasteSignIn: ((address: string) => Promise<void>) | undefined;
 
   async function signInPluginApp(config: McpServerConfig) {
     const serverId = props.pluginServerId;
@@ -1051,8 +1087,11 @@ export function createMarketplaceController(
     const stop = () => void mcp.cancelMcpSignIn({ url: config.url }, serverId).catch(() => undefined);
     const copyLink = calls().copySignInLink;
     const copy = copyLink ? () => copyLink(config.url, serverId) : undefined;
+    const pasteAddress = calls().signInRelay?.paste;
+    const paste = pasteAddress ? (address: string) => pasteAddress(config.url, address, serverId) : undefined;
     stopSignIn = stop;
     copySignIn = copy;
+    pasteSignIn = paste;
     if (relay) void followSignInRelay(relay, config.url, serverId, () => waiting);
     if (relay?.hostTab && props.pluginHostView)
       void followSignInHostTab(relay.hostTab, config.url, serverId, () => waiting);
@@ -1060,6 +1099,7 @@ export function createMarketplaceController(
       waiting = false;
       if (stopSignIn === stop) stopSignIn = undefined;
       if (copy && copySignIn === copy) copySignIn = undefined;
+      if (paste && pasteSignIn === paste) pasteSignIn = undefined;
     });
   }
 
@@ -1125,6 +1165,11 @@ export function createMarketplaceController(
   async function copySignInLink(): Promise<void> {
     if (!copySignIn) throw new Error(t("error.mcp.relayEnded"));
     await copySignIn();
+  }
+
+  async function pasteSignInAddress(address: string): Promise<void> {
+    if (!pasteSignIn) throw new Error(t("error.mcp.relayEnded"));
+    await pasteSignIn(address);
   }
 
   function cancelSignIn(): void {
@@ -1228,6 +1273,12 @@ export function createMarketplaceController(
         setSignIns(mcpSignInRecord(states));
       }
     },
+    get copyLink() {
+      return props.pluginHostName || !calls().copySignInLink ? undefined : copySignInLink;
+    },
+    get pasteAddress() {
+      return props.pluginHostName || !calls().signInRelay ? undefined : pasteSignInAddress;
+    },
     get relay() {
       const relay = signInRelay();
       if (!relay) return undefined;
@@ -1321,10 +1372,6 @@ export function createMarketplaceController(
     return false;
   }
 
-  function pluginAppConfig(app: MarketplacePluginApp): McpServerConfig {
-    return heldApp(app) ?? createPluginAppConfig(app);
-  }
-
   function newAccountName(app: MarketplacePluginApp): string {
     const taken = new Set(servers().map((server) => server.name.toLocaleLowerCase()));
     let count = 2;
@@ -1371,7 +1418,15 @@ export function createMarketplaceController(
           if (!held) addedSkills.push(skill.id);
         }
         for (const app of plugin.apps) {
-          const config = pluginAppConfig(app);
+          const connection = appConnection(app);
+          if (connection.paused && !connection.signInNeeded) {
+            for (const row of heldApps(app))
+              setServers(await calls().mcp.setMcpServerEnabled({ mcpServerId: row.id, enabled: true }, serverId));
+            continue;
+          }
+          const replaced = replacing.get(app.id);
+          const others = servers().filter((row) => row.id !== replaced?.id);
+          const config = heldApp(app) ?? withOwnMcpAccount(createPluginAppConfig(app), others, crypto.randomUUID());
           const invalid = Object.values(mcpConfigErrors(config))[0];
           if (invalid) throw new Error(t("marketplace.error.appInvalid", { name: app.name, reason: invalid }));
           const connected = await connectStep(app, config);
@@ -1379,11 +1434,10 @@ export function createMarketplaceController(
             await undoSkills(agentId, addedSkills);
             return false;
           }
-          const replaced = replacing.get(app.id);
           const sharesSignIn = replaced !== undefined && sameSignInAddress(replaced.url, connected.url);
           if (replaced && !sharesSignIn)
             setServers(await calls().mcp.removeMcpServer({ mcpServerId: replaced.id }, serverId));
-          const saved = replaced && sharesSignIn ? { ...connected, id: replaced.id } : connected;
+          const saved = { ...connected, enabled: true, ...(replaced && sharesSignIn ? { id: replaced.id } : {}) };
           setServers(await calls().mcp.saveMcpServer({ config: saved }, serverId));
         }
       } catch (cause) {
@@ -1468,7 +1522,7 @@ export function createMarketplaceController(
     const saved = await run(async () => {
       const connected = await connectStep(app, currentPluginAppConfig(row, app), row);
       if (!connected) return false;
-      setServers(await calls().mcp.saveMcpServer({ config: connected }, serverId));
+      setServers(await calls().mcp.saveMcpServer({ config: { ...connected, enabled: true } }, serverId));
       return true;
     });
     if (saved !== false) {
@@ -1684,7 +1738,7 @@ export function createMarketplaceController(
   const model: MarketplaceModel = {
     listAgents: async (query) => {
       const page = await calls().agents.list(agentQuery(query));
-      return { items: page.agents, nextCursor: page.nextCursor };
+      return { items: page.agents.filter((agent) => agent.id !== X_AGENT_LISTING_ID), nextCursor: page.nextCursor };
     },
     get agentHomeCache() {
       return agentHomeCache(calls());
@@ -1807,6 +1861,7 @@ export function createMarketplaceController(
     pasteSignInRelay,
     cancelSignIn,
     copySignInLink: () => (calls().copySignInLink ? copySignInLink : undefined),
+    pasteSignInAddress: () => (calls().signInRelay ? pasteSignInAddress : undefined),
     openPluginUrl,
     mcpServerApp,
     signInPluginServer,
