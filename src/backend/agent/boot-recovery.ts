@@ -38,6 +38,8 @@ type UnresolvedDelivery = DeliveryContext["delivery"];
 const logger = createOpenBotLogger("provider-history");
 const eventLogger = createOpenBotLogger("thread-event-compaction");
 const THREAD_EVENT_COMPACTION_INTERVAL = Duration.hours(6);
+const SEARCH_BACKFILL_BATCH_SIZE = 500;
+const SEARCH_BACKFILL_PAUSE = Duration.millis(5);
 
 export interface BootRecoveryHooks {
   executionThreads?(): Array<{ id: string; threadId: string; channelId?: string }>;
@@ -615,7 +617,7 @@ export class BootRecovery {
     for (;;) {
       const indexed = yield* Effect.sync(() => {
         try {
-          return this.#store.database.backfillMessageSearchBatch(500);
+          return this.#store.database.backfillMessageSearchBatch(SEARCH_BACKFILL_BATCH_SIZE);
         } catch (error) {
           eventLogger.warn("Could not backfill message search index.", {
             name: error instanceof Error ? error.name : typeof error,
@@ -624,8 +626,8 @@ export class BootRecovery {
         }
       });
       totalIndexed += indexed;
-      if (indexed < 500) break;
-      yield* Effect.yieldNow;
+      if (indexed < SEARCH_BACKFILL_BATCH_SIZE) break;
+      yield* Effect.sleep(SEARCH_BACKFILL_PAUSE);
     }
     if (totalIndexed > 0) eventLogger.info("Backfilled message search index.", { totalIndexed });
   });
