@@ -236,7 +236,10 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
 
   const host = () => view.hosts.find((entry) => entry.hostId === view.hostId) ?? null;
 
-  async function open(hostId: string): Promise<"open" | "off" | "failed" | "stale"> {
+  async function open(
+    hostId: string,
+    choice: "chosen" | "fallback" = "chosen",
+  ): Promise<"open" | "off" | "failed" | "stale"> {
     const current = ++attempt;
     reconnects.stop();
     const target = view.hosts.find((entry) => entry.hostId === hostId);
@@ -252,7 +255,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       draft.message = null;
       draft.offline = false;
     });
-    void saveServerId(hostId);
+    if (choice === "chosen") void saveServerId(hostId);
     connectStep.start();
     try {
       const granted = await connection.connect(target);
@@ -284,7 +287,9 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
         draft.message =
           error instanceof Error ? error.message : t("extension.connection.offline", { server: target.name });
       });
-      return isServerOff(error) ? "off" : "failed";
+      const off = isServerOff(error);
+      if (off && choice === "chosen") reconnects.retryLater(hostId);
+      return off ? "off" : "failed";
     }
   }
 
@@ -296,12 +301,12 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       const granted = await connection.connect(target);
       if (current !== attempt) return;
       connected();
-      if (granted.length !== capabilities.length || granted.some((entry) => !capabilities.includes(entry))) {
+      const opened = workspace();
+      if (!opened || granted.length !== capabilities.length || granted.some((entry) => !capabilities.includes(entry))) {
         await open(hostId);
         return;
       }
-      const opened = workspace();
-      if (!opened || opened.syncAvailable()) return;
+      if (opened.syncAvailable()) return;
       await opened.load();
       await opened.reloadChannel();
     },
@@ -362,16 +367,13 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
   }
 
   async function openFirstServerOn(initial: RemoteTeamHost, shown: RemoteTeamHost[]) {
+    if ((await open(initial.hostId)) !== "off") return;
     const others = shown.filter((entry) => entry.hostId !== initial.hostId);
-    for (const entry of [initial, ...others]) {
-      if ((await open(entry.hostId)) !== "off") return;
+    for (const entry of others) {
+      const result = await open(entry.hostId, "fallback");
+      if (result === "open" || result === "stale") return;
     }
-    if (!others.length) return;
-    setView((draft) => {
-      draft.hostId = initial.hostId;
-      draft.message = t("extension.connection.offline", { server: initial.name });
-    });
-    void saveServerId(initial.hostId);
+    if (others.length) await open(initial.hostId);
   }
 
   function listServersAgain() {
