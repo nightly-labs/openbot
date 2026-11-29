@@ -20,6 +20,7 @@ import {
   normalizeMarketplaceQuery,
 } from "./marketplace-pagination";
 import { MarketplaceStorage } from "./marketplace-storage";
+import { cachedSkillPreview } from "./skill-preview-cache";
 import type { AuthUser, WorkerBindings } from "./types";
 
 const MAX_ARCHIVE_BYTES = 10 * 1024 * 1024;
@@ -148,20 +149,12 @@ export class SkillMarketplace {
   get(skillId: string) {
     return Effect.fn("SkillMarketplace.get")(() =>
       Effect.gen({ self: this }, function* () {
-        const bindings = yield* MarketplaceStorage;
-
         const row = yield* this.approvedRowEffect(skillId);
         if (!row)
           return yield* Effect.fail(
             marketplaceError(new SkillMarketplaceError(404, "skill_not_found", "The skill was not found.")),
           );
-        const object = yield* marketplaceCall(() => bindings.SKILLS.get(row.bundle_key));
-        if (!object)
-          return yield* Effect.fail(
-            marketplaceError(new SkillMarketplaceError(404, "bundle_not_found", "The skill bundle is unavailable.")),
-          );
-        const archiveBytes = yield* marketplaceCall(() => object.arrayBuffer());
-        const preview = yield* marketplaceDecode(() => inspectSkillArchive(new Uint8Array(archiveBytes)));
+        const preview = yield* cachedSkillPreview(row.bundle_sha256, this.bundlePreviewEffect(row.bundle_key));
         return {
           ...(yield* marketplaceDecode(() => publicSummary(row))),
           versionId: row.version_id,
@@ -298,8 +291,6 @@ export class SkillMarketplace {
   getVersion(skillId: string, versionId: string) {
     return Effect.fn("SkillMarketplace.getVersion")(() =>
       Effect.gen({ self: this }, function* () {
-        const bindings = yield* MarketplaceStorage;
-
         const row = yield* this.approvedVersionRowEffect(skillId, versionId);
         if (!row)
           return yield* Effect.fail(
@@ -307,13 +298,7 @@ export class SkillMarketplace {
               new SkillMarketplaceError(404, "skill_version_not_found", "The approved skill version was not found."),
             ),
           );
-        const object = yield* marketplaceCall(() => bindings.SKILLS.get(row.bundle_key));
-        if (!object)
-          return yield* Effect.fail(
-            marketplaceError(new SkillMarketplaceError(404, "bundle_not_found", "The skill bundle is unavailable.")),
-          );
-        const archiveBytes = yield* marketplaceCall(() => object.arrayBuffer());
-        const preview = yield* marketplaceDecode(() => inspectSkillArchive(new Uint8Array(archiveBytes)));
+        const preview = yield* cachedSkillPreview(row.bundle_sha256, this.bundlePreviewEffect(row.bundle_key));
         return {
           ...(yield* marketplaceDecode(() => publicSummary(row))),
           versionId: row.version_id,
@@ -590,15 +575,18 @@ export class SkillMarketplace {
     )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
   }
 
-  icon(skillId: string) {
+  icon(skillId: string, conditions?: Headers) {
     return Effect.fn("SkillMarketplace.icon")(() =>
       Effect.gen({ self: this }, function* () {
         const bindings = yield* MarketplaceStorage;
 
         const row = yield* this.approvedRowEffect(skillId);
         const iconKey = row?.icon_key;
-        if (!iconKey) return null;
-        return yield* marketplaceCall(() => bindings.SKILLS.get(iconKey));
+        if (!row || !iconKey) return null;
+        const object = yield* marketplaceCall(() =>
+          bindings.SKILLS.get(iconKey, conditions ? { onlyIf: conditions } : undefined),
+        );
+        return object ? { object, versionId: row.version_id } : null;
       }),
     )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
   }
@@ -745,6 +733,22 @@ export class SkillMarketplace {
           );
       }),
     )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+  }
+
+  private bundlePreviewEffect(bundleKey: string) {
+    return Effect.fn("SkillMarketplace.bundlePreview")(function* () {
+      const bindings = yield* MarketplaceStorage;
+      const object = yield* marketplaceCall(() => bindings.SKILLS.get(bundleKey));
+      if (!object)
+        return yield* Effect.fail(
+          marketplaceError(new SkillMarketplaceError(404, "bundle_not_found", "The skill bundle is unavailable.")),
+        );
+      const archiveBytes = yield* marketplaceCall(() => object.arrayBuffer());
+      const preview = yield* marketplaceDecode(() => inspectSkillArchive(new Uint8Array(archiveBytes)));
+      return preview.examplePrompt
+        ? { instructions: preview.instructions, examplePrompt: preview.examplePrompt }
+        : { instructions: preview.instructions };
+    })();
   }
 
   private approvedRowEffect(
