@@ -380,6 +380,7 @@ import { WebConnectComputer } from "./WebConnectComputer";
 import { WebMobileNavigation, type WebMobilePane } from "./WebMobileNavigation";
 import { WebServerOtherTab } from "./WebServerOtherTab";
 import { createWebAccountCalls } from "./web-account";
+import type { WebAccountLiveFactory } from "./web-account-live";
 import { createWebAccountUsage } from "./web-account-usage";
 import { createWebAgentImportCalls } from "./web-agent-import";
 import { createWebAgentThreads } from "./web-agent-threads";
@@ -467,6 +468,7 @@ type WebWorkspaceProps = {
   accountSessionEnded?: () => boolean;
   onLogout: () => Promise<void>;
   createRuntime?: WebRuntimeFactory | undefined;
+  accountLive?: WebAccountLiveFactory | undefined;
   agentTemplateId?: string | null;
   onAgentTemplateClose?: () => void;
   inviteUrl?: string | null;
@@ -1558,7 +1560,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   );
   onCleanup(
     workspace.onHostEvent((event) => {
-      if (event.type === "openbot-credits-changed") creditsSummary.refresh();
+      if (event.type !== "openbot-credits-changed") return;
+      creditsSummary.refresh();
+      if (billingOpen() || creditsOpen() !== null) void credits.load();
     }),
   );
   const creditWallet = () => creditsRailWallet(creditsSummary.state(), server() ?? null, null);
