@@ -2363,8 +2363,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         for (;;) {
           if (AppState.currentState === "background") return untilActive();
           if (stoppedInBackground(lastStop)) return;
-          if (!serversRef.current.some((server) => server.id === serverId))
+          const server = serversRef.current.find((candidate) => candidate.id === serverId);
+          if (!server)
             throw new ConnectionUnavailableError(currentText().t("mobile.workspace.error.transportNotReady"));
+          if (!showsOnline(server) && server.state !== "connecting") throw lastStop;
           try {
             return await connectionWaits.whenOnlineAgain(serverId);
           } catch (error) {
