@@ -1,9 +1,10 @@
 import { ACCOUNT_LIVE_BROWSER_PATH } from "@openbot/contracts/account-live";
 import { Effect } from "effect";
 import { isAccessToken } from "./access-tokens";
-import { type AccountLiveBindings, accountLiveNamespace } from "./account-live";
-import type { AccountLive } from "./account-live-object";
+import { ACCOUNT_LIVE_ACCOUNT_HEADER, type AccountLiveBindings, accountLiveNamespace } from "./account-live";
+import type { AccountLive, AccountLiveAccount } from "./account-live-object";
 import { browserSessionToken } from "./browser-api";
+import { sha256 } from "./crypto";
 import { runApiResponse } from "./effect-runtime";
 import { apiError, authErrorResponse, bearerCredential, requestAuthService } from "./request-auth";
 
@@ -14,12 +15,35 @@ function browserRequestAllowed(request: Request): boolean {
   );
 }
 
-const liveUser = Effect.fn("AccountLive.user")(function* (credential: string, browser: boolean) {
+const liveAccount = Effect.fn("AccountLive.account")(function* (credential: string, browser: boolean) {
   const service = requestAuthService();
-  return yield* !browser && isAccessToken(credential)
-    ? service.authenticateAccessToken(credential, "replica")
-    : service.authenticate(credential, "replica");
+  if (!browser && isAccessToken(credential)) {
+    const check = yield* service.checkAccessToken(credential);
+    if (check.status !== "valid") return null;
+    const user = yield* service.authenticateAccessToken(credential, "replica");
+    if (!user) return null;
+    return {
+      userId: user.id,
+      account: {
+        authSessionId: check.sessionId,
+        userId: check.userId,
+        until: check.expiresAt,
+      } satisfies AccountLiveAccount,
+    };
+  }
+  const user = yield* service.authenticate(credential, "replica");
+  if (!user) return null;
+  return {
+    userId: user.id,
+    account: { authSessionHash: yield* sha256(credential), browser } satisfies AccountLiveAccount,
+  };
 });
+
+function objectRequest(request: Request, account: AccountLiveAccount): Request {
+  const headers = new Headers(request.headers);
+  headers.set(ACCOUNT_LIVE_ACCOUNT_HEADER, JSON.stringify(account));
+  return new Request(request, { headers });
+}
 
 const openLiveSocket = Effect.fn("AccountLive.open")(function* (
   request: Request,
@@ -30,9 +54,10 @@ const openLiveSocket = Effect.fn("AccountLive.open")(function* (
     return apiError(403, "browser_request_refused", "The browser request was refused.");
   const credential = browser ? browserSessionToken(request) : bearerCredential(request);
   if (!credential) return apiError(401, "sign_in_required", "Sign in is required.");
-  const user = yield* liveUser(credential, browser);
-  if (!user) return apiError(401, "sign_in_required", "Sign in is required.");
-  return yield* Effect.promise(() => namespace.get(namespace.idFromName(user.id)).fetch(request));
+  const signedIn = yield* liveAccount(credential, browser);
+  if (!signedIn) return apiError(401, "sign_in_required", "Sign in is required.");
+  const stub = namespace.get(namespace.idFromName(signedIn.userId));
+  return yield* Effect.promise(() => stub.fetch(objectRequest(request, signedIn.account)));
 });
 
 export function accountLiveResponse(request: Request, bindings: AccountLiveBindings): Promise<Response> {
