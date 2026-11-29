@@ -489,6 +489,9 @@ export class ProviderRuntime implements ProviderPort {
               this.#requestTimeoutMs,
               cliPathEnvironment(cli),
               this.#credentials.codexTurnContext,
+              [],
+              undefined,
+              this.#credentials.launchProcess,
             );
         this.#bindClient(client);
         return client;

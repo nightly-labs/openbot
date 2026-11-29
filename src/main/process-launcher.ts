@@ -3,8 +3,10 @@ import { EventEmitter } from "node:events";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
+import { Effect } from "effect";
 import { utilityProcess } from "electron";
 import type { LaunchedProcess, ProcessLaunchOptions } from "../backend/process-launch";
+import { endProcessTree } from "../backend/windows-process-tree";
 import {
   PROCESS_LAUNCHER_START_DEADLINE_MS,
   type ProcessLauncherEvent,
@@ -45,6 +47,7 @@ interface ChildTarget {
   write(chunk: Buffer): void;
   end(): void;
   kill(signal: NodeJS.Signals): void;
+  endTree(): void;
 }
 
 class LauncherChild extends EventEmitter implements LaunchedProcess {
@@ -55,21 +58,29 @@ class LauncherChild extends EventEmitter implements LaunchedProcess {
   exitCode: number | null = null;
   signalCode: NodeJS.Signals | null = null;
   #target: ChildTarget | null = null;
-  #requestedSignal: NodeJS.Signals | null = null;
+  #requestedStop: ((target: ChildTarget) => void) | null = null;
   #done = false;
 
   attach(target: ChildTarget): void {
     this.#target = target;
     this.stdin.on("data", (chunk: Buffer) => target.write(chunk));
     this.stdin.once("end", () => target.end());
-    if (this.#requestedSignal) target.kill(this.#requestedSignal);
+    this.#requestedStop?.(target);
   }
 
   kill(signal: NodeJS.Signals = "SIGTERM"): boolean {
+    return this.#stop((target) => target.kill(signal));
+  }
+
+  endTree(): boolean {
+    return this.#stop((target) => target.endTree());
+  }
+
+  #stop(stop: (target: ChildTarget) => void): boolean {
     if (this.#done) return false;
     this.killed = true;
-    if (this.#target) this.#target.kill(signal);
-    else this.#requestedSignal = signal;
+    if (this.#target) stop(this.#target);
+    else this.#requestedStop = stop;
     return true;
   }
 
@@ -137,6 +148,7 @@ function spawnDirectly(child: LauncherChild, options: ProcessLaunchOptions): voi
     write: (chunk) => spawned.stdin?.write(chunk),
     end: () => spawned.stdin?.end(),
     kill: (signal) => spawned.kill(signal),
+    endTree: () => Effect.runFork(endProcessTree(spawned).pipe(Effect.ignore)),
   });
 }
 
@@ -250,6 +262,7 @@ export class ProcessLauncher {
       write: (chunk) => host.send({ kind: "stdin", id, data: new Uint8Array(chunk) }),
       end: () => host.send({ kind: "stdin-end", id }),
       kill: (signal) => host.send({ kind: "kill", id, signal }),
+      endTree: () => host.send({ kind: "end-tree", id }),
     });
   }
 

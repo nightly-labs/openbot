@@ -1,4 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { Effect } from "effect";
+import { endProcessTree } from "../backend/windows-process-tree";
 import {
   isProcessLauncherRequest,
   type ProcessLauncherEvent,
@@ -55,6 +57,10 @@ function start(request: Extract<ProcessLauncherRequest, { kind: "spawn" }>, send
   });
 }
 
+function endTree(child: ChildProcess | undefined): void {
+  if (child) Effect.runFork(endProcessTree(child).pipe(Effect.ignore));
+}
+
 function accept(message: unknown, send: Send): void {
   if (!isProcessLauncherRequest(message)) return;
   switch (message.kind) {
@@ -69,6 +75,9 @@ function accept(message: unknown, send: Send): void {
       return;
     case "kill":
       children.get(message.id)?.kill(message.signal);
+      return;
+    case "end-tree":
+      endTree(children.get(message.id));
       return;
   }
 }

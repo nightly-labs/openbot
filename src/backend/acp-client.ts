@@ -105,6 +105,7 @@ import {
 import { type RelayedMcpToolOutcome, type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
 import { PendingServerRequests } from "./pending-server-requests";
 import type { SpawnTarget } from "./process-confinement";
+import type { ProcessLaunch } from "./process-launch";
 import {
   type AccountRateLimitsReadResult,
   type AppServerNotification,
@@ -493,6 +494,7 @@ export interface AcpProviderOptions {
   signInMessage: string;
   servesModel?: ((modelId: string) => boolean) | undefined;
   mcpServers?: McpServerSource | undefined;
+  launchProcess?: ProcessLaunch | undefined;
   fitImage?: ImageFitter | null | undefined;
   turnStallMs?: number;
   firstUpdateMs?: number;
@@ -2175,6 +2177,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               args: server.args,
               env: { ...environment(), ...Object.fromEntries(server.env.map(({ name, value }) => [name, value])) },
               cwd: server.cwd ? resolve(cwd, server.cwd) : cwd,
+              launchProcess: this.options.launchProcess,
               onStartAbandoned: () =>
                 this.#reportFailedMcpServer(
                   cwd,

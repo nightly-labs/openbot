@@ -1,4 +1,4 @@
-import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { agentProviderName } from "@openbot/contracts/ipc";
@@ -18,6 +18,8 @@ import {
 } from "./agent-client";
 import { cliSpawnTarget } from "./cli";
 import { JsonLineDecoder, LineTooLongError } from "./jsonl";
+import type { SpawnTarget } from "./process-confinement";
+import { endLaunchedProcess, type ProcessLaunch, type RunningProcess } from "./process-launch";
 import {
   type AppServerNotification,
   type AppServerRequest,
@@ -149,7 +151,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   #threadWork = 0;
   readonly #sandboxWarnings = new Map<string, string>();
   #linuxSandboxFailure: Fiber.Fiber<string | null | undefined> | null = null;
-  #process: ChildProcessWithoutNullStreams | null = null;
+  #process: RunningProcess | null = null;
+  #endProcess: Effect.Effect<void> = Effect.void;
   #ending: Fiber.Fiber<void> | null = null;
   #nextId = 1;
   #stopping = false;
@@ -157,6 +160,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
   readonly #extraEnv: Readonly<Record<string, string>> | undefined;
   readonly #configOverrides: readonly string[];
+  readonly #launchProcess: ProcessLaunch | undefined;
 
   constructor(
     executable: string,
@@ -165,8 +169,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     turnContext = new TurnContext(),
     configOverrides: readonly string[] = [],
     modelAddressVariable?: string,
+    launchProcess?: ProcessLaunch,
   ) {
     super();
+    this.#launchProcess = launchProcess;
     this.#turnContext = turnContext;
     this.#executable = executable;
     this.#requestTimeoutMs = requestTimeoutMs;
@@ -192,16 +198,9 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       "--listen",
       "stdio://",
     ]);
-    const child = spawn(target.command, target.args, {
-      stdio: ["pipe", "pipe", "pipe"],
-      env: codexEnvironment(this.#extraEnv),
-      windowsVerbatimArguments: target.windowsVerbatimArguments,
-      windowsHide: true,
-      detached: PROVIDER_PROCESS_GROUP,
-    });
+    const { child, end } = startCodexProcess(target, codexEnvironment(this.#extraEnv), this.#launchProcess);
     this.#process = child;
-    registerProviderProcess(child, "codex");
-    endProcessGroupOnExit(child);
+    this.#endProcess = end;
 
     child.stdin.on("error", (error) => this.#fail(error, child));
     child.stdout.on("data", (chunk: Buffer) => {
@@ -227,7 +226,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     });
     child.stderr.on("data", (chunk: Buffer) => diagnostics.push(chunk.toString("utf8")));
     child.stderr.once("end", () => diagnostics.flush());
-    child.once("close", () => diagnostics.flush());
+    child.stderr.once("close", () => diagnostics.flush());
 
     child.once("error", (error) => this.#fail(error, child));
     child.once("exit", (code, signal) => {
@@ -252,6 +251,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       if (this.#ending) yield* Fiber.join(this.#ending);
       return;
     }
+    const end = this.#endProcess;
     this.#stopping = true;
     const sandboxProbe = this.#linuxSandboxFailure;
     this.#linuxSandboxFailure = null;
@@ -263,7 +263,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     for (const pending of this.#pending.values()) pending.reject(new Error("Codex App Server stopped."));
     this.#pending.clear();
     child.stdin.end();
-    yield* endProcessTree(child).pipe(Effect.orDie);
+    yield* end;
   }, Effect.uninterruptible);
 
   readonly releaseThread = Effect.fn("CodexAppServer.releaseThread")(function* (
@@ -771,7 +771,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     pending.resolve(message.result);
   }
 
-  #watchStop(threadId: string, turnId: string, requestId: RequestId, child: ChildProcessWithoutNullStreams | null) {
+  #watchStop(threadId: string, turnId: string, requestId: RequestId, child: RunningProcess | null) {
     const key = JSON.stringify([threadId, turnId]);
     const watch = this.#stopWatches.get(key);
     if (watch) {
@@ -793,7 +793,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   #abandonStoppedTurn(
     threadId: string,
     turnId: string,
-    child: ChildProcessWithoutNullStreams | null,
+    child: RunningProcess | null,
     status: "interrupted" | "failed" = "interrupted",
   ): void {
     const key = JSON.stringify([threadId, turnId]);
@@ -985,7 +985,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     }
   }
 
-  #checkAnswering(child: ChildProcessWithoutNullStreams | null, timeoutMs: number): void {
+  #checkAnswering(child: RunningProcess | null, timeoutMs: number): void {
     if (this.#probing || !child || this.#process !== child || timeoutMs < this.#requestTimeoutMs) return;
     this.#probing = true;
     Effect.runFork(
@@ -1005,7 +1005,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     );
   }
 
-  #fail(error: Error, child: ChildProcessWithoutNullStreams): void {
+  #fail(error: Error, child: RunningProcess): void {
     if (this.#process !== child) return;
     this.#cancelToolRequests();
     this.#process = null;
@@ -1017,7 +1017,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     }
     this.#pending.clear();
 
-    this.#ending = Effect.runFork(endProcessTree(child).pipe(Effect.orDie));
+    this.#ending = Effect.runFork(this.#endProcess);
     if (!this.#stopping) this.emit("exit", error);
   }
 }
@@ -1036,6 +1036,32 @@ interface HistoryTurnPage {
 interface HistoryItemPage {
   data: Array<{ turnId: string; item: ThreadItem }>;
   nextCursor: string | null;
+}
+
+function startCodexProcess(
+  target: SpawnTarget,
+  env: NodeJS.ProcessEnv,
+  launchProcess: ProcessLaunch | undefined,
+): { child: RunningProcess; end: Effect.Effect<void> } {
+  if (launchProcess) {
+    const child = launchProcess({
+      command: target.command,
+      args: target.args,
+      env,
+      windowsVerbatimArguments: target.windowsVerbatimArguments,
+    });
+    return { child, end: endLaunchedProcess(child) };
+  }
+  const child = spawn(target.command, target.args, {
+    stdio: ["pipe", "pipe", "pipe"],
+    env,
+    windowsVerbatimArguments: target.windowsVerbatimArguments,
+    windowsHide: true,
+    detached: PROVIDER_PROCESS_GROUP,
+  });
+  registerProviderProcess(child, "codex");
+  endProcessGroupOnExit(child);
+  return { child, end: endProcessTree(child).pipe(Effect.orDie) };
 }
 
 function codexEnvironment(extraEnv: Readonly<Record<string, string>> | undefined): NodeJS.ProcessEnv {
