@@ -166,6 +166,65 @@ function verifySearchTriggers(db: DatabaseSync): void {
   ).toEqual([]);
 }
 
+function insertMessage(db: DatabaseSync, messageId: string, status: string, text: string, sequence: number): void {
+  db.prepare(
+    `INSERT OR REPLACE INTO projection_thread_messages
+       (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)
+     VALUES ('thread-1', ?, 'turn-3', 'assistant', ?, NULL, '2026-01-03T00:00:01.000Z', ?, ?, ?)`,
+  ).run(messageId, status, sequence, JSON.stringify({ id: messageId, author: "assistant", text, status }), sequence);
+}
+
+function updateMessage(db: DatabaseSync, messageId: string, status: string, text: string): void {
+  db.prepare(
+    `UPDATE projection_thread_messages SET status = ?, message_json = ? WHERE thread_id = 'thread-1' AND message_id = ?`,
+  ).run(status, JSON.stringify({ id: messageId, author: "assistant", text, status }), messageId);
+}
+
+function searchHits(db: DatabaseSync, word: string): number {
+  return db.prepare("SELECT rowid FROM thread_message_search WHERE text MATCH ?").all(`"${word}"`).length;
+}
+
+function expectSearchIndexIntact(db: DatabaseSync): void {
+  expect(() =>
+    db.exec("INSERT INTO thread_message_search(thread_message_search) VALUES ('integrity-check')"),
+  ).not.toThrow();
+}
+
+function verifyStreamingRowsWaitForTheirEnd(db: DatabaseSync): void {
+  insertMessage(db, "msg-streamed", "streaming", "Kubernetes rollout", 10);
+  updateMessage(db, "msg-streamed", "streaming", "Kubernetes rollout plan for Grafana");
+  expect(searchHits(db, "kubernetes")).toBe(0);
+  expect(
+    db
+      .prepare("SELECT search_rowid FROM thread_message_search_map WHERE thread_id = 'thread-1' AND message_id = ?")
+      .all("msg-streamed"),
+  ).toHaveLength(1);
+
+  updateMessage(db, "msg-streamed", "completed", "Kubernetes rollout plan for Grafana");
+  expect(searchHits(db, "grafana")).toBe(1);
+
+  insertMessage(db, "msg-stopped", "streaming", "Terraform module review", 11);
+  db.prepare(
+    "UPDATE projection_thread_messages SET status = 'interrupted' WHERE thread_id = 'thread-1' AND message_id = ?",
+  ).run("msg-stopped");
+  expect(searchHits(db, "terraform")).toBe(1);
+
+  insertMessage(db, "msg-stopped", "streaming", "Ansible playbook draft", 12);
+  expect(searchHits(db, "terraform")).toBe(0);
+  expect(searchHits(db, "ansible")).toBe(0);
+  updateMessage(db, "msg-stopped", "streaming", "Ansible playbook draft, longer");
+  expect(searchHits(db, "ansible")).toBe(0);
+  updateMessage(db, "msg-stopped", "failed", "Ansible playbook draft, longer");
+  expect(searchHits(db, "ansible")).toBe(1);
+
+  insertMessage(db, "msg-dropped", "streaming", "Prometheus alert wording", 13);
+  db.prepare("DELETE FROM projection_thread_messages WHERE thread_id = 'thread-1' AND message_id = ?").run(
+    "msg-dropped",
+  );
+  expect(searchHits(db, "prometheus")).toBe(0);
+  expectSearchIndexIntact(db);
+}
+
 describe("stability indexes and search migration", () => {
   it.each(SOURCES)(
     "creates indexes and contentless FTS5 search from released schema %i without backfilling inline",
@@ -200,7 +259,7 @@ describe("stability indexes and search migration", () => {
     },
   );
 
-  it("matches a fresh database and maintains contentless FTS5 rows across insert, update, replace, vacuum, and delete", () => {
+  it("matches a fresh database and maintains contentless FTS5 rows across insert, update, replace, vacuum, delete, and streaming", () => {
     const upgraded = databaseAt(PREVIOUS);
     seedThreadMessages(upgraded);
     migrateOpenBotDatabase(upgraded, { appliedAt: HARNESS_APPLIED_AT });
@@ -213,6 +272,7 @@ describe("stability indexes and search migration", () => {
 
     for (const db of [upgraded, created]) {
       verifySearchTriggers(db);
+      verifyStreamingRowsWaitForTheirEnd(db);
       expectHealthy(db, LATEST_SCHEMA_VERSION);
     }
     expect(searchObjects(created)).toEqual(searchObjects(upgraded));
