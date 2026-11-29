@@ -1,3 +1,4 @@
+import { registerSecretValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { chunkMarkdown } from "../messaging-chunks";
 import type { MessagingAnswerFile } from "../messaging-threads";
@@ -41,8 +42,10 @@ export interface WeChatCredentials {
 }
 
 export function weChatCredentials(values: Record<string, string>): WeChatCredentials {
+  const botToken = values.wechatBotToken ?? "";
+  if (botToken) registerSecretValue(botToken);
   return {
-    botToken: values.wechatBotToken ?? "",
+    botToken,
     baseUrl: safeWeChatBaseUrl(values.wechatBaseUrl),
     botId: values.wechatBotId ?? "",
     userId: values.wechatUserId ?? "",

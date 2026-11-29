@@ -1,4 +1,5 @@
 import type { WeChatLinkState } from "@openbot/contracts/ipc";
+import { registerSecretValue } from "@openbot/logging";
 import { Effect } from "effect";
 import type { MessagingOperationFailed } from "../messaging-service";
 import {
@@ -112,6 +113,7 @@ export class WeChatConnect {
             this.#state = { ...IDLE, status: "failed", error: "refused" };
             return;
           }
+          registerSecretValue(botToken);
           const finalBaseUrl = safeWeChatBaseUrl(resp.baseurl ?? baseUrl);
           const userId = resp.ilink_user_id?.trim() ?? "";
           this.#stop(running.controller);
