@@ -4,6 +4,8 @@ import {
   type AgentProviderRef,
   type AgentReasoningEffort,
   type ClientAgentModelOption,
+  configurableReasoningEfforts,
+  modelReasoningEffort,
   providerDisplayName,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey, AppTranslate } from "@openbot/i18n";
@@ -45,15 +47,15 @@ export const EFFORT_LABEL = {
   ultra: "provider.effort.ultra",
 } as const satisfies Record<AgentReasoningEffort, AppTextKey>;
 
-export function modelOption(models: readonly ClientAgentModelOption[], id: AgentModelId) {
-  return models.find((option) => option.id === id);
+export function modelOption(models: readonly ClientAgentModelOption[], id: AgentModelId, provider?: AgentProviderRef) {
+  return models.find((option) => option.id === id && (provider === undefined || option.provider === provider));
 }
 
 const providerName = (catalogs: WorkflowCatalogs, provider: AgentProviderRef) =>
   providerDisplayName(provider, catalogs.status.providers?.find((status) => status.id === provider)?.displayName);
 
 function modelChips(t: AppTranslate, option: ClientAgentModelOption): PickerChip[] {
-  const efforts = option.supportedReasoningEfforts;
+  const efforts = configurableReasoningEfforts(option);
   const first = efforts[0];
   const last = efforts.at(-1);
   const chips: PickerChip[] = [];
@@ -262,38 +264,42 @@ function EffortMeter(props: { effort: AgentReasoningEffort }) {
 }
 
 export function EffortPill(props: {
-  efforts: readonly AgentReasoningEffort[];
-  value: AgentReasoningEffort;
+  model: ClientAgentModelOption | undefined;
+  value: AgentReasoningEffort | undefined;
   disabled?: boolean;
   onChange: (effort: AgentReasoningEffort) => void;
 }) {
   const { t } = useText();
+  const efforts = () => configurableReasoningEfforts(props.model);
+  const value = () => modelReasoningEffort(props.model, props.value) ?? props.value ?? "medium";
   return (
-    <DropdownMenu.Root placement="bottom-end" gutter={6}>
-      <DropdownMenu.Trigger
-        class={`${buttonVariants({ variant: "ghost", size: "xs" })} wfn-pill`}
-        aria-label={t("workflow.model.effort", { name: t(EFFORT_LABEL[props.value]) })}
-        disabled={props.disabled || props.efforts.length < 2}
-      >
-        <ChartNoAxesColumnIncreasing aria-hidden="true" />
-        <span>{t(EFFORT_LABEL[props.value])}</span>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <PickerMenu
-          label={t("provider.picker.effort")}
-          groups={[
-            {
-              options: props.efforts.map((choice) => ({
-                value: choice,
-                label: t(EFFORT_LABEL[choice]),
-                tile: () => <EffortMeter effort={choice} />,
-              })),
-            },
-          ]}
-          value={props.value}
-          onSelect={props.onChange}
-        />
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <Show when={!props.model || efforts().length > 0}>
+      <DropdownMenu.Root placement="bottom-end" gutter={6}>
+        <DropdownMenu.Trigger
+          class={`${buttonVariants({ variant: "ghost", size: "xs" })} wfn-pill`}
+          aria-label={t("workflow.model.effort", { name: t(EFFORT_LABEL[value()]) })}
+          disabled={props.disabled || efforts().length < 2}
+        >
+          <ChartNoAxesColumnIncreasing aria-hidden="true" />
+          <span>{t(EFFORT_LABEL[value()])}</span>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <PickerMenu
+            label={t("provider.picker.effort")}
+            groups={[
+              {
+                options: efforts().map((choice) => ({
+                  value: choice,
+                  label: t(EFFORT_LABEL[choice]),
+                  tile: () => <EffortMeter effort={choice} />,
+                })),
+              },
+            ]}
+            value={value()}
+            onSelect={props.onChange}
+          />
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+    </Show>
   );
 }

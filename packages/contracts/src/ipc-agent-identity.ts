@@ -120,6 +120,22 @@ export function isAgentModelOption(value: unknown): value is AgentModelOption {
 
 export type ClientAgentModelOption = Omit<AgentModelOption, "provider"> & { provider: AgentProviderRef };
 
+export function configurableReasoningEfforts(
+  model: ClientAgentModelOption | undefined,
+): readonly AgentReasoningEffort[] {
+  return model && model.reasoningEffortConfigurable !== false ? model.supportedReasoningEfforts : [];
+}
+
+export function modelReasoningEffort(
+  model: ClientAgentModelOption | undefined,
+  preferred?: AgentReasoningEffort,
+): AgentReasoningEffort | undefined {
+  const efforts = configurableReasoningEfforts(model);
+  if (preferred !== undefined && efforts.includes(preferred)) return preferred;
+  const defaultEffort = model?.defaultReasoningEffort;
+  return defaultEffort !== undefined && efforts.includes(defaultEffort) ? defaultEffort : efforts[0];
+}
+
 export function isClientAgentModelOption(value: unknown): value is ClientAgentModelOption {
   return isDynamicRecord(value) && isAgentProviderRef(value.provider) && hasAgentModelOptionFields(value);
 }

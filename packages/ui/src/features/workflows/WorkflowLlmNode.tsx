@@ -1,4 +1,9 @@
-import { AGENT_REASONING_EFFORTS, type AgentModelId, type AgentReasoningEffort } from "@openbot/contracts/ipc";
+import {
+  AGENT_REASONING_EFFORTS,
+  type AgentModelId,
+  type AgentReasoningEffort,
+  modelReasoningEffort,
+} from "@openbot/contracts/ipc";
 import { Button, Play, Sparkles } from "@openbot/ui";
 import { untrack } from "solid-js";
 import { useText } from "../../text";
@@ -30,10 +35,11 @@ export function LlmNode(props: { id: string; prompt?: string; system?: string })
   const first = untrack(() => defaultWorkflowModel(board.catalogs()));
   const [model] = useField<AgentModelId>(() => props.id, "model", first?.id ?? "", asString);
   const [provider] = useField<WfProvider>(() => props.id, "provider", first?.provider ?? "codex", asProvider);
-  const [effort, setEffort] = useField<AgentReasoningEffort>(
+  const chosen = () => modelOption(models(), model(), provider());
+  const [effort, setEffort] = useField<AgentReasoningEffort | "">(
     () => props.id,
     "effort",
-    first?.defaultReasoningEffort ?? "medium",
+    "",
     oneOf(AGENT_REASONING_EFFORTS),
   );
   const [prompt, setPrompt] = useTextField(
@@ -92,21 +98,16 @@ export function LlmNode(props: { id: string; prompt?: string; system?: string })
             value={model()}
             disabled={locked()}
             onChange={(next, nextProvider) => {
-              const options = modelOption(models(), next);
-              const keep = !options || options.supportedReasoningEfforts.includes(effort());
+              const option = modelOption(models(), next, nextProvider);
+              const previousEffort = modelReasoningEffort(chosen(), effort() || undefined);
               board.setFields(props.id, {
                 model: next,
                 provider: nextProvider,
-                ...(keep ? {} : { effort: options.defaultReasoningEffort }),
+                effort: modelReasoningEffort(option, previousEffort) ?? "",
               });
             }}
           />
-          <EffortPill
-            efforts={modelOption(models(), model())?.supportedReasoningEfforts ?? []}
-            value={effort()}
-            disabled={locked()}
-            onChange={setEffort}
-          />
+          <EffortPill model={chosen()} value={effort() || undefined} disabled={locked()} onChange={setEffort} />
         </div>
       </Field>
       <Field class="wfn-field-system">

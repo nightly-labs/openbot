@@ -25,6 +25,38 @@ export const Pill: Story = {
   args: { reasoningEffort: "medium", onReasoningEffortChange: fn() },
 };
 
+export const FixedEffort: Story = {
+  args: {
+    provider: "antigravity",
+    value: "gemini-pro-orchestrator-neon",
+    agentStatus: {
+      ...STORY_AGENT_STATUS,
+      providers: [{ id: "antigravity", state: "available", version: null, message: null }],
+    },
+    modelOptions: [
+      {
+        provider: "antigravity",
+        id: "gemini-pro-orchestrator-neon",
+        name: "Orchestrator (Neon)",
+        description: "",
+        defaultReasoningEffort: "medium",
+        supportedReasoningEfforts: [],
+        reasoningEffortConfigurable: false,
+      },
+      {
+        provider: "antigravity",
+        id: "gemini-4-neon",
+        name: "Gemini 4 (Neon)",
+        description: "",
+        defaultReasoningEffort: "low",
+        supportedReasoningEfforts: ["low", "high"],
+      },
+    ],
+    reasoningEffort: "medium",
+    onReasoningEffortChange: fn(),
+  },
+};
+
 export const AllEffortLevels: Story = {
   args: {
     provider: "claude",

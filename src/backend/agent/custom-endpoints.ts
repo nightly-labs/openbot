@@ -14,6 +14,7 @@ import {
   defaultProviderModel,
   isCustomProviderHarness,
   isReasoningEffort,
+  modelReasoningEffort,
   PICKER_PROVIDERS,
   savedCustomModelId,
 } from "@openbot/contracts/ipc";
@@ -570,12 +571,12 @@ export class CustomEndpoints {
           : undefined);
       const backup = nearest || provider === "acp" ? null : this.#hooks.removedModelBackup(agent);
       const fallback = nearest ?? (provider === "acp" ? undefined : providerFallback);
-      const keptEffort =
-        family && family.reasoningEffortConfigurable !== false
-          ? ([effortInModelId(agent.model), agent.reasoningEffort].find(
-              (effort) => effort !== null && family.supportedReasoningEfforts.includes(effort),
-            ) ?? null)
-          : null;
+      const current = [
+        ...this.#providers.accountModels(provider, agent.providerAccountId),
+        ...this.#providers.listModels(),
+      ].find((model) => model.provider === provider && model.id === agent.model);
+      const previousEffort = current ? modelReasoningEffort(current, agent.reasoningEffort) : agent.reasoningEffort;
+      const explicitEffort = variant?.effort ?? (family ? effortInModelId(agent.model) : null);
       const moves = [
         ...(backup ? [backup] : []),
         ...(fallback
@@ -583,7 +584,8 @@ export class CustomEndpoints {
               {
                 agentId: agent.id,
                 model: fallback.id,
-                reasoningEffort: variant?.effort ?? keptEffort ?? fallback.defaultReasoningEffort,
+                reasoningEffort:
+                  modelReasoningEffort(fallback, explicitEffort ?? previousEffort) ?? fallback.defaultReasoningEffort,
               },
             ]
           : []),

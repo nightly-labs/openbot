@@ -112,7 +112,7 @@ export const OPENCODE_FREE_MODEL_FALLBACKS: AgentModelOption[] = [
     name: "Big Pickle",
     description: "Free OpenCode model.",
     defaultReasoningEffort: "medium",
-    supportedReasoningEfforts: ["medium"],
+    supportedReasoningEfforts: [],
     reasoningEffortConfigurable: false,
   },
   {
@@ -145,7 +145,7 @@ export const OPENCODE_FREE_MODEL_FALLBACKS: AgentModelOption[] = [
     name: "Iceman Free",
     description: "Free OpenCode model.",
     defaultReasoningEffort: "medium",
-    supportedReasoningEfforts: ["medium"],
+    supportedReasoningEfforts: [],
     reasoningEffortConfigurable: false,
   },
   {
@@ -162,7 +162,7 @@ export const OPENCODE_FREE_MODEL_FALLBACKS: AgentModelOption[] = [
     name: "LongCat 2.5 Free",
     description: "Free OpenCode model.",
     defaultReasoningEffort: "medium",
-    supportedReasoningEfforts: ["medium"],
+    supportedReasoningEfforts: [],
     reasoningEffortConfigurable: false,
   },
   {
@@ -171,7 +171,7 @@ export const OPENCODE_FREE_MODEL_FALLBACKS: AgentModelOption[] = [
     name: "MiMo-V2.6-Flash Free",
     description: "Free OpenCode model.",
     defaultReasoningEffort: "medium",
-    supportedReasoningEfforts: ["medium"],
+    supportedReasoningEfforts: [],
     reasoningEffortConfigurable: false,
   },
   {
@@ -188,7 +188,7 @@ export const OPENCODE_FREE_MODEL_FALLBACKS: AgentModelOption[] = [
     name: "Nemotron 3.5 Lightning Free",
     description: "Free OpenCode model.",
     defaultReasoningEffort: "medium",
-    supportedReasoningEfforts: ["medium"],
+    supportedReasoningEfforts: [],
     reasoningEffortConfigurable: false,
   },
   {

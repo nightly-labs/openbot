@@ -1273,7 +1273,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               model: this.options.encodesModelIds ? encodedModelId("", model.id) : model.id,
               displayName: model.name,
               description: model.description,
-              defaultReasoningEffort: model.defaultReasoningEffort,
+              ...(model.defaultReasoningEffort === undefined
+                ? {}
+                : { defaultReasoningEffort: model.defaultReasoningEffort }),
               supportedReasoningEfforts: model.supportedReasoningEfforts.map((reasoningEffort) => ({
                 reasoningEffort,
               })),

@@ -1,4 +1,9 @@
-import { AGENT_REASONING_EFFORTS, type AgentModelId, type AgentReasoningEffort } from "@openbot/contracts/ipc";
+import {
+  AGENT_REASONING_EFFORTS,
+  type AgentModelId,
+  type AgentReasoningEffort,
+  modelReasoningEffort,
+} from "@openbot/contracts/ipc";
 import { Button, CircleCheck, Play, Split, Textarea } from "@openbot/ui";
 import { createMemo, For, Show, untrack } from "solid-js";
 import { useText } from "../../text";
@@ -42,7 +47,7 @@ export function ConditionNode(props: { id: string; rule?: string }) {
     "",
     oneOf(AGENT_REASONING_EFFORTS),
   );
-  const chosen = () => modelOption(models(), model());
+  const chosen = () => modelOption(models(), model(), provider() || undefined);
   const tab = createMemo(
     (): WfProvider => provider() || chosen()?.provider || defaultWorkflowModel(board.catalogs())?.provider || "codex",
   );
@@ -100,23 +105,17 @@ export function ConditionNode(props: { id: string; rule?: string }) {
               placeholder={t("workflow.model.auto")}
               disabled={locked()}
               onChange={(next, nextProvider) => {
-                const options = modelOption(models(), next);
-                const current = effort();
-                const keep = current !== "" && options?.supportedReasoningEfforts.includes(current);
+                const option = modelOption(models(), next, nextProvider);
+                const previousEffort = modelReasoningEffort(chosen(), effort() || undefined);
                 board.setFields(props.id, {
                   model: next,
                   provider: nextProvider,
-                  ...(keep ? {} : { effort: options?.defaultReasoningEffort ?? "medium" }),
+                  effort: modelReasoningEffort(option, previousEffort) ?? "",
                 });
               }}
             />
             <Show when={model()}>
-              <EffortPill
-                efforts={chosen()?.supportedReasoningEfforts ?? []}
-                value={effort() || chosen()?.defaultReasoningEffort || "medium"}
-                disabled={locked()}
-                onChange={setEffort}
-              />
+              <EffortPill model={chosen()} value={effort() || undefined} disabled={locked()} onChange={setEffort} />
             </Show>
           </div>
         </Field>

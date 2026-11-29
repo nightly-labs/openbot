@@ -36,6 +36,7 @@ import {
   DEFAULT_AGENT_ACCESS,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_BUSY_MESSAGE_MODE,
+  modelReasoningEffort,
   type ProviderRuntimeStatus,
   type ServerNotificationLevel,
   type UpdateAgentAdminSettingsInput,
@@ -142,7 +143,7 @@ export interface AgentRuntimeSettings {
 }
 
 export type AgentRuntimeSettingsPatch =
-  | (AgentRuntimeSettings & Pick<UpdateAgentInput, "providerAccountId">)
+  | (Pick<AgentRuntimeSettings, "provider" | "model"> & Pick<UpdateAgentInput, "reasoningEffort" | "providerAccountId">)
   | Pick<AgentRuntimeSettings, "reasoningEffort">;
 
 export interface AgentSettingsPanelProps {
@@ -762,18 +763,32 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       reasoningEffort: draft.runtime.reasoningEffort,
     };
     const agentId = props.agent.id;
-    const preferred = preferredEffort ?? previous.reasoningEffort;
+    const previousOption = findModelOption(
+      props.modelOptions,
+      props.agentStatus.providers,
+      previous.provider,
+      previous.model,
+    );
+    const preferred = previousOption
+      ? modelReasoningEffort(previousOption, previous.reasoningEffort)
+      : previous.reasoningEffort;
+    const selectedEffort = modelReasoningEffort(option, preferredEffort ?? preferred);
     const settings: AgentRuntimeSettings = {
       model: nextModel,
       provider: nextProvider,
-      reasoningEffort: option.supportedReasoningEfforts.includes(preferred) ? preferred : option.defaultReasoningEffort,
+      reasoningEffort: selectedEffort ?? option.defaultReasoningEffort,
     };
     setDraft((state) => {
       state.runtime.provider = settings.provider;
       state.runtime.model = settings.model;
       state.runtime.reasoningEffort = settings.reasoningEffort;
     });
-    const updates = accountId === undefined ? settings : { ...settings, providerAccountId: accountId };
+    const updates = {
+      provider: nextProvider,
+      model: nextModel,
+      ...(selectedEffort === undefined ? {} : { reasoningEffort: selectedEffort }),
+      ...(accountId === undefined ? {} : { providerAccountId: accountId }),
+    };
     if (await saveRuntimeSettings(settings, updates, agentId)) return;
     if (props.agent.id !== agentId || !sameRuntimeSettings(draft.runtime, settings)) return;
     setDraft((state) => {

@@ -3,8 +3,10 @@ import {
   type AgentProviderId,
   type AgentReasoningEffort,
   agentProviderName,
+  configurableReasoningEfforts,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   type ForeignProviderId,
+  modelReasoningEffort,
   type ProviderAccountStatus,
   providerDisplayName,
   type UpdateAgentInput,
@@ -136,6 +138,18 @@ export function AgentRuntimeFields({
   const accountModels = accounts.find((account) => account.id === accountId)?.models ?? [];
   const options = withAccountModels(models.data?.filter((option) => option.provider === provider) ?? [], accountModels);
   const selected = options.find((option) => option.id === model);
+  const efforts = configurableReasoningEfforts(selected);
+  const selectedEffort = selected ? modelReasoningEffort(selected, reasoningEffort) : reasoningEffort;
+  const visibleEffort = reasoningEffort ?? selectedEffort;
+  const effortOptions: { value: string; label: string }[] = efforts.map((effort) => ({
+    value: effort,
+    label: t(EFFORT_LABELS[effort]),
+  }));
+  if (visibleEffort === undefined || !efforts.includes(visibleEffort))
+    effortOptions.unshift({
+      value: visibleEffort ?? "",
+      label: visibleEffort ? t(EFFORT_LABELS[visibleEffort]) : t("mobile.agent.runtime.unavailable"),
+    });
   const enabled = available && !saving && options.length > 0;
   const showsModel = foreignProvider === undefined && (!hostDefault || provider !== undefined);
   const spentLimit = useSpentLimitText(serverId, showsModel ? provider : undefined, accountId, model);
@@ -147,10 +161,7 @@ export function AgentRuntimeFields({
   const chooseModel = (next: AgentModelOption) => {
     onChange({
       model: next.id,
-      reasoningEffort:
-        reasoningEffort && next.supportedReasoningEfforts.includes(reasoningEffort)
-          ? reasoningEffort
-          : next.defaultReasoningEffort,
+      reasoningEffort: modelReasoningEffort(next, selectedEffort),
     });
   };
   return (
@@ -194,7 +205,11 @@ export function AgentRuntimeFields({
                 }
                 const next = models.data?.find((option) => option.provider === value && option.listing !== "kept");
                 if (next)
-                  onChange({ provider: next.provider, model: next.id, reasoningEffort: next.defaultReasoningEffort });
+                  onChange({
+                    provider: next.provider,
+                    model: next.id,
+                    reasoningEffort: modelReasoningEffort(next, selectedEffort),
+                  });
               }}
             />
           }
@@ -238,30 +253,17 @@ export function AgentRuntimeFields({
             <Typography.Paragraph>{t("mobile.agent.runtime.model")}</Typography.Paragraph>
           </SettingsRow>
         ) : null}
-        {showsModel ? (
+        {showsModel && (selected === undefined || efforts.length > 0) ? (
           <SettingsRow
             trailing={
               <SettingsPicker<string>
-                value={reasoningEffort ?? ""}
-                options={[
-                  ...(!reasoningEffort || !selected?.supportedReasoningEfforts.includes(reasoningEffort)
-                    ? [
-                        {
-                          value: reasoningEffort ?? "",
-                          label: reasoningEffort ?? t("mobile.agent.runtime.unavailable"),
-                        },
-                      ]
-                    : []),
-                  ...(selected?.supportedReasoningEfforts.map((effort) => ({
-                    value: effort,
-                    label: t(EFFORT_LABELS[effort]),
-                  })) ?? []),
-                ]}
-                enabled={enabled && Boolean(selected?.supportedReasoningEfforts.length)}
+                value={visibleEffort ?? ""}
+                options={effortOptions}
+                enabled={enabled && selected !== undefined}
                 dark={theme === "dark"}
                 label={t("mobile.agent.runtime.reasoning")}
                 onChange={(effort) => {
-                  const next = selected?.supportedReasoningEfforts.find((option) => option === effort);
+                  const next = efforts.find((option) => option === effort);
                   if (next) onChange({ reasoningEffort: next });
                 }}
               />

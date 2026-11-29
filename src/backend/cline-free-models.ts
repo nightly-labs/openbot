@@ -89,10 +89,10 @@ function tierModel(entry: RecommendedModel, tier: string, provider: string): Acp
     id: entry.id,
     name: name.toLowerCase().endsWith(`(${tier.toLowerCase()})`) ? name : `${name} (${tier})`,
     description: entry.description?.trim() ?? "",
-    defaultReasoningEffort: "medium",
-    supportedReasoningEfforts: ["medium"],
+    defaultReasoningEffort: undefined,
+    supportedReasoningEfforts: [],
     reasoningEffortConfigurable: false,
-    reasoningEffortWireValues: new Map([["medium", "medium"]]),
+    reasoningEffortWireValues: new Map(),
     usesModelReasoningEffort: null,
     unlisted: { config: { provider } },
   };
