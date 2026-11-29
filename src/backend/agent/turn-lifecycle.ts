@@ -783,14 +783,16 @@ export class TurnLifecycle {
     return waitsForUser(answer) ? "only" : "allowed";
   }
 
-  #userRequestOfReplies(agentId: string, deliveries: readonly DeliveryContext[]): DeliveryContext | null {
+  #userRequestOfReplies(agentId: string, deliveries: readonly DeliveryContext[]): DeliveryContext[] | null {
     const origins = deliveries.map(({ delivery }) =>
       delivery.sender.kind === "agent" && delivery.sender.agentId !== agentId
         ? this.#mailbox.userRequestOfReply(agentId, delivery.messageId)
-        : null,
+        : [],
     );
-    const first = origins[0] ?? null;
-    return first !== null && origins.every((origin) => origin?.delivery.id === first.delivery.id) ? first : null;
+    const first = origins[0]?.[0]?.delivery.id;
+    return first !== undefined && origins.every((origin) => origin[0]?.delivery.id === first)
+      ? (origins[0] ?? null)
+      : null;
   }
 
   #mayContinue(
@@ -823,17 +825,20 @@ export class TurnLifecycle {
     continuations: number,
     earlierGaps: readonly string[],
     awaitsTeammate: boolean,
-    origin: DeliveryContext | null,
+    origin: readonly DeliveryContext[] | null,
   ): Effect.Effect<string | null> {
     const check = this.#hooks.checkFinish;
     if (!check) return Effect.succeed(null);
     const redact = (text: string) => redactText(this.#hooks.redactMcp(text));
     const texts = (contexts: readonly DeliveryContext[]) =>
       contexts.map(({ delivery }) => redact(delivery.text)).filter((text) => text.trim().length > 0);
-    const request = texts(origin ? [origin] : deliveries);
+    const originRequest = origin ? texts(origin) : [];
+    const linked = originRequest.length > 0;
+    const request = linked ? originRequest : texts(deliveries);
     if (request.length === 0) return Effect.succeed(null);
-    const replies = origin ? texts(deliveries) : [];
-    const deliveryIds = new Set(deliveries.map(({ delivery }) => delivery.id));
+    const replies = linked ? texts(deliveries) : [];
+    const requestStart = linked && origin ? origin.slice(0, 1) : deliveries;
+    const deliveryIds = new Set(requestStart.map(({ delivery }) => delivery.id));
     const requestIndex = snapshot.messages.findIndex(
       (message) => message.delivery !== undefined && deliveryIds.has(message.delivery.id),
     );
@@ -2695,7 +2700,7 @@ export class TurnLifecycle {
               answer: latestAssistant?.text,
               finishCheck,
               nextStep: !awaitsEarlierRequest,
-              origin: origin?.delivery.id,
+              origin: origin?.[0]?.delivery.id,
             });
       const gap =
         proposed?.kind === "check" && latestAssistant

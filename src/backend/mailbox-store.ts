@@ -2607,7 +2607,7 @@ export class MailboxStore {
     return reply !== undefined && isAnswer(reply) && this.#answeredRequestOf(agentId, reply) !== undefined;
   }
 
-  userRequestOfReply(agentId: string, messageId: string): DeliveryContext | null {
+  userRequestOfReply(agentId: string, messageId: string): DeliveryContext[] {
     const sourceTurnIds = this.#sourceTurnIds();
     const seen = new Set<string>();
     let reply = this.#messageById(messageId);
@@ -2615,7 +2615,7 @@ export class MailboxStore {
       seen.add(reply.id);
       const request = this.#answeredRequestOf(agentId, reply);
       const turnId = request ? sourceTurnIds.get(request.id) : undefined;
-      if (!turnId) return null;
+      if (!turnId) return [];
       const started = this.#deliveriesFor(agentId).filter(
         (delivery) =>
           delivery.turnId === turnId ||
@@ -2623,15 +2623,25 @@ export class MailboxStore {
           delivery.resumeAfterUsageLimit?.previousTurnIds.includes(turnId) === true,
       );
       const fromUser = started.find((delivery) => this.#messageById(delivery.messageId)?.sender.kind === "user");
-      if (fromUser) {
-        const context = this.#context(fromUser);
-        return context.channelId === undefined ? context : null;
-      }
+      if (fromUser) return this.#userDeliveriesFrom(agentId, fromUser);
       reply = started
         .map((delivery) => this.#messageById(delivery.messageId))
         .find((message) => message !== undefined && isAnswer(message) && this.#answeredRequestOf(agentId, message));
     }
-    return null;
+    return [];
+  }
+
+  #userDeliveriesFrom(agentId: string, origin: StoredDelivery): DeliveryContext[] {
+    const taskId = this.#messageById(origin.messageId)?.taskId ?? null;
+    const deliveries = this.#deliveriesFor(agentId);
+    const contexts = deliveries
+      .slice(deliveries.indexOf(origin))
+      .filter((delivery) => {
+        const message = this.#messageById(delivery.messageId);
+        return message?.sender.kind === "user" && (message.taskId ?? null) === taskId;
+      })
+      .map((delivery) => this.#context(delivery));
+    return contexts.every((context) => context.channelId === undefined) ? contexts : [];
   }
 
   followsUpOwnAnswer(delivery: QueueDelivery): boolean {

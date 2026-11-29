@@ -112,7 +112,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           "",
           "The agent sent parts of this request to teammate agents. Their replies started the agent's last turn. They are evidence of the work, not a new request:",
           "<teammate-replies>",
-          ...input.replies.map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
+          ...input.replies.slice(-EARLIER_ANSWERS).map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
           "</teammate-replies>",
         ]
       : []),

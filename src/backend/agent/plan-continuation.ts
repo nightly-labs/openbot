@@ -27,6 +27,8 @@ const LIMIT_REACHED = { kind: "limitReached" } as const;
 
 const FINISH_CHECK_LIMIT = 3;
 
+const ORIGIN_COUNTS_KEPT = 200;
+
 const NEXT_STEP_LIMIT = 2;
 const NEXT_STEP_ANSWER_MAX = 400;
 const CONTINUE_VERB = "(?:continue|keep going|go on|carry on|move on)";
@@ -199,7 +201,7 @@ function openSteps(plan: ConversationPlan, earlierSteps: ReadonlySet<string>): C
 export class PlanContinuation {
   readonly #limit: number;
   readonly #chains = new Map<string, Chain>();
-  readonly #originCounts = new Map<string, { origin: string; count: number }>();
+  readonly #originCounts = new Map<string, number>();
 
   constructor(options: PlanContinuationOptions) {
     this.#limit = options.limit;
@@ -319,13 +321,17 @@ export class PlanContinuation {
   }
 
   #originCount(key: string, origin: string | undefined): number {
-    const kept = this.#originCounts.get(key);
-    return origin !== undefined && kept?.origin === origin ? kept.count : 0;
+    return origin === undefined ? 0 : (this.#originCounts.get(`${key}\u0000${origin}`) ?? 0);
   }
 
   #keep(key: string, chain: Chain): void {
     this.#chains.set(key, chain);
-    if (chain.origin !== undefined) this.#originCounts.set(key, { origin: chain.origin, count: chain.count });
+    if (chain.origin === undefined) return;
+    const originKey = `${key}\u0000${chain.origin}`;
+    this.#originCounts.delete(originKey);
+    this.#originCounts.set(originKey, chain.count);
+    const oldest = this.#originCounts.keys().next().value;
+    if (this.#originCounts.size > ORIGIN_COUNTS_KEPT && oldest !== undefined) this.#originCounts.delete(oldest);
   }
 
   afterFinishCheck(

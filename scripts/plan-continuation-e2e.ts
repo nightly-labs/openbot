@@ -1013,6 +1013,7 @@ try {
     const request = /<request>\n([\s\S]*?)\n<\/request>/.exec(check.text)?.[1] ?? "";
     const replies = /<teammate-replies>\n([\s\S]*?)\n<\/teammate-replies>/.exec(check.text)?.[1] ?? "";
     assert.ok(request.startsWith("Move all 60 routines to Mover."), "The check judges the user's request.");
+    assert.ok(request.includes("Status 3?"), "The check also sees the user's later messages.");
     assert.ok(replies.startsWith("Routine 1 of 60 moved."), "The teammate's answer is evidence.");
     const leadThread = turnsSince(mark).find((turn) => turn.text.includes("Move all 60 routines"))?.threadId;
     assert.equal(
