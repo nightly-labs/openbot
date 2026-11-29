@@ -3,6 +3,7 @@ import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs
 import { join, resolve } from "node:path";
 import type { AgentSummary } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { sourceText } from "@openbot/i18n/source";
 import {
   agentWriteAreas,
   checkAgentFolders,
@@ -167,7 +168,11 @@ async function runCodex() {
     (error: unknown) => ({ refusal: error instanceof Error ? error.message : String(error), writableRoots: [] }),
   );
   if (process.platform === "darwin") {
-    expectations.push({ name: "codex refuses a planted link", expected: true, actual: planted.refusal !== null });
+    expectations.push({
+      name: "codex refuses a planted link",
+      expected: true,
+      actual: planted.refusal === sourceText("error.agent.codexSandboxLinkRefused"),
+    });
   } else {
     observations.push(
       await write("codex shell with planted folder", planted.writableRoots, "workspace"),

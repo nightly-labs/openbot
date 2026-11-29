@@ -159,7 +159,7 @@ export const providerWorkspace = Effect.fn("providerWorkspace")(function* (
 ) {
   const given = workspaceWritableRoots(agent, sharedRoot);
   const roots = codexNeedsLinkFreeRoots(agent, provider) ? yield* linkFreePaths(given, writeAreas) : given;
-  return { cwd: roots[0] ?? agent.workspacePath, runtimeWorkspaceRoots: roots };
+  return { cwd: roots[0] ?? agent.workspacePath, sharedRoot: roots[1] ?? sharedRoot, runtimeWorkspaceRoots: roots };
 });
 
 const MAX_LINKS = 40;

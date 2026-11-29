@@ -1085,9 +1085,12 @@ export class DrainScheduler {
             this.#store.sharedRoot,
             writeAreas,
           ).pipe(toDeliveryStartFailed);
-          const workspace = yield* providerWorkspace(agent, client.provider, this.#store.sharedRoot, writeAreas).pipe(
-            toDeliveryStartFailed,
-          );
+          const { cwd, runtimeWorkspaceRoots } = yield* providerWorkspace(
+            agent,
+            client.provider,
+            this.#store.sharedRoot,
+            writeAreas,
+          ).pipe(toDeliveryStartFailed);
           return yield* this.#threads
             .requestWithArchivedThreadRecovery(
               agent,
@@ -1111,7 +1114,8 @@ export class DrainScheduler {
                 wakeAfterCommands: inOwnChat(providerThreadId),
                 ...this.#threads.writeAreasParam(agent, client),
                 input: inputForThread(providerThreadId),
-                ...workspace,
+                cwd,
+                runtimeWorkspaceRoots,
                 approvalPolicy: this.#threads.approvalPolicy(agent),
                 approvalsReviewer: "user",
                 sandboxPolicy,
