@@ -27,4 +27,5 @@ export const messages = {
   "error.messaging.whatsappSenderNotFound": "جهة الاتصال أو المجموعة هذه لم تعد في القائمة.",
   "error.messaging.whatsappRequestEnded": "انتهى هذا الطلب. اطلب من الشخص أن يكتب مرة أخرى للحصول على رمز جديد.",
   "error.messaging.memoryLimit": "يمكن أن تحتوي مساحة العمل المتصلة على {limit} ذكريات كحد أقصى. احذف واحدة أولًا.",
+  "error.messaging.wechatNotConnected": "هذا البوت في WeChat غير متصل.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -649,4 +649,5 @@ export const messages = {
   "marketplace.error.uninstallPartial": "{name}의 일부를 제거하지 못했어요. {failures}",
   "marketplace.error.actionFailed": "마켓플레이스 작업을 완료할 수 없어요. 다시 시도해 주세요.",
   "marketplace.thisAgent": "이 에이전트",
+  "marketplace.app.wechatTagline": "WeChat QR 로그인을 통한 직접 채팅",
 } as const satisfies PartialTranslation<typeof source>;

@@ -89,6 +89,7 @@ const CONNECTOR_SETUP = {
   discord: "channel",
   telegram: "channel",
   whatsapp: "channel",
+  wechat: "channel",
   onepassword: "vault",
   bitwarden: "vault",
   protonpass: "vault",

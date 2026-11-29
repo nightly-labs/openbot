@@ -32,4 +32,5 @@ export const messages = {
     "이 요청은 끝났어요. 새 코드를 받으려면 상대에게 다시 메시지를 보내 달라고 하세요.",
   "error.messaging.memoryLimit":
     "연결된 워크스페이스는 메모리를 최대 {limit}개까지 가질 수 있어요. 먼저 하나를 삭제해 주세요.",
+  "error.messaging.wechatNotConnected": "이 WeChat 봇이 연결되어 있지 않습니다.",
 } as const satisfies PartialTranslation<typeof source>;

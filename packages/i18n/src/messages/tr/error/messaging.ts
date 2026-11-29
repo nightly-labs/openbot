@@ -29,4 +29,5 @@ export const messages = {
   "error.messaging.whatsappSenderNotFound": "Bu kişi veya grup artık listede değil.",
   "error.messaging.whatsappRequestEnded": "Bu istek sona erdi. Yeni bir kod için kişiden tekrar yazmasını isteyin.",
   "error.messaging.memoryLimit": "Bağlı bir çalışma alanı en fazla {limit} belleğe sahip olabilir. Önce birini silin.",
+  "error.messaging.wechatNotConnected": "Bu WeChat botu bağlı değil.",
 } as const satisfies PartialTranslation<typeof source>;

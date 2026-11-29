@@ -25,4 +25,5 @@ export const messages = {
   "error.messaging.whatsappSenderNotFound": "此联系人或群组已不在列表中。",
   "error.messaging.whatsappRequestEnded": "该请求已结束。请让对方重新发消息以获取新代码。",
   "error.messaging.memoryLimit": "一个已连接的工作区最多可有 {limit} 条记忆，请先删除一条。",
+  "error.messaging.wechatNotConnected": "此微信机器人未连接。",
 } as const satisfies PartialTranslation<typeof source>;

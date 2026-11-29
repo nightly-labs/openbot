@@ -31,4 +31,5 @@ export const messages = {
   "error.messaging.whatsappRequestEnded":
     "Esta solicitação terminou. Peça para a pessoa escrever de novo para receber um novo código.",
   "error.messaging.memoryLimit": "Um espaço de trabalho conectado pode ter até {limit} memórias. Exclua uma primeiro.",
+  "error.messaging.wechatNotConnected": "Este bot do WeChat não está conectado.",
 } as const satisfies PartialTranslation<typeof source>;

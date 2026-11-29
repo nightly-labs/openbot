@@ -706,4 +706,5 @@ export const messages = {
   "marketplace.error.uninstallPartial": "{name} の一部を削除できませんでした。{failures}",
   "marketplace.error.actionFailed": "マーケットプレイスの操作を完了できませんでした。もう一度お試しください。",
   "marketplace.thisAgent": "このエージェント",
+  "marketplace.app.wechatTagline": "WeChat の QR ログインによるダイレクトチャット",
 } as const satisfies PartialTranslation<typeof source>;

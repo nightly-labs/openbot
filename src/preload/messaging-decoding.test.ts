@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  decodeWeChatLinkStateReply,
   decodeWhatsAppGroupsReply,
   decodeWhatsAppLinkStateReply,
   decodeWhatsAppOverviewReply,
@@ -81,5 +82,34 @@ describe("WhatsApp replies from main", () => {
     {},
   ])("rejects a malformed group list %#", (value) => {
     expect(() => decodeWhatsAppGroupsReply(value)).toThrow();
+  });
+});
+
+describe("WeChat replies from main", () => {
+  const wechatLinkState = {
+    status: "waiting",
+    qr: "https://liteapp.weixin.qq.com/q/example?qrcode=abc&bot_type=3",
+    workspaceId: null,
+    error: null,
+  };
+
+  it("accepts a valid link state", () => {
+    expect(decodeWeChatLinkStateReply(wechatLinkState)).toEqual(wechatLinkState);
+    expect(decodeWeChatLinkStateReply({ ...wechatLinkState, status: "scanned" })).toMatchObject({
+      status: "scanned",
+    });
+    expect(
+      decodeWeChatLinkStateReply({ status: "linked", qr: null, workspaceId: "bot123@im.bot", error: null }),
+    ).toMatchObject({ status: "linked", workspaceId: "bot123@im.bot" });
+  });
+
+  it.each([
+    { ...wechatLinkState, status: "done" },
+    { ...wechatLinkState, qr: "x".repeat(1_025) },
+    { ...wechatLinkState, error: "lost" },
+    { ...wechatLinkState, workspaceId: 123 },
+    null,
+  ])("rejects a malformed link state %#", (value) => {
+    expect(() => decodeWeChatLinkStateReply(value)).toThrow();
   });
 });

@@ -9,6 +9,7 @@ import {
   ProtonPassTile,
   SlackTile,
   TelegramTile,
+  WeChatTile,
   WhatsAppTile,
 } from "../settings/brand-marks";
 import type { ConnectorId } from "./connectors";
@@ -44,6 +45,12 @@ export const CONNECTOR_LISTINGS: Readonly<Record<ConnectorId, ConnectorListing>>
     tagline: "marketplace.app.whatsappTagline",
     category: "productivity",
     Mark: () => <WhatsAppTile />,
+  },
+  wechat: {
+    title: "connector.wechat.title",
+    tagline: "marketplace.app.wechatTagline",
+    category: "productivity",
+    Mark: () => <WeChatTile />,
   },
   github: {
     title: "connector.github.title",

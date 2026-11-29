@@ -703,4 +703,5 @@ export const messages = {
   "marketplace.error.uninstallPartial": "Een deel van {name} kon niet worden verwijderd. {failures}",
   "marketplace.error.actionFailed": "Kan de marktplaatsactie niet voltooien. Probeer het opnieuw.",
   "marketplace.thisAgent": "deze agent",
+  "marketplace.app.wechatTagline": "Directe chats via WeChat QR-aanmelding",
 } as const satisfies PartialTranslation<typeof source>;

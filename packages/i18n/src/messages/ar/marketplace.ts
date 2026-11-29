@@ -743,4 +743,5 @@ export const messages = {
   "marketplace.error.uninstallPartial": "تعذّرت إزالة بعض أجزاء {name}. {failures}",
   "marketplace.error.actionFailed": "تعذّر إكمال إجراء المتجر. أعد المحاولة.",
   "marketplace.thisAgent": "هذا الوكيل",
+  "marketplace.app.wechatTagline": "محادثات مباشرة عبر مسح رمز QR في WeChat",
 } as const satisfies PartialTranslation<typeof source>;

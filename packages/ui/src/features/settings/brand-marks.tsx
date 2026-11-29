@@ -50,6 +50,17 @@ export function WhatsAppMark(props: { class?: string | undefined }) {
   );
 }
 
+const WECHAT_MARK_PATH =
+  "M9.6 6.2c-3.2 0-5.8 2.2-5.8 5 0 1.6.9 3 2.2 3.9l-.6 1.8 2-.9c.7.2 1.4.3 2.2.3.3 0 .6 0 .9-.1-.2-.5-.3-1.1-.3-1.7 0-2.6 2.3-4.7 5.2-4.7.2 0 .5 0 .7.1-.6-2.2-3.3-3.7-6.5-3.7zm-2 3.9a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6zm4 0a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6zm3.9.5c-2.6 0-4.7 1.8-4.7 4s2.1 4 4.7 4c.6 0 1.2-.1 1.7-.3l1.6.8-.5-1.5c1.1-.7 1.8-1.8 1.8-3 0-2.2-2.1-4-4.6-4zm-1.6 3.2a.65.65 0 1 1 0-1.3.65.65 0 0 1 0 1.3zm3.2 0a.65.65 0 1 1 0-1.3.65.65 0 0 1 0 1.3z";
+
+export function WeChatMark(props: { class?: string | undefined }) {
+  return (
+    <svg class={props.class} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d={WECHAT_MARK_PATH} />
+    </svg>
+  );
+}
+
 const X_MARK_PATH =
   "m21.62 21.5-7.47-10.9 6.97-8.1H18.7l-5.62 6.54L8.6 2.5H2.48L9.68 13l-7.3 8.5H4.8l5.96-6.93 4.76 6.93zM7.8 4.03l10.93 15.94H16.3L5.38 4.03z";
 
@@ -119,6 +130,14 @@ export function WhatsAppTile() {
   return (
     <BrandTile background="#25D366">
       <path d={WHATSAPP_MARK_PATH} fill="#FFFFFF" />
+    </BrandTile>
+  );
+}
+
+export function WeChatTile() {
+  return (
+    <BrandTile background="#07C160">
+      <path d={WECHAT_MARK_PATH} fill="#FFFFFF" />
     </BrandTile>
   );
 }

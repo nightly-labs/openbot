@@ -37,6 +37,12 @@ import {
   telegramOrchestrator,
 } from "../settings/TelegramIntegrationPanel";
 import {
+  WeChatIntegrationPanel,
+  type WeChatIntegrationPanelProps,
+  wechatIntegrationState,
+  wechatOrchestrator,
+} from "../settings/WeChatIntegrationPanel";
+import {
   WhatsAppIntegrationPanel,
   type WhatsAppIntegrationPanelProps,
   whatsappIntegrationState,
@@ -50,7 +56,8 @@ export type ConnectorDetail =
   | { id: "protonpass"; props: ProtonPassConnectorPanelProps }
   | { id: "slack" | "discord"; props: SlackIntegrationPanelProps }
   | { id: "telegram"; props: TelegramIntegrationPanelProps }
-  | { id: "whatsapp"; props: WhatsAppIntegrationPanelProps };
+  | { id: "whatsapp"; props: WhatsAppIntegrationPanelProps }
+  | { id: "wechat"; props: WeChatIntegrationPanelProps };
 
 export interface ConnectorSummary {
   status: IntegrationStatus;
@@ -203,6 +210,26 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
         agents: orchestrator ? [orchestrator] : [],
       };
     }
+    case "wechat": {
+      if (messagingStateUnknown(detail.props)) return unknownSummary(t);
+      const { connections, agents } = detail.props;
+      const state = wechatIntegrationState(connections, agents);
+      const orchestrator = wechatOrchestrator(connections, agents);
+      const count = connections.length;
+      return {
+        status: state.status,
+        statusLabel: t(state.label),
+        summary:
+          state.attention > 0
+            ? t("connector.wechat.attentionTitle", { count: state.attention })
+            : count === 0
+              ? t("connector.wechat.description")
+              : orchestrator
+                ? t("connector.wechat.summaryConnected", { count })
+                : t("connector.wechat.summaryNoAgent", { count }),
+        agents: orchestrator ? [orchestrator] : [],
+      };
+    }
   }
 }
 
@@ -231,6 +258,8 @@ export function connectorDescription(detail: ConnectorDetail, t: TextValue["t"])
       return t("connector.telegram.description");
     case "whatsapp":
       return t("connector.whatsapp.description");
+    case "wechat":
+      return t("connector.wechat.description");
   }
 }
 
@@ -242,6 +271,7 @@ export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & Integr
   const workspace = () => (props.detail.id === "slack" || props.detail.id === "discord" ? props.detail : undefined);
   const telegram = () => (props.detail.id === "telegram" ? props.detail : undefined);
   const whatsapp = () => (props.detail.id === "whatsapp" ? props.detail : undefined);
+  const wechat = () => (props.detail.id === "wechat" ? props.detail : undefined);
   return (
     <Switch>
       <Match when={github()}>
@@ -308,6 +338,16 @@ export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & Integr
       <Match when={whatsapp()}>
         {(detail) => (
           <WhatsAppIntegrationPanel
+            {...detail().props}
+            tagline={props.tagline}
+            intro={props.intro}
+            details={props.details}
+          />
+        )}
+      </Match>
+      <Match when={wechat()}>
+        {(detail) => (
+          <WeChatIntegrationPanel
             {...detail().props}
             tagline={props.tagline}
             intro={props.intro}
