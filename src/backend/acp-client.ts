@@ -490,6 +490,7 @@ export interface AcpProviderOptions {
   confine?(target: SpawnTarget): SpawnTarget;
   causeLine?: AcpConnectionOptions["causeLine"];
   privateTemp?: AcpConnectionOptions["privateTemp"];
+  launchProcess?: AcpConnectionOptions["launchProcess"];
   signInMessage: string;
   servesModel?: ((modelId: string) => boolean) | undefined;
   mcpServers?: McpServerSource | undefined;
@@ -669,6 +670,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       confine: this.options.confine,
       causeLine: this.options.causeLine,
       privateTemp: this.options.privateTemp,
+      launchProcess: this.options.launchProcess,
       label: () => this.#label,
       redact: (text) => this.#redact(text),
       peek: this.options.flavor.replyEvent ? (message) => this.#peekMessage(message) : undefined,

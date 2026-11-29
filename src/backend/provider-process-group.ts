@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import type { RunningProcess } from "./process-launch";
 
 export const PROVIDER_PROCESS_GROUP = process.platform !== "win32";
 
@@ -13,9 +14,9 @@ function signalProcessGroup(leader: number, signal: NodeJS.Signals): boolean {
   }
 }
 
-const processGroupLeaders = new WeakSet<ChildProcess>();
+const processGroupLeaders = new WeakSet<RunningProcess>();
 
-export function isProcessGroupLeader(child: ChildProcess): boolean {
+export function isProcessGroupLeader(child: RunningProcess): boolean {
   return processGroupLeaders.has(child);
 }
 
