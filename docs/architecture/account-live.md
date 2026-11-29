@@ -113,3 +113,44 @@ reconnect is different, the client reloads all topics.
   Production and `env.test` require the secret, so this occurs only in local development.
 - The E2E test does not cover the dispatch from the scheduled Worker handler.
 - While the mode is `off`, a web client logs a failed WebSocket in the browser console at each retry.
+
+## Session tickets
+
+A client can get a Signal session ticket over the live socket, so that a reconnect does not need a
+separate `POST /v2/remote/sessions/<id>/ticket` request. The Worker setting `ACCOUNT_LIVE_TICKETS`
+turns it on (`on`). When it is not `on`, the object sends no `features` and ignores ticket requests,
+and clients keep the HTTP route.
+
+Wire, in `packages/contracts/src/account-live.ts`:
+
+- The `state` message has `features: ["tickets"]` when tickets are on. Released clients ignore the
+  field.
+- The client sends `{"type":"ticket-request","id","sessionId","clientPublicKey"}`. The `id` has at
+  most 64 characters; it only matches the reply to the request.
+- The object answers `{"type":"ticket","id","ticket","expiresAt","signalUrl"}` or
+  `{"type":"ticket-error","id","status","code"}`. The codes are the codes of the HTTP route:
+  `sign_in_required` (401), `session_inactive` (403), `rate_limited` (429),
+  `service_unavailable` (503), and each `RemoteControlPlaneError`.
+- A request that does not decode gets no reply. The ticket messages are not in the
+  `AccountLiveMessage` union, so released clients ignore them.
+
+Security:
+
+- The route authenticates the upgrade and sets the header `x-openbot-live-account`. It always
+  replaces a value from the client. For a session token the value is the token hash and whether the
+  socket came from the browser cookie; for an access token it is the auth session ID, the user ID and
+  the token expiry. The object keeps the value in
+  the socket attachment, not in storage.
+- Each request runs `findSignedInSession` and `issueSignedInSessionTicket`, as the HTTP routes do.
+  A browser cookie socket gets tickets only for remote sessions of the same sign-in, as
+  `/api/browser/v2/remote/sessions/<id>/ticket` does. A bearer socket gets tickets for each remote
+  session of its user, as `/v2/remote/sessions/<id>/ticket` does.
+  D1 checks the sign-in each time, so a revoked sign-in gets 401 on its next request.
+- A socket opened with an access token gets 401 `sign_in_required` after the token expires. The
+  client then opens a new socket with a new token.
+- One object handles at most 8 ticket requests at the same time; more get 429.
+
+Cost: a ticket request is a WebSocket message, billed at 1/20 of a request, and writes no object
+row (E2E write-budget check). It does not reduce D1 reads: the session check still reads D1, as the
+HTTP route does. A D1 cut needs the object to keep the session state and get revocations as events.
+That is a separate decision.
