@@ -27,15 +27,42 @@ interface MarketplacePluginServerBase {
   auth?: McpAuth | null;
 }
 
-export function isPluginAppConfig(config: McpServerConfig, app: MarketplacePluginApp): boolean {
+export interface PluginAppMatch {
+  accounts: boolean;
+}
+
+export function pluginServerTakesAccounts(server: MarketplacePluginServer): boolean {
+  return (
+    server.transport === "http" &&
+    server.auth?.[0]?.kind === "link" &&
+    !(server.auth ?? []).some((flow) => mcpFlowFields(flow).some((field) => field.url))
+  );
+}
+
+function headersFromKeyFlows(config: McpServerConfig, server: MarketplacePluginServer): boolean {
+  const declared = new Set(
+    (server.auth ?? []).flatMap((flow) =>
+      mcpFlowFields(flow).flatMap((field) => (field.header ? [field.header.toLowerCase()] : [])),
+    ),
+  );
+  return config.headers.every((header) => declared.has(header.key.trim().toLowerCase()));
+}
+
+export function isPluginAppConfig(config: McpServerConfig, app: MarketplacePluginApp, match: PluginAppMatch): boolean {
   const server = app.server;
   if (config.transport !== server.transport) return false;
   if (server.transport === "http") {
-    if (mcpAccountFragment(config.url) === null && config.name !== server.name) return false;
     const url = withoutMcpAccountFragment(config.url);
-    if (url === server.url) return true;
+    if (config.name !== server.name)
+      return (
+        match.accounts &&
+        pluginServerTakesAccounts(server) &&
+        mcpAccountFragment(config.url) !== null &&
+        url === server.url &&
+        headersFromKeyFlows(config, server)
+      );
     const userLink = (server.auth ?? []).some((flow) => mcpFlowFields(flow).some((field) => field.url));
-    if (userLink && isListingUrl(url, server.url)) return true;
+    if (url === server.url || (userLink && isListingUrl(url, server.url))) return headersFromKeyFlows(config, server);
     return (server.earlierUrls ?? []).some((earlier) => isListingUrl(url, earlier));
   }
   if (config.name !== server.name) return false;

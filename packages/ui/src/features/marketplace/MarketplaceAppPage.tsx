@@ -56,7 +56,7 @@ import {
   pluginAppSetup,
   pluginNeedsMac,
 } from "./marketplace-model";
-import { type MarketplaceScope, serverAddress } from "./marketplace-view";
+import { customAppId, findMarketplaceApp, type MarketplaceScope, serverAddress } from "./marketplace-view";
 import { PluginIcon } from "./PluginIcon";
 
 type PluginApp = Extract<MarketplaceApp, { kind: "plugin" }>;
@@ -754,11 +754,20 @@ function CustomServerPage(props: { scope: MarketplaceScope; app: CustomApp }) {
 export function MarketplaceServerPage(props: { scope: MarketplaceScope; id: string | null }) {
   const nav = () => props.scope.nav;
   const close = (saved: McpServerConfig | null) => {
-    if (saved && props.id === null)
-      nav().set((draft) => {
-        draft.stack = [...draft.stack.slice(0, -1), { kind: "app", id: `custom:${saved.id}` }];
-      });
-    else nav().back();
+    if (!saved) {
+      nav().back();
+      return;
+    }
+    const savedId = customAppId(saved.id);
+    const id = findMarketplaceApp(props.scope.model.apps(), savedId)?.id ?? savedId;
+    nav().set((draft) => {
+      const opener = draft.stack.slice(0, -1);
+      if (props.id === null) {
+        draft.stack = [...opener, { kind: "app", id }];
+        return;
+      }
+      draft.stack = opener.map((view) => (view.kind === "app" && view.id === savedId ? { kind: "app", id } : view));
+    });
   };
   return (
     <div class="marketplace-view marketplace-server-page">
@@ -770,10 +779,7 @@ export function MarketplaceServerPage(props: { scope: MarketplaceScope; id: stri
 export function MarketplaceAppPage(props: { scope: MarketplaceScope; id: string; setup?: boolean }) {
   const { t } = useText();
   const model = () => props.scope.model;
-  const app = () =>
-    model()
-      .apps()
-      .find((entry) => entry.id === props.id);
+  const app = () => findMarketplaceApp(model().apps(), props.id);
   const connector = () => {
     const current = app();
     if (current?.kind !== "connector") return undefined;

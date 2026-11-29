@@ -38,7 +38,7 @@ import {
   sameSignInAddress,
   withOwnMcpAccount,
 } from "@openbot/contracts/mcp-accounts";
-import { type McpConnectFlow, mcpFlowFields, savedKeyFlow } from "@openbot/contracts/mcp-connect-flows";
+import { type McpConnectFlow, savedKeyFlow } from "@openbot/contracts/mcp-connect-flows";
 import { createPluginShareUrl } from "@openbot/contracts/plugin-links";
 import { TOAST_DURATION, toast } from "@openbot/ui";
 import type { BrowserViewRuntime } from "@openbot/ui/features/browser/BrowserLiveView";
@@ -63,7 +63,7 @@ import type {
   SkillRead,
 } from "@openbot/ui/features/marketplace/marketplace-model";
 import { pluginNeedsMac, X_APP_ID } from "@openbot/ui/features/marketplace/marketplace-model";
-import { serverAddress } from "@openbot/ui/features/marketplace/marketplace-view";
+import { customAppId, serverAddress } from "@openbot/ui/features/marketplace/marketplace-view";
 import type { McpConnectSubject } from "@openbot/ui/features/settings/McpConnectShell";
 import {
   currentPluginAppConfig,
@@ -71,6 +71,7 @@ import {
   type MarketplacePluginApp,
   type MarketplacePluginDetail,
   type MarketplacePluginPrompt,
+  pluginServerTakesAccounts,
 } from "@openbot/ui/features/settings/marketplace-plugins";
 import type { PluginUninstallPlan } from "@openbot/ui/features/settings/PluginUninstallDialog";
 import { currentText, useText } from "@openbot/ui/text";
@@ -796,8 +797,9 @@ export function createMarketplaceController(
   }
 
   const [servers, setServers] = createSignal<readonly McpServerConfig[]>([]);
+  const pluginMatch = () => ({ accounts: props.pluginAccounts === true });
   const heldApps = (app: MarketplacePluginApp) => {
-    const rows = servers().filter((held) => isPluginAppConfig(held, app));
+    const rows = servers().filter((held) => isPluginAppConfig(held, app, pluginMatch()));
     return [
       ...rows.filter((row) => mcpAccountFragment(row.url) === null),
       ...rows.filter((row) => mcpAccountFragment(row.url) !== null),
@@ -807,15 +809,8 @@ export function createMarketplaceController(
   const otherRowNamed = (app: MarketplacePluginApp): McpServerConfig | undefined =>
     heldApp(app) ? undefined : servers().find((row) => row.name === app.server.name);
   const [signIns, setSignIns] = createSignal<Readonly<Record<string, McpSignInState>>>({});
-  const accountsOffered = (app: MarketplacePluginApp) => {
-    const flow = app.server.auth?.[0];
-    return (
-      props.pluginAccounts === true &&
-      app.server.transport === "http" &&
-      flow?.kind === "link" &&
-      !mcpFlowFields(flow).some((field) => field.url)
-    );
-  };
+  const accountsOffered = (app: MarketplacePluginApp) =>
+    props.pluginAccounts === true && pluginServerTakesAccounts(app.server);
   const accountName = (app: MarketplacePluginApp, row: McpServerConfig) =>
     row.name === app.server.name ? app.name : row.name;
   function appConnection(app: MarketplacePluginApp): MarketplaceAppConnection {
@@ -913,11 +908,14 @@ export function createMarketplaceController(
         }),
       ),
       ...servers()
-        .filter((server) => !plugins.some((plugin) => plugin.apps.some((app) => isPluginAppConfig(server, app))))
+        .filter(
+          (server) =>
+            !plugins.some((plugin) => plugin.apps.some((app) => isPluginAppConfig(server, app, pluginMatch()))),
+        )
         .map(
           (server): MarketplaceApp => ({
             kind: "custom",
-            id: `custom:${server.id}`,
+            id: customAppId(server.id),
             name: server.name,
             tagline: serverAddress(server),
             status: server.enabled ? "connected" : "idle",

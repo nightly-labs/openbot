@@ -15,6 +15,7 @@ import { CATEGORY_LABELS, createMarketplaceListing } from "./marketplace-listing
 import type { MarketplaceModel } from "./marketplace-model";
 import { createMovingNavigation } from "./marketplace-motion";
 import {
+  findMarketplaceApp,
   MARKETPLACE_TAB_LABEL,
   type MarketplaceNavigation,
   type MarketplaceScope,
@@ -42,7 +43,7 @@ function viewTitle(scope: MarketplaceScope, view: MarketplaceView, fallback: str
     case "appGroup":
       return t(CATEGORY_LABELS[view.category]);
     case "app":
-      return scope.model.apps().find((app) => app.id === view.id)?.name ?? fallback;
+      return findMarketplaceApp(scope.model.apps(), view.id)?.name ?? fallback;
     case "skillGroup":
       return view.group === "yours" ? t("marketplace.skills.yours") : t(CATEGORY_LABELS[view.group]);
     case "server":

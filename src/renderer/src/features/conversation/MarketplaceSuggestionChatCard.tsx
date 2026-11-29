@@ -11,6 +11,7 @@ import { isPluginAppConfig } from "@openbot/ui/features/settings/marketplace-plu
 import { useText } from "@openbot/ui/text";
 import { createMemo } from "solid-js";
 import type { ConnectorRegistry } from "../connectors/connector-registry";
+import { serverSupportsCapability } from "../servers/server-capabilities";
 import { marketplacePlugins } from "../settings/marketplace-plugin-source";
 import { localizedPlugin } from "../settings/marketplace-plugin-text";
 import { useConversationViewScope } from "./conversation-scope";
@@ -21,6 +22,7 @@ export interface MarketplaceSuggestionChatCardProps {
   appId: string;
   connectors?: ConnectorRegistry | undefined;
   mcpServers?: readonly McpServerConfig[] | undefined;
+  mcpAccounts: boolean;
   onOpenMarketplaceApp?: ((request: { appId: string; connect: boolean }) => void) | undefined;
 }
 
@@ -47,7 +49,9 @@ export function MarketplaceSuggestionChatCard(props: MarketplaceSuggestionChatCa
   };
   const pluginState = (): MarketplaceSuggestionState => {
     const apps = plugin()?.apps ?? [];
-    const held = apps.map((app) => (props.mcpServers ?? []).some((config) => isPluginAppConfig(config, app)));
+    const held = apps.map((app) =>
+      (props.mcpServers ?? []).some((config) => isPluginAppConfig(config, app, { accounts: props.mcpAccounts })),
+    );
     if (held.length > 0 && held.every(Boolean)) return "connected";
     return held.some(Boolean) ? "attention" : "available";
   };
@@ -101,6 +105,7 @@ export function useThreadMarketplaceSuggestionCard() {
         appId={marker.appId}
         connectors={props.connectors}
         mcpServers={mcpServers()}
+        mcpAccounts={serverSupportsCapability(props.server, "mcp-accounts-v1")}
         onOpenMarketplaceApp={props.onOpenMarketplaceApp}
       />
     );
