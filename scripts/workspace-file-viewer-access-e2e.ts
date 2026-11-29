@@ -146,7 +146,10 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const outsideFolder = join(root, "outside");
 const outsideFile = join(outsideFolder, "report.txt");
+const addedFolder = join(root, "project");
 mkdirSync(outsideFolder, { recursive: true });
+mkdirSync(join(addedFolder, "plans"), { recursive: true });
+writeFileSync(join(addedFolder, "plans", "launch.md"), "# launch plan\n");
 writeFileSync(outsideFile, OUTSIDE_TEXT);
 
 const database = new OpenBotDatabase(userData);
@@ -203,7 +206,9 @@ try {
   const created = await runCauseEffect(
     agents.createAgentProfile({ name: "Scout", description: "Scout", avatarSeed: "scout", avatarHue: null }),
   );
-  await runCauseEffect(agentStore.updateAgent({ agentId: created.id, access: "workspace" }));
+  await runCauseEffect(
+    agentStore.updateAgent({ agentId: created.id, access: "workspace", additionalFolders: [addedFolder] }),
+  );
   assert.equal(agents.listAgents().find((agent) => agent.id === created.id)?.access, "workspace");
   const fullAccess = await runCauseEffect(
     agents.createAgentProfile({ name: "Atlas", description: "Atlas", avatarSeed: "atlas", avatarHue: null }),
@@ -247,6 +252,21 @@ try {
     "this computer: a link to a folder outside the agent's folders lists the folder",
     folder.ok && folder.value.entries.some((entry) => entry.name === "report.txt"),
     folder,
+  );
+
+  const addedFile = await outcome(() =>
+    runCauseEffect(agents.resolveLocalWorkspaceFile(created.id, "plans/launch.md")),
+  );
+  check(
+    "this computer: a relative link to a file in an added folder still opens that file",
+    addedFile.ok && addedFile.value.path.endsWith(join("project", "plans", "launch.md")),
+    addedFile,
+  );
+  const addedDirectory = await outcome(() => runCauseEffect(agents.listLocalWorkspaceDirectory(created.id, "plans")));
+  check(
+    "this computer: a relative link to a folder in an added folder still lists that folder",
+    addedDirectory.ok && addedDirectory.value.entries.some((entry) => entry.name === "launch.md"),
+    addedDirectory,
   );
 
   const query = (extra: Record<string, string> = {}) =>

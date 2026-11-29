@@ -5353,7 +5353,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       options.exactPath
         ? { ...localWorkspaceAccess(agent), exactPath: true }
         : {
-            ...USER_VIEW_ACCESS,
+            ...userViewAccess(agent),
             fileHistory: this.#turn.fileHistory.paths(agent.id, agent.threadId),
             workFolders: this.#turn.fileHistory.folders(agent.id, agent.threadId),
           },
@@ -5383,7 +5383,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     inputPath: string,
   ) {
     const agent = yield* lifecycleStep("find workspace agent", () => this.#agentForFile(agentId));
-    return yield* listWorkspaceDirectory(agent, inputPath, USER_VIEW_ACCESS).pipe(
+    return yield* listWorkspaceDirectory(agent, inputPath, userViewAccess(agent)).pipe(
       Effect.mapError(
         (failure) => new AgentLifecycleFailed({ operation: "list local workspace directory", cause: failure.cause }),
       ),
@@ -8058,8 +8058,10 @@ function failureMessages(error: unknown): string[] {
   return messages;
 }
 
-const USER_VIEW_ACCESS = { allowOutside: true } as const;
-
 function localWorkspaceAccess(agent: AgentSummary): { allowOutside: boolean; allowedRoots: readonly string[] } {
   return { allowOutside: !workspaceAccessEnforced(agent), allowedRoots: effectiveAgentFolders(agent) };
+}
+
+function userViewAccess(agent: AgentSummary): { allowOutside: boolean; allowedRoots: readonly string[] } {
+  return { ...localWorkspaceAccess(agent), allowOutside: true };
 }
