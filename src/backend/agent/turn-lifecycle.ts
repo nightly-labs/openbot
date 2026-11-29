@@ -90,6 +90,7 @@ import {
   GEMINI_INVALID_CREDENTIALS,
   isBalanceDiagnostic,
   isCodexAccountSettingsFailure,
+  isGeminiLicenseRefusal,
   isImageCountDiagnostic,
   isPlanLimitDiagnostic,
   isUsageLimitDiagnostic,
@@ -1251,7 +1252,16 @@ export class TurnLifecycle {
     const spent = failover.quiet === true && resetDelayMs === null && isBalanceDiagnostic(failover.message);
     const { causeCode, provider } = failover.context;
     const notOffered = causeCode === "model_not_found" && provider === "claude";
-    this.#usageLimits.failed(agentId, model, resetDelayMs, spent, causeCode === "authentication", notOffered);
+    const unlicensed = isGeminiLicenseRefusal(provider, failover.message);
+    this.#usageLimits.failed(
+      agentId,
+      model,
+      resetDelayMs,
+      spent,
+      causeCode === "authentication",
+      notOffered,
+      unlicensed,
+    );
   }
 
   #noteEvent(params: unknown): { threadId: string | null; agentId: string | undefined } {

@@ -4,7 +4,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, type AgentEvent, MODEL_SWITCH_ITEM_TYPES } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
@@ -394,7 +395,6 @@ try {
     ["unavailable model before work", "gemini-gone-b", "GONE-NOW"],
     ["410 Gone model before work", "gemini-gone-c", "GONE-NOW"],
     ["retired model before work", "gemini-gone-d", "GONE-NOW"],
-    ["license refusal before work", "gemini-license", "LICENSE-NOW"],
   ] as const) {
     const moved = await runCase(name, model, true, text);
     assert.deepEqual(
@@ -407,6 +407,55 @@ try {
     );
     moved.passed = true;
   }
+
+  const license = await runCase("license refusal before work", "gemini-license", true, "LICENSE-NOW");
+  assert.deepEqual(
+    license.prompts.map((prompt) => [prompt.model, prompt.continuation]),
+    [
+      ["gemini-license", false],
+      [BACKUP, false],
+    ],
+    "license refusal before work: the message runs again on the backup.",
+  );
+  const unlicensed = store.list().find((candidate) => candidate.name === license.name);
+  assert.ok(unlicensed, "license refusal before work: the agent exists");
+  assert.equal(
+    unlicensed.usageLimitReturn ?? null,
+    null,
+    "license refusal before work: the agent does not go back by itself to a model that Google does not license.",
+  );
+  const modelName = (model: string) =>
+    agents.listModels().find((option) => option.provider === "antigravity" && option.id === model)?.name ?? model;
+  const licenseNotes = (await runCauseEffect(agents.readConversation(unlicensed.id))).messages
+    .filter((message) => message.itemType === MODEL_SWITCH_ITEM_TYPES["provider-error"])
+    .map((message) => message.text);
+  assert.deepEqual(
+    licenseNotes,
+    [
+      sourceText("status.agent.modelSwitchedForNoLicense", {
+        previous: modelName("gemini-license"),
+        model: modelName(BACKUP),
+      }),
+    ],
+    "license refusal before work: the note names the refused model, the backup, and what to do.",
+  );
+  await runCauseEffect(agents.updateAgent({ agentId: unlicensed.id, model: "gemini-license" }));
+  const beforeRetry = prompts().length;
+  const retry = await runCauseEffect(agents.sendMessage({ agentId: unlicensed.id, text: "LICENSE-NOW" }));
+  const retryId = retry.deliveries[0]?.id;
+  assert.ok(retryId, "license refusal, chosen again: the message has a delivery");
+  await waitFor("license refusal, chosen again: the message to end", () => {
+    const value = mailbox.getDelivery(retryId)?.delivery.status;
+    return value === "completed" || value === "failed" ? value : null;
+  });
+  assert.deepEqual(
+    prompts()
+      .slice(beforeRetry)
+      .map((prompt) => prompt.model),
+    ["gemini-license", BACKUP],
+    "license refusal, chosen again: the agent tries the chosen model once, then moves to the backup.",
+  );
+  license.passed = true;
 
   for (const [name, model, automatic, text, continuation] of [
     ["spent credits balance before work", "gemini-credits-a", true, "CREDITS-NOW", false],

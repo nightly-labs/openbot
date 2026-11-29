@@ -8,6 +8,7 @@ import { type AcpFlavor, shownFailureDetail } from "./acp-flavor";
 import {
   GEMINI_INVALID_ARGUMENT,
   GEMINI_INVALID_CREDENTIALS,
+  GEMINI_LICENSE_REFUSED,
   GEMINI_UNREADABLE_HISTORY,
   GOOGLE_RESET_FIELDS,
 } from "./agent/provider-diagnostics";
@@ -75,7 +76,7 @@ const GEMINI_NETWORK_FAILURE =
 
 const GEMINI_REQUEST_FAILURES = [
   ["error.provider.antigravityLocationUnsupported", /\bUser location is not supported\b/iu],
-  ["error.provider.antigravityLicenseRefused", /\b(?:do(?:es)? not|don't) have a valid license\b/iu],
+  ["error.provider.antigravityLicenseRefused", GEMINI_LICENSE_REFUSED],
   [
     "error.provider.antigravityModelAtCapacity",
     /\bMODEL_CAPACITY_EX(?:HAUSTED|CEEDED)\b|\b[Nn]o capacity available for model\b/u,
