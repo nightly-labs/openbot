@@ -3152,6 +3152,30 @@ export class ChannelService {
     return { channel, assignment, tasks, task };
   });
 
+  readonly #lateTurnRefusal = Effect.fn("ChannelService.lateTurnRefusal")(function* (
+    this: ChannelService,
+    channelId: string,
+    agentId: string,
+    turnId: string,
+    tool: string,
+  ) {
+    const assignments = yield* channelSync(() => this.store.assignments(channelId));
+    if (assignments.some((item) => item.agentId === agentId && item.turnId === turnId && activeAssignment(item)))
+      return null;
+    const { assignment, task } = yield* this.#resultTask(channelId, agentId, turnId);
+    const posted = (yield* channelSync(() => this.store.message(channelId, channelResultId(assignment)))) !== null;
+    logger.warn("A channel tool was refused in a turn after the task completed.", { channelId, agentId, tool });
+    const complete = "Your channel task is complete, so this turn can only post its result.";
+    return {
+      accepted: false,
+      reason: posted
+        ? `${complete} Your result is in the shared chat. End your turn now with no more text. Do not mention this refusal.`
+        : task.parentTaskId === null
+          ? `${complete} Post your new findings once with channel_result, and in it ask the person to send a new request for the next step, such as a review. Then end your turn. Do not mention this refusal.`
+          : `${complete} Post your new findings once with channel_result: the task that asked for them reads them and decides the next step. Then end your turn. Do not mention this refusal.`,
+    };
+  });
+
   #requester(channelId: string, task: ChannelTask, tasks: readonly ChannelTask[]) {
     return isReplyTask(task)
       ? null
@@ -3210,6 +3234,10 @@ export class ChannelService {
     tool: string,
     args: unknown,
   ): Effect.fn.Return<unknown, ChannelOperationError> {
+    if (tool !== "channel_result" && this.#providerTurns.has(turnId)) {
+      const refusal = yield* this.#lateTurnRefusal(channelId, agentId, turnId, tool);
+      if (refusal) return refusal;
+    }
     const { channel, assignment, tasks, task } =
       tool === "channel_result"
         ? yield* this.#resultTask(channelId, agentId, turnId)
@@ -3317,8 +3345,37 @@ export class ChannelService {
       message.message.author = "assistant";
       message.message.turnId = turnId;
       if (isReplyTask(task)) message.message.replyToMessageId = task.requestMessageId;
-      yield* channelSync(() => this.store.update(channel, { messages: [message] }, operationId));
+      const parent = assignment.state === "completed" ? lateResultParent(tasks, task) : undefined;
+      const parentAssignment =
+        parent?.state === "running"
+          ? (yield* channelSync(() => this.store.assignments(channelId))).find(
+              (item) => item.taskId === parent.id && item.state === "running",
+            )
+          : undefined;
+      yield* channelSync(() =>
+        this.store.update(
+          channel,
+          {
+            messages: [message],
+            ...(parent?.state === "completed"
+              ? { tasks: [{ ...parent, state: "queued", revision: parent.revision + 1 }] }
+              : {}),
+            ...(parentAssignment
+              ? {
+                  assignments: [
+                    {
+                      ...parentAssignment,
+                      awaitedTaskIds: parentAssignment.awaitedTaskIds.filter((id) => id !== task.id),
+                    },
+                  ],
+                }
+              : {}),
+          },
+          operationId,
+        ),
+      );
       this.publish(channelId);
+      if (parent?.state === "completed") yield* this.wake(channelId);
       return { accepted: true, instruction: "The result is in the shared chat. End your turn now with no more text." };
     }
     if (tool === "channel_reply") {
@@ -4058,6 +4115,15 @@ function releasedParent(tasks: readonly ChannelTask[], task: ChannelTask, state:
   )
     return [];
   return [{ ...parent, state: "queued", revision: parent.revision + 1 }];
+}
+
+function lateResultParent(tasks: readonly ChannelTask[], task: ChannelTask): ChannelTask | undefined {
+  const parentOf = (item: ChannelTask) =>
+    item.parentTaskId ? tasks.find((other) => other.id === item.parentTaskId) : undefined;
+  const parent = parentOf(task);
+  for (let above = parent; above; above = parentOf(above))
+    if (above.state === "paused" || above.state === "failed" || above.state === "cancelled") return undefined;
+  return parent;
 }
 
 function terminal(task: ChannelTask): boolean {
