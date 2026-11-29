@@ -1839,7 +1839,7 @@ export class RemoteControlPlane {
           .run(),
       );
       yield* this.#hostChanged(hostId);
-      yield* this.#activeMembersChanged(hostId);
+      yield* this.#hostPictureChanged(hostId);
       return host.logo_key;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1870,7 +1870,7 @@ export class RemoteControlPlane {
           .bind(appearance?.shape ?? null, appearance?.color ?? null, dependencies.now(), hostId)
           .run(),
       );
-      yield* this.#activeMembersChanged(hostId);
+      yield* this.#hostPictureChanged(hostId);
       return appearance;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -4407,6 +4407,15 @@ export class RemoteControlPlane {
       "SELECT user_id FROM remote_memberships WHERE host_id = ? AND status = 'active'",
       hostId,
     );
+  });
+
+  readonly #hostPictureChanged = Effect.fn("RemoteControlPlane.hostPictureChanged")(function* (
+    this: RemoteControlPlane,
+    hostId: string,
+  ): Effect.fn.Return<void, never, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    if (!dependencies.accountLive) return;
+    yield* this.#activeMembersChanged(hostId).pipe(Effect.ignore);
   });
 
   readonly #serversChanged = Effect.fn("RemoteControlPlane.serversChanged")(function* (

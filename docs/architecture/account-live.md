@@ -80,6 +80,10 @@ reconnect is different, the client reloads all topics.
 - Each upgrade is one Durable Object request and one D1 session read.
 - Each change is one Durable Object request for each user it targets, and one message for each
   socket.
+- A logo or appearance change of a server adds one `account-servers-changed` outbox event for each
+  active member, so that their server lists show the new picture. This occurs only when the mode is
+  `on`. Each event also goes to the Signal webhooks. When the outbox write fails, the change is
+  still saved, and the hourly check shows it.
 - The pings reach the object as WebSocket messages. Cloudflare bills incoming WebSocket messages at
   20 messages for one request. Not confirmed: whether an automatic response counts as an incoming
   message. At 1 ping each 45 s, that is at most 96 billed requests a day for each socket.
