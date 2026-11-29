@@ -760,7 +760,14 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       const removal = this.#removals.get(provider);
       return removal ? Fiber.await(removal) : Effect.void;
     }).pipe(
-      Effect.andThen(Effect.suspend(() => resolveCli({ bundledExecutable: this.executablePath(provider) }))),
+      Effect.andThen(
+        Effect.suspend(() =>
+          resolveCli({
+            bundledExecutable: this.executablePath(provider),
+            launchProcess: this.#launchProcess ?? undefined,
+          }),
+        ),
+      ),
       Effect.as(false),
       Effect.catch(() =>
         this.download(provider).pipe(
