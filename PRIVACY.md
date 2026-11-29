@@ -392,6 +392,7 @@ The local host also records how the agents are used:
   responsiveness, with the number of minutes that had a delay of 1 second or more, and for the
   longest delay whether it came in the first minutes after the start or a wake from sleep, in the
   first hour or later, and whether an agent turn ran; agent database statement times and counts;
+  the times and counts of database commits on the main process;
   counts of processes that stopped unexpectedly, by reason and by process type (such as GPU,
   database, voice or network); the number of tasks over 200 ms in the app windows, and how long the
   windows waited before they handled a key press or a click (the windows count these and send no
