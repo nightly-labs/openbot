@@ -13,7 +13,7 @@ const browserTimers: ReconnectTimers = (run, delayMs) => {
   return () => clearTimeout(timer);
 };
 
-export function reconnectDelayMs(tries: number, random: () => number = Math.random): number {
+function reconnectDelayMs(tries: number, random: () => number = Math.random): number {
   const fast = REMOTE_RETRY_DELAYS_MS[tries];
   if (fast !== undefined) return fast;
   const cooldowns = tries - REMOTE_RETRY_DELAYS_MS.length;
