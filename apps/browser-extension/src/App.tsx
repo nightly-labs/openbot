@@ -262,26 +262,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
     try {
       const granted = await connection.connect(target);
       if (current !== attempt) return "stale";
-      capabilities = granted;
-      setCanShare(granted.includes(CLIENT_BROWSER_CAPABILITY));
-      browserLink = createClientBrowserLink({
-        request: connection.request,
-        capabilities: granted,
-        onPresence: setPresence,
-      });
-      const next = createWorkspace(connection.request, granted, connection.download, connection.transcribe, {
-        role: target.role,
-        send: connection.sendSync,
-      });
-      setWorkspace(() => next);
-      setView((draft) => {
-        draft.status = "ready";
-      });
-      await next.load();
-      if (current !== attempt) return "stale";
-      void chrome.runtime.sendMessage({ kind: OUTBOX_FLUSH_MESSAGE }).catch(() => undefined);
-      await openChatFromX();
-      return "open";
+      return await showWorkspace(connection, target, granted, current);
     } catch (error) {
       if (current !== attempt) return "stale";
       setView((draft) => {
@@ -295,6 +276,35 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
     }
   }
 
+  async function showWorkspace(
+    current: HostConnection,
+    target: RemoteTeamHost,
+    granted: readonly string[],
+    started: number,
+  ): Promise<"open" | "stale"> {
+    capabilities = granted;
+    setCanShare(granted.includes(CLIENT_BROWSER_CAPABILITY));
+    browserLink = createClientBrowserLink({
+      request: current.request,
+      capabilities: granted,
+      onPresence: setPresence,
+    });
+    const next = createWorkspace(current.request, granted, current.download, current.transcribe, {
+      role: target.role,
+      send: current.sendSync,
+    });
+    setWorkspace(() => next);
+    setView((draft) => {
+      draft.status = "ready";
+      draft.message = null;
+    });
+    await next.load();
+    if (started !== attempt) return "stale";
+    void chrome.runtime.sendMessage({ kind: OUTBOX_FLUSH_MESSAGE }).catch(() => undefined);
+    await openChatFromX();
+    return "open";
+  }
+
   const reconnects = createReconnectLoop({
     async connectAgain(hostId, connected) {
       const target = view.hosts.find((entry) => entry.hostId === hostId);
@@ -304,7 +314,11 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       if (current !== attempt) return;
       connected();
       const opened = workspace();
-      if (!opened || granted.length !== capabilities.length || granted.some((entry) => !capabilities.includes(entry))) {
+      if (!opened) {
+        await showWorkspace(connection, target, granted, current);
+        return;
+      }
+      if (granted.length !== capabilities.length || granted.some((entry) => !capabilities.includes(entry))) {
         await open(hostId, openedAs);
         return;
       }
