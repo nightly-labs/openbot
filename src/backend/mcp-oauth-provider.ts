@@ -278,8 +278,8 @@ export class McpOAuth implements McpOAuthAuthority {
 
   #needsScope(key: string, stored: McpOAuthRecord | null | undefined): boolean {
     if (stored?.neededScope !== undefined) return true;
-    if (!stored?.tokens || stored.app) return false;
-    return missingScope(this.#catalogScope(key), stored.tokens.scope ?? "") !== undefined;
+    if (!stored?.tokens || stored.app || stored.tokens.scope?.trim()) return false;
+    return this.#catalogScope(key) !== undefined;
   }
 
   #catalogScope(key: string): string | undefined {
@@ -1548,12 +1548,6 @@ function withAppScope(authorizationUrl: URL, app: McpOAuthApp | undefined): URL 
   if (app.scope.split(/\s+/).includes("offline_access") && !url.searchParams.has("prompt"))
     url.searchParams.set("prompt", "consent");
   return url;
-}
-
-function missingScope(wanted: string | undefined, held: string): string | undefined {
-  const heldScopes = new Set(held.split(/\s+/).filter(Boolean));
-  const missing = wanted?.split(/\s+/).filter((scope) => scope && !heldScopes.has(scope)) ?? [];
-  return missing.length > 0 ? missing.join(" ") : undefined;
 }
 
 function scopeUnion(...scopes: ReadonlyArray<string | null | undefined>): string {
