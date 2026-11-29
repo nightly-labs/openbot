@@ -26,7 +26,7 @@ import type { TeamApiAgents } from "./team-api/dependencies";
 import type { markerExclusionsForCapabilities } from "./team-api/request-helpers";
 
 const EVENT_DELAY_MS = 1_000;
-const SAME_MODE_INTERVAL_MS = 5_000;
+const CHANGE_INTERVAL_MS = 30_000;
 const STALE_AFTER_MS = 15 * 60 * 1000;
 const KEEPALIVE_MS = 10 * 60 * 1000;
 const RETRY_MS = 15_000;
@@ -228,8 +228,9 @@ export class LiveActivityPushService {
     const repeats = !sent && registration.value.away && registration.connected;
     const urgent =
       alert !== null || (item !== null && !repeats && item !== sent?.item) || finished || (!props && !sent);
-    if (!urgent && sent && sent.mode === mode && now - sent.at < SAME_MODE_INTERVAL_MS) {
-      this.#schedule(registration, sent.at + SAME_MODE_INTERVAL_MS - now);
+    const sameItem = sent !== null && props !== null && item === sent.item;
+    if (!urgent && sameItem && now - sent.at < CHANGE_INTERVAL_MS) {
+      this.#schedule(registration, sent.at + CHANGE_INTERVAL_MS - now);
       return;
     }
     const timestamp = Math.max(registration.timestamp + 1, Math.ceil(now / 1000));
