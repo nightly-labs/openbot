@@ -133,6 +133,20 @@ const ROW_VALUES: Record<string, { readonly count: number; readonly values: (row
   },
   workflow_nodes: { count: 2, values: () => ({ workflow_id: "workflow_id-0" }) },
   crm_sources: { count: 1, values: () => ({}) },
+  projection_queue_state: {
+    count: 2,
+    values: (row) =>
+      row === 0
+        ? {
+            agent_id: "__mailbox__",
+            paused: 0,
+            metadata_json: JSON.stringify({
+              idempotency: { "key-0": "message_id-0", "key-orphan": "message-missing" },
+              extra: "kept",
+            }),
+          }
+        : {},
+  },
 };
 
 export function seedEveryTable(db: DatabaseSync): void {
@@ -530,6 +544,33 @@ const ROW_CHANGES: Record<number, RowChange> = {
           last_event_sequence: task.last_event_sequence ?? null,
         })),
     });
+  },
+  72: (tables) => {
+    const queueState = tables.get("projection_queue_state");
+    if (!queueState) return;
+    const mailboxRow = queueState.rows.find((row) => row.agent_id === "__mailbox__");
+    if (!mailboxRow || !isString(mailboxRow.metadata_json)) return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(mailboxRow.metadata_json);
+    } catch {
+      return;
+    }
+    if (!isDynamicRecord(parsed) || !isDynamicRecord(parsed.idempotency)) return;
+    const idempotencyRows: Record<string, SQLOutputValue>[] = [];
+    for (const [key, messageId] of Object.entries(parsed.idempotency)) {
+      if (!isString(messageId)) continue;
+      idempotencyRows.push({
+        idempotency_key: key,
+        message_id: messageId,
+      });
+    }
+    tables.set("projection_mailbox_idempotency", {
+      columns: ["idempotency_key", "message_id"],
+      rows: idempotencyRows,
+    });
+    const { idempotency: _removed, ...rest } = parsed;
+    mailboxRow.metadata_json = JSON.stringify(rest);
   },
 };
 

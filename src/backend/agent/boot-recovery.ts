@@ -38,6 +38,8 @@ type UnresolvedDelivery = DeliveryContext["delivery"];
 const logger = createOpenBotLogger("provider-history");
 const eventLogger = createOpenBotLogger("thread-event-compaction");
 const THREAD_EVENT_COMPACTION_INTERVAL = Duration.hours(6);
+const SEARCH_BACKFILL_BATCH_SIZE = 100;
+const SEARCH_BACKFILL_MIN_PAUSE_MS = 25;
 
 export interface BootRecoveryHooks {
   executionThreads?(): Array<{ id: string; threadId: string; channelId?: string }>;
@@ -599,6 +601,37 @@ export class BootRecovery {
         }),
       ),
     );
+    yield* Effect.sync(() => {
+      try {
+        const pruned = this.#store.database.pruneRetention();
+        if (pruned.threadActivitiesRemoved > 0 || pruned.syncTombstonesRemoved > 0) {
+          eventLogger.info("Pruned old database retention records.", toLogValue(pruned));
+        }
+      } catch (error) {
+        eventLogger.warn("Could not prune old database retention records.", {
+          name: error instanceof Error ? error.name : typeof error,
+        });
+      }
+    });
+    let totalIndexed = 0;
+    for (;;) {
+      const batchStarted = performance.now();
+      const indexed = yield* Effect.sync(() => {
+        try {
+          return this.#store.database.backfillMessageSearchBatch(SEARCH_BACKFILL_BATCH_SIZE);
+        } catch (error) {
+          eventLogger.warn("Could not backfill message search index.", {
+            name: error instanceof Error ? error.name : typeof error,
+          });
+          return 0;
+        }
+      });
+      totalIndexed += indexed;
+      if (indexed < SEARCH_BACKFILL_BATCH_SIZE) break;
+      const pauseMs = Math.max(SEARCH_BACKFILL_MIN_PAUSE_MS, Math.ceil(performance.now() - batchStarted));
+      yield* Effect.sleep(Duration.millis(pauseMs));
+    }
+    if (totalIndexed > 0) eventLogger.info("Backfilled message search index.", { totalIndexed });
   });
 
   #refreshBackfilledConversation(agentId: string, threadId: string): void {
