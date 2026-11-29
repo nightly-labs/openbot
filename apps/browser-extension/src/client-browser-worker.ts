@@ -31,7 +31,7 @@ import {
   SITES_KEY,
   sanitizePresenceUrl,
 } from "./client-browser-messages";
-import { readSession, SESSION_KEY } from "./extension-storage";
+import { readSession, readSharingEnabled, SESSION_KEY } from "./extension-storage";
 
 const ASK_WAIT_MS = 100_000;
 const DEADLINE_MARGIN_MS = 10_000;
@@ -66,7 +66,6 @@ interface Options {
   panelOpen: () => boolean;
   ensureOffscreen: () => Promise<void>;
   closeOffscreenIfIdle?: () => Promise<void>;
-  hasPendingOutbox?: () => Promise<boolean>;
 }
 
 export interface ClientBrowserWorker {
@@ -77,19 +76,13 @@ function fromExtensionPage(sender: chrome.runtime.MessageSender): boolean {
   return Boolean(sender.url?.startsWith(chrome.runtime.getURL("")));
 }
 
-async function readSharingState(): Promise<{ enabled: boolean; groupId: number | null }> {
-  const value = (await chrome.storage.local.get(SHARING_KEY))[SHARING_KEY];
-  return { enabled: decodeSharingEnabled(value), groupId: decodeSharingGroupId(value) };
+async function readSharingGroupId(): Promise<number | null> {
+  return decodeSharingGroupId((await chrome.storage.local.get(SHARING_KEY))[SHARING_KEY]);
 }
 
-async function writeSharingState(patch: { enabled?: boolean; groupId?: number | null }): Promise<void> {
-  const current = await readSharingState();
-  await chrome.storage.local.set({
-    [SHARING_KEY]: {
-      enabled: patch.enabled ?? current.enabled,
-      groupId: patch.groupId !== undefined ? patch.groupId : current.groupId,
-    },
-  });
+async function writeSharingGroupId(groupId: number | null): Promise<void> {
+  const enabled = await readSharingEnabled();
+  await chrome.storage.local.set({ [SHARING_KEY]: { enabled, groupId } });
 }
 
 async function findGroup(saved: number | null): Promise<number | null> {
@@ -101,9 +94,9 @@ async function findGroup(saved: number | null): Promise<number | null> {
 }
 
 async function sharedGroupId(): Promise<number | null> {
-  const { groupId: saved } = await readSharingState();
+  const saved = await readSharingGroupId();
   const groupId = await findGroup(saved);
-  if (groupId !== saved) await writeSharingState({ groupId });
+  if (groupId !== saved) await writeSharingGroupId(groupId);
   return groupId;
 }
 
@@ -119,7 +112,7 @@ function presenceTab(tab: chrome.tabs.Tab): ClientTab | null {
   };
 }
 
-export function buildBrowserPresence(
+function buildBrowserPresence(
   enabled: boolean,
   tabs: readonly chrome.tabs.Tab[],
   currentTabId?: number,
@@ -137,8 +130,7 @@ export function buildBrowserPresence(
 }
 
 async function presence(): Promise<ClientBrowserPresence> {
-  const { enabled } = await readSharingState();
-  if (!enabled) return { sharing: false, tabs: [] };
+  if (!(await readSharingEnabled())) return { sharing: false, tabs: [] };
   const [current] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   return buildBrowserPresence(true, await chrome.tabs.query({}), current?.id);
 }
@@ -151,7 +143,7 @@ async function addToGroup(tabId: number): Promise<number | null> {
     ? await chrome.tabs.group({ tabIds: [tabId], groupId: inWindow.id })
     : await chrome.tabs.group({ tabIds: [tabId], createProperties: { windowId: tab.windowId } });
   await chrome.tabGroups.update(next, { title: OPENBOT_GROUP_TITLE, color: GROUP_COLOR });
-  await writeSharingState({ groupId: next });
+  await writeSharingGroupId(next);
   return next;
 }
 
@@ -187,9 +179,9 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
 
   async function hold(): Promise<void> {
     if (options.panelOpen()) return;
-    const [{ enabled }, session] = await Promise.all([readSharingState(), readSession()]);
+    const [enabled, session] = await Promise.all([readSharingEnabled(), readSession()]);
     if (!enabled || !session) {
-      if (!(await options.hasPendingOutbox?.())) await options.closeOffscreenIfIdle?.();
+      await options.closeOffscreenIfIdle?.();
       return;
     }
     await options.ensureOffscreen();
@@ -200,8 +192,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
     clearTimeout(changeTimer);
     changeTimer = setTimeout(() => {
       void (async () => {
-        const { enabled } = await readSharingState();
-        if (!enabled) return;
+        if (!(await readSharingEnabled())) return;
         await chrome.runtime.sendMessage({ kind: BROWSER_CHANGED_MESSAGE }).catch(() => undefined);
         await hold();
       })();
@@ -327,7 +318,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
       error: error.slice(0, CLIENT_BROWSER_LIMITS.error),
     });
     try {
-      if (!(await readSharingState()).enabled) {
+      if (!(await readSharingEnabled())) {
         return fail("not-shared", "Tab sharing is turned off in the OpenBot extension settings.");
       }
       const result = await runCommand(event.command, {

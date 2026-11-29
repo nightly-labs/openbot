@@ -68,7 +68,7 @@ const MAXIMUM_TIMER_DELAY_MILLISECONDS = 2_147_483_647;
 const CONNECT_RETRY_START_MILLISECONDS = 500;
 const CONNECT_RETRY_LIMIT_MILLISECONDS = 30_000;
 
-export function connectRetryDelayMs(failures: number, random: () => number = Math.random): number {
+function connectRetryDelayMs(failures: number, random: () => number = Math.random): number {
   const base = Math.min(
     CONNECT_RETRY_LIMIT_MILLISECONDS,
     CONNECT_RETRY_START_MILLISECONDS * 2 ** Math.max(0, failures - 1),

@@ -6,8 +6,8 @@ import {
 import type { UpdateStatus } from "@openbot/contracts/ipc";
 import { Effect, Exit, Result, Schema, Scope } from "effect";
 
-export const REQUIRED_UPDATE_INITIAL_DELAY_MS = 15_000;
-export const REQUIRED_UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const REQUIRED_UPDATE_INITIAL_DELAY_MS = 15_000;
+const REQUIRED_UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 10_000;
 
 class RequiredUpdateCheckError extends Schema.TaggedError<RequiredUpdateCheckError>()("RequiredUpdateCheckError", {

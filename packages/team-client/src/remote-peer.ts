@@ -91,21 +91,13 @@ const SIGNAL_ERROR_TEXT = new Map<string, string>([
 const SIGNAL_RATE_LIMIT_MS = 60_000;
 const SIGNAL_RATE_LIMIT_MAX_MS = 5 * 60_000;
 
-export function signalRateLimitDelayMs(
-  previousDelayMs: number,
-  retryAfterMs?: number,
-  random: () => number = Math.random,
-): number {
-  const base =
-    retryAfterMs !== undefined && Number.isFinite(retryAfterMs) && retryAfterMs > 0
-      ? Math.min(SIGNAL_RATE_LIMIT_MAX_MS, Math.round(retryAfterMs))
-      : SIGNAL_RATE_LIMIT_MS;
-  const upper = Math.min(SIGNAL_RATE_LIMIT_MAX_MS, Math.max(base * 2, previousDelayMs * 3));
+function signalRateLimitDelayMs(previousDelayMs: number, random: () => number = Math.random): number {
+  const upper = Math.min(SIGNAL_RATE_LIMIT_MAX_MS, Math.max(SIGNAL_RATE_LIMIT_MS * 2, previousDelayMs * 3));
   const sample = Math.min(1, Math.max(0, random()));
-  return Math.round(base + sample * Math.max(0, upper - base));
+  return Math.round(SIGNAL_RATE_LIMIT_MS + sample * Math.max(0, upper - SIGNAL_RATE_LIMIT_MS));
 }
 
-export function jitterAroundMs(baseMs: number, ratio = 0.3, random: () => number = Math.random): number {
+function jitterAroundMs(baseMs: number, ratio = 0.3, random: () => number = Math.random): number {
   if (baseMs <= 0) return 0;
   const sample = Math.min(1, Math.max(0, random()));
   return Math.round(baseMs * (1 - ratio + sample * ratio * 2));
@@ -547,8 +539,8 @@ export function createRemoteTeamPeer(
   let signalRateLimitDelay = 0;
   let generation = 0;
 
-  function applySignalRateLimit(retryAfterMs?: number): number {
-    const delayMs = signalRateLimitDelayMs(signalRateLimitDelay, retryAfterMs, random);
+  function applySignalRateLimit(): number {
+    const delayMs = signalRateLimitDelayMs(signalRateLimitDelay, random);
     signalRateLimitDelay = delayMs;
     signalRetryAt = Math.max(signalRetryAt, Date.now() + delayMs);
     return Math.max(0, signalRetryAt - Date.now());
@@ -1332,7 +1324,7 @@ export function createRemoteTeamPeer(
         const reference = referenceFrom("signal", message.code);
         yield* notify(diagnosticCall(state, "signal-error", message.code));
         if (message.code === "rate_limited") {
-          const delayMs = applySignalRateLimit(message.retryAfterMs);
+          const delayMs = applySignalRateLimit();
           state.socket?.close();
           if (!state.authenticated) {
             yield* notify(

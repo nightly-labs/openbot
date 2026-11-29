@@ -14,7 +14,7 @@ export interface ReportStorage {
   clear?(): Effect.Effect<void, TelemetryFailure>;
   write(value: unknown): Effect.Effect<void, TelemetryFailure>;
 }
-export type ReportTransportOutcome =
+type ReportTransportOutcome =
   | boolean
   | {
       readonly accepted: boolean;
@@ -25,7 +25,7 @@ export type ReportTransport = (
   report: Report,
   signal: AbortSignal,
 ) => Effect.Effect<ReportTransportOutcome, TelemetryFailure>;
-export interface ReportQueueOptions {
+interface ReportQueueOptions {
   readonly batchLimit?: number;
   readonly flushPaceMs?: number;
   readonly persistDebounceMs?: number;
@@ -33,9 +33,9 @@ export interface ReportQueueOptions {
 export const REPORT_LIMIT = 1_000;
 export const REPORT_BYTES = 1_048_576;
 export const REPORT_TTL = 7 * 24 * 60 * 60 * 1_000;
-export const REPORT_FLUSH_BATCH_LIMIT = 10;
-export const REPORT_FLUSH_PACE_MS = 1_000;
-export const REPORT_PERSIST_DEBOUNCE_MS = 250;
+const REPORT_FLUSH_BATCH_LIMIT = 10;
+const REPORT_FLUSH_PACE_MS = 1_000;
+const REPORT_PERSIST_DEBOUNCE_MS = 250;
 const REPORT_THROTTLED_MIN_DELAY_MS = 5_000;
 const REPORT_MAX_RETRY_DELAY_MS = 300_000;
 const REPORT_MAX_RETRY_AFTER_MS = 60 * 60 * 1_000;

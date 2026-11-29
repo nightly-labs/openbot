@@ -5,7 +5,7 @@ import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "./remote-directory";
 const ACCOUNT_RETRY_INTERVAL_MS = 60_000;
 const ACCOUNT_RETRY_MAX_INTERVAL_MS = REMOTE_ACCOUNT_CHECK_INTERVAL_MS;
 
-export function accountRefreshRetryDelayMs(failures: number, random = Math.random): number {
+function accountRefreshRetryDelayMs(failures: number, random = Math.random): number {
   const base = Math.min(ACCOUNT_RETRY_MAX_INTERVAL_MS, ACCOUNT_RETRY_INTERVAL_MS * 2 ** Math.max(0, failures));
   const sample = Math.min(1, Math.max(0, random()));
   return Math.round(base * (0.5 + sample * 0.5));

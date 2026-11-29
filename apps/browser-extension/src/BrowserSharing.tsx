@@ -6,7 +6,6 @@ import {
   ASKS_KEY,
   type AskChoice,
   BROWSER_ANSWER_MESSAGE,
-  BROWSER_CHANGED_MESSAGE,
   type BrowserAsk,
   decodeAsks,
   decodeSharingEnabled,
@@ -44,7 +43,6 @@ export async function setSharingEnabled(enabled: boolean): Promise<void> {
   const stored = (await chrome.storage.local.get(SHARING_KEY))[SHARING_KEY];
   await chrome.storage.local.set({ [SHARING_KEY]: { groupId: decodeSharingGroupId(stored), enabled } });
   void track("browser_sharing_action", { action: enabled ? "enabled" : "disabled" });
-  void chrome.runtime.sendMessage({ kind: BROWSER_CHANGED_MESSAGE }).catch(() => undefined);
 }
 
 export function useAllowedSites(): () => string[] {

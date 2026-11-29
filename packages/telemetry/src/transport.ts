@@ -2,7 +2,7 @@ import { type ReportTransport, telemetryIO } from "./queue";
 
 const MAX_RETRY_AFTER_MS = 60 * 60 * 1_000;
 
-export function parseRetryAfterMs(header: string | null, nowMs: number = Date.now()): number | undefined {
+function parseRetryAfterMs(header: string | null, nowMs: number = Date.now()): number | undefined {
   if (!header) return undefined;
   const trimmed = header.trim();
   if (!trimmed) return undefined;
@@ -16,7 +16,7 @@ export function parseRetryAfterMs(header: string | null, nowMs: number = Date.no
   return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, timestamp - nowMs));
 }
 
-export type TelemetryFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+type TelemetryFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
 export function openPanelTransport(options: {
   clientId: string;

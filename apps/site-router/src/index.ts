@@ -7,21 +7,20 @@ import {
 } from "@openbot/contracts/hosted-sites";
 import { Context, Effect, Layer, Schema } from "effect";
 
-export const SITE_METADATA_CACHE_TTL_SECONDS = 20;
+const SITE_METADATA_CACHE_TTL_SECONDS = 20;
 const SITE_METADATA_CACHE_TTL_MS = SITE_METADATA_CACHE_TTL_SECONDS * 1_000;
-export const SITE_ASSET_CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=300";
 
-export interface SiteObjectHead {
+interface SiteObjectHead {
   readonly size: number;
   readonly httpEtag: string;
 }
 
-export interface SiteObjectBody extends SiteObjectHead {
+interface SiteObjectBody extends SiteObjectHead {
   readonly body: ReadableStream;
   json(): Promise<unknown>;
 }
 
-export interface SiteBucket {
+interface SiteBucket {
   get(key: string, options?: R2GetOptions): Promise<SiteObjectBody | SiteObjectHead | null>;
 }
 
@@ -33,7 +32,6 @@ export interface SiteRouterEnv {
 
 export interface SiteRouterRuntime {
   assetCache: Pick<Cache, "match" | "put">;
-  metadataCache?: Pick<Cache, "match" | "put">;
   schedule(work: Effect.Effect<void>): void;
 }
 
@@ -117,79 +115,85 @@ export const routeRequest = Effect.fn("SiteRouter.routeRequest")(
         headers: secureHeaders({ Location: report.toString(), "Cache-Control": "no-store" }),
       });
     }
-    const [blocked, routeRead] = yield* Effect.all(
-      [
-        readBlockStatus(hostname, now, storage, runtime),
-        Effect.result(readRouteLookup(hostname, now, storage, runtime)),
-      ],
-      { concurrency: 2 },
-    );
-    if (blocked) return errorResponse(request, env, "siteBlocked");
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const bypassCache = attempt > 0;
+      const [blocked, routeRead] = yield* Effect.all(
+        [
+          readBlockStatus(hostname, now, storage, runtime, bypassCache),
+          Effect.result(readRouteLookup(hostname, now, storage, runtime, bypassCache)),
+        ],
+        { concurrency: 2 },
+      );
+      if (blocked) return errorResponse(request, env, "siteBlocked");
 
-    const routeLookup = yield* Effect.fromResult(routeRead);
-    if (routeLookup.kind === "missing") return errorResponse(request, env, "siteNotFound");
-    if (routeLookup.kind === "invalid") return errorResponse(request, env, "siteFailed");
-    const route = routeLookup.route;
-    if (route.status === "deleted" || route.status === "expired") return errorResponse(request, env, "siteGone");
-    if (route.status === "blocked") return errorResponse(request, env, "siteBlocked");
-    if (route.expiresAt === null || route.expiresAt <= now) return errorResponse(request, env, "siteGone");
+      const routeLookup = yield* Effect.fromResult(routeRead);
+      if (routeLookup.kind === "missing") return errorResponse(request, env, "siteNotFound");
+      if (routeLookup.kind === "invalid") return errorResponse(request, env, "siteFailed");
+      const route = routeLookup.route;
+      if (route.status === "deleted" || route.status === "expired") return errorResponse(request, env, "siteGone");
+      if (route.status === "blocked") return errorResponse(request, env, "siteBlocked");
+      if (route.expiresAt === null || route.expiresAt <= now) return errorResponse(request, env, "siteGone");
 
-    const path = requestPath(url.pathname);
-    if (path === null) return errorResponse(request, env, "pageNotFound");
-    const file = resolveFile(route, path);
-    if (file === "directory") {
-      return new Response(null, {
-        status: 308,
-        headers: secureHeaders({
-          Location: `/${url.pathname.replace(/^\/+/, "")}/${url.search}`,
-          "Cache-Control": "no-store",
-        }),
-      });
-    }
-    if (!file) return errorResponse(request, env, "pageNotFound");
-    if (file.mimeType !== "text/html" && runtime) {
-      const cached = yield* readCachedAsset(request, file, runtime.assetCache);
-      if (cached) return assetResponse(request, file, cached.body, cached.headers.get("ETag"));
-    }
-    const revalidation = assetRevalidationHeaders(request, file.mimeType);
-    const object = yield* storage.get(file.key, revalidation ? { onlyIf: revalidation } : undefined);
-    if (!object || object.size !== file.size) return errorResponse(request, env, "pageNotFound");
-
-    if (!hasBody(object)) return assetResponse(request, file, null, object.httpEtag, 304);
-    if (file.mimeType === "text/html" || request.method === "HEAD" || !runtime) {
-      return assetResponse(request, file, object.body, object.httpEtag);
-    }
-
-    const cacheResponse = new Response(object.body, {
-      headers: {
-        "Cache-Control": "public, max-age=2764800, immutable",
-        "Content-Length": String(object.size),
-        ETag: object.httpEtag,
-      },
-    });
-    runtime.schedule(
-      storageCall(() => runtime.assetCache.put(assetCacheRequest(request, file), cacheResponse.clone())).pipe(
-        Effect.catch((error) =>
-          Effect.sync(() => {
-            console.error(JSON.stringify({ event: "site_asset_cache_write_error", message: error.message }));
+      const path = requestPath(url.pathname);
+      if (path === null) return errorResponse(request, env, "pageNotFound");
+      const file = resolveFile(route, path);
+      if (file === "directory") {
+        return new Response(null, {
+          status: 308,
+          headers: secureHeaders({
+            Location: `/${url.pathname.replace(/^\/+/, "")}/${url.search}`,
+            "Cache-Control": "no-store",
           }),
+        });
+      }
+      if (!file) {
+        if (routeLookup.fromCache) continue;
+        return errorResponse(request, env, "pageNotFound");
+      }
+      if (file.mimeType !== "text/html" && runtime) {
+        const cached = yield* readCachedAsset(request, file, runtime.assetCache);
+        if (cached) return assetResponse(request, file, cached.body, cached.headers.get("ETag"));
+      }
+      const revalidation = assetRevalidationHeaders(request, file.mimeType);
+      const object = yield* storage.get(file.key, revalidation ? { onlyIf: revalidation } : undefined);
+      if (!object || object.size !== file.size) {
+        if (routeLookup.fromCache) continue;
+        return errorResponse(request, env, "pageNotFound");
+      }
+
+      if (!hasBody(object)) return assetResponse(request, file, null, object.httpEtag, 304);
+      if (file.mimeType === "text/html" || request.method === "HEAD" || !runtime) {
+        return assetResponse(request, file, object.body, object.httpEtag);
+      }
+
+      const cacheResponse = new Response(object.body, {
+        headers: {
+          "Cache-Control": "public, max-age=2764800, immutable",
+          "Content-Length": String(object.size),
+          ETag: object.httpEtag,
+        },
+      });
+      runtime.schedule(
+        storageCall(() => runtime.assetCache.put(assetCacheRequest(request, file), cacheResponse.clone())).pipe(
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              console.error(JSON.stringify({ event: "site_asset_cache_write_error", message: error.message }));
+            }),
+          ),
         ),
-      ),
-    );
-    return assetResponse(request, file, cacheResponse.body, object.httpEtag);
+      );
+      return assetResponse(request, file, cacheResponse.body, object.httpEtag);
+    }
+    return errorResponse(request, env, "pageNotFound");
   },
   (operation, _request, env, _now, _runtime?: SiteRouterRuntime) =>
     operation.pipe(Effect.provide(SiteStorage.layer(env.SITES))),
 );
 
 type RouteLookup =
-  | { readonly kind: "ok"; readonly route: HostedSiteRouteManifest }
+  | { readonly kind: "ok"; readonly route: HostedSiteRouteManifest; readonly fromCache: boolean }
   | { readonly kind: "missing" }
   | { readonly kind: "invalid" };
-
-function metadataCacheOf(runtime: SiteRouterRuntime | undefined): Pick<Cache, "match" | "put"> | undefined {
-  return runtime ? (runtime.metadataCache ?? runtime.assetCache) : undefined;
-}
 
 function blockCacheRequest(hostname: string): Request {
   return new Request(`https://${hostname}/_openbot/meta-cache/block/${encodeURIComponent(hostname)}`, {
@@ -233,9 +237,10 @@ const readBlockStatus = Effect.fn("SiteRouter.readBlockStatus")(function* (
     get(key: string, options?: R2GetOptions): Effect.Effect<SiteObjectBody | SiteObjectHead | null, SiteStorageError>;
   },
   runtime?: SiteRouterRuntime,
+  bypassCache = false,
 ) {
-  const cache = metadataCacheOf(runtime);
-  if (cache) {
+  const cache = runtime?.assetCache;
+  if (cache && !bypassCache) {
     const cached = yield* readCachedBlockStatus(hostname, now, cache);
     if (cached !== undefined) return cached;
   }
@@ -274,7 +279,7 @@ const readCachedRoute = Effect.fn("SiteRouter.readCachedRoute")(
         return storageCall(() => cached.json()).pipe(
           Effect.map((value) => {
             const route = decodeHostedSiteRouteManifest(value);
-            return route ? ({ kind: "ok", route } satisfies RouteLookup) : undefined;
+            return route ? ({ kind: "ok", route, fromCache: true } satisfies RouteLookup) : undefined;
           }),
         );
       }),
@@ -292,9 +297,10 @@ const readRouteLookup = Effect.fn("SiteRouter.readRouteLookup")(function* (
     get(key: string, options?: R2GetOptions): Effect.Effect<SiteObjectBody | SiteObjectHead | null, SiteStorageError>;
   },
   runtime?: SiteRouterRuntime,
+  bypassCache = false,
 ): Effect.fn.Return<RouteLookup, SiteStorageError> {
-  const cache = metadataCacheOf(runtime);
-  if (cache) {
+  const cache = runtime?.assetCache;
+  if (cache && !bypassCache) {
     const cached = yield* readCachedRoute(hostname, now, cache);
     if (cached !== undefined) return cached;
   }
@@ -344,7 +350,7 @@ const readRouteLookup = Effect.fn("SiteRouter.readRouteLookup")(function* (
       ),
     );
   }
-  return { kind: "ok", route };
+  return { kind: "ok", route, fromCache: false };
 });
 
 const readCachedAsset = Effect.fn("SiteRouter.readCachedAsset")(
@@ -378,7 +384,7 @@ function assetResponse(
 ): Response {
   const headers = secureHeaders({
     "Content-Type": file.mimeType,
-    "Cache-Control": file.mimeType === "text/html" ? "no-store" : SITE_ASSET_CACHE_CONTROL,
+    "Cache-Control": file.mimeType === "text/html" ? "no-store" : "public, no-cache",
   });
   if (file.mimeType !== "text/html" && etag) headers.set("ETag", etag);
   if (status === 304 || (file.mimeType !== "text/html" && etag && requestEtagMatches(request, etag))) {

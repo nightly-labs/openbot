@@ -7,9 +7,8 @@ import {
 } from "@openbot/contracts/browser-extension-x";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { track } from "./analytics";
-import { decodeSharingEnabled, SHARING_KEY } from "./client-browser-messages";
 import { startClientBrowser } from "./client-browser-worker";
-import { openXChat } from "./extension-storage";
+import { openXChat, readSession, readSharingEnabled } from "./extension-storage";
 import {
   decodeStorageRequest,
   decodeXLabels,
@@ -107,14 +106,10 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
-async function hasPendingOutbox(): Promise<boolean> {
-  return (await readOutbox()).length > 0;
-}
-
 async function closeOffscreenIfIdle(): Promise<void> {
   if (panels.size > 0) return;
-  const sharing = decodeSharingEnabled((await chrome.storage.local.get(SHARING_KEY))[SHARING_KEY]);
-  if (sharing || (await hasPendingOutbox())) return;
+  const [sharing, session, outbox] = await Promise.all([readSharingEnabled(), readSession(), readOutbox()]);
+  if ((sharing && session !== null) || outbox.length > 0) return;
   if (await chrome.offscreen.hasDocument()) {
     await chrome.offscreen.closeDocument().catch(() => undefined);
   }
@@ -124,7 +119,6 @@ const clientBrowser = startClientBrowser({
   panelOpen: () => panels.size > 0,
   ensureOffscreen,
   closeOffscreenIfIdle,
-  hasPendingOutbox,
 });
 
 async function ask<T>(request: XRequest, decode: (value: unknown) => T): Promise<T> {

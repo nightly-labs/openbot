@@ -10,5 +10,4 @@
 - Spread out desktop update checks, account refreshes, and reconnect retries across clients with
   random delays, and wait when the telemetry service asks clients to slow down. Before, many
   clients polled and retried at the same fixed intervals after an outage.
-- Load published site assets faster by caching site route checks briefly at the edge and letting
-  browsers cache non-HTML site assets.
+- Load published site pages and assets faster by caching site route checks briefly at the edge.
