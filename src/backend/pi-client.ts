@@ -111,10 +111,13 @@ const PI_CATALOG_KEY_VARIABLES: Record<KeyOnlyProviderId, string | null> = {
 
 const PI_THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 
-function toPiStartTimeout(failure: ProviderClientOperationError): ProviderClientOperationError {
-  return failure.cause instanceof RequestTimeoutError
-    ? providerFailure(new RequestTimeoutError("Pi", "get_state", sourceText("error.provider.piStartTimeout")))
-    : failure;
+function toPiStartTimeout(provider: string) {
+  return (failure: ProviderClientOperationError): ProviderClientOperationError =>
+    failure.cause instanceof RequestTimeoutError
+      ? providerFailure(
+          new RequestTimeoutError("Pi", "get_state", sourceText("error.provider.piStartTimeout", { provider })),
+        )
+      : failure;
 }
 
 function piThinkingLevels(model: unknown): string[] {
@@ -553,7 +556,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         Effect.gen({ self: this }, function* () {
           const state = yield* connection
             .request({ type: "get_state" }, startMs)
-            .pipe(Effect.mapError(toPiStartTimeout));
+            .pipe(Effect.mapError(toPiStartTimeout(agentProviderName(this.provider))));
           const listed = yield* connection.request({ type: "get_available_models" }, timeoutMs);
           const models = [];
           for (const model of getArray(listed, "models")) {

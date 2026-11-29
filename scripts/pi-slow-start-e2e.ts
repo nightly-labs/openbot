@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { agentProviderName } from "@openbot/contracts/agent-providers";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
@@ -226,7 +227,7 @@ try {
   assert.equal(report.brokenCatalog.recordedAfterRelist.length, 1, "A list that fails again must show its error.");
   assert.equal(
     report.brokenCatalog.recordedAfterRelist[0],
-    sourceText("error.provider.piStartTimeout"),
+    sourceText("error.provider.piStartTimeout", { provider: agentProviderName("openrouter") }),
     "A Pi that does not start must show the plain start text.",
   );
 
