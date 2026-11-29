@@ -318,6 +318,8 @@ export const messages = {
     "Gemini דחה את הבקשה כי הושגה מגבלת קצב או מכסת התוכנית. יש להמתין כמה דקות או לבחור מודל אחר, ואז לנסות שוב.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google מדווחת שהושגה מגבלת שימוש של Gemini. המגבלה יכולה לחול על מודל אחד, ולכן דף השימוש של התוכנית שלך יכול להראות שנשאר עוד. יש לבחור מודל Gemini אחר, או להמתין לאיפוס.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google עצרה קבוצת מודלים בתוכנית שלך עד לאיפוס המגבלה. למודל Gemini אחר יכולה להיות אותה מגבלה. יש להמתין לאיפוס, או לבחור מודל של ספק אחר.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini לא יכול להשתמש במודל הזה כרגע. יש לבחור מודל אחר ואז לנסות שוב.\n{detail}",
   "error.provider.antigravityServiceFailure":

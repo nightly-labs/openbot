@@ -338,6 +338,8 @@ export const messages = {
     "속도 제한 또는 요금제 할당량에 도달해서 Gemini가 요청을 거부했어요. 몇 분 기다리거나 다른 모델을 선택한 후 다시 시도해 주세요.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google에 따르면 Gemini 사용 한도에 도달했어요. 한도가 모델별일 수 있어서 요금제의 사용량 페이지에는 더 많이 남아 있을 수 있어요. 다른 Gemini 모델을 선택하거나 초기화될 때까지 기다리세요.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google이 한도가 초기화될 때까지 요금제의 모델 그룹을 멈췄어요. 다른 Gemini 모델도 같은 한도를 쓸 수 있어요. 초기화될 때까지 기다리거나 다른 제공업체의 모델을 선택하세요.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini가 지금은 이 모델을 사용할 수 없어요. 다른 모델을 선택한 후 다시 시도해 주세요.\n{detail}",
   "error.provider.antigravityServiceFailure":
