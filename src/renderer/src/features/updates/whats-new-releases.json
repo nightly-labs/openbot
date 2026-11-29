@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Update each joined server to this version too. The higher account limit, the MCP access changes and many fixes below work on a server only when the server has this version."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "The Chrome extension has a \"Share browser tabs\" switch in its settings. Tab sharing stays on until you turn the switch off."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "A provider can now keep up to 100 accounts. Before, the limit was 20.",
+          "Your connections to servers stay open while an OpenBot Signal server restarts or stops for maintenance.",
+          "On a joined server, an MCP server that a member adds runs only in the agents that this member can manage. Members no longer see the secret values of MCP servers that they cannot manage."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "A Codex agent now answers a message that you send while it works. Before, the message could get no answer.",
+          "An agent can click, type and scroll in a shared Chrome tab that is not in front. Before, each action stopped after 20 seconds.",
+          "When you switch servers, the workspace of the other server shows as soon as it is ready.",
+          "Menus, popovers and tooltips are solid again on a computer that draws on the CPU, such as a virtual machine.",
+          "In a long chat, each reply shows below the message that it answers."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.0",
     "date": "2026-11-27",
     "notices": [
