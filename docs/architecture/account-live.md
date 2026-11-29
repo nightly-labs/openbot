@@ -1,7 +1,8 @@
 # Account live socket
 
-Status: in the code behind `ACCOUNT_LIVE_MODE`. Production has the mode `off`; `env.test` has `on`;
-`env.preview` has no binding and no mode. Production goes to `on` only on a developer decision.
+Status: on in production since 2026-11-29 (developer decision), and in `env.test`. `env.preview`
+has no binding and no mode. To stop it, set `ACCOUNT_LIVE_MODE` to `off`: the routes return 404 and
+the clients go back to the 15-minute checks.
 
 Decided by the developer on 2026-11-29: one Durable Object for each user that tells the clients of
 that user when the server list, the profile or the credits change. D1 stays the source of truth.
