@@ -118,7 +118,7 @@ export function sanitizePresenceUrl(url: string): string {
 
 export const OFFSCREEN_TARGET_RETRY_MS = 30_000;
 export const OFFSCREEN_TARGET_RETRY_MAX_MS = 5 * 60_000;
-export const OFFSCREEN_HOLD_MS = 30_000;
+const OFFSCREEN_HOLD_MS = 30_000;
 
 export function nextOffscreenRetryDelayMs(
   previousBaseMs: number | null,

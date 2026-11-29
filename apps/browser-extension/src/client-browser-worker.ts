@@ -107,7 +107,7 @@ async function sharedGroupId(): Promise<number | null> {
   return groupId;
 }
 
-export function presenceTab(tab: chrome.tabs.Tab): ClientTab | null {
+function presenceTab(tab: chrome.tabs.Tab): ClientTab | null {
   if (tab.id === undefined) return null;
   const url = sanitizePresenceUrl(tab.url ?? "");
   if (!url) return null;
