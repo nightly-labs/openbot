@@ -77,7 +77,7 @@
     "APNS_TEAM_ID": "8A47NKRZSJ",
     "APNS_TOPIC": "run.openbot.mobile",
     "HOST_STATE_MODE": "read",
-    "ACCOUNT_LIVE_MODE": "off"
+    "ACCOUNT_LIVE_MODE": "on"
   },
   "durable_objects": {
     "bindings": [
