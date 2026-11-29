@@ -4,7 +4,11 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { resolve } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Fiber, Schema } from "effect";
-import { restartWhenSetupIsStuck, STUCK_SETUP_RESTART_FILE } from "../src/main/stuck-setup-restart";
+import {
+  restartWhenSetupIsStuck,
+  STUCK_SETUP_RESTART_FILE,
+  workBlockingStuckSetupRestart,
+} from "../src/main/stuck-setup-restart";
 
 const logger = createOpenBotLogger("hosted-stuck-setup-restart-e2e");
 const OUT = resolve(import.meta.dirname, "../.openbot-build/hosted-stuck-setup-restart-e2e");
@@ -66,6 +70,21 @@ const recordedBootId = (userDataPath: string) =>
 
 const unit = readFileSync(SERVICE_UNIT, "utf8");
 assert.match(unit, /^Restart=always$/m, "The hosted service does not start OpenBot again after it stops.");
+
+const blockingWork = workBlockingStuckSetupRestart([
+  "agent-turn",
+  "queued-delivery",
+  "provider-process",
+  "client-use",
+  "initialization",
+  "routine-run",
+  "file-transfer",
+]);
+assert.deepEqual(
+  blockingWork,
+  ["agent-turn", "routine-run", "file-transfer"],
+  "Work that waits for the stuck setup, or that the setup owns, blocks the restart.",
+);
 
 bootTheComputer();
 
@@ -161,6 +180,7 @@ const report = {
   checkedAt: new Date().toISOString(),
   delayMs: DELAY_MS,
   serviceRestartsOpenBot: true,
+  blockingWork,
   finished,
   busy,
   settled,

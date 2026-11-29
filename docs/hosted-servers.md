@@ -844,7 +844,8 @@ does not run in hosted mode, so this check is not there. Main does not restart:
 - while agent work, a routine run or a file transfer runs. These are the reasons that the automatic
   update waits for after its maximum wait (`blockersAfterMaximumWait`). Main checks again each minute
   and restarts when the work stops. It ignores provider starts and provider processes, because the
-  setup starts the providers and a hung provider start is a likely cause of a stuck setup;
+  setup starts the providers and a hung provider start is a likely cause of a stuck setup. It also
+  ignores queued deliveries: they cannot start before the providers, and the database keeps them;
 - when the file already has the boot ID of this boot, so it restarts once at most until the machine
   starts again. The boot ID does not change when the clock moves;
 - when it cannot read the boot ID or write the file, so a full disk cannot cause a restart loop.

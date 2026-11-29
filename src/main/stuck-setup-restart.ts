@@ -1,11 +1,16 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Duration, Effect, Option, Schema } from "effect";
+import { blockersAfterMaximumWait } from "./update-readiness";
 
 export const STUCK_SETUP_RESTART_FILE = "openbot-stuck-setup-restart-v1.json";
 export const STUCK_SETUP_RESTART_DELAY = Duration.minutes(15);
 export const STUCK_SETUP_RECHECK_INTERVAL = Duration.minutes(1);
 export const LINUX_BOOT_ID_PATH = "/proc/sys/kernel/random/boot_id";
+
+export function workBlockingStuckSetupRestart(reasons: readonly string[]): string[] {
+  return blockersAfterMaximumWait(reasons, false).filter((reason) => reason !== "queued-delivery");
+}
 
 const StuckSetupRestartRecord = Schema.Struct({
   version: Schema.Literal(1),

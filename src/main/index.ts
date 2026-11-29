@@ -194,6 +194,7 @@ import {
   restartWhenSetupIsStuck,
   STUCK_SETUP_RECHECK_INTERVAL,
   STUCK_SETUP_RESTART_DELAY,
+  workBlockingStuckSetupRestart,
 } from "./stuck-setup-restart";
 import { trustSystemCertificates } from "./system-certificates";
 import { systemHourCycle } from "./system-hour-cycle";
@@ -201,7 +202,6 @@ import { TeardownRegistry } from "./teardown-registry";
 import type { TraceFile } from "./trace-file";
 import { setIpcCallObserver } from "./trusted-ipc";
 import { macShipItDirectory, shipItInstallInProgress } from "./update-install-guard";
-import { blockersAfterMaximumWait } from "./update-readiness";
 import { UPDATE_INSTALL_TIMEOUT_MS } from "./update-service";
 import { setInitialWindowGlass, setWindowAppearance } from "./window-appearance";
 import { placeWindowButtons } from "./window-buttons";
@@ -1920,7 +1920,7 @@ if (!hasSingleInstanceLock) {
             delay: STUCK_SETUP_RESTART_DELAY,
             recheckInterval: STUCK_SETUP_RECHECK_INTERVAL,
             setupPending: () => built.agentInitialization.pending,
-            workBlockingRestart: () => blockersAfterMaximumWait(built.describeRestartReadiness().reasons, false),
+            workBlockingRestart: () => workBlockingStuckSetupRestart(built.describeRestartReadiness().reasons),
             restart: Effect.sync(() => {
               void prepareForShutdown(SHUTDOWN_DEADLINE_MS)
                 .catch((error) => logger.error("The stop before the restart failed:", toLogValue(error)))
