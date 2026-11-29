@@ -22,6 +22,15 @@ status() {
   docker exec "$id" bun -e "$status_probe" 2>/dev/null
 }
 
+status_within() {
+  until_time=$(($(date +%s) + $2))
+  while :; do
+    status "$1" && return 0
+    [ "$(date +%s)" -lt "$until_time" ] || return 1
+    sleep 1
+  done
+}
+
 fail() {
   printf '%s\n' "$1" >&2
   exit 1
@@ -84,7 +93,7 @@ while [ -n "$(container "$old")" ]; do
 done
 wait "$stopping" || fail "docker compose stop $old failed. Check the two slots."
 
-after="$(status "$new")" || fail "The new slot $new does not answer after the drain."
+after="$(status_within "$new" 30)" || fail "The new slot $new does not answer in 30 s after the drain."
 printf 'Drain: %s %s\n' "$old" "${drain:-unknown}"
 printf 'After: %s %s\n' "$new" "$after"
 case "$after" in
