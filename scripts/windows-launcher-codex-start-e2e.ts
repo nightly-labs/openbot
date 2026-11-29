@@ -86,7 +86,6 @@ const checks: Array<[string, boolean]> = [
   ["Electron exited cleanly", exitCode === 0],
   ["one launcher host started", report.hostStarts === 1],
   ["Codex and the MCP server started in the launcher host", report.hostRequests.spawn === 3],
-  ["Codex stop asked the host to end the process tree", report.hostRequests["end-tree"] === 2],
   ["a Codex request through the launcher gets its answer", report.codex.launcher.roundTrip],
   ["Codex stop through the launcher ends the process", !report.codex.launcher.pidRunningAfterStop],
   ["Codex stop through the launcher ends the process tree on Windows", treeEnds(report.codex.launcher)],

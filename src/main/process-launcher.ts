@@ -3,10 +3,8 @@ import { EventEmitter } from "node:events";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { Effect } from "effect";
 import { utilityProcess } from "electron";
 import type { LaunchedProcess, ProcessLaunchOptions } from "../backend/process-launch";
-import { endProcessTree } from "../backend/windows-process-tree";
 import {
   PROCESS_LAUNCHER_START_DEADLINE_MS,
   type ProcessLauncherEvent,
@@ -47,41 +45,39 @@ interface ChildTarget {
   write(chunk: Buffer): void;
   end(): void;
   kill(signal: NodeJS.Signals): void;
-  endTree(): void;
 }
 
 class LauncherChild extends EventEmitter implements LaunchedProcess {
   readonly stdin = new PassThrough();
   readonly stdout = new PassThrough();
   readonly stderr = new PassThrough();
+  pid: number | undefined = undefined;
   killed = false;
   exitCode: number | null = null;
   signalCode: NodeJS.Signals | null = null;
   #target: ChildTarget | null = null;
-  #requestedStop: ((target: ChildTarget) => void) | null = null;
+  #requestedSignal: NodeJS.Signals | null = null;
   #done = false;
 
   attach(target: ChildTarget): void {
     this.#target = target;
     this.stdin.on("data", (chunk: Buffer) => target.write(chunk));
     this.stdin.once("end", () => target.end());
-    this.#requestedStop?.(target);
+    if (this.#requestedSignal) target.kill(this.#requestedSignal);
   }
 
   kill(signal: NodeJS.Signals = "SIGTERM"): boolean {
-    return this.#stop((target) => target.kill(signal));
-  }
-
-  endTree(): boolean {
-    return this.#stop((target) => target.endTree());
-  }
-
-  #stop(stop: (target: ChildTarget) => void): boolean {
     if (this.#done) return false;
     this.killed = true;
-    if (this.#target) stop(this.#target);
-    else this.#requestedStop = stop;
+    if (this.#target) this.#target.kill(signal);
+    else this.#requestedSignal = signal;
     return true;
+  }
+
+  spawned(pid: number): void {
+    if (this.#done || this.pid !== undefined) return;
+    this.pid = pid;
+    this.emit("spawn");
   }
 
   output(stream: "stdout" | "stderr", data: Uint8Array): void {
@@ -93,6 +89,7 @@ class LauncherChild extends EventEmitter implements LaunchedProcess {
     this.exitCode = code;
     this.signalCode = signal;
     this.emit("exit", code, signal);
+    setImmediate(() => this.emit("close", code, signal));
   }
 
   failed(error: Error): void {
@@ -133,6 +130,9 @@ function spawnDirectly(child: LauncherChild, options: ProcessLaunchOptions): voi
     queueMicrotask(() => child.failed(error instanceof Error ? error : new Error(String(error))));
     return;
   }
+  spawned.once("spawn", () => {
+    if (spawned.pid !== undefined) child.spawned(spawned.pid);
+  });
   spawned.stdout?.on("data", (data: Buffer) => child.output("stdout", data));
   spawned.stderr?.on("data", (data: Buffer) => child.output("stderr", data));
   spawned.stdin?.on("error", () => {});
@@ -148,7 +148,6 @@ function spawnDirectly(child: LauncherChild, options: ProcessLaunchOptions): voi
     write: (chunk) => spawned.stdin?.write(chunk),
     end: () => spawned.stdin?.end(),
     kill: (signal) => spawned.kill(signal),
-    endTree: () => Effect.runFork(endProcessTree(spawned).pipe(Effect.ignore)),
   });
 }
 
@@ -231,6 +230,9 @@ export class ProcessLauncher {
     const child = this.#children.get(event.id);
     if (!child) return;
     switch (event.kind) {
+      case "spawned":
+        child.spawned(event.pid);
+        return;
       case "stdout":
       case "stderr":
         child.output(event.kind, event.data);
@@ -262,7 +264,6 @@ export class ProcessLauncher {
       write: (chunk) => host.send({ kind: "stdin", id, data: new Uint8Array(chunk) }),
       end: () => host.send({ kind: "stdin-end", id }),
       kill: (signal) => host.send({ kind: "kill", id, signal }),
-      endTree: () => host.send({ kind: "end-tree", id }),
     });
   }
 

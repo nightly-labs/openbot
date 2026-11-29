@@ -20,7 +20,7 @@ import { Effect } from "effect";
 import { cliSpawnTarget } from "./cli";
 import { boundedError, MCP_TOOL_CALL_TIMEOUT_MS, type McpToolArguments, type McpToolCallResult } from "./mcp-probe";
 import type { SpawnTarget } from "./process-confinement";
-import type { ProcessLaunch, RunningProcess } from "./process-launch";
+import type { ProcessLaunch, StreamedProcess } from "./process-launch";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
 import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP } from "./provider-process-group";
 
@@ -61,12 +61,12 @@ interface ServerOutput {
 }
 
 interface ServerProcess {
-  readonly child: RunningProcess;
+  readonly child: StreamedProcess;
   readonly forceStop: () => void;
 }
 
 interface RunningServer {
-  child: RunningProcess;
+  child: StreamedProcess;
   server: ServerProcess;
   initialized: boolean;
   output: ServerOutput;

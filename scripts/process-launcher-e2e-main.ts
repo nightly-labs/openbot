@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { app } from "electron";
-import type { ProcessLaunchOptions, RunningProcess } from "../src/backend/process-launch";
+import type { LaunchedProcess, ProcessLaunchOptions } from "../src/backend/process-launch";
 import { forkProcessLauncherHost, ProcessLauncher, type ProcessLauncherHost } from "../src/main/process-launcher";
 import { runOutputCases } from "./process-launcher-e2e-output";
 
@@ -39,7 +39,7 @@ interface Outcome {
   exitAfterError: boolean;
 }
 
-function settle(child: RunningProcess, settleAfterErrorMs = 300): Promise<Outcome> {
+function settle(child: LaunchedProcess, settleAfterErrorMs = 300): Promise<Outcome> {
   const outcome: Outcome = { stdout: "", stdoutBytes: 0, stderr: "", exit: null, error: null, exitAfterError: false };
   child.stdout.on("data", (chunk: Buffer) => {
     outcome.stdoutBytes += chunk.length;
@@ -61,7 +61,7 @@ function settle(child: RunningProcess, settleAfterErrorMs = 300): Promise<Outcom
   });
 }
 
-function firstOutput(child: RunningProcess): Promise<void> {
+function firstOutput(child: LaunchedProcess): Promise<void> {
   return new Promise((resolve) => child.stdout.once("data", () => resolve()));
 }
 
@@ -79,7 +79,7 @@ function summary(samples: number[]) {
   };
 }
 
-async function measureSpawns(start: (options: ProcessLaunchOptions) => RunningProcess) {
+async function measureSpawns(start: (options: ProcessLaunchOptions) => LaunchedProcess) {
   const blocking: number[] = [];
   const firstByte: number[] = [];
   for (let index = 0; index < SPAWN_SAMPLES; index += 1) {
@@ -94,7 +94,7 @@ async function measureSpawns(start: (options: ProcessLaunchOptions) => RunningPr
   return { mainThreadBlockingMs: summary(blocking), firstOutputMs: summary(firstByte) };
 }
 
-function directSpawn(options: ProcessLaunchOptions): RunningProcess {
+function directSpawn(options: ProcessLaunchOptions): LaunchedProcess {
   return spawn(options.command, [...options.args], {
     env: options.env,
     stdio: ["pipe", "pipe", "pipe"],

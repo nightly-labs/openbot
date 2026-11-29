@@ -1,5 +1,4 @@
 import type { Readable, Writable } from "node:stream";
-import { Effect } from "effect";
 
 export interface ProcessLaunchOptions {
   readonly command: string;
@@ -11,42 +10,41 @@ export interface ProcessLaunchOptions {
 
 type ExitListener = (code: number | null, signal: NodeJS.Signals | null) => void;
 type ErrorListener = (error: Error) => void;
+type SpawnListener = () => void;
 
 export interface RunningProcess {
-  readonly stdin: Writable;
-  readonly stdout: Readable;
-  readonly stderr: Readable;
-  readonly killed: boolean;
+  readonly pid?: number | undefined;
   readonly exitCode: number | null;
   readonly signalCode: NodeJS.Signals | null;
   kill(signal?: NodeJS.Signals): boolean;
-  on(event: "exit", listener: ExitListener): this;
-  on(event: "error", listener: ErrorListener): this;
   once(event: "exit", listener: ExitListener): this;
-  once(event: "error", listener: ErrorListener): this;
   off(event: "exit", listener: ExitListener): this;
-  off(event: "error", listener: ErrorListener): this;
 }
 
-export interface LaunchedProcess extends RunningProcess {
-  endTree(): boolean;
+export interface StreamedProcess extends RunningProcess {
+  readonly stdin: Writable;
+  readonly stdout: Readable;
+  readonly stderr: Readable;
+  on(event: "exit" | "close", listener: ExitListener): this;
+  on(event: "error", listener: ErrorListener): this;
+  on(event: "spawn", listener: SpawnListener): this;
+  once(event: "exit" | "close", listener: ExitListener): this;
+  once(event: "error", listener: ErrorListener): this;
+  once(event: "spawn", listener: SpawnListener): this;
+  off(event: "exit" | "close", listener: ExitListener): this;
+  off(event: "error", listener: ErrorListener): this;
+  off(event: "spawn", listener: SpawnListener): this;
+  removeListener(event: "exit" | "close", listener: ExitListener): this;
+}
+
+export interface LaunchedProcess extends StreamedProcess {
+  readonly killed: boolean;
 }
 
 export type ProcessLaunch = (options: ProcessLaunchOptions) => LaunchedProcess;
 
-export const endLaunchedProcess = Effect.fn("LaunchedProcess.end")(function* (child: LaunchedProcess) {
-  yield* Effect.callback<void>((resume) => {
-    const release = () => {
-      child.off("exit", ended);
-      child.off("error", ended);
-    };
-    const ended = () => {
-      release();
-      resume(Effect.void);
-    };
-    child.once("exit", ended);
-    child.once("error", ended);
-    if (!child.endTree()) ended();
-    return Effect.sync(release);
-  });
-});
+export function stopUnspawned(child: RunningProcess): boolean {
+  if (child.pid !== undefined) return false;
+  child.kill("SIGKILL");
+  return true;
+}

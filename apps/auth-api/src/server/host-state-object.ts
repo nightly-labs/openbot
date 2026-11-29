@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { isAccountBookmark } from "@openbot/contracts/account-bookmark";
 import type { RemoteMemberRole } from "@openbot/contracts/signal-protocol/ticket";
 import type { WorkerBindings } from "./types";
 
@@ -55,18 +56,21 @@ export interface HostStateSnapshot {
   credential: HostStateCopy<HostStateCredential> | null;
   sessions: Record<string, HostStateCopy<HostStateSession>>;
   listing: HostStateCopy<HostStateListing> | null;
+  bookmark?: string | null;
 }
 
 export interface HostStateFill {
   credential?: HostStateCopy<HostStateCredential>;
   sessions?: readonly HostStateCopy<HostStateSession>[];
   listing?: HostStateCopy<HostStateListing>;
+  bookmark?: HostStateCopy<string>;
 }
 
 const HOST_STATE_SESSION_COPY_LIMIT = 256;
 
 const CREDENTIAL_KEY = "v1:credential";
 const LISTING_KEY = "v1:listing";
+const BOOKMARK_KEY = "v1:bookmark";
 const SESSION_KEY_PREFIX = "v1:session:";
 
 const SCHEMA_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'host_copy'";
@@ -97,8 +101,13 @@ function sessionKey(sessionId: string): string {
   return `${SESSION_KEY_PREFIX}${sessionId}`;
 }
 
+function storedBookmark(value: string): string | null {
+  const bookmark = JSON.parse(value);
+  return isAccountBookmark(bookmark) ? bookmark : null;
+}
+
 function emptySnapshot(generation: number): HostStateSnapshot {
-  return { generation, credential: null, sessions: {}, listing: null };
+  return { generation, credential: null, sessions: {}, listing: null, bookmark: null };
 }
 
 export class HostState extends DurableObject<WorkerBindings> {
@@ -138,12 +147,13 @@ export class HostState extends DurableObject<WorkerBindings> {
     ];
     if (keys.length === 0) return snapshot;
     const rows = this.ctx.storage.sql
-      .exec<{ key: string; value: string; checked_at: number }>(COPIES, JSON.stringify(keys))
+      .exec<{ key: string; value: string; checked_at: number }>(COPIES, JSON.stringify([...keys, BOOKMARK_KEY]))
       .toArray();
     for (const row of rows) {
       const checkedAt = row.checked_at;
       if (row.key === CREDENTIAL_KEY) snapshot.credential = { value: JSON.parse(row.value), checkedAt };
       else if (row.key === LISTING_KEY) snapshot.listing = { value: JSON.parse(row.value), checkedAt };
+      else if (row.key === BOOKMARK_KEY) snapshot.bookmark = storedBookmark(row.value);
       else snapshot.sessions[row.key.slice(SESSION_KEY_PREFIX.length)] = { value: JSON.parse(row.value), checkedAt };
     }
     return snapshot;
@@ -159,6 +169,7 @@ export class HostState extends DurableObject<WorkerBindings> {
     this.ctx.storage.transactionSync(() => {
       if (entries.credential) store(CREDENTIAL_KEY, entries.credential);
       if (entries.listing) store(LISTING_KEY, entries.listing);
+      if (entries.bookmark) store(BOOKMARK_KEY, entries.bookmark);
       for (const session of entries.sessions ?? []) store(sessionKey(session.value.session_id), session);
       sql.exec(PRUNE_STALE, staleBefore);
       if (entries.sessions?.length) sql.exec(PRUNE_SESSIONS, HOST_STATE_SESSION_COPY_LIMIT);
