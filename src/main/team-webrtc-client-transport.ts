@@ -68,13 +68,12 @@ const MAXIMUM_TIMER_DELAY_MILLISECONDS = 2_147_483_647;
 const CONNECT_RETRY_START_MILLISECONDS = 500;
 const CONNECT_RETRY_LIMIT_MILLISECONDS = 30_000;
 
-function connectRetryDelayMs(failures: number, random: () => number = Math.random): number {
+function connectRetryDelayMs(failures: number): number {
   const base = Math.min(
     CONNECT_RETRY_LIMIT_MILLISECONDS,
     CONNECT_RETRY_START_MILLISECONDS * 2 ** Math.max(0, failures - 1),
   );
-  const sample = Math.min(1, Math.max(0, random()));
-  return Math.round(base * (0.5 + sample * 0.5));
+  return Math.round(base * (0.5 + Math.random() * 0.5));
 }
 
 const CONNECT_LIMIT_MILLISECONDS = 30_000;
@@ -140,7 +139,6 @@ interface TeamWebRtcClientTransportOptions {
   sessionCache?: RemoteSessionCache;
   developmentRoundTripMs?: number;
   developmentDownlinkKbps?: number;
-  random?: () => number;
 }
 
 type DataListener = (
@@ -923,7 +921,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
           const newer = this.#active.get(hostId);
           if (active.cancelled || (newer && newer !== active) || (this.#closes.get(hostId) ?? 0) !== closes) return;
           const failures = (this.#connectRetries.get(hostId)?.failures ?? 0) + 1;
-          const delay = connectRetryDelayMs(failures, this.#options.random);
+          const delay = connectRetryDelayMs(failures);
           this.#connectRetries.set(hostId, { failure, failures, retryAt: Date.now() + delay });
           this.emit("connectFailed", hostId, failure.cause);
         }),

@@ -27,6 +27,7 @@ import {
   decodeSharingGroupId,
   decodeSites,
   OPENBOT_GROUP_TITLE,
+  SHARING_ENABLED_KEY,
   SHARING_KEY,
   SITES_KEY,
   sanitizePresenceUrl,
@@ -81,8 +82,7 @@ async function readSharingGroupId(): Promise<number | null> {
 }
 
 async function writeSharingGroupId(groupId: number | null): Promise<void> {
-  const enabled = await readSharingEnabled();
-  await chrome.storage.local.set({ [SHARING_KEY]: { enabled, groupId } });
+  await chrome.storage.local.set({ [SHARING_KEY]: { groupId } });
 }
 
 async function findGroup(saved: number | null): Promise<number | null> {
@@ -402,8 +402,8 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   chrome.tabs.onActivated.addListener(() => changed());
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
-    if (SHARING_KEY in changes) {
-      const enabled = decodeSharingEnabled(changes[SHARING_KEY]?.newValue);
+    if (SHARING_ENABLED_KEY in changes) {
+      const enabled = decodeSharingEnabled(changes[SHARING_ENABLED_KEY]?.newValue);
       void chrome.runtime.sendMessage({ kind: BROWSER_CHANGED_MESSAGE }).catch(() => undefined);
       if (enabled) void hold().catch(() => undefined);
       else setTimeout(() => void options.closeOffscreenIfIdle?.().catch(() => undefined), 2_000);

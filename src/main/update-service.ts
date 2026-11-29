@@ -119,7 +119,6 @@ interface UpdateServiceOptions {
   checkTimeoutMs?: number;
   downloadStallTimeoutMs?: number;
   installTimeoutMs?: number;
-  random?: () => number;
 }
 
 export interface UpdateDiagnosticEvent {
@@ -159,7 +158,6 @@ function unsupportedMessage(): string {
 
 export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   readonly #updater: UpdateAdapter;
-  readonly #random: () => number;
   readonly #options: Required<
     Pick<UpdateServiceOptions, "currentVersion" | "enabled" | "platform" | "initialCheckDelayMs" | "checkIntervalMs">
   > &
@@ -216,7 +214,6 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   constructor(updater: UpdateAdapter, options: UpdateServiceOptions) {
     super();
     this.#updater = updater;
-    this.#random = options.random ?? Math.random;
     this.#autoDownload = options.autoDownload;
     this.#options = {
       ...options,
@@ -747,8 +744,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
 
   #jitteredCheckDelay(delayMs: number, initial: boolean): number {
     if (delayMs <= 0) return 0;
-    const sample = Math.min(1, Math.max(0, this.#random()));
-    return initial ? Math.round(delayMs * (1 + sample)) : Math.round(delayMs * (0.75 + sample * 0.5));
+    return initial ? Math.round(delayMs * (1 + Math.random())) : Math.round(delayMs * (0.75 + Math.random() * 0.5));
   }
 
   #scheduleCheck(delayMs: number, initial = false): void {

@@ -25,11 +25,6 @@ export type ReportTransport = (
   report: Report,
   signal: AbortSignal,
 ) => Effect.Effect<ReportTransportOutcome, TelemetryFailure>;
-interface ReportQueueOptions {
-  readonly batchLimit?: number;
-  readonly flushPaceMs?: number;
-  readonly persistDebounceMs?: number;
-}
 export const REPORT_LIMIT = 1_000;
 export const REPORT_BYTES = 1_048_576;
 export const REPORT_TTL = 7 * 24 * 60 * 60 * 1_000;
@@ -61,9 +56,6 @@ function normalizeOutcome(outcome: ReportTransportOutcome): {
 
 export class ReportQueue {
   readonly #lock = Semaphore.makeUnsafe(1);
-  readonly #batchLimit: number;
-  readonly #flushPaceMs: number;
-  readonly #persistDebounceMs: number;
   #reports: Report[] = [];
   #unwritten: Report[] = [];
   #loadedUnwrittenIds = new Set<string>();
@@ -90,12 +82,7 @@ export class ReportQueue {
     readonly now: () => number = Date.now,
     readonly random: () => number = Math.random,
     readonly makeId: () => string = () => crypto.randomUUID(),
-    options: ReportQueueOptions = {},
-  ) {
-    this.#batchLimit = Math.max(1, options.batchLimit ?? REPORT_FLUSH_BATCH_LIMIT);
-    this.#flushPaceMs = Math.max(0, options.flushPaceMs ?? REPORT_FLUSH_PACE_MS);
-    this.#persistDebounceMs = Math.max(0, options.persistDebounceMs ?? REPORT_PERSIST_DEBOUNCE_MS);
-  }
+  ) {}
 
   configure(enabled: boolean, profileId: string | null): Effect.Effect<void> {
     if (!isReportProfileId(profileId)) return this.configure(false, null);
@@ -174,14 +161,6 @@ export class ReportQueue {
   }
 
   #scheduleRecordWork(generation: number): void {
-    if (this.#persistDebounceMs === 0) {
-      if (this.#timer) {
-        Effect.runFork(this.#persistPending(generation));
-      } else {
-        Effect.runFork(this.flush());
-      }
-      return;
-    }
     if (this.#persistTimer !== undefined) return;
     this.#persistTimer = setTimeout(() => {
       this.#persistTimer = undefined;
@@ -191,7 +170,7 @@ export class ReportQueue {
       } else {
         Effect.runFork(this.flush());
       }
-    }, this.#persistDebounceMs);
+    }, REPORT_PERSIST_DEBOUNCE_MS);
     unrefTimer(this.#persistTimer);
   }
 
@@ -333,20 +312,17 @@ export class ReportQueue {
   }
 
   #nextRetryDelay(failure: TelemetryFailure): number {
-    const sample = Math.min(1, Math.max(0, this.random()));
     const expBase = Math.min(REPORT_MAX_RETRY_DELAY_MS, 1_000 * 2 ** Math.min(this.#retry++, 9));
     if (failure.retryAfterMs !== undefined && Number.isFinite(failure.retryAfterMs) && failure.retryAfterMs > 0) {
       const jitterSpan = Math.min(failure.retryAfterMs, 60_000);
-      return Math.min(REPORT_MAX_RETRY_AFTER_MS, Math.round(failure.retryAfterMs + sample * jitterSpan));
+      return Math.min(REPORT_MAX_RETRY_AFTER_MS, Math.round(failure.retryAfterMs + this.random() * jitterSpan));
     }
     const ceiling = failure.throttled ? Math.max(REPORT_THROTTLED_MIN_DELAY_MS, expBase) : expBase;
-    return Math.max(250, Math.round(sample * ceiling));
+    return Math.max(250, Math.round(this.random() * ceiling));
   }
 
   #nextPaceDelay(): number {
-    if (this.#flushPaceMs <= 0) return 0;
-    const sample = Math.min(1, Math.max(0, this.random()));
-    return Math.round(this.#flushPaceMs * (0.5 + sample));
+    return Math.round(REPORT_FLUSH_PACE_MS * (0.5 + this.random()));
   }
 
   readonly flush = Effect.fn("ReportQueue.flush")(function* (this: ReportQueue) {
@@ -361,7 +337,7 @@ export class ReportQueue {
     yield* Effect.gen({ self: this }, function* () {
       let sentInBatch = 0;
       while (
-        sentInBatch < this.#batchLimit &&
+        sentInBatch < REPORT_FLUSH_BATCH_LIMIT &&
         this.#enabled &&
         !this.#closed &&
         !this.#closing &&
@@ -402,7 +378,7 @@ export class ReportQueue {
             this.#loadedUnwrittenIds.delete(report.id);
             this.#absorbUnwritten();
             const remaining = this.#reports.length;
-            if (this.storage.acquire || remaining === 0 || sentInBatch + 1 >= this.#batchLimit) {
+            if (this.storage.acquire || remaining === 0 || sentInBatch + 1 >= REPORT_FLUSH_BATCH_LIMIT) {
               yield* this.#persistIfDirty();
             }
             return { sent: true, remaining: this.#reports.length + this.#unwritten.length };

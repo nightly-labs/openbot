@@ -10,27 +10,17 @@ import { Context, Effect, Layer, Schema } from "effect";
 const SITE_METADATA_CACHE_TTL_SECONDS = 20;
 const SITE_METADATA_CACHE_TTL_MS = SITE_METADATA_CACHE_TTL_SECONDS * 1_000;
 
-interface SiteObjectHead {
-  readonly size: number;
-  readonly httpEtag: string;
-}
-
-interface SiteObjectBody extends SiteObjectHead {
-  readonly body: ReadableStream;
-  json(): Promise<unknown>;
-}
-
 interface SiteBucket {
-  get(key: string, options?: R2GetOptions): Promise<SiteObjectBody | SiteObjectHead | null>;
+  get(key: string, options?: R2GetOptions): Promise<R2ObjectBody | R2Object | null>;
 }
 
-export interface SiteRouterEnv {
+interface SiteRouterEnv {
   SITES: SiteBucket;
   SITE_SERVE_ENABLED?: string;
   ACCOUNT_ORIGIN?: string;
 }
 
-export interface SiteRouterRuntime {
+interface SiteRouterRuntime {
   assetCache: Pick<Cache, "match" | "put">;
   schedule(work: Effect.Effect<void>): void;
 }
@@ -69,7 +59,7 @@ const storageCall = <A>(operation: () => Promise<A>) =>
 class SiteStorage extends Context.Service<
   SiteStorage,
   {
-    get(key: string, options?: R2GetOptions): Effect.Effect<SiteObjectBody | SiteObjectHead | null, SiteStorageError>;
+    get(key: string, options?: R2GetOptions): Effect.Effect<R2ObjectBody | R2Object | null, SiteStorageError>;
   }
 >()("@openbot/site-router/SiteStorage") {
   static layer(bucket: SiteBucket) {
@@ -230,23 +220,34 @@ const readCachedBlockStatus = Effect.fn("SiteRouter.readCachedBlockStatus")(
     ),
 );
 
+function putMetadataCache(runtime: SiteRouterRuntime, request: Request, response: Response, event: string): void {
+  runtime.schedule(
+    storageCall(() => runtime.assetCache.put(request, response)).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          console.error(JSON.stringify({ event, message: error.message }));
+        }),
+      ),
+    ),
+  );
+}
+
 const readBlockStatus = Effect.fn("SiteRouter.readBlockStatus")(function* (
   hostname: string,
   now: number,
   storage: {
-    get(key: string, options?: R2GetOptions): Effect.Effect<SiteObjectBody | SiteObjectHead | null, SiteStorageError>;
+    get(key: string, options?: R2GetOptions): Effect.Effect<R2ObjectBody | R2Object | null, SiteStorageError>;
   },
   runtime?: SiteRouterRuntime,
   bypassCache = false,
 ) {
-  const cache = runtime?.assetCache;
-  if (cache && !bypassCache) {
-    const cached = yield* readCachedBlockStatus(hostname, now, cache);
+  if (runtime && !bypassCache) {
+    const cached = yield* readCachedBlockStatus(hostname, now, runtime.assetCache);
     if (cached !== undefined) return cached;
   }
   const blockMarker = yield* storage.get(hostedSiteBlockKey(hostname));
   const blocked = blockMarker !== null;
-  if (cache && runtime) {
+  if (runtime) {
     const response = new Response(null, {
       status: 200,
       headers: {
@@ -255,15 +256,7 @@ const readBlockStatus = Effect.fn("SiteRouter.readBlockStatus")(function* (
         "X-OpenBot-Cached-At": String(now),
       },
     });
-    runtime.schedule(
-      storageCall(() => cache.put(blockCacheRequest(hostname), response)).pipe(
-        Effect.catch((error) =>
-          Effect.sync(() => {
-            console.error(JSON.stringify({ event: "site_block_cache_write_error", message: error.message }));
-          }),
-        ),
-      ),
-    );
+    putMetadataCache(runtime, blockCacheRequest(hostname), response, "site_block_cache_write_error");
   }
   return blocked;
 });
@@ -294,19 +287,18 @@ const readRouteLookup = Effect.fn("SiteRouter.readRouteLookup")(function* (
   hostname: string,
   now: number,
   storage: {
-    get(key: string, options?: R2GetOptions): Effect.Effect<SiteObjectBody | SiteObjectHead | null, SiteStorageError>;
+    get(key: string, options?: R2GetOptions): Effect.Effect<R2ObjectBody | R2Object | null, SiteStorageError>;
   },
   runtime?: SiteRouterRuntime,
   bypassCache = false,
 ): Effect.fn.Return<RouteLookup, SiteStorageError> {
-  const cache = runtime?.assetCache;
-  if (cache && !bypassCache) {
-    const cached = yield* readCachedRoute(hostname, now, cache);
+  if (runtime && !bypassCache) {
+    const cached = yield* readCachedRoute(hostname, now, runtime.assetCache);
     if (cached !== undefined) return cached;
   }
   const routeObject = yield* storage.get(hostedSiteRouteKey(hostname));
   if (!routeObject) {
-    if (cache && runtime) {
+    if (runtime) {
       const response = new Response(null, {
         status: 200,
         headers: {
@@ -315,22 +307,14 @@ const readRouteLookup = Effect.fn("SiteRouter.readRouteLookup")(function* (
           "X-OpenBot-Cached-At": String(now),
         },
       });
-      runtime.schedule(
-        storageCall(() => cache.put(routeCacheRequest(hostname), response)).pipe(
-          Effect.catch((error) =>
-            Effect.sync(() => {
-              console.error(JSON.stringify({ event: "site_route_cache_write_error", message: error.message }));
-            }),
-          ),
-        ),
-      );
+      putMetadataCache(runtime, routeCacheRequest(hostname), response, "site_route_cache_write_error");
     }
     return { kind: "missing" };
   }
   if (!hasBody(routeObject)) return { kind: "invalid" };
   const route = yield* readRouteManifest(routeObject);
   if (!route) return { kind: "invalid" };
-  if (cache && runtime) {
+  if (runtime) {
     const response = new Response(JSON.stringify(route), {
       status: 200,
       headers: {
@@ -340,15 +324,7 @@ const readRouteLookup = Effect.fn("SiteRouter.readRouteLookup")(function* (
         "X-OpenBot-Cached-At": String(now),
       },
     });
-    runtime.schedule(
-      storageCall(() => cache.put(routeCacheRequest(hostname), response)).pipe(
-        Effect.catch((error) =>
-          Effect.sync(() => {
-            console.error(JSON.stringify({ event: "site_route_cache_write_error", message: error.message }));
-          }),
-        ),
-      ),
-    );
+    putMetadataCache(runtime, routeCacheRequest(hostname), response, "site_route_cache_write_error");
   }
   return { kind: "ok", route, fromCache: false };
 });
@@ -411,7 +387,7 @@ function assetRevalidationHeaders(request: Request, mimeType: string): Headers |
   return new Headers({ "If-None-Match": ifNoneMatch });
 }
 
-function hasBody(object: SiteObjectHead | SiteObjectBody): object is SiteObjectBody {
+function hasBody(object: R2Object | R2ObjectBody): object is R2ObjectBody {
   return "body" in object;
 }
 
@@ -444,7 +420,7 @@ function resolveFile(route: HostedSiteRouteManifest, path: string): HostedSiteRo
   return route.spaFallback ? (fileAt("index.html") ?? null) : null;
 }
 
-const readRouteManifest = Effect.fn("SiteRouter.readRouteManifest")(function* (object: SiteObjectBody) {
+const readRouteManifest = Effect.fn("SiteRouter.readRouteManifest")(function* (object: R2ObjectBody) {
   if (object.size > 64 * 1024) return null;
   return yield* storageCall(() => object.json()).pipe(
     Effect.flatMap((value) =>

@@ -13,6 +13,7 @@ export const BROWSER_ANSWER_MESSAGE = "openbot-browser-answer";
 export const BROWSER_HOLD_MESSAGE = "openbot-browser-hold";
 
 export const SHARING_KEY = "openbot.client-browser.sharing.v1";
+export const SHARING_ENABLED_KEY = "openbot.client-browser.sharing-enabled.v1";
 export const SITES_KEY = "openbot.client-browser.sites.v1";
 export const ASKS_KEY = "openbot.client-browser.asks.v1";
 export const PRESENCE_KEY = "openbot.client-browser.presence.v1";
@@ -98,7 +99,7 @@ export interface PresenceAck {
 }
 
 export function decodeSharingEnabled(value: unknown): boolean {
-  return isDynamicRecord(value) && value.enabled === true;
+  return value === true;
 }
 
 export function decodeSharingGroupId(value: unknown): number | null {
@@ -120,17 +121,12 @@ export const OFFSCREEN_TARGET_RETRY_MS = 30_000;
 export const OFFSCREEN_TARGET_RETRY_MAX_MS = 5 * 60_000;
 const OFFSCREEN_HOLD_MS = 30_000;
 
-export function nextOffscreenRetryDelayMs(
-  previousBaseMs: number | null,
-  random: () => number = Math.random,
-): { baseDelayMs: number; delayMs: number } {
+export function nextOffscreenRetryDelayMs(previousBaseMs: number | null): { baseDelayMs: number; delayMs: number } {
   const baseDelayMs =
     previousBaseMs !== null ? Math.min(previousBaseMs * 2, OFFSCREEN_TARGET_RETRY_MAX_MS) : OFFSCREEN_TARGET_RETRY_MS;
-  const sample = Math.min(1, Math.max(0, random()));
-  return { baseDelayMs, delayMs: Math.round(baseDelayMs * (0.5 + sample * 0.5)) };
+  return { baseDelayMs, delayMs: Math.round(baseDelayMs * (0.5 + Math.random() * 0.5)) };
 }
 
-export function nextOffscreenHoldDelayMs(random: () => number = Math.random): number {
-  const sample = Math.min(1, Math.max(0, random()));
-  return Math.round(OFFSCREEN_HOLD_MS * (0.7 + sample * 0.6));
+export function nextOffscreenHoldDelayMs(): number {
+  return Math.round(OFFSCREEN_HOLD_MS * (0.7 + Math.random() * 0.6));
 }

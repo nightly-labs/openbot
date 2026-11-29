@@ -29,10 +29,8 @@ export function createClientBrowserLink(options: {
   request: TeamApiRequest;
   capabilities: readonly string[];
   onPresence?: (presence: ClientBrowserPresence) => void;
-  random?: () => number;
 }): ClientBrowserLink {
   const supported = options.capabilities.includes(CLIENT_BROWSER_CAPABILITY);
-  const random = options.random ?? Math.random;
   let disposed = false;
   let shared = false;
   let wantSharing = false;
@@ -50,13 +48,12 @@ export function createClientBrowserLink(options: {
   function scheduleHeartbeat(): void {
     stopHeartbeat();
     if (disposed || (!shared && !wantSharing)) return;
-    const sample = Math.min(1, Math.max(0, random()));
     heartbeat = setTimeout(
       () => {
         heartbeat = undefined;
         sync();
       },
-      Math.round(HEARTBEAT_MS * (0.8 + sample * 0.4)),
+      Math.round(HEARTBEAT_MS * (0.8 + Math.random() * 0.4)),
     );
   }
 

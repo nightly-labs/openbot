@@ -2,7 +2,7 @@ import { type ReportTransport, telemetryIO } from "./queue";
 
 const MAX_RETRY_AFTER_MS = 60 * 60 * 1_000;
 
-function parseRetryAfterMs(header: string | null, nowMs: number = Date.now()): number | undefined {
+function parseRetryAfterMs(header: string | null): number | undefined {
   if (!header) return undefined;
   const trimmed = header.trim();
   if (!trimmed) return undefined;
@@ -13,21 +13,17 @@ function parseRetryAfterMs(header: string | null, nowMs: number = Date.now()): n
   }
   const timestamp = Date.parse(trimmed);
   if (!Number.isFinite(timestamp)) return undefined;
-  return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, timestamp - nowMs));
+  return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, timestamp - Date.now()));
 }
-
-type TelemetryFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
 export function openPanelTransport(options: {
   clientId: string;
   clientSecret?: string;
   origin?: string;
   endpoint?: string;
-  fetch?: TelemetryFetch;
-  now?: () => number;
+  fetch?: typeof globalThis.fetch;
 }): ReportTransport {
   const send = options.fetch ?? globalThis.fetch;
-  const now = options.now ?? Date.now;
   return (report, signal) =>
     telemetryIO(async () => {
       const response = await send(options.endpoint ?? "https://analytics.openbot.run/api/track", {
@@ -64,7 +60,7 @@ export function openPanelTransport(options: {
       await response.body?.cancel();
       if (response.status === 200 || response.status === 202) return { accepted: true };
       if (response.status === 429 || response.status === 503) {
-        const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"), now());
+        const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
         return { accepted: false, throttled: true, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) };
       }
       return { accepted: false };

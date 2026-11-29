@@ -12,33 +12,25 @@ import type { StoredRemoteServer } from "./remote-server-stored-shape";
 import type { RemoteWorkflowError } from "./remote-service-effects";
 import { fingerprint } from "./team-store";
 
-export function jitteredPollDelay(intervalMs: number, random: () => number = Math.random): number {
+export function jitteredPollDelay(intervalMs: number): number {
   if (intervalMs <= 0) return 0;
-  const sample = Math.min(1, Math.max(0, random()));
-  return Math.round(intervalMs * (0.75 + sample * 0.5));
+  return Math.round(intervalMs * (0.75 + Math.random() * 0.5));
 }
 
 export function watchRemoteHostDirectory(options: {
   isActive(): boolean;
   refresh(): Effect.Effect<void, RemoteWorkflowError>;
-  intervalMs?: number;
-  random?: () => number;
 }): () => void {
-  const intervalMs = options.intervalMs ?? REMOTE_ACCOUNT_CHECK_INTERVAL_MS;
-  const random = options.random ?? Math.random;
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const schedule = () => {
     if (stopped) return;
-    timer = setTimeout(
-      () => {
-        timer = null;
-        if (stopped) return;
-        if (options.isActive()) void Effect.runPromise(options.refresh().pipe(Effect.catch(() => Effect.void)));
-        schedule();
-      },
-      jitteredPollDelay(intervalMs, random),
-    );
+    timer = setTimeout(() => {
+      timer = null;
+      if (stopped) return;
+      if (options.isActive()) void Effect.runPromise(options.refresh().pipe(Effect.catch(() => Effect.void)));
+      schedule();
+    }, jitteredPollDelay(REMOTE_ACCOUNT_CHECK_INTERVAL_MS));
     timer.unref();
   };
   schedule();
