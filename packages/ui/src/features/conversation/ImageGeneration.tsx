@@ -65,7 +65,8 @@ export function ImageGeneration(props: ImageGenerationProps) {
     (address) => retry.giveUp(address),
   );
   const retry = createImageLoadRetry(imageUrl);
-  const pending = () => props.loading === true || retry.waiting();
+  const retrying = () => retry.waiting() || (copyFailed() && imageUrl() === props.copyUrl);
+  const pending = () => props.loading === true || retrying();
   let image: HTMLImageElement | undefined;
   const readRatio = (element: HTMLImageElement) => {
     const { naturalHeight, naturalWidth } = element;
@@ -88,7 +89,7 @@ export function ImageGeneration(props: ImageGenerationProps) {
     props.status === "completed" && !props.attachment?.previewUrl && props.loading !== true;
   const isAttachment = () => props.presentation === "attachment";
   const hasImage = () =>
-    props.status === "completed" && Boolean(props.attachment?.previewUrl) && !previewError() && !retry.waiting();
+    props.status === "completed" && Boolean(props.attachment?.previewUrl) && !previewError() && !retrying();
   const hasFailure = () =>
     props.status === "failed" || props.status === "interrupted" || previewError() || previewUnavailable();
   const failure = () =>
