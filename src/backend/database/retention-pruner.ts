@@ -2,32 +2,17 @@ import type { DatabaseCore } from "./database-core";
 import { databaseRow, databaseRows, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 import { withTransaction } from "./sqlite-transaction";
 
-export interface RetentionPruneOptions {
-  nowMs?: number;
-  retentionMs?: number;
-  maxActivitiesPerThread?: number;
-  maxSyncTombstonesPerOwner?: number;
-}
-
 export interface RetentionPruneResult {
   threadActivitiesRemoved: number;
   syncTombstonesRemoved: number;
 }
 
-const DEFAULT_RETENTION_MS = 30 * 24 * 60 * 60_000;
-const DEFAULT_MAX_ACTIVITIES_PER_THREAD = 500;
-const MIN_SYNC_TOMBSTONES_PER_OWNER = 1_001;
-const DEFAULT_MAX_SYNC_TOMBSTONES_PER_OWNER = 1_001;
+const RETENTION_MS = 30 * 24 * 60 * 60_000;
+const MAX_ACTIVITIES_PER_THREAD = 500;
+const MAX_SYNC_TOMBSTONES_PER_OWNER = 1_001;
 
-export function pruneDatabaseRetention(core: DatabaseCore, options: RetentionPruneOptions = {}): RetentionPruneResult {
-  const nowMs = options.nowMs ?? Date.now();
-  const retentionMs = options.retentionMs ?? DEFAULT_RETENTION_MS;
-  const maxActivities = Math.max(0, options.maxActivitiesPerThread ?? DEFAULT_MAX_ACTIVITIES_PER_THREAD);
-  const maxTombstones = Math.max(
-    MIN_SYNC_TOMBSTONES_PER_OWNER,
-    options.maxSyncTombstonesPerOwner ?? DEFAULT_MAX_SYNC_TOMBSTONES_PER_OWNER,
-  );
-  const cutoffIso = new Date(nowMs - retentionMs).toISOString();
+export function pruneDatabaseRetention(core: DatabaseCore): RetentionPruneResult {
+  const cutoffIso = new Date(Date.now() - RETENTION_MS).toISOString();
   const db = core.connection;
 
   const threadIds = databaseRows(db.prepare("SELECT thread_id FROM projection_threads").all()).map((row) =>
@@ -43,15 +28,10 @@ export function pruneDatabaseRetention(core: DatabaseCore, options: RetentionPru
     `DELETE FROM projection_thread_activities
      WHERE thread_id = ? AND last_event_sequence < ? AND created_at < ?`,
   );
-  const deleteAllOldActivities = db.prepare(
-    `DELETE FROM projection_thread_activities
-     WHERE thread_id = ? AND created_at < ?`,
-  );
   let threadActivitiesRemoved = 0;
   for (const threadId of threadIds) {
     threadActivitiesRemoved += withTransaction(db, () => {
-      if (maxActivities === 0) return Number(deleteAllOldActivities.run(threadId, cutoffIso).changes);
-      const boundary = databaseRow(activityBoundary.get(threadId, maxActivities - 1));
+      const boundary = databaseRow(activityBoundary.get(threadId, MAX_ACTIVITIES_PER_THREAD - 1));
       if (!boundary) return 0;
       const cutoffSequence = requiredNumberColumn(boundary, "last_event_sequence");
       return Number(deleteOldActivities.run(threadId, cutoffSequence, cutoffIso).changes);
@@ -78,7 +58,7 @@ export function pruneDatabaseRetention(core: DatabaseCore, options: RetentionPru
   let syncTombstonesRemoved = 0;
   for (const owner of owners) {
     syncTombstonesRemoved += withTransaction(db, () => {
-      const boundary = databaseRow(syncBoundary.get(owner.scope, owner.ownerId, maxTombstones));
+      const boundary = databaseRow(syncBoundary.get(owner.scope, owner.ownerId, MAX_SYNC_TOMBSTONES_PER_OWNER));
       if (!boundary) return 0;
       const cutoffSequence = requiredNumberColumn(boundary, "sequence");
       return Number(deleteOldTombstones.run(owner.scope, owner.ownerId, cutoffSequence).changes);

@@ -51,11 +51,7 @@ import {
   type ProviderHistoryTurnCursor,
 } from "./database/provider-history-store";
 import { type ProviderSession, ProviderSessions } from "./database/provider-sessions";
-import {
-  pruneDatabaseRetention,
-  type RetentionPruneOptions,
-  type RetentionPruneResult,
-} from "./database/retention-pruner";
+import { pruneDatabaseRetention, type RetentionPruneResult } from "./database/retention-pruner";
 import { withTransaction } from "./database/sqlite-transaction";
 import { ThreadEventCompaction, type ThreadEventCompactionBatch } from "./database/thread-event-compaction";
 import { ThreadReplay } from "./database/thread-replay";
@@ -706,8 +702,8 @@ export class OpenBotDatabase {
     return this.#mailbox.readMailboxState();
   }
 
-  pruneRetention(options?: RetentionPruneOptions): RetentionPruneResult {
-    return pruneDatabaseRetention(this.#core, options);
+  pruneRetention(): RetentionPruneResult {
+    return pruneDatabaseRetention(this.#core);
   }
 
   backfillMessageSearchBatch(batchSize?: number): number {
