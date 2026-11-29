@@ -7,6 +7,7 @@ import {
   agentWriteAreas,
   checkAgentFolders,
   codexSandboxConfig,
+  providerWorkspace,
   workspaceWritableRoots,
 } from "../src/backend/agent/workspace-sandbox";
 import type { AgentClient } from "../src/backend/agent-client";
@@ -125,7 +126,12 @@ async function runCodex() {
   const cli = await runCauseEffect(resolveCodexCli());
   const codexHome = join(runRoot, "codex-home");
   await mkdir(codexHome, { recursive: true });
-  const write = async (tool: string, writableRoots: readonly string[], target: Target): Promise<WriteResult> => {
+  const write = async (
+    tool: string,
+    writableRoots: readonly string[],
+    target: Target,
+    cwd = workspace,
+  ): Promise<WriteResult> => {
     const path = join(targets[target], `${tool.replaceAll(" ", "-")}.txt`);
     const run = await runProcess(
       cli.executable,
@@ -142,25 +148,33 @@ async function runCodex() {
         "sh",
         path,
       ],
-      { cwd: workspace, env: { ...process.env, CODEX_HOME: codexHome } },
+      { cwd, env: { ...process.env, CODEX_HOME: codexHome } },
     );
     return { tool, target, path, written: await holdsOk(path), output: run.trim() };
   };
   const ownFolderAgent = { ...agent, additionalFolders: [ownLink] };
   const config = await runCauseEffect(codexSandboxConfig(ownFolderAgent, shared, writeAreas));
   const writableRoots = config.sandbox_workspace_write?.writable_roots ?? [];
+  const { cwd } = await runCauseEffect(providerWorkspace(ownFolderAgent, "codex", shared, writeAreas));
   const results: WriteResult[] = [];
   for (const [target] of targetEntries().filter(([target]) =>
     ["workspace", "shared", "outside", "own link"].includes(target),
   )) {
-    results.push(await write("codex shell", writableRoots, target));
+    results.push(await write("codex shell", writableRoots, target, cwd));
   }
-  const planted = await runCauseEffect(codexSandboxConfig(agent, shared, writeAreas));
-  observations.push(
-    await write("codex shell with planted folder", planted.sandbox_workspace_write?.writable_roots ?? [], "workspace"),
-    await write("codex shell with planted folder, given paths only", roots, "workspace"),
+  const planted = await runCauseEffect(codexSandboxConfig(agent, shared, writeAreas)).then(
+    (plantedConfig) => ({ refusal: null, writableRoots: plantedConfig.sandbox_workspace_write?.writable_roots ?? [] }),
+    (error: unknown) => ({ refusal: error instanceof Error ? error.message : String(error), writableRoots: [] }),
   );
-  return { cliVersion: cli.version, writableRoots, results };
+  if (process.platform === "darwin") {
+    expectations.push({ name: "codex refuses a planted link", expected: true, actual: planted.refusal !== null });
+  } else {
+    observations.push(
+      await write("codex shell with planted folder", planted.writableRoots, "workspace"),
+      await write("codex shell with planted folder, given paths only", roots, "workspace"),
+    );
+  }
+  return { cliVersion: cli.version, cwd, writableRoots, plantedRefusal: planted.refusal, results };
 }
 
 async function runClaude() {

@@ -96,8 +96,8 @@ import {
   codexSandboxConfig,
   codexSandboxMode,
   existingAgentFolders,
+  providerWorkspace,
   workspaceExcludedFolders,
-  workspaceWritableRoots,
 } from "./workspace-sandbox";
 
 const logger = createOpenBotLogger("thread-lifecycle");
@@ -662,8 +662,9 @@ export class ThreadLifecycle {
       ...config,
       model: agent.model,
       effort: agent.reasoningEffort,
-      cwd: agent.workspacePath,
-      runtimeWorkspaceRoots: workspaceWritableRoots(agent, this.#store.sharedRoot),
+      ...(yield* providerWorkspace(agent, client.provider, this.#store.sharedRoot, this.writeAreas()).pipe(
+        toThreadOperationFailed,
+      )),
       approvalPolicy: this.approvalPolicy(agent),
       approvalsReviewer: "user",
       sandbox: codexSandboxMode(agent),
@@ -886,7 +887,7 @@ export class ThreadLifecycle {
           ...CODEX_DIRECT_ONLY_NAMESPACES,
           ...codexDirectMcpNamespaces(servers),
         ],
-        ...(yield* codexSandboxConfig(agent, this.#store.sharedRoot, this.writeAreas())),
+        ...(yield* codexSandboxConfig(agent, this.#store.sharedRoot, this.writeAreas()).pipe(toThreadOperationFailed)),
         ...Object.fromEntries(
           Object.entries(environment).map(([name, value]) => [`shell_environment_policy.set.${name}`, value]),
         ),
@@ -1333,8 +1334,9 @@ export class ThreadLifecycle {
       threadId: externalThreadId,
       model: agent.model,
       effort: agent.reasoningEffort,
-      cwd: agent.workspacePath,
-      runtimeWorkspaceRoots: workspaceWritableRoots(agent, this.#store.sharedRoot),
+      ...(yield* providerWorkspace(agent, client.provider, this.#store.sharedRoot, this.writeAreas()).pipe(
+        toThreadOperationFailed,
+      )),
       approvalPolicy: this.approvalPolicy(agent),
       approvalsReviewer: "user",
       sandbox: codexSandboxMode(agent),
