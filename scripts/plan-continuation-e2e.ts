@@ -1013,7 +1013,13 @@ try {
     const request = /<request>\n([\s\S]*?)\n<\/request>/.exec(check.text)?.[1] ?? "";
     const replies = /<teammate-replies>\n([\s\S]*?)\n<\/teammate-replies>/.exec(check.text)?.[1] ?? "";
     assert.ok(request.startsWith("Move all 60 routines to Mover."), "The check judges the user's request.");
-    assert.ok(request.includes("Status 3?"), "The check also sees the user's later messages.");
+    const later = /<later-chat>\n([\s\S]*?)\n<\/later-chat>/.exec(check.text)?.[1] ?? "";
+    assert.ok(!request.includes("Status"), "The request holds only the user's original message.");
+    assert.ok(later.includes("user: Status 3?"), "The check sees the later chat.");
+    assert.ok(
+      later.includes("assistant: Mover still works (3)."),
+      "The check sees the agent's answers in the later chat.",
+    );
     assert.ok(replies.startsWith("Routine 1 of 60 moved."), "The teammate's answer is evidence.");
     const leadThread = turnsSince(mark).find((turn) => turn.text.includes("Move all 60 routines"))?.threadId;
     assert.equal(
