@@ -342,6 +342,8 @@ export const messages = {
     "Gemini heeft het verzoek geweigerd, omdat een limiet op het aantal verzoeken of het quotum van het abonnement is bereikt. Wacht een paar minuten of kies een ander model, en probeer het opnieuw.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google meldt dat een gebruikslimiet van Gemini is bereikt. De limiet kan voor één model gelden, dus de gebruikspagina van je abonnement kan meer resterend tonen. Kies een ander Gemini-model, of wacht tot de limiet wordt gereset.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google heeft een groep modellen in je abonnement geblokkeerd tot de limiet wordt gereset. Een ander Gemini-model kan dezelfde limiet hebben. Wacht op de reset, of kies een model van een andere provider.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini kan dit model nu niet gebruiken. Kies een ander model en probeer het opnieuw.\n{detail}",
   "error.provider.antigravityServiceFailure":
