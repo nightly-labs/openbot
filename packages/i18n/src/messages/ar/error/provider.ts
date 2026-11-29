@@ -316,6 +316,8 @@ export const messages = {
     "رفض Gemini الطلب لبلوغ حد المعدل أو حصة الخطة. انتظر بضع دقائق أو اختر نموذجًا آخر، ثم أعد المحاولة.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "تفيد Google ببلوغ حد استخدام Gemini. قد يكون الحد لنموذج واحد، لذا قد تعرض صفحة استخدام خطتك رصيدًا متبقيًا أكبر. اختر نموذج Gemini آخر، أو انتظر إعادة التعيين.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "أوقفت Google مجموعة من النماذج في خطتك حتى إعادة تعيين الحد. قد يكون لنموذج Gemini آخر الحد نفسه. انتظر إعادة التعيين، أو اختر نموذجًا من مزوّد آخر.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "لا يستطيع Gemini استخدام هذا النموذج الآن. اختر نموذجًا آخر، ثم أعد المحاولة.\n{detail}",
   "error.provider.antigravityServiceFailure":
