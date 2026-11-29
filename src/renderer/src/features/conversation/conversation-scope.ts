@@ -1852,26 +1852,27 @@ export function createConversationViewScope(props: ConversationProps) {
       messageIds: props.messageFocusRequest ? props.messages.map((message) => message.id).join("\u0000") : "",
       index: props.messageFocusRequest ? timelineIndexById().get(props.messageFocusRequest.messageId) : undefined,
     }),
-    ({ request, agentId, loaded, index }) => {
+    ({ request, agentId, loaded }) => {
       if (!request || request.agentId !== agentId || !loaded || handledMessageFocusRequests.has(request)) return;
       const focus = (frame: number) =>
         requestAnimationFrame(() => {
           if (handledMessageFocusRequests.has(request)) return;
           const messageId = CSS.escape(request.messageId);
+          const rowIndex = untrack(timelineIndexById).get(request.messageId);
           const target =
             scrollElement?.querySelector<HTMLElement>(
               `[data-chat-search-message="${messageId}"], [data-chat-search-group~="${messageId}"]`,
             ) ??
-            (index === undefined
+            (rowIndex === undefined
               ? null
-              : scrollElement?.querySelector<HTMLElement>(`.virtual-chat-row[data-index="${index}"]`));
+              : scrollElement?.querySelector<HTMLElement>(`.virtual-chat-row[data-index="${rowIndex}"]`));
           if (!target) {
-            if (index === undefined) return;
+            if (rowIndex === undefined) return;
             if (frame >= MESSAGE_FOCUS_ROW_FRAMES) {
               handledMessageFocusRequests.add(request);
               return;
             }
-            messageVirtualizer.scrollToIndex(index);
+            messageVirtualizer.scrollToIndex(rowIndex);
             focus(frame + 1);
             return;
           }
