@@ -616,6 +616,23 @@ export class BootRecovery {
         });
       }
     });
+    let totalIndexed = 0;
+    for (;;) {
+      const indexed = yield* Effect.sync(() => {
+        try {
+          return this.#store.database.backfillMessageSearchBatch(500);
+        } catch (error) {
+          eventLogger.warn("Could not backfill message search index.", {
+            name: error instanceof Error ? error.name : typeof error,
+          });
+          return 0;
+        }
+      });
+      totalIndexed += indexed;
+      if (indexed < 500) break;
+      yield* Effect.yieldNow;
+    }
+    if (totalIndexed > 0) eventLogger.info("Backfilled message search index.", { totalIndexed });
   });
 
   #refreshBackfilledConversation(agentId: string, threadId: string): void {

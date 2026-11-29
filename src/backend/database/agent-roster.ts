@@ -11,19 +11,6 @@ import {
 import { databaseRow, databaseRows, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 import { cachedStatement } from "./statement-cache";
 
-const AGENT_SCOPED_AGGREGATE_TYPES = [
-  "agent",
-  "agent-usage",
-  "agent-fast-mode",
-  "agent-hidden-routine-pause",
-  "agent-profiles",
-  "agent-duplications",
-  "channel-agent",
-  "messaging-agent",
-] as const;
-
-const THREAD_SCOPED_AGGREGATE_TYPES = ["thread", "agent-thread"] as const;
-
 type AgentRuntime = Pick<AgentSummary, "provider" | "model" | "reasoningEffort">;
 
 export interface AgentModelChange {
@@ -181,13 +168,11 @@ export class AgentRoster {
              AND event_type = 'hosted-site.terminal-pending'
              AND COALESCE(json_extract(payload_json, '$.agentId'), json_extract(payload_json, '$.botId')) = ?`,
         ).run(agentId);
-        for (const aggregateType of AGENT_SCOPED_AGGREGATE_TYPES) {
-          deleteAggregateHistory(db, aggregateType, [agentId]);
+        const targetIds = threadId ? [agentId, threadId] : [agentId];
+        for (const aggregateType of distinctAggregateTypes(db)) {
+          deleteAggregateHistory(db, aggregateType, targetIds);
         }
         if (threadId) {
-          for (const aggregateType of THREAD_SCOPED_AGGREGATE_TYPES) {
-            deleteAggregateHistory(db, aggregateType, [threadId]);
-          }
           const readCommandIds = databaseRows(
             db
               .prepare(
@@ -326,6 +311,22 @@ function claimThreadProjection(db: DatabaseSync, agent: AgentSummary, sequence: 
     WHERE projection_threads.agent_id IS NOT excluded.agent_id OR projection_threads.title IS NOT excluded.title
   `,
   ).run(agent.threadId, agent.id, agent.name, updatedAt, updatedAt, sequence);
+}
+
+function distinctAggregateTypes(db: DatabaseSync): string[] {
+  return databaseRows(
+    db
+      .prepare(
+        `WITH RECURSIVE types(t) AS (
+           SELECT MIN(aggregate_type) FROM orchestration_events
+           UNION ALL
+           SELECT (SELECT MIN(aggregate_type) FROM orchestration_events WHERE aggregate_type > t)
+           FROM types WHERE t IS NOT NULL
+         )
+         SELECT t AS aggregate_type FROM types WHERE t IS NOT NULL`,
+      )
+      .all(),
+  ).map((row) => requiredStringColumn(row, "aggregate_type"));
 }
 
 function pruneRosterEvents(db: DatabaseSync, retainedSequence: number): void {

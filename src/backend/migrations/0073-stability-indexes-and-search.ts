@@ -71,16 +71,5 @@ export const migration: OpenBotMigration = {
   name: "stability-indexes-and-search",
   up: (db) => {
     db.exec(V73_STABILITY_INDEXES_AND_SEARCH_SQL);
-    db.exec(
-      `DELETE FROM thread_message_search;
-       DELETE FROM thread_message_search_map;
-       INSERT INTO thread_message_search_map(thread_id, message_id)
-       SELECT thread_id, message_id FROM projection_thread_messages;
-       INSERT INTO thread_message_search(rowid, text)
-       SELECT map.search_rowid, COALESCE(json_extract(m.message_json, '$.text'), '')
-       FROM thread_message_search_map map
-       JOIN projection_thread_messages m
-         ON m.thread_id = map.thread_id AND m.message_id = map.message_id`,
-    );
   },
 };

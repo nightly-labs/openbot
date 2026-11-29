@@ -33,6 +33,7 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "./database-rows";
+import { withTransaction } from "./sqlite-transaction";
 
 export interface ConversationQueriesOptions {
   core: DatabaseCore;
@@ -54,6 +55,7 @@ const ARCHIVED_SIDE_THREAD_EXCLUSION = `${CHANNEL_THREAD_EXCLUSION}
 
 export class ConversationQueries {
   readonly #core: DatabaseCore;
+  #messageSearchBackfilled = false;
   readonly #latestReplies = new Map<
     string,
     { agentId: string; revision: number; message: ConversationMessage | null }
@@ -61,6 +63,62 @@ export class ConversationQueries {
 
   constructor(options: ConversationQueriesOptions) {
     this.#core = options.core;
+  }
+
+  isMessageSearchReady(): boolean {
+    if (this.#messageSearchBackfilled) return true;
+    const missing = this.#core.connection
+      .prepare(
+        `SELECT 1 FROM projection_thread_messages message
+         WHERE NOT EXISTS (
+           SELECT 1 FROM thread_message_search_map fts_map
+           WHERE fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
+         )
+         LIMIT 1`,
+      )
+      .get();
+    if (!missing) {
+      this.#messageSearchBackfilled = true;
+      return true;
+    }
+    return false;
+  }
+
+  backfillMessageSearchBatch(batchSize = 500): number {
+    const limit = Math.max(1, Math.floor(batchSize));
+    return withTransaction(this.#core.connection, () => {
+      const db = this.#core.connection;
+      const beforeRow = databaseRow(
+        db.prepare("SELECT COALESCE(MAX(search_rowid), 0) AS max_rowid FROM thread_message_search_map").get(),
+      );
+      const beforeMax = beforeRow ? requiredNumberColumn(beforeRow, "max_rowid") : 0;
+      const inserted = Number(
+        db
+          .prepare(
+            `INSERT INTO thread_message_search_map(thread_id, message_id)
+             SELECT message.thread_id, message.message_id
+             FROM projection_thread_messages message
+             WHERE NOT EXISTS (
+               SELECT 1 FROM thread_message_search_map fts_map
+               WHERE fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
+             )
+             LIMIT ?`,
+          )
+          .run(limit).changes,
+      );
+      if (inserted > 0) {
+        db.prepare(
+          `INSERT INTO thread_message_search(rowid, text)
+           SELECT fts_map.search_rowid, COALESCE(json_extract(message.message_json, '$.text'), '')
+           FROM thread_message_search_map fts_map
+           JOIN projection_thread_messages message
+             ON message.thread_id = fts_map.thread_id AND message.message_id = fts_map.message_id
+           WHERE fts_map.search_rowid > ?`,
+        ).run(beforeMax);
+      }
+      if (inserted < limit) this.#messageSearchBackfilled = true;
+      return inserted;
+    });
   }
 
   readConversation(agentId: string, threadId: string | null): ConversationSnapshot {
@@ -457,7 +515,7 @@ export class ConversationQueries {
     const textMatch = `LOWER(${storedText}) LIKE ? ESCAPE '\\'`;
     const terms = normalized.split(" ");
     const longestTerm = terms.reduce((longest, term) => (term.length > longest.length ? term : longest));
-    const useFts = [...longestTerm].length >= 3;
+    const useFts = [...longestTerm].length >= 3 && this.isMessageSearchReady();
     const ftsPhrase = useFts ? `"${longestTerm.replaceAll('"', '""')}"` : null;
     const ftsJoin = useFts
       ? `JOIN thread_message_search_map fts_map

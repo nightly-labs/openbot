@@ -650,28 +650,22 @@ export class ChannelStore {
           payload.tasks.length === 0 &&
           payload.assignments.length === 0
         ) {
-          const olderCommandIds = databaseRows(
-            db
-              .prepare(
-                `DELETE FROM orchestration_events
+          db.prepare(
+            `DELETE FROM orchestration_events
+             WHERE aggregate_type = 'channel'
+               AND aggregate_id = ?
+               AND event_type = 'channel.changed'
+               AND sequence < ?
+               AND sequence > (
+                 SELECT MIN(sequence) FROM orchestration_events
                  WHERE aggregate_type = 'channel'
                    AND aggregate_id = ?
                    AND event_type = 'channel.changed'
-                   AND sequence < ?
-                   AND sequence > (
-                     SELECT MIN(sequence) FROM orchestration_events
-                     WHERE aggregate_type = 'channel'
-                       AND aggregate_id = ?
-                       AND event_type = 'channel.changed'
-                   )
-                   AND json_array_length(payload_json, '$.messages') = 0
-                   AND json_array_length(payload_json, '$.tasks') = 0
-                   AND json_array_length(payload_json, '$.assignments') = 0
-                 RETURNING command_id`,
-              )
-              .all(channel.id, sequence, channel.id),
-          ).map((row) => requiredStringColumn(row, "command_id"));
-          deleteReceiptsOf(db, olderCommandIds);
+               )
+               AND json_array_length(payload_json, '$.messages') = 0
+               AND json_array_length(payload_json, '$.tasks') = 0
+               AND json_array_length(payload_json, '$.assignments') = 0`,
+          ).run(channel.id, sequence, channel.id);
         }
         if (written && sequence !== undefined) written(db, sequence);
         return channel;

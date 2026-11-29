@@ -1294,35 +1294,25 @@ export class TeamApiServer {
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.invitationPreview) {
         const body = await readJson(request);
         this.#assertRateLimit(request, "__invitation_preview__");
-        try {
-          return this.#json(
-            response,
-            200,
-            this.#options.store.previewInvite(stringField(body, "inviteToken", false, INPUT_LIMITS.identifier)),
-          );
-        } catch (error) {
-          this.#recordRateFailure(request, "__invitation_preview__");
-          throw error;
-        }
+        const preview = this.#options.store.previewInvite(
+          stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
+        );
+        this.#clearRateLimit(request, "__invitation_preview__");
+        return this.#json(response, 200, preview);
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.server) {
         const body = await readJson(request);
         const username = stringField(body, "username", false, 64);
         this.#assertRateLimit(request, username);
-        try {
-          const result = await runCauseEffect(
-            this.#options.store.acceptInvite(
-              stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
-              username,
-              stringField(body, "password", false, 256),
-            ),
-          );
-          this.#clearRateLimit(request, username);
-          return this.#json(response, 201, result);
-        } catch (error) {
-          this.#recordRateFailure(request, username);
-          throw error;
-        }
+        const result = await runCauseEffect(
+          this.#options.store.acceptInvite(
+            stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
+            username,
+            stringField(body, "password", false, 256),
+          ),
+        );
+        this.#clearRateLimit(request, username);
+        return this.#json(response, 201, result);
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.account) {
         const body = await readJson(request);
@@ -1332,34 +1322,24 @@ export class TeamApiServer {
         );
         if (!user) return this.#json(response, 401, { error: sourceText("error.team.signInRequired") });
         this.#assertRateLimit(request, user.email);
-        try {
-          const result = await runCauseEffect(
-            this.#options.store.acceptInviteWithAccount(
-              stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
-              user,
-            ),
-          );
-          this.#clearRateLimit(request, user.email);
-          return this.#json(response, 201, result);
-        } catch (error) {
-          this.#recordRateFailure(request, user.email);
-          throw error;
-        }
+        const result = await runCauseEffect(
+          this.#options.store.acceptInviteWithAccount(
+            stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
+            user,
+          ),
+        );
+        this.#clearRateLimit(request, user.email);
+        return this.#json(response, 201, result);
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.auth.login) {
         const body = await readJson(request);
         const username = stringField(body, "username", false, 64);
         this.#assertRateLimit(request, username);
-        try {
-          const result = await runCauseEffect(
-            this.#options.store.login(username, stringField(body, "password", false, 256)),
-          );
-          this.#clearRateLimit(request, username);
-          return this.#json(response, 200, result);
-        } catch (error) {
-          this.#recordRateFailure(request, username);
-          throw error;
-        }
+        const result = await runCauseEffect(
+          this.#options.store.login(username, stringField(body, "password", false, 256)),
+        );
+        this.#clearRateLimit(request, username);
+        return this.#json(response, 200, result);
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.auth.account) {
         const body = await readJson(request);
@@ -1369,14 +1349,9 @@ export class TeamApiServer {
         );
         if (!user) return this.#json(response, 401, { error: sourceText("error.team.signInRequired") });
         this.#assertRateLimit(request, user.email);
-        try {
-          const result = await runCauseEffect(this.#options.store.loginWithAccount(user));
-          this.#clearRateLimit(request, user.email);
-          return this.#json(response, 200, result);
-        } catch (error) {
-          this.#recordRateFailure(request, user.email);
-          throw error;
-        }
+        const result = await runCauseEffect(this.#options.store.loginWithAccount(user));
+        this.#clearRateLimit(request, user.email);
+        return this.#json(response, 200, result);
       }
 
       const token = bearerToken(request.headers.authorization);
@@ -1802,22 +1777,11 @@ export class TeamApiServer {
   async #redeemCentralAccountTicket(request: IncomingMessage, accountTicket: string) {
     this.#assertRateLimit(request, "__account_ticket__");
     const identity = this.#options.store.getIdentity();
-    if (!identity || !this.#options.redeemCentralTicket) {
-      this.#recordRateFailure(request, "__account_ticket__");
-      return null;
-    }
-    try {
-      const user = await runCauseEffect(this.#options.redeemCentralTicket(accountTicket, identity.serverId));
-      if (!user) {
-        this.#recordRateFailure(request, "__account_ticket__");
-        return null;
-      }
-      this.#clearRateLimit(request, "__account_ticket__");
-      return user;
-    } catch (error) {
-      this.#recordRateFailure(request, "__account_ticket__");
-      throw error;
-    }
+    if (!identity || !this.#options.redeemCentralTicket) return null;
+    const user = await runCauseEffect(this.#options.redeemCentralTicket(accountTicket, identity.serverId));
+    if (!user) return null;
+    this.#clearRateLimit(request, "__account_ticket__");
+    return user;
   }
 
   #rateLimitKey(request: IncomingMessage, subject: string): string {
@@ -1829,23 +1793,12 @@ export class TeamApiServer {
     const now = this.#now();
     this.#pruneRateLimits(now, false);
     const current = this.#rateLimits.get(key);
-    if (!current) return;
-    if (current.resetAt <= now) {
-      this.#rateLimits.delete(key);
-      return;
-    }
-    this.#rateLimits.delete(key);
-    this.#rateLimits.set(key, current);
-    if (current.attempts >= RATE_LIMIT_ATTEMPTS) {
-      throw new HttpError(429, sourceText("error.team.tooManySignInAttempts"));
-    }
-  }
-
-  #recordRateFailure(request: IncomingMessage, subject: string): void {
-    const key = this.#rateLimitKey(request, subject);
-    const now = this.#now();
-    const current = this.#rateLimits.get(key);
     if (current && current.resetAt > now) {
+      if (current.attempts >= RATE_LIMIT_ATTEMPTS) {
+        this.#rateLimits.delete(key);
+        this.#rateLimits.set(key, current);
+        throw new HttpError(429, sourceText("error.team.tooManySignInAttempts"));
+      }
       current.attempts += 1;
       this.#rateLimits.delete(key);
       this.#rateLimits.set(key, current);

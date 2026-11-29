@@ -69,15 +69,15 @@ describe("SQLite indexes, FTS5 search, retention pruning, chunked deletes, and p
         ]),
       );
 
-      const ftsHits = query(db, "SELECT rowid FROM thread_message_search WHERE text MATCH ?", '"entangle"');
-      expect(ftsHits).toHaveLength(1);
+      const ftsBeforeBackfill = query(db, "SELECT rowid FROM thread_message_search WHERE text MATCH ?", '"entangle"');
+      expect(ftsBeforeBackfill).toHaveLength(0);
     } finally {
       db.close();
     }
 
     const dir = mkdtempSync(join(tmpdir(), "openbot-fts-search-"));
     dirs.push(dir);
-    const database = new OpenBotDatabase(join(dir, "openbot.db"));
+    const database = new OpenBotDatabase(dir);
     try {
       await Effect.runPromise(database.initialize());
       database.replaceAgents(
@@ -126,6 +126,15 @@ describe("SQLite indexes, FTS5 search, retention pruning, chunked deletes, and p
         removedMessageIds: [],
         eventType: "conversation.snapshot-updated",
       });
+
+      database.connection.exec("DELETE FROM thread_message_search; DELETE FROM thread_message_search_map;");
+      expect(database.searchConversationMessages("postgresql cluster").total).toBe(1);
+      expect(database.backfillMessageSearchBatch(1)).toBe(1);
+      expect(database.backfillMessageSearchBatch(1)).toBe(1);
+      expect(database.backfillMessageSearchBatch(10)).toBe(0);
+      expect(
+        query(database.connection, "SELECT rowid FROM thread_message_search WHERE text MATCH ?", '"postgresql"'),
+      ).toHaveLength(1);
 
       const found = database.searchConversationMessages("postgresql cluster");
       expect(found.total).toBe(1);
@@ -305,10 +314,23 @@ describe("SQLite indexes, FTS5 search, retention pruning, chunked deletes, and p
          VALUES (?, 'agent-del', 'manual', ?, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 1)`,
       );
       for (let i = 0; i < 1_100; i += 1) insertMem.run(`mem-${i}`, `m-${i}`, `m-${i}`);
+      database.dispatch(
+        "agent-threads-order-del",
+        [{ aggregateType: "agent-threads", aggregateId: "agent-del", eventType: "agent-threads.ordered", payload: {} }],
+        () => null,
+      );
+      database.dispatch(
+        "legacy-bot-del",
+        [{ aggregateType: "legacy-bot", aggregateId: "agent-del", eventType: "legacy.event", payload: {} }],
+        () => null,
+      );
       database.hardDeleteAgent("hard-delete-1", "agent-del", "thread-del", [keepAgent]);
       expect(query(database.connection, "SELECT agent_id FROM projection_agents")).toEqual([
         { agent_id: "agent-keep" },
       ]);
+      expect(
+        query(database.connection, "SELECT COUNT(*) AS n FROM orchestration_events WHERE aggregate_id = 'agent-del'"),
+      ).toEqual([{ n: 0 }]);
 
       const oldIso = "2020-01-01T00:00:00.000Z";
       const freshIso = "2026-11-28T00:00:00.000Z";

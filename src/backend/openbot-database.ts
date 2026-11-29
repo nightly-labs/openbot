@@ -724,6 +724,10 @@ export class OpenBotDatabase {
   pruneRetention(options?: RetentionPruneOptions): RetentionPruneResult {
     return pruneDatabaseRetention(this.#core, options);
   }
+
+  backfillMessageSearchBatch(batchSize?: number): number {
+    return this.#conversations.backfillMessageSearchBatch(batchSize);
+  }
 }
 
 export function stableThreadId(agentId: string): string {
