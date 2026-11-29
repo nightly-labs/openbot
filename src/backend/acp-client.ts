@@ -614,7 +614,6 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   readonly #serverRequests = new PendingServerRequests((request) => this.emit("request", request));
   readonly #openQuestionToolCalls = new Map<string, AbortController>();
   readonly #openPermissionToolCalls = new Map<string, AbortController>();
-  readonly #permissionRequestCalls = new Map<string | number, string>();
   readonly #cancelledPermissionCalls = new Set<string>();
   #initialized: Deferred.Deferred<void, ProviderClientOperationError> | null = null;
   #scope = Scope.makeUnsafe();
@@ -665,6 +664,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #newTransport(exit: (error: Error) => void): AcpConnection {
+    const permissionRequests: PermissionRequestCalls = new Map();
     return new AcpConnection({
       provider: this.options.provider,
       cli: this.#cli,
@@ -676,7 +676,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       privateTemp: this.options.privateTemp,
       label: () => this.#label,
       redact: (text) => this.#redact(text),
-      peek: (message) => this.#peekMessage(message),
+      peek: (message) => this.#peekMessage(message, permissionRequests),
       diagnostic: (message, origin) => {
         const failedSession = this.options.flavor.sdkHarness?.failedSession(message);
         const failedTurn = failedSession ? this.#threads.get(failedSession)?.activeTurn : undefined;
@@ -688,7 +688,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         requestPermission: (params) =>
           runCauseEffect(
             this.#requestPermission(params).pipe(
-              Effect.ensuring(Effect.sync(() => this.#forgetPermissionRequest(params))),
+              Effect.ensuring(Effect.sync(() => this.#forgetPermissionRequest(permissionRequests, params))),
             ),
           ),
         sessionUpdate: (params) => this.#sessionUpdate(params),
@@ -890,7 +890,6 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           this.#startingThreads.clear();
           this.#stopSubagents();
           this.#serverRequests.rejectAll("ACP session stopped.");
-          this.#permissionRequestCalls.clear();
           this.#cancelledPermissionCalls.clear();
           yield* this.#bridge.close().pipe(toProviderClientOperationError);
         }),
@@ -3555,40 +3554,41 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return true;
   }
 
-  #peekMessage(message: unknown): void {
+  #peekMessage(message: unknown, permissionRequests: PermissionRequestCalls): void {
     if (!isRecord(message) || typeof message.method !== "string" || !isRecord(message.params)) return;
     if (message.method === CLIENT_METHODS.session_request_permission)
-      this.#notePermissionRequest(message.id, message.params);
-    if (message.method === PROTOCOL_METHODS.cancel_request) this.#permissionRequestCancelled(message.params.requestId);
+      this.#notePermissionRequest(permissionRequests, message.id, message.params);
+    if (message.method === PROTOCOL_METHODS.cancel_request)
+      this.#permissionRequestCancelled(permissionRequests, message.params.requestId);
     const event = this.#flavor.replyEvent?.(message.method, message.params);
     const turn = event ? this.#threads.get(event.sessionId)?.activeTurn : undefined;
     if (!event || !turn || turn.completing || turn.stopped) return;
     turn.eventReplies.push({ reply: event.reply, failure: event.failure });
   }
 
-  #notePermissionRequest(id: unknown, params: DynamicRecord): void {
+  #notePermissionRequest(permissionRequests: PermissionRequestCalls, id: unknown, params: DynamicRecord): void {
     const sessionId = getString(params, "sessionId");
     const toolCallId = getString(getRecord(params, "toolCall"), "toolCallId");
     if ((typeof id === "string" || typeof id === "number") && sessionId && toolCallId)
-      this.#permissionRequestCalls.set(id, toolCallKey(sessionId, toolCallId));
+      permissionRequests.set(id, toolCallKey(sessionId, toolCallId));
   }
 
-  #permissionRequestCancelled(requestId: unknown): void {
+  #permissionRequestCancelled(permissionRequests: PermissionRequestCalls, requestId: unknown): void {
     if (typeof requestId !== "string" && typeof requestId !== "number") return;
-    const call = this.#permissionRequestCalls.get(requestId);
+    const call = permissionRequests.get(requestId);
     if (call === undefined) return;
-    this.#permissionRequestCalls.delete(requestId);
+    permissionRequests.delete(requestId);
     const waiting = this.#openPermissionToolCalls.get(call);
     if (waiting) waiting.abort(PROVIDER_STOPPED_WAITING);
     else this.#cancelledPermissionCalls.add(call);
   }
 
-  #forgetPermissionRequest(params: RequestPermissionRequest): void {
+  #forgetPermissionRequest(permissionRequests: PermissionRequestCalls, params: RequestPermissionRequest): void {
     const call = toolCallKey(params.sessionId, params.toolCall.toolCallId);
     this.#cancelledPermissionCalls.delete(call);
-    for (const [requestId, requestCall] of this.#permissionRequestCalls) {
+    for (const [requestId, requestCall] of permissionRequests) {
       if (requestCall !== call) continue;
-      this.#permissionRequestCalls.delete(requestId);
+      permissionRequests.delete(requestId);
       return;
     }
   }
@@ -5067,6 +5067,8 @@ function printableInput(value: unknown): string | null {
     return String(value);
   }
 }
+
+type PermissionRequestCalls = Map<string | number, string>;
 
 type AcpToolCallUpdate = Extract<SessionUpdate, { sessionUpdate: "tool_call" | "tool_call_update" }>;
 
