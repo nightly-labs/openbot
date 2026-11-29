@@ -115,6 +115,12 @@ interface CentralAuthManagerOptions {
   emailCodeRequestTimeoutMs?: number;
   companySignInBrowser?: CompanySignInBrowser | null;
   confirmSessionAtStart?: boolean;
+  /**
+   * True when the account server URL came from explicit configuration rather
+   * than the built-in default. A session file with no server recorded is only
+   * used when someone configured the server on purpose.
+   */
+  accountServerConfigured?: boolean;
 }
 
 interface StoredMobileConnectLink {
@@ -218,7 +224,10 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
   #state: CentralAuthState = { status: "loading" };
   #sessionToken: string | null = null;
   #storedSessionToken: string | null = null;
-  #storedSessionOrigin: string | null = null;
+  /** Base URL of the server that issued the stored session; null when unrecorded. */
+  #storedSessionBase: string | null = null;
+  /** The file on disk belongs to another server and must survive this session. */
+  #keptForeignSession = false;
   #sessionUser: { token: string; user: CentralAuthUser } | null = null;
   #storedUserJson: string | null = null;
   readonly #teamHostTokens = new Map<string, string>();
@@ -256,6 +265,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       emailCodeRequestTimeoutMs: options.emailCodeRequestTimeoutMs ?? EMAIL_CODE_REQUEST_TIMEOUT_MS,
       companySignInBrowser: options.companySignInBrowser ?? null,
       confirmSessionAtStart: options.confirmSessionAtStart ?? false,
+      accountServerConfigured: options.accountServerConfigured ?? false,
     };
   }
 
@@ -1779,12 +1789,25 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         keyringChanged ? { status: "signed_out", reason: "keyring_changed" } : { status: "signed_out" },
       );
     }
-    if (this.#sessionToken && this.#sessionIsFromAnotherServer()) {
-      logger.warn(
-        "The stored account session was issued by a different account server. The session was not sent to this account server and its file is kept.",
-      );
-      this.#forgetSession();
-      return this.#setState({ status: "signed_out" });
+    if (this.#sessionToken) {
+      // "unknown" is an older file that does not record its server. Its token is
+      // only trusted when the current server was configured on purpose; the
+      // default server must not receive a token it never issued.
+      const match = this.#storedSessionMatch();
+      if (match !== "same" && !(match === "unknown" && this.#options.accountServerConfigured)) {
+        logger.warn(
+          "The stored account session was issued by another account server, or by one the file does not record. It was not sent to the current account server and its file is kept.",
+          {
+            storedServer: this.#storedSessionBase ?? "unrecorded",
+            currentServer: accountServerBaseUrl(this.#options.apiUrl) ?? "invalid",
+            accountServerSource: this.#options.accountServerConfigured ? "environment" : "default",
+          },
+        );
+        // The kept file is not this server's: a later failed write must not remove it.
+        this.#keptForeignSession = true;
+        this.#forgetSession();
+        return this.#setState({ status: "signed_out" });
+      }
     }
     const sessionToken = this.#sessionToken;
     const storedUser = this.#sessionUser?.token === sessionToken ? this.#sessionUser.user : null;
@@ -2611,8 +2634,12 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     if (!this.#options.canPersist()) {
       logger.warn("The account session was not stored: secure storage is unavailable.");
       if (!required) return yield* this.#removeOtherStoredSession(sessionToken);
-      yield* authCall(() => rm(this.#options.storagePath, { force: true }));
-      this.#storedSessionToken = null;
+      // A file kept for another server is not this session's to delete.
+      if (!this.#keptForeignSession) {
+        yield* authCall(() => rm(this.#options.storagePath, { force: true }));
+        this.#storedSessionToken = null;
+        this.#storedSessionBase = null;
+      }
       return yield* new CentralAuthOperationError({ cause: new Error("The session could not be stored.") });
     }
     const temporaryPath = `${this.#options.storagePath}.${randomUUID()}.tmp`;
@@ -2622,7 +2649,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       const value = JSON.stringify({
         version: 2,
         sessionToken,
-        apiUrl: storedSessionOrigin(this.#options.apiUrl),
+        apiUrl: this.#accountServerBase(),
         teamHostTokens: Object.fromEntries(this.#teamHostTokens),
         ...(this.#mobileConnectLink ? { mobileConnectLink: this.#mobileConnectLink } : {}),
         ...(user ? { user } : {}),
@@ -2634,7 +2661,9 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       yield* authCall(() => chmod(temporaryPath, 0o600));
       yield* authCall(() => rename(temporaryPath, this.#options.storagePath));
       this.#storedSessionToken = sessionToken;
-      this.#storedSessionOrigin = storedSessionOrigin(this.#options.apiUrl);
+      this.#storedSessionBase = this.#accountServerBase();
+      // The file now holds this server's session, so it is ours to replace.
+      this.#keptForeignSession = false;
       this.#storedUserJson = user ? JSON.stringify(user) : null;
     }).pipe(
       Effect.catch((failure) => {
@@ -2649,9 +2678,12 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     this: CentralAuthManager,
   ): Effect.fn.Return<void, CentralAuthOperationError, CentralAuthTransport> {
     this.#forgetSession();
-    yield* this.#sessionWrites
-      .withPermit(authCall(() => rm(this.#options.storagePath, { force: true })))
-      .pipe(Effect.uninterruptible);
+    // Signing out of this server must not delete a file kept for another one.
+    if (!this.#keptForeignSession) {
+      yield* this.#sessionWrites
+        .withPermit(authCall(() => rm(this.#options.storagePath, { force: true })))
+        .pipe(Effect.uninterruptible);
+    }
     this.#storedSessionToken = null;
     this.#storedUserJson = null;
   });
@@ -2659,9 +2691,11 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
   #removeOtherStoredSession(sessionToken: string) {
     return Effect.gen({ self: this }, function* () {
       if (this.#storedSessionToken === sessionToken) return;
+      // The file on disk belongs to another server; this session never owned it.
+      if (this.#keptForeignSession) return;
       yield* authCall(() => rm(this.#options.storagePath, { force: true }));
       this.#storedSessionToken = null;
-      this.#storedSessionOrigin = null;
+      this.#storedSessionBase = null;
     });
   }
 
@@ -2683,16 +2717,29 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     );
   }
 
-  #sessionIsFromAnotherServer(): boolean {
-    const origin = storedSessionOrigin(this.#options.apiUrl);
-    return this.#storedSessionOrigin !== null && origin !== null && this.#storedSessionOrigin !== origin;
+  /** Whether the stored session belongs to this server, another one, or an unrecorded one. */
+  #storedSessionMatch(): "same" | "different" | "unknown" {
+    const current = accountServerBaseUrl(this.#options.apiUrl);
+    if (this.#storedSessionBase === null || current === null) return "unknown";
+    return this.#storedSessionBase === current ? "same" : "different";
+  }
+
+  /** The base URL to record; a URL that cannot be parsed is reported, not written silently. */
+  #accountServerBase(): string | null {
+    const base = accountServerBaseUrl(this.#options.apiUrl);
+    if (base === null) {
+      logger.warn("The account server URL cannot be parsed, so the session file does not record it.", {
+        accountServerSource: this.#options.accountServerConfigured ? "environment" : "default",
+      });
+    }
+    return base;
   }
 
   #forgetSession(): void {
     this.#sessionToken = null;
     this.#sessionUser = null;
     this.#sessionAccountId = null;
-    this.#storedSessionOrigin = null;
+    this.#storedSessionBase = null;
     this.#teamHostTokens.clear();
     this.#mobileConnectLink = null;
   }
@@ -2700,7 +2747,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
   #restoreStoredSession(value: string): void {
     this.#sessionUser = null;
     this.#storedUserJson = null;
-    this.#storedSessionOrigin = null;
+    this.#storedSessionBase = null;
     if (!value.trimStart().startsWith("{")) {
       this.#sessionToken = value;
       this.#teamHostTokens.clear();
@@ -2712,7 +2759,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       throw new Error("Invalid protected account session.");
     }
     this.#sessionToken = stored.sessionToken;
-    this.#storedSessionOrigin = storedSessionOrigin(stored.apiUrl);
+    this.#storedSessionBase = accountServerBaseUrl(stored.apiUrl);
     this.#teamHostTokens.clear();
     if (isDynamicRecord(stored.teamHostTokens)) {
       for (const [serverId, token] of Object.entries(stored.teamHostTokens)) {
@@ -2798,10 +2845,19 @@ export function readMobileConnectApiUrl(value: string | undefined, fallback: str
   return new URL(apiUrl).origin;
 }
 
-function storedSessionOrigin(value: unknown): string | null {
+/**
+ * A server address as it is stored and compared: scheme and host lower case,
+ * the path kept (two deployments on one host are different servers), and any
+ * trailing slash removed. Files written by older versions hold a bare origin,
+ * which reads back as the same string with the root path.
+ */
+export function accountServerBaseUrl(value: unknown): string | null {
   if (!isString(value)) return null;
   try {
-    return new URL(value).origin;
+    const url = new URL(value);
+    if (url.username !== "" || url.password !== "") return null;
+    const path = url.pathname.replace(/\/+$/u, "");
+    return `${url.protocol}//${url.host}${path}`;
   } catch {
     return null;
   }
