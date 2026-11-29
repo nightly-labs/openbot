@@ -194,7 +194,6 @@ import {
   restartWhenSetupIsStuck,
   STUCK_SETUP_RECHECK_INTERVAL,
   STUCK_SETUP_RESTART_DELAY,
-  workBlockingStuckSetupRestart,
 } from "./stuck-setup-restart";
 import { trustSystemCertificates } from "./system-certificates";
 import { systemHourCycle } from "./system-hour-cycle";
@@ -1920,11 +1919,7 @@ if (!hasSingleInstanceLock) {
             delay: STUCK_SETUP_RESTART_DELAY,
             recheckInterval: STUCK_SETUP_RECHECK_INTERVAL,
             setupPending: () => built.agentInitialization.pending,
-            workBlockingRestart: () =>
-              workBlockingStuckSetupRestart(
-                built.describeRestartReadiness().reasons,
-                built.service.hasRunningTurn() || (built.localServers?.workingAgents().length ?? 0) > 0,
-              ),
+            workBlockingRestart: built.describeStuckSetupRestartWork,
             restart: Effect.sync(() => {
               void prepareForShutdown(SHUTDOWN_DEADLINE_MS)
                 .catch((error) => logger.error("The stop before the restart failed:", toLogValue(error)))

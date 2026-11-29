@@ -846,9 +846,11 @@ does not run in hosted mode, so this check is not there. Main does not restart:
   and restarts when the work stops. It ignores provider starts and provider processes, because the
   setup starts the providers and a hung provider start is a likely cause of a stuck setup. It also
   ignores queued deliveries: they cannot start before the providers, and the database keeps them.
-  It also ignores turns that do not run: a turn that the last run left open stays open until all
-  providers start, but boot recovery marks it as lost (`isOrphanedDelivery`). A turn that runs
-  still blocks the restart;
+  When no turn runs, it also ignores all agent work: open turns, routine runs, channel tasks and
+  drain tasks that the last run left. They stay stored until all providers start, and they cannot
+  continue without a turn. Boot recovery marks the open turns as lost (`isOrphanedDelivery`), so
+  `hasRunningTurn` finds only turns that run. A running turn, a workflow run and a file transfer
+  still block the restart;
 - when the file already has the boot ID of this boot, so it restarts once at most until the machine
   starts again. The boot ID does not change when the clock moves;
 - when it cannot read the boot ID or write the file, so a full disk cannot cause a restart loop.
