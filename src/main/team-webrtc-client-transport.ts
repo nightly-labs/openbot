@@ -68,6 +68,14 @@ const MAXIMUM_TIMER_DELAY_MILLISECONDS = 2_147_483_647;
 const CONNECT_RETRY_START_MILLISECONDS = 500;
 const CONNECT_RETRY_LIMIT_MILLISECONDS = 30_000;
 
+function connectRetryDelayMs(failures: number): number {
+  const base = Math.min(
+    CONNECT_RETRY_LIMIT_MILLISECONDS,
+    CONNECT_RETRY_START_MILLISECONDS * 2 ** Math.max(0, failures - 1),
+  );
+  return Math.round(base * (0.5 + Math.random() * 0.5));
+}
+
 const CONNECT_LIMIT_MILLISECONDS = 30_000;
 const HOST_WAIT_LIMIT_MILLISECONDS = 60_000;
 const TYPING_REFRESH_MILLISECONDS = 2_000;
@@ -82,6 +90,7 @@ interface TeamWebRtcClientTransportEvents {
   path: [hostId: string, path: "p2p" | "relay"];
   error: [hostId: string, code: string, message: string];
   connectFailed: [hostId: string, failure: unknown];
+  hostKeyRejected: [hostId: string];
   desktopData: [hostId: string, data: string | ArrayBuffer];
 }
 
@@ -912,10 +921,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
           const newer = this.#active.get(hostId);
           if (active.cancelled || (newer && newer !== active) || (this.#closes.get(hostId) ?? 0) !== closes) return;
           const failures = (this.#connectRetries.get(hostId)?.failures ?? 0) + 1;
-          const delay = Math.min(
-            CONNECT_RETRY_LIMIT_MILLISECONDS,
-            CONNECT_RETRY_START_MILLISECONDS * 2 ** (failures - 1),
-          );
+          const delay = connectRetryDelayMs(failures);
           this.#connectRetries.set(hostId, { failure, failures, retryAt: Date.now() + delay });
           this.emit("connectFailed", hostId, failure.cause);
         }),
@@ -1411,6 +1417,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
           ),
         ))
       ) {
+        this.emit("hostKeyRejected", hostId);
         return yield* new RemoteWorkflowError({ cause: new Error("The host device signature is invalid.") });
       }
       authentication.completed = true;

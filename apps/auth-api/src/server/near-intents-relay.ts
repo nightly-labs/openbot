@@ -7,13 +7,19 @@ const MAX_BODY_BYTES = 64 * 1024;
 const MAX_WALLETS_PER_DAY = 10;
 const DAY_MS = 24 * 60 * 60_000;
 const UPSTREAM_TIMEOUT_MS = 160_000;
+const RESERVATION_MS = 5 * 60_000;
+const INTENT_RETENTION_MS = 30 * DAY_MS;
+const PRUNE_BATCH = 20;
+const MAX_CORRELATION_ID_LENGTH = 128;
+const UNRECORDED_INTENTS_UNTIL = Date.UTC(2026, 11, 15);
+const CREATE_LIMIT_KEY = "agent_create";
 const FORWARDED_REQUEST_HEADERS = ["content-type", "idempotency-key", "x-grant-token"] as const;
 const FORWARDED_RESPONSE_HEADERS = ["content-type", "retry-after"] as const;
 const AGENT_ID = "([0-9a-f]{64})";
 const PARTNER_KEY_ERROR_CODES = new Set(["invalid_api_key", "api_key_retired", "unauthorized"]);
 const NULL_BODY_STATUSES = new Set([204, 205, 304]);
 
-type RelayScope = "open" | "intent" | "status" | "agent";
+type RelayScope = "open" | "intent" | "correlation" | "agent";
 
 interface RelayRoute {
   method: "GET" | "POST";
@@ -23,8 +29,8 @@ interface RelayRoute {
 
 const ROUTES: readonly RelayRoute[] = [
   { method: "POST", pattern: /^\/v1\/generate-intent$/u, scope: "intent" },
-  { method: "POST", pattern: /^\/v1\/submit-intent$/u, scope: "status" },
-  { method: "GET", pattern: /^\/v1\/status$/u, scope: "status" },
+  { method: "POST", pattern: /^\/v1\/submit-intent$/u, scope: "correlation" },
+  { method: "GET", pattern: /^\/v1\/status$/u, scope: "correlation" },
   { method: "GET", pattern: /^\/v1\/tokens$/u, scope: "open" },
   { method: "GET", pattern: new RegExp(`^/v1/agents/${AGENT_ID}(?:/(?:policy|balances))?$`, "u"), scope: "agent" },
   {
@@ -42,6 +48,8 @@ export interface NearIntentsRelayConfig {
   database: D1Database;
   partnerKey: string | undefined;
   upstream: string | undefined;
+  ownerLimiter?: RateLimit | undefined;
+  createLimiter?: RateLimit | undefined;
   fetch?: RelayFetch;
   now?: () => number;
 }
@@ -71,6 +79,8 @@ const unavailable = () =>
   new NearIntentsRelayError(503, "wallet_service_unavailable", "The crypto wallet service is not available.");
 const notFound = () =>
   new NearIntentsRelayError(404, "wallet_not_found", "This wallet does not belong to this account.");
+const invalidRequest = () => new NearIntentsRelayError(400, "invalid_request", "The wallet request is not valid.");
+const rateLimited = () => new NearIntentsRelayError(429, "rate_limited", "Too many wallet requests. Try again later.");
 
 function ownerKey(owner: NearIntentsOwner): string {
   return owner.kind === "server" ? `server:${owner.serverId}` : `user:${owner.userId}`;
@@ -104,10 +114,11 @@ function stringField(value: unknown, key: string): string | null {
 interface JsonFacts {
   type: string | null;
   agentId: string | null;
+  correlationId: string | null;
 }
 
 function readFacts(text: string | null): JsonFacts {
-  const none: JsonFacts = { type: null, agentId: null };
+  const none: JsonFacts = { type: null, agentId: null, correlationId: null };
   if (!text) return none;
   try {
     const value = JSON.parse(text);
@@ -115,6 +126,7 @@ function readFacts(text: string | null): JsonFacts {
     return {
       type: stringField(value, "type"),
       agentId: stringField(value, "agent_id") ?? stringField(value.details, "agent_id"),
+      correlationId: stringField(value, "correlation_id"),
     };
   } catch {
     return none;
@@ -181,27 +193,34 @@ export class NearIntentsRelay {
     const matched = matchRoute(request.method, path);
     if (!matched) return yield* new NearIntentsRelayError(404, "not_found", "This wallet request is not available.");
     const key = ownerKey(owner);
+    yield* limit(this.#config.ownerLimiter, `owner:${key}`);
     const body = request.method === "POST" ? yield* this.#readBody(request) : null;
     const sent = readFacts(body);
-    const creates = matched.route.scope === "intent" && sent.type === "agent_create";
+    const scope = matched.route.scope;
+    const creates = scope === "intent" && sent.type === "agent_create";
 
-    if (matched.route.scope === "agent" && matched.agentId) yield* this.#requireOwned(matched.agentId, key);
-    if (creates) yield* this.#requireRoom(key);
-    if (matched.route.scope === "intent" && !creates) {
-      if (!sent.agentId)
-        return yield* new NearIntentsRelayError(400, "invalid_request", "The wallet request is not valid.");
+    if (scope === "agent" && matched.agentId) yield* this.#requireOwned(matched.agentId, key);
+    if (scope === "intent" && !creates) {
+      if (!sent.agentId) return yield* invalidRequest();
       yield* this.#requireOwned(sent.agentId, key);
     }
+    const correlationId =
+      scope === "correlation" ? (sent.correlationId ?? url.searchParams.get("correlation_id") ?? "") : null;
+    const recorded = correlationId === null || (yield* this.#requireIntent(correlationId, key));
+    const reservation = creates ? yield* this.#reserve(key) : null;
 
     const upstream = yield* this.#send(request, path, url.search, body, partnerKey);
     const text = yield* relayIo(() => upstream.text());
     if (refusesPartnerKey(upstream.status, text)) {
       console.error("near-intents: the partner key was refused", upstream.status);
+      if (reservation) yield* this.#release(reservation);
       return yield* unavailable();
     }
     const received = upstream.ok ? readFacts(text) : null;
-    if (creates && received?.agentId) yield* this.#record(received.agentId, key);
-    if (matched.route.scope === "status" && received?.agentId) yield* this.#requireOwned(received.agentId, key);
+    if (reservation) yield* this.#confirm(reservation, received?.agentId ?? null, key);
+    if (correlationId && !recorded && received) yield* this.#adoptIntent(correlationId, received.agentId, key);
+    if (received?.correlationId && request.method === "POST" && scope !== "correlation")
+      yield* this.#recordIntent(received.correlationId, key);
     return this.#response(upstream, text);
   });
 
@@ -227,31 +246,115 @@ export class NearIntentsRelay {
     if (row?.owner !== key) return yield* notFound();
   });
 
-  readonly #requireRoom = Effect.fn("NearIntentsRelay.requireRoom")(function* (this: NearIntentsRelay, key: string) {
-    const row = yield* relayIo(() =>
-      this.#config.database
-        .prepare("SELECT COUNT(*) AS count FROM near_wallet_agents WHERE owner = ? AND created_at > ?")
-        .bind(key, this.#now() - DAY_MS)
-        .first<{ count: number }>(),
-    );
-    if ((row?.count ?? 0) >= MAX_WALLETS_PER_DAY)
-      return yield* new NearIntentsRelayError(429, "wallet_limit", "Too many new wallets today. Try again tomorrow.");
-  });
-
-  readonly #record = Effect.fn("NearIntentsRelay.record")(function* (
+  readonly #requireIntent = Effect.fn("NearIntentsRelay.requireIntent")(function* (
     this: NearIntentsRelay,
-    agentId: string,
+    correlationId: string,
     key: string,
   ) {
-    const result = yield* relayIo(() =>
-      this.#config.database
-        .prepare(
-          "INSERT INTO near_wallet_agents (agent_id, owner, created_at) VALUES (?, ?, ?) ON CONFLICT (agent_id) DO NOTHING",
-        )
-        .bind(agentId, key, this.#now())
-        .run(),
+    if (!correlationId || correlationId.length > MAX_CORRELATION_ID_LENGTH) return yield* invalidRequest();
+    const database = this.#config.database;
+    const row = yield* relayIo(() =>
+      database
+        .prepare("SELECT owner FROM near_wallet_intents WHERE correlation_id = ?")
+        .bind(correlationId)
+        .first<{ owner: string }>(),
     );
-    if (result.meta.changes === 0) yield* this.#requireOwned(agentId, key);
+    if (row) {
+      if (row.owner !== key) return yield* notFound();
+      return true;
+    }
+    if (this.#now() >= UNRECORDED_INTENTS_UNTIL) return yield* notFound();
+    const wallet = yield* relayIo(() =>
+      database.prepare("SELECT 1 AS found FROM near_wallet_agents WHERE owner = ? LIMIT 1").bind(key).first(),
+    );
+    if (!wallet) return yield* notFound();
+    return false;
+  });
+
+  readonly #adoptIntent = Effect.fn("NearIntentsRelay.adoptIntent")(function* (
+    this: NearIntentsRelay,
+    correlationId: string,
+    agentId: string | null,
+    key: string,
+  ) {
+    if (!agentId) return yield* notFound();
+    yield* this.#requireOwned(agentId, key);
+    yield* this.#recordIntent(correlationId, key);
+  });
+
+  readonly #recordIntent = Effect.fn("NearIntentsRelay.recordIntent")(function* (
+    this: NearIntentsRelay,
+    correlationId: string,
+    key: string,
+  ) {
+    if (correlationId.length > MAX_CORRELATION_ID_LENGTH) return;
+    const database = this.#config.database;
+    const now = this.#now();
+    yield* relayIo(() =>
+      database.batch([
+        database
+          .prepare(
+            "INSERT INTO near_wallet_intents (correlation_id, owner, created_at) VALUES (?, ?, ?) ON CONFLICT (correlation_id) DO NOTHING",
+          )
+          .bind(correlationId, key, now),
+        database
+          .prepare(
+            "DELETE FROM near_wallet_intents WHERE correlation_id IN (SELECT correlation_id FROM near_wallet_intents WHERE created_at < ? ORDER BY created_at LIMIT ?)",
+          )
+          .bind(now - INTENT_RETENTION_MS, PRUNE_BATCH),
+      ]),
+    );
+  });
+
+  readonly #reserve = Effect.fn("NearIntentsRelay.reserve")(function* (this: NearIntentsRelay, key: string) {
+    yield* limit(this.#config.createLimiter, CREATE_LIMIT_KEY);
+    const database = this.#config.database;
+    const now = this.#now();
+    const id = crypto.randomUUID();
+    const [, reserved] = yield* relayIo(() =>
+      database.batch([
+        database
+          .prepare(
+            "DELETE FROM near_wallet_reservations WHERE id IN (SELECT id FROM near_wallet_reservations WHERE created_at <= ? ORDER BY created_at LIMIT ?)",
+          )
+          .bind(now - RESERVATION_MS, PRUNE_BATCH),
+        database
+          .prepare(
+            "INSERT INTO near_wallet_reservations (id, owner, created_at) SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM near_wallet_agents WHERE owner = ? AND created_at > ?) + (SELECT COUNT(*) FROM near_wallet_reservations WHERE owner = ? AND created_at > ?) < ?",
+          )
+          .bind(id, key, now, key, now - DAY_MS, key, now - RESERVATION_MS, MAX_WALLETS_PER_DAY),
+      ]),
+    );
+    if ((reserved?.meta.changes ?? 0) === 0)
+      return yield* new NearIntentsRelayError(429, "wallet_limit", "Too many new wallets today. Try again tomorrow.");
+    return id;
+  });
+
+  readonly #release = Effect.fn("NearIntentsRelay.release")(function* (this: NearIntentsRelay, reservation: string) {
+    yield* relayIo(() =>
+      this.#config.database.prepare("DELETE FROM near_wallet_reservations WHERE id = ?").bind(reservation).run(),
+    );
+  });
+
+  readonly #confirm = Effect.fn("NearIntentsRelay.confirm")(function* (
+    this: NearIntentsRelay,
+    reservation: string,
+    agentId: string | null,
+    key: string,
+  ) {
+    if (!agentId) return yield* this.#release(reservation);
+    const database = this.#config.database;
+    const [inserted] = yield* relayIo(() =>
+      database.batch([
+        database
+          .prepare(
+            "INSERT INTO near_wallet_agents (agent_id, owner, created_at) VALUES (?, ?, ?) ON CONFLICT (agent_id) DO NOTHING",
+          )
+          .bind(agentId, key, this.#now()),
+        database.prepare("DELETE FROM near_wallet_reservations WHERE id = ?").bind(reservation),
+      ]),
+    );
+    if ((inserted?.meta.changes ?? 0) === 0) yield* this.#requireOwned(agentId, key);
   });
 
   readonly #send = Effect.fn("NearIntentsRelay.send")(function* (
@@ -293,6 +396,14 @@ export class NearIntentsRelay {
     const status = upstream.status === 401 ? 403 : upstream.status;
     return new Response(NULL_BODY_STATUSES.has(status) ? null : text, { status, headers });
   }
+}
+
+function limit(limiter: RateLimit | undefined, key: string): Effect.Effect<void, NearIntentsRelayError> {
+  if (!limiter) return Effect.void;
+  return relayIo(() => limiter.limit({ key })).pipe(
+    Effect.orElseSucceed(() => ({ success: true })),
+    Effect.flatMap((outcome) => (outcome.success ? Effect.void : Effect.fail(rateLimited()))),
+  );
 }
 
 function tooLarge(): NearIntentsRelayError {
