@@ -26,7 +26,7 @@ import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { sidebarAgentThreads } from "../agent-threads/sidebar-agent-threads";
 import { useAgentActions } from "../agents/agent-actions";
 import { createAgentActivity } from "../agents/agent-activity";
-import { createSideThreadWaitLoading, threadWaitsOf, waitingSideThreadId } from "../agents/agent-thread-attention";
+import { createSideThreadWaitLoading, threadWaitsOf, waitingSideThread } from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { useChannels } from "../channels/channels-context";
 import { useConversation } from "../conversation/conversation-context";
@@ -324,11 +324,11 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
             agentId,
             agentChatShown(agentId)
               ? MAIN_THREAD_ID
-              : waitingSideThreadId(
+              : waitingSideThread(
                   agentTasks,
                   agentList().find((agent) => agent.id === agentId),
                   waits(),
-                ),
+                )?.id,
           )
         }
         onSelectPerson={(memberId) => void selectDirectMember(memberId)}

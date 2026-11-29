@@ -75,6 +75,7 @@ export function withSideThreadAttention(
   const pendingPrompts: AgentAttention["pendingPrompts"] = {};
   const pendingApprovals: AgentAttention["pendingApprovals"] = {};
   for (const agentId of agentIds) {
+    if (main.pendingPrompts[agentId] || main.pendingApprovals[agentId]) continue;
     const task = waitingTasks(tasks, agentId, waits)[0];
     if (!task) continue;
     const takeover = waits.takeovers.find((request) => onTaskThread(task, request));
@@ -102,14 +103,6 @@ export function waitingSideThread(
   return waitingTasks(tasks, agent.id, waits)[0];
 }
 
-export function waitingSideThreadId(
-  tasks: AgentTasks | undefined,
-  agent: AgentThread | undefined,
-  waits: ThreadWaits,
-): string | undefined {
-  return waitingSideThread(tasks, agent, waits)?.id;
-}
-
 export function createSideThreadWaitLoading(input: {
   tasks: () => AgentTasks | undefined;
   agents: () => readonly AgentThread[];
@@ -134,13 +127,17 @@ export function createSideThreadWaitLoading(input: {
     (pairs) => {
       const tasks = input.tasks();
       if (!pairs || !tasks) return;
-      const agentIds = new Set<string>();
+      const pairsByAgent = new Map<string, string[]>();
       for (const pair of pairs.split("\n")) {
         if (requested.has(pair)) continue;
         requested.add(pair);
-        agentIds.add(pair.slice(0, pair.indexOf("\u0000")));
+        const agentId = pair.slice(0, pair.indexOf("\u0000"));
+        pairsByAgent.set(agentId, [...(pairsByAgent.get(agentId) ?? []), pair]);
       }
-      for (const agentId of agentIds) void tasks.loadTasks(agentId);
+      for (const [agentId, agentPairs] of pairsByAgent)
+        void tasks.loadTasks(agentId).then((loaded) => {
+          if (!loaded) for (const pair of agentPairs) requested.delete(pair);
+        });
     },
   );
 }
