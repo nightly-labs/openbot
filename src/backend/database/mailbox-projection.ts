@@ -285,15 +285,6 @@ export class MailboxProjection {
       .run(error.slice(0, 2_000), id);
   }
 
-  lookupMailboxIdempotency(key: string): string | null {
-    const row = databaseRow(
-      this.#core.connection
-        .prepare("SELECT message_id FROM projection_mailbox_idempotency WHERE idempotency_key = ?")
-        .get(key),
-    );
-    return row ? requiredStringColumn(row, "message_id") : null;
-  }
-
   pruneMailboxHistory(options: MailboxRetentionOptions = {}): MailboxRetentionResult {
     const nowMs = options.nowMs ?? Date.now();
     const retentionMs = options.retentionMs ?? MAILBOX_RETENTION_MS;
@@ -390,11 +381,10 @@ export class MailboxProjection {
   readMailboxState(): unknown | null {
     const db = this.#core.connection;
     const marker = databaseRow(
-      db.prepare("SELECT metadata_json FROM projection_queue_state WHERE agent_id = ?").get(MAILBOX_METADATA_ROW),
+      db.prepare("SELECT 1 FROM projection_queue_state WHERE agent_id = ?").get(MAILBOX_METADATA_ROW),
     );
     if (!marker) return null;
-    const metadata = parseMailboxMetadata(requiredStringColumn(marker, "metadata_json"));
-    const idempotency: Record<string, string> = { ...(metadata.idempotency ?? {}) };
+    const idempotency: Record<string, string> = {};
     for (const row of databaseRows(
       db.prepare("SELECT idempotency_key, message_id FROM projection_mailbox_idempotency").all(),
     )) {
@@ -757,19 +747,4 @@ function deleteRowsNotIn(
     const key = keyColumns.map((column) => requiredStringColumn(row, column));
     if (!kept.has(rowKey(key))) remove.run(...key);
   }
-}
-
-function parseMailboxMetadata(value: string): { idempotency?: Record<string, string> } {
-  const parsed = JSON.parse(value);
-  if (!isDynamicRecord(parsed)) throw new Error("Invalid mailbox metadata.");
-  const idempotency = parsed.idempotency;
-  if (idempotency === undefined) return {};
-  if (!isDynamicRecord(idempotency)) throw new Error("Invalid mailbox idempotency metadata.");
-  const entries = Object.entries(idempotency);
-  const values: Record<string, string> = {};
-  for (const [key, entry] of entries) {
-    if (!isString(entry)) throw new Error("Invalid mailbox idempotency entry.");
-    values[key] = entry;
-  }
-  return { idempotency: values };
 }

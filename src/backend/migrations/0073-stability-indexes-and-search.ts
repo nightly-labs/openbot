@@ -20,7 +20,7 @@ export const V73_STABILITY_INDEXES_AND_SEARCH_SQL = `
     UNIQUE(thread_id, message_id)
   );
   CREATE VIRTUAL TABLE IF NOT EXISTS thread_message_search USING fts5(
-    text, tokenize='trigram'
+    text, tokenize='trigram', content='', contentless_delete=1
   );
   CREATE TRIGGER IF NOT EXISTS thread_message_search_insert AFTER INSERT ON projection_thread_messages BEGIN
     DELETE FROM thread_message_search

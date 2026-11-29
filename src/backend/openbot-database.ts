@@ -713,10 +713,6 @@ export class OpenBotDatabase {
     return this.#mailbox.readMailboxState();
   }
 
-  lookupMailboxIdempotency(key: string): string | null {
-    return this.#mailbox.lookupMailboxIdempotency(key);
-  }
-
   pruneMailboxHistory(options?: MailboxRetentionOptions): MailboxRetentionResult {
     return this.#mailbox.pruneMailboxHistory(options);
   }
