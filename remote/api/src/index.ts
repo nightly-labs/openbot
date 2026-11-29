@@ -548,6 +548,7 @@ const handoff = new SignalHandoff({
   peerPort: config.handoffPeerPort,
   token: config.handoffToken,
   drainSeconds: config.drainSeconds,
+  drainIngressPerSecond: config.drainIngressPerSecond,
   signal,
   tokens,
   runtime: signalRuntime,
@@ -843,7 +844,7 @@ const drainThenStop = () => {
     void shutdown();
     return;
   }
-  const bound = setTimeout(() => void shutdown(), config.drainSeconds * 1_000 + SIGTERM_DRAIN_SLACK_MILLISECONDS);
+  const bound = setTimeout(() => void shutdown(), handoff.drainMilliseconds() + SIGTERM_DRAIN_SLACK_MILLISECONDS);
   bound.unref();
   void handoff.drain().catch(() => shutdown());
 };

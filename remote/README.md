@@ -278,7 +278,8 @@ These settings are optional:
 | --- | --- | --- |
 | `REMOTE_HANDOFF_TOKEN` | `REMOTE_METRICS_TOKEN` when it has at least 32 bytes | Token of the `/handoff/*` routes on the health port |
 | `REMOTE_HANDOFF_PEER_PORT` | none | Health port of the other slot. Without it, the process runs alone. |
-| `REMOTE_DRAIN_SECONDS` | 90 | Time in which the old process closes its sockets in waves |
+| `REMOTE_DRAIN_SECONDS` | 90 | Time in which the old process closes its host and client sockets in waves |
+| `REMOTE_DRAIN_INGRESS_PER_SECOND` | 10 | Ingress sockets that the old process closes each second, at the same time as the host and client waves |
 | `REMOTE_STATE_DIR` | none | Directory of the sealed state snapshot. Without it, no snapshot is written. |
 | `REMOTE_STATE_SNAPSHOT_SECONDS` | 30 | Time between two snapshot writes |
 | `REMOTE_HOST_HOME_CHECK_SECONDS` | 300 | Time between two checks that close host sockets whose stored Signal home is another home |
