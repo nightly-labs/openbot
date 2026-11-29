@@ -1,10 +1,10 @@
 {
-  "version": "0.81.1",
+  "version": "0.81.2",
   "highlights": [
-    "See agent photos, channel pictures and image previews of a joined server again in the desktop app.",
-    "Connect to your servers again within seconds after a Signal update, not after about 5 minutes.",
-    "Use Gemini agents with many apps connected: a turn that loaded OpenBot's tools slowly no longer shows as failed.",
-    "Send /compact to a Claude agent with no false \"no answer\" error.",
-    "Read web terminals in the agent browser, such as the Proxmox console, at normal text size again."
+    "Stay connected to your servers while an OpenBot Signal server restarts.",
+    "Keep up to 100 accounts for one provider.",
+    "Get an answer from a Codex agent to a message that you send while it works.",
+    "On a joined server, an MCP server that a member adds runs only in that member's agents, and its secret values stay hidden from other members.",
+    "Let agents click and type in a shared Chrome tab that is not in front."
   ]
 }

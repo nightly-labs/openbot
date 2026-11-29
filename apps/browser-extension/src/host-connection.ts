@@ -33,7 +33,9 @@ import { type ExtensionSession, hostKeys, readHostProtocols, saveHostProtocol } 
 const FILE_DOWNLOAD: RemoteLargeDownload = { maxBytes: TEAM_PROTOCOL_V2_MAX_FILE_BYTES };
 const TRANSCRIPTION_TIMEOUT_MS = 125_000;
 
-type HostProblem = "identity_changed" | "update_required" | "unavailable";
+type HostProblem = "identity_changed" | "update_required" | "unavailable" | "server_off";
+
+const SERVER_OFF_REFERENCE = "signal/host_unavailable";
 
 class HostConnectionError extends Error {
   constructor(
@@ -97,7 +99,6 @@ export async function createHostConnection(
     },
   };
   const peer = createRemoteTeamPeer(actions, {
-    waitForHost: true,
     hostProtocols: {
       get: (hostId) => protocols.get(hostId),
       set: (hostId, protocol) => {
@@ -138,12 +139,18 @@ export async function createHostConnection(
           currentText().t("extension.connection.identityChanged", { server: host.name }),
         );
       if (!pinned) await keys.set(host.hostId, host.devicePublicKey);
+      peer.setWaitForHost(host.hosted === true);
       const result = await peer.execute({
         id: crypto.randomUUID(),
         type: "connect",
         hostId: host.hostId,
         hostPublicKey: host.devicePublicKey,
       });
+      if (!result.ok && result.reference === SERVER_OFF_REFERENCE)
+        throw new HostConnectionError(
+          "server_off",
+          currentText().t("extension.connection.offline", { server: host.name }),
+        );
       if (!result.ok)
         throw new HostConnectionError(
           "unavailable",
@@ -195,7 +202,11 @@ export async function createHostConnection(
 }
 
 export function canRetryConnection(error: unknown): boolean {
-  return !(error instanceof HostConnectionError) || error.problem === "unavailable";
+  return !(error instanceof HostConnectionError) || error.problem === "unavailable" || error.problem === "server_off";
+}
+
+export function isServerOff(error: unknown): boolean {
+  return error instanceof HostConnectionError && error.problem === "server_off";
 }
 
 export function isRefusedSession(error: unknown): boolean {

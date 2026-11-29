@@ -74,5 +74,5 @@ export function createReconnectLoop(options: {
     void reconnect(hostId);
   }
 
-  return { reconnect, reset, stop, networkRestored };
+  return { reconnect, retryLater: later, reset, stop, networkRestored };
 }

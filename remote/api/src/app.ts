@@ -62,6 +62,7 @@ import type { SignalEntry } from "./entry";
 import { SLACK_DELIVERY_BODY_BYTES_LIMIT, type SlackDeliveryKind } from "./protocol";
 import {
   AUTHENTICATION_FAILURE_REASONS,
+  AUTHENTICATION_UNAVAILABLE_REASONS,
   type SignalService,
   type SignalSocket,
   type SignalTokens,
@@ -937,6 +938,11 @@ export function prometheusMetrics(signal: SignalService, turnRelays: TurnRelays,
     ),
     "# TYPE openbot_remote_auth_unavailable_total counter",
     `openbot_remote_auth_unavailable_total ${metrics.authenticationUnavailable}`,
+    "# TYPE openbot_remote_auth_unavailable_reasons_total counter",
+    ...AUTHENTICATION_UNAVAILABLE_REASONS.map(
+      (reason) =>
+        `openbot_remote_auth_unavailable_reasons_total{reason="${reason}"} ${metrics.authenticationUnavailableReasons[reason]}`,
+    ),
     "# TYPE openbot_remote_protocol_failures_total counter",
     `openbot_remote_protocol_failures_total ${metrics.protocolFailures}`,
     "# TYPE openbot_remote_slack_deliveries_total counter",

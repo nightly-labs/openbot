@@ -6,6 +6,223 @@ All notable changes to OpenBot will be documented here. The project follows
 
 ## [Unreleased]
 
+## [0.81.2] - 2026-11-29
+
+### Changed
+
+- Free credits go to one account per Gmail inbox. Addresses that differ only by dots or a `+` tag count as one inbox. Accounts that already have free credits keep them.
+- Make the first request to a new account service instance faster. The service now prepares its
+  routes when it starts, and loads the text of a page language only when a page in that language
+  opens. Before, the first page in a new instance loaded the text of all 15 languages.
+- The account service reads fewer queries from its main database when an app or the web client
+  connects to a server. A connection ticket now needs 1 query, not 2, and the account check of the
+  desktop app and the web client reads a database copy when the app knows the last change it made.
+- The server list now also sends the server transfers that wait for you. The app and the web app
+  use them and make fewer calls to the account service. With an older account service, the apps
+  use the separate call as before.
+- A server that goes offline no longer makes your computer load the server list and the transfers
+  again. The check for a claimed server now waits 5 s, then 10 s, 20 s and up to 60 s, and stops
+  when the server shows.
+- The web app loads the transfers again only when your servers change, or when you come back to
+  the tab after 15 minutes or more.
+- The account service does less work for each request. It keeps the parsed server keys and the
+  Slack and Discord route keys between requests, and the credits page reads its balances in 1
+  database round trip, not 4.
+- Open the home page, `/app` and `/app-preview` faster. The account service keeps one copy of each
+  page per language and release, and does not render the page again for each visitor.
+- Answer a request for a missing web app file at once with "not found", without a full page.
+- Prepare the account service to check host credentials in one place for each server, so that more
+  servers can connect at the same time. The change is off, and servers and apps work as before.
+- The desktop app and the browser extension now sign account requests with a short access token
+  that lasts about 10 minutes, not with the sign-in token. The account service can then check most
+  requests without a database read. Sign-out, account changes, billing, the license and the session
+  list still use the sign-in token. With an older account service, the apps use the sign-in token
+  as before.
+- The account service checks a sign-in faster. It keeps a checked sign-in for up to 10 minutes near
+  the computer or phone that uses it, and reads the account database only when the sign-in is new
+  to that location. A sign-out or a profile change reaches all locations in 60 seconds or less.
+- Prepare the account service to check remote sessions and the server list in one
+  place for each server, so that more people can connect at the same time. The change is off, and
+  servers and apps work as before.
+- The account service reads fewer queries from its main database for host and member checks. The
+  host credential check of notifications and route tickets, the notification
+  session check, the server list, the member and invitation lists, the credits page and the pool
+  machine poll now read a database copy first. A revoked host key or session can still work for a
+  short time: at most 30 s plus the delay of the database copy.
+- The account service reads fewer queries from its main database. Server status, the hosted server
+  list, the member list, the credits page and other read requests now read a database copy first. When
+  the copy does not have a row yet, the request reads the main database again before it refuses. A
+  revoked sign-in or a removed member can still work for at most 60 s.
+- Add a "Share browser tabs" switch to the browser extension settings. Tab sharing stays on after
+  the update; turn the switch off to stop agents from seeing and using your open tabs. Shared tab
+  addresses no longer include query strings or page fragments, and the extension stops keeping a
+  background server link open while tab sharing is off.
+- A provider now keeps up to 100 accounts. Before, the limit was 20. To manage more than 20 accounts of one provider on a joined server, the server and the device that you connect from must both be on this version.
+
+### Fixed
+
+- Reconnect computers faster after a Signal update. Before, the entry Signal checked every new
+  connection with the account service for 1 minute after its start, and some computers had to
+  wait about 2 minutes.
+- Sign in, connect to servers and publish sites more reliably at busy times. The account service now
+  writes to its database only when a value changes, and it finds old rows with an index. Before,
+  computers that registered again, Signal home changes and daily cleanup wrote many rows that did
+  not change, and the database sometimes refused requests.
+- Keep the moving color banner of an app page in the marketplace running. Before, the banner
+  started again from its first frame every 3 seconds while a chat app such as WhatsApp was
+  connected.
+- Stop the jump of the agent dock at the screen edge on macOS when it hides or shows. Before, with
+  auto hide and the edge strip on, the dock moved up for one frame each time.
+- The iPhone gets notifications for agent replies again when its Live Activity has ended or
+  Live Activities are off, after you open the OpenBot app once. Before, the computer kept sending
+  the replies to the old Live Activity for up to 8 hours, so nothing showed and no sound played
+  until OpenBot restarted on the computer. On a joined server, the server must also be on this
+  version.
+- Wait longer before a new connection try when a joined server is offline, on the web client and on
+  the desktop. The wait starts at 15 seconds and doubles up to 5 minutes. Before, the client tried
+  5 times in 10 seconds after each wait. A refresh and a network change still try again at once.
+- Keep computers and phones connected while a Signal server restarts. Before, a restart closed all
+  connections at once, and many computers had to wait for the account service before they could
+  connect again.
+- Connect Slack, Discord, Telegram and webhooks to Signal with one request to the account service.
+  Before, each connection made one request for each route, and a restart of Signal made a large
+  number of requests at the same time.
+- Add a route that was missing at the start on the open Signal connection. Before, OpenBot closed
+  the connection and connected again to add the route.
+- Stop asking for the Telegram route again when the account service has no Telegram setup. Before,
+  OpenBot connected to Signal again about every 5 minutes.
+- Remote desktop on a Mac with a macOS version that is too old now tells you which macOS version it needs. Before, the remote desktop program stopped when it started, and the desktop app and the phone showed only "Sunshine did not start on the host. Check the remote desktop logs on the host, then try again." The computer that shares its screen must have this version of OpenBot.
+- Keep open connections to a server when its Signal machine stops. Before, the server closed all
+  connections to its members, and each member had to connect again. Now the server keeps each
+  member whose connection is open, and the web client, the phone and the browser extension continue
+  their session on the new Signal machine. The server and the client must both be on this version.
+- Move servers and their members off a Signal machine before it stops for maintenance. The moves
+  are spread over time, so members do not see a failed connection.
+- End a Mistral turn when a tool call stays open and silent for 30 minutes. Before, the agent
+  stayed on "working" until you stopped it or restarted OpenBot, and its next messages waited. Now
+  the chat shows "Mistral stopped responding, so OpenBot ended this turn", and the next message
+  starts. A tool that sends output, and a card that waits for your answer, still keep the turn
+  open. On a joined server, the server must also be on this version.
+- The Apple Watch sends messages, answers and approvals again while the iPhone is locked or
+  OpenBot on the iPhone is closed. Before, for many servers the watch sent its direct request to
+  the wrong Signal server, then waited for the iPhone and showed "iPhone did not answer". The fix
+  is in the account service, so the watch app and the servers do not need an update.
+- When the rail has space for only one usage ring of a provider with more than one account, it
+  shows the account with the most limit left. Before, it showed the account that had the least
+  limit left, also when that account had no limit left.
+- Your phone shows WhatsApp notifications again while a WhatsApp number is connected to OpenBot.
+  Before, OpenBot often told WhatsApp that it was online, so WhatsApp did not send notifications to
+  your phone. On a joined server, the server must also be on this version.
+- The Workflows tab of a joined server no longer shows "The host returned data that this app
+  could not safely use." again and again when your OpenBot credit balance has a decimal part,
+  such as 12.5 credits. The desktop app, the web client and the iPhone app now show the balance.
+- A channel message that cannot be sent now tells you why. When OpenBot is not connected, it says
+  to check your connection. When the channel is archived, it says to restore the channel first. When
+  the server took the message but OpenBot could not confirm it, it says to check the chat before you
+  send it again, and it does not offer to send it a second time. Before, each of these showed only
+  "Not sent · The channel action failed."
+- The Usage chart shows the values of the day under the pointer again. Before, the tooltip showed
+  only the day where the pointer entered the chart and did not change when you moved along the
+  bars. The arrow keys move through the days again when the chart has focus.
+- When you switch servers in the desktop app, the workspace of the other server shows again as soon as it is ready. The startup animation no longer plays for 1.5 seconds and stops while the agents still fall.
+- Move a server back to its connection service home when it stayed on an old home after a
+  connection service restart. Before, the server showed as online, but no client could connect to
+  it until it restarted. The fix is on the connection service, so it also works for servers on
+  older versions.
+- A server stays reachable after an OpenBot connection service restart. Before, when the server could
+  not move to a new connection service during the restart, it sometimes stayed on the old one while
+  your apps looked for it on the new one. The server then looked online, but no app could connect
+  to it until it restarted. The server must be on this version.
+- An agent can now click, type and scroll in a Chrome tab that you share with the Chrome extension while that tab is not in front. Before, the agent could read the tab, but each click, text and scroll stopped after 20 seconds with "The tab did not answer in time", and the page did not change.
+- Stop the daily billing snapshot from blocking hosted servers. Before, the account service read all
+  subscriptions from Stripe in one scheduled run, and one Stripe error made it try again every 5
+  minutes, which could stop the hosted server checks in the same run.
+- Signal no longer stops for a long time when it restarts with many saved sessions. Before, a restart with a full session cache could block Signal for minutes.
+- Signal now stops using a second Signal process that does not answer. Before, new sign-ins on that home could fail until the process was restarted.
+- A Signal machine can now hold more than about 28,000 connections. Before, new connections failed above that number.
+- Sign in and connect to servers more reliably when many requests arrive. The account service now
+  refuses too many requests from one address before it uses its database. Before, each refused
+  request still wrote to the database, and a flood of requests could stop sign-in for all users.
+- An agent that answers a teammate's request with a message and then ends its turn with no text no
+  longer shows an error. Before, a Devin agent showed "Devin ended the turn with no answer. Send the
+  message again, or start a new chat." although the teammate already had the answer. On a joined
+  server, the server must also be on this version.
+- The limit of 10 new crypto wallets each day for one owner now also applies when many requests
+  come at the same time. Before, parallel requests could make more wallets than the limit.
+- Web pages now recognize function keys (F1 to F24), Insert, and the Shift, Ctrl, Alt and Meta keys
+  that an agent presses in its browser. Before, these keys arrived without their key number, so web
+  apps that read it, such as the TOTVS Protheus WebApp, ignored shortcuts like Shift+F6. On a joined
+  server, the server must also be on this version.
+- Spread out desktop update checks, account refreshes, and reconnect retries across clients with
+  random delays, and wait when the telemetry service asks clients to slow down. Before, many
+  clients polled and retried at the same fixed intervals after an outage.
+- Load published site pages and assets faster by caching site route checks briefly at the edge.
+- Connect Telegram and other chat apps on computers that keep expired certificates in the system
+  certificate store. Before, OpenBot also trusted the expired certificates, so the connection to
+  its service could fail with a certificate error, also with a correct date and time and no
+  security software.
+- Chrome extension: when an agent action on a shared Chrome tab stops in time, the agent now gets the real reason. When you did not click "Allow once" or "Always for this site", the agent asks you in the chat. Before, each case showed "Chrome did not answer in time. The person may not have approved the action yet.", and the agent could not tell you what to do. For an agent on a joined server, the server must also have this version.
+- Sending a channel message on a joined server no longer shows a second copy of the message marked
+  "Not confirmed" after the message was delivered. That copy also held the next message in the chat
+  until you dismissed it.
+- The web client no longer keeps a background connection to a server that you hid. Before, it
+  tried to connect to hidden servers again and again while they were offline.
+- The browser extension now waits longer between reconnect tries while a server is offline: the
+  wait doubles up to 5 minutes. A connection, a network return or Retry starts the short waits
+  again. Before, it tried again every 15 seconds.
+- The desktop app now waits on the connection service while a joined server is offline, and
+  connects as soon as the server comes back. Before, it made a full connection try every 5 to 15
+  minutes. Other connection errors now wait longer between tries, up to 5 minutes. Retry and a
+  wake from sleep still start a try at once. The server's Signal service must also be on the new version.
+- An owner transfer request now shows from the server list, with no separate request. A cancel or
+  a decline also updates the prompt on your other devices.
+- Sign in to MCP apps such as UX Pilot after two sign-ins did not return to OpenBot. Before, OpenBot
+  tried the `openbot://` link, the app refused it, and each new try showed "Use 1 to 10 valid
+  registered redirect URIs". Now OpenBot goes back to the local sign-in address.
+- When you rename an app account in the Marketplace, such as "Supabase 2", the name that you type now stays in the field. Before, the field changed back to the old name every few seconds, so it was hard to type a new name. The same fix applies to the name field of a provider account.
+- Menus, popovers, tooltips and the model picker are solid again on a desktop computer that draws on the CPU, for example in a virtual machine or a remote desktop. Before, the app did not see the CPU drawing, kept background blur on, and the text behind these surfaces showed through them.
+- In a long chat, show each reply below the message that it answers, and remove the "Thinking"
+  dots when the reply comes. Before, the chat could keep an old row order until you opened another
+  chat and came back.
+- Use the variables in Server settings > Providers > Gemini > Environment, such as a proxy, also when
+  you sign in to Gemini, add a Gemini account, or sign out. Before, the Google sign-in ignored them,
+  so on a network that reaches Google only through a proxy it stopped with a network error.
+- The Chrome extension no longer waits without end for a server that is off. It opens the first of
+  your servers that is on, and keeps your selected server for the next time. When you select a server
+  that is off, it says "<server> is offline." and connects when the server comes on.
+- Answer a message that you send to a Codex agent while it works, also when Codex ends its turn
+  before it reads the message. Before, the message could get no answer and the agent could show as
+  working.
+
+### Security
+
+- On openbot.run, a payment, credit, license or checkout action now checks right away that your
+  sign-in is still valid. Before, a sign-in that you ended on another device could still do these
+  actions for up to about a minute.
+- On a joined server, an MCP server that a member adds now runs only in the agents that this member
+  can manage. Before, it ran in each agent of the server, also in the agents of the owner and the
+  admins. An owner or admin can still give it to more agents. At its first start on this version,
+  the server also limits the servers that members added before to the agents that each member can
+  manage now. This occurs one time only, so a later choice of an owner or admin stays. The server
+  must also be on this version.
+- On a joined server, a member no longer sees the environment values and header values of an MCP
+  server that the member cannot manage. The names stay, and the values show as dots. Before, a
+  member could read the keys and tokens of servers that other people added. A test of such a server
+  still uses the real values on the server. The server must also be on this version.
+- On a server, a member who can only view an agent can no longer rename it, change its picture or
+  move it to a different sidebar section from the profile editor, start a profile draft with its
+  model, or move it in the sidebar. Before, the server did not check these requests, so the change
+  applied for all users. A member also can no longer change the sidebar order with an agent that is
+  closed to them.
+- On a server, the number of search results and the next-page link no longer count the messages
+  and files of agents that are closed to the member. Before, a member could find text from a closed
+  agent's chat from the result count. The server must also be on this version.
+- The crypto wallet relay now lets only the owner of a wallet action sign it or read its status.
+  Before, a signed-in user who knew the request ID of another user's wallet action could read its
+  status through the relay.
+- The crypto wallet relay now limits how many requests one owner can send each minute, and how many
+  new wallets all users can make each minute.
+
 ## [0.81.1] - 2026-11-28
 
 ### Added

@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. Daha yüksek hesap sınırı, MCP erişim değişiklikleri ve aşağıdaki birçok düzeltme bir sunucuda yalnızca sunucu bu sürümdeyse çalışır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Chrome uzantısının ayarlarında \"Tarayıcı sekmelerini paylaş\" anahtarı var. Anahtarı kapatana kadar sekme paylaşımı açık kalır."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Bir sağlayıcı artık en fazla 100 hesap tutabilir. Önceden sınır 20'ydi.",
+          "Bir OpenBot Signal sunucusu yeniden başlarken veya bakım için durdurulurken sunucularla bağlantılarınız açık kalır.",
+          "Katıldığınız bir sunucuda, bir üyenin eklediği MCP sunucusu yalnızca bu üyenin yönetebildiği ajanlarda çalışır. Üyeler, yönetemedikleri MCP sunucularının gizli değerlerini artık görmez."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Bir Codex ajanı, çalışırken gönderdiğiniz mesaja artık yanıt verir. Önceden mesaj yanıtsız kalabiliyordu.",
+          "Bir ajan, öne gelmemiş paylaşılan bir Chrome sekmesinde tıklayabilir, yazabilir ve kaydırabilir. Önceden her işlem 20 saniye sonra duruyordu.",
+          "Sunucu değiştirdiğinizde, diğer sunucunun çalışma alanı hazır olur olmaz görünür.",
+          "Menüler, açılır pencereler ve ipuçları, sanal makine gibi CPU ile çizim yapan bir bilgisayarda yeniden düz renkli olur.",
+          "Uzun bir sohbette her yanıt, yanıtladığı mesajın altında görünür."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.0",
     "date": "2026-11-27",
     "notices": [
