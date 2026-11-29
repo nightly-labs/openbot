@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -27,6 +27,8 @@ const eventLog = join(root, "events.jsonl");
 const claudeExecutable = join(root, "claude");
 const CLAUDE_MODEL = defaultProviderModel("claude");
 const QUIET_HOLD_MS = 4_000;
+const BACKGROUND_END_MS = 2_000;
+const QUIET_END_AFTER_WORK_MS = 30_000;
 
 process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
@@ -139,10 +141,28 @@ const turn = (message) => {
   if (text.includes("quiet-teammate")) {
     begin(message, "");
     const worker = fs.readFileSync(${JSON.stringify(workerIdFile)}, "utf8").trim();
-    callTool(message, "send_message", { recipientAgentIds: [worker], text: "QUIET-NOTE The build is live.", expectsReply: false }, () => {
+    const note = text.includes("quiet-teammate-hang") ? "QUIET-HANG" : "QUIET-NOTE";
+    callTool(message, "send_message", { recipientAgentIds: [worker], text: note + " The build is live.", expectsReply: false }, () => {
       finish(message, "Sent.");
       active = null;
     });
+    return;
+  }
+  if (text.includes("QUIET-HANG")) {
+    begin(message, "");
+    callTool(message, "routine_no_update", {}, () =>
+      callTool(message, "routine_no_update", {}, () => {
+        log({ event: "hang-no-update-called-twice" });
+        setTimeout(() => {
+          if (!backgroundRuns) return;
+          backgroundRuns = false;
+          log({ event: "background-finished" });
+          write(frame({ type: "system", subtype: "task_notification", task_id: BACKGROUND_TASK.task_id, status: "completed",
+            summary: "Research", uuid: randomUUID() }));
+          write(frame({ type: "system", subtype: "background_tasks_changed", tasks: [], uuid: randomUUID() }));
+        }, ${BACKGROUND_END_MS});
+      }),
+    );
     return;
   }
   if (text.includes("QUIET-NOTE")) {
@@ -294,7 +314,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
   }
 }
 
-const events = (): Array<{ event: string; sessionId: string }> =>
+const events = (): Array<{ event: string; sessionId: string; pid: number }> =>
   existsSync(eventLog)
     ? readFileSync(eventLog, "utf8")
         .trim()
@@ -303,7 +323,7 @@ const events = (): Array<{ event: string; sessionId: string }> =>
     : [];
 
 const report: {
-  events?: Array<{ event: string; sessionId: string }>;
+  events?: Array<{ event: string; sessionId: string; pid: number }>;
   workerDeliveries?: Array<{ status: string; sender: string }>;
   passed: boolean;
   error?: string;
@@ -380,6 +400,52 @@ try {
   assert.ok(
     report.workerDeliveries.every((delivery) => delivery.status === "completed"),
     "Each delivery of the worker completes.",
+  );
+  rmSync(workerReady, { force: true });
+  const hungWorker = await runCauseEffect(
+    agents.createAgent({
+      name: "Hung worker",
+      description: "Waits for a background subagent, then hangs.",
+      avatarSeed: "quiet-hung-worker",
+      avatarHue: null,
+      initialMessage: "quiet-worker",
+      provider: "claude",
+      model: CLAUDE_MODEL,
+    }),
+  );
+  writeFileSync(workerIdFile, hungWorker.id);
+  await waitFor("the hung worker to start its background subagent", () => existsSync(workerReady));
+  await waitFor("the hung worker's first turn to end", () =>
+    deliveries(hungWorker.id).every((delivery) => delivery.status === "completed"),
+  );
+  await runCauseEffect(
+    agents.createAgent({
+      name: "Hang teammate",
+      description: "Sends the hung worker an update.",
+      avatarSeed: "quiet-hang-teammate",
+      avatarHue: null,
+      initialMessage: "quiet-teammate-hang",
+      provider: "claude",
+      model: CLAUDE_MODEL,
+    }),
+  );
+  const hungPid = (
+    await waitFor("the hung worker to call routine_no_update twice", () =>
+      events().find((entry) => entry.event === "hang-no-update-called-twice"),
+    )
+  ).pid;
+  await waitFor("the hung worker's background subagent to finish", () =>
+    events().some((entry) => entry.event === "background-finished" && entry.pid === hungPid),
+  );
+  await waitFor(
+    "OpenBot to stop the hung quiet turn after the background work ends",
+    () => events().some((entry) => entry.event === "interrupt" && entry.pid === hungPid),
+    QUIET_END_AFTER_WORK_MS + 15_000,
+  );
+  report.events = events();
+  assert.ok(
+    !report.events.some((entry) => entry.event === "background-stopped" && entry.pid === hungPid),
+    "The hung worker's background subagent ends by itself, not by the stop.",
   );
   report.passed = true;
 } catch (error) {
