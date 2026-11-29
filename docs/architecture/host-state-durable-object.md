@@ -107,9 +107,9 @@ host list display can be old; enforcement reads D1.
 
 | Event | Result |
 | --- | --- |
-| Object call fails or takes more than 1 s | The Worker logs `Host state call failed: <op>` and reads D1, as with mode `off` |
+| Object call fails, a `read` takes more than 300 ms, or a `fill` or `invalidate` takes more than 1 s | The Worker logs `Host state call failed: <op>` and reads D1, as with mode `off` |
 | Cloudflare moves or restarts the object | Copies and generation stay in SQLite |
-| Object unavailable for a long time | Each request waits up to 1 s, then reads D1. D1 load goes back to mode `off` |
+| Object unavailable for a long time | Each request waits up to 300 ms for the read, then reads D1. D1 load goes back to mode `off` |
 | Readers reach the object but the cron does not | The 10 min recheck is the limit |
 | D1 unavailable | Requests with a fresh copy still work. Others fail as with mode `off` |
 
@@ -208,7 +208,10 @@ the recheck at 10 min or longer, and fill only the keys that a request needs (th
    Worker version before it may be refused (not confirmed). So the binding and the migration tag ship
    alone, with mode `off`.
 3. **Latency.** Each request in mode `read` adds 1 object call for each host. A miss adds a fill
-   call and a D1 read. A failing object adds up to 1 s to each request until it recovers.
+   call and a D1 read. A failing object adds up to 300 ms to each request until it recovers. In production on
+   2026-11-29, about 13% of the reads reached the object after a 1 s limit had passed, but ran in
+   about 1.5 ms in the object: the delay is before the object code (start or routing). So `read`
+   has a 300 ms limit and `fill` and `invalidate` keep 1 s.
 4. **One flag for all hosts.** `HOST_STATE_MODE` has no percentage. The D1 fallback and the outbox
    retry make a global switch safe enough, because the object keeps only copies.
 
