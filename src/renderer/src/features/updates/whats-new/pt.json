@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Atualize também para esta versão cada servidor em que você entrou. O limite maior de contas, as mudanças de acesso ao MCP e muitas das correções abaixo funcionam em um servidor só quando o servidor tem esta versão."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "A extensão do Chrome tem uma chave “Compartilhar abas do navegador” nas configurações. O compartilhamento de abas continua ativado até você desligar a chave."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Um provedor agora pode manter até 100 contas. Antes, o limite era 20.",
+          "Suas conexões com os servidores continuam abertas enquanto um servidor do Signal do OpenBot reinicia ou para para manutenção.",
+          "Em um servidor em que você entrou, um servidor MCP que um membro adiciona roda só nos agentes que esse membro pode gerenciar. Os membros não veem mais os valores secretos de servidores MCP que não podem gerenciar."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Um agente do Codex agora responde a uma mensagem que você envia enquanto ele trabalha. Antes, a mensagem podia não receber resposta.",
+          "Um agente pode clicar, digitar e rolar em uma aba compartilhada do Chrome que não está em primeiro plano. Antes, cada ação parava após 20 segundos.",
+          "Ao trocar de servidor, o espaço de trabalho do outro servidor aparece assim que estiver pronto.",
+          "Menus, pop-ups e dicas de ferramenta voltam a ser sólidos em um computador que desenha na CPU, como uma máquina virtual.",
+          "Em um chat longo, cada resposta aparece abaixo da mensagem que ela responde."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.0",
     "date": "2026-11-27",
     "notices": [

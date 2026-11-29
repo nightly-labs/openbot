@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. De hogere accountlimiet, de wijzigingen in MCP-toegang en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "De Chrome-extensie heeft een schakelaar “Browsertabbladen delen” in zijn instellingen. Het delen van tabbladen blijft aan tot je de schakelaar uitzet."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Een aanbieder kan nu tot 100 accounts bewaren. Eerder was de limiet 20.",
+          "Je verbindingen met servers blijven open terwijl een OpenBot Signal-server herstart of stopt voor onderhoud.",
+          "Op een server waarbij je bent aangesloten, draait een MCP-server die een lid toevoegt alleen in de agents die dit lid mag beheren. Leden zien de geheime waarden van MCP-servers die ze niet mogen beheren niet meer."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een Codex-agent beantwoordt nu een bericht dat je stuurt terwijl hij werkt. Eerder kon het bericht geen antwoord krijgen.",
+          "Een agent kan klikken, typen en scrollen in een gedeeld Chrome-tabblad dat niet vooraan staat. Eerder stopte elke actie na 20 seconden.",
+          "Wanneer je van server wisselt, toont de werkruimte van de andere server zodra die klaar is.",
+          "Menu’s, pop-ups en tooltips zijn weer effen op een computer die met de CPU tekent, zoals een virtuele machine.",
+          "In een lange chat staat elk antwoord onder het bericht dat het beantwoordt."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.0",
     "date": "2026-11-27",
     "notices": [
