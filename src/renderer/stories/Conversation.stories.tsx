@@ -6,6 +6,7 @@ import {
   type UiConfirmBlock,
   uiBlockFallbackQuestions,
 } from "@openbot/contracts/ui-blocks";
+import { Button } from "@openbot/ui";
 import type { AgentMessage as RendererAgentMessage, RoutineRunMarkerModel } from "@openbot/ui/data";
 import { BrowserTakeoverCard } from "@openbot/ui/features/conversation/ConversationPrompts";
 import type { VoicePhase } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
@@ -2589,4 +2590,43 @@ export const NaturalSendLoopAtRowLimit: Story = {
 export const NaturalSendLoopLongHistory: Story = {
   args: NaturalSendLoop.args,
   render: (storyArgs) => <NaturalSendLoopConversation args={storyArgs} historyRows={300} />,
+};
+
+function ReplyBeforeMessageSync(props: { args: Parameters<typeof Conversation>[0]; historyRows: number }) {
+  const [chat, setChat] = createSignal<RendererAgentMessage[]>(readingHistoryMessages(props.historyRows));
+  const [unpublished, setUnpublished] = createSignal<RendererAgentMessage[]>([]);
+  let count = 0;
+  const receiveMessage = () => {
+    const [row, ...remaining] = unpublished();
+    if (!row) return;
+    setChat((rows) => rows.flatMap((item) => (item.id === `answer-${row.id}` ? [row, item] : [item])));
+    setUnpublished(remaining);
+  };
+  const send = async (body: string) => {
+    const row: RendererAgentMessage = { id: `request-${++count}`, author: "you", body, time: "10:02" };
+    setUnpublished((waiting) => [...waiting, row]);
+    setChat((rows) => [...rows, { id: `answer-${row.id}`, author: "agent", body: `Answer ${count}`, time: "10:03" }]);
+    return { messageId: row.id };
+  };
+  return (
+    <>
+      <Button type="button" disabled={!unpublished().length} onClick={receiveMessage}>
+        Receive next saved message
+      </Button>
+      <MockedConversation
+        args={{ ...props.args, defaultBusyMessageMode: "steer", onSendMessage: send }}
+        messages={chat()}
+      />
+    </>
+  );
+}
+
+export const ReplyBeforeSentMessageSync: Story = {
+  args: NaturalSendLoop.args,
+  render: (storyArgs) => <ReplyBeforeMessageSync args={storyArgs} historyRows={20} />,
+};
+
+export const ReplyBeforeSentMessageSyncLongHistory: Story = {
+  args: NaturalSendLoop.args,
+  render: (storyArgs) => <ReplyBeforeMessageSync args={storyArgs} historyRows={180} />,
 };

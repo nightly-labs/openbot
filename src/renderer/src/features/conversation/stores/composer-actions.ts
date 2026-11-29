@@ -158,6 +158,7 @@ export interface ComposerActionsDeps {
   clearSubmittedDraft: (target: ConversationTarget, submitted: ComposerDraft) => void;
   setConversationError: (target: ConversationTarget, message: string) => void;
   followSentMessage: () => void;
+  drawnRowKeys: () => ReadonlySet<string>;
   pendingSends: PendingSendStore;
   attachmentPicker: () => HTMLInputElement | undefined;
   persistQueueEdit: boolean;
@@ -861,7 +862,9 @@ export function createComposerActions(deps: ComposerActionsDeps) {
           Boolean(server.compatibility?.capabilities.includes(TEAM_MESSAGE_CLIENT_ID_CAPABILITY))));
     const voiceRecordingDraftId = voice?.recordingDraftId ?? null;
     const dictatedSent = claimDictatedSend(target);
-    deps.pendingSends.add(target, { draft, text, retrySafe, voiceRecordingDraftId, queued }, async (pending) => {
+    const rowsBeforeSend = onScreen() ? deps.drawnRowKeys() : null;
+    const input = { draft, text, retrySafe, voiceRecordingDraftId, queued, rowsBeforeSend };
+    deps.pendingSends.add(target, input, async (pending) => {
       rememberAttachmentKinds(pending.draft.attachments);
       const result = await send(
         pending.text,

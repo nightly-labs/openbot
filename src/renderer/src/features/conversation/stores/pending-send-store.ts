@@ -14,6 +14,7 @@ export interface PendingSend {
   draft: ComposerDraft;
   text: string;
   createdAt: string;
+  rowsBeforeSend: ReadonlySet<string> | null;
   state: PendingSendState;
   messageId: string | null;
   error: string | null;
@@ -97,7 +98,7 @@ export function createPendingSendStore() {
 
   function add(
     target: ConversationTarget,
-    input: Pick<PendingSend, "draft" | "text" | "retrySafe"> &
+    input: Pick<PendingSend, "draft" | "text" | "retrySafe" | "rowsBeforeSend"> &
       Partial<Pick<PendingSend, "voiceRecordingDraftId" | "queued">>,
     deliver: DeliverPendingSend,
   ): void {

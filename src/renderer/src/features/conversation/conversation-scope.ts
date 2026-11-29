@@ -866,6 +866,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setMarkingRead,
     setComposerError: setScopedComposerError,
     pendingMessages,
+    rowsBeforeSend: (id) => pendingSendFor(id)?.rowsBeforeSend,
     handedOverRowKeys,
     elements: {
       scrollElement: () => scrollElement,
@@ -1324,6 +1325,7 @@ export function createConversationViewScope(props: ConversationProps) {
     clearSubmittedDraft,
     setConversationError,
     followSentMessage,
+    drawnRowKeys: () => new Set(timelineMessages().map((row) => handedOverRowKeys().get(row.id) ?? row.id)),
     pendingSends,
     attachmentPicker: () => attachmentPicker,
     promptComposerAnswer: composerPromptAnswer,
