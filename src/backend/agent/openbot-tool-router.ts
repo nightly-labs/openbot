@@ -2553,7 +2553,7 @@ export class OpenBotToolRouter {
         });
       }
       const appId = args.app;
-      const inAgentTask = this.#runsAgentTask(senderAgentId, executionThreadId);
+      const inAgentTask = this.#runsAgentTask(senderAgentId, executionThreadId, params.turnId);
       const taskHasNoCard =
         "This task runs in its own tab, which the user does not read, so no card shows. Do not say that a card is in the chat.";
       const mainChatCall = `call openbot.suggest_marketplace_app with app ${appId} in your main chat, where the user sees the card`;
@@ -3309,13 +3309,10 @@ export class OpenBotToolRouter {
     if (oldest !== undefined) this.#routineRunTurns.delete(oldest);
   }
 
-  #runsAgentTask(agentId: string, threadId: string): boolean {
-    const taskId = this.#tasks.taskForThread(threadId);
+  #runsAgentTask(agentId: string, threadId: string, turnId: string): boolean {
     return (
-      taskId !== null &&
-      !this.#tasks.isSideThread(agentId, taskId) &&
-      !this.#tasks.isRoutineThread(taskId) &&
-      !this.#tasks.isBranchThread(threadId) &&
+      this.#tasks.isStartedTaskThread(agentId, threadId) &&
+      this.#mailbox.findDeliveriesByTurn(agentId, turnId)[0]?.delivery.sender.kind !== "user" &&
       !this.#channels.store.channelForThread(threadId) &&
       !this.#messaging.store.linkForThread(threadId)
     );
