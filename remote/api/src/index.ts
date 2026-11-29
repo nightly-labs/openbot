@@ -13,7 +13,7 @@ import { SignalHandoff } from "./handoff";
 import type { RouteWake } from "./ingress-queue";
 import { makeResumeBatcher } from "./resume-batch";
 import { sameSecret } from "./same-secret";
-import { SignalService } from "./signal-service";
+import { type SignalHostSocket, SignalService } from "./signal-service";
 import {
   openSnapshot,
   readSnapshotFile,
@@ -471,6 +471,7 @@ const signal = new SignalService(
     hostWaker: (hostId) => controlPlaneService.hostWake(hostId).pipe(Effect.catch(() => Effect.succeed(null))),
     fork: (work) => void signalRuntime.runFork(work),
     isEntry: () => entry.isEntry,
+    homeWatch: config.signalId !== null,
   },
 );
 const tlsPaths =
@@ -720,26 +721,39 @@ let certificateHash = await controlPlane.runPromise(tlsCertificateHash());
 let pendingReload: Promise<void> | null = null;
 let shuttingDown = false;
 const certificateTimer = setInterval(() => void reloadTlsWhenChanged(), 5 * 60_000);
+type HostHomeCheck = { host: SignalHostSocket } | { waitedHostId: string };
+
+const hostHomeCheckId = (check: HostHomeCheck) => ("host" in check ? check.host.hostId : check.waitedHostId);
+
 const moveHostsHomedElsewhere = Effect.fn("Signal.moveHostsHomedElsewhere")(function* (signalId: string) {
-  const settled = signal.settledHosts(
-    signalId,
-    Date.now() - Math.min(HOST_HOME_SETTLE_MILLISECONDS, config.hostHomeCheckSeconds * 1_000),
-  );
+  const settledBefore = Date.now() - Math.min(HOST_HOME_SETTLE_MILLISECONDS, config.hostHomeCheckSeconds * 1_000);
+  const checks: HostHomeCheck[] = [
+    ...signal.settledHosts(signalId, settledBefore).map((host) => ({ host })),
+    ...signal.waitingClientHosts(signalId, settledBefore).map((waitedHostId) => ({ waitedHostId })),
+  ];
   let moved = 0;
-  for (let start = 0; start < settled.length; start += HOST_HOME_BATCH_LIMIT) {
-    const batch = settled.slice(start, start + HOST_HOME_BATCH_LIMIT);
-    const elsewhere = yield* controlPlaneService.hostsHomedElsewhere(
-      signalId,
-      batch.map((host) => host.hostId),
-    );
+  let sentHome = 0;
+  for (let start = 0; start < checks.length; start += HOST_HOME_BATCH_LIMIT) {
+    const batch = checks.slice(start, start + HOST_HOME_BATCH_LIMIT);
+    const elsewhere = yield* controlPlaneService.hostsHomedElsewhere(signalId, [
+      ...new Set(batch.map(hostHomeCheckId)),
+    ]);
     if (elsewhere === "unsupported") return;
     const homedElsewhere = new Set(elsewhere);
+    const found = batch.filter((check) => homedElsewhere.has(hostHomeCheckId(check)));
     moved += signal.moveHostsElsewhere(
-      batch.filter((host) => homedElsewhere.has(host.hostId)),
+      found.flatMap((check) => ("host" in check ? [check.host] : [])),
       Date.now() + HOST_HOME_REFUSE_MILLISECONDS,
+    );
+    sentHome += signal.sendWaitingClientsHome(
+      signalId,
+      found.flatMap((check) => ("waitedHostId" in check ? [check.waitedHostId] : [])),
+      settledBefore,
     );
   }
   if (moved > 0) console.log(`OpenBot Signal closed ${moved} host sockets that have another Signal home.`);
+  if (sentHome > 0)
+    console.log(`OpenBot Signal sent ${sentHome} waiting clients to the other Signal home of their host.`);
 });
 let pendingHostHomeCheck: Promise<void> | null = null;
 const checkHostHomes = () => {
