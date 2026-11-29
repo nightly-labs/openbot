@@ -264,6 +264,7 @@ import {
   ConnectionUnavailableError,
   ConnectionWaits,
   isConnectionStop,
+  stoppedInBackground,
 } from "@/features/workspace/model/connection-waits";
 import { NO_CONTEXT_STATES, reduceContextStates } from "@/features/workspace/model/context-states";
 import { conversationMessageId, decodeConversationPage } from "@/features/workspace/model/conversation";
@@ -2357,15 +2358,18 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           throw new Error(currentText().t("mobile.workspace.error.approvalOffline"));
         await sendApproval(serverId, input, pending);
       },
-      whenServerBack: async (serverId) => {
+      whenServerBack: async (serverId, stop) => {
+        let lastStop = stop;
         for (;;) {
           if (AppState.currentState === "background") return untilActive();
+          if (stoppedInBackground(lastStop)) return;
           if (!serversRef.current.some((server) => server.id === serverId))
             throw new ConnectionUnavailableError(currentText().t("mobile.workspace.error.transportNotReady"));
           try {
             return await connectionWaits.whenOnlineAgain(serverId);
           } catch (error) {
             if (!(error instanceof Error) || !isConnectionStop(error)) throw error;
+            lastStop = error;
           }
         }
       },
