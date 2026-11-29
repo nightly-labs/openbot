@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Mettez aussi à jour vers cette version chaque serveur que vous avez rejoint. La limite de comptes plus élevée, les changements d’accès MCP et de nombreuses corrections ci-dessous ne fonctionnent sur un serveur que si celui-ci a cette version."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "L’extension Chrome a dans ses réglages un interrupteur « Partager les onglets du navigateur ». Le partage des onglets reste actif jusqu’à ce que vous désactiviez cet interrupteur."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Un fournisseur peut maintenant garder jusqu’à 100 comptes. Avant, la limite était de 20.",
+          "Vos connexions aux serveurs restent ouvertes pendant qu’un serveur Signal d’OpenBot redémarre ou s’arrête pour maintenance.",
+          "Sur un serveur que vous avez rejoint, un serveur MCP ajouté par un membre ne tourne que dans les agents que ce membre peut gérer. Les membres ne voient plus les valeurs secrètes des serveurs MCP qu’ils ne peuvent pas gérer."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agent Codex répond maintenant à un message que vous envoyez pendant qu’il travaille. Avant, le message pouvait rester sans réponse.",
+          "Un agent peut cliquer, écrire et faire défiler dans un onglet Chrome partagé qui n’est pas au premier plan. Avant, chaque action s’arrêtait au bout de 20 secondes.",
+          "Quand vous changez de serveur, l’espace de travail de l’autre serveur s’affiche dès qu’il est prêt.",
+          "Les menus, les fenêtres contextuelles et les info-bulles redeviennent opaques sur un ordinateur qui dessine avec le CPU, comme une machine virtuelle.",
+          "Dans une longue discussion, chaque réponse s’affiche sous le message auquel elle répond."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.0",
     "date": "2026-11-27",
     "notices": [

@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Das höhere Kontolimit, die Änderungen beim MCP-Zugriff und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Die Chrome-Erweiterung hat in ihren Einstellungen den Schalter „Browser-Tabs teilen“. Das Teilen von Tabs bleibt an, bis du den Schalter ausschaltest."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ein Anbieter kann jetzt bis zu 100 Konten behalten. Vorher lag das Limit bei 20.",
+          "Deine Verbindungen zu Servern bleiben offen, während ein OpenBot-Signal-Server neu startet oder für Wartungsarbeiten stoppt.",
+          "Auf einem verbundenen Server läuft ein MCP-Server, den ein Mitglied hinzufügt, nur in den Agenten, die dieses Mitglied verwalten kann. Mitglieder sehen die geheimen Werte von MCP-Servern nicht mehr, die sie nicht verwalten können."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Codex-Agent antwortet jetzt auf eine Nachricht, die du sendest, während er arbeitet. Vorher konnte die Nachricht ohne Antwort bleiben.",
+          "Ein Agent kann in einem geteilten Chrome-Tab, der nicht vorne ist, klicken, tippen und scrollen. Vorher stoppte jede Aktion nach 20 Sekunden.",
+          "Wenn du den Server wechselst, erscheint der Arbeitsbereich des anderen Servers, sobald er bereit ist.",
+          "Menüs, Popover und Tooltips sind auf einem Computer, der mit der CPU zeichnet, etwa einer virtuellen Maschine, wieder deckend.",
+          "In einem langen Chat erscheint jede Antwort unter der Nachricht, auf die sie antwortet."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.0",
     "date": "2026-11-27",
     "notices": [

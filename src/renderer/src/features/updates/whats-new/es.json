@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Actualiza también a esta versión cada servidor al que te has unido. El límite de cuentas más alto, los cambios en el acceso a MCP y muchas de las correcciones de abajo solo funcionan en un servidor que tenga esta versión."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "La extensión de Chrome tiene un interruptor «Compartir pestañas del navegador» en su configuración. Compartir pestañas sigue activado hasta que desactivas el interruptor."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Un proveedor ahora puede tener hasta 100 cuentas. Antes, el límite era 20.",
+          "Tus conexiones a los servidores siguen abiertas mientras un servidor de Signal de OpenBot se reinicia o se detiene por mantenimiento.",
+          "En un servidor al que te has unido, un servidor MCP que añade un miembro solo se ejecuta en los agentes que ese miembro puede gestionar. Los miembros ya no ven los valores secretos de los servidores MCP que no pueden gestionar."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agente de Codex ahora responde a un mensaje que envías mientras trabaja. Antes, el mensaje podía quedarse sin respuesta.",
+          "Un agente puede hacer clic, escribir y desplazarse en una pestaña compartida de Chrome que no está delante. Antes, cada acción se detenía después de 20 segundos.",
+          "Al cambiar de servidor, el espacio de trabajo del otro servidor aparece en cuanto está listo.",
+          "Los menús, las ventanas emergentes y los tooltips vuelven a ser sólidos en un equipo que dibuja con la CPU, como una máquina virtual.",
+          "En un chat largo, cada respuesta aparece debajo del mensaje al que responde."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.0",
     "date": "2026-11-27",
     "notices": [
