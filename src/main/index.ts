@@ -189,7 +189,12 @@ import { singleInstanceExitMessage, singleInstanceOwnerPid } from "./single-inst
 import { StartAttempts, takeForcedRendererStop, takeForcedStartFailure } from "./start-attempts";
 import { compatiblePreviousRelease, readDatabaseSchemaVersion } from "./start-recovery-release";
 import { openStartRecoveryWindow, type StartRecovery } from "./start-recovery-window";
-import { LINUX_BOOT_ID_PATH, restartWhenSetupIsStuck, STUCK_SETUP_RESTART_DELAY } from "./stuck-setup-restart";
+import {
+  LINUX_BOOT_ID_PATH,
+  restartWhenSetupIsStuck,
+  STUCK_SETUP_RECHECK_INTERVAL,
+  STUCK_SETUP_RESTART_DELAY,
+} from "./stuck-setup-restart";
 import { trustSystemCertificates } from "./system-certificates";
 import { systemHourCycle } from "./system-hour-cycle";
 import { TeardownRegistry } from "./teardown-registry";
@@ -1913,9 +1918,9 @@ if (!hasSingleInstanceLock) {
             userDataPath: app.getPath("userData"),
             bootIdPath: LINUX_BOOT_ID_PATH,
             delay: STUCK_SETUP_RESTART_DELAY,
+            recheckInterval: STUCK_SETUP_RECHECK_INTERVAL,
             setupPending: () => built.agentInitialization.pending,
-            workBlockingRestart: () =>
-              blockersAfterMaximumWait(built.describeRestartReadiness().reasons, service.hasProviderOperation()),
+            workBlockingRestart: () => blockersAfterMaximumWait(built.describeRestartReadiness().reasons, false),
             restart: Effect.sync(() => {
               void prepareForShutdown(SHUTDOWN_DEADLINE_MS)
                 .catch((error) => logger.error("The stop before the restart failed:", toLogValue(error)))

@@ -11,6 +11,7 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/hosted-stuck-setup-r
 const SERVICE_UNIT = resolve(import.meta.dirname, "hosting/openbot.service");
 const BOOT_ID_PATH = resolve(OUT, "boot_id");
 const DELAY_MS = 50;
+const RECHECK_MS = 10;
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -22,7 +23,7 @@ interface HostedRun {
 
 interface HostedState {
   setupPending: boolean;
-  work?: string[];
+  work?: (check: number) => string[];
   bootIdPath?: string;
 }
 
@@ -36,13 +37,18 @@ const bootTheComputer = () => writeFileSync(BOOT_ID_PATH, `${randomUUID()}\n`);
 
 const runHost = async (userDataPath: string, state: HostedState): Promise<HostedRun> => {
   const result: HostedRun = { restarts: 0, log: [] };
+  let checks = 0;
   await Effect.runPromise(
     restartWhenSetupIsStuck({
       userDataPath,
       bootIdPath: state.bootIdPath ?? BOOT_ID_PATH,
       delay: DELAY_MS,
+      recheckInterval: RECHECK_MS,
       setupPending: () => state.setupPending,
-      workBlockingRestart: () => state.work ?? [],
+      workBlockingRestart: () => {
+        checks += 1;
+        return state.work?.(checks) ?? [];
+      },
       restart: Effect.sync(() => {
         result.restarts += 1;
       }),
@@ -69,10 +75,28 @@ assert.equal(finished.restarts, 0, "A host with finished or failed agent setup r
 assert.ok(!existsSync(resolve(finishedPath, STUCK_SETUP_RESTART_FILE)), "A host with finished setup kept a record.");
 
 const busyPath = userData("busy");
-const busy = await runHost(busyPath, { setupPending: true, work: ["agent-turn"] });
-assert.equal(busy.restarts, 0, "A host with stuck setup restarted during an agent turn.");
-assert.ok(logged(busy, "waits for: agent-turn."), "The skipped restart did not log the agent work.");
-assert.ok(!existsSync(resolve(busyPath, STUCK_SETUP_RESTART_FILE)), "A busy host kept a record.");
+const busyChecks: number[] = [];
+const busyState: HostedState = {
+  setupPending: true,
+  work: (check) => {
+    busyChecks.push(check);
+    return check < 3 ? ["agent-turn"] : [];
+  },
+};
+const busy = await runHost(busyPath, busyState);
+assert.deepEqual(busyChecks, [1, 2, 3], "A host did not check the agent work again before the restart.");
+assert.equal(busy.restarts, 1, "A host with stuck setup did not restart after the agent turn ended.");
+assert.equal(busy.log.filter((line) => line.includes("until this stops: agent-turn.")).length, 1);
+
+const settledPath = userData("settled-while-busy");
+const settledState: HostedState = { setupPending: true };
+settledState.work = (check) => {
+  if (check === 2) settledState.setupPending = false;
+  return ["file-transfer"];
+};
+const settled = await runHost(settledPath, settledState);
+assert.equal(settled.restarts, 0, "A host restarted after its setup finished during a file transfer.");
+assert.ok(!existsSync(resolve(settledPath, STUCK_SETUP_RESTART_FILE)), "A settled host kept a record.");
 
 const stuckPath = userData("stuck");
 const stuck = await runHost(stuckPath, { setupPending: true });
@@ -118,6 +142,7 @@ const stoppedFiber = Effect.runFork(
     userDataPath: stoppedPath,
     bootIdPath: BOOT_ID_PATH,
     delay: 60_000,
+    recheckInterval: RECHECK_MS,
     setupPending: () => true,
     workBlockingRestart: () => [],
     restart: Effect.sync(() => {
@@ -138,6 +163,7 @@ const report = {
   serviceRestartsOpenBot: true,
   finished,
   busy,
+  settled,
   stuck,
   sameBoot,
   nextBoot,

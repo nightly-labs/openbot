@@ -4,6 +4,7 @@ import { Duration, Effect, Option, Schema } from "effect";
 
 export const STUCK_SETUP_RESTART_FILE = "openbot-stuck-setup-restart-v1.json";
 export const STUCK_SETUP_RESTART_DELAY = Duration.minutes(15);
+export const STUCK_SETUP_RECHECK_INTERVAL = Duration.minutes(1);
 export const LINUX_BOOT_ID_PATH = "/proc/sys/kernel/random/boot_id";
 
 const StuckSetupRestartRecord = Schema.Struct({
@@ -21,6 +22,7 @@ export interface StuckSetupRestartOptions {
   userDataPath: string;
   bootIdPath: string;
   delay: Duration.Input;
+  recheckInterval: Duration.Input;
   setupPending: () => boolean;
   workBlockingRestart: () => readonly string[];
   restart: Effect.Effect<void>;
@@ -62,12 +64,15 @@ export const restartWhenSetupIsStuck = Effect.fn("restartWhenSetupIsStuck")(func
   options: StuckSetupRestartOptions,
 ) {
   yield* Effect.sleep(options.delay);
-  if (!options.setupPending()) return;
   const stuck = `Agent setup did not finish after ${Duration.format(Duration.fromInputUnsafe(options.delay))}.`;
-  const work = options.workBlockingRestart();
-  if (work.length > 0) {
-    options.onDiagnostic(`${stuck} OpenBot does not restart, because it waits for: ${work.join(", ")}.`);
-    return;
+  let loggedWork = "";
+  while (true) {
+    if (!options.setupPending()) return;
+    const work = options.workBlockingRestart().join(", ");
+    if (work === "") break;
+    if (work !== loggedWork) options.onDiagnostic(`${stuck} OpenBot waits to restart until this stops: ${work}.`);
+    loggedWork = work;
+    yield* Effect.sleep(options.recheckInterval);
   }
   const bootId = yield* readBootId(options.bootIdPath);
   if (Option.isNone(bootId)) {

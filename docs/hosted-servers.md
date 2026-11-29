@@ -841,8 +841,10 @@ kernel boot ID (`/proc/sys/kernel/random/boot_id`) to
 does not run in hosted mode, so this check is not there. Main does not restart:
 
 - when the setup finished or failed. A failed setup is not stuck, and a member can try it again;
-- while agent work, a routine run, a file transfer or a provider operation runs. These are the
-  reasons that the automatic update waits for after its maximum wait (`blockersAfterMaximumWait`);
+- while agent work, a routine run or a file transfer runs. These are the reasons that the automatic
+  update waits for after its maximum wait (`blockersAfterMaximumWait`). Main checks again each minute
+  and restarts when the work stops. It ignores provider starts and provider processes, because the
+  setup starts the providers and a hung provider start is a likely cause of a stuck setup;
 - when the file already has the boot ID of this boot, so it restarts once at most until the machine
   starts again. The boot ID does not change when the clock moves;
 - when it cannot read the boot ID or write the file, so a full disk cannot cause a restart loop.
@@ -851,7 +853,7 @@ In November 2026 a Standard server on Leaseweb (0.80.0) stayed in agent setup fo
 providers started. No client could use it, and the automatic update waited for the setup. The step
 that did not finish is not confirmed. `scripts/hosted-stuck-setup-restart-e2e.ts`
 (`bun run test:hosted-stuck-setup-restart`) runs the check with a 50 ms delay for a finished setup,
-agent work, a stuck setup, a second check in the same boot, a new boot, a missing boot ID, a damaged
+agent work that ends, a setup that finishes during a file transfer, a stuck setup, a second check in the same boot, a new boot, a missing boot ID, a damaged
 or unwritable record, and a shutdown before the check.
 
 ## Memory
