@@ -1093,7 +1093,7 @@ export function ChatView({
   const send = useCallback((value: string) => latestSend.current(value), []);
   const latestKeepWorking = useRef(() => {});
   latestKeepWorking.current = () => {
-    if (canSend) deliver(t("mobile.chat.keepWorkingMessage"), null, []);
+    if (writable) deliver(t("mobile.chat.keepWorkingMessage"), null, []);
   };
   const keepWorking = useCallback(() => latestKeepWorking.current(), []);
   const cancelReply = useCallback(() => setReplyTarget(null), []);
@@ -1231,7 +1231,7 @@ export function ChatView({
                 onOpenTurn={thinkingAgentId ? openTurn : undefined}
                 onOpenSubagents={thinkingAgentId ? openSubagents : undefined}
                 onOpenMemoryChanges={thinkingAgentId ? openMemoryChanges : undefined}
-                onKeepWorking={target.kind === "agent" && !readOnly ? keepWorking : undefined}
+                onKeepWorking={target.kind === "agent" && writable ? keepWorking : undefined}
                 questionForm={questionForm?.messageId ? questionForm : undefined}
                 onSelectQuestion={readOnly ? undefined : onSelectQuestion}
                 activityAccessory={activityAccessory}

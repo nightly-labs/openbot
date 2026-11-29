@@ -249,8 +249,10 @@ export class PlanContinuation {
         );
     const count = chained ? previous.count : 0;
     const open = plan ? openSteps(plan, earlierSteps) : [];
+    const openSignature = JSON.stringify(open.map(stepKey));
     const answer = input.answer?.trim() ?? "";
-    const progressed = input.worked && !(chained && answer.length > 0 && previous.answer === answer);
+    const stepsMoved = chained && previous.openSteps !== openSignature;
+    const progressed = stepsMoved || (input.worked && !(chained && answer.length > 0 && previous.answer === answer));
     const idleTurns = progressed ? 0 : (chained ? previous.idleTurns : 0) + 1;
     const mayRepeat = idleTurns <= IDLE_TURN_LIMIT;
     const earlierGaps = chained ? previous.earlierGaps : [];
@@ -269,7 +271,7 @@ export class PlanContinuation {
         final: true,
         failureContinued: previous.failureContinued,
         plan,
-        openSteps: JSON.stringify(open.map(stepKey)),
+        openSteps: openSignature,
         earlierSteps,
       });
       return { kind: "check", continuations: count, earlierGaps };
@@ -277,12 +279,11 @@ export class PlanContinuation {
     if (count >= this.#limit) return chained && open.length > 0 ? STOPPED : checkAtLimit();
     let kind: ContinuationKind;
     if (open.length > 0 && mode !== "only") {
-      const signature = JSON.stringify(open.map(stepKey));
       if (
         chained &&
         previous.kind !== "nextStep" &&
         previous.kind !== "finishCheck" &&
-        previous.openSteps === signature
+        previous.openSteps === openSignature
       )
         return STOPPED;
       kind = "plan";
@@ -300,7 +301,7 @@ export class PlanContinuation {
         earlierGaps,
         failureContinued: chained ? previous.failureContinued : false,
         plan,
-        openSteps: JSON.stringify(open.map(stepKey)),
+        openSteps: openSignature,
         earlierSteps,
       });
       return { kind: "check", continuations: count, earlierGaps };
@@ -317,7 +318,7 @@ export class PlanContinuation {
       earlierGaps,
       failureContinued: chained ? previous.failureContinued : false,
       plan,
-      openSteps: JSON.stringify(open.map(stepKey)),
+      openSteps: openSignature,
       earlierSteps,
     });
     return { kind, ...shown };

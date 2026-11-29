@@ -666,7 +666,8 @@ export function ConversationTimeline() {
       !props.activeTurnId &&
       marker?.kind === "plan-continuation" &&
       marker.stopped &&
-      props.messages.at(-1)?.id === message?.id
+      props.messages.at(-1)?.id === message?.id &&
+      timelineMessages().at(-1)?.id === message?.id
       ? () => void sendCardMessage(t("chat.marker.keepWorkingMessage"))
       : undefined;
   };
