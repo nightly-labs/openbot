@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal } from "solid-js";
-import { IMAGE_LOAD_RETRY_DELAYS_MS } from "./image-load-retry";
+import { IMAGE_LOAD_RETRY_DELAYS_MS, markImageLoadRetried } from "./image-load-retry";
 
 export function createSteadyImageUrl(url: () => string | null | undefined): () => string | null {
   const [decoded, setDecoded] = createSignal<string | null>(null);
@@ -35,6 +35,7 @@ export function createSteadyImageUrl(url: () => string | null | undefined): () =
               return;
             }
             done = true;
+            markImageLoadRetried(next);
             setDecoded(next);
           },
         );

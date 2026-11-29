@@ -553,7 +553,9 @@ export function MessageBody(props: {
             if (shown) loadedImages.add(attachment.id);
             else if (shown === false) unloaded(attachment);
           })
-          .finally(() => loadingImages.delete(loading));
+          .finally(() => {
+            if (loadingSource === source) loadingImages.delete(loading);
+          });
       }
     },
   );

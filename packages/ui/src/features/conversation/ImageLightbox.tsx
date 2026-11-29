@@ -202,7 +202,10 @@ export function ImageGallery(props: {
                       }}
                       onLoad={(event) => measure(event.currentTarget)}
                       onError={() => {
-                        if (retry.failed()) return;
+                        if (retry.failed()) {
+                          setLoaded(false);
+                          return;
+                        }
                         setMissing((state) => {
                           state[key()] = true;
                         });
