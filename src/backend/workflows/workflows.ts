@@ -2244,7 +2244,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             (started) => github.copyRun(failedRun.id, started.id, started.startedAt),
             new Map(done),
           );
-          const step = latestSteps(run.id).get(node.id);
+          const step = latestSteps(run.id).get(node.id) ?? runs.steps(run.id).at(-1);
           if (!step) return yield* refuse("missing", sourceText("error.workflow.stepMissing"));
           return shownStep(step);
         });

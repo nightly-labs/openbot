@@ -1014,6 +1014,42 @@ try {
     { asideRetry, steps: detail.steps },
   );
 
+  failModelCall = report.modelPrompts.length + 1;
+  const prepRun = await startRun(workflows, "Retry after a new step before it", asideGraph(false));
+  detail = await runUntil(workflows, prepRun, ended);
+  const failedPrep = stepOf(detail, "model");
+  assert.ok(failedPrep?.status === "failed");
+  const prepDetail = await runCauseEffect(workflows.get(detail.run.workflowId));
+  const withPrep = await runCauseEffect(
+    workflows.saveGraph({
+      workflowId: detail.run.workflowId,
+      baseRevision: prepDetail.revision,
+      graph: {
+        nodes: [...asideGraph(false).nodes, node("prep", "llm", 150, { prompt: "Clean up the ticket." })],
+        edges: [
+          { id: "prompt-prep", from: "prompt", to: "prep", type: "text" },
+          { id: "prep-model", from: "prep", to: "model", type: "text" },
+        ],
+        strokes: [],
+      },
+    }),
+  );
+  assert.ok(withPrep.ok);
+  modelReplies = ["Clean ticket.", "Rated."];
+  const prepRetry = await runCauseEffect(
+    workflows.retryStep({ stepId: failedPrep.id, requestId: crypto.randomUUID() }),
+  );
+  const prepRetryRun = prepRetry.runId ?? "";
+  detail = await runUntil(workflows, prepRetryRun, ended);
+  check(
+    "a retry after a new step before the failed step starts a new run that runs both",
+    prepRetryRun !== prepRun &&
+      stepOf(detail, "prep")?.status === "done" &&
+      stepOf(detail, "model")?.status === "done" &&
+      detail.run.status === "done",
+    { prepRetry, steps: detail.steps },
+  );
+
   modelReplies = ["no JSON", "still no JSON"];
   const second = await runCauseEffect(
     workflows.startRun({ workflowId: retryWorkflow, requestId: crypto.randomUUID() }),
