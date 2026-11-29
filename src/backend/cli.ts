@@ -110,7 +110,7 @@ export const resolveCodexCli: CliResolver<CodexCliInfo> = Effect.fn("Cli.resolve
   function* (input: CliResolveInput = {}): Effect.fn.Return<CodexCliInfo, ProviderClientOperationError> {
     const bundledExecutable =
       input.bundledExecutable === undefined ? bundledCodexExecutable() : input.bundledExecutable;
-    const candidates = yield* cliCandidates("codex", input.systemCandidates, bundledExecutable);
+    const candidates = yield* cliCandidates("codex", input.systemCandidates, bundledExecutable, input.launchProcess);
     const failures: CodexCliError[] = [];
     let firstFailedSource: "system" | "managed" | undefined;
     const configured = input.systemCandidates === undefined ? configuredCliPath("codex") : null;
@@ -213,7 +213,7 @@ export const resolveClaudeCli: CliResolver<ClaudeCliInfo> = Effect.fn("Cli.resol
   function* (input: CliResolveInput = {}): Effect.fn.Return<ClaudeCliInfo, ProviderClientOperationError> {
     const bundledExecutable =
       input.bundledExecutable === undefined ? bundledClaudeExecutable() : input.bundledExecutable;
-    const candidates = yield* cliCandidates("claude", input.systemCandidates, bundledExecutable);
+    const candidates = yield* cliCandidates("claude", input.systemCandidates, bundledExecutable, input.launchProcess);
     const failures: CodexCliError[] = [];
     let firstFailedSource: "system" | "managed" | undefined;
 
@@ -271,7 +271,7 @@ function bundledClaudeExecutable(
 export const resolveGrokCli: CliResolver<GrokCliInfo> = Effect.fn("Cli.resolveGrokCli")(
   function* (input: CliResolveInput = {}): Effect.fn.Return<GrokCliInfo, ProviderClientOperationError> {
     const bundledExecutable = input.bundledExecutable === undefined ? bundledGrokExecutable() : input.bundledExecutable;
-    const candidates = yield* cliCandidates("grok", input.systemCandidates, bundledExecutable);
+    const candidates = yield* cliCandidates("grok", input.systemCandidates, bundledExecutable, input.launchProcess);
     const failures: CodexCliError[] = [];
 
     for (const candidate of candidates) {
@@ -313,7 +313,7 @@ export const resolveOpencodeCli: CliResolver<OpencodeCliInfo> = Effect.fn("Cli.r
   function* (input: CliResolveInput = {}): Effect.fn.Return<OpencodeCliInfo, ProviderClientOperationError> {
     const bundledExecutable =
       input.bundledExecutable === undefined ? bundledOpencodeExecutable() : input.bundledExecutable;
-    const candidates = yield* cliCandidates("opencode", input.systemCandidates, bundledExecutable);
+    const candidates = yield* cliCandidates("opencode", input.systemCandidates, bundledExecutable, input.launchProcess);
     let found = false;
     for (const candidate of candidates) {
       if (!(yield* isExecutable(candidate.executable))) continue;
@@ -385,7 +385,12 @@ export const CURSOR_MANIFEST = "cursor-package.json";
 
 export const resolveCursorCli: CliResolver<CursorCliInfo> = Effect.fn("Cli.resolveCursorCli")(
   function* (input: CliResolveInput = {}): Effect.fn.Return<CursorCliInfo, ProviderClientOperationError> {
-    const candidates = yield* cliCandidates("cursor", input.systemCandidates, input.bundledExecutable ?? null);
+    const candidates = yield* cliCandidates(
+      "cursor",
+      input.systemCandidates,
+      input.bundledExecutable ?? null,
+      input.launchProcess,
+    );
     let found = false;
     for (const candidate of candidates) {
       if (!(yield* isExecutable(candidate.executable))) continue;
@@ -412,7 +417,7 @@ export const resolveCursorCli: CliResolver<CursorCliInfo> = Effect.fn("Cli.resol
 
 export const resolveHermesCli: CliResolver<HermesCliInfo, HermesCliResolveInput> = Effect.fn("Cli.resolveHermesCli")(
   function* (input: HermesCliResolveInput = {}): Effect.fn.Return<HermesCliInfo, ProviderClientOperationError> {
-    const candidates = yield* cliCandidates("hermes", input.systemCandidates, null);
+    const candidates = yield* cliCandidates("hermes", input.systemCandidates, null, input.launchProcess);
     let found = false;
     for (const candidate of candidates) {
       if (!(yield* isExecutable(candidate.executable))) continue;
@@ -473,7 +478,12 @@ export function parseCursorManifestVersion(manifest: string): string {
 
 export const resolveClineCli: CliResolver<ClineCliInfo> = Effect.fn("Cli.resolveClineCli")(
   function* (input: CliResolveInput = {}): Effect.fn.Return<ClineCliInfo, ProviderClientOperationError> {
-    const candidates = yield* cliCandidates("cline", input.systemCandidates, input.bundledExecutable ?? null);
+    const candidates = yield* cliCandidates(
+      "cline",
+      input.systemCandidates,
+      input.bundledExecutable ?? null,
+      input.launchProcess,
+    );
     const failures: CodexCliError[] = [];
     for (const candidate of candidates) {
       if (!(yield* isExecutable(candidate.executable))) continue;
@@ -508,7 +518,12 @@ export const resolveClineCli: CliResolver<ClineCliInfo> = Effect.fn("Cli.resolve
 
 export const resolveKimiCli: CliResolver<KimiCliInfo> = Effect.fn("Cli.resolveKimiCli")(
   function* (input: CliResolveInput = {}): Effect.fn.Return<KimiCliInfo, ProviderClientOperationError> {
-    const candidates = yield* cliCandidates("kimi", input.systemCandidates, input.bundledExecutable ?? null);
+    const candidates = yield* cliCandidates(
+      "kimi",
+      input.systemCandidates,
+      input.bundledExecutable ?? null,
+      input.launchProcess,
+    );
     const failures: CodexCliError[] = [];
     for (const candidate of candidates) {
       if (!(yield* isExecutable(candidate.executable))) continue;
@@ -686,7 +701,12 @@ const resolveNativeCli = Effect.fn("Cli.resolveNativeCli")(function* (
   provider: NativeCliProvider,
   input: CliResolveInput = {},
 ): Effect.fn.Return<AgentCliInfo, ProviderClientOperationError> {
-  const candidates = yield* cliCandidates(provider, input.systemCandidates, input.bundledExecutable ?? null);
+  const candidates = yield* cliCandidates(
+    provider,
+    input.systemCandidates,
+    input.bundledExecutable ?? null,
+    input.launchProcess,
+  );
   let found = false;
   let outdated: CodexCliError | undefined;
   let failedSource: "system" | "managed" | undefined;
@@ -937,9 +957,10 @@ const cliCandidates = Effect.fn("Cli.candidates")(function* (
   provider: AgentProviderId,
   systemCandidates: string[] | undefined,
   bundledExecutable: string | null,
+  launchProcess: ProcessLaunch | undefined,
 ) {
   const override = systemCandidates === undefined ? configuredCliPath(provider) : null;
-  const system = (systemCandidates ?? (yield* collectCandidates(provider, override ?? undefined))).map(
+  const system = (systemCandidates ?? (yield* collectCandidates(provider, override ?? undefined, launchProcess))).map(
     (executable) => ({
       executable,
       source: "system" as const,
@@ -954,6 +975,7 @@ const cliCandidates = Effect.fn("Cli.candidates")(function* (
 const collectCandidates = Effect.fn("Cli.collectCandidates")(function* (
   provider: AgentProviderId,
   configuredPath: string | undefined,
+  launchProcess: ProcessLaunch | undefined,
 ) {
   const candidates: string[] = [];
   const override = configuredPath?.trim();
@@ -961,7 +983,7 @@ const collectCandidates = Effect.fn("Cli.collectCandidates")(function* (
   const command = cliCommandName(provider);
   if (process.platform === "win32") {
     const searchPath = windowsPathWithRegistry(process.env, yield* windowsRegistryPathFolders());
-    const stdout = yield* providerCall(() => windowsWhere(command, searchPath)).pipe(
+    const stdout = yield* providerCall(() => windowsWhere(command, searchPath, launchProcess)).pipe(
       Effect.catch(() => Effect.succeed("")),
     );
     candidates.push(
@@ -1041,16 +1063,39 @@ function windowsSystemTool(name: string): string {
   return win32.join(process.env.SystemRoot ?? "C:\\Windows", "System32", name);
 }
 
-export function windowsWhere(command: string, path: string | null): Promise<string> {
+const WHERE_TIMEOUT_MS = 5_000;
+const WHERE_MAX_BUFFER_BYTES = 64 * 1024;
+
+function launchedWhereOutput(launchProcess: ProcessLaunch, command: string, path: string | null): Promise<string> {
+  return Effect.runPromise(
+    launchedProcessOutput(launchProcess, {
+      command: windowsSystemTool("where.exe"),
+      args: [command],
+      cwd: process.cwd(),
+      env: path === null ? process.env : withWindowsPath(process.env, path),
+      timeoutMs: WHERE_TIMEOUT_MS,
+      maxBuffer: WHERE_MAX_BUFFER_BYTES,
+    }).pipe(
+      Effect.map(({ stdout }) => stdout),
+      Effect.mapError((failure) => failure.cause),
+    ),
+  );
+}
+
+function execFileWhereOutput(command: string, path: string | null): Promise<string> {
+  return execFileAsync(windowsSystemTool("where.exe"), [command], {
+    timeout: WHERE_TIMEOUT_MS,
+    maxBuffer: WHERE_MAX_BUFFER_BYTES,
+    windowsHide: true,
+    ...(path === null ? {} : { env: withWindowsPath(process.env, path) }),
+  }).then(({ stdout }) => stdout);
+}
+
+export function windowsWhere(command: string, path: string | null, launchProcess?: ProcessLaunch): Promise<string> {
   const searchPath = path ?? windowsPathValue(process.env);
   const key = ["where", command, searchPath, process.env.PATHEXT ?? "", process.cwd()].join("\u0000");
   return sharedWindowsLookup(key, () =>
-    execFileAsync(windowsSystemTool("where.exe"), [command], {
-      timeout: 5_000,
-      maxBuffer: 64 * 1024,
-      windowsHide: true,
-      ...(path === null ? {} : { env: withWindowsPath(process.env, path) }),
-    }).then(({ stdout }) => stdout),
+    launchProcess ? launchedWhereOutput(launchProcess, command, path) : execFileWhereOutput(command, path),
   );
 }
 
