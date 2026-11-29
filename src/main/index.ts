@@ -189,13 +189,14 @@ import { singleInstanceExitMessage, singleInstanceOwnerPid } from "./single-inst
 import { StartAttempts, takeForcedRendererStop, takeForcedStartFailure } from "./start-attempts";
 import { compatiblePreviousRelease, readDatabaseSchemaVersion } from "./start-recovery-release";
 import { openStartRecoveryWindow, type StartRecovery } from "./start-recovery-window";
-import { restartWhenSetupIsStuck, STUCK_SETUP_RESTART_DELAY } from "./stuck-setup-restart";
+import { LINUX_BOOT_ID_PATH, restartWhenSetupIsStuck, STUCK_SETUP_RESTART_DELAY } from "./stuck-setup-restart";
 import { trustSystemCertificates } from "./system-certificates";
 import { systemHourCycle } from "./system-hour-cycle";
 import { TeardownRegistry } from "./teardown-registry";
 import type { TraceFile } from "./trace-file";
 import { setIpcCallObserver } from "./trusted-ipc";
 import { macShipItDirectory, shipItInstallInProgress } from "./update-install-guard";
+import { blockersAfterMaximumWait } from "./update-readiness";
 import { UPDATE_INSTALL_TIMEOUT_MS } from "./update-service";
 import { setInitialWindowGlass, setWindowAppearance } from "./window-appearance";
 import { placeWindowButtons } from "./window-buttons";
@@ -1910,9 +1911,11 @@ if (!hasSingleInstanceLock) {
         const stuckSetupRestart = Effect.runFork(
           restartWhenSetupIsStuck({
             userDataPath: app.getPath("userData"),
-            bootedAt: Date.now() - uptime() * 1_000,
+            bootIdPath: LINUX_BOOT_ID_PATH,
             delay: STUCK_SETUP_RESTART_DELAY,
-            setupSucceeded: () => built.agentInitialization.succeeded,
+            setupPending: () => built.agentInitialization.pending,
+            workBlockingRestart: () =>
+              blockersAfterMaximumWait(built.describeRestartReadiness().reasons, service.hasProviderOperation()),
             restart: Effect.sync(() => {
               void prepareForShutdown(SHUTDOWN_DEADLINE_MS)
                 .catch((error) => logger.error("The stop before the restart failed:", toLogValue(error)))

@@ -1,13 +1,14 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Clock, Duration, Effect, Option, Schema } from "effect";
+import { Duration, Effect, Option, Schema } from "effect";
 
 export const STUCK_SETUP_RESTART_FILE = "openbot-stuck-setup-restart-v1.json";
 export const STUCK_SETUP_RESTART_DELAY = Duration.minutes(15);
+export const LINUX_BOOT_ID_PATH = "/proc/sys/kernel/random/boot_id";
 
 const StuckSetupRestartRecord = Schema.Struct({
   version: Schema.Literal(1),
-  restartedAt: Schema.Finite,
+  bootId: Schema.NonEmptyString,
 });
 const decodeStuckSetupRestart = Schema.decodeUnknownOption(StuckSetupRestartRecord);
 
@@ -18,57 +19,74 @@ class StuckSetupRestartFileFailure extends Schema.TaggedError<StuckSetupRestartF
 
 export interface StuckSetupRestartOptions {
   userDataPath: string;
-  bootedAt: number;
+  bootIdPath: string;
   delay: Duration.Input;
-  setupSucceeded: () => boolean;
+  setupPending: () => boolean;
+  workBlockingRestart: () => readonly string[];
   restart: Effect.Effect<void>;
   onDiagnostic: (message: string) => void;
 }
 
-const restartedThisBoot = (path: string, bootedAt: number) =>
+const readBootId = (path: string) =>
+  Effect.try({
+    try: () => readFileSync(path, "utf8").trim(),
+    catch: (cause) => new StuckSetupRestartFileFailure({ cause }),
+  }).pipe(
+    Effect.map(Option.liftPredicate((bootId) => bootId.length > 0)),
+    Effect.orElseSucceed(() => Option.none<string>()),
+  );
+
+const restartedInBoot = (path: string, bootId: string) =>
   Effect.try({
     try: () => decodeStuckSetupRestart(JSON.parse(readFileSync(path, "utf8"))),
     catch: (cause) => new StuckSetupRestartFileFailure({ cause }),
   }).pipe(
-    Effect.map(Option.exists((record) => record.restartedAt > bootedAt)),
+    Effect.map(Option.exists((record) => record.bootId === bootId)),
     Effect.orElseSucceed(() => false),
   );
 
-const recordRestart = (path: string, restartedAt: number) =>
+const recordRestart = (path: string, bootId: string) =>
   Effect.try({
     try: () => {
       const temporaryPath = `${path}.tmp`;
-      writeFileSync(temporaryPath, `${JSON.stringify({ version: 1, restartedAt })}\n`, { mode: 0o600 });
+      writeFileSync(temporaryPath, `${JSON.stringify({ version: 1, bootId })}\n`, { mode: 0o600 });
       renameSync(temporaryPath, path);
     },
     catch: (cause) => new StuckSetupRestartFileFailure({ cause }),
-  });
+  }).pipe(
+    Effect.as(true),
+    Effect.orElseSucceed(() => false),
+  );
 
 export const restartWhenSetupIsStuck = Effect.fn("restartWhenSetupIsStuck")(function* (
   options: StuckSetupRestartOptions,
 ) {
   yield* Effect.sleep(options.delay);
-  if (options.setupSucceeded()) return;
-  const waited = Duration.format(Duration.fromInputUnsafe(options.delay));
+  if (!options.setupPending()) return;
+  const stuck = `Agent setup did not finish after ${Duration.format(Duration.fromInputUnsafe(options.delay))}.`;
+  const work = options.workBlockingRestart();
+  if (work.length > 0) {
+    options.onDiagnostic(`${stuck} OpenBot does not restart, because it waits for: ${work.join(", ")}.`);
+    return;
+  }
+  const bootId = yield* readBootId(options.bootIdPath);
+  if (Option.isNone(bootId)) {
+    options.onDiagnostic(`${stuck} OpenBot cannot read the boot ID, so it does not restart.`);
+    return;
+  }
   const path = join(options.userDataPath, STUCK_SETUP_RESTART_FILE);
-  if (yield* restartedThisBoot(path, options.bootedAt)) {
+  if (yield* restartedInBoot(path, bootId.value)) {
     options.onDiagnostic(
-      `Agent setup did not finish after ${waited}. OpenBot already restarted once since the computer started, so it does not restart again.`,
+      `${stuck} OpenBot already restarted once since the computer started, so it does not restart again.`,
     );
     return;
   }
-  const recorded = yield* recordRestart(path, yield* Clock.currentTimeMillis).pipe(
-    Effect.as(true),
-    Effect.orElseSucceed(() => false),
-  );
-  if (!recorded) {
-    options.onDiagnostic(
-      `Agent setup did not finish after ${waited}. OpenBot cannot record a restart, so it does not restart.`,
-    );
+  if (!(yield* recordRestart(path, bootId.value))) {
+    options.onDiagnostic(`${stuck} OpenBot cannot record a restart, so it does not restart.`);
     return;
   }
   options.onDiagnostic(
-    `Agent setup did not finish after ${waited}. OpenBot stops, and the service starts it again. This occurs once at most until the computer starts again.`,
+    `${stuck} OpenBot stops, and the service starts it again. This occurs once at most until the computer starts again.`,
   );
   yield* options.restart;
 });

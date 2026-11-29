@@ -834,19 +834,25 @@ their start, that quit, or that are not `openbot`.
 
 The watchdog does not see a main thread that runs but whose agent setup never finishes: the heartbeat
 continues, and no agent or provider starts. On a hosted server, main checks the agent setup 15 minutes
-after the start (`src/main/stuck-setup-restart.ts`). When it did not succeed, main writes the time to
+after the start (`src/main/stuck-setup-restart.ts`). When the setup still runs, main writes the
+kernel boot ID (`/proc/sys/kernel/random/boot_id`) to
 `~/.config/OpenBot/openbot-stuck-setup-restart-v1.json`, logs "Agent setup did not finish after
-15m", and quits. `Restart=always` (or the container restart policy) starts it again. Main does this
-once at most until the machine starts again: when the recorded time is after the boot, it only logs
-the stuck setup. When main cannot write the file, it does not quit, so a full disk cannot cause a
-restart loop.
+15m", and quits with exit code 0. `Restart=always` starts it again 10 s later. The Docker entrypoint
+does not run in hosted mode, so this check is not there. Main does not restart:
+
+- when the setup finished or failed. A failed setup is not stuck, and a member can try it again;
+- while agent work, a routine run, a file transfer or a provider operation runs. These are the
+  reasons that the automatic update waits for after its maximum wait (`blockersAfterMaximumWait`);
+- when the file already has the boot ID of this boot, so it restarts once at most until the machine
+  starts again. The boot ID does not change when the clock moves;
+- when it cannot read the boot ID or write the file, so a full disk cannot cause a restart loop.
 
 In November 2026 a Standard server on Leaseweb (0.80.0) stayed in agent setup for 3 days, before its
 providers started. No client could use it, and the automatic update waited for the setup. The step
 that did not finish is not confirmed. `scripts/hosted-stuck-setup-restart-e2e.ts`
 (`bun run test:hosted-stuck-setup-restart`) runs the check with a 50 ms delay for a finished setup,
-a stuck setup, a second check in the same boot, a new boot, a damaged or unwritable record, and a
-shutdown before the check.
+agent work, a stuck setup, a second check in the same boot, a new boot, a missing boot ID, a damaged
+or unwritable record, and a shutdown before the check.
 
 ## Memory
 
