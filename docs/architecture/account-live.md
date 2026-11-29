@@ -33,13 +33,13 @@ socket, a change shows in about 1 s, and the timers run once an hour as a fallba
 1. The client opens `wss://<api>/v1/live` with `Authorization: Bearer <session or access token>`.
    The web client opens `/api/browser/live` with its cookie. The route refuses a browser request
    with another `Origin` or with `Sec-Fetch-Site: cross-site`.
-2. The route reads the session from the D1 replica, and from the primary when the replica does not
-   have it. Then it sends the upgrade to the object of that user.
+2. The route reads the session from the D1 replica. The session read goes to the primary when the
+   replica does not have the session. Then it sends the upgrade to the object of that user.
 3. The object accepts the socket with hibernation and sends `{type: "state", version}`.
 4. A Worker write that changes account data adds `account-servers-changed` or
    `account-profile-changed` to the `remote_auth_events` outbox. The outbox dispatch calls
-   `changed(topics, bookmark)` on the object of each target user. A credit action calls it with
-   `credits` after the write. The bookmark is a D1 primary bookmark.
+   `changed(topics, bookmark)` on the object of each target user, at the same time as the Signal
+   webhooks. A credit action that changes a balance calls it with `credits` after the write. The bookmark is a D1 primary bookmark.
 5. The object increments its version and sends `{type: "changed", version, topics, bookmark}` to
    each socket.
 6. The client adopts the bookmark for its next account read, so that read sees the write, and
@@ -57,7 +57,10 @@ reconnect is different, the client reloads all topics.
 ## Fallback
 
 - When the mode is not `on` or the binding is missing, the route returns 404. The client retries
-  from 2 s to 1 h with jitter, and the 15-minute checks stay. A host or a Worker without the socket
+  from 2 s to 1 h with jitter, and the 15-minute checks stay. A window focus starts a new try only
+  after the client was live one time.
+- When a live socket closes (for example, at a Worker deploy), the client connects again after 2 s
+  to 32 s, so that all clients do not connect in the same second. A host or a Worker without the socket
   works as before.
 - The client counts as live only after it gets a `state` message. Only then do the checks go to
   once an hour.
@@ -93,7 +96,8 @@ reconnect is different, the client reloads all topics.
 - Outbox rows written before the deploy cause no message.
 - A member of a server gets no `credits` message when the server wallet changes. Only the user who
   made the credit action gets one.
-- When the mode is `on` and the outbox has no webhook secret, the dispatch marks the events as
-  delivered after the object gets them.
+- Without `REMOTE_AUTH_WEBHOOK_SECRET`, the dispatch sends no webhook. When the mode is `on`, it
+  marks each outbox event delivered after the object gets it, and Signal does not get the event.
+  Production and `env.test` require the secret, so this occurs only in local development.
 - The E2E test does not cover the dispatch from the scheduled Worker handler.
 - While the mode is `off`, a web client logs a failed WebSocket in the browser console at each retry.

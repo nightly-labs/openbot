@@ -68,7 +68,7 @@ import {
   serverAppearanceOrNull,
 } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { sourceText } from "@openbot/i18n/source";
-import { Context, Effect, Layer, Option, Result, Schema } from "effect";
+import { Context, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
 import { importJWK, type JWK, type JWTPayload, SignJWT } from "jose";
 import { type AccountLiveStore, accountLiveNamespace, accountLiveStore, primaryBookmark } from "./account-live";
 import {
@@ -5278,10 +5278,12 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
   const liveChanges = plans.flatMap((plan) =>
     plan.change ? [{ userId: plan.change.userId, topics: [plan.change.topic] }] : [],
   );
-  const liveDelivered =
+  const liveDelivery = yield* Effect.forkChild(
     accountLive && liveChanges.length > 0
-      ? yield* accountLive.changed(liveChanges, yield* primaryBookmark(input.database))
-      : new Set<string>();
+      ? primaryBookmark(input.database).pipe(Effect.flatMap((bookmark) => accountLive.changed(liveChanges, bookmark)))
+      : Effect.succeed<ReadonlySet<string>>(new Set()),
+    { startImmediately: true },
+  );
   const send = Effect.fn("RemoteControlPlane.sendAuthEvent")(function* (url: string, payload: string) {
     if (!webhookSecret) return yield* new RemoteOperationError({});
     const timestamp = Math.floor(input.now / 1_000).toString();
@@ -5314,7 +5316,7 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
           { concurrency: "unbounded" },
         );
         const failed = sent.filter((target) => Result.isFailure(target.delivery)).map((target) => target.url);
-        if (change && !liveDelivered.has(change.userId)) failed.push(ACCOUNT_LIVE_TARGET);
+        if (change && !(yield* Fiber.join(liveDelivery)).has(change.userId)) failed.push(ACCOUNT_LIVE_TARGET);
         if (failed.length === 0) {
           const delivered = yield* Effect.result(
             remoteCall(() =>

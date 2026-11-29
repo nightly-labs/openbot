@@ -3,11 +3,9 @@ import { Effect } from "effect";
 import { isAccessToken } from "./access-tokens";
 import { type AccountLiveBindings, accountLiveNamespace } from "./account-live";
 import type { AccountLive } from "./account-live-object";
-import type { AuthService } from "./auth-service";
 import { browserSessionToken } from "./browser-api";
 import { runApiResponse } from "./effect-runtime";
 import { apiError, authErrorResponse, bearerCredential, requestAuthService } from "./request-auth";
-import type { SessionReads } from "./types";
 
 function browserRequestAllowed(request: Request): boolean {
   return (
@@ -16,17 +14,11 @@ function browserRequestAllowed(request: Request): boolean {
   );
 }
 
-function credentialUser(service: AuthService, credential: string, reads: SessionReads) {
-  return isAccessToken(credential)
-    ? service.authenticateAccessToken(credential, reads)
-    : service.authenticate(credential, reads);
-}
-
 const liveUser = Effect.fn("AccountLive.user")(function* (credential: string, browser: boolean) {
   const service = requestAuthService();
-  const read = (reads: SessionReads) =>
-    browser ? service.authenticate(credential, reads) : credentialUser(service, credential, reads);
-  return (yield* read("replica")) ?? (yield* read("primary"));
+  return yield* !browser && isAccessToken(credential)
+    ? service.authenticateAccessToken(credential, "replica")
+    : service.authenticate(credential, "replica");
 });
 
 const openLiveSocket = Effect.fn("AccountLive.open")(function* (

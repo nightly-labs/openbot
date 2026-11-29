@@ -1,11 +1,18 @@
 import type { AccountLiveTopic } from "@openbot/contracts/account-live";
 import { Effect } from "effect";
-import type { AccountAnalytics, AccountAnalyticsEvent } from "./account-analytics";
+import type { AccountAnalytics, AccountAnalyticsEvent, CreditActionEvent } from "./account-analytics";
 import type { AccountLive } from "./account-live-object";
 
 const ACCOUNT_LIVE_CHANGE_LIMIT = "1 second";
 const ACCOUNT_LIVE_CHANGE_CONCURRENCY = 6;
-const CREDIT_EVENTS: ReadonlySet<AccountAnalyticsEvent["name"]> = new Set(["credit_action", "credit_code_redeem"]);
+const BALANCE_UNCHANGED_ACTIONS: ReadonlySet<CreditActionEvent["action"]> = new Set([
+  "checkout_started",
+  "checkout_expired",
+]);
+
+function changesCredits(event: AccountAnalyticsEvent): boolean {
+  return event.name === "credit_action" && !BALANCE_UNCHANGED_ACTIONS.has(event.action);
+}
 
 export interface AccountLiveBindings {
   readonly ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
@@ -84,7 +91,7 @@ export function withAccountLiveCredits(
   return {
     track: (accountId, event) => {
       analytics.track(accountId, event);
-      if (!accountId || !CREDIT_EVENTS.has(event.name)) return;
+      if (!accountId || !changesCredits(event)) return;
       schedule(
         primaryBookmark(bindings.DB).pipe(
           Effect.flatMap((bookmark) => live.changed([{ userId: accountId, topics: ["credits"] }], bookmark)),
