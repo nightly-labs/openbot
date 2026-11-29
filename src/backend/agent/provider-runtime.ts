@@ -779,7 +779,7 @@ export class ProviderRuntime implements ProviderPort {
       const driver = requireProviderDriver(provider);
       const cliProvider = driver.cliProvider ?? provider;
       const { cli, passedOver } = yield* chooseInstalledFirst(
-        (input) => driver.resolveCli(input),
+        (input) => driver.resolveCli({ ...input, launchProcess: this.#credentials.launchProcess }),
         this.#bundledExecutables[cliProvider],
         preferInstalled,
         this.#installedChosen.has(cliProvider) || this.#installedFallback.has(cliProvider),

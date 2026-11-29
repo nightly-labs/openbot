@@ -5,6 +5,7 @@ export interface ProcessLaunchOptions {
   readonly args: readonly string[];
   readonly cwd?: string | undefined;
   readonly env: Readonly<Record<string, string | undefined>>;
+  readonly windowsVerbatimArguments?: boolean | undefined;
 }
 
 type ExitListener = (code: number | null, signal: NodeJS.Signals | null) => void;
