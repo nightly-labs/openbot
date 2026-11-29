@@ -31,8 +31,16 @@ interface CatalogSteering {
   unlistedModel: boolean;
 }
 
+interface ShownReply {
+  id: string;
+  text: string;
+  phase: string | null;
+  startedBeforeSteer: boolean;
+}
+
 interface Report {
   passed: boolean;
+  answerAfterSteer?: { status: string | null; replies: ShownReply[] };
   catalog?: { withMethod: CatalogSteering; withoutMethod: CatalogSteering };
   steered?: { turnId: string; reply: string; status: string | null; steering: LogEntry };
   wrongTurn?: { refused: string; requests: number };
@@ -152,6 +160,57 @@ async function catalogSteering(client: AgentClient): Promise<CatalogSteering> {
 const requests = async (log: string) =>
   (await readJsonl<LogEntry>(log)).filter((entry) => entry.event === "steering").length;
 
+async function steerDuringReply(client: AgentClient, thread: string, log: string, message: string) {
+  const started = new Map<string, number>();
+  const completed: { id: string; text: string; phase: string | null }[] = [];
+  let events = 0;
+  let listener: ((notification: AppServerNotification) => void) | undefined;
+  const firstReply = Promise.withResolvers<void>();
+  const done = new Promise<string | null>((finish, fail) => {
+    const timer = setTimeout(() => fail(new Error("The turn did not complete.")), TURN_TIMEOUT_MS);
+    listener = (notification) => {
+      if (getString(notification.params, "threadId") !== thread) return;
+      events += 1;
+      const item = getRecord(notification.params, "item");
+      const id = getString(item, "id");
+      if (id && getString(item, "type") === "agentMessage") {
+        if (notification.method === "item/started" && !started.has(id)) {
+          started.set(id, events);
+          firstReply.resolve();
+        }
+        if (notification.method === "item/completed")
+          completed.push({ id, text: getString(item, "text") ?? "", phase: getString(item, "phase") });
+      }
+      if (notification.method === "turn/completed") {
+        clearTimeout(timer);
+        if (listener) client.off("notification", listener);
+        finish(getString(getRecord(notification.params, "turn"), "status"));
+      }
+    };
+    client.on("notification", listener);
+  });
+  done.catch(() => undefined);
+  const response = await runCauseEffect(
+    client.request(
+      "turn/start",
+      { threadId: thread, input: [{ type: "text", text: "ask", text_elements: [] }] },
+      (value) => value,
+    ),
+  );
+  const turnId = getString(getRecord(response, "turn"), "id");
+  if (!turnId) throw new Error("turn/start answers no turn id.");
+  await waitForEntry(log, (entry) => entry.event === "prompt" && entry.text === "ask");
+  await firstReply.promise;
+  const steerAt = events;
+  await steer(client, thread, turnId, [{ type: "text", text: message, text_elements: [] }]);
+  const status = await done;
+  const replies = completed.map((reply) => ({
+    ...reply,
+    startedBeforeSteer: (started.get(reply.id) ?? Number.POSITIVE_INFINITY) <= steerAt,
+  }));
+  return { status, replies };
+}
+
 async function stop(client: AgentClient, thread: string, turn: RunningTurn): Promise<void> {
   await runCauseEffect(client.request("turn/interrupt", { threadId: thread, turnId: turn.id }, (value) => value));
   await turn.done;
@@ -198,6 +257,21 @@ try {
   const afterTurn = await refusal(steer(client, thread, second.id, [{ type: "text", text: "too late" }]));
   assert.equal(await requests(log), ended);
   report.afterTurn = { refused: afterTurn, requests: (await requests(log)) - ended };
+
+  const ids = await open("reply-ids", { FAKE_REPLY_IDS: "1" });
+  const idsThread = await startThread(ids.client, { cwd: root });
+  const answerAfterSteer = await steerDuringReply(ids.client, idsThread, ids.log, "what is the answer");
+  assert.equal(answerAfterSteer.status, "completed");
+  assert.deepEqual(
+    answerAfterSteer.replies.map(({ text, phase, startedBeforeSteer }) => ({ text, phase, startedBeforeSteer })),
+    [
+      { text: "Ready.", phase: "final_answer", startedBeforeSteer: true },
+      { text: "answer: what is the answer", phase: "final_answer", startedBeforeSteer: false },
+    ],
+    "The reply open at the steer stays whole, and the answer to the steer is a new reply that starts after it.",
+  );
+  assert.notEqual(answerAfterSteer.replies[0]?.id, answerAfterSteer.replies[1]?.id);
+  report.answerAfterSteer = answerAfterSteer;
 
   const idle = await open("prompt-required", { FAKE_NEVER_RUNNING: "1" });
   const idleThread = await startThread(idle.client, { cwd: root });

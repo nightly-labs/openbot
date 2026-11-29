@@ -296,6 +296,7 @@ interface AcpTurn {
   unprompted: boolean;
   textMessageId: string | null;
   textMessageStart: number;
+  steeredReplyId: string | null;
   messageChunks: number;
   lastChunkAt: number | null;
   wake: boolean;
@@ -2713,6 +2714,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       unprompted,
       textMessageId: null,
       textMessageStart: 0,
+      steeredReplyId: null,
       messageChunks: 0,
       lastChunkAt: null,
       wake,
@@ -3093,6 +3095,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
     if (thread.activeTurn !== turn || turn.completing)
       return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
+    if (turn.text) turn.steeredReplyId = turn.textMessageId;
     if (messageId !== null) turn.unreadSteers.set(messageId, true);
   });
 
@@ -3323,6 +3326,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.receivedOutput = false;
     turn.textMessageId = null;
     turn.textMessageStart = 0;
+    turn.steeredReplyId = null;
     turn.messageChunks = 0;
     turn.lastChunkAt = null;
     return true;
@@ -3664,8 +3668,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         messageId !== turn.textMessageId &&
         turn.text
       ) {
-        text = `${turn.text.endsWith("\n\n") ? "" : turn.text.endsWith("\n") ? "\n" : "\n\n"}${text}`;
-        turn.textMessageStart = turn.text.length + text.length - update.content.text.length;
+        if (answersSteer(turn, text)) this.#completeMessage(thread, turn, "final_answer");
+        else {
+          text = `${turn.text.endsWith("\n\n") ? "" : turn.text.endsWith("\n") ? "\n" : "\n\n"}${text}`;
+          turn.textMessageStart = turn.text.length + text.length - update.content.text.length;
+        }
       }
       if (this.#flavor.resendsAnswer && text) {
         turn.messageChunks = turn.text && messageId && messageId === turn.textMessageId ? turn.messageChunks + 1 : 1;
@@ -3853,6 +3860,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.answerPaused = false;
     turn.textMessageId = null;
     turn.textMessageStart = 0;
+    turn.steeredReplyId = null;
     turn.messageChunks = 0;
     turn.lastChunkAt = null;
     turn.itemId = `${turn.id}:assistant:${turn.messages.length}`;
@@ -5140,6 +5148,15 @@ class MissingAcpSessionError extends Error {
     super(message, { cause });
     this.name = "MissingAcpSessionError";
   }
+}
+
+function answersSteer(turn: AcpTurn, text: string): boolean {
+  return (
+    turn.steeredReplyId === turn.textMessageId &&
+    text.trim() !== "" &&
+    turn.sdkFailureAt === null &&
+    turn.textToolCallAt === null
+  );
 }
 
 function contentMessageId(update: SessionNotification["update"]): string | null {
