@@ -165,7 +165,9 @@ async function run() {
 
   const where: Partial<Record<Source, Awaited<ReturnType<typeof whereCase>>>> = {};
   const taskkill: Partial<Record<Source, Awaited<ReturnType<typeof taskkillCase>>>> = {};
-  for (const source of SOURCES) where[source] = await withProbe((folder) => whereCase(launches[source], folder));
+  await withProbe(async (folder) => {
+    for (const source of SOURCES) where[source] = await whereCase(launches[source], folder);
+  });
   for (const source of SOURCES) taskkill[source] = await taskkillCase(launches[source] ?? null);
   const resolver = await resolverCase(launcher.launch);
 
