@@ -3351,10 +3351,14 @@ export class ChannelService {
       if (isReplyTask(task)) message.message.replyToMessageId = task.requestMessageId;
       const parent = assignment.state === "completed" ? lateResultParent(tasks, task) : undefined;
       const parentAssignment =
-        parent?.state === "running"
-          ? (yield* channelSync(() => this.store.assignments(channelId))).find(
-              (item) => item.taskId === parent.id && activeAssignment(item),
-            )
+        parent?.state === "running" || parent?.state === "completed"
+          ? (yield* channelSync(() => this.store.assignments(channelId)))
+              .filter(
+                (item) =>
+                  item.taskId === parent.id &&
+                  (parent.state === "running" ? activeAssignment(item) : item.taskRevision === parent.revision),
+              )
+              .at(-1)
           : undefined;
       yield* channelSync(() =>
         this.store.update(
