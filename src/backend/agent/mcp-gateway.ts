@@ -123,7 +123,7 @@ export class McpGateway {
       target: (route) => this.#proxyTarget(route),
       refresh: (url, rejected) => (oauth ? oauth.refreshAccessToken(url, rejected) : Effect.succeed(null)),
       scopeRefused: (url, rejected, scope) => (oauth ? oauth.recordScopeRefusal(url, rejected, scope) : Effect.void),
-      signInEnded: (url) => !oauth?.signedIn(url) || oauth.needsSignIn(url),
+      signInEnded: (url) => !oauth?.signedIn(url),
       ...(credentials.appVersion
         ? {
             client: {
