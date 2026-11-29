@@ -16,6 +16,7 @@ export interface CatalogPluginServer {
   command: string;
   args: string[];
   setupSteps: string[];
+  keyOnly: boolean;
 }
 
 export const loadCatalogPluginServers = Effect.fn("Analytics.loadPluginCatalog")(
@@ -59,8 +60,13 @@ function catalogServer(slug: string, app: unknown): CatalogPluginServer[] {
       command: isString(command) ? command : "",
       args: Array.isArray(args) ? args.filter(isString) : [],
       setupSteps: Array.isArray(auth) ? auth.flatMap(localSetupSteps) : [],
+      keyOnly: Array.isArray(auth) && auth.length > 0 && auth.every(isKeyFlow),
     },
   ];
+}
+
+function isKeyFlow(flow: unknown): boolean {
+  return isDynamicRecord(flow) && (flow.kind === "key" || flow.kind === "local");
 }
 
 function localSetupSteps(flow: unknown): string[] {
@@ -93,6 +99,40 @@ export function catalogPluginSlug(
     }
   }
   return null;
+}
+
+export function keyCatalogAppSlug(address: string, servers: readonly CatalogPluginServer[]): string | null {
+  const url = httpsUrl(address);
+  if (!url || url.search || url.username || url.password) return null;
+  const slugs = new Set(
+    servers
+      .filter((server) => server.transport === "http" && server.keyOnly && isListedEndpoint(url, server.url))
+      .map((server) => server.slug),
+  );
+  const [slug, ...others] = slugs;
+  return slug !== undefined && others.length === 0 ? slug : null;
+}
+
+function isListedEndpoint(url: URL, listed: string): boolean {
+  const listing = httpsUrl(listed);
+  return (
+    listing !== null &&
+    (url.hostname === listing.hostname || url.hostname.endsWith(`.${listing.hostname}`)) &&
+    withoutTrailingSlash(url.pathname) === withoutTrailingSlash(listing.pathname)
+  );
+}
+
+function httpsUrl(address: string): URL | null {
+  try {
+    const url = new URL(address);
+    return url.protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+function withoutTrailingSlash(path: string): string {
+  return path.replace(/\/+$/u, "");
 }
 
 function isListingAddress(configured: string, listed: string): boolean {
