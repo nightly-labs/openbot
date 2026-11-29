@@ -21,7 +21,8 @@ export const DEFAULT_RETENTION_MS = 30 * 24 * 60 * 60_000;
 export const DEFAULT_MAX_ROUTINE_RUNS_PER_ROUTINE = 100;
 export const DEFAULT_MAX_WORKFLOW_RUNS_PER_WORKFLOW = 100;
 export const DEFAULT_MAX_ACTIVITIES_PER_THREAD = 500;
-export const DEFAULT_MAX_SYNC_TOMBSTONES_PER_OWNER = 1_000;
+export const MIN_SYNC_TOMBSTONES_PER_OWNER = 1_001;
+export const DEFAULT_MAX_SYNC_TOMBSTONES_PER_OWNER = 1_001;
 
 export function pruneDatabaseRetention(core: DatabaseCore, options: RetentionPruneOptions = {}): RetentionPruneResult {
   const nowMs = options.nowMs ?? Date.now();
@@ -29,7 +30,10 @@ export function pruneDatabaseRetention(core: DatabaseCore, options: RetentionPru
   const maxRoutineRuns = Math.max(0, options.maxRoutineRunsPerRoutine ?? DEFAULT_MAX_ROUTINE_RUNS_PER_ROUTINE);
   const maxWorkflowRuns = Math.max(0, options.maxWorkflowRunsPerWorkflow ?? DEFAULT_MAX_WORKFLOW_RUNS_PER_WORKFLOW);
   const maxActivities = Math.max(0, options.maxActivitiesPerThread ?? DEFAULT_MAX_ACTIVITIES_PER_THREAD);
-  const maxTombstones = Math.max(0, options.maxSyncTombstonesPerOwner ?? DEFAULT_MAX_SYNC_TOMBSTONES_PER_OWNER);
+  const maxTombstones = Math.max(
+    MIN_SYNC_TOMBSTONES_PER_OWNER,
+    options.maxSyncTombstonesPerOwner ?? DEFAULT_MAX_SYNC_TOMBSTONES_PER_OWNER,
+  );
   const cutoffIso = new Date(nowMs - retentionMs).toISOString();
 
   return withTransaction(core.connection, () => {

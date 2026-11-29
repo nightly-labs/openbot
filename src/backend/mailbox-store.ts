@@ -1491,6 +1491,7 @@ export class MailboxStore {
       }
       const { ids, deliveries } = found();
       const previous = structuredClone(this.#state);
+      const previousChanges = this.#snapshotChanges();
       const files = this.#state.messages.filter((message) => ids.has(message.id)).flatMap(messageFiles);
       this.#state.messages = this.#state.messages.filter((message) => !ids.has(message.id));
       this.#state.deliveries = this.#state.deliveries.filter((delivery) => !ids.has(delivery.messageId));
@@ -1515,6 +1516,7 @@ export class MailboxStore {
         this.#persist("mailbox.thread-deleted", `mailbox:thread-deleted:${taskId}:${randomUUID()}`, deletions);
       } catch (error) {
         this.#state = previous;
+        this.#restoreChanges(previousChanges);
         throw error;
       }
       yield* this.#drainFileDeletionOutboxEffect();
@@ -1571,6 +1573,7 @@ export class MailboxStore {
       );
       if (personal.length === 0 && reactions.length === 0) return "deleted";
       const previous = structuredClone(this.#state);
+      const previousChanges = this.#snapshotChanges();
       const deletions: string[] = [];
       const removedDeliveryIds = new Set(personal.map(({ delivery }) => delivery.id));
       this.#state.deliveries = this.#state.deliveries.filter((candidate) => !removedDeliveryIds.has(candidate.id));
@@ -1599,6 +1602,7 @@ export class MailboxStore {
         this.#persist("mailbox.message-deleted", `${commandPrefix}:${randomUUID()}`, deletions);
       } catch (error) {
         this.#state = previous;
+        this.#restoreChanges(previousChanges);
         throw error;
       }
       yield* this.#drainFileDeletionOutboxEffect();
@@ -1645,6 +1649,7 @@ export class MailboxStore {
       const removed = new Set(messages);
       const removedIds = new Set(messages.map((message) => message.id));
       const previous = structuredClone(this.#state);
+      const previousChanges = this.#snapshotChanges();
       this.#state.messages = this.#state.messages.filter((candidate) => !removed.has(candidate));
       for (const id of removedIds) this.#changes.messageIds.add(id);
       const reactions = this.#state.reactions.filter((reaction) => removedIds.has(reaction.messageId));
@@ -1669,6 +1674,7 @@ export class MailboxStore {
         this.#persist("mailbox.channel-message-deleted", `${commandPrefix}:${randomUUID()}`, deletions);
       } catch (error) {
         this.#state = previous;
+        this.#restoreChanges(previousChanges);
         throw error;
       }
       yield* this.#drainFileDeletionOutboxEffect();
@@ -4236,6 +4242,37 @@ export class MailboxStore {
     this.#keptConversationIndex = undefined;
   }
 
+  #snapshotChanges(): MailboxChangesSnapshot {
+    return {
+      messageIds: new Set(this.#changes.messageIds),
+      deliveryIds: new Set(this.#changes.deliveryIds),
+      draftIds: new Set(this.#changes.draftIds),
+      generatedAttachmentIds: new Set(this.#changes.generatedAttachmentIds),
+      reactionKeys: new Set(this.#changes.reactionKeys),
+      idempotencyUpserts: new Map(this.#changes.idempotencyUpserts),
+      idempotencyDeletes: new Set(this.#changes.idempotencyDeletes),
+      idempotencyRevision: this.#idempotencyRevision,
+    };
+  }
+
+  #restoreChanges(snapshot: MailboxChangesSnapshot): void {
+    this.#changes.messageIds.clear();
+    for (const id of snapshot.messageIds) this.#changes.messageIds.add(id);
+    this.#changes.deliveryIds.clear();
+    for (const id of snapshot.deliveryIds) this.#changes.deliveryIds.add(id);
+    this.#changes.draftIds.clear();
+    for (const id of snapshot.draftIds) this.#changes.draftIds.add(id);
+    this.#changes.generatedAttachmentIds.clear();
+    for (const id of snapshot.generatedAttachmentIds) this.#changes.generatedAttachmentIds.add(id);
+    this.#changes.reactionKeys.clear();
+    for (const key of snapshot.reactionKeys) this.#changes.reactionKeys.add(key);
+    this.#changes.idempotencyUpserts.clear();
+    for (const [key, value] of snapshot.idempotencyUpserts) this.#changes.idempotencyUpserts.set(key, value);
+    this.#changes.idempotencyDeletes.clear();
+    for (const key of snapshot.idempotencyDeletes) this.#changes.idempotencyDeletes.add(key);
+    this.#idempotencyRevision = snapshot.idempotencyRevision;
+  }
+
   #maybePruneRetainedHistory(): void {
     if (this.#database.connection.isTransaction) return;
     if (this.#terminalUpdatesSincePrune < 250 || Date.now() - this.#lastPrunedAt < 60 * 60_000) return;
@@ -4263,6 +4300,17 @@ export class MailboxStore {
       }
     }
   }, Effect.uninterruptible);
+}
+
+interface MailboxChangesSnapshot {
+  messageIds: Set<string>;
+  deliveryIds: Set<string>;
+  draftIds: Set<string>;
+  generatedAttachmentIds: Set<string>;
+  reactionKeys: Set<string>;
+  idempotencyUpserts: Map<string, { messageId: string; createdAt: string }>;
+  idempotencyDeletes: Set<string>;
+  idempotencyRevision: number;
 }
 
 function restoreObject<T extends object>(target: T, snapshot: T): void {

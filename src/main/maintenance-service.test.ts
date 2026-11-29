@@ -50,7 +50,9 @@ describe("maintenance portable zip and sync database checkpoint", () => {
     ]);
     expect(strFromU8(entries["OpenBot Backup/openbot-data.json"] ?? new Uint8Array())).toBe('{"schemaVersion":4}\n');
     expect(strFromU8(entries["OpenBot Backup/attachments/msg-1/note.txt"] ?? new Uint8Array())).toBe("hello backup");
-    expect(execFileSync("unzip", ["-t", archivePath], { encoding: "utf8" })).toContain("No errors detected");
+    if (process.platform !== "win32") {
+      expect(execFileSync("unzip", ["-t", archivePath], { encoding: "utf8" })).toContain("No errors detected");
+    }
   });
 
   it("exports OpenBot data without platform zip tools when running on Linux", async () => {
@@ -94,7 +96,9 @@ describe("maintenance portable zip and sync database checkpoint", () => {
     expect(strFromU8(entries["OpenBot Backup/attachments/hello.txt"] ?? new Uint8Array())).toBe(
       "linux-export-attachment",
     );
-    expect(execFileSync("unzip", ["-t", destination], { encoding: "utf8" })).toContain("No errors detected");
+    if (process.platform !== "win32") {
+      expect(execFileSync("unzip", ["-t", destination], { encoding: "utf8" })).toContain("No errors detected");
+    }
   });
 
   it("synchronously checkpoints WAL and closes OpenBotDatabase idempotently", async () => {

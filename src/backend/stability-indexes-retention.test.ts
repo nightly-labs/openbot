@@ -131,6 +131,29 @@ describe("SQLite indexes, FTS5 search, retention pruning, chunked deletes, and p
       expect(found.total).toBe(1);
       expect(found.results[0]?.message.id).toBe("m1");
 
+      database.connection.exec("VACUUM");
+      const foundAfterVacuum = database.searchConversationMessages("postgresql cluster");
+      expect(foundAfterVacuum.total).toBe(1);
+      expect(foundAfterVacuum.results[0]?.message.id).toBe("m1");
+
+      database.connection
+        .prepare(
+          `INSERT OR REPLACE INTO projection_thread_messages
+             (thread_id, message_id, turn_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)
+           VALUES ('thread-1', 'm1', NULL, 'assistant', 'completed', NULL, '2026-01-01T00:00:02.000Z', 0, ?, 2)`,
+        )
+        .run(
+          JSON.stringify({
+            id: "m1",
+            author: "assistant",
+            text: "Replaced with Redis sentinel cluster",
+            createdAt: "2026-01-01T00:00:02.000Z",
+            status: "completed",
+          }),
+        );
+      expect(database.searchConversationMessages("postgresql cluster").total).toBe(0);
+      expect(database.searchConversationMessages("redis sentinel").total).toBe(1);
+
       const shortFound = database.searchConversationMessages("ok");
       expect(shortFound.total).toBe(1);
       expect(shortFound.results[0]?.message.id).toBe("m2");
@@ -260,6 +283,16 @@ describe("SQLite indexes, FTS5 search, retention pruning, chunked deletes, and p
           baseline: false,
         });
       }
+      database.usage.record({
+        agentId: "agent-keep",
+        sessionId: "sess-1",
+        turnId: "turn-1",
+        provider: "codex",
+        model: "gpt-5.5",
+        counterId: "c1",
+        tokens: { uncachedInput: 100, cachedInput: 0, cacheCreation: 0, output: 50 },
+        baseline: false,
+      });
       expect(
         query(
           database.connection,
@@ -286,14 +319,11 @@ describe("SQLite indexes, FTS5 search, retention pruning, chunked deletes, and p
                   ('act-new', 'thread-keep', NULL, 'test', '{}', ?, 2)`,
         )
         .run(oldIso, freshIso);
-      database.connection
-        .prepare(
-          `INSERT INTO sync_message_changes (scope, owner_id, message_id, deleted)
-           VALUES ('thread', 'thread-keep', 'del-1', 1),
-                  ('thread', 'thread-keep', 'del-2', 1),
-                  ('thread', 'thread-keep', 'del-3', 1)`,
-        )
-        .run();
+      const insertTombstone = database.connection.prepare(
+        `INSERT INTO sync_message_changes (scope, owner_id, message_id, deleted)
+         VALUES ('thread', 'thread-keep', ?, 1)`,
+      );
+      for (let i = 1; i <= 1_005; i += 1) insertTombstone.run(`del-${i}`);
 
       const pruned = database.pruneRetention({
         nowMs: Date.parse("2026-11-29T00:00:00.000Z"),
@@ -302,7 +332,7 @@ describe("SQLite indexes, FTS5 search, retention pruning, chunked deletes, and p
         maxSyncTombstonesPerOwner: 1,
       });
       expect(pruned.threadActivitiesRemoved).toBe(1);
-      expect(pruned.syncTombstonesRemoved).toBe(2);
+      expect(pruned.syncTombstonesRemoved).toBe(4);
     } finally {
       database.close();
     }

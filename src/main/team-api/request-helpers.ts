@@ -611,6 +611,15 @@ export async function readBinary(
     const onError = (error: unknown) => finish({ ok: false, error });
     const onAborted = () => finish({ ok: false, error: new HttpError(408, "The request body was aborted.") });
 
+    if (request.destroyed || request.aborted) {
+      reject(new HttpError(408, "The request body was aborted."));
+      return;
+    }
+    if (request.readableEnded) {
+      resolve(new Uint8Array(0));
+      return;
+    }
+
     armTimer();
     request.on("data", onData);
     request.on("end", onEnd);

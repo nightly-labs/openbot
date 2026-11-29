@@ -88,6 +88,13 @@ export class AgentUsage {
       (db, sequences) => {
         const sequence = sequences[0];
         if (sequence !== undefined) supersedeAggregateEvents(db, "agent-usage", sample.agentId, sequence);
+        const alreadyRecorded =
+          databaseRow(
+            db
+              .prepare("SELECT 1 FROM agent_usage_records WHERE agent_id = ? AND record_id = ? LIMIT 1")
+              .get(sample.agentId, digest),
+          ) !== null;
+        if (alreadyRecorded) return null;
         const previous = databaseRow(
           db
             .prepare("SELECT tokens_json FROM agent_usage_checkpoints WHERE agent_id = ? AND counter_id = ?")

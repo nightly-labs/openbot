@@ -459,9 +459,13 @@ export class ConversationQueries {
     const longestTerm = terms.reduce((longest, term) => (term.length > longest.length ? term : longest));
     const useFts = [...longestTerm].length >= 3;
     const ftsPhrase = useFts ? `"${longestTerm.replaceAll('"', '""')}"` : null;
-    const ftsFilter = useFts
-      ? "message.rowid IN (SELECT rowid FROM thread_message_search WHERE text MATCH ?) AND "
+    const ftsJoin = useFts
+      ? `JOIN thread_message_search_map fts_map
+           ON fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
+         JOIN thread_message_search
+           ON thread_message_search.rowid = fts_map.search_rowid`
       : "";
+    const ftsFilter = useFts ? "thread_message_search.text MATCH ? AND " : "";
     const textFilter =
       terms.length > 1
         ? `${ftsFilter}${textMatch} AND LOWER(${COLLAPSE_WHITESPACE_FUNCTION}(${storedText})) LIKE ? ESCAPE '\\'`
@@ -479,6 +483,7 @@ export class ConversationQueries {
           `WITH matches AS MATERIALIZED (
              SELECT message.rowid AS message_rowid, thread.agent_id, message.created_at, message.ordinal, message.message_id
              FROM projection_thread_messages message
+             ${ftsJoin}
              JOIN projection_threads thread ON thread.thread_id = message.thread_id
              WHERE ${textFilter}
                AND COALESCE(json_extract(message.message_json, '$.delivery.status'), '') NOT IN ('queued', 'cancelled')

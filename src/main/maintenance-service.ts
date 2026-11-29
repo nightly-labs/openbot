@@ -124,15 +124,15 @@ export async function writeDirectoryZip(
 ): Promise<void> {
   const files = await collectDirectoryFiles(sourceRoot);
   const handle = await open(destinationPath, "w", 0o600);
+  let pending = Promise.resolve();
   try {
-    let pending = Promise.resolve();
     let zipError: unknown = null;
     const zip = new Zip((failure, chunk) => {
       if (failure) {
         zipError ??= failure;
         return;
       }
-      pending = pending.then(() => handle.write(chunk).then(() => undefined));
+      pending = pending.then(() => writeAll(handle, chunk));
     });
     for (const filePath of files) {
       const rel = relative(sourceRoot, filePath).split("\\").join("/");
@@ -153,7 +153,17 @@ export async function writeDirectoryZip(
     await pending;
     if (zipError) throw zipError;
   } finally {
+    await pending.catch(() => undefined);
     await handle.close();
+  }
+}
+
+async function writeAll(handle: Awaited<ReturnType<typeof open>>, bytes: Uint8Array): Promise<void> {
+  let offset = 0;
+  while (offset < bytes.length) {
+    const { bytesWritten } = await handle.write(bytes, offset, bytes.length - offset);
+    if (bytesWritten <= 0) throw new Error("Failed to write zip chunk.");
+    offset += bytesWritten;
   }
 }
 
