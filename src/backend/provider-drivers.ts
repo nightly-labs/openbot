@@ -379,6 +379,9 @@ function confineClineTarget(target: SpawnTarget, confinement: ProcessConfinement
 
 export const KIRO_ARGV: readonly string[] = ["acp", "--agent-engine=v3"];
 
+/** The sign-in of Kiro CLI. With no `--license`, it signs in a Builder ID, Google or GitHub account. */
+const KIRO_LOGIN: readonly string[] = ["login"];
+
 const HERMES_ARGV: readonly string[] = ["acp"];
 
 const HERMES_NOUS_SIGN_IN: readonly string[] = ["auth", "add", "nous", "--type", "oauth"];
@@ -1479,9 +1482,10 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     catalog: { hiddenWhenSignedOut: true },
     // `kiro-cli logout` ends the CLI's own sign-in.
     signOut: { argv: ["logout"], env: () => ({}), timeoutMs: 30_000 },
-    resolveCli: () => resolveKiroCli(),
+    resolveCli: (options) => resolveKiroCli({ launchProcess: options?.launchProcess }),
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "kiro",
         flavor: KIRO_ACP_FLAVOR,
         argv: KIRO_ARGV,
@@ -1502,6 +1506,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "kiro",
         flavor: KIRO_ACP_FLAVOR,
         argv: KIRO_ARGV,

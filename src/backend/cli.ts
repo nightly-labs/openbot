@@ -470,11 +470,13 @@ function parseHermesVersion(output: string): string {
  * Finds the user's own Kiro CLI. OpenBot has no copy of its own: the CLI updates itself and keeps the
  * user's sign-in in its own folders.
  */
-export const resolveKiroCli: (input?: {
-  systemCandidates?: string[];
-}) => Effect.Effect<KiroCliInfo, ProviderClientOperationError> = Effect.fn("Cli.resolveKiroCli")(
-  function* (input: { systemCandidates?: string[] } = {}): Effect.fn.Return<KiroCliInfo, ProviderClientOperationError> {
-    const candidates = yield* cliCandidates("kiro", input.systemCandidates, null);
+export const resolveKiroCli: CliResolver<KiroCliInfo, Omit<CliResolveInput, "bundledExecutable">> = Effect.fn(
+  "Cli.resolveKiroCli",
+)(
+  function* (
+    input: Omit<CliResolveInput, "bundledExecutable"> = {},
+  ): Effect.fn.Return<KiroCliInfo, ProviderClientOperationError> {
+    const candidates = yield* cliCandidates("kiro", input.systemCandidates, null, input.launchProcess);
     let found = false;
     let outdated: CodexCliError | null = null;
     for (const candidate of candidates) {
@@ -482,7 +484,7 @@ export const resolveKiroCli: (input?: {
       found = true;
       const attempt = yield* Effect.result(
         Effect.gen(function* () {
-          const { stdout, launch } = yield* readCliVersion(candidate, "kiro");
+          const { stdout, launch } = yield* readCliVersion(candidate, "kiro", input.launchProcess);
           const version = parseKiroVersion(stdout);
           if (!isMinimumVersion(version, MINIMUM_KIRO_VERSION)) {
             throw new CodexCliError(sourceText("error.provider.kiroOutdated", { version }), "outdated");
