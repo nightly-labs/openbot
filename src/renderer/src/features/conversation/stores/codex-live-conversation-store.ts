@@ -127,7 +127,7 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
     if (typeof event !== "object" || event === null || !("type" in event)) return;
     if (event.type === "delegation.created") {
       awaitingAgent = true;
-      if (step !== "speaking") setStep("thinking");
+      if (step !== "speaking" && !silenceNextReply) setStep("thinking");
       return;
     }
     if (!("turn" in event)) return;
@@ -139,7 +139,7 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
       if (silencedTurn === null) reply.muted = false;
       setStep("listening");
     } else if (event.type === "turn.done" && turn.role === "user") {
-      if (step !== "speaking") setStep("thinking");
+      if (step !== "speaking" && !silenceNextReply) setStep("thinking");
     } else if (event.type === "turn.created" && turn.role === "assistant") {
       currentReply = turn.id;
       if (silenceNextReply) {
