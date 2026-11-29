@@ -4,7 +4,7 @@ import { createLazyFileRoute } from "@tanstack/solid-router";
 import { type Component, createSignal, flush, lazy, onSettled, Show } from "solid-js";
 import { WebSlowLoadNotice } from "../../../../src/renderer/src/features/web-client/WebSlowLoadNotice";
 import { showSavedAppearance } from "../../../../src/renderer/src/features/web-client/web-appearance-preference";
-import { markSoftwareRendering } from "../../../../src/renderer/src/features/web-client/web-software-rendering";
+import { markSoftwareRendering } from "../../../../src/renderer/src/software-rendering";
 import "../../../../src/renderer/src/features/web-client/web-client.css";
 
 const loadWebApp = () => import("@openbot/renderer-web");
