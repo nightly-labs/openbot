@@ -1807,10 +1807,14 @@ export class TeamApiServer {
     if (current) this.#rateLimits.delete(key);
     if (this.#rateLimits.size >= this.#rateLimitCapacity) {
       this.#pruneRateLimits(now, true);
-      while (this.#rateLimits.size >= this.#rateLimitCapacity) {
-        const oldest = this.#rateLimits.keys().next().value;
-        if (oldest === undefined) break;
-        this.#rateLimits.delete(oldest);
+      for (const [candidateKey, candidate] of this.#rateLimits) {
+        if (this.#rateLimits.size < this.#rateLimitCapacity) break;
+        if (candidate.attempts < RATE_LIMIT_ATTEMPTS) {
+          this.#rateLimits.delete(candidateKey);
+        }
+      }
+      if (this.#rateLimits.size >= this.#rateLimitCapacity) {
+        throw new HttpError(429, sourceText("error.team.tooManySignInAttempts"));
       }
     }
     this.#rateLimits.set(key, { attempts: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });

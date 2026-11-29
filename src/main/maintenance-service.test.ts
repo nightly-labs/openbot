@@ -55,6 +55,33 @@ describe("maintenance portable zip and sync database checkpoint", () => {
     }
   });
 
+  it("rejects archives that exceed ZIP32 entry or byte limits without leaving a corrupt file", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "openbot-maintenance-zip-limits-"));
+    dirs.push(dir);
+    const source = join(dir, "OpenBot Backup");
+    mkdirSync(source, { recursive: true });
+    writeFileSync(join(source, "a.txt"), "0123456789", "utf8");
+    writeFileSync(join(source, "b.txt"), "abcdefghij", "utf8");
+
+    const tooManyEntriesPath = join(dir, "too-many.zip");
+    await expect(writeDirectoryZip(source, tooManyEntriesPath, "OpenBot Backup", { maxEntries: 1 })).rejects.toThrow(
+      /ZIP32 entry limit/,
+    );
+    expect(existsSync(tooManyEntriesPath)).toBe(false);
+
+    const tooLargeFilePath = join(dir, "too-large-file.zip");
+    await expect(writeDirectoryZip(source, tooLargeFilePath, "OpenBot Backup", { maxBytes: 5 })).rejects.toThrow(
+      /ZIP32 size limit/,
+    );
+    expect(existsSync(tooLargeFilePath)).toBe(false);
+
+    const tooLargeArchivePath = join(dir, "too-large-archive.zip");
+    await expect(writeDirectoryZip(source, tooLargeArchivePath, "OpenBot Backup", { maxBytes: 80 })).rejects.toThrow(
+      /ZIP32 size limit/,
+    );
+    expect(existsSync(tooLargeArchivePath)).toBe(false);
+  });
+
   it("exports OpenBot data without platform zip tools when running on Linux", async () => {
     const dir = mkdtempSync(join(tmpdir(), "openbot-maintenance-linux-"));
     dirs.push(dir);

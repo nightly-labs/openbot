@@ -220,6 +220,13 @@ describe("Team API DoS and resource leak hardening", () => {
       expect(fill.status).toBe(400);
     }
 
+    const stillLocked = await post(
+      TEAM_API_ROUTES.auth.login,
+      { username: "alice", password: "correct-password-123" },
+      { "X-OpenBot-WebRTC-Gateway-Token": gatewayToken, "X-OpenBot-WebRTC-Peer": "peer-attacker" },
+    );
+    expect(stillLocked.status).toBe(429);
+
     for (let i = 0; i < 5; i += 1) {
       const badPreview = await post(
         TEAM_API_ROUTES.join.invitationPreview,
@@ -249,5 +256,12 @@ describe("Team API DoS and resource leak hardening", () => {
       { "X-OpenBot-WebRTC-Gateway-Token": "wrong-token", "X-OpenBot-WebRTC-Peer": "spoof-new" },
     );
     expect(spoofLocked.status).toBe(429);
+
+    const overflow = await post(
+      TEAM_API_ROUTES.auth.login,
+      { username: "charlie", password: "wrong" },
+      { "X-OpenBot-WebRTC-Gateway-Token": gatewayToken, "X-OpenBot-WebRTC-Peer": "peer-overflow" },
+    );
+    expect(overflow.status).toBe(429);
   });
 });

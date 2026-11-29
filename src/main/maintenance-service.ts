@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { copyFile, mkdir, mkdtemp, open, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, open, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { arch, release as osRelease, tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import type { AgentSummary, ExportResult } from "@openbot/contracts/ipc";
@@ -117,14 +117,30 @@ export const exportOpenBotData = Effect.fn("Archive.exportOpenBotData")(function
   );
 });
 
+const ZIP32_MAX_ENTRIES = 0xffff;
+const ZIP32_MAX_BYTES = 0xffff_ffff;
+
+interface DirectoryZipLimits {
+  maxEntries?: number;
+  maxBytes?: number;
+}
+
 export async function writeDirectoryZip(
   sourceRoot: string,
   destinationPath: string,
   parentFolderName: string,
+  limits?: DirectoryZipLimits,
 ): Promise<void> {
+  const maxEntries = limits?.maxEntries ?? ZIP32_MAX_ENTRIES;
+  const maxBytes = limits?.maxBytes ?? ZIP32_MAX_BYTES;
   const files = await collectDirectoryFiles(sourceRoot);
+  if (files.length > maxEntries) {
+    throw new Error(`Backup exceeds the ZIP32 entry limit of ${maxEntries} files.`);
+  }
   const handle = await open(destinationPath, "w", 0o600);
   let pending = Promise.resolve();
+  let writtenBytes = 0;
+  let failed = false;
   try {
     let zipError: unknown = null;
     const zip = new Zip((failure, chunk) => {
@@ -132,15 +148,29 @@ export async function writeDirectoryZip(
         zipError ??= failure;
         return;
       }
+      writtenBytes += chunk.byteLength;
+      if (writtenBytes > maxBytes) {
+        zipError ??= new Error(`Backup archive exceeds the ZIP32 size limit of ${maxBytes} bytes.`);
+        return;
+      }
       pending = pending.then(() => writeAll(handle, chunk));
     });
     for (const filePath of files) {
+      const info = await stat(filePath);
+      if (info.size > maxBytes) {
+        throw new Error(`Backup file exceeds the ZIP32 size limit of ${maxBytes} bytes.`);
+      }
       const rel = relative(sourceRoot, filePath).split("\\").join("/");
       const entryName = parentFolderName ? `${parentFolderName}/${rel}` : rel;
       const entry = new ZipDeflate(entryName, { level: 6 });
       zip.add(entry);
+      let fileBytes = 0;
       for await (const chunk of createReadStream(filePath)) {
         const bytes = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+        fileBytes += bytes.byteLength;
+        if (fileBytes > maxBytes) {
+          throw new Error(`Backup file exceeds the ZIP32 size limit of ${maxBytes} bytes.`);
+        }
         entry.push(bytes, false);
         await pending;
         if (zipError) throw zipError;
@@ -152,9 +182,13 @@ export async function writeDirectoryZip(
     zip.end();
     await pending;
     if (zipError) throw zipError;
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
     await pending.catch(() => undefined);
     await handle.close();
+    if (failed) await rm(destinationPath, { force: true }).catch(() => undefined);
   }
 }
 

@@ -56,6 +56,7 @@ const ARCHIVED_SIDE_THREAD_EXCLUSION = `${CHANNEL_THREAD_EXCLUSION}
 export class ConversationQueries {
   readonly #core: DatabaseCore;
   #messageSearchBackfilled = false;
+  #backfillAfterRowid = 0;
   readonly #latestReplies = new Map<
     string,
     { agentId: string; revision: number; message: ConversationMessage | null }
@@ -70,13 +71,14 @@ export class ConversationQueries {
     const missing = this.#core.connection
       .prepare(
         `SELECT 1 FROM projection_thread_messages message
-         WHERE NOT EXISTS (
-           SELECT 1 FROM thread_message_search_map fts_map
-           WHERE fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
-         )
+         WHERE message.rowid > ?
+           AND NOT EXISTS (
+             SELECT 1 FROM thread_message_search_map fts_map
+             WHERE fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
+           )
          LIMIT 1`,
       )
-      .get();
+      .get(this.#backfillAfterRowid);
     if (!missing) {
       this.#messageSearchBackfilled = true;
       return true;
@@ -85,27 +87,44 @@ export class ConversationQueries {
   }
 
   backfillMessageSearchBatch(batchSize = 500): number {
+    if (this.#messageSearchBackfilled) return 0;
     const limit = Math.max(1, Math.floor(batchSize));
     return withTransaction(this.#core.connection, () => {
       const db = this.#core.connection;
+      const batch = databaseRows(
+        db
+          .prepare(
+            `SELECT message.rowid AS message_rowid, message.thread_id, message.message_id
+             FROM projection_thread_messages message
+             WHERE message.rowid > ?
+               AND NOT EXISTS (
+                 SELECT 1 FROM thread_message_search_map fts_map
+                 WHERE fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
+               )
+             ORDER BY message.rowid ASC
+             LIMIT ?`,
+          )
+          .all(this.#backfillAfterRowid, limit),
+      );
+      if (batch.length === 0) {
+        this.#messageSearchBackfilled = true;
+        return 0;
+      }
       const beforeRow = databaseRow(
         db.prepare("SELECT COALESCE(MAX(search_rowid), 0) AS max_rowid FROM thread_message_search_map").get(),
       );
       const beforeMax = beforeRow ? requiredNumberColumn(beforeRow, "max_rowid") : 0;
-      const inserted = Number(
-        db
-          .prepare(
-            `INSERT INTO thread_message_search_map(thread_id, message_id)
-             SELECT message.thread_id, message.message_id
-             FROM projection_thread_messages message
-             WHERE NOT EXISTS (
-               SELECT 1 FROM thread_message_search_map fts_map
-               WHERE fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
-             )
-             LIMIT ?`,
-          )
-          .run(limit).changes,
+      const insertMap = db.prepare(
+        "INSERT OR IGNORE INTO thread_message_search_map(thread_id, message_id) VALUES (?, ?)",
       );
+      let inserted = 0;
+      let lastRowid = this.#backfillAfterRowid;
+      for (const row of batch) {
+        lastRowid = requiredNumberColumn(row, "message_rowid");
+        inserted += Number(
+          insertMap.run(requiredStringColumn(row, "thread_id"), requiredStringColumn(row, "message_id")).changes,
+        );
+      }
       if (inserted > 0) {
         db.prepare(
           `INSERT INTO thread_message_search(rowid, text)
@@ -116,7 +135,8 @@ export class ConversationQueries {
            WHERE fts_map.search_rowid > ?`,
         ).run(beforeMax);
       }
-      if (inserted < limit) this.#messageSearchBackfilled = true;
+      this.#backfillAfterRowid = lastRowid;
+      if (batch.length < limit) this.#messageSearchBackfilled = true;
       return inserted;
     });
   }
