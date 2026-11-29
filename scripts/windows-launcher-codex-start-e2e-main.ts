@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { Effect } from "effect";
 import { app } from "electron";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
@@ -188,7 +189,7 @@ async function runRelay(command: string, launchProcess: ProcessLaunch | undefine
   const transport = new StreamableHTTPClientTransport(new URL(relay.url), {
     requestInit: { headers: { Authorization: `Bearer ${relay.token}` } },
   });
-  await client.connect(transport);
+  await client.connect(asTransport(transport));
   const result = await client.callTool({ name: "whoami", arguments: {} });
   const first = Array.isArray(result.content) ? result.content[0] : undefined;
   const toolAnswer = first && typeof first === "object" && "text" in first ? String(first.text) : "";
@@ -200,6 +201,21 @@ async function runRelay(command: string, launchProcess: ProcessLaunch | undefine
   const serverRunningAfterClose = await waitUntilEnded(serverPid);
   endLeftover(serverPid);
   return { toolAnswer, serverPid, serverRunningAfterClose, closeMs };
+}
+
+function asTransport(inner: StreamableHTTPClientTransport): Transport {
+  const transport: Transport = {
+    start: () => {
+      inner.onclose = () => transport.onclose?.();
+      inner.onerror = (error) => transport.onerror?.(error);
+      inner.onmessage = (message) => transport.onmessage?.(message);
+      return inner.start();
+    },
+    send: (message, options) => inner.send(message, options),
+    close: () => inner.close(),
+    setProtocolVersion: (version) => inner.setProtocolVersion(version),
+  };
+  return transport;
 }
 
 async function run() {
