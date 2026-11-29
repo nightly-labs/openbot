@@ -26,10 +26,18 @@ export class BrokenHostState extends HostState {
   }
 }
 
+export class SlowHostState extends HostState {
+  constructor(...args: ConstructorParameters<typeof HostState>) {
+    super(...args);
+    void args[0].blockConcurrencyWhile(() => new Promise<void>((resolve) => setTimeout(resolve, 3_000)));
+  }
+}
+
 interface ProbeEnv {
   DB: D1Database;
   HOST_STATE?: DurableObjectNamespace<HostState>;
   BROKEN_HOST_STATE?: DurableObjectNamespace<BrokenHostState>;
+  SLOW_HOST_STATE?: DurableObjectNamespace<SlowHostState>;
   REMOTE_TICKET_PRIVATE_JWK: string;
   REMOTE_TICKET_PUBLIC_JWKS: string;
   REMOTE_TICKET_KEY_ID: string;
@@ -64,7 +72,7 @@ export type ProbeRequest =
 
 interface ProbeOptions {
   mode: string;
-  broken: boolean;
+  object: "healthy" | "broken" | "slow";
   clock: number;
   failInvalidate?: boolean;
 }
@@ -154,7 +162,8 @@ function countedDatabase(database: D1Database, calls: D1Call[], count: D1Count):
 }
 
 function hostStateBinding(env: ProbeEnv, options: ProbeOptions) {
-  if (options.broken) return env.BROKEN_HOST_STATE;
+  if (options.object === "broken") return env.BROKEN_HOST_STATE;
+  if (options.object === "slow") return env.SLOW_HOST_STATE;
   return env.HOST_STATE;
 }
 
