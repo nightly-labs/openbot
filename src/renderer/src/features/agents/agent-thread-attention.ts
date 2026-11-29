@@ -75,13 +75,13 @@ export function withSideThreadAttention(
   const pendingPrompts: AgentAttention["pendingPrompts"] = {};
   const pendingApprovals: AgentAttention["pendingApprovals"] = {};
   for (const agentId of agentIds) {
-    for (const task of waitingTasks(tasks, agentId, waits)) {
-      const takeover = waits.takeovers.find((request) => onTaskThread(task, request));
-      pendingPrompts[agentId] ??=
-        waits.prompts.find((request) => onTaskThread(task, request)) ??
-        (takeover && { type: "browser-takeover-requested", request: takeover });
-      pendingApprovals[agentId] ??= taskApproval(task, waits.approvals);
-    }
+    const task = waitingTasks(tasks, agentId, waits)[0];
+    if (!task) continue;
+    const takeover = waits.takeovers.find((request) => onTaskThread(task, request));
+    pendingPrompts[agentId] =
+      waits.prompts.find((request) => onTaskThread(task, request)) ??
+      (takeover && { type: "browser-takeover-requested", request: takeover });
+    pendingApprovals[agentId] = taskApproval(task, waits.approvals);
   }
   return {
     pendingPrompts: { ...pendingPrompts, ...main.pendingPrompts },
@@ -89,17 +89,25 @@ export function withSideThreadAttention(
   };
 }
 
-export function waitingSideThreadId(
+export function waitingSideThread(
   tasks: AgentTasks | undefined,
   agent: AgentThread | undefined,
   waits: ThreadWaits,
-): string | undefined {
+): AgentTask | undefined {
   if (!agent || !tasks?.available()) return undefined;
   const inMainThread = (request: { agentId: string; threadId?: string | undefined }) =>
     request.agentId === agent.id && request.threadId === agent.threadId;
   if (waits.prompts.some(inMainThread) || waits.takeovers.some(inMainThread) || waits.approvals.some(inMainThread))
     return undefined;
-  return waitingTasks(tasks, agent.id, waits)[0]?.id;
+  return waitingTasks(tasks, agent.id, waits)[0];
+}
+
+export function waitingSideThreadId(
+  tasks: AgentTasks | undefined,
+  agent: AgentThread | undefined,
+  waits: ThreadWaits,
+): string | undefined {
+  return waitingSideThread(tasks, agent, waits)?.id;
 }
 
 export function createSideThreadWaitLoading(input: {
@@ -107,6 +115,7 @@ export function createSideThreadWaitLoading(input: {
   agents: () => readonly AgentThread[];
   waits: () => ThreadWaits;
 }): void {
+  const requested = new Set<string>();
   createEffect(
     () => {
       const tasks = input.tasks();
@@ -116,15 +125,22 @@ export function createSideThreadWaitLoading(input: {
       const unlisted = new Set<string>();
       for (const request of [...prompts, ...takeovers, ...approvals]) {
         const mainThread = mainThreads.get(request.agentId);
-        if (mainThread !== undefined && request.threadId !== mainThread && !tasks.snapshot(request.agentId))
-          unlisted.add(request.agentId);
+        if (mainThread === undefined || request.threadId === undefined || request.threadId === mainThread) continue;
+        const listed = tasks.snapshot(request.agentId)?.tasks.some((task) => task.threadId === request.threadId);
+        if (!listed) unlisted.add(`${request.agentId}\u0000${request.threadId}`);
       }
       return [...unlisted].sort().join("\n");
     },
-    (agentIds) => {
+    (pairs) => {
       const tasks = input.tasks();
-      if (!agentIds || !tasks) return;
-      for (const agentId of agentIds.split("\n")) void tasks.loadTasks(agentId);
+      if (!pairs || !tasks) return;
+      const agentIds = new Set<string>();
+      for (const pair of pairs.split("\n")) {
+        if (requested.has(pair)) continue;
+        requested.add(pair);
+        agentIds.add(pair.slice(0, pair.indexOf("\u0000")));
+      }
+      for (const agentId of agentIds) void tasks.loadTasks(agentId);
     },
   );
 }
