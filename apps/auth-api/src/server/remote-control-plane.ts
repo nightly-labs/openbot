@@ -98,7 +98,7 @@ import {
   hostStateStore,
 } from "./host-state";
 import type { HostStateCopy, HostStateCredential, HostStateListing, HostStateSession } from "./host-state-object";
-import { primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
+import { clientReplicaD1, primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
 import { CHECKOUT_LIFETIME_SECONDS } from "./stripe-client";
 import type { AuthUser, WorkerBindings } from "./types";
@@ -288,6 +288,32 @@ function remoteCall<A>(operation: () => Promise<A>): Effect.Effect<A, RemoteFail
 }
 
 type RemoteReads = "request" | "replica" | "primary";
+
+const START_SESSION_ROLES: RemoteMemberRole[] = ["owner", "admin", "member"];
+
+const START_SESSION_MEMBERSHIP_SQL = `SELECT m.membership_id, m.host_id, m.user_id, m.role, m.status,
+    s.session_id AS active_session_id, s.expires_at AS active_expires_at
+  FROM remote_memberships m
+  LEFT JOIN remote_sessions s
+    ON s.host_id = m.host_id AND s.user_id = m.user_id AND s.membership_id = m.membership_id
+   AND s.ended_at IS NULL AND s.expires_at > ? AND s.auth_session_hash = ?
+   AND EXISTS(
+     SELECT 1 FROM auth_sessions
+      WHERE token_hash = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?
+   )
+  WHERE m.host_id = ? AND m.user_id = ? AND m.status = 'active'
+  ORDER BY s.started_at DESC LIMIT 1`;
+
+type StartSessionMembershipRow = RemoteMembershipRow & {
+  active_session_id: string | null;
+  active_expires_at: number | null;
+};
+
+function activeStartSession(row: StartSessionMembershipRow | null): { sessionId: string; expiresAt: number } | null {
+  if (!row || !START_SESSION_ROLES.includes(row.role)) return null;
+  if (row.active_session_id === null || row.active_expires_at === null) return null;
+  return { sessionId: row.active_session_id, expiresAt: row.active_expires_at };
+}
 
 function memberHostRows(database: D1Database, userId: string) {
   return remoteCall(() => database.prepare(LISTED_HOSTS_SQL).bind(userId).all<ListedHostRow>()).pipe(
@@ -2758,32 +2784,21 @@ export class RemoteControlPlane {
     function* (this: RemoteControlPlane, userId: string, hostId: string, authSessionHash: string) {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
-      const membership = yield* Effect.gen({ self: this }, function* () {
-        const roleArgument0 = yield* remoteCall(() =>
-          dependencies.database
-            .prepare(
-              `SELECT m.membership_id, m.host_id, m.user_id, m.role, m.status,
-                  s.session_id AS active_session_id, s.expires_at AS active_expires_at
-           FROM remote_memberships m
-           LEFT JOIN remote_sessions s
-             ON s.host_id = m.host_id AND s.user_id = m.user_id AND s.membership_id = m.membership_id
-            AND s.ended_at IS NULL AND s.expires_at > ? AND s.auth_session_hash = ?
-            AND EXISTS(
-              SELECT 1 FROM auth_sessions
-               WHERE token_hash = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?
-            )
-           WHERE m.host_id = ? AND m.user_id = ? AND m.status = 'active'
-           ORDER BY s.started_at DESC LIMIT 1`,
-            )
+      const readMembership = (database: Pick<D1Database, "prepare">) =>
+        remoteCall(() =>
+          database
+            .prepare(START_SESSION_MEMBERSHIP_SQL)
             .bind(now, authSessionHash, authSessionHash, userId, now, hostId, userId)
-            .first<RemoteMembershipRow & { active_session_id: string | null; active_expires_at: number | null }>(),
+            .first<StartSessionMembershipRow>(),
         );
-        const roleArgument1: RemoteMemberRole[] = ["owner", "admin", "member"];
-        return yield* remoteValidate(() => this.#assertRole(roleArgument0, roleArgument1));
-      });
-      if (membership.active_session_id !== null && membership.active_expires_at !== null) {
-        return { sessionId: membership.active_session_id, hostId, expiresAt: membership.active_expires_at };
-      }
+      const clientReplica = clientReplicaD1(dependencies.database);
+      const copied = clientReplica ? activeStartSession(yield* readMembership(clientReplica)) : null;
+      if (copied) return { sessionId: copied.sessionId, hostId, expiresAt: copied.expiresAt };
+      const membership = yield* readMembership(dependencies.database).pipe(
+        Effect.flatMap((row) => remoteValidate(() => this.#assertRole(row, START_SESSION_ROLES))),
+      );
+      const current = activeStartSession(membership);
+      if (current) return { sessionId: current.sessionId, hostId, expiresAt: current.expiresAt };
       const sessionId = crypto.randomUUID();
       const expiresAt = PERSISTENT_SESSION_EXPIRES_AT;
       const [, insert] = yield* remoteCall(() =>
@@ -3075,16 +3090,23 @@ export class RemoteControlPlane {
       const signal = dependencies.signal;
       if (!signal) return yield* remoteSignalNotConfigured();
       if (!configuredSignalHome(signal, signalId) || hostIds.length === 0) return [];
-      const rows = yield* remoteCall(() =>
-        dependencies.database
-          .prepare(
-            `SELECT host_id, signal_home FROM remote_hosts
+      const homedElsewhere = (database: D1Database, candidates: readonly string[]) =>
+        remoteCall(() =>
+          database
+            .prepare(
+              `SELECT host_id, signal_home FROM remote_hosts
               WHERE host_id IN (SELECT value FROM json_each(?)) AND signal_home IS NOT NULL AND signal_home <> ?`,
-          )
-          .bind(JSON.stringify([...new Set(hostIds)]), signalId)
-          .all<{ host_id: string; signal_home: string }>(),
-      );
-      return rows.results.filter((row) => configuredSignalHome(signal, row.signal_home)).map((row) => row.host_id);
+            )
+            .bind(JSON.stringify([...new Set(candidates)]), signalId)
+            .all<{ host_id: string; signal_home: string }>(),
+        ).pipe(
+          Effect.map((rows) =>
+            rows.results.filter((row) => configuredSignalHome(signal, row.signal_home)).map((row) => row.host_id),
+          ),
+        );
+      const copied = yield* homedElsewhere(replicaD1(dependencies.database), hostIds);
+      if (copied.length === 0) return [];
+      return yield* homedElsewhere(primaryD1(dependencies.database), copied);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
