@@ -43,7 +43,7 @@ ON CONFLICT(slot) DO UPDATE SET version = live_state.version + 1
 RETURNING version`;
 
 const decodeSocketInfo = Schema.decodeUnknownOption(
-  Schema.Struct({ connectedAt: Schema.Number, account: Schema.optional(AccountLiveAccountSchema) }),
+  Schema.Struct({ connectedAt: Schema.Number, account: Schema.optionalKey(AccountLiveAccountSchema) }),
 );
 const decodeAccount = Schema.decodeUnknownOption(Schema.fromJsonString(AccountLiveAccountSchema));
 
