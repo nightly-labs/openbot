@@ -1,0 +1,103 @@
+import type { AccountLiveTopic } from "@openbot/contracts/account-live";
+import { Effect } from "effect";
+import type { AccountAnalytics, AccountAnalyticsEvent, CreditActionEvent } from "./account-analytics";
+import type { AccountLive } from "./account-live-object";
+
+const ACCOUNT_LIVE_CHANGE_LIMIT = "1 second";
+const ACCOUNT_LIVE_CHANGE_CONCURRENCY = 6;
+const BALANCE_UNCHANGED_ACTIONS: ReadonlySet<CreditActionEvent["action"]> = new Set([
+  "checkout_started",
+  "checkout_expired",
+]);
+
+function changesCredits(event: AccountAnalyticsEvent): boolean {
+  return event.name === "credit_action" && !BALANCE_UNCHANGED_ACTIONS.has(event.action);
+}
+
+export interface AccountLiveBindings {
+  readonly ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
+  readonly ACCOUNT_LIVE_MODE?: string;
+}
+
+interface AccountLiveChange {
+  readonly userId: string;
+  readonly topics: readonly AccountLiveTopic[];
+}
+
+export interface AccountLiveStore {
+  changed(changes: readonly AccountLiveChange[], bookmark: string | null): Effect.Effect<ReadonlySet<string>>;
+}
+
+export function accountLiveNamespace(bindings: AccountLiveBindings): DurableObjectNamespace<AccountLive> | null {
+  return bindings.ACCOUNT_LIVE_MODE?.trim() === "on" && bindings.ACCOUNT_LIVE ? bindings.ACCOUNT_LIVE : null;
+}
+
+function mergedChanges(changes: readonly AccountLiveChange[]): Map<string, Set<AccountLiveTopic>> {
+  const merged = new Map<string, Set<AccountLiveTopic>>();
+  for (const change of changes) {
+    const topics = merged.get(change.userId) ?? new Set<AccountLiveTopic>();
+    for (const topic of change.topics) topics.add(topic);
+    merged.set(change.userId, topics);
+  }
+  return merged;
+}
+
+function changedUser(
+  namespace: DurableObjectNamespace<AccountLive>,
+  userId: string,
+  topics: readonly AccountLiveTopic[],
+  bookmark: string | null,
+): Effect.Effect<string | null> {
+  return Effect.tryPromise(() => namespace.get(namespace.idFromName(userId)).changed([...topics], bookmark)).pipe(
+    Effect.timeout(ACCOUNT_LIVE_CHANGE_LIMIT),
+    Effect.as(userId),
+    Effect.catch(() =>
+      Effect.sync(() => {
+        console.error("Account live change failed.");
+        return null;
+      }),
+    ),
+  );
+}
+
+export function accountLiveStore(bindings: AccountLiveBindings): AccountLiveStore | null {
+  const namespace = accountLiveNamespace(bindings);
+  if (!namespace) return null;
+  return {
+    changed: (changes, bookmark) =>
+      Effect.forEach(
+        [...mergedChanges(changes)],
+        ([userId, topics]) => changedUser(namespace, userId, [...topics], bookmark),
+        { concurrency: ACCOUNT_LIVE_CHANGE_CONCURRENCY },
+      ).pipe(Effect.map((delivered) => new Set(delivered.filter((userId) => userId !== null)))),
+  };
+}
+
+export function primaryBookmark(database: D1Database): Effect.Effect<string | null> {
+  return Effect.tryPromise(async () => {
+    const session = database.withSession("first-primary");
+    await session.prepare("SELECT 1").first();
+    return session.getBookmark();
+  }).pipe(Effect.catch(() => Effect.succeed(null)));
+}
+
+export function withAccountLiveCredits(
+  analytics: AccountAnalytics,
+  bindings: AccountLiveBindings & { readonly DB: D1Database },
+  schedule: (work: Effect.Effect<void>) => void,
+): AccountAnalytics {
+  const live = accountLiveStore(bindings);
+  if (!live) return analytics;
+  return {
+    track: (accountId, event) => {
+      analytics.track(accountId, event);
+      if (!accountId || !changesCredits(event)) return;
+      schedule(
+        primaryBookmark(bindings.DB).pipe(
+          Effect.flatMap((bookmark) => live.changed([{ userId: accountId, topics: ["credits"] }], bookmark)),
+          Effect.asVoid,
+        ),
+      );
+    },
+  };
+}

@@ -25,6 +25,7 @@
     "./credits": "./src/credits.ts",
     "./credit-media": "./src/credit-media.ts",
     "./account-bookmark": "./src/account-bookmark.ts",
+    "./account-live": "./src/account-live.ts",
     "./license": "./src/license.ts",
     "./discord-app": "./src/discord-app.ts",
     "./discord-guild-grant": "./src/discord-guild-grant.ts",
