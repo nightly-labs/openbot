@@ -582,7 +582,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #scope = Scope.makeUnsafe();
   readonly #notificationQueues = new WeakMap<
     AgentClient,
-    Map<string, { semaphore: Semaphore.Semaphore; pending: number }>
+    Map<string, { tail: Deferred.Deferred<void>; pending: number }>
   >();
   readonly #pendingUserSends = new Map<string, Deferred.Deferred<QueuedMessageReceipt, AgentLifecycleFailed>>();
   readonly #pendingTaskStarts = new Map<string, Deferred.Deferred<AgentTask, AgentLifecycleFailed>>();
@@ -991,11 +991,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               perThread = new Map();
               this.#notificationQueues.set(client, perThread);
             }
+            const notificationDone = Deferred.makeUnsafe<void>();
             let queue = existingQueue;
             if (!queue) {
-              queue = { semaphore: Semaphore.makeUnsafe(1), pending: 0 };
+              queue = { tail: Deferred.makeUnsafe<void>(), pending: 0 };
+              Deferred.doneUnsafe(queue.tail, Effect.void);
               perThread.set(notificationThreadId, queue);
             }
+            const previousDone = queue.tail;
+            queue.tail = notificationDone;
             queue.pending += 1;
             const releaseQueue = Effect.sync(() => {
               queue.pending -= 1;
@@ -1007,9 +1011,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               ? Effect.sync(() => this.#turn.handleStreamingDelta(notification))
               : this.#turn.handleNotification(notification, client);
             Effect.runFork(
-              queue.semaphore
-                .withPermits(1)(work)
-                .pipe(Effect.ensuring(releaseQueue), Effect.forkIn(this.#scope, { startImmediately: true })),
+              Deferred.await(previousDone).pipe(
+                Effect.andThen(work),
+                Effect.ensuring(Effect.andThen(releaseQueue, Deferred.succeed(notificationDone, undefined))),
+                Effect.forkIn(this.#scope, { startImmediately: true }),
+              ),
             );
           });
           client.on("request", (request) =>
