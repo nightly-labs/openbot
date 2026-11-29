@@ -1189,6 +1189,37 @@ try {
     };
   });
 
+  await step(
+    "agent-messages.v1: when the synced page passes 100 messages, the client opens a new window that equals the desktop HTTP page and shows the newest message",
+    async () => {
+      const batchSize = 10;
+      const shown: number[] = [];
+      let reopened = false;
+      for (let batch = 0; batch < 12 && !reopened; batch += 1) {
+        const written = Array.from({ length: batchSize }, (_, index) => {
+          const number = batch * batchSize + index;
+          return conversationMessage(
+            `sync-long-${number}`,
+            number % 2 === 0 ? "user" : "assistant",
+            `Long chat message ${number}.`,
+          );
+        });
+        writeAgentMessages(written);
+        const newest = written.at(-1)?.id;
+        const page = await until(manager, () => {
+          const synced = conversationRead.synced(manager, serverId);
+          return synced?.messages.at(-1)?.id === newest ? synced : null;
+        });
+        assert.ok(page.messages.length <= 100, `The synced page has ${page.messages.length} messages.`);
+        reopened = shown.length > 0 && page.messages.length < (shown.at(-1) ?? 0);
+        shown.push(page.messages.length);
+      }
+      assert.ok(reopened, "The client did not open a new window after 100 messages.");
+      const final = await syncedEqualsHttp(manager, serverId, conversationRead);
+      return { messagesWritten: shown.length * batchSize, messagesShownPerBatch: shown, final: final.messages.length };
+    },
+  );
+
   await step("A host without sync-v1 still works through HTTP", async () => {
     legacyPorts.add(String(hostPort));
     const legacy = await joinedManager("remote-servers-legacy.json", hostPort, token);
