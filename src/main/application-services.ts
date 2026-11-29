@@ -699,7 +699,6 @@ export interface ApplicationServiceContext {
 
 export interface ApplicationServices {
   service: AgentService;
-  closeDatabaseSync: () => void;
   workflows: WorkflowsHandle;
   workflowFiles: WorkflowFileExporter;
   workflowGitHub: WorkflowGitHubDirectory;
@@ -4694,7 +4693,6 @@ export async function createApplicationServices({
     teamStore,
     appliedAccount: signedInState,
     centralAuthInitialization,
-    closeDatabaseSync: () => store.database.checkpointAndClose(),
   };
 }
 

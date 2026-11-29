@@ -1286,10 +1286,11 @@ export class TeamApiServer {
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.invitationPreview) {
         const body = await readJson(request);
-        const preview = this.#options.store.previewInvite(
-          stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
+        return this.#json(
+          response,
+          200,
+          this.#options.store.previewInvite(stringField(body, "inviteToken", false, INPUT_LIMITS.identifier)),
         );
-        return this.#json(response, 200, preview);
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.server) {
         const body = await readJson(request);

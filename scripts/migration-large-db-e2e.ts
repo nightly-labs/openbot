@@ -115,7 +115,7 @@ if (backfillDatabase) {
   const pruneStarted = performance.now();
   const pruned = db.pruneRetention();
   const retentionPruneSeconds = (performance.now() - pruneStarted) / 1000;
-  db.checkpointAndClose();
+  db.close();
   const result = {
     seconds,
     rowsIndexed,

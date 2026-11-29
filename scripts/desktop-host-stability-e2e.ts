@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { IncomingMessage } from "node:http";
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -333,15 +333,13 @@ try {
   stabilityDb.applyMailboxChanges = originalApply;
   assert.equal(stabilityMailbox.listQueue("agent-1").deliveries[0]?.status, "queued");
 
-  stabilityDb.checkpointAndClose();
-  stabilityDb.checkpointAndClose();
-  const walPath = `${stabilityDb.path}-wal`;
-  assert.equal(!existsSync(walPath) || statSync(walPath).size === 0, true);
+  stabilityDb.close();
+  stabilityDb.close();
   const verifyDb = new DatabaseSync(stabilityDb.path, { readOnly: true });
   const integrityRow = verifyDb.prepare("PRAGMA integrity_check").get();
   assert.equal(integrityRow && "integrity_check" in integrityRow ? integrityRow.integrity_check : null, "ok");
   verifyDb.close();
-  checks.push({ name: "FTS5 cursor backfill, mailbox rollback, and sync WAL checkpoint", status: "pass" });
+  checks.push({ name: "FTS5 cursor backfill and mailbox rollback", status: "pass" });
 
   if (process.platform !== "win32") {
     const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {

@@ -139,10 +139,6 @@ export class OpenBotDatabase {
     this.#core.close();
   }
 
-  checkpointAndClose(): void {
-    this.#core.checkpointAndClose();
-  }
-
   get connection(): DatabaseSync {
     return this.#core.connection;
   }

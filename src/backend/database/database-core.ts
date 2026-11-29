@@ -100,17 +100,6 @@ export class DatabaseCore {
     this.#db = null;
   }
 
-  checkpointAndClose(): void {
-    const db = this.#db;
-    if (!db) return;
-    try {
-      db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
-    } catch {}
-    forgetStatements(db);
-    db.close();
-    this.#db = null;
-  }
-
   get connection(): DatabaseSync {
     if (!this.#db) throw new Error("OpenBot database is not initialized.");
     return this.#db;

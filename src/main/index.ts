@@ -2021,12 +2021,6 @@ app.on("before-quit", (event) => {
       void Effect.runPromise(services.providerRuntimes.stop()).catch((error) =>
         logger.warn("Provider runtimes did not stop.", toLogValue(error)),
       );
-    try {
-      services?.closeDatabaseSync();
-    } catch (error) {
-      logger.warn("Unable to close the database during system session end.", toLogValue(error));
-    }
-    runMarker?.clean();
     return;
   }
   if (shutdownDone) return;
