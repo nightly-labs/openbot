@@ -135,8 +135,10 @@ Signal closed hosts with 1013 for about 5 minutes.
 - After each restart, go to the next home only when `/health/ready` succeeds, the gauge is again at
   90% or more of the value before (or 5 minutes went by), and `openbot_remote_auth_unavailable_total`
   stays 0. That counter grows when Signal closes a host with 1013 because the account service did
-  not answer. A new process starts the counter at 0, so read it on the new slot. If it grows, or the
-  account Worker log shows D1 `7429` errors, stop and report. Do not restart the next home.
+  not answer, or because the other slot did not answer a ticket claim. A new process starts the
+  counter at 0, so read it on the new slot. Report `openbot_remote_auth_unavailable_reasons_total`
+  with it: `ticket` and `resume` are the account service, `sibling` is the other slot. If it grows,
+  or the account Worker log shows D1 `7429` errors, stop and report. Do not restart the next home.
 
 ### Drain a home with go-away
 
@@ -200,9 +202,13 @@ Report the results of steps 1 to 3 and get approval. Then follow "Deployment pro
   ```
 
   It finds the running slot, starts the other slot, waits until it is `ready` and linked, stops the
-  old slot (SIGTERM runs the drain, up to 120 s), and prints the socket counts before, during and
-  after. When the new slot does not join, the script stops it, and the old slot keeps all sockets.
-  The script prints no token: the status probe runs in the container and reads the token there.
+  old slot (SIGTERM runs the drain), and prints the socket counts before, during and after. The
+  drain moves the host and client sockets over 90 s and, at the same time, 10 ingress sockets each
+  second (`REMOTE_DRAIN_INGRESS_PER_SECOND`). On the entry home, which holds the ingress sockets, the
+  drain takes about one tenth of the ingress count in seconds plus 15 s (about 10 min for 5.8k), and
+  at most 915 s. Do not stop it early: each ingress socket that opens again reads D1 on the primary.
+  When the new slot does not join, the script stops it, and the old slot keeps all sockets. The
+  script prints no token: the status probe runs in the container and reads the token there.
 
 ## 5. Verify
 

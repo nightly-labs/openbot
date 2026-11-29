@@ -201,6 +201,8 @@ export const AUTHENTICATION_FAILURE_REASONS = [
   "replayed",
 ] as const;
 type AuthenticationFailureReason = (typeof AUTHENTICATION_FAILURE_REASONS)[number];
+export const AUTHENTICATION_UNAVAILABLE_REASONS = ["ticket", "resume", "sibling"] as const;
+type AuthenticationUnavailableReason = (typeof AUTHENTICATION_UNAVAILABLE_REASONS)[number];
 type AuthenticationStep = "ticket" | "role" | "route" | "revoked" | "replayed";
 
 function authenticationFailureReason(
@@ -218,6 +220,7 @@ export interface SignalMetrics {
   authenticationFailures: number;
   authenticationFailureReasons: Record<AuthenticationFailureReason, number>;
   authenticationUnavailable: number;
+  authenticationUnavailableReasons: Record<AuthenticationUnavailableReason, number>;
   protocolFailures: number;
   relayedMessages: number;
   activeSockets: number;
@@ -498,6 +501,7 @@ export class SignalService {
       replayed: 0,
     },
     authenticationUnavailable: 0,
+    authenticationUnavailableReasons: { ticket: 0, resume: 0, sibling: 0 },
     protocolFailures: 0,
     relayedMessages: 0,
     activeSockets: 0,
@@ -1804,6 +1808,7 @@ export class SignalService {
     return {
       ...this.#metrics,
       authenticationFailureReasons: { ...this.#metrics.authenticationFailureReasons },
+      authenticationUnavailableReasons: { ...this.#metrics.authenticationUnavailableReasons },
       webhookAnswers: { ...this.#metrics.webhookAnswers },
       activeSockets: this.#sockets.size,
       activePeerConnections: this.#connections.size,
@@ -1825,6 +1830,7 @@ export class SignalService {
         let usedInitialTicket = true;
         let step: AuthenticationStep = "ticket";
         let initialTicketReason: AuthenticationFailureReason | undefined;
+        let unavailableReason: AuthenticationUnavailableReason = "ticket";
         const authentication = yield* Effect.gen({ self: this }, function* () {
           const initial = yield* Effect.gen({ self: this }, function* () {
             const claims = yield* tokens.verifyTicket(message.token);
@@ -1838,6 +1844,7 @@ export class SignalService {
             if (initial.failure._tag === "RemoteTokenUnavailableError") return yield* initial.failure;
             usedInitialTicket = false;
             initialTicketReason = initial.failure.reason;
+            unavailableReason = "resume";
             claims = yield* tokens.verifyResumeToken(message.token);
           } else claims = initial.success;
           if (!claims.signal && !this.#isEntry()) return yield* new NotEntryError();
@@ -1931,6 +1938,7 @@ export class SignalService {
           const sibling = this.#sibling;
           if (usedInitialTicket && sibling) {
             this.#usedTicketIds.set(claims.jti, claims.exp);
+            unavailableReason = "sibling";
             if (!(yield* sibling.claimTicket(claims)))
               return yield* new RemoteTokenError({ message: "Ticket was already used." });
           }
@@ -1953,6 +1961,7 @@ export class SignalService {
           const failure = authentication.failure;
           if (failure._tag === "RemoteTokenUnavailableError" && !this.#isRevoked(failure)) {
             this.#metrics.authenticationUnavailable += 1;
+            this.#metrics.authenticationUnavailableReasons[unavailableReason] += 1;
             socket.close(1013, "The account service is unavailable.");
             return;
           }
