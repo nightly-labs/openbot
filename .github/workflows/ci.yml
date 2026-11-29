@@ -676,6 +676,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:codex-warning-banner
 
+      - name: Run the Codex lost steer E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:codex-lost-steer
+
       - name: Run the usage read pacing E2E test
         if: ${{ !cancelled() }}
         run: bun run test:usage-read-pacing
@@ -1059,6 +1063,7 @@ jobs:
             .openbot-build/codex-usage-metering-e2e/
             .openbot-build/codex-usage-reset-e2e/
             .openbot-build/codex-capacity-retry-e2e/
+            .openbot-build/codex-lost-steer-e2e/
             .openbot-build/usage-read-pacing-e2e/
             .openbot-build/routine-fresh-session-e2e/
             .openbot-build/routine-report-failure-e2e/
