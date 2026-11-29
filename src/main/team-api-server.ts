@@ -284,6 +284,7 @@ import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "@openbot/contracts/team-protoc
 import { PROVIDER_DETECTION_CAPABILITY } from "@openbot/contracts/team-protocol/provider-detection-v1";
 import { PROVIDER_ENVIRONMENT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-environment-v1";
 import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-many-accounts-v1";
+import { PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { PROVIDER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-use-v1";
 import { PROVIDERS_V8_CAPABILITY } from "@openbot/contracts/team-protocol/providers-v8";
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
@@ -379,7 +380,7 @@ import {
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { isFixedSourceText, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { Deferred, Effect, Exit, Scope } from "effect";
+import { Cause, Deferred, Effect, Exit, Scope } from "effect";
 import type * as Ws from "ws";
 import { devinSignInPageRelayed } from "../backend/acp-sign-in";
 import { AgentSettingsRefused } from "../backend/agent/agent-settings-refused";
@@ -400,7 +401,12 @@ import { RemoteScreenError } from "./remote-screen-gateway";
 import { RemoteWorkflowError, remoteCall, toRemoteWorkflowError } from "./remote-service-effects";
 import { createAttachmentSizeCache } from "./team-api/attachment-sizes";
 import { isClientUse } from "./team-api/client-use";
-import type { TeamApiMcpServerOwners, TeamApiOptions, TeamApiSidebarLayout } from "./team-api/dependencies";
+import type {
+  TeamApiMcpNewServerScope,
+  TeamApiMcpServerOwners,
+  TeamApiOptions,
+  TeamApiSidebarLayout,
+} from "./team-api/dependencies";
 import { HttpError } from "./team-api/http-error";
 import {
   hiddenAgentView,
@@ -1392,8 +1398,13 @@ export class TeamApiServer {
       )
         return;
       if (
-        (await routeMcpServers(context, mcpServers, this.#options.mcpToolRuntimePreparation, mcpServerOwners)) ===
-        "handled"
+        (await routeMcpServers(
+          context,
+          mcpServers,
+          this.#options.mcpToolRuntimePreparation,
+          mcpServerOwners,
+          this.#mcpNewServerScope(),
+        )) === "handled"
       )
         return;
       if (
@@ -1611,7 +1622,7 @@ export class TeamApiServer {
       if ((await routeConversationUnreadFrom(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeAgentMemoryPage(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeWorkspaceDirectory(context, this.#options.agents, hidden)) === "handled") return;
-      if ((await routeConversationFiles(context, this.#options.agents)) === "handled") return;
+      if ((await routeConversationFiles(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeThreadMessageSearch(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeSideQuestion(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeSkillSuggestionSave(context, this.#options.agents, hidden)) === "handled") return;
@@ -2779,6 +2790,7 @@ export class TeamApiServer {
       channelTaskWaits: route.capabilities.has(CHANNEL_TASK_WAITS_CAPABILITY),
       mcpManyServers: route.capabilities.has(MCP_MANY_SERVERS_CAPABILITY),
       providerManyAccounts: route.capabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY),
+      providerManyAccountsV2: route.capabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
       routineResultsWhatsApp: route.capabilities.has(ROUTINE_RESULTS_WHATSAPP_CAPABILITY),
       storageWorkflowFiles: route.capabilities.has(STORAGE_WORKFLOW_FILES_CAPABILITY),
       agentTaskUiBlocks: route.capabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
@@ -2936,11 +2948,57 @@ export class TeamApiServer {
     return levels && levels !== "closed" ? levels.roles : [];
   }
 
+  #managedAgentIds(memberId: string): string[] {
+    return this.#options.agents
+      .listAgents()
+      .filter((agent) => this.agentLevel(memberId, agent.id) === "manage")
+      .map((agent) => agent.id);
+  }
+
+  #mcpNewServerScope(): TeamApiMcpNewServerScope | undefined {
+    const { mcpAccess } = this.#options;
+    if (!mcpAccess) return undefined;
+    return {
+      managedAgentIds: (memberId) => this.#managedAgentIds(memberId),
+      limit: (mcpServerId, agents) => mcpAccess.limitNewServer(mcpServerId, agents),
+    };
+  }
+
+  limitEarlierMemberMcpServers(): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      const { mcpAccess, mcpServerOwners, mcpServers, agentAccess, store } = this.#options;
+      if (!mcpAccess || !mcpServerOwners || !mcpServers || mcpAccess.memberServersLimited()) return Effect.void;
+      const serverId = store.getIdentity()?.serverId;
+      if (!serverId || agentAccess?.levels(serverId) === "closed") return Effect.void;
+      const saved = new Set(mcpServers.listMcpServers().map((server) => server.id));
+      const limits = new Map<string, string[]>();
+      for (const [mcpServerId, memberId] of mcpServerOwners.entries()) {
+        const member = store.getMember(memberId);
+        if (!saved.has(mcpServerId) || !member || canAdministerServer(member.role) || member.role !== "member")
+          continue;
+        if (mcpAccess.get(mcpServerId).agents === null) limits.set(mcpServerId, this.#managedAgentIds(memberId));
+      }
+      return mcpAccess.limitMemberServers(limits);
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Cause.hasInterrupts(cause)
+          ? Effect.interrupt
+          : Effect.sync(() =>
+              logger.warn(
+                "Earlier member MCP servers were not limited to their agents.",
+                toLogValue(Cause.squash(cause)),
+              ),
+            ),
+      ),
+    );
+  }
+
   #mcpServerOwners(): TeamApiMcpServerOwners | undefined {
     const { mcpServerOwners: owners, mcpAccess } = this.#options;
     if (!owners || !mcpAccess) return owners;
     return {
       addedBy: (mcpServerId, memberId) => owners.addedBy(mcpServerId, memberId),
+      entries: () => owners.entries(),
       add: (mcpServerId, memberId) => owners.add(mcpServerId, memberId),
       remove: (mcpServerId) => owners.remove(mcpServerId).pipe(Effect.andThen(mcpAccess.remove(mcpServerId))),
       level: (mcpServerId, memberId) =>

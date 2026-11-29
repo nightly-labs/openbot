@@ -1002,7 +1002,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
       let sent = request;
       let response = await fetch(input, request);
       for (const retry of this.#withOtherRedirectNames(request)) {
-        if (!(await refusesRedirectAddress(response))) break;
+        if (!(await refusesRedirectAddress(response)) && !this.#refusesDeepLink(response, sent)) break;
         sent = retry;
         response = await fetch(input, retry);
       }
@@ -1029,6 +1029,12 @@ class McpOAuthClientProvider implements OAuthClientProvider {
         { status: 201 },
       );
     };
+  }
+
+  #refusesDeepLink(response: Response, sent: RequestInit): boolean {
+    const deepLink = this.#deepLinkRedirectUrl;
+    if (response.status !== 400 || !deepLink || typeof sent.body !== "string") return false;
+    return registrationBodySchema.parse(JSON.parse(sent.body)).redirect_uris?.includes(deepLink) ?? false;
   }
 
   #withOtherPath(init: RequestInit): RequestInit | null {

@@ -725,7 +725,8 @@ The mobile app keeps a copy of what it shows for each server: the agent list, th
 the sections, the server's capabilities, the latest page (up to 50 messages) of each chat that it
 loaded, the channel list with the latest 50 messages of each channel that it opened, and the last
 values of the drawer (the member count, the usage cost, the next routine runs,
-the thread and workflow counts, and the name and last run of each pinned workflow), up to 4 MB for
+the thread and workflow counts, the name and last run of each pinned workflow, and the Signal
+servers of the server with their last latency and the chosen one), up to 4 MB for
 each server. It also keeps the last server list that the account service gave: for each server its
 ID, name, logo version, public key and the time of its last key change, membership ID, role, member
 limit, and hosted status. So after a start the app connects and shows them at once, while the
@@ -1573,7 +1574,9 @@ Network traffic can also occur when:
   account service (`api.openbot.run/v1/near/*`), which adds the OpenBot partner key and passes them
   through in transit only. It does not store or log them. It keeps only the wallet ID, the OpenBot
   account or server that owns it, and the time it was made, so that only that owner can use the
-  wallet. The owner signs on the OpenBot page
+  wallet. It also keeps the request ID of each wallet action with its owner and time for 30 days, so
+  that only that owner can sign the action or read its status, and a short record for each wallet
+  that is being made, which it deletes after 5 minutes. The owner signs on the OpenBot page
   `nearintents.openbot.run/near/sign` in the system browser; the request is in the address fragment, which the
   browser does not send to the server, and the page sends the signature back to OpenBot only. The
   agent's reason and the domain of a payment stay on this computer. The chat card and the Crypto tab

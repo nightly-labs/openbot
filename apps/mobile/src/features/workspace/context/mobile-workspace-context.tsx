@@ -1,8 +1,13 @@
 import {
+  type AgentPendingRuntime,
   type AvatarColor,
   canAdministerServer,
+  DEFAULT_PROVIDER_ACCOUNT_ID,
   type HostRemoteChatContent,
+  isAgentModel,
+  isAgentProvider,
   isQueuedMessageReceipt,
+  isReasoningEffort,
   MCP_SERVERS_CAPABILITY,
   type RespondToApprovalInput,
   type SidebarLayoutSnapshot,
@@ -186,6 +191,7 @@ import { agentInitialMessage, type NewAgentInput } from "@/features/agents/model
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { trackWorkspaceActions } from "@/features/analytics/workspace-actions";
+import { fetchMobileAccount } from "@/features/auth/api/account-fetch";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { decodeMobileBrowserTabs, mobileHttpSignIns } from "@/features/browser/model/browser-tabs";
 import { MobileChannelStore } from "@/features/channels/model/channel-store";
@@ -204,7 +210,6 @@ import { forgetAgentBackdrops, retainAgentBackdrops } from "@/features/settings/
 import { setSyncedNotificationLevels } from "@/features/settings/model/notification-levels";
 import { ShareExtensionSync } from "@/features/share/share-extension-sync";
 import { ShortcutsSync } from "@/features/shortcuts/shortcuts-sync";
-import { fetch } from "@/features/support/model/logged-fetch";
 import { supportLog } from "@/features/support/model/support-log";
 import { forgetPhoneFeedback, shownPhoneFeedback } from "@/features/support/model/support-log-capture";
 import { useWatchAwake } from "@/features/watch/model/watch-awake";
@@ -1607,11 +1612,14 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     () =>
       createHostedServerWake((hostId) =>
         Effect.tryPromise((signal) =>
-          fetch(new URL(`/v2/hosting/servers/${encodeURIComponent(hostId)}/wake`, session.apiUrl).toString(), {
-            method: "POST",
-            headers: { Authorization: `Bearer ${session.sessionToken}` },
-            signal,
-          }),
+          fetchMobileAccount(
+            { apiUrl: session.apiUrl, sessionToken: session.sessionToken },
+            `/v2/hosting/servers/${encodeURIComponent(hostId)}/wake`,
+            {
+              method: "POST",
+              signal,
+            },
+          ),
         ),
       ),
     [session.apiUrl, session.sessionToken],
@@ -1691,6 +1699,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   const wakeSelectedServer = useCallback(
     (hostId: string) => {
       if (!foregroundRef.current || hostId !== activeServerIdRef.current) return;
+      if (serversRef.current.find((server) => server.id === hostId)?.hosted !== true) return;
       void runTeamEffect(wakeHostedServer(hostId)).then((waking) => {
         if (!waking || hostId !== activeServerIdRef.current) return;
         hostedServerStarting(hostId);
@@ -2209,7 +2218,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       setAgents((current) =>
         current.map((agent) =>
           agent.id === updated.id && agent.serverId === serverId
-            ? projectAgent(serverId, updated, hostColors.current[serverId]?.[updated.id] ?? null)
+            ? projectAgent(
+                serverId,
+                { ...updated, pendingRuntime: updated.pendingRuntime ?? agent.pendingRuntime },
+                hostColors.current[serverId]?.[updated.id] ?? null,
+              )
             : agent,
         ),
       );
@@ -2240,6 +2253,36 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             agent.model === shown.model &&
             agent.reasoningEffort === shown.reasoningEffort
               ? { ...agent, ...kept }
+              : agent,
+          ),
+        );
+    };
+    const showQueuedRuntime = (serverId: string, change: Record<string, string>) => {
+      const target = (agent: MobileAgent) => agent.id === change.agentId && agent.serverId === serverId;
+      const previous = agentsRef.current.find(target);
+      const next = previous?.pendingRuntime ?? previous;
+      const provider = change.provider ?? next?.provider;
+      const model = change.model ?? next?.model;
+      const reasoningEffort = change.reasoningEffort ?? next?.reasoningEffort;
+      if (!previous || !isAgentProvider(provider) || !isAgentModel(model) || !isReasoningEffort(reasoningEffort))
+        return () => undefined;
+      const accountId =
+        change.providerAccountId ??
+        (provider === next?.provider ? previous.pendingRuntime?.providerAccountId : undefined);
+      const shown: AgentPendingRuntime = {
+        provider,
+        model,
+        reasoningEffort,
+        ...(accountId === undefined || accountId === DEFAULT_PROVIDER_ACCOUNT_ID
+          ? {}
+          : { providerAccountId: accountId }),
+      };
+      setAgents((current) => current.map((agent) => (target(agent) ? { ...agent, pendingRuntime: shown } : agent)));
+      return () =>
+        setAgents((current) =>
+          current.map((agent) =>
+            target(agent) && agent.pendingRuntime === shown
+              ? { ...agent, pendingRuntime: previous.pendingRuntime }
               : agent,
           ),
         );
@@ -2317,13 +2360,21 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         hasCapability(serverCapabilities.current, serverId, PENDING_APPROVAL_CAPABILITY),
       readWholeApproval: async (serverId, approval) => {
         if (!hasCapability(serverCapabilities.current, serverId, PENDING_APPROVAL_CAPABILITY)) return;
-        const whole = await runTeamRequest(
-          readPendingApproval(teamApi(serverId), { agentId: approval.agentId, requestId: approval.requestId }),
-        ).catch((error: unknown) => {
-          if (error instanceof InactiveRequestError)
-            liveState.update("approvalRequests", (current) => dropApproval(current, serverId, approval.requestId));
-          throw error;
-        });
+        const read = () =>
+          runTeamRequest(
+            readPendingApproval(teamApi(serverId), { agentId: approval.agentId, requestId: approval.requestId }),
+          );
+        const whole = await read()
+          .catch(async (error: unknown) => {
+            if (!(error instanceof Error) || !isConnectionStop(error)) throw error;
+            await connectionWaits.whenOnlineAgain(serverId);
+            return read();
+          })
+          .catch((error: unknown) => {
+            if (error instanceof InactiveRequestError)
+              liveState.update("approvalRequests", (current) => dropApproval(current, serverId, approval.requestId));
+            throw error;
+          });
         liveState.update("approvalRequests", (current) => {
           const previous = current[serverId];
           if (!previous) return current;
@@ -2601,9 +2652,13 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         if (!serverId || !agentsRef.current.some((agent) => agent.id === input.agentId && agent.serverId === serverId))
           throw new Error(currentText().t("mobile.workspace.error.agentUnavailableOnHost"));
         const { avatarColor, avatarHue, providerAccountId, ...other } = input;
+        const runtimeFieldChanged =
+          providerAccountId !== undefined ||
+          other.provider !== undefined ||
+          other.model !== undefined ||
+          other.reasoningEffort !== undefined;
         const runtimeChange =
-          providerAccountId !== undefined &&
-          hasCapability(serverCapabilities.current, serverId, AGENT_PENDING_RUNTIME_CAPABILITY)
+          runtimeFieldChanged && hasCapability(serverCapabilities.current, serverId, AGENT_PENDING_RUNTIME_CAPABILITY)
             ? pendingRuntimeUpdateBody({
                 agentId: input.agentId,
                 provider: input.provider,
@@ -2619,9 +2674,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         const payload = updateAgentPayload(
           colorRoute && color !== null ? fields : { ...fields, ...(avatarHue === undefined ? {} : { avatarHue }) },
         );
-        let undoRuntime = showAgentRuntime(serverId, input);
+        let undoRuntime = runtimeChange ? () => undefined : showAgentRuntime(serverId, input);
         try {
-          if (Object.keys(payload).length > 1 || (!colorRoute && !runtimeChange)) {
+          if (Object.keys(payload).length > 1 || (!colorRoute && !runtimeChange && providerAccountId === undefined)) {
             const updated = await request(
               "PATCH",
               TEAM_API_ROUTES.agent.one(input.agentId),
@@ -2630,13 +2685,14 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
               serverId,
             );
             putAgent(serverId, updated);
-            if (!runtimeChange) undoRuntime = () => undefined;
+            undoRuntime = () => undefined;
           }
           if (colorRoute && color !== undefined && (color !== null || hostColors.current[serverId]?.[input.agentId]))
             applyHostColors(serverId, await writeHostAgentColor(teamApi(serverId), input.agentId, color));
-          if (runtimeChange)
+          if (runtimeChange) {
+            undoRuntime = showQueuedRuntime(serverId, runtimeChange);
             await request("POST", AGENT_PENDING_RUNTIME_ROUTES.update, ignoreResponse, runtimeChange, serverId);
-          else if (providerAccountId !== undefined)
+          } else if (providerAccountId !== undefined)
             await hostRequests.actions.setAgentProviderAccount(
               { agentId: input.agentId, accountId: providerAccountId },
               serverId,
@@ -2901,6 +2957,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     applyHostColors,
     pushSidebarPins,
     preferenceStore,
+    connectionWaits,
   ]);
 
   const activeServer = useMemo(

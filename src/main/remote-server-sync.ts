@@ -87,6 +87,7 @@ import {
 } from "./remote-agent-decoding";
 import { decodeConversationPageFromHost, decodeConversationReadStates } from "./remote-conversation-decoding";
 import { decodeRemoteBody } from "./remote-server-http";
+import { addRemotePreviewUrls } from "./remote-server-urls";
 
 const logger = createOpenBotLogger("remote-sync");
 
@@ -132,6 +133,10 @@ interface HttpRow {
 
 function decodeAsHttp<Body>(row: HttpRow, decode: (value: unknown) => Body): Body {
   return decodeRemoteBody(row.method, row.path, 200, row.body, SYNC_HOST_PROTOCOL, SYNC_HOST_CAPABILITIES, decode);
+}
+
+function withRemotePreviewUrls<Entity>(spec: SyncCollectionSpec<Entity>, serverId: string): SyncCollectionSpec<Entity> {
+  return { ...spec, decode: (row) => addRemotePreviewUrls(spec.decode(row), serverId) };
 }
 
 function single<Entity>(list: readonly Entity[]): Entity {
@@ -213,7 +218,7 @@ class RemoteSyncedList<Entity> implements RemoteSyncRegistration {
 
   open(serverId: string, client: SyncClient, changed: (name: string) => void): void {
     const spec = this.#spec(serverId);
-    const handle = client.collection(spec);
+    const handle = client.collection(withRemotePreviewUrls(spec, serverId));
     handle.subscribe(() => {
       const status = handle.status();
       if (status === "unavailable") this.#order?.forget(serverId);
@@ -312,7 +317,7 @@ class RemoteSyncedScopes<Entity> implements RemoteSyncRegistration {
   }
 
   #subscribe(serverId: string, server: ScopedServer<Entity>, param: string): SyncCollection<Entity> {
-    const handle = server.client.collection(this.#spec(serverId, param), param);
+    const handle = server.client.collection(withRemotePreviewUrls(this.#spec(serverId, param), serverId), param);
     handle.subscribe(() => {
       if (handle.status() !== "synced") return;
       for (const listener of this.#listeners) listener(serverId, param, handle.values());
@@ -412,7 +417,7 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
         scope.page = null;
         return;
       }
-      const page = this.#build(param, log, snapshot);
+      const page = this.#build(serverId, param, log, snapshot);
       if (page === null) return;
       scope.page = page;
       for (const listener of this.#listeners) listener(serverId, param, page);
@@ -423,9 +428,9 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
     return scope;
   }
 
-  #build(param: string, log: SyncLog<Row>, meta: Meta): Page | null {
+  #build(serverId: string, param: string, log: SyncLog<Row>, meta: Meta): Page | null {
     try {
-      return this.#options.build(param, log, meta);
+      return addRemotePreviewUrls(this.#options.build(param, log, meta), serverId);
     } catch (error) {
       logger.warn("Remote sync could not rebuild a page:", toLogValue(error));
       return null;
@@ -454,6 +459,7 @@ export class RemoteServerSync {
   readonly #options: RemoteServerSyncOptions;
   readonly #servers = new Map<string, ServerSync>();
   readonly #registrations: RemoteSyncRegistration[] = [];
+  readonly #channelRevisions = new Map<string, Map<string, number>>();
 
   readonly channels = this.#list(
     new RemoteSyncedList<ChannelSummary>(CHANNELS_SYNC_COLLECTION.name, CHANNEL_CHATS_CAPABILITY, () =>
@@ -648,8 +654,45 @@ export class RemoteServerSync {
       this.agentPages.retain(serverId, agentIds);
     });
     this.channels.onSynced((serverId, channels) => {
-      this.channelPages.retain(serverId, new Set(channels.map((channel) => channel.id)));
+      const ids = new Set(channels.map((channel) => channel.id));
+      this.channelPages.retain(serverId, ids);
+      const revisions = this.#channelRevisions.get(serverId);
+      if (revisions) {
+        for (const channelId of [...revisions.keys()]) if (!ids.has(channelId)) revisions.delete(channelId);
+        if (revisions.size === 0) this.#channelRevisions.delete(serverId);
+      }
     });
+    this.channelPages.onPage((serverId, channelId, page) => {
+      const revisions = this.#channelRevisions.get(serverId);
+      const required = revisions?.get(channelId);
+      if (required !== undefined && page.channel.revision >= required) {
+        revisions?.delete(channelId);
+        if (revisions?.size === 0) this.#channelRevisions.delete(serverId);
+      }
+    });
+  }
+
+  noteChannelRevision(serverId: string, channelId: string, revision: number): void {
+    if (!this.#servers.has(serverId)) return;
+    let revisions = this.#channelRevisions.get(serverId);
+    if (!revisions) {
+      revisions = new Map();
+      this.#channelRevisions.set(serverId, revisions);
+    }
+    const previous = revisions.get(channelId);
+    if (previous === undefined || revision > previous) revisions.set(channelId, revision);
+  }
+
+  latestChannelPage(serverId: string, channelId: string): ChannelPage | null {
+    const page = this.channelPages.latest(serverId, channelId);
+    if (!page) return null;
+    const revisions = this.#channelRevisions.get(serverId);
+    const required = revisions?.get(channelId);
+    if (required === undefined) return page;
+    if (page.channel.revision < required) return null;
+    revisions?.delete(channelId);
+    if (revisions?.size === 0) this.#channelRevisions.delete(serverId);
+    return page;
   }
 
   latestConversationPage(
@@ -709,6 +752,7 @@ export class RemoteServerSync {
   }
 
   forget(serverId: string): void {
+    this.#channelRevisions.delete(serverId);
     const entry = this.#servers.get(serverId);
     if (!entry) return;
     this.#servers.delete(serverId);
