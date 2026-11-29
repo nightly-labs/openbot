@@ -2,6 +2,7 @@ import type { AvatarColor } from "@openbot/contracts/ipc";
 import type { AccountSession } from "@openbot/contracts/mobile-connect";
 import { isDynamicRecord, isFunction } from "@openbot/contracts/runtime-values";
 import type { Effect } from "effect";
+import type { AccountLive } from "./account-live-object";
 import type { AuthStoreError } from "./d1-auth-repository";
 import type { EmailDeliveryError } from "./email-delivery";
 import type { HostState } from "./host-state-object";
@@ -77,6 +78,8 @@ export interface WorkerBindings {
   REMOTE_AUTH_WEBHOOK_SECRET?: string;
   HOST_STATE?: DurableObjectNamespace<HostState>;
   HOST_STATE_MODE?: string;
+  ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
+  ACCOUNT_LIVE_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
   SIGNAL_ENTRY_DNS_TOKEN?: string;
   SLACK_ROUTE_PRIVATE_JWK?: string;

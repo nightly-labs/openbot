@@ -1,3 +1,4 @@
+import type { AccountLiveTopic } from "@openbot/contracts/account-live";
 import { BILLING_PLAN_IDS, storageTierGb, storageTierOf } from "@openbot/contracts/billing";
 import { CUSTOM_SERVER_PAID_STATUSES } from "@openbot/contracts/custom-server-plans";
 import {
@@ -69,6 +70,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { Context, Effect, Layer, Option, Result, Schema } from "effect";
 import { importJWK, type JWK, type JWTPayload, SignJWT } from "jose";
+import { type AccountLiveStore, accountLiveNamespace, accountLiveStore, primaryBookmark } from "./account-live";
 import {
   type BillingEntitlement,
   getServerEntitlement,
@@ -107,6 +109,7 @@ const AUTH_EVENT_RETRY_MS = 60_000;
 const AUTH_EVENT_SEND_CONCURRENCY = 6;
 const AUTH_EVENT_CLAIM_MS = 2 * 60_000;
 const HOST_STATE_RETRY_TARGETS = JSON.stringify(["host-state:"]);
+const ACCOUNT_LIVE_TARGET = "account-live:";
 const HOST_STATE_RETRY_MS = 10_000;
 const HOST_STATE_RETRY_DELAY = "1 second";
 export const REMOTE_AUTH_EVENT_DELIVERED = Number.MAX_SAFE_INTEGER;
@@ -758,6 +761,8 @@ export type RemoteAuthEventBindings = Pick<
   | "REMOTE_AUTH_WEBHOOK_SECRET"
   | "HOST_STATE"
   | "HOST_STATE_MODE"
+  | "ACCOUNT_LIVE"
+  | "ACCOUNT_LIVE_MODE"
 >;
 
 export interface RemoteSignalPlan {
@@ -1084,6 +1089,7 @@ class RemoteDependencies extends Context.Service<
     webhookUrls: readonly string[];
     webhookSecret: string | null;
     hostState: HostStateStore | null;
+    accountLive: AccountLiveStore | null;
   }
 >()("auth-api/RemoteControlPlane/Dependencies") {}
 
@@ -1117,6 +1123,8 @@ export class RemoteControlPlane {
       | "TELEGRAM_BOT_USERNAME"
       | "HOST_STATE"
       | "HOST_STATE_MODE"
+      | "ACCOUNT_LIVE"
+      | "ACCOUNT_LIVE_MODE"
     >,
     options: {
       fetch?: RemoteFetch;
@@ -1165,6 +1173,7 @@ export class RemoteControlPlane {
         options.hostState === undefined
           ? hostStateStore(bindings.HOST_STATE, bindings.HOST_STATE_MODE)
           : options.hostState,
+      accountLive: accountLiveStore(bindings),
     });
   }
 
@@ -1830,6 +1839,7 @@ export class RemoteControlPlane {
           .run(),
       );
       yield* this.#hostChanged(hostId);
+      yield* this.#activeMembersChanged(hostId);
       return host.logo_key;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1860,6 +1870,7 @@ export class RemoteControlPlane {
           .bind(appearance?.shape ?? null, appearance?.color ?? null, dependencies.now(), hostId)
           .run(),
       );
+      yield* this.#activeMembersChanged(hostId);
       return appearance;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -3232,10 +3243,7 @@ export class RemoteControlPlane {
   readonly planChanged = Effect.fn("RemoteControlPlane.planChanged")(
     function* (this: RemoteControlPlane, hostId: string): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
       yield* this.#hostChanged(hostId);
-      yield* this.#serversChanged(
-        "SELECT user_id FROM remote_memberships WHERE host_id = ? AND status = 'active'",
-        hostId,
-      );
+      yield* this.#activeMembersChanged(hostId);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -4391,6 +4399,16 @@ export class RemoteControlPlane {
     if (!available.license) return yield* licenseUsersFull();
   });
 
+  readonly #activeMembersChanged = Effect.fn("RemoteControlPlane.activeMembersChanged")(function* (
+    this: RemoteControlPlane,
+    hostId: string,
+  ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
+    yield* this.#serversChanged(
+      "SELECT user_id FROM remote_memberships WHERE host_id = ? AND status = 'active'",
+      hostId,
+    );
+  });
+
   readonly #serversChanged = Effect.fn("RemoteControlPlane.serversChanged")(function* (
     this: RemoteControlPlane,
     usersSql: string,
@@ -4842,6 +4860,7 @@ export class RemoteControlPlane {
         database: dependencies.database,
         webhookUrls: dependencies.webhookUrls,
         webhookSecret: dependencies.webhookSecret,
+        accountLive: dependencies.accountLive,
         fetch: dependencies.fetch,
         now: dependencies.now(),
         leasedEventIds,
@@ -4858,7 +4877,8 @@ export const notifyAccountProfileChanged = Effect.fn("RemoteControlPlane.notifyP
   waitUntil: (delivery: Effect.Effect<void, RemoteFailure>) => void,
   fetcher: RemoteFetch = (input, init) => fetch(input, init),
 ) {
-  if (remoteAuthWebhookUrls(bindings).length === 0 || !bindings.REMOTE_AUTH_WEBHOOK_SECRET?.trim()) return;
+  const webhooks = remoteAuthWebhookUrls(bindings).length > 0 && Boolean(bindings.REMOTE_AUTH_WEBHOOK_SECRET?.trim());
+  if (!webhooks && !accountLiveNamespace(bindings)) return;
   const now = Date.now();
   yield* remoteCall(() => authEventStatement(bindings.DB, { type: "account-profile-changed", userId }, now).run());
   waitUntil(deliverPendingRemoteAuthEvents(bindings, now, fetcher));
@@ -5071,10 +5091,25 @@ function remoteAuthWebhookUrls(
 
 const decodeAuthEventTargets = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)));
 
-function pendingAuthEventTargets(stored: string | null, webhookUrls: readonly string[]): readonly string[] {
-  if (stored === null) return webhookUrls;
+function pendingAuthEventTargets(stored: string | null, targets: readonly string[]): readonly string[] {
+  if (stored === null) return targets;
   const pending = Option.getOrUndefined(decodeAuthEventTargets(stored));
-  return pending ? webhookUrls.filter((url) => pending.includes(url)) : webhookUrls;
+  return pending ? targets.filter((target) => pending.includes(target)) : targets;
+}
+
+const decodeAccountLiveEvent = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      type: Schema.Literals(["account-servers-changed", "account-profile-changed"]),
+      userId: Schema.String,
+    }),
+  ),
+);
+
+function accountLiveChange(payload: string): { userId: string; topic: AccountLiveTopic } | null {
+  const event = Option.getOrUndefined(decodeAccountLiveEvent(payload));
+  if (!event) return null;
+  return { userId: event.userId, topic: event.type === "account-servers-changed" ? "servers" : "profile" };
 }
 
 function telegramNotConfigured(): RemoteControlPlaneError {
@@ -5114,6 +5149,7 @@ export function deliverPendingRemoteAuthEvents(
     database: bindings.DB,
     webhookUrls: remoteAuthWebhookUrls(bindings),
     webhookSecret: bindings.REMOTE_AUTH_WEBHOOK_SECRET?.trim() || null,
+    accountLive: accountLiveStore(bindings),
     fetch: fetcher,
     now,
   });
@@ -5186,12 +5222,14 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
   database: D1Database;
   webhookUrls: readonly string[];
   webhookSecret: string | null;
+  accountLive: AccountLiveStore | null;
   fetch: RemoteFetch;
   now: number;
   leasedEventIds?: readonly string[];
 }) {
-  const { webhookUrls, webhookSecret } = input;
-  if (webhookUrls.length === 0 || !webhookSecret) return;
+  const { webhookSecret, accountLive } = input;
+  const webhookUrls = webhookSecret ? input.webhookUrls : [];
+  if (webhookUrls.length === 0 && !accountLive) return;
   const leasedEventIds = input.leasedEventIds ?? [];
   const leased =
     leasedEventIds.length === 0
@@ -5229,7 +5267,23 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
       )).results ?? [])
     : [];
   const events = [...claimed, ...leased].sort((left, right) => left.created_at - right.created_at);
+  const plans = events.map((event) => {
+    const change = accountLive ? accountLiveChange(event.payload) : null;
+    const targets = pendingAuthEventTargets(
+      event.pending_targets,
+      change ? [...webhookUrls, ACCOUNT_LIVE_TARGET] : webhookUrls,
+    );
+    return { event, change: targets.includes(ACCOUNT_LIVE_TARGET) ? change : null, targets };
+  });
+  const liveChanges = plans.flatMap((plan) =>
+    plan.change ? [{ userId: plan.change.userId, topics: [plan.change.topic] }] : [],
+  );
+  const liveDelivered =
+    accountLive && liveChanges.length > 0
+      ? yield* accountLive.changed(liveChanges, yield* primaryBookmark(input.database))
+      : new Set<string>();
   const send = Effect.fn("RemoteControlPlane.sendAuthEvent")(function* (url: string, payload: string) {
+    if (!webhookSecret) return yield* new RemoteOperationError({});
     const timestamp = Math.floor(input.now / 1_000).toString();
     const signature = yield* hmacSha256(webhookSecret, `${timestamp}.${payload}`).pipe(
       Effect.mapError((error) => (error instanceof RemoteControlPlaneError ? error : new RemoteOperationError({}))),
@@ -5251,16 +5305,16 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
     if (!response.ok) return yield* new RemoteOperationError({});
   });
   yield* Effect.forEach(
-    events,
-    (event) =>
+    plans,
+    ({ event, change, targets }) =>
       Effect.gen(function* () {
-        const targets = pendingAuthEventTargets(event.pending_targets, webhookUrls);
         const sent = yield* Effect.forEach(
-          targets,
+          targets.filter((target) => target !== ACCOUNT_LIVE_TARGET),
           (url) => Effect.result(send(url, event.payload)).pipe(Effect.map((delivery) => ({ url, delivery }))),
           { concurrency: "unbounded" },
         );
         const failed = sent.filter((target) => Result.isFailure(target.delivery)).map((target) => target.url);
+        if (change && !liveDelivered.has(change.userId)) failed.push(ACCOUNT_LIVE_TARGET);
         if (failed.length === 0) {
           const delivered = yield* Effect.result(
             remoteCall(() =>

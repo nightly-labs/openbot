@@ -76,12 +76,19 @@
     "CF_ACCESS_ADMIN_AUD": "087700ccf63ad1cec5cdf08e7036f8be2c246d0a76ea48046392a40a5671d18a",
     "APNS_TEAM_ID": "8A47NKRZSJ",
     "APNS_TOPIC": "run.openbot.mobile",
-    "HOST_STATE_MODE": "read"
+    "HOST_STATE_MODE": "read",
+    "ACCOUNT_LIVE_MODE": "off"
   },
   "durable_objects": {
-    "bindings": [{ "name": "HOST_STATE", "class_name": "HostState" }]
+    "bindings": [
+      { "name": "HOST_STATE", "class_name": "HostState" },
+      { "name": "ACCOUNT_LIVE", "class_name": "AccountLive" }
+    ]
   },
-  "migrations": [{ "tag": "host-state-v1", "new_sqlite_classes": ["HostState"] }],
+  "migrations": [
+    { "tag": "host-state-v1", "new_sqlite_classes": ["HostState"] },
+    { "tag": "account-live-v1", "new_sqlite_classes": ["AccountLive"] }
+  ],
   "services": [
     {
       "binding": "EMAIL_RELAY",
@@ -364,12 +371,19 @@
         "GITHUB_APP_CLIENT_ID": "Iv23lik5pzHz70cb0RUL",
         "APNS_TEAM_ID": "8A47NKRZSJ",
         "APNS_TOPIC": "run.openbot.mobile",
-        "HOST_STATE_MODE": "off"
+        "HOST_STATE_MODE": "off",
+        "ACCOUNT_LIVE_MODE": "on"
       },
       "durable_objects": {
-        "bindings": [{ "name": "HOST_STATE", "class_name": "HostState" }]
+        "bindings": [
+          { "name": "HOST_STATE", "class_name": "HostState" },
+          { "name": "ACCOUNT_LIVE", "class_name": "AccountLive" }
+        ]
       },
-      "migrations": [{ "tag": "host-state-v1", "new_sqlite_classes": ["HostState"] }],
+      "migrations": [
+        { "tag": "host-state-v1", "new_sqlite_classes": ["HostState"] },
+        { "tag": "account-live-v1", "new_sqlite_classes": ["AccountLive"] }
+      ],
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {
