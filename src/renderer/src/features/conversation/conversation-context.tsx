@@ -211,7 +211,7 @@ const Conversation = createSimpleContext({
     const conversationReadOperations = new Map<string, Promise<void>>();
     const heldUnreadAgentChats = new Set<string>();
 
-    const runtimeReplyReads = new Map<string, { messageId: string; attempts: number }>();
+    const runtimeReplyReads = new Map<string, { messageId: string; attempts: number; reading: boolean }>();
     let runtimeRepliesToCheck: AgentRuntimeSnapshot["latestMessages"] = [];
     let cancelConversationFrame: (() => void) | undefined;
     let cancelRuntimeReplyFrame: (() => void) | undefined;
@@ -446,28 +446,38 @@ const Conversation = createSimpleContext({
         if (conversation.messages.some((message) => message.id === reply.id)) continue;
         const tried = runtimeReplyReads.get(reply.agentId);
         const attempts = tried?.messageId === reply.id ? tried.attempts : 0;
-        if (attempts >= RUNTIME_REPLY_READ_ATTEMPTS) continue;
-        runtimeReplyReads.set(reply.agentId, { messageId: reply.id, attempts: attempts + 1 });
-        readRuntimeReply(reply.agentId, reply.id);
+        if ((tried?.messageId === reply.id && tried.reading) || attempts >= RUNTIME_REPLY_READ_ATTEMPTS) continue;
+        readRuntimeReply(reply.agentId, reply.id, attempts);
       }
     }
 
-    function readRuntimeReply(agentId: string, messageId: string): void {
+    function readRuntimeReply(agentId: string, messageId: string, attempts: number): void {
       const server = activeServer();
       if (server?.kind === "remote" && server.state !== "online") return;
       const serverId = activeServerId();
       const request = conversationPageRequests.get(agentId) ?? 0;
+      runtimeReplyReads.set(agentId, { messageId, attempts, reading: true });
+      const finish = (failed: boolean) => {
+        if (runtimeReplyReads.get(agentId)?.messageId !== messageId) return;
+        runtimeReplyReads.set(agentId, { messageId, attempts: failed ? attempts + 1 : attempts, reading: false });
+      };
       void conversationPort()
         .agent.readConversationPage(
           { agentId, anchor: { type: "latest" }, limit: latestPageSize(agentId, server?.kind === "remote") },
           serverId,
         )
         .then((page) => {
-          if (!scopeIsCurrent() || conversationPageRequests.get(agentId) !== request) return;
-          if (!page.messages.some((message) => message.id === messageId)) return;
-          applyConversationPage(page, "latest", "latest");
+          if (!scopeIsCurrent() || conversationPageRequests.get(agentId) !== request) {
+            finish(false);
+            return;
+          }
+          const applied =
+            page.messages.some((message) => message.id === messageId) &&
+            applyConversationPage(page, "latest", "latest");
+          if (applied && agentId !== activeAgentId()) pruneInactiveAgentHistory(agentId);
+          finish(!applied);
         })
-        .catch(() => undefined);
+        .catch(() => finish(true));
     }
 
     function applyConversationReads(reads: Record<string, ConversationReadState>): void {
