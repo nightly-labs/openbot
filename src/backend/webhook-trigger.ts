@@ -8,6 +8,41 @@ export const WEBHOOK_EVENT_TYPE_MAX_LENGTH = 256;
 export const WEBHOOK_FILTERS_LIMIT = 128;
 export const EXTERNAL_EVENT_START = "--- external event input ---";
 export const EXTERNAL_EVENT_END = "--- end of external event input ---";
+const THREAD_KEY_MAX_LENGTH = 160;
+const THREAD_TITLE_MAX_LENGTH = 120;
+
+export interface WebhookThreadRouting {
+  threadKey: string;
+  threadTitle?: string;
+}
+
+export function extractWebhookThreadRouting(instruction: string): WebhookThreadRouting | null {
+  const start = instruction.indexOf(EXTERNAL_EVENT_START);
+  if (start === -1) return null;
+  const end = instruction.indexOf(EXTERNAL_EVENT_END, start + EXTERNAL_EVENT_START.length);
+  if (end === -1) return null;
+  const block = instruction.slice(start + EXTERNAL_EVENT_START.length, end).trim();
+  const newline = block.indexOf("\n");
+  if (newline === -1) return null;
+  const rawJson = block.slice(newline + 1).trim();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return null;
+  }
+  if (!isDynamicRecord(parsed) || !isDynamicRecord(parsed.data)) return null;
+  const rawKey = parsed.data.threadKey;
+  if (typeof rawKey !== "string") return null;
+  const threadKey = rawKey.trim();
+  if (threadKey.length === 0 || threadKey.length > THREAD_KEY_MAX_LENGTH) return null;
+  const rawTitle = parsed.data.threadTitle;
+  const threadTitle =
+    typeof rawTitle === "string" && rawTitle.trim().length > 0
+      ? rawTitle.trim().slice(0, THREAD_TITLE_MAX_LENGTH)
+      : undefined;
+  return threadTitle ? { threadKey, threadTitle } : { threadKey };
+}
 
 export function validateWebhookTrigger(eventType: string | null, filters: readonly EventFilter[]): void {
   if (

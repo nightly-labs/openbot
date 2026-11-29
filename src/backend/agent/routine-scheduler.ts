@@ -46,6 +46,7 @@ import type {
   RoutineRecordInput,
 } from "../routine-store";
 import type { RoutineDueSource, RoutineTimer } from "../routine-timer";
+import { extractWebhookThreadRouting } from "../webhook-trigger";
 import { WorkflowRunStore } from "../workflows/workflow-run-store";
 import {
   type ConversationRuntime,
@@ -1092,7 +1093,17 @@ export class RoutineScheduler implements RoutineDueSource {
         const waitTaskId = waitId ? this.#waits.sideThreadOfWait(agent.id, waitId) : null;
         const waitThread = waitTaskId ? this.#hooks.waitThread(agent.id, waitTaskId) : null;
         if (waitThread) return waitThread;
-        return record?.runIn === "thread" ? this.#hooks.routineThread(agent.id, run.routineId, run.routineName) : null;
+        if (record?.runIn !== "thread") return null;
+        const routing = run.source === "webhook" ? extractWebhookThreadRouting(run.instruction) : null;
+        if (routing) {
+          const scopedThread = this.#hooks.routineThread(
+            agent.id,
+            `${run.routineId}:${routing.threadKey}`,
+            routing.threadTitle ?? run.routineName,
+          );
+          if (scopedThread) return scopedThread;
+        }
+        return this.#hooks.routineThread(agent.id, run.routineId, run.routineName);
       });
       const receipt = yield* this.#mailbox
         .enqueue({
