@@ -515,6 +515,7 @@ export class SignalHandoff {
       return report;
     }
     await this.#sendRefusals("/handoff/refusals");
+    report.queueHandedOver = await this.#handOverQueue();
     const windowMilliseconds = this.#dependencies.drainSeconds * 1_000;
     const groups = signal.drainGroups();
     const ingressWave = ingressPerWave(groups.ingress.length, this.#dependencies.drainIngressPerSecond);
@@ -543,7 +544,7 @@ export class SignalHandoff {
     const waves = await this.#closeInWaves(groups, perWave);
     await this.#waitForSockets(Date.now() + INGRESS_GONE_WAIT_MILLISECONDS, (counts) => counts.ingress === 0);
     report.discordHandedOver = await this.#handOverDiscord();
-    report.queueHandedOver = await this.#handOverQueue();
+    report.queueHandedOver += await this.#handOverQueue();
     return waves;
   }
 

@@ -47,11 +47,12 @@ A home moves from single to slots with one cold restart, with developer approval
 7. `docker compose stop -t 1080` sends SIGTERM to the old slot. The old process:
    1. stops listening, so all new sockets go to the new process;
    2. closes the hello of each new socket with 1012;
-   3. writes the snapshot and sends its refusals;
+   3. writes the snapshot, sends its refusals and hands over the ingress queue (in memory, never on
+      disk), because a starting host connects to the new process;
    4. starts two wave series at the same time:
       - the ingress series closes `REMOTE_DRAIN_INGRESS_PER_SECOND` (10) ingress sockets each
         second, waits up to 5 s for them to go, then hands over the Discord gateway session and the
-        ingress queue (in memory, never on disk). Each ingress socket that opens again asks the
+        entries that the Discord gateway queued during the drain. Each ingress socket that opens again asks the
         account service for new route tickets, which read D1 on the primary. On 2026-11-29, 5.8k
         ingress sockets in 45 s raised the D1 primary from 4.7k to 13.5k queries a minute. At 10 a
         second, the rise is less than 3k. When the ingress sockets need more than 900 s at this
