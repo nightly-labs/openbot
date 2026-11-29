@@ -2177,6 +2177,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               args: server.args,
               env: { ...environment(), ...Object.fromEntries(server.env.map(({ name, value }) => [name, value])) },
               cwd: server.cwd ? resolve(cwd, server.cwd) : cwd,
+              launchProcess: this.options.launchProcess,
               onStartAbandoned: () =>
                 this.#reportFailedMcpServer(
                   cwd,
