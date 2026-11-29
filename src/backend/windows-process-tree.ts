@@ -1,8 +1,10 @@
-import { type ExecFileException, execFile } from "node:child_process";
+import { execFile } from "node:child_process";
 import { win32 } from "node:path";
+import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Fiber, Schema } from "effect";
-import type { RunningProcess } from "./process-launch";
+import type { ProcessLaunch, RunningProcess } from "./process-launch";
+import { launchedProcessOutput } from "./process-launch-output";
 import { isProcessGroupLeader } from "./provider-process-group";
 
 class ProcessTreeFailed extends Schema.TaggedError<ProcessTreeFailed>()("ProcessTreeFailed", {
@@ -15,19 +17,47 @@ const TASKKILL_PROCESS_NOT_FOUND_EXIT_CODE = 128;
 
 const stoppingTrees = new WeakMap<RunningProcess, Deferred.Deferred<void, ProcessTreeFailed>>();
 
-const taskkillTree = (pid: number) =>
-  Effect.tryPromise({
+interface TaskkillFailure {
+  readonly code: number | string | null;
+}
+
+let processTreeLaunch: ProcessLaunch | null = null;
+
+export function setWindowsProcessTreeLauncher(launch: ProcessLaunch | null): void {
+  processTreeLaunch = launch;
+}
+
+function taskkillFailure(cause: unknown): TaskkillFailure {
+  const code = isDynamicRecord(cause) ? cause.code : null;
+  return { code: isNumber(code) || isString(code) ? code : null };
+}
+
+function taskkillCommand(pid: number) {
+  return {
+    command: win32.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"),
+    args: ["/pid", String(pid), "/T", "/F"],
+  };
+}
+
+const launchedTaskkillTree = (launch: ProcessLaunch, pid: number): Effect.Effect<TaskkillFailure | null> =>
+  launchedProcessOutput(launch, { ...taskkillCommand(pid), env: process.env }).pipe(
+    Effect.as(null),
+    Effect.catch((failure) => Effect.succeed(taskkillFailure(failure.cause))),
+  );
+
+const execFileTaskkillTree = (pid: number) => {
+  const { command, args } = taskkillCommand(pid);
+  return Effect.tryPromise({
     try: () =>
-      new Promise<ExecFileException | null>((resolve) =>
-        execFile(
-          win32.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"),
-          ["/pid", String(pid), "/T", "/F"],
-          { windowsHide: true },
-          (error) => resolve(error),
-        ),
+      new Promise<TaskkillFailure | null>((resolve) =>
+        execFile(command, args, { windowsHide: true }, (error) => resolve(error ? taskkillFailure(error) : null)),
       ),
     catch: (cause) => new ProcessTreeFailed({ cause }),
   });
+};
+
+const taskkillTree = (pid: number): Effect.Effect<TaskkillFailure | null, ProcessTreeFailed> =>
+  processTreeLaunch ? launchedTaskkillTree(processTreeLaunch, pid) : execFileTaskkillTree(pid);
 
 export const stopWindowsProcessTree = Effect.fn("WindowsProcessTree.stop")(function* (child: RunningProcess) {
   const pid = child.pid;
@@ -67,7 +97,7 @@ const stopTree = Effect.fn("WindowsProcessTree.stopTree")(function* (child: Runn
   ) {
     const again = yield* taskkillTree(pid);
     if (again && child.exitCode === null && child.signalCode === null)
-      logger.warn("taskkill did not stop a process tree.", { pid, code: again.code ?? null });
+      logger.warn("taskkill did not stop a process tree.", { pid, code: again.code });
   }
   yield* Effect.try({
     try: () => {
