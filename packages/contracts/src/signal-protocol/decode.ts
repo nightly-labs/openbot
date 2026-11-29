@@ -51,7 +51,12 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         ...(value.reconnectGraceMs === undefined ? {} : { reconnectGraceMs: duration(value.reconnectGraceMs) }),
       };
     case "host-waiting":
-      return { type: kind, version, resumeToken: identifier(value.resumeToken) };
+      return {
+        type: kind,
+        version,
+        resumeToken: identifier(value.resumeToken),
+        ...(value.capabilities === undefined ? {} : { capabilities: capabilities(value.capabilities) }),
+      };
     case "go-away":
       return { type: kind, version, withinMs: goAwayWindow(value.withinMs) };
     case "sessions-ended":

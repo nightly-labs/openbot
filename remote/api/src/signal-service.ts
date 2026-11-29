@@ -12,6 +12,7 @@ import {
   INGRESS_ROUTES_CAPABILITY,
   SIGNAL_GO_AWAY_CAPABILITY,
   SIGNAL_GO_AWAY_WITHIN_MS_LIMIT,
+  SIGNAL_HOME_WATCH_CAPABILITY,
   SIGNAL_RESUME_FROM_CAPABILITY,
 } from "@openbot/contracts/signal-protocol/messages";
 import type { SlackRouteTeam } from "@openbot/contracts/signal-protocol/slack-route";
@@ -146,6 +147,7 @@ interface AuthenticatedPeer {
   githubRepositories: string[];
   watchRelay: boolean;
   goAway: boolean;
+  waitsForHost: boolean;
   turnCredentials: { iceServers: IceServer[]; issuedAt: number } | null;
 }
 
@@ -162,6 +164,17 @@ interface SignalDrain {
 }
 
 const CLIENT_GO_AWAY_WINDOW_MS = 5_000;
+const HOME_WATCH_GO_AWAY_WINDOW_MS = 30_000;
+const HOME_WATCH_FORGET_MILLISECONDS = 5 * 60_000;
+
+interface HostWait {
+  since: number;
+  seenAt: number;
+}
+
+function hostWaitKey(claims: RemoteTicketClaims): string {
+  return `${claims.hostId}\n${claims.sessionId}`;
+}
 
 function clientGoAwayWindow(drain: SignalDrain): number {
   return Math.min(drain.withinMs, CLIENT_GO_AWAY_WINDOW_MS);
@@ -240,6 +253,7 @@ export interface SignalServiceOptions {
   hostWaker?: HostWaker | null;
   fork?: (work: Effect.Effect<unknown>) => void;
   isEntry?: () => boolean;
+  homeWatch?: boolean;
 }
 
 class NotEntryError extends Schema.TaggedError<NotEntryError>()("NotEntryError", {}) {}
@@ -428,6 +442,8 @@ export class SignalService {
   readonly #hosts = new Map<string, Set<string>>();
   readonly #hostSocketSince = new Map<string, number>();
   readonly #hostsHomedElsewhere = new Map<string, number>();
+  readonly #hostWaits = new Map<string, HostWait>();
+  readonly #homeWatch: boolean;
   readonly #slackTeams = new Map<string, string>();
   readonly #slackRouteFloor = new Map<string, number>();
   readonly #telegramChats = new Map<string, string>();
@@ -530,6 +546,7 @@ export class SignalService {
     this.#isEntry = options.isEntry ?? (() => true);
     this.#queue = new IngressQueue(options.routeWaker ?? null, { fork: this.#fork });
     this.#hostWaker = options.hostWaker ?? null;
+    this.#homeWatch = options.homeWatch === true;
   }
 
   get telegram(): SignalTelegram | null {
@@ -705,6 +722,41 @@ export class SignalService {
       moved += 1;
     }
     return moved;
+  }
+
+  waitingClientHosts(signalId: string, waitingBefore: number): string[] {
+    const forgetBefore = Date.now() - HOME_WATCH_FORGET_MILLISECONDS;
+    for (const [key, wait] of this.#hostWaits) if (wait.seenAt < forgetBefore) this.#hostWaits.delete(key);
+    const hostIds = new Set<string>();
+    for (const peer of this.#peers.values())
+      if (this.#waitsHereForHost(peer, signalId, waitingBefore)) hostIds.add(peer.claims.hostId);
+    return [...hostIds];
+  }
+
+  sendWaitingClientsHome(signalId: string, hostIds: readonly string[], waitingBefore: number): number {
+    const homedElsewhere = new Set(hostIds);
+    let sent = 0;
+    for (const peer of this.#peers.values()) {
+      if (!homedElsewhere.has(peer.claims.hostId) || !this.#waitsHereForHost(peer, signalId, waitingBefore)) continue;
+      this.#send(peer.socket, { type: "go-away", version: 1, withinMs: HOME_WATCH_GO_AWAY_WINDOW_MS });
+      sent += 1;
+    }
+    return sent;
+  }
+
+  #waitsHereForHost(peer: AuthenticatedPeer, signalId: string, waitingBefore: number): boolean {
+    if (peer.peer !== "client" || !peer.goAway || !peer.waitsForHost || peer.connectionId !== null) return false;
+    if (peer.claims.signal !== undefined && peer.claims.signal !== signalId) return false;
+    const wait = this.#hostWaits.get(hostWaitKey(peer.claims));
+    return wait !== undefined && wait.since <= waitingBefore && this.#currentHost(peer.claims.hostId) === null;
+  }
+
+  #rememberHostWait(peer: AuthenticatedPeer): void {
+    const key = hostWaitKey(peer.claims);
+    const now = Date.now();
+    const wait = this.#hostWaits.get(key);
+    if (wait) wait.seenAt = now;
+    else this.#hostWaits.set(key, { since: now, seenAt: now });
   }
 
   #homedElsewhere(hostId: string): boolean {
@@ -1957,6 +2009,7 @@ export class SignalService {
           ),
           watchRelay: message.peer === "ingress" && message.watchRelay === true,
           goAway: message.peer !== "ingress" && message.goAway === true,
+          waitsForHost: message.peer === "client" && message.waitForHost === true,
           turnCredentials: null,
         };
         this.#peers.set(socket.id, peer);
@@ -2068,7 +2121,13 @@ export class SignalService {
         if (!host && message.waitForHost === true) {
           if (replaced && peer.resumed) peer.releasedConnectionId = replaced.releasedConnectionId;
           if (replaced && this.#peers.has(replaced.socket.id)) this.#replaceClientPeer(replaced);
-          this.#send(socket, { type: "host-waiting", version: 1, resumeToken });
+          if (peer.goAway && this.#homeWatch) this.#rememberHostWait(peer);
+          this.#send(socket, {
+            type: "host-waiting",
+            version: 1,
+            resumeToken,
+            ...(peer.goAway && this.#homeWatch ? { capabilities: [SIGNAL_HOME_WATCH_CAPABILITY] } : {}),
+          });
           if (peer.goAway && this.#drain?.hostIds.has(claims.hostId))
             this.#send(socket, { type: "go-away", version: 1, withinMs: clientGoAwayWindow(this.#drain) });
           return;
@@ -2095,6 +2154,7 @@ export class SignalService {
         if (replaced && this.#peers.has(replaced.socket.id)) this.#replaceClientPeer(replaced);
         const connectionId = randomIdentifier();
         peer.connectionId = connectionId;
+        this.#hostWaits.delete(hostWaitKey(claims));
         this.#connections.set(connectionId, {
           id: connectionId,
           hostId: claims.hostId,
@@ -2277,6 +2337,7 @@ export class SignalService {
         if (this.#peers.get(client.socket.id) !== client || client.connectionId !== null) continue;
         const connectionId = randomIdentifier();
         client.connectionId = connectionId;
+        this.#hostWaits.delete(hostWaitKey(client.claims));
         this.#connections.set(connectionId, {
           id: connectionId,
           hostId: host.claims.hostId,

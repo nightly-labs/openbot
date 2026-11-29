@@ -407,7 +407,8 @@ export class RemoteTeamDirectoryClient {
 
   incomingOwnerTransfers(): Effect.Effect<OwnerTransfer[], DirectoryFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<OwnerTransfer[], DirectoryFailure> {
-      const listed = this.#listedTransfers.fresh();
+      if (!this.#listedTransfers.hostsListed()) return [];
+      const listed = this.#listedTransfers.live();
       if (listed) return listed;
       const value = yield* this.#request("/v2/remote/owner-transfers/");
       return yield* directoryDecode(() => decodeIncomingOwnerTransfers(value));

@@ -249,7 +249,9 @@ What moves when a machine stops:
 - Its hosts: after 20 seconds without Signal, the host asks the Worker for a new ticket and names its
   home as failed. The Worker gives it the other machine.
 - Their clients: after 2 failed sockets, or 10 seconds of `host-waiting`, a client gets a new ticket,
-  which names the host's new home. The other machine does not know the socket, so the client sends
+  which names the host's new home. When `host-waiting` has the `home-watch` capability, the client
+  does not use the 10-second timer: it waits for `go-away` from its home, which the host-home check
+  sends when the host is homed elsewhere, and it gets a safety ticket each 60 to 78 minutes. The other machine does not know the socket, so the client sends
   the new ticket as `token` and its last resume token as `resumeFrom`. The new home checks the
   `resumeFrom` signature with `REMOTE_SESSION_SECRET` and its session, host, user, membership, auth
   epoch and client key against the new ticket. When they agree, the host gets `peer-ready` with
