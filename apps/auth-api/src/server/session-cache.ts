@@ -11,7 +11,7 @@ export const SESSION_CHANGES_RETENTION_MS = 60 * 60_000;
 const CACHE_NAME = "auth-sessions";
 const CACHE_ORIGIN = "https://openbot.run";
 const ENTRY_PATH = "/__openbot/auth-session/v1/";
-const CHANGES_PATH = "/__openbot/auth-session-changes/v1";
+const CHANGES_PATH = "/__openbot/auth-session-changes/v2";
 const MEMO_LIMIT = 5_000;
 const CHANGES_LIMIT = 10_000;
 
@@ -30,16 +30,28 @@ interface CacheEntry extends CachedSession {
   changeMark: number;
 }
 
+interface SubjectChange {
+  id: number;
+  changedAt: number;
+}
+
 interface ChangeList {
   loadedAt: number;
   mark: number;
-  changes: Map<string, number>;
+  changes: Map<string, SubjectChange>;
 }
 
 interface StoredChangeList {
   loadedAt: number;
   mark: number;
-  changes: [string, number][];
+  changes: [string, number, number][];
+}
+
+interface ChangeRow {
+  id: number;
+  kind: string;
+  subject_id: string;
+  changed_at: number;
 }
 
 export interface SessionLookup {
@@ -87,36 +99,84 @@ function storedList(value: StoredChangeList | null): ChangeList | null {
   if (!value || !Number.isFinite(value.loadedAt) || !Number.isFinite(value.mark) || !Array.isArray(value.changes)) {
     return null;
   }
-  return { loadedAt: value.loadedAt, mark: value.mark, changes: new Map(value.changes) };
+  const changes = new Map<string, SubjectChange>();
+  for (const [subject, id, changedAt] of value.changes) changes.set(subject, { id, changedAt });
+  return { loadedAt: value.loadedAt, mark: value.mark, changes };
 }
 
-const queryChanges = Effect.fn("SessionCache.queryChanges")(function* (database: D1Database, now: number) {
-  const result = yield* Effect.tryPromise(() =>
-    primaryD1(database)
-      .prepare(
-        `SELECT id, kind, subject_id FROM auth_session_changes
-         WHERE changed_at > ? ORDER BY id LIMIT ?`,
-      )
-      .bind(now - SESSION_CHANGES_WINDOW_MS, CHANGES_LIMIT + 1)
-      .all<{ id: number; kind: string; subject_id: string }>(),
-  ).pipe(Effect.orElseSucceed(() => null));
+function stored(list: ChangeList): StoredChangeList {
+  return {
+    loadedAt: list.loadedAt,
+    mark: list.mark,
+    changes: [...list.changes].map(([subject, change]) => [subject, change.id, change.changedAt]),
+  };
+}
+
+function canExtend(base: ChangeList | null, now: number): base is ChangeList {
+  return base !== null && now - base.loadedAt < SESSION_CHANGES_WINDOW_MS;
+}
+
+function newerList(first: ChangeList | null, second: ChangeList | null): ChangeList | null {
+  if (!first) return second;
+  if (!second) return first;
+  return second.loadedAt > first.loadedAt ? second : first;
+}
+
+function mergedList(base: ChangeList | null, rows: readonly ChangeRow[], mark: number, now: number): ChangeList | null {
+  const changes = new Map<string, SubjectChange>();
+  const windowStart = now - SESSION_CHANGES_WINDOW_MS;
+  for (const [subject, change] of base?.changes ?? []) {
+    if (change.changedAt > windowStart) changes.set(subject, change);
+  }
+  for (const row of rows) changes.set(`${row.kind}:${row.subject_id}`, { id: row.id, changedAt: row.changed_at });
+  if (changes.size > CHANGES_LIMIT) return null;
+  return { loadedAt: now, mark, changes };
+}
+
+const queryChangeRows = Effect.fn("SessionCache.queryChangeRows")(function* (
+  database: D1Database,
+  base: ChangeList | null,
+  now: number,
+) {
+  const statement = base
+    ? primaryD1(database)
+        .prepare(
+          `SELECT id, kind, subject_id, changed_at FROM auth_session_changes
+           WHERE id > ? ORDER BY id LIMIT ?`,
+        )
+        .bind(base.mark, CHANGES_LIMIT + 1)
+    : primaryD1(database)
+        .prepare(
+          `SELECT id, kind, subject_id, changed_at FROM auth_session_changes
+           WHERE changed_at > ? ORDER BY id LIMIT ?`,
+        )
+        .bind(now - SESSION_CHANGES_WINDOW_MS, CHANGES_LIMIT + 1);
+  const result = yield* Effect.tryPromise(() => statement.all<ChangeRow>()).pipe(Effect.orElseSucceed(() => null));
   if (!result || result.results.length > CHANGES_LIMIT) return null;
-  const changes = new Map<string, number>();
-  let mark = 0;
-  for (const row of result.results) {
-    changes.set(`${row.kind}:${row.subject_id}`, row.id);
-    mark = Math.max(mark, row.id);
-  }
-  if (mark === 0) {
-    const last = yield* Effect.tryPromise(() =>
-      primaryD1(database)
-        .prepare("SELECT COALESCE(MAX(id), 0) AS mark FROM auth_session_changes")
-        .first<{ mark: number }>(),
-    ).pipe(Effect.orElseSucceed(() => null));
-    if (!last) return null;
-    mark = last.mark;
-  }
-  return { loadedAt: now, mark, changes } satisfies ChangeList;
+  return result.results;
+});
+
+const lastChangeId = Effect.fn("SessionCache.lastChangeId")(function* (database: D1Database) {
+  const last = yield* Effect.tryPromise(() =>
+    primaryD1(database)
+      .prepare("SELECT COALESCE(MAX(id), 0) AS mark FROM auth_session_changes")
+      .first<{ mark: number }>(),
+  ).pipe(Effect.orElseSucceed(() => null));
+  return last?.mark ?? null;
+});
+
+const queryChanges = Effect.fn("SessionCache.queryChanges")(function* (
+  database: D1Database,
+  known: ChangeList | null,
+  now: number,
+) {
+  const base = canExtend(known, now) ? known : null;
+  const rows = yield* queryChangeRows(database, base, now);
+  if (!rows) return null;
+  const highest = rows.reduce((mark, row) => Math.max(mark, row.id), base?.mark ?? 0);
+  const mark = base || highest > 0 ? highest : yield* lastChangeId(database);
+  if (mark === null) return null;
+  return mergedList(base, rows, mark, now);
 });
 
 function subjects(sessionId: string, userId: string): SessionCacheSubject[] {
@@ -125,7 +185,7 @@ function subjects(sessionId: string, userId: string): SessionCacheSubject[] {
 
 function changedSince(list: ChangeList, sessionId: string, userId: string, mark: number, readAt: number): boolean {
   return subjects(sessionId, userId).some(
-    (subject) => (list.changes.get(subject) ?? 0) > mark || (localChanges.get(subject) ?? -1) >= readAt,
+    (subject) => (list.changes.get(subject)?.id ?? 0) > mark || (localChanges.get(subject) ?? -1) >= readAt,
   );
 }
 
@@ -163,24 +223,24 @@ export class SessionCache {
   readonly #changes = Effect.fn("SessionCache.changes")(function* (this: SessionCache, now: number) {
     if (changeListFresh(changeList, now)) return changeList;
     const cache = yield* openCache();
+    let shared: ChangeList | null = null;
     if (cache) {
       const response = yield* Effect.tryPromise(() => cache.match(changesRequest())).pipe(
         Effect.orElseSucceed(() => undefined),
       );
-      const shared = storedList(yield* readJson<StoredChangeList>(response));
+      shared = storedList(yield* readJson<StoredChangeList>(response));
       if (changeListFresh(shared, now)) {
         changeList = shared;
         return shared;
       }
     }
-    const loaded = yield* queryChanges(this.#database, now);
+    const loaded = yield* queryChanges(this.#database, newerList(changeList, shared), now);
     if (!loaded) return null;
     changeList = loaded;
     if (cache) {
-      const stored: StoredChangeList = { loadedAt: loaded.loadedAt, mark: loaded.mark, changes: [...loaded.changes] };
-      yield* Effect.tryPromise(() => cache.put(changesRequest(), cacheResponse(stored, SESSION_CHANGES_POLL_MS))).pipe(
-        Effect.ignore,
-      );
+      yield* Effect.tryPromise(() =>
+        cache.put(changesRequest(), cacheResponse(stored(loaded), SESSION_CHANGES_WINDOW_MS)),
+      ).pipe(Effect.ignore);
     }
     return loaded;
   }).bind(this);
