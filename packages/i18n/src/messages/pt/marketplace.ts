@@ -477,7 +477,8 @@ export const messages = {
   "marketplace.plugin.composio.prompt.inbox": "Resuma meus e-mails não lidos e rascunhe respostas para os urgentes.",
   "marketplace.plugin.composio.prompt.handoff": "Publique um resumo deste pull request no canal da nossa equipe.",
   "marketplace.plugin.composio.prompt.apps": "Quais apps e ações você pode usar pelo Composio?",
-  "marketplace.plugin.composio.hint.apiKey": "Ela fica na sua conta Composio, em Settings > Sessions & API Key.",
+  "marketplace.plugin.composio.hint.apiKey":
+    "Use a chave do Composio Connect que começa com ck_. Ela fica na sua conta Composio, em Settings > Sessions & API Key. Uma chave de projeto que começa com ak_ não funciona aqui, porque precisa de um endereço de sessão próprio.",
   "marketplace.plugin.neon.tagline": "Projetos, branches e migrações de Postgres",
   "marketplace.plugin.neon.description":
     "O Neon permite que agentes listem projetos e branches, executem SQL, leiam esquemas de tabelas, testem mudanças de esquema em uma branch temporária, encontrem consultas lentas e pesquisem a documentação do Neon. Cada usuário entra com a própria conta Neon pelo navegador e pode escolher acesso somente leitura ao autorizar. Com acesso total, os agentes podem executar SQL que altera ou exclui dados, e criar, redefinir ou excluir branches, bancos de dados e projetos. O Neon recomenda seu servidor MCP para desenvolvimento e testes, não para bancos de dados de produção.",
