@@ -1212,6 +1212,11 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   ): Effect.Effect<Uint8Array, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* () {
       const value = yield* this.#fetchSmallFileEffect(url).pipe(
+        Effect.interruptible,
+        Effect.timeoutOrElse({
+          duration: SMALL_FILE_ATTEMPT_MS,
+          orElse: () => Effect.fail(new ProviderRuntimeFailure({ cause: smallFileTimeout() })),
+        }),
         Effect.retry({
           times: SMALL_FILE_RETRIES,
           schedule: Schedule.exponential("1 second"),
@@ -1235,7 +1240,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       const response = yield* runtimeIO((signal) =>
         this.#fetch(url, {
           headers: { "User-Agent": "OpenBot-runtime-installer" },
-          signal: AbortSignal.any([signal, controller.signal, AbortSignal.timeout(SMALL_FILE_ATTEMPT_MS)]),
+          signal: AbortSignal.any([signal, controller.signal]),
         }),
       ).pipe(
         Effect.mapError((failure) =>
@@ -2000,6 +2005,10 @@ function isTransientRequestError(error: unknown): boolean {
     error instanceof Error &&
     (error.name === "TimeoutError" || (error.name === "TypeError" && error.cause instanceof Error))
   );
+}
+
+function smallFileTimeout(): DOMException {
+  return new DOMException("The operation was aborted due to timeout", "TimeoutError");
 }
 
 function unreachableFailure(failure: ProviderRuntimeFailure): ProviderRuntimeFailure {
