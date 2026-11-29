@@ -9,12 +9,11 @@ export const ACCOUNT_LIVE_SOCKETS_PER_USER = 32;
 export const ACCOUNT_LIVE_REPLACED_CLOSE_CODE = 4000;
 export const ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE = 4001;
 
-export const ACCOUNT_LIVE_ACCOUNT_HEADER = "x-openbot-live-account";
-export const ACCOUNT_LIVE_TICKET_ID_MAX_LENGTH = 64;
-export const ACCOUNT_LIVE_TICKET_FIELD_MAX_LENGTH = 8_192;
+const ACCOUNT_LIVE_TICKET_ID_MAX_LENGTH = 64;
+const ACCOUNT_LIVE_TICKET_FIELD_MAX_LENGTH = 8_192;
 
 export const ACCOUNT_LIVE_TOPICS = ["servers", "profile", "credits"] as const;
-export const ACCOUNT_LIVE_FEATURES = ["tickets"] as const;
+const ACCOUNT_LIVE_FEATURES = ["tickets"] as const;
 
 export type AccountLiveTopic = (typeof ACCOUNT_LIVE_TOPICS)[number];
 export type AccountLiveFeature = (typeof ACCOUNT_LIVE_FEATURES)[number];

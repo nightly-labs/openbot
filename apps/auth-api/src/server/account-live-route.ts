@@ -1,7 +1,7 @@
-import { ACCOUNT_LIVE_ACCOUNT_HEADER, ACCOUNT_LIVE_BROWSER_PATH } from "@openbot/contracts/account-live";
+import { ACCOUNT_LIVE_BROWSER_PATH } from "@openbot/contracts/account-live";
 import { Effect } from "effect";
 import { isAccessToken } from "./access-tokens";
-import { type AccountLiveBindings, accountLiveNamespace } from "./account-live";
+import { ACCOUNT_LIVE_ACCOUNT_HEADER, type AccountLiveBindings, accountLiveNamespace } from "./account-live";
 import type { AccountLive, AccountLiveAccount } from "./account-live-object";
 import { browserSessionToken } from "./browser-api";
 import { sha256 } from "./crypto";

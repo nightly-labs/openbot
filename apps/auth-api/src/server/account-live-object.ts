@@ -1,6 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
 import {
-  ACCOUNT_LIVE_ACCOUNT_HEADER,
   ACCOUNT_LIVE_PING,
   ACCOUNT_LIVE_PONG,
   ACCOUNT_LIVE_REPLACED_CLOSE_CODE,
@@ -14,7 +13,7 @@ import {
   encodeAccountLiveTicketReply,
 } from "@openbot/contracts/account-live";
 import { Effect, Option, Schema } from "effect";
-import { accountLiveTicketsOn } from "./account-live";
+import { ACCOUNT_LIVE_ACCOUNT_HEADER, accountLiveTicketsOn } from "./account-live";
 import { runApiEffect } from "./effect-runtime";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
 import { requireWorkerBindings, type WorkerBindings } from "./types";
