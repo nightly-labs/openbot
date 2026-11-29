@@ -229,6 +229,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
   let connection: HostConnection | null = null;
   let capabilities: readonly string[] = [];
   let attempt = 0;
+  let openedAs: "chosen" | "fallback" = "chosen";
   let browserLink: ClientBrowserLink | null = null;
   const [presence, setPresence] = createSignal<ClientBrowserPresence>({ sharing: false, tabs: [] });
   const [canShare, setCanShare] = createSignal(false);
@@ -241,6 +242,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
     choice: "chosen" | "fallback" = "chosen",
   ): Promise<"open" | "off" | "failed" | "stale"> {
     const current = ++attempt;
+    openedAs = choice;
     reconnects.stop();
     const target = view.hosts.find((entry) => entry.hostId === hostId);
     if (!target || !connection) return "failed";
@@ -303,7 +305,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       connected();
       const opened = workspace();
       if (!opened || granted.length !== capabilities.length || granted.some((entry) => !capabilities.includes(entry))) {
-        await open(hostId);
+        await open(hostId, openedAs);
         return;
       }
       if (opened.syncAvailable()) return;
