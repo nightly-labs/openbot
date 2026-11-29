@@ -19,7 +19,7 @@ export interface AccountLiveBindings {
   readonly ACCOUNT_LIVE_MODE?: string;
 }
 
-export interface AccountLiveChange {
+interface AccountLiveChange {
   readonly userId: string;
   readonly topics: readonly AccountLiveTopic[];
 }

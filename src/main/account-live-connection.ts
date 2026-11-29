@@ -34,7 +34,7 @@ interface LiveTarget {
   readonly proxyUrl: string | null;
 }
 
-export function accountLiveUrl(apiUrl: string): string {
+function accountLiveUrl(apiUrl: string): string {
   const url = new URL(ACCOUNT_LIVE_PATH, apiUrl);
   url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
   return url.toString();

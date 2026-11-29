@@ -11,7 +11,7 @@ import {
 import { Option, Schema } from "effect";
 import type { WorkerBindings } from "./types";
 
-export const ACCOUNT_LIVE_SOCKET_MAX_AGE_MS = 24 * 60 * 60_000;
+const ACCOUNT_LIVE_SOCKET_MAX_AGE_MS = 24 * 60 * 60_000;
 
 interface AccountLiveSocket {
   connectedAt: number;

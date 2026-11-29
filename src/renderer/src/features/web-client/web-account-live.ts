@@ -7,7 +7,7 @@ export interface WebAccountLive {
   stop(): void;
 }
 
-export interface WebAccountLiveOptions {
+interface WebAccountLiveOptions {
   readonly changed: (topics: ReadonlySet<AccountLiveTopic>) => void;
   readonly liveChanged: (live: boolean) => void;
 }
