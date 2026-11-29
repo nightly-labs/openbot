@@ -360,6 +360,31 @@ export interface TurnLifecycleOptions {
   hooks: TurnHooks;
 }
 
+interface RunningTurn {
+  client: AgentClient;
+  agentId: string;
+  threadId: string;
+  startedAt: number;
+  sentAt: number | null;
+  start: DeliveryStart | null;
+  firstOutputAt: number | null;
+  produced: boolean;
+  acted: boolean;
+  carriedHistory: boolean;
+  workedBesidesReaction: boolean;
+  compacted: boolean;
+  startedBackgroundWork: boolean;
+  narration: string | null;
+  narrationStepKnown: boolean;
+  narrationOpenTools: ReadonlySet<string>;
+  openTools: Set<string>;
+  failureReports: Set<string>;
+  lastEventAt: number;
+  unprompted: boolean;
+  reports: Map<string, string>;
+  continues: readonly string[];
+}
+
 export class TurnLifecycle {
   readonly #store: AgentStore;
   readonly #mailbox: MailboxStore;
@@ -388,33 +413,7 @@ export class TurnLifecycle {
   readonly #turnRetries = new Map<string, number>();
   readonly #capacityNotices = new Set<string>();
   readonly #retryNotices = new Set<string>();
-  readonly #runningTurns = new Map<
-    string,
-    {
-      client: AgentClient;
-      agentId: string;
-      threadId: string;
-      startedAt: number;
-      sentAt: number | null;
-      start: DeliveryStart | null;
-      firstOutputAt: number | null;
-      produced: boolean;
-      acted: boolean;
-      carriedHistory: boolean;
-      workedBesidesReaction: boolean;
-      compacted: boolean;
-      startedBackgroundWork: boolean;
-      narration: string | null;
-      narrationStepKnown: boolean;
-      narrationOpenTools: ReadonlySet<string>;
-      openTools: Set<string>;
-      failureReports: Set<string>;
-      lastEventAt: number;
-      unprompted: boolean;
-      reports: Map<string, string>;
-      continues: readonly string[];
-    }
-  >();
+  readonly #runningTurns = new Map<string, RunningTurn>();
   readonly #unreadReports = new Map<string, Map<string, string>>();
   readonly #selfStartedOrigins = new Map<string, readonly string[]>();
   readonly #lastResults = new Map<
@@ -677,7 +676,13 @@ export class TurnLifecycle {
       }
       this.#compaction.abandonCompaction(turn.threadId);
       this.#keepTurnTiming(turnId, turn);
-      yield* this.#completeTurn(turn.agentId, turn.threadId, turnId, quietStop ? "completed" : "interrupted").pipe(
+      yield* this.#completeTurn(
+        turn.agentId,
+        turn.threadId,
+        turnId,
+        quietStop ? "completed" : "interrupted",
+        turn,
+      ).pipe(
         Effect.catchCause((cause) =>
           reportOriginalFailure(cause, (failure) =>
             this.#hooks.emitError("turn_completion_failed", failure, turn.agentId),
@@ -1561,7 +1566,7 @@ export class TurnLifecycle {
         if (!threadId || !agentId) return;
         const turn = getRecord(params, "turn");
         const turnId = getString(turn, "id");
-        if (!turnId) return;
+        if (!turnId || this.#completingTurns.has(turnId) || this.#endedTurns.has(turnId)) return;
         const reported = getString(turn, "status") ?? "completed";
         const noAnswer =
           reported === "completed" &&
@@ -1597,12 +1602,15 @@ export class TurnLifecycle {
         }
         this.#compaction.threadTurnEnded(threadId);
         if (this.#compaction.isCompactionTurn(threadId, turnId)) {
+          this.#runningTurns.delete(turnId);
           this.#compaction.finish(agentId, threadId, status);
           return;
         }
+        const running = this.#runningTurns.get(turnId);
+        this.#runningTurns.delete(turnId);
         this.#compaction.threadIdle(agentId, threadId, source);
         yield* this.#requeueUnreadSteers(agentId, threadId, turnId, getArray(turn, "unreadSteers").filter(isString));
-        yield* this.#completeTurn(agentId, threadId, turnId, status).pipe(
+        yield* this.#completeTurn(agentId, threadId, turnId, status, running).pipe(
           Effect.catchCause((cause) =>
             reportOriginalFailure(cause, (failure) =>
               this.#hooks.emitError("turn_completion_failed", failure, agentId),
@@ -2258,8 +2266,16 @@ export class TurnLifecycle {
   readonly #followsUpOwnAnswer = (delivery: QueueDelivery): boolean => this.#mailbox.followsUpOwnAnswer(delivery);
 
   readonly #completeTurn = Effect.fn("TurnLifecycle.completeTurn")(
-    function* (this: TurnLifecycle, agentId: string, threadId: string, turnId: string, status: string) {
-      const running = this.#runningTurns.get(turnId);
+    function* (
+      this: TurnLifecycle,
+      agentId: string,
+      threadId: string,
+      turnId: string,
+      status: string,
+      preRemovedRunning?: RunningTurn,
+    ) {
+      if (this.#completingTurns.has(turnId) || this.#endedTurns.has(turnId)) return;
+      const running = preRemovedRunning ?? this.#runningTurns.get(turnId);
       this.#runningTurns.delete(turnId);
       this.#markEnded(turnId);
       this.#completingTurns.add(turnId);
@@ -2900,26 +2916,29 @@ export class TurnLifecycle {
       else this.#hooks.scheduleDrain(agentId);
     },
     Effect.uninterruptible,
-    (completion, agentId, threadId, turnId, status) =>
-      completion.pipe(
-        Effect.onError((cause) =>
-          Effect.andThen(
-            Effect.sync(() => this.#compaction.dropReservation(agentId, threadId, turnId)),
-            Cause.hasInterruptsOnly(cause)
-              ? Effect.void
-              : this.settleOrphanedTurn(agentId, threadId, turnId, status === "failed" ? "failed" : "interrupted"),
+    (completion, agentId, threadId, turnId, status, _preRemovedRunning) =>
+      Effect.suspend(() => {
+        if (this.#completingTurns.has(turnId) || this.#endedTurns.has(turnId)) return Effect.void;
+        return completion.pipe(
+          Effect.onError((cause) =>
+            Effect.andThen(
+              Effect.sync(() => this.#compaction.dropReservation(agentId, threadId, turnId)),
+              Cause.hasInterruptsOnly(cause)
+                ? Effect.void
+                : this.settleOrphanedTurn(agentId, threadId, turnId, status === "failed" ? "failed" : "interrupted"),
+            ),
           ),
-        ),
-        Effect.ensuring(
-          Effect.andThen(
-            Effect.sync(() => {
-              this.#completingTurns.delete(turnId);
-              this.#quietChannelTurns.delete(turnId);
-            }),
-            () => this.#hooks.closeRoutineSession(threadId, this.#archivableRoutineSessions.delete(threadId)),
+          Effect.ensuring(
+            Effect.andThen(
+              Effect.sync(() => {
+                this.#completingTurns.delete(turnId);
+                this.#quietChannelTurns.delete(turnId);
+              }),
+              () => this.#hooks.closeRoutineSession(threadId, this.#archivableRoutineSessions.delete(threadId)),
+            ),
           ),
-        ),
-      ),
+        );
+      }),
   );
 
   readonly settleOrphanedTurn = Effect.fn("TurnLifecycle.settleOrphanedTurn")(function* (

@@ -489,6 +489,7 @@ const macHapticFeedback = new MacHapticFeedback();
 let isQuitting = false;
 let shutdownStarted = false;
 let shutdownDone = false;
+let shutdownPromise: Promise<void> | null = null;
 let systemSessionEnding = false;
 let systemSessionEndFlushStarted = false;
 let relaunchRequested = false;
@@ -2075,27 +2076,30 @@ async function prepareForUpdateInstall(deadlineMs = UPDATE_INSTALL_TIMEOUT_MS): 
   await prepareForShutdown(deadlineMs);
 }
 
-async function prepareForShutdown(deadlineMs = SHUTDOWN_DEADLINE_MS): Promise<void> {
-  if (shutdownStarted) return;
+function prepareForShutdown(deadlineMs = SHUTDOWN_DEADLINE_MS): Promise<void> {
+  if (shutdownPromise) return shutdownPromise;
   recordExit("quit");
   shutdownStarted = true;
   isQuitting = true;
   hideExceptionErrorBox();
   forceExitAfterShutdownDeadline(deadlineMs);
-  try {
-    if (services) Effect.runFork(services.updater.stop());
-    await runCauseEffect(windows.flushMainWindowBounds()).catch((error) =>
-      logger.error("Unable to save the main window position:", toLogValue(error)),
-    );
-    session.defaultSession.flushStorageData();
-    hideWindowsForQuit();
-    services?.dynamicIsland.destroy();
-    services?.agentDock.destroy();
-    macHapticFeedback.destroy();
-    await teardown.runAll();
-    if (serverSafeMode) await Effect.runPromise(serverSafeMode.stop);
-    runMarker?.clean();
-  } finally {
-    shutdownDone = true;
-  }
+  shutdownPromise = (async () => {
+    try {
+      if (services) Effect.runFork(services.updater.stop());
+      await runCauseEffect(windows.flushMainWindowBounds()).catch((error) =>
+        logger.error("Unable to save the main window position:", toLogValue(error)),
+      );
+      session.defaultSession.flushStorageData();
+      hideWindowsForQuit();
+      services?.dynamicIsland.destroy();
+      services?.agentDock.destroy();
+      macHapticFeedback.destroy();
+      await teardown.runAll();
+      if (serverSafeMode) await Effect.runPromise(serverSafeMode.stop);
+      runMarker?.clean();
+    } finally {
+      shutdownDone = true;
+    }
+  })();
+  return shutdownPromise;
 }
