@@ -17,12 +17,12 @@ export interface RetentionPruneResult {
   syncTombstonesRemoved: number;
 }
 
-export const DEFAULT_RETENTION_MS = 30 * 24 * 60 * 60_000;
-export const DEFAULT_MAX_ROUTINE_RUNS_PER_ROUTINE = 100;
-export const DEFAULT_MAX_WORKFLOW_RUNS_PER_WORKFLOW = 100;
-export const DEFAULT_MAX_ACTIVITIES_PER_THREAD = 500;
-export const MIN_SYNC_TOMBSTONES_PER_OWNER = 1_001;
-export const DEFAULT_MAX_SYNC_TOMBSTONES_PER_OWNER = 1_001;
+const DEFAULT_RETENTION_MS = 30 * 24 * 60 * 60_000;
+const DEFAULT_MAX_ROUTINE_RUNS_PER_ROUTINE = 100;
+const DEFAULT_MAX_WORKFLOW_RUNS_PER_WORKFLOW = 100;
+const DEFAULT_MAX_ACTIVITIES_PER_THREAD = 500;
+const MIN_SYNC_TOMBSTONES_PER_OWNER = 1_001;
+const DEFAULT_MAX_SYNC_TOMBSTONES_PER_OWNER = 1_001;
 
 export function pruneDatabaseRetention(core: DatabaseCore, options: RetentionPruneOptions = {}): RetentionPruneResult {
   const nowMs = options.nowMs ?? Date.now();

@@ -91,8 +91,8 @@ export interface MailboxRetentionResult {
   idempotencyRemoved: number;
 }
 
-export const MAILBOX_RETENTION_MS = 30 * 24 * 60 * 60_000;
-export const MAILBOX_MAX_TERMINAL_DELIVERIES_PER_AGENT = 200;
+const MAILBOX_RETENTION_MS = 30 * 24 * 60 * 60_000;
+const MAILBOX_MAX_TERMINAL_DELIVERIES_PER_AGENT = 200;
 
 export interface MailboxRowLookup {
   message: (id: string) => MailboxProjectionState["messages"][number] | undefined;
