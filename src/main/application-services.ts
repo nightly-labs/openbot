@@ -168,7 +168,12 @@ import { AgentTemplateService } from "./agent-template-service";
 import { HostAnalytics } from "./analytics";
 import { readAnalyticsInstallId } from "./analytics-install-id";
 import { analyticsInventoryDayStore, collectAnalyticsInventory } from "./analytics-inventory";
-import { catalogPluginSlug, isReportedMcpServerName, loadCatalogPluginServers } from "./analytics-plugin-catalog";
+import {
+  type CatalogPluginServer,
+  catalogPluginSlug,
+  isReportedMcpServerName,
+  loadCatalogPluginServers,
+} from "./analytics-plugin-catalog";
 import { AnalyticsPreferenceService } from "./analytics-preference-service";
 import { readAnalyticsPreference, saveAnalyticsDefault } from "./analytics-preference-store";
 import { providerAuthKind } from "./analytics-provider-auth";
@@ -1827,6 +1832,7 @@ export async function createApplicationServices({
     );
   }
   let mcpOAuthAuthority: McpOAuth | null = null;
+  const catalogSignInScopes: { servers: () => readonly CatalogPluginServer[] } = { servers: () => [] };
   const mcpOAuthDeepLink = () =>
     (process.platform === "linux" || app.isPackaged) && app.isDefaultProtocolClient("openbot")
       ? MCP_OAUTH_REDIRECT_URL
@@ -1873,6 +1879,10 @@ export async function createApplicationServices({
     redirectUrl: mcpOAuthRedirect?.redirectUrl ?? MCP_OAUTH_REDIRECT_URL,
     deepLinkRedirectUrl: mcpOAuthDeepLink,
     logger: createOpenBotLogger("mcp-oauth"),
+    catalogScopes: () =>
+      catalogSignInScopes
+        .servers()
+        .flatMap((server) => (server.signInScope ? [{ url: server.url, scope: server.signInScope }] : [])),
   });
   mcpOAuthAuthority = mcpOAuth;
   teardown.push(TEARDOWN_ORDER.mcpOAuth, "MCP token refresh", () => Effect.runPromise(mcpOAuth.close()));
@@ -2133,6 +2143,7 @@ export async function createApplicationServices({
     ),
     resolveApiUrl: (path) => centralAuth.resolveApiUrl(path),
   });
+  catalogSignInScopes.servers = () => pluginCatalog.servers();
   const pluginCatalogRefresh = Effect.runFork(pluginCatalog.refreshLoop());
   teardown.push(TEARDOWN_ORDER.pluginCatalog, "the plugin catalog refresh", () =>
     Effect.runPromise(Fiber.interrupt(pluginCatalogRefresh)),

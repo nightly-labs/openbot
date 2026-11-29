@@ -52,6 +52,9 @@ Rules for a new entry:
   holds the MCP OAuth client, keeps the tokens in encrypted storage, and adds
   the `Authorization` header at hand-off. No bridge program is installed, and
   no listing may name one.
+- A `link` flow can take `scope`, the OAuth scope that the sign-in asks for when the server names
+  none in its 401 answer or its resource metadata. The host keeps an earlier sign-in that does not
+  hold this scope as a sign-in that is needed again.
 
 ## Paper
 
@@ -461,3 +464,12 @@ Troubleshooting:
 
 - Connect shows "The server answered 401": the token is wrong or was deleted. Create a
   new token and connect again.
+
+## DataForSEO
+
+The listing connects to `https://mcp.dataforseo.com/mcp` with browser sign-in. The server names no
+scope in its 401 answer or its resource metadata, but the DataForSEO API refuses a token without the
+`api` scope ("HTTP error! status: 403" in each tool result, #18464). The `link` flow sets
+`"scope": "api"`. Version 1.1.0 adds the scope; a user who signed in with 1.0.0 sees the sign-in
+button again. The `/v3/mcp` address names `api`, but it serves 4 generic tools in place of the 89
+named tools.

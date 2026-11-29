@@ -4273,7 +4273,7 @@ const DATAFORSEO: MarketplacePluginDetail = {
   category: "research",
   creatorName: "DataForSEO",
   iconUrl: "https://dataforseo.com/wp-content/uploads/2022/04/cropped-favicon_512-1-192x192.png",
-  version: "1.0.0",
+  version: "1.1.0",
   prompts: [
     { id: "prompt-keywords", text: "What is the monthly search volume for these keywords in the US?" },
     { id: "prompt-serp", text: "Who ranks in the top ten on Google for this query?" },
@@ -4290,7 +4290,7 @@ const DATAFORSEO: MarketplacePluginDetail = {
         name: "dataforseo",
         transport: "http",
         url: "https://mcp.dataforseo.com/mcp",
-        auth: [{ id: "dataforseo-oauth", kind: "link", label: "Sign in" }],
+        auth: [{ id: "dataforseo-oauth", kind: "link", label: "Sign in", scope: "api" }],
       },
     },
   ],
