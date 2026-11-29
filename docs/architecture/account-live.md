@@ -59,6 +59,9 @@ reconnect is different, the client reloads all topics.
 - When the mode is not `on` or the binding is missing, the route returns 404. The client retries
   from 2 s to 1 h with jitter, and the 15-minute checks stay. A window focus starts a new try only
   after the client was live one time.
+- After 12 failed tries in sequence (about 1 to 2 hours), the client stops. Then a window focus, or
+  the return of the mobile app to the foreground, starts one new try at most once an hour. A window
+  focus does this only after the client was live one time. The next failure stops the client again.
 - When a live socket closes (for example, at a Worker deploy), the client connects again after 2 s
   to 32 s, so that all clients do not connect in the same second. A host or a Worker without the socket
   works as before.
@@ -87,7 +90,9 @@ reconnect is different, the client reloads all topics.
 - The pings reach the object as WebSocket messages. Cloudflare bills incoming WebSocket messages at
   20 messages for one request. Not confirmed: whether an automatic response counts as an incoming
   message. At 1 ping each 45 s, that is at most 96 billed requests a day for each socket.
-- The object stores one row (`live_state.version`).
+- The object stores one row (`live_state.version`). Rows written, from the write-budget checks of
+  the E2E test: 0 for an upgrade, a ping or a reconnect; 3 for the first change of a user (the
+  table one time, then the version); 1 for each later change. The object writes nothing else.
 - A user can have at most 32 sockets. Cloudflare allows 32,768 hibernated WebSockets for one object.
 
 ## Known gaps
@@ -98,6 +103,8 @@ reconnect is different, the client reloads all topics.
   stays open until the next change, the next reconnect or the next hourly check. A Signal revocation
   still ends the remote sessions at once.
 - Outbox rows written before the deploy cause no message.
+- The `credits` message is a notification, not state: the Worker sends it after the response, with
+  no outbox. When it fails, D1 still has the balance, and the next check shows it.
 - A member of a server gets no `credits` message when the server wallet changes. Only the user who
   made the credit action gets one.
 - Without `REMOTE_AUTH_WEBHOOK_SECRET`, the dispatch sends no webhook. When the mode is `on`, it

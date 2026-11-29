@@ -11,6 +11,7 @@ export const ACCOUNT_LIVE_PING_INTERVAL_MS = 45_000;
 export const ACCOUNT_LIVE_PONG_LIMIT_MS = 15_000;
 export const ACCOUNT_LIVE_RETRY_MIN_MS = 2_000;
 export const ACCOUNT_LIVE_RETRY_MAX_MS = 60 * 60_000;
+export const ACCOUNT_LIVE_RETRY_LIMIT = 12;
 export const ACCOUNT_LIVE_RECONNECT_SPREAD_MS = 30_000;
 export const ACCOUNT_LIVE_REPLACED_RETRY_MS = 10 * 60_000;
 export const ACCOUNT_LIVE_WAKE_AFTER_MS = 30_000;
@@ -51,6 +52,7 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
   let everLive = false;
   let version: number | null = null;
   let failures = 0;
+  let exhausted = false;
   let retryTimer: Timer | null = null;
   let retryAt = 0;
   let pingTimer: Timer | null = null;
@@ -108,6 +110,23 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
     }, delayMs);
   };
 
+  const retryOrStop = (delayMs: number) => {
+    if (failures < ACCOUNT_LIVE_RETRY_LIMIT) {
+      scheduleRetry(delayMs);
+      return;
+    }
+    clearTimer(retryTimer);
+    retryTimer = null;
+    exhausted = true;
+  };
+
+  const retryAfterLimit = () => {
+    if (Date.now() - lastAttemptAt < ACCOUNT_LIVE_RETRY_MAX_MS) return;
+    exhausted = false;
+    failures = ACCOUNT_LIVE_RETRY_LIMIT - 1;
+    connect();
+  };
+
   function drop(current: AccountLiveSocket, code: number) {
     if (socket !== current) return;
     socket = null;
@@ -128,7 +147,7 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
       return;
     }
     failures = wasLive ? 1 : failures + 1;
-    scheduleRetry(retryDelay(code));
+    retryOrStop(retryDelay(code));
   }
 
   const received = (current: AccountLiveSocket, data: unknown) => {
@@ -163,7 +182,7 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
     }
     if (!next) {
       failures += 1;
-      scheduleRetry(retryDelay(1006));
+      retryOrStop(retryDelay(1006));
       return;
     }
     const current = next;
@@ -181,7 +200,12 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
       return live;
     },
     wake() {
-      if (!everLive || stopped || suspended || socket || retryTimer === null) return;
+      if (!everLive || stopped || suspended || socket) return;
+      if (exhausted) {
+        retryAfterLimit();
+        return;
+      }
+      if (retryTimer === null) return;
       const at = Date.now();
       if (retryAt - at < ACCOUNT_LIVE_WAKE_AFTER_MS || at - lastAttemptAt < ACCOUNT_LIVE_WAKE_AFTER_MS) return;
       clearTimer(retryTimer);
@@ -199,6 +223,10 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
     resume() {
       if (stopped || !suspended) return;
       suspended = false;
+      if (exhausted) {
+        retryAfterLimit();
+        return;
+      }
       const wait = retryAt - Date.now();
       if (failures > 0 && wait > 0) scheduleRetry(wait);
       else connect();

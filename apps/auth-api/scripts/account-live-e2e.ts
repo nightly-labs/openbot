@@ -30,7 +30,7 @@ const RATE_LIMITERS = [
   "NEAR_RELAY_RATE_LIMITER",
   "NEAR_CREATE_RATE_LIMITER",
 ];
-const USERS = ["alice", "bob", "carol"] as const;
+const USERS = ["alice", "bob", "carol", "dave"] as const;
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
 function check(name: string, passed: boolean, detail?: unknown) {
@@ -72,8 +72,13 @@ async function startProbe(): Promise<Unstable_DevWorker> {
       d1_databases: [
         { binding: "DB", database_name: "openbot-auth", database_id: "account-live-e2e", migrations_dir: MIGRATIONS },
       ],
-      durable_objects: { bindings: [{ name: "ACCOUNT_LIVE", class_name: "AccountLive" }] },
-      migrations: [{ tag: "account-live-v1", new_sqlite_classes: ["AccountLive"] }],
+      durable_objects: {
+        bindings: [
+          { name: "ACCOUNT_LIVE", class_name: "MeasuredAccountLive" },
+          { name: "ACCOUNT_LIVE_WRITES", class_name: "MeasuredAccountLive" },
+        ],
+      },
+      migrations: [{ tag: "account-live-v1", new_sqlite_classes: ["MeasuredAccountLive"] }],
       r2_buckets: ["AVATARS", "SKILLS", "SITES"].map((binding) => ({
         binding,
         bucket_name: `account-live-e2e-${binding.toLowerCase()}`,
@@ -326,6 +331,26 @@ try {
   check("socket above the limit closes the oldest with 4000", replaced?.code === 4000, replaced);
   const stillOpen = carol.slice(1).every((client) => client.socket.readyState === WebSocket.OPEN);
   check("other sockets stay open", stillOpen && extra.socket.readyState === WebSocket.OPEN);
+
+  const rowsWritten = async (userId: string) => (await probe({ op: "writes", userId })).rowsWritten ?? -1;
+  const dave = await open(liveUrl, bearer("dave"));
+  await dave.next();
+  dave.socket.send("ping");
+  await dave.next();
+  dave.socket.close(1000);
+  await dave.closed;
+  const daveAgain = await open(liveUrl, bearer("dave"));
+  await daveAgain.next();
+  const idleRows = await rowsWritten("dave");
+  check("upgrade, ping and reconnect write 0 rows", idleRows === 0, idleRows);
+  await probe({ op: "profile", userId: "dave" });
+  await daveAgain.next();
+  const firstChangeRows = await rowsWritten("dave");
+  check("first change writes 3 rows: the table once and the version", firstChangeRows === 3, firstChangeRows);
+  await probe({ op: "profile", userId: "dave" });
+  await daveAgain.next();
+  const secondChangeRows = await rowsWritten("dave");
+  check("next change writes 1 row", secondChangeRows - firstChangeRows === 1, secondChangeRows);
 } catch (error) {
   check("run completed", false, error instanceof Error ? error.message : String(error));
 } finally {

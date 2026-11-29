@@ -11,12 +11,50 @@ import {
 } from "../src/server/remote-control-plane";
 import type { WorkerBindings } from "../src/server/types";
 
-export { AccountLive };
+interface WrittenRows {
+  readonly rowsWritten: number;
+}
+
+const MINIFLARE_TABLE_PREFIX = "__miniflare_";
+const cursors = new WeakMap<DurableObjectState, WrittenRows[]>();
+
+function measureRows(ctx: DurableObjectState): void {
+  const opened: WrittenRows[] = [];
+  const sql = ctx.storage.sql;
+  const exec = sql.exec.bind(sql);
+  function measuredExec<T extends Record<string, SqlStorageValue>>(
+    query: string,
+    ...bindings: SqlStorageValue[]
+  ): SqlStorageCursor<T> {
+    const cursor = exec<T>(query, ...bindings);
+    if (!query.includes(MINIFLARE_TABLE_PREFIX)) opened.push(cursor);
+    return cursor;
+  }
+  sql.exec = measuredExec;
+  cursors.set(ctx, opened);
+}
+
+export class MeasuredAccountLive extends AccountLive {
+  constructor(ctx: DurableObjectState, env: WorkerBindings) {
+    measureRows(ctx);
+    super(ctx, env);
+  }
+
+  rowsWritten(): number {
+    const opened = cursors.get(this.ctx);
+    return opened ? opened.reduce((rows, cursor) => rows + cursor.rowsWritten, 0) : -1;
+  }
+}
+
+interface ProbeBindings extends WorkerBindings {
+  readonly ACCOUNT_LIVE_WRITES: DurableObjectNamespace<MeasuredAccountLive>;
+}
 
 export type ProbeRequest =
   | { op: "servers"; userIds: string[] }
   | { op: "profile"; userId: string }
   | { op: "credits"; userId: string }
+  | { op: "writes"; userId: string }
   | { op: "outbox" };
 
 export interface ProbeOutboxEvent {
@@ -29,6 +67,7 @@ export interface ProbeResult {
   ok: true;
   scheduled?: number;
   events?: ProbeOutboxEvent[];
+  rowsWritten?: number;
 }
 
 interface OutboxRow {
@@ -46,7 +85,7 @@ async function runScheduled(work: Effect.Effect<void, unknown>[]): Promise<void>
   for (const effect of work) await Effect.runPromise(Effect.exit(effect));
 }
 
-async function probe(request: ProbeRequest, env: WorkerBindings): Promise<ProbeResult> {
+async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeResult> {
   const scheduled: Effect.Effect<void, unknown>[] = [];
   const schedule = (effect: Effect.Effect<void, unknown>) => {
     scheduled.push(effect);
@@ -74,6 +113,10 @@ async function probe(request: ProbeRequest, env: WorkerBindings): Promise<ProbeR
     await runScheduled(scheduled);
     return { ok: true, scheduled: scheduled.length };
   }
+  if (request.op === "writes") {
+    const namespace = env.ACCOUNT_LIVE_WRITES;
+    return { ok: true, rowsWritten: await namespace.get(namespace.idFromName(request.userId)).rowsWritten() };
+  }
   const rows = await env.DB.prepare(
     "SELECT payload, pending_targets, next_attempt_at FROM remote_auth_events ORDER BY created_at",
   ).all<OutboxRow>();
@@ -88,7 +131,7 @@ async function probe(request: ProbeRequest, env: WorkerBindings): Promise<ProbeR
 }
 
 export default {
-  async fetch(request: Request, env: WorkerBindings): Promise<Response> {
+  async fetch(request: Request, env: ProbeBindings): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/__probe" && request.method === "POST") {
       const body: ProbeRequest = await request.json();
