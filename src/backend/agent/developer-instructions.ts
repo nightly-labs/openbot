@@ -109,6 +109,7 @@ export interface VaultContents {
 }
 
 export interface DeveloperInstructionOptions {
+  folders?: readonly string[];
   passwordVault?: boolean;
   vaultItems?: VaultContents;
   memoryLimit?: number;
@@ -408,7 +409,7 @@ export function developerInstructions(
       description: agent.description.trim(),
     }),
   );
-  const folders = existingAgentFolders(agent);
+  const folders = options.folders ?? existingAgentFolders(agent);
   const excluded = workspaceExcludedFolders(agent);
   const instructionsFileName = options.instructionsFileName ?? "AGENTS.md";
   const style = options.responseStyle ?? DEFAULT_RESPONSE_STYLE;

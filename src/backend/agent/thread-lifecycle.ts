@@ -688,6 +688,7 @@ export class ThreadLifecycle {
         instructionsFile,
         yield* this.#workspaceSkills(agent, client),
         sharedRoot,
+        workspace.runtimeWorkspaceRoots.slice(2),
       ),
       serviceName: "openbot",
       dynamicTools: visibleDynamicTools(client.provider),
@@ -1204,10 +1205,12 @@ export class ThreadLifecycle {
     instructionsFile: InstructionsFileInPrompt,
     workspaceSkills: readonly string[] = [],
     sharedRoot = this.#store.sharedRoot,
+    folders?: readonly string[],
   ): DynamicRecord {
     const memoryEnabled = agentMemoryEnabled(agent);
     const memories = memoryEnabled ? this.#memories.essentialFor(agent.id) : [];
     const options = {
+      ...(folders ? { folders } : {}),
       computerUseInOwnChat,
       computerUseNotReady:
         agentComputerUseEnabled(agent) && !mcpServers.some((config) => config.id === COMPUTER_USE_MCP_SERVER_ID),
@@ -1366,6 +1369,7 @@ export class ThreadLifecycle {
         instructionsFile,
         yield* this.#workspaceSkills(agent, client),
         sharedRoot,
+        workspace.runtimeWorkspaceRoots.slice(2),
       ),
       ...(client.provider === "codex" ? {} : { dynamicTools: visibleDynamicTools(client.provider) }),
       ...(yield* this.codexConfigEffect(
