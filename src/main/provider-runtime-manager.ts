@@ -1282,7 +1282,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         ? sourceText("status.provider.downloadStopped")
         : error instanceof Error && matchingSourceKeys(error.message).length > 0
           ? redactText(error.message)
-          : sourceText("status.provider.downloadFailed");
+          : unexplainedFailureText(this.#stages.get(runtime) ?? "prepare");
       this.#setStatus(runtime, {
         phase: "download-error",
         progress: null,
@@ -1964,6 +1964,12 @@ function logCause(error: unknown, depth = 0): LogValue {
 function withoutHome(text: string): string {
   const home = homedir();
   return home.length > 1 ? text.replaceAll(home, "~") : text;
+}
+
+function unexplainedFailureText(stage: RuntimeTaskStage): string {
+  if (stage === "verify" || stage === "install") return sourceText("error.provider.runtimeInstallFailed");
+  if (stage === "activate") return sourceText("error.provider.runtimeSetupFailed");
+  return sourceText("status.provider.downloadFailed");
 }
 
 function requestFailure(url: string, error: unknown): ProviderRuntimeFailure {
