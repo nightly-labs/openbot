@@ -353,6 +353,28 @@ const BASE_STYLE = [
 ].join("");
 
 const BOOTSTRAP = `(()=>{
+for(const name of ["localStorage","sessionStorage"]){
+try{window[name];continue;}catch{}
+const items=new Map();
+const methods=Object.create(typeof Storage==="function"?Storage.prototype:Object.prototype,{
+getItem:{value:(key)=>{key=String(key);return items.has(key)?items.get(key):null;}},
+setItem:{value:(key,value)=>{items.set(String(key),String(value));}},
+removeItem:{value:(key)=>{items.delete(String(key));}},
+clear:{value:()=>{items.clear();}},
+key:{value:(index)=>{const keys=[...items.keys()];index=Math.trunc(Number(index))||0;return index>=0&&index<keys.length?keys[index]:null;}},
+length:{get:()=>items.size}
+});
+const own=(key)=>typeof key==="string"&&!(key in methods);
+const storage=new Proxy(Object.create(methods),{
+get:(target,key)=>own(key)?items.get(key):Reflect.get(target,key),
+set:(target,key,value)=>{if(!own(key))return Reflect.set(target,key,value);items.set(key,String(value));return true;},
+has:(target,key)=>(own(key)&&items.has(key))||key in target,
+deleteProperty:(target,key)=>{if(own(key))items.delete(key);return true;},
+ownKeys:()=>[...items.keys()],
+getOwnPropertyDescriptor:(target,key)=>own(key)&&items.has(key)?{value:items.get(key),writable:true,enumerable:true,configurable:true}:undefined
+});
+try{Object.defineProperty(window,name,{configurable:true,enumerable:true,get:()=>storage});}catch{}
+}
 const parentWindow=window.parent,root=document.documentElement,marker="#${CHAT_VISUAL_THEME_FRAGMENT}";
 const apply=(theme)=>{if(!theme||typeof theme!=="object")return;for(const [name,value] of Object.entries(theme)){if(name.startsWith("--")&&typeof value==="string")root.style.setProperty(name,value);}};
 if(location.hash.startsWith(marker)){
