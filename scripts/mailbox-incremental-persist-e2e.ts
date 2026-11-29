@@ -67,11 +67,12 @@ class MirroredDatabase extends OpenBotDatabase {
     changes: MailboxProjectionChanges,
     eventType: string,
     fileDeletions: string[] = [],
-    writeIdempotency = true,
   ): boolean {
-    const wrote = super.applyMailboxChanges(commandId, state, changes, eventType, fileDeletions, writeIdempotency);
+    const wrote = super.applyMailboxChanges(commandId, state, changes, eventType, fileDeletions);
     report.incrementalWrites += 1;
-    if (!writeIdempotency) report.idempotencyWritesSkipped += 1;
+    if (changes.idempotencyUpserts.size === 0 && changes.idempotencyDeletes.size === 0) {
+      report.idempotencyWritesSkipped += 1;
+    }
     this.#reference.replaceMailboxState(commandId, structuredClone(state), eventType);
     return wrote;
   }
