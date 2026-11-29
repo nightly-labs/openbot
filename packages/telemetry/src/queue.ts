@@ -66,6 +66,8 @@ export class ReportQueue {
   readonly #persistDebounceMs: number;
   #reports: Report[] = [];
   #unwritten: Report[] = [];
+  #loadedUnwrittenIds = new Set<string>();
+  #writeEpoch = 0;
   #dirty = false;
   #clearAll = false;
   #profileId: string | null = null;
@@ -119,6 +121,8 @@ export class ReportQueue {
         if (!first || !enabled || profileId !== null) {
           this.#reports = [];
           this.#unwritten = [];
+          this.#loadedUnwrittenIds.clear();
+          this.#writeEpoch += 1;
           this.#dirty = false;
           this.#loaded = false;
         }
@@ -158,9 +162,11 @@ export class ReportQueue {
       if (generation !== this.#generation || !this.#enabled || this.#closed || this.#closing) return;
       this.#unwritten.push(report);
       this.#unwritten = this.#bounded(this.#unwritten);
+      this.#writeEpoch += 1;
       this.#dirty = true;
       if (this.#loaded && !this.storage.acquire) {
         this.#reports.push(report);
+        this.#loadedUnwrittenIds.add(report.id);
         this.#prune();
       }
       this.#scheduleRecordWork(generation);
@@ -200,10 +206,32 @@ export class ReportQueue {
     ).pipe(Effect.catch(() => Effect.void));
   });
 
+  #absorbUnwritten(): void {
+    if (this.#unwritten.length === 0) return;
+    const seen = new Set(this.#reports.map((entry) => entry.id));
+    let added = false;
+    for (const entry of this.#unwritten) {
+      if (!this.#loadedUnwrittenIds.has(entry.id)) {
+        this.#loadedUnwrittenIds.add(entry.id);
+        if (!seen.has(entry.id)) {
+          this.#reports.push(entry);
+          seen.add(entry.id);
+          added = true;
+        }
+      }
+    }
+    if (added) {
+      this.#writeEpoch += 1;
+      this.#prune();
+      this.#dirty = true;
+    }
+  }
+
   readonly #load = Effect.fn("ReportQueue.load")(function* (this: ReportQueue) {
     yield* this.#clearStored();
     const hadUnwritten = this.#unwritten.length > 0;
     if (this.#loaded && !this.storage.acquire) {
+      this.#absorbUnwritten();
       if (hadUnwritten) this.#dirty = true;
       return;
     }
@@ -235,6 +263,7 @@ export class ReportQueue {
       return true;
     });
     this.#reports = deduped;
+    this.#loadedUnwrittenIds = new Set(pending.map((entry) => entry.id));
     this.#loaded = true;
     const beforePrune = this.#reports.length;
     this.#prune();
@@ -270,10 +299,6 @@ export class ReportQueue {
     if (this.#reports.length !== before) this.#dirty = true;
   }
 
-  #snapshot(): unknown {
-    return { version: 1, profileId: this.#profileId, reports: this.#reports };
-  }
-
   readonly #clearStored = Effect.fn("ReportQueue.clearStored")(function* (this: ReportQueue) {
     if (this.#clearAll) {
       yield* this.storage.clear?.() ?? this.storage.write({ version: 1, profileId: this.#profileId, reports: [] });
@@ -284,10 +309,15 @@ export class ReportQueue {
   });
 
   readonly #persistIfDirty = Effect.fn("ReportQueue.persistIfDirty")(function* (this: ReportQueue) {
+    this.#absorbUnwritten();
     if (!this.#dirty && this.#unwritten.length === 0) return;
-    yield* this.storage.write(this.#snapshot());
-    this.#unwritten = [];
-    this.#dirty = false;
+    const reportsToWrite = [...this.#reports];
+    const absorbedIds = new Set(this.#loadedUnwrittenIds);
+    const epochBeforeWrite = this.#writeEpoch;
+    yield* this.storage.write({ version: 1, profileId: this.#profileId, reports: reportsToWrite });
+    this.#unwritten = this.#unwritten.filter((entry) => !absorbedIds.has(entry.id));
+    for (const id of absorbedIds) this.#loadedUnwrittenIds.delete(id);
+    this.#dirty = this.#unwritten.length > 0 || this.#writeEpoch !== epochBeforeWrite;
   });
 
   #locked<A, E>(work: Effect.Effect<A, E>): Effect.Effect<A, E | TelemetryFailure> {
@@ -358,6 +388,7 @@ export class ReportQueue {
             }
             const outcome = normalizeOutcome(raw);
             this.#reports = this.#reports.filter((entry) => entry.id !== report.id);
+            this.#writeEpoch += 1;
             this.#dirty = true;
             if (!outcome.accepted) {
               this.#reports.push(report);
@@ -367,11 +398,14 @@ export class ReportQueue {
                 ...(outcome.throttled === undefined ? {} : { throttled: outcome.throttled }),
               });
             }
+            this.#unwritten = this.#unwritten.filter((entry) => entry.id !== report.id);
+            this.#loadedUnwrittenIds.delete(report.id);
+            this.#absorbUnwritten();
             const remaining = this.#reports.length;
             if (this.storage.acquire || remaining === 0 || sentInBatch + 1 >= this.#batchLimit) {
               yield* this.#persistIfDirty();
             }
-            return { sent: true, remaining };
+            return { sent: true, remaining: this.#reports.length + this.#unwritten.length };
           }),
         );
         if (!step.sent) break;
@@ -402,6 +436,8 @@ export class ReportQueue {
           } else if (hasMore && !this.#timer && this.#enabled && !this.#closed && !this.#closing) {
             this.#timer = setTimeout(() => Effect.runFork(this.flush()), this.#nextPaceDelay());
             unrefTimer(this.#timer);
+          } else if (this.#unwritten.length > 0 && !this.#timer && this.#enabled && !this.#closed && !this.#closing) {
+            Effect.runFork(this.flush());
           }
         }),
       ),
@@ -412,6 +448,7 @@ export class ReportQueue {
     this.#closing = true;
     if (!this.#configured) {
       this.#unwritten = [];
+      this.#loadedUnwrittenIds.clear();
       this.#dirty = false;
       this.#closed = true;
       return Effect.void;

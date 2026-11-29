@@ -2371,12 +2371,13 @@ export function createRemoteTeamPeer(
       clearTimeout(state.connectedTimer);
       state.connectedTimer = null;
     }
-    const delay = Math.max(
-      signalRetryAt - Date.now(),
-      isPeerOnline(state) || canRecoverPeer(state) || state.waitingForHost
-        ? signalRetryDelay(state.reconnectAttempt++, random)
-        : jitterAroundMs(SIGNAL_RATE_LIMIT_MS, 0.3, random),
-    );
+    const rateLimitWait = signalRetryAt - Date.now();
+    const delay =
+      rateLimitWait > 0
+        ? rateLimitWait
+        : isPeerOnline(state) || canRecoverPeer(state) || state.waitingForHost
+          ? signalRetryDelay(state.reconnectAttempt++, random)
+          : jitterAroundMs(SIGNAL_RATE_LIMIT_MS, 0.3, random);
     diagnose(state, "signal-retry", `in ${delay} ms`);
     state.reconnectTimer = setTimeout(() => {
       state.reconnectTimer = null;

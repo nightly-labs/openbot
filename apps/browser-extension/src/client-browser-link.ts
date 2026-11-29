@@ -17,7 +17,7 @@ import { savePresenceAck } from "./extension-storage";
 
 const HEARTBEAT_MS = 30_000;
 const PRESENCE_GAP_MS = 5_000;
-const REPEAT_PRESENCE_MS = 25_000;
+const REPEAT_PRESENCE_MS = 20_000;
 
 export interface ClientBrowserLink {
   handleEvent: (event: RemoteTeamEvent) => void;
@@ -35,6 +35,7 @@ export function createClientBrowserLink(options: {
   const random = options.random ?? Math.random;
   let disposed = false;
   let shared = false;
+  let wantSharing = false;
   let lastPosted = "";
   let lastPostedAt = 0;
   let heartbeat: ReturnType<typeof setTimeout> | undefined;
@@ -48,7 +49,7 @@ export function createClientBrowserLink(options: {
 
   function scheduleHeartbeat(): void {
     stopHeartbeat();
-    if (disposed || !shared) return;
+    if (disposed || (!shared && !wantSharing)) return;
     const sample = Math.min(1, Math.max(0, random()));
     heartbeat = setTimeout(
       () => {
@@ -62,6 +63,7 @@ export function createClientBrowserLink(options: {
   async function syncNow(): Promise<void> {
     const presence = decodeClientBrowserPresence(await chrome.runtime.sendMessage({ kind: BROWSER_PRESENCE_MESSAGE }));
     if (disposed) return;
+    wantSharing = presence.sharing;
     options.onPresence?.(presence);
     if (!supported || (!presence.sharing && !shared)) {
       stopHeartbeat();
@@ -71,7 +73,7 @@ export function createClientBrowserLink(options: {
     const text = JSON.stringify(body);
     const since = Date.now() - lastPostedAt;
     if (text === lastPosted && since < REPEAT_PRESENCE_MS) {
-      if (shared) scheduleHeartbeat();
+      if (shared || wantSharing) scheduleHeartbeat();
       return;
     }
     if (since < PRESENCE_GAP_MS && presence.sharing === shared) {
@@ -90,7 +92,7 @@ export function createClientBrowserLink(options: {
 
   function sync(): void {
     sending = sending.then(syncNow).catch(() => {
-      if (shared) scheduleHeartbeat();
+      if (shared || wantSharing) scheduleHeartbeat();
     });
   }
 

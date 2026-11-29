@@ -172,4 +172,62 @@ describe("telemetry queue and transport backoff", () => {
     await Effect.runPromise(storage.clear?.() ?? Effect.void);
     expect(await Effect.runPromise(storage.read())).toBeNull();
   });
+
+  it("retains reports recorded while flush transport or storage.write is in flight with storage.acquire", async () => {
+    let value: unknown = null;
+    const firstTransportStarted = Promise.withResolvers<void>();
+    const releaseFirstTransport = Promise.withResolvers<void>();
+    const firstWriteStarted = Promise.withResolvers<void>();
+    const releaseFirstWrite = Promise.withResolvers<void>();
+    let writes = 0;
+    const storage: ReportStorage = {
+      acquire: () => Effect.succeed(() => undefined),
+      read: () => Effect.sync(() => structuredClone(value)),
+      write: (next) =>
+        Effect.promise(async () => {
+          writes += 1;
+          if (writes === 1) {
+            firstWriteStarted.resolve();
+            await releaseFirstWrite.promise;
+          }
+          value = structuredClone(next);
+        }),
+    };
+
+    const sent: string[] = [];
+    let counter = 0;
+    const queue = new ReportQueue(
+      storage,
+      (report) =>
+        Effect.promise(async () => {
+          sent.push(report.id);
+          if (sent.length === 1) {
+            firstTransportStarted.resolve();
+            await releaseFirstTransport.promise;
+          }
+          return { accepted: true };
+        }),
+      CONTEXT,
+      Date.now,
+      () => 0,
+      () => TEST_IDS[counter++] ?? crypto.randomUUID(),
+      { batchLimit: 10, flushPaceMs: 0, persistDebounceMs: 0 },
+    );
+
+    await Effect.runPromise(queue.configure(true, "user-1"));
+    await Effect.runPromise(queue.record("notification_shown", PROPS));
+    await firstTransportStarted.promise;
+
+    await Effect.runPromise(queue.record("notification_shown", PROPS));
+    releaseFirstTransport.resolve();
+    await firstWriteStarted.promise;
+
+    await Effect.runPromise(queue.record("notification_shown", PROPS));
+    releaseFirstWrite.resolve();
+
+    await vi.waitFor(() => {
+      expect(sent).toEqual([TEST_IDS[0], TEST_IDS[1], TEST_IDS[2]]);
+    });
+    await Effect.runPromise(queue.close());
+  });
 });

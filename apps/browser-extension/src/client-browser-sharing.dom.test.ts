@@ -12,6 +12,7 @@ import {
   sanitizePresenceUrl,
 } from "./client-browser-messages";
 import { buildBrowserPresence, startClientBrowser } from "./client-browser-worker";
+import { SESSION_KEY } from "./extension-storage";
 
 type StorageChangeListener = (changes: { [key: string]: chrome.storage.StorageChange }, area: string) => void;
 type MessageListener = chrome.runtime.MessageListener;
@@ -41,7 +42,16 @@ function installFakeChrome(tabs: chrome.tabs.Tab[], initialStorage: Record<strin
           for (const listener of storageListeners) listener(changes, "local");
         },
         remove: async (keys: string | string[]) => {
-          for (const key of Array.isArray(keys) ? keys : [keys]) storage.delete(key);
+          const changes: { [key: string]: chrome.storage.StorageChange } = {};
+          for (const key of Array.isArray(keys) ? keys : [keys]) {
+            if (storage.has(key)) {
+              changes[key] = { oldValue: storage.get(key), newValue: undefined };
+              storage.delete(key);
+            }
+          }
+          if (Object.keys(changes).length > 0) {
+            for (const listener of storageListeners) listener(changes, "local");
+          }
         },
       },
       onChanged: {
@@ -149,7 +159,7 @@ describe("browser extension opt-in tab sharing and offscreen backoff", () => {
     });
   });
 
-  it("does not wake offscreen or share tabs until opt-in is enabled", async () => {
+  it("does not wake offscreen until signed in and opt-in is enabled", async () => {
     vi.useFakeTimers();
     const fake = installFakeChrome([
       {
@@ -201,6 +211,15 @@ describe("browser extension opt-in tab sharing and offscreen backoff", () => {
 
     await chrome.storage.local.set({ [SHARING_KEY]: { enabled: true, groupId: null } });
     await vi.advanceTimersByTimeAsync(0);
+    expect(ensureCalls).toBe(0);
+
+    await chrome.storage.local.set({
+      [SESSION_KEY]: {
+        token: "session-token",
+        user: { id: "user-1", email: "user@example.com", name: null, avatarUrl: null, analyticsEnabled: null },
+      },
+    });
+    await vi.advanceTimersByTimeAsync(0);
     expect(ensureCalls).toBe(1);
 
     const onPresence = await chrome.runtime.sendMessage({ kind: BROWSER_PRESENCE_MESSAGE });
@@ -209,9 +228,14 @@ describe("browser extension opt-in tab sharing and offscreen backoff", () => {
       tabs: [{ id: "10", url: "https://docs.example.com/doc", title: "Doc", active: true }],
     });
 
+    const closeBeforeSignOut = closeCalls;
+    await chrome.storage.local.remove(SESSION_KEY);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(closeCalls).toBeGreaterThan(closeBeforeSignOut);
+
     await chrome.storage.local.set({ [SHARING_KEY]: { enabled: false, groupId: null } });
     await vi.advanceTimersByTimeAsync(2_100);
-    expect(closeCalls).toBeGreaterThanOrEqual(1);
+    expect(closeCalls).toBeGreaterThanOrEqual(2);
   });
 
   it("only posts presence and runs heartbeat while tab sharing is enabled", async () => {
@@ -262,6 +286,50 @@ describe("browser extension opt-in tab sharing and offscreen backoff", () => {
 
     await vi.advanceTimersByTimeAsync(120_000);
     expect(posted).toHaveLength(2);
+    link.dispose();
+  });
+
+  it("retries initial presence POST failure and reposts on minimum jittered heartbeat", async () => {
+    vi.useFakeTimers();
+    installFakeChrome([]);
+    chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (
+        typeof message === "object" &&
+        message !== null &&
+        "kind" in message &&
+        message.kind === BROWSER_PRESENCE_MESSAGE
+      ) {
+        sendResponse({
+          sharing: true,
+          tabs: [{ id: "1", url: "https://example.com/", title: "Example", active: true }],
+        });
+        return true;
+      }
+      return undefined;
+    });
+
+    let attempts = 0;
+    const link = createClientBrowserLink({
+      capabilities: [CLIENT_BROWSER_CAPABILITY],
+      random: () => 0,
+      request: async (_method, path, decode) => {
+        if (path === CLIENT_BROWSER_ROUTES.presence) {
+          attempts += 1;
+          if (attempts === 1) throw new Error("transient");
+        }
+        return decode(undefined);
+      },
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(attempts).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(24_000);
+    expect(attempts).toBe(2);
+
+    await vi.advanceTimersByTimeAsync(24_000);
+    expect(attempts).toBe(3);
+
     link.dispose();
   });
 

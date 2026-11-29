@@ -31,6 +31,7 @@ import {
   SITES_KEY,
   sanitizePresenceUrl,
 } from "./client-browser-messages";
+import { readSession, SESSION_KEY } from "./extension-storage";
 
 const ASK_WAIT_MS = 100_000;
 const DEADLINE_MARGIN_MS = 10_000;
@@ -186,8 +187,8 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
 
   async function hold(): Promise<void> {
     if (options.panelOpen()) return;
-    const { enabled } = await readSharingState();
-    if (!enabled) {
+    const [{ enabled }, session] = await Promise.all([readSharingState(), readSession()]);
+    if (!enabled || !session) {
       if (!(await options.hasPendingOutbox?.())) await options.closeOffscreenIfIdle?.();
       return;
     }
@@ -409,11 +410,17 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   });
   chrome.tabs.onActivated.addListener(() => changed());
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local" || !(SHARING_KEY in changes)) return;
-    const enabled = decodeSharingEnabled(changes[SHARING_KEY]?.newValue);
-    void chrome.runtime.sendMessage({ kind: BROWSER_CHANGED_MESSAGE }).catch(() => undefined);
-    if (enabled) void hold().catch(() => undefined);
-    else setTimeout(() => void options.closeOffscreenIfIdle?.().catch(() => undefined), 2_000);
+    if (area !== "local") return;
+    if (SHARING_KEY in changes) {
+      const enabled = decodeSharingEnabled(changes[SHARING_KEY]?.newValue);
+      void chrome.runtime.sendMessage({ kind: BROWSER_CHANGED_MESSAGE }).catch(() => undefined);
+      if (enabled) void hold().catch(() => undefined);
+      else setTimeout(() => void options.closeOffscreenIfIdle?.().catch(() => undefined), 2_000);
+      return;
+    }
+    if (SESSION_KEY in changes) {
+      void hold().catch(() => undefined);
+    }
   });
   chrome.notifications.onClicked.addListener((id) => {
     if (id.startsWith(ASK_NOTIFICATION))

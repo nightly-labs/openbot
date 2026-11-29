@@ -173,13 +173,14 @@ function holdShared() {
     .then(async () => {
       const sharing = await readSharingEnabled().catch(() => false);
       if (!sharing) return;
-      if (!target) await currentTarget();
+      const current = target ?? (await currentTarget());
+      if (!current) return;
       scheduleHoldShared();
     });
   queue = work.catch(() => {
-    void readSharingEnabled()
-      .then((sharing) => {
-        if (sharing) scheduleHoldShared();
+    void Promise.all([readSharingEnabled().catch(() => false), readSession().catch(() => null)])
+      .then(([sharing, session]) => {
+        if (sharing && session) scheduleHoldShared();
       })
       .catch(() => undefined);
   });
