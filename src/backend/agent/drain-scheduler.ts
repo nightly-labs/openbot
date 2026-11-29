@@ -1156,7 +1156,16 @@ export class DrainScheduler {
       if (sentRecapWorkSteps.size > 0)
         yield* this.#mailbox
           .markContinuationRecapsSent(agent.id, sentRecapWorkSteps, new Set(batch.map((item) => item.delivery.id)))
-          .pipe(toDeliveryStartFailed);
+          .pipe(
+            Effect.catch((failure) =>
+              Effect.sync(() =>
+                logger.warn("Could not save that the continuation recap was sent.", {
+                  agentId: agent.id,
+                  error: failure.cause,
+                }),
+              ),
+            ),
+          );
       if (this.#channels)
         yield* this.#channels.accepted(delivery.id, threadId, response.turn.id).pipe(toDeliveryStartFailed);
       if (messagingDelivery) this.#messaging?.accepted(delivery.id, threadId);

@@ -3430,6 +3430,10 @@ export class MailboxStore {
     startedDeliveryIds: ReadonlySet<string>,
   ): Effect.fn.Return<void, StoredStateFailure> {
     try {
+      const messages = this.#messagesById();
+      const started = [...startedDeliveryIds].flatMap((id) => this.#deliveryById(id) ?? [])[0];
+      if (!started) return;
+      const lane = this.#laneOf(started, messages);
       let marked = false;
       for (const delivery of this.#queuedFor(agentId)) {
         const continuation = delivery.resumeAfterUsageLimit;
@@ -3437,7 +3441,8 @@ export class MailboxStore {
           !continuation ||
           continuation.recapSent ||
           startedDeliveryIds.has(delivery.id) ||
-          sentWorkSteps.get(continuation.turnId) !== continuation.workSteps
+          sentWorkSteps.get(continuation.turnId) !== continuation.workSteps ||
+          this.#laneOf(delivery, messages) !== lane
         )
           continue;
         delivery.resumeAfterUsageLimit = { ...continuation, recapSent: true };
