@@ -3150,7 +3150,7 @@ export class OpenBotToolRouter {
       requestSignIn: (config) => toolStep(() => this.#postMcpSignInCard(agentId, threadId, params.turnId, config)),
       marketplaceApp: (config) => {
         const appId = this.#marketplaceAppForAddress(config.url);
-        return appId
+        return appId && MARKETPLACE_APP_IDS.includes(appId)
           ? this.#offerMarketplaceApp(agentId, threadId, params.turnId, appId, MARKETPLACE_APP_INSTEAD_NEXT)
           : Effect.succeed(null);
       },

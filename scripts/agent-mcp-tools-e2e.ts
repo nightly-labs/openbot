@@ -609,6 +609,7 @@ try {
     { name: "highlevel-key", url: highLevel.url, headers: [{ name: "Authorization", value: HEADER_SECRET }] },
     { name: "highlevel-query", url: `${highLevel.url}?locationId=1` },
     { name: "highlevel-path", url: `${highLevel.url}/anthropic/v2` },
+    { name: "highlevel-port", url: highLevel.url.replace(".com/", ".com:8443/") },
     { name: "sign-in-app", url: signInApp.url },
   ];
   for (const args of keptFlows) {

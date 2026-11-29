@@ -338,7 +338,7 @@ const runMcpServerTool = Effect.fn("McpServerTools.handle")(function* (
       const invalid = errors.name ?? errors.command ?? errors.url ?? errors.headers;
       if (invalid) return openBotToolFailure(invalid);
       const headers = input.headers ?? [];
-      if (!existing && headers.length === 0 && config.transport === "http" && call.marketplaceApp) {
+      if (!existing && headers.every(({ value }) => !value) && config.transport === "http" && call.marketplaceApp) {
         const offered = yield* call.marketplaceApp(config);
         if (offered) return offered;
       }
