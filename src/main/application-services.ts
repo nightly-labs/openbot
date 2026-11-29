@@ -126,6 +126,7 @@ import { StorageUsageScanner, StorageUsageService } from "../backend/storage-usa
 import { TeamChatStore } from "../backend/team-chat-store";
 import { UserBrowsingLog } from "../backend/user-browsing-log";
 import { UserFilesBytes } from "../backend/user-files-bytes";
+import { setWindowsProcessTreeLauncher } from "../backend/windows-process-tree";
 import { WORKFLOW_FOLDERS_FILE, WorkflowFoldersStore } from "../backend/workflow-folders-store";
 import { clearFlatBackground } from "../backend/workflows/flat-background";
 import { workflowFileOwners } from "../backend/workflows/workflow-file-owners";
@@ -1742,8 +1743,10 @@ export async function createApplicationServices({
     refreshProvider: () => service.refreshProvider("hermes"),
   });
   const processLauncher = process.platform === "win32" ? new ProcessLauncher() : null;
-  if (processLauncher)
+  if (processLauncher) {
+    setWindowsProcessTreeLauncher(processLauncher.launch);
     teardown.push(TEARDOWN_ORDER.processLauncher, "the process launcher", () => processLauncher.dispose());
+  }
   const providerRuntimes = new ProviderRuntimeManager({
     isProviderOn: (provider) => !providerUse.off().includes(provider),
     root: providerRuntimesRoot,
