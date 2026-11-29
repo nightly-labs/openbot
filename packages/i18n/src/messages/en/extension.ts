@@ -88,6 +88,9 @@ export const messages = defineMessages("extension", {
   "extension.x.message.link": "Link to the post:",
   "extension.browser.unsupported": "{server} cannot use shared tabs yet. Update the server.",
   "extension.browser.title": "Shared tabs",
+  "extension.browser.shareTabs": "Share browser tabs",
+  "extension.browser.shareTabsDescription":
+    "Let agents see open tab titles and page addresses without query parameters, and ask before using a tab.",
   "extension.browser.alwaysAsk":
     "Agents always ask before they type into a password or payment field, download a file, or sign in to a site.",
   "extension.browser.sitesAllowed": { one: "{count} site allowed", other: "{count} sites allowed" },

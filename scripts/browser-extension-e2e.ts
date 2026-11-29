@@ -208,7 +208,7 @@ interface Report {
     cleanedUp: boolean;
   };
   sharedTabs?: {
-    onWithoutSwitch: boolean;
+    offByDefault: boolean;
     ungroupedBeforeUse: boolean;
     inOpenBotGroup: boolean;
     presenceAccepted: boolean;
@@ -648,7 +648,17 @@ try {
     worker.evaluate<string>(
       `chrome.tabs.query({}).then(async (tabs) => { const tab = tabs.find((entry) => entry.url === ${JSON.stringify(shareUrl)}); if (!tab || tab.groupId === chrome.tabGroups.TAB_GROUP_ID_NONE) return "null"; const group = await chrome.tabGroups.get(tab.groupId); return JSON.stringify({ id: group.id, title: group.title }); })`,
     );
-  const onWithoutSwitch = (
+  const offByDefault = !(await readStored(presenceKey)).includes('"sharing":true');
+  await toHome(page);
+  await serverTitle.click();
+  await page.getByRole("menuitem", { name: english("extension.home.settings") }).click();
+  const shareSwitch = page.getByRole("switch", { name: english("extension.browser.shareTabs") });
+  await shareSwitch.waitFor({ timeout: UI_WAIT_MS });
+  assert.ok(!(await shareSwitch.isChecked()), "Sharing is on before opt-in.");
+  await page.getByText(english("extension.browser.shareTabs"), { exact: true }).click();
+  assert.ok(await shareSwitch.isChecked(), "Sharing switch did not turn on.");
+  await toHome(page);
+  const presenceAccepted = (
     await waitFor(
       host.page,
       "the server accepted the presence",
@@ -693,16 +703,17 @@ try {
   const siteRevoked = JSON.parse(await readStored(sitesKey))?.[site] === undefined;
   await toHome(page);
   report.sharedTabs = {
-    onWithoutSwitch,
+    offByDefault,
     ungroupedBeforeUse,
     inOpenBotGroup,
-    presenceAccepted: true,
+    presenceAccepted,
     askShown: true,
     buttonClicked: true,
     siteStored,
     siteRevoked,
   };
-  assert.ok(onWithoutSwitch, "Sharing is not on by default.");
+  assert.ok(offByDefault, "Sharing is on by default.");
+  assert.ok(presenceAccepted, "The server did not accept the presence.");
   assert.ok(ungroupedBeforeUse, "The page joined the OpenBot group before an agent used it.");
   assert.ok(inOpenBotGroup, "The page that the agent used is not in the OpenBot group.");
   assert.ok(siteStored, "Always for this site did not store the site.");

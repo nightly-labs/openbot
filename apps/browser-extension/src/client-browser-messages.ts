@@ -1,5 +1,6 @@
-import { isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
+import { isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import {
+  CLIENT_BROWSER_LIMITS,
   type ClientBrowserCommand,
   type ClientBrowserCommandEvent,
   clientBrowserCommandEvent,
@@ -12,6 +13,7 @@ export const BROWSER_ANSWER_MESSAGE = "openbot-browser-answer";
 export const BROWSER_HOLD_MESSAGE = "openbot-browser-hold";
 
 export const SHARING_KEY = "openbot.client-browser.sharing.v1";
+export const SHARING_ENABLED_KEY = "openbot.client-browser.sharing-enabled.v1";
 export const SITES_KEY = "openbot.client-browser.sites.v1";
 export const ASKS_KEY = "openbot.client-browser.asks.v1";
 export const PRESENCE_KEY = "openbot.client-browser.presence.v1";
@@ -94,4 +96,37 @@ export interface PresenceAck {
   sharing: boolean;
   tabs: number;
   at: number;
+}
+
+export function decodeSharingEnabled(value: unknown): boolean {
+  return value === true;
+}
+
+export function decodeSharingGroupId(value: unknown): number | null {
+  return isDynamicRecord(value) && isNumber(value.groupId) ? value.groupId : null;
+}
+
+export function sanitizePresenceUrl(url: string): string {
+  if (!url || !URL.canParse(url)) return "";
+  const parsed = new URL(url);
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+  parsed.search = "";
+  parsed.hash = "";
+  parsed.username = "";
+  parsed.password = "";
+  return parsed.toString().slice(0, CLIENT_BROWSER_LIMITS.url);
+}
+
+export const OFFSCREEN_TARGET_RETRY_MS = 30_000;
+export const OFFSCREEN_TARGET_RETRY_MAX_MS = 5 * 60_000;
+const OFFSCREEN_HOLD_MS = 30_000;
+
+export function nextOffscreenRetryDelayMs(previousBaseMs: number | null): { baseDelayMs: number; delayMs: number } {
+  const baseDelayMs =
+    previousBaseMs !== null ? Math.min(previousBaseMs * 2, OFFSCREEN_TARGET_RETRY_MAX_MS) : OFFSCREEN_TARGET_RETRY_MS;
+  return { baseDelayMs, delayMs: Math.round(baseDelayMs * (0.5 + Math.random() * 0.5)) };
+}
+
+export function nextOffscreenHoldDelayMs(): number {
+  return Math.round(OFFSCREEN_HOLD_MS * (0.7 + Math.random() * 0.6));
 }

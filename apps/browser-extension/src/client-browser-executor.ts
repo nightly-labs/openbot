@@ -53,7 +53,7 @@ function looksLikeGrant(url: string | undefined): boolean {
   return /authori[sz]e|oauth/iu.test(parsed.pathname) && parsed.searchParams.has("client_id");
 }
 
-export function clientTab(tab: chrome.tabs.Tab): ClientTab | null {
+function clientTab(tab: chrome.tabs.Tab): ClientTab | null {
   if (tab.id === undefined) return null;
   return {
     id: String(tab.id),
