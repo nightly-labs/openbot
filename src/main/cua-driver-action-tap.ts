@@ -193,14 +193,25 @@ function pointerWindow(tool: string, args: DynamicRecord): number | null | undef
 
 const SCREENSHOT_TOOLS = new Set(["get_window_state", RUN_STEPS_TOOL]);
 
-function screenshotOf(answer: DynamicRecord): { windowId: number; width: number } | null {
+function windowStateOf(answer: DynamicRecord): DynamicRecord | null {
   const result = answer.ok === true && isDynamicRecord(answer.result) ? answer.result : null;
   const structured = result && isDynamicRecord(result.structuredContent) ? result.structuredContent : null;
   const observation = structured && isDynamicRecord(structured.observation) ? structured.observation : null;
-  const state = observation && isDynamicRecord(observation.state) ? observation.state : structured;
+  return observation && isDynamicRecord(observation.state) ? observation.state : structured;
+}
+
+function screenshotOf(answer: DynamicRecord): { windowId: number; width: number } | null {
+  const state = windowStateOf(answer);
   const windowId = numberIn(state?.window_id);
   const width = numberIn(state?.screenshot_width);
   return windowId !== null && width !== null && width > 0 ? { windowId, width } : null;
+}
+
+const AX_WINDOW_UNRESOLVED = "ax_window_unresolved";
+
+function isRefusedWindowRead(answer: DynamicRecord): boolean {
+  const reason = windowStateOf(answer)?.degraded_reason;
+  return typeof reason === "string" && reason.startsWith(AX_WINDOW_UNRESOLVED) && namesAccessibilityRefusal(reason);
 }
 
 function numberIn(value: unknown): number | null {
@@ -331,9 +342,16 @@ class CallAnswerLines extends Transform {
     if (!whole) this.push(line);
     else if (this.#answering === "list") this.push(this.#listed(line));
     else {
-      const read = SCREENSHOT_TOOLS.has(this.#answering?.tool ?? "") ? this.#readScreenshot : undefined;
+      const mayRefuse = namesAccessibilityRefusal(line);
+      let refusedWindowRead = false;
+      const read = SCREENSHOT_TOOLS.has(this.#answering?.tool ?? "")
+        ? (answer: DynamicRecord) => {
+            this.#readScreenshot(answer);
+            refusedWindowRead = mayRefuse && isRefusedWindowRead(answer);
+          }
+        : undefined;
       this.push(withCopy(line, read, this.#compact));
-      if (isAccessibilityRefusal(line)) this.#refused();
+      if (refusedWindowRead || (mayRefuse && isFailedAnswer(line))) this.#refused();
     }
   }
 
@@ -343,8 +361,11 @@ class CallAnswerLines extends Transform {
   };
 }
 
-function isAccessibilityRefusal(line: Buffer): boolean {
-  if (!line.includes("kAXErrorAPIDisabled") && !line.includes("AXError -25211")) return false;
+function namesAccessibilityRefusal(text: Buffer | string): boolean {
+  return text.includes("kAXErrorAPIDisabled") || text.includes("AXError -25211");
+}
+
+function isFailedAnswer(line: Buffer): boolean {
   return line.includes('"ok":false') || line.includes('"isError":true');
 }
 
