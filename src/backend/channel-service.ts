@@ -3140,10 +3140,7 @@ export class ChannelService {
     const assignment = (yield* channelSync(() => this.store.assignments(channelId)))
       .filter((item) => item.agentId === agentId && item.turnId !== null)
       .at(-1);
-    const result = assignment
-      ? yield* channelSync(() => this.store.message(channelId, channelResultId(assignment)))
-      : null;
-    if (assignment?.state !== "completed" || channel.archived || (result && result.message.turnId !== turnId))
+    if (assignment?.state !== "completed" || channel.archived)
       return yield* channelFailure(new Error("The channel assignment is no longer active."));
     const tasks = yield* channelSync(() => this.store.tasks(channelId));
     const task = tasks.find((item) => item.id === assignment.taskId);
@@ -3159,28 +3156,19 @@ export class ChannelService {
     turnId: string,
     tool: string,
   ) {
-    const assignments = yield* channelSync(() => this.store.assignments(channelId));
-    if (assignments.some((item) => item.agentId === agentId && item.turnId === turnId && activeAssignment(item)))
-      return null;
-    const assignment = assignments.filter((item) => item.agentId === agentId && item.turnId !== null).at(-1);
-    if (assignment?.state !== "completed" || (yield* channelSync(() => this.store.get(channelId))).archived)
-      return null;
+    const assignment = yield* channelSync(() => this.#lateAssignment(channelId, agentId));
+    if (!assignment) return null;
     const tasks = yield* channelSync(() => this.store.tasks(channelId));
     const task = tasks.find((item) => item.id === assignment.taskId);
-    if (!task || task.revision !== assignment.taskRevision || task.state !== "completed") return null;
+    if (!task) return null;
     const result = yield* channelSync(() => this.store.message(channelId, channelResultId(assignment)));
-    if (tool === "channel_result" && (!result || result.message.turnId === turnId)) return null;
+    const posted =
+      result?.message.turnId === turnId ||
+      (yield* channelSync(() => this.store.message(channelId, lateResultId(assignment, turnId)))) !== null;
     logger.warn("A channel tool was refused in a turn after the task completed.", { channelId, agentId, tool });
-    const askPerson =
-      lateResultParent(tasks, task) === undefined
-        ? ", and in it ask the person to send a new request for the next step, such as a review"
-        : "";
-    const reason =
-      result?.message.turnId === turnId
-        ? "Your channel task is complete, and your result is in the shared chat. End your turn now with no more text."
-        : result
-          ? `Your channel task is complete, and its result is already in the shared chat. Write your new findings as a short message${askPerson}. Then end your turn.`
-          : `Your channel task is complete, so this turn can only post its result. Post your new findings once with channel_result${askPerson || ": the task that asked for them reads them and decides the next step"}. Then end your turn.`;
+    const reason = posted
+      ? "Your channel task is complete, and your result is in the shared chat. End your turn now with no more text."
+      : `Your channel task is complete, so this turn can only post its result. Post your new findings once with channel_result${lateResultParent(tasks, task) === undefined ? ", and in it ask the person to send a new request for the next step, such as a review" : ": the task that asked for them reads them and decides the next step"}. Then end your turn.`;
     return { accepted: false, reason: `${reason} Do not mention this refusal.` };
   });
 
@@ -3242,7 +3230,7 @@ export class ChannelService {
     tool: string,
     args: unknown,
   ): Effect.fn.Return<unknown, ChannelOperationError> {
-    if (tool !== "channel_history" && this.#providerTurns.has(turnId)) {
+    if (tool !== "channel_history" && tool !== "channel_result" && this.#providerTurns.has(turnId)) {
       const refusal = yield* this.#lateTurnRefusal(channelId, agentId, turnId, tool);
       if (refusal) return refusal;
     }
@@ -3323,8 +3311,12 @@ export class ChannelService {
       };
     }
     if (tool === "channel_result") {
-      if (yield* channelSync(() => this.store.message(channelId, channelResultId(assignment))))
-        return { accepted: true };
+      const earlier = yield* channelSync(() => this.store.message(channelId, channelResultId(assignment)));
+      const resultId =
+        assignment.state === "completed" && earlier && earlier.message.turnId !== turnId
+          ? lateResultId(assignment, turnId)
+          : channelResultId(assignment);
+      if (yield* channelSync(() => this.store.message(channelId, resultId))) return { accepted: true };
       if (!isString(args.text) || !args.text.trim() || args.text.length > 100_000)
         return yield* channelFailure(new Error("Provide a task result."));
       const unanswered = tasks.find(
@@ -3348,7 +3340,7 @@ export class ChannelService {
         { kind: "agent", id: agentId, name },
         withoutOwnNameLabel(args.text, name),
       );
-      message.id = channelResultId(assignment);
+      message.id = resultId;
       message.message.id = message.id;
       message.message.author = "assistant";
       message.message.turnId = turnId;
@@ -4123,6 +4115,10 @@ function releasedParent(tasks: readonly ChannelTask[], task: ChannelTask, state:
   )
     return [];
   return [{ ...parent, state: "queued", revision: parent.revision + 1 }];
+}
+
+function lateResultId(assignment: ChannelAssignment, turnId: string): string {
+  return `${channelResultId(assignment)}-late-${turnId}`;
 }
 
 function lateResultParent(tasks: readonly ChannelTask[], task: ChannelTask): ChannelTask | undefined {
