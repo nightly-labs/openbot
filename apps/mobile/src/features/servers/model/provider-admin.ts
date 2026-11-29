@@ -342,12 +342,6 @@ function decodeAgentStatus(value: unknown): AgentStatus {
   return value;
 }
 
-const RELAY_STATUS_RETRY_MS = 60_000;
-
-export function relayStatusFailedTooLong(failingSince: number): boolean {
-  return Date.now() - failingSince >= RELAY_STATUS_RETRY_MS;
-}
-
 export function relayPage(
   address: string,
 ): { url: string; state: string | null; paste: boolean } | { error: MobileTextKey } {
