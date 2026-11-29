@@ -502,6 +502,8 @@ export const messages = {
   "mobile.chat.history.syncing": "正在检查新消息",
   "mobile.chat.history.loadFailed": "无法加载对话记录",
   "mobile.chat.scrollToLatest": "滚动到最新消息",
+  "mobile.chat.keepWorking": "继续工作",
+  "mobile.chat.keepWorkingMessage": "从你停下的地方继续处理我的请求。",
   "mobile.chat.agentUnavailable.title": "助手不可用",
   "mobile.chat.agentUnavailable.body": "该助手在所选服务器上已不可用。",
   "mobile.chat.agentUnavailable.goBack": "返回",

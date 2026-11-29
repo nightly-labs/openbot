@@ -157,6 +157,8 @@ export const messages = {
   "chat.marker.instructionsView": "表示",
   "chat.marker.instructionsUndo": "元に戻す",
   "chat.marker.instructionsUndone": "元に戻しました",
+  "chat.marker.keepWorking": "作業を続ける",
+  "chat.marker.keepWorkingMessage": "止まったところから依頼の作業を続けてください。",
   "chat.usageLimit.title": "{provider} の使用量の上限に達しました",
   "chat.usageLimit.modelTitle": "{model} の使用量の上限に達しました",
   "chat.usageLimit.onHold": "メッセージを保留中",

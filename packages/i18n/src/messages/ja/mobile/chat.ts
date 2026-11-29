@@ -526,6 +526,8 @@ export const messages = {
   "mobile.chat.history.syncing": "新しいメッセージを確認中",
   "mobile.chat.history.loadFailed": "チャット履歴を読み込めませんでした",
   "mobile.chat.scrollToLatest": "最新のメッセージへ移動",
+  "mobile.chat.keepWorking": "作業を続ける",
+  "mobile.chat.keepWorkingMessage": "止まったところから依頼の作業を続けてください。",
   "mobile.chat.agentUnavailable.title": "エージェントを利用できません",
   "mobile.chat.agentUnavailable.body": "このエージェントは、選択したサーバーでは利用できなくなりました。",
   "mobile.chat.agentUnavailable.goBack": "戻る",

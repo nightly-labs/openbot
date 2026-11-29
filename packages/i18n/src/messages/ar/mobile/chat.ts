@@ -637,6 +637,8 @@ export const messages = {
   "mobile.chat.history.syncing": "جارٍ البحث عن رسائل جديدة",
   "mobile.chat.history.loadFailed": "تعذّر تحميل سجل الدردشة",
   "mobile.chat.scrollToLatest": "التمرير إلى أحدث رسالة",
+  "mobile.chat.keepWorking": "واصل العمل",
+  "mobile.chat.keepWorkingMessage": "واصل العمل على طلبي من حيث توقفت.",
   "mobile.chat.agentUnavailable.title": "الوكيل غير متاح",
   "mobile.chat.agentUnavailable.body": "هذا الوكيل لم يعد متاحًا على الخادم المحدد.",
   "mobile.chat.agentUnavailable.goBack": "رجوع",

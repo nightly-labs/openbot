@@ -217,6 +217,8 @@ export const messages = {
   "chat.marker.instructionsView": "Показать",
   "chat.marker.instructionsUndo": "Отменить",
   "chat.marker.instructionsUndone": "Отменено",
+  "chat.marker.keepWorking": "Продолжить работу",
+  "chat.marker.keepWorkingMessage": "Продолжай работу над моим запросом с того места, где остановился.",
   "chat.usageLimit.title": "Лимит использования {provider} исчерпан",
   "chat.usageLimit.modelTitle": "Лимит использования {model} исчерпан",
   "chat.usageLimit.onHold": "Сообщение отложено",
