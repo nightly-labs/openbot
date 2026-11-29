@@ -50,6 +50,7 @@ import { localeDirection } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactSecrets, registerSecretValue, toLogValue } from "@openbot/logging";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client";
+import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
 import { installRemoteSyncProfileSink } from "@openbot/team-client/sync-profile";
 import { ANALYTICS_GENERATIONS, openPanelTransport, ReportQueue } from "@openbot/telemetry";
 import { fileReportStorage } from "@openbot/telemetry/node";
@@ -139,6 +140,7 @@ import {
   workflowNoticeEvent,
 } from "../backend/workflows/workflows";
 import { ACCOUNT_ACTIVITY_PATH, HostAccountActivity } from "./account-activity-reporter";
+import { type AccountLiveConnection, createAccountLiveConnection } from "./account-live-connection";
 import { centralAuthApiUrl, createCentralAuthManager, safeStorageCipher } from "./account-service-access";
 import { type AcpRegistry, createAcpRegistry } from "./acp-registry";
 import { AGENT_ACCESS_FILE, AgentAccessStore } from "./agent-access-store";
@@ -693,6 +695,7 @@ export interface ApplicationServiceContext {
   forwardSpeechModelStatus: (status: SpeechModelStatus) => void;
   forwardVoiceServerSettings: (settings: VoiceServerSettings | null) => void;
   forwardWorkflowNotice: (notice: WorkflowNotice) => void;
+  forwardAccountCreditsChanged: () => void;
   prepareForUpdateInstall: () => Promise<void>;
   quitting: () => boolean;
 }
@@ -790,6 +793,7 @@ export interface ApplicationServices {
   remoteServers: RemoteServerManager;
   localServers: LocalServers | null;
   centralAuth: CentralAuthManager;
+  accountLive: AccountLiveConnection;
   skills: SkillMarketplaceService;
   pluginCatalog: PluginCatalogService;
   hostedSites: HostedSiteDesktopService;
@@ -852,6 +856,15 @@ interface MessagingServicesContext {
   openLink: (url: string) => Promise<void>;
 }
 
+function resolveSessionProxy(url: string): Effect.Effect<string> {
+  return Effect.tryPromise(() => session.defaultSession.resolveProxy(url)).pipe(
+    Effect.tapError(() =>
+      Effect.sync(() => logger.warn("OpenBot could not read the proxy settings. It connects directly.")),
+    ),
+    Effect.orElseSucceed(() => "DIRECT"),
+  );
+}
+
 async function createMessagingServices({
   teardown,
   secretCipher,
@@ -893,13 +906,7 @@ async function createMessagingServices({
       centralAuth.issueIngressTickets(hostId, routes).pipe(toRemoteWorkflowError),
     issueGitHubRoute,
     queueKey: () => loadIngressQueueKey(join(app.getPath("userData"), INGRESS_QUEUE_KEY_FILE), secretCipher),
-    resolveProxy: (url) =>
-      Effect.tryPromise(() => session.defaultSession.resolveProxy(url)).pipe(
-        Effect.tapError(() =>
-          Effect.sync(() => logger.warn("OpenBot could not read the proxy settings. Signal connects directly.")),
-        ),
-        Effect.orElseSucceed(() => "DIRECT"),
-      ),
+    resolveProxy: resolveSessionProxy,
   });
   teardown.push(TEARDOWN_ORDER.signalIngress, "the Signal ingress socket", () =>
     Effect.runPromise(signalIngress.dispose()),
@@ -1072,6 +1079,7 @@ export async function createApplicationServices({
   forwardSpeechModelStatus,
   forwardVoiceServerSettings,
   forwardWorkflowNotice,
+  forwardAccountCreditsChanged,
   prepareForUpdateInstall,
   quitting,
 }: ApplicationServiceContext): Promise<ApplicationServices> {
@@ -1278,6 +1286,8 @@ export async function createApplicationServices({
       profileRefreshing = false;
     }
   };
+  let accountLive: AccountLiveConnection | null = null;
+  const wakeAccountLive = () => accountLive?.wake();
   let profileTimer: ReturnType<typeof setTimeout> | null = null;
   const stopProfileTimer = () => {
     if (profileTimer !== null) clearTimeout(profileTimer);
@@ -1285,20 +1295,25 @@ export async function createApplicationServices({
   };
   const startProfileTimer = () => {
     stopProfileTimer();
-    profileTimer = setTimeout(() => {
-      profileTimer = null;
-      void refreshAccountProfile();
-      if (profileRefreshActive && mainWindow.isFocused()) startProfileTimer();
-    }, jitteredPollDelay(REMOTE_ACCOUNT_CHECK_INTERVAL_MS));
+    profileTimer = setTimeout(
+      () => {
+        profileTimer = null;
+        void refreshAccountProfile();
+        if (profileRefreshActive && mainWindow.isFocused()) startProfileTimer();
+      },
+      jitteredPollDelay(accountLive?.live ? ACCOUNT_LIVE_CHECK_INTERVAL_MS : REMOTE_ACCOUNT_CHECK_INTERVAL_MS),
+    );
     profileTimer.unref();
   };
   if (mainWindow.isFocused()) startProfileTimer();
   mainWindow.on("focus", startProfileTimer);
+  mainWindow.on("focus", wakeAccountLive);
   mainWindow.on("blur", stopProfileTimer);
   teardown.push(TEARDOWN_ORDER.updater, "account profile refresh", () => {
     profileRefreshActive = false;
     stopProfileTimer();
     mainWindow.removeListener("focus", startProfileTimer);
+    mainWindow.removeListener("focus", wakeAccountLive);
     mainWindow.removeListener("blur", stopProfileTimer);
     centralAuth.stopProfileRefresh();
   });
@@ -3995,6 +4010,27 @@ export async function createApplicationServices({
     },
   );
   teamWebRtcBridge.on("accountServersChanged", () => void Effect.runPromise(remoteServers.invalidateDirectory()));
+  const liveConnection = createAccountLiveConnection({
+    apiUrl: () => centralAuth.resolveApiUrl("/"),
+    bearer: () => centralAuth.liveSocketBearer(),
+    refused: (bearer) => centralAuth.liveSocketRefused(bearer),
+    resolveProxy: resolveSessionProxy,
+    changed: (topics) => {
+      if (topics.has("servers")) void Effect.runPromise(remoteServers.invalidateDirectory());
+      if (topics.has("profile")) void refreshAccountProfile();
+      if (topics.has("credits")) forwardAccountCreditsChanged();
+    },
+  });
+  accountLive = liveConnection;
+  const accountLiveAuthChanged = (state: CentralAuthState) => liveConnection.authChanged(state);
+  centralAuth.on("changed", accountLiveAuthChanged);
+  liveConnection.authChanged(centralAuth.getState());
+  powerMonitor.on("resume", wakeAccountLive);
+  teardown.push(TEARDOWN_ORDER.remoteServers, "the account live socket", () => {
+    centralAuth.off("changed", accountLiveAuthChanged);
+    powerMonitor.removeListener("resume", wakeAccountLive);
+    liveConnection.stop();
+  });
   teardown.push(TEARDOWN_ORDER.remoteServers, "the remote servers", () => {
     serverClaimWatch.stop();
     return runCauseEffect(remoteServers.stop());
@@ -4652,6 +4688,7 @@ export async function createApplicationServices({
     remoteServers,
     localServers,
     centralAuth,
+    accountLive: liveConnection,
     skills,
     hostedSites,
     billing,
