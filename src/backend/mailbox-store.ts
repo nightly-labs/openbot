@@ -3427,20 +3427,16 @@ export class MailboxStore {
     this: MailboxStore,
     agentId: string,
     sentWorkSteps: ReadonlyMap<string, string>,
-    startedDeliveryIds: ReadonlySet<string>,
+    lane: string | null,
   ): Effect.fn.Return<void, StoredStateFailure> {
     try {
       const messages = this.#messagesById();
-      const started = [...startedDeliveryIds].flatMap((id) => this.#deliveryById(id) ?? [])[0];
-      if (!started) return;
-      const lane = this.#laneOf(started, messages);
       let marked = false;
       for (const delivery of this.#queuedFor(agentId)) {
         const continuation = delivery.resumeAfterUsageLimit;
         if (
           !continuation ||
           continuation.recapSent ||
-          startedDeliveryIds.has(delivery.id) ||
           sentWorkSteps.get(continuation.turnId) !== continuation.workSteps ||
           this.#laneOf(delivery, messages) !== lane
         )
