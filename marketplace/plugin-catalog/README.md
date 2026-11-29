@@ -54,7 +54,7 @@ Rules for a new entry:
   no listing may name one.
 - A `link` flow can take `scope`, the OAuth scope that the sign-in asks for when the server names
   none in its 401 answer or its resource metadata. The host keeps an earlier sign-in that does not
-  hold this scope as a sign-in that is needed again.
+  hold this scope as a sign-in that is needed again, so the app shows its sign-in button.
 
 ## Paper
 

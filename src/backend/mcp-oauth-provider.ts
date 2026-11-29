@@ -229,7 +229,6 @@ export class McpOAuth implements McpOAuthAuthority {
     if (!key) return null;
     const stored = yield* mcpSync(() => this.#options.storage.read(key));
     if (!stored?.tokens) return null;
-    yield* this.#recordMissingCatalogScope(key, stored);
     const fallback = stored.tokens.access_token;
     if (!expiringSoon(stored)) return fallback;
     if (!credentialIssuer(stored.tokens, stored)) return fallback;
@@ -277,15 +276,11 @@ export class McpOAuth implements McpOAuthAuthority {
     if (neededScope !== stored.neededScope) yield* this.#options.storage.write(key, { ...stored, neededScope });
   }).bind(this);
 
-  readonly #recordMissingCatalogScope = Effect.fn("McpOAuth.recordMissingCatalogScope")(function* (
-    this: McpOAuth,
-    key: string,
-    stored: McpOAuthRecord,
-  ) {
-    const missing = missingScope(this.#catalogScope(key), scopeUnion(stored.tokens?.scope, stored.neededScope));
-    if (!missing || stored.app) return;
-    yield* this.#options.storage.write(key, { ...stored, neededScope: scopeUnion(stored.neededScope, missing) });
-  });
+  #needsScope(key: string, stored: McpOAuthRecord | null | undefined): boolean {
+    if (stored?.neededScope !== undefined) return true;
+    if (!stored?.tokens || stored.app) return false;
+    return missingScope(this.#catalogScope(key), stored.tokens.scope ?? "") !== undefined;
+  }
 
   #catalogScope(key: string): string | undefined {
     const resource = builtInResourceKey(mcpOAuthServerUrl(key));
@@ -426,10 +421,10 @@ export class McpOAuth implements McpOAuthAuthority {
       begin: (lookup) =>
         Effect.gen({ self: this }, function* () {
           const stored = this.#options.storage.read(key);
-          if (cancelled || abandoned || (stored?.tokens && stored.neededScope === undefined)) return false;
+          if (cancelled || abandoned || (stored?.tokens && !this.#needsScope(key, stored))) return false;
           const controller = new AbortController();
           const fetchFn = provider.watchRegistration(this.#fetch(key, controller.signal));
-          const serverLookup = stored?.neededScope === undefined ? lookup : "this-server-or-origin";
+          const serverLookup = this.#needsScope(key, stored) ? "this-server-or-origin" : lookup;
           return yield* withTimeout(
             Effect.gen(function* () {
               if (!(yield* namesAuthorizationServer(resource, fetchFn, serverLookup))) return false;
@@ -568,7 +563,7 @@ export class McpOAuth implements McpOAuthAuthority {
   needsSignIn(url: string): boolean {
     const key = mcpOAuthAccountKey(url);
     const record = key === null ? undefined : this.#options.storage.read(key);
-    if (record?.tokens) return record.neededScope !== undefined;
+    if (record?.tokens) return key !== null && this.#needsScope(key, record);
     return record?.lostAt !== undefined || record?.app !== undefined;
   }
 
