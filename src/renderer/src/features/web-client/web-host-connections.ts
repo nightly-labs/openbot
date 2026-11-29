@@ -338,12 +338,17 @@ export function createWebHostConnections(options: {
     const listed = new Map(hosts.map((host) => [host.hostId, host]));
     for (const [hostId, entry] of entries) {
       const host = listed.get(hostId);
-      if (!host || hostId === selected?.hostId || host.devicePublicKey !== entry.host.devicePublicKey)
+      if (
+        !host ||
+        host.hidden === true ||
+        hostId === selected?.hostId ||
+        host.devicePublicKey !== entry.host.devicePublicKey
+      )
         void stop(hostId);
     }
     const now = Date.now();
     for (const host of hosts) {
-      if (host.hostId === selected?.hostId || entries.has(host.hostId)) continue;
+      if (host.hidden === true || host.hostId === selected?.hostId || entries.has(host.hostId)) continue;
       if ((restingUntil.get(host.hostId) ?? 0) > now) continue;
       restingUntil.delete(host.hostId);
       start(host);
