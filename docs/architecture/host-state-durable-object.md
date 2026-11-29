@@ -2,8 +2,9 @@
 
 Status: slices 1 to 3 are in the code behind `HOST_STATE_MODE`. Production has the `HOST_STATE`
 binding and the migration tag `host-state-v1` since 2026-11-28 (step 2 of the production deploy,
-approved by the developer). The production mode is `write` since 2026-11-29 (step 3, approved by the
-developer); `env.preview` and `env.test` stay `off`. The preview Worker has no binding: CI publishes it only
+approved by the developer). The production mode was `write` from 2026-11-29 06:12 UTC (step 3,
+approved by the developer), and is `read` since 2026-11-29 (step 4, approved by the developer);
+`env.preview` and `env.test` stay `off`. The preview Worker has no binding: CI publishes it only
 with `wrangler versions upload`, which does not apply a Durable Object migration. Wrangler gives an
 environment the top-level `migrations` when the environment has none, so `env.preview` sets
 `migrations` to `[]` and `durable_objects` to no bindings.
