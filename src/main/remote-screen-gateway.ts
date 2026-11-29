@@ -826,6 +826,7 @@ export class RemoteScreenGateway {
         return;
       }
       if (!this.#viewerAuthorized(request, session)) return sendText(response, 401, "Remote viewer is not authorized.");
+      if (!session.clientSocket && session.viewerAbsenceTimer) this.#closeWhenViewerStaysAway(session);
       if (!route.startsWith("moonlight")) return sendText(response, 404, "Remote route not found.");
       const upstreamPath = route.slice("moonlight".length) || "/";
       if (!allowedMoonlightPath(upstreamPath)) return sendText(response, 404, "Moonlight route is not exposed.");
