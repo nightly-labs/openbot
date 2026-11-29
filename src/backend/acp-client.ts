@@ -3470,6 +3470,21 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         });
       return;
     }
+    if (update.sessionUpdate === "session_info_update") {
+      const usage = this.#flavor.tokenUsage?.(update);
+      if (usage)
+        this.emit("notification", {
+          method: "thread/tokenUsage/updated",
+          params: {
+            threadId: thread.id,
+            tokenUsage: {
+              last: { totalTokens: usage.usedTokens },
+              modelContextWindow: usage.windowTokens,
+              estimated: true,
+            },
+          },
+        });
+    }
     if (update.sessionUpdate === "compaction_update") {
       if (update.status === "completed") this.#compacted(thread);
       return;
