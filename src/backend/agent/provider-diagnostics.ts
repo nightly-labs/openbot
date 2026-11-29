@@ -1,3 +1,5 @@
+import { sourceText } from "@openbot/i18n/source";
+
 export function isMcpSubsystemDiagnostic(message: string): boolean {
   if (/openbot/i.test(message)) return false;
   return /\b(mcp|rmcp)\b|\bworker quit with (?:fatal|join error|reason):/i.test(message);
@@ -268,7 +270,9 @@ export const GEMINI_INVALID_CREDENTIALS = /\bRequest had invalid authentication 
 export const GEMINI_LICENSE_REFUSED = /\b(?:do(?:es)? not|don't) have a valid license\b/iu;
 
 export function isGeminiLicenseRefusal(provider: string | undefined, message: string): boolean {
-  return provider === "antigravity" && GEMINI_LICENSE_REFUSED.test(message);
+  if (provider !== "antigravity") return false;
+  const shownRefusal = sourceText("error.provider.antigravityLicenseRefused", { detail: "" }).trimEnd();
+  return GEMINI_LICENSE_REFUSED.test(message) || message.startsWith(shownRefusal);
 }
 
 const IMAGE_COUNT_LIMIT =
