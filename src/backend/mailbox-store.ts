@@ -2607,6 +2607,33 @@ export class MailboxStore {
     return reply !== undefined && isAnswer(reply) && this.#answeredRequestOf(agentId, reply) !== undefined;
   }
 
+  userRequestOfReply(agentId: string, messageId: string): DeliveryContext | null {
+    const sourceTurnIds = this.#sourceTurnIds();
+    const seen = new Set<string>();
+    let reply = this.#messageById(messageId);
+    while (reply && isAnswer(reply) && !seen.has(reply.id)) {
+      seen.add(reply.id);
+      const request = this.#answeredRequestOf(agentId, reply);
+      const turnId = request ? sourceTurnIds.get(request.id) : undefined;
+      if (!turnId) return null;
+      const started = this.#deliveriesFor(agentId).filter(
+        (delivery) =>
+          delivery.turnId === turnId ||
+          delivery.planContinuation?.turnIds.includes(turnId) === true ||
+          delivery.resumeAfterUsageLimit?.previousTurnIds.includes(turnId) === true,
+      );
+      const fromUser = started.find((delivery) => this.#messageById(delivery.messageId)?.sender.kind === "user");
+      if (fromUser) {
+        const context = this.#context(fromUser);
+        return context.channelId === undefined ? context : null;
+      }
+      reply = started
+        .map((delivery) => this.#messageById(delivery.messageId))
+        .find((message) => message !== undefined && isAnswer(message) && this.#answeredRequestOf(agentId, message));
+    }
+    return null;
+  }
+
   followsUpOwnAnswer(delivery: QueueDelivery): boolean {
     if (delivery.sender.kind !== "agent" || !delivery.replyToMessageId || delivery.expectsReply !== false) return false;
     const replied = this.#messageById(delivery.replyToMessageId);

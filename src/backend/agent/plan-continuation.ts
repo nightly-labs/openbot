@@ -183,6 +183,7 @@ interface Chain {
   plan: ConversationPlan | null;
   openSteps: string;
   earlierSteps: ReadonlySet<string>;
+  origin?: string | undefined;
 }
 
 function laneKey(agentId: string, taskId: string | null): string {
@@ -198,6 +199,7 @@ function openSteps(plan: ConversationPlan, earlierSteps: ReadonlySet<string>): C
 export class PlanContinuation {
   readonly #limit: number;
   readonly #chains = new Map<string, Chain>();
+  readonly #originCounts = new Map<string, { origin: string; count: number }>();
 
   constructor(options: PlanContinuationOptions) {
     this.#limit = options.limit;
@@ -216,6 +218,7 @@ export class PlanContinuation {
     answer: string | undefined;
     finishCheck?: FinishCheckMode;
     nextStep?: boolean;
+    origin?: string | undefined;
   }): ({ kind: ContinuationKind } & ContinuationCount) | typeof STOPPED | FinishCheckPending | null {
     const key = laneKey(input.agentId, input.taskId);
     const previous = this.#chains.get(key);
@@ -230,7 +233,7 @@ export class PlanContinuation {
       : new Set(
           (input.earlierPlan?.steps ?? []).filter((step) => step.status !== "completed").map((step) => stepKey(step)),
         );
-    const count = chained ? previous.count : 0;
+    const count = chained ? previous.count : this.#originCount(key, input.origin);
     const open = plan ? openSteps(plan, earlierSteps) : [];
     const nextSteps = chained ? previous.nextSteps : 0;
     const checks = chained ? previous.checks : 0;
@@ -238,7 +241,7 @@ export class PlanContinuation {
     const mode = input.finishCheck ?? "no";
     const checkAtLimit = (): FinishCheckPending | null => {
       if (!chained || mode === "no") return null;
-      this.#chains.set(key, {
+      this.#keep(key, {
         deliveryIds: new Set(input.deliveryIds),
         count,
         kind: "finishCheck",
@@ -252,6 +255,7 @@ export class PlanContinuation {
         plan,
         openSteps: JSON.stringify(open.map(stepKey)),
         earlierSteps,
+        origin: input.origin,
       });
       return { kind: "check", continuations: count, earlierGaps };
     };
@@ -275,7 +279,7 @@ export class PlanContinuation {
     )
       kind = "nextStep";
     else if (mode !== "no" && checks < FINISH_CHECK_LIMIT) {
-      this.#chains.set(key, {
+      this.#keep(key, {
         deliveryIds: new Set(input.deliveryIds),
         count,
         kind: "finishCheck",
@@ -288,6 +292,7 @@ export class PlanContinuation {
         plan,
         openSteps: JSON.stringify(open.map(stepKey)),
         earlierSteps,
+        origin: input.origin,
       });
       return { kind: "check", continuations: count, earlierGaps };
     } else return checkAtLimit();
@@ -295,7 +300,7 @@ export class PlanContinuation {
       kind === "plan"
         ? { current: count + 1, limit: this.#limit }
         : { current: nextSteps + 1, limit: nextSteps + Math.min(NEXT_STEP_LIMIT - nextSteps, this.#limit - count) };
-    this.#chains.set(key, {
+    this.#keep(key, {
       deliveryIds: new Set(input.deliveryIds),
       count: count + 1,
       kind,
@@ -308,8 +313,19 @@ export class PlanContinuation {
       plan,
       openSteps: JSON.stringify(open.map(stepKey)),
       earlierSteps,
+      origin: input.origin,
     });
     return { kind, ...shown };
+  }
+
+  #originCount(key: string, origin: string | undefined): number {
+    const kept = this.#originCounts.get(key);
+    return origin !== undefined && kept?.origin === origin ? kept.count : 0;
+  }
+
+  #keep(key: string, chain: Chain): void {
+    this.#chains.set(key, chain);
+    if (chain.origin !== undefined) this.#originCounts.set(key, { origin: chain.origin, count: chain.count });
   }
 
   afterFinishCheck(
@@ -327,7 +343,7 @@ export class PlanContinuation {
       current: chain.checks + 1,
       limit: chain.checks + Math.min(FINISH_CHECK_LIMIT - chain.checks, this.#limit - chain.count),
     };
-    this.#chains.set(key, {
+    this.#keep(key, {
       ...chain,
       count: chain.count + 1,
       checks: chain.checks + 1,
@@ -431,5 +447,6 @@ export class PlanContinuation {
 
   dispose(): void {
     this.#chains.clear();
+    this.#originCounts.clear();
   }
 }
