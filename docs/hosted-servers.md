@@ -830,6 +830,24 @@ that blocked is not confirmed: the processes were gone after the restart.
 interval against fake apps that write, stop writing or never write the file, that did not finish
 their start, that quit, or that are not `openbot`.
 
+## Stuck agent setup
+
+The watchdog does not see a main thread that runs but whose agent setup never finishes: the heartbeat
+continues, and no agent or provider starts. On a hosted server, main checks the agent setup 15 minutes
+after the start (`src/main/stuck-setup-restart.ts`). When it did not succeed, main writes the time to
+`~/.config/OpenBot/openbot-stuck-setup-restart-v1.json`, logs "Agent setup did not finish after
+15m", and quits. `Restart=always` (or the container restart policy) starts it again. Main does this
+once at most until the machine starts again: when the recorded time is after the boot, it only logs
+the stuck setup. When main cannot write the file, it does not quit, so a full disk cannot cause a
+restart loop.
+
+In November 2026 a Standard server on Leaseweb (0.80.0) stayed in agent setup for 3 days, before its
+providers started. No client could use it, and the automatic update waited for the setup. The step
+that did not finish is not confirmed. `scripts/hosted-stuck-setup-restart-e2e.ts`
+(`bun run test:hosted-stuck-setup-restart`) runs the check with a 50 ms delay for a finished setup,
+a stuck setup, a second check in the same boot, a new boot, a damaged or unwritable record, and a
+shutdown before the check.
+
 ## Memory
 
 One systemd unit holds OpenBot, its browser tabs and every agent process: one `claude` process for
