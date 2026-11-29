@@ -148,6 +148,7 @@ export interface McpOAuthOptions {
   revocationTimeoutMs?: number;
   logger?: Pick<Logger, "warn">;
   lookup?: AddressLookup;
+  catalogScopes?: () => ReadonlyArray<{ url: string; scope: string }>;
 }
 
 export const MCP_TOKEN_TIMEOUT_MS = 10_000;
@@ -228,6 +229,7 @@ export class McpOAuth implements McpOAuthAuthority {
     if (!key) return null;
     const stored = yield* mcpSync(() => this.#options.storage.read(key));
     if (!stored?.tokens) return null;
+    yield* this.#recordMissingCatalogScope(key, stored);
     const fallback = stored.tokens.access_token;
     if (!expiringSoon(stored)) return fallback;
     if (!credentialIssuer(stored.tokens, stored)) return fallback;
@@ -274,6 +276,23 @@ export class McpOAuth implements McpOAuthAuthority {
     const neededScope = union.length <= MAX_NEEDED_SCOPE_LENGTH ? union : (stored.neededScope ?? "");
     if (neededScope !== stored.neededScope) yield* this.#options.storage.write(key, { ...stored, neededScope });
   }).bind(this);
+
+  readonly #recordMissingCatalogScope = Effect.fn("McpOAuth.recordMissingCatalogScope")(function* (
+    this: McpOAuth,
+    key: string,
+    stored: McpOAuthRecord,
+  ) {
+    const missing = missingScope(this.#catalogScope(key), scopeUnion(stored.tokens?.scope, stored.neededScope));
+    if (!missing || stored.app) return;
+    yield* this.#options.storage.write(key, { ...stored, neededScope: scopeUnion(stored.neededScope, missing) });
+  });
+
+  #catalogScope(key: string): string | undefined {
+    const resource = builtInResourceKey(mcpOAuthServerUrl(key));
+    if (resource === null) return undefined;
+    const listed = this.#options.catalogScopes?.().find((entry) => builtInResourceKey(entry.url) === resource);
+    return listed?.scope || undefined;
+  }
 
   readonly #end = Effect.fn("McpOAuth.end")(function* (this: McpOAuth, key: string, rejected: string) {
     const stored = yield* mcpSync(() => this.#options.storage.read(key));
@@ -749,6 +768,7 @@ export class McpOAuth implements McpOAuthAuthority {
       legacyIssuer: legacyIssuer(stored),
       hasUnboundCredentials: hasUnboundCredentials(stored),
       unansweredRedirectUrl,
+      catalogScope: this.#catalogScope(key),
     });
   }
 }
@@ -776,6 +796,7 @@ interface ClientProviderOptions {
   legacyIssuer: string | undefined;
   hasUnboundCredentials: boolean;
   unansweredRedirectUrl?: string | undefined;
+  catalogScope: string | undefined;
 }
 
 class McpOAuthClientProvider implements OAuthClientProvider {
@@ -854,7 +875,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
 
   get clientMetadata(): OAuthClientMetadata & { application_type: "native" } {
     const { app } = this.#record();
-    const scope = app ? app.scope : this.#authorizationServerScope();
+    const scope = app ? app.scope : (this.#authorizationServerScope() ?? this.#options.catalogScope);
     const methods = this.#discoveryState?.authorizationServerMetadata?.token_endpoint_auth_methods_supported;
     return {
       client_name: MCP_CLIENT_NAME,
@@ -1143,7 +1164,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
         const client = this.#registeredClient ?? (replaced ? authorized : undefined);
         yield* this.#save({
           ...(client ? { client } : {}),
-          tokens,
+          tokens: this.#withGrantedScope(tokens),
           obtainedAt: Date.now(),
           lostAt: undefined,
           ...(this.#exchangingCode ? { neededScope: undefined } : {}),
@@ -1151,6 +1172,14 @@ class McpOAuthClientProvider implements OAuthClientProvider {
         this.#registeredClient = undefined;
       }),
     );
+  }
+
+  #withGrantedScope(tokens: OAuthTokens): OAuthTokens {
+    if (tokens.scope !== undefined || !this.#options.catalogScope) return tokens;
+    const requested = this.#exchangingCode
+      ? ((this.#openedUrl && new URL(this.#openedUrl).searchParams.get("scope")) ?? this.#options.catalogScope)
+      : this.#record().tokens?.scope;
+    return requested ? { ...tokens, scope: requested } : tokens;
   }
 
   readonly refresh = Effect.fn("McpOAuthClientProvider.refresh")(function* (
@@ -1524,6 +1553,12 @@ function withAppScope(authorizationUrl: URL, app: McpOAuthApp | undefined): URL 
   if (app.scope.split(/\s+/).includes("offline_access") && !url.searchParams.has("prompt"))
     url.searchParams.set("prompt", "consent");
   return url;
+}
+
+function missingScope(wanted: string | undefined, held: string): string | undefined {
+  const heldScopes = new Set(held.split(/\s+/).filter(Boolean));
+  const missing = wanted?.split(/\s+/).filter((scope) => scope && !heldScopes.has(scope)) ?? [];
+  return missing.length > 0 ? missing.join(" ") : undefined;
 }
 
 function scopeUnion(...scopes: ReadonlyArray<string | null | undefined>): string {

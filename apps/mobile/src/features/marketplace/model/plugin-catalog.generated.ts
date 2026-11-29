@@ -24,7 +24,7 @@ export interface MobilePluginAuthField {
 }
 
 export type MobilePluginAuthFlow =
-  | { id: string; kind: "link"; label: string }
+  | { id: string; kind: "link"; label: string; scope?: string }
   | {
       id: string;
       kind: "key";
@@ -3541,7 +3541,7 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
       "DataForSEO lets agents read search results, keyword volumes, backlinks, rankings and on-page data. Each user signs in to their own DataForSEO account through the browser, and each request is paid from that account's balance.",
     category: "research",
     creatorName: "DataForSEO",
-    version: "1.0.0",
+    version: "1.1.0",
     prompts: [
       { id: "prompt-keywords", text: "What is the monthly search volume for these keywords in the US?" },
       { id: "prompt-serp", text: "Who ranks in the top ten on Google for this query?" },
@@ -3561,7 +3561,7 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
           name: "dataforseo",
           transport: "http",
           url: "https://mcp.dataforseo.com/mcp",
-          auth: [{ id: "dataforseo-oauth", kind: "link", label: "Sign in" }],
+          auth: [{ id: "dataforseo-oauth", kind: "link", label: "Sign in", scope: "api" }],
         },
       },
     ],
