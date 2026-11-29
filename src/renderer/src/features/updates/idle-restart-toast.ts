@@ -51,6 +51,7 @@ export function createIdleRestartToast(options: {
         description: view.description,
         duration: Number.POSITIVE_INFINITY,
         dismissible: false,
+        closeButton: false,
         action: {
           label: view.action,
           onClick: (event: MouseEvent) => {
