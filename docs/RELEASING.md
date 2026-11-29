@@ -673,7 +673,7 @@ It logs in to Azure, then signs a throwaway executable once immediately and once
 the delay between login and signing in a release build. It uploads and publishes nothing. Run it once
 after a change to the Azure setup or to `electron-builder.windows-signing.yml`, before the next tag.
 
-Installed OpenBot builds check for updates shortly after launch and every four minutes. A new version
+Installed OpenBot builds check for updates shortly after launch and roughly every hour (60 minutes ±25%). A new version
 goes to a part of the installs first (see [Staged rollout](#staged-rollout)). New versions
 download automatically while **Automatically download updates** is on, which is the default and is
 persisted per user in `openbot-update-preference-v1.json`; with the setting off, a download starts
@@ -778,7 +778,7 @@ such as the SHA-512 or the size of a file.
 that each other value is the same. It uploads only these four `.yml` files, downloads them again and
 compares them. It never uploads, replaces or deletes a binary. It refuses a draft, and only a run
 from `main` uploads. At 100 it removes the field, so the manifests are the same as before the stage.
-Installs read the new percentage at their next check, which is at most four minutes later.
+Installs read the new percentage at their next check, which is at most 75 minutes later.
 
 ### Pause a release
 

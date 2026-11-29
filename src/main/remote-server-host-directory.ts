@@ -12,15 +12,33 @@ import type { StoredRemoteServer } from "./remote-server-stored-shape";
 import type { RemoteWorkflowError } from "./remote-service-effects";
 import { fingerprint } from "./team-store";
 
+export function jitteredPollDelay(intervalMs: number): number {
+  if (intervalMs <= 0) return 0;
+  return Math.round(intervalMs * (0.75 + Math.random() * 0.5));
+}
+
 export function watchRemoteHostDirectory(options: {
   isActive(): boolean;
   refresh(): Effect.Effect<void, RemoteWorkflowError>;
 }): () => void {
-  const timer = setInterval(() => {
-    if (options.isActive()) void Effect.runPromise(options.refresh().pipe(Effect.catch(() => Effect.void)));
-  }, REMOTE_ACCOUNT_CHECK_INTERVAL_MS);
-  timer.unref();
-  return () => clearInterval(timer);
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const schedule = () => {
+    if (stopped) return;
+    timer = setTimeout(() => {
+      timer = null;
+      if (stopped) return;
+      if (options.isActive()) void Effect.runPromise(options.refresh().pipe(Effect.catch(() => Effect.void)));
+      schedule();
+    }, jitteredPollDelay(REMOTE_ACCOUNT_CHECK_INTERVAL_MS));
+    timer.unref();
+  };
+  schedule();
+  return () => {
+    stopped = true;
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  };
 }
 
 const SERVER_CLAIM_FIRST_REFRESH_MS = 5_000;
