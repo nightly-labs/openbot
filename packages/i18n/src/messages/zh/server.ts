@@ -13,6 +13,8 @@ export const messages = {
   "server.connection.loading": "正在加载 {name}",
   "server.connection.connecting": "正在连接 {name}",
   "server.connection.reconnecting": "正在重新连接 {name}",
+  "server.connection.unreachable": "无法连接到 {name}",
+  "server.connection.unreachableHint": "请确认它的电脑已开机并打开了 OpenBot。如果都没问题，请换一个网络试试。",
   "server.connection.blocked": "{name} 需要你的处理",
   "server.connection.nextRetry": "{seconds} 秒后重试。",
   "server.connection.wakeHint": "使用该工作区，或选择“重试”来启动服务器。",

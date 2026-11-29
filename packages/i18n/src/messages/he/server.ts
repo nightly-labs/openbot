@@ -13,6 +13,8 @@ export const messages = {
   "server.connection.loading": "טוען את {name}",
   "server.connection.connecting": "מתחבר אל {name}",
   "server.connection.reconnecting": "מתחבר מחדש אל {name}",
+  "server.connection.unreachable": "אין גישה אל {name}",
+  "server.connection.unreachableHint": "יש לוודא שהמחשב שלו פועל וש-OpenBot פתוח. אם כן, כדאי לנסות רשת אחרת.",
   "server.connection.blocked": "{name} דורש את תשומת לבך",
   "server.connection.nextRetry": "הניסיון הבא בעוד {seconds} שניות.",
   "server.connection.wakeHint": "אפשר להשתמש בסביבת העבודה הזו או לבחור ניסיון חוזר כדי להפעיל את השרת.",

@@ -14,6 +14,9 @@ export const messages = {
   "server.connection.loading": "{name} laden",
   "server.connection.connecting": "Verbinden met {name}",
   "server.connection.reconnecting": "Opnieuw verbinden met {name}",
+  "server.connection.unreachable": "{name} is niet bereikbaar",
+  "server.connection.unreachableHint":
+    "Controleer of de computer aan staat en OpenBot open is. Is dat zo, probeer dan een ander netwerk.",
   "server.connection.blocked": "{name} heeft je aandacht nodig",
   "server.connection.nextRetry": "Volgende poging over {seconds} seconden.",
   "server.connection.wakeHint": "Gebruik deze werkruimte of kies Opnieuw om de server te starten.",

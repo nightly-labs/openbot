@@ -14,6 +14,9 @@ export const messages = {
   "server.connection.loading": "Wczytywanie: {name}",
   "server.connection.connecting": "Łączenie z: {name}",
   "server.connection.reconnecting": "Ponowne łączenie z: {name}",
+  "server.connection.unreachable": "Nie można połączyć się z: {name}",
+  "server.connection.unreachableHint":
+    "Sprawdź, czy jego komputer jest włączony, a OpenBot otwarty. Jeśli tak, spróbuj innej sieci.",
   "server.connection.blocked": "{name} wymaga twojej uwagi",
   "server.connection.nextRetry": "Następna próba za {seconds} s.",
   "server.connection.wakeHint": "Użyj tego obszaru roboczego lub wybierz „Ponów”, aby uruchomić serwer.",
