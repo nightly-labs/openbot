@@ -624,7 +624,9 @@ function sessionCopyOpen(session: HostStateSession, hostId: string, now: number)
   );
 }
 
-const SIGNED_IN_SESSION_SQL = `SELECT a.user_id AS account_user_id, a.last_used_at AS account_last_used_at,
+function signedInSessionSql(account: SignedInAccount): string {
+  const match = "authSessionHash" in account ? "a.token_hash = ?" : "a.id = ? AND a.user_id = ?";
+  return `SELECT a.user_id AS account_user_id, a.last_used_at AS account_last_used_at, a.token_hash AS account_token_hash,
          t.session_id, t.expires_at, t.ended_at, t.membership_id, t.host_id, t.user_id, t.role, t.status,
          t.auth_epoch, t.signal_home
        FROM auth_sessions a
@@ -642,10 +644,17 @@ const SIGNED_IN_SESSION_SQL = `SELECT a.user_id AS account_user_id, a.last_used_
            SELECT 1 FROM auth_sessions b WHERE b.token_hash = t.auth_session_hash
              AND b.user_id = t.session_user_id AND b.revoked_at IS NULL AND b.expires_at > ?
          ))
-       WHERE a.token_hash = ? AND a.revoked_at IS NULL AND a.expires_at > ?
+       WHERE ${match} AND a.revoked_at IS NULL AND a.expires_at > ?
        LIMIT 1`;
+}
 
-type SignedInSessionRow = { account_user_id: string; account_last_used_at: number } & (
+function signedInAccountValues(account: SignedInAccount): string[] {
+  return "authSessionHash" in account ? [account.authSessionHash] : [account.authSessionId, account.userId];
+}
+
+export type SignedInAccount = { authSessionHash: string } | { authSessionId: string; userId: string };
+
+type SignedInSessionRow = { account_user_id: string; account_last_used_at: number; account_token_hash: string } & (
   | RemoteSessionRow
   | { [Column in keyof RemoteSessionRow]: null }
 );
@@ -656,7 +665,7 @@ export interface SignedInSession {
 }
 
 function signedInSession(row: SignedInSessionRow): SignedInSession {
-  const { account_user_id: userId, account_last_used_at: _, ...session } = row;
+  const { account_user_id: userId, account_last_used_at: _, account_token_hash: _hash, ...session } = row;
   return { userId, session: session.session_id === null ? null : session };
 }
 
@@ -3077,15 +3086,16 @@ export class RemoteControlPlane {
   readonly findSignedInSession = Effect.fn("RemoteControlPlane.findSignedInSession")(
     function* (
       this: RemoteControlPlane,
-      input: { authSessionHash: string; sessionId: string; boundToAuthSession: boolean },
+      input: SignedInAccount & { sessionId: string; boundToAuthSession: boolean },
     ): Effect.fn.Return<SignedInSession | null, RemoteFailure, RemoteDependencies> {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
+      const sql = signedInSessionSql(input);
       const read = (database: D1Database) =>
         remoteCall(() =>
           database
-            .prepare(SIGNED_IN_SESSION_SQL)
-            .bind(input.sessionId, input.boundToAuthSession ? 1 : 0, now, input.authSessionHash, now)
+            .prepare(sql)
+            .bind(input.sessionId, input.boundToAuthSession ? 1 : 0, now, ...signedInAccountValues(input), now)
             .first<SignedInSessionRow>(),
         );
       const replicaRow = yield* read(replicaD1(dependencies.database));
@@ -3094,7 +3104,7 @@ export class RemoteControlPlane {
           ? replicaRow
           : yield* read(primaryD1(dependencies.database));
       if (!row) return null;
-      yield* updateSessionActivity(dependencies.database, input.authSessionHash, row.account_last_used_at, now).pipe(
+      yield* updateSessionActivity(dependencies.database, row.account_token_hash, row.account_last_used_at, now).pipe(
         Effect.mapError(() => new RemoteOperationError({})),
       );
       return signedInSession(row);
