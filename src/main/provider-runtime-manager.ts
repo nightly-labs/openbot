@@ -90,6 +90,23 @@ const COMMIT_ATTEMPTS = 3;
 const DOWNLOAD_STALL_MS = 60_000;
 const SMALL_FILE_ATTEMPT_MS = 30_000;
 const SMALL_FILE_RETRIES = 2;
+const TRANSIENT_NETWORK_CODES = new Set([
+  "ECONNRESET",
+  "ECONNREFUSED",
+  "ECONNABORTED",
+  "ETIMEDOUT",
+  "EPIPE",
+  "ENETDOWN",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "EAI_AGAIN",
+  "ENOTFOUND",
+  "UND_ERR_SOCKET",
+  "UND_ERR_CLOSED",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+]);
 const HELD_SOURCE_WAITS_MS: readonly number[] = [100, 200, 400, 800];
 const HELD_STAGE_WAIT_MS = 60_000;
 const STAGING_PREFIXES = [".staging-", ".installing-", ".replaced-"];
@@ -1220,7 +1237,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         Effect.retry({
           times: SMALL_FILE_RETRIES,
           schedule: Schedule.exponential("1 second"),
-          while: ({ cause }) => isTransientRequestError(cause),
+          while: ({ cause }) => !this.#stopping && isTransientRequestError(cause),
         }),
         Effect.mapError((failure) => (isTransientRequestError(failure.cause) ? unreachableFailure(failure) : failure)),
       );
@@ -2001,9 +2018,13 @@ function requestFailure(url: string, error: unknown): ProviderRuntimeFailure {
 }
 
 function isTransientRequestError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (error.name === "TimeoutError") return true;
+  const cause = error.cause;
   return (
-    error instanceof Error &&
-    (error.name === "TimeoutError" || (error.name === "TypeError" && error.cause instanceof Error))
+    error.name === "TypeError" &&
+    cause instanceof Error &&
+    (cause.name === "TimeoutError" || TRANSIENT_NETWORK_CODES.has(errorCode(cause) ?? ""))
   );
 }
 
