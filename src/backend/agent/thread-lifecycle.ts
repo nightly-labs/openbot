@@ -657,13 +657,21 @@ export class ThreadLifecycle {
     const section = this.#sectionTeammates(agent.id);
     const proxy = client.provider === "codex" ? yield* this.#proxyFingerprint(mcpServers) : null;
     const instructionsFile = yield* this.#instructionsFile(agent, client);
-    const config = yield* this.codexConfigEffect(agent, client, mcpServers, own, toolRuntimes, environment);
     const { sharedRoot, ...workspace } = yield* providerWorkspace(
       agent,
       client.provider,
       this.#store.sharedRoot,
       this.writeAreas(),
     ).pipe(toThreadOperationFailed);
+    const config = yield* this.codexConfigEffect(
+      agent,
+      client,
+      mcpServers,
+      own,
+      toolRuntimes,
+      environment,
+      workspace.runtimeWorkspaceRoots,
+    );
     const params: DynamicRecord = {
       ...config,
       model: agent.model,
@@ -853,6 +861,7 @@ export class ThreadLifecycle {
     own: CodexOwnServers,
     toolRuntimes: McpToolRuntimes,
     environment: Readonly<Record<string, string>>,
+    workspaceRoots: readonly string[],
   ): Effect.fn.Return<
     {
       config?: {
@@ -893,7 +902,9 @@ export class ThreadLifecycle {
           ...CODEX_DIRECT_ONLY_NAMESPACES,
           ...codexDirectMcpNamespaces(servers),
         ],
-        ...(yield* codexSandboxConfig(agent, this.#store.sharedRoot, this.writeAreas()).pipe(toThreadOperationFailed)),
+        ...(yield* codexSandboxConfig(agent, this.#store.sharedRoot, this.writeAreas(), workspaceRoots).pipe(
+          toThreadOperationFailed,
+        )),
         ...Object.fromEntries(
           Object.entries(environment).map(([name, value]) => [`shell_environment_policy.set.${name}`, value]),
         ),
@@ -1379,6 +1390,7 @@ export class ThreadLifecycle {
         yield* this.codexOwnServersEffect(client, configs, toolRuntimes),
         toolRuntimes,
         this.#agentEnvironment(),
+        workspace.runtimeWorkspaceRoots,
       )),
     };
   }).bind(this);
