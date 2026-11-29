@@ -313,6 +313,7 @@
     "test:antigravity-mcp-load-failure": "bun scripts/antigravity-mcp-load-failure-e2e.ts",
     "test:antigravity-expired-token": "bun scripts/antigravity-expired-token-e2e.ts",
     "test:claude-foreign-session": "bun scripts/claude-foreign-session-e2e.ts",
+    "test:claude-missing-session": "bun scripts/claude-missing-session-e2e.ts",
     "test:mcp-catalog": "bun scripts/mcp-catalog-smoke.ts",
     "test:plugin-catalog": "bun scripts/plugin-catalog-e2e.ts",
     "test:mcp-oauth": "bun scripts/mcp-oauth-e2e.ts",
