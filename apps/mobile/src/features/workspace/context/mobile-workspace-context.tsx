@@ -967,6 +967,24 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     (serverId: string) => hasCapability(serverCapabilities.current, serverId, PUSH_NOTIFICATION_THREADS_CAPABILITY),
     [],
   );
+  const applyPushPreviews = useCallback(
+    (
+      previews: readonly {
+        serverId: string;
+        agentId: string;
+        threadId: string | null;
+        messageId: string;
+        text: string;
+        createdAt: string;
+      }[],
+    ) => {
+      for (const preview of previews) {
+        if (removedServers.current.has(preview.serverId)) continue;
+        conversationStore.applyPushPreview(preview);
+      }
+    },
+    [conversationStore],
+  );
   usePushNotifications({
     servers,
     serversReady: serverDirectoryState === "ready",
@@ -974,6 +992,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     post: postLiveActivityAction,
     supportsPush: supportsPushNotifications,
     supportsThreads: supportsThreadNotifications,
+    onPushPreviews: applyPushPreviews,
   });
   const teamApi = useCallback(
     (serverId?: string, onUploadProgress?: (fraction: number) => void): TeamApiRequest =>

@@ -342,7 +342,7 @@ export class PushNotificationService {
     const userHidden = agents.some((agent) => agent.id === subject.agentId && agent.hiddenAt !== undefined);
     const requestThread = agentEventRequestThread(event);
     const channel = requestThread ? (this.#options.channelForThread?.(requestThread) ?? null) : null;
-    let answer: string | null | undefined;
+    let answer: { id: string; text: string; createdAt: string } | null | undefined;
     for (const registration of targets) {
       const { stored } = registration;
       const { value, memberId, sessionId } = stored;
@@ -377,10 +377,14 @@ export class PushNotificationService {
             agents,
             translate,
             level,
-            { reply: answer ?? null, redact: redactText },
+            { reply: answer?.text ?? null, redact: redactText },
             eventChannel,
           ) ?? fixed)
         : fixed;
+      const previewText =
+        value.preview && subject.kind === "reply" && !subject.sideThread && answer
+          ? trimPushPreviewText(redactText(answer.text))
+          : undefined;
       const content: PushNotificationContent = {
         serverId: value.serverId,
         agentId: notice.agentId,
@@ -388,6 +392,7 @@ export class PushNotificationService {
         kind: subject.kind,
         title: notice.title,
         body: notice.body,
+        ...(previewText && answer ? { messageId: answer.id, createdAt: answer.createdAt, previewText } : {}),
       };
       yield* this.#send(registration, content, fixed.body).pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
     }
@@ -536,8 +541,10 @@ export class PushNotificationService {
         .pipe(Effect.catch(() => Effect.succeed(null)));
       messages = page?.messages ?? null;
     }
-    const text = messages ? latestTurnAnswer(messages, event.turnId)?.text : undefined;
-    return text && !isNoUpdateAnswer(text) ? text : null;
+    const message = messages ? latestTurnAnswer(messages, event.turnId) : undefined;
+    return message?.text && !isNoUpdateAnswer(message.text)
+      ? { id: message.id, text: message.text, createdAt: message.createdAt }
+      : null;
   });
 
   #send = Effect.fn("PushNotifications.send")(function* (
@@ -548,8 +555,13 @@ export class PushNotificationService {
   ) {
     const { stored, keys } = registration;
     let sealed = sealPushNotification(content, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+    if (sealed.length > NOTIFICATION_SEALED_LIMIT && content.previewText !== undefined) {
+      const { messageId: _messageId, createdAt: _createdAt, previewText: _dropped, ...withoutPreview } = content;
+      sealed = sealPushNotification(withoutPreview, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+    }
     if (sealed.length > NOTIFICATION_SEALED_LIMIT) {
-      const short = { ...content, title: content.title.slice(0, 64), body: shortBody };
+      const { messageId: _messageId, createdAt: _createdAt, previewText: _previewText, ...base } = content;
+      const short = { ...base, title: base.title.slice(0, 64), body: shortBody };
       sealed = sealPushNotification(short, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
     }
     const request = relayRequest(stored, sealed, Math.floor(this.#now() / 1_000));
@@ -739,6 +751,19 @@ function eventSubject(event: AgentEvent, sideThread: boolean): PushNotificationS
     default:
       return null;
   }
+}
+
+const PUSH_PREVIEW_TEXT_LIMIT = 1_500;
+
+function trimPushPreviewText(text: string): string | undefined {
+  const trimmed = text.trim();
+  if (!trimmed) return undefined;
+  const characters = Array.from(trimmed);
+  if (characters.length <= PUSH_PREVIEW_TEXT_LIMIT) return trimmed;
+  return `${characters
+    .slice(0, PUSH_PREVIEW_TEXT_LIMIT - 1)
+    .join("")
+    .trimEnd()}…`;
 }
 
 export class PushNotificationSendFailure extends Schema.TaggedError<PushNotificationSendFailure>()(
