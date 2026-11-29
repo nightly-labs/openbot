@@ -7,7 +7,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { isNumber, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import { Effect, Exit, Fiber, Result, Schema, Scope } from "effect";
+import { Effect, Exit, Fiber, Result, Schema, Scope, Semaphore } from "effect";
 import { newAssistantMessage } from "../conversation-snapshots";
 import { causeHelpers } from "../effect-boundary";
 import { type ImageSize, imageSize, imageSizeOfBytes } from "../image-size";
@@ -29,6 +29,7 @@ import {
 interface ImageGenerationOperation {
   interrupted: boolean;
   generation: number;
+  gate: Semaphore.Semaphore;
   fiber: Fiber.Fiber<void, GeneratedImageFailed> | null;
 }
 
@@ -70,18 +71,21 @@ export class ImageGenRuntime {
     const state = this.#operations.get(operationKey) ?? {
       interrupted: this.#interruptedTurns.has(`${threadId}:${turnId}`),
       generation: 0,
+      gate: Semaphore.makeUnsafe(1),
       fiber: null,
     };
     state.interrupted ||= this.#interruptedTurns.has(`${threadId}:${turnId}`);
-    const previous = state.fiber;
     const generation = state.generation + 1;
     state.generation = generation;
     this.#operations.set(operationKey, state);
-    state.fiber = yield* Effect.gen({ self: this }, function* () {
-      if (previous) yield* Fiber.interrupt(previous).pipe(Effect.ignore);
-      if (state.generation !== generation) return;
-      yield* this.#applyItem(agentId, threadId, turnId, kind, item, completed, state);
-    }).pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
+    state.fiber = yield* state.gate
+      .withPermits(1)(
+        Effect.gen({ self: this }, function* () {
+          if (state.generation !== generation) return;
+          yield* this.#applyItem(agentId, threadId, turnId, kind, item, completed, state);
+        }),
+      )
+      .pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
     return true;
   }).bind(this);
 
