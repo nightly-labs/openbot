@@ -373,7 +373,7 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
     if (!schedule.pastMaximumWait) {
       schedule.pastMaximumWait = true;
       this.#log(
-        `The update restart that ${describe(schedule)} asked for waited ${secondsSince(schedule.waitingSince)} s. It now waits only for agent work, file transfers, provider operations, the updater and agent setup.`,
+        `The update restart that ${describe(schedule)} asked for waited ${secondsSince(schedule.waitingSince)} s. It now waits only for agent work, file transfers, provider operations and the updater.`,
       );
     }
     return blockersAfterMaximumWait(waitingFor, maximumWait.providerOperationPending());
