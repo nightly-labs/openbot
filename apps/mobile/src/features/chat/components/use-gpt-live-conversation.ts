@@ -73,6 +73,10 @@ export function useGptLiveConversation(input: GptLiveConversationInput): LiveCon
   useEffect(() => subscribeLiveVoiceEvents(controller.hostEvent), [controller]);
 
   useEffect(() => {
+    if (!input.focused) setCodexMissingServer(null);
+  }, [input.focused]);
+
+  useEffect(() => {
     controller.connection(input.online);
   }, [controller, input.online]);
 
@@ -378,14 +382,15 @@ function createController({
       });
     } catch (error) {
       if (own !== generation) return;
+      const missingCodex = isCodexMissing(error);
       mobileAnalytics.track("voice_conversation_action", {
         action: "start",
         server_kind: "remote",
         transcription: "cloud",
         result: "failed",
-        failure_code: "connection_failed",
+        failure_code: missingCodex ? "operation_failed" : "connection_failed",
       });
-      if (isCodexMissing(error)) {
+      if (missingCodex) {
         switchToPhoneVoice();
         return;
       }
