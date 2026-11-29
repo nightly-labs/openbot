@@ -283,62 +283,69 @@ async function send(agentId: string, text: string) {
   return { status, error: mailbox.getDelivery(deliveryId)?.delivery.error ?? null };
 }
 
-try {
-  await runCauseEffect(agents.initialize());
+async function createLostAgent(name: string) {
   const agent = await runCauseEffect(
     agents.createAgent({
-      name: "Lost session",
+      name,
       description: "Checks the recovery from a Claude session that Claude Code cannot find.",
-      avatarSeed: "lost-session",
+      avatarSeed: name.toLowerCase().replaceAll(" ", "-"),
       avatarHue: null,
       initialMessage: "First message.",
       provider: "claude",
       model: CLAUDE_MODEL,
     }),
   );
-  await waitFor("the first turn to end", () => idle(agent.id) && activeSession(agent.id));
-  await runCauseEffect(agents.updateAgent({ agentId: agent.id, fastMode: false }));
-  const lost = activeSession(agent.id);
-  if (!lost) throw new Error("The agent has no Claude session.");
-  await writeFile(missingList, `${lost}\n`);
+  await waitFor(`the first turn of ${name} to end`, () => idle(agent.id) && activeSession(agent.id));
+  return agent.id;
+}
+
+async function checkRecovery(label: string, agentId: string, lost: string) {
+  const spawnsBefore = claudeSpawns().length;
+  const first = await send(agentId, "A message after Claude Code lost the session.");
+  const firstSpawns = claudeSpawns().slice(spawnsBefore);
+  const replacement = activeSession(agentId);
+  check(`${label}: the message after the lost session completes`, first.status === "completed", first);
+  check(
+    `${label}: OpenBot tried to resume the lost session once`,
+    firstSpawns.filter((spawn) => spawn.resume === lost).length === 1,
+    { spawns: firstSpawns },
+  );
+  check(
+    `${label}: a new Claude session replaces the lost one`,
+    replacement !== null && replacement !== lost && UUID.test(replacement),
+    { rows: sessionRows(agentId) },
+  );
+  check(
+    `${label}: the lost session is no longer active`,
+    sessionRows(agentId).some((row) => row.externalSessionId === lost && row.state !== "active"),
+    { rows: sessionRows(agentId) },
+  );
+  const secondBefore = claudeSpawns().length;
+  const second = await send(agentId, "The next message.");
+  const secondSpawns = claudeSpawns().slice(secondBefore);
+  check(`${label}: the next message completes`, second.status === "completed", second);
+  check(
+    `${label}: the next message does not resume the lost session`,
+    secondSpawns.every((spawn) => spawn.resume !== lost),
+    { spawns: secondSpawns },
+  );
+}
+
+try {
+  await runCauseEffect(agents.initialize());
+  const atStart = await createLostAgent("Refused at start");
+  await runCauseEffect(agents.updateAgent({ agentId: atStart, fastMode: false }));
+  const inTurn = await createLostAgent("Refused in turn");
+  const lostAtStart = activeSession(atStart);
+  const lostInTurn = activeSession(inTurn);
+  if (!lostAtStart || !lostInTurn) throw new Error("An agent has no Claude session.");
+  await writeFile(missingList, `${lostAtStart}\n${lostInTurn}\n`);
   await runCauseEffect(agents.stop());
   agents = startService();
   await runCauseEffect(agents.initialize());
 
-  const spawnsBefore = claudeSpawns().length;
-  const first = await send(agent.id, "A message after Claude Code lost the session.");
-  const firstSpawns = claudeSpawns().slice(spawnsBefore);
-  const replacement = activeSession(agent.id);
-  check("1. the message after the lost session completes", first.status === "completed", first);
-  check(
-    "1. OpenBot tried to resume the lost session once",
-    firstSpawns.filter((spawn) => spawn.resume === lost).length === 1,
-    {
-      spawns: firstSpawns,
-    },
-  );
-  check(
-    "1. a new Claude session replaces the lost one",
-    replacement !== null && replacement !== lost && UUID.test(replacement),
-    { rows: sessionRows(agent.id) },
-  );
-  check(
-    "1. the lost session is no longer active",
-    sessionRows(agent.id).some((row) => row.externalSessionId === lost && row.state !== "active"),
-    { rows: sessionRows(agent.id) },
-  );
-
-  const secondBefore = claudeSpawns().length;
-  const second = await send(agent.id, "The next message.");
-  const secondSpawns = claudeSpawns().slice(secondBefore);
-  check("2. the next message completes", second.status === "completed", second);
-  check(
-    "2. the next message does not resume the lost session",
-    secondSpawns.every((spawn) => spawn.resume !== lost),
-    {
-      spawns: secondSpawns,
-    },
-  );
+  await checkRecovery("1. refusal while the turn starts", atStart, lostAtStart);
+  await checkRecovery("2. refusal in the running turn", inTurn, lostInTurn);
 
   report.passed = checks.every((entry) => entry.passed);
 } catch (error) {
