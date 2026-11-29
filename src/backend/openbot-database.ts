@@ -29,6 +29,8 @@ import {
   MailboxProjection,
   type MailboxProjectionChanges,
   type MailboxProjectionState,
+  type MailboxRetentionOptions,
+  type MailboxRetentionResult,
 } from "./database/mailbox-projection";
 import {
   type PinnedThreadMessage,
@@ -51,6 +53,11 @@ import {
   type ProviderHistoryTurnCursor,
 } from "./database/provider-history-store";
 import { type ProviderSession, ProviderSessions } from "./database/provider-sessions";
+import {
+  pruneDatabaseRetention,
+  type RetentionPruneOptions,
+  type RetentionPruneResult,
+} from "./database/retention-pruner";
 import { withTransaction } from "./database/sqlite-transaction";
 import { ThreadEventCompaction, type ThreadEventCompactionBatch } from "./database/thread-event-compaction";
 import { ThreadReplay } from "./database/thread-replay";
@@ -132,6 +139,10 @@ export class OpenBotDatabase {
 
   close(): void {
     this.#core.close();
+  }
+
+  checkpointAndClose(): void {
+    this.#core.checkpointAndClose();
   }
 
   get connection(): DatabaseSync {
@@ -700,6 +711,18 @@ export class OpenBotDatabase {
 
   readMailboxState(): unknown | null {
     return this.#mailbox.readMailboxState();
+  }
+
+  lookupMailboxIdempotency(key: string): string | null {
+    return this.#mailbox.lookupMailboxIdempotency(key);
+  }
+
+  pruneMailboxHistory(options?: MailboxRetentionOptions): MailboxRetentionResult {
+    return this.#mailbox.pruneMailboxHistory(options);
+  }
+
+  pruneRetention(options?: RetentionPruneOptions): RetentionPruneResult {
+    return pruneDatabaseRetention(this.#core, options);
   }
 }
 

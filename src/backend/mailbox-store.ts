@@ -54,7 +54,12 @@ export type { ExportedAttachmentFile, GeneratedAttachmentSource } from "./attach
 
 import { isEmptyStoredFile, parseStoredJson } from "./atomic-json-file";
 import { routineNameInLimit } from "./database/legacy-conversation-message";
-import { type MailboxRowLookup, mailboxReactionRowKey } from "./database/mailbox-projection";
+import {
+  type MailboxRetentionOptions,
+  type MailboxRetentionResult,
+  type MailboxRowLookup,
+  mailboxReactionRowKey,
+} from "./database/mailbox-projection";
 import { MailboxDeliveryGate } from "./mailbox-delivery-gate";
 import { runIdOrigins } from "./message-run-ids";
 import type { OpenBotDatabase } from "./openbot-database";
@@ -340,12 +345,16 @@ export class MailboxStore {
   #savedIdempotency: IdempotencyMark | undefined;
   #keptTurnIds: { mark: IdempotencyMark; turnIds: Map<string, string | undefined> } | undefined;
   #initialized = false;
+  #lastPrunedAt = Date.now();
+  #terminalUpdatesSincePrune = 0;
   readonly #changes = {
     messageIds: new Set<string>(),
     deliveryIds: new Set<string>(),
     draftIds: new Set<string>(),
     generatedAttachmentIds: new Set<string>(),
     reactionKeys: new Set<string>(),
+    idempotencyUpserts: new Map<string, { messageId: string; createdAt: string }>(),
+    idempotencyDeletes: new Set<string>(),
   };
 
   constructor(userDataPath: string, sharedRoot: string, database: OpenBotDatabase) {
@@ -367,6 +376,8 @@ export class MailboxStore {
         { concurrency: "unbounded" },
       );
       yield* this.#database.initialize();
+      this.#database.pruneMailboxHistory();
+      this.#lastPrunedAt = Date.now();
       const stored = this.#database.readMailboxState();
       const skippedDraftIds: string[] = [];
       if (stored !== null && stored !== undefined) {
@@ -510,13 +521,15 @@ export class MailboxStore {
   forgetIdempotencyKeys(prefix: string, createdBefore: Date): void {
     const createdAt = new Map(this.#state.messages.map((message) => [message.id, Date.parse(message.createdAt)]));
     const cutoff = createdBefore.getTime();
-    this.#state.idempotency = Object.fromEntries(
-      Object.entries(this.#state.idempotency).filter(
-        ([key, messageId]) =>
-          !key.startsWith(prefix) || (createdAt.get(messageId) ?? Number.NEGATIVE_INFINITY) >= cutoff,
-      ),
-    );
-    this.#idempotencyChanged();
+    let changed = false;
+    for (const [key, messageId] of Object.entries(this.#state.idempotency)) {
+      if (!key.startsWith(prefix) || (createdAt.get(messageId) ?? Number.NEGATIVE_INFINITY) >= cutoff) continue;
+      delete this.#state.idempotency[key];
+      this.#changes.idempotencyUpserts.delete(key);
+      this.#changes.idempotencyDeletes.add(key);
+      changed = true;
+    }
+    if (changed) this.#idempotencyChanged();
   }
 
   receiptForKey(key: string): QueuedMessageReceipt | null {
@@ -526,7 +539,19 @@ export class MailboxStore {
 
   forgetIdempotencyKey(key: string): void {
     delete this.#state.idempotency[key];
+    this.#changes.idempotencyUpserts.delete(key);
+    this.#changes.idempotencyDeletes.add(key);
     this.#idempotencyChanged();
+  }
+
+  pruneRetainedHistory(options?: MailboxRetentionOptions): MailboxRetentionResult {
+    const result = this.#database.pruneMailboxHistory(options);
+    this.#lastPrunedAt = options?.nowMs ?? Date.now();
+    this.#terminalUpdatesSincePrune = 0;
+    if (result.deliveriesRemoved > 0 || result.messagesRemoved > 0 || result.idempotencyRemoved > 0) {
+      this.restorePersistedState();
+    }
+    return result;
   }
 
   taskIdForKey(key: string): string | null {
@@ -2008,6 +2033,7 @@ export class MailboxStore {
     emoji: MessageReaction | null,
   ): Effect.fn.Return<void, StoredStateFailure> {
     try {
+      const previousReactions = [...this.#state.reactions];
       const index = this.#state.reactions.findIndex(
         (reaction) =>
           reaction.agentId === agentId &&
@@ -2034,8 +2060,15 @@ export class MailboxStore {
           updatedAt: new Date().toISOString(),
         });
       }
-      this.#changes.reactionKeys.add(mailboxReactionRowKey(agentId, messageId, actor));
-      this.#persist("reaction.updated");
+      const reactionKey = mailboxReactionRowKey(agentId, messageId, actor);
+      this.#changes.reactionKeys.add(reactionKey);
+      try {
+        this.#persist("reaction.updated");
+      } catch (error) {
+        this.#state.reactions = previousReactions;
+        this.#changes.reactionKeys.delete(reactionKey);
+        throw error;
+      }
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
@@ -2068,6 +2101,11 @@ export class MailboxStore {
       sameIdempotencyMark(kept.mark, this.#idempotencyMark()) &&
       !Object.hasOwn(this.#state.idempotency, key);
     this.#state.idempotency[key] = messageId;
+    this.#changes.idempotencyDeletes.delete(key);
+    this.#changes.idempotencyUpserts.set(key, {
+      messageId,
+      createdAt: this.#messageById(messageId)?.createdAt ?? new Date().toISOString(),
+    });
     this.#idempotencyChanged();
     if (!extendsKeptTurnIds) return;
     if (!kept.turnIds.has(messageId)) kept.turnIds.set(messageId, sourceTurnIdOfKey(key));
@@ -2075,9 +2113,15 @@ export class MailboxStore {
   }
 
   #forgetIdempotencyKeysOf(messageIds: ReadonlySet<string>): void {
-    for (const [key, messageId] of Object.entries(this.#state.idempotency))
-      if (messageIds.has(messageId)) delete this.#state.idempotency[key];
-    this.#idempotencyChanged();
+    let changed = false;
+    for (const [key, messageId] of Object.entries(this.#state.idempotency)) {
+      if (!messageIds.has(messageId)) continue;
+      delete this.#state.idempotency[key];
+      this.#changes.idempotencyUpserts.delete(key);
+      this.#changes.idempotencyDeletes.add(key);
+      changed = true;
+    }
+    if (changed) this.#idempotencyChanged();
   }
 
   senderAgentIdsForRecipient(agentId: string): string[] {
@@ -3307,11 +3351,20 @@ export class MailboxStore {
         .sort(compareQueueOrder)
         .map((delivery) => (held(delivery) ? delivery.id : requested[nextVisible++]));
       const orders = new Map(orderedIds.map((deliveryId, index) => [deliveryId, index]));
+      const previousOrders = new Map(allQueued.map((delivery) => [delivery, delivery.queueOrder]));
       for (const delivery of allQueued) {
         delivery.queueOrder = orders.get(delivery.id) ?? delivery.queueOrder;
         this.#changes.deliveryIds.add(delivery.id);
       }
-      this.#persist("queue.reordered");
+      try {
+        this.#persist("queue.reordered");
+      } catch (error) {
+        for (const [delivery, order] of previousOrders) {
+          delivery.queueOrder = order;
+          this.#changes.deliveryIds.delete(delivery.id);
+        }
+        throw error;
+      }
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
@@ -3324,13 +3377,21 @@ export class MailboxStore {
   ): Effect.fn.Return<void, StoredStateFailure> {
     try {
       this.#assertQueueNotEditing(deliveryId);
+      const delivery = this.#deliveryById(deliveryId);
+      const previousSteerFallback = delivery?.steerFallback;
       this.#clearSteerFallback(deliveryId);
-      yield* this.#updateDeliveryEffect(deliveryId, ["queued"], {
-        status: "starting",
-        turnId,
-        steeredAt: new Date().toISOString(),
-        error: null,
-      });
+      const updated = yield* Effect.result(
+        this.#updateDeliveryEffect(deliveryId, ["queued"], {
+          status: "starting",
+          turnId,
+          steeredAt: new Date().toISOString(),
+          error: null,
+        }),
+      );
+      if (Result.isFailure(updated)) {
+        if (delivery && previousSteerFallback !== undefined) delivery.steerFallback = previousSteerFallback;
+        return yield* updated.failure;
+      }
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
@@ -3346,10 +3407,17 @@ export class MailboxStore {
       if (!delivery || delivery.turnId !== turnId || delivery.status === "queued" || delivery.status === "cancelled") {
         return;
       }
+      const previous = structuredClone(delivery);
       Object.assign(delivery, { status: "queued", turnId: null, error: null });
       delete delivery.steeredAt;
       this.#changes.deliveryIds.add(delivery.id);
-      this.#persist("delivery.updated");
+      try {
+        this.#persist("delivery.updated");
+      } catch (error) {
+        restoreObject(delivery, previous);
+        this.#changes.deliveryIds.delete(delivery.id);
+        throw error;
+      }
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
@@ -3372,9 +3440,16 @@ export class MailboxStore {
         delivery.status === "cancelled"
       )
         return false;
+      const previousTurnId = delivery.turnId;
       delivery.turnId = turnId;
       this.#changes.deliveryIds.add(delivery.id);
-      this.#persist("delivery.updated");
+      try {
+        this.#persist("delivery.updated");
+      } catch (error) {
+        delivery.turnId = previousTurnId;
+        this.#changes.deliveryIds.delete(delivery.id);
+        throw error;
+      }
       return true;
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
@@ -3443,10 +3518,18 @@ export class MailboxStore {
       this.#state.idempotency[key] !== undefined
     )
       return false;
+    const turnKey =
+      delivery.status === "running" && delivery.turnId
+        ? `${RESTARTED_TURN_KEY_PREFIX}${deliveryId}:${delivery.turnId}`
+        : null;
     this.#rememberIdempotencyKey(key, message.id);
-    if (delivery.status === "running" && delivery.turnId)
-      this.#rememberIdempotencyKey(`${RESTARTED_TURN_KEY_PREFIX}${deliveryId}:${delivery.turnId}`, message.id);
-    yield* this.requeueRefused(deliveryId);
+    if (turnKey) this.#rememberIdempotencyKey(turnKey, message.id);
+    const requeued = yield* Effect.result(this.requeueRefused(deliveryId));
+    if (Result.isFailure(requeued)) {
+      this.forgetIdempotencyKey(key);
+      if (turnKey) this.forgetIdempotencyKey(turnKey);
+      return yield* requeued.failure;
+    }
     return true;
   }, Effect.uninterruptible).bind(this);
 
@@ -3476,6 +3559,7 @@ export class MailboxStore {
     try {
       const messages = this.#messagesById();
       const settled: string[] = [];
+      const snapshots: Array<[StoredDelivery, StoredDelivery]> = [];
       for (const delivery of this.#state.deliveries) {
         if (
           delivery.recipientAgentId !== agentId ||
@@ -3483,6 +3567,7 @@ export class MailboxStore {
           (taskId !== undefined && this.#laneOf(delivery, messages) !== taskId)
         )
           continue;
+        snapshots.push([delivery, structuredClone(delivery)]);
         const turnIds = delivery.planContinuation?.turnIds ?? [];
         Object.assign(delivery, {
           status: "completed",
@@ -3493,7 +3578,17 @@ export class MailboxStore {
         this.#changes.deliveryIds.add(delivery.id);
         settled.push(delivery.id);
       }
-      if (settled.length > 0) this.#persist("delivery.updated");
+      if (settled.length > 0) {
+        try {
+          this.#persist("delivery.updated");
+        } catch (error) {
+          for (const [delivery, previous] of snapshots) {
+            restoreObject(delivery, previous);
+            this.#changes.deliveryIds.delete(delivery.id);
+          }
+          throw error;
+        }
+      }
       return settled;
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
@@ -4050,10 +4145,26 @@ export class MailboxStore {
       const delivery = this.#deliveryById(id);
       if (!delivery) throw new Error(`Unknown delivery: ${id}`);
       if (!allowed.includes(delivery.status)) return;
+      const previous = structuredClone(delivery);
       Object.assign(delivery, patch);
       if (patch.status === "queued") delete delivery.steeredAt;
       this.#changes.deliveryIds.add(delivery.id);
-      this.#persist("delivery.updated");
+      try {
+        this.#persist("delivery.updated");
+      } catch (error) {
+        restoreObject(delivery, previous);
+        this.#changes.deliveryIds.delete(delivery.id);
+        throw error;
+      }
+      if (
+        patch.status === "completed" ||
+        patch.status === "failed" ||
+        patch.status === "cancelled" ||
+        patch.status === "interrupted"
+      ) {
+        this.#terminalUpdatesSincePrune += 1;
+        this.#maybePruneRetainedHistory();
+      }
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
@@ -4125,6 +4236,16 @@ export class MailboxStore {
     this.#keptConversationIndex = undefined;
   }
 
+  #maybePruneRetainedHistory(): void {
+    if (this.#database.connection.isTransaction) return;
+    if (this.#terminalUpdatesSincePrune < 250 || Date.now() - this.#lastPrunedAt < 60 * 60_000) return;
+    try {
+      this.pruneRetainedHistory();
+    } catch (error) {
+      logger.warn("OpenBot could not prune old mailbox history.", { error });
+    }
+  }
+
   #drainFileDeletionOutboxEffect = Effect.fn("MailboxStore.drainFileDeletionOutbox")(function* (this: MailboxStore) {
     const pending = yield* storedSync(() => this.#database.pendingFileDeletions());
     for (const item of pending) {
@@ -4142,6 +4263,11 @@ export class MailboxStore {
       }
     }
   }, Effect.uninterruptible);
+}
+
+function restoreObject<T extends object>(target: T, snapshot: T): void {
+  for (const key of Object.keys(target)) Reflect.deleteProperty(target, key);
+  Object.assign(target, snapshot);
 }
 
 function normalizeStoredState(value: StoredState): StoredState {

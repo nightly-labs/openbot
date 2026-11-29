@@ -28,6 +28,7 @@ import {
 
 interface ImageGenerationOperation {
   interrupted: boolean;
+  generation: number;
   fiber: Fiber.Fiber<void, GeneratedImageFailed> | null;
 }
 
@@ -68,13 +69,19 @@ export class ImageGenRuntime {
     const operationKey = `${threadId}:${turnId}:${item.id}`;
     const state = this.#operations.get(operationKey) ?? {
       interrupted: this.#interruptedTurns.has(`${threadId}:${turnId}`),
+      generation: 0,
       fiber: null,
     };
     state.interrupted ||= this.#interruptedTurns.has(`${threadId}:${turnId}`);
+    const previous = state.fiber;
+    const generation = state.generation + 1;
+    state.generation = generation;
     this.#operations.set(operationKey, state);
-    state.fiber = yield* this.#applyItem(agentId, threadId, turnId, kind, item, completed, state).pipe(
-      Effect.forkIn(this.#scope, { startImmediately: true }),
-    );
+    state.fiber = yield* Effect.gen({ self: this }, function* () {
+      if (previous) yield* Fiber.interrupt(previous).pipe(Effect.ignore);
+      if (state.generation !== generation) return;
+      yield* this.#applyItem(agentId, threadId, turnId, kind, item, completed, state);
+    }).pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
     return true;
   }).bind(this);
 

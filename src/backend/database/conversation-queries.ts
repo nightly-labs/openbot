@@ -457,11 +457,19 @@ export class ConversationQueries {
     const textMatch = `LOWER(${storedText}) LIKE ? ESCAPE '\\'`;
     const terms = normalized.split(" ");
     const longestTerm = terms.reduce((longest, term) => (term.length > longest.length ? term : longest));
+    const useFts = [...longestTerm].length >= 3;
+    const ftsPhrase = useFts ? `"${longestTerm.replaceAll('"', '""')}"` : null;
+    const ftsFilter = useFts
+      ? "message.rowid IN (SELECT rowid FROM thread_message_search WHERE text MATCH ?) AND "
+      : "";
     const textFilter =
       terms.length > 1
-        ? `${textMatch} AND LOWER(${COLLAPSE_WHITESPACE_FUNCTION}(${storedText})) LIKE ? ESCAPE '\\'`
-        : textMatch;
-    const textParameters = terms.length > 1 ? [`%${escapeLike(longestTerm)}%`, pattern] : [pattern];
+        ? `${ftsFilter}${textMatch} AND LOWER(${COLLAPSE_WHITESPACE_FUNCTION}(${storedText})) LIKE ? ESCAPE '\\'`
+        : `${ftsFilter}${textMatch}`;
+    const textParameters = [
+      ...(ftsPhrase === null ? [] : [ftsPhrase]),
+      ...(terms.length > 1 ? [`%${escapeLike(longestTerm)}%`, pattern] : [pattern]),
+    ];
     const exclusion = agentExclusion(excludedAgentIds);
     const filter = `${agentId ? "AND thread.agent_id = ?" : ""} ${exclusion.sql}`;
     const parameters = [...textParameters, ...(agentId ? [agentId] : []), ...exclusion.parameters];

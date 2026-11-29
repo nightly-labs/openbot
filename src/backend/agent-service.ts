@@ -336,7 +336,7 @@ import {
 } from "./agent/workflow-generation-error";
 import { confinedWritesAllowed, effectiveAgentFolders } from "./agent/workspace-sandbox";
 import type { AgentApiKeys } from "./agent-api-keys";
-import { type AgentProvider, fixedContextCompaction } from "./agent-client";
+import { type AgentClient, type AgentProvider, fixedContextCompaction } from "./agent-client";
 import type { AgentTables } from "./agent-data/agent-tables";
 import {
   AgentHistoryTransfer,
@@ -580,6 +580,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     profileClients: this.#profileClients,
   });
   #scope = Scope.makeUnsafe();
+  readonly #notificationQueues = new WeakMap<AgentClient, Map<string, Semaphore.Semaphore>>();
   readonly #pendingUserSends = new Map<string, Deferred.Deferred<QueuedMessageReceipt, AgentLifecycleFailed>>();
   readonly #pendingTaskStarts = new Map<string, Deferred.Deferred<AgentTask, AgentLifecycleFailed>>();
   readonly #pendingAgentCreates = new Map<string, Deferred.Deferred<AgentSummary, AgentLifecycleFailed>>();
@@ -980,9 +981,20 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               }
               return;
             }
+            const notificationThreadId = getString(notification.params, "threadId") ?? "__global__";
+            let perThread = this.#notificationQueues.get(client);
+            if (!perThread) {
+              perThread = new Map();
+              this.#notificationQueues.set(client, perThread);
+            }
+            let queue = perThread.get(notificationThreadId);
+            if (!queue) {
+              queue = Semaphore.makeUnsafe(1);
+              perThread.set(notificationThreadId, queue);
+            }
             Effect.runFork(
-              this.#turn
-                .handleNotification(notification, client)
+              queue
+                .withPermits(1)(this.#turn.handleNotification(notification, client))
                 .pipe(Effect.forkIn(this.#scope, { startImmediately: true })),
             );
           });

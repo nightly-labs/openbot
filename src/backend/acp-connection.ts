@@ -16,6 +16,7 @@ import {
   providerFailure,
   providerSync,
 } from "./provider-client-effects";
+import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP } from "./provider-process-group";
 import { registerProviderProcess } from "./provider-processes";
 import { type ProviderTempOptions, spawnWithProviderTemp } from "./provider-temp";
 import { createDiagnosticStream } from "./stderr-diagnostics";
@@ -88,8 +89,10 @@ export class AcpConnection {
         },
         windowsVerbatimArguments: target.windowsVerbatimArguments,
         windowsHide: true,
+        detached: PROVIDER_PROCESS_GROUP,
       }),
     );
+    endProcessGroupOnExit(child);
     this.#process = child;
     this.#lastOutputAt = Date.now();
     const wrote = () => {

@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -722,6 +723,7 @@ export class TeamApiServer {
             : false,
   });
   readonly #rateLimitCapacity: number;
+  readonly #webRtcGatewayToken: string;
   readonly #now: () => number;
   #server: Server | null = null;
   readonly #lifecycle = new LifecycleGate<number, RemoteWorkflowError>();
@@ -753,6 +755,7 @@ export class TeamApiServer {
       paths: (attachmentIds) => options.mailbox.attachmentPaths?.(attachmentIds) ?? new Map(),
     });
     this.#rateLimitCapacity = options.rateLimitCapacity ?? RATE_LIMIT_CAPACITY;
+    this.#webRtcGatewayToken = options.webRtcGatewayToken ?? randomBytes(32).toString("base64url");
     this.#now = options.now ?? Date.now;
     options.admin?.remoteChatContent?.onChange(() => this.refreshRemoteChatContent());
     this.#workflowPresence = new WorkflowPresenceRelay(
@@ -763,6 +766,10 @@ export class TeamApiServer {
 
   get port(): number | null {
     return this.#port;
+  }
+
+  get webRtcGatewayToken(): string {
+    return this.#webRtcGatewayToken;
   }
 
   watchTeamApi(): WatchRelayTeamApi {
@@ -1286,74 +1293,90 @@ export class TeamApiServer {
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.invitationPreview) {
         const body = await readJson(request);
-        return this.#json(
-          response,
-          200,
-          this.#options.store.previewInvite(stringField(body, "inviteToken", false, INPUT_LIMITS.identifier)),
-        );
+        this.#assertRateLimit(request, "__invitation_preview__");
+        try {
+          return this.#json(
+            response,
+            200,
+            this.#options.store.previewInvite(stringField(body, "inviteToken", false, INPUT_LIMITS.identifier)),
+          );
+        } catch (error) {
+          this.#recordRateFailure(request, "__invitation_preview__");
+          throw error;
+        }
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.server) {
         const body = await readJson(request);
-        this.#checkRate(request, stringField(body, "username", false, 64));
-        const result = await runCauseEffect(
-          this.#options.store.acceptInvite(
-            stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
-            stringField(body, "username", false, 64),
-            stringField(body, "password", false, 256),
-          ),
-        );
-        return this.#json(response, 201, result);
+        const username = stringField(body, "username", false, 64);
+        this.#assertRateLimit(request, username);
+        try {
+          const result = await runCauseEffect(
+            this.#options.store.acceptInvite(
+              stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
+              username,
+              stringField(body, "password", false, 256),
+            ),
+          );
+          this.#clearRateLimit(request, username);
+          return this.#json(response, 201, result);
+        } catch (error) {
+          this.#recordRateFailure(request, username);
+          throw error;
+        }
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.account) {
         const body = await readJson(request);
-        const identity = this.#options.store.getIdentity();
-        const user = identity
-          ? await (this.#options.redeemCentralTicket
-              ? runCauseEffect(
-                  this.#options.redeemCentralTicket(
-                    stringField(body, "accountTicket", false, INPUT_LIMITS.identifier),
-                    identity.serverId,
-                  ),
-                )
-              : undefined)
-          : null;
-        if (!user) return this.#json(response, 401, { error: sourceText("error.team.signInRequired") });
-        this.#checkRate(request, user.email);
-        const result = await runCauseEffect(
-          this.#options.store.acceptInviteWithAccount(
-            stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
-            user,
-          ),
+        const user = await this.#redeemCentralAccountTicket(
+          request,
+          stringField(body, "accountTicket", false, INPUT_LIMITS.identifier),
         );
-        return this.#json(response, 201, result);
+        if (!user) return this.#json(response, 401, { error: sourceText("error.team.signInRequired") });
+        this.#assertRateLimit(request, user.email);
+        try {
+          const result = await runCauseEffect(
+            this.#options.store.acceptInviteWithAccount(
+              stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
+              user,
+            ),
+          );
+          this.#clearRateLimit(request, user.email);
+          return this.#json(response, 201, result);
+        } catch (error) {
+          this.#recordRateFailure(request, user.email);
+          throw error;
+        }
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.auth.login) {
         const body = await readJson(request);
-        this.#checkRate(request, stringField(body, "username", false, 64));
-        const result = await runCauseEffect(
-          this.#options.store.login(
-            stringField(body, "username", false, 64),
-            stringField(body, "password", false, 256),
-          ),
-        );
-        return this.#json(response, 200, result);
+        const username = stringField(body, "username", false, 64);
+        this.#assertRateLimit(request, username);
+        try {
+          const result = await runCauseEffect(
+            this.#options.store.login(username, stringField(body, "password", false, 256)),
+          );
+          this.#clearRateLimit(request, username);
+          return this.#json(response, 200, result);
+        } catch (error) {
+          this.#recordRateFailure(request, username);
+          throw error;
+        }
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.auth.account) {
         const body = await readJson(request);
-        const identity = this.#options.store.getIdentity();
-        const user = identity
-          ? await (this.#options.redeemCentralTicket
-              ? runCauseEffect(
-                  this.#options.redeemCentralTicket(
-                    stringField(body, "accountTicket", false, INPUT_LIMITS.identifier),
-                    identity.serverId,
-                  ),
-                )
-              : undefined)
-          : null;
+        const user = await this.#redeemCentralAccountTicket(
+          request,
+          stringField(body, "accountTicket", false, INPUT_LIMITS.identifier),
+        );
         if (!user) return this.#json(response, 401, { error: sourceText("error.team.signInRequired") });
-        this.#checkRate(request, user.email);
-        return this.#json(response, 200, await runCauseEffect(this.#options.store.loginWithAccount(user)));
+        this.#assertRateLimit(request, user.email);
+        try {
+          const result = await runCauseEffect(this.#options.store.loginWithAccount(user));
+          this.#clearRateLimit(request, user.email);
+          return this.#json(response, 200, result);
+        } catch (error) {
+          this.#recordRateFailure(request, user.email);
+          throw error;
+        }
       }
 
       const token = bearerToken(request.headers.authorization);
@@ -1776,26 +1799,89 @@ export class TeamApiServer {
     return routeEvents(context, { events: this.#options.events });
   }
 
-  #checkRate(request: IncomingMessage, username: string): void {
-    const key = `${this.#rateLimitSource(request)}:${username.trim().toLowerCase()}`;
-    const now = this.#now();
-    this.#pruneRateLimits(now, this.#rateLimits.size >= this.#rateLimitCapacity);
-    const current = this.#rateLimits.get(key);
-    if (!current || current.resetAt <= now) {
-      if (!current && this.#rateLimits.size >= this.#rateLimitCapacity) {
-        throw new HttpError(429, sourceText("error.team.tooManySignInAttempts"));
+  async #redeemCentralAccountTicket(request: IncomingMessage, accountTicket: string) {
+    this.#assertRateLimit(request, "__account_ticket__");
+    const identity = this.#options.store.getIdentity();
+    if (!identity || !this.#options.redeemCentralTicket) {
+      this.#recordRateFailure(request, "__account_ticket__");
+      return null;
+    }
+    try {
+      const user = await runCauseEffect(this.#options.redeemCentralTicket(accountTicket, identity.serverId));
+      if (!user) {
+        this.#recordRateFailure(request, "__account_ticket__");
+        return null;
       }
-      this.#rateLimits.set(key, { attempts: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+      this.#clearRateLimit(request, "__account_ticket__");
+      return user;
+    } catch (error) {
+      this.#recordRateFailure(request, "__account_ticket__");
+      throw error;
+    }
+  }
+
+  #rateLimitKey(request: IncomingMessage, subject: string): string {
+    return `${this.#rateLimitSource(request)}:${subject.trim().toLowerCase()}`;
+  }
+
+  #assertRateLimit(request: IncomingMessage, subject: string): void {
+    const key = this.#rateLimitKey(request, subject);
+    const now = this.#now();
+    this.#pruneRateLimits(now, false);
+    const current = this.#rateLimits.get(key);
+    if (!current) return;
+    if (current.resetAt <= now) {
+      this.#rateLimits.delete(key);
       return;
     }
-    current.attempts += 1;
-    if (current.attempts > RATE_LIMIT_ATTEMPTS) {
+    this.#rateLimits.delete(key);
+    this.#rateLimits.set(key, current);
+    if (current.attempts >= RATE_LIMIT_ATTEMPTS) {
       throw new HttpError(429, sourceText("error.team.tooManySignInAttempts"));
     }
   }
 
+  #recordRateFailure(request: IncomingMessage, subject: string): void {
+    const key = this.#rateLimitKey(request, subject);
+    const now = this.#now();
+    const current = this.#rateLimits.get(key);
+    if (current && current.resetAt > now) {
+      current.attempts += 1;
+      this.#rateLimits.delete(key);
+      this.#rateLimits.set(key, current);
+      return;
+    }
+    if (current) this.#rateLimits.delete(key);
+    if (this.#rateLimits.size >= this.#rateLimitCapacity) {
+      this.#pruneRateLimits(now, true);
+      while (this.#rateLimits.size >= this.#rateLimitCapacity) {
+        const oldest = this.#rateLimits.keys().next().value;
+        if (oldest === undefined) break;
+        this.#rateLimits.delete(oldest);
+      }
+    }
+    this.#rateLimits.set(key, { attempts: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+  }
+
+  #clearRateLimit(request: IncomingMessage, subject: string): void {
+    this.#rateLimits.delete(this.#rateLimitKey(request, subject));
+  }
+
   #rateLimitSource(request: IncomingMessage): string {
     const address = request.socket.remoteAddress ?? "local";
+    if (isLoopbackAddress(address)) {
+      const gatewayToken = request.headers["x-openbot-webrtc-gateway-token"];
+      const peerId = request.headers["x-openbot-webrtc-peer"];
+      if (
+        isString(gatewayToken) &&
+        isString(peerId) &&
+        peerId.length > 0 &&
+        peerId.length <= 256 &&
+        safeTokenEqual(gatewayToken, this.#webRtcGatewayToken)
+      ) {
+        return `webrtc-peer:${peerId}`;
+      }
+    }
     const webRtcSession = request.headers["x-openbot-webrtc-session"];
     const token = bearerToken(request.headers.authorization);
     if (!isString(webRtcSession) || !token) return address;
@@ -3704,4 +3790,14 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "browser-changed" || event.type === "browser-control-changed") return "browser-control";
   if (event.type === "conversation-page") return "conversation-pagination";
   return null;
+}
+
+function isLoopbackAddress(address: string): boolean {
+  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
+}
+
+function safeTokenEqual(left: string, right: string): boolean {
+  const leftBuf = Buffer.from(left, "utf8");
+  const rightBuf = Buffer.from(right, "utf8");
+  return leftBuf.length === rightBuf.length && timingSafeEqual(leftBuf, rightBuf);
 }

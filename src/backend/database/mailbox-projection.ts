@@ -3,6 +3,7 @@ import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { type DatabaseCore, deleteReceiptsOf } from "./database-core";
 import { databaseRow, databaseRows, requiredStringColumn } from "./database-rows";
+import { withTransaction } from "./sqlite-transaction";
 
 interface MailboxProjectionAttachment {
   id: string;
@@ -73,8 +74,25 @@ export interface MailboxProjectionChanges {
   draftIds: ReadonlySet<string>;
   generatedAttachmentIds: ReadonlySet<string>;
   reactionKeys: ReadonlySet<string>;
+  idempotencyUpserts?: ReadonlyMap<string, { messageId: string; createdAt: string }>;
+  idempotencyDeletes?: ReadonlySet<string>;
   rowLookup?: MailboxRowLookup;
 }
+
+export interface MailboxRetentionOptions {
+  nowMs?: number;
+  retentionMs?: number;
+  maxTerminalPerAgent?: number;
+}
+
+export interface MailboxRetentionResult {
+  deliveriesRemoved: number;
+  messagesRemoved: number;
+  idempotencyRemoved: number;
+}
+
+export const MAILBOX_RETENTION_MS = 30 * 24 * 60 * 60_000;
+export const MAILBOX_MAX_TERMINAL_DELIVERIES_PER_AGENT = 200;
 
 export interface MailboxRowLookup {
   message: (id: string) => MailboxProjectionState["messages"][number] | undefined;
@@ -102,7 +120,7 @@ export class MailboxProjection {
     fileDeletions: string[] = [],
     _rebaseHistory = false,
   ): boolean {
-    return this.#write(commandId, state, eventType, fileDeletions, true, (db, statements, sequence) => {
+    return this.#write(commandId, state, eventType, fileDeletions, (db, statements, sequence) => {
       const attachments = mailboxAttachmentRows(state);
       deleteRowsNotIn(
         db,
@@ -133,6 +151,7 @@ export class MailboxProjection {
       for (const delivery of state.deliveries) writeDelivery(statements, delivery, sequence);
       for (const reaction of state.reactions) writeReaction(statements, reaction, sequence);
       for (const attachment of attachments) statements.attachmentUpsert.run(...attachment, sequence);
+      syncIdempotencyTable(db, statements, state);
     });
   }
 
@@ -144,7 +163,7 @@ export class MailboxProjection {
     fileDeletions: string[] = [],
     writeIdempotency = true,
   ): boolean {
-    return this.#write(commandId, state, eventType, fileDeletions, writeIdempotency, (_db, statements, sequence) => {
+    return this.#write(commandId, state, eventType, fileDeletions, (_db, statements, sequence) => {
       const messages = changedRows(
         state.messages,
         changes.messageIds,
@@ -189,6 +208,14 @@ export class MailboxProjection {
         ...[...generated.values()].map(generatedAttachmentRow),
       ];
       for (const attachment of attachments) statements.attachmentUpsert.run(...attachment, sequence);
+      if (changes.idempotencyUpserts || changes.idempotencyDeletes) {
+        for (const key of changes.idempotencyDeletes ?? []) statements.idempotencyDelete.run(key);
+        for (const [key, entry] of changes.idempotencyUpserts ?? []) {
+          statements.idempotencyUpsert.run(key, entry.messageId, entry.createdAt);
+        }
+      } else if (writeIdempotency) {
+        syncIdempotencyTable(_db, statements, state);
+      }
     });
   }
 
@@ -197,7 +224,6 @@ export class MailboxProjection {
     state: MailboxProjectionState,
     eventType: string,
     fileDeletions: string[],
-    writeIdempotency: boolean,
     writeRows: (db: DatabaseSync, statements: MailboxStatements, sequence: number) => void,
   ): boolean {
     let wrote = false;
@@ -220,13 +246,7 @@ export class MailboxProjection {
         deleteReceiptsOf(db, olderCommandIds);
         writeRows(db, statements, sequence);
         statements.queueStateDelete.run(JSON.stringify([MAILBOX_METADATA_ROW, ...state.pausedAgentIds]));
-        if (writeIdempotency)
-          statements.queueUpsert.run(
-            MAILBOX_METADATA_ROW,
-            0,
-            JSON.stringify({ idempotency: state.idempotency }),
-            sequence,
-          );
+        statements.queueUpsert.run(MAILBOX_METADATA_ROW, 0, "{}", sequence);
         for (const agentId of state.pausedAgentIds) statements.queueUpsert.run(agentId, 1, "{}", sequence);
         for (const path of fileDeletions) {
           statements.outboxInsert.run(randomUUID(), path, eventType, new Date().toISOString());
@@ -265,6 +285,108 @@ export class MailboxProjection {
       .run(error.slice(0, 2_000), id);
   }
 
+  lookupMailboxIdempotency(key: string): string | null {
+    const row = databaseRow(
+      this.#core.connection
+        .prepare("SELECT message_id FROM projection_mailbox_idempotency WHERE idempotency_key = ?")
+        .get(key),
+    );
+    return row ? requiredStringColumn(row, "message_id") : null;
+  }
+
+  pruneMailboxHistory(options: MailboxRetentionOptions = {}): MailboxRetentionResult {
+    const nowMs = options.nowMs ?? Date.now();
+    const retentionMs = options.retentionMs ?? MAILBOX_RETENTION_MS;
+    const maxTerminalPerAgent = Math.max(0, options.maxTerminalPerAgent ?? MAILBOX_MAX_TERMINAL_DELIVERIES_PER_AGENT);
+    const cutoffIso = new Date(nowMs - retentionMs).toISOString();
+    return withTransaction(this.#core.connection, () => {
+      const db = this.#core.connection;
+      const deliveriesRemoved = Number(
+        db
+          .prepare(
+            `WITH ranked_terminal AS (
+               SELECT delivery_id, message_id, created_at,
+                      ROW_NUMBER() OVER (PARTITION BY recipient_agent_id ORDER BY created_at DESC, rowid DESC) AS rank
+               FROM projection_deliveries
+               WHERE status IN ('completed', 'failed', 'cancelled', 'interrupted')
+             )
+             DELETE FROM projection_deliveries
+             WHERE delivery_id IN (
+               SELECT rt.delivery_id
+               FROM ranked_terminal rt
+               WHERE rt.created_at < ?
+                 AND rt.rank > ?
+                 AND NOT EXISTS (
+                   SELECT 1 FROM projection_deliveries active
+                   WHERE active.message_id = rt.message_id
+                     AND active.status IN ('queued', 'starting', 'running')
+                 )
+                 AND NOT EXISTS (
+                   SELECT 1 FROM projection_mailbox_messages reply
+                   WHERE reply.reply_to_message_id = rt.message_id
+                     AND (
+                       reply.created_at >= ?
+                       OR EXISTS (
+                         SELECT 1 FROM projection_deliveries active_reply
+                         WHERE active_reply.message_id = reply.message_id
+                           AND active_reply.status IN ('queued', 'starting', 'running')
+                       )
+                     )
+                 )
+             )`,
+          )
+          .run(cutoffIso, maxTerminalPerAgent, cutoffIso).changes,
+      );
+      const messagesRemoved = Number(
+        db
+          .prepare(
+            `DELETE FROM projection_mailbox_messages
+             WHERE created_at < ?
+               AND NOT EXISTS (
+                 SELECT 1 FROM projection_deliveries d
+                 WHERE d.message_id = projection_mailbox_messages.message_id
+               )
+               AND NOT EXISTS (
+                 SELECT 1 FROM projection_attachments a
+                 WHERE a.owner_kind = 'mailbox-message' AND a.owner_id = projection_mailbox_messages.message_id
+               )
+               AND NOT EXISTS (
+                 SELECT 1 FROM projection_reactions r
+                 WHERE r.message_id = projection_mailbox_messages.message_id
+               )
+               AND json_extract(message_json, '$.channelId') IS NULL
+               AND json_extract(message_json, '$.voiceRecording') IS NULL
+               AND NOT EXISTS (
+                 SELECT 1 FROM projection_mailbox_messages child
+                 WHERE child.reply_to_message_id = projection_mailbox_messages.message_id
+               )`,
+          )
+          .run(cutoffIso).changes,
+      );
+      const idempotencyRemoved = Number(
+        db
+          .prepare(
+            `DELETE FROM projection_mailbox_idempotency
+             WHERE NOT EXISTS (
+               SELECT 1 FROM projection_mailbox_messages m
+               WHERE m.message_id = projection_mailbox_idempotency.message_id
+             )
+             OR (
+               created_at < ?
+               AND NOT EXISTS (
+                 SELECT 1 FROM projection_deliveries d
+                 WHERE d.message_id = projection_mailbox_idempotency.message_id
+                   AND d.status IN ('queued', 'starting', 'running')
+               )
+               AND (idempotency_key LIKE 'user-send:%' OR idempotency_key LIKE 'agent-create:%')
+             )`,
+          )
+          .run(cutoffIso).changes,
+      );
+      return { deliveriesRemoved, messagesRemoved, idempotencyRemoved };
+    });
+  }
+
   readMailboxState(): unknown | null {
     const db = this.#core.connection;
     const marker = databaseRow(
@@ -272,6 +394,12 @@ export class MailboxProjection {
     );
     if (!marker) return null;
     const metadata = parseMailboxMetadata(requiredStringColumn(marker, "metadata_json"));
+    const idempotency: Record<string, string> = { ...(metadata.idempotency ?? {}) };
+    for (const row of databaseRows(
+      db.prepare("SELECT idempotency_key, message_id FROM projection_mailbox_idempotency").all(),
+    )) {
+      idempotency[requiredStringColumn(row, "idempotency_key")] = requiredStringColumn(row, "message_id");
+    }
     const messages = databaseRows(
       db.prepare("SELECT message_json FROM projection_mailbox_messages ORDER BY created_at, rowid").all(),
     ).map((row) => JSON.parse(requiredStringColumn(row, "message_json")));
@@ -308,7 +436,7 @@ export class MailboxProjection {
       drafts,
       generatedAttachments,
       pausedAgentIds,
-      idempotency: metadata.idempotency ?? {},
+      idempotency,
       reactions,
     };
   }
@@ -382,6 +510,8 @@ interface MailboxStatements {
   reactionDelete: StatementSync;
   attachmentUpsert: StatementSync;
   attachmentDelete: StatementSync;
+  idempotencyUpsert: StatementSync;
+  idempotencyDelete: StatementSync;
   outboxInsert: StatementSync;
 }
 
@@ -474,6 +604,15 @@ function prepareMailboxStatements(db: DatabaseSync): MailboxStatements {
     attachmentDelete: db.prepare(
       "DELETE FROM projection_attachments WHERE attachment_id = ? AND owner_kind = ? AND owner_id = ?",
     ),
+    idempotencyUpsert: db.prepare(`
+      INSERT INTO projection_mailbox_idempotency (idempotency_key, message_id, created_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(idempotency_key) DO UPDATE SET
+        message_id = excluded.message_id,
+        created_at = excluded.created_at
+      WHERE projection_mailbox_idempotency.message_id IS NOT excluded.message_id
+    `),
+    idempotencyDelete: db.prepare("DELETE FROM projection_mailbox_idempotency WHERE idempotency_key = ?"),
     outboxInsert: db.prepare(`
       INSERT OR IGNORE INTO file_deletion_outbox
         (id, path, reason, created_at, attempts, last_error)
@@ -512,6 +651,26 @@ function writeDelivery(statements: MailboxStatements, delivery: MailboxProjectio
 
 function writeReaction(statements: MailboxStatements, reaction: MailboxProjectionReaction, sequence: number): void {
   statements.reactionUpsert.run(...reactionKey(reaction), String(reaction.emoji), String(reaction.updatedAt), sequence);
+}
+
+function syncIdempotencyTable(db: DatabaseSync, statements: MailboxStatements, state: MailboxProjectionState): void {
+  const entries = Object.entries(state.idempotency);
+  deleteRowsNotIn(
+    db,
+    "projection_mailbox_idempotency",
+    ["idempotency_key"],
+    new Set(entries.map(([key]) => rowKey([key]))),
+  );
+  if (entries.length === 0) return;
+  const createdAtByMessage = new Map(state.messages.map((message) => [String(message.id), String(message.createdAt)]));
+  const fallbackCreatedAt = new Date().toISOString();
+  for (const [key, messageId] of entries) {
+    statements.idempotencyUpsert.run(
+      key,
+      String(messageId),
+      createdAtByMessage.get(String(messageId)) ?? fallbackCreatedAt,
+    );
+  }
 }
 
 function storedAttachmentIds(statements: MailboxStatements, messageId: string): string[] {

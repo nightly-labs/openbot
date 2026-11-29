@@ -644,6 +644,29 @@ export class ChannelStore {
       (db, sequences) => {
         this.project(db, payload);
         const sequence = sequences[0];
+        if (
+          sequence !== undefined &&
+          payload.messages.length === 0 &&
+          payload.tasks.length === 0 &&
+          payload.assignments.length === 0
+        ) {
+          const olderCommandIds = databaseRows(
+            db
+              .prepare(
+                `DELETE FROM orchestration_events
+                 WHERE aggregate_type = 'channel'
+                   AND aggregate_id = ?
+                   AND event_type = 'channel.changed'
+                   AND sequence < ?
+                   AND json_array_length(payload_json, '$.messages') = 0
+                   AND json_array_length(payload_json, '$.tasks') = 0
+                   AND json_array_length(payload_json, '$.assignments') = 0
+                 RETURNING command_id`,
+              )
+              .all(channel.id, sequence),
+          ).map((row) => requiredStringColumn(row, "command_id"));
+          deleteReceiptsOf(db, olderCommandIds);
+        }
         if (written && sequence !== undefined) written(db, sequence);
         return channel;
       },
@@ -1168,8 +1191,25 @@ export class ChannelStore {
           payload: { memberId, throughSequence },
         },
       ],
-      (db) => {
+      (db, sequences) => {
         this.#unreadCounts.delete(channelId);
+        const sequence = sequences[0];
+        if (sequence !== undefined) {
+          const olderCommandIds = databaseRows(
+            db
+              .prepare(
+                `DELETE FROM orchestration_events
+                 WHERE aggregate_type = 'channel'
+                   AND aggregate_id = ?
+                   AND event_type = 'channel.read'
+                   AND json_extract(payload_json, '$.memberId') = ?
+                   AND sequence < ?
+                 RETURNING command_id`,
+              )
+              .all(channelId, memberId, sequence),
+          ).map((row) => requiredStringColumn(row, "command_id"));
+          deleteReceiptsOf(db, olderCommandIds);
+        }
         db.prepare(
           "INSERT INTO projection_channel_reads VALUES (?, ?, ?) ON CONFLICT(channel_id, member_id) DO UPDATE SET through_sequence = MAX(through_sequence, excluded.through_sequence)",
         ).run(channelId, memberId, throughSequence);

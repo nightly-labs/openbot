@@ -12,7 +12,7 @@ import {
   type UsageTokens,
 } from "@openbot/contracts/ipc";
 import { estimateUsageCost } from "../agent/usage-pricing";
-import type { DatabaseCore } from "./database-core";
+import { type DatabaseCore, supersedeAggregateEvents } from "./database-core";
 import { databaseRow, databaseRows, requiredStringColumn } from "./database-rows";
 import { readUsageReport, recordCost, TOKEN_KEYS, usageCollectionStartedAt } from "./usage-report";
 
@@ -85,7 +85,9 @@ export class AgentUsage {
     this.#core.dispatch(
       `analytics:${sample.agentId}:${digest}`,
       [{ aggregateType: "agent-usage", aggregateId: sample.agentId, eventType: "usage.recorded", payload: { digest } }],
-      (db) => {
+      (db, sequences) => {
+        const sequence = sequences[0];
+        if (sequence !== undefined) supersedeAggregateEvents(db, "agent-usage", sample.agentId, sequence);
         const previous = databaseRow(
           db
             .prepare("SELECT tokens_json FROM agent_usage_checkpoints WHERE agent_id = ? AND counter_id = ?")

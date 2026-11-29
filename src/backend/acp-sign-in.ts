@@ -14,6 +14,7 @@ import {
   providerFailure,
   signInReason,
 } from "./provider-client-effects";
+import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP } from "./provider-process-group";
 import { type ProviderTempOptions, spawnWithProviderTemp } from "./provider-temp";
 import { stopProcessTree } from "./windows-process-tree";
 
@@ -75,8 +76,8 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
   const target = cliSpawnTarget(options.executable, acpArgv(options.argv, env));
   const child = yield* Effect.acquireRelease(
     Effect.try({
-      try: () =>
-        spawnWithProviderTemp(options.privateTemp, (tempEnv) =>
+      try: () => {
+        const spawned = spawnWithProviderTemp(options.privateTemp, (tempEnv) =>
           spawn(target.command, target.args, {
             cwd: process.cwd(),
             env: {
@@ -88,8 +89,12 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
             stdio: ["pipe", "pipe", "pipe"],
             shell: false,
             windowsHide: process.platform === "win32",
+            detached: PROVIDER_PROCESS_GROUP,
           }),
-        ),
+        );
+        endProcessGroupOnExit(spawned);
+        return spawned;
+      },
       catch: providerFailure,
     }),
     (child) => stopProcessTree(child).pipe(Effect.orDie),

@@ -599,6 +599,23 @@ export class BootRecovery {
         }),
       ),
     );
+    yield* Effect.sync(() => {
+      try {
+        const pruned = this.#store.database.pruneRetention();
+        if (
+          pruned.routineRunsRemoved > 0 ||
+          pruned.workflowRunsRemoved > 0 ||
+          pruned.threadActivitiesRemoved > 0 ||
+          pruned.syncTombstonesRemoved > 0
+        ) {
+          eventLogger.info("Pruned old database retention records.", toLogValue(pruned));
+        }
+      } catch (error) {
+        eventLogger.warn("Could not prune old database retention records.", {
+          name: error instanceof Error ? error.name : typeof error,
+        });
+      }
+    });
   });
 
   #refreshBackfilledConversation(agentId: string, threadId: string): void {
