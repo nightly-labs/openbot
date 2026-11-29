@@ -920,16 +920,22 @@ MAIN="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 ```
 
 It prints a table per platform and for servers, and writes `.openbot-build/release-health/report.json`.
-The metrics are finished starts, crashes, startup crashes, quit hangs, and update arrivals: the share
-of the computers that started an update install and then started a version other than the one that
-installed it, before the end of the window. An install of an older release that a computer downloaded
+The metrics are finished starts, the share of the computers with a crash, with a startup crash and
+with a quit hang, and update arrivals: the share of the computers that started an update install and
+then started a version other than the one that installed it, before the end of the window. The crash
+and hang metrics count each computer once, so one computer that crashes again and again does not stop
+a rollout. They skip an unclean exit when the next start has a different version: on Windows the
+installer stops a running OpenBot that did not start the install, and that is not a crash of the
+release. The table also shows crashes, startup crashes and quit hangs per 100 starts, for
+information only. An install of an older release that a computer downloaded
 earlier counts for the window in which it started. The thresholds are in the script header.
 
 - Exit code 0: no metric is clearly worse. Raise the rollout.
 - Exit code 1: a metric is clearly worse. Keep the rollout where it is, find the cause, and publish a
   patch version if the release is bad.
 - Exit code 3: not enough data yet. Run it again later. The previous release gets the same number of
-  hours, so a check soon after the release is fair, but it needs 200 starts in each group.
+  hours, so a check soon after the release is fair, but it needs 200 starts in each group, and 200
+  computers for the crash and hang shares.
 
 `.github/workflows/release-health.yml` runs the check for the newest release every two hours in its
 first 72 hours. When a metric is worse, or the check fails, it posts to the private release regression
