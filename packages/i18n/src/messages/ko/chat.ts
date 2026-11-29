@@ -157,6 +157,8 @@ export const messages = {
   "chat.marker.instructionsView": "보기",
   "chat.marker.instructionsUndo": "실행 취소",
   "chat.marker.instructionsUndone": "취소됨",
+  "chat.marker.keepWorking": "계속 작업",
+  "chat.marker.keepWorkingMessage": "멈춘 곳부터 요청 작업을 계속해 주세요.",
   "chat.usageLimit.title": "{provider} 사용 한도에 도달했어요",
   "chat.usageLimit.modelTitle": "{model} 사용 한도에 도달했어요",
   "chat.usageLimit.onHold": "메시지 보류 중",
