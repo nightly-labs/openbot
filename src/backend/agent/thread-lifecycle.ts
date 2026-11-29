@@ -1242,6 +1242,7 @@ export class ThreadLifecycle {
                   )
               : [],
       catalogAsMcpTools: client.catalogAsMcpTools?.(agent.model) === true,
+      openCodeExecute: client.openCodeExecute?.(agent.model) === true,
       ...(client.provider === "antigravity" ? { toolCatalog: toolCatalogNames(client.provider) } : {}),
       instructionsFileName: instructionsFile.fileName,
       instructionsFile: instructionsFile.file,
