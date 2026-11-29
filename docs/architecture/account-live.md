@@ -137,10 +137,14 @@ Wire, in `packages/contracts/src/account-live.ts`:
 Security:
 
 - The route authenticates the upgrade and sets the header `x-openbot-live-account`. It always
-  replaces a value from the client. For a session token the value is the token hash; for an access
-  token it is the auth session ID, the user ID and the token expiry. The object keeps the value in
+  replaces a value from the client. For a session token the value is the token hash and whether the
+  socket came from the browser cookie; for an access token it is the auth session ID, the user ID and
+  the token expiry. The object keeps the value in
   the socket attachment, not in storage.
-- Each request runs `findSignedInSession` and `issueSignedInSessionTicket`, as the HTTP route does.
+- Each request runs `findSignedInSession` and `issueSignedInSessionTicket`, as the HTTP routes do.
+  A browser cookie socket gets tickets only for remote sessions of the same sign-in, as
+  `/api/browser/v2/remote/sessions/<id>/ticket` does. A bearer socket gets tickets for each remote
+  session of its user, as `/v2/remote/sessions/<id>/ticket` does.
   D1 checks the sign-in each time, so a revoked sign-in gets 401 on its next request.
 - A socket opened with an access token gets 401 `sign_in_required` after the token expires. The
   client then opens a new socket with a new token.

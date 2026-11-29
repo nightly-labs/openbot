@@ -55,8 +55,8 @@ function quote(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
 }
 
-function remoteSessionSql(sessionId: string, userId: string, endedAt: number | null): string {
-  return `INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, ended_at, expires_at) VALUES (${quote(sessionId)}, ${quote(HOST_ID)}, ${quote(userId)}, ${quote(`${HOST_ID}:${userId}`)}, 1, ${endedAt ?? "NULL"}, ${FAR_FUTURE});`;
+function remoteSessionSql(sessionId: string, userId: string, endedAt: number | null, authSessionHash?: string): string {
+  return `INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, ended_at, expires_at, auth_session_hash) VALUES (${quote(sessionId)}, ${quote(HOST_ID)}, ${quote(userId)}, ${quote(`${HOST_ID}:${userId}`)}, 1, ${endedAt ?? "NULL"}, ${FAR_FUTURE}, ${authSessionHash ? quote(authSessionHash) : "NULL"});`;
 }
 
 function seedSql(): string {
@@ -72,6 +72,7 @@ function seedSql(): string {
         `INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES (${quote(`${HOST_ID}:${userId}`)}, ${quote(HOST_ID)}, ${quote(userId)}, 'member', 'active', 1, 1);`,
     ),
     remoteSessionSql("session-alice", "alice", null),
+    remoteSessionSql("session-alice-web", "alice", null, tokenHash(sessionToken("alice"))),
     remoteSessionSql("session-bob", "bob", null),
     remoteSessionSql("session-bob-ended", "bob", 1),
     remoteSessionSql("session-erin", "erin", null),
@@ -452,9 +453,12 @@ try {
   const ended = await requestTicket(bobTickets, "session-bob-ended");
   check("ended session answers 403 session_inactive", isError(ended.reply, ended.id, 403, "session_inactive"), ended);
   bobTickets.socket.send(JSON.stringify({ type: "ticket-request", id: "no-session" }));
-  bobTickets.socket.send("ping");
-  const afterMalformed = await bobTickets.next();
-  check("malformed request gets no reply", afterMalformed === "pong", afterMalformed);
+  const afterMalformed = await requestTicket(bobTickets, "session-bob");
+  check(
+    "malformed request gets no reply",
+    typeof afterMalformed.reply === "object" && afterMalformed.reply.id === afterMalformed.id,
+    afterMalformed.reply,
+  );
   const bobRowsAfter = await rowsWritten("bob");
   check("ticket requests write 0 object rows", bobRowsAfter - bobRowsBefore === 0, { bobRowsBefore, bobRowsAfter });
 
@@ -520,9 +524,37 @@ try {
   ticketsOff.socket.send(
     JSON.stringify({ type: "ticket-request", id: "off", sessionId: "session-bob", clientPublicKey: CLIENT_PUBLIC_KEY }),
   );
+  const onAfterOff = await requestTicket(bobTickets, "session-bob");
   ticketsOff.socket.send("ping");
   const offReply = await ticketsOff.next();
-  check("tickets off gives no reply", offReply === "pong", offReply);
+  check(
+    "tickets off gives no reply while the same request on gets one",
+    offReply === "pong" && typeof onAfterOff.reply === "object" && onAfterOff.reply.type === "ticket",
+    { offReply, onAfterOff: typeof onAfterOff.reply === "object" ? onAfterOff.reply.type : onAfterOff.reply },
+  );
+
+  const aliceTickets = await open(liveUrl, bearer("alice"));
+  await aliceTickets.next();
+  const bearerLegacy = await requestTicket(aliceTickets, "session-alice");
+  check(
+    "bearer socket gets a ticket for a session of another sign-in of its user",
+    typeof bearerLegacy.reply === "object" && bearerLegacy.reply.type === "ticket",
+    bearerLegacy.reply,
+  );
+  const aliceWeb = await open(browserUrl, browserHeaders("alice"));
+  await aliceWeb.next();
+  const webBound = await requestTicket(aliceWeb, "session-alice-web");
+  check(
+    "browser socket gets a ticket for a session of its sign-in",
+    typeof webBound.reply === "object" && webBound.reply.type === "ticket",
+    webBound.reply,
+  );
+  const webLegacy = await requestTicket(aliceWeb, "session-alice");
+  check(
+    "browser socket refuses a session of another sign-in",
+    isError(webLegacy.reply, webLegacy.id, 403, "session_inactive"),
+    webLegacy,
+  );
 } catch (error) {
   check("run completed", false, error instanceof Error ? error.message : String(error));
 } finally {

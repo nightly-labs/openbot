@@ -33,7 +33,10 @@ const liveAccount = Effect.fn("AccountLive.account")(function* (credential: stri
   }
   const user = yield* service.authenticate(credential, "replica");
   if (!user) return null;
-  return { userId: user.id, account: { authSessionHash: yield* sha256(credential) } satisfies AccountLiveAccount };
+  return {
+    userId: user.id,
+    account: { authSessionHash: yield* sha256(credential), browser } satisfies AccountLiveAccount,
+  };
 });
 
 function objectRequest(request: Request, account: AccountLiveAccount): Request {

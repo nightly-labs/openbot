@@ -23,7 +23,7 @@ const ACCOUNT_LIVE_SOCKET_MAX_AGE_MS = 24 * 60 * 60_000;
 const ACCOUNT_LIVE_TICKETS_IN_FLIGHT = 8;
 
 const AccountLiveAccountSchema = Schema.Union([
-  Schema.Struct({ authSessionHash: Schema.String }),
+  Schema.Struct({ authSessionHash: Schema.String, browser: Schema.Boolean }),
   Schema.Struct({ authSessionId: Schema.String, userId: Schema.String, until: Schema.Number }),
 ]);
 
@@ -146,7 +146,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       const signedIn = yield* remote.findSignedInSession({
         ...signedInAccount(account),
         sessionId: request.sessionId,
-        boundToAuthSession: false,
+        boundToAuthSession: "browser" in account && account.browser,
       });
       if (!signedIn) return ticketError(request.id, 401, "sign_in_required");
       const issued = yield* remote.issueSignedInSessionTicket(signedIn, request.clientPublicKey);
