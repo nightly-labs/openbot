@@ -355,10 +355,11 @@ export const openBrowserProxyRelay = Effect.fn("openBrowserProxyRelay")(function
   const authorization = Buffer.from(`Basic ${Buffer.from(`${RELAY_USERNAME}:${password}`).toString("base64")}`);
   const open = new Set<() => void>();
   let exitFailure: RelayExitFailure | null = null;
+  const siteRefusals = new Map<string, RelaySiteRefusal>();
   const noteExit = (failure: RelayExitFailure | null) => {
     exitFailure = failure;
+    if (failure !== null) siteRefusals.clear();
   };
-  const siteRefusals = new Map<string, RelaySiteRefusal>();
   const noteSite = (host: string, refusal: RelaySiteRefusal | null) => {
     const key = siteKey(host);
     siteRefusals.delete(key);

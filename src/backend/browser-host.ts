@@ -3841,13 +3841,8 @@ export class BrowserHost {
     target.webRequest.onErrorOccurred((details) => {
       const tab = [...this.#tabs.values()].find((candidate) => candidate.contents.id === details.webContentsId);
       const proxyError = PROXY_ERRORS.get(details.error);
-      if (
-        tab &&
-        details.resourceType === "mainFrame" &&
-        proxyError !== undefined &&
-        this.#siteRefusal(tab, details.url) === null
-      ) {
-        const failure = this.#tabProxyFailure(tab, proxyError);
+      if (tab && details.resourceType === "mainFrame" && proxyError !== undefined) {
+        const failure = this.#siteRefusal(tab, details.url) === null ? this.#tabProxyFailure(tab, proxyError) : null;
         this.#noteProxyLoad(tab, failure === "address" ? null : failure);
       }
       if (!tab || tab.secret) return;

@@ -459,9 +459,9 @@ export const messages = {
   "error.backend.browserProxyComputerOffline":
     "Bu profilin kullandığı bilgisayar çevrimdışı, bu yüzden sayfa açılmadı. O bilgisayarda OpenBot’u açın. Bir sahip veya yönetici bu tarayıcı profilinin proxy’sini “Otomatik” olarak da değiştirebilir.",
   "error.backend.browserProxyComputerSiteNotFound":
-    "Bu profilin kullandığı bilgisayar bu siteyi bulamıyor, bu yüzden sayfa açılmadı. Adresi kontrol edin.",
+    "Bu profilin kullandığı bilgisayar bu siteyi bulamıyor, bu yüzden sayfa açılmadı. Adresi kontrol edin. Hiçbir site açılmazsa o bilgisayarın internet bağlantısını kontrol edin.",
   "error.backend.browserProxyComputerSiteNoAnswer":
-    "Bu site, bu profilin kullandığı bilgisayara yanıt vermiyor, bu yüzden sayfa açılmadı. Daha sonra tekrar deneyin.",
+    "Bu site, bu profilin kullandığı bilgisayara yanıt vermiyor, bu yüzden sayfa açılmadı. Daha sonra tekrar deneyin. Hiçbir site açılmazsa o bilgisayarın internet bağlantısını kontrol edin.",
   "error.backend.browserProxyComputerLocalAddress":
     "Bu profilin kullandığı bilgisayar yalnızca herkese açık siteleri açar. Yerel ağdaki adresleri açmaz, bu yüzden sayfa açılmadı.",
   "error.backend.browserCertificateUntrusted":

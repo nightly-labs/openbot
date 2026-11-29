@@ -455,9 +455,9 @@ export const messages = {
   "error.backend.browserProxyComputerOffline":
     "이 프로필이 사용하는 컴퓨터가 오프라인이라 페이지를 열지 못했어요. 그 컴퓨터에서 OpenBot을 여세요. 소유자나 관리자는 이 브라우저 프로필의 프록시를 '자동'으로 바꿀 수도 있어요.",
   "error.backend.browserProxyComputerSiteNotFound":
-    "이 프로필이 사용하는 컴퓨터가 이 사이트를 찾지 못해 페이지를 열지 못했어요. 주소를 확인하세요.",
+    "이 프로필이 사용하는 컴퓨터가 이 사이트를 찾지 못해 페이지를 열지 못했어요. 주소를 확인하세요. 어떤 사이트도 열리지 않으면 그 컴퓨터의 인터넷 연결을 확인하세요.",
   "error.backend.browserProxyComputerSiteNoAnswer":
-    "이 사이트가 이 프로필이 사용하는 컴퓨터에 응답하지 않아 페이지를 열지 못했어요. 나중에 다시 시도하세요.",
+    "이 사이트가 이 프로필이 사용하는 컴퓨터에 응답하지 않아 페이지를 열지 못했어요. 나중에 다시 시도하세요. 어떤 사이트도 열리지 않으면 그 컴퓨터의 인터넷 연결을 확인하세요.",
   "error.backend.browserProxyComputerLocalAddress":
     "이 프로필이 사용하는 컴퓨터는 공개 사이트만 열어요. 로컬 네트워크의 주소는 열지 않아 페이지를 열지 못했어요.",
   "error.backend.browserCertificateUntrusted": "이 사이트의 보안 인증서를 신뢰할 수 없어 페이지를 열지 못했어요.",

@@ -475,9 +475,9 @@ export const messages = defineMessages("error.backend", {
   "error.backend.browserProxyComputerOffline":
     "The computer that this profile uses is offline, so the page did not open. Open OpenBot on that computer. An owner or admin can also change the proxy of this browser profile to Automatic.",
   "error.backend.browserProxyComputerSiteNotFound":
-    "The computer that this profile uses cannot find this site, so the page did not open. Check the address.",
+    "The computer that this profile uses cannot find this site, so the page did not open. Check the address. If no site opens, check the internet connection of that computer.",
   "error.backend.browserProxyComputerSiteNoAnswer":
-    "This site does not answer the computer that this profile uses, so the page did not open. Try again later.",
+    "This site does not answer the computer that this profile uses, so the page did not open. Try again later. If no site opens, check the internet connection of that computer.",
   "error.backend.browserProxyComputerLocalAddress":
     "The computer that this profile uses opens only public sites. It does not open addresses on a local network, so the page did not open.",
   "error.backend.browserCertificateUntrusted":

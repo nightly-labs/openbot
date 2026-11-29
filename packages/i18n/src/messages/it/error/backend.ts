@@ -482,9 +482,9 @@ export const messages = {
   "error.backend.browserProxyComputerOffline":
     "Il computer di questo profilo è offline, quindi la pagina non si è aperta. Apri OpenBot su quel computer. Un proprietario o un amministratore può anche impostare il proxy di questo profilo del browser su «Automatico».",
   "error.backend.browserProxyComputerSiteNotFound":
-    "Il computer di questo profilo non trova questo sito, quindi la pagina non si è aperta. Controlla l’indirizzo.",
+    "Il computer di questo profilo non trova questo sito, quindi la pagina non si è aperta. Controlla l’indirizzo. Se nessun sito si apre, controlla la connessione a internet di quel computer.",
   "error.backend.browserProxyComputerSiteNoAnswer":
-    "Questo sito non risponde al computer di questo profilo, quindi la pagina non si è aperta. Riprova più tardi.",
+    "Questo sito non risponde al computer di questo profilo, quindi la pagina non si è aperta. Riprova più tardi. Se nessun sito si apre, controlla la connessione a internet di quel computer.",
   "error.backend.browserProxyComputerLocalAddress":
     "Il computer usato da questo profilo apre solo siti pubblici. Non apre indirizzi di una rete locale, quindi la pagina non si è aperta.",
   "error.backend.browserCertificateUntrusted":

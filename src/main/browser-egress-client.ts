@@ -103,7 +103,7 @@ export class BrowserEgressClient {
     const openedAt = this.#openedAt.get(serverId);
     this.#openedAt.delete(serverId);
     const previous = this.#reopens.get(serverId);
-    if (previous?.timer) clearTimeout(previous.timer);
+    if (previous?.timer) return;
     const stable = openedAt !== undefined && Date.now() - openedAt >= STABLE_CHANNEL_MS;
     const delayMs =
       previous === undefined || stable ? REOPEN_FIRST_DELAY_MS : Math.min(previous.delayMs * 2, REOPEN_MAX_DELAY_MS);

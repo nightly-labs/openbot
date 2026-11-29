@@ -483,9 +483,9 @@ export const messages = {
   "error.backend.browserProxyComputerOffline":
     "El ordenador que usa este perfil no está conectado, así que la página no se abrió. Abre OpenBot en ese ordenador. Un propietario o administrador también puede cambiar el proxy de este perfil del navegador a «Automático».",
   "error.backend.browserProxyComputerSiteNotFound":
-    "El ordenador que usa este perfil no encuentra este sitio, así que la página no se abrió. Comprueba la dirección.",
+    "El ordenador que usa este perfil no encuentra este sitio, así que la página no se abrió. Comprueba la dirección. Si no se abre ningún sitio, comprueba la conexión a internet de ese ordenador.",
   "error.backend.browserProxyComputerSiteNoAnswer":
-    "Este sitio no responde al ordenador que usa este perfil, así que la página no se abrió. Inténtalo de nuevo más tarde.",
+    "Este sitio no responde al ordenador que usa este perfil, así que la página no se abrió. Inténtalo de nuevo más tarde. Si no se abre ningún sitio, comprueba la conexión a internet de ese ordenador.",
   "error.backend.browserProxyComputerLocalAddress":
     "El ordenador que usa este perfil solo abre sitios públicos. No abre direcciones de una red local, por eso la página no se abrió.",
   "error.backend.browserCertificateUntrusted":

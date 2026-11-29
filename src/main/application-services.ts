@@ -3009,7 +3009,7 @@ export async function createApplicationServices({
   const agentInstructions = createAgentInstructionsFiles(service);
   browserMemberName = (memberId) => {
     const member = teamStore.getMember(memberId);
-    return member ? (member.name ?? member.username) : null;
+    return member?.name || member?.username || null;
   };
   const browserProfiles = createBrowserProfileService({
     store: browserProfileStore,
