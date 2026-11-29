@@ -2368,7 +2368,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           try {
             return await connectionWaits.whenOnlineAgain(serverId);
           } catch (error) {
-            if (!(error instanceof Error) || !isConnectionStop(error)) throw error;
+            if (!stoppedInBackground(error)) throw error;
             lastStop = error;
           }
         }

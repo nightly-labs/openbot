@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Platform, View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
-import { isConnectionStop, stoppedInBackground } from "@/features/workspace/model/connection-waits";
+import { isConnectionStop, stoppedBeforeSend, stoppedInBackground } from "@/features/workspace/model/connection-waits";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
@@ -254,7 +254,7 @@ async function loadAfterBackgroundStop<T>(
     try {
       return await load();
     } catch (error) {
-      if (!(error instanceof Error) || !isConnectionStop(error)) throw error;
+      if (!(error instanceof Error) || !isConnectionStop(error) || stoppedBeforeSend(error)) throw error;
       stop = error;
     }
   }
