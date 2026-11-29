@@ -13,6 +13,7 @@ import {
 import { type DynamicRecord, isBoolean, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { normalizeEmailAddress, normalizeOneTimeCode, validateProfileName } from "@openbot/contracts/validation";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
+import { accountBookmarkHeaders, rememberAccountBookmark } from "@openbot/team-client/account-bookmark";
 import { bytesToBase64Url } from "@openbot/team-client/base64";
 import * as Crypto from "expo-crypto";
 import * as Device from "expo-device";
@@ -368,10 +369,12 @@ export function validateMobileSession(
 
 async function refreshMobileProfile(session: MobileSession): Promise<MobileSession | null> {
   const { response, body } = await withMobileAuthRequestTimeout(async (signal) => {
-    const request = await fetch(new URL("/v1/mobile-auth/session", session.apiUrl).toString(), {
-      headers: { Authorization: `Bearer ${session.sessionToken}` },
+    const url = new URL("/v1/mobile-auth/session", session.apiUrl).toString();
+    const request = await fetch(url, {
+      headers: { ...accountBookmarkHeaders(url), Authorization: `Bearer ${session.sessionToken}` },
       signal,
     });
+    rememberAccountBookmark(url, request);
     return { response: request, body: await readResponseBody(request, signal) };
   });
   if (response.status === 401) {

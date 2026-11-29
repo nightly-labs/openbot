@@ -1,3 +1,4 @@
+import type { AccountLiveTopic } from "@openbot/contracts/account-live";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AgentApproval,
@@ -50,6 +51,7 @@ import { HOST_APPEARANCE_CAPABILITY, type ServerAppearance } from "@openbot/cont
 import { HOST_RESTART_CAPABILITY } from "@openbot/contracts/team-protocol/host-restart-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { createFocusUsePing } from "@openbot/team-client/focus-use";
 import { WAKE_RECONNECT_DELAY_MS } from "@openbot/team-client/hosted-server-wake";
@@ -107,6 +109,7 @@ import { createSidebarPreferences } from "../sidebar/sidebar-preferences";
 import { defaultSidebarLayout } from "../sidebar/sidebar-sections";
 import { createHostRestartToasts, type HostRestartView } from "../updates/host-restart-toast";
 import { deleteCachedWorkflows, keepCachedWorkflows } from "../workflows/workflow-cache";
+import type { WebAccountLive, WebAccountLiveFactory } from "./web-account-live";
 import {
   agentPictureMark,
   deleteSavedAgentPictures,
@@ -244,6 +247,7 @@ export function createWebWorkspace(
     onSessionCheck: () => Promise<void>;
     accountSessionEnded?: () => boolean;
     createRuntime?: WebRuntimeFactory | undefined;
+    accountLive?: WebAccountLiveFactory | undefined;
   },
   hooks: {
     onStatus?: (status: AgentStatus) => void;
@@ -331,6 +335,8 @@ export function createWebWorkspace(
   const aroundReads = new Map<string, number>();
   const heldDeltas = new Map<string, Array<Extract<AgentEvent, { type: "conversation-delta" }>>>();
   const hostEventListeners = new Set<(event: AgentEvent | TeamRealtimeEvent) => void>();
+  let accountLive: WebAccountLive | null = null;
+  let accountLiveActive = false;
   let connectionPromise: { hostId: string; opened: boolean; promise: Promise<void> } | null = null;
   let recoveryBlocked = false;
   let recovery = makeRecovery();
@@ -1245,7 +1251,8 @@ export function createWebWorkspace(
   let focusAccountCheckedAt = Number.NEGATIVE_INFINITY;
   function focusAccountCheck(): Promise<void> {
     const now = Date.now();
-    if (now - focusAccountCheckedAt < FOCUS_ACCOUNT_CHECK_MS) return Promise.resolve();
+    const interval = accountLiveActive ? ACCOUNT_LIVE_CHECK_INTERVAL_MS : FOCUS_ACCOUNT_CHECK_MS;
+    if (now - focusAccountCheckedAt < interval) return Promise.resolve();
     focusAccountCheckedAt = now;
     return props.onSessionCheck().then(retryHosts);
   }
@@ -2248,12 +2255,26 @@ export function createWebWorkspace(
         ]
       : [];
   createHostRestartToasts(() => hostViews().filter((host) => !followsServerUpdate(host.id)));
+  function accountLiveChanged(topics: ReadonlySet<AccountLiveTopic>): void {
+    if (disposed) return;
+    if (topics.has("servers")) void retryHosts();
+    if (topics.has("profile")) void props.onSessionCheck().catch(() => undefined);
+    if (topics.has("credits")) for (const listener of hostEventListeners) listener({ type: "openbot-credits-changed" });
+  }
   onSettled(() => {
     focusAccountCheckedAt = Date.now();
     void refreshHosts().catch(report);
+    accountLive =
+      props.accountLive?.({
+        changed: accountLiveChanged,
+        liveChanged: (live) => {
+          accountLiveActive = live;
+        },
+      }) ?? null;
     const pageFocus = () => setPageFocused(!document.hidden && document.hasFocus());
     const focus = () => {
       pageFocus();
+      accountLive?.wake();
       runtime.hosts?.refresh();
       void focusAccountCheck()
         .then(() => {
@@ -2269,6 +2290,7 @@ export function createWebWorkspace(
         if (hostId && state.status !== "online") generation += 1;
         recovery.setActive(false);
       } else {
+        accountLive?.wake();
         hostLifecycle.resume();
         if (state.status !== "online" && state.recovery?.phase !== "suspended") recoverNow();
       }
@@ -2288,6 +2310,8 @@ export function createWebWorkspace(
       recovery.dispose();
       hostLifecycle.dispose();
       focusUse.dispose();
+      accountLive?.stop();
+      accountLive = null;
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("online", network);
       acceptedInvite = null;

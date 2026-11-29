@@ -1,3 +1,4 @@
+import { ACCOUNT_LIVE_BROWSER_PATH, ACCOUNT_LIVE_PATH } from "@openbot/contracts/account-live";
 import { Effect, Result } from "effect";
 import { routeRequest as routeHostedSiteRequest } from "../../../site-router/src/index";
 import { passkeyWalletHostResponse } from "../lib/near-sign-csp";
@@ -5,6 +6,7 @@ import { OPENBOT_SECURITY_HEADERS, OPENBOT_SITE_URL } from "../lib/site-metadata
 import { checkAccessToken, isAccessToken } from "./access-tokens";
 import { sendAccountActivitySnapshots } from "./account-activity";
 import { createAccountAnalytics, createAccountEventDelivery } from "./account-analytics";
+import { withAccountLiveCredits } from "./account-live";
 import { type AuthRetentionResult, pruneExpiredAuthData, pruneExpiredRateLimits } from "./auth-data-retention";
 import { BillingSales } from "./billing-sales";
 import { BillingService } from "./billing-service";
@@ -52,6 +54,8 @@ type WorkerFetchBindings = Pick<WorkerBindings, "MARKETPLACE_INGRESS_RATE_LIMITE
       | "OPENPANEL_CLIENT_SECRET"
       | "SITE_REPORT_HASH_SECRET"
       | "CF_VERSION_METADATA"
+      | "ACCOUNT_LIVE"
+      | "ACCOUNT_LIVE_MODE"
     >
   >;
 
@@ -73,6 +77,11 @@ const expiredAccessTokenResponse = Effect.fn("Worker.expiredAccessTokenResponse"
     { status: 401, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
   );
 });
+
+function isAccountLiveRequest(request: Request): boolean {
+  const { pathname } = new URL(request.url);
+  return pathname === ACCOUNT_LIVE_PATH || pathname === ACCOUNT_LIVE_BROWSER_PATH;
+}
 
 function withOverloadRetryAfter(response: Response): Response {
   if (response.status !== 500 || response.headers.has("Retry-After") || !d1OverloadedRecently(Date.now())) {
@@ -100,6 +109,10 @@ export function createWorkerHandler(
     const bindings = workerBindings.DB ? { ...workerBindings, DB: observedD1(workerBindings.DB) } : workerBindings;
     const hostRedirect = canonicalHostRedirect(request) ?? passkeyWalletHostResponse(request, OPENBOT_SITE_URL);
     if (hostRedirect) return hostRedirect;
+    if (isAccountLiveRequest(request)) {
+      const { accountLiveResponse } = await import("./account-live-route");
+      return accountLiveResponse(request, bindings);
+    }
     if (isMissingAssetRequest(request)) return missingAssetResponse();
     if (request.method === "GET" && new URL(request.url).pathname === "/billing/checkout-return") {
       return runApiEffect(checkoutReturnResponse(request, bindings));
@@ -292,17 +305,24 @@ const tickReferralCredit = Effect.fn("ReferralCredit.tick")(function* (bindings:
   yield* billing.releaseReferralCredit();
 });
 
-type AnalyticsBindings = Pick<WorkerBindings, "DB" | "OPENPANEL_CLIENT_ID" | "OPENPANEL_CLIENT_SECRET">;
+type AnalyticsBindings = Pick<
+  WorkerBindings,
+  "DB" | "OPENPANEL_CLIENT_ID" | "OPENPANEL_CLIENT_SECRET" | "ACCOUNT_LIVE" | "ACCOUNT_LIVE_MODE"
+>;
 
 function tickAnalytics(bindings: AnalyticsBindings) {
   const sends: Effect.Effect<void>[] = [];
-  const analytics = createAccountAnalytics({
+  const schedule = (send: Effect.Effect<void>) => {
+    sends.push(send);
+  };
+  const tracked = createAccountAnalytics({
     clientId: bindings.OPENPANEL_CLIENT_ID,
     clientSecret: bindings.OPENPANEL_CLIENT_SECRET,
     fetch: (input, init) => fetch(input, init),
-    schedule: (send) => sends.push(send),
+    schedule,
     database: bindings.DB,
   });
+  const analytics = withAccountLiveCredits(tracked, bindings, schedule);
   return { analytics, flush: Effect.suspend(() => Effect.all(sends, { concurrency: "unbounded", discard: true })) };
 }
 
