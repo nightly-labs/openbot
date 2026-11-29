@@ -198,10 +198,17 @@ const RESET_DELAY = new RegExp(
 const RESET_DELAY_PART = new RegExp(String.raw`(\d+(?:\.\d+)?)\s*(${RESET_DELAY_UNIT})`, "giu");
 const RESET_DELAY_UNIT_MS: Record<string, number> = { d: 86_400_000, h: 3_600_000, m: 60_000, s: 1_000 };
 
-const GOOGLE_DURATION = String.raw`((?:\d+(?:\.\d+)?[hms])+)(?![\w.])`;
-const GOOGLE_QUOTA_RESET_DELAY = new RegExp(String.raw`\bquotaResetDelay:${GOOGLE_DURATION}`, "u");
-const GOOGLE_RETRY_DELAY = new RegExp(String.raw`\bretryDelay:${GOOGLE_DURATION}`, "u");
-const GOOGLE_RESET_STAMP = /\bquotaResetTimeStamp:(\d{4}-\d\d-\d\dT[^\s\]]+)/u;
+const GOOGLE_DURATION_VALUE = String.raw`(?:\d+(?:\.\d+)?[dhms])+`;
+const GOOGLE_QUOTA_RESET_DELAY = new RegExp(
+  String.raw`(?:"quotaResetDelay"\s*:\s*"(${GOOGLE_DURATION_VALUE})"|\bquotaResetDelay:(${GOOGLE_DURATION_VALUE})(?![\w.]))`,
+  "u",
+);
+const GOOGLE_RETRY_DELAY = new RegExp(
+  String.raw`(?:"retryDelay"\s*:\s*"(${GOOGLE_DURATION_VALUE})"|\bretryDelay:(${GOOGLE_DURATION_VALUE})(?![\w.]))`,
+  "u",
+);
+const GOOGLE_RESET_STAMP =
+  /(?:"quotaResetTimeStamp"\s*:\s*"(\d{4}-\d\d-\d\dT[^\s\]"',}]+)"|\bquotaResetTimeStamp:(\d{4}-\d\d-\d\dT[^\s\]"',}]+))/u;
 
 export const GOOGLE_RESET_FIELDS = new RegExp(
   `${GOOGLE_QUOTA_RESET_DELAY.source}|${GOOGLE_RETRY_DELAY.source}|${GOOGLE_RESET_STAMP.source}`,
@@ -216,12 +223,17 @@ function durationMs(text: string): number {
   return delay;
 }
 
+function googleFieldValue(pattern: RegExp, message: string): string | undefined {
+  const match = pattern.exec(message);
+  return match?.[1] ?? match?.[2];
+}
+
 function googleResetDelayMs(message: string): number {
-  const quota = GOOGLE_QUOTA_RESET_DELAY.exec(message)?.[1];
+  const quota = googleFieldValue(GOOGLE_QUOTA_RESET_DELAY, message);
   if (quota) return durationMs(quota);
-  const stamp = Date.parse(GOOGLE_RESET_STAMP.exec(message)?.[1] ?? "");
+  const stamp = Date.parse(googleFieldValue(GOOGLE_RESET_STAMP, message) ?? "");
   if (Number.isFinite(stamp)) return stamp - Date.now();
-  const retry = GOOGLE_RETRY_DELAY.exec(message)?.[1];
+  const retry = googleFieldValue(GOOGLE_RETRY_DELAY, message);
   return retry ? durationMs(retry) : 0;
 }
 

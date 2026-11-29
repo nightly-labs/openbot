@@ -226,23 +226,23 @@ export function classifyFailure(error: unknown): CauseCode {
   )
     return "authentication";
   if (
-    /\b(?:rate[ _-]?limit(?:ed|ing|_error|_exceeded)?|too many requests|RESOURCE_EXHAUSTED|resource has been exhausted)\b/iu.test(
-      message,
-    )
-  )
-    return "rate_limit";
-  if (
     /\b(?:insufficient[ _](?:funds|balance|quota|credits?)|payment required|payment (?:is )?past due|credits? (?:exhausted|depleted)|out of credits)\b/iu.test(
       message,
     )
   )
     return "billing";
   if (
-    /\b(?:usage limit|hit your (?:weekly |session |\d+-hour )?limit|(?:hit|reached) your (?:weekly|session|\d+-hour) (?!(?:spend|rate|context|tokens?|requests?)\b)[\w-]+ limit|hit your (?:[\w']+ ){0,2}spend limit|quota (?:exceeded|reached|exhausted)|(?:daily|weekly|monthly) usage quota has been exhausted|free[ _-]usage[ _-]exhausted|key limit exceeded|credits? balance (?:is )?too low)\b/iu.test(
+    /\b(?:usage limit|hit your (?:weekly |session |\d+-hour )?limit|(?:hit|reached) your (?:weekly|session|\d+-hour) (?!(?:spend|rate|context|tokens?|requests?)\b)[\w-]+ limit|hit your (?:[\w']+ ){0,2}spend limit|quota[ _-](?:exceeded|reached|exhausted)|(?:exceeded|reached|exhausted) (?:your |the )?(?:current |model )?quota|quota will reset|(?:daily|weekly|monthly) usage quota has been exhausted|free[ _-]usage[ _-]exhausted|key limit exceeded|credits? balance (?:is )?too low)\b/iu.test(
       message,
     )
   )
     return "usage_limit";
+  if (
+    /\b(?:rate[ _-]?limit(?:ed|ing|_error|_exceeded)?|too many requests|RESOURCE_EXHAUSTED|resource has been exhausted)\b/iu.test(
+      message,
+    )
+  )
+    return "rate_limit";
   if (/\b(?:timed? out|ETIMEDOUT|gateway time-?out|deadline exceeded|DEADLINE_EXCEEDED)\b/iu.test(message))
     return "timeout";
   if (
@@ -306,6 +306,7 @@ const REFUSAL_CAUSES: ReadonlySet<CauseCode> = new Set(["invalid_request", "perm
 
 export function structuredCause(structured: CauseCode | null, text: CauseCode): CauseCode {
   if (!structured || (text !== "unknown" && REFUSAL_CAUSES.has(structured))) return text;
+  if (structured === "rate_limit" && (text === "usage_limit" || text === "billing")) return text;
   return structured;
 }
 
