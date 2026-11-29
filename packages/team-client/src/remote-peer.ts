@@ -1810,6 +1810,7 @@ export function createRemoteTeamPeer(
                       channelTaskWaits: true,
                       mcpManyServers: true,
                       providerManyAccounts: true,
+                      providerManyAccountsV2: true,
                       routineResultsWhatsApp: true,
                       storageWorkflowFiles: true,
                     }),
@@ -1993,6 +1994,7 @@ export function createRemoteTeamPeer(
                   channelPicture: true,
                   channelBrowser: true,
                   providerManyAccounts: true,
+                  providerManyAccountsV2: true,
                 }),
               )
             : // A caller names a provider and model on agent creation only when the host advertises

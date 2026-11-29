@@ -54,6 +54,7 @@ export const requestJson = Effect.fn("RemoteHttp.requestJson")(function* <T>(
               channelPicture: true,
               channelBrowser: true,
               providerManyAccounts: true,
+              providerManyAccountsV2: true,
             }),
           )
         : codec.encodeRequest(method, path, options.body, {
@@ -138,6 +139,7 @@ const SIDE_ROUTE_RESPONSE_OPTIONS: TeamSideRouteOptions = {
   channelTaskWaits: true,
   mcpManyServers: true,
   providerManyAccounts: true,
+  providerManyAccountsV2: true,
   routineResultsWhatsApp: true,
   storageWorkflowFiles: true,
 };
