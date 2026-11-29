@@ -1,5 +1,5 @@
 import { isString } from "@openbot/contracts/runtime-values";
-import { setDrawsOnCpu } from "../../motion-preference";
+import { setDrawsOnCpu } from "./motion-preference";
 
 const CPU_RENDERERS = /swiftshader|llvmpipe|softpipe|lavapipe|basic render driver/i;
 
