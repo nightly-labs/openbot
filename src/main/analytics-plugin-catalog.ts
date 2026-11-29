@@ -118,6 +118,7 @@ function isListedEndpoint(url: URL, listed: string): boolean {
   return (
     listing !== null &&
     (url.hostname === listing.hostname || url.hostname.endsWith(`.${listing.hostname}`)) &&
+    url.port === listing.port &&
     withoutTrailingSlash(url.pathname) === withoutTrailingSlash(listing.pathname)
   );
 }
