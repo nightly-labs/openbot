@@ -8,7 +8,9 @@ import {
   BROWSER_ANSWER_MESSAGE,
   type BrowserAsk,
   decodeAsks,
+  decodeSharingEnabled,
   decodeSites,
+  SHARING_ENABLED_KEY,
   SITES_KEY,
 } from "./client-browser-messages";
 
@@ -31,6 +33,15 @@ function storedValue<T>(key: string, decode: (value: unknown) => T, initial: T):
 }
 
 export const siteName = (origin: string) => (URL.canParse(origin) ? new URL(origin).host : origin);
+
+export function useSharingEnabled(): () => boolean {
+  return storedValue(SHARING_ENABLED_KEY, decodeSharingEnabled, false);
+}
+
+export async function setSharingEnabled(enabled: boolean): Promise<void> {
+  await chrome.storage.local.set({ [SHARING_ENABLED_KEY]: enabled });
+  void track("browser_sharing_action", { action: enabled ? "enabled" : "disabled" });
+}
 
 export function useAllowedSites(): () => string[] {
   return storedValue(SITES_KEY, decodeSites, []);

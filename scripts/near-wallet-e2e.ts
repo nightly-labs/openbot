@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { type ChildProcess, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import {
   type NearWalletStatus,
   parseNearAgentsInput,
@@ -106,16 +109,17 @@ class Wallet {
   readonly service: NearWalletService;
   readonly signing: NearOwnerSigning;
   readonly store: NearWalletStore;
-  readonly gateway = new KeyedNearGateway(PARTNER_KEY);
+  readonly gateway: KeyedNearGateway;
 
-  constructor(path: string, cipher: RecordingCipher, page: SigningPage, api: FakeAgentApi) {
+  constructor(path: string, cipher: RecordingCipher, page: SigningPage, baseUrl: string, send: typeof fetch = fetch) {
+    this.gateway = new KeyedNearGateway(PARTNER_KEY, send);
     this.store = new NearWalletStore(path, cipher);
     this.signing = new NearOwnerSigning({ pageOrigin: PAGE_ORIGIN, openExternal: page.openExternal, loopback: true });
     this.service = new NearWalletService({
       store: this.store,
       signing: this.signing,
       gateway: this.gateway,
-      baseUrl: api.baseUrl,
+      baseUrl,
     });
     this.service.onChanged((status) => statuses.push(structuredClone(status)));
   }
@@ -193,6 +197,299 @@ function sent(api: FakeAgentApi, from: number) {
 const isTransfer = (request: RecordedRequest) => request.path.endsWith("/transfer");
 const SEND_ATTEMPTS = 3;
 
+const RELAY_SERVER = resolve(import.meta.dirname, "../apps/auth-api/scripts/near-relay-server.ts");
+const RELAY_DAY_MS = 24 * 60 * 60_000;
+const UNRECORDED_INTENTS_UNTIL = Date.UTC(2026, 11, 15);
+const PARALLEL_CREATES = 15;
+const DAILY_WALLETS = 10;
+const UNLIMITED = 1_000_000;
+
+const relayErrorSchema = z.object({ errors: z.array(z.object({ code: z.string() })) });
+const relayTablesSchema = z.object({
+  agents: z.array(z.object({ owner: z.string() })),
+  intents: z.array(z.object({ correlation_id: z.string(), owner: z.string() })),
+  reservations: z.array(z.object({ owner: z.string() })),
+});
+const relayPortSchema = z.object({ port: z.number().int() });
+
+interface RelayAnswer {
+  status: number;
+  code: string | null;
+}
+
+class RelayClient {
+  readonly child: ChildProcess;
+  readonly origin: string;
+
+  constructor(child: ChildProcess, port: number) {
+    this.child = child;
+    this.origin = `http://127.0.0.1:${port}`;
+  }
+
+  static start(api: FakeAgentApi): Promise<RelayClient> {
+    const child = spawn(process.execPath, [RELAY_SERVER], {
+      stdio: ["ignore", "pipe", "inherit"],
+      env: { ...process.env, NEAR_RELAY_E2E_UPSTREAM: api.baseUrl, NEAR_RELAY_E2E_PARTNER_KEY: PARTNER_KEY },
+    });
+    return withDeadline(
+      "the relay server starts",
+      new Promise((done, fail) => {
+        child.once("exit", (code) => fail(new Error(`The relay server stopped with code ${code}.`)));
+        if (!child.stdout) return fail(new Error("The relay server has no output."));
+        createInterface({ input: child.stdout }).once("line", (line) => {
+          done(new RelayClient(child, relayPortSchema.parse(JSON.parse(line)).port));
+        });
+      }),
+    );
+  }
+
+  get baseUrl(): string {
+    return `${this.origin}/v1/near`;
+  }
+
+  ownerFetch(owner: string): typeof fetch {
+    const send = (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      const headers = new Headers(init?.headers);
+      headers.delete("x-api-key");
+      headers.set("x-e2e-owner", owner);
+      return fetch(`${this.baseUrl}${url.pathname}${url.search}`, { ...init, headers });
+    };
+    return Object.assign(send, { preconnect: fetch.preconnect });
+  }
+
+  async call(owner: string, method: "GET" | "POST", path: string, body?: Json): Promise<RelayAnswer> {
+    const headers = new Headers({ "x-e2e-owner": owner });
+    if (body !== undefined) headers.set("content-type", "application/json");
+    const response = await fetch(`${this.baseUrl}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? null : JSON.stringify(body),
+    });
+    const text = await response.text();
+    const parsed = relayErrorSchema.safeParse(text ? JSON.parse(text) : null);
+    return { status: response.status, code: parsed.success ? (parsed.data.errors[0]?.code ?? null) : null };
+  }
+
+  async control(body: { [key: string]: Json }): Promise<void> {
+    const response = await fetch(`${this.origin}/__control`, { method: "POST", body: JSON.stringify(body) });
+    assert.equal(response.status, 200, "the relay server takes the control");
+  }
+
+  async tables(): Promise<z.infer<typeof relayTablesSchema>> {
+    return relayTablesSchema.parse(await (await fetch(`${this.origin}/__tables`)).json());
+  }
+
+  async stop(): Promise<void> {
+    if (this.child.exitCode !== null) return;
+    const exited = new Promise<void>((done) => this.child.once("exit", () => done()));
+    this.child.kill("SIGTERM");
+    await exited;
+  }
+}
+
+function createBody(page: SigningPage): Json {
+  return {
+    type: "agent_create",
+    owner: {
+      type: "passkey",
+      credential_id: page.credentialId,
+      public_key: page.publicKey,
+      rp_id: new URL(PAGE_ORIGIN).hostname,
+    },
+    policy: { confidential: true, frozen: false, owner_approval: true, budget: { daily_usd: "50" } },
+  };
+}
+
+function submitBody(correlationId: string): Json {
+  return {
+    type: "agent_create",
+    correlation_id: correlationId,
+    signed_data: {
+      standard: "webauthn",
+      payload: {},
+      credential: { id: "forged", response: { clientDataJSON: "", authenticatorData: "", signature: "" } },
+    },
+  };
+}
+
+const statusPath = (correlationId: string) => `/v1/status?correlation_id=${encodeURIComponent(correlationId)}`;
+
+async function relayScenarios(): Promise<RecordedRequest[]> {
+  const api = new FakeAgentApi();
+  await api.start();
+  const dir = await mkdtemp(join(tmpdir(), "openbot-near-relay-e2e-"));
+  const page = new SigningPage();
+  let relay: RelayClient | null = null;
+  let wallet: Wallet | null = null;
+  try {
+    const client = await RelayClient.start(api);
+    relay = client;
+    const relayWallet = new Wallet(
+      join(dir, "near-wallet.json"),
+      new RecordingCipher(),
+      page,
+      client.origin,
+      client.ownerFetch("user-a"),
+    );
+    wallet = relayWallet;
+    await Effect.runPromise(relayWallet.service.load());
+    let createId = "";
+
+    await scenario(
+      "a wallet made through the account relay works, and the relay keeps each intent owner",
+      async (details) => {
+        const input = decoded(parseNearWalletCreateInput({ dailyBudgetUsd: "50" }), "setup");
+        await Effect.runPromise(relayWallet.service.create(input));
+        const status = await relayWallet.waitFor(
+          "create through the relay ends",
+          (current) =>
+            (current.state === "ready" && current.balances.length > 0 && current.signing === null) ||
+            current.error !== null,
+        );
+        await page.settle();
+        const tables = await client.tables();
+        const created = [...api.intents.values()].find((intent) => intent.type === "agent_create");
+        createId = created?.correlationId ?? "";
+        details.set("status", { state: status.state, error: status.error });
+        details.set("tables", tables);
+        details.set("requests", sent(api, 0));
+        assert.equal(status.error, null);
+        assert.equal(status.state, "ready");
+        assert.equal(created?.status, "SUCCESS", "the signed create reached the Agent API");
+        assert.deepEqual(
+          tables.agents.map((row) => row.owner),
+          ["user:user-a"],
+        );
+        assert.ok(
+          tables.intents.some((row) => row.correlation_id === createId && row.owner === "user:user-a"),
+          "the relay keeps the owner of the create intent",
+        );
+        assert.equal(tables.reservations.length, 0, "the wallet slot is confirmed");
+        assert.ok(api.requests.some((request) => request.path === "/v1/submit-intent" && request.answered === 202));
+      },
+    );
+    await Effect.runPromise(relayWallet.service.dispose());
+    await page.settle();
+    wallet = null;
+
+    await scenario("the relay refuses the intent of another owner before the Agent API", async (details) => {
+      await client.control({ clock: UNRECORDED_INTENTS_UNTIL });
+      const otherWallet = await client.call("user-b", "POST", "/v1/generate-intent", createBody(page));
+      const mark = api.requests.length;
+      const status = await client.call("user-b", "GET", statusPath(createId));
+      const submit = await client.call("user-b", "POST", "/v1/submit-intent", submitBody(createId));
+      const unknown = await client.call("user-a", "GET", statusPath(randomUUID()));
+      const missing = await client.call("user-a", "GET", "/v1/status");
+      const forwarded = api.requests.length - mark;
+      const own = await client.call("user-a", "GET", statusPath(createId));
+      details.set("answers", { otherWallet, status, submit, unknown, missing, own });
+      details.set("forwardedBeforeOwn", forwarded);
+      assert.equal(otherWallet.status, 200, "user-b has its own wallet");
+      assert.deepEqual(status, { status: 404, code: "wallet_not_found" });
+      assert.deepEqual(submit, { status: 404, code: "wallet_not_found" });
+      assert.deepEqual(unknown, { status: 404, code: "wallet_not_found" });
+      assert.deepEqual(missing, { status: 400, code: "invalid_request" });
+      assert.equal(forwarded, 0, "no refused request reaches the Agent API");
+      assert.equal(own.status, 200, "the owner reads its own intent");
+      assert.equal(api.requests.length, mark + 1);
+    });
+
+    await scenario(
+      "before the transition ends, an intent with no saved owner passes only for its wallet owner",
+      async (details) => {
+        await client.control({ clock: UNRECORDED_INTENTS_UNTIL - RELAY_DAY_MS, forgetIntents: true });
+        const mark = api.requests.length;
+        const stranger = await client.call("user-z", "GET", statusPath(createId));
+        const afterStranger = api.requests.length;
+        const other = await client.call("user-b", "GET", statusPath(createId));
+        const afterOther = api.requests.length;
+        const kept = (await client.tables()).intents.length;
+        const owner = await client.call("user-a", "GET", statusPath(createId));
+        const adopted = (await client.tables()).intents;
+        await client.control({ clock: UNRECORDED_INTENTS_UNTIL, forgetIntents: true });
+        const beforeLate = api.requests.length;
+        const late = await client.call("user-a", "GET", statusPath(createId));
+        details.set("answers", { stranger, other, owner, late });
+        details.set("adopted", adopted);
+        assert.deepEqual(stranger, { status: 404, code: "wallet_not_found" });
+        assert.equal(afterStranger, mark, "a caller with no wallet is refused before the Agent API");
+        assert.deepEqual(other, { status: 404, code: "wallet_not_found" });
+        assert.equal(afterOther, mark + 1, "a wallet owner is checked on the reply in the transition");
+        assert.equal(kept, 0, "a refused reply saves no owner");
+        assert.equal(owner.status, 200);
+        assert.deepEqual(adopted, [{ correlation_id: createId, owner: "user:user-a" }]);
+        assert.deepEqual(late, { status: 404, code: "wallet_not_found" });
+        assert.equal(api.requests.length, beforeLate, "after the transition the relay fails closed");
+      },
+    );
+
+    await scenario("parallel wallet creation stops at the daily cap before the Agent API", async (details) => {
+      await client.control({ clock: null });
+      api.latencyMs = (_method, path) => (path === "/v1/generate-intent" ? 300 : 0);
+      const mark = api.requests.length;
+      const answers = await Promise.all(
+        Array.from({ length: PARALLEL_CREATES }, () =>
+          client.call("user-c", "POST", "/v1/generate-intent", createBody(page)),
+        ),
+      );
+      api.latencyMs = () => 0;
+      const extra = await client.call("user-c", "POST", "/v1/generate-intent", createBody(page));
+      const generated = api.requests.slice(mark).filter((request) => request.path === "/v1/generate-intent");
+      const tables = await client.tables();
+      const made = answers.filter((answer) => answer.status === 200);
+      const refused = answers.filter((answer) => answer.status === 429);
+      details.set("answers", answers);
+      details.set("extra", extra);
+      details.set("generated", generated.length);
+      assert.equal(made.length, DAILY_WALLETS);
+      assert.equal(refused.length, PARALLEL_CREATES - DAILY_WALLETS);
+      assert.ok(refused.every((answer) => answer.code === "wallet_limit"));
+      assert.deepEqual(extra, { status: 429, code: "wallet_limit" });
+      assert.equal(generated.length, DAILY_WALLETS, "only reserved creates reach the Agent API");
+      assert.equal(tables.agents.filter((row) => row.owner === "user:user-c").length, DAILY_WALLETS);
+      assert.equal(tables.reservations.length, 0, "each reservation is confirmed or released");
+    });
+
+    await scenario("the owner and create rate limits refuse before the Agent API", async (details) => {
+      await client.control({ ownerLimit: 3, resetLimits: true });
+      const mark = api.requests.length;
+      const reads: RelayAnswer[] = [];
+      for (let index = 0; index < 4; index += 1) reads.push(await client.call("user-d", "GET", "/v1/tokens"));
+      const forwardedReads = api.requests.length - mark;
+      await client.control({ ownerLimit: UNLIMITED, createLimit: 2, resetLimits: true });
+      const createMark = api.requests.length;
+      const creates: RelayAnswer[] = [];
+      for (const owner of ["user-e", "user-f", "user-g"])
+        creates.push(await client.call(owner, "POST", "/v1/generate-intent", createBody(page)));
+      const forwardedCreates = api.requests.length - createMark;
+      await client.control({ createLimit: UNLIMITED, resetLimits: true });
+      details.set("reads", reads);
+      details.set("creates", creates);
+      assert.deepEqual(
+        reads.map((answer) => answer.status),
+        [200, 200, 200, 429],
+      );
+      assert.equal(reads[3]?.code, "rate_limited");
+      assert.equal(forwardedReads, 3);
+      assert.deepEqual(
+        creates.map((answer) => answer.status),
+        [200, 200, 429],
+      );
+      assert.equal(creates[2]?.code, "rate_limited");
+      assert.equal(forwardedCreates, 2);
+      assert.equal((await client.tables()).reservations.length, 0);
+    });
+  } finally {
+    if (wallet) await Effect.runPromise(wallet.service.dispose()).catch(() => undefined);
+    await page.settle();
+    await relay?.stop();
+    await api.stop();
+    await rm(dir, { recursive: true, force: true });
+  }
+  return api.requests;
+}
+
 async function main(): Promise<void> {
   await mkdir(OUT, { recursive: true });
   const dir = await mkdtemp(join(tmpdir(), "openbot-near-wallet-e2e-"));
@@ -201,7 +498,7 @@ async function main(): Promise<void> {
   await api.start();
   const cipher = new RecordingCipher();
   const page = new SigningPage();
-  let wallet = new Wallet(storePath, cipher, page, api);
+  let wallet = new Wallet(storePath, cipher, page, api.baseUrl);
   await Effect.runPromise(wallet.service.load());
   let grantToken = "";
 
@@ -474,7 +771,7 @@ async function main(): Promise<void> {
       assert.equal(api.balanceRaw, balanceBefore - 1_000_000n, "the API settled it before the answer was lost");
 
       await Effect.runPromise(wallet.service.dispose());
-      const restarted = new Wallet(storePath, cipher, page, api);
+      const restarted = new Wallet(storePath, cipher, page, api.baseUrl);
       const cleared = cipher.nextWrite("the restart removes the stored payment", (keys) => !keys.includes(key));
       await Effect.runPromise(restarted.service.load());
       await cleared;
@@ -552,7 +849,7 @@ async function main(): Promise<void> {
         details.set("renewed", { state: renewed.state, error: renewed.error });
         assert.equal(renewed.error, null);
         await Effect.runPromise(wallet.service.dispose());
-        const restarted = new Wallet(storePath, cipher, page, api);
+        const restarted = new Wallet(storePath, cipher, page, api.baseUrl);
         const cleared = cipher.nextWrite(
           "the restart drops the payment of the old grant",
           (keys) => !keys.includes(key),
@@ -575,7 +872,7 @@ async function main(): Promise<void> {
     await scenario("a token price of zero makes a rule payment ask the owner", async (details) => {
       api.usdPrice = 0;
       await Effect.runPromise(wallet.service.dispose());
-      wallet = new Wallet(storePath, cipher, page, api);
+      wallet = new Wallet(storePath, cipher, page, api.baseUrl);
       await Effect.runPromise(wallet.service.load());
       const ask = await wallet.prepare(payment("pay-no-price", { amount: "500" }));
       details.set("ask", ask);
@@ -584,7 +881,7 @@ async function main(): Promise<void> {
       wallet.service.drop("pay-no-price");
       api.usdPrice = 1;
       await Effect.runPromise(wallet.service.dispose());
-      wallet = new Wallet(storePath, cipher, page, api);
+      wallet = new Wallet(storePath, cipher, page, api.baseUrl);
       await Effect.runPromise(wallet.service.load());
     });
 
@@ -825,12 +1122,17 @@ async function main(): Promise<void> {
     await rm(dir, { recursive: true, force: true });
   }
 
+  const relayRequests = await relayScenarios();
   const report = JSON.stringify(
     {
       generatedAt: new Date().toISOString(),
       passed: scenarios.every((item) => item.passed),
       scenarios,
       requests: api.requests.map((request) => ({ ...request, path: request.path.replace(/[0-9a-f]{64}/u, ":agent") })),
+      relayRequests: relayRequests.map((request) => ({
+        ...request,
+        path: request.path.replace(/[0-9a-f]{64}/u, ":agent"),
+      })),
     },
     null,
     2,

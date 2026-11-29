@@ -96,7 +96,7 @@ import {
   hostStateStore,
 } from "./host-state";
 import type { HostStateCopy, HostStateCredential, HostStateListing, HostStateSession } from "./host-state-object";
-import { primaryD1, replicaD1 } from "./observed-d1";
+import { primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
 import { CHECKOUT_LIFETIME_SECONDS } from "./stripe-client";
 import type { AuthUser, WorkerBindings } from "./types";
@@ -151,6 +151,22 @@ export interface OwnerTransferRecord {
   toEmail: string;
   createdAt: number;
   expiresAt: number;
+}
+
+function ownerTransferRecipientEventsStatement(
+  database: D1Database,
+  hostId: string,
+  now: number,
+  keptEmail: string | null = null,
+): D1PreparedStatement {
+  return database
+    .prepare(
+      `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
+       SELECT lower(hex(randomblob(16))), json_object('type', 'account-servers-changed', 'userId', u.id), ?, 0, ?
+         FROM remote_owner_transfers t JOIN users u ON u.email = t.to_email
+        WHERE t.host_id = ? AND t.status = 'pending' AND (? IS NULL OR t.to_email <> ?)`,
+    )
+    .bind(now, now, hostId, keptEmail, keptEmail);
 }
 
 function ownerTransferRecord(row: OwnerTransferRow): OwnerTransferRecord {
@@ -269,6 +285,12 @@ function remoteCall<A>(operation: () => Promise<A>): Effect.Effect<A, RemoteFail
 }
 
 type RemoteReads = "request" | "replica" | "primary";
+
+function memberHostRows(database: D1Database, userId: string) {
+  return remoteCall(() => database.prepare(LISTED_HOSTS_SQL).bind(userId).all<ListedHostRow>()).pipe(
+    Effect.map((result) => result.results ?? []),
+  );
+}
 
 function readsFrom(database: D1Database, reads: RemoteReads): D1Database {
   if (reads === "replica") return replicaD1(database);
@@ -618,7 +640,9 @@ function sessionCopyOpen(session: HostStateSession, hostId: string, now: number)
   );
 }
 
-const SIGNED_IN_SESSION_SQL = `SELECT a.user_id AS account_user_id, a.last_used_at AS account_last_used_at,
+function signedInSessionSql(account: SignedInAccount): string {
+  const match = "authSessionHash" in account ? "a.token_hash = ?" : "a.id = ? AND a.user_id = ?";
+  return `SELECT a.user_id AS account_user_id, a.last_used_at AS account_last_used_at, a.token_hash AS account_token_hash,
          t.session_id, t.expires_at, t.ended_at, t.membership_id, t.host_id, t.user_id, t.role, t.status,
          t.auth_epoch, t.signal_home
        FROM auth_sessions a
@@ -636,10 +660,17 @@ const SIGNED_IN_SESSION_SQL = `SELECT a.user_id AS account_user_id, a.last_used_
            SELECT 1 FROM auth_sessions b WHERE b.token_hash = t.auth_session_hash
              AND b.user_id = t.session_user_id AND b.revoked_at IS NULL AND b.expires_at > ?
          ))
-       WHERE a.token_hash = ? AND a.revoked_at IS NULL AND a.expires_at > ?
+       WHERE ${match} AND a.revoked_at IS NULL AND a.expires_at > ?
        LIMIT 1`;
+}
 
-type SignedInSessionRow = { account_user_id: string; account_last_used_at: number } & (
+function signedInAccountValues(account: SignedInAccount): string[] {
+  return "authSessionHash" in account ? [account.authSessionHash] : [account.authSessionId, account.userId];
+}
+
+export type SignedInAccount = { authSessionHash: string } | { authSessionId: string; userId: string };
+
+type SignedInSessionRow = { account_user_id: string; account_last_used_at: number; account_token_hash: string } & (
   | RemoteSessionRow
   | { [Column in keyof RemoteSessionRow]: null }
 );
@@ -650,7 +681,7 @@ export interface SignedInSession {
 }
 
 function signedInSession(row: SignedInSessionRow): SignedInSession {
-  const { account_user_id: userId, account_last_used_at: _, ...session } = row;
+  const { account_user_id: userId, account_last_used_at: _, account_token_hash: _hash, ...session } = row;
   return { userId, session: session.session_id === null ? null : session };
 }
 
@@ -1458,12 +1489,11 @@ export class RemoteControlPlane {
       if (dependencies.hostState?.mode === "read") {
         return listedHosts(yield* this.#copiedHostList(userId), dependencies.now());
       }
-      const memberHosts = (database: D1Database) =>
-        remoteCall(() => database.prepare(LISTED_HOSTS_SQL).bind(userId).all<ListedHostRow>()).pipe(
-          Effect.map((result) => result.results ?? []),
-        );
-      const replica = yield* memberHosts(replicaD1(dependencies.database));
-      const rows = replica.length > 0 ? replica : yield* memberHosts(primaryD1(dependencies.database));
+      const replica = yield* memberHostRows(replicaD1(dependencies.database), userId);
+      const rows =
+        replica.length > 0 || replicaShowsClientWrites(dependencies.database)
+          ? replica
+          : yield* memberHostRows(primaryD1(dependencies.database), userId);
       return listedHosts(rows, dependencies.now());
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1491,23 +1521,21 @@ export class RemoteControlPlane {
           pendingIncomingTransfers: (transfers.results ?? []).map(ownerTransferRecord),
         };
       }
-      const hostsAndTransfers = (database: D1Database) =>
-        remoteCall(() =>
-          database.batch<ListedHostRow | OwnerTransferRow>([
-            database.prepare(LISTED_HOSTS_SQL).bind(user.id),
-            database.prepare(INCOMING_OWNER_TRANSFERS_SQL).bind(user.email.trim().toLowerCase(), now),
-          ]),
-        ).pipe(
-          Effect.map(([hosts, transfers]) => ({
-            hosts: (hosts?.results ?? []).filter(isListedHostRow),
-            transfers: (transfers?.results ?? []).filter(isOwnerTransferRow),
-          })),
-        );
-      const replica = yield* hostsAndTransfers(replicaD1(dependencies.database));
-      const listed = replica.hosts.length > 0 ? replica : yield* hostsAndTransfers(primaryD1(dependencies.database));
+      const replicaDatabase = replicaD1(dependencies.database);
+      const [replicaHosts, transfers] = yield* remoteCall(() =>
+        replicaDatabase.batch<ListedHostRow | OwnerTransferRow>([
+          replicaDatabase.prepare(LISTED_HOSTS_SQL).bind(user.id),
+          replicaDatabase.prepare(INCOMING_OWNER_TRANSFERS_SQL).bind(user.email.trim().toLowerCase(), now),
+        ]),
+      );
+      const replica = (replicaHosts?.results ?? []).filter(isListedHostRow);
+      const hosts =
+        replica.length > 0 || replicaShowsClientWrites(dependencies.database)
+          ? replica
+          : yield* memberHostRows(primaryD1(dependencies.database), user.id);
       return {
-        hosts: listedHosts(listed.hosts, now),
-        pendingIncomingTransfers: listed.transfers.map(ownerTransferRecord),
+        hosts: listedHosts(hosts, now),
+        pendingIncomingTransfers: (transfers?.results ?? []).filter(isOwnerTransferRow).map(ownerTransferRecord),
       };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -2319,8 +2347,9 @@ export class RemoteControlPlane {
       const now = dependencies.now();
       const transferId = crypto.randomUUID();
       const expiresAt = now + OWNER_TRANSFER_TTL_MS;
-      const [, created] = yield* remoteCall(() =>
+      const [, , created] = yield* remoteCall(() =>
         dependencies.database.batch([
+          ownerTransferRecipientEventsStatement(dependencies.database, input.hostId, now, email),
           dependencies.database
             .prepare(
               `UPDATE remote_owner_transfers SET status = 'cancelled', updated_at = ?
@@ -2393,15 +2422,19 @@ export class RemoteControlPlane {
     function* (this: RemoteControlPlane, user: AuthUser, hostId: string) {
       const dependencies = yield* RemoteDependencies;
       yield* this.#requireRole(hostId, user.id, ["owner"]);
+      const now = dependencies.now();
       yield* remoteCall(() =>
-        dependencies.database
-          .prepare(
-            `UPDATE remote_owner_transfers SET status = 'cancelled', updated_at = ?
+        dependencies.database.batch([
+          ownerTransferRecipientEventsStatement(dependencies.database, hostId, now),
+          dependencies.database
+            .prepare(
+              `UPDATE remote_owner_transfers SET status = 'cancelled', updated_at = ?
            WHERE host_id = ? AND status = 'pending'`,
-          )
-          .bind(dependencies.now(), hostId)
-          .run(),
+            )
+            .bind(now, hostId),
+        ]),
       );
+      yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -2423,16 +2456,24 @@ export class RemoteControlPlane {
   readonly declineOwnerTransfer = Effect.fn("RemoteControlPlane.declineOwnerTransfer")(
     function* (this: RemoteControlPlane, user: AuthUser, transferId: string) {
       const dependencies = yield* RemoteDependencies;
-      const declined = yield* remoteCall(() =>
-        dependencies.database
-          .prepare(
-            `UPDATE remote_owner_transfers SET status = 'declined', updated_at = ?
+      const now = dependencies.now();
+      const email = user.email.trim().toLowerCase();
+      const [, declined] = yield* remoteCall(() =>
+        dependencies.database.batch([
+          this.#authEventStatement({ type: "account-servers-changed", userId: user.id }, now, {
+            sql: "EXISTS(SELECT 1 FROM remote_owner_transfers WHERE transfer_id = ? AND to_email = ? AND status = 'pending')",
+            binds: [transferId, email],
+          }),
+          dependencies.database
+            .prepare(
+              `UPDATE remote_owner_transfers SET status = 'declined', updated_at = ?
            WHERE transfer_id = ? AND to_email = ? AND status = 'pending'`,
-          )
-          .bind(dependencies.now(), transferId, user.email.trim().toLowerCase())
-          .run(),
+            )
+            .bind(now, transferId, email),
+        ]),
       );
-      if ((declined.meta.changes ?? 0) !== 1) return yield* ownerTransferInvalid();
+      if ((declined?.meta.changes ?? 0) !== 1) return yield* ownerTransferInvalid();
+      yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -3074,15 +3115,16 @@ export class RemoteControlPlane {
   readonly findSignedInSession = Effect.fn("RemoteControlPlane.findSignedInSession")(
     function* (
       this: RemoteControlPlane,
-      input: { authSessionHash: string; sessionId: string; boundToAuthSession: boolean },
+      input: SignedInAccount & { sessionId: string; boundToAuthSession: boolean },
     ): Effect.fn.Return<SignedInSession | null, RemoteFailure, RemoteDependencies> {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
+      const sql = signedInSessionSql(input);
       const read = (database: D1Database) =>
         remoteCall(() =>
           database
-            .prepare(SIGNED_IN_SESSION_SQL)
-            .bind(input.sessionId, input.boundToAuthSession ? 1 : 0, now, input.authSessionHash, now)
+            .prepare(sql)
+            .bind(input.sessionId, input.boundToAuthSession ? 1 : 0, now, ...signedInAccountValues(input), now)
             .first<SignedInSessionRow>(),
         );
       const replicaRow = yield* read(replicaD1(dependencies.database));
@@ -3091,7 +3133,7 @@ export class RemoteControlPlane {
           ? replicaRow
           : yield* read(primaryD1(dependencies.database));
       if (!row) return null;
-      yield* updateSessionActivity(dependencies.database, input.authSessionHash, row.account_last_used_at, now).pipe(
+      yield* updateSessionActivity(dependencies.database, row.account_token_hash, row.account_last_used_at, now).pipe(
         Effect.mapError(() => new RemoteOperationError({})),
       );
       return signedInSession(row);

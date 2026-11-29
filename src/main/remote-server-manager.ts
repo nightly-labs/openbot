@@ -322,6 +322,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly #appVersion: string | null;
   #duplicateIds = retryOperationIds(randomUUID);
   readonly #hostRestartAway = new Map<string, number>();
+  readonly #hostWaitReported = new Set<string>();
   readonly #webrtcTransport: TeamWebRtcClientTransport | null;
   readonly #workflowSpotSends = new Map<string, WorkflowSpotControl | null>();
   readonly #getLocalHostId: () => string | null;
@@ -499,6 +500,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       : null;
     this.#webrtcTransport?.on("connected", (serverId) => {
       this.#rejectedHostKeys.delete(serverId);
+      this.#hostWaitReported.delete(serverId);
       this.#events.transportConnected(serverId);
       this.#events.markSeenOnline(serverId);
       this.#hostRestartAway.delete(serverId);
@@ -563,6 +565,11 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this.#connections.reportConnectFailure(serverId, failure);
       this.#emitChanged();
     });
+    this.#webrtcTransport?.on("hostWaiting", (serverId) => this.#reportHostWaiting(serverId));
+    this.#webrtcTransport?.on("hostWaitFailed", (serverId) => {
+      this.#hostWaitReported.delete(serverId);
+      this.#events.scheduleReconnect(serverId);
+    });
     this.#webrtcTransport?.on("event", (serverId, event) => this.#handleWebRtcEvent(serverId, event));
     this.#webrtcTransport?.on("sync", (serverId, message) => this.sync.receive(serverId, message));
     this.#webrtcTransport?.on("eventReset", (serverId) => this.sync.reset(serverId));
@@ -580,9 +587,28 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
           ),
         );
       }
-      if (!this.#connections.reportTransportError(serverId, code, message)) this.#events.scheduleReconnect(serverId);
+      if (
+        !this.#connections.reportTransportError(serverId, code, message) &&
+        !this.#webrtcTransport?.isWaitingForHost(serverId)
+      )
+        this.#events.scheduleReconnect(serverId);
       if (code === "session_revoked") this.emit("directoryInvalidated");
     });
+  }
+
+  #reportHostWaiting(serverId: string): void {
+    if (!this.#store.has(serverId) || this.#awaitsHostedStart(serverId)) return;
+    if (!this.#awaitsHostRestart(serverId) && !this.#hostWaitReported.has(serverId)) {
+      this.#hostWaitReported.add(serverId);
+      this.#events.markHostOffline(serverId);
+      Effect.runFork(
+        this.#checkHostedServer(
+          serverId,
+          !this.#hostedStartExpired.has(serverId) && this.#appFocused && serverId === this.#store.activeServerId,
+        ),
+      );
+    }
+    this.#connections.reportTransportError(serverId, "host_unavailable", sourceText("error.remote.hostOffline"));
   }
 
   #parseInvite(inviteUrl: string): InviteLinkPayload {
@@ -1673,6 +1699,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   }
 
   #clearServerConnectionState(serverId: string): void {
+    this.#hostWaitReported.delete(serverId);
     this.#hostedStartRevision.set(serverId, (this.#hostedStartRevision.get(serverId) ?? 0) + 1);
     this.#clearHostedStart(serverId);
     this.#hostedStartExpired.delete(serverId);
@@ -2430,6 +2457,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
           channelPicture: true,
           channelBrowser: true,
           providerManyAccounts: true,
+          providerManyAccountsV2: true,
         }),
       );
       if (!response.ok) {

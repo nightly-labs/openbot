@@ -145,6 +145,11 @@ export function d1RequestReplicaTarget(source: D1Database): D1DatabaseSession | 
   return session?.source === source ? session.replicaTarget() : null;
 }
 
+export function d1RequestShowsClientWrites(source: D1Database): boolean {
+  const session = requestSessions.getStore();
+  return session?.source === source && (session.reads === "recheck" || session.bookmark !== null);
+}
+
 export async function withD1RequestSession(
   request: Request,
   source: D1Database | undefined,

@@ -79,6 +79,8 @@ interface HostBindingRow {
 }
 
 const SESSION_ACTIVITY_UPDATE_INTERVAL_MS = 60 * 60_000;
+const SESSION_ACTIVITY_WRITES_KEPT = 10_000;
+const sessionActivityWrites = new WeakMap<D1Database, Map<string, number>>();
 export const DELETE_ACCOUNT_ACTIVE_DAYS_SQL = "DELETE FROM account_active_days WHERE account_id = ?";
 
 class AuthDatabase extends Context.Service<AuthDatabase, D1Database>()("auth-api/D1AuthRepository/Database") {}
@@ -106,15 +108,52 @@ const selectSessionRow = Effect.fn("D1AuthRepository.selectSessionRow")(function
   }
   return yield* storeCall(() => primaryD1(database).prepare(sql).bind(tokenHash, now).first<T>());
 });
+function activityWritesOf(database: D1Database): Map<string, number> {
+  const known = sessionActivityWrites.get(database);
+  if (known) return known;
+  const writes = new Map<string, number>();
+  sessionActivityWrites.set(database, writes);
+  return writes;
+}
+
+function claimSessionActivityWrite(
+  writes: Map<string, number>,
+  key: string,
+  lastUsedAt: number,
+  activityCutoff: number,
+  now: number,
+): boolean {
+  if (lastUsedAt > activityCutoff) return false;
+  const writtenAt = writes.get(key);
+  if (writtenAt !== undefined && writtenAt > activityCutoff) return false;
+  if (writes.size >= SESSION_ACTIVITY_WRITES_KEPT) writes.clear();
+  writes.set(key, now);
+  return true;
+}
+
+function writeSessionActivity(
+  database: D1Database,
+  key: string,
+  lastUsedAt: number,
+  now: number,
+  write: (activityCutoff: number) => Promise<unknown>,
+): Effect.Effect<void, AuthStoreError> {
+  const activityCutoff = now - SESSION_ACTIVITY_UPDATE_INTERVAL_MS;
+  const writes = activityWritesOf(database);
+  if (!claimSessionActivityWrite(writes, key, lastUsedAt, activityCutoff, now)) return Effect.void;
+  return storeCall(() => write(activityCutoff)).pipe(
+    Effect.asVoid,
+    Effect.tapError(() => Effect.sync(() => writes.delete(key))),
+  );
+}
+
 export const updateSessionActivity = Effect.fn("D1AuthRepository.updateSessionActivity")(function* (
   database: D1Database,
   tokenHash: string,
   lastUsedAt: number,
   now: number,
 ): Effect.fn.Return<void, AuthStoreError> {
-  const activityCutoff = now - SESSION_ACTIVITY_UPDATE_INTERVAL_MS;
-  if (lastUsedAt > activityCutoff) return;
-  yield* storeCall(() =>
+  yield* writeSessionActivity(database, `token:${tokenHash}`, lastUsedAt, now, (activityCutoff) =>
     database
       .prepare("UPDATE auth_sessions SET last_used_at = ? WHERE token_hash = ? AND last_used_at <= ?")
       .bind(now, tokenHash, activityCutoff)
@@ -1258,9 +1297,7 @@ export class D1AuthRepository implements AuthRepository {
     now: number,
   ): Effect.fn.Return<void, AuthStoreError, AuthDatabase> {
     const database = yield* AuthDatabase;
-    const activityCutoff = now - SESSION_ACTIVITY_UPDATE_INTERVAL_MS;
-    if (lastUsedAt > activityCutoff) return;
-    yield* storeCall(() =>
+    yield* writeSessionActivity(database, `session:${sessionId}`, lastUsedAt, now, (activityCutoff) =>
       database
         .prepare("UPDATE auth_sessions SET last_used_at = ? WHERE id = ? AND last_used_at <= ?")
         .bind(now, sessionId, activityCutoff)

@@ -31,8 +31,12 @@ function remoteCooldown(cooldowns: number): number {
   return Math.min(REMOTE_RETRY_COOLDOWN_MS * 2 ** cooldowns, REMOTE_RETRY_COOLDOWN_MAX_MS);
 }
 
-function withJitter(delay: number): number {
-  return Math.round(delay * (1 + REMOTE_RETRY_JITTER * Math.random()));
+function withJitter(delay: number, random: () => number = Math.random): number {
+  return Math.round(delay * (1 + REMOTE_RETRY_JITTER * random()));
+}
+
+export function remoteCooldownDelay(cooldowns: number, random: () => number = Math.random): number {
+  return withJitter(remoteCooldown(cooldowns), random);
 }
 
 function remoteRetryDelay(attempt: number, cooldowns = 0): number {
