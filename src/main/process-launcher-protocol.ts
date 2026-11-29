@@ -8,6 +8,7 @@ export type ProcessLauncherRequest =
       readonly args: readonly string[];
       readonly cwd: string | undefined;
       readonly env: Readonly<Record<string, string>>;
+      readonly windowsVerbatimArguments: boolean;
     }
   | { readonly kind: "stdin"; readonly id: number; readonly data: Uint8Array }
   | { readonly kind: "stdin-end"; readonly id: number }
