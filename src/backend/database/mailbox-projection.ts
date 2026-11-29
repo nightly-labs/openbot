@@ -73,7 +73,7 @@ export interface MailboxProjectionChanges {
   draftIds: ReadonlySet<string>;
   generatedAttachmentIds: ReadonlySet<string>;
   reactionKeys: ReadonlySet<string>;
-  idempotencyUpserts?: ReadonlyMap<string, { messageId: string; createdAt: string }>;
+  idempotencyUpserts?: ReadonlyMap<string, string>;
   idempotencyDeletes?: ReadonlySet<string>;
   rowLookup?: MailboxRowLookup;
 }
@@ -194,8 +194,8 @@ export class MailboxProjection {
       for (const attachment of attachments) statements.attachmentUpsert.run(...attachment, sequence);
       if (changes.idempotencyUpserts || changes.idempotencyDeletes) {
         for (const key of changes.idempotencyDeletes ?? []) statements.idempotencyDelete.run(key);
-        for (const [key, entry] of changes.idempotencyUpserts ?? []) {
-          statements.idempotencyUpsert.run(key, entry.messageId, entry.createdAt);
+        for (const [key, messageId] of changes.idempotencyUpserts ?? []) {
+          statements.idempotencyUpsert.run(key, messageId);
         }
       } else if (writeIdempotency) {
         syncIdempotencyTable(_db, statements, state);
@@ -486,11 +486,10 @@ function prepareMailboxStatements(db: DatabaseSync): MailboxStatements {
       "DELETE FROM projection_attachments WHERE attachment_id = ? AND owner_kind = ? AND owner_id = ?",
     ),
     idempotencyUpsert: db.prepare(`
-      INSERT INTO projection_mailbox_idempotency (idempotency_key, message_id, created_at)
-      VALUES (?, ?, ?)
+      INSERT INTO projection_mailbox_idempotency (idempotency_key, message_id)
+      VALUES (?, ?)
       ON CONFLICT(idempotency_key) DO UPDATE SET
-        message_id = excluded.message_id,
-        created_at = excluded.created_at
+        message_id = excluded.message_id
       WHERE projection_mailbox_idempotency.message_id IS NOT excluded.message_id
     `),
     idempotencyDelete: db.prepare("DELETE FROM projection_mailbox_idempotency WHERE idempotency_key = ?"),
@@ -543,14 +542,8 @@ function syncIdempotencyTable(db: DatabaseSync, statements: MailboxStatements, s
     new Set(entries.map(([key]) => rowKey([key]))),
   );
   if (entries.length === 0) return;
-  const createdAtByMessage = new Map(state.messages.map((message) => [String(message.id), String(message.createdAt)]));
-  const fallbackCreatedAt = new Date().toISOString();
   for (const [key, messageId] of entries) {
-    statements.idempotencyUpsert.run(
-      key,
-      String(messageId),
-      createdAtByMessage.get(String(messageId)) ?? fallbackCreatedAt,
-    );
+    statements.idempotencyUpsert.run(key, String(messageId));
   }
 }
 

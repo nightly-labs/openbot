@@ -112,12 +112,18 @@ if (backfillDatabase) {
   const seconds = (performance.now() - started) / 1000;
   db.connection.exec("INSERT INTO thread_message_search(thread_message_search) VALUES ('integrity-check')");
   const secondRunIndexed = db.backfillMessageSearchBatch(500);
+  const pruneStarted = performance.now();
+  const pruned = db.pruneRetention();
+  const retentionPruneSeconds = (performance.now() - pruneStarted) / 1000;
   db.checkpointAndClose();
   const result = {
     seconds,
     rowsIndexed,
     batches,
     secondRunIndexed,
+    retentionPruneSeconds,
+    threadActivitiesRemoved: pruned.threadActivitiesRemoved,
+    syncTombstonesRemoved: pruned.syncTombstonesRemoved,
     maxRssBytes: process.resourceUsage().maxRSS * 1024,
     startRssBytes,
   };
@@ -423,6 +429,9 @@ interface SearchBackfillResult {
   rowsIndexed: number;
   batches: number;
   secondRunIndexed: number;
+  retentionPruneSeconds: number;
+  threadActivitiesRemoved: number;
+  syncTombstonesRemoved: number;
   maxRssBytes: number;
   startRssBytes: number;
 }
@@ -434,6 +443,9 @@ function parseSearchBackfill(value: unknown): SearchBackfillResult {
     rowsIndexed: Number(value.rowsIndexed),
     batches: Number(value.batches),
     secondRunIndexed: Number(value.secondRunIndexed),
+    retentionPruneSeconds: Number(value.retentionPruneSeconds),
+    threadActivitiesRemoved: Number(value.threadActivitiesRemoved),
+    syncTombstonesRemoved: Number(value.syncTombstonesRemoved),
     maxRssBytes: Number(value.maxRssBytes),
     startRssBytes: Number(value.startRssBytes),
   };
@@ -505,6 +517,7 @@ const searchBackfill =
 if (searchBackfill) {
   process.stderr.write(
     `search-backfill: ${searchBackfill.result.seconds.toFixed(1)} s, rows ${searchBackfill.result.rowsIndexed}, ` +
+      `retention-prune: ${(searchBackfill.result.retentionPruneSeconds * 1000).toFixed(1)} ms, ` +
       `disk +${(searchBackfill.peakExtraDiskBytes / GIB).toFixed(2)} GB, ` +
       `file +${((searchBackfill.fileBytesAfter - full.fileBytesAfter) / GIB).toFixed(2)} GB, ` +
       `WAL ${(searchBackfill.peakWalBytes / GIB).toFixed(2)} GB, ` +
@@ -559,6 +572,9 @@ const report = {
           rowsIndexed: searchBackfill.result.rowsIndexed,
           batches: searchBackfill.result.batches,
           secondRunIndexed: searchBackfill.result.secondRunIndexed,
+          retentionPruneSeconds: searchBackfill.result.retentionPruneSeconds,
+          threadActivitiesRemoved: searchBackfill.result.threadActivitiesRemoved,
+          syncTombstonesRemoved: searchBackfill.result.syncTombstonesRemoved,
           peakExtraDiskGb: gb(searchBackfill.peakExtraDiskBytes),
           peakWalGb: gb(searchBackfill.peakWalBytes),
           fileGrowthGb: gb(searchBackfill.fileBytesAfter - full.fileBytesAfter),

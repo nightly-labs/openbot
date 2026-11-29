@@ -545,7 +545,7 @@ const ROW_CHANGES: Record<number, RowChange> = {
         })),
     });
   },
-  72: (tables, { appliedAt }) => {
+  72: (tables) => {
     const queueState = tables.get("projection_queue_state");
     if (!queueState) return;
     const mailboxRow = queueState.rows.find((row) => row.agent_id === "__mailbox__");
@@ -557,22 +557,16 @@ const ROW_CHANGES: Record<number, RowChange> = {
       return;
     }
     if (!isDynamicRecord(parsed) || !isDynamicRecord(parsed.idempotency)) return;
-    const messageDates = new Map(
-      (tables.get("projection_mailbox_messages")?.rows ?? [])
-        .filter((row) => isString(row.message_id) && isString(row.created_at))
-        .map((row) => [String(row.message_id), String(row.created_at)]),
-    );
     const idempotencyRows: Record<string, SQLOutputValue>[] = [];
     for (const [key, messageId] of Object.entries(parsed.idempotency)) {
       if (!isString(messageId)) continue;
       idempotencyRows.push({
         idempotency_key: key,
         message_id: messageId,
-        created_at: messageDates.get(messageId) ?? appliedAt,
       });
     }
     tables.set("projection_mailbox_idempotency", {
-      columns: ["idempotency_key", "message_id", "created_at"],
+      columns: ["idempotency_key", "message_id"],
       rows: idempotencyRows,
     });
     const { idempotency: _removed, ...rest } = parsed;

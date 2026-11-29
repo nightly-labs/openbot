@@ -346,7 +346,7 @@ export class MailboxStore {
     draftIds: new Set<string>(),
     generatedAttachmentIds: new Set<string>(),
     reactionKeys: new Set<string>(),
-    idempotencyUpserts: new Map<string, { messageId: string; createdAt: string }>(),
+    idempotencyUpserts: new Map<string, string>(),
     idempotencyDeletes: new Set<string>(),
   };
 
@@ -2089,10 +2089,7 @@ export class MailboxStore {
       !Object.hasOwn(this.#state.idempotency, key);
     this.#state.idempotency[key] = messageId;
     this.#changes.idempotencyDeletes.delete(key);
-    this.#changes.idempotencyUpserts.set(key, {
-      messageId,
-      createdAt: this.#messageById(messageId)?.createdAt ?? new Date().toISOString(),
-    });
+    this.#changes.idempotencyUpserts.set(key, messageId);
     this.#idempotencyChanged();
     if (!extendsKeptTurnIds) return;
     if (!kept.turnIds.has(messageId)) kept.turnIds.set(messageId, sourceTurnIdOfKey(key));
@@ -4270,7 +4267,7 @@ interface MailboxChangesSnapshot {
   draftIds: Set<string>;
   generatedAttachmentIds: Set<string>;
   reactionKeys: Set<string>;
-  idempotencyUpserts: Map<string, { messageId: string; createdAt: string }>;
+  idempotencyUpserts: Map<string, string>;
   idempotencyDeletes: Set<string>;
   idempotencyRevision: number;
 }

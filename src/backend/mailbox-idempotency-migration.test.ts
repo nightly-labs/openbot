@@ -15,11 +15,7 @@ afterEach(() => {
 
 const PREVIOUS = mailboxIdempotencyMigration.version - 1;
 const SOURCES = [8, 17, 18, 39, 40, 41, 66, 67, 70, PREVIOUS];
-const IDEMPOTENCY_OBJECTS = [
-  "index projection_mailbox_idempotency_created_at",
-  "index projection_mailbox_idempotency_message",
-  "table projection_mailbox_idempotency",
-];
+const IDEMPOTENCY_OBJECTS = ["table projection_mailbox_idempotency"];
 
 function databaseAt(version: number): DatabaseSync {
   const db = new DatabaseSync(":memory:");
@@ -106,9 +102,7 @@ function idempotencyObjects(db: DatabaseSync): string[] {
 
 function idempotencyRows(db: DatabaseSync) {
   return db
-    .prepare(
-      "SELECT idempotency_key, message_id, created_at FROM projection_mailbox_idempotency ORDER BY idempotency_key",
-    )
+    .prepare("SELECT idempotency_key, message_id FROM projection_mailbox_idempotency ORDER BY idempotency_key")
     .all();
 }
 
@@ -139,8 +133,8 @@ describe("mailbox idempotency migration", () => {
       expect(contents(db, ["projection_queue_state", "projection_mailbox_idempotency"])).toEqual(before);
       expect(idempotencyObjects(db)).toEqual(IDEMPOTENCY_OBJECTS);
       expect(idempotencyRows(db)).toEqual([
-        { idempotency_key: "key-1", message_id: "msg-1", created_at: "2026-01-15T10:00:00.000Z" },
-        { idempotency_key: "key-orphan", message_id: "msg-missing", created_at: HARNESS_APPLIED_AT },
+        { idempotency_key: "key-1", message_id: "msg-1" },
+        { idempotency_key: "key-orphan", message_id: "msg-missing" },
       ]);
       expect(
         db.prepare("SELECT agent_id, paused, metadata_json FROM projection_queue_state ORDER BY agent_id").all(),
@@ -198,20 +192,18 @@ describe("mailbox idempotency migration", () => {
 
     db.exec("DROP TRIGGER fail_marker");
     migrateToMailboxIdempotency(db);
-    expect(idempotencyRows(db)).toEqual([
-      { idempotency_key: "key-1", message_id: "msg-1", created_at: "2026-01-15T10:00:00.000Z" },
-    ]);
+    expect(idempotencyRows(db)).toEqual([{ idempotency_key: "key-1", message_id: "msg-1" }]);
     expect(db.prepare("SELECT metadata_json FROM projection_queue_state WHERE agent_id = '__mailbox__'").get()).toEqual(
       { metadata_json: "{}" },
     );
     expectHealthy(db);
   });
 
-  it("rolls back when an index name is taken, then retries", () => {
+  it("rolls back when the table name is taken by a view, then retries", () => {
     const db = databaseAt(PREVIOUS);
     seedMailbox(db, JSON.stringify({ idempotency: { "key-1": "msg-1" } }));
     const before = contents(db);
-    db.exec("CREATE TABLE projection_mailbox_idempotency_message (conflict TEXT)");
+    db.exec("CREATE VIEW projection_mailbox_idempotency AS SELECT 1 AS conflict");
 
     expect(() => migrateOpenBotDatabase(db, { appliedAt: HARNESS_APPLIED_AT })).toThrow(
       `migration to version ${mailboxIdempotencyMigration.version} failed`,
@@ -219,14 +211,12 @@ describe("mailbox idempotency migration", () => {
     expect(
       db.prepare("SELECT version FROM schema_migrations WHERE version = ?").all(mailboxIdempotencyMigration.version),
     ).toEqual([]);
-    expect(idempotencyObjects(db)).toEqual(["table projection_mailbox_idempotency_message"]);
+    expect(idempotencyObjects(db)).toEqual(["view projection_mailbox_idempotency"]);
 
-    db.exec("DROP TABLE projection_mailbox_idempotency_message");
+    db.exec("DROP VIEW projection_mailbox_idempotency");
     expect(contents(db)).toEqual(before);
     migrateToMailboxIdempotency(db);
-    expect(idempotencyRows(db)).toEqual([
-      { idempotency_key: "key-1", message_id: "msg-1", created_at: "2026-01-15T10:00:00.000Z" },
-    ]);
+    expect(idempotencyRows(db)).toEqual([{ idempotency_key: "key-1", message_id: "msg-1" }]);
     expectHealthy(db);
   });
 

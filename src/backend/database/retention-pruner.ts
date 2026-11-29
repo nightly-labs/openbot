@@ -1,4 +1,5 @@
 import type { DatabaseCore } from "./database-core";
+import { databaseRow, databaseRows, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 import { withTransaction } from "./sqlite-transaction";
 
 export interface RetentionPruneOptions {
@@ -27,43 +28,65 @@ export function pruneDatabaseRetention(core: DatabaseCore, options: RetentionPru
     options.maxSyncTombstonesPerOwner ?? DEFAULT_MAX_SYNC_TOMBSTONES_PER_OWNER,
   );
   const cutoffIso = new Date(nowMs - retentionMs).toISOString();
+  const db = core.connection;
 
-  return withTransaction(core.connection, () => {
-    const db = core.connection;
-    const threadActivitiesRemoved = Number(
-      db
-        .prepare(
-          `WITH ranked AS (
-             SELECT activity_id, created_at,
-                    ROW_NUMBER() OVER (PARTITION BY thread_id ORDER BY created_at DESC, rowid DESC) AS rank
-             FROM projection_thread_activities
-           )
-           DELETE FROM projection_thread_activities
-           WHERE activity_id IN (
-             SELECT activity_id FROM ranked WHERE created_at < ? AND rank > ?
-           )`,
-        )
-        .run(cutoffIso, maxActivities).changes,
-    );
-    const syncTombstonesRemoved = Number(
-      db
-        .prepare(
-          `WITH ranked AS (
-             SELECT sequence,
-                    ROW_NUMBER() OVER (PARTITION BY scope, owner_id ORDER BY sequence DESC) AS rank
-             FROM sync_message_changes
-             WHERE deleted = 1
-           )
-           DELETE FROM sync_message_changes
-           WHERE sequence IN (
-             SELECT sequence FROM ranked WHERE rank > ?
-           )`,
-        )
-        .run(maxTombstones).changes,
-    );
-    return {
-      threadActivitiesRemoved,
-      syncTombstonesRemoved,
-    };
-  });
+  const threadIds = databaseRows(db.prepare("SELECT thread_id FROM projection_threads").all()).map((row) =>
+    requiredStringColumn(row, "thread_id"),
+  );
+  const activityBoundary = db.prepare(
+    `SELECT last_event_sequence FROM projection_thread_activities
+     WHERE thread_id = ?
+     ORDER BY last_event_sequence DESC
+     LIMIT 1 OFFSET ?`,
+  );
+  const deleteOldActivities = db.prepare(
+    `DELETE FROM projection_thread_activities
+     WHERE thread_id = ? AND last_event_sequence < ? AND created_at < ?`,
+  );
+  const deleteAllOldActivities = db.prepare(
+    `DELETE FROM projection_thread_activities
+     WHERE thread_id = ? AND created_at < ?`,
+  );
+  let threadActivitiesRemoved = 0;
+  for (const threadId of threadIds) {
+    threadActivitiesRemoved += withTransaction(db, () => {
+      if (maxActivities === 0) return Number(deleteAllOldActivities.run(threadId, cutoffIso).changes);
+      const boundary = databaseRow(activityBoundary.get(threadId, maxActivities - 1));
+      if (!boundary) return 0;
+      const cutoffSequence = requiredNumberColumn(boundary, "last_event_sequence");
+      return Number(deleteOldActivities.run(threadId, cutoffSequence, cutoffIso).changes);
+    });
+  }
+
+  const channelIds = databaseRows(db.prepare("SELECT channel_id FROM projection_channels").all()).map((row) =>
+    requiredStringColumn(row, "channel_id"),
+  );
+  const owners: Array<{ scope: "thread" | "channel"; ownerId: string }> = [
+    ...threadIds.map((ownerId) => ({ scope: "thread" as const, ownerId })),
+    ...channelIds.map((ownerId) => ({ scope: "channel" as const, ownerId })),
+  ];
+  const syncBoundary = db.prepare(
+    `SELECT sequence FROM sync_message_changes
+     WHERE scope = ? AND owner_id = ?
+     ORDER BY sequence DESC
+     LIMIT 1 OFFSET ?`,
+  );
+  const deleteOldTombstones = db.prepare(
+    `DELETE FROM sync_message_changes
+     WHERE scope = ? AND owner_id = ? AND sequence < ? AND deleted = 1`,
+  );
+  let syncTombstonesRemoved = 0;
+  for (const owner of owners) {
+    syncTombstonesRemoved += withTransaction(db, () => {
+      const boundary = databaseRow(syncBoundary.get(owner.scope, owner.ownerId, maxTombstones));
+      if (!boundary) return 0;
+      const cutoffSequence = requiredNumberColumn(boundary, "sequence");
+      return Number(deleteOldTombstones.run(owner.scope, owner.ownerId, cutoffSequence).changes);
+    });
+  }
+
+  return {
+    threadActivitiesRemoved,
+    syncTombstonesRemoved,
+  };
 }
