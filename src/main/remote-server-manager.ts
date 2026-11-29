@@ -499,6 +499,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       onEventsOpen: (serverId) => this.#syncOnline(serverId),
       onEventsClosed: (serverId) => this.sync.offline(serverId),
       onSync: (serverId, message) => this.sync.receive(serverId, message),
+      onTransportReady: (serverId) => this.#restoreConnectedState(serverId),
     });
     this.#remoteViewerProxy = this.#webrtcTransport
       ? new RemoteViewerProxy({
@@ -602,6 +603,30 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         this.#events.scheduleReconnect(serverId);
       if (code === "session_revoked") this.emit("directoryInvalidated");
     });
+    this.#webrtcTransport?.on("signalReady", (serverId) => {
+      if (this.#connections.stateFor(serverId) === "online" && !this.#connections.hasIssue(serverId)) return;
+      if (this.#events.isReconnectSuspended(serverId) || this.#webrtcTransport?.isWaitingForHost(serverId)) return;
+      this.#background(this.#owned(this.#events.retryNow(serverId, true).pipe(Effect.catch(() => Effect.void))));
+    });
+  }
+
+  #restoreConnectedState(serverId: string): void {
+    if (!this.#webrtcTransport?.isConnected(serverId)) return;
+    if (this.#connections.stateFor(serverId) === "online" && !this.#connections.hasIssue(serverId)) return;
+    this.#hostWaitReported.delete(serverId);
+    this.#events.transportConnected(serverId);
+    this.#events.markSeenOnline(serverId);
+    const hostRestart = this.#connections.hostRestartFor(serverId);
+    const compatibility = this.#connections.compatibilityFor(serverId);
+    this.#connections.markConnected(serverId);
+    this.#connections.setHostRestart(serverId, hostRestart);
+    if (compatibility) this.#connections.setCompatibility(serverId, compatibility);
+    this.#syncOnline(serverId);
+    const server = this.#store.find(serverId);
+    const capabilityRead = server ? this.#connections.startCapabilityRead(serverId) : null;
+    this.#emitChanged();
+    if (server && capabilityRead !== null)
+      this.#background(this.#owned(this.#readCapabilities(server, capabilityRead)));
   }
 
   #reportHostWaiting(serverId: string): void {
@@ -1487,16 +1512,8 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
             this.#emitChanged();
           }
           yield* transport.retry(serverId);
-          if (this.#connections.stateFor(serverId) === "connecting" && transport.isConnected(serverId)) {
-            const hostRestart = this.#connections.hostRestartFor(serverId);
-            const compatibility = this.#connections.compatibilityFor(serverId);
-            this.#connections.markConnected(serverId);
-            this.#connections.setHostRestart(serverId, hostRestart);
-            if (compatibility) this.#connections.setCompatibility(serverId, compatibility);
-            const capabilityRead = this.#connections.startCapabilityRead(serverId);
-            this.#emitChanged();
-            this.#background(this.#owned(this.#readCapabilities(server, capabilityRead)));
-          }
+          if (this.#connections.stateFor(serverId) === "connecting" && transport.isConnected(serverId))
+            this.#restoreConnectedState(serverId);
           return yield* remoteDecode(() => requiredServerSummary(this.list(), serverId));
         }
         if (online) return yield* remoteDecode(() => requiredServerSummary(this.list(), serverId));

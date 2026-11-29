@@ -98,6 +98,7 @@ interface TeamWebRtcClientTransportEvents {
   hostWaiting: [hostId: string];
   hostWaitFailed: [hostId: string];
   hostKeyRejected: [hostId: string];
+  signalReady: [hostId: string];
   desktopData: [hostId: string, data: string | ArrayBuffer];
 }
 
@@ -503,9 +504,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         if (checked?.connected) {
           const answer = yield* this.requestResponse(hostId, "/v1/compatibility").pipe(Effect.result);
           if (Result.isSuccess(answer)) return;
-          const timedOut =
-            answer.failure.cause instanceof TeamWebRtcRequestError && answer.failure.cause.code === "remote_timeout";
-          if (timedOut && checked.connected && this.#active.get(hostId) === checked) {
+          if (checked.connected && this.#active.get(hostId) === checked) {
             this.#onDisconnected(hostId);
             yield* TeamClientBridge.use((bridge) => bridge.disconnect(hostId)).pipe(Effect.ignore);
           }
@@ -1466,7 +1465,9 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   };
 
   readonly #onSignalReady = (hostId: string): void => {
-    if (this.#active.has(hostId)) this.#options.connectTrace?.mark(hostId, "signal");
+    if (!this.#active.has(hostId)) return;
+    this.#options.connectTrace?.mark(hostId, "signal");
+    this.emit("signalReady", hostId);
   };
 
   readonly #onConnected = (hostId: string, binding?: { localFingerprint: string; remoteFingerprint: string }): void => {
