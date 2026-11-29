@@ -67,7 +67,7 @@ interface Registration {
   alert: LiveActivityRelayPush["alert"];
   connected: boolean;
   timer: { handle: ReturnType<typeof setTimeout>; at: number } | null;
-  sent: { key: string; mode: string | null; item: string | null; workers: string[] | null; at: number } | null;
+  sent: { key: string; item: string | null; workers: string[] | null; at: number } | null;
   timestamp: number;
   sending: boolean;
   failures: number;
@@ -213,7 +213,6 @@ export class LiveActivityPushService {
     }
     const view = this.#view(registration);
     const props = view.props;
-    const mode = props?.mode ?? null;
     const item = props ? view.item : null;
     const workers = props ? view.workers : null;
     const key = JSON.stringify(props);
@@ -246,7 +245,7 @@ export class LiveActivityPushService {
       alert,
     };
     registration.sending = true;
-    registration.sent = { key, mode, item, workers, at: now };
+    registration.sent = { key, item, workers, at: now };
     yield* this.#options.send(push).pipe(
       Effect.tap((result) =>
         Effect.sync(() => {
