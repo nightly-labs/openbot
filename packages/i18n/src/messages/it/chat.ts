@@ -163,6 +163,8 @@ export const messages = {
   "chat.marker.instructionsView": "Visualizza",
   "chat.marker.instructionsUndo": "Annulla",
   "chat.marker.instructionsUndone": "Annullato",
+  "chat.marker.keepWorking": "Continua a lavorare",
+  "chat.marker.keepWorkingMessage": "Continua a lavorare sulla mia richiesta da dove ti sei fermato.",
   "chat.usageLimit.title": "Limite di utilizzo di {provider} raggiunto",
   "chat.usageLimit.modelTitle": "Limite di utilizzo di {model} raggiunto",
   "chat.usageLimit.onHold": "Messaggio in attesa",

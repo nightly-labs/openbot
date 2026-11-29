@@ -519,6 +519,8 @@ export const messages = {
   "mobile.chat.history.syncing": "새 메시지 확인 중",
   "mobile.chat.history.loadFailed": "채팅 기록을 불러올 수 없어요",
   "mobile.chat.scrollToLatest": "최신 메시지로 스크롤",
+  "mobile.chat.keepWorking": "계속 작업",
+  "mobile.chat.keepWorkingMessage": "멈춘 곳부터 요청 작업을 계속해 주세요.",
   "mobile.chat.agentUnavailable.title": "에이전트를 사용할 수 없어요",
   "mobile.chat.agentUnavailable.body": "이 에이전트는 선택한 서버에서 더 이상 사용할 수 없어요.",
   "mobile.chat.agentUnavailable.goBack": "뒤로 가기",

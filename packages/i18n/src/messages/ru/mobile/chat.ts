@@ -614,6 +614,8 @@ export const messages = {
   "mobile.chat.history.syncing": "Проверка новых сообщений",
   "mobile.chat.history.loadFailed": "Не удалось загрузить историю чата",
   "mobile.chat.scrollToLatest": "К последнему сообщению",
+  "mobile.chat.keepWorking": "Продолжить работу",
+  "mobile.chat.keepWorkingMessage": "Продолжай работу над моим запросом с того места, где остановился.",
   "mobile.chat.agentUnavailable.title": "Агент недоступен",
   "mobile.chat.agentUnavailable.body": "Этого агента больше нет на выбранном сервере.",
   "mobile.chat.agentUnavailable.goBack": "Назад",

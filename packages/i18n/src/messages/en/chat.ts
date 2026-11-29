@@ -156,6 +156,8 @@ export const messages = defineMessages("chat", {
   "chat.marker.instructionsView": "View",
   "chat.marker.instructionsUndo": "Undo",
   "chat.marker.instructionsUndone": "Undone",
+  "chat.marker.keepWorking": "Keep working",
+  "chat.marker.keepWorkingMessage": "Keep working on my request from where you stopped.",
   "chat.usageLimit.title": "{provider} usage limit reached",
   "chat.usageLimit.modelTitle": "{model} usage limit reached",
   "chat.usageLimit.onHold": "Message on hold",

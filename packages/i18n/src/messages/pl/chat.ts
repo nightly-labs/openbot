@@ -222,6 +222,8 @@ export const messages = {
   "chat.marker.instructionsView": "Pokaż",
   "chat.marker.instructionsUndo": "Cofnij",
   "chat.marker.instructionsUndone": "Cofnięto",
+  "chat.marker.keepWorking": "Pracuj dalej",
+  "chat.marker.keepWorkingMessage": "Pracuj dalej nad moją prośbą od miejsca, w którym praca się zatrzymała.",
   "chat.usageLimit.title": "Osiągnięto limit użycia dostawcy {provider}",
   "chat.usageLimit.modelTitle": "Osiągnięto limit użycia modelu {model}",
   "chat.usageLimit.onHold": "Wiadomość wstrzymana",

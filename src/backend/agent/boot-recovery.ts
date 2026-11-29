@@ -1,6 +1,5 @@
 import {
   agentProviderDescriptor,
-  CONVERSATION_PLAN_ITEM_TYPE,
   type ConversationMessage,
   isAgentAnswer,
   PLAN_CONTINUATION_ITEM_TYPE,
@@ -26,7 +25,7 @@ import { conversationContentSignature } from "./delivery-content";
 import { markIncompleteMediaGeneration } from "./image-generation";
 import type { MailboxSync } from "./mailbox-sync";
 import { nearPaymentText } from "./near-payment-message";
-import type { PlanContinuation } from "./plan-continuation";
+import { earlierPlanOf, type PlanContinuation } from "./plan-continuation";
 import type { ProviderRuntime } from "./provider-runtime";
 import { answeredRequestId } from "./routine-quiet-runs";
 import { stopRunningSubagents } from "./subagent-updates";
@@ -336,10 +335,7 @@ export class BootRecovery {
         taskId: null,
         deliveryIds,
         plan: messages.find((message) => message.id === `${ownChat.turnId}:plan`)?.plan ?? null,
-        earlierPlan:
-          messages.findLast(
-            (message) => message.itemType === CONVERSATION_PLAN_ITEM_TYPE && message.turnId !== ownChat.turnId,
-          )?.plan ?? null,
+        earlierPlan: earlierPlanOf(messages, ownChat.turnId),
       });
     });
     const { terminal, reason } =
