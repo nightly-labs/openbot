@@ -33,6 +33,8 @@ export interface AccountLiveClientOptions {
 export interface AccountLiveClient {
   readonly live: boolean;
   wake(): void;
+  suspend(): void;
+  resume(): void;
   stop(): void;
 }
 
@@ -43,6 +45,7 @@ type Timer = ReturnType<typeof setTimeout>;
 export function startAccountLiveClient(options: AccountLiveClientOptions): AccountLiveClient {
   let socket: AccountLiveSocket | null = null;
   let stopped = false;
+  let suspended = false;
   let live = false;
   let version: number | null = null;
   let failures = 0;
@@ -115,7 +118,7 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
     } catch {}
     const wasLive = live;
     setLive(false);
-    if (stopped) return;
+    if (stopped || suspended) return;
     if (!wasLive) failures += 1;
     else failures = 1;
     scheduleRetry(retryDelay(code));
@@ -143,7 +146,7 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
   };
 
   function connect() {
-    if (stopped || socket) return;
+    if (stopped || suspended || socket) return;
     lastAttemptAt = Date.now();
     let next: AccountLiveSocket | null;
     try {
@@ -171,12 +174,27 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
       return live;
     },
     wake() {
-      if (stopped || socket || retryTimer === null) return;
+      if (stopped || suspended || socket || retryTimer === null) return;
       const at = Date.now();
       if (retryAt - at < ACCOUNT_LIVE_WAKE_AFTER_MS || at - lastAttemptAt < ACCOUNT_LIVE_WAKE_AFTER_MS) return;
       clearTimer(retryTimer);
       retryTimer = null;
       connect();
+    },
+    suspend() {
+      if (stopped || suspended) return;
+      suspended = true;
+      clearTimer(retryTimer);
+      retryTimer = null;
+      const current = socket;
+      if (current) drop(current, 1000);
+    },
+    resume() {
+      if (stopped || !suspended) return;
+      suspended = false;
+      const wait = retryAt - Date.now();
+      if (failures > 0 && wait > 0) scheduleRetry(wait);
+      else connect();
     },
     stop() {
       if (stopped) return;
