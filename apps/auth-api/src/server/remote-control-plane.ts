@@ -665,7 +665,7 @@ export interface SignedInSession {
 }
 
 function signedInSession(row: SignedInSessionRow): SignedInSession {
-  const { account_user_id: userId, account_last_used_at: _, ...session } = row;
+  const { account_user_id: userId, account_last_used_at: _, account_token_hash: _hash, ...session } = row;
   return { userId, session: session.session_id === null ? null : session };
 }
 

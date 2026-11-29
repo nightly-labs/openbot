@@ -95,12 +95,25 @@ function changeListFresh(list: ChangeList | null, now: number): list is ChangeLi
   return list !== null && now - list.loadedAt < SESSION_CHANGES_POLL_MS;
 }
 
+function storedChange(entry: unknown): entry is [string, number, number] {
+  return (
+    Array.isArray(entry) &&
+    entry.length === 3 &&
+    typeof entry[0] === "string" &&
+    Number.isFinite(entry[1]) &&
+    Number.isFinite(entry[2])
+  );
+}
+
 function storedList(value: StoredChangeList | null): ChangeList | null {
   if (!value || !Number.isFinite(value.loadedAt) || !Number.isFinite(value.mark) || !Array.isArray(value.changes)) {
     return null;
   }
   const changes = new Map<string, SubjectChange>();
-  for (const [subject, id, changedAt] of value.changes) changes.set(subject, { id, changedAt });
+  for (const entry of value.changes) {
+    if (!storedChange(entry)) return null;
+    changes.set(entry[0], { id: entry[1], changedAt: entry[2] });
+  }
   return { loadedAt: value.loadedAt, mark: value.mark, changes };
 }
 
