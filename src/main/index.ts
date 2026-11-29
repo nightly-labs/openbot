@@ -15,7 +15,8 @@ import {
 import { createFormat, localeDirection, resolveLocale, translateFor, withHourCycle } from "@openbot/i18n";
 import { localizeSourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { createRemoteDirectoryRefresh } from "@openbot/team-client/remote-directory";
+import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
+import { createRemoteDirectoryRefresh, REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import { Effect, Semaphore } from "effect";
 import {
   app,
@@ -1566,6 +1567,7 @@ if (!hasSingleInstanceLock) {
         forwardSpeechModelStatus,
         forwardVoiceServerSettings,
         forwardWorkflowNotice,
+        forwardAccountCreditsChanged: () => forwardAgentEvent(LOCAL_SERVER_ID, { type: "openbot-credits-changed" }),
         prepareForUpdateInstall,
         quitting: () => quitStarted,
       });
@@ -1940,6 +1942,8 @@ if (!hasSingleInstanceLock) {
         stopDirectoryWatch = watchRemoteHostDirectory({
           isActive: () =>
             isAppWindow(BrowserWindow.getFocusedWindow()) && built.centralAuth.getState().status === "signed_in",
+          intervalMs: () =>
+            built.accountLive.live ? ACCOUNT_LIVE_CHECK_INTERVAL_MS : REMOTE_ACCOUNT_CHECK_INTERVAL_MS,
           refresh: () => directoryRefresh.refresh(),
         });
       };

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { ACCOUNT_LIVE_PATH } from "@openbot/contracts/account-live";
 import { companySignInErrorKey } from "@openbot/contracts/company-sign-in";
 import { CREDIT_MEDIA_HOST_HEADER, CREDIT_MEDIA_HOST_TOKEN_HEADER } from "@openbot/contracts/credit-media";
 import type { HostKeyHandover } from "@openbot/contracts/host-key-handover";
@@ -302,6 +303,18 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
 
   stopProfileRefresh(): void {
     this.#profileRefreshGeneration += 1;
+  }
+
+  liveSocketBearer(): Effect.Effect<string | null> {
+    const token = this.#sessionToken;
+    if (this.#state.status !== "signed_in" || !token) return Effect.succeed(null);
+    return this.#accountBearer(token, ACCOUNT_LIVE_PATH, "GET");
+  }
+
+  liveSocketRefused(bearer: string): void {
+    const token = this.#sessionToken;
+    if (token && bearer !== token)
+      this.#accessTokens.expire({ apiUrl: this.#options.apiUrl, sessionToken: token }, bearer);
   }
 
   readonly refreshProfile = Effect.fn("CentralAuth.refreshProfileAdmission")(

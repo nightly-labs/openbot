@@ -1,0 +1,117 @@
+import { ACCOUNT_LIVE_PATH, type AccountLiveTopic } from "@openbot/contracts/account-live";
+import { runTeamEffect } from "@openbot/team-client";
+import { type AccountAccessRequest, accountAccessTokens } from "@openbot/team-client/account-access-token";
+import { adoptAccountBookmark } from "@openbot/team-client/account-bookmark";
+import {
+  type AccountLiveClient,
+  type AccountLiveSocket,
+  startAccountLiveClient,
+} from "@openbot/team-client/account-live";
+import { fetch } from "../../support/model/logged-fetch";
+
+interface MobileAccountLiveCredential {
+  readonly apiUrl: string;
+  readonly sessionToken: string;
+}
+
+export interface MobileAccountLiveOptions {
+  readonly changed: (topics: ReadonlySet<AccountLiveTopic>) => void;
+  readonly liveChanged: (live: boolean) => void;
+}
+
+const REFUSED_STATUS = /\b401\b/u;
+
+type NativeWebSocketConstructor = new (
+  uri: string,
+  protocols: undefined,
+  options: { readonly headers: Readonly<Record<string, string>> },
+) => WebSocket;
+
+const NativeWebSocket: NativeWebSocketConstructor = WebSocket;
+
+function errorText(event: Event): string {
+  return "message" in event && typeof event.message === "string" ? event.message : "";
+}
+
+function accountLiveUrl(apiUrl: string): string {
+  const url = new URL(ACCOUNT_LIVE_PATH, apiUrl);
+  url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
+  return url.toString();
+}
+
+class MobileAccountLiveSocket implements AccountLiveSocket {
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { readonly data: unknown }) => void) | null = null;
+  onclose: ((event: { readonly code: number }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  #socket: WebSocket | null = null;
+  #closed = false;
+
+  constructor(url: string, bearer: Promise<string>, refused: (bearer: string) => void) {
+    void bearer.then(
+      (resolved) => this.#connect(url, resolved, refused),
+      () => this.#fail(),
+    );
+  }
+
+  send(text: string): void {
+    const socket = this.#socket;
+    if (!socket || socket.readyState !== WebSocket.OPEN) throw new Error("The account live socket is not open.");
+    socket.send(text);
+  }
+
+  close(): void {
+    this.#closed = true;
+    const socket = this.#socket;
+    this.#socket = null;
+    if (!socket) return;
+    socket.onopen = null;
+    socket.onmessage = null;
+    socket.onclose = null;
+    socket.onerror = null;
+    socket.close();
+  }
+
+  #fail(): void {
+    if (!this.#closed) this.onclose?.({ code: 1006 });
+  }
+
+  #connect(url: string, bearer: string, refused: (bearer: string) => void): void {
+    if (this.#closed) return;
+    const socket = new NativeWebSocket(url, undefined, { headers: { Authorization: `Bearer ${bearer}` } });
+    this.#socket = socket;
+    socket.onopen = () => this.onopen?.();
+    socket.onmessage = (event) => this.onmessage?.({ data: event.data });
+    socket.onclose = (event) => this.onclose?.({ code: event.code ?? 1006 });
+    socket.onerror = (event) => {
+      if (REFUSED_STATUS.test(errorText(event))) refused(bearer);
+      this.onerror?.();
+    };
+  }
+}
+
+export function startMobileAccountLive(
+  credential: MobileAccountLiveCredential,
+  options: MobileAccountLiveOptions,
+): AccountLiveClient {
+  const request: AccountAccessRequest = {
+    apiUrl: credential.apiUrl,
+    sessionToken: credential.sessionToken,
+    path: ACCOUNT_LIVE_PATH,
+    method: "GET",
+    fetch: (input, init) => fetch(input, init),
+  };
+  return startAccountLiveClient({
+    open: () =>
+      new MobileAccountLiveSocket(
+        accountLiveUrl(credential.apiUrl),
+        runTeamEffect(accountAccessTokens.bearer(request)),
+        (bearer) => accountAccessTokens.expire(request, bearer),
+      ),
+    changed: (topics, bookmark) => {
+      adoptAccountBookmark(credential.apiUrl, bookmark);
+      options.changed(topics);
+    },
+    liveChanged: options.liveChanged,
+  });
+}

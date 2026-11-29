@@ -1,0 +1,244 @@
+import {
+  ACCOUNT_LIVE_PING,
+  ACCOUNT_LIVE_PONG,
+  ACCOUNT_LIVE_REPLACED_CLOSE_CODE,
+  ACCOUNT_LIVE_TOPICS,
+  type AccountLiveTopic,
+  decodeAccountLiveMessage,
+} from "@openbot/contracts/account-live";
+
+export const ACCOUNT_LIVE_PING_INTERVAL_MS = 45_000;
+export const ACCOUNT_LIVE_PONG_LIMIT_MS = 15_000;
+export const ACCOUNT_LIVE_RETRY_MIN_MS = 2_000;
+export const ACCOUNT_LIVE_RETRY_MAX_MS = 60 * 60_000;
+export const ACCOUNT_LIVE_RETRY_LIMIT = 12;
+export const ACCOUNT_LIVE_RECONNECT_SPREAD_MS = 30_000;
+export const ACCOUNT_LIVE_REPLACED_RETRY_MS = 10 * 60_000;
+export const ACCOUNT_LIVE_WAKE_AFTER_MS = 30_000;
+export const ACCOUNT_LIVE_CHECK_INTERVAL_MS = 60 * 60_000;
+
+export interface AccountLiveSocket {
+  onopen: (() => void) | null;
+  onmessage: ((event: { readonly data: unknown }) => void) | null;
+  onclose: ((event: { readonly code: number }) => void) | null;
+  onerror: (() => void) | null;
+  send(text: string): void;
+  close(code?: number): void;
+}
+
+export interface AccountLiveClientOptions {
+  readonly open: () => AccountLiveSocket | null;
+  readonly changed: (topics: ReadonlySet<AccountLiveTopic>, bookmark: string | null) => void;
+  readonly liveChanged?: (live: boolean) => void;
+}
+
+export interface AccountLiveClient {
+  readonly live: boolean;
+  wake(): void;
+  suspend(): void;
+  resume(): void;
+  stop(): void;
+}
+
+const ALL_TOPICS: ReadonlySet<AccountLiveTopic> = new Set(ACCOUNT_LIVE_TOPICS);
+
+type Timer = ReturnType<typeof setTimeout>;
+
+export function startAccountLiveClient(options: AccountLiveClientOptions): AccountLiveClient {
+  let socket: AccountLiveSocket | null = null;
+  let stopped = false;
+  let suspended = false;
+  let live = false;
+  let everLive = false;
+  let version: number | null = null;
+  let failures = 0;
+  let exhausted = false;
+  let retryTimer: Timer | null = null;
+  let retryAt = 0;
+  let pingTimer: Timer | null = null;
+  let pongTimer: Timer | null = null;
+  let lastAttemptAt = 0;
+
+  const setLive = (next: boolean) => {
+    if (live === next) return;
+    live = next;
+    if (next) everLive = true;
+    options.liveChanged?.(next);
+  };
+
+  const clearTimer = (handle: Timer | null) => {
+    if (handle !== null) clearTimeout(handle);
+  };
+
+  const clearHeartbeat = () => {
+    clearTimer(pingTimer);
+    clearTimer(pongTimer);
+    pingTimer = null;
+    pongTimer = null;
+  };
+
+  const schedulePing = (current: AccountLiveSocket) => {
+    clearHeartbeat();
+    pingTimer = setTimeout(() => {
+      pingTimer = null;
+      if (socket !== current) return;
+      try {
+        current.send(ACCOUNT_LIVE_PING);
+      } catch {
+        drop(current, 1006);
+        return;
+      }
+      pongTimer = setTimeout(() => {
+        pongTimer = null;
+        if (socket === current) drop(current, 1006);
+      }, ACCOUNT_LIVE_PONG_LIMIT_MS);
+    }, ACCOUNT_LIVE_PING_INTERVAL_MS);
+  };
+
+  const retryDelay = (code: number): number => {
+    if (code === ACCOUNT_LIVE_REPLACED_CLOSE_CODE) return ACCOUNT_LIVE_REPLACED_RETRY_MS;
+    const base = Math.min(ACCOUNT_LIVE_RETRY_MAX_MS, ACCOUNT_LIVE_RETRY_MIN_MS * 2 ** Math.max(0, failures - 1));
+    return Math.round(base / 2 + (Math.random() * base) / 2);
+  };
+
+  const scheduleRetry = (delayMs: number) => {
+    clearTimer(retryTimer);
+    retryAt = Date.now() + delayMs;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      connect();
+    }, delayMs);
+  };
+
+  const retryOrStop = (delayMs: number) => {
+    if (failures < ACCOUNT_LIVE_RETRY_LIMIT) {
+      scheduleRetry(delayMs);
+      return;
+    }
+    clearTimer(retryTimer);
+    retryTimer = null;
+    exhausted = true;
+  };
+
+  const retryAfterLimit = () => {
+    if (Date.now() - lastAttemptAt < ACCOUNT_LIVE_RETRY_MAX_MS) return;
+    exhausted = false;
+    failures = ACCOUNT_LIVE_RETRY_LIMIT - 1;
+    connect();
+  };
+
+  function drop(current: AccountLiveSocket, code: number) {
+    if (socket !== current) return;
+    socket = null;
+    clearHeartbeat();
+    current.onopen = null;
+    current.onmessage = null;
+    current.onclose = null;
+    current.onerror = null;
+    try {
+      current.close();
+    } catch {}
+    const wasLive = live;
+    setLive(false);
+    if (stopped || suspended) return;
+    if (wasLive && code !== ACCOUNT_LIVE_REPLACED_CLOSE_CODE) {
+      failures = 1;
+      scheduleRetry(ACCOUNT_LIVE_RETRY_MIN_MS + Math.round(Math.random() * ACCOUNT_LIVE_RECONNECT_SPREAD_MS));
+      return;
+    }
+    failures = wasLive ? 1 : failures + 1;
+    retryOrStop(retryDelay(code));
+  }
+
+  const received = (current: AccountLiveSocket, data: unknown) => {
+    if (socket !== current) return;
+    schedulePing(current);
+    if (data === ACCOUNT_LIVE_PONG) return;
+    const message = decodeAccountLiveMessage(data);
+    if (!message) return;
+    if (message.type === "state") {
+      const previous = version;
+      version = message.version;
+      failures = 0;
+      setLive(true);
+      if (previous !== null && previous !== message.version) options.changed(ALL_TOPICS, null);
+      return;
+    }
+    const previous = version;
+    if (previous !== null && message.version <= previous) return;
+    version = message.version;
+    const missed = previous !== null && message.version > previous + 1;
+    options.changed(missed ? ALL_TOPICS : new Set(message.topics), message.bookmark);
+  };
+
+  function connect() {
+    if (stopped || suspended || socket) return;
+    lastAttemptAt = Date.now();
+    let next: AccountLiveSocket | null;
+    try {
+      next = options.open();
+    } catch {
+      next = null;
+    }
+    if (!next) {
+      failures += 1;
+      retryOrStop(retryDelay(1006));
+      return;
+    }
+    const current = next;
+    socket = current;
+    current.onopen = () => schedulePing(current);
+    current.onmessage = (event) => received(current, event.data);
+    current.onclose = (event) => drop(current, event.code);
+    current.onerror = () => drop(current, 1006);
+  }
+
+  connect();
+
+  return {
+    get live() {
+      return live;
+    },
+    wake() {
+      if (!everLive || stopped || suspended || socket) return;
+      if (exhausted) {
+        retryAfterLimit();
+        return;
+      }
+      if (retryTimer === null) return;
+      const at = Date.now();
+      if (retryAt - at < ACCOUNT_LIVE_WAKE_AFTER_MS || at - lastAttemptAt < ACCOUNT_LIVE_WAKE_AFTER_MS) return;
+      clearTimer(retryTimer);
+      retryTimer = null;
+      connect();
+    },
+    suspend() {
+      if (stopped || suspended) return;
+      suspended = true;
+      clearTimer(retryTimer);
+      retryTimer = null;
+      const current = socket;
+      if (current) drop(current, 1000);
+    },
+    resume() {
+      if (stopped || !suspended) return;
+      suspended = false;
+      if (exhausted) {
+        retryAfterLimit();
+        return;
+      }
+      const wait = retryAt - Date.now();
+      if (failures > 0 && wait > 0) scheduleRetry(wait);
+      else connect();
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      clearTimer(retryTimer);
+      retryTimer = null;
+      const current = socket;
+      if (current) drop(current, 1000);
+      setLive(false);
+    },
+  };
+}
