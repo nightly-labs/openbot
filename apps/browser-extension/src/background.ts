@@ -106,10 +106,12 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
+let activeOffscreenRequests = 0;
+
 async function closeOffscreenIfIdle(): Promise<void> {
-  if (panels.size > 0) return;
+  if (panels.size > 0 || activeOffscreenRequests > 0) return;
   const [sharing, session, outbox] = await Promise.all([readSharingEnabled(), readSession(), readOutbox()]);
-  if ((sharing && session !== null) || outbox.length > 0) return;
+  if (panels.size > 0 || activeOffscreenRequests > 0 || (sharing && session !== null) || outbox.length > 0) return;
   if (await chrome.offscreen.hasDocument()) {
     await chrome.offscreen.closeDocument().catch(() => undefined);
   }
@@ -124,8 +126,14 @@ const clientBrowser = startClientBrowser({
 async function ask<T>(request: XRequest, decode: (value: unknown) => T): Promise<T> {
   const panel = await chrome.runtime.sendMessage({ ...request, kind: X_PANEL_MESSAGE }).catch(() => undefined);
   if (isDynamicRecord(panel)) return decode(panel);
-  await ensureOffscreen();
-  return decode(await chrome.runtime.sendMessage({ ...request, kind: X_OFFSCREEN_MESSAGE }));
+  activeOffscreenRequests += 1;
+  try {
+    await ensureOffscreen();
+    return decode(await chrome.runtime.sendMessage({ ...request, kind: X_OFFSCREEN_MESSAGE }));
+  } finally {
+    activeOffscreenRequests -= 1;
+    if (activeOffscreenRequests === 0 && !flushing) void closeOffscreenIfIdle().catch(() => undefined);
+  }
 }
 
 let flushing: Promise<void> | null = null;
