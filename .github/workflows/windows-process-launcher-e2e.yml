@@ -4,6 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - src/backend/cli.ts
       - src/backend/process-launch.ts
       - src/backend/process-launch-output.ts
       - src/main/process-launcher.ts

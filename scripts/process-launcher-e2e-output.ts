@@ -1,7 +1,11 @@
 import { execFile } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Result } from "effect";
+import { forgetWindowsLookups, resolvePiCli, windowsLauncherScriptTarget } from "../src/backend/cli";
 import type { ProcessLaunch } from "../src/backend/process-launch";
 import { launchedProcessOutput } from "../src/backend/process-launch-output";
 
@@ -9,6 +13,7 @@ const execFileAsync = promisify(execFile);
 const MISSING_PROGRAM = "/openbot-missing/program";
 const TIMEOUT_MS = 500;
 const MAX_BUFFER_BYTES = 1000;
+const LAUNCHER_SCRIPT_VERSION = "4.5.6";
 
 export interface OutputCase {
   stdout: string;
@@ -29,18 +34,31 @@ export interface OutputCases {
   maxBuffer: OutputCase;
 }
 
+interface LauncherScriptSource {
+  output: OutputCase;
+  cliVersion: string | null;
+}
+
+interface LauncherScriptReport {
+  launcher: LauncherScriptSource;
+  fallback: LauncherScriptSource;
+  execFile: LauncherScriptSource;
+}
+
 export interface OutputReport {
   launcher: OutputCases;
   fallback: OutputCases;
   execFile: OutputCases;
+  launcherScript: LauncherScriptReport | null;
 }
 
 interface CaseInput {
   command: string;
-  args: string[];
+  args: readonly string[];
   env: NodeJS.ProcessEnv;
   timeoutMs?: number;
   maxBuffer?: number;
+  windowsVerbatimArguments?: boolean;
 }
 
 function nodeProgram(source: string, extra: Partial<CaseInput> = {}): CaseInput {
@@ -110,6 +128,7 @@ async function execFileCase(input: CaseInput): Promise<OutputCase> {
         windowsHide: true,
         ...(input.timeoutMs === undefined ? {} : { timeout: input.timeoutMs }),
         ...(input.maxBuffer === undefined ? {} : { maxBuffer: input.maxBuffer }),
+        ...(input.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
       }),
     );
   } catch (error) {
@@ -127,11 +146,50 @@ async function runCases(run: (input: CaseInput) => Promise<OutputCase>): Promise
   };
 }
 
+async function cliVersion(script: string, launch: ProcessLaunch | undefined): Promise<string | null> {
+  forgetWindowsLookups();
+  const result = await Effect.runPromise(
+    Effect.result(resolvePiCli({ systemCandidates: [script], bundledExecutable: null, launchProcess: launch })),
+  );
+  return Result.isSuccess(result) ? result.success.version : null;
+}
+
+async function launcherScriptSource(
+  script: string,
+  run: (input: CaseInput) => Promise<OutputCase>,
+  launch: ProcessLaunch | undefined,
+): Promise<LauncherScriptSource> {
+  return {
+    output: await run({ ...windowsLauncherScriptTarget(script, ["--version"]), env: { ...process.env } }),
+    cliVersion: await cliVersion(script, launch),
+  };
+}
+
+async function runLauncherScriptCases(
+  launch: ProcessLaunch,
+  fallbackLaunch: ProcessLaunch,
+): Promise<LauncherScriptReport | null> {
+  if (process.platform !== "win32") return null;
+  const folder = await mkdtemp(join(tmpdir(), "openbot launcher script "));
+  const script = join(folder, "pi.cmd");
+  try {
+    await writeFile(script, `@echo off\r\necho pi ${LAUNCHER_SCRIPT_VERSION} %*\r\n`);
+    return {
+      launcher: await launcherScriptSource(script, (input) => launchedCase(launch, input), launch),
+      fallback: await launcherScriptSource(script, (input) => launchedCase(fallbackLaunch, input), fallbackLaunch),
+      execFile: await launcherScriptSource(script, execFileCase, undefined),
+    };
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
 export async function runOutputCases(launch: ProcessLaunch, fallbackLaunch: ProcessLaunch): Promise<OutputReport> {
   return {
     launcher: await runCases((input) => launchedCase(launch, input)),
     fallback: await runCases((input) => launchedCase(fallbackLaunch, input)),
     execFile: await runCases(execFileCase),
+    launcherScript: await runLauncherScriptCases(launch, fallbackLaunch),
   };
 }
 
@@ -158,6 +216,29 @@ export function outputChecks(report: OutputReport): Array<[string, boolean, stri
     for (const name of CASE_NAMES) {
       const diff = differences(report[source][name], report.execFile[name]);
       checks.push([`launchedProcessOutput (${source}) ${name} matches execFile`, diff.length === 0, diff]);
+    }
+  }
+  const scripts = report.launcherScript;
+  if (scripts) {
+    for (const source of ["launcher", "fallback"] as const) {
+      const diff = differences(scripts[source].output, scripts.execFile.output);
+      checks.push([
+        `launchedProcessOutput (${source}) cmd.exe launcher script matches execFile`,
+        diff.length === 0,
+        diff,
+      ]);
+    }
+    checks.push([
+      "a cmd.exe launcher script gets its arguments",
+      scripts.launcher.output.stdout.trim() === `pi ${LAUNCHER_SCRIPT_VERSION} --version`,
+      [],
+    ]);
+    for (const source of ["launcher", "fallback", "execFile"] as const) {
+      checks.push([
+        `the CLI version read (${source}) reads a cmd.exe launcher script`,
+        scripts[source].cliVersion === LAUNCHER_SCRIPT_VERSION,
+        [],
+      ]);
     }
   }
   const { launcher } = report;
