@@ -960,15 +960,58 @@ try {
   const ideaAnswer = await answerTool({ answer: { picture: "a fox" } }, [ideaRetryHandoff?.deliveryId ?? ""]);
   complete(ideaRetryHandoff?.deliveryId ?? "", "Done.");
   detail = await runUntil(workflows, ideaRetryRun, ended);
+  const ideaBefore = await runCauseEffect(workflows.run(ideaRun));
   check(
     "a retry after new answer fields and a new connected step runs both in a new run",
     ideaRetryRun !== ideaRun &&
+      detail.run.source === ideaBefore.run.source &&
       ideaRetryHandoff?.text.includes("openbot.workflow_answer") === true &&
       ideaAnswer.ok &&
       stepOf(detail, "agent")?.output === '{"picture":"a fox"}' &&
       stepOf(detail, "describe")?.status === "done" &&
       report.modelPrompts.at(-1)?.includes("a fox") === true,
     { ideaRetryRun, ideaAnswer, steps: detail.steps, prompt: report.modelPrompts.at(-1) },
+  );
+
+  const asideGraph = (extra: boolean): WorkflowGraph => ({
+    nodes: [
+      node("prompt", "prompt", 0, { text: "Ticket: the app does not start." }),
+      node("model", "llm", 300, { prompt: "Rate this ticket." }),
+      ...(extra
+        ? [node("aside", "prompt", 0, { text: "Other notes." }), node("other", "llm", 300, { prompt: "Sum up." })]
+        : []),
+    ],
+    edges: [
+      { id: "prompt-model", from: "prompt", to: "model", type: "text" },
+      ...(extra ? [{ id: "aside-other", from: "aside", to: "other", type: "text" as const }] : []),
+    ],
+    strokes: [],
+  });
+  failModelCall = report.modelPrompts.length + 1;
+  const asideRun = await startRun(workflows, "Retry after an unrelated edit", asideGraph(false));
+  detail = await runUntil(workflows, asideRun, ended);
+  const failedAside = stepOf(detail, "model");
+  assert.ok(failedAside?.status === "failed");
+  const asideDetail = await runCauseEffect(workflows.get(detail.run.workflowId));
+  const asideSaved = await runCauseEffect(
+    workflows.saveGraph({
+      workflowId: detail.run.workflowId,
+      baseRevision: asideDetail.revision,
+      graph: asideGraph(true),
+    }),
+  );
+  assert.ok(asideSaved.ok);
+  modelReplies = ["Rated."];
+  const asideRetry = await runCauseEffect(
+    workflows.retryStep({ stepId: failedAside.id, requestId: crypto.randomUUID() }),
+  );
+  detail = await runUntil(workflows, asideRun, ended);
+  check(
+    "a retry after an edit that the failed step does not reach stays in the same run",
+    asideRetry.runId === asideRun &&
+      stepOf(detail, "model")?.attempt === 2 &&
+      stepOf(detail, "model")?.status === "done",
+    { asideRetry, steps: detail.steps },
   );
 
   modelReplies = ["no JSON", "still no JSON"];
