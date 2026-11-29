@@ -186,7 +186,7 @@ import { replaceEqualDeep, useQueryClient } from "@tanstack/react-query";
 import { Effect } from "effect";
 import * as Crypto from "expo-crypto";
 import { type PropsWithChildren, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { View } from "react-native";
+import { AppState, View } from "react-native";
 import { agentInitialMessage, type NewAgentInput } from "@/features/agents/model/agent-initial-message";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
@@ -355,6 +355,7 @@ import {
 import * as LockedKeychain from "@/shared/lib/locked-keychain";
 import { isAndroid } from "@/shared/lib/platform";
 import { currentText } from "@/shared/lib/text";
+import { untilActive } from "@/shared/lib/until-foreground";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 
 export {
@@ -2355,6 +2356,18 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         if (!showsOnline(serversRef.current.find((server) => server.id === serverId)))
           throw new Error(currentText().t("mobile.workspace.error.approvalOffline"));
         await sendApproval(serverId, input, pending);
+      },
+      whenServerBack: async (serverId) => {
+        for (;;) {
+          if (AppState.currentState === "background") return untilActive();
+          if (!serversRef.current.some((server) => server.id === serverId))
+            throw new ConnectionUnavailableError(currentText().t("mobile.workspace.error.transportNotReady"));
+          try {
+            return await connectionWaits.whenOnlineAgain(serverId);
+          } catch (error) {
+            if (!(error instanceof Error) || !isConnectionStop(error)) throw error;
+          }
+        }
       },
       readsWholeApprovals: (serverId) =>
         hasCapability(serverCapabilities.current, serverId, PENDING_APPROVAL_CAPABILITY),
