@@ -158,6 +158,10 @@ export class BootRecovery {
     );
   }
 
+  isOrphanedDelivery(deliveryId: string): boolean {
+    return this.#orphanedDeliveryIds.has(deliveryId);
+  }
+
   hasOrphanedOwnChatDelivery(agentId: string): boolean {
     for (const id of this.#orphanedDeliveryIds) {
       const delivery = this.#mailbox.getDelivery(id)?.delivery;

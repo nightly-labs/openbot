@@ -1923,7 +1923,7 @@ if (!hasSingleInstanceLock) {
             workBlockingRestart: () =>
               workBlockingStuckSetupRestart(
                 built.describeRestartReadiness().reasons,
-                built.service.getStatus().phase === "ready",
+                built.service.hasRunningTurn() || (built.localServers?.workingAgents().length ?? 0) > 0,
               ),
             restart: Effect.sync(() => {
               void prepareForShutdown(SHUTDOWN_DEADLINE_MS)

@@ -9,10 +9,10 @@ export const STUCK_SETUP_RECHECK_INTERVAL = Duration.minutes(1);
 export const LINUX_BOOT_ID_PATH = "/proc/sys/kernel/random/boot_id";
 
 const WORK_THAT_WAITS_FOR_SETUP = new Set(["queued-delivery"]);
-const WORK_THAT_WAITS_FOR_PROVIDERS = new Set(["queued-delivery", "agent-turn"]);
+const WORK_THAT_WAITS_FOR_SETUP_WITHOUT_TURNS = new Set(["queued-delivery", "agent-turn"]);
 
-export function workBlockingStuckSetupRestart(reasons: readonly string[], providersReady: boolean): string[] {
-  const waiting = providersReady ? WORK_THAT_WAITS_FOR_SETUP : WORK_THAT_WAITS_FOR_PROVIDERS;
+export function workBlockingStuckSetupRestart(reasons: readonly string[], turnRunning: boolean): string[] {
+  const waiting = turnRunning ? WORK_THAT_WAITS_FOR_SETUP : WORK_THAT_WAITS_FOR_SETUP_WITHOUT_TURNS;
   return blockersAfterMaximumWait(reasons, false).filter((reason) => !waiting.has(reason));
 }
 

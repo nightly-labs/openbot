@@ -81,18 +81,18 @@ const restartReasons = [
   "file-transfer",
 ];
 const blockingWork = {
-  providersReady: workBlockingStuckSetupRestart(restartReasons, true),
-  providersNotReady: workBlockingStuckSetupRestart(restartReasons, false),
+  turnRunning: workBlockingStuckSetupRestart(restartReasons, true),
+  onlyLeftOpenTurns: workBlockingStuckSetupRestart(restartReasons, false),
 };
 assert.deepEqual(
-  blockingWork.providersReady,
+  blockingWork.turnRunning,
   ["agent-turn", "routine-run", "file-transfer"],
   "Work that waits for the stuck setup, or that the setup owns, blocks the restart.",
 );
 assert.deepEqual(
-  blockingWork.providersNotReady,
+  blockingWork.onlyLeftOpenTurns,
   ["routine-run", "file-transfer"],
-  "A turn that the last run left open blocks the restart before the providers are ready.",
+  "A turn that the last run left open blocks the restart.",
 );
 
 bootTheComputer();
