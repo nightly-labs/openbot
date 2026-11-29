@@ -47,7 +47,8 @@ import type { RemoteServerDirectory, StoredRemoteServerView } from "./remote-ser
 import { RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
 
 const REMOTE_EVENT_RECONNECT_BASE_MS = 1_000;
-const REMOTE_EVENT_RECONNECT_MAX_MS = 60_000;
+const REMOTE_EVENT_RECONNECT_MAX_MS = 5 * 60_000;
+const REMOTE_HOST_OFFLINE_FOCUS_RETRY_MS = 60_000;
 const REMOTE_EVENT_RECONNECT_JITTER = 0.2;
 const REMOTE_HOST_OFFLINE_RETRY_MS = 5 * 60_000;
 const REMOTE_HOST_OFFLINE_UNFOCUSED_RETRY_MS = 15 * 60_000;
@@ -89,6 +90,7 @@ export interface RemoteEventAgentState {
 export interface RemoteEventLiveTransport {
   connect(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
   retry(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
+  isWaitingForHost(hostId: string): boolean;
   requestRuntimeSnapshot(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
 }
 
@@ -356,13 +358,14 @@ export class RemoteEventStream {
     clearTimeout(reconnectTimer);
     this.#reconnectTimers.delete(serverId);
     this.#offlineHosts.delete(serverId);
+    this.#reconnectAttempts.delete(serverId);
     yield* this.ensure(serverId);
   }).bind(this);
 
   readonly retryOfflineHosts = Effect.fn("RemoteEventStream.retryOfflineHosts")(function* (this: RemoteEventStream) {
     const now = Date.now();
     for (const [serverId, markedAt] of this.#offlineHosts) {
-      if (now - markedAt < REMOTE_EVENT_RECONNECT_MAX_MS) continue;
+      if (now - markedAt < REMOTE_HOST_OFFLINE_FOCUS_RETRY_MS || this.#transport?.isWaitingForHost(serverId)) continue;
       this.#offlineHosts.delete(serverId);
       const reconnectTimer = this.#reconnectTimers.get(serverId);
       if (reconnectTimer) clearTimeout(reconnectTimer);
@@ -422,7 +425,11 @@ export class RemoteEventStream {
       if (transport)
         yield* Effect.forkIn(
           (checkLiveConnection ? transport.retry(serverId) : transport.connect(serverId)).pipe(
-            Effect.catch(() => Effect.sync(() => this.scheduleReconnect(serverId))),
+            Effect.catch(() =>
+              Effect.sync(() => {
+                if (!transport.isWaitingForHost(serverId)) this.scheduleReconnect(serverId);
+              }),
+            ),
             Effect.ensuring(
               Effect.sync(() => {
                 this.#transportAttempts.delete(serverId);

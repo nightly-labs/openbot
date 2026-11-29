@@ -70,7 +70,7 @@ the trust came over in the snapshot and the live sync.
 | Desktop host Signal socket | `src/renderer/src/features/team/team-webrtc.ts` | 4000 ends the peer. 1008 with `rate_limited` or no refusal holds 60 s. Others reconnect. | 0.5–4 s, then backoff to 30 s |
 | Desktop host gateway | `src/main/team-webrtc-host-gateway.ts` | Moves to another home only after 20 s not ready (`SIGNAL_MOVE_AFTER_MS`). | Same URL first |
 | Desktop ingress | `src/main/signal-ingress.ts` | Any code: state `unavailable`. | 2 s backoff, plus up to 14 s spread when it was online |
-| Client peer (desktop, web, mobile) | `packages/team-client/src/remote-peer.ts` | 1008 holds. Others reconnect. `followHost` only after 2 failed opens or 10 s waiting for the host. | `signalRetryDelay` backoff, resume token kept |
+| Client peer (desktop, web, mobile) | `packages/team-client/src/remote-peer.ts` | 1008 holds. Others reconnect. `followHost` only after 2 failed opens, after 10 s waiting for the host, or on `go-away`. With `home-watch` in `host-waiting`, the wait ticket comes after about 60 min. | `signalRetryDelay` backoff, resume token kept |
 
 The waves spread the reconnects over 90 s, and the new process checks no trusted token with D1.
 
@@ -153,6 +153,17 @@ with 1013 "This host has another Signal home." and refuses their host hellos for
 20 s not ready, a host of any released version asks for a new ticket and names the failed home, so
 it gets its stored home. An account service with no route (404 or 405) stops the check for
 30 minutes. Deploy the account service first.
+
+The same batches also hold the host IDs of the waiting clients: a client that sent `goAway: true`
+and `waitForHost: true`, has no connection, and whose host has no socket on this home. Its session
+must wait for at least the settle time (2 minutes, or the check interval when that is shorter), so a
+host that is reconnecting does not count. The check makes no other account service call. For each
+waited host that the account service names, Signal sends `go-away` with `withinMs` 30000 to these
+waiting clients and does not close them. The client then calls `followHost` and gets a ticket for the
+new home. A home with `SIGNAL_ID` sends `capabilities: ["home-watch"]` in `host-waiting` to a client
+that sent `goAway: true`. Such a client does not ask for a ticket each 10 s to 5 min while it waits; it
+asks once after about 60 min (jittered) as a safety check. Without the capability, the client keeps the
+10 s ticket timer that doubles to 5 min.
 
 ## Webhooks and Discord
 
