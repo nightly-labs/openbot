@@ -150,6 +150,18 @@ Security:
   client then opens a new socket with a new token.
 - One object handles at most 8 ticket requests at the same time; more get 429.
 
+Clients:
+
+- Desktop, web and mobile use a live ticket when their socket is live and its `state` lists
+  `tickets`. The share extension and the browser extension have no live socket and keep the HTTP
+  route.
+- `requestTicket` in `packages/team-client/src/account-live.ts` waits at most 3 s and sends at most
+  8 requests at the same time. A timeout, a closed socket, a `ticket-error`, a Signal URL that
+  `decodeRemoteSessionTicket` refuses, or a missing feature gives `null`, and the client sends the
+  same request to the HTTP route. So an error keeps the HTTP meaning, for example a 403 that makes
+  `createBootstrap` start a new session.
+- `scripts/account-live-client-probe.ts` drives the real client in `bun run test:account-live`.
+
 Cost: a ticket request is a WebSocket message, billed at 1/20 of a request, and writes no object
 row (E2E write-budget check). It does not reduce D1 reads: the session check still reads D1, as the
 HTTP route does. A D1 cut needs the object to keep the session state and get revocations as events.

@@ -469,7 +469,7 @@ function withoutKeys<T>(record: Record<string, T>, keys: ReadonlySet<string>): R
 }
 
 export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
-  const { session, sessionScope, accountCheckIntervalMs, subscribeAccountLive } = useMobileSession();
+  const { session, sessionScope, accountCheckIntervalMs, subscribeAccountLive, requestLiveTicket } = useMobileSession();
   const queryClient = useQueryClient();
   useEffect(() => () => queryClient.removeQueries({ queryKey: queryKeys.chatQueue() }), [queryClient]);
   const presenceSignatures = useRef(new Map<string, string>());
@@ -489,8 +489,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         hostKeys: trustedHostKeys(session.apiUrl, session.user.id),
         pairedHost: session.host,
         verifyHostKeySignature: verifyEd25519Base64Url,
+        liveTicket: requestLiveTicket,
       }),
-    [session.apiUrl, session.sessionToken, session.user.id, session.host],
+    [session.apiUrl, session.sessionToken, session.user.id, session.host, requestLiveTicket],
   );
   const connections = useRef(new Map<string, ServerConnectionHandle>());
   const [connectionWaits] = useState(() => new ConnectionWaits());

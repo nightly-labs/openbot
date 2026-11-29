@@ -1,8 +1,10 @@
 import { ACCOUNT_LIVE_BROWSER_PATH, type AccountLiveTopic } from "@openbot/contracts/account-live";
+import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { adoptAccountBookmark } from "@openbot/team-client/account-bookmark";
 import { type AccountLiveSocket, startAccountLiveClient } from "@openbot/team-client/account-live";
 
 export interface WebAccountLive {
+  requestTicket(sessionId: string, clientPublicKey: string): Promise<RemoteSessionTicket | null>;
   wake(): void;
   stop(): void;
 }
