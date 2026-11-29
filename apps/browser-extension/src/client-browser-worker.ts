@@ -66,7 +66,7 @@ function siteOf(url: string): string | null {
 interface Options {
   panelOpen: () => boolean;
   ensureOffscreen: () => Promise<void>;
-  closeOffscreenIfIdle?: () => Promise<void>;
+  closeOffscreenIfIdle: () => Promise<void>;
 }
 
 export interface ClientBrowserWorker {
@@ -112,12 +112,7 @@ function presenceTab(tab: chrome.tabs.Tab): ClientTab | null {
   };
 }
 
-function buildBrowserPresence(
-  enabled: boolean,
-  tabs: readonly chrome.tabs.Tab[],
-  currentTabId?: number,
-): ClientBrowserPresence {
-  if (!enabled) return { sharing: false, tabs: [] };
+function buildBrowserPresence(tabs: readonly chrome.tabs.Tab[], currentTabId?: number): ClientBrowserPresence {
   const rank = (tab: chrome.tabs.Tab) => (tab.id === currentTabId ? Number.MAX_SAFE_INTEGER : (tab.lastAccessed ?? 0));
   return {
     sharing: true,
@@ -132,7 +127,7 @@ function buildBrowserPresence(
 async function presence(): Promise<ClientBrowserPresence> {
   if (!(await readSharingEnabled())) return { sharing: false, tabs: [] };
   const [current] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  return buildBrowserPresence(true, await chrome.tabs.query({}), current?.id);
+  return buildBrowserPresence(await chrome.tabs.query({}), current?.id);
 }
 
 async function addToGroup(tabId: number): Promise<number | null> {
@@ -181,7 +176,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
     if (options.panelOpen()) return;
     const [enabled, session] = await Promise.all([readSharingEnabled(), readSession()]);
     if (!enabled || !session) {
-      await options.closeOffscreenIfIdle?.();
+      await options.closeOffscreenIfIdle();
       return;
     }
     await options.ensureOffscreen();
@@ -406,7 +401,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
       const enabled = decodeSharingEnabled(changes[SHARING_ENABLED_KEY]?.newValue);
       void chrome.runtime.sendMessage({ kind: BROWSER_CHANGED_MESSAGE }).catch(() => undefined);
       if (enabled) void hold().catch(() => undefined);
-      else setTimeout(() => void options.closeOffscreenIfIdle?.().catch(() => undefined), 2_000);
+      else setTimeout(() => void options.closeOffscreenIfIdle().catch(() => undefined), 2_000);
       return;
     }
     if (SESSION_KEY in changes) {

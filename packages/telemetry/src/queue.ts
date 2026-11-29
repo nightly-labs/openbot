@@ -14,13 +14,11 @@ export interface ReportStorage {
   clear?(): Effect.Effect<void, TelemetryFailure>;
   write(value: unknown): Effect.Effect<void, TelemetryFailure>;
 }
-type ReportTransportOutcome =
-  | boolean
-  | {
-      readonly accepted: boolean;
-      readonly retryAfterMs?: number | undefined;
-      readonly throttled?: boolean | undefined;
-    };
+interface ReportTransportOutcome {
+  readonly accepted: boolean;
+  readonly retryAfterMs?: number | undefined;
+  readonly throttled?: boolean | undefined;
+}
 export type ReportTransport = (
   report: Report,
   signal: AbortSignal,
@@ -39,19 +37,6 @@ function unrefTimer(timer: unknown): void {
   if (isDynamicRecord(timer) && typeof timer.unref === "function") {
     timer.unref();
   }
-}
-
-function normalizeOutcome(outcome: ReportTransportOutcome): {
-  accepted: boolean;
-  retryAfterMs?: number;
-  throttled?: boolean;
-} {
-  if (typeof outcome === "boolean") return { accepted: outcome };
-  return {
-    accepted: outcome.accepted,
-    ...(outcome.retryAfterMs === undefined ? {} : { retryAfterMs: outcome.retryAfterMs }),
-    ...(outcome.throttled === undefined ? {} : { throttled: outcome.throttled }),
-  };
 }
 
 export class ReportQueue {
@@ -354,7 +339,7 @@ export class ReportQueue {
             }
             const controller = new AbortController();
             this.#request = controller;
-            const raw = yield* this.transport(report, controller.signal).pipe(
+            const outcome = yield* this.transport(report, controller.signal).pipe(
               Effect.timeout(10_000),
               Effect.catch(() => Effect.succeed<ReportTransportOutcome>({ accepted: false })),
               Effect.ensuring(Effect.sync(() => controller.abort())),
@@ -362,7 +347,6 @@ export class ReportQueue {
             if (generation !== this.#generation || this.#closed || !this.#enabled) {
               return { sent: false, remaining: 0 };
             }
-            const outcome = normalizeOutcome(raw);
             this.#reports = this.#reports.filter((entry) => entry.id !== report.id);
             this.#writeEpoch += 1;
             this.#dirty = true;
