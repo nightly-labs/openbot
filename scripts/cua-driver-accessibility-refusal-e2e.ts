@@ -96,7 +96,7 @@ const CASES: Case[] = [
   },
 ];
 
-function fakeDriver(path: string, answers: ReadonlyMap<string, string>): Promise<Server> {
+function fakeDriver(path: string, answers: ReadonlyMap<string, string>, answered: Set<string>): Promise<Server> {
   const server = createServer((socket) => {
     let pending = "";
     socket.on("data", (chunk) => {
@@ -105,7 +105,9 @@ function fakeDriver(path: string, answers: ReadonlyMap<string, string>): Promise
       while (newline >= 0) {
         const line = pending.slice(0, newline);
         pending = pending.slice(newline + 1);
-        socket.write(`${answers.get(line) ?? JSON.stringify({ ok: false, error: "unknown request" })}\n`);
+        const answer = answers.get(line);
+        if (answer !== undefined) answered.add(line);
+        socket.write(`${answer ?? JSON.stringify({ ok: false, error: "unknown request" })}\n`);
         newline = pending.indexOf("\n");
       }
     });
@@ -124,7 +126,10 @@ function call(tap: string, request: string): Promise<string> {
       fail(new Error(`no answer through the tap for ${request}`));
     }, DEADLINE_MS);
     let received = "";
-    socket.on("error", fail);
+    socket.on("error", (error) => {
+      clearTimeout(timer);
+      fail(error);
+    });
     socket.on("data", (chunk) => {
       received += chunk.toString("utf8");
       const newline = received.indexOf("\n");
@@ -142,7 +147,8 @@ async function main(): Promise<void> {
   const upstream = join(dir, "driver.sock");
   const tapPath = join(dir, "tap.sock");
   const answers = new Map(CASES.map((entry) => [entry.request, entry.answer]));
-  const driver = await fakeDriver(upstream, answers);
+  const answered = new Set<string>();
+  const driver = await fakeDriver(upstream, answers, answered);
   const tap = new CuaDriverActionTap();
   let refusals = 0;
   tap.onAccessibilityRefused(() => {
@@ -158,7 +164,7 @@ async function main(): Promise<void> {
         name: entry.name,
         expected: entry.refused,
         refused: refusals > before,
-        forwarded: answer.length > 0,
+        forwarded: answered.has(entry.request) && answer.length > 0,
       });
     }
   } finally {
@@ -170,7 +176,7 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify({ results, passed }, null, 2)}\n`);
   for (const result of results) {
-    assert.ok(result.forwarded, `${result.name}: the answer did not reach the client`);
+    assert.ok(result.forwarded, `${result.name}: the planned driver answer did not reach the client`);
     assert.equal(result.refused, result.expected, result.name);
   }
   process.stdout.write(`cua-driver accessibility refusal e2e passed: ${join(OUT, "report.json")}\n`);
