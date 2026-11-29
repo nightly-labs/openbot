@@ -386,6 +386,18 @@ function recordSync(manager: Manager): SyncServerMessage[] {
   return received;
 }
 
+function holdSync(manager: Manager): () => void {
+  const held: [string, SyncServerMessage][] = [];
+  const receive = manager.sync.receive;
+  manager.sync.receive = (serverId, message) => {
+    held.push([serverId, message]);
+  };
+  return () => {
+    manager.sync.receive = receive;
+    for (const [serverId, message] of held) manager.sync.receive(serverId, message);
+  };
+}
+
 function until<T>(manager: Manager, read: () => T | null | undefined): Promise<T> {
   return new Promise((resolveValue) => {
     const check = () => {
@@ -1068,13 +1080,7 @@ try {
   await step("channel-messages.v1: a read right after a channel send never returns a stale synced page", async () => {
     const before = channelRead.synced(manager, serverId);
     assert.ok(before, "The channel page is not synced before send.");
-    const nextRevision = before.channel.revision + 1;
-    manager.sync.noteChannelRevision(serverId, first, nextRevision);
-    assert.equal(
-      channelRead.synced(manager, serverId),
-      null,
-      "latestChannelPage returned a synced page older than the noted channel revision.",
-    );
+    const releaseSync = holdSync(manager);
     const text = "Fresh channel send.";
     const sent = await runCauseEffect(
       manager.request(serverId, CHANNEL_ROUTES.command, decodeChannel, {
@@ -1090,8 +1096,19 @@ try {
         },
       }),
     );
+    assert.equal(
+      manager.sync.channelPages.latest(serverId, first)?.channel.revision,
+      before.channel.revision,
+      "The synced channel page changed while sync messages were held.",
+    );
     manager.sync.noteChannelRevision(serverId, sent.id, sent.revision);
+    assert.equal(
+      channelRead.synced(manager, serverId),
+      null,
+      "latestChannelPage returned a synced page older than the sent channel revision.",
+    );
     const after = await readThroughSync(channelRead, manager, serverId);
+    releaseSync();
     assert.ok(
       after.channel.revision >= sent.revision,
       `Post-send channel read returned stale revision ${after.channel.revision} < ${sent.revision}.`,
