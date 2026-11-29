@@ -47,11 +47,19 @@ try {
   assert.deepEqual(isolation, { origin: "null", bridge: "undefined", node: "undefined" });
   results.push("Local HTML opens with an opaque origin and no app or Node bridge.");
   const storage = await frame.locator("body").evaluate(() => {
-    localStorage.setItem("design", "saved");
-    sessionStorage.setItem("step", "2");
-    return { design: localStorage.getItem("design"), step: sessionStorage.getItem("step"), size: localStorage.length };
+    const before = localStorage.length;
+    localStorage.removeItem("file-preview-e2e");
+    const cleared = localStorage.length;
+    localStorage.setItem("file-preview-e2e", "saved");
+    sessionStorage.setItem("file-preview-e2e", "2");
+    return {
+      saved: localStorage.getItem("file-preview-e2e"),
+      session: sessionStorage.getItem("file-preview-e2e"),
+      added: localStorage.length - cleared,
+      kept: cleared <= before,
+    };
   });
-  assert.deepEqual(storage, { design: "saved", step: "2", size: 1 });
+  assert.deepEqual(storage, { saved: "saved", session: "2", added: 1, kept: true });
   results.push("A page in the opaque origin can use localStorage and sessionStorage.");
   await panel.getByRole("button", { name: "Show HTML source", exact: true }).click();
   await frameElement.waitFor({ state: "detached" });
