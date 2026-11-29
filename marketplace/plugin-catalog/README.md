@@ -53,8 +53,8 @@ Rules for a new entry:
   the `Authorization` header at hand-off. No bridge program is installed, and
   no listing may name one.
 - A `link` flow can take `scope`, the OAuth scope that the sign-in asks for when the server names
-  none in its 401 answer or its resource metadata. The host keeps an earlier sign-in that does not
-  hold this scope as a sign-in that is needed again, so the app shows its sign-in button.
+  none in its 401 answer or its resource metadata. The host keeps an earlier sign-in whose token
+  holds no scope as a sign-in that is needed again, so the app shows its sign-in button.
 
 ## Paper
 
