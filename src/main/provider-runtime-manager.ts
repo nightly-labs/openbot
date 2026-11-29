@@ -739,7 +739,9 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     if (!isKeyOnlyProvider(provider)) return Effect.void;
     const removal = this.#removals.get("pi");
     return (removal ? Fiber.await(removal) : Effect.void).pipe(
-      Effect.andThen(resolvePiCli({ bundledExecutable: this.executablePath("pi") })),
+      Effect.andThen(
+        resolvePiCli({ bundledExecutable: this.executablePath("pi"), launchProcess: this.#launchProcess ?? undefined }),
+      ),
       Effect.asVoid,
       Effect.catch(() => this.downloadAndWait("pi")),
     );
@@ -758,7 +760,14 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       const removal = this.#removals.get(provider);
       return removal ? Fiber.await(removal) : Effect.void;
     }).pipe(
-      Effect.andThen(Effect.suspend(() => resolveCli({ bundledExecutable: this.executablePath(provider) }))),
+      Effect.andThen(
+        Effect.suspend(() =>
+          resolveCli({
+            bundledExecutable: this.executablePath(provider),
+            launchProcess: this.#launchProcess ?? undefined,
+          }),
+        ),
+      ),
       Effect.as(false),
       Effect.catch(() =>
         this.download(provider).pipe(
