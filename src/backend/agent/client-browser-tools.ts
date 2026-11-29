@@ -84,10 +84,12 @@ const FAILURES: Record<ClientBrowserFailureCode, string> = {
   failed: "Chrome could not do the action.",
 };
 
+const EXTENSION_LATE = "The command took too long, and the agent was told that it did not run.";
+
 function failureText(error: ClientBrowserFailed): string {
   if (!error.message) return FAILURES[error.code];
   if (error.code === "failed") return `${FAILURES.failed} ${error.message}`;
-  return error.code === "timeout" ? error.message : FAILURES[error.code];
+  return error.code === "timeout" && error.message !== EXTENSION_LATE ? error.message : FAILURES[error.code];
 }
 
 function failure(text: string): DynamicToolResult {

@@ -16876,6 +16876,19 @@ try {
       json: { id: bobSocket.events[2]?.id, ok: false, error: askReason, code: "timeout" },
     });
     const unansweredResult = await unanswered;
+    const queuedTooLong = runTool([bobId], "snapshot", { tabId: chromeTabId });
+    await bobSocket.until(() => bobSocket.events.length === 4);
+    const extensionLate = await call("POST", CLIENT_BROWSER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: {
+        id: bobSocket.events[3]?.id,
+        ok: false,
+        error: "The command took too long, and the agent was told that it did not run.",
+        code: "timeout",
+      },
+    });
+    const queuedTooLongResult = await queuedTooLong;
     const timedOut = await runTool([bobId], "snapshot", { tabId: chromeTabId });
     check(
       "a denied command, a command whose approval nobody answered, and a command with no answer end the tool call with their own reason",
@@ -16885,13 +16898,16 @@ try {
         askTimedOut.status === 200 &&
         !unansweredResult.success &&
         text(unansweredResult) === askReason &&
+        extensionLate.status === 200 &&
+        !queuedTooLongResult.success &&
+        text(queuedTooLongResult).includes("sent no answer in time") &&
         !timedOut.success &&
         text(timedOut).includes("sent no answer in time") &&
         isDeepStrictEqual(
           bobSocket.events.map((event) => event.command.kind),
-          ["click", "screenshot", "snapshot", "snapshot"],
+          ["click", "screenshot", "snapshot", "snapshot", "snapshot"],
         ),
-      [deniedResult, unansweredResult, timedOut, bobSocket.events.map((event) => event.command)],
+      [deniedResult, unansweredResult, queuedTooLongResult, timedOut, bobSocket.events.map((event) => event.command)],
     );
 
     const script = await runTool([bobId], "run_script", { tabId: chromeTabId, script: "await snapshot()" });
@@ -16914,12 +16930,12 @@ try {
         !otherChrome.success &&
         text(otherChrome).startsWith("The tab is not shared now") &&
         !httpOnly.success &&
-        bobSocket.events.length === 4,
+        bobSocket.events.length === 5,
       [script, role, notRequester, groupTurn, otherChrome, httpOnly],
     );
 
     const waiting = runTool([bobId], "snapshot", { tabId: chromeTabId });
-    await bobSocket.until(() => bobSocket.events.length === 5);
+    await bobSocket.until(() => bobSocket.events.length === 6);
     const stopped = await call("POST", CLIENT_BROWSER_ROUTES.presence, {
       token: bobToken,
       ...v10,
