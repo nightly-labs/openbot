@@ -3554,7 +3554,7 @@ function claudeWeeklyWindows(rateLimits: DynamicRecord): Map<string, ClaudeUsage
 function claudeBlockingWindow(candidates: readonly (ClaudeUsageWindow | null | undefined)[]): ClaudeUsageWindow | null {
   const now = Date.now() / 1_000;
   const present = candidates.filter((window): window is ClaudeUsageWindow => Boolean(window));
-  const running = present.filter((window) => window.resetsAt === null || window.resetsAt > now);
+  const running = present.filter((window) => window.resetsAt !== null && window.resetsAt > now);
   let chosen: ClaudeUsageWindow | null = null;
   for (const window of running.length > 0 ? running : present) chosen = chosen ? bindingWindow(chosen, window) : window;
   return chosen;
