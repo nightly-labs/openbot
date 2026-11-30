@@ -345,6 +345,7 @@ import { MAC_PERMISSION_URLS } from "./mac-permission-urls";
 import { stageSquirrelUpdate } from "./mac-squirrel-stage";
 import { MACHINE_ALERTS_PREFERENCE_FILE, MachineAlertMonitor, MachineAlertPreferenceStore } from "./machine-alerts";
 import { MachineMetricsSampler } from "./machine-metrics";
+import { MainStallStackCapture } from "./main-stall-stack";
 import {
   computerUseCoveringWindowIds,
   computerUseDesktopPoint,
@@ -607,6 +608,7 @@ const PACKAGED_BUNDLE_IDENTIFIER = "app.openbot.desktop";
 const DEVELOPMENT_BUNDLE_IDENTIFIER = "com.github.Electron";
 
 const TEARDOWN_ORDER = {
+  mainStallStack: 8.5,
   resourceMonitor: 9,
   startupTiming: 9.5,
   requiredUpdate: 9.8,
@@ -3878,9 +3880,20 @@ export async function createApplicationServices({
     : undefined;
   const trace = new TraceFile({ directory: join(app.getPath("userData"), "logs") });
   teardown.push(TEARDOWN_ORDER.trace, "the trace file", () => Effect.runPromise(trace.close()));
+  const serverResources = hostedServer !== null || serverModeEnvironment !== null;
+  if (serverResources) {
+    const mainStallStack = MainStallStackCapture.start({
+      workerPath: join(__dirname, "main-stall-stack-worker.js"),
+      logsDirectory: join(app.getPath("userData"), "logs"),
+      appRoot: app.getAppPath(),
+    });
+    teardown.push(TEARDOWN_ORDER.mainStallStack, "the main stall stack capture", () =>
+      Effect.runPromise(mainStallStack.close()),
+    );
+  }
   const resourceMonitor = new ResourceMonitor({
     userDataPath: app.getPath("userData"),
-    server: hostedServer !== null || serverModeEnvironment !== null,
+    server: serverResources,
     trace,
     statementTimings,
     tabProcessIds: () => browser.tabProcessIds(),
