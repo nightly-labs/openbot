@@ -103,6 +103,7 @@ export const messages = {
   "agent.error.providerNamed": "خطأ في {provider}",
   "agent.modelSwitch.toastTitle": "انتقل {agent} إلى {model}",
   "agent.modelSwitch.toastBody": "حدث خطأ في المزوّد في النموذج السابق.",
+  "agent.modelSwitch.toastBodyNoLicense": "تقول Google إن حسابك لا يمكنه استخدام النموذج السابق.",
   "agent.modelSwitch.showError": "عرض الخطأ",
   "agent.color.red": "أحمر",
   "agent.color.orange": "برتقالي",

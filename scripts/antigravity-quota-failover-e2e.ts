@@ -4,7 +4,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, type AgentEvent, MODEL_SWITCH_ITEM_TYPES } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
@@ -41,7 +42,7 @@ if (process.argv[2] === "--version") {
 }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify(entry) + NL);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-flash"];
+const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-flash"];
 const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })) };
 const current = new Map();
 const setup = (sessionId) => ({ sessionId, models: { ...models, currentModelId: current.get(sessionId) ?? MODELS[0] } });
@@ -66,11 +67,14 @@ function handle(message) {
     const net = model === "gemini-net" && text.includes("NET-NOW");
     const gone = model.startsWith("gemini-gone") && text.includes("GONE-NOW");
     const license = model === "gemini-license" && text.includes("LICENSE-NOW");
+    const licenseLong = model === "gemini-license-long" && text.includes("LICENSE-NOW");
     const credits = model.startsWith("gemini-credits-") && text.includes("CREDITS-NOW");
     const lost = model === "gemini-lost" && text.includes("LOST-NOW");
     const reset = model === "gemini-reset" && text.includes("RESET-NOW");
     const locked = model.startsWith("gemini-locked-") && text.includes("LOCK-NOW");
-    log({ model, quota: quota || credits || reset || locked, rate: rate || net || gone || license || lost, text });
+    log({ model, quota: quota || credits || reset || locked, rate: rate || net || gone || license || licenseLong || lost, text });
+    if (licenseLong)
+      return write({ id: message.id, error: { code: -32603, message: "Internal error: " + JSON.stringify({ request: "x".repeat(260), error: { code: 403, message: "You do not have a valid license of this product.", status: "PERMISSION_DENIED" } }) } });
     if (lost || reset) {
       if (text.includes("ACT-FIRST"))
         update(params.sessionId, { sessionUpdate: "tool_call", toolCallId: "read-" + Date.now(), title: "Read notes.txt", kind: "read", status: "completed", rawInput: { path: "notes.txt" } });
@@ -477,7 +481,6 @@ try {
     ["unavailable model before work", "gemini-gone-b", "GONE-NOW"],
     ["410 Gone model before work", "gemini-gone-c", "GONE-NOW"],
     ["retired model before work", "gemini-gone-d", "GONE-NOW"],
-    ["license refusal before work", "gemini-license", "LICENSE-NOW"],
   ] as const) {
     const moved = await runCase(name, model, true, text);
     assert.deepEqual(
@@ -490,6 +493,77 @@ try {
     );
     moved.passed = true;
   }
+
+  const license = await runCase("license refusal before work", "gemini-license", true, "LICENSE-NOW");
+  assert.deepEqual(
+    license.prompts.map((prompt) => [prompt.model, prompt.continuation]),
+    [
+      ["gemini-license", false],
+      [BACKUP, false],
+    ],
+    "license refusal before work: the message runs again on the backup.",
+  );
+  const unlicensed = store.list().find((candidate) => candidate.name === license.name);
+  assert.ok(unlicensed, "license refusal before work: the agent exists");
+  assert.equal(
+    unlicensed.usageLimitReturn ?? null,
+    null,
+    "license refusal before work: the agent does not go back by itself to a model that Google does not license.",
+  );
+  const modelName = (model: string) =>
+    agents.listModels().find((option) => option.provider === "antigravity" && option.id === model)?.name ?? model;
+  const licenseNotes = (await runCauseEffect(agents.readConversation(unlicensed.id))).messages
+    .filter((message) => message.itemType === MODEL_SWITCH_ITEM_TYPES["provider-error"])
+    .map((message) => message.text);
+  assert.deepEqual(
+    licenseNotes,
+    [
+      sourceText("status.agent.modelSwitchedForNoLicense", {
+        previous: modelName("gemini-license"),
+        model: modelName(BACKUP),
+      }),
+    ],
+    "license refusal before work: the note names the refused model, the backup, and what to do.",
+  );
+  await runCauseEffect(agents.updateAgent({ agentId: unlicensed.id, model: "gemini-license" }));
+  const beforeRetry = prompts().length;
+  const retry = await runCauseEffect(agents.sendMessage({ agentId: unlicensed.id, text: "LICENSE-NOW" }));
+  const retryId = retry.deliveries[0]?.id;
+  assert.ok(retryId, "license refusal, chosen again: the message has a delivery");
+  const retryStatus = await waitFor("license refusal, chosen again: the message to end", () => {
+    const value = mailbox.getDelivery(retryId)?.delivery.status;
+    return value === "completed" || value === "failed" || value === "interrupted" ? value : null;
+  });
+  assert.equal(retryStatus, "completed", "license refusal, chosen again: the backup completes the message");
+  assert.equal(
+    store.list().find((candidate) => candidate.id === unlicensed.id)?.model,
+    BACKUP,
+    "license refusal, chosen again: the agent is on the backup model",
+  );
+  assert.deepEqual(
+    prompts()
+      .slice(beforeRetry)
+      .map((prompt) => prompt.model),
+    ["gemini-license", BACKUP],
+    "license refusal, chosen again: the agent tries the chosen model once, then moves to the backup.",
+  );
+  license.passed = true;
+
+  const longLicense = await runCase("long license refusal before work", "gemini-license-long", true, "LICENSE-NOW");
+  assert.deepEqual(
+    longLicense.prompts.map((prompt) => [prompt.model, prompt.continuation]),
+    [
+      ["gemini-license-long", false],
+      [BACKUP, false],
+    ],
+    "long license refusal before work: the message runs again on the backup.",
+  );
+  assert.equal(
+    store.list().find((candidate) => candidate.name === longLicense.name)?.usageLimitReturn ?? null,
+    null,
+    "long license refusal before work: a refusal after a long error text also keeps the agent on the backup.",
+  );
+  longLicense.passed = true;
 
   for (const [name, model, automatic, text, continuation] of [
     ["spent credits balance before work", "gemini-credits-a", true, "CREDITS-NOW", false],
