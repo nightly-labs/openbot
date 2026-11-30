@@ -554,6 +554,12 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       if (!this.#canInstall() || this.#installStarted)
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.notReady")) });
       if (this.#managedByHost) return yield* new UpdateOperationFailure({ cause: new Error(MANAGED_HOST_MESSAGE) });
+      const stage = this.#stage().pipe(
+        Effect.mapError(
+          () => new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) }),
+        ),
+      );
+      if (this.#staging?.version === this.#downloadedVersion) return yield* stage;
       this.#pendingInstallRequests += 1;
       yield* Effect.gen({ self: this }, function* () {
         const siblings = yield* this.#siblingInstances();
@@ -561,11 +567,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
           return yield* new UpdateOperationFailure({ cause: new Error(this.#siblingSessionMessage(siblings)) });
         const bundle = this.#options.platform === "darwin" ? this.#options.appBundlePath : undefined;
         if (bundle && (yield* isOnReadOnlyVolume(bundle))) return;
-        yield* this.#stage().pipe(
-          Effect.mapError(
-            () => new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) }),
-          ),
-        );
+        yield* stage;
       }).pipe(
         Effect.ensuring(
           Effect.sync(() => {
