@@ -93,17 +93,18 @@ An operator who sets up a server for somebody else can sign it in with no code. 
 one-time claim for the owner's email, and the server redeems it. The owner does nothing: when they
 sign in to OpenBot with that email, the server is in their server list.
 
-First the operator signs in to Cloudflare Access with MFA on the server:
-`cloudflared access login https://api.openbot.run/v2/admin/` prints a link to open in any browser.
-Then, in bash:
+The operator makes the claim on their own computer, after a Cloudflare Access sign-in with MFA
+(`cloudflared access login https://api.openbot.run/v2/admin/`), and sends only the claim to the
+server over SSH. The Access token never goes to the server. In bash:
 
 ```bash
+access=$(cloudflared access token -app=https://api.openbot.run/v2/admin/) && [ -n "$access" ] &&
 printf '{"email":"%s"}' owner@example.com |
   curl --fail -sS -X POST https://api.openbot.run/v2/admin/server-claims \
-    -H @server-claims.header -H 'content-type: application/json' --data-binary @- \
-    -H @<(printf 'cf-access-token: %s\n' "$(cloudflared access token -app=https://api.openbot.run/v2/admin/)") |
+    -H @server-claims.header -H @<(printf 'cf-access-token: %s\n' "$access") \
+    -H 'content-type: application/json' --data-binary @- |
   sed -n 's/.*"claim":"\([A-Za-z0-9_-]*\)".*/\1/p' |
-  sudo openbot login --claim --name <name>
+  ssh root@<server> 'openbot login --claim --name <name>'
 ```
 
 `server-claims.header` holds one line, `Authorization: Bearer <token>`, so the token is in no process
