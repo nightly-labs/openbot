@@ -50,7 +50,7 @@ export const Route = createFileRoute("/v2/remote/route-wake")({
             if (!parsed.success) return apiError(400, "invalid_route", "The route is invalid.");
             const remote = requestRemoteControlPlane();
             const hostId = yield* remote.routeHost(parsed.data.route);
-            const home = yield* remote.ingressHome();
+            const home = yield* remote.ingressHome(hostId);
             const located = home ? { home } : {};
             if (!hostId) return json({ hostId: null, state: "not_hosted", ...located });
             const hosting = requestHostedServerService();
