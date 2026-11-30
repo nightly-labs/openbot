@@ -91,6 +91,8 @@ export const messages = {
   "error.provider.downloadNoData": "런타임 다운로드에서 데이터가 반환되지 않았어요.",
   "error.provider.downloadStalled":
     "1분 동안 데이터가 도착하지 않아 다운로드가 중지되었습니다. 인터넷 연결을 확인한 다음 다시 시도하세요.",
+  "error.provider.downloadUnreachable":
+    "OpenBot이 런타임 파일을 다운로드하지 못했습니다. 인터넷 연결을 확인한 다음 다시 시도하세요.",
   "error.provider.downloadSize": "런타임 다운로드의 크기가 예상과 달라요.",
   "error.provider.downloadIntegrity": "런타임 다운로드가 무결성 검사에 실패했어요.",
   "error.provider.runtimeReplacing": "다른 인스턴스가 런타임을 교체하는 중이어서 설치할 수 없었어요.",
@@ -286,6 +288,8 @@ export const messages = {
     "OpenCode가 모델 제공자에 연결할 수 없었어요. OpenBot을 실행하는 컴퓨터의 네트워크 연결을 확인한 후 다시 시도해 주세요.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT가 이전 시작 후 아직 로컬 기록을 준비하고 있어요. 몇 분 기다린 후 다시 시도해 주세요.",
+  "error.provider.codexWorkspaceMissing":
+    "{provider}에서 선택한 워크스페이스를 받아들이지 않았어요. 다시 로그인하고 개인 계정이나 다른 워크스페이스를 선택하세요.",
   "error.provider.codexThreadInUse":
     "다른 Codex 앱(Codex 데스크톱 앱, Codex CLI, IDE 확장 프로그램 등)이 이 채팅을 열어 두었어요. Codex 채팅에는 한 번에 하나의 앱만 쓸 수 있어요. 그 앱에서 채팅을 닫은 후 메시지를 다시 보내 주세요.",
   "error.provider.realtimeLimitZero":

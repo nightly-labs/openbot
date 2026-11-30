@@ -84,6 +84,16 @@ const PROVIDER_MISSING_KEYS: ReadonlySet<string> = new Set([
   "error.provider.nativeMissing",
 ]);
 const TURN_START_GRACE_MS = 5 * 60_000;
+const OTHER_WORK_HOLDS: ReadonlySet<string> = new Set([
+  "active-turn",
+  "provider-turn",
+  "one-turn",
+  "channel-turn",
+  "task-limit",
+  "channel",
+  "compaction",
+  "routine",
+]);
 const PROVIDER_SESSION_BUSY_RETRY_MS = 15_000;
 const PROVIDER_SESSION_BUSY_RETRY_MAX_MS = 2 * 60_000;
 const SESSION_RESUME_TIMEOUT_RETRIES = 3;
@@ -474,6 +484,11 @@ export class DrainScheduler {
       channelLanes.some((lane) => laneChannelId(lane.taskId) === channelId) ||
       channelLanes.length >= this.channelTurnLimit(agentId)
     );
+  }
+
+  busyWithOtherWork(agentId: string, taskId: string | null): boolean {
+    const hold = this.#heldBy({ agentId, taskId });
+    return hold !== null && OTHER_WORK_HOLDS.has(hold);
   }
 
   ownChatHold(agentId: string): string | null {

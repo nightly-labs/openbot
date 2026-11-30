@@ -183,7 +183,9 @@ Route and setting:
   credential.
 - The Worker setting `HOST_LIVE_MODE` turns the route on (`on`). When it is not `on`, or the
   `HOST_STATE` binding is missing, the route answers 404. A request that is not GET gets 405, and a
-  request that is not a WebSocket upgrade gets 426.
+  request that is not a WebSocket upgrade gets 426. It is `on` in the production `vars` of
+  `apps/auth-api/wrangler.jsonc`. The preview and test Workers do not set it. To stop it, remove the
+  setting: the route answers 404 again, and hosts try again after 22.5 min to 37.5 min.
 - The object accepts the socket with hibernation, and answers `ping` with `pong` with no wake-up. It
   keeps at most 4 sockets for each host and closes the oldest.
 

@@ -292,8 +292,9 @@ localized message and no code: every released protocol rejects an error code it 
 
 The gateway's audit events show the sign: a notification at the first stream of a remote session,
 and the tray item with the member's name and **Stop all remote control** while the session exists.
-A session that a client leaves without a close stays until it is closed, revoked, or its team
-session ends. A local test session does not count.
+A session with no viewer stream for 60 s ends, so a client that leaves without a close does not
+keep its slot. The 60 s start again at each viewer request, so a slow first load, a display switch
+or a short reconnect keeps the session. A local test session does not count.
 
 An extra server on the same computer (`local-server-child.ts`) runs its own gateway with its own
 policy file and no question, tray or notification. Its members are not covered by the desktop's
