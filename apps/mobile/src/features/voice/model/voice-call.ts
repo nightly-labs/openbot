@@ -48,7 +48,7 @@ export const useVoiceCall = create<VoiceCallState>(() => ({ request: null, live:
 
 let sequence = 0;
 
-export function voiceCallKey(target: VoiceCallTarget): string {
+function voiceCallKey(target: VoiceCallTarget): string {
   return `${target.kind}:${target.serverId}:${target.id}`;
 }
 

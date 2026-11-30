@@ -17,7 +17,7 @@ export interface VoiceCallActivityCommand {
   callId: string;
 }
 
-export interface VoiceCallActivityAvatar {
+interface VoiceCallActivityAvatar {
   key: string;
   seed: string;
   hue: AvatarHue | null;
