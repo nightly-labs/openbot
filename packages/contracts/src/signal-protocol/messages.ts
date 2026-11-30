@@ -108,6 +108,7 @@ export type SignalClientMessage =
       watchRelay?: boolean;
       goAway?: boolean;
       resumeFrom?: string;
+      ingressResume?: boolean;
     }
   | {
       type: "telegram-call";
@@ -209,6 +210,7 @@ export type SignalServerMessage =
   | { type: "webhook-ready"; version: SignalProtocolVersion }
   | { type: "github-ready"; version: SignalProtocolVersion }
   | { type: "ingress-routes-result"; version: SignalProtocolVersion; requestId: string; status: IngressRoutesStatus }
+  | { type: "ingress-resume"; version: SignalProtocolVersion; token: string; expiresAt: number }
   | {
       type: "github-delivery";
       version: SignalProtocolVersion;
