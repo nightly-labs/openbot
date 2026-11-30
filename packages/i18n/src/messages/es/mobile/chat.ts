@@ -248,6 +248,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice se detuvo",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "Permite que OpenBot use el micrófono en Ajustes. Después activa el micrófono para intentarlo de nuevo.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "La voz en vivo de GPT no está en este servidor",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT no está descargado en el ordenador que ejecuta este servidor, así que la voz en vivo de GPT no puede iniciarse. Este chat usa la voz de este teléfono.",
   "mobile.chat.composer.addAttachment": "Añadir archivo adjunto",
   "mobile.chat.composer.ask": "Preguntar a {name}",
   "mobile.chat.composer.stopFailed": "No se pudo detener al agente. Puede que ya haya terminado.",
