@@ -185,6 +185,9 @@ again when memory is available. A message from a person starts first. The browse
 and unloads idle pages sooner. By default, a fixed number of turns run at the same time: 2 up to
 5 GiB of memory, 8 up to 10 GiB, and 16 above. An owner or admin can choose another number, 1 to 128, or
 Unlimited, in Server Settings > Agent defaults > Threads at the same time. Low memory still holds a new turn.
+A server has at most 100 agents by default. An owner or admin can choose 1 to 500 in Server Settings >
+Agent defaults > Agents on this server. While a server has more than 100 agents, OpenBot apps of an
+older version cannot connect to it until they update.
 
 The memory ceiling is the smaller of the machine memory and the limit of `openbot.service`
 (`MemoryMax=90%`). To give OpenBot less memory, lower the limit with
@@ -203,6 +206,10 @@ one warning.
 Agent processes run at nice 10 with an OOM value of 500, also a job that an agent detaches. At the
 `critical` level, OpenBot stops leftover agent processes first. Node programs of agents see the CPU
 limit of the unit in `os.cpus()`. See [agent processes](hosted-servers.md#memory).
+
+`openbot.service` asks `systemd-oomd` to stop and restart OpenBot when the machine runs out of
+memory and swap. The install does not add `systemd-oomd` or change its settings, so this acts only
+when the computer already runs it, as Ubuntu desktop does.
 
 ## Display size
 

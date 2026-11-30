@@ -318,7 +318,7 @@ export const messages = {
   "routine.webhook.secretGiven": "{name}에게 새 서명 시크릿을 전달했어요.",
   "routine.webhook.stepDone": "완료",
   "routine.webhook.stepUrl": "엔드포인트를 발신 서비스에 복사",
-  "routine.webhook.stepUrlHint": "발신자는 최대 64 KiB의 JSON 본문으로 POST 요청을 보내요.",
+  "routine.webhook.stepUrlHint": "발신자는 최대 512 KiB의 JSON 본문으로 POST 요청을 보내요.",
   "routine.webhook.saveForUrl": "저장하고 엔드포인트 받기",
   "routine.webhook.stepSecret": "서명 시크릿을 발신자에 추가",
   "routine.webhook.stepSecretHint":

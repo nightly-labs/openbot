@@ -339,7 +339,7 @@ export const messages = {
   "routine.webhook.secretGiven": "ל-{name} יש את סוד החתימה החדש.",
   "routine.webhook.stepDone": "בוצע",
   "routine.webhook.stepUrl": "יש להעתיק את נקודת הקצה לשירות השולח",
-  "routine.webhook.stepUrlHint": "השולח שולח בקשת POST עם גוף JSON בגודל של עד 64 KiB.",
+  "routine.webhook.stepUrlHint": "השולח שולח בקשת POST עם גוף JSON בגודל של עד 512 KiB.",
   "routine.webhook.saveForUrl": "שמירה וקבלת נקודת הקצה",
   "routine.webhook.stepSecret": "יש להוסיף את סוד החתימה אצל השולח",
   "routine.webhook.stepSecretHint": "השולח חותם כל בקשה בסוד הזה. OpenBot דוחה בקשה בלי חתימה תקפה.",

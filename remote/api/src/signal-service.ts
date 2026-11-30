@@ -79,6 +79,7 @@ import {
   type SlackDeliveryKind,
   type SlackDeliveryStatus,
   type TelegramCall,
+  WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
   type WebhookDeliveryStatus,
 } from "./protocol";
 import type { SignalRefusals } from "./state-snapshot";
@@ -143,6 +144,7 @@ export interface RemoteTokenProvider {
   verifyWatchTicket?(token: string): Effect.Effect<WatchTicketClaims, RemoteTokenError>;
   revokeHost?(hostId: string, authEpoch: number): void;
   revokeSession?(sessionId: string): void;
+  revokeRefusedTrust?(refused: (token: { hostId: string; sessionId: string; authEpoch: number }) => boolean): void;
 }
 
 export class SignalTokens extends Context.Service<SignalTokens, RemoteTokenProvider>()(
@@ -177,6 +179,7 @@ interface AuthenticatedPeer {
   githubRepositories: string[];
   watchRelay: boolean;
   largeSlackBodies: boolean;
+  largeWebhookBodies: boolean;
   goAway: boolean;
   waitsForHost: boolean;
   turnCredentials: { iceServers: IceServer[]; issuedAt: number } | null;
@@ -691,11 +694,8 @@ export class SignalService {
         if (value > (target.get(key) ?? Number.NEGATIVE_INFINITY)) target.set(key, value);
     };
     raise(this.#usedTicketIds, refusals.usedTicketIds);
-    for (const [hostId, authEpoch] of refusals.revokedEpochs) this.revoke(hostId, authEpoch);
-    for (const [sessionId, expiresAt] of refusals.revokedSessions) {
-      raise(this.#revokedSessions, [[sessionId, expiresAt]]);
-      this.#tokens.revokeSession?.(sessionId);
-    }
+    for (const [hostId, authEpoch] of refusals.revokedEpochs) this.#revokeEpoch(hostId, authEpoch);
+    raise(this.#revokedSessions, refusals.revokedSessions);
     for (const [hostId, sessions] of refusals.endedHostSessions) {
       for (const [sessionId, expiresAt] of sessions) this.#rememberEndedHostSession(hostId, sessionId, expiresAt);
     }
@@ -704,6 +704,7 @@ export class SignalService {
     raise(this.#discordRouteFloor, refusals.discordRouteFloors);
     raise(this.#webhookRouteFloor, refusals.webhookRouteFloors);
     this.#pruneReplayCache();
+    this.#tokens.revokeRefusedTrust?.((token) => this.refusesTrust(token));
   }
 
   refusesTrust(token: { hostId: string; sessionId: string; authEpoch: number }): boolean {
@@ -1092,10 +1093,13 @@ export class SignalService {
   }
 
   revoke(hostId: string, authEpoch: number): void {
+    if (this.#revokeEpoch(hostId, authEpoch)) this.#tokens.revokeHost?.(hostId, authEpoch);
+  }
+
+  #revokeEpoch(hostId: string, authEpoch: number): boolean {
     const current = this.#revokedEpochs.get(hostId) ?? 0;
-    if (authEpoch <= current) return;
+    if (authEpoch <= current) return false;
     this.#revokedEpochs.set(hostId, authEpoch);
-    this.#tokens.revokeHost?.(hostId, authEpoch);
     for (const connection of this.#hostConnections(hostId)) {
       const host = this.#peers.get(connection.host.id);
       if (host && host.claims.authEpoch < authEpoch) this.#dropConnection(connection.id, connection.client.id);
@@ -1105,6 +1109,7 @@ export class SignalService {
       if (peer.connectionId) this.#dropConnection(peer.connectionId, peer.socket.id);
       this.#fail(peer.socket, "session_revoked", "Remote access was revoked.", 1008);
     }
+    return true;
   }
 
   revokeSlackRoute(appId: string, teamId: string, through: number): void {
@@ -1351,12 +1356,11 @@ export class SignalService {
 
   readonly deliverWebhook = Effect.fn("Signal.deliverWebhook")((routeId: string, delivery: WebhookDelivery) => {
     const socketId = this.#webhookRoutes.get(routeId);
-    if (
-      delivery.format &&
-      socketId !== undefined &&
-      this.#peers.get(socketId)?.webhookFormats.has(delivery.format) === false
-    )
+    const ingress = socketId === undefined ? undefined : this.#peers.get(socketId);
+    if (delivery.format && ingress?.webhookFormats.has(delivery.format) === false)
       return Effect.succeed<WebhookDeliveryResponse>(REFUSED_FORMAT);
+    if (ingress && !ingress.largeWebhookBodies && delivery.body.byteLength > WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT)
+      return Effect.succeed<WebhookDeliveryResponse>(TOO_LARGE);
     return this.#deliver("webhook", socketId, delivery.body, (requestId, bodyBase64) => ({
       type: "webhook-delivery",
       version: 1,
@@ -2164,6 +2168,7 @@ export class SignalService {
           ),
           watchRelay: message.peer === "ingress" && message.watchRelay === true,
           largeSlackBodies: message.peer === "ingress" && message.largeSlackBodies === true,
+          largeWebhookBodies: message.peer === "ingress" && message.largeWebhookBodies === true,
           goAway: message.peer !== "ingress" && message.goAway === true,
           waitsForHost: message.peer === "client" && message.waitForHost === true,
           turnCredentials: null,

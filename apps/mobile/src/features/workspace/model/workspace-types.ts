@@ -74,6 +74,8 @@ import type {
   ForeignProviderId,
   GitHubConnectorRepositories,
   HostAddMessagingOrchestratorInput,
+  HostAgentLimit,
+  HostAgentLimitInput,
   HostAgentMemoryLimit,
   HostAnalytics,
   HostAnalyticsInput,
@@ -450,6 +452,9 @@ export interface MobileWorkspaceContextValue {
   canManageServerTurnLimits: (serverId: string) => boolean;
   loadServerTurnLimits: (serverId: string) => Promise<HostTurnLimits>;
   setServerTurnLimits: (input: HostTurnLimitsInput, serverId: string) => Promise<HostTurnLimits>;
+  canManageServerAgentLimit: (serverId: string) => boolean;
+  loadServerAgentLimit: (serverId: string) => Promise<HostAgentLimit>;
+  setServerAgentLimit: (input: HostAgentLimitInput, serverId: string) => Promise<HostAgentLimit>;
   canManageServerVoiceModel: (serverId: string) => boolean;
   canManageServerSignalHome: (serverId: string) => boolean;
   servesServerSignalHome: (serverId: string) => boolean;
@@ -920,6 +925,7 @@ type ServerCheckKey =
   | "canRestartServerItself"
   | "canManageServerTimezone"
   | "canManageServerTurnLimits"
+  | "canManageServerAgentLimit"
   | "canManageServerVoiceModel"
   | "canManageServerSignalHome"
   | "servesServerSignalHome"

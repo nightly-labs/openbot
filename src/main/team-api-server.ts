@@ -127,6 +127,7 @@ import {
   encodeTeamCapabilitiesV10,
   FOCUS_USE_CAPABILITY,
   HOST_ADMIN_CAPABILITY,
+  HOST_AGENT_LIMIT_CAPABILITY,
   HOST_KEY_ROTATION_CAPABILITY,
   HOST_MEMBER_UPDATE_CAPABILITY,
   HOST_RELEASE_CAPABILITY,
@@ -139,7 +140,9 @@ import {
   INSTANCE_TRANSFER_CAPABILITY,
   INSTANCE_TRANSFER_CHUNKS_CAPABILITY,
   INSTANCE_TRANSFER_FULL_COPY_CAPABILITY,
+  isAgentMessageRoute,
   isTeamCurrentCapability,
+  LARGE_AGENT_LISTS_CAPABILITY,
   LIVE_ACTIVITY_PUSH_CAPABILITY,
   LOCAL_SERVERS_CAPABILITY,
   legacyTeamCapabilities,
@@ -253,6 +256,10 @@ import {
 } from "@openbot/contracts/team-protocol/host-update-v1";
 import { HOST_VOICE_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/host-voice-model-v1";
 import { teamHttpCodec } from "@openbot/contracts/team-protocol/http-codecs";
+import {
+  LARGE_AGENT_LISTS_CLOSE_REASON,
+  needsLargeAgentLists,
+} from "@openbot/contracts/team-protocol/large-agent-lists-v1";
 import { LIBRARY_FOLDERS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/library-folders-events-v1";
 import { LIBRARY_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/library-folders-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-account-v1";
@@ -389,6 +396,7 @@ import { devinSignInPageRelayed } from "../backend/acp-sign-in";
 import { AgentSettingsRefused } from "../backend/agent/agent-settings-refused";
 import { AgentDuplicationFailed, duplicateAgentIntoLayout } from "../backend/agent/duplication-gate";
 import { AgentMemorySelectionError } from "../backend/agent-memory-store";
+import { AgentHostLimitError } from "../backend/agent-store";
 import { AgentThreadLimitError } from "../backend/agent-tasks/agent-tasks";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { McpServerError } from "../backend/mcp-server-store";
@@ -506,6 +514,7 @@ import { routeFocusUse } from "./team-api/route-focus-use";
 import { routeGithubSkills } from "./team-api/route-github-skills";
 import { routeHermesImport } from "./team-api/route-hermes-import";
 import { routeHostAdmin } from "./team-api/route-host-admin";
+import { routeHostAgentLimit } from "./team-api/route-host-agent-limit";
 import { routeHostAppearance } from "./team-api/route-host-appearance";
 import { routeHostKeyRotation } from "./team-api/route-host-key-rotation";
 import { routeHostPersonality } from "./team-api/route-host-personality";
@@ -628,6 +637,7 @@ interface EventClientState {
   memberId: string;
   sessionId: string | null;
   capabilities: Set<string>;
+  capabilitiesDeclared: boolean;
   includeConversationEvents: boolean;
   typingAgentId: string | null;
   typingTimer: ReturnType<typeof setTimeout> | null;
@@ -700,7 +710,12 @@ export class TeamApiServer {
       }).concat(teamSyncPageMetas(this.#syncLogSources)),
       logs: teamSyncLogs(this.#syncLogSources),
     },
-    (error) => (this.#options.logger ?? logger).warn("Team sync could not read a collection:", toLogValue(error)),
+    (error, collection) =>
+      (this.#options.logger ?? logger).warn(
+        "Team sync could not read a collection:",
+        collection ?? "unknown",
+        toLogValue(error),
+      ),
   );
   #syncAgentsLoaded = false;
   #syncAgentShape: string | null = null;
@@ -1281,6 +1296,12 @@ export class TeamApiServer {
 
       const protocolIssue = this.#protocolIssue(request);
       if (protocolIssue) return this.#json(response, protocolIssue.status, protocolIssue.body);
+      if (!answersWithoutAgentList(method, url.pathname) && this.#refusesLargeAgentLists(requestCapabilities(request)))
+        return this.#json(response, 426, {
+          error: sourceText("error.team.clientUpdateRequired"),
+          code: "client_update_required",
+          host: this.#protocolSupport(),
+        });
 
       if (method === "GET" && url.pathname === TEAM_API_ROUTES.identity) {
         const challenge = url.searchParams.get("challenge");
@@ -1556,6 +1577,7 @@ export class TeamApiServer {
       if ((await routeHostVoiceModel(context, this.#options.admin)) === "handled") return;
       if ((await routeHostSignalHome(context, this.#options.admin)) === "handled") return;
       if ((await routeHostTurnLimits(context, this.#options.admin)) === "handled") return;
+      if ((await routeHostAgentLimit(context, this.#options.admin)) === "handled") return;
       if ((await routeHostRestart(context, this.#options.admin)) === "handled") return;
       if ((await routeHostPersonality(context, this.#options.admin)) === "handled") return;
       if ((await routeHostKeyRotation(context, this.#options.admin)) === "handled") return;
@@ -1682,11 +1704,14 @@ export class TeamApiServer {
         error instanceof AnalyticsInputError ||
         error instanceof AgentMemorySelectionError ||
         error instanceof AgentThreadLimitError ||
+        error instanceof AgentHostLimitError ||
         error instanceof AgentSettingsRefused;
       const status =
         error instanceof HttpError || error instanceof RemoteScreenError
           ? error.status
-          : error instanceof AgentThreadLimitError || error instanceof AgentSettingsRefused
+          : error instanceof AgentThreadLimitError ||
+              error instanceof AgentHostLimitError ||
+              error instanceof AgentSettingsRefused
             ? 409
             : expected
               ? 400
@@ -2062,6 +2087,10 @@ export class TeamApiServer {
     };
     for (const [client, connection] of this.#eventClients) {
       if (memberId !== undefined && connection.memberId !== memberId) continue;
+      if (this.#refusesLargeAgentLists(connection.capabilities)) {
+        if (connection.capabilitiesDeclared) client.close(1008, LARGE_AGENT_LISTS_CLOSE_REASON);
+        continue;
+      }
       const event = this.#eventFor(connection, broadcast, () => accessFor(connection));
       if (event !== broadcast && event.type === "usage-changed" && event.usage.limits.length === 0) continue;
       if (event.type === "conversation") {
@@ -2417,6 +2446,7 @@ export class TeamApiServer {
                 (supportsSnapshotTransport || capability !== "agent-runtime-snapshots"),
             ),
       ),
+      capabilitiesDeclared: !acceptsCapabilityDeclaration,
       includeConversationEvents: !supportsSnapshotTransport,
       typingAgentId: null,
       typingTimer: null,
@@ -2427,6 +2457,10 @@ export class TeamApiServer {
       nextSnapshotRequestAt: 0,
       chatColorsSent: null,
     };
+    if (connection.capabilitiesDeclared && this.#refusesLargeAgentLists(connection.capabilities)) {
+      client.close(1008, LARGE_AGENT_LISTS_CLOSE_REASON);
+      return;
+    }
     this.#eventClients.set(client, connection);
     const presenceSeat: WorkflowPresenceSeat = {
       memberId,
@@ -2492,6 +2526,11 @@ export class TeamApiServer {
             const appearanceWasSent = connection.capabilities.has(HOST_APPEARANCE_CAPABILITY);
             const remoteChatContentWasSent = connection.capabilities.has(REMOTE_CHAT_CONTENT_CAPABILITY);
             connection.capabilities = new Set(event.capabilities.filter(isTeamCurrentCapability));
+            connection.capabilitiesDeclared = true;
+            if (this.#refusesLargeAgentLists(connection.capabilities)) {
+              client.close(1008, LARGE_AGENT_LISTS_CLOSE_REASON);
+              return;
+            }
             if (connection.capabilities.has("agent-runtime-snapshots") && !snapshotsWereEnabled) {
               this.#sendRuntimeSnapshot(client, connection, false);
             }
@@ -3331,6 +3370,7 @@ export class TeamApiServer {
         if (capability === HOST_SIGNAL_HOME_CAPABILITY) return this.#options.admin?.signalHome !== undefined;
         if (capability === HOST_TURN_LIMITS_CAPABILITY || capability === HOST_TURN_LIMITS_EVENTS_CAPABILITY)
           return this.#options.admin?.turnLimits !== undefined;
+        if (capability === HOST_AGENT_LIMIT_CAPABILITY) return this.#options.admin?.agentLimit !== undefined;
         if (capability === HOST_RESTART_CAPABILITY) return this.#options.admin?.restart !== undefined;
         if (capability === OWNER_TRANSFER_CAPABILITY) return this.#options.admin?.ownerTransfer === true;
         if (capability === HOST_PERSONALITY_CAPABILITY) return this.#options.admin?.personality !== undefined;
@@ -3421,6 +3461,10 @@ export class TeamApiServer {
         return true;
       },
     );
+  }
+
+  #refusesLargeAgentLists(capabilities: ReadonlySet<string>): boolean {
+    return needsLargeAgentLists(this.#options.agentCount?.() ?? 0) && !capabilities.has(LARGE_AGENT_LISTS_CAPABILITY);
   }
 
   #protocolIssue(request: IncomingMessage): TeamProtocolIssue | null {
@@ -3643,6 +3687,12 @@ function syncChanges(event: AgentEvent): readonly SyncChange[] {
     default:
       return [];
   }
+}
+
+function answersWithoutAgentList(method: string, path: string): boolean {
+  if (path === TEAM_API_ROUTES.attachments) return method === "POST";
+  if (path.startsWith(`${TEAM_API_ROUTES.attachments}/`)) return method === "DELETE";
+  return isAgentMessageRoute(method, path);
 }
 
 function eventProtocol(capabilities: ReadonlySet<string>): 1 | 4 | 5 | 6 | 7 | 8 {

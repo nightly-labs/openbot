@@ -318,7 +318,7 @@ export const messages = {
   "routine.webhook.secretGiven": "{name} 已获得新的签名密钥。",
   "routine.webhook.stepDone": "完成",
   "routine.webhook.stepUrl": "把端点复制到发送方服务",
-  "routine.webhook.stepUrlHint": "发送方发出 POST 请求，JSON 正文不超过 64 KiB。",
+  "routine.webhook.stepUrlHint": "发送方发出 POST 请求，JSON 正文不超过 512 KiB。",
   "routine.webhook.saveForUrl": "保存并获取端点",
   "routine.webhook.stepSecret": "把签名密钥添加到发送方",
   "routine.webhook.stepSecretHint": "发送方用该密钥为每个请求签名。没有有效签名的请求会被 OpenBot 拒绝。",

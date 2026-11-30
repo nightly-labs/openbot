@@ -1234,6 +1234,12 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   file, package names and Node module names. It holds no directories, arguments, values, queries or
   text of the user. It is kept to two files of 256 KB each. The five heaviest functions of a line
   also go out as one product analytics event, at most once in 6 hours.
+- On a server, `logs/main-stall-stacks.ndjson` in the same folder holds one line when the main
+  process stops for 3 seconds or more with 1.5 GB of memory or more, or uses 3 GB of memory or more:
+  the memory of the process and up to five stacks of the main process, one second apart. A stack
+  holds function names, the file name of an OpenBot file, package names and Node module names. It
+  holds no directories, arguments, values, queries or text of the user. A process writes at most
+  three lines, 10 minutes apart. It is kept to two files of 256 KB each and is never sent.
 - `~/Library/Application Support/OpenBot/openbot-push-notifications-v1.json` holds, for each member
   phone that gets notifications from this host, the session ID, the member ID, the Apple or Firebase
   push token, the secret that seals the notifications, the interface language, and the notification
