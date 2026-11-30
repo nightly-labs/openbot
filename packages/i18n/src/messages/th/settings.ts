@@ -135,6 +135,8 @@ export const messages = {
   "settings.compactMessageActions.title": "การดำเนินการข้อความแบบกะทัดรัด",
   "settings.compactMessageActions.description":
     "แสดง “แสดงความรู้สึก” “ตอบกลับ” และ “เพิ่มเติม” ข้างข้อความ และแสดงเวลาระหว่างข้อความ เมื่อปิดไว้ การดำเนินการทั้งหมดและเวลาจะแสดงใต้แต่ละข้อความ",
+  "settings.showMessageTimestamps.title": "แสดงเวลาของข้อความ",
+  "settings.showMessageTimestamps.description": "แสดงเวลาข้างข้อความแต่ละรายการเสมอ ไม่เฉพาะเมื่อชี้เมาส์",
   "settings.busyMessage.title": "ปรับทิศทางเอเจนต์ขณะทำงาน",
   "settings.busyMessage.description":
     "ข้อความใหม่จะเข้าร่วมงานปัจจุบันของเอเจนต์ ไม่ใช่เข้าคิว เอเจนต์ที่ทำแบบนี้ไม่ได้จะเก็บข้อความใหม่ไว้ในคิว",

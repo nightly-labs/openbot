@@ -17,6 +17,7 @@ const TARGETS: Record<Exclude<AppSettingLinkId, "island.show">, AppSettingLinkTa
   "general.sort-chats": { tab: "general", row: "sidebar.order.title" },
   "general.agent-steps": { tab: "general", row: "settings.showAgentSteps.title" },
   "general.compact-message-actions": { tab: "general", row: "settings.compactMessageActions.title" },
+  "general.message-timestamps": { tab: "general", row: "settings.showMessageTimestamps.title" },
   "general.external-links": { tab: "general", row: "settings.externalLinks.title" },
   "appearance.theme": { tab: "appearance", row: "settings.appearance.theme.title" },
   "appearance.language": { tab: "appearance", row: "settings.language.title" },

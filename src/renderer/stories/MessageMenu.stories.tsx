@@ -12,6 +12,7 @@ const agentMessage: AgentMessage = {
   author: "agent",
   body: "The launch brief is ready. I tightened the milestones, assigned owners, and kept the rollout reversible.",
   time: "10:02",
+  createdAt: "2026-11-29T10:02:07",
   kind: "text",
   reaction: "👍",
 };
@@ -21,6 +22,7 @@ const ownMessage: AgentMessage = {
   author: "you",
   body: "Great — turn that into a checklist for the team.",
   time: "10:03",
+  createdAt: "2026-11-29T10:03:12",
   kind: "text",
 };
 
@@ -36,7 +38,7 @@ const onMarkUnread = fn();
 const onBranch = fn();
 const onDelete = fn();
 
-function MenuRow(props: { message: AgentMessage; channel?: boolean; busy?: boolean }) {
+function MenuRow(props: { message: AgentMessage; channel?: boolean; busy?: boolean; repeatedTime?: boolean }) {
   const [state, setState] = createStore<{
     reaction: MessageReaction | undefined;
     reading: boolean;
@@ -71,7 +73,12 @@ function MenuRow(props: { message: AgentMessage; channel?: boolean; busy?: boole
   return (
     <ChatMessageRow
       message={message()}
+      timeOnly
+      actionsBeside
+      repeatedTime={props.repeatedTime}
       author={own() ? { kind: "you", name: "You" } : { kind: "agent", name: "Chief", agent: STORY_AGENTS[0] }}
+      showAuthor={props.channel}
+      showTime={props.channel}
       agents={STORY_AGENTS}
       reactions={state.reaction && !props.channel ? [{ emoji: state.reaction, actor: { kind: "user" } }] : undefined}
       onRemoveReaction={() => actions.onReact(null)}
@@ -133,6 +140,15 @@ export const AgentChat: Story = {
     <main class="foundation-story">
       <MenuRow message={agentMessage} />
       <MenuRow message={ownMessage} />
+    </main>
+  ),
+};
+
+export const RepeatedMinute: Story = {
+  render: () => (
+    <main class="foundation-story">
+      <MenuRow message={agentMessage} repeatedTime />
+      <MenuRow message={{ ...agentMessage, id: "message-menu-follow-up", body: "I also added a rollback step." }} />
     </main>
   ),
 };

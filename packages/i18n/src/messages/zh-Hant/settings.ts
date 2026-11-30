@@ -135,6 +135,8 @@ export const messages = {
   "settings.compactMessageActions.title": "緊湊的訊息操作",
   "settings.compactMessageActions.description":
     "在訊息旁顯示「回應」「回覆」和「更多」，並在訊息之間顯示時間。關閉後，所有操作和時間都顯示在每條訊息下方。",
+  "settings.showMessageTimestamps.title": "顯示訊息時間戳",
+  "settings.showMessageTimestamps.description": "在這台裝置和瀏覽器上，無需懸停即可在每條聊天訊息旁始終顯示時間。",
   "settings.busyMessage.title": "在助手工作時引導它們",
   "settings.busyMessage.description":
     "新訊息會併入助手目前的工作，而不是進入佇列。不支援此功能的助手會讓訊息在佇列中等待。",

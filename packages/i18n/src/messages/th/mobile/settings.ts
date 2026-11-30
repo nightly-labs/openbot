@@ -447,6 +447,9 @@ export const messages = {
     "การปัดไปทางตรงข้ามกับ กลับ ในแชทของเอเจนต์จะเปิดสิ่งนี้ การปัดแบบเดียวกันบนข้อความจะแสดงเวลาของข้อความ",
   "mobile.settings.conversations.pullInfo": "ดึงขึ้นเพื่อดูข้อมูล",
   "mobile.settings.conversations.pullInfoFooter": "ดึงขึ้นเลยข้อความล่าสุดในแชท ช่อง หรือเธรด แล้วปล่อย เพื่อเปิดข้อมูล",
+  "mobile.settings.conversations.showTimestamps": "แสดงเวลาของข้อความ",
+  "mobile.settings.conversations.showTimestampsFooter":
+    "แสดงเวลาใต้ข้อความแต่ละรายการเสมอ เมื่อปิดไว้ คุณยังปัดไปทางซ้ายหรือกดข้อความค้างไว้เพื่อดูเวลาได้",
   "mobile.settings.conversations.fullQualityPhotos": "ส่งรูปภาพแบบคุณภาพเต็ม",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "เมื่อปิด แอปจะส่งสำเนาที่เล็กลงของรูปภาพแต่ละรูป ด้านยาวไม่เกิน 2048 พิกเซล ซึ่งส่งถึงเร็วกว่าบนการเชื่อมต่อที่ช้า เปิดตัวเลือกนี้เพื่อส่งรูปภาพต้นฉบับ",
