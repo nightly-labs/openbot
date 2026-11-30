@@ -94,6 +94,11 @@ import {
   CLIENT_BROWSER_CAPABILITY,
   type ClientBrowserCommandEvent,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
+import {
+  readTeamClientKind,
+  TEAM_CLIENT_KIND_HEADER,
+  type TeamClientUseKind,
+} from "@openbot/contracts/team-protocol/client-kind-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import {
@@ -616,6 +621,7 @@ const TYPING_TIMEOUT_MS = 5_000;
 const SESSION_USE_LIMIT = 200;
 const SESSION_USE_MAX_AGE_MS = 60 * 60 * 1000;
 const FOCUS_USE_LIMIT_MS = 30 * 60_000;
+const COUNTED_MESSAGE_LIMIT = 1_000;
 const FOCUS_GAP_MS = 2 * FOCUS_USE_INTERVAL_MS;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1_000;
 const RATE_LIMIT_SWEEP_MS = 60_000;
@@ -753,8 +759,9 @@ export class TeamApiServer {
   #port: number | null = null;
   #heartbeat: ReturnType<typeof setInterval> | null = null;
   #lastClientUseAt: number | null = null;
-  readonly #sessionUse = new Map<string, { memberId: string; at: number }>();
+  readonly #sessionUse = new Map<string, { memberId: string; at: number; client: TeamClientUseKind | undefined }>();
   readonly #sessionFocus = new Map<string, { since: number; at: number }>();
+  readonly #countedMessages = new Set<string>();
   #agentListener: ((event: AgentEvent, memberId?: string) => void) | null = null;
   #sidebarLayoutListener: ((layout: SidebarLayoutSnapshot) => void) | null = null;
   #stopAgentAccessListener: (() => void) | null = null;
@@ -1015,13 +1022,24 @@ export class TeamApiServer {
     return last;
   }
 
-  #recordClientUse(sessionId: string | null, memberId: string): void {
+  #recordClientUse(sessionId: string | null, memberId: string, sentClient?: TeamClientUseKind): void {
     const now = Date.now();
     this.#lastClientUseAt = now;
-    this.#options.onMemberUse?.(memberId);
+    const client = sentClient ?? (sessionId ? this.#sessionUse.get(sessionId)?.client : undefined);
+    this.#options.onMemberUse?.(memberId, client);
     if (!sessionId) return;
-    this.#sessionUse.set(sessionId, { memberId, at: now });
+    this.#sessionUse.set(sessionId, { memberId, at: now, client });
     pruneSessions(this.#sessionUse, now);
+  }
+
+  #countMessage(request: IncomingMessage, memberId: string, messageId: string | undefined): void {
+    if (messageId !== undefined) {
+      const key = `${memberId}\n${messageId}`;
+      if (this.#countedMessages.has(key)) return;
+      this.#countedMessages.add(key);
+      forgetOldestOverLimit(this.#countedMessages, COUNTED_MESSAGE_LIMIT);
+    }
+    this.#options.onClientMessage?.(requestClientKind(request));
   }
 
   #recordFocusUse(sessionId: string): void {
@@ -1380,7 +1398,8 @@ export class TeamApiServer {
       if (!authenticated || !token) {
         return this.#json(response, 401, { error: sourceText("error.team.authenticationRequired") });
       }
-      if (isClientUse(method, url.pathname)) this.#recordClientUse(authenticated.sessionId, authenticated.member.id);
+      if (isClientUse(method, url.pathname))
+        this.#recordClientUse(authenticated.sessionId, authenticated.member.id, requestClientKind(request));
       const context = this.#requestContext(request, response, url, token, authenticated);
       if (method === "GET" && url.pathname === TEAM_API_ROUTES.agents.all && this.#options.agentsReady) {
         await runCauseEffect(this.#options.agentsReady());
@@ -3542,6 +3561,7 @@ export class TeamApiServer {
       sessionId: authenticated.sessionId,
       sessionExpiresAt: authenticated.sessionExpiresAt,
       fromChrome: this.#options.clientBrowser?.shares(authenticated.sessionId) === true,
+      sentMessage: (messageId) => this.#countMessage(request, authenticated.member.id, messageId),
       agentLevel: (agentId) => this.agentLevel(authenticated.member, agentId),
       json: (status, value) => this.#json(response, status, value),
       empty: (status) => this.#empty(response, status),
@@ -3553,9 +3573,20 @@ export class TeamApiServer {
   }
 }
 
+function requestClientKind(request: IncomingMessage): TeamClientUseKind {
+  return readTeamClientKind(firstHeaderValue(request.headers[TEAM_CLIENT_KIND_HEADER.toLowerCase()]));
+}
+
 function pruneSessions(sessions: Map<string, { at: number }>, now: number): void {
   if (sessions.size <= SESSION_USE_LIMIT) return;
   for (const [sessionId, use] of sessions) if (now - use.at > SESSION_USE_MAX_AGE_MS) sessions.delete(sessionId);
+}
+
+function forgetOldestOverLimit(values: Set<string>, limit: number): void {
+  for (const value of values) {
+    if (values.size <= limit) return;
+    values.delete(value);
+  }
 }
 
 function unavailableSidebarLayout(): TeamApiSidebarLayout {

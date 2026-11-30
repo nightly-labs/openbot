@@ -129,7 +129,10 @@ export function createWebHostConnections(options: {
   channel: BroadcastChannel;
   actions: Pick<RemoteTeamPeerActions, "getBootstrap" | "endSession">;
   createPeer: typeof createRemoteTeamPeer;
-  peerOptions?: Pick<NonNullable<Parameters<typeof createRemoteTeamPeer>[1]>, "hostProtocols" | "clientProtocol">;
+  peerOptions?: Pick<
+    NonNullable<Parameters<typeof createRemoteTeamPeer>[1]>,
+    "hostProtocols" | "clientProtocol" | "clientKind"
+  >;
   acquireHostLock: typeof acquireWebHostLock;
   pinHostKey(host: RemoteTeamHost): void;
   onState(hostId: string, state: WebHostState): void;

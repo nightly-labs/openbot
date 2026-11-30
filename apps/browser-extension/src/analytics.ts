@@ -89,13 +89,16 @@ function safeProperties<Name extends EventName>(name: Name, properties: Extensio
   );
 }
 
-function regionDefault(): boolean {
+function languageRegion(language: string): string | undefined {
   try {
-    const region = new Intl.Locale(navigator.language).region;
-    return region !== undefined && analyticsOnByDefault(region, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    return new Intl.Locale(language).region;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+function regionDefault(): boolean {
+  return analyticsOnByDefault(languageRegion(navigator.language), Intl.DateTimeFormat().resolvedOptions().timeZone);
 }
 
 export async function analyticsLinked(session: ExtensionSession | null): Promise<boolean> {

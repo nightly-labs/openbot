@@ -76,7 +76,7 @@ export function createNativeTeamTransport(
       onAccountServersChanged: () => handlers.current.onMembershipChanged(),
     },
   };
-  const peer = createRemoteTeamPeer(actions, { clientProtocol: TEAM_WEB_CLIENT_PROTOCOL });
+  const peer = createRemoteTeamPeer(actions, { clientProtocol: TEAM_WEB_CLIENT_PROTOCOL, clientKind: "phone" });
   const id = () => Crypto.randomUUID();
   let closed = false;
   supportLog.add("info", "connection", `${hostId} native transport opened`);
