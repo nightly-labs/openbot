@@ -136,6 +136,13 @@ interface StoredDelivery {
   planContinuation?: PlanContinuationMarker;
 }
 
+export interface MessagingReturnRequest {
+  agentId: string;
+  lane: string | null;
+  started: boolean;
+  behindOtherWork: boolean;
+}
+
 export interface TaskWork {
   queuedMessages: Array<{ deliveryId: string; text: string; createdAt: string }>;
   queue: QueueDelivery[];
@@ -605,10 +612,33 @@ export class MailboxStore {
     );
   }
 
-  pendingMessagingReturns(linkId: string): number {
-    return this.#openDeliveries().filter(
-      (delivery) => this.#messageById(delivery.messageId)?.messagingReturn?.linkId === linkId,
-    ).length;
+  pendingMessagingReturns(linkId: string, platformMessageId: string | null): MessagingReturnRequest[] {
+    const messages = this.#messagesById();
+    const returnOf = (delivery: StoredDelivery) => messages.get(delivery.messageId)?.messagingReturn;
+    const onLink = this.#openDeliveries().filter((delivery) => returnOf(delivery)?.linkId === linkId);
+    const forMessage = onLink.filter((delivery) => returnOf(delivery)?.platformMessageId === platformMessageId);
+    const linked = forMessage.length > 0 ? forMessage : onLink;
+    const linkedIds = new Set(linked.map((delivery) => delivery.id));
+    const requests = new Map<string, MessagingReturnRequest>();
+    for (const delivery of linked) {
+      const agentId = delivery.recipientAgentId;
+      const lane = this.#laneOf(delivery, messages);
+      if (delivery.status !== "queued") {
+        requests.set(agentId, { agentId, lane, started: true, behindOtherWork: false });
+        continue;
+      }
+      if (requests.has(agentId)) continue;
+      const firstQueued = this.#queuedFor(agentId).find(
+        (candidate) =>
+          !waitsForPlanContinuation(candidate) &&
+          this.#laneOf(candidate, messages) === lane &&
+          !this.#isHeldReply(candidate, messages),
+      );
+      const behindOtherWork =
+        this.laneActive(agentId, lane) || (firstQueued !== undefined && !linkedIds.has(firstQueued.id));
+      requests.set(agentId, { agentId, lane, started: false, behindOtherWork });
+    }
+    return [...requests.values()];
   }
 
   unresolvedMessagingDeliveries(linkId: string): DeliveryContext[] {
