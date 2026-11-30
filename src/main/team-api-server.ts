@@ -266,6 +266,7 @@ import { MEDIA_APPROVAL_CREDITS_CAPABILITY } from "@openbot/contracts/team-proto
 import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/message-pins-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mistral-code-sign-in-v1";
 import { MODEL_STEERING_CAPABILITY } from "@openbot/contracts/team-protocol/model-steering-v1";
+import { MODEL_SWITCH_ERROR_CAPABILITY } from "@openbot/contracts/team-protocol/model-switch-error-v1";
 import { MODEL_VISIBILITY_KEPT_CAPABILITY } from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
 import { TEAM_NEAR_PAYMENT_CAPABILITY, withNearPayments } from "@openbot/contracts/team-protocol/near-payment-v1";
 import { type OptionalTeamEvent, optionalTeamEvent } from "@openbot/contracts/team-protocol/optional-events";
@@ -286,6 +287,7 @@ import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-proto
 import { PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { PROVIDER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-use-v1";
 import { PROVIDERS_V8_CAPABILITY } from "@openbot/contracts/team-protocol/providers-v8";
+import { PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
 import {
@@ -1295,66 +1297,54 @@ export class TeamApiServer {
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.server) {
         const body = await readJson(request);
-        this.#checkRate(request, stringField(body, "username", false, 64));
+        const username = stringField(body, "username", false, 64);
+        this.#assertRateLimit(request, username);
         const result = await runCauseEffect(
           this.#options.store.acceptInvite(
             stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
-            stringField(body, "username", false, 64),
+            username,
             stringField(body, "password", false, 256),
           ),
         );
+        this.#clearRateLimit(request, username);
         return this.#json(response, 201, result);
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.account) {
         const body = await readJson(request);
-        const identity = this.#options.store.getIdentity();
-        const user = identity
-          ? await (this.#options.redeemCentralTicket
-              ? runCauseEffect(
-                  this.#options.redeemCentralTicket(
-                    stringField(body, "accountTicket", false, INPUT_LIMITS.identifier),
-                    identity.serverId,
-                  ),
-                )
-              : undefined)
-          : null;
+        const user = await this.#redeemCentralAccountTicket(
+          stringField(body, "accountTicket", false, INPUT_LIMITS.identifier),
+        );
         if (!user) return this.#json(response, 401, { error: sourceText("error.team.signInRequired") });
-        this.#checkRate(request, user.email);
+        this.#assertRateLimit(request, user.email);
         const result = await runCauseEffect(
           this.#options.store.acceptInviteWithAccount(
             stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
             user,
           ),
         );
+        this.#clearRateLimit(request, user.email);
         return this.#json(response, 201, result);
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.auth.login) {
         const body = await readJson(request);
-        this.#checkRate(request, stringField(body, "username", false, 64));
+        const username = stringField(body, "username", false, 64);
+        this.#assertRateLimit(request, username);
         const result = await runCauseEffect(
-          this.#options.store.login(
-            stringField(body, "username", false, 64),
-            stringField(body, "password", false, 256),
-          ),
+          this.#options.store.login(username, stringField(body, "password", false, 256)),
         );
+        this.#clearRateLimit(request, username);
         return this.#json(response, 200, result);
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.auth.account) {
         const body = await readJson(request);
-        const identity = this.#options.store.getIdentity();
-        const user = identity
-          ? await (this.#options.redeemCentralTicket
-              ? runCauseEffect(
-                  this.#options.redeemCentralTicket(
-                    stringField(body, "accountTicket", false, INPUT_LIMITS.identifier),
-                    identity.serverId,
-                  ),
-                )
-              : undefined)
-          : null;
+        const user = await this.#redeemCentralAccountTicket(
+          stringField(body, "accountTicket", false, INPUT_LIMITS.identifier),
+        );
         if (!user) return this.#json(response, 401, { error: sourceText("error.team.signInRequired") });
-        this.#checkRate(request, user.email);
-        return this.#json(response, 200, await runCauseEffect(this.#options.store.loginWithAccount(user)));
+        this.#assertRateLimit(request, user.email);
+        const result = await runCauseEffect(this.#options.store.loginWithAccount(user));
+        this.#clearRateLimit(request, user.email);
+        return this.#json(response, 200, result);
       }
 
       const token = bearerToken(request.headers.authorization);
@@ -1777,22 +1767,50 @@ export class TeamApiServer {
     return routeEvents(context, { events: this.#options.events });
   }
 
-  #checkRate(request: IncomingMessage, username: string): void {
-    const key = `${this.#rateLimitSource(request)}:${username.trim().toLowerCase()}`;
+  async #redeemCentralAccountTicket(accountTicket: string) {
+    const identity = this.#options.store.getIdentity();
+    if (!identity || !this.#options.redeemCentralTicket) return null;
+    return runCauseEffect(this.#options.redeemCentralTicket(accountTicket, identity.serverId));
+  }
+
+  #rateLimitKey(request: IncomingMessage, subject: string): string {
+    return `${this.#rateLimitSource(request)}:${subject.trim().toLowerCase()}`;
+  }
+
+  #assertRateLimit(request: IncomingMessage, subject: string): void {
+    const key = this.#rateLimitKey(request, subject);
     const now = this.#now();
-    this.#pruneRateLimits(now, this.#rateLimits.size >= this.#rateLimitCapacity);
+    this.#pruneRateLimits(now, false);
     const current = this.#rateLimits.get(key);
-    if (!current || current.resetAt <= now) {
-      if (!current && this.#rateLimits.size >= this.#rateLimitCapacity) {
+    if (current && current.resetAt > now) {
+      if (current.attempts >= RATE_LIMIT_ATTEMPTS) {
+        this.#rateLimits.delete(key);
+        this.#rateLimits.set(key, current);
         throw new HttpError(429, sourceText("error.team.tooManySignInAttempts"));
       }
-      this.#rateLimits.set(key, { attempts: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+      current.attempts += 1;
+      this.#rateLimits.delete(key);
+      this.#rateLimits.set(key, current);
       return;
     }
-    current.attempts += 1;
-    if (current.attempts > RATE_LIMIT_ATTEMPTS) {
-      throw new HttpError(429, sourceText("error.team.tooManySignInAttempts"));
+    if (current) this.#rateLimits.delete(key);
+    if (this.#rateLimits.size >= this.#rateLimitCapacity) {
+      this.#pruneRateLimits(now, true);
+      for (const [candidateKey, candidate] of this.#rateLimits) {
+        if (this.#rateLimits.size < this.#rateLimitCapacity) break;
+        if (candidate.attempts < RATE_LIMIT_ATTEMPTS) {
+          this.#rateLimits.delete(candidateKey);
+        }
+      }
+      if (this.#rateLimits.size >= this.#rateLimitCapacity) {
+        throw new HttpError(429, sourceText("error.team.tooManySignInAttempts"));
+      }
     }
+    this.#rateLimits.set(key, { attempts: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+  }
+
+  #clearRateLimit(request: IncomingMessage, subject: string): void {
+    this.#rateLimits.delete(this.#rateLimitKey(request, subject));
   }
 
   #rateLimitSource(request: IncomingMessage): string {
@@ -3378,6 +3396,7 @@ export class TeamApiServer {
           capability === PUSH_NOTIFICATIONS_CAPABILITY ||
           capability === ANDROID_PUSH_NOTIFICATIONS_CAPABILITY ||
           capability === PUSH_NOTIFICATION_THREADS_CAPABILITY ||
+          capability === PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY ||
           capability === COMPUTER_ACTIVITY_CAPABILITY
         )
           return this.#options.pushNotifications !== undefined;
@@ -3675,6 +3694,7 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
     return "channel-chats-v1";
   if (event.type === "agent-session-settings-changed") return AGENT_SESSION_SETTINGS_CAPABILITY;
   if (event.type === "message-pins-changed") return MESSAGE_PINS_CAPABILITY;
+  if (event.type === "model-switch-error") return MODEL_SWITCH_ERROR_CAPABILITY;
   if (event.type === "hidden-agents-changed") return AGENT_HIDDEN_CAPABILITY;
   if (event.type === "agent-colors-changed") return AGENT_COLORS_CAPABILITY;
   if (event.type === "chat-colors-changed") return CHAT_COLORS_CAPABILITY;

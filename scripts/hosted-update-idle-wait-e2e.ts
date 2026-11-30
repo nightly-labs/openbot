@@ -62,6 +62,7 @@ interface HostState {
   providerIdleWait: boolean;
   providerOperation: boolean;
   clientInUse: boolean;
+  initializationPending?: boolean;
 }
 
 function readinessInput(state: HostState): RestartReadinessInput {
@@ -74,7 +75,7 @@ function readinessInput(state: HostState): RestartReadinessInput {
     activeBrowserControls: state.browserControls,
     activeFileTransfers: false,
     updaterBusy: false,
-    initializationPending: false,
+    initializationPending: state.initializationPending === true,
   };
 }
 
@@ -174,6 +175,26 @@ assert.equal(provider.updater.installs, 0, "The release installed while a provid
 providerState.providerOperation = false;
 await until("the install after the provider operation", () => provider.updater.installs === 1);
 await Effect.runPromise(provider.requested.dispose());
+
+const stuckSetupState: HostState = {
+  agentTurn: false,
+  browserView: false,
+  remoteDesktop: false,
+  browserControls: 0,
+  providerIdleWait: false,
+  providerOperation: false,
+  clientInUse: false,
+  initializationPending: true,
+};
+const stuckSetupUnlimited = hostedServer({ ...stuckSetupState }, null);
+await until("the logged wait for agent setup", () => hasLine(stuckSetupUnlimited.log, "waits for: initialization."));
+await morePolls(stuckSetupUnlimited, (MAXIMUM_WAIT_MS / POLL_MS) * 2);
+assert.equal(stuckSetupUnlimited.updater.installs, 0, "A schedule without a maximum wait ignored agent setup.");
+await Effect.runPromise(stuckSetupUnlimited.requested.dispose());
+const stuckSetup = hostedServer(stuckSetupState, MAXIMUM_WAIT_MS);
+await until("the install that ignores agent setup that never finished", () => stuckSetup.updater.installs === 1);
+assert.ok(hasLine(stuckSetup.log, "It ignored: initialization."), "The ignored agent setup was not logged.");
+await Effect.runPromise(stuckSetup.requested.dispose());
 
 const unlimitedState: HostState = { ...providerState, providerOperation: false, browserView: true };
 const unlimited = hostedServer(unlimitedState, null);

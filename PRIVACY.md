@@ -392,6 +392,7 @@ The local host also records how the agents are used:
   responsiveness, with the number of minutes that had a delay of 1 second or more, and for the
   longest delay whether it came in the first minutes after the start or a wake from sleep, in the
   first hour or later, and whether an agent turn ran; agent database statement times and counts;
+  the times and counts of database commits on the main process;
   counts of processes that stopped unexpectedly, by reason and by process type (such as GPU,
   database, voice or network); the number of tasks over 200 ms in the app windows, and how long the
   windows waited before they handled a key press or a click (the windows count these and send no
@@ -951,9 +952,11 @@ in its mailbox and uses your address only to answer you.
 
 Cloudflare processes account and configuration API requests. It does not carry Team API, file,
 message, command, Remote Desktop media, or Remote Desktop input traffic. It forwards sealed iPhone
-Live Activity updates and phone notifications that it cannot read, and empty watch widget pushes; see
+Live Activity updates and phone notifications that it cannot read, and empty watch widget pushes and
+Wear OS watch pushes; see
 [iPhone Live Activity](#iphone-live-activity), [iPhone notifications](#iphone-notifications),
-[Android notifications](#android-notifications) and [Watch widget updates](#watch-widget-updates). For an
+[Android notifications](#android-notifications), [Watch widget updates](#watch-widget-updates) and
+[Wear OS watch updates](#wear-os-watch-updates). For an
 agent's Slack app, it exchanges the Slack sign-in and serves the install page; see
 [Slack connections](#slack-connections). It does the same for the Discord app; see
 [Discord connections](#discord-connections). For the OpenBot Telegram bot, it records which
@@ -2438,6 +2441,22 @@ and the environment, with its own server credential. The account service sends A
 "content changed" push, with no agent data, and stores and logs nothing from these requests. watchOS
 then reloads the widget, and the widget gets the new state from the server over the direct link.
 Apple can keep its own delivery logs under its own policy.
+
+### Wear OS watch updates
+
+A Wear OS watch gets the newest state of your agents in the same way. The watch gives each server,
+over the end-to-end encrypted direct link, its Firebase Cloud Messaging push token. To get the token,
+the Firebase library on the watch connects to Google. The server keeps the token in memory only, at
+most 5 Wear OS tokens for each member, and forgets it as it forgets an Apple Watch token, also when
+Google refuses the token.
+
+When the state that the watch shows changes, the server sends the OpenBot account service only the
+token and whether an agent starts to wait for you, with its own server credential. The account
+service sends Google a data message that has only the word "watch-refresh", with high priority when
+an agent starts to wait and normal priority for other changes. It has no agent data, and the account
+service stores and logs nothing from these requests. The watch then gets the new state from the
+server over the direct link. Google receives the push token and that message, and can keep its own
+delivery logs under its own policy.
 
 ## iPhone notifications
 

@@ -10,6 +10,7 @@ import {
   GEMINI_INVALID_CREDENTIALS,
   GEMINI_UNREADABLE_HISTORY,
   GOOGLE_RESET_FIELDS,
+  GOOGLE_TIMED_QUOTA,
 } from "./agent/provider-diagnostics";
 import { getRecord, getString, isRecord } from "./protocol";
 
@@ -80,6 +81,7 @@ const GEMINI_REQUEST_FAILURES = [
     "error.provider.antigravityModelAtCapacity",
     /\bMODEL_CAPACITY_EX(?:HAUSTED|CEEDED)\b|\b[Nn]o capacity available for model\b/u,
   ],
+  ["error.provider.antigravityQuotaLocked", GOOGLE_TIMED_QUOTA],
   ["error.provider.antigravityQuotaReached", /\bquota\b.{0,40}\breached\b/iu],
   ["error.provider.antigravityRateLimited", /\bRESOURCE_EXHAUSTED\b/u],
   [
@@ -103,6 +105,7 @@ const GEMINI_REQUEST_FAILURES = [
 type GeminiRequestFailureKey = (typeof GEMINI_REQUEST_FAILURES)[number][0];
 
 const GEMINI_FAILURE_CAUSES: Partial<Record<GeminiRequestFailureKey, CauseCode>> = {
+  "error.provider.antigravityQuotaLocked": "usage_limit",
   "error.provider.antigravityQuotaReached": "usage_limit",
   "error.provider.antigravityLicenseRefused": "billing",
   "error.provider.antigravityRateLimited": "rate_limit",
@@ -439,10 +442,12 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
     accountLink: antigravityAccountLink,
     accountVerification: GEMINI_VERIFICATION_REQUIRED,
     quota: (text) => {
-      const quota = GEMINI_QUOTA_CHUNK.exec(text);
-      return quota
-        ? sourceText("error.provider.antigravityQuotaReached", { detail: shownFailureDetail(quota[1]?.trim() ?? "") })
-        : null;
+      const detail = GEMINI_QUOTA_CHUNK.exec(text)?.[1]?.trim();
+      if (detail === undefined) return null;
+      const key = GOOGLE_TIMED_QUOTA.test(detail)
+        ? "error.provider.antigravityQuotaLocked"
+        : "error.provider.antigravityQuotaReached";
+      return sourceText(key, { detail: shownFailureDetail(detail) });
     },
     mcpLoadFailure: geminiMcpLoadFailure,
     refusedMcpTools: antigravityRefusedMcpTools,

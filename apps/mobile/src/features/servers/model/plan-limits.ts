@@ -179,6 +179,14 @@ export function planLimitWindowKey(window: PlanLimitWindow, index: number): stri
 }
 
 export function planLimitListedWindowLabel(window: PlanLimitListedWindow, t: Translate): string {
+  switch (window.pool) {
+    case "total":
+      return t("mobile.server.planLimits.window.total");
+    case "cursorModels":
+      return t("mobile.server.planLimits.window.cursorModels");
+    case "otherModels":
+      return t("mobile.server.planLimits.window.otherModels");
+  }
   const label = planLimitWindowLabel(window.durationMins, t);
   if (window.group === null) return label;
   if (window.group.windowCount === 1) return window.group.name;

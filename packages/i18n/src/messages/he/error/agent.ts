@@ -202,4 +202,6 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows החזירה תמונה ריקה. יש לבקש מהמשתמש לבטל את נעילת המחשב ולסגור תוכן מוגן. גם מדיניות של הארגון יכולה לחסום צילום מסך.",
   "error.agent.screenCaptureFailed": "צילום המסך נכשל. יש לנסות שוב.",
+  "error.agent.terminalNoAgent": "התיקייה של הסוכן הזה לא נמצאת במחשב הזה.",
+  "error.agent.terminalFailed": "לא ניתן היה להפעיל את המסוף.",
 } as const satisfies PartialTranslation<typeof source>;

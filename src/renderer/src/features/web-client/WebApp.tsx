@@ -50,6 +50,7 @@ import { phoneAppScreenWanted, WebPhoneAppScreen } from "./WebPhoneAppScreen";
 import { WebSlowLoadNotice } from "./WebSlowLoadNotice";
 import type { WebWorkspace } from "./WebWorkspace";
 import { createWebAccountCalls } from "./web-account";
+import { startWebAccountLive } from "./web-account-live";
 import { deleteSavedAgentPictures } from "./web-agent-pictures";
 import { createWebAppearancePreference } from "./web-appearance-preference";
 import { takeWebAppStart, WEB_APP_BILLING_PARAM, type WebAppStart } from "./web-billing";
@@ -692,6 +693,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                       accountSessionEnded={() => sessionEnded}
                       onLogout={logout}
                       createRuntime={props.createRuntime}
+                      accountLive={startWebAccountLive}
                       agentTemplateId={agentTemplateId()}
                       onAgentTemplateClose={() => setAgentTemplateId(null)}
                       inviteUrl={inviteUrl()}

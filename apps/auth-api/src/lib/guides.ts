@@ -80,6 +80,7 @@ export const GUIDES_COLLECTION: ContentCollection<"guides"> = {
       description:
         "Install OpenBot on a VPS with Ubuntu or Docker. Connect the server to your account, set up an AI provider, and manage updates, logs and backups.",
       publishedAt: "2026-10-30",
+      updatedAt: "2026-11-29",
       author: NEWS_AUTHOR,
     },
     {
@@ -88,6 +89,7 @@ export const GUIDES_COLLECTION: ContentCollection<"guides"> = {
       description:
         "Import your Hermes Agent profiles into OpenBot. Choose what to bring over, review instructions, memories and skills, and check your agents after import.",
       publishedAt: "2026-10-27",
+      updatedAt: "2026-11-29",
       author: NEWS_AUTHOR,
     },
     {

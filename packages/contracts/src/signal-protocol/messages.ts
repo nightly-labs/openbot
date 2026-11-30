@@ -34,7 +34,9 @@ export const INGRESS_ROUTES_STATUSES = ["accepted", "refused"] as const;
 
 export type IngressRoutesStatus = (typeof INGRESS_ROUTES_STATUSES)[number];
 
-export const SLACK_DELIVERY_BODY_BYTES_LIMIT = 64 * 1024;
+export const SLACK_DELIVERY_BODY_BYTES_LIMIT = 512 * 1024;
+
+export const SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT = 64 * 1024;
 
 export const SLACK_DELIVERY_RESPONSE_BYTES_LIMIT = 4 * 1024;
 
@@ -108,6 +110,8 @@ export type SignalClientMessage =
       watchRelay?: boolean;
       goAway?: boolean;
       resumeFrom?: string;
+      ingressResume?: boolean;
+      largeSlackBodies?: boolean;
     }
   | {
       type: "telegram-call";
@@ -209,6 +213,7 @@ export type SignalServerMessage =
   | { type: "webhook-ready"; version: SignalProtocolVersion }
   | { type: "github-ready"; version: SignalProtocolVersion }
   | { type: "ingress-routes-result"; version: SignalProtocolVersion; requestId: string; status: IngressRoutesStatus }
+  | { type: "ingress-resume"; version: SignalProtocolVersion; token: string; expiresAt: number }
   | {
       type: "github-delivery";
       version: SignalProtocolVersion;

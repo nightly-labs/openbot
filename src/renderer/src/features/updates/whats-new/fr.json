@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.81.3",
+    "date": "2026-11-30",
+    "notices": [
+      "Mettez aussi à jour vers cette version chaque serveur que vous avez rejoint. Le bouton « Continuer le travail », les travaux plus longs des agents et de nombreuses corrections ci-dessous ne fonctionnent sur un serveur que si celui-ci a cette version."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Un bouton « Continuer le travail » s’affiche sur la ligne qui indique qu’un agent s’est arrêté avant la fin d’une demande. Il demande à l’agent de poursuivre à partir de l’endroit où il s’est arrêté."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Les agents poursuivent les longues demandes tant que chaque tour progresse. Un agent s’arrête quand 3 tours de suite ne progressent pas, ou après 30 reprises automatiques.",
+          "Les agents choisissent eux-mêmes les petits détails, comme un nom ou un format de fichier, et vous indiquent leur choix. Ils ne vous demandent que lorsque votre réponse change le résultat.",
+          "La liste des serveurs, votre profil et vos crédits se mettent à jour sur vos autres appareils en environ 1 seconde."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agent Claude Code se rétablit quand Claude Code ne retrouve pas la session enregistrée d’une discussion. Avant, chaque message échouait avec « No conversation found with session ID ».",
+          "Sur un serveur que vous avez rejoint, une discussion avec un agent ne cesse plus de se mettre à jour après certains messages.",
+          "Sous Windows, OpenBot se fige moins quand des programmes d’agents démarrent, s’arrêtent ou sont vérifiés, et pendant les premières minutes après une mise à jour.",
+          "Quand Google bloque les modèles Gemini de votre forfait jusqu’à une heure de réinitialisation, un agent Antigravity attend cette heure ou passe à son modèle de secours.",
+          "Un serveur hébergé redémarre automatiquement une fois quand ses agents ne démarrent pas 15 minutes après son lancement.",
+          "La recherche dans les discussions est plus rapide, et les réponses des discussions s’affichent plus vite."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.2",
     "date": "2026-11-29",
     "notices": [

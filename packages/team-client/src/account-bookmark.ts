@@ -29,3 +29,10 @@ export function rememberAccountBookmark(
   const next = newerAccountBookmark(bookmarks.get(origin) ?? null, response.headers.get(ACCOUNT_BOOKMARK_HEADER));
   if (next !== null) bookmarks.set(origin, next);
 }
+
+export function adoptAccountBookmark(url: string | URL, bookmark: string | null): void {
+  const origin = accountOrigin(url);
+  if (origin === null) return;
+  const next = newerAccountBookmark(bookmarks.get(origin) ?? null, bookmark);
+  if (next !== null) bookmarks.set(origin, next);
+}

@@ -225,6 +225,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "마이크 음소거 해제",
   "mobile.chat.liveVoice.interrupt": "끼어들기",
   "mobile.chat.liveVoice.end": "음성 대화 종료",
+  "mobile.chat.liveVoice.ended": "음성 대화가 종료됨",
+  "mobile.chat.liveVoice.open": "음성 대화 열기",
   "mobile.chat.liveVoice.notSent": "메시지를 보내지 못했어요. 다시 말씀해 주세요.",
   "mobile.chat.liveVoice.offline": "서버에 연결되지 않았어요. 다시 연결되면 대화를 이어갈게요.",
   "mobile.chat.liveVoice.speakFailed": "답변을 소리 내어 읽지 못했어요.",
@@ -243,6 +245,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice가 중지되었습니다",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "설정에서 OpenBot이 마이크를 사용하도록 허용하세요. 그런 다음 음소거를 해제하여 다시 시도하세요.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "이 서버에는 GPT 라이브 음성이 없습니다",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "이 서버를 실행하는 컴퓨터에 ChatGPT가 다운로드되어 있지 않아 GPT 라이브 음성을 시작할 수 없습니다. 이 채팅은 이 휴대폰의 음성을 사용합니다.",
   "mobile.chat.composer.addAttachment": "첨부 파일 추가",
   "mobile.chat.composer.ask": "{name}에게 물어보기",
   "mobile.chat.composer.stopFailed": "에이전트를 중지할 수 없어요. 이미 끝났을 수 있어요.",
@@ -400,7 +405,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "이 사이트는 서버에서의 로그인을 받지 않아요. 내 컴퓨터의 OpenBot 데스크톱 앱에서 이 채팅을 열고 그곳에서 로그인해 주세요.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot이 비밀번호 또는 코드를 끝까지 입력하지 못했어요. 페이지에서 빠진 부분을 입력해 주세요. 그런 다음 ‘완료’를 누르기 전에 페이지를 새로 고쳐 주세요.",
+    "OpenBot이 비밀번호 또는 코드를 끝까지 입력하지 못했어요. 입력란이 다시 비어 있을 수 있어요. 모든 값을 다시 입력하고 페이지의 확인 단계를 마친 뒤 로그인해 주세요. 그런 다음 ‘완료’를 누르기 전에 페이지를 새로 고쳐 주세요.",
   "mobile.chat.browserSecret.takeoverFailed": "요청을 완료할 수 없어요.",
   "mobile.chat.browserSecret.done": "완료",
   "mobile.chat.browserSecret.submitOnce": "{origin}에 한 번만 제출해요. 이 값은 채팅에 추가되지 않아요.",
@@ -519,6 +524,8 @@ export const messages = {
   "mobile.chat.history.syncing": "새 메시지 확인 중",
   "mobile.chat.history.loadFailed": "채팅 기록을 불러올 수 없어요",
   "mobile.chat.scrollToLatest": "최신 메시지로 스크롤",
+  "mobile.chat.keepWorking": "계속 작업",
+  "mobile.chat.keepWorkingMessage": "멈춘 곳부터 요청 작업을 계속해 주세요.",
   "mobile.chat.agentUnavailable.title": "에이전트를 사용할 수 없어요",
   "mobile.chat.agentUnavailable.body": "이 에이전트는 선택한 서버에서 더 이상 사용할 수 없어요.",
   "mobile.chat.agentUnavailable.goBack": "뒤로 가기",

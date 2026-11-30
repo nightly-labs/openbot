@@ -16,6 +16,7 @@ import {
   GITHUB_SIGNATURE_HEADER,
   GITHUB_SIGNATURE_PATTERN,
 } from "@openbot/contracts/signal-protocol/github-route";
+import type { IngressRoute } from "@openbot/contracts/signal-protocol/ingress-queue";
 import {
   WEBHOOK_DELIVERY_BODY_BYTES_LIMIT,
   type WebhookDeliveryStatus,
@@ -59,6 +60,7 @@ import { z } from "zod";
 import type { RemoteApiConfig } from "./config";
 import { type DiscordApi, type DiscordUpload, decodeDiscordApiRequest } from "./discord-api";
 import type { SignalEntry } from "./entry";
+import { type ForwardCheck, forwardRefusedResponse, type IngressForward } from "./ingress-forward";
 import { SLACK_DELIVERY_BODY_BYTES_LIMIT, type SlackDeliveryKind } from "./protocol";
 import {
   AUTHENTICATION_FAILURE_REASONS,
@@ -84,6 +86,7 @@ const DISCORD_JSON_BODY_BYTES_LIMIT = 512 * 1024;
 const DISCORD_UPLOAD_BODY_BYTES_LIMIT = DISCORD_UPLOAD_BYTES_LIMIT + 64 * 1024;
 const AUTH_EVENT_BODY_BYTES_LIMIT = 64 * 1024;
 const WATCH_TICKET_PATTERN = /^Bearer ([A-Za-z0-9._-]{1,8192})$/u;
+const DIRECT_REQUEST: ForwardCheck = { kind: "direct" };
 
 const githubRequestSchema = z.object({
   installation: z.object({ id: z.int().positive() }),
@@ -189,6 +192,7 @@ export interface AppHandoff {
 
 export interface RemoteApiAppOptions {
   handoff?: AppHandoff | null;
+  ingressForward?: IngressForward | null;
   authEventApplied?: () => void;
 }
 
@@ -236,6 +240,30 @@ export function createRemoteApiApp(
       request.headers.get("x-forwarded-for"),
       config.trustProxy,
     );
+  const ingressForward = options.ingressForward ?? null;
+  const checkForward = (request: Request, body: Uint8Array): ForwardCheck =>
+    ingressForward?.check(request, body) ?? DIRECT_REQUEST;
+  const isThisHome = (id: string | null) => (id === null ? entry.isEntry : id === config.signalId);
+  const forwardToHome = async (
+    route: IngressRoute,
+    request: Request,
+    body: Uint8Array<ArrayBuffer>,
+    address: string,
+    forward: ForwardCheck,
+  ): Promise<Response | null> => {
+    if (!ingressForward || forward.kind !== "direct") return null;
+    const home = await runtime.runPromise(signal.locateIngressHome(route, address), { signal: request.signal });
+    if (!home || isThisHome(home.id)) return null;
+    const origin = ingressForward.origin(home);
+    if (!origin) return null;
+    return runtime.runPromise(ingressForward.forward(origin, home, request, body, address), {
+      signal: request.signal,
+    });
+  };
+  const keepLocally = (forward: ForwardCheck): "keep" | "refuse" | "unavailable" => {
+    if (forward.kind === "forwarded") return isThisHome(forward.home) ? "keep" : "refuse";
+    return entry.isEntry ? "keep" : "unavailable";
+  };
   const app = new Elysia()
     .get("/health/live", () => ({ service: "openbot-remote-api", status: "live", commit: config.sourceCommit }))
     .get("/health/ready", () => ({ service: "openbot-remote-api", status: "ready" }))
@@ -276,7 +304,7 @@ export function createRemoteApiApp(
     .post(
       SLACK_EVENTS_PATH,
       async ({ request, server }) => {
-        if (config.slackSigningSecrets.length === 0 || !entry.isEntry) return slackResponse({ status: 503 });
+        if (config.slackSigningSecrets.length === 0) return slackResponse({ status: 503 });
         const declaredLength = Number(request.headers.get("content-length") ?? "0");
         if (!Number.isFinite(declaredLength) || declaredLength > SLACK_DELIVERY_BODY_BYTES_LIMIT) {
           return slackResponse({ status: 413 });
@@ -285,13 +313,16 @@ export function createRemoteApiApp(
         if (!kind) return slackResponse({ status: 415 });
         const body = await readBounded(request, SLACK_DELIVERY_BODY_BYTES_LIMIT);
         if (!body) return slackResponse({ status: 413 });
+        const forward = checkForward(request, body);
+        if (forward.kind === "refused") return forwardRefusedResponse();
+        const remoteAddress = server?.requestIP(request)?.address;
+        const address = forward.kind === "forwarded" ? forward.address : clientAddress(request, remoteAddress);
         const timestamp = request.headers.get("x-slack-request-timestamp") ?? "";
         const signature = request.headers.get("x-slack-signature") ?? "";
         const signer = config.slackSigningSecrets.find(({ secret }) =>
           verifySlackSignature(body, timestamp, signature, secret),
         );
         if (!signer) {
-          const address = clientAddress(request, server?.requestIP(request)?.address);
           return slackResponse({ status: signal.acceptSlackRequest(`address:${address}`) ? 401 : 429 });
         }
         const slack = slackRequest(kind, body);
@@ -301,8 +332,14 @@ export function createRemoteApiApp(
         }
         if (slack.appId !== signer.appId) return slackResponse({ status: 401 });
         if (!signal.holdsSlackRoute(slack.appId, slack.teamId)) {
-          const moved = await handOff(request, body, server?.requestIP(request)?.address);
+          const moved = await handOff(request, body, remoteAddress);
           if (moved) return moved;
+          const route: IngressRoute = { platform: "slack", appId: slack.appId, teamId: slack.teamId };
+          const forwarded = await forwardToHome(route, request, body, address, forward);
+          if (forwarded) return forwarded;
+          const kept = keepLocally(forward);
+          if (kept === "refuse") return forwardRefusedResponse();
+          if (kept === "unavailable") return slackResponse({ status: 503 });
         }
         if (!signal.acceptSlackRequest(`team:${slack.teamId}`)) return slackResponse({ status: 429 });
         const retryNum = Number(request.headers.get("x-slack-retry-num") ?? "");
@@ -330,7 +367,6 @@ export function createRemoteApiApp(
           signal.recordWebhookAnswer(status);
           return webhookResponse(status);
         };
-        if (!entry.isEntry) return answer(503);
         const routeId = params.routeId;
         if (!WEBHOOK_ROUTE_ID_PATTERN.test(routeId)) return answer(404);
         const declaredLength = Number(request.headers.get("content-length") ?? "0");
@@ -341,15 +377,29 @@ export function createRemoteApiApp(
         if (mediaType !== "application/json") return answer(415);
         const signed = webhookSignedHeaders(request.headers);
         if (!signed) return answer(401);
-        const address = clientAddress(request, server?.requestIP(request)?.address);
+        const remoteAddress = server?.requestIP(request)?.address;
+        let address = clientAddress(request, remoteAddress);
         let body: Uint8Array<ArrayBuffer> | null = null;
+        let forward = DIRECT_REQUEST;
+        if (ingressForward?.marked(request)) {
+          body = await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
+          if (!body) return answer(413);
+          forward = checkForward(request, body);
+          if (forward.kind === "refused") return forwardRefusedResponse();
+          if (forward.kind === "forwarded") address = forward.address;
+        }
         if (!signal.holdsWebhookRoute(routeId)) {
-          if (handoff?.linked()) {
-            body = await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
+          if (handoff?.linked() || ingressForward) {
+            body ??= await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
             if (!body) return answer(413);
-            const moved = await handOff(request, body, server?.requestIP(request)?.address);
+            const moved = await handOff(request, body, remoteAddress);
             if (moved) return moved;
+            const forwarded = await forwardToHome({ platform: "webhook", routeId }, request, body, address, forward);
+            if (forwarded) return forwarded;
           }
+          const kept = keepLocally(forward);
+          if (kept === "refuse") return forwardRefusedResponse();
+          if (kept === "unavailable") return answer(503);
           signal.wakeWebhookRoute(routeId, address);
           return answer(503);
         }
@@ -464,7 +514,6 @@ export function createRemoteApiApp(
     .post(
       `${TELEGRAM_UPDATES_PATH}/:botId`,
       async ({ params, request, server }) => {
-        if (!entry.isEntry) return emptyResponse(503);
         const telegram = signal.telegram;
         const botId = params.botId;
         if (!telegram?.bot.hasBot(botId)) return emptyResponse(404);
@@ -474,16 +523,40 @@ export function createRemoteApiApp(
           return emptyResponse(signal.acceptTelegramRequest(`address:${address}`) ? 401 : 429);
         }
         const body = await readBody(request, TELEGRAM_UPDATE_BYTES_LIMIT);
+        const forward = body ? checkForward(request, body) : DIRECT_REQUEST;
+        if (forward.kind === "refused") return forwardRefusedResponse();
         const update = body ? telegramUpdate(body) : null;
         if (!body || !update || !signal.acceptTelegramRequest(`chat:${botId}:${update.chatId}`))
           return emptyResponse(200);
-        if (!signal.holdsTelegramChat(botId, update.chatId)) {
-          const moved = await handOff(request, body, server?.requestIP(request)?.address);
+        const remoteAddress = server?.requestIP(request)?.address;
+        const route: IngressRoute = { platform: "telegram", botId, chatId: update.chatId };
+        const senderAddress = () =>
+          forward.kind === "forwarded" ? forward.address : clientAddress(request, remoteAddress);
+        const holdsChat = () => signal.holdsTelegramChat(botId, update.chatId);
+        const linkChat = async () =>
+          update.linkCode
+            ? await runtime.runPromise(signal.linkTelegramChat(botId, update.chatId, update.linkCode))
+            : false;
+        let linked: boolean | null = null;
+        if (!holdsChat()) {
+          const moved = await handOff(request, body, remoteAddress);
           if (moved) return moved;
+          if (forward.kind === "direct") linked = await linkChat();
+          if (!holdsChat()) {
+            const forwarded = await forwardToHome(route, request, body, senderAddress(), forward);
+            if (forwarded) return forwarded;
+            const kept = keepLocally(forward);
+            if (kept === "refuse") return forwardRefusedResponse();
+            if (kept === "unavailable") return emptyResponse(503);
+          }
         }
-        const linked = update.linkCode
-          ? await runtime.runPromise(signal.linkTelegramChat(botId, update.chatId, update.linkCode))
-          : false;
+        if (linked === null) {
+          linked = await linkChat();
+          if (linked && !holdsChat()) {
+            const forwarded = await forwardToHome(route, request, body, senderAddress(), forward);
+            if (forwarded) return forwarded;
+          }
+        }
         signal.deliverTelegram(
           botId,
           update.chatId,
@@ -910,7 +983,12 @@ export function decodeAuthEvent(body: string): RemoteAuthEvent | null {
   }
 }
 
-export function prometheusMetrics(signal: SignalService, turnRelays: TurnRelays, entry: SignalEntry): string {
+export function prometheusMetrics(
+  signal: SignalService,
+  turnRelays: TurnRelays,
+  entry: SignalEntry,
+  ingressForward: IngressForward | null = null,
+): string {
   const metrics = signal.metrics();
   const relays = turnRelays.states().filter((relay) => relay.available !== null);
   const entryLabel = entry.signalId ? `{signal="${entry.signalId}"}` : "";
@@ -983,6 +1061,16 @@ export function prometheusMetrics(signal: SignalService, turnRelays: TurnRelays,
     `openbot_remote_discord_api_calls_total ${metrics.discordApiCalls}`,
     "# TYPE openbot_remote_discord_api_failures_total counter",
     `openbot_remote_discord_api_failures_total ${metrics.discordApiFailures}`,
+    ...(ingressForward
+      ? [
+          "# TYPE openbot_remote_ingress_forwards_total counter",
+          `openbot_remote_ingress_forwards_total{result="forwarded"} ${ingressForward.metrics.forwarded}`,
+          `openbot_remote_ingress_forwards_total{result="failed"} ${ingressForward.metrics.failed}`,
+          "# TYPE openbot_remote_ingress_forwards_received_total counter",
+          `openbot_remote_ingress_forwards_received_total{result="accepted"} ${ingressForward.metrics.received}`,
+          `openbot_remote_ingress_forwards_received_total{result="refused"} ${ingressForward.metrics.refused}`,
+        ]
+      : []),
     "",
   ].join("\n");
 }
