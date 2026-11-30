@@ -737,6 +737,24 @@ async function aSignalLearnsWhichHostsHaveAnotherHome() {
   check("with no home list, no Signal learns a host", withoutHomes.length === 0, { withoutHomes });
 }
 
+async function aSignalLearnsTheIngressHome() {
+  const database = await migratedDatabase();
+  const withHomes = await Effect.runPromise(plane(database, HOMES).ingressHome());
+  check(
+    "the ingress home is the entry Signal as an https origin with no home ID",
+    JSON.stringify(withHomes) === JSON.stringify({ id: null, url: "https://signal.test" }),
+    { withHomes },
+  );
+  const local = await Effect.runPromise(plane(database, "", "ws://127.0.0.1:8081/v1/signal").ingressHome());
+  check(
+    "a local ws entry gives an http ingress home",
+    JSON.stringify(local) === JSON.stringify({ id: null, url: "http://127.0.0.1:8081" }),
+    { local },
+  );
+  const none = await Effect.runPromise(plane(database, "", "").ingressHome());
+  check("with no entry Signal there is no ingress home", none === null, { none });
+}
+
 const scenarios = [
   aHostGetsKeepsAndMovesItsHome,
   noHomesKeepsTheEntrySignal,
@@ -749,6 +767,7 @@ const scenarios = [
   hostsInAListedCountryGetItsHomes,
   invalidCountriesFailClosed,
   aSignalLearnsWhichHostsHaveAnotherHome,
+  aSignalLearnsTheIngressHome,
 ];
 for (const scenario of scenarios) {
   try {
