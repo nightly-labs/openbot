@@ -22,6 +22,8 @@ import {
 import {
   SLACK_DELIVERY_BODY_BYTES_LIMIT,
   SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
+  WEBHOOK_DELIVERY_BODY_BYTES_LIMIT,
+  WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
 } from "@openbot/contracts/signal-protocol/messages";
 import { SLACK_EVENTS_PATH, SLACK_ROUTE_AUDIENCE } from "@openbot/contracts/signal-protocol/slack-route";
 import { TELEGRAM_ROUTE_AUDIENCE, TELEGRAM_UPDATES_PATH } from "@openbot/contracts/signal-protocol/telegram-route";
@@ -1100,6 +1102,83 @@ try {
       peer.socket.close();
     }
     return `older host 401, malformed 401, ${statuses.join(", ")} with the format`;
+  });
+
+  await check("A webhook above 64 KiB reaches only a host that takes large webhook bodies", async () => {
+    const webhookIngress = async (hostId: string, routeId: string, largeWebhookBodies: boolean) => {
+      const peer = await connect(signalUrl);
+      peer.socket.addEventListener("message", (event) => {
+        const frame = JSON.parse(String(event.data));
+        if (frame.type === "webhook-delivery")
+          peer.socket.send(
+            JSON.stringify({ type: "webhook-delivery-result", version: 1, requestId: frame.requestId, status: 202 }),
+          );
+      });
+      peer.socket.send(
+        JSON.stringify({
+          type: "hello",
+          version: 1,
+          peer: "ingress",
+          token: await remoteTicket({ hostId, membershipId: `${hostId}:host` }),
+          webhookRoute: await sign({ hid: hostId, routes: [{ id: routeId, linkedAt: 1_000 }] }, WEBHOOK_ROUTE_AUDIENCE),
+          ...(largeWebhookBodies ? { largeWebhookBodies: true } : {}),
+        }),
+      );
+      await peer.next((frame) => frame.includes('"type":"ready"'), "ready after a webhook hello");
+      return peer;
+    };
+    const webhookBody = (bytes: number) => {
+      const empty = JSON.stringify({ event: "e2e-large", text: "" });
+      return empty.replace('"text":""', `"text":"${"x".repeat(bytes - empty.length)}"`);
+    };
+    const post = async (routeId: string, bytes: number) =>
+      (
+        await fetch(`${base}${WEBHOOK_EVENTS_PATH}/${routeId}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            [WEBHOOK_TIMESTAMP_HEADER]: nowSeconds(),
+            [WEBHOOK_DELIVERY_ID_HEADER]: `large-${routeId}-${bytes}`,
+            [WEBHOOK_SIGNATURE_HEADER]: `sha256=${"a".repeat(64)}`,
+          },
+          body: webhookBody(bytes),
+        })
+      ).status;
+    const deliveredBytes = (peer: Peer) =>
+      peer.frames.flatMap((frame) => {
+        const parsed = JSON.parse(frame);
+        return parsed.type === "webhook-delivery" ? [Buffer.from(parsed.bodyBase64, "base64").byteLength] : [];
+      });
+    const large = 200 * 1024;
+    const largest = WEBHOOK_DELIVERY_BODY_BYTES_LIMIT;
+    const current = await webhookIngress("host-webhook-large", "route-large-e2e", true);
+    const currentLarge = await post("route-large-e2e", large);
+    const currentLargest = await post("route-large-e2e", largest);
+    const currentOver = await post("route-large-e2e", largest + 1);
+    expect(currentLarge === 202, `${large} bytes to a current host: ${currentLarge}`);
+    expect(currentLargest === 202, `${largest} bytes to a current host: ${currentLargest}`);
+    expect(currentOver === 413, `${largest + 1} bytes to a current host: ${currentOver}`);
+    const currentBytes = deliveredBytes(current);
+    expect(
+      currentBytes.length === 2 && currentBytes[0] === large && currentBytes[1] === largest,
+      `bodies the current host got: ${currentBytes.join(", ")}`,
+    );
+    const released = await webhookIngress("host-webhook-released", "route-released-e2e", false);
+    const releasedLarge = await post("route-released-e2e", WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT + 1);
+    const releasedSmall = await post("route-released-e2e", WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT);
+    expect(releasedLarge === 413, `a large body to a released host: ${releasedLarge}`);
+    expect(releasedSmall === 202, `a 64 KiB body to a released host after the refusal: ${releasedSmall}`);
+    const releasedBytes = deliveredBytes(released);
+    expect(
+      releasedBytes.length === 1 && releasedBytes[0] === WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
+      `bodies the released host got: ${releasedBytes.join(", ")}`,
+    );
+    expect(released.socket.readyState === WebSocket.OPEN, "The released host socket closed.");
+    const unheld = await post("route-large-nobody-holds", large);
+    expect(unheld === 503, `a large body for a route that no host holds: ${unheld}`);
+    current.socket.close();
+    released.socket.close();
+    return `current host: ${large} B 202, ${largest} B 202, ${largest + 1} B 413; released host: large 413, 64 KiB 202, socket open; unheld route 503`;
   });
 
   await check("A GitHub route ticket of another host is refused", async () => {
