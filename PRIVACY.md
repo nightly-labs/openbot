@@ -136,9 +136,12 @@ servers. It does not count an account whose analytics answer is off, an account 
 analytics off, or a member who has not turned analytics on.
 Once a day, a server (a hosted server, a computer in server mode, or a server that you run) sends the
 account service two counts for each closed day: the number of AI tasks that started on it, and the
-number of different members who used it. It sends them with the session of the signed-in owner.
+number of different members who used it. It also counts, for each kind of app (phone, web, desktop,
+watch, Chrome extension, or other), the members who used it from that app and the messages they sent
+from it. Each app tells the server only its kind, with no device or install ID. The server sends the
+counts with the session of the signed-in owner.
 A plain desktop app does not send them. The account service checks that the account owns the server
-and sends OpenPanel one event under the owner's account ID, with the day, the two counts and whether
+and sends OpenPanel one event under the owner's account ID, with the day, the counts and whether
 the server is hosted or run by the owner. It does not store the counts and sends no server ID, member
 ID or member account. It does not send the event when the owner's analytics answer is off. The server
 keeps the counts of the last 14 days on its disk until they are sent.

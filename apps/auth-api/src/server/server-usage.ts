@@ -1,10 +1,13 @@
-import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Schema } from "effect";
 import { accountActivityDay } from "./account-activity";
 import {
   type AccountAnalytics,
   MAX_SERVER_USAGE_AI_TASKS,
   MAX_SERVER_USAGE_MEMBERS,
+  MAX_SERVER_USAGE_MESSAGES,
+  SERVER_USAGE_CLIENTS,
+  type ServerUsageClients,
   type ServerUsageKind,
 } from "./account-analytics";
 
@@ -20,6 +23,7 @@ export interface ServerUsageReport {
   day: string;
   aiTasks: number;
   activeMembers: number;
+  clients: ServerUsageClients;
 }
 
 function isCount(value: unknown, max: number): value is number {
@@ -31,12 +35,32 @@ function isReportableDay(day: string, now: number): boolean {
   return day <= accountActivityDay(now) && day >= accountActivityDay(now - MAX_SERVER_USAGE_AGE_DAYS * DAY_MS);
 }
 
+function readClients(value: unknown): ServerUsageClients | null {
+  if (value === undefined) return {};
+  if (!isDynamicRecord(value)) return null;
+  const clients: ServerUsageClients = {};
+  for (const kind of SERVER_USAGE_CLIENTS) {
+    const counts = value[kind];
+    if (counts === undefined) continue;
+    if (
+      !isDynamicRecord(counts) ||
+      !isCount(counts.activeMembers, MAX_SERVER_USAGE_MEMBERS) ||
+      !isCount(counts.messages, MAX_SERVER_USAGE_MESSAGES)
+    )
+      return null;
+    clients[kind] = { activeMembers: counts.activeMembers, messages: counts.messages };
+  }
+  return clients;
+}
+
 export function readServerUsageReport(body: DynamicRecord, now: number): ServerUsageReport | null {
   const { serverId, day, aiTasks, activeMembers } = body;
   if (!isString(serverId) || !SERVER_ID_PATTERN.test(serverId)) return null;
   if (!isString(day) || !isReportableDay(day, now)) return null;
   if (!isCount(aiTasks, MAX_SERVER_USAGE_AI_TASKS) || !isCount(activeMembers, MAX_SERVER_USAGE_MEMBERS)) return null;
-  return { serverId, day, aiTasks, activeMembers };
+  const clients = readClients(body.clients);
+  if (!clients) return null;
+  return { serverId, day, aiTasks, activeMembers, clients };
 }
 
 export const recordServerUsage = Effect.fn("ServerUsage.record")(function* (
@@ -66,6 +90,7 @@ export const recordServerUsage = Effect.fn("ServerUsage.record")(function* (
     kind,
     aiTasks: report.aiTasks,
     activeMembers: report.activeMembers,
+    clients: report.clients,
   });
   return { recorded: true };
 });

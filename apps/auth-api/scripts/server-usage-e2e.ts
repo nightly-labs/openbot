@@ -55,6 +55,18 @@ interface SentBody {
       time_zone?: string;
       ai_tasks?: number;
       active_members?: number;
+      phone_members?: number;
+      phone_messages?: number;
+      web_members?: number;
+      web_messages?: number;
+      desktop_members?: number;
+      desktop_messages?: number;
+      watch_members?: number;
+      watch_messages?: number;
+      extension_members?: number;
+      extension_messages?: number;
+      other_members?: number;
+      other_messages?: number;
       event_schema_version?: number;
       __timestamp?: string;
     };
@@ -81,6 +93,7 @@ async function main() {
     day: "2026-11-24",
     aiTasks: 7,
     activeMembers: 2,
+    clients: { phone: { activeMembers: 2, messages: 5 }, web: { activeMembers: 1, messages: 1 } },
   });
   const record = async (caller: string, serverId: string) => {
     const result = await Effect.runPromise(recordServerUsage(database, analytics, caller, report(serverId)));
@@ -118,6 +131,29 @@ async function main() {
     sent,
   );
 
+  const appCounts = sent.map((body) => {
+    const properties = body.payload.properties;
+    return [
+      properties.phone_members,
+      properties.phone_messages,
+      properties.web_members,
+      properties.web_messages,
+      properties.desktop_members,
+      properties.desktop_messages,
+      properties.watch_members,
+      properties.watch_messages,
+      properties.extension_members,
+      properties.extension_messages,
+      properties.other_members,
+      properties.other_messages,
+    ];
+  });
+  check(
+    "the event has the members and messages of each app, and zero for an app with no use",
+    appCounts.every((counts) => JSON.stringify(counts) === JSON.stringify([2, 5, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0])),
+    appCounts,
+  );
+
   sent.length = 0;
   const notOwner = await record("member", "self-host");
   const unknownServer = await record("owner", "missing-host");
@@ -129,6 +165,7 @@ async function main() {
   );
 
   const valid = { serverId: "self-host", day: "2026-11-24", aiTasks: 3, activeMembers: 1 };
+  const phone = { activeMembers: 1, messages: 4 };
   check(
     "the report is validated",
     readServerUsageReport(valid, NOON_25TH) !== null &&
@@ -141,6 +178,15 @@ async function main() {
       readServerUsageReport({ ...valid, aiTasks: -1 }, NOON_25TH) === null &&
       readServerUsageReport({ ...valid, aiTasks: 1.5 }, NOON_25TH) === null &&
       readServerUsageReport({ ...valid, activeMembers: "2" }, NOON_25TH) === null,
+  );
+  check(
+    "the app counts are optional, an unknown app is ignored, and a bad count refuses the report",
+    JSON.stringify(readServerUsageReport(valid, NOON_25TH)?.clients) === "{}" &&
+      JSON.stringify(readServerUsageReport({ ...valid, clients: { phone, tv: phone } }, NOON_25TH)?.clients) ===
+        JSON.stringify({ phone }) &&
+      readServerUsageReport({ ...valid, clients: [] }, NOON_25TH) === null &&
+      readServerUsageReport({ ...valid, clients: { phone: { activeMembers: 1 } } }, NOON_25TH) === null &&
+      readServerUsageReport({ ...valid, clients: { web: { activeMembers: -1, messages: 0 } } }, NOON_25TH) === null,
   );
 
   await mkdir(OUT, { recursive: true });

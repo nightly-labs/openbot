@@ -15,10 +15,16 @@ export interface TeamApiRequestContext {
   readonly sessionId: string;
   readonly sessionExpiresAt: string;
   readonly fromChrome: boolean;
+  readonly sentMessage: () => void;
   readonly agentLevel: (agentId: string) => AgentAccessLevel;
   readonly json: (status: number, value: object | null) => RouteOutcome;
   readonly empty: (status: number) => RouteOutcome;
   readonly syncChanged?: (name: string, keys: readonly string[]) => void;
+}
+
+export function countSentMessage<T>(context: TeamApiRequestContext, result: T): T {
+  context.sentMessage();
+  return result;
 }
 
 export interface AgentRouteTarget {

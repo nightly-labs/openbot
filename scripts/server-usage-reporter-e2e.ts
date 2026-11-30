@@ -65,9 +65,13 @@ async function main() {
     await run(counts.reporter.start());
     counts.reporter.aiTask();
     counts.reporter.aiTask();
-    counts.reporter.memberUsed("ada");
-    counts.reporter.memberUsed("ada");
-    counts.reporter.memberUsed("bob");
+    counts.reporter.memberUsed("ada", "phone");
+    counts.reporter.memberUsed("ada", "phone");
+    counts.reporter.memberUsed("ada", "web");
+    counts.reporter.memberUsed("bob", "web");
+    counts.reporter.clientMessage("phone");
+    counts.reporter.clientMessage("phone");
+    counts.reporter.clientMessage("web");
     counts.setNow(LATE_23RD);
     counts.reporter.aiTask();
     await run(counts.reporter.sendClosedDays());
@@ -76,11 +80,19 @@ async function main() {
 
     const restarted = harness(countsPath, EARLY_24TH);
     restarted.reporter.aiTask();
-    restarted.reporter.memberUsed("ada");
+    restarted.reporter.memberUsed("ada", "phone");
     await run(restarted.reporter.start());
     check(
-      "after a restart, the saved day is sent once with its AI tasks and its distinct members",
-      JSON.stringify(restarted.sent) === JSON.stringify([{ day: "2026-11-23", aiTasks: 3, activeMembers: 2 }]),
+      "after a restart, the saved day is sent once with its AI tasks, its distinct members and the use of each app",
+      JSON.stringify(restarted.sent) ===
+        JSON.stringify([
+          {
+            day: "2026-11-23",
+            aiTasks: 3,
+            activeMembers: 2,
+            clients: { web: { activeMembers: 2, messages: 1 }, phone: { activeMembers: 1, messages: 2 } },
+          },
+        ]),
       restarted.sent,
     );
     await run(restarted.reporter.stop());
@@ -97,7 +109,7 @@ async function main() {
     failing.reporter.aiTask();
     failing.setNow(NOON_24TH);
     await run(failing.reporter.sendClosedDays());
-    failing.reporter.memberUsed("ada");
+    failing.reporter.memberUsed("ada", "desktop");
     await run(failing.reporter.sendClosedDays());
     failing.setNow(NOON_25TH);
     failing.failNextSends(1);
@@ -109,8 +121,13 @@ async function main() {
       afterFailure === 1 &&
         JSON.stringify(failing.sent) ===
           JSON.stringify([
-            { day: "2026-11-23", aiTasks: 1, activeMembers: 0 },
-            { day: "2026-11-24", aiTasks: 0, activeMembers: 1 },
+            { day: "2026-11-23", aiTasks: 1, activeMembers: 0, clients: {} },
+            {
+              day: "2026-11-24",
+              aiTasks: 0,
+              activeMembers: 1,
+              clients: { desktop: { activeMembers: 1, messages: 0 } },
+            },
           ]),
       failing.sent,
     );
@@ -147,8 +164,8 @@ async function main() {
     const old = harness(oldPath, NOON_23RD);
     await run(old.reporter.start());
     check(
-      "days older than 14 days and bad entries are dropped, not sent",
-      JSON.stringify(old.sent) === JSON.stringify([{ day: "2026-11-20", aiTasks: 2, activeMembers: 0 }]),
+      "days older than 14 days and bad entries are dropped, not sent, and a day with no app counts still sends",
+      JSON.stringify(old.sent) === JSON.stringify([{ day: "2026-11-20", aiTasks: 2, activeMembers: 0, clients: {} }]),
       old.sent,
     );
     await run(old.reporter.stop());
@@ -162,7 +179,8 @@ async function main() {
     await run(recovered.reporter.sendClosedDays());
     check(
       "a damaged file does not stop the counts",
-      JSON.stringify(recovered.sent) === JSON.stringify([{ day: "2026-11-23", aiTasks: 1, activeMembers: 0 }]),
+      JSON.stringify(recovered.sent) ===
+        JSON.stringify([{ day: "2026-11-23", aiTasks: 1, activeMembers: 0, clients: {} }]),
       recovered.sent,
     );
     await run(recovered.reporter.stop());

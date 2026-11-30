@@ -25,6 +25,7 @@ import {
   type HostedServerSize,
 } from "@openbot/contracts/hosted-servers";
 import { isOneOf } from "@openbot/contracts/runtime-values";
+import { TEAM_CLIENT_KINDS, type TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import { normalizeEmailAddress } from "@openbot/contracts/validation";
 import { Effect, Schema } from "effect";
 import { ACCOUNT_ACTIVITY_TIME_ZONE } from "./account-activity";
@@ -99,6 +100,13 @@ export const SERVER_USAGE_KINDS = ["hosted", "self"] as const;
 export type ServerUsageKind = (typeof SERVER_USAGE_KINDS)[number];
 export const MAX_SERVER_USAGE_AI_TASKS = 1_000_000;
 export const MAX_SERVER_USAGE_MEMBERS = 10_000;
+export const MAX_SERVER_USAGE_MESSAGES = 1_000_000;
+export const SERVER_USAGE_CLIENTS: readonly TeamClientUseKind[] = [...TEAM_CLIENT_KINDS, "other"];
+export interface ServerUsageClient {
+  activeMembers: number;
+  messages: number;
+}
+export type ServerUsageClients = Partial<Record<TeamClientUseKind, ServerUsageClient>>;
 export type AttributionSource = (typeof ATTRIBUTION_SOURCES)[number];
 
 const EMAIL_KINDS = ["sign_in_code", "team_invite", "contact", "welcome", "license", "owner_transfer"] as const;
@@ -197,7 +205,14 @@ export type AccountAnalyticsEvent =
   | { name: "email_fallback_sent"; kind: EmailKind; result: EmailResult }
   | { name: "hosted_pool_snapshot"; group: HostedPoolGroup }
   | { name: "account_activity_snapshot"; day: string; activeAccounts: number }
-  | { name: "server_usage_day"; day: string; kind: ServerUsageKind; aiTasks: number; activeMembers: number }
+  | {
+      name: "server_usage_day";
+      day: string;
+      kind: ServerUsageKind;
+      aiTasks: number;
+      activeMembers: number;
+      clients: ServerUsageClients;
+    }
   | CreditActionEvent
   | CreditCodeRedeemEvent;
 
@@ -418,6 +433,12 @@ function serverUsageProperties(
     !isCountUpTo(event.activeMembers, MAX_SERVER_USAGE_MEMBERS)
   )
     return null;
+  const clients: AnalyticsProperties = {};
+  for (const kind of SERVER_USAGE_CLIENTS) {
+    const counts = event.clients[kind];
+    clients[`${kind}_members`] = counts?.activeMembers ?? 0;
+    clients[`${kind}_messages`] = counts?.messages ?? 0;
+  }
   return {
     ...properties,
     day: event.day,
@@ -425,6 +446,7 @@ function serverUsageProperties(
     kind: event.kind,
     ai_tasks: event.aiTasks,
     active_members: event.activeMembers,
+    ...clients,
     __timestamp: `${event.day}T12:00:00.000Z`,
   };
 }

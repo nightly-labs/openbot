@@ -726,6 +726,7 @@ export function createWebWorkspaceRuntime(
         waitForHost: true,
         hostProtocols,
         clientProtocol: TEAM_WEB_CLIENT_PROTOCOL,
+        clientKind: "web",
       }),
       actions,
     };
@@ -755,7 +756,7 @@ export function createWebWorkspaceRuntime(
         channel: hostChannel,
         actions: sessionActions,
         createPeer: dependencies.createPeer,
-        peerOptions: { hostProtocols, clientProtocol: TEAM_WEB_CLIENT_PROTOCOL },
+        peerOptions: { hostProtocols, clientProtocol: TEAM_WEB_CLIENT_PROTOCOL, clientKind: "web" },
         acquireHostLock: dependencies.acquireHostLock,
         pinHostKey: (host) => pinWebHostKey(accountId, host),
         onState: (hostId, state) => events.hostState?.(hostId, state),

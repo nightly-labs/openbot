@@ -3478,10 +3478,11 @@ export async function createApplicationServices({
   const host = new HostService({
     watchRelay,
     pluginCatalogLoaded: () => pluginCatalog.loaded(),
-    onMemberUse: (memberId) => {
+    onMemberUse: (memberId, client) => {
       accountActivity.memberUsed(memberId);
-      serverUsage?.memberUsed(memberId);
+      serverUsage?.memberUsed(memberId, client);
     },
+    onClientMessage: (client) => serverUsage?.clientMessage(client),
     appVersion: app.getVersion(),
     store: teamStore,
     agents: service,

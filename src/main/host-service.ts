@@ -139,6 +139,7 @@ type ForwardedApiOptions = ConstructorParameters<typeof TeamApiServer>[0];
 
 interface HostServiceOptions {
   onMemberUse?: ForwardedApiOptions["onMemberUse"];
+  onClientMessage?: ForwardedApiOptions["onClientMessage"];
   channels?: ChannelService;
   mcpServers?: ForwardedApiOptions["mcpServers"];
   mcpServerOwners?: ForwardedApiOptions["mcpServerOwners"];
@@ -486,6 +487,7 @@ export class HostService extends EventEmitter<HostEvents> {
         : undefined;
     this.#api = new TeamApiServer({
       ...(options.onMemberUse === undefined ? {} : { onMemberUse: options.onMemberUse }),
+      ...(options.onClientMessage === undefined ? {} : { onClientMessage: options.onClientMessage }),
       appVersion: options.appVersion,
       store: options.store,
       agents: options.agents,
