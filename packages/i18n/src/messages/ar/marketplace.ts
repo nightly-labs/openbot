@@ -178,6 +178,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "ردّ على منشور في X واذكر @openbot_. تنتظرك الإجابة في دردشة X.",
   "marketplace.app.onePasswordCategory": "إدارة بيانات الدخول والاعتماد",
   "marketplace.app.yourApps": "تطبيقاتك",
+  "marketplace.app.off": "متوقف",
   "marketplace.app.addCustom": "إضافة مخصص",
   "marketplace.app.server": "الخادم",
   "marketplace.app.command": "الأمر",
