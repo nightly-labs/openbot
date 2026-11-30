@@ -916,6 +916,7 @@ function ServerSettings() {
           hostVoiceModel={{}}
           hostSignalHome={{}}
           hostTurnLimits={{}}
+          hostAgentLimit={{}}
           mediaApprovalCredits={{}}
           hostPersonality={{}}
           hostMemoryLimit={{}}
@@ -1092,6 +1093,7 @@ function AppSettings(props: AccountProps) {
         licenseApi={appPort().license}
         creditsApi={appPort().credits}
         onCreditsChange={windowPage.adoptCredits}
+        creditsChanges={windowPage.creditsChanges()}
         onBuyCredits={(serverId) => windowPage.openCredits(serverId)}
         onContactUs={() => void appPort().openExternal("hosted-server-contact")}
         hostedServersApi={appPort().hostedServers}

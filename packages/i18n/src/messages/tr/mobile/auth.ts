@@ -33,6 +33,8 @@ export const messages = {
   "mobile.auth.signIn.helpStep2": "2. Ayarlar → Mobil Bağlantı bölümüne gidin.",
   "mobile.auth.signIn.helpStep3":
     "3. “Telefon ekle” → “Evet, oturum aç” seçeneğini seçin, ardından kodu buradan tarayın.",
+  "mobile.auth.signIn.helpEmail":
+    "OpenBot'u bir tarayıcıda veya sunucuda kullanıyorsanız E-posta ile devam et'e dokunun. OpenBot hesabınızın e-postasını kullanın.",
   "mobile.auth.signIn.emailButton": "E-posta ile devam et",
   "mobile.auth.done.title": "Bağlandı",
   "mobile.auth.done.body": "Oturum açtınız.",

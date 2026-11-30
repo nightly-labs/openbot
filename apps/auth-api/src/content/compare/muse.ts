@@ -4,15 +4,16 @@ import { type Comparison, OPENBOT_TEXT } from "./comparison";
 export const MUSE_COMPARISON: Comparison = {
   rival: { name: "Muse", mark: "muse" },
   answer:
-    "For most people who want agents for their work, OpenBot is the better choice: your agents use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok, or your own model. They run on your own computer, and the app is free. Choose Muse if you want one personal assistant from Meta that runs on Meta's cloud and helps with email and purchases.",
+    "For most people who want agents for their work, OpenBot is the better choice: your agents use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok, or your own model. They run on your own computer, and the app is free for noncommercial use. Choose Muse if you want one personal assistant from Meta that runs on Meta's cloud and helps with email and purchases.",
   chooseOpenBot: [
     "You already pay for ChatGPT, Claude, Gemini, Grok, Cursor, Cline or Muse Code, or you run your own model.",
     "Your files and chats must stay on your own computer, not on Meta's cloud.",
     "You want a team of agents that give work to each other, not one assistant.",
-    "You live outside the US and Canada, or you want a desktop app for Windows or Linux.",
-    "You want a free app, and source code that you can read.",
+    "Muse has yet to launch where you live, or you want a desktop app for Windows or Linux.",
+    "You want to use the app for free for noncommercial work and read its source code.",
   ],
-  rivalPlans: "Muse uses Muse Spark, Meta's own model. Muse is free with a weekly limit, or $20 or $100 a month.",
+  rivalPlans:
+    "Meta uses its own models for Muse, including variants tuned for specific tasks. Muse is free with a weekly limit, with paid plans for higher limits.",
   chooseRival: [
     "You want a personal assistant for email and purchases, and no computer to keep on.",
     "You want to talk to it in WhatsApp, and later through Meta's AI glasses.",
@@ -23,7 +24,8 @@ export const MUSE_COMPARISON: Comparison = {
       icon: "cpu",
       topic: "Models and plans",
       openbot: OPENBOT_TEXT.models,
-      rival: "Muse Spark, Meta's own model. Meta states no choice of other models.",
+      rival:
+        "Meta's own models, including variants tuned for specific tasks. Meta lists no way to bring your own model.",
       better: "openbot",
     },
     {
@@ -52,7 +54,7 @@ export const MUSE_COMPARISON: Comparison = {
       topic: "Backup models",
       openbot: OPENBOT_TEXT.backupModels,
       rival:
-        "Muse uses only Muse Spark, Meta's own model. At the usage limit, you upgrade or wait for the limit to reset. Meta states no backup model.",
+        "Meta uses its own models, including variants tuned for specific tasks. At the usage limit, upgrade or wait for the reset. Meta does not document a backup model you can configure.",
       better: "openbot",
     },
     {
@@ -66,8 +68,7 @@ export const MUSE_COMPARISON: Comparison = {
       icon: "mic",
       topic: "Voice",
       openbot: OPENBOT_TEXT.voice,
-      rival:
-        "Meta showed a Muse that you talk to in real time, but gives no date. Meta states no voice mode in the Muse app today.",
+      rival: "Meta is rolling out live voice conversations in Muse on mobile, the web and Mac.",
       better: "openbot",
     },
     {
@@ -87,8 +88,7 @@ export const MUSE_COMPARISON: Comparison = {
     {
       icon: "lock",
       topic: "Your data",
-      openbot:
-        "Workspaces, chats and files stay in a database on your computer. The provider you choose gets the requests you send.",
+      openbot: OPENBOT_TEXT.privacy,
       rival:
         "Your data and the sign-ins of connected services are on your cloud computer at Meta. By default, Meta can use your Muse conversations to train its AI models; you can turn this off.",
       better: "openbot",
@@ -99,15 +99,14 @@ export const MUSE_COMPARISON: Comparison = {
       openbot:
         "Free for noncommercial use; commercial use needs a license. Your agents use the plans you already pay for.",
       rival:
-        "Free with a weekly usage limit. Power costs $20 a month and Maximum $100 a month. Needs an account, and is for people aged 18 or more in the US and Canada.",
+        "Free with a weekly usage limit. Power costs $20 a month and Maximum $100 a month. An account is required. Availability depends on where you live.",
       better: "openbot",
     },
     {
       icon: "globe",
       topic: "Where you can use it",
       openbot: OPENBOT_TEXT.regions,
-      rival:
-        "Only in the US and Canada, for people 18 and over. Meta says Muse comes to more markets, but gives no countries or dates.",
+      rival: "Meta has launched Muse in the US, Canada, the UK, Australia and Singapore.",
       better: "openbot",
     },
     {
@@ -132,7 +131,7 @@ export const MUSE_COMPARISON: Comparison = {
       title: "Models and the plans you pay for",
       openbot: OPENBOT_TEXT.plansSection,
       rival:
-        "Muse runs on Muse Spark, Meta's own model, and Meta states no way to use a different one. You pay Meta for use: Muse is free with a weekly limit, and the Power and Maximum plans give more Muse tokens each week. A plan that you already pay for at another AI company does not apply.",
+        "Meta uses its own models in Muse and has rolled out variants based on Muse Wonder for specific tasks. Meta lists no way to bring your own model. You pay Meta for use: Muse is free with a weekly limit, and the Power and Maximum plans give more Muse tokens each week. A plan that you already pay for at another AI company does not apply.",
       better: "openbot",
     },
     {
@@ -159,8 +158,7 @@ export const MUSE_COMPARISON: Comparison = {
     },
     {
       title: "Data and privacy",
-      openbot:
-        "OpenBot keeps workspaces, conversations, attachments and browser data in a SQLite database on the computer that runs it. OpenBot keeps no other copy. On a hosted OpenBot server, the database is on that server in the EU. An account holds only your profile, team memberships, invitations, sign-in sessions and the settings that let devices find each other.",
+      openbot: OPENBOT_TEXT.privacySection,
       rival:
         "Muse keeps your data on your cloud computer at Meta. A separate agent, Sentinel, must approve each action through a connected service and all network traffic, and Muse asks you before sensitive actions such as an email or a purchase. By default, Meta can use your conversations to train its models; you can turn this off in Settings. Meta says it does not give Muse conversations or VM data to its ad systems. A Confidential VM that stops Meta from reading the data in your VM is planned for later in 2026.",
       better: "openbot",
@@ -175,7 +173,7 @@ export const MUSE_COMPARISON: Comparison = {
     {
       question: "Why choose OpenBot over Muse?",
       answer:
-        "Your agents use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok, or your own model. OpenBot keeps your workspaces, chats and files on your own computer, it runs a team of agents instead of one, and it has desktop apps for macOS, Windows and Linux with no country limit. The app is free, and its source code is on GitHub. Muse is the better fit when you want a personal assistant with no computer to keep on.",
+        "Your agents use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok, or your own model. OpenBot keeps your workspaces, chats and files on your own computer, it runs a team of agents instead of one, and it has desktop apps for macOS, Windows and Linux with no country limit. The app is free for noncommercial use, and its source code is on GitHub. Muse is the better fit when you want a personal assistant with no computer to keep on.",
     },
     {
       question: "Can I use my ChatGPT, Claude or Gemini subscription with OpenBot?",
@@ -189,7 +187,7 @@ export const MUSE_COMPARISON: Comparison = {
     {
       question: "Which model does Muse use?",
       answer:
-        "Muse runs on Muse Spark, Meta's own model. Meta states no way to use a model from a different company. Meta says an open-weights release of Muse Spark is on its roadmap.",
+        "The Muse app uses Meta's models, including variants based on Muse Wonder for specific tasks. Meta also released Muse Spark Open as a separate model with downloadable weights.",
     },
     {
       question: "Does Muse run on my computer?",
@@ -203,8 +201,7 @@ export const MUSE_COMPARISON: Comparison = {
     },
     {
       question: "Do my chats leave my computer with OpenBot?",
-      answer:
-        "OpenBot keeps workspaces, conversations and files in a database on the computer that runs it, and OpenBot holds no copy. The provider you choose still gets the requests that your agents send to it.",
+      answer: OPENBOT_TEXT.privacySection,
     },
     {
       question: "Do agents keep working when my laptop is closed?",
@@ -214,7 +211,7 @@ export const MUSE_COMPARISON: Comparison = {
     {
       question: "Can I use Muse in Europe?",
       answer:
-        "Not for now. Meta offers Muse in the US and Canada, to people aged 18 or more, and says it is working to bring Muse to more markets, with no countries or dates. OpenBot has no country limit: it runs on your computer in any country, hosted OpenBot servers run in the EU, and each provider tool follows its own availability.",
+        "Yes in the UK, where Meta launched Muse in November 2026. Availability varies by country. OpenBot has no country limit: it runs on your computer in any country. Each AI provider sets its own regional availability.",
     },
     {
       question: "How much do OpenBot and Muse cost?",
@@ -223,6 +220,7 @@ export const MUSE_COMPARISON: Comparison = {
     },
   ],
   sources: [
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Meta: Introducing Muse", url: "https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/" },
     {
       label: "Meta: Security and safety for AI agents, our approach with Muse",
@@ -239,8 +237,26 @@ export const MUSE_COMPARISON: Comparison = {
     { label: "Muse Privacy Policy", url: "https://muse.ai/privacy" },
     { label: "Muse Terms", url: "https://muse.ai/terms" },
     { label: "Muse product page", url: "https://ai.meta.com/muse/" },
+    { label: "Meta: Muse Spark Open", url: "https://research.meta.ai/blog/muse-spark-open" },
+    {
+      label: "Meta: specialized models for Muse",
+      url: "https://research.meta.ai/blog/specialized-models-for-muse-and-metaai",
+    },
+    {
+      label: "Meta: voice in Muse",
+      url: "https://about.fb.com/news/2026/11/introducing-muse-ai-voice-expressive-avatars/",
+    },
+    { label: "Meta: Muse announcements by country", url: "https://about.fb.com/news/tag/muse/" },
+    {
+      label: "Meta: Muse in Singapore",
+      url: "https://about.fb.com/news/2026/10/muse-is-now-available-in-singapore-the-worlds-first-personal-ai-agent-built-for-everyone/",
+    },
+    {
+      label: "Meta: Muse in the UK",
+      url: "https://about.fb.com/news/2026/11/muse-now-available-in-the-uk-muse-does-the-work-you-stay-in-control/",
+    },
     { label: "OpenBot privacy notes", url: OPENBOT_LINKS.privacy },
     { label: "OpenBot source code", url: OPENBOT_LINKS.repository },
   ],
-  checkedAt: "2026-10-02",
+  checkedAt: "2026-11-29",
 };

@@ -2,9 +2,10 @@ import { NOTIFICATION_SOUND_FILES } from "@openbot/contracts/notification-relay"
 import * as Notifications from "expo-notifications";
 import type { NotificationPermission } from "@/features/settings/model/push-notifications";
 import { appGroupFile } from "@/shared/lib/app-group";
+import { KEYS_FILE, TAKEN_UNOPENED_FILE, takeUnopened, UNOPENED_FILE, writeKeysFile } from "./push-notification-files";
 import { type PushNotificationsNative, SOUND_PREVIEW_KEY } from "./push-notifications-native.types";
 
-const KEYS_FILE = "push-notifications.json";
+const UNREADABLE_TEXT_FILE = "push-notification-unreadable.txt";
 
 export const pushNotificationsNative: PushNotificationsNative | null = {
   async permission(asked) {
@@ -23,16 +24,16 @@ export const pushNotificationsNative: PushNotificationsNative | null = {
     const subscription = Notifications.addPushTokenListener((device) => listener(hexToken(device.data)));
     return () => subscription.remove();
   },
-  writeKeys(servers) {
+  writeKeys(servers, unreadable) {
     const file = appGroupFile(KEYS_FILE);
-    if (!file) return;
-    const text = JSON.stringify({ version: 1, servers });
-    if (file.exists && file.textSync() === text) return;
-    file.writeSync(text);
+    if (file) writeKeysFile(file, JSON.stringify({ version: 1, servers, unreadable }));
   },
+  takeUnopened: () => takeUnopened(appGroupFile(UNOPENED_FILE)),
   removeKeys() {
-    const file = appGroupFile(KEYS_FILE);
-    if (file?.exists) file.delete();
+    for (const name of [KEYS_FILE, UNREADABLE_TEXT_FILE, UNOPENED_FILE, TAKEN_UNOPENED_FILE]) {
+      const file = appGroupFile(name);
+      if (file?.exists) file.delete();
+    }
   },
   async previewSound(sound) {
     await Notifications.scheduleNotificationAsync({

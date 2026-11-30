@@ -229,6 +229,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "Activar el micrófono",
   "mobile.chat.liveVoice.interrupt": "Interrumpir",
   "mobile.chat.liveVoice.end": "Terminar la conversación por voz",
+  "mobile.chat.liveVoice.ended": "Conversación de voz finalizada",
+  "mobile.chat.liveVoice.open": "Abrir la conversación de voz",
   "mobile.chat.liveVoice.notSent": "El mensaje no se envió. Vuelve a hablar.",
   "mobile.chat.liveVoice.offline": "El servidor no está conectado. La conversación sigue cuando se vuelva a conectar.",
   "mobile.chat.liveVoice.speakFailed": "No se pudo leer la respuesta en voz alta.",
@@ -248,6 +250,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice se detuvo",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "Permite que OpenBot use el micrófono en Ajustes. Después activa el micrófono para intentarlo de nuevo.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "La voz en vivo de GPT no está en este servidor",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT no está descargado en el ordenador que ejecuta este servidor, así que la voz en vivo de GPT no puede iniciarse. Este chat usa la voz de este teléfono.",
   "mobile.chat.composer.addAttachment": "Añadir archivo adjunto",
   "mobile.chat.composer.ask": "Preguntar a {name}",
   "mobile.chat.composer.stopFailed": "No se pudo detener al agente. Puede que ya haya terminado.",
@@ -410,7 +415,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "Este sitio no acepta un inicio de sesión desde el servidor. Abre este chat en la aplicación de escritorio de OpenBot en tu ordenador e inicia sesión allí.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot no pudo terminar de escribir la contraseña o el código. Escribe en la página lo que falta. Después, vuelve a cargar la página antes de elegir «He terminado».",
+    "OpenBot no pudo terminar de escribir la contraseña o el código. Los campos pueden estar vacíos otra vez. Escribe todos los valores de nuevo, completa cualquier verificación de la página e inicia sesión. Después, vuelve a cargar la página antes de elegir «He terminado».",
   "mobile.chat.browserSecret.takeoverFailed": "No se pudo completar la solicitud.",
   "mobile.chat.browserSecret.done": "He terminado",
   "mobile.chat.browserSecret.submitOnce": "Enviar una vez a {origin}. Este valor no se añade al chat.",
@@ -535,6 +540,8 @@ export const messages = {
   "mobile.chat.history.syncing": "Buscando mensajes nuevos",
   "mobile.chat.history.loadFailed": "No se pudo cargar el historial del chat",
   "mobile.chat.scrollToLatest": "Ir al último mensaje",
+  "mobile.chat.keepWorking": "Seguir trabajando",
+  "mobile.chat.keepWorkingMessage": "Sigue trabajando en mi solicitud desde donde te detuviste.",
   "mobile.chat.agentUnavailable.title": "Agente no disponible",
   "mobile.chat.agentUnavailable.body": "Este agente ya no está disponible en el servidor seleccionado.",
   "mobile.chat.agentUnavailable.goBack": "Volver",

@@ -113,6 +113,10 @@ export function pluginNeedsMac(
   return model.macAppsUnavailable === true && plugin.apps.some((app) => (app.macAutomation?.length ?? 0) > 0);
 }
 
+export function customServerOff(app: MarketplaceApp): boolean {
+  return app.kind === "custom" && !app.server.enabled;
+}
+
 export function customServerStatus(
   app: Extract<MarketplaceApp, { kind: "custom" }>,
 ): "mcp.status.enabled" | "mcp.status.disabled" {

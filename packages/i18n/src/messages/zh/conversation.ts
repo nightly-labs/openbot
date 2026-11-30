@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "标签页操作",
   "conversation.sidePanel.more": "更多操作",
   "conversation.sidePanel.splitDown": "向下拆分",
+  "conversation.sidePanel.splitUp": "向上拆分",
+  "conversation.sidePanel.moveHere": "移到这里",
   "conversation.sidePanel.moveUp": "移到上方分组",
   "conversation.sidePanel.moveDown": "移到下方分组",
   "conversation.sidePanel.group": "面板组 {number}",
@@ -233,4 +235,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "等待你批准",
   "conversation.tasks.state.waitingAnswer": "等待你",
   "conversation.tasks.title": "话题",
+  "conversation.sidePanel.pane.terminal": "终端",
+  "conversation.terminal.exited": "Shell 已退出，代码为 {code}。",
+  "conversation.terminal.restart": "重新启动",
 } as const satisfies PartialTranslation<typeof source>;

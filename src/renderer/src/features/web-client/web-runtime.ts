@@ -79,6 +79,7 @@ import {
   canAdministerServer,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   decodeAgentFastModels,
+  decodeAgentModelInputs,
   decodeAgentModelListings,
   decodeAgentSteeringModels,
   decodeCreditsAskMuted,
@@ -99,6 +100,7 @@ import {
   isTeamPresenceSnapshot,
   withFastServiceTiers,
   withKeptModels,
+  withModelInputs,
   withModelListings,
   withModelSources,
   withSteeringModels,
@@ -107,6 +109,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { guardedListDecoder, optionalHistoryExtent, requiredString } from "@openbot/contracts/ipc-decoding";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "@openbot/contracts/owner-transfer";
+import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES, WORKSPACE_FILE_EXACT_PATH_QUERY } from "@openbot/contracts/team-api-routes";
 import {
@@ -120,6 +123,10 @@ import {
   AGENT_FAST_MODE_CAPABILITY,
   AGENT_FAST_MODE_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
+import {
+  AGENT_MODEL_INPUTS_CAPABILITY,
+  AGENT_MODEL_INPUTS_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-model-inputs-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import {
   AGENT_PENDING_RUNTIME_CAPABILITY,
@@ -366,6 +373,7 @@ interface WebOwnerTransfers {
   incoming(): Promise<OwnerTransfer[]>;
   accept(transferId: string): Promise<AcceptedOwnerTransfer>;
   decline(transferId: string): Promise<void>;
+  listedKey?(): string | null;
 }
 
 export interface WebWorkspaceRuntime {
@@ -510,6 +518,7 @@ export interface WebRuntimeEvents {
   hostSessionRevoked?(): void;
   hostTaken?(hostId: string): void;
   hostNotice?(hostId: string, event: WebHostNotice, agents: ClientAgentSummary[]): void;
+  liveTicket?(sessionId: string, clientPublicKey: string): Promise<RemoteSessionTicket | null>;
 }
 
 export class WebHostIncompatibleError extends Error {
@@ -616,6 +625,8 @@ export function createWebWorkspaceRuntime(
     fetch: accountFetch,
     inviteLinks: { allowLocalDevelopmentApiUrl: import.meta.env.DEV },
     verifyHostKeySignature: verifyEd25519Base64Url,
+    liveTicket: (sessionId, clientPublicKey) =>
+      events.liveTicket?.(sessionId, clientPublicKey) ?? Promise.resolve(null),
     hostKeys: {
       get: async (id) => localStorage.getItem(`openbot.web.host-key:${accountId}:${id}`),
       set: async (id, key) => localStorage.setItem(`openbot.web.host-key:${accountId}:${id}`, key),
@@ -1472,6 +1483,7 @@ export function createWebWorkspaceRuntime(
       incoming: () => runTeamEffect(directory.incomingOwnerTransfers()),
       accept: (transferId) => runTeamEffect(directory.acceptOwnerTransfer(transferId)),
       decline: (transferId) => runTeamEffect(directory.declineOwnerTransfer(transferId)),
+      listedKey: () => directory.listedOwnerTransfersKey(),
     },
     async removeOwnedHost(hostId) {
       const response = await accountFetch(`/api/browser/v2/remote/hosts/${encodeURIComponent(hostId)}`, {
@@ -1887,7 +1899,7 @@ export function createWebWorkspaceRuntime(
         isClientAgentModelOption,
         "models",
       )(await request("GET", TEAM_API_ROUTES.agents.models));
-      const [fast, listings, steering, kept] = await Promise.all([
+      const [fast, listings, steering, kept, inputs] = await Promise.all([
         capabilities.includes(AGENT_SPEED_CAPABILITY)
           ? request("POST", AGENT_SPEED_ROUTES.models, {}).then(decodeAgentFastModels, () => [])
           : capabilities.includes(AGENT_FAST_MODE_CAPABILITY)
@@ -1902,11 +1914,17 @@ export function createWebWorkspaceRuntime(
         capabilities.includes(MODEL_VISIBILITY_KEPT_CAPABILITY)
           ? request("POST", MODEL_VISIBILITY_KEPT_ROUTES.list, {}).then(decodeAgentSteeringModels, () => [])
           : [],
+        capabilities.includes(AGENT_MODEL_INPUTS_CAPABILITY)
+          ? request("POST", AGENT_MODEL_INPUTS_ROUTES.list, {}).then(decodeAgentModelInputs, () => [])
+          : [],
       ]);
       return withWorkspaceOnlyLimit(
-        withSteeringModels(
-          withKeptModels(withModelListings(withFastServiceTiers(models, fast), listings), kept),
-          steering,
+        withModelInputs(
+          withSteeringModels(
+            withKeptModels(withModelListings(withFastServiceTiers(models, fast), listings), kept),
+            steering,
+          ),
+          inputs,
         ),
         capabilities.includes(WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY),
       );
