@@ -34,7 +34,7 @@ import {
   watchPictureFile,
   watchServerPicture,
 } from "./model/watch-pictures";
-import { buildWatchSnapshot, questionsToLoad } from "./model/watch-snapshot";
+import { buildWatchSnapshot, questionsToLoad, watchPlatformText } from "./model/watch-snapshot";
 import {
   knownWatchKey,
   rememberWatchKeys,
@@ -246,7 +246,8 @@ function WatchLinkSync({ servers, serversReady, agents, preferences, capabilitie
         await connected(() => readWorkspace().servers.some(showsOnline));
         return done();
       }
-      if (command.type === "widgetPush") return failure("failed", t("mobile.watch.error.failed"));
+      if (command.type === "widgetPush" || command.type === "wearPush")
+        return failure("failed", t("mobile.watch.error.failed"));
       if (command.type === "sendChannel" || command.type === "readChannel") {
         const { serverId, channelId } = command;
         const channel = actions.channelStore.get(serverId).channels.find((item) => item.id === channelId);
@@ -309,7 +310,7 @@ function WatchLinkSync({ servers, serversReady, agents, preferences, capabilitie
                   ? current.agents.find((item) => item.serverId === serverId && item.id === agentId)?.wait
                   : null;
               if (shown?.kind !== "approval" || shown.requestId !== command.requestId || !shown.whole) {
-                return failure("failed", t("mobile.watch.approval.tooLong"));
+                return failure("failed", watchPlatformText(t, "mobile.watch.approval.tooLong"));
               }
             }
             await actions.respondToApproval(serverId, {
