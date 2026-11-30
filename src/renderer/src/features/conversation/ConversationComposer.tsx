@@ -386,6 +386,7 @@ export function ConversationComposer() {
   const textOnlyOpencodeModel = createMemo(() => {
     if (channel || !props.agent || settingsProvider() !== "opencode") return undefined;
     if (!currentDraft().attachments.some((attachment) => attachment.kind === "image")) return undefined;
+    if (customProviderOfModel(settingsModel(), props.customProviders ?? [])) return undefined;
     const model = findModelOption(props.modelOptions, props.agentStatus.providers, "opencode", settingsModel());
     if (!model?.inputs || model.inputs.includes("image")) return undefined;
     return { model, target: freeOpencodeImageModel(props.modelOptions) };
