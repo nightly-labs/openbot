@@ -479,6 +479,8 @@ const CLAUDE_STALL_CHECK_MS = 60_000;
 
 const CLAUDE_MCP_RECOVERY_WAIT = "2 seconds";
 
+const CLAUDE_MCP_RECOVERY_DEADLINE = "30 seconds";
+
 const CLAUDE_MCP_RETRY_MS = { first: 60_000, max: 30 * 60_000 } as const;
 
 const TAKEN_PROMPT_LIMIT = 1_000;
@@ -1851,7 +1853,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     runtime.appliedFastMode = fastMode;
   });
 
-  readonly #reconnectDroppedMcpServers = Effect.fnUntraced(function* (this: ClaudeAgentClient, runtime: ThreadRuntime) {
+  readonly #reconnectDroppedMcpServers = Effect.fn("ClaudeAgentClient.reconnectDroppedMcpServers")(function* (
+    this: ClaudeAgentClient,
+    runtime: ThreadRuntime,
+  ) {
     const recovery = runtime.mcpRecovery;
     const query = runtime.query;
     if (!recovery || recovery.running || !query.mcpServerStatus || !query.reconnectMcpServer) return;
@@ -1887,6 +1892,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       ),
       Effect.flatMap((names) => Effect.forEach(names, reconnect, { concurrency: "unbounded", discard: true })),
       Effect.ignore,
+      Effect.timeoutOrElse({ duration: CLAUDE_MCP_RECOVERY_DEADLINE, orElse: () => Effect.void }),
       Effect.ensuring(
         Effect.sync(() => {
           recovery.running = false;
