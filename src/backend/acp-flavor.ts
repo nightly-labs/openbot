@@ -109,6 +109,7 @@ export interface AcpFlavor {
   setsConfigOnlyOnChange?: true;
   modelSetUnsaved?(error: RequestError): boolean;
   modelNotOffered?(error: RequestError): boolean;
+  listedModelRefused?(error: RequestError): boolean;
   modelConfigId?: string;
   configSetUnsaved?(error: RequestError): boolean;
   closeKeepsSession?: true;
@@ -417,6 +418,10 @@ function hermesFailureCause(error: unknown, answer: string): CauseCode | null {
   return cause === "unknown" ? null : cause;
 }
 
+function hermesModelUnresolved(error: RequestError): boolean {
+  return error.code === -32603 && isRecord(error.data) && error.data.details === "model_resolution_failed";
+}
+
 function hermesSessionNotFound(error: RequestError): boolean | null {
   return error.code === -32603 && isRecord(error.data) && error.data.details === "not_found" ? true : null;
 }
@@ -433,6 +438,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   lostServerUntilRestart: hermesGatewayLost,
   sessionBusy: hermesSessionBusy,
   configConflict: hermesRevisionConflict,
+  listedModelRefused: hermesModelUnresolved,
   mcpServerLimit: HERMES_MCP_SERVER_LIMIT,
   sessionProcessesBefore: HERMES_SESSION_MCP_SINCE,
   setsConfigOnlyOnChange: true,
@@ -595,6 +601,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     lostServerUntilRestart: hermesGatewayLost,
     sessionBusy: hermesSessionBusy,
     configConflict: hermesRevisionConflict,
+    listedModelRefused: hermesModelUnresolved,
     mcpServerLimit: HERMES_MCP_SERVER_LIMIT,
     sessionProcessesBefore: HERMES_SESSION_MCP_SINCE,
     setsConfigOnlyOnChange: true,
