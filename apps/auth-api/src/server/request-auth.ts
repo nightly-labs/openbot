@@ -470,13 +470,18 @@ export function requestApnsRelay(): {
 export function requestFcmRelay(): {
   sender: FcmRelaySender;
   allowNotification(hostId: string): Effect.Effect<boolean, AuthOperationError>;
+  allowWearPush(hostId: string): Effect.Effect<boolean, AuthOperationError>;
 } | null {
   const { FCM_SERVICE_ACCOUNT, LIVE_ACTIVITY_RATE_LIMITER } = requireWorkerBindings(env);
   if (!FCM_SERVICE_ACCOUNT || !LIVE_ACTIVITY_RATE_LIMITER) return null;
   const sender = sharedFcmSender(FCM_SERVICE_ACCOUNT);
   if (!sender) return null;
   const limit = relayLimit(LIVE_ACTIVITY_RATE_LIMITER);
-  return { sender, allowNotification: (hostId) => limit(`notification:host:${hostId}`) };
+  return {
+    sender,
+    allowNotification: (hostId) => limit(`notification:host:${hostId}`),
+    allowWearPush: (hostId) => limit(`wear:host:${hostId}`),
+  };
 }
 
 function relayLimit(limiter: RateLimit) {
