@@ -9,6 +9,11 @@ export const messages = {
   "status.messaging.noAnswer": "OpenBot завершил работу без письменного ответа.",
   "status.messaging.noAgent": "Пока нет агента, который мог бы здесь ответить. Добавьте Оркестратора Slack в OpenBot.",
   "status.messaging.delegated": "Над этим работает один из агентов. Ответ придёт сюда.",
+  "status.messaging.delegatedBehindOtherWork":
+    "Один из агентов возьмётся за это, когда закончит текущую работу. Ответ придёт сюда.",
+  "status.messaging.delegatedTo": "Агент {agent} работает над этим. Ответ придёт сюда.",
+  "status.messaging.delegatedToBusy":
+    "Агент {agent} возьмётся за это, когда закончит текущую работу. Ответ придёт сюда.",
   "status.messaging.stopped": "Остановлено.",
   "status.messaging.stop": "Остановить",
   "status.messaging.approvalTitle": "OpenBot просит подтверждения, чтобы продолжить.",
