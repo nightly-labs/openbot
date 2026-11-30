@@ -1,0 +1,38 @@
+import { writeFileSync } from "node:fs";
+import { app, BrowserWindow } from "electron";
+import { configureWindowsGpu, windowsGpuRelaunchArguments } from "../src/main/windows-gpu-recovery";
+
+function argument(name: string): string {
+  const value = process.argv.find((item) => item.startsWith(`--${name}=`));
+  if (!value) throw new Error(`Missing --${name}=`);
+  return value.slice(name.length + 3);
+}
+
+process.stdout.on("error", () => undefined);
+process.stderr.on("error", () => undefined);
+app.setPath("userData", argument("user-data"));
+const withoutRecovery = process.argv.includes("--without-recovery");
+const recovery = withoutRecovery ? null : configureWindowsGpu({ ownsInstance: true, platform: "win32" });
+const softwareMarkerLeft = process.argv.some((item) => item.startsWith("--openbot-software-rendering"));
+void app.whenReady().then(async () => {
+  recovery?.onSoftwareRestart(() =>
+    writeFileSync(argument("restart-file"), JSON.stringify({ relaunchArguments: windowsGpuRelaunchArguments() })),
+  );
+  const window = new BrowserWindow({ width: 480, height: 320 });
+  await window.loadURL(`data:text/html,${encodeURIComponent("<body>Windows GPU recovery</body>")}`);
+  writeFileSync(
+    argument("ready-file"),
+    JSON.stringify({
+      pid: process.pid,
+      softwareSession: recovery?.softwareSession ?? false,
+      softwareMarkerLeft,
+      hardwareAccelerationEnabled: app.isHardwareAccelerationEnabled(),
+      crashLimitOff: app.commandLine.hasSwitch("disable-gpu-process-crash-limit"),
+    }),
+  );
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (chunk: string) => {
+    if (chunk.includes("quit")) app.quit();
+  });
+  process.stdin.on("end", () => app.quit());
+});

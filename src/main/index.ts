@@ -204,6 +204,7 @@ import { macShipItDirectory, shipItInstallInProgress } from "./update-install-gu
 import { UPDATE_INSTALL_TIMEOUT_MS } from "./update-service";
 import { setInitialWindowGlass, setWindowAppearance } from "./window-appearance";
 import { placeWindowButtons } from "./window-buttons";
+import { configureWindowsGpu } from "./windows-gpu-recovery";
 import { clearEarlierWindowsNotifications } from "./windows-notification-history";
 import { restartOutsideWindowsPackage } from "./windows-package-restart";
 
@@ -435,6 +436,7 @@ configureLinuxGpu({
   ownsInstance: hasSingleInstanceLock,
   server: hostedServer !== null || serverMode !== null,
 });
+const windowsGpu = configureWindowsGpu({ ownsInstance: hasSingleInstanceLock });
 const appVariant = readAppVariant(process.env.OPENBOT_APP_VARIANT, app.isPackaged);
 const appIconPath = resolveAppIconPath({
   variant: appVariant,
@@ -1578,6 +1580,13 @@ if (!hasSingleInstanceLock) {
         quitting: () => quitStarted,
       });
       services = built;
+      windowsGpu.onSoftwareRestart(() => {
+        try {
+          built.idleRestart.request("relaunch");
+        } catch (error) {
+          logger.warn("The restart on the CPU could not be scheduled.", toLogValue(error));
+        }
+      });
       performance.mark("openbot:services-built");
       placeWindowButtons(BrowserWindow.getAllWindows());
       if (app.isPackaged && !serverMode && !hostedServer && !localServerChild) {

@@ -1,0 +1,238 @@
+import assert from "node:assert/strict";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { closeSync, existsSync, openSync, readdirSync, readFileSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { withoutElectronRuntimeFlags } from "./electron-spawn-env";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const OUT = join(ROOT, ".openbot-build", "windows-gpu-recovery-e2e");
+const STATE_TIMEOUT_MS = 30_000;
+const SOFTWARE_SESSION_ARGUMENT = "--openbot-software-rendering-session";
+const electronPath = join(
+  ROOT,
+  "node_modules",
+  "electron",
+  "dist",
+  readFileSync(join(ROOT, "node_modules", "electron", "path.txt"), "utf8").trim(),
+);
+
+if (process.platform !== "linux") {
+  process.stdout.write("SKIP: the script finds GPU processes through /proc\n");
+  process.exit(0);
+}
+
+interface ReadyLine {
+  pid: number;
+  softwareSession: boolean;
+  softwareMarkerLeft: boolean;
+  hardwareAccelerationEnabled: boolean;
+  crashLimitOff: boolean;
+}
+
+interface Launch {
+  child: ChildProcess;
+  ready: ReadyLine;
+  exited: Promise<number | null>;
+  restartFile: string;
+}
+
+interface Step {
+  step: string;
+  ready: ReadyLine;
+  gpuProcessExits: number;
+  exitCode?: number | null;
+  relaunchArguments?: string[];
+}
+
+await mkdir(OUT, { recursive: true });
+const root = await mkdtemp(join(tmpdir(), "openbot-windows-gpu-"));
+const bundle = join(root, "windows-gpu-recovery-electron.mjs");
+const steps: Step[] = [];
+const children: ChildProcess[] = [];
+let launchCount = 0;
+let passed = false;
+let error: string | undefined;
+
+try {
+  const build = spawnSync(process.execPath, [
+    "build",
+    join(ROOT, "scripts", "windows-gpu-recovery-electron.ts"),
+    "--target=node",
+    "--format=esm",
+    "--external=electron",
+    `--outfile=${bundle}`,
+  ]);
+  assert.equal(build.status, 0, `bun build failed: ${build.stderr.toString()}`);
+
+  let launch = await start(["--without-recovery"]);
+  assert.equal(launch.ready.crashLimitOff, false);
+  const control = await stopGpuUntilExit(launch, 40);
+  assert.notEqual(control.exitCode, 0, "without the guard, Chromium ends the app after repeated GPU process exits");
+  steps.push({ step: "without the guard", ready: launch.ready, ...control });
+
+  launch = await start();
+  assert.equal(launch.ready.crashLimitOff, true);
+  assert.equal(launch.ready.softwareSession, false);
+  let gpuProcess = await until(() => descendantWithType(launch.ready.pid, "gpu-process"), "a GPU process");
+  for (let exit = 0; exit < 5; exit += 1) gpuProcess = await stopGpuProcess(launch, gpuProcess);
+  assert.equal(existsSync(launch.restartFile), false, "5 GPU process exits do not ask for a restart");
+  gpuProcess = await stopGpuProcess(launch, gpuProcess);
+  const restart = JSON.parse(
+    readFileSync(await until(() => existsSync(launch.restartFile) && launch.restartFile, "a restart request"), "utf8"),
+  );
+  assert.deepEqual(restart.relaunchArguments, [SOFTWARE_SESSION_ARGUMENT]);
+  for (let exit = 0; exit < 14; exit += 1) gpuProcess = await stopGpuProcess(launch, gpuProcess);
+  steps.push({
+    step: "GPU process restart loop on the GPU",
+    ready: launch.ready,
+    gpuProcessExits: 20,
+    relaunchArguments: restart.relaunchArguments,
+  });
+  await quit(launch);
+
+  launch = await start([SOFTWARE_SESSION_ARGUMENT]);
+  assert.equal(launch.ready.softwareSession, true);
+  assert.equal(launch.ready.softwareMarkerLeft, false, "the marker does not stay for a later relaunch");
+  assert.equal(launch.ready.hardwareAccelerationEnabled, false);
+  const loop = await stopGpuUntilExit(launch, 40);
+  assert.equal(loop.exitCode, 0, "a GPU process restart loop on the CPU ends with a clean quit");
+  assert.equal(existsSync(launch.restartFile), false, "a CPU session does not ask for another restart");
+  steps.push({ step: "GPU process restart loop on the CPU", ready: launch.ready, ...loop });
+  passed = true;
+} catch (cause) {
+  error = cause instanceof Error ? cause.message : String(cause);
+} finally {
+  for (const child of children) {
+    if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+      await killTree(child.pid, once(child));
+    }
+  }
+  await rm(root, { recursive: true, force: true });
+  await mkdir(OUT, { recursive: true });
+  await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed, steps, error }, null, 2)}\n`);
+  process.stdout.write(
+    `${passed ? "PASS" : "FAIL"}${error ? `: ${error}` : ""}: report in ${join(OUT, "report.json")}\n`,
+  );
+  if (!passed) process.exitCode = 1;
+}
+
+async function start(extraArguments: string[] = []): Promise<Launch> {
+  launchCount += 1;
+  const readyFile = join(root, `ready-${launchCount}.json`);
+  const restartFile = join(root, `restart-${launchCount}.json`);
+  const log = openSync(join(OUT, `electron-${launchCount}.log`), "w");
+  const child = spawn(
+    electronPath,
+    [
+      bundle,
+      `--user-data=${join(root, `user-data-${launchCount}`)}`,
+      `--ready-file=${readyFile}`,
+      `--restart-file=${restartFile}`,
+      ...extraArguments,
+    ],
+    { env: withoutElectronRuntimeFlags(process.env), stdio: ["pipe", log, log] },
+  );
+  closeSync(log);
+  children.push(child);
+  const exited = once(child);
+  let stopped = false;
+  void exited.then(() => {
+    stopped = true;
+  });
+  await until(() => existsSync(readyFile) || stopped, "the app is ready");
+  assert.equal(stopped, false, `Electron stopped before it was ready: see ${OUT}`);
+  return { child, ready: JSON.parse(readFileSync(readyFile, "utf8")), exited, restartFile };
+}
+
+async function stopGpuUntilExit(
+  launch: Launch,
+  maximum: number,
+): Promise<{ gpuProcessExits: number; exitCode: number | null }> {
+  let running = true;
+  void launch.exited.then(() => {
+    running = false;
+  });
+  let gpuProcess = await until(() => descendantWithType(launch.ready.pid, "gpu-process"), "a GPU process");
+  let exits = 0;
+  while (running) {
+    assert.ok(exits < maximum, `the app still runs after ${maximum} GPU process exits`);
+    process.kill(gpuProcess, "SIGKILL");
+    exits += 1;
+    const previous = gpuProcess;
+    const next = await until(
+      () => !running || descendantWithType(launch.ready.pid, "gpu-process", previous),
+      "a new GPU process or the exit",
+    );
+    if (typeof next === "number") gpuProcess = next;
+  }
+  return { gpuProcessExits: exits, exitCode: await launch.exited };
+}
+
+async function stopGpuProcess(launch: Launch, gpuProcess: number): Promise<number> {
+  process.kill(gpuProcess, "SIGKILL");
+  const next = await until(() => descendantWithType(launch.ready.pid, "gpu-process", gpuProcess), "a new GPU process");
+  assert.equal(launch.child.exitCode ?? launch.child.signalCode, null, "the app runs after a GPU process exit");
+  return next;
+}
+
+function once(child: ChildProcess): Promise<number | null> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(child.exitCode);
+  return new Promise((done) => child.once("exit", (code) => done(code)));
+}
+
+async function killTree(pid: number, exited: Promise<number | null>): Promise<void> {
+  const descendants = descendantsOf(pid);
+  process.kill(pid, "SIGKILL");
+  await exited;
+  for (const pid of descendants) {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {}
+  }
+}
+
+async function quit(launch: Launch): Promise<void> {
+  launch.child.stdin?.end("quit\n");
+  assert.equal(await launch.exited, 0, "Electron quits cleanly");
+}
+
+async function until<T>(read: () => T | undefined | false, what: string): Promise<T> {
+  const deadline = Date.now() + STATE_TIMEOUT_MS;
+  for (;;) {
+    const value = read();
+    if (value !== undefined && value !== false) return value;
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for: ${what}`);
+    await sleep(100);
+  }
+}
+
+function descendantsOf(root: number): number[] {
+  const parents = new Map<number, number>();
+  for (const entry of readdirSync("/proc")) {
+    const pid = Number(entry);
+    if (!Number.isInteger(pid)) continue;
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+      parents.set(pid, Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]));
+    } catch {}
+  }
+  return [...parents.keys()].filter((pid) => {
+    let parent = parents.get(pid);
+    while (parent !== undefined && parent !== root && parent > 1) parent = parents.get(parent);
+    return parent === root;
+  });
+}
+
+function descendantWithType(root: number, type: string, except?: number): number | undefined {
+  return descendantsOf(root).find((pid) => {
+    if (pid === except) return false;
+    try {
+      return readFileSync(`/proc/${pid}/cmdline`, "utf8").split(/[\0 ]/u).includes(`--type=${type}`);
+    } catch {
+      return false;
+    }
+  });
+}
