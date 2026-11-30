@@ -427,7 +427,7 @@ function BrowserView({
     ...(tab
       ? [{ id: "reload", title: t("mobile.browser.reload"), image: "arrow.clockwise" } satisfies MenuAction]
       : []),
-    ...(takeover
+    ...(takeover && takeover.reason !== "sign-in-blocked"
       ? [
           {
             id: "hand-back",
