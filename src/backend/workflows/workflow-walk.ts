@@ -132,7 +132,7 @@ export function nextActions(
     const outside = (before.get(nodeId) ?? []).length > edges.length;
     const answered = edges.some((edge) => {
       const source = latest.get(edge.from);
-      return source !== undefined && edgeActive(edge, source);
+      return source !== undefined && edgeActive(edge, source) && newer(edge);
     });
     if (!answered && (ahead.length > 0 || outside)) {
       actions.push({ nodeId, action: "skip" });
