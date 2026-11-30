@@ -11,6 +11,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useUniwind } from "uniwind";
 import { AndroidStackBackButton } from "@/shared/components/android-header-button";
 import { ANDROID_BLUR } from "@/shared/components/glass-capsule";
+import { EDGE_MASK_WIDTH } from "@/shared/components/progressive-sheet-blur";
 import { typeScale } from "@/shared/lib/type-scale";
 
 const BLUR_INTENSITY = 40;
@@ -80,7 +81,7 @@ export function AndroidHeaderBlur({
         height === undefined ? { bottom: -belowBar } : { height: height + belowBar },
       ]}
       maskElement={
-        <Svg height="100%" width="100%">
+        <Svg height="100%" width={EDGE_MASK_WIDTH}>
           <Defs>
             <LinearGradient id="android-header-mask" x1="0" x2="0" y1="0" y2="1">
               {maskStops(full).map(({ offset, opacity }) => (
@@ -88,7 +89,12 @@ export function AndroidHeaderBlur({
               ))}
             </LinearGradient>
           </Defs>
-          <AnimatedRect fill="url(#android-header-mask)" height="100%" width="100%" animatedProps={maskProps} />
+          <AnimatedRect
+            fill="url(#android-header-mask)"
+            height="100%"
+            width={EDGE_MASK_WIDTH}
+            animatedProps={maskProps}
+          />
         </Svg>
       }
     >

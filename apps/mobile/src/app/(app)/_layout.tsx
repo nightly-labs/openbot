@@ -1,6 +1,7 @@
 import type { AgentTasksSnapshot } from "@openbot/contracts/ipc";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useGlobalSearchParams, useSegments } from "expo-router";
+import { type NavigationState, useNavigationState } from "expo-router/react-navigation";
 import { Stack } from "expo-router/stack";
 import { useThemeColor } from "heroui-native/hooks";
 import { type PropsWithChildren, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -69,6 +70,42 @@ export const unstable_settings = {
   anchor: "connected",
 };
 
+const WORKSPACE_PAGES = new Set([
+  "server-routines/index",
+  "server-routines/agent-routine",
+  "server-routines/channel-routine",
+  "server-tasks",
+  "server-workflows/index",
+  "server-workflows/workflow",
+  "server-workflows/runs",
+  "server-workflows/run",
+  "server-workflows/versions",
+  "server-workflows/version",
+  "server-workflows/github-events",
+  "workflow-editor",
+  "server-usage/index",
+  "server-library",
+  "server-marketplace/index",
+  "remote-desktop/[serverId]",
+]);
+
+const CHAT_PAGES = new Set([
+  "connected",
+  "chat/[agentId]",
+  "side-question/[agentId]",
+  "task/[taskId]",
+  "channel/[channelId]",
+  "browser/[agentId]",
+  "code-preview/[previewId]",
+  "image-gallery/[galleryId]",
+]);
+
+function workspacePageShown(state: NavigationState): boolean {
+  const pages = state.routes.find((route) => route.name === "(app)")?.state?.routes ?? [];
+  const topPage = pages.findLast((route) => WORKSPACE_PAGES.has(route.name) || CHAT_PAGES.has(route.name));
+  return topPage !== undefined && WORKSPACE_PAGES.has(topPage.name);
+}
+
 type ShownScreen = { agentId: string; serverId: string | null; taskId: string | null } | null;
 
 function shownScreen(screen: string | undefined, agentId: unknown, serverId: unknown, taskId: unknown): ShownScreen {
@@ -95,7 +132,7 @@ function ShownScreenTracker({ onChange }: { onChange: (shown: ShownScreen) => vo
 
 function AuthenticatedStack() {
   const pushAnimation = useReducedMotion() ? "fade" : "slide_from_right";
-  const chatAnimation = useSplitLayout() ? "fade" : pushAnimation;
+  const columnAnimation = useSplitLayout() ? "fade" : pushAnimation;
   const { t } = useText();
   const background = useThemeColor("background");
   const sheetBackground = String(useCSSVariable("--openbot-bg-sheet") ?? background);
@@ -106,21 +143,21 @@ function AuthenticatedStack() {
     title: "",
   } as const;
   const largeTitlePage = {
-    animation: pushAnimation,
+    animation: columnAnimation,
     contentStyle: { backgroundColor: sheetBackground },
     headerTransparent: true,
     scrollEdgeEffects: { top: "hidden", bottom: "soft" },
     title: "",
   } as const;
   const chatPage = {
-    animation: chatAnimation,
+    animation: columnAnimation,
     contentStyle: { backgroundColor: background },
     fullScreenGestureEnabled: true,
     gestureEnabled: true,
     ...nativeBarOptions,
   } as const;
   const routinePage = {
-    animation: pushAnimation,
+    animation: columnAnimation,
     contentStyle: { backgroundColor: sheetBackground },
     headerStyle: { backgroundColor: isIOS ? "transparent" : sheetBackground },
     headerBlurEffect: "none",
@@ -384,7 +421,7 @@ function AuthenticatedStack() {
         <Stack.Screen
           name="remote-desktop/[serverId]"
           options={{
-            animation: pushAnimation,
+            animation: columnAnimation,
             contentStyle: { backgroundColor: background },
             fullScreenGestureEnabled: false,
             gestureEnabled: true,
@@ -442,6 +479,7 @@ function AuthenticatedStack() {
             headerShown: false,
             scrollEdgeEffects: { top: "hidden", bottom: "soft" },
             presentation: "card",
+            animation: columnAnimation,
           }}
         />
         <Stack.Screen name="server-usage/index" options={largeTitlePage} />
@@ -465,9 +503,11 @@ function AuthenticatedStack() {
 function AuthenticatedSplit({ children }: PropsWithChildren) {
   const onboarding = useHomeOnboarding();
   const { t } = useText();
+  const compact = useNavigationState(workspacePageShown);
   return (
     <AdaptiveSplit
       enabled={!onboarding.active}
+      compact={compact}
       resizeLabel={t("mobile.agent.home.chatListWidth")}
       pane={
         <ChatListPaneProvider>

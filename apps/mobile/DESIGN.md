@@ -165,6 +165,11 @@ is a wide window. An Android tablet gets the same layout as an iPad.
   up with the composer beside them. The phone keeps the large field. Use the hook for a new one.
 - The stack stays mounted when the layout changes. A chat that is open when the device folds stays
   open, with its state. Home then shows the list again under it.
+- A workspace page (Schedule, Threads, Workflows, Marketplace, Usage, Library, Control computer and
+  their pages, `WORKSPACE_PAGES` in `src/app/(app)/_layout.tsx`) shows the pane as the rail while it
+  is the top page under the sheets, and the list comes back with a chat or home. This does not change
+  the saved mode, and a drag opens the list again until the next workspace page. Beside the pane,
+  chats and workspace pages open with a fade, not a push.
 - On a wide window, `connected` shows the empty detail, the pane draws its own bar (the native bar
   belongs to the stack), a chat opens in place of the chat before it, and a chat beside the pane has
   no Back and no edge swipe (`useSplitDetailRoot`).
