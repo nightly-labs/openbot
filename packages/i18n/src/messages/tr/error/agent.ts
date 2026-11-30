@@ -175,6 +175,8 @@ export const messages = {
     "“Yalnızca çalışma alanı” seçeneği, OpenBot'un bulamadığı {tool} aracına ihtiyaç duyar. Aracı yükleyin veya ajan ayarlarından Tam erişim'i seçin.",
   "error.agent.codexSandboxUnavailable":
     "“Yalnızca çalışma alanı” Codex korumalı alanına ihtiyaç duyar, ancak Codex bu bilgisayarda onu başlatamıyor, bu yüzden ajanın komutları başarısız oluyor. Ajan ayarlarından Önce sor'u veya Tam erişim'i seçin.",
+  "error.agent.codexSandboxLinkRefused":
+    '"Yalnızca çalışma alanı" bu ajanın klasörlerinden birini kullanamıyor, çünkü yolu "Yalnızca çalışma alanı" olan bir ajanın değiştirebileceği bir bağlantıdan geçiyor. Bu bağlantıyı kaldırın veya ajan ayarlarında "Önce sor" ya da "Tam erişim" seçin.',
   "error.agent.claudeSandboxUnavailable":
     "“Yalnızca çalışma alanı” Claude korumalı alanına ihtiyaç duyar, ancak Claude bu bilgisayarda onu başlatamıyor: {reason}. Ajan ayarlarından Tam erişim'i veya başka bir sağlayıcıyı seçin.",
   "error.agent.claudeNoSandbox":

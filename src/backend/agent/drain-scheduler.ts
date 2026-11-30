@@ -65,7 +65,7 @@ import type { ThreadLifecycle } from "./thread-lifecycle";
 import type { DeliveryStart } from "./turn-lifecycle";
 import { TurnSlots } from "./turn-slots";
 import type { UsageLimitGate } from "./usage-limit-gate";
-import { checkAgentFolders, codexSandboxPolicy, workspaceWritableRoots } from "./workspace-sandbox";
+import { checkAgentFolders, codexSandboxPolicy, providerWorkspace } from "./workspace-sandbox";
 
 export const REMOVED_ENDPOINT_MESSAGE = sourceText("error.agent.endpointRemoved");
 
@@ -1095,7 +1095,20 @@ export class DrainScheduler {
       const startTurn = (providerThreadId: string) =>
         Effect.gen({ self: this }, function* () {
           yield* drainStep(requireServedModel(this.#providers.configRevision(client)));
-          const sandboxPolicy = yield* codexSandboxPolicy(agent, this.#store.sharedRoot, this.#threads.writeAreas());
+          const writeAreas = this.#threads.writeAreas();
+          const { cwd, runtimeWorkspaceRoots } = yield* providerWorkspace(
+            agent,
+            client.provider,
+            this.#store.sharedRoot,
+            writeAreas,
+          ).pipe(toDeliveryStartFailed);
+          const sandboxPolicy = yield* codexSandboxPolicy(
+            agent,
+            client.provider,
+            this.#store.sharedRoot,
+            writeAreas,
+            runtimeWorkspaceRoots,
+          ).pipe(toDeliveryStartFailed);
           return yield* this.#threads
             .requestWithArchivedThreadRecovery(
               agent,
@@ -1119,8 +1132,8 @@ export class DrainScheduler {
                 wakeAfterCommands: inOwnChat(providerThreadId),
                 ...this.#threads.writeAreasParam(agent, client),
                 input: inputForThread(providerThreadId),
-                cwd: agent.workspacePath,
-                runtimeWorkspaceRoots: workspaceWritableRoots(agent, this.#store.sharedRoot),
+                cwd,
+                runtimeWorkspaceRoots,
                 approvalPolicy: this.#threads.approvalPolicy(agent),
                 approvalsReviewer: "user",
                 sandboxPolicy,

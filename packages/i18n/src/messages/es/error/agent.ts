@@ -188,6 +188,8 @@ export const messages = {
     "Solo espacio de trabajo requiere {tool}, que OpenBot no encontró. Instálalo o elige Acceso completo en los ajustes del agente.",
   "error.agent.codexSandboxUnavailable":
     "«Solo espacio de trabajo» necesita el sandbox de Codex, que Codex no puede iniciar en este ordenador, así que los comandos del agente fallan. Elige Preguntar antes o Acceso completo en los ajustes del agente.",
+  "error.agent.codexSandboxLinkRefused":
+    "«Solo espacio de trabajo» no puede usar una carpeta de este agente, porque su ruta pasa por un enlace que un agente con «Solo espacio de trabajo» puede cambiar. Quita ese enlace o elige «Preguntar antes» o «Acceso completo» en los ajustes del agente.",
   "error.agent.claudeSandboxUnavailable":
     "«Solo espacio de trabajo» necesita el sandbox de Claude, que Claude no puede iniciar en este ordenador: {reason}. Elige Acceso completo u otro proveedor en los ajustes del agente.",
   "error.agent.claudeNoSandbox":
