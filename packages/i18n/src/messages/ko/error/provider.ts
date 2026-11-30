@@ -98,6 +98,9 @@ export const messages = {
   "error.provider.runtimeReplacing": "다른 인스턴스가 런타임을 교체하는 중이어서 설치할 수 없었어요.",
   "error.provider.runtimeFilesInUse":
     "다른 프로그램이 런타임 파일을 열고 있어서 설치할 수 없었어요. 해당 프로그램을 닫은 후 다시 시도해 주세요.",
+  "error.provider.runtimeInstallFailed":
+    "다운로드는 완료되었지만 OpenBot이 파일을 설치하지 못했어요. 백신 프로그램이나 다른 프로그램이 파일을 차단할 수 있어요. 다시 시도해 주세요.",
+  "error.provider.runtimeSetupFailed": "OpenBot이 설정을 마치지 못했어요. 다시 시도해 주세요.",
   "error.provider.metadataHttp": "런타임 메타데이터 다운로드가 HTTP {status}(으)로 실패했어요.",
   "error.provider.metadataIntegrity": "런타임 메타데이터가 무결성 검사에 실패했어요.",
   "error.provider.diskSpace": "이 제공자를 설치할 디스크 공간이 부족해요.",

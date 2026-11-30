@@ -29,7 +29,7 @@ x-remote-api-environment: &remote-api-environment
   SIGNAL_ENTRY_HOST: ${SIGNAL_ENTRY_HOST:-}
   SIGNAL_PUBLIC_IPV4: ${SIGNAL_PUBLIC_IPV4:-}
   TURN_PORT: 3478
-  TURN_TLS_PORT: 5349
+  TURN_TLS_PORT: ${TURN_TLS_PORT:-5349}
 
 services:
   acme:

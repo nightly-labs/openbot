@@ -94,6 +94,7 @@ import { createThreadQueue } from "./stores/thread-queue-edit";
 import { createVoiceConversation } from "./stores/voice-conversation-store";
 import { createVoiceStore } from "./stores/voice-store";
 import { claimVoiceLanguageNotice } from "./voice-language-notice";
+import { voiceStopNoticeText } from "./voice-status";
 
 const READER_INPUT_WINDOW_MS = 250;
 
@@ -200,8 +201,8 @@ export function createConversationViewScope(props: ConversationProps) {
     setVoiceThreadKey,
     voiceLevels,
     setVoiceLevels,
-    voiceLimitReached,
-    setVoiceLimitReached,
+    voiceStopNotice,
+    setVoiceStopNotice,
     voiceLanguageChoice,
     setVoiceLanguageChoice,
     markingRead,
@@ -1019,9 +1020,13 @@ export function createConversationViewScope(props: ConversationProps) {
     clearConversationError,
     setConversationError,
     viewIsMounted,
-    setVoiceLimitReached: (target, reached) =>
-      setVoiceLimitReached((current) =>
-        reached ? target : current?.agentId === target.agentId && current.serverId === target.serverId ? null : current,
+    setVoiceStopNotice: (target, notice) =>
+      setVoiceStopNotice((current) =>
+        notice
+          ? { ...target, notice }
+          : current?.agentId === target.agentId && current.serverId === target.serverId
+            ? null
+            : current,
       ),
     offerVoiceLanguageChoice: (target) => {
       if (claimVoiceLanguageNotice()) setVoiceLanguageChoice(target);
@@ -1053,7 +1058,7 @@ export function createConversationViewScope(props: ConversationProps) {
         requestDraftFocus(key);
       },
       reportError: (message) => actionToast.error(message),
-      reportLimit: () => toast.warning(currentText().t("composer.voice.limitReached")),
+      reportStop: (notice) => toast.warning(voiceStopNoticeText(notice)),
     },
   });
   const { startVoiceRecording, stopVoiceRecording, stopVoiceRecordingAndSend, cancelVoiceRecording } = voice;
@@ -1156,13 +1161,15 @@ export function createConversationViewScope(props: ConversationProps) {
       onSend: stopVoiceRecordingAndSend,
     };
   };
-  const voiceLimitNotice = () => {
-    const reached = voiceLimitReached();
-    return Boolean(
-      reached && reached.agentId === conversationOwnerId(props) && reached.serverId === (props.server?.id ?? "local"),
-    );
+  const shownVoiceStopNotice = () => {
+    const stopped = voiceStopNotice();
+    return stopped &&
+      stopped.agentId === conversationOwnerId(props) &&
+      stopped.serverId === (props.server?.id ?? "local")
+      ? stopped.notice
+      : null;
   };
-  const dismissVoiceLimitNotice = () => setVoiceLimitReached(null);
+  const dismissVoiceStopNotice = () => setVoiceStopNotice(null);
   const voiceLanguageNotice = () => {
     const offered = voiceLanguageChoice();
     return Boolean(
@@ -1191,9 +1198,9 @@ export function createConversationViewScope(props: ConversationProps) {
     }
   };
   createEffect(
-    () => voiceLimitNotice() && !currentDraft().text.trim(),
+    () => shownVoiceStopNotice() !== null && !currentDraft().text.trim(),
     (emptied) => {
-      if (emptied) dismissVoiceLimitNotice();
+      if (emptied) dismissVoiceStopNotice();
     },
   );
   const [promptComposerAnswer, setPromptComposerAnswer] = createSignal<QuestionPromptComposerAnswer>();
@@ -3088,8 +3095,8 @@ export function createConversationViewScope(props: ConversationProps) {
     updateUnreadDividerVisibility,
     voiceElapsedSeconds,
     voiceLevels,
-    voiceLimitNotice,
-    dismissVoiceLimitNotice,
+    shownVoiceStopNotice,
+    dismissVoiceStopNotice,
     voiceLanguageNotice,
     dismissVoiceLanguageNotice,
     chooseOtherVoiceLanguage,

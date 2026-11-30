@@ -98,6 +98,9 @@ export const messages = {
   "error.provider.runtimeReplacing": "Не удалось установить среду выполнения, потому что другой экземпляр заменяет её.",
   "error.provider.runtimeFilesInUse":
     "Не удалось установить среду выполнения, потому что другая программа держит её файлы открытыми. Закройте её и повторите попытку.",
+  "error.provider.runtimeInstallFailed":
+    "Загрузка завершена, но OpenBot не смог установить файлы. Их может блокировать антивирус или другая программа. Повторите попытку.",
+  "error.provider.runtimeSetupFailed": "OpenBot не смог завершить настройку. Повторите попытку.",
   "error.provider.metadataHttp": "Загрузка метаданных среды выполнения не удалась: HTTP {status}.",
   "error.provider.metadataIntegrity": "Метаданные среды выполнения не прошли проверку целостности.",
   "error.provider.diskSpace": "Для этого провайдера недостаточно свободного места на диске.",
