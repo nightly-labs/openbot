@@ -102,7 +102,9 @@ function paletteTheme(element: HTMLElement): ITheme {
   const accent = color("--openbot-accent-text");
   const warning = color("--openbot-warning-text");
   const selection = color("--openbot-bg-control-active");
-  const sliders = [0.25, 0.4, 0.5].map((opacity) => color("--openbot-text-muted", opacity));
+  const slider = color("--openbot-text-muted", 0.25);
+  const sliderHover = color("--openbot-text-muted", 0.4);
+  const sliderActive = color("--openbot-text-muted", 0.5);
   probe.remove();
   return {
     background: SEE_THROUGH,
@@ -110,9 +112,9 @@ function paletteTheme(element: HTMLElement): ITheme {
     cursor: foreground,
     cursorAccent: surface,
     selectionBackground: selection,
-    scrollbarSliderBackground: sliders[0],
-    scrollbarSliderHoverBackground: sliders[1],
-    scrollbarSliderActiveBackground: sliders[2],
+    scrollbarSliderBackground: slider,
+    scrollbarSliderHoverBackground: sliderHover,
+    scrollbarSliderActiveBackground: sliderActive,
     black: muted,
     brightBlack: muted,
     red: danger,
