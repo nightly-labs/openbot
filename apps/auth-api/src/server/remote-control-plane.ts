@@ -11,7 +11,11 @@ import { DEFAULT_TEAM_MEMBER_LIMIT } from "@openbot/contracts/input-limits";
 import { isAvatarColor } from "@openbot/contracts/ipc";
 import { isSignalHomeId } from "@openbot/contracts/ipc-host-signal-home";
 import type { MobileConnectHostBinding } from "@openbot/contracts/mobile-connect";
-import { INGRESS_TICKET_ROUTES, type IngressTicketRoute } from "@openbot/contracts/remote-control-plane";
+import {
+  INGRESS_TICKET_ROUTES,
+  type IngressHomeRequest,
+  type IngressTicketRoute,
+} from "@openbot/contracts/remote-control-plane";
 import { type DynamicRecord, isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import type { RemoteAuthEvent } from "@openbot/contracts/signal-protocol/auth-events";
 import {
@@ -475,6 +479,29 @@ const INGRESS_ROUTE_QUERIES: Record<IngressTicketRoute, string> = {
       AND account_id = (SELECT owner_user_id FROM remote_hosts WHERE host_id = ?)
     ORDER BY connected_at DESC LIMIT ?`,
 };
+
+type SignalIngressHomeMode = "off" | "on" | "drain";
+
+function signalIngressHomeMode(value: string | undefined): SignalIngressHomeMode {
+  const mode = value?.trim();
+  return mode === "on" || mode === "drain" ? mode : "off";
+}
+
+interface IngressHomeRow {
+  signal_home: string | null;
+  ingress_signal_home: string | null;
+}
+
+function ingressTicketHome(
+  signal: RemoteSignalPlan,
+  mode: SignalIngressHomeMode,
+  request: IngressHomeRequest | null,
+  row: IngressHomeRow,
+): RemoteSignalHome | null {
+  if (request === "keep") return configuredSignalHome(signal, row.ingress_signal_home);
+  if (request === "place" && mode === "on") return configuredSignalHome(signal, row.signal_home);
+  return null;
+}
 
 function ingressRouteBindings(route: IngressTicketRoute, hostId: string): (string | number)[] {
   if (route === "slack") return [hostId, SLACK_ROUTE_TEAMS_LIMIT];
@@ -1237,6 +1264,7 @@ class RemoteDependencies extends Context.Service<
     schedule: ((delivery: Effect.Effect<void, RemoteFailure>) => void) | null;
     fetch: RemoteFetch;
     signal: RemoteSignalPlan | null;
+    ingressHomeMode: SignalIngressHomeMode;
     webhookUrls: readonly string[];
     webhookSecret: string | null;
     hostState: HostStateStore | null;
@@ -1276,6 +1304,7 @@ export class RemoteControlPlane {
       | "HOST_STATE_MODE"
       | "ACCOUNT_LIVE"
       | "ACCOUNT_LIVE_MODE"
+      | "SIGNAL_INGRESS_HOME_MODE"
     >,
     options: {
       fetch?: RemoteFetch;
@@ -1318,6 +1347,7 @@ export class RemoteControlPlane {
       schedule,
       fetch: fetcher,
       signal: sharedSignalPlan(bindings),
+      ingressHomeMode: signalIngressHomeMode(bindings.SIGNAL_INGRESS_HOME_MODE),
       webhookUrls,
       webhookSecret,
       hostState:
@@ -3234,11 +3264,22 @@ export class RemoteControlPlane {
   ).bind(this);
 
   readonly ingressHome = Effect.fn("RemoteControlPlane.ingressHome")(
-    function* (): Effect.fn.Return<IngressHome | null, never, RemoteDependencies> {
-      const signal = (yield* RemoteDependencies).signal;
+    function* (hostId: string | null): Effect.fn.Return<IngressHome | null, RemoteFailure, RemoteDependencies> {
+      const dependencies = yield* RemoteDependencies;
+      const signal = dependencies.signal;
       if (!signal) return null;
       const url = signalHttpOrigin(signal.entryUrl);
-      return url ? { id: null, url } : null;
+      const entry = url ? { id: null, url } : null;
+      if (dependencies.ingressHomeMode === "off" || hostId === null) return entry;
+      const row = yield* remoteCall(() =>
+        dependencies.database
+          .prepare("SELECT ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1")
+          .bind(hostId)
+          .first<{ ingress_signal_home: string | null }>(),
+      );
+      const home = configuredSignalHome(signal, row?.ingress_signal_home ?? null);
+      const homeUrl = home ? signalHttpOrigin(home.url) : null;
+      return home && homeUrl ? { id: home.id, url: homeUrl } : entry;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -4194,6 +4235,7 @@ export class RemoteControlPlane {
       hostId: string,
       machineToken: string,
       wanted: ReadonlySet<IngressTicketRoute>,
+      homeRequest: IngressHomeRequest | null = null,
     ) {
       const dependencies = yield* RemoteDependencies;
       const host = yield* this.authenticateHost(hostId, machineToken);
@@ -4211,10 +4253,23 @@ export class RemoteControlPlane {
       const statements = reads.map((route) =>
         dependencies.database.prepare(INGRESS_ROUTE_QUERIES[route]).bind(...ingressRouteBindings(route, hostId)),
       );
-      const results =
-        statements.length === 0
-          ? []
-          : yield* remoteCall(() => dependencies.database.batch<IngressRouteRow>(statements));
+      const mode = dependencies.ingressHomeMode;
+      const [results, homeRow] = yield* Effect.all(
+        [
+          statements.length === 0
+            ? Effect.succeed([])
+            : remoteCall(() => dependencies.database.batch<IngressRouteRow>(statements)),
+          mode === "off"
+            ? Effect.succeed(null)
+            : remoteCall(() =>
+                dependencies.database
+                  .prepare("SELECT signal_home, ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1")
+                  .bind(hostId)
+                  .first<IngressHomeRow>(),
+              ),
+        ],
+        { concurrency: "unbounded" },
+      );
       const rowsOf = (route: IngressTicketRoute): IngressRouteRow[] => results[reads.indexOf(route)]?.results ?? [];
       const now = dependencies.now();
       const routes: IngressTicketResults = {};
@@ -4263,6 +4318,15 @@ export class RemoteControlPlane {
           routes: webhookRoutes.map((route) => route.id),
         };
       }
+      const home = homeRow ? ingressTicketHome(signal, mode, homeRequest, homeRow) : null;
+      const homeId = home?.id ?? null;
+      if (homeRow && homeRequest !== "keep" && homeRow.ingress_signal_home !== homeId)
+        yield* remoteCall(() =>
+          dependencies.database
+            .prepare("UPDATE remote_hosts SET ingress_signal_home = ? WHERE host_id = ?")
+            .bind(homeId, hostId)
+            .run(),
+        );
       const issued = yield* dependencies.signer.issue({
         sessionId: `host-${hostId}`,
         hostId,
@@ -4271,9 +4335,10 @@ export class RemoteControlPlane {
         role: "host",
         authEpoch: host.auth_epoch,
         sessionExpiresAt: PERSISTENT_SESSION_EXPIRES_AT,
+        ...(home ? { signal: home.id } : {}),
         now,
       });
-      return { ...issued, signalUrl: signal.entryUrl, routes };
+      return { ...issued, signalUrl: home?.url ?? signal.entryUrl, routes };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);

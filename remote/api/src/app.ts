@@ -528,21 +528,35 @@ export function createRemoteApiApp(
         const update = body ? telegramUpdate(body) : null;
         if (!body || !update || !signal.acceptTelegramRequest(`chat:${botId}:${update.chatId}`))
           return emptyResponse(200);
-        if (!signal.holdsTelegramChat(botId, update.chatId)) {
-          const remoteAddress = server?.requestIP(request)?.address;
+        const remoteAddress = server?.requestIP(request)?.address;
+        const route: IngressRoute = { platform: "telegram", botId, chatId: update.chatId };
+        const senderAddress = () =>
+          forward.kind === "forwarded" ? forward.address : clientAddress(request, remoteAddress);
+        const holdsChat = () => signal.holdsTelegramChat(botId, update.chatId);
+        const linkChat = async () =>
+          update.linkCode
+            ? await runtime.runPromise(signal.linkTelegramChat(botId, update.chatId, update.linkCode))
+            : false;
+        let linked: boolean | null = null;
+        if (!holdsChat()) {
           const moved = await handOff(request, body, remoteAddress);
           if (moved) return moved;
-          const address = forward.kind === "forwarded" ? forward.address : clientAddress(request, remoteAddress);
-          const route: IngressRoute = { platform: "telegram", botId, chatId: update.chatId };
-          const forwarded = await forwardToHome(route, request, body, address, forward);
-          if (forwarded) return forwarded;
-          const kept = keepLocally(forward);
-          if (kept === "refuse") return forwardRefusedResponse();
-          if (kept === "unavailable") return emptyResponse(503);
+          if (forward.kind === "direct") linked = await linkChat();
+          if (!holdsChat()) {
+            const forwarded = await forwardToHome(route, request, body, senderAddress(), forward);
+            if (forwarded) return forwarded;
+            const kept = keepLocally(forward);
+            if (kept === "refuse") return forwardRefusedResponse();
+            if (kept === "unavailable") return emptyResponse(503);
+          }
         }
-        const linked = update.linkCode
-          ? await runtime.runPromise(signal.linkTelegramChat(botId, update.chatId, update.linkCode))
-          : false;
+        if (linked === null) {
+          linked = await linkChat();
+          if (linked && !holdsChat()) {
+            const forwarded = await forwardToHome(route, request, body, senderAddress(), forward);
+            if (forwarded) return forwarded;
+          }
+        }
         signal.deliverTelegram(
           botId,
           update.chatId,
