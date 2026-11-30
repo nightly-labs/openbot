@@ -108,7 +108,7 @@ export class IdleRestart {
   readonly #attempt = Effect.fn("IdleRestart.attempt")(function* (this: IdleRestart) {
     const status = this.#status;
     if (!status || status.error) return;
-    if (status.target === "update") {
+    if (status.target === "update" && this.#updater.getStatus().phase === "ready") {
       const staged = yield* Effect.result(this.#updater.stageUpdate());
       if (this.#status !== status || this.#restarting) return;
       if (Result.isFailure(staged)) {

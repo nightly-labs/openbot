@@ -553,12 +553,33 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     return Effect.gen({ self: this }, function* () {
       if (!this.#canInstall() || this.#installStarted)
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.notReady")) });
-      yield* this.#stage().pipe(
-        Effect.mapError(
-          () => new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) }),
+      if (this.#managedByHost) return yield* new UpdateOperationFailure({ cause: new Error(MANAGED_HOST_MESSAGE) });
+      this.#pendingInstallRequests += 1;
+      yield* Effect.gen({ self: this }, function* () {
+        const siblings = yield* this.#siblingInstances();
+        if (siblings.length > 0)
+          return yield* new UpdateOperationFailure({ cause: new Error(this.#siblingSessionMessage(siblings)) });
+        const bundle = this.#options.platform === "darwin" ? this.#options.appBundlePath : undefined;
+        if (bundle && (yield* isOnReadOnlyVolume(bundle))) return;
+        yield* this.#stage().pipe(
+          Effect.mapError(
+            () => new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) }),
+          ),
+        );
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.#pendingInstallRequests -= 1;
+          }),
         ),
       );
     });
+  }
+
+  #siblingInstances(): Effect.Effect<readonly OpenBotSiblingInstance[], UpdateOperationFailure> {
+    return Effect.suspend(
+      () => this.#options.checkSiblingInstances?.() ?? Effect.succeed<readonly OpenBotSiblingInstance[]>([]),
+    ).pipe(Effect.mapError(({ cause }) => new UpdateOperationFailure({ cause })));
   }
 
   #stage(): Effect.Effect<void, UpdateOperationFailure> {
@@ -608,10 +629,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   #install(): Effect.Effect<void, UpdateOperationFailure> {
     return Effect.gen({ self: this }, function* () {
       this.#pendingInstallRequests += 1;
-      const siblings = yield* Effect.suspend(
-        () => this.#options.checkSiblingInstances?.() ?? Effect.succeed<readonly OpenBotSiblingInstance[]>([]),
-      ).pipe(
-        Effect.mapError(({ cause }) => new UpdateOperationFailure({ cause })),
+      const siblings = yield* this.#siblingInstances().pipe(
         Effect.ensuring(
           Effect.sync(() => {
             this.#pendingInstallRequests -= 1;
