@@ -369,6 +369,16 @@ Signal gives one port for all its relays, so set 443 only when the machine of ea
 1. `apt install libnginx-mod-stream`. Copy `nginx/openbot-remote-stream.conf` to `/etc/nginx/` and add
    `include /etc/nginx/openbot-remote-stream.conf;` to `/etc/nginx/nginx.conf`, at the top level, after
    the `modules-enabled` include.
+
+   Each Signal socket now uses 4 nginx connections in place of 2: the stream accept, the hop to
+   127.0.0.1:8444, the HTTPS accept, and the hop to Signal. Before the reload, make sure that
+   `worker_processes` × `worker_connections` is at least 6 times the peak socket count of the home
+   (the `sockets` totals in the handoff output), and that `worker_rlimit_nofile` is at least
+   `worker_connections`. The homes use `worker_connections 32768;` and `worker_rlimit_nofile 131072;`.
+   When the limit is too low, nginx logs `worker_connections are not enough` and resets new connections.
+   Old connections stay, so the failure starts only when many clients reconnect, for example after a
+   handoff. On 2026-11-30, us (4 workers × 8192, about 14,000 sockets) refused new connections for
+   about 2 minutes after its handoff.
 2. In each HTTPS server of the machine, replace the `listen 443` lines with these three:
 
    ```nginx
