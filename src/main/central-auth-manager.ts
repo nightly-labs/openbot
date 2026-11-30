@@ -100,7 +100,7 @@ import {
 } from "./central-auth-records";
 import { awaitCompanySignIn, type CompanySignInBrowser, CompanySignInBrowserError } from "./company-sign-in-browser";
 import type { NotificationRelayRequest } from "./push-notifications";
-import type { WatchWidgetPush } from "./watch-widget-push";
+import type { WatchWearPush, WatchWidgetPush } from "./watch-widget-push";
 
 interface CentralAuthEvents {
   changed: [state: CentralAuthState];
@@ -1115,6 +1115,33 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ machineToken, token: push.token, environment: push.environment }),
+        },
+        () => undefined,
+      ).pipe(
+        Effect.as("sent" as const),
+        Effect.catch(({ cause: error }) =>
+          error instanceof AuthApiError && error.status === 410
+            ? Effect.succeed("gone" as const)
+            : Effect.fail(new CentralAuthOperationError({ cause: error })),
+        ),
+      );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly sendWatchWearPush = Effect.fn("CentralAuth.sendWatchWearPush")(
+    function* (
+      this: CentralAuthManager,
+      hostId: string,
+      push: WatchWearPush,
+    ): Effect.fn.Return<"sent" | "gone", CentralAuthOperationError, CentralAuthTransport> {
+      const machineToken = yield* this.#hostMachineToken(hostId);
+      return yield* this.#requestEffect(
+        `/v2/remote/hosts/${encodeURIComponent(hostId)}/wear-push`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ machineToken, token: push.token, urgent: push.urgent }),
         },
         () => undefined,
       ).pipe(
