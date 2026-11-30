@@ -88,11 +88,16 @@ export const messages = {
   "error.provider.downloadNoData": "הורדת סביבת ההרצה לא החזירה נתונים.",
   "error.provider.downloadStalled":
     "ההורדה נעצרה כי לא הגיעו נתונים במשך דקה. יש לבדוק את החיבור לאינטרנט ואז לנסות שוב.",
+  "error.provider.downloadUnreachable":
+    "OpenBot לא הצליח להוריד קובץ של סביבת ההרצה. יש לבדוק את החיבור לאינטרנט ואז לנסות שוב.",
   "error.provider.downloadSize": "לקובץ שהורד של סביבת ההרצה יש גודל לא צפוי.",
   "error.provider.downloadIntegrity": "הורדת סביבת ההרצה נכשלה בבדיקת השלמות.",
   "error.provider.runtimeReplacing": "לא ניתן להתקין את סביבת ההרצה כי מופע אחר מחליף אותה.",
   "error.provider.runtimeFilesInUse":
     "לא ניתן להתקין את סביבת ההרצה כי תוכנה אחרת מחזיקה את הקבצים שלה פתוחים. יש לסגור אותה ולנסות שוב.",
+  "error.provider.runtimeInstallFailed":
+    "ההורדה הסתיימה, אבל OpenBot לא הצליח להתקין את הקבצים. תוכנת אנטי-וירוס או תוכנה אחרת יכולה לחסום אותם. אפשר לנסות שוב.",
+  "error.provider.runtimeSetupFailed": "OpenBot לא הצליח לסיים את ההגדרה. אפשר לנסות שוב.",
   "error.provider.metadataHttp": "הורדת המטא-נתונים של סביבת ההרצה נכשלה עם HTTP {status}.",
   "error.provider.metadataIntegrity": "המטא-נתונים של סביבת ההרצה נכשלו בבדיקת השלמות.",
   "error.provider.diskSpace": "אין מספיק שטח דיסק פנוי בשביל הספק הזה.",
@@ -172,6 +177,8 @@ export const messages = {
     "{provider} לא פתח צ׳אט חדש בזמן, ולכן ההודעה הזו לא התחילה. במחשב שמריץ את OpenBot, יש לפתוח את ספקים, לבחור את {provider} וללחוץ על הפעלה מחדש. אחר כך יש לנסות שוב.",
   "error.provider.sessionResumeTimedOut":
     "{provider} לא פתח את הצ׳אט הזה בזמן, ולכן ההודעה הזו לא התחילה. במחשב שמריץ את OpenBot, יש לפתוח את ספקים, לבחור את {provider} וללחוץ על הפעלה מחדש. אחר כך יש לנסות שוב.",
+  "error.provider.acpSessionOpenTimedOut":
+    "{provider} לא פתח את הצ׳אט הזה בזמן, ולכן ההודעה הזו לא התחילה. יש לשלוח את ההודעה שוב.",
   "error.provider.serviceUnreachable":
     "{provider} לא מצליח להתחבר לשירות שלו. יש לבדוק את החיבור לאינטרנט. OpenBot ינסה שוב.",
   "error.provider.serviceUnreachableRefresh":
@@ -268,6 +275,8 @@ export const messages = {
     "OpenCode לא הצליח להתחבר לספק המודלים. יש לבדוק את חיבור הרשת של המחשב שמריץ את OpenBot ואז לנסות שוב.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT עדיין מכין את ההיסטוריה המקומית שלו אחרי הפעלה קודמת. יש להמתין כמה דקות ואז לנסות שוב.",
+  "error.provider.codexWorkspaceMissing":
+    "{provider} לא קיבל את סביבת העבודה שבחרת. יש להתחבר שוב ולבחור בחשבון האישי שלך או בסביבת עבודה אחרת.",
   "error.provider.codexThreadInUse":
     "אפליקציית Codex אחרת פתחה את הצ'אט הזה, למשל אפליקציית Codex למחשב, Codex CLI או תוסף IDE. רק אפליקציה אחת בכל פעם יכולה לכתוב לצ'אט של Codex. יש לסגור את הצ'אט באותה אפליקציה ואז לשלוח את ההודעה שוב.",
   "error.provider.realtimeLimitZero":
@@ -318,12 +327,16 @@ export const messages = {
     "Gemini דחה את הבקשה כי הושגה מגבלת קצב או מכסת התוכנית. יש להמתין כמה דקות או לבחור מודל אחר, ואז לנסות שוב.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google מדווחת שהושגה מגבלת שימוש של Gemini. המגבלה יכולה לחול על מודל אחד, ולכן דף השימוש של התוכנית שלך יכול להראות שנשאר עוד. יש לבחור מודל Gemini אחר, או להמתין לאיפוס.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google עצרה קבוצת מודלים בתוכנית שלך עד לאיפוס המגבלה. למודל Gemini אחר יכולה להיות אותה מגבלה. יש להמתין לאיפוס, או לבחור מודל של ספק אחר.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini לא יכול להשתמש במודל הזה כרגע. יש לבחור מודל אחר ואז לנסות שוב.\n{detail}",
   "error.provider.antigravityServiceFailure":
     "השירות Gemini של Google לא השלים את הבקשה. יש לנסות שוב בעוד כמה דקות.\n{detail}",
   "error.provider.antigravitySignInRefused":
     "Google לא קיבלה את ההתחברות ל-Gemini עבור הבקשה הזו. יש לשלוח את ההודעה שוב. אם השגיאה נמשכת, יש לחבר מחדש את Gemini בהגדרות.\n{detail}",
+  "error.provider.antigravityToolFormatRefused":
+    "Gemini לא יכול לקרוא את פורמט הקלט של כלי מאחת האפליקציות שלך, ולכן הסוכן הזה לא ענה. בחנות, אפליקציות, יש לכבות אפליקציה אחת בכל פעם ולשלוח את ההודעה שוב, או לבחור מודל מספק אחר.",
   "error.provider.antigravityRequestRejected":
     "Gemini דחה את הבקשה הזו. יש לבחור מודל אחר ולשלוח את ההודעה שוב. אם זה נכשל שוב, יש להתחיל צ'אט חדש.\n{detail}",
   "error.provider.antigravityNetwork": "Gemini איבד את החיבור ל-Google. יש לשלוח שוב את ההודעה. ({cause})",

@@ -93,12 +93,17 @@ export const messages = {
   "error.provider.downloadNoData": "La descarga del entorno de ejecución no devolvió datos.",
   "error.provider.downloadStalled":
     "La descarga se detuvo porque no llegaron datos durante un minuto. Comprueba la conexión a internet y vuelve a intentarlo.",
+  "error.provider.downloadUnreachable":
+    "OpenBot no pudo descargar un archivo del entorno de ejecución. Comprueba la conexión a internet y vuelve a intentarlo.",
   "error.provider.downloadSize": "La descarga del entorno de ejecución tiene un tamaño inesperado.",
   "error.provider.downloadIntegrity": "La descarga del entorno de ejecución no superó la comprobación de integridad.",
   "error.provider.runtimeReplacing":
     "No se pudo instalar el entorno de ejecución porque otra instancia lo está reemplazando.",
   "error.provider.runtimeFilesInUse":
     "No se pudo instalar el entorno de ejecución porque otro programa tiene sus archivos abiertos. Ciérralo e inténtalo de nuevo.",
+  "error.provider.runtimeInstallFailed":
+    "La descarga terminó, pero OpenBot no pudo instalar los archivos. Un antivirus u otro programa puede bloquearlos. Vuelve a intentarlo.",
+  "error.provider.runtimeSetupFailed": "OpenBot no pudo terminar la configuración. Vuelve a intentarlo.",
   "error.provider.metadataHttp": "La descarga de metadatos del entorno de ejecución falló con HTTP {status}.",
   "error.provider.metadataIntegrity":
     "Los metadatos del entorno de ejecución no superaron la comprobación de integridad.",
@@ -191,6 +196,8 @@ export const messages = {
     "{provider} no abrió un chat nuevo a tiempo, así que este mensaje no empezó. En el ordenador que ejecuta OpenBot, abre Proveedores, selecciona {provider} y haz clic en Reiniciar. Luego vuelve a intentarlo.",
   "error.provider.sessionResumeTimedOut":
     "{provider} no abrió este chat a tiempo, así que este mensaje no empezó. En el ordenador que ejecuta OpenBot, abre Proveedores, selecciona {provider} y haz clic en Reiniciar. Luego vuelve a intentarlo.",
+  "error.provider.acpSessionOpenTimedOut":
+    "{provider} no abrió este chat a tiempo, así que este mensaje no empezó. Envía el mensaje de nuevo.",
   "error.provider.serviceUnreachable":
     "{provider} no puede conectarse a su servicio. Comprueba tu conexión a internet. OpenBot lo intentará de nuevo.",
   "error.provider.serviceUnreachableRefresh":
@@ -295,6 +302,8 @@ export const messages = {
     "OpenCode no pudo conectarse al proveedor del modelo. Comprueba la conexión de red del equipo que ejecuta OpenBot e inténtalo de nuevo.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT todavía está preparando su historial local después de un inicio anterior. Espera unos minutos y vuelve a intentarlo.",
+  "error.provider.codexWorkspaceMissing":
+    "{provider} no aceptó el espacio de trabajo que elegiste. Vuelve a iniciar sesión y elige tu cuenta personal u otro espacio de trabajo.",
   "error.provider.codexThreadInUse":
     "Otra app de Codex tiene este chat abierto, como la app de escritorio de Codex, Codex CLI o una extensión de IDE. Solo una app a la vez puede escribir en un chat de Codex. Cierra el chat en esa app y vuelve a enviar tu mensaje.",
   "error.provider.realtimeLimitZero":
@@ -349,12 +358,16 @@ export const messages = {
     "Gemini rechazó la solicitud porque se alcanzó un límite de frecuencia o la cuota del plan. Espera unos minutos o elige otro modelo y vuelve a intentarlo.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google indica que se alcanzó un límite de uso de Gemini. El límite puede ser de un solo modelo, así que la página de uso de tu plan puede mostrar más disponible. Elige otro modelo de Gemini o espera al restablecimiento.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google detuvo un grupo de modelos de tu plan hasta que se restablezca el límite. Otro modelo de Gemini puede tener el mismo límite. Espera al restablecimiento o elige un modelo de otro proveedor.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini no puede usar este modelo ahora. Elige otro modelo y vuelve a intentarlo.\n{detail}",
   "error.provider.antigravityServiceFailure":
     "El servicio Gemini de Google no completó la solicitud. Vuelve a intentarlo en unos minutos.\n{detail}",
   "error.provider.antigravitySignInRefused":
     "Google no aceptó el inicio de sesión de Gemini para esta solicitud. Envía tu mensaje de nuevo. Si el error continúa, vuelve a conectar Gemini en Ajustes.\n{detail}",
+  "error.provider.antigravityToolFormatRefused":
+    "Gemini no puede leer el formato de entrada de una herramienta de una de tus apps, así que este agente no respondió. En Marketplace, Apps, desactiva una app cada vez y vuelve a enviar tu mensaje, o elige un modelo de otro proveedor.",
   "error.provider.antigravityRequestRejected":
     "Gemini rechazó esta solicitud. Elige otro modelo y vuelve a enviar tu mensaje. Si vuelve a fallar, inicia un nuevo chat.\n{detail}",
   "error.provider.antigravityNetwork": "Gemini perdió la conexión con Google. Vuelve a enviar tu mensaje. ({cause})",

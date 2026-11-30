@@ -126,13 +126,13 @@ const failure = (error: WatchErrorCode, message: string): WatchCommandReply => (
 });
 
 export interface WatchRelayCommandsOptions {
-  widgetPush?: Pick<WatchWidgetPushService, "register">;
+  widgetPush?: Pick<WatchWidgetPushService, "register" | "registerWear">;
   now?: () => number;
 }
 
 export class WatchRelayCommands {
   readonly #api: WatchRelayTeamApi;
-  readonly #widgetPush: Pick<WatchWidgetPushService, "register"> | null;
+  readonly #widgetPush: Pick<WatchWidgetPushService, "register" | "registerWear"> | null;
   readonly #now: () => number;
   readonly #fullReplies = new Map<string, string>();
 
@@ -192,6 +192,11 @@ export class WatchRelayCommands {
     if (command.type === "widgetPush") {
       if (!this.#widgetPush) return failure("failed", "");
       this.#widgetPush.register(member, { token: command.token, environment: command.environment });
+      return { result: { ok: true }, snapshot: null };
+    }
+    if (command.type === "wearPush") {
+      if (!this.#widgetPush) return failure("failed", "");
+      this.#widgetPush.registerWear(member, command.token);
       return { result: { ok: true }, snapshot: null };
     }
     if (command.type !== "avatars") yield* this.#loadFullReplies(member);

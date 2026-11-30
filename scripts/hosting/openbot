@@ -115,6 +115,7 @@ check_listener() {
   inode=$(stat -c %i "$1") || return 1
   sock=$(ss -xlHe src "$SOCKET" 2>/dev/null |
     awk -v path="$SOCKET" -v inode="ino:$inode" '$5 == path && $9 == "<->" && $10 == inode { print $6 }')
+  if [[ $sock =~ ^-[1-9][0-9]{0,9}$ ]]; then sock=$((sock + 4294967296)); fi
   [[ $sock =~ ^[0-9]+$ ]] || return 1
   pids=$(find /proc/[0-9]*/fd -lname "socket:\[$sock\]" 2>/dev/null | cut -d/ -f3 | sort -u)
   [ -n "$pids" ] || return 1

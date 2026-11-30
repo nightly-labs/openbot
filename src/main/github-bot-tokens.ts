@@ -40,6 +40,7 @@ export class GitHubBotTokens {
   #byRepository = new Map<string, GitHubBotToken>();
   #nextAt = 0;
   #epoch = 0;
+  #invalidations = 0;
   #failureLogged = false;
 
   constructor(options: GitHubBotTokensOptions) {
@@ -66,6 +67,7 @@ export class GitHubBotTokens {
 
   invalidate(): void {
     this.#nextAt = 0;
+    this.#invalidations += 1;
   }
 
   clear(): void {
@@ -80,6 +82,7 @@ export class GitHubBotTokens {
     signal?: AbortSignal,
   ): Effect.fn.Return<boolean, GitHubOperationError> {
     const epoch = this.#epoch;
+    const invalidations = this.#invalidations;
     let refused = false;
     yield* Effect.gen({ self: this }, function* () {
       const response = yield* githubCall((fiberSignal) =>
@@ -134,6 +137,7 @@ export class GitHubBotTokens {
         }),
       ),
     );
+    if (invalidations !== this.#invalidations) this.#nextAt = 0;
     return refused;
   });
 }

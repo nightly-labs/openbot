@@ -1,10 +1,10 @@
 {
-  "version": "0.81.1",
+  "version": "0.81.3",
   "highlights": [
-    "See agent photos, channel pictures and image previews of a joined server again in the desktop app.",
-    "Connect to your servers again within seconds after a Signal update, not after about 5 minutes.",
-    "Use Gemini agents with many apps connected: a turn that loaded OpenBot's tools slowly no longer shows as failed.",
-    "Send /compact to a Claude agent with no false \"no answer\" error.",
-    "Read web terminals in the agent browser, such as the Proxmox console, at normal text size again."
+    "Click \"Keep working\" when an agent stops before the end of a request.",
+    "Let agents finish long requests: they keep going while each turn makes progress.",
+    "Keep using a Claude Code chat when Claude Code loses its saved session.",
+    "See your server list, profile and credits update on your other devices in about 1 second.",
+    "Use OpenBot on Windows with fewer freezes when agents start and stop."
   ]
 }
