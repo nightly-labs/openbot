@@ -84,7 +84,15 @@ import {
 } from "./protocol";
 import type { SignalRefusals } from "./state-snapshot";
 import { runTelegramCall, type SignalTelegram, type TelegramAnswer, telegramFailure } from "./telegram";
-import { isIngressResumeToken, RemoteTokenError, RemoteTokenUnavailableError, type TelegramChatLink } from "./tokens";
+import {
+  isIngressResumeToken,
+  RemoteTokenError,
+  RemoteTokenUnavailableError,
+  type TelegramLinkAnswer,
+  type TelegramLinkRefusal,
+} from "./tokens";
+
+export type TelegramLinkFailure = TelegramLinkRefusal | "telegram_link_unavailable";
 
 interface SlackRoute {
   teams: SlackRouteTeam[];
@@ -131,11 +139,7 @@ export interface RemoteTokenProvider {
     hostId: string,
     chats: TelegramRouteChat[],
   ): Effect.Effect<TelegramRouteChat[], RemoteTokenError>;
-  linkTelegramChat?(
-    botId: string,
-    chatId: string,
-    code: string,
-  ): Effect.Effect<TelegramChatLink | null, RemoteTokenError>;
+  linkTelegramChat?(botId: string, chatId: string, code: string): Effect.Effect<TelegramLinkAnswer, RemoteTokenError>;
   verifyDiscordRoute?(token: string, hostId: string): Effect.Effect<DiscordRoute, RemoteTokenError>;
   validateDiscordRoute?(hostId: string, guilds: DiscordRouteGuild[]): Effect.Effect<string[], RemoteTokenError>;
   verifyWebhookRoute?(token: string, hostId: string): Effect.Effect<WebhookRouteTicket, RemoteTokenError>;
@@ -502,6 +506,14 @@ const TELEGRAM_CALLBACK_TTL_MILLISECONDS = 15 * 60_000;
 const MAXIMUM_TELEGRAM_CALLBACKS = 100_000;
 const TELEGRAM_UNLINKED_NOTICE_INTERVAL_MILLISECONDS = 24 * 60 * 60_000;
 const MAXIMUM_TELEGRAM_UNLINKED_NOTICES = 100_000;
+const TELEGRAM_LINK_REFUSAL_INTERVAL_MILLISECONDS = 30_000;
+const MAXIMUM_TELEGRAM_LINK_REFUSALS = 100_000;
+const TELEGRAM_LINK_FAILURE_TEXT = {
+  telegram_chat_taken: "status.messaging.telegramLinkTaken",
+  telegram_chat_limit: "status.messaging.telegramLinkLimit",
+  telegram_link_invalid: "status.messaging.telegramLinkExpired",
+  telegram_link_unavailable: "status.messaging.telegramLinkFailed",
+} as const;
 const MAXIMUM_PENDING_TELEGRAM_CALLS = 32;
 const TELEGRAM_FORBIDDEN = telegramFailure(403, "forbidden");
 const DISCORD_SESSION_TOKEN_BYTES = 32;
@@ -535,6 +547,7 @@ export class SignalService {
   readonly #telegramCallbacks = new Map<string, { socketId: string; expiresAt: number }>();
   readonly #telegramCalls = new Map<string, Set<Fiber.Fiber<void>>>();
   readonly #telegramUnlinkedNoticeTimes = new Map<string, number>();
+  readonly #telegramLinkRefusalTimes = new Map<string, number>();
   readonly #telegram: SignalTelegram | null;
   readonly #discordGuilds = new Map<string, string>();
   readonly #discordRouteFloor = new Map<string, number>();
@@ -1695,8 +1708,11 @@ export class SignalService {
     Effect.gen({ self: this }, function* () {
       const tokens = yield* SignalTokens;
       if (!this.#telegram || !tokens.linkTelegramChat) return false;
-      const link = yield* tokens.linkTelegramChat(botId, chatId, code).pipe(Effect.catch(() => Effect.succeed(null)));
-      if (!link) return false;
+      const link: TelegramLinkAnswer | "telegram_link_unavailable" = yield* tokens
+        .linkTelegramChat(botId, chatId, code)
+        .pipe(Effect.catch(() => Effect.succeed("telegram_link_unavailable" as const)));
+      if (link === null) return false;
+      if (typeof link === "string") return link;
       const route = telegramRouteKey(botId, chatId);
       if (link.linkedAt < (this.#telegramRouteFloor.get(route) ?? 0)) return false;
       this.#telegramRouteFloor.set(route, link.linkedAt);
@@ -1725,6 +1741,28 @@ export class SignalService {
       return true;
     }),
   );
+
+  refuseTelegramLink(botId: string, chatId: string, failure: TelegramLinkFailure): void {
+    const route = `${telegramRouteKey(botId, chatId)}:${failure}`;
+    const now = Date.now();
+    const last = this.#telegramLinkRefusalTimes.get(route);
+    if (!this.#telegram || (last !== undefined && now - last < TELEGRAM_LINK_REFUSAL_INTERVAL_MILLISECONDS)) return;
+    for (const [key, sentAt] of this.#telegramLinkRefusalTimes) {
+      if (
+        now - sentAt < TELEGRAM_LINK_REFUSAL_INTERVAL_MILLISECONDS &&
+        this.#telegramLinkRefusalTimes.size < MAXIMUM_TELEGRAM_LINK_REFUSALS
+      )
+        break;
+      this.#telegramLinkRefusalTimes.delete(key);
+    }
+    this.#telegramLinkRefusalTimes.delete(route);
+    this.#telegramLinkRefusalTimes.set(route, now);
+    const key =
+      chatId.startsWith("-") && failure !== "telegram_link_unavailable"
+        ? "status.messaging.telegramLinkRefusedGroup"
+        : TELEGRAM_LINK_FAILURE_TEXT[failure];
+    this.#fork(this.#telegram.bot.call(botId, "sendMessage", { chat_id: Number(chatId), text: sourceText(key) }));
+  }
 
   #rememberCallback(key: string, socketId: string, now = Date.now()): void {
     for (const [callback, entry] of this.#telegramCallbacks) {
