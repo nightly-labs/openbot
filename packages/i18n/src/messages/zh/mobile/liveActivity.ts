@@ -12,6 +12,7 @@ export const messages = {
   "mobile.liveActivity.unread": { other: "{count} 条未读" },
   "mobile.liveActivity.moreRequests": { one: "还有 {count} 个请求", other: "还有 {count} 个请求" },
   "mobile.liveActivity.moreChats": { other: "还有 {count} 个" },
+  "mobile.liveActivity.planStep": "第 {current} 步，共 {total} 步",
   "mobile.liveActivity.question.fallback": "{name} 需要你的回答。",
   "mobile.liveActivity.approval.fallback": "请先审阅要执行的操作。",
   "mobile.liveActivity.takeover.fallback": "请完成浏览器中的步骤，助手才能继续。",

@@ -1,5 +1,5 @@
 import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
-import type { AgentRuntimeSnapshot, DynamicIslandPresentation } from "@openbot/contracts/ipc";
+import type { AgentRuntimeSnapshot, ConversationPlan, DynamicIslandPresentation } from "@openbot/contracts/ipc";
 import { LIVE_ACTIVITY_SEALED_LIMIT, type LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import type { LiveActivityPushRegistration } from "@openbot/contracts/team-protocol/live-activity-push-v1";
 import { mobileTranslateFor, resolveLocale } from "@openbot/i18n/mobile";
@@ -46,6 +46,7 @@ export interface LiveActivityPushOptions {
   randomBytes(size: number): Uint8Array;
   memberActive(memberId: string): boolean;
   sideThreadOfTurn?(agentId: string, turnId: string): string | null;
+  planOfTurn?(agentId: string, turnId: string): ConversationPlan | null;
   logger?: { warn(message: string, ...values: unknown[]): void };
 }
 
@@ -314,6 +315,7 @@ export class LiveActivityPushService {
       actionKey: registration.keys.action,
       threadId: this.#threadId(registration, presentation),
       redact: redactText,
+      planOfTurn: (agentId, turnId) => this.#options.planOfTurn?.(agentId, turnId) ?? null,
     });
     return {
       props,
