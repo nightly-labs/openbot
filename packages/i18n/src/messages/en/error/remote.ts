@@ -15,6 +15,8 @@ export const messages = defineMessages("error.remote", {
   "error.remote.testPanelFailed": "The host could not open the test panel.",
   "error.remote.sessionCapacity": "The host already has four active sessions.",
   "error.remote.linuxNeedsX11": "Remote desktop on Linux needs an X11 session. Wayland is not supported.",
+  "error.remote.macosUpdateRequired":
+    "Remote desktop needs macOS {version} or later on the host. Update macOS on the host, then try again.",
   "error.remote.runtimeMissing":
     "The Sunshine and Moonlight Web runtime is missing or is not supported on this host. Install the full OpenBot release on a Mac, a Windows x64 host or a Linux x64 host, then restart OpenBot.",
   "error.remote.testActive": "A remote desktop test is active. Try again when it ends.",
@@ -107,6 +109,8 @@ export const messages = defineMessages("error.remote", {
   "error.remote.fileTransportIsStopped": "The WebRTC file transport is stopped.",
   "error.remote.fileTooLarge": "The file is larger than 100 MB.",
   "error.remote.fileSetTooLarge": "The active file set is larger than 250 MB.",
+  "error.remote.fileSetBusy":
+    "Too many large files are moving at the same time. Wait until they finish, then try again.",
   "error.remote.fileTransferTimeout": "The WebRTC file transfer timed out.",
   "error.remote.fileTransferFailed": "The WebRTC file transfer failed.",
   "error.remote.fileResumeFailed": "The WebRTC file transfer could not resume before its deadline.",

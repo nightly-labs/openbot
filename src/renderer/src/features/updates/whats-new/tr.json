@@ -1,5 +1,72 @@
 [
   {
+    "version": "0.81.3",
+    "date": "2026-11-30",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. \"Çalışmaya devam et\" düğmesi, aşağıdaki daha uzun ajan çalışması ve birçok düzeltme bir sunucuda yalnızca sunucu bu sürümdeyse çalışır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Bir ajanın istek bitmeden durduğunu bildiren satırda \"Çalışmaya devam et\" düğmesi görünür. Ajana durduğu yerden devam etmesini söyler."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Her tur ilerleme kaydettikçe ajanlar uzun isteklerde çalışmaya devam eder. Art arda 3 tur ilerleme kaydedemezse veya 30 otomatik devamdan sonra ajan durur.",
+          "Ajanlar, bir ad ya da dosya biçimi gibi küçük ayrıntıları kendileri seçer ve seçimlerini size söyler. Yalnızca yanıtınız sonucu değiştirdiğinde size sorarlar.",
+          "Sunucu listeniz, profiliniz ve kredileriniz diğer cihazlarınızda yaklaşık 1 saniye içinde güncellenir."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Claude Code, bir sohbetin kayıtlı oturumunu bulamadığında Claude Code ajanı kendini onarır. Önceden her mesaj \"No conversation found with session ID\" hatasıyla başarısız oluyordu.",
+          "Katıldığınız bir sunucuda ajan sohbeti, birkaç mesajdan sonra artık güncellenmeyi durdurmaz.",
+          "Windows'ta OpenBot, ajan programları başlatılırken, durdurulurken veya kontrol edilirken ve bir güncellemeden sonraki ilk dakikalarda daha az donar.",
+          "Google, planınızın Gemini modellerini bir sıfırlama saatine kadar kilitlediğinde, Antigravity ajanı o saate kadar bekler ya da yedek modeline geçer.",
+          "Sunucu başladıktan sonra 15 dakika içinde ajanları başlamayan barındırılan bir sunucu, bir kez kendiliğinden yeniden başlar.",
+          "Sohbet araması daha hızlı, sohbet yanıtları ise daha hızlı akar."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. Daha yüksek hesap sınırı, MCP erişim değişiklikleri ve aşağıdaki birçok düzeltme bir sunucuda yalnızca sunucu bu sürümdeyse çalışır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Chrome uzantısının ayarlarında \"Tarayıcı sekmelerini paylaş\" anahtarı var. Anahtarı kapatana kadar sekme paylaşımı açık kalır."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Bir sağlayıcı artık en fazla 100 hesap tutabilir. Önceden sınır 20'ydi.",
+          "Bir OpenBot Signal sunucusu yeniden başlarken veya bakım için durdurulurken sunucularla bağlantılarınız açık kalır.",
+          "Katıldığınız bir sunucuda, bir üyenin eklediği MCP sunucusu yalnızca bu üyenin yönetebildiği ajanlarda çalışır. Üyeler, yönetemedikleri MCP sunucularının gizli değerlerini artık görmez."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Bir Codex ajanı, çalışırken gönderdiğiniz mesaja artık yanıt verir. Önceden mesaj yanıtsız kalabiliyordu.",
+          "Bir ajan, öne gelmemiş paylaşılan bir Chrome sekmesinde tıklayabilir, yazabilir ve kaydırabilir. Önceden her işlem 20 saniye sonra duruyordu.",
+          "Sunucu değiştirdiğinizde, diğer sunucunun çalışma alanı hazır olur olmaz görünür.",
+          "Menüler, açılır pencereler ve ipuçları, sanal makine gibi CPU ile çizim yapan bir bilgisayarda yeniden düz renkli olur.",
+          "Uzun bir sohbette her yanıt, yanıtladığı mesajın altında görünür."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.0",
     "date": "2026-11-27",
     "notices": [

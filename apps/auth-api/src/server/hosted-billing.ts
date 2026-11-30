@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { createAccountAnalytics } from "./account-analytics";
+import { withAccountLiveCredits } from "./account-live";
 import { BillingOss } from "./billing-oss";
 import { creditPurchaseAlertText, purchaseAlertText } from "./billing-purchase";
 import { BillingSales } from "./billing-sales";
@@ -36,6 +37,8 @@ export type HostedBillingBindings = HostedServerBindings &
       | "BILLING_COUNTRY_REQUIRED"
       | "OPENPANEL_CLIENT_ID"
       | "OPENPANEL_CLIENT_SECRET"
+      | "ACCOUNT_LIVE"
+      | "ACCOUNT_LIVE_MODE"
     >
   >;
 
@@ -50,13 +53,17 @@ export function createHostedBilling(
 ): { billing: BillingService | null; hosting: HostedServerService } {
   const send = options.fetch ?? ((input, init) => fetch(input, init));
   const operatorAlert = createHostedPoolAlert(bindings.HOSTED_POOL_ALERT_WEBHOOK_URL, send);
-  const analytics = createAccountAnalytics({
-    clientId: bindings.OPENPANEL_CLIENT_ID,
-    clientSecret: bindings.OPENPANEL_CLIENT_SECRET,
-    fetch: send,
-    schedule: options.schedule,
-    database: bindings.DB,
-  });
+  const analytics = withAccountLiveCredits(
+    createAccountAnalytics({
+      clientId: bindings.OPENPANEL_CLIENT_ID,
+      clientSecret: bindings.OPENPANEL_CLIENT_SECRET,
+      fetch: send,
+      schedule: options.schedule,
+      database: bindings.DB,
+    }),
+    bindings,
+    options.schedule,
+  );
   const secretKey = bindings.STRIPE_SECRET_KEY?.trim();
   const sales =
     bindings.OPENPANEL_CLIENT_ID?.trim() && bindings.OPENPANEL_CLIENT_SECRET?.trim()

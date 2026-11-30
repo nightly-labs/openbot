@@ -12,6 +12,7 @@ export const messages = {
   "agentSettings.session.resetNamed": "{name} ayarını sıfırla",
   "agentSettings.label": "Ajan ayarları",
   "agentSettings.title": "Ayarlar",
+  "agentSettings.loadFailed": "Ayarlar yüklenemedi",
   "agentSettings.backToDetails": "Ayrıntılara geri dön",
   "agentSettings.closeDetails": "Ayrıntıları kapat",
   "agentSettings.backToSettings": "Ayarlara dön",

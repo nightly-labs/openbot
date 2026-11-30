@@ -162,6 +162,59 @@ function liveVoiceHostFailure(path: string, reference: string | undefined): stri
     : null;
 }
 
+export function settleTeamRequest<T>(
+  hostId: string | null,
+  method: string,
+  path: string,
+  started: number,
+  result: RemoteTeamCommandResult,
+  decode: (value: unknown) => T,
+): T {
+  const request = `${hostId ?? "unknown server"} ${method} ${supportLogUrl(path)}`;
+  const time = `(${Date.now() - started} ms)`;
+  if (!result.ok)
+    supportLog.add(
+      "warn",
+      "connection",
+      `${request} -> failed: ${result.error ?? "no error"}${result.reference ? ` [${result.reference}]` : ""} ${time}`,
+    );
+  else
+    supportLog.add(
+      result.status !== undefined && result.status >= 400 ? "warn" : "info",
+      "connection",
+      `${request} -> ${result.status ?? "no status"} ${time}`,
+    );
+  if (!result.ok)
+    throw referencedError(
+      liveVoiceHostFailure(path, result.reference) ?? result.error ?? sourceText("error.remote.serverRequestFailed"),
+      result.reference,
+    );
+  if (result.status === 409 && isQueueEditRoute(method, path))
+    throw new QueueEditRejectedError(currentText().t("mobile.workspace.error.queueEditRejected"));
+  if (
+    result.status === 409 &&
+    method === "POST" &&
+    (path === TEAM_API_ROUTES.respond.approval ||
+      path === PENDING_APPROVAL_ROUTES.read ||
+      path === PHONE_FEEDBACK_ROUTES.send)
+  )
+    throw new InactiveRequestError(currentText().t("mobile.workspace.error.approvalInactive"));
+  if (result.status === 409 && method === "POST" && path === TEAM_API_ROUTES.respond.prompt)
+    throw new InactiveRequestError(currentText().t("mobile.workspace.error.formUnavailable"));
+  if (
+    result.status === 409 &&
+    method === "POST" &&
+    (path === BROWSER_SECRET_RESPONSE_PATH || path === BROWSER_SECRET_VAULT_ROUTES.respond)
+  )
+    throw new InactiveRequestError(currentText().t("mobile.chat.browserSecret.ended"));
+  if (result.status !== undefined && result.status >= 400)
+    throw referencedError(
+      liveVoiceErrorText(path, result.status, result.body) ?? sourceText("error.remote.serverRequestFailed"),
+      referenceFrom("http", result.status),
+    );
+  return decode(result.body);
+}
+
 const BRIDGE_DOM: DOMProps = {
   ...expoGoDomOptions,
   containerStyle: {
@@ -342,51 +395,7 @@ export const RemoteTeamTransport = memo(
               download?.onProgress,
             );
           const result = await (isBackgroundRead(method, path) ? backgroundLane(send) : send());
-          const request = `${hostIdRef.current ?? "unknown server"} ${method} ${supportLogUrl(path)}`;
-          const time = `(${Date.now() - started} ms)`;
-          if (!result.ok)
-            supportLog.add(
-              "warn",
-              "connection",
-              `${request} -> failed: ${result.error ?? "no error"}${result.reference ? ` [${result.reference}]` : ""} ${time}`,
-            );
-          else
-            supportLog.add(
-              result.status !== undefined && result.status >= 400 ? "warn" : "info",
-              "connection",
-              `${request} -> ${result.status ?? "no status"} ${time}`,
-            );
-          if (!result.ok)
-            throw referencedError(
-              liveVoiceHostFailure(path, result.reference) ??
-                result.error ??
-                sourceText("error.remote.serverRequestFailed"),
-              result.reference,
-            );
-          if (result.status === 409 && isQueueEditRoute(method, path))
-            throw new QueueEditRejectedError(currentText().t("mobile.workspace.error.queueEditRejected"));
-          if (
-            result.status === 409 &&
-            method === "POST" &&
-            (path === TEAM_API_ROUTES.respond.approval ||
-              path === PENDING_APPROVAL_ROUTES.read ||
-              path === PHONE_FEEDBACK_ROUTES.send)
-          )
-            throw new InactiveRequestError(currentText().t("mobile.workspace.error.approvalInactive"));
-          if (result.status === 409 && method === "POST" && path === TEAM_API_ROUTES.respond.prompt)
-            throw new InactiveRequestError(currentText().t("mobile.workspace.error.formUnavailable"));
-          if (
-            result.status === 409 &&
-            method === "POST" &&
-            (path === BROWSER_SECRET_RESPONSE_PATH || path === BROWSER_SECRET_VAULT_ROUTES.respond)
-          )
-            throw new InactiveRequestError(currentText().t("mobile.chat.browserSecret.ended"));
-          if (result.status !== undefined && result.status >= 400)
-            throw referencedError(
-              liveVoiceErrorText(path, result.status, result.body) ?? sourceText("error.remote.serverRequestFailed"),
-              referenceFrom("http", result.status),
-            );
-          return decode(result.body);
+          return settleTeamRequest(hostIdRef.current, method, path, started, result, decode);
         },
         openBrowserView: (options, listener) => {
           const viewId = Crypto.randomUUID();

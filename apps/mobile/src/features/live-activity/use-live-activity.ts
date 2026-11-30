@@ -302,6 +302,7 @@ export function useLiveActivity({
         actionKey: liveActivityHostKeys(phoneSecret, presentation.serverId).keys.action,
         threadId: live.coordinator.requestThreadId(presentation) ?? workingThread(),
         redact: redactText,
+        planStep: (agentId, turnId) => live.coordinator.planStep(presentation.serverId, agentId, turnId),
       });
       if (avatars.current.size !== keptAvatars.current) keepAvatars();
       const mode = props?.mode ?? null;

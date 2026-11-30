@@ -285,6 +285,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "Включить микрофон",
   "mobile.chat.liveVoice.interrupt": "Прервать",
   "mobile.chat.liveVoice.end": "Завершить голосовой разговор",
+  "mobile.chat.liveVoice.ended": "Голосовой разговор завершён",
+  "mobile.chat.liveVoice.open": "Открыть голосовой разговор",
   "mobile.chat.liveVoice.notSent": "Сообщение не отправлено. Скажите ещё раз.",
   "mobile.chat.liveVoice.offline": "Сервер не подключён. Разговор продолжится, когда он снова подключится.",
   "mobile.chat.liveVoice.speakFailed": "Не удалось прочитать ответ вслух.",
@@ -305,6 +307,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice остановлен",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "Разрешите OpenBot использовать микрофон в Настройках. Затем включите микрофон, чтобы повторить.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "Живой голос GPT недоступен на этом сервере",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT не загружен на компьютер, на котором работает этот сервер, поэтому живой голос GPT не может запуститься. Этот чат использует голос этого телефона.",
   "mobile.chat.composer.addAttachment": "Добавить вложение",
   "mobile.chat.composer.ask": "Спросить: {name}",
   "mobile.chat.composer.stopFailed": "Не удалось остановить агента. Возможно, он уже закончил.",
@@ -472,7 +477,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "Этот сайт не принимает вход с сервера. Откройте этот чат в приложении OpenBot для компьютера и войдите там.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot не смог до конца ввести пароль или код. Введите на странице недостающее. Затем обновите страницу и только потом нажмите «Готово».",
+    "OpenBot не смог до конца ввести пароль или код. Поля могут снова оказаться пустыми. Введите все значения ещё раз, пройдите проверку на странице, если она есть, и войдите. Затем обновите страницу и только потом нажмите «Готово».",
   "mobile.chat.browserSecret.takeoverFailed": "Не удалось выполнить запрос.",
   "mobile.chat.browserSecret.done": "Готово",
   "mobile.chat.browserSecret.submitOnce": "Однократная отправка на {origin}. Это значение не попадёт в чат.",
@@ -614,6 +619,8 @@ export const messages = {
   "mobile.chat.history.syncing": "Проверка новых сообщений",
   "mobile.chat.history.loadFailed": "Не удалось загрузить историю чата",
   "mobile.chat.scrollToLatest": "К последнему сообщению",
+  "mobile.chat.keepWorking": "Продолжить работу",
+  "mobile.chat.keepWorkingMessage": "Продолжай работу над моим запросом с того места, где остановился.",
   "mobile.chat.agentUnavailable.title": "Агент недоступен",
   "mobile.chat.agentUnavailable.body": "Этого агента больше нет на выбранном сервере.",
   "mobile.chat.agentUnavailable.goBack": "Назад",
