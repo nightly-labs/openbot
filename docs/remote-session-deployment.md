@@ -400,11 +400,19 @@ keeps its one A record. Do these steps in this order, each with approval:
 6. Check `curl -sS -o /dev/null -w '%{http_code}' -X POST https://hooks.openbot.run/v1/webhooks/x`
    against each address (`--resolve hooks.openbot.run:443:<address>`). A route that is not linked
    gives 503 on the entry and on the other homes.
+7. Telegram: set `TELEGRAM_WEBHOOK_ORIGIN="https://hooks.openbot.run"` in the host file of each home.
+   Each home sets the webhook again at its next start. Check `getWebhookInfo`: the URL, 0 pending
+   updates and no last error.
+8. Slack: in the production app `A0C5H5C95NH`, set the Event Subscriptions and Interactivity request
+   URLs to `https://hooks.openbot.run/v1/slack/events`, and save each page. Then the
+   `openbot_remote_slack_deliveries_total` and `openbot_remote_slack_deliveries_unavailable_total`
+   counters grow on each home, not only on the entry.
 
 GitHub stays on `signal.openbot.run`, and `hooks.openbot.run` has no GitHub location. Telegram on
 `hooks.openbot.run` takes updates of at most 64 KiB.
 
-Rollback: remove the `hooks` records first, then the Nginx file. A Signal rollback needs no other
+Rollback: set `TELEGRAM_WEBHOOK_ORIGIN` and the Slack request URLs back to `signal.openbot.run` first,
+then remove the `hooks` records, then the Nginx file. A Signal rollback needs no other
 change; an old Signal ignores `home`.
 
 ## Ingress socket on the host home

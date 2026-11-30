@@ -35,7 +35,7 @@ validation window.
 ## Slack requests
 
 The OpenBot Slack app sends the events and button presses of every workspace to one request URL,
-`https://signal.openbot.run/v1/slack/events`. Signal checks Slack's signature with the app's signing
+`https://hooks.openbot.run/v1/slack/events`, on every home. Signal checks Slack's signature with the app's signing
 secret, answers Slack's `url_verification` challenge, and reads only the app ID (`api_app_id`), the
 workspace ID, and the event's type, channel type, thread and bot ID (to know whether it addresses
 OpenBot, not its text). `SLACK_SIGNING_SECRET` is a comma-separated list of `<app ID>:<signing secret>`,
@@ -320,7 +320,8 @@ the entry:
 - The Discord Gateway is stopped, and `/v1/discord/api` answers 503 (`unavailable`). The Gateway starts
   again when the machine becomes the entry again.
 
-Set `TELEGRAM_WEBHOOK_ORIGIN` and the Slack, GitHub and webhook URLs to the entry name.
+Set the GitHub and webhook URLs to the entry name. Set `TELEGRAM_WEBHOOK_ORIGIN` and the Slack request
+URL to `https://hooks.openbot.run`: each home sends the request to the home of the `ingress` socket.
 
 On failover, the entry name moves. With it move the bots (Slack, Telegram, Discord, GitHub, webhooks), the
 `ingress` sockets, and the hosts and clients whose tickets have no `signal` claim. A peer whose ticket
