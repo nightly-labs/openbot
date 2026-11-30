@@ -49,6 +49,7 @@ interface ProviderFailure extends UsageLimitKey {
   spent: boolean;
   refused: boolean;
   notOffered: boolean;
+  reason: { agentId: string; text: string } | null;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -155,6 +156,11 @@ export class UsageLimitGate {
     return this.#failures.has(limitKey(limit.provider, limit.accountId, limit.model));
   }
 
+  failureReason(limit: UsageLimitKey, agentId: string): string | null {
+    const reason = this.#failures.get(limitKey(limit.provider, limit.accountId, limit.model))?.reason;
+    return reason?.agentId === agentId ? reason.text : null;
+  }
+
   isSpent(limit: UsageLimitKey): boolean {
     return this.#failures.get(limitKey(limit.provider, limit.accountId, limit.model))?.spent === true;
   }
@@ -182,6 +188,7 @@ export class UsageLimitGate {
     spent = false,
     refused = false,
     notOffered = false,
+    reason: string | null = null,
   ): void {
     const agent = this.#agent(agentId);
     if (!agent) return;
@@ -208,14 +215,15 @@ export class UsageLimitGate {
       spent: spent || previous?.spent === true,
       refused: refused || previous?.refused === true,
       notOffered: notOffered || previous?.notOffered === true,
+      reason: reason ? { agentId, text: reason } : null,
       timer: this.#armFailure(key, endsAt),
     });
     if (dropped) this.#wakeReturning(provider, turnModel);
     this.#hooks.emitRuntimeSnapshot();
   }
 
-  notOffered(agentId: string, model: string | null = null): void {
-    this.failed(agentId, model, null, false, false, true);
+  notOffered(agentId: string, model: string | null = null, reason: string | null = null): void {
+    this.failed(agentId, model, null, false, false, true, reason);
   }
 
   #refusedHold(key: string, held: boolean): number {
@@ -308,6 +316,20 @@ export class UsageLimitGate {
       ),
       Effect.forkIn(this.#scope),
     );
+  }).bind(this);
+
+  readonly spentWindowReset = Effect.fn("UsageLimitGate.spentWindowReset")(function* (
+    this: UsageLimitGate,
+    agentId: string,
+    model: string | null = null,
+  ) {
+    const agent = this.#agent(agentId);
+    if (!agent) return null;
+    const usage = yield* this.#hooks.readUsage(providerForAgent(agent), model ?? agent.model, accountOf(agent)).pipe(
+      Effect.timeoutOrElse({ duration: RETURN_READ_TIMEOUT_MS, orElse: () => Effect.succeed(null) }),
+      Effect.catch(() => Effect.succeed(null)),
+    );
+    return usage ? spentWindowReset(usage) : null;
   }).bind(this);
 
   readonly completed = Effect.fn("UsageLimitGate.completed")(function* (

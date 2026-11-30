@@ -95,11 +95,16 @@ export const messages = {
   "error.provider.downloadNoData": "ランタイムのダウンロードでデータが返されませんでした。",
   "error.provider.downloadStalled":
     "1 分間データが届かなかったため、ダウンロードが停止しました。インターネット接続を確認してから、もう一度お試しください。",
+  "error.provider.downloadUnreachable":
+    "OpenBot はランタイムのファイルをダウンロードできませんでした。インターネット接続を確認してから、もう一度お試しください。",
   "error.provider.downloadSize": "ランタイムのダウンロードのサイズが予期しないものです。",
   "error.provider.downloadIntegrity": "ランタイムのダウンロードが整合性チェックに失敗しました。",
   "error.provider.runtimeReplacing": "別のインスタンスがランタイムを置き換えているため、インストールできませんでした。",
   "error.provider.runtimeFilesInUse":
     "別のプログラムがランタイムのファイルを開いているため、インストールできませんでした。そのプログラムを閉じてから、もう一度お試しください。",
+  "error.provider.runtimeInstallFailed":
+    "ダウンロードは完了しましたが、OpenBot はファイルをインストールできませんでした。ウイルス対策ソフトや別のプログラムがファイルをブロックしている可能性があります。もう一度お試しください。",
+  "error.provider.runtimeSetupFailed": "OpenBot はセットアップを完了できませんでした。もう一度お試しください。",
   "error.provider.metadataHttp": "ランタイムのメタデータのダウンロードが HTTP {status} で失敗しました。",
   "error.provider.metadataIntegrity": "ランタイムのメタデータが整合性チェックに失敗しました。",
   "error.provider.diskSpace": "このプロバイダーに必要な空きディスク容量が足りません。",
@@ -194,6 +199,8 @@ export const messages = {
     "{provider} が時間内に新しいチャットを開けなかったため、このメッセージは開始されませんでした。OpenBot を実行しているコンピューターでプロバイダーを開き、{provider} を選択して再起動をクリックしてください。その後、もう一度お試しください。",
   "error.provider.sessionResumeTimedOut":
     "{provider} が時間内にこのチャットを開けなかったため、このメッセージは開始されませんでした。OpenBot を実行しているコンピューターでプロバイダーを開き、{provider} を選択して再起動をクリックしてください。その後、もう一度お試しください。",
+  "error.provider.acpSessionOpenTimedOut":
+    "{provider} が時間内にこのチャットを開けなかったため、このメッセージは開始されませんでした。メッセージをもう一度送信してください。",
   "error.provider.serviceUnreachable":
     "{provider} がサービスに接続できません。インターネット接続を確認してください。OpenBot が再試行します。",
   "error.provider.serviceUnreachableRefresh":
@@ -297,6 +304,8 @@ export const messages = {
     "OpenCode がモデルプロバイダーに接続できませんでした。OpenBot を実行しているコンピューターのネットワーク接続を確認してから、もう一度お試しください。\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT は前回の起動後、まだローカル履歴を準備しています。数分待ってから、もう一度お試しください。",
+  "error.provider.codexWorkspaceMissing":
+    "{provider} は選択したワークスペースを受け付けませんでした。もう一度サインインして、個人アカウントか別のワークスペースを選んでください。",
   "error.provider.codexThreadInUse":
     "別の Codex アプリ (Codex デスクトップアプリ、Codex CLI、IDE 拡張機能など) がこのチャットを開いています。Codex のチャットに書き込めるアプリは一度に 1 つだけです。そのアプリでチャットを閉じてから、メッセージをもう一度送信してください。",
   "error.provider.realtimeLimitZero":
@@ -352,6 +361,8 @@ export const messages = {
     "レート制限またはプランの割り当てに達したため、Gemini がリクエストを拒否しました。数分待つか別のモデルを選んでから、もう一度お試しください。\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google から Gemini の使用上限に達したと通知されました。上限は 1 つのモデルだけのものである場合があるため、プランの使用状況ページにはまだ残りが表示されることがあります。別の Gemini モデルを選ぶか、リセットまでお待ちください。\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google はリセットまで、プランのモデルのグループを停止しました。ほかの Gemini モデルにも同じ上限がある場合があります。リセットまでお待ちいただくか、別のプロバイダーのモデルを選んでください。\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini は現在このモデルを使用できません。別のモデルを選んでから、もう一度お試しください。\n{detail}",
   "error.provider.antigravityServiceFailure":

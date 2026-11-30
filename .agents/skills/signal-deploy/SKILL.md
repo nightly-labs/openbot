@@ -135,8 +135,10 @@ Signal closed hosts with 1013 for about 5 minutes.
 - After each restart, go to the next home only when `/health/ready` succeeds, the gauge is again at
   90% or more of the value before (or 5 minutes went by), and `openbot_remote_auth_unavailable_total`
   stays 0. That counter grows when Signal closes a host with 1013 because the account service did
-  not answer. A new process starts the counter at 0, so read it on the new slot. If it grows, or the
-  account Worker log shows D1 `7429` errors, stop and report. Do not restart the next home.
+  not answer, or because the other slot did not answer a ticket claim. A new process starts the
+  counter at 0, so read it on the new slot. Report `openbot_remote_auth_unavailable_reasons_total`
+  with it: `ticket` and `resume` are the account service, `sibling` is the other slot. If it grows,
+  or the account Worker log shows D1 `7429` errors, stop and report. Do not restart the next home.
 
 ### Drain a home with go-away
 
@@ -188,8 +190,18 @@ Report the results of steps 1 to 3 and get approval. Then follow "Deployment pro
 - Tag the running image as `openbot-remote-api:before-<tag>` before the build.
 - Build from the release directory. The document's build command passes its name, the tag commit,
   as `--build-arg OPENBOT_SOURCE_COMMIT`, and stops when the name is not a full commit SHA.
-- Run the Compose commands with `-p openbot-remote`, and build only `remote-api`. The slots use the
-  same image name (`openbot-remote-remote-api`), so this build also serves them.
+- Run the Compose commands with `-p openbot-remote`, and build `remote-api` and `capacity-report`.
+  The slots use the same image name (`openbot-remote-remote-api`), so this build also serves them.
+  `capacity-report` has its own image: when it stays old, it can fail to read the metrics of the
+  slots, and the TURN and Signal reports in OpenPanel go to 0 (2026-11-29 to 2026-11-30 on 4 homes).
+- After the start or the handoff below, recreate the reporter. It has no sockets, so this needs no
+  handoff:
+
+  ```sh
+  remote/bin/dotenvx run --overload -f remote/.env.production -fk remote/.env.keys -- \
+    docker compose -p openbot-remote -f remote/compose.yaml up -d --no-build --no-deps --force-recreate capacity-report
+  ```
+
 - On a **single** home, start only `remote-api` as the document says.
 - On a **slots** home, do not run `up` for a slot that runs: that recreates it and closes its sockets
   without a handoff. Run the handoff script instead:
@@ -200,12 +212,19 @@ Report the results of steps 1 to 3 and get approval. Then follow "Deployment pro
   ```
 
   It finds the running slot, starts the other slot, waits until it is `ready` and linked, stops the
-  old slot (SIGTERM runs the drain, up to 120 s), and prints the socket counts before, during and
-  after. When the new slot does not join, the script stops it, and the old slot keeps all sockets.
-  The script prints no token: the status probe runs in the container and reads the token there.
+  old slot (SIGTERM runs the drain), and prints the socket counts before, during and after. The
+  drain moves the host and client sockets over 90 s and, at the same time, 10 ingress sockets each
+  second (`REMOTE_DRAIN_INGRESS_PER_SECOND`). On the entry home, which holds the ingress sockets, the
+  drain takes about one tenth of the ingress count in seconds plus 15 s (about 10 min for 5.8k), and
+  at most 915 s. Do not stop it early: each ingress socket that opens again reads D1 on the primary.
+  When the new slot does not join, the script stops it, and the old slot keeps all sockets. The
+  script prints no token: the status probe runs in the container and reads the token there.
 
 ## 5. Verify
 
+- `docker exec openbot-remote-capacity-report-1 sha256sum src/capacity-report.ts` matches
+  `remote/api/src/capacity-report.ts` of the tag, and `docker logs openbot-remote-capacity-report-1`
+  shows no `Capacity report failed.` 1 minute after the start.
 - `docker inspect openbot-remote-remote-api-1 --format '{{.Image}} {{.State.Health.Status}}'` shows
   the new image and `healthy`. On a slots home, inspect the running slot
   (`openbot-remote-remote-api-blue-1` or `openbot-remote-remote-api-green-1`), and check that the

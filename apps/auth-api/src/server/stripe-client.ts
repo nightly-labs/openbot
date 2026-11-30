@@ -151,7 +151,18 @@ const subscriptionSchema = Schema.Struct({
   start_date: Schema.optional(Schema.Int),
   trial_end: Schema.optional(Schema.NullOr(Schema.Int)),
   discounts: Schema.optional(Schema.NullOr(Schema.Array(expandable))),
-  latest_invoice: Schema.optional(Schema.NullOr(expandable)),
+  latest_invoice: Schema.optional(
+    Schema.NullOr(
+      Schema.Union([
+        Schema.String,
+        Schema.Struct({
+          id: Schema.String,
+          status: Schema.optional(Schema.NullOr(Schema.String)),
+          billing_reason: Schema.optional(Schema.NullOr(Schema.String)),
+        }),
+      ]),
+    ),
+  ),
   automatic_tax: Schema.optional(Schema.Struct({ enabled: Schema.Boolean })),
   default_tax_rates: Schema.optional(Schema.NullOr(Schema.Array(Schema.Struct({ id: Schema.String })))),
   default_payment_method: Schema.optional(Schema.NullOr(expandable)),
@@ -311,7 +322,10 @@ export class StripeClient {
     this: StripeClient,
     subscriptionId: string,
   ): Effect.fn.Return<StripeSubscription, StripeRequestError | StripeTransportError> {
-    const query = new URLSearchParams({ "expand[]": "items.data.price.currency_options" });
+    const query = new URLSearchParams([
+      ["expand[]", "items.data.price.currency_options"],
+      ["expand[]", "latest_invoice"],
+    ]);
     return yield* this.#requestEffect(
       "GET",
       `/v1/subscriptions/${encodeURIComponent(subscriptionId)}?${query}`,
@@ -326,6 +340,7 @@ export class StripeClient {
     cancelAtPeriodEnd: boolean,
   ): Effect.fn.Return<StripeSubscription, StripeRequestError | StripeTransportError> {
     const body = new URLSearchParams(cancelAtPeriodEnd ? { cancel_at_period_end: "true" } : { cancel_at: "" });
+    body.set("expand[]", "latest_invoice");
     return yield* this.#requestEffect(
       "POST",
       `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`,
@@ -349,6 +364,7 @@ export class StripeClient {
       "items[0][id]": input.itemId,
       "items[0][quantity]": String(input.quantity),
       proration_behavior: input.proration,
+      "expand[]": "latest_invoice",
     });
     if (input.priceId) body.set("items[0][price]", input.priceId);
     for (const [key, value] of Object.entries(input.metadata ?? {})) body.set(`metadata[${key}]`, value);
@@ -663,7 +679,12 @@ export class StripeClient {
     this: StripeClient,
     customerId: string,
   ): Effect.fn.Return<StripeSubscription[], StripeRequestError | StripeTransportError> {
-    const query = new URLSearchParams({ customer: customerId, status: "all", limit: "100" });
+    const query = new URLSearchParams({
+      customer: customerId,
+      status: "all",
+      limit: "100",
+      "expand[]": "data.latest_invoice",
+    });
     return [...(yield* this.#requestEffect("GET", `/v1/subscriptions?${query}`, null, subscriptionListSchema)).data];
   }).bind(this);
 
@@ -1053,6 +1074,13 @@ export function subscriptionLatestInvoiceId(subscription: StripeSubscription): s
   const invoice = subscription.latest_invoice;
   if (!invoice) return null;
   return typeof invoice === "string" ? invoice : invoice.id;
+}
+
+export function subscriptionLatestCycleInvoiceStatus(subscription: StripeSubscription): string | null {
+  const invoice = subscription.latest_invoice;
+  return invoice && typeof invoice !== "string" && invoice.billing_reason === "subscription_cycle"
+    ? (invoice.status ?? null)
+    : null;
 }
 
 export function subscriptionCustomerId(subscription: StripeSubscription): string {

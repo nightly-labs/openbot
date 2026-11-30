@@ -109,6 +109,7 @@ export interface ProviderAccountPool {
   leftOut: string[];
   inUse: string | null;
   strategy?: ProviderAccountPoolStrategy;
+  accountModels?: true;
 }
 
 export const DEFAULT_PROVIDER_ACCOUNT_ID = "default";
@@ -119,7 +120,7 @@ export function isProviderAccountId(value: unknown): value is string {
   return typeof value === "string" && PROVIDER_ACCOUNT_ID.test(value);
 }
 
-export const MAX_PROVIDER_ACCOUNTS = 20;
+export const MAX_PROVIDER_ACCOUNTS = 100;
 
 export const PROVIDER_ACCOUNT_STATES = ["connected", "connecting", "checking", "signed-out", "error"] as const;
 export type ProviderAccountState = (typeof PROVIDER_ACCOUNT_STATES)[number];
@@ -185,7 +186,8 @@ export function isProviderAccountPool(value: unknown): value is ProviderAccountP
     value.leftOut.length <= MAX_PROVIDER_ACCOUNTS &&
     value.leftOut.every(isProviderAccountId) &&
     (value.inUse === null || isProviderAccountId(value.inUse)) &&
-    (value.strategy === undefined || isProviderAccountPoolStrategy(value.strategy))
+    (value.strategy === undefined || isProviderAccountPoolStrategy(value.strategy)) &&
+    (value.accountModels === undefined || value.accountModels === true)
   );
 }
 

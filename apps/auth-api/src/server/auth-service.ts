@@ -25,6 +25,12 @@ import {
   EMAIL_CODE_DELIVERY_BUDGET_MS,
   RATE_LIMITED_DELIVERY_ERROR,
 } from "./smtp-email-delivery";
+import {
+  allowEverySourceIp,
+  SOURCE_IP_RETRY_AFTER_SECONDS,
+  type SourceIpAllowance,
+  type SourceIpAllowances,
+} from "./source-ip-rate-limit";
 import type {
   AuthRepository,
   AuthUser,
@@ -59,6 +65,7 @@ interface AuthServiceOptions {
   referrals?: Referrals;
   usesCompanySignIn?: (email: string) => Effect.Effect<boolean, AuthOperationError>;
   accessTokenSecret?: string | undefined;
+  sourceIpAllowances?: Pick<SourceIpAllowances, "signIn" | "ticket">;
 }
 
 export interface StoreReviewSignIn {
@@ -95,6 +102,7 @@ class AuthDependencies extends Context.Service<
     referrals: Referrals | null;
     usesCompanySignIn: (email: string) => Effect.Effect<boolean, AuthOperationError>;
     accessTokenSecret: string | null;
+    sourceIpAllowances: Pick<SourceIpAllowances, "signIn" | "ticket">;
   }
 >()("@openbot/auth-api/AuthDependencies") {}
 
@@ -116,12 +124,16 @@ export function readChatColor(body: DynamicRecord): AvatarColor | null | undefin
   return isAvatarColor(body.chatColor) ? body.chatColor : undefined;
 }
 
-export function sessionReadsFor(request: Request): SessionReads {
-  return request.method === "GET" || request.method === "HEAD" ? "replica" : "primary";
+const STRICT_ACCOUNT_PATHS = [/^\/v1\/me\/(?:billing|license|credits)(?:\/|$)/u, /\/checkout(?:\/|$)/u];
+
+export function isStrictAccountWrite(method: string, pathname: string): boolean {
+  if (method === "GET" || method === "HEAD") return false;
+  return STRICT_ACCOUNT_PATHS.some((pattern) => pattern.test(pathname));
 }
 
 export function ownAccountReadsFor(request: Request): SessionReads {
-  return sessionReadsFor(request) === "replica" && isAccountBookmark(request.headers.get(ACCOUNT_BOOKMARK_HEADER))
+  return (request.method === "GET" || request.method === "HEAD") &&
+    isAccountBookmark(request.headers.get(ACCOUNT_BOOKMARK_HEADER))
     ? "replica"
     : "primary";
 }
@@ -146,6 +158,7 @@ export class AuthService {
       referrals: options.referrals ?? null,
       usesCompanySignIn: options.usesCompanySignIn ?? (() => Effect.succeed(false)),
       accessTokenSecret: options.accessTokenSecret || null,
+      sourceIpAllowances: options.sourceIpAllowances ?? { signIn: allowEverySourceIp, ticket: allowEverySourceIp },
     });
     this.#issuesAccessTokens = Boolean(options.accessTokenSecret);
   }
@@ -166,6 +179,7 @@ export class AuthService {
       idempotencyKey?: string,
     ): Effect.fn.Return<EmailSignInStart, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
+      yield* enforceSourceIpLimit(dependencies.sourceIpAllowances.signIn, `start:ip:${normalizeSourceIp(sourceIp)}`);
       if (!this.configured) {
         return yield* new AuthServiceError(
           503,
@@ -371,7 +385,10 @@ export class AuthService {
   ): Effect.fn.Return<{ sessionToken: string; user: AuthUser }, AuthWorkflowFailure, AuthDependencies> {
     const dependencies = yield* AuthDependencies;
     const now = dependencies.now();
-    yield* this.#enforceRateLimit(`verify:ip:${normalizeSourceIp(input.sourceIp)}`, 30, now);
+    yield* enforceSourceIpLimit(
+      dependencies.sourceIpAllowances.signIn,
+      `verify:ip:${normalizeSourceIp(input.sourceIp)}`,
+    );
     if (!input.challengeId || input.challengeId.length > 128 || input.code.length > 32) {
       return yield* new AuthServiceError(400, "invalid_sign_in_code", "The sign-in code is invalid.");
     }
@@ -610,7 +627,10 @@ export class AuthService {
   readonly enforceHostedServerClaimRateLimit = Effect.fn("AuthService.enforceHostedServerClaimRateLimit")(
     function* (this: AuthService, sourceIp: string): Effect.fn.Return<void, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
-      yield* this.#enforceRateLimit(`hosted-claim:ip:${normalizeSourceIp(sourceIp)}`, 30, dependencies.now());
+      yield* enforceSourceIpLimit(
+        dependencies.sourceIpAllowances.signIn,
+        `hosted-claim:ip:${normalizeSourceIp(sourceIp)}`,
+      );
     },
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   ).bind(this);
@@ -664,8 +684,11 @@ export class AuthService {
       sourceIp: string,
     ): Effect.fn.Return<{ sessionToken: string; user: AuthUser }, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
+      yield* enforceSourceIpLimit(
+        dependencies.sourceIpAllowances.signIn,
+        `server-claim:ip:${normalizeSourceIp(sourceIp)}`,
+      );
       const now = dependencies.now();
-      yield* this.#enforceRateLimit(`server-claim:ip:${normalizeSourceIp(sourceIp)}`, 30, now);
       if (!isString(claim) || claim.length < 16 || claim.length > 128) return yield* invalidServerClaim();
       const session = yield* dependencies.repository.redeemServerClaim({
         claimHash: yield* sha256(claim),
@@ -714,10 +737,13 @@ export class AuthService {
       sourceIp: string,
     ): Effect.fn.Return<AuthUser | null, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
+      yield* enforceSourceIpLimit(
+        dependencies.sourceIpAllowances.ticket,
+        `team-ticket-redeem:ip:${normalizeSourceIp(sourceIp)}`,
+      );
       yield* authValidate(() => validateTeamServerId(serverId));
       if (!ticket || ticket.length > 128) return null;
       const now = dependencies.now();
-      yield* this.#enforceRateLimit(`team-ticket-redeem:ip:${normalizeSourceIp(sourceIp)}`, 120, now);
       const ticketHash = yield* sha256(ticket);
       return yield* dependencies.repository.redeemTeamAuthTicket({
         ticketHash,
@@ -787,10 +813,13 @@ export class AuthService {
       sourceIp: string,
     ): Effect.fn.Return<MobileAuthSessionResult | null, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
+      yield* enforceSourceIpLimit(
+        dependencies.sourceIpAllowances.ticket,
+        `mobile-ticket-redeem:ip:${normalizeSourceIp(sourceIp)}`,
+      );
       if (!ticket || ticket.length > 128) return null;
       const device = yield* authValidate(() => normalizeMobileDevice(deviceInput));
       const now = dependencies.now();
-      yield* this.#enforceRateLimit(`mobile-ticket-redeem:ip:${normalizeSourceIp(sourceIp)}`, 60, now);
       const ticketHash = yield* sha256(ticket);
       const redeemed =
         (yield* dependencies.repository.redeemMobileAuthTicket({
@@ -1005,6 +1034,19 @@ export class AuthService {
   });
 }
 
+const enforceSourceIpLimit = Effect.fn("AuthService.enforceSourceIpLimit")(function* (
+  allow: SourceIpAllowance,
+  key: string,
+) {
+  if (yield* allow(key)) return;
+  return yield* new AuthServiceError(
+    429,
+    "rate_limited",
+    "Too many sign-in attempts. Try again later.",
+    SOURCE_IP_RETRY_AFTER_SECONDS,
+  );
+});
+
 function safeDeliveryError(error: unknown): string {
   return isEmailDeliveryFailure(error) ? error.message : "unknown_delivery_error";
 }
@@ -1065,9 +1107,16 @@ export function readStoreReviewSignIn(email: string | undefined, code: string | 
 
 function generateOneTimeCode(): string {
   const bytes = new Uint8Array(ONE_TIME_CODE_LENGTH);
-  crypto.getRandomValues(bytes);
-  const raw = [...bytes].map((byte) => ONE_TIME_CODE_ALPHABET[byte & 31]).join("");
+  let raw = "";
+  while (!hasLetterAndDigit(raw)) {
+    crypto.getRandomValues(bytes);
+    raw = [...bytes].map((byte) => ONE_TIME_CODE_ALPHABET[byte & 31]).join("");
+  }
   return `${raw.slice(0, 4)}-${raw.slice(4)}`;
+}
+
+function hasLetterAndDigit(code: string): boolean {
+  return /[0-9]/u.test(code) && /[A-Z]/u.test(code);
 }
 
 const developmentOneTimeCode = Effect.fn("Auth.developmentCode")(function* (challengeId: string) {

@@ -230,6 +230,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "ביטול השתקת המיקרופון",
   "mobile.chat.liveVoice.interrupt": "הפסקה",
   "mobile.chat.liveVoice.end": "סיום השיחה הקולית",
+  "mobile.chat.liveVoice.ended": "השיחה הקולית הסתיימה",
+  "mobile.chat.liveVoice.open": "פתיחת השיחה הקולית",
   "mobile.chat.liveVoice.notSent": "ההודעה לא נשלחה. יש לדבר שוב.",
   "mobile.chat.liveVoice.offline": "השרת לא מחובר. השיחה תימשך כשהוא יתחבר שוב.",
   "mobile.chat.liveVoice.speakFailed": "לא ניתן היה להקריא את התשובה.",
@@ -247,6 +249,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice נעצר",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "אפשרו ל-OpenBot להשתמש במיקרופון בהגדרות. אחר כך בטלו את ההשתקה כדי לנסות שוב.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "קול GPT חי לא זמין בשרת הזה",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT לא הורד במחשב שמריץ את השרת הזה, לכן קול GPT חי לא יכול להתחיל. הצ׳אט הזה משתמש בקול של הטלפון הזה.",
   "mobile.chat.composer.addAttachment": "הוספת קובץ מצורף",
   "mobile.chat.composer.ask": "שאלה ל-{name}",
   "mobile.chat.composer.stopFailed": "לא ניתן לעצור את הסוכן. ייתכן שכבר סיים.",
@@ -404,7 +409,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "האתר הזה לא מקבל התחברות מהשרת. יש לפתוח את הצ׳אט הזה באפליקציית OpenBot למחשב, ולהתחבר שם.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot לא הצליח להשלים את הזנת הסיסמה או הקוד. יש להזין בדף את מה שחסר. לאחר מכן יש לטעון את הדף מחדש לפני שבוחרים ב״סיימתי״.",
+    "OpenBot לא הצליח להשלים את הזנת הסיסמה או הקוד. ייתכן שהשדות ריקים שוב. יש להזין שוב את כל הערכים, להשלים כל בדיקה שהדף מבקש ולהתחבר. לאחר מכן יש לטעון את הדף מחדש לפני שבוחרים ב״סיימתי״.",
   "mobile.chat.browserSecret.takeoverFailed": "לא ניתן להשלים את הבקשה.",
   "mobile.chat.browserSecret.done": "סיימתי",
   "mobile.chat.browserSecret.submitOnce": "שליחה חד-פעמית אל {origin}. הערך הזה לא מתווסף לצ'אט.",
@@ -526,6 +531,8 @@ export const messages = {
   "mobile.chat.history.syncing": "בודק אם יש הודעות חדשות",
   "mobile.chat.history.loadFailed": "לא ניתן לטעון את היסטוריית הצ'אט",
   "mobile.chat.scrollToLatest": "גלילה להודעה האחרונה",
+  "mobile.chat.keepWorking": "להמשיך לעבוד",
+  "mobile.chat.keepWorkingMessage": "המשך לעבוד על הבקשה שלי מהמקום שבו עצרת.",
   "mobile.chat.agentUnavailable.title": "הסוכן אינו זמין",
   "mobile.chat.agentUnavailable.body": "הסוכן הזה כבר אינו זמין בשרת שנבחר.",
   "mobile.chat.agentUnavailable.goBack": "חזרה",

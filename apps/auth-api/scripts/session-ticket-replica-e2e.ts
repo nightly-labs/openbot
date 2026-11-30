@@ -5,7 +5,8 @@ import { join, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { ACCOUNT_BOOKMARK_HEADER } from "@openbot/contracts/account-bookmark";
 import { plugin } from "bun";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
+import { issueAccessToken } from "../src/server/access-tokens";
 import { sqliteD1 } from "./sqlite-d1";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -21,6 +22,7 @@ let accountToken = TOKEN;
 let accountCount = 0;
 const SESSION = "remote-session-1";
 const CLIENT_KEY = "client-public-key-0001";
+const ACCESS_TOKEN_SECRET = "session-ticket-replica-e2e-access-secret";
 const WRITE_SQL = /^\s*(INSERT|UPDATE|DELETE|REPLACE)\b/iu;
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -32,6 +34,7 @@ type Instance = "primary" | "replica";
 interface Query {
   instance: Instance;
   write: boolean;
+  change: boolean;
   sql: string;
 }
 
@@ -92,7 +95,12 @@ function statement(
   const execute = async <T>(call: (prepared: D1PreparedStatement) => Promise<T>): Promise<T> => {
     const write = WRITE_SQL.test(sql);
     const instance = pick(write);
-    world.queries.push({ instance, write, sql: sql.trim().replace(/\s+/gu, " ").slice(0, 60) });
+    world.queries.push({
+      instance,
+      write,
+      change: sql.includes("auth_session_changes"),
+      sql: sql.trim().replace(/\s+/gu, " ").slice(0, 60),
+    });
     const result = await call(
       sqliteD1(instance === "primary" ? world.primary : world.replica)
         .prepare(sql)
@@ -165,6 +173,7 @@ const env = {
   SITE_REPORT_RATE_LIMITER: limiter,
   GITHUB_TOKEN_RATE_LIMITER: limiter,
   AUTH_EXPOSE_DEVELOPMENT_CODE: "true",
+  SITE_REPORT_HASH_SECRET: ACCESS_TOKEN_SECRET,
   REMOTE_SIGNAL_URL: "wss://signal.openbot.test",
   REMOTE_TICKET_KEY_ID: "ticket-1",
   REMOTE_TICKET_PRIVATE_JWK: JSON.stringify({
@@ -199,6 +208,13 @@ const v2Ticket: LoadedRoute = await import(join(SRC, "routes/v2/remote/sessions/
 const browser: LoadedRoute = await import(join(SRC, "routes/api/browser/$.ts"));
 const me: LoadedRoute = await import(join(SRC, "routes/v1/me.ts"));
 const { createWorkerHandler } = await import(join(SRC, "server/worker-handler.ts"));
+
+async function accessToken(session: { sessionId: string; userId: string }, issuedAt = NOW): Promise<string> {
+  const issued = await Effect.runPromise(
+    issueAccessToken(ACCESS_TOKEN_SECRET, { ...session, expiresAt: NOW + DAY_MS }, issuedAt),
+  );
+  return issued.accessToken;
+}
 
 function handlerOf(route: LoadedRoute, method: string): Handler {
   const handler = route.Route.options.server.handlers[method];
@@ -261,7 +277,7 @@ async function send(path: string, init: RequestInit): Promise<Outcome> {
   const response = await app.fetch(new Request(new URL(path, API), init), env);
   const body = Schema.decodeUnknownSync(Schema.fromJsonString(Body))(await response.text());
   const user = body.user ?? { id: body.id ?? null, name: body.name ?? null };
-  const accountQueries = world.queries.filter((query) => !query.sql.includes("auth_session_change"));
+  const accountQueries = world.queries.filter((query) => !query.change);
   return {
     status: response.status,
     code: body.error?.code ?? null,
@@ -338,7 +354,7 @@ function seededWorld(seed: Seed = {}): World {
   next.both(
     "INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES ('membership-1', 'host-1', 'user', 'member', 'active', 1, 1)",
   );
-  const boundTo = seed.boundTo === undefined ? TOKEN : seed.boundTo;
+  const boundTo = seed.boundTo === undefined ? accountToken : seed.boundTo;
   next.both(
     "INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash) VALUES (?, 'host-1', 'user', 'membership-1', 1, ?, ?)",
     SESSION,
@@ -356,6 +372,7 @@ const END_SESSION = "UPDATE remote_sessions SET ended_at = 1 WHERE session_id = 
 interface TicketCase {
   name: string;
   seed?: Seed;
+  accountSessionPerClient?: true;
   token?: string | null;
   body?: unknown;
   setup?: (current: World) => void;
@@ -363,7 +380,11 @@ interface TicketCase {
 
 const TICKET_CASES: TicketCase[] = [
   { name: "valid session" },
-  { name: "valid session with an hourly activity write", seed: { lastUsedAt: NOW - 2 * HOUR_MS } },
+  {
+    name: "valid session with an hourly activity write",
+    seed: { lastUsedAt: NOW - 2 * HOUR_MS },
+    accountSessionPerClient: true,
+  },
   { name: "no token", token: null },
   { name: "unknown token", token: "browser-session-token-9999" },
   { name: "missing client public key", body: {} },
@@ -457,11 +478,12 @@ const results: Record<string, Outcome> = {};
 async function ticketCases() {
   for (const entry of TICKET_CASES) {
     for (const client of ["v2", "browser"] as const) {
+      accountToken = entry.accountSessionPerClient ? `${TOKEN}-${client}` : TOKEN;
       world = seededWorld(entry.seed);
       entry.setup?.(world);
       const outcome = await ticketRequest(
         client,
-        entry.token === undefined ? TOKEN : entry.token,
+        entry.token === undefined ? accountToken : entry.token,
         entry.body ?? { clientPublicKey: CLIENT_KEY },
       );
       const key = `${client} ticket: ${entry.name}`;
@@ -505,6 +527,86 @@ async function ticketCases() {
       );
     }
   }
+}
+
+async function accessTokenCases() {
+  accountToken = TOKEN;
+  const own = await accessToken({ sessionId: "auth-1", userId: "user" });
+  const cases: { name: string; token: string; setup?: (current: World) => void; expected: [number, string | null] }[] =
+    [
+      { name: "valid access token", token: own, expected: [200, null] },
+      {
+        name: "access token with an hourly activity write",
+        token: own,
+        setup: (current) => current.both("UPDATE auth_sessions SET last_used_at = ? WHERE id = 'auth-1'", NOW - DAY_MS),
+        expected: [200, null],
+      },
+      {
+        name: "access token of a just-created account session missing on the replica",
+        token: own,
+        setup: (current) => current.replicaOnly("DELETE FROM auth_sessions WHERE id = 'auth-1'"),
+        expected: [200, null],
+      },
+      {
+        name: "access token of a revoked account session",
+        token: own,
+        setup: (current) => current.both(REVOKE_AUTH),
+        expected: [401, "unauthorized"],
+      },
+      {
+        name: "access token of an expired account session",
+        token: own,
+        setup: (current) => current.both(EXPIRE_AUTH),
+        expected: [401, "unauthorized"],
+      },
+      {
+        name: "access token with the user of a different account",
+        token: await accessToken({ sessionId: "auth-1", userId: "owner" }),
+        expected: [401, "unauthorized"],
+      },
+      {
+        name: "expired access token",
+        token: await accessToken({ sessionId: "auth-1", userId: "user" }, NOW - DAY_MS),
+        expected: [401, "access_token_expired"],
+      },
+      {
+        name: "changed access token",
+        token: `${own.slice(0, -2)}${own.endsWith("A") ? "BB" : "AA"}`,
+        expected: [401, "unauthorized"],
+      },
+    ];
+  for (const entry of cases) {
+    world = seededWorld();
+    entry.setup?.(world);
+    const outcome = await ticketRequest("v2", entry.token);
+    const key = `v2 ticket: ${entry.name}`;
+    results[key] = outcome;
+    check(
+      `${key} gives ${entry.expected.join(" ")}`,
+      outcome.status === entry.expected[0] &&
+        outcome.code === entry.expected[1] &&
+        (outcome.status !== 200 || expectedClaims(outcome.claims)),
+      outcome,
+    );
+  }
+  const valid = results["v2 ticket: valid access token"];
+  check(
+    "v2 ticket: a valid access token makes one replica query and no primary query",
+    valid?.queries.replicaReads === 1 && valid.queries.primaryReads === 0 && valid.queries.primaryWrites === 0,
+    valid?.queries,
+  );
+  const activity = results["v2 ticket: access token with an hourly activity write"];
+  check(
+    "v2 ticket: an access token keeps the hourly activity write of its account session",
+    activity?.queries.primaryWrites === 1,
+    activity?.queries,
+  );
+  const lag = results["v2 ticket: access token of a just-created account session missing on the replica"];
+  check(
+    "v2 ticket: an access token reads the primary once when the replica lags",
+    lag?.queries.replicaReads === 1 && lag.queries.primaryReads === 1,
+    lag?.queries,
+  );
 }
 
 function freshAccountWorld(): World {
@@ -595,6 +697,7 @@ async function sessionCases() {
 
 try {
   await ticketCases();
+  await accessTokenCases();
   await sessionCases();
 } catch (error) {
   check("scenario", false, { error: error instanceof Error ? (error.stack ?? error.message) : String(error) });

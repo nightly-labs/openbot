@@ -25,6 +25,8 @@ const RATE_LIMITERS = [
   "LIVE_ACTIVITY_RATE_LIMITER",
   "FEEDBACK_RATE_LIMITER",
   "WATCH_TICKET_RATE_LIMITER",
+  "NEAR_RELAY_RATE_LIMITER",
+  "NEAR_CREATE_RATE_LIMITER",
 ];
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -554,8 +556,16 @@ async function scenario(variant: Variant) {
     const logout = await a.call("/v1/auth/logout", { method: "POST", token: desktop });
     const revokedHere = await a.me(desktop);
     const revokedThereAtOnce = await b.me(desktop);
+    await b.counts();
     await advance("b", 31 * SECOND);
     const revokedThereAfterPoll = await b.me(desktop);
+    const pollStatements = Object.keys((await b.counts()).statements);
+    check(
+      "the next poll reads only the changes after the last known change",
+      pollStatements.some((sql) => sql.includes("auth_session_changes WHERE id > ?")) &&
+        !pollStatements.some((sql) => sql.includes("auth_session_changes WHERE changed_at > ?")),
+      pollStatements,
+    );
     check(
       "a revoke is refused at once in the isolate that did it",
       logout.status === 204 && revokedHere.status === 401,

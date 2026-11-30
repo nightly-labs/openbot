@@ -113,6 +113,8 @@ export const messages = {
   "composer.voice.limitSoon": "Nagrywanie zatrzyma się za {seconds} sekund.",
   "composer.voice.limitReached":
     "Nagrywanie zatrzymało się po osiągnięciu limitu 10 minut. Nagrana treść jest w wiadomości.",
+  "composer.voice.microphoneStopped":
+    "Mikrofon przestał działać. To, co zostało powiedziane do tej chwili, jest w wiadomości.",
   "composer.voice.languageNotice":
     "Dyktowanie zna 25 języków europejskich, na przykład angielski. Inne języki wymagają większego modelu ({size}), a tekst pojawia się po zatrzymaniu.",
   "composer.voice.languageNotice.action": "Mówię w innym języku",
@@ -157,6 +159,11 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "Claude odpowiada szybciej, ale każdy token kosztuje więcej. Z subskrypcją Claude tryb szybki zawsze korzysta ze środków na użycie, także gdy w planie zostało jeszcze użycie.",
   "composer.fastMode.confirm": "Włącz",
+  "composer.unsavedKey.title": "Najpierw zapisać klucz?",
+  "composer.unsavedKey.description":
+    "Wpisano klucz w formularzu, ale go nie zapisano. Jeśli wyślesz wiadomość teraz, formularz się zamknie, a klucz zostanie utracony.",
+  "composer.unsavedKey.save": "Zapisz i wyślij",
+  "composer.unsavedKey.send": "Wyślij bez klucza",
   "composer.context.label": "Kontekst zapełniony w {percent}",
   "composer.context.labelEstimated": "Kontekst zapełniony w około {percent}",
   "composer.context.labelCompacting": "Kompaktowanie kontekstu",

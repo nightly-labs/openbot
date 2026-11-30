@@ -1,0 +1,662 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { createHash, createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
+import { createSocket, type Socket } from "node:dgram";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer as createNetServer } from "node:net";
+import { resolve } from "node:path";
+import { REMOTE_TICKET_AUDIENCE, REMOTE_TICKET_PROTOCOL_VERSION } from "@openbot/contracts/signal-protocol/ticket";
+import {
+  STANDARD_WEBHOOKS_FORMAT,
+  WEBHOOK_EVENTS_PATH,
+  WEBHOOK_ROUTE_AUDIENCE,
+} from "@openbot/contracts/signal-protocol/webhook-route";
+import { createOpenBotLogger } from "@openbot/logging";
+import { exportJWK, type JWTPayload, SignJWT } from "jose";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const OUT = resolve(ROOT, ".openbot-build/signal-ingress-any-home");
+const WAIT_MS = 20_000;
+const FALLBACK_LIMIT_MS = 5_000;
+const ENTRY_HOST = "signal.entry.test";
+const ENTRY_IPV4 = "192.0.2.1";
+const OTHER_IPV4 = "192.0.2.2";
+const HOST_ID = "host-any-home";
+const ROUTE_FORWARD = "route-forward";
+const ROUTE_REPLAY = "route-replay";
+const ROUTE_NO_HOME = "route-no-home";
+const ROUTE_DEAD_HOME = "route-dead-home";
+const ROUTE_STOPPED_HOME = "route-stopped-home";
+const ROUTE_NOT_HELD = "route-not-held";
+const HELD_ROUTES = [ROUTE_FORWARD, ROUTE_REPLAY, ROUTE_NO_HOME, ROUTE_DEAD_HOME, ROUTE_STOPPED_HOME];
+const FORWARD_KEY_DOMAIN = "openbot-signal-ingress-forward-key-v1";
+const FORWARD_SIGNATURE_DOMAIN = "openbot-signal-ingress-forward-v1";
+
+const logger = createOpenBotLogger("signal-ingress-any-home-e2e");
+
+const SESSION_SECRET = randomBytes(32).toString("base64url");
+const AUTH_WEBHOOK_SECRET = randomBytes(32).toString("base64url");
+const TURN_SECRET = randomBytes(32).toString("base64url");
+const METRICS_TOKEN = randomBytes(32).toString("base64url");
+const STANDARD_WEBHOOK_SECRET = randomBytes(32);
+
+interface Check {
+  name: string;
+  passed: boolean;
+  evidence: string;
+}
+const checks: Check[] = [];
+
+function record(name: string, passed: boolean, evidence: string) {
+  checks.push({ name, passed, evidence });
+  if (passed) logger.info(`PASS ${name}`);
+  else logger.error(`FAIL ${name}: ${evidence}`);
+}
+
+async function check(name: string, run: () => Promise<string>) {
+  try {
+    record(name, true, await run());
+  } catch (error) {
+    record(name, false, error instanceof Error ? error.message : String(error));
+  }
+}
+
+function expect(condition: boolean, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+
+async function until(predicate: () => boolean | Promise<boolean>, label: string, limit = WAIT_MS): Promise<void> {
+  const deadline = Date.now() + limit;
+  while (!(await predicate())) {
+    if (Date.now() > deadline) throw new Error(`Timed out: ${label}.`);
+    await new Promise((wake) => setTimeout(wake, 50));
+  }
+}
+
+function freePort(): Promise<number> {
+  return new Promise((resolvePort, reject) => {
+    const server = createNetServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      server.close(() =>
+        typeof address === "object" && address ? resolvePort(address.port) : reject(new Error("No port.")),
+      );
+    });
+  });
+}
+
+function hmac(secret: string | Buffer, text: string, encoding: "base64url" | "base64" = "base64url") {
+  return createHmac("sha256", secret).update(text).digest(encoding);
+}
+
+function readBody(request: IncomingMessage): Promise<string> {
+  return new Promise((resolveBody, reject) => {
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => chunks.push(chunk));
+    request.on("end", () => resolveBody(Buffer.concat(chunks).toString()));
+    request.on("error", reject);
+  });
+}
+
+function startTurnServer(): Promise<Socket> {
+  const socket = createSocket("udp4");
+  socket.on("message", (request, sender) => {
+    if (request.length < 20 || request.readUInt32BE(4) !== 0x2112a442) return;
+    const header = Buffer.alloc(20);
+    header.writeUInt16BE(request.readUInt16BE(0) | 0x0100, 0);
+    request.copy(header, 4, 4, 20);
+    socket.send(header, sender.port, sender.address);
+  });
+  return new Promise((resolveSocket) => socket.bind(0, "127.0.0.1", () => resolveSocket(socket)));
+}
+
+function startEntryDns(): Promise<Socket> {
+  const socket = createSocket("udp4");
+  socket.on("message", (query, sender) => {
+    if (query.length < 12) return;
+    const labels: string[] = [];
+    let offset = 12;
+    while (offset < query.length && query[offset] !== 0) {
+      const length = query[offset] ?? 0;
+      labels.push(query.subarray(offset + 1, offset + 1 + length).toString());
+      offset += 1 + length;
+    }
+    const questionEnd = offset + 5;
+    if (questionEnd > query.length) return;
+    const matches = labels.join(".").toLowerCase() === ENTRY_HOST && query.readUInt16BE(offset + 1) === 1;
+    const header = Buffer.alloc(12);
+    query.copy(header, 0, 0, 2);
+    header.writeUInt16BE(matches ? 0x8180 : 0x8183, 2);
+    header.writeUInt16BE(1, 4);
+    header.writeUInt16BE(matches ? 1 : 0, 6);
+    const answer = matches
+      ? Buffer.concat([
+          Buffer.from([0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 0, 0, 4]),
+          Buffer.from(ENTRY_IPV4.split(".").map(Number)),
+        ])
+      : Buffer.alloc(0);
+    socket.send(Buffer.concat([header, query.subarray(12, questionEnd), answer]), sender.port, sender.address);
+  });
+  return new Promise((resolveSocket) => socket.bind(0, "127.0.0.1", () => resolveSocket(socket)));
+}
+
+const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const publicJwk = { ...(await exportJWK(publicKey)), kid: "any-home-1", alg: "ES256", use: "sig" };
+
+async function sign(claims: JWTPayload, audience: string) {
+  const now = Math.floor(Date.now() / 1_000);
+  return new SignJWT(claims)
+    .setProtectedHeader({ alg: "ES256", kid: "any-home-1" })
+    .setAudience(audience)
+    .setIssuedAt(now - 5)
+    .setExpirationTime(now + 300)
+    .sign(privateKey);
+}
+
+function hostTicket() {
+  const now = Math.floor(Date.now() / 1_000);
+  return sign(
+    {
+      jti: randomUUID(),
+      sessionId: `session-${randomUUID()}`,
+      hostId: HOST_ID,
+      userId: "owner-any-home",
+      membershipId: `${HOST_ID}:host`,
+      role: "host",
+      authEpoch: 1,
+      protocolMinimum: REMOTE_TICKET_PROTOCOL_VERSION,
+      protocolMaximum: REMOTE_TICKET_PROTOCOL_VERSION,
+      sessionExpiresAt: now + 86_400,
+    },
+    REMOTE_TICKET_AUDIENCE,
+  );
+}
+
+interface IngressHomeAnswer {
+  id: string | null;
+  url: string;
+}
+
+const routeHomes = new Map<string, IngressHomeAnswer>();
+const routeWakes: Array<{ routeId: string; wake: boolean; home: IngressHomeAnswer | null }> = [];
+
+function startControlPlane(port: number): Promise<Server> {
+  const server = createServer(async (request, response) => {
+    const body = await readBody(request);
+    const timestamp = String(request.headers["openbot-timestamp"] ?? "");
+    const signed =
+      String(request.headers["openbot-signature"] ?? "") === hmac(AUTH_WEBHOOK_SECRET, `${timestamp}.${body}`);
+    const path = request.url ?? "";
+    const payload = body ? JSON.parse(body) : {};
+    const answer = (status: number, value?: unknown) => {
+      response.writeHead(status, { "Content-Type": "application/json" });
+      response.end(value === undefined ? "" : JSON.stringify(value));
+    };
+    if (!signed) return answer(401);
+    if (path === "/v2/remote/resume/validate") return answer(200, { valid: true });
+    if (path === "/v2/remote/webhook-route/validate")
+      return answer(200, { routes: payload.routes.map((route: { id: string }) => route.id) });
+    if (path === "/v2/remote/route-wake") {
+      if (payload.route?.platform !== "webhook") return answer(200, { hostId: null, state: "not_hosted" });
+      const routeId = String(payload.route.routeId);
+      const home = routeHomes.get(routeId) ?? null;
+      routeWakes.push({ routeId, wake: payload.wake === true, home });
+      return answer(200, { hostId: HOST_ID, state: "starting", ...(home ? { home } : {}) });
+    }
+    return answer(404);
+  });
+  return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
+}
+
+type HomeId = "a" | "b";
+
+interface Home {
+  id: HomeId;
+  signalPort: number;
+  healthPort: number;
+  child: ChildProcess;
+}
+
+const serviceOutput: string[] = [];
+
+function spawnHome(
+  id: HomeId,
+  publicIpv4: string,
+  ports: { signal: number; health: number; controlPlane: number; turn: number; dns: number },
+) {
+  const child = spawn("bun", [resolve(ROOT, "remote/api/src/index.ts")], {
+    cwd: resolve(ROOT, "remote/api"),
+    env: {
+      PATH: process.env.PATH ?? "",
+      HOME: process.env.HOME ?? "",
+      REMOTE_SIGNAL_HOST: "127.0.0.1",
+      REMOTE_SIGNAL_PORT: String(ports.signal),
+      REMOTE_HEALTH_HOST: "127.0.0.1",
+      REMOTE_HEALTH_PORT: String(ports.health),
+      REMOTE_TLS_DISABLED: "true",
+      REMOTE_TICKET_PUBLIC_KEYS: JSON.stringify({ keys: [publicJwk] }),
+      REMOTE_CONTROL_PLANE_URL: `http://127.0.0.1:${ports.controlPlane}`,
+      REMOTE_SESSION_SECRET: SESSION_SECRET,
+      REMOTE_AUTH_WEBHOOK_SECRET: AUTH_WEBHOOK_SECRET,
+      TURN_SHARED_SECRET: TURN_SECRET,
+      TURN_HOST: "127.0.0.1",
+      TURN_PORT: String(ports.turn),
+      REMOTE_METRICS_TOKEN: METRICS_TOKEN,
+      SIGNAL_ID: id,
+      SIGNAL_ENTRY_HOST: ENTRY_HOST,
+      SIGNAL_PUBLIC_IPV4: publicIpv4,
+      SIGNAL_ENTRY_TEST_DNS_SERVER: `127.0.0.1:${ports.dns}`,
+      SIGNAL_ENTRY_TEST_CHECK_SECONDS: "1",
+      SIGNAL_INGRESS_FORWARD_TEST_LOOPBACK: "true",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  child.stdout?.on("data", (chunk: Buffer) => serviceOutput.push(`[${id}] ${chunk.toString()}`));
+  child.stderr?.on("data", (chunk: Buffer) => serviceOutput.push(`[${id}] ${chunk.toString()}`));
+  return child;
+}
+
+async function metrics(home: Home): Promise<string> {
+  const response = await fetch(`http://127.0.0.1:${home.healthPort}/metrics`, {
+    headers: { Authorization: `Bearer ${METRICS_TOKEN}` },
+  });
+  return response.text();
+}
+
+function metric(text: string, name: string): number {
+  const line = text.split("\n").find((value) => value.startsWith(`${name} `));
+  return line ? Number(line.slice(name.length + 1)) : Number.NaN;
+}
+
+async function forwardCounters(home: Home) {
+  const text = await metrics(home);
+  return {
+    forwarded: metric(text, 'openbot_remote_ingress_forwards_total{result="forwarded"}'),
+    failed: metric(text, 'openbot_remote_ingress_forwards_total{result="failed"}'),
+    received: metric(text, 'openbot_remote_ingress_forwards_received_total{result="accepted"}'),
+    refused: metric(text, 'openbot_remote_ingress_forwards_received_total{result="refused"}'),
+  };
+}
+
+async function waitForEntryState(home: Home, isEntry: boolean) {
+  await until(
+    async () => {
+      if (home.child.exitCode !== null) throw new Error(`Signal ${home.id} exited with code ${home.child.exitCode}.`);
+      const text = await metrics(home).catch(() => "");
+      return metric(text, `openbot_remote_signal_entry{signal="${home.id}"}`) === (isEntry ? 1 : 0);
+    },
+    `Signal ${home.id} entry state ${isEntry}`,
+    30_000,
+  );
+}
+
+interface Delivery {
+  routeId: string;
+  deliveryId: string;
+  verified: boolean;
+  bodySha256: string;
+}
+
+interface IngressHost {
+  socket: WebSocket;
+  frames: string[];
+  deliveries: Delivery[];
+  ready: Promise<void>;
+}
+
+function standardSignature(deliveryId: string, timestamp: string, body: string | Uint8Array) {
+  const signed = Buffer.concat([Buffer.from(`${deliveryId}.${timestamp}.`), Buffer.from(body)]);
+  return `v1,${createHmac("sha256", STANDARD_WEBHOOK_SECRET).update(signed).digest("base64")}`;
+}
+
+function openIngressHost(url: string, hello: string): IngressHost {
+  const socket = new WebSocket(url);
+  const frames: string[] = [];
+  const deliveries: Delivery[] = [];
+  let markReady: () => void = () => {};
+  const ready = new Promise<void>((resolveReady) => {
+    markReady = resolveReady;
+  });
+  socket.addEventListener("open", () => socket.send(hello));
+  socket.addEventListener("message", (event) => {
+    const text = String(event.data);
+    frames.push(text);
+    const frame = JSON.parse(text);
+    if (frame.type === "ready") markReady();
+    if (frame.type !== "webhook-delivery") return;
+    const body = Buffer.from(frame.bodyBase64, "base64");
+    const expected = standardSignature(frame.deliveryId, frame.timestamp, body);
+    const verified = frame.format === STANDARD_WEBHOOKS_FORMAT && frame.signature === expected;
+    deliveries.push({
+      routeId: frame.routeId,
+      deliveryId: frame.deliveryId,
+      verified,
+      bodySha256: createHash("sha256").update(body).digest("hex"),
+    });
+    socket.send(
+      JSON.stringify({
+        type: "webhook-delivery-result",
+        version: 1,
+        requestId: frame.requestId,
+        status: verified ? 202 : 401,
+      }),
+    );
+  });
+  return { socket, frames, deliveries, ready };
+}
+
+function webhookBody(label: string) {
+  return JSON.stringify({ type: "e2e.any-home", label, padding: "é ✓ \u0000 tail", at: randomUUID() });
+}
+
+function standardHeaders(deliveryId: string, body: string) {
+  const timestamp = String(Math.floor(Date.now() / 1_000));
+  return {
+    "Content-Type": "application/json",
+    "webhook-id": deliveryId,
+    "webhook-timestamp": timestamp,
+    "webhook-signature": standardSignature(deliveryId, timestamp, body),
+  };
+}
+
+function forwardHeaders(
+  path: string,
+  body: string,
+  address: string,
+  seconds: number,
+  home: string,
+  key = SESSION_SECRET,
+) {
+  const forwardKey = createHmac("sha256", key).update(FORWARD_KEY_DOMAIN).digest();
+  const bodyHash = createHash("sha256").update(body).digest("hex");
+  const time = String(seconds);
+  const signature = createHmac("sha256", forwardKey)
+    .update([FORWARD_SIGNATURE_DOMAIN, time, "POST", path, address, home, bodyHash].join("\n"))
+    .digest("base64url");
+  return {
+    "OpenBot-Signal-Forward-Time": time,
+    "OpenBot-Signal-Forward-Address": address,
+    "OpenBot-Signal-Forward-Home": home,
+    "OpenBot-Signal-Forward-Signature": signature,
+  };
+}
+
+async function post(home: Home, routeId: string, body: string, headers: Record<string, string>) {
+  const started = Date.now();
+  const response = await fetch(`http://127.0.0.1:${home.signalPort}${WEBHOOK_EVENTS_PATH}/${routeId}`, {
+    method: "POST",
+    headers,
+    body,
+    signal: AbortSignal.timeout(30_000),
+  });
+  await response.arrayBuffer();
+  return {
+    status: response.status,
+    refusedMarker: response.headers.get("OpenBot-Signal-Forward"),
+    milliseconds: Date.now() - started,
+  };
+}
+
+mkdirSync(OUT, { recursive: true });
+
+const [aSignal, aHealth, bSignal, bHealth, controlPlanePort, deadPort] = await Promise.all([
+  freePort(),
+  freePort(),
+  freePort(),
+  freePort(),
+  freePort(),
+  freePort(),
+]);
+const turnServer = await startTurnServer();
+const dnsServer = await startEntryDns();
+const plane = await startControlPlane(controlPlanePort);
+const turnPort = turnServer.address().port;
+const dnsPort = dnsServer.address().port;
+const homeA: Home = {
+  id: "a",
+  signalPort: aSignal,
+  healthPort: aHealth,
+  child: spawnHome("a", ENTRY_IPV4, {
+    signal: aSignal,
+    health: aHealth,
+    controlPlane: controlPlanePort,
+    turn: turnPort,
+    dns: dnsPort,
+  }),
+};
+const homeB: Home = {
+  id: "b",
+  signalPort: bSignal,
+  healthPort: bHealth,
+  child: spawnHome("b", OTHER_IPV4, {
+    signal: bSignal,
+    health: bHealth,
+    controlPlane: controlPlanePort,
+    turn: turnPort,
+    dns: dnsPort,
+  }),
+};
+const homeAAnswer: IngressHomeAnswer = { id: "a", url: `http://127.0.0.1:${aSignal}` };
+routeHomes.set(ROUTE_FORWARD, homeAAnswer);
+routeHomes.set(ROUTE_REPLAY, homeAAnswer);
+routeHomes.set(ROUTE_DEAD_HOME, { id: "c", url: `http://127.0.0.1:${deadPort}` });
+routeHomes.set(ROUTE_STOPPED_HOME, homeAAnswer);
+routeHomes.set(ROUTE_NOT_HELD, homeAAnswer);
+
+let host: IngressHost | null = null;
+
+try {
+  await waitForEntryState(homeA, true);
+  await waitForEntryState(homeB, false);
+  logger.info("Signal a is the entry and Signal b is not.");
+
+  host = openIngressHost(
+    `ws://127.0.0.1:${aSignal}/v1/signal`,
+    JSON.stringify({
+      type: "hello",
+      version: 1,
+      peer: "ingress",
+      token: await hostTicket(),
+      webhookRoute: await sign(
+        { hid: HOST_ID, routes: HELD_ROUTES.map((id) => ({ id, linkedAt: 1_000 })) },
+        WEBHOOK_ROUTE_AUDIENCE,
+      ),
+      webhookFormats: [STANDARD_WEBHOOKS_FORMAT],
+    }),
+  );
+  await Promise.race([
+    host.ready,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("The ingress host got no ready.")), WAIT_MS)),
+  ]);
+  const ingress = host;
+
+  await check("A webhook to the non-entry home b reaches the host on a, and the signature verifies", async () => {
+    const before = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
+    const body = webhookBody("forward");
+    const deliveryId = "msg_forward_b";
+    const result = await post(homeB, ROUTE_FORWARD, body, standardHeaders(deliveryId, body));
+    expect(result.status === 202, `status ${result.status}`);
+    const delivery = ingress.deliveries.find((value) => value.deliveryId === deliveryId);
+    expect(delivery !== undefined, "The host got no delivery.");
+    expect(delivery.verified, "The Standard Webhooks signature did not verify on the host.");
+    const sentHash = createHash("sha256").update(body).digest("hex");
+    expect(delivery.bodySha256 === sentHash, "The body changed on the way.");
+    const after = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
+    expect(after.b.forwarded === before.b.forwarded + 1, `b forwarded ${before.b.forwarded} -> ${after.b.forwarded}`);
+    expect(after.a.received === before.a.received + 1, `a received ${before.a.received} -> ${after.a.received}`);
+    return `202 from b in ${result.milliseconds} ms; host verified v1 signature; body sha256 ${sentHash.slice(0, 16)} same; b forwarded +1, a received +1`;
+  });
+
+  await check("A forward with a bad HMAC or an old time is refused with 401 and reaches no host", async () => {
+    const path = `${WEBHOOK_EVENTS_PATH}/${ROUTE_FORWARD}`;
+    const now = Math.floor(Date.now() / 1_000);
+    const before = await forwardCounters(homeA);
+    const deliveredBefore = ingress.deliveries.length;
+    const badBody = webhookBody("bad-hmac");
+    const bad = await post(homeA, ROUTE_FORWARD, badBody, {
+      ...standardHeaders("msg_bad_hmac", badBody),
+      ...forwardHeaders(path, badBody, "203.0.113.7", now, "a", randomBytes(32).toString("base64url")),
+    });
+    const oldBody = webhookBody("old-time");
+    const old = await post(homeA, ROUTE_FORWARD, oldBody, {
+      ...standardHeaders("msg_old_time", oldBody),
+      ...forwardHeaders(path, oldBody, "203.0.113.7", now - 120, "a"),
+    });
+    const changedBody = webhookBody("changed-body");
+    const changed = await post(homeA, ROUTE_FORWARD, changedBody, {
+      ...standardHeaders("msg_changed_body", changedBody),
+      ...forwardHeaders(path, webhookBody("other"), "203.0.113.7", now, "a"),
+    });
+    const goodBody = webhookBody("good-forward");
+    const good = await post(homeA, ROUTE_FORWARD, goodBody, {
+      ...standardHeaders("msg_good_forward", goodBody),
+      ...forwardHeaders(path, goodBody, "203.0.113.7", now, "a"),
+    });
+    for (const [label, result] of [
+      ["bad HMAC", bad],
+      ["old time", old],
+      ["changed body", changed],
+    ] as const) {
+      expect(result.status === 401, `${label}: status ${result.status}`);
+      expect(result.refusedMarker === "refused", `${label}: no refused marker`);
+    }
+    expect(good.status === 202, `correct forward: status ${good.status}`);
+    const refusedIds = ["msg_bad_hmac", "msg_old_time", "msg_changed_body"];
+    const leaked = ingress.deliveries.slice(deliveredBefore).filter((value) => refusedIds.includes(value.deliveryId));
+    expect(leaked.length === 0, `refused requests reached the host: ${leaked.map((value) => value.deliveryId)}`);
+    const after = await forwardCounters(homeA);
+    expect(after.refused === before.refused + 3, `a refused ${before.refused} -> ${after.refused}`);
+    return "bad HMAC 401, 120 s old time 401, changed body 401, all with the refused marker; a correct forward 202; a refused +3";
+  });
+
+  await check("A forwarded request is never forwarded again", async () => {
+    const path = `${WEBHOOK_EVENTS_PATH}/${ROUTE_REPLAY}`;
+    const before = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
+    const deliveredBefore = ingress.deliveries.length;
+    const body = webhookBody("replay");
+    const result = await post(homeB, ROUTE_REPLAY, body, {
+      ...standardHeaders("msg_replay_b", body),
+      ...forwardHeaders(path, body, "203.0.113.8", Math.floor(Date.now() / 1_000), "b"),
+    });
+    expect(result.status === 503, `status ${result.status}`);
+    const after = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
+    expect(after.b.received === before.b.received + 1, `b received ${before.b.received} -> ${after.b.received}`);
+    expect(after.b.forwarded === before.b.forwarded, `b forwarded ${before.b.forwarded} -> ${after.b.forwarded}`);
+    expect(after.b.failed === before.b.failed, `b failed ${before.b.failed} -> ${after.b.failed}`);
+    expect(after.a.received === before.a.received, `a received ${before.a.received} -> ${after.a.received}`);
+    expect(ingress.deliveries.length === deliveredBefore, "The host got the request.");
+    return "b accepted the forward marker, sent nothing on (forwarded and failed unchanged), answered 503; a got nothing";
+  });
+
+  await check(
+    "A forward that names another home is refused, so the sender answers 503 and the event is not lost",
+    async () => {
+      const path = `${WEBHOOK_EVENTS_PATH}/${ROUTE_NOT_HELD}`;
+      const now = Math.floor(Date.now() / 1_000);
+      const before = await forwardCounters(homeB);
+      const deliveredBefore = ingress.deliveries.length;
+      const results = [];
+      for (const { label, target } of [
+        { label: "a", target: "a" },
+        { label: "entry", target: "@entry" },
+      ]) {
+        const body = webhookBody(`wrong-home-${label}`);
+        results.push({
+          target,
+          result: await post(homeB, ROUTE_NOT_HELD, body, {
+            ...standardHeaders(`msg_wrong_home_${label}`, body),
+            ...forwardHeaders(path, body, "203.0.113.9", now, target),
+          }),
+        });
+      }
+      for (const { target, result } of results) {
+        expect(result.status === 401, `${target}: status ${result.status}`);
+        expect(result.refusedMarker === "refused", `${target}: no refused marker`);
+      }
+      const after = await forwardCounters(homeB);
+      expect(after.received === before.received + 2, `b received ${before.received} -> ${after.received}`);
+      expect(after.forwarded === before.forwarded, `b forwarded ${before.forwarded} -> ${after.forwarded}`);
+      expect(ingress.deliveries.length === deliveredBefore, "The host got the request.");
+      return "b refused forwards named for a and for the entry with 401 and the refused marker, kept nothing";
+    },
+  );
+
+  await check("With no home in the route-wake answer, each home acts as before", async () => {
+    const before = await forwardCounters(homeB);
+    const deliveredBefore = ingress.deliveries.length;
+    const body = webhookBody("no-home");
+    const onB = await post(homeB, ROUTE_NO_HOME, body, standardHeaders("msg_no_home_b", body));
+    expect(onB.status === 503, `b status ${onB.status}`);
+    const after = await forwardCounters(homeB);
+    expect(after.forwarded === before.forwarded && after.failed === before.failed, "b tried a forward.");
+    expect(ingress.deliveries.length === deliveredBefore, "The host got the request through b.");
+    const direct = await post(homeA, ROUTE_NO_HOME, body, standardHeaders("msg_no_home_a", body));
+    expect(direct.status === 202, `a status ${direct.status}`);
+    expect(
+      routeWakes.some((wake) => wake.routeId === ROUTE_NO_HOME && wake.home === null),
+      "Signal b did not ask the control plane.",
+    );
+    return `b 503 with no forward (as before: only the entry takes webhooks), a 202 direct`;
+  });
+
+  await check("A home that does not answer gives 503 at once and no hang", async () => {
+    const before = await forwardCounters(homeB);
+    const body = webhookBody("dead-home");
+    const result = await post(homeB, ROUTE_DEAD_HOME, body, standardHeaders("msg_dead_home", body));
+    expect(result.status === 503, `status ${result.status}`);
+    expect(result.milliseconds < FALLBACK_LIMIT_MS, `${result.milliseconds} ms`);
+    const after = await forwardCounters(homeB);
+    expect(after.failed === before.failed + 1, `b failed ${before.failed} -> ${after.failed}`);
+    expect(!ingress.deliveries.some((value) => value.deliveryId === "msg_dead_home"), "The host got the request.");
+    return `503 in ${result.milliseconds} ms; b failed +1`;
+  });
+
+  await check("The entry wakes the host and answers 503 for a route that no socket holds", async () => {
+    const body = webhookBody("not-held");
+    const result = await post(homeA, ROUTE_NOT_HELD, body, standardHeaders("msg_not_held", body));
+    expect(result.status === 503, `status ${result.status}`);
+    expect(result.milliseconds < FALLBACK_LIMIT_MS, `${result.milliseconds} ms`);
+    await until(
+      () => routeWakes.some((wake) => wake.routeId === ROUTE_NOT_HELD && wake.wake),
+      "wake for the route that is not held",
+    );
+    return `503 in ${result.milliseconds} ms and a wake call, as before`;
+  });
+
+  await check("When the target home is stopped, b answers 503 at once and no hang", async () => {
+    ingress.socket.close();
+    homeA.child.kill("SIGTERM");
+    await until(() => homeA.child.exitCode !== null || homeA.child.signalCode !== null, "Signal a stopped");
+    const before = await forwardCounters(homeB);
+    const body = webhookBody("stopped-home");
+    const result = await post(homeB, ROUTE_STOPPED_HOME, body, standardHeaders("msg_stopped_home", body));
+    expect(result.status === 503, `status ${result.status}`);
+    expect(result.milliseconds < FALLBACK_LIMIT_MS, `${result.milliseconds} ms`);
+    const after = await forwardCounters(homeB);
+    expect(after.failed === before.failed + 1, `b failed ${before.failed} -> ${after.failed}`);
+    return `a stopped; b 503 in ${result.milliseconds} ms; b failed +1`;
+  });
+} catch (error) {
+  record("scenario", false, error instanceof Error ? error.message : String(error));
+} finally {
+  host?.socket.close();
+  homeA.child.kill("SIGTERM");
+  homeB.child.kill("SIGTERM");
+  plane.close();
+  turnServer.close();
+  dnsServer.close();
+}
+
+const passed = checks.length > 0 && checks.every((entry) => entry.passed);
+const report = {
+  generatedAt: new Date().toISOString(),
+  passed,
+  checks,
+  routeWakes,
+  deliveries: host?.deliveries ?? [],
+  serviceOutput: passed ? [] : serviceOutput.slice(-80),
+};
+writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+logger.info(`Report: ${resolve(OUT, "report.json")}`);
+process.exit(passed ? 0 : 1);

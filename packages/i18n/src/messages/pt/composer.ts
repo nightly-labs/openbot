@@ -112,6 +112,7 @@ export const messages = {
   "composer.voice.recording": "Gravação de voz",
   "composer.voice.limitSoon": "A gravação para em {seconds} segundos.",
   "composer.voice.limitReached": "A gravação parou no limite de 10 minutos. O que você disse está na mensagem.",
+  "composer.voice.microphoneStopped": "O microfone parou. O que você disse até aquele momento está na mensagem.",
   "composer.voice.languageNotice":
     "O ditado conhece 25 idiomas europeus, como o inglês. Outros idiomas precisam de um modelo maior ({size}), e o texto aparece depois que você para.",
   "composer.voice.languageNotice.action": "Falo outro idioma",
@@ -157,6 +158,11 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "O Claude responde mais rápido, mas cada token custa mais. Com uma assinatura do Claude, o modo rápido sempre usa créditos de uso, mesmo quando o seu plano ainda tem uso disponível.",
   "composer.fastMode.confirm": "Ativar",
+  "composer.unsavedKey.title": "Salvar a chave primeiro?",
+  "composer.unsavedKey.description":
+    "Você digitou uma chave no formulário, mas não a salvou. Se enviar sua mensagem agora, o formulário fecha e a chave se perde.",
+  "composer.unsavedKey.save": "Salvar e enviar",
+  "composer.unsavedKey.send": "Enviar sem a chave",
   "composer.context.label": "Contexto: {percent} usado",
   "composer.context.labelEstimated": "Contexto: cerca de {percent} usado",
   "composer.context.labelCompacting": "Compactando o contexto",
