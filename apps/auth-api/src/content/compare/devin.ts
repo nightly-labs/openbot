@@ -6,7 +6,7 @@ const DEVIN_DOCS = "https://docs.devin.ai";
 export const DEVIN_COMPARISON: Comparison = {
   rival: { name: "Devin", mark: "devin" },
   answer:
-    "Choose OpenBot if you want coding agents on your own computer that use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok. The app is free for noncommercial use. Choose Devin if you want an autonomous software engineer that works in Cognition's cloud, with no computer of yours on, and starts from Slack, GitHub, Linear or Jira.",
+    "Choose OpenBot if you want coding agents on your own computer that use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok. The app is free for noncommercial use. Choose Devin if you want an autonomous software engineer that works in Cognition's cloud, with no computer of yours on, and starts from Slack, GitHub or Linear.",
   chooseOpenBot: [
     "You already pay for ChatGPT, Claude, Gemini, Grok, Cursor, Cline or Muse Code, and want your agents to use that plan.",
     "Your code and chats must stay on your own computer, not in Cognition's cloud.",
@@ -171,7 +171,7 @@ export const DEVIN_COMPARISON: Comparison = {
     {
       question: "Why choose OpenBot over Devin?",
       answer:
-        "Your agents use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok, or your own model. OpenBot keeps your code, chats and files on your own computer, and OpenBot does not train models on them. It has native apps for iPhone and Android. The app is free for noncommercial use, and its source code is on GitHub. Devin is the better fit when you want agents in the cloud that start from Slack, GitHub or Jira.",
+        "Your agents use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok, or your own model. OpenBot keeps your code, chats and files on your own computer, and OpenBot does not train models on them. It has native apps for iPhone and Android. The app is free for noncommercial use, and its source code is on GitHub. Devin is the better fit when you want agents in the cloud that start from Slack, GitHub or Linear.",
     },
     {
       question: "Can I use my ChatGPT, Claude or Gemini subscription with OpenBot?",

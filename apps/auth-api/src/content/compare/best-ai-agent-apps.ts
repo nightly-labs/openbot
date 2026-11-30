@@ -75,7 +75,7 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
       models: "Models from Anthropic, OpenAI, Google, Cognition and open-source labs.",
       price: "Free with a light quota. Pro $20 a month, Max $200 and Teams $80 in shared usage credit.",
       summary:
-        "Cognition's agent works in cloud VMs that keep going while your laptop is closed. You start it from Slack, Microsoft Teams, GitHub, Linear or Jira, and Devin Desktop and the Devin CLI run it on your computer. It doesn't take your own API keys, but on Pro, Max and Teams a personal ChatGPT plan can pay for its GPT models. Eligible plans also offer persistent Devin Bots.",
+        "Cognition's agent works in cloud VMs that keep going while your laptop is closed. You start it from Slack, GitHub or Linear, or from Microsoft Teams and Jira on Enterprise, and Devin Desktop and the Devin CLI run it on your computer. It doesn't take your own API keys, but on Pro, Max and Teams a personal ChatGPT plan can pay for its GPT models. Eligible plans also offer persistent Devin Bots.",
     },
     {
       name: "OpenClaw",

@@ -108,7 +108,7 @@ export const VIKTOR_COMPARISON: Comparison = {
     {
       icon: "globe",
       topic: "Who can use it",
-      openbot: `Anyone, in any country: OpenBot has no region lock. Each AI provider sets the countries for its own plan. The desktop app is in ${OPENBOT_LANGUAGE_COUNT} languages, . See the OpenBot privacy notice for hosted server locations.`,
+      openbot: `Anyone, in any country: OpenBot has no region lock. Each AI provider sets the countries for its own plan. The desktop app is in ${OPENBOT_LANGUAGE_COUNT} languages. ${OPENBOT_TEXT.hostingRegions}`,
       rival: "Businesses only: its terms say that the service is not for consumers.",
       better: "openbot",
     },
