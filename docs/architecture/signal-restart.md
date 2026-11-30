@@ -182,6 +182,48 @@ ingress socket closed and before it connects again, Signal answers 503, and the 
 GitHub does not send a failed delivery again by itself, so a GitHub event in this gap can be lost.
 Before this change, a restart lost the GitHub events of all hosts for the time of the restart.
 
+## Ingress on any home
+
+Each home accepts the generic webhooks (`/v1/webhooks/<route>`), the Slack events and the Telegram
+updates of a host, also when the ingress socket of the host is on another home. GitHub events stay
+on the entry: one event can name many hosts.
+
+1. The home tries its own sockets and the other slot (handoff) first.
+2. When no socket holds the route, it asks `POST /v2/remote/route-wake` with `wake: false`. A new
+   account service adds `home: {id, url}`: the home of the ingress socket. Today this is always the
+   entry (`id: null`). Signal keeps the answer for 30 s and waits at most 1.5 s for it. The lookups
+   have a rate limit for each sending address and one for all addresses. The local path uses the
+   same cached answer, so it asks again only to wake a sleeping host.
+3. When the home is another home, Signal sends the request body unchanged over HTTPS to it, with
+   only the provider signature headers and four forward headers: `OpenBot-Signal-Forward-Time`,
+   `-Address` (the sender address, for the rate limits), `-Home` (the `SIGNAL_ID` of the target, or
+   `@entry`) and `-Signature`. The signature is an HMAC-SHA256 over the time, the method, the path,
+   the address, the target home and the SHA-256 of the body, with a
+   key derived from `REMOTE_SESSION_SECRET` (`openbot-signal-ingress-forward-key-v1`). The deadline is
+   10 s. Signal relays the status, `Content-Type` and the body (at most 64 KiB) of the answer.
+4. The target refuses a bad signature, or a time more than 60 s from its clock, with 401 and
+   `OpenBot-Signal-Forward: refused`. It accepts a correct forward as if the request came from the
+   sender address, and never forwards it again. When no socket on the target holds the route and the
+   target is not the home that the forward names (for example, the entry moved and the DNS cache of
+   the sender is old), the target also refuses it, so the provider gets 503 and tries again.
+5. When there is no `home`, the home is this home, the target does not answer, or the target refuses
+   the forward, the home acts as before: the entry wakes the host and answers 503 (or queues a Slack
+   or Telegram event), and another home answers 503.
+
+Forwarded requests that the target accepted reach the local path of the target, so the target queues
+a Slack or Telegram event for a sleeping host as the entry does. A new Signal with an old account
+service gets no `home` and acts as before. An old Signal ignores `home`.
+
+`hooks.openbot.run` has one A record for each home (`remote/nginx/hooks.openbot.run.conf`), so a
+provider reaches any home that answers. `signal.openbot.run` keeps its one A record and keeps
+working. See [the deploy steps](../remote-session-deployment.md#hooks-name).
+
+Metrics on the health port: `openbot_remote_ingress_forwards_total{result="forwarded"|"failed"}` and
+`openbot_remote_ingress_forwards_received_total{result="accepted"|"refused"}`.
+
+`bun run test:signal-ingress-any-home` starts two homes with a fake account service and checks the
+forward, the byte-for-byte body, the refused forwards, the single hop and the fallbacks.
+
 The Discord gateway moves once: the old process sends the session of each shard (session ID, sequence, resume URL) and the
 new process resumes it. Discord deliveries that the old process holds go to the new process.
 
