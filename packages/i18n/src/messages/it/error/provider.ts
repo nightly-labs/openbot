@@ -99,6 +99,9 @@ export const messages = {
   "error.provider.runtimeReplacing": "Impossibile installare il runtime perché un'altra istanza lo sta sostituendo.",
   "error.provider.runtimeFilesInUse":
     "Impossibile installare il runtime perché un altro programma ha aperto i suoi file. Chiudilo e riprova.",
+  "error.provider.runtimeInstallFailed":
+    "Il download è completo, ma OpenBot non è riuscito a installare i file. Un antivirus o un altro programma può bloccarli. Riprova.",
+  "error.provider.runtimeSetupFailed": "OpenBot non è riuscito a completare la configurazione. Riprova.",
   "error.provider.metadataHttp": "Download dei metadati del runtime non riuscito con HTTP {status}.",
   "error.provider.metadataIntegrity": "I metadati del runtime non hanno superato il controllo di integrità.",
   "error.provider.diskSpace": "Non c'è abbastanza spazio libero su disco per questo provider.",
