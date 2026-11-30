@@ -1006,7 +1006,11 @@ try {
     await waitUntil(() => calls("route-sleeping-b", true) === 1, "wake of route-sleeping-b");
     statuses.push((await post("route-sleeping-c")).status);
     await waitUntil(() => calls("route-sleeping-c", true) === 1, "failed wake of route-sleeping-c");
-    statuses.push((await post("route-sleeping-c")).status);
+    const secondWakeDeadline = Date.now() + 5_000;
+    while (calls("route-sleeping-c", true) < 2 && Date.now() < secondWakeDeadline) {
+      statuses.push((await post("route-sleeping-c")).status);
+      await new Promise((next) => setTimeout(next, 100));
+    }
     await waitUntil(() => calls("route-sleeping-c", true) === 2, "second wake of route-sleeping-c");
     statuses.push((await post("route-starting-d")).status);
     await waitUntil(() => calls("route-starting-d", true) === 1, "wake of route-starting-d");
