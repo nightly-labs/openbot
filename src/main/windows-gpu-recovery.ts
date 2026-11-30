@@ -15,7 +15,7 @@ export interface ConfigureWindowsGpuOptions {
   argv?: string[];
 }
 
-export interface SoftwareRestart {
+interface SoftwareRestart {
   whenIdle: () => void;
   now: () => void;
 }
