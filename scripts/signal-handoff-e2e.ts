@@ -29,6 +29,9 @@ const DRAIN_SECONDS = 2;
 const SNAPSHOT_SECONDS = 1;
 const HANDOFF_CLOSE_CODE = 1012;
 const BUSY_PEER_PAUSE_MS = 15_000;
+const HUNG_PEER_WAIT_MS = 45_000;
+const SLOW_DRAIN_INGRESS = 60;
+const SLOW_DRAIN_WAIT_MS = 120_000;
 const HANDOFF_TOKEN_HEADER = "OpenBot-Handoff-Token";
 const SIGNAL_ID = "a";
 const HOSTS = 3;
@@ -334,6 +337,7 @@ interface ReportCounts {
   handoffResumeChecks?: { peers: number; refusalProbes: number };
   webhooks?: { beforeDrain: number[]; duringDrain: number[][]; afterDrain: number[] };
   discord?: { connections: number; maximumOpen: number };
+  hungPeerDrainDiscord?: { maximumOpen: number; openAtEnd: number };
   crashRestartResumeChecks?: number;
   resumeCheckPhases?: string[];
 }
@@ -487,7 +491,12 @@ interface SignalProcess {
 }
 const processes: SignalProcess[] = [];
 
-function startSignal(name: string, healthPort: number, peerPort: number): SignalProcess {
+function startSignal(
+  name: string,
+  healthPort: number,
+  peerPort: number,
+  extraEnvironment: Record<string, string> = {},
+): SignalProcess {
   const output: string[] = [];
   const child = spawn("bun", [resolve(ROOT, "remote/api/src/index.ts")], {
     cwd: resolve(ROOT, "remote/api"),
@@ -514,6 +523,7 @@ function startSignal(name: string, healthPort: number, peerPort: number): Signal
       DISCORD_BOT_TOKEN,
       DISCORD_APPLICATION_ID,
       DISCORD_TEST_API_ORIGIN: `http://127.0.0.1:${discordPort}`,
+      ...extraEnvironment,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -882,6 +892,58 @@ try {
     resealSnapshot(() => undefined);
     authEventsAvailable = false;
     return safePath("G", healthA, "could not read the recent auth events", usedTicketOwner);
+  });
+
+  phase = "hung-peer-drain";
+  await check("A new process that stops answering during the drain never runs a second Discord gateway", async () => {
+    const slowDrain = { REMOTE_DRAIN_INGRESS_PER_SECOND: "1", REMOTE_MAX_CONNECTIONS_PER_IP: "256" };
+    const caseStarted = Date.now();
+    const old = startSignal("H", healthA, healthB, slowDrain);
+    await waitReady(old);
+    await waitFor(
+      () =>
+        gatewayOpen === 1 &&
+        gatewayConnections.some((connection) => connection.openedAt >= caseStarted && connection.closedAt === null),
+      "H Discord gateway",
+    );
+    const ingress: Member[] = [];
+    for (let index = 0; index < SLOW_DRAIN_INGRESS; index += 1) {
+      const member = await newMember("ingress", `host-slow-drain-${index}`, `slow-drain-ingress-${index}`);
+      await admit(member, member.firstTicket);
+      ingress.push(member);
+    }
+    const next = startSignal("I", healthB, healthA, slowDrain);
+    await waitReady(next);
+    expect(said(next, "joined the running process"), "I did not join H.");
+    const pid = next.child.pid;
+    if (pid === undefined) throw new Error("I has no process id.");
+    gatewayMaximumOpen = gatewayOpen;
+    const drainAnswer = await handoffRequest(healthA, "/handoff/drain");
+    expect(drainAnswer.status === 202, `drain: ${drainAnswer.status}`);
+    process.kill(pid, "SIGSTOP");
+    try {
+      await waitFor(() => said(old, "peer is gone"), "H unlinks from the stopped I", HUNG_PEER_WAIT_MS);
+    } finally {
+      process.kill(pid, "SIGCONT");
+    }
+    await waitFor(() => said(next, "peer is gone"), "I unlinks from H");
+    const oldExit = await Promise.race([
+      old.exited,
+      new Promise<"timeout">((wake) => setTimeout(() => wake("timeout"), SLOW_DRAIN_WAIT_MS)),
+    ]);
+    expect(oldExit === 0, `H exit: ${oldExit}`);
+    await waitFor(
+      () =>
+        gatewayOpen === 1 &&
+        gatewayConnections.some((connection) => connection.openedAt >= caseStarted && connection.closedAt === null),
+      "I Discord gateway",
+    );
+    for (const member of ingress) member.peer?.socket.close();
+    counts.hungPeerDrainDiscord = { maximumOpen: gatewayMaximumOpen, openAtEnd: gatewayOpen };
+    expect(gatewayMaximumOpen <= 1, `open gateways at one time: ${gatewayMaximumOpen}`);
+    expect(gatewayOpen === 1, `open gateways at the end: ${gatewayOpen}`);
+    expect(said(old, "stops its Discord gateway"), "H did not log that it stops its Discord gateway.");
+    return `I stopped until H unlinked during a ${SLOW_DRAIN_INGRESS} s ingress drain; at most ${gatewayMaximumOpen} gateway open, and I holds the only gateway after H exited`;
   });
 } catch (error) {
   fatal = error instanceof Error ? error.message : String(error);
