@@ -472,7 +472,7 @@ import { readSetupState, writeSetupState } from "./setup-store";
 import { OWNER_PIN_KEY, SidebarPinStore } from "./sidebar-pin-store";
 import { SignInRelayClient } from "./sign-in-relay-client";
 import { agentPrintedLink, SignInRelayHost } from "./sign-in-relay-host";
-import { SignalIngress } from "./signal-ingress";
+import { type GitHubRouteIssue, SignalIngress } from "./signal-ingress";
 import { SkillLearningPreferenceStore } from "./skill-learning-preference-store";
 import { SkillMarketplaceService } from "./skill-marketplace-service";
 import { SLACK_DEV_CALLBACK_PATH, startSlackDevCallbackServer } from "./slack-dev-callback-server";
@@ -863,7 +863,7 @@ interface MessagingServicesContext {
   service: AgentService;
   sidebarLayout: SidebarLayoutStore;
   readHostId: () => string | null;
-  issueGitHubRoute: (hostId: string) => Effect.Effect<string, RemoteWorkflowError>;
+  issueGitHubRoute: (hostId: string) => Effect.Effect<GitHubRouteIssue, RemoteWorkflowError>;
   openLink: (url: string) => Promise<void>;
 }
 
