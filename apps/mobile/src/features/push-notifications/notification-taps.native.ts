@@ -69,7 +69,7 @@ export function dismissChatNotifications(chat: NotificationTarget): void {
 function belongsToChat(target: NotificationTarget | null, chat: NotificationTarget): boolean {
   if (target?.agentId !== chat.agentId) return false;
   if (target.serverId !== null && target.serverId !== chat.serverId) return false;
-  return target.threadId === null || chat.threadId === null || target.threadId === chat.threadId;
+  return target.threadId === null || target.threadId === chat.threadId;
 }
 
 function workflowTarget(notification: Notifications.Notification): WorkflowTarget | null {
