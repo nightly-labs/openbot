@@ -340,7 +340,7 @@ export class SignalHandoff {
     if (answer === "refused") return "gone";
     if (answer === "failed") return "unanswered";
     await answer.body?.cancel();
-    if (answer.status === 404) return "gone";
+    if (answer.status === 404 || answer.status === 409) return "gone";
     return answer.ok ? "answered" : "unanswered";
   }
 
