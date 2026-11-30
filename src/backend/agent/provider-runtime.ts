@@ -417,6 +417,7 @@ export class ProviderRuntime implements ProviderPort {
   #preferredModel: AgentModelId | null;
   readonly #restartAttempts = new Map<AgentProvider, number>();
   readonly #signInRechecks = new Map<AgentProvider, { attempts: number; timer: NodeJS.Timeout | null }>();
+  readonly #firstSignInFailureRechecked = new Set<AgentProvider>();
   readonly #startFailures = new Map<AgentProvider, number>();
   readonly #startWaitsForUser = new Set<AgentProvider>();
   readonly #slowStarts = new Map<AgentProvider, number>();
@@ -1990,6 +1991,7 @@ export class ProviderRuntime implements ProviderPort {
         yield* codex ? this.#codexLogin.cancel(null) : this.#cancelCliLogin(provider);
         const disposals = this.#disposals;
         yield* accounts.signOutDefault(provider).pipe(toProviderOperationFailed);
+        this.#firstSignInFailureRechecked.add(provider);
         this.#forgetUsage(provider);
         yield* this.#endSignedOutClient(provider, disposals);
         return this.status();
@@ -3775,7 +3777,8 @@ export class ProviderRuntime implements ProviderPort {
                 email: null,
               }),
             });
-            if (!disposed()) this.#recheckSignIn(provider, this.#released.has(provider));
+            if (!disposed())
+              this.#recheckSignIn(provider, this.#released.has(provider) || this.#firstSignInFailure(provider));
             return message;
           }
           const authenticated = account.account;
@@ -3787,6 +3790,7 @@ export class ProviderRuntime implements ProviderPort {
           if (!this.#released.has(provider)) this.#countActivation(provider);
           this.#cli.set(provider, resolvedCli);
           this.#clients.set(provider, candidate);
+          this.#firstSignInFailureRechecked.delete(provider);
           this.#compactionModes.set(provider, candidate.contextCompaction ?? "unsupported");
           this.#activatedAt.set(provider, Date.now());
           this.#accounts.set(provider, account.account);
@@ -4320,6 +4324,13 @@ export class ProviderRuntime implements ProviderPort {
 
   signInRecheckPending(provider: AgentProvider): boolean {
     return this.#signInRechecks.has(provider);
+  }
+
+  #firstSignInFailure(provider: AgentProvider): boolean {
+    if (!requireProviderDriver(provider).rechecksFirstSignInFailure) return false;
+    if (this.#firstSignInFailureRechecked.has(provider)) return false;
+    this.#firstSignInFailureRechecked.add(provider);
+    return true;
   }
 
   #recheckSignIn(provider: AgentProvider, woke: boolean): void {
