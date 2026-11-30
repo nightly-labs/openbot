@@ -2,9 +2,8 @@ import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { AGENT_THREAD_BRANCHES_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-branches-v1";
 import { AGENT_THREAD_READS_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
-import { BROWSER_HTTP_SIGN_IN_ROUTES } from "@openbot/contracts/team-protocol/browser-http-sign-in-v1";
-import { BROWSER_PERMISSIONS_ROUTES } from "@openbot/contracts/team-protocol/browser-permissions-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
+import { MCP_ROUTES } from "@openbot/contracts/team-protocol/mcp-v1";
 import { PROVIDER_ACCOUNTS_ROUTES } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { ROUTINES_ONCE_ROUTES } from "@openbot/contracts/team-protocol/routines-once-v1";
 import { SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
@@ -24,12 +23,10 @@ const BACKGROUND_READS: readonly { method: string; route: RegExp }[] = [
   exactRoute("POST", PROVIDER_ACCOUNTS_ROUTES.usage),
   exactRoute("POST", USAGE_CREDITS_ROUTES.list),
   exactRoute("POST", SKILLS_ADMIN_ROUTES.list),
-  exactRoute("POST", BROWSER_HTTP_SIGN_IN_ROUTES.state),
-  exactRoute("POST", BROWSER_PERMISSIONS_ROUTES.state),
   exactRoute("GET", TEAM_API_ROUTES.analytics),
   exactRoute("GET", TEAM_API_ROUTES.agents.usage),
   exactRoute("GET", TEAM_API_ROUTES.browser.tabs),
-  { method: "GET", route: /^\/v1\/mcp-servers$/ },
+  exactRoute("GET", MCP_ROUTES.list),
   { method: "GET", route: /^\/v1\/agents\/[^/]+\/(avatar|routines|routines\/[^/]+\/runs|skills)$/ },
 ];
 
