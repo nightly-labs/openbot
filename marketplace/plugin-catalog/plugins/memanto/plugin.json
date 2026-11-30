@@ -1,0 +1,61 @@
+{
+  "slug": "memanto",
+  "name": "Memanto",
+  "tagline": "Persistent semantic memory for AI agents",
+  "description": "Memanto gives agents a long-term memory in your Memanto account. Agents save typed facts, preferences, decisions, goals and instructions, recall them by meaning or time window, answer questions grounded in stored memories, and update, expire or resolve conflicting memories. Other AI tools that you connect to Memanto share the same memories. To make Memanto the only memory of an agent, turn off OpenBot memory in the agent's settings. What agents save goes to your Memanto account.",
+  "category": "productivity",
+  "creatorName": "Moorcheh AI",
+  "iconUrl": "https://www.memanto.ai/favicon.ico",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-recall",
+      "text": "Search Memanto for what you know about my project preferences before we start."
+    },
+    {
+      "id": "prompt-save",
+      "text": "Save the key architectural decisions from this thread to Memanto."
+    },
+    {
+      "id": "prompt-answer",
+      "text": "Ask Memanto what we decided about deployment and summarize the sources."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-memanto-mcp",
+      "name": "Memanto",
+      "description": "Save, recall, update, delete and answer questions over long-term memories in your Memanto account through Memanto's hosted MCP server with browser sign-in or an API key.",
+      "iconUrl": "https://www.memanto.ai/favicon.ico",
+      "server": {
+        "name": "memanto",
+        "transport": "http",
+        "url": "https://mcp.memanto.ai/mcp",
+        "auth": [
+          { "id": "memanto-oauth", "kind": "link", "label": "Sign in" },
+          {
+            "id": "memanto-key",
+            "kind": "key",
+            "label": "API key",
+            "fields": [
+              {
+                "id": "api-key",
+                "label": "API key",
+                "header": "Authorization",
+                "prefix": "Bearer ",
+                "placeholder": "mk_…",
+                "hint": "Create a key at console.memanto.ai."
+              }
+            ],
+            "docsUrl": "https://docs.memanto.ai",
+            "docsLabel": "Get a key"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://www.memanto.ai",
+  "privacyPolicyUrl": "https://www.memanto.ai/privacy",
+  "termsUrl": "https://www.memanto.ai/terms"
+}
