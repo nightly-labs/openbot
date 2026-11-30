@@ -287,6 +287,7 @@ import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-proto
 import { PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { PROVIDER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-use-v1";
 import { PROVIDERS_V8_CAPABILITY } from "@openbot/contracts/team-protocol/providers-v8";
+import { PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
 import {
@@ -3395,6 +3396,7 @@ export class TeamApiServer {
           capability === PUSH_NOTIFICATIONS_CAPABILITY ||
           capability === ANDROID_PUSH_NOTIFICATIONS_CAPABILITY ||
           capability === PUSH_NOTIFICATION_THREADS_CAPABILITY ||
+          capability === PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY ||
           capability === COMPUTER_ACTIVITY_CAPABILITY
         )
           return this.#options.pushNotifications !== undefined;
