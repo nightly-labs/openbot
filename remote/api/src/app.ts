@@ -61,7 +61,6 @@ import type { RemoteApiConfig } from "./config";
 import { type DiscordApi, type DiscordUpload, decodeDiscordApiRequest } from "./discord-api";
 import type { SignalEntry } from "./entry";
 import { type ForwardCheck, forwardRefusedResponse, type IngressForward } from "./ingress-forward";
-import type { IngressHome } from "./ingress-queue";
 import { SLACK_DELIVERY_BODY_BYTES_LIMIT, type SlackDeliveryKind } from "./protocol";
 import {
   AUTHENTICATION_FAILURE_REASONS,
@@ -244,7 +243,7 @@ export function createRemoteApiApp(
   const ingressForward = options.ingressForward ?? null;
   const checkForward = (request: Request, body: Uint8Array): ForwardCheck =>
     ingressForward?.check(request, body) ?? DIRECT_REQUEST;
-  const isThisHome = (home: IngressHome) => (home.id === null ? entry.isEntry : home.id === config.signalId);
+  const isThisHome = (id: string | null) => (id === null ? entry.isEntry : id === config.signalId);
   const forwardToHome = async (
     route: IngressRoute,
     request: Request,
@@ -254,12 +253,17 @@ export function createRemoteApiApp(
   ): Promise<Response | null> => {
     if (!ingressForward || forward.kind !== "direct") return null;
     const home = await runtime.runPromise(signal.locateIngressHome(route, address), { signal: request.signal });
-    if (!home || isThisHome(home)) return null;
+    if (!home || isThisHome(home.id)) return null;
     const origin = ingressForward.origin(home);
     if (!origin) return null;
-    return runtime.runPromise(ingressForward.forward(origin, request, body, address), { signal: request.signal });
+    return runtime.runPromise(ingressForward.forward(origin, home, request, body, address), {
+      signal: request.signal,
+    });
   };
-  const mayKeepLocally = (forward: ForwardCheck) => entry.isEntry || forward.kind === "forwarded";
+  const keepLocally = (forward: ForwardCheck): "keep" | "refuse" | "unavailable" => {
+    if (forward.kind === "forwarded") return isThisHome(forward.home) ? "keep" : "refuse";
+    return entry.isEntry ? "keep" : "unavailable";
+  };
   const app = new Elysia()
     .get("/health/live", () => ({ service: "openbot-remote-api", status: "live", commit: config.sourceCommit }))
     .get("/health/ready", () => ({ service: "openbot-remote-api", status: "ready" }))
@@ -333,7 +337,9 @@ export function createRemoteApiApp(
           const route: IngressRoute = { platform: "slack", appId: slack.appId, teamId: slack.teamId };
           const forwarded = await forwardToHome(route, request, body, address, forward);
           if (forwarded) return forwarded;
-          if (!mayKeepLocally(forward)) return slackResponse({ status: 503 });
+          const kept = keepLocally(forward);
+          if (kept === "refuse") return forwardRefusedResponse();
+          if (kept === "unavailable") return slackResponse({ status: 503 });
         }
         if (!signal.acceptSlackRequest(`team:${slack.teamId}`)) return slackResponse({ status: 429 });
         const retryNum = Number(request.headers.get("x-slack-retry-num") ?? "");
@@ -391,7 +397,9 @@ export function createRemoteApiApp(
             const forwarded = await forwardToHome({ platform: "webhook", routeId }, request, body, address, forward);
             if (forwarded) return forwarded;
           }
-          if (!mayKeepLocally(forward)) return answer(503);
+          const kept = keepLocally(forward);
+          if (kept === "refuse") return forwardRefusedResponse();
+          if (kept === "unavailable") return answer(503);
           signal.wakeWebhookRoute(routeId, address);
           return answer(503);
         }
@@ -528,7 +536,9 @@ export function createRemoteApiApp(
           const route: IngressRoute = { platform: "telegram", botId, chatId: update.chatId };
           const forwarded = await forwardToHome(route, request, body, address, forward);
           if (forwarded) return forwarded;
-          if (!mayKeepLocally(forward)) return emptyResponse(503);
+          const kept = keepLocally(forward);
+          if (kept === "refuse") return forwardRefusedResponse();
+          if (kept === "unavailable") return emptyResponse(503);
         }
         const linked = update.linkCode
           ? await runtime.runPromise(signal.linkTelegramChat(botId, update.chatId, update.linkCode))

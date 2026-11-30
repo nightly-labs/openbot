@@ -195,14 +195,17 @@ on the entry: one event can name many hosts.
    have a rate limit for each sending address and one for all addresses. The local path uses the
    same cached answer, so it asks again only to wake a sleeping host.
 3. When the home is another home, Signal sends the request body unchanged over HTTPS to it, with
-   only the provider signature headers and three forward headers: `OpenBot-Signal-Forward-Time`,
-   `-Address` (the sender address, for the rate limits) and `-Signature`. The signature is an
-   HMAC-SHA256 over the time, the method, the path, the address and the SHA-256 of the body, with a
+   only the provider signature headers and four forward headers: `OpenBot-Signal-Forward-Time`,
+   `-Address` (the sender address, for the rate limits), `-Home` (the `SIGNAL_ID` of the target, or
+   `@entry`) and `-Signature`. The signature is an HMAC-SHA256 over the time, the method, the path,
+   the address, the target home and the SHA-256 of the body, with a
    key derived from `REMOTE_SESSION_SECRET` (`openbot-signal-ingress-forward-key-v1`). The deadline is
    10 s. Signal relays the status, `Content-Type` and the body (at most 64 KiB) of the answer.
 4. The target refuses a bad signature, or a time more than 60 s from its clock, with 401 and
    `OpenBot-Signal-Forward: refused`. It accepts a correct forward as if the request came from the
-   sender address, and never forwards it again.
+   sender address, and never forwards it again. When no socket on the target holds the route and the
+   target is not the home that the forward names (for example, the entry moved and the DNS cache of
+   the sender is old), the target also refuses it, so the provider gets 503 and tries again.
 5. When there is no `home`, the home is this home, the target does not answer, or the target refuses
    the forward, the home acts as before: the entry wakes the host and answers 503 (or queues a Slack
    or Telegram event), and another home answers 503.

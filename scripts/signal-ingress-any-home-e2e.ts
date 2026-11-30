@@ -360,16 +360,24 @@ function standardHeaders(deliveryId: string, body: string) {
   };
 }
 
-function forwardHeaders(path: string, body: string, address: string, seconds: number, key = SESSION_SECRET) {
+function forwardHeaders(
+  path: string,
+  body: string,
+  address: string,
+  seconds: number,
+  home: string,
+  key = SESSION_SECRET,
+) {
   const forwardKey = createHmac("sha256", key).update(FORWARD_KEY_DOMAIN).digest();
   const bodyHash = createHash("sha256").update(body).digest("hex");
   const time = String(seconds);
   const signature = createHmac("sha256", forwardKey)
-    .update([FORWARD_SIGNATURE_DOMAIN, time, "POST", path, address, bodyHash].join("\n"))
+    .update([FORWARD_SIGNATURE_DOMAIN, time, "POST", path, address, home, bodyHash].join("\n"))
     .digest("base64url");
   return {
     "OpenBot-Signal-Forward-Time": time,
     "OpenBot-Signal-Forward-Address": address,
+    "OpenBot-Signal-Forward-Home": home,
     "OpenBot-Signal-Forward-Signature": signature,
   };
 }
@@ -488,22 +496,22 @@ try {
     const badBody = webhookBody("bad-hmac");
     const bad = await post(homeA, ROUTE_FORWARD, badBody, {
       ...standardHeaders("msg_bad_hmac", badBody),
-      ...forwardHeaders(path, badBody, "203.0.113.7", now, randomBytes(32).toString("base64url")),
+      ...forwardHeaders(path, badBody, "203.0.113.7", now, "a", randomBytes(32).toString("base64url")),
     });
     const oldBody = webhookBody("old-time");
     const old = await post(homeA, ROUTE_FORWARD, oldBody, {
       ...standardHeaders("msg_old_time", oldBody),
-      ...forwardHeaders(path, oldBody, "203.0.113.7", now - 120),
+      ...forwardHeaders(path, oldBody, "203.0.113.7", now - 120, "a"),
     });
     const changedBody = webhookBody("changed-body");
     const changed = await post(homeA, ROUTE_FORWARD, changedBody, {
       ...standardHeaders("msg_changed_body", changedBody),
-      ...forwardHeaders(path, webhookBody("other"), "203.0.113.7", now),
+      ...forwardHeaders(path, webhookBody("other"), "203.0.113.7", now, "a"),
     });
     const goodBody = webhookBody("good-forward");
     const good = await post(homeA, ROUTE_FORWARD, goodBody, {
       ...standardHeaders("msg_good_forward", goodBody),
-      ...forwardHeaders(path, goodBody, "203.0.113.7", now),
+      ...forwardHeaders(path, goodBody, "203.0.113.7", now, "a"),
     });
     for (const [label, result] of [
       ["bad HMAC", bad],
@@ -529,7 +537,7 @@ try {
     const body = webhookBody("replay");
     const result = await post(homeB, ROUTE_REPLAY, body, {
       ...standardHeaders("msg_replay_b", body),
-      ...forwardHeaders(path, body, "203.0.113.8", Math.floor(Date.now() / 1_000)),
+      ...forwardHeaders(path, body, "203.0.113.8", Math.floor(Date.now() / 1_000), "b"),
     });
     expect(result.status === 503, `status ${result.status}`);
     const after = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
@@ -540,6 +548,39 @@ try {
     expect(ingress.deliveries.length === deliveredBefore, "The host got the request.");
     return "b accepted the forward marker, sent nothing on (forwarded and failed unchanged), answered 503; a got nothing";
   });
+
+  await check(
+    "A forward that names another home is refused, so the sender answers 503 and the event is not lost",
+    async () => {
+      const path = `${WEBHOOK_EVENTS_PATH}/${ROUTE_NOT_HELD}`;
+      const now = Math.floor(Date.now() / 1_000);
+      const before = await forwardCounters(homeB);
+      const deliveredBefore = ingress.deliveries.length;
+      const results = [];
+      for (const { label, target } of [
+        { label: "a", target: "a" },
+        { label: "entry", target: "@entry" },
+      ]) {
+        const body = webhookBody(`wrong-home-${label}`);
+        results.push({
+          target,
+          result: await post(homeB, ROUTE_NOT_HELD, body, {
+            ...standardHeaders(`msg_wrong_home_${label}`, body),
+            ...forwardHeaders(path, body, "203.0.113.9", now, target),
+          }),
+        });
+      }
+      for (const { target, result } of results) {
+        expect(result.status === 401, `${target}: status ${result.status}`);
+        expect(result.refusedMarker === "refused", `${target}: no refused marker`);
+      }
+      const after = await forwardCounters(homeB);
+      expect(after.received === before.received + 2, `b received ${before.received} -> ${after.received}`);
+      expect(after.forwarded === before.forwarded, `b forwarded ${before.forwarded} -> ${after.forwarded}`);
+      expect(ingress.deliveries.length === deliveredBefore, "The host got the request.");
+      return "b refused forwards named for a and for the entry with 401 and the refused marker, kept nothing";
+    },
+  );
 
   await check("With no home in the route-wake answer, each home acts as before", async () => {
     const before = await forwardCounters(homeB);

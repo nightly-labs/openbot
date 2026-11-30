@@ -12,6 +12,8 @@ import { sameSecret } from "./same-secret";
 const INGRESS_FORWARD_TIME_HEADER = "OpenBot-Signal-Forward-Time";
 const INGRESS_FORWARD_ADDRESS_HEADER = "OpenBot-Signal-Forward-Address";
 const INGRESS_FORWARD_SIGNATURE_HEADER = "OpenBot-Signal-Forward-Signature";
+const INGRESS_FORWARD_HOME_HEADER = "OpenBot-Signal-Forward-Home";
+const ENTRY_HOME = "@entry";
 const INGRESS_FORWARD_REFUSED_HEADER = "OpenBot-Signal-Forward";
 const INGRESS_FORWARD_REFUSED = "refused";
 
@@ -23,6 +25,7 @@ const RELAYED_BODY_BYTES_LIMIT = 64 * 1024;
 const TIME_PATTERN = /^[0-9]{1,12}$/u;
 const ADDRESS_PATTERN = /^(?:[0-9A-Fa-f:.]{1,64}|unknown)$/u;
 const SIGNATURE_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
+const HOME_PATTERN = /^(?:@entry|[a-z0-9-]{1,32})$/u;
 const LOOPBACK_ORIGIN_PATTERN = /^http:\/\/127\.0\.0\.1:[0-9]{1,5}$/u;
 const FORWARDED_HEADERS: readonly string[] = [
   "content-type",
@@ -43,6 +46,7 @@ export type ForwardCheck = { readonly kind: "direct" } | { readonly kind: "refus
 interface ForwardedRequest {
   readonly kind: "forwarded";
   readonly address: string;
+  readonly home: string | null;
 }
 
 export interface IngressForwardMetrics {
@@ -68,20 +72,22 @@ export class IngressForward {
     const time = request.headers.get(INGRESS_FORWARD_TIME_HEADER);
     const address = request.headers.get(INGRESS_FORWARD_ADDRESS_HEADER);
     const signature = request.headers.get(INGRESS_FORWARD_SIGNATURE_HEADER);
-    if (time === null && address === null && signature === null) return { kind: "direct" };
-    if (!this.#valid(request, body, time, address, signature) || address === null) {
+    const home = request.headers.get(INGRESS_FORWARD_HOME_HEADER);
+    if (time === null && address === null && signature === null && home === null) return { kind: "direct" };
+    if (!this.#valid(request, body, time, address, home, signature) || address === null || home === null) {
       this.metrics.refused += 1;
       return { kind: "refused" };
     }
     this.metrics.received += 1;
-    return { kind: "forwarded", address };
+    return { kind: "forwarded", address, home: home === ENTRY_HOME ? null : home };
   }
 
   marked(request: Request): boolean {
     return (
       request.headers.has(INGRESS_FORWARD_TIME_HEADER) ||
       request.headers.has(INGRESS_FORWARD_ADDRESS_HEADER) ||
-      request.headers.has(INGRESS_FORWARD_SIGNATURE_HEADER)
+      request.headers.has(INGRESS_FORWARD_SIGNATURE_HEADER) ||
+      request.headers.has(INGRESS_FORWARD_HOME_HEADER)
     );
   }
 
@@ -95,12 +101,14 @@ export class IngressForward {
   readonly forward = Effect.fn("IngressForward.forward")(function* (
     this: IngressForward,
     origin: string,
+    home: IngressHome,
     request: Request,
     body: Uint8Array<ArrayBuffer>,
     address: string,
   ): Effect.fn.Return<Response | null> {
     const path = pathOf(request);
     const time = String(Math.floor(this.#now() / 1_000));
+    const target = home.id ?? ENTRY_HOME;
     const headers = new Headers();
     for (const name of FORWARDED_HEADERS) {
       const value = request.headers.get(name);
@@ -108,7 +116,8 @@ export class IngressForward {
     }
     headers.set(INGRESS_FORWARD_TIME_HEADER, time);
     headers.set(INGRESS_FORWARD_ADDRESS_HEADER, address);
-    headers.set(INGRESS_FORWARD_SIGNATURE_HEADER, this.#sign(time, path, address, body));
+    headers.set(INGRESS_FORWARD_HOME_HEADER, target);
+    headers.set(INGRESS_FORWARD_SIGNATURE_HEADER, this.#sign(time, path, address, target, body));
     const relayed = yield* Effect.tryPromise({
       try: (signal) => relay(`${origin}${path}`, headers, body, signal),
       catch: () => "failed" as const,
@@ -127,18 +136,20 @@ export class IngressForward {
     body: Uint8Array,
     time: string | null,
     address: string | null,
+    home: string | null,
     signature: string | null,
   ): boolean {
-    if (!time || !address || !signature) return false;
+    if (!time || !address || !home || !signature) return false;
     if (!TIME_PATTERN.test(time) || !ADDRESS_PATTERN.test(address) || !SIGNATURE_PATTERN.test(signature)) return false;
+    if (!HOME_PATTERN.test(home)) return false;
     if (Math.abs(Math.floor(this.#now() / 1_000) - Number(time)) > MAXIMUM_SKEW_SECONDS) return false;
-    return sameSecret(signature, this.#sign(time, pathOf(request), address, body));
+    return sameSecret(signature, this.#sign(time, pathOf(request), address, home, body));
   }
 
-  #sign(time: string, path: string, address: string, body: Uint8Array): string {
+  #sign(time: string, path: string, address: string, home: string, body: Uint8Array): string {
     const bodyHash = createHash("sha256").update(body).digest("hex");
     return createHmac("sha256", this.#key)
-      .update([SIGNATURE_DOMAIN, time, "POST", path, address, bodyHash].join("\n"))
+      .update([SIGNATURE_DOMAIN, time, "POST", path, address, home, bodyHash].join("\n"))
       .digest("base64url");
   }
 }
