@@ -84,6 +84,7 @@
     "./signal-protocol/discord-route": "./src/signal-protocol/discord-route.ts",
     "./signal-protocol/github-route": "./src/signal-protocol/github-route.ts",
     "./signal-protocol/ingress-queue": "./src/signal-protocol/ingress-queue.ts",
+    "./signal-protocol/ingress-resume": "./src/signal-protocol/ingress-resume.ts",
     "./signal-protocol/messages": "./src/signal-protocol/messages.ts",
     "./signal-protocol/slack-route": "./src/signal-protocol/slack-route.ts",
     "./signal-protocol/telegram-route": "./src/signal-protocol/telegram-route.ts",

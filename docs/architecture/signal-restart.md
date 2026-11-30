@@ -185,6 +185,42 @@ Before this change, a restart lost the GitHub events of all hosts for the time o
 The Discord gateway moves once: the old process sends the session of each shard (session ID, sequence, resume URL) and the
 new process resumes it. Discord deliveries that the old process holds go to the new process.
 
+## Ingress resume
+
+Before this change, each desktop ingress socket asked the account service for new route tickets
+(`/v2/remote/hosts/<id>/ingress-tickets`) when it connected again after a handoff or a restart. Each
+ticket issued before the start of the new process was then checked with the control plane again.
+All hosts do this at the same time, so a restart sent a burst to the Worker and D1.
+
+- **Capability.** A Signal with this change sends `ingress-resume` in the `capabilities` of `ready`.
+- **Opt-in.** A desktop with this change sends `ingressResume: true` in each ingress hello. An old
+  Signal removes the unknown field and works as before.
+- **Token.** After `ready`, after each accepted `ingress-routes`, after a Telegram chat link, and
+  at half of the TTL, Signal sends
+  `{type: "ingress-resume", version: 1, token, expiresAt}` to an ingress socket that opted in. The
+  token is HS256, signed with `REMOTE_SESSION_SECRET`, with the audience `openbot-ingress-resume`.
+  It holds the session claims and the verified routes of the socket, in the same route limits. The
+  TTL is 10 minutes (`INGRESS_RESUME_TTL_SECONDS`) and never more than the session expiry. An old
+  desktop ignores the unknown message.
+- **Resume.** The desktop keeps the token and the Signal URL. When it connects again to the same URL
+  for the same host, and the token is valid for 30 s more and holds each route kind it needs, it
+  sends the token as `token` with `ingressResume: true` and no route tickets. It does not call the
+  account service. Signal verifies the token locally and makes no control plane call.
+- **Cutoff.** Signal refuses a token whose `iat` is not after the ticket and route cutoffs with
+  1008. A handoff and a valid snapshot move the cutoffs to the new process, so a token from the old
+  process is accepted. A cold start sets the cutoffs to its start time, so each token from before
+  the start is refused.
+- **Fallback.** The desktop drops its token on a 1003, 1008 or 1009 close and connects again at
+  once with new route tickets, as before this change. The refusal counts in
+  `openbot_remote_auth_failures_total`. It also drops its token on a 1013 close, and when a resumed
+  socket closes before it is online. Then it gets new route tickets after the backoff, so a home that
+  is down or a host that moved to another home does not keep it on the old home.
+- **Checks that stay.** The route floors, auth epochs, revoked sessions and ended sessions apply to
+  a resumed socket as to a socket with tickets. A route revoked before the move is not delivered.
+
+`scripts/signal-ingress-resume-e2e.ts` tests this with the real `SignalIngress` and two handoffs and a
+cold start. It writes `.openbot-build/signal-ingress-resume/report.json`.
+
 ## Metrics
 
 Watch these on the health port of each slot. The counters start at 0 in a new process.
