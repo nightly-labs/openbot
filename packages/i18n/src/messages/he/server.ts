@@ -477,6 +477,16 @@ export const messages = {
   "server.settings.agentTaskLimit": "שרשורים במקביל לכל סוכן",
   "server.settings.agentTaskLimitDescription": "כמה שרשורים כל סוכן ללא מגבלה משלו יכול להריץ בו־זמנית.",
   "server.settings.agentTaskLimitDefault": "ברירת מחדל ({count})",
+  "server.settings.agentLimit": "סוכנים בשרת הזה",
+  "server.settings.agentLimitDescription": {
+    one: "כמה סוכנים יכולים להיות בשרת הזה. יש בו סוכן אחד כרגע.",
+    two: "כמה סוכנים יכולים להיות בשרת הזה. יש בו שני סוכנים כרגע.",
+    other: "כמה סוכנים יכולים להיות בשרת הזה. יש בו {count} סוכנים כרגע.",
+  },
+  "server.settings.agentLimitDefault": "ברירת מחדל ({count})",
+  "server.settings.agentLimitOldApps":
+    "כשיש בשרת הזה יותר מ־{count} סוכנים, אפליקציות OpenBot שאינן מעודכנות לא יכולות להתחבר אליו עד שיתעדכנו.",
+  "server.settings.agentLimitLoadFailed": "לא ניתן לטעון את מגבלת הסוכנים של השרת הזה.",
   "server.settings.mediaApprovalCredits": "לשאול לפני הוצאה של יותר מ־",
   "server.settings.mediaApprovalCreditsUnit": "קרדיטים",
   "server.settings.mediaApprovalCreditsLoadFailed": "לא ניתן לטעון את סף אישור הקרדיטים של השרת הזה.",

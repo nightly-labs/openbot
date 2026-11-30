@@ -533,6 +533,17 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "Hoeveel threads elke agent zonder eigen limiet tegelijk kan draaien.",
   "mobile.server.settings.agentTaskLimitDefault": "Standaard ({count})",
+  "mobile.server.settings.agentLimit": "Agents op deze server",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "Hoeveel agents deze server kan hebben. Er is nu {count} agent.",
+    other: "Hoeveel agents deze server kan hebben. Er zijn nu {count} agents.",
+  },
+  "mobile.server.settings.agentLimitDefault": "Standaard ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "Als deze server meer dan {count} agents heeft, kunnen OpenBot-apps die niet up-to-date zijn pas verbinden na een update.",
+  "mobile.server.settings.agentLimitLoadFailed": "Kan de agentlimiet van deze server niet laden.",
+  "mobile.server.settings.agentLimitSaveFailed": "Kan de agentlimiet niet opslaan. Probeer het opnieuw.",
+  "mobile.server.settings.agentLimitUnsupported": "Werk OpenBot bij op deze server om de agentlimiet hier te wijzigen.",
   "mobile.server.settings.memoryLimit": "Herinneringen per agent",
   "mobile.server.settings.memoryLimitDescription": "Hoeveel herinneringen elke agent op deze server kan bewaren.",
   "mobile.server.settings.memoryLimitLoadFailed": "Kan de geheugenlimiet van deze server niet laden.",

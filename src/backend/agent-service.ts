@@ -2628,6 +2628,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#memories.limit();
   }
 
+  agentLimit(): number {
+    return this.#store.agentLimit();
+  }
+
   turnLimitsChanged(): void {
     const agentIds = this.#store.list().map((agent) => agent.id);
     for (const agentId of agentIds) this.#tasks.changed(agentId);
