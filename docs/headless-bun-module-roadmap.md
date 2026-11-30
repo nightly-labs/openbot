@@ -464,6 +464,20 @@ from the headless test yet).
 - **Known limit**: the account keeps one machine token per host, so the final phone test
   must run with the Electron host stopped (both processes would register the same
   `serverId`). Use a copied userData; the Electron host re-registers on restart.
+- **First live publish, measured 2026-11-30 16:46 UTC on the phone.** With the Electron
+  host stopped and a copy of the real account/team files (`openbot-central-auth-v1.bin`,
+  `secret-storage.key`, `openbot-team-server-v2.json`) the Bun host registered the real
+  `serverId 2f99b6a7-…`, took a ticket from `api.openbot.run` and reached the account
+  Signal home: `account=signed_in`, `remote=online`, `/v1/status` →
+  `server_message=the phone can reach this host`, stable for 60 s, **RSS 214 MiB**
+  (chat ACP child included) against ~358 MiB for the Electron host. OpenCode resolved
+  itself at 2.4.3 through the new runtime scan.
+- **Blocker found by that run**: the fork's `openbot.db` schema is 66 and the shipped
+  0.81.3 writes 73 — the REAL workspace database cannot be opened by this checkout
+  ("version 73 is newer than this application supports (66)"). So the live publish
+  served an empty workspace. Serving the user's real data from Bun requires updating
+  this branch to 0.81.3 (or a migration path) before any switchover; the Electron host
+  was restored immediately after the measurement.
 - 12/12 quality gates still PASS with the new modules.
 
 ## Non-goals for the first milestone
