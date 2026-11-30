@@ -47,6 +47,7 @@ import {
   stripeFailure,
   stripeRequest,
 } from "./billing-errors";
+import { isBillingHistoryLifecycleAction } from "./billing-history";
 import { type BillingPurchase, purchaseEvent, reportPurchase, subscriptionEnd } from "./billing-purchase";
 import type { BillingSales } from "./billing-sales";
 import { checkoutTax } from "./billing-tax";
@@ -834,6 +835,26 @@ export class LicenseService {
           ...(reactivated === undefined ? {} : { reactivated }),
           ...(change.endReason ? { endReason: change.endReason } : {}),
         });
+        if (this.#sales && isBillingHistoryLifecycleAction(change.action))
+          yield* this.#sales
+            .lifecycle({
+              subscriptionId: subscription.id,
+              userId: ownerId,
+              action: change.action,
+              product: "license",
+              users,
+              interval: plan.interval,
+              currency,
+              amount: licensePeriodAmount(plan, users, currency),
+              status: subscription.status,
+              periodEnd,
+              cancelAtPeriodEnd,
+              direction: change.direction ?? null,
+              ...(reactivated === undefined ? {} : { reactivated }),
+              ...(change.endReason ? { endReason: change.endReason } : {}),
+              changedAt: readAt,
+            })
+            .pipe(Effect.catch(() => Effect.sync(() => console.warn("billing: billing history change was not saved"))));
         const event = purchaseEvent(change.action);
         if (event) {
           yield* reportPurchase(

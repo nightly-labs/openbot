@@ -98,7 +98,7 @@ Each event has your account ID and only fixed values: the action, whether it is 
 license, the plan, the number of license users, the billing period, the currency, the amount that
 Stripe reports, the place in the app where the plans were opened, the server size, the start reason,
 how long a start took, and an error code. It has
-no email, name, Stripe ID or server ID. The desktop analytics setting does not stop these events,
+no email, name, Stripe ID or server ID, except the payment history event below. The desktop analytics setting does not stop these events,
 because the account service sends them and not your computer.
 When you pay for a plan or a license (it starts, each payment succeeds, it changes, or its renewal
 is cancelled or resumed), or when you buy credits, the account service also sets your normalized account email on the OpenPanel
@@ -122,7 +122,13 @@ currency, and dated exchange rate. Daily totals contain recurring revenue, overd
 revenue, paid accounts, paid servers, scheduled cancellations, and license recurring revenue,
 accounts and users. These totals have no account ID.
 The service stores payment facts and a delivery ledger in D1 to prevent duplicate revenue events.
-It does not send Stripe identifiers, server identifiers, or Checkout return tokens to OpenPanel.
+It does not send server identifiers or Checkout return tokens to OpenPanel. It sends Stripe
+identifiers only in the payment history event: for each payment, failed payment, refund, dispute and
+plan change, and once for each plan and license, this event has your account ID, the Stripe
+subscription ID, the Stripe invoice, refund or dispute ID, the plan or the number of license users,
+the billing period, the currency, the amount and its USD amount, the subscription status, the end of
+the paid period, whether the renewal is cancelled, and the reason that a payment failed or a plan
+ended. It has no email, name, card data or server ID.
 An account deletion clears its profile reference and stops pending account event delivery.
 Once a day, the account service sends OpenPanel the number of accounts that were active on the
 day before, with no account ID. It counts each account once, on all its computers, phones and
@@ -952,9 +958,11 @@ in its mailbox and uses your address only to answer you.
 
 Cloudflare processes account and configuration API requests. It does not carry Team API, file,
 message, command, Remote Desktop media, or Remote Desktop input traffic. It forwards sealed iPhone
-Live Activity updates and phone notifications that it cannot read, and empty watch widget pushes; see
+Live Activity updates and phone notifications that it cannot read, and empty watch widget pushes and
+Wear OS watch pushes; see
 [iPhone Live Activity](#iphone-live-activity), [iPhone notifications](#iphone-notifications),
-[Android notifications](#android-notifications) and [Watch widget updates](#watch-widget-updates). For an
+[Android notifications](#android-notifications), [Watch widget updates](#watch-widget-updates) and
+[Wear OS watch updates](#wear-os-watch-updates). For an
 agent's Slack app, it exchanges the Slack sign-in and serves the install page; see
 [Slack connections](#slack-connections). It does the same for the Discord app; see
 [Discord connections](#discord-connections). For the OpenBot Telegram bot, it records which
@@ -2440,6 +2448,22 @@ and the environment, with its own server credential. The account service sends A
 then reloads the widget, and the widget gets the new state from the server over the direct link.
 Apple can keep its own delivery logs under its own policy.
 
+### Wear OS watch updates
+
+A Wear OS watch gets the newest state of your agents in the same way. The watch gives each server,
+over the end-to-end encrypted direct link, its Firebase Cloud Messaging push token. To get the token,
+the Firebase library on the watch connects to Google. The server keeps the token in memory only, at
+most 5 Wear OS tokens for each member, and forgets it as it forgets an Apple Watch token, also when
+Google refuses the token.
+
+When the state that the watch shows changes, the server sends the OpenBot account service only the
+token and whether an agent starts to wait for you, with its own server credential. The account
+service sends Google a data message that has only the word "watch-refresh", with high priority when
+an agent starts to wait and normal priority for other changes. It has no agent data, and the account
+service stores and logs nothing from these requests. The watch then gets the new state from the
+server over the direct link. Google receives the push token and that message, and can keep its own
+delivery logs under its own policy.
+
 ## iPhone notifications
 
 The iPhone app can show a notification when an agent finishes a task, stops with an error, or needs
@@ -2482,8 +2506,14 @@ keep its own delivery logs under its own policy.
 
 On the phone, the notification extension of the app opens the notification with keys that the app
 keeps in its App Group, and iOS shows the agent name and the text. A notification that the extension
-cannot open shows the app name only, so the account service, Apple, or a host that does not have the
-keys of the phone cannot make it show text. A host that has the keys can show text only in the name
+cannot open shows the app name and a fixed sentence that the app wrote, such as "You have a new
+notification. Open OpenBot to see it.", so the account service, Apple, or a host that does not have
+the keys of the phone cannot make it show its own text. The extension keeps a copy of that sentence
+without file protection, so it can show it before the first unlock after a restart. The copy holds
+only that sentence, and signing out deletes it. When the phone cannot open a notification, it keeps
+the time and the reason (for example "the keys file was locked") in a small file, and the app moves
+them into the support log of the phone. That file has no keys, names or text, and it does not leave
+the phone unless the user sends the support log. A host that has the keys can show text only in the name
 of its own server. Signing out removes the keys from the phone, asks each connected host to remove
 the registration, and makes a new phone secret. A host that does not get the request sends nothing
 more, because the account service refuses the ended session.
@@ -2517,7 +2547,12 @@ Google can keep its own delivery logs under its own policy.
 
 On the phone, the app opens the notification with keys that it keeps in its private files folder,
 and Android shows the agent name and the text. A notification that the app cannot open shows the app
-name only. Signing out removes the keys from the phone and makes a new phone secret, as on an iPhone.
+name and the same fixed sentence as on an iPhone, which the app keeps in that folder with the keys.
+When the phone has no keys, because it is signed out, it shows nothing. As on an iPhone, the phone
+keeps the time and the reason for each notification that it cannot open in a small file and in the
+system log of the phone, and the app moves them into the support log. They have no keys, names or
+text, and they do not leave the phone unless the user sends the support log. Signing out removes the
+keys and that file from the phone and makes a new phone secret, as on an iPhone.
 Notifications only inform: they have no buttons.
 
 Settings > Notifications turns this off, and sets the preview and the sound. Android also lists one
