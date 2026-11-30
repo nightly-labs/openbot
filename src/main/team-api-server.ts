@@ -697,7 +697,12 @@ export class TeamApiServer {
       }).concat(teamSyncPageMetas(this.#syncLogSources)),
       logs: teamSyncLogs(this.#syncLogSources),
     },
-    (error) => (this.#options.logger ?? logger).warn("Team sync could not read a collection:", toLogValue(error)),
+    (error, collection) =>
+      (this.#options.logger ?? logger).warn(
+        "Team sync could not read a collection:",
+        collection ?? "unknown",
+        toLogValue(error),
+      ),
   );
   #syncAgentsLoaded = false;
   #syncAgentShape: string | null = null;
