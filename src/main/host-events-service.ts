@@ -25,7 +25,7 @@ import { STANDARD_WEBHOOKS_FORMAT, WEBHOOK_ROUTES_LIMIT } from "@openbot/contrac
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue } from "@openbot/logging";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
-import { Effect, Exit, Semaphore } from "effect";
+import { Effect, Semaphore } from "effect";
 import { RoutineOperationFailed } from "../backend/agent/routine-scheduler";
 import {
   removeWebhookSecretKey,
@@ -657,9 +657,7 @@ export class HostEventsService implements HostEventsApi {
     }
     const dataFile = yield* files.save(JSON.stringify(event.data, null, 2));
     return yield* receive({ ...event, dataFile }).pipe(
-      Effect.onExit((exit) =>
-        Exit.isSuccess(exit) && exit.value.kind === "started" ? Effect.void : files.discard(dataFile.path),
-      ),
+      Effect.tap((received) => (received.kind === "started" ? Effect.void : files.discard(dataFile.path))),
     );
   });
 

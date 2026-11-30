@@ -124,7 +124,7 @@ the message limit, the host writes the data as indented JSON to
 `<userData>/webhook-events/<uuid>.json` (folder mode 0700, file mode 0600). The run instruction then
 has the file path, the size in bytes and the first 4,000 characters of the file, and the agent reads
 the file for the rest. Filters still read the full data. The host deletes the file when the event is
-not started (ignored, a duplicate, a failure or an interruption). It deletes files older than 30 days
+ignored or a duplicate. After a failure it keeps the file, because the run row can already have it. It deletes files older than 30 days
 at startup, and in the background after it writes a new file, at most once each hour. The folder is
 not in the cache list of storage settings, because a queued run still needs its file.
 `bun run test:webhook-event-file` checks this. Runs use the existing agent and channel queues, provider
