@@ -526,6 +526,8 @@ export const messages = {
   "mobile.chat.history.syncing": "בודק אם יש הודעות חדשות",
   "mobile.chat.history.loadFailed": "לא ניתן לטעון את היסטוריית הצ'אט",
   "mobile.chat.scrollToLatest": "גלילה להודעה האחרונה",
+  "mobile.chat.keepWorking": "להמשיך לעבוד",
+  "mobile.chat.keepWorkingMessage": "המשך לעבוד על הבקשה שלי מהמקום שבו עצרת.",
   "mobile.chat.agentUnavailable.title": "הסוכן אינו זמין",
   "mobile.chat.agentUnavailable.body": "הסוכן הזה כבר אינו זמין בשרת שנבחר.",
   "mobile.chat.agentUnavailable.goBack": "חזרה",

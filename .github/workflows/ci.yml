@@ -97,7 +97,7 @@ jobs:
           fi
           lane_unless desktop '^(apps/(auth-api|browser-extension|mobile|mobile-updates|site-router|status)|docker|remote)/'
           lane api '^(apps/(auth-api|site-router)|src/renderer|resources)/|^(apps/mobile/)?CHANGELOG\.md$'
-          lane remote '^(remote|scripts)/|^src/main/team-webrtc-host-gateway\.ts$'
+          lane remote '^(remote|scripts)/|^src/main/(team-webrtc-host-gateway|host-live-connection)\.ts$'
           lane storybook '^(src|apps/(auth-api|status)|\.storybook|resources|marketplace|build)/'
           lane schema '^(src/backend/|scripts/released-schema-fixtures\.ts$)'
           lane surfaces '^(apps/(browser-extension|mobile|mobile-updates|site-router|status)|remote|scripts)/'
@@ -334,6 +334,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:account-access-token
 
+      - name: Run the host live client E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:host-live-client
+
       - name: Upload the Signal E2E report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -346,6 +350,7 @@ jobs:
             .openbot-build/client-home-watch/
             .openbot-build/web-hidden-host-peers-e2e/
             .openbot-build/browser-extension-reconnect-backoff-e2e/
+            .openbot-build/host-live-client/
             .openbot-build/signal-handoff/
             .openbot-build/signal-ingress-any-home/
             .openbot-build/host-signal-home-follow-e2e/
@@ -579,6 +584,10 @@ jobs:
       - name: Run the hosted update idle wait E2E test
         if: ${{ !cancelled() }}
         run: bun run test:hosted-update-idle-wait
+
+      - name: Run the hosted stuck setup restart E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:hosted-stuck-setup-restart
 
       - name: Run the hosted watchdog E2E test
         if: ${{ !cancelled() }}
@@ -1043,6 +1052,7 @@ jobs:
             .openbot-build/agent-create-retry-e2e/
             .openbot-build/update-host-takeover-e2e/
             .openbot-build/hosted-update-idle-wait-e2e/
+            .openbot-build/hosted-stuck-setup-restart-e2e/
             .openbot-build/hosted-watchdog-e2e/
             .openbot-build/messaging-pause-resume-e2e/
             .openbot-build/messaging-discord-access-e2e/

@@ -498,6 +498,8 @@ export const messages = {
   "mobile.chat.history.syncing": "Zoeken naar nieuwe berichten",
   "mobile.chat.history.loadFailed": "Kan chatgeschiedenis niet laden",
   "mobile.chat.scrollToLatest": "Scroll naar nieuwste bericht",
+  "mobile.chat.keepWorking": "Verder werken",
+  "mobile.chat.keepWorkingMessage": "Werk verder aan mijn verzoek vanaf waar je bent gestopt.",
   "mobile.chat.agentUnavailable.title": "Agent niet beschikbaar",
   "mobile.chat.agentUnavailable.body": "Deze agent is niet meer beschikbaar op de gekozen server.",
   "mobile.chat.agentUnavailable.goBack": "Ga terug",

@@ -40,10 +40,13 @@ export const V73_STABILITY_INDEXES_AND_SEARCH_SQL = `
     INSERT INTO thread_message_search(rowid, text)
       SELECT search_rowid, COALESCE(json_extract(new.message_json, '$.text'), '')
       FROM thread_message_search_map
-      WHERE thread_id = new.thread_id AND message_id = new.message_id;
+      WHERE thread_id = new.thread_id AND message_id = new.message_id AND new.status IS NOT 'streaming';
   END;
-  CREATE TRIGGER IF NOT EXISTS thread_message_search_update AFTER UPDATE OF message_json ON projection_thread_messages
-    WHEN COALESCE(json_extract(old.message_json, '$.text'), '') IS NOT COALESCE(json_extract(new.message_json, '$.text'), '') BEGIN
+  CREATE TRIGGER IF NOT EXISTS thread_message_search_update AFTER UPDATE OF message_json, status ON projection_thread_messages
+    WHEN new.status IS NOT 'streaming' AND (
+      old.status IS 'streaming'
+      OR COALESCE(json_extract(old.message_json, '$.text'), '') IS NOT COALESCE(json_extract(new.message_json, '$.text'), '')
+    ) BEGIN
     INSERT INTO thread_message_search_map(thread_id, message_id)
       SELECT new.thread_id, new.message_id
       WHERE NOT EXISTS (
@@ -58,7 +61,7 @@ export const V73_STABILITY_INDEXES_AND_SEARCH_SQL = `
     INSERT INTO thread_message_search(rowid, text)
       SELECT search_rowid, COALESCE(json_extract(new.message_json, '$.text'), '')
       FROM thread_message_search_map
-      WHERE thread_id = new.thread_id AND message_id = new.message_id;
+      WHERE thread_id = new.thread_id AND message_id = new.message_id AND new.status IS NOT 'streaming';
   END;
   CREATE TRIGGER IF NOT EXISTS thread_message_search_delete AFTER DELETE ON projection_thread_messages BEGIN
     DELETE FROM thread_message_search

@@ -39,10 +39,10 @@ const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const CLAIM_TIMEOUT_MILLISECONDS = 2_000;
 const FORWARD_TIMEOUT_MILLISECONDS = 15_000;
 const SYNC_TIMEOUT_MILLISECONDS = 5_000;
-const PING_TIMEOUT_MILLISECONDS = 1_000;
+const PING_TIMEOUT_MILLISECONDS = 3_000;
 const PING_INTERVAL_MILLISECONDS = 1_000;
 const PEER_GONE_PINGS = 2;
-const PEER_HUNG_PINGS = 5;
+const PEER_HUNG_MILLISECONDS = 30_000;
 const TRUST_FLUSH_MILLISECONDS = 250;
 const TRUST_BATCH_LIMIT = 5_000;
 const HANDOFF_BODY_BYTES_LIMIT = 64 * 1024 * 1024;
@@ -118,7 +118,7 @@ export class SignalHandoff {
   #state: HandoffState = "starting";
   #role: SiblingRole | null = null;
   #missedPings = 0;
-  #unansweredPings = 0;
+  #lastAnswerAt = 0;
   #pinging = false;
   #pingTimer: ReturnType<typeof setInterval> | null = null;
   #trustTimer: ReturnType<typeof setInterval> | null = null;
@@ -184,7 +184,7 @@ export class SignalHandoff {
   link(role: SiblingRole): void {
     this.#role = role;
     this.#missedPings = 0;
-    this.#unansweredPings = 0;
+    this.#lastAnswerAt = Date.now();
     this.#dependencies.signal.setSibling(this.#sibling(role));
     this.#dependencies.tokens.onTrustedResumeToken((entry) => {
       if (this.#pendingTrust.length < TRUST_BATCH_LIMIT) this.#pendingTrust.push(entry);
@@ -348,12 +348,12 @@ export class SignalHandoff {
     if (this.#role === null) return;
     if (result === "answered") {
       this.#missedPings = 0;
-      this.#unansweredPings = 0;
+      this.#lastAnswerAt = Date.now();
       return;
     }
     if (result === "gone") this.#missedPings += 1;
-    this.#unansweredPings += 1;
-    if (this.#missedPings >= PEER_GONE_PINGS || this.#unansweredPings >= PEER_HUNG_PINGS) this.#unlink("gone");
+    const hung = Date.now() - this.#lastAnswerAt >= PEER_HUNG_MILLISECONDS;
+    if (this.#missedPings >= PEER_GONE_PINGS || hung) this.#unlink("gone");
   }
 
   routes(): Record<string, (request: Request, server: Server<unknown>) => Response | Promise<Response>> {

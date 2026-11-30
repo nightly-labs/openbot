@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { issueAccessToken } from "../src/server/access-tokens";
 import { NO_ACCOUNT_ANALYTICS } from "../src/server/account-analytics";
 import { withAccountLiveCredits } from "../src/server/account-live";
 import { AccountLive } from "../src/server/account-live-object";
@@ -18,7 +19,7 @@ interface WrittenRows {
 const MINIFLARE_TABLE_PREFIX = "__miniflare_";
 const cursors = new WeakMap<DurableObjectState, WrittenRows[]>();
 
-function measureRows(ctx: DurableObjectState): void {
+export function measureRows(ctx: DurableObjectState): void {
   const opened: WrittenRows[] = [];
   const sql = ctx.storage.sql;
   const exec = sql.exec.bind(sql);
@@ -34,6 +35,11 @@ function measureRows(ctx: DurableObjectState): void {
   cursors.set(ctx, opened);
 }
 
+export function measuredRowsWritten(ctx: DurableObjectState): number {
+  const opened = cursors.get(ctx);
+  return opened ? opened.reduce((rows, cursor) => rows + cursor.rowsWritten, 0) : -1;
+}
+
 export class MeasuredAccountLive extends AccountLive {
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     measureRows(ctx);
@@ -41,13 +47,19 @@ export class MeasuredAccountLive extends AccountLive {
   }
 
   rowsWritten(): number {
-    const opened = cursors.get(this.ctx);
-    return opened ? opened.reduce((rows, cursor) => rows + cursor.rowsWritten, 0) : -1;
+    return measuredRowsWritten(this.ctx);
+  }
+}
+
+export class TicketsOffAccountLive extends AccountLive {
+  constructor(ctx: DurableObjectState, env: WorkerBindings) {
+    super(ctx, { ...env, ACCOUNT_LIVE_TICKETS: "off" });
   }
 }
 
 interface ProbeBindings extends WorkerBindings {
   readonly ACCOUNT_LIVE_WRITES: DurableObjectNamespace<MeasuredAccountLive>;
+  readonly ACCOUNT_LIVE_TICKETS_OFF: DurableObjectNamespace<AccountLive>;
 }
 
 export type ProbeRequest =
@@ -55,6 +67,8 @@ export type ProbeRequest =
   | { op: "profile"; userId: string }
   | { op: "credits"; userId: string }
   | { op: "writes"; userId: string }
+  | { op: "access-token"; userId: string; expiresInMs: number }
+  | { op: "revoke"; userId: string }
   | { op: "outbox" };
 
 export interface ProbeOutboxEvent {
@@ -68,6 +82,7 @@ export interface ProbeResult {
   scheduled?: number;
   events?: ProbeOutboxEvent[];
   rowsWritten?: number;
+  accessToken?: string;
 }
 
 interface OutboxRow {
@@ -113,6 +128,23 @@ async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeRe
     await runScheduled(scheduled);
     return { ok: true, scheduled: scheduled.length };
   }
+  if (request.op === "access-token") {
+    const now = Date.now();
+    const issued = await Effect.runPromise(
+      issueAccessToken(
+        env.SITE_REPORT_HASH_SECRET ?? "",
+        { sessionId: `auth-${request.userId}`, userId: request.userId, expiresAt: now + request.expiresInMs },
+        now,
+      ),
+    );
+    return { ok: true, accessToken: issued.accessToken };
+  }
+  if (request.op === "revoke") {
+    await env.DB.prepare("UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ?")
+      .bind(Date.now(), request.userId)
+      .run();
+    return { ok: true };
+  }
   if (request.op === "writes") {
     const namespace = env.ACCOUNT_LIVE_WRITES;
     return { ok: true, rowsWritten: await namespace.get(namespace.idFromName(request.userId)).rowsWritten() };
@@ -137,7 +169,10 @@ export default {
       const body: ProbeRequest = await request.json();
       return Response.json(await probe(body, env));
     }
-    const bindings = request.headers.get("x-probe-live") === "off" ? { ...env, ACCOUNT_LIVE_MODE: "off" } : env;
-    return accountLiveResponse(request, bindings);
+    const mode = request.headers.get("x-probe-live");
+    if (mode === "off") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE_MODE: "off" });
+    if (mode === "tickets-off")
+      return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_TICKETS_OFF });
+    return accountLiveResponse(request, env);
   },
 };

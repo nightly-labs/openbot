@@ -1,5 +1,6 @@
 import { ACCOUNT_LIVE_PATH, type AccountLiveTopic } from "@openbot/contracts/account-live";
 import type { CentralAuthState } from "@openbot/contracts/ipc";
+import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { adoptAccountBookmark } from "@openbot/team-client/account-bookmark";
 import {
   type AccountLiveClient,
@@ -24,6 +25,7 @@ export interface AccountLiveConnectionOptions {
 export interface AccountLiveConnection {
   readonly live: boolean;
   authChanged(state: CentralAuthState): void;
+  requestTicket(sessionId: string, clientPublicKey: string): Effect.Effect<RemoteSessionTicket | null>;
   wake(): void;
   stop(): void;
 }
@@ -143,6 +145,10 @@ export function createAccountLiveConnection(options: AccountLiveConnectionOption
         return;
       }
       if (userId !== state.user.id) start(state.user.id);
+    },
+    requestTicket(sessionId, clientPublicKey) {
+      const current = client;
+      return current ? Effect.promise(() => current.requestTicket(sessionId, clientPublicKey)) : Effect.succeed(null);
     },
     wake() {
       client?.wake();

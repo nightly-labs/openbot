@@ -617,6 +617,8 @@ export const messages = {
   "mobile.chat.history.syncing": "Sprawdzanie nowych wiadomości",
   "mobile.chat.history.loadFailed": "Nie udało się wczytać historii czatu",
   "mobile.chat.scrollToLatest": "Przewiń do najnowszej wiadomości",
+  "mobile.chat.keepWorking": "Pracuj dalej",
+  "mobile.chat.keepWorkingMessage": "Pracuj dalej nad moją prośbą od miejsca, w którym praca się zatrzymała.",
   "mobile.chat.agentUnavailable.title": "Agent niedostępny",
   "mobile.chat.agentUnavailable.body": "Ten agent nie jest już dostępny na wybranym serwerze.",
   "mobile.chat.agentUnavailable.goBack": "Wróć",
