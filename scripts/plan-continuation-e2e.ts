@@ -1611,6 +1611,23 @@ try {
           );
         results.push(result);
       }
+      const mark = loggedTurns().length;
+      const checks = loggedChecks().length;
+      const notices = noticesOf().length;
+      const since = current.events.length;
+      const stopped = await send(
+        agent.id,
+        `Fix b.ts. ${verdicts({ verdict: "continue", missing: "Fix d.ts.", delayMs: 20_000 })} ${plan({ steps: [], commands: ["edit b.ts"], noAnswer: true })}`,
+      );
+      await waitFor("the slow check", () => loggedChecks().length > checks);
+      const stoppedTurn = turnsSince(mark)[0]?.turnId;
+      assert.ok(stoppedTurn, "The stopped request ran a turn.");
+      await runCauseEffect(current.service.interrupt(agent.id, stoppedTurn));
+      assert.ok(ended(await settled(stopped, 8_000)), "The Stop ends the request before the check answers.");
+      assert.equal(turnsSince(mark).length, 1, "No continuation turn runs after the Stop.");
+      assert.equal(noticesOf().length, notices, "Stop during the check: no notice shows.");
+      assert.equal(errorsFor(agent.id, since).length, 0, "Stop during the check: no warning shows.");
+      results.push({ name: "Stop during the check", turns: 1, checks: 1, notices: 0 });
       return { results };
     },
   );

@@ -2763,7 +2763,11 @@ export class TurnLifecycle {
           laneTaskId ?? (this.#laneForThread(agentId, threadId) === MESSAGING_LANE ? MESSAGING_LANE : null),
         );
         for (const id of requestTurnIds) this.#heldNoAnswerNotices.delete(id);
-        if (outcome === "completed" && heldNoAnswerNotice !== undefined)
+        if (
+          outcome === "completed" &&
+          heldNoAnswerNotice !== undefined &&
+          !this.#hooks.turnStopped(agentId, laneTaskId, turnId)
+        )
           this.#showNoAnswerAfterSteps(agentId, turnId, heldNoAnswerNotice, snapshot.messages);
       }
       const resultsKey = `${agentId}\u0000${publicThreadId}`;
