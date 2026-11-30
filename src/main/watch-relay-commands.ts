@@ -13,6 +13,7 @@ import {
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
+import { TEAM_CLIENT_KIND_HEADER } from "@openbot/contracts/team-protocol/client-kind-v1";
 import { encodeTeamCapabilitiesV10, TEAM_CURRENT_CAPABILITIES } from "@openbot/contracts/team-protocol/current";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import {
@@ -420,6 +421,7 @@ export class WatchRelayCommands {
                 "Content-Type": "application/json",
                 [TEAM_PROTOCOL_VERSION_HEADER]: String(TEAM_PROTOCOL_V10),
                 [TEAM_APP_VERSION_HEADER]: this.#api.appVersion(),
+                [TEAM_CLIENT_KIND_HEADER]: "watch",
                 [TEAM_CAPABILITIES_HEADER]: forwarded.capabilities.join(","),
                 ...(forwarded.absent.length ? { [TEAM_ABSENT_CAPABILITIES_HEADER]: forwarded.absent.join(",") } : {}),
               },
