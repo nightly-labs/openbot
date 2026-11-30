@@ -2640,6 +2640,16 @@ export class MailboxStore {
     return replied !== undefined && isAnswer(replied) && replied.sender.agentId === delivery.recipientAgentId;
   }
 
+  ownRequestOfResult(delivery: QueueDelivery): { createdAt: string; turnId: string } | null {
+    if (delivery.sender.kind !== "agent" || delivery.sender.agentId === delivery.recipientAgentId) return null;
+    if (delivery.expectsReply !== false || !delivery.replyToMessageId) return null;
+    const request = this.#answeredRequestOf(delivery.recipientAgentId, { replyToMessageId: delivery.replyToMessageId });
+    if (!request || request.channelId) return null;
+    const turnId = this.#sourceTurnIds().get(request.id);
+    if (!turnId || this.routineDeliveryOfRequest(delivery.recipientAgentId, request.id)) return null;
+    return { createdAt: request.createdAt, turnId };
+  }
+
   expectsReply(messageId: string): boolean {
     return this.#messageById(messageId)?.expectsReply !== false;
   }

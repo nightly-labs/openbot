@@ -1025,6 +1025,14 @@ export class TurnLifecycle {
       )
     )
       return false;
+    if (this.#resultsAfterAnswer(snapshot, turnId, deliveries)) {
+      logger.info("A turn for a teammate result that came after the answer ended quietly.", {
+        agentId,
+        turnId,
+        provider: source.provider,
+      });
+      return false;
+    }
     if (
       this.#conversation.channelForThread(snapshot.threadId) === null &&
       deliveries.every(({ channelId }) => channelId === undefined) &&
@@ -2086,7 +2094,10 @@ export class TurnLifecycle {
     }
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     const running = this.#runningTurns.get(turnId);
-    if (this.#continuesQuietTurns(running?.continues, deliveries)) {
+    if (
+      this.#continuesQuietTurns(running?.continues, deliveries) ||
+      this.#resultsAfterAnswer(this.#threadSnapshot(agentId, threadId), turnId, deliveries)
+    ) {
       this.#noUpdateTurns.add(turnId);
       if (this.#reportedFailures.has(turnId)) return "shown";
       this.#armQuietEnd(agentId, turnId);
@@ -2120,7 +2131,8 @@ export class TurnLifecycle {
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     return (
       this.#continuesQuietTurns(running.continues, deliveries) ||
-      this.#quietRoutineTurn(agentId, threadId, deliveries, true)
+      this.#quietRoutineTurn(agentId, threadId, deliveries, true) ||
+      this.#resultsAfterAnswer(this.#threadSnapshot(agentId, threadId), turnId, deliveries)
     );
   }
 
@@ -2254,6 +2266,28 @@ export class TurnLifecycle {
           (noUpdateCalled && this.#continuesQuietRun(delivery)),
       )
     );
+  }
+
+  #threadSnapshot(agentId: string, threadId: string): ConversationSnapshot {
+    return this.#conversation.ensureSnapshot(agentId, this.#conversation.publicThreadId(agentId, threadId));
+  }
+
+  #resultsAfterAnswer(snapshot: ConversationSnapshot, turnId: string, deliveries: readonly DeliveryContext[]): boolean {
+    if (deliveries.length === 0 || deliveries.some(({ channelId }) => channelId !== undefined)) return false;
+    if (this.#conversation.channelForThread(snapshot.threadId) !== null) return false;
+    return deliveries.every(({ delivery }) => {
+      const request = this.#mailbox.ownRequestOfResult(delivery);
+      if (request === null || !snapshot.messages.some((message) => message.turnId === request.turnId)) return false;
+      const requestedAt = Date.parse(request.createdAt);
+      return snapshot.messages.some(
+        (message) =>
+          message.turnId !== undefined &&
+          message.turnId !== request.turnId &&
+          message.turnId !== turnId &&
+          Date.parse(message.createdAt) > requestedAt &&
+          isAgentAnswer(message),
+      );
+    });
   }
 
   #continuesQuietRun(delivery: DeliveryContext["delivery"]): boolean {
@@ -2617,17 +2651,20 @@ export class TurnLifecycle {
         !this.#conversation.isExecutionThread(snapshot.threadId) &&
         this.#sendsResult(agentId, turnId, delivery, deliveries, answerText);
       const settles = outcome === "completed" && reportedFailure === undefined;
+      const lateResult =
+        settles && writesNoAnswer(snapshot, turnId) && this.#resultsAfterAnswer(snapshot, turnId, deliveries);
       const quietTurn =
         settles &&
         (this.#continuesQuietTurns(running?.continues, deliveries) ||
-          this.#quietRoutineTurn(agentId, snapshot.threadId, deliveries, noUpdateCalled, resultSent));
+          this.#quietRoutineTurn(agentId, snapshot.threadId, deliveries, noUpdateCalled, resultSent) ||
+          lateResult);
       const quiet =
         settles &&
         (quietTurn
           ? settleQuietRoutineTurn(
               snapshot,
               turnId,
-              noUpdateCalled || answeredRequestTurn(deliveries, snapshot, turnId),
+              noUpdateCalled || answeredRequestTurn(deliveries, snapshot, turnId) || lateResult,
               running?.client.provider ?? this.#store.get(agentId)?.provider,
             )
           : quietChannelRun && settleQuietChannelTurn(snapshot, turnId));
