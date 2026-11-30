@@ -232,7 +232,8 @@ new process resumes it. Discord deliveries that the old process holds go to the 
 ## Ingress socket on the host home
 
 The Worker variable `SIGNAL_INGRESS_HOME_MODE` sets where the desktop ingress socket connects. It is
-not in `apps/auth-api/wrangler.jsonc`, so the default is `off`.
+`on` in the production `vars` of `apps/auth-api/wrangler.jsonc`. The preview and test Workers do not
+set it, so their default is `off`.
 
 | Value | Ingress tickets | `home` in route-wake |
 | --- | --- | --- |
