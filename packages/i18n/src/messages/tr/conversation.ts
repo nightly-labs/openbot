@@ -206,4 +206,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "Onayınızı bekliyor",
   "conversation.tasks.state.waitingAnswer": "Sizi bekliyor",
   "conversation.tasks.title": "Görevler",
+  "conversation.sidePanel.pane.terminal": "Terminal",
+  "conversation.terminal.exited": "Kabuk {code} koduyla durdu.",
+  "conversation.terminal.restart": "Yeniden başlat",
 } as const satisfies PartialTranslation<typeof source>;

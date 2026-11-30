@@ -45,6 +45,8 @@ asarUnpack:
   - node_modules/effect/**/*
   # The FFI addon that stops the Dynamic Island panel from activating the app on macOS.
   - node_modules/@koromix/koffi-*/**/*
+  # The terminal of an agent: the PTY addon and its macOS spawn-helper run from outside asar.
+  - node_modules/@lydell/node-pty*/**/*
 extraResources:
   - from: resources/managed-skills
     to: managed-skills

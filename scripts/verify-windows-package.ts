@@ -46,6 +46,10 @@ await Promise.all([
   access(executablePath),
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/package.json")),
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/dist/index.js")),
+  // The agent terminal loads node-pty when a pane opens, so the launch check below does not load it.
+  ...["conpty.node", "conpty_console_list.node"].map((name) =>
+    access(resolve(resourcesPath, "app.asar.unpacked/node_modules/@lydell/node-pty-win32-x64", name)),
+  ),
   access(resolve(resourcesPath, "app.asar")),
   access(resolve(resourcesPath, "licenses/Electron-LICENSE")),
   access(resolve(resourcesPath, "licenses/LICENSES.chromium.html")),

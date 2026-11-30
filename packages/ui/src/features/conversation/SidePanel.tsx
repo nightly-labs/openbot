@@ -11,6 +11,7 @@ import {
   PanelRight,
   Plus,
   Settings,
+  SquareTerminal,
   Tabs,
   Workflow,
   X,
@@ -51,6 +52,7 @@ function fileValue(key: string): string {
 const SIDE_PANEL_PANES = {
   browser: { label: "conversation.sidePanel.pane.browser", icon: () => <ComputerIcon /> },
   files: { label: "conversation.sidePanel.pane.files", icon: () => <Folder aria-hidden="true" /> },
+  terminal: { label: "conversation.sidePanel.pane.terminal", icon: () => <SquareTerminal aria-hidden="true" /> },
   settings: { label: "conversation.sidePanel.pane.settings", icon: () => <Settings aria-hidden="true" /> },
   question: {
     label: "conversation.sidePanel.pane.question",

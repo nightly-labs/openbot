@@ -209,4 +209,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "ממתין לאישור שלך",
   "conversation.tasks.state.waitingAnswer": "ממתין לך",
   "conversation.tasks.title": "משימות",
+  "conversation.sidePanel.pane.terminal": "מסוף",
+  "conversation.terminal.exited": "ה-Shell נעצר עם הקוד {code}.",
+  "conversation.terminal.restart": "הפעלה מחדש",
 } as const satisfies PartialTranslation<typeof source>;

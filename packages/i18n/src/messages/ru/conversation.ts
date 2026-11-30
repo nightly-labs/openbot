@@ -207,4 +207,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "Ждёт вашего подтверждения",
   "conversation.tasks.state.waitingAnswer": "Ждёт вас",
   "conversation.tasks.title": "Задачи",
+  "conversation.sidePanel.pane.terminal": "Терминал",
+  "conversation.terminal.exited": "Оболочка завершилась с кодом {code}.",
+  "conversation.terminal.restart": "Перезапустить",
 } as const satisfies PartialTranslation<typeof source>;

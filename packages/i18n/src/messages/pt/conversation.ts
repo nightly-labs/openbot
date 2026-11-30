@@ -204,4 +204,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "Aguardando sua aprovação",
   "conversation.tasks.state.waitingAnswer": "Aguardando você",
   "conversation.tasks.title": "Tarefas",
+  "conversation.sidePanel.pane.terminal": "Terminal",
+  "conversation.terminal.exited": "O shell parou com o código {code}.",
+  "conversation.terminal.restart": "Reiniciar",
 } as const satisfies PartialTranslation<typeof source>;

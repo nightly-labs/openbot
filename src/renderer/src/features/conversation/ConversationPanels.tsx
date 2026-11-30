@@ -11,6 +11,7 @@ import { VoicePanel } from "@openbot/ui/features/conversation/VoicePanel";
 import { McpSignInRelayDialog } from "@openbot/ui/features/settings/McpSignInPage";
 import { useText } from "@openbot/ui/text";
 import { actionToast } from "../../action-toast";
+import { usePlatform } from "../../platform";
 import { deviceQuoteShortcut } from "../../send-shortcut-preference";
 import { type AgentTemplatePublishCalls, agentTemplatesPort } from "../agent-templates/agent-templates-port";
 import { createPublishAgent } from "../agent-templates/PublishAgent";
@@ -199,6 +200,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     channel,
   } = useConversationViewScope();
   const { t, errorMessage } = useText();
+  const platform = usePlatform();
   /** The web client asks the host. Desktop asks main, which asks a joined server's host. */
   const publishCalls = (): AgentTemplatePublishCalls => {
     if (props.runtime?.admin) return props.runtime.admin.agentTemplates;
@@ -310,11 +312,18 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     if (serverId) props.onOpenNotificationSettings?.(serverId, trigger);
   };
   let browserPreviewTrigger: HTMLButtonElement | undefined;
+  /**
+   * A shell runs on this computer in the agent's folder, so only a local agent of the main window has
+   * one: main refuses the terminal to every other window.
+   */
+  const terminalAvailable = () =>
+    Boolean(props.agent) && props.server?.kind === "local" && !props.runtime && !platform.chatWindow;
   /** The panes this chat can open. The web client has no Files pane, and a chat without a thread has no files. */
   const sidePanelPanes = createMemo((): SidePanelPane[] => [
     // A channel turn's takeover still shows as a card; the pane belongs to one agent's browser.
     ...(props.browserEnabled !== false && !channel ? (["browser"] as const) : []),
     ...(!props.runtime && props.agent?.threadId && serverHasStorage(props.server) ? (["files"] as const) : []),
+    ...(terminalAvailable() ? (["terminal"] as const) : []),
     ...(props.agent || channel ? (["settings"] as const) : []),
     ...(props.agent && voiceConversationAvailable() ? (["voice"] as const) : []),
   ]);
@@ -571,6 +580,11 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
         {(threadId) => <ConversationSideThread threadId={threadId} />}
       </Show>
 
+      {/* Keyed, so each agent gets its own shell and stream. */}
+      <Show when={activeRightPanel() === "terminal" && terminalAvailable() && props.agent?.id} keyed>
+        {(agentId) => <AgentTerminalPane agentId={agentId} onClosePanel={() => closeSidePanelPane("terminal")} />}
+      </Show>
+
       <Show when={activeRightPanel() === "subagent"}>
         <SubagentPanel
           subagent={panelSubagent()}
@@ -777,5 +791,6 @@ const AgentSettingsPanel = lazy(loadAgentSettingsPanel);
 const BrowserFullViewAdapter = lazy(() => import("./BrowserFullViewAdapter"));
 const FilePreviewPanel = lazy(() => import("./FilePreviewPanel"));
 const ChatFilesPanel = lazy(() => import("../files/ChatFilesPanel"));
+const AgentTerminalPane = lazy(() => import("../terminal/AgentTerminalPane"));
 
 const BrowserPreviewSidebar = lazy(() => import("./BrowserPreviewSidebar"));

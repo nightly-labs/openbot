@@ -204,4 +204,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "승인 대기 중",
   "conversation.tasks.state.waitingAnswer": "내 응답 대기 중",
   "conversation.tasks.title": "작업",
+  "conversation.sidePanel.pane.terminal": "터미널",
+  "conversation.terminal.exited": "셸이 코드 {code}(으)로 종료되었습니다.",
+  "conversation.terminal.restart": "다시 시작",
 } as const satisfies PartialTranslation<typeof source>;

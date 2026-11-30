@@ -205,4 +205,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "In attesa della tua approvazione",
   "conversation.tasks.state.waitingAnswer": "Ti aspetta",
   "conversation.tasks.title": "Attività",
+  "conversation.sidePanel.pane.terminal": "Terminale",
+  "conversation.terminal.exited": "La shell si è chiusa con il codice {code}.",
+  "conversation.terminal.restart": "Riavvia",
 } as const satisfies PartialTranslation<typeof source>;

@@ -162,6 +162,7 @@ import {
   type SteerQueuedMessageInput,
   sameCustomProviderOrigin,
   type TeamPresenceSnapshot,
+  type TerminalOutput,
   type UpdateAgentInput,
   type UpdatePreference,
   type UpdateQueuedMessageInput,
@@ -442,6 +443,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   );
   const grantedComputerUsePermissions = new Set<MacPermissionId>();
   // A dev server that an agent left running two hours ago, and one with no owner. Stop removes it.
+  let terminalSeq = 1;
+  const terminalOutputListeners = new Set<(output: TerminalOutput) => void>();
   let backgroundProcesses: BackgroundProcess[] = [
     {
       id: "48210:1",
@@ -1388,6 +1391,28 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       stop: async (id) => {
         backgroundProcesses = backgroundProcesses.filter((process) => process.id !== id);
       },
+    },
+    // The preview has no shell. The terminal echoes what the user types, so the pane can be tried.
+    terminal: {
+      open: async ({ agentId }) => ({
+        agentId,
+        cwd: "~/OpenBot/Agents/preview",
+        data: "$ ",
+        seq: terminalSeq,
+        running: true,
+      }),
+      write: async ({ agentId, data }) => {
+        terminalSeq += 1;
+        const output = { agentId, data: data.replaceAll("\r", "\r\n$ "), seq: terminalSeq };
+        for (const listener of terminalOutputListeners) listener(output);
+      },
+      resize: async () => undefined,
+      close: async () => undefined,
+      onOutput: (listener) => {
+        terminalOutputListeners.add(listener);
+        return () => terminalOutputListeners.delete(listener);
+      },
+      onExit: () => () => undefined,
     },
     computerUse: {
       getState: async () => computerUseState(),

@@ -11,6 +11,14 @@ import type {
   SetAgentSessionSettingInput,
 } from "./ipc-agent-session-settings";
 import type { ServerAuditLog } from "./ipc-server-audit";
+import type {
+  TerminalExit,
+  TerminalOpenInput,
+  TerminalOutput,
+  TerminalResizeInput,
+  TerminalSnapshot,
+  TerminalWriteInput,
+} from "./ipc-terminal";
 // The one channel list. Each endpoint holds its wire value, the group it belongs to, and whether it
 // is a request the renderer invokes or an event the main process sends. That is what lets a
 // registrar bind its handlers as an object keyed by endpoint, so a channel with no handler, and a
@@ -1063,6 +1071,16 @@ export const IPC_ENDPOINTS = {
   backgroundProcesses: {
     list: request<undefined, BackgroundProcess[] | null>()("background-processes:list"),
     stop: request<string, void>()("background-processes:stop"),
+  },
+  // The terminal of a local agent. `open` starts the shell when it does not run and answers what the
+  // pane shows; `output` carries the shell and the agent's commands, and `exit` says the shell ended.
+  terminal: {
+    open: request<TerminalOpenInput, TerminalSnapshot>()("terminal:open"),
+    write: request<TerminalWriteInput, void>()("terminal:write"),
+    resize: request<TerminalResizeInput, void>()("terminal:resize"),
+    close: request<string, void>()("terminal:close"),
+    output: event<TerminalOutput>()("terminal:output"),
+    exit: event<TerminalExit>()("terminal:exit"),
   },
   skills: {
     localList: request<undefined, MarketplaceSkillDetail[]>()("skills:local-list"),
@@ -2248,6 +2266,7 @@ export const IPC_GROUP_PATHS = {
   computerUse: "computerUse",
   macAutomation: "macAutomation",
   backgroundProcesses: "backgroundProcesses",
+  terminal: "terminal",
   skills: "skills",
   customProviders: "customProviders",
   providerDetection: "providerDetection",

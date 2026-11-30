@@ -203,4 +203,7 @@ export const messages = defineMessages("conversation", {
   "conversation.tasks.state.waitingApproval": "Waiting for your approval",
   "conversation.tasks.state.waitingAnswer": "Waits for you",
   "conversation.tasks.title": "Tasks",
+  "conversation.sidePanel.pane.terminal": "Terminal",
+  "conversation.terminal.exited": "The shell stopped with code {code}.",
+  "conversation.terminal.restart": "Restart",
 });

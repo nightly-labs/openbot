@@ -115,6 +115,7 @@ import { sharedTableIpcHandlers } from "./ipc/shared-table-handlers";
 import { skillIpcHandlers } from "./ipc/skill-handlers";
 import { storageIpcHandlers } from "./ipc/storage-handlers";
 import { teamIpcHandlers } from "./ipc/team-handlers";
+import { terminalIpcHandlers } from "./ipc/terminal-handlers";
 import { updateIpcHandlers } from "./ipc/update-handlers";
 import { vaultIpcHandlers } from "./ipc/vault-handlers";
 import { voiceIpcHandlers } from "./ipc/voice-handlers";
@@ -791,6 +792,7 @@ function registerIpcHandlers({
   voiceServer,
   dynamicIsland,
   agentDock,
+  agentTerminals,
   cuaDriver,
   computerUsePermissionHelp,
   storageUsage,
@@ -868,6 +870,13 @@ function registerIpcHandlers({
     }),
     ...macAutomationIpcHandlers({ platform: process.platform }),
     ...backgroundProcessIpcHandlers({ platform: process.platform, agents: () => service.listAgents() }),
+    ...terminalIpcHandlers({
+      terminals: agentTerminals,
+      mainRendererId: () => {
+        const window = windowHolder.current;
+        return window && !window.isDestroyed() ? window.webContents.id : null;
+      },
+    }),
     ...providerIpcHandlers({
       service,
       providerRuntimes,

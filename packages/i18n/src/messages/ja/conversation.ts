@@ -203,4 +203,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "承認を待っています",
   "conversation.tasks.state.waitingAnswer": "あなたを待っています",
   "conversation.tasks.title": "タスク",
+  "conversation.sidePanel.pane.terminal": "ターミナル",
+  "conversation.terminal.exited": "シェルがコード {code} で終了しました。",
+  "conversation.terminal.restart": "再起動",
 } as const satisfies PartialTranslation<typeof source>;

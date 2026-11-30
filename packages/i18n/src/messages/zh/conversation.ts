@@ -201,4 +201,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "等待你批准",
   "conversation.tasks.state.waitingAnswer": "等待你",
   "conversation.tasks.title": "任务",
+  "conversation.sidePanel.pane.terminal": "终端",
+  "conversation.terminal.exited": "Shell 已退出，代码为 {code}。",
+  "conversation.terminal.restart": "重新启动",
 } as const satisfies PartialTranslation<typeof source>;
