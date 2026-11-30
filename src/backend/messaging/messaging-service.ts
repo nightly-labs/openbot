@@ -1532,6 +1532,25 @@ export class MessagingService {
     return name ? `OpenBot, a post by your teammate ${name}` : "OpenBot";
   }
 
+  #delegatedStatus(linkId: string, platformMessageId: string | null): string | null {
+    const requests = this.#threads.teammateRequests(linkId, platformMessageId);
+    const [request] = requests;
+    if (!request) return null;
+    const agent =
+      requests.length === 1
+        ? this.#agents.listAgents().find((candidate) => candidate.id === request.agentId)
+        : undefined;
+    if (!agent)
+      return sourceText(
+        requests.some((candidate) => candidate.behindOtherWork)
+          ? "status.messaging.delegatedBehindOtherWork"
+          : "status.messaging.delegated",
+      );
+    return request.behindOtherWork
+      ? sourceText("status.messaging.delegatedToBusy", { agent: agent.name })
+      : sourceText("status.messaging.delegatedTo", { agent: agent.name });
+  }
+
   #orchestrator(record: MessagingConnectionRecord): string | null {
     const id = this.#threads.store.connection(record.connectionId)?.orchestratorAgentId ?? null;
     return id && this.#agents.listAgents().some((agent) => agent.id === id) ? id : null;
@@ -1929,7 +1948,7 @@ export class MessagingService {
     this.#targets.delete(key);
     const final = finalPost(
       activity,
-      this.#threads.awaitsTeammate(activity.link.linkId),
+      () => this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null),
       this.#quietEnd(activity.link.connectionId, target),
       this.#withoutStatusPost(activity.link.connectionId),
       live !== undefined,
@@ -2517,7 +2536,7 @@ function token(): string {
 
 function finalPost(
   activity: Exclude<MessagingActivity, { type: "started" | "progress" }>,
-  awaitsTeammate: boolean,
+  delegated: () => string | null,
   quiet: boolean,
   answerOnly: boolean,
   sendsFiles: boolean,
@@ -2543,8 +2562,8 @@ function finalPost(
     return { answer: false, text: "", reaction };
   if (activity.answer) return { answer: true, text: redactPostText(activity.answer), reaction };
   if (answerOnly || activity.teammateRequest) return { answer: false, text: "", reaction };
-  if (!activity.followUp && awaitsTeammate)
-    return { answer: false, text: sourceText("status.messaging.delegated"), reaction };
+  const delegatedText = activity.followUp ? null : delegated();
+  if (delegatedText) return { answer: false, text: delegatedText, reaction };
   if (sendsFiles && activity.files.length) return { answer: false, text: "", reaction };
   return { answer: false, text: sourceText("status.messaging.noAnswer"), reaction };
 }

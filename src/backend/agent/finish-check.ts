@@ -129,10 +129,16 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
         ]),
     ...(plan.length > 0 ? ["", "The agent's plan:", ...plan] : []),
     "",
-    "The agent's last answer to the user:",
-    "<answer>",
-    clip(input.answer.trim(), ANSWER_CHARACTERS),
-    "</answer>",
+    ...(input.answer.trim().length === 0
+      ? [
+          'The agent ended its last turn with no answer to the user, so the user did not see a result. When the tool steps did the whole request, choose "continue" and tell the agent to give the user its answer.',
+        ]
+      : [
+          "The agent's last answer to the user:",
+          "<answer>",
+          clip(input.answer.trim(), ANSWER_CHARACTERS),
+          "</answer>",
+        ]),
     "",
     `The request continued automatically ${input.continuations} times before this turn.`,
     ...(input.awaitsTeammate

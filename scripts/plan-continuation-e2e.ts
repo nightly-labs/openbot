@@ -4,7 +4,12 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS, type AgentEvent, PLAN_CONTINUATION_ITEM_TYPE } from "@openbot/contracts/ipc";
+import {
+  AGENT_PROVIDERS,
+  type AgentEvent,
+  NO_ANSWER_NOTICE_ITEM_TYPE,
+  PLAN_CONTINUATION_ITEM_TYPE,
+} from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
@@ -1530,6 +1535,102 @@ try {
     }
     return { cases: results };
   });
+
+  await check(
+    "a turn with tool steps and no answer gets a finish check, and the notice shows only at the end",
+    async () => {
+      const agent = await createAgent("Silent");
+      const noticesOf = () =>
+        chatMessages(agent.id).filter((message) => message.itemType === NO_ANSWER_NOTICE_ITEM_TYPE);
+      const cases = [
+        {
+          name: "continue, then an answer",
+          verdicts: [{ verdict: "continue", missing: "Fix c.ts, then tell the user the result." }],
+          turns: [
+            { steps: [], commands: ["edit a.ts"], noAnswer: true },
+            { steps: [], commands: ["edit c.ts"], answer: "I fixed a.ts and c.ts." },
+          ],
+          expected: { turns: 2, checks: 2, notices: 0 },
+        },
+        {
+          name: "done",
+          verdicts: [{ verdict: "done" }],
+          turns: [{ steps: [], commands: ["edit a.ts"], noAnswer: true }],
+          expected: { turns: 1, checks: 1, notices: 1 },
+        },
+        {
+          name: "continue, then no answer again",
+          verdicts: [{ verdict: "continue", missing: "Fix c.ts." }, { verdict: "user" }],
+          turns: [
+            { steps: [], commands: ["edit a.ts"], noAnswer: true },
+            { steps: [], commands: ["edit c.ts"], noAnswer: true },
+          ],
+          expected: { turns: 2, checks: 2, notices: 1 },
+        },
+        {
+          name: "continue, an answer, continue, then no answer",
+          verdicts: [
+            { verdict: "continue", missing: "Fix c.ts." },
+            { verdict: "continue", missing: "Run the tests." },
+          ],
+          turns: [
+            { steps: [], commands: ["edit a.ts"], noAnswer: true },
+            { steps: [], commands: ["edit c.ts"], answer: "I fixed a.ts and c.ts." },
+            { steps: [], commands: ["bun test"], noAnswer: true },
+          ],
+          expected: { turns: 3, checks: 2, notices: 0 },
+        },
+      ] satisfies { name: string; verdicts: Verdict[]; turns: FakeTurn[]; expected: Record<string, number> }[];
+      const results = [];
+      for (const item of cases) {
+        const mark = loggedTurns().length;
+        const checks = loggedChecks().length;
+        const notices = noticesOf().length;
+        const since = current.events.length;
+        const id = await send(agent.id, `Fix a.ts and c.ts. ${verdicts(...item.verdicts)} ${plan(...item.turns)}`);
+        assert.equal(await settled(id), "completed");
+        const turns = turnsSince(mark);
+        if (item.expected.notices > 0)
+          await waitFor(`${item.name}: the notice`, () => noticesOf().length - notices >= item.expected.notices);
+        const ran = loggedChecks().slice(checks);
+        const shown = noticesOf().slice(notices);
+        const result = { name: item.name, turns: turns.length, checks: ran.length, notices: shown.length };
+        assert.deepEqual(result, { name: item.name, ...item.expected }, `${item.name}: turns, checks and notices.`);
+        assert.ok(ran[0]?.text.includes("no answer to the user"), `${item.name}: the check knows there is no answer.`);
+        assert.ok(!ran[0]?.text.includes("<answer>"), `${item.name}: the check shows no empty answer.`);
+        const warnings = errorsFor(agent.id, since).filter(
+          (event) => event.type === "error" && event.message === shown[0]?.text,
+        );
+        assert.equal(warnings.length, shown.length, `${item.name}: the warning shows with the notice only.`);
+        if (shown.length === 0) assert.equal(errorsFor(agent.id, since).length, 0, `${item.name}: no warning shows.`);
+        else
+          assert.equal(
+            shown[0]?.id,
+            `${turns.at(-1)?.turnId}:no-answer`,
+            `${item.name}: the notice belongs to the last turn.`,
+          );
+        results.push(result);
+      }
+      const mark = loggedTurns().length;
+      const checks = loggedChecks().length;
+      const notices = noticesOf().length;
+      const since = current.events.length;
+      const stopped = await send(
+        agent.id,
+        `Fix b.ts. ${verdicts({ verdict: "continue", missing: "Fix d.ts.", delayMs: 20_000 })} ${plan({ steps: [], commands: ["edit b.ts"], noAnswer: true })}`,
+      );
+      await waitFor("the slow check", () => loggedChecks().length > checks);
+      const stoppedTurn = turnsSince(mark)[0]?.turnId;
+      assert.ok(stoppedTurn, "The stopped request ran a turn.");
+      await runCauseEffect(current.service.interrupt(agent.id, stoppedTurn));
+      assert.ok(ended(await settled(stopped, 8_000)), "The Stop ends the request before the check answers.");
+      assert.equal(turnsSince(mark).length, 1, "No continuation turn runs after the Stop.");
+      assert.equal(noticesOf().length, notices, "Stop during the check: no notice shows.");
+      assert.equal(errorsFor(agent.id, since).length, 0, "Stop during the check: no warning shows.");
+      results.push({ name: "Stop during the check", turns: 1, checks: 1, notices: 0 });
+      return { results };
+    },
+  );
 
   await check("a turn with no tool that ends on a promise gets a finish check", async () => {
     const agent = await createAgent("Promiser");

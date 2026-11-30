@@ -288,6 +288,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "Włącz mikrofon",
   "mobile.chat.liveVoice.interrupt": "Przerwij",
   "mobile.chat.liveVoice.end": "Zakończ rozmowę głosową",
+  "mobile.chat.liveVoice.ended": "Rozmowa głosowa zakończona",
+  "mobile.chat.liveVoice.open": "Otwórz rozmowę głosową",
   "mobile.chat.liveVoice.notSent": "Wiadomość nie została wysłana. Powiedz to jeszcze raz.",
   "mobile.chat.liveVoice.offline": "Serwer nie jest połączony. Rozmowa będzie kontynuowana po ponownym połączeniu.",
   "mobile.chat.liveVoice.speakFailed": "Nie udało się odczytać odpowiedzi na głos.",
@@ -478,7 +480,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "Ta witryna nie akceptuje logowania z serwera. Otwórz ten czat w aplikacji OpenBot na komputer i zaloguj się tam.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot nie mógł dokończyć wpisywania hasła ani kodu. Wpisz na stronie to, czego brakuje. Potem odśwież stronę, zanim wybierzesz „Gotowe”.",
+    "OpenBot nie mógł dokończyć wpisywania hasła ani kodu. Pola mogą być znowu puste. Wpisz ponownie wszystkie wartości, przejdź każdą weryfikację na stronie i zaloguj się. Potem odśwież stronę, zanim wybierzesz „Gotowe”.",
   "mobile.chat.browserSecret.takeoverFailed": "Nie udało się zrealizować żądania.",
   "mobile.chat.browserSecret.done": "Gotowe",
   "mobile.chat.browserSecret.submitOnce": "Wyślij jednorazowo do {origin}. Ta wartość nie trafi do czatu.",

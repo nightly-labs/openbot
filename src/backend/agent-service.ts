@@ -197,6 +197,10 @@ import { browserPermissionRequests } from "@openbot/contracts/team-protocol/brow
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { ContextCompactRefusedError } from "@openbot/contracts/team-protocol/context-compact-v1";
 import { ContextResetBusyError } from "@openbot/contracts/team-protocol/context-reset-v1";
+import {
+  MODEL_SWITCH_ERROR_MODEL_LIMIT,
+  MODEL_SWITCH_ERROR_REASON_LIMIT,
+} from "@openbot/contracts/team-protocol/model-switch-error-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
@@ -1620,12 +1624,25 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                   });
                   const resetDelayMs = providerResetDelayMs(failed.message);
                   const spent = resetDelayMs === null && isBalanceDiagnostic(failed.message);
-                  this.#usageLimits.failed(
-                    lead.id,
-                    lead.model,
-                    resetDelayMs,
-                    spent,
-                    failed.causeCode === "authentication",
+                  const refused = failed.causeCode === "authentication";
+                  return (
+                    spent && !refused ? this.#usageLimits.spentWindowReset(lead.id, lead.model) : Effect.succeed(null)
+                  ).pipe(
+                    Effect.flatMap((windowReset) =>
+                      windowReset !== null
+                        ? this.#usageLimits.reached(lead.id, windowReset, lead.model)
+                        : Effect.sync(() =>
+                            this.#usageLimits.failed(
+                              lead.id,
+                              lead.model,
+                              resetDelayMs,
+                              spent,
+                              refused,
+                              false,
+                              failed.message,
+                            ),
+                          ),
+                    ),
                   );
                 }
                 return Effect.void;
@@ -1804,6 +1821,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             this.#mailbox.laneQueuedIds(agentId, MESSAGING_LANE).length > 0 ||
             this.#drain.messagingTurnActive(agentId)
           : Boolean(this.#conversation.workingSnapshot(agentId)?.activeTurnId || this.#mailbox.nextQueued(agentId)),
+      laneBusy: (agentId, lane) => this.#drain.busyWithOtherWork(agentId, lane),
       interrupt: (agentId, turnId, threadId) => this.interrupt(agentId, turnId, threadId).pipe(toMessagingThreadFailed),
       forgetThread: (threadId) => this.#forgetExecutionThread(threadId).pipe(toMessagingThreadFailed),
       ownChat: (threadId) => this.#store.ownsThread(threadId),
@@ -1913,7 +1931,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         isDeleting: (agentId) => this.#removal.deleting().has(agentId),
         servesModel: (model, provider, configRevision) => this.#endpoints.servesClient(model, provider, configRevision),
         requeueChannelDelivery: (deliveryId, continueWork) => this.#requeueChannelDelivery(deliveryId, continueWork),
-        mayContinueOnBackup: (agentId) => this.#mayContinueStoppedWork(agentId),
         mayFailOver: (agentId) => this.#mayFailOver(agentId),
         turnEnded: (turnId) => this.#turn.hasEnded(turnId),
         staleTurnSettlement: (agentId, threadId, turnId, channelLaneId) =>
@@ -2072,6 +2089,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         backupReadyAt: (agentId) => this.#backupReadyAt(agentId),
         backupsAtLimit: (agentId) => this.#backupsAtLimit(agentId),
         poolHasOtherAccount: (agentId) => this.#poolHasOtherAccount(agentId),
+        poolMovesOffAccount: (agentId) => this.#poolMovesOffAccount(agentId),
         mayContinueOnBackup: (agentId) => this.#mayContinueStoppedWork(agentId),
         requeueChannelDelivery: (deliveryId, continueWork) => this.#requeueChannelDelivery(deliveryId, continueWork),
         keepChannelDelivery: (deliveryId) => this.channels.keepForRetry(deliveryId),
@@ -4635,6 +4653,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#readyPoolMembers(choice.provider, choice.model).some((member) => member.accountId !== current);
   }
 
+  #poolMovesOffAccount(agentId: string): boolean {
+    const agent = this.#store.get(agentId);
+    return agent !== undefined && this.#movesInPool(agent) && this.#poolHasOtherAccount(agentId);
+  }
+
   #refreshPoolInUse(provider: AgentProvider): void {
     const pool = this.#providers.accountPool(provider);
     if (!pool) return;
@@ -4911,6 +4934,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const accountName = account?.label || (email ? account?.email : null);
       return accountName ? `${accountName} · ${model}` : model;
     };
+    const failure =
+      reason === "provider-error" && left ? this.#usageLimits.failureReason(usageLimitOf(left), agent.id) : null;
+    const failureReason = failure ? redactText(this.#mcp.redact(failure)).trim() : "";
     const note = (email: boolean) => {
       const model = name(joined, email);
       if (spent && left)
@@ -4948,6 +4974,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     } catch (error) {
       this.#emitError("model_switch_marker_failed", error, agent.id);
     }
+    if (failureReason)
+      this.#emit({
+        type: "model-switch-error",
+        agentId: agent.id,
+        model: name(joined, false).slice(0, MODEL_SWITCH_ERROR_MODEL_LIMIT),
+        reason: failureReason.slice(0, MODEL_SWITCH_ERROR_REASON_LIMIT),
+      });
   }
 
   readonly setAvatar = Effect.fn("AgentService.setAvatar")(function* (
@@ -7092,6 +7125,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       for (const deliveryId of this.#mailbox.queuedDeliveryIds(agentId)) {
         if (
           !this.channels.store.assignmentForDelivery(deliveryId) ||
+          this.#mailbox.getDelivery(deliveryId)?.resumeAfterUsageLimit ||
           !(yield* this.#requeueChannelDelivery(deliveryId))
         )
           continue;

@@ -139,6 +139,7 @@ export const messages = {
     "X에서 게시물에 답글을 달고 @openbot_을 멘션하세요. 응답은 X 채팅에서 기다립니다.",
   "marketplace.app.onePasswordCategory": "로그인 및 자격 증명 관리",
   "marketplace.app.yourApps": "내 앱",
+  "marketplace.app.off": "꺼짐",
   "marketplace.app.addCustom": "사용자 지정 추가",
   "marketplace.app.server": "서버",
   "marketplace.app.command": "명령",

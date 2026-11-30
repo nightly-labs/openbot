@@ -107,7 +107,7 @@ import { normalizeAccountUsage, usageWindowHasReset, usageWindowResetSince } fro
 import { captureBrowser, signInPageByOpenBot } from "./browser-capture";
 import { CliCodeLoginFailed, type CliCodePrompt, PROMPT_TIMEOUT_MS, startCliCodeLogin } from "./cli-code-login";
 import { CliLoginFailed, CliLoginFlow, type CliLoginProcess, toCliLoginFailed } from "./cli-login-flow";
-import { CodexLoginFlow, toCodexLoginFailed } from "./codex-login";
+import { CodexLoginFlow, codexWorkspaceMissing, toCodexLoginFailed } from "./codex-login";
 import { readCodexRoutesToOpenai } from "./codex-model-source";
 import type { ConversationRuntime } from "./conversation-runtime";
 import type { FailureContext } from "./failure-signal";
@@ -214,6 +214,11 @@ const CODEX_SERVICE_UNREACHABLE = new Set([
 
 function isCodexServiceUnreachable(error: unknown): boolean {
   return error instanceof AppServerError && CODEX_SERVICE_UNREACHABLE.has(error.message);
+}
+
+function signInForMissingCodexWorkspace(failure: ProviderOperationFailed): ProviderOperationFailed {
+  const signIn = codexWorkspaceMissing(failure.cause);
+  return signIn ? new ProviderOperationFailed({ cause: signIn }) : failure;
 }
 const PROVIDER_RESTART_POLL_MS = 1_000;
 const PROVIDER_BACKGROUND_WORK_WAIT_MS = 4 * 60 * 60_000;
@@ -417,6 +422,7 @@ export class ProviderRuntime implements ProviderPort {
   #preferredModel: AgentModelId | null;
   readonly #restartAttempts = new Map<AgentProvider, number>();
   readonly #signInRechecks = new Map<AgentProvider, { attempts: number; timer: NodeJS.Timeout | null }>();
+  readonly #firstSignInFailureRechecked = new Set<AgentProvider>();
   readonly #startFailures = new Map<AgentProvider, number>();
   readonly #startWaitsForUser = new Set<AgentProvider>();
   readonly #slowStarts = new Map<AgentProvider, number>();
@@ -1990,6 +1996,7 @@ export class ProviderRuntime implements ProviderPort {
         yield* codex ? this.#codexLogin.cancel(null) : this.#cancelCliLogin(provider);
         const disposals = this.#disposals;
         yield* accounts.signOutDefault(provider).pipe(toProviderOperationFailed);
+        this.#firstSignInFailureRechecked.add(provider);
         this.#forgetUsage(provider);
         yield* this.#endSignedOutClient(provider, disposals);
         return this.status();
@@ -2211,14 +2218,31 @@ export class ProviderRuntime implements ProviderPort {
       return "skipped-busy";
     }
     const result = yield* Effect.result(
-      this.#runProviderConnectionCommand(harness, () => this.#reprobeProvider(harness)),
+      this.#runProviderConnectionCommand(harness, () => this.#reprobeWithNewEndpoints(harness)),
     );
     if (Result.isFailure(result) && this.#hooks.isProviderBusy(harness)) {
       this.#environmentReloadPending.add(harness);
       return "skipped-busy";
     }
+    if (Result.isFailure(result)) yield* this.#wakeReleasedProvider(harness);
     return "restarted";
   }, Effect.uninterruptible).bind(this);
+
+  readonly #reprobeWithNewEndpoints = Effect.fn("ProviderRuntime.reprobeWithNewEndpoints")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+  ) {
+    this.#countActivation(provider);
+    return yield* this.#reprobeProvider(provider, { releaseOldClientOnFailure: true });
+  });
+
+  readonly #wakeReleasedProvider = Effect.fn("ProviderRuntime.wakeReleasedProvider")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+  ) {
+    if (this.#clients.has(provider) || !this.#released.has(provider)) return;
+    yield* this.ensureProvider(provider).pipe(Effect.ignore, Effect.forkIn(this.#scope));
+  });
 
   #waitsForEndpoint(harness: CustomProviderHarness): boolean {
     return (
@@ -2253,10 +2277,14 @@ export class ProviderRuntime implements ProviderPort {
       this.#environmentReloadWaitsSince.set(provider, waitingSince);
       return;
     }
+    const endpointHarness = isCustomProviderHarness(provider);
     const result = yield* Effect.result(
-      this.#runProviderConnectionCommand(provider, () => this.#reprobeProvider(provider)),
+      this.#runProviderConnectionCommand(provider, () =>
+        endpointHarness ? this.#reprobeWithNewEndpoints(provider) : this.#reprobeProvider(provider),
+      ),
     );
     if (Result.isFailure(result) && this.#hooks.isProviderBusy(provider)) this.#environmentReloadPending.add(provider);
+    else if (Result.isFailure(result) && endpointHarness) yield* this.#wakeReleasedProvider(provider);
   }, Effect.uninterruptible);
 
   readonly reloadCustomAgents = Effect.fn("ProviderRuntime.reloadCustomAgents")(function* (this: ProviderRuntime) {
@@ -3285,7 +3313,7 @@ export class ProviderRuntime implements ProviderPort {
             logger.info("A provider answered initialize.", { provider, durationMs: durationMs() });
             const response = yield* client
               .request("account/read", { refreshToken: false }, accountReadDecoder(provider))
-              .pipe(toProviderOperationFailed);
+              .pipe(toProviderOperationFailed, Effect.mapError(signInForMissingCodexWorkspace));
             const account = response.account;
             if (!account)
               return yield* new ProviderOperationFailed({
@@ -3762,7 +3790,7 @@ export class ProviderRuntime implements ProviderPort {
                 provider === "codex" ? CODEX_START_ACCOUNT_READ_TIMEOUT_MS : START_ACCOUNT_READ_TIMEOUT_MS,
               ),
             )
-            .pipe(toProviderOperationFailed);
+            .pipe(toProviderOperationFailed, Effect.mapError(signInForMissingCodexWorkspace));
           if (!account.account) {
             const message = this.#signInRequiredMessage(provider);
             this.#startFailures.delete(provider);
@@ -3775,7 +3803,8 @@ export class ProviderRuntime implements ProviderPort {
                 email: null,
               }),
             });
-            if (!disposed()) this.#recheckSignIn(provider, this.#released.has(provider));
+            if (!disposed())
+              this.#recheckSignIn(provider, this.#released.has(provider) || this.#firstSignInFailure(provider));
             return message;
           }
           const authenticated = account.account;
@@ -3787,6 +3816,7 @@ export class ProviderRuntime implements ProviderPort {
           if (!this.#released.has(provider)) this.#countActivation(provider);
           this.#cli.set(provider, resolvedCli);
           this.#clients.set(provider, candidate);
+          this.#firstSignInFailureRechecked.delete(provider);
           this.#compactionModes.set(provider, candidate.contextCompaction ?? "unsupported");
           this.#activatedAt.set(provider, Date.now());
           this.#accounts.set(provider, account.account);
@@ -4322,6 +4352,13 @@ export class ProviderRuntime implements ProviderPort {
     return this.#signInRechecks.has(provider);
   }
 
+  #firstSignInFailure(provider: AgentProvider): boolean {
+    if (!requireProviderDriver(provider).rechecksFirstSignInFailure) return false;
+    if (this.#firstSignInFailureRechecked.has(provider)) return false;
+    this.#firstSignInFailureRechecked.add(provider);
+    return true;
+  }
+
   #recheckSignIn(provider: AgentProvider, woke: boolean): void {
     const current = this.#signInRechecks.get(provider);
     if ((!current && !woke) || current?.timer) return;
@@ -4343,6 +4380,11 @@ export class ProviderRuntime implements ProviderPort {
         (provider === "codex" && this.#codexLogin.pending)
       ) {
         this.#signInRechecks.delete(provider);
+        return;
+      }
+      if (this.#providerStarts.has(provider) && requireProviderDriver(provider).rechecksFirstSignInFailure) {
+        recheck.attempts -= 1;
+        this.#recheckSignIn(provider, false);
         return;
       }
       Effect.runFork(

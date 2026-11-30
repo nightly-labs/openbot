@@ -33,6 +33,7 @@ export {
   SIGNAL_SESSIONS_ENDED_LIMIT,
   SIGNAL_TURN_CREDENTIAL_TTL_SECONDS,
   SLACK_DELIVERY_BODY_BYTES_LIMIT,
+  SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
 } from "@openbot/contracts/signal-protocol/messages";
 export type { RemoteTicketClaims } from "@openbot/contracts/signal-protocol/ticket";
 export {
@@ -169,6 +170,7 @@ const signalClientMessageSchema = z.discriminatedUnion("type", [
       goAway: z.boolean().optional(),
       resumeFrom: z.string().min(1).max(8_192).optional(),
       ingressResume: z.boolean().optional(),
+      largeSlackBodies: z.boolean().optional(),
     })
     .refine(
       (hello) =>

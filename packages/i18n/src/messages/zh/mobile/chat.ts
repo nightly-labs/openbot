@@ -218,6 +218,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "取消麦克风静音",
   "mobile.chat.liveVoice.interrupt": "打断",
   "mobile.chat.liveVoice.end": "结束语音对话",
+  "mobile.chat.liveVoice.ended": "语音对话已结束",
+  "mobile.chat.liveVoice.open": "打开语音对话",
   "mobile.chat.liveVoice.notSent": "消息未发送。请再说一次。",
   "mobile.chat.liveVoice.offline": "服务器未连接。重新连接后，对话会继续。",
   "mobile.chat.liveVoice.speakFailed": "无法朗读回复。",
@@ -389,7 +391,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "此网站不接受来自服务器的登录。请在你电脑上的 OpenBot 桌面应用中打开此聊天，并在那里登录。",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot 未能完成输入密码或验证码。请在页面上补全缺少的部分。然后刷新页面，再选择“我已完成”。",
+    "OpenBot 未能完成输入密码或验证码。输入框可能已再次变空。请重新输入所有内容，完成页面上的验证并登录。然后刷新页面，再选择“我已完成”。",
   "mobile.chat.browserSecret.takeoverFailed": "无法完成该请求。",
   "mobile.chat.browserSecret.done": "我已完成",
   "mobile.chat.browserSecret.submitOnce": "只会向 {origin} 提交一次。该值不会加入对话。",

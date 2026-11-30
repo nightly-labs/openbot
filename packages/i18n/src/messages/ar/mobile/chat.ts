@@ -304,6 +304,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "إلغاء كتم الميكروفون",
   "mobile.chat.liveVoice.interrupt": "مقاطعة",
   "mobile.chat.liveVoice.end": "إنهاء المحادثة الصوتية",
+  "mobile.chat.liveVoice.ended": "انتهت المحادثة الصوتية",
+  "mobile.chat.liveVoice.open": "فتح المحادثة الصوتية",
   "mobile.chat.liveVoice.notSent": "لم يتم إرسال الرسالة. تحدّث مرة أخرى.",
   "mobile.chat.liveVoice.offline": "الخادم غير متصل. تستمر المحادثة عند عودة الاتصال.",
   "mobile.chat.liveVoice.speakFailed": "تعذّرت قراءة الرد بصوت عالٍ.",
@@ -492,7 +494,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "لا يقبل هذا الموقع تسجيل الدخول من الخادم. افتح هذه المحادثة في تطبيق OpenBot لسطح المكتب على حاسوبك، وسجّل الدخول هناك.",
   "mobile.chat.browserSecret.takeoverReload":
-    "تعذّر على OpenBot إكمال إدخال كلمة المرور أو الرمز. أدخل ما ينقص في الصفحة. ثم أعد تحميل الصفحة قبل اختيار «انتهيت».",
+    "تعذّر على OpenBot إكمال إدخال كلمة المرور أو الرمز. قد تكون الحقول فارغة مرة أخرى. أدخل كل القيم مرة أخرى، وأكمل أي تحقق في الصفحة، وسجّل الدخول. ثم أعد تحميل الصفحة قبل اختيار «انتهيت».",
   "mobile.chat.browserSecret.takeoverFailed": "تعذّر إكمال الطلب.",
   "mobile.chat.browserSecret.done": "انتهيت",
   "mobile.chat.browserSecret.submitOnce": "إرسال مرة واحدة إلى {origin}. لا تُضاف هذه القيمة إلى الدردشة.",

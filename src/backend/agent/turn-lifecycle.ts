@@ -101,6 +101,7 @@ import {
   isImageCountDiagnostic,
   isPlanLimitDiagnostic,
   isUsageLimitDiagnostic,
+  isWorkspaceCreditsDiagnostic,
   providerResetDelayMs,
 } from "./provider-diagnostics";
 import type { ProviderRuntime } from "./provider-runtime";
@@ -287,6 +288,7 @@ export interface TurnHooks {
   backupReadyAt(agentId: string): number | null;
   backupsAtLimit(agentId: string): boolean;
   poolHasOtherAccount(agentId: string): boolean;
+  poolMovesOffAccount(agentId: string): boolean;
   mayContinueOnBackup(agentId: string): boolean;
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean): Effect.Effect<boolean>;
   keepChannelDelivery(deliveryId: string): Effect.Effect<boolean>;
@@ -348,6 +350,11 @@ function keepBounded<V>(map: Map<string, V>, key: string, value: V): void {
     if (map.size <= TURN_TIMING_LIMIT) break;
     map.delete(oldest);
   }
+}
+
+interface HeldNoAnswerNotice {
+  provider: AgentProviderId;
+  model: string | null;
 }
 
 export interface TurnLifecycleOptions {
@@ -446,6 +453,7 @@ export class TurnLifecycle {
   readonly #followUpTurns = new Set<string>();
   readonly #quietChannelTurns = new Set<string>();
   readonly #quietEmptyAnswers = new Set<string>();
+  readonly #heldNoAnswerNotices = new Map<string, HeldNoAnswerNotice>();
   readonly #quietEndTimers = new Map<string, NodeJS.Timeout>();
   readonly #quietStops = new Set<string>();
   readonly #quietRepeats = new Set<string>();
@@ -611,6 +619,7 @@ export class TurnLifecycle {
     this.#taskStartTurns.clear();
     this.#quietChannelTurns.clear();
     this.#quietEmptyAnswers.clear();
+    this.#heldNoAnswerNotices.clear();
     for (const timer of this.#quietEndTimers.values()) clearTimeout(timer);
     this.#quietEndTimers.clear();
     this.#quietStops.clear();
@@ -1142,8 +1151,24 @@ export class TurnLifecycle {
     )
       return;
     logger.info("A turn ended with no answer after its steps.", { agentId, turnId, provider: source.provider });
+    keepBounded(this.#heldNoAnswerNotices, turnId, {
+      provider: source.provider,
+      model: this.#hooks.turnModel(agentId, turnId),
+    });
+  }
+
+  #heldNoAnswerNotice(turnIds: readonly string[]): HeldNoAnswerNotice | undefined {
+    return turnIds.map((id) => this.#heldNoAnswerNotices.get(id)).find((notice) => notice !== undefined);
+  }
+
+  #showNoAnswerAfterSteps(
+    agentId: string,
+    turnId: string,
+    { provider, model }: HeldNoAnswerNotice,
+    messages: ConversationMessage[],
+  ): void {
     const notice = sourceText("error.provider.noAnswerAfterSteps", {
-      provider: agentProviderDescriptor(source.provider).displayName,
+      provider: agentProviderDescriptor(provider).displayName,
     });
     messages.push({
       id: `${turnId}:no-answer`,
@@ -1156,8 +1181,8 @@ export class TurnLifecycle {
     });
     this.#hooks.emitError("agent_error", notice, agentId, {
       causeCode: "empty_answer",
-      provider: source.provider,
-      model: this.#hooks.turnModel(agentId, turnId),
+      provider,
+      model,
       turnId,
       severity: "warning",
     });
@@ -1259,13 +1284,33 @@ export class TurnLifecycle {
     }
   }
 
-  #markFailed(agentId: string, model: string | null, failover: HeldProviderError): void {
+  #failureFlags(failover: HeldProviderError) {
     const resetDelayMs = providerResetDelayMs(failover.message);
-    const spent = failover.quiet === true && resetDelayMs === null && isBalanceDiagnostic(failover.message);
     const { causeCode, provider } = failover.context;
-    const notOffered = causeCode === "model_not_found" && provider === "claude";
-    this.#usageLimits.failed(agentId, model, resetDelayMs, spent, causeCode === "authentication", notOffered);
+    return {
+      resetDelayMs,
+      spent: failover.quiet === true && resetDelayMs === null && isBalanceDiagnostic(failover.message),
+      refused: causeCode === "authentication",
+      notOffered: causeCode === "model_not_found" && provider === "claude",
+    };
   }
+
+  #spentWindowReset(agentId: string, model: string | null, failover: HeldProviderError): Effect.Effect<number | null> {
+    const { spent, refused, notOffered } = this.#failureFlags(failover);
+    return spent && !refused && !notOffered ? this.#usageLimits.spentWindowReset(agentId, model) : Effect.succeed(null);
+  }
+
+  readonly #markFailed = Effect.fn("TurnLifecycle.markFailed")(function* (
+    this: TurnLifecycle,
+    agentId: string,
+    model: string | null,
+    failover: HeldProviderError,
+    windowReset: number | null,
+  ) {
+    if (windowReset !== null) return yield* this.#usageLimits.reached(agentId, windowReset, model);
+    const { resetDelayMs, spent, refused, notOffered } = this.#failureFlags(failover);
+    this.#usageLimits.failed(agentId, model, resetDelayMs, spent, refused, notOffered, failover.message);
+  });
 
   #noteEvent(params: unknown): { threadId: string | null; agentId: string | undefined } {
     const threadId = getString(params, "threadId");
@@ -1837,6 +1882,18 @@ export class TurnLifecycle {
           yield* this.#providers.refreshUsageAfterLimit(source);
           if (
             notification.method === "error" &&
+            source.provider === "codex" &&
+            error?.codexErrorInfo === "usageLimitExceeded" &&
+            !planLimit &&
+            isWorkspaceCreditsDiagnostic(message) &&
+            agentId &&
+            errorTurnId !== null &&
+            this.#runningTurns.has(errorTurnId) &&
+            this.#hooks.poolMovesOffAccount(agentId)
+          )
+            yield* this.#markFailed(agentId, context.model, { message, context, quiet: true }, null);
+          if (
+            notification.method === "error" &&
             agentId &&
             errorTurnId !== null &&
             this.#runningTurns.has(errorTurnId) &&
@@ -1916,7 +1973,7 @@ export class TurnLifecycle {
           !isRefusedGeminiToken(source.provider, message) &&
           this.#hooks.poolHasOtherAccount(agentId)
         )
-          this.#markFailed(agentId, context.model, { message, context });
+          yield* this.#markFailed(agentId, context.model, { message, context }, null);
         if (
           notification.method === "error" &&
           agentId &&
@@ -2419,7 +2476,9 @@ export class TurnLifecycle {
             })
           : null;
       const carriesWork = this.#carriesWork(agentId, turnId, running);
-      const waitsHere = !channelTurn && deliveries.every(({ channelId }) => channelId === undefined);
+      const waitsHere = channelTurn
+        ? deliveries.some(({ channelId }) => channelId !== undefined)
+        : deliveries.every(({ channelId }) => channelId === undefined);
       let continuing =
         limited && carriesWork && deliveries.length > 0 && (waitsHere || this.#hooks.mayContinueOnBackup(agentId));
       if (continuing) {
@@ -2560,6 +2619,8 @@ export class TurnLifecycle {
           const failed = this.#failoverRetries.get(delivery.id) ?? new Set<string>();
           this.#failoverRetries.set(delivery.id, failed.add(failedKey));
         }
+        const marksFailure = failedOver || (channelRunsAgain && backupTakes());
+        const windowReset = marksFailure ? yield* this.#spentWindowReset(agentId, model, failover) : null;
         yield* this.#requeueTurn(
           agentId,
           threadId,
@@ -2569,7 +2630,7 @@ export class TurnLifecycle {
           (failedOver && mayContinue) || (runsAgainHere && !mayRunAgain) ? yield* continuedWork : undefined,
           running?.failureReports,
         );
-        if (failedOver || (channelRunsAgain && backupTakes())) this.#markFailed(agentId, model, failover);
+        if (marksFailure) yield* this.#markFailed(agentId, model, failover, windowReset);
         if (failingSession) yield* this.#dropFailingSession(agentId, threadId, running.client.provider);
         this.#hooks.scheduleDrain(agentId);
         return;
@@ -2579,7 +2640,7 @@ export class TurnLifecycle {
         failedKey !== null &&
         ((mayRunAgain && taskTurn && this.#hooks.mayFailOver(agentId)) || (channelTask && backupTakes()))
       )
-        this.#markFailed(agentId, model, failover);
+        yield* this.#markFailed(agentId, model, failover, yield* this.#spentWindowReset(agentId, model, failover));
       if (failover) this.#showFailoverError(agentId, threadId, failover, status === "failed" && !limited);
       if (compactionFailure && compactionContinuation)
         this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...compactionFailure.context });
@@ -2679,10 +2740,18 @@ export class TurnLifecycle {
           this.#teammateWorksInBackground(agentId, laneTaskId));
       const turnPlan = snapshot.messages.find((message) => message.id === `${turnId}:plan`)?.plan ?? null;
       const toolSteps = trace?.steps.filter((step) => step.kind === "tool") ?? [];
+      const requestTurnIds = [turnId, ...deliveries.flatMap(({ planContinuation }) => planContinuation?.turnIds ?? [])];
+      const turnShowsResult =
+        latestAssistant !== undefined ||
+        snapshot.messages.some((message) => message.turnId === turnId && showsOutput(message));
+      if (turnShowsResult) for (const id of requestTurnIds) this.#heldNoAnswerNotices.delete(id);
+      const heldNoAnswerNotice = turnShowsResult ? undefined : this.#heldNoAnswerNotice(requestTurnIds);
+      const checkedAnswer =
+        latestAssistant?.text ?? (heldNoAnswerNotice !== undefined && toolSteps.length > 0 ? "" : undefined);
       const finishCheck: FinishCheckMode =
-        latestAssistant === undefined ||
+        checkedAnswer === undefined ||
         this.#hooks.checkFinish === undefined ||
-        (toolSteps.length === 0 && !promisesWork(latestAssistant.text) && !awaitsEarlierRequest)
+        (toolSteps.length === 0 && !promisesWork(checkedAnswer) && !awaitsEarlierRequest)
           ? "no"
           : continueMode;
       const proposed =
@@ -2700,7 +2769,7 @@ export class TurnLifecycle {
               worked: toolSteps.length > 0,
             });
       const gap =
-        proposed?.kind === "check" && latestAssistant
+        proposed?.kind === "check" && checkedAnswer !== undefined
           ? yield* this.#checkFinish(
               agentId,
               laneTaskId,
@@ -2710,7 +2779,7 @@ export class TurnLifecycle {
               toolSteps,
               toolOutcomes,
               turnPlan,
-              latestAssistant.text,
+              checkedAnswer,
               proposed.continuations,
               proposed.earlierGaps,
               awaitsEarlierRequest,
@@ -2727,11 +2796,19 @@ export class TurnLifecycle {
         (considered && considered.kind !== "stopped" && considered.kind !== "limitReached" ? considered : null);
       const planStopped = considered?.kind === "stopped";
       const limitReached = considered?.kind === "limitReached";
-      if (!continuation)
+      if (!continuation) {
         this.#planContinuation.cancel(
           agentId,
           laneTaskId ?? (this.#laneForThread(agentId, threadId) === MESSAGING_LANE ? MESSAGING_LANE : null),
         );
+        for (const id of requestTurnIds) this.#heldNoAnswerNotices.delete(id);
+        if (
+          outcome === "completed" &&
+          heldNoAnswerNotice !== undefined &&
+          !this.#hooks.turnStopped(agentId, laneTaskId, turnId)
+        )
+          this.#showNoAnswerAfterSteps(agentId, turnId, heldNoAnswerNotice, snapshot.messages);
+      }
       const resultsKey = `${agentId}\u0000${publicThreadId}`;
       if (deliveries.length > 0) {
         const terminal = outcome === "failed" ? "failed" : outcome === "interrupted" ? "interrupted" : "completed";

@@ -225,6 +225,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "마이크 음소거 해제",
   "mobile.chat.liveVoice.interrupt": "끼어들기",
   "mobile.chat.liveVoice.end": "음성 대화 종료",
+  "mobile.chat.liveVoice.ended": "음성 대화가 종료됨",
+  "mobile.chat.liveVoice.open": "음성 대화 열기",
   "mobile.chat.liveVoice.notSent": "메시지를 보내지 못했어요. 다시 말씀해 주세요.",
   "mobile.chat.liveVoice.offline": "서버에 연결되지 않았어요. 다시 연결되면 대화를 이어갈게요.",
   "mobile.chat.liveVoice.speakFailed": "답변을 소리 내어 읽지 못했어요.",
@@ -403,7 +405,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "이 사이트는 서버에서의 로그인을 받지 않아요. 내 컴퓨터의 OpenBot 데스크톱 앱에서 이 채팅을 열고 그곳에서 로그인해 주세요.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot이 비밀번호 또는 코드를 끝까지 입력하지 못했어요. 페이지에서 빠진 부분을 입력해 주세요. 그런 다음 ‘완료’를 누르기 전에 페이지를 새로 고쳐 주세요.",
+    "OpenBot이 비밀번호 또는 코드를 끝까지 입력하지 못했어요. 입력란이 다시 비어 있을 수 있어요. 모든 값을 다시 입력하고 페이지의 확인 단계를 마친 뒤 로그인해 주세요. 그런 다음 ‘완료’를 누르기 전에 페이지를 새로 고쳐 주세요.",
   "mobile.chat.browserSecret.takeoverFailed": "요청을 완료할 수 없어요.",
   "mobile.chat.browserSecret.done": "완료",
   "mobile.chat.browserSecret.submitOnce": "{origin}에 한 번만 제출해요. 이 값은 채팅에 추가되지 않아요.",

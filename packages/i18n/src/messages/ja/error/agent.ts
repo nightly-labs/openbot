@@ -222,4 +222,6 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows が空の画像を返しました。コンピューターのロックを解除し、保護されたコンテンツを閉じるようユーザーに依頼してください。組織のポリシーによって画面キャプチャが止められている場合もあります。",
   "error.agent.screenCaptureFailed": "画面キャプチャに失敗しました。もう一度お試しください。",
+  "error.agent.terminalNoAgent": "このエージェントのフォルダーはこのコンピューターにありません。",
+  "error.agent.terminalFailed": "ターミナルを起動できませんでした。",
 } as const satisfies PartialTranslation<typeof source>;
