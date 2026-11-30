@@ -227,6 +227,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "マイクのミュートを解除",
   "mobile.chat.liveVoice.interrupt": "中断",
   "mobile.chat.liveVoice.end": "音声会話を終了",
+  "mobile.chat.liveVoice.ended": "音声会話が終了しました",
+  "mobile.chat.liveVoice.open": "音声会話を開く",
   "mobile.chat.liveVoice.notSent": "メッセージを送信できませんでした。もう一度話してください。",
   "mobile.chat.liveVoice.offline": "サーバーに接続していません。再接続すると会話を続けます。",
   "mobile.chat.liveVoice.speakFailed": "返信を読み上げられませんでした。",
