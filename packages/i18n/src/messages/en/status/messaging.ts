@@ -8,6 +8,11 @@ export const messages = defineMessages("status.messaging", {
   "status.messaging.noAnswer": "OpenBot finished without a written answer.",
   "status.messaging.noAgent": "No agent can answer here yet. Add the Slack Orchestrator in OpenBot.",
   "status.messaging.delegated": "A teammate is working on it. The answer comes here.",
+  "status.messaging.delegatedBehindOtherWork":
+    "A teammate starts on it after it finishes its current work. The answer comes here.",
+  "status.messaging.delegatedTo": "Teammate {agent} is working on it. The answer comes here.",
+  "status.messaging.delegatedToBusy":
+    "Teammate {agent} starts on it after it finishes its current work. The answer comes here.",
   "status.messaging.stopped": "Stopped.",
   "status.messaging.stop": "Stop",
   "status.messaging.approvalTitle": "OpenBot asks for approval to continue.",

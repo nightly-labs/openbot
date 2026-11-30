@@ -1,4 +1,9 @@
-import { d1RequestReplicaTarget, d1RequestShowsClientWrites, d1RequestTarget } from "./d1-request-session";
+import {
+  d1RequestClientReplicaTarget,
+  d1RequestReplicaTarget,
+  d1RequestShowsClientWrites,
+  d1RequestTarget,
+} from "./d1-request-session";
 
 type D1FailureClass = "overloaded" | "constraint" | "network" | "other";
 
@@ -110,6 +115,33 @@ class ObservedStatement implements D1PreparedStatement {
   }
 }
 
+function observedBatch<T>(
+  target: D1Database | D1DatabaseSession,
+  statements: D1PreparedStatement[],
+): Promise<D1Result<T>[]> {
+  const sources = statements.map((statement) =>
+    statement instanceof ObservedStatement ? statement.source : statement,
+  );
+  const readOnly = statements.every((statement) => statement instanceof ObservedStatement && isReadOnly(statement.sql));
+  return observedCall("batch", readOnly, () => target.batch<T>(sources));
+}
+
+class ObservedSession implements D1DatabaseSession {
+  constructor(readonly source: D1DatabaseSession) {}
+
+  prepare(query: string): D1PreparedStatement {
+    return new ObservedStatement(this.source.prepare(query), query);
+  }
+
+  batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
+    return observedBatch(this.source, statements);
+  }
+
+  getBookmark(): D1SessionBookmark | null {
+    return this.source.getBookmark();
+  }
+}
+
 class ObservedDatabase implements D1Database {
   constructor(
     readonly source: D1Database,
@@ -129,14 +161,7 @@ class ObservedDatabase implements D1Database {
   }
 
   batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
-    const sources = statements.map((statement) =>
-      statement instanceof ObservedStatement ? statement.source : statement,
-    );
-    const readOnly = statements.every(
-      (statement) => statement instanceof ObservedStatement && isReadOnly(statement.sql),
-    );
-    const target = this.#target();
-    return observedCall("batch", readOnly, () => target.batch<T>(sources));
+    return observedBatch(this.#target(), statements);
   }
 
   exec(query: string): Promise<D1ExecResult> {
@@ -180,4 +205,17 @@ export function primaryD1(database: D1Database): D1Database {
 
 export function replicaShowsClientWrites(database: D1Database): boolean {
   return d1RequestShowsClientWrites(database instanceof ObservedDatabase ? database.source : database);
+}
+
+export function observedD1Session(
+  database: D1Database,
+  constraintOrBookmark: D1SessionBookmark | D1SessionConstraint,
+): D1DatabaseSession {
+  const source = database instanceof ObservedDatabase ? database.source : database;
+  return new ObservedSession(source.withSession(constraintOrBookmark));
+}
+
+export function clientReplicaD1(database: D1Database): D1DatabaseSession | null {
+  const target = d1RequestClientReplicaTarget(database instanceof ObservedDatabase ? database.source : database);
+  return target ? new ObservedSession(target) : null;
 }

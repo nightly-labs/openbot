@@ -9,6 +9,11 @@ export const messages = {
   "status.messaging.noAnswer": "OpenBot yazılı bir yanıt olmadan tamamlandı.",
   "status.messaging.noAgent": "Henüz burada yanıt verebilecek bir ajan yok. OpenBot'ta Slack Düzenleyicisini ekleyin.",
   "status.messaging.delegated": "Bir ekip arkadaşı üzerinde çalışıyor. Yanıt buraya gelecek.",
+  "status.messaging.delegatedBehindOtherWork":
+    "Bir ekip arkadaşı mevcut işini bitirince buna başlayacak. Yanıt buraya gelecek.",
+  "status.messaging.delegatedTo": "Ekip arkadaşı {agent} üzerinde çalışıyor. Yanıt buraya gelecek.",
+  "status.messaging.delegatedToBusy":
+    "Ekip arkadaşı {agent} mevcut işini bitirince buna başlayacak. Yanıt buraya gelecek.",
   "status.messaging.stopped": "Durduruldu.",
   "status.messaging.stop": "Durdur",
   "status.messaging.approvalTitle": "OpenBot devam etmek için onay istiyor.",

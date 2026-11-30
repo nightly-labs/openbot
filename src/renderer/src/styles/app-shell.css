@@ -1984,12 +1984,12 @@ textarea {
   background: var(--openbot-bg-sidebar);
 }
 
-.sidebar:not(.sidebar-compact) .sidebar-folder[data-depth="1"] > header {
+.sidebar:not(.sidebar-compact) .sidebar-folder[data-sticky-level="1"] > header {
   top: calc(-4px + 32px);
   z-index: 3;
 }
 
-.sidebar:not(.sidebar-compact) .sidebar-folder[data-depth="2"] > header {
+.sidebar:not(.sidebar-compact) .sidebar-folder[data-sticky-level="2"] > header {
   top: calc(-4px + 64px);
   z-index: 4;
 }
@@ -3007,8 +3007,42 @@ textarea {
   row-gap: var(--openbot-space-1);
 }
 
+.account-usage-provider-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--openbot-space-1);
+  grid-column: 2 / -1;
+}
+
 .account-usage-provider > .account-usage-provider-name {
   grid-column: 2 / -1;
+}
+
+.account-usage-pace-toggle.ui-button {
+  width: var(--openbot-space-4);
+  height: var(--openbot-space-4);
+  flex: 0 0 auto;
+  color: var(--openbot-text-muted);
+  opacity: 0;
+  transition: opacity var(--openbot-duration-fast) ease;
+}
+
+.account-usage-pace-toggle.ui-button > svg {
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
+}
+
+.account-usage-provider:hover .account-usage-pace-toggle.ui-button,
+.account-usage-pace-toggle.ui-button:focus-visible {
+  opacity: 1;
+}
+
+.ui-tooltip.account-usage-pace-tip {
+  position: fixed;
+  white-space: nowrap;
+  translate: -50% calc(-100% - var(--openbot-space-2));
 }
 
 .account-usage-provider-logo {

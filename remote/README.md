@@ -202,7 +202,43 @@ events {
 }
 ```
 
-The configuration in `nginx/signal.openbot.run.conf` uses the certificate from the ACME volume. Install
+A machine with 4 vCPUs has only 4 workers, so 8192 connections for each worker hold only about
+32,000 connections, and each WebSocket uses two of them. When the busiest worker
+(`ls /proc/<worker pid>/fd | wc -l`) is near 8192, set `worker_connections 32768` and
+`worker_rlimit_nofile 65535`.
+
+One source address can open only one connection to the same address and port for each local port, so
+the Linux default port range (32768-60999) limits each hop to about 28,000 connections to Signal.
+On a slots home, Nginx connects to Bun directly, and the configuration spreads these connections over
+the source addresses `127.0.0.2` to `127.0.0.5` (`split_clients` and `proxy_bind`). Linux has all of
+`127.0.0.0/8` on `lo`, so these addresses need no setup. Signal reads the client address from
+`X-Forwarded-For` (`REMOTE_TRUST_PROXY=true`), not from the source address. On a single home, the
+Docker proxy opens a second hop from one address to the container, and `proxy_bind` does not change
+that hop. Count both hops with `ss -tanH state established '( dport = :8081 )' | wc -l`.
+
+When a hop is near the limit, make the port range larger in `/etc/sysctl.d/90-openbot-signal.conf`.
+Keep the start above the fixed ports of the machine, and reserve each TCP port that a service on the
+machine listens on in the new range (`ss -ltnH`), also the ports of stopped containers. For example,
+on `signal1`:
+
+```ini
+net.ipv4.ip_local_port_range = 10000 65535
+net.ipv4.ip_local_reserved_ports = 11211,18123,45432
+```
+
+Apply only this file with `sudo sysctl -p /etc/sysctl.d/90-openbot-signal.conf`. Do not use
+`sysctl --system`: it applies all files again and can undo settings made at run time. To roll back,
+set `net.ipv4.ip_local_port_range = 32768 60999` and an empty `ip_local_reserved_ports`, then delete
+the file. The coturn relay range (16384-65535) already shares ports with the default range; coturn
+tries another port when one is in use.
+
+Before you reload Nginx with `proxy_bind`, make sure that Signal accepts a connection from another
+loopback address: `curl -fsS --interface 127.0.0.2 http://127.0.0.1:8081/health/live` (use the
+Signal port of the machine).
+
+The configurations in `nginx/signal.openbot.run.conf` and `nginx/hooks.openbot.run.conf` use the certificate
+from the ACME volume. `hooks.openbot.run` needs its name in `ACME_EXTRA_DOMAINS` (see
+[Hooks name](../docs/remote-session-deployment.md#hooks-name)). Install
 `openbot-remote-nginx-reload.path` and `openbot-remote-nginx-reload.service` into `/etc/systemd/system/` as
 well. The unit reloads Nginx after the certificate is renewed:
 
@@ -246,7 +282,8 @@ These settings are optional:
 | --- | --- | --- |
 | `REMOTE_HANDOFF_TOKEN` | `REMOTE_METRICS_TOKEN` when it has at least 32 bytes | Token of the `/handoff/*` routes on the health port |
 | `REMOTE_HANDOFF_PEER_PORT` | none | Health port of the other slot. Without it, the process runs alone. |
-| `REMOTE_DRAIN_SECONDS` | 90 | Time in which the old process closes its sockets in waves |
+| `REMOTE_DRAIN_SECONDS` | 90 | Time in which the old process closes its host and client sockets in waves |
+| `REMOTE_DRAIN_INGRESS_PER_SECOND` | 10 | Ingress sockets that the old process closes each second, at the same time as the host and client waves |
 | `REMOTE_STATE_DIR` | none | Directory of the sealed state snapshot. Without it, no snapshot is written. |
 | `REMOTE_STATE_SNAPSHOT_SECONDS` | 30 | Time between two snapshot writes |
 | `REMOTE_HOST_HOME_CHECK_SECONDS` | 300 | Time between two checks that close host sockets whose stored Signal home is another home |
@@ -277,7 +314,9 @@ the entry:
 - A ticket or resume token without a `signal` claim gets close 1013 and no error frame. The peer
   connects again through the entry name. When the machine stops being the entry, it closes these
   sockets (host, client and `ingress`) with 1013.
-- The Slack, Telegram, GitHub and generic webhook routes answer 503.
+- The GitHub route answers 503. The Slack, Telegram and generic webhook routes send the request to the
+  home that the account service names in the route-wake answer (`home`), and answer 503 when there is
+  none or it fails ([Ingress on any home](../docs/architecture/signal-restart.md#ingress-on-any-home)).
 - The Discord Gateway is stopped, and `/v1/discord/api` answers 503 (`unavailable`). The Gateway starts
   again when the machine becomes the entry again.
 
@@ -316,6 +355,65 @@ each relay every 5 minutes.
 
 Production uses `turn2.openbot.run` on the second Signal machine as the second relay; see
 [the deployment procedure](../docs/remote-session-deployment.md#second-signal-machine).
+
+## TURN on port 443
+
+Some networks (hotels, offices, schools, some countries) allow only TCP 80 and 443. There the relay
+URLs on 3478 and 5349 fail, and a connection that needs a relay fails with `webrtc/ice/failed`.
+`TURN_TLS_PORT=443` makes Signal give `turns:<relay>:443` in place of `turns:<relay>:5349`. The number
+of URLs, and so of allocations, does not change. The default stays 5349.
+
+Signal gives one port for all its relays, so set 443 only when the machine of each relay in
+`TURN_HOST` and `TURN_EXTRA_HOSTS` has this setup:
+
+1. `apt install libnginx-mod-stream`. Copy `nginx/openbot-remote-stream.conf` to `/etc/nginx/` and add
+   `include /etc/nginx/openbot-remote-stream.conf;` to `/etc/nginx/nginx.conf`, at the top level, after
+   the `modules-enabled` include.
+2. In each HTTPS server of the machine, replace the `listen 443` lines with these three:
+
+   ```nginx
+   listen 127.0.0.1:8444 ssl proxy_protocol;
+   set_real_ip_from 127.0.0.1;
+   real_ip_header proxy_protocol;
+   ```
+
+   nginx then gives the client address in `$remote_addr` and `X-Forwarded-For` as before.
+3. `nginx -t`, then `systemctl reload nginx`. If the reload fails, nginx keeps the old configuration.
+4. Check `/health/ready` and `/health/turn` on the machine, and that the access log shows client
+   addresses, not `127.0.0.1`. Then allocate through 443 without changing a client. On the machine,
+   from a checkout of the release:
+
+   ```sh
+   slot=$(docker ps --format '{{.Names}}' | grep -E '^openbot-remote-remote-api-(blue|green)-1$' | head -1)
+   docker exec -i "$slot" sh -c 'cd /app/remote/api && bun -e "$(cat)" turn-<home>.openbot.run 443' < remote/scripts/turn-tls-probe.ts
+   ```
+
+   It sends the relay name as SNI and makes one allocation. Then it sends data through the relay to a
+   UDP socket on the machine and back, and frees the allocation. It never prints the secret or the
+   credentials. It must show `Relayed data in both directions: success`: an allocation alone does not
+   prove that peers can reach the relay. The optional third argument is the address to connect to, when
+   it is not the relay name. `bun -e` puts the arguments right after `bun`, and the probe reads them
+   from there.
+5. Set `TURN_TLS_PORT=443` in `/opt/openbot/remote/.env.production` and run `remote/scripts/signal-handoff.sh`.
+   The new slot reads the file; the old slot keeps its sockets until the handoff moves them.
+
+The stream reads only the server name (SNI) of each TLS connection and does not decrypt it, so it adds
+almost no CPU. A `turn*.openbot.run` name goes to coturn; every other name goes to the HTTPS servers on
+`127.0.0.1:8444`. Thus no HTTPS server on the machine can keep a `listen 443`. Each proxied connection
+uses two nginx connections, and a TURN one uses three, so check `worker_connections` (see "Production
+requirements"). The stream keeps an idle connection for 1 day, because a Signal WebSocket can stay open
+that long (`proxy_read_timeout 1d` in the HTTPS server). coturn closes a TURN connection when its
+allocation ends.
+
+coturn reads only the binary PROXY protocol, which nginx cannot send. So a second stream server removes
+the PROXY header and connects to coturn on the address that the client connected to
+(`$proxy_protocol_server_addr`), not on `127.0.0.1`. coturn binds the relay to the address of the
+connection it accepts, so a connection to `127.0.0.1:5349` gives a relay on `127.0.0.1` that no peer can
+reach, although the allocation succeeds. coturn sees the machine's own address as the client of each TLS
+connection on 443. Port 5349 stays open.
+
+To roll back, set `TURN_TLS_PORT` back to 5349 and run `remote/scripts/signal-handoff.sh` first; then restore the
+`listen 443` lines and remove the include.
 
 Current hosts advertise `multiplex: true` and support independent device sessions at the same time.
 Reconnecting one session replaces only that session's Signal socket. Disconnecting or revoking one device

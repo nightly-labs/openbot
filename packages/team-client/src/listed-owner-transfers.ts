@@ -1,12 +1,5 @@
 import type { OwnerTransfer } from "@openbot/contracts/owner-transfer";
 
-export const LISTED_OWNER_TRANSFERS_FRESH_MS = 60_000;
-
-interface ListedTransfers {
-  readonly transfers: readonly OwnerTransfer[];
-  readonly at: number;
-}
-
 function transferKey(transfers: readonly OwnerTransfer[]): string {
   return transfers
     .map((transfer) => transfer.transferId)
@@ -16,17 +9,23 @@ function transferKey(transfers: readonly OwnerTransfer[]): string {
 
 export class ListedOwnerTransfers {
   readonly #now: () => number;
-  #listed: ListedTransfers | null = null;
+  #listed: readonly OwnerTransfer[] | null = null;
+  #hostsListed = false;
 
-  constructor(now: () => number = Date.now) {
+  constructor(now: () => number = () => Date.now()) {
     this.#now = now;
   }
 
   record(transfers: readonly OwnerTransfer[] | null): boolean {
     const before = this.#listed;
-    this.#listed = transfers === null ? null : { transfers, at: this.#now() };
+    this.#listed = transfers;
+    this.#hostsListed = true;
     if (transfers === null) return before !== null;
-    return before === null || transferKey(before.transfers) !== transferKey(transfers);
+    return before === null || transferKey(before) !== transferKey(transfers);
+  }
+
+  hostsListed(): boolean {
+    return this.#hostsListed;
   }
 
   listsTransfers(): boolean {
@@ -34,22 +33,23 @@ export class ListedOwnerTransfers {
   }
 
   key(): string | null {
-    return this.#listed === null ? null : transferKey(this.#listed.transfers);
+    return this.#listed === null ? null : transferKey(this.#listed);
   }
 
-  fresh(): OwnerTransfer[] | null {
+  live(): OwnerTransfer[] | null {
     const listed = this.#listed;
-    if (listed === null || this.#now() - listed.at > LISTED_OWNER_TRANSFERS_FRESH_MS) return null;
-    return [...listed.transfers];
+    if (listed === null) return null;
+    const now = this.#now();
+    return listed.filter((transfer) => transfer.expiresAt > now);
   }
 
   settle(transferId: string): void {
-    const listed = this.#listed;
-    if (listed === null) return;
-    this.#listed = { ...listed, transfers: listed.transfers.filter((transfer) => transfer.transferId !== transferId) };
+    if (this.#listed === null) return;
+    this.#listed = this.#listed.filter((transfer) => transfer.transferId !== transferId);
   }
 
   clear(): void {
     this.#listed = null;
+    this.#hostsListed = false;
   }
 }

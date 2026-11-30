@@ -137,8 +137,8 @@ import { Route as V1AgentTemplatesIndexRouteImport } from './routes/v1/agent-tem
 import { Route as V1AgentTemplatesTemplateIdRouteImport } from './routes/v1/agent-templates/$templateId'
 import { Route as V1AgentTemplatesMineRouteImport } from './routes/v1/agent-templates/mine'
 import { Route as V1AppMinimumVersionRouteImport } from './routes/v1/app/minimum-version'
-import { Route as V1AuthLogoutRouteImport } from './routes/v1/auth/logout'
 import { Route as V1AuthAccessTokenRouteImport } from './routes/v1/auth/access-token'
+import { Route as V1AuthLogoutRouteImport } from './routes/v1/auth/logout'
 import { Route as V1AvatarsUserIdRouteImport } from './routes/v1/avatars/$userId'
 import { Route as V1BrowserExtensionXRulesRouteImport } from './routes/v1/browser-extension/x-rules'
 import { Route as V1FeedbackSimilarRouteImport } from './routes/v1/feedback/similar'
@@ -236,8 +236,8 @@ import { Route as V2RemoteInvitesPreviewRouteImport } from './routes/v2/remote/i
 import { Route as V2RemoteOwnerTransfersIndexRouteImport } from './routes/v2/remote/owner-transfers/index'
 import { Route as V2RemoteResumeValidateRouteImport } from './routes/v2/remote/resume/validate'
 import { Route as V2RemoteResumeValidateBatchRouteImport } from './routes/v2/remote/resume/validate-batch'
-import { Route as V2RemoteSignalHostsHomedElsewhereRouteImport } from './routes/v2/remote/signal-hosts/homed-elsewhere'
 import { Route as V2RemoteSessionsIndexRouteImport } from './routes/v2/remote/sessions/index'
+import { Route as V2RemoteSignalHostsHomedElsewhereRouteImport } from './routes/v2/remote/signal-hosts/homed-elsewhere'
 import { Route as V2RemoteSlackRouteValidateRouteImport } from './routes/v2/remote/slack-route/validate'
 import { Route as V2RemoteTelegramRouteLinkRouteImport } from './routes/v2/remote/telegram-route/link'
 import { Route as V2RemoteTelegramRouteValidateRouteImport } from './routes/v2/remote/telegram-route/validate'
@@ -288,6 +288,7 @@ import { Route as V2RemoteHostsHostIdTelegramDisconnectRouteImport } from './rou
 import { Route as V2RemoteHostsHostIdTelegramLinkRouteImport } from './routes/v2/remote/hosts/$hostId/telegram-link'
 import { Route as V2RemoteHostsHostIdTelegramRouteRouteImport } from './routes/v2/remote/hosts/$hostId/telegram-route'
 import { Route as V2RemoteHostsHostIdTicketRouteImport } from './routes/v2/remote/hosts/$hostId/ticket'
+import { Route as V2RemoteHostsHostIdWearPushRouteImport } from './routes/v2/remote/hosts/$hostId/wear-push'
 import { Route as V2RemoteHostsHostIdWebhookRouteRouteImport } from './routes/v2/remote/hosts/$hostId/webhook-route'
 import { Route as V2RemoteHostsHostIdWebhookRoutesRouteImport } from './routes/v2/remote/hosts/$hostId/webhook-routes'
 import { Route as V2RemoteHostsHostIdWidgetPushRouteImport } from './routes/v2/remote/hosts/$hostId/widget-push'
@@ -1766,6 +1767,12 @@ const V2RemoteHostsHostIdTicketRoute =
     path: '/v2/remote/hosts/$hostId/ticket',
     getParentRoute: () => rootRouteImport,
   } as any)
+const V2RemoteHostsHostIdWearPushRoute =
+  V2RemoteHostsHostIdWearPushRouteImport.update({
+    id: '/v2/remote/hosts/$hostId/wear-push',
+    path: '/v2/remote/hosts/$hostId/wear-push',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const V2RemoteHostsHostIdWebhookRouteRoute =
   V2RemoteHostsHostIdWebhookRouteRouteImport.update({
     id: '/v2/remote/hosts/$hostId/webhook-route',
@@ -2160,6 +2167,7 @@ export interface FileRoutesByFullPath {
   '/v2/remote/hosts/$hostId/telegram-link': typeof V2RemoteHostsHostIdTelegramLinkRoute
   '/v2/remote/hosts/$hostId/telegram-route': typeof V2RemoteHostsHostIdTelegramRouteRoute
   '/v2/remote/hosts/$hostId/ticket': typeof V2RemoteHostsHostIdTicketRoute
+  '/v2/remote/hosts/$hostId/wear-push': typeof V2RemoteHostsHostIdWearPushRoute
   '/v2/remote/hosts/$hostId/webhook-route': typeof V2RemoteHostsHostIdWebhookRouteRoute
   '/v2/remote/hosts/$hostId/webhook-routes': typeof V2RemoteHostsHostIdWebhookRoutesRoute
   '/v2/remote/hosts/$hostId/widget-push': typeof V2RemoteHostsHostIdWidgetPushRoute
@@ -2457,6 +2465,7 @@ export interface FileRoutesByTo {
   '/v2/remote/hosts/$hostId/telegram-link': typeof V2RemoteHostsHostIdTelegramLinkRoute
   '/v2/remote/hosts/$hostId/telegram-route': typeof V2RemoteHostsHostIdTelegramRouteRoute
   '/v2/remote/hosts/$hostId/ticket': typeof V2RemoteHostsHostIdTicketRoute
+  '/v2/remote/hosts/$hostId/wear-push': typeof V2RemoteHostsHostIdWearPushRoute
   '/v2/remote/hosts/$hostId/webhook-route': typeof V2RemoteHostsHostIdWebhookRouteRoute
   '/v2/remote/hosts/$hostId/webhook-routes': typeof V2RemoteHostsHostIdWebhookRoutesRoute
   '/v2/remote/hosts/$hostId/widget-push': typeof V2RemoteHostsHostIdWidgetPushRoute
@@ -2759,6 +2768,7 @@ export interface FileRoutesById {
   '/v2/remote/hosts/$hostId/telegram-link': typeof V2RemoteHostsHostIdTelegramLinkRoute
   '/v2/remote/hosts/$hostId/telegram-route': typeof V2RemoteHostsHostIdTelegramRouteRoute
   '/v2/remote/hosts/$hostId/ticket': typeof V2RemoteHostsHostIdTicketRoute
+  '/v2/remote/hosts/$hostId/wear-push': typeof V2RemoteHostsHostIdWearPushRoute
   '/v2/remote/hosts/$hostId/webhook-route': typeof V2RemoteHostsHostIdWebhookRouteRoute
   '/v2/remote/hosts/$hostId/webhook-routes': typeof V2RemoteHostsHostIdWebhookRoutesRoute
   '/v2/remote/hosts/$hostId/widget-push': typeof V2RemoteHostsHostIdWidgetPushRoute
@@ -3058,6 +3068,7 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts/$hostId/telegram-link'
     | '/v2/remote/hosts/$hostId/telegram-route'
     | '/v2/remote/hosts/$hostId/ticket'
+    | '/v2/remote/hosts/$hostId/wear-push'
     | '/v2/remote/hosts/$hostId/webhook-route'
     | '/v2/remote/hosts/$hostId/webhook-routes'
     | '/v2/remote/hosts/$hostId/widget-push'
@@ -3355,6 +3366,7 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts/$hostId/telegram-link'
     | '/v2/remote/hosts/$hostId/telegram-route'
     | '/v2/remote/hosts/$hostId/ticket'
+    | '/v2/remote/hosts/$hostId/wear-push'
     | '/v2/remote/hosts/$hostId/webhook-route'
     | '/v2/remote/hosts/$hostId/webhook-routes'
     | '/v2/remote/hosts/$hostId/widget-push'
@@ -3656,6 +3668,7 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts/$hostId/telegram-link'
     | '/v2/remote/hosts/$hostId/telegram-route'
     | '/v2/remote/hosts/$hostId/ticket'
+    | '/v2/remote/hosts/$hostId/wear-push'
     | '/v2/remote/hosts/$hostId/webhook-route'
     | '/v2/remote/hosts/$hostId/webhook-routes'
     | '/v2/remote/hosts/$hostId/widget-push'
@@ -3863,6 +3876,7 @@ export interface RootRouteChildren {
   V2RemoteHostsHostIdTelegramLinkRoute: typeof V2RemoteHostsHostIdTelegramLinkRoute
   V2RemoteHostsHostIdTelegramRouteRoute: typeof V2RemoteHostsHostIdTelegramRouteRoute
   V2RemoteHostsHostIdTicketRoute: typeof V2RemoteHostsHostIdTicketRoute
+  V2RemoteHostsHostIdWearPushRoute: typeof V2RemoteHostsHostIdWearPushRoute
   V2RemoteHostsHostIdWebhookRouteRoute: typeof V2RemoteHostsHostIdWebhookRouteRoute
   V2RemoteHostsHostIdWebhookRoutesRoute: typeof V2RemoteHostsHostIdWebhookRoutesRoute
   V2RemoteHostsHostIdWidgetPushRoute: typeof V2RemoteHostsHostIdWidgetPushRoute
@@ -5477,18 +5491,18 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V2RemoteResumeValidateBatchRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/v2/remote/signal-hosts/homed-elsewhere': {
-      id: '/v2/remote/signal-hosts/homed-elsewhere'
-      path: '/v2/remote/signal-hosts/homed-elsewhere'
-      fullPath: '/v2/remote/signal-hosts/homed-elsewhere'
-      preLoaderRoute: typeof V2RemoteSignalHostsHomedElsewhereRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/v2/remote/sessions/': {
       id: '/v2/remote/sessions/'
       path: '/v2/remote/sessions'
       fullPath: '/v2/remote/sessions/'
       preLoaderRoute: typeof V2RemoteSessionsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v2/remote/signal-hosts/homed-elsewhere': {
+      id: '/v2/remote/signal-hosts/homed-elsewhere'
+      path: '/v2/remote/signal-hosts/homed-elsewhere'
+      fullPath: '/v2/remote/signal-hosts/homed-elsewhere'
+      preLoaderRoute: typeof V2RemoteSignalHostsHomedElsewhereRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v2/remote/slack-route/validate': {
@@ -5839,6 +5853,13 @@ declare module '@tanstack/solid-router' {
       path: '/v2/remote/hosts/$hostId/ticket'
       fullPath: '/v2/remote/hosts/$hostId/ticket'
       preLoaderRoute: typeof V2RemoteHostsHostIdTicketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v2/remote/hosts/$hostId/wear-push': {
+      id: '/v2/remote/hosts/$hostId/wear-push'
+      path: '/v2/remote/hosts/$hostId/wear-push'
+      fullPath: '/v2/remote/hosts/$hostId/wear-push'
+      preLoaderRoute: typeof V2RemoteHostsHostIdWearPushRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v2/remote/hosts/$hostId/webhook-route': {
@@ -6451,7 +6472,8 @@ const rootRouteChildren: RootRouteChildren = {
   V2RemoteInvitesPreviewRoute: V2RemoteInvitesPreviewRoute,
   V2RemoteResumeValidateRoute: V2RemoteResumeValidateRoute,
   V2RemoteResumeValidateBatchRoute: V2RemoteResumeValidateBatchRoute,
-  V2RemoteSignalHostsHomedElsewhereRoute: V2RemoteSignalHostsHomedElsewhereRoute,
+  V2RemoteSignalHostsHomedElsewhereRoute:
+    V2RemoteSignalHostsHomedElsewhereRoute,
   V2RemoteSlackRouteValidateRoute: V2RemoteSlackRouteValidateRoute,
   V2RemoteTelegramRouteLinkRoute: V2RemoteTelegramRouteLinkRoute,
   V2RemoteTelegramRouteValidateRoute: V2RemoteTelegramRouteValidateRoute,
@@ -6508,6 +6530,7 @@ const rootRouteChildren: RootRouteChildren = {
   V2RemoteHostsHostIdTelegramLinkRoute: V2RemoteHostsHostIdTelegramLinkRoute,
   V2RemoteHostsHostIdTelegramRouteRoute: V2RemoteHostsHostIdTelegramRouteRoute,
   V2RemoteHostsHostIdTicketRoute: V2RemoteHostsHostIdTicketRoute,
+  V2RemoteHostsHostIdWearPushRoute: V2RemoteHostsHostIdWearPushRoute,
   V2RemoteHostsHostIdWebhookRouteRoute: V2RemoteHostsHostIdWebhookRouteRoute,
   V2RemoteHostsHostIdWebhookRoutesRoute: V2RemoteHostsHostIdWebhookRoutesRoute,
   V2RemoteHostsHostIdWidgetPushRoute: V2RemoteHostsHostIdWidgetPushRoute,

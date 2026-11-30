@@ -5,6 +5,7 @@ import type {
   AgentContextCompactionReason,
   AgentContextState,
 } from "@openbot/contracts/ipc";
+import { AGENT_LIST_LIMIT_WITHOUT_LARGE_LISTS } from "@openbot/contracts/team-protocol/large-agent-lists-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Schema } from "effect";
@@ -201,7 +202,7 @@ export class ContextCompaction {
         const usage = display.usage && handoff ? { ...display.usage, autoCompactAt: null } : display.usage;
         return [{ agentId, threadId, usage, compaction: display.compaction }];
       })
-      .slice(0, INPUT_LIMITS.agents * INPUT_LIMITS.agentTasks);
+      .slice(0, Math.max(agents.size, AGENT_LIST_LIMIT_WITHOUT_LARGE_LISTS) * INPUT_LIMITS.agentTasks);
   }
 
   observeUsage(

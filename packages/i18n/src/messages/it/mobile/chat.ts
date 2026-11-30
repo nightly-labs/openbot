@@ -228,6 +228,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "Attiva il microfono",
   "mobile.chat.liveVoice.interrupt": "Interrompi",
   "mobile.chat.liveVoice.end": "Termina la conversazione vocale",
+  "mobile.chat.liveVoice.ended": "Conversazione vocale terminata",
+  "mobile.chat.liveVoice.open": "Apri la conversazione vocale",
   "mobile.chat.liveVoice.notSent": "Il messaggio non è stato inviato. Parla di nuovo.",
   "mobile.chat.liveVoice.offline": "Il server non è connesso. La conversazione riprende quando si riconnette.",
   "mobile.chat.liveVoice.speakFailed": "Non è stato possibile leggere la risposta ad alta voce.",
@@ -248,6 +250,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice si è fermato",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "Consenti a OpenBot di usare il microfono in Impostazioni. Poi riattiva il microfono per riprovare.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "La voce dal vivo GPT non è su questo server",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT non è scaricato sul computer che esegue questo server, quindi la voce dal vivo GPT non può avviarsi. Questa chat usa la voce di questo telefono.",
   "mobile.chat.composer.addAttachment": "Aggiungi allegato",
   "mobile.chat.composer.ask": "Chiedi a {name}",
   "mobile.chat.composer.stopFailed": "Impossibile fermare l'agente. Potrebbe aver già finito.",
@@ -408,7 +413,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "Questo sito non accetta un accesso dal server. Apri questa chat nell’app desktop di OpenBot sul tuo computer e accedi da lì.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot non è riuscito a finire di inserire la password o il codice. Inserisci nella pagina ciò che manca. Poi ricarica la pagina prima di scegliere «Ho finito».",
+    "OpenBot non è riuscito a finire di inserire la password o il codice. I campi possono essere di nuovo vuoti. Inserisci di nuovo tutti i valori, completa qualsiasi verifica richiesta dalla pagina e accedi. Poi ricarica la pagina prima di scegliere «Ho finito».",
   "mobile.chat.browserSecret.takeoverFailed": "Impossibile completare la richiesta.",
   "mobile.chat.browserSecret.done": "Ho finito",
   "mobile.chat.browserSecret.submitOnce":
@@ -533,6 +538,8 @@ export const messages = {
   "mobile.chat.history.syncing": "Ricerca di nuovi messaggi",
   "mobile.chat.history.loadFailed": "Impossibile caricare la cronologia della chat",
   "mobile.chat.scrollToLatest": "Vai all'ultimo messaggio",
+  "mobile.chat.keepWorking": "Continua a lavorare",
+  "mobile.chat.keepWorkingMessage": "Continua a lavorare sulla mia richiesta da dove ti sei fermato.",
   "mobile.chat.agentUnavailable.title": "Agente non disponibile",
   "mobile.chat.agentUnavailable.body": "Questo agente non è più disponibile sul server selezionato.",
   "mobile.chat.agentUnavailable.goBack": "Indietro",

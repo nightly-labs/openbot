@@ -227,6 +227,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "マイクのミュートを解除",
   "mobile.chat.liveVoice.interrupt": "中断",
   "mobile.chat.liveVoice.end": "音声会話を終了",
+  "mobile.chat.liveVoice.ended": "音声会話が終了しました",
+  "mobile.chat.liveVoice.open": "音声会話を開く",
   "mobile.chat.liveVoice.notSent": "メッセージを送信できませんでした。もう一度話してください。",
   "mobile.chat.liveVoice.offline": "サーバーに接続していません。再接続すると会話を続けます。",
   "mobile.chat.liveVoice.speakFailed": "返信を読み上げられませんでした。",
@@ -247,6 +249,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice が停止しました",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "設定で OpenBot にマイクの使用を許可してから、ミュートを解除して再試行してください。",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "このサーバーでは GPT ライブ音声を使えません",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "このサーバーを実行するコンピューターに ChatGPT がダウンロードされていないため、GPT ライブ音声を開始できません。このチャットではこの電話の音声を使います。",
   "mobile.chat.composer.addAttachment": "添付ファイルを追加",
   "mobile.chat.composer.ask": "{name} に質問",
   "mobile.chat.composer.stopFailed": "エージェントを停止できませんでした。すでに終了している可能性があります。",
@@ -408,7 +413,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "このサイトはサーバーからのサインインを受け付けません。お使いのコンピューターの OpenBot デスクトップアプリでこのチャットを開き、そこでサインインしてください。",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot はパスワードまたはコードの入力を完了できませんでした。ページで足りない部分を入力してください。その後、ページを再読み込みしてから「完了しました」を選択してください。",
+    "OpenBot はパスワードまたはコードの入力を完了できませんでした。入力欄が空に戻っている場合があります。すべての値をもう一度入力し、ページの確認があれば完了して、サインインしてください。その後、ページを再読み込みしてから「完了しました」を選択してください。",
   "mobile.chat.browserSecret.takeoverFailed": "リクエストを完了できませんでした。",
   "mobile.chat.browserSecret.done": "完了しました",
   "mobile.chat.browserSecret.submitOnce": "{origin} に一度だけ送信します。この値はチャットに追加されません。",
@@ -526,6 +531,8 @@ export const messages = {
   "mobile.chat.history.syncing": "新しいメッセージを確認中",
   "mobile.chat.history.loadFailed": "チャット履歴を読み込めませんでした",
   "mobile.chat.scrollToLatest": "最新のメッセージへ移動",
+  "mobile.chat.keepWorking": "作業を続ける",
+  "mobile.chat.keepWorkingMessage": "止まったところから依頼の作業を続けてください。",
   "mobile.chat.agentUnavailable.title": "エージェントを利用できません",
   "mobile.chat.agentUnavailable.body": "このエージェントは、選択したサーバーでは利用できなくなりました。",
   "mobile.chat.agentUnavailable.goBack": "戻る",

@@ -12,6 +12,7 @@ export const messages = {
   "mobile.liveActivity.unread": { other: "읽지 않음 {count}개" },
   "mobile.liveActivity.moreRequests": { other: "요청 {count}개 더 있음" },
   "mobile.liveActivity.moreChats": { other: "{count}개 더 있음" },
+  "mobile.liveActivity.planStep": "{total}단계 중 {current}단계",
   "mobile.liveActivity.question.fallback": "{name}에게 답변이 필요해요.",
   "mobile.liveActivity.approval.fallback": "실행하기 전에 요청된 작업을 확인해 주세요.",
   "mobile.liveActivity.takeover.fallback": "에이전트가 계속할 수 있도록 브라우저 단계를 마무리해 주세요.",
