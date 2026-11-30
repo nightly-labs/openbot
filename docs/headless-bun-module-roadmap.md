@@ -435,6 +435,37 @@ from the headless test yet).
 - 12/12 quality gates PASS (new gate 12: real create/insert/select round-trip through
   the Bun host child).
 
+### Milestone 6 (2026-11-30): the WebRTC publish path, without Chromium
+
+- **The host half of the bridge is now Bun-native.** The packaged app keeps the
+  `RTCPeerConnection` in a hidden `BrowserWindow` renderer and talks to it over a
+  `MessagePort` (`src/main/team-webrtc-bridge.ts`). `src/headless-webrtc-bridge.ts`
+  replaces exactly that half with **werift 0.29** (pure TypeScript, no native addon):
+  Signal socket with `hello { peer: "host", multiplex: true }`, `ready`/`host-waiting`/
+  `peer-ready`, offer→answer, ICE candidates buffered until the remote description
+  exists, the four data channels and the v2 payload framing (text under 64 KiB, binary
+  frames above it).
+- **Nothing above the bridge was rewritten.** `TeamWebRtcHostGateway` (ticket renewal,
+  signal recovery after 20 s, 10-minute signal-lost report) and
+  `TeamWebRtcHostPeer` (client ticket verification against the account JWKS, Ed25519
+  proof-of-possession, four-channel handshake, RPC proxying to the loopback team API)
+  are reused verbatim — they import no Electron. `src/headless-remote-host.ts` adds the
+  native publish sequence: register → ticket → `gateway.start()`.
+- **Measured, hermetic** (no account, no phone):
+  `webrtc-bridge-check.ts` → 4 channels open, answer exchanged, fingerprints bound,
+  rpc text frame both directions, 200 000 bytes as 4 binary frames reassembled,
+  **total 796 ms**. `headless-remote-host-check.ts` → register once, ticket once,
+  hello as host, `ready` → online in **20 ms**, automatic reconnect **1022 ms** after a
+  forced socket drop.
+- **Wiring**: `main.ts` publishes as soon as the restored account session is signed in
+  (`OPENBOT_HEADLESS_PUBLISH=0` disables it), `ServerMode.publish` (`openbot start`)
+  reaches the same code, and `/v1/status` keeps `server=online` from the team API with
+  the WebRTC state in `server_message`, so the `openbot-up` watcher contract is intact.
+- **Known limit**: the account keeps one machine token per host, so the final phone test
+  must run with the Electron host stopped (both processes would register the same
+  `serverId`). Use a copied userData; the Electron host re-registers on restart.
+- 12/12 quality gates still PASS with the new modules.
+
 ## Non-goals for the first milestone
 
 - No Computer Use / GUI automation, desktop notifications, tray/dock, deep links or
