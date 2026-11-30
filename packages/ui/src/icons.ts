@@ -37,6 +37,7 @@ export { default as ChevronRight } from "lucide-solid/icons/chevron-right";
 export { default as ChevronUp } from "lucide-solid/icons/chevron-up";
 export { default as ChevronsDownUp } from "lucide-solid/icons/chevrons-down-up";
 export { default as ChevronsUpDown } from "lucide-solid/icons/chevrons-up-down";
+export { default as Circle } from "lucide-solid/icons/circle";
 export { default as CircleAlert } from "lucide-solid/icons/circle-alert";
 export { default as CircleArrowDown } from "lucide-solid/icons/circle-arrow-down";
 export { default as CircleCheck } from "lucide-solid/icons/circle-check";

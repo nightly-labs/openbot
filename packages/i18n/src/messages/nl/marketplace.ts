@@ -142,6 +142,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "Reageer op een post op X en noem @openbot_. Het antwoord wacht in de X-chat.",
   "marketplace.app.onePasswordCategory": "Beheer van logins en inloggegevens",
   "marketplace.app.yourApps": "Jouw apps",
+  "marketplace.app.off": "Uit",
   "marketplace.app.addCustom": "Eigen toevoegen",
   "marketplace.app.server": "Server",
   "marketplace.app.command": "Opdracht",
