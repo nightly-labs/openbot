@@ -23,13 +23,26 @@ export interface AgentTerminalPaneProps {
   resizer?: JSX.Element | undefined;
 }
 
-function resolvedColor(context: CanvasRenderingContext2D, color: string, opacity = 1): string | undefined {
-  if (!color) return undefined;
+const SEE_THROUGH = "rgba(0, 0, 0, 0)";
+
+interface Rgba {
+  red: number;
+  green: number;
+  blue: number;
+  alpha: number;
+}
+
+function rgbaText({ red, green, blue, alpha }: Rgba): string {
+  return `rgba(${red}, ${green}, ${blue}, ${alpha.toFixed(3)})`;
+}
+
+function paintedColor(context: CanvasRenderingContext2D, color: string): Rgba {
   context.clearRect(0, 0, 1, 1);
+  context.fillStyle = SEE_THROUGH;
   context.fillStyle = color;
   context.fillRect(0, 0, 1, 1);
   const [red = 0, green = 0, blue = 0, alpha = 0] = context.getImageData(0, 0, 1, 1).data;
-  return `rgba(${red}, ${green}, ${blue}, ${((alpha / 255) * opacity).toFixed(3)})`;
+  return { red, green, blue, alpha: alpha / 255 };
 }
 
 function surfaceColor(element: HTMLElement): string {
@@ -40,31 +53,53 @@ function surfaceColor(element: HTMLElement): string {
   return getComputedStyle(document.body).backgroundColor;
 }
 
-function paletteTheme(element: HTMLElement): ITheme {
+function pixelContext(): CanvasRenderingContext2D | null {
   const canvas = document.createElement("canvas");
   canvas.width = 1;
   canvas.height = 1;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  const style = getComputedStyle(element);
-  const token = (name: string) => style.getPropertyValue(name).trim();
-  if (!context) return {};
-  const color = (name: string, opacity?: number) => resolvedColor(context, token(name), opacity);
-  const surface = resolvedColor(context, surfaceColor(element));
+  return canvas.getContext("2d", { willReadFrequently: true });
+}
+
+function backgroundReport(element: HTMLElement): string {
+  const context = pixelContext();
+  const { red, green, blue } = context ? paintedColor(context, surfaceColor(element)) : { red: 0, green: 0, blue: 0 };
+  const channel = (value: number) => (value * 257).toString(16).padStart(4, "0");
+  return `\u001b]11;rgb:${channel(red)}/${channel(green)}/${channel(blue)}\u001b\\`;
+}
+
+function paletteTheme(element: HTMLElement): ITheme {
+  const context = pixelContext();
+  if (!context) return { background: SEE_THROUGH };
+  const probe = document.createElement("span");
+  probe.hidden = true;
+  element.append(probe);
+  const token = (name: string) => {
+    probe.style.color = `var(${name})`;
+    return paintedColor(context, getComputedStyle(probe).color);
+  };
+  const color = (name: string, opacity = 1) => {
+    const value = token(name);
+    return rgbaText({ ...value, alpha: value.alpha * opacity });
+  };
+  const surface = rgbaText({ ...paintedColor(context, surfaceColor(element)), alpha: 1 });
   const foreground = color("--openbot-text-primary");
   const muted = color("--openbot-text-muted");
   const danger = color("--openbot-danger-text");
   const success = color("--openbot-success-text");
   const accent = color("--openbot-accent-text");
   const warning = color("--openbot-warning-text");
+  const selection = color("--openbot-bg-control-active");
+  const sliders = [0.25, 0.4, 0.5].map((opacity) => color("--openbot-text-muted", opacity));
+  probe.remove();
   return {
-    background: surface,
+    background: SEE_THROUGH,
     foreground,
     cursor: foreground,
     cursorAccent: surface,
-    selectionBackground: color("--openbot-bg-control-active"),
-    scrollbarSliderBackground: color("--openbot-text-muted", 0.25),
-    scrollbarSliderHoverBackground: color("--openbot-text-muted", 0.4),
-    scrollbarSliderActiveBackground: color("--openbot-text-muted", 0.5),
+    selectionBackground: selection,
+    scrollbarSliderBackground: sliders[0],
+    scrollbarSliderHoverBackground: sliders[1],
+    scrollbarSliderActiveBackground: sliders[2],
     black: muted,
     brightBlack: muted,
     red: danger,
@@ -129,13 +164,15 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
   onSettled(() => {
     if (!pane || !host) return;
     const element = host;
-    const font = getComputedStyle(pane).getPropertyValue("--openbot-font-mono").trim();
+    const panel = pane;
+    const monoFont = () => getComputedStyle(panel).getPropertyValue("--openbot-font-mono").trim() || "monospace";
     const screen = new Terminal({
       allowProposedApi: false,
+      allowTransparency: true,
       convertEol: false,
       cursorBlink: true,
       cursorInactiveStyle: "outline",
-      fontFamily: font || "monospace",
+      fontFamily: monoFont(),
       fontSize: 12,
       lineHeight: 1.2,
       scrollback: 5_000,
@@ -144,6 +181,7 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
     const addon = new FitAddon();
     screen.loadAddon(addon);
     screen.open(element);
+    screen.element?.querySelector<HTMLElement>(".xterm-viewport")?.style.setProperty("background-color", SEE_THROUGH);
     terminal = screen;
     fit = addon;
     fitScreen();
@@ -155,6 +193,13 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
         const part = data.slice(start, start + TERMINAL_INPUT_LIMIT);
         void port.write({ agentId: props.agentId, data: part }).catch(() => undefined);
       }
+    });
+    const backgroundQuery = screen.parser.registerOscHandler(11, (data) => {
+      if (data !== "?") return false;
+      if (exitCode() === null) {
+        void port.write({ agentId: props.agentId, data: backgroundReport(element) }).catch(() => undefined);
+      }
+      return true;
     });
     const resize = screen.onResize(({ cols, rows }) => {
       if (exitCode() === null) void port.resize({ agentId: props.agentId, cols, rows }).catch(() => undefined);
@@ -173,6 +218,10 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
 
     const retheme = () => {
       screen.options.theme = paletteTheme(element);
+      const font = monoFont();
+      if (screen.options.fontFamily === font) return;
+      screen.options.fontFamily = font;
+      fitScreen();
     };
     const scheme = new MutationObserver(retheme);
     scheme.observe(document.documentElement, { attributes: true });
@@ -188,6 +237,7 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
       stopOutput();
       stopExit();
       input.dispose();
+      backgroundQuery.dispose();
       resize.dispose();
       screen.dispose();
       terminal = undefined;
