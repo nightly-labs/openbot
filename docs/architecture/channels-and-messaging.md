@@ -131,8 +131,27 @@ see [Widget push](watch-relay.md#widget-push).
 The Notification Service Extension of the app (`apps/mobile/plugins/with-notification-service.js`,
 `NotificationService.swift`) opens the seal with the keys that the app writes into the App Group
 file `push-notifications.json`, and shows the agent name and the text. It refuses content that names
-another server than the one whose keys open it. A notification that it cannot open keeps the app
-name only. A tap opens the conversation of the thread that the notification names: the channel of a
+another server than the one whose keys open it. A notification that it cannot open shows the app
+name and the fixed sentence `mobile.app.notification.unreadable` in the language of the app, not an
+empty body. The app writes this sentence into `push-notifications.json` with the keys. The extension
+keeps a copy without file protection in `push-notification-unreadable.txt`, because iOS does not let
+it read the keys file before the first unlock after a restart. Sign-out deletes both files. iOS groups
+the notifications that the extension cannot open into one stack (thread `openbot.unopened`).
+
+The app writes the keys file in one step (`modules/push-keys`: `Data.write` with `.atomic` on iOS, a
+temporary file and a rename on Android), so the extension never reads a part of it. A sign-in waits
+until the sign-out has deleted the old phone secret (`live-activity-keys.ts`), so a new session cannot
+register the old secret with a host.
+
+When the extension or the Android service cannot open a notification, it adds the time, a reason code
+and the number of server keys to `push-notification-failures.json` (the App Group on iOS, without file
+protection; the files folder on Android) and writes it to the system log. Each time the app comes to
+the foreground, it moves these entries into the support log and deletes the file, so a user can send
+them with the mobile log. The reason codes are `no-payload`, `keys-missing`, `keys-locked` (before the
+first unlock), `keys-broken`, `payload-broken`, `no-key` (the host has an old key), `content-broken`
+and `timeout` (iOS only). The file holds no keys, names or text.
+
+A tap opens the conversation of the thread that the notification names: the channel of a
 channel thread, a side thread of the agent, or else the chat of the agent.
 
 ### Side thread notifications
@@ -182,7 +201,10 @@ reaches the app, and the Worker answers `410`, which removes the registration.
 `OpenBotMessagingService.kt` (`apps/mobile/modules/android-notifications`) gets the message, also
 while the app does not run. It opens the seal with the keys that the app writes into
 `push-notifications.json` in its files folder, and gives the notification to `expo-notifications`,
-so a tap reaches the app as on iOS. Android plays the sound of the notification channel, so the app
+so a tap reaches the app as on iOS. When no key opens the seal, it shows the app name and the
+sentence `mobile.app.notification.unreadable` from the same file. When the file is missing, the
+phone is signed out, and the service shows nothing. An unopened notification has the fixed
+identifier `openbot.unopened`, so a new one replaces the last one. Android plays the sound of the notification channel, so the app
 makes one channel for each sound (`android-notification-channels.ts`), and the service picks the
 channel of the sound in the message.
 
