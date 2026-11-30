@@ -136,6 +136,11 @@ interface StoredDelivery {
   planContinuation?: PlanContinuationMarker;
 }
 
+export interface MessagingReturnRequest {
+  agentId: string;
+  behindOtherWork: boolean;
+}
+
 export interface TaskWork {
   queuedMessages: Array<{ deliveryId: string; text: string; createdAt: string }>;
   queue: QueueDelivery[];
@@ -605,10 +610,17 @@ export class MailboxStore {
     );
   }
 
-  pendingMessagingReturns(linkId: string): number {
-    return this.#openDeliveries().filter(
-      (delivery) => this.#messageById(delivery.messageId)?.messagingReturn?.linkId === linkId,
-    ).length;
+  pendingMessagingReturns(linkId: string): MessagingReturnRequest[] {
+    const messages = this.#messagesById();
+    return this.#openDeliveries().flatMap((delivery) => {
+      if (messages.get(delivery.messageId)?.messagingReturn?.linkId !== linkId) return [];
+      const agentId = delivery.recipientAgentId;
+      const lane = this.#laneOf(delivery, messages);
+      const behindOtherWork =
+        delivery.status === "queued" &&
+        (this.laneActive(agentId, lane) || this.laneQueuedIds(agentId, lane)[0] !== delivery.id);
+      return [{ agentId, behindOtherWork }];
+    });
   }
 
   unresolvedMessagingDeliveries(linkId: string): DeliveryContext[] {

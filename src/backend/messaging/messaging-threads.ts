@@ -21,7 +21,7 @@ import { Deferred, Effect, Result, Schema, type Scope } from "effect";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
 import type { AttachmentOperationError } from "../attachment-effects";
 import { causeHelpers } from "../effect-boundary";
-import type { DeliveryContext, MailboxStore, MessagingOrigin } from "../mailbox-store";
+import type { DeliveryContext, MailboxStore, MessagingOrigin, MessagingReturnRequest } from "../mailbox-store";
 import type { OpenBotDatabase } from "../openbot-database";
 import { MessagingHistoryStore } from "./messaging-history-store";
 import { MessagingMemoryStore } from "./messaging-memory-store";
@@ -988,8 +988,8 @@ export class MessagingThreads {
     return stopped;
   });
 
-  awaitsTeammate(linkId: string): boolean {
-    return this.#mailbox.pendingMessagingReturns(linkId) > 0;
+  teammateRequests(linkId: string): MessagingReturnRequest[] {
+    return this.#mailbox.pendingMessagingReturns(linkId);
   }
 
   readonly deleteForAgent = Effect.fn("MessagingThreads.deleteForAgent")(function* (
