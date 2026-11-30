@@ -4709,12 +4709,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #retryHeldMoves(): void {
     for (const agent of this.#store.list())
-      if (
-        !this.#usageLimits.mayDrain(agent.id) &&
-        this.#hasWaitingWork(agent.id) &&
-        (this.#usageLimitBackup(agent.id, this.#queuedContinuation(agent.id)) !== undefined ||
-          this.#poolBackup(agent.id))
-      )
+      if (!this.#usageLimits.mayDrain(agent.id) && this.#hasWaitingWork(agent.id) && !this.#waitsAtLimit(agent.id))
         this.#drain.scheduleDrain(agent.id);
     this.#refreshHeldAgents();
   }
