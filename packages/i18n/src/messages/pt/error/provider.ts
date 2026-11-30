@@ -94,6 +94,8 @@ export const messages = {
   "error.provider.downloadNoData": "O download do ambiente de execução não retornou dados.",
   "error.provider.downloadStalled":
     "O download parou porque nenhum dado chegou durante um minuto. Verifique a conexão com a internet e tente novamente.",
+  "error.provider.downloadUnreachable":
+    "O OpenBot não conseguiu baixar um arquivo do ambiente de execução. Verifique a conexão com a internet e tente novamente.",
   "error.provider.downloadSize": "O download do ambiente de execução tem um tamanho inesperado.",
   "error.provider.downloadIntegrity": "O download do ambiente de execução falhou na verificação de integridade.",
   "error.provider.runtimeReplacing":
