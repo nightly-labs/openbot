@@ -1025,20 +1025,20 @@ export class TurnLifecycle {
       )
     )
       return false;
-    if (this.#resultsAfterAnswer(snapshot, turnId, deliveries)) {
-      logger.info("A turn for a teammate result that came after the answer ended quietly.", {
-        agentId,
-        turnId,
-        provider: source.provider,
-      });
-      return false;
-    }
     if (
       this.#conversation.channelForThread(snapshot.threadId) === null &&
       deliveries.every(({ channelId }) => channelId === undefined) &&
       this.#answerWithNarration(messages, turnId, running.narration)
     ) {
       logger.info("A turn's last narration became its answer.", { agentId, turnId, provider: source.provider });
+      return false;
+    }
+    if (this.#resultsAfterAnswer(snapshot, turnId, deliveries)) {
+      logger.info("A turn for a teammate result that came after the answer ended quietly.", {
+        agentId,
+        turnId,
+        provider: source.provider,
+      });
       return false;
     }
     if (
@@ -2285,9 +2285,16 @@ export class TurnLifecycle {
           message.turnId !== request.turnId &&
           message.turnId !== turnId &&
           Date.parse(message.createdAt) > requestedAt &&
-          isAgentAnswer(message),
+          isAgentAnswer(message) &&
+          this.#tookTeammateResult(snapshot.agentId, message.turnId),
       );
     });
+  }
+
+  #tookTeammateResult(agentId: string, turnId: string): boolean {
+    return this.#mailbox
+      .completedDeliveriesOfTurn(agentId, turnId)
+      .some(({ delivery }) => this.#mailbox.ownRequestOfResult(delivery) !== null);
   }
 
   #continuesQuietRun(delivery: DeliveryContext["delivery"]): boolean {

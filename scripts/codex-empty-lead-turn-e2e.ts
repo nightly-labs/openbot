@@ -133,14 +133,14 @@ const decide = (text, model) => {
   if (result) {
     const mode = result[1];
     const run = nextRun(mode);
-    if (mode === "late-quiet" || mode === "thread-ack-quiet") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: true, reply: "" };
+    if (mode === "late-quiet" || mode === "late-user" || mode === "thread-ack-quiet") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: true, reply: "" };
     const empty = mode === "empty-always" || mode === "late-empty" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || (mode === "empty-on-primary" && model === PRIMARY) || (mode === "restart-replay" && run > 1);
     return { kind: "result", mode, calls: [], empty, crash: mode === "restart-replay" && run === 1, reply: "Team done." };
   }
   const named = /<<CALLS([\\s\\S]*?)CALLS>>/.exec(text);
   if (named) return { kind: "calls", calls: JSON.parse(named[1]), empty: false, reply: "Asked." };
   const question = /TEAM-QUESTION mode:([a-z-]+)/.exec(text);
-  if (question) return { kind: "question", mode: question[1], calls: [], empty: false, hold: question[1] === "pending-hold" ? RELEASE : question[1] === "late-quiet" || question[1] === "late-empty" ? RELEASE + "-" + question[1] : null, reply: "TEAM-RESULT mode:" + question[1] };
+  if (question) return { kind: "question", mode: question[1], calls: [], empty: false, hold: question[1] === "pending-hold" ? RELEASE : ["late-quiet", "late-empty", "late-user"].includes(question[1]) ? RELEASE + "-" + question[1] : null, reply: "TEAM-RESULT mode:" + question[1] };
   const narration = /NARRATION-(AFTER|BEFORE)-STEP/.exec(text);
   if (narration) return { kind: "narration", after: narration[1] === "AFTER", calls: [], empty: false, reply: "" };
   if (text.includes("STEP-THEN-EMPTY")) return { kind: "step-empty", calls: [], empty: true, step: true, reply: "" };
@@ -432,6 +432,50 @@ async function lateResultInThread(leadId: string, firstId: string, lateId: strin
     answer,
     errors: errorsFor(leadId, since),
   };
+}
+
+async function resultAfterUserAnswerInThread(leadId: string, lateId: string, mode: string) {
+  const since = events.length;
+  const task = await runCauseEffect(
+    agents.startTask({
+      agentId: leadId,
+      text: `Ask the team. ${calls({
+        tool: "send_message",
+        arguments: { recipientAgentIds: [lateId], text: `TEAM-QUESTION mode:${mode}`, expectsReply: true },
+      })}`,
+    }),
+  );
+  const completedThreadTurns = () =>
+    events
+      .slice(since)
+      .filter(
+        (event) =>
+          event.type === "thread-turn-completed" && event.taskId === task.id && event.turn.status === "completed",
+      ).length;
+  await waitFor("the request turn to end", () => completedThreadTurns() === 1);
+  await runCauseEffect(agents.sendMessage({ agentId: leadId, taskId: task.id, text: "Any news?" }));
+  await waitFor("the answer to the person to end", () => completedThreadTurns() === 2);
+  writeFileSync(`${releaseFile}-${mode}`, "");
+  const turns = () => fakeTurns().filter((turn) => turn.kind === "result" && turn.mode === mode);
+  await waitFor("the result to run again and end", () => {
+    const last = turns().at(-1);
+    return (
+      turns().length === 2 &&
+      events
+        .slice(since)
+        .some(
+          (event) =>
+            event.type === "thread-turn-completed" &&
+            event.taskId === task.id &&
+            event.turn.turnId === last?.turnId &&
+            event.turn.status === "failed",
+        )
+    );
+  });
+  const idle = await waitFor("the thread to be idle", () =>
+    agents.listTasks(leadId).tasks.find((entry) => entry.id === task.id && entry.state === "idle"),
+  );
+  return { turns: turns(), outcome: idle.outcome, error: idle.error };
 }
 
 async function askTeammateFromWhatsApp(leadId: string, teammateId: string, mode: string) {
@@ -819,6 +863,14 @@ try {
       return outcome;
     },
   );
+
+  await check("in a thread, a first result after an answer to the person still runs once more and fails", async () => {
+    const outcome = await resultAfterUserAnswerInThread(lead.id, beta.id, "late-user");
+    assert.equal(outcome.turns.length, 2, `The result runs again only once: ${JSON.stringify(outcome)}`);
+    assert.equal(outcome.outcome, "failed");
+    assert.equal(outcome.error, TEAMMATE_NO_ANSWER);
+    return outcome;
+  });
 
   await check("in a WhatsApp conversation, an empty turn after a teammate result runs once more", async () => {
     const outcome = await askTeammateFromWhatsApp(lead.id, alpha.id, "chat-empty-once");
