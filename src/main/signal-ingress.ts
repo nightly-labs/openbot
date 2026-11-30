@@ -207,6 +207,7 @@ const PONG_TIMEOUT_MS = 10_000;
 const READY_TIMEOUT_MS = 15_000;
 const INGRESS_RESUME_MARGIN_MS = 30_000;
 const INGRESS_RESUME_REFUSAL_CLOSE_CODES: ReadonlySet<number> = new Set([1003, 1008, 1009]);
+const SIGNAL_TRY_AGAIN_LATER_CLOSE_CODE = 1013;
 const DISCORD_SESSION_WAIT_MS = 15_000;
 const DISCORD_CALL_TIMEOUT_MS = 60_000;
 const TELEGRAM_READY_TIMEOUT_MS = 10_000;
@@ -715,7 +716,8 @@ export class SignalIngress implements MessagingIngress {
       const refused = INGRESS_RESUME_REFUSAL_CLOSE_CODES.has(code);
       const resumeRefused = opening.resumed && !wasOnline && refused;
       logger.info("The Signal ingress socket closed.", { code, opened, resumed: opening.resumed });
-      if (refused) this.#resumeGrant = null;
+      if (refused || code === SIGNAL_TRY_AGAIN_LATER_CLOSE_CODE || (opening.resumed && !wasOnline))
+        this.#resumeGrant = null;
       this.#socket = null;
       this.#directNext = proxyUrl !== null && !opened;
       this.#discordSession = null;

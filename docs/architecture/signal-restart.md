@@ -212,7 +212,9 @@ All hosts do this at the same time, so a restart sent a burst to the Worker and 
   the start is refused.
 - **Fallback.** The desktop drops its token on a 1003, 1008 or 1009 close and connects again at
   once with new route tickets, as before this change. The refusal counts in
-  `openbot_remote_auth_failures_total`.
+  `openbot_remote_auth_failures_total`. It also drops its token on a 1013 close, and when a resumed
+  socket closes before it is online. Then it gets new route tickets after the backoff, so a home that
+  is down or a host that moved to another home does not keep it on the old home.
 - **Checks that stay.** The route floors, auth epochs, revoked sessions and ended sessions apply to
   a resumed socket as to a socket with tickets. A route revoked before the move is not delivered.
 
