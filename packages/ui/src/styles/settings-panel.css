@@ -107,8 +107,11 @@
 
 .settings-panel-load-failed {
   display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: var(--openbot-space-2);
   padding: var(--openbot-space-8) var(--openbot-space-4);
   text-align: center;
