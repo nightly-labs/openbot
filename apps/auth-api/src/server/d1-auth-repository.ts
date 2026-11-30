@@ -1010,9 +1010,9 @@ export class D1AuthRepository implements AuthRepository {
        JOIN auth_sessions d ON d.id = l.desktop_session_id
        JOIN remote_hosts h ON h.host_id = l.host_id
        WHERE l.link_hash = ? AND l.revoked_at IS NULL
-         AND d.user_id = l.user_id AND d.revoked_at IS NULL AND d.expires_at > ?`,
+         AND d.user_id = l.user_id AND d.revoked_at IS NULL AND d.expires_at > ? AND d.last_used_at > ?`,
           )
-          .bind(input.linkHash, input.now)
+          .bind(input.linkHash, input.now, input.now - SESSION_IDLE_TIMEOUT_MS)
           .first<HostBindingRow>(),
       );
       if (!binding || !(yield* hostBindingMatches(binding))) return null;
@@ -1027,7 +1027,7 @@ export class D1AuthRepository implements AuthRepository {
            JOIN auth_sessions d ON d.id = l.desktop_session_id
            JOIN remote_hosts h ON h.host_id = l.host_id
            WHERE l.link_hash = ? AND l.revoked_at IS NULL
-             AND d.user_id = l.user_id AND d.revoked_at IS NULL AND d.expires_at > ?
+             AND d.user_id = l.user_id AND d.revoked_at IS NULL AND d.expires_at > ? AND d.last_used_at > ?
              AND h.owner_user_id = l.user_id AND h.device_public_key = ?`,
             )
             .bind(
@@ -1038,6 +1038,7 @@ export class D1AuthRepository implements AuthRepository {
               input.now,
               input.linkHash,
               input.now,
+              input.now - SESSION_IDLE_TIMEOUT_MS,
               binding.device_public_key,
             ),
           ...mobileSessionStatements(database, input, binding.host_id),
@@ -1104,6 +1105,7 @@ export class D1AuthRepository implements AuthRepository {
          WHERE mobile_auth_sessions.user_id = ?
            AND auth_sessions.revoked_at IS NULL
            AND auth_sessions.expires_at > ?
+           AND auth_sessions.last_used_at > ?
            AND (? IS NULL OR EXISTS (
              SELECT 1 FROM remote_memberships m
              JOIN remote_hosts h ON h.host_id = m.host_id
@@ -1112,7 +1114,7 @@ export class D1AuthRepository implements AuthRepository {
            ))
          ORDER BY auth_sessions.last_used_at DESC, auth_sessions.created_at DESC`,
           )
-          .bind(userId, now, hostId, hostId)
+          .bind(userId, now, now - SESSION_IDLE_TIMEOUT_MS, hostId, hostId)
           .all<{
             session_id: string;
             device_name: string;
