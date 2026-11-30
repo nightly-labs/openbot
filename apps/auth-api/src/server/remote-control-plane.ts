@@ -788,6 +788,11 @@ interface RemoteSignalHome {
   url: string;
 }
 
+export interface IngressHome {
+  id: string | null;
+  url: string;
+}
+
 const SIGNAL_COUNTRY_PATTERN = /^[A-Z][A-Z0-9]$/u;
 const NEAR_SIGNAL_HOME_MARGIN_KM = 1_000;
 const EARTH_RADIUS_KM = 6_371;
@@ -3089,6 +3094,16 @@ export class RemoteControlPlane {
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
 
+  readonly ingressHome = Effect.fn("RemoteControlPlane.ingressHome")(
+    function* (): Effect.fn.Return<IngressHome | null, never, RemoteDependencies> {
+      const signal = (yield* RemoteDependencies).signal;
+      if (!signal) return null;
+      const url = signalHttpOrigin(signal.entryUrl);
+      return url ? { id: null, url } : null;
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
   readonly issueSessionTicket = Effect.fn("RemoteControlPlane.issueSessionTicket")(
     function* (
       this: RemoteControlPlane,
@@ -4990,6 +5005,17 @@ export function signalLocation(latitude: unknown, longitude: unknown): SignalLoc
 function urlProtocol(value: string): string | null {
   try {
     return new URL(value).protocol;
+  } catch {
+    return null;
+  }
+}
+
+function signalHttpOrigin(signalUrl: string): string | null {
+  try {
+    const url = new URL(signalUrl);
+    if (url.protocol === "wss:") return `https://${url.host}`;
+    if (url.protocol === "ws:") return `http://${url.host}`;
+    return null;
   } catch {
     return null;
   }
