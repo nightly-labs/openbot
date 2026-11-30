@@ -19,6 +19,11 @@ export const messages = defineMessages("extension", {
   "extension.connection.updateExtension": "Update the OpenBot extension to use {server}.",
   "extension.connection.updateServer": "{server} needs an update to work with this extension.",
   "extension.connection.noServers": "Your account has no servers yet. Set one up in the OpenBot app.",
+  "extension.connection.noServersTitle": "No servers available",
+  "extension.connection.servers": "Servers",
+  "extension.connection.remote": "Remote",
+  "extension.connection.remoteStatus": "Remote · {status}",
+  "extension.connection.notConnected": "Not connected",
   "extension.home.chats": "Chats",
   "extension.home.search": "Search or type @ to start a thread",
   "extension.home.results": "Results",
@@ -83,6 +88,9 @@ export const messages = defineMessages("extension", {
   "extension.x.message.link": "Link to the post:",
   "extension.browser.unsupported": "{server} cannot use shared tabs yet. Update the server.",
   "extension.browser.title": "Shared tabs",
+  "extension.browser.shareTabs": "Share browser tabs",
+  "extension.browser.shareTabsDescription":
+    "Let agents see open tab titles and page addresses without query parameters, and ask before using a tab.",
   "extension.browser.alwaysAsk":
     "Agents always ask before they type into a password or payment field, download a file, or sign in to a site.",
   "extension.browser.sitesAllowed": { one: "{count} site allowed", other: "{count} sites allowed" },

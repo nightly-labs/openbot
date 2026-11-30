@@ -453,9 +453,10 @@ A store that a newer version replaced is `Skipped (Android)`, and `/changelog` s
 
 A fix with no native change can go to the phones of a store version with no store review, as an
 over-the-air update: `bun run mobile:ota:publish`. Its notes get a section with a fourth number, such
-as `1.5.0.1`, from `bun run mobile:release:ota`; the store version and `app.json` do not change. The
-steps, the limits and the rollback are in
-[the mobile README](../apps/mobile/README.md#over-the-air-updates).
+as `1.5.0.1`, from `bun run mobile:release:ota`; the store version and `app.json` do not change.
+Merge the notes before the publish, so that the update banner shows them. The steps, the limits and
+the rollback are in [the mobile README](../apps/mobile/README.md#over-the-air-updates). The
+`release-mobile-ota` skill does the full delivery with its checks.
 
 The same step sets that version for the store in `MOBILE_LATEST_VERSIONS` and in the `upTo` of each
 feature in `apps/auth-api/src/server/mobile-features-config.ts`. The merge deploys the account
@@ -672,7 +673,7 @@ It logs in to Azure, then signs a throwaway executable once immediately and once
 the delay between login and signing in a release build. It uploads and publishes nothing. Run it once
 after a change to the Azure setup or to `electron-builder.windows-signing.yml`, before the next tag.
 
-Installed OpenBot builds check for updates shortly after launch and every four minutes. A new version
+Installed OpenBot builds check for updates shortly after launch and roughly every hour (60 minutes ±25%). A new version
 goes to a part of the installs first (see [Staged rollout](#staged-rollout)). New versions
 download automatically while **Automatically download updates** is on, which is the default and is
 persisted per user in `openbot-update-preference-v1.json`; with the setting off, a download starts
@@ -777,7 +778,7 @@ such as the SHA-512 or the size of a file.
 that each other value is the same. It uploads only these four `.yml` files, downloads them again and
 compares them. It never uploads, replaces or deletes a binary. It refuses a draft, and only a run
 from `main` uploads. At 100 it removes the field, so the manifests are the same as before the stage.
-Installs read the new percentage at their next check, which is at most four minutes later.
+Installs read the new percentage at their next check, which is at most 75 minutes later.
 
 ### Pause a release
 
@@ -919,16 +920,22 @@ MAIN="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 ```
 
 It prints a table per platform and for servers, and writes `.openbot-build/release-health/report.json`.
-The metrics are finished starts, crashes, startup crashes, quit hangs, and update arrivals: the share
-of the computers that started an update install and then started a version other than the one that
-installed it, before the end of the window. An install of an older release that a computer downloaded
+The metrics are finished starts, the share of the computers with a crash, with a startup crash and
+with a quit hang, and update arrivals: the share of the computers that started an update install and
+then started a version other than the one that installed it, before the end of the window. The crash
+and hang metrics count each computer once, so one computer that crashes again and again does not stop
+a rollout. They skip an unclean exit when the next start has a different version: on Windows the
+installer stops a running OpenBot that did not start the install, and that is not a crash of the
+release. The table also shows crashes, startup crashes and quit hangs per 100 starts, for
+information only. An install of an older release that a computer downloaded
 earlier counts for the window in which it started. The thresholds are in the script header.
 
 - Exit code 0: no metric is clearly worse. Raise the rollout.
 - Exit code 1: a metric is clearly worse. Keep the rollout where it is, find the cause, and publish a
   patch version if the release is bad.
 - Exit code 3: not enough data yet. Run it again later. The previous release gets the same number of
-  hours, so a check soon after the release is fair, but it needs 200 starts in each group.
+  hours, so a check soon after the release is fair, but it needs 200 starts in each group, and 200
+  computers for the crash and hang shares.
 
 `.github/workflows/release-health.yml` runs the check for the newest release every two hours in its
 first 72 hours. When a metric is worse, or the check fails, it posts to the private release regression

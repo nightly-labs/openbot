@@ -127,6 +127,18 @@ export const messages = defineMessages("error.backend", {
     "The lead's model is not available. Choose another model for the lead, or choose a member.",
   "error.backend.channelLeadRefused":
     "The lead's model refused this request. Choose a member, or choose another model for the lead.",
+  "error.backend.channelLeadNotPermitted":
+    "The lead's provider refused access for this account. Check the account, or choose a member.",
+  "error.backend.channelLeadBilling":
+    "The lead's account has no credit, or its plan does not include this model. Check the plan, or choose a member.",
+  "error.backend.channelLeadUsageLimit":
+    "The lead's model reached its usage limit. Choose a member, or choose another model for the lead.",
+  "error.backend.channelLeadBlocked":
+    "The lead's provider blocked this request. Change the request, or choose a member.",
+  "error.backend.channelLeadNoAnswer": "The lead's model gave no answer. Try again, or choose a member.",
+  "error.backend.channelLeadProviderError":
+    "The lead's provider had an error. Try again in a few minutes, or choose a member.",
+  "error.backend.channelLeadStopped": "The lead's model stopped before it answered. Try again, or choose a member.",
   "error.backend.channelRequestMemberRequired": "Choose a member for this request.",
   "error.backend.channelDeliveryNotCreated": "Channel delivery was not created.",
   "error.backend.channelAssignmentStopped": "This channel assignment has been stopped or replaced.",
@@ -364,6 +376,7 @@ export const messages = defineMessages("error.backend", {
     "This computer blocked the connection to the server. Check your firewall or security software, then try again.",
   "error.backend.mcpServerIncompatible":
     "Something answered at this address, but not as an MCP server over Streamable HTTP. Check the URL, and update the app that runs the server.",
+  "error.backend.mcpServerKeyNotAccepted": "The server did not accept the API key. Check the key, then try again.",
   "error.backend.mcpRemoteBridge":
     "{reason} This command runs the mcp-remote bridge. Choose Streamable HTTP with the URL {url} instead, and OpenBot signs you in.",
   "error.backend.oauthNotHttps": "The OAuth endpoint {origin} is not https, so the credentials were not sent.",

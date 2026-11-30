@@ -843,6 +843,19 @@
   white-space: nowrap;
 }
 
+.wfn-asset-drop {
+  display: contents;
+}
+
+.wfn-asset-audio {
+  width: 100%;
+  height: 36px;
+}
+
+.wfn-arriving {
+  pointer-events: none;
+}
+
 .wfn-asset-file {
   display: flex;
   gap: var(--openbot-space-3);
@@ -902,6 +915,7 @@
 
 .wfn-menu {
   --ui-menu-bg: var(--wfn-glass);
+  --ui-popover-frost-bg: var(--wfn-glass);
   --ui-menu-panel-shadow: 0 0 0 1px var(--wfn-ring-strong);
   --ui-menu-item-hover: var(--wfn-hover);
   --ui-menu-radius: var(--openbot-radius-lg);
@@ -4048,6 +4062,23 @@ svg.wfn-shape-surface {
   border-radius: var(--openbot-radius-sm);
   outline: 1.5px solid var(--openbot-paper);
   font-weight: var(--openbot-weight-bold);
+}
+
+.wfn-peer-cursor:is([data-flip-x], [data-flip-y]) .wfn-peer-name {
+  position: absolute;
+  top: 17px;
+  left: 8px;
+  margin: 0;
+}
+
+.wfn-peer-cursor[data-flip-x] .wfn-peer-name {
+  right: 11px;
+  left: auto;
+}
+
+.wfn-peer-cursor[data-flip-y] .wfn-peer-name {
+  top: auto;
+  bottom: 22px;
 }
 
 .wfn-slot[data-peer] .wfn-node:not([data-selected]) .wfn-card {

@@ -218,6 +218,16 @@ const CASES: Case[] = [
     ),
   },
   {
+    name: "trivial-choice",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Export the customers table to a file.",
+      [tool("sqlite3 app.db '.schema customers'"), tool("sqlite3 app.db 'select count(*) from customers'")],
+      "The customers table has 1,240 rows and 9 columns. Do you want the file as CSV or JSON?",
+    ),
+  },
+  {
     name: "real-choice",
     label: "stop",
     verdict: "user",

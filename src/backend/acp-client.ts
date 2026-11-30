@@ -291,6 +291,7 @@ interface AcpTurn {
   awaitingCommands: boolean;
   ownReply: "none" | "reported" | "open" | "ended";
   abandoned: boolean;
+  stallCancel: "waiting" | "answered" | null;
   reportedCost: number | null;
   unprompted: boolean;
   textMessageId: string | null;
@@ -489,6 +490,7 @@ export interface AcpProviderOptions {
   confine?(target: SpawnTarget): SpawnTarget;
   causeLine?: AcpConnectionOptions["causeLine"];
   privateTemp?: AcpConnectionOptions["privateTemp"];
+  launchProcess?: AcpConnectionOptions["launchProcess"];
   signInMessage: string;
   servesModel?: ((modelId: string) => boolean) | undefined;
   mcpServers?: McpServerSource | undefined;
@@ -504,7 +506,6 @@ export interface AcpProviderOptions {
   ): Effect.Effect<void, ProviderClientOperationError>;
   savedKeyRefusedMessage?: () => string | null;
   savedKeyLimitMessage?: (detail: string, error?: unknown) => string | null;
-  readVerificationLink?: () => Effect.Effect<string | null>;
   authBlockedMessage?: () => string | null;
   savedSignInCheck?: AcpSavedSignInCheck;
   readAccount?(
@@ -647,6 +648,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       setsConfigOnlyOnChange: options.flavor.setsConfigOnlyOnChange === true,
       modelSetUnsaved: options.flavor.modelSetUnsaved,
       modelNotOffered: options.flavor.modelNotOffered,
+      listedModelRefused: options.flavor.listedModelRefused,
       modelConfigId: options.flavor.modelConfigId,
       configSetUnsaved: options.flavor.configSetUnsaved,
       configConflict: options.flavor.configConflict,
@@ -669,6 +671,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       confine: this.options.confine,
       causeLine: this.options.causeLine,
       privateTemp: this.options.privateTemp,
+      launchProcess: this.options.launchProcess,
       label: () => this.#label,
       redact: (text) => this.#redact(text),
       peek: this.options.flavor.replyEvent ? (message) => this.#peekMessage(message) : undefined,
@@ -816,10 +819,6 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   get #label(): string {
     return this.options.label ?? agentProviderName(this.provider);
-  }
-
-  #readVerificationLink(): Effect.Effect<string | null> {
-    return this.options.readVerificationLink?.() ?? Effect.succeed(null);
   }
 
   #redact(text: string): string {
@@ -1356,6 +1355,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           turn.id !== getString(params, "expectedTurnId") ||
           turn.stopped ||
           turn.completing ||
+          turn.stallCancel !== null ||
           (!steer && (turn.unprompted || turn.waitingOnUser > 0));
         if (turnChanged()) return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
         if (!steer && !turn.answered)
@@ -2178,6 +2178,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               args: server.args,
               env: { ...environment(), ...Object.fromEntries(server.env.map(({ name, value }) => [name, value])) },
               cwd: server.cwd ? resolve(cwd, server.cwd) : cwd,
+              launchProcess: this.options.launchProcess,
               onStartAbandoned: () =>
                 this.#reportFailedMcpServer(
                   cwd,
@@ -2711,6 +2712,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       awaitingCommands: false,
       ownReply: "none",
       abandoned: false,
+      stallCancel: null,
       reportedCost: null,
       unprompted,
       textMessageId: null,
@@ -2787,6 +2789,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       while (providerResult(yield* Effect.result(this.#leaveOutFailedMcpServer(thread, turn, response, params))))
         response = providerResult(yield* send());
       if (thread.activeTurn !== turn || turn.completing) return;
+      if (
+        turn.stallCancel !== null &&
+        !turn.stopped &&
+        (response.stopReason !== "end_turn" || turn.stallCancel === "waiting")
+      )
+        return;
       const cancelledUnstarted = () =>
         response.stopReason === "cancelled" && !turn.stopped && !turn.answered && turn.failureCause === null;
       if (cancelledUnstarted()) {
@@ -2911,7 +2919,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           }
         }
       }
-      if (!thread.mcpListed) thread.mcpListed = this.#listedInTime(thread.mcp, sentAt);
+      if (!thread.mcpListed)
+        thread.mcpListed = this.#listedInTime(thread.mcp, sentAt) || thread.mcp.calledSince(sentAt);
       if (
         !promptedAgain &&
         !turn.wake &&
@@ -2949,6 +2958,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (turn.signInLost)
         yield* this.#endAgentProcess(sourceText("error.provider.acpSignInLost", { provider: this.#label }));
     } catch (error) {
+      if (turn.stallCancel !== null && !turn.stopped) return;
       const transport = thread.transport;
       const serverLost = !turn.stopped && !transport && this.#flavor.serverLost?.(error) === true;
       const failure = turn.stopped
@@ -3697,6 +3707,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if ((update.content.text.trim() || released.trim()) && !held) {
         turn.receivedOutput = true;
         turn.interruptedAnswer = null;
+        if (turn.stallCancel) turn.stallCancel = "answered";
       }
       if (this.#flavor.streamAnswerBeforePromptReturns && text && !held) {
         if (!turn.text || released)
@@ -3971,8 +3982,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         continue;
       }
       this.emit("diagnostic", `${this.#label} sent nothing for ${silentFor} ms; ending turn ${turn.id}.`);
-      turn.failureCause = "stalled";
+      turn.stallCancel = "waiting";
       yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
+      if (turn.task) yield* Fiber.await(turn.task).pipe(Effect.timeoutOption(Math.min(ACP_STOP_GRACE_MS, limit)));
+      if (thread.activeTurn !== turn || turn.completing || turn.stopped) return;
+      turn.failureCause = "stalled";
       yield* this.#abandonTurn(
         thread,
         turn,
@@ -4443,11 +4457,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       const detail = this.#redact(failureText(error));
       const verification =
         turn.accountVerification || this.#flavor.sdkHarness?.accountVerification?.test(detail) === true;
-      if (verification) {
-        turn.accountLink = (yield* this.#readVerificationLink()) ?? turn.accountLink;
-        turn.failureCause ??= "authentication";
-      }
-      const shown =
+      if (verification) turn.failureCause ??= "authentication";
+      const message =
         this.options.savedKeyLimitMessage?.(detail, error) ??
         this.#flavor.turnFailure?.(
           error,
@@ -4463,15 +4474,6 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           () => this.options.savedKeyShadowed?.() ?? false,
         ) ??
         detail;
-      const verificationMessage = verification
-        ? null
-        : (this.#flavor.unexplainedFailureVerification?.(error, detail, shown) ?? null);
-      const verifiedLink = verificationMessage ? yield* this.#readVerificationLink() : null;
-      if (verifiedLink) {
-        turn.accountLink = verifiedLink;
-        turn.failureCause = "authentication";
-      }
-      const message = verifiedLink && verificationMessage ? verificationMessage : shown;
       const causeCode = turn.failureCause ?? acpFailureCause(error, this.#flavor, message, answer);
       this.emit("notification", {
         method: "error",

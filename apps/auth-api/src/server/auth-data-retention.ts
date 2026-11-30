@@ -1,100 +1,87 @@
 import { Context, Effect, Layer, Schema } from "effect";
+import { REMOTE_AUTH_EVENT_DELIVERED, REMOTE_AUTH_EVENT_RETENTION_MS } from "./remote-control-plane";
+import { SESSION_CHANGES_RETENTION_MS } from "./session-cache";
 
 const RATE_LIMIT_WINDOW_MS = 15 * 60_000;
 const CREDIT_CODE_LIMIT_WINDOW_MS = 60 * 60_000;
+const RATE_LIMIT_PRUNE_CHUNK = 1_000;
+const RATE_LIMIT_PRUNE_CHUNKS_PER_RUN = 10;
+const AUTH_RETENTION_CHUNK = 500;
+const AUTH_RETENTION_CHUNKS_PER_OPERATION = 20;
 
 export interface AuthRetentionResult {
   challenges: number;
   sessions: number;
-  rateLimits: number;
   creditCodeLimits: number;
   teamTickets: number;
   remoteSessions: number;
+  watchSessions: number;
   remoteInvites: number;
   mobileConnectLinks: number;
   serverClaims: number;
   companySignIn: number;
+  sessionChanges: number;
+  remoteAuthEvents: number;
 }
 
 interface AuthRetentionOperation {
   name: keyof AuthRetentionResult;
-  sql: string;
-  cutoff: number;
+  table: string;
+  where: string;
+  parameters: number[];
 }
 
-function authRetentionOperations(now: number): AuthRetentionOperation[] {
+function expiredBefore(name: keyof AuthRetentionResult, table: string, column: string, cutoff: number) {
+  return { name, table, where: `${column} <= ?`, parameters: [cutoff] };
+}
+
+function markedBefore(name: keyof AuthRetentionResult, table: string, column: string, cutoff: number) {
+  return { name, table, where: `${column} IS NOT NULL AND ${column} <= ?`, parameters: [cutoff] };
+}
+
+function marked(name: keyof AuthRetentionResult, table: string, column: string) {
+  return { name, table, where: `${column} IS NOT NULL`, parameters: [] };
+}
+
+export function authRetentionOperations(now: number): AuthRetentionOperation[] {
+  const linkCutoff = now - 24 * 60 * 60_000;
+  const remoteCutoff = now - 10 * 60_000;
   return [
+    expiredBefore("challenges", "email_login_challenges", "expires_at", now),
+    expiredBefore("sessions", "auth_sessions", "expires_at", now),
+    marked("sessions", "auth_sessions", "revoked_at"),
+    expiredBefore("creditCodeLimits", "credit_code_limits", "window_start", now - CREDIT_CODE_LIMIT_WINDOW_MS),
+    expiredBefore("teamTickets", "team_auth_tickets", "expires_at", now),
+    marked("teamTickets", "team_auth_tickets", "consumed_at"),
+    expiredBefore("remoteSessions", "remote_sessions", "expires_at", remoteCutoff),
+    markedBefore("remoteSessions", "remote_sessions", "ended_at", remoteCutoff),
+    expiredBefore("watchSessions", "watch_sessions", "expires_at", now),
+    marked("watchSessions", "watch_sessions", "revoked_at"),
+    expiredBefore("remoteInvites", "remote_invites", "expires_at", linkCutoff),
+    markedBefore("remoteInvites", "remote_invites", "used_at", linkCutoff),
+    markedBefore("remoteInvites", "remote_invites", "revoked_at", linkCutoff),
+    markedBefore("mobileConnectLinks", "mobile_connect_links", "revoked_at", now),
+    expiredBefore("serverClaims", "server_claims", "expires_at", now),
+    marked("serverClaims", "server_claims", "redeemed_at"),
+    expiredBefore("companySignIn", "company_sign_in_flows", "expires_at", now),
+    expiredBefore("companySignIn", "company_sign_in_codes", "expires_at", now),
+    marked("companySignIn", "company_sign_in_codes", "redeemed_at"),
+    expiredBefore("sessionChanges", "auth_session_changes", "changed_at", now - SESSION_CHANGES_RETENTION_MS),
     {
-      name: "challenges",
-      sql: "DELETE FROM email_login_challenges WHERE expires_at <= ?",
-      cutoff: now,
-    },
-    {
-      name: "sessions",
-      sql: "DELETE FROM auth_sessions WHERE expires_at <= ? OR revoked_at IS NOT NULL",
-      cutoff: now,
-    },
-    {
-      name: "rateLimits",
-      sql: "DELETE FROM auth_rate_limits WHERE window_start <= ?",
-      cutoff: now - RATE_LIMIT_WINDOW_MS,
-    },
-    {
-      name: "creditCodeLimits",
-      sql: "DELETE FROM credit_code_limits WHERE window_start <= ?",
-      cutoff: now - CREDIT_CODE_LIMIT_WINDOW_MS,
-    },
-    {
-      name: "teamTickets",
-      sql: "DELETE FROM team_auth_tickets WHERE expires_at <= ? OR consumed_at IS NOT NULL",
-      cutoff: now,
-    },
-    {
-      name: "remoteSessions",
-      sql: "DELETE FROM remote_sessions WHERE expires_at <= ?",
-      cutoff: now - 10 * 60_000,
-    },
-    {
-      name: "remoteSessions",
-      sql: "DELETE FROM remote_sessions WHERE ended_at IS NOT NULL AND ended_at <= ?",
-      cutoff: now - 10 * 60_000,
-    },
-    {
-      name: "remoteInvites",
-      sql: "DELETE FROM remote_invites WHERE expires_at <= ?",
-      cutoff: now - 24 * 60 * 60_000,
-    },
-    {
-      name: "remoteInvites",
-      sql: "DELETE FROM remote_invites WHERE used_at IS NOT NULL AND used_at <= ?",
-      cutoff: now - 24 * 60 * 60_000,
-    },
-    {
-      name: "remoteInvites",
-      sql: "DELETE FROM remote_invites WHERE revoked_at IS NOT NULL AND revoked_at <= ?",
-      cutoff: now - 24 * 60 * 60_000,
-    },
-    {
-      name: "mobileConnectLinks",
-      sql: "DELETE FROM mobile_connect_links WHERE revoked_at IS NOT NULL AND revoked_at <= ?",
-      cutoff: now,
-    },
-    {
-      name: "serverClaims",
-      sql: "DELETE FROM server_claims WHERE expires_at <= ? OR redeemed_at IS NOT NULL",
-      cutoff: now,
-    },
-    {
-      name: "companySignIn",
-      sql: "DELETE FROM company_sign_in_flows WHERE expires_at <= ?",
-      cutoff: now,
-    },
-    {
-      name: "companySignIn",
-      sql: "DELETE FROM company_sign_in_codes WHERE expires_at <= ? OR redeemed_at IS NOT NULL",
-      cutoff: now,
+      name: "remoteAuthEvents",
+      table: "remote_auth_events",
+      where: `next_attempt_at = ${REMOTE_AUTH_EVENT_DELIVERED} AND created_at <= ?`,
+      parameters: [now - REMOTE_AUTH_EVENT_RETENTION_MS],
     },
   ];
+}
+
+export function authRetentionSelect(operation: AuthRetentionOperation): string {
+  return `SELECT rowid FROM ${operation.table} WHERE ${operation.where} LIMIT ?`;
+}
+
+function authRetentionDelete(operation: AuthRetentionOperation): string {
+  return `DELETE FROM ${operation.table} WHERE rowid IN (${authRetentionSelect(operation)})`;
 }
 
 class AuthRetentionDatabase extends Context.Service<AuthRetentionDatabase, D1Database>()(
@@ -105,31 +92,70 @@ class AuthRetentionError extends Schema.TaggedError<AuthRetentionError>()("AuthR
   message: Schema.String,
 }) {}
 
-const prune = Effect.fn("AuthRetention.prune")(function* (now: number) {
+const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (operation: AuthRetentionOperation) {
   const database = yield* AuthRetentionDatabase;
-  const operations = authRetentionOperations(now);
-  const results = yield* Effect.tryPromise({
-    try: () => database.batch(operations.map((operation) => database.prepare(operation.sql).bind(operation.cutoff))),
-    catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
-  });
+  const statement = database.prepare(authRetentionDelete(operation));
+  let deleted = 0;
+  for (let chunk = 0; chunk < AUTH_RETENTION_CHUNKS_PER_OPERATION; chunk += 1) {
+    const result = yield* Effect.tryPromise({
+      try: () => statement.bind(...operation.parameters, AUTH_RETENTION_CHUNK).run(),
+      catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
+    });
+    const changes = result.meta.changes ?? 0;
+    deleted += changes;
+    if (changes < AUTH_RETENTION_CHUNK) break;
+  }
+  return deleted;
+});
+
+const prune = Effect.fn("AuthRetention.prune")(function* (now: number) {
   const deleted: AuthRetentionResult = {
     challenges: 0,
     sessions: 0,
-    rateLimits: 0,
     creditCodeLimits: 0,
     teamTickets: 0,
     remoteSessions: 0,
+    watchSessions: 0,
     remoteInvites: 0,
     mobileConnectLinks: 0,
     serverClaims: 0,
     companySignIn: 0,
+    sessionChanges: 0,
+    remoteAuthEvents: 0,
   };
-  for (const [index, operation] of operations.entries()) {
-    deleted[operation.name] += results[index]?.meta.changes ?? 0;
+  for (const operation of authRetentionOperations(now)) {
+    deleted[operation.name] += yield* pruneOperation(operation);
   }
   return deleted;
 });
 
 export function pruneExpiredAuthData(database: D1Database, now: number) {
   return prune(now).pipe(Effect.provide(Layer.succeed(AuthRetentionDatabase)(database)));
+}
+
+const pruneRateLimits = Effect.fn("AuthRetention.pruneRateLimits")(function* (now: number) {
+  const database = yield* AuthRetentionDatabase;
+  let deleted = 0;
+  for (let chunk = 0; chunk < RATE_LIMIT_PRUNE_CHUNKS_PER_RUN; chunk += 1) {
+    const result = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .prepare(
+            `DELETE FROM auth_rate_limits WHERE rowid IN (
+               SELECT rowid FROM auth_rate_limits WHERE window_start <= ? LIMIT ?
+             )`,
+          )
+          .bind(now - RATE_LIMIT_WINDOW_MS, RATE_LIMIT_PRUNE_CHUNK)
+          .run(),
+      catch: () => new AuthRetentionError({ message: "Rate limit retention failed." }),
+    });
+    const changes = result.meta.changes ?? 0;
+    deleted += changes;
+    if (changes < RATE_LIMIT_PRUNE_CHUNK) break;
+  }
+  return deleted;
+});
+
+export function pruneExpiredRateLimits(database: D1Database, now: number) {
+  return pruneRateLimits(now).pipe(Effect.provide(Layer.succeed(AuthRetentionDatabase)(database)));
 }
