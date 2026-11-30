@@ -941,8 +941,9 @@ is one linked number (`workspace_id` is the number in digits).
   that long. After the third stalled handler in an hour, the session drops the socket and shows
   `error` until Reconnect or a wake of the computer. When WhatsApp does not confirm a post within 10
   seconds after the send, and no other post waits for its ack, the session reconnects too; this does
-  not count as a stall. A routine result that WhatsApp does not confirm in those 10 seconds fails
-  (`WhatsAppPostNeedsConfirmation`), so the routine run history shows it as uncertain with Send again,
+  not count as a stall. Routine results set `WhatsAppPostNeedsConfirmation`: a part of a routine
+  result that WhatsApp does not confirm in those 10 seconds fails with `WhatsAppPostUnconfirmed` after
+  OpenBot sends the other parts, so the routine run history shows it as uncertain with Send again,
   not as sent. OpenBot does not send it again by itself, so a result that arrives late is not doubled.
   Other posts still count as sent after a slow ack. Posts wait up to 5 minutes
   for the socket, keep at least a second between posts to one chat, and get their message id before

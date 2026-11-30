@@ -1953,7 +1953,7 @@ try {
         placeId: GROUP,
         placeName: "Team",
       };
-      const addRun = (runId: string) => {
+      const addRun = (runId: string, answer: string) => {
         const at = new Date().toISOString();
         database.connection
           .prepare(
@@ -1963,7 +1963,9 @@ try {
           )
           .run(runId, routine.id, sales.id, at, routine.name, routine.instruction, at, at);
         const run = { runId, routineId: routine.id, agentId: sales.id, routineName: routine.name, deliveryId: null };
-        store.createDelivery({ ...run, endedAt: at, destination }, resultText(routine.name, `${runId} text`), at);
+        const text = resultText(routine.name, answer);
+        store.createDelivery({ ...run, endedAt: at, destination }, text, at);
+        return text;
       };
       const delivery = (runId: string) => store.deliveries(routine.id).find((entry) => entry.runId === runId);
       const results = await Effect.runPromise(
@@ -1978,15 +1980,26 @@ try {
         }),
       );
       try {
-        addRun("run-18541-confirmed");
+        addRun("run-18541-confirmed", "run-18541-confirmed text");
         await Effect.runPromise(results.sweep());
         assert.equal(delivery("run-18541-confirmed")?.status, "sent", "A confirmed routine result is not sent.");
         const socket = phone.current();
         phone.holdAcks = true;
-        addRun("run-18541-unconfirmed");
+        const postsBefore = phone.textsTo(GROUP).length;
+        const long = addRun(
+          "run-18541-unconfirmed",
+          `run-18541-unconfirmed text ${"word ".repeat(Math.ceil(WHATSAPP_TEXT_LIMIT / 5))}`,
+        );
+        const parts = whatsAppChunks(long).length;
+        assert.ok(parts > 1, "The unconfirmed routine result fits in one post.");
         await Effect.runPromise(results.sweep());
         phone.holdAcks = false;
         const unconfirmed = delivery("run-18541-unconfirmed");
+        assert.equal(
+          phone.textsTo(GROUP).length - postsBefore,
+          parts,
+          "A part after an unconfirmed part of a routine result was not sent.",
+        );
         assert.ok(
           phone.textsTo(GROUP).some((text) => text.includes("run-18541-unconfirmed text")),
           "The unconfirmed routine result never reached the server.",
@@ -1998,7 +2011,7 @@ try {
           "connected again after the unconfirmed routine result",
           20_000,
         );
-        return { confirmed: "sent", unconfirmed: unconfirmed.status, reason: unconfirmed.reason };
+        return { confirmed: "sent", unconfirmed: unconfirmed.status, reason: unconfirmed.reason, parts };
       } finally {
         phone.holdAcks = false;
         await Effect.runPromise(results.close());
