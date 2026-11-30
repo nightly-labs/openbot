@@ -112,6 +112,94 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "arca",
+    name: "Arca",
+    tagline: "Task management and automation",
+    description:
+      "Arca gives your agents task management and automation capabilities. Arca is a task management and automation tool that helps you manage your tasks and projects.",
+    category: "productivity",
+    creatorName: "Arca",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-workspaces", text: "What workspaces are in my Arca account?" },
+      { id: "prompt-list-pending", text: "List all pending tasks in my Arca account?" },
+      { id: "prompt-new-task", text: "Create a new task in my Arca account." },
+    ],
+    websiteUrl: "https://getarca.app",
+    privacyPolicyUrl: "https://getarca.app/legal/privacy-policy",
+    termsUrl: "https://getarca.app/legal/terms-of-service",
+    featured: false,
+    apps: [
+      {
+        id: "app-arca-mcp",
+        name: "Arca",
+        description: "Workspaces, tasks, and more, over Arca's MCP server with an API key.",
+        server: {
+          name: "arca",
+          transport: "http",
+          url: "https://mcp.getarca.app/mcp",
+          auth: [
+            {
+              id: "arca-key",
+              kind: "key",
+              label: "Arca API key",
+              fields: [
+                {
+                  id: "token",
+                  label: "Arca API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  placeholder: "arca_…",
+                  hint: "Arca settings → API keys",
+                },
+              ],
+              docsUrl: "https://docs.getarca.app/api-reference/authentication#creating-an-api-key",
+              docsLabel: "Create a key",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    slug: "greip",
+    name: "Greip",
+    tagline: "Fraud signals from your Greip account",
+    description:
+      "Greip lets your agents perform real-time fraud and risk analysis. Greip is a fraud and risk analysis tool that helps you detect and prevent fraud and risk. You can use Greip to score email addresses, phone numbers, payments, as well as lookup services like IP addresses, domains, BINs, IBANs, and more.",
+    category: "data-analytics",
+    creatorName: "Greip",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-today-alerts", text: "What are the alerts for today?" },
+      { id: "prompt-account-insights", text: "What are the insights for my account?" },
+      { id: "prompt-email-scoring", text: "Score an email address." },
+      { id: "prompt-phone-scoring", text: "Score a phone number." },
+      { id: "prompt-payment-scoring", text: "Score a payment." },
+      { id: "prompt-ip-scoring", text: "Score an IP address." },
+      { id: "prompt-bin-lookup", text: "Lookup a Bank Identification Number (BIN)." },
+      { id: "prompt-iban-lookup", text: "Lookup an International Bank Account Number (IBAN)." },
+    ],
+    websiteUrl: "https://greip.io",
+    privacyPolicyUrl: "https://greip.io/legal-and-security/privacy",
+    termsUrl: "https://greip.io/legal-and-security/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-greip-mcp",
+        name: "Greip",
+        description:
+          "Email scoring, phone scoring, payment scoring, IP address scoring, domain name lookup, BIN lookup, and IBAN lookup, over Greip's MCP server with browser sign-in.",
+        server: {
+          name: "Greip",
+          transport: "http",
+          url: "https://dashboard.greip.io/mcp",
+          auth: [{ id: "greip-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "canva",
     name: "Canva",
     tagline: "Designs, assets and exports",

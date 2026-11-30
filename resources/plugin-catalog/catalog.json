@@ -9,6 +9,18 @@
       "detailSha256": "720bef40809f071eb0b0a1e3b3283e758165726e4c9b516febaa634d5e883fb0"
     },
     {
+      "slug": "arca",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "a26124f065626a492148f7aa308ba5e80a2cc1ef48ab7b4966a20cdf985562d2"
+    },
+    {
+      "slug": "greip",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "25d41f8458ddb74f3856b2c4d16d1af1d91d5e00ca84087470b0d84d9df05c36"
+    },
+    {
       "slug": "canva",
       "version": "1.0.0",
       "featured": true,
