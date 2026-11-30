@@ -291,7 +291,13 @@ class WeChatTransport implements MessagingTransport {
           this.#contexts.remember(fromUserId, msg.context_token);
           const text = extractInboundText(msg);
           if (!text) continue;
-          const platformMessageId = String(msg.message_id ?? msg.msg_id ?? Date.now());
+          const rawId =
+            msg.message_id !== undefined && msg.message_id !== ""
+              ? msg.message_id
+              : msg.msg_id !== undefined && msg.msg_id !== ""
+                ? msg.msg_id
+                : Date.now();
+          const platformMessageId = String(rawId);
           sink.message({
             dedupKey: `wechat:${this.#credentials.botId}:${platformMessageId}`,
             platformChannelId: fromUserId,
@@ -326,6 +332,7 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
       signal.removeEventListener("abort", onAbort);
       resolve();
     }, ms);
+    timer.unref?.();
     const onAbort = () => {
       clearTimeout(timer);
       resolve();
