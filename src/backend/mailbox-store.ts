@@ -628,9 +628,14 @@ export class MailboxStore {
         continue;
       }
       if (requests.has(agentId)) continue;
-      const firstQueued = this.laneQueuedIds(agentId, lane)[0];
+      const firstQueued = this.#queuedFor(agentId).find(
+        (candidate) =>
+          !waitsForPlanContinuation(candidate) &&
+          this.#laneOf(candidate, messages) === lane &&
+          !this.#isHeldReply(candidate, messages),
+      );
       const behindOtherWork =
-        this.laneActive(agentId, lane) || (firstQueued !== undefined && !linkedIds.has(firstQueued));
+        this.laneActive(agentId, lane) || (firstQueued !== undefined && !linkedIds.has(firstQueued.id));
       requests.set(agentId, { agentId, lane, started: false, behindOtherWork });
     }
     return [...requests.values()];
