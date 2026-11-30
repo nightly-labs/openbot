@@ -138,6 +138,20 @@ export const messages = {
     "Het model van de kanaalleider is niet beschikbaar. Kies een ander model voor de leider, of kies een lid.",
   "error.backend.channelLeadRefused":
     "Het model van de kanaalleider weigerde dit verzoek. Kies een lid, of een ander model voor de leider.",
+  "error.backend.channelLeadNotPermitted":
+    "De provider van de kanaalleider weigerde toegang voor dit account. Controleer het account, of kies een lid.",
+  "error.backend.channelLeadBilling":
+    "Het account van de kanaalleider heeft geen tegoed, of het abonnement bevat dit model niet. Controleer het abonnement, of kies een lid.",
+  "error.backend.channelLeadUsageLimit":
+    "Het model van de kanaalleider heeft zijn gebruikslimiet bereikt. Kies een lid, of kies een ander model voor de leider.",
+  "error.backend.channelLeadBlocked":
+    "De provider van de kanaalleider blokkeerde dit verzoek. Wijzig het verzoek, of kies een lid.",
+  "error.backend.channelLeadNoAnswer":
+    "Het model van de kanaalleider gaf geen antwoord. Probeer het opnieuw, of kies een lid.",
+  "error.backend.channelLeadProviderError":
+    "De provider van de kanaalleider had een fout. Probeer het over een paar minuten opnieuw, of kies een lid.",
+  "error.backend.channelLeadStopped":
+    "Het model van de kanaalleider stopte voordat het antwoordde. Probeer het opnieuw, of kies een lid.",
   "error.backend.channelRequestMemberRequired": "Kies een lid voor dit verzoek.",
   "error.backend.channelDeliveryNotCreated": "De bezorging in het kanaal is niet gemaakt.",
   "error.backend.channelAssignmentStopped": "Deze kanaalopdracht is gestopt of vervangen.",
@@ -216,6 +230,8 @@ export const messages = {
   "error.backend.videoGenerationFailed": "Het maken van de video is mislukt.",
   "error.backend.videoGenerationNoVideo": "Het maken van de video gaf geen video terug.",
   "error.backend.videoGenerationInterrupted": "Het maken van de video is onderbroken.",
+  "error.backend.grokVideoNoQuota":
+    "Je Grok-account kan geen video's maken. Maak de video in plaats daarvan met credits.",
   "error.backend.attachmentNotRegularFile": "Alleen gewone bestanden kunnen worden bijgevoegd: {name}",
   "error.backend.attachmentCopyFailed": "OpenBot kon {name} niet kopiëren.",
   "error.backend.routineNameRequired": "Een naam voor de routine is verplicht.",
@@ -369,6 +385,8 @@ export const messages = {
     "Deze computer heeft de verbinding met de server geblokkeerd. Controleer je firewall of beveiligingssoftware en probeer het opnieuw.",
   "error.backend.mcpServerIncompatible":
     "Er reageerde iets op dit adres, maar niet als MCP-server via Streamable HTTP. Controleer de URL en werk de app bij die de server draait.",
+  "error.backend.mcpServerKeyNotAccepted":
+    "De server heeft de API-sleutel niet geaccepteerd. Controleer de sleutel en probeer het opnieuw.",
   "error.backend.mcpRemoteBridge":
     "{reason} Deze opdracht draait de mcp-remote-brug. Kies in plaats daarvan Streamable HTTP met de URL {url}, dan logt OpenBot je in.",
   "error.backend.oauthNotHttps": "Het OAuth-endpoint {origin} is geen https, dus de inloggegevens zijn niet verstuurd.",

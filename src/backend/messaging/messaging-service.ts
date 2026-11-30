@@ -69,7 +69,9 @@ import {
   type InboundMessage,
   type IngressAnswer,
   type IngressDelivery,
+  type IngressFailure,
   type IngressState,
+  type MessageBody,
   type MessageTarget,
   type MessagingAdapter,
   type MessagingAdapterError,
@@ -943,7 +945,7 @@ export class MessagingService {
     return Effect.callback<void, MessagingOperationFailed>((resume) => {
       const settled = (state: IngressState) => {
         if (ingress.telegram.available()) resume(Effect.void);
-        else if (state === "online") resume(Effect.fail(telegramNotReady(state)));
+        else if (state === "online") resume(Effect.fail(telegramNotReady(state, null)));
         else return false;
         return true;
       };
@@ -957,7 +959,9 @@ export class MessagingService {
         duration: TELEGRAM_READY_TIMEOUT_MS,
         orElse: () =>
           Effect.suspend(() =>
-            ingress.telegram.available() ? Effect.void : Effect.fail(telegramNotReady(ingress.state())),
+            ingress.telegram.available()
+              ? Effect.void
+              : Effect.fail(telegramNotReady(ingress.state(), ingress.failure?.() ?? null)),
           ),
       }),
     );
@@ -1528,6 +1532,25 @@ export class MessagingService {
     return name ? `OpenBot, a post by your teammate ${name}` : "OpenBot";
   }
 
+  #delegatedStatus(linkId: string, platformMessageId: string | null): string | null {
+    const requests = this.#threads.teammateRequests(linkId, platformMessageId);
+    const [request] = requests;
+    if (!request) return null;
+    const agent =
+      requests.length === 1
+        ? this.#agents.listAgents().find((candidate) => candidate.id === request.agentId)
+        : undefined;
+    if (!agent)
+      return sourceText(
+        requests.some((candidate) => candidate.behindOtherWork)
+          ? "status.messaging.delegatedBehindOtherWork"
+          : "status.messaging.delegated",
+      );
+    return request.behindOtherWork
+      ? sourceText("status.messaging.delegatedToBusy", { agent: agent.name })
+      : sourceText("status.messaging.delegatedTo", { agent: agent.name });
+  }
+
   #orchestrator(record: MessagingConnectionRecord): string | null {
     const id = this.#threads.store.connection(record.connectionId)?.orchestratorAgentId ?? null;
     return id && this.#agents.listAgents().some((agent) => agent.id === id) ? id : null;
@@ -1869,13 +1892,23 @@ export class MessagingService {
     const post = this.#posts.get(key);
     if (activity.type === "progress") {
       if (!live || !post?.messageId || !post.stopToken || post.final) return;
+      const messageId = post.messageId;
       const text = redactPostText(activity.text).replace(MENTION_MARKERS, "");
-      yield* live.adapter
-        .edit(target, post.messageId, {
-          text: text.length > PROGRESS_TEXT_LIMIT ? `${text.slice(0, PROGRESS_TEXT_LIMIT - 1)}…` : text,
-          buttons: [{ action: "stop" as const, label: sourceText("status.messaging.stop"), token: post.stopToken }],
-        })
-        .pipe(Effect.catch((failure) => Effect.sync(() => this.#warn(failure.cause))));
+      const shown = yield* this.#replaceStatus(live.adapter, target, messageId, {
+        text: text.length > PROGRESS_TEXT_LIMIT ? `${text.slice(0, PROGRESS_TEXT_LIMIT - 1)}…` : text,
+        buttons: [{ action: "stop" as const, label: sourceText("status.messaging.stop"), token: post.stopToken }],
+      }).pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() => {
+            this.#warn(failure.cause);
+            return messageId;
+          }),
+        ),
+      );
+      if (shown !== messageId && this.#posts.get(key) === post) {
+        this.#posts.set(key, { ...post, messageId: shown });
+        yield* this.#status.save();
+      }
       return;
     }
     if (activity.type === "started") {
@@ -1906,10 +1939,7 @@ export class MessagingService {
       this.#posts.set(key, { connectionId: live.record.connectionId, target, messageId: existingMessageId, stopToken });
       this.#status.restored.delete(key);
       const messageId = existingMessageId
-        ? yield* live.adapter
-            .edit(target, existingMessageId, body)
-            .pipe(toMessagingOperationFailed)
-            .pipe(Effect.as(existingMessageId))
+        ? yield* this.#replaceStatus(live.adapter, target, existingMessageId, body).pipe(toMessagingOperationFailed)
         : yield* live.adapter.post(target, body).pipe(toMessagingOperationFailed);
       this.#posts.set(key, { connectionId: live.record.connectionId, target, messageId, stopToken });
       yield* this.#status.save();
@@ -1918,7 +1948,7 @@ export class MessagingService {
     this.#targets.delete(key);
     const final = finalPost(
       activity,
-      this.#threads.awaitsTeammate(activity.link.linkId),
+      () => this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null),
       this.#quietEnd(activity.link.connectionId, target),
       this.#withoutStatusPost(activity.link.connectionId),
       live !== undefined,
@@ -2086,8 +2116,24 @@ export class MessagingService {
     placeholder: string | null,
     text: string,
   ) {
-    if (placeholder) yield* adapter.edit(target, placeholder, { text }).pipe(toMessagingOperationFailed);
+    if (placeholder)
+      yield* this.#replaceStatus(adapter, target, placeholder, { text }).pipe(toMessagingOperationFailed);
     else yield* adapter.post(target, { text }).pipe(toMessagingOperationFailed);
+  });
+
+  readonly #replaceStatus = Effect.fn("MessagingService.replaceStatus")(function* (
+    this: MessagingService,
+    adapter: MessagingAdapter,
+    target: MessageTarget,
+    messageId: string,
+    body: MessageBody,
+  ) {
+    const shown = yield* adapter.edit(target, messageId, body);
+    if (shown !== messageId && adapter.remove)
+      yield* adapter
+        .remove(target, messageId)
+        .pipe(Effect.catch((failure) => Effect.sync(() => this.#warn(failure.cause))));
+    return shown;
   });
 
   #dispatch<A>(operation: Effect.Effect<A, MessagingOperationFailed>): void {
@@ -2445,13 +2491,15 @@ const TELEGRAM_RELAY_REFUSALS = new Map([
   ],
 ]);
 
-function telegramNotReady(state: IngressState): MessagingOperationFailed {
+function telegramNotReady(state: IngressState, failure: IngressFailure | null): MessagingOperationFailed {
   const text =
-    state === "online"
-      ? sourceText("error.messaging.telegramServiceUnavailable")
-      : state === "signed_out" || state === "no_host"
-        ? sourceText("error.messaging.telegramRelayUnavailable")
-        : sourceText("error.messaging.telegramRelayUnreachable");
+    state === "signed_out" || state === "no_host"
+      ? sourceText("error.messaging.telegramRelayUnavailable")
+      : state === "online" || failure === "refused"
+        ? sourceText("error.messaging.telegramServiceUnavailable")
+        : failure === "certificate"
+          ? sourceText("error.messaging.telegramRelayCertificate")
+          : sourceText("error.messaging.telegramRelayUnreachable");
   return new MessagingOperationFailed({ cause: new Error(text) });
 }
 
@@ -2488,7 +2536,7 @@ function token(): string {
 
 function finalPost(
   activity: Exclude<MessagingActivity, { type: "started" | "progress" }>,
-  awaitsTeammate: boolean,
+  delegated: () => string | null,
   quiet: boolean,
   answerOnly: boolean,
   sendsFiles: boolean,
@@ -2514,8 +2562,8 @@ function finalPost(
     return { answer: false, text: "", reaction };
   if (activity.answer) return { answer: true, text: redactPostText(activity.answer), reaction };
   if (answerOnly || activity.teammateRequest) return { answer: false, text: "", reaction };
-  if (!activity.followUp && awaitsTeammate)
-    return { answer: false, text: sourceText("status.messaging.delegated"), reaction };
+  const delegatedText = activity.followUp ? null : delegated();
+  if (delegatedText) return { answer: false, text: delegatedText, reaction };
   if (sendsFiles && activity.files.length) return { answer: false, text: "", reaction };
   return { answer: false, text: sourceText("status.messaging.noAnswer"), reaction };
 }

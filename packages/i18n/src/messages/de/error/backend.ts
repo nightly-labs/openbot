@@ -143,6 +143,20 @@ export const messages = {
     "Das Modell der Kanalleitung ist nicht verfügbar. Wähle ein anderes Modell für die Leitung, oder wähle ein Mitglied.",
   "error.backend.channelLeadRefused":
     "Das Modell der Kanalleitung hat diese Anfrage abgelehnt. Wähle ein Mitglied oder ein anderes Modell für die Leitung.",
+  "error.backend.channelLeadNotPermitted":
+    "Der Anbieter der Kanalleitung hat den Zugriff für dieses Konto verweigert. Prüfe das Konto, oder wähle ein Mitglied.",
+  "error.backend.channelLeadBilling":
+    "Das Konto der Kanalleitung hat kein Guthaben, oder sein Tarif enthält dieses Modell nicht. Prüfe den Tarif, oder wähle ein Mitglied.",
+  "error.backend.channelLeadUsageLimit":
+    "Das Modell der Kanalleitung hat sein Nutzungslimit erreicht. Wähle ein Mitglied, oder wähle ein anderes Modell für die Kanalleitung.",
+  "error.backend.channelLeadBlocked":
+    "Der Anbieter der Kanalleitung hat diese Anfrage blockiert. Ändere die Anfrage, oder wähle ein Mitglied.",
+  "error.backend.channelLeadNoAnswer":
+    "Das Modell der Kanalleitung hat keine Antwort gegeben. Versuche es erneut, oder wähle ein Mitglied.",
+  "error.backend.channelLeadProviderError":
+    "Beim Anbieter der Kanalleitung ist ein Fehler aufgetreten. Versuche es in ein paar Minuten erneut, oder wähle ein Mitglied.",
+  "error.backend.channelLeadStopped":
+    "Das Modell der Kanalleitung wurde vor seiner Antwort beendet. Versuche es erneut, oder wähle ein Mitglied.",
   "error.backend.channelRequestMemberRequired": "Wähle ein Mitglied für diese Anfrage.",
   "error.backend.channelDeliveryNotCreated": "Die Kanalzustellung wurde nicht erstellt.",
   "error.backend.channelAssignmentStopped": "Dieser Kanalauftrag wurde gestoppt oder ersetzt.",
@@ -224,6 +238,8 @@ export const messages = {
   "error.backend.videoGenerationFailed": "Die Videoerstellung ist fehlgeschlagen.",
   "error.backend.videoGenerationNoVideo": "Die Videoerstellung hat kein Video zurückgegeben.",
   "error.backend.videoGenerationInterrupted": "Die Videoerstellung wurde unterbrochen.",
+  "error.backend.grokVideoNoQuota":
+    "Dein Grok-Konto kann keine Videos erstellen. Erstelle das Video stattdessen mit Credits.",
   "error.backend.attachmentNotRegularFile": "Nur reguläre Dateien können angehängt werden: {name}",
   "error.backend.attachmentCopyFailed": "OpenBot konnte {name} nicht kopieren.",
   "error.backend.routineNameRequired": "Ein Name für die Routine ist erforderlich.",
@@ -384,6 +400,8 @@ export const messages = {
     "Dieser Computer hat die Verbindung zum Server blockiert. Prüfe deine Firewall oder Sicherheitssoftware und versuche es dann erneut.",
   "error.backend.mcpServerIncompatible":
     "Unter dieser Adresse hat etwas geantwortet, aber nicht als MCP-Server über Streamable HTTP. Prüfe die URL und aktualisiere die App, die den Server ausführt.",
+  "error.backend.mcpServerKeyNotAccepted":
+    "Der Server hat den API-Schlüssel nicht akzeptiert. Prüfe den Schlüssel und versuche es erneut.",
   "error.backend.mcpRemoteBridge":
     "{reason} Dieser Befehl startet die mcp-remote-Brücke. Wähle stattdessen Streamable HTTP mit der URL {url}, dann meldet OpenBot dich an.",
   "error.backend.oauthNotHttps":

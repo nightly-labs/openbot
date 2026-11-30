@@ -12,6 +12,9 @@ import type { AskKind } from "./client-browser-messages";
 const ATTACH_IDLE_MS = 30_000;
 const LOAD_WAIT_MS = 15_000;
 const SCREENSHOT_WAIT_MS = 15_000;
+const SEND_WAIT_MS = 20_000;
+const TAB_NOT_ANSWERING =
+  "The tab did not answer in time, so OpenBot stopped this action. The action may have happened: read the page before you try again.";
 const SNAPSHOT_TEXT = 40_000;
 const SNAPSHOT_ELEMENTS = 400;
 
@@ -34,6 +37,7 @@ export interface CommandContext {
 
 interface Attached {
   idle: ReturnType<typeof setTimeout> | undefined;
+  takesInput: boolean;
 }
 
 const attached = new Map<number, Attached>();
@@ -49,7 +53,7 @@ function looksLikeGrant(url: string | undefined): boolean {
   return /authori[sz]e|oauth/iu.test(parsed.pathname) && parsed.searchParams.has("client_id");
 }
 
-export function clientTab(tab: chrome.tabs.Tab): ClientTab | null {
+function clientTab(tab: chrome.tabs.Tab): ClientTab | null {
   if (tab.id === undefined) return null;
   return {
     id: String(tab.id),
@@ -83,12 +87,33 @@ function errorText(error: unknown): string {
 
 type ProtocolParams = chrome.debugger.Params;
 
-async function send(tabId: number, method: string, params?: ProtocolParams): Promise<DynamicRecord> {
+class TabNotAnswering extends BrowserCommandError {}
+
+async function letGo(tabId: number): Promise<void> {
+  forget(tabId);
+  await chrome.debugger.detach({ tabId }).catch(() => undefined);
+}
+
+async function send(
+  tabId: number,
+  method: string,
+  params?: ProtocolParams,
+  waitMs = SEND_WAIT_MS,
+): Promise<DynamicRecord> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const silent = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new TabNotAnswering("failed", TAB_NOT_ANSWERING)), waitMs);
+  });
   let answer: unknown;
   try {
-    answer = await chrome.debugger.sendCommand({ tabId }, method, params);
+    answer = await Promise.race([chrome.debugger.sendCommand({ tabId }, method, params), silent]);
   } catch (error) {
-    throw new BrowserCommandError("failed", `${method} failed: ${errorText(error)}`);
+    if (!(error instanceof TabNotAnswering))
+      throw new BrowserCommandError("failed", `${method} failed: ${errorText(error)}`);
+    await letGo(tabId);
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
   return isDynamicRecord(answer) ? answer : {};
 }
@@ -100,7 +125,7 @@ async function attach(tabId: number): Promise<Attached> {
     await chrome.debugger.attach({ tabId }, "1.3").catch((error: unknown) => {
       throw new BrowserCommandError("failed", `Chrome could not attach to the tab: ${errorText(error)}`);
     });
-    entry = { idle: undefined };
+    entry = { idle: undefined, takesInput: false };
     attached.set(tabId, entry);
     await send(tabId, "Page.enable");
   }
@@ -110,10 +135,21 @@ async function attach(tabId: number): Promise<Attached> {
   return entry;
 }
 
+async function attachForInput(tabId: number): Promise<void> {
+  const entry = await attach(tabId);
+  if (entry.takesInput) return;
+  entry.takesInput = true;
+  await send(tabId, "Emulation.setFocusEmulationEnabled", { enabled: true }).catch((error: unknown) => {
+    if (error instanceof TabNotAnswering) throw error;
+  });
+}
+
 type OverlayInput = Parameters<typeof pageOverlay>[0];
 
 async function overlay(tabId: number, input: OverlayInput): Promise<void> {
-  await inPage(tabId, pageOverlay, input).catch(() => undefined);
+  await inPage(tabId, pageOverlay, input).catch((error: unknown) => {
+    if (error instanceof TabNotAnswering) throw error;
+  });
 }
 
 function release(tabId: number): void {
@@ -124,9 +160,8 @@ function release(tabId: number): void {
 }
 
 async function detach(tabId: number): Promise<void> {
-  if (attached.has(tabId)) await overlay(tabId, { step: "remove", label: "", x: 0, y: 0 });
-  forget(tabId);
-  await chrome.debugger.detach({ tabId }).catch(() => undefined);
+  if (attached.has(tabId)) await overlay(tabId, { step: "remove", label: "", x: 0, y: 0 }).catch(() => undefined);
+  await letGo(tabId);
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -153,7 +188,10 @@ async function inPage<I>(tabId: number, script: (input: I) => object, input: I):
       returnByValue: true,
       awaitPromise: true,
     });
-  const answer = await evaluate(false).catch(() => evaluate(true));
+  const answer = await evaluate(false).catch((error: unknown) => {
+    if (error instanceof TabNotAnswering) throw error;
+    return evaluate(true);
+  });
   if (isDynamicRecord(answer.exceptionDetails)) {
     const detail = isString(answer.exceptionDetails.text) ? answer.exceptionDetails.text : "";
     throw new BrowserCommandError("failed", `The page script failed. ${detail}`.trim());
@@ -216,7 +254,7 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
       case "press":
         await context.allow("site", url, command.key);
         if (looksLikeGrant(url)) await context.allow("sign-in", url, command.key);
-        await attach(id);
+        await attachForInput(id);
         if (typesText(command.key)) {
           const focused = await inPage(id, focusedField, {});
           if (focused.password === true) await context.allow("password", url, command.key);
@@ -335,7 +373,7 @@ async function screenshot(id: number, tab: chrome.tabs.Tab): Promise<ClientBrows
   try {
     return await capture(id, size);
   } finally {
-    await overlay(id, { step: "show", label: workingLabel, x: 0, y: 0 });
+    await overlay(id, { step: "show", label: workingLabel, x: 0, y: 0 }).catch(() => undefined);
   }
 }
 
@@ -357,12 +395,10 @@ async function capture(
             quality: step.quality,
             clip: { x: size.x, y: size.y, width: size.width, height: size.height, scale: step.scale },
           };
-    const answer = await Promise.race([
-      send(id, "Page.captureScreenshot", params),
-      sleep(SCREENSHOT_WAIT_MS).then(() => {
-        throw new BrowserCommandError("failed", "The tab did not paint. Ask the person to show the tab.");
-      }),
-    ]);
+    const answer = await send(id, "Page.captureScreenshot", params, SCREENSHOT_WAIT_MS).catch((error: unknown) => {
+      if (!(error instanceof TabNotAnswering)) throw error;
+      throw new BrowserCommandError("failed", "The tab did not paint. Ask the person to show the tab.");
+    });
     const data = isString(answer.data) ? answer.data : "";
     if (data && data.length <= CLIENT_BROWSER_LIMITS.image) {
       const scaled = step.scale === 1 ? "" : `, scaled to ${Math.round(step.scale * 100)} %`;
@@ -427,7 +463,7 @@ async function click(
   context: CommandContext,
 ): Promise<ClientBrowserResult> {
   await context.allow("site", url, targetWords(target));
-  await attach(id);
+  await attachForInput(id);
   const found = await locate(id, target, false);
   if (looksLikeGrant(url) || looksLikeGrant(found.href)) await context.allow("sign-in", url, found.label);
   if (found.download) await context.allow("download", url, found.href || found.label);
@@ -446,7 +482,7 @@ async function typeText(
   context: CommandContext,
 ): Promise<ClientBrowserResult> {
   await context.allow("site", url, targetWords(command.target));
-  await attach(id);
+  await attachForInput(id);
   const found = await locate(id, command.target, false);
   if (found.password) await context.allow("password", url, found.label);
   else if (found.payment) await context.allow("payment", url, found.label);
@@ -464,7 +500,7 @@ async function typeText(
 }
 
 async function scroll(id: number, deltaX: number, deltaY: number): Promise<ClientBrowserResult> {
-  await attach(id);
+  await attachForInput(id);
   const before = await viewport(id);
   await send(id, "Input.dispatchMouseEvent", {
     type: "mouseWheel",
@@ -474,6 +510,7 @@ async function scroll(id: number, deltaX: number, deltaY: number): Promise<Clien
     deltaY,
   });
   await sleep(300);
+  await inPage(id, pageFrames, { count: 2, limitMs: 1_500 });
   const after = await viewport(id);
   return result(
     `Scrolled to ${Math.round(after.y)} of ${Math.max(0, Math.round(after.page - after.height))} px.`,
@@ -524,7 +561,12 @@ async function focusInClosedShadow(tabId: number): Promise<boolean> {
   });
   const objectId = isDynamicRecord(focused.result) ? focused.result.objectId : null;
   if (!isString(objectId)) return false;
-  const described = await send(tabId, "DOM.describeNode", { objectId, depth: 1, pierce: true }).catch(() => null);
+  const described = await send(tabId, "DOM.describeNode", { objectId, depth: 1, pierce: true }).catch(
+    (error: unknown) => {
+      if (error instanceof TabNotAnswering) throw error;
+      return null;
+    },
+  );
   const roots = described && isDynamicRecord(described.node) ? described.node.shadowRoots : null;
   return Array.isArray(roots) && roots.some((root) => isDynamicRecord(root) && root.shadowRootType === "closed");
 }
@@ -743,7 +785,7 @@ async function pageOverlay(input: {
       : cursor.style.transform;
   cursor.style.display = "block";
   cursor.style.transform = to;
-  if (!reduced && from !== to)
+  if (!reduced && !document.hidden && from !== to)
     await cursor
       .animate([{ transform: from }, { transform: to }], { duration: 350, easing: "cubic-bezier(0.22, 1, 0.36, 1)" })
       .finished.catch(() => undefined);
@@ -772,6 +814,15 @@ async function pageOverlay(input: {
         );
     press.onfinish = () => ripple.remove();
   }
+  return { done: true };
+}
+
+async function pageFrames(input: { count: number; limitMs: number }) {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, input.limitMs);
+    const step = (left: number) => (left === 0 ? resolve() : requestAnimationFrame(() => step(left - 1)));
+    step(input.count);
+  });
   return { done: true };
 }
 

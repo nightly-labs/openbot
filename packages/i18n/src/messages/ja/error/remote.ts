@@ -18,6 +18,8 @@ export const messages = {
   "error.remote.sessionCapacity": "ホストにはすでに 4 つの有効なセッションがあります。",
   "error.remote.linuxNeedsX11":
     "Linux のリモートデスクトップには X11 セッションが必要です。Wayland には対応していません。",
+  "error.remote.macosUpdateRequired":
+    "リモートデスクトップには、ホストに macOS {version} 以降が必要です。ホストの macOS をアップデートしてから、もう一度お試しください。",
   "error.remote.runtimeMissing":
     "Sunshine と Moonlight Web のランタイムがないか、このホストでは対応していません。Mac、Windows x64 または Linux x64 のホストに OpenBot のフルリリースをインストールしてから、OpenBot を再起動してください。",
   "error.remote.testActive": "リモートデスクトップのテストを実行中です。終了してから再試行してください。",
@@ -100,6 +102,8 @@ export const messages = {
     "OpenBot はこのサーバーへの接続を開始できませんでした。問題が続く場合は、OpenBot を終了してもう一度開いてください。",
   "error.remote.connectionServiceUnreachable":
     "このコンピューターから OpenBot の接続サービスに接続できません。インターネット接続を確認してください。OpenBot は自動で再接続します。",
+  "error.remote.deviceConnectionServiceUnreachable":
+    "このデバイスから OpenBot の接続サービスに接続できません。インターネット接続と VPN を確認してください。OpenBot は自動で再接続します。",
   "error.remote.serverAnswerTimeout": "サーバーが時間内に応答しませんでした。OpenBot は自動で再接続します。",
   "error.remote.signInConnectionClosed":
     "サインイン中にサーバーとの接続が切れました。繰り返し起きる場合は、サーバーとこのデバイスの日付と時刻が正しいか確認してください。",

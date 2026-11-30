@@ -255,7 +255,10 @@ Live Activity starts and ends, voice conversation and spoken turn outcomes, agen
 installs, and Marketplace installs (agent, skill or app, and the result; no listing name).
 
 The mobile Marketplace reads the public catalog and the plugin app icons from the account service,
-without account credentials. The phone sends no request to a plugin vendor until the user connects
+without account credentials. The desktop app, the web client and each OpenBot host also read the
+public plugin catalog (`/v1/plugins/catalog`) from the account service without account credentials:
+the Marketplace when it opens, and a host at start and then every 30 minutes. The request carries no
+user data. The phone sends no request to a plugin vendor until the user connects
 that vendor's app. A key the user types, or the grant of a browser sign-in, goes only to the user's
 own host over the encrypted Team channel.
 Mobile properties include app version/build, iOS or Android, result, timing, bounded connection stage,
@@ -389,6 +392,7 @@ The local host also records how the agents are used:
   responsiveness, with the number of minutes that had a delay of 1 second or more, and for the
   longest delay whether it came in the first minutes after the start or a wake from sleep, in the
   first hour or later, and whether an agent turn ran; agent database statement times and counts;
+  the times and counts of database commits on the main process;
   counts of processes that stopped unexpectedly, by reason and by process type (such as GPU,
   database, voice or network); the number of tasks over 200 ms in the app windows, and how long the
   windows waited before they handled a key press or a click (the windows count these and send no
@@ -722,7 +726,8 @@ The mobile app keeps a copy of what it shows for each server: the agent list, th
 the sections, the server's capabilities, the latest page (up to 50 messages) of each chat that it
 loaded, the channel list with the latest 50 messages of each channel that it opened, and the last
 values of the drawer (the member count, the usage cost, the next routine runs,
-the thread and workflow counts, and the name and last run of each pinned workflow), up to 4 MB for
+the thread and workflow counts, the name and last run of each pinned workflow, and the Signal
+servers of the server with their last latency and the chosen one), up to 4 MB for
 each server. It also keeps the last server list that the account service gave: for each server its
 ID, name, logo version, public key and the time of its last key change, membership ID, role, member
 limit, and hosted status. So after a start the app connects and shows them at once, while the
@@ -947,8 +952,11 @@ in its mailbox and uses your address only to answer you.
 
 Cloudflare processes account and configuration API requests. It does not carry Team API, file,
 message, command, Remote Desktop media, or Remote Desktop input traffic. It forwards sealed iPhone
-Live Activity updates and phone notifications that it cannot read; see [iPhone Live Activity](#iphone-live-activity),
-[iPhone notifications](#iphone-notifications) and [Android notifications](#android-notifications). For an
+Live Activity updates and phone notifications that it cannot read, and empty watch widget pushes and
+Wear OS watch pushes; see
+[iPhone Live Activity](#iphone-live-activity), [iPhone notifications](#iphone-notifications),
+[Android notifications](#android-notifications), [Watch widget updates](#watch-widget-updates) and
+[Wear OS watch updates](#wear-os-watch-updates). For an
 agent's Slack app, it exchanges the Slack sign-in and serves the install page; see
 [Slack connections](#slack-connections). It does the same for the Discord app; see
 [Discord connections](#discord-connections). For the OpenBot Telegram bot, it records which
@@ -1058,6 +1066,12 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   Disconnect deletes the file and asks Link to revoke the sign-in. A one-time Link card is not
   stored: OpenBot reads it from Link for each fill and types it into the page. The tokens and the
   card number are redacted from logs, exports and diagnostics.
+- The NEAR Intents wallet (Server settings › Vault › Crypto) is kept in
+  `~/Library/Application Support/OpenBot/openbot-near-wallet-v1.json`, encrypted by the operating
+  system's secret storage. It holds the payment grant token, the owner's passkey credential ID and
+  public key, the agents that can pay, the payment rules, today's spend, and the payments that wait
+  for an answer. The app window never receives the token. Disconnect deletes the
+  file. The token is redacted from logs, exports and diagnostics.
 - The ElevenLabs API key for dictation and spoken replies is kept in
   `~/Library/Application Support/OpenBot/voice-api-key.json`, encrypted by the operating system's
   secret storage. The app window never receives the key back. Remove key in **Settings → Voice**
@@ -1363,6 +1377,15 @@ Network traffic can also occur when:
   site can see that the visit came from OpenBot. It adds nothing else. It does not change a link that already has a `utm_source`,
   a link to a local or private address, or a link with sign-in or signature values such as `state`,
   `code`, `token` or `X-Amz-Signature`;
+- a chat shows content from another web site. While "Load remote content in chats" is off (the
+  default, set by the server owner or an admin for everyone on the server), the app makes no such
+  request until a user clicks: a picture shows "Load picture", a diagram that names a picture shows
+  "Load diagram", a link shows no site icon, an agent page or an HTML file preview shows without
+  scripts and remote content until the user clicks "Run page", and a backdrop page shows without
+  scripts and remote content. When the setting
+  is on, the device that shows the chat loads these pictures, the site icon of each link
+  (`/favicon.ico` on the link's site), diagram pictures, and the content that pages load, from the
+  addresses in the message, as a browser does;
 - a locally installed Codex plugin connects to its service;
 - an MCP server the user enabled is reached at its own address, and, when that server asks for a
   sign-in, OpenBot connects to the server's authorization service to register itself, to exchange
@@ -1547,6 +1570,21 @@ Network traffic can also occur when:
   merchant name and address, and the agent's description of the purchase. Link asks the user to
   approve it, and OpenBot then reads the one-time card from `api.link.com`. Nothing else about the
   user's agents, conversations or files is sent to Link;
+- the user sets up the NEAR Intents wallet in Server settings › Vault › Crypto. OpenBot sends the
+  owner's passkey public key, the daily budget and the signed owner actions to the NEAR Intents
+  Agent API (`api.agentsonintents.com`). When an agent pays, OpenBot sends the recipient, the asset,
+  the amount, an idempotency key and the payment grant token. These calls go through the OpenBot
+  account service (`api.openbot.run/v1/near/*`), which adds the OpenBot partner key and passes them
+  through in transit only. It does not store or log them. It keeps only the wallet ID, the OpenBot
+  account or server that owns it, and the time it was made, so that only that owner can use the
+  wallet. It also keeps the request ID of each wallet action with its owner and time for 30 days, so
+  that only that owner can sign the action or read its status, and a short record for each wallet
+  that is being made, which it deletes after 5 minutes. The owner signs on the OpenBot page
+  `nearintents.openbot.run/near/sign` in the system browser; the request is in the address fragment, which the
+  browser does not send to the server, and the page sends the signature back to OpenBot only. The
+  agent's reason and the domain of a payment stay on this computer. The chat card and the Crypto tab
+  load the icon of the payment's domain from that domain (`/favicon.ico`), with no referrer. Nothing
+  else about the user's agents, conversations or files is sent to the Agent API;
 - an installed build checks GitHub Releases for updates;
 - OpenBot checks for new provider CLI releases when it starts, once an hour, and when you select
   `Check for updates`. It asks `api.github.com` for Codex, Kimi, GitHub Copilot, Mistral and Gemini, `registry.npmjs.org` for Claude,
@@ -2073,13 +2111,8 @@ do not revoke the sign-in at Google; remove Antigravity's access in your Google 
 apply: <https://antigravity.google/terms>.
 Gemini agents stay on this computer: OpenBot does not show them to team members.
 
-To show the remaining Gemini quota in Usage, OpenBot reads the access token from the server's token file
-and asks Google's Code Assist service (`cloudcode-pa.googleapis.com` and
-`daily-cloudcode-pa.googleapis.com`) for the account's project and quota, as the Antigravity app does.
-The requests carry that token and a User-Agent with the Antigravity desktop app's client name, version
-and build number, your operating system and processor type. They contain no conversation, file, or model data. With an API key
-sign-in, or an expired token, OpenBot sends nothing and shows no Gemini usage. OpenBot does not send that
-usage to its maintainer.
+OpenBot does not read the Gemini quota and does not call Google's internal Code Assist service. It
+reads the server's token file only for the email of the Google account. Usage shows no Gemini plan usage.
 
 ### Cursor
 
@@ -2361,6 +2394,70 @@ approves it.
 Settings > Notifications > Live Activities turns this off. The phone then removes its token from the
 host.
 
+## Apple Watch app
+
+The Apple Watch app gets your agents in two ways: from the iPhone app on the same Apple ID, through
+Apple's WatchConnectivity link between the two devices, and directly from your servers, so that it
+works when the iPhone app is in the background or closed.
+
+The watch shows the agents that the chat list of the iPhone app shows: their names, server names,
+picture colours and pictures, their state, the number of unread messages, the request or question
+that an agent waits on, and the start of the last reply. It also shows the channels of that list:
+their names, member agents, the number of unread messages, if an agent works in them, and the start
+of the last message with the name of its author. It does not get hidden chats, only their IDs, so
+that it does not show them when a server answers it directly. It does not get attachments,
+files or the phone's session. The watch keeps the last copy in the storage of the OpenBot watch app,
+for the watch face complication and the next time the app opens. It also keeps it when the app lock
+of the phone is on. A sign-out on the phone tells the watch to delete its copy, its pictures and its
+keys.
+
+For the direct link, the iPhone app gives the watch its own watch session from the OpenBot account
+service. It is linked to the phone's session: a sign-out on the phone, or a revoke of the phone in
+your connected devices, ends it. The watch makes its own signing key, which does not leave the
+watch, and keeps the session token and the public watch keys of your servers in its Keychain.
+
+To reach a server, the watch asks the account service for a ticket for that server, then sends the
+request to Signal over HTTPS. The request and the answer are encrypted end to end between the watch
+and the server. Signal reads only the ticket (your user ID, the server ID and the watch session ID),
+the time and the size, and passes the encrypted request to the server. It does not keep or log the
+request, the answer or the ticket. If a hosted server sleeps, a watch request wakes it.
+
+An answer on the watch, such as Allow, Deny, a choice or a dictated message to an agent or a channel, goes to the server on the
+direct link, or through the iPhone app, which sends it over its encrypted host connection, as a tap
+in the app does. Dictation on the watch uses the dictation of watchOS. Listen reads the reply with the
+speech voices of watchOS on the watch.
+
+### Watch widget updates
+
+The watch widgets show the newest state of your agents also when the watch app is closed. For this,
+on watchOS 26 and later, the watch gives each server, over the end-to-end encrypted direct link, its
+widget push token and the APNs environment (production or development). The server keeps them in
+memory only, at most 5 tokens for each member. It forgets a token 12 hours after the watch last gave
+it, when Apple refuses the token, when the member is removed or disabled, and when the server stops.
+
+When the state that the watch shows changes, for example when an agent starts to wait for you, a
+turn starts or ends, or a reply comes, the server sends the OpenBot account service only the token
+and the environment, with its own server credential. The account service sends Apple an empty
+"content changed" push, with no agent data, and stores and logs nothing from these requests. watchOS
+then reloads the widget, and the widget gets the new state from the server over the direct link.
+Apple can keep its own delivery logs under its own policy.
+
+### Wear OS watch updates
+
+A Wear OS watch gets the newest state of your agents in the same way. The watch gives each server,
+over the end-to-end encrypted direct link, its Firebase Cloud Messaging push token. To get the token,
+the Firebase library on the watch connects to Google. The server keeps the token in memory only, at
+most 5 Wear OS tokens for each member, and forgets it as it forgets an Apple Watch token, also when
+Google refuses the token.
+
+When the state that the watch shows changes, the server sends the OpenBot account service only the
+token and whether an agent starts to wait for you, with its own server credential. The account
+service sends Google a data message that has only the word "watch-refresh", with high priority when
+an agent starts to wait and normal priority for other changes. It has no agent data, and the account
+service stores and logs nothing from these requests. The watch then gets the new state from the
+server over the direct link. Google receives the push token and that message, and can keep its own
+delivery logs under its own policy.
+
 ## iPhone notifications
 
 The iPhone app can show a notification when an agent finishes a task, stops with an error, or needs
@@ -2403,8 +2500,14 @@ keep its own delivery logs under its own policy.
 
 On the phone, the notification extension of the app opens the notification with keys that the app
 keeps in its App Group, and iOS shows the agent name and the text. A notification that the extension
-cannot open shows the app name only, so the account service, Apple, or a host that does not have the
-keys of the phone cannot make it show text. A host that has the keys can show text only in the name
+cannot open shows the app name and a fixed sentence that the app wrote, such as "You have a new
+notification. Open OpenBot to see it.", so the account service, Apple, or a host that does not have
+the keys of the phone cannot make it show its own text. The extension keeps a copy of that sentence
+without file protection, so it can show it before the first unlock after a restart. The copy holds
+only that sentence, and signing out deletes it. When the phone cannot open a notification, it keeps
+the time and the reason (for example "the keys file was locked") in a small file, and the app moves
+them into the support log of the phone. That file has no keys, names or text, and it does not leave
+the phone unless the user sends the support log. A host that has the keys can show text only in the name
 of its own server. Signing out removes the keys from the phone, asks each connected host to remove
 the registration, and makes a new phone secret. A host that does not get the request sends nothing
 more, because the account service refuses the ended session.
@@ -2438,7 +2541,12 @@ Google can keep its own delivery logs under its own policy.
 
 On the phone, the app opens the notification with keys that it keeps in its private files folder,
 and Android shows the agent name and the text. A notification that the app cannot open shows the app
-name only. Signing out removes the keys from the phone and makes a new phone secret, as on an iPhone.
+name and the same fixed sentence as on an iPhone, which the app keeps in that folder with the keys.
+When the phone has no keys, because it is signed out, it shows nothing. As on an iPhone, the phone
+keeps the time and the reason for each notification that it cannot open in a small file and in the
+system log of the phone, and the app moves them into the support log. They have no keys, names or
+text, and they do not leave the phone unless the user sends the support log. Signing out removes the
+keys and that file from the phone and makes a new phone secret, as on an iPhone.
 Notifications only inform: they have no buttons.
 
 Settings > Notifications turns this off, and sets the preview and the sound. Android also lists one

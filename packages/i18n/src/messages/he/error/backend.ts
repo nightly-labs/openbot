@@ -118,6 +118,17 @@ export const messages = {
   "error.backend.channelLeadSignIn": "פג תוקף ההתחברות לספק של מוביל הערוץ. יש להתחבר שוב, או לבחור חבר.",
   "error.backend.channelLeadModelGone": "המודל של מוביל הערוץ לא זמין. יש לבחור מודל אחר למוביל, או לבחור חבר.",
   "error.backend.channelLeadRefused": "המודל של מוביל הערוץ דחה את הבקשה. יש לבחור חבר, או מודל אחר למוביל.",
+  "error.backend.channelLeadNotPermitted":
+    "הספק של מוביל הערוץ דחה את הגישה לחשבון הזה. יש לבדוק את החשבון, או לבחור חבר.",
+  "error.backend.channelLeadBilling":
+    "בחשבון של מוביל הערוץ אין קרדיט, או שהתוכנית שלו לא כוללת את המודל הזה. יש לבדוק את התוכנית, או לבחור חבר.",
+  "error.backend.channelLeadUsageLimit":
+    "המודל של מוביל הערוץ הגיע למגבלת השימוש. יש לבחור חבר, או לבחור מודל אחר למוביל.",
+  "error.backend.channelLeadBlocked": "הספק של מוביל הערוץ חסם את הבקשה. יש לשנות את הבקשה, או לבחור חבר.",
+  "error.backend.channelLeadNoAnswer": "המודל של מוביל הערוץ לא נתן תשובה. יש לנסות שוב, או לבחור חבר.",
+  "error.backend.channelLeadProviderError":
+    "אירעה שגיאה אצל הספק של מוביל הערוץ. יש לנסות שוב בעוד כמה דקות, או לבחור חבר.",
+  "error.backend.channelLeadStopped": "המודל של מוביל הערוץ נעצר לפני שענה. יש לנסות שוב, או לבחור חבר.",
   "error.backend.channelRequestMemberRequired": "יש לבחור חבר לבקשה הזו.",
   "error.backend.channelDeliveryNotCreated": "מסירת הערוץ לא נוצרה.",
   "error.backend.channelAssignmentStopped": "הקצאת הערוץ הזו נעצרה או הוחלפה.",
@@ -192,6 +203,7 @@ export const messages = {
   "error.backend.videoGenerationFailed": "יצירת הסרטון נכשלה.",
   "error.backend.videoGenerationNoVideo": "יצירת הסרטון לא החזירה סרטון.",
   "error.backend.videoGenerationInterrupted": "יצירת הסרטון הופסקה.",
+  "error.backend.grokVideoNoQuota": "חשבון ה-Grok הזה לא יכול ליצור סרטונים. אפשר ליצור את הסרטון באמצעות קרדיטים.",
   "error.backend.attachmentNotRegularFile": "אפשר לצרף רק קבצים רגילים: {name}",
   "error.backend.attachmentCopyFailed": "OpenBot לא הצליח להעתיק את {name}.",
   "error.backend.routineNameRequired": "נדרש שם לשגרה.",
@@ -331,6 +343,7 @@ export const messages = {
     "המחשב הזה חסם את החיבור אל השרת. יש לבדוק את חומת האש או את תוכנת האבטחה ולנסות שוב.",
   "error.backend.mcpServerIncompatible":
     "משהו ענה בכתובת הזו, אבל לא כשרת MCP דרך Streamable HTTP. יש לבדוק את ה-URL ולעדכן את האפליקציה שמריצה את השרת.",
+  "error.backend.mcpServerKeyNotAccepted": "השרת לא קיבל את מפתח ה-API. יש לבדוק את המפתח ולנסות שוב.",
   "error.backend.mcpRemoteBridge":
     "{reason} הפקודה הזו מריצה את הגשר mcp-remote. במקום זאת יש לבחור Streamable HTTP עם ה-URL {url}, ו-OpenBot יתחבר בשבילך.",
   "error.backend.oauthNotHttps": "נקודת הקצה של OAuth {origin} אינה https, ולכן פרטי הגישה לא נשלחו.",

@@ -181,14 +181,12 @@ class WhatsAppAdapter implements MessagingAdapter {
   ) {
     if (!body.buttons?.length) this.#handle.chats.forgetMenu(messageId);
     const sentAt = this.#sentAt.get(messageId);
-    if (sentAt === undefined || Date.now() - sentAt > EDIT_WINDOW_MS) {
-      yield* this.post(target, body);
-      return;
-    }
+    if (sentAt === undefined || Date.now() - sentAt > EDIT_WINDOW_MS) return yield* this.post(target, body);
     yield* this.#session().send(target.platformChannelId, {
       text: this.#statusText(body),
       edit: this.#ownKey(target, messageId),
     });
+    return messageId;
   });
 
   readonly remove = Effect.fnUntraced(function* (this: WhatsAppAdapter, target: MessageTarget, messageId: string) {
@@ -450,7 +448,11 @@ class WhatsAppAdapter implements MessagingAdapter {
         const oldest = this.#sentAt.keys().next().value;
         if (oldest !== undefined) this.#sentAt.delete(oldest);
       }
-      this.#handle.store.putPost(id, { chatJid: target.platformChannelId, threadKey: this.#threadKey(target, id) });
+      this.#handle.store.putPost(id, {
+        chatJid: target.platformChannelId,
+        threadKey: this.#threadKey(target, id),
+        own: true,
+      });
       this.#handle.chats.rememberKey(id, { fromMe: true, participant: null, text: "" });
       return id;
     });
@@ -578,7 +580,12 @@ export function whatsAppDriver(options: WhatsAppDriverOptions): MessagingDriver 
             session: handle.session,
           }),
         );
-      return new WhatsAppTransport({ runtime, handle, identity: me, workspaceId: identity.workspaceId });
+      return new WhatsAppTransport({
+        runtime,
+        handle,
+        identity: () => ({ ...me, lid: whatsAppIdentity(handle)?.lid ?? me.lid }),
+        workspaceId: identity.workspaceId,
+      });
     },
   };
 }

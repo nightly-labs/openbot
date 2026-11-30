@@ -34,6 +34,7 @@ const voiceRuntimeFiles = [
   "onnxruntime.dll",
   "onnxruntime_providers_shared.dll",
   "no-arena.cfg",
+  "silero_vad_v5.onnx",
 ];
 const voiceHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/voice-transcription-host.js");
 const speechHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/voice-speech-host.js");
@@ -43,6 +44,9 @@ await Promise.all([
   access(executablePath),
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/package.json")),
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/dist/index.js")),
+  ...["conpty.node", "conpty_console_list.node"].map((name) =>
+    access(resolve(resourcesPath, "app.asar.unpacked/node_modules/@lydell/node-pty-win32-x64", name)),
+  ),
   access(
     resolve(
       resourcesPath,

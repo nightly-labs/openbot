@@ -156,6 +156,8 @@ export const messages = defineMessages("chat", {
   "chat.marker.instructionsView": "View",
   "chat.marker.instructionsUndo": "Undo",
   "chat.marker.instructionsUndone": "Undone",
+  "chat.marker.keepWorking": "Keep working",
+  "chat.marker.keepWorkingMessage": "Keep working on my request from where you stopped.",
   "chat.usageLimit.title": "{provider} usage limit reached",
   "chat.usageLimit.modelTitle": "{model} usage limit reached",
   "chat.usageLimit.onHold": "Message on hold",
@@ -174,6 +176,7 @@ export const messages = defineMessages("chat", {
   "chat.marker.settingLink": "Showed a setting",
   "chat.settingLink.desktopOnly": "Open it in the OpenBot app on your computer.",
   "chat.settingLink.agentChatOnly": "Open it in your chat with this agent.",
+  "chat.settingLink.adminOnly": "Only the server owner or an admin can change this setting.",
   "chat.marker.skillSuggestion": "Suggested a skill",
   "chat.marker.mcpSignIn": "Asked you to sign in to an MCP server",
   "chat.marker.serverInstall": "Made a command to install a server",
@@ -530,4 +533,13 @@ export const messages = defineMessages("chat", {
   "chat.feedbackWithdrawn.title": "Report removed",
   "chat.feedbackWithdrawn.badge": "Removed",
   "chat.feedbackWithdrawn.body": "Your report is not on GitHub anymore. To send a corrected report, ask the agent.",
+  "chat.remoteContent.pictureNotLoaded":
+    "Picture from {host}. It was not loaded, because remote content is off on this server.",
+  "chat.remoteContent.loadPicture": "Load picture",
+  "chat.remoteContent.diagramNotDrawn":
+    "This diagram can load a picture from another web site. It was not drawn, because remote content is off on this server.",
+  "chat.remoteContent.loadDiagram": "Load diagram",
+  "chat.remoteContent.pageStatic":
+    "Shown without scripts and remote content, because remote content is off on this server.",
+  "chat.remoteContent.runPage": "Run page",
 });

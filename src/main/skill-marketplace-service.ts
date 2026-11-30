@@ -55,7 +55,7 @@ import {
 } from "./skill-package";
 
 const DRAFT_LIFETIME_MS = 30 * 60 * 1000;
-const CATALOG_VERSION_LIFETIME = "60 seconds";
+const CATALOG_VERSION_LIFETIME = "10 minutes";
 const SKILL_FOLDER_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 
 interface Draft {
@@ -250,7 +250,7 @@ export class SkillMarketplaceService {
 
   #availableVersion(skillId: string): Effect.Effect<number, SkillMarketplaceFailure> {
     return skillId.startsWith("local-skill-")
-      ? this.get(skillId).pipe(Effect.map((detail) => detail.version))
+      ? Effect.suspend(() => this.requireLocalLibrary().revision(skillId)).pipe(toSkillMarketplaceFailure)
       : Cache.get(this.#catalogVersions, skillId);
   }
 

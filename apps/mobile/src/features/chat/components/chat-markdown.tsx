@@ -122,6 +122,7 @@ interface TextPresentation {
   fontScale: number;
   t: MobileTranslate;
   linkFavicons: boolean;
+  remoteContent: boolean;
   direction: TextDirection;
   tone: BubbleTone | undefined;
   chipBackground: string;
@@ -910,6 +911,57 @@ function TableCopyActions({
   );
 }
 
+function isDisplayMath(token: Token): token is MathToken {
+  return tokenIs(token, "inlineMath") && token.display;
+}
+
+function isBlankInline(token: Token): boolean {
+  return token.type === "br" || token.type === "checkbox" || (tokenIs(token, "text") && !token.text.trim());
+}
+
+function trimmedEdge(token: Token | undefined, trim: (text: string) => string): Token[] {
+  if (!token) return [];
+  if (!tokenIs(token, "text") || token.tokens) return [token];
+  return [{ ...token, text: trim(token.text) }];
+}
+
+function textRun(token: Tokens.Paragraph | Tokens.Text, run: Token[]): Token[] {
+  const start = run.findIndex((child) => !isBlankInline(child));
+  if (start < 0) return [];
+  const end = run.findLastIndex((child) => !isBlankInline(child));
+  const edges = run.slice(start, end + 1);
+  const first = trimmedEdge(edges[0], (text) => text.trimStart());
+  const tokens =
+    edges.length === 1
+      ? trimmedEdge(first[0], (text) => text.trimEnd())
+      : [...first, ...edges.slice(1, -1), ...trimmedEdge(edges.at(-1), (text) => text.trimEnd())];
+  const raw = tokens.map((child) => child.raw).join("");
+  return [{ ...token, raw, text: raw, tokens }];
+}
+
+const displayMathSplits = new WeakMap<Token, Token[]>();
+
+function withDisplayMathBlocks(tokens: Token[]): Token[] {
+  return tokens.flatMap((token) => {
+    if (!(tokenIs(token, "paragraph") || tokenIs(token, "text")) || !token.tokens?.some(isDisplayMath)) return [token];
+    const cached = displayMathSplits.get(token);
+    if (cached) return cached;
+    const blocks: Token[] = [];
+    let run: Token[] = [];
+    for (const child of token.tokens) {
+      if (!isDisplayMath(child)) {
+        run.push(child);
+        continue;
+      }
+      blocks.push(...textRun(token, run), { ...child, type: "blockMath" });
+      run = [];
+    }
+    blocks.push(...textRun(token, run));
+    displayMathSplits.set(token, blocks);
+    return blocks;
+  });
+}
+
 function MarkdownBlocks({
   tokens,
   presentation,
@@ -919,9 +971,10 @@ function MarkdownBlocks({
   presentation: TextPresentation;
   inList?: boolean;
 }) {
+  const blocks = useMemo(() => withDisplayMathBlocks(tokens), [tokens]);
   return (
     <View className={inList ? "min-w-0 gap-1.5" : "min-w-0 gap-2.5"}>
-      {sourceEntries(tokens, (token) => token.raw).map(({ value: token, offset }) => (
+      {sourceEntries(blocks, (token) => token.raw).map(({ value: token, offset }) => (
         <MarkdownBlock key={offset} token={token} presentation={presentation} inList={inList} />
       ))}
     </View>
@@ -1012,6 +1065,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
             language={token.lang}
             streaming={presentation.streaming}
             tone={presentation.tone}
+            remoteContent={presentation.remoteContent}
           />
         ) : (
           <ChatCodeBlock
@@ -1109,6 +1163,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   agents = NO_AGENTS,
   finished = false,
   linkFavicons = true,
+  remoteContent = false,
   fontWeight,
   inline: inlineOnly = false,
   tone,
@@ -1136,6 +1191,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   selectable?: boolean;
   agents?: readonly MobileAgent[];
   linkFavicons?: boolean;
+  remoteContent?: boolean;
 }) {
   const textReveal = useMotionPreference("textReveal");
   const fontScale = useFontScale();
@@ -1152,13 +1208,13 @@ export const ChatMarkdown = memo(function ChatMarkdown({
     () => (finished ? finishedReplyReveal(tokens) : createReplyReveal(tokens)),
     [tokens, finished],
   );
-  const { tokens: visibleTokens, flushed } = useReplyPlayback(reveal, playback);
+  const { tokens: visibleTokens, playing } = useReplyPlayback(reveal, playback);
   const themeForeground = useThemeColor("foreground");
   const textColor = String(useCSSVariable("--openbot-text-primary"));
   const chipBackground = tone?.chip ?? withAlpha(textColor, "14");
   const codeColor = tone?.foreground ?? themeForeground;
   const { t } = useText();
-  const animateTail = (streaming || (Boolean(playback?.enabled) && !flushed)) && animationEnabled && textReveal;
+  const animateTail = (streaming || playing) && animationEnabled && textReveal;
   const presentation = useMemo<TextPresentation>(
     () => ({
       selectable,
@@ -1172,7 +1228,8 @@ export const ChatMarkdown = memo(function ChatMarkdown({
       streaming,
       finished,
       animateTail,
-      linkFavicons,
+      linkFavicons: linkFavicons && remoteContent,
+      remoteContent,
       direction: layoutDirection(),
       tone,
       chipBackground,
@@ -1183,6 +1240,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
     }),
     [
       linkFavicons,
+      remoteContent,
       selectable,
       compact,
       color,

@@ -113,6 +113,7 @@ export interface SettingsModalProps {
   referralApi?: ReferralDesktopApi | undefined;
   licenseApi?: LicenseDesktopApi | undefined;
   creditsApi?: CreditsDesktopApi | undefined;
+  creditsChanges?: number | undefined;
   onCreditsChange?: ((credits: CreditsState) => void) | undefined;
   onBuyCredits?: ((serverId: string | null) => void) | undefined;
   onContactUs?: (() => void) | undefined;
@@ -163,6 +164,12 @@ export function SettingsModal(props: SettingsModalProps) {
     () => props.open && activeTab() === "billing",
     (state) => props.onCreditsChange?.(state),
     { activity: true },
+  );
+  createEffect(
+    () => props.creditsChanges ?? 0,
+    (changes) => {
+      if (changes > 0 && untrack(() => props.open && activeTab() === "billing")) void credits.load();
+    },
   );
   const hostedServers = createSettingsHostedServersStore(props, () => activeTab() === "billing");
   const voice = createSettingsVoiceStore(() => props.open && activeTab() === "voice");
