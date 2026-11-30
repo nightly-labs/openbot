@@ -100,6 +100,7 @@ const slackRequestSchema = z.object({
   team_id: z.string().optional(),
   team: z.object({ id: z.string() }).nullish(),
   authorizations: z.array(z.object({ team_id: z.string() })).optional(),
+  event_time: z.int().positive().optional().catch(undefined),
   event: z
     .object({
       type: z.string().optional(),
@@ -107,6 +108,10 @@ const slackRequestSchema = z.object({
       thread_ts: z.string().optional(),
       bot_id: z.string().optional(),
       subtype: z.string().optional(),
+      tokens: z
+        .object({ bot: z.array(z.string()).optional() })
+        .optional()
+        .catch(undefined),
     })
     .optional()
     .catch(undefined),
@@ -194,6 +199,13 @@ export interface RemoteApiAppOptions {
   handoff?: AppHandoff | null;
   ingressForward?: IngressForward | null;
   authEventApplied?: () => void;
+  slackWorkspaceRemoved?: (removal: SlackWorkspaceRemoval) => Effect.Effect<void, { readonly message: string }>;
+}
+
+export interface SlackWorkspaceRemoval {
+  appId: string;
+  teamId: string;
+  removedAt: number;
 }
 
 export function applyAuthEvent(signal: SignalService, event: RemoteAuthEvent): void {
@@ -259,6 +271,21 @@ export function createRemoteApiApp(
     return runtime.runPromise(ingressForward.forward(origin, home, request, body, address), {
       signal: request.signal,
     });
+  };
+  const releaseSlackWorkspace = (
+    workspace: { appId: string; teamId: string },
+    removedAt: number,
+    abort: AbortSignal,
+  ): Promise<boolean> => {
+    const removed = options.slackWorkspaceRemoved;
+    if (!removed) return Promise.resolve(true);
+    return runtime.runPromise(
+      removed({ appId: workspace.appId, teamId: workspace.teamId, removedAt }).pipe(
+        Effect.as(true),
+        Effect.catch(() => Effect.succeed(false)),
+      ),
+      { signal: abort },
+    );
   };
   const keepLocally = (forward: ForwardCheck): "keep" | "refuse" | "unavailable" => {
     if (forward.kind === "forwarded") return isThisHome(forward.home) ? "keep" : "refuse";
@@ -331,32 +358,39 @@ export function createRemoteApiApp(
           return slackResponse({ status: 200, contentType: "text/plain", body: slack.challenge });
         }
         if (slack.appId !== signer.appId) return slackResponse({ status: 401 });
-        if (!signal.holdsSlackRoute(slack.appId, slack.teamId)) {
-          const moved = await handOff(request, body, remoteAddress);
-          if (moved) return moved;
-          const route: IngressRoute = { platform: "slack", appId: slack.appId, teamId: slack.teamId };
-          const forwarded = await forwardToHome(route, request, body, address, forward);
-          if (forwarded) return forwarded;
-          const kept = keepLocally(forward);
-          if (kept === "refuse") return forwardRefusedResponse();
-          if (kept === "unavailable") return slackResponse({ status: 503 });
-        }
-        if (!signal.acceptSlackRequest(`team:${slack.teamId}`)) return slackResponse({ status: 429 });
-        const retryNum = Number(request.headers.get("x-slack-retry-num") ?? "");
-        const retryReason = request.headers.get("x-slack-retry-reason");
-        return slackResponse(
-          await runtime.runPromise(
-            signal.deliverSlack(slack.appId, slack.teamId, {
-              kind,
-              retryNum: Number.isInteger(retryNum) && retryNum >= 0 && retryNum < 100 ? retryNum : null,
-              retryReason: retryReason && SLACK_RETRY_REASON_PATTERN.test(retryReason) ? retryReason : null,
-              body,
-              wakes: slack.wakes,
-              chatter: slack.chatter,
-            }),
-            { signal: request.signal },
-          ),
-        );
+        const deliver = async (): Promise<Response> => {
+          if (!signal.holdsSlackRoute(slack.appId, slack.teamId)) {
+            const moved = await handOff(request, body, remoteAddress);
+            if (moved) return moved;
+            const route: IngressRoute = { platform: "slack", appId: slack.appId, teamId: slack.teamId };
+            const forwarded = await forwardToHome(route, request, body, address, forward);
+            if (forwarded) return forwarded;
+            const kept = keepLocally(forward);
+            if (kept === "refuse") return forwardRefusedResponse();
+            if (kept === "unavailable") return slackResponse({ status: 503 });
+          }
+          if (!signal.acceptSlackRequest(`team:${slack.teamId}`)) return slackResponse({ status: 429 });
+          const retryNum = Number(request.headers.get("x-slack-retry-num") ?? "");
+          const retryReason = request.headers.get("x-slack-retry-reason");
+          return slackResponse(
+            await runtime.runPromise(
+              signal.deliverSlack(slack.appId, slack.teamId, {
+                kind,
+                retryNum: Number.isInteger(retryNum) && retryNum >= 0 && retryNum < 100 ? retryNum : null,
+                retryReason: retryReason && SLACK_RETRY_REASON_PATTERN.test(retryReason) ? retryReason : null,
+                body,
+                wakes: slack.wakes,
+                chatter: slack.chatter,
+              }),
+              { signal: request.signal },
+            ),
+          );
+        };
+        const delivered = await deliver();
+        if (slack.removedAt === null) return delivered;
+        return (await releaseSlackWorkspace(slack, slack.removedAt, request.signal))
+          ? delivered
+          : slackResponse({ status: 503 });
       },
       { parse: "none" },
     )
@@ -677,7 +711,10 @@ function slackDeliveryKind(contentType: string | null): SlackDeliveryKind | null
 function slackRequest(
   kind: SlackDeliveryKind,
   body: Uint8Array,
-): { challenge: string } | { appId: string; teamId: string; wakes: boolean; chatter: boolean } | null {
+):
+  | { challenge: string }
+  | { appId: string; teamId: string; wakes: boolean; chatter: boolean; removedAt: number | null }
+  | null {
   let value: unknown;
   try {
     const text = new TextDecoder().decode(body);
@@ -701,8 +738,18 @@ function slackRequest(
       event.subtype !== "message_changed" &&
       event.subtype !== "message_deleted" &&
       (event.channel_type === "im" || event.thread_ts !== undefined));
+  const removed =
+    kind === "events" &&
+    (event?.type === "app_uninstalled" || (event?.type === "tokens_revoked" && (event.tokens?.bot?.length ?? 0) > 0));
+  const eventTime = parsed.data.event_time;
   return teamId && appId && SLACK_ID_PATTERN.test(teamId) && SLACK_ID_PATTERN.test(appId)
-    ? { appId, teamId, wakes, chatter: kind === "events" && event?.type === "message" && !wakes }
+    ? {
+        appId,
+        teamId,
+        wakes,
+        chatter: kind === "events" && event?.type === "message" && !wakes,
+        removedAt: removed && eventTime !== undefined ? eventTime * 1_000 : null,
+      }
     : null;
 }
 

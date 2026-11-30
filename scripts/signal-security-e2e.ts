@@ -244,6 +244,8 @@ const hostWakes: Array<{ hostId: string; wake: boolean }> = [];
 const slackWakes: Array<{ teamId: string; wake: boolean }> = [];
 const SLEEPING_SLACK_TEAM = "T0E2ESLEEPS";
 const SLEEPING_SLACK_HOST_ID = "host-slack-sleeping";
+const slackRemovals: Array<{ appId: string; teamId: string; removedAt: number }> = [];
+const FAILED_SLACK_REMOVAL_TEAM = "T0E2EKEEPS";
 function readBody(request: IncomingMessage): Promise<string> {
   return new Promise((resolveBody, reject) => {
     const chunks: Buffer[] = [];
@@ -295,6 +297,10 @@ function startControlPlane(port: number): Promise<Server> {
     if (path === "/v2/remote/telegram-route/validate") return answer(200, { chats: payload.chats });
     if (path === "/v2/remote/slack-route/validate")
       return answer(200, { teams: payload.teams.map((team: { id: string }) => team.id) });
+    if (path === "/v2/remote/slack-route/removed") {
+      slackRemovals.push({ appId: payload.appId, teamId: payload.teamId, removedAt: payload.removedAt });
+      return answer(payload.teamId === FAILED_SLACK_REMOVAL_TEAM ? 500 : 204);
+    }
     if (path === "/v2/remote/telegram-route/link")
       return payload.code === LINK_CODE ? answer(200, { hostId: LINK_HOST_ID, linkedAt: Date.now() }) : answer(404);
     if (path === "/v2/remote/route-wake") {
@@ -1229,6 +1235,88 @@ try {
     expect(uninstalled === 503, `app_uninstalled: ${uninstalled}`);
     return "channel message 200; mention, direct message, thread reply, app_uninstalled 503";
   });
+
+  await check(
+    "A signed Slack uninstall releases the workspace in the account service with no host socket",
+    async () => {
+      const eventTime = Math.floor(Date.now() / 1_000);
+      const post = async (
+        teamId: string,
+        event: { type: string; tokens?: { bot?: string[]; oauth?: string[] } },
+        signed = true,
+      ) => {
+        const body = JSON.stringify({
+          type: "event_callback",
+          api_app_id: SLACK_APP_ID,
+          team_id: teamId,
+          event_time: eventTime,
+          event,
+        });
+        const time = nowSeconds();
+        return (await postSlack(body, time, signed ? slackSignature(body, time) : "v0=bad")).status;
+      };
+      const removals = () => JSON.stringify(slackRemovals);
+      const slackHost = async (hostId: string, teamId: string) => {
+        const peer = await connect(signalUrl);
+        peer.socket.addEventListener("message", (event) => {
+          const frame = JSON.parse(String(event.data));
+          if (frame.type === "slack-delivery")
+            peer.socket.send(
+              JSON.stringify({ type: "slack-delivery-result", version: 1, requestId: frame.requestId, status: 200 }),
+            );
+        });
+        peer.socket.send(
+          JSON.stringify({
+            type: "hello",
+            version: 1,
+            peer: "ingress",
+            token: await remoteTicket({ hostId, membershipId: `${hostId}:host` }),
+            slackRoute: await sign(
+              { hid: hostId, teams: [{ id: teamId, appId: SLACK_APP_ID, linkedAt: 1_000 }] },
+              SLACK_ROUTE_AUDIENCE,
+            ),
+          }),
+        );
+        await peer.next((frame) => frame.includes('"type":"ready"'), "ready after a Slack hello");
+        return peer;
+      };
+      const deliveries = (peer: Peer) =>
+        peer.frames.filter((frame) => frame.includes('"type":"slack-delivery"')).length;
+      const unsigned = await post("T0E2EGONE", { type: "app_uninstalled" }, false);
+      await post("T0E2EUSER", { type: "tokens_revoked", tokens: { oauth: ["U0E2E"] } });
+      expect(unsigned === 401, `unsigned uninstall: ${unsigned}`);
+      expect(slackRemovals.length === 0, `an unsigned uninstall or a user token revocation released: ${removals()}`);
+      const held = await slackHost("host-slack-held", "T0E2EHELD");
+      const kept = await slackHost("host-slack-keeps", FAILED_SLACK_REMOVAL_TEAM);
+      const heldAnswer = await post("T0E2EHELD", { type: "app_uninstalled" });
+      const uninstalled = await post("T0E2EGONE", { type: "app_uninstalled" });
+      const botRevoked = await post("T0E2EBOT", { type: "tokens_revoked", tokens: { bot: ["B0E2E"] } });
+      const failed = await post(FAILED_SLACK_REMOVAL_TEAM, { type: "app_uninstalled" });
+      expect(heldAnswer === 200 && deliveries(held) === 1, `holder: ${heldAnswer}, ${deliveries(held)} deliveries`);
+      expect(failed === 503 && deliveries(kept) === 1, `failed release: ${failed}, ${deliveries(kept)} deliveries`);
+      held.socket.close();
+      kept.socket.close();
+      const removedAt = eventTime * 1_000;
+      expect(
+        removals() ===
+          JSON.stringify(
+            ["T0E2EHELD", "T0E2EGONE", "T0E2EBOT", FAILED_SLACK_REMOVAL_TEAM].map((teamId) => ({
+              appId: SLACK_APP_ID,
+              teamId,
+              removedAt,
+            })),
+          ),
+        `released workspaces: ${removals()}`,
+      );
+      expect(
+        controlPlaneCalls.filter((call) => call.path === "/v2/remote/slack-route/removed").every((call) => call.signed),
+        "Signal sent an unsigned Slack release.",
+      );
+      expect(uninstalled === 503, `app_uninstalled with no host socket: ${uninstalled}`);
+      expect(botRevoked === 503, `bot tokens_revoked with no host socket: ${botRevoked}`);
+      return "unsigned 401 and user token revocation: no release; holder gets the uninstall (200) and the workspace is released; no host socket 503 and released; bot tokens_revoked released; failed release 503 after delivery";
+    },
+  );
 
   await check("A Slack event above 64 KiB reaches only a host that takes large Slack bodies", async () => {
     const slackIngress = async (hostId: string, teamId: string, largeSlackBodies: boolean) => {

@@ -4,7 +4,13 @@ import { type IngressRoute, ROUTE_HOST_STATES } from "@openbot/contracts/signal-
 import type { Server } from "bun";
 import { Context, Effect, Layer, ManagedRuntime, Option, Schema, Semaphore } from "effect";
 import { goAwayRoute } from "./admin-go-away";
-import { applyAuthEvent, createRemoteApiApp, decodeAuthEvent, prometheusMetrics } from "./app";
+import {
+  applyAuthEvent,
+  createRemoteApiApp,
+  decodeAuthEvent,
+  prometheusMetrics,
+  type SlackWorkspaceRemoval,
+} from "./app";
 import { readRemoteApiConfig } from "./config";
 import type { DiscordApi } from "./discord-api";
 import { DiscordGateway, type DiscordGatewayHandoff } from "./discord-gateway";
@@ -116,6 +122,7 @@ class ControlPlane extends Context.Service<
       routes: import("@openbot/contracts/signal-protocol/webhook-route").WebhookRoute[],
     ): Effect.Effect<string[], ControlPlaneError>;
     discordGuildRemoved(guildId: string): Effect.Effect<void, ControlPlaneError>;
+    slackWorkspaceRemoved(removal: SlackWorkspaceRemoval): Effect.Effect<void, ControlPlaneError>;
     routeWake(route: IngressRoute, wake: boolean): Effect.Effect<RouteWake, ControlPlaneError>;
     supportsRouteWake(): Effect.Effect<boolean>;
     hostWake(hostId: string): Effect.Effect<RouteWake, ControlPlaneError>;
@@ -376,6 +383,18 @@ class ControlPlane extends Context.Service<
                 ? Effect.void
                 : Effect.fail(
                     new ControlPlaneError({ message: "The account service did not unlink the Discord guild." }),
+                  ),
+            releaseResponse,
+          ),
+        ),
+        slackWorkspaceRemoved: Effect.fn("ControlPlane.slackWorkspaceRemoved")((removal) =>
+          Effect.acquireUseRelease(
+            ask("/v2/remote/slack-route/removed", removal),
+            (response) =>
+              response.ok || response.status === 404
+                ? Effect.void
+                : Effect.fail(
+                    new ControlPlaneError({ message: "The account service did not unlink the Slack workspace." }),
                   ),
             releaseResponse,
           ),
@@ -699,6 +718,7 @@ const app = createRemoteApiApp(config, signal, signalRuntime, turnRelays, entry,
   authEventApplied: () => {
     lastAuthEventAt = Date.now();
   },
+  slackWorkspaceRemoved: (removal) => controlPlaneService.slackWorkspaceRemoved(removal),
 });
 const listen = () => {
   app.listen({
