@@ -32,10 +32,6 @@ export function AccountUsageDetails(props: {
   const [now, setNow] = createSignal(Date.now());
   const clock = window.setInterval(() => setNow(Date.now()), RESET_CLOCK_MS);
   onCleanup(() => window.clearInterval(clock));
-  const paceToggleShown = (row: AccountUsageProviderRow) =>
-    row.windows.some(
-      (usageWindow) => usagePaceRemainingPercent(usageWindow.durationMins, usageWindow.resetsAt, now()) !== null,
-    );
   const fades = createScrollFades();
   onCleanup(() => fades.stop());
   createEffect(
@@ -115,23 +111,7 @@ export function AccountUsageDetails(props: {
                     </>
                   }
                 >
-                  <span class="account-usage-provider-heading">
-                    <strong class="account-usage-provider-name">{row().name}</strong>
-                    <Show when={paceToggleShown(row()) ? props.pace : undefined}>
-                      {(pace) => (
-                        <PaceToggle
-                          label={t("account.usage.paceLines", { name: row().name })}
-                          shown={pace().shown.includes(accountUsageRowKey(row()))}
-                          onChange={(shown) => pace().onChange(accountUsageRowKey(row()), shown)}
-                        />
-                      )}
-                    </Show>
-                  </span>
-                  <AccountUsageWindowList
-                    windows={row().windows}
-                    now={now()}
-                    paceShown={props.pace?.shown.includes(accountUsageRowKey(row())) === true}
-                  />
+                  <AccountUsageProviderPace row={row()} name={row().name} now={now()} pace={props.pace} />
                 </Show>
               </li>
             )}
@@ -139,6 +119,41 @@ export function AccountUsageDetails(props: {
         </ul>
       </Show>
       <Show when={props.error}>{(message) => <p class="account-usage-popover-error">{message()}</p>}</Show>
+    </>
+  );
+}
+
+export function AccountUsageProviderPace(props: {
+  row: AccountUsageProviderRow;
+  name: string;
+  now: number;
+  pace: AccountUsagePaceChoice | undefined;
+}) {
+  const { t } = useText();
+  const key = () => accountUsageRowKey(props.row);
+  const toggleShown = () =>
+    props.row.windows.some(
+      (usageWindow) => usagePaceRemainingPercent(usageWindow.durationMins, usageWindow.resetsAt, props.now) !== null,
+    );
+  return (
+    <>
+      <span class="account-usage-provider-heading">
+        <strong class="account-usage-provider-name">{props.name}</strong>
+        <Show when={toggleShown() ? props.pace : undefined}>
+          {(pace) => (
+            <PaceToggle
+              label={t("account.usage.paceLines", { name: props.name })}
+              shown={pace().shown.includes(key())}
+              onChange={(shown) => pace().onChange(key(), shown)}
+            />
+          )}
+        </Show>
+      </span>
+      <AccountUsageWindowList
+        windows={props.row.windows}
+        now={props.now}
+        paceShown={props.pace?.shown.includes(key()) === true}
+      />
     </>
   );
 }

@@ -3016,6 +3016,10 @@ textarea {
   grid-column: 2 / -1;
 }
 
+.account-usage-provider > .account-usage-provider-name {
+  grid-column: 2 / -1;
+}
+
 .account-usage-pace-toggle.ui-button {
   width: var(--openbot-space-4);
   height: var(--openbot-space-4);
