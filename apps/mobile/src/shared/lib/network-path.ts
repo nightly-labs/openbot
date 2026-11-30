@@ -1,23 +1,48 @@
 import * as Network from "expo-network";
 import { AppState } from "react-native";
+import {
+  type NetworkChange,
+  type NetworkPoint,
+  networkChange,
+  rememberedPoint,
+  strongerChange,
+  usableAddress,
+} from "./network-change";
 
-/**
- * Tells when the phone moves to another kind of network, such as from Wi-Fi to mobile data, so the
- * connections can start again on the new network. The WebView's `online` event does not fire
- * for that move, and a connection on the old network can stay open with no data. A return to the
- * app reads the network again, because a move in the background reports no change on some phones.
- * A loss of the network is not a move: the next connected network is compared with the one before it.
- */
-const listeners = new Set<() => void>();
+const SETTLE_MS = 1_000;
+
+const listeners = new Set<(change: NetworkChange) => void>();
 let subscriptions: { remove(): void }[] = [];
-let previous: Network.NetworkStateType | undefined;
+let previous: NetworkPoint | undefined;
+let pending: NetworkChange | null = null;
+let settleTimer: ReturnType<typeof setTimeout> | null = null;
+let reading = 0;
+
+function emit(): void {
+  if (settleTimer !== null) clearTimeout(settleTimer);
+  settleTimer = null;
+  const change = pending;
+  pending = null;
+  if (change) for (const notify of listeners) notify(change);
+}
+
+async function point(state: Network.NetworkState): Promise<NetworkPoint | undefined> {
+  if (state.isConnected !== true || !state.type || state.type === Network.NetworkStateType.NONE) return undefined;
+  const address = await Network.getIpAddressAsync().catch(() => null);
+  return { type: state.type, address: usableAddress(address) };
+}
 
 function record(state: Network.NetworkState): void {
-  const type = state.isConnected === true ? state.type : undefined;
-  if (type === undefined) return;
-  const moved = previous !== undefined && type !== previous;
-  previous = type;
-  if (moved) for (const notify of listeners) notify();
+  const current = ++reading;
+  void point(state).then((next) => {
+    if (current !== reading || !next || listeners.size === 0) return;
+    const change = previous ? networkChange(previous, next) : null;
+    previous = rememberedPoint(previous, next);
+    if (!change) return;
+    pending = strongerChange(pending, change);
+    if (pending === "moved") emit();
+    else settleTimer ??= setTimeout(emit, SETTLE_MS);
+  });
 }
 
 function read(): void {
@@ -28,8 +53,7 @@ function read(): void {
     .catch(() => undefined);
 }
 
-/** Calls `listener` at each move to another kind of network. Returns the function that stops it. */
-export function subscribeNetworkMoves(listener: () => void): () => void {
+export function subscribeNetworkMoves(listener: (change: NetworkChange) => void): () => void {
   listeners.add(listener);
   if (subscriptions.length === 0) {
     subscriptions = [
@@ -38,7 +62,6 @@ export function subscribeNetworkMoves(listener: () => void): () => void {
         if (state === "active") read();
       }),
     ];
-    // The listener reports only changes: without the current network, it would miss the first move.
     read();
   }
   return () => {
@@ -47,5 +70,8 @@ export function subscribeNetworkMoves(listener: () => void): () => void {
     for (const subscription of subscriptions) subscription.remove();
     subscriptions = [];
     previous = undefined;
+    pending = null;
+    if (settleTimer !== null) clearTimeout(settleTimer);
+    settleTimer = null;
   };
 }

@@ -1,6 +1,3 @@
-// The terminal of a local agent. See `../agent-terminals.ts`. A shell runs any command, so only the
-// main window may use it: every other window of the app has the same origin.
-
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   isTerminalOpenInput,
@@ -22,7 +19,6 @@ export interface TerminalIpcDependencies {
     open: OmitThisParameter<AgentTerminals["open"]>;
     close: OmitThisParameter<AgentTerminals["close"]>;
   };
-  /** The `webContents` id of the main window, or null when it is closed. */
   mainRendererId: () => number | null;
 }
 

@@ -335,6 +335,12 @@ export function InstallOpenBotVPS() {
         another service user, back up that user's actual home instead.
       </p>
 
+      <p>
+        OpenBot also keeps a root-only copy of the keyring at <code>/srv/openbot-keyring</code>, and restores it if
+        something on the server damages the keyring. Your backup does not need it. Before you restore a backup from
+        another server onto this VPS, delete <code>/srv/openbot-keyring</code>.
+      </p>
+
       <p>Stop OpenBot before making a consistent copy, then start it again when the copy is complete:</p>
 
       <pre>
@@ -403,9 +409,11 @@ export function InstallOpenBotVPS() {
       </p>
 
       <p>
-        <strong>Can I move my existing agents to the VPS?</strong> Yes. Choose the VPS as the destination when using an
-        appropriate import or transfer flow. Reading local Hermes folders belongs to the local desktop flow; a joined
-        VPS uses a ZIP import.
+        <strong>Can I move my existing agents to the VPS?</strong> Yes. If you administer both servers, open{" "}
+        <strong>Transfer</strong> in <strong>Server settings</strong> in the desktop app and choose{" "}
+        <strong>Copy to another server</strong>. Pick the server that has the agents and choose this VPS as the
+        destination. You can copy the agents in one step without handling a file. ZIP import still works. To read a
+        local Hermes folder, use the OpenBot desktop app on the computer where the folder is stored.
       </p>
     </>
   );

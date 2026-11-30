@@ -1,5 +1,5 @@
 import { Cause, Effect, Exit, Option, Result, Schema } from "effect";
-import type { AccountAnalytics, EmailKind, EmailResult } from "./account-analytics";
+import type { AccountAnalytics, EmailKind, EmailMailbox, EmailResult } from "./account-analytics";
 import {
   AMBIGUOUS_DELIVERY_ERRORS,
   AUTOMATED_EMAIL_HEADERS,
@@ -8,6 +8,7 @@ import {
   prepareContactMessage,
   prepareEmailCode,
   prepareLicenseEmail,
+  prepareOwnerTransferEmail,
   prepareTeamInvite,
   prepareWelcomeEmail,
   RATE_LIMITED_DELIVERY_ERROR,
@@ -19,6 +20,7 @@ import type {
   ContactMessageDelivery,
   EmailCodeDelivery,
   LicenseEmailDelivery,
+  OwnerTransferEmailDelivery,
   TeamInviteEmailDelivery,
   WelcomeEmailDelivery,
   WorkerBindings,
@@ -34,18 +36,32 @@ export type EmailDeliveryBindings = Pick<
   | "EMAIL_SMTP_PORT"
   | "EMAIL_SMTP_USERNAME"
   | "EMAIL_SMTP_PASSWORD"
+  | "EMAIL_SMTP_OVERFLOW_USERNAME"
+  | "EMAIL_SMTP_OVERFLOW_PASSWORD"
+  | "EMAIL_SMTP_OVERFLOW_2_USERNAME"
+  | "EMAIL_SMTP_OVERFLOW_2_PASSWORD"
+  | "EMAIL_SMTP_OVERFLOW_3_USERNAME"
+  | "EMAIL_SMTP_OVERFLOW_3_PASSWORD"
   | "EMAIL_FROM"
+  | "EMAIL_REPLY_TO"
   | "EMAIL_LICENSE_FROM"
+  | "EMAIL_LICENSE_REPLY_TO"
   | "EMAIL_RELAY"
   | "EMAIL_FALLBACK"
   | "EMAIL_DELIVERY_WEBHOOK_URL"
   | "EMAIL_DELIVERY_WEBHOOK_SECRET"
 >;
 
-/** The SMTP mailbox, and the Cloudflare Email Service binding that sends when the mailbox cannot. */
+interface OverflowMailbox {
+  mailbox: EmailMailbox;
+  smtp: SmtpEmailConfig;
+}
+
 interface EmailSenders {
   smtp: SmtpEmailConfig;
+  overflow: OverflowMailbox[];
   fallback: SendEmail | null;
+  inbox: string;
 }
 
 export function createEmailCodeDelivery(
@@ -89,6 +105,16 @@ export function createTeamInviteEmailDelivery(
   return senders ? { send: (message) => deliver(analytics, "team_invite", senders, prepareTeamInvite(message)) } : null;
 }
 
+export function createOwnerTransferEmailDelivery(
+  bindings: EmailDeliveryBindings,
+  analytics: AccountAnalytics,
+): OwnerTransferEmailDelivery | null {
+  const senders = readEmailSenders(bindings);
+  return senders
+    ? { send: (message) => deliver(analytics, "owner_transfer", senders, prepareOwnerTransferEmail(message)) }
+    : null;
+}
+
 export function createContactMessageDelivery(
   bindings: EmailDeliveryBindings,
   analytics: AccountAnalytics,
@@ -96,7 +122,7 @@ export function createContactMessageDelivery(
   const senders = readEmailSenders(bindings);
   return senders
     ? {
-        send: (message) => deliver(analytics, "contact", senders, prepareContactMessage(senders.smtp.from, message)),
+        send: (message) => deliver(analytics, "contact", senders, prepareContactMessage(senders.inbox, message)),
       }
     : null;
 }
@@ -109,31 +135,21 @@ export function createWelcomeEmailDelivery(
   return senders ? { send: (message) => deliver(analytics, "welcome", senders, prepareWelcomeEmail(message)) } : null;
 }
 
-/**
- * License emails go from `EMAIL_LICENSE_FROM` through the same SMTP account, so that account must be
- * allowed to send as it. An empty value uses `EMAIL_FROM`.
- */
 export function createLicenseEmailDelivery(
   bindings: EmailDeliveryBindings,
   analytics: AccountAnalytics,
 ): LicenseEmailDelivery | null {
   const senders = readEmailSenders(bindings);
   if (!senders) return null;
+  const from = bindings.EMAIL_LICENSE_FROM?.trim() || senders.smtp.from;
   const licenseSenders = {
     ...senders,
-    smtp: { ...senders.smtp, from: bindings.EMAIL_LICENSE_FROM?.trim() || senders.smtp.from },
+    smtp: { ...senders.smtp, from },
+    inbox: bindings.EMAIL_LICENSE_REPLY_TO?.trim() || from,
   };
   return { send: (message) => deliver(analytics, "license", licenseSenders, prepareLicenseEmail(message)) };
 }
 
-/**
- * Sends through the SMTP mailbox, and through Cloudflare when SMTP surely did not send the message.
- * When both fail, the SMTP failure is the answer, so a sender limit keeps its countdown, unless the
- * Cloudflare send may have reached the recipient.
- *
- * The fallback uses only the time left in `EMAIL_CODE_DELIVERY_BUDGET_MS`: after it, a replay of the
- * sign-in request takes a code that is still pending as sent.
- */
 const deliver = Effect.fn("EmailDelivery.deliver")(function* (
   analytics: AccountAnalytics,
   kind: EmailKind,
@@ -142,21 +158,24 @@ const deliver = Effect.fn("EmailDelivery.deliver")(function* (
 ): Effect.fn.Return<void, SmtpFailure | EmailDeliveryError> {
   const prepared = yield* Effect.result(prepare);
   if (Result.isFailure(prepared)) {
-    analytics.track(null, { name: "email_sent", kind, result: "failed" });
+    analytics.track(null, { name: "email_sent", kind, result: "failed", mailbox: "primary" });
     return yield* prepared.failure;
   }
-  const message = prepared.success;
+  const message = withInboxReply(senders, prepared.success);
   const startedAt = Date.now();
-  const smtp = yield* Effect.result(tracked(analytics, "email_sent", kind, sendPrivateEmail(senders.smtp, message)));
+  const primary = yield* Effect.result(
+    trackedSmtp(analytics, kind, "primary", sendPrivateEmail(senders.smtp, message)),
+  );
+  if (Result.isSuccess(primary)) return;
+  const smtp = yield* Effect.result(sendThroughOverflow(analytics, kind, senders, message, primary.failure, startedAt));
   if (Result.isSuccess(smtp)) return;
   if (!senders.fallback || !canFallBack(smtp.failure.message)) return yield* smtp.failure;
   const remainingMs = EMAIL_CODE_DELIVERY_BUDGET_MS - (Date.now() - startedAt);
-  if (remainingMs < CLOUDFLARE_MIN_SEND_MS) return yield* smtp.failure;
+  if (remainingMs < MIN_SEND_MS) return yield* smtp.failure;
   console.warn("Email delivery falls back to Cloudflare:", { kind, reason: smtp.failure.message });
   const fallback = yield* Effect.result(
-    tracked(
+    trackedFallback(
       analytics,
-      "email_fallback_sent",
       kind,
       sendThroughCloudflare(
         senders.fallback,
@@ -170,11 +189,37 @@ const deliver = Effect.fn("EmailDelivery.deliver")(function* (
   return yield* AMBIGUOUS_DELIVERY_ERRORS.has(fallback.failure.message) ? fallback.failure : smtp.failure;
 });
 
-// After these SMTP failures the message surely did not leave: a sender limit, a refusal of the
-// sender or the message, or a connection that stopped before `DATA`. An unknown result may have
-// reached the recipient, so a second send could deliver it twice. Invalid input or a refused
-// recipient fails on any sender, and a configuration error must show in the logs, not hide behind
-// the fallback.
+const sendThroughOverflow = Effect.fn("EmailDelivery.overflow")(function* (
+  analytics: AccountAnalytics,
+  kind: EmailKind,
+  senders: EmailSenders,
+  message: PreparedEmailMessage,
+  primaryFailure: SmtpFailure,
+  startedAt: number,
+): Effect.fn.Return<void, SmtpFailure | EmailDeliveryError> {
+  if (primaryFailure.message !== RATE_LIMITED_DELIVERY_ERROR) return yield* primaryFailure;
+  for (const overflow of senders.overflow) {
+    const remainingMs = EMAIL_CODE_DELIVERY_BUDGET_MS - (Date.now() - startedAt);
+    if (remainingMs < MIN_SEND_MS) break;
+    const sent = yield* Effect.result(
+      trackedSmtp(
+        analytics,
+        kind,
+        overflow.mailbox,
+        sendPrivateEmail(overflow.smtp, message).pipe(
+          Effect.timeoutOrElse({
+            duration: remainingMs,
+            orElse: () => Effect.fail(new EmailDeliveryError({ message: "email_delivery_unknown" })),
+          }),
+        ),
+      ),
+    );
+    if (Result.isSuccess(sent)) return;
+    if (AMBIGUOUS_DELIVERY_ERRORS.has(sent.failure.message)) return yield* sent.failure;
+  }
+  return yield* primaryFailure;
+});
+
 function canFallBack(message: string): boolean {
   return (
     !AMBIGUOUS_DELIVERY_ERRORS.has(message) &&
@@ -184,10 +229,8 @@ function canFallBack(message: string): boolean {
   );
 }
 
-// The binding has no cancel signal. A send that passes this deadline may still reach the recipient.
 const CLOUDFLARE_SEND_TIMEOUT_MS = 10_000;
-// Below this, a send would end as unknown more often than it would succeed.
-const CLOUDFLARE_MIN_SEND_MS = 2_000;
+const MIN_SEND_MS = 2_000;
 
 const sendThroughCloudflare = Effect.fn("EmailDelivery.cloudflare")(function* (
   binding: SendEmail,
@@ -219,32 +262,35 @@ const sendThroughCloudflare = Effect.fn("EmailDelivery.cloudflare")(function* (
   );
 });
 
-// Only an error code goes to the log: the error text can hold the address of the recipient.
 function cloudflareErrorCode(error: unknown): string {
   const code = error instanceof Error && "code" in error ? error.code : undefined;
   if (typeof code === "string" && /^[A-Za-z0-9_.-]{1,64}$/u.test(code)) return code;
   return error instanceof Error ? error.name : typeof error;
 }
 
-/**
- * Sends one analytics event with the result of a send, so a dashboard can show the use of the hourly
- * quota of the mailbox (`email_sent`) and how often Cloudflare sends instead (`email_fallback_sent`).
- * The webhook path does not use the mailbox, so it sends none.
- */
-function tracked<E extends { message: string }>(
+function trackedSmtp<E extends { message: string }>(
   analytics: AccountAnalytics,
-  name: "email_sent" | "email_fallback_sent",
+  kind: EmailKind,
+  mailbox: EmailMailbox,
+  send: Effect.Effect<void, E>,
+): Effect.Effect<void, E> {
+  return Effect.onExit(send, (exit) =>
+    Effect.sync(() => analytics.track(null, { name: "email_sent", kind, result: sendResult(exit), mailbox })),
+  );
+}
+
+function trackedFallback<E extends { message: string }>(
+  analytics: AccountAnalytics,
   kind: EmailKind,
   send: Effect.Effect<void, E>,
 ): Effect.Effect<void, E> {
   return Effect.onExit(send, (exit) =>
-    Effect.sync(() => analytics.track(null, { name, kind, result: sendResult(exit) })),
+    Effect.sync(() => analytics.track(null, { name: "email_fallback_sent", kind, result: sendResult(exit) })),
   );
 }
 
 function sendResult(exit: Exit.Exit<void, { message: string }>): EmailResult {
   if (Exit.isSuccess(exit)) return "accepted";
-  // A stopped send can stop after the server took the message.
   if (Cause.hasInterruptsOnly(exit.cause)) return "unknown";
   const error = Cause.findErrorOption(exit.cause);
   if (Option.isNone(error)) return "failed";
@@ -254,7 +300,48 @@ function sendResult(exit: Exit.Exit<void, { message: string }>): EmailResult {
 
 function readEmailSenders(bindings: EmailDeliveryBindings): EmailSenders | null {
   const smtp = readSmtpConfig(bindings);
-  return smtp ? { smtp, fallback: bindings.EMAIL_FALLBACK ?? null } : null;
+  if (!smtp) return null;
+  const inbox = bindings.EMAIL_REPLY_TO?.trim() || smtp.from;
+  return { smtp, overflow: readOverflowMailboxes(bindings, smtp), fallback: bindings.EMAIL_FALLBACK ?? null, inbox };
+}
+
+function readOverflowMailboxes(bindings: EmailDeliveryBindings, primary: SmtpEmailConfig): OverflowMailbox[] {
+  return [
+    readOverflowMailbox(
+      "overflow_2",
+      bindings.EMAIL_SMTP_OVERFLOW_2_USERNAME,
+      bindings.EMAIL_SMTP_OVERFLOW_2_PASSWORD,
+      primary,
+    ),
+    readOverflowMailbox(
+      "overflow_3",
+      bindings.EMAIL_SMTP_OVERFLOW_3_USERNAME,
+      bindings.EMAIL_SMTP_OVERFLOW_3_PASSWORD,
+      primary,
+    ),
+    readOverflowMailbox(
+      "overflow",
+      bindings.EMAIL_SMTP_OVERFLOW_USERNAME,
+      bindings.EMAIL_SMTP_OVERFLOW_PASSWORD,
+      primary,
+    ),
+  ].flat();
+}
+
+function readOverflowMailbox(
+  mailbox: EmailMailbox,
+  rawUsername: string | undefined,
+  password: string | undefined,
+  primary: SmtpEmailConfig,
+): OverflowMailbox[] {
+  const username = rawUsername?.trim();
+  if (!username || !password) return [];
+  return [{ mailbox, smtp: { ...primary, username, password, from: username } }];
+}
+
+function withInboxReply(senders: EmailSenders, message: PreparedEmailMessage): PreparedEmailMessage {
+  if (message.replyTo || senders.inbox === senders.smtp.from) return message;
+  return { ...message, replyTo: senders.inbox };
 }
 
 function readSmtpConfig(bindings: EmailDeliveryBindings): SmtpEmailConfig | null {

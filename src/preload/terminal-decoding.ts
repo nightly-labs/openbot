@@ -1,5 +1,3 @@
-// The terminal of a local agent, as main sends it. See `src/main/agent-terminals.ts`.
-
 import {
   isTerminalExit,
   isTerminalOutput,

@@ -6,10 +6,11 @@ import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references"
 import type { AttachmentSummary, BrowserTakeoverRequest } from "@openbot/contracts/ipc";
 import { markdownInlinePlainText, markdownPlainText } from "@openbot/contracts/markdown-preview-text";
 import { useIsFocused } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Button, Spinner, Typography } from "heroui-native";
 import CircleX from "lucide-react-native/icons/circle-x";
 import CornerUpRight from "lucide-react-native/icons/corner-up-right";
 import GitFork from "lucide-react-native/icons/git-fork";
+import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import {
   type ComponentProps,
   createContext,
@@ -19,6 +20,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -33,22 +35,31 @@ import {
   type ViewInstance,
   type ViewStyle,
 } from "react-native";
+import { GestureDetector, type PanGesture } from "react-native-gesture-handler";
 import Animated, {
   Easing,
+  Extrapolation,
+  FadeIn,
   FadeInDown,
+  interpolate,
   Keyframe,
   ReduceMotion,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
+  withSequence,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useCSSVariable } from "uniwind";
+import { useCSSVariable, useUniwind } from "uniwind";
 import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar";
 import { ChatActivityRow, type ChatActivitySpec } from "@/features/chat/components/chat-activity-row";
-import { type ApprovalDecision, approvalTitle, ChatApprovalCard } from "@/features/chat/components/chat-approval-card";
+import { ChatAppSuggestion, ChatMcpSignIn } from "@/features/chat/components/chat-app-suggestion";
+import { type ApprovalDecision, ChatApprovalCard } from "@/features/chat/components/chat-approval-card";
 import { ChatExchangeGroup, ChatExchangeMarker } from "@/features/chat/components/chat-exchange-marker";
 import { ChatMarkdown, chatMarkdownHasTable } from "@/features/chat/components/chat-markdown";
+import { ChatMemoryChanges } from "@/features/chat/components/chat-memory-changes";
 import { ChatPlan } from "@/features/chat/components/chat-plan";
 import { ChatQuestionPrompt } from "@/features/chat/components/chat-question-prompt";
 import {
@@ -58,12 +69,19 @@ import {
   RoutineRunGroupRow,
   routineGroupKind,
 } from "@/features/chat/components/chat-routine-marker";
+import { ChatSubagents } from "@/features/chat/components/chat-subagents";
 import { ChatTurnStepsRow } from "@/features/chat/components/chat-turn-steps-row";
 import { useActivityPresence } from "@/features/chat/components/use-activity-presence";
 import { CHAT_ROW_GAP, type ChatMotion } from "@/features/chat/components/use-chat-motion";
 import { useFoldScrollAnchor } from "@/features/chat/components/use-fold-scroll-anchor";
-import { useMessageArrivals } from "@/features/chat/components/use-message-arrivals";
+import {
+  ArrivalEntrancesContext,
+  useArrivalEntrance,
+  useMessageArrivals,
+} from "@/features/chat/components/use-message-arrivals";
 import type { QuestionPromptController } from "@/features/chat/components/use-question-prompt";
+import { approvalTitle } from "@/features/chat/model/approval-text";
+import { chatListView } from "@/features/chat/model/chat-list-view";
 import {
   type ChatBubbleMessage,
   type ChatMarkerGroup,
@@ -71,13 +89,20 @@ import {
   chatRowHolding,
   chatRowIndex,
   firstChatRowOf,
-  groupExchangeMarkers,
-  groupRoutineRunMarkers,
   indexChatMessages,
 } from "@/features/chat/model/chat-messages";
 import type { TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { readableOn } from "@/features/onboarding/model/onboarding-colors";
-import { useMessageColor } from "@/features/settings/model/message-color";
+import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
+import { useChatBackdrop } from "@/features/settings/model/chat-backdrop";
+import { useChatRowShown, useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
+import {
+  MEMBER_BUBBLE_SHARE,
+  mixColor,
+  PLAIN_BUBBLE_SHARE,
+  tintedMessageColor,
+  useMessageColor,
+} from "@/features/settings/model/message-color";
 import { useRoutineCollapsePreference } from "@/features/settings/model/routine-collapse";
 import { stopReadAloud } from "@/features/voice/model/message-reading";
 import { useConnectionAppearance } from "@/features/workspace/components/use-connection-appearance";
@@ -87,17 +112,25 @@ import type { PendingApproval } from "@/features/workspace/model/pending-approva
 import { useColumnWidth } from "@/shared/components/adaptive-split";
 import { haptics } from "@/shared/lib/haptics";
 import { useMotionPreference, useReducedMotion } from "@/shared/lib/motion";
-import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { END_X, lineDirectionStyle, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { type BubbleTone, bubbleTone } from "../model/bubble-tone";
-import { chatDayLabels } from "../model/chat-day-markers";
 import { mentionDraft } from "../model/chat-mentions";
 import type { ChatTarget } from "../model/chat-target";
-import { type MessageFileTarget, messageFileDirectory, messageFileTarget } from "../model/message-file-target";
+import {
+  type MessageFileTarget,
+  messageChipFileNames,
+  messageFileDirectory,
+  messageFileTarget,
+  messageLinkFileTargets,
+  messageTargetFileName,
+} from "../model/message-file-target";
+import { messageTime } from "../model/message-time";
 import { isStreamingReply } from "../model/reply-reveal";
 import { uploadProgressAt } from "../model/upload-progress";
 import { type AttachmentTint, ChatAttachmentView } from "./chat-attachment";
+import { useChatBackdropBase } from "./chat-backdrop-layer";
+import { ChatSolidSurfaceProvider } from "./chat-bubble-fill";
 import { ChatFileActionsContext, type OpenMessageFile, useMessageFileOpener } from "./chat-file-actions";
 import { ChatImageGallery } from "./chat-image-gallery";
 import { ChatImageGeneration, imageGenerationStatus } from "./chat-image-generation";
@@ -106,66 +139,46 @@ import { ChatMessageActionsButton, ChatMessageReactions, useMessageActions } fro
 import { ChatMessageGesture } from "./chat-message-gesture";
 import { ChatOutboxStatus, OutboxMessageMenu, type OutboxRowStatus } from "./chat-outbox-status";
 import { ChatSelectableText } from "./chat-selectable-text";
+import {
+  type ChatSwipeGesture,
+  ChatSwipeGestureContext,
+  type ChatTimeReveal,
+  ChatTimeRevealContext,
+  ChatTimesMountedContext,
+  MESSAGE_TIME_WIDTH,
+} from "./chat-swipe-gesture";
 import { ChatTagActionsContext, useTaggedTabOpener } from "./chat-tag-actions";
+import { ChatVideoGeneration } from "./chat-video-generation";
 import { HistoryShownContext } from "./use-history-shown";
+import { KeptOpenContext } from "./use-kept-open";
 import { useReplyHaptics } from "./use-reply-haptics";
 
-/** The most movement and time of a touch that ends the selection: more is a scroll or a hold. */
 const TAP_SLOP = 10;
 const TAP_DURATION_MS = 400;
-/** The selection handles stand this far out of the row of the selected message. */
 const HANDLE_MARGIN = 24;
 
 type ThinkingRow = Extract<ChatMessage, { kind: "thinking" }>;
-/** A row that draws a message or a marker. */
 type MessageRowMessage = Exclude<ChatMessage, ThinkingRow> | ChatMarkerGroup;
-/**
- * A row of the list. Thinking steps show in the activity row or in the steps row above the answer.
- * Only the thinking row of a finished turn with no answer draws its steps row itself.
- */
 type VisibleMessage = MessageRowMessage | ThinkingRow;
 const NO_ROWS: VisibleMessage[] = [];
-/**
- * While the chat opens on Android, the list renders only the latest rows, which the reader sees
- * first. The older rows come when the chat is in place, above the rows on screen.
- */
 const OPENING_ROWS = 6;
-/** The opening rows reach back to the latest user message when it is this near the end. */
 const OPENING_ROWS_TO_USER = 12;
 const ROW_STYLE = { paddingBottom: CHAT_ROW_GAP };
-/** The side padding of the list. */
 const LIST_PADDING = 16;
-/** A user's text bubble is at most this part of the list width, as `max-w-[92%]` on its row. */
+const ANCHOR_SHOWN_SHARE = 0.25;
 const USER_BUBBLE_WIDTH = 0.92;
 
-/** The list keeps the sizes it measured by message, so rows that stay keep their place when the data changes. */
 function rowKey(message: VisibleMessage): string {
   return message.id;
 }
-/**
- * The size of a user bubble, an agent reply and a marker line differ a lot, so each kind has its own
- * average. The list places a row that it has not measured at the average of its kind, and moves the
- * rows when the real size differs: a fast scroll then stops with a jump. Routine groups differ in
- * size by state and count, so `routineGroupKind` gives them kinds of their own.
- */
 function rowType(message: VisibleMessage, routineGroups: RoutineGroupsState): string {
   if (message.kind === "message") return message.author;
   if (message.kind === "routine-run-group") return routineGroupKind(routineGroups, message);
   return message.kind;
 }
-// A typical row of a mixed chat: a short reply with its action row. It decides how many rows the
-// list prepares before it has measured any.
 const ESTIMATED_ROW_SIZE = 150;
-// The list renders one screen of rows above and below the visible rows, so a row has mounted and
-// has its size before it comes into view. Chat rows are tall: the default of 250 pixels often
-// prepares less than one row, and a quick scroll showed empty space and rows that grew in place.
 const DRAW_SCREENS = 1;
-// A scroll faster than about a screen per half second marks the list "light". A row that mounts then
-// keeps the space of its previews and media, and draws them when the list slows down. The
-// default threshold is three times faster, so an ordinary quick scroll rendered every row in full.
 const ADAPTIVE_RENDER = { enterVelocity: 1.5, exitVelocity: 0.5 };
-// Older messages that a page adds at the top, and rows that change size above the visible rows, do
-// not move the messages that the reader sees.
 const KEEP_VISIBLE_POSITION = { data: true, size: true };
 const FOLLOW_END = { animated: false, on: { dataChange: true, itemLayout: true, footerLayout: true, layout: true } };
 
@@ -173,76 +186,38 @@ const USER_MESSAGE_ENTRANCE = FadeInDown.duration(240)
   .easing(Easing.bezier(0.23, 1, 0.32, 1))
   .withInitialValues({ opacity: 0, transform: [{ translateY: 12 }] })
   .reduceMotion(ReduceMotion.System);
-const REPLY_SIZE = { duration: 180, easing: Easing.bezier(0.23, 1, 0.32, 1), reduceMotion: ReduceMotion.System };
-// The pill takes over from the activity row, so it fades rather than grows from nothing: its first
-// measurement is already the size of the first revealed word.
+const PROGRESS_UPDATE_ENTRANCE = FadeIn.duration(220)
+  .easing(Easing.bezier(0.23, 1, 0.32, 1))
+  .reduceMotion(ReduceMotion.System);
 const REPLY_APPEAR = { duration: 220, easing: Easing.bezier(0.23, 1, 0.32, 1), reduceMotion: ReduceMotion.Never };
-/**
- * The corner of a message bubble. React Native draws a radius as at most half of the shorter side,
- * so a one-line bubble is a pill and a taller one keeps this corner, with no measurement.
- */
 const BUBBLE_CORNER = { borderCurve: "circular", borderRadius: 22 } as const;
 
 function ChatBubble({
   children,
   agent,
   collapsed = false,
-  animateSize,
   className,
   style,
+  fill,
 }: PropsWithChildren<{
   agent: boolean;
+  fill: string | undefined;
   collapsed?: boolean;
-  /** Off when Settings turns reply animation off: the background takes each new size at once. */
-  animateSize: boolean;
   className: string;
   style: ComponentProps<typeof Animated.View>["style"];
 }>) {
-  // An animated size needs a layout event in JS for each new size. Android sends them late enough
-  // that the background trails the text, so there, as with the animation off, the background fills
-  // the bubble in the same layout pass as the text.
-  const sized = agent && animateSize && !isAndroid;
-  const size = useSharedValue({ width: 0, height: 0, measured: false });
   const shown = useSharedValue(collapsed ? 0 : 1);
   useEffect(() => {
     shown.set(collapsed ? 0 : withTiming(1, REPLY_APPEAR));
   }, [collapsed, shown]);
-  const background = useAnimatedStyle(() => {
-    if (!sized) return { opacity: shown.get() };
-    const { width, height, measured } = size.get();
-    // The first measurement is adopted without motion; only later growth during streaming animates.
-    return {
-      opacity: shown.get(),
-      width: measured ? withTiming(width, REPLY_SIZE) : width,
-      height: measured ? withTiming(height, REPLY_SIZE) : height,
-    };
-  });
+  const background = useAnimatedStyle(() => ({ opacity: shown.get() }));
   return (
-    <Animated.View
-      className={className}
-      style={[style, BUBBLE_CORNER]}
-      onLayout={
-        sized
-          ? ({ nativeEvent }) => {
-              const previous = size.get();
-              size.set({
-                width: nativeEvent.layout.width,
-                height: nativeEvent.layout.height,
-                measured: previous.measured || previous.width > 0,
-              });
-            }
-          : undefined
-      }
-    >
-      {/* Only the childless background resizes. The list measures the actual
-          content once, without a layout animation moving its native anchor. */}
+    <Animated.View className={className} style={[style, BUBBLE_CORNER]}>
       {agent ? (
         <Animated.View
-          // A new view when the setting changes, so a filled background keeps no animated size.
-          key={sized ? "sized" : "filled"}
           pointerEvents="none"
-          className="absolute left-0 top-0 bg-control/60"
-          style={[BUBBLE_CORNER, sized ? null : StyleSheet.absoluteFill, background]}
+          className={fill ? undefined : "bg-control/60"}
+          style={[BUBBLE_CORNER, StyleSheet.absoluteFill, fill ? { backgroundColor: fill } : null, background]}
         />
       ) : null}
       {children}
@@ -252,41 +227,39 @@ function ChatBubble({
 
 interface ChatMessageListProps {
   target: ChatTarget;
-  /** False while the chat opens on Android: the list has only its latest rows until the chat is in place. */
+  bubbleSurface: string;
+  swipeGesture?: ChatSwipeGesture;
+  pullShift?: SharedValue<number>;
+  pullGesture?: PanGesture;
   rowsShown: boolean;
-  /** Something covers the list, such as the voice mode, so screen readers skip it. */
   accessibilityHidden?: boolean;
   activity?: MobileAgentActivity;
-  /** The activity of each member agent that works in a channel. An agent chat has only `activity`. */
   activities?: MobileAgentActivity[];
   agents: MobileAgent[];
   motion: ChatMotion;
   sending: boolean;
-  /** The host accepted the sent message, and its turn does not show yet. */
   awaitingTurn: boolean;
   keyboardOffset: number;
   canSend: boolean;
   online: boolean;
   appActive: boolean;
   activeTurnId: string | null;
-  /** The steps row of each finished turn, by the id of its first answer or, with no answer, of its thinking row. */
   turnSummaries?: ReadonlyMap<string, TurnStepsSummary>;
-  /** Opens the thinking of a turn. Absent where no sheet can show it, such as a channel. */
   onOpenTurn?: (turnId: string) => void;
+  onOpenSubagents?: (messageId: string) => void;
+  onOpenMemoryChanges?: (messageId: string) => void;
+  onKeepWorking?: () => void;
   questionForm?: QuestionPromptController;
-  /** Opens the form of an open question, in a channel where several agents can ask. */
   onSelectQuestion?: (messageId: string) => void;
-  /** Rows under the activity, such as the tasks that the agent works on. */
   activityAccessory?: ReactNode;
-  /** The approvals that this chat's agents wait on, shown below the activity as on the desktop. */
   approvals?: readonly PendingApproval[];
-  /** The browser requests that this chat's agents wait on. The phone shows them above the composer. */
   browserRequests?: readonly BrowserTakeoverRequest[];
   serverName?: string;
   onRespondApproval?: (approval: PendingApproval, decision: ApprovalDecision) => Promise<void>;
+  readsWholeApprovals?: boolean;
+  onLoadWholeApproval?: (approval: PendingApproval) => Promise<void>;
   foreground: ViewStyle["backgroundColor"];
   historyState: "ready" | "connecting" | "waiting" | "loading" | "error";
-  /** True while the chat shows the messages that the phone kept and reads its latest page. */
   catchingUp?: boolean;
   messages: ChatMessage[];
   messageAliases: ReadonlyMap<string, string>;
@@ -300,109 +273,77 @@ interface ChatMessageListProps {
   topInset: number;
   onRetryHistory: () => void;
   onReply?: (message: ChatBubbleMessage) => void;
-  /** Copies the conversation through a message of `branchPoints` into a new thread. */
   onBranch?: (message: ChatBubbleMessage) => void;
-  /** Deletes a message for everyone. Absent where the host cannot delete messages. */
   onDeleteMessage?: (message: ChatBubbleMessage) => Promise<void>;
-  /** The reader can delete the messages of others too, not only the ones that they sent. */
   deletesAnyMessage?: boolean;
-  /** Marks an agent's message and the messages after it unread. Absent where the host cannot. */
   onMarkUnread?: (message: ChatBubbleMessage) => void;
-  /** The messages that Mark unread is on. All agent messages when unset. */
   markUnreadMessageIds?: ReadonlySet<string>;
-  /**
-   * The host messages from the one where the NEW line shows to the newest, in chat order. The line
-   * shows above the first row of them. Keep the set stable while its ids stay the same.
-   */
+  onTogglePin?: (message: ChatBubbleMessage, pinned: boolean) => Promise<void>;
+  pinnedMessageIds?: ReadonlySet<string>;
   unreadLineMessageIds?: ReadonlySet<string> | null;
-  /** The open channels that the text of a message can go to. Keep the list stable while it stays the same. */
   sendChannels?: readonly { id: string; name: string }[];
   onSendToChannel?: (message: ChatBubbleMessage, channelId: string) => void;
-  /** The messages that offer a branch. Keep the set stable while its ids stay the same. */
   branchPoints?: ReadonlySet<string>;
-  /**
-   * In a branch thread, the row that the "Branched from" line follows, and the source's title. A null
-   * title is a deleted source. Keep the object stable while its values stay the same.
-   */
   branchDivider?: { afterId: string; label: string | null } | null;
-  /** Opens the source of the branch. Absent where the source cannot open. */
   onOpenBranchSource?: () => void;
-  /** Sets the reader's reaction on a message. `null` removes it. */
   onReact?: (message: ChatBubbleMessage, emoji: string | null) => Promise<void>;
-  /** The message whose text the reader selects in its bubble. */
   selectingMessageId?: string | null;
   onSelectText?: (message: ChatBubbleMessage) => void;
-  /** The selected part of the message text, or an empty string. */
   onSelectionChange?: (selected: string) => void;
-  /** A tap outside the selected text ends the selection. */
   onDismissSelection?: () => void;
-  /** The message whose files are uploading, how many finished, and how to stop the rest. */
   upload?: {
     messageId: string;
     completed: number;
-    /** The sent fraction of file number `completed`, from 0 to 1. */
     current: number;
     cancelling: boolean;
     cancel: () => void;
   } | null;
-  /** The messages of this chat that wait on the phone or failed, by row id. */
   outboxStatuses?: ReadonlyMap<string, OutboxRowStatus>;
-  /** A message from search. The chat opens at its row. */
   focusMessageId?: string | null;
+  focusUnread?: boolean;
   onFocusPlaced?: () => void;
 }
 
 type ChatUpload = NonNullable<ChatMessageListProps["upload"]>;
 
-/**
- * The inputs every row shares. The list keeps this object stable while a reply streams, so a
- * streamed chunk re-renders only the row whose message changed.
- */
 interface MessageRowShared {
   agents: MobileAgent[];
   agentsById: ReadonlyMap<string, MobileAgent>;
   serverId: string;
-  canSend: boolean;
+  remoteContent: boolean;
   muted: ViewStyle["backgroundColor"];
   themeMuted: string;
   foreground: ViewStyle["backgroundColor"];
   userForeground: string;
-  /** Unset when the user's messages have no color. */
   userBubbleStyle: ComponentProps<typeof Animated.View>["style"] | undefined;
-  /** The message color for the controls of an attachment, unset with the same setting. */
   attachmentTint: AttachmentTint | undefined;
-  /** The colors of code in the user's bubble, unset with the same setting. */
   bubbleTone: BubbleTone | undefined;
+  plainBubbleFill: string | undefined;
+  solidBubbleSurface: string | undefined;
   firstMessageStyle: ComponentProps<typeof Animated.View>["style"];
-  /** Arriving replies animate: the screen is focused, online, active, and shows the response. */
-  animationActive: boolean;
-  /** Arriving replies also play back word by word: motion and screen reader settings allow it. */
-  playbackActive: boolean;
-  /** A screen reader cannot touch and hold, so each message gets a button for its actions. */
   screenReaderEnabled: boolean;
-  /** Replies animate as they arrive: Settings and reduced motion allow it. */
-  textReveal: boolean;
   replySession: { progress: Map<string, number>; revealed: Set<string> };
   markRevealed: (id: string) => void;
   replyHaptics: ReturnType<typeof useReplyHaptics>;
   canReply: boolean;
   canReact: boolean;
-  /** The host deletes messages. A message that the reader did not send also needs `deletesAny`. */
   canDelete: boolean;
   deletesAny: boolean;
-  /** The host marks an agent's message unread for the reader. */
   canMarkUnread: boolean;
-  /** The open channels that the text of a message can go to. Empty where it cannot go to one. */
+  canPin: boolean;
   sendChannels: readonly { id: string; name: string }[];
   canSelectText: boolean;
   canSelectQuestion: boolean;
-  /** The messages that offer a branch. Empty where the chat cannot branch. */
-  branchPoints: ReadonlySet<string>;
-  /** The width inside the list padding. The iOS menu of a queued message does not limit its width. */
   listWidth: number;
-  /** The agent of an agent chat. A workspace file that a message of no agent names is in its workspace. */
   fileAgentId: string | undefined;
-  openFile: (file: MessageFileTarget, written: MessageFileTarget | null) => Promise<void>;
+  openSubagents: ((messageId: string) => void) | undefined;
+  openMemoryChanges: ((messageId: string) => void) | undefined;
+  keepWorking: (() => void) | undefined;
+  openFile: (
+    file: MessageFileTarget,
+    written: MessageFileTarget | null,
+    attachment: AttachmentSummary | undefined,
+  ) => Promise<void>;
   actions: {
     reply: (message: ChatBubbleMessage) => void;
     branch: (message: ChatBubbleMessage) => void;
@@ -410,17 +351,15 @@ interface MessageRowShared {
     react: (message: ChatBubbleMessage, emoji: string | null) => Promise<void>;
     delete: (message: ChatBubbleMessage) => Promise<void>;
     markUnread: (message: ChatBubbleMessage) => void;
-    /** Whether Mark unread is on this message. */
+    togglePin: (message: ChatBubbleMessage, pinned: boolean) => Promise<void>;
     marksUnread: (message: ChatBubbleMessage) => boolean;
     sendToChannel: (message: ChatBubbleMessage, channelId: string) => void;
     selectText: (message: ChatBubbleMessage) => void;
     selectionChange: (selected: string) => void;
-    /** The row of the selected message. A tap outside it ends the selection. */
     selectionArea: (view: ViewInstance | null) => void;
   };
 }
 
-/** Where a new chat started, as the desktop divider shows it. The agent does not see the messages above. */
 function ContextResetMarkerRow({ muted }: { muted: ViewStyle["backgroundColor"] }) {
   const { t } = useText();
   return (
@@ -434,10 +373,6 @@ function ContextResetMarkerRow({ muted }: { muted: ViewStyle["backgroundColor"] 
   );
 }
 
-/*
- * The NEW line arrives as on desktop: the badge comes in first, then each line grows out from it.
- * Layout animations run on the UI thread. Reduced motion shows the line at once.
- */
 const LINE_EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const UNREAD_BADGE_IN = new Keyframe({
   0: { opacity: 0, transform: [{ scale: 0.9 }] },
@@ -452,16 +387,9 @@ const UNREAD_LINE_IN = new Keyframe({
   .duration(340)
   .delay(60)
   .reduceMotion(ReduceMotion.System);
-// Each line grows from its end at the badge. The row runs right to left in RTL, so the ends swap.
 const LINE_BEFORE_ORIGIN = END_X === 1 ? "100% 50%" : "0% 50%";
 const LINE_AFTER_ORIGIN = END_X === 1 ? "0% 50%" : "100% 50%";
 
-/**
- * The NEW line above the first unread message of the chat, as on desktop. With chat colors on, it has
- * the agent's color, as the reader's bubbles do; else the accent of the unread marks. It animates once
- * for each new place: the list draws a row again when it scrolls back into view, and that draw shows
- * the line at once. `animated` holds the rows where it already arrived.
- */
 function UnreadLineRow({
   rowId,
   color,
@@ -506,10 +434,6 @@ function UnreadLineRow({
   );
 }
 
-/**
- * The line after the messages that a branch copied, as on desktop. A tap opens the source, unless
- * the source was deleted.
- */
 function BranchDividerRow({
   label,
   onOpen,
@@ -562,23 +486,24 @@ function playbackEligible(message: VisibleMessage) {
     message.author === "agent" &&
     (message.streaming || message.status === "completed") &&
     !message.superseded &&
+    !message.progress &&
     (!message.speaker || message.speaker.kind === "agent")
   );
 }
 
-function playbackEnabled(message: VisibleMessage, shared: MessageRowShared, arriving: boolean) {
-  return playbackEligible(message) && shared.playbackActive && arriving;
-}
-
-// The activity row stands in for a reply until its first word is played back. Rendering the
-// padded bubble before then leaves an empty pill beside the row.
-function awaitingFirstWord(message: VisibleMessage, shared: MessageRowShared, arriving: boolean, revealed: boolean) {
+function awaitingFirstWord(
+  message: VisibleMessage,
+  playing: boolean,
+  revealed: boolean,
+  progress: ReadonlyMap<string, number>,
+) {
   return (
-    message.kind === "message" &&
-    message.body.trim().length > 0 &&
-    playbackEnabled(message, shared, arriving) &&
+    playing &&
     !revealed &&
-    (shared.replySession.progress.get(message.id) ?? 0) === 0
+    message.kind === "message" &&
+    playbackEligible(message) &&
+    (progress.get(message.id) ?? 0) === 0 &&
+    message.body.trim().length > 0
   );
 }
 
@@ -591,74 +516,93 @@ const MessageRow = memo(function MessageRow({
   outbox,
   selecting = false,
   arriving,
+  animate,
+  playing,
+  playbackResumes,
+  playbackPaused,
   revealed,
+  pinned,
+  branchable,
+  canAnswer,
   shared,
 }: {
   message: MessageRowMessage;
-  /** The first message of the chat, sent from this phone: it rises from the composer. */
   isFirstUser: boolean;
   arriving: boolean;
+  animate: boolean;
+  playing: boolean;
+  playbackResumes: boolean;
+  playbackPaused: boolean;
   revealed: boolean;
-  /** The message this one replies to. */
+  pinned: boolean;
+  branchable: boolean;
+  canAnswer: boolean;
   source?: ChatMessage;
-  /** Set only on the row of the question it controls. */
   questionForm?: QuestionPromptController;
-  /** Set only on the row whose files are uploading. */
   upload?: ChatUpload;
-  /** Set only on a message that waits on the phone or failed. */
   outbox?: OutboxRowStatus;
-  /** The reader selects the text of this message in its bubble. */
   selecting?: boolean;
   shared: MessageRowShared;
 }) {
   const { t } = useText();
   const [selectionHeight, setSelectionHeight] = useState(0);
-  const waiting = awaitingFirstWord(message, shared, arriving, revealed);
-  // A message that the host does not have yet, or that still streams, has no host ID to act on:
-  // it has no actions.
+  const waiting = awaitingFirstWord(message, playing, revealed, shared.replySession.progress);
+  const entrance = useArrivalEntrance(message.id, arriving);
   const bubble = message.kind === "message" && !outbox && !message.streaming && !waiting ? message : null;
-  // A touch and hold on the bubble opens the sheet with its actions, so the text selects only after
-  // Select text in that sheet, in a read-only field that covers it with all of its text selected.
   const selectable = Boolean(bubble?.body.trim()) && shared.canSelectText;
   const messageActions = useMessageActions(
-    bubble
-      ? {
+    bubble?.progress
+      ? // A progress update is a step of its turn, as on desktop: no reply, reaction or delete.
+        {
           messageId: bubble.id,
-          copyText: messageCopyText(bubble),
+          copyText: () => messageCopyText(bubble),
           createdAt: bubble.createdAt,
-          reactions: bubble.reactions,
-          onReact: shared.canReact ? (emoji) => shared.actions.react(bubble, emoji) : undefined,
-          onReply: shared.canReply ? () => shared.actions.reply(bubble) : undefined,
-          onBranch: shared.branchPoints.has(bubble.id) ? () => shared.actions.branch(bubble) : undefined,
           onSelectText: selectable ? () => shared.actions.selectText(bubble) : undefined,
-          onDelete:
-            shared.canDelete && (shared.deletesAny || bubble.mine) ? () => shared.actions.delete(bubble) : undefined,
-          // As on desktop, only an agent's message marks the chat unread from it.
-          onMarkUnread:
-            shared.canMarkUnread && bubble.author === "agent" && shared.actions.marksUnread(bubble)
-              ? () => shared.actions.markUnread(bubble)
-              : undefined,
-          sendToChannel:
-            shared.sendChannels.length > 0 && bubble.body.trim()
-              ? {
-                  channels: shared.sendChannels,
-                  onSend: (channelId) => shared.actions.sendToChannel(bubble, channelId),
-                }
-              : undefined,
-          readAloudId: bubble.author === "agent" ? bubble.id : undefined,
+          readAloudId: bubble.id,
         }
-      : null,
+      : bubble
+        ? {
+            messageId: bubble.id,
+            copyText: () => messageCopyText(bubble),
+            createdAt: bubble.createdAt,
+            reactions: bubble.reactions,
+            onReact: shared.canReact ? (emoji) => shared.actions.react(bubble, emoji) : undefined,
+            onReply: shared.canReply ? () => shared.actions.reply(bubble) : undefined,
+            onBranch: branchable ? () => shared.actions.branch(bubble) : undefined,
+            onSelectText: selectable ? () => shared.actions.selectText(bubble) : undefined,
+            onDelete:
+              shared.canDelete && (shared.deletesAny || bubble.mine) ? () => shared.actions.delete(bubble) : undefined,
+            onMarkUnread:
+              shared.canMarkUnread && bubble.author === "agent" && shared.actions.marksUnread(bubble)
+                ? () => shared.actions.markUnread(bubble)
+                : undefined,
+            pinned,
+            onTogglePin: shared.canPin ? () => shared.actions.togglePin(bubble, !pinned) : undefined,
+            sendToChannel:
+              shared.sendChannels.length > 0 && bubble.body.trim()
+                ? {
+                    channels: shared.sendChannels,
+                    onSend: (channelId) => shared.actions.sendToChannel(bubble, channelId),
+                  }
+                : undefined,
+            readAloudId: bubble.author === "agent" ? bubble.id : undefined,
+            files: bubble.attachments?.length
+              ? { serverId: shared.serverId, attachments: bubble.attachments }
+              : undefined,
+          }
+        : null,
   );
   const {
     agents,
     agentsById,
     serverId,
-    canSend,
     muted,
     themeMuted,
     foreground,
     userForeground,
     userBubbleStyle,
+    plainBubbleFill,
+    solidBubbleSurface,
     firstMessageStyle,
     replySession,
     markRevealed,
@@ -666,7 +610,7 @@ const MessageRow = memo(function MessageRow({
     actions,
   } = shared;
   const eligible = playbackEligible(message);
-  const enabled = playbackEnabled(message, shared, arriving);
+  const enabled = eligible && playing;
   const complete = message.kind === "message" && message.status === "completed";
   const playback = useMemo(
     () =>
@@ -676,6 +620,9 @@ const MessageRow = memo(function MessageRow({
             complete,
             progress: replySession.progress,
             enabled,
+            active: playbackResumes,
+            paused: playbackPaused,
+            revealed,
             onWord: (word: string, index: number) => {
               markRevealed(message.id);
               replyHaptics.onWord(word, index);
@@ -687,29 +634,49 @@ const MessageRow = memo(function MessageRow({
             onComplete: replyHaptics.onComplete,
           }
         : undefined,
-    [eligible, message.id, complete, replySession.progress, enabled, markRevealed, replyHaptics],
+    [
+      eligible,
+      message.id,
+      complete,
+      replySession.progress,
+      enabled,
+      playbackResumes,
+      playbackPaused,
+      revealed,
+      markRevealed,
+      replyHaptics,
+    ],
   );
-  // The author of a channel message: its agent, or a person.
   const speaker = message.kind === "message" && message.speaker ? agentsById.get(message.speaker.id) : undefined;
-  // A workspace file is in the workspace of the agent that wrote the message, as on desktop. A person's
-  // message in a channel names shared files only.
   const fileAgentId = message.kind !== "message" ? undefined : message.speaker ? speaker?.id : shared.fileAgentId;
   const fileBody = message.kind === "message" ? message.body : "";
   const finishedBody = message.kind !== "message" || !isStreamingReply(message);
-  // A table stands out of the bubble, between the bubbles of the text around it, as the screen is too
-  // narrow for a table in a bubble. While the reader selects text, the message is one bubble again,
-  // so the selectable text can cover it.
   const tableOutside = useMemo(() => chatMarkdownHasTable(fileBody, finishedBody), [fileBody, finishedBody]);
   const openFile = shared.openFile;
+  const fileAttachments = message.kind === "message" && message.author === "agent" ? message.attachments : undefined;
   const openMessageFile = useMemo<OpenMessageFile>(() => {
     const directory = messageFileDirectory(fileBody);
-    return (text) => {
-      const target = messageFileTarget(text, directory, fileAgentId);
-      return target ? () => void openFile(target.file, target.written) : null;
+    const attachmentOf = (file: MessageFileTarget) => {
+      const name = messageTargetFileName(file);
+      return fileAttachments?.find((attachment) => attachment.name === name);
     };
-  }, [fileBody, fileAgentId, openFile]);
-  // Another person in an agent chat: a person's bubble in their own colour, seeded by the member id
-  // as on desktop, so it does not read as the reader's own.
+    return {
+      code: (text) => {
+        const target = messageFileTarget(text, directory, fileAgentId);
+        return target ? () => void openFile(target.file, target.written, attachmentOf(target.file)) : null;
+      },
+      link: (href) => {
+        const target = messageLinkFileTargets(href, fileAgentId);
+        if (!target) return null;
+        return () =>
+          void openFile(
+            target.file,
+            target.written,
+            (target.written && attachmentOf(target.written)) || attachmentOf(target.file),
+          );
+      },
+    };
+  }, [fileBody, fileAgentId, fileAttachments, openFile]);
   const memberColor =
     message.kind === "message" && message.sender ? avatarHeadColor(message.sender.id, null) : undefined;
   const tone =
@@ -717,14 +684,20 @@ const MessageRow = memo(function MessageRow({
       ? shared.bubbleTone
       : undefined;
   const textColor = tone ? userForeground : foreground;
-  // A generation owns its first attachment, the image; any further files follow in order.
+  const chipFiles = useMemo(
+    () =>
+      message.kind === "message" && message.author === "agent" && finishedBody && message.attachments?.length
+        ? messageChipFileNames(fileBody, fileAgentId)
+        : null,
+    [message, finishedBody, fileBody, fileAgentId],
+  );
   const files =
     message.kind === "message"
-      ? ((message.imageGeneration ? message.attachments?.slice(1) : message.attachments) ?? [])
+      ? (
+          (message.imageGeneration || message.videoGeneration ? message.attachments?.slice(1) : message.attachments) ??
+          []
+        ).filter((attachment) => !chipFiles?.has(attachment.name))
       : [];
-  // Two or more images in one message show together, as on desktop. A message that is still
-  // sending shows the same stack at once, with the progress on each card, so it does not change
-  // its shape when the host's row replaces it.
   const gallery = message.kind === "message" ? files.filter(isStackImage) : [];
   const fileUpload = (attachment: AttachmentSummary) =>
     upload ? uploadProgressAt(files.indexOf(attachment), upload.completed, upload.current) : undefined;
@@ -736,45 +709,45 @@ const MessageRow = memo(function MessageRow({
     color: textColor,
     tone,
     playback,
-    animationEnabled: shared.animationActive && arriving,
+    animationEnabled: animate,
     align: message.kind === "message" && message.author === "user" ? ("end" as const) : ("start" as const),
+    literalWordStars: message.kind === "message" && message.author === "user",
+    remoteContent: shared.remoteContent,
   };
-  // The wrappers keep their identity while their inputs stay, so `ChatMarkdown` and its table blocks
-  // keep their memo when the row renders again for another reason, such as its actions.
   const bubbleFor = useCallback(
     (children: ReactNode, key?: string) =>
       message.kind === "message" ? (
         <ChatBubble
           key={key}
           agent={message.author === "agent"}
+          fill={plainBubbleFill}
           collapsed={waiting}
-          animateSize={shared.textReveal}
           className={
             message.author === "user"
-              ? `max-w-full self-end px-4 py-3 ${userBubbleStyle || memberColor ? "" : "bg-control/60"}`
+              ? `max-w-full self-end px-4 py-3 ${userBubbleStyle || memberColor || plainBubbleFill ? "" : "bg-control/60"}`
               : `max-w-full self-start ${waiting ? "" : "px-4 py-3"}`
           }
           style={[
             { borderCurve: "circular", overflow: "hidden" },
-            // A row with files is as wide as the list, and its column takes the width of its widest
-            // child. A percentage would be of that column: the text wraps after the row has its
-            // height, and the bubble covers the next row. The width in points does not depend on it.
             message.author === "user" && message.attachments?.length
               ? { maxWidth: shared.listWidth * USER_BUBBLE_WIDTH }
               : undefined,
             message.author === "user"
               ? memberColor
-                ? { backgroundColor: `${memberColor}38` }
-                : userBubbleStyle
+                ? {
+                    backgroundColor:
+                      (solidBubbleSurface && mixColor(solidBubbleSurface, memberColor, MEMBER_BUBBLE_SHARE)) ||
+                      `${memberColor}38`,
+                  }
+                : (userBubbleStyle ?? (plainBubbleFill ? { backgroundColor: plainBubbleFill } : undefined))
               : undefined,
           ]}
         >
           {children}
         </ChatBubble>
       ) : null,
-    [message, waiting, shared.textReveal, shared.listWidth, userBubbleStyle, memberColor],
+    [message, waiting, shared.listWidth, userBubbleStyle, memberColor, plainBubbleFill, solidBubbleSurface],
   );
-  // A table out of the user's bubble is as wide as the widest bubble and on its side.
   const sentTable = useCallback(
     (table: ReactNode, key: string) => (
       <View key={key} className="self-end" style={{ width: shared.listWidth * USER_BUBBLE_WIDTH }}>
@@ -783,7 +756,6 @@ const MessageRow = memo(function MessageRow({
     ),
     [shared.listWidth],
   );
-  // With a message color, the card of the table stands on that color, with the corners of the table.
   const tableOnColor = useCallback(
     (card: ReactNode) => (
       <Animated.View style={[{ borderRadius: 16, borderCurve: "continuous", overflow: "hidden" }, userBubbleStyle]}>
@@ -794,17 +766,33 @@ const MessageRow = memo(function MessageRow({
   );
   const rendered =
     message.kind === "routine" ? (
-      <RoutineMarkerRow key={message.id} message={message} muted={muted} />
+      <RoutineMarkerRow key={message.id} message={message} />
     ) : message.kind === "routine-run-group" ? (
-      <RoutineRunGroupRow key={message.id} group={message} muted={muted} />
+      <RoutineRunGroupRow key={message.id} group={message} />
     ) : message.kind === "context-reset" ? (
       <ContextResetMarkerRow key={message.id} muted={muted} />
+    ) : message.kind === "no-answer" ? (
+      <NoAnswerNotice key={message.id} text={message.text} />
+    ) : message.kind === "plan-stopped" ? (
+      <PlanStoppedNotice
+        key={message.id}
+        text={message.text}
+        onKeepWorking={canAnswer ? shared.keepWorking : undefined}
+      />
+    ) : message.kind === "app-suggestion" ? (
+      <ChatAppSuggestion key={message.id} serverId={serverId} messageId={message.id} appId={message.appId} />
+    ) : message.kind === "mcp-sign-in" ? (
+      <ChatMcpSignIn key={message.id} serverId={serverId} messageId={message.id} mcpServerId={message.mcpServerId} />
     ) : message.kind === "exchange-group" ? (
-      <ChatExchangeGroup key={message.id} group={message} agents={agents} agentsById={agentsById} muted={muted} />
+      <ChatExchangeGroup key={message.id} group={message} agents={agents} agentsById={agentsById} />
     ) : message.kind === "exchange" || message.kind === "channel-routing" ? (
-      <ChatExchangeMarker key={message.id} message={message} agents={agents} agentsById={agentsById} muted={muted} />
+      <ChatExchangeMarker key={message.id} message={message} agents={agents} agentsById={agentsById} />
     ) : message.kind === "plan" ? (
       <ChatPlan key={message.id} message={message} />
+    ) : message.kind === "subagents" ? (
+      <ChatSubagents key={message.id} message={message} onOpen={shared.openSubagents} />
+    ) : message.kind === "memory-changes" ? (
+      <ChatMemoryChanges key={message.id} message={message} onOpen={shared.openMemoryChanges} />
     ) : message.kind === "question" ? (
       <ChatQuestionPrompt
         key={message.id}
@@ -812,14 +800,20 @@ const MessageRow = memo(function MessageRow({
         prompt={message.prompt}
         uiBlock={message.uiBlock}
         controller={questionForm}
-        canSend={canSend}
+        canSend={canAnswer}
         onActivate={shared.canSelectQuestion ? () => actions.selectQuestion(message.id) : undefined}
       />
     ) : (
       <Animated.View
         key={message.id}
         entering={
-          arriving && !isFirstUser ? (message.author === "user" ? USER_MESSAGE_ENTRANCE : undefined) : undefined
+          entrance && !isFirstUser
+            ? message.author === "user"
+              ? USER_MESSAGE_ENTRANCE
+              : message.progress && playing
+                ? PROGRESS_UPDATE_ENTRANCE
+                : undefined
+            : undefined
         }
         className={
           message.author === "user" ? "max-w-full items-end self-end gap-2" : "max-w-full items-start self-start gap-2"
@@ -853,6 +847,14 @@ const MessageRow = memo(function MessageRow({
         {message.imageGeneration ? (
           <ChatImageGeneration
             generation={message.imageGeneration}
+            status={imageGenerationStatus(message.streaming, message.status)}
+            attachment={message.attachments?.[0]}
+            serverId={serverId}
+          />
+        ) : null}
+        {message.videoGeneration ? (
+          <ChatVideoGeneration
+            generation={message.videoGeneration}
             status={imageGenerationStatus(message.streaming, message.status)}
             attachment={message.attachments?.[0]}
             serverId={serverId}
@@ -901,8 +903,6 @@ const MessageRow = memo(function MessageRow({
             </ChatFileActionsContext>
           ) : (
             bubbleFor(
-              // The message text stays mounted while the reader selects, so it does not change size or
-              // play its reveal again. The selectable text covers it at the same place.
               <View style={selecting ? { minHeight: selectionHeight } : undefined}>
                 <View
                   style={selecting ? { opacity: 0 } : undefined}
@@ -928,8 +928,6 @@ const MessageRow = memo(function MessageRow({
       </Animated.View>
     );
   if (message.kind !== "message") return rendered;
-  // The reaction pill hangs below the bubble and moves with it on a swipe, so it is inside the
-  // gesture, with room kept under the bubble.
   const withReactions =
     messageActions.open && messageActions.shown.length > 0 ? (
       <View className="mb-5">
@@ -951,7 +949,6 @@ const MessageRow = memo(function MessageRow({
   return (
     <View
       key={message.id}
-      // The selected text: a tap here does not end the selection.
       ref={selecting ? actions.selectionArea : undefined}
       className={
         message.author === "agent"
@@ -978,7 +975,7 @@ const MessageRow = memo(function MessageRow({
       {message.author === "agent" ? (
         <ChatMessageGesture
           selecting={selecting}
-          onReply={shared.canReply ? () => actions.reply(message) : undefined}
+          onReply={shared.canReply && !message.progress ? () => actions.reply(message) : undefined}
           onHold={messageActions.open}
         >
           {withReactions}
@@ -1009,15 +1006,19 @@ const MessageRow = memo(function MessageRow({
   );
 });
 
-/**
- * What the rows read besides their message. The list renders a row again only when its message
- * changes, so the rows read the rest from this context and render again when it changes.
- */
 interface RowContextValue {
   shared: MessageRowShared;
+  rows: readonly VisibleMessage[];
+  canSend: boolean;
+  keepWorkingRowId: string | null;
+  pinnedIds: ReadonlySet<string>;
+  branchPoints: ReadonlySet<string>;
+  animationActive: boolean;
+  playbackActive: boolean;
+  playbackResumes: boolean;
+  playbackPaused: boolean;
   arrivals: ReadonlySet<string>;
   revealedIds: ReadonlySet<string>;
-  /** The rows after the latest user message, which hide while the first message rises. */
   responseIds: ReadonlySet<string>;
   responseVisible: boolean;
   responseStyle: ComponentProps<typeof Animated.View>["style"];
@@ -1029,81 +1030,327 @@ interface RowContextValue {
   selectingMessageId: string | null;
   turnSummaries: ReadonlyMap<string, TurnStepsSummary> | undefined;
   onOpenTurn: ((turnId: string) => void) | undefined;
-  /** The day and time above each message that opens a day. */
   dayLabels: ReadonlyMap<string, string>;
-  /** The "Branched from" line and the row that it follows. */
   branchDivider: { rowId: string; label: string | null; onOpen: (() => void) | undefined } | null;
-  /** The row that the NEW line shows above. */
   unreadLineRowId: string | null;
-  /** The agent color of the NEW line, with chat colors on. */
-  unreadLineColor: string | undefined;
-  /** The rows where the NEW line already arrived, so a row drawn again does not animate it again. */
-  unreadLineAnimated: Set<string>;
+  unreadLine: { color: string | undefined; animated: Set<string> };
+  highlightedRowId: string | null;
+  highlight: { color: string; shown: Set<string> };
+}
+
+const FOCUS_HIGHLIGHT_OPACITY = 0.16;
+const FOCUS_HIGHLIGHT_IN_MS = 180;
+const FOCUS_HIGHLIGHT_HOLD_MS = 900;
+const FOCUS_HIGHLIGHT_OUT_MS = 700;
+const FOCUS_HIGHLIGHT_IN = {
+  duration: FOCUS_HIGHLIGHT_IN_MS,
+  easing: Easing.out(Easing.cubic),
+  reduceMotion: ReduceMotion.Never,
+};
+const FOCUS_HIGHLIGHT_OUT = {
+  duration: FOCUS_HIGHLIGHT_OUT_MS,
+  easing: Easing.out(Easing.cubic),
+  reduceMotion: ReduceMotion.Never,
+};
+
+function FocusHighlight({ rowId, color, shown }: { rowId: string; color: string; shown: Set<string> }) {
+  const opacity = useSharedValue(0);
+  const [first] = useState(() => !shown.has(rowId));
+  useEffect(() => {
+    if (!first) return;
+    shown.add(rowId);
+    opacity.set(
+      withSequence(
+        withTiming(FOCUS_HIGHLIGHT_OPACITY, FOCUS_HIGHLIGHT_IN),
+        withDelay(FOCUS_HIGHLIGHT_HOLD_MS, withTiming(0, FOCUS_HIGHLIGHT_OUT)),
+      ),
+    );
+  }, [first, rowId, shown, opacity]);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  if (!first) return null;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      className="absolute -inset-x-2 -top-1 rounded-2xl"
+      style={[{ backgroundColor: color, bottom: CHAT_ROW_GAP - 4, borderCurve: "continuous" }, style]}
+    />
+  );
 }
 
 const RowContext = createContext<RowContextValue | null>(null);
 
-function ChatRow({ message }: { message: VisibleMessage }) {
-  const row = useContext(RowContext);
-  if (!row) return null;
-  const response = row.responseIds.has(message.id);
-  const turn = row.turnSummaries?.get(message.id);
-  const openTurn = row.onOpenTurn;
-  const day = row.dayLabels.get(message.id);
+const MESSAGE_TIME = { hour: "numeric", minute: "2-digit" } as const;
+
+function MessageTime({ createdAt, reveal }: { createdAt: string; reveal: SharedValue<number> }) {
+  const mounted = useContext(ChatTimesMountedContext);
+  return mounted ? <MessageTimeLabel createdAt={createdAt} reveal={reveal} /> : null;
+}
+
+function MessageTimeLabel({ createdAt, reveal }: { createdAt: string; reveal: SharedValue<number> }) {
+  const { format } = useText();
+  const label = useMemo(() => {
+    const at = messageTime(createdAt);
+    return Number.isNaN(at) ? null : format.date(new Date(at), MESSAGE_TIME);
+  }, [createdAt, format]);
+  const style = useAnimatedStyle(() => {
+    const distance = reveal.get();
+    return {
+      opacity: interpolate(distance, [MESSAGE_TIME_WIDTH * 0.25, MESSAGE_TIME_WIDTH], [0, 1], Extrapolation.CLAMP),
+      transform: [{ translateX: Math.max(0, MESSAGE_TIME_WIDTH - distance) * END_X }],
+    };
+  });
+  if (!label) return null;
   return (
     <Animated.View
-      style={[ROW_STYLE, response ? row.responseStyle : undefined]}
-      accessibilityElementsHidden={response && !row.responseVisible}
-      importantForAccessibility={response && !row.responseVisible ? "no-hide-descendants" : "auto"}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      className="absolute top-0 bottom-0 items-end justify-center"
+      style={[{ end: -(LIST_PADDING - 12), width: MESSAGE_TIME_WIDTH }, style]}
     >
+      <Typography.Paragraph type="body-xs" numberOfLines={1} className="text-muted">
+        {label}
+      </Typography.Paragraph>
+    </Animated.View>
+  );
+}
+
+function MessageWithTime({
+  createdAt,
+  reveal,
+  children,
+}: PropsWithChildren<{ createdAt: string | undefined; reveal: SharedValue<number> }>) {
+  const moved = useAnimatedStyle(() => ({ transform: [{ translateX: -reveal.get() * END_X }] }));
+  return (
+    <View>
+      <Animated.View style={moved}>{children}</Animated.View>
+      {createdAt ? <MessageTime createdAt={createdAt} reveal={reveal} /> : null}
+    </View>
+  );
+}
+
+interface ChatRowBodyProps {
+  message: VisibleMessage;
+  hidden: boolean;
+  responseStyle: RowContextValue["responseStyle"] | undefined;
+  highlight: { color: string; shown: Set<string> } | null;
+  day: string | undefined;
+  unreadLine: { color: string | undefined; animated: Set<string> } | null;
+  turn: TurnStepsSummary | undefined;
+  onOpenTurn: ((turnId: string) => void) | undefined;
+  branchDivider: RowContextValue["branchDivider"];
+  isFirstUser: boolean;
+  source: ChatMessage | undefined;
+  questionForm: QuestionPromptController | undefined;
+  upload: ChatUpload | undefined;
+  outbox: OutboxRowStatus | undefined;
+  selecting: boolean;
+  arriving: boolean;
+  animate: boolean;
+  playing: boolean;
+  playbackResumes: boolean;
+  playbackPaused: boolean;
+  revealed: boolean;
+  pinned: boolean;
+  branchable: boolean;
+  canAnswer: boolean;
+  shared: MessageRowShared;
+}
+
+const ChatRowBody = memo(function ChatRowBody({
+  message,
+  hidden,
+  responseStyle,
+  highlight,
+  day,
+  unreadLine,
+  turn,
+  onOpenTurn,
+  branchDivider,
+  isFirstUser,
+  source,
+  questionForm,
+  upload,
+  outbox,
+  selecting,
+  arriving,
+  animate,
+  playing,
+  playbackResumes,
+  playbackPaused,
+  revealed,
+  pinned,
+  branchable,
+  canAnswer,
+  shared,
+}: ChatRowBodyProps) {
+  const timeReveal = useContext(ChatTimeRevealContext);
+  const turnId = turn?.turnId;
+  const openTurn = useMemo(() => (onOpenTurn && turnId ? () => onOpenTurn(turnId) : undefined), [onOpenTurn, turnId]);
+  const messageRow =
+    message.kind === "thinking" ? null : (
+      <MessageRow
+        message={message}
+        isFirstUser={isFirstUser}
+        source={source}
+        questionForm={questionForm}
+        upload={upload}
+        outbox={outbox}
+        selecting={selecting}
+        arriving={arriving}
+        animate={animate}
+        playing={playing}
+        playbackResumes={playbackResumes}
+        playbackPaused={playbackPaused}
+        revealed={revealed}
+        pinned={pinned}
+        branchable={branchable}
+        canAnswer={canAnswer}
+        shared={shared}
+      />
+    );
+  return (
+    <Animated.View
+      style={[ROW_STYLE, responseStyle]}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
+    >
+      {highlight ? <FocusHighlight rowId={message.id} color={highlight.color} shown={highlight.shown} /> : null}
       {day ? (
         <Typography.Paragraph type="body-xs" align="center" className="pb-3 pt-1 text-muted">
           {day}
         </Typography.Paragraph>
       ) : null}
-      {message.id === row.unreadLineRowId ? (
-        <UnreadLineRow rowId={message.id} color={row.unreadLineColor} animated={row.unreadLineAnimated} />
-      ) : null}
-      {turn ? (
-        <ChatTurnStepsRow
-          summary={turn}
-          muted={row.shared.themeMuted}
-          onPress={openTurn ? () => openTurn(turn.turnId) : undefined}
-        />
-      ) : null}
-      {message.kind === "thinking" ? null : (
-        <MessageRow
-          message={message}
-          isFirstUser={message.id === row.firstUserId}
-          source={
-            message.kind === "message" && message.replyToMessageId
-              ? row.messagesById.get(message.replyToMessageId)
-              : undefined
-          }
-          questionForm={message.id === row.promptController?.messageId ? row.promptController : undefined}
-          upload={row.upload?.messageId === message.id ? row.upload : undefined}
-          outbox={row.outboxStatuses?.get(message.id)}
-          selecting={message.id === row.selectingMessageId}
-          arriving={row.arrivals.has(message.id)}
-          revealed={row.revealedIds.has(message.id)}
-          shared={row.shared}
-        />
+      {unreadLine ? <UnreadLineRow rowId={message.id} color={unreadLine.color} animated={unreadLine.animated} /> : null}
+      {turn ? <ChatTurnStepsRow summary={turn} muted={shared.themeMuted} onPress={openTurn} /> : null}
+      {message.kind === "message" && timeReveal ? (
+        <MessageWithTime createdAt={message.createdAt} reveal={timeReveal.offset}>
+          {messageRow}
+        </MessageWithTime>
+      ) : (
+        messageRow
       )}
-      {row.branchDivider?.rowId === message.id ? (
-        <BranchDividerRow label={row.branchDivider.label} onOpen={row.branchDivider.onOpen} muted={row.shared.muted} />
+      {branchDivider ? (
+        <BranchDividerRow label={branchDivider.label} onOpen={branchDivider.onOpen} muted={shared.muted} />
       ) : null}
     </Animated.View>
   );
+});
+
+function ChatRow({ item, index }: { item: VisibleMessage; index: number }) {
+  const row = useContext(RowContext);
+  if (!row) return null;
+  const latest = row.rows[index];
+  const message = latest?.id === item.id ? latest : item;
+  const response = row.responseIds.has(message.id);
+  const arriving = row.arrivals.has(message.id);
+  const revealed = row.revealedIds.has(message.id);
+  return (
+    <ChatRowBody
+      message={message}
+      hidden={response && !row.responseVisible}
+      responseStyle={response ? row.responseStyle : undefined}
+      highlight={message.id === row.highlightedRowId ? row.highlight : null}
+      day={row.dayLabels.get(message.id)}
+      unreadLine={message.id === row.unreadLineRowId ? row.unreadLine : null}
+      turn={row.turnSummaries?.get(message.id)}
+      onOpenTurn={row.onOpenTurn}
+      branchDivider={row.branchDivider?.rowId === message.id ? row.branchDivider : null}
+      isFirstUser={message.id === row.firstUserId}
+      source={
+        message.kind === "message" && message.replyToMessageId
+          ? row.messagesById.get(message.replyToMessageId)
+          : undefined
+      }
+      questionForm={message.id === row.promptController?.messageId ? row.promptController : undefined}
+      upload={row.upload?.messageId === message.id ? row.upload : undefined}
+      outbox={row.outboxStatuses?.get(message.id)}
+      selecting={message.id === row.selectingMessageId}
+      arriving={arriving}
+      animate={row.animationActive && (arriving || revealed)}
+      playing={arriving && row.playbackActive}
+      playbackResumes={revealed && row.playbackResumes}
+      playbackPaused={revealed && row.playbackPaused}
+      revealed={revealed}
+      pinned={row.pinnedIds.has(message.id)}
+      branchable={row.branchPoints.has(message.id)}
+      canAnswer={(message.kind === "question" && row.canSend) || message.id === row.keepWorkingRowId}
+      shared={row.shared}
+    />
+  );
 }
 
-function renderRow({ item }: { item: VisibleMessage }) {
-  return <ChatRow message={item} />;
+function renderRow({ item, index }: { item: VisibleMessage; index: number }) {
+  return <ChatRow item={item} index={index} />;
 }
 
-/**
- * The latest rows of the chat. They include the latest user message when it is near, so the list
- * keeps the same space under that message when the older rows come.
- */
+function sameRowStructure(
+  previous: readonly VisibleMessage[],
+  next: readonly VisibleMessage[],
+  type: (message: VisibleMessage) => string,
+): boolean {
+  if (previous.length !== next.length) return false;
+  for (let index = 0; index < next.length; index += 1) {
+    const before = previous[index];
+    const after = next[index];
+    if (before === after) continue;
+    if (!before || !after || before.id !== after.id || type(before) !== type(after)) return false;
+  }
+  return true;
+}
+
+function useKeptValue<T>(value: T, same: (kept: T, next: T) => boolean): T {
+  const [kept, setKept] = useState(value);
+  if (kept === value || same(kept, value)) return kept;
+  setKept(value);
+  return value;
+}
+
+function useLatest<T>(value: T) {
+  const latest = useRef(value);
+  useLayoutEffect(() => {
+    latest.current = value;
+  });
+  return latest;
+}
+
+function useListRows(rows: VisibleMessage[], type: (message: VisibleMessage) => string): VisibleMessage[] {
+  return useKeptValue(rows, (kept, next) => sameRowStructure(kept, next, type));
+}
+
+function sameRowAgents(kept: readonly MobileAgent[], next: readonly MobileAgent[]): boolean {
+  return (
+    kept.length === next.length &&
+    next.every((agent, index) => {
+      const before = kept[index];
+      return (
+        before !== undefined &&
+        before.id === agent.id &&
+        before.serverId === agent.serverId &&
+        before.name === agent.name &&
+        before.avatarSeed === agent.avatarSeed &&
+        before.avatarHue === agent.avatarHue &&
+        before.avatarColor === agent.avatarColor
+      );
+    })
+  );
+}
+
+const ListHeaderContext = createContext<ReactNode>(null);
+const ListFooterContext = createContext<ReactNode>(null);
+
+function ChatListHeader() {
+  return useContext(ListHeaderContext);
+}
+
+function ChatListFooter() {
+  return useContext(ListFooterContext);
+}
+
+const LIST_HEADER = <ChatListHeader />;
+const LIST_FOOTER = <ChatListFooter />;
+const LIST_STYLE = { flex: 1 } as const;
+
 function openingRows(rows: VisibleMessage[]): VisibleMessage[] {
   const start = Math.max(0, rows.length - OPENING_ROWS);
   const user = rows.findLastIndex((message) => message.kind === "message" && message.author === "user");
@@ -1111,14 +1358,6 @@ function openingRows(rows: VisibleMessage[]): VisibleMessage[] {
   return from === 0 ? rows : rows.slice(from);
 }
 
-/** Every image the chat can show itself in the loaded messages, in chat order. */
-function conversationImages(messages: readonly VisibleMessage[]): AttachmentSummary[] {
-  return messages.flatMap((message) =>
-    message.kind === "message" ? (message.attachments ?? []).filter(isViewableImage) : [],
-  );
-}
-
-/** The text that Copy puts on the clipboard: tags and file references show their names. */
 function messageCopyText(message: ChatBubbleMessage): string {
   const attachmentNames = new Map((message.attachments ?? []).map((attachment) => [attachment.id, attachment.name]));
   return expandAttachmentReferences(expandChatTagReferences(message.body), (reference) =>
@@ -1126,7 +1365,6 @@ function messageCopyText(message: ChatBubbleMessage): string {
   ).trim();
 }
 
-/** Under a user message whose turn failed. A reason that is missing or not safe to show uses the fallback. */
 function TurnFailure({ reason }: { reason: string | undefined }) {
   const { t, errorMessage } = useText();
   const [danger] = useCSSVariable(["--openbot-danger-text"]);
@@ -1146,10 +1384,46 @@ function TurnFailure({ reason }: { reason: string | undefined }) {
   );
 }
 
-/** The motion state that only the screen reads. It changes while the reader scrolls. */
+function PlanStoppedNotice({ text, onKeepWorking }: { text: string; onKeepWorking: (() => void) | undefined }) {
+  const { t, sourceText } = useText();
+  return (
+    <View className="gap-2 self-start px-1">
+      <Typography.Paragraph type="body-xs" numberOfLines={6} className="text-text-secondary">
+        {sourceText(text)}
+      </Typography.Paragraph>
+      {onKeepWorking ? (
+        <Button
+          size="sm"
+          variant="tertiary"
+          className="self-start rounded-full"
+          onPress={() => {
+            void haptics.selection();
+            onKeepWorking();
+          }}
+        >
+          <Button.Label className="font-sans font-semibold">{t("mobile.chat.keepWorking")}</Button.Label>
+        </Button>
+      ) : null}
+    </View>
+  );
+}
+
+function NoAnswerNotice({ text }: { text: string }) {
+  const { sourceText } = useText();
+  const [warning] = useCSSVariable(["--openbot-warning-text"]);
+  const notice = sourceText(text);
+  return (
+    <View accessible accessibilityLabel={notice} className="flex-row items-start gap-1.5 self-start px-1">
+      <TriangleAlert size={14} color={String(warning)} strokeWidth={2} style={{ marginTop: 2 }} />
+      <Typography.Paragraph type="body-xs" numberOfLines={6} className="shrink text-warning-text">
+        {notice}
+      </Typography.Paragraph>
+    </View>
+  );
+}
+
 const SCREEN_MOTION = new Set(["atLatest", "userScrolled"]);
 
-/** Whether the props or the motion state hold the same values, apart from the keys in `ignored`. */
 function sameValues<T extends Omit<ChatMessageListProps, "motion"> | ChatMotion>(
   a: T,
   b: T,
@@ -1163,10 +1437,6 @@ function sameValues<T extends Omit<ChatMessageListProps, "motion"> | ChatMotion>
   );
 }
 
-/**
- * The list draws again when a prop changes, but not when only the motion state that the screen
- * reads changes. Remove a key from `SCREEN_MOTION` before the list reads it.
- */
 function sameListProps(previous: ChatMessageListProps, next: ChatMessageListProps): boolean {
   const { motion: previousMotion, ...previousRest } = previous;
   const { motion: nextMotion, ...nextRest } = next;
@@ -1179,6 +1449,7 @@ const NO_IDS: ReadonlySet<string> = new Set();
 const NO_CHANNELS: readonly { id: string; name: string }[] = [];
 
 export const ChatMessageList = memo(function ChatMessageList({
+  bubbleSurface,
   upload,
   outboxStatuses,
   target,
@@ -1197,6 +1468,9 @@ export const ChatMessageList = memo(function ChatMessageList({
   activeTurnId,
   turnSummaries,
   onOpenTurn,
+  onOpenSubagents,
+  onOpenMemoryChanges,
+  onKeepWorking,
   questionForm,
   onSelectQuestion,
   activityAccessory,
@@ -1204,6 +1478,8 @@ export const ChatMessageList = memo(function ChatMessageList({
   browserRequests = NO_BROWSER_REQUESTS,
   serverName = "",
   onRespondApproval,
+  readsWholeApprovals = false,
+  onLoadWholeApproval,
   foreground,
   historyState,
   catchingUp = false,
@@ -1224,6 +1500,8 @@ export const ChatMessageList = memo(function ChatMessageList({
   deletesAnyMessage = false,
   onMarkUnread,
   markUnreadMessageIds,
+  onTogglePin,
+  pinnedMessageIds = NO_IDS,
   unreadLineMessageIds = null,
   sendChannels = NO_CHANNELS,
   onSendToChannel,
@@ -1236,17 +1514,28 @@ export const ChatMessageList = memo(function ChatMessageList({
   onSelectionChange,
   onDismissSelection,
   focusMessageId = null,
+  focusUnread = false,
   onFocusPlaced,
+  swipeGesture,
+  pullShift,
+  pullGesture,
 }: ChatMessageListProps) {
   const { t, format, sourceText } = useText();
   const isFocused = useIsFocused();
+  const timeOffset = useSharedValue(0);
+  const [timesMounted, setTimesMounted] = useState(false);
+  const timeReveal = useMemo<ChatTimeReveal>(
+    () => ({ offset: timeOffset, mount: () => setTimesMounted(true) }),
+    [timeOffset],
+  );
   const agentsById = useMemo(() => new Map(agents.map((agent) => [agent.id, agent])), [agents]);
+  const rowAgents = useKeptValue(agents, sameRowAgents);
+  const rowAgentsById = useMemo(() => new Map(rowAgents.map((agent) => [agent.id, agent])), [rowAgents]);
   const messagesById = useMemo(
     () => indexChatMessages(messages, messageAliases, referenceMessages),
     [messages, messageAliases, referenceMessages],
   );
   const [screenReaderEnabled, setScreenReaderEnabled] = useState(false);
-  // A message that reads aloud stops when its chat closes.
   useEffect(() => stopReadAloud, []);
   useEffect(() => {
     let active = true;
@@ -1288,12 +1577,16 @@ export const ChatMessageList = memo(function ChatMessageList({
   const reducedMotion = useReducedMotion();
   const textReveal = useMotionPreference("textReveal");
   const animateMessages = isFocused && online && appActive;
-  // The latest page that a kept chat reads brings messages that the user did not watch arrive.
   const watchesArrivals = animateMessages && historyState === "ready" && !catchingUp;
   const replyHaptics = useReplyHaptics(watchesArrivals && motion.responseVisible);
   const conversationKey = JSON.stringify([target.serverId, target.kind, target.id]);
   const replySession = useMemo(
-    () => ({ key: conversationKey, progress: new Map<string, number>(), revealed: new Set<string>() }),
+    () => ({
+      key: conversationKey,
+      progress: new Map<string, number>(),
+      revealed: new Set<string>(),
+      keptOpen: new Map<string, boolean>(),
+    }),
     [conversationKey],
   );
   const [revealedState, setRevealedState] = useState<{ session: typeof replySession; ids: ReadonlySet<string> }>({
@@ -1309,20 +1602,34 @@ export const ChatMessageList = memo(function ChatMessageList({
     },
     [replySession],
   );
-  const arrivals = useMessageArrivals(replySession.key, messages, watchesArrivals);
+  const { arriving: arrivals, entrances } = useMessageArrivals(replySession.key, messages, watchesArrivals);
   const messageColorMode = useMessageColor((state) => state.mode);
   const customMessageColor = useMessageColor((state) => state.customColor);
-  const userBubbleColor =
-    messageColorMode === "custom"
+  const messageColorStyle = useMessageColor((state) => state.style);
+  const backdropBubbleColor = useChatBackdrop((state) =>
+    state.choice === "agent" ? state.agentPage?.bubbles?.yours : undefined,
+  );
+  const [themeSurface, controlFill] = useCSSVariable(["--openbot-bg-surface", "--openbot-bg-control"]);
+  const seeThroughSetting = useMessageColor((state) => state.seeThrough);
+  const backdropShown = useChatBackdropBase() !== null;
+  const seeThrough = seeThroughSetting && backdropShown;
+  const solidBubbleSurface = seeThrough ? undefined : bubbleSurface;
+  const plainBubbleFill = seeThrough
+    ? undefined
+    : (mixColor(bubbleSurface, String(controlFill), PLAIN_BUBBLE_SHARE) ?? String(controlFill));
+  const dark = useUniwind().theme === "dark";
+  const solidBubbleColor =
+    backdropBubbleColor ??
+    (messageColorMode === "custom"
       ? customMessageColor
       : avatarHeadColor(
           target.kind === "agent" ? target.avatarSeed : target.id,
           target.kind === "agent" ? target.avatarHue : null,
           target.kind === "agent" ? target.avatarColor : null,
-        );
-  // A channel has no one agent color for the reader's messages.
+        ));
+  const userBubbleColor =
+    messageColorStyle === "tint" ? tintedMessageColor(solidBubbleColor, String(themeSurface), dark) : solidBubbleColor;
   const coloredMessages = messageColorMode === "custom" || (messageColorMode === "agent" && target.kind === "agent");
-  // Dark text on a light color and white text on a dark one, so the text stays readable.
   const userForeground = readableOn(userBubbleColor);
   const appearance = useConnectionAppearance(!canSend);
   const red = Number.parseInt(userBubbleColor.slice(1, 3), 16);
@@ -1334,34 +1641,37 @@ export const ChatMessageList = memo(function ChatMessageList({
     const r = Math.round(gray + (red - gray) * saturation);
     const g = Math.round(gray + (green - gray) * saturation);
     const b = Math.round(gray + (blue - gray) * saturation);
-    // Fade the color while keeping message text fully readable.
     return { backgroundColor: `rgb(${r}, ${g}, ${b})` };
   });
 
-  const visibleMessages = useMemo(
+  const rowShown = useChatRowShown(turnSummaries);
+  const listView = useMemo(
     () =>
-      groupRoutineRunMarkers(
-        groupExchangeMarkers(
-          messages.filter((message) => message.kind !== "thinking" || turnSummaries?.has(message.id)),
-        ),
-        {
-          unreadMessageIds: unreadLineMessageIds,
-          focusMessageId,
-          branchRowId: branchDivider?.afterId,
-        },
-      ),
-    [messages, turnSummaries, unreadLineMessageIds, focusMessageId, branchDivider?.afterId],
+      chatListView({
+        messages,
+        shown: rowShown,
+        focusMessageId,
+        focusUnread,
+        unreadMessageIds: unreadLineMessageIds,
+        branchRowId: branchDivider?.afterId,
+        text: { t, format },
+        hasOlder,
+        viewableImage: isViewableImage,
+      }),
+    [
+      messages,
+      rowShown,
+      unreadLineMessageIds,
+      focusMessageId,
+      focusUnread,
+      branchDivider?.afterId,
+      t,
+      format,
+      hasOlder,
+    ],
   );
-  // One pass over the loaded rows when they change; the rows read their label from the context.
-  const dayLabels = useMemo(
-    () => chatDayLabels(visibleMessages, { t, format }, { hasOlder }),
-    [visibleMessages, t, format, hasOlder],
-  );
-  // Every image of the loaded messages, in chat order, for the viewer's carousel.
-  const images = useMemo(() => conversationImages(visibleMessages), [visibleMessages]);
-  // On Android the first commit of the chat has no rows, so the open animation starts at once. The
-  // latest rows render after it, while the chat slides in, so the list can take its place before
-  // the chat is in place. A chat that opens at a message from search waits for all of its rows.
+  const visibleMessages: VisibleMessage[] = listView.rows;
+  const { dayLabels, images } = listView;
   const [openingShown, setOpeningShown] = useState(false);
   useEffect(() => {
     if (rowsShown || openingShown) return;
@@ -1369,36 +1679,62 @@ export const ChatMessageList = memo(function ChatMessageList({
     return () => cancelAnimationFrame(frame);
   }, [rowsShown, openingShown]);
   const startsAtEnd = motion.startsAtEnd;
-  // The list renders only the rows in and near the view, so it gets every loaded message.
   const rows = useMemo(
     () => (rowsShown ? visibleMessages : openingShown && startsAtEnd ? openingRows(visibleMessages) : NO_ROWS),
     [rowsShown, openingShown, startsAtEnd, visibleMessages],
   );
   const tailIndex = rows.findLastIndex((message) => message.kind === "message" && message.author === "user");
-  const focusIndex = focusMessageId ? chatRowIndex(rows, focusMessageId) : -1;
+  const focusIndex = !focusMessageId
+    ? -1
+    : focusUnread
+      ? unreadLineMessageIds
+        ? firstChatRowOf(rows, unreadLineMessageIds)
+        : -1
+      : chatRowIndex(rows, focusMessageId);
   const canLoadOlder = online && hasOlder && !olderLoading;
   useFoldScrollAnchor(motion.listRef);
-  // The chat opens at the row of a message from search after the list has its rows in place.
-  const placedFocus = useRef<string | null>(null);
+  const [placedFocus, setPlacedFocus] = useState<string | null>(null);
   const focusId = historyState === "ready" && rowsShown && focusIndex >= 0 ? (rows[focusIndex]?.id ?? null) : null;
-  const focusHandlers = useRef({ openAt: motion.openAt, onFocusPlaced });
-  focusHandlers.current = { openAt: motion.openAt, onFocusPlaced };
+  const focusHandlers = useLatest({ openAt: motion.openAt, onFocusPlaced });
+  const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null);
+  const [highlightShown] = useState(() => new Set<string>());
+  const highlightColor = String(useCSSVariable("--openbot-accent"));
   useEffect(() => {
-    if (!focusId || !motion.listPlaced || placedFocus.current === focusId) return;
-    placedFocus.current = focusId;
-    // The search hold ends after the row is in view, so the chat does not move to the latest message first.
-    void focusHandlers.current.openAt(focusIndex).then(() => focusHandlers.current.onFocusPlaced?.());
-  }, [focusId, focusIndex, motion.listPlaced]);
+    if (!focusId || !motion.listPlaced || placedFocus === focusId) return;
+    setPlacedFocus(focusId);
+    void focusHandlers.current.openAt(focusIndex, focusUnread).then(() => {
+      if (!focusUnread) setHighlightedRowId(focusId);
+      focusHandlers.current.onFocusPlaced?.();
+    });
+  }, [focusId, focusIndex, focusUnread, motion.listPlaced, placedFocus, focusHandlers]);
+  const unreadRowMissing =
+    focusUnread && Boolean(focusMessageId) && historyState === "ready" && rowsShown && focusIndex < 0;
+  const shownWithoutUnread = focusUnread && motion.historyVisible && placedFocus === null;
+  useEffect(() => {
+    if (unreadRowMissing || shownWithoutUnread) focusHandlers.current.onFocusPlaced?.();
+  }, [unreadRowMissing, shownWithoutUnread, focusHandlers]);
   const header = topInset + 84;
-  // The latest user message can always move to the top of the chat: the list adds blank space
-  // under it while the rows after it are shorter than the screen.
+  const screen = useWindowDimensions();
+  const tailRow = rows[tailIndex];
+  const tailHasImages = tailRow?.kind === "message" && Boolean(tailRow.attachments?.some(isStackImage));
+  const anchorMaxSize = tailHasImages ? undefined : Math.round(screen.height * ANCHOR_SHOWN_SHARE);
+  const onAnchorReady = motion.onAnchorReady;
   const anchoredEndSpace = useMemo<AnchoredEndSpaceConfig | undefined>(
     () =>
-      tailIndex >= 0 ? { anchorIndex: tailIndex, anchorOffset: header, onReady: motion.onAnchorReady } : undefined,
-    [tailIndex, header, motion.onAnchorReady],
+      tailIndex >= 0
+        ? {
+            anchorIndex: tailIndex,
+            anchorOffset: header,
+            anchorMaxSize,
+            onReady: (info) => onAnchorReady(info, anchorMaxSize),
+          }
+        : undefined,
+    [tailIndex, header, anchorMaxSize, onAnchorReady],
   );
-  const sharedValues = useMemo(() => ({ scrollOffset: motion.scrollOffset }), [motion.scrollOffset]);
-  const screen = useWindowDimensions();
+  const sharedValues = useMemo(
+    () => ({ scrollOffset: motion.scrollOffset, isAtEnd: motion.atEnd }),
+    [motion.scrollOffset, motion.atEnd],
+  );
   const columnWidth = useColumnWidth();
   const insets = useSafeAreaInsets();
   const estimatedListSize = useMemo(
@@ -1409,30 +1745,19 @@ export const ChatMessageList = memo(function ChatMessageList({
   const hasRows = rows.length > 0;
   const onReady = useCallback(() => onListReady(hasRows), [onListReady, hasRows]);
   const selectionArea = useRef<ViewInstance | null>(null);
-  const actionHandlers = useRef({
+  const actionHandlers = useLatest({
     onReply,
     onBranch,
     onReact,
     onDeleteMessage,
     onMarkUnread,
     markUnreadMessageIds,
+    onTogglePin,
     onSendToChannel,
     onSelectText,
     onSelectionChange,
     onSelectQuestion,
   });
-  actionHandlers.current = {
-    onReply,
-    onBranch,
-    onReact,
-    onDeleteMessage,
-    onMarkUnread,
-    markUnreadMessageIds,
-    onSendToChannel,
-    onSelectText,
-    onSelectionChange,
-    onSelectQuestion,
-  };
   const actions = useMemo<MessageRowShared["actions"]>(
     () => ({
       reply: (message) => actionHandlers.current.onReply?.(message),
@@ -1441,6 +1766,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       react: async (message, emoji) => actionHandlers.current.onReact?.(message, emoji),
       delete: async (message) => actionHandlers.current.onDeleteMessage?.(message),
       markUnread: (message) => actionHandlers.current.onMarkUnread?.(message),
+      togglePin: async (message, pinned) => actionHandlers.current.onTogglePin?.(message, pinned),
       marksUnread: (message) => actionHandlers.current.markUnreadMessageIds?.has(message.id) ?? true,
       sendToChannel: (message, channelId) => actionHandlers.current.onSendToChannel?.(message, channelId),
       selectText: (message) => actionHandlers.current.onSelectText?.(message),
@@ -1449,13 +1775,10 @@ export const ChatMessageList = memo(function ChatMessageList({
         selectionArea.current = view;
       },
     }),
-    [],
+    [actionHandlers],
   );
-  // A tap, not a scroll, outside the selected text ends the selection. Touch events only listen, so
-  // the tap still reaches the button or the text under it.
   const touchStart = useRef<{ x: number; y: number; time: number } | null>(null);
-  const dismissSelection = useRef(onDismissSelection);
-  dismissSelection.current = onDismissSelection;
+  const dismissSelection = useLatest(onDismissSelection);
   const onTouchStart = ({ nativeEvent }: GestureResponderEvent) => {
     touchStart.current = { x: nativeEvent.pageX, y: nativeEvent.pageY, time: nativeEvent.timestamp };
   };
@@ -1468,7 +1791,6 @@ export const ChatMessageList = memo(function ChatMessageList({
     if (moved > TAP_SLOP || nativeEvent.timestamp - start.time > TAP_DURATION_MS) return;
     const { pageX, pageY } = nativeEvent;
     area.measureInWindow((x, y, width, height) => {
-      // The selection handles stand out of the row, so a touch near it is still on the selection.
       const inside =
         pageX >= x - HANDLE_MARGIN &&
         pageX <= x + width + HANDLE_MARGIN &&
@@ -1478,37 +1800,40 @@ export const ChatMessageList = memo(function ChatMessageList({
     });
   };
   const animationActive = animateMessages && motion.responseVisible;
-  // The parent passes new handler functions on each render. The rows call them through
-  // `actionHandlers`, so only their presence keeps `shared`, and every row, from rendering again.
+  const playbackShown = isFocused && appActive && motion.responseVisible;
   const canReply = Boolean(onReply);
   const canReact = Boolean(onReact);
   const canDelete = Boolean(onDeleteMessage);
   const canMarkUnread = Boolean(onMarkUnread);
+  const canPin = Boolean(onTogglePin);
+  const shownPinnedIds = onTogglePin ? pinnedMessageIds : NO_IDS;
   const shownSendChannels = onSendToChannel ? sendChannels : NO_CHANNELS;
   const canSelectText = Boolean(onSelectText);
   const canSelectQuestion = Boolean(onSelectQuestion);
   const shownBranchPoints = onBranch ? branchPoints : NO_IDS;
-  // The rows keep clear of the side insets: the rail of iPhone Duo and the edges in landscape.
   const listWidth = columnWidth - insets.left - insets.right - LIST_PADDING * 2;
   const messageFiles = useMessageFileOpener(target.serverId);
+  const remoteContent = useRemoteChatContent(target.serverId);
+  const playbackActive = animationActive && textReveal && !screenReaderEnabled;
+  const playbackResumes = playbackShown && textReveal && !screenReaderEnabled;
+  const playbackPaused = !playbackShown && textReveal && !screenReaderEnabled;
   const shared = useMemo<MessageRowShared>(
     () => ({
-      agents,
-      agentsById,
+      agents: rowAgents,
+      agentsById: rowAgentsById,
       serverId: target.serverId,
-      canSend,
+      remoteContent,
       muted,
       themeMuted,
       foreground,
       userForeground,
       userBubbleStyle: coloredMessages ? userBubbleStyle : undefined,
+      plainBubbleFill,
+      solidBubbleSurface,
       attachmentTint: coloredMessages ? { color: userBubbleColor, foreground: userForeground } : undefined,
       bubbleTone: coloredMessages ? bubbleTone(userForeground) : undefined,
       firstMessageStyle: motion.firstMessageStyle,
-      animationActive,
-      playbackActive: animationActive && textReveal && !screenReaderEnabled,
       screenReaderEnabled,
-      textReveal,
       replySession,
       markRevealed,
       replyHaptics,
@@ -1517,21 +1842,24 @@ export const ChatMessageList = memo(function ChatMessageList({
       canDelete,
       deletesAny: deletesAnyMessage,
       canMarkUnread,
+      canPin,
       sendChannels: shownSendChannels,
       canSelectText,
       canSelectQuestion,
-      branchPoints: shownBranchPoints,
       listWidth,
       fileAgentId: target.kind === "agent" ? target.id : undefined,
+      openSubagents: onOpenSubagents,
+      openMemoryChanges: onOpenMemoryChanges,
+      keepWorking: onKeepWorking,
       openFile: messageFiles.open,
       actions,
     }),
     [
-      agents,
-      agentsById,
+      rowAgents,
+      rowAgentsById,
       target.kind,
       target.serverId,
-      canSend,
+      remoteContent,
       muted,
       themeMuted,
       foreground,
@@ -1539,10 +1867,10 @@ export const ChatMessageList = memo(function ChatMessageList({
       userBubbleStyle,
       userBubbleColor,
       coloredMessages,
+      plainBubbleFill,
+      solidBubbleSurface,
       motion.firstMessageStyle,
       screenReaderEnabled,
-      animationActive,
-      textReveal,
       replySession,
       markRevealed,
       replyHaptics,
@@ -1551,39 +1879,37 @@ export const ChatMessageList = memo(function ChatMessageList({
       canDelete,
       deletesAnyMessage,
       canMarkUnread,
+      canPin,
       shownSendChannels,
       canSelectText,
       canSelectQuestion,
-      shownBranchPoints,
       listWidth,
       target.id,
+      onOpenSubagents,
+      onOpenMemoryChanges,
+      onKeepWorking,
       messageFiles.open,
       actions,
     ],
   );
-  const pendingReveal = visibleMessages.some((message) =>
-    awaitingFirstWord(message, shared, arrivals.has(message.id), revealedIds.has(message.id)),
-  );
+  const pendingReveal =
+    playbackActive &&
+    visibleMessages.some((message) =>
+      awaitingFirstWord(message, arrivals.has(message.id), revealedIds.has(message.id), replySession.progress),
+    );
   const { responseStyle, responseVisible } = motion;
-  // The prompt controller is a new object on each render. Without a prompt it is left out, so the
-  // list does not render every row again.
   const promptController = questionForm?.messageId ? questionForm : undefined;
   const responseIds = useMemo(() => new Set(rows.slice(tailIndex + 1).map((row) => row.id)), [rows, tailIndex]);
-  // The opening rows do not start at the first message of the chat.
   const firstUserId = rowsShown && tailIndex === 0 && !hasOlder ? (rows[0]?.id ?? null) : null;
-  // The line follows its row, or the row of the group that holds it.
-  const openBranchSource = useRef(onOpenBranchSource);
-  openBranchSource.current = onOpenBranchSource;
+  const openBranchSource = useLatest(onOpenBranchSource);
   const canOpenBranchSource = Boolean(onOpenBranchSource);
   const dividerRowId = useMemo(() => {
     const afterId = branchDivider?.afterId;
     if (!afterId) return null;
     return visibleMessages[chatRowHolding(visibleMessages, afterId)]?.id ?? null;
   }, [branchDivider?.afterId, visibleMessages]);
-  // The NEW line shows above the first unread row. A message without a row, such as a thinking step,
-  // gives the line to the next row that has one.
   const unreadLineColor = coloredMessages ? userBubbleColor : undefined;
-  const unreadLineAnimated = useRef(new Set<string>());
+  const [unreadLineAnimated] = useState(() => new Set<string>());
   const unreadLineRowId = useMemo(() => {
     if (!unreadLineMessageIds) return null;
     return visibleMessages[firstChatRowOf(visibleMessages, unreadLineMessageIds)]?.id ?? null;
@@ -1597,10 +1923,8 @@ export const ChatMessageList = memo(function ChatMessageList({
             onOpen: canOpenBranchSource ? () => openBranchSource.current?.() : undefined,
           }
         : null,
-    [dividerRowId, branchDivider, canOpenBranchSource],
+    [dividerRowId, branchDivider, canOpenBranchSource, openBranchSource],
   );
-  // The setting applies when the chat opens. A change while the list shows would give each group
-  // that the reader did not toggle another kind in `rowType`, and spoil the averages of both kinds.
   const [routineGroupsState] = useState<RoutineGroupsState>(() => ({
     collapse: useRoutineCollapsePreference.getState().enabled,
     groups: new Map(),
@@ -1609,9 +1933,29 @@ export const ChatMessageList = memo(function ChatMessageList({
     (message: VisibleMessage) => rowType(message, routineGroupsState),
     [routineGroupsState],
   );
+  const listRows = useListRows(rows, routineRowType);
+  const unreadLine = useMemo(
+    () => ({ color: unreadLineColor, animated: unreadLineAnimated }),
+    [unreadLineColor, unreadLineAnimated],
+  );
+  const highlight = useMemo(() => ({ color: highlightColor, shown: highlightShown }), [highlightColor, highlightShown]);
+  const lastMessage = messages.at(-1);
+  const keepWorkingRowId =
+    onKeepWorking && canSend && !activeTurnId && !sending && !awaitingTurn && lastMessage?.kind === "plan-stopped"
+      ? lastMessage.id
+      : null;
   const rowContext = useMemo<RowContextValue>(
     () => ({
       shared,
+      rows,
+      canSend,
+      keepWorkingRowId,
+      pinnedIds: shownPinnedIds,
+      branchPoints: shownBranchPoints,
+      animationActive,
+      playbackActive,
+      playbackResumes,
+      playbackPaused,
       arrivals,
       revealedIds,
       responseIds,
@@ -1628,11 +1972,21 @@ export const ChatMessageList = memo(function ChatMessageList({
       dayLabels,
       branchDivider: rowBranchDivider,
       unreadLineRowId,
-      unreadLineColor,
-      unreadLineAnimated: unreadLineAnimated.current,
+      unreadLine,
+      highlightedRowId,
+      highlight,
     }),
     [
       shared,
+      rows,
+      canSend,
+      keepWorkingRowId,
+      shownPinnedIds,
+      shownBranchPoints,
+      animationActive,
+      playbackActive,
+      playbackResumes,
+      playbackPaused,
       arrivals,
       revealedIds,
       responseIds,
@@ -1649,14 +2003,16 @@ export const ChatMessageList = memo(function ChatMessageList({
       dayLabels,
       rowBranchDivider,
       unreadLineRowId,
-      unreadLineColor,
+      unreadLine,
+      highlightedRowId,
+      highlight,
     ],
   );
+  const showThinking = useThinkingDisplayPreference((state) => state.enabled);
   const activitySpec = (activity?: MobileAgentActivity): ChatActivitySpec | null => {
     const latestThinking = messages.findLast(
       (message) => message.kind === "thinking" && message.turnId === (activity?.turnId ?? activeTurnId),
     );
-    // In a channel, only the reply of this activity's agent counts.
     const replying = messages.some(
       (message) =>
         isStreamingReply(message) &&
@@ -1664,11 +2020,9 @@ export const ChatMessageList = memo(function ChatMessageList({
         message.body.trim() &&
         (!activity?.agentId || !message.speaker || message.speaker.id === activity.agentId),
     );
-    // One run of text, as desktop shows it: the row clamps the label, and blank lines would fill it.
-    const thinkingDetail =
-      !replying && latestThinking?.kind === "thinking"
-        ? latestThinking.steps.at(-1)?.text.replace(/\s+/gu, " ").trim()
-        : null;
+    const latestStep =
+      showThinking && !replying && latestThinking?.kind === "thinking" ? latestThinking.steps.at(-1) : undefined;
+    const thinkingDetail = latestStep && !latestStep.progress ? latestStep.text.replace(/\s+/gu, " ").trim() : null;
     const activityLabel =
       sending && !activity
         ? t("common.sending")
@@ -1704,12 +2058,9 @@ export const ChatMessageList = memo(function ChatMessageList({
         ? target
         : undefined;
     const turnId = activity?.turnId ?? activeTurnId;
-    // As on desktop, the conversation's own turn keeps the row: turn events can arrive late.
     if (!(activity || sending || awaitingTurn || activeTurnId || messages.some(isStreamingReply) || pendingReveal))
       return null;
     return {
-      // The agent, not the signal that reported it: a turn moves from the local send flag to the
-      // host's activity to the reply without remounting the avatar.
       key: activity?.agentId ?? activityAgent?.id ?? target.id,
       label: activityLabel,
       accessibilityLabel: `${activityAgent?.name ?? target.name}: ${activityLabel}`,
@@ -1729,156 +2080,236 @@ export const ChatMessageList = memo(function ChatMessageList({
   const openTaggedTab = useTaggedTabOpener(target.serverId);
   const activityRows = useActivityPresence(
     (activities?.length ? activities : [activity]).flatMap((entry) => activitySpec(entry) ?? []),
+    motion.sendSettling,
   );
 
-  return (
+  const historyVisible = motion.historyVisible;
+  const startReached = useLatest(() => {
+    if (historyVisible && canLoadOlder && !olderError) onLoadOlder();
+  });
+  const onStartReached = useCallback(() => startReached.current(), [startReached]);
+  const { listRef: startListRef } = motion;
+  useEffect(() => {
+    if (historyVisible && online && startListRef.current?.getState().isNearStart) startReached.current();
+  }, [historyVisible, online, startListRef, startReached]);
+  const sizedFontScale = useRef(screen.fontScale);
+  useLayoutEffect(() => {
+    if (sizedFontScale.current === screen.fontScale) return;
+    sizedFontScale.current = screen.fontScale;
+    startListRef.current?.clearCaches({ mode: "sizes" });
+  }, [screen.fontScale, startListRef]);
+  const contentContainerStyle = useMemo(
+    () => ({
+      paddingLeft: insets.left + LIST_PADDING,
+      paddingRight: insets.right + LIST_PADDING,
+      paddingTop: header,
+    }),
+    [insets.left, insets.right, header],
+  );
+  const dataKey = `${conversationKey}:${motion.latestGeneration}`;
+  const drawDistance = Math.round(screen.height * DRAW_SCREENS);
+  const {
+    listRef,
+    startsAtEnd: listStartsAtEnd,
+    followsEnd,
+    composerHeight,
+    keyboardLiftBehavior,
+    onContentSizeChange,
+    onViewportLayout,
+    onScrollBeginDrag,
+    onScrollEndDrag,
+  } = motion;
+  const list = useMemo(
+    () => (
+      <KeyboardAwareLegendList
+        ref={listRef}
+        data={listRows}
+        dataKey={dataKey}
+        keyExtractor={rowKey}
+        getItemType={routineRowType}
+        renderItem={renderRow}
+        recycleItems={false}
+        estimatedItemSize={ESTIMATED_ROW_SIZE}
+        estimatedListSize={estimatedListSize}
+        drawDistance={drawDistance}
+        experimental_adaptiveRender={ADAPTIVE_RENDER}
+        experimental_hideItemsUntilMeasured
+        initialScrollAtEnd={listStartsAtEnd}
+        anchoredEndSpace={anchoredEndSpace}
+        maintainVisibleContentPosition={KEEP_VISIBLE_POSITION}
+        maintainScrollAtEnd={followsEnd ? FOLLOW_END : false}
+        sharedValues={sharedValues}
+        contentInsetEndAdjustment={composerHeight}
+        keyboardOffset={keyboardOffset}
+        keyboardLiftBehavior={keyboardLiftBehavior}
+        applyWorkaroundForContentInsetHitTestBug
+        automaticallyAdjustKeyboardInsets={false}
+        onReady={onReady}
+        onStartReached={onStartReached}
+        onStartReachedThreshold={0.5}
+        style={LIST_STYLE}
+        contentContainerStyle={contentContainerStyle}
+        contentInsetAdjustmentBehavior="never"
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
+        alwaysBounceVertical
+        onContentSizeChange={onContentSizeChange}
+        onLayout={onViewportLayout}
+        onScrollBeginDrag={onScrollBeginDrag}
+        onScrollEndDrag={onScrollEndDrag}
+        onMomentumScrollEnd={onScrollEndDrag}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={LIST_HEADER}
+        ListFooterComponent={LIST_FOOTER}
+      />
+    ),
+    [
+      listRef,
+      listRows,
+      dataKey,
+      routineRowType,
+      estimatedListSize,
+      drawDistance,
+      listStartsAtEnd,
+      anchoredEndSpace,
+      followsEnd,
+      sharedValues,
+      composerHeight,
+      keyboardOffset,
+      keyboardLiftBehavior,
+      onReady,
+      onStartReached,
+      contentContainerStyle,
+      onContentSizeChange,
+      onViewportLayout,
+      onScrollBeginDrag,
+      onScrollEndDrag,
+    ],
+  );
+  const listHeader = (
+    <>
+      {hasOlder ? (
+        <View className="h-13 items-center justify-center">
+          {olderLoading ? (
+            <View
+              accessible
+              accessibilityLabel={t("mobile.chat.history.loadingOlder")}
+              accessibilityState={{ busy: true }}
+            >
+              <Spinner size="sm" color={themeMuted} />
+            </View>
+          ) : olderError ? (
+            <Button size="sm" variant="tertiary" isDisabled={!canLoadOlder} onPress={onLoadOlder}>
+              <Button.Label>{t("mobile.chat.history.retryOlder")}</Button.Label>
+            </Button>
+          ) : null}
+        </View>
+      ) : null}
+      {historyState === "connecting" || historyState === "loading" ? (
+        <View
+          className="flex-1"
+          accessible
+          accessibilityLabel={
+            historyState === "connecting" ? t("mobile.chat.history.connecting") : t("mobile.chat.history.loading")
+          }
+          accessibilityState={{ busy: true }}
+        />
+      ) : historyState === "error" ? (
+        <View className="flex-1 items-center justify-center gap-2">
+          <Typography.Paragraph align="center" className="text-text-secondary">
+            {t("mobile.chat.history.loadFailed")}
+          </Typography.Paragraph>
+          <Button variant="tertiary" onPress={onRetryHistory}>
+            <Button.Label>{t("common.tryAgain")}</Button.Label>
+          </Button>
+        </View>
+      ) : null}
+    </>
+  );
+  const listFooter = (
+    <>
+      <Animated.View style={motion.responseStyle}>
+        {activityRows.map((spec) => (
+          <ChatActivityRow
+            key={spec.key}
+            spec={spec}
+            foreground={foreground ?? themeForeground}
+            muted={muted ?? themeMuted}
+          />
+        ))}
+      </Animated.View>
+      {activityAccessory}
+      {onRespondApproval && approvals.length ? (
+        <View className="gap-3 pb-3">
+          {approvals.map((approval) => (
+            <ChatApprovalCard
+              key={String(approval.requestId)}
+              approval={approval}
+              agentName={agentsById.get(approval.agentId)?.name ?? target.name}
+              showAgentName={target.kind === "channel"}
+              serverName={serverName}
+              canAnswer={canSend}
+              respond={(decision) => onRespondApproval(approval, decision)}
+              readsWhole={readsWholeApprovals && onLoadWholeApproval !== undefined}
+              loadWhole={() => onLoadWholeApproval?.(approval) ?? Promise.resolve()}
+            />
+          ))}
+        </View>
+      ) : null}
+      {showStarter ? (
+        <View className="gap-1 px-1 py-4">
+          <Typography.Heading type="h4">{t("mobile.chat.starter.title")}</Typography.Heading>
+          <Typography.Paragraph className="text-text-secondary">{t("mobile.chat.starter.body")}</Typography.Paragraph>
+        </View>
+      ) : null}
+    </>
+  );
+
+  const pullStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -(pullShift?.get() ?? 0) }] }));
+  const body = (
     <Animated.View
       onTouchStart={selectingMessageId ? onTouchStart : undefined}
       onTouchEnd={selectingMessageId ? onTouchEnd : undefined}
-      style={[{ flex: 1 }, historyState === "ready" ? motion.historyStyle : undefined]}
+      style={[{ flex: 1 }, historyState === "ready" ? motion.historyStyle : undefined, pullStyle]}
       accessibilityElementsHidden={accessibilityHidden || (historyState === "ready" && !motion.historyVisible)}
       importantForAccessibility={
         !accessibilityHidden && (historyState !== "ready" || motion.historyVisible) ? "auto" : "no-hide-descendants"
       }
     >
-      <ChatImageViewerProvider serverId={target.serverId} images={images}>
-        {/* The history hides only once it is ready: a loading list shows what it has. */}
-        <ChatTagActionsContext value={openTaggedTab}>
-          <HistoryShownContext value={historyState !== "ready" || motion.historyVisible}>
-            <RoutineGroupsContext value={routineGroupsState}>
-              <RowContext value={rowContext}>
-                <KeyboardAwareLegendList
-                  ref={motion.listRef}
-                  data={rows}
-                  // A new data set when the latest messages replace a window around a searched message.
-                  dataKey={`${conversationKey}:${motion.latestGeneration}`}
-                  keyExtractor={rowKey}
-                  getItemType={routineRowType}
-                  renderItem={renderRow}
-                  // Rows hold their own state: reveal progress, selection, media and animated sizes. A row
-                  // reused for another message would show the state of the message before it.
-                  recycleItems={false}
-                  estimatedItemSize={ESTIMATED_ROW_SIZE}
-                  estimatedListSize={estimatedListSize}
-                  drawDistance={Math.round(screen.height * DRAW_SCREENS)}
-                  experimental_adaptiveRender={ADAPTIVE_RENDER}
-                  // A reply can be many times taller than the estimate. Until the list has its size, the row
-                  // is laid out but not drawn, so the reader never sees it cut by the next row.
-                  experimental_hideItemsUntilMeasured
-                  initialScrollAtEnd={motion.startsAtEnd}
-                  anchoredEndSpace={anchoredEndSpace}
-                  maintainVisibleContentPosition={KEEP_VISIBLE_POSITION}
-                  maintainScrollAtEnd={motion.followsEnd ? FOLLOW_END : false}
-                  sharedValues={sharedValues}
-                  contentInsetEndAdjustment={motion.composerHeight}
-                  keyboardOffset={keyboardOffset}
-                  keyboardLiftBehavior={motion.keyboardLiftBehavior}
-                  applyWorkaroundForContentInsetHitTestBug
-                  automaticallyAdjustKeyboardInsets={false}
-                  onReady={onReady}
-                  onStartReached={() => {
-                    if (motion.historyVisible && canLoadOlder && !olderError) onLoadOlder();
-                  }}
-                  onStartReachedThreshold={0.5}
-                  style={{ flex: 1 }}
-                  contentContainerStyle={{
-                    paddingLeft: insets.left + LIST_PADDING,
-                    paddingRight: insets.right + LIST_PADDING,
-                    paddingTop: header,
-                  }}
-                  contentInsetAdjustmentBehavior="never"
-                  keyboardDismissMode="interactive"
-                  keyboardShouldPersistTaps="handled"
-                  alwaysBounceVertical
-                  onContentSizeChange={motion.onContentSizeChange}
-                  onLayout={motion.onViewportLayout}
-                  onScrollBeginDrag={motion.onScrollBeginDrag}
-                  onScrollEndDrag={motion.onScrollEndDrag}
-                  onMomentumScrollEnd={motion.onScrollEndDrag}
-                  showsVerticalScrollIndicator={false}
-                  ListHeaderComponent={
-                    <>
-                      {hasOlder ? (
-                        <View className="items-center pb-3">
-                          <Button variant="tertiary" isDisabled={!canLoadOlder} onPress={onLoadOlder}>
-                            <Button.Label>
-                              {olderLoading
-                                ? t("mobile.chat.history.loadingOlder")
-                                : olderError
-                                  ? t("mobile.chat.history.retryOlder")
-                                  : t("mobile.chat.history.loadOlder")}
-                            </Button.Label>
-                          </Button>
-                        </View>
-                      ) : null}
-                      {historyState === "connecting" || historyState === "loading" ? (
-                        <View
-                          className="flex-1"
-                          accessible
-                          accessibilityLabel={
-                            historyState === "connecting"
-                              ? t("mobile.chat.history.connecting")
-                              : t("mobile.chat.history.loading")
-                          }
-                          accessibilityState={{ busy: true }}
-                        />
-                      ) : historyState === "error" ? (
-                        <View className="flex-1 items-center justify-center gap-2">
-                          <Typography.Paragraph align="center" className="text-text-secondary">
-                            {t("mobile.chat.history.loadFailed")}
-                          </Typography.Paragraph>
-                          <Button variant="tertiary" onPress={onRetryHistory}>
-                            <Button.Label>{t("common.tryAgain")}</Button.Label>
-                          </Button>
-                        </View>
-                      ) : null}
-                    </>
-                  }
-                  ListFooterComponent={
-                    <>
-                      <Animated.View style={motion.responseStyle}>
-                        {activityRows.map((spec) => (
-                          <ChatActivityRow
-                            key={spec.key}
-                            spec={spec}
-                            foreground={foreground ?? themeForeground}
-                            muted={muted ?? themeMuted}
-                          />
-                        ))}
-                      </Animated.View>
-                      {activityAccessory}
-                      {onRespondApproval && approvals.length ? (
-                        <View className="gap-3 pb-3">
-                          {approvals.map((approval) => (
-                            <ChatApprovalCard
-                              key={String(approval.requestId)}
-                              approval={approval}
-                              agentName={agentsById.get(approval.agentId)?.name ?? target.name}
-                              showAgentName={target.kind === "channel"}
-                              serverName={serverName}
-                              canAnswer={canSend}
-                              respond={(decision) => onRespondApproval(approval, decision)}
-                            />
-                          ))}
-                        </View>
-                      ) : null}
-                      {showStarter ? (
-                        <View className="gap-1 px-1 py-4">
-                          <Typography.Heading type="h4">{t("mobile.chat.starter.title")}</Typography.Heading>
-                          <Typography.Paragraph className="text-text-secondary">
-                            {t("mobile.chat.starter.body")}
-                          </Typography.Paragraph>
-                        </View>
-                      ) : null}
-                    </>
-                  }
-                />
-              </RowContext>
-            </RoutineGroupsContext>
-          </HistoryShownContext>
-        </ChatTagActionsContext>
-      </ChatImageViewerProvider>
+      <ChatSolidSurfaceProvider surface={solidBubbleSurface}>
+        <ChatImageViewerProvider serverId={target.serverId} images={images}>
+          <ChatTagActionsContext value={openTaggedTab}>
+            <HistoryShownContext value={historyState !== "ready" || motion.historyVisible}>
+              <RoutineGroupsContext value={routineGroupsState}>
+                <KeptOpenContext value={replySession.keptOpen}>
+                  <ArrivalEntrancesContext value={entrances}>
+                    <RowContext value={rowContext}>
+                      <ChatSwipeGestureContext value={swipeGesture ?? null}>
+                        <ChatTimeRevealContext value={timeReveal}>
+                          <ChatTimesMountedContext value={timesMounted}>
+                            <ListHeaderContext value={listHeader}>
+                              <ListFooterContext value={listFooter}>{list}</ListFooterContext>
+                            </ListHeaderContext>
+                          </ChatTimesMountedContext>
+                        </ChatTimeRevealContext>
+                      </ChatSwipeGestureContext>
+                    </RowContext>
+                  </ArrivalEntrancesContext>
+                </KeptOpenContext>
+              </RoutineGroupsContext>
+            </HistoryShownContext>
+          </ChatTagActionsContext>
+        </ChatImageViewerProvider>
+      </ChatSolidSurfaceProvider>
       {messageFiles.sheet}
     </Animated.View>
+  );
+  const pulled = pullGesture ? <GestureDetector gesture={pullGesture}>{body}</GestureDetector> : body;
+  return swipeGesture ? (
+    <GestureDetector gesture={swipeGesture}>
+      <View style={{ flex: 1 }}>{pulled}</View>
+    </GestureDetector>
+  ) : (
+    pulled
   );
 }, sameListProps);

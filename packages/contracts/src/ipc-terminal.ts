@@ -1,16 +1,8 @@
 import { integerInRange, isBoundedString, isIdentifier } from "./ipc-bounded-values";
 import { isBoolean, isDynamicRecord } from "./runtime-values";
 
-/**
- * The terminal of a local agent: a shell in the agent's workspace. It stays on this computer; the
- * Team API does not send it.
- */
-
-/** The most text that main keeps of the shell's output, for a pane that opens again. */
 export const TERMINAL_SCROLLBACK_LIMIT = 512 * 1024;
-/** The most text of one keystroke or paste. */
 export const TERMINAL_INPUT_LIMIT = 64 * 1024;
-/** The most text of one output event. */
 export const TERMINAL_OUTPUT_LIMIT = 256 * 1024;
 const COLUMNS_LIMIT = 1_000;
 const ROWS_LIMIT = 500;
@@ -36,13 +28,9 @@ export interface TerminalResizeInput extends TerminalSize {
 
 export interface TerminalSnapshot {
   agentId: string;
-  /** The folder that the shell started in, with `~` for the home folder. */
   cwd: string;
-  /** The end of the shell's output, at most `TERMINAL_SCROLLBACK_LIMIT` characters. */
   data: string;
-  /** The number of the last output event that `data` contains. A later event has a larger number. */
   seq: number;
-  /** False after the shell exited. `open` starts a new one. */
   running: boolean;
 }
 

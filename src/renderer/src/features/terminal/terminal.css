@@ -1,5 +1,3 @@
-/* The Terminal pane of a local agent. xterm draws the screen; this lays it out in the pane. */
-
 .agent-terminal-pane {
   overflow: hidden;
 }

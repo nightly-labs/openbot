@@ -3,15 +3,14 @@ import { Pressable } from "react-native";
 import { openChatFromPane, useChatListPane } from "@/features/agents/components/chat-list-pane-context";
 import { haptics } from "@/shared/lib/haptics";
 
-// Link injects its handler here. Call that exact handler rather than recreating navigation with
-// router.push.
 export function ChatLinkPressable({
   chatId,
+  onOpen,
   onPress,
   ...props
 }: ComponentProps<typeof Pressable> & {
-  /** The chat this row opens. The chat list pane does not open the chat that shows already. */
   chatId?: string;
+  onOpen?: () => void;
 }) {
   const pane = useChatListPane();
 
@@ -21,6 +20,7 @@ export function ChatLinkPressable({
       onPress={(event) => {
         if (event.defaultPrevented) return;
         void haptics.impact("soft");
+        onOpen?.();
         if (pane) openChatFromPane(pane, chatId, () => onPress?.(event));
         else onPress?.(event);
       }}

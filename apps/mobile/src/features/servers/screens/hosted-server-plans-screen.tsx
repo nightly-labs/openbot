@@ -1,24 +1,33 @@
-import { type BillingPlanId, siteLimitForPlan } from "@openbot/contracts/billing";
 import type { HostedServerCatalogPlan, HostedServerList, HostedServerSummary } from "@openbot/contracts/hosted-servers";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { skipToken, useQuery } from "@tanstack/react-query";
+import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import { Button, Chip, Skeleton, Typography } from "heroui-native";
+import { Button, Skeleton, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
-import CreditCard from "lucide-react-native/icons/credit-card";
-import Monitor from "lucide-react-native/icons/monitor";
+import Cloud from "lucide-react-native/icons/cloud";
 import Ticket from "lucide-react-native/icons/ticket";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { View } from "react-native";
+import { useCSSVariable } from "uniwind";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import type { MobileSession } from "@/features/auth/api/mobile-auth";
 import { useMobileSession, useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { hostedServerCalls } from "@/features/servers/api/hosted-servers";
-import { LocalServerOptions } from "@/features/servers/components/local-server-options";
-import { rememberHostedServer, useHostedServerAvailability } from "@/features/servers/model/hosted-server-availability";
-import { hostedServerInSetup } from "@/features/servers/model/hosted-server-plans";
+import { CloudServerBackdrop } from "@/features/servers/components/cloud-server-hero";
+import { LocalServerRow, useLocalServerComputers } from "@/features/servers/components/local-server-options";
+import {
+  hostedServerListState,
+  ownedHostedServers,
+  rememberHostedServer,
+  useHostedServerAvailability,
+} from "@/features/servers/model/hosted-server-availability";
+import { hostedServerInSetup, HOSTED_PLAN_TEXT as PLAN_TEXT } from "@/features/servers/model/hosted-server-plans";
+import { useServerPlush } from "@/features/servers/model/server-plush";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import { hexColor } from "@/features/settings/model/credit-pack-look";
+import { useStoreOffers } from "@/features/settings/model/store-offers";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
@@ -27,15 +36,8 @@ import { refreshMobileFeatures, useMobileFeature } from "@/shared/lib/mobile-fea
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 
-const PLAN_TEXT = {
-  starter: { name: "mobile.server.hosted.plan.starter", summary: "mobile.server.hosted.plan.starterSummary" },
-  standard: { name: "mobile.server.hosted.plan.standard", summary: "mobile.server.hosted.plan.standardSummary" },
-  pro: { name: "mobile.server.hosted.plan.pro", summary: "mobile.server.hosted.plan.proSummary" },
-} as const satisfies Record<BillingPlanId, { name: MobileTextKey; summary: MobileTextKey }>;
-
 const DATE_FORMAT = { dateStyle: "medium" } as const satisfies Intl.DateTimeFormatOptions;
 
-/** Where the user opened the plans. Another value is not sent. */
 function plansEntryPoint(value: unknown): "drawer" | "onboarding" | undefined {
   return value === "drawer" || value === "onboarding" ? value : undefined;
 }
@@ -45,15 +47,9 @@ interface PlansData {
   list: HostedServerList;
 }
 
-/**
- * The plans of a hosted server and the servers of the account, with their plans. App store rules do
- * not allow a purchase outside the store, so this screen has no prices and no purchase: the user
- * buys and changes a plan in OpenBot on the computer.
- */
 export function HostedServerPlansScreen() {
   const { t, errorMessage } = useText();
   const { entryPoint } = useLocalSearchParams<{ entryPoint?: string }>();
-  // The sheet opens and closes once. Its inner pages do not close it.
   useEffect(() => {
     const scope = mobileAnalytics.scope();
     const entry_point = plansEntryPoint(entryPoint);
@@ -66,8 +62,6 @@ export function HostedServerPlansScreen() {
   const apiUrl = session?.apiUrl ?? null;
   const cloudServersOn = useMobileFeature(apiUrl ?? "", "cloudServers");
   const listedIds = useMemo(() => new Set(servers.map((server) => server.id)), [servers]);
-  // The last answer stays for the life of the app, one for each account, so the sheet opens with it
-  // at once and reads again in the background. A failed read keeps the last answer on screen.
   const load = useQuery({
     queryKey: queryKeys.hostedServerPlans(queryScope),
     queryFn: session ? () => readPlans(session) : skipToken,
@@ -76,10 +70,11 @@ export function HostedServerPlansScreen() {
     retry: false,
   });
 
-  // Android: one scroll view for every state. The sheet finds its scroll view only when it lays out, so
-  // a new scroll view after the load leaves the sheet with the old one, and an upward drag closes it.
+  const backdrop = load.data ? plansBackdrop(load.data.list, load.data.plans, cloudServersOn) : !load.isError;
+
   return (
     <PlansContent>
+      {backdrop ? <CloudServerBackdrop /> : null}
       {load.data ? (
         <PlansReady
           plans={load.data.plans}
@@ -115,16 +110,19 @@ function PlansReady({
   cloudServersOn: boolean;
 }) {
   const { t } = useText();
-  const owned = list.servers.filter((server) => server.state !== "deleted");
-  const showPlans = (devFeatureOverride("cloudServers") ?? (list.available && cloudServersOn)) && plans.length > 0;
-  // A plan that a server of the account uses, so its row shows "Your plan".
-  const ownedPlans = new Set(owned.map((server) => server.plan));
+  const [foreground] = useThemeColor(["foreground"]);
+  const offers = useStoreOffers();
+  const computers = useLocalServerComputers();
+  const owned = ownedHostedServers(list);
+  const showPlans = plansShown(list, plans, cloudServersOn);
 
   return (
     <>
-      <PlansHeader
-        description={showPlans ? t("mobile.server.hosted.intro.description") : t("mobile.server.hosted.unavailable")}
-      />
+      {showPlans ? (
+        <PlansHeader description={t("mobile.server.hosted.intro.description")} />
+      ) : owned.length === 0 ? (
+        <PlansHeader description={t("mobile.server.hosted.unavailable")} />
+      ) : null}
 
       {owned.length > 0 ? (
         <SettingsSection title={t("mobile.server.hosted.yourServers")}>
@@ -134,25 +132,60 @@ function PlansReady({
         </SettingsSection>
       ) : null}
 
-      {showPlans ? (
-        <SettingsSection title={t("mobile.server.hosted.plans")}>
-          {plans.map((entry) => (
-            <PlanRow key={entry.id} plan={entry} current={ownedPlans.has(entry.id)} />
-          ))}
-        </SettingsSection>
-      ) : null}
-
-      {showPlans ? <ComputerSteps /> : null}
-
-      <LocalServerOptions pathname="/hosted-server/local" />
-      <OtherOptions />
+      <SettingsSection footer={showPlans && !offers ? t("mobile.server.hosted.computerHint") : undefined}>
+        {showPlans ? (
+          <SettingsRow
+            leading={
+              <View className="mr-1">
+                <Cloud color={foreground} size={22} strokeWidth={1.8} />
+              </View>
+            }
+            supportingText={t("mobile.settings.billing.offers.serverHint")}
+            onPress={() => router.push("/hosted-server/offers")}
+          >
+            <Typography.Paragraph>
+              {owned.length > 0
+                ? t("mobile.settings.billing.offers.anotherServer")
+                : t("mobile.settings.billing.offers.server")}
+            </Typography.Paragraph>
+          </SettingsRow>
+        ) : null}
+        {computers.map((server) => (
+          <LocalServerRow
+            key={server.id}
+            serverId={server.id}
+            serverName={server.name}
+            pathname="/hosted-server/local"
+          />
+        ))}
+        <SettingsRow
+          leading={
+            <View className="mr-1">
+              <Ticket color={foreground} size={22} strokeWidth={1.8} />
+            </View>
+          }
+          supportingText={t("mobile.server.hosted.joinHint")}
+          onPress={() => router.push("/hosted-server/join")}
+        >
+          <Typography.Paragraph>{t("mobile.server.hosted.join")}</Typography.Paragraph>
+        </SettingsRow>
+      </SettingsSection>
     </>
   );
+}
+
+function plansShown(list: HostedServerList, plans: HostedServerCatalogPlan[], cloudServersOn: boolean) {
+  return (devFeatureOverride("cloudServers") ?? (list.available && cloudServersOn)) && plans.length > 0;
+}
+
+function plansBackdrop(list: HostedServerList, plans: HostedServerCatalogPlan[], cloudServersOn: boolean) {
+  return plansShown(list, plans, cloudServersOn) || ownedHostedServers(list).length === 0;
 }
 
 function PlansContent({ children }: { children: ReactNode }) {
   return (
     <SheetScrollView
+      androidHeaderClearAtTop
       scrollEdgeEffect={false}
       contentContainerClassName="gap-6 px-4 pb-safe-offset-5 pt-5"
       keyboardDismissMode="interactive"
@@ -163,68 +196,71 @@ function PlansContent({ children }: { children: ReactNode }) {
   );
 }
 
-/** The plans, the account's servers and the feature flags, read together. */
 async function readPlans(session: MobileSession): Promise<PlansData> {
   const calls = hostedServerCalls(session);
   const [catalog, list] = await Promise.all([calls.plans(), calls.list(), refreshMobileFeatures(session.apiUrl, true)]);
   useHostedServerAvailability.setState({
     userId: session.user.id,
-    available: list.available,
-    serverIds: new Set(list.servers.map((server) => server.serverId)),
+    ...hostedServerListState(list),
     checkedAt: Date.now(),
   });
   return { plans: catalog.plans, list };
 }
 
-/** The first opening only: the shape of the header and the plan rows, until the first answer. */
+const LOADING_ROWS = ["first", "second", "third"] as const;
+
 function PlansLoading() {
   const { t } = useText();
   return (
     <View accessible accessibilityLabel={t("mobile.server.hosted.loading")} className="gap-6">
-      <View className="items-center gap-2 px-4 pt-1">
-        <Skeleton className="h-6 w-3/5 rounded-full" />
-        <Skeleton className="h-4 w-4/5 rounded-full" />
-        <Skeleton className="h-4 w-3/5 rounded-full" />
-      </View>
-      <View className="gap-2">
-        <Skeleton className="mx-4 h-3 w-16 rounded-full" />
-        <View className="overflow-hidden rounded-grouped bg-grouped">
-          {[0, 1, 2].map((index) => (
-            <View key={index}>
-              {index > 0 ? <View className="ml-4 h-px bg-grouped-border" /> : null}
-              <View className="gap-2 px-4 py-3">
-                <Skeleton className="h-4 w-24 rounded-full" />
+      <PlansHeader />
+      <View className="overflow-hidden rounded-grouped bg-grouped">
+        {LOADING_ROWS.map((row, index) => (
+          <View key={row}>
+            {index > 0 ? <View className="ml-4 h-px bg-grouped-border" /> : null}
+            <View className="min-h-12 flex-row items-center gap-3 px-4 py-3">
+              <Skeleton className="mr-1 size-[22px] rounded-md" />
+              <View className="min-w-0 flex-1 gap-2">
+                <Skeleton className="h-4 w-2/5 rounded-full" />
                 <Skeleton className="h-3 w-4/5 rounded-full" />
                 <Skeleton className="h-3 w-3/5 rounded-full" />
               </View>
             </View>
-          ))}
-        </View>
+          </View>
+        ))}
       </View>
     </View>
   );
 }
 
-/** What a hosted server gives. The native header already names the sheet, so this text stays short. */
-function PlansHeader({ description }: { description: string }) {
+function PlansHeader({ description }: { description?: string }) {
   const { t } = useText();
   return (
-    <View className="items-center gap-2 px-4 pt-1">
+    <View className="items-center gap-2 px-4">
       <Typography.Heading type="h4" align="center">
         {t("mobile.server.hosted.intro.title")}
       </Typography.Heading>
-      <Typography.Paragraph type="body-sm" align="center" className="max-w-80 text-text-secondary">
-        {description}
-      </Typography.Paragraph>
+      {description === undefined ? (
+        <View className="w-full max-w-80 items-center gap-2 pt-1">
+          <Skeleton className="h-3 w-full rounded-full" />
+          <Skeleton className="h-3 w-11/12 rounded-full" />
+          <Skeleton className="h-3 w-1/2 rounded-full" />
+        </View>
+      ) : (
+        <Typography.Paragraph type="body-sm" align="center" className="max-w-80 text-text-secondary">
+          {description}
+        </Typography.Paragraph>
+      )}
     </View>
   );
 }
 
-type OwnedServerState = "payment" | "setup" | "starting" | "running" | "stopped" | "planEnded" | "failed";
+type OwnedServerState = "payment" | "setup" | "restoring" | "starting" | "running" | "stopped" | "planEnded" | "failed";
 
 const OWNED_STATE_TEXT = {
   payment: "mobile.server.hosted.state.payment",
   setup: "mobile.server.hosted.state.setup",
+  restoring: "mobile.server.hosted.state.restoring",
   starting: "mobile.server.hosted.state.starting",
   running: "mobile.server.hosted.state.running",
   stopped: "mobile.server.hosted.state.stopped",
@@ -234,6 +270,7 @@ const OWNED_STATE_TEXT = {
 
 function ownedServerState(server: HostedServerSummary): OwnedServerState {
   if (server.error === "plan_ended") return "planEnded";
+  if (server.restoring) return "restoring";
   switch (server.state) {
     case "awaiting_payment":
       return "payment";
@@ -252,7 +289,25 @@ function ownedServerState(server: HostedServerSummary): OwnedServerState {
   }
 }
 
-/** One server of the account: its plan and billing period, and its state. A server in setup opens its setup page. */
+const STATE_TEXT = {
+  active: "text-grouped-secondary",
+  danger: "text-danger-text",
+  muted: "text-grouped-secondary",
+} as const;
+const OWNED_PICTURE_SIZE = 36;
+
+function OwnedServerPicture({ serverId }: { serverId: string }) {
+  const blue = String(useCSSVariable("--openbot-credit-basic"));
+  const plush = useServerPlush(serverId, { shape: "nuage", color: hexColor(blue) }, OWNED_PICTURE_SIZE, 1).uri;
+  return (
+    <View style={{ width: OWNED_PICTURE_SIZE, height: OWNED_PICTURE_SIZE }}>
+      {plush ? (
+        <Image source={{ uri: plush }} style={{ width: OWNED_PICTURE_SIZE, height: OWNED_PICTURE_SIZE }} />
+      ) : null}
+    </View>
+  );
+}
+
 function OwnedServerRow({ server, listed }: { server: HostedServerSummary; listed: boolean }) {
   const { t, format } = useText();
   const [muted] = useThemeColor(["muted"]);
@@ -260,30 +315,37 @@ function OwnedServerRow({ server, listed }: { server: HostedServerSummary; liste
   const plan = t(PLAN_TEXT[server.plan].name);
   const interval = server.interval === "year" ? t("mobile.server.hosted.yearly") : t("mobile.server.hosted.monthly");
   const supportingText =
-    server.deletionScheduledAt != null
-      ? t("mobile.server.hosted.serverPlanEnds", {
+    state === "planEnded" && server.dataKeptUntil
+      ? t("mobile.server.hosted.serverDataKept", {
           plan,
-          interval,
-          date: format.date(server.deletionScheduledAt, DATE_FORMAT),
+          date: format.date(server.dataKeptUntil, DATE_FORMAT),
         })
-      : t("mobile.server.hosted.serverPlan", { plan, interval });
+      : server.deletionScheduledAt != null
+        ? t("mobile.server.hosted.serverPlanEnds", {
+            plan,
+            interval,
+            date: format.date(server.deletionScheduledAt, DATE_FORMAT),
+          })
+        : t("mobile.server.hosted.serverPlan", { plan, interval });
   const inSetup = hostedServerInSetup(server, listed);
+  const tone = state === "running" ? "active" : state === "failed" || state === "planEnded" ? "danger" : "muted";
+  const dotColors = useCSSVariable([
+    "--openbot-credit-basic",
+    "--openbot-danger-text",
+    "--openbot-text-grouped-secondary",
+  ]);
+  const dot = String(dotColors[tone === "active" ? 0 : tone === "danger" ? 1 : 2]);
   const label = (
-    <Typography.Paragraph
-      type="body-xs"
-      className={
-        state === "running"
-          ? "text-success-text"
-          : state === "failed" || state === "planEnded"
-            ? "text-danger-text"
-            : "text-text-secondary"
-      }
-    >
-      {t(OWNED_STATE_TEXT[state])}
-    </Typography.Paragraph>
+    <View className="flex-row items-center gap-1.5">
+      <View className="size-2 rounded-full" style={{ backgroundColor: dot }} />
+      <Typography.Paragraph type="body-xs" weight="medium" className={STATE_TEXT[tone]}>
+        {t(OWNED_STATE_TEXT[state])}
+      </Typography.Paragraph>
+    </View>
   );
   return (
     <SettingsRow
+      leading={<OwnedServerPicture serverId={server.serverId} />}
       supportingText={supportingText}
       accessibilityLabel={`${server.name}, ${supportingText}, ${t(OWNED_STATE_TEXT[state])}`}
       trailing={
@@ -308,80 +370,5 @@ function OwnedServerRow({ server, listed }: { server: HostedServerSummary; liste
     >
       <Typography.Paragraph numberOfLines={1}>{server.name}</Typography.Paragraph>
     </SettingsRow>
-  );
-}
-
-/** The other way to get a server, as a grouped row like Settings. */
-function OtherOptions() {
-  const { t } = useText();
-  const [foreground] = useThemeColor(["foreground"]);
-  return (
-    <SettingsSection>
-      <SettingsRow
-        leading={<Ticket color={foreground} size={22} strokeWidth={1.8} />}
-        supportingText={t("mobile.server.hosted.joinHint")}
-        onPress={() => router.push("/hosted-server/join")}
-      >
-        <Typography.Paragraph>{t("mobile.server.hosted.join")}</Typography.Paragraph>
-      </SettingsRow>
-    </SettingsSection>
-  );
-}
-
-/** One plan: what it gives, with no price and no purchase action. */
-function PlanRow({ plan, current }: { plan: HostedServerCatalogPlan; current: boolean }) {
-  const { t } = useText();
-  const facts = t("mobile.server.hosted.planFacts", {
-    members: t("mobile.server.hosted.members", { count: plan.memberLimit }),
-    storage: t("mobile.server.hosted.storage", { count: plan.diskGb }),
-    // The catalog does not send the site limit, so it comes from the plan.
-    sites: t("mobile.server.hosted.sites", { count: siteLimitForPlan(plan.id) }),
-    speed:
-      plan.relativeSpeed === 1
-        ? t("mobile.server.hosted.speedBase")
-        : t("mobile.server.hosted.speedFaster", { factor: plan.relativeSpeed }),
-  });
-  return (
-    <SettingsRow supportingText={facts}>
-      <View className="flex-row items-center gap-2">
-        <Typography.Paragraph weight="semibold">{t(PLAN_TEXT[plan.id].name)}</Typography.Paragraph>
-        {current ? (
-          <Chip size="sm" variant="soft" color="accent">
-            <Chip.Label>{t("mobile.server.hosted.currentPlan")}</Chip.Label>
-          </Chip>
-        ) : null}
-        {plan.soldOut && !current ? (
-          <Chip size="sm" variant="soft">
-            <Chip.Label>{t("mobile.server.hosted.soldOut")}</Chip.Label>
-          </Chip>
-        ) : null}
-      </View>
-      <Typography.Paragraph type="body-sm">{t(PLAN_TEXT[plan.id].summary)}</Typography.Paragraph>
-    </SettingsRow>
-  );
-}
-
-/**
- * Where the user gets a server and changes a plan: the desktop app. App store rules do not allow a
- * purchase outside the store, so the steps are text only, with no link and no button.
- */
-function ComputerSteps() {
-  const { t } = useText();
-  const [foreground] = useThemeColor(["foreground"]);
-  return (
-    <SettingsSection title={t("mobile.server.hosted.computer.title")}>
-      <SettingsRow
-        leading={<Monitor color={foreground} size={22} strokeWidth={1.8} />}
-        supportingText={t("mobile.server.hosted.computer.addHint")}
-      >
-        <Typography.Paragraph>{t("mobile.server.hosted.computer.add")}</Typography.Paragraph>
-      </SettingsRow>
-      <SettingsRow
-        leading={<CreditCard color={foreground} size={22} strokeWidth={1.8} />}
-        supportingText={t("mobile.server.hosted.computer.changeHint")}
-      >
-        <Typography.Paragraph>{t("mobile.server.hosted.computer.change")}</Typography.Paragraph>
-      </SettingsRow>
-    </SettingsSection>
   );
 }

@@ -1,6 +1,3 @@
-// The Terminal pane of a local agent: a shell in the agent's folder. Main owns the shell
-// (`src/main/agent-terminals.ts`), so the pane can close and open again.
-
 import { TERMINAL_INPUT_LIMIT, type TerminalOutput, type TerminalSnapshot } from "@openbot/contracts/ipc";
 import {
   Alert,
@@ -14,6 +11,7 @@ import {
   X,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
+import type { JSX } from "@solidjs/web";
 import { FitAddon } from "@xterm/addon-fit";
 import { type ITheme, Terminal } from "@xterm/xterm";
 import { createSignal, onSettled, Show } from "solid-js";
@@ -22,9 +20,9 @@ import { terminalPort } from "./terminal-port";
 export interface AgentTerminalPaneProps {
   agentId: string;
   onClosePanel: () => void;
+  resizer?: JSX.Element | undefined;
 }
 
-/** Converts a CSS colour of any syntax to the `rgba()` form that xterm reads, with an optional opacity. */
 function resolvedColor(context: CanvasRenderingContext2D, color: string, opacity = 1): string | undefined {
   if (!color) return undefined;
   context.clearRect(0, 0, 1, 1);
@@ -34,7 +32,6 @@ function resolvedColor(context: CanvasRenderingContext2D, color: string, opacity
   return `rgba(${red}, ${green}, ${blue}, ${((alpha / 255) * opacity).toFixed(3)})`;
 }
 
-/** The first background colour that is not transparent, from the element up. */
 function surfaceColor(element: HTMLElement): string {
   for (let node: HTMLElement | null = element; node; node = node.parentElement) {
     const color = getComputedStyle(node).backgroundColor;
@@ -43,7 +40,6 @@ function surfaceColor(element: HTMLElement): string {
   return getComputedStyle(document.body).backgroundColor;
 }
 
-/** The xterm theme from the palette tokens of the app, so the terminal follows light and dark. */
 function paletteTheme(element: HTMLElement): ITheme {
   const canvas = document.createElement("canvas");
   canvas.width = 1;
@@ -53,7 +49,6 @@ function paletteTheme(element: HTMLElement): ITheme {
   const token = (name: string) => style.getPropertyValue(name).trim();
   if (!context) return {};
   const color = (name: string, opacity?: number) => resolvedColor(context, token(name), opacity);
-  // The terminal is transparent, so it shows the panel surface. The cursor needs a solid colour.
   const surface = resolvedColor(context, surfaceColor(element));
   const clear = resolvedColor(context, surfaceColor(element), 0);
   const foreground = color("--openbot-text-primary");
@@ -99,7 +94,6 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
   let host: HTMLDivElement | undefined;
   let terminal: Terminal | undefined;
   let fit: FitAddon | undefined;
-  /** The number of the last output event that the screen shows. */
   let seq = 0;
 
   const fitScreen = () => {
@@ -108,7 +102,6 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
 
   const show = (snapshot: TerminalSnapshot) => {
     setCwd(snapshot.cwd);
-    // A pane that opens again shows the end of the output once, then the events after it.
     if (!terminal || snapshot.seq === seq) return;
     terminal.reset();
     terminal.write(snapshot.data);
@@ -130,7 +123,6 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
   };
 
   const restart = () => {
-    // The new shell starts with an empty screen, as a new terminal window does.
     terminal?.reset();
     open();
   };
@@ -161,7 +153,6 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
     const port = terminalPort().terminal;
     const input = screen.onData((data) => {
       if (exitCode() !== null) return;
-      // A long paste goes in parts that main accepts, in order.
       for (let start = 0; start < data.length; start += TERMINAL_INPUT_LIMIT) {
         const part = data.slice(start, start + TERMINAL_INPUT_LIMIT);
         void port.write({ agentId: props.agentId, data: part }).catch(() => undefined);
@@ -171,7 +162,6 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
       if (exitCode() === null) void port.resize({ agentId: props.agentId, cols, rows }).catch(() => undefined);
     });
     const stopOutput = port.onOutput((output: TerminalOutput) => {
-      // An event that the snapshot already holds, or that arrives before it, is not written twice.
       if (output.agentId !== props.agentId || output.seq <= seq) return;
       seq = output.seq;
       screen.write(output.data);
@@ -183,7 +173,6 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
     const observer = new ResizeObserver(() => fitScreen());
     observer.observe(element);
 
-    // The palette changes with the app's light or dark scheme.
     const retheme = () => {
       screen.options.theme = paletteTheme(element);
     };
@@ -209,8 +198,14 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
   });
 
   return (
-    <aside ref={pane} class="browser-panel agent-terminal-pane" aria-label={t("conversation.sidePanel.pane.terminal")}>
-      <header class="file-preview-header">
+    <aside
+      ref={pane}
+      id="agent-terminal-panel"
+      class="browser-panel agent-terminal-pane"
+      aria-label={t("conversation.sidePanel.pane.terminal")}
+    >
+      {props.resizer}
+      <header class="file-preview-header side-panel-pane-header">
         <span class="agent-terminal-cwd" title={cwd()}>
           {cwd()}
         </span>

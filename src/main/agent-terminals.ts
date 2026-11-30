@@ -1,6 +1,3 @@
-// The terminal of each local agent: one shell in the agent's workspace. Main owns it, so a pane that
-// closes and opens again shows the end of its output. Nothing here leaves this computer.
-
 import { constants } from "node:fs";
 import { access, chmod, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -29,13 +26,10 @@ class TerminalStartFailure extends Schema.TaggedError<TerminalStartFailure>()("T
 
 const { io, sync } = causeHelpers(TerminalStartFailure);
 
-// The renderer shows the cause, so a failure keeps its path and system text out of it.
 const noFolder = () => new TerminalStartFailure({ cause: new Error(sourceText("error.agent.terminalNoAgent")) });
 const startFailed = () => new TerminalStartFailure({ cause: new Error(sourceText("error.agent.terminalFailed")) });
 
-/** The time a shell has to end after the hang-up, before it is killed. */
 const KILL_GRACE = "1 second";
-/** Output is sent at most once in this time, so a fast command does not send one message per chunk. */
 const OUTPUT_FLUSH_MS = 16;
 
 type NodePty = typeof import("@lydell/node-pty");
@@ -46,7 +40,6 @@ export interface TerminalAgent {
 }
 
 export interface AgentTerminalsOptions {
-  /** The local agents, read at each open and after each change of the agent list. */
   agents: () => readonly TerminalAgent[];
   platform: NodeJS.Platform;
   environment: NodeJS.ProcessEnv;
@@ -57,7 +50,6 @@ export interface AgentTerminalsOptions {
 interface Output {
   data: string;
   seq: number;
-  /** Output that the renderer did not get yet. */
   pending: string;
   flush: ReturnType<typeof setTimeout> | null;
 }
@@ -69,11 +61,6 @@ interface Shell {
   exited: Promise<void>;
 }
 
-/**
- * Variables that the shell must not take from this process. Some choose the Node mode, the profile
- * and the role of a development stack, as for a local server child. Others name the terminal or the
- * multiplexer pane that started OpenBot, so tools in the shell would act on that other pane.
- */
 const BLOCKED_VARIABLES = new Set([
   "PORT",
   "TMUX",
@@ -108,7 +95,6 @@ interface ShellCommand {
   args: string[];
 }
 
-/** The shells to try, in order. A login shell reads the profile that sets PATH, as the user's own terminal does. */
 function shellCandidates(platform: NodeJS.Platform, environment: NodeJS.ProcessEnv): ShellCommand[] {
   if (platform === "win32") {
     const root = environment.SystemRoot?.trim() || environment.windir?.trim() || "C:\\Windows";
@@ -123,7 +109,6 @@ function shellCandidates(platform: NodeJS.Platform, environment: NodeJS.ProcessE
   return [...new Set(files)].map((file) => ({ file, args: ["-l"] }));
 }
 
-/** The first shell that exists and can run. */
 const findShell = Effect.fn("AgentTerminals.findShell")(function* (candidates: readonly ShellCommand[]) {
   for (const candidate of candidates) {
     const usable = yield* Effect.promise(() =>
@@ -137,10 +122,6 @@ const findShell = Effect.fn("AgentTerminals.findShell")(function* (candidates: r
   return yield* startFailed();
 });
 
-/**
- * node-pty starts each shell on macOS through `spawn-helper`. A copy that lost its execute bit fails
- * every start, so the bit is set again when it is missing. A read-only app keeps the file as it is.
- */
 async function ensureSpawnHelper(): Promise<void> {
   const resolved = createRequire(import.meta.url).resolve(`@lydell/node-pty-darwin-${process.arch}/spawn-helper`);
   const helper = resolved.replace("app.asar", "app.asar.unpacked");
@@ -148,17 +129,14 @@ async function ensureSpawnHelper(): Promise<void> {
   if ((mode & 0o111) !== 0o111) await chmod(helper, mode | 0o755).catch(() => undefined);
 }
 
-/** The folder as a terminal title shows it, with `~` for the home folder. */
 function homeRelative(folder: string): string {
   const home = homedir();
   if (folder === home) return "~";
   return folder.startsWith(home + sep) ? `~${folder.slice(home.length)}` : folder;
 }
 
-/** A cut moves this far at most to the next line start. A longer line is cut where it is. */
 const LINE_START_SEARCH = 8 * 1024;
 
-/** The end of the output, from a line start when one is near, so it does not begin inside an escape sequence. */
 function scrollbackTail(data: string): string {
   if (data.length <= TERMINAL_SCROLLBACK_LIMIT) return data;
   const start = data.length - TERMINAL_SCROLLBACK_LIMIT;
@@ -169,16 +147,13 @@ function scrollbackTail(data: string): string {
 export class AgentTerminals {
   readonly #options: AgentTerminalsOptions;
   readonly #shells = new Map<string, Shell>();
-  /** The shell output of each agent. It stays after the shell exits, as a terminal window does. */
   readonly #outputs = new Map<string, Output>();
-  /** node-pty loads with the first shell, so a missing native file stops only the terminal. */
   #nodePty: Promise<NodePty> | null = null;
 
   constructor(options: AgentTerminalsOptions) {
     this.#options = options;
   }
 
-  /** Starts the agent's shell when it does not run, and answers what the pane shows. */
   readonly open = Effect.fn("AgentTerminals.open")(function* (this: AgentTerminals, input: TerminalOpenInput) {
     const shell = this.#shells.get(input.agentId);
     if (shell?.running) {
@@ -196,7 +171,6 @@ export class AgentTerminals {
       Effect.mapError(startFailed),
     );
     const command = yield* findShell(shellCandidates(this.#options.platform, this.#options.environment));
-    // A shell that started while this one waited wins; the pane shows it.
     const current = this.#shells.get(input.agentId);
     if (current?.running) return this.#snapshot(input.agentId, current);
     const started = yield* sync(() => this.#start(nodePty, command, agent, input)).pipe(
@@ -218,14 +192,12 @@ export class AgentTerminals {
     if (shell?.running) shell.pty.resize(size.cols, size.rows);
   }
 
-  /** Ends the agent's shell. Its output stays. */
   readonly close = Effect.fn("AgentTerminals.close")(function* (this: AgentTerminals, agentId: string) {
     const shell = this.#shells.get(agentId);
     this.#shells.delete(agentId);
     if (shell) yield* this.#end(shell);
   });
 
-  /** Ends the shells of deleted agents and forgets their output. */
   readonly agentsChanged = Effect.fn("AgentTerminals.agentsChanged")(function* (this: AgentTerminals) {
     const current = new Set(this.#options.agents().map((agent) => agent.id));
     const removed = [...new Set([...this.#shells.keys(), ...this.#outputs.keys()])].filter((id) => !current.has(id));
@@ -233,7 +205,6 @@ export class AgentTerminals {
     yield* Effect.forEach(removed, (agentId) => this.close(agentId), { concurrency: "unbounded", discard: true });
   });
 
-  /** Ends every shell. The app quits. */
   readonly dispose = Effect.fn("AgentTerminals.dispose")(function* (this: AgentTerminals) {
     for (const agentId of this.#outputs.keys()) this.#forgetOutput(agentId);
     yield* Effect.forEach([...this.#shells.keys()], (agentId) => this.close(agentId), {
@@ -243,7 +214,6 @@ export class AgentTerminals {
   });
 
   #loadNodePty(): Promise<NodePty> {
-    // A failed load is tried again at the next open.
     this.#nodePty ??= (async () => {
       const nodePty = await import("@lydell/node-pty");
       if (this.#options.platform === "darwin") await ensureSpawnHelper();
@@ -255,10 +225,6 @@ export class AgentTerminals {
     return this.#nodePty;
   }
 
-  /**
-   * A hang-up first: the shell passes it to its jobs and ends, as when a terminal window closes. A
-   * shell that does not end in the grace time is killed. Windows ends the console and its processes.
-   */
   #end(shell: Shell): Effect.Effect<void> {
     const { platform } = this.#options;
     return Effect.gen(function* () {
@@ -296,7 +262,6 @@ export class AgentTerminals {
       shell.running = false;
       markExited();
       if (this.#shells.get(agent.id) !== shell) return;
-      // The exit event follows the last output.
       this.#flush(agent.id);
       this.#options.sendExit({ agentId: agent.id, exitCode: Math.max(-1_000, Math.min(1_000, exitCode)) });
     });
@@ -314,7 +279,6 @@ export class AgentTerminals {
     else output.flush ??= setTimeout(() => this.#flush(agentId), OUTPUT_FLUSH_MS);
   }
 
-  /** Sends the pending output in parts of the IPC limit, and keeps the end of it for the next snapshot. */
   #flush(agentId: string): void {
     const output = this.#outputs.get(agentId);
     if (!output) return;
@@ -337,7 +301,6 @@ export class AgentTerminals {
   }
 
   #snapshot(agentId: string, shell: Shell): TerminalSnapshot {
-    // The snapshot holds every output event up to its number.
     this.#flush(agentId);
     const output = this.#outputs.get(agentId);
     return {
