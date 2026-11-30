@@ -15,6 +15,7 @@ import UserNotifications
 final class NotificationService: UNNotificationServiceExtension {
   private var contentHandler: ((UNNotificationContent) -> Void)?
   private var bestAttempt: UNMutableNotificationContent?
+  private var serverCount = 0
 
   override func didReceive(
     _ request: UNNotificationRequest,
@@ -30,6 +31,7 @@ final class NotificationService: UNNotificationServiceExtension {
     let sealed = userInfo.removeValue(forKey: "sealed") as? String
     content.userInfo = userInfo
     let keys = NotificationKeys.load()
+    serverCount = keys.servers.count
     if let unreadable = UnreadableText.resolve(keys.unreadable) { content.body = unreadable }
     content.threadIdentifier = UnopenedNotifications.threadIdentifier
     switch SealedNotification.open(sealed, keys: keys) {
@@ -62,7 +64,7 @@ final class NotificationService: UNNotificationServiceExtension {
   }
 
   override func serviceExtensionTimeWillExpire() {
-    if contentHandler != nil { UnopenedNotifications.record(.timeout, servers: 0) }
+    if contentHandler != nil { UnopenedNotifications.record(.timeout, servers: serverCount) }
     if let contentHandler, let bestAttempt { contentHandler(bestAttempt) }
     contentHandler = nil
   }

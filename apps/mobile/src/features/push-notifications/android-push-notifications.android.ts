@@ -3,7 +3,7 @@ import { File, Paths } from "expo-file-system";
 import * as Notifications from "expo-notifications";
 import type { NotificationPermission } from "@/features/settings/model/push-notifications";
 import { androidChannelId, createAndroidChannels } from "./android-notification-channels";
-import { KEYS_FILE, takeUnopened, UNOPENED_FILE, writeKeysFile } from "./push-notification-files";
+import { KEYS_FILE, TAKEN_UNOPENED_FILE, takeUnopened, UNOPENED_FILE, writeKeysFile } from "./push-notification-files";
 import { type PushNotificationsNative, SOUND_PREVIEW_KEY } from "./push-notifications-native.types";
 
 export const androidPushNotifications: PushNotificationsNative = {
@@ -27,7 +27,7 @@ export const androidPushNotifications: PushNotificationsNative = {
   },
   takeUnopened: () => takeUnopened(new File(Paths.document, UNOPENED_FILE)),
   removeKeys() {
-    for (const name of [KEYS_FILE, UNOPENED_FILE]) {
+    for (const name of [KEYS_FILE, UNOPENED_FILE, TAKEN_UNOPENED_FILE]) {
       const file = new File(Paths.document, name);
       if (file.exists) file.delete();
     }
