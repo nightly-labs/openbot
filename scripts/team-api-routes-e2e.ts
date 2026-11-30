@@ -8867,9 +8867,9 @@ try {
     });
     const unsupported = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.settings, { token: bobToken, json: {} });
     check(
-      "a member reads the default: remote content in chats is off; without the capability the route gets 400",
+      "a member reads the default: remote content in chats is on; without the capability the route gets 400",
       memberRead.status === 200 &&
-        isDeepStrictEqual(memberRead.body, { enabled: false }) &&
+        isDeepStrictEqual(memberRead.body, { enabled: true }) &&
         errorIs(unsupported, 400, sourceText("error.team.remoteChatContentUnsupported")),
       [summary(memberRead), summary(unsupported)],
     );
@@ -8909,13 +8909,13 @@ try {
     const atConnect = await until(1);
     check(
       "a member's event socket that declares remote-chat-content-v1 gets the setting at once",
-      atConnect && isDeepStrictEqual(seen, [false]),
+      atConnect && isDeepStrictEqual(seen, [true]),
       seen,
     );
 
     const memberSet = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
       token: bobToken,
-      json: { enabled: true },
+      json: { enabled: false },
       capabilities,
     });
     const invalid = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
@@ -8924,16 +8924,16 @@ try {
       capabilities,
     });
     check(
-      "a member cannot turn remote content on, a bad value gets 400, and nothing is saved",
+      "a member cannot turn remote content off, a bad value gets 400, and nothing is saved",
       errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
         invalid.status === 400 &&
-        !remoteChatContent.get().enabled &&
+        remoteChatContent.get().enabled &&
         !existsSync(remoteChatContentFile),
       [summary(memberSet), summary(invalid)],
     );
-    const on = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
+    const off = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
       token: adaToken,
-      json: { enabled: true },
+      json: { enabled: false },
       capabilities,
     });
     const pushed = await until(2);
@@ -8945,30 +8945,30 @@ try {
       capabilities,
     });
     check(
-      "an admin turns remote content on: the host saves it, a restart reads it, and the member sees it at once",
-      on.status === 200 &&
-        isDeepStrictEqual(on.body, { enabled: true }) &&
-        reloaded.get().enabled &&
-        pushed &&
-        isDeepStrictEqual(seen, [false, true]) &&
-        isDeepStrictEqual(memberAfter.body, { enabled: true }),
-      [summary(on), seen, summary(memberAfter)],
-    );
-    const off = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
-      token: adaToken,
-      json: { enabled: false },
-      capabilities,
-    });
-    const pushedOff = await until(3);
-    socket.close();
-    check(
-      "an admin turns remote content off again, and the member's socket gets it",
+      "an admin turns remote content off: the host saves it, a restart reads it, and the member sees it at once",
       off.status === 200 &&
         isDeepStrictEqual(off.body, { enabled: false }) &&
-        !remoteChatContent.get().enabled &&
-        pushedOff &&
-        isDeepStrictEqual(seen, [false, true, false]),
-      [summary(off), seen],
+        !reloaded.get().enabled &&
+        pushed &&
+        isDeepStrictEqual(seen, [true, false]) &&
+        isDeepStrictEqual(memberAfter.body, { enabled: false }),
+      [summary(off), seen, summary(memberAfter)],
+    );
+    const on = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
+      token: adaToken,
+      json: { enabled: true },
+      capabilities,
+    });
+    const pushedOn = await until(3);
+    socket.close();
+    check(
+      "an admin turns remote content on again, and the member's socket gets it",
+      on.status === 200 &&
+        isDeepStrictEqual(on.body, { enabled: true }) &&
+        remoteChatContent.get().enabled &&
+        pushedOn &&
+        isDeepStrictEqual(seen, [true, false, true]),
+      [summary(on), seen],
     );
   }
 
