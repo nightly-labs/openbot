@@ -186,10 +186,7 @@ interface HostServiceOptions {
   appVersion: string;
   store: TeamStore;
   agents: ForwardedApiOptions["agents"] &
-    Pick<
-      AgentService,
-      "adoptConversationReads" | "branchTask" | "listTaskReads" | "markTaskRead" | "readTask" | "turnPlan"
-    >;
+    Pick<AgentService, "adoptConversationReads" | "branchTask" | "listTaskReads" | "markTaskRead" | "readTask">;
   agentsReady: NonNullable<ForwardedApiOptions["agentsReady"]>;
   skills: NonNullable<ForwardedApiOptions["skills"]>;
   sidebarLayout: NonNullable<ForwardedApiOptions["sidebarLayout"]>;
@@ -416,8 +413,6 @@ export class HostService extends EventEmitter<HostEvents> {
       },
     });
     const sendLiveActivityPush = options.sendLiveActivityPush;
-    const sideThreadOfTurn = (agentId: string, turnId: string) =>
-      options.agentTasks?.listTasks(agentId).tasks.find((task) => task.activeTurnId === turnId)?.threadId ?? null;
     this.#liveActivityPush = sendLiveActivityPush
       ? new LiveActivityPushService({
           agents: options.agents,
@@ -436,8 +431,8 @@ export class HostService extends EventEmitter<HostEvents> {
             const member = options.store.getMember(memberId);
             return member !== null && !member.disabled;
           },
-          sideThreadOfTurn,
-          planOfTurn: (agentId, turnId) => options.agents.turnPlan(agentId, turnId, sideThreadOfTurn(agentId, turnId)),
+          sideThreadOfTurn: (agentId, turnId) =>
+            options.agentTasks?.listTasks(agentId).tasks.find((task) => task.activeTurnId === turnId)?.threadId ?? null,
           logger,
         })
       : undefined;

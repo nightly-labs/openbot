@@ -17,6 +17,7 @@ import {
   type ConversationTraceStep,
   type ConversationTurnTrace,
   clampConversationSubagents,
+  conversationPlanStep,
   conversationPlanText,
   conversationSubagentsText,
   isAgentAnswer,
@@ -3556,12 +3557,17 @@ export class TurnLifecycle {
       message = newAssistantMessage(id, turnId);
       snapshot.messages.push(message);
     }
+    const previousStep = conversationPlanStep(message.plan);
     message.itemType = CONVERSATION_PLAN_ITEM_TYPE;
     message.text = conversationPlanText(plan);
     message.plan = plan;
     message.status = "streaming";
     this.#itemTurns.set(id, turnId);
     this.#conversation.emitConversation(snapshot);
+    const step = conversationPlanStep(plan);
+    if (previousStep?.current !== step?.current || previousStep?.total !== step?.total) {
+      this.#hooks.emitRuntimeSnapshot();
+    }
   }
 
   #applySubagents(agentId: string, threadId: string, turnId: string, subagents: ConversationSubagent[]): void {

@@ -54,7 +54,6 @@ import type {
   ConversationMessageSender,
   ConversationPage,
   ConversationPageAnchor,
-  ConversationPlan,
   ConversationReadState,
   ConversationSearchPage,
   ConversationSnapshot,
@@ -2473,14 +2472,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       usageLimits: this.#usageLimits,
       waitsForLimit: (agentId) => this.#waitsForLimit(agentId),
     });
-  }
-
-  turnPlan(agentId: string, turnId: string, threadId: string | null): ConversationPlan | null {
-    const snapshot = threadId
-      ? this.#conversation.loadedExecutionSnapshot(threadId)
-      : this.#conversation.loadedSnapshot(agentId);
-    const planId = `${turnId}:plan`;
-    return snapshot?.messages.find((message) => message.id === planId)?.plan ?? null;
   }
 
   agentIdForRequest(requestId: string | number): string | undefined {
