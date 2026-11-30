@@ -14,7 +14,7 @@ export const BILLING_HISTORY_PAYMENT_ACTIONS = [
 ] as const;
 export type BillingHistoryPaymentAction = (typeof BILLING_HISTORY_PAYMENT_ACTIONS)[number];
 
-export const BILLING_HISTORY_LIFECYCLE_ACTIONS = [
+const BILLING_HISTORY_LIFECYCLE_ACTIONS = [
   "plan_started",
   "plan_changed",
   "cancel_scheduled",
@@ -28,10 +28,10 @@ export const BILLING_HISTORY_ACTIONS = [
   ...BILLING_HISTORY_LIFECYCLE_ACTIONS,
   "state",
 ] as const;
-export type BillingHistoryAction = (typeof BILLING_HISTORY_ACTIONS)[number];
+type BillingHistoryAction = (typeof BILLING_HISTORY_ACTIONS)[number];
 
 export const BILLING_HISTORY_SOURCES = ["live", "backfill"] as const;
-export type BillingHistorySource = (typeof BILLING_HISTORY_SOURCES)[number];
+type BillingHistorySource = (typeof BILLING_HISTORY_SOURCES)[number];
 
 export const STRIPE_SUBSCRIPTION_ID_PATTERN = /^sub_[A-Za-z0-9]{1,124}$/u;
 export const STRIPE_INVOICE_ID_PATTERN = /^in_[A-Za-z0-9]{1,124}$/u;
@@ -102,7 +102,7 @@ export function paymentTransactionId(
   return objectId && STRIPE_TRANSACTION_ID_PATTERN.test(objectId) ? objectId : null;
 }
 
-export function stripeInvoiceId(value: string | null | undefined): string | null {
+function stripeInvoiceId(value: string | null | undefined): string | null {
   return value && STRIPE_INVOICE_ID_PATTERN.test(value) ? value : null;
 }
 
