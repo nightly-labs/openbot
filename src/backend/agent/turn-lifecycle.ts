@@ -820,6 +820,16 @@ export class TurnLifecycle {
     return waitsForUser(answer) ? "only" : "allowed";
   }
 
+  #userRequestOfReplies(agentId: string, deliveries: readonly DeliveryContext[]): DeliveryContext | null {
+    const origins = deliveries.map(({ delivery }) =>
+      delivery.sender.kind === "agent" && delivery.sender.agentId !== agentId
+        ? this.#mailbox.userRequestOfReply(agentId, delivery.messageId)
+        : null,
+    );
+    const first = origins[0] ?? null;
+    return first !== null && origins.every((origin) => origin?.delivery.id === first.delivery.id) ? first : null;
+  }
+
   #mayContinue(
     agentId: string,
     taskId: string | null,
@@ -850,24 +860,37 @@ export class TurnLifecycle {
     continuations: number,
     earlierGaps: readonly string[],
     awaitsTeammate: boolean,
+    origin: DeliveryContext | null,
   ): Effect.Effect<string | null> {
     const check = this.#hooks.checkFinish;
     if (!check) return Effect.succeed(null);
     const redact = (text: string) => redactText(this.#hooks.redactMcp(text));
-    const request = deliveries.map(({ delivery }) => redact(delivery.text)).filter((text) => text.trim().length > 0);
+    const texts = (contexts: readonly DeliveryContext[]) =>
+      contexts.map(({ delivery }) => redact(delivery.text)).filter((text) => text.trim().length > 0);
+    const originRequest = origin ? texts([origin]) : [];
+    const linked = originRequest.length > 0;
+    const request = linked ? originRequest : texts(deliveries);
     if (request.length === 0) return Effect.succeed(null);
-    const deliveryIds = new Set(deliveries.map(({ delivery }) => delivery.id));
-    const requestIndex = snapshot.messages.findIndex(
-      (message) => message.delivery !== undefined && deliveryIds.has(message.delivery.id),
-    );
-    const context = (requestIndex < 0 ? [] : snapshot.messages.slice(0, requestIndex))
-      .filter(
-        (message) =>
-          message.text.trim().length > 0 &&
-          (message.author === "user" || (message.author === "assistant" && message.itemType !== "commentary")),
-      )
-      .slice(-FINISH_CHECK_CONTEXT_MESSAGES)
-      .map((message) => ({ author: message.author, text: redact(message.text) }));
+    const replies = linked ? texts(deliveries) : [];
+    const indexOf = (contexts: readonly DeliveryContext[]) => {
+      const ids = new Set(contexts.map(({ delivery }) => delivery.id));
+      return snapshot.messages.findIndex((message) => message.delivery !== undefined && ids.has(message.delivery.id));
+    };
+    const chatLines = (messages: readonly ConversationMessage[]) =>
+      messages
+        .filter(
+          (message) =>
+            message.text.trim().length > 0 &&
+            (message.author === "user" || (message.author === "assistant" && message.itemType !== "commentary")),
+        )
+        .slice(-FINISH_CHECK_CONTEXT_MESSAGES)
+        .map((message) => ({ author: message.author, text: redact(message.text) }));
+    const replyIndex = indexOf(deliveries);
+    const requestIndex = linked && origin ? indexOf([origin]) : replyIndex;
+    const context = chatLines(requestIndex < 0 ? [] : snapshot.messages.slice(0, requestIndex));
+    const later = linked
+      ? chatLines(snapshot.messages.slice(requestIndex + 1, replyIndex < 0 ? undefined : replyIndex))
+      : [];
     const earlierTurnIds = new Set(
       deliveries.flatMap(({ planContinuation }) => planContinuation?.turnIds ?? []).filter((id) => id !== turnId),
     );
@@ -880,6 +903,8 @@ export class TurnLifecycle {
       .map((message) => redact(message.text));
     const input: FinishCheckInput = {
       request,
+      ...(replies.length > 0 ? { replies } : {}),
+      ...(later.length > 0 ? { later } : {}),
       context,
       steps: steps.map((step) => {
         const outcome = outcomes.get(step.id);
@@ -2764,6 +2789,7 @@ export class TurnLifecycle {
           this.#teammateWorksInBackground(agentId, laneTaskId));
       const turnPlan = snapshot.messages.find((message) => message.id === `${turnId}:plan`)?.plan ?? null;
       const toolSteps = trace?.steps.filter((step) => step.kind === "tool") ?? [];
+      const origin = continueMode === "no" ? null : this.#userRequestOfReplies(agentId, deliveries);
       const requestTurnIds = [turnId, ...deliveries.flatMap(({ planContinuation }) => planContinuation?.turnIds ?? [])];
       const turnShowsResult =
         latestAssistant !== undefined ||
@@ -2775,7 +2801,7 @@ export class TurnLifecycle {
       const finishCheck: FinishCheckMode =
         checkedAnswer === undefined ||
         this.#hooks.checkFinish === undefined ||
-        (toolSteps.length === 0 && !promisesWork(checkedAnswer) && !awaitsEarlierRequest)
+        (toolSteps.length === 0 && !promisesWork(checkedAnswer) && !awaitsEarlierRequest && origin === null)
           ? "no"
           : continueMode;
       const proposed =
@@ -2790,6 +2816,7 @@ export class TurnLifecycle {
               answer: latestAssistant?.text,
               finishCheck,
               nextStep: !awaitsEarlierRequest,
+              origin: origin?.delivery.id,
               worked: toolSteps.length > 0,
             });
       const gap =
@@ -2807,6 +2834,7 @@ export class TurnLifecycle {
               proposed.continuations,
               proposed.earlierGaps,
               awaitsEarlierRequest,
+              origin,
             )
           : null;
       const considered =

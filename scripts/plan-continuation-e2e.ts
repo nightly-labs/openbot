@@ -1033,6 +1033,69 @@ try {
     return { turns: turnsSince(mark).length, checks: check.length, result: result.text };
   });
 
+  await check("a teammate's answer is checked against the user's request from many messages before", async () => {
+    const lead = await createAgent("Migrator");
+    const helper = await createAgent("Mover");
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const since = current.events.length;
+    const answer = plan({
+      steps: [],
+      delayMs: 3_000,
+      answer: `Routine 1 of 60 moved. ${plan(
+        { steps: [], answer: "All 60 routines are migrated." },
+        { steps: [], answer: "I moved routine 2 and asked Mover for the rest." },
+      )}`,
+    });
+    const id = await send(
+      lead.id,
+      `Move all 60 routines to Mover. ${verdicts({ verdict: "continue", missing: "Move the other 59 routines." })} ${plan(
+        {
+          steps: [],
+          answer: "I asked Mover to move the routines.",
+          calls: [{ tool: "send_message", arguments: { recipientAgentIds: [helper.id], text: answer } }],
+        },
+      )}`,
+    );
+    assert.equal(await settled(id), "completed");
+    for (const index of [1, 2, 3]) {
+      const status = await send(
+        lead.id,
+        `Status ${index}? ${verdicts({ verdict: "done" })} ${plan({ steps: [], answer: `Mover still works (${index}).` })}`,
+      );
+      assert.equal(await settled(status), "completed");
+    }
+    await waitFor(
+      "the continued answer",
+      () => chatMessages(lead.id).some((message) => message.text === "I moved routine 2 and asked Mover for the rest."),
+      30_000,
+    );
+    const check = loggedChecks()
+      .slice(checks)
+      .find((entry) => entry.text.includes("<teammate-replies>"));
+    assert.ok(check, "The answer turn with no tool gets a finish check.");
+    const request = /<request>\n([\s\S]*?)\n<\/request>/.exec(check.text)?.[1] ?? "";
+    const replies = /<teammate-replies>\n([\s\S]*?)\n<\/teammate-replies>/.exec(check.text)?.[1] ?? "";
+    assert.ok(request.startsWith("Move all 60 routines to Mover."), "The check judges the user's request.");
+    const later = /<later-chat>\n([\s\S]*?)\n<\/later-chat>/.exec(check.text)?.[1] ?? "";
+    assert.ok(!request.includes("Status"), "The request holds only the user's original message.");
+    assert.ok(later.includes("user: Status 3?"), "The check sees the later chat.");
+    assert.ok(
+      later.includes("assistant: Mover still works (3)."),
+      "The check sees the agent's answers in the later chat.",
+    );
+    assert.ok(replies.startsWith("Routine 1 of 60 moved."), "The teammate's answer is evidence.");
+    const leadThread = turnsSince(mark).find((turn) => turn.text.includes("Move all 60 routines"))?.threadId;
+    assert.equal(
+      turnsSince(mark).filter((turn) => turn.threadId === leadThread && turn.note).length,
+      1,
+      "The lead continues once after the check.",
+    );
+    assert.equal(continuationLines(lead.id).length, 0, "No finish check line shows.");
+    assert.equal(errorsFor(lead.id, since).length, 0, "No error shows.");
+    return { request: request.slice(0, 60), replies: replies.slice(0, 40) };
+  });
+
   await check("a request with no plan and no tool step continues at most 2 times for a next step", async () => {
     const agent = await createAgent("Repeater");
     const mark = loggedTurns().length;
