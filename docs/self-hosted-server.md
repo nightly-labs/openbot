@@ -296,8 +296,9 @@ A 1280x800 screenshot is not made smaller by any Claude or Codex model.
 
 ## Phone app
 
-The phone app has no email sign-in. It signs in with a Mobile Connect code. A server has no screen
-for the code, so `openbot mobile-connect` shows it in the terminal:
+In the phone app, select **Continue with email** and use the email of the account of the server. The
+phone then shows all servers of the account. To sign in with a Mobile Connect code instead: a server
+has no screen for the code, so `openbot mobile-connect` shows it in the terminal:
 
 1. Sign in the server with `openbot login`.
 2. Run `openbot mobile-connect`. In a container, run `docker exec -it <container> openbot mobile-connect`.
