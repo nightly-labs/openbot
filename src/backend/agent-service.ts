@@ -471,6 +471,7 @@ export interface AgentServiceOptions {
   prepareAgentWorkspace?: (agent: AgentSummary) => Effect.Effect<void, AgentLifecycleFailed>;
   hostedSites?: AgentHostedSites | null;
   visualPreview?: ChatVisualPreviewHost | null;
+  remoteChatContent?: (() => boolean) | undefined;
   setCommitCoAuthor?: SetCommitCoAuthor | undefined;
   clearPictureBackground?: ((bytes: Uint8Array) => Uint8Array | null) | undefined;
   screenCapture?: ScreenCaptureHost | null;
@@ -2240,6 +2241,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.chosenTimezone === undefined ? {} : { chosenTimezone: options.chosenTimezone }),
       ...(approvalAutomation === undefined ? {} : { approvalAutomation }),
       ...(options.visualPreview === undefined ? {} : { visualPreview: options.visualPreview }),
+      ...(options.remoteChatContent === undefined ? {} : { remoteChatContent: options.remoteChatContent }),
       ...(options.setCommitCoAuthor === undefined ? {} : { setCommitCoAuthor: options.setCommitCoAuthor }),
       ...(options.screenCapture === undefined ? {} : { screenCapture: options.screenCapture }),
       ...(options.videoReader === undefined ? {} : { videoReader: options.videoReader }),
