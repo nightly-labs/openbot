@@ -382,7 +382,7 @@ export class PushNotificationService {
           ) ?? fixed)
         : fixed;
       const previewText =
-        value.preview && subject.kind === "reply" && !subject.sideThread && answer
+        stored.platform !== "android" && value.preview && subject.kind === "reply" && !subject.sideThread && answer
           ? trimPushPreviewText(redactText(answer.text))
           : undefined;
       const content: PushNotificationContent = {
@@ -554,15 +554,22 @@ export class PushNotificationService {
     shortBody: string,
   ) {
     const { stored, keys } = registration;
-    let sealed = sealPushNotification(content, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+    const seal = (payload: PushNotificationContent) =>
+      sealPushNotification(payload, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+    let sealed = seal(content);
     if (sealed.length > NOTIFICATION_SEALED_LIMIT && content.previewText !== undefined) {
-      const { messageId: _messageId, createdAt: _createdAt, previewText: _dropped, ...withoutPreview } = content;
-      sealed = sealPushNotification(withoutPreview, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+      const shortened = fitPushPreviewText(content, seal);
+      if (shortened) {
+        sealed = shortened;
+      } else {
+        const { messageId: _messageId, createdAt: _createdAt, previewText: _dropped, ...withoutPreview } = content;
+        sealed = seal(withoutPreview);
+      }
     }
     if (sealed.length > NOTIFICATION_SEALED_LIMIT) {
       const { messageId: _messageId, createdAt: _createdAt, previewText: _previewText, ...base } = content;
       const short = { ...base, title: base.title.slice(0, 64), body: shortBody };
-      sealed = sealPushNotification(short, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+      sealed = seal(short);
     }
     const request = relayRequest(stored, sealed, Math.floor(this.#now() / 1_000));
     if (!request) return;
@@ -764,6 +771,29 @@ function trimPushPreviewText(text: string): string | undefined {
     .slice(0, PUSH_PREVIEW_TEXT_LIMIT - 1)
     .join("")
     .trimEnd()}…`;
+}
+
+function fitPushPreviewText(
+  content: PushNotificationContent,
+  seal: (payload: PushNotificationContent) => string,
+): string | null {
+  if (!content.previewText) return null;
+  const characters = Array.from(content.previewText);
+  let low = 1;
+  let high = characters.length - 1;
+  let best: string | null = null;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const candidate = `${characters.slice(0, mid).join("").trimEnd()}…`;
+    const sealed = seal({ ...content, previewText: candidate });
+    if (sealed.length <= NOTIFICATION_SEALED_LIMIT) {
+      best = sealed;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return best;
 }
 
 export class PushNotificationSendFailure extends Schema.TaggedError<PushNotificationSendFailure>()(

@@ -54,8 +54,8 @@ export function openPushInboxEntries(
     const keys = keysForServer(record.serverId);
     if (!keys) continue;
     const opened = openPushNotification(record.sealed, record.serverId, keys);
-    if (opened?.kind !== "reply" || !opened.previewText) continue;
-    const messageId = opened.messageId ?? `push-preview:${record.id}`;
+    if (opened?.kind !== "reply" || !opened.previewText || !opened.messageId) continue;
+    const { messageId } = opened;
     const dedupeKey = `${opened.serverId}\0${opened.agentId}\0${messageId}`;
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);

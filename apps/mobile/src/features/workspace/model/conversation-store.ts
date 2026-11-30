@@ -131,7 +131,7 @@ export class MobileConversationStore {
       source: "assistant",
       text: preview.text,
       createdAt: preview.createdAt,
-      status: "completed",
+      status: preview.text.endsWith("…") ? "streaming" : "completed",
     };
     const next = [...current, { threadId: preview.threadId, message }].slice(-PUSH_PREVIEW_LIMIT);
     this.#pushPreviews.set(agentId, next);
@@ -158,10 +158,32 @@ export class MobileConversationStore {
 
   removeMessage(agentId: string, messageId: string) {
     this.flush();
+    const previews = this.#pushPreviews.get(agentId);
+    let previewRemoved = false;
+    if (previews?.length) {
+      const kept = previews.filter((item) => item.message.id !== messageId);
+      if (kept.length !== previews.length) {
+        previewRemoved = true;
+        if (kept.length) this.#pushPreviews.set(agentId, kept);
+        else this.#pushPreviews.delete(agentId);
+      }
+    }
     const current = this.#entries.get(agentId);
-    if (!current) return;
+    if (!current) {
+      if (previewRemoved) {
+        this.#rebuildView(agentId);
+        for (const listener of this.#listeners.get(agentId) ?? []) listener();
+      }
+      return;
+    }
     const messages = current.messages.filter((message) => message.id !== messageId);
-    if (messages.length === current.messages.length && !(messageId in current.references)) return;
+    if (messages.length === current.messages.length && !(messageId in current.references)) {
+      if (previewRemoved) {
+        this.#rebuildView(agentId);
+        for (const listener of this.#listeners.get(agentId) ?? []) listener();
+      }
+      return;
+    }
     const { [messageId]: _removed, ...references } = current.references;
     this.#publish(agentId, { ...current, messages, references });
   }
@@ -489,7 +511,13 @@ export class MobileConversationStore {
       if (!current || !indices) continue;
       const streamed = streamDeltas(current, indices, deltas);
       if (!streamed) continue;
-      this.#pushPreviews.delete(agentId);
+      const previews = this.#pushPreviews.get(agentId);
+      if (previews?.length) {
+        const liveIds = new Set(streamed.entry.messages.map((message) => message.id));
+        const kept = previews.filter((item) => !liveIds.has(item.message.id));
+        if (kept.length) this.#pushPreviews.set(agentId, kept);
+        else this.#pushPreviews.delete(agentId);
+      }
       this.#publish(agentId, streamed.entry, streamed.added);
     }
   }

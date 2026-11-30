@@ -38,3 +38,28 @@ export function clearPushNotificationInbox(): void {
     directory.delete();
   } catch {}
 }
+
+export function removePushNotificationInboxForServer(serverId: string): void {
+  const directory = appGroupDirectory(INBOX_FOLDER);
+  if (!directory?.exists) return;
+  for (const entry of directory.list()) {
+    if (!(entry instanceof File) || !entry.name.endsWith(".json")) continue;
+    try {
+      const record = parsePushInboxRecord(entry.textSync());
+      if (record?.serverId === serverId) entry.delete();
+    } catch {}
+  }
+}
+
+export function retainPushNotificationInboxServers(ids: readonly string[]): void {
+  const kept = new Set(ids);
+  const directory = appGroupDirectory(INBOX_FOLDER);
+  if (!directory?.exists) return;
+  for (const entry of directory.list()) {
+    if (!(entry instanceof File) || !entry.name.endsWith(".json")) continue;
+    try {
+      const record = parsePushInboxRecord(entry.textSync());
+      if (!record || !kept.has(record.serverId)) entry.delete();
+    } catch {}
+  }
+}
