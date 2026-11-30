@@ -8,6 +8,7 @@ import {
   isBrowserTakeoverRequest,
 } from "./ipc-approvals";
 import { isBoundedString, isIdentifier, isNullableBoundedString, isRequestId } from "./ipc-bounded-values";
+import { CONVERSATION_PLAN_STEP_LIMIT } from "./ipc-conversation-plan";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf } from "./runtime-values";
 
 export const AGENT_RUNTIME_TEXT_LIMIT = 240;
@@ -241,6 +242,29 @@ export interface AgentRuntimeSnapshot {
   failedModels?: AgentModelChoice[];
   subagentTurns?: Array<{ agentId: string; turnId: string }>;
   backgroundWork?: Array<{ agentId: string; taskId: string | null; since: number }>;
+  planSteps?: AgentRuntimePlanStep[];
+}
+
+export interface AgentRuntimePlanStep {
+  agentId: string;
+  turnId: string;
+  current: number;
+  total: number;
+}
+
+export function isAgentRuntimePlanStep(value: unknown): value is AgentRuntimePlanStep {
+  return (
+    isDynamicRecord(value) &&
+    isIdentifier(value.agentId) &&
+    isIdentifier(value.turnId) &&
+    Number.isInteger(value.current) &&
+    Number.isInteger(value.total) &&
+    isNumber(value.current) &&
+    isNumber(value.total) &&
+    value.current >= 1 &&
+    value.current <= value.total &&
+    value.total <= CONVERSATION_PLAN_STEP_LIMIT
+  );
 }
 
 export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSnapshot {
@@ -326,7 +350,11 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
             (work.taskId === null || isIdentifier(work.taskId)) &&
             typeof work.since === "number" &&
             Number.isFinite(work.since),
-        )))
+        ))) &&
+    (value.planSteps === undefined ||
+      (Array.isArray(value.planSteps) &&
+        value.planSteps.length <= INPUT_LIMITS.agents &&
+        value.planSteps.every(isAgentRuntimePlanStep)))
   );
 }
 
