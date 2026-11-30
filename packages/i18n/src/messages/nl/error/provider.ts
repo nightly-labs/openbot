@@ -89,6 +89,8 @@ export const messages = {
   "error.provider.downloadNoData": "Download van de runtime gaf geen gegevens.",
   "error.provider.downloadStalled":
     "De download is gestopt omdat er een minuut lang geen gegevens binnenkwamen. Controleer de internetverbinding en probeer het opnieuw.",
+  "error.provider.downloadUnreachable":
+    "OpenBot kon een runtimebestand niet downloaden. Controleer de internetverbinding en probeer het opnieuw.",
   "error.provider.downloadSize": "De download van de runtime heeft een onverwachte grootte.",
   "error.provider.downloadIntegrity": "De download van de runtime heeft de integriteitscontrole niet doorstaan.",
   "error.provider.runtimeReplacing":
@@ -288,6 +290,8 @@ export const messages = {
     "OpenCode kon geen verbinding maken met de modelaanbieder. Controleer de netwerkverbinding van de computer waarop OpenBot draait en probeer het opnieuw.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT bereidt na een eerdere start nog de lokale geschiedenis voor. Wacht een paar minuten en probeer het opnieuw.",
+  "error.provider.codexWorkspaceMissing":
+    "{provider} heeft de gekozen werkruimte niet geaccepteerd. Log opnieuw in en kies je persoonlijke account of een andere werkruimte.",
   "error.provider.codexThreadInUse":
     "Een andere Codex-app heeft deze chat open, zoals de Codex-desktopapp, de Codex CLI of een IDE-extensie. Maar één app tegelijk kan naar een Codex-chat schrijven. Sluit de chat in die app en stuur je bericht dan opnieuw.",
   "error.provider.realtimeLimitZero":
@@ -342,6 +346,8 @@ export const messages = {
     "Gemini heeft het verzoek geweigerd, omdat een limiet op het aantal verzoeken of het quotum van het abonnement is bereikt. Wacht een paar minuten of kies een ander model, en probeer het opnieuw.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google meldt dat een gebruikslimiet van Gemini is bereikt. De limiet kan voor één model gelden, dus de gebruikspagina van je abonnement kan meer resterend tonen. Kies een ander Gemini-model, of wacht tot de limiet wordt gereset.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google heeft een groep modellen in je abonnement geblokkeerd tot de limiet wordt gereset. Een ander Gemini-model kan dezelfde limiet hebben. Wacht op de reset, of kies een model van een andere provider.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini kan dit model nu niet gebruiken. Kies een ander model en probeer het opnieuw.\n{detail}",
   "error.provider.antigravityServiceFailure":

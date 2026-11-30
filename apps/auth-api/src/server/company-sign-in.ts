@@ -8,6 +8,7 @@ import { decodeBase64Url, deriveSecret, encodeBase64Url, hmacSha256, randomToken
 import { mobileSessionStatements } from "./d1-auth-repository";
 import type { RemoteFailure } from "./remote-control-plane";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
+import { allowEverySourceIp, type SourceIpAllowance } from "./source-ip-rate-limit";
 import type { AuthUser, MobileAuthDeviceIdentity, WorkerBindings } from "./types";
 
 const FLOW_TTL_MS = 10 * 60_000;
@@ -16,7 +17,6 @@ const PROVIDER_TIMEOUT_MS = 10_000;
 const MAX_DOMAINS = 20;
 const RATE_WINDOW_MS = 15 * 60_000;
 const START_EMAIL_LIMIT = 5;
-const START_IP_LIMIT = 20;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,128}$/u;
 const BROWSER_EXTENSION_ID_PATTERN = /^[a-p]{32}$/u;
 const RETURN_PATTERN = /^http:\/\/(?:127\.0\.0\.1|localhost):[0-9]{2,5}\/company-sign-in$/u;
@@ -81,6 +81,10 @@ function providerCall<A>(operation: () => Promise<A>): Effect.Effect<A, CompanyS
 
 function invalid(message: string): CompanySignInError {
   return new CompanySignInError(400, "invalid_company_sign_in", message);
+}
+
+function tooManySignInAttempts(): CompanySignInError {
+  return new CompanySignInError(429, "rate_limited", "Too many sign-in attempts. Try again later.");
 }
 
 interface CompanySignInConnection {
@@ -213,6 +217,7 @@ export class CompanySignInService {
     membershipId: string,
   ) => Effect.Effect<void, RemoteFailure>;
   readonly #joinServer: JoinServer;
+  readonly #allowSourceIp: SourceIpAllowance;
 
   constructor(
     bindings: Pick<
@@ -229,6 +234,7 @@ export class CompanySignInService {
         membershipId: string,
       ) => Effect.Effect<void, RemoteFailure>;
       joinServer?: JoinServer;
+      allowSourceIp?: SourceIpAllowance;
     } = {},
   ) {
     const secret = bindings.COMPANY_SIGN_IN_SECRET?.trim();
@@ -246,6 +252,7 @@ export class CompanySignInService {
     this.#flushSessionRevocations = options.flushSessionRevocations ?? (() => Effect.void);
     this.#revokeMembership = options.revokeMembership ?? (() => Effect.void);
     this.#joinServer = options.joinServer ?? (() => Effect.succeed("member"));
+    this.#allowSourceIp = options.allowSourceIp ?? allowEverySourceIp;
   }
 
   readonly usesCompanySignIn = Effect.fn("CompanySignIn.usesCompanySignIn")(function* (
@@ -421,9 +428,7 @@ export class CompanySignInService {
         .bind(keyHash, windowStart)
         .first<{ attempts: number }>(),
     );
-    if ((row?.attempts ?? limit + 1) > limit) {
-      return yield* new CompanySignInError(429, "rate_limited", "Too many sign-in attempts. Try again later.");
-    }
+    if ((row?.attempts ?? limit + 1) > limit) return yield* tooManySignInAttempts();
   });
 
   readonly startSignIn = Effect.fn("CompanySignIn.startSignIn")(function* (
@@ -432,12 +437,12 @@ export class CompanySignInService {
     requestUrl: string,
     webOrigin?: string,
   ): Effect.fn.Return<{ authorizationUrl: string }, CompanySignInFailure> {
+    if (!(yield* this.#allowSourceIp(`company:start:ip:${input.sourceIp}`))) return yield* tooManySignInAttempts();
     yield* this.#requireSecret();
     yield* this.#validateReturn(input.returnTo, input.clientState, webOrigin, webOrigin === undefined);
     if (!TOKEN_PATTERN.test(input.clientChallenge)) return yield* invalid("The sign-in request is invalid.");
     const email = normalizeEmailAddress(input.email);
     if (!email) return yield* new CompanySignInError(400, "invalid_email", "Enter a valid email address.");
-    yield* this.#enforceRateLimit(`company:start:ip:${input.sourceIp}`, START_IP_LIMIT);
     yield* this.#enforceRateLimit(`company:start:email:${email}`, START_EMAIL_LIMIT);
     const connection = yield* storeCall(() =>
       this.#database

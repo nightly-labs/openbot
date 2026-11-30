@@ -14,6 +14,7 @@ import {
   type ClientAgentSummary,
   type ConversationMessage,
   type ConversationPage,
+  decodeChannel,
   decodeChannelPage,
   decodeChannelSummaries,
   IPC_ENDPOINTS,
@@ -383,6 +384,18 @@ function recordSync(manager: Manager): SyncServerMessage[] {
     receive(serverId, message);
   };
   return received;
+}
+
+function holdSync(manager: Manager): () => void {
+  const held: [string, SyncServerMessage][] = [];
+  const receive = manager.sync.receive;
+  manager.sync.receive = (serverId, message) => {
+    held.push([serverId, message]);
+  };
+  return () => {
+    manager.sync.receive = receive;
+    for (const [serverId, message] of held) manager.sync.receive(serverId, message);
+  };
 }
 
 function until<T>(manager: Manager, read: () => T | null | undefined): Promise<T> {
@@ -962,7 +975,7 @@ try {
     name: syncName(CHANNEL_MESSAGES_SYNC_LOG.name, first),
     method: "POST",
     path: CHANNEL_ROUTES.read,
-    synced: (target, id) => target.sync.channelPages.latest(id, first),
+    synced: (target, id) => target.sync.latestChannelPage(id, first),
     http: (target, id) =>
       target.request(id, CHANNEL_ROUTES.read, decodeChannelPage, { method: "POST", body: { channelId: first } }),
   };
@@ -1064,6 +1077,69 @@ try {
     },
   );
 
+  await step("channel-messages.v1: a read right after a channel send never returns a stale synced page", async () => {
+    const before = channelRead.synced(manager, serverId);
+    assert.ok(before, "The channel page is not synced before send.");
+    const releaseSync = holdSync(manager);
+    const text = "Fresh channel send.";
+    const sent = await runCauseEffect(
+      manager.request(serverId, CHANNEL_ROUTES.command, decodeChannel, {
+        method: "POST",
+        body: {
+          type: "send",
+          operationId: randomUUID(),
+          channelId: first,
+          text,
+          recipientAgentId: null,
+          replyToMessageId: null,
+          attachmentDraftIds: [],
+        },
+      }),
+    );
+    assert.equal(
+      manager.sync.channelPages.latest(serverId, first)?.channel.revision,
+      before.channel.revision,
+      "The synced channel page changed while sync messages were held.",
+    );
+    manager.sync.noteChannelRevision(serverId, sent.id, sent.revision);
+    assert.equal(
+      channelRead.synced(manager, serverId),
+      null,
+      "latestChannelPage returned a synced page older than the sent channel revision.",
+    );
+    const after = await readThroughSync(channelRead, manager, serverId);
+    releaseSync();
+    assert.ok(
+      after.channel.revision >= sent.revision,
+      `Post-send channel read returned stale revision ${after.channel.revision} < ${sent.revision}.`,
+    );
+    assert.ok(
+      after.messages.some((entry) => entry.sequence > before.throughSequence && entry.message.text === text),
+      "Post-send channel read missed the sent message.",
+    );
+    const synced = await until(manager, () => {
+      const page = channelRead.synced(manager, serverId);
+      return page && page.channel.revision >= sent.revision ? page : null;
+    });
+    const callsBefore = httpCallCount(proxyKey, channelRead.method, channelRead.path);
+    const cached = await readThroughSync(channelRead, manager, serverId);
+    assert.equal(
+      httpCallCount(proxyKey, channelRead.method, channelRead.path),
+      callsBefore,
+      "Channel read used HTTP after sync caught up.",
+    );
+    assert.ok(
+      cached.messages.some((entry) => entry.sequence > before.throughSequence && entry.message.text === text),
+      "Synced channel page missed the sent message.",
+    );
+    return {
+      beforeRevision: before.channel.revision,
+      sentRevision: sent.revision,
+      afterRevision: after.channel.revision,
+      syncedRevision: synced.channel.revision,
+    };
+  });
+
   await step("Message logs: offline, then online, the client gets only the diff", async () => {
     blockProxy();
     await until(manager, () =>
@@ -1112,6 +1188,37 @@ try {
       channel: { ...channelDiff, messagesShown: channel.messages.length, httpPageCalls: channelHttpCalls },
     };
   });
+
+  await step(
+    "agent-messages.v1: when the synced page passes 100 messages, the client opens a new window that equals the desktop HTTP page and shows the newest message",
+    async () => {
+      const batchSize = 10;
+      const shown: number[] = [];
+      let reopened = false;
+      for (let batch = 0; batch < 12 && !reopened; batch += 1) {
+        const written = Array.from({ length: batchSize }, (_, index) => {
+          const number = batch * batchSize + index;
+          return conversationMessage(
+            `sync-long-${number}`,
+            number % 2 === 0 ? "user" : "assistant",
+            `Long chat message ${number}.`,
+          );
+        });
+        writeAgentMessages(written);
+        const newest = written.at(-1)?.id;
+        const page = await until(manager, () => {
+          const synced = conversationRead.synced(manager, serverId);
+          return synced?.messages.at(-1)?.id === newest ? synced : null;
+        });
+        assert.ok(page.messages.length <= 100, `The synced page has ${page.messages.length} messages.`);
+        reopened = shown.length > 0 && page.messages.length < (shown.at(-1) ?? 0);
+        shown.push(page.messages.length);
+      }
+      assert.ok(reopened, "The client did not open a new window after 100 messages.");
+      const final = await syncedEqualsHttp(manager, serverId, conversationRead);
+      return { messagesWritten: shown.length * batchSize, messagesShownPerBatch: shown, final: final.messages.length };
+    },
+  );
 
   await step("A host without sync-v1 still works through HTTP", async () => {
     legacyPorts.add(String(hostPort));

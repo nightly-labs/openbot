@@ -758,14 +758,22 @@ try {
   );
   failing([PRIMARY]);
 
+  let providerErrorText = "";
   await check("an agent with no backup models fails as before", async () => {
     const since = events.length;
     const outcome = await send(stayer.id, "work");
     assert.equal(outcome.status, "failed", "The turn fails.");
     assert.equal(agentOf(stayer.id).model, PRIMARY, "The agent stays on its own model.");
-    assert.ok(errorsFor(stayer.id, since).length > 0, "The error shows.");
+    const shown = errorsFor(stayer.id, since);
+    assert.ok(shown.length > 0, "The error shows.");
+    const first = shown[0];
+    providerErrorText = first?.type === "error" ? first.message.trim() : "";
+    assert.ok(providerErrorText, "The error has a text.");
     return outcome;
   });
+  const switchedForError = () => sourceText("status.agent.modelSwitchedForError", { model: modelName(BACKUP) });
+  const switchErrorsFor = (agentId: string, since: number) =>
+    events.slice(since).filter((event) => event.type === "model-switch-error" && event.agentId === agentId);
 
   await check("a provider error moves the agent to its backup model", async () => {
     const since = events.length;
@@ -784,9 +792,15 @@ try {
     assert.equal(agent.usageLimitReturn?.cause, "provider-error", "The return names the provider error.");
     assert.deepEqual(errorsFor(mover.id, since), [], "No error shows for the moved turn.");
     const notes = await markers(mover.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
-    assert.deepEqual(notes, [sourceText("status.agent.modelSwitchedForError", { model: modelName(BACKUP) })]);
+    assert.deepEqual(notes, [switchedForError()], "The switch note stays as before.");
+    const switchErrors = switchErrorsFor(mover.id, since);
+    assert.deepEqual(
+      switchErrors,
+      [{ type: "model-switch-error", agentId: mover.id, model: modelName(BACKUP), reason: providerErrorText }],
+      "The switch sends the provider error for the toast.",
+    );
     await verifyHistoryKeepsRequests(mover.id);
-    return { ran, notes };
+    return { ran, notes, switchErrors };
   });
 
   await check("read_agent shows that a provider error moved the agent", async () => {
@@ -880,12 +894,7 @@ try {
       .map((message) => message.text);
     assert.deepEqual(
       shown,
-      [
-        "act-then-fail",
-        "Partial answer.",
-        sourceText("status.agent.modelSwitchedForError", { model: modelName(BACKUP) }),
-        "Done.",
-      ],
+      ["act-then-fail", "Partial answer.", switchedForError(), "Done."],
       "The chat shows the stopped text, the switch and then the backup's answer.",
     );
     failing([]);
@@ -970,9 +979,16 @@ try {
     assert.equal(agentOf(switcher.id).model, BACKUP, "The agent is on its backup model.");
     assert.equal(agentOf(switcher.id).usageLimitReturn?.model, PRIMARY, "The agent keeps its own model to go back to.");
     assert.deepEqual(errorsFor(switcher.id, since), [], "No error shows for the refused switch.");
+    const switchErrors = switchErrorsFor(switcher.id, since);
+    assert.equal(switchErrors.length, 1, "The refused switch sends its error for the toast.");
+    const switchError = switchErrors[0];
+    assert.ok(
+      switchError?.type === "model-switch-error" && switchError.reason.length > 0,
+      "The toast event has the refusal text.",
+    );
     refuseModelSwitch([]);
     await restart();
-    return { ran, results };
+    return { ran, results, switchErrors };
   });
 
   await check("a model switch that the provider refuses at a limit shows the error with no backup model", async () => {
@@ -1033,6 +1049,31 @@ try {
     failing([]);
     await restart();
     return { ran: ran.map((turn) => turn.model) };
+  });
+
+  await check("an agent that moves because another agent failed gets no error of that agent", async () => {
+    const failer = await withBackup("Failer");
+    const follower = await withBackup("Follower");
+    const since = events.length;
+    failing([PRIMARY]);
+    const moved = await send(failer.id, "work");
+    assert.equal(moved.status, "completed", `The message completes: ${moved.error}`);
+    failing([]);
+    const before = turns().length;
+    const followed = await send(follower.id, "work");
+    assert.equal(followed.status, "completed", `The message completes: ${followed.error}`);
+    assert.deepEqual(
+      turns()
+        .slice(before)
+        .map((turn) => turn.model),
+      [BACKUP],
+      "The other agent runs on its backup during the hold.",
+    );
+    assert.equal(agentOf(follower.id).model, BACKUP, "The other agent is on its backup model.");
+    assert.equal(switchErrorsFor(failer.id, since).length, 1, "The failed agent sends its error for the toast.");
+    assert.deepEqual(switchErrorsFor(follower.id, since), [], "The other agent gets no error of the failed agent.");
+    await restart();
+    return { failer: switchErrorsFor(failer.id, since), follower: switchErrorsFor(follower.id, since) };
   });
 
   await check("a thread turn moves to the backup model", async () => {

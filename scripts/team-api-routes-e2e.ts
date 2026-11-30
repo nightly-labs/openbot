@@ -398,6 +398,7 @@ import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contr
 import { MESSAGE_PINS_CAPABILITY, MESSAGE_PINS_ROUTES } from "@openbot/contracts/team-protocol/message-pins-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mistral-code-sign-in-v1";
 import { MODEL_STEERING_CAPABILITY, MODEL_STEERING_ROUTES } from "@openbot/contracts/team-protocol/model-steering-v1";
+import { MODEL_SWITCH_ERROR_CAPABILITY } from "@openbot/contracts/team-protocol/model-switch-error-v1";
 import {
   MODEL_VISIBILITY_KEPT_CAPABILITY,
   MODEL_VISIBILITY_KEPT_ROUTES,
@@ -14471,13 +14472,7 @@ try {
           ["hit-chat", "hit-pi"],
         ) &&
         list(field(released.body, "results")).every((result) => field(result, "taskId") === undefined) &&
-        isDeepStrictEqual(callsOf("searchConversationMessages").at(-1), [
-          "report",
-          undefined,
-          undefined,
-          50,
-          undefined,
-        ]),
+        isDeepStrictEqual(callsOf("searchConversationMessages").at(-1), ["report", undefined, undefined, 50, false]),
       [summary(released), callsOf("searchConversationMessages").at(-1)],
     );
   }
@@ -15755,6 +15750,46 @@ try {
   }
 
   {
+    const switchError = {
+      type: "model-switch-error" as const,
+      agentId: "agent-ada",
+      model: "Claude Opus 4.6 (Thinking)",
+      reason: "Gemini cannot use this model now. Choose another model, then try again.",
+    };
+    const isSwitchError = (event: DynamicRecord) => event.type === "model-switch-error";
+    const emitSwitchError = () => {
+      for (const listener of agentEventListeners) listener(switchError);
+    };
+    const withCapability = await openEventSocket([MODEL_SWITCH_ERROR_CAPABILITY]);
+    const withoutCapability = await openEventSocket(null);
+    let switchArrived = false;
+    for (let attempt = 0; attempt < 20 && !switchArrived; attempt += 1) {
+      emitSwitchError();
+      switchArrived = await withCapability.arrived(isSwitchError, 250);
+    }
+    emitSwitchError();
+    for (const listener of agentEventListeners)
+      listener({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_001 });
+    const barrier = await withoutCapability.arrived(
+      (event) => event.type === "conversation-invalidated" && event.revision === 91_001,
+      5_000,
+    );
+    withCapability.socket.close();
+    withoutCapability.socket.close();
+    check(
+      "a backup model switch with a provider error reaches a client with model-switch-error-v1 with the model and the error, and no client without it",
+      switchArrived &&
+        withCapability.events.filter(isSwitchError).every((event) => isDeepStrictEqual(event, switchError)) &&
+        barrier &&
+        !withoutCapability.events.some(isSwitchError),
+      {
+        with: withCapability.events.filter(isSwitchError),
+        without: withoutCapability.events.map((event) => event.type),
+      },
+    );
+  }
+
+  {
     const capabilities = [AGENT_QUEUE_TASK_CAPABILITY];
     const v9 = { capabilities, protocol: TEAM_PROTOCOL_V9 };
     const body = { agentId: "agent-ada", deliveryId: "delivery-1" };
@@ -16873,19 +16908,47 @@ try {
       json: { id: bobSocket.events[1]?.id, ok: false, error: "", code: "denied" },
     });
     const deniedResult = await screenshot;
+    const unanswered = runTool([bobId], "snapshot", { tabId: chromeTabId });
+    await bobSocket.until(() => bobSocket.events.length === 3);
+    const askReason = "The person did not answer in time. Ask the person in the chat first.";
+    const askTimedOut = await call("POST", CLIENT_BROWSER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: { id: bobSocket.events[2]?.id, ok: false, error: askReason, code: "timeout" },
+    });
+    const unansweredResult = await unanswered;
+    const queuedTooLong = runTool([bobId], "snapshot", { tabId: chromeTabId });
+    await bobSocket.until(() => bobSocket.events.length === 4);
+    const extensionLate = await call("POST", CLIENT_BROWSER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: {
+        id: bobSocket.events[3]?.id,
+        ok: false,
+        error: "The command took too long, and the agent was told that it did not run.",
+        code: "timeout",
+      },
+    });
+    const queuedTooLongResult = await queuedTooLong;
     const timedOut = await runTool([bobId], "snapshot", { tabId: chromeTabId });
     check(
-      "a denied command and a command with no answer end the tool call with a failure",
+      "a denied command, a command whose approval nobody answered, and a command with no answer end the tool call with their own reason",
       denied.status === 200 &&
         !deniedResult.success &&
         text(deniedResult).includes("denied") &&
+        askTimedOut.status === 200 &&
+        !unansweredResult.success &&
+        text(unansweredResult) === askReason &&
+        extensionLate.status === 200 &&
+        !queuedTooLongResult.success &&
+        text(queuedTooLongResult).includes("sent no answer in time") &&
         !timedOut.success &&
-        text(timedOut).includes("did not answer in time") &&
+        text(timedOut).includes("sent no answer in time") &&
         isDeepStrictEqual(
           bobSocket.events.map((event) => event.command.kind),
-          ["click", "screenshot", "snapshot"],
+          ["click", "screenshot", "snapshot", "snapshot", "snapshot"],
         ),
-      [deniedResult, timedOut, bobSocket.events.map((event) => event.command)],
+      [deniedResult, unansweredResult, queuedTooLongResult, timedOut, bobSocket.events.map((event) => event.command)],
     );
 
     const script = await runTool([bobId], "run_script", { tabId: chromeTabId, script: "await snapshot()" });
@@ -16908,12 +16971,12 @@ try {
         !otherChrome.success &&
         text(otherChrome).startsWith("The tab is not shared now") &&
         !httpOnly.success &&
-        bobSocket.events.length === 3,
+        bobSocket.events.length === 5,
       [script, role, notRequester, groupTurn, otherChrome, httpOnly],
     );
 
     const waiting = runTool([bobId], "snapshot", { tabId: chromeTabId });
-    await bobSocket.until(() => bobSocket.events.length === 4);
+    await bobSocket.until(() => bobSocket.events.length === 6);
     const stopped = await call("POST", CLIENT_BROWSER_ROUTES.presence, {
       token: bobToken,
       ...v10,

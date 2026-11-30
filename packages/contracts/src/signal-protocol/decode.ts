@@ -7,6 +7,7 @@ import {
   INGRESS_ROUTES_STATUSES,
   type IngressRoutesStatus,
   QUEUED_DELIVERY_SEALED_LIMIT,
+  SIGNAL_GO_AWAY_WITHIN_MS_LIMIT,
   SIGNAL_PROTOCOL_VERSION,
   SIGNAL_SESSIONS_ENDED_LIMIT,
   type SignalChannel,
@@ -50,7 +51,14 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         ...(value.reconnectGraceMs === undefined ? {} : { reconnectGraceMs: duration(value.reconnectGraceMs) }),
       };
     case "host-waiting":
-      return { type: kind, version, resumeToken: identifier(value.resumeToken) };
+      return {
+        type: kind,
+        version,
+        resumeToken: identifier(value.resumeToken),
+        ...(value.capabilities === undefined ? {} : { capabilities: capabilities(value.capabilities) }),
+      };
+    case "go-away":
+      return { type: kind, version, withinMs: goAwayWindow(value.withinMs) };
     case "sessions-ended":
       return { type: kind, version, sessionIds: sessionIdList(value.sessionIds) };
     case "peer-ready":
@@ -135,6 +143,8 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
       return { type: kind, version };
     case "ingress-routes-result":
       return { type: kind, version, requestId: identifier(value.requestId), status: ingressRoutesStatus(value.status) };
+    case "ingress-resume":
+      return { type: kind, version, token: identifier(value.token), expiresAt: timestamp(value.expiresAt) };
     case "github-delivery":
       return {
         type: kind,
@@ -240,6 +250,12 @@ function mLineIndex(value: unknown): number {
 function duration(value: unknown): number {
   const candidate = integer(value);
   if (candidate < 0 || candidate > 86_400_000) invalid();
+  return candidate;
+}
+
+function goAwayWindow(value: unknown): number {
+  const candidate = integer(value);
+  if (candidate < 0 || candidate > SIGNAL_GO_AWAY_WITHIN_MS_LIMIT) invalid();
   return candidate;
 }
 
