@@ -109,6 +109,7 @@ export const messages = {
   "composer.voice.recording": "הקלטת קול",
   "composer.voice.limitSoon": "ההקלטה תיעצר בעוד {seconds} שניות.",
   "composer.voice.limitReached": "ההקלטה נעצרה במגבלה של 10 דקות. מה שנאמר נמצא בהודעה.",
+  "composer.voice.microphoneStopped": "המיקרופון הפסיק לפעול. מה שנאמר עד אז נמצא בהודעה.",
   "composer.voice.languageNotice":
     "ההכתבה מכירה 25 שפות אירופיות, כמו אנגלית. שפות אחרות צריכות מודל גדול יותר ({size}), והטקסט מופיע אחרי שעוצרים.",
   "composer.voice.languageNotice.action": "שפה אחרת",
