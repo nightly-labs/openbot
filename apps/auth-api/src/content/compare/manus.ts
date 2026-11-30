@@ -210,7 +210,7 @@ export const MANUS_COMPARISON: Comparison = {
     },
   ],
   sources: [
-    { label: "OpenBot hosted servers", url: "https://openbot.run/guides/openbot-hosted-servers" },
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Manus", url: "https://manus.im" },
     { label: "Introducing Manus 2.0", url: "https://manus.im/blog/introducing-manus-2-0" },
     { label: "Manus pricing", url: "https://manus.im/pricing" },

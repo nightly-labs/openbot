@@ -212,7 +212,7 @@ export const PAPERCLIP_COMPARISON: Comparison = {
     },
   ],
   sources: [
-    { label: "OpenBot hosted servers", url: "https://openbot.run/guides/openbot-hosted-servers" },
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Paperclip", url: "https://paperclip.ing/" },
     { label: "Paperclip on GitHub", url: PAPERCLIP_REPO },
     { label: "Paperclip license", url: `${PAPERCLIP_REPO}/blob/master/LICENSE` },

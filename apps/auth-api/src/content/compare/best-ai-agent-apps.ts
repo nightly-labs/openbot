@@ -1,3 +1,4 @@
+import { OPENBOT_LINKS } from "../../lib/landing-links";
 import { BENCHMARK_SOURCES, type RoundupComparison } from "./comparison";
 
 const OPENBOT = "https://github.com/nightly-labs/openbot";
@@ -128,7 +129,7 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
       runsOn: "A cloud computer that OpenAI runs, or your computer if you allow it.",
       models: "OpenAI models including GPT-6 Astra and GPT-6.1 Terra.",
       price:
-        "Available on eligible ChatGPT Pro, Business Premium, Enterprise, Edu and Healthcare accounts, with a gradual rollout to some Plus and US Business Standard users.",
+        "Available on eligible ChatGPT Pro, Business Standard and Premium, Enterprise, Edu and Healthcare accounts, with a gradual rollout to some Plus users.",
       summary:
         "A dot is an OpenAI agent with its own cloud computer running Linux and Chrome. You set it up in the ChatGPT phone or desktop app, or on the web, and talk to it in ChatGPT, Slack or Microsoft Teams. Availability depends on the plan, workspace and region.",
     },
@@ -221,7 +222,7 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
     },
   ],
   sources: [
-    { label: "OpenBot hosted servers", url: "https://openbot.run/guides/openbot-hosted-servers" },
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Claude Code overview", url: "https://code.claude.com/docs/en/overview" },
     { label: "Claude pricing", url: "https://claude.com/pricing" },
     { label: "Codex documentation", url: "https://learn.chatgpt.com/docs" },

@@ -214,7 +214,7 @@ export const HERMES_AGENT_COMPARISON: Comparison = {
     },
   ],
   sources: [
-    { label: "OpenBot hosted servers", url: "https://openbot.run/guides/openbot-hosted-servers" },
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Hermes Agent on GitHub", url: "https://github.com/NousResearch/hermes-agent" },
     { label: "Hermes Agent AI providers", url: `${HERMES_DOCS}/integrations/providers` },
     { label: "Hermes Agent FAQ", url: `${HERMES_DOCS}/reference/faq` },

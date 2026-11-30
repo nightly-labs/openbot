@@ -204,7 +204,7 @@ export const DEVIN_COMPARISON: Comparison = {
     },
   ],
   sources: [
-    { label: "OpenBot hosted servers", url: "https://openbot.run/guides/openbot-hosted-servers" },
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Devin", url: "https://devin.ai" },
     { label: "Devin pricing", url: "https://devin.ai/pricing" },
     { label: "Devin Cloud", url: "https://devin.ai/cloud" },

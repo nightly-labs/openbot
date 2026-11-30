@@ -114,6 +114,7 @@ export const CLAUDE_CODE_VS_ANTIGRAVITY: MatchupComparison = {
         costUsd: 15.47,
         minutes: 53.3,
       },
+      { agent: "claude-code", name: "Claude Code", model: "Fable 5.2 (high)", score: 58, costUsd: 7.51, minutes: 31.3 },
       { agent: "claude-code", name: "Claude Code", model: "Opus 5.5 (max)", score: 58, costUsd: 12.61, minutes: 65.3 },
     ],
     checkedAt: "2026-11-27",

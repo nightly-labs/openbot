@@ -206,7 +206,7 @@ export const VIKTOR_COMPARISON: Comparison = {
     },
   ],
   sources: [
-    { label: "OpenBot hosted servers", url: "https://openbot.run/guides/openbot-hosted-servers" },
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Viktor", url: "https://viktor.com/" },
     { label: "Viktor pricing", url: "https://viktor.com/pricing" },
     { label: "Viktor security", url: "https://viktor.com/security" },
