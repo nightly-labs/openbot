@@ -254,7 +254,10 @@ class WhatsAppAdapter implements MessagingAdapter {
             : failure,
         ),
       );
-    if (unconfirmed) return yield* Effect.fail(unconfirmed);
+    if (unconfirmed) {
+      this.rememberPost(target, firstId, markdown);
+      return yield* Effect.fail(unconfirmed);
+    }
     return firstId;
   });
 

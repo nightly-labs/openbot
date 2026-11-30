@@ -2005,6 +2005,12 @@ try {
           "The unconfirmed routine result never reached the server.",
         );
         assert.equal(unconfirmed?.status, "uncertain", "An unconfirmed routine result counted as sent.");
+        assert.ok(
+          agents.messaging.history
+            .recent(connectionId(agents), GROUP, null, 200)
+            .some((entry) => entry.text.includes("run-18541-unconfirmed text")),
+          "An unconfirmed routine result is not in the chat history.",
+        );
         assert.equal(unconfirmed?.reason, "send-failed", "An unconfirmed routine result has another reason.");
         await until(
           () => socket.ended && connection(messaging)?.state === "connected",
