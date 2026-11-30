@@ -133,7 +133,7 @@ body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wiz
   border: 1px solid var(--openbot-border);
   border-radius: var(--openbot-radius-pill);
   color: var(--openbot-text-muted);
-  font-size: var(--openbot-text-xs);
+  font-size: var(--openbot-text-sm);
   line-height: var(--openbot-leading-sm);
 }
 
