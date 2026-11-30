@@ -644,6 +644,29 @@ export class ChannelStore {
       (db, sequences) => {
         this.project(db, payload);
         const sequence = sequences[0];
+        if (
+          sequence !== undefined &&
+          payload.messages.length === 0 &&
+          payload.tasks.length === 0 &&
+          payload.assignments.length === 0
+        ) {
+          db.prepare(
+            `DELETE FROM orchestration_events
+             WHERE aggregate_type = 'channel'
+               AND aggregate_id = ?
+               AND event_type = 'channel.changed'
+               AND sequence < ?
+               AND sequence > (
+                 SELECT MIN(sequence) FROM orchestration_events
+                 WHERE aggregate_type = 'channel'
+                   AND aggregate_id = ?
+                   AND event_type = 'channel.changed'
+               )
+               AND json_array_length(payload_json, '$.messages') = 0
+               AND json_array_length(payload_json, '$.tasks') = 0
+               AND json_array_length(payload_json, '$.assignments') = 0`,
+          ).run(channel.id, sequence, channel.id);
+        }
         if (written && sequence !== undefined) written(db, sequence);
         return channel;
       },
@@ -1158,6 +1181,14 @@ export class ChannelStore {
 
   markRead(channelId: string, memberId: string, requestedSequence: number, operationId: string): Channel {
     const throughSequence = Math.min(requestedSequence, this.storedSequence(channelId));
+    const current = databaseRow(
+      this.database.connection
+        .prepare("SELECT through_sequence FROM projection_channel_reads WHERE channel_id = ? AND member_id = ?")
+        .get(channelId, memberId),
+    );
+    if (current && throughSequence <= requiredNumberColumn(current, "through_sequence")) {
+      return this.get(channelId);
+    }
     return this.database.dispatch(
       `channel-read:${memberId}:${operationId}`,
       [

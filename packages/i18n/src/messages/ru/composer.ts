@@ -113,6 +113,7 @@ export const messages = {
   "composer.voice.recording": "Запись голоса",
   "composer.voice.limitSoon": "Запись остановится через {seconds} секунд.",
   "composer.voice.limitReached": "Запись остановлена: достигнут лимит в 10 минут. Сказанное уже в сообщении.",
+  "composer.voice.microphoneStopped": "Микрофон перестал работать. Сказанное до этого момента уже в сообщении.",
   "composer.voice.languageNotice":
     "Диктовка знает 25 европейских языков, например английский. Для других языков нужна модель побольше ({size}), и текст появится после остановки.",
   "composer.voice.languageNotice.action": "Я говорю на другом языке",
@@ -157,6 +158,11 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "Claude отвечает быстрее, но каждый токен стоит дороже. С подпиской Claude быстрый режим всегда расходует кредиты использования, даже если в тарифе ещё осталось использование.",
   "composer.fastMode.confirm": "Включить",
+  "composer.unsavedKey.title": "Сначала сохранить ключ?",
+  "composer.unsavedKey.description":
+    "Вы ввели ключ в форму, но не сохранили его. Если отправить сообщение сейчас, форма закроется, и ключ будет потерян.",
+  "composer.unsavedKey.save": "Сохранить и отправить",
+  "composer.unsavedKey.send": "Отправить без ключа",
   "composer.context.label": "Контекст заполнен на {percent}",
   "composer.context.labelEstimated": "Контекст заполнен примерно на {percent}",
   "composer.context.labelCompacting": "Сжатие контекста",

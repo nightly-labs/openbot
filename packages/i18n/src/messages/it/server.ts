@@ -13,6 +13,9 @@ export const messages = {
   "server.connection.loading": "Caricamento di {name}",
   "server.connection.connecting": "Connessione a {name}",
   "server.connection.reconnecting": "Riconnessione a {name}",
+  "server.connection.unreachable": "Impossibile raggiungere {name}",
+  "server.connection.unreachableHint":
+    "Verifica che il suo computer sia acceso e che OpenBot sia aperto. Se lo sono, prova un'altra rete.",
   "server.connection.blocked": "{name} richiede la tua attenzione",
   "server.connection.nextRetry": "Prossimo tentativo tra {seconds} secondi.",
   "server.connection.wakeHint": "Usa questo workspace o seleziona «Riprova» per avviare il server.",
@@ -429,6 +432,15 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Quanti thread può eseguire contemporaneamente ogni agente senza un limite proprio.",
   "server.settings.agentTaskLimitDefault": "Predefinito ({count})",
+  "server.settings.agentLimit": "Agenti su questo server",
+  "server.settings.agentLimitDescription": {
+    one: "Quanti agenti può avere questo server. Ora ha {count} agente.",
+    other: "Quanti agenti può avere questo server. Ora ha {count} agenti.",
+  },
+  "server.settings.agentLimitDefault": "Predefinito ({count})",
+  "server.settings.agentLimitOldApps":
+    "Quando questo server ha più di {count} agenti, le app OpenBot non aggiornate non possono connettersi finché non vengono aggiornate.",
+  "server.settings.agentLimitLoadFailed": "Impossibile caricare il limite di agenti di questo server.",
   "server.settings.mediaApprovalCredits": "Chiedi prima di spendere più di",
   "server.settings.mediaApprovalCreditsUnit": "crediti",
   "server.settings.mediaApprovalCreditsLoadFailed":

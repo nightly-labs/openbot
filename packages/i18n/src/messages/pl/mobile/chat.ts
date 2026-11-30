@@ -288,6 +288,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "Włącz mikrofon",
   "mobile.chat.liveVoice.interrupt": "Przerwij",
   "mobile.chat.liveVoice.end": "Zakończ rozmowę głosową",
+  "mobile.chat.liveVoice.ended": "Rozmowa głosowa zakończona",
+  "mobile.chat.liveVoice.open": "Otwórz rozmowę głosową",
   "mobile.chat.liveVoice.notSent": "Wiadomość nie została wysłana. Powiedz to jeszcze raz.",
   "mobile.chat.liveVoice.offline": "Serwer nie jest połączony. Rozmowa będzie kontynuowana po ponownym połączeniu.",
   "mobile.chat.liveVoice.speakFailed": "Nie udało się odczytać odpowiedzi na głos.",
@@ -309,6 +311,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice zatrzymał się",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "Zezwól OpenBot na użycie mikrofonu w Ustawieniach. Potem wyłącz wyciszenie, aby spróbować ponownie.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "Głos na żywo GPT nie działa na tym serwerze",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT nie jest pobrany na komputerze, na którym działa ten serwer, więc głos na żywo GPT nie może się uruchomić. Ten czat używa głosu tego telefonu.",
   "mobile.chat.composer.addAttachment": "Dodaj załącznik",
   "mobile.chat.composer.ask": "Zapytaj: {name}",
   "mobile.chat.composer.stopFailed": "Nie udało się zatrzymać agenta. Mógł już skończyć.",
@@ -475,7 +480,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "Ta witryna nie akceptuje logowania z serwera. Otwórz ten czat w aplikacji OpenBot na komputer i zaloguj się tam.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot nie mógł dokończyć wpisywania hasła ani kodu. Wpisz na stronie to, czego brakuje. Potem odśwież stronę, zanim wybierzesz „Gotowe”.",
+    "OpenBot nie mógł dokończyć wpisywania hasła ani kodu. Pola mogą być znowu puste. Wpisz ponownie wszystkie wartości, przejdź każdą weryfikację na stronie i zaloguj się. Potem odśwież stronę, zanim wybierzesz „Gotowe”.",
   "mobile.chat.browserSecret.takeoverFailed": "Nie udało się zrealizować żądania.",
   "mobile.chat.browserSecret.done": "Gotowe",
   "mobile.chat.browserSecret.submitOnce": "Wyślij jednorazowo do {origin}. Ta wartość nie trafi do czatu.",
@@ -617,6 +622,8 @@ export const messages = {
   "mobile.chat.history.syncing": "Sprawdzanie nowych wiadomości",
   "mobile.chat.history.loadFailed": "Nie udało się wczytać historii czatu",
   "mobile.chat.scrollToLatest": "Przewiń do najnowszej wiadomości",
+  "mobile.chat.keepWorking": "Pracuj dalej",
+  "mobile.chat.keepWorkingMessage": "Pracuj dalej nad moją prośbą od miejsca, w którym praca się zatrzymała.",
   "mobile.chat.agentUnavailable.title": "Agent niedostępny",
   "mobile.chat.agentUnavailable.body": "Ten agent nie jest już dostępny na wybranym serwerze.",
   "mobile.chat.agentUnavailable.goBack": "Wróć",

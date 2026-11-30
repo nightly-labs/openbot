@@ -15,9 +15,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Platform, View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
+import { isConnectionStop, stoppedInBackground } from "@/features/workspace/model/connection-waits";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
+import { untilActive } from "@/shared/lib/until-foreground";
 import { createImageDimensionCache } from "../model/image-dimension-cache";
 import { type ImageDimensions, imageDimensions } from "../model/image-dimensions";
 import {
@@ -236,6 +238,36 @@ async function copyImageData(data: RemoteFileUpload & { fileUri?: string }) {
 
 type DownloadAttachment = ReturnType<typeof useMobileWorkspaceActions>["downloadAttachment"];
 
+async function loadAfterBackgroundStop<T>(
+  load: () => Promise<T>,
+  serverBack: (stop: Error) => Promise<void>,
+): Promise<T> {
+  let stop: Error;
+  try {
+    return await load();
+  } catch (error) {
+    if (!stoppedInBackground(error)) throw error;
+    stop = error;
+  }
+  for (;;) {
+    await serverBack(stop);
+    try {
+      return await load();
+    } catch (error) {
+      if (!(error instanceof Error) || !isConnectionStop(error)) throw error;
+      stop = error;
+    }
+  }
+}
+
+let shareSheetTurn: Promise<void> = Promise.resolve();
+
+function inShareSheetTurn(open: () => Promise<void>): Promise<void> {
+  const turn = shareSheetTurn.then(open);
+  shareSheetTurn = turn.catch(() => undefined);
+  return turn;
+}
+
 function attachmentFileQuery(
   serverId: string,
   attachment: AttachmentSummary,
@@ -285,7 +317,7 @@ export function useAttachmentFile(
   preview: boolean,
   tapped = !preview,
 ) {
-  const { downloadAttachment, prioritizeAttachmentDownload } = useMobileWorkspaceActions();
+  const { downloadAttachment, prioritizeAttachmentDownload, whenServerBack } = useMobileWorkspaceActions();
   const queryClient = useQueryClient();
   const text = useText();
   const { t } = text;
@@ -328,7 +360,10 @@ export function useAttachmentFile(
     if (query.data) return query.data;
     prioritizeAttachmentDownload(serverId, attachment.id);
     return requestFile(queryKeys.chatAttachment(serverId, attachment.id), () =>
-      queryClient.fetchQuery(fileQuery(true)),
+      loadAfterBackgroundStop(
+        () => queryClient.fetchQuery(fileQuery(true)),
+        (stop) => whenServerBack(serverId, stop),
+      ),
     );
   };
   async function share() {
@@ -341,9 +376,12 @@ export function useAttachmentFile(
       folder = newShareFolder();
       const file = shareCopy(folder, attachment.name);
       await writeFileData(file, data);
-      await Sharing.shareAsync(file.uri, {
-        ...shareTypeOptions(file.uri, data.mimeType),
-        dialogTitle: attachment.name,
+      await inShareSheetTurn(async () => {
+        await untilActive();
+        await Sharing.shareAsync(file.uri, {
+          ...shareTypeOptions(file.uri, data.mimeType),
+          dialogTitle: attachment.name,
+        });
       });
     } catch (error) {
       showFileFailure(error, t("mobile.chat.attachment.openFailed"), text);

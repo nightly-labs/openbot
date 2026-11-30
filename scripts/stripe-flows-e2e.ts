@@ -202,7 +202,12 @@ const invoicePaymentsSchema = z.object({
 const refundSchema = z.object({ id: z.string(), status: z.string() });
 const disputeListSchema = z.object({ data: z.array(z.object({ id: z.string(), status: z.string() })) });
 const eventListSchema = z.object({
-  data: z.array(z.object({ id: z.string(), data: z.object({ object: z.object({ id: z.string() }) }) })),
+  data: z.array(
+    z.object({
+      id: z.string(),
+      data: z.object({ object: z.object({ id: z.string(), status: z.string().optional() }) }),
+    }),
+  ),
 });
 const factSchema = z.object({ source_key: z.string(), fact_type: z.string(), attributes_json: z.string() });
 const licenseStateSchema = z.object({
@@ -715,12 +720,15 @@ class Account {
 
   async advance(days: number) {
     const clock = await stripe("GET", `/v1/test_helpers/test_clocks/${this.clock}`, clockSchema);
-    const target = clock.frozen_time + days * DAY;
+    return this.advanceTo(clock.frozen_time + days * DAY, `+${days}d`);
+  }
+
+  async advanceTo(target: number, label = `to ${target}`) {
     await stripe("POST", `/v1/test_helpers/test_clocks/${this.clock}/advance`, clockSchema, {
       frozen_time: String(target),
     });
     await waitFor(
-      `clock ${this.scenario} +${days}d`,
+      `clock ${this.scenario} ${label}`,
       async () => {
         const current = await stripe("GET", `/v1/test_helpers/test_clocks/${this.clock}`, clockSchema);
         return current.status === "ready";
@@ -973,12 +981,16 @@ async function paymentIntent(subscriptionId: string) {
   return { invoice, intent };
 }
 
-async function applied(type: string, objectId: string, timeoutMs = 120_000) {
+async function applied(type: string, objectId: string, timeoutMs = 120_000, status?: string) {
   const event = await waitFor(
     `${type} ${objectId}`,
     async () => {
       const list = await stripe("GET", "/v1/events", eventListSchema, { type, limit: "20" });
-      return list.data.find((entry) => entry.data.object.id === objectId) ?? null;
+      return (
+        list.data.find(
+          (entry) => entry.data.object.id === objectId && (status === undefined || entry.data.object.status === status),
+        ) ?? null
+      );
     },
     timeoutMs,
   );
@@ -1117,6 +1129,13 @@ function welcomeClaims(account: Account) {
     `SELECT event_id, type, received_at FROM billing_webhook_events
      WHERE event_id = ${quote(`${WELCOME_EMAIL_CLAIM_PREFIX}${account.id}`)}`,
     welcomeClaimSchema,
+  );
+}
+
+function licenseCreditGrants(subscriptionId: string) {
+  return d1(
+    `SELECT grant_id FROM credit_grants WHERE source = ${quote(`license:${subscriptionId}`)}`,
+    z.object({ grant_id: z.string() }),
   );
 }
 
@@ -2820,9 +2839,24 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
   },
 
   async "license-trial-failed"(account) {
-    const sub = await account.buyLicense(1, "eur", STARTER_MONTH, Date.now() + 3 * 86_400_000);
+    const trialEnd = Math.floor(Date.now() / 1_000) + 3 * DAY;
+    const sub = await account.buyLicense(1, "eur", STARTER_MONTH, trialEnd * 1_000);
     await licenseWhere(account, "license trialing", (state) => state.license?.status === "trialing");
     await account.useCard("pm_card_chargeCustomerFail");
+    await account.advanceTo(trialEnd + 60, "trial end +1m");
+    const activeEvent = await applied("customer.subscription.updated", sub, 120_000, "active");
+    const pending = await account.license();
+    const pendingInvoices = await invoices(sub);
+    const pendingCredits = licenseCreditGrants(sub);
+    record(
+      "license-trial-failed",
+      "before Stripe charges the trial end invoice, the license stays trialing, with no welcome email and no credits",
+      pending.license?.status === "trialing" &&
+        pendingInvoices.some((invoice) => invoice.reason === "subscription_cycle" && invoice.status === "draft") &&
+        licenseEmailClaims("welcome", sub).length === 0 &&
+        pendingCredits.length === 0,
+      { event: activeEvent, license: pending.license, invoices: pendingInvoices, credits: pendingCredits },
+    );
     await account.advance(4);
     const due = await licenseWhere(account, "past_due", (state) => state.license?.status === "past_due", 120_000);
     const unpaid = (await subscription(sub)).latest_invoice ?? "";

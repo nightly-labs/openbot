@@ -27,6 +27,7 @@ export const messages = {
     many: "+{count} więcej",
     other: "+{count} więcej",
   },
+  "mobile.liveActivity.planStep": "Krok {current} z {total}",
   "mobile.liveActivity.question.fallback": "{name} czeka na odpowiedź.",
   "mobile.liveActivity.approval.fallback": "Przejrzyj żądaną akcję, zanim zostanie wykonana.",
   "mobile.liveActivity.takeover.fallback": "Wykonaj krok w przeglądarce, aby agent mógł kontynuować.",

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { LICENSE_PRODUCT_ID } from "@openbot/contracts/license";
 import { Effect } from "effect";
 import { BillingSales, type BillingSalesSynced } from "../src/server/billing-sales";
 import { createHostedPoolAlert } from "../src/server/hosted-pool-alert";
@@ -234,6 +235,47 @@ async function eachPaidInvoiceSendsOneMessage() {
     alerts: [...alerts],
     pending: pending(),
   });
+
+  await run(
+    sales.webhook(
+      invoice("invoice.paid", "bundle", {
+        subscription: "sub_bundle",
+        currency: "usd",
+        amount_paid: 6900,
+        billing_reason: "subscription_cycle",
+        lines: {
+          data: [
+            { amount: 2900, quantity: 1, pricing: { price_details: { product: "prod_server" } } },
+            { amount: 4000, quantity: 2, pricing: { price_details: { product: LICENSE_PRODUCT_ID } } },
+          ],
+        },
+      }),
+      server,
+    ),
+  );
+  const bundleFacts = database
+    .prepare(
+      `SELECT source_key, json_extract(attributes_json, '$.product') AS product,
+              json_extract(attributes_json, '$.amount') AS amount, json_extract(attributes_json, '$.users') AS users
+         FROM billing_sales_facts WHERE invoice_id = 'in_bundle' AND fact_type = 'payment_succeeded'
+        ORDER BY source_key`,
+    )
+    .all();
+  check(
+    "a paid invoice with a server and a license keeps one payment fact for each product",
+    JSON.stringify(bundleFacts) ===
+      JSON.stringify([
+        { source_key: "invoice:in_bundle:paid", product: "server", amount: 2900, users: null },
+        { source_key: "invoice:in_bundle:paid:license", product: "license", amount: 4000, users: 2 },
+      ]),
+    bundleFacts,
+  );
+  await run(sales.processPending());
+  check(
+    "the server and the license of one invoice each send one message",
+    alerts.length === 7 && alerts.slice(5).some((alert) => alert.includes(" license ")) && pending() === 0,
+    { alerts: alerts.slice(5), pending: pending() },
+  );
 }
 
 let passed = false;

@@ -113,6 +113,7 @@ export const messages = {
   "composer.voice.recording": "Spraakopname",
   "composer.voice.limitSoon": "De opname stopt over {seconds} seconden.",
   "composer.voice.limitReached": "De opname is gestopt bij de limiet van 10 minuten. Wat je zei staat in het bericht.",
+  "composer.voice.microphoneStopped": "De microfoon is gestopt. Wat je tot dan zei, staat in het bericht.",
   "composer.voice.languageNotice":
     "Dicteren kent 25 Europese talen, zoals Engels. Andere talen hebben een groter model nodig ({size}), en de tekst verschijnt pas na het stoppen.",
   "composer.voice.languageNotice.action": "Ik spreek een andere taal",
@@ -156,6 +157,11 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "Claude antwoordt sneller, maar elk token kost meer. Met een Claude-abonnement gebruikt de snelle modus altijd gebruikstegoed, ook als je abonnement nog gebruik over heeft.",
   "composer.fastMode.confirm": "Inschakelen",
+  "composer.unsavedKey.title": "Eerst de sleutel opslaan?",
+  "composer.unsavedKey.description":
+    "Je hebt een sleutel in het formulier getypt, maar niet opgeslagen. Als je je bericht nu verstuurt, sluit het formulier en gaat de sleutel verloren.",
+  "composer.unsavedKey.save": "Opslaan en versturen",
+  "composer.unsavedKey.send": "Zonder sleutel versturen",
   "composer.context.label": "Context {percent} vol",
   "composer.context.labelEstimated": "Context ongeveer {percent} vol",
   "composer.context.labelCompacting": "Context comprimeren",

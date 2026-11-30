@@ -223,7 +223,7 @@ async function fetchLiveVersion(path: string): Promise<number | null> {
 
 async function verifyProductionAdmin(token: string): Promise<void> {
   const response = await fetch(new URL("/v1/skills/admin/submissions", productionApiUrl), {
-    headers: { ...cloudflareAccessHeaders(), authorization: `Bearer ${token}` },
+    headers: { ...cloudflareAccessHeaders(productionApiUrl), authorization: `Bearer ${token}` },
   });
   if (!response.ok) {
     throw new Error(`Production admin verification failed with HTTP ${response.status}.`);
