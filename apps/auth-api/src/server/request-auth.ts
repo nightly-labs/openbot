@@ -97,6 +97,10 @@ function accountAnalytics(bindings: WorkerBindings): AccountAnalytics {
   return withAccountLiveCredits(analytics, bindings, schedule);
 }
 
+export function requestAccountAnalytics(): AccountAnalytics {
+  return accountAnalytics(requireWorkerBindings(env));
+}
+
 export function requestAccountAttribution(): AccountAttribution {
   const bindings = requireWorkerBindings(env);
   return new AccountAttribution({ database: bindings.DB, analytics: accountAnalytics(bindings) });
