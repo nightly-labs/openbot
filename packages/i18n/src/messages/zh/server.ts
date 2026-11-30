@@ -420,6 +420,15 @@ export const messages = {
   "server.settings.agentTaskLimit": "每个助手的并行话题数",
   "server.settings.agentTaskLimitDescription": "没有自身限制的每个助手可以同时运行的话题数。",
   "server.settings.agentTaskLimitDefault": "默认（{count}）",
+  "server.settings.agentLimit": "此服务器上的助手",
+  "server.settings.agentLimitDescription": {
+    one: "此服务器可以拥有的助手数。现在有 {count} 个助手。",
+    other: "此服务器可以拥有的助手数。现在有 {count} 个助手。",
+  },
+  "server.settings.agentLimitDefault": "默认（{count}）",
+  "server.settings.agentLimitOldApps":
+    "当此服务器上的助手超过 {count} 个时，未更新的 OpenBot 应用在更新前无法连接到它。",
+  "server.settings.agentLimitLoadFailed": "无法加载此服务器的助手数限制。",
   "server.settings.mediaApprovalCredits": "超过此数额时询问",
   "server.settings.mediaApprovalCreditsUnit": "积分",
   "server.settings.mediaApprovalCreditsLoadFailed": "无法加载该服务器的积分审批额度。",

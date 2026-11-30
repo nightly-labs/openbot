@@ -944,9 +944,9 @@ function ScreenAgentDock(props: { serverId: string }) {
                   temporary: seat.temporary === true,
                 },
         ),
-      available: dock.available().slice(0, INPUT_LIMITS.agents).map(dockAgent),
+      available: dock.available().slice(0, INPUT_LIMITS.hostAgents).map(dockAgent),
       availableChannels: dock.availableChannels().slice(0, AGENT_DOCK_LIMITS.channels).map(plainChannel),
-      agents: dock.agents().slice(0, INPUT_LIMITS.agents).map(dockAgent),
+      agents: dock.agents().slice(0, INPUT_LIMITS.hostAgents).map(dockAgent),
       chats: openChats(dock.openSeat(), dock.chat, (seat) =>
         seat.kind === "channel" ? dock.channelMessages() : dock.agentMessages(seat.id),
       ),
@@ -1086,7 +1086,7 @@ function plainChannel(channel: AgentDockUiChannel): AgentDockChannel {
     id: channel.id,
     name: channel.name.slice(0, INPUT_LIMITS.agentName),
     title: channel.title.slice(0, INPUT_LIMITS.agentTitle),
-    members: channel.members.slice(0, INPUT_LIMITS.agents).map((member) => member.agentId),
+    members: channel.members.slice(0, INPUT_LIMITS.hostAgents).map((member) => member.agentId),
     icon: channel.icon ? { ...channel.icon } : null,
     imageUrl:
       channel.imageUrl && channel.imageUrl.length <= AGENT_DOCK_LIMITS.channelImageUrl ? channel.imageUrl : null,

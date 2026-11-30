@@ -525,6 +525,17 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "独自の上限がない各エージェントが同時に実行できるスレッド数です。",
   "mobile.server.settings.agentTaskLimitDefault": "デフォルト ({count})",
+  "mobile.server.settings.agentLimit": "このサーバーのエージェント",
+  "mobile.server.settings.agentLimitDescription": {
+    other: "このサーバーに置けるエージェントの数です。現在は {count} 個あります。",
+  },
+  "mobile.server.settings.agentLimitDefault": "デフォルト ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "このサーバーのエージェントが {count} 個を超えると、最新ではない OpenBot アプリは更新するまでこのサーバーに接続できません。",
+  "mobile.server.settings.agentLimitLoadFailed": "このサーバーのエージェント上限を読み込めませんでした。",
+  "mobile.server.settings.agentLimitSaveFailed": "エージェント上限を保存できませんでした。もう一度お試しください。",
+  "mobile.server.settings.agentLimitUnsupported":
+    "ここでエージェント上限を変更するには、このサーバーの OpenBot を更新してください。",
   "mobile.server.settings.memoryLimit": "エージェントごとのメモリー数",
   "mobile.server.settings.memoryLimitDescription": "このサーバーの各エージェントが保持できるメモリーの数です。",
   "mobile.server.settings.memoryLimitLoadFailed": "このサーバーのメモリー上限を読み込めませんでした。",
