@@ -1,3 +1,4 @@
+import type { AccountLivePresence } from "@openbot/contracts/account-live";
 import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { createRemoteAccountRefresh, runTeamEffect } from "@openbot/team-client";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS, type AccountLiveClient } from "@openbot/team-client/account-live";
@@ -59,6 +60,7 @@ interface MobileSessionContextValue {
   sendAnalyticsChoice: () => Promise<void>;
   accountCheckIntervalMs: () => number;
   subscribeAccountLive: (listener: (event: MobileAccountLiveEvent) => void) => () => void;
+  subscribeHostPresence: (listener: (presence: AccountLivePresence) => void) => () => void;
   requestLiveTicket: (sessionId: string, clientPublicKey: string) => Promise<RemoteSessionTicket | null>;
 }
 
@@ -90,6 +92,14 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
   );
   const subscribeAccountLive = useCallback((listener: (event: MobileAccountLiveEvent) => void) => {
     const listeners = accountLiveListeners.current;
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, []);
+  const hostPresenceListeners = useRef(new Set<(presence: AccountLivePresence) => void>());
+  const subscribeHostPresence = useCallback((listener: (presence: AccountLivePresence) => void) => {
+    const listeners = hostPresenceListeners.current;
     listeners.add(listener);
     return () => {
       listeners.delete(listener);
@@ -197,6 +207,10 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
           controller.intervalChanged();
           notifyAccountLive("live");
         },
+        presence: (presence) => {
+          if (!active) return;
+          for (const listener of hostPresenceListeners.current) listener(presence);
+        },
       },
     );
     if (!foregroundRef.current) live.suspend();
@@ -271,6 +285,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       sendAnalyticsChoice: sendUnsentAnalytics,
       accountCheckIntervalMs,
       subscribeAccountLive,
+      subscribeHostPresence,
       requestLiveTicket,
     }),
     [
@@ -283,6 +298,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       refreshProfile,
       accountCheckIntervalMs,
       subscribeAccountLive,
+      subscribeHostPresence,
       requestLiveTicket,
     ],
   );

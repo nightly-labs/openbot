@@ -52,6 +52,7 @@ import { HOST_RESTART_CAPABILITY } from "@openbot/contracts/team-protocol/host-r
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
+import { createHostPresenceRouter } from "@openbot/team-client/account-live-presence";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { createFocusUsePing } from "@openbot/team-client/focus-use";
 import { WAKE_RECONNECT_DELAY_MS } from "@openbot/team-client/hosted-server-wake";
@@ -2257,6 +2258,26 @@ export function createWebWorkspace(
         ]
       : [];
   createHostRestartToasts(() => hostViews().filter((host) => !followsServerUpdate(host.id)));
+  const hostPresence = createHostPresenceRouter({
+    known: (id) => !disposed && state.hosts.some((host) => host.hostId === id),
+    offline: (id) => hostPresenceChanged(id, false),
+    online: (id) => hostPresenceChanged(id, true),
+  });
+  function hostPresenceChanged(id: string, online: boolean): void {
+    if (id !== hostId) {
+      runtime.hosts?.hostPresence(id, online);
+      return;
+    }
+    if (recoveryBlocked || state.hostedSleep !== null || state.hostRestart !== null) return;
+    if (online) {
+      recovery.hostOnline();
+      return;
+    }
+    if (state.status === "online" || !recovery.hostOffline()) return;
+    setState((draft) => {
+      draft.hostOffline = true;
+    });
+  }
   function accountLiveChanged(topics: ReadonlySet<AccountLiveTopic>): void {
     if (disposed) return;
     if (topics.has("servers")) void retryHosts();
@@ -2272,6 +2293,7 @@ export function createWebWorkspace(
         liveChanged: (live) => {
           accountLiveActive = live;
         },
+        presence: hostPresence.accept,
       }) ?? null;
     const pageFocus = () => setPageFocused(!document.hidden && document.hasFocus());
     const focus = () => {
@@ -2314,6 +2336,7 @@ export function createWebWorkspace(
       focusUse.dispose();
       accountLive?.stop();
       accountLive = null;
+      hostPresence.stop();
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("online", network);
       acceptedInvite = null;

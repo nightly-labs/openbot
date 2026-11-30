@@ -4064,6 +4064,7 @@ export async function createApplicationServices({
       if (topics.has("profile")) void refreshAccountProfile();
       if (topics.has("credits")) forwardAccountCreditsChanged();
     },
+    presence: (presence) => remoteServers.acceptHostPresence(presence),
   });
   accountLive = liveConnection;
   const accountLiveAuthChanged = (state: CentralAuthState) => liveConnection.authChanged(state);

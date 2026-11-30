@@ -335,6 +335,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:host-live-client
 
+      - name: Run the account live presence client E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:account-live-presence-client
+
       - name: Upload the Signal E2E report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -348,6 +352,7 @@ jobs:
             .openbot-build/web-hidden-host-peers-e2e/
             .openbot-build/browser-extension-reconnect-backoff-e2e/
             .openbot-build/host-live-client/
+            .openbot-build/account-live-presence-client/
             .openbot-build/signal-handoff/
             .openbot-build/host-signal-home-follow-e2e/
             .openbot-build/remote-protocol-e2e/

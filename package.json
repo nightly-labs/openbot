@@ -558,6 +558,7 @@
     "test:host-state-sessions": "node apps/auth-api/scripts/host-state-sessions-e2e.ts",
     "test:account-live": "node apps/auth-api/scripts/account-live-e2e.ts",
     "test:host-live": "node apps/auth-api/scripts/host-live-e2e.ts",
+    "test:account-live-presence-client": "bun scripts/account-live-presence-client-e2e.ts",
     "test:host-live-client": "bun scripts/host-live-client-e2e.ts",
     "test:session-ticket-replica": "bun apps/auth-api/scripts/session-ticket-replica-e2e.ts",
     "test:apns-failure-log": "bun apps/auth-api/scripts/apns-failure-log-e2e.ts",
