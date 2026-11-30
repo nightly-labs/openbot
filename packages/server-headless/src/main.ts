@@ -20,7 +20,7 @@
 // Defaults: ~/.config/openbot-headless-test and /run/openbot-headless-test.
 
 import { homedir } from "node:os";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { request as httpRequest } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -35,10 +35,27 @@ const socketPath = join(socketDir, "control.sock");
 process.env.OPENBOT_HEADLESS_USER_DATA = userData;
 
 // The opencode the phone already runs in ACP today (same binary the packaged server
-// uses); bundledExecutables below points the provider resolver at it.
-const OPENCODE_BIN =
-  process.env.OPENBOT_OPENCODE_PATH ??
-  "/var/lib/openbot/.config/OpenBot/provider-runtimes/opencode/linux-arm64/2.2.5/bin/opencode";
+// uses); bundledExecutables below points the provider resolver at it. The runtime moves
+// with every release (2.4.2 → 2.4.3 here), so the newest installed version wins instead
+// of a pinned path that silently disappears.
+function newestOpencodeRuntime(): string | null {
+  const root = "/var/lib/openbot/.config/OpenBot/provider-runtimes/opencode/linux-arm64";
+  try {
+    const versions = readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort((left, right) => right.localeCompare(left, undefined, { numeric: true }));
+    for (const version of versions) {
+      const candidate = join(root, version, "bin", "opencode");
+      if (existsSync(candidate)) return candidate;
+    }
+  } catch {
+    // No runtime tree on this host; the provider resolver falls back to the PATH.
+  }
+  return null;
+}
+
+const OPENCODE_BIN = process.env.OPENBOT_OPENCODE_PATH ?? newestOpencodeRuntime();
 
 try {
   mkdirSync(userData, { recursive: true });
@@ -204,7 +221,7 @@ const agentService = new AgentService({
     customProviders: () => [],
     mcpServers: () => [],
   } as never,
-  bundledExecutables: { opencode: existsSync(OPENCODE_BIN) ? OPENCODE_BIN : null },
+  bundledExecutables: { opencode: OPENCODE_BIN },
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "opencode"),
   tables: tables as never,
   hostMemory,
