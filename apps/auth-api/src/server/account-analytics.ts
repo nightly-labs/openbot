@@ -38,7 +38,7 @@ import {
 import type { HostedPoolGroup } from "./hosted-pool-snapshot";
 
 const OPENPANEL_API_URL = "https://analytics.openbot.run/api";
-export const ACCOUNT_ANALYTICS_SCHEMA_VERSION = 25;
+export const ACCOUNT_ANALYTICS_SCHEMA_VERSION = 26;
 const SEND_TIMEOUT_MS = 5_000;
 const ACCOUNT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
 const ACTIVITY_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
@@ -95,6 +95,10 @@ export type PlanEndReason = (typeof PLAN_END_REASONS)[number];
 const ACCOUNT_SURFACES = ["desktop", "mobile", "web"] as const;
 export type AccountSurface = (typeof ACCOUNT_SURFACES)[number];
 const ATTRIBUTION_SOURCES = ["sign_in", "checkout"] as const;
+export const SERVER_USAGE_KINDS = ["hosted", "self"] as const;
+export type ServerUsageKind = (typeof SERVER_USAGE_KINDS)[number];
+export const MAX_SERVER_USAGE_AI_TASKS = 1_000_000;
+export const MAX_SERVER_USAGE_MEMBERS = 10_000;
 export type AttributionSource = (typeof ATTRIBUTION_SOURCES)[number];
 
 const EMAIL_KINDS = ["sign_in_code", "team_invite", "contact", "welcome", "license", "owner_transfer"] as const;
@@ -193,6 +197,7 @@ export type AccountAnalyticsEvent =
   | { name: "email_fallback_sent"; kind: EmailKind; result: EmailResult }
   | { name: "hosted_pool_snapshot"; group: HostedPoolGroup }
   | { name: "account_activity_snapshot"; day: string; activeAccounts: number }
+  | { name: "server_usage_day"; day: string; kind: ServerUsageKind; aiTasks: number; activeMembers: number }
   | CreditActionEvent
   | CreditCodeRedeemEvent;
 
@@ -361,6 +366,7 @@ function accountEventProperties(event: AccountAnalyticsEvent): AnalyticsProperti
   if (event.name === "hosted_pool_snapshot") return hostedPoolProperties(properties, event.group);
   if (event.name === "account_activity_snapshot")
     return accountActivityProperties(properties, event.day, event.activeAccounts);
+  if (event.name === "server_usage_day") return serverUsageProperties(properties, event);
   if (event.name === "credit_action") return creditActionProperties(properties, event);
   if (event.name === "credit_code_redeem") return creditCodeRedeemProperties(properties, event);
   if (event.name !== "hosted_server_action" || !isOneOf(HOSTED_SERVER_ACTIONS, event.action)) return null;
@@ -394,6 +400,32 @@ function accountActivityProperties(
     time_zone: ACCOUNT_ACTIVITY_TIME_ZONE,
     active_accounts: activeAccounts,
     __timestamp: `${day}T12:00:00.000Z`,
+  };
+}
+
+function isCountUpTo(value: unknown, max: number): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= max;
+}
+
+function serverUsageProperties(
+  properties: AnalyticsProperties,
+  event: Extract<AccountAnalyticsEvent, { name: "server_usage_day" }>,
+): AnalyticsProperties | null {
+  if (
+    !ACTIVITY_DAY_PATTERN.test(event.day) ||
+    !isOneOf(SERVER_USAGE_KINDS, event.kind) ||
+    !isCountUpTo(event.aiTasks, MAX_SERVER_USAGE_AI_TASKS) ||
+    !isCountUpTo(event.activeMembers, MAX_SERVER_USAGE_MEMBERS)
+  )
+    return null;
+  return {
+    ...properties,
+    day: event.day,
+    time_zone: ACCOUNT_ACTIVITY_TIME_ZONE,
+    kind: event.kind,
+    ai_tasks: event.aiTasks,
+    active_members: event.activeMembers,
+    __timestamp: `${event.day}T12:00:00.000Z`,
   };
 }
 

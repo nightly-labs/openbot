@@ -1,0 +1,153 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { Effect } from "effect";
+import { ACCOUNT_ANALYTICS_SCHEMA_VERSION, createAccountAnalytics } from "../src/server/account-analytics";
+import { readServerUsageReport, recordServerUsage, type ServerUsageReport } from "../src/server/server-usage";
+import { sqliteD1 } from "./sqlite-d1";
+
+const ROOT = resolve(import.meta.dirname, "../../..");
+const OUT = join(ROOT, ".openbot-build", "server-usage-e2e");
+const MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
+const NOON_25TH = Date.parse("2026-11-25T11:00:00Z");
+
+const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
+function check(name: string, passed: boolean, detail?: unknown) {
+  checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
+}
+
+function migratedDatabase(): DatabaseSync {
+  const database = new DatabaseSync(":memory:");
+  database.exec("PRAGMA foreign_keys = ON");
+  for (const name of readdirSync(MIGRATIONS).sort()) database.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
+  for (const id of ["owner", "member", "opted-out", "hosted-owner"]) {
+    database
+      .prepare("INSERT INTO users(id, identity_key, email, created_at, updated_at) VALUES (?, ?, ?, 1, 1)")
+      .run(id, `email:${id}`, `${id}@example.test`);
+  }
+  database.prepare("UPDATE users SET analytics_enabled = 0, analytics_answered_at = 1 WHERE id = 'opted-out'").run();
+  database.prepare("UPDATE users SET analytics_enabled = 1, analytics_answered_at = 1 WHERE id = 'hosted-owner'").run();
+  const host = database.prepare(
+    "INSERT INTO remote_hosts(host_id, owner_user_id, name, created_at, updated_at) VALUES (?, ?, 'Host', 1, 1)",
+  );
+  host.run("self-host", "owner");
+  host.run("off-host", "opted-out");
+  host.run("hosted-host", "hosted-owner");
+  database
+    .prepare(
+      `INSERT INTO hosted_servers(server_id, owner_user_id, name, size, plan, billing_interval, currency,
+         desired_state, observed_state, idempotency_key, created_at, updated_at)
+       VALUES ('hosted-host', 'hosted-owner', 'Hosted', 'default', 'standard', 'month', 'eur',
+         'running', 'running', 'key', 1, 1)`,
+    )
+    .run();
+  return database;
+}
+
+interface SentBody {
+  payload: {
+    name: string;
+    profileId?: string;
+    properties: {
+      day?: string;
+      kind?: string;
+      time_zone?: string;
+      ai_tasks?: number;
+      active_members?: number;
+      event_schema_version?: number;
+      __timestamp?: string;
+    };
+  };
+}
+
+async function main() {
+  const sqlite = migratedDatabase();
+  const database = sqliteD1(sqlite);
+  const sent: SentBody[] = [];
+  const scheduled: Effect.Effect<void>[] = [];
+  const analytics = createAccountAnalytics({
+    clientId: "client",
+    clientSecret: "secret",
+    database,
+    schedule: (send) => scheduled.push(send),
+    fetch: async (_input, init) => {
+      sent.push(JSON.parse(String(init.body)));
+      return new Response("{}", { status: 200 });
+    },
+  });
+  const report = (serverId: string): ServerUsageReport => ({
+    serverId,
+    day: "2026-11-24",
+    aiTasks: 7,
+    activeMembers: 2,
+  });
+  const record = async (caller: string, serverId: string) => {
+    const result = await Effect.runPromise(recordServerUsage(database, analytics, caller, report(serverId)));
+    await Effect.runPromise(Effect.all(scheduled.splice(0), { discard: true }));
+    return result;
+  };
+
+  const self = await record("owner", "self-host");
+  const hosted = await record("hosted-owner", "hosted-host");
+  check(
+    "an owner records the usage of a self-run server and of a hosted server",
+    self.recorded && hosted.recorded && sent.length === 2,
+    { self, hosted, sent: sent.length },
+  );
+  check(
+    "the kind tells a self-run server from a hosted server",
+    sent[0]?.payload.properties.kind === "self" && sent[1]?.payload.properties.kind === "hosted",
+    sent.map((body) => body.payload.properties.kind),
+  );
+  check(
+    "the event goes under the owner's account ID, on its own day, with the counts and no server ID",
+    sent.every(
+      (body) =>
+        body.payload.name === "server_usage_day" &&
+        body.payload.properties.day === "2026-11-24" &&
+        body.payload.properties.__timestamp === "2026-11-24T12:00:00.000Z" &&
+        body.payload.properties.time_zone === "Europe/Warsaw" &&
+        body.payload.properties.ai_tasks === 7 &&
+        body.payload.properties.active_members === 2 &&
+        body.payload.properties.event_schema_version === ACCOUNT_ANALYTICS_SCHEMA_VERSION &&
+        !JSON.stringify(body).includes("-host"),
+    ) &&
+      sent[0]?.payload.profileId === "owner" &&
+      sent[1]?.payload.profileId === "hosted-owner",
+    sent,
+  );
+
+  sent.length = 0;
+  const notOwner = await record("member", "self-host");
+  const unknownServer = await record("owner", "missing-host");
+  const optedOut = await record("opted-out", "off-host");
+  check(
+    "a caller that does not own the server, an unknown server and an owner with analytics off send nothing",
+    !notOwner.recorded && !unknownServer.recorded && !optedOut.recorded && sent.length === 0,
+    { notOwner, unknownServer, optedOut, sent: sent.length },
+  );
+
+  const valid = { serverId: "self-host", day: "2026-11-24", aiTasks: 3, activeMembers: 1 };
+  check(
+    "the report is validated",
+    readServerUsageReport(valid, NOON_25TH) !== null &&
+      readServerUsageReport({ ...valid, day: "2026-11-25" }, NOON_25TH) !== null &&
+      readServerUsageReport({ ...valid, day: "2026-11-10" }, NOON_25TH) !== null &&
+      readServerUsageReport({ ...valid, day: "2026-11-26" }, NOON_25TH) === null &&
+      readServerUsageReport({ ...valid, day: "2026-11-09" }, NOON_25TH) === null &&
+      readServerUsageReport({ ...valid, day: "24-11-2026" }, NOON_25TH) === null &&
+      readServerUsageReport({ ...valid, serverId: "bad id" }, NOON_25TH) === null &&
+      readServerUsageReport({ ...valid, aiTasks: -1 }, NOON_25TH) === null &&
+      readServerUsageReport({ ...valid, aiTasks: 1.5 }, NOON_25TH) === null &&
+      readServerUsageReport({ ...valid, activeMembers: "2" }, NOON_25TH) === null,
+  );
+
+  await mkdir(OUT, { recursive: true });
+  const passed = checks.every((entry) => entry.passed);
+  await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed, checks }, null, 2)}\n`);
+  for (const entry of checks) process.stdout.write(`${entry.passed ? "ok" : "FAIL"} ${entry.name}\n`);
+  if (!passed) process.exit(1);
+}
+
+await main();

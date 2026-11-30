@@ -134,6 +134,14 @@ Once a day, the account service sends OpenPanel the number of accounts that were
 day before, with no account ID. It counts each account once, on all its computers, phones and
 servers. It does not count an account whose analytics answer is off, an account whose computer has
 analytics off, or a member who has not turned analytics on.
+Once a day, a server (a hosted server, a computer in server mode, or a server that you run) sends the
+account service two counts for each closed day: the number of AI tasks that started on it, and the
+number of different members who used it. It sends them with the session of the signed-in owner.
+A plain desktop app does not send them. The account service checks that the account owns the server
+and sends OpenPanel one event under the owner's account ID, with the day, the two counts and whether
+the server is hosted or run by the owner. It does not store the counts and sends no server ID, member
+ID or member account. It does not send the event when the owner's analytics answer is off. The server
+keeps the counts of the last 14 days on its disk until they are sent.
 The account service also sends an event when it makes a new account (with the app used to sign in)
 and when it saves the first website visit of an account. A payment event and a revenue event include
 that first visit when the account has one.

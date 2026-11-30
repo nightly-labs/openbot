@@ -1,0 +1,219 @@
+import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { createOpenBotLogger, toLogValue } from "@openbot/logging";
+import { Effect, Exit, Result, Semaphore } from "effect";
+import { isMissingFileError } from "../backend/file-errors";
+import { readPreferenceFile, writePreferenceFile } from "./preference-file";
+
+export const SERVER_USAGE_PATH = "/v1/me/server-usage";
+const KEPT_DAYS = 14;
+const DAY_MS = 24 * 60 * 60_000;
+const MAX_AI_TASKS = 1_000_000;
+const MAX_MEMBERS = 10_000;
+const SAVE_DELAY_MS = 10_000;
+const CHECK_INTERVAL_MS = 60 * 60_000;
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
+const DAY_FORMAT = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Warsaw",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const logger = createOpenBotLogger("server-usage");
+
+export interface ServerUsageDay {
+  day: string;
+  aiTasks: number;
+  activeMembers: number;
+}
+
+interface DayCounts {
+  aiTasks: number;
+  members: Set<string>;
+}
+
+export interface ServerUsageReporterOptions {
+  path: string;
+  canSend: () => boolean;
+  send: (report: ServerUsageDay) => Effect.Effect<unknown, unknown>;
+  now?: () => number;
+  saveDelayMs?: number;
+  checkIntervalMs?: number;
+}
+
+function usageDay(time: number): string {
+  return DAY_FORMAT.format(new Date(time));
+}
+
+function isCount(value: unknown, max: number): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= max;
+}
+
+function decodeSavedDays(parsed: unknown): Map<string, DayCounts> {
+  const days = new Map<string, DayCounts>();
+  if (!isDynamicRecord(parsed) || parsed.version !== 1 || !isDynamicRecord(parsed.days)) return days;
+  for (const [day, value] of Object.entries(parsed.days)) {
+    if (!DAY_PATTERN.test(day) || !isDynamicRecord(value) || !isCount(value.aiTasks, MAX_AI_TASKS)) continue;
+    const members = Array.isArray(value.members) ? value.members.filter(isString).slice(0, MAX_MEMBERS) : [];
+    days.set(day, { aiTasks: value.aiTasks, members: new Set(members) });
+  }
+  return days;
+}
+
+export class ServerUsageReporter {
+  readonly #path: string;
+  readonly #canSend: () => boolean;
+  readonly #send: ServerUsageReporterOptions["send"];
+  readonly #now: () => number;
+  readonly #saveDelayMs: number;
+  readonly #checkIntervalMs: number;
+  readonly #days = new Map<string, DayCounts>();
+  readonly #writes = Semaphore.makeUnsafe(1);
+  readonly #sends = Semaphore.makeUnsafe(1);
+  #today: string;
+  #dirty = false;
+  #stopped = false;
+  #saveTimer: ReturnType<typeof setTimeout> | null = null;
+  #checkTimer: ReturnType<typeof setInterval> | null = null;
+
+  constructor(options: ServerUsageReporterOptions) {
+    this.#path = options.path;
+    this.#canSend = options.canSend;
+    this.#send = options.send;
+    this.#now = options.now ?? Date.now;
+    this.#saveDelayMs = options.saveDelayMs ?? SAVE_DELAY_MS;
+    this.#checkIntervalMs = options.checkIntervalMs ?? CHECK_INTERVAL_MS;
+    this.#today = usageDay(this.#now());
+  }
+
+  readonly start = Effect.fn("ServerUsageReporter.start")(function* (this: ServerUsageReporter) {
+    const loaded = yield* Effect.result(readPreferenceFile(this.#path, decodeSavedDays));
+    if (Result.isSuccess(loaded)) this.#merge(loaded.success);
+    else if (!isMissingFileError(loaded.failure.cause) && !(loaded.failure.cause instanceof SyntaxError))
+      logger.warn("The server usage counts could not be read.", toLogValue(loaded.failure));
+    this.#checkTimer = setInterval(() => this.#check(), this.#checkIntervalMs);
+    this.#checkTimer.unref?.();
+    yield* this.sendClosedDays();
+  });
+
+  aiTask(): void {
+    const counts = this.#current();
+    if (counts.aiTasks >= MAX_AI_TASKS) return;
+    counts.aiTasks += 1;
+    this.#changed();
+  }
+
+  memberUsed(memberId: string): void {
+    const counts = this.#current();
+    if (counts.members.has(memberId) || counts.members.size >= MAX_MEMBERS) return;
+    counts.members.add(memberId);
+    this.#changed();
+  }
+
+  readonly sendClosedDays = Effect.fn("ServerUsageReporter.sendClosedDays")(function* (this: ServerUsageReporter) {
+    yield* this.#sends.withPermit(
+      Effect.gen({ self: this }, function* () {
+        this.#prune();
+        const today = usageDay(this.#now());
+        const closed = [...this.#days.keys()].filter((day) => day < today).sort();
+        for (const day of closed) {
+          const counts = this.#days.get(day);
+          if (!counts || !this.#canSend()) break;
+          const sent = yield* Effect.exit(
+            this.#send({ day, aiTasks: counts.aiTasks, activeMembers: counts.members.size }),
+          );
+          if (Exit.isFailure(sent)) break;
+          this.#days.delete(day);
+          this.#dirty = true;
+        }
+      }),
+    );
+    yield* this.save();
+  });
+
+  readonly save = Effect.fn("ServerUsageReporter.save")(function* (this: ServerUsageReporter) {
+    yield* this.#writes.withPermit(
+      Effect.suspend(() => {
+        if (!this.#dirty) return Effect.void;
+        this.#dirty = false;
+        return writePreferenceFile(this.#path, { version: 1, days: this.#serialize() }).pipe(
+          Effect.tapError(() =>
+            Effect.sync(() => {
+              this.#dirty = true;
+            }),
+          ),
+        );
+      }),
+    );
+  });
+
+  readonly stop = Effect.fn("ServerUsageReporter.stop")(function* (this: ServerUsageReporter) {
+    this.#stopped = true;
+    if (this.#checkTimer) clearInterval(this.#checkTimer);
+    if (this.#saveTimer) clearTimeout(this.#saveTimer);
+    this.#checkTimer = null;
+    this.#saveTimer = null;
+    yield* this.save();
+  });
+
+  #current(): DayCounts {
+    const today = usageDay(this.#now());
+    if (today !== this.#today) {
+      this.#today = today;
+      this.#check();
+    }
+    let counts = this.#days.get(today);
+    if (!counts) {
+      counts = { aiTasks: 0, members: new Set() };
+      this.#days.set(today, counts);
+    }
+    return counts;
+  }
+
+  #merge(saved: Map<string, DayCounts>): void {
+    for (const [day, counts] of saved) {
+      const current = this.#days.get(day);
+      if (!current) {
+        this.#days.set(day, counts);
+        continue;
+      }
+      current.aiTasks = Math.min(MAX_AI_TASKS, current.aiTasks + counts.aiTasks);
+      for (const member of counts.members) if (current.members.size < MAX_MEMBERS) current.members.add(member);
+      this.#dirty = true;
+    }
+  }
+
+  #prune(): void {
+    const oldest = usageDay(this.#now() - KEPT_DAYS * DAY_MS);
+    for (const day of [...this.#days.keys()]) {
+      if (day >= oldest) continue;
+      this.#days.delete(day);
+      this.#dirty = true;
+    }
+  }
+
+  #serialize(): Record<string, { aiTasks: number; members: string[] }> {
+    const days: Record<string, { aiTasks: number; members: string[] }> = {};
+    for (const [day, counts] of this.#days) days[day] = { aiTasks: counts.aiTasks, members: [...counts.members] };
+    return days;
+  }
+
+  #changed(): void {
+    this.#dirty = true;
+    if (this.#saveTimer || this.#stopped) return;
+    this.#saveTimer = setTimeout(() => {
+      this.#saveTimer = null;
+      this.#run(this.save(), "The server usage counts could not be saved.");
+    }, this.#saveDelayMs);
+    this.#saveTimer.unref?.();
+  }
+
+  #check(): void {
+    if (this.#stopped) return;
+    this.#run(this.sendClosedDays(), "The server usage counts could not be sent.");
+  }
+
+  #run(effect: Effect.Effect<void, unknown>, message: string): void {
+    Effect.runFork(effect.pipe(Effect.catch((error) => Effect.sync(() => logger.warn(message, toLogValue(error))))));
+  }
+}
