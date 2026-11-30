@@ -715,6 +715,7 @@ export class SignalIngress implements MessagingIngress {
         webhookFormats: [STANDARD_WEBHOOKS_FORMAT],
         ...(watchRelay ? { watchRelay: true } : {}),
         ingressResume: true,
+        largeSlackBodies: true,
       };
       socket.send(JSON.stringify(hello));
     });
