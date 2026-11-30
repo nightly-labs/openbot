@@ -2500,8 +2500,14 @@ keep its own delivery logs under its own policy.
 
 On the phone, the notification extension of the app opens the notification with keys that the app
 keeps in its App Group, and iOS shows the agent name and the text. A notification that the extension
-cannot open shows the app name only, so the account service, Apple, or a host that does not have the
-keys of the phone cannot make it show text. A host that has the keys can show text only in the name
+cannot open shows the app name and a fixed sentence that the app wrote, such as "You have a new
+notification. Open OpenBot to see it.", so the account service, Apple, or a host that does not have
+the keys of the phone cannot make it show its own text. The extension keeps a copy of that sentence
+without file protection, so it can show it before the first unlock after a restart. The copy holds
+only that sentence, and signing out deletes it. When the phone cannot open a notification, it keeps
+the time and the reason (for example "the keys file was locked") in a small file, and the app moves
+them into the support log of the phone. That file has no keys, names or text, and it does not leave
+the phone unless the user sends the support log. A host that has the keys can show text only in the name
 of its own server. Signing out removes the keys from the phone, asks each connected host to remove
 the registration, and makes a new phone secret. A host that does not get the request sends nothing
 more, because the account service refuses the ended session.
@@ -2535,7 +2541,12 @@ Google can keep its own delivery logs under its own policy.
 
 On the phone, the app opens the notification with keys that it keeps in its private files folder,
 and Android shows the agent name and the text. A notification that the app cannot open shows the app
-name only. Signing out removes the keys from the phone and makes a new phone secret, as on an iPhone.
+name and the same fixed sentence as on an iPhone, which the app keeps in that folder with the keys.
+When the phone has no keys, because it is signed out, it shows nothing. As on an iPhone, the phone
+keeps the time and the reason for each notification that it cannot open in a small file and in the
+system log of the phone, and the app moves them into the support log. They have no keys, names or
+text, and they do not leave the phone unless the user sends the support log. Signing out removes the
+keys and that file from the phone and makes a new phone secret, as on an iPhone.
 Notifications only inform: they have no buttons.
 
 Settings > Notifications turns this off, and sets the preview and the sound. Android also lists one
