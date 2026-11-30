@@ -8,7 +8,11 @@ const token = process.env.SKILLS_ADMIN_TOKEN;
 
 if (!token) throw new Error("SKILLS_ADMIN_TOKEN is required.");
 
-const headers = { ...cloudflareAccessHeaders(), Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+const headers = {
+  ...cloudflareAccessHeaders(apiUrl),
+  Authorization: `Bearer ${token}`,
+  "Content-Type": "application/json",
+};
 const api = { apiUrl, token };
 
 if (command === "list") {
