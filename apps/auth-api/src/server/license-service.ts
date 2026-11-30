@@ -64,6 +64,7 @@ import {
   type StripeSubscription,
   type StripeTransportError,
   subscriptionCustomerId,
+  subscriptionLatestCycleInvoiceStatus,
   subscriptionLatestInvoiceId,
   subscriptionLicenseItem,
   subscriptionPaymentMethodId,
@@ -729,6 +730,9 @@ export class LicenseService {
       }
       const cancelAtPeriodEnd = subscription.cancel_at_period_end || typeof subscription.cancel_at === "number";
       const periodEnd = subscriptionPeriodEnd(subscription);
+      const status = awaitsFirstChargeAfterTrial(subscription, plan.interval, periodEnd)
+        ? "trialing"
+        : subscription.status;
       const [before, written] = yield* billingCall(() =>
         dependencies.database.batch<StoredLicense>([
           dependencies.database
@@ -760,7 +764,7 @@ export class LicenseService {
               subscriptionCustomerId(subscription),
               users,
               currency,
-              subscription.status,
+              status,
               periodEnd,
               cancelAtPeriodEnd ? 1 : 0,
               plan.tier,
@@ -773,14 +777,14 @@ export class LicenseService {
       const previous = before?.results[0] ?? null;
       const change =
         written?.meta.changes === 1
-          ? licenseChange(previous, { users, status: subscription.status, cancelAtPeriodEnd, plan, currency })
+          ? licenseChange(previous, { users, status, cancelAtPeriodEnd, plan, currency })
           : null;
       const unpaidTrial =
         previous !== null &&
         UNPAID_STATUSES.has(previous.status) &&
         inFirstPeriodAfterTrial(subscription, plan.interval, periodEnd);
       const neverPaid = previous === null || BEFORE_FIRST_PAYMENT_STATUSES.has(previous.status) || unpaidTrial;
-      if (written?.meta.changes === 1 && subscription.status === "active" && neverPaid) {
+      if (written?.meta.changes === 1 && status === "active" && neverPaid) {
         yield* this.#sendEmail(ownerId, subscription.id, {
           kind: "welcome",
           plan,
@@ -846,7 +850,7 @@ export class LicenseService {
               interval: plan.interval,
               currency,
               amount: licensePeriodAmount(plan, users, currency),
-              status: subscription.status,
+              status,
               periodEnd,
               cancelAtPeriodEnd,
               direction: change.direction ?? null,
@@ -873,7 +877,7 @@ export class LicenseService {
               interval: plan.interval,
               currency,
               amount: licensePeriodAmount(plan, users, currency),
-              trial: subscription.status === "trialing",
+              trial: status === "trialing",
             },
           );
         }
@@ -882,7 +886,7 @@ export class LicenseService {
         this.#onLicenseChanged &&
         written?.meta.changes === 1 &&
         memberLimitView(previous, previous?.updated_at ?? readAt) !==
-          memberLimitView({ users, status: subscription.status, current_period_end: periodEnd }, readAt)
+          memberLimitView({ users, status, current_period_end: periodEnd }, readAt)
       ) {
         yield* this.#onLicenseChanged(ownerId).pipe(
           Effect.catch(() =>
@@ -900,7 +904,7 @@ export class LicenseService {
         users,
         interval: plan.interval,
         currency,
-        status: subscription.status,
+        status,
       };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1290,6 +1294,20 @@ function inFirstPeriodAfterTrial(
   const trialEnd = subscription.trial_end;
   if (typeof trialEnd !== "number" || periodEnd === null) return false;
   return periodEnd <= trialEnd * 1_000 + FIRST_PERIOD_AFTER_TRIAL_MS[interval];
+}
+
+function awaitsFirstChargeAfterTrial(
+  subscription: StripeSubscription,
+  interval: BillingInterval,
+  periodEnd: number | null,
+): boolean {
+  const invoiceStatus = subscriptionLatestCycleInvoiceStatus(subscription);
+  return (
+    subscription.status === "active" &&
+    invoiceStatus !== null &&
+    invoiceStatus !== "paid" &&
+    inFirstPeriodAfterTrial(subscription, interval, periodEnd)
+  );
 }
 
 function subscriptionHasDiscount(subscription: StripeSubscription): boolean {

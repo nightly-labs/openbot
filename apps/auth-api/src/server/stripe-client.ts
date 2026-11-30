@@ -151,7 +151,18 @@ const subscriptionSchema = Schema.Struct({
   start_date: Schema.optional(Schema.Int),
   trial_end: Schema.optional(Schema.NullOr(Schema.Int)),
   discounts: Schema.optional(Schema.NullOr(Schema.Array(expandable))),
-  latest_invoice: Schema.optional(Schema.NullOr(expandable)),
+  latest_invoice: Schema.optional(
+    Schema.NullOr(
+      Schema.Union([
+        Schema.String,
+        Schema.Struct({
+          id: Schema.String,
+          status: Schema.optional(Schema.NullOr(Schema.String)),
+          billing_reason: Schema.optional(Schema.NullOr(Schema.String)),
+        }),
+      ]),
+    ),
+  ),
   automatic_tax: Schema.optional(Schema.Struct({ enabled: Schema.Boolean })),
   default_tax_rates: Schema.optional(Schema.NullOr(Schema.Array(Schema.Struct({ id: Schema.String })))),
   default_payment_method: Schema.optional(Schema.NullOr(expandable)),
@@ -311,7 +322,10 @@ export class StripeClient {
     this: StripeClient,
     subscriptionId: string,
   ): Effect.fn.Return<StripeSubscription, StripeRequestError | StripeTransportError> {
-    const query = new URLSearchParams({ "expand[]": "items.data.price.currency_options" });
+    const query = new URLSearchParams([
+      ["expand[]", "items.data.price.currency_options"],
+      ["expand[]", "latest_invoice"],
+    ]);
     return yield* this.#requestEffect(
       "GET",
       `/v1/subscriptions/${encodeURIComponent(subscriptionId)}?${query}`,
@@ -1053,6 +1067,13 @@ export function subscriptionLatestInvoiceId(subscription: StripeSubscription): s
   const invoice = subscription.latest_invoice;
   if (!invoice) return null;
   return typeof invoice === "string" ? invoice : invoice.id;
+}
+
+export function subscriptionLatestCycleInvoiceStatus(subscription: StripeSubscription): string | null {
+  const invoice = subscription.latest_invoice;
+  return invoice && typeof invoice !== "string" && invoice.billing_reason === "subscription_cycle"
+    ? (invoice.status ?? null)
+    : null;
 }
 
 export function subscriptionCustomerId(subscription: StripeSubscription): string {
