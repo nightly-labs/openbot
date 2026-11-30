@@ -1581,6 +1581,8 @@ if (!hasSingleInstanceLock) {
       });
       services = built;
       windowsGpu.onSoftwareRestart(() => {
+        const pending = built.updater.getStatus().idleRestart;
+        if (pending && !pending.error) return;
         try {
           built.idleRestart.request("relaunch");
         } catch (error) {
