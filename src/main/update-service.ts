@@ -206,6 +206,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   #activeDownload: number | null = null;
   #activeInstall: number | null = null;
   #checkRequest: Deferred.Deferred<UpdateCheckOutcome | null, UpdateOperationFailure> | null = null;
+  #staging: { version: string; result: Deferred.Deferred<void, UpdateOperationFailure> } | null = null;
   #downloadInFlight = false;
   #teardownCommitted = false;
   #requestedVersion: string | null = null;
@@ -548,6 +549,42 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     });
   }
 
+  stageUpdate(): Effect.Effect<void, UpdateOperationFailure> {
+    return Effect.gen({ self: this }, function* () {
+      if (!this.#canInstall() || this.#installStarted)
+        return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.notReady")) });
+      yield* this.#stage().pipe(
+        Effect.mapError(
+          () => new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) }),
+        ),
+      );
+    });
+  }
+
+  #stage(): Effect.Effect<void, UpdateOperationFailure> {
+    return Effect.gen({ self: this }, function* () {
+      const { stageInstall } = this.#options;
+      const version = this.#downloadedVersion;
+      if (!stageInstall || version === null) return;
+      if (this.#staging?.version === version) return yield* Deferred.await(this.#staging.result);
+      const result = Deferred.makeUnsafe<void, UpdateOperationFailure>();
+      const staging = { version, result };
+      this.#staging = staging;
+      return yield* Effect.suspend(stageInstall).pipe(
+        Effect.tapError(({ cause }) =>
+          Effect.sync(() => logUpdateFailure("OpenBot could not stage the update.", cause)),
+        ),
+        Effect.onExit((exit) =>
+          Effect.gen({ self: this }, function* () {
+            yield* Deferred.done(result, exit);
+            if (Exit.isFailure(exit) && this.#staging === staging) this.#staging = null;
+          }),
+        ),
+        Effect.uninterruptible,
+      );
+    });
+  }
+
   #restartFromInstalledCopy(bundle: string): Effect.Effect<boolean> {
     return Effect.gen({ self: this }, function* () {
       const { restartFromInstalledCopy } = this.#options;
@@ -607,9 +644,8 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#installStarted = true;
       this.#operation = "install";
       this.#setStatus({ phase: "installing", progress: 100, message: null, errorCode: null });
-      const staged = yield* Effect.result(Effect.suspend(() => this.#options.stageInstall?.() ?? Effect.void));
+      const staged = yield* Effect.result(this.#stage());
       if (Result.isFailure(staged)) {
-        logUpdateFailure("OpenBot could not stage the update.", staged.failure.cause);
         if (this.#installGeneration === generation) this.#reopenInstall();
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) });
       }
