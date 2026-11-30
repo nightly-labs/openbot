@@ -89,6 +89,7 @@ import { ProviderCredentialStore } from "../../../src/main/provider-credential-s
 import { createSecretStorage, SECRET_STORAGE_KEY_FILE } from "../../../src/main/secret-storage-cipher";
 import { AGENT_PROVIDERS } from "@openbot/contracts/agent-providers";
 import { HeadlessBrowserHost } from "./headless-browser-host";
+import { HeadlessRemoteHost } from "./headless-remote-host";
 
 // --- memory: native ServerMemory semantics (server-memory.ts:96-101, :199-204) ------
 let meminfoCache: { at: number; total: number; available: number } | null = null;
@@ -242,28 +243,41 @@ const teamApi = new TeamApiServer({
   browser: browser as never,
 } as never);
 
+// --- remote publish (real gateway + peer over the Bun WebRTC bridge) ------------------
+// The phone reaches this host the way it reaches the Electron server: register, take a
+// Signal ticket, answer the DataChannel offer. The bridge replaces the hidden Chromium
+// window; everything above it is the repository's own host implementation.
+const remoteHost = new HeadlessRemoteHost({
+  userData,
+  appVersion: "0.0.3-headless",
+  store: teamStore as never,
+  account: centralAuth as never,
+  localApiPort: () => teamApiPort,
+});
+
 // --- control socket (real ServerMode) --------------------------------------------------
 // Host status mirrors the native shape: online with the loopback apiUrl once the team
-// API serves; signed_out before that.
-const hostStatus = () => ({
-  phase: teamApiPort ? ("online" as const) : ("signed_out" as const),
-  configured: teamStore.configured,
-  enabledOnLaunch: false,
-  serverId: teamStore.getIdentity()?.serverId ?? null,
-  serverName: teamStore.getIdentity()?.serverName ?? null,
-  apiUrl: teamApiPort ? `http://localhost:${teamApiPort}` : null,
-  logoUrl: null,
-  appearance: null,
-  apiOnline: Boolean(teamApiPort),
-  remoteDesktopReady: false,
-  remoteDesktopScreenRecordingDenied: false,
-  remoteDesktopUnattended: false,
-  remoteDesktopActiveSessions: 0,
-  remoteDesktopMaxSessions: 0,
-  message: teamApiPort
-    ? "headless host: team API on loopback; no WebRTC bridge yet"
-    : "headless host: agent service not wired yet",
-});
+// API serves; the remote (WebRTC) state rides in the message, like the native host.
+const hostStatus = () => {
+  const remote = remoteHost.status();
+  return {
+    phase: teamApiPort ? ("online" as const) : ("idle" as const),
+    configured: teamStore.configured,
+    enabledOnLaunch: false,
+    serverId: teamStore.getIdentity()?.serverId ?? remote.hostId,
+    serverName: teamStore.getIdentity()?.serverName ?? remote.hostName,
+    apiUrl: teamApiPort ? `http://localhost:${teamApiPort}` : null,
+    logoUrl: null,
+    appearance: null,
+    apiOnline: Boolean(teamApiPort),
+    remoteDesktopReady: false,
+    remoteDesktopScreenRecordingDenied: false,
+    remoteDesktopUnattended: false,
+    remoteDesktopActiveSessions: 0,
+    remoteDesktopMaxSessions: 0,
+    message: remote.message,
+  };
+};
 
 const serverMode = new ServerMode({
   environment: { controlSocketPath: socketPath, setupPagePort: null },
@@ -271,15 +285,25 @@ const serverMode = new ServerMode({
   centralAuth: centralAuth as never,
   host: {
     getStatus: hostStatus,
-    configure: async () => {
-      // TODO: delegate to TeamStore identity update + account registration.
+    configure: async (input: { serverName?: string } | undefined) => {
+      const name = input?.serverName;
+      if (name && teamStore.configured) {
+        await Effect.runPromise(teamStore.updateIdentity({ serverName: name }) as never);
+      }
     },
     start: async () => {
-      // The team API already serves loopback; remote publish needs the WebRTC bridge.
+      // `openbot start` reaches here only when the account is signed in (ServerMode
+      // refuses otherwise); publishing is the same three steps the native host runs.
+      await remoteHost.start();
     },
-    updateIdentity: async () => {},
+    updateIdentity: async (input: { serverName?: string } | undefined) => {
+      const name = input?.serverName;
+      if (name) await Effect.runPromise(teamStore.updateIdentity({ serverName: name }) as never);
+    },
     getMobileConnectHost: async () => null,
-    refreshRegistration: async () => {},
+    refreshRegistration: async () => {
+      await Effect.runPromise(remoteHost.register());
+    },
   } as never,
   memory: {
     level: () => memoryLevel(),
@@ -305,9 +329,30 @@ teamApiPort = await Effect.runPromise(teamApi.start() as never).catch((error) =>
   return null;
 });
 if (teamApiPort) console.log(`team api: http://localhost:${teamApiPort}`);
-void Effect.runPromise(centralAuth.initialize() as never)
-  .then((state) => console.log(`account=${(state as { status: string } | null)?.status ?? "loading"}`))
-  .catch((error) => console.warn("The account did not initialize.", String(error)));
+const accountReady = Effect.runPromise(centralAuth.initialize() as never)
+  .then((state) => {
+    console.log(`account=${(state as { status: string } | null)?.status ?? "loading"}`);
+    return state;
+  })
+  .catch((error) => {
+    console.warn("The account did not initialize.", String(error));
+    return null;
+  });
+// Native (host-service.ts:970-1060): a configured host publishes itself once the account
+// is signed in. The Electron host does that from the app; a headless host has no app, so
+// it publishes as soon as the account session is restored. OPENBOT_HEADLESS_PUBLISH=0
+// keeps the host loopback-only (the offline harness).
+void accountReady.then(async (state) => {
+  if (process.env.OPENBOT_HEADLESS_PUBLISH === "0") return;
+  if ((state as { status?: string } | null)?.status !== "signed_in") return;
+  if (!teamStore.configured || !teamStore.getIdentity()) return;
+  try {
+    await remoteHost.start();
+    console.log(`remote=online host=${remoteHost.status().hostId}`);
+  } catch (error) {
+    console.warn("The remote host did not publish.", error instanceof Error ? error.message : String(error));
+  }
+});
 // Native (application-services.ts:4263): the shared database host prewarms in the
 // background once the socket is already serving.
 void Effect.runPromise(tables.prewarm() as never).catch(() => undefined);
@@ -355,6 +400,7 @@ void Effect.runPromise(agentService.initialize() as never)
 async function shutdown(signal: string): Promise<void> {
   const fail = setTimeout(() => process.exit(0), 5_000);
   fail.unref();
+  await remoteHost.stop().catch(() => undefined);
   (tables as unknown as { dispose(): void }).dispose();
   await Effect.runPromise(teamApi.stop() as never).catch(() => undefined);
   await Effect.runPromise(serverMode.close() as never).catch(() => undefined);
