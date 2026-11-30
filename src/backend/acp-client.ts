@@ -269,6 +269,9 @@ interface AcpTurn {
   mediaKinds: Map<string, GeneratedMediaKind>;
   toolItems: Map<string, ThreadItem>;
   toolLocations: Map<string, ToolCallLocation[]>;
+  unshownTools: Set<string>;
+  heldToolFailures: Map<string, AcpToolCallUpdate>;
+  attemptText: boolean;
   approvedEdits: { id: string; paths: readonly string[] }[];
   approvedEditRuns: Map<string, string>;
   approvedEditsRan: Set<string>;
@@ -2692,6 +2695,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       mediaKinds: new Map(),
       toolItems: new Map(),
       toolLocations: new Map(),
+      unshownTools: new Set(),
+      heldToolFailures: new Map(),
+      attemptText: false,
       approvedEdits: [],
       approvedEditRuns: new Map(),
       approvedEditsRan: new Set(),
@@ -3499,6 +3505,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       this.#releaseBeforeWakeEcho(thread, turn);
     }
     if (this.#isEventReply(thread, turn, update)) return;
+    if (!turn.stopped && this.#flavor.attemptRetry?.(update)) this.#closeRetriedAttempt(thread, turn);
     const retry = turn.stopped ? null : this.#flavor.retryUpdate?.(update);
     if (retry) {
       turn.retrying = "model";
@@ -3581,6 +3588,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #applyTurnUpdate(thread: AcpThread, turn: AcpTurn, update: SessionUpdate): void {
+    const heldFailure =
+      update.sessionUpdate === "tool_call_update" &&
+      update.status === "failed" &&
+      turn.unshownTools.has(update.toolCallId);
+    if (!SESSION_STATE_UPDATES.has(update.sessionUpdate) && !heldFailure) this.#releaseHeldToolFailures(thread, turn);
     if (STEER_READ_UPDATES.has(update.sessionUpdate))
       for (const [messageId, accepted] of turn.unreadSteers) if (accepted) turn.unreadSteers.delete(messageId);
     if (!SESSION_STATE_UPDATES.has(update.sessionUpdate)) markAnswered(turn);
@@ -3712,6 +3724,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.interruptedAnswer = null;
         if (turn.stallCancel) turn.stallCancel = "answered";
       }
+      if (text.trim() && !held) turn.attemptText = true;
       if (this.#flavor.streamAnswerBeforePromptReturns && text && !held) {
         if (!turn.text || released)
           this.emit("notification", {
@@ -3761,6 +3774,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       };
       turn.toolItems.set(update.toolCallId, item);
       if (update.locations?.length) turn.toolLocations.set(update.toolCallId, update.locations);
+      if (this.#holdsUnshownTool(turn, update, reported)) return;
+      if (reported === "in_progress" || reported === "completed" || reported === "failed") turn.attemptText = false;
       this.#foldSubagentTool(thread, turn, update.toolCallId, update.content, item);
       const mediaKind = this.#flavor.mediaTools?.kind(update) ?? turn.mediaKinds.get(update.toolCallId);
       if (mediaKind) turn.mediaKinds.set(update.toolCallId, mediaKind);
@@ -3801,6 +3816,54 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         params: { threadId: thread.id, turnId: turn.id, explanation: null, plan: acpPlanSteps(update.entries) },
       });
     }
+  }
+
+  #holdsUnshownTool(turn: AcpTurn, update: AcpToolCallUpdate, reported: string | null | undefined): boolean {
+    if (!this.#flavor.attemptRetry) return false;
+    const id = update.toolCallId;
+    const waitsForInput = reported === "pending" && isEmptyToolInput(update.rawInput);
+    if (update.sessionUpdate === "tool_call" && waitsForInput) {
+      turn.unshownTools.add(id);
+      return true;
+    }
+    if (!turn.unshownTools.has(id)) return false;
+    if (reported === "failed") {
+      turn.heldToolFailures.set(id, update);
+      return true;
+    }
+    if (waitsForInput) return true;
+    turn.unshownTools.delete(id);
+    return false;
+  }
+
+  #releaseHeldToolFailures(thread: AcpThread, turn: AcpTurn): void {
+    for (const [id, failure] of turn.heldToolFailures) {
+      turn.heldToolFailures.delete(id);
+      turn.unshownTools.delete(id);
+      this.#applyTurnUpdate(thread, turn, failure);
+    }
+  }
+
+  #forgetUnshownTools(turn: AcpTurn): void {
+    for (const id of turn.unshownTools) {
+      turn.toolItems.delete(id);
+      turn.toolNames.delete(id);
+      turn.toolKinds.delete(id);
+      turn.toolLocations.delete(id);
+      turn.mediaKinds.delete(id);
+    }
+    turn.unshownTools.clear();
+    turn.heldToolFailures.clear();
+  }
+
+  #closeRetriedAttempt(thread: AcpThread, turn: AcpTurn): void {
+    this.#forgetUnshownTools(turn);
+    if (!turn.attemptText) return;
+    turn.attemptText = false;
+    this.#completeThought(thread, turn);
+    this.#completeMessage(thread, turn, "commentary");
+    turn.text = sourceText("status.provider.modelAttemptRetried", { provider: this.#label });
+    this.#completeMessage(thread, turn, "commentary");
   }
 
   #completeMessage(
@@ -4409,6 +4472,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   ) {
     if (thread.activeTurn !== turn || turn.completing) return;
     this.#releaseBeforeWakeEcho(thread, turn);
+    this.#releaseHeldToolFailures(thread, turn);
+    this.#forgetUnshownTools(turn);
     turn.completing = true;
     endAnswerWait(turn);
     if (this.#flavor.childSessionUpdates) yield* Effect.promise(() => new Promise<void>((next) => setImmediate(next)));
@@ -5148,6 +5213,10 @@ class MissingAcpSessionError extends Error {
     super(message, { cause });
     this.name = "MissingAcpSessionError";
   }
+}
+
+function isEmptyToolInput(input: unknown): boolean {
+  return input === undefined || input === null || (isRecord(input) && Object.keys(input).length === 0);
 }
 
 function contentMessageId(update: SessionNotification["update"]): string | null {
