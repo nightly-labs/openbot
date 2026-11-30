@@ -668,6 +668,7 @@ export function ChatView({
   const gptLiveChosen = useVoiceSettings((state) => state.gptLive);
   const gptLiveVoice = useVoiceSettings((state) => state.gptLiveVoice);
   const serverLiveVoice = useMobileWorkspaceSelector((current) => current.canUseLiveVoice(target.serverId));
+  const startPhoneVoice = useRef<(() => void) | undefined>(undefined);
   const gptLive = useGptLiveConversation({
     active: target.kind === "agent" && gptLiveChosen && serverLiveVoice && liveVoiceWebRtc !== null,
     enabled: isFocused && writable,
@@ -679,6 +680,7 @@ export function ChatView({
     serverId: target.serverId,
     startSession: (input) => workspace().startLiveVoice(input, target.serverId),
     stopSession: (sessionId) => workspace().stopLiveVoice(sessionId, target.serverId),
+    onPhoneVoice: () => startPhoneVoice.current?.(),
   });
   const phoneLive = useLiveConversation({
     enabled: isFocused && writable && !gptLive.open,
@@ -762,6 +764,7 @@ export function ChatView({
     liveVoiceMissing,
     t,
   ]);
+  startPhoneVoice.current = usesGptLive ? undefined : composerVoice?.start;
   const voiceAgentId = voiceAgent?.id;
   const voiceAvatarSeed = voiceAgent?.avatarSeed;
   const voiceAvatarHue = voiceAgent?.avatarHue;
