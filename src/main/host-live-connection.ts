@@ -9,7 +9,7 @@ export interface HostLiveTarget {
   readonly credential: string;
 }
 
-export interface HostLiveTimings {
+interface HostLiveTimings {
   readonly reconnectMinMs: number;
   readonly reconnectMaxMs: number;
   readonly failureBaseMs: number;
@@ -21,7 +21,7 @@ export interface HostLiveTimings {
   readonly handshakeTimeoutMs: number;
 }
 
-export const HOST_LIVE_TIMINGS: HostLiveTimings = {
+const HOST_LIVE_TIMINGS: HostLiveTimings = {
   reconnectMinMs: 500,
   reconnectMaxMs: 2_500,
   failureBaseMs: 2_000,
@@ -54,7 +54,7 @@ interface RunningTarget {
   readonly fiber: Fiber.Fiber<void>;
 }
 
-export function hostLiveUrl(apiUrl: string, hostId: string): string {
+function hostLiveUrl(apiUrl: string, hostId: string): string {
   const url = new URL(hostLivePath(hostId), apiUrl);
   url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
   return url.toString();
