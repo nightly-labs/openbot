@@ -1,4 +1,4 @@
 ### Fixed
 
-- Load the full workspace, channels, and open chats during a background refresh even when the
-  previous connection is still within its resume window.
+- When the app refreshes in the background, it now loads the newest agents, channels and chats, also
+  when you left the app only a few minutes before.
