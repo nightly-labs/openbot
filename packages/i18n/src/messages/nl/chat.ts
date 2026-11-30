@@ -394,6 +394,8 @@ export const messages = {
   "chat.menu.backdropFailed": "Dit bestand kan geen achtergrond zijn.",
   "chat.backdrop.agentSet": "Een agent heeft de achtergrond gewijzigd: {name}",
   "chat.backdrop.undo": "Ongedaan maken",
+  "chat.toast.licenseRefused": "{agent} is overgeschakeld naar {model}",
+  "chat.toast.licenseRefusedDetail": "Google zegt dat je account {previous} niet kan gebruiken.",
   "chat.pins.title": "Vastgemaakte berichten",
   "chat.pins.emptyTitle": "Geen vastgemaakte berichten",
   "chat.pins.emptyBody": "Klik met de rechtermuisknop op een bericht en kies Vastmaken om het hier te bewaren.",

@@ -94,6 +94,7 @@ import {
   sameReadState,
 } from "../conversation/conversation-read-state";
 import type { PromptAnswerOptions } from "../conversation/conversation-types";
+import { toastNewLicenseRefusals } from "../conversation/license-refusal-toast";
 import { appendTurnStepLine, type TurnStepLines } from "../conversation/turn-step-lines";
 import {
   deleteRemoteWorkspaceFrame,
@@ -1680,6 +1681,7 @@ export function createWebWorkspace(
       const page = await runtime.conversation(id, before);
       if (disposed || current !== generation) return;
       if (page.agentId !== id) throw new Error(currentText().t("webClient.error.otherConversation"));
+      if (!older) toastNewLicenseRefusals(state.agents.find((agent) => agent.id === id)?.name, page.messages);
       setState((draft) => {
         const item = draft.conversations[id];
         if (!item) return;

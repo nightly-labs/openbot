@@ -392,6 +392,8 @@ export const messages = {
   "chat.menu.backdropFailed": "Este arquivo não pode ser um fundo.",
   "chat.backdrop.agentSet": "Um agente mudou o fundo: {name}",
   "chat.backdrop.undo": "Desfazer",
+  "chat.toast.licenseRefused": "{agent} trocou para {model}",
+  "chat.toast.licenseRefusedDetail": "O Google diz que sua conta não pode usar {previous}.",
   "chat.pins.title": "Mensagens fixadas",
   "chat.pins.emptyTitle": "Nenhuma mensagem fixada",
   "chat.pins.emptyBody": "Clique com o botão direito em uma mensagem e selecione Fixar para mantê-la aqui.",

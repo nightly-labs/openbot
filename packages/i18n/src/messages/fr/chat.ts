@@ -394,6 +394,8 @@ export const messages = {
   "chat.menu.backdropFailed": "Ce fichier ne peut pas servir d’arrière-plan.",
   "chat.backdrop.agentSet": "Un agent a changé l’arrière-plan : {name}",
   "chat.backdrop.undo": "Annuler",
+  "chat.toast.licenseRefused": "{agent} est passé à {model}",
+  "chat.toast.licenseRefusedDetail": "Google indique que votre compte ne peut pas utiliser {previous}.",
   "chat.pins.title": "Messages épinglés",
   "chat.pins.emptyTitle": "Aucun message épinglé",
   "chat.pins.emptyBody": "Faites un clic droit sur un message et sélectionnez Épingler pour le garder ici.",

@@ -378,6 +378,8 @@ export const messages = {
   "chat.menu.backdropFailed": "このファイルは背景にできません。",
   "chat.backdrop.agentSet": "エージェントが背景を変更しました: {name}",
   "chat.backdrop.undo": "元に戻す",
+  "chat.toast.licenseRefused": "{agent} は {model} に切り替えました",
+  "chat.toast.licenseRefusedDetail": "Google によると、このアカウントでは {previous} を使えません。",
   "chat.pins.title": "ピン留めしたメッセージ",
   "chat.pins.emptyTitle": "ピン留めしたメッセージはありません",
   "chat.pins.emptyBody": "メッセージを右クリックして「ピン留め」を選ぶと、ここに保存されます。",

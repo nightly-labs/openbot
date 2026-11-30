@@ -402,6 +402,8 @@ export const messages = {
   "chat.menu.backdropFailed": "Bu dosya arka plan olamaz.",
   "chat.backdrop.agentSet": "Bir ajan arka planı değiştirdi: {name}",
   "chat.backdrop.undo": "Geri al",
+  "chat.toast.licenseRefused": "{agent}, {model} modeline geçti",
+  "chat.toast.licenseRefusedDetail": "Google, hesabınızın {previous} kullanamayacağını söylüyor.",
   "chat.pins.title": "Sabitlenen mesajlar",
   "chat.pins.emptyTitle": "Sabitlenen mesaj yok",
   "chat.pins.emptyBody": "Burada tutmak için bir mesaja sağ tıklayın ve Sabitle’yi seçin.",

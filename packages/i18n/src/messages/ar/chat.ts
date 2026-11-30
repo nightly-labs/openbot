@@ -545,6 +545,8 @@ export const messages = {
   "chat.menu.backdropFailed": "لا يمكن أن يكون هذا الملف خلفية.",
   "chat.backdrop.agentSet": "غيّر وكيل الخلفية: {name}",
   "chat.backdrop.undo": "تراجع",
+  "chat.toast.licenseRefused": "انتقل {agent} إلى {model}",
+  "chat.toast.licenseRefusedDetail": "تقول Google إن حسابك لا يمكنه استخدام {previous}.",
   "chat.pins.title": "الرسائل المثبتة",
   "chat.pins.emptyTitle": "لا توجد رسائل مثبتة",
   "chat.pins.emptyBody": "انقر بزر الفأرة الأيمن على رسالة واختر «تثبيت» لتبقى هنا.",
