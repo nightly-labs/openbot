@@ -10,8 +10,6 @@ export const ACCOUNT_LIVE_REPLACED_CLOSE_CODE = 4000;
 export const ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE = 4001;
 export const ACCOUNT_LIVE_CAPS_PARAM = "caps";
 export const ACCOUNT_LIVE_PRESENCE_CAP = "presence";
-export const HOST_LIVE_PING = ACCOUNT_LIVE_PING;
-export const HOST_LIVE_PONG = ACCOUNT_LIVE_PONG;
 
 const HOST_LIVE_PATH_PREFIX = "/v2/remote/hosts/";
 const HOST_LIVE_PATH_SUFFIX = "/live";

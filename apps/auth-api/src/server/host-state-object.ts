@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { isAccountBookmark } from "@openbot/contracts/account-bookmark";
-import { HOST_LIVE_PING, HOST_LIVE_PONG } from "@openbot/contracts/account-live";
+import { ACCOUNT_LIVE_PING, ACCOUNT_LIVE_PONG } from "@openbot/contracts/account-live";
 import type { RemoteMemberRole } from "@openbot/contracts/signal-protocol/ticket";
 import { Option, Schema } from "effect";
 import { runApiEffect } from "./effect-runtime";
@@ -170,7 +170,7 @@ export class HostState extends DurableObject<WorkerBindings> {
     this.#presenceSchema = tables.has("host_presence");
     const [presence] = this.#presenceSchema ? ctx.storage.sql.exec<{ offline_at: number }>(OFFLINE_AT).toArray() : [];
     this.#offlineAt = presence?.offline_at ?? null;
-    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(HOST_LIVE_PING, HOST_LIVE_PONG));
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(ACCOUNT_LIVE_PING, ACCOUNT_LIVE_PONG));
   }
 
   override async fetch(request: Request): Promise<Response> {
