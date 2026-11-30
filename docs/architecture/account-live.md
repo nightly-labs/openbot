@@ -232,9 +232,9 @@ Known gaps:
 - After the host comes back, `online` waits for the `offline` fan-out to end.
 - A host that loses power or its network sends no close frame. Its socket stays open until the
   Cloudflare edge closes it, which takes much longer than 3 s, so its `offline` comes late. The ping
-  auto response does not wake the object. A stale-socket alarm for each connected host would cost
-  one alarm and one stored row for each check: at 10,000 hosts and one check each 60 s, about
-  14 million of each per day. The 100x plan is to lower Cloudflare cost, so the object does not do
+  auto response does not wake the object. A stale-socket alarm for each connected host would wake
+  the object for each check: at 10,000 hosts and one check each 60 s, about 14 million object
+  requests per day. The 100x plan is to lower Cloudflare cost, so the object does not do
   this. A client must not treat a missing `offline` as proof that the host is online.
 
 `bun run test:host-live` (`apps/auth-api/scripts/host-live-e2e.ts`) drives the route, both objects
