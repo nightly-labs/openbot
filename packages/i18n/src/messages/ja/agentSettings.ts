@@ -12,6 +12,7 @@ export const messages = {
   "agentSettings.session.resetNamed": "{name} をリセット",
   "agentSettings.label": "エージェントの設定",
   "agentSettings.title": "設定",
+  "agentSettings.loadFailed": "設定を読み込めませんでした",
   "agentSettings.backToDetails": "詳細に戻る",
   "agentSettings.closeDetails": "詳細を閉じる",
   "agentSettings.backToSettings": "設定に戻る",

@@ -1,6 +1,5 @@
 import {
   agentProviderDescriptor,
-  CONVERSATION_PLAN_ITEM_TYPE,
   type ConversationMessage,
   isAgentAnswer,
   PLAN_CONTINUATION_ITEM_TYPE,
@@ -26,7 +25,7 @@ import { conversationContentSignature } from "./delivery-content";
 import { markIncompleteMediaGeneration } from "./image-generation";
 import type { MailboxSync } from "./mailbox-sync";
 import { nearPaymentText } from "./near-payment-message";
-import type { PlanContinuation } from "./plan-continuation";
+import { earlierPlanOf, type PlanContinuation } from "./plan-continuation";
 import type { ProviderRuntime } from "./provider-runtime";
 import { answeredRequestId } from "./routine-quiet-runs";
 import { stopRunningSubagents } from "./subagent-updates";
@@ -38,6 +37,8 @@ type UnresolvedDelivery = DeliveryContext["delivery"];
 const logger = createOpenBotLogger("provider-history");
 const eventLogger = createOpenBotLogger("thread-event-compaction");
 const THREAD_EVENT_COMPACTION_INTERVAL = Duration.hours(6);
+const SEARCH_BACKFILL_BATCH_SIZE = 100;
+const SEARCH_BACKFILL_MIN_PAUSE_MS = 25;
 
 export interface BootRecoveryHooks {
   executionThreads?(): Array<{ id: string; threadId: string; channelId?: string }>;
@@ -154,6 +155,10 @@ export class BootRecovery {
         .ensureSnapshot(agentId, threadId)
         .messages.some((message) => message.turnId === turnId && isAgentAnswer(message))
     );
+  }
+
+  isOrphanedDelivery(deliveryId: string): boolean {
+    return this.#orphanedDeliveryIds.has(deliveryId);
   }
 
   hasOrphanedOwnChatDelivery(agentId: string): boolean {
@@ -330,10 +335,7 @@ export class BootRecovery {
         taskId: null,
         deliveryIds,
         plan: messages.find((message) => message.id === `${ownChat.turnId}:plan`)?.plan ?? null,
-        earlierPlan:
-          messages.findLast(
-            (message) => message.itemType === CONVERSATION_PLAN_ITEM_TYPE && message.turnId !== ownChat.turnId,
-          )?.plan ?? null,
+        earlierPlan: earlierPlanOf(messages, ownChat.turnId),
       });
     });
     const { terminal, reason } =
@@ -599,6 +601,37 @@ export class BootRecovery {
         }),
       ),
     );
+    yield* Effect.sync(() => {
+      try {
+        const pruned = this.#store.database.pruneRetention();
+        if (pruned.threadActivitiesRemoved > 0 || pruned.syncTombstonesRemoved > 0) {
+          eventLogger.info("Pruned old database retention records.", toLogValue(pruned));
+        }
+      } catch (error) {
+        eventLogger.warn("Could not prune old database retention records.", {
+          name: error instanceof Error ? error.name : typeof error,
+        });
+      }
+    });
+    let totalIndexed = 0;
+    for (;;) {
+      const batchStarted = performance.now();
+      const indexed = yield* Effect.sync(() => {
+        try {
+          return this.#store.database.backfillMessageSearchBatch(SEARCH_BACKFILL_BATCH_SIZE);
+        } catch (error) {
+          eventLogger.warn("Could not backfill message search index.", {
+            name: error instanceof Error ? error.name : typeof error,
+          });
+          return 0;
+        }
+      });
+      totalIndexed += indexed;
+      if (indexed < SEARCH_BACKFILL_BATCH_SIZE) break;
+      const pauseMs = Math.max(SEARCH_BACKFILL_MIN_PAUSE_MS, Math.ceil(performance.now() - batchStarted));
+      yield* Effect.sleep(Duration.millis(pauseMs));
+    }
+    if (totalIndexed > 0) eventLogger.info("Backfilled message search index.", { totalIndexed });
   });
 
   #refreshBackfilledConversation(agentId: string, threadId: string): void {

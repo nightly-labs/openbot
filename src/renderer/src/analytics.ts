@@ -569,6 +569,8 @@ const SAFE_FAILURE_CODES = new Set([
   "large_memory_pages",
   "ipv6_missing",
   "windows_blocked",
+  "runtime_install_failed",
+  "runtime_setup_failed",
   "cli_update_failed",
   "cli_activate_failed",
   "cli_select_failed",

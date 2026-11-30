@@ -19,10 +19,11 @@ import {
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
-import { Cause, Deferred, Effect, Exit, Fiber, Schema, type Scope } from "effect";
+import { Cause, Deferred, Effect, Exit, Fiber, Schema, type Scope, Semaphore } from "effect";
 import { googleSignInByOpenBot, startAcpAuthentication } from "./../acp-sign-in";
 import type { AgentClient } from "./../agent-client";
 import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "./../cli";
+import type { ProcessLaunch } from "../process-launch";
 import { type AccountReadResult, CLAUDE_CLI_API_KEY_ACCOUNT_TYPE } from "./../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
 import {
@@ -45,6 +46,7 @@ import { UsageReadGate } from "./usage-read-gate";
 const logger = createOpenBotLogger("provider-accounts");
 
 const ACCOUNT_CHECK_TTL_MS = 5 * 60_000;
+const ACCOUNT_CLI_CONCURRENCY = 4;
 
 export class ProviderAccountFailed extends Schema.TaggedError<ProviderAccountFailed>()("ProviderAccountFailed", {
   cause: Schema.Defect(),
@@ -84,6 +86,8 @@ export interface ProviderAccountsHost {
   ): Effect.Effect<void, ProviderAccountFailed>;
   defaultUsesApiKey(provider: AgentProviderId): boolean;
   signInTemp(provider: AgentProviderId): ProviderTempOptions | undefined;
+  signInVariables(provider: AgentProviderId): Readonly<Record<string, string>>;
+  readonly launchProcess?: ProcessLaunch | undefined;
   authenticate(
     provider: AgentProviderId,
     cli: AgentCliInfo,
@@ -116,6 +120,7 @@ export class ProviderAccounts {
   readonly #codeSignIns = new Set<string>();
   readonly #pasteLogins = new Map<string, CliCodeLogin>();
   readonly #checks = new Map<string, Fiber.Fiber<void>>();
+  readonly #checkPermits = Semaphore.makeUnsafe(ACCOUNT_CLI_CONCURRENCY);
   readonly #usage = new Map<string, { limit: AccountUsageLimit; resetCredits: number | null | undefined }>();
   readonly #usageGates = new Map<string, UsageReadGate>();
   readonly #models = new Map<string, AgentModelOption[]>();
@@ -267,7 +272,12 @@ export class ProviderAccounts {
       Effect.gen({ self: this }, function* () {
         if (code && codeSignIn) {
           const { argv, closeInput, pipedInput } = codeSignIn.command;
-          const env = { ...cliPathEnvironment(cli), ...codeSignIn.command.env(cli), ...this.environment(account) };
+          const env = {
+            ...cliPathEnvironment(cli),
+            ...codeSignIn.command.env(cli),
+            ...this.environment(account),
+            ...this.#host.signInVariables(provider),
+          };
           const login = yield* startCliCodeLogin({
             flow: codeSignIn.flow,
             executable: cli.executable,
@@ -291,11 +301,17 @@ export class ProviderAccounts {
           const login = yield* startAcpAuthentication({
             executable: cli.executable,
             argv: command.argv,
-            env: { ...cliPathEnvironment(cli), ...command.env, ...this.environment(account) },
+            env: {
+              ...cliPathEnvironment(cli),
+              ...command.env,
+              ...this.environment(account),
+              ...this.#host.signInVariables(provider),
+            },
             methodId: command.methodId,
             timeoutMs: command.timeoutMs,
             ...(added ? {} : { logout: true }),
             privateTemp: this.#host.signInTemp(provider),
+            launchProcess: this.#host.launchProcess,
             ...(googleSignInByOpenBot(onHost) ? { openSignInPage: { site: "google", open: openExternal } } : {}),
           });
           return yield* login.done;
@@ -677,7 +693,7 @@ export class ProviderAccounts {
   #startCheck(account: StoredProviderAccount): Effect.Effect<void> {
     const provider = account.provider;
     return Effect.gen({ self: this }, function* () {
-      const check = this.#check(account).pipe(
+      const check = this.#checkPermits.withPermit(this.#check(account)).pipe(
         Effect.catchCause((cause) =>
           Effect.sync(() => {
             const error = Cause.squash(cause);
@@ -700,42 +716,44 @@ export class ProviderAccounts {
     provider: AgentProviderId,
     model: string | undefined,
   ) {
-    const limits: AccountUsageLimit[] = [];
-    if (!this.#support(provider)) return limits;
-    for (const account of this.#store.list(provider)) {
-      if (isKeyAccount(account)) continue;
-      const kept = () => this.#usage.get(account.id)?.limit ?? null;
-      const state = this.#states.get(account.id)?.state;
-      if (state === "checking" || state === "error") {
-        const reading = kept();
-        if (reading && !usageWindowResetSince(reading, 0)) limits.push(reading);
-        continue;
-      }
-      if (state !== "connected") continue;
-      const limit = yield* this.#usageGate(account.id)
-        .run({
-          read: this.#readUsage(account, model),
-          kept,
-          stale: (readAt) => {
-            const reading = kept();
-            return reading !== null && usageWindowResetSince(reading, readAt);
-          },
-        })
-        .pipe(
-          Effect.catch((error) =>
-            Effect.sync(() => {
-              logger.warn("Could not read provider account usage.", {
-                provider,
-                message: this.#message(provider, error),
-              });
-              return kept();
-            }),
-          ),
-        );
-      if (limit) limits.push(limit);
-    }
-    return limits;
+    if (!this.#support(provider)) return [];
+    const readings = yield* Effect.forEach(
+      this.#store.list(provider).filter((account) => !isKeyAccount(account)),
+      (account) => this.#accountUsage(account, model),
+      { concurrency: ACCOUNT_CLI_CONCURRENCY },
+    );
+    return readings.filter((limit): limit is AccountUsageLimit => limit !== null);
   }).bind(this);
+
+  #accountUsage(account: StoredProviderAccount, model: string | undefined): Effect.Effect<AccountUsageLimit | null> {
+    const kept = () => this.#usage.get(account.id)?.limit ?? null;
+    const state = this.#states.get(account.id)?.state;
+    if (state === "checking" || state === "error") {
+      const reading = kept();
+      return Effect.succeed(reading && !usageWindowResetSince(reading, 0) ? reading : null);
+    }
+    if (state !== "connected") return Effect.succeed(null);
+    return this.#usageGate(account.id)
+      .run({
+        read: this.#readUsage(account, model),
+        kept,
+        stale: (readAt) => {
+          const reading = kept();
+          return reading !== null && usageWindowResetSince(reading, readAt);
+        },
+      })
+      .pipe(
+        Effect.catch((error) =>
+          Effect.sync(() => {
+            logger.warn("Could not read provider account usage.", {
+              provider: account.provider,
+              message: this.#message(account.provider, error),
+            });
+            return kept();
+          }),
+        ),
+      );
+  }
 
   readonly usageFor = Effect.fn("ProviderAccounts.usageFor")(function* (
     this: ProviderAccounts,
@@ -956,9 +974,11 @@ export class ProviderAccounts {
     environment: Readonly<Record<string, string>>,
   ): Effect.Effect<void, ProviderProcessFailed | ProviderSignInError> {
     const privateTemp = this.#host.signInTemp(provider);
+    const variables = this.#host.signInVariables(provider);
+    const launchProcess = this.#host.launchProcess;
     return Effect.scoped(
       Effect.gen(function* () {
-        const env = { ...cliPathEnvironment(cli), ...command.env(cli), ...environment };
+        const env = { ...cliPathEnvironment(cli), ...command.env(cli), ...environment, ...variables };
         if (command.acpLogout) {
           const logout = yield* startAcpAuthentication({
             executable: cli.executable,
@@ -969,6 +989,7 @@ export class ProviderAccounts {
             logoutOnly: true,
             signOutMethod: command.acpLogout === true ? undefined : command.acpLogout,
             privateTemp,
+            launchProcess,
           });
           return yield* logout.done.pipe(
             Effect.mapError((error) => (error.cause instanceof ProviderSignInError ? error.cause : error)),

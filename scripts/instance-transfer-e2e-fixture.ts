@@ -30,6 +30,7 @@ export function emptyInstanceTransferService(
     };
   const agents: InstanceTransferOptions["agents"] = {
     listAgents: () => [...exported],
+    agentLimit: () => 100,
     listRoutines: forExported("listRoutines", []),
     listRoutineRuns: (_input) => [],
     importRoutineRuns: (_agentId, _routineId, _runs) => {
