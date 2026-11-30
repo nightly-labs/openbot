@@ -29,7 +29,7 @@ const insertDeploymentAsOldWorker = (database: DatabaseSync, id: string, siteId:
     .run(id, siteId, status, `key-${id}`);
 
 function seeded(): DatabaseSync {
-  const database = migratedDatabase("0078_credit_hold_failure_reason.sql");
+  const database = migratedDatabase("0087_ingress_signal_home.sql");
   databases.push(database);
   database.exec(`
     INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at)
@@ -59,7 +59,7 @@ describe("site upload claim lease migration", () => {
     const before = snapshot(database);
 
     database.exec("BEGIN");
-    database.exec(migration("0079_site_upload_claim_lease.sql"));
+    database.exec(migration("0088_site_upload_claim_lease.sql"));
     database.exec("COMMIT");
 
     expect(snapshot(database)).toEqual(before);
@@ -95,7 +95,7 @@ describe("site upload claim lease migration", () => {
     const database = seeded();
     database.exec("ALTER TABLE site_deployments ADD COLUMN last_upload_claim_at TEXT");
     database.exec("BEGIN");
-    expect(() => database.exec(migration("0079_site_upload_claim_lease.sql"))).toThrow();
+    expect(() => database.exec(migration("0088_site_upload_claim_lease.sql"))).toThrow();
     database.exec("ROLLBACK");
     expect(
       database
