@@ -102,7 +102,7 @@ export function webAnalyticsDefault(): boolean {
     const region = new Intl.Locale(navigator.language).region;
     return analyticsOnByDefault(region, Intl.DateTimeFormat().resolvedOptions().timeZone);
   } catch {
-    return false;
+    return true;
   }
 }
 

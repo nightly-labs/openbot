@@ -30,11 +30,13 @@ const CASES: readonly Case[] = [
   ["US", "Europe/Paris", false, "English (US) system language in France"],
   [undefined, "Europe/Dublin", false, "browser language with no region in Ireland"],
   ["DE", "America/New_York", false, "German region with a time zone outside Europe"],
-  ["US", undefined, false, "unknown time zone"],
-  ["US", "UTC", false, "time zone not tied to a place"],
-  ["US", "Etc/GMT+5", false, "Etc time zone"],
-  ["US", "Antarctica/Troll", false, "Antarctica"],
-  [undefined, undefined, false, "nothing known"],
+  ["US", undefined, true, "unknown time zone, region outside Europe"],
+  ["US", "UTC", true, "time zone not tied to a place"],
+  ["US", "Etc/GMT+5", true, "Etc time zone"],
+  ["PL", "UTC", false, "Polish region with a time zone not tied to a place"],
+  [undefined, "Poland", false, "legacy Polish time zone name"],
+  [undefined, undefined, true, "nothing known"],
+  ["", "", true, "empty region and time zone"],
 ];
 
 async function main() {

@@ -25,7 +25,7 @@ function regionDefault(): boolean {
       getCalendars()[0]?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
   } catch {
-    return false;
+    return true;
   }
 }
 

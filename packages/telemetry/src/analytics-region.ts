@@ -79,18 +79,30 @@ const EUROPEAN_TIME_ZONES = new Set([
   "Indian/Reunion",
 ]);
 
-const LOCATED_REGIONS = new Set(["Africa", "America", "Asia", "Atlantic", "Australia", "Indian", "Pacific"]);
+const EUROPEAN_LEGACY_TIME_ZONES = new Set([
+  "CET",
+  "EET",
+  "Eire",
+  "GB",
+  "GB-Eire",
+  "Iceland",
+  "MET",
+  "Poland",
+  "Portugal",
+  "WET",
+]);
 
 function isEuropeanCountry(countryCode: string | undefined): boolean {
   return countryCode !== undefined && EUROPEAN_COUNTRIES.has(countryCode.toUpperCase());
 }
 
-function isOutsideEuropeTimeZone(timeZone: string | undefined): boolean {
-  if (!timeZone || EUROPEAN_TIME_ZONES.has(timeZone)) return false;
-  const region = timeZone.split("/", 1)[0];
-  return region !== undefined && region !== timeZone && LOCATED_REGIONS.has(region);
+function isEuropeanTimeZone(timeZone: string | undefined): boolean {
+  if (!timeZone) return false;
+  return (
+    timeZone.startsWith("Europe/") || EUROPEAN_TIME_ZONES.has(timeZone) || EUROPEAN_LEGACY_TIME_ZONES.has(timeZone)
+  );
 }
 
 export function analyticsOnByDefault(countryCode: string | undefined, timeZone: string | undefined): boolean {
-  return !isEuropeanCountry(countryCode) && isOutsideEuropeTimeZone(timeZone);
+  return !isEuropeanCountry(countryCode) && !isEuropeanTimeZone(timeZone);
 }

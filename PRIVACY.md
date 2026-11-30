@@ -345,8 +345,8 @@ Kingdom, Switzerland, their territories and the European microstates, the **Help
 box shows and starts clear, and only the anonymous events that "Install ID" describes go until the user
 ticks it. A device is in that group when its region (of the system on desktop, of the browser language on
 web and in the extension, of the phone on mobile) is one of these countries, or its time zone is one of
-theirs. A device whose time zone is unknown or not tied to a place (such as `UTC`) is in that group too.
-Everywhere else, the box does not show at setup or at web sign-in, and linking analytics to the account is
+theirs. When the region and the time zone are both unknown or not tied to a place (such as `UTC`), the
+device is not in that group. Everywhere else, the box does not show at setup or at web sign-in, and linking analytics to the account is
 on by default. The check runs on the device and sends nothing. Desktop users can turn it off
 under **Settings → General → Permissions → Link analytics to my account**. The preference is stored
 locally and applies to UI analytics and to lifecycle analytics emitted by the local host: when it is

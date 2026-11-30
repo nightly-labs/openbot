@@ -6,6 +6,6 @@
   be on the new version.
 - Outside Europe, the setup screen and the web sign-in screen no longer show **Help make OpenBot
   better**. **Link analytics to my account** is on by default there, and you can turn it off in
-  Settings. In the European Economic Area, the United Kingdom and Switzerland, and when the region is
-  unknown, the box still shows and starts clear. Before, the box started ticked only in the United
+  Settings. In the European Economic Area, the United Kingdom and Switzerland, the box still shows and
+  starts clear. Before, the box started ticked only in the United
   States, Mexico, Australia, New Zealand and Japan.
