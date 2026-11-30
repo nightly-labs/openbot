@@ -98,7 +98,6 @@ interface TeamWebRtcClientTransportEvents {
   hostWaiting: [hostId: string];
   hostWaitFailed: [hostId: string];
   hostKeyRejected: [hostId: string];
-  signalReady: [hostId: string];
   desktopData: [hostId: string, data: string | ArrayBuffer];
 }
 
@@ -264,6 +263,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   #hostKeySync: Deferred.Deferred<void> | null = null;
   #signalUrl: string | null = null;
   readonly #waitForHost = new Set<string>();
+  readonly #linkChecks = new Set<string>();
 
   constructor(options: TeamWebRtcClientTransportOptions) {
     super();
@@ -501,17 +501,36 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       Effect.gen({ self: this }, function* () {
         const checked = this.#active.get(hostId);
         if (checked) this.#checkHostHomeOnRetry(hostId, checked);
-        if (checked?.connected) {
-          const answer = yield* this.requestResponse(hostId, "/v1/compatibility").pipe(Effect.result);
-          if (Result.isSuccess(answer)) return;
-          if (checked.connected && this.#active.get(hostId) === checked) {
-            this.#onDisconnected(hostId);
-            yield* TeamClientBridge.use((bridge) => bridge.disconnect(hostId)).pipe(Effect.ignore);
-          }
-        }
+        if (checked?.connected && (yield* this.#linkAnswers(hostId, checked))) return;
         yield* this.#ensureConnected(hostId, true);
       }),
     );
+  }
+
+  readonly #linkAnswers = Effect.fn("TeamWebRtcClient.linkAnswers")(function* (
+    this: TeamWebRtcClientTransport,
+    hostId: string,
+    checked: ActiveHost,
+  ): Effect.fn.Return<boolean, never, TeamClientBridge> {
+    const answer = yield* this.requestResponse(hostId, "/v1/compatibility").pipe(Effect.result);
+    if (Result.isSuccess(answer)) return true;
+    const timedOut =
+      answer.failure.cause instanceof TeamWebRtcRequestError && answer.failure.cause.code === "remote_timeout";
+    if (timedOut && checked.connected && this.#active.get(hostId) === checked) {
+      this.#onDisconnected(hostId);
+      yield* TeamClientBridge.use((bridge) => bridge.disconnect(hostId)).pipe(Effect.ignore);
+    }
+    return false;
+  });
+
+  #checkLinkAfterSignalHostAway(hostId: string, active: ActiveHost): void {
+    if (this.#linkChecks.has(hostId)) return;
+    this.#linkChecks.add(hostId);
+    void Effect.runPromise(
+      this.#owned(
+        this.#linkAnswers(hostId, active).pipe(Effect.ensuring(Effect.sync(() => this.#linkChecks.delete(hostId)))),
+      ),
+    ).catch(() => undefined);
   }
 
   isConnected(hostId: string): boolean {
@@ -1465,9 +1484,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   };
 
   readonly #onSignalReady = (hostId: string): void => {
-    if (!this.#active.has(hostId)) return;
-    this.#options.connectTrace?.mark(hostId, "signal");
-    this.emit("signalReady", hostId);
+    if (this.#active.has(hostId)) this.#options.connectTrace?.mark(hostId, "signal");
   };
 
   readonly #onConnected = (hostId: string, binding?: { localFingerprint: string; remoteFingerprint: string }): void => {
@@ -1799,6 +1816,10 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   readonly #onError = (hostId: string, code: string, message: string): void => {
     const active = this.#active.get(hostId);
     if (!active) return;
+    if (code === "host_unavailable" && active.connected) {
+      this.#checkLinkAfterSignalHostAway(hostId, active);
+      return;
+    }
     if (code === "data_channel_error" && !active.connected && active.authentication?.started)
       this.emit("error", hostId, "sign_in_closed", sourceText("error.remote.signInConnectionClosed"));
     else this.emit("error", hostId, code, message);

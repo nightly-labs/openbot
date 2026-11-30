@@ -116,7 +116,6 @@ export interface RemoteEventStreamOptions {
   onEventsOpen: (serverId: string) => void;
   onEventsClosed: (serverId: string) => void;
   onSync: (serverId: string, message: SyncServerMessage) => void;
-  onTransportReady?: (serverId: string) => void;
 }
 
 export class RemoteEventStream {
@@ -142,7 +141,6 @@ export class RemoteEventStream {
   readonly #onEventsOpen: RemoteEventStreamOptions["onEventsOpen"];
   readonly #onEventsClosed: RemoteEventStreamOptions["onEventsClosed"];
   readonly #onSync: RemoteEventStreamOptions["onSync"];
-  readonly #onTransportReady: RemoteEventStreamOptions["onTransportReady"];
   readonly #controllers = new Map<string, AbortController>();
   readonly #sockets = new Map<string, WebSocket>();
   readonly #reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -179,7 +177,6 @@ export class RemoteEventStream {
     this.#onEventsOpen = options.onEventsOpen;
     this.#onEventsClosed = options.onEventsClosed;
     this.#onSync = options.onSync;
-    this.#onTransportReady = options.onTransportReady;
   }
 
   get enabled(): boolean {
@@ -395,19 +392,15 @@ export class RemoteEventStream {
     }
   }).bind(this);
 
-  readonly retryNow = Effect.fn("RemoteEventStream.retryNow")(function* (
-    this: RemoteEventStream,
-    serverId: string,
-    force = false,
-  ) {
+  readonly retryNow = Effect.fn("RemoteEventStream.retryNow")(function* (this: RemoteEventStream, serverId: string) {
     const reconnectTimer = this.#reconnectTimers.get(serverId);
-    if ((!reconnectTimer && !force) || this.#authenticationPaused.has(serverId)) return;
-    if (reconnectTimer) clearTimeout(reconnectTimer);
+    if (!reconnectTimer || this.#authenticationPaused.has(serverId)) return;
+    clearTimeout(reconnectTimer);
     this.#reconnectTimers.delete(serverId);
     this.#offlineHosts.delete(serverId);
     this.#presenceOfflineHosts.delete(serverId);
     this.#reconnectAttempts.delete(serverId);
-    yield* this.ensure(serverId, force);
+    yield* this.ensure(serverId);
   }).bind(this);
 
   readonly retryOfflineHosts = Effect.fn("RemoteEventStream.retryOfflineHosts")(function* (this: RemoteEventStream) {
@@ -472,15 +465,9 @@ export class RemoteEventStream {
         return;
       this.#transportAttempts.add(serverId);
       const transport = this.#transport;
-      if (transport) {
-        const probeLive = checkLiveConnection || transport.isConnected(serverId);
+      if (transport)
         yield* Effect.forkIn(
-          (probeLive ? transport.retry(serverId) : transport.connect(serverId)).pipe(
-            Effect.tap(() =>
-              Effect.sync(() => {
-                if (transport.isConnected(serverId)) this.#onTransportReady?.(serverId);
-              }),
-            ),
+          (checkLiveConnection ? transport.retry(serverId) : transport.connect(serverId)).pipe(
             Effect.catch(() =>
               Effect.sync(() => {
                 if (!transport.isWaitingForHost(serverId)) this.scheduleReconnect(serverId);
@@ -495,7 +482,6 @@ export class RemoteEventStream {
           this.#scope,
           { startImmediately: true },
         );
-      }
       return;
     }
     if (
