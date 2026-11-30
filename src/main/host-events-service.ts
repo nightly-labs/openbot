@@ -25,7 +25,7 @@ import { STANDARD_WEBHOOKS_FORMAT, WEBHOOK_ROUTES_LIMIT } from "@openbot/contrac
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue } from "@openbot/logging";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
-import { Effect, Semaphore } from "effect";
+import { Effect, Exit, Semaphore } from "effect";
 import { RoutineOperationFailed } from "../backend/agent/routine-scheduler";
 import {
   removeWebhookSecretKey,
@@ -650,12 +650,17 @@ export class HostEventsService implements HostEventsApi {
     const receive = (input: ReceivedWebhookEvent) =>
       toHostEventsFailure(this.#options.routines.receiveWebhook(owner, routineId, input));
     const files = this.#options.eventFiles;
-    const data = JSON.stringify(event.data);
-    if (!files || data.length <= WEBHOOK_INLINE_DATA_CHARS) return yield* receive(event);
-    const dataFile = yield* files.save(data);
-    const received = yield* receive({ ...event, dataFile }).pipe(Effect.tapError(() => files.discard(dataFile.path)));
-    if (received.kind !== "started") yield* files.discard(dataFile.path);
-    return received;
+    if (!files) return yield* receive(event);
+    if (JSON.stringify(event.data).length <= WEBHOOK_INLINE_DATA_CHARS) {
+      const inline = yield* receive(event);
+      if (inline.kind !== "too-large") return inline;
+    }
+    const dataFile = yield* files.save(JSON.stringify(event.data, null, 2));
+    return yield* receive({ ...event, dataFile }).pipe(
+      Effect.onExit((exit) =>
+        Exit.isSuccess(exit) && exit.value.kind === "started" ? Effect.void : files.discard(dataFile.path),
+      ),
+    );
   });
 
   #receiveWorkflow(delivery: WorkflowWebhookDelivery): Effect.Effect<ReceivedDelivery, HostEventsFailure> {

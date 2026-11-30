@@ -2184,12 +2184,9 @@ export async function createApplicationServices({
     roots: {
       database: store.database.path,
       downloads: store.downloadsRoot,
-      caches: [
-        "remote-attachments",
-        "remote-shared-files",
-        "remote-workspace-files",
-        WEBHOOK_EVENT_FILES_DIRECTORY,
-      ].map((name) => join(userData, name)),
+      caches: ["remote-attachments", "remote-shared-files", "remote-workspace-files"].map((name) =>
+        join(userData, name),
+      ),
       logs: [
         join(userData, "logs", "remote"),
         join(userData, "logs", "update"),
@@ -2932,6 +2929,8 @@ export async function createApplicationServices({
     return state.status === "signed_in" ? state.user.id : null;
   };
   let reportWebhookDelivery: ((report: WebhookDeliveryReport) => void) | null = null;
+  const webhookFiles = webhookEventFiles(join(app.getPath("userData"), WEBHOOK_EVENT_FILES_DIRECTORY));
+  void Effect.runPromise(webhookFiles.sweep());
   const events = new HostEventsService({
     routines: service.routineRecords,
     agentKeys: hostAgentWebhookKeys(
@@ -2944,7 +2943,7 @@ export async function createApplicationServices({
     },
     cipher: secretCipher,
     relay: webhookRelay,
-    eventFiles: webhookEventFiles(join(app.getPath("userData"), WEBHOOK_EVENT_FILES_DIRECTORY)),
+    eventFiles: webhookFiles,
     accountPrincipal: webhookPrincipal,
     onDelivery: (report) => reportWebhookDelivery?.(report),
   });

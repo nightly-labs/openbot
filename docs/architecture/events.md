@@ -119,12 +119,15 @@ are also deduplicated. Receipts older than 7 days do not count as duplicates, an
 a new receipt is written. The
 event is kept only in the run instruction, between `--- external event input ---` markers, so a
 restart that resumes the run still has it. When the JSON of the event data is longer than
-`WEBHOOK_INLINE_DATA_CHARS` (60,000 characters), the host writes it to
+`WEBHOOK_INLINE_DATA_CHARS` (60,000 characters), or the run instruction with the data is longer than
+the message limit, the host writes the data as indented JSON to
 `<userData>/webhook-events/<uuid>.json` (folder mode 0700, file mode 0600). The run instruction then
-has the file path, the size in bytes and the first 4,000 characters of the data, and the agent reads
+has the file path, the size in bytes and the first 4,000 characters of the file, and the agent reads
 the file for the rest. Filters still read the full data. The host deletes the file when the event is
-ignored, a duplicate or fails, and deletes files older than 30 days when it writes a new one. The
-folder is in the cache list of storage settings. `bun run test:webhook-event-file` checks this. Runs use the existing agent and channel queues, provider
+not started (ignored, a duplicate, a failure or an interruption). It deletes files older than 30 days
+at startup, and in the background after it writes a new file, at most once each hour. The folder is
+not in the cache list of storage settings, because a queued run still needs its file.
+`bun run test:webhook-event-file` checks this. Runs use the existing agent and channel queues, provider
 limits, and approval controls. While a restart waits for idle agents (`holdRoutines`), the host
 answers 503 and writes no receipt, so the sender retries after the restart.
 

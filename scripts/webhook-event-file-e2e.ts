@@ -170,6 +170,8 @@ function eventTurns(): string[] {
 }
 
 const filesRoot = join(userData, WEBHOOK_EVENT_FILES_DIRECTORY);
+const SWEEP_WAIT_MS = 2 * 60 * 60 * 1000;
+let fileClock = Date.now();
 function eventFiles(): string[] {
   try {
     return readdirSync(filesRoot).filter((name) => name.endsWith(".json"));
@@ -206,7 +208,7 @@ const events = new HostEventsService({
     revokeRoute: () => Effect.void,
   },
   accountPrincipal: () => "account-1",
-  eventFiles: webhookEventFiles(filesRoot),
+  eventFiles: webhookEventFiles(filesRoot, () => fileClock),
 });
 
 try {
@@ -240,15 +242,16 @@ try {
   const route = agents.routineRecords.routes.list().find((item) => item.routineId === saved.routine.id);
   assert.ok(route, "The save made no route.");
 
-  const deliver = async (label: string, data: unknown, deliveryId: string = randomUUID()) => {
+  const target = { routeId: route.routeId, secret };
+  const deliver = async (label: string, data: unknown, deliveryId: string = randomUUID(), to = target) => {
     const body = new TextEncoder().encode(JSON.stringify({ type: "build.failed", data }));
     const timestamp = String(Math.floor(Date.now() / 1000));
-    const signature = `sha256=${createHmac("sha256", secret)
+    const signature = `sha256=${createHmac("sha256", to.secret)
       .update(`${timestamp}.${deliveryId}.`)
       .update(body)
       .digest("hex")}`;
     const { status } = await Effect.runPromise(
-      events.receive({ routeId: route.routeId, deliveryId, timestamp, signature, body }),
+      events.receive({ routeId: to.routeId, deliveryId, timestamp, signature, body }),
     );
     report.statuses[label] = status;
     report.files.push({ afterLabel: label, count: eventFiles().length });
@@ -282,6 +285,7 @@ try {
     large,
   );
   const largeTurn = await nextTurn("large", 2);
+  const largeFileText = JSON.stringify(largeData, null, 2);
   const files = eventFiles();
   pass("The large event made one file", files.length === 1, files);
   const filePath = join(filesRoot, files[0] ?? "");
@@ -294,17 +298,14 @@ try {
   pass(
     "The run text names the file and the size, and has the start of the data but not all of it",
     largeTurn.includes(filePath) &&
-      largeTurn.includes(`"dataBytes":${Buffer.byteLength(JSON.stringify(largeData))}`) &&
-      largeTurn.includes(JSON.stringify(largeData).slice(0, WEBHOOK_DATA_PREVIEW_CHARS)) &&
+      largeTurn.includes(`"dataBytes":${Buffer.byteLength(largeFileText)}`) &&
+      largeTurn.includes(largeFileText.slice(0, WEBHOOK_DATA_PREVIEW_CHARS)) &&
       !largeTurn.includes(TAIL_MARK) &&
       largeTurn.length < 20_000 &&
       largeTurn.length < INPUT_LIMITS.messageText,
     report.runTexts,
   );
-  pass(
-    "The file holds all of the data",
-    JSON.stringify(JSON.parse(readFileSync(filePath, "utf8"))) === JSON.stringify(largeData),
-  );
+  pass("The file holds all of the data as indented JSON", readFileSync(filePath, "utf8") === largeFileText);
   pass(
     "Only the user can read the file and its folder",
     (statSync(filePath).mode & 0o777) === 0o600 && (statSync(filesRoot).mode & 0o777) === 0o700,
@@ -326,13 +327,45 @@ try {
 
   const old = new Date(Date.now() - OLD_FILE_AGE_MS);
   await utimes(filePath, old, old);
+  fileClock += SWEEP_WAIT_MS;
   const second = await deliver("second-large", largeData);
   await nextTurn("second-large", 3);
+  await waitFor("the old event file to be removed", () => !eventFiles().includes(files[0] ?? ""));
   const afterSecond = eventFiles();
   pass(
-    "A new event file removes files older than 30 days",
-    second.status === 202 && afterSecond.length === 1 && !afterSecond.includes(files[0] ?? ""),
+    "A new event file removes files older than 30 days in the background",
+    second.status === 202 && afterSecond.length === 1,
     { second, files: afterSecond },
+  );
+
+  const longSaved = await Effect.runPromise(
+    events.saveRoutine({
+      owner: { kind: "agent", id: agent.id },
+      name: "Long builds",
+      instruction: `Read the build. ${"Check each step. ".repeat(3_000)}`,
+      active: true,
+      timezone: "UTC",
+      trigger: { kind: "webhook", eventType: "build.failed", filters: [] },
+    }),
+  );
+  const longRoute = agents.routineRecords.routes.list().find((item) => item.routineId === longSaved.routine.id);
+  assert.ok(longSaved.secret && longRoute, "The long routine has no route.");
+  const mediumData = { build: { status: "failed", log: `${"m".repeat(50_000)}${TAIL_MARK}` } };
+  const medium = await deliver("long-instruction", mediumData, randomUUID(), {
+    routeId: longRoute.routeId,
+    secret: longSaved.secret,
+  });
+  const mediumTurn = await nextTurn("long-instruction", 4);
+  const afterMedium = eventFiles();
+  pass(
+    "Data under the inline limit goes to a file when the routine instruction is long",
+    medium.status === 202 &&
+      JSON.stringify(mediumData).length <= WEBHOOK_INLINE_DATA_CHARS &&
+      afterMedium.length === 2 &&
+      afterMedium.some((name) => mediumTurn.includes(join(filesRoot, name))) &&
+      !mediumTurn.includes(TAIL_MARK) &&
+      mediumTurn.length <= INPUT_LIMITS.messageText,
+    { medium, files: afterMedium, chars: mediumTurn.length },
   );
   report.passed = true;
 } catch (error) {
