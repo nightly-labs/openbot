@@ -340,6 +340,7 @@ export class StripeClient {
     cancelAtPeriodEnd: boolean,
   ): Effect.fn.Return<StripeSubscription, StripeRequestError | StripeTransportError> {
     const body = new URLSearchParams(cancelAtPeriodEnd ? { cancel_at_period_end: "true" } : { cancel_at: "" });
+    body.set("expand[]", "latest_invoice");
     return yield* this.#requestEffect(
       "POST",
       `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`,
@@ -363,6 +364,7 @@ export class StripeClient {
       "items[0][id]": input.itemId,
       "items[0][quantity]": String(input.quantity),
       proration_behavior: input.proration,
+      "expand[]": "latest_invoice",
     });
     if (input.priceId) body.set("items[0][price]", input.priceId);
     for (const [key, value] of Object.entries(input.metadata ?? {})) body.set(`metadata[${key}]`, value);
@@ -677,7 +679,12 @@ export class StripeClient {
     this: StripeClient,
     customerId: string,
   ): Effect.fn.Return<StripeSubscription[], StripeRequestError | StripeTransportError> {
-    const query = new URLSearchParams({ customer: customerId, status: "all", limit: "100" });
+    const query = new URLSearchParams({
+      customer: customerId,
+      status: "all",
+      limit: "100",
+      "expand[]": "data.latest_invoice",
+    });
     return [...(yield* this.#requestEffect("GET", `/v1/subscriptions?${query}`, null, subscriptionListSchema)).data];
   }).bind(this);
 
