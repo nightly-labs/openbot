@@ -20,7 +20,7 @@ export interface MainStallStackThresholds {
   maxBytes: number;
 }
 
-export const MAIN_STALL_STACK_DEFAULTS: MainStallStackThresholds = {
+const MAIN_STALL_STACK_DEFAULTS: MainStallStackThresholds = {
   stallMs: 3_000,
   stalledRssBytes: 1.5 * GIB,
   runawayRssBytes: 3 * GIB,
