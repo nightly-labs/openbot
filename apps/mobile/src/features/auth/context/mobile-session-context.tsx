@@ -1,3 +1,4 @@
+import type { AccountLivePresence } from "@openbot/contracts/account-live";
 import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { createRemoteAccountRefresh, runTeamEffect } from "@openbot/team-client";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS, type AccountLiveClient } from "@openbot/team-client/account-live";
@@ -47,6 +48,11 @@ import { resolveSessionValidation } from "./session-validation";
 
 export type MobileAccountLiveEvent = "servers" | "live";
 
+interface HostPresenceListener {
+  accept(presence: AccountLivePresence): void;
+  lost(): void;
+}
+
 interface MobileSessionContextValue {
   loading: boolean;
   session: MobileSession | null;
@@ -59,6 +65,7 @@ interface MobileSessionContextValue {
   sendAnalyticsChoice: () => Promise<void>;
   accountCheckIntervalMs: () => number;
   subscribeAccountLive: (listener: (event: MobileAccountLiveEvent) => void) => () => void;
+  subscribeHostPresence: (listener: HostPresenceListener) => () => void;
   requestLiveTicket: (sessionId: string, clientPublicKey: string) => Promise<RemoteSessionTicket | null>;
 }
 
@@ -90,6 +97,14 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
   );
   const subscribeAccountLive = useCallback((listener: (event: MobileAccountLiveEvent) => void) => {
     const listeners = accountLiveListeners.current;
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, []);
+  const hostPresenceListeners = useRef(new Set<HostPresenceListener>());
+  const subscribeHostPresence = useCallback((listener: HostPresenceListener) => {
+    const listeners = hostPresenceListeners.current;
     listeners.add(listener);
     return () => {
       listeners.delete(listener);
@@ -196,6 +211,11 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
           accountLiveActive.current = next;
           controller.intervalChanged();
           notifyAccountLive("live");
+          if (!next) for (const listener of hostPresenceListeners.current) listener.lost();
+        },
+        presence: (presence) => {
+          if (!active) return;
+          for (const listener of hostPresenceListeners.current) listener.accept(presence);
         },
       },
     );
@@ -271,6 +291,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       sendAnalyticsChoice: sendUnsentAnalytics,
       accountCheckIntervalMs,
       subscribeAccountLive,
+      subscribeHostPresence,
       requestLiveTicket,
     }),
     [
@@ -283,6 +304,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       refreshProfile,
       accountCheckIntervalMs,
       subscribeAccountLive,
+      subscribeHostPresence,
       requestLiveTicket,
     ],
   );
