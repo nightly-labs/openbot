@@ -8,5 +8,5 @@
   Dynamic Island and the Lock Screen show the agent's avatar, the time, and mute and end buttons.
   This works with GPT live voice and with your chosen speech recognition and reply voice. This needs
   the new app version from the App Store.
-- During a voice conversation, the agent you talk with sends no notifications to your phone. The
-  server must also be on the new version.
+- During a voice conversation, the agent you talk with sends no reply notifications to your phone.
+  Its questions and approvals still come. The server must also be on the new version.

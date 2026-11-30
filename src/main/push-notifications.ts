@@ -492,7 +492,7 @@ export class PushNotificationService {
   ): boolean {
     const { value, memberId, protocol, sessionId } = registration.stored;
     const { now } = delivery;
-    if (agentId !== null && this.#inVoiceCall(sessionId, agentId, now)) return false;
+    if (agentId !== null && answersVoiceCall(received) && this.#inVoiceCall(sessionId, agentId, now)) return false;
     if (!value.away && registration.connected && !delivery.sendWhileOpen) {
       if (!delivery.only) this.#hold(registration, received, now);
       return false;
@@ -659,6 +659,10 @@ export class PushNotificationService {
     this.#options.workflowNotices?.on("notice", this.#workflowListener);
     this.#listening = true;
   }
+}
+
+function answersVoiceCall(received: PushNotice): boolean {
+  return received.type === "turn-completed" || received.type === "thread-turn-completed";
 }
 
 function soundOf(value: StoredPushRegistration["value"]): NotificationSound | null {

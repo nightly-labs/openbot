@@ -520,6 +520,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   const voiceCallServerId = useVoiceCall((state) =>
     voiceCallRunsInBackground && state.live?.open ? (state.request?.target.serverId ?? null) : null,
   );
+  const voiceCallHandoverServerId = useVoiceCall((state) =>
+    voiceCallRunsInBackground && state.live?.open && state.request?.mode === "phone"
+      ? state.request.target.serverId
+      : null,
+  );
   const [servers, setServers] = useState<MobileServer[]>([]);
   const [serverDirectoryState, setServerDirectoryState] = useState<MobileServerDirectoryState>("loading");
   const [serverDirectoryError, setServerDirectoryError] = useState<string | null>(null);
@@ -3330,7 +3335,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
                 watchAwake ||
                 server.id === voiceCallServerId
               }
-              handover={!foreground && nativeTeamTransportAvailable && server.id === voiceCallServerId}
+              handover={!foreground && nativeTeamTransportAvailable && server.id === voiceCallHandoverServerId}
               background={!foreground}
               directory={directory}
               sync={serverSync}

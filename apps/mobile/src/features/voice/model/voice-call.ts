@@ -53,6 +53,8 @@ export function voiceCallKey(target: VoiceCallTarget): string {
 }
 
 export function beginVoiceCall(target: VoiceCallTarget, mode: VoiceCallMode): void {
+  const running = useVoiceCall.getState().live;
+  if (running?.open && !running.exit) running.end();
   sequence += 1;
   const startedAt = Date.now();
   useVoiceCall.setState({
@@ -149,7 +151,7 @@ function sameLive(previous: LiveConversation, next: LiveConversation): boolean {
 
 export function useVoiceCallQuietAgents(): string | null {
   return useVoiceCall((state) =>
-    state.request && state.live?.open && state.display?.agentIds.length
+    state.request && state.live?.open && !state.live.exit && state.display?.agentIds.length
       ? [state.request.target.serverId, ...state.display.agentIds].join("\n")
       : null,
   );

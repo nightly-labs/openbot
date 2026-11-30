@@ -445,7 +445,7 @@ try {
     },
   );
 
-  await step("a voice call keeps the pushes of its agents quiet until it ends or stops renewing", async () => {
+  await step("a voice call keeps the replies of its agents quiet until it ends or stops renewing", async () => {
     const codec = optionalRouteCodec(PUSH_NOTIFICATION_VOICE_CALL_ROUTES.set);
     assert.ok(codec, "The route has no codec.");
     assert.deepEqual(codec.request({ agentIds: [AGENT_A] }), { agentIds: [AGENT_A] });
@@ -459,9 +459,10 @@ try {
     const from = sent.length;
     phones.setVoiceCall(ANDROID, [AGENT_A]);
     events.emit("event", reply(AGENT_A, "turn-call-1"));
+    events.emit("event", prompt(21));
     events.emit("event", reply(AGENT_B, "turn-call-2"));
     const during = await sendsUntil(ANDROID, from, `reply ${AGENT_B}`);
-    assert.deepEqual(during, [`reply ${AGENT_B}`]);
+    assert.deepEqual(during, [`input ${AGENT_A}`, `reply ${AGENT_B}`]);
     const ended = sent.length;
     phones.setVoiceCall(ANDROID, []);
     events.emit("event", reply(AGENT_A, "turn-call-3"));

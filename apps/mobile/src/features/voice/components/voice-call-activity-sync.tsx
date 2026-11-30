@@ -157,8 +157,9 @@ export function VoiceCallActivitySync() {
       const current = activity.current;
       activity.current = null;
       if (current) void current.instance.end().catch(() => undefined);
+      native?.removeAvatars(null);
     },
-    [],
+    [native],
   );
 
   return null;

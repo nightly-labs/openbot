@@ -875,7 +875,6 @@ public class SpeechModule: Module {
     }
 
     /// Closes the microphone, sends the text of the speech that is left, then `onCaptureEnd`.
-
     Function("finishCapture") {
       let capture = self.capture
       capture.queue.async { capture.finish() }

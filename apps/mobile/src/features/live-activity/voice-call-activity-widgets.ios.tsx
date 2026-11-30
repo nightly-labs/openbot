@@ -194,10 +194,10 @@ export const voiceCallActivity: VoiceCallActivityLoader = () => {
     },
     async saveAvatar({ key, seed, hue, color, photo }) {
       if (!widgetsDirectory) return null;
-      const base = `${AVATAR_PREFIX}${key.replace(/[^A-Za-z0-9._-]/gu, "_")}.`;
       const match = photo ? DATA_URL.exec(photo) : null;
       const photoExtension = match?.[1] ? AVATAR_EXTENSIONS[match[1]] : undefined;
       const usesPhoto = Boolean(match?.[2] && photoExtension);
+      const base = `${AVATAR_PREFIX}${key.replace(/[^A-Za-z0-9._-]/gu, "_")}-${usesPhoto ? "photo" : "plush"}.`;
       const saved = new Directory(widgetsDirectory)
         .list()
         .find((entry) => entry instanceof File && entry.name.startsWith(base));
