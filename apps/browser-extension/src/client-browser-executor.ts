@@ -92,6 +92,7 @@ export function installExecutor(): void {
     if (method !== "Target.attachedToTarget" || !isDynamicRecord(params.targetInfo)) return;
     if (params.targetInfo.type !== "iframe") return;
     sessions.add(params.sessionId);
+    if (attached.get(tabId)?.takesInput) emulateFocus(tabId, params.sessionId);
     void chrome.debugger
       .sendCommand({ tabId, sessionId: params.sessionId }, "Target.setAutoAttach", FRAME_ATTACH)
       .catch(() => undefined);
@@ -116,6 +117,19 @@ type ProtocolParams = chrome.debugger.Params;
 
 class TabNotAnswering extends BrowserCommandError {}
 
+const waitFor = (session: string | undefined) => (session ? FRAME_WAIT_MS : SEND_WAIT_MS);
+
+function quiet(error: unknown): null {
+  if (error instanceof TabNotAnswering) throw error;
+  return null;
+}
+
+function emulateFocus(tabId: number, sessionId: string): void {
+  void chrome.debugger
+    .sendCommand({ tabId, sessionId }, "Emulation.setFocusEmulationEnabled", { enabled: true })
+    .catch(() => undefined);
+}
+
 async function letGo(tabId: number): Promise<void> {
   forget(tabId);
   await chrome.debugger.detach({ tabId }).catch(() => undefined);
@@ -139,7 +153,8 @@ async function send(
   } catch (error) {
     if (!(error instanceof TabNotAnswering))
       throw new BrowserCommandError("failed", `${method} failed: ${errorText(error)}`);
-    if (!sessionId) await letGo(tabId);
+    if (sessionId) throw new BrowserCommandError("failed", `${method} failed: the frame did not answer.`);
+    await letGo(tabId);
     throw error;
   } finally {
     clearTimeout(timer);
@@ -174,6 +189,7 @@ async function attachForInput(tabId: number): Promise<void> {
   await send(tabId, "Emulation.setFocusEmulationEnabled", { enabled: true }).catch((error: unknown) => {
     if (error instanceof TabNotAnswering) throw error;
   });
+  for (const sessionId of frameSessions.get(tabId) ?? []) emulateFocus(tabId, sessionId);
 }
 
 type OverlayInput = Parameters<typeof pageOverlay>[0];
@@ -209,7 +225,7 @@ async function world(tabId: number, fresh: boolean, frame?: Frame): Promise<numb
     frameId = isDynamicRecord(root) && isString(root.id) ? root.id : undefined;
   }
   if (!frameId) throw new BrowserCommandError("failed", "The page has no frame yet.");
-  const waitMs = frame ? FRAME_WAIT_MS : SEND_WAIT_MS;
+  const waitMs = waitFor(frame?.session);
   const params = { frameId, worldName: "openbot" };
   const created = await send(tabId, "Page.createIsolatedWorld", params, waitMs, frame?.session);
   if (!isNumber(created.executionContextId))
@@ -229,7 +245,7 @@ async function inPage<I>(tabId: number, script: (input: I) => object, input: I, 
         returnByValue: true,
         awaitPromise: true,
       },
-      frame ? FRAME_WAIT_MS : SEND_WAIT_MS,
+      waitFor(frame?.session),
       frame?.session,
     );
   const answer = await evaluate(false).catch((error: unknown) => {
@@ -302,9 +318,10 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
         if (typesText(command.key)) {
           const { field, frame } = await focusedIn(id);
           await allowFrame(url, frame, command.key, context);
-          if (field.password === true) await context.allow("password", url, command.key);
+          const site = frame && isWebUrl(frame.url) ? frame.url : url;
+          if (field.password === true) await context.allow("password", site, command.key);
           else if (field.payment === true || (await focusInClosedShadow(id, frame)))
-            await context.allow("payment", url, command.key);
+            await context.allow("payment", site, command.key);
         }
         await pressKey(id, command.key);
         return result(`Pressed ${command.key}.`, await waitForLoad(id));
@@ -366,7 +383,7 @@ async function navigate(
 async function listFrames(tabId: number): Promise<Map<string, Frame>> {
   const frames = new Map<string, Frame>();
   for (const session of [undefined, ...(frameSessions.get(tabId) ?? [])]) {
-    const tree = await send(tabId, "Page.getFrameTree", undefined, FRAME_WAIT_MS, session).catch(() => null);
+    const tree = await send(tabId, "Page.getFrameTree", undefined, waitFor(session), session).catch(quiet);
     const pending: unknown[] = tree ? [tree.frameTree] : [];
     for (let node = pending.shift(); node !== undefined; node = pending.shift()) {
       if (!isDynamicRecord(node) || !isDynamicRecord(node.frame)) continue;
@@ -395,11 +412,17 @@ async function frameBox(tabId: number, frame: Frame, frames: Map<string, Frame>)
   for (let current = frame; current.parent !== undefined; ) {
     const parent = frames.get(current.parent);
     if (!parent) return null;
-    const call = (method: string, params: ProtocolParams) => send(tabId, method, params, FRAME_WAIT_MS, parent.session);
-    const owner = await call("DOM.getFrameOwner", { frameId: current.id });
-    if (!isNumber(owner.backendNodeId)) return null;
-    const contextId = await world(tabId, false, parent.parent === undefined ? undefined : parent);
-    const node = await call("DOM.resolveNode", { backendNodeId: owner.backendNodeId, executionContextId: contextId });
+    const call = (method: string, params: ProtocolParams) =>
+      send(tabId, method, params, waitFor(parent.session), parent.session);
+    const { backendNodeId } = await call("DOM.getFrameOwner", { frameId: current.id });
+    if (!isNumber(backendNodeId)) return null;
+    const parentWorld = parent.parent === undefined ? undefined : parent;
+    const resolveOwner = async (fresh: boolean) =>
+      call("DOM.resolveNode", { backendNodeId, executionContextId: await world(tabId, fresh, parentWorld) });
+    const node = await resolveOwner(false).catch((error: unknown) => {
+      if (error instanceof TabNotAnswering) throw error;
+      return resolveOwner(true);
+    });
     const objectId = isDynamicRecord(node.object) ? node.object.objectId : null;
     if (!isString(objectId)) return null;
     const placed = await call("Runtime.callFunctionOn", {
@@ -437,13 +460,20 @@ async function frameSections(id: number, budget: { start: number; elements: numb
   const children = [...frames.values()].filter(
     (frame) => frame.parent !== undefined && (frame.url.startsWith("about:") || isWebUrl(frame.url)),
   );
-  for (const frame of children.slice(0, MAX_FRAMES)) {
-    const box = await frameBox(id, frame, frames).catch(() => null);
+  let read = 0;
+  let left = 0;
+  for (const frame of children) {
+    const box = await frameBox(id, frame, frames).catch(quiet);
     if (box && (box.width < 1 || box.height < 1)) continue;
+    if (read === MAX_FRAMES) {
+      left += 1;
+      continue;
+    }
+    read += 1;
     const name = isWebUrl(frame.url) ? new URL(frame.url).origin : "an embedded document";
     const input = { ...budget, interactive: INTERACTIVE };
     const value =
-      budget.elements > 0 && budget.text > 0 ? await inPage(id, pageSnapshot, input, frame).catch(() => null) : null;
+      budget.elements > 0 && budget.text > 0 ? await inPage(id, pageSnapshot, input, frame).catch(quiet) : null;
     if (!value || !isString(value.elements) || !isString(value.text) || !isNumber(value.count)) {
       lines.push("", `Frame from ${name}: not read.`);
       continue;
@@ -458,7 +488,7 @@ async function frameSections(id: number, budget: { start: number; elements: numb
     lines.push("", `Frame from ${name}${place}:`, "Interactive elements:", value.elements || "(none)");
     lines.push("", "Page text:", value.text || "(none)");
   }
-  if (children.length > MAX_FRAMES) lines.push("", `${children.length - MAX_FRAMES} more frames were not read.`);
+  if (left > 0) lines.push("", `${left} more frames were not read.`);
   return lines;
 }
 
@@ -583,13 +613,9 @@ async function locate(id: number, target: ClientBrowserTarget, focus: boolean): 
       return { found: false, reason: gone };
     },
   );
-  const box = frame && value.found === true ? await frameBox(id, frame, await listFrames(id)).catch(() => null) : null;
+  if (value.found !== true) throw new BrowserCommandError("failed", isString(value.reason) ? value.reason : gone);
+  const box = frame ? await frameBox(id, frame, await listFrames(id)).catch(quiet) : null;
   if (frame && !box) throw new BrowserCommandError("failed", gone);
-  if (value.found !== true)
-    throw new BrowserCommandError(
-      "failed",
-      isString(value.reason) ? value.reason : `No element matches ${targetWords(target)}. Take a new snapshot.`,
-    );
   const { x, y, label, href, download, password, payment } = value;
   if (
     !isNumber(x) ||
@@ -643,12 +669,14 @@ async function typeText(
   command: Extract<ClientBrowserCommand, { kind: "type" }>,
   context: CommandContext,
 ): Promise<ClientBrowserResult> {
+  const frame = frameOf(id, command.target);
   await context.allow("site", url, targetWords(command.target));
-  await allowFrame(url, frameOf(id, command.target), targetWords(command.target), context);
+  await allowFrame(url, frame, targetWords(command.target), context);
   await attachForInput(id);
   const found = await locate(id, command.target, false);
-  if (found.password) await context.allow("password", url, found.label);
-  else if (found.payment) await context.allow("payment", url, found.label);
+  const site = frame && isWebUrl(frame.url) ? frame.url : url;
+  if (found.password) await context.allow("password", site, found.label);
+  else if (found.payment) await context.allow("payment", site, found.label);
   if (looksLikeGrant(url)) await context.allow("sign-in", url, found.label);
   await overlay(id, { step: "point", label: workingLabel, x: found.x, y: found.y });
   await locate(id, command.target, true);
@@ -717,18 +745,22 @@ function typesText(key: string): boolean {
 }
 
 async function focusedIn(id: number): Promise<{ field: DynamicRecord; frame: Frame | undefined }> {
-  const field = await inPage(id, focusedField, {});
-  if (field.frame !== true) return { field, frame: undefined };
-  for (const frame of (await listFrames(id)).values()) {
-    if (frame.parent === undefined) continue;
-    const inner = await inPage(id, focusedField, {}, frame).catch(() => null);
-    if (inner?.focused === true && inner.frame !== true) return { field: inner, frame };
+  let field = await inPage(id, focusedField, {});
+  let frame: Frame | undefined;
+  const frames = field.frame === true ? await listFrames(id) : new Map<string, Frame>();
+  for (let depth = 0; field.frame === true && depth < MAX_FRAMES; depth++) {
+    const owner = await focusedNode(id, frame).catch(quiet);
+    const inner = owner && isString(owner.frameId) ? frames.get(owner.frameId) : undefined;
+    const next = inner ? await inPage(id, focusedField, {}, inner).catch(quiet) : null;
+    if (!inner || !next) break;
+    field = next;
+    frame = inner;
   }
-  return { field, frame: undefined };
+  return { field, frame };
 }
 
-async function focusInClosedShadow(tabId: number, frame: Frame | undefined): Promise<boolean> {
-  const waitMs = frame ? FRAME_WAIT_MS : SEND_WAIT_MS;
+async function focusedNode(tabId: number, frame: Frame | undefined): Promise<DynamicRecord | null> {
+  const waitMs = waitFor(frame?.session);
   const focused = await send(
     tabId,
     "Runtime.evaluate",
@@ -741,13 +773,14 @@ async function focusInClosedShadow(tabId: number, frame: Frame | undefined): Pro
     frame?.session,
   );
   const objectId = isDynamicRecord(focused.result) ? focused.result.objectId : null;
-  if (!isString(objectId)) return false;
+  if (!isString(objectId)) return null;
   const params = { objectId, depth: 1, pierce: true };
-  const described = await send(tabId, "DOM.describeNode", params, waitMs, frame?.session).catch((error: unknown) => {
-    if (error instanceof TabNotAnswering) throw error;
-    return null;
-  });
-  const roots = described && isDynamicRecord(described.node) ? described.node.shadowRoots : null;
+  const described = await send(tabId, "DOM.describeNode", params, waitMs, frame?.session).catch(quiet);
+  return described && isDynamicRecord(described.node) ? described.node : null;
+}
+
+async function focusInClosedShadow(tabId: number, frame: Frame | undefined): Promise<boolean> {
+  const roots = (await focusedNode(tabId, frame))?.shadowRoots;
   return Array.isArray(roots) && roots.some((root) => isDynamicRecord(root) && root.shadowRootType === "closed");
 }
 
@@ -760,7 +793,6 @@ function focusedField() {
     password: field instanceof HTMLInputElement && field.type === "password",
     payment: frame || field instanceof HTMLObjectElement || tokens.some((token) => token.startsWith("cc-")),
     frame,
-    focused: document.hasFocus(),
   };
 }
 

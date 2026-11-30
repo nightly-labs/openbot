@@ -54,7 +54,8 @@ const framed = Bun.serve({
   fetch: () =>
     html(`<title>Report</title><table><tr><td>Quarterly report ${run}</td><td>42</td></tr></table>
 <button type="button" onclick="document.body.dataset.clicked='yes'">Export</button>
-<input aria-label="Card number" autocomplete="cc-number">`),
+<input aria-label="Card number" autocomplete="cc-number">
+<div contenteditable="true" aria-label="Comment" style="min-height:30px;border:1px solid #999"></div>`),
 });
 const framedOrigin = `http://localhost:${framed.port}`;
 const editor = "<body contenteditable=true style=min-height:80px></body>";
@@ -88,6 +89,8 @@ interface Report {
   type?: string;
   press?: string;
   card?: string;
+  comment?: string;
+  commentPress?: string;
   asks?: Ask[];
   passed: boolean;
 }
@@ -147,6 +150,24 @@ try {
   );
 
   report.card = await command({ kind: "type", tabId, target: { ref: cardRef }, text: "4242", submit: false });
+  assert.equal(
+    await reportFrame.evaluate(() => document.querySelector("input")?.value),
+    "4242",
+    "Typing reached the card field in the cross-origin frame.",
+  );
+
+  const background = await context.newPage();
+  const commentRef = /\[(e\d+)\] div "Comment"/.exec(snapshot)?.[1];
+  assert.ok(commentRef, "The snapshot gives a ref for the editor in the cross-origin frame.");
+  const comment = `Comment ${run}`;
+  report.comment = await command({ kind: "type", tabId, target: { ref: commentRef }, text: comment, submit: false });
+  report.commentPress = await command({ kind: "press", tabId, key: "?" });
+  assert.equal(
+    await reportFrame.evaluate(() => document.querySelector("[contenteditable]")?.textContent?.trim()),
+    `${comment}?`,
+    "Typing and a key press reached the editor in the cross-origin frame of a background tab.",
+  );
+  await background.close();
   const asked = await asks();
   report.asks = asked;
   const payment = asked.filter((ask) => ask.kind === "payment");
