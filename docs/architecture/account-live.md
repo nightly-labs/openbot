@@ -170,7 +170,8 @@ That is a separate decision.
 ## Host presence
 
 A host can keep a socket open to its `HostState` object, so that members learn in less than 5 s
-that the host went offline. This part is on the server only; no released host or client uses it yet.
+that the host went offline. The host side is in `src/main/host-live-connection.ts` (see [Host client](#host-client)).
+No released client shows presence yet.
 
 Route and setting:
 
@@ -242,3 +243,40 @@ and the released decoder in the local Worker, and writes `.openbot-build/host-li
 It checks: mode off gives 404; no token, a bad token and a session token give 401; `offline` arrives
 in less than 5 s (about 3.0 s); a reconnect in less than 3 s sends nothing; the row counts above; a
 socket without the cap and a user who is not a member get nothing; the old client keeps its version.
+
+### Host client
+
+`HostLiveConnection` (`src/main/host-live-connection.ts`) is an Effect service with its own managed
+runtime. `application-services.ts` builds it after the host service, and the teardown step
+`hostLive` (89, before `host` at 90) disposes it. A desktop and a hosted server use the same code.
+It needs no window.
+
+- It holds one socket while the local host is `online` and the account has a machine credential for
+  the host ID (`hostSiteCredential`). A client that only joins servers has no `online` host, so it
+  opens no socket. The URL is `hostLivePath(hostId)` on the account API origin
+  (`resolveApiUrl("/")`), with `ws:` or `wss:`. The proxy comes from the Electron session, as for
+  the Signal ingress socket.
+- Each host status change and each account change reads the target again. A new host ID or a new
+  credential opens a new socket. A sign-in or sign-out change starts again, also after a refusal.
+- After a close of an open socket, it connects again after 0.5 s to 2.5 s. This must stay less than
+  the 3 s offline delay: a Worker deploy closes all sockets at the same time, and a slow reconnect
+  sends a false `offline` to each member. The jitter spreads the `assertHostCredential` reads.
+- A socket that closes in less than 30 s after it opened counts as a failure for the next close.
+  A failed open (no `open` event) also counts. Each failure doubles the delay, from 1 s to 2 s at
+  the first failure up to 2.5 min to 5 min.
+- It sends `ping` each 30 s. With no `pong` in 10 s, it terminates the socket and connects again.
+- 404 (mode off): it tries again after 22.5 min to 37.5 min, or at the next sign-in change or app
+  start. 401 or 403: it stops until the credential, the host ID or the sign-in state changes.
+- Sign-out, a removed host (no `online` status or no credential) and app shutdown close the socket
+  with code 1000. The object then sends `offline` after 3 s.
+- The logs contain no credential, no URL and no header.
+
+Known gaps: a silent network loss on the host is found only by the missing `pong`, after 30 s to
+40 s. The server side has the gap in [Host presence](#host-presence). Three closes in sequence, each
+less than 30 s after its open, can wait more than 3 s and send a false `offline`.
+
+`bun run test:host-live-client` (`scripts/host-live-client-e2e.ts`) drives the real service against
+a local Bun WebSocket server and writes `.openbot-build/host-live-client/report.json`. It checks the
+path and the bearer, the reconnect delay after a server close, ping and pong, the backoff after
+failed opens, 404, 401, 403, a new credential, sign-out and shutdown. CI runs it in the Signal E2E
+job.
