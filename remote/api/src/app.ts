@@ -272,11 +272,7 @@ export function createRemoteApiApp(
       signal: request.signal,
     });
   };
-  const releaseSlackWorkspace = (
-    workspace: { appId: string; teamId: string },
-    removedAt: number,
-    abort: AbortSignal,
-  ): Promise<boolean> => {
+  const releaseSlackWorkspace = (workspace: { appId: string; teamId: string }, removedAt: number): Promise<boolean> => {
     const removed = options.slackWorkspaceRemoved;
     if (!removed) return Promise.resolve(true);
     return runtime.runPromise(
@@ -284,7 +280,6 @@ export function createRemoteApiApp(
         Effect.as(true),
         Effect.catch(() => Effect.succeed(false)),
       ),
-      { signal: abort },
     );
   };
   const keepLocally = (forward: ForwardCheck): "keep" | "refuse" | "unavailable" => {
@@ -388,9 +383,7 @@ export function createRemoteApiApp(
         };
         const delivered = await deliver();
         if (slack.removedAt === null) return delivered;
-        return (await releaseSlackWorkspace(slack, slack.removedAt, request.signal))
-          ? delivered
-          : slackResponse({ status: 503 });
+        return (await releaseSlackWorkspace(slack, slack.removedAt)) ? delivered : slackResponse({ status: 503 });
       },
       { parse: "none" },
     )

@@ -713,7 +713,9 @@ the answer. Every answer comes from OpenBot.
   workspace (`/v2/remote/slack-route/removed`, signed), also when no host took the event. The
   account service deletes only a link older than the event time, so a late or repeated event does
   not remove a new install, and it sends `slack-route-revoked`. When the account service does not
-  confirm, Signal answers 503 and Slack sends the event again. An account service without the route
+  confirm, Signal answers 503 and Slack sends the event again. When no host took the event, the
+  answer stays 503 after the release, and the release of a repeated event changes nothing. A release
+  continues when Slack closes the request. An account service without the route
   answers 404, and Signal keeps the old behavior. So a host that is offline when the app is removed
   does not keep the workspace, and another account can connect it.
 - **Not linked.** The account service names the workspace IDs beside the ticket, and the host keeps
