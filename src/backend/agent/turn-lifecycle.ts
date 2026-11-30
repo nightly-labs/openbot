@@ -1033,7 +1033,7 @@ export class TurnLifecycle {
       logger.info("A turn's last narration became its answer.", { agentId, turnId, provider: source.provider });
       return false;
     }
-    if (this.#resultsAfterAnswer(snapshot, turnId, deliveries)) {
+    if (this.#noUpdateTurns.has(turnId) && this.#resultsAfterAnswer(snapshot, turnId, deliveries)) {
       logger.info("A turn for a teammate result that came after the answer ended quietly.", {
         agentId,
         turnId,
@@ -2659,7 +2659,10 @@ export class TurnLifecycle {
         this.#sendsResult(agentId, turnId, delivery, deliveries, answerText);
       const settles = outcome === "completed" && reportedFailure === undefined;
       const lateResult =
-        settles && writesNoAnswer(snapshot, turnId) && this.#resultsAfterAnswer(snapshot, turnId, deliveries);
+        settles &&
+        noUpdateCalled &&
+        writesNoAnswer(snapshot, turnId) &&
+        this.#resultsAfterAnswer(snapshot, turnId, deliveries);
       const quietTurn =
         settles &&
         (this.#continuesQuietTurns(running?.continues, deliveries) ||
@@ -2671,7 +2674,7 @@ export class TurnLifecycle {
           ? settleQuietRoutineTurn(
               snapshot,
               turnId,
-              noUpdateCalled || answeredRequestTurn(deliveries, snapshot, turnId) || lateResult,
+              noUpdateCalled || answeredRequestTurn(deliveries, snapshot, turnId),
               running?.client.provider ?? this.#store.get(agentId)?.provider,
             )
           : quietChannelRun && settleQuietChannelTurn(snapshot, turnId));
