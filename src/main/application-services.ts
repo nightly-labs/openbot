@@ -56,7 +56,7 @@ import { ANALYTICS_GENERATIONS, openPanelTransport, ReportQueue } from "@openbot
 import { fileReportStorage } from "@openbot/telemetry/node";
 import { makeWASocket } from "@openbot/whatsapp/baileys";
 import { makeOpenBotSignalRepository } from "@openbot/whatsapp/signal-repository";
-import { Effect, Fiber, Schema } from "effect";
+import { Effect, Fiber, ManagedRuntime, Schema } from "effect";
 import {
   app,
   BrowserWindow,
@@ -279,6 +279,7 @@ import {
   hostAgentWebhookKeys,
   type WebhookDeliveryReport,
 } from "./host-events-service";
+import { HostLiveConnection } from "./host-live-connection";
 import { HostReleaseService, readInstallationMode } from "./host-release-service";
 import { HostService } from "./host-service";
 import { HostSignalHomeService, SIGNAL_HOME_PREFERENCE_FILE } from "./host-signal-home";
@@ -642,6 +643,7 @@ const TEARDOWN_ORDER = {
   watchWidgetPush: 85.7,
   watchRelay: 85.75,
   signalIngress: 86,
+  hostLive: 89,
   host: 90,
   clientBrowser: 98,
   browserEgress: 99,
@@ -3763,6 +3765,37 @@ export async function createApplicationServices({
       }),
   });
   teardown.push(TEARDOWN_ORDER.host, "the local host", () => runCauseEffect(host.shutdown()));
+  const hostLive = ManagedRuntime.make(
+    HostLiveConnection.layer({
+      apiUrl: () => centralAuth.resolveApiUrl("/"),
+      target: () => {
+        const status = host.getStatus();
+        if (status.phase !== "online" || !status.serverId) return null;
+        const credential = centralAuth.hostSiteCredential(status.serverId);
+        return credential ? { hostId: status.serverId, credential: credential.machineToken } : null;
+      },
+      resolveProxy: resolveSessionProxy,
+      warn: (message) => logger.warn(message),
+    }),
+  );
+  let hostLiveSignedIn = centralAuth.getState().status === "signed_in";
+  const refreshHostLive = (restart: boolean) =>
+    void hostLive.runPromise(HostLiveConnection.use((connection) => connection.refresh(restart)));
+  const hostLiveHostChanged = () => refreshHostLive(false);
+  const hostLiveAuthChanged = (state: CentralAuthState) => {
+    const signedIn = state.status === "signed_in";
+    const restart = signedIn !== hostLiveSignedIn;
+    hostLiveSignedIn = signedIn;
+    refreshHostLive(restart);
+  };
+  host.on("changed", hostLiveHostChanged);
+  centralAuth.on("changed", hostLiveAuthChanged);
+  refreshHostLive(false);
+  teardown.push(TEARDOWN_ORDER.hostLive, "the host live socket", () => {
+    host.off("changed", hostLiveHostChanged);
+    centralAuth.off("changed", hostLiveAuthChanged);
+    return hostLive.dispose();
+  });
   const watchTeamApi = host.watchTeamApi();
   const watchWidgetPush = new WatchWidgetPushService({
     agents: service,
