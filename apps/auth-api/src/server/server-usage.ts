@@ -10,11 +10,13 @@ import {
   type ServerUsageClients,
   type ServerUsageKind,
 } from "./account-analytics";
+import { sha256 } from "./crypto";
 
 const SERVER_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
 const DAY_MS = 24 * 60 * 60_000;
 export const MAX_SERVER_USAGE_AGE_DAYS = 15;
+const SERVER_USAGE_REPORT_ID_LENGTH = 16;
 
 class ServerUsageError extends Schema.TaggedError<ServerUsageError>()("ServerUsageError", {}) {}
 
@@ -63,6 +65,13 @@ export function readServerUsageReport(body: DynamicRecord, now: number): ServerU
   return { serverId, day, aiTasks, activeMembers, clients };
 }
 
+const serverUsageReportId = Effect.fn("ServerUsage.reportId")(function* (report: ServerUsageReport) {
+  const digest = yield* sha256(`server-usage:${report.serverId}:${report.day}`).pipe(
+    Effect.mapError(() => new ServerUsageError({})),
+  );
+  return digest.slice(0, SERVER_USAGE_REPORT_ID_LENGTH);
+});
+
 export const recordServerUsage = Effect.fn("ServerUsage.record")(function* (
   database: D1Database,
   analytics: AccountAnalytics,
@@ -84,8 +93,10 @@ export const recordServerUsage = Effect.fn("ServerUsage.record")(function* (
   });
   if (!server || server.analytics_enabled === 0) return { recorded: false };
   const kind: ServerUsageKind = server.hosted ? "hosted" : "self";
+  const reportId = yield* serverUsageReportId(report);
   analytics.track(ownerId, {
     name: "server_usage_day",
+    reportId,
     day: report.day,
     kind,
     aiTasks: report.aiTasks,

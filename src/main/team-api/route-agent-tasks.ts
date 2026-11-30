@@ -59,7 +59,7 @@ export async function routeAgentTasks(
     return json(
       200,
       agentTaskWire(
-        countSentMessage(context, await startTask(tasks, agentId, body, member, context.fromChrome)),
+        countSentMessage(context, body, await startTask(tasks, agentId, body, member, context.fromChrome)),
         capabilities,
       ),
     );
@@ -72,6 +72,7 @@ export async function routeAgentTasks(
         202,
         countSentMessage(
           context,
+          body,
           await runCauseEffect(
             tasks.sendMessage(
               {

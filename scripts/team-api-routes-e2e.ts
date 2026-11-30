@@ -17110,7 +17110,7 @@ try {
     const clientUse: string[] = [];
     reportMemberUse = (memberId, client) => clientUse.push(`use:${memberId === bobId ? "bob" : memberId}:${client}`);
     reportClientMessage = (client) => clientUse.push(`message:${client}`);
-    const replyFrom = (client: string | null) =>
+    const replyFrom = (client: string | null, clientMessageId = `client-kind-${client ?? "none"}`) =>
       call("POST", AGENT_THREAD_REPLIES_ROUTES.send, {
         token: bobToken,
         capabilities: [AGENT_HIDDEN_CAPABILITY, AGENT_THREAD_REPLIES_CAPABILITY],
@@ -17121,14 +17121,19 @@ try {
           text: "Which app?",
           attachmentDraftIds: [],
           replyToMessageId: "message-7",
-          clientMessageId: `client-kind-${client ?? "none"}`,
+          clientMessageId,
         },
       });
-    const clientReplies = [await replyFrom("phone"), await replyFrom(null), await replyFrom("tv")];
+    const clientReplies = [
+      await replyFrom("phone"),
+      await replyFrom(null),
+      await replyFrom("tv"),
+      await replyFrom("phone"),
+    ];
     reportMemberUse = () => undefined;
     reportClientMessage = () => undefined;
     check(
-      "a message counts for the app that sent it, and a message from an old or unknown app counts as other",
+      "a message counts once for the app that sent it, a resent message does not count again, and a message from an old or unknown app counts as other",
       clientReplies.every((reply) => reply.status === 202) &&
         isDeepStrictEqual(clientUse, [
           "use:bob:phone",
@@ -17137,6 +17142,7 @@ try {
           "message:other",
           "use:bob:other",
           "message:other",
+          "use:bob:phone",
         ]),
       [clientReplies.map(summary), clientUse],
     );

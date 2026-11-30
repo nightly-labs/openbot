@@ -107,6 +107,7 @@ export async function routeAgentConversation(
       202,
       countSentMessage(
         context,
+        body,
         await runCauseEffect(
           agents.sendMessage(
             {

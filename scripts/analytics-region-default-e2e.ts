@@ -23,6 +23,7 @@ const CASES: readonly Case[] = [
   ["CH", "Europe/Zurich", false, "Switzerland"],
   ["NO", "Europe/Oslo", false, "Norway (EEA)"],
   ["ES", "Atlantic/Canary", false, "Canary Islands"],
+  [undefined, "Africa/Ceuta", false, "Ceuta and Melilla (Spain)"],
   ["PT", "Atlantic/Madeira", false, "Madeira"],
   ["CY", "Asia/Nicosia", false, "Cyprus"],
   ["FR", "Indian/Reunion", false, "Reunion (France)"],

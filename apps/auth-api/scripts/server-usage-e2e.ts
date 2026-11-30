@@ -57,6 +57,7 @@ interface SentBody {
       active_members?: number;
       phone_members?: number;
       phone_messages?: number;
+      report_id?: string;
       web_members?: number;
       web_messages?: number;
       desktop_members?: number;
@@ -88,18 +89,19 @@ async function main() {
       return new Response("{}", { status: 200 });
     },
   });
-  const report = (serverId: string): ServerUsageReport => ({
+  const report = (serverId: string, day = "2026-11-24"): ServerUsageReport => ({
     serverId,
-    day: "2026-11-24",
+    day,
     aiTasks: 7,
     activeMembers: 2,
     clients: { phone: { activeMembers: 2, messages: 5 }, web: { activeMembers: 1, messages: 1 } },
   });
-  const record = async (caller: string, serverId: string) => {
-    const result = await Effect.runPromise(recordServerUsage(database, analytics, caller, report(serverId)));
+  const recordDay = async (caller: string, serverId: string, day: string) => {
+    const result = await Effect.runPromise(recordServerUsage(database, analytics, caller, report(serverId, day)));
     await Effect.runPromise(Effect.all(scheduled.splice(0), { discard: true }));
     return result;
   };
+  const record = (caller: string, serverId: string) => recordDay(caller, serverId, "2026-11-24");
 
   const self = await record("owner", "self-host");
   const hosted = await record("hosted-owner", "hosted-host");
@@ -130,6 +132,21 @@ async function main() {
       sent[1]?.payload.profileId === "hosted-owner",
     sent,
   );
+
+  const reportIds = sent.map((body) => body.payload.properties.report_id);
+  const again = await record("owner", "self-host");
+  const nextDay = await recordDay("owner", "self-host", "2026-11-23");
+  check(
+    "a report ID names one server and day: the same report gets the same ID, another server or day another ID",
+    again.recorded &&
+      nextDay.recorded &&
+      reportIds.every((id) => typeof id === "string" && /^[A-Za-z0-9_-]{16}$/u.test(id)) &&
+      reportIds[0] !== reportIds[1] &&
+      sent[2]?.payload.properties.report_id === reportIds[0] &&
+      sent[3]?.payload.properties.report_id !== reportIds[0],
+    { reportIds, again: sent[2]?.payload.properties.report_id, nextDay: sent[3]?.payload.properties.report_id },
+  );
+  sent.splice(2);
 
   const appCounts = sent.map((body) => {
     const properties = body.payload.properties;

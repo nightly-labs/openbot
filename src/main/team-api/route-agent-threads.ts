@@ -125,6 +125,7 @@ export async function routeAgentThreadFiles(
       agentTaskWire(
         countSentMessage(
           context,
+          body,
           await runCauseEffect(tasks.startTask(message, memberSender(member), undefined, context.fromChrome)),
         ),
         capabilities,
@@ -134,6 +135,7 @@ export async function routeAgentThreadFiles(
     202,
     countSentMessage(
       context,
+      body,
       await runCauseEffect(
         tasks.sendMessage(
           { ...message, taskId: stringField(body, "taskId") },
@@ -172,6 +174,7 @@ export async function routeAgentThreadReplies(
     202,
     countSentMessage(
       context,
+      body,
       await runCauseEffect(tasks.sendMessage(message, memberSender(member), undefined, context.fromChrome)),
     ),
   );

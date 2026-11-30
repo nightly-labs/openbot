@@ -18,15 +18,24 @@ export const useAnalyticsPreference = create<{ enabled: boolean; ready: boolean;
 }));
 let loading: Promise<void> | null = null;
 
-function regionDefault(): boolean {
+function deviceRegion(): string | undefined {
   try {
-    return analyticsOnByDefault(
-      getLocales()[0]?.regionCode ?? undefined,
-      getCalendars()[0]?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-    );
+    return getLocales()[0]?.regionCode ?? undefined;
   } catch {
-    return true;
+    return undefined;
   }
+}
+
+function deviceTimeZone(): string | undefined {
+  try {
+    return getCalendars()[0]?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  }
+}
+
+function regionDefault(): boolean {
+  return analyticsOnByDefault(deviceRegion(), deviceTimeZone());
 }
 
 async function readInstallId(): Promise<string | null> {

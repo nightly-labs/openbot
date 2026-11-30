@@ -136,7 +136,7 @@ export async function routeChannels(
       keepLongInstructions(keepHiddenMembers(queued, channels, hiddenAgentIds), channels),
     ),
   );
-  if (input.type === "send") context.sentMessage();
+  if (input.type === "send") context.sentMessage(input.operationId);
   return json(200, peerChannel(channel));
 }
 

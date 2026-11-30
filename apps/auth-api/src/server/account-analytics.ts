@@ -43,6 +43,7 @@ export const ACCOUNT_ANALYTICS_SCHEMA_VERSION = 26;
 const SEND_TIMEOUT_MS = 5_000;
 const ACCOUNT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
 const ACTIVITY_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
+const SERVER_USAGE_REPORT_ID_PATTERN = /^[A-Za-z0-9_-]{16}$/u;
 
 const BILLING_ACTIONS = [
   "checkout_started",
@@ -207,6 +208,7 @@ export type AccountAnalyticsEvent =
   | { name: "account_activity_snapshot"; day: string; activeAccounts: number }
   | {
       name: "server_usage_day";
+      reportId: string;
       day: string;
       kind: ServerUsageKind;
       aiTasks: number;
@@ -427,6 +429,7 @@ function serverUsageProperties(
   event: Extract<AccountAnalyticsEvent, { name: "server_usage_day" }>,
 ): AnalyticsProperties | null {
   if (
+    !SERVER_USAGE_REPORT_ID_PATTERN.test(event.reportId) ||
     !ACTIVITY_DAY_PATTERN.test(event.day) ||
     !isOneOf(SERVER_USAGE_KINDS, event.kind) ||
     !isCountUpTo(event.aiTasks, MAX_SERVER_USAGE_AI_TASKS) ||
@@ -441,6 +444,7 @@ function serverUsageProperties(
   }
   return {
     ...properties,
+    report_id: event.reportId,
     day: event.day,
     time_zone: ACCOUNT_ACTIVITY_TIME_ZONE,
     kind: event.kind,

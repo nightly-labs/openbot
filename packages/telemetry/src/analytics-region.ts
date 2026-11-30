@@ -54,6 +54,7 @@ const EUROPEAN_COUNTRIES = new Set([
 ]);
 
 const EUROPEAN_TIME_ZONES = new Set([
+  "Africa/Ceuta",
   "Arctic/Longyearbyen",
   "Atlantic/Azores",
   "Atlantic/Canary",
