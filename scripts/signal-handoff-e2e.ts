@@ -28,6 +28,7 @@ const WAIT_MS = 20_000;
 const DRAIN_SECONDS = 2;
 const SNAPSHOT_SECONDS = 1;
 const HANDOFF_CLOSE_CODE = 1012;
+const BUSY_PEER_PAUSE_MS = 15_000;
 const HANDOFF_TOKEN_HEADER = "OpenBot-Handoff-Token";
 const SIGNAL_ID = "a";
 const HOSTS = 3;
@@ -696,6 +697,23 @@ try {
     return `both listen on ${signalPort}; 40 new sockets: A ${spread.first}, B ${spread.second}${
       process.platform === "linux" ? "" : " (the spread is checked on Linux only)"
     }`;
+  });
+
+  await check("A new process that does not answer for 15 s stays linked to the old process", async () => {
+    const pid = second.child.pid;
+    if (pid === undefined) throw new Error("B has no process id.");
+    process.kill(pid, "SIGSTOP");
+    await new Promise((wake) => setTimeout(wake, BUSY_PEER_PAUSE_MS));
+    process.kill(pid, "SIGCONT");
+    const linked = async (port: number) => {
+      const response = await handoffRequest(port, "/handoff/status");
+      const status: { linked: boolean } = await response.json();
+      return status.linked;
+    };
+    const [statusA, statusB] = await Promise.all([linked(healthA), linked(healthB)]);
+    expect(statusA && statusB, `linked after the pause: A ${statusA}, B ${statusB}`);
+    expect(!said(first, "peer is gone") && !said(second, "peer is gone"), "A process unlinked during the pause.");
+    return `B stopped for ${BUSY_PEER_PAUSE_MS} ms; A and B stay linked and no process takes the Discord gateway`;
   });
 
   const checksBeforeProbes = resumeCheckCount();
