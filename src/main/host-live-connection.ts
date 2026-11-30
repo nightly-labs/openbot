@@ -156,7 +156,6 @@ export class HostLiveConnection extends Context.Service<
   HostLiveConnection,
   {
     refresh(restart: boolean): Effect.Effect<void>;
-    readonly stop: Effect.Effect<void>;
     readonly status: Effect.Effect<HostLiveStatus>;
   }
 >()("openbot/main/HostLiveConnection") {
@@ -230,7 +229,6 @@ export class HostLiveConnection extends Context.Service<
 
         return HostLiveConnection.of({
           refresh: (restart) => lock.withPermit(refresh(restart)),
-          stop: lock.withPermit(halt),
           status: Effect.sync(() => status),
         });
       }),
