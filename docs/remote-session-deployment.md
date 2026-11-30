@@ -376,6 +376,37 @@ To roll back one machine, remove it from `REMOTE_SIGNAL_HOMES`, `REMOTE_SIGNAL_H
 one list fails each ticket with `503 remote_not_configured`. Its hosts move at their next ticket, or
 after 20 seconds without Signal when the machine is stopped.
 
+## Hooks name
+
+`hooks.openbot.run` takes generic webhooks, Slack events and Telegram updates on every home. Each
+home sends a request to the home of the ingress socket
+([Ingress on any home](architecture/signal-restart.md#ingress-on-any-home)). `signal.openbot.run`
+keeps its one A record. Do these steps in this order, each with approval:
+
+1. Account service: deploy the Worker that answers `home` in `/v2/remote/route-wake`.
+2. Signal: stage the new commit and hand off one home at a time (`us`, `au`, `sg`, `b`), then the
+   entry `a` last. Check `/health/live` and the `openbot_remote_ingress_forwards_*` metrics on each.
+3. On each home, add `hooks.openbot.run` to `ACME_EXTRA_DOMAINS` (space-separated) in
+   `/opt/openbot/remote/.env.production` and recreate the `acme` container. Check that the
+   certificate names it:
+   `openssl x509 -noout -ext subjectAltName -in /var/lib/docker/volumes/openbot-remote_acme-data/_data/certificates/signal.openbot.run.crt`.
+   `remote/acme/renew.sh` runs `lego run` again each 12 h with `--renew-days 30`. Whether lego adds
+   a new name to a certificate that is not near its end at once is not confirmed. When the name is
+   missing, ask before you remove the certificate files to make lego issue them again.
+4. DNS only, TTL 300: one A record `hooks` for each home address (`a`, `b`, `us`, `au`, `sg`).
+5. Nginx on each home: install `remote/nginx/hooks.openbot.run.conf` next to the
+   `signal.openbot.run` vhost, run `nginx -t`, and reload. On `signal2`, change each `proxy_pass` to
+   `http://127.0.0.1:8091`, the Signal port of that machine.
+6. Check `curl -sS -o /dev/null -w '%{http_code}' -X POST https://hooks.openbot.run/v1/webhooks/x`
+   against each address (`--resolve hooks.openbot.run:443:<address>`). A route that is not linked
+   gives 503 on the entry and on the other homes.
+
+GitHub stays on `signal.openbot.run`, and `hooks.openbot.run` has no GitHub location. Telegram on
+`hooks.openbot.run` takes updates of at most 64 KiB.
+
+Rollback: remove the `hooks` records first, then the Nginx file. A Signal rollback needs no other
+change; an old Signal ignores `home`.
+
 ## Required device validation — pending
 
 Use a current desktop B as host, desktop A as a client, and a mobile client from a compatible source.

@@ -21,6 +21,13 @@ before it is queued, for at most 10 minutes. Never keep a body that is not
 sealed, and never write the queue to disk. Hosts
 trust a delivery because Signal checked the signature or the secret; never remove those checks.
 
+A home that does not hold the route sends a webhook, Slack event or Telegram update once to the home
+that the account service names (`src/ingress-forward.ts`). It sends the body unchanged and only the
+provider signature headers, signed with a key derived from `REMOTE_SESSION_SECRET`. The target checks
+the forward signature and the 60 s clock window before it reads the body as a forward, and never
+forwards it again. Keep the Slack signature and Telegram secret checks on the target: the forward
+signature does not replace them. Never forward to a URL that is not HTTPS, and never log a forwarded path, body or header.
+
 Signal holds the Telegram bot tokens: a host that had one could read and post in every chat. Never
 put a bot token in a frame, a log, an error message or a result. A host calls the Bot API only
 through `telegram-call`, and `src/protocol.ts` accepts only the methods and the parameters of
