@@ -886,11 +886,17 @@ The unit (`openbot.service`):
   starts it again 10 s later. A hosted server gets `systemd-oomd` and
   `/etc/systemd/oomd.conf.d/50-openbot.conf` (from `openbot-oomd.conf`: `SwapUsedLimit=50%`,
   `DefaultMemoryPressureDurationSec=30s`) from `install_memory_guard` in `openbot-hosted-update`.
-  `install_hosting` and each hourly `check` run it, so a server that an older release updated gets
-  it within one hour. It writes nothing on a self-hosted server: there, the lines act only when the
-  owner runs `systemd-oomd`. When it installs `systemd-oomd` or changes the file, it reloads D-Bus
-  and restarts `systemd-oomd`. Without the D-Bus reload, a `systemd-oomd` that is installed while
-  D-Bus runs has no bus name (`org.freedesktop.oom1`), and `oomctl` waits 25 s and fails.
+  `provision.sh` runs it, and each hourly `check` runs it at its end, after the start-loop recovery,
+  so a server that an older release updated gets it within one hour. It does not run in `apply`:
+  a package install there would keep OpenBot stopped longer. It writes nothing on a self-hosted
+  server: there, the lines act only when the owner runs `systemd-oomd`. When it installs
+  `systemd-oomd`, changes the file or finds the service stopped, it reloads D-Bus and restarts
+  `systemd-oomd`. Without the D-Bus reload, a `systemd-oomd` that is installed while D-Bus runs has
+  no bus name (`org.freedesktop.oom1`), and `oomctl` waits 25 s and fails. It does not restart
+  `systemd-oomd` in other cases: a restart clears the pressure history that the 30 s rule needs.
+  The Ubuntu package also sets `ManagedOOMSwap=auto` on `-.slice` (no action) and a 50% pressure
+  rule on `user@.service`; on a hosted server, the user managers hold only the `systemd` of SSH
+  logins.
 
   Why: `MemoryMax` does not count swap, and zram keeps its compressed pages in memory outside the
   unit. On 2026-11-30 a 24 GB server (12 GB zram) had main at 7.4 GB and one renderer at 4.6 GB.

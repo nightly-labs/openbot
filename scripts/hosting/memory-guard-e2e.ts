@@ -77,16 +77,51 @@ interface Options {
   fresh: boolean;
 }
 
+type Expect = (name: string, actual: string | undefined, expected: string) => void;
+
 async function main(): Promise<void> {
   const options = parseOptions(process.argv.slice(2));
   const checks: Check[] = [];
-  const expect = (name: string, actual: string | undefined, expected: string) => {
+  const expect: Expect = (name, actual, expected) => {
     checks.push({ name, expected, actual: actual ?? "", pass: actual === expected });
   };
   const guardConfig = await readFile(join(HOSTING, "openbot-oomd.conf"), "utf8");
   const serviceUnit = await readFile(join(HOSTING, "openbot.service"), "utf8");
   const guardedSettings = serviceUnit.split("\n").filter((line) => GUARDED_SETTINGS.test(line));
+  let leak: LeakResult | undefined;
+  let error: string | undefined;
+  try {
+    leak = await runSteps(options, expect, guardConfig, guardedSettings);
+  } catch (cause) {
+    error = cause instanceof Error ? cause.message : String(cause);
+    await ssh(options.host, `rm -rf ${REMOTE}`).catch(() => undefined);
+  }
+  const failed = checks.filter((check) => !check.pass);
+  await mkdir(REPORT_DIRECTORY, { recursive: true });
+  const reportPath = join(REPORT_DIRECTORY, "report.json");
+  const report = {
+    host: options.host,
+    fresh: options.fresh,
+    at: new Date().toISOString(),
+    guardedSettings,
+    leak,
+    error,
+    failed: failed.length,
+    checks,
+  };
+  await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+  for (const check of failed) logger.error("A check failed.", { ...check });
+  if (error) logger.error("The test stopped.", { error });
+  logger.info("Wrote the memory guard report.", { reportPath, checks: checks.length, failed: failed.length });
+  if (failed.length > 0 || error) process.exitCode = 1;
+}
 
+async function runSteps(
+  options: Options,
+  expect: Expect,
+  guardConfig: string,
+  guardedSettings: readonly string[],
+): Promise<LeakResult | undefined> {
   const installed = await ssh(options.host, "test -e /opt/OpenBot && echo yes || echo no");
   if (installed.stdout.trim() !== "no") {
     throw new Error("The host has OpenBot installed. Run this test only on a test machine.");
@@ -113,6 +148,10 @@ async function main(): Promise<void> {
   );
   expect("install: systemd-oomd is active", await active(options.host, "systemd-oomd.service"), "active");
   expect("install: systemd-oomd has its bus name", await busName(options.host), "acquired");
+  if (first.code !== 0) {
+    await ssh(options.host, `rm -rf ${REMOTE}`);
+    return undefined;
+  }
 
   const started = await oomdStart(options.host);
   const second = await installGuard(options.host);
@@ -125,23 +164,7 @@ async function main(): Promise<void> {
   expect("leak: the unit starts again", String(leak.restarts > 0), "true");
   expect("leak: the kernel OOM killer does not act", String(leak.kernelKills), "0");
   expect("leak: SSH stays responsive", String(leak.slowestSshMs < RESPONSIVE_MS), "true");
-
-  const failed = checks.filter((check) => !check.pass);
-  await mkdir(REPORT_DIRECTORY, { recursive: true });
-  const reportPath = join(REPORT_DIRECTORY, "report.json");
-  const report = {
-    host: options.host,
-    fresh: options.fresh,
-    at: new Date().toISOString(),
-    guardedSettings,
-    leak,
-    failed: failed.length,
-    checks,
-  };
-  await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
-  for (const check of failed) logger.error("A check failed.", { ...check });
-  logger.info("Wrote the memory guard report.", { reportPath, checks: checks.length, failed: failed.length });
-  if (failed.length > 0) process.exitCode = 1;
+  return leak;
 }
 
 async function installGuard(host: string): Promise<CommandResult> {

@@ -181,7 +181,6 @@ stage_due() {
 
 check() {
   local staged=0 stopped=0 safe_mode=0
-  install_memory_guard "$INSTALL/app/resources/hosting" || echo "The memory guard is not installed." >&2
   if [ -x "$INSTALL/hosted/openbot-hosted-keyring" ]; then
     "$INSTALL/hosted/openbot-hosted-keyring" backup || echo "The copy of the keyring is not refreshed." >&2
   fi
@@ -210,6 +209,7 @@ check() {
     fi
     systemctl start --no-block openbot.service
   fi
+  install_memory_guard "$INSTALL/app/resources/hosting" || echo "The memory guard is not installed." >&2
   return "$staged"
 }
 
@@ -294,7 +294,6 @@ install_hosting() {
   install_pre_stop "$source" || echo "The boat pre-stop hook is not installed." >&2
   install_boat_ignore || echo "The boat ignore file is not installed." >&2
   remove_lazy_harnesses || echo "The install-on-first-run agent commands of boat are not removed." >&2
-  install_memory_guard "$source" || echo "The memory guard is not installed." >&2
 }
 
 self_hosted() {
@@ -306,7 +305,7 @@ install_memory_guard() {
   if self_hosted || [ ! -f "$source" ]; then return 0; fi
   if ! installed_package systemd-oomd; then
     available_package systemd-oomd || return 0
-    apt_install systemd-oomd || return 1
+    apt_install systemd-oomd || { apt-get -o DPkg::Lock::Timeout=600 update && apt_install systemd-oomd; } || return 1
     restart=1
   fi
   if ! cmp -s "$source" "$MEMORY_GUARD_CONFIG"; then
@@ -314,7 +313,6 @@ install_memory_guard() {
     restart=1
   fi
   systemctl is-active --quiet systemd-oomd.service || restart=1
-  busctl --timeout=5 status org.freedesktop.oom1 >/dev/null 2>&1 || restart=1
   [ "$restart" -eq 1 ] || return 0
   systemctl reload dbus.service 2>/dev/null || true
   systemctl enable --quiet systemd-oomd.service
