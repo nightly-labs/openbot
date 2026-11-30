@@ -15367,6 +15367,38 @@ try {
         errorIs(applyClosed, 409, sourceText("error.import.exportClosed")),
       [summary(again), summary(discarded), summary(applyClosed)],
     );
+    const manyAgentsExport = zipSync({
+      "many/openbot-import.json": strToU8(
+        JSON.stringify({
+          format: "openbot-agent-import",
+          version: 1,
+          source: { app: "openbot", exportedAt: "2026-11-30T10:00:00Z" },
+          agents: Array.from({ length: 101 }, (_, index) => ({
+            key: `agent-${index}`,
+            name: `Agent ${index}`,
+            description: "One of many.",
+          })),
+        }),
+      ),
+    });
+    const olderMany = await call("POST", AGENT_IMPORT_ROUTES.stage, { ...asMember, bytes: manyAgentsExport });
+    const newerMany = await call("POST", AGENT_IMPORT_ROUTES.stage, {
+      ...asMember,
+      capabilities: [...importCapabilities, LARGE_AGENT_LISTS_CAPABILITY],
+      bytes: manyAgentsExport,
+    });
+    const newerManyDiscarded = await call("POST", AGENT_IMPORT_ROUTES.discard, {
+      ...asMember,
+      json: { token: field(newerMany.body, "token") },
+    });
+    check(
+      "an export of 101 agents: a client without large-agent-lists-v1 gets the old limit error, and a newer client gets the preview",
+      errorIs(olderMany, 400, sourceText("error.import.tooManyAgents", { limit: 100 })) &&
+        newerMany.status === 200 &&
+        list(field(newerMany.body, "agents")).length === 101 &&
+        newerManyDiscarded.status === 200,
+      [summary(olderMany), { status: newerMany.status, agents: list(field(newerMany.body, "agents")).length }],
+    );
   }
 
   {

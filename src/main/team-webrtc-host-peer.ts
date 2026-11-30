@@ -44,7 +44,10 @@ import {
   TEAM_VIDEO_GENERATION_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
 import { toWireAgentKeysObjectForPath } from "@openbot/contracts/team-protocol/current-agent-keys";
-import { LARGE_AGENT_LISTS_CLOSE_REASON } from "@openbot/contracts/team-protocol/large-agent-lists-v1";
+import {
+  LARGE_AGENT_LISTS_CAPABILITY,
+  LARGE_AGENT_LISTS_CLOSE_REASON,
+} from "@openbot/contracts/team-protocol/large-agent-lists-v1";
 import { MCP_MANY_SERVERS_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-many-servers-v1";
 import {
   addNearPayments,
@@ -740,7 +743,11 @@ export class TeamWebRtcHostPeer {
       peerCapabilities.size !== this.#peerCapabilities.size ||
       [...peerCapabilities].some((capability) => !this.#peerCapabilities.has(capability));
     this.#peerCapabilities = peerCapabilities;
-    if (capabilitiesChanged) this.#sendAgentEventScope();
+    if (capabilitiesChanged) {
+      if (!this.#eventsSocket && this.#localSessionToken && peerCapabilities.has(LARGE_AGENT_LISTS_CAPABILITY))
+        this.#connectLocalEvents(this.#localSessionToken);
+      else this.#sendAgentEventScope();
+    }
     const request = {
       url,
       peerId,
@@ -1023,12 +1030,16 @@ export class TeamWebRtcHostPeer {
       this.#eventsSocket = null;
       this.#pendingSyncControls = [];
       this.#eventResetPending = true;
-      if (reason.toString() !== LARGE_AGENT_LISTS_CLOSE_REASON) this.#scheduleLocalEventsReconnect();
+      if (
+        reason.toString() !== LARGE_AGENT_LISTS_CLOSE_REASON ||
+        this.#peerCapabilities.has(LARGE_AGENT_LISTS_CAPABILITY)
+      )
+        this.#scheduleLocalEventsReconnect();
     });
   }
 
   #sendAgentEventScope(): void {
-    if (this.#eventsSocket?.readyState !== webSockets.WebSocket.OPEN) return;
+    if (this.#eventsSocket?.readyState !== webSockets.WebSocket.OPEN || this.#peerCapabilities.size === 0) return;
     this.#eventsSocket.send(
       encodeTeamProtocolV1ClientEvent({
         type: "agent-event-scope",

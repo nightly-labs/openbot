@@ -353,7 +353,7 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
         ))) &&
     (value.planSteps === undefined ||
       (Array.isArray(value.planSteps) &&
-        value.planSteps.length <= INPUT_LIMITS.agents &&
+        value.planSteps.length <= INPUT_LIMITS.hostAgents &&
         value.planSteps.every(isAgentRuntimePlanStep)))
   );
 }

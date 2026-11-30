@@ -41,7 +41,6 @@ export class HostAgentLimitPreferenceStore {
 
 export interface HostAgentLimitSetting {
   get(): HostAgentLimit;
-  agentCount(): number;
   set(input: HostAgentLimitInput): Effect.Effect<HostAgentLimit, PreferenceFileFailure>;
 }
 
@@ -51,7 +50,6 @@ export function hostAgentLimitSetting(
 ): HostAgentLimitSetting {
   return {
     get: () => store.snapshot(agentCount()),
-    agentCount,
     set: (input) => store.set(input).pipe(Effect.map(() => store.snapshot(agentCount()))),
   };
 }
