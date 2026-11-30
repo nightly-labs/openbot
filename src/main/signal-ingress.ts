@@ -157,6 +157,7 @@ interface IngressOpening {
   placed: boolean;
   webhookMissing: boolean;
   githubMissing: boolean;
+  githubIncomplete: boolean;
   telegramMissing: boolean;
   telegramIssued: boolean;
   linkedRoutes: LinkedRouteIds;
@@ -197,6 +198,7 @@ function resumedOpening(grant: IngressResumeGrant): IngressOpening {
     placed: grant.placed,
     webhookMissing: false,
     githubMissing: false,
+    githubIncomplete: false,
     telegramMissing: false,
     telegramIssued: grant.kinds.has("telegram"),
     linkedRoutes: grant.linkedRoutes,
@@ -369,6 +371,7 @@ export class SignalIngress implements MessagingIngress {
   #githubHandler: GitHubIngressHandler | null = null;
   #githubReady = false;
   #githubMissing = false;
+  #githubIncomplete = false;
   #githubBackoffMs = BACKOFF_START_MS;
   #githubLostAt: number | null = null;
   #telegramMissing = false;
@@ -691,6 +694,7 @@ export class SignalIngress implements MessagingIngress {
     if (generation !== this.#generation || this.#unheld()) return;
     this.#webhookMissing = opening.webhookMissing;
     this.#githubMissing = opening.githubMissing || (opening.resumed && github && this.#githubMissing);
+    this.#githubIncomplete = opening.githubIncomplete || (opening.resumed && github && this.#githubIncomplete);
     this.#telegramMissing = opening.telegramMissing;
     if (telegram && opening.telegramIssued) this.#telegramBackoffMs = BACKOFF_START_MS;
     this.#routeRequest = null;
@@ -841,6 +845,7 @@ export class SignalIngress implements MessagingIngress {
       resumed: false,
       webhookMissing: webhooks && webhookRoute === null,
       githubMissing: github && githubRoute?.complete !== true,
+      githubIncomplete: githubRoute?.complete === false,
       telegramMissing: telegram && telegramRoute === null && telegramFailure?.error !== TELEGRAM_NOT_CONFIGURED,
       telegramIssued: telegramRoute !== null,
       linkedRoutes: { slack: linkedRouteIds(slackRoute), telegram: linkedRouteIds(telegramRoute) },
@@ -944,6 +949,7 @@ export class SignalIngress implements MessagingIngress {
       this.#setLinkedRoutes(this.#pendingLinkedRoutes);
       this.#setState("online");
       if (this.#telegramMissing && !this.#capabilities.has(TELEGRAM_CAPABILITY)) this.#telegramMissing = false;
+      if (this.#githubIncomplete && !this.#capabilities.has(INGRESS_ROUTES_CAPABILITY)) this.#githubMissing = false;
       if (this.#routesMissing()) this.#retryRoutes();
       return;
     }
@@ -1139,7 +1145,10 @@ export class SignalIngress implements MessagingIngress {
       this.#webhookBackoffMs = Math.min(this.#webhookBackoffMs * 2, BACKOFF_LIMIT_MS);
     } else if (this.#githubMissing) {
       delay = this.#githubBackoffMs * (0.5 + Math.random() / 2);
-      this.#githubBackoffMs = Math.min(this.#githubBackoffMs * 2, GITHUB_BACKOFF_LIMIT_MS);
+      this.#githubBackoffMs = Math.min(
+        this.#githubBackoffMs * 2,
+        this.#githubIncomplete ? GITHUB_BACKOFF_LIMIT_MS : BACKOFF_LIMIT_MS,
+      );
     } else {
       delay = this.#telegramBackoffMs * (0.5 + Math.random() / 2);
       this.#telegramBackoffMs = Math.min(this.#telegramBackoffMs * 2, BACKOFF_LIMIT_MS);
@@ -1276,6 +1285,7 @@ export class SignalIngress implements MessagingIngress {
     const webhookRoute = routeTicket(issuedRoutes.webhook);
     const telegramRoute = routeTicket(issuedRoutes.telegram);
     const githubRoute = githubIssue && "ticket" in githubIssue ? githubIssue : null;
+    if (github) this.#githubIncomplete = githubRoute?.complete === false;
     const telegramFailure = routeError(issuedRoutes.telegram);
     if (telegramFailure) {
       this.#logTelegramFailure(telegramFailure);
