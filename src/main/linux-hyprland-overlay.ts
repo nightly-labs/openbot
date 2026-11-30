@@ -9,6 +9,8 @@ const logger = createOpenBotLogger("linux-hyprland-overlay");
 const REQUEST_TIMEOUT = "2 seconds";
 const SIZE_TOLERANCE = 2;
 const OPEN_WINDOW_EVENT = "openwindow>>";
+const HYPRLAND_ADDRESS = /^0x[0-9a-f]+$/;
+const CLASSIC_CONFIG_ANSWER = "Invalid dispatcher";
 const oneAtATime = Semaphore.makeUnsafe(1);
 
 class HyprlandRequestFailure extends Schema.TaggedError<HyprlandRequestFailure>()("HyprlandRequestFailure", {
@@ -66,13 +68,20 @@ function sameSize(client: HyprlandClient, window: BrowserWindow): boolean {
   );
 }
 
-function overlayCommands(client: HyprlandClient): string[] {
-  const target = `address:${client.address}`;
+function luaPropCommand(target: string, prop: string): string {
+  return `dispatch hl.dsp.window.set_prop({ prop = "${prop}", value = "1", window = "${target}" })`;
+}
+
+function classicCommands(client: HyprlandClient, target: string): string[] {
   return [
     ...(client.pinned ? [] : [`dispatch pin ${target}`]),
     `dispatch setprop ${target} no_blur 1`,
     `dispatch setprop ${target} no_shadow 1`,
   ];
+}
+
+function accepted(answer: string): boolean {
+  return answer.startsWith("ok");
 }
 
 const keepOverlayClient = Effect.fn("keepOverlayClient")(function* (
@@ -89,10 +98,18 @@ const keepOverlayClient = Effect.fn("keepOverlayClient")(function* (
       candidate.xwayland &&
       sameSize(candidate, window),
   );
-  if (!client) return;
-  for (const command of overlayCommands(client)) {
+  if (!client || !HYPRLAND_ADDRESS.test(client.address)) return;
+  const target = `address:${client.address}`;
+  const luaPin = `dispatch hl.dsp.window.pin({ action = "on", window = "${target}" })`;
+  const luaPinAnswer = (yield* request(directory, luaPin)).trim();
+  const classicConfig = luaPinAnswer === CLASSIC_CONFIG_ANSWER;
+  if (!classicConfig && !accepted(luaPinAnswer)) logger.warn(`Hyprland refused "${luaPin}":`, luaPinAnswer);
+  const commands = classicConfig
+    ? classicCommands(client, target)
+    : [luaPropCommand(target, "no_blur"), luaPropCommand(target, "no_shadow")];
+  for (const command of commands) {
     const answer = (yield* request(directory, command)).trim();
-    if (answer !== "ok") logger.warn(`Hyprland refused "${command}":`, answer);
+    if (!accepted(answer)) logger.warn(`Hyprland refused "${command}":`, answer);
   }
 });
 

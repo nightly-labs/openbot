@@ -118,12 +118,39 @@ interface FakeHyprland {
   events: Socket[];
   clients: unknown[];
   refuse: Set<string>;
+  config: "lua" | "classic";
   close: () => Promise<void>;
+}
+
+function fakeAnswer(fake: FakeHyprland, text: string): string {
+  if (text === "j/clients") return JSON.stringify(fake.clients);
+  if (fake.refuse.has(text)) return "error: refused by the test";
+  const argument = text.slice("dispatch ".length);
+  const luaForm = argument.startsWith("hl.dsp.");
+  if (fake.config === "classic") return luaForm ? "Invalid dispatcher" : "ok";
+  if (luaForm) return "ok";
+  return `[string "return hl.dispatch(${argument})"]:1: ')' expected near 'address'\n\n → Note: dispatch in lua is a shorthand for hl.dispatch(...), your syntax might need to be updated.`;
+}
+
+function luaCommands(address: string): string[] {
+  const window = `window = "address:0x${address}"`;
+  return [
+    `dispatch hl.dsp.window.pin({ action = "on", ${window} })`,
+    `dispatch hl.dsp.window.set_prop({ prop = "no_blur", value = "1", ${window} })`,
+    `dispatch hl.dsp.window.set_prop({ prop = "no_shadow", value = "1", ${window} })`,
+  ];
 }
 
 async function startFakeHyprland(directory: string): Promise<FakeHyprland> {
   await mkdir(directory, { recursive: true });
-  const fake: FakeHyprland = { requests: [], events: [], clients: [], refuse: new Set(), close: async () => {} };
+  const fake: FakeHyprland = {
+    requests: [],
+    events: [],
+    clients: [],
+    refuse: new Set(),
+    config: "lua",
+    close: async () => {},
+  };
   const commands = createServer((socket) => {
     let text = "";
     socket.on("data", (chunk) => {
@@ -131,8 +158,7 @@ async function startFakeHyprland(directory: string): Promise<FakeHyprland> {
     });
     socket.on("end", () => {
       fake.requests.push(text);
-      if (text === "j/clients") socket.end(JSON.stringify(fake.clients));
-      else socket.end(fake.refuse.has(text) ? "error: refused by the test" : "ok");
+      socket.end(fakeAnswer(fake, text));
     });
   });
   const events = createServer((socket) => {
@@ -225,34 +251,41 @@ async function main(): Promise<void> {
     ];
     events.write(`openwindow>>${OTHER_APP},1,other,Other\nopenwindow>>${MAIN_WINDOW},1,openbot,OpenBot\n`);
     await until(() => fake?.requests.filter((request) => request === "j/clients").length === 2, "two client reads");
+    const dispatches = () => fake?.requests.filter((request) => request.startsWith("dispatch")) ?? [];
     events.write(`openwindow>>${OVERLAY},1,openbot,OpenBot\n`);
-    const firstShow = [
-      `dispatch pin address:0x${OVERLAY}`,
-      `dispatch setprop address:0x${OVERLAY} no_blur 1`,
-      `dispatch setprop address:0x${OVERLAY} no_shadow 1`,
-    ];
-    await until(
-      () => fake?.requests.filter((request) => request.startsWith("dispatch")).length === 3,
-      "three commands",
-    );
+    await until(() => dispatches().length === 3, "three commands with a Lua config");
     assert.deepEqual(
-      fake.requests.filter((request) => request.startsWith("dispatch")),
-      firstShow,
-      "only the overlay window is pinned, without blur and shadow",
+      dispatches(),
+      luaCommands(OVERLAY),
+      "with a Lua config, only the overlay window is pinned, without blur and shadow",
+    );
+
+    fake.config = "classic";
+    events.write(`openwindow>>${OVERLAY},1,openbot,OpenBot\n`);
+    await until(() => dispatches().length === 7, "four commands with a classic config");
+    assert.deepEqual(
+      dispatches().slice(3),
+      [
+        luaCommands(OVERLAY)[0],
+        `dispatch pin address:0x${OVERLAY}`,
+        `dispatch setprop address:0x${OVERLAY} no_blur 1`,
+        `dispatch setprop address:0x${OVERLAY} no_shadow 1`,
+      ],
+      "with a classic config, OpenBot falls back to the classic commands",
     );
 
     fake.clients = [client(OVERLAY, shown.pid, overlaySize, true)];
     fake.refuse.add(`dispatch setprop address:0x${OVERLAY} no_shadow 1`);
     events.write(`openwindow>>${OVERLAY},1,openbot,OpenBot\n`);
-    await until(
-      () => fake?.requests.filter((request) => request.startsWith("dispatch")).length === 5,
-      "two more commands",
-    );
-    const secondShow = fake.requests.filter((request) => request.startsWith("dispatch")).slice(3);
+    await until(() => dispatches().length === 10, "three more commands");
     assert.deepEqual(
-      secondShow,
-      [`dispatch setprop address:0x${OVERLAY} no_blur 1`, `dispatch setprop address:0x${OVERLAY} no_shadow 1`],
-      "a pinned window is not unpinned",
+      dispatches().slice(7),
+      [
+        luaCommands(OVERLAY)[0],
+        `dispatch setprop address:0x${OVERLAY} no_blur 1`,
+        `dispatch setprop address:0x${OVERLAY} no_shadow 1`,
+      ],
+      "with a classic config, a pinned window is not unpinned",
     );
     await until(() => log.includes("Hyprland refused"), "the refused command in the log");
     assert.equal(harness.exitCode, null, "a refused command does not stop OpenBot");
