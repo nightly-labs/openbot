@@ -217,4 +217,6 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows devolvió una imagen vacía. Pide al usuario que desbloquee el equipo y cierre el contenido protegido. Una directiva de la organización también puede impedir la captura de pantalla.",
   "error.agent.screenCaptureFailed": "La captura de pantalla falló. Inténtalo de nuevo.",
+  "error.agent.terminalNoAgent": "La carpeta de este agente no está en este equipo.",
+  "error.agent.terminalFailed": "No se pudo iniciar la terminal.",
 } as const satisfies PartialTranslation<typeof source>;

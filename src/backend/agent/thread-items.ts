@@ -17,6 +17,7 @@ import {
   MissingClaudeSessionError,
   MissingPiSessionError,
   RequestTimeoutError,
+  reportsMissingClaudeSession,
 } from "../agent-client";
 import { AppServerError } from "../app-server-client";
 import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
@@ -198,7 +199,7 @@ function isMuseMcpStartupFault(provider: AgentProvider, message: string): boolea
 }
 
 function isMissingClaudeSession(provider: AgentProvider, message: string): boolean {
-  return provider === "claude" && /\bNo conversation found with session ID\b/.test(message);
+  return provider === "claude" && reportsMissingClaudeSession(message);
 }
 
 function isMissingOpenCodeSession(provider: AgentProvider, message: string): boolean {

@@ -122,6 +122,21 @@ body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wiz
   white-space: nowrap;
 }
 
+.marketplace-nav-app[data-off] :is(.marketplace-nav-mark, .marketplace-nav-name) {
+  color: var(--openbot-text-muted);
+}
+
+.marketplace-nav-off {
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline: var(--openbot-space-1-5);
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-pill);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
+}
+
 .marketplace-nav-item > .marketplace-nav-warning {
   color: var(--openbot-warning-text);
 }
@@ -558,6 +573,10 @@ body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wiz
   font-size: var(--openbot-text-md);
   --marketplace-done-icon: var(--openbot-icon-md);
   --marketplace-done-mark: var(--openbot-success);
+}
+
+.marketplace-app-row-status > .marketplace-done[data-off] {
+  --marketplace-done-mark: var(--openbot-text-muted);
 }
 
 .marketplace-props {
