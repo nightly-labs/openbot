@@ -11,7 +11,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useUniwind } from "uniwind";
 import { AndroidStackBackButton } from "@/shared/components/android-header-button";
 import { ANDROID_BLUR } from "@/shared/components/glass-capsule";
-import { EDGE_MASK_WIDTH } from "@/shared/components/progressive-sheet-blur";
+import { useEdgeMaskWidth } from "@/shared/lib/edge-mask-width";
 import { typeScale } from "@/shared/lib/type-scale";
 
 const BLUR_INTENSITY = 40;
@@ -66,6 +66,7 @@ export function AndroidHeaderBlur({
   shape: keyof typeof BLUR_SHAPES;
   progress?: SharedValue<number>;
 }) {
+  const maskWidth = useEdgeMaskWidth();
   const { theme } = useUniwind();
   const fullBar = useSharedValue(1);
   const shown = progress ?? fullBar;
@@ -81,7 +82,7 @@ export function AndroidHeaderBlur({
         height === undefined ? { bottom: -belowBar } : { height: height + belowBar },
       ]}
       maskElement={
-        <Svg height="100%" width={EDGE_MASK_WIDTH}>
+        <Svg height="100%" width={maskWidth}>
           <Defs>
             <LinearGradient id="android-header-mask" x1="0" x2="0" y1="0" y2="1">
               {maskStops(full).map(({ offset, opacity }) => (
@@ -89,12 +90,7 @@ export function AndroidHeaderBlur({
               ))}
             </LinearGradient>
           </Defs>
-          <AnimatedRect
-            fill="url(#android-header-mask)"
-            height="100%"
-            width={EDGE_MASK_WIDTH}
-            animatedProps={maskProps}
-          />
+          <AnimatedRect fill="url(#android-header-mask)" height="100%" width={maskWidth} animatedProps={maskProps} />
         </Svg>
       }
     >

@@ -100,10 +100,10 @@ const CHAT_PAGES = new Set([
   "image-gallery/[galleryId]",
 ]);
 
-function workspacePageShown(state: NavigationState): boolean {
+function shownWorkspacePage(state: NavigationState): string | null {
   const pages = state.routes.find((route) => route.name === "(app)")?.state?.routes ?? [];
   const topPage = pages.findLast((route) => WORKSPACE_PAGES.has(route.name) || CHAT_PAGES.has(route.name));
-  return topPage !== undefined && WORKSPACE_PAGES.has(topPage.name);
+  return topPage && WORKSPACE_PAGES.has(topPage.name) ? (topPage.key ?? topPage.name) : null;
 }
 
 type ShownScreen = { agentId: string; serverId: string | null; taskId: string | null } | null;
@@ -132,7 +132,8 @@ function ShownScreenTracker({ onChange }: { onChange: (shown: ShownScreen) => vo
 
 function AuthenticatedStack() {
   const pushAnimation = useReducedMotion() ? "fade" : "slide_from_right";
-  const columnAnimation = useSplitLayout() ? "fade" : pushAnimation;
+  const splitShown = useSplitLayout() !== null;
+  const columnAnimation = splitShown ? "fade" : pushAnimation;
   const { t } = useText();
   const background = useThemeColor("background");
   const sheetBackground = String(useCSSVariable("--openbot-bg-sheet") ?? background);
@@ -479,7 +480,7 @@ function AuthenticatedStack() {
             headerShown: false,
             scrollEdgeEffects: { top: "hidden", bottom: "soft" },
             presentation: "card",
-            animation: columnAnimation,
+            ...(splitShown && { animation: "fade" }),
           }}
         />
         <Stack.Screen name="server-usage/index" options={largeTitlePage} />
@@ -503,11 +504,11 @@ function AuthenticatedStack() {
 function AuthenticatedSplit({ children }: PropsWithChildren) {
   const onboarding = useHomeOnboarding();
   const { t } = useText();
-  const compact = useNavigationState(workspacePageShown);
+  const workspacePage = useNavigationState(shownWorkspacePage);
   return (
     <AdaptiveSplit
       enabled={!onboarding.active}
-      compact={compact}
+      compactKey={workspacePage}
       resizeLabel={t("mobile.agent.home.chatListWidth")}
       pane={
         <ChatListPaneProvider>

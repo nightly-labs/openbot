@@ -88,7 +88,7 @@ function modeAt(paneWidth: number, railWidth: number): SplitPaneMode {
 
 interface SplitColumnsProps {
   enabled: boolean;
-  compact: boolean;
+  compactKey: string | null;
   pane: ReactNode;
   resizeLabel: string;
   children: ReactNode;
@@ -104,7 +104,7 @@ function FoldSplitColumns(props: SplitColumnsProps) {
 
 function SplitColumns({
   enabled,
-  compact,
+  compactKey,
   pane,
   resizeLabel,
   children,
@@ -113,11 +113,8 @@ function SplitColumns({
   const { width } = useWindowDimensions();
   const windowInsets = useSafeAreaInsets();
   const preference = useSplitPanePreference();
-  const [compactReleased, setCompactReleased] = useState(false);
-  useEffect(() => {
-    if (!compact) setCompactReleased(false);
-  }, [compact]);
-  const compactHeld = compact && !compactReleased;
+  const [releasedKey, setReleasedKey] = useState<string | null>(null);
+  const compactHeld = compactKey !== null && compactKey !== releasedKey;
   const shownMode = compactHeld ? "rail" : preference.mode;
   const railWidth = PANE_RAIL_WIDTH + windowInsets.left;
   const split = enabled ? splitFor(width, fold, shownMode, preference.width, windowInsets.left) : null;
@@ -149,7 +146,7 @@ function SplitColumns({
   }, [paneWidth, preference, compactHeld, shownWidth]);
 
   const choose = (change: { mode?: SplitPaneMode; width?: number | null }) => {
-    if (compactHeld && change.mode === "list") setCompactReleased(true);
+    if (compactHeld && change.mode === "list") setReleasedKey(compactKey);
     setSplitPanePreference(change);
   };
 
@@ -297,13 +294,13 @@ export function SplitPaneLayers({ list, rail }: { list: ReactNode; rail: ReactNo
 
 export function AdaptiveSplit({
   enabled,
-  compact,
+  compactKey,
   pane,
   resizeLabel,
   children,
 }: {
   enabled: boolean;
-  compact: boolean;
+  compactKey: string | null;
   pane: ReactNode;
   resizeLabel: string;
   children: ReactNode;
@@ -311,7 +308,7 @@ export function AdaptiveSplit({
   if (isRunningInExpoGo()) {
     return (
       <View style={styles.row}>
-        <SplitColumns enabled={enabled} compact={compact} pane={pane} resizeLabel={resizeLabel} fold={null}>
+        <SplitColumns enabled={enabled} compactKey={compactKey} pane={pane} resizeLabel={resizeLabel} fold={null}>
           {children}
         </SplitColumns>
       </View>
@@ -319,7 +316,7 @@ export function AdaptiveSplit({
   }
   return (
     <ReservedRegionsProvider style={styles.row}>
-      <FoldSplitColumns enabled={enabled} compact={compact} pane={pane} resizeLabel={resizeLabel}>
+      <FoldSplitColumns enabled={enabled} compactKey={compactKey} pane={pane} resizeLabel={resizeLabel}>
         {children}
       </FoldSplitColumns>
     </ReservedRegionsProvider>

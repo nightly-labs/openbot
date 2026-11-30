@@ -23,7 +23,7 @@ export const BLUR_LAYER_END_RATIOS: Record<BlurLayerCount, readonly number[]> = 
   3: [1, 0.595, 0.325],
 };
 const DARK_SHEET_TINT_OPACITY = 0.7;
-export const EDGE_MASK_WIDTH = Math.ceil(Math.max(Dimensions.get("screen").width, Dimensions.get("screen").height));
+const MASK_WIDTH = Math.ceil(Math.max(Dimensions.get("screen").width, Dimensions.get("screen").height));
 const FADE_STOPS = Array.from({ length: 17 }, (_, index) => {
   const progress = index / 16;
   return { progress, opacity: 1 - progress * progress * (3 - 2 * progress) };
@@ -45,7 +45,7 @@ export const ProgressiveSheetBlur = memo(function ProgressiveSheetBlur({
     const measured = event.nativeEvent.layout.height;
     setHeight((current) => (current === measured ? current : measured));
   };
-  const size = height === null ? null : { width: EDGE_MASK_WIDTH, height };
+  const size = height === null ? null : { width: MASK_WIDTH, height };
   const layerCount =
     height !== null && height * OUTER_BLUR_LAYER_END < SHORT_BAND_HEIGHT
       ? SHORT_BAND_BLUR_LAYER_COUNT
