@@ -188,4 +188,6 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows 返回了空图像。请让用户解锁电脑并关闭受保护的内容；组织策略也可能阻止截屏。",
   "error.agent.screenCaptureFailed": "截屏失败，请重试。",
+  "error.agent.terminalNoAgent": "此助手的文件夹不在这台电脑上。",
+  "error.agent.terminalFailed": "无法启动终端。",
 } as const satisfies PartialTranslation<typeof source>;

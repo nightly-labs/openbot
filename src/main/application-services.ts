@@ -168,6 +168,7 @@ import {
 } from "./agent-memory-limit-preference-store";
 import { AgentNotificationLevelStore, OWNER_NOTIFICATION_KEY } from "./agent-notification-level-store";
 import { AgentTemplateService } from "./agent-template-service";
+import { AgentTerminals } from "./agent-terminals";
 import { HostAnalytics } from "./analytics";
 import { readAnalyticsInstallId } from "./analytics-install-id";
 import { analyticsInventoryDayStore, collectAnalyticsInventory } from "./analytics-inventory";
@@ -618,6 +619,7 @@ const TEARDOWN_ORDER = {
   computerUsePermissionHelp: 19,
   dynamicIsland: 20,
   agentDock: 20.5,
+  agentTerminals: 20.75,
   machineAlerts: 21,
   themePalettes: 22,
   providerAccountsHost: 27,
@@ -829,6 +831,7 @@ export interface ApplicationServices {
   voiceServer: VoiceServerService;
   dynamicIsland: DynamicIslandWindowController;
   agentDock: AgentDockWindowController;
+  agentTerminals: AgentTerminals;
   cuaDriver: CuaDriverRuntime;
   computerUseHighlight: ComputerUseHighlightController;
   computerUsePermissionHelp: ComputerUsePermissionHelpWindowController;
@@ -2445,6 +2448,16 @@ export async function createApplicationServices({
     tables,
   });
   teardown.push(TEARDOWN_ORDER.service, "the agent service", () => runCauseEffect(service.stop()));
+  const agentTerminals = new AgentTerminals({
+    agents: () => service.listAgents(),
+    platform: process.platform,
+    environment: process.env,
+    sendOutput: (output) => sendToRenderer(windows.getMainWindow(), IPC_ENDPOINTS.terminal.output, output),
+    sendExit: (exit) => sendToRenderer(windows.getMainWindow(), IPC_ENDPOINTS.terminal.exit, exit),
+  });
+  teardown.push(TEARDOWN_ORDER.agentTerminals, "the agent terminals", () =>
+    Effect.runPromise(agentTerminals.dispose()),
+  );
   serverPersonality.onChange(() => service.responseStyleChanged());
   hostTurnLimits.onChange(() => service.turnLimitsChanged());
   let skillRevision = skillLearning.get().mode === "automatic";
@@ -4772,6 +4785,7 @@ export async function createApplicationServices({
     voiceServer,
     dynamicIsland,
     agentDock,
+    agentTerminals,
     cuaDriver,
     computerUseHighlight,
     computerUsePermissionHelp,
