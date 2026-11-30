@@ -38,8 +38,9 @@ more than once in 20 minutes, and a token is valid for 60 minutes. One Durable O
 `ApnsProviderToken` (`idFromName("apns-provider-token")`), is the only code that signs the token. It
 keeps the token in its storage and signs a new one when the token is 40 minutes old, or after Apple
 answers `ExpiredProviderToken` or `InvalidProviderToken` for a token that is 20 minutes old or more.
-Each Worker isolate keeps a copy and reads the object again when its copy is 45 minutes old, or once
-after one of these two answers. When the object does not answer, the push is `unavailable`; the
+Each Worker isolate keeps a copy and reads the object again when the token is 40 minutes old, the same
+age at which the object renews it, or once after one of these two answers. Thus no isolate sends the
+old token after another isolate has received the new one. When the object does not answer, the push is `unavailable`; the
 isolate never signs a token itself. The object keeps one row: the token, its time, the key ID and the
 team ID.
 

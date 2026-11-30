@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { importPKCS8, SignJWT } from "jose";
+import { APNS_PROVIDER_TOKEN_RENEW_SECONDS } from "./apns-provider-token";
 import type { WorkerBindings } from "./types";
 
 export interface ApnsProviderTokenValue {
@@ -18,7 +19,6 @@ interface ApnsSigningKey {
   readonly teamId: string;
 }
 
-const RENEW_AFTER_SECONDS = 40 * 60;
 const FORCED_RENEW_AFTER_SECONDS = 20 * 60;
 
 const HAS_TABLE = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'apns_provider_token'";
@@ -80,7 +80,7 @@ export class ApnsProviderToken extends DurableObject<WorkerBindings> {
 
   #mustRenew(token: StoredApnsProviderToken, rejectedIssuedAt: number | null): boolean {
     const age = this.now() - token.issuedAt;
-    if (age >= RENEW_AFTER_SECONDS || age < 0) return true;
+    if (age >= APNS_PROVIDER_TOKEN_RENEW_SECONDS || age < 0) return true;
     return rejectedIssuedAt === token.issuedAt && age >= FORCED_RENEW_AFTER_SECONDS;
   }
 

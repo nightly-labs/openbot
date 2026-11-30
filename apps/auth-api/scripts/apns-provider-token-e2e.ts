@@ -181,13 +181,17 @@ try {
   );
   check("reading the token writes no rows", reusedRows === firstRows, { rowsWritten: reusedRows });
 
-  await at(46);
+  await at(42);
+  const late = await send("isolate-late");
   const renewed = await sendAll();
   const renewedRows = await rows();
   check(
-    "at 46 minutes all senders change to one new token without a 429",
-    renewed.every((sent) => sent.result === "sent") && distinctTokens() === 2 && tooMany() === 0,
-    { tokens: distinctTokens(), tooMany: tooMany() },
+    "at 42 minutes a new sender renews the token, and the warm senders change to it without a 429",
+    late.result === "sent" &&
+      renewed.every((sent) => sent.result === "sent") &&
+      distinctTokens() === 2 &&
+      tooMany() === 0,
+    { late: late.result, tokens: distinctTokens(), tooMany: tooMany() },
   );
   check("one renewal writes 1 row", renewedRows === firstRows + 1, { rowsWritten: renewedRows });
 
@@ -257,7 +261,7 @@ try {
   );
 
   check("APNs never answered TooManyProviderTokenUpdates", tooMany() === 0, { tooMany: tooMany() });
-  const logText = JSON.stringify([first, reused, renewed, expired, other, early, broken]);
+  const logText = JSON.stringify([first, reused, late, renewed, expired, other, early, broken]);
   check("no device token or provider token is in a log", !logText.includes(DEVICE) && !/eyJ/u.test(logText));
   report.apnsRequests = fake.requests.length;
   report.distinctTokens = distinctTokens();

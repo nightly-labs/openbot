@@ -14,7 +14,11 @@ import {
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { WATCH_WIDGET_PUSH_TOKEN_PATTERN } from "@openbot/contracts/watch-protocol";
 import { Effect, Schema } from "effect";
-import type { ApnsProviderTokenSource, ApnsProviderTokenValue } from "./apns-provider-token";
+import {
+  APNS_PROVIDER_TOKEN_RENEW_SECONDS,
+  type ApnsProviderTokenSource,
+  type ApnsProviderTokenValue,
+} from "./apns-provider-token";
 
 export interface ApnsConfig {
   topic: string;
@@ -37,7 +41,6 @@ const NOTIFICATION_TITLE = "OpenBot";
 const ACTIVITY_ALERT = { title: NOTIFICATION_TITLE, body: NOTIFICATION_TITLE };
 const NOTIFICATION_LIFETIME_SECONDS = 24 * 60 * 60;
 const LIVE_ACTIVITY_END_LIFETIME_SECONDS = 60 * 60;
-const TOKEN_REREAD_SECONDS = 45 * 60;
 const REQUEST_TIMEOUT_MS = 5_000;
 const WIDGET_PUSH_LIFETIME_SECONDS = 60 * 60;
 const WIDGET_PUSH_PAYLOAD = { aps: { "content-changed": true } };
@@ -181,7 +184,7 @@ export class ApnsRelaySender {
 
   readonly #providerToken = Effect.fn("ApnsRelaySender.providerToken")(function* (this: ApnsRelaySender) {
     const cached = this.#token;
-    if (cached && this.#seconds() - cached.issuedAt < TOKEN_REREAD_SECONDS) return cached;
+    if (cached && this.#seconds() - cached.issuedAt < APNS_PROVIDER_TOKEN_RENEW_SECONDS) return cached;
     return yield* this.#readToken(null);
   });
 
