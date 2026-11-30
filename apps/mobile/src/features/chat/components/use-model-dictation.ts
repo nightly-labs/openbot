@@ -400,7 +400,8 @@ export function useModelDictation({
             return;
           }
           current.native = true;
-          await module.startCapture?.(captureMode(engine), locale);
+          const mode = captureMode(engine);
+          await (locale === undefined ? module.startCapture?.(mode) : module.startCapture?.(mode, locale));
           if (!stillCurrent()) return;
           current.listeningAt = performance.now();
           update("listening");
