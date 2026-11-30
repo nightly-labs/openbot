@@ -91,6 +91,7 @@ import {
   claudeWakeTurnId,
   isClaudeNoResponsePlaceholder,
 } from "./claude-history";
+import { claudeOwnMcpServerNames } from "./claude-own-mcp";
 import { readClaudeStoredSignIn } from "./claude-stored-sign-in";
 import {
   CLAUDE_WORKSPACE_MANAGED_SETTINGS,
@@ -442,6 +443,8 @@ interface ThreadRuntime {
   nextTurnId: string | null;
   unreadSteers: Map<string, { deliveryId: string; turnId: string }>;
   streamMessage: { id: string | null; thinkingBlocks: Map<number, string> };
+  userSetup: boolean;
+  mcpServerNames: ReadonlySet<string>;
   mcpConfigFile: string | null;
   settingsFile: string | null;
   stderr: ClaudeStderrTail;
@@ -714,9 +717,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     canRelease: (runtime) => runtime.config.persistSession && runtime.backgroundTasks === 0,
     snapshot: (runtime) => runtime.config,
     dispose: (runtime) => this.#closeRuntime(runtime),
-    reopen: (threadId, config) => this.#startThread(threadId, config, true),
+    reopen: (threadId, config) => this.#startThread(threadId, config, !this.#unpromptedThreads.has(threadId)),
   });
   readonly #takenPrompts = new Map<string, Set<string>>();
+  readonly #unpromptedThreads = new Set<string>();
   readonly #serverRequests = new PendingServerRequests((request) => this.emit("request", request));
   readonly #modelEffortCapabilities = new Map<string, ClaudeEffortCapability>();
   readonly #modelSdkValues = new Map<string, string>();
@@ -871,7 +875,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     runtime: ThreadRuntime,
     message: ClaudeStreamMessage,
   ) {
-    const failed = failedClaudeMcpServers(message.mcp_servers);
+    const failed = failedClaudeMcpServers(message.mcp_servers).filter((name) => runtime.mcpServerNames.has(name));
     if (failed.length === 0) return;
     const query = runtime.query;
     yield* Effect.forkIn(
@@ -933,7 +937,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     threadId: string,
     lost: LostBackgroundWork,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
-    yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
+    yield* this.#wakeThread(threadId);
     const runtime = this.#threads.get(threadId);
     if (!runtime || runtime.activeTurn) return;
     runtime.endedTaskTurns = [...runtime.endedTaskTurns, ...lost.origins];
@@ -1515,6 +1519,31 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     }
   });
 
+  #userSetupChanged(runtime: ThreadRuntime): boolean {
+    if (runtime.userSetup === (!runtime.config.profileGeneration && this.#userSetup())) return false;
+    if (runtime.activeTurn || !runtime.config.persistSession) return false;
+    return runtime.userSetup || (runtime.backgroundTasks === 0 && !runtime.awaitsResultTurn);
+  }
+
+  readonly #wakeThread = Effect.fn("ClaudeAgentClient.wakeThread")(function* (
+    this: ClaudeAgentClient,
+    threadId: string,
+  ): Effect.fn.Return<void, ProviderClientOperationError> {
+    yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
+    this.#unpromptedThreads.delete(threadId);
+    const runtime = this.#threads.get(threadId);
+    if (!runtime || !this.#userSetupChanged(runtime)) return;
+    queryLogger.info("Restarting a Claude query.", {
+      reason: "claude-setup-change",
+      count: ++this.#queryRestarts,
+    });
+    if (!runtime.resumedUsage && runtime.promptIds.size === 0) this.#unpromptedThreads.add(threadId);
+    yield* this.#threads.releaseNow(runtime).pipe(toProviderClientOperationError);
+    if (runtime.consume) yield* Fiber.await(runtime.consume);
+    yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
+    this.#unpromptedThreads.delete(threadId);
+  });
+
   readonly #startThread = Effect.fn("ClaudeAgentClient.startThread")(function* (
     this: ClaudeAgentClient,
     threadId: string,
@@ -1610,6 +1639,18 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           )
         : null;
     const plugins = [skillPlugin, homeSkillPlugin].filter((plugin) => plugin !== null);
+    const ownMcpNames =
+      userSetup && !config.workspaceOnly
+        ? yield* claudeOwnMcpServerNames(configDirectory, config.cwd).pipe(
+            Effect.catch((error) =>
+              Effect.sync(() => {
+                queryLogger.warn("Claude starts with only the MCP servers of OpenBot.", { path: error.path });
+                return null;
+              }),
+            ),
+          )
+        : null;
+    const blockedMcpNames = ownMcpNames?.filter((name) => !Object.hasOwn(handoff?.servers ?? {}, name)) ?? [];
     const launchPath = yield* cliLaunchPath(this.#cli.executable, this.#cli.source);
     const openBotServers = handoff ? this.#createOpenBotServers(threadId, config.channelTools) : {};
     const nodeOptions = this.#agentEnvironment?.().NODE_OPTIONS;
@@ -1656,6 +1697,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const flagSettings: Settings = {
       ...openBotSettings,
       ...nodeOptionsSettings,
+      ...(blockedMcpNames.length > 0
+        ? { deniedMcpServers: blockedMcpNames.map((serverName) => ({ serverName })) }
+        : {}),
       ...(openBotSettings.env || nodeOptionsSettings.env
         ? { env: { ...openBotSettings.env, ...nodeOptionsSettings.env } }
         : {}),
@@ -1714,7 +1758,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             ? { tools: [] }
             : { disallowedTools: [...CLAUDE_NATIVE_SCHEDULING, ...CLAUDE_DUPLICATE_TOOLS, ...CLAUDE_HOST_TOOLS] }),
           settingSources,
-          strictMcpConfig: true,
+          strictMcpConfig: ownMcpNames === null,
           permissionMode: "default",
           includePartialMessages: true,
           persistSession: config.persistSession,
@@ -1788,6 +1832,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       nextTurnId: null,
       unreadSteers: new Map(),
       streamMessage: { id: null, thinkingBlocks: new Map<number, string>() },
+      userSetup,
+      mcpServerNames: new Set(Object.keys({ ...handoff?.servers, ...openBotServers })),
       mcpConfigFile,
       settingsFile,
       stderr,
@@ -1840,7 +1886,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     params: unknown,
   ): Effect.fn.Return<TurnResponse, ProviderClientOperationError> {
     this.#lostWork.delete(threadId);
-    yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
+    yield* this.#wakeThread(threadId);
     const runtime = yield* providerSync(() => this.#requireThread(threadId));
     if (runtime.activeTurn) return yield* providerFailure(this.#turnActiveError(runtime.activeTurn));
     runtime.contextRequest += 1;
@@ -1904,7 +1950,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this: ClaudeAgentClient,
     threadId: string,
   ): Effect.fn.Return<TurnResponse, ProviderClientOperationError> {
-    yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
+    yield* this.#wakeThread(threadId);
     const runtime = yield* providerSync(() => this.#requireThread(threadId));
     if (runtime.activeTurn) return yield* providerFailure(this.#turnActiveError(runtime.activeTurn));
     runtime.contextRequest += 1;

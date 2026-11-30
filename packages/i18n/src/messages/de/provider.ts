@@ -313,9 +313,11 @@ export const messages = {
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Mein Claude-Code-Setup verwenden",
   "provider.settings.claudeUserSetupDescription":
-    "Agenten laden deine CLAUDE.md, Skills, Agenten, Hooks und Plugins aus ~/.claude. Aus: Jeder Zug sendet einen kürzeren Prompt. Dateien des Arbeitsbereichs werden weiter geladen.",
+    "Agenten laden deine CLAUDE.md, Skills, Agenten, Hooks und Plugins aus ~/.claude. Sie können auch deine claude.ai-Konnektoren und Plugin-Tools nutzen, ohne vorher zu fragen. Aus: Jeder Zug sendet einen kürzeren Prompt. Dateien des Arbeitsbereichs werden weiter geladen.",
   "provider.settings.claudeUserSetupServerDescription":
     "Agenten laden CLAUDE.md, Skills, Agenten, Hooks und Plugins aus ~/.claude auf dem Server. Aus: Jeder Zug sendet einen kürzeren Prompt. Dateien des Arbeitsbereichs werden weiter geladen.",
+  "provider.settings.claudeUserSetupServerConnectorsDescription":
+    "Agenten laden CLAUDE.md, Skills, Agenten, Hooks und Plugins aus ~/.claude auf dem Server. Sie können auch die claude.ai-Konnektoren und Plugin-Tools des Servers nutzen, ohne vorher zu fragen. Aus: Jeder Zug sendet einen kürzeren Prompt. Dateien des Arbeitsbereichs werden weiter geladen.",
   "provider.settings.claudeUserSetupLoadFailed": "Die Claude-Code-Einstellung konnte nicht geladen werden.",
   "provider.settings.context": "Kontext",
   "provider.settings.compactWindow": "Chats komprimieren bei",

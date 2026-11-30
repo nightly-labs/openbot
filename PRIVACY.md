@@ -1385,6 +1385,10 @@ Network traffic can also occur when:
   (`/favicon.ico` on the link's site), diagram pictures, and the content that pages load, from the
   addresses in the message, as a browser does;
 - a locally installed Codex plugin connects to its service;
+- with "Use my Claude Code setup" on, a Claude agent without Workspace only can use the claude.ai
+  connectors of its Claude account and the MCP servers of its Claude Code plugins. The Claude CLI
+  connects to them with its own sign-ins, when a session starts and when an agent calls a tool.
+  OpenBot does not get those sign-ins;
 - an MCP server the user enabled is reached at its own address, and, when that server asks for a
   sign-in, OpenBot connects to the server's authorization service to register itself, to exchange
   the grant the browser returns, and to renew the token. When the user signs out of the server or

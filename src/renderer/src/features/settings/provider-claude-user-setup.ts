@@ -15,6 +15,7 @@ export interface HostClaudeUserSetupOptions {
 export interface ProviderClaudeUserSetupSource extends HostClaudeUserSetupOptions {
   serverId: string;
   remote: boolean;
+  connectors: boolean;
 }
 
 export function createProviderClaudeUserSetup(
@@ -42,6 +43,9 @@ export function createProviderClaudeUserSetup(
     },
     get remote() {
       return source()?.remote === true;
+    },
+    get connectors() {
+      return source()?.connectors === true;
     },
     onChange: (next) => void setting.choose(next),
   };

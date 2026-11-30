@@ -92,7 +92,7 @@ import { CHAT_COLORS_CAPABILITY } from "./chat-colors-v1";
 import { CHAT_HISTORY_CAPABILITY } from "./chat-history-v1";
 import { CLAUDE_API_KEY_CAPABILITY } from "./claude-api-key-v1";
 import { CLAUDE_COMPACT_WINDOW_CAPABILITY } from "./claude-compact-window-v1";
-import { CLAUDE_USER_SETUP_CAPABILITY } from "./claude-user-setup-v1";
+import { CLAUDE_SETUP_CONNECTORS_CAPABILITY, CLAUDE_USER_SETUP_CAPABILITY } from "./claude-user-setup-v1";
 import { CLIENT_BROWSER_CAPABILITY } from "./client-browser-v1";
 import { CODEX_API_KEY_CAPABILITY } from "./codex-api-key-v1";
 import { COMPUTER_ACTIVITY_CAPABILITY } from "./computer-activity-v1";
@@ -902,6 +902,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [PLUGIN_CATALOG_CAPABILITY, V10],
   [TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY, V10],
   [PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY, V10],
+  [CLAUDE_SETUP_CONNECTORS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

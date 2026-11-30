@@ -336,7 +336,12 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   function claudeUserSetupSource(): ProviderClaudeUserSetupSource | undefined {
     const options = props.claudeUserSetup;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "claude-user-setup-v1")) return undefined;
-    return { ...options, serverId: props.server.id, remote: !local() };
+    return {
+      ...options,
+      serverId: props.server.id,
+      remote: !local(),
+      connectors: local() || serverCanAdminister(props.server, "claude-setup-connectors-v1"),
+    };
   }
   function claudeCompactWindowSource(): ProviderClaudeCompactWindowSource | undefined {
     const options = props.claudeCompactWindow;

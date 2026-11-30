@@ -630,10 +630,12 @@ The optional `claude-user-setup-v1` capability (protocol 9 only) adds
 (`enabled`). They are "Use my Claude Code setup" of the host on the Claude page of Server Settings >
 Providers. On, the Claude agents of the server load the Claude Code setup of the host's user
 (`~/.claude` and `~/.agents/skills` on the host). Only owners and admins can use them (else 403). The
-routes carry only the switch, never a file of that setup. A change applies to the Claude processes
-that start after it, and the host sends the provider status event, so open settings pages read it
+routes carry only the switch, never a file of that setup. A change applies to an open
+Claude session at its next turn, and the host sends the provider status event, so open settings pages read it
 again. `src/main/team-api/route-claude-user-setup.ts` owns them. Without the capability a client hides
-the switch for that host.
+the switch for that host. With the optional `claude-setup-connectors-v1` capability (protocol 10 only,
+no routes), that setup also includes claude.ai connectors and plugin MCP servers, and the client says
+so below the switch.
 
 The optional `provider-account-models-v1` capability (protocol 9 only) adds
 `POST /v1/admin/providers/accounts/models` (empty request). It gives, for each provider, the accounts

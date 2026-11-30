@@ -508,8 +508,8 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     title: "Use my Claude Code setup",
     place: `On a computer: ${SERVER_SETTINGS} > Providers > Claude > Use my Claude Code setup.`,
     about:
-      "Only the owner or an admin. On: Claude agents load the CLAUDE.md, skills, agents, hooks and plugins from ~/.claude on that server. Off, the default: each turn sends a shorter prompt. Workspace files load either way. A member asks the owner.",
-    words: "claude code claude.md home user own personal setup config hooks plugins skills load",
+      "Only the owner or an admin. On: Claude agents load the CLAUDE.md, skills, agents, hooks and plugins from ~/.claude on that server, and use the claude.ai connectors and plugin MCP tools of that setup without asking first. An agent with Workspace only for Access gets no connectors or plugin MCP tools. MCP servers that the user added to Claude Code do not load: add them in OpenBot. Off, the default: each turn sends a shorter prompt. Workspace files load either way. A member asks the owner.",
+    words: "claude code claude.md home user own personal setup config hooks plugins skills connectors load",
     foundWithoutServerWord: ["claude"],
   },
   {

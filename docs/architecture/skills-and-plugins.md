@@ -75,7 +75,19 @@ whole computer. No shared MCP file format exists: Claude Code reads `.mcp.json` 
 `~/.claude.json`, Codex reads `config.toml`, OpenCode reads `opencode.json`, and Cursor, Cline and
 Gemini CLI read their own folders. OpenBot writes none of these files. It gives the servers to each
 provider when the session starts. Claude starts with `strictMcpConfig`, so it ignores `.mcp.json`
-and its user settings (see `plans/003-mcp-works-on-a-clean-machine.md`). The panel masks header and
+and its user settings (see `plans/003-mcp-works-on-a-clean-machine.md`). With "Use my Claude Code
+setup" on, an agent that does not have Workspace only starts without it, as Codex does with ChatGPT
+apps: Claude loads the claude.ai connectors and the plugin MCP servers with its own sign-ins.
+`src/backend/claude-own-mcp.ts` reads the names in the user and local entries of Claude's
+`.claude.json` (or `.config.json`) and in `.mcp.json` of the workspace and each parent folder, and
+OpenBot denies them with `deniedMcpServers`. A name that OpenBot also hands over is not denied, because
+the denial would block both and Claude uses OpenBot's server. The in-process servers stay when their
+name is denied, so a project server named `openbot` cannot replace one. When a file cannot be read, or
+a name is empty or has outer spaces (Claude does not match it), the session keeps `strictMcpConfig`.
+OpenBot does not hold the keys of these servers, so it logs no failure text of a server that it did
+not hand over. An open session restarts with
+the new value at its next turn: when the switch goes off also with background work, else after it.
+`bun run test:claude-own-mcp` checks this against the real CLI. The panel masks header and
 environment values, `src/backend/mcp-redaction.ts` removes them from logs, and OAuth tokens are in
 `safeStorage`.
 

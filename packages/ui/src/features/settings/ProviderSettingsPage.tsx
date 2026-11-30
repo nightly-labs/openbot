@@ -154,6 +154,7 @@ export interface ProviderClaudeUserSetup {
   pending: boolean;
   error: string | null;
   remote?: boolean;
+  connectors?: boolean;
   onChange: (enabled: boolean) => void;
 }
 
@@ -2019,7 +2020,10 @@ function CompactWindowSection(props: {
 function ClaudeUserSetupSection(props: { setup: ProviderClaudeUserSetup; disabled: boolean | undefined }) {
   const { t } = useText();
   function claudeUserSetupDescription(): string {
-    if (props.setup.remote === true) return t("provider.settings.claudeUserSetupServerDescription");
+    if (props.setup.remote === true)
+      return props.setup.connectors === true
+        ? t("provider.settings.claudeUserSetupServerConnectorsDescription")
+        : t("provider.settings.claudeUserSetupServerDescription");
     return t("provider.settings.claudeUserSetupDescription");
   }
   return (
