@@ -77,7 +77,6 @@ export function configureErrorReports(tracking: boolean, accountId: string | nul
   }
 }
 
-let webSignedIn = false;
 let webChoice: boolean | null = null;
 
 export function webReportsEnabled(): boolean {
@@ -87,7 +86,7 @@ export function webReportsEnabled(): boolean {
   } catch {
     return false;
   }
-  return webChoice ?? (webSignedIn || webAnalyticsDefault());
+  return webChoice ?? webAnalyticsDefault();
 }
 
 export function webReportsAgreed(): boolean {
@@ -98,17 +97,16 @@ export function webReportsAgreed(): boolean {
   }
 }
 
-function webAnalyticsDefault(): boolean {
+export function webAnalyticsDefault(): boolean {
   try {
     const region = new Intl.Locale(navigator.language).region;
-    return region !== undefined && analyticsOnByDefault(region, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    return analyticsOnByDefault(region, Intl.DateTimeFormat().resolvedOptions().timeZone);
   } catch {
     return false;
   }
 }
 
 export function configureWebReports(user: Pick<CentralAuthUser, "id" | "email"> | null): void {
-  webSignedIn = user !== null;
   if (!import.meta.env.PROD || window.location.origin !== "https://openbot.run") return;
   queue ??= new ReportQueue(
     indexedReportStorage("openbot-web-error-reports-v1"),

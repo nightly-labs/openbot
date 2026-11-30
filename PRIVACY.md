@@ -337,19 +337,23 @@ pages open in that language. The browser sends this cookie only to openbot.run. 
 session, device, browser, operating-system, network, and approximate geographic metadata from a
 request. The analytics service runs on OpenBot's self-hosted infrastructure and receives events
 through `analytics.openbot.run`.
-Desktop and web installs from before the first-run analytics box keep analytics on. On a new desktop
-install, and at web sign-in with no saved choice, the **Help make OpenBot better** box starts ticked
-only when both the region (of the system on desktop, of the browser language on web) and the time
-zone are in the United States and its territories, Mexico, Australia, New Zealand or Japan. The
-check runs on the device and sends nothing. Everywhere else, and when the region is unknown, the box starts
-clear, and only the anonymous events that "Install ID" describes go until the user ticks it. Desktop users can turn it off
+Desktop installs from before the first-run analytics box keep analytics on, and a browser keeps a choice
+that it saved before. On a new desktop
+install, on a new phone install, in the Chrome extension, and at web sign-in, with no saved choice and no
+answer from the account, the default comes from the region. In the European Economic Area, the United
+Kingdom, Switzerland, their territories and the European microstates, the **Help make OpenBot better**
+box shows and starts clear, and only the anonymous events that "Install ID" describes go until the user
+ticks it. A device is in that group when its region (of the system on desktop, of the browser language on
+web and in the extension, of the phone on mobile) is one of these countries, or its time zone is one of
+theirs. A device whose time zone is unknown or not tied to a place (such as `UTC`) is in that group too.
+Everywhere else, the box does not show at setup or at web sign-in, and linking analytics to the account is
+on by default. The check runs on the device and sends nothing. Desktop users can turn it off
 under **Settings → General → Permissions → Link analytics to my account**. The preference is stored
 locally and applies to UI analytics and to lifecycle analytics emitted by the local host: when it is
 off, both send only the anonymous events that "Install ID" describes. Website analytics does not use the desktop preference.
 Mobile has its own phone-wide **Settings → Privacy → Link analytics to my account** preference,
-independent of desktop and host collection. It defaults to enabled in a
-configured production build, is read before collection starts, and remains disabled if the stored
-preference cannot be read.
+independent of desktop and host collection. With no saved choice, it uses the region default above. It is
+read before collection starts, and remains disabled if the stored preference cannot be read.
 When the user signs in, the account service keeps their latest analytics answer: on, off, or no
 answer yet. A box that the user ticks or clears, and a Settings switch that the user changes on
 desktop, web or mobile, sends the answer (one true or false value) and the age of the choice in

@@ -452,6 +452,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:server-usage-reporter
 
+      - name: Run the analytics region default E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:analytics-region-default
+
       - name: Run the release version comparator E2E test
         if: ${{ !cancelled() }}
         run: bun scripts/release-version-comparator-e2e.ts
