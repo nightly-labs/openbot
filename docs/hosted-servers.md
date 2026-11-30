@@ -884,7 +884,7 @@ The unit (`openbot.service`):
 - `ManagedOOMSwap=kill`, `ManagedOOMMemoryPressure=kill` and `ManagedOOMMemoryPressureLimit=60%`:
   `systemd-oomd` stops the whole unit when the memory of the machine runs out, and `Restart=always`
   starts it again 10 s later. A hosted server gets `systemd-oomd` and
-  `/etc/systemd/oomd.conf.d/50-openbot.conf` (from `openbot-oomd.conf`: `SwapUsedLimit=50%`,
+  `/etc/systemd/oomd.conf.d/50-openbot.conf` (from `openbot-oomd.conf`: `SwapUsedLimit=80%`,
   `DefaultMemoryPressureDurationSec=30s`) from `install_memory_guard` in `openbot-hosted-update`.
   `provision.sh` runs it, and each hourly `check` runs it at its end, after the start-loop recovery,
   so a server that an older release updated gets it within one hour. It does not run in `apply`:
@@ -903,8 +903,9 @@ The unit (`openbot.service`):
   The zram pages held 8.9 GB more, and the machine thrashed. The kernel's OOM killer acted for the
   whole machine, not for the unit, and stopped only small `claude` processes (OOM value 500). The
   machine did not answer for two hours. In a test of the same leak, the unit's own `memory.pressure`
-  stayed at 5–35% while the machine's was 30–50%, so the swap rule acts first: when both the free memory
-  and the free swap are below 50%, `systemd-oomd` stops the unit with the most swap.
+  stayed at 5–35% while the machine's was 30–50%, so the swap rule acts first: when both the used memory
+  and the used swap are above 80%, `systemd-oomd` stops the unit with the most swap. The limit is not
+  lower because a 4 GB server can keep 2 GB in swap in normal use.
   `scripts/hosting/memory-guard-e2e.ts root@<test machine> --fresh` installs the guard on a test
   machine without OpenBot, checks that a second run changes nothing, and runs a memory leak in a
   unit with the memory lines of `openbot.service`. `systemd-oomd` stops it, the unit starts again,
