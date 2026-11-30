@@ -157,6 +157,7 @@ function quitOnGpuRestartLoop(): void {
   });
   app.on("child-process-gone", (_event, details) => {
     if (quitting || details.type !== "GPU" || details.reason === "clean-exit") return;
+    if (details.reason === "abnormal-exit" && details.exitCode === GPU_EXIT_ON_CONTEXT_LOST) return;
     const now = performance.now();
     while (exits.length > 0 && now - (exits[0] ?? now) >= GPU_RESTART_LOOP_WINDOW_MS) exits.shift();
     exits.push(now);
