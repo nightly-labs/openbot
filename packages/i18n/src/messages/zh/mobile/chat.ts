@@ -218,6 +218,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "取消麦克风静音",
   "mobile.chat.liveVoice.interrupt": "打断",
   "mobile.chat.liveVoice.end": "结束语音对话",
+  "mobile.chat.liveVoice.ended": "语音对话已结束",
+  "mobile.chat.liveVoice.open": "打开语音对话",
   "mobile.chat.liveVoice.notSent": "消息未发送。请再说一次。",
   "mobile.chat.liveVoice.offline": "服务器未连接。重新连接后，对话会继续。",
   "mobile.chat.liveVoice.speakFailed": "无法朗读回复。",
