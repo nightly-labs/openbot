@@ -217,6 +217,7 @@ import { ROUTINE_RESULTS_WHATSAPP_CAPABILITY } from "./routine-results-whatsapp-
 import { ROUTINE_RUN_CHANGES_CAPABILITY } from "./routine-run-changes-v1";
 import { ROUTINE_RUN_COMMAND_CAPABILITY } from "./routine-run-command-v1";
 import { ROUTINE_RUN_PLACE_CAPABILITY } from "./routine-run-place-v1";
+import { ROUTINE_THREAD_TURN_CAPABILITY } from "./routine-thread-turn-v1";
 import { ROUTINES_ONCE_CAPABILITY } from "./routines-once-v1";
 import { SERVER_AUDIT_CAPABILITY } from "./server-audit-v1";
 import { SERVER_SAFE_MODE_CAPABILITY } from "./server-safe-mode-v1";
@@ -923,6 +924,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [LARGE_AGENT_LISTS_CAPABILITY, V10],
   [PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY, V10],
   [AGENT_MODEL_INPUTS_CAPABILITY, V10],
+  [ROUTINE_THREAD_TURN_CAPABILITY, V10],
   [ROUTINE_RUN_CHANGES_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
