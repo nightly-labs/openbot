@@ -1,4 +1,5 @@
 import { isRunningInExpoGo } from "expo";
+import { useThemeColor } from "heroui-native/hooks";
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import { type AccessibilityActionEvent, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -6,6 +7,7 @@ import Animated, {
   Easing,
   Extrapolation,
   interpolate,
+  LayoutAnimationConfig,
   ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
@@ -15,6 +17,7 @@ import Animated, {
 import { ReservedRegionsProvider, useReservedRegions } from "react-native-reserved-regions";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
+import { isAndroid } from "@/shared/lib/platform";
 import { type SplitPaneMode, setSplitPanePreference, useSplitPanePreference } from "@/shared/lib/split-pane-preference";
 import { END_X } from "@/shared/lib/text-direction";
 
@@ -137,13 +140,13 @@ function SplitColumns({
     lastCompactHeld.current = compactHeld;
     const animating = settledOnUI.current === paneWidth;
     settledOnUI.current = null;
-    if (chosen && animating) return;
+    if (!splitShown || (chosen && animating)) return;
     shownWidth.set(
       chosen
         ? withTiming(paneWidth, { duration: 280, easing: PANE_EASE, reduceMotion: ReduceMotion.System })
         : paneWidth,
     );
-  }, [paneWidth, preference, compactHeld, shownWidth]);
+  }, [splitShown, paneWidth, preference, compactHeld, shownWidth]);
 
   const choose = (change: { mode?: SplitPaneMode; width?: number | null }) => {
     if (compactHeld && change.mode === "list") setReleasedKey(compactKey);
@@ -208,13 +211,16 @@ function SplitColumns({
     () => (splitShown ? { mode, paneWidth, listWidth, foldWidth, detailWidth: width - paneWidth - foldWidth } : null),
     [splitShown, mode, paneWidth, listWidth, foldWidth, width],
   );
+  const detailBounds = heldDetailBounds(splitValue, width);
 
   return (
     <SplitLayoutContext value={splitValue}>
       {splitShown ? (
         <Animated.View key="pane" style={[styles.clip, paneStyle]}>
           <SplitPaneMotionContext value={motion}>
-            <SafeAreaProvider style={styles.column}>{pane}</SafeAreaProvider>
+            <SafeAreaProvider style={styles.column}>
+              <LayoutAnimationConfig skipEntering>{pane}</LayoutAnimationConfig>
+            </SafeAreaProvider>
           </SplitPaneMotionContext>
         </Animated.View>
       ) : null}
@@ -225,7 +231,7 @@ function SplitColumns({
           style={{ width: foldWidth > 0 ? foldWidth : StyleSheet.hairlineWidth }}
         />
       ) : null}
-      <View key="detail" style={styles.column}>
+      <View key="detail" style={[styles.column, detailBounds]}>
         <ColumnWidthContext value={splitValue?.detailWidth ?? null}>
           <SafeAreaProvider style={styles.column}>{children}</SafeAreaProvider>
         </ColumnWidthContext>
@@ -246,6 +252,11 @@ function SplitColumns({
       ) : null}
     </SplitLayoutContext>
   );
+}
+
+function heldDetailBounds(split: SplitLayout | null, windowWidth: number) {
+  if (!isAndroid) return null;
+  return split ? { minWidth: Math.min(DETAIL_MIN_WIDTH, split.detailWidth) } : { maxWidth: windowWidth };
 }
 
 export function SplitPaneLayers({ list, rail }: { list: ReactNode; rail: ReactNode }) {
@@ -305,9 +316,11 @@ export function AdaptiveSplit({
   resizeLabel: string;
   children: ReactNode;
 }) {
+  const background = useThemeColor("background");
+  const rowStyle = isAndroid ? [styles.row, styles.heldRow, { backgroundColor: background }] : styles.row;
   if (isRunningInExpoGo()) {
     return (
-      <View style={styles.row}>
+      <View style={rowStyle}>
         <SplitColumns enabled={enabled} compactKey={compactKey} pane={pane} resizeLabel={resizeLabel} fold={null}>
           {children}
         </SplitColumns>
@@ -315,7 +328,7 @@ export function AdaptiveSplit({
     );
   }
   return (
-    <ReservedRegionsProvider style={styles.row}>
+    <ReservedRegionsProvider style={rowStyle}>
       <FoldSplitColumns enabled={enabled} compactKey={compactKey} pane={pane} resizeLabel={resizeLabel}>
         {children}
       </FoldSplitColumns>
@@ -336,5 +349,6 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   layer: { bottom: 0, left: 0, position: "absolute", top: 0 },
+  heldRow: { justifyContent: "flex-end" },
   row: { flex: 1, flexDirection: "row" },
 });
