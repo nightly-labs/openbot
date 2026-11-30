@@ -74,6 +74,7 @@ import {
   type SubagentChange,
   stopSubagents,
 } from "./agent/subagent-updates";
+import { toolProgressText } from "./agent/thread-items";
 import { visibleDynamicTools, withCatalogTools, withChannelTools } from "./agent/tool-catalog";
 import { TurnContext } from "./agent/turn-context";
 import {
@@ -3981,21 +3982,23 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         continue;
       }
       this.emit("diagnostic", `${this.#label} sent nothing for ${silentFor} ms; ending turn ${turn.id}.`);
+      const failure = this.#stallFailure(thread, turn);
       turn.stallCancel = "waiting";
       yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
       if (turn.task) yield* Fiber.await(turn.task).pipe(Effect.timeoutOption(Math.min(ACP_STOP_GRACE_MS, limit)));
       if (thread.activeTurn !== turn || turn.completing || turn.stopped) return;
       turn.failureCause = "stalled";
-      yield* this.#abandonTurn(
-        thread,
-        turn,
-        "failed",
-        sourceText("error.agent.turnStalled", {
-          provider: this.#providerName(thread),
-        }),
-      );
+      yield* this.#abandonTurn(thread, turn, "failed", failure);
     }
   });
+
+  #stallFailure(thread: AcpThread, turn: AcpTurn): string {
+    const openStep = [...turn.toolItems.values()].at(-1);
+    const step = openStep ? toolProgressText(openStep, false) : null;
+    return step
+      ? sourceText("error.agent.stepStalled", { detail: step })
+      : sourceText("error.agent.turnStalled", { provider: this.#providerName(thread) });
+  }
 
   #silenceLimit(turn: AcpTurn, limit: number): number {
     if (turn.waitingOnUser > 0) return Number.POSITIVE_INFINITY;
@@ -4025,15 +4028,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             turn.text.length > 0 || turn.reasoned || turn.toolNames.size > 0,
           ) ?? cause)
         : cause;
+    const failure = logged && sdkHarness ? sdkHarness.turnFailure(logged) : this.#stallFailure(thread, turn);
     yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
-    yield* this.#abandonTurn(
-      thread,
-      turn,
-      "failed",
-      logged && sdkHarness
-        ? sdkHarness.turnFailure(logged)
-        : sourceText("error.agent.turnStalled", { provider: this.#providerName(thread) }),
-    );
+    yield* this.#abandonTurn(thread, turn, "failed", failure);
     return true;
   });
 
