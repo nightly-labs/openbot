@@ -38,10 +38,14 @@ function toHex([red, green, blue]: Rgb): string {
     .join("")}`;
 }
 
-export function mixColor(from: string, to: string, amount: number): string {
+function mixColor(from: string, to: string, amount: number): string {
   const a = parseHex(from);
   const b = parseHex(to);
   return toHex([a[0] + (b[0] - a[0]) * amount, a[1] + (b[1] - a[1]) * amount, a[2] + (b[2] - a[2]) * amount]);
+}
+
+export function hexColor(value: string): `#${string}` | null {
+  return value.startsWith("#") ? `#${value.slice(1)}` : null;
 }
 
 export function withAlpha(color: string, alpha: number): string {

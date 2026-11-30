@@ -13,7 +13,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 import { useServerPlush } from "@/features/servers/model/server-plush";
-import { withAlpha } from "@/features/settings/model/credit-pack-look";
+import { hexColor, withAlpha } from "@/features/settings/model/credit-pack-look";
 import { ANDROID_BLUR } from "@/shared/components/glass-capsule";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isIOS } from "@/shared/lib/platform";
@@ -37,10 +37,6 @@ interface CloudSpec {
   y: number;
   float: number;
   delay: number;
-}
-
-function hexColor(value: string): `#${string}` | null {
-  return value.startsWith("#") ? `#${value.slice(1)}` : null;
 }
 
 function FloatingCloud({ cloud, still }: { cloud: CloudSpec; still: boolean }) {

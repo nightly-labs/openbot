@@ -26,6 +26,7 @@ import {
 import { hostedServerInSetup, HOSTED_PLAN_TEXT as PLAN_TEXT } from "@/features/servers/model/hosted-server-plans";
 import { useServerPlush } from "@/features/servers/model/server-plush";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import { hexColor } from "@/features/settings/model/credit-pack-look";
 import { useStoreOffers } from "@/features/settings/model/store-offers";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
@@ -297,8 +298,7 @@ const OWNED_PICTURE_SIZE = 36;
 
 function OwnedServerPicture({ serverId }: { serverId: string }) {
   const blue = String(useCSSVariable("--openbot-credit-basic"));
-  const color: `#${string}` | null = blue.startsWith("#") ? `#${blue.slice(1)}` : null;
-  const plush = useServerPlush(serverId, { shape: "nuage", color }, OWNED_PICTURE_SIZE, 1).uri;
+  const plush = useServerPlush(serverId, { shape: "nuage", color: hexColor(blue) }, OWNED_PICTURE_SIZE, 1).uri;
   return (
     <View style={{ width: OWNED_PICTURE_SIZE, height: OWNED_PICTURE_SIZE }}>
       {plush ? (

@@ -15,7 +15,7 @@ import { HOSTED_PLAN_TEXT } from "@/features/servers/model/hosted-server-plans";
 import { useServerPlush } from "@/features/servers/model/server-plush";
 import { BillingStatusChip, usePlanPrice } from "@/features/settings/components/billing-status";
 import { OfferDivider, useOfferHighlightColor } from "@/features/settings/components/offer-card";
-import { withAlpha } from "@/features/settings/model/credit-pack-look";
+import { hexColor, withAlpha } from "@/features/settings/model/credit-pack-look";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { useText } from "@/shared/lib/text";
 
@@ -25,10 +25,6 @@ const CLOUD_OFFSET = 30;
 const CLOUD_PLUSH_ID = "current-plan-cloud";
 const AVATAR_SIZE = 18;
 const FACT_ICON = 13;
-
-function hexColor(value: string): `#${string}` | null {
-  return value.startsWith("#") ? `#${value.slice(1)}` : null;
-}
 
 function FactPill({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));

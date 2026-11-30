@@ -12,7 +12,7 @@ import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
 
 const OFFER_RADIUS = 16;
 
-export function useOfferHighlight() {
+function useOfferHighlight() {
   const color = String(useCSSVariable("--openbot-credit-basic"));
   const light = String(useCSSVariable("--openbot-credit-card-light"));
   return useMemo(() => {

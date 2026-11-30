@@ -1,23 +1,14 @@
-import {
-  type BillingCurrency,
-  type BillingInterval,
-  type BillingPlanId,
-  isStripeCheckoutUrl,
-} from "@openbot/contracts/billing";
+import type { BillingCurrency, BillingInterval, BillingPlanId } from "@openbot/contracts/billing";
+import { parseCreditCheckoutUrl } from "@openbot/contracts/credits";
 import {
   type HostedServerCheckout,
   type HostedServerEntryPoint,
   parseHostedServerCheckout,
 } from "@openbot/contracts/hosted-servers";
-import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { type MobileSession, requestMobileAccount } from "@/features/auth/api/mobile-auth";
 import { currentText } from "@/shared/lib/text";
 
 const CHECKOUT_TIMEOUT_MS = 30_000;
-
-function parseCheckoutUrl(value: unknown): string | null {
-  return isDynamicRecord(value) && isStripeCheckoutUrl(value.url) ? value.url : null;
-}
 
 export function createCreditCheckout(
   session: MobileSession,
@@ -27,7 +18,7 @@ export function createCreditCheckout(
     session,
     "/v1/me/credits/checkout",
     { method: "POST", body: JSON.stringify(request) },
-    parseCheckoutUrl,
+    parseCreditCheckoutUrl,
     currentText().t("mobile.settings.offers.checkoutFailed"),
     CHECKOUT_TIMEOUT_MS,
   );
