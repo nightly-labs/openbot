@@ -8877,6 +8877,58 @@ const SCRAPECREATORS: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/scrapecreators",
 };
 
+const SOCIALMEDIASCRAPER: MarketplacePluginDetail = {
+  id: "plugin-socialmediascraper",
+  slug: "socialmediascraper",
+  name: "SocialMediaScraper",
+  tagline: "Plan social data requests before spending credits",
+  description:
+    "SocialMediaScraper helps developers plan social media research across profiles, posts, comments, videos and transcripts. Its MIT source adapter exposes four MCP tools: list_operations, describe_operation, preview_request and execute_request. This listing starts the pinned Python adapter locally with paid execution disabled and a zero-dollar process budget. Discover operations and inspect parameters, request URLs and price metadata without an API key. Live data requires a SocialMediaScraper account, API credits and an explicitly configured execution-enabled server; this listing does not enable it. The source repository includes 20 research guides and platform-specific examples. Install Python 3.11 or later and uv on the agent host, with uvx on PATH; first launch downloads source and dependencies. See the source repository for setup and the distinction between local previews and paid execution.",
+  category: "research",
+  creatorName: "SocialMediaScraper",
+  iconUrl: "https://socialmediascraper.org/brand-assets/mark.svg",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-discover", text: "List the available YouTube research operations. Do not execute any paid request." },
+    {
+      id: "prompt-preview",
+      text: "Describe the YouTube transcript operation, then preview a request for https://www.youtube.com/watch?v=jfKfPfyJRdk without executing it.",
+    },
+    {
+      id: "prompt-cost",
+      text: "Show the required parameters and price metadata for an Instagram profile request. Explain what I must configure before a paid request can run.",
+    },
+  ],
+  apps: [
+    {
+      id: "app-socialmediascraper-mcp",
+      name: "SocialMediaScraper",
+      description:
+        "Local source-installed MCP adapter with operation discovery, parameter descriptions and request previews. Paid execution is disabled by this listing.",
+      iconUrl: "https://socialmediascraper.org/brand-assets/mark.svg",
+      server: {
+        name: "socialmediascraper",
+        transport: "stdio",
+        command: "uvx",
+        args: [
+          "--from",
+          "git+https://github.com/aistudio12/socialmediascraper-mcp@724ae6103d7f12b5212e3e60ad5399f2b64fd36e",
+          "socialmediascraper-mcp",
+        ],
+        env: { SOCIALMEDIASCRAPER_ENABLE_PAID_REQUESTS: "false", SOCIALMEDIASCRAPER_PROCESS_BUDGET_USD: "0" },
+      },
+    },
+  ],
+  websiteUrl: "https://socialmediascraper.org",
+  privacyPolicyUrl: "https://socialmediascraper.org/privacy",
+  termsUrl: "https://socialmediascraper.org/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/socialmediascraper",
+};
+
 const SEARCHATLAS: MarketplacePluginDetail = {
   id: "plugin-searchatlas",
   slug: "searchatlas",
@@ -10988,6 +11040,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   SALESLOFT,
   SANITY,
   SCRAPECREATORS,
+  SOCIALMEDIASCRAPER,
   SEARCHATLAS,
   SEMRUSH,
   SERANKING,
