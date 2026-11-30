@@ -746,10 +746,11 @@ export function networkFailureCode(error: unknown): string | null {
 export const GITHUB_TOOL_SERVER_NETWORK_FAILURE = "github_network_unreachable";
 
 export const GITHUB_TOOL_SERVER_UNREACHABLE =
-  "OpenBot cannot reach the GitHub tool server (api.githubcopilot.com) from this computer, so the GitHub tools " +
-  "cannot run now. This is a different address from github.com and api.github.com, so those can still work. " +
-  "Tell the user to check the internet connection, and to make sure that a VPN, a proxy, a firewall or a DNS " +
-  "filter does not block api.githubcopilot.com. Then try again. Do not try another credential.";
+  "The computer that runs OpenBot cannot reach the GitHub tool server (api.githubcopilot.com), so the GitHub " +
+  "tools cannot run now. This is a different address from github.com and api.github.com, so those can still " +
+  "work. Tell the user to check the internet connection of that computer, and to make sure that a VPN, a proxy, " +
+  "a firewall or a DNS filter there does not block api.githubcopilot.com. Then try again. Do not try another " +
+  "credential.";
 
 function isGitHubToolServerUnreachable(error: unknown): boolean {
   return causeChain(error).some(
