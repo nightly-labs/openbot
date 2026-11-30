@@ -224,8 +224,9 @@
 }
 
 .side-panel-header .side-panel-tab {
-  flex: 0 1 var(--side-panel-tab-basis, 140px);
+  flex: 0 1 auto;
   min-width: min(96px, 100%);
+  max-width: var(--side-panel-tab-basis, 140px);
   padding: 0;
   user-select: none;
   transition:
