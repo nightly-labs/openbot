@@ -27,7 +27,9 @@ socket, a change shows in about 1 s, and the timers run once an hour as a fallba
 | Desktop main process | `src/main/account-live-connection.ts`, `src/main/application-services.ts` |
 | Web client | `src/renderer/src/features/web-client/web-account-live.ts`, `web-client-context.tsx` |
 | Mobile | `apps/mobile/src/features/auth/model/mobile-account-live.ts`, `mobile-session-context.tsx` |
-| E2E | `apps/auth-api/scripts/account-live-e2e.ts` (`bun run test:account-live`) |
+| Presence router (known host, `online` spread) | `packages/team-client/src/account-live-presence.ts` |
+| Presence in the clients | `src/main/remote-server-manager.ts`, `src/main/remote-server-event-stream.ts`, `web-host-connections.ts`, `packages/team-client/src/remote-recovery.ts`, `apps/mobile/src/features/workspace/context/mobile-workspace-context.tsx` |
+| E2E | `apps/auth-api/scripts/account-live-e2e.ts` (`bun run test:account-live`), `scripts/account-live-presence-client-e2e.ts` (`bun run test:account-live-presence-client`) |
 
 ## Flow
 
@@ -171,7 +173,7 @@ That is a separate decision.
 
 A host can keep a socket open to its `HostState` object, so that members learn in less than 5 s
 that the host went offline. The host side is in `src/main/host-live-connection.ts` (see [Host client](#host-client)).
-No released client shows presence yet.
+The desktop, web and mobile clients use presence (see [Presence client](#presence-client)).
 
 Route and setting:
 
@@ -280,3 +282,31 @@ a local Bun WebSocket server and writes `.openbot-build/host-live-client/report.
 path and the bearer, the reconnect delay after a server close, ping and pong, the backoff after
 failed opens, 404, 401, 403, a new credential, sign-out and shutdown. CI runs it in the Signal E2E
 job.
+
+### Presence client
+
+The shared client opens `/v1/live?caps=presence` (`accountLivePresenceUrl`), keeps the newest `at`
+for each host, and gives each newer message to the `presence` callback. `createHostPresenceRouter`
+ignores a host that the user does not have, calls `offline` at once, and calls `online` after a
+random delay of 0 to 1 s, so that the members of one host do not all connect at the same time.
+
+- `offline` for a joined server that is not connected shows the existing offline state ("The host
+  is offline.") and slows the reconnects. The desktop uses its offline delay (5 min, 15 min while
+  the app is not focused) until `online`, app focus, a wake, a server select, a directory change or
+  a transport connect. Web and mobile (`hostOffline` in `remote-recovery.ts`) wait 5 min after the
+  last attempt until `online`, a refresh, a foreground, a network change or a successful connect.
+- `online` starts a reconnect at once (after the spread). The desktop skips it when the server is
+  connected or the Signal room already waits for the host.
+- When the client is connected over Signal, `offline` changes nothing: the Signal peer connection is
+  the source of truth. The desktop also ignores `offline` while a hosted server sleeps, wakes or
+  starts, while a host restarts, and while reconnects are suspended.
+- Presence never lists the servers again and never loads the owner transfers.
+- There is no host capability gate: an old host never opens the host socket, so its members get no
+  presence, and an old client does not send the cap, so it gets none.
+
+`bun run test:account-live-presence-client` (`scripts/account-live-presence-client-e2e.ts`) drives
+the shared client, the desktop account live connection and `RemoteServerManager` against a local Bun
+server, and the shared recovery and router directly. It writes
+`.openbot-build/account-live-presence-client/report.json`. It checks the cap, an older `at`, offline
+and the slow retry, `online` in about 1 s, an unknown host, `offline` while Signal is connected, and
+no host list. It does not drive the web or mobile UI. CI runs it in the Signal E2E job.
