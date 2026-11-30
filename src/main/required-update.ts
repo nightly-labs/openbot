@@ -1,7 +1,3 @@
-// The minimum app version (plan 011, item 24). Below the minimum that the account service names, the
-// renderer shows "Update required" and `RequestedUpdate` installs the next release when the agents
-// are idle. A failed check never blocks: it keeps the last confirmed state.
-
 import {
   APP_MINIMUM_VERSION_PATH,
   isBelowMinimumVersion,
@@ -10,8 +6,8 @@ import {
 import type { UpdateStatus } from "@openbot/contracts/ipc";
 import { Effect, Exit, Result, Schema, Scope } from "effect";
 
-const INITIAL_DELAY_MS = 15_000;
-const INTERVAL_MS = 6 * 60 * 60 * 1000;
+const REQUIRED_UPDATE_INITIAL_DELAY_MS = 15_000;
+const REQUIRED_UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 10_000;
 
 class RequiredUpdateCheckError extends Schema.TaggedError<RequiredUpdateCheckError>()("RequiredUpdateCheckError", {
@@ -25,9 +21,7 @@ export interface RequiredUpdateOptions {
   currentVersion: string;
   resolveApiUrl: (path: string) => string;
   updater: { getStatus(): UpdateStatus; setRequiredVersion(version: string | null): void };
-  /** Installs the next release by itself while true. */
   setRequired: (required: boolean) => void;
-  /** A line for the main log. It has no account data. */
   log: (message: string) => void;
   fetch?: RequiredUpdateFetch;
 }
@@ -48,7 +42,7 @@ export class RequiredUpdate {
   }
 
   start(): void {
-    this.#schedule(INITIAL_DELAY_MS);
+    this.#schedule(REQUIRED_UPDATE_INITIAL_DELAY_MS);
   }
 
   readonly check = Effect.fn("RequiredUpdate.check")(function* (this: RequiredUpdate) {
@@ -72,7 +66,6 @@ export class RequiredUpdate {
       this.#options.log(`The minimum version check failed: ${cause instanceof Error ? cause.message : String(cause)}`);
       return "unknown" satisfies RequiredUpdateOutcome;
     }
-    // A tenant whose host manages updates cannot install one; its host checks for itself.
     const required =
       !this.#options.updater.getStatus().managedByHost &&
       isBelowMinimumVersion(this.#options.currentVersion, answer.success);
@@ -101,13 +94,14 @@ export class RequiredUpdate {
 
   #schedule(delayMs: number): void {
     if (this.#disposed) return;
+    const jitteredMs = delayMs <= 0 ? 0 : Math.round(delayMs * (0.7 + Math.random() * 0.6));
     this.#timer = setTimeout(() => {
       this.#timer = null;
-      const next = Effect.sync(() => this.#schedule(INTERVAL_MS));
+      const next = Effect.sync(() => this.#schedule(REQUIRED_UPDATE_INTERVAL_MS));
       Effect.runFork(
         Effect.forkIn(this.check().pipe(Effect.ensuring(next)), this.#workScope, { startImmediately: true }),
       );
-    }, delayMs);
+    }, jitteredMs);
     this.#timer.unref?.();
   }
 }

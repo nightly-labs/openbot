@@ -1,12 +1,4 @@
-// The Signal protocol's server half: the shapes come from `@openbot/contracts/signal-protocol`, and
-// what stays here is the validation of untrusted *client* input - byte limits, identifier patterns
-// and a closed discriminated union that a client-side decoder has no reason to carry. The other
-// direction is `@openbot/contracts/signal-protocol/decode`, which is what a peer runs over this
-// service's output. One validator per trust direction, on purpose.
-//
-// The re-exports below are what the rest of this workspace imports, so moving the types out did not
-// churn `signal-service.ts` or `tokens.ts`.
-
+import { INGRESS_RESUME_TOKEN_LENGTH_LIMIT } from "@openbot/contracts/signal-protocol/ingress-resume";
 import {
   type SignalClientMessage,
   type SignalServerMessage,
@@ -18,6 +10,11 @@ import {
   type TelegramCallMethod,
   type TelegramCallParams,
 } from "@openbot/contracts/signal-protocol/telegram-route";
+import {
+  isWatchRelaySealed,
+  WATCH_RELAY_REPLY_SEALED_LIMIT,
+  type WatchRelayHostStatus,
+} from "@openbot/contracts/signal-protocol/watch-relay";
 import { z } from "zod";
 
 export type {
@@ -33,8 +30,11 @@ export {
   SIGNAL_CLIENT_RECONNECT_GRACE_MS,
   SIGNAL_DEFAULT_RECONNECT_GRACE_MS,
   SIGNAL_MESSAGE_BYTES_LIMIT,
+  SIGNAL_SESSIONS_ENDED_LIMIT,
   SIGNAL_TURN_CREDENTIAL_TTL_SECONDS,
   SLACK_DELIVERY_BODY_BYTES_LIMIT,
+  SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
+  WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
 } from "@openbot/contracts/signal-protocol/messages";
 export type { RemoteTicketClaims } from "@openbot/contracts/signal-protocol/ticket";
 export {
@@ -47,6 +47,7 @@ const identifierSchema = z
   .min(1)
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/u);
+const HELLO_TOKEN_LENGTH_LIMIT = 8_192;
 const channelSchema = z.enum(["team", "remote-desktop"]);
 const signalMessageTypeSchema = z.enum([
   "hello",
@@ -61,11 +62,10 @@ const signalMessageTypeSchema = z.enum([
   "github-delivery-result",
   "telegram-call",
   "queued-delivery-ack",
+  "watch-delivery-result",
+  "ingress-routes",
 ]);
 
-// The Bot API calls an `ingress` socket can make (`TelegramCallParams`). Every object is strict: an
-// extra key, such as `reply_parameters.chat_id`, could reach a chat of another host, so it fails the
-// frame.
 const telegramChatIdSchema = z.int();
 const telegramMessageIdSchema = z.int().positive();
 const telegramTextSchema = z.string().min(1).max(TELEGRAM_TEXT_LIMIT);
@@ -152,23 +152,32 @@ const telegramCallSchema = z.discriminatedUnion("method", [
 ]);
 
 const signalClientMessageSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("hello"),
-    version: z.literal(1),
-    peer: z.enum(["host", "client", "ingress"]),
-    token: z.string().min(1).max(8_192),
-    multiplex: z.boolean().optional(),
-    waitForHost: z.boolean().optional(),
-    slackRoute: z.string().min(1).max(8_192).optional(),
-    discordRoute: z.string().min(1).max(8_192).optional(),
-    webhookRoute: z.string().min(1).max(8_192).optional(),
-    githubRoute: z.string().min(1).max(16_384).optional(),
-    telegramRoute: z.string().min(1).max(16_384).optional(),
-    queueKey: z.string().max(128).optional(),
-    // Unknown formats are kept but never used: Signal sends only the formats it knows. A list that a
-    // later host sends in a shape this Signal does not know is dropped, not the whole hello.
-    webhookFormats: z.array(z.string().min(1).max(64)).max(8).optional().catch(undefined),
-  }),
+  z
+    .object({
+      type: z.literal("hello"),
+      version: z.literal(1),
+      peer: z.enum(["host", "client", "ingress"]),
+      token: z.string().min(1).max(INGRESS_RESUME_TOKEN_LENGTH_LIMIT),
+      multiplex: z.boolean().optional(),
+      waitForHost: z.boolean().optional(),
+      slackRoute: z.string().min(1).max(8_192).optional(),
+      discordRoute: z.string().min(1).max(8_192).optional(),
+      webhookRoute: z.string().min(1).max(8_192).optional(),
+      githubRoute: z.string().min(1).max(16_384).optional(),
+      telegramRoute: z.string().min(1).max(16_384).optional(),
+      queueKey: z.string().max(128).optional(),
+      webhookFormats: z.array(z.string().min(1).max(64)).max(8).optional().catch(undefined),
+      watchRelay: z.boolean().optional(),
+      goAway: z.boolean().optional(),
+      resumeFrom: z.string().min(1).max(8_192).optional(),
+      ingressResume: z.boolean().optional(),
+      largeSlackBodies: z.boolean().optional(),
+      largeWebhookBodies: z.boolean().optional(),
+    })
+    .refine(
+      (hello) =>
+        hello.token.length <= HELLO_TOKEN_LENGTH_LIMIT || (hello.ingressResume === true && hello.peer === "ingress"),
+    ),
   z.object({
     type: z.enum(["offer", "answer"]),
     version: z.literal(1),
@@ -215,6 +224,14 @@ const signalClientMessageSchema = z.discriminatedUnion("type", [
     id: identifierSchema,
   }),
   z.object({
+    type: z.literal("ingress-routes"),
+    version: z.literal(1),
+    requestId: identifierSchema,
+    webhookRoute: z.string().min(1).max(8_192).optional(),
+    githubRoute: z.string().min(1).max(16_384).optional(),
+    telegramRoute: z.string().min(1).max(16_384).optional(),
+  }),
+  z.object({
     type: z.literal("webhook-delivery-result"),
     version: z.literal(1),
     requestId: identifierSchema,
@@ -235,10 +252,28 @@ const signalClientMessageSchema = z.discriminatedUnion("type", [
     requestId: identifierSchema,
     status: z.union([z.literal(202), z.literal(400), z.literal(404), z.literal(503)]),
   }),
+  z.object({
+    type: z.literal("watch-delivery-result"),
+    version: z.literal(1),
+    requestId: identifierSchema,
+    status: z.union([
+      z.literal(200),
+      z.literal(400),
+      z.literal(401),
+      z.literal(403),
+      z.literal(404),
+      z.literal(413),
+      z.literal(429),
+      z.literal(503),
+    ]) satisfies z.ZodType<WatchRelayHostStatus>,
+    sealed: z
+      .string()
+      .refine((value) => isWatchRelaySealed(value, WATCH_RELAY_REPLY_SEALED_LIMIT))
+      .optional(),
+  }),
   telegramCallSchema,
 ]) satisfies z.ZodType<SignalClientMessage>;
 
-/** A decoded client frame. A `telegram-call` keeps the link between its `method` and its `params`. */
 export type DecodedSignalClientMessage = z.output<typeof signalClientMessageSchema>;
 export type TelegramCall = z.output<typeof telegramCallSchema>;
 

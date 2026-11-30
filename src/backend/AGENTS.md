@@ -83,6 +83,17 @@ user's computer, and it must finish with the disk that is free.
 After start, OpenBot replaces each imported Codex and Claude row of `provider_history_staging` with a
 hash, in small transactions, only at schema 64 or later: an older release cannot read a hash row, so
 the marker migration 64 makes it refuse the file. The file keeps its size; SQLite uses the free pages again.
+After that, it removes from each old thread event the `changedMessages` items that a replay does not
+need (`database/thread-event-compaction.ts`): one thread at a time, in small transactions, with each
+done thread in `thread_event_compaction` (migration 65, which older releases refuse). It also deletes a
+generated `conversation.snapshot-updated` row when, for each message of the row, a later update of that
+message has all its keys, so the replay gives the same chat. It runs at start and every 6 hours. A done
+thread runs again from its first event when the events after its `through_sequence` are at least its
+message count, and at least 1000, so the work grows with the thread. The rule uses the replay's own fold
+(`database/thread-message-fold.ts`). When you change the fold, run `bun scripts/thread-event-compaction-e2e.ts`.
+Each delete finds the activity rows of its event through the index of migration 70
+(`projection_thread_activities(thread_id, last_event_sequence)`); without it, one delete reads the
+whole table. When you change a delete of activity rows, run `bun scripts/thread-event-compaction-activities-e2e.ts`.
 
 - Do not rebuild, rewrite every row of, or `VACUUM` because of a large table unless the change needs
   it. Prefer `ADD COLUMN` with no default or a constant default, a new table, or a partial index.
@@ -123,8 +134,8 @@ controller per concern, each constructed and owned by the service; `openbot-data
 into modules under `database/`, leaving a ~560-line facade that had to keep its class name, instance
 identity, constructor signature and public surface because callers reach past it into `connection`
 and `dispatch`. The shape in both: one class per file, kebab-case, `<Name>Options` + `<Name>`,
-`readonly #` fields, a constructor that only assigns, and a doc comment saying what the class
-**owns** and that it never imports the facade. No barrel file.
+`readonly #` fields, and a constructor that only assigns. Each class **owns** one concern and never
+imports the facade. No barrel file.
 
 Two rules those controllers depend on and a reader cannot infer. They hold the core object and read
 `.connection` at each use — a cached handle survives `initialize()` and then silently addresses a

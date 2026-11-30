@@ -1,11 +1,3 @@
-/**
- * One section - the unassigned one included. A custom section is a folder: it stays visible while
- * empty so it can be dropped into, and it shows its chats first, then the folders in it.
- *
- * The unassigned section keeps its heading only once a custom section exists. Before that it is the
- * whole list, and "Unassigned" names it against nothing.
- */
-
 import { SIDEBAR_UNASSIGNED_SECTION_ID } from "@openbot/contracts/ipc";
 import { For, Match, Show, Switch } from "solid-js";
 import { useText } from "../../text";
@@ -15,11 +7,12 @@ import { SidebarSectionDraft } from "./SidebarSectionEditor";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { useSidebarScope } from "./sidebar-scope";
 
-export function SidebarAgentSection(sectionProps: { sectionId: string; depth: number }) {
+export function SidebarAgentSection(sectionProps: { sectionId: string; depth: number; stickyLevel: number }) {
   const {
     customSectionById,
     dragOffset,
     filteredChatsBySection,
+    listFiltered,
     props,
     sectionChildren,
     sectionDragClasses,
@@ -33,7 +26,8 @@ export function SidebarAgentSection(sectionProps: { sectionId: string; depth: nu
   const children = () => (custom() ? sectionChildren(sectionId()) : []);
   const name = () =>
     sectionId() === SIDEBAR_UNASSIGNED_SECTION_ID ? t("sidebar.section.unassigned") : (custom()?.name ?? "");
-  const headed = () => Boolean(custom()) || props.layout.sections.length > 0;
+  const headed = () =>
+    (Boolean(custom()) || props.layout.sections.length > 0) && !(listFiltered() && custom() && chats().length === 0);
   const collapsed = () => headed() && sectionIsCollapsed(sectionId());
   return (
     <Show when={name() && (chats().length > 0 || custom())}>
@@ -47,6 +41,7 @@ export function SidebarAgentSection(sectionProps: { sectionId: string; depth: nu
         aria-label={custom() ? sectionLabel(sectionId()) : name()}
         data-section-id={sectionId()}
         data-depth={custom() ? String(sectionProps.depth) : undefined}
+        data-sticky-level={custom() && headed() ? String(sectionProps.stickyLevel) : undefined}
       >
         <Show when={headed()}>
           <SidebarSectionHeader sectionId={sectionId()} name={name()} depth={sectionProps.depth} />
@@ -71,7 +66,13 @@ export function SidebarAgentSection(sectionProps: { sectionId: string; depth: nu
               )}
             </For>
             <For each={children()}>
-              {(childId) => <SidebarAgentSection sectionId={childId} depth={sectionProps.depth + 1} />}
+              {(childId) => (
+                <SidebarAgentSection
+                  sectionId={childId}
+                  depth={sectionProps.depth + 1}
+                  stickyLevel={headed() ? sectionProps.stickyLevel + 1 : sectionProps.stickyLevel}
+                />
+              )}
             </For>
             <Show when={custom()}>
               <SidebarSectionDraft parentId={sectionId()} />

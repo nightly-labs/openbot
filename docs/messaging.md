@@ -136,6 +136,10 @@ this computer never has it.
    every Telegram chat. It goes in the **Integrations** section of the sidebar.
 4. In the group, mention the bot (`@<bot> …`), or reply to one of its messages.
 
+A group that adds the bot in Telegram itself, without the link from OpenBot, is not linked. When a
+person mentions the bot there, or writes to it in a direct chat, the bot answers once a day that the
+chat is not linked and how to link it.
+
 A chat answers to one OpenBot server. Another account cannot link a chat that your server answers
 until you disconnect it. **Disconnect** makes the bot leave the chat and unlinks it. When it is the
 last linked chat, it also deletes the Telegram Orchestrator with its conversations, as for Slack.
@@ -344,6 +348,10 @@ while this computer has no Signal connection is lost, except for a hosted server
   server starts (a few minutes). A restart of Signal in that time loses it. After a restart of
   Signal, a Telegram or Discord message to a sleeping server starts it but is lost; send it again
   when the server is on. Slack sends its message again by itself.
+- A Slack event can be at most 512 KiB. A host older than this limit takes at most 64 KiB: Signal
+  answers 413 for a larger event, and Slack sends it again, then drops it. Signal does not keep an
+  event larger than 64 KiB for a sleeping server. It starts the server, and the server gets the event
+  when Slack sends it again.
 - When an agent asks another OpenBot agent for something in a Slack conversation, the reply comes
   back to that conversation. The agent then posts its answer in the same thread, and the original
   message keeps its reactions.

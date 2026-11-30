@@ -100,7 +100,10 @@ export const messages = {
   "error.import.transferAgentEnv": "{name}: أدخل قيم {names} مرة أخرى في الإعدادات.",
   "error.import.transferMcpValues":
     "{name}: أُضيف خادم MCP متوقفًا. تحقّق من أمره، وأدخل قيمه وعنوانه الكامل مرة أخرى، وشغّله في المتجر، التطبيقات.",
+  "error.import.transferMcpSignIn": "{name}: أُضيف التطبيق متوقفًا. اربطه مرة أخرى وشغّله في المتجر، التطبيقات.",
   "error.import.transferValuesCleared":
     "{name}: أُزيلت من وسائطه أو عنوانه القيم التي يمكن أن تحتوي على سر. أدخلها مرة أخرى في الإعدادات.",
   "error.import.transferSharedKept": "{number} من الملفات في المجلد المشترك موجودة هنا بالفعل، لذا تبقى كما هي.",
+  "error.import.transferPartSkipped":
+    "تعذّر استيراد بعض أجزاء الملف. الأجزاء الأخرى موجودة على هذا الخادم، لذا لا تستورد الملف مرة أخرى.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,12 +1,3 @@
-// Runs the real account server host and session tickets on a migrated SQLite database, with two
-// Signal homes configured. A host that asks for a home gets one by the rendezvous hash, keeps it,
-// moves only when that home failed for it, and its members follow it. Other host tickets, and a
-// Worker with no homes, name the entry Signal and no `signal` claim. Two requests that race store
-// one home. With home locations, a host gets one of the homes near the place of its request and
-// moves to it from a far home, but only when that home answers `/health/ready`.
-//
-// Run: bun apps/auth-api/scripts/remote-signal-homes-e2e.ts
-// It writes .openbot-build/remote-signal-homes-e2e/report.json and exits non-zero on a failure.
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -31,13 +22,13 @@ const REGION_URLS = {
 const REGION_HOMES = Object.entries(REGION_URLS)
   .map(([id, url]) => `${id}=${url}`)
   .join(",");
-// a and b in Helsinki, us in San Jose, au in Sydney.
 const REGION_LOCATIONS = "a=60.17:24.94, b=60.17:24.94, us=37.34:-121.89, au=-33.87:151.21";
 const PLACES = {
   berlin: { latitude: 52.52, longitude: 13.4 },
   newYork: { latitude: 40.71, longitude: -74.01 },
   sydney: { latitude: -33.87, longitude: 151.21 },
   tokyo: { latitude: 35.68, longitude: 139.69 },
+  beijing: { latitude: 39.9, longitude: 116.4 },
 };
 const WAIT_LIMIT_MS = 10_000;
 
@@ -62,13 +53,11 @@ const ticketKeys = {
   REMOTE_TICKET_KEY_ID: "ticket-1",
 };
 
-/** The `signal` claim of a ticket that the published key verifies, or "none". */
 async function signalClaim(ticket: string): Promise<string> {
   const { payload } = await jwtVerify(ticket, ticketKeyPair.publicKey, { audience: REMOTE_TICKET_AUDIENCE });
   return typeof payload.signal === "string" ? payload.signal : "none";
 }
 
-/** The rendezvous choice of the design over `ids`, computed apart from the Worker code. */
 function rendezvousOf<Id extends string>(hostId: string, ids: readonly Id[]): Id {
   const score = (id: string) => createHash("sha256").update(`${id}\n${hostId}`).digest().readBigUInt64BE(0);
   return ids.reduce((best, id) => (score(id) > score(best) ? id : best));
@@ -82,7 +71,6 @@ function machineToken(hostId: string): string {
   return `machine-token-${hostId}`;
 }
 
-/** Hosts with their owner and one open member session each, on one database. */
 async function hostsWithSessions(hostIds: string[]) {
   const database = await migratedDatabase();
   database
@@ -118,7 +106,10 @@ function storedHome(database: DatabaseSync, hostId: string): string {
   return row?.signal_home === null || row?.signal_home === undefined ? "none" : String(row.signal_home);
 }
 
-/** The Signal machines (host names) whose `/health/ready` fails, and each health URL that was asked. */
+function endFailureHold(database: DatabaseSync, hostId: string) {
+  database.prepare("UPDATE remote_hosts SET signal_home_failed_at = 1 WHERE host_id = ?").run(hostId);
+}
+
 const downMachines = new Set<string>();
 const healthRequests: string[] = [];
 async function healthFetch(input: string | URL | Request): Promise<Response> {
@@ -129,7 +120,14 @@ async function healthFetch(input: string | URL | Request): Promise<Response> {
   return new Response("{}", { status: 200 });
 }
 
-function plane(database: D1Database | DatabaseSync, homes: string, entryUrl = ENTRY_URL, locations = "") {
+function plane(
+  database: D1Database | DatabaseSync,
+  homes: string,
+  entryUrl = ENTRY_URL,
+  locations = "",
+  countries = "",
+  ingressHomeMode?: string,
+) {
   return new RemoteControlPlane(
     {
       DB: database instanceof DatabaseSync ? sqliteD1(database) : database,
@@ -137,15 +135,27 @@ function plane(database: D1Database | DatabaseSync, homes: string, entryUrl = EN
       REMOTE_SIGNAL_URL: entryUrl,
       REMOTE_SIGNAL_HOMES: homes,
       REMOTE_SIGNAL_HOME_LOCATIONS: locations,
+      REMOTE_SIGNAL_HOME_COUNTRIES: countries,
+      ...(ingressHomeMode === undefined ? {} : { SIGNAL_INGRESS_HOME_MODE: ingressHomeMode }),
     },
     { fetch: healthFetch },
   );
 }
 
+function ingressPlane(database: DatabaseSync, ingressHomeMode?: string) {
+  return plane(database, HOMES, ENTRY_URL, "", "", ingressHomeMode);
+}
+
 async function hostTicket(
   remote: RemoteControlPlane,
   hostId: string,
-  placement?: { signalHome: boolean | null; failedSignalUrl: string | null; location?: SignalLocation | null },
+  placement?: {
+    signalHome: boolean | null;
+    failedSignalUrl: string | null;
+    location?: SignalLocation | null;
+    country?: string | null;
+    preferredSignalHome?: string | null;
+  },
 ) {
   const answer = await Effect.runPromise(remote.issueHostTicket(hostId, machineToken(hostId), placement));
   return { signalUrl: answer.signalUrl, signal: await signalClaim(answer.ticket) };
@@ -156,7 +166,6 @@ async function sessionTicket(remote: RemoteControlPlane, hostId: string) {
   return { signalUrl: answer.signalUrl, signal: await signalClaim(answer.ticket) };
 }
 
-/** The error code of a failed operation, or "ok". */
 async function outcome<A, E>(operation: Effect.Effect<A, E>): Promise<string> {
   return Effect.runPromise(
     operation.pipe(
@@ -174,6 +183,12 @@ const asksFrom = (location: SignalLocation | null, failedSignalUrl: string | nul
   signalHome: true,
   failedSignalUrl,
   location,
+});
+const asksFromCountry = (location: SignalLocation | null, country: string, failedSignalUrl: string | null = null) => ({
+  signalHome: true,
+  failedSignalUrl,
+  location,
+  country,
 });
 
 async function aHostGetsKeepsAndMovesItsHome() {
@@ -311,10 +326,6 @@ async function anInvalidHomeListFailsClosed() {
   );
 }
 
-/**
- * Two requests of one host read no home, then both write. The D1 holds each home write until both
- * arrive, so the second write always finds the home of the first.
- */
 async function racingRequestsStoreOneHome() {
   const database = await hostsWithSessions(["host-1"]);
   const d1 = sqliteD1(database);
@@ -343,7 +354,6 @@ async function racingRequestsStoreOneHome() {
     return prepared;
   };
   const remote = plane(d1, HOMES);
-  // Each request excludes a different home, so each one chooses a different home.
   const [first, second] = await Promise.all([
     hostTicket(remote, "host-1", asks(HOME_URLS.a)),
     hostTicket(remote, "host-1", asks(HOME_URLS.b)),
@@ -427,6 +437,14 @@ async function hostsGetANearHome() {
     failed.signal === "us" && storedHome(database, "near-2") === "us",
     { failed },
   );
+  healthRequests.length = 0;
+  const held = await hostTicket(remote, "near-2", asksFrom(PLACES.sydney));
+  check(
+    "within an hour of the failure, the host keeps the San Jose home with no health request and no write",
+    held.signal === "us" && storedHome(database, "near-2") === "us" && healthRequests.length === 0,
+    { held, healthRequests: [...healthRequests] },
+  );
+  endFailureHold(database, "near-2");
   downMachines.add("signal-au.test");
   healthRequests.length = 0;
   const stillDown = await hostTicket(remote, "near-2", asksFrom(PLACES.sydney));
@@ -456,11 +474,92 @@ async function hostsGetANearHome() {
     { firstHome, failedAway, healthRequests: [...healthRequests] },
   );
   database.prepare("UPDATE remote_hosts SET signal_home = 'us' WHERE host_id = 'near-1'").run();
+  endFailureHold(database, "near-1");
   const tokyo = await hostTicket(remote, "near-1", asksFrom(PLACES.tokyo));
   check(
     "a host whose stored home is within the margin of the nearest home keeps it (Tokyo: Sydney 7,800 km, San Jose 8,200 km)",
     tokyo.signal === "us",
     { tokyo },
+  );
+}
+
+async function aChosenHomeWinsAndFallsBack() {
+  const database = await hostsWithSessions(["chosen-1", "chosen-2"]);
+  const remote = plane(database, REGION_HOMES, ENTRY_URL, REGION_LOCATIONS);
+  const chooses = (preferredSignalHome: string | null, failedSignalUrl: string | null = null) => ({
+    ...asksFrom(PLACES.berlin, failedSignalUrl),
+    preferredSignalHome,
+  });
+  const listed = await Effect.runPromise(remote.listSignalHomes("chosen-1", machineToken("chosen-1")));
+  check(
+    "the host lists each configured home with its URL",
+    JSON.stringify(listed.homes) === JSON.stringify(Object.entries(REGION_URLS).map(([id, url]) => ({ id, url }))),
+    { listed },
+  );
+  const refused = await outcome(remote.listSignalHomes("chosen-1", "wrong-token"));
+  check("a wrong host credential cannot list the homes", refused !== "ok", { refused });
+
+  const near = await hostTicket(remote, "chosen-1", chooses(null));
+  const chosen = await hostTicket(remote, "chosen-1", chooses("au"));
+  const member = await sessionTicket(remote, "chosen-1");
+  check(
+    "a host in Berlin that chooses Sydney gets Sydney, and its members follow",
+    near.signal !== "au" &&
+      chosen.signal === "au" &&
+      chosen.signalUrl === REGION_URLS.au &&
+      storedHome(database, "chosen-1") === "au" &&
+      member.signal === "au",
+    { near, chosen, member },
+  );
+  const failed = await hostTicket(remote, "chosen-1", chooses("au", REGION_URLS.au));
+  check(
+    "when the chosen home fails, the host gets a near home",
+    failed.signal !== "au" && storedHome(database, "chosen-1") === failed.signal,
+    { failed },
+  );
+  healthRequests.length = 0;
+  const held = await hostTicket(remote, "chosen-1", chooses("au"));
+  check(
+    "within an hour of the failure, the host keeps the near home and does not check the chosen home",
+    held.signal === failed.signal && storedHome(database, "chosen-1") === failed.signal && healthRequests.length === 0,
+    { held, healthRequests: [...healthRequests] },
+  );
+  endFailureHold(database, "chosen-1");
+  downMachines.add("signal-au.test");
+  const stillDown = await hostTicket(remote, "chosen-1", chooses("au"));
+  downMachines.delete("signal-au.test");
+  check(
+    "while the chosen home does not answer, the host keeps the near home",
+    stillDown.signal === failed.signal && storedHome(database, "chosen-1") === failed.signal,
+    { stillDown },
+  );
+  const back = await hostTicket(remote, "chosen-1", chooses("au"));
+  check(
+    "when the chosen home answers again, the host goes back to it",
+    back.signal === "au" && storedHome(database, "chosen-1") === "au",
+    { back },
+  );
+  const automatic = await hostTicket(remote, "chosen-1", chooses(null));
+  check(
+    "automatic again moves a host in Berlin from Sydney to a Helsinki home",
+    (automatic.signal === "a" || automatic.signal === "b") && storedHome(database, "chosen-1") === automatic.signal,
+    { automatic },
+  );
+  const unknown = await hostTicket(remote, "chosen-2", chooses("sg"));
+  check(
+    "a chosen home that is not configured gives the automatic home",
+    unknown.signal === rendezvousOf("chosen-2", ["a", "b"] as const),
+    { unknown },
+  );
+  const released = await hostTicket(remote, "chosen-2", {
+    signalHome: false,
+    failedSignalUrl: null,
+    preferredSignalHome: "au",
+  });
+  check(
+    "a host ticket without signalHome ignores the chosen home and names the entry",
+    released.signal === "none" && released.signalUrl === ENTRY_URL,
+    { released },
   );
 }
 
@@ -496,6 +595,308 @@ async function invalidLocationsFailClosed() {
   );
 }
 
+async function hostsInAListedCountryGetItsHomes() {
+  const hostIds = ["cn-1", "cn-2", "cn-3", "cn-4", "cn-5", "cn-6", "cn-7", "cn-8", "de-1"];
+  const database = await hostsWithSessions(hostIds);
+  const remote = plane(database, REGION_HOMES, ENTRY_URL, REGION_LOCATIONS, "CN=us+au");
+  const chinaHomes = ["us", "au"] as const;
+  const withoutRule = await hostTicket(
+    plane(database, REGION_HOMES, ENTRY_URL, REGION_LOCATIONS),
+    "cn-8",
+    asksFromCountry(PLACES.beijing, "CN"),
+  );
+  check("with no country rule, a host in Beijing gets a Helsinki home", ["a", "b"].includes(withoutRule.signal), {
+    withoutRule,
+  });
+  const placed: Record<string, string> = {};
+  for (const hostId of ["cn-1", "cn-2", "cn-3", "cn-4", "cn-5"])
+    placed[hostId] = (await hostTicket(remote, hostId, asksFromCountry(PLACES.beijing, "CN"))).signal;
+  check(
+    "hosts in Beijing get the rendezvous choice of the homes of their country, and use both",
+    Object.entries(placed).every(([hostId, home]) => home === rendezvousOf(hostId, chinaHomes)) &&
+      new Set(Object.values(placed)).size === 2,
+    { placed },
+  );
+  const noPlace = await hostTicket(remote, "cn-6", asksFromCountry(null, "CN"));
+  check(
+    "a host in a listed country with no known place gets a home of its country",
+    noPlace.signal === rendezvousOf("cn-6", chinaHomes),
+    { noPlace },
+  );
+  const berlin = await hostTicket(remote, "de-1", asksFromCountry(PLACES.berlin, "DE"));
+  check("a host in a country that is not listed keeps the distance rule", ["a", "b"].includes(berlin.signal), {
+    berlin,
+  });
+
+  database.prepare("UPDATE remote_hosts SET signal_home = 'a' WHERE host_id = 'cn-7'").run();
+  const before = await sessionTicket(remote, "cn-7");
+  const moved = await hostTicket(remote, "cn-7", asksFromCountry(PLACES.beijing, "CN"));
+  const followed = await sessionTicket(remote, "cn-7");
+  check(
+    "a host in China with a stored Helsinki home moves to a home of its country, and its members follow",
+    before.signal === "a" &&
+      moved.signal === rendezvousOf("cn-7", chinaHomes) &&
+      storedHome(database, "cn-7") === moved.signal &&
+      followed.signal === moved.signal,
+    { before, moved, followed },
+  );
+  const other = rendezvousOf("cn-1", chinaHomes) === "us" ? "au" : "us";
+  database.prepare("UPDATE remote_hosts SET signal_home = ? WHERE host_id = 'cn-1'").run(other);
+  const kept = await hostTicket(remote, "cn-1", asksFromCountry(PLACES.beijing, "CN"));
+  check("a host in China keeps a stored home of its country that the hash would not choose", kept.signal === other, {
+    kept,
+    other,
+  });
+  const failed = await hostTicket(remote, "cn-1", asksFromCountry(PLACES.beijing, "CN", REGION_URLS[other]));
+  check(
+    "a host in China whose home failed gets the other home of its country",
+    failed.signal === (other === "us" ? "au" : "us") && storedHome(database, "cn-1") === failed.signal,
+    { failed },
+  );
+  const usOnly = plane(database, REGION_HOMES, ENTRY_URL, REGION_LOCATIONS, "CN=us");
+  const fallback = await hostTicket(usOnly, "cn-2", asksFromCountry(PLACES.beijing, "CN", REGION_URLS.us));
+  check(
+    "when the only home of its country failed, the distance rule chooses again (Helsinki for Beijing)",
+    ["a", "b"].includes(fallback.signal),
+    { fallback },
+  );
+  const placedInChina = await hostTicket(remote, "cn-3", asksFromCountry(PLACES.beijing, "CN"));
+  const reverted = plane(database, REGION_HOMES, ENTRY_URL, REGION_LOCATIONS, "");
+  const movedBack = await hostTicket(reverted, "cn-3", asksFromCountry(PLACES.beijing, "CN"));
+  const membersBack = await sessionTicket(reverted, "cn-3");
+  check(
+    "after the country rule is set to empty, a host in China moves back to a Helsinki home, and its members follow",
+    ["us", "au"].includes(placedInChina.signal) &&
+      ["a", "b"].includes(movedBack.signal) &&
+      storedHome(database, "cn-3") === movedBack.signal &&
+      membersBack.signal === movedBack.signal,
+    { placedInChina, movedBack, membersBack },
+  );
+}
+
+async function invalidCountriesFailClosed() {
+  const database = await hostsWithSessions(["host-1"]);
+  const invalid = {
+    "a country rule with a home that is not configured": "CN=us+hk",
+    "a country rule with no home": "CN=",
+    "a lower-case country code": "cn=us",
+    "a country code with three letters": "CHN=us",
+    "a duplicate country": "CN=us, CN=au",
+    "a duplicate home in one country": "CN=us+us",
+    "a country rule with no equals sign": "CN",
+  };
+  for (const [name, countries] of Object.entries(invalid)) {
+    const remote = plane(database, REGION_HOMES, ENTRY_URL, REGION_LOCATIONS, countries);
+    const host = await outcome(
+      remote.issueHostTicket("host-1", machineToken("host-1"), asksFromCountry(PLACES.beijing, "CN")),
+    );
+    const member = await outcome(remote.issueSessionTicket("owner", "session-host-1", "client-public-key"));
+    check(
+      `${name} fails each ticket with remote_not_configured`,
+      host === "remote_not_configured" && member === "remote_not_configured",
+      { host, member },
+    );
+  }
+  const rolledBack = await hostTicket(
+    plane(database, "", ENTRY_URL, REGION_LOCATIONS, "CN=us+au"),
+    "host-1",
+    asksFromCountry(PLACES.beijing, "CN"),
+  );
+  check(
+    "an empty home list with a country rule still set rolls back to the entry Signal",
+    rolledBack.signal === "none" && rolledBack.signalUrl === ENTRY_URL,
+    { rolledBack },
+  );
+}
+
+async function aSignalLearnsWhichHostsHaveAnotherHome() {
+  const database = await hostsWithSessions(["host-here", "host-moved", "host-entry", "host-retired"]);
+  const remote = plane(database, HOMES);
+  const setHome = (hostId: string, home: string | null) =>
+    database.prepare("UPDATE remote_hosts SET signal_home = ? WHERE host_id = ?").run(home, hostId);
+  setHome("host-here", "a");
+  setHome("host-moved", "b");
+  setHome("host-entry", null);
+  setHome("host-retired", "old");
+  const reported = ["host-here", "host-moved", "host-entry", "host-retired", "host-unknown", "host-moved"];
+  const fromA = await Effect.runPromise(remote.signalHostsHomedElsewhere("a", reported));
+  check(
+    "Signal a learns that only the host with the stored home b has another home",
+    JSON.stringify(fromA) === JSON.stringify(["host-moved"]),
+    { fromA },
+  );
+  const fromB = await Effect.runPromise(remote.signalHostsHomedElsewhere("b", reported));
+  check(
+    "Signal b learns that the host with the stored home a has another home",
+    JSON.stringify(fromB) === JSON.stringify(["host-here"]),
+    { fromB },
+  );
+  const fromUnknown = await Effect.runPromise(remote.signalHostsHomedElsewhere("zz", reported));
+  check("a Signal that is not a configured home learns no host", fromUnknown.length === 0, { fromUnknown });
+  const stored = reported.slice(0, 4).map((hostId) => storedHome(database, hostId));
+  check(
+    "the check does not change a stored home",
+    JSON.stringify(stored) === JSON.stringify(["a", "b", "none", "old"]),
+    { stored },
+  );
+  const withoutHomes = await Effect.runPromise(plane(database, "").signalHostsHomedElsewhere("a", reported));
+  check("with no home list, no Signal learns a host", withoutHomes.length === 0, { withoutHomes });
+}
+
+async function aSignalLearnsTheIngressHome() {
+  const database = await migratedDatabase();
+  const withHomes = await Effect.runPromise(plane(database, HOMES).ingressHome(null));
+  check(
+    "the ingress home is the entry Signal as an https origin with no home ID",
+    JSON.stringify(withHomes) === JSON.stringify({ id: null, url: "https://signal.test" }),
+    { withHomes },
+  );
+  const local = await Effect.runPromise(plane(database, "", "ws://127.0.0.1:8081/v1/signal").ingressHome(null));
+  check(
+    "a local ws entry gives an http ingress home",
+    JSON.stringify(local) === JSON.stringify({ id: null, url: "http://127.0.0.1:8081" }),
+    { local },
+  );
+  const none = await Effect.runPromise(plane(database, "", "").ingressHome(null));
+  check("with no entry Signal there is no ingress home", none === null, { none });
+}
+
+function storedIngressHome(database: DatabaseSync, hostId: string): string {
+  const row = database.prepare("SELECT ingress_signal_home FROM remote_hosts WHERE host_id = ?").get(hostId);
+  return row?.ingress_signal_home === null || row?.ingress_signal_home === undefined
+    ? "none"
+    : String(row.ingress_signal_home);
+}
+
+function rowsChanged(database: DatabaseSync): number {
+  return Number(database.prepare("SELECT total_changes() AS changes").get()?.changes ?? 0);
+}
+
+async function ingressTicket(remote: RemoteControlPlane, hostId: string, request: "place" | "entry" | "keep" | null) {
+  const answer = await Effect.runPromise(
+    remote.issueIngressTickets(hostId, machineToken(hostId), new Set(["webhook"] as const), request),
+  );
+  return { signalUrl: answer.signalUrl, signal: await signalClaim(answer.ticket) };
+}
+
+async function ingressAnswer(remote: RemoteControlPlane, hostId: string | null) {
+  return JSON.stringify(await Effect.runPromise(remote.ingressHome(hostId)));
+}
+
+async function anIngressSocketFollowsTheSwitch() {
+  const database = await hostsWithSessions(["host-ingress", "host-no-home"]);
+  const expected = rendezvous("host-ingress");
+  await hostTicket(ingressPlane(database, "on"), "host-ingress", asks());
+  const entryAnswer = JSON.stringify({ id: null, url: "https://signal.test" });
+  const homeAnswer = JSON.stringify({ id: expected, url: `https://signal-${expected}.test` });
+
+  for (const mode of [undefined, "", "off", "yes"]) {
+    const off = ingressPlane(database, mode);
+    const before = rowsChanged(database);
+    const placed = await ingressTicket(off, "host-ingress", "place");
+    const changed = rowsChanged(database) - before;
+    const answer = await ingressAnswer(off, "host-ingress");
+    check(
+      `with the switch ${mode === undefined ? "absent" : JSON.stringify(mode)}, a request for the home gets the entry Signal, no claim, no row write, and route-wake answers the entry`,
+      placed.signal === "none" &&
+        placed.signalUrl === ENTRY_URL &&
+        changed === 0 &&
+        storedIngressHome(database, "host-ingress") === "none" &&
+        answer === entryAnswer,
+      { placed, changed, answer, stored: storedIngressHome(database, "host-ingress") },
+    );
+  }
+
+  const on = ingressPlane(database, "on");
+  const before = rowsChanged(database);
+  const placed = await ingressTicket(on, "host-ingress", "place");
+  const firstWrites = rowsChanged(database) - before;
+  check(
+    "with the switch on, a request for the home gets the home of the host ticket, its claim and its URL, and stores it",
+    placed.signal === expected &&
+      placed.signalUrl === HOME_URLS[expected] &&
+      storedIngressHome(database, "host-ingress") === expected &&
+      firstWrites === 1,
+    { placed, firstWrites, stored: storedIngressHome(database, "host-ingress") },
+  );
+  const answer = await ingressAnswer(on, "host-ingress");
+  check("route-wake answers the same home as an https origin with its ID", answer === homeAnswer, { answer });
+  const notHosted = await ingressAnswer(on, null);
+  check("route-wake for a route with no host answers the entry", notHosted === entryAnswer, { notHosted });
+
+  const againBefore = rowsChanged(database);
+  const again = await ingressTicket(on, "host-ingress", "place");
+  const keepBefore = rowsChanged(database);
+  const kept = await ingressTicket(on, "host-ingress", "keep");
+  const keepWrites = rowsChanged(database) - keepBefore;
+  check(
+    "a second request for the same home and a request that keeps the home write no row",
+    again.signal === expected && kept.signal === expected && keepBefore - againBefore === 0 && keepWrites === 0,
+    { again, kept, againWrites: keepBefore - againBefore, keepWrites },
+  );
+
+  const drain = ingressPlane(database, "drain");
+  const drained = await ingressAnswer(drain, "host-ingress");
+  const drainedTicket = await ingressTicket(drain, "host-ingress", "place");
+  const afterDrain = await ingressAnswer(drain, "host-ingress");
+  check(
+    "in drain mode, route-wake answers the stored home until the host gets new tickets, and new tickets name the entry",
+    drained === homeAnswer &&
+      drainedTicket.signal === "none" &&
+      drainedTicket.signalUrl === ENTRY_URL &&
+      storedIngressHome(database, "host-ingress") === "none" &&
+      afterDrain === entryAnswer,
+    { drained, drainedTicket, afterDrain },
+  );
+
+  await ingressTicket(on, "host-ingress", "place");
+  const atEntry = await ingressTicket(on, "host-ingress", "entry");
+  const entryAfter = await ingressAnswer(on, "host-ingress");
+  check(
+    "a request for the entry gets the entry Signal, removes the stored home, and route-wake answers the entry",
+    atEntry.signal === "none" &&
+      atEntry.signalUrl === ENTRY_URL &&
+      storedIngressHome(database, "host-ingress") === "none" &&
+      entryAfter === entryAnswer,
+    { atEntry, entryAfter },
+  );
+
+  await ingressTicket(on, "host-ingress", "place");
+  const released = await ingressTicket(on, "host-ingress", null);
+  check(
+    "a released desktop that sends no ingress home gets the entry Signal and removes the stored home",
+    released.signal === "none" &&
+      released.signalUrl === ENTRY_URL &&
+      storedIngressHome(database, "host-ingress") === "none",
+    { released },
+  );
+
+  const noHome = await ingressTicket(on, "host-no-home", "place");
+  check(
+    "a host with no Signal home gets the entry Signal for its ingress socket",
+    noHome.signal === "none" &&
+      noHome.signalUrl === ENTRY_URL &&
+      storedIngressHome(database, "host-no-home") === "none",
+    { noHome },
+  );
+
+  await ingressTicket(on, "host-ingress", "place");
+  const retired = plane(
+    database,
+    `${expected === "a" ? "b" : "a"}=${HOME_URLS[expected === "a" ? "b" : "a"]}`,
+    ENTRY_URL,
+    "",
+    "",
+    "on",
+  );
+  const retiredAnswer = await ingressAnswer(retired, "host-ingress");
+  check(
+    "when the stored ingress home is no longer configured, route-wake answers the entry",
+    retiredAnswer === entryAnswer,
+    { retiredAnswer },
+  );
+}
+
 const scenarios = [
   aHostGetsKeepsAndMovesItsHome,
   noHomesKeepsTheEntrySignal,
@@ -503,7 +904,13 @@ const scenarios = [
   racingRequestsStoreOneHome,
   hostsSpreadOverTheHomes,
   hostsGetANearHome,
+  aChosenHomeWinsAndFallsBack,
   invalidLocationsFailClosed,
+  hostsInAListedCountryGetItsHomes,
+  invalidCountriesFailClosed,
+  aSignalLearnsWhichHostsHaveAnotherHome,
+  aSignalLearnsTheIngressHome,
+  anIngressSocketFollowsTheSwitch,
 ];
 for (const scenario of scenarios) {
   try {

@@ -1,23 +1,5 @@
-// Adds a second Gemini account end to end on the real driver, `ProviderRuntime` and account store,
-// with a fake Antigravity CLI that prints its version, takes its folders as `--gemini-dir` (an absolute
-// path) and `--app-data-dir`, and keeps its token in `antigravity-oauth-token` there, as
-// the CLI 1.5.3 and later do when `WSL_DISTRO_NAME` is set. A local `node:http` fake of Google's Code
-// Assist service (`OPENBOT_DEV_ANTIGRAVITY_CODE_ASSIST_URL`) answers the usage reads. Checks that a
-// CLI before 1.5.3 offers no account after the first; that the first spawn copies the refresh token of
-// a 1.4 `acp_token.json` into a new token file at mode 0600 before the CLI starts, writes the sign-in
-// method and a marker, and keeps the old file; that a sign-in on the host opens Google's page through
-// OpenBot's `open` command and writes the token in the account's folder only; that every process gets
-// the flags of its own folder and `WSL_DISTRO_NAME`, that the first account keeps the saved API key and
-// no account process gets it; that the account lists its own models (#5217) and its usage reading sends
-// only its own token; that a Reconnect signs the account out first; that Remove deletes the folder;
-// that a new account stays when its usage reading fails after the sign-in; that the first account's
-// token files are never changed or moved; that the marker stops a second copy after the new token is
-// deleted; and that a 1.4 folder whose settings name another sign-in is not copied.
-// `bun scripts/antigravity-accounts-e2e.ts`.
-// Writes .openbot-build/antigravity-accounts-e2e/report.json.
 import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ProviderAccountStatus } from "@openbot/contracts/ipc";
@@ -33,19 +15,14 @@ import { BUILT_IN_PROVIDER_DRIVERS, NO_PROVIDER_CREDENTIALS } from "../src/backe
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-accounts-e2e");
 const SAVED_KEY = "fake-gemini-key-for-the-first-account";
-const GOOGLE_PAGE = "https://accounts.google.com/o/oauth2/auth?client_id=fake&state=fake";
-const PROJECT = "fake-account-project";
+const GOOGLE_PAGE = "https://accounts.google.com/o/oauth2/auth?client_id=fake&state=fake&prompt=consent";
+const GOOGLE_PAGE_WITH_CHOOSER =
+  "https://accounts.google.com/o/oauth2/auth?client_id=fake&state=fake&prompt=consent+select_account";
 const TOKEN_FILE = "antigravity-oauth-token";
 const LEGACY_TOKEN_FILE = "acp_token.json";
 const MARKER = "openbot-token-imported";
+const SAME_EMAIL = "same.person@example.com";
 
-// Each process appends its argv, its folder and its environment, and each method it was called with,
-// to `FAKE_AGY_LOG`. The folder comes from the flags only, as the real CLI ignores `GEMINI_HOME`.
-// `authenticate` with `oauth-personal` gives Google's page to the `open` (macOS) or `xdg-open` (Linux)
-// command that it finds first on `PATH`, as the real CLI does. It runs only OpenBot's own command, in
-// an `openbot-sign-in-*` folder, so no real browser opens. It writes the token when the file
-// `FAKE_AGY_APPROVE` exists: the test writes it when the page opens. A folder other than
-// `FAKE_AGY_FREE_HOME` is a paid plan, which also serves `gemini-fake-pro`.
 const fakeAntigravity = (version: string) => `#!/usr/bin/env node
 if (process.argv[2] === "--version") {
   process.stdout.write("${version}\\n");
@@ -114,7 +91,7 @@ function handle(message) {
             expiry: new Date(Date.now() + 3600000).toISOString(),
           },
           auth_method: "consumer",
-          id_token_email: "",
+          id_token_email: process.env.FAKE_AGY_EMAIL ?? "",
         }), { mode: 0o600 });
         write({ id: message.id, result: {} });
       }, 20);
@@ -163,11 +140,6 @@ interface LogEntry {
   tokenAtStart?: boolean;
 }
 
-interface QuotaCall {
-  path: string | undefined;
-  authorization: string | undefined;
-}
-
 interface Report {
   passed: boolean;
   oldRuntime?: { accounts: boolean; connectError: string };
@@ -189,15 +161,16 @@ interface Report {
     argv: string[][];
     wsl: (string | null | undefined)[];
   };
-  accountUsage?: { quotaCalls: QuotaCall[]; usedPercent: number | undefined };
+  accountUsage?: { googleRequests: string[]; reading: boolean };
   idleUsage?: { processesStarted: number };
   busyReconnect?: { error: string; loggedOut: boolean; agentProcessKept: boolean };
   reconnect?: { logoutFirst: boolean; agentProcessStopped: boolean; accountState: string | undefined };
   remove?: { folderLeft: boolean; rows: number };
-  failedUsage?: { quotaCalls: number; stored: number; accountState: string | undefined };
+  signInAgain?: { googleRequests: string[]; stored: number; accountState: string | undefined };
   firstAccountTokens?: { legacyUnchanged: boolean; importedUnchanged: boolean };
   noSecondImport?: { tokenAtStart: boolean | undefined; tokenFile: boolean; legacyUnchanged: boolean };
   otherSignIn?: { tokenFile: boolean; marker: boolean; legacyUnchanged: boolean; started: boolean };
+  sameLogin?: { ownEmailAtStart: string | null; error: string; stored: number; rows: number };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-accounts-e2e-"));
@@ -206,55 +179,24 @@ const approve = join(root, "approve");
 const defaultHome = join(root, "default-gemini");
 const defaultData = join(defaultHome, "antigravity-acp");
 const report: Report = { passed: false };
-const savedEnvironment = {
-  GEMINI_HOME: process.env.GEMINI_HOME,
-  OPENBOT_DEV_ANTIGRAVITY_CODE_ASSIST_URL: process.env.OPENBOT_DEV_ANTIGRAVITY_CODE_ASSIST_URL,
-};
+const savedEnvironment = { GEMINI_HOME: process.env.GEMINI_HOME };
 process.env.FAKE_AGY_LOG = log;
 process.env.FAKE_AGY_APPROVE = approve;
 process.env.FAKE_AGY_FREE_HOME = defaultHome;
-// The first account's folder: the runtime's own processes inherit it. Never the user's `~/.gemini`.
 process.env.GEMINI_HOME = defaultHome;
 delete process.env.OPENBOT_ANTIGRAVITY_PATH;
 
-/** Code Assist answers each usage read; `usageFails` makes it answer 500. */
-const quotaCalls: QuotaCall[] = [];
-let usageFails = false;
-const quotaServer = createServer((request, response) => {
-  request.resume();
-  request.on("end", () => {
-    quotaCalls.push({ path: request.url, authorization: request.headers.authorization });
-    response.setHeader("Content-Type", "application/json");
-    if (usageFails) {
-      response.statusCode = 500;
-      return response.end(JSON.stringify({ error: { code: 500, message: "Quota service unavailable" } }));
-    }
-    if (request.url === "/v1internal:loadCodeAssist")
-      return response.end(JSON.stringify({ cloudaicompanionProject: PROJECT }));
-    response.end(
-      JSON.stringify({
-        groups: [
-          {
-            displayName: "Gemini Models",
-            description: "Models within this group: Gemini Flash, Gemini Pro",
-            buckets: [
-              {
-                displayName: "Weekly Limit Remaining",
-                window: "weekly",
-                resetTime: "2026-11-17T11:59:31Z",
-                remainingFraction: 0.5,
-              },
-            ],
-          },
-        ],
-      }),
-    );
-  });
-});
-await new Promise<void>((done) => quotaServer.listen(0, "127.0.0.1", done));
-const quotaAddress = quotaServer.address();
-assert.ok(quotaAddress !== null && typeof quotaAddress === "object");
-process.env.OPENBOT_DEV_ANTIGRAVITY_CODE_ASSIST_URL = `http://127.0.0.1:${quotaAddress.port}/v1internal`;
+const googleRequests: string[] = [];
+const sendRequest = globalThis.fetch;
+globalThis.fetch = Object.assign(
+  (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (!url.hostname.endsWith("googleapis.com")) return sendRequest(input, init);
+    googleRequests.push(url.origin + url.pathname);
+    return Promise.reject(new Error("This check sends nothing to Google."));
+  },
+  { preconnect: sendRequest.preconnect },
+);
 
 async function entries(): Promise<LogEntry[]> {
   const text = await readFile(log, "utf8").catch(() => "");
@@ -271,7 +213,6 @@ async function exists(path: string): Promise<boolean> {
   );
 }
 
-/** A managed install, `<root>/<version>/bin/antigravity`. */
 async function cli(version: string): Promise<string> {
   const executable = join(root, "antigravity", version, "bin", "antigravity");
   await mkdir(join(root, "antigravity", version, "bin"), { recursive: true });
@@ -280,7 +221,6 @@ async function cli(version: string): Promise<string> {
   return executable;
 }
 
-/** Writes a 1.4 server's folder: its token file and, when given, the chosen sign-in. */
 async function legacyFolder(folder: string, refreshToken: string, signIn?: string): Promise<string> {
   await mkdir(folder, { recursive: true });
   const legacy = JSON.stringify({
@@ -297,10 +237,13 @@ async function legacyFolder(folder: string, refreshToken: string, signIn?: strin
 const database = new OpenBotDatabase(join(root, "profile"));
 const agents = new AgentStore(join(root, "profile"), join(root, "home"), database);
 
-/** The agents that run a turn now. */
 const busyAgents = new Set<string>();
 
-function createRuntime(executable: string, accounts: ProviderAccountStore): ProviderRuntime {
+function createRuntime(
+  executable: string,
+  accounts: ProviderAccountStore,
+  savedKey: string | null = SAVED_KEY,
+): ProviderRuntime {
   return new ProviderRuntime({
     offProviders: BUILT_IN_PROVIDER_DRIVERS.map((driver) => driver.id).filter((id) => id !== "antigravity"),
     conversation: new ConversationRuntime(
@@ -329,7 +272,7 @@ function createRuntime(executable: string, accounts: ProviderAccountStore): Prov
     preferredProvider: "antigravity",
     clientFactory: null,
     bundledExecutables: { antigravity: executable },
-    credentials: { ...NO_PROVIDER_CREDENTIALS, apiKey: (provider) => (provider === "antigravity" ? SAVED_KEY : null) },
+    credentials: { ...NO_PROVIDER_CREDENTIALS, apiKey: (provider) => (provider === "antigravity" ? savedKey : null) },
     accounts,
     redactMcp: (text) => text,
   });
@@ -343,14 +286,12 @@ async function stop(runtime: ProviderRuntime): Promise<void> {
   for (const client of await runCauseEffect(runtime.dispose())) await runCauseEffect(client.stop());
 }
 
-/** Opens Google's page as a host's live view does: the user finishes the sign-in there. */
 const pageOpened: string[] = [];
 async function openPage(url: string): Promise<void> {
   pageOpened.push(url);
   await writeFile(approve, "");
 }
 
-/** Whether a process got the flags of `home` and `WSL_DISTRO_NAME`, as the driver must pass them. */
 function startedIn(entry: LogEntry, home: string): boolean {
   const geminiDir = entry.argv?.find((arg) => arg.startsWith("--gemini-dir="))?.slice("--gemini-dir=".length);
   return (
@@ -364,10 +305,8 @@ function startedIn(entry: LogEntry, home: string): boolean {
 
 let runtime: ProviderRuntime | undefined;
 try {
-  // The first account was signed in on 1.4: its token is in the old file.
   const defaultLegacy = await legacyFolder(defaultData, "first-account", "oauth-personal");
 
-  // 1. A CLI before 1.5.3 may ignore the folder flags, so it offers no account after the first.
   const oldStore = new ProviderAccountStore(join(root, "old-accounts.json"), join(root, "old-accounts"));
   await runCauseEffect(oldStore.load());
   runtime = createRuntime(await cli("1.5.2"), oldStore);
@@ -382,7 +321,6 @@ try {
   assert.equal(connectError, sourceText("error.provider.accountsUnsupported", { provider: "Gemini" }));
   assert.equal(oldStore.list().length, 0);
 
-  // The first spawn copied the 1.4 refresh token before the CLI started, and kept the old file.
   const imported = await readFile(join(defaultData, TOKEN_FILE), "utf8");
   const importedToken = JSON.parse(imported);
   report.tokenImport = {
@@ -408,7 +346,6 @@ try {
   await stop(runtime);
   runtime = undefined;
 
-  // 2. A sign-in on the host: Google's page opens, and the token goes in the account's folder.
   await rm(log, { force: true });
   const store = new ProviderAccountStore(join(root, "accounts.json"), join(root, "accounts"));
   await runCauseEffect(store.load());
@@ -421,15 +358,12 @@ try {
   const accountHome = store.home(account);
   const tokenInAccount = await exists(join(accountHome, "antigravity-acp", TOKEN_FILE));
   report.signIn = { pageOpened: [...pageOpened], accountState: accountRows(runtime)?.[1]?.state, tokenInAccount };
-  assert.deepEqual(pageOpened, [GOOGLE_PAGE]);
+  assert.deepEqual(pageOpened, [GOOGLE_PAGE_WITH_CHOOSER], "Google shows the account chooser for a new account");
   assert.equal(report.signIn.accountState, "connected");
   assert.ok(tokenInAccount);
   assert.equal(await readFile(join(defaultData, TOKEN_FILE), "utf8"), imported);
   assert.equal(await readFile(join(defaultData, LEGACY_TOKEN_FILE), "utf8"), defaultLegacy);
 
-  // The account check reads the account's own models: its plan serves one that the first account's
-  // does not, and the catalogue of the first account stays as it was. The row carries only that one;
-  // the picker adds it to the catalogue, which keeps the models an admin turned off out (#5217).
   report.models = {
     firstAccount: runtime
       .listModels()
@@ -444,9 +378,6 @@ try {
     ["gemini-fake", "gemini-fake-pro"],
   );
 
-  // 3. The first account keeps the saved key. Every process of the new account runs in its folder,
-  // the sign-in and the account check included, and none of them gets the key. Each process gets the
-  // folder flags and `WSL_DISTRO_NAME`.
   const starts = (await entries()).filter((entry) => entry.event === "start");
   const firstAccount = starts.filter((entry) => entry.home === defaultHome);
   const accountProcesses = starts.filter((entry) => entry.home === accountHome);
@@ -474,24 +405,14 @@ try {
     "an account process never authenticates with the key",
   );
 
-  // The check read the account's usage from Code Assist with its own token. The first account has a
-  // saved key, so its token is never sent.
   const usage = await runCauseEffect(runtime.accountUsage());
   report.accountUsage = {
-    quotaCalls: [...quotaCalls],
-    usedPercent: usage.limits.find((limit) => limit.accountId === account.id)?.secondary?.usedPercent,
+    googleRequests: [...googleRequests],
+    reading: usage.limits.some((limit) => limit.accountId === account.id && (limit.primary || limit.secondary)),
   };
-  assert.ok(
-    quotaCalls.some((call) => call.path === "/v1internal:retrieveUserQuotaSummary"),
-    "the check read the account's quota",
-  );
-  assert.ok(
-    quotaCalls.every((call) => call.authorization === `Bearer access:${accountHome}`),
-    "only the account's own token is sent",
-  );
-  assert.equal(report.accountUsage.usedPercent, 50, "the account's reading is its own quota");
+  assert.deepEqual(report.accountUsage.googleRequests, [], "the usage read sends nothing to Google");
+  assert.equal(report.accountUsage.reading, false, "Gemini shows no plan usage");
 
-  // 4. A Reconnect signs the account out, so it waits while an agent on the account runs a turn.
   await runCauseEffect(agents.initialize());
   const created = await runCauseEffect(
     agents.createAgent({ name: "Second", description: "", avatarSeed: "second", avatarHue: null }),
@@ -515,7 +436,6 @@ try {
   assert.equal(report.busyReconnect.loggedOut, false);
   assert.ok(report.busyReconnect.agentProcessKept);
 
-  // When no turn runs, it stops the agent's process, which kept the old token, and signs out first.
   await runCauseEffect(runtime.signInProviderAccountOnHost("antigravity", account.id, openPage));
   const reconnect = (await entries()).filter(
     (entry) => entry.home === accountHome && (entry.event === "logout" || entry.event === "authenticate"),
@@ -528,9 +448,8 @@ try {
   assert.ok(report.reconnect.logoutFirst);
   assert.ok(report.reconnect.agentProcessStopped);
   assert.equal(report.reconnect.accountState, "connected");
-  assert.equal(pageOpened.length, 2);
+  assert.deepEqual(pageOpened, [GOOGLE_PAGE_WITH_CHOOSER, GOOGLE_PAGE_WITH_CHOOSER]);
 
-  // A usage read of an idle account starts no process.
   const startsBeforeUsage = (await entries()).filter((entry) => entry.event === "start").length;
   await runCauseEffect(runtime.accountUsage());
   report.idleUsage = {
@@ -538,33 +457,22 @@ try {
   };
   assert.equal(report.idleUsage.processesStarted, 0);
 
-  // 5. Remove deletes the account's folder with its token.
   await runCauseEffect(runtime.removeProviderAccount("antigravity", account.id));
   report.remove = { folderLeft: await exists(accountHome), rows: accountRows(runtime)?.length ?? 0 };
   assert.equal(report.remove.folderLeft, false);
   assert.equal(report.remove.rows, 1);
 
-  // 6. A new account whose usage reading fails after the sign-in stays: the sign-in worked.
   await rm(log, { force: true });
-  quotaCalls.length = 0;
-  usageFails = true;
   await runCauseEffect(runtime.signInProviderAccountOnHost("antigravity", null, openPage));
-  const [failed] = store.list("antigravity");
-  report.failedUsage = {
-    quotaCalls: quotaCalls.length,
+  report.signInAgain = {
+    googleRequests: [...googleRequests],
     stored: store.list("antigravity").length,
     accountState: accountRows(runtime)?.[1]?.state,
   };
-  assert.ok(failed);
-  assert.ok(
-    quotaCalls.some((call) => call.authorization === `Bearer access:${store.home(failed)}`),
-    "the check asked for the usage",
-  );
-  assert.equal(report.failedUsage.stored, 1);
-  assert.equal(report.failedUsage.accountState, "connected");
-  usageFails = false;
+  assert.deepEqual(report.signInAgain.googleRequests, [], "the sign-in check sends nothing to Google");
+  assert.equal(report.signInAgain.stored, 1);
+  assert.equal(report.signInAgain.accountState, "connected");
 
-  // The first account's token files were never changed or moved.
   report.firstAccountTokens = {
     legacyUnchanged: (await readFile(join(defaultData, LEGACY_TOKEN_FILE), "utf8")) === defaultLegacy,
     importedUnchanged: (await readFile(join(defaultData, TOKEN_FILE), "utf8")) === imported,
@@ -574,8 +482,6 @@ try {
   await stop(runtime);
   runtime = undefined;
 
-  // 7. The marker stops a second copy: after a sign-out deletes the new token, the old one must not
-  // sign the account in again.
   await rm(join(defaultData, TOKEN_FILE));
   await rm(log, { force: true });
   runtime = createRuntime(await cli("1.5.4"), store);
@@ -592,7 +498,6 @@ try {
   await stop(runtime);
   runtime = undefined;
 
-  // 8. A 1.4 folder whose settings name the API key sign-in: its token is not a Google sign-in to copy.
   const keyHome = join(root, "key-gemini");
   const keyData = join(keyHome, "antigravity-acp");
   const keyLegacy = await legacyFolder(keyData, "not-a-google-sign-in", "gemini-api-key");
@@ -610,6 +515,41 @@ try {
   assert.equal(report.otherSignIn.tokenFile, false, "another sign-in is not copied");
   assert.equal(report.otherSignIn.marker, false);
   assert.ok(report.otherSignIn.legacyUnchanged);
+  await stop(runtime);
+  runtime = undefined;
+
+  const sameHome = join(root, "same-gemini");
+  const sameData = join(sameHome, "antigravity-acp");
+  const ownToken = (email: string) =>
+    JSON.stringify({
+      token: { access_token: "own", token_type: "Bearer", refresh_token: "own", expiry: "2099-01-01T00:00:00Z" },
+      auth_method: "consumer",
+      id_token_email: email,
+    });
+  await mkdir(sameData, { recursive: true });
+  await writeFile(join(sameData, MARKER), "");
+  await writeFile(join(sameData, TOKEN_FILE), ownToken(""), { mode: 0o600 });
+  process.env.GEMINI_HOME = sameHome;
+  process.env.FAKE_AGY_EMAIL = SAME_EMAIL;
+  const sameStore = new ProviderAccountStore(join(root, "same-accounts.json"), join(root, "same-accounts"));
+  await runCauseEffect(sameStore.load());
+  runtime = createRuntime(await cli("1.5.4"), sameStore, null);
+  await runCauseEffect(runtime.ensureProvider("antigravity"));
+  const ownEmailAtStart = accountRows(runtime)?.[0]?.email ?? null;
+  await writeFile(join(sameData, TOKEN_FILE), ownToken(SAME_EMAIL), { mode: 0o600 });
+  const sameExit = await Effect.runPromiseExit(runtime.signInProviderAccountOnHost("antigravity", null, openPage));
+  delete process.env.FAKE_AGY_EMAIL;
+  const sameError = Exit.isFailure(sameExit) ? Cause.squash(sameExit.cause) : null;
+  report.sameLogin = {
+    ownEmailAtStart,
+    error: sameError instanceof Error && sameError.cause instanceof Error ? sameError.cause.message : "",
+    stored: sameStore.list("antigravity").length,
+    rows: accountRows(runtime)?.length ?? 0,
+  };
+  assert.equal(report.sameLogin.ownEmailAtStart, null, "the first account had no email when Gemini started");
+  assert.equal(report.sameLogin.error, sourceText("error.provider.accountAlreadyAdded", { provider: "Gemini" }));
+  assert.equal(report.sameLogin.stored, 0, "the second sign-in with the same Google account is not kept");
+  assert.equal(report.sameLogin.rows, 1);
 
   report.passed = true;
 } finally {
@@ -618,7 +558,6 @@ try {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
   }
-  await new Promise<void>((done) => quotaServer.close(() => done()));
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { recursive: true, force: true });

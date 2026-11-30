@@ -3,11 +3,13 @@ import { Effect, Schema } from "effect";
 import { CONTACT_LIMITS, contactTopicLabel } from "../lib/contact";
 import { AuthServiceError, emailDeliveryFailure, isEmailDeliveryFailure, normalizeEmail } from "./auth-service";
 import { sha256 } from "./crypto";
+import { SOURCE_IP_RETRY_AFTER_SECONDS, type SourceIpAllowance } from "./source-ip-rate-limit";
 import type { AuthRepository, ContactMessageDelivery } from "./types";
 
 export interface ContactMessageServices {
   repository: Pick<AuthRepository, "incrementRateLimit">;
   now: () => number;
+  allowSourceIp: SourceIpAllowance;
   delivery: () => ContactMessageDelivery | null;
 }
 
@@ -19,9 +21,6 @@ const ContactForm = Schema.Struct({
   message: Schema.String,
 });
 
-// Each message spends the hourly quota of the mailbox that also sends sign-in codes, so one total
-// limit stops a flood from different addresses before it blocks sign-in. The D1 counter of sign-in is
-// exact in all Cloudflare locations. Its retention deletes a window 15 minutes after it starts.
 const RATE_WINDOW_MS = 15 * 60_000;
 const SENDER_LIMIT = 3;
 const TOTAL_LIMIT = 15;
@@ -31,6 +30,9 @@ export const sendContactMessage = Effect.fn("ContactMessage.send")(function* (
   input: DynamicRecord,
   sourceIp: string,
 ) {
+  if (!(yield* services.allowSourceIp(`contact:ip:${sourceIp}`))) {
+    return yield* contactRateLimited(SOURCE_IP_RETRY_AFTER_SECONDS);
+  }
   const invalid = () => new AuthServiceError(400, "invalid_contact", "The message is invalid.");
   const body = yield* Schema.decodeUnknownEffect(ContactForm)(input).pipe(Effect.mapError(invalid));
   const name = optionalLine(body.name, CONTACT_LIMITS.name);
@@ -53,12 +55,7 @@ export const sendContactMessage = Effect.fn("ContactMessage.send")(function* (
   for (const [key, limit] of limits) {
     const result = yield* services.repository.incrementRateLimit(yield* sha256(key), windowStart, limit);
     if (!result.allowed) {
-      return yield* new AuthServiceError(
-        429,
-        "contact_rate_limited",
-        "Too many messages were sent. Try again later.",
-        Math.max(1, Math.ceil((windowStart + RATE_WINDOW_MS - now) / 1_000)),
-      );
+      return yield* contactRateLimited(Math.max(1, Math.ceil((windowStart + RATE_WINDOW_MS - now) / 1_000)));
     }
   }
 
@@ -76,7 +73,15 @@ export const sendContactMessage = Effect.fn("ContactMessage.send")(function* (
     );
 });
 
-/** One line of text, or `null` when it is empty. `undefined` when it is too long or has a line break. */
+function contactRateLimited(retryAfterSeconds: number): AuthServiceError {
+  return new AuthServiceError(
+    429,
+    "contact_rate_limited",
+    "Too many messages were sent. Try again later.",
+    retryAfterSeconds,
+  );
+}
+
 function optionalLine(value: string | undefined, limit: number): string | null | undefined {
   const trimmed = value?.trim() ?? "";
   if (!trimmed) return null;

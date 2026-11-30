@@ -73,8 +73,8 @@ receipts. A change to `schedule` keeps them.
 The ingress socket presents a signed route ticket with the current routes, signed with the remote
 ticket key and the webhook route audience
 (`WEBHOOK_ROUTE_TTL_SECONDS`, 5 minutes). After a route change, the host opens a new socket to get a
-new ticket. Signal keeps revocations in memory. For 5 minutes after Signal starts, it confirms each
-ticket route with the account service. The host keeps the webhook ingress open while it has at least
+new ticket. Signal keeps revocations in memory. For a ticket issued before Signal started (its `iat`, with
+60 s for clock skew), it confirms each ticket route with the account service. The host keeps the webhook ingress open while it has at least
 one route. When Slack or Discord share the socket, a failed webhook ticket does not stop them: the
 socket connects without webhook routes. After it is online, the host opens it again with a backoff
 of 2 seconds that doubles up to 5 minutes, until Signal confirms the webhook route.
@@ -91,11 +91,17 @@ seconds. Slack, webhook and GitHub deliveries share one pending budget for each 
 768 KiB of base64), which stays below the 1 MiB socket backpressure limit. Signal has no queue and does not store or log the
 body. The header patterns are in `packages/contracts/src/signal-protocol/webhook-route.ts`.
 
+A body can be at most 512 KiB (`WEBHOOK_DELIVERY_BODY_BYTES_LIMIT`). A host sends `largeWebhookBodies`
+in its ingress hello. Signal answers 413 for a body larger than 64 KiB
+(`WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT`) to a host that does not send it, because a released host
+refuses such a frame and closes the socket. A workflow webhook still takes at most
+`INPUT_LIMITS.workflowWebhookPayload` characters.
+
 The host (`HostEventsService.receive`) returns:
 
 | Status | Cause |
 | --- | --- |
-| 413 | Body larger than `WEBHOOK_DELIVERY_BODY_BYTES_LIMIT` (64 KiB), or the run instruction with the event is longer than `INPUT_LIMITS.messageText`; no receipt |
+| 413 | Body larger than `WEBHOOK_DELIVERY_BODY_BYTES_LIMIT` (512 KiB), or the run instruction with the event is longer than `INPUT_LIMITS.messageText`; no receipt |
 | 404 | Unknown route, or the routine is no longer a webhook routine |
 | 401 | Bad timestamp, delivery ID, or signature (`verifyWebhookSignature`) |
 | 400 | Body is not UTF-8 JSON `{ type, occurredAt?, data? }` |
@@ -112,7 +118,16 @@ delivery_id)` makes a repeated delivery a no-op. Ignored requests also write a r
 are also deduplicated. Receipts older than 7 days do not count as duplicates, and they are pruned when
 a new receipt is written. The
 event is kept only in the run instruction, between `--- external event input ---` markers, so a
-restart that resumes the run still has it. Runs use the existing agent and channel queues, provider
+restart that resumes the run still has it. When the JSON of the event data is longer than
+`WEBHOOK_INLINE_DATA_CHARS` (60,000 characters), or the run instruction with the data is longer than
+the message limit, the host writes the data as indented JSON to
+`<userData>/webhook-events/<uuid>.json` (folder mode 0700, file mode 0600). The run instruction then
+has the file path, the size in bytes and the first 4,000 characters of the file, and the agent reads
+the file for the rest. Filters still read the full data. The host deletes the file when the event is
+ignored or a duplicate. After a failure it keeps the file, because the run row can already have it. It deletes files older than 30 days
+at startup, and in the background after it writes a new file, at most once each hour. The folder is
+not in the cache list of storage settings, because a queued run still needs its file.
+`bun run test:webhook-event-file` checks this. Runs use the existing agent and channel queues, provider
 limits, and approval controls. While a restart waits for idle agents (`holdRoutines`), the host
 answers 503 and writes no receipt, so the sender retries after the restart.
 
@@ -246,6 +261,17 @@ owner or admin changes a Slack node (`route-workflows.ts`).
   such as Composio and Svix, make their own secret. The host encrypts the value in the same column as
   a secret that it made, so no migration is necessary. The answer is empty. For a host without the
   capability, the editor and the chat card leave out the button.
+- Remote hosts with `webhook-agent-secret-v1` (`WEBHOOK_AGENT_SECRET_ROUTES`) also give a new secret
+  of an agent routine to that agent (`HostEventsService.giveSecretToAgent`). Under the write lock,
+  the host makes a secret, replaces the routine secret, and then saves the secret as an API key of
+  the agent only (`webhookSecretKeyName`: `WEBHOOK_SECRET_` and the routine ID in upper case with no
+  dashes, in `AgentApiKeys`). When the key write fails, the routine gets its old secret back. The
+  answer has only the key name; the secret does not leave the host. While the agent has that key,
+  `rotateSecret` and `setSecret` update it the same way. The `routineDeleted` hook of the agent
+  service removes it for each delete path, and a save that changes the trigger kind removes it too.
+  A channel routine has no single agent, so the host refuses it and the channel views
+  leave out the button. For a host without the capability, the editor, the chat card and mobile
+  leave out the button.
 - Signal accepts the `X-OpenBot-*` headers, or the Standard Webhooks `webhook-*` or `svix-*`
   headers. It relays a Standard Webhooks request only to an ingress socket whose hello lists
   `standard-webhooks` in `webhookFormats`; for an older host it answers `401`. The host checks the

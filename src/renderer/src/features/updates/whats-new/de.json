@@ -1,5 +1,411 @@
 [
   {
+    "version": "0.81.3",
+    "date": "2026-11-30",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Die Schaltfläche „Weiterarbeiten“, die längere Arbeit der Agenten und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Auf der Zeile, die sagt, dass ein Agent vor dem Ende einer Anfrage angehalten hat, erscheint die Schaltfläche „Weiterarbeiten“. Sie sagt dem Agenten, dass er dort weitermachen soll, wo er angehalten hat."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenten arbeiten an langen Anfragen weiter, solange jede Runde Fortschritte macht. Ein Agent hört auf, wenn 3 Runden hintereinander keinen Fortschritt machen, oder nach 30 automatischen Fortsetzungen.",
+          "Agenten wählen kleine Details, etwa einen Namen oder ein Dateiformat, selbst aus und sagen dir, was sie gewählt haben. Sie fragen dich nur, wenn deine Antwort das Ergebnis ändert.",
+          "Die Serverliste, dein Profil und deine Credits aktualisieren sich auf deinen anderen Geräten in etwa 1 Sekunde."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Claude-Code-Agent erholt sich, wenn Claude Code die gespeicherte Sitzung eines Chats nicht finden kann. Vorher scheiterte jede Nachricht mit „No conversation found with session ID“.",
+          "Auf einem verbundenen Server hört ein Agent-Chat nach einigen Nachrichten nicht mehr auf, sich zu aktualisieren.",
+          "Unter Windows friert OpenBot seltener ein, wenn Agentenprogramme starten, stoppen oder geprüft werden, und in den ersten Minuten nach einem Update.",
+          "Wenn Google die Gemini-Modelle deines Tarifs bis zu einer Zurücksetzungszeit sperrt, wartet ein Antigravity-Agent bis zu dieser Zeit oder wechselt zu seinem Ersatzmodell.",
+          "Ein gehosteter Server startet sich einmal selbst neu, wenn seine Agenten 15 Minuten nach dem Start des Servers nicht gestartet sind.",
+          "Die Chat-Suche ist schneller, und Chat-Antworten werden schneller gestreamt."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Das höhere Kontolimit, die Änderungen beim MCP-Zugriff und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Die Chrome-Erweiterung hat in ihren Einstellungen den Schalter „Browser-Tabs teilen“. Das Teilen von Tabs bleibt an, bis du den Schalter ausschaltest."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ein Anbieter kann jetzt bis zu 100 Konten behalten. Vorher lag das Limit bei 20.",
+          "Deine Verbindungen zu Servern bleiben offen, während ein OpenBot-Signal-Server neu startet oder für Wartungsarbeiten stoppt.",
+          "Auf einem verbundenen Server läuft ein MCP-Server, den ein Mitglied hinzufügt, nur in den Agenten, die dieses Mitglied verwalten kann. Mitglieder sehen die geheimen Werte von MCP-Servern nicht mehr, die sie nicht verwalten können."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Codex-Agent antwortet jetzt auf eine Nachricht, die du sendest, während er arbeitet. Vorher konnte die Nachricht ohne Antwort bleiben.",
+          "Ein Agent kann in einem geteilten Chrome-Tab, der nicht vorne ist, klicken, tippen und scrollen. Vorher stoppte jede Aktion nach 20 Sekunden.",
+          "Wenn du den Server wechselst, erscheint der Arbeitsbereich des anderen Servers, sobald er bereit ist.",
+          "Menüs, Popover und Tooltips sind auf einem Computer, der mit der CPU zeichnet, etwa einer virtuellen Maschine, wieder deckend.",
+          "In einem langen Chat erscheint jede Antwort unter der Nachricht, auf die sie antwortet."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.0",
+    "date": "2026-11-27",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Die Einstellung für externe Inhalte, die schnelleren Chats und Kanäle, Canvas-Videos und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Lege Videos und Audiodateien auf einem Canvas ab. Ziehe sie hinein, füge sie ein oder lade sie hoch, wie bei Bildern. Ein Datei-Schritt spielt den Clip ab und kann ihn an einen Agenten oder an einen Videoschritt senden.",
+          "Eine neue Servereinstellung, „Externe Inhalte in Chats laden“, findest du unter Servereinstellungen › Allgemein › Datenschutz. Solange sie aus ist, was der Standard ist, laden Chats nichts von anderen Websites, bis du klickst.",
+          "Füge Bilder in den Chat der Chrome-Erweiterung ein: in Agenten-Chats, in Threads und in Kanälen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Auf einem verbundenen Server halten die Desktop-App und der Webclient Agenten, Kanäle, Routinen, Workflows und die neuesten Nachrichten von selbst aktuell. Der Server sendet nur, was sich geändert hat.",
+          "Auf einem verbundenen Server erscheinen Reaktionen, Lesemarken, Routinenschalter, Kanalbefehle und Änderungen an wartenden Nachrichten sofort. Chats und Kanäle öffnen sich früher.",
+          "Ein Server mit vielen Agenten oder einer langen Nachrichtenhistorie braucht viel weniger CPU. Bei 70.000 Nachrichten sind das Senden einer Nachricht und das Öffnen einer Unterhaltung 5- bis 30-mal schneller.",
+          "Die meisten OpenBot-Credit-Preise für Bilder und Videos sind um bis zu 80 % niedriger.",
+          "Menüs, Auswahllisten, Tooltips und die Karten für Nutzung und Credits haben jetzt Milchglas. Wenn du Unschärfe-Effekte ausschaltest, sind sie einfarbig."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein MCP-Server, den du unter der Adresse eines anderen MCP-Servers hinzufügst, meldet sich jetzt bei seinem eigenen Konto an. Vorher nutzten beide Server eine Anmeldung.",
+          "Wenn die Kanalleitung eine Nachricht nicht weiterleiten kann, sagt der Kanal jetzt, warum, und was als Nächstes zu tun ist.",
+          "Bilder in einem Chat auf einem verbundenen Server haben ihre richtige Größe, bevor sie laden, damit der Chat nicht springt.",
+          "Unter Windows hält die App nicht mehr etwa alle 5 Minuten für einige Sekunden an, während sie die Plan-Nutzung von Claude liest.",
+          "Wenn die Sicherheitsprüfung des Modells ein Bild oder Video für OpenBot-Credits ablehnt, sagen der Workflow und der Agent jetzt, warum. Es werden keine Credits verbraucht."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.80.0",
+    "date": "2026-11-26",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Ein Server mit einem großen Chatverlauf wird nach 0.79.0 wieder schnell. Die Apple-Watch-App, die Live-Zeiger in Workflows, „Verteilen“ und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Dein Server antwortet der OpenBot-Apple-Watch-App direkt. Die Uhr funktioniert, wenn OpenBot auf dem iPhone im Hintergrund läuft oder geschlossen ist. Die Anfragen und Antworten sind zwischen Uhr und Server Ende-zu-Ende-verschlüsselt.",
+          "Du siehst den Zeiger und den gewählten Schritt jeder anderen Person, die denselben Workflow geöffnet hat.",
+          "Einstellungen › Anbieter › Konten bündeln hat eine neue Option, Verteilen. Sie verteilt Agenten auf die Konten mit der meisten verbleibenden Nutzung, sodass alle Konten genutzt werden. Erst auffüllen bleibt der Standard.",
+          "Jede Zahlung mit der NEAR-Wallet zeigt im Chat eine Karte mit ihrem Status und einem Link zur Transaktion. Wenn du die Wallet einrichtest oder ihre Ausgaben änderst, kannst du dein eigenes Tageslimit eingeben.",
+          "MAGI-2 erstellt 1080p-Videoclips mit Ton für OpenBot-Credits. Ein Agent, der kein Videomodell nennt, nutzt es jetzt."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Die Seite Nutzung zeigt Kosten und Tokens als gestapelte Balken, mit einer Farbe für jeden Anbieter. Sie behält den letzten Bericht auf dem Bildschirm, während ein neuer geladen wird.",
+          "Die Seite Buy credits zeigt jedes Credit-Paket als Karte mit eigener Farbe, seinem Preis und dem Preis eines Credits.",
+          "Eine Team-Lizenz hat jetzt bis zu 25 Nutzer. Vorher lag das Maximum bei 10."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Server mit großem Chatverlauf ist nach dem Upgrade auf 0.79.0 wieder schnell. Vorher hielt eine Bereinigung alter Chat-Ereignisse den Server jede Minute für viele Sekunden an.",
+          "Tippen in das Nachrichtenfeld ruckelt nicht mehr, während ein Agent seine Antwort schreibt.",
+          "Unter Windows sehen Agenten mit Computersteuerung den Desktop wieder. Seit 0.77.0 bekamen sie ein schwarzes Bild.",
+          "Ein langer Chat mit vielen Bildern braucht deutlich weniger Speicher.",
+          "Zeitgesteuerte Routinen starten nach einem kurzen Datenbankfehler wieder von selbst. Vorher stoppte ein einziger fehlgeschlagener Lesezugriff alle zeitgesteuerten Routinen."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.79.0",
+    "date": "2026-11-25",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Die Bild- und Videowerkzeuge mit Credits, Standortanfragen und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agenten können mit OpenBot-Credits Bilder und Videos erstellen und deine Bilder bearbeiten. Die Genehmigungskarte zeigt das Modell, den Preis und die Anweisung. Du kannst ein anderes Modell wählen, bevor du zustimmst. Der Eintrag Credits in der linken Leiste zeigt dein Guthaben. Ein Inhaber oder ein Admin kann „Agenten dürfen Credits verwenden“ ein- oder ausschalten.",
+          "Agenten können Websites mit Krypto aus einer NEAR-Intents-Wallet bezahlen. Verbinde sie in Servereinstellungen › Vault › Krypto mit einem Passkey und zahle dann Guthaben ein. Jede Zahlung wartet im Chat auf deine Genehmigung, außer du wählst für diese Website „Immer erlauben“. Ein Tagesbudget begrenzt, was Agenten ausgeben können. Die Wallet gilt nur für diesen Computer, und Zahlungen verwenden echtes Geld.",
+          "Jedes Konto erhält 10 kostenlose Willkommens-Credits. Du kannst auch auf der Seite Credits einen Credit-Code mit „Redeem code“ einlösen.",
+          "Der Browser-Tab eines Agenten kann nach deinem Standort fragen. Der Chat fragt dich zuerst, und du wählst „Blockieren“, „Immer erlauben“ oder „Erlauben“. Vorher blockierte der Browser die Anfrage immer.",
+          "Die Seitenleiste hat über der Chatliste Tabs: Alle, Ungelesen und die Ordner, die du auswählst. Jeder Tab zeigt seine ungelesenen Chats."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ein neuer Workflow-Schritt startet jetzt mit einem Modell, das laufen kann. Ein Textschritt nutzt dein bevorzugtes Modell oder das übliche Modell eines verbundenen Anbieters.",
+          "Wenn du nur kostenlose Credits hast, markiert die Modellliste einer Genehmigungskarte die Modelle, die kostenlose Credits bezahlen, mit „Gratis-Credits“.",
+          "Das Seitenpanel kann sich in bis zu drei Gruppen teilen, eine über der anderen. Ziehe die Linie zwischen zwei Gruppen, um ihre Höhen zu ändern."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Die App friert seltener ein, vor allem unter Windows. Sie behält die Ergebnisse langsamer Prüfungen kurz und erledigt die langsame Arbeit im Hintergrund.",
+          "Wenn ein Claude-Agent einen Plan im Planmodus fertig hat, zeigt der Chat jetzt den Plan mit „Genehmigen“ und „Stop planning“. Vorher erschien keine Genehmigung, und der Agent begann zu bauen.",
+          "Eine Nachricht von einem anderen Agenten oder einer Routine stoppt die Arbeit eines beschäftigten Claude-Agenten nicht mehr.",
+          "Eine Warnung einer Website im Browser-Tab eines Agenten verdeckt das OpenBot-Fenster nicht mehr, bis du auf „OK“ klickst. Die Warnung schließt sich von selbst, und der Agent erhält ihren Text.",
+          "Auf einem Linux-X11-Desktop hört das Tippen in OpenBot nicht mehr auf, nachdem ein Agent Computersteuerung in einer anderen App nutzt. Wenn das Tippen schon aufgehört hat, melde dich einmal ab und wieder an."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.78.0",
+    "date": "2026-11-24",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Nutze Sprache in Kanälen. Wenn du einem Kanal eine Nachricht diktierst, liest die App die Antwort eines Agenten laut vor. Du kannst auch ein Sprachgespräch über das Eingabefeld des Kanals starten.",
+          "Blende einen Server in der Serverleiste aus. Der Server ist auch auf deinen anderen Computern ausgeblendet. Wähle ihn im Ordner „Ausgeblendete Server“ aus, um ihn wieder anzuzeigen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Die Seite Aufgaben heißt jetzt Threads, wie in der Handy-App und in der Seitenleiste des Chats.",
+          "Gestreamte Antworten und Workflows, die gleichzeitig laufen, brauchen weniger Prozessorleistung, und der Web-Client öffnet einen Server schneller."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Auf dem Mac öffnen „Verbinden“ und „Konto hinzufügen“ für Claude jetzt die Anmeldeseite von Claude in OpenBot.",
+          "Wenn die Verbindung zu einem verbundenen Server keine Daten mehr sendet, verbindet sich die App jetzt von selbst neu.",
+          "Lange Kanäle auf einem verbundenen Server öffnen und aktualisieren sich schneller.",
+          "Eine Workflow-Ausgabe „Benachrichtigung“ oder ein Schritt, der auf eine Freigabe wartet, sendet jetzt eine Benachrichtigung aufs Handy.",
+          "Ein Gemini-Chat läuft weiter, nachdem Google ein Werkzeugergebnis abgelehnt hat. Vorher schlug jede spätere Nachricht fehl."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.77.0",
+    "date": "2026-11-23",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Auf einem Server funktionieren Modelle mit OpenBot-Credits, pausierte und exportierte Workflows, schreibgeschützte WhatsApp-Chats, Standortanfragen und die Wahl des Signal-Servers nur, wenn der Server diese Version hat.",
+      "Nach diesem Update kann eine ältere Version von OpenBot deine Daten nicht öffnen."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Kaufe OpenBot-Credits für dich selbst oder für einen Server über die Schaltfläche „Credits“ in der Fensterleiste oder unter Einstellungen → Abrechnung. Eine bezahlte Lizenz gibt außerdem jeden Monat kostenlose Credits.",
+          "Bild- und Videoschritte in einem Workflow können OpenBot-Modelle nutzen, die deine Credits bezahlen, ohne eine weitere Anmeldung. Stelle bei einem Schritt „Anzahl“ ein, um bis zu 4 Ergebnisse gleichzeitig zu erzeugen.",
+          "Pausiere einen Workflow über das Workflow-Menü. Du kannst einen Workflow auch in eine Datei exportieren und auf einem anderen Computer oder Server importieren.",
+          "Tippe {{ in einem Workflow-Schritt, um ein Feld aus einem früheren Schritt einzufügen. Auslöser für Zeitplan, GitHub, Discord, Telegram und Slack liefern jetzt ebenfalls Felder.",
+          "Ein Agent kann nach deinem Standort fragen, wenn eine Anfrage ihn braucht, zum Beispiel „Restaurants in meiner Nähe“. Es wird nichts gesendet, bis du antwortest.",
+          "Mache einen erlaubten WhatsApp-Kontakt oder eine erlaubte Gruppe schreibgeschützt. Deine Agenten können den Chat lesen, und OpenBot schreibt nie darin."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ein Claude- oder Pi-Chat im Leerlauf mit 200K oder mehr Tokens Kontext verdichtet sich selbst, bevor sein 1-Stunden-Prompt-Cache abläuft. Das kostet weniger, als den vollen Kontext erneut zu lesen. Schalte es unter Servereinstellungen → Anbieter aus.",
+          "Wähle den Signal-Server eines Servers unter Servereinstellungen → Allgemein. „Automatisch“ behält den nächstgelegenen.",
+          "Gemini-Agenten mit „Voller Zugriff“ nutzen OpenBot-Werkzeuge wie Gedächtnis, Browser und Kanäle, ohne Genehmigungskarte."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Eine Nachricht, die du an einen Claude-Agenten sendest, während er arbeitet, erreicht ihn jetzt sofort, auch während er einen Subagenten oder ein langes Werkzeug ausführt.",
+          "Ein ChatGPT-(Codex)-Agent, der auf „Erst fragen“ eingestellt ist, fragt dich jetzt, bevor er einen Befehl ausführt oder eine Datei ändert.",
+          "Ein gehosteter oder selbst gehosteter Server, der nicht mehr antwortet, startet nach 10 Minuten von selbst wieder.",
+          "Unter macOS verlangsamt das Agenten-Dock OpenBot und den ganzen Computer nicht mehr.",
+          "Lange Chats scrollen flüssig. Vorher ruckelte ein Chat mit mehr als 100 Nachrichten beim Scrollen."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.76.0",
+    "date": "2026-11-21",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Auf einem Server funktionieren Aufgaben, die gleichzeitig laufen, das Konto für Live-Sprache, der Schalter für das Gedächtnis von OpenBot, Workflow-Ordner, typisierte Workflow-Antworten und mehr als 10 Konten eines Anbieters nur, wenn der Server diese Version hat.",
+      "Nach diesem Update kann eine ältere Version von OpenBot deine Daten nicht öffnen."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Ein Agent kann unabhängige Arbeit in Aufgaben aufteilen, die gleichzeitig laufen. Jedes Ergebnis kommt in den Hauptchat zurück, und der Agent fasst die Ergebnisse für dich zusammen.",
+          "Sieh alle offenen Threads eines Agenten im neuen Tab Threads der Seitenleiste. Der Tab zeigt die Anzahl der Threads, die auf dich warten.",
+          "Ändere deine Tastenkürzel im neuen Tab Tastatur der Einstellungen. Neue Tastenkürzel starten einen Thread und wechseln zum nächsten und zum vorherigen Thread.",
+          "Workflows öffnen sich in Tabs, und Workflow-Schritte können typisierte Antworten geben. Schreibe {{name}}, um eine Antwort in einem späteren Schritt zu verwenden.",
+          "Lade ein MP4- oder WebM-Video als Fensterhintergrund in Einstellungen > Darstellung hoch.",
+          "Wähle das ChatGPT-Konto, das die Live-Sprache von GPT verwendet, in Einstellungen > Diktat."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ein Anbieter behält bis zu 20 Konten. Vorher lag die Grenze bei 10.",
+          "Diktat nimmt bis zu 10 Minuten auf. Vorher hörte es nach 2 Minuten auf.",
+          "Ein Thread lädt ältere Nachrichten, wenn du nahe an den oberen Rand scrollst. Du musst keine Schaltfläche anklicken."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Eine geplante Routine schaltet sich nicht mehr stillschweigend aus, wenn ein Lauf nichts zu melden hat.",
+          "Ein langer Chat behält alle seine Nachrichten in der richtigen Reihenfolge, während eine Antwort Stück für Stück erscheint.",
+          "Eine verknüpfte WhatsApp-Nummer hört nicht mehr auf, Nachrichten zu empfangen, während sie noch „Verbunden“ anzeigt.",
+          "Unter Windows führen OpenCode-Agenten Befehle wieder aus. Vorher scheiterten sie oft mit „opencode-pty request timed out“.",
+          "Ein Agent, den du stummgeschaltet hast, schickt dir keine Benachrichtigung mehr, wenn er in einem Kanal antwortet."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.75.0",
+    "date": "2026-11-20",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Auf einem Server funktionieren die Einstellungen von Workflow-Schritten, Ab diesem Schritt ausführen, die Übergabe des Besitzes, die Schaltfläche Alle aktualisieren und viele Korrekturen für Agenten nur, wenn der Server diese Version hat.",
+      "Nach diesem Update kann eine ältere Version von OpenBot deine Daten nicht öffnen."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Sprich mit einem Agenten per Push-to-Talk. Halte die Sprechtaste oder die Push-to-Talk-Taste gedrückt, während du sprichst. OpenBot sendet, was du gesagt hast, wenn du loslässt. Ändere die Taste unter Einstellungen > Diktat.",
+          "Starte einen Workflow ab einem Schritt neu. Wähle im Menü des Schritts Ab diesem Schritt ausführen. Die Schritte davor behalten ihre Antworten und laufen nicht noch einmal.",
+          "Sieh dir die Einstellungen und Eingaben an, die das Ergebnis eines Workflow-Schritts erzeugt haben. Wähle am Schritt Einstellungen und dann Diese Einstellungen verwenden, um ihn auf die gleiche Weise erneut auszuführen.",
+          "Gib deinen Server an ein anderes OpenBot-Konto weiter. Gib unter Servereinstellungen > Mitglieder die E-Mail-Adresse des neuen Besitzers ein. Der Server wechselt den Besitzer, wenn der neue Besitzer ihn annimmt.",
+          "Aktualisiere alle Anbieter auf einmal. Einstellungen > Anbieter zeigt Alle aktualisieren, wenn ein oder mehrere Anbieter ein Update haben."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "OpenBot aktualisiert die Anbieter-CLIs, die es heruntergeladen hat, jede Stunde, sobald eine neue Version verfügbar ist. Das Update wartet, bis die Agenten im Leerlauf sind.",
+          "Jeder Thread eines Agenten kann die Browser-Tabs nutzen, die der Hauptchat oder ein anderer Thread dieses Agenten geöffnet hat.",
+          "Der Tab Routinen ist aus der Seitenleiste verschwunden. Routinen laufen weiter. Verwalte sie in den Einstellungen des Agenten, auf der Seite Zeitplan und unter Servereinstellungen > Routinen."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Neustart für ein heruntergeladenes Update wartet jetzt, bis die Agenten im Leerlauf sind, mit Neustart abbrechen. Vorher schloss sich OpenBot sofort und beendete die Aufgabe des Agenten.",
+          "Ein Agent bleibt nach einem Neustart oder einem Nutzungslimit nicht mehr auf „In Arbeit“ mit wartenden Nachrichten. Der beendete Durchlauf wird als unterbrochen angezeigt, und die wartenden Nachrichten starten.",
+          "Einem ausgelasteten Server mit vielen Agenten und verbundenen Geräten geht nicht mehr der Speicher aus, und er friert nicht mehr ein, wenn er den nächsten Durchlauf auswählt.",
+          "Eine Nachricht, die du nach einer Pause sendest, bleibt nicht mehr auf „Nicht gesendet“ mit „Verbinde Claude, um fortzufahren.“, wenn Claude angemeldet ist.",
+          "Ungenutzte Browser-Tabs von Agenten verbrauchen nach 2 Minuten keine Prozessorleistung mehr."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.74.0",
+    "date": "2026-11-19",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Auf einem Server funktionieren kleine Kopien der Bilder auf dem Workflow-Canvas, benutzerdefinierte Videolängen und Agenten, die eine Anfrage ohne „Weiter“ abschließen, nur, wenn der Server diese Version hat.",
+      "Unter Linux: Wenn OpenBot nach dem Update immer noch langsam ist, lösche die Datei `~/.config/OpenBot/gpu-crash.json` und starte OpenBot neu.",
+      "Wenn du für einen Mistral-Agenten unter Anbietereinstellungen Denken festgelegt hast, wähle die Stufe im Menü Aufwand erneut aus und setze die alte Zeile Denken zurück."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Teile deinen Einladungslink unter Einstellungen > Invite friends. Der Tab zeigt dein Guthaben und die Freunde, die beigetreten sind. Ein Freund erhält 10 % Rabatt auf jede Zahlung, und du erhältst 10 % jeder bezahlten Rechnung deines Freundes als Guthaben.",
+          "Lege Knoten eines Workflow-Canvas in eine Gruppe. Wähle sie aus und drücke Gruppieren (⌘G). Klappe eine Gruppe zu einer einzigen Stapelkarte zusammen, und drücke Gruppierung aufheben (⇧⌘G), um sie zu beenden.",
+          "Gib einem Videoschritt auf dem Workflow-Canvas jede Länge, die sein Sunra- oder Higgsfield-Modell unterstützt. Wähle im Menü Länge die Option Eigene und nutze den Schieberegler.",
+          "Öffne den Marketplace über die Zeile Apps in den Einstellungen eines Agenten. Verbinde eine App, oder füge mit Eigene hinzufügen deinen eigenen MCP-Server hinzu.",
+          "Wenn du dich auf einem neuen Computer anmeldest und dein Konto bereits Server hat, zeigt der erste Schritt sie an. Öffne einen Server, um mit seinen Agenten und Chats weiterzumachen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenten schließen deine Anfrage ohne „Weiter“ von dir ab. Wenn ein Teil der Anfrage nicht fertig ist, macht der Agent mit diesem Teil weiter, höchstens 3 Mal. Eine Frage, die deine Wahl oder Freigabe braucht, hält den Agenten weiterhin an.",
+          "Tabs der Seitenleiste behalten ihren Titel und eine einheitliche Breite. Wenn die Tabs nicht passen, scrollt die Zeile, und ein Menü am Ende der Zeile listet die anderen Tabs auf. Ein Klick mit der mittleren Maustaste schließt einen Tab.",
+          "Auf einem verbundenen Server werden die Bilder des Workflow-Canvas viel schneller angezeigt. Der Canvas erhält eine kleine Kopie jedes Bildes, und das volle Bild öffnet sich im Viewer.",
+          "Ein Thread sieht jetzt wie der Chat des Agenten aus. Nachrichten desselben Absenders wirken als ein Block, und die Schritte einer Antwort werden daneben angezeigt."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Claude- oder ChatGPT-Agent bleibt nicht mehr stundenlang bei „In Arbeit“ hängen, wenn der Anbieter nicht mehr antwortet. Nach 15 Minuten ohne Ausgabe (60 Minuten, während ein Werkzeug läuft) beendet OpenBot den Durchlauf, und die wartenden Nachrichten laufen weiter.",
+          "Wenn „Mein Claude-Code-Setup verwenden“ ausgeschaltet ist, laden Claude-Agenten deine globalen Claude-Code-Anweisungen und -Regeln nicht mehr. Jeder Durchlauf ist schneller und kostet weniger. Um sie zu behalten, schalte „Mein Claude-Code-Setup verwenden“ ein.",
+          "Deine Agenten arbeiten weiter, während OpenBot ein Update für einen Anbieter herunterlädt. Ein Download, der eine Minute lang keine Daten erhält, stoppt, und er wird beim nächsten Versuch dort fortgesetzt, wo er aufgehört hat.",
+          "Agenten senden Nachrichten wieder direkt an die anderen Agenten ihres Teams. Vorher musste eine Karte jede Übergabe bestätigen, und die Arbeit stand still, bis du zugestimmt hast.",
+          "Ein Agent mit automatischen Ersatzmodellen wechselt in mehr Fällen zu seinem nächsten Ersatzmodell, zum Beispiel nach einer Ratenbegrenzung oder wenn Gemini die Verbindung zu Google verliert."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.73.0",
+    "date": "2026-11-18",
+    "notices": [
+      "Nachdem du diese Version installiert hast, kannst du nicht mehr zu einer älteren OpenBot-Version auf diesem Computer oder Server zurück. Diese Version macht die Datenbank kleiner, und eine ältere Version kann sie nicht öffnen.",
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Auf einem Server funktionieren benutzerdefinierte Bildgrößen, die Modelle und Preise von Sunra und Higgsfield sowie das schnellere Laden vieler Agenten nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Sieh dir die Nebenthreads jedes Agenten in der Seitenleiste an. Wähle den Pfeil am Ende einer Agentenzeile, oder lass den Zeiger auf der Zeile, um alle ihre Threads zu sehen.",
+          "Filtere die Seitenleiste mit dem Filter-Button am Ende des Suchfelds. Zeige nur Agenten oder Kanäle, nur ungelesene Chats oder Agenten, die arbeiten, oder nur die Chats in den Ordnern, die du auswählst.",
+          "Gib einem Bild-Schritt im Workflow-Canvas eine eigene Größe in Pixeln, oder wähle das Seitenverhältnis 4:5 oder 5:4.",
+          "Der Workflow-Canvas zeigt alle Bild- und Videomodelle von Sunra und Higgsfield, und die Schaltfläche Ausführen zeigt den Preis in Credits.",
+          "Schalte Hintergrundunschärfe und Bewegte Agentengesichter unter Einstellungen > Darstellung > Bewegung aus, damit OpenBot auf einem langsamen Computer schneller läuft."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Mehrere Personen können einen Workflow gleichzeitig bearbeiten. Der Canvas übernimmt die Änderungen der anderen Personen, sobald sie speichern.",
+          "OpenBot braucht viel weniger CPU, wenn viele Agenten arbeiten, und du kannst ohne Verzögerung tippen.",
+          "Agenten schließen einen Checkout ab, wenn die Bank einen 3-D-Secure-Code verlangt. Steht der Code in einer E-Mail oder SMS, die der Agent lesen kann, gibt der Agent ihn ein.",
+          "Servereinstellungen > Übertragung > Auf einen anderen Server kopieren kopiert jetzt auch die Workflows und Routine-Abläufe der Agenten."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Die OpenBot-Datenbank braucht viel weniger Platz. Nach dem Update entfernt OpenBot alte Kopien von Chatnachrichten in kleinen Schritten.",
+          "Unter Windows zeigt ein Update seinen Fortschritt wieder an.",
+          "Ein verbundener Server mit vielen Agenten und ein großer Kanal öffnen sich schneller.",
+          "Gemini-Chats mit vielen Bildern oder einem langen Verlauf funktionieren wieder, und Gemini fragt nicht mehr nach einer Anmeldung, wenn ein neuer Chat beginnt.",
+          "Die Desktop-App verbindet sich wieder mit einem Server mit OpenBot v0.34.1 oder älter."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.72.0",
     "date": "2026-11-16",
     "notices": [

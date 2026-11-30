@@ -13,7 +13,7 @@ import type { TeamApiInstanceTransfer } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readBinary, readJson, requireAdmin, stringField } from "./request-helpers";
-import { answer } from "./route-agent-import";
+import { answer, previewForClient } from "./route-agent-import";
 import { sendFile } from "./route-files";
 
 const ROUTES: ReadonlySet<string> = new Set([
@@ -31,13 +31,6 @@ function querySha256(value: string | null): string {
   return value;
 }
 
-/**
- * An OpenBot transfer file to or from the host in parts, so it can be larger than one WebRTC file
- * transfer. Only an owner or an admin, as for `instance-transfer-v1`, and each id is the caller's
- * own. The token that finish answers goes to `instance-transfer-v1` apply and discard. Frozen by
- * `instance-transfer-chunks-v1`, and its export start with each part chosen by
- * `instance-transfer-full-copy-v1`.
- */
 export async function routeInstanceTransferChunks(
   context: TeamApiRequestContext,
   instanceTransfer: TeamApiInstanceTransfer | undefined,
@@ -56,7 +49,6 @@ export async function routeInstanceTransferChunks(
 
   switch (url.pathname) {
     case INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadBegin: {
-      // `readJson` has already run the body through the wire codec.
       const body = await readJson(request);
       const size = typeof body.size === "number" ? body.size : 0;
       const sha256 = stringField(body, "sha256", false, 64);
@@ -80,12 +72,15 @@ export async function routeInstanceTransferChunks(
     }
     case INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadFinish: {
       const uploadId = stringField(await readJson(request), "uploadId");
-      return json(200, await answer(() => runCauseEffect(chunks.finishUpload(uploadId, member.id)), 400));
+      const preview = await answer(() => runCauseEffect(chunks.finishUpload(uploadId, member.id)), 400);
+      return json(
+        200,
+        await previewForClient(preview, capabilities, (token) => instanceTransfer.discard(token, member.id)),
+      );
     }
     case INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadAbort:
       await runCauseEffect(chunks.abortUpload(stringField(await readJson(request), "uploadId"), member.id));
       return json(200, {});
-    // `instance-transfer-full-copy-v1` takes every part as a field of its own; its codec has checked them.
     case INSTANCE_TRANSFER_FULL_COPY_ROUTES.exportBegin:
     case INSTANCE_TRANSFER_CHUNKS_ROUTES.exportBegin: {
       let input: ReturnType<typeof parseExportInstanceInput>;

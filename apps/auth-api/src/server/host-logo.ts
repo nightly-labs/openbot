@@ -1,4 +1,5 @@
 import { Effect, Schema } from "effect";
+import { UPLOADED_CONTENT_SECURITY_POLICY } from "./uploaded-content-headers";
 
 class HostLogoError extends Schema.TaggedError<HostLogoError>()("HostLogoError", {}) {}
 
@@ -9,10 +10,6 @@ export function hostLogoObjectKey(hostId: string, version: string): string {
   return `remote-hosts/${hostId}/logos/${version}`;
 }
 
-/**
- * The stored logo of one host version. The caller checks that the reader is a member and that
- * `version` is the current logo key. Null when the object is missing.
- */
 export const readHostLogo = Effect.fn("HostLogo.read")(function* (bucket: R2Bucket, hostId: string, version: string) {
   const object = yield* Effect.tryPromise({
     try: () => bucket.get(hostLogoObjectKey(hostId, version)),
@@ -25,6 +22,7 @@ export const readHostLogo = Effect.fn("HostLogo.read")(function* (bucket: R2Buck
       "Cache-Control": "private, max-age=31536000, immutable",
       ETag: object.httpEtag,
       "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": UPLOADED_CONTENT_SECURITY_POLICY,
     },
   });
 });

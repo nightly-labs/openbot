@@ -12,71 +12,80 @@ import {
   type NotificationSound,
 } from "@openbot/contracts/notification-relay";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { WATCH_WIDGET_PUSH_TOKEN_PATTERN } from "@openbot/contracts/watch-protocol";
 import { Effect, Schema } from "effect";
-import { importPKCS8, SignJWT } from "jose";
-
-/**
- * Forwards a sealed iOS Live Activity update or notification from a host to Apple Push Notification
- * service. The host sealed the content with keys that only the phone has, so this service cannot read
- * it. It stores nothing and logs nothing: the token, the host and the bytes live only for the request.
- *
- * This service builds the Apple payload itself. A host gives sealed bytes only, never text: a
- * notification shows the app name until the app opens the seal, and a seal that the app cannot open
- * shows nothing more. A Live Activity alert has the app name only. So a host credential alone, without
- * the keys of the phone, cannot make it show text.
- */
+import {
+  APNS_PROVIDER_TOKEN_RENEW_SECONDS,
+  type ApnsProviderTokenSource,
+  type ApnsProviderTokenValue,
+} from "./apns-provider-token";
 
 export interface ApnsConfig {
-  /** The `.p8` key from Apple, as PEM text. */
-  privateKey: string;
-  keyId: string;
-  teamId: string;
-  /** The app bundle ID. */
   topic: string;
-  /**
-   * Local development only: the development server that forwards to Apple over HTTP/2, which the
-   * local Worker runtime cannot open. The path then names the Apple environment.
-   */
   origin?: string;
 }
 
 export type ApnsRelayResult = "sent" | "gone" | "rejected" | "unavailable";
 
-/** The Live Activity type of the app. It must equal the name the app gives `LiveActivityFactory`. */
+export interface WidgetRelayPush {
+  token: string;
+  environment: "production" | "development";
+}
+
+function watchWidgetPushTopic(appTopic: string): string {
+  return `${appTopic}.watchkitapp.push-type.widgets`;
+}
+
 const ACTIVITY_NAME = "AgentActivity";
-/** The alert title until the app opens the seal. A brand name, so it is the same in every language. */
 const NOTIFICATION_TITLE = "OpenBot";
-/**
- * The text of a Live Activity alert. iOS shows it on Apple Watch only: the iPhone shows the activity.
- * It is the app name, so Apple sees no agent and no event.
- */
 const ACTIVITY_ALERT = { title: NOTIFICATION_TITLE, body: NOTIFICATION_TITLE };
-/** Apple keeps a notification this long for a phone that is off. */
 const NOTIFICATION_LIFETIME_SECONDS = 24 * 60 * 60;
-/**
- * Apple keeps the end of a Live Activity this long for a phone that is off. With no expiry, Apple
- * tries once, and a phone without network keeps showing the old activity.
- */
 const LIVE_ACTIVITY_END_LIFETIME_SECONDS = 60 * 60;
-/** Apple refuses a provider token older than one hour, and one made again more often than every 20 minutes. */
-const TOKEN_REUSE_SECONDS = 50 * 60;
 const REQUEST_TIMEOUT_MS = 5_000;
-/** Apple answers these for a token that no longer reaches the activity. */
+const WIDGET_PUSH_LIFETIME_SECONDS = 60 * 60;
+const WIDGET_PUSH_PAYLOAD = { aps: { "content-changed": true } };
+const APNS_REASON_PATTERN = /^[A-Za-z]{1,64}$/u;
 const GONE_REASONS = new Set(["BadDeviceToken", "DeviceTokenNotForTopic", "ExpiredToken", "Unregistered"]);
+const PROVIDER_TOKEN_REASONS = new Set(["ExpiredProviderToken", "InvalidProviderToken"]);
+const PROVIDER_TOKEN_UNAVAILABLE = "providerToken";
 
 type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 
 class ApnsProviderError extends Schema.TaggedError<ApnsProviderError>()("ApnsProviderError", {}) {}
 
+class ApnsRequestError extends Schema.TaggedError<ApnsRequestError>()("ApnsRequestError", {
+  cause: Schema.Literals(["timeout", "network"]),
+}) {}
+
+const ApnsReasonBody = Schema.Struct({ reason: Schema.String });
+
+function requestFailure(cause: unknown): ApnsRequestError {
+  const timeout = cause instanceof Error && cause.name === "TimeoutError";
+  return new ApnsRequestError({ cause: timeout ? "timeout" : "network" });
+}
+
+interface ApnsFailure {
+  readonly pushType: string;
+  readonly result: Exclude<ApnsRelayResult, "sent">;
+  readonly status: number | null;
+  readonly reason: string;
+  readonly tokenAgeSeconds: number | null;
+}
+
+function logApnsFailure(failure: ApnsFailure): void {
+  console.warn("APNs push failed.", failure);
+}
+
 export class ApnsRelaySender {
   readonly #config: ApnsConfig;
+  readonly #tokens: ApnsProviderTokenSource;
   readonly #fetch: Fetch;
   readonly #now: () => number;
-  #key: Awaited<ReturnType<typeof importPKCS8>> | null = null;
-  #token: { value: string; issuedAt: number } | null = null;
+  #token: ApnsProviderTokenValue | null = null;
 
-  constructor(config: ApnsConfig, fetch: Fetch, now: () => number = Date.now) {
+  constructor(config: ApnsConfig, tokens: ApnsProviderTokenSource, fetch: Fetch, now: () => number = Date.now) {
     this.#config = config;
+    this.#tokens = tokens;
     this.#fetch = fetch;
     this.#now = now;
   }
@@ -84,7 +93,7 @@ export class ApnsRelaySender {
   readonly send = Effect.fn("ApnsRelaySender.send")(function* (
     this: ApnsRelaySender,
     push: LiveActivityRelayPush,
-  ): Effect.fn.Return<ApnsRelayResult, ApnsProviderError> {
+  ): Effect.fn.Return<ApnsRelayResult> {
     return yield* this.#deliver(
       push,
       {
@@ -100,7 +109,7 @@ export class ApnsRelaySender {
   readonly sendNotification = Effect.fn("ApnsRelaySender.sendNotification")(function* (
     this: ApnsRelaySender,
     push: NotificationRelayPush,
-  ): Effect.fn.Return<ApnsRelayResult, ApnsProviderError> {
+  ): Effect.fn.Return<ApnsRelayResult> {
     return yield* this.#deliver(
       push,
       {
@@ -113,66 +122,93 @@ export class ApnsRelaySender {
     );
   }).bind(this);
 
+  readonly sendWidgetPush = Effect.fn("ApnsRelaySender.sendWidgetPush")(function* (
+    this: ApnsRelaySender,
+    push: WidgetRelayPush,
+  ): Effect.fn.Return<ApnsRelayResult> {
+    return yield* this.#deliver(
+      push,
+      {
+        "apns-push-type": "widgets",
+        "apns-topic": watchWidgetPushTopic(this.#config.topic),
+        "apns-priority": "5",
+        "apns-expiration": String(Math.floor(this.#now() / 1000) + WIDGET_PUSH_LIFETIME_SECONDS),
+      },
+      WIDGET_PUSH_PAYLOAD,
+    );
+  }).bind(this);
+
   readonly #deliver = Effect.fn("ApnsRelaySender.deliver")(function* (
     this: ApnsRelaySender,
     device: { token: string; environment: "production" | "development" },
     headers: Record<string, string>,
     payload: unknown,
-  ): Effect.fn.Return<ApnsRelayResult, ApnsProviderError> {
+  ): Effect.fn.Return<ApnsRelayResult> {
     const sandbox = device.environment === "development";
     const url = this.#config.origin
       ? `${this.#config.origin}/${sandbox ? "sandbox" : "production"}/3/device/${device.token}`
       : `https://${sandbox ? "api.sandbox.push.apple.com" : "api.push.apple.com"}/3/device/${device.token}`;
     const token = yield* this.#providerToken();
+    const tokenAgeSeconds = token ? this.#seconds() - token.issuedAt : null;
+    const failed = (result: ApnsFailure["result"], status: number | null, reason: string) => {
+      logApnsFailure({ pushType: headers["apns-push-type"] ?? "", result, status, reason, tokenAgeSeconds });
+      return result;
+    };
+    if (!token) return failed("unavailable", null, PROVIDER_TOKEN_UNAVAILABLE);
     const response = yield* Effect.tryPromise({
       try: (signal) =>
         this.#fetch(url, {
           method: "POST",
-          headers: { authorization: `bearer ${token}`, ...headers, "content-type": "application/json" },
+          headers: { authorization: `bearer ${token.value}`, ...headers, "content-type": "application/json" },
           body: JSON.stringify(payload),
           signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
         }),
-      catch: () => new ApnsProviderError({}),
-    }).pipe(Effect.catch(() => Effect.succeed(null)));
-    if (!response) return "unavailable";
+      catch: requestFailure,
+    }).pipe(Effect.catch((error) => Effect.succeed(error)));
+    if (response instanceof ApnsRequestError) return failed("unavailable", null, response.cause);
     if (response.ok) return "sent";
     if (response.status === 410) return "gone";
-    if (response.status === 429 || response.status >= 500) return "unavailable";
     const reason = yield* Effect.tryPromise({
       try: () => response.json(),
       catch: () => new ApnsProviderError({}),
     }).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ reason: Schema.String }))),
-      Effect.map((value) => value.reason),
+      Effect.flatMap(Schema.decodeUnknownEffect(ApnsReasonBody)),
+      Effect.map((value) => (APNS_REASON_PATTERN.test(value.reason) ? value.reason : "other")),
       Effect.catch(() => Effect.succeed("")),
     );
-    if (reason === "ExpiredProviderToken" || reason === "InvalidProviderToken") this.#token = null;
-    return GONE_REASONS.has(reason) ? "gone" : "rejected";
+    if (response.status === 429 || response.status >= 500) return failed("unavailable", response.status, reason);
+    if (PROVIDER_TOKEN_REASONS.has(reason)) yield* this.#replaceRejectedToken(token);
+    if (GONE_REASONS.has(reason)) return "gone";
+    return failed("rejected", response.status, reason);
   });
 
-  /** Only resolved values cross Worker requests; pending I/O remains with its invocation. */
-  readonly #providerToken = Effect.fn("ApnsRelaySender.providerToken")(function* (
-    this: ApnsRelaySender,
-  ): Effect.fn.Return<string, ApnsProviderError> {
-    const now = Math.floor(this.#now() / 1000);
-    if (this.#token && now - this.#token.issuedAt < TOKEN_REUSE_SECONDS) return this.#token.value;
-    this.#key ??= yield* Effect.tryPromise({
-      try: () => importPKCS8(this.#config.privateKey, "ES256"),
-      catch: () => new ApnsProviderError({}),
-    });
-    const key = this.#key;
-    const value = yield* Effect.tryPromise({
-      try: () =>
-        new SignJWT({})
-          .setProtectedHeader({ alg: "ES256", kid: this.#config.keyId })
-          .setIssuer(this.#config.teamId)
-          .setIssuedAt(now)
-          .sign(key),
-      catch: () => new ApnsProviderError({}),
-    });
-    this.#token = { value, issuedAt: now };
-    return value;
+  readonly #providerToken = Effect.fn("ApnsRelaySender.providerToken")(function* (this: ApnsRelaySender) {
+    const cached = this.#token;
+    if (cached && this.#seconds() - cached.issuedAt < APNS_PROVIDER_TOKEN_RENEW_SECONDS) return cached;
+    return yield* this.#readToken(null);
   });
+
+  readonly #replaceRejectedToken = Effect.fn("ApnsRelaySender.replaceRejectedToken")(function* (
+    this: ApnsRelaySender,
+    rejected: ApnsProviderTokenValue,
+  ) {
+    if (this.#token && this.#token.issuedAt !== rejected.issuedAt) return;
+    this.#token = null;
+    yield* this.#readToken(rejected.issuedAt);
+  });
+
+  readonly #readToken = Effect.fn("ApnsRelaySender.readToken")(function* (
+    this: ApnsRelaySender,
+    rejectedIssuedAt: number | null,
+  ) {
+    const token = yield* this.#tokens.read(rejectedIssuedAt);
+    if (token && (!this.#token || token.issuedAt >= this.#token.issuedAt)) this.#token = token;
+    return token;
+  });
+
+  #seconds(): number {
+    return Math.floor(this.#now() / 1000);
+  }
 }
 
 function liveActivityPayload(push: LiveActivityRelayPush) {
@@ -180,11 +216,9 @@ function liveActivityPayload(push: LiveActivityRelayPush) {
     aps: {
       timestamp: push.timestamp,
       event: push.event,
-      // The widget opens `sealed` with its keys. An empty value shows the out-of-date view.
       "content-state": { name: ACTIVITY_NAME, props: JSON.stringify({ sealed: push.sealed ?? "" }) },
       ...(push.staleAt === null ? {} : { "stale-date": push.staleAt }),
       ...(push.event === "end" ? { "dismissal-date": push.timestamp } : {}),
-      // iOS lights up the screen, shows the activity, and plays the sound.
       ...(push.alert ? { alert: { ...ACTIVITY_ALERT, ...soundField(push.alert.sound) } } : {}),
     },
   };
@@ -195,10 +229,6 @@ function soundField(sound: NotificationSound | null) {
   return { sound: sound === "default" ? sound : NOTIFICATION_SOUND_FILES[sound] };
 }
 
-/**
- * The app replaces the title and adds the text when it opens `sealed`. The thread and the badge come
- * from the app too, so Apple sees no agent and no chat.
- */
 function notificationPayload(push: NotificationRelayPush) {
   return {
     aps: { alert: { title: NOTIFICATION_TITLE }, "mutable-content": 1, ...soundField(push.sound) },
@@ -206,7 +236,6 @@ function notificationPayload(push: NotificationRelayPush) {
   };
 }
 
-/** Reads one update from a host request body, or returns `null` when it is not valid. */
 export function readLiveActivityRelayPush(body: DynamicRecord): LiveActivityRelayPush | null {
   const { token, environment, event, sealed, timestamp, staleAt, priority, alert } = body;
   if (!isString(token) || !LIVE_ACTIVITY_TOKEN_PATTERN.test(token)) return null;
@@ -219,7 +248,6 @@ export function readLiveActivityRelayPush(body: DynamicRecord): LiveActivityRela
   } else if (sealed !== null) return null;
   if (!isSeconds(timestamp) || (staleAt !== null && !isSeconds(staleAt))) return null;
   if (priority !== 5 && priority !== 10) return null;
-  // A host from before alerts sends no `alert`. An alert takes a sound only, never text.
   let activityAlert: LiveActivityRelayPush["alert"] = null;
   if (alert !== undefined && alert !== null) {
     if (event !== "update" || !isDynamicRecord(alert) || !isSound(alert.sound)) return null;
@@ -237,7 +265,13 @@ export function readLiveActivityRelayPush(body: DynamicRecord): LiveActivityRela
   };
 }
 
-/** Reads one notification from a host request body, or returns `null` when it is not valid. */
+export function readWidgetRelayPush(body: DynamicRecord): WidgetRelayPush | null {
+  const { token, environment } = body;
+  if (!isString(token) || !WATCH_WIDGET_PUSH_TOKEN_PATTERN.test(token)) return null;
+  if (environment !== "production" && environment !== "development") return null;
+  return { token, environment };
+}
+
 export function readNotificationRelayPush(body: DynamicRecord): NotificationRelayPush | null {
   const { token, environment, sessionId, sealed, sound, timestamp } = body;
   if (!isString(token) || !NOTIFICATION_TOKEN_PATTERN.test(token)) return null;
@@ -261,19 +295,11 @@ function isSeconds(value: unknown): value is number {
 
 let shared: { config: ApnsConfig; sender: ApnsRelaySender } | null = null;
 
-/** One sender for each key, so the key import and the provider token are reused. */
-export function sharedApnsSender(config: ApnsConfig): ApnsRelaySender {
-  if (
-    shared &&
-    shared.config.privateKey === config.privateKey &&
-    shared.config.keyId === config.keyId &&
-    shared.config.teamId === config.teamId &&
-    shared.config.topic === config.topic &&
-    shared.config.origin === config.origin
-  ) {
+export function sharedApnsSender(config: ApnsConfig, tokens: () => ApnsProviderTokenSource): ApnsRelaySender {
+  if (shared && shared.config.topic === config.topic && shared.config.origin === config.origin) {
     return shared.sender;
   }
-  const sender = new ApnsRelaySender(config, (input, init) => fetch(input, init));
+  const sender = new ApnsRelaySender(config, tokens(), (input, init) => fetch(input, init));
   shared = { config, sender };
   return sender;
 }

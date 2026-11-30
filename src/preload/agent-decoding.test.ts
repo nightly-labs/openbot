@@ -54,7 +54,6 @@ describe("decodeAgentStatusFromMain", () => {
   });
 });
 
-// Null hides the hint. An empty list shows it with no names: the user guards every quit and no agent works.
 describe("decodeQuitShortcutHint", () => {
   it("keeps the hidden hint and the hint with no agents apart", () => {
     expect(decodeQuitShortcutHint(null)).toBeNull();
@@ -68,7 +67,6 @@ describe("decodeQuitShortcutHint", () => {
   });
 });
 
-// A joined server's pools reach the provider settings only through this decoder (#8612, #8955).
 describe("decodeHostProviderAccountsFromMain", () => {
   const accounts = (pools?: unknown) => ({
     providers: [],
@@ -77,7 +75,10 @@ describe("decodeHostProviderAccountsFromMain", () => {
   });
 
   it("keeps the pools of the host", () => {
-    const pools = [{ provider: "codex", pool: { leftOut: ["a0123456789abcdef"], inUse: "default" } }];
+    const pools = [
+      { provider: "codex", pool: { leftOut: ["a0123456789abcdef"], inUse: "default" } },
+      { provider: "claude", pool: { leftOut: [], inUse: null, strategy: "spread" } },
+    ];
 
     expect(decodeHostProviderAccountsFromMain(accounts(pools)).pools).toEqual(pools);
     expect(decodeHostProviderAccountsFromMain(accounts([])).pools).toEqual([]);
@@ -94,6 +95,7 @@ describe("decodeHostProviderAccountsFromMain", () => {
       [{ provider: "unknown", pool: { leftOut: [], inUse: null } }],
       [{ provider: "codex", pool: { leftOut: "second", inUse: null } }],
       [{ provider: "codex", pool: { leftOut: [], inUse: 1 } }],
+      [{ provider: "codex", pool: { leftOut: [], inUse: null, strategy: "random" } }],
       [{ provider: "codex" }],
     ]) {
       expect(() => decodeHostProviderAccountsFromMain(accounts(pools))).toThrow("Invalid provider accounts response.");

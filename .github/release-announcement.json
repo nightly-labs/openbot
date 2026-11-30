@@ -1,10 +1,10 @@
 {
-  "version": "0.72.0",
+  "version": "0.81.3",
   "highlights": [
-    "Update your joined servers to this version too, so that the CRM, Add account with code and agent backdrops work there.",
-    "Play an animated backdrop behind the whole window, or ask an agent to make one for you.",
-    "Try the experimental CRM in Server settings > Experimental, with a Stripe import and agent proposals that you approve.",
-    "Answer an agent in the agent dock chat without the main window.",
-    "A chat that loses its saved session recovers by itself, and more agents move to their backup model at a usage limit."
+    "Click \"Keep working\" when an agent stops before the end of a request.",
+    "Let agents finish long requests: they keep going while each turn makes progress.",
+    "Keep using a Claude Code chat when Claude Code loses its saved session.",
+    "See your server list, profile and credits update on your other devices in about 1 second.",
+    "Use OpenBot on Windows with fewer freezes when agents start and stop."
   ]
 }

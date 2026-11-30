@@ -9,6 +9,10 @@ import {
   AGENT_IMPORT_V2_CHUNK_BYTES,
   AGENT_IMPORT_V2_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-import-v2";
+import {
+  AGENT_LIST_LIMIT_WITHOUT_LARGE_LISTS,
+  LARGE_AGENT_LISTS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/large-agent-lists-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -17,13 +21,6 @@ import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { pathIdentifier, readBinary, readJson, stringField } from "./request-helpers";
 
-/**
- * Agents imported from a Grok Bot export sent from a joined server. Any member can import, as any
- * member can create an agent; the token is the member's own. The response codec of `agent-import-v1`
- * leaves out the avatars of the preview. Frozen by `agent-import-v1`, and `agent-import-v2` for an
- * export sent in parts. `newAgentHidden` says that a new agent would start on a provider that the
- * caller does not see.
- */
 export async function routeAgentImport(
   context: TeamApiRequestContext,
   agentImport: TeamApiAgentImport | undefined,
@@ -58,7 +55,8 @@ export async function routeAgentImport(
       return json(200, { uploadId: await answer(() => runCauseEffect(agentImport.openUpload(size, member.id)), 400) });
     }
     const uploadId = stringField(body, "uploadId");
-    return json(200, await answer(() => runCauseEffect(agentImport.stageParts(uploadId, member.id)), 400));
+    const preview = await answer(() => runCauseEffect(agentImport.stageParts(uploadId, member.id)), 400);
+    return json(200, await previewForClient(preview, capabilities, (token) => agentImport.discard(token, member.id)));
   }
   if (
     route !== AGENT_IMPORT_ROUTES.stage &&
@@ -80,9 +78,9 @@ export async function routeAgentImport(
           throw new HttpError(413, sourceText("error.import.remoteZipTooLarge"));
         throw error;
       });
-    return json(200, await answer(() => runCauseEffect(agentImport.stageUpload(read, member.id)), 400));
+    const preview = await answer(() => runCauseEffect(agentImport.stageUpload(read, member.id)), 400);
+    return json(200, await previewForClient(preview, capabilities, (token) => agentImport.discard(token, member.id)));
   }
-  // `readJson` has already run the body through the agent-import wire codec.
   const body = await readJson(request);
   if (newAgentHidden()) throw new HttpError(400, sourceText("error.team.newAgentProviderLocalOnly"));
   let input: ReturnType<typeof parseApplyAgentImportInput>;
@@ -97,7 +95,6 @@ export async function routeAgentImport(
         agentImport.apply(input, {
           owner: member.id,
           actor: { id: member.id, name: member.name ?? "Team member" },
-          // The service checks the zone and uses the host's own when it is not valid.
           ...(typeof body.timezone === "string" ? { timezone: body.timezone } : {}),
           reviseSkills: canAdministerServer(member.role),
         }),
@@ -110,10 +107,17 @@ export async function routeAgentImport(
   });
 }
 
-/**
- * An export the host cannot read, or a closed token, is a sentence for the member, not a host fault.
- * A system error, such as a full disk, names host paths: it goes to the logger and answers 500.
- */
+export async function previewForClient<Preview extends { token: string; agents: readonly unknown[] }>(
+  preview: Preview,
+  capabilities: ReadonlySet<string>,
+  discard: (token: string) => Effect.Effect<unknown, unknown>,
+): Promise<Preview> {
+  if (capabilities.has(LARGE_AGENT_LISTS_CAPABILITY) || preview.agents.length <= AGENT_LIST_LIMIT_WITHOUT_LARGE_LISTS)
+    return preview;
+  await Effect.runPromise(Effect.ignore(discard(preview.token)));
+  throw new HttpError(400, sourceText("error.import.tooManyAgents", { limit: AGENT_LIST_LIMIT_WITHOUT_LARGE_LISTS }));
+}
+
 export async function answer<T>(run: () => Promise<T>, status: number): Promise<T> {
   try {
     return await run();

@@ -8,6 +8,7 @@ import {
   isBrowserTakeoverRequest,
 } from "./ipc-approvals";
 import { isBoundedString, isIdentifier, isNullableBoundedString, isRequestId } from "./ipc-bounded-values";
+import { CONVERSATION_PLAN_STEP_LIMIT } from "./ipc-conversation-plan";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf } from "./runtime-values";
 
 export const AGENT_RUNTIME_TEXT_LIMIT = 240;
@@ -68,11 +69,9 @@ export interface AgentRuntimePromptQuestion {
   id: string;
   header: string;
   question: string;
-  /** See `AgentPromptQuestion.detail`. */
   detail?: string;
   isSecret: boolean;
   options: Array<{ label: string; description: string }> | null;
-  /** See `AgentPromptQuestion.multiSelect`. */
   multiSelect?: boolean;
 }
 
@@ -118,9 +117,6 @@ function isRuntimeApproval(value: unknown): value is AgentRuntimeApproval {
   );
 }
 
-// The twin of `isAgentApprovalPermissions` in `ipc-approvals.ts`, bounded by the snapshot's tighter
-// limits instead of the IPC ones. Kept apart on purpose: merging them onto either bound would either
-// let a snapshot exceed its byte cap or reject a legitimate full approval.
 function isRuntimeApprovalPermissions(value: unknown): value is AgentApprovalPermissions {
   return (
     isDynamicRecord(value) &&
@@ -139,7 +135,9 @@ function isRuntimePathList(value: unknown): value is string[] {
   );
 }
 
-/** What fills a part of the context window, in the order the popover lists it. */
+const AGENT_CONTEXT_COMPACTION_REASONS = ["cacheExpiry"] as const;
+export type AgentContextCompactionReason = (typeof AGENT_CONTEXT_COMPACTION_REASONS)[number];
+
 export const AGENT_CONTEXT_CATEGORIES = [
   "systemPrompt",
   "memoryFiles",
@@ -157,11 +155,6 @@ export interface AgentContextCategoryUsage {
   tokens: number;
 }
 
-/**
- * How full the context window of one chat is. The Team API carries it only under context-usage-v1, with
- * the keys and values that `team-protocol/context-usage-v1.ts` freezes: a new key or value goes only to a
- * later capability.
- */
 export interface AgentContextState {
   agentId: string;
   threadId: string;
@@ -171,7 +164,6 @@ export interface AgentContextState {
     autoCompactAt: number | null;
     nativeManaged: boolean;
     estimated?: boolean;
-    /** The provider's estimate of what fills `usedTokens`. Absent when the provider gives only a total. */
     categories?: AgentContextCategoryUsage[];
   } | null;
   compaction: {
@@ -181,6 +173,7 @@ export interface AgentContextState {
     beforeTokens?: number;
     afterTokens?: number;
     expectedMs?: number;
+    reason?: AgentContextCompactionReason;
   } | null;
 }
 
@@ -188,7 +181,6 @@ function isContextCount(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-/** One row per category at most, each a token count. */
 export function isAgentContextCategories(value: unknown): value is AgentContextCategoryUsage[] {
   return (
     Array.isArray(value) &&
@@ -221,13 +213,13 @@ function isAgentContextState(value: unknown): value is AgentContextState {
         isOneOf(["running", "completed", "failed"] as const, compaction.status) &&
         (compaction.beforeTokens === undefined || isContextCount(compaction.beforeTokens)) &&
         (compaction.afterTokens === undefined || isContextCount(compaction.afterTokens)) &&
-        (compaction.expectedMs === undefined || isContextCount(compaction.expectedMs))))
+        (compaction.expectedMs === undefined || isContextCount(compaction.expectedMs)) &&
+        (compaction.reason === undefined || isOneOf(AGENT_CONTEXT_COMPACTION_REASONS, compaction.reason))))
   );
 }
 
 export interface AgentRuntimeSnapshot {
   contextStates?: AgentContextState[];
-  /** The context of each side thread that reported one, by its `threadId`. Team API: as `contextStates`. */
   threadContextStates?: AgentContextState[];
   agents: AgentRuntimeRosterEntry[];
   activeTurns: Array<{ agentId: string; threadId: string; turnId: string }>;
@@ -240,33 +232,39 @@ export interface AgentRuntimeSnapshot {
     threadId: string;
     turnId: string;
     questions: AgentRuntimePromptQuestion[];
-    /** As on the `prompt` event: no turn waits for it. Absent from a released Team API snapshot. */
     detached?: true;
   }>;
   pendingApprovals: AgentRuntimeApproval[];
   pendingBrowserTakeovers: BrowserTakeoverRequest[];
   failedTurns: Array<{ agentId: string; turnId: string }>;
-  /**
-   * The agents whose queue waits for a provider plan limit to reset, in epoch seconds. Absent from
-   * a released Team API snapshot: its adapters project a fixed key list.
-   */
   usageLimits?: Array<{ agentId: string; resetsAt: number | null }>;
-  /**
-   * Each provider account and model that a usage limit holds, also when no agent is on it now. Absent
-   * from a released Team API snapshot, as `usageLimits` is.
-   */
   usageLimitedModels?: AgentModelChoice[];
-  /**
-   * Each provider account and model that a provider error holds for a while, so that a switch to a
-   * backup model passes over it. Absent from a released Team API snapshot, as `usageLimits` is.
-   */
   failedModels?: AgentModelChoice[];
-  /**
-   * The agents whose subagents still run, with the turn that started them. A background subagent
-   * runs on after its turn, so its agent is still at work. Absent from a released Team API
-   * snapshot, as `usageLimits` is.
-   */
   subagentTurns?: Array<{ agentId: string; turnId: string }>;
+  backgroundWork?: Array<{ agentId: string; taskId: string | null; since: number }>;
+  planSteps?: AgentRuntimePlanStep[];
+}
+
+export interface AgentRuntimePlanStep {
+  agentId: string;
+  turnId: string;
+  current: number;
+  total: number;
+}
+
+export function isAgentRuntimePlanStep(value: unknown): value is AgentRuntimePlanStep {
+  return (
+    isDynamicRecord(value) &&
+    isIdentifier(value.agentId) &&
+    isIdentifier(value.turnId) &&
+    Number.isInteger(value.current) &&
+    Number.isInteger(value.total) &&
+    isNumber(value.current) &&
+    isNumber(value.total) &&
+    value.current >= 1 &&
+    value.current <= value.total &&
+    value.total <= CONVERSATION_PLAN_STEP_LIMIT
+  );
 }
 
 export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSnapshot {
@@ -274,17 +272,17 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
   return (
     (value.contextStates === undefined ||
       (Array.isArray(value.contextStates) &&
-        value.contextStates.length <= INPUT_LIMITS.agents &&
+        value.contextStates.length <= INPUT_LIMITS.hostAgents &&
         value.contextStates.every(isAgentContextState))) &&
     (value.threadContextStates === undefined ||
       (Array.isArray(value.threadContextStates) &&
-        value.threadContextStates.length <= INPUT_LIMITS.agents * INPUT_LIMITS.agentTasks &&
+        value.threadContextStates.length <= INPUT_LIMITS.hostAgents * INPUT_LIMITS.agentTasks &&
         value.threadContextStates.every(isAgentContextState))) &&
     Array.isArray(value.agents) &&
-    value.agents.length <= INPUT_LIMITS.agents &&
+    value.agents.length <= INPUT_LIMITS.hostAgents &&
     value.agents.every(isAgentRuntimeRosterEntry) &&
     Array.isArray(value.activeTurns) &&
-    value.activeTurns.length <= INPUT_LIMITS.agents &&
+    value.activeTurns.length <= INPUT_LIMITS.hostAgents &&
     value.activeTurns.every(
       (turn) =>
         isDynamicRecord(turn) && isIdentifier(turn.agentId) && isIdentifier(turn.threadId) && isIdentifier(turn.turnId),
@@ -293,7 +291,7 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
     value.work.length <= AGENT_RUNTIME_WORKING_ITEMS_LIMIT + AGENT_RUNTIME_ATTENTION_LIMIT &&
     value.work.every(isRuntimeWorkItem) &&
     Array.isArray(value.latestMessages) &&
-    value.latestMessages.length <= INPUT_LIMITS.agents &&
+    value.latestMessages.length <= INPUT_LIMITS.hostAgents &&
     value.latestMessages.every(
       (message) =>
         isDynamicRecord(message) &&
@@ -315,13 +313,13 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
     value.pendingPrompts.length + value.pendingApprovals.length + value.pendingBrowserTakeovers.length <=
       AGENT_RUNTIME_ATTENTION_LIMIT &&
     Array.isArray(value.failedTurns) &&
-    value.failedTurns.length <= INPUT_LIMITS.agents &&
+    value.failedTurns.length <= INPUT_LIMITS.hostAgents &&
     value.failedTurns.every(
       (turn) => isDynamicRecord(turn) && isIdentifier(turn.agentId) && isIdentifier(turn.turnId),
     ) &&
     (value.usageLimits === undefined ||
       (Array.isArray(value.usageLimits) &&
-        value.usageLimits.length <= INPUT_LIMITS.agents &&
+        value.usageLimits.length <= INPUT_LIMITS.hostAgents &&
         value.usageLimits.every(
           (limit) =>
             isDynamicRecord(limit) &&
@@ -338,14 +336,31 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
         value.failedModels.every(isAgentModelChoice))) &&
     (value.subagentTurns === undefined ||
       (Array.isArray(value.subagentTurns) &&
-        value.subagentTurns.length <= INPUT_LIMITS.agents &&
+        value.subagentTurns.length <= INPUT_LIMITS.hostAgents &&
         value.subagentTurns.every(
           (turn) => isDynamicRecord(turn) && isIdentifier(turn.agentId) && isIdentifier(turn.turnId),
-        )))
+        ))) &&
+    (value.backgroundWork === undefined ||
+      (Array.isArray(value.backgroundWork) &&
+        value.backgroundWork.length <= INPUT_LIMITS.agents &&
+        value.backgroundWork.every(
+          (work) =>
+            isDynamicRecord(work) &&
+            isIdentifier(work.agentId) &&
+            (work.taskId === null || isIdentifier(work.taskId)) &&
+            typeof work.since === "number" &&
+            Number.isFinite(work.since),
+        ))) &&
+    (value.planSteps === undefined ||
+      (Array.isArray(value.planSteps) &&
+        value.planSteps.length <= INPUT_LIMITS.hostAgents &&
+        value.planSteps.every(isAgentRuntimePlanStep)))
   );
 }
 
-function isRuntimePrompt(value: unknown): value is AgentRuntimeSnapshot["pendingPrompts"][number] {
+export type AgentRuntimePrompt = AgentRuntimeSnapshot["pendingPrompts"][number];
+
+export function isRuntimePrompt(value: unknown): value is AgentRuntimePrompt {
   return (
     isDynamicRecord(value) &&
     isRequestId(value.requestId) &&

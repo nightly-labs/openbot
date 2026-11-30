@@ -1,28 +1,24 @@
 import { OPENBOT_LINKS } from "../../lib/landing-links";
 import { type Comparison, OPENBOT_TEXT } from "./comparison";
 
-// Every statement about Grok Bot here is taken from xAI's Grok Bot documentation,
-// and each page used is in `sources`. Check them again, and move `checkedAt`,
-// whenever this file changes. Statements about OpenBot follow its privacy notes and
-// the remote connection that `remote/README.md` describes.
-
 const GROK_BOT_DOCS = "https://docs.x.ai/grok-bot";
 
 export const GROK_BOT_COMPARISON: Comparison = {
   rival: { name: "Grok Bot", mark: "grok-bot" },
   answer:
-    "For most people, OpenBot is the better choice: your agents use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok, or your own model. They run on your own computer, and the app is free. Choose Grok Bot only if you want a cloud computer to run your Bots, so that you keep no computer of your own on.",
+    "Choose OpenBot to run agents on a computer or server you choose and connect providers such as ChatGPT, Claude, Gemini or Grok. Choose Grok Bot if you want managed cloud computers for Bots and the usage included in an eligible X Subscription.",
   chooseOpenBot: [
     "You already pay for ChatGPT, Claude, Gemini, Grok, Cursor, Cline or Muse Code, or you run your own model.",
     "Your files and chats must stay on your own computer.",
     "You want to reach your agents from your phone while they work on your own computer or server.",
-    "You want a free app.",
+    "You want a free download for noncommercial use.",
     "You want to read the source code.",
   ],
-  rivalPlans: "Cursor manages model selection. Grok Bot comes with paid Cursor plans and SuperGrok subscriptions.",
+  rivalPlans:
+    "Grok Bot picks a model for each task. It is included with X Subscription Premium, Super and Ultra. Eligible existing paid Cursor and SuperGrok subscriptions continue to work.",
   chooseRival: [
     "You do not want to keep a computer on for your agents.",
-    "You already pay for Cursor or SuperGrok.",
+    "You have an eligible X Subscription, paid Cursor plan or SuperGrok subscription.",
     "You want an iPad app.",
   ],
   rows: [
@@ -30,7 +26,7 @@ export const GROK_BOT_COMPARISON: Comparison = {
       icon: "cpu",
       topic: "Models and plans",
       openbot: OPENBOT_TEXT.models,
-      rival: "Cursor manages model selection.",
+      rival: "Grok Bot picks a model for each task.",
       better: "openbot",
     },
     {
@@ -59,7 +55,7 @@ export const GROK_BOT_COMPARISON: Comparison = {
       topic: "Backup models",
       openbot: OPENBOT_TEXT.backupModels,
       rival:
-        "Cursor manages model selection, and you cannot choose a model. When weekly usage runs out, Grok Bot stops, unless you turn on on-demand usage.",
+        "Grok Bot picks the model. Usage draws from the plan's shared allowance. The X Subscription offers additional usage credits.",
       better: "openbot",
     },
     {
@@ -67,7 +63,7 @@ export const GROK_BOT_COMPARISON: Comparison = {
       topic: "Logins and payments",
       openbot: OPENBOT_TEXT.logins,
       rival:
-        "Logins stay signed in on the cloud computer, and every Bot of the account shares them. For passwords, 2FA and payment steps, you take over the computer. xAI names no password manager or saved cards.",
+        "Grok Bot can use saved logins and cards from Vault, supported password managers such as 1Password, and Secure Forms. Personal Vault entries are not available to Team Bots.",
       better: "openbot",
     },
     {
@@ -82,7 +78,7 @@ export const GROK_BOT_COMPARISON: Comparison = {
       topic: "Chat apps",
       openbot: OPENBOT_TEXT.chatApps,
       rival:
-        "Team Bots work in Slack direct messages and channels, and you can tag @bot in a post on X. xAI names no Discord, Telegram or WhatsApp.",
+        "Team Bots work in Slack and Microsoft Teams. You can also talk to your Bots in X Chat or tag @bot on X. WhatsApp Business is listed as a connector.",
     },
     {
       icon: "users",
@@ -95,8 +91,7 @@ export const GROK_BOT_COMPARISON: Comparison = {
     {
       icon: "lock",
       topic: "Your data",
-      openbot:
-        "Workspaces, chats and files stay in a database on your computer. The provider you choose gets the requests you send.",
+      openbot: OPENBOT_TEXT.privacy,
       rival: "Needs cloud data storage. With Privacy Mode on, customer data is not used for training.",
       better: "openbot",
     },
@@ -105,7 +100,8 @@ export const GROK_BOT_COMPARISON: Comparison = {
       topic: "Price and account",
       openbot:
         "Free for noncommercial use; commercial use needs a license. Your agents use the plans you already pay for.",
-      rival: "Included with paid Cursor plans and SuperGrok subscriptions. Needs a Cursor account.",
+      rival:
+        "Included with X Subscription Premium ($30 a month), Super ($100) and Ultra ($200). Eligible existing paid Cursor and SuperGrok plans still work.",
       better: "openbot",
     },
     {
@@ -136,7 +132,7 @@ export const GROK_BOT_COMPARISON: Comparison = {
       title: "Models and the plans you pay for",
       openbot: OPENBOT_TEXT.plansSection,
       rival:
-        "Grok Bot gives you a managed environment: Cursor manages model selection and the computer. It comes with paid Cursor plans and SuperGrok subscriptions, so you pay for the plan that Grok Bot is part of. There is less to set up, and less of the environment is yours to change.",
+        "Grok Bot picks the model. New subscribers can get it with X Subscription Premium, Super or Ultra. Bot activity uses the plan's shared weekly usage allowance. Existing eligible Cursor and SuperGrok plans can continue.",
       better: "openbot",
     },
     {
@@ -162,10 +158,9 @@ export const GROK_BOT_COMPARISON: Comparison = {
     },
     {
       title: "Data and privacy",
-      openbot:
-        "OpenBot keeps workspaces, conversations, attachments and browser data in a SQLite database on the computer that runs it. OpenBot keeps no other copy. On a hosted OpenBot server, the database is on that server in the EU. An account holds only your profile, team memberships, invitations, sign-in sessions and the settings that let devices find each other.",
+      openbot: OPENBOT_TEXT.privacySection,
       rival:
-        "Grok Bot needs cloud data storage, and its computers run in the United States. With Privacy Mode on, customer data is not used for training. Connector tokens are never stored on the computer, and Cursor keeps a record of Bot actions for 90 days.",
+        "Grok Bot stores data on cloud computers in the United States. xAI says customer data is not used for training when Privacy Mode is on. Connector tokens are stored separately from the Bot computer.",
       better: "openbot",
     },
   ],
@@ -178,7 +173,7 @@ export const GROK_BOT_COMPARISON: Comparison = {
     {
       question: "Why choose OpenBot over Grok Bot?",
       answer:
-        "Your agents use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok, or your own model. OpenBot keeps your workspaces, chats and files on your own computer, the app is free, and its source code is on GitHub. You can reach your agents from your phone too. Grok Bot is the better fit only when you do not want to keep any computer on for your agents.",
+        "Your agents use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok, or your own model. OpenBot keeps your workspaces, chats and files on your own computer. The app is free for noncommercial use, and its source code is on GitHub. You can reach your agents from your phone too. Grok Bot is the better fit only when you do not want to keep any computer on for your agents.",
     },
     {
       question: "Can I use my ChatGPT, Claude or Gemini subscription with OpenBot?",
@@ -201,8 +196,7 @@ export const GROK_BOT_COMPARISON: Comparison = {
     },
     {
       question: "Do my chats leave my computer with OpenBot?",
-      answer:
-        "OpenBot keeps workspaces, conversations and files in a database on the computer that runs it, and OpenBot holds no copy. The provider you choose still gets the requests that your agents send to it.",
+      answer: OPENBOT_TEXT.privacySection,
     },
     {
       question: "Do agents keep working when my laptop is closed?",
@@ -217,10 +211,11 @@ export const GROK_BOT_COMPARISON: Comparison = {
     {
       question: "How much do OpenBot and Grok Bot cost?",
       answer:
-        "OpenBot is free for noncommercial use, and commercial use needs a separate license. Each provider tool uses its own plan or API key. Grok Bot is included with paid Cursor plans, the Cursor Teams plan, and SuperGrok subscriptions linked to a Cursor account.",
+        "OpenBot is free for noncommercial use, and commercial use needs a separate license. Each provider tool uses its own plan or API key. Grok Bot is included with X Subscription Premium, Super and Ultra, or with eligible existing paid Cursor and SuperGrok plans.",
     },
   ],
   sources: [
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Grok Bot overview", url: `${GROK_BOT_DOCS}/overview` },
     { label: "Get started with Grok Bot", url: `${GROK_BOT_DOCS}/get-started` },
     { label: "Grok Bot computer and apps", url: `${GROK_BOT_DOCS}/computer-and-apps` },
@@ -228,12 +223,14 @@ export const GROK_BOT_COMPARISON: Comparison = {
     { label: "Grok Bot for teams and enterprises", url: `${GROK_BOT_DOCS}/teams-and-enterprises` },
     { label: "Grok Bot settings and languages", url: `${GROK_BOT_DOCS}/settings-and-notifications` },
     { label: "Grok Bot security", url: `${GROK_BOT_DOCS}/security` },
-    { label: "Grok Bot plans and billing", url: "https://cursor.com/help/grok-bot/plans" },
+    { label: "X Subscription plans and pricing", url: "https://docs.x.ai/x-subscription/pricing" },
     { label: "Grok Bot on mobile", url: "https://docs.x.ai/grok-bot/mobile" },
     { label: "Grok Bot Team Bots", url: "https://docs.x.ai/grok-bot/team-bots" },
     { label: "Grok Bot tag on X", url: "https://docs.x.ai/grok-bot/tag-on-x" },
+    { label: "Grok Bot Vault", url: "https://docs.x.ai/grok-bot/vault" },
+    { label: "Grok Bot in Microsoft Teams", url: "https://docs.x.ai/grok-bot/microsoft-teams" },
     { label: "OpenBot privacy notes", url: OPENBOT_LINKS.privacy },
     { label: "OpenBot source code", url: OPENBOT_LINKS.repository },
   ],
-  checkedAt: "2026-10-02",
+  checkedAt: "2026-11-29",
 };

@@ -9,6 +9,11 @@ export const messages = {
   "mobile.server.drawer.leaveFailed": "تعذّرت مغادرة {name}",
   "mobile.server.drawer.removeFailed": "تعذّرت إزالة {name}",
   "mobile.server.drawer.deleteFailed": "تعذّر حذف {name}",
+  "mobile.server.drawer.hide": "إخفاء الخادم",
+  "mobile.server.drawer.show": "إظهار الخادم",
+  "mobile.server.drawer.hiddenServers": "الخوادم المخفية",
+  "mobile.server.drawer.hideFailed": "تعذر إخفاء {name}",
+  "mobile.server.drawer.showFailed": "تعذر إظهار {name}",
   "mobile.server.drawer.actionFailed": "تعذّر على OpenBot إكمال هذا الإجراء. أعد المحاولة.",
   "mobile.server.drawer.moveUp": "نقل لأعلى",
   "mobile.server.drawer.moveDown": "نقل لأسفل",
@@ -126,20 +131,14 @@ export const messages = {
   "mobile.server.hosted.intro.title": "وكلاؤك يعملون دائمًا",
   "mobile.server.hosted.intro.description":
     "يشغّل الخادم السحابي وكلاءك ومهامك الدورية عندما يكون حاسوبك مطفأً. يُعدّه OpenBot ويُبقيه قيد التشغيل.",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.computer.title": "على حاسوبك",
-  "mobile.server.hosted.computer.add": "إضافة خادم سحابي",
-  "mobile.server.hosted.computer.addHint": "في OpenBot، افتح الإعدادات ← الخوادم المستضافة واختر إضافة خادم.",
-  "mobile.server.hosted.computer.change": "تغيير خطة",
-  "mobile.server.hosted.computer.changeHint": "في OpenBot، افتح الإعدادات ← الفوترة.",
   "mobile.server.hosted.yourServers": "خوادمك",
-  "mobile.server.hosted.plans": "الخطط",
-  "mobile.server.hosted.currentPlan": "خطتك",
   "mobile.server.hosted.soldOut": "نفدت الكمية",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · تنتهي في {date}",
+  "mobile.server.hosted.serverDataKept": "{plan} · البيانات محفوظة حتى {date}",
   "mobile.server.hosted.state.payment": "في انتظار الدفع",
   "mobile.server.hosted.state.setup": "جارٍ الإعداد",
+  "mobile.server.hosted.state.restoring": "جارٍ استعادة البيانات",
   "mobile.server.hosted.state.starting": "جارٍ التشغيل",
   "mobile.server.hosted.state.running": "قيد التشغيل",
   "mobile.server.hosted.state.stopped": "متوقف",
@@ -295,6 +294,7 @@ export const messages = {
   "mobile.server.threads.hold.serverBusy": "في الانتظار. يشغّل المضيف أكبر عدد من الأدوار تسمح به ذاكرته.",
   "mobile.server.threads.hold.agentBusy": "في انتظار انتهاء عمل آخر لهذا الوكيل.",
   "mobile.server.threads.hold.oneTurn": "في الانتظار. يشغّل مزوّد هذا الوكيل دورًا واحدًا في كل مرة.",
+  "mobile.server.threads.hold.signIn": "في الانتظار. يحتاج مزوّد هذا الوكيل إلى تسجيل الدخول.",
   "mobile.server.threads.offline": "اتصل بهذا الخادم لرؤية سلاسله.",
   "mobile.server.threads.loading": "جارٍ تحميل السلاسل…",
   "mobile.server.threads.loadFailed": "تعذّر تحميل سلاسل بعض الوكلاء.",
@@ -334,6 +334,8 @@ export const messages = {
   "mobile.server.settings.removeBody":
     "يزيل هذا الخادم من خدمة الحسابات لكل الأعضاء. تبقى الملفات والدردشات على حاسوبه. لاستخدامه مجددًا، سجّله من ذلك الحاسوب.",
   "mobile.server.settings.remove": "إزالة الخادم",
+  "mobile.server.settings.hide": "إخفاء الخادم",
+  "mobile.server.settings.show": "إظهار الخادم",
   "mobile.server.settings.deleteTitle": "هل تريد حذف {name}؟",
   "mobile.server.settings.deleteBody":
     "يوقف OpenBot الخادم على حاسوبه وينقل وكلاءه ودردشاته وملفاته إلى سلة المهملات في ذلك الحاسوب. ويختفي الخادم من قائمة الخوادم على كل أجهزتك.",
@@ -403,8 +405,10 @@ export const messages = {
   "mobile.server.route.invite": "دعوة أشخاص",
   "mobile.server.route.member": "العضو",
   "mobile.server.route.timezone": "المنطقة الزمنية",
+  "mobile.server.route.signalHome": "خادم Signal",
   "mobile.server.route.personality": "شخصية الوكيل",
   "mobile.server.route.agents": "الوكلاء",
+  "mobile.server.route.voiceModel": "التعرّف على الكلام",
   "mobile.server.settings.storage": "التخزين",
   "mobile.server.route.storage": "التخزين",
   "mobile.server.route.storageFiles": "كل الملفات",
@@ -540,6 +544,38 @@ export const messages = {
   "mobile.server.settings.timezoneSaveFailed": "تعذّر حفظ المنطقة الزمنية. أعد المحاولة.",
   "mobile.server.settings.timezoneUnavailable": "اتصل بهذا الخادم بصفتك مالكًا أو مسؤولًا لتغيير منطقته الزمنية.",
   "mobile.server.settings.timezoneUnsupported": "حدّث OpenBot على هذا الخادم لتغيير منطقته الزمنية من هنا.",
+  "mobile.server.settings.signalHomeAutomatic": "تلقائي",
+  "mobile.server.settings.signalHomeNearest": "أقرب خادم Signal",
+  "mobile.server.settings.signalHomeInUse": "قيد الاستخدام: {name}",
+  "mobile.server.settings.signalHomeLoading": "جارٍ قياس خوادم Signal…",
+  "mobile.server.settings.signalHomeSaveFailed": "تعذّر تغيير خادم Signal. حاول مرة أخرى.",
+  "mobile.server.settings.signalHomeUnavailable": "اتصل بهذا الخادم كمالك أو مسؤول لتغيير خادم Signal الخاص به.",
+  "mobile.server.settings.signalHomeUnsupported": "حدّث OpenBot على هذا الخادم لتغيير خادم Signal الخاص به من هنا.",
+  "mobile.server.settings.signalHomeDescription":
+    "يتصل الأعضاء بهذا الخادم عبر خادم Signal هذا. يمنح خادم Signal ذو زمن الاستجابة الأقل اتصالات أسرع.",
+  "mobile.server.settings.signalHomeFallback":
+    "{chosen} لا يستجيب. يستخدم الخادم {name} إلى أن يستجيب {chosen} مرة أخرى.",
+  "mobile.server.settings.signalHomeMoving": "ينتقل الخادم إلى {name}. يتصل الأعضاء مرة أخرى خلال بضع ثوانٍ.",
+  "mobile.server.settings.signalHomeLoadFailed": "تعذّر تحميل خوادم Signal.",
+  "mobile.server.settings.signalHomeLatency": "{latency} مللي ثانية",
+  "mobile.server.settings.signalHomeNoAnswer": "لا استجابة",
+  "mobile.server.settings.signalHomePlaceHelsinki1": "هلسنكي 1",
+  "mobile.server.settings.signalHomePlaceHelsinki2": "هلسنكي 2",
+  "mobile.server.settings.signalHomePlaceSanJose": "سان خوسيه",
+  "mobile.server.settings.signalHomePlaceSydney": "سيدني",
+  "mobile.server.settings.signalHomePlaceSingapore": "سنغافورة",
+  "mobile.server.settings.voiceModelDescription":
+    "يستخدم الوكلاء على هذا الخادم هذا النموذج لتفريغ صوت مقاطع الفيديو التي لا تحتوي على ترجمة نصية.",
+  "mobile.server.settings.voiceModelLoading": "جارٍ تحميل التعرّف على الكلام…",
+  "mobile.server.settings.voiceModelLoadFailed": "تعذّر تحميل نموذج التعرّف على الكلام الخاص بالخادم.",
+  "mobile.server.settings.voiceModelSaveFailed": "تعذّر تغيير نموذج التعرّف على الكلام. حاول مرة أخرى.",
+  "mobile.server.settings.voiceModelUnsupported": "حدّث OpenBot على هذا الخادم لتغيير التعرّف على الكلام من هنا.",
+  "mobile.server.settings.voiceModelReady": "جاهز",
+  "mobile.server.settings.voiceModelDownloading": "جارٍ التنزيل: {percent}",
+  "mobile.server.settings.voiceModelSize": "تنزيل بحجم {size}",
+  "mobile.server.settings.voiceModelDownload": "تنزيل",
+  "mobile.server.settings.voiceModelCancel": "إيقاف التنزيل",
+  "mobile.server.settings.voiceModelRemove": "إزالة",
   "mobile.server.settings.keySection": "مفتاح الخادم",
   "mobile.server.settings.keyChanged": "آخر تغيير",
   "mobile.server.settings.keyChange": "تغيير المفتاح",
@@ -557,11 +593,49 @@ export const messages = {
   "mobile.server.settings.keyChangeFailed": "تعذّر تغيير مفتاح الخادم. أعد المحاولة.",
   "mobile.server.settings.keyOwnerOnly": "يمكن للمالك فقط تغيير مفتاح الخادم.",
   "mobile.server.settings.keyUnsupported": "حدّث OpenBot على هذا الخادم لتغيير مفتاحه من هنا.",
+  "mobile.server.settings.turnLimit": "السلاسل في الوقت نفسه",
+  "mobile.server.settings.turnLimitDescription":
+    "عدد سلاسل الوكلاء التي يمكن تشغيلها في الوقت نفسه على هذا الخادم. السلاسل الأكثر تستخدم ذاكرة أكثر.",
+  "mobile.server.settings.turnLimitAutomatic": "تلقائي ({count})",
+  "mobile.server.settings.turnLimitAutomaticUnlimited": "تلقائي (بلا حد)",
+  "mobile.server.settings.turnLimitUnlimited": "بلا حد",
+  "mobile.server.settings.turnLimitsLoadFailed": "تعذّر تحميل حدود السلاسل لهذا الخادم.",
+  "mobile.server.settings.turnLimitsSaveFailed": "تعذّر حفظ حد السلاسل. أعد المحاولة.",
+  "mobile.server.settings.turnLimitsUnsupported": "حدّث OpenBot على هذا الخادم لتغيير حد السلاسل من هنا.",
+  "mobile.server.settings.agentTaskLimit": "السلاسل المتوازية لكل وكيل",
+  "mobile.server.settings.agentTaskLimitDescription":
+    "عدد السلاسل التي يمكن لكل وكيل ليس له حد خاص تشغيلها في الوقت نفسه.",
+  "mobile.server.settings.agentTaskLimitDefault": "افتراضي ({count})",
+  "mobile.server.settings.agentLimit": "الوكلاء على هذا الخادم",
+  "mobile.server.settings.agentLimitDescription": {
+    zero: "عدد الوكلاء الذي يمكن أن يضمه هذا الخادم. لا يضم أي وكيل الآن.",
+    one: "عدد الوكلاء الذي يمكن أن يضمه هذا الخادم. يضم وكيلًا واحدًا الآن.",
+    two: "عدد الوكلاء الذي يمكن أن يضمه هذا الخادم. يضم وكيلين الآن.",
+    few: "عدد الوكلاء الذي يمكن أن يضمه هذا الخادم. يضم {count} وكلاء الآن.",
+    many: "عدد الوكلاء الذي يمكن أن يضمه هذا الخادم. يضم {count} وكيلًا الآن.",
+    other: "عدد الوكلاء الذي يمكن أن يضمه هذا الخادم. يضم {count} وكيل الآن.",
+  },
+  "mobile.server.settings.agentLimitDefault": "افتراضي ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "عندما يضم هذا الخادم أكثر من {count} وكيل، لا يمكن لتطبيقات OpenBot غير المحدّثة الاتصال به حتى يتم تحديثها.",
+  "mobile.server.settings.agentLimitLoadFailed": "تعذّر تحميل حد الوكلاء لهذا الخادم.",
+  "mobile.server.settings.agentLimitSaveFailed": "تعذّر حفظ حد الوكلاء. أعد المحاولة.",
+  "mobile.server.settings.agentLimitUnsupported": "حدّث OpenBot على هذا الخادم لتغيير حد الوكلاء من هنا.",
   "mobile.server.settings.memoryLimit": "الذكريات لكل وكيل",
   "mobile.server.settings.memoryLimitDescription": "عدد الذكريات التي يمكن لكل وكيل على هذا الخادم الاحتفاظ بها.",
   "mobile.server.settings.memoryLimitLoadFailed": "تعذّر تحميل حد الذاكرة لهذا الخادم.",
   "mobile.server.settings.memoryLimitSaveFailed": "تعذّر حفظ حد الذاكرة. أعد المحاولة.",
   "mobile.server.settings.memoryLimitUnsupported": "حدّث OpenBot على هذا الخادم لتغيير حد الذاكرة من هنا.",
+  "mobile.server.settings.mediaApprovalCredits": "اسأل قبل إنفاق أكثر من",
+  "mobile.server.settings.mediaApprovalCreditsUnit": "رصيد",
+  "mobile.server.settings.mediaApprovalCreditsLoadFailed": "تعذّر تحميل حد الموافقة على الأرصدة لهذا الخادم.",
+  "mobile.server.settings.mediaApprovalCreditsSaveFailed": "تعذّر حفظ حد الموافقة على الأرصدة. أعد المحاولة.",
+  "mobile.server.settings.mediaApprovalCreditsUnsupported":
+    "حدّث OpenBot على هذا الخادم لتغيير حد الموافقة على الأرصدة من هنا.",
+  "mobile.server.settings.mediaApprovalAgents": "يمكن للوكلاء استخدام الأرصدة",
+  "mobile.server.settings.mediaApprovalAgentsSaveFailed": "تعذّر تغيير استخدام الوكلاء للأرصدة. أعد المحاولة.",
+  "mobile.server.settings.mediaApprovalAsk": "اسأل عند الحاجة إلى أرصدة",
+  "mobile.server.settings.mediaApprovalAskSaveFailed": "تعذّر تغيير طلبات الأرصدة. أعد المحاولة.",
   "mobile.server.settings.memoryReview": "مراجعة الذاكرة",
   "mobile.server.settings.memoryReviewDescription":
     "عدد المرات التي يحفظ فيها وكلاء هذا الخادم الحقائق الدائمة من دردشاتهم في الخلفية.",
@@ -585,6 +659,10 @@ export const messages = {
   "mobile.server.settings.browsingMemoryDescription":
     "عندما تتحكم في متصفح الوكيل، يتعلّم الوكيل كيف تعمل المواقع من الصفحات والأزرار التي تستخدمها. لا يُحفظ النص الذي تكتبه.",
   "mobile.server.settings.browsingMemoryLoadFailed": "تعذّر تحميل إعداد التصفّح.",
+  "mobile.server.settings.remoteChatContent": "تحميل المحتوى الخارجي في الدردشات",
+  "mobile.server.settings.remoteChatContentDescription":
+    "عرض الصور وأيقونات المواقع من مواقع ويب أخرى في الدردشات. عند إيقاف هذا الخيار، تظهر كروابط، ولا يتم تحميل المخططات والصفحات إلا عند النقر. ينطبق هذا على الجميع في هذا الخادم.",
+  "mobile.server.settings.remoteChatContentLoadFailed": "تعذّر تحميل إعداد المحتوى الخارجي.",
   "mobile.server.settings.learningSaveFailed": "تعذّر حفظ هذا الإعداد. أعد المحاولة.",
   "mobile.server.settings.learningUnsupported": "حدّث OpenBot على هذا الخادم لتغيير هذا الإعداد من هنا.",
   "mobile.server.settings.responseStyleDescription":
@@ -636,6 +714,8 @@ export const messages = {
   "mobile.server.browserProfiles.addAgents": "إضافة وكلاء",
   "mobile.server.browserProfiles.agentsHint":
     "تمنح النقرة الوكيلَ ملف التعريف هذا، أو تعيده إلى الملف المشترك. يُغلق التغيير علامات التبويب المفتوحة للوكيل.",
+  "mobile.server.browserProfiles.movedNote":
+    "تبقى عمليات تسجيل الدخول إلى المواقع في ملف التعريف القديم. يجب أن يسجّل الوكيل المنقول الدخول إلى هذه المواقع مرة أخرى.",
   "mobile.server.browserProfiles.clear": "مسح البيانات",
   "mobile.server.browserProfiles.clearTitle": "هل تريد مسح بيانات {name}؟",
   "mobile.server.browserProfiles.clearBody":
@@ -743,7 +823,7 @@ export const messages = {
   "mobile.server.vault.import": "استيراد كلمات المرور من ملف CSV",
   "mobile.server.vault.importing": "جارٍ الاستيراد…",
   "mobile.server.vault.importFooter":
-    "استخدم ملف تصدير لكلمات المرور من متصفح أو مدير كلمات مرور. يضيف {host} بيانات تسجيل الدخول فيه. ويتخطى الصف الذي ليس HTTPS أو بلا كلمة مرور أو المحفوظ مسبقًا. يحذف هذا الهاتف نسخته من الملف بعد قراءته.",
+    "استخدم ملف تصدير لكلمات المرور من متصفح أو مدير كلمات مرور. يضيف {host} بيانات تسجيل الدخول فيه. ويتخطى الصف ذا العنوان غير المدعوم أو بلا كلمة مرور أو المحفوظ مسبقًا. يحذف هذا الهاتف نسخته من الملف بعد قراءته.",
   "mobile.server.vault.importResult": "المضاف: {imported}. المتخطّى: {skipped}.",
   "mobile.server.vault.importTooLarge": "هذا الملف أكبر من أن يُرسل من هاتف. استورده في OpenBot على {host}.",
   "mobile.server.vault.importReadFailed": "تعذّرت قراءة الملف.",
@@ -757,7 +837,8 @@ export const messages = {
   "mobile.server.vault.saveFailed": "تعذّر حفظ العنصر. أعد المحاولة.",
   "mobile.server.vault.gone": "لم يعد هذا العنصر في الخزنة.",
   "mobile.server.vault.website": "موقع الويب",
-  "mobile.server.vault.websiteHint": "عنوان HTTPS. لا يملأ الوكلاء بيانات تسجيل الدخول هذه إلا على هذا الموقع.",
+  "mobile.server.vault.websiteHint":
+    "عنوان موقع ويب، مثل example.com. لا يملأ الوكلاء بيانات تسجيل الدخول هذه إلا على هذا الموقع.",
   "mobile.server.vault.username": "اسم المستخدم",
   "mobile.server.vault.password": "كلمة المرور",
   "mobile.server.vault.notes": "ملاحظات",
@@ -988,6 +1069,8 @@ export const messages = {
   "mobile.server.connectors.protonPass.keyHelp":
     "في Proton Pass، أنشئ مفتاح وصول يمكنه قراءة الخزنة التي تشاركها مع OpenBot فقط، ثم الصقه هنا. يحتفظ {host} بالمفتاح؛ ولا يحتفظ به هذا الهاتف.",
   "mobile.server.connectors.protonPass.keyPlaceholder": "pst_…",
+  "mobile.server.connectors.protonPass.plan":
+    "لا تتضمن خطة Proton الخاصة بك أداة سطر الأوامر في Proton Pass. تحتاج إلى خطة Proton تتضمن Pass Plus. لا تتضمنها الخطط المدفوعة الأخرى، مثل Mail Plus. غيّر خطة حسابك، ثم أعد الربط.",
   "mobile.server.connectors.passwordManager.unavailable": "{name} غير متاح على هذا الخادم.",
   "mobile.server.connectors.passwordManager.howItWorks":
     "سجّل الدخول إلى {name} على هذا الهاتف. بعد ذلك ينشئ {host} خزنة مشتركة ومفتاح وصول للقراءة فقط لها، ويحتفظ بهذا المفتاح فقط. لا يرى الوكلاء أي كلمة مرور.",
@@ -1023,8 +1106,6 @@ export const messages = {
   "mobile.server.connectors.passwordManager.keyReadOnly": "للقراءة فقط",
   "mobile.server.connectors.passwordManager.keyExpires": "للقراءة فقط. تنتهي صلاحيته في {date}.",
   "mobile.server.connectors.passwordManager.keyExpired": "انتهت صلاحيته في {date}",
-  "mobile.server.connectors.passwordManager.plan":
-    "تتطلب أداة سطر الأوامر في {name} خطة مدفوعة. غيّر خطة حسابك، ثم أعد الربط.",
   "mobile.server.connectors.passwordManager.expiredTitle": "انتهت صلاحية مفتاح {name}",
   "mobile.server.connectors.passwordManager.expiredBody":
     "لا يستطيع الوكلاء على {host} تسجيل الدخول ببيانات تسجيل الدخول المشتركة حتى تعيد الربط.",
@@ -1195,7 +1276,7 @@ export const messages = {
   "mobile.server.connectors.whatsapp.linkNumber": "ربط رقم",
   "mobile.server.connectors.whatsapp.ownNumberNote": "تصل دردشة «مراسلة نفسك» والأشخاص الذين تسمح لهم إلى OpenBot.",
   "mobile.server.connectors.whatsapp.dedicatedNote":
-    "يصل الأشخاص الذين تسمح لهم إلى OpenBot. يحصل الآخرون على رمز ليعطوه لك.",
+    "تصل دردشة «مراسلة نفسك» والأشخاص الذين تسمح لهم إلى OpenBot. يحصل الآخرون على رمز ليعطوه لك.",
   "mobile.server.connectors.whatsapp.helpLoggedOut":
     "أزال WhatsApp هذا الخادم من الأجهزة المرتبطة. اربط الرقم مرة أخرى.",
   "mobile.server.connectors.whatsapp.helpError":
@@ -1209,7 +1290,7 @@ export const messages = {
     "يمكن فقط لدردشة «مراسلة نفسك» والأشخاص الذين تسمح لهم المراسلة. لا يتلقى الآخرون أي رد. عند إيقافه، يرد OpenBot على الأشخاص غير المعروفين برمز.",
   "mobile.server.connectors.whatsapp.workingMessage": "رسالة «جارٍ العمل على ذلك…»",
   "mobile.server.connectors.whatsapp.workingMessageDescription":
-    "يرسلها OpenBot أثناء عمل الوكيل، ثم يستبدلها بالإجابة. ويرسل أيضًا رسالة انتظار عندما ينتظر طلبٌ طلبًا سابقًا. أوقفها لإرسال الإجابة فقط.",
+    "يرسلها OpenBot أثناء عمل الوكيل، ثم يستبدلها بالإجابة. ويرسل أيضًا رسالة انتظار عندما ينتظر طلبٌ طلبًا سابقًا. على الرقم الشخصي، تصل هذه الرسائل إلى دردشة «مراسلة نفسك» فقط. أوقفها لإرسال الإجابة فقط.",
   "mobile.server.connectors.whatsapp.statusReactions": "تفاعلات الحالة",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "يتفاعل OpenBot بـ 👀 عند وصول رسالة، وبـ ✅ عندما تصبح الإجابة جاهزة. أوقفها لعدم إرسال أي تفاعلات.",
@@ -1268,6 +1349,11 @@ export const messages = {
     "يمكن لرقم واحد أن يسمح بما يصل إلى {count} من جهات الاتصال والمجموعات.",
   "mobile.server.connectors.whatsapp.senderGroup": "مجموعة",
   "mobile.server.connectors.whatsapp.removeSender": "إزالة",
+  "mobile.server.connectors.whatsapp.senderReadOnlyRow": "{kind} · للقراءة فقط",
+  "mobile.server.connectors.whatsapp.makeReadOnly": "اجعله للقراءة فقط",
+  "mobile.server.connectors.whatsapp.allowWork": "اسمح له بإسناد العمل",
+  "mobile.server.connectors.whatsapp.readOnlyDetail":
+    "للقراءة فقط: يمكن للوكلاء قراءة هذه المحادثة، ولا يكتب OpenBot فيها أبدًا.",
   "mobile.server.connectors.whatsapp.addContact": "إضافة جهة اتصال",
   "mobile.server.connectors.whatsapp.addGroup": "إضافة مجموعة",
   "mobile.server.connectors.whatsapp.contactTitle": "إضافة جهة اتصال",
@@ -1276,7 +1362,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.contactNameDescription": "اختياري. إذا تُرك فارغًا، تعرض القائمة رقم الهاتف.",
   "mobile.server.connectors.whatsapp.add": "إضافة",
   "mobile.server.connectors.whatsapp.groupTitle": "إضافة مجموعة",
-  "mobile.server.connectors.whatsapp.groupDescription": "يمكن للأشخاص في هذه المجموعة إسناد أعمال إلى وكلائك.",
+  "mobile.server.connectors.whatsapp.groupDescription":
+    "يمكن للأشخاص في هذه المجموعة إسناد أعمال إلى وكلائك عندما يذكرون الرقم أو يردّون على رسائله.",
   "mobile.server.connectors.whatsapp.groupSearch": "بحث في المجموعات",
   "mobile.server.connectors.whatsapp.groupsLoading": "جارٍ قراءة المجموعات…",
   "mobile.server.connectors.whatsapp.groupsLoadFailed": "تعذّرت قراءة المجموعات على OpenBot",
@@ -1417,6 +1504,11 @@ export const messages = {
   "mobile.server.providers.pool": "تجميع الحسابات",
   "mobile.server.providers.poolHint":
     "يستخدم الوكلاء حسابًا واحدًا حتى يقترب من حد الاستخدام، ثم الحساب الذي يُعاد تعيين حده أولًا.",
+  "mobile.server.providers.poolStrategy": "طريقة الاستخدام",
+  "mobile.server.providers.poolFillFirst": "ملء الأول أولًا",
+  "mobile.server.providers.poolSpread": "توزيع",
+  "mobile.server.providers.poolSpreadHint":
+    "يتوزع الوكلاء على الحسابات التي بقي فيها أكبر قدر من الاستخدام. لا يغيّر الوكيل حسابه إلا عندما يكون لدى حساب آخر مساحة أكبر بكثير.",
   "mobile.server.providers.accountsPooledHint":
     "يتشارك الوكلاء هذه الحسابات. يسجّل الحساب الجديد الدخول في صفحته على هذا الهاتف.",
   "mobile.server.providers.accountsPooledOnComputer": "يتشارك الوكلاء هذه الحسابات. أضف حسابًا في OpenBot على حاسوب.",
@@ -1444,10 +1536,14 @@ export const messages = {
   "mobile.server.providers.modelsFailed": "تعذّر تغيير النماذج. حاول مرة أخرى.",
   "mobile.server.providers.promptCache": "ذاكرة التخزين المؤقت للمطالبات",
   "mobile.server.providers.promptCacheHint":
-    "المدة التي يحتفظ فيها Claude بسياق الوكيل في ذاكرة التخزين المؤقت بين الأدوار. يُطبَّق التغيير عند إعادة تشغيل Claude.",
-  "mobile.server.providers.promptCacheDefault": "الافتراضي في Claude Code",
+    "المدة التي يحتفظ فيها Claude وPi بسياق الوكيل في ذاكرة التخزين المؤقت بين الأدوار. يُطبَّق التغيير عند بدء المزوّد مجددًا.",
+  "mobile.server.providers.promptCacheDefault": "الإعداد الافتراضي للمزوّد",
   "mobile.server.providers.promptCacheHour": "ساعة واحدة",
   "mobile.server.providers.promptCacheLoadFailed": "تعذّر تحميل مدة ذاكرة التخزين المؤقت للمطالبات لهذا الخادم.",
+  "mobile.server.providers.cacheExpiryCompaction": "الضغط قبل انتهاء ذاكرة التخزين المؤقت",
+  "mobile.server.providers.cacheExpiryCompactionHint":
+    "عندما تكون محادثة ذات سياق من 200 ألف رمز أو أكثر خاملة مع ذاكرة تخزين مؤقت لمدة ساعة، يضغط الوكيل السياق قبل انتهاء ذاكرة التخزين المؤقت. عندها لا تقرأ الرسالة التالية السياق الكامل مرة أخرى بدون ذاكرة تخزين مؤقت.",
+  "mobile.server.providers.cacheExpiryCompactionLoadFailed": "تعذّر تحميل إعداد الضغط لهذا الخادم.",
   "mobile.server.providers.compactWindow": "ضغط المحادثات عند",
   "mobile.server.providers.compactWindowHint":
     "يلخّص Claude Code الأدوار الأقدم في المحادثة عندما تصل إلى هذا الحجم. القيمة الأقل تبقي الأدوار سريعة ورخيصة. القيمة الأعلى تحتفظ بتفاصيل أكثر. النموذج ذو النافذة الأصغر يضغط عند حده الخاص.",
@@ -1500,6 +1596,8 @@ export const messages = {
   "mobile.server.providers.codexKeyInUse":
     "يستخدم ChatGPT هذا المفتاح، لا خطة ChatGPT. تحتسب OpenAI كل طلب على المفتاح. لا يُعرض استخدام الخطة.",
   "mobile.server.providers.codexKeyAlternative": "أو سجّل الدخول بمفتاح OpenAI API. تحتسب OpenAI كل طلب على المفتاح.",
+  "mobile.server.providers.museKeyInUse":
+    "يستخدم Muse هذا المفتاح، لا تسجيل دخولك. لاستخدام تسجيل الدخول، أزل المفتاح.",
   "mobile.server.providers.sectionUse": "الاستخدام",
   "mobile.server.providers.unused": "لا يستخدمه أي وكيل",
   "mobile.server.providers.usedByCount": {
@@ -1739,6 +1837,8 @@ export const messages = {
   },
   "mobile.server.mcp.signInOnComputer":
     "يطلب منك خادم MCP هذا تسجيل الدخول. سجّل الدخول من OpenBot على حاسوب، ثم اختبر مجددًا.",
+  "mobile.server.mcp.signIn": "تسجيل الدخول",
+  "mobile.server.mcp.signInHere": "يطلب خادم MCP هذا تسجيل الدخول. اضغط تسجيل الدخول، ثم اختبر مرة أخرى.",
   "mobile.server.mcp.signedInDescription": "{server} مسجّل الدخول إلى خادم MCP هذا.",
   "mobile.server.mcp.signOut": "تسجيل الخروج",
   "mobile.server.mcp.saveFailed": "تعذّر حفظ التغيير. أعد المحاولة.",
@@ -1785,6 +1885,7 @@ export const messages = {
   "mobile.server.planLimits.windowLeft": "{window} متبقٍّ {percent}%",
   "mobile.server.planLimits.resetsAt": "يُعاد التعيين {time}",
   "mobile.server.planLimits.empty": "لم يُبلغ أي مزوّد عن حدوده بعد.",
+  "mobile.server.planLimits.notReported": "لا توجد قراءة للاستخدام",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "الحد",
   "mobile.server.planLimits.window.weekly": "أسبوعي",
@@ -1800,6 +1901,10 @@ export const messages = {
     other: "{count} ساعة",
   },
   "mobile.server.planLimits.window.minutes": "{minutes} دقيقة",
+  "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "الإجمالي",
+  "mobile.server.planLimits.window.cursorModels": "نماذج Cursor",
+  "mobile.server.planLimits.window.otherModels": "نماذج أخرى",
   "mobile.server.settings.updates": "التحديثات",
   "mobile.server.settings.updateAvailable": "يتوفر تحديث",
   "mobile.server.route.updates": "التحديثات",
@@ -1849,7 +1954,7 @@ export const messages = {
   "mobile.server.update.waitingFor": "في انتظار {reasons}.",
   "mobile.server.update.disabledTitle": "التحديثات عن بُعد معطّلة",
   "mobile.server.update.disabledDescription":
-    "عطّل مستخدم {name} التحديثات من أعضاء الخادم. اطلب منه تحديث OpenBot أو تفعيل الإعداد.",
+    "عطّل مستخدم {name} التحديثات من أعضاء الخادم. اطلب منه تحديث OpenBot، أو فتح الإعدادات > التحديثات على ذلك الحاسوب وتشغيل «السماح بالتحديثات من أعضاء الخادم».",
   "mobile.server.update.managedTitle": "يتحكم Host Manager في التحديثات",
   "mobile.server.update.managedDescription": "يحدّث OpenBot Host Manager {name}. اتصل بمسؤول المضيف.",
   "mobile.server.update.unsupportedTitle": "لا يستطيع {name} تحديث نفسه",
@@ -2195,7 +2300,7 @@ export const messages = {
   "mobile.server.transfer.copyTo": "إلى",
   "mobile.server.transfer.copyNoAgents": "لا يوجد وكلاء على هذا الخادم.",
   "mobile.server.transfer.copyNotMoved":
-    "تُنسخ قنواتهم والمجلد المشترك أيضًا. لا يتم نسخ مفاتيح API وتسجيلات الدخول والموصلات وسجل المحادثات. أعد إعدادها على الخادم الآخر.",
+    "تُنسخ قنواتهم وتدفقات المهام الدورية ومسارات العمل والمجلد المشترك أيضًا. لا يتم نسخ مفاتيح API وتسجيلات الدخول والموصلات وسجل المحادثات. أعد إعدادها على الخادم الآخر.",
   "mobile.server.transfer.copySubmit": {
     zero: "لا وكلاء للنسخ",
     one: "نسخ وكيل واحد",
@@ -2204,6 +2309,10 @@ export const messages = {
     many: "نسخ {count} وكيلًا",
     other: "نسخ {count} وكيل",
   },
+  "mobile.server.transfer.copyDuplicatesTitle": "هل تريد نسخ وكلاء مكررين؟",
+  "mobile.server.transfer.copyDuplicatesBody":
+    "يحتوي {server} بالفعل على وكلاء بهذه الأسماء: {names}. يضيف النسخ وكيلًا ثانيًا لكل واحد منهم. كل نسخة وكيل منفصل له دردشاته وملفاته وذكرياته.",
+  "mobile.server.transfer.copyDuplicatesConfirm": "نسخ المكررين",
   "mobile.server.transfer.copying": "جارٍ النسخ…",
   "mobile.server.transfer.copyFailed": "لم يكتمل النسخ.",
   "mobile.server.transfer.copied": {
@@ -2217,4 +2326,41 @@ export const messages = {
   "mobile.server.transfer.copyAgents": "الوكلاء المطلوب نسخهم",
   "mobile.server.transfer.copyNext": "يستخدم الوكلاء المنسوخون قواعد الموافقة لـ {server}.",
   "mobile.server.transfer.copyNoServer": "اتصل بخادم آخر بصفتك مالكًا أو مسؤولًا لنسخ الوكلاء إليه.",
+  "mobile.server.route.ownerTransfer": "نقل الملكية",
+  "mobile.server.ownerTransfer.unavailable": "اتصل بهذا الخادم بصفتك المالك لنقل الملكية.",
+  "mobile.server.ownerTransfer.hosted": "يستضيف OpenBot هذا الخادم، لذا لا يمكن تغيير مالكه.",
+  "mobile.server.ownerTransfer.lede":
+    "يتلقى المالك الجديد بريدًا إلكترونيًا، ويجب أن يقبل وهو مسجّل الدخول بهذا البريد. بعد ذلك تُزال من هذا الخادم.",
+  "mobile.server.ownerTransfer.email": "بريد المالك الجديد",
+  "mobile.server.ownerTransfer.send": "إرسال",
+  "mobile.server.ownerTransfer.sending": "جارٍ الإرسال…",
+  "mobile.server.ownerTransfer.stays":
+    "تبقى الوكلاء والدردشات والمهام الدورية وتسجيلات الدخول إلى المزوّدين والمفاتيح المحفوظة وبيانات دخول الخزنة وتسجيلات دخول المتصفح والتطبيقات المتصلة على الخادم. ويمكن للمالك الجديد استخدامها.",
+  "mobile.server.ownerTransfer.expiry": "ينتهي الطلب بعد 7 أيام.",
+  "mobile.server.ownerTransfer.confirmTitle": "هل تجعل {email} المالك؟",
+  "mobile.server.ownerTransfer.confirmBody":
+    "عندما يقبل {email} يصبح مالك {server} وتفقد الوصول إليه. تبقى البيانات على الخادم. ينتهي الطلب بعد 7 أيام.",
+  "mobile.server.ownerTransfer.confirm": "نقل",
+  "mobile.server.ownerTransfer.sendFailed": "لم يُرسَل الطلب.",
+  "mobile.server.ownerTransfer.loadFailed": "تعذّرت قراءة النقل المعلّق.",
+  "mobile.server.ownerTransfer.pending": "بانتظار المالك الجديد",
+  "mobile.server.ownerTransfer.expires": "ينتهي في {date}",
+  "mobile.server.ownerTransfer.pendingNote":
+    "يجب أن يقبل {email} وهو مسجّل الدخول بهذا البريد. حتى ذلك الحين تبقى أنت المالك.",
+  "mobile.server.ownerTransfer.cancel": "إلغاء النقل",
+  "mobile.server.ownerTransfer.cancelTitle": "هل تلغي النقل؟",
+  "mobile.server.ownerTransfer.cancelBody": "لن يتمكن {email} من قبوله بعد ذلك.",
+  "mobile.server.ownerTransfer.keep": "إبقاء",
+  "mobile.server.ownerTransfer.cancelFailed": "لم يُلغَ النقل.",
+  "mobile.server.ownerTransfer.incomingTitle": "هل تصبح مالك {server}؟",
+  "mobile.server.ownerTransfer.incomingBody":
+    "يريد {name} أن يجعلك مالك {server}. ستتحكم في الخادم بالكامل، وتبقى عليه وكلاؤه ودردشاته ومهامه الدورية وتسجيلات الدخول المحفوظة. ويفقد {name} الوصول. يمكن لأي شخص لا يزال يستطيع تسجيل الدخول إلى الكمبيوتر الذي يشغّل الخادم أن يستخدم حسابك في OpenBot. غيّر كلمات المرور ومفاتيح SSH على ذلك الكمبيوتر.",
+  "mobile.server.ownerTransfer.accept": "قبول",
+  "mobile.server.ownerTransfer.decline": "رفض",
+  "mobile.server.ownerTransfer.accepted": "أنت الآن مالك {server}.",
+  "mobile.server.ownerTransfer.acceptFailed": "تعذّر قبول النقل",
+  "mobile.server.ownerTransfer.declineFailed": "تعذّر رفض النقل",
+  "mobile.server.ownerTransfer.tryAgain": "حاول مرة أخرى لاحقًا.",
+  "mobile.server.providers.updateAll": "تحديث الكل",
+  "mobile.server.providers.updateAllFailed": "لم تبدأ بعض التحديثات. حاول مرة أخرى.",
 } as const satisfies PartialTranslation<typeof source>;

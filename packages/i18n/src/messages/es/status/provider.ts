@@ -15,7 +15,10 @@ export const messages = {
     "{provider} no puede conectarse al proveedor del modelo. Lo intenta de nuevo: intento {attempt}.",
   "status.provider.modelRetryServerError":
     "El proveedor del modelo está ocupado o tiene un error. {provider} lo intenta de nuevo: intento {attempt}.",
+  "status.provider.modelRetryOutOfMemory":
+    "El servidor del modelo se quedó sin memoria para este chat. {provider} lo intenta de nuevo: intento {attempt}. Un chat nuevo necesita menos memoria.",
   "status.provider.modelRetryRecovered": "El proveedor del modelo vuelve a responder.",
+  "status.provider.modelAttemptRetried": "El modelo se detuvo antes de terminar. {provider} volvió a intentarlo.",
   "status.provider.retryRecovered": "{provider} vuelve a recibir respuestas de su servidor.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude respondió a la velocidad estándar. Con una suscripción de Claude, el modo rápido usa créditos de uso. Actívalos en tu cuenta de Claude.",
@@ -31,4 +34,6 @@ export const messages = {
     "Claude respondió a la velocidad estándar. Claude Code no pudo usar el modo rápido en este turno.",
   "status.provider.claudeOwnApiKey":
     "Claude Code está configurado para usar una clave de API de Anthropic. Anthropic cobra cada solicitud al crédito de API de la clave, no a tu plan de Claude. Para usar tu plan, quita la clave de la configuración de Claude Code o de las variables de entorno y luego reinicia OpenBot.",
+  "status.provider.accountRemovesAfterTurn":
+    "OpenBot quita esta cuenta cuando terminan los turnos en curso. Sus agentes usan entonces otras cuentas.",
 } as const satisfies PartialTranslation<typeof source>;
