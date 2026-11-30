@@ -19,11 +19,13 @@ const SNAPSHOT_TEXT = 40_000;
 const SNAPSHOT_ELEMENTS = 400;
 const FRAME_WAIT_MS = 5_000;
 const MAX_FRAMES = 12;
+const FRAME_BUDGET_MS = 30_000;
 const FRAME_ATTACH = { autoAttach: true, waitForDebuggerOnStart: false, flatten: true, filter: [{ type: "iframe" }] };
 
 interface Frame {
   id: string;
   url: string;
+  origin: string;
   parent: string | undefined;
   session: string | undefined;
 }
@@ -117,6 +119,8 @@ type ProtocolParams = chrome.debugger.Params;
 
 class TabNotAnswering extends BrowserCommandError {}
 
+class FrameNotAnswering extends BrowserCommandError {}
+
 const waitFor = (session: string | undefined) => (session ? FRAME_WAIT_MS : SEND_WAIT_MS);
 
 function quiet(error: unknown): null {
@@ -153,7 +157,7 @@ async function send(
   } catch (error) {
     if (!(error instanceof TabNotAnswering))
       throw new BrowserCommandError("failed", `${method} failed: ${errorText(error)}`);
-    if (sessionId) throw new BrowserCommandError("failed", `${method} failed: the frame did not answer.`);
+    if (sessionId) throw new FrameNotAnswering("failed", `${method} failed: the frame did not answer.`);
     await letGo(tabId);
     throw error;
   } finally {
@@ -249,7 +253,7 @@ async function inPage<I>(tabId: number, script: (input: I) => object, input: I, 
       frame?.session,
     );
   const answer = await evaluate(false).catch((error: unknown) => {
-    if (error instanceof TabNotAnswering) throw error;
+    if (error instanceof TabNotAnswering || error instanceof FrameNotAnswering) throw error;
     return evaluate(true);
   });
   if (isDynamicRecord(answer.exceptionDetails)) {
@@ -318,7 +322,7 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
         if (typesText(command.key)) {
           const { field, frame } = await focusedIn(id);
           await allowFrame(url, frame, command.key, context);
-          const site = frame && isWebUrl(frame.url) ? frame.url : url;
+          const site = frameSite(frame, url);
           if (field.password === true) await context.allow("password", site, command.key);
           else if (field.payment === true || (await focusInClosedShadow(id, frame)))
             await context.allow("payment", site, command.key);
@@ -387,12 +391,16 @@ async function listFrames(tabId: number): Promise<Map<string, Frame>> {
     const pending: unknown[] = tree ? [tree.frameTree] : [];
     for (let node = pending.shift(); node !== undefined; node = pending.shift()) {
       if (!isDynamicRecord(node) || !isDynamicRecord(node.frame)) continue;
-      const { id, url, parentId } = node.frame;
+      const { id, url, parentId, securityOrigin } = node.frame;
       const parent = isString(parentId) ? parentId : frames.get(String(id))?.parent;
-      if (isString(id) && isString(url)) frames.set(id, { id, url, parent, session });
+      const origin = isString(securityOrigin) ? securityOrigin : "";
+      if (isString(id) && isString(url)) frames.set(id, { id, url, origin, parent, session });
       if (Array.isArray(node.childFrames)) pending.push(...node.childFrames);
     }
   }
+  for (const frame of frames.values())
+    if (!isWebUrl(frame.origin) && frame.url.startsWith("about:") && frame.parent !== undefined)
+      frame.origin = frames.get(frame.parent)?.origin ?? frame.origin;
   return frames;
 }
 
@@ -420,7 +428,7 @@ async function frameBox(tabId: number, frame: Frame, frames: Map<string, Frame>)
     const resolveOwner = async (fresh: boolean) =>
       call("DOM.resolveNode", { backendNodeId, executionContextId: await world(tabId, fresh, parentWorld) });
     const node = await resolveOwner(false).catch((error: unknown) => {
-      if (error instanceof TabNotAnswering) throw error;
+      if (error instanceof TabNotAnswering || error instanceof FrameNotAnswering) throw error;
       return resolveOwner(true);
     });
     const objectId = isDynamicRecord(node.object) ? node.object.objectId : null;
@@ -446,9 +454,13 @@ async function frameBox(tabId: number, frame: Frame, frames: Map<string, Frame>)
 const frameOf = (tabId: number, target: ClientBrowserTarget) =>
   "ref" in target ? frameRefs.get(tabId)?.get(target.ref) : undefined;
 
+const frameSite = (frame: Frame | undefined, url: string) =>
+  frame && isWebUrl(frame.origin) ? frame.origin : frame && isWebUrl(frame.url) ? frame.url : url;
+
 async function allowFrame(url: string, frame: Frame | undefined, detail: string, context: CommandContext) {
-  if (!frame || !isWebUrl(frame.url)) return;
-  if (new URL(frame.url).origin !== new URL(url).origin) await context.allow("site", frame.url, detail);
+  if (!frame) return;
+  const site = frameSite(frame, url);
+  if (new URL(site).origin !== new URL(url).origin) await context.allow("site", site, detail);
   if (looksLikeGrant(frame.url)) await context.allow("sign-in", frame.url, detail);
 }
 
@@ -460,15 +472,16 @@ async function frameSections(id: number, budget: { start: number; elements: numb
   const children = [...frames.values()].filter(
     (frame) => frame.parent !== undefined && (frame.url.startsWith("about:") || isWebUrl(frame.url)),
   );
+  const deadline = Date.now() + FRAME_BUDGET_MS;
   let read = 0;
   let left = 0;
-  for (const frame of children) {
+  for (const [index, frame] of children.entries()) {
+    if (read === MAX_FRAMES || Date.now() > deadline) {
+      left = children.length - index;
+      break;
+    }
     const box = await frameBox(id, frame, frames).catch(quiet);
     if (box && (box.width < 1 || box.height < 1)) continue;
-    if (read === MAX_FRAMES) {
-      left += 1;
-      continue;
-    }
     read += 1;
     const name = isWebUrl(frame.url) ? new URL(frame.url).origin : "an embedded document";
     const input = { ...budget, interactive: INTERACTIVE };
@@ -674,7 +687,7 @@ async function typeText(
   await allowFrame(url, frame, targetWords(command.target), context);
   await attachForInput(id);
   const found = await locate(id, command.target, false);
-  const site = frame && isWebUrl(frame.url) ? frame.url : url;
+  const site = frameSite(frame, url);
   if (found.password) await context.allow("password", site, found.label);
   else if (found.payment) await context.allow("payment", site, found.label);
   if (looksLikeGrant(url)) await context.allow("sign-in", url, found.label);

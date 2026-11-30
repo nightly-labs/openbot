@@ -55,7 +55,8 @@ const framed = Bun.serve({
     html(`<title>Report</title><table><tr><td>Quarterly report ${run}</td><td>42</td></tr></table>
 <button type="button" onclick="document.body.dataset.clicked='yes'">Export</button>
 <input aria-label="Card number" autocomplete="cc-number">
-<div contenteditable="true" aria-label="Comment" style="min-height:30px;border:1px solid #999"></div>`),
+<div contenteditable="true" aria-label="Comment" style="min-height:30px;border:1px solid #999"></div>
+<iframe title="Inner editor" srcdoc="<body contenteditable=true aria-label=Inner></body>" style="width:300px;height:60px"></iframe>`),
 });
 const framedOrigin = `http://localhost:${framed.port}`;
 const editor = "<body contenteditable=true style=min-height:80px></body>";
@@ -78,6 +79,7 @@ const context = await chromium.launchPersistentContext(profile, {
 interface Ask {
   kind: string;
   url: string;
+  detail: string;
   action: string;
 }
 interface Report {
@@ -91,6 +93,7 @@ interface Report {
   card?: string;
   comment?: string;
   commentPress?: string;
+  inner?: string;
   asks?: Ask[];
   passed: boolean;
 }
@@ -113,8 +116,8 @@ try {
     const answer = await worker.evaluate<unknown>("globalThis.asks");
     assert.ok(Array.isArray(answer));
     return answer.flatMap((ask) =>
-      isDynamicRecord(ask) && isString(ask.kind) && isString(ask.url) && isString(ask.action)
-        ? [{ kind: ask.kind, url: ask.url, action: ask.action }]
+      isDynamicRecord(ask) && isString(ask.kind) && isString(ask.url) && isString(ask.detail) && isString(ask.action)
+        ? [{ kind: ask.kind, url: ask.url, detail: ask.detail, action: ask.action }]
         : [],
     );
   };
@@ -126,7 +129,7 @@ try {
   assert.match(snapshot, /\(payment field\)/, "The card field in the frame is marked.");
   const exportRef = /\[(e\d+)\] button "Export"/.exec(snapshot)?.[1];
   const cardRef = /\[(e\d+)\] input text "Card number"/.exec(snapshot)?.[1];
-  const editorRef = /Frame from an embedded document[^\n]*\nInteractive elements:\n\[(e\d+)\] body/.exec(snapshot)?.[1];
+  const editorRef = /\[(e\d+)\] body ""/.exec(snapshot)?.[1];
   assert.ok(exportRef && cardRef && editorRef, "The snapshot gives refs for controls in both frames.");
 
   report.click = await command({ kind: "click", tabId, target: { ref: exportRef } });
@@ -168,6 +171,10 @@ try {
     "Typing and a key press reached the editor in the cross-origin frame of a background tab.",
   );
   await background.close();
+
+  const innerRef = /\[(e\d+)\] body "Inner"/.exec(snapshot)?.[1];
+  assert.ok(innerRef, "The snapshot gives a ref for the srcdoc editor inside the cross-origin frame.");
+  report.inner = await command({ kind: "type", tabId, target: { ref: innerRef }, text: "Inner text", submit: false });
   const asked = await asks();
   report.asks = asked;
   const payment = asked.filter((ask) => ask.kind === "payment");
@@ -180,6 +187,12 @@ try {
     asked.some((ask) => ask.kind === "site" && ask.url.startsWith(framedOrigin) && ask.action === "click"),
     "Acting in the cross-origin frame asks the site approval for the frame origin.",
   );
+  assert.ok(
+    asked.some((ask) => ask.kind === "site" && ask.url.startsWith(framedOrigin) && ask.detail === `[${innerRef}]`),
+    "Typing in a srcdoc frame inside the cross-origin frame asks the site approval for that origin.",
+  );
+  const innerFrame = reportFrame.childFrames()[0];
+  assert.equal(await innerFrame?.evaluate(() => document.body.innerText.trim()), "Inner text");
   report.passed = true;
 } finally {
   writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
