@@ -881,6 +881,36 @@ The unit (`openbot.service`):
   before main. The processes of the Electron binary do not change: Chromium sets the values of its
   renderers and GPU process, and its zygotes keep -500, because a new renderer starts from them.
 - `OOMPolicy=continue`: one killed agent process does not stop the unit.
+- `ManagedOOMSwap=kill`, `ManagedOOMMemoryPressure=kill` and `ManagedOOMMemoryPressureLimit=60%`:
+  `systemd-oomd` stops the whole unit when the memory of the machine runs out, and `Restart=always`
+  starts it again 10 s later. A hosted server gets `systemd-oomd` and
+  `/etc/systemd/oomd.conf.d/50-openbot.conf` (from `openbot-oomd.conf`: `SwapUsedLimit=80%`,
+  `DefaultMemoryPressureDurationSec=30s`) from `install_memory_guard` in `openbot-hosted-update`.
+  `provision.sh` runs it, and each hourly `check` runs it at its end, after the start-loop recovery,
+  so a server that an older release updated gets it within one hour. It does not run in `apply`:
+  a package install there would keep OpenBot stopped longer. It writes nothing on a self-hosted
+  server: there, the lines act only when the owner runs `systemd-oomd`. When it installs
+  `systemd-oomd`, changes the file or finds the service stopped, it reloads D-Bus and restarts
+  `systemd-oomd`. Without the D-Bus reload, a `systemd-oomd` that is installed while D-Bus runs has
+  no bus name (`org.freedesktop.oom1`), and `oomctl` waits 25 s and fails. It does not restart
+  `systemd-oomd` in other cases: a restart clears the pressure history that the 30 s rule needs.
+  The Ubuntu package also sets `ManagedOOMSwap=auto` on `-.slice` (no action) and a 50% pressure
+  rule on `user@.service`; on a hosted server, the user managers hold only the `systemd` of SSH
+  logins.
+
+  Why: `MemoryMax` does not count swap, and zram keeps its compressed pages in memory outside the
+  unit. On 2026-11-30 a 24 GB server (12 GB zram) had main at 7.4 GB and one renderer at 4.6 GB.
+  The zram pages held 8.9 GB more, and the machine thrashed. The kernel's OOM killer acted for the
+  whole machine, not for the unit, and stopped only small `claude` processes (OOM value 500). The
+  machine did not answer for two hours. In a test of the same leak, the unit's own `memory.pressure`
+  stayed at 5–35% while the machine's was 30–50%, so the swap rule acts first: when both the used memory
+  and the used swap are above 80%, `systemd-oomd` stops the unit with the most swap. The limit is not
+  lower because a 4 GB server can keep 2 GB in swap in normal use.
+  `scripts/hosting/memory-guard-e2e.ts root@<test machine> --fresh` installs the guard on a test
+  machine without OpenBot, checks that a second run changes nothing, and runs a memory leak in a
+  unit with the memory lines of `openbot.service`. `systemd-oomd` stops it, the unit starts again,
+  the kernel's OOM killer does not act and SSH answers. It writes
+  `.openbot-build/memory-guard-e2e/report.json`.
 - `provision.sh` adds compressed swap (zram, half of the memory) when the kernel has the module.
   A Starter server then has 3.9 GB of memory and 3.9 GB of swap: the 2 GB file on disk and 1.9 GB of
   zram. zram keeps its pages compressed in the same memory, about 3 to 1 for program memory, so it
