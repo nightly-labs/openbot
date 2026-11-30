@@ -1035,6 +1035,14 @@ discovery (`session/new`), not the auth methods advertised by `initialize`. A se
 refreshes the token when its session opens. When Google refuses it, 1.5.4 answers `session/new` with
 ACP's `authRequired` error and opens no browser; the flavor's `authRequiredSignsOut` then reports the
 sign-out. Runtime installation alone does not confirm authentication.
+The CLI gives the same `authRequired` answer when it cannot reach Google, and its log then says
+`token may still be valid` (seen with 1.5.19, #18655). So the driver sets `rechecksFirstSignInFailure`:
+the first start that finds no sign-in, also at launch, runs the 5, 10 and 20 s rechecks that other
+providers get only after an idle wake. A recheck that fires while a Gemini start still runs, such as the
+shared launch start of all providers, waits for the same delay again and does not count. A start that works,
+or a sign-out from OpenBot, resets this, so
+a user who is really signed out gets one series and no more. `scripts/antigravity-launch-sign-in-recheck-e2e.ts`
+proves the recovery and the end of the series.
 On Ubuntu 24.04, install a desktop browser and `xdg-utils` before sign-in. The Google
 callback uses `127.0.0.1` on the host, so complete sign-in in a desktop session on that same
 VM. A browser on another computer cannot complete this loopback callback. A server with no
