@@ -19,6 +19,8 @@ export const messages = {
   "error.remote.sessionCapacity": "L’hôte a déjà quatre sessions actives.",
   "error.remote.linuxNeedsX11":
     "Sous Linux, le bureau à distance nécessite une session X11. Wayland n’est pas pris en charge.",
+  "error.remote.macosUpdateRequired":
+    "Le bureau à distance nécessite macOS {version} ou une version ultérieure sur l’hôte. Mettez à jour macOS sur l’hôte, puis réessayez.",
   "error.remote.runtimeMissing":
     "Le runtime Sunshine et Moonlight Web est absent ou n’est pas pris en charge sur cet hôte. Installez la version complète d’OpenBot sur un hôte Mac, Windows x64 ou Linux x64, puis redémarrez OpenBot.",
   "error.remote.testActive": "Un test du bureau à distance est en cours. Réessayez quand il sera terminé.",
@@ -101,6 +103,8 @@ export const messages = {
     "OpenBot n’a pas pu démarrer la connexion à ce serveur. Si le problème persiste, quittez OpenBot et rouvrez-le.",
   "error.remote.connectionServiceUnreachable":
     "Cet ordinateur ne peut pas joindre le service de connexion d’OpenBot. Vérifiez sa connexion Internet. OpenBot se reconnecte automatiquement.",
+  "error.remote.deviceConnectionServiceUnreachable":
+    "Cet appareil ne peut pas joindre le service de connexion d’OpenBot. Vérifiez sa connexion Internet et le VPN. OpenBot se reconnecte automatiquement.",
   "error.remote.serverAnswerTimeout": "Le serveur n’a pas répondu à temps. OpenBot se reconnecte automatiquement.",
   "error.remote.signInConnectionClosed":
     "La connexion au serveur s’est fermée pendant la connexion. Si cela continue, vérifiez la date et l’heure du serveur et de cet appareil.",

@@ -1123,6 +1123,15 @@ reset time; 1.5 puts `⚠ ` before it. A failed MCP server gets the same prefix.
 text, because the quota resets in days. The server names no bucket, so the message says that the
 limit can be for one model and that the plan's usage page can still show room.
 
+When Google locks a group of models on the plan, the text is "Individual quota reached" or
+"Third-party quota reached", followed by "Resets in" and a time (`GOOGLE_TIMED_QUOTA` in
+`src/backend/agent/provider-diagnostics.ts`). This lock is not a turn error: `isPlanLimitDiagnostic`
+accepts it, so the turn gets a plan-limit hold until the reset time from the text
+(`providerResetDelayMs`). The agent moves to its backup model, or the usage-limit card shows the reset
+time and keeps the message queued. The flavor shows it with `error.provider.antigravityQuotaLocked`,
+which does not tell the user to choose another Gemini model, because the lock can cover it too
+(#18869).
+
 Antigravity 1.3.0 to 1.4.5 send ACP `usage_update` after each model step: `used` is the size of
 the last model call, and `size` is the model's context window. The adapter turns it into
 `thread/tokenUsage/updated`, also after a turn that OpenBot already ended. The update has no
@@ -1812,21 +1821,25 @@ without the capability gives no flag, and the client shows **Usage limit reached
 
 ### How many accounts a provider keeps
 
-A provider keeps up to 20 accounts, the default account included (`MAX_PROVIDER_ACCOUNTS`).
+A provider keeps up to 100 accounts, the default account included (`MAX_PROVIDER_ACCOUNTS`).
 `ProviderAccountStore` refuses the next account with `error.provider.accountLimit`. The released
 codecs of `provider-accounts-v1`, `provider-account-models-v1`, `provider-account-pool-v1` and
-`provider-usage-reset-v1` read at most 10 accounts of one provider, and they are frozen. The protocol 10
-capability `provider-many-accounts-v1`
+`provider-usage-reset-v1` read at most 10 accounts of one provider, and they are frozen. Two protocol 10
+capabilities make these lists, and the `leftOut` list of a pool update, longer when both peers send them:
+`provider-many-accounts-v1`
 ([`provider-many-accounts-v1.ts`](../../packages/contracts/src/team-protocol/provider-many-accounts-v1.ts))
-lets these lists, and the `leftOut` list of a pool update, hold 20 accounts when both peers send it. The rows
-keep their frozen shapes.
+lets them hold 20 accounts, and `provider-many-accounts-v2`
+([`provider-many-accounts-v2.ts`](../../packages/contracts/src/team-protocol/provider-many-accounts-v2.ts))
+lets them hold 100. The rows keep their frozen shapes. `peerProviderAccountLimit` gives the limit of a
+peer from its capabilities.
 
 | Peer | Rule |
 | --- | --- |
-| Client with the capability | Reads and sends lists of up to 20 accounts of one provider. Settings allows 20 accounts. |
-| Client without it | Works while each provider has 10 accounts or fewer. When a list would hold more, or a sign-in, a code sign-in, a key, a saved Claude API key or a relay sign-in would add the 11th account, the host refuses it with 409 `error.team.providerAccountListNeedsUpdate` before it changes anything (`requireProviderAccountsFit` in [`route-provider-accounts.ts`](../../src/main/team-api/route-provider-accounts.ts)). |
-| Current client, host without it | Settings allows 10 accounts, and the host keeps its own limit of 10. |
-| Older app on the same computer | Does not delete or change an account file with more than 10 accounts: its store reads the `accounts` list without a limit, and opens the file read-only if a pool leaves out more than 10 accounts. But its preload decoder refuses an agent status with more than 10 accounts of one provider ("Invalid agent status response."), so that app cannot show agent status until it is updated again. |
+| Client with `provider-many-accounts-v2` | Reads and sends lists of up to 100 accounts of one provider. Settings allows 100 accounts. |
+| Client with only `provider-many-accounts-v1` | Works while each provider has 20 accounts or fewer. When a list would hold more, or an add would make the 21st account, the host refuses it with 409 `error.team.providerAccountListNeedsUpdate` before it changes anything. |
+| Client with neither | Works while each provider has 10 accounts or fewer. When a list would hold more, or a sign-in, a code sign-in, a key, a saved Claude API key or a relay sign-in would add the 11th account, the host refuses it with 409 `error.team.providerAccountListNeedsUpdate` before it changes anything (`requireProviderAccountsFit` in [`route-provider-accounts.ts`](../../src/main/team-api/route-provider-accounts.ts)). |
+| Current client, host without `provider-many-accounts-v2` | Settings allows 20 accounts when the host has `provider-many-accounts-v1`, and 10 when it has neither. The host keeps its own limit. |
+| Older app on the same computer | Does not delete or change an account file with more accounts than its limit: its store reads the `accounts` list without a limit, and opens the file read-only if a pool leaves out more accounts than its limit (10 or 20). But its preload decoder refuses an agent status with more accounts of one provider than its limit ("Invalid agent status response."), so that app cannot show agent status until it is updated again. |
 
 Run `bun run test:provider-many-accounts` to check the limits through the Team API and the account store.
 

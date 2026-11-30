@@ -251,6 +251,8 @@ again from the overflow mailbox `EMAIL_SMTP_OVERFLOW_2_USERNAME` (`signin@openbo
 with that address as the sender. Its password is the `EMAIL_SMTP_OVERFLOW_2_PASSWORD` secret, in the
 same places as `EMAIL_SMTP_PASSWORD`; it is optional, and without it this mailbox is off.
 When that mailbox also reaches its limit, the email goes from the overflow mailbox
+`EMAIL_SMTP_OVERFLOW_3_USERNAME` (`sign@openbot.run` in production), with the
+`EMAIL_SMTP_OVERFLOW_3_PASSWORD` secret, set in the same way. After that, the email goes from the overflow mailbox
 `EMAIL_SMTP_OVERFLOW_USERNAME` (`hello@openbot.run` in production), with the
 `EMAIL_SMTP_OVERFLOW_PASSWORD` secret, set in the same way. When all mailboxes reach their limit, Cloudflare Email Service sends the email from
 `EMAIL_FROM` (`EMAIL_FALLBACK`). Cloudflare also has a daily quota: past it, the binding refuses with
@@ -300,6 +302,18 @@ variables. The SMTP connection uses TLS from the start and accepts only port 465
 GitHub Actions reads the remote-control secrets, `SKILLS_ADMIN_TOKEN`, `SITE_REPORT_HASH_SECRET`, and the optional
 `SITE_OPERATIONS_ADMIN_TOKEN` and `SERVER_CLAIMS_ADMIN_TOKEN` from the `cloudflare-production` Environment. It includes
 them in Wrangler's temporary runtime secrets file.
+
+Cloudflare Access also protects the admin routes (`/v1/skills/admin/`, `/v1/marketplace/agents/admin/`,
+`/v1/sites/admin/` and `/v2/admin/`). When the Worker variables `CF_ACCESS_TEAM_DOMAIN` (for example
+`<team>.cloudflareaccess.com`) and `CF_ACCESS_ADMIN_AUD` (the AUD tag of the Access application) are
+set, an admin request needs a valid `Cf-Access-Jwt-Assertion` as well as the admin token. With only
+one of them set, every admin request is refused. They are not secrets: set them in `wrangler.jsonc`
+`vars` only after the Access application exists. Development keeps them empty. The Access policy
+allows only the operator emails, after an email code and a Cloudflare MFA step (TOTP, biometrics or a
+security key). No policy accepts a service token. Before a script calls an admin route of
+`api.openbot.run`, sign in once with `cloudflared access login https://api.openbot.run/v2/admin/`.
+The scripts then send the short-lived token of `cloudflared access token` in `cf-access-token`
+(`scripts/cloudflare-access-headers.ts`), or the value of `CF_ACCESS_TOKEN` when it is set.
 
 `COMPANY_SIGN_IN_SECRET` (at least 32 random bytes) turns on company sign-in (OpenID Connect and
 SCIM). It encrypts each company's client secret in D1, so never change or lose it: with another
@@ -479,6 +493,13 @@ ticket names `REMOTE_SIGNAL_URL`, as before.
   country. Each ID must be a home of `REMOTE_SIGNAL_HOMES`, or each ticket request fails with
   `503 remote_not_configured`, so remove a home from this list in the same deploy. Use it where the
   network routes do not follow the map. The variable has no effect when `REMOTE_SIGNAL_HOMES` is empty.
+- `SIGNAL_INGRESS_HOME_MODE`: where the desktop ingress socket connects. Absent, empty or an unknown
+  value means `off`: each ingress ticket names `REMOTE_SIGNAL_URL`, as before. `on` gives a host
+  with a home a ticket for that home with the `signal` claim, keeps the home in
+  `remote_hosts.ingress_signal_home`, and makes `/v2/remote/route-wake` answer it. A desktop that asks
+  for `entry`, and a released desktop, get the entry. `drain` gives new tickets the entry and clears
+  the stored home, but route-wake still answers a stored home. Deploy Signal on each home before `on`
+  ([Ingress socket on the host home](../../docs/remote-session-deployment.md#ingress-socket-on-the-host-home)).
 - `REMOTE_AUTH_WEBHOOK_URLS`: each Signal that gets the auth events, as `url,url`. Empty means
   `REMOTE_AUTH_WEBHOOK_URL` only. The outbox deletes an event when each URL accepted it, and sends it
   again only to the URLs that failed.
@@ -503,6 +524,13 @@ on Apple Watch only); a host cannot give the text.
 It has its own key in `LIVE_ACTIVITY_RATE_LIMITER`, and it sends nothing for a device session that
 has ended (`RemoteControlPlane.sessionOpen`), because the host does not learn about the end. The
 alert has "OpenBot" as its only text and `mutable-content`; the app opens the sealed bytes.
+
+`POST /v2/remote/hosts/:hostId/widget-push` takes `{ machineToken, token, environment }` and sends an
+empty Apple Watch widget push: `{"aps":{"content-changed":true}}`, with `apns-push-type: widgets` and
+the topic of `watchWidgetPushTopic` (`<APNS_TOPIC>.watchkitapp.push-type.widgets`). watchOS then reloads
+the widget, and the widget gets its data from the host over the watch direct link. It has its own key
+in `LIVE_ACTIVITY_RATE_LIMITER` and stores and logs nothing. See
+[Widget push](../../docs/architecture/watch-relay.md#widget-push).
 
 `POST /v2/remote/watch/sessions` pairs an Apple Watch with the phone account session that sends it
 (`watch_sessions` in D1). The body is `{ publicKey }`, the raw P-256 key of the watch. The answer is

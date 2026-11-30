@@ -1,8 +1,8 @@
 import type { CentralAuthUser } from "@openbot/contracts/ipc";
 import { isBoolean, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
-import { PRESENCE_KEY, type PresenceAck } from "./client-browser-messages";
+import { decodeSharingEnabled, PRESENCE_KEY, type PresenceAck, SHARING_ENABLED_KEY } from "./client-browser-messages";
 
-const SESSION_KEY = "openbot.session.v1";
+export const SESSION_KEY = "openbot.session.v1";
 const DEVICE_KEY = "openbot.device.v1";
 const SERVER_KEY = "openbot.server.v1";
 const HOST_KEY_PREFIX = "openbot.host-key.v1:";
@@ -145,4 +145,8 @@ export function saveHostProtocol(accountId: string, hostId: string, protocol: nu
 
 export function savePresenceAck(ack: PresenceAck): Promise<void> {
   return local().set({ [PRESENCE_KEY]: { ...ack } });
+}
+
+export async function readSharingEnabled(): Promise<boolean> {
+  return decodeSharingEnabled((await local().get(SHARING_ENABLED_KEY))[SHARING_ENABLED_KEY]);
 }

@@ -10,6 +10,9 @@ export const messages = {
   "status.messaging.noAgent":
     "ここで回答できるエージェントはまだいません。OpenBot で Slack Orchestrator を追加してください。",
   "status.messaging.delegated": "チームメイトが対応しています。回答はここに届きます。",
+  "status.messaging.delegatedBehindOtherWork": "チームメイトが今の作業を終えたら対応します。回答はここに届きます。",
+  "status.messaging.delegatedTo": "チームメイトの {agent} が対応しています。回答はここに届きます。",
+  "status.messaging.delegatedToBusy": "チームメイトの {agent} が今の作業を終えたら対応します。回答はここに届きます。",
   "status.messaging.stopped": "停止しました。",
   "status.messaging.stop": "停止",
   "status.messaging.approvalTitle": "OpenBot が続行の承認を求めています。",

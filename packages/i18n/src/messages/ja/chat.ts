@@ -157,6 +157,8 @@ export const messages = {
   "chat.marker.instructionsView": "表示",
   "chat.marker.instructionsUndo": "元に戻す",
   "chat.marker.instructionsUndone": "元に戻しました",
+  "chat.marker.keepWorking": "作業を続ける",
+  "chat.marker.keepWorkingMessage": "止まったところから依頼の作業を続けてください。",
   "chat.usageLimit.title": "{provider} の使用量の上限に達しました",
   "chat.usageLimit.modelTitle": "{model} の使用量の上限に達しました",
   "chat.usageLimit.onHold": "メッセージを保留中",
@@ -520,4 +522,13 @@ export const messages = {
   "chat.feedbackWithdrawn.badge": "削除済み",
   "chat.feedbackWithdrawn.body":
     "レポートはもう GitHub にありません。修正したレポートを送信するには、エージェントに依頼してください。",
+  "chat.remoteContent.pictureNotLoaded":
+    "{host} の画像です。このサーバーではリモートコンテンツがオフのため、読み込んでいません。",
+  "chat.remoteContent.loadPicture": "画像を読み込む",
+  "chat.remoteContent.diagramNotDrawn":
+    "この図は別のサイトから画像を読み込む可能性があります。このサーバーではリモートコンテンツがオフのため、描画していません。",
+  "chat.remoteContent.loadDiagram": "図を読み込む",
+  "chat.remoteContent.pageStatic":
+    "このサーバーではリモートコンテンツがオフのため、スクリプトとリモートコンテンツなしで表示しています。",
+  "chat.remoteContent.runPage": "ページを実行",
 } as const satisfies PartialTranslation<typeof source>;

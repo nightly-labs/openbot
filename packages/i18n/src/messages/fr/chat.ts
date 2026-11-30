@@ -157,6 +157,8 @@ export const messages = {
   "chat.marker.instructionsView": "Voir",
   "chat.marker.instructionsUndo": "Annuler",
   "chat.marker.instructionsUndone": "Annulé",
+  "chat.marker.keepWorking": "Continuer le travail",
+  "chat.marker.keepWorkingMessage": "Continue à travailler sur ma demande là où tu t'es arrêté.",
   "chat.usageLimit.title": "Limite d’utilisation de {provider} atteinte",
   "chat.usageLimit.modelTitle": "Limite d’utilisation de {model} atteinte",
   "chat.usageLimit.onHold": "Message en attente",
@@ -537,4 +539,13 @@ export const messages = {
   "chat.feedbackWithdrawn.badge": "Supprimé",
   "chat.feedbackWithdrawn.body":
     "Votre rapport n’est plus sur GitHub. Pour envoyer un rapport corrigé, demandez-le à l’agent.",
+  "chat.remoteContent.pictureNotLoaded":
+    "Image de {host}. Elle n'a pas été chargée, car le contenu distant est désactivé sur ce serveur.",
+  "chat.remoteContent.loadPicture": "Charger l'image",
+  "chat.remoteContent.diagramNotDrawn":
+    "Ce diagramme peut charger une image d'un autre site. Il n'a pas été dessiné, car le contenu distant est désactivé sur ce serveur.",
+  "chat.remoteContent.loadDiagram": "Charger le diagramme",
+  "chat.remoteContent.pageStatic":
+    "Affichée sans scripts ni contenu distant, car le contenu distant est désactivé sur ce serveur.",
+  "chat.remoteContent.runPage": "Lancer la page",
 } as const satisfies PartialTranslation<typeof source>;

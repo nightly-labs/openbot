@@ -222,6 +222,8 @@ export const messages = {
   "chat.marker.instructionsView": "Pokaż",
   "chat.marker.instructionsUndo": "Cofnij",
   "chat.marker.instructionsUndone": "Cofnięto",
+  "chat.marker.keepWorking": "Pracuj dalej",
+  "chat.marker.keepWorkingMessage": "Pracuj dalej nad moją prośbą od miejsca, w którym praca się zatrzymała.",
   "chat.usageLimit.title": "Osiągnięto limit użycia dostawcy {provider}",
   "chat.usageLimit.modelTitle": "Osiągnięto limit użycia modelu {model}",
   "chat.usageLimit.onHold": "Wiadomość wstrzymana",
@@ -632,4 +634,13 @@ export const messages = {
   "chat.feedbackWithdrawn.badge": "Usunięte",
   "chat.feedbackWithdrawn.body":
     "Twojego zgłoszenia nie ma już na GitHubie. Aby wysłać poprawione zgłoszenie, poproś o to agenta.",
+  "chat.remoteContent.pictureNotLoaded":
+    "Obraz z {host}. Nie został wczytany, bo treści zdalne są wyłączone na tym serwerze.",
+  "chat.remoteContent.loadPicture": "Wczytaj obraz",
+  "chat.remoteContent.diagramNotDrawn":
+    "Ten diagram może wczytać obraz z innej witryny. Nie został narysowany, bo treści zdalne są wyłączone na tym serwerze.",
+  "chat.remoteContent.loadDiagram": "Wczytaj diagram",
+  "chat.remoteContent.pageStatic":
+    "Pokazano bez skryptów i treści zdalnych, bo treści zdalne są wyłączone na tym serwerze.",
+  "chat.remoteContent.runPage": "Uruchom stronę",
 } as const satisfies PartialTranslation<typeof source>;

@@ -125,6 +125,9 @@ does not learn about these. It makes the APNs alert itself, with "OpenBot" as th
 `mutable-content`, the sound, and the sealed bytes. It stores and logs nothing. A `410` answer, from
 the Worker or Apple, removes the registration.
 
+The same APNs relay sends the empty watch widget pushes (`POST /v2/remote/hosts/:hostId/widget-push`);
+see [Widget push](watch-relay.md#widget-push).
+
 The Notification Service Extension of the app (`apps/mobile/plugins/with-notification-service.js`,
 `NotificationService.swift`) opens the seal with the keys that the app writes into the App Group
 file `push-notifications.json`, and shows the agent name and the text. It refuses content that names
@@ -693,8 +696,10 @@ the answer. Every answer comes from OpenBot.
   or moved, the Worker sends Signal `slack-route-revoked` through the signed auth-event outbox:
   Signal drops the route and refuses tickets with that link or an older one, so a host that lost the
   workspace cannot keep it with the ticket it holds. Signal keeps these revocations in memory, so for
-  one ticket lifetime after it starts it asks the Worker (`/v2/remote/slack-route/validate`, signed
-  like `/v2/remote/resume/validate`) which links of each ticket D1 still has. The host trusts a delivery because Signal checked the signature; no host has the
+  a route ticket issued before it started (its `iat`, with 60 s for clock skew, or a ticket with no
+  `iat`) it asks the Worker (`/v2/remote/slack-route/validate`, signed like
+  `/v2/remote/resume/validate`) which links of the ticket D1 still has. A route ticket issued after
+  the start gets no extra check. Discord, Telegram and webhook route tickets use the same rule. The host trusts a delivery because Signal checked the signature; no host has the
   signing secret.
 - **Not linked.** The account service names the workspace IDs beside the ticket, and the host keeps
   them for the open socket (`SignalIngress.onLinkedRoutes`). A workspace connection that is not in them
@@ -762,7 +767,11 @@ transport for its events. `messaging-types.ts` is the seam; the core never reads
   it starts with five memories, which are facts only, because the model reads memories as data. It
   gives work to one teammate with `send_message`; the request carries `messagingReturn`, so the
   teammate's answer runs as a follow-up turn in the same Slack thread. A turn that only asked a
-  teammate posts "A teammate is working on it" (`MessagingThreads.awaitsTeammate`). It goes in the
+  teammate posts a status from `MessagingThreads.teammateRequests`. It names the teammate when one
+  teammate has the request, for example "Teammate Sales is working on it". It says that the teammate
+  starts after its current work when the request waits behind other work: an active delivery in its
+  lane, other work first in the queue (also a request from an earlier chat message), or a drain
+  scheduler hold for other work. It goes in the
   sidebar's Integrations section, which `MessagingService` creates the first time; the renderer shows
   that section collapsed. A disconnect deletes the orchestrator that no other connected place uses
   (`AgentService.deleteAgent`, which also removes its links), and then the section when no agent is

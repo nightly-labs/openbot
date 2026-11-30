@@ -79,9 +79,18 @@ const FAILURES: Record<ClientBrowserFailureCode, string> = {
   denied: "The person denied this action in Chrome. Do not try it again in another way; tell the person.",
   "not-shared": NOT_SHARED,
   "not-found": "The tab is not shared now. Call list_tabs.",
-  timeout: "Chrome did not answer in time. The person may not have approved the action yet.",
+  timeout:
+    "The OpenBot extension in Chrome sent no answer in time. Call list_tabs and try once more; if it fails again, tell the person.",
   failed: "Chrome could not do the action.",
 };
+
+const EXTENSION_LATE = "The command took too long, and the agent was told that it did not run.";
+
+function failureText(error: ClientBrowserFailed): string {
+  if (!error.message) return FAILURES[error.code];
+  if (error.code === "failed") return `${FAILURES.failed} ${error.message}`;
+  return error.code === "timeout" && error.message !== EXTENSION_LATE ? error.message : FAILURES[error.code];
+}
 
 function failure(text: string): DynamicToolResult {
   return { success: false, contentItems: [{ type: "inputText", text }] };
@@ -187,11 +196,7 @@ export const runClientBrowserTool = Effect.fn("runClientBrowserTool")(function* 
   const run = (next: ClientBrowserCommand) =>
     browser.call(member, chrome, agent, next).pipe(
       Effect.map((result) => toolResult(member, chrome, result)),
-      Effect.catchTag("ClientBrowserFailed", (error) =>
-        Effect.fail(
-          error.code === "failed" && error.message ? `${FAILURES.failed} ${error.message}` : FAILURES[error.code],
-        ),
-      ),
+      Effect.catchTag("ClientBrowserFailed", (error) => Effect.fail(failureText(error))),
     );
   const followed =
     isRecord(args) && args.snapshot === true && ["click", "type", "press", "scroll"].includes(tool)
