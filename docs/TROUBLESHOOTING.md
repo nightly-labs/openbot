@@ -413,6 +413,10 @@ for a minute in which the main process stopped for 2 seconds or more, twice in a
 the OpenBot functions that used the time (`top`) and their callers (`stack`). It holds no paths and
 none of your data, so you can attach it to a report.
 
+When a server uses all its memory, `main-stall-stacks.ndjson` in the same folder has a line with the
+stacks of the main process while it stopped or while its memory was high. The first frame of each
+stack names the OpenBot function that ran. It also holds no paths and none of your data.
+
 A dump in the `Crashpad` folder next to `logs` means a process crashed. Tell us that a dump exists,
 but do not attach it publicly: it can hold secrets. When neither file has a reason and there is no
 dump, something outside OpenBot stopped it.

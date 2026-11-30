@@ -236,6 +236,7 @@
     "test:hosted-update-idle-wait": "bun scripts/hosted-update-idle-wait-e2e.ts",
     "test:hosted-stuck-setup-restart": "bun scripts/hosted-stuck-setup-restart-e2e.ts",
     "test:hosted-watchdog": "bun scripts/hosted-watchdog-e2e.ts",
+    "test:main-stall-stack": "bun scripts/main-stall-stack-e2e.ts",
     "test:openbot-cli-control-replies": "bun scripts/hosting/openbot-cli-control-replies-e2e.ts",
     "test:browser-steps": "bun scripts/browser-steps-e2e.ts",
     "test:streaming-search-index": "bun scripts/streaming-search-index-e2e.ts",
