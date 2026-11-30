@@ -107,7 +107,7 @@ export class IdleRestart {
 
   readonly #attempt = Effect.fn("IdleRestart.attempt")(function* (this: IdleRestart) {
     const status = this.#status;
-    if (!status || status.error) return;
+    if (!status || status.error || this.#waitsForWork(status)) return;
     if (status.target === "update" && this.#updater.getStatus().phase === "ready") {
       const staged = yield* Effect.result(this.#updater.stageUpdate());
       if (this.#status !== status || this.#restarting) return;
@@ -115,18 +115,21 @@ export class IdleRestart {
         this.#failRestart(status, staged.failure.cause);
         return;
       }
-    }
-    const { safeToRestart, reasons } = this.#describeReadiness();
-    if (!safeToRestart) {
-      const waitingFor = [...new Set(reasons)];
-      if (waitingFor.join() !== status.waitingFor.join()) this.#publish({ ...status, waitingFor });
-      this.#schedule(this.#pollMs);
-      return;
+      if (this.#waitsForWork(status)) return;
     }
     this.#log("No work runs.");
     this.#startRestart(status);
     yield* this.#restart(status);
   });
+
+  #waitsForWork(status: IdleRestartStatus): boolean {
+    const { safeToRestart, reasons } = this.#describeReadiness();
+    if (safeToRestart) return false;
+    const waitingFor = [...new Set(reasons)];
+    if (waitingFor.join() !== status.waitingFor.join()) this.#publish({ ...status, waitingFor });
+    this.#schedule(this.#pollMs);
+    return true;
+  }
 
   #startRestart(status: IdleRestartStatus): void {
     this.#restarting = true;

@@ -312,24 +312,15 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
 
   readonly #attemptEffect = Effect.fn("RequestedUpdate.attempt")(function* (this: RequestedUpdate) {
     const schedule = this.#schedule;
-    if (!schedule || this.#updater.getStatus().phase !== "ready") return;
+    if (!schedule || this.#updater.getStatus().phase !== "ready" || this.#readyIgnoring(schedule) === null) return;
     const staged = yield* Effect.result(this.#updater.stageUpdate());
     if (this.#schedule !== schedule || this.#installing) return;
     if (Result.isFailure(staged)) {
       this.#installFailed(schedule, staged.failure.cause);
       return;
     }
-    const waitingFor = schedule.mode === "when-idle" ? this.#waitingFor(schedule) : [];
-    const blockers = waitingFor.length > 0 ? this.#blockers(schedule, waitingFor) : [];
-    if (blockers.length > 0) {
-      if (blockers.join() !== schedule.waitingFor.join()) {
-        schedule.waitingFor = blockers;
-        this.#log(`The update restart that ${describe(schedule)} asked for waits for: ${blockers.join(", ")}.`);
-        this.#publish();
-      }
-      this.#scheduleAttempt(this.#pollMs);
-      return;
-    }
+    const waitingFor = this.#readyIgnoring(schedule);
+    if (waitingFor === null) return;
     if (schedule.waitingSince !== null) {
       const ignored = waitingFor.length > 0 ? ` It ignored: ${waitingFor.join(", ")}.` : "";
       this.#log(
@@ -355,6 +346,19 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
         ),
       );
   });
+
+  #readyIgnoring(schedule: Schedule): string[] | null {
+    const waitingFor = schedule.mode === "when-idle" ? this.#waitingFor(schedule) : [];
+    const blockers = waitingFor.length > 0 ? this.#blockers(schedule, waitingFor) : [];
+    if (blockers.length === 0) return waitingFor;
+    if (blockers.join() !== schedule.waitingFor.join()) {
+      schedule.waitingFor = blockers;
+      this.#log(`The update restart that ${describe(schedule)} asked for waits for: ${blockers.join(", ")}.`);
+      this.#publish();
+    }
+    this.#scheduleAttempt(this.#pollMs);
+    return null;
+  }
 
   #installFailed(schedule: Schedule, error: unknown): void {
     this.#log(`The requested update restart failed: ${error instanceof Error ? error.message : String(error)}`);
