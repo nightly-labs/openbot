@@ -54,6 +54,7 @@ export function configureWindowsGpu(options: ConfigureWindowsGpuOptions): Window
   app.commandLine.appendSwitch("disable-gpu-process-crash-limit");
   if (softwareSession) {
     app.disableHardwareAcceleration();
+    app.commandLine.appendSwitch("enable-unsafe-swiftshader");
     logger.warn("The GPU process stopped many times in the previous run, so this run renders on the CPU.");
   }
   if (!options.ownsInstance) return recovery;

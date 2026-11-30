@@ -30,6 +30,7 @@ interface ReadyLine {
   softwareMarkerLeft: boolean;
   hardwareAccelerationEnabled: boolean;
   crashLimitOff: boolean;
+  webglRenderer: string | null;
 }
 
 interface Launch {
@@ -119,6 +120,7 @@ try {
   assert.equal(launch.ready.softwareSession, true);
   assert.equal(launch.ready.softwareMarkerLeft, false, "the marker does not stay for a later relaunch");
   assert.equal(launch.ready.hardwareAccelerationEnabled, false);
+  assert.notEqual(launch.ready.webglRenderer, null, "the agents' browser keeps WebGL on the CPU");
   const loop = await stopGpuUntilExit(launch, 40);
   assert.equal(loop.exitCode, 0, "a GPU process restart loop on the CPU ends with a clean quit");
   assert.equal(existsSync(launch.restartFile), false, "a CPU session does not ask for another restart");

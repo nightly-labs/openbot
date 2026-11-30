@@ -25,6 +25,12 @@ void app.whenReady().then(async () => {
   });
   const window = new BrowserWindow({ width: 480, height: 320 });
   await window.loadURL(`data:text/html,${encodeURIComponent("<body>Windows GPU recovery</body>")}`);
+  const webglRenderer: string | null = await window.webContents.executeJavaScript(
+    `(() => {
+      const gl = document.createElement("canvas").getContext("webgl");
+      return gl ? String(gl.getParameter(gl.RENDERER)) : null;
+    })()`,
+  );
   writeFileSync(
     argument("ready-file"),
     JSON.stringify({
@@ -33,6 +39,7 @@ void app.whenReady().then(async () => {
       softwareMarkerLeft,
       hardwareAccelerationEnabled: app.isHardwareAccelerationEnabled(),
       crashLimitOff: app.commandLine.hasSwitch("disable-gpu-process-crash-limit"),
+      webglRenderer,
     }),
   );
   process.stdin.setEncoding("utf8");
