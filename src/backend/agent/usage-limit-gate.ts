@@ -30,6 +30,7 @@ export interface UsageLimitHooks {
     accountId: string | null,
   ): Effect.Effect<AccountUsage | null, UsageReadFailed>;
   held(agentIds: readonly string[]): Effect.Effect<void>;
+  waits(agentId: string): boolean;
   released(limit: UsageLimitKey): Effect.Effect<void>;
 }
 
@@ -375,13 +376,16 @@ export class UsageLimitGate {
 
   #announce(agentId: string, limit: UsageLimit): void {
     if (this.#announced.has(limit.provider)) return;
+    const waiting = this.#heldAgents(limit).filter((agent) => this.#hooks.waits(agent.id));
+    const shown = waiting.find((agent) => agent.id === agentId) ?? waiting[0];
+    if (!shown) return;
     this.#announced.add(limit.provider);
     this.#hooks.emit({
       type: "usage-limit-reached",
-      agentId,
+      agentId: shown.id,
       provider: limit.provider,
       resetsAt: limit.resetsAt,
-      agentCount: this.#heldAgents(limit).length,
+      agentCount: waiting.length,
     });
   }
 
