@@ -87,6 +87,7 @@ const WORKSPACE_PAGES = new Set([
   "server-library",
   "server-marketplace/index",
   "remote-desktop/[serverId]",
+  "browser/[agentId]",
 ]);
 
 const CHAT_PAGES = new Set([
@@ -95,7 +96,6 @@ const CHAT_PAGES = new Set([
   "side-question/[agentId]",
   "task/[taskId]",
   "channel/[channelId]",
-  "browser/[agentId]",
   "code-preview/[previewId]",
   "image-gallery/[galleryId]",
 ]);
@@ -411,7 +411,7 @@ function AuthenticatedStack() {
         <Stack.Screen
           name="browser/[agentId]"
           options={{
-            animation: pushAnimation,
+            animation: columnAnimation,
             contentStyle: { backgroundColor: background },
             fullScreenGestureEnabled: false,
             gestureEnabled: true,
