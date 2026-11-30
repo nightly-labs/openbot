@@ -269,7 +269,12 @@ import {
   readableAgentError,
   remoteAgentError,
 } from "../agents/agent-error-text";
-import { agentTakeoverTabIds } from "../agents/agent-thread-attention";
+import {
+  agentTakeoverTabIds,
+  createSideThreadWaitLoading,
+  waitingSideThread,
+  withSideThreadAttention,
+} from "../agents/agent-thread-attention";
 import { withHostAccountUsage, withHostProfileAccount } from "../agents/host-provider-accounts";
 import { createRemoteAgentAdmin, updateRemoteAgent } from "../agents/remote-agent-admin";
 import type { ServerBrowserProfilesOptions } from "../browser/ServerBrowserProfilesPanel";
@@ -2452,7 +2457,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       ),
     };
   });
-  const sidebarAgentStates = createMemo(() => computeSidebarAgentStates(sidebarActivity()));
   const sidebarChannelWaitStates = createMemo(() =>
     sidebarChannelWaits({
       channels: channelsListed() ? channels.state.channels : [],
@@ -2703,6 +2707,23 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     onCleanup(root.dispose);
     return root.threads;
   });
+  const threadWaits = createMemo(() => ({
+    approvals: workspace.state.approvals,
+    prompts: workspace.state.prompts,
+    takeovers: workspace.state.takeovers,
+  }));
+  const sidebarAgentStates = createMemo(() => {
+    const activity = sidebarActivity();
+    return computeSidebarAgentStates({
+      ...activity,
+      ...withSideThreadAttention(activity, agentThreads()?.tasks, activity.agentIds, threadWaits()),
+    });
+  });
+  createSideThreadWaitLoading({
+    tasks: () => agentThreads()?.tasks,
+    agents: () => workspace.state.agents,
+    waits: threadWaits,
+  });
   const hostUsageLimits = createMemo(() => {
     const hostId = workspace.state.host?.hostId;
     if (!hostId) return undefined;
@@ -2755,11 +2776,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       tasks: current.tasks,
       tabs: current.tabs,
       activeAgentId: sidebarActiveAgentId,
-      waits: () => ({
-        approvals: workspace.state.approvals,
-        prompts: workspace.state.prompts,
-        takeovers: workspace.state.takeovers,
-      }),
+      waits: threadWaits,
       openThread: (agentId, threadId) => {
         current.tabs.open(agentId, threadId);
         openChat(agentId);
@@ -3119,6 +3136,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               onPinChange={layout.setRailPinned}
               creditModels={creditModels()}
               usageRows={usageRows()}
+              usagePace={{ shown: layout.usagePaceShown(), onChange: layout.setUsagePaceShown }}
               onAgents={showAgentsPage}
               onTasks={
                 tasksSupported()
@@ -3565,8 +3583,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       onReorderPinned={workspace.preferences.reorderPinnedSidebarItems}
                       onReorderPeople={() => {}}
                       onSelectAgent={(id) => {
-                        if (id === sidebarActiveAgentId() && !pageCovered())
-                          agentThreads()?.tabs.open(id, MAIN_THREAD_ID);
+                        const threads = agentThreads();
+                        const tabId =
+                          id === sidebarActiveAgentId() && !pageCovered()
+                            ? MAIN_THREAD_ID
+                            : waitingSideThread(
+                                threads?.tasks,
+                                workspace.state.agents.find((agent) => agent.id === id),
+                                threadWaits(),
+                              )?.id;
+                        if (tabId) threads?.tabs.open(id, tabId);
                         setMobilePane("conversation");
                         void select(id);
                       }}

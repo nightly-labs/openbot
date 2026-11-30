@@ -101,6 +101,24 @@ export function showVoiceCallChat(key: string): () => void {
     });
 }
 
+const useGptLiveMissingServers = create<{ servers: readonly string[] }>(() => ({ servers: [] }));
+
+export function markGptLiveMissing(serverId: string): void {
+  useGptLiveMissingServers.setState((state) =>
+    state.servers.includes(serverId) ? state : { servers: [...state.servers, serverId] },
+  );
+}
+
+export function clearGptLiveMissing(serverId: string): void {
+  useGptLiveMissingServers.setState((state) =>
+    state.servers.includes(serverId) ? { servers: state.servers.filter((id) => id !== serverId) } : state,
+  );
+}
+
+export function useGptLiveMissing(serverId: string): boolean {
+  return useGptLiveMissingServers((state) => state.servers.includes(serverId));
+}
+
 export function useVoiceCallFor(key: string): LiveConversation | null {
   return useVoiceCall((state) => (state.request?.key === key ? state.live : null));
 }

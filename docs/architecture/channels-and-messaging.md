@@ -771,7 +771,11 @@ transport for its events. `messaging-types.ts` is the seam; the core never reads
   it starts with five memories, which are facts only, because the model reads memories as data. It
   gives work to one teammate with `send_message`; the request carries `messagingReturn`, so the
   teammate's answer runs as a follow-up turn in the same Slack thread. A turn that only asked a
-  teammate posts "A teammate is working on it" (`MessagingThreads.awaitsTeammate`). It goes in the
+  teammate posts a status from `MessagingThreads.teammateRequests`. It names the teammate when one
+  teammate has the request, for example "Teammate Sales is working on it". It says that the teammate
+  starts after its current work when the request waits behind other work: an active delivery in its
+  lane, other work first in the queue (also a request from an earlier chat message), or a drain
+  scheduler hold for other work. It goes in the
   sidebar's Integrations section, which `MessagingService` creates the first time; the renderer shows
   that section collapsed. A disconnect deletes the orchestrator that no other connected place uses
   (`AgentService.deleteAgent`, which also removes its links), and then the section when no agent is

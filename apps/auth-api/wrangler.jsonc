@@ -79,7 +79,8 @@
     "APNS_TOPIC": "run.openbot.mobile",
     "HOST_STATE_MODE": "read",
     "ACCOUNT_LIVE_MODE": "on",
-    "ACCOUNT_LIVE_TICKETS": "on"
+    "ACCOUNT_LIVE_TICKETS": "on",
+    "HOST_LIVE_MODE": "on"
   },
   "durable_objects": {
     "bindings": [

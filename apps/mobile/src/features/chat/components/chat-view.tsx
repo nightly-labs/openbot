@@ -53,7 +53,9 @@ import { replyVoiceReady } from "@/features/voice/model/reply-voice";
 import { speechNative } from "@/features/voice/model/speech-native";
 import {
   beginVoiceCall,
+  clearGptLiveMissing,
   showVoiceCallChat,
+  useGptLiveMissing,
   useVoiceCallFor,
   useVoiceCallModeFor,
 } from "@/features/voice/model/voice-call";
@@ -686,7 +688,12 @@ export function ChatView({
   const composerDictation = useComposerDictationWithSettings(dictation);
   const gptLiveChosen = useVoiceSettings((state) => state.gptLive);
   const serverLiveVoice = useMobileWorkspaceSelector((current) => current.canUseLiveVoice(target.serverId));
-  const gptLiveAvailable = target.kind === "agent" && gptLiveChosen && serverLiveVoice && liveVoiceWebRtc !== null;
+  const gptLiveMissing = useGptLiveMissing(target.serverId);
+  useEffect(() => {
+    if (!isFocused) clearGptLiveMissing(target.serverId);
+  }, [isFocused, target.serverId]);
+  const gptLiveAvailable =
+    target.kind === "agent" && gptLiveChosen && serverLiveVoice && liveVoiceWebRtc !== null && !gptLiveMissing;
   const phoneLiveAvailable =
     useVoiceDictationAvailable() && Boolean(speechNative) && (conversation !== null || liveChannel !== null);
   const call = useVoiceCallFor(outboxKey);

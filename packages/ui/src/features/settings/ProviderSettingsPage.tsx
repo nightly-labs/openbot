@@ -106,8 +106,12 @@ import {
 } from "../../components/provider-row";
 import { useText } from "../../text";
 import { toast } from "../../toast";
-import { AccountUsageWindowList } from "../account/AccountUsageDetails";
-import type { AccountUsageProviderRow, AccountUsageWindowRow } from "../account/account-usage-view";
+import { AccountUsageProviderPace } from "../account/AccountUsageDetails";
+import type {
+  AccountUsagePaceChoice,
+  AccountUsageProviderRow,
+  AccountUsageWindowRow,
+} from "../account/account-usage-view";
 import { providerUpdateAvailable, providerVersionLabel } from "../provider-updates/provider-update";
 import { DangerZone, DetailHeader, type IntegrationStatus } from "./IntegrationLayout";
 import { type KeyDialogText, OpenCodeKeyDialog, type ProviderKeyApi } from "./OpenCodeKeyDialog";
@@ -180,6 +184,7 @@ export interface ProviderSettingsPageProps extends ProviderRowHost {
   onMeasureProviderDownload?: ((provider: AgentProviderId) => Promise<ProviderRuntimeDownload>) | undefined;
   onRemoveProviderDownload?: ((provider: AgentProviderId) => Promise<void>) | undefined;
   usage?: readonly AccountUsageProviderRow[] | undefined;
+  usagePace?: AccountUsagePaceChoice | undefined;
   menuMount?: HTMLElement | undefined;
   customProviders?: readonly CustomProviderSummary[] | undefined;
   onAddCustomProvider?: (() => void) | undefined;
@@ -1194,7 +1199,9 @@ function AccountRow(
         <Show when={inPool() && props.pool?.inUse === props.account.id}>
           <Badge variant="success-light">{t("provider.account.inUse")}</Badge>
         </Show>
-        <Show when={usage()}>{(reading) => <UsageBadge reading={reading()} name={name()} />}</Show>
+        <Show when={usage()}>
+          {(reading) => <UsageBadge reading={reading()} name={name()} pace={props.usagePace} />}
+        </Show>
         <Show when={signInAgain()}>
           <Button
             type="button"
@@ -1330,17 +1337,28 @@ function AccountRow(
 
 const RESET_CLOCK_MS = 30_000;
 
-function UsageBadge(props: { reading: AccountUsageProviderRow; name: string }) {
+function UsageBadge(props: {
+  reading: AccountUsageProviderRow;
+  name: string;
+  pace: AccountUsagePaceChoice | undefined;
+}) {
   const low = () =>
     props.reading.windows
       .filter((window) => window.tone !== "neutral")
       .sort((left, right) => left.remainingPercent - right.remainingPercent)[0];
   return (
-    <Show when={low()}>{(limit) => <LowUsageBadge reading={props.reading} name={props.name} limit={limit()} />}</Show>
+    <Show when={low()}>
+      {(limit) => <LowUsageBadge reading={props.reading} name={props.name} limit={limit()} pace={props.pace} />}
+    </Show>
   );
 }
 
-function LowUsageBadge(props: { reading: AccountUsageProviderRow; name: string; limit: AccountUsageWindowRow }) {
+function LowUsageBadge(props: {
+  reading: AccountUsageProviderRow;
+  name: string;
+  limit: AccountUsageWindowRow;
+  pace: AccountUsagePaceChoice | undefined;
+}) {
   const { t, format } = useText();
   const [now, setNow] = createSignal(Date.now());
   const clock = window.setInterval(() => setNow(Date.now()), RESET_CLOCK_MS);
@@ -1365,8 +1383,7 @@ function LowUsageBadge(props: { reading: AccountUsageProviderRow; name: string; 
           <ul class="account-usage-providers">
             <li class="account-usage-provider">
               <ProviderLogo provider={props.reading.provider} class="account-usage-provider-logo" />
-              <strong class="account-usage-provider-name">{props.name}</strong>
-              <AccountUsageWindowList windows={props.reading.windows} now={now()} />
+              <AccountUsageProviderPace row={props.reading} name={props.name} now={now()} pace={props.pace} />
             </li>
           </ul>
         </Popover.Content>

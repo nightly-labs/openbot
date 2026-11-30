@@ -125,6 +125,7 @@ export class SignalHandoff {
   #pendingTrust: TrustedResumeTokenEntry[] = [];
   #drain: Promise<DrainReport> | null = null;
   #lastDrain: DrainReport | null = null;
+  #discordStop: Promise<DiscordGatewayHandoff | null> | null = null;
 
   constructor(dependencies: HandoffDependencies) {
     this.#dependencies = dependencies;
@@ -205,6 +206,10 @@ export class SignalHandoff {
     this.#trustTimer = null;
     this.#pingTimer = null;
     if (role === "old") this.#dependencies.discordTakeOver(null);
+    if (role === "new" && this.#state === "draining" && this.#discordStop === null) {
+      console.log("OpenBot Signal stops its Discord gateway: the new process stopped answering during the drain.");
+      void this.#stopDiscord();
+    }
     console.log(
       reason === "left"
         ? "OpenBot Signal handoff is complete. The other process left."
@@ -571,8 +576,13 @@ export class SignalHandoff {
     if (typeof answer !== "string") await answer.body?.cancel();
   }
 
+  #stopDiscord(): Promise<DiscordGatewayHandoff | null> {
+    this.#discordStop ??= this.#dependencies.discordHandOver().catch(() => null);
+    return this.#discordStop;
+  }
+
   async #handOverDiscord(): Promise<boolean> {
-    const handoff = await this.#dependencies.discordHandOver();
+    const handoff = await this.#stopDiscord();
     if (!handoff) return false;
     const answer = await this.#post("/handoff/discord-session", JSON.stringify(handoff), SYNC_TIMEOUT_MILLISECONDS);
     if (typeof answer === "string") return false;
