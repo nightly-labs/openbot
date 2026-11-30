@@ -63,6 +63,7 @@
     "REMOTE_SIGNAL_HOMES": "a=wss://signal1.openbot.run/v1/signal,b=wss://signal2.openbot.run/v1/signal,us=wss://signal-us.openbot.run/v1/signal,au=wss://signal-au.openbot.run/v1/signal,sg=wss://signal-sg.openbot.run/v1/signal",
     "REMOTE_SIGNAL_HOME_LOCATIONS": "a=60.17:24.94,b=60.17:24.94,us=37.34:-121.89,au=-33.87:151.21,sg=1.35:103.82",
     "REMOTE_SIGNAL_HOME_COUNTRIES": "CN=us",
+    "SIGNAL_INGRESS_HOME_MODE": "on",
     "REMOTE_AUTH_WEBHOOK_URL": "https://signal.openbot.run/internal/auth-events",
     "REMOTE_AUTH_WEBHOOK_URLS": "https://signal1.openbot.run/internal/auth-events,https://signal2.openbot.run/internal/auth-events,https://signal-us.openbot.run/internal/auth-events,https://signal-au.openbot.run/internal/auth-events,https://signal-sg.openbot.run/internal/auth-events",
     "SIGNAL_ENTRY_ZONE_ID": "bac5e044ba951c390229f0e93673ebd3",
@@ -76,12 +77,23 @@
     "CF_ACCESS_ADMIN_AUD": "087700ccf63ad1cec5cdf08e7036f8be2c246d0a76ea48046392a40a5671d18a",
     "APNS_TEAM_ID": "8A47NKRZSJ",
     "APNS_TOPIC": "run.openbot.mobile",
-    "HOST_STATE_MODE": "write"
+    "HOST_STATE_MODE": "read",
+    "ACCOUNT_LIVE_MODE": "on",
+    "ACCOUNT_LIVE_TICKETS": "on",
+    "HOST_LIVE_MODE": "on"
   },
   "durable_objects": {
-    "bindings": [{ "name": "HOST_STATE", "class_name": "HostState" }]
+    "bindings": [
+      { "name": "HOST_STATE", "class_name": "HostState" },
+      { "name": "ACCOUNT_LIVE", "class_name": "AccountLive" },
+      { "name": "APNS_PROVIDER_TOKEN", "class_name": "ApnsProviderToken" }
+    ]
   },
-  "migrations": [{ "tag": "host-state-v1", "new_sqlite_classes": ["HostState"] }],
+  "migrations": [
+    { "tag": "host-state-v1", "new_sqlite_classes": ["HostState"] },
+    { "tag": "account-live-v1", "new_sqlite_classes": ["AccountLive"] },
+    { "tag": "apns-provider-token-v1", "new_sqlite_classes": ["ApnsProviderToken"] }
+  ],
   "services": [
     {
       "binding": "EMAIL_RELAY",
@@ -364,12 +376,22 @@
         "GITHUB_APP_CLIENT_ID": "Iv23lik5pzHz70cb0RUL",
         "APNS_TEAM_ID": "8A47NKRZSJ",
         "APNS_TOPIC": "run.openbot.mobile",
-        "HOST_STATE_MODE": "off"
+        "HOST_STATE_MODE": "off",
+        "ACCOUNT_LIVE_MODE": "on",
+        "ACCOUNT_LIVE_TICKETS": "on"
       },
       "durable_objects": {
-        "bindings": [{ "name": "HOST_STATE", "class_name": "HostState" }]
+        "bindings": [
+          { "name": "HOST_STATE", "class_name": "HostState" },
+          { "name": "ACCOUNT_LIVE", "class_name": "AccountLive" },
+          { "name": "APNS_PROVIDER_TOKEN", "class_name": "ApnsProviderToken" }
+        ]
       },
-      "migrations": [{ "tag": "host-state-v1", "new_sqlite_classes": ["HostState"] }],
+      "migrations": [
+        { "tag": "host-state-v1", "new_sqlite_classes": ["HostState"] },
+        { "tag": "account-live-v1", "new_sqlite_classes": ["AccountLive"] },
+        { "tag": "apns-provider-token-v1", "new_sqlite_classes": ["ApnsProviderToken"] }
+      ],
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {

@@ -680,24 +680,30 @@ function taggedAgentsNote(
   ].join(" ");
 }
 
-function continuationCountLines(count: number, limit: number): string[] {
+interface ContinuationPosition {
+  current: number;
+  limit: number;
+  last: boolean;
+}
+
+function continuationCountLines(position: ContinuationPosition): string[] {
   return [
-    `Automatic continuation ${count} of ${limit}.`,
-    ...(count >= limit
+    `Automatic continuation ${position.current} of ${position.limit}.`,
+    ...(position.last
       ? [
-          "This can be the last automatic continuation of this request. If work is still left when you end this turn, end your answer with what is done, what is left, and what the user can send to continue.",
+          "This can be the last automatic continuation of this request. Do as much of the work as you can. If work is still left when you end this turn, end your answer with what is done and what is left.",
         ]
       : []),
   ];
 }
 
-export function planContinuationPrompt(steps: readonly ConversationPlanStep[], count: number, limit: number): string {
+export function planContinuationPrompt(steps: readonly ConversationPlanStep[], position: ContinuationPosition): string {
   return [
     "OpenBot note, not a message from the user. Your last turn ended while your plan still had open steps:",
     ...steps.map((step) => `- [${step.status === "inProgress" ? "in progress" : "pending"}] ${step.text}`),
     "Continue the work now, from where you stopped. Do not repeat finished work or restate the plan. Keep the plan current and mark each step done when you finish it. If a step is already done, mark it done; if it no longer applies, remove it. Do not ask whether to continue. This note does not approve a risky action. If you must wait, need the user's input or approval, or are blocked, say so in one short line and end your turn.",
     USER_LANGUAGE_LINE,
-    ...continuationCountLines(count, limit),
+    ...continuationCountLines(position),
   ].join("\n");
 }
 
@@ -711,23 +717,23 @@ export function restatedContinuationInput(request: readonly DeliveryInputItem[],
   );
 }
 
-export function nextStepContinuationPrompt(count: number, limit: number): string {
+export function nextStepContinuationPrompt(position: ContinuationPosition): string {
   return [
     "OpenBot note, not a message from the user. Your last turn ended before the next step: you named the step or asked whether to continue, but you did not do it.",
     "Do the next step now, and continue until the request is done. Do not repeat finished work or restate earlier answers. Do not ask whether to continue. This note does not approve a risky action. If the request is already done, say so in one short line and end your turn. If you must wait, need the user's input or approval, or are blocked, say so in one short line and end your turn.",
     USER_LANGUAGE_LINE,
-    ...continuationCountLines(count, limit),
+    ...continuationCountLines(position),
   ].join("\n");
 }
 
-export function finishCheckContinuationPrompt(gap: string, count: number, limit: number): string {
+export function finishCheckContinuationPrompt(gap: string, position: ContinuationPosition): string {
   return [
     "OpenBot note, not a message from the user. A check of your last turn found that the request is not finished yet:",
     gap,
     "Do this work now, and continue until the request is done. Do not repeat finished work. Do not ask whether to continue. Before you say that the request is done, check the result. This note does not approve a risky action.",
     "The user already sees your last answer. Do not write it again, also not in different words. At the end, write only what this work found or changed. The user does not see this note or the check: do not mention them, and do not say that a check or a verification is right or wrong. If this work confirms your last answer, or the request is already done, tell the user in one short line that you checked again and your last answer stays correct, and end your turn. If you must wait, need the user's input or approval, or are blocked, say so in one short line and end your turn.",
     USER_LANGUAGE_LINE,
-    ...continuationCountLines(count, limit),
+    ...continuationCountLines(position),
   ].join("\n");
 }
 

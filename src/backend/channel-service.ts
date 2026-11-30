@@ -140,7 +140,7 @@ const ROUTING_PROMPT_CHARACTERS = 120_000;
 
 const RoutingOutcomes = [
   Schema.Struct({
-    agentIds: Schema.NonEmptyArray(Schema.NonEmptyString).check(Schema.isMaxLength(INPUT_LIMITS.agents)),
+    agentIds: Schema.NonEmptyArray(Schema.NonEmptyString).check(Schema.isMaxLength(INPUT_LIMITS.hostAgents)),
   }),
   Schema.Struct({ taskId: Schema.NonEmptyString }),
   Schema.Struct({ idle: Schema.Literal(true) }),

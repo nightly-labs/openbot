@@ -224,6 +224,8 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.liveVoice.unmute": "Unmute the microphone",
   "mobile.chat.liveVoice.interrupt": "Interrupt",
   "mobile.chat.liveVoice.end": "End voice conversation",
+  "mobile.chat.liveVoice.ended": "Voice conversation ended",
+  "mobile.chat.liveVoice.open": "Open the voice conversation",
   "mobile.chat.liveVoice.notSent": "The message was not sent. Speak again.",
   "mobile.chat.liveVoice.offline": "The server is not connected. The conversation continues when it connects again.",
   "mobile.chat.liveVoice.speakFailed": "The reply could not be read aloud.",
@@ -244,6 +246,9 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT live voice stopped",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "Allow OpenBot to use the microphone in Settings. Then unmute to try again.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "GPT live voice is not on this server",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT is not downloaded on the computer that runs this server, so GPT live voice cannot start. This chat uses the voice of this phone.",
   "mobile.chat.composer.addAttachment": "Add attachment",
   "mobile.chat.composer.ask": "Ask {name}",
   "mobile.chat.composer.stopFailed": "Could not stop the agent. It may have finished already.",
@@ -398,7 +403,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.browserSecret.signInBlockedBody":
     "This site does not accept a sign-in from the server. Open this chat in the OpenBot desktop app on your computer, and sign in there.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot could not finish entering the password or code. Enter what is missing on the page. Then reload the page before choosing I’m done.",
+    "OpenBot could not finish entering the password or code. The fields can be empty again. Type all values again, complete any check on the page, and sign in. Then reload the page before choosing I’m done.",
   "mobile.chat.browserSecret.takeoverFailed": "The request could not be completed.",
   "mobile.chat.browserSecret.done": "I'm done",
   "mobile.chat.browserSecret.submitOnce": "Submit once to {origin}. This value is not added to chat.",
@@ -519,6 +524,8 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.history.syncing": "Checking for new messages",
   "mobile.chat.history.loadFailed": "Could not load chat history",
   "mobile.chat.scrollToLatest": "Scroll to latest message",
+  "mobile.chat.keepWorking": "Keep working",
+  "mobile.chat.keepWorkingMessage": "Keep working on my request from where you stopped.",
   "mobile.chat.agentUnavailable.title": "Agent unavailable",
   "mobile.chat.agentUnavailable.body": "This agent is no longer available on the selected server.",
   "mobile.chat.agentUnavailable.goBack": "Go back",

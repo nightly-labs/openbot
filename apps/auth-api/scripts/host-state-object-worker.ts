@@ -12,6 +12,41 @@ import type { AuthUser } from "../src/server/types";
 
 export { HostState };
 
+interface WrittenRows {
+  readonly rowsWritten: number;
+}
+
+const MINIFLARE_TABLE_PREFIX = "__miniflare_";
+const cursors = new WeakMap<DurableObjectState, WrittenRows[]>();
+
+function measureRows(ctx: DurableObjectState): void {
+  const opened: WrittenRows[] = [];
+  const sql = ctx.storage.sql;
+  const exec = sql.exec.bind(sql);
+  function measuredExec<T extends Record<string, SqlStorageValue>>(
+    query: string,
+    ...bindings: SqlStorageValue[]
+  ): SqlStorageCursor<T> {
+    const cursor = exec<T>(query, ...bindings);
+    if (!query.includes(MINIFLARE_TABLE_PREFIX)) opened.push(cursor);
+    return cursor;
+  }
+  sql.exec = measuredExec;
+  cursors.set(ctx, opened);
+}
+
+export class MeasuredHostState extends HostState {
+  constructor(ctx: DurableObjectState, env: ConstructorParameters<typeof HostState>[1]) {
+    measureRows(ctx);
+    super(ctx, env);
+  }
+
+  rowsWritten(): number {
+    const opened = cursors.get(this.ctx);
+    return opened ? opened.reduce((rows, cursor) => rows + cursor.rowsWritten, 0) : -1;
+  }
+}
+
 export class BrokenHostState extends HostState {
   override read(): HostStateSnapshot {
     throw new Error("host state unavailable");
@@ -26,10 +61,18 @@ export class BrokenHostState extends HostState {
   }
 }
 
+export class SlowHostState extends HostState {
+  constructor(...args: ConstructorParameters<typeof HostState>) {
+    super(...args);
+    void args[0].blockConcurrencyWhile(() => new Promise<void>((resolve) => setTimeout(resolve, 3_000)));
+  }
+}
+
 interface ProbeEnv {
   DB: D1Database;
-  HOST_STATE?: DurableObjectNamespace<HostState>;
+  HOST_STATE?: DurableObjectNamespace<MeasuredHostState>;
   BROKEN_HOST_STATE?: DurableObjectNamespace<BrokenHostState>;
+  SLOW_HOST_STATE?: DurableObjectNamespace<SlowHostState>;
   REMOTE_TICKET_PRIVATE_JWK: string;
   REMOTE_TICKET_PUBLIC_JWKS: string;
   REMOTE_TICKET_KEY_ID: string;
@@ -51,6 +94,7 @@ export type ProbeRequest =
   | { op: "revoke-member"; hostId: string; actorUserId: string; membershipId: string }
   | { op: "revoke-host"; hostId: string; token: string; user: AuthUser }
   | { op: "state"; hostId: string }
+  | { op: "writes"; hostId: string }
   | { op: "host-state-retry" }
   | { op: "minute-cron" }
   | { op: "session-start"; userId: string; hostId: string; authSessionHash: string }
@@ -64,9 +108,10 @@ export type ProbeRequest =
 
 interface ProbeOptions {
   mode: string;
-  broken: boolean;
+  object: "healthy" | "broken" | "slow";
   clock: number;
   failInvalidate?: boolean;
+  laggingReplica?: boolean;
 }
 
 const HOST_STATE_RETRY_TARGETS = JSON.stringify(["host-state:"]);
@@ -132,7 +177,16 @@ function countedStatements(source: D1Database | D1DatabaseSession, session: stri
   };
 }
 
-function countedDatabase(database: D1Database, calls: D1Call[], count: D1Count): D1Database {
+const PRIMARY_SESSIONS: readonly string[] = ["first-primary", "first-unconstrained"];
+
+function laggingStatements(source: D1DatabaseSession, session: string, calls: D1Call[], count: D1Count) {
+  return (sql: string) => {
+    calls.push({ session, sql: compactSql(sql) });
+    return new CountedStatement(source.prepare(`SELECT * FROM (${sql}) WHERE 0`), count);
+  };
+}
+
+function countedDatabase(database: D1Database, calls: D1Call[], count: D1Count, laggingReplica: boolean): D1Database {
   return {
     prepare: countedStatements(database, "primary", calls, count),
     batch: countedBatch(database, count),
@@ -143,8 +197,9 @@ function countedDatabase(database: D1Database, calls: D1Call[], count: D1Count):
     withSession: (constraint) => {
       const session = database.withSession(constraint);
       const label = typeof constraint === "string" ? constraint : "unconstrained";
+      const lagging = laggingReplica && !PRIMARY_SESSIONS.includes(label);
       return {
-        prepare: countedStatements(session, label, calls, count),
+        prepare: (lagging ? laggingStatements : countedStatements)(session, label, calls, count),
         batch: countedBatch(session, count),
         getBookmark: () => session.getBookmark(),
       };
@@ -154,7 +209,8 @@ function countedDatabase(database: D1Database, calls: D1Call[], count: D1Count):
 }
 
 function hostStateBinding(env: ProbeEnv, options: ProbeOptions) {
-  if (options.broken) return env.BROKEN_HOST_STATE;
+  if (options.object === "broken") return env.BROKEN_HOST_STATE;
+  if (options.object === "slow") return env.SLOW_HOST_STATE;
   return env.HOST_STATE;
 }
 
@@ -244,7 +300,15 @@ async function run(
         ok: true,
         generation: snapshot.generation,
         cached: snapshot.credential !== null,
+        bookmark: snapshot.bookmark ?? null,
         pending: await pendingRetries(env, request.hostId),
+      };
+    }
+    case "writes": {
+      if (!env.HOST_STATE) return { ok: false, code: "no_binding" };
+      return {
+        ok: true,
+        rowsWritten: await env.HOST_STATE.get(env.HOST_STATE.idFromName(request.hostId)).rowsWritten(),
       };
     }
     case "session-start": {
@@ -319,7 +383,7 @@ export default {
     const body = await request.json<{ options: ProbeOptions; request: ProbeRequest }>();
     const calls: D1Call[] = [];
     const count: D1Count = { rowsRead: 0 };
-    const database = countedDatabase(env.DB, calls, count);
+    const database = countedDatabase(env.DB, calls, count, body.options.laggingReplica === true);
     const hostState = hostStateBinding(env, body.options);
     const plane = new RemoteControlPlane(
       {

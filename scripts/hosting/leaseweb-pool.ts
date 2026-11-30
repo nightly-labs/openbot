@@ -1483,7 +1483,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     const response = await fetch(`${authApi}/v2/admin/server-claims`, {
       method: "POST",
       headers: {
-        ...cloudflareAccessHeaders(this.#environment),
+        ...cloudflareAccessHeaders(authApi, this.#environment),
         authorization: `Bearer ${this.#claimsToken}`,
         "content-type": "application/json",
       },

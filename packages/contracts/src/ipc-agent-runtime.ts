@@ -8,6 +8,7 @@ import {
   isBrowserTakeoverRequest,
 } from "./ipc-approvals";
 import { isBoundedString, isIdentifier, isNullableBoundedString, isRequestId } from "./ipc-bounded-values";
+import { CONVERSATION_PLAN_STEP_LIMIT } from "./ipc-conversation-plan";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf } from "./runtime-values";
 
 export const AGENT_RUNTIME_TEXT_LIMIT = 240;
@@ -241,6 +242,29 @@ export interface AgentRuntimeSnapshot {
   failedModels?: AgentModelChoice[];
   subagentTurns?: Array<{ agentId: string; turnId: string }>;
   backgroundWork?: Array<{ agentId: string; taskId: string | null; since: number }>;
+  planSteps?: AgentRuntimePlanStep[];
+}
+
+export interface AgentRuntimePlanStep {
+  agentId: string;
+  turnId: string;
+  current: number;
+  total: number;
+}
+
+export function isAgentRuntimePlanStep(value: unknown): value is AgentRuntimePlanStep {
+  return (
+    isDynamicRecord(value) &&
+    isIdentifier(value.agentId) &&
+    isIdentifier(value.turnId) &&
+    Number.isInteger(value.current) &&
+    Number.isInteger(value.total) &&
+    isNumber(value.current) &&
+    isNumber(value.total) &&
+    value.current >= 1 &&
+    value.current <= value.total &&
+    value.total <= CONVERSATION_PLAN_STEP_LIMIT
+  );
 }
 
 export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSnapshot {
@@ -248,17 +272,17 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
   return (
     (value.contextStates === undefined ||
       (Array.isArray(value.contextStates) &&
-        value.contextStates.length <= INPUT_LIMITS.agents &&
+        value.contextStates.length <= INPUT_LIMITS.hostAgents &&
         value.contextStates.every(isAgentContextState))) &&
     (value.threadContextStates === undefined ||
       (Array.isArray(value.threadContextStates) &&
-        value.threadContextStates.length <= INPUT_LIMITS.agents * INPUT_LIMITS.agentTasks &&
+        value.threadContextStates.length <= INPUT_LIMITS.hostAgents * INPUT_LIMITS.agentTasks &&
         value.threadContextStates.every(isAgentContextState))) &&
     Array.isArray(value.agents) &&
-    value.agents.length <= INPUT_LIMITS.agents &&
+    value.agents.length <= INPUT_LIMITS.hostAgents &&
     value.agents.every(isAgentRuntimeRosterEntry) &&
     Array.isArray(value.activeTurns) &&
-    value.activeTurns.length <= INPUT_LIMITS.agents &&
+    value.activeTurns.length <= INPUT_LIMITS.hostAgents &&
     value.activeTurns.every(
       (turn) =>
         isDynamicRecord(turn) && isIdentifier(turn.agentId) && isIdentifier(turn.threadId) && isIdentifier(turn.turnId),
@@ -267,7 +291,7 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
     value.work.length <= AGENT_RUNTIME_WORKING_ITEMS_LIMIT + AGENT_RUNTIME_ATTENTION_LIMIT &&
     value.work.every(isRuntimeWorkItem) &&
     Array.isArray(value.latestMessages) &&
-    value.latestMessages.length <= INPUT_LIMITS.agents &&
+    value.latestMessages.length <= INPUT_LIMITS.hostAgents &&
     value.latestMessages.every(
       (message) =>
         isDynamicRecord(message) &&
@@ -289,13 +313,13 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
     value.pendingPrompts.length + value.pendingApprovals.length + value.pendingBrowserTakeovers.length <=
       AGENT_RUNTIME_ATTENTION_LIMIT &&
     Array.isArray(value.failedTurns) &&
-    value.failedTurns.length <= INPUT_LIMITS.agents &&
+    value.failedTurns.length <= INPUT_LIMITS.hostAgents &&
     value.failedTurns.every(
       (turn) => isDynamicRecord(turn) && isIdentifier(turn.agentId) && isIdentifier(turn.turnId),
     ) &&
     (value.usageLimits === undefined ||
       (Array.isArray(value.usageLimits) &&
-        value.usageLimits.length <= INPUT_LIMITS.agents &&
+        value.usageLimits.length <= INPUT_LIMITS.hostAgents &&
         value.usageLimits.every(
           (limit) =>
             isDynamicRecord(limit) &&
@@ -312,7 +336,7 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
         value.failedModels.every(isAgentModelChoice))) &&
     (value.subagentTurns === undefined ||
       (Array.isArray(value.subagentTurns) &&
-        value.subagentTurns.length <= INPUT_LIMITS.agents &&
+        value.subagentTurns.length <= INPUT_LIMITS.hostAgents &&
         value.subagentTurns.every(
           (turn) => isDynamicRecord(turn) && isIdentifier(turn.agentId) && isIdentifier(turn.turnId),
         ))) &&
@@ -326,7 +350,11 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
             (work.taskId === null || isIdentifier(work.taskId)) &&
             typeof work.since === "number" &&
             Number.isFinite(work.since),
-        )))
+        ))) &&
+    (value.planSteps === undefined ||
+      (Array.isArray(value.planSteps) &&
+        value.planSteps.length <= INPUT_LIMITS.hostAgents &&
+        value.planSteps.every(isAgentRuntimePlanStep)))
   );
 }
 

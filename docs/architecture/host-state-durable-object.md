@@ -1,9 +1,10 @@
 # Host state Durable Object
 
-Status: slices 1 to 3 are in the code behind `HOST_STATE_MODE`. Production has the `HOST_STATE`
+Status: slices 1 to 4 are in the code behind `HOST_STATE_MODE`. Production has the `HOST_STATE`
 binding and the migration tag `host-state-v1` since 2026-11-28 (step 2 of the production deploy,
-approved by the developer). The production mode is `write` since 2026-11-29 (step 3, approved by the
-developer); `env.preview` and `env.test` stay `off`. The preview Worker has no binding: CI publishes it only
+approved by the developer). The production mode was `write` from 2026-11-29 06:12 UTC (step 3,
+approved by the developer), and is `read` since 2026-11-29 (step 4, approved by the developer);
+`env.preview` and `env.test` stay `off`. The preview Worker has no binding: CI publishes it only
 with `wrangler versions upload`, which does not apply a Durable Object migration. Wrangler gives an
 environment the top-level `migrations` when the environment has none, so `env.preview` sets
 `migrations` to `[]` and `durable_objects` to no bindings.
@@ -38,11 +39,16 @@ refused queries (error 7429) at about 23,000 primary queries a minute.
 
 The object has 2 tables: `host_state(generation)` and `host_copy(key, value, checked_at)`.
 
+When `HOST_LIVE_MODE` is `on`, the object also keeps the host presence sockets and the table
+`host_presence(offline_at)`. It makes that table only at the first `offline`.
+[Host presence](account-live.md#host-presence) describes them.
+
 | Key | Slice | Value | Read by |
 | --- | --- | --- | --- |
 | `v1:credential` | 1 | Host row: token hash, `auth_epoch`, owner, device key, `signal_home`, name, logo | `authenticateHost`, `assertHostCredential`, host claims in validate-batch |
 | `v1:session:<id>` | 2 | Session, membership and host columns, and `auth_live` (the sign-in session was live at `checked_at`) | `validateResumeClaims`, validate-batch, `sessionOpen` |
 | `v1:listing` | 3 | Key handovers, owner licenses, custom member limit, plan entitlements (the 4 JSON parts of `listHosts`) | `GET /v2/remote/hosts/` |
+| `v1:bookmark` | 4 | The newest D1 bookmark of the last fill | Each refill of the other keys |
 
 The session ticket routes (`POST /v2/remote/sessions/<id>/ticket` and the browser ticket route) do not
 read the object. They call `findSignedInSession`: one joined query on the replica that checks the
@@ -57,9 +63,16 @@ each call, in a light query with no JSON subqueries.
 
 - Each change path writes D1 first, then calls `invalidate()`. Invalidation adds 1 to the generation
   and deletes all copies.
-- A read that finds no copy, or a copy of 10 min or more, reads the D1 primary. Then it calls
-  `fill(generation, now, entries)`. The object refuses the fill when the generation changed after the
-  read, so a slow reader cannot put back an old copy. Fills use only primary reads.
+- A read that finds no copy, or a copy of 10 min or more, reads D1. Then it calls
+  `fill(generation, now, entries)` with the copies and the newest D1 bookmark of the read. The object
+  refuses the fill when the generation changed after the read, so a slow reader cannot put back an
+  old copy.
+- When the object has no bookmark (a new object, or an invalidation since the last fill), the read
+  goes to the D1 primary (`first-primary`). When it has a bookmark, the read goes to a replica at
+  that bookmark (slice 4). A row that the replica does not return (host, session or listing) is read
+  again on the primary. The host credential check also reads the primary when the replica row has
+  another token hash. Each change path that invalidates also deletes the bookmark, so a replica read
+  never comes before a change that cleared the copies.
 - A session copy is used only when its `session_host_id` and `host_id` are the host of the object.
 - The sign-in check: a copy with `auth_live = 1` is live when the session has no sign-in hash, or
   when the copy is less than 60 s old. Else one replica query on `auth_sessions` checks it. A revoked sign-in is refused within 60 s.
@@ -96,7 +109,7 @@ retries each marker row and deletes it after a successful invalidation. The auth
 | Sign-in session revoked | Within 60 s | 60 s (sign-in recheck) |
 | Plan or license change through Stripe sync | At once | 60 s (outbox retry) |
 | `past_due` period end | At once (period-end rule) | — |
-| Custom member limit written directly in D1, some hosted server state changes | After the recheck | 10 min, display only |
+| Custom member limit written directly in D1, some hosted server state changes | After the recheck | 10 min plus the replica lag, display only |
 
 The last row has no invalidation hook: `server_member_limits` is written only by operator scripts,
 and the subscription cancel path (`billing-service.ts`) waits for the Stripe webhook sync. Only the
@@ -106,9 +119,9 @@ host list display can be old; enforcement reads D1.
 
 | Event | Result |
 | --- | --- |
-| Object call fails or takes more than 1 s | The Worker logs `Host state call failed: <op>` and reads D1, as with mode `off` |
+| Object call fails, a `read` takes more than 300 ms, or a `fill` or `invalidate` takes more than 1 s | The Worker logs `Host state call failed: <op>` and reads D1, as with mode `off` |
 | Cloudflare moves or restarts the object | Copies and generation stay in SQLite |
-| Object unavailable for a long time | Each request waits up to 1 s, then reads D1. D1 load goes back to mode `off` |
+| Object unavailable for a long time | Each request waits up to 300 ms for the read, then reads D1. D1 load goes back to mode `off` |
 | Readers reach the object but the cron does not | The 10 min recheck is the limit |
 | D1 unavailable | Requests with a fresh copy still work. Others fail as with mode `off` |
 
@@ -144,6 +157,10 @@ protocol. The E2E compares the answers of mode `read` with mode `off`.
 | Host list of a member of 5 hosts, 10 calls in 5 min | 10, 590 | 11, 218 |
 | validate-batch of 27 claims (7 host, 20 session), 10 calls in 5 min | 20, 1,410 | 2 (+8 replica), 381 |
 | Host authentication, 20 requests on one host (slice 1) | 20 | 1 |
+| Refill of a session copy or a credential copy after 10 min with no invalidation (slice 4) | 1 | 0 (1 replica at the bookmark) |
+
+A refill writes 1 more object row than before slice 4 (the bookmark): 2 rows for one session copy.
+A check from a fresh copy writes 0 rows.
 
 The host list makes 1 more query on a fill, but each query reads 63% fewer rows. The 8 replica queries in
 validate-batch check the sign-in of session copies older than 60 s.
@@ -207,7 +224,10 @@ the recheck at 10 min or longer, and fill only the keys that a request needs (th
    Worker version before it may be refused (not confirmed). So the binding and the migration tag ship
    alone, with mode `off`.
 3. **Latency.** Each request in mode `read` adds 1 object call for each host. A miss adds a fill
-   call and a D1 read. A failing object adds up to 1 s to each request until it recovers.
+   call and a D1 read. A failing object adds up to 300 ms to each request until it recovers. In production on
+   2026-11-29, about 13% of the reads reached the object after a 1 s limit had passed, but ran in
+   about 1.5 ms in the object: the delay is before the object code (start or routing). So `read`
+   has a 300 ms limit and `fill` and `invalidate` keep 1 s.
 4. **One flag for all hosts.** `HOST_STATE_MODE` has no percentage. The D1 fallback and the outbox
    retry make a global switch safe enough, because the object keeps only copies.
 
