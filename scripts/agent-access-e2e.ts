@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import {
   type AgentAccessChange,
   type AgentAccessSnapshot,
+  type ConversationMessage,
   decodeAgentAccessSnapshot,
   decodeServerAuditLog,
   type ServerAuditLog,
@@ -25,6 +26,10 @@ import {
 } from "@openbot/contracts/team-protocol/agent-access-v1";
 import { AGENT_MEMORY_INCLUSION_ROUTE } from "@openbot/contracts/team-protocol/agent-memories-v1";
 import { CHAT_COLORS_ROUTES } from "@openbot/contracts/team-protocol/chat-colors-v1";
+import {
+  CONVERSATION_FILE_SEARCH_CAPABILITY,
+  CONVERSATION_FILE_SEARCH_ROUTES,
+} from "@openbot/contracts/team-protocol/conversation-file-search-v1";
 import { teamCapabilitiesForProtocol } from "@openbot/contracts/team-protocol/current";
 import {
   SERVER_AUDIT_CAPABILITY,
@@ -32,6 +37,10 @@ import {
   SERVER_AUDIT_ROUTES,
 } from "@openbot/contracts/team-protocol/server-audit-v1";
 import { STORAGE_ROUTES } from "@openbot/contracts/team-protocol/storage-v1";
+import {
+  THREAD_MESSAGE_SEARCH_CAPABILITY,
+  THREAD_MESSAGE_SEARCH_ROUTES,
+} from "@openbot/contracts/team-protocol/thread-message-search-v1";
 import { TEAM_PROTOCOL_V7 } from "@openbot/contracts/team-protocol/v7";
 import { TEAM_PROTOCOL_V9 } from "@openbot/contracts/team-protocol/v9";
 import { sourceText } from "@openbot/i18n/source";
@@ -200,6 +209,7 @@ const home = join(root, "home");
 
 interface Host {
   database: OpenBotDatabase;
+  agentStore: AgentStore;
   agents: AgentService;
   mailbox: MailboxStore;
   storage: StorageUsageService;
@@ -261,7 +271,7 @@ async function startHost(): Promise<Host> {
     storage,
   });
   const port = await Effect.runPromise(server.start());
-  return { database, agents, mailbox, storage, server, team, access, audit, port };
+  return { database, agentStore, agents, mailbox, storage, server, team, access, audit, port };
 }
 
 async function stopHost(): Promise<void> {
@@ -400,6 +410,39 @@ function rows(body: JsonObject, list: "files" | "agents" | "conversations"): Jso
   const value = body[list];
   assert.ok(Array.isArray(value), `The storage answer has no ${list}.`);
   return value.map((row) => record(row, list));
+}
+
+const SEARCH_TERM = "quarterlyfigures";
+
+function seedSearchMessage(agentId: string): void {
+  const { database, agentStore } = current();
+  const threadId = agentStore.ensureThreadIdNow(agentId);
+  const message: ConversationMessage = {
+    id: `search-${agentId}`,
+    author: "assistant",
+    source: "assistant",
+    text: `The ${SEARCH_TERM} are ready.`,
+    createdAt: new Date().toISOString(),
+    status: "completed",
+    attachments: [
+      {
+        id: `file-${agentId}`,
+        name: `${SEARCH_TERM}-${agentId}.txt`,
+        size: 1,
+        kind: "file",
+        mimeType: "text/plain",
+        previewKind: "none",
+        previewUrl: null,
+      },
+    ],
+  };
+  database.appendConversationMessage({
+    agentId,
+    threadId,
+    activeTurnId: null,
+    message,
+    eventType: "e2e.agent-access-search",
+  });
 }
 
 function refusal(body: unknown): string {
@@ -605,6 +648,120 @@ try {
     const read = await call("GET", TEAM_API_ROUTES.agent.conversation(ops), { token: setup.memberToken });
     assert.equal(read.status, 200, `Reading a view agent returned ${read.status}.`);
     return { send: sent.status, read: read.status };
+  });
+
+  await step("view: a profile save, a profile draft and a sidebar move in the body are refused", async () => {
+    const opsAgent = current()
+      .agents.listAgents()
+      .find((agent) => agent.id === ops);
+    assert.ok(opsAgent, "The view agent is missing.");
+    const draft = {
+      name: "Ops renamed",
+      title: "",
+      description: "Ops renamed",
+      avatarSeed: opsAgent.avatarSeed,
+      avatarHue: null,
+      sectionId: null,
+    };
+    const saveProfile = (agentId: string) =>
+      call("POST", TEAM_API_ROUTES.agents.saveProfile, {
+        token: setup.memberToken,
+        body: { operationId: crypto.randomUUID(), agentId, draft },
+      });
+    const viewSave = await saveProfile(ops);
+    assert.equal(viewSave.status, 403, `A profile save on a view agent returned ${viewSave.status}.`);
+    assert.ok(refusal(viewSave.body).includes(sourceText("error.team.agentManageDenied")), refusal(viewSave.body));
+    const closedSave = await saveProfile(finance);
+    assert.equal(closedSave.status, 404, `A profile save on a closed agent returned ${closedSave.status}.`);
+    const generated = await call("POST", TEAM_API_ROUTES.agents.generateProfile, {
+      token: setup.memberToken,
+      body: { prompt: "Rename this agent", agentId: ops },
+    });
+    assert.equal(generated.status, 403, `A profile draft on a view agent returned ${generated.status}.`);
+    const names = current()
+      .agents.listAgents()
+      .filter((agent) => agent.id === ops || agent.id === finance)
+      .map((agent) => agent.name)
+      .sort();
+    assert.deepEqual(names, ["Finance", "Ops"], "A refused profile save changed an agent.");
+    const layoutBefore = await call("GET", TEAM_API_ROUTES.sidebarLayout.state, { token: ownerToken });
+    const move = (agentId: string, beforeAgentId: string | null) =>
+      call("POST", TEAM_API_ROUTES.sidebarLayout.actions, {
+        token: setup.memberToken,
+        body: { type: "move-agent", agentId, sectionId: null, beforeAgentId },
+      });
+    const closedMove = await move(finance, null);
+    assert.equal(closedMove.status, 404, `A sidebar move of a closed agent returned ${closedMove.status}.`);
+    const closedTarget = await move(general, finance);
+    assert.equal(closedTarget.status, 404, `A sidebar move before a closed agent returned ${closedTarget.status}.`);
+    const viewMove = await move(ops, null);
+    assert.equal(viewMove.status, 403, `A sidebar move of a view agent returned ${viewMove.status}.`);
+    const layoutAfter = await call("GET", TEAM_API_ROUTES.sidebarLayout.state, { token: ownerToken });
+    assert.deepEqual(layoutAfter.body, layoutBefore.body, "A refused sidebar move changed the layout.");
+    return {
+      viewSave: viewSave.status,
+      closedSave: closedSave.status,
+      viewDraft: generated.status,
+      closedMove: closedMove.status,
+      closedMoveTarget: closedTarget.status,
+      viewMove: viewMove.status,
+    };
+  });
+
+  await step("none: search totals and cursors leave out the closed agent's messages and files", async () => {
+    for (const agentId of [finance, general]) seedSearchMessage(agentId);
+    const search = async (token: string) => {
+      const response = await call("GET", `${TEAM_API_ROUTES.messages.search}?q=${SEARCH_TERM}`, {
+        token,
+      });
+      assert.equal(response.status, 200, `Message search returned ${response.status}.`);
+      const body = record(response.body, "search");
+      const results = Array.isArray(body.results) ? body.results.map((row) => record(row, "result")) : [];
+      return { total: body.total, agentIds: results.map((row) => text(row.botId ?? row.agentId, "agent id")) };
+    };
+    const threadSearch = async (token: string) => {
+      const response = await call("POST", THREAD_MESSAGE_SEARCH_ROUTES.search, {
+        token,
+        body: { query: SEARCH_TERM, agentId: null, cursor: null },
+        protocol: TEAM_PROTOCOL_V9,
+        capabilities: [THREAD_MESSAGE_SEARCH_CAPABILITY],
+      });
+      assert.equal(
+        response.status,
+        200,
+        `Thread message search returned ${response.status}: ${refusal(response.body)}`,
+      );
+      return record(response.body, "thread search").total;
+    };
+    const fileSearch = async (token: string) => {
+      const response = await call("POST", CONVERSATION_FILE_SEARCH_ROUTES.search, {
+        token,
+        body: { query: SEARCH_TERM, cursor: null, limit: 1 },
+        capabilities: [CONVERSATION_FILE_SEARCH_CAPABILITY],
+      });
+      assert.equal(response.status, 200, `File search returned ${response.status}: ${refusal(response.body)}`);
+      const body = record(response.body, "file search");
+      const results = Array.isArray(body.results) ? body.results.map((row) => record(row, "file")) : [];
+      return { nextCursor: body.nextCursor, agentIds: results.map((row) => text(row.agentId, "agent id")) };
+    };
+    const owner = await search(ownerToken);
+    assert.equal(owner.total, 2, `The owner's search total is ${owner.total}.`);
+    const member = await search(setup.memberToken);
+    assert.equal(member.total, 1, `The member's search total counts the closed agent: ${member.total}.`);
+    assert.deepEqual(member.agentIds, [general]);
+    const ownerThreads = await threadSearch(ownerToken);
+    assert.equal(ownerThreads, 2, `The owner's thread search total is ${ownerThreads}.`);
+    const memberThreads = await threadSearch(setup.memberToken);
+    assert.equal(memberThreads, 1, `The member's thread search total counts the closed agent: ${memberThreads}.`);
+    const ownerFiles = await fileSearch(ownerToken);
+    assert.notEqual(ownerFiles.nextCursor, null, "The owner's file search has no next page.");
+    const memberFiles = await fileSearch(setup.memberToken);
+    assert.deepEqual(memberFiles.agentIds, [general]);
+    assert.equal(memberFiles.nextCursor, null, "The member's file search cursor points at the closed agent's file.");
+    return {
+      owner: { total: owner.total, threadTotal: ownerThreads, fileCursor: ownerFiles.nextCursor !== null },
+      member: { total: member.total, threadTotal: memberThreads, fileCursor: memberFiles.nextCursor !== null },
+    };
   });
 
   await step("chat: a chat write passes the check, and a settings change is refused", async () => {

@@ -82,10 +82,6 @@ export function DirectConversation(props: DirectConversationProps) {
     getScrollElement: () => messageList ?? null,
     estimateSize: () => 56,
     getItemKey: (index) => props.snapshot?.messages[index]?.id ?? index,
-    keyVersion: () => {
-      const messages = props.snapshot?.messages;
-      return `${messages?.[0]?.id ?? ""}:${messages?.at(-1)?.id ?? ""}`;
-    },
     scrollMargin: virtualScrollMargin,
     onChange: (instance) => {
       const first = instance.getVirtualItems()[0];

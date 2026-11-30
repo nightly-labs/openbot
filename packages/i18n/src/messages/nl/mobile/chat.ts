@@ -209,6 +209,9 @@ export const messages = {
   "mobile.chat.voice.listening": "Luisteren…",
   "mobile.chat.liveVoice.gptFailedTitle": "GPT Live Voice kon niet starten",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice is gestopt",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "GPT Live Voice is niet beschikbaar op deze server",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT is niet gedownload op de computer van deze server, dus GPT Live Voice kan niet starten. Deze chat gebruikt de stem van deze telefoon.",
   "mobile.chat.composer.addAttachment": "Voeg bijlage toe",
   "mobile.chat.composer.ask": "Vraag {name}",
   "mobile.chat.composer.stopFailed": "Kan de agent niet stoppen. Misschien is die al klaar.",
@@ -372,7 +375,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "Deze site accepteert geen aanmelding vanaf de server. Open deze chat in de OpenBot-desktopapp op je computer en log daar in.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot kon het wachtwoord of de code niet helemaal invullen. Vul op de pagina in wat ontbreekt. Laad daarna de pagina opnieuw voordat je Ik ben klaar kiest.",
+    "OpenBot kon het wachtwoord of de code niet helemaal invullen. De velden kunnen weer leeg zijn. Vul alle waarden opnieuw in, rond elke controle op de pagina af en log in. Laad daarna de pagina opnieuw voordat je Ik ben klaar kiest.",
   "mobile.chat.browserSecret.takeoverFailed": "Het verzoek kan niet worden voltooid.",
   "mobile.chat.browserSecret.done": "Ik ben klaar",
   "mobile.chat.browserSecret.submitOnce":
@@ -498,6 +501,8 @@ export const messages = {
   "mobile.chat.history.syncing": "Zoeken naar nieuwe berichten",
   "mobile.chat.history.loadFailed": "Kan chatgeschiedenis niet laden",
   "mobile.chat.scrollToLatest": "Scroll naar nieuwste bericht",
+  "mobile.chat.keepWorking": "Verder werken",
+  "mobile.chat.keepWorkingMessage": "Werk verder aan mijn verzoek vanaf waar je bent gestopt.",
   "mobile.chat.agentUnavailable.title": "Agent niet beschikbaar",
   "mobile.chat.agentUnavailable.body": "Deze agent is niet meer beschikbaar op de gekozen server.",
   "mobile.chat.agentUnavailable.goBack": "Ga terug",

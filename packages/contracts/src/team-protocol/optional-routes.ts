@@ -140,6 +140,7 @@ import { PROVIDERS_V4_CODECS } from "./providers-v4";
 import { PROVIDERS_V5_CODECS } from "./providers-v5";
 import { PROVIDERS_V8_CODECS } from "./providers-v8";
 import { PUSH_NOTIFICATION_THREADS_CODECS } from "./push-notification-threads-v1";
+import { PUSH_NOTIFICATION_VOICE_CALL_CODECS } from "./push-notification-voice-call-v1";
 import { ANDROID_PUSH_NOTIFICATIONS_CODECS } from "./push-notifications-android-v1";
 import { PUSH_NOTIFICATIONS_CODECS } from "./push-notifications-v1";
 import { REMOTE_CHAT_CONTENT_CODECS } from "./remote-chat-content-v1";
@@ -255,6 +256,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...PUSH_NOTIFICATIONS_CODECS,
   ...ANDROID_PUSH_NOTIFICATIONS_CODECS,
   ...PUSH_NOTIFICATION_THREADS_CODECS,
+  ...PUSH_NOTIFICATION_VOICE_CALL_CODECS,
   ...HOSTED_SITES_CODECS,
   ...WORKSPACE_DIRECTORY_CODECS,
   ...AGENT_HOST_SETTINGS_CODECS,

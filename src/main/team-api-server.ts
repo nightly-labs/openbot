@@ -64,6 +64,11 @@ import { AGENT_THREAD_REPLIES_CAPABILITY } from "@openbot/contracts/team-protoco
 import { AGENT_THREAD_REQUESTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import { AGENT_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
+import {
+  type AttachmentSizeLookup,
+  TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY,
+  withAttachmentDimensions,
+} from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
 import { BACKGROUND_PROCESSES_CAPABILITY } from "@openbot/contracts/team-protocol/background-processes-v1";
 import { BROWSER_EGRESS_CAPABILITY } from "@openbot/contracts/team-protocol/browser-egress-v1";
 import { BROWSER_HTTP_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/browser-http-sign-in-v1";
@@ -261,6 +266,7 @@ import { MEDIA_APPROVAL_CREDITS_CAPABILITY } from "@openbot/contracts/team-proto
 import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/message-pins-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mistral-code-sign-in-v1";
 import { MODEL_STEERING_CAPABILITY } from "@openbot/contracts/team-protocol/model-steering-v1";
+import { MODEL_SWITCH_ERROR_CAPABILITY } from "@openbot/contracts/team-protocol/model-switch-error-v1";
 import { MODEL_VISIBILITY_KEPT_CAPABILITY } from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
 import { TEAM_NEAR_PAYMENT_CAPABILITY, withNearPayments } from "@openbot/contracts/team-protocol/near-payment-v1";
 import { type OptionalTeamEvent, optionalTeamEvent } from "@openbot/contracts/team-protocol/optional-events";
@@ -278,8 +284,10 @@ import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "@openbot/contracts/team-protoc
 import { PROVIDER_DETECTION_CAPABILITY } from "@openbot/contracts/team-protocol/provider-detection-v1";
 import { PROVIDER_ENVIRONMENT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-environment-v1";
 import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-many-accounts-v1";
+import { PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { PROVIDER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-use-v1";
 import { PROVIDERS_V8_CAPABILITY } from "@openbot/contracts/team-protocol/providers-v8";
+import { PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
 import {
@@ -373,7 +381,7 @@ import {
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { isFixedSourceText, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { Deferred, Effect, Exit, Scope } from "effect";
+import { Cause, Deferred, Effect, Exit, Scope } from "effect";
 import type * as Ws from "ws";
 import { devinSignInPageRelayed } from "../backend/acp-sign-in";
 import { AgentSettingsRefused } from "../backend/agent/agent-settings-refused";
@@ -392,8 +400,14 @@ import { listenLoopback } from "./listen-loopback";
 import { mcpAccessLevel } from "./mcp-access-store";
 import { RemoteScreenError } from "./remote-screen-gateway";
 import { RemoteWorkflowError, remoteCall, toRemoteWorkflowError } from "./remote-service-effects";
+import { createAttachmentSizeCache } from "./team-api/attachment-sizes";
 import { isClientUse } from "./team-api/client-use";
-import type { TeamApiMcpServerOwners, TeamApiOptions, TeamApiSidebarLayout } from "./team-api/dependencies";
+import type {
+  TeamApiMcpNewServerScope,
+  TeamApiMcpServerOwners,
+  TeamApiOptions,
+  TeamApiSidebarLayout,
+} from "./team-api/dependencies";
 import { HttpError } from "./team-api/http-error";
 import {
   hiddenAgentView,
@@ -733,9 +747,14 @@ export class TeamApiServer {
   readonly #reportedUnrepresentableAgents = new Set<string>();
   readonly #representableAgents = new Map<string, Map<string, { json: string; representable: boolean }>>();
   #nextRateLimitSweepAt = 0;
+  readonly #attachmentSizes: AttachmentSizeLookup;
 
   constructor(options: TeamApiOptions) {
     this.#options = { ...options, sidebarLayout: options.sidebarLayout ?? unavailableSidebarLayout() };
+    this.#attachmentSizes = createAttachmentSizeCache({
+      known: (attachmentIds) => options.mailbox.knownAttachmentSizes?.(attachmentIds) ?? new Map(),
+      paths: (attachmentIds) => options.mailbox.attachmentPaths?.(attachmentIds) ?? new Map(),
+    });
     this.#rateLimitCapacity = options.rateLimitCapacity ?? RATE_LIMIT_CAPACITY;
     this.#now = options.now ?? Date.now;
     options.admin?.remoteChatContent?.onChange(() => this.refreshRemoteChatContent());
@@ -1278,66 +1297,54 @@ export class TeamApiServer {
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.server) {
         const body = await readJson(request);
-        this.#checkRate(request, stringField(body, "username", false, 64));
+        const username = stringField(body, "username", false, 64);
+        this.#assertRateLimit(request, username);
         const result = await runCauseEffect(
           this.#options.store.acceptInvite(
             stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
-            stringField(body, "username", false, 64),
+            username,
             stringField(body, "password", false, 256),
           ),
         );
+        this.#clearRateLimit(request, username);
         return this.#json(response, 201, result);
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.join.account) {
         const body = await readJson(request);
-        const identity = this.#options.store.getIdentity();
-        const user = identity
-          ? await (this.#options.redeemCentralTicket
-              ? runCauseEffect(
-                  this.#options.redeemCentralTicket(
-                    stringField(body, "accountTicket", false, INPUT_LIMITS.identifier),
-                    identity.serverId,
-                  ),
-                )
-              : undefined)
-          : null;
+        const user = await this.#redeemCentralAccountTicket(
+          stringField(body, "accountTicket", false, INPUT_LIMITS.identifier),
+        );
         if (!user) return this.#json(response, 401, { error: sourceText("error.team.signInRequired") });
-        this.#checkRate(request, user.email);
+        this.#assertRateLimit(request, user.email);
         const result = await runCauseEffect(
           this.#options.store.acceptInviteWithAccount(
             stringField(body, "inviteToken", false, INPUT_LIMITS.identifier),
             user,
           ),
         );
+        this.#clearRateLimit(request, user.email);
         return this.#json(response, 201, result);
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.auth.login) {
         const body = await readJson(request);
-        this.#checkRate(request, stringField(body, "username", false, 64));
+        const username = stringField(body, "username", false, 64);
+        this.#assertRateLimit(request, username);
         const result = await runCauseEffect(
-          this.#options.store.login(
-            stringField(body, "username", false, 64),
-            stringField(body, "password", false, 256),
-          ),
+          this.#options.store.login(username, stringField(body, "password", false, 256)),
         );
+        this.#clearRateLimit(request, username);
         return this.#json(response, 200, result);
       }
       if (method === "POST" && url.pathname === TEAM_API_ROUTES.auth.account) {
         const body = await readJson(request);
-        const identity = this.#options.store.getIdentity();
-        const user = identity
-          ? await (this.#options.redeemCentralTicket
-              ? runCauseEffect(
-                  this.#options.redeemCentralTicket(
-                    stringField(body, "accountTicket", false, INPUT_LIMITS.identifier),
-                    identity.serverId,
-                  ),
-                )
-              : undefined)
-          : null;
+        const user = await this.#redeemCentralAccountTicket(
+          stringField(body, "accountTicket", false, INPUT_LIMITS.identifier),
+        );
         if (!user) return this.#json(response, 401, { error: sourceText("error.team.signInRequired") });
-        this.#checkRate(request, user.email);
-        return this.#json(response, 200, await runCauseEffect(this.#options.store.loginWithAccount(user)));
+        this.#assertRateLimit(request, user.email);
+        const result = await runCauseEffect(this.#options.store.loginWithAccount(user));
+        this.#clearRateLimit(request, user.email);
+        return this.#json(response, 200, result);
       }
 
       const token = bearerToken(request.headers.authorization);
@@ -1379,8 +1386,13 @@ export class TeamApiServer {
       )
         return;
       if (
-        (await routeMcpServers(context, mcpServers, this.#options.mcpToolRuntimePreparation, mcpServerOwners)) ===
-        "handled"
+        (await routeMcpServers(
+          context,
+          mcpServers,
+          this.#options.mcpToolRuntimePreparation,
+          mcpServerOwners,
+          this.#mcpNewServerScope(),
+        )) === "handled"
       )
         return;
       if (
@@ -1593,7 +1605,7 @@ export class TeamApiServer {
       if ((await routeConversationUnreadFrom(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeAgentMemoryPage(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeWorkspaceDirectory(context, this.#options.agents, hidden)) === "handled") return;
-      if ((await routeConversationFiles(context, this.#options.agents)) === "handled") return;
+      if ((await routeConversationFiles(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeThreadMessageSearch(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeSideQuestion(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeSkillSuggestionSave(context, this.#options.agents, hidden)) === "handled") return;
@@ -1755,22 +1767,50 @@ export class TeamApiServer {
     return routeEvents(context, { events: this.#options.events });
   }
 
-  #checkRate(request: IncomingMessage, username: string): void {
-    const key = `${this.#rateLimitSource(request)}:${username.trim().toLowerCase()}`;
+  async #redeemCentralAccountTicket(accountTicket: string) {
+    const identity = this.#options.store.getIdentity();
+    if (!identity || !this.#options.redeemCentralTicket) return null;
+    return runCauseEffect(this.#options.redeemCentralTicket(accountTicket, identity.serverId));
+  }
+
+  #rateLimitKey(request: IncomingMessage, subject: string): string {
+    return `${this.#rateLimitSource(request)}:${subject.trim().toLowerCase()}`;
+  }
+
+  #assertRateLimit(request: IncomingMessage, subject: string): void {
+    const key = this.#rateLimitKey(request, subject);
     const now = this.#now();
-    this.#pruneRateLimits(now, this.#rateLimits.size >= this.#rateLimitCapacity);
+    this.#pruneRateLimits(now, false);
     const current = this.#rateLimits.get(key);
-    if (!current || current.resetAt <= now) {
-      if (!current && this.#rateLimits.size >= this.#rateLimitCapacity) {
+    if (current && current.resetAt > now) {
+      if (current.attempts >= RATE_LIMIT_ATTEMPTS) {
+        this.#rateLimits.delete(key);
+        this.#rateLimits.set(key, current);
         throw new HttpError(429, sourceText("error.team.tooManySignInAttempts"));
       }
-      this.#rateLimits.set(key, { attempts: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+      current.attempts += 1;
+      this.#rateLimits.delete(key);
+      this.#rateLimits.set(key, current);
       return;
     }
-    current.attempts += 1;
-    if (current.attempts > RATE_LIMIT_ATTEMPTS) {
-      throw new HttpError(429, sourceText("error.team.tooManySignInAttempts"));
+    if (current) this.#rateLimits.delete(key);
+    if (this.#rateLimits.size >= this.#rateLimitCapacity) {
+      this.#pruneRateLimits(now, true);
+      for (const [candidateKey, candidate] of this.#rateLimits) {
+        if (this.#rateLimits.size < this.#rateLimitCapacity) break;
+        if (candidate.attempts < RATE_LIMIT_ATTEMPTS) {
+          this.#rateLimits.delete(candidateKey);
+        }
+      }
+      if (this.#rateLimits.size >= this.#rateLimitCapacity) {
+        throw new HttpError(429, sourceText("error.team.tooManySignInAttempts"));
+      }
     }
+    this.#rateLimits.set(key, { attempts: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+  }
+
+  #clearRateLimit(request: IncomingMessage, subject: string): void {
+    this.#rateLimits.delete(this.#rateLimitKey(request, subject));
   }
 
   #rateLimitSource(request: IncomingMessage): string {
@@ -1862,9 +1902,12 @@ export class TeamApiServer {
       const withSkills = capabilities.has(SKILL_LEARNING_CAPABILITY)
         ? withSkillSuggestionNames(withPayments, visible)
         : withPayments;
-      return capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)
+      const withDetails = capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)
         ? withPromptQuestionDetails(withSkills, visible)
         : withSkills;
+      return capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)
+        ? withAttachmentDimensions(withDetails, visible, this.#attachmentSizes)
+        : withDetails;
     }
     return encodeTeamProtocolV1CurrentEvent(visible, options);
   }
@@ -2134,6 +2177,8 @@ export class TeamApiServer {
                   }
                 : optional,
         );
+        if (connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY))
+          outgoing = withAttachmentDimensions(outgoing, optional, this.#attachmentSizes);
         outgoingBytes = Buffer.byteLength(outgoing);
       } else if (event.type === "conversation" && supportsRuntimeSnapshots) {
         const conversationInvalidation = encodeEvent(
@@ -2164,7 +2209,7 @@ export class TeamApiServer {
           !connection.capabilities.has("hosted-site-event-markers") ||
           event.snapshot.messages.some((message) => !markerSupported(message.itemType, connection.capabilities)))
       ) {
-        const key = `${blockedKey}:${protocol}:${connection.capabilities.has("opencode")}:${connection.capabilities.has("routine-event-markers")}:${connection.capabilities.has("routine-run-event-markers")}:${connection.capabilities.has("hosted-site-event-markers")}:${connection.capabilities.has(SETTING_LINK_MARKERS_CAPABILITY)}:${connection.capabilities.has(ROUTINE_QUIET_ANSWERS_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_VAULT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)}:${connection.capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)}:${connection.capabilities.has(SKILL_LEARNING_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)}:${encodingOptions.preserveSemanticTags}`;
+        const key = `${blockedKey}:${protocol}:${connection.capabilities.has("opencode")}:${connection.capabilities.has("routine-event-markers")}:${connection.capabilities.has("routine-run-event-markers")}:${connection.capabilities.has("hosted-site-event-markers")}:${connection.capabilities.has(SETTING_LINK_MARKERS_CAPABILITY)}:${connection.capabilities.has(ROUTINE_QUIET_ANSWERS_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_VAULT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)}:${connection.capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)}:${connection.capabilities.has(SKILL_LEARNING_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)}:${connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)}:${encodingOptions.preserveSemanticTags}`;
         let filtered = filteredConversationPayloads.get(key);
         if (!filtered) {
           filtered = encodeEvent(
@@ -2756,6 +2801,7 @@ export class TeamApiServer {
       channelTaskWaits: route.capabilities.has(CHANNEL_TASK_WAITS_CAPABILITY),
       mcpManyServers: route.capabilities.has(MCP_MANY_SERVERS_CAPABILITY),
       providerManyAccounts: route.capabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY),
+      providerManyAccountsV2: route.capabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
       routineResultsWhatsApp: route.capabilities.has(ROUTINE_RESULTS_WHATSAPP_CAPABILITY),
       storageWorkflowFiles: route.capabilities.has(STORAGE_WORKFLOW_FILES_CAPABILITY),
       agentTaskUiBlocks: route.capabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
@@ -2804,9 +2850,12 @@ export class TeamApiServer {
     const withSkills = route.capabilities.has(SKILL_LEARNING_CAPABILITY)
       ? withSkillSuggestionNames(withPayments, effortValue)
       : withPayments;
-    return route.capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)
+    const withDetails = route.capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)
       ? withPromptQuestionDetails(withSkills, effortValue)
       : withSkills;
+    return route.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)
+      ? withAttachmentDimensions(withDetails, effortValue, this.#attachmentSizes)
+      : withDetails;
   }
 
   #unrepresentableAgentIds(
@@ -2910,11 +2959,57 @@ export class TeamApiServer {
     return levels && levels !== "closed" ? levels.roles : [];
   }
 
+  #managedAgentIds(memberId: string): string[] {
+    return this.#options.agents
+      .listAgents()
+      .filter((agent) => this.agentLevel(memberId, agent.id) === "manage")
+      .map((agent) => agent.id);
+  }
+
+  #mcpNewServerScope(): TeamApiMcpNewServerScope | undefined {
+    const { mcpAccess } = this.#options;
+    if (!mcpAccess) return undefined;
+    return {
+      managedAgentIds: (memberId) => this.#managedAgentIds(memberId),
+      limit: (mcpServerId, agents) => mcpAccess.limitNewServer(mcpServerId, agents),
+    };
+  }
+
+  limitEarlierMemberMcpServers(): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      const { mcpAccess, mcpServerOwners, mcpServers, agentAccess, store } = this.#options;
+      if (!mcpAccess || !mcpServerOwners || !mcpServers || mcpAccess.memberServersLimited()) return Effect.void;
+      const serverId = store.getIdentity()?.serverId;
+      if (!serverId || agentAccess?.levels(serverId) === "closed") return Effect.void;
+      const saved = new Set(mcpServers.listMcpServers().map((server) => server.id));
+      const limits = new Map<string, string[]>();
+      for (const [mcpServerId, memberId] of mcpServerOwners.entries()) {
+        const member = store.getMember(memberId);
+        if (!saved.has(mcpServerId) || !member || canAdministerServer(member.role) || member.role !== "member")
+          continue;
+        if (mcpAccess.get(mcpServerId).agents === null) limits.set(mcpServerId, this.#managedAgentIds(memberId));
+      }
+      return mcpAccess.limitMemberServers(limits);
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Cause.hasInterrupts(cause)
+          ? Effect.interrupt
+          : Effect.sync(() =>
+              logger.warn(
+                "Earlier member MCP servers were not limited to their agents.",
+                toLogValue(Cause.squash(cause)),
+              ),
+            ),
+      ),
+    );
+  }
+
   #mcpServerOwners(): TeamApiMcpServerOwners | undefined {
     const { mcpServerOwners: owners, mcpAccess } = this.#options;
     if (!owners || !mcpAccess) return owners;
     return {
       addedBy: (mcpServerId, memberId) => owners.addedBy(mcpServerId, memberId),
+      entries: () => owners.entries(),
       add: (mcpServerId, memberId) => owners.add(mcpServerId, memberId),
       remove: (mcpServerId) => owners.remove(mcpServerId).pipe(Effect.andThen(mcpAccess.remove(mcpServerId))),
       level: (mcpServerId, memberId) =>
@@ -3301,6 +3396,7 @@ export class TeamApiServer {
           capability === PUSH_NOTIFICATIONS_CAPABILITY ||
           capability === ANDROID_PUSH_NOTIFICATIONS_CAPABILITY ||
           capability === PUSH_NOTIFICATION_THREADS_CAPABILITY ||
+          capability === PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY ||
           capability === COMPUTER_ACTIVITY_CAPABILITY
         )
           return this.#options.pushNotifications !== undefined;
@@ -3571,6 +3667,7 @@ const EVENT_ENCODING_CAPABILITIES = [
   QUEUE_HOLD_CAPABILITY,
   QUEUE_HOLD_SIGN_IN_CAPABILITY,
   AGENT_ERROR_LINK_CAPABILITY,
+  TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY,
 ];
 
 function eventEncodingKey(capabilities: ReadonlySet<string>, options: { preserveSemanticTags?: boolean }): string {
@@ -3597,6 +3694,7 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
     return "channel-chats-v1";
   if (event.type === "agent-session-settings-changed") return AGENT_SESSION_SETTINGS_CAPABILITY;
   if (event.type === "message-pins-changed") return MESSAGE_PINS_CAPABILITY;
+  if (event.type === "model-switch-error") return MODEL_SWITCH_ERROR_CAPABILITY;
   if (event.type === "hidden-agents-changed") return AGENT_HIDDEN_CAPABILITY;
   if (event.type === "agent-colors-changed") return AGENT_COLORS_CAPABILITY;
   if (event.type === "chat-colors-changed") return CHAT_COLORS_CAPABILITY;

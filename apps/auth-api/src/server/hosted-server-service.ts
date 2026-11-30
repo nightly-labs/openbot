@@ -67,6 +67,7 @@ import {
   type StoredArchive,
 } from "./hosted-archive-restore";
 import { createHostedPoolAlert, type HostedPoolAlert } from "./hosted-pool-alert";
+import { primaryD1, replicaD1 } from "./observed-d1";
 import type { RemoteFailure } from "./remote-control-plane";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
 import { priceHasCurrency } from "./stripe-client";
@@ -1177,37 +1178,47 @@ export class HostedServerService {
       if (!isString(token) || token.length < 32 || token.length > 128) return yield* invalidPoolToken();
       const tokenHash = yield* sha256(token).pipe(Effect.mapError(hostedFailure));
       const now = dependencies.now();
-      const machine = yield* hostedCall(() =>
-        dependencies.database
-          .prepare("SELECT assign_token_hash, seen_at FROM operator_hosts WHERE host_id = ? AND removed_at IS NULL")
-          .bind(hostId)
-          .first<{ assign_token_hash: string | null; seen_at: number | null }>(),
-      );
+      const operatorHost = (database: D1Database) =>
+        hostedCall(() =>
+          database
+            .prepare("SELECT assign_token_hash, seen_at FROM operator_hosts WHERE host_id = ? AND removed_at IS NULL")
+            .bind(hostId)
+            .first<{ assign_token_hash: string | null; seen_at: number | null }>(),
+        );
       const encoder = new TextEncoder();
-      if (
-        !machine?.assign_token_hash ||
-        !constantTimeEqual(encoder.encode(machine.assign_token_hash), encoder.encode(tokenHash))
-      )
-        return yield* invalidPoolToken();
+      const assigned = (candidate: { assign_token_hash: string | null } | null) =>
+        Boolean(
+          candidate?.assign_token_hash &&
+            constantTimeEqual(encoder.encode(candidate.assign_token_hash), encoder.encode(tokenHash)),
+        );
+      const replica = yield* operatorHost(replicaD1(dependencies.database));
+      const machine = assigned(replica) ? replica : yield* operatorHost(primaryD1(dependencies.database));
+      if (!machine || !assigned(machine)) return yield* invalidPoolToken();
       if (machine.seen_at === null || machine.seen_at <= now - POOL_SEEN_WRITE_AFTER_MS) {
         yield* hostedCall(() =>
           dependencies.database
-            .prepare("UPDATE operator_hosts SET seen_at = ? WHERE host_id = ? AND assign_token_hash = ?")
-            .bind(now, hostId, tokenHash)
+            .prepare(
+              "UPDATE operator_hosts SET seen_at = ? WHERE host_id = ? AND assign_token_hash = ? AND (seen_at IS NULL OR seen_at <= ?)",
+            )
+            .bind(now, hostId, tokenHash, now - POOL_SEEN_WRITE_AFTER_MS)
             .run(),
         );
       }
       if (restored !== undefined) return yield* this.#reportRestored(hostId, restored);
-      const row = yield* hostedCall(() =>
-        dependencies.database
-          .prepare(
-            `SELECT ${ROW_COLUMNS}, claim_token_hash FROM hosted_servers
+      const claimedServer = (database: D1Database) =>
+        hostedCall(() =>
+          database
+            .prepare(
+              `SELECT ${ROW_COLUMNS}, claim_token_hash FROM hosted_servers
          WHERE operator_host = ? AND desired_state = 'running' AND claim_expires_at > ?
            AND (${POOL_FIRST_START_SQL} OR ${POOL_RESTORE_SQL})`,
-          )
-          .bind(hostId, now)
-          .first<HostedServerRow & { claim_token_hash: string | null }>(),
-      );
+            )
+            .bind(hostId, now)
+            .first<HostedServerRow & { claim_token_hash: string | null }>(),
+        );
+      const replicaClaim = yield* claimedServer(replicaD1(dependencies.database));
+      if (!replicaClaim?.claim_token_hash) return { state: "waiting" };
+      const row = yield* claimedServer(primaryD1(dependencies.database));
       const secret = yield* this.#claimKey();
       if (!row?.claim_token_hash || !secret) return { state: "waiting" };
       const claim = yield* hostedPoolClaim(secret, row.server_id, hostId).pipe(Effect.mapError(hostedFailure));

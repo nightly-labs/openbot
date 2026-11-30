@@ -199,6 +199,7 @@ export function ConversationTimeline() {
     openQuote,
     openTaggedReference,
     pendingSendFor,
+    pendingSendsHeldByFailed,
     presentedQueueDeliveries,
     providerUpdateRequired,
     previewAttachment,
@@ -660,6 +661,17 @@ export function ConversationTimeline() {
       ? (provider: AgentProviderId) => void signIn(provider)
       : undefined;
   };
+  const keepWorkingAction = (message: AgentMessage | undefined) => {
+    const marker = message?.actionMarker;
+    return !channel &&
+      !props.activeTurnId &&
+      marker?.kind === "plan-continuation" &&
+      marker.stopped &&
+      props.messages.at(-1)?.id === message?.id &&
+      timelineMessages().at(-1)?.id === message?.id
+      ? () => void sendCardMessage(t("chat.marker.keepWorkingMessage"))
+      : undefined;
+  };
   const serverInstallCard = (marker: ChatActionMarkerModel) => {
     const watch = props.serverInstall;
     return marker.kind === "server-install" && watch ? { marker, watch } : undefined;
@@ -1117,6 +1129,7 @@ export function ConversationTimeline() {
                                                             instructions={changeMarkerActions.instructions}
                                                             onOpenInstructions={changeMarkerActions.onOpenInstructions}
                                                             onSignInProvider={signInAction(message())}
+                                                            onKeepWorking={keepWorkingAction(message())}
                                                           />
                                                         }
                                                       >
@@ -1659,6 +1672,7 @@ export function ConversationTimeline() {
                                   <PendingSendStatus
                                     state={pendingState()}
                                     updateRequired={Boolean(providerUpdateRequired())}
+                                    heldByFailed={pendingSendsHeldByFailed()}
                                     error={pendingSend()?.error ?? null}
                                     errorReference={pendingSend()?.errorReference ?? null}
                                     retrySafe={pendingRetrySafe()}

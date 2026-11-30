@@ -17,11 +17,17 @@ import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 export function SettingsContent({
   children,
   androidNativeHeader,
+  androidHeaderClearAtTop,
   onScroll,
-}: PropsWithChildren<{ androidNativeHeader?: boolean; onScroll?: ScrollViewProps["onScroll"] }>) {
+}: PropsWithChildren<{
+  androidNativeHeader?: boolean;
+  androidHeaderClearAtTop?: boolean;
+  onScroll?: ScrollViewProps["onScroll"];
+}>) {
   return (
     <SheetScrollView
       androidNativeHeader={androidNativeHeader}
+      androidHeaderClearAtTop={androidHeaderClearAtTop}
       onScroll={onScroll}
       scrollEdgeEffect={false}
       contentContainerClassName="gap-7 px-4 pb-safe-offset-5 pt-5"

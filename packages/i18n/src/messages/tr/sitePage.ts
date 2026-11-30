@@ -472,7 +472,7 @@ export const messages = {
   "sitePage.site.plugins.summary": "Bir ajanın kullanabileceği uygulamalar ve beceriler.",
   "sitePage.site.plugins.index": "Eklentilere göz at",
   "sitePage.site.resources": "Kaynaklar",
-  "sitePage.site.resources.summary": "OpenBot'un kaynak kodu açıktır.",
+  "sitePage.site.resources.summary": "OpenBot'un kaynak koduna GitHub üzerinden erişebilirsiniz.",
   "sitePage.site.sourceCode": "Kaynak kod",
   "sitePage.site.download.description": "macOS, Windows ve Linux",
   "sitePage.site.changelog": "Değişiklik günlüğü",

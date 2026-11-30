@@ -6,7 +6,7 @@ import { useTurns } from "../../turns";
 import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useConversation } from "../conversation/conversation-context";
 import { attentionByAgent, keepEqualRecord } from "./agent-runtime-snapshot";
-import { agentThreadAttention } from "./agent-thread-attention";
+import { agentThreadAttention, threadWaitsOf, withSideThreadAttention } from "./agent-thread-attention";
 import { useAgents } from "./agents-context";
 
 export function createAgentActivity() {
@@ -15,6 +15,7 @@ export function createAgentActivity() {
     useTurns();
   const { unreadReplies, recentReplies } = useConversation();
   const agentTasks = useAgentTasks();
+  const waits = createMemo(() => threadWaitsOf(pendingPrompts(), approvals()));
 
   const workingTurns = createMemo((previous?: Record<string, string | null>) => {
     const turns = { ...activeTurns() };
@@ -38,7 +39,12 @@ export function createAgentActivity() {
         unreadReplies: unreadReplies(),
         unreadThreadReplies: agentTasks.unreadTotals(),
         recentReplies: recentReplies(),
-        ...agentThreadAttention({ agents: agentList(), pendingPrompts: pendingPrompts(), approvals: approvals() }),
+        ...withSideThreadAttention(
+          agentThreadAttention({ agents: agentList(), pendingPrompts: pendingPrompts(), approvals: approvals() }),
+          agentTasks,
+          agentList().map((agent) => agent.id),
+          waits(),
+        ),
         failedTurns: failedTurns(),
         usageLimits: usageLimits(),
       }),

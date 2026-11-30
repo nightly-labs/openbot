@@ -14,6 +14,7 @@ import {
   type ClientAgentSummary,
   type ConversationMessage,
   type ConversationPage,
+  decodeChannel,
   decodeChannelPage,
   decodeChannelSummaries,
   IPC_ENDPOINTS,
@@ -72,6 +73,7 @@ import {
   decodeRoutines,
   decodeSidebarPinsFromHost,
 } from "../src/main/remote-agent-decoding";
+import { addRemotePreviewUrls, parseRemoteAvatarUrl } from "../src/main/remote-server-urls";
 import type { RemoteWorkflowError } from "../src/main/remote-service-effects";
 import { SidebarPinStore } from "../src/main/sidebar-pin-store";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
@@ -81,6 +83,18 @@ const APP_VERSION = "0.0.0-e2e";
 const STEP_DEADLINE_MS = 30_000;
 const OWNER = { username: "owner-user", password: "owner-password-123" };
 const CHANNELS = CHANNELS_SYNC_COLLECTION.name;
+const PICTURE_ATTACHMENT = {
+  id: "sync-picture",
+  name: "picture.png",
+  size: 16,
+  kind: "image",
+  mimeType: "image/png",
+  previewKind: "image",
+  previewUrl: null,
+} as const;
+const PNG_PICTURE = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
+]);
 
 delete process.env.ELECTRON_RENDERER_URL;
 
@@ -192,7 +206,7 @@ interface Step {
 const report: { passed: boolean; unverified: string[]; steps: Step[] } = {
   passed: false,
   unverified: [
-    "The WebRTC path (sync frames as event-control, event-reset resubscribe). It needs a Signal server and a WebRTC session; this check uses the WebSocket event stream.",
+    "The WebRTC path. test:remote-sync-webrtc checks the sync frames as event-control and event, and the event-reset resubscribe; this check uses the WebSocket event stream.",
     "The bound IPC handlers (agent:channels:list, agent list, pins, routines, workflows, queue, latest conversation page and latest channel page reads). The check runs the same expressions (synced copy, else HTTP) on the same manager; the handlers need the full app dependency graph.",
     "The renderer refresh on agent:sync-changed. No renderer runs; the check records the event that main sends to the window.",
     "The renderer reload of the released events. Main forwards them unchanged; the check counts HTTP list calls in main only.",
@@ -370,6 +384,18 @@ function recordSync(manager: Manager): SyncServerMessage[] {
     receive(serverId, message);
   };
   return received;
+}
+
+function holdSync(manager: Manager): () => void {
+  const held: [string, SyncServerMessage][] = [];
+  const receive = manager.sync.receive;
+  manager.sync.receive = (serverId, message) => {
+    held.push([serverId, message]);
+  };
+  return () => {
+    manager.sync.receive = receive;
+    for (const [serverId, message] of held) manager.sync.receive(serverId, message);
+  };
 }
 
 function until<T>(manager: Manager, read: () => T | null | undefined): Promise<T> {
@@ -608,6 +634,9 @@ try {
           )
         ).id;
       const first = await createChannel("First room");
+      const picture = { mimeType: "image/png" as const, bytes: PNG_PICTURE };
+      await runCauseEffect(service.setAvatar(agent.id, picture));
+      await runCauseEffect(service.channels.setImage(first, picture));
       server = new TeamApiServer({
         store: team,
         agents: service,
@@ -702,7 +731,10 @@ try {
     const before = proxyListCalls();
     const reads = await Promise.all([1, 2, 3].map(() => readChannels(manager, serverId)));
     assert.equal(proxyListCalls(), before, "A read after the first sync made an HTTP list call.");
-    const host = await wire(CHANNEL_ROUTES.list, { method: "GET", token }, decodeChannelSummaries);
+    const host = addRemotePreviewUrls(
+      await wire(CHANNEL_ROUTES.list, { method: "GET", token }, decodeChannelSummaries),
+      serverId,
+    );
     for (const read of reads) assert.deepEqual(byId(read), byId(host), "The synced copy differs from the HTTP list.");
     const events = syncChangedSends(serverId);
     assert.ok(events > 0, "Main did not send agent:sync-changed to the window.");
@@ -713,6 +745,22 @@ try {
       sameAsHttp: true,
       syncChangedEvents: events,
     };
+  });
+
+  await step("Synced agents and channels point their pictures at the joined server", async () => {
+    const synced = await until(manager, () => manager.sync.agents.values(serverId));
+    const channels = await until(manager, () => manager.sync.channels.values(serverId));
+    const avatarUrl = synced.find((agent) => agent.id === agentId)?.avatarUrl ?? "";
+    const imageUrl = channels.find((channel) => channel.id === first)?.imageUrl ?? "";
+    assert.deepEqual(parseRemoteAvatarUrl(avatarUrl)?.serverId, serverId, `The synced agent photo is ${avatarUrl}.`);
+    assert.deepEqual(parseRemoteAvatarUrl(imageUrl)?.serverId, serverId, `The synced channel picture is ${imageUrl}.`);
+    const http = await runCauseEffect(manager.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries));
+    assert.equal(
+      avatarUrl,
+      http.find((agent) => agent.id === agentId)?.avatarUrl,
+      "The synced photo differs from HTTP.",
+    );
+    return { avatarUrl: avatarUrl.split("?")[0], imageUrl: imageUrl.split("?")[0] };
   });
 
   await step("A channel change on the host reaches the client", async () => {
@@ -927,7 +975,7 @@ try {
     name: syncName(CHANNEL_MESSAGES_SYNC_LOG.name, first),
     method: "POST",
     path: CHANNEL_ROUTES.read,
-    synced: (target, id) => target.sync.channelPages.latest(id, first),
+    synced: (target, id) => target.sync.latestChannelPage(id, first),
     http: (target, id) =>
       target.request(id, CHANNEL_ROUTES.read, decodeChannelPage, { method: "POST", body: { channelId: first } }),
   };
@@ -936,7 +984,10 @@ try {
   await step(
     "agent-messages.v1: the latest conversation page equals the desktop HTTP page; a new message, an edit, a reaction and a delete arrive with no HTTP page call",
     async () => {
-      const question = conversationMessage("sync-u1", "user", "Sync question.");
+      const question = {
+        ...conversationMessage("sync-u1", "user", "Sync question."),
+        attachments: [{ ...PICTURE_ATTACHMENT }],
+      };
       const answer = conversationMessage("sync-a1", "assistant", "Sync answer.");
       writeAgentMessages([question, answer]);
       const pageEvents: ConversationPage[] = [];
@@ -982,6 +1033,11 @@ try {
       const final = conversationRead.synced(manager, serverId);
       assert.ok(final, "The conversation page is not synced.");
       assert.ok(!final.messages.some((message) => message.id === second.id), "The deleted message is still shown.");
+      const previewUrl = final.messages.find((message) => message.id === question.id)?.attachments?.[0]?.previewUrl;
+      assert.ok(
+        previewUrl?.startsWith(`openbot-remote-attachment://${serverId}/`),
+        `The synced attachment preview is ${previewUrl}.`,
+      );
       return {
         firstReadHttpCalls: opened.firstReadHttpCalls,
         sameAsHttp: opened.sameAsHttp,
@@ -1020,6 +1076,69 @@ try {
       };
     },
   );
+
+  await step("channel-messages.v1: a read right after a channel send never returns a stale synced page", async () => {
+    const before = channelRead.synced(manager, serverId);
+    assert.ok(before, "The channel page is not synced before send.");
+    const releaseSync = holdSync(manager);
+    const text = "Fresh channel send.";
+    const sent = await runCauseEffect(
+      manager.request(serverId, CHANNEL_ROUTES.command, decodeChannel, {
+        method: "POST",
+        body: {
+          type: "send",
+          operationId: randomUUID(),
+          channelId: first,
+          text,
+          recipientAgentId: null,
+          replyToMessageId: null,
+          attachmentDraftIds: [],
+        },
+      }),
+    );
+    assert.equal(
+      manager.sync.channelPages.latest(serverId, first)?.channel.revision,
+      before.channel.revision,
+      "The synced channel page changed while sync messages were held.",
+    );
+    manager.sync.noteChannelRevision(serverId, sent.id, sent.revision);
+    assert.equal(
+      channelRead.synced(manager, serverId),
+      null,
+      "latestChannelPage returned a synced page older than the sent channel revision.",
+    );
+    const after = await readThroughSync(channelRead, manager, serverId);
+    releaseSync();
+    assert.ok(
+      after.channel.revision >= sent.revision,
+      `Post-send channel read returned stale revision ${after.channel.revision} < ${sent.revision}.`,
+    );
+    assert.ok(
+      after.messages.some((entry) => entry.sequence > before.throughSequence && entry.message.text === text),
+      "Post-send channel read missed the sent message.",
+    );
+    const synced = await until(manager, () => {
+      const page = channelRead.synced(manager, serverId);
+      return page && page.channel.revision >= sent.revision ? page : null;
+    });
+    const callsBefore = httpCallCount(proxyKey, channelRead.method, channelRead.path);
+    const cached = await readThroughSync(channelRead, manager, serverId);
+    assert.equal(
+      httpCallCount(proxyKey, channelRead.method, channelRead.path),
+      callsBefore,
+      "Channel read used HTTP after sync caught up.",
+    );
+    assert.ok(
+      cached.messages.some((entry) => entry.sequence > before.throughSequence && entry.message.text === text),
+      "Synced channel page missed the sent message.",
+    );
+    return {
+      beforeRevision: before.channel.revision,
+      sentRevision: sent.revision,
+      afterRevision: after.channel.revision,
+      syncedRevision: synced.channel.revision,
+    };
+  });
 
   await step("Message logs: offline, then online, the client gets only the diff", async () => {
     blockProxy();
@@ -1069,6 +1188,37 @@ try {
       channel: { ...channelDiff, messagesShown: channel.messages.length, httpPageCalls: channelHttpCalls },
     };
   });
+
+  await step(
+    "agent-messages.v1: when the synced page passes 100 messages, the client opens a new window that equals the desktop HTTP page and shows the newest message",
+    async () => {
+      const batchSize = 10;
+      const shown: number[] = [];
+      let reopened = false;
+      for (let batch = 0; batch < 12 && !reopened; batch += 1) {
+        const written = Array.from({ length: batchSize }, (_, index) => {
+          const number = batch * batchSize + index;
+          return conversationMessage(
+            `sync-long-${number}`,
+            number % 2 === 0 ? "user" : "assistant",
+            `Long chat message ${number}.`,
+          );
+        });
+        writeAgentMessages(written);
+        const newest = written.at(-1)?.id;
+        const page = await until(manager, () => {
+          const synced = conversationRead.synced(manager, serverId);
+          return synced?.messages.at(-1)?.id === newest ? synced : null;
+        });
+        assert.ok(page.messages.length <= 100, `The synced page has ${page.messages.length} messages.`);
+        reopened = shown.length > 0 && page.messages.length < (shown.at(-1) ?? 0);
+        shown.push(page.messages.length);
+      }
+      assert.ok(reopened, "The client did not open a new window after 100 messages.");
+      const final = await syncedEqualsHttp(manager, serverId, conversationRead);
+      return { messagesWritten: shown.length * batchSize, messagesShownPerBatch: shown, final: final.messages.length };
+    },
+  );
 
   await step("A host without sync-v1 still works through HTTP", async () => {
     legacyPorts.add(String(hostPort));
