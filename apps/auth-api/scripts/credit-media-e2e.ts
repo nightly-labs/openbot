@@ -667,6 +667,12 @@ async function gatewayFlow() {
       "a frame of an unsupported type",
       submission("video-one", {}, [{ role: "first", bytes: PNG, mimeType: "image/gif" }]),
     ],
+    [
+      "a frame that says image/png but has no PNG signature",
+      submission("video-one", {}, [
+        { role: "first", bytes: new TextEncoder().encode("<html><script>alert(1)</script>"), mimeType: "image/png" },
+      ]),
+    ],
   ];
   const submitsBeforeInvalid = upstream.submits.length;
   const balanceBeforeInvalid = await balance(owner);
