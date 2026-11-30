@@ -12,7 +12,12 @@ message replies, is in a thread, or renames or leaves the chat (to know whether 
 OpenBot, never the text), and passes the body to the `ingress` socket of
 the chat's host in the same way. When the account service answers that no host has the chat, a
 direct message, a mention or a command gets one notice from Signal that the chat is not linked, at
-most once a day for each chat (`status.messaging.telegramNotLinked`). `POST /v1/github/events` checks the OpenBot GitHub App's signature,
+most once a day for each chat (`status.messaging.telegramNotLinked`). When the account service refuses a
+`/start <code>` link, or does not answer, Signal does not pass that update on. It posts one reason in
+the chat instead, at most once in 30 s for each chat and reason: a generic text in a group (the try-again
+text when the account service did not answer), and the reason (another account, the chat limit, an
+expired code, or try again later) in a direct chat
+(`status.messaging.telegramLink*`). `POST /v1/github/events` checks the OpenBot GitHub App's signature,
 reads only the installation ID and the repository ID, and passes the body to the `ingress` socket of
 every host whose GitHub route names the repository. Do not log these bodies, and do not read more of them. The one store
 is `src/ingress-queue.ts`: for a hosted server that sleeps, and for the `/start` update of a Telegram

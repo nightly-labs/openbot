@@ -137,7 +137,9 @@ value turns off only Telegram. With `TELEGRAM_WEBHOOK_ORIGIN`, Signal sets the w
 Telegram posts each update to `/v1/telegram/updates/<bot ID>`. Signal checks the secret header,
 reads only the chat ID, the callback query ID and a `/start <code>` link code, and passes the exact
 body to the `ingress` socket of the chat's host. A link code makes Signal ask the account service to
-link the chat (`/v2/remote/telegram-route/link`), and routes the chat to that host at once. Signal
+link the chat (`/v2/remote/telegram-route/link`), and routes the chat to that host at once. When the
+account service refuses the link or does not answer, Signal posts the reason in the chat and does not
+pass that update on. Signal
 answers 200 to each signed update, also when no host holds the chat: Telegram holds back the bot's
 other updates while one fails.
 
