@@ -851,6 +851,8 @@ export class DrainScheduler {
     const releaseReservation = this.#memory.reserveTurn();
     let turnMayRun = false;
     let providerStartFailed = false;
+    let startClient: { readonly running: boolean } | null = null;
+    let turnRequested = false;
     let requestedModel: string | null = null;
     const pickedAt = Date.now();
     yield* Effect.gen({ self: this }, function* () {
@@ -893,6 +895,7 @@ export class DrainScheduler {
         ),
         toDeliveryStartFailed,
       );
+      startClient = client;
       this.#hooks.deliveriesStarting(
         batch.map((item) => item.delivery.id),
         { pickedAt, providerStartMs: providerRunning ? null : Date.now() - providerStartedAt },
@@ -1093,6 +1096,7 @@ export class DrainScheduler {
         Effect.gen({ self: this }, function* () {
           yield* drainStep(requireServedModel(this.#providers.configRevision(client)));
           const sandboxPolicy = yield* codexSandboxPolicy(agent, this.#store.sharedRoot, this.#threads.writeAreas());
+          turnRequested = true;
           return yield* this.#threads
             .requestWithArchivedThreadRecovery(
               agent,
@@ -1143,6 +1147,7 @@ export class DrainScheduler {
         if (routineThreadId || !isMissingProviderSessionError(firstStart.failure.cause, client.provider))
           return yield* firstStart.failure;
         const unavailableThreadId = threadId;
+        turnRequested = false;
         if (this.#conversation.loadedClientFor(unavailableThreadId) === client) {
           this.#conversation.unloadThread(unavailableThreadId);
         }
@@ -1209,8 +1214,21 @@ export class DrainScheduler {
             );
             return;
           }
-          const recipient = this.#store.list().find((candidate) => candidate.id === delivery.recipientAgentId);
           const providerStopped = error instanceof ProviderStoppedError;
+          if (
+            this.#hooks.isStopping() &&
+            (providerStopped || providerStartFailed || startClient?.running === false) &&
+            (!turnRequested || providerStopped)
+          ) {
+            for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
+            this.#mailboxSync.emitQueue(delivery.recipientAgentId);
+            logger.warn("OpenBot stopped before the turn was sent. Its messages start after the next start.", {
+              agentId: delivery.recipientAgentId,
+              reason: this.#hooks.redactMcp(error instanceof Error ? error.message : String(error)),
+            });
+            return;
+          }
+          const recipient = this.#store.list().find((candidate) => candidate.id === delivery.recipientAgentId);
           const settingsConflict = error instanceof ProviderSettingsConflictError;
           const resumeTimedOut =
             (providerStopped || settingsConflict || isRequestTimeout(error, "thread/resume")) &&
