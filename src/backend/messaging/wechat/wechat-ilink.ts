@@ -242,6 +242,12 @@ function combineSignals(timeoutMs: number, external?: AbortSignal): { signal: Ab
   };
 }
 
+function parseIlinkJson<T>(text: string, decode: (raw: unknown) => T): T {
+  // Preserve 64-bit integer message IDs (> Number.MAX_SAFE_INTEGER) as exact strings before JSON.parse.
+  const safeText = text.replace(/"(message_id|msg_id)"\s*:\s*(\d{16,})/gu, '"$1":"$2"');
+  return decode(JSON.parse(safeText));
+}
+
 async function ilinkGet<T>(
   baseUrl: string,
   endpoint: string,
@@ -259,7 +265,7 @@ async function ilinkGet<T>(
     });
     const text = await response.text();
     if (!response.ok) throw new Error(`WeChat iLink GET ${response.status}`);
-    return decode(JSON.parse(text));
+    return parseIlinkJson(text, decode);
   } finally {
     cleanup();
   }
@@ -285,7 +291,7 @@ async function ilinkPost<T>(
     });
     const text = await response.text();
     if (!response.ok) throw new Error(`WeChat iLink POST ${response.status}`);
-    return decode(JSON.parse(text));
+    return parseIlinkJson(text, decode);
   } finally {
     cleanup();
   }
@@ -375,8 +381,9 @@ export async function sendWeChatTextMessage(params: {
     15_000,
     decodeSendMessageResponse,
   );
-  if (resp.ret && resp.ret !== 0) {
-    throw new Error(`WeChat sendMessage failed (${resp.ret})`);
+  if ((resp.ret !== undefined && resp.ret !== 0) || (resp.errcode !== undefined && resp.errcode !== 0)) {
+    const code = resp.errcode !== undefined && resp.errcode !== 0 ? resp.errcode : resp.ret;
+    throw new Error(`WeChat sendMessage failed (${code})`);
   }
   return resp.message_id ? String(resp.message_id) : clientId;
 }

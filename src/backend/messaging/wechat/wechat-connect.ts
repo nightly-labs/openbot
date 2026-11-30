@@ -28,6 +28,7 @@ export class WeChatConnect {
   readonly #hooks: WeChatConnectHooks;
   #link: RunningLink | null = null;
   #state: WeChatLinkState = IDLE;
+  #generation = 0;
 
   constructor(hooks: WeChatConnectHooks) {
     this.#hooks = hooks;
@@ -39,12 +40,14 @@ export class WeChatConnect {
 
   readonly startLink = Effect.fn("WeChatConnect.startLink")(function* (this: WeChatConnect) {
     yield* this.cancelLink();
+    const generation = ++this.#generation;
     const controller = new AbortController();
     const qrResult = yield* Effect.tryPromise({
       try: () => fetchWeChatQrCode(controller.signal),
       catch: () => new Error("unavailable"),
     }).pipe(Effect.option);
 
+    if (this.#generation !== generation) return this.#state;
     if (qrResult._tag === "None" || !qrResult.value.qrcode || !qrResult.value.qrcode_img_content) {
       this.#state = { ...IDLE, status: "failed", error: "unavailable" };
       return this.#state;
@@ -63,12 +66,13 @@ export class WeChatConnect {
     this.#link = running;
     this.#state = { status: "waiting", qr: qrUrl, workspaceId: null, error: null };
 
-    void this.#pollLoop(running, qrcode);
+    void this.#pollLoop(running, qrcode, generation);
     return this.#state;
   });
 
   cancelLink(): Effect.Effect<void> {
     return Effect.sync(() => {
+      this.#generation += 1;
       if (this.#link) {
         this.#stop(this.#link.controller);
       }
@@ -84,7 +88,7 @@ export class WeChatConnect {
     controller.abort();
   }
 
-  async #pollLoop(running: RunningLink, qrcode: string): Promise<void> {
+  async #pollLoop(running: RunningLink, qrcode: string, generation: number): Promise<void> {
     let baseUrl = WECHAT_ILINK_BASE_URL;
     while (!running.controller.signal.aborted && this.#link === running) {
       try {
@@ -93,7 +97,7 @@ export class WeChatConnect {
 
         if (resp.status === "scaned") {
           this.#state = { ...this.#state, status: "scanned" };
-        } else if (resp.status === "scaned_but_redirect") {
+        } else if (resp.status === "scaned_but_redirect" || resp.status === "binded_redirect") {
           const redirected = safeWeChatRedirectBaseUrl(resp.redirect_host);
           if (redirected) baseUrl = redirected;
           this.#state = { ...this.#state, status: "scanned" };
@@ -114,7 +118,7 @@ export class WeChatConnect {
             return;
           }
           registerSecretValue(botToken);
-          const finalBaseUrl = safeWeChatBaseUrl(resp.baseurl ?? baseUrl);
+          const finalBaseUrl = safeWeChatBaseUrl(resp.baseurl?.trim() || baseUrl);
           const userId = resp.ilink_user_id?.trim() ?? "";
           this.#stop(running.controller);
           this.#hooks.dispatch(
@@ -126,11 +130,15 @@ export class WeChatConnect {
                 wechatBotId: botId,
                 ...(userId ? { wechatUserId: userId } : {}),
               });
-              this.#state = { status: "linked", qr: null, workspaceId: botId, error: null };
+              if (this.#generation === generation) {
+                this.#state = { status: "linked", qr: null, workspaceId: botId, error: null };
+              }
             }).pipe(
               Effect.onError(() =>
                 Effect.sync(() => {
-                  this.#state = { ...IDLE, status: "failed", error: "unavailable" };
+                  if (this.#generation === generation) {
+                    this.#state = { ...IDLE, status: "failed", error: "unavailable" };
+                  }
                 }),
               ),
             ),
@@ -140,7 +148,26 @@ export class WeChatConnect {
       } catch {
         if (running.controller.signal.aborted || this.#link !== running) return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      await sleepAbortable(1_000, running.controller.signal);
     }
   }
+}
+
+function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    timer.unref?.();
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
 }
