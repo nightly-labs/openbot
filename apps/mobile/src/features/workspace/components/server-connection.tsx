@@ -54,7 +54,7 @@ interface Props {
   publicKey: string;
   active: boolean;
   background: boolean;
-  refreshOnActive?: boolean;
+  fullLoad?: boolean;
   directory: RemoteTeamDirectoryClient;
   sync: MobileServerSync;
   register(hostId: string, handle: ServerConnectionHandle | null): void;
@@ -75,7 +75,7 @@ export const ServerConnection = memo(function ServerConnection({
   publicKey,
   active,
   background,
-  refreshOnActive = false,
+  fullLoad = false,
   directory,
   sync,
   register,
@@ -93,8 +93,8 @@ export const ServerConnection = memo(function ServerConnection({
   activeRef.current = active;
   const backgroundRef = useRef(background);
   backgroundRef.current = background;
-  const refreshOnActiveRef = useRef(refreshOnActive);
-  refreshOnActiveRef.current = refreshOnActive;
+  const fullLoadRef = useRef(fullLoad);
+  fullLoadRef.current = fullLoad;
   const generation = useRef(0);
   const [analytics] = useState(() => new MobileConnectionAnalytics(mobileAnalytics, phoneVpn));
   const membershipRefreshPending = useRef(false);
@@ -188,8 +188,9 @@ export const ServerConnection = memo(function ServerConnection({
     let loggedStatus = "";
     let context: ServerLoadContext = { stage: "connection", isCurrent: () => false, check: false };
     const recovery = createRemoteConnectionRecovery(
-      (check) => {
+      (quickCheck) => {
         const attempt = ++generation.current;
+        const check = quickCheck && !fullLoadRef.current;
         context = {
           stage: "connection",
           isCurrent: () => !disposed && activeRef.current && attempt === generation.current,
@@ -284,7 +285,6 @@ export const ServerConnection = memo(function ServerConnection({
       if (Date.now() - inactiveSince.current >= lostAfterMs.current) controller.current?.offline();
       inactiveSince.current = null;
     }
-    if (active && refreshOnActiveRef.current) controller.current?.refresh();
     controller.current?.setActive(active);
     const moved = networkMoved.current;
     if (active && moved) {

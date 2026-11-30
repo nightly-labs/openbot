@@ -3243,7 +3243,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
                 (foreground && (!othersHeld || server.id === activeServerId)) || backgroundRefreshing || watchAwake
               }
               background={!foreground}
-              refreshOnActive={backgroundRefreshing}
+              fullLoad={backgroundRefreshing}
               directory={directory}
               sync={serverSync}
               register={registerConnection}
