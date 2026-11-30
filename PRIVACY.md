@@ -98,7 +98,7 @@ Each event has your account ID and only fixed values: the action, whether it is 
 license, the plan, the number of license users, the billing period, the currency, the amount that
 Stripe reports, the place in the app where the plans were opened, the server size, the start reason,
 how long a start took, and an error code. It has
-no email, name, Stripe ID or server ID. The desktop analytics setting does not stop these events,
+no email, name, Stripe ID or server ID, except the payment history event below. The desktop analytics setting does not stop these events,
 because the account service sends them and not your computer.
 When you pay for a plan or a license (it starts, each payment succeeds, it changes, or its renewal
 is cancelled or resumed), or when you buy credits, the account service also sets your normalized account email on the OpenPanel
@@ -122,7 +122,13 @@ currency, and dated exchange rate. Daily totals contain recurring revenue, overd
 revenue, paid accounts, paid servers, scheduled cancellations, and license recurring revenue,
 accounts and users. These totals have no account ID.
 The service stores payment facts and a delivery ledger in D1 to prevent duplicate revenue events.
-It does not send Stripe identifiers, server identifiers, or Checkout return tokens to OpenPanel.
+It does not send server identifiers or Checkout return tokens to OpenPanel. It sends Stripe
+identifiers only in the payment history event: for each payment, failed payment, refund, dispute and
+plan change, and once for each plan and license, this event has your account ID, the Stripe
+subscription ID, the Stripe invoice, refund or dispute ID, the plan or the number of license users,
+the billing period, the currency, the amount and its USD amount, the subscription status, the end of
+the paid period, whether the renewal is cancelled, and the reason that a payment failed or a plan
+ended. It has no email, name, card data or server ID.
 An account deletion clears its profile reference and stops pending account event delivery.
 Once a day, the account service sends OpenPanel the number of accounts that were active on the
 day before, with no account ID. It counts each account once, on all its computers, phones and
