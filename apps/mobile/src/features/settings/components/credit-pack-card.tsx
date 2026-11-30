@@ -362,7 +362,12 @@ export function CreditPackCard({
       {offers ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t("mobile.settings.offers.buyCredits", { credits: label, price })}
+          accessibilityLabel={
+            pending
+              ? t("mobile.settings.offers.opening")
+              : t("mobile.settings.offers.buyCredits", { credits: label, price })
+          }
+          accessibilityState={{ disabled }}
           disabled={disabled}
           onPressIn={() => press(true)}
           onPressOut={() => press(false)}
@@ -374,18 +379,20 @@ export function CreditPackCard({
         tile
       )}
       {offers ? (
-        <Button
-          size="sm"
-          variant={popular ? "primary" : "secondary"}
-          isDisabled={disabled}
-          accessibilityLabel={t("mobile.settings.offers.buyCredits", { credits: label, price })}
-          onPress={() => onBuy(stop)}
-        >
-          {pending ? <Spinner size="sm" /> : null}
-          <Button.Label className="font-sans font-semibold">
-            {pending ? t("mobile.settings.offers.opening") : t("mobile.settings.offers.pay", { price })}
-          </Button.Label>
-        </Button>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Button
+            size="sm"
+            variant={popular ? "primary" : "secondary"}
+            isDisabled={disabled}
+            accessibilityLabel={t("mobile.settings.offers.buyCredits", { credits: label, price })}
+            onPress={() => onBuy(stop)}
+          >
+            {pending ? <Spinner size="sm" /> : null}
+            <Button.Label className="font-sans font-semibold">
+              {pending ? t("mobile.settings.offers.opening") : t("mobile.settings.offers.pay", { price })}
+            </Button.Label>
+          </Button>
+        </View>
       ) : null}
     </Animated.View>
   );

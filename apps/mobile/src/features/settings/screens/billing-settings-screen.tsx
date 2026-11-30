@@ -1,4 +1,4 @@
-import type { BillingServerPlan } from "@openbot/contracts/billing";
+import type { BillingServerPlan, BillingSubscriptionStatus } from "@openbot/contracts/billing";
 import { router, useFocusEffect } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
@@ -80,15 +80,17 @@ export function BillingSettingsScreen() {
   );
 }
 
+const RENEWAL_STATUSES: ReadonlySet<BillingSubscriptionStatus> = new Set(["active", "trialing", "canceled"]);
+
 function CurrentPlan({ plan }: { plan: BillingServerPlan }) {
   const { t, format } = useText();
   const date = plan.currentPeriodEnd === null ? null : format.date(plan.currentPeriodEnd, DATE_FORMAT);
   const renewal =
     plan.status === "past_due" || plan.status === "unpaid"
       ? t("mobile.settings.billing.status.pastDue")
-      : date === null
+      : date === null || !RENEWAL_STATUSES.has(plan.status)
         ? null
-        : plan.cancelAtPeriodEnd
+        : plan.cancelAtPeriodEnd || plan.status === "canceled"
           ? t("mobile.settings.billing.endsDate", { date })
           : plan.status === "trialing"
             ? t("mobile.settings.billing.trialDate", { date })
@@ -98,9 +100,11 @@ function CurrentPlan({ plan }: { plan: BillingServerPlan }) {
       plan={plan}
       label={t("mobile.settings.billing.currentPlan")}
       footer={
-        <Typography.Paragraph type="body-sm" className="text-grouped-secondary">
-          {renewal}
-        </Typography.Paragraph>
+        renewal === null ? null : (
+          <Typography.Paragraph type="body-sm" className="text-grouped-secondary">
+            {renewal}
+          </Typography.Paragraph>
+        )
       }
     />
   );

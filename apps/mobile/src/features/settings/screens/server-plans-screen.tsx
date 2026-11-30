@@ -1,5 +1,5 @@
 import { BILLING_PLANS, type BillingCurrency, type BillingInterval } from "@openbot/contracts/billing";
-import type { HostedServerCatalogPlan } from "@openbot/contracts/hosted-servers";
+import type { HostedServerCatalogPlan, HostedServerEntryPoint } from "@openbot/contracts/hosted-servers";
 import { Button, Skeleton, Spinner, Typography } from "heroui-native";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
@@ -29,14 +29,14 @@ import {
 import { offerCurrency, useStoreOffers } from "@/features/settings/model/store-offers";
 import { useText } from "@/shared/lib/text";
 
-export function ServerPlansScreen() {
+export function ServerPlansScreen({ entryPoint }: { entryPoint: HostedServerEntryPoint }) {
   const { t, errorMessage } = useText();
   const offers = useStoreOffers();
   const catalog = useHostedServerCatalog();
   const credits = useCreditsState();
   const billing = useBillingState(true);
   const [interval, setBillingInterval] = useState<BillingInterval>("month");
-  const checkout = useServerPlanCheckout();
+  const checkout = useServerPlanCheckout(entryPoint);
   const currency = offerCurrency(
     offers,
     credits.data?.currencies ?? [],

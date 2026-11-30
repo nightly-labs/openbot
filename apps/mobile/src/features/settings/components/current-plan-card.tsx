@@ -148,8 +148,12 @@ export function CurrentPlanCard({
             />
           </View>
         ) : null}
-        <OfferDivider />
-        {footer}
+        {footer ? (
+          <>
+            <OfferDivider />
+            {footer}
+          </>
+        ) : null}
       </View>
     </View>
   );

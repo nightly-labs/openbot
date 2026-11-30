@@ -61,7 +61,7 @@ export function CreditsBuyScreen() {
       offers={offers}
       balance={credits.data.balance}
       currencies={credits.data.currencies}
-      initialCurrency={offerCurrency(offers, credits.data.currencies, credits.data.currency)}
+      defaultCurrency={offerCurrency(offers, credits.data.currencies, credits.data.currency)}
     />
   );
 }
@@ -70,16 +70,17 @@ function CreditPacks({
   offers,
   balance,
   currencies,
-  initialCurrency,
+  defaultCurrency,
 }: {
   offers: boolean;
   balance: number;
   currencies: readonly BillingCurrency[];
-  initialCurrency: BillingCurrency;
+  defaultCurrency: BillingCurrency;
 }) {
   const { t } = useText();
   const { session } = useMobileSession();
-  const [currency, setCurrency] = useState<BillingCurrency>(initialCurrency);
+  const [chosenCurrency, setCurrency] = useState<BillingCurrency | null>(null);
+  const currency = chosenCurrency ?? defaultCurrency;
   const checkout = useWebCheckout(t("mobile.settings.offers.checkoutFailed"));
   const columnWidth = useColumnWidth();
   const width = Math.floor((Math.min(MAX_GRID_WIDTH, columnWidth - CONTENT_INSET) - GRID_GAP) / 2);

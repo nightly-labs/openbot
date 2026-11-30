@@ -4,7 +4,11 @@ import {
   type BillingPlanId,
   isStripeCheckoutUrl,
 } from "@openbot/contracts/billing";
-import { type HostedServerCheckout, parseHostedServerCheckout } from "@openbot/contracts/hosted-servers";
+import {
+  type HostedServerCheckout,
+  type HostedServerEntryPoint,
+  parseHostedServerCheckout,
+} from "@openbot/contracts/hosted-servers";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { type MobileSession, requestMobileAccount } from "@/features/auth/api/mobile-auth";
 import { currentText } from "@/shared/lib/text";
@@ -31,7 +35,14 @@ export function createCreditCheckout(
 
 export function createHostedServerCheckout(
   session: MobileSession,
-  order: { name: string; plan: BillingPlanId; interval: BillingInterval; currency: BillingCurrency; requestId: string },
+  order: {
+    name: string;
+    plan: BillingPlanId;
+    interval: BillingInterval;
+    currency: BillingCurrency;
+    requestId: string;
+    entryPoint: HostedServerEntryPoint;
+  },
 ): Promise<HostedServerCheckout> {
   const { requestId, ...body } = order;
   return requestMobileAccount(
@@ -40,7 +51,7 @@ export function createHostedServerCheckout(
     {
       method: "POST",
       headers: { "Idempotency-Key": requestId },
-      body: JSON.stringify({ ...body, entryPoint: "settings_billing" }),
+      body: JSON.stringify(body),
     },
     parseHostedServerCheckout,
     currentText().t("mobile.settings.offers.checkoutFailed"),
