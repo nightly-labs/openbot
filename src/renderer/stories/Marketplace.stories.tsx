@@ -95,6 +95,25 @@ export const CustomServerSignInApp = at(
   { signInAppNeeded: true },
 );
 
+export const CustomServerOff = at((nav) => nav.go({ kind: "appGroup", category: "other" }), {
+  startServers: [
+    ...STORY_MCP_SERVERS.slice(0, 1),
+    {
+      id: "mcp-moved-notes",
+      name: "Moved Notes Server",
+      transport: "http",
+      enabled: false,
+      command: "",
+      args: [],
+      env: [],
+      envPassthrough: [],
+      workingDirectory: "",
+      url: "https://mcp.example.com/notes",
+      headers: [],
+    },
+  ],
+});
+
 export const CustomServerAdd = at((nav) => {
   nav.go({ kind: "server", id: null });
 });

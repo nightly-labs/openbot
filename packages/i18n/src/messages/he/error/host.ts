@@ -24,6 +24,7 @@ export const messages = {
   "error.host.timezoneInvalid": "אזור הזמן הזה אינו מוכר.",
   "error.host.signalHomeUnknown": "שרת ה-Signal הזה אינו זמין.",
   "error.host.turnLimitInvalid": "מגבלת השרשורים הזו אינה תקינה.",
+  "error.host.agentLimitInvalid": "מגבלת הסוכנים הזו אינה תקינה.",
   "error.host.maintenanceInterrupted":
     "תחזוקת המארח הופסקה. יש לוודא את האפליקציה ולאפס את מצב המארח לפני ניסיון נוסף.",
   "error.host.updateFailed":

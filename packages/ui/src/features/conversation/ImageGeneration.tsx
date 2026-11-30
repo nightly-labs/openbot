@@ -9,6 +9,7 @@ import { ATTACHMENT_PREVIEW_EDGE } from "@openbot/contracts/team-protocol/attach
 import { Button, Download, Maximize2 } from "@openbot/ui";
 import { createEffect, createSignal, Show, untrack } from "solid-js";
 import { useText } from "../../text";
+import { createImageLoadRetry } from "./image-load-retry";
 import {
   FAILED_MEDIA_RATIO,
   MediaGenerationCanvas,
@@ -59,7 +60,13 @@ export function ImageGeneration(props: ImageGenerationProps) {
   };
   const copy = () =>
     props.presentation === "attachment" && !copyFailed() && copyIsSharp() ? props.copyUrl : undefined;
-  const imageUrl = createSteadyImageUrl(() => copy() ?? props.attachment?.previewUrl);
+  const imageUrl = createSteadyImageUrl(
+    () => copy() ?? props.attachment?.previewUrl,
+    (address) => retry.giveUp(address),
+  );
+  const retry = createImageLoadRetry(imageUrl);
+  const retrying = () => retry.waiting() || (copyFailed() && imageUrl() === props.copyUrl);
+  const pending = () => props.loading === true || retrying();
   let image: HTMLImageElement | undefined;
   const readRatio = (element: HTMLImageElement) => {
     const { naturalHeight, naturalWidth } = element;
@@ -81,7 +88,8 @@ export function ImageGeneration(props: ImageGenerationProps) {
   const previewUnavailable = () =>
     props.status === "completed" && !props.attachment?.previewUrl && props.loading !== true;
   const isAttachment = () => props.presentation === "attachment";
-  const hasImage = () => props.status === "completed" && Boolean(props.attachment?.previewUrl) && !previewError();
+  const hasImage = () =>
+    props.status === "completed" && Boolean(props.attachment?.previewUrl) && !previewError() && !retrying();
   const hasFailure = () =>
     props.status === "failed" || props.status === "interrupted" || previewError() || previewUnavailable();
   const failure = () =>
@@ -128,7 +136,7 @@ export function ImageGeneration(props: ImageGenerationProps) {
   const preview = (event: MouseEvent & { currentTarget: HTMLElement }) => {
     if (props.attachment) props.onPreview?.(props.attachment, event.currentTarget);
   };
-  const showsMeta = () => props.loading !== true && (!hasImage() || !isAttachment());
+  const showsMeta = () => !pending() && (!hasImage() || !isAttachment());
 
   return (
     <section
@@ -149,7 +157,7 @@ export function ImageGeneration(props: ImageGenerationProps) {
             class="image-generation-state"
             role="img"
             aria-label={label()}
-            aria-busy={props.status === "generating" || props.loading === true ? "true" : undefined}
+            aria-busy={props.status === "generating" || pending() ? "true" : undefined}
           >
             <Show when={hasFailure()} fallback={<MediaGenerationCanvas />}>
               <MediaGenerationFailure />
@@ -168,20 +176,22 @@ export function ImageGeneration(props: ImageGenerationProps) {
             data-attachment-id={props.attachment?.id}
             onClick={preview}
           >
-            <img
-              src={imageUrl() ?? ""}
-              alt={props.prompt ?? t("chat.image.generated")}
-              loading="lazy"
-              decoding="async"
-              ref={(element) => {
-                image = element;
-              }}
-              onLoad={(event) => readRatio(event.currentTarget)}
-              onError={(event) => {
-                if (event.currentTarget.src === untrack(copy)) setCopyFailed(true);
-                else setPreviewError(true);
-              }}
-            />
+            <Show when={retry.attempt() + 1} keyed>
+              <img
+                src={imageUrl() ?? ""}
+                alt={props.prompt ?? t("chat.image.generated")}
+                loading="lazy"
+                decoding="async"
+                ref={(element) => {
+                  image = element;
+                }}
+                onLoad={(event) => readRatio(event.currentTarget)}
+                onError={(event) => {
+                  if (event.currentTarget.src === untrack(copy)) setCopyFailed(true);
+                  else if (!retry.failed()) setPreviewError(true);
+                }}
+              />
+            </Show>
           </Button>
         </Show>
         <Show when={hasImage() && props.attachment && props.onDownload}>

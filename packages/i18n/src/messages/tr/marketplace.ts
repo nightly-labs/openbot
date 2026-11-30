@@ -159,6 +159,7 @@ export const messages = {
     "X'te bir gönderiyi yanıtlayın ve @openbot_ hesabını etiketleyin. Yanıt X sohbetinde bekler.",
   "marketplace.app.onePasswordCategory": "Oturum açma ve kimlik bilgisi yönetimi",
   "marketplace.app.yourApps": "Uygulamalarınız",
+  "marketplace.app.off": "Kapalı",
   "marketplace.app.addCustom": "Özel ekle",
   "marketplace.app.server": "Sunucu",
   "marketplace.app.command": "Komut",

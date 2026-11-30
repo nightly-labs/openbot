@@ -137,6 +137,7 @@ import { Route as V1AgentTemplatesIndexRouteImport } from './routes/v1/agent-tem
 import { Route as V1AgentTemplatesTemplateIdRouteImport } from './routes/v1/agent-templates/$templateId'
 import { Route as V1AgentTemplatesMineRouteImport } from './routes/v1/agent-templates/mine'
 import { Route as V1AppMinimumVersionRouteImport } from './routes/v1/app/minimum-version'
+import { Route as V1AuthAccessTokenRouteImport } from './routes/v1/auth/access-token'
 import { Route as V1AuthLogoutRouteImport } from './routes/v1/auth/logout'
 import { Route as V1AvatarsUserIdRouteImport } from './routes/v1/avatars/$userId'
 import { Route as V1BrowserExtensionXRulesRouteImport } from './routes/v1/browser-extension/x-rules'
@@ -177,6 +178,7 @@ import { Route as V2AdminServerClaimsRouteImport } from './routes/v2/admin/serve
 import { Route as V2DiscordAuthorizeRouteImport } from './routes/v2/discord/authorize'
 import { Route as V2DiscordCallbackRouteImport } from './routes/v2/discord/callback'
 import { Route as V2HostingPlansRouteImport } from './routes/v2/hosting/plans'
+import { Route as V2RemoteAuthEventsRouteImport } from './routes/v2/remote/auth-events'
 import { Route as V2RemoteHostWakeRouteImport } from './routes/v2/remote/host-wake'
 import { Route as V2RemoteRouteWakeRouteImport } from './routes/v2/remote/route-wake'
 import { Route as V2ServerClaimsIndexRouteImport } from './routes/v2/server-claims/index'
@@ -235,6 +237,7 @@ import { Route as V2RemoteOwnerTransfersIndexRouteImport } from './routes/v2/rem
 import { Route as V2RemoteResumeValidateRouteImport } from './routes/v2/remote/resume/validate'
 import { Route as V2RemoteResumeValidateBatchRouteImport } from './routes/v2/remote/resume/validate-batch'
 import { Route as V2RemoteSessionsIndexRouteImport } from './routes/v2/remote/sessions/index'
+import { Route as V2RemoteSignalHostsHomedElsewhereRouteImport } from './routes/v2/remote/signal-hosts/homed-elsewhere'
 import { Route as V2RemoteSlackRouteValidateRouteImport } from './routes/v2/remote/slack-route/validate'
 import { Route as V2RemoteTelegramRouteLinkRouteImport } from './routes/v2/remote/telegram-route/link'
 import { Route as V2RemoteTelegramRouteValidateRouteImport } from './routes/v2/remote/telegram-route/validate'
@@ -269,6 +272,7 @@ import { Route as V2RemoteHostsHostIdDiscordDisconnectRouteImport } from './rout
 import { Route as V2RemoteHostsHostIdDiscordRouteRouteImport } from './routes/v2/remote/hosts/$hostId/discord-route'
 import { Route as V2RemoteHostsHostIdGithubRouteRouteImport } from './routes/v2/remote/hosts/$hostId/github-route'
 import { Route as V2RemoteHostsHostIdHiddenRouteImport } from './routes/v2/remote/hosts/$hostId/hidden'
+import { Route as V2RemoteHostsHostIdIngressTicketsRouteImport } from './routes/v2/remote/hosts/$hostId/ingress-tickets'
 import { Route as V2RemoteHostsHostIdInvitesRouteImport } from './routes/v2/remote/hosts/$hostId/invites'
 import { Route as V2RemoteHostsHostIdKeyHandoverRouteImport } from './routes/v2/remote/hosts/$hostId/key-handover'
 import { Route as V2RemoteHostsHostIdLiveActivityRouteImport } from './routes/v2/remote/hosts/$hostId/live-activity'
@@ -284,6 +288,7 @@ import { Route as V2RemoteHostsHostIdTelegramDisconnectRouteImport } from './rou
 import { Route as V2RemoteHostsHostIdTelegramLinkRouteImport } from './routes/v2/remote/hosts/$hostId/telegram-link'
 import { Route as V2RemoteHostsHostIdTelegramRouteRouteImport } from './routes/v2/remote/hosts/$hostId/telegram-route'
 import { Route as V2RemoteHostsHostIdTicketRouteImport } from './routes/v2/remote/hosts/$hostId/ticket'
+import { Route as V2RemoteHostsHostIdWearPushRouteImport } from './routes/v2/remote/hosts/$hostId/wear-push'
 import { Route as V2RemoteHostsHostIdWebhookRouteRouteImport } from './routes/v2/remote/hosts/$hostId/webhook-route'
 import { Route as V2RemoteHostsHostIdWebhookRoutesRouteImport } from './routes/v2/remote/hosts/$hostId/webhook-routes'
 import { Route as V2RemoteHostsHostIdWidgetPushRouteImport } from './routes/v2/remote/hosts/$hostId/widget-push'
@@ -945,6 +950,11 @@ const V1AppMinimumVersionRoute = V1AppMinimumVersionRouteImport.update({
   path: '/v1/app/minimum-version',
   getParentRoute: () => rootRouteImport,
 } as any)
+const V1AuthAccessTokenRoute = V1AuthAccessTokenRouteImport.update({
+  id: '/v1/auth/access-token',
+  path: '/v1/auth/access-token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const V1AuthLogoutRoute = V1AuthLogoutRouteImport.update({
   id: '/v1/auth/logout',
   path: '/v1/auth/logout',
@@ -1146,6 +1156,11 @@ const V2DiscordCallbackRoute = V2DiscordCallbackRouteImport.update({
 const V2HostingPlansRoute = V2HostingPlansRouteImport.update({
   id: '/v2/hosting/plans',
   path: '/v2/hosting/plans',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const V2RemoteAuthEventsRoute = V2RemoteAuthEventsRouteImport.update({
+  id: '/v2/remote/auth-events',
+  path: '/v2/remote/auth-events',
   getParentRoute: () => rootRouteImport,
 } as any)
 const V2RemoteHostWakeRoute = V2RemoteHostWakeRouteImport.update({
@@ -1450,6 +1465,12 @@ const V2RemoteSessionsIndexRoute = V2RemoteSessionsIndexRouteImport.update({
   path: '/v2/remote/sessions/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const V2RemoteSignalHostsHomedElsewhereRoute =
+  V2RemoteSignalHostsHomedElsewhereRouteImport.update({
+    id: '/v2/remote/signal-hosts/homed-elsewhere',
+    path: '/v2/remote/signal-hosts/homed-elsewhere',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const V2RemoteSlackRouteValidateRoute =
   V2RemoteSlackRouteValidateRouteImport.update({
     id: '/v2/remote/slack-route/validate',
@@ -1651,6 +1672,12 @@ const V2RemoteHostsHostIdHiddenRoute =
     path: '/v2/remote/hosts/$hostId/hidden',
     getParentRoute: () => rootRouteImport,
   } as any)
+const V2RemoteHostsHostIdIngressTicketsRoute =
+  V2RemoteHostsHostIdIngressTicketsRouteImport.update({
+    id: '/v2/remote/hosts/$hostId/ingress-tickets',
+    path: '/v2/remote/hosts/$hostId/ingress-tickets',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const V2RemoteHostsHostIdInvitesRoute =
   V2RemoteHostsHostIdInvitesRouteImport.update({
     id: '/v2/remote/hosts/$hostId/invites',
@@ -1738,6 +1765,12 @@ const V2RemoteHostsHostIdTicketRoute =
   V2RemoteHostsHostIdTicketRouteImport.update({
     id: '/v2/remote/hosts/$hostId/ticket',
     path: '/v2/remote/hosts/$hostId/ticket',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const V2RemoteHostsHostIdWearPushRoute =
+  V2RemoteHostsHostIdWearPushRouteImport.update({
+    id: '/v2/remote/hosts/$hostId/wear-push',
+    path: '/v2/remote/hosts/$hostId/wear-push',
     getParentRoute: () => rootRouteImport,
   } as any)
 const V2RemoteHostsHostIdWebhookRouteRoute =
@@ -1984,6 +2017,7 @@ export interface FileRoutesByFullPath {
   '/v1/agent-templates/$templateId': typeof V1AgentTemplatesTemplateIdRouteWithChildren
   '/v1/agent-templates/mine': typeof V1AgentTemplatesMineRoute
   '/v1/app/minimum-version': typeof V1AppMinimumVersionRoute
+  '/v1/auth/access-token': typeof V1AuthAccessTokenRoute
   '/v1/auth/logout': typeof V1AuthLogoutRoute
   '/v1/avatars/$userId': typeof V1AvatarsUserIdRoute
   '/v1/browser-extension/x-rules': typeof V1BrowserExtensionXRulesRoute
@@ -2022,6 +2056,7 @@ export interface FileRoutesByFullPath {
   '/v2/discord/authorize': typeof V2DiscordAuthorizeRoute
   '/v2/discord/callback': typeof V2DiscordCallbackRoute
   '/v2/hosting/plans': typeof V2HostingPlansRoute
+  '/v2/remote/auth-events': typeof V2RemoteAuthEventsRoute
   '/v2/remote/host-wake': typeof V2RemoteHostWakeRoute
   '/v2/remote/route-wake': typeof V2RemoteRouteWakeRoute
   '/v2/server-claims/redeem': typeof V2ServerClaimsRedeemRoute
@@ -2074,6 +2109,7 @@ export interface FileRoutesByFullPath {
   '/v2/remote/invites/preview': typeof V2RemoteInvitesPreviewRoute
   '/v2/remote/resume/validate': typeof V2RemoteResumeValidateRoute
   '/v2/remote/resume/validate-batch': typeof V2RemoteResumeValidateBatchRoute
+  '/v2/remote/signal-hosts/homed-elsewhere': typeof V2RemoteSignalHostsHomedElsewhereRoute
   '/v2/remote/slack-route/validate': typeof V2RemoteSlackRouteValidateRoute
   '/v2/remote/telegram-route/link': typeof V2RemoteTelegramRouteLinkRoute
   '/v2/remote/telegram-route/validate': typeof V2RemoteTelegramRouteValidateRoute
@@ -2115,6 +2151,7 @@ export interface FileRoutesByFullPath {
   '/v2/remote/hosts/$hostId/discord-route': typeof V2RemoteHostsHostIdDiscordRouteRoute
   '/v2/remote/hosts/$hostId/github-route': typeof V2RemoteHostsHostIdGithubRouteRoute
   '/v2/remote/hosts/$hostId/hidden': typeof V2RemoteHostsHostIdHiddenRoute
+  '/v2/remote/hosts/$hostId/ingress-tickets': typeof V2RemoteHostsHostIdIngressTicketsRoute
   '/v2/remote/hosts/$hostId/invites': typeof V2RemoteHostsHostIdInvitesRoute
   '/v2/remote/hosts/$hostId/key-handover': typeof V2RemoteHostsHostIdKeyHandoverRoute
   '/v2/remote/hosts/$hostId/live-activity': typeof V2RemoteHostsHostIdLiveActivityRoute
@@ -2130,6 +2167,7 @@ export interface FileRoutesByFullPath {
   '/v2/remote/hosts/$hostId/telegram-link': typeof V2RemoteHostsHostIdTelegramLinkRoute
   '/v2/remote/hosts/$hostId/telegram-route': typeof V2RemoteHostsHostIdTelegramRouteRoute
   '/v2/remote/hosts/$hostId/ticket': typeof V2RemoteHostsHostIdTicketRoute
+  '/v2/remote/hosts/$hostId/wear-push': typeof V2RemoteHostsHostIdWearPushRoute
   '/v2/remote/hosts/$hostId/webhook-route': typeof V2RemoteHostsHostIdWebhookRouteRoute
   '/v2/remote/hosts/$hostId/webhook-routes': typeof V2RemoteHostsHostIdWebhookRoutesRoute
   '/v2/remote/hosts/$hostId/widget-push': typeof V2RemoteHostsHostIdWidgetPushRoute
@@ -2277,6 +2315,7 @@ export interface FileRoutesByTo {
   '/v1/agent-templates/$templateId': typeof V1AgentTemplatesTemplateIdRouteWithChildren
   '/v1/agent-templates/mine': typeof V1AgentTemplatesMineRoute
   '/v1/app/minimum-version': typeof V1AppMinimumVersionRoute
+  '/v1/auth/access-token': typeof V1AuthAccessTokenRoute
   '/v1/auth/logout': typeof V1AuthLogoutRoute
   '/v1/avatars/$userId': typeof V1AvatarsUserIdRoute
   '/v1/browser-extension/x-rules': typeof V1BrowserExtensionXRulesRoute
@@ -2315,6 +2354,7 @@ export interface FileRoutesByTo {
   '/v2/discord/authorize': typeof V2DiscordAuthorizeRoute
   '/v2/discord/callback': typeof V2DiscordCallbackRoute
   '/v2/hosting/plans': typeof V2HostingPlansRoute
+  '/v2/remote/auth-events': typeof V2RemoteAuthEventsRoute
   '/v2/remote/host-wake': typeof V2RemoteHostWakeRoute
   '/v2/remote/route-wake': typeof V2RemoteRouteWakeRoute
   '/v2/server-claims/redeem': typeof V2ServerClaimsRedeemRoute
@@ -2367,6 +2407,7 @@ export interface FileRoutesByTo {
   '/v2/remote/invites/preview': typeof V2RemoteInvitesPreviewRoute
   '/v2/remote/resume/validate': typeof V2RemoteResumeValidateRoute
   '/v2/remote/resume/validate-batch': typeof V2RemoteResumeValidateBatchRoute
+  '/v2/remote/signal-hosts/homed-elsewhere': typeof V2RemoteSignalHostsHomedElsewhereRoute
   '/v2/remote/slack-route/validate': typeof V2RemoteSlackRouteValidateRoute
   '/v2/remote/telegram-route/link': typeof V2RemoteTelegramRouteLinkRoute
   '/v2/remote/telegram-route/validate': typeof V2RemoteTelegramRouteValidateRoute
@@ -2408,6 +2449,7 @@ export interface FileRoutesByTo {
   '/v2/remote/hosts/$hostId/discord-route': typeof V2RemoteHostsHostIdDiscordRouteRoute
   '/v2/remote/hosts/$hostId/github-route': typeof V2RemoteHostsHostIdGithubRouteRoute
   '/v2/remote/hosts/$hostId/hidden': typeof V2RemoteHostsHostIdHiddenRoute
+  '/v2/remote/hosts/$hostId/ingress-tickets': typeof V2RemoteHostsHostIdIngressTicketsRoute
   '/v2/remote/hosts/$hostId/invites': typeof V2RemoteHostsHostIdInvitesRoute
   '/v2/remote/hosts/$hostId/key-handover': typeof V2RemoteHostsHostIdKeyHandoverRoute
   '/v2/remote/hosts/$hostId/live-activity': typeof V2RemoteHostsHostIdLiveActivityRoute
@@ -2423,6 +2465,7 @@ export interface FileRoutesByTo {
   '/v2/remote/hosts/$hostId/telegram-link': typeof V2RemoteHostsHostIdTelegramLinkRoute
   '/v2/remote/hosts/$hostId/telegram-route': typeof V2RemoteHostsHostIdTelegramRouteRoute
   '/v2/remote/hosts/$hostId/ticket': typeof V2RemoteHostsHostIdTicketRoute
+  '/v2/remote/hosts/$hostId/wear-push': typeof V2RemoteHostsHostIdWearPushRoute
   '/v2/remote/hosts/$hostId/webhook-route': typeof V2RemoteHostsHostIdWebhookRouteRoute
   '/v2/remote/hosts/$hostId/webhook-routes': typeof V2RemoteHostsHostIdWebhookRoutesRoute
   '/v2/remote/hosts/$hostId/widget-push': typeof V2RemoteHostsHostIdWidgetPushRoute
@@ -2575,6 +2618,7 @@ export interface FileRoutesById {
   '/v1/agent-templates/$templateId': typeof V1AgentTemplatesTemplateIdRouteWithChildren
   '/v1/agent-templates/mine': typeof V1AgentTemplatesMineRoute
   '/v1/app/minimum-version': typeof V1AppMinimumVersionRoute
+  '/v1/auth/access-token': typeof V1AuthAccessTokenRoute
   '/v1/auth/logout': typeof V1AuthLogoutRoute
   '/v1/avatars/$userId': typeof V1AvatarsUserIdRoute
   '/v1/browser-extension/x-rules': typeof V1BrowserExtensionXRulesRoute
@@ -2613,6 +2657,7 @@ export interface FileRoutesById {
   '/v2/discord/authorize': typeof V2DiscordAuthorizeRoute
   '/v2/discord/callback': typeof V2DiscordCallbackRoute
   '/v2/hosting/plans': typeof V2HostingPlansRoute
+  '/v2/remote/auth-events': typeof V2RemoteAuthEventsRoute
   '/v2/remote/host-wake': typeof V2RemoteHostWakeRoute
   '/v2/remote/route-wake': typeof V2RemoteRouteWakeRoute
   '/v2/server-claims/redeem': typeof V2ServerClaimsRedeemRoute
@@ -2665,6 +2710,7 @@ export interface FileRoutesById {
   '/v2/remote/invites/preview': typeof V2RemoteInvitesPreviewRoute
   '/v2/remote/resume/validate': typeof V2RemoteResumeValidateRoute
   '/v2/remote/resume/validate-batch': typeof V2RemoteResumeValidateBatchRoute
+  '/v2/remote/signal-hosts/homed-elsewhere': typeof V2RemoteSignalHostsHomedElsewhereRoute
   '/v2/remote/slack-route/validate': typeof V2RemoteSlackRouteValidateRoute
   '/v2/remote/telegram-route/link': typeof V2RemoteTelegramRouteLinkRoute
   '/v2/remote/telegram-route/validate': typeof V2RemoteTelegramRouteValidateRoute
@@ -2706,6 +2752,7 @@ export interface FileRoutesById {
   '/v2/remote/hosts/$hostId/discord-route': typeof V2RemoteHostsHostIdDiscordRouteRoute
   '/v2/remote/hosts/$hostId/github-route': typeof V2RemoteHostsHostIdGithubRouteRoute
   '/v2/remote/hosts/$hostId/hidden': typeof V2RemoteHostsHostIdHiddenRoute
+  '/v2/remote/hosts/$hostId/ingress-tickets': typeof V2RemoteHostsHostIdIngressTicketsRoute
   '/v2/remote/hosts/$hostId/invites': typeof V2RemoteHostsHostIdInvitesRoute
   '/v2/remote/hosts/$hostId/key-handover': typeof V2RemoteHostsHostIdKeyHandoverRoute
   '/v2/remote/hosts/$hostId/live-activity': typeof V2RemoteHostsHostIdLiveActivityRoute
@@ -2721,6 +2768,7 @@ export interface FileRoutesById {
   '/v2/remote/hosts/$hostId/telegram-link': typeof V2RemoteHostsHostIdTelegramLinkRoute
   '/v2/remote/hosts/$hostId/telegram-route': typeof V2RemoteHostsHostIdTelegramRouteRoute
   '/v2/remote/hosts/$hostId/ticket': typeof V2RemoteHostsHostIdTicketRoute
+  '/v2/remote/hosts/$hostId/wear-push': typeof V2RemoteHostsHostIdWearPushRoute
   '/v2/remote/hosts/$hostId/webhook-route': typeof V2RemoteHostsHostIdWebhookRouteRoute
   '/v2/remote/hosts/$hostId/webhook-routes': typeof V2RemoteHostsHostIdWebhookRoutesRoute
   '/v2/remote/hosts/$hostId/widget-push': typeof V2RemoteHostsHostIdWidgetPushRoute
@@ -2870,6 +2918,7 @@ export interface FileRouteTypes {
     | '/v1/agent-templates/$templateId'
     | '/v1/agent-templates/mine'
     | '/v1/app/minimum-version'
+    | '/v1/auth/access-token'
     | '/v1/auth/logout'
     | '/v1/avatars/$userId'
     | '/v1/browser-extension/x-rules'
@@ -2908,6 +2957,7 @@ export interface FileRouteTypes {
     | '/v2/discord/authorize'
     | '/v2/discord/callback'
     | '/v2/hosting/plans'
+    | '/v2/remote/auth-events'
     | '/v2/remote/host-wake'
     | '/v2/remote/route-wake'
     | '/v2/server-claims/redeem'
@@ -2960,6 +3010,7 @@ export interface FileRouteTypes {
     | '/v2/remote/invites/preview'
     | '/v2/remote/resume/validate'
     | '/v2/remote/resume/validate-batch'
+    | '/v2/remote/signal-hosts/homed-elsewhere'
     | '/v2/remote/slack-route/validate'
     | '/v2/remote/telegram-route/link'
     | '/v2/remote/telegram-route/validate'
@@ -3001,6 +3052,7 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts/$hostId/discord-route'
     | '/v2/remote/hosts/$hostId/github-route'
     | '/v2/remote/hosts/$hostId/hidden'
+    | '/v2/remote/hosts/$hostId/ingress-tickets'
     | '/v2/remote/hosts/$hostId/invites'
     | '/v2/remote/hosts/$hostId/key-handover'
     | '/v2/remote/hosts/$hostId/live-activity'
@@ -3016,6 +3068,7 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts/$hostId/telegram-link'
     | '/v2/remote/hosts/$hostId/telegram-route'
     | '/v2/remote/hosts/$hostId/ticket'
+    | '/v2/remote/hosts/$hostId/wear-push'
     | '/v2/remote/hosts/$hostId/webhook-route'
     | '/v2/remote/hosts/$hostId/webhook-routes'
     | '/v2/remote/hosts/$hostId/widget-push'
@@ -3163,6 +3216,7 @@ export interface FileRouteTypes {
     | '/v1/agent-templates/$templateId'
     | '/v1/agent-templates/mine'
     | '/v1/app/minimum-version'
+    | '/v1/auth/access-token'
     | '/v1/auth/logout'
     | '/v1/avatars/$userId'
     | '/v1/browser-extension/x-rules'
@@ -3201,6 +3255,7 @@ export interface FileRouteTypes {
     | '/v2/discord/authorize'
     | '/v2/discord/callback'
     | '/v2/hosting/plans'
+    | '/v2/remote/auth-events'
     | '/v2/remote/host-wake'
     | '/v2/remote/route-wake'
     | '/v2/server-claims/redeem'
@@ -3253,6 +3308,7 @@ export interface FileRouteTypes {
     | '/v2/remote/invites/preview'
     | '/v2/remote/resume/validate'
     | '/v2/remote/resume/validate-batch'
+    | '/v2/remote/signal-hosts/homed-elsewhere'
     | '/v2/remote/slack-route/validate'
     | '/v2/remote/telegram-route/link'
     | '/v2/remote/telegram-route/validate'
@@ -3294,6 +3350,7 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts/$hostId/discord-route'
     | '/v2/remote/hosts/$hostId/github-route'
     | '/v2/remote/hosts/$hostId/hidden'
+    | '/v2/remote/hosts/$hostId/ingress-tickets'
     | '/v2/remote/hosts/$hostId/invites'
     | '/v2/remote/hosts/$hostId/key-handover'
     | '/v2/remote/hosts/$hostId/live-activity'
@@ -3309,6 +3366,7 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts/$hostId/telegram-link'
     | '/v2/remote/hosts/$hostId/telegram-route'
     | '/v2/remote/hosts/$hostId/ticket'
+    | '/v2/remote/hosts/$hostId/wear-push'
     | '/v2/remote/hosts/$hostId/webhook-route'
     | '/v2/remote/hosts/$hostId/webhook-routes'
     | '/v2/remote/hosts/$hostId/widget-push'
@@ -3460,6 +3518,7 @@ export interface FileRouteTypes {
     | '/v1/agent-templates/$templateId'
     | '/v1/agent-templates/mine'
     | '/v1/app/minimum-version'
+    | '/v1/auth/access-token'
     | '/v1/auth/logout'
     | '/v1/avatars/$userId'
     | '/v1/browser-extension/x-rules'
@@ -3498,6 +3557,7 @@ export interface FileRouteTypes {
     | '/v2/discord/authorize'
     | '/v2/discord/callback'
     | '/v2/hosting/plans'
+    | '/v2/remote/auth-events'
     | '/v2/remote/host-wake'
     | '/v2/remote/route-wake'
     | '/v2/server-claims/redeem'
@@ -3550,6 +3610,7 @@ export interface FileRouteTypes {
     | '/v2/remote/invites/preview'
     | '/v2/remote/resume/validate'
     | '/v2/remote/resume/validate-batch'
+    | '/v2/remote/signal-hosts/homed-elsewhere'
     | '/v2/remote/slack-route/validate'
     | '/v2/remote/telegram-route/link'
     | '/v2/remote/telegram-route/validate'
@@ -3591,6 +3652,7 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts/$hostId/discord-route'
     | '/v2/remote/hosts/$hostId/github-route'
     | '/v2/remote/hosts/$hostId/hidden'
+    | '/v2/remote/hosts/$hostId/ingress-tickets'
     | '/v2/remote/hosts/$hostId/invites'
     | '/v2/remote/hosts/$hostId/key-handover'
     | '/v2/remote/hosts/$hostId/live-activity'
@@ -3606,6 +3668,7 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts/$hostId/telegram-link'
     | '/v2/remote/hosts/$hostId/telegram-route'
     | '/v2/remote/hosts/$hostId/ticket'
+    | '/v2/remote/hosts/$hostId/wear-push'
     | '/v2/remote/hosts/$hostId/webhook-route'
     | '/v2/remote/hosts/$hostId/webhook-routes'
     | '/v2/remote/hosts/$hostId/widget-push'
@@ -3698,6 +3761,7 @@ export interface RootRouteChildren {
   V1AgentTemplatesTemplateIdRoute: typeof V1AgentTemplatesTemplateIdRouteWithChildren
   V1AgentTemplatesMineRoute: typeof V1AgentTemplatesMineRoute
   V1AppMinimumVersionRoute: typeof V1AppMinimumVersionRoute
+  V1AuthAccessTokenRoute: typeof V1AuthAccessTokenRoute
   V1AuthLogoutRoute: typeof V1AuthLogoutRoute
   V1AvatarsUserIdRoute: typeof V1AvatarsUserIdRoute
   V1BrowserExtensionXRulesRoute: typeof V1BrowserExtensionXRulesRoute
@@ -3728,6 +3792,7 @@ export interface RootRouteChildren {
   V2DiscordAuthorizeRoute: typeof V2DiscordAuthorizeRoute
   V2DiscordCallbackRoute: typeof V2DiscordCallbackRoute
   V2HostingPlansRoute: typeof V2HostingPlansRoute
+  V2RemoteAuthEventsRoute: typeof V2RemoteAuthEventsRoute
   V2RemoteHostWakeRoute: typeof V2RemoteHostWakeRoute
   V2RemoteRouteWakeRoute: typeof V2RemoteRouteWakeRoute
   V2ServerClaimsRedeemRoute: typeof V2ServerClaimsRedeemRoute
@@ -3762,6 +3827,7 @@ export interface RootRouteChildren {
   V2RemoteInvitesPreviewRoute: typeof V2RemoteInvitesPreviewRoute
   V2RemoteResumeValidateRoute: typeof V2RemoteResumeValidateRoute
   V2RemoteResumeValidateBatchRoute: typeof V2RemoteResumeValidateBatchRoute
+  V2RemoteSignalHostsHomedElsewhereRoute: typeof V2RemoteSignalHostsHomedElsewhereRoute
   V2RemoteSlackRouteValidateRoute: typeof V2RemoteSlackRouteValidateRoute
   V2RemoteTelegramRouteLinkRoute: typeof V2RemoteTelegramRouteLinkRoute
   V2RemoteTelegramRouteValidateRoute: typeof V2RemoteTelegramRouteValidateRoute
@@ -3794,6 +3860,7 @@ export interface RootRouteChildren {
   V2RemoteHostsHostIdDiscordRouteRoute: typeof V2RemoteHostsHostIdDiscordRouteRoute
   V2RemoteHostsHostIdGithubRouteRoute: typeof V2RemoteHostsHostIdGithubRouteRoute
   V2RemoteHostsHostIdHiddenRoute: typeof V2RemoteHostsHostIdHiddenRoute
+  V2RemoteHostsHostIdIngressTicketsRoute: typeof V2RemoteHostsHostIdIngressTicketsRoute
   V2RemoteHostsHostIdInvitesRoute: typeof V2RemoteHostsHostIdInvitesRoute
   V2RemoteHostsHostIdKeyHandoverRoute: typeof V2RemoteHostsHostIdKeyHandoverRoute
   V2RemoteHostsHostIdLiveActivityRoute: typeof V2RemoteHostsHostIdLiveActivityRoute
@@ -3809,6 +3876,7 @@ export interface RootRouteChildren {
   V2RemoteHostsHostIdTelegramLinkRoute: typeof V2RemoteHostsHostIdTelegramLinkRoute
   V2RemoteHostsHostIdTelegramRouteRoute: typeof V2RemoteHostsHostIdTelegramRouteRoute
   V2RemoteHostsHostIdTicketRoute: typeof V2RemoteHostsHostIdTicketRoute
+  V2RemoteHostsHostIdWearPushRoute: typeof V2RemoteHostsHostIdWearPushRoute
   V2RemoteHostsHostIdWebhookRouteRoute: typeof V2RemoteHostsHostIdWebhookRouteRoute
   V2RemoteHostsHostIdWebhookRoutesRoute: typeof V2RemoteHostsHostIdWebhookRoutesRoute
   V2RemoteHostsHostIdWidgetPushRoute: typeof V2RemoteHostsHostIdWidgetPushRoute
@@ -4730,6 +4798,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V1AppMinimumVersionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v1/auth/access-token': {
+      id: '/v1/auth/access-token'
+      path: '/v1/auth/access-token'
+      fullPath: '/v1/auth/access-token'
+      preLoaderRoute: typeof V1AuthAccessTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v1/auth/logout': {
       id: '/v1/auth/logout'
       path: '/v1/auth/logout'
@@ -5008,6 +5083,13 @@ declare module '@tanstack/solid-router' {
       path: '/v2/hosting/plans'
       fullPath: '/v2/hosting/plans'
       preLoaderRoute: typeof V2HostingPlansRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v2/remote/auth-events': {
+      id: '/v2/remote/auth-events'
+      path: '/v2/remote/auth-events'
+      fullPath: '/v2/remote/auth-events'
+      preLoaderRoute: typeof V2RemoteAuthEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v2/remote/host-wake': {
@@ -5416,6 +5498,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V2RemoteSessionsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v2/remote/signal-hosts/homed-elsewhere': {
+      id: '/v2/remote/signal-hosts/homed-elsewhere'
+      path: '/v2/remote/signal-hosts/homed-elsewhere'
+      fullPath: '/v2/remote/signal-hosts/homed-elsewhere'
+      preLoaderRoute: typeof V2RemoteSignalHostsHomedElsewhereRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v2/remote/slack-route/validate': {
       id: '/v2/remote/slack-route/validate'
       path: '/v2/remote/slack-route/validate'
@@ -5654,6 +5743,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V2RemoteHostsHostIdHiddenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v2/remote/hosts/$hostId/ingress-tickets': {
+      id: '/v2/remote/hosts/$hostId/ingress-tickets'
+      path: '/v2/remote/hosts/$hostId/ingress-tickets'
+      fullPath: '/v2/remote/hosts/$hostId/ingress-tickets'
+      preLoaderRoute: typeof V2RemoteHostsHostIdIngressTicketsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v2/remote/hosts/$hostId/invites': {
       id: '/v2/remote/hosts/$hostId/invites'
       path: '/v2/remote/hosts/$hostId/invites'
@@ -5757,6 +5853,13 @@ declare module '@tanstack/solid-router' {
       path: '/v2/remote/hosts/$hostId/ticket'
       fullPath: '/v2/remote/hosts/$hostId/ticket'
       preLoaderRoute: typeof V2RemoteHostsHostIdTicketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v2/remote/hosts/$hostId/wear-push': {
+      id: '/v2/remote/hosts/$hostId/wear-push'
+      path: '/v2/remote/hosts/$hostId/wear-push'
+      fullPath: '/v2/remote/hosts/$hostId/wear-push'
+      preLoaderRoute: typeof V2RemoteHostsHostIdWearPushRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v2/remote/hosts/$hostId/webhook-route': {
@@ -6303,6 +6406,7 @@ const rootRouteChildren: RootRouteChildren = {
   V1AgentTemplatesTemplateIdRoute: V1AgentTemplatesTemplateIdRouteWithChildren,
   V1AgentTemplatesMineRoute: V1AgentTemplatesMineRoute,
   V1AppMinimumVersionRoute: V1AppMinimumVersionRoute,
+  V1AuthAccessTokenRoute: V1AuthAccessTokenRoute,
   V1AuthLogoutRoute: V1AuthLogoutRoute,
   V1AvatarsUserIdRoute: V1AvatarsUserIdRoute,
   V1BrowserExtensionXRulesRoute: V1BrowserExtensionXRulesRoute,
@@ -6333,6 +6437,7 @@ const rootRouteChildren: RootRouteChildren = {
   V2DiscordAuthorizeRoute: V2DiscordAuthorizeRoute,
   V2DiscordCallbackRoute: V2DiscordCallbackRoute,
   V2HostingPlansRoute: V2HostingPlansRoute,
+  V2RemoteAuthEventsRoute: V2RemoteAuthEventsRoute,
   V2RemoteHostWakeRoute: V2RemoteHostWakeRoute,
   V2RemoteRouteWakeRoute: V2RemoteRouteWakeRoute,
   V2ServerClaimsRedeemRoute: V2ServerClaimsRedeemRoute,
@@ -6367,6 +6472,8 @@ const rootRouteChildren: RootRouteChildren = {
   V2RemoteInvitesPreviewRoute: V2RemoteInvitesPreviewRoute,
   V2RemoteResumeValidateRoute: V2RemoteResumeValidateRoute,
   V2RemoteResumeValidateBatchRoute: V2RemoteResumeValidateBatchRoute,
+  V2RemoteSignalHostsHomedElsewhereRoute:
+    V2RemoteSignalHostsHomedElsewhereRoute,
   V2RemoteSlackRouteValidateRoute: V2RemoteSlackRouteValidateRoute,
   V2RemoteTelegramRouteLinkRoute: V2RemoteTelegramRouteLinkRoute,
   V2RemoteTelegramRouteValidateRoute: V2RemoteTelegramRouteValidateRoute,
@@ -6403,6 +6510,8 @@ const rootRouteChildren: RootRouteChildren = {
   V2RemoteHostsHostIdDiscordRouteRoute: V2RemoteHostsHostIdDiscordRouteRoute,
   V2RemoteHostsHostIdGithubRouteRoute: V2RemoteHostsHostIdGithubRouteRoute,
   V2RemoteHostsHostIdHiddenRoute: V2RemoteHostsHostIdHiddenRoute,
+  V2RemoteHostsHostIdIngressTicketsRoute:
+    V2RemoteHostsHostIdIngressTicketsRoute,
   V2RemoteHostsHostIdInvitesRoute: V2RemoteHostsHostIdInvitesRoute,
   V2RemoteHostsHostIdKeyHandoverRoute: V2RemoteHostsHostIdKeyHandoverRoute,
   V2RemoteHostsHostIdLiveActivityRoute: V2RemoteHostsHostIdLiveActivityRoute,
@@ -6421,6 +6530,7 @@ const rootRouteChildren: RootRouteChildren = {
   V2RemoteHostsHostIdTelegramLinkRoute: V2RemoteHostsHostIdTelegramLinkRoute,
   V2RemoteHostsHostIdTelegramRouteRoute: V2RemoteHostsHostIdTelegramRouteRoute,
   V2RemoteHostsHostIdTicketRoute: V2RemoteHostsHostIdTicketRoute,
+  V2RemoteHostsHostIdWearPushRoute: V2RemoteHostsHostIdWearPushRoute,
   V2RemoteHostsHostIdWebhookRouteRoute: V2RemoteHostsHostIdWebhookRouteRoute,
   V2RemoteHostsHostIdWebhookRoutesRoute: V2RemoteHostsHostIdWebhookRoutesRoute,
   V2RemoteHostsHostIdWidgetPushRoute: V2RemoteHostsHostIdWidgetPushRoute,

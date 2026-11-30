@@ -115,6 +115,7 @@ function accountsHost(key: Pick<ProviderAccountsHost, "apiKey" | "defaultUsesApi
     cli: () => ({ executable, version: "2.1.310" }),
     defaultLogin: () => null,
     signInTemp: () => undefined,
+    signInVariables: () => ({}),
     authenticate: unused("authenticate"),
     stopClient: unused("stopClient"),
     agentClient: () => null,

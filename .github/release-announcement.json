@@ -1,10 +1,10 @@
 {
-  "version": "0.81.0",
+  "version": "0.81.3",
   "highlights": [
-    "Update your joined servers to this version too. The faster chats and channels, the remote content setting and canvas videos work there only then.",
-    "Chats and channels on a joined server stay up to date by themselves, and reactions, read marks and queue changes show at once.",
-    "Choose if chats load pictures and pages from other web sites with the new \"Load remote content in chats\" server setting.",
-    "Put videos and audio files on a workflow canvas, and send them to an agent or a video step.",
-    "Pay less for most OpenBot credit pictures and videos: the prices are lower by up to 80%."
+    "Click \"Keep working\" when an agent stops before the end of a request.",
+    "Let agents finish long requests: they keep going while each turn makes progress.",
+    "Keep using a Claude Code chat when Claude Code loses its saved session.",
+    "See your server list, profile and credits update on your other devices in about 1 second.",
+    "Use OpenBot on Windows with fewer freezes when agents start and stop."
   ]
 }

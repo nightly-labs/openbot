@@ -30,6 +30,8 @@ export const messages = {
   "mobile.auth.signIn.helpStep1": "1. 打开电脑上的 OpenBot。",
   "mobile.auth.signIn.helpStep2": "2. 进入“设置 → 手机连接”。",
   "mobile.auth.signIn.helpStep3": "3. 选择“添加手机 → 已安装，登录”，然后在这里扫描二维码。",
+  "mobile.auth.signIn.helpEmail":
+    "如果你在浏览器或服务器上使用 OpenBot，请轻点“用邮箱继续”，并使用你的 OpenBot 账号邮箱。",
   "mobile.auth.signIn.emailButton": "用邮箱继续",
   "mobile.auth.done.title": "已连接",
   "mobile.auth.done.body": "你已登录。",

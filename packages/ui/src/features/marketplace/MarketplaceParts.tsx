@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Button,
   Check,
+  Circle,
   ErrorReference,
   IconButton,
   Link2,
@@ -75,10 +76,12 @@ export function MissingNotice(props: { children: string }) {
   );
 }
 
-export function Done(props: { children: JSX.Element }) {
+export function Done(props: { children: JSX.Element; off?: boolean }) {
   return (
-    <span class="marketplace-done">
-      <Check aria-hidden="true" />
+    <span class="marketplace-done" data-off={props.off ? "" : undefined}>
+      <Show when={props.off} fallback={<Check aria-hidden="true" />}>
+        <Circle aria-hidden="true" />
+      </Show>
       {props.children}
     </span>
   );

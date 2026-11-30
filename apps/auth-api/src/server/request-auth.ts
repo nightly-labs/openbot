@@ -4,18 +4,21 @@ import { FEEDBACK_REPOSITORY } from "@openbot/contracts/feedback";
 import { HOSTING_DEVELOPER_KEY_HEADER } from "@openbot/contracts/hosted-servers";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
+import { isAccessToken } from "./access-tokens";
 import { type AccountAnalytics, createAccountAnalytics } from "./account-analytics";
 import { AccountAttribution } from "./account-attribution";
+import { withAccountLiveCredits } from "./account-live";
 import { adminTokenMatches } from "./admin-token";
 import { AgentMarketplace, AgentMarketplaceError } from "./agent-marketplace";
 import { AgentTemplates } from "./agent-templates";
 import { type FcmRelaySender, sharedFcmSender } from "./android-notification-relay";
+import { apnsProviderTokenSource } from "./apns-provider-token";
 import {
   AuthOperationError,
   AuthService,
   AuthServiceError,
+  isStrictAccountWrite,
   readStoreReviewSignIn,
-  sessionReadsFor,
 } from "./auth-service";
 import { BillingError, type BillingService } from "./billing-service";
 import { cloudflareAccessAllows } from "./cloudflare-access";
@@ -70,8 +73,10 @@ import {
   RemoteControlPlaneError,
   verifyRemoteServiceSignature,
 } from "./remote-control-plane";
+import { SessionCache } from "./session-cache";
 import { SkillMarketplace, SkillMarketplaceError } from "./skill-marketplace";
 import { SlackAppError, SlackAppService } from "./slack-app";
+import { SOURCE_IP_RETRY_AFTER_SECONDS, sourceIpAllowances } from "./source-ip-rate-limit";
 import {
   type OwnerTransferEmailDelivery,
   requireWorkerBindings,
@@ -82,13 +87,14 @@ import {
 import { WatchSessionStoreError, WatchSessions } from "./watch-sessions";
 
 function accountAnalytics(bindings: WorkerBindings): AccountAnalytics {
-  return createAccountAnalytics({
+  const analytics = createAccountAnalytics({
     clientId: bindings.OPENPANEL_CLIENT_ID,
     clientSecret: bindings.OPENPANEL_CLIENT_SECRET,
     fetch: (input, init) => fetch(input, init),
     schedule,
     database: bindings.DB,
   });
+  return withAccountLiveCredits(analytics, bindings, schedule);
 }
 
 export function requestAccountAttribution(): AccountAttribution {
@@ -101,7 +107,8 @@ export function requestAuthService(): AuthService {
   const exposeDevelopmentCode = bindings.AUTH_EXPOSE_DEVELOPMENT_CODE === "true";
   const analytics = accountAnalytics(bindings);
   return new AuthService({
-    repository: new D1AuthRepository(bindings.DB),
+    repository: new D1AuthRepository(bindings.DB, { sessionCache: new SessionCache(bindings.DB) }),
+    accessTokenSecret: bindings.SITE_REPORT_HASH_SECRET,
     delivery: exposeDevelopmentCode ? null : createEmailCodeDelivery(bindings, analytics),
     exposeDevelopmentCode,
     storeReviewSignIn: readStoreReviewSignIn(bindings.STORE_REVIEW_EMAIL, bindings.STORE_REVIEW_CODE),
@@ -114,17 +121,19 @@ export function requestAuthService(): AuthService {
       new CompanySignInService(bindings)
         .usesCompanySignIn(email)
         .pipe(Effect.mapError(() => new AuthOperationError({ message: "Account operation failed." }))),
+    sourceIpAllowances: sourceIpAllowances(bindings),
   });
 }
 
 export function requestCompanySignIn(): CompanySignInService {
   const bindings = requireWorkerBindings(env);
-  const remote = new RemoteControlPlane(bindings, { schedule });
+  const remote = lazyRemoteControlPlane(bindings);
   return new CompanySignInService(bindings, {
+    allowSourceIp: sourceIpAllowances(bindings).signIn,
     flushSessionRevocations: () => Effect.sync(() => schedule(deliverPendingRemoteAuthEvents(bindings, Date.now()))),
     revokeMembership: (actorUserId, hostId, membershipId) =>
-      remote.changeMembership(actorUserId, { hostId, membershipId, revoke: true }).pipe(Effect.asVoid),
-    joinServer: (hostId, userId, options) => remote.joinByCompanySignIn(hostId, userId, options),
+      remote().changeMembership(actorUserId, { hostId, membershipId, revoke: true }).pipe(Effect.asVoid),
+    joinServer: (hostId, userId, options) => remote().joinByCompanySignIn(hostId, userId, options),
   });
 }
 
@@ -222,6 +231,8 @@ export function requestNearIntentsRelay(): NearIntentsRelay {
     database: bindings.DB,
     partnerKey: bindings.NEAR_INTENTS_PARTNER_KEY,
     upstream: bindings.NEAR_INTENTS_AGENT_API_URL,
+    ownerLimiter: bindings.NEAR_RELAY_RATE_LIMITER,
+    createLimiter: bindings.NEAR_CREATE_RATE_LIMITER,
   });
 }
 
@@ -439,18 +450,23 @@ export function requestApnsRelay(): {
   allowWidgetPush(hostId: string): Effect.Effect<boolean, AuthOperationError>;
 } | null {
   const bindings = requireWorkerBindings(env);
-  const { APNS_PRIVATE_KEY, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC, APNS_ORIGIN, LIVE_ACTIVITY_RATE_LIMITER } = bindings;
+  const {
+    APNS_PRIVATE_KEY,
+    APNS_KEY_ID,
+    APNS_TEAM_ID,
+    APNS_TOPIC,
+    APNS_ORIGIN,
+    APNS_PROVIDER_TOKEN,
+    LIVE_ACTIVITY_RATE_LIMITER,
+  } = bindings;
   if (!APNS_PRIVATE_KEY || !APNS_KEY_ID || !APNS_TEAM_ID || !APNS_TOPIC || !LIVE_ACTIVITY_RATE_LIMITER) return null;
+  if (!APNS_PROVIDER_TOKEN) return null;
   const origin = developmentApnsOrigin(APNS_ORIGIN);
   const limit = relayLimit(LIVE_ACTIVITY_RATE_LIMITER);
   return {
-    sender: sharedApnsSender({
-      privateKey: APNS_PRIVATE_KEY.replaceAll("\\n", "\n"),
-      keyId: APNS_KEY_ID,
-      teamId: APNS_TEAM_ID,
-      topic: APNS_TOPIC,
-      ...(origin ? { origin } : {}),
-    }),
+    sender: sharedApnsSender({ topic: APNS_TOPIC, ...(origin ? { origin } : {}) }, () =>
+      apnsProviderTokenSource(APNS_PROVIDER_TOKEN),
+    ),
     allow: (hostId) => limit(`host:${hostId}`),
     allowNotification: (hostId) => limit(`notification:host:${hostId}`),
     allowWidgetPush: (hostId) => limit(`widget:host:${hostId}`),
@@ -460,13 +476,18 @@ export function requestApnsRelay(): {
 export function requestFcmRelay(): {
   sender: FcmRelaySender;
   allowNotification(hostId: string): Effect.Effect<boolean, AuthOperationError>;
+  allowWearPush(hostId: string): Effect.Effect<boolean, AuthOperationError>;
 } | null {
   const { FCM_SERVICE_ACCOUNT, LIVE_ACTIVITY_RATE_LIMITER } = requireWorkerBindings(env);
   if (!FCM_SERVICE_ACCOUNT || !LIVE_ACTIVITY_RATE_LIMITER) return null;
   const sender = sharedFcmSender(FCM_SERVICE_ACCOUNT);
   if (!sender) return null;
   const limit = relayLimit(LIVE_ACTIVITY_RATE_LIMITER);
-  return { sender, allowNotification: (hostId) => limit(`notification:host:${hostId}`) };
+  return {
+    sender,
+    allowNotification: (hostId) => limit(`notification:host:${hostId}`),
+    allowWearPush: (hostId) => limit(`wear:host:${hostId}`),
+  };
 }
 
 function relayLimit(limiter: RateLimit) {
@@ -494,10 +515,14 @@ export function marketplaceErrorResponse(error: unknown): Response {
   return skillErrorResponse(error);
 }
 
-export function requestUser(request: Request, reads: SessionReads = sessionReadsFor(request)) {
-  const token = bearerToken(request);
-  if (!token) return Effect.succeed(null);
-  return requestAuthService().authenticate(token, reads);
+export function requestUser(request: Request, reads: SessionReads = "replica") {
+  const credential = bearerCredential(request);
+  if (!credential) return Effect.succeed(null);
+  const checked = isStrictAccountWrite(request.method, new URL(request.url).pathname) ? "strict" : reads;
+  const service = requestAuthService();
+  return isAccessToken(credential)
+    ? service.authenticateAccessToken(credential, checked)
+    : service.authenticate(credential, checked);
 }
 
 export function skillErrorResponse(error: unknown): Response {
@@ -532,11 +557,24 @@ export const requireServerClaimsAdmin = Effect.fn("Auth.requireServerClaimsAdmin
   return yield* adminRequestAllowed(request, (bindings) => bindings.SERVER_CLAIMS_ADMIN_TOKEN);
 });
 
+export const enforceInvitePreviewRateLimit = Effect.fn("RemoteInvites.enforcePreviewRateLimit")(function* (
+  sourceIp: string,
+) {
+  if (yield* sourceIpAllowances(requireWorkerBindings(env)).signIn(`invite-preview:ip:${sourceIp}`)) return;
+  return yield* new AuthServiceError(
+    429,
+    "rate_limited",
+    "Too many requests. Try again later.",
+    SOURCE_IP_RETRY_AFTER_SECONDS,
+  );
+});
+
 export function requestContactMessageServices(): ContactMessageServices {
   const bindings = requireWorkerBindings(env);
   return {
     repository: new D1AuthRepository(bindings.DB),
     now: () => Date.now(),
+    allowSourceIp: sourceIpAllowances(bindings).contact,
     delivery: () => createContactMessageDelivery(bindings, accountAnalytics(bindings)),
   };
 }
@@ -553,6 +591,14 @@ export function requestOwnerTransferEmailDelivery(): OwnerTransferEmailDelivery 
 
 export function requestRemoteControlPlane(): RemoteControlPlane {
   return new RemoteControlPlane(requireWorkerBindings(env), { schedule });
+}
+
+function lazyRemoteControlPlane(bindings: WorkerBindings): () => RemoteControlPlane {
+  let remote: RemoteControlPlane | null = null;
+  return () => {
+    remote ??= new RemoteControlPlane(bindings, { schedule });
+    return remote;
+  };
 }
 
 export function requestWatchSessions(): WatchSessions {
@@ -578,12 +624,12 @@ export function requestHostedServerService(request?: Request): HostedServerServi
 
 function requestHostedBilling(developerKey: string | null = null) {
   const bindings = requireWorkerBindings(env);
-  const remote = new RemoteControlPlane(bindings, { schedule });
+  const remote = lazyRemoteControlPlane(bindings);
   return createHostedBilling(bindings, {
-    removeHost: (ownerUserId, hostId) => remote.deleteHost(ownerUserId, hostId),
+    removeHost: (ownerUserId, hostId) => remote().deleteHost(ownerUserId, hostId),
     developerKey,
-    planChanged: (hostId) => remote.planChanged(hostId),
-    licenseChanged: (userId) => remote.licenseChanged(userId),
+    planChanged: (hostId) => remote().planChanged(hostId),
+    licenseChanged: (userId) => remote().licenseChanged(userId),
     schedule,
   });
 }
@@ -640,11 +686,16 @@ export function discordAppErrorResponse(error: unknown): Response {
   return authErrorResponse(error);
 }
 
-export function bearerToken(request: Request): string | null {
+export function bearerCredential(request: Request): string | null {
   const authorization = request.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) return null;
   const token = authorization.slice("Bearer ".length);
   return token && token.length <= 512 ? token : null;
+}
+
+export function bearerToken(request: Request): string | null {
+  const token = bearerCredential(request);
+  return token && !isAccessToken(token) ? token : null;
 }
 
 export function json(value: unknown, status = 200): Response {

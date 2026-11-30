@@ -14,6 +14,9 @@ export const messages = {
   "server.connection.loading": "Загрузка {name}",
   "server.connection.connecting": "Подключение к {name}",
   "server.connection.reconnecting": "Повторное подключение к {name}",
+  "server.connection.unreachable": "Не удаётся подключиться к {name}",
+  "server.connection.unreachableHint":
+    "Убедитесь, что его компьютер включён, а OpenBot открыт. Если да, попробуйте другую сеть.",
   "server.connection.blocked": "{name} требует вашего внимания",
   "server.connection.nextRetry": "Следующая попытка через {seconds} с.",
   "server.connection.wakeHint":
@@ -440,6 +443,17 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Сколько веток одновременно может выполнять каждый агент без собственного ограничения.",
   "server.settings.agentTaskLimitDefault": "По умолчанию ({count})",
+  "server.settings.agentLimit": "Агенты на этом сервере",
+  "server.settings.agentLimitDescription": {
+    one: "Сколько агентов может быть на этом сервере. Сейчас на нём {count} агент.",
+    few: "Сколько агентов может быть на этом сервере. Сейчас на нём {count} агента.",
+    many: "Сколько агентов может быть на этом сервере. Сейчас на нём {count} агентов.",
+    other: "Сколько агентов может быть на этом сервере. Сейчас на нём {count} агента.",
+  },
+  "server.settings.agentLimitDefault": "По умолчанию ({count})",
+  "server.settings.agentLimitOldApps":
+    "Когда на этом сервере больше {count} агентов, устаревшие приложения OpenBot не могут к нему подключиться, пока не обновятся.",
+  "server.settings.agentLimitLoadFailed": "Не удалось загрузить ограничение числа агентов этого сервера.",
   "server.settings.mediaApprovalCredits": "Спрашивать, если больше",
   "server.settings.mediaApprovalCreditsUnit": "кредитов",
   "server.settings.mediaApprovalCreditsLoadFailed": "Не удалось загрузить порог подтверждения кредитов этого сервера.",
