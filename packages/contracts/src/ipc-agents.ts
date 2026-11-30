@@ -1,4 +1,4 @@
-import { type AgentProviderRef, isAgentProviderRef } from "./agent-providers";
+import { type AgentProviderRef, isAgentProviderRef, isHermesProfileId } from "./agent-providers";
 import { INPUT_LIMITS } from "./input-limits";
 import { isAgentAdditionalFolders } from "./ipc-agent-folders";
 import {
@@ -241,6 +241,7 @@ export interface AgentSummary {
   busyMessageMode?: BusyMessageMode;
   taskLimit?: number;
   providerAccountId?: string;
+  hermesProfileId?: string;
   backupModels?: AgentBackupModels;
   usageLimitReturn?: AgentUsageLimitReturn;
   pendingRuntime?: AgentPendingRuntime;
@@ -300,6 +301,7 @@ function hasAgentSummaryFields(value: DynamicRecord): boolean {
     (value.busyMessageMode === undefined || isBusyMessageMode(value.busyMessageMode)) &&
     (value.taskLimit === undefined || isAgentTaskLimit(value.taskLimit)) &&
     (value.providerAccountId === undefined || isProviderAccountId(value.providerAccountId)) &&
+    (value.hermesProfileId === undefined || isHermesProfileId(value.hermesProfileId)) &&
     (value.backupModels === undefined || isAgentBackupModels(value.backupModels)) &&
     (value.usageLimitReturn === undefined || isAgentUsageLimitReturn(value.usageLimitReturn)) &&
     (value.pendingRuntime === undefined || isAgentPendingRuntime(value.pendingRuntime)) &&
@@ -329,6 +331,7 @@ export interface CreateAgentInput {
   model?: AgentModelId;
   reasoningEffort?: AgentReasoningEffort;
   providerAccountId?: string;
+  hermesProfileId?: string;
   operationId?: string;
 }
 
@@ -352,6 +355,7 @@ export interface UpdateAgentInput {
   busyMessageMode?: BusyMessageMode | null;
   taskLimit?: number | null;
   providerAccountId?: string | null;
+  hermesProfileId?: string | null;
   backupModels?: AgentBackupModels | null;
   leaveUsageLimit?: boolean;
   avatarSeed?: string;

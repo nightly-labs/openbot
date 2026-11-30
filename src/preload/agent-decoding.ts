@@ -1,3 +1,4 @@
+import { isHermesProfileId, MAX_HERMES_PROFILE_IDS } from "@openbot/contracts/agent-providers";
 import {
   type AccountUsage,
   type AgentMemory,
@@ -165,6 +166,12 @@ export function decodeHostProviderAccountsFromMain(value: unknown): HostProvider
     return { provider: row.provider, pool: { leftOut, inUse, ...(strategy ? { strategy } : {}) } };
   });
   return { providers, pools, agents };
+}
+
+export function decodeHermesProfiles(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > MAX_HERMES_PROFILE_IDS || !value.every(isHermesProfileId))
+    throw new Error("Invalid Hermes profile response.");
+  return value;
 }
 
 export function decodeAgentModels(value: unknown): ClientAgentModelOption[] {

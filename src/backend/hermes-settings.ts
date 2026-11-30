@@ -23,10 +23,11 @@ const HERMES_SYSTEM_MANAGED_DIR = "/etc/hermes";
 export function hermesSettingsEnvironment(
   env: NodeJS.ProcessEnv,
   directory: string | undefined,
+  effectiveHome = hermesHome(env),
 ): Readonly<Record<string, string>> {
   if (!directory) return {};
   if (env.HERMES_MANAGED_DIR?.trim() || existsSync(HERMES_SYSTEM_MANAGED_DIR)) return {};
-  const agent = unsetAgentSettings(join(hermesHome(env), "config.yaml"));
+  const agent = unsetAgentSettings(join(effectiveHome, "config.yaml"));
   if (agent === null || Object.keys(agent).length === 0) return {};
   const content = stringifyYaml({ agent });
   const folder = join(directory, "hermes-settings", createHash("sha256").update(content).digest("hex").slice(0, 16));

@@ -12,6 +12,7 @@ import { useServerSettings } from "../servers/server-settings";
 import { useServers } from "../servers/servers-context";
 import { useAgentActions } from "./agent-actions";
 import { useAgents } from "./agents-context";
+import { createHermesProfiles } from "./hermes-profiles";
 import { withHostAccountUsage } from "./host-provider-accounts";
 
 export function WorkspaceAgentSetup() {
@@ -44,6 +45,13 @@ export function WorkspaceAgentSetup() {
     activeCustomProviders,
   } = useProviders();
   const { openServerSettings } = useServerSettings();
+  const localHost = () => activeServer()?.kind === "local";
+  const hermesProfiles = createHermesProfiles(
+    () => localHost() && (agentSetupDraft().provider === "hermes" || agentSetupDraft().hermesProfileId !== undefined),
+    () => agentSetupDraft().hermesProfileId,
+    modelOptions,
+  );
+  const pickerStatus = createMemo(() => hermesProfiles.pickerStatus(agentStatus()));
   const auth = useAuth();
   const accountChoice = createMemo(() => serverCanAdminister(activeServer(), PROVIDER_ACCOUNTS_CAPABILITY));
   const localProviderDownloads = createMemo(
@@ -65,23 +73,29 @@ export function WorkspaceAgentSetup() {
       status: agentStatus(),
       development: developmentCreation(),
       draft: agentSetupDraft(),
+      profileModels: localHost() ? hermesProfiles.models() : undefined,
+      profileLoading: hermesProfiles.options().loading,
     }),
-    ({ touched, setup, options, status, development, draft }) => {
-      if (touched) return;
-      const resolved = resolveCreationModel(setup, options, status, development);
-      if (!resolved) return;
+    ({ touched, setup, options, status, development, draft, profileModels, profileLoading }) => {
+      const resolved = touched ? null : resolveCreationModel(setup, options, status, development);
+      let next = resolved ? { ...draft, ...resolved, reasoningEffort: resolved.reasoningEffort } : draft;
+      if (next.provider === "hermes" && profileModels && !profileLoading) {
+        const selected = profileModels.find((model) => model.provider === "hermes" && model.id === next.model);
+        const model = selected ?? profileModels.find((model) => model.provider === "hermes");
+        if (
+          model &&
+          (!selected ||
+            (next.reasoningEffort !== undefined && !model.supportedReasoningEfforts.includes(next.reasoningEffort)))
+        )
+          next = { ...next, model: model.id, reasoningEffort: model.defaultReasoningEffort };
+      }
       if (
-        draft.provider === resolved.provider &&
-        draft.model === resolved.model &&
-        draft.reasoningEffort === resolved.reasoningEffort
+        draft.provider === next.provider &&
+        draft.model === next.model &&
+        draft.reasoningEffort === next.reasoningEffort
       )
         return;
-      setAgentSetupDraft({
-        ...draft,
-        provider: resolved.provider,
-        model: resolved.model,
-        reasoningEffort: resolved.reasoningEffort,
-      });
+      setAgentSetupDraft(next);
     },
   );
 
@@ -92,8 +106,9 @@ export function WorkspaceAgentSetup() {
       mode={agentList().length === 0 ? "first" : "additional"}
       submitting={creatingAgent()}
       error={agentSetupError()}
-      modelOptions={createModelSupported() ? modelOptions() : undefined}
-      agentStatus={agentStatus()}
+      modelOptions={createModelSupported() ? hermesProfiles.models() : undefined}
+      hermesProfiles={localHost() ? hermesProfiles.options() : undefined}
+      agentStatus={pickerStatus()}
       accountChoice={accountChoice()}
       accountUsage={accountChoice() ? withHostAccountUsage(auth.accountUsage(), hostAccountLimits()) : undefined}
       runtimeStatuses={localProviderDownloads() ? providerRuntimeStatuses() : undefined}
@@ -102,6 +117,7 @@ export function WorkspaceAgentSetup() {
       onDownloadProvider={localProviderDownloads() ? downloadProviderRuntime : undefined}
       onCancelProviderDownload={localProviderDownloads() ? cancelProviderRuntimeDownload : undefined}
       onConnectProvider={localProviderDownloads() ? connectProvider : undefined}
+      canConnectProvider={hermesProfiles.canConnectProvider}
       onAddCustomProvider={manageProviders() ? openProviderSettings : undefined}
       onManageProviders={manageProviders() ? openProviderSettings : undefined}
       onChange={(next) => {
@@ -110,7 +126,8 @@ export function WorkspaceAgentSetup() {
           next.provider !== current.provider ||
           next.model !== current.model ||
           next.reasoningEffort !== current.reasoningEffort ||
-          next.providerAccountId !== current.providerAccountId
+          next.providerAccountId !== current.providerAccountId ||
+          next.hermesProfileId !== current.hermesProfileId
         )
           setAgentSetupModelTouched(true);
         setAgentSetupDraft(next);

@@ -501,7 +501,7 @@ export class ContextCompaction {
       !agent ||
       !client ||
       !compactsWhenAsked(client, this.#reasons.get(threadId)) ||
-      !this.#providers.isReady()
+      !this.#providers.isReady(agent)
     ) {
       if (budget?.phase === "requested") this.observeCompaction(threadId, "failed");
       this.#release(agentId, threadId);

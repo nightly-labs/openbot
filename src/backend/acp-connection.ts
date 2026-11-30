@@ -2,7 +2,14 @@ import { execFile, spawn } from "node:child_process";
 import { basename } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { promisify } from "node:util";
-import { type Client, ClientSideConnection, ndJsonStream } from "@agentclientprotocol/sdk";
+import {
+  type AnyMessage,
+  type Client,
+  ClientSideConnection,
+  ndJsonStream,
+  type Stream,
+} from "@agentclientprotocol/sdk";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect } from "effect";
@@ -35,6 +42,7 @@ export interface AcpConnectionOptions {
   provider: string;
   cli: AgentCliInfo;
   argv: readonly string[];
+  sessionNamespace?: string | undefined;
   env: Record<string, string>;
   extraEnv?: (() => Record<string, string>) | undefined;
   confine?: ((target: SpawnTarget) => SpawnTarget) | undefined;
@@ -146,11 +154,12 @@ export class AcpConnection {
       Readable.toWeb(stdout) as unknown as ReadableStream<Uint8Array>,
       { maxMessageBytes: PROVIDER_LINE_LIMIT_BYTES },
     );
+    const sessions = this.options.sessionNamespace ? namespacedSessions(lines, this.options.sessionNamespace) : lines;
     const peek = this.options.peek;
     const stream = peek
       ? {
-          writable: lines.writable,
-          readable: lines.readable.pipeThrough(
+          writable: sessions.writable,
+          readable: sessions.readable.pipeThrough(
             new TransformStream({
               transform(message, controller) {
                 peek(message);
@@ -159,7 +168,7 @@ export class AcpConnection {
             }),
           ),
         }
-      : lines;
+      : sessions;
     const connection = new ClientSideConnection(() => this.options.client(), stream);
     this.#connection = connection;
     connection.signal.addEventListener("abort", () => this.#connectionLost(connection.signal.reason, child), {
@@ -302,3 +311,48 @@ const endProcess = Effect.fn("AcpAgentClient.endProcess")(function* (child: Stre
   if (stopUnspawned(child)) return;
   yield* endProcessTree(child).pipe(Effect.mapError((failure) => providerFailure(failure.cause)));
 });
+
+/** Translate only ACP session identity fields. Content and provider payloads stay untouched. */
+function namespacedSessions(stream: Stream, prefix: string): Stream {
+  const sessionId = (id: string, incoming: boolean): string => {
+    if (!incoming && !id.startsWith(prefix)) throw new Error("ACP session not found.");
+    return incoming ? `${prefix}${id}` : id.slice(prefix.length);
+  };
+  const message = (value: AnyMessage, incoming: boolean): AnyMessage => {
+    if ("params" in value && isDynamicRecord(value.params) && typeof value.params.sessionId === "string")
+      return { ...value, params: { ...value.params, sessionId: sessionId(value.params.sessionId, incoming) } };
+    if ("result" in value && isDynamicRecord(value.result)) {
+      const result = value.result;
+      return {
+        ...value,
+        result: {
+          ...result,
+          ...(typeof result.sessionId === "string" ? { sessionId: sessionId(result.sessionId, incoming) } : {}),
+          ...(Array.isArray(result.sessions)
+            ? {
+                sessions: result.sessions.map((entry) =>
+                  isDynamicRecord(entry) && typeof entry.sessionId === "string"
+                    ? { ...entry, sessionId: sessionId(entry.sessionId, incoming) }
+                    : entry,
+                ),
+              }
+            : {}),
+        },
+      };
+    }
+    return value;
+  };
+  const writer = stream.writable.getWriter();
+  return {
+    readable: stream.readable.pipeThrough(
+      new TransformStream<AnyMessage, AnyMessage>({
+        transform: (value, controller) => controller.enqueue(message(value, true)),
+      }),
+    ),
+    writable: new WritableStream<AnyMessage>({
+      write: (value) => writer.write(message(value, false)),
+      close: () => writer.close(),
+      abort: (reason) => writer.abort(reason),
+    }),
+  };
+}
