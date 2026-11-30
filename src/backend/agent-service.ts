@@ -4839,8 +4839,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const accountName = account?.label || (email ? account?.email : null);
       return accountName ? `${accountName} · ${model}` : model;
     };
-    const failure = reason === "provider-error" && left ? this.#usageLimits.failureReason(usageLimitOf(left)) : null;
-    const failureReason = failure ? this.#mcp.redact(failure).trim() : "";
+    const failure =
+      reason === "provider-error" && left ? this.#usageLimits.failureReason(usageLimitOf(left), agent.id) : null;
+    const failureReason = failure ? redactText(this.#mcp.redact(failure)).trim() : "";
     const note = (email: boolean) => {
       const model = name(joined, email);
       if (spent && left)

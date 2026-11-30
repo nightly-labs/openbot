@@ -49,7 +49,7 @@ interface ProviderFailure extends UsageLimitKey {
   spent: boolean;
   refused: boolean;
   notOffered: boolean;
-  reason: string | null;
+  reason: { agentId: string; text: string } | null;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -156,8 +156,9 @@ export class UsageLimitGate {
     return this.#failures.has(limitKey(limit.provider, limit.accountId, limit.model));
   }
 
-  failureReason(limit: UsageLimitKey): string | null {
-    return this.#failures.get(limitKey(limit.provider, limit.accountId, limit.model))?.reason ?? null;
+  failureReason(limit: UsageLimitKey, agentId: string): string | null {
+    const reason = this.#failures.get(limitKey(limit.provider, limit.accountId, limit.model))?.reason;
+    return reason?.agentId === agentId ? reason.text : null;
   }
 
   isSpent(limit: UsageLimitKey): boolean {
@@ -214,7 +215,7 @@ export class UsageLimitGate {
       spent: spent || previous?.spent === true,
       refused: refused || previous?.refused === true,
       notOffered: notOffered || previous?.notOffered === true,
-      reason,
+      reason: reason ? { agentId, text: reason } : null,
       timer: this.#armFailure(key, endsAt),
     });
     if (dropped) this.#wakeReturning(provider, turnModel);
