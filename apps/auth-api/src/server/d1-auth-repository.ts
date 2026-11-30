@@ -4,6 +4,7 @@ import { Context, Effect, Layer, Schema } from "effect";
 import { sha256 } from "./crypto";
 import { primaryD1, replicaD1 } from "./observed-d1";
 import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
+import { SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
 import type {
   AuthRepository,
   AuthUser,
@@ -45,7 +46,8 @@ function sessionUserSql(locator: SessionLocator): string {
      JOIN users ON users.id = auth_sessions.user_id
      WHERE ${match}
        AND auth_sessions.revoked_at IS NULL
-       AND auth_sessions.expires_at > ?`;
+       AND auth_sessions.expires_at > ?
+       AND auth_sessions.last_used_at > ?`;
 }
 
 function sessionCacheKey(locator: SessionLocator): SessionCacheKey {
@@ -102,11 +104,26 @@ const selectSessionRow = Effect.fn("D1AuthRepository.selectSessionRow")(function
   reads: SessionReads,
 ): Effect.fn.Return<T | null, AuthStoreError> {
   if (reads === "replica") {
-    const row = yield* storeCall(() => replicaD1(database).prepare(sql).bind(tokenHash, now).first<T>());
+    const row = yield* storeCall(() =>
+      replicaD1(database)
+        .prepare(sql)
+        .bind(tokenHash, now, now - SESSION_IDLE_TIMEOUT_MS)
+        .first<T>(),
+    );
     if (row) return row;
-    return yield* storeCall(() => primaryD1(database).prepare(sql).bind(tokenHash, now).first<T>());
+    return yield* storeCall(() =>
+      primaryD1(database)
+        .prepare(sql)
+        .bind(tokenHash, now, now - SESSION_IDLE_TIMEOUT_MS)
+        .first<T>(),
+    );
   }
-  return yield* storeCall(() => primaryD1(database).prepare(sql).bind(tokenHash, now).first<T>());
+  return yield* storeCall(() =>
+    primaryD1(database)
+      .prepare(sql)
+      .bind(tokenHash, now, now - SESSION_IDLE_TIMEOUT_MS)
+      .first<T>(),
+  );
 });
 function activityWritesOf(database: D1Database): Map<string, number> {
   const known = sessionActivityWrites.get(database);
@@ -1138,10 +1155,10 @@ export class D1AuthRepository implements AuthRepository {
       FROM auth_sessions a LEFT JOIN mobile_auth_sessions m ON m.session_id = a.id
       LEFT JOIN hosted_servers h
         ON h.owner_user_id = a.user_id AND h.auth_session_id = a.id AND h.desired_state != 'deleted'
-      WHERE a.user_id = ? AND a.revoked_at IS NULL AND a.expires_at > ?
+      WHERE a.user_id = ? AND a.revoked_at IS NULL AND a.expires_at > ? AND a.last_used_at > ?
       ORDER BY a.last_used_at DESC, a.created_at DESC
     `)
-          .bind(tokenHash, userId, now)
+          .bind(tokenHash, userId, now, now - SESSION_IDLE_TIMEOUT_MS)
           .all<Omit<AccountSession, "current" | "hostedServer"> & { is_current: number; is_hosted_server: number }>(),
       );
       return result.results.map(({ is_current, is_hosted_server, ...session }) => ({
