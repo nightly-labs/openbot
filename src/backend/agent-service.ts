@@ -303,7 +303,12 @@ import {
 import { ProfileSave, standingProfileChanged, toProfileSaveFailed } from "./agent/profile-save";
 import { pickPoolAccount, pickSpreadPoolAccount } from "./agent/provider-account-pool";
 import type { ProviderAccountStore } from "./agent/provider-account-store";
-import { isBalanceDiagnostic, isPlanLimitDiagnostic, providerResetDelayMs } from "./agent/provider-diagnostics";
+import {
+  isBalanceDiagnostic,
+  isGeminiLicenseRefusal,
+  isPlanLimitDiagnostic,
+  providerResetDelayMs,
+} from "./agent/provider-diagnostics";
 import { type AgentClientFactory, ProviderRuntime, toProviderOperationFailed } from "./agent/provider-runtime";
 import { ProviderSignInWaits } from "./agent/provider-sign-in-waits";
 import { QueueControls } from "./agent/queue-controls";
@@ -1274,7 +1279,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           const backup = this.#readyBackup(agent);
           return backup ? this.#moveInput(agent.id, backup, agent.reasoningEffort) : null;
         },
-        noteModelRemoved: (agent, removed) => this.#appendModelSwitchMarker(agent, "model-removed", removed, false),
+        noteModelRemoved: (agent, removed) => this.#appendModelSwitchMarker(agent, "model-removed", removed, null),
         providerAvailable: (provider) => this.#providerAvailable(provider),
         preference: () => this.#preference(),
       },
@@ -1641,6 +1646,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                               refused,
                               false,
                               failed.message,
+                              isGeminiLicenseRefusal(lead.provider, failed.message),
                             ),
                           ),
                     ),
@@ -4378,10 +4384,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const leaving = Boolean(moved && input.leaveUsageLimit && (wasHeld || failingOver));
     const spentBalance =
       failingOver && previousChoice !== undefined && this.#usageLimits.isSpent(usageLimitOf(previousChoice));
+    const unlicensed =
+      failingOver && previousChoice !== undefined && this.#usageLimits.isUnlicensed(usageLimitOf(previousChoice));
     const returnTo =
       leaving && previous && previousChoice
         ? (previous.usageLimitReturn ??
-          (spentBalance
+          (spentBalance || unlicensed
             ? null
             : {
                 ...previousChoice,
@@ -4425,7 +4433,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             ? "provider-error-ended"
             : "usage-limit-ended",
         previousChoice,
-        leaving && spentBalance,
+        !leaving ? null : spentBalance ? "spent" : unlicensed ? "unlicensed" : null,
       );
     const profileChanged = standingProfileChanged(previous, agent, this.#store.agentDefaults());
     const activeSession = this.#store.activeProviderSession(agent.id);
@@ -4972,7 +4980,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     agent: AgentSummary,
     reason: ModelSwitchReason,
     left: AgentModelChoice | undefined,
-    spent: boolean,
+    held: "spent" | "unlicensed" | null,
   ): void {
     const joined = agentModelChoice(agent);
     const accountOnly = left !== undefined && left.provider === joined.provider && left.model === joined.model;
@@ -4993,8 +5001,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const failureReason = failure ? redactText(this.#mcp.redact(failure)).trim() : "";
     const note = (email: boolean) => {
       const model = name(joined, email);
-      if (spent && left)
+      if (held === "spent" && left)
         return sourceText("status.agent.modelSwitchedForSpentBalance", { previous: name(left, email), model });
+      if (held === "unlicensed" && left)
+        return sourceText("status.agent.modelSwitchedForNoLicense", { previous: name(left, email), model });
       if (reason === "model-removed")
         return sourceText("status.agent.modelSwitchedForRemovedModel", {
           previous: name(left ?? joined, email),

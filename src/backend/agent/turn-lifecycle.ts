@@ -98,6 +98,7 @@ import {
   GEMINI_INVALID_CREDENTIALS,
   isBalanceDiagnostic,
   isCodexAccountSettingsFailure,
+  isGeminiLicenseRefusal,
   isImageCountDiagnostic,
   isPlanLimitDiagnostic,
   isUsageLimitDiagnostic,
@@ -1338,6 +1339,7 @@ export class TurnLifecycle {
       spent: failover.quiet === true && resetDelayMs === null && isBalanceDiagnostic(failover.message),
       refused: causeCode === "authentication",
       notOffered: causeCode === "model_not_found" && provider === "claude",
+      unlicensed: isGeminiLicenseRefusal(provider, failover.message),
     };
   }
 
@@ -1354,8 +1356,8 @@ export class TurnLifecycle {
     windowReset: number | null,
   ) {
     if (windowReset !== null) return yield* this.#usageLimits.reached(agentId, windowReset, model);
-    const { resetDelayMs, spent, refused, notOffered } = this.#failureFlags(failover);
-    this.#usageLimits.failed(agentId, model, resetDelayMs, spent, refused, notOffered, failover.message);
+    const { resetDelayMs, spent, refused, notOffered, unlicensed } = this.#failureFlags(failover);
+    this.#usageLimits.failed(agentId, model, resetDelayMs, spent, refused, notOffered, failover.message, unlicensed);
   });
 
   #noteEvent(params: unknown): { threadId: string | null; agentId: string | undefined } {

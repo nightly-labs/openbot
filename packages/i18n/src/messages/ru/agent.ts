@@ -98,6 +98,7 @@ export const messages = {
   "agent.error.providerNamed": "Ошибка провайдера {provider}",
   "agent.modelSwitch.toastTitle": "{agent} переключился на {model}",
   "agent.modelSwitch.toastBody": "У предыдущей модели произошла ошибка провайдера.",
+  "agent.modelSwitch.toastBodyNoLicense": "Google сообщает, что ваш аккаунт не может использовать предыдущую модель.",
   "agent.modelSwitch.showError": "Показать ошибку",
   "agent.color.red": "Красный",
   "agent.color.orange": "Оранжевый",
