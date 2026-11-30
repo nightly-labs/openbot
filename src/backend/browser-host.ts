@@ -231,6 +231,7 @@ const MAX_ENCODED_CAPTURE_PIXELS = 4_194_304;
 const MIN_CAPTURE_SIDE = 64;
 const DOCUMENT_ENUMERATION_TIMEOUT_MS = 10_000;
 const PREVIEW_STALE_AFTER_MS = 1_000;
+const DIAGNOSTIC_CHANGE_INTERVAL_MS = 250;
 const VIEW_FRAME_QUALITY = 60;
 const VIEW_FRAME_MAX_WIDTH = 1_280;
 const VIEW_FRAME_MAX_HEIGHT = 800;
@@ -608,6 +609,8 @@ export class BrowserHost {
   readonly #memoryCritical: () => boolean;
   readonly #tabLimit: () => number;
   readonly #idleTabSweep: NodeJS.Timeout;
+  #diagnosticChangeTimer: NodeJS.Timeout | null = null;
+  #diagnosticChangePending = false;
   readonly #awakeTabGraceMs: number;
   readonly #idleTabFreezeMs: number;
   readonly #webPreferences: ReturnType<typeof browserWebPreferences>;
@@ -3394,6 +3397,7 @@ export class BrowserHost {
     const done = Deferred.makeUnsafe<void, BrowserOperationError>();
     this.#destroying = done;
     clearInterval(this.#idleTabSweep);
+    this.#stopDiagnosticChanges();
     this.#closeBackgroundWindow();
     const result = yield* Effect.exit(
       Effect.gen({ self: this }, function* () {
@@ -3814,7 +3818,7 @@ export class BrowserHost {
         method: details.method,
         status: details.statusCode,
       });
-      if (details.statusCode >= 400) this.#emitChanged();
+      if (details.statusCode >= 400) this.#emitDiagnosticChange();
     });
     target.webRequest.onErrorOccurred((details) => {
       const tab = [...this.#tabs.values()].find((candidate) => candidate.contents.id === details.webContentsId);
@@ -3832,7 +3836,7 @@ export class BrowserHost {
         ...diagnosticUrlField(details.url),
         method: details.method,
       });
-      if (!cancelled) this.#emitChanged();
+      if (!cancelled) this.#emitDiagnosticChange();
     });
     target.setPermissionRequestHandler((webContents, permission, callback, details) => {
       if (permission === "geolocation") {
@@ -4133,7 +4137,7 @@ export class BrowserHost {
         message: details.message,
         ...diagnosticUrlField(details.sourceId),
       });
-      if (details.level === "error") this.#emitChanged();
+      if (details.level === "error") this.#emitDiagnosticChange();
     });
     contents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
       if (!isMainFrame || code === -3 || tab.secret) return;
@@ -4955,6 +4959,30 @@ export class BrowserHost {
   #emitChanged(): void {
     const tabs = this.listTabs();
     for (const listener of this.#listeners) listener(tabs, this.#activeTabId);
+  }
+
+  #emitDiagnosticChange(): void {
+    if (this.#destroying) return;
+    if (this.#diagnosticChangeTimer) {
+      this.#diagnosticChangePending = true;
+      return;
+    }
+    this.#emitChanged();
+    this.#diagnosticChangeTimer = setTimeout(() => this.#endDiagnosticChangeWindow(), DIAGNOSTIC_CHANGE_INTERVAL_MS);
+    this.#diagnosticChangeTimer.unref();
+  }
+
+  #endDiagnosticChangeWindow(): void {
+    this.#diagnosticChangeTimer = null;
+    if (!this.#diagnosticChangePending) return;
+    this.#diagnosticChangePending = false;
+    this.#emitDiagnosticChange();
+  }
+
+  #stopDiagnosticChanges(): void {
+    if (this.#diagnosticChangeTimer) clearTimeout(this.#diagnosticChangeTimer);
+    this.#diagnosticChangeTimer = null;
+    this.#diagnosticChangePending = false;
   }
 
   #schedulePersist(): void {
