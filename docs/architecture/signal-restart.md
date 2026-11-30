@@ -190,10 +190,12 @@ on the entry: one event can name many hosts.
 
 1. The home tries its own sockets and the other slot (handoff) first.
 2. When no socket holds the route, it asks `POST /v2/remote/route-wake` with `wake: false`. A new
-   account service adds `home: {id, url}`: the home of the ingress socket. Today this is always the
-   entry (`id: null`). Signal keeps the answer for 30 s and waits at most 1.5 s for it. The lookups
-   have a rate limit for each sending address and one for all addresses. The local path uses the
-   same cached answer, so it asks again only to wake a sleeping host.
+   account service adds `home: {id, url}`: the home of the ingress socket. It is the entry
+   (`id: null`), or the host's own home when `SIGNAL_INGRESS_HOME_MODE` puts the ingress socket there
+   ([Ingress socket on the host home](#ingress-socket-on-the-host-home)). Signal keeps the answer
+   for 30 s and waits at most 1.5 s for it. The lookups have a rate limit for each sending address
+   and one for all addresses. The local path uses the same cached answer, so it asks again only to
+   wake a sleeping host.
 3. When the home is another home, Signal sends the request body unchanged over HTTPS to it, with
    only the provider signature headers and four forward headers: `OpenBot-Signal-Forward-Time`,
    `-Address` (the sender address, for the rate limits), `-Home` (the `SIGNAL_ID` of the target, or
@@ -226,6 +228,57 @@ forward, the byte-for-byte body, the refused forwards, the single hop and the fa
 
 The Discord gateway moves once: the old process sends the session of each shard (session ID, sequence, resume URL) and the
 new process resumes it. Discord deliveries that the old process holds go to the new process.
+
+## Ingress socket on the host home
+
+The Worker variable `SIGNAL_INGRESS_HOME_MODE` sets where the desktop ingress socket connects. It is
+not in `apps/auth-api/wrangler.jsonc`, so the default is `off`.
+
+| Value | Ingress tickets | `home` in route-wake |
+| --- | --- | --- |
+| absent, `off` or any other value | The entry, no `signal` claim, as before. The Worker does not read or write `ingress_signal_home`. | The entry |
+| `on` | The host's home (`remote_hosts.signal_home`) with its `signal` claim and URL, when the desktop asks for it | The stored `ingress_signal_home`, or the entry |
+| `drain` | The entry, no claim. A new request clears `ingress_signal_home`. | The stored `ingress_signal_home`, or the entry |
+
+The desktop sends `ingressHome` in `POST /v2/remote/hosts/<id>/ingress-tickets`:
+
+- `place`: put the socket on the host's home. The Worker uses the stored `signal_home` of the host
+  ticket and makes no new health check. It writes `ingress_signal_home` (migration 0087) only when
+  the value changes.
+- `entry`: the desktop has a Discord route, a GitHub route or the watch relay, or a socket that it
+  put on the home failed before `ready` in the last 30 minutes. The Worker answers the entry and
+  clears `ingress_signal_home`. The Discord gateway, GitHub events and the watch relay need the
+  socket on the entry.
+- `keep`: more routes for the open socket (`ingress-routes`). The Worker keeps the stored home.
+- No field (a released desktop): the same as `entry`. A released desktop always stays on the entry.
+
+A resume token keeps the `signal` claim, so a socket resumes on its home after a handoff. The desktop
+uses a resume token from a socket on the home only when it asks for `place` again.
+
+Signal accepts an ingress socket on a home that is not the entry when its ticket has a `signal` claim
+that names that home. It refuses a claim for another home with 1008, and a socket with no claim with
+1013. The entry failover closes only the sockets with no claim (`closeEntrySockets`).
+
+Events reach the socket through [Ingress on any home](#ingress-on-any-home): each home that gets
+an event and does not hold the route forwards it once to the stored home. A Telegram `/start <code>`
+link reaches any home. After the account service links the chat, a home that does not hold the
+chat forwards the update to the host's home, so the host gets the linked delivery there. A Signal
+without this change delivers it only on its own sockets, so deploy Signal on every home before you
+set the switch to `on`.
+
+Limits:
+
+- Signal keeps a route-wake answer for 30 s. After a host moves to another home, a home with an old
+  answer forwards to the old home for at most 30 s. The old home answers 503 and the provider tries
+  again.
+- A home keeps the events of an offline host for 10 minutes. When the host opens its socket on
+  another home in that time, it does not get them.
+
+`bun run test:signal-host-home-ingress` starts two real homes (`a` is the entry) and a fake account
+service that runs the real `RemoteControlPlane` on a migrated SQLite database. It checks the switch
+absent, `off`, `on` and `drain`, a socket with no claim on `b`, webhooks to both homes, a Telegram
+link, a resume on `b` and an `entry` request. It writes
+`.openbot-build/signal-host-home-ingress/report.json`.
 
 ## Ingress resume
 

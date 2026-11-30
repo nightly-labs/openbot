@@ -490,6 +490,13 @@ ticket names `REMOTE_SIGNAL_URL`, as before.
   country. Each ID must be a home of `REMOTE_SIGNAL_HOMES`, or each ticket request fails with
   `503 remote_not_configured`, so remove a home from this list in the same deploy. Use it where the
   network routes do not follow the map. The variable has no effect when `REMOTE_SIGNAL_HOMES` is empty.
+- `SIGNAL_INGRESS_HOME_MODE`: where the desktop ingress socket connects. Absent, empty or an unknown
+  value means `off`: each ingress ticket names `REMOTE_SIGNAL_URL`, as before. `on` gives a host
+  with a home a ticket for that home with the `signal` claim, keeps the home in
+  `remote_hosts.ingress_signal_home`, and makes `/v2/remote/route-wake` answer it. A desktop that asks
+  for `entry`, and a released desktop, get the entry. `drain` gives new tickets the entry and clears
+  the stored home, but route-wake still answers a stored home. Deploy Signal on each home before `on`
+  ([Ingress socket on the host home](../../docs/remote-session-deployment.md#ingress-socket-on-the-host-home)).
 - `REMOTE_AUTH_WEBHOOK_URLS`: each Signal that gets the auth events, as `url,url`. Empty means
   `REMOTE_AUTH_WEBHOOK_URL` only. The outbox deletes an event when each URL accepted it, and sends it
   again only to the URLs that failed.

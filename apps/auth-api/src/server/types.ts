@@ -82,6 +82,7 @@ export interface WorkerBindings {
   ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   ACCOUNT_LIVE_MODE?: string;
   ACCOUNT_LIVE_TICKETS?: string;
+  SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
   SIGNAL_ENTRY_DNS_TOKEN?: string;
   SLACK_ROUTE_PRIVATE_JWK?: string;

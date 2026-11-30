@@ -528,13 +528,14 @@ export function createRemoteApiApp(
         const update = body ? telegramUpdate(body) : null;
         if (!body || !update || !signal.acceptTelegramRequest(`chat:${botId}:${update.chatId}`))
           return emptyResponse(200);
+        const remoteAddress = server?.requestIP(request)?.address;
+        const route: IngressRoute = { platform: "telegram", botId, chatId: update.chatId };
+        const senderAddress = () =>
+          forward.kind === "forwarded" ? forward.address : clientAddress(request, remoteAddress);
         if (!signal.holdsTelegramChat(botId, update.chatId)) {
-          const remoteAddress = server?.requestIP(request)?.address;
           const moved = await handOff(request, body, remoteAddress);
           if (moved) return moved;
-          const address = forward.kind === "forwarded" ? forward.address : clientAddress(request, remoteAddress);
-          const route: IngressRoute = { platform: "telegram", botId, chatId: update.chatId };
-          const forwarded = await forwardToHome(route, request, body, address, forward);
+          const forwarded = await forwardToHome(route, request, body, senderAddress(), forward);
           if (forwarded) return forwarded;
           const kept = keepLocally(forward);
           if (kept === "refuse") return forwardRefusedResponse();
@@ -543,6 +544,10 @@ export function createRemoteApiApp(
         const linked = update.linkCode
           ? await runtime.runPromise(signal.linkTelegramChat(botId, update.chatId, update.linkCode))
           : false;
+        if (linked && !signal.holdsTelegramChat(botId, update.chatId)) {
+          const forwarded = await forwardToHome(route, request, body, senderAddress(), forward);
+          if (forwarded) return forwarded;
+        }
         signal.deliverTelegram(
           botId,
           update.chatId,
