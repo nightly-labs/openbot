@@ -1,3 +1,4 @@
+import { matchingSourceKeys } from "@openbot/i18n";
 import { classifyFailure } from "@openbot/telemetry";
 import { toast } from "@openbot/ui";
 import { currentText } from "@openbot/ui/text";
@@ -19,7 +20,9 @@ export function showModelSwitchErrorToast(input: {
   toast.dismiss(errorId);
   toast(title, {
     id,
-    description: t("agent.modelSwitch.toastBody"),
+    description: matchingSourceKeys(input.reason.trim()).includes("error.provider.antigravityLicenseRefused")
+      ? t("agent.modelSwitch.toastBodyNoLicense")
+      : t("agent.modelSwitch.toastBody"),
     action: {
       label: t("agent.modelSwitch.showError"),
       onClick: (event) => {

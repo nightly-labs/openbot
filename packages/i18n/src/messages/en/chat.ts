@@ -387,8 +387,6 @@ export const messages = defineMessages("chat", {
   "chat.menu.backdropFailed": "This file cannot be a backdrop.",
   "chat.backdrop.agentSet": "An agent changed the backdrop: {name}",
   "chat.backdrop.undo": "Undo",
-  "chat.toast.licenseRefused": "{agent} switched to {model}",
-  "chat.toast.licenseRefusedDetail": "Google says that your account cannot use {previous}.",
   "chat.pins.title": "Pinned messages",
   "chat.pins.emptyTitle": "No pinned messages",
   "chat.pins.emptyBody": "Right-click a message and select Pin to keep it here.",

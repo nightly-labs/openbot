@@ -491,8 +491,6 @@ export const messages = {
   "chat.menu.backdropFailed": "Этот файл нельзя сделать фоном.",
   "chat.backdrop.agentSet": "Агент изменил фон: {name}",
   "chat.backdrop.undo": "Отменить",
-  "chat.toast.licenseRefused": "{agent} переключился на {model}",
-  "chat.toast.licenseRefusedDetail": "Google сообщает, что ваш аккаунт не может использовать {previous}.",
   "chat.pins.title": "Закреплённые сообщения",
   "chat.pins.emptyTitle": "Нет закреплённых сообщений",
   "chat.pins.emptyBody": "Щёлкните сообщение правой кнопкой мыши и выберите «Закрепить», чтобы сохранить его здесь.",

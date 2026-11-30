@@ -386,8 +386,6 @@ export const messages = {
   "chat.menu.backdropFailed": "此文件不能用作背景。",
   "chat.backdrop.agentSet": "一个智能体更改了背景：{name}",
   "chat.backdrop.undo": "撤销",
-  "chat.toast.licenseRefused": "{agent} 已切换到 {model}",
-  "chat.toast.licenseRefusedDetail": "Google 表示你的账户无法使用 {previous}。",
   "chat.pins.title": "置顶消息",
   "chat.pins.emptyTitle": "没有置顶消息",
   "chat.pins.emptyBody": "右键点击消息并选择“置顶”，即可将其保留在这里。",

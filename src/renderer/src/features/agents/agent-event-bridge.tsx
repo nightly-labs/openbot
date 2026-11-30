@@ -43,7 +43,6 @@ import { useConversation } from "../conversation/conversation-context";
 import { useConversationController } from "../conversation/conversation-controller-context";
 import { agentConversationKey, composerDraftKey, promptRequestKey } from "../conversation/conversation-keys";
 import { latestIncomingConversationMessage } from "../conversation/conversation-read-state";
-import { toastNewLicenseRefusals } from "../conversation/license-refusal-toast";
 import { noteSocialFollowReplyCompleted } from "../conversation/social-follow-prompt";
 import { appendTurnStepLine } from "../conversation/turn-step-lines";
 import { serverCanManageMcp } from "../servers/server-capabilities";
@@ -113,7 +112,6 @@ export function AgentEventBridge() {
     explicitlyOpenedAgentChatId,
     applyStoredAgents,
     applyUserHiddenAgents,
-    userHiddenAgentIds,
     ownAgentLevels,
     applyOwnAgentLevels,
   } = useAgents();
@@ -185,12 +183,6 @@ export function AgentEventBridge() {
   const askedDuringPromptListRead = new Set<string>();
   let modelRefresh = 0;
 
-  function toastLicenseRefusals(agentId: string, messages: readonly ConversationMessage[]) {
-    if (platform.chatWindow) return;
-    const quiet = soundLevel(agentId) === "nothing" || userHiddenAgentIds().has(agentId);
-    toastNewLicenseRefusals(agentList().find((agent) => agent.id === agentId)?.name, messages, quiet);
-  }
-
   function handleAgentEvent(event: AgentEvent) {
     if (
       event.type !== "conversation-delta" &&
@@ -241,7 +233,6 @@ export function AgentEventBridge() {
           event.snapshot.messages,
           backdropPage,
         );
-        toastLicenseRefusals(event.snapshot.agentId, event.snapshot.messages);
         scheduleConversation(event.snapshot);
         return;
       case "conversation-page":
@@ -259,7 +250,6 @@ export function AgentEventBridge() {
             event.page.messages,
             backdropPage,
           );
-          toastLicenseRefusals(event.page.agentId, event.page.messages);
           const pageApplied = applyConversationPage(event.page, "latest", "latest");
           const latestIncomingMessage = markNewMessagesRead
             ? latestIncomingConversationMessage(event.page.messages)

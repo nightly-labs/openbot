@@ -411,8 +411,6 @@ export const messages = {
   "chat.menu.backdropFailed": "Diese Datei kann kein Fensterhintergrund sein.",
   "chat.backdrop.agentSet": "Ein Agent hat den Hintergrund geändert: {name}",
   "chat.backdrop.undo": "Rückgängig",
-  "chat.toast.licenseRefused": "{agent} hat zu {model} gewechselt",
-  "chat.toast.licenseRefusedDetail": "Laut Google kann dein Konto {previous} nicht nutzen.",
   "chat.pins.title": "Angeheftete Nachrichten",
   "chat.pins.emptyTitle": "Keine angehefteten Nachrichten",
   "chat.pins.emptyBody":

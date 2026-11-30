@@ -403,8 +403,6 @@ export const messages = {
   "chat.menu.backdropFailed": "הקובץ הזה לא יכול להיות רקע.",
   "chat.backdrop.agentSet": "סוכן שינה את הרקע: {name}",
   "chat.backdrop.undo": "ביטול",
-  "chat.toast.licenseRefused": "{agent} עבר ל-{model}",
-  "chat.toast.licenseRefusedDetail": "Google מציינת שהחשבון שלך לא יכול להשתמש ב-{previous}.",
   "chat.pins.title": "הודעות מוצמדות",
   "chat.pins.emptyTitle": "אין הודעות מוצמדות",
   "chat.pins.emptyBody": "לחצו לחיצה ימנית על הודעה ובחרו ״הצמדה״ כדי לשמור אותה כאן.",

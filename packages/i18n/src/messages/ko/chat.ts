@@ -387,8 +387,6 @@ export const messages = {
   "chat.menu.backdropFailed": "이 파일은 배경으로 사용할 수 없습니다.",
   "chat.backdrop.agentSet": "에이전트가 배경을 변경했습니다: {name}",
   "chat.backdrop.undo": "실행 취소",
-  "chat.toast.licenseRefused": "{agent}이(가) {model}(으)로 전환했습니다",
-  "chat.toast.licenseRefusedDetail": "Google에 따르면 이 계정은 {previous}을(를) 사용할 수 없습니다.",
   "chat.pins.title": "고정된 메시지",
   "chat.pins.emptyTitle": "고정된 메시지 없음",
   "chat.pins.emptyBody": "메시지를 마우스 오른쪽 버튼으로 클릭하고 고정을 선택하면 여기에 보관됩니다.",

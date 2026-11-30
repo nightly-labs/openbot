@@ -496,8 +496,6 @@ export const messages = {
   "chat.menu.backdropFailed": "Ten plik nie może być tłem.",
   "chat.backdrop.agentSet": "Agent zmienił tło: {name}",
   "chat.backdrop.undo": "Cofnij",
-  "chat.toast.licenseRefused": "{agent} przełączył się na {model}",
-  "chat.toast.licenseRefusedDetail": "Google podaje, że Twoje konto nie może używać {previous}.",
   "chat.pins.title": "Przypięte wiadomości",
   "chat.pins.emptyTitle": "Brak przypiętych wiadomości",
   "chat.pins.emptyBody": "Kliknij wiadomość prawym przyciskiem myszy i wybierz Przypnij, aby zachować ją tutaj.",
