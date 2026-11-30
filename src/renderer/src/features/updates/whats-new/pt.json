@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.81.3",
+    "date": "2026-11-30",
+    "notices": [
+      "Atualize também para esta versão cada servidor em que você entrou. O botão “Continuar trabalhando”, o trabalho mais longo dos agentes e muitas das correções abaixo funcionam em um servidor só quando o servidor tem esta versão."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Um botão “Continuar trabalhando” aparece na linha que diz que um agente parou antes do fim de um pedido. Ele pede ao agente que continue de onde parou."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Os agentes continuam trabalhando em pedidos longos enquanto cada turno avança. Um agente para quando 3 turnos seguidos não avançam, ou após 30 continuações automáticas.",
+          "Os agentes escolhem sozinhos pequenos detalhes, como um nome ou um formato de arquivo, e avisam o que escolheram. Eles perguntam só quando sua resposta muda o resultado.",
+          "A lista de servidores, seu perfil e seus créditos são atualizados nos seus outros dispositivos em cerca de 1 segundo."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Um agente do Claude Code se recupera quando o Claude Code não encontra a sessão salva de um chat. Antes, cada mensagem falhava com “No conversation found with session ID”.",
+          "Em um servidor em que você entrou, um chat com agente não para mais de atualizar depois de algumas mensagens.",
+          "No Windows, o OpenBot trava menos quando programas de agentes iniciam, param ou são verificados, e nos primeiros minutos após uma atualização.",
+          "Quando o Google bloqueia os modelos Gemini do seu plano até um horário de reinício, um agente do Antigravity espera até esse horário ou passa para o modelo reserva.",
+          "Um servidor hospedado reinicia sozinho uma vez quando seus agentes não iniciaram 15 minutos após o servidor ser iniciado.",
+          "A busca de chats está mais rápida, e as respostas do chat aparecem mais rápido."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.2",
     "date": "2026-11-29",
     "notices": [
