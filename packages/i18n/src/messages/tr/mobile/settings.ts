@@ -294,6 +294,9 @@ export const messages = {
   "mobile.settings.conversations.pullInfo": "Bilgi için yukarı çek",
   "mobile.settings.conversations.pullInfoFooter":
     "Bir sohbet, kanal veya mesaj dizisinde son mesajın ötesine yukarı çekip bırakarak bilgisini açın.",
+  "mobile.settings.conversations.showTimestamps": "Mesaj zaman damgalarını göster",
+  "mobile.settings.conversations.showTimestampsFooter":
+    "Her mesajın altında saati her zaman gösterir. Kapalıyken de saati görmek için sola kaydırabilir veya mesaja basılı tutabilirsiniz.",
   "mobile.settings.conversations.fullQualityPhotos": "Fotoğrafları tam kalitede gönder",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Bu kapalıyken uygulama her fotoğrafın daha küçük bir kopyasını gönderir, uzun kenarda en fazla 2048 piksel. Yavaş bağlantıda daha hızlı ulaşır. Orijinal fotoğrafı göndermek için açın.",

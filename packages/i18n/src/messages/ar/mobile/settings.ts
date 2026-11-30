@@ -305,6 +305,9 @@ export const messages = {
   "mobile.settings.conversations.pullInfo": "السحب لأعلى للمعلومات",
   "mobile.settings.conversations.pullInfoFooter":
     "اسحب لأعلى بعد آخر رسالة في محادثة أو قناة أو سلسلة ثم أفلت لفتح معلوماتها.",
+  "mobile.settings.conversations.showTimestamps": "إظهار طوابع الوقت للرسائل",
+  "mobile.settings.conversations.showTimestampsFooter":
+    "عرض الوقت دائمًا أسفل كل رسالة. عند إيقاف هذا الخيار، لا يزال بإمكانك السحب لليسار أو الضغط مطولًا على الرسالة لمعرفة وقتها.",
   "mobile.settings.conversations.fullQualityPhotos": "إرسال الصور بالجودة الكاملة",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "عند إيقاف هذا الخيار، يرسل التطبيق نسخة أصغر من كل صورة، حتى 2048 بكسل في الضلع الأطول. تصل أسرع على اتصال بطيء. فعّل هذا الخيار لإرسال الصورة الأصلية.",

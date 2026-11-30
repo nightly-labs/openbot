@@ -24,6 +24,11 @@ import {
   useCompactMessageActions,
 } from "../../compact-message-actions-preference";
 import { playSoundChoice, readTaskSound, setTaskSound } from "../../completion-sound";
+import {
+  readShowMessageTimestamps,
+  setShowMessageTimestamps,
+  useShowMessageTimestamps,
+} from "../../message-timestamps-preference";
 import { usePlatform } from "../../platform";
 import { readRestoreLastWorkspace, writeRestoreLastWorkspace } from "../../restore-workspace-preference";
 import { readSendShortcutMode, setSendShortcutMode, useSendShortcutMode } from "../../send-shortcut-preference";
@@ -142,6 +147,7 @@ const Settings = createSimpleContext({
         restoreLastWorkspace: readRestoreLastWorkspace(),
         showAgentSteps: readShowAgentSteps(),
         compactMessageActions: readCompactMessageActions(),
+        showMessageTimestamps: readShowMessageTimestamps(),
         soundFeedback: isActionSoundEnabled(),
         soundTheme: readActionSoundTheme(),
       },
@@ -169,6 +175,15 @@ const Settings = createSimpleContext({
       (compact) => {
         setGeneralSettings((current) =>
           current.compactMessageActions === compact ? current : { ...current, compactMessageActions: compact },
+        );
+      },
+    );
+    const showMessageTimestamps = useShowMessageTimestamps();
+    createEffect(
+      () => showMessageTimestamps(),
+      (show) => {
+        setGeneralSettings((current) =>
+          current.showMessageTimestamps === show ? current : { ...current, showMessageTimestamps: show },
         );
       },
     );
@@ -260,6 +275,9 @@ const Settings = createSimpleContext({
       }
       if (previous.compactMessageActions !== value.compactMessageActions) {
         setCompactMessageActions(value.compactMessageActions);
+      }
+      if (previous.showMessageTimestamps !== value.showMessageTimestamps) {
+        setShowMessageTimestamps(value.showMessageTimestamps);
       }
       if (previous.soundFeedback !== value.soundFeedback || previous.soundTheme !== value.soundTheme) {
         setActionSoundChoice(value.soundFeedback ? value.soundTheme : "off");

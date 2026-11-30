@@ -10,6 +10,7 @@ import type {
   ResponseStyle,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
+import { sameDisplayedMessageMinute } from "@openbot/i18n/format";
 import { isAgentTaskActive } from "@openbot/team-client/agent-tasks";
 import { Button, CopyButton, toast } from "@openbot/ui";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
@@ -74,6 +75,7 @@ import {
   MessageMenuItems,
   type MessageMenuItemsProps,
 } from "@openbot/ui/features/conversation/MessageRendering";
+import { MessageTimestamp } from "@openbot/ui/features/conversation/MessageTimestamp";
 import { type ChatBubbleStyle, ownMessageAuthor } from "@openbot/ui/features/conversation/own-bubble";
 import { QueuePanel } from "@openbot/ui/features/conversation/QueuePanel";
 import {
@@ -812,6 +814,15 @@ export function AgentThreadView(props: AgentThreadViewProps) {
           <For each={shownRows()} keyed={(message) => message.id}>
             {(message, index) => {
               const card = createMemo(() => props.messageCard?.(message(), quoteSelection));
+              const repeatedTime = () => {
+                const current = message();
+                const next = shownRows()[index() + 1];
+                return (
+                  next !== undefined &&
+                  continuesRunIds().has(next.id) &&
+                  sameDisplayedMessageMinute(format, current.createdAt, next.createdAt)
+                );
+              };
               const subagentGroup = () =>
                 props.subagents && message().kind === "subagents" ? message().subagents : undefined;
               const stepsInRow = () =>
@@ -876,7 +887,11 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                   <Show when={!stepsInRow()}>{stepsDisclosure()}</Show>
                   <Show when={message().kind !== "thinking" && agentMessageMarker(message())}>
                     {(marker) => (
-                      <article data-chat-search-message={message().id}>
+                      <article
+                        data-chat-search-message={message().id}
+                        class="message-status-with-time"
+                        tabindex={message().createdAt ? 0 : undefined}
+                      >
                         <ChatActionMarker
                           marker={marker()}
                           agents={props.agents}
@@ -895,12 +910,17 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                             />
                           </div>
                         </Show>
+                        <MessageTimestamp createdAt={message().createdAt} timeOnly />
                       </article>
                     )}
                   </Show>
                   <Show when={message().kind !== "thinking" && changeMarker(message())}>
                     {(marker) => (
-                      <article data-chat-search-message={message().id}>
+                      <article
+                        data-chat-search-message={message().id}
+                        class="message-status-with-time"
+                        tabindex={message().createdAt ? 0 : undefined}
+                      >
                         <ChatActionMarker
                           marker={marker()}
                           agents={props.agents}
@@ -908,6 +928,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                           onOpenSkill={props.changeMarkerActions?.onOpenSkill}
                           onOpenInstructions={props.changeMarkerActions?.onOpenInstructions}
                         />
+                        <MessageTimestamp createdAt={message().createdAt} timeOnly />
                       </article>
                     )}
                   </Show>
@@ -959,7 +980,8 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                           }}
                           actions={messageActions(message())}
                           steps={stepsInRow() ? stepsDisclosure() : undefined}
-                          actionTime={props.compactMessageActions === false}
+                          timeOnly
+                          repeatedTime={repeatedTime()}
                           actionsBeside={stepsInRow() || author(message()).kind === "you"}
                           menu={messageMenu(message())}
                           textAtOnce={plainActivity()}

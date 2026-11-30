@@ -298,6 +298,9 @@ export const messages = {
   "mobile.settings.conversations.pullInfo": "上に引いて情報を表示",
   "mobile.settings.conversations.pullInfoFooter":
     "チャット、チャンネル、スレッドで最新のメッセージより先まで上に引いて離すと、その情報が開きます。",
+  "mobile.settings.conversations.showTimestamps": "メッセージのタイムスタンプを表示",
+  "mobile.settings.conversations.showTimestampsFooter":
+    "各メッセージの下に時刻を常に表示します。オフの場合でも、左にスワイプするかメッセージを長押しして時刻を確認できます。",
   "mobile.settings.conversations.fullQualityPhotos": "写真を元の画質で送信",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "オフの場合、アプリは各写真の小さいコピー(長辺 最大 2048 ピクセル)を送信します。遅い接続でも早く届きます。元の写真を送信するにはオンにしてください。",

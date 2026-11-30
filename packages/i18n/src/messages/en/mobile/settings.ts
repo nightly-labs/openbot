@@ -367,6 +367,9 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.conversations.pullInfo": "Pull up for info",
   "mobile.settings.conversations.pullInfoFooter":
     "Pull up past the latest message in a chat, a channel or a thread, and release, to open its info.",
+  "mobile.settings.conversations.showTimestamps": "Show message timestamps",
+  "mobile.settings.conversations.showTimestampsFooter":
+    "Always show the time under each message. You can still swipe left or hold a message to check its time when this is off.",
   "mobile.settings.conversations.fullQualityPhotos": "Send photos at full quality",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "When this is off, the app sends a smaller copy of each photo, up to 2048 pixels on the long side. It arrives faster on a slow connection. Turn this on to send the original photo.",

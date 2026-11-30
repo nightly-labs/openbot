@@ -8,6 +8,7 @@ export type ChatDetailPreference = SwitchPreference;
 const thinking = switchPreference("openbot.mobile.showThinking.v1", true);
 const subagents = switchPreference("openbot.mobile.showSubagents.v1", true);
 const memoryChanges = switchPreference("openbot.mobile.showMemoryChanges.v1", true);
+const messageTimestamps = switchPreference("openbot.mobile.showMessageTimestamps.v1", false);
 
 export const useThinkingDisplayPreference = thinking.store;
 export const saveThinkingDisplayPreference = thinking.save;
@@ -15,9 +16,11 @@ export const useSubagentsDisplayPreference = subagents.store;
 export const saveSubagentsDisplayPreference = subagents.save;
 export const useMemoryChangesDisplayPreference = memoryChanges.store;
 export const saveMemoryChangesDisplayPreference = memoryChanges.save;
+export const useMessageTimestampsPreference = messageTimestamps.store;
+export const saveMessageTimestampsPreference = messageTimestamps.save;
 
 export async function loadChatDetailPreferences(): Promise<void> {
-  await Promise.all([thinking.load(), subagents.load(), memoryChanges.load()]);
+  await Promise.all([thinking.load(), subagents.load(), memoryChanges.load(), messageTimestamps.load()]);
 }
 
 export function useChatRowShown(

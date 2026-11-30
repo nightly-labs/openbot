@@ -141,6 +141,9 @@ export const messages = {
   "settings.compactMessageActions.title": "Kompakte Nachrichtenaktionen",
   "settings.compactMessageActions.description":
     "Zeigt Reagieren, Antworten und Mehr neben einer Nachricht und die Uhrzeit zwischen den Nachrichten. Ist es aus, stehen alle Aktionen und die Uhrzeit unter jeder Nachricht.",
+  "settings.showMessageTimestamps.title": "Zeitstempel für Nachrichten anzeigen",
+  "settings.showMessageTimestamps.description":
+    "Zeigt die Uhrzeit auf diesem Gerät und in diesem Browser immer neben jeder Chatnachricht an, ohne mit der Maus darüberzufahren.",
   "settings.busyMessage.title": "Agenten während der Arbeit steuern",
   "settings.busyMessage.description":
     "Neue Nachrichten fließen in die aktuelle Arbeit des Agenten ein, nicht in die Warteschlange. Bei Agenten, die das nicht können, warten sie in der Warteschlange.",

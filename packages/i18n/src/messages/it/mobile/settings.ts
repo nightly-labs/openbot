@@ -297,6 +297,9 @@ export const messages = {
   "mobile.settings.conversations.pullInfo": "Trascina in su per le info",
   "mobile.settings.conversations.pullInfoFooter":
     "In una chat, un canale o un thread trascina in su oltre l’ultimo messaggio e rilascia per aprirne le info.",
+  "mobile.settings.conversations.showTimestamps": "Mostra data e ora dei messaggi",
+  "mobile.settings.conversations.showTimestampsFooter":
+    "Mostra sempre l'orario sotto ogni messaggio. Quando è disattivato, puoi comunque scorrere verso sinistra o tenere premuto un messaggio per vedere l'orario.",
   "mobile.settings.conversations.fullQualityPhotos": "Invia le foto alla massima qualità",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Se è disattivato, l’app invia una copia più piccola di ogni foto, fino a 2048 pixel sul lato lungo. Arriva prima con una connessione lenta. Attivalo per inviare la foto originale.",

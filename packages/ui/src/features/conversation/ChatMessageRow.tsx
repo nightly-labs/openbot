@@ -20,6 +20,7 @@ import { chatBubbleColor, useBackdropBubbles } from "./BackdropBubbles";
 import type { ImageCopies } from "./ImageLightbox";
 import type { MessageImageFile } from "./MarkdownMessageText";
 import { conversationBubbleVariant, MessageBody } from "./MessageRendering";
+import { MessageTimestamp } from "./MessageTimestamp";
 import { solidBubbleTakesDarkText } from "./own-bubble";
 
 export interface ChatMessageAuthor {
@@ -36,6 +37,8 @@ export interface ChatMessageRowProps {
   author: ChatMessageAuthor;
   showAuthor?: boolean | undefined;
   showTime?: boolean | undefined;
+  timeOnly?: boolean | undefined;
+  repeatedTime?: boolean | undefined;
   showFull?: boolean | undefined;
   open?: boolean | undefined;
   animate?: boolean;
@@ -55,7 +58,6 @@ export interface ChatMessageRowProps {
   steps?: JSX.Element;
   actionsBeside?: boolean | undefined;
   actionRow?: boolean | undefined;
-  actionTime?: boolean | undefined;
   class?: string | undefined;
   "data-chat-search-message"?: string | undefined;
   onSelectAgent: (agentId: string) => void;
@@ -254,16 +256,24 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
     </Bubble>
   );
   const beside = () => props.actionsBeside === true && !member();
+  const timeInHeader = () => props.showTime === true && props.showAuthor === true && !own();
+  const messageTime = (header: boolean): JSX.Element => (
+    <MessageTimestamp
+      createdAt={props.message.createdAt}
+      timeOnly={props.timeOnly}
+      header={header}
+      repeated={!header && props.repeatedTime}
+    />
+  );
+  const showActionRow = () => props.actionRow !== false || (!timeInHeader() && Boolean(props.message.createdAt));
   const actionRow = (): JSX.Element => (
     <div class="message-action-row">
-      {props.actions}
-      <Show when={props.actionTime !== false && (!props.showAuthor || own())}>
-        <time class="message-time" datetime={props.message.createdAt}>
-          {props.message.time}
-        </time>
-      </Show>
-      <Show when={steps.toArray().length > 0}>
-        <div class="message-steps">{steps()}</div>
+      <Show when={!timeInHeader()}>{messageTime(false)}</Show>
+      <Show when={props.actionRow !== false}>
+        {props.actions}
+        <Show when={steps.toArray().length > 0}>
+          <div class="message-steps">{steps()}</div>
+        </Show>
       </Show>
     </div>
   );
@@ -303,11 +313,7 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
                 </Button>
               )}
             </Show>
-            <Show when={props.showTime}>
-              <time class="message-time" datetime={props.message.createdAt}>
-                {props.message.time}
-              </time>
-            </Show>
+            <Show when={timeInHeader()}>{messageTime(true)}</Show>
           </MessageHeader>
         </Show>
         <div class="message-shell">
@@ -320,9 +326,9 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
               ))}
             </div>
           </Show>
-          <Show when={props.actionRow !== false && beside()}>{actionRow()}</Show>
+          <Show when={showActionRow() && beside()}>{actionRow()}</Show>
         </div>
-        <Show when={props.actionRow !== false && !beside()}>{actionRow()}</Show>
+        <Show when={showActionRow() && !beside()}>{actionRow()}</Show>
       </MessageContent>
     </>
   );
@@ -348,6 +354,7 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
           );
         }}
         role="article"
+        tabIndex={props.menu || props.actions || props.message.createdAt ? 0 : undefined}
         data-slot="message"
         data-align={person() ? "end" : "start"}
         aria-label={t("chat.row.label", { name: props.author.name })}
