@@ -1300,10 +1300,17 @@ export class SignalService {
       }) as const;
     const ingress = socketId ? this.#peers.get(socketId) : undefined;
     const large = delivery.body.byteLength > SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT;
-    if (large && ingress && !ingress.largeSlackBodies) return Effect.succeed<SlackDeliveryResponse>(TOO_LARGE);
+    if (large && ingress && !ingress.largeSlackBodies)
+      return Effect.succeed<SlackDeliveryResponse>(delivery.chatter ? { status: 200 } : TOO_LARGE);
     if (!ingress) {
       this.#undelivered("slack");
-      if (large) return Effect.succeed<SlackDeliveryResponse>(delivery.chatter ? { status: 200 } : UNAVAILABLE);
+      if (large) {
+        if (delivery.wakes && this.#queue.enabled)
+          this.#fork(
+            this.#queue.wakeOnly({ platform: "slack", appId, teamId }, queueRouteKey("slack", route), () => true),
+          );
+        return Effect.succeed<SlackDeliveryResponse>(delivery.chatter ? { status: 200 } : UNAVAILABLE);
+      }
       return this.#keep(
         { platform: "slack", appId, teamId },
         route,

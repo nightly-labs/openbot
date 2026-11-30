@@ -241,6 +241,9 @@ const STARTING_WEBHOOK_ROUTES: Record<string, string> = { "route-starting-d": "h
 let failNextWebhookWake = "route-sleeping-c";
 const webhookWakes: Array<{ routeId: string; wake: boolean }> = [];
 const hostWakes: Array<{ hostId: string; wake: boolean }> = [];
+const slackWakes: Array<{ teamId: string; wake: boolean }> = [];
+const SLEEPING_SLACK_TEAM = "T0E2ESLEEPS";
+const SLEEPING_SLACK_HOST_ID = "host-slack-sleeping";
 function readBody(request: IncomingMessage): Promise<string> {
   return new Promise((resolveBody, reject) => {
     const chunks: Buffer[] = [];
@@ -301,6 +304,11 @@ function startControlPlane(port: number): Promise<Server> {
         if (payload.route.chatId === FAILED_LOOKUP_CHAT) return answer(500);
         if (TELEGRAM_WAKE_CHECK_CHATS.has(payload.route.chatId))
           return answer(200, { hostId: TELEGRAM_WAKE_CHECK_HOST_ID, state: payload.wake ? "starting" : "sleeping" });
+      }
+      if (payload.route?.platform === "slack") {
+        slackWakes.push({ teamId: payload.route.teamId, wake: payload.wake });
+        if (payload.route.teamId === SLEEPING_SLACK_TEAM)
+          return answer(200, { hostId: SLEEPING_SLACK_HOST_ID, state: payload.wake ? "starting" : "sleeping" });
       }
       if (payload.route?.platform === "webhook") {
         webhookWakes.push({ routeId: payload.route.routeId, wake: payload.wake });
@@ -1248,12 +1256,12 @@ try {
       await peer.next((frame) => frame.includes('"type":"ready"'), "ready after a Slack hello");
       return peer;
     };
-    const slackEvent = (teamId: string, bytes: number, channelType = "channel") => {
+    const slackEvent = (teamId: string, bytes: number, eventType = "app_mention") => {
       const empty = JSON.stringify({
         type: "event_callback",
         api_app_id: SLACK_APP_ID,
         team_id: teamId,
-        event: { type: "app_mention", channel_type: channelType, text: "" },
+        event: { type: eventType, channel_type: "channel", text: "" },
       });
       return empty.replace('"text":""', `"text":"${"x".repeat(bytes - empty.length)}"`);
     };
@@ -1282,8 +1290,10 @@ try {
     );
     const released = await slackIngress("host-slack-released", "T0E2ERELEASED", false);
     const releasedLarge = await post(slackEvent("T0E2ERELEASED", SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT + 1));
+    const releasedChatter = await post(slackEvent("T0E2ERELEASED", large, "message"));
     const releasedSmall = await post(slackEvent("T0E2ERELEASED", SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT));
     expect(releasedLarge === 413, `a large body to a released host: ${releasedLarge}`);
+    expect(releasedChatter === 200, `large chatter to a released host: ${releasedChatter}`);
     expect(releasedSmall === 200, `a 64 KiB body to a released host after the refusal: ${releasedSmall}`);
     const releasedBytes = deliveredBytes(released);
     expect(
@@ -1292,10 +1302,20 @@ try {
     );
     expect(released.socket.readyState === WebSocket.OPEN, "The released host socket closed.");
     const offlineMention = await post(slackEvent("T0E2ELARGEOFF", large));
+    const offlineChatter = await post(slackEvent("T0E2ELARGEOFF", large, "message"));
     expect(offlineMention === 503, `a large mention for a host with no socket: ${offlineMention}`);
+    expect(offlineChatter === 200, `large chatter for a host with no socket: ${offlineChatter}`);
+    const sleepingChatter = await post(slackEvent(SLEEPING_SLACK_TEAM, large, "message"));
+    const sleepingMention = await post(slackEvent(SLEEPING_SLACK_TEAM, large));
+    const woke = () => slackWakes.some((call) => call.teamId === SLEEPING_SLACK_TEAM && call.wake);
+    const deadline = Date.now() + WAIT_MS;
+    while (!woke() && Date.now() < deadline) await new Promise((wake) => setTimeout(wake, 50));
+    expect(sleepingMention === 503, `a large mention for a sleeping host: ${sleepingMention}`);
+    expect(sleepingChatter === 200, `large chatter for a sleeping host: ${sleepingChatter}`);
+    expect(woke(), `Signal did not wake the sleeping host: ${JSON.stringify(slackWakes)}`);
     current.socket.close();
     released.socket.close();
-    return `current host: ${large} B 200, ${largest} B 200, ${largest + 1} B 413; released host: large 413, 64 KiB 200, socket open; no socket: 503`;
+    return `current host: ${large} B 200, ${largest} B 200, ${largest + 1} B 413; released host: large 413, large chatter 200, 64 KiB 200, socket open; no socket: mention 503, chatter 200; sleeping host: mention 503 and a wake`;
   });
 
   await check("A Slack request or an account event with a body that does not end gets 413", async () => {
