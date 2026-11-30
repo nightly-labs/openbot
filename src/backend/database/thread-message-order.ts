@@ -121,6 +121,7 @@ export function keepNewMessagesAfterStored(
     db,
     "SELECT created_at FROM projection_thread_messages WHERE thread_id = ? AND message_id = ?",
   );
+  const unstored: Array<{ message: ConversationMessage; createdAt: number }> = [];
   for (const message of messages) {
     const stored = databaseRow(storedTime.get(threadId, message.id));
     if (stored) {
@@ -129,7 +130,10 @@ export function keepNewMessagesAfterStored(
       continue;
     }
     const createdAt = Date.parse(message.createdAt);
-    if (!Number.isFinite(createdAt)) continue;
+    if (Number.isFinite(createdAt)) unstored.push({ message, createdAt });
+  }
+  unstored.sort((left, right) => left.createdAt - right.createdAt);
+  for (const { message, createdAt } of unstored) {
     if (createdAt > floor) {
       floor = createdAt;
       continue;

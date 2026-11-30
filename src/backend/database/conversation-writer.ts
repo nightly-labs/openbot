@@ -69,7 +69,6 @@ export class ConversationWriter {
       ...written,
       messages: withoutDeletedMessages(this.#core.connection, threadId, written.messages),
     };
-    keepNewMessagesAfterStored(this.#core.connection, threadId, snapshot.messages);
     const recovery = conversationRecoveryState(this.#core.connection, threadId, snapshot.activeTurnId);
     const result = this.#core.dispatch(
       commandId,
