@@ -1,13 +1,13 @@
 import { Effect, Schema } from "effect";
 import type { AutoUpdater } from "electron";
 
-export type SquirrelUpdater = Pick<AutoUpdater, "checkForUpdates" | "once" | "removeListener">;
+type SquirrelUpdater = Pick<AutoUpdater, "checkForUpdates" | "once" | "removeListener">;
 
-export class SquirrelStageFailed extends Schema.TaggedError<SquirrelStageFailed>()("SquirrelStageFailed", {
+class SquirrelStageFailed extends Schema.TaggedError<SquirrelStageFailed>()("SquirrelStageFailed", {
   message: Schema.String,
 }) {}
 
-export const SQUIRREL_STAGE_TIMEOUT_MS = 120_000;
+const SQUIRREL_STAGE_TIMEOUT_MS = 240_000;
 
 export function stageSquirrelUpdate(
   nativeUpdater: SquirrelUpdater,

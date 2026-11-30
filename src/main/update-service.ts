@@ -607,10 +607,16 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#installStarted = true;
       this.#operation = "install";
       this.#setStatus({ phase: "installing", progress: 100, message: null, errorCode: null });
+      const staged = yield* Effect.result(Effect.suspend(() => this.#options.stageInstall?.() ?? Effect.void));
+      if (Result.isFailure(staged)) {
+        logUpdateFailure("OpenBot could not stage the update.", staged.failure.cause);
+        if (this.#installGeneration === generation) this.#reopenInstall();
+        return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) });
+      }
+      if (this.#installGeneration !== generation) return;
+      this.#armPhaseTimer();
       const installed = yield* Effect.result(
         Effect.gen({ self: this }, function* () {
-          if (this.#options.stageInstall) yield* this.#options.stageInstall();
-          if (this.#installGeneration !== generation) return;
           this.#teardownCommitted = true;
           yield* updateIO(() => this.#options.beforeInstall());
           if (this.#installGeneration !== generation) return;
@@ -646,6 +652,12 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) });
       }
     }).pipe(Effect.uninterruptible);
+  }
+
+  #reopenInstall(): void {
+    this.#installStarted = false;
+    this.#activeInstall = null;
+    this.#markReady(this.#downloadedVersion);
   }
 
   #siblingSessionMessage(siblings: readonly OpenBotSiblingInstance[]): string {
