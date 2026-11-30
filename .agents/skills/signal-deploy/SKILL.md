@@ -190,8 +190,18 @@ Report the results of steps 1 to 3 and get approval. Then follow "Deployment pro
 - Tag the running image as `openbot-remote-api:before-<tag>` before the build.
 - Build from the release directory. The document's build command passes its name, the tag commit,
   as `--build-arg OPENBOT_SOURCE_COMMIT`, and stops when the name is not a full commit SHA.
-- Run the Compose commands with `-p openbot-remote`, and build only `remote-api`. The slots use the
-  same image name (`openbot-remote-remote-api`), so this build also serves them.
+- Run the Compose commands with `-p openbot-remote`, and build `remote-api` and `capacity-report`.
+  The slots use the same image name (`openbot-remote-remote-api`), so this build also serves them.
+  `capacity-report` has its own image: when it stays old, it can fail to read the metrics of the
+  slots, and the TURN and Signal reports in OpenPanel go to 0 (2026-11-29 to 2026-11-30 on 4 homes).
+- After the start or the handoff below, recreate the reporter. It has no sockets, so this needs no
+  handoff:
+
+  ```sh
+  remote/bin/dotenvx run --overload -f remote/.env.production -fk remote/.env.keys -- \
+    docker compose -p openbot-remote -f remote/compose.yaml up -d --no-build --no-deps --force-recreate capacity-report
+  ```
+
 - On a **single** home, start only `remote-api` as the document says.
 - On a **slots** home, do not run `up` for a slot that runs: that recreates it and closes its sockets
   without a handoff. Run the handoff script instead:
@@ -212,6 +222,9 @@ Report the results of steps 1 to 3 and get approval. Then follow "Deployment pro
 
 ## 5. Verify
 
+- `docker exec openbot-remote-capacity-report-1 sha256sum src/capacity-report.ts` matches
+  `remote/api/src/capacity-report.ts` of the tag, and `docker logs openbot-remote-capacity-report-1`
+  shows no `Capacity report failed.` 1 minute after the start.
 - `docker inspect openbot-remote-remote-api-1 --format '{{.Image}} {{.State.Health.Status}}'` shows
   the new image and `healthy`. On a slots home, inspect the running slot
   (`openbot-remote-remote-api-blue-1` or `openbot-remote-remote-api-green-1`), and check that the
