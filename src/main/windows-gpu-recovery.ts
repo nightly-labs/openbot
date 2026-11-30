@@ -1,5 +1,5 @@
 import { createOpenBotLogger } from "@openbot/logging";
-import { app, powerMonitor } from "electron";
+import { app } from "electron";
 
 const SOFTWARE_SESSION_ARGUMENT = "--openbot-software-rendering-session";
 const RESTART_LOOP_LIMIT = 10;
@@ -15,9 +15,15 @@ export interface ConfigureWindowsGpuOptions {
   argv?: string[];
 }
 
+export interface SoftwareRestart {
+  whenIdle: () => void;
+  now: () => void;
+}
+
 export interface WindowsGpuRecovery {
   softwareSession: boolean;
-  onSoftwareRestart(request: () => void): void;
+  onSoftwareRestart(restart: SoftwareRestart): void;
+  setSessionEnding(ending: boolean): void;
 }
 
 let softwareRestartWanted = false;
@@ -31,12 +37,17 @@ export function configureWindowsGpu(options: ConfigureWindowsGpuOptions): Window
   const markerIndex = argv.indexOf(SOFTWARE_SESSION_ARGUMENT);
   if (markerIndex > 0) argv.splice(markerIndex, 1);
   const softwareSession = markerIndex > 0;
-  let requestRestart: (() => void) | null = null;
+  let restart: SoftwareRestart | null = null;
+  let quitting = false;
+  let sessionEnding = false;
   const recovery: WindowsGpuRecovery = {
     softwareSession,
-    onSoftwareRestart(request) {
-      requestRestart = request;
-      if (softwareRestartWanted) request();
+    onSoftwareRestart(handlers) {
+      restart = handlers;
+      if (softwareRestartWanted) handlers.whenIdle();
+    },
+    setSessionEnding(ending) {
+      sessionEnding = ending;
     },
   };
   if ((options.platform ?? process.platform) !== "win32") return recovery;
@@ -46,23 +57,33 @@ export function configureWindowsGpu(options: ConfigureWindowsGpuOptions): Window
     logger.warn("The GPU process stopped many times in the previous run, so this run renders on the CPU.");
   }
   if (!options.ownsInstance) return recovery;
-  let stopping = false;
-  const stop = () => {
-    stopping = true;
-  };
-  app.once("before-quit", stop);
-  void app.whenReady().then(() => powerMonitor.on("shutdown", stop));
-  const recentExits = exitWindow(RESTART_LOOP_WINDOW_MS);
+  app.once("before-quit", () => {
+    quitting = true;
+  });
+  let recentExits = exitWindow(RESTART_LOOP_WINDOW_MS);
   const repeatedExits = exitWindow(REPEATED_FAILURE_WINDOW_MS);
   app.on("child-process-gone", (_event, details) => {
-    if (stopping || details.type !== "GPU" || details.reason === "clean-exit") return;
+    if (quitting || sessionEnding || details.type !== "GPU" || details.reason === "clean-exit") return;
     const now = performance.now();
     const restartLoop = recentExits(now) >= RESTART_LOOP_LIMIT;
     const repeatedFailure = repeatedExits(now) >= REPEATED_FAILURE_LIMIT;
     const stopped = `The GPU process stopped (${details.reason}, exit code ${details.exitCode}).`;
     if (softwareSession && restartLoop) {
-      stopping = true;
+      quitting = true;
       logger.error(`${stopped} It stopped ${RESTART_LOOP_LIMIT} times in 60 s on the CPU too, so OpenBot quits.`);
+      app.quit();
+      return;
+    }
+    if (softwareRestartWanted && restartLoop && !softwareSession) {
+      quitting = true;
+      logger.error(
+        `${stopped} It still stops ${RESTART_LOOP_LIMIT} times in 60 s, so OpenBot restarts on the CPU now.`,
+      );
+      if (restart) {
+        restart.now();
+        return;
+      }
+      app.relaunch({ args: [...process.argv.slice(1), SOFTWARE_SESSION_ARGUMENT] });
       app.quit();
       return;
     }
@@ -71,8 +92,9 @@ export function configureWindowsGpu(options: ConfigureWindowsGpuOptions): Window
       return;
     }
     softwareRestartWanted = true;
+    recentExits = exitWindow(RESTART_LOOP_WINDOW_MS);
     logger.warn(`${stopped} It stops too often, so OpenBot restarts on the CPU when the agents are idle.`);
-    requestRestart?.();
+    restart?.whenIdle();
   });
   return recovery;
 }

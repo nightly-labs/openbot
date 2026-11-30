@@ -112,8 +112,9 @@ empty or flicker for a moment. Earlier versions closed all of OpenBot after a fe
 When the GPU process stops 6 times in 30 minutes, or 10 times in 60 seconds, OpenBot shows "OpenBot
 restarts when the agents are idle". When no work runs, it restarts and renders on the CPU until the
 next start. OpenBot saves no file for this: the next start uses the GPU again. Click "Restart now" to
-restart at once, or "Cancel restart" to stay on the GPU. If the GPU process also stops 10 times in 60
-seconds on the CPU, OpenBot quits. A GPU process that stops while OpenBot quits or Windows shuts down
+restart at once, or "Cancel restart" to stay on the GPU. If the GPU process still stops 10 times in 60
+seconds after that, OpenBot restarts on the CPU at once. If it also stops 10 times in 60 seconds on the
+CPU, OpenBot quits. A GPU process that stops while OpenBot quits or Windows shuts down
 does not count.
 
 ## OpenBot does not start on Linux when the monitor is off

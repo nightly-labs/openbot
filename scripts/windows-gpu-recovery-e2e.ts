@@ -37,6 +37,8 @@ interface Launch {
   ready: ReadyLine;
   exited: Promise<number | null>;
   restartFile: string;
+  restartNowFile: string;
+  sessionEndFile: string;
 }
 
 interface Step {
@@ -84,13 +86,33 @@ try {
     readFileSync(await until(() => existsSync(launch.restartFile) && launch.restartFile, "a restart request"), "utf8"),
   );
   assert.deepEqual(restart.relaunchArguments, [SOFTWARE_SESSION_ARGUMENT]);
-  for (let exit = 0; exit < 14; exit += 1) gpuProcess = await stopGpuProcess(launch, gpuProcess);
+  for (let exit = 0; exit < 8; exit += 1) gpuProcess = await stopGpuProcess(launch, gpuProcess);
+  assert.equal(existsSync(launch.restartNowFile), false, "the restart waits for idle while the loop is short");
   steps.push({
-    step: "GPU process restart loop on the GPU",
+    step: "GPU process exits on the GPU ask for a restart when idle",
     ready: launch.ready,
-    gpuProcessExits: 20,
+    gpuProcessExits: 14,
     relaunchArguments: restart.relaunchArguments,
   });
+  const continued = await stopGpuUntilExit(launch, 40);
+  assert.equal(continued.exitCode, 0, "a loop that continues after the request restarts through a clean quit");
+  const restartNow = JSON.parse(readFileSync(launch.restartNowFile, "utf8"));
+  assert.deepEqual(restartNow.relaunchArguments, [SOFTWARE_SESSION_ARGUMENT]);
+  steps.push({
+    step: "a GPU process loop that continues restarts on the CPU at once",
+    ready: launch.ready,
+    ...continued,
+    relaunchArguments: restartNow.relaunchArguments,
+  });
+
+  launch = await start();
+  launch.child.stdin?.write("session-end\n");
+  await until(() => existsSync(launch.sessionEndFile), "the session end reaches the app");
+  gpuProcess = await until(() => descendantWithType(launch.ready.pid, "gpu-process"), "a GPU process");
+  for (let exit = 0; exit < 12; exit += 1) gpuProcess = await stopGpuProcess(launch, gpuProcess);
+  assert.equal(existsSync(launch.restartFile), false, "GPU process exits during a session end do not count");
+  assert.equal(existsSync(launch.restartNowFile), false, "GPU process exits during a session end do not count");
+  steps.push({ step: "GPU process exits during a Windows session end", ready: launch.ready, gpuProcessExits: 12 });
   await quit(launch);
 
   launch = await start([SOFTWARE_SESSION_ARGUMENT]);
@@ -123,6 +145,8 @@ async function start(extraArguments: string[] = []): Promise<Launch> {
   launchCount += 1;
   const readyFile = join(root, `ready-${launchCount}.json`);
   const restartFile = join(root, `restart-${launchCount}.json`);
+  const restartNowFile = join(root, `restart-now-${launchCount}.json`);
+  const sessionEndFile = join(root, `session-end-${launchCount}`);
   const log = openSync(join(OUT, `electron-${launchCount}.log`), "w");
   const child = spawn(
     electronPath,
@@ -131,6 +155,8 @@ async function start(extraArguments: string[] = []): Promise<Launch> {
       `--user-data=${join(root, `user-data-${launchCount}`)}`,
       `--ready-file=${readyFile}`,
       `--restart-file=${restartFile}`,
+      `--restart-now-file=${restartNowFile}`,
+      `--session-end-file=${sessionEndFile}`,
       ...extraArguments,
     ],
     { env: withoutElectronRuntimeFlags(process.env), stdio: ["pipe", log, log] },
@@ -144,7 +170,14 @@ async function start(extraArguments: string[] = []): Promise<Launch> {
   });
   await until(() => existsSync(readyFile) || stopped, "the app is ready");
   assert.equal(stopped, false, `Electron stopped before it was ready: see ${OUT}`);
-  return { child, ready: JSON.parse(readFileSync(readyFile, "utf8")), exited, restartFile };
+  return {
+    child,
+    ready: JSON.parse(readFileSync(readyFile, "utf8")),
+    exited,
+    restartFile,
+    restartNowFile,
+    sessionEndFile,
+  };
 }
 
 async function stopGpuUntilExit(

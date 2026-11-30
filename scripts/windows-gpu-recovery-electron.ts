@@ -15,9 +15,14 @@ const withoutRecovery = process.argv.includes("--without-recovery");
 const recovery = withoutRecovery ? null : configureWindowsGpu({ ownsInstance: true, platform: "win32" });
 const softwareMarkerLeft = process.argv.some((item) => item.startsWith("--openbot-software-rendering"));
 void app.whenReady().then(async () => {
-  recovery?.onSoftwareRestart(() =>
-    writeFileSync(argument("restart-file"), JSON.stringify({ relaunchArguments: windowsGpuRelaunchArguments() })),
-  );
+  recovery?.onSoftwareRestart({
+    whenIdle: () =>
+      writeFileSync(argument("restart-file"), JSON.stringify({ relaunchArguments: windowsGpuRelaunchArguments() })),
+    now: () => {
+      writeFileSync(argument("restart-now-file"), JSON.stringify({ relaunchArguments: windowsGpuRelaunchArguments() }));
+      app.quit();
+    },
+  });
   const window = new BrowserWindow({ width: 480, height: 320 });
   await window.loadURL(`data:text/html,${encodeURIComponent("<body>Windows GPU recovery</body>")}`);
   writeFileSync(
@@ -32,6 +37,10 @@ void app.whenReady().then(async () => {
   );
   process.stdin.setEncoding("utf8");
   process.stdin.on("data", (chunk: string) => {
+    if (chunk.includes("session-end")) {
+      recovery?.setSessionEnding(true);
+      writeFileSync(argument("session-end-file"), "ending");
+    }
     if (chunk.includes("quit")) app.quit();
   });
   process.stdin.on("end", () => app.quit());
