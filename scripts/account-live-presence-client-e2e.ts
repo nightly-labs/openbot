@@ -12,6 +12,7 @@ import {
   encodeAccountLivePresence,
 } from "@openbot/contracts/account-live";
 import { sourceText } from "@openbot/i18n/source";
+import { ACCOUNT_LIVE_RECONNECT_SPREAD_MS, ACCOUNT_LIVE_RETRY_MIN_MS } from "@openbot/team-client/account-live";
 import { plugin, type ServerWebSocket } from "bun";
 import { Effect } from "effect";
 
@@ -27,6 +28,7 @@ const TIMER_SLACK_MS = 400;
 const QUIET_WINDOW_MS = 2_500;
 const SLOW_RETRY_MIN_MS = 4 * 60_000;
 const WAIT_LIMIT_MS = 10_000;
+const ACCOUNT_LIVE_RETRY_WAIT_MS = ACCOUNT_LIVE_RETRY_MIN_MS + ACCOUNT_LIVE_RECONNECT_SPREAD_MS + WAIT_LIMIT_MS;
 
 delete process.env.ELECTRON_RENDERER_URL;
 
@@ -201,13 +203,13 @@ function sleep(ms: number): Promise<void> {
   return new Promise((done) => realSetTimeout(done, ms));
 }
 
-async function waitFor(read: () => boolean, label: string): Promise<void> {
-  const deadline = Date.now() + WAIT_LIMIT_MS;
+async function waitFor(read: () => boolean, label: string, limitMs = WAIT_LIMIT_MS): Promise<void> {
+  const deadline = Date.now() + limitMs;
   while (Date.now() < deadline) {
     if (read()) return;
     await sleep(20);
   }
-  throw new Error(`No ${label} within ${WAIT_LIMIT_MS / 1000} s.`);
+  throw new Error(`No ${label} within ${limitMs / 1000} s.`);
 }
 
 async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
@@ -286,6 +288,7 @@ const accountLive = createAccountLiveConnection({
     delivered.push(presence);
     manager.acceptHostPresence(presence);
   },
+  presenceLost: () => manager.hostPresenceLost(),
 });
 
 function summary() {
@@ -366,6 +369,31 @@ try {
     return detail;
   });
 
+  await step(
+    "a lost account live socket clears the offline mark, so a lost online message cannot hold the slow retry",
+    async () => {
+      const socket = liveSocket;
+      assert.ok(socket, "The account live socket is not open.");
+      const upgradesBefore = liveUpgrades.length;
+      const closedAt = Date.now();
+      socket.close(1011, "e2e");
+      await waitFor(
+        () => attemptsSince(closedAt) >= 1,
+        "reconnect after the account live socket closed",
+        ACCOUNT_LIVE_RETRY_WAIT_MS,
+      );
+      const first = transport.attempts.find((attempt) => attempt.hostId === HOST_ID && attempt.at >= closedAt);
+      await waitFor(
+        () => liveSocket !== null && liveUpgrades.length > upgradesBefore,
+        "account live socket again",
+        ACCOUNT_LIVE_RETRY_WAIT_MS,
+      );
+      const detail = { reconnectAfterMs: first ? first.at - closedAt : null, limitMs: SLOW_RETRY_MIN_MS };
+      assert.ok(detail.reconnectAfterMs !== null && detail.reconnectAfterMs < SLOW_RETRY_MIN_MS);
+      return detail;
+    },
+  );
+
   await step("online starts a reconnect within about 1 s", async () => {
     const sentAt = sendPresence(HOST_ID, true, 2_000);
     await waitFor(() => attemptsSince(sentAt) >= 1, "reconnect after online");
@@ -389,6 +417,7 @@ try {
       known: (hostId) => hostId === HOST_ID,
       offline: (hostId) => routed.push(`offline:${hostId}`),
       online: (hostId) => routed.push(`online:${hostId}`),
+      cleared: (hostId) => routed.push(`cleared:${hostId}`),
     });
     router.accept({ type: "presence", host: UNKNOWN_HOST_ID, online: false, at: 1 });
     router.accept({ type: "presence", host: UNKNOWN_HOST_ID, online: true, at: 2 });
@@ -485,6 +514,81 @@ try {
     }
   });
 
+  await step("the shared recovery keeps an online message that arrives during a connect attempt", async () => {
+    const attempts: number[] = [];
+    const gate: { release?: () => void } = {};
+    const recovery = createRemoteConnectionRecovery(
+      async () => {
+        attempts.push(Date.now());
+        if (attempts.length === 2)
+          await new Promise<void>((done) => {
+            gate.release = done;
+          });
+        throw new Error("The probe host is not reachable.");
+      },
+      () => undefined,
+      () => undefined,
+    );
+    try {
+      recovery.setActive(true);
+      await waitFor(() => attempts.length >= 1, "first attempt");
+      recovery.resetBackoff();
+      await waitFor(() => gate.release !== undefined, "running attempt");
+      const marked = recovery.hostOffline();
+      recovery.hostOnline();
+      const failedAt = Date.now();
+      gate.release?.();
+      await waitFor(() => attempts.length >= 3, "attempt after the online message");
+      const detail = { marked, nextAttemptAfterMs: (attempts[2] ?? Number.POSITIVE_INFINITY) - failedAt };
+      assert.equal(marked, true);
+      assert.ok(detail.nextAttemptAfterMs <= TIMER_SLACK_MS, "The online message was lost during the attempt.");
+      return detail;
+    } finally {
+      recovery.dispose();
+    }
+  });
+
+  await step("the shared router clears the offline marks when the account live socket is lost", async () => {
+    const statuses: string[] = [];
+    const recovery = createRemoteConnectionRecovery(
+      async () => {
+        throw new Error("The probe host is not reachable.");
+      },
+      () => undefined,
+      (status) => statuses.push(`${status.phase}:${status.remainingSeconds}`),
+    );
+    const routed: string[] = [];
+    const router = createHostPresenceRouter({
+      known: (hostId) => hostId === HOST_ID,
+      offline: (hostId) => {
+        routed.push(`offline:${hostId}`);
+        recovery.hostOffline();
+      },
+      online: (hostId) => routed.push(`online:${hostId}`),
+      cleared: (hostId) => {
+        routed.push(`cleared:${hostId}`);
+        recovery.hostPresenceCleared();
+      },
+    });
+    try {
+      recovery.setActive(true);
+      await waitFor(() => statuses.at(-1)?.startsWith("waiting:") === true, "first wait");
+      router.accept({ type: "presence", host: HOST_ID, online: false, at: 1 });
+      const slowWait = Number(statuses.at(-1)?.split(":")[1]);
+      router.lost();
+      const waitAfterLost = Number(statuses.at(-1)?.split(":")[1]);
+      router.lost();
+      const detail = { routed, slowWait, waitAfterLost };
+      assert.deepEqual(routed, [`offline:${HOST_ID}`, `cleared:${HOST_ID}`]);
+      assert.ok(slowWait >= SLOW_RETRY_MIN_MS / 1000 - 5, "The offline wait is short.");
+      assert.ok(waitAfterLost < SLOW_RETRY_MIN_MS / 1000, "The lost socket kept the slow retry.");
+      return detail;
+    } finally {
+      router.stop();
+      recovery.dispose();
+    }
+  });
+
   await step("the shared router spreads online calls over at most 1 s", async () => {
     const calls: { hostId: string; afterMs: number }[] = [];
     const startedAt = Date.now();
@@ -493,6 +597,7 @@ try {
         known: () => true,
         offline: () => undefined,
         online: (hostId) => calls.push({ hostId, afterMs: Date.now() - startedAt }),
+        cleared: () => undefined,
       },
       () => 0.999,
     );

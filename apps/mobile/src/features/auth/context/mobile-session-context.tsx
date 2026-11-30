@@ -48,6 +48,11 @@ import { resolveSessionValidation } from "./session-validation";
 
 export type MobileAccountLiveEvent = "servers" | "live";
 
+interface HostPresenceListener {
+  accept(presence: AccountLivePresence): void;
+  lost(): void;
+}
+
 interface MobileSessionContextValue {
   loading: boolean;
   session: MobileSession | null;
@@ -60,7 +65,7 @@ interface MobileSessionContextValue {
   sendAnalyticsChoice: () => Promise<void>;
   accountCheckIntervalMs: () => number;
   subscribeAccountLive: (listener: (event: MobileAccountLiveEvent) => void) => () => void;
-  subscribeHostPresence: (listener: (presence: AccountLivePresence) => void) => () => void;
+  subscribeHostPresence: (listener: HostPresenceListener) => () => void;
   requestLiveTicket: (sessionId: string, clientPublicKey: string) => Promise<RemoteSessionTicket | null>;
 }
 
@@ -97,8 +102,8 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       listeners.delete(listener);
     };
   }, []);
-  const hostPresenceListeners = useRef(new Set<(presence: AccountLivePresence) => void>());
-  const subscribeHostPresence = useCallback((listener: (presence: AccountLivePresence) => void) => {
+  const hostPresenceListeners = useRef(new Set<HostPresenceListener>());
+  const subscribeHostPresence = useCallback((listener: HostPresenceListener) => {
     const listeners = hostPresenceListeners.current;
     listeners.add(listener);
     return () => {
@@ -206,10 +211,11 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
           accountLiveActive.current = next;
           controller.intervalChanged();
           notifyAccountLive("live");
+          if (!next) for (const listener of hostPresenceListeners.current) listener.lost();
         },
         presence: (presence) => {
           if (!active) return;
-          for (const listener of hostPresenceListeners.current) listener(presence);
+          for (const listener of hostPresenceListeners.current) listener.accept(presence);
         },
       },
     );

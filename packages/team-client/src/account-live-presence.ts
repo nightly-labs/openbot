@@ -7,10 +7,12 @@ export interface HostPresenceTargets {
   readonly known: (hostId: string) => boolean;
   readonly offline: (hostId: string) => void;
   readonly online: (hostId: string) => void;
+  readonly cleared: (hostId: string) => void;
 }
 
 export interface HostPresenceRouter {
   accept(presence: AccountLivePresence): void;
+  lost(): void;
   stop(): void;
 }
 
@@ -19,6 +21,7 @@ export function createHostPresenceRouter(
   random: () => number = Math.random,
 ): HostPresenceRouter {
   const pendingOnline = new Map<string, ReturnType<typeof setTimeout>>();
+  const offlineHosts = new Set<string>();
   let stopped = false;
 
   const cancelOnline = (hostId: string) => {
@@ -34,9 +37,11 @@ export function createHostPresenceRouter(
       const { host } = presence;
       cancelOnline(host);
       if (!presence.online) {
+        offlineHosts.add(host);
         targets.offline(host);
         return;
       }
+      offlineHosts.delete(host);
       pendingOnline.set(
         host,
         setTimeout(
@@ -48,8 +53,15 @@ export function createHostPresenceRouter(
         ),
       );
     },
+    lost() {
+      if (stopped) return;
+      const hosts = [...offlineHosts];
+      offlineHosts.clear();
+      for (const host of hosts) if (targets.known(host)) targets.cleared(host);
+    },
     stop() {
       stopped = true;
+      offlineHosts.clear();
       for (const timer of pendingOnline.values()) clearTimeout(timer);
       pendingOnline.clear();
     },

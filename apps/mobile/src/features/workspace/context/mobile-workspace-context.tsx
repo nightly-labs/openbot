@@ -821,8 +821,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       known: (hostId) => connections.current.has(hostId),
       offline: (hostId) => connections.current.get(hostId)?.hostPresence(false),
       online: (hostId) => connections.current.get(hostId)?.hostPresence(true),
+      cleared: (hostId) => connections.current.get(hostId)?.hostPresenceCleared(),
     });
-    const unsubscribe = subscribeHostPresence(router.accept);
+    const unsubscribe = subscribeHostPresence(router);
     return () => {
       unsubscribe();
       router.stop();

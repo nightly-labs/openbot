@@ -2262,6 +2262,10 @@ export function createWebWorkspace(
     known: (id) => !disposed && state.hosts.some((host) => host.hostId === id),
     offline: (id) => hostPresenceChanged(id, false),
     online: (id) => hostPresenceChanged(id, true),
+    cleared: (id) => {
+      if (id === hostId) recovery.hostPresenceCleared();
+      else runtime.hosts?.hostPresenceCleared(id);
+    },
   });
   function hostPresenceChanged(id: string, online: boolean): void {
     if (id !== hostId) {
@@ -2292,6 +2296,7 @@ export function createWebWorkspace(
         changed: accountLiveChanged,
         liveChanged: (live) => {
           accountLiveActive = live;
+          if (!live) hostPresence.lost();
         },
         presence: hostPresence.accept,
       }) ?? null;

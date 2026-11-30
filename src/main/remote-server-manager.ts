@@ -360,6 +360,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     known: (hostId) => this.#followsHostPresence(hostId),
     offline: (hostId) => this.#presenceOffline(hostId),
     online: (hostId) => this.#background(this.#events.presenceOnline(hostId)),
+    cleared: (hostId) => this.#events.presenceCleared(hostId),
   });
 
   constructor(
@@ -620,6 +621,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
 
   acceptHostPresence(presence: AccountLivePresence): void {
     this.#hostPresence.accept(presence);
+  }
+
+  hostPresenceLost(): void {
+    this.#hostPresence.lost();
   }
 
   #followsHostPresence(hostId: string): boolean {

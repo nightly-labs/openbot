@@ -435,8 +435,17 @@ export function createRemoteConnectionRecovery(
       return true;
     },
     hostOnline() {
-      if (disposed || suspended || online || running) return;
+      presenceOffline = false;
+      if (disposed || suspended || online) return;
       refresh();
+    },
+    hostPresenceCleared() {
+      if (!presenceOffline) return;
+      presenceOffline = false;
+      if (disposed || suspended || running || retryAt === null) return;
+      retryAt = null;
+      cancelTimer();
+      scheduleRetry();
     },
     dispose() {
       disposed = true;

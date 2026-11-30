@@ -148,7 +148,7 @@ export class RemoteEventStream {
   readonly #transportAttempts = new Set<string>();
   readonly #authenticationPaused = new Set<string>();
   readonly #offlineHosts = new Map<string, number>();
-  readonly #presenceOfflineHosts = new Set<string>();
+  readonly #presenceOfflineHosts = new Map<string, number>();
   readonly #seenOnlineAt = new Map<string, number>();
   readonly #transportConnectedAt = new Map<string, number>();
   readonly #transportDrops = new Map<string, number>();
@@ -330,8 +330,8 @@ export class RemoteEventStream {
     this.#seenOnlineAt.set(serverId, Date.now());
   }
 
-  markHostOffline(serverId: string): void {
-    this.#offlineHosts.set(serverId, Date.now());
+  markHostOffline(serverId: string, markedAt = Date.now()): void {
+    this.#offlineHosts.set(serverId, markedAt);
     const reconnectTimer = this.#reconnectTimers.get(serverId);
     if (!reconnectTimer) return;
     clearTimeout(reconnectTimer);
@@ -340,8 +340,21 @@ export class RemoteEventStream {
   }
 
   presenceOffline(serverId: string): void {
-    this.#presenceOfflineHosts.add(serverId);
-    this.markHostOffline(serverId);
+    const markedAt = Date.now();
+    this.#presenceOfflineHosts.set(serverId, markedAt);
+    this.markHostOffline(serverId, markedAt);
+  }
+
+  presenceCleared(serverId: string): void {
+    const markedAt = this.#presenceOfflineHosts.get(serverId);
+    if (markedAt === undefined) return;
+    this.#presenceOfflineHosts.delete(serverId);
+    if (this.#offlineHosts.get(serverId) === markedAt) this.#offlineHosts.delete(serverId);
+    const reconnectTimer = this.#reconnectTimers.get(serverId);
+    if (!reconnectTimer) return;
+    clearTimeout(reconnectTimer);
+    this.#reconnectTimers.delete(serverId);
+    this.scheduleReconnect(serverId);
   }
 
   readonly presenceOnline = Effect.fn("RemoteEventStream.presenceOnline")(function* (

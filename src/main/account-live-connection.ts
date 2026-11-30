@@ -22,6 +22,7 @@ export interface AccountLiveConnectionOptions {
   readonly resolveProxy: (url: string) => Effect.Effect<string>;
   readonly changed: (topics: ReadonlySet<AccountLiveTopic>) => void;
   readonly presence: (presence: AccountLivePresence) => void;
+  readonly presenceLost: () => void;
 }
 
 export interface AccountLiveConnection {
@@ -135,6 +136,9 @@ export function createAccountLiveConnection(options: AccountLiveConnectionOption
         options.changed(topics);
       },
       presence: options.presence,
+      liveChanged: (live) => {
+        if (!live) options.presenceLost();
+      },
     });
   };
 
