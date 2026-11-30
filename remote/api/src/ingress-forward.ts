@@ -9,11 +9,11 @@ import { Effect, Option } from "effect";
 import type { IngressHome } from "./ingress-queue";
 import { sameSecret } from "./same-secret";
 
-export const INGRESS_FORWARD_TIME_HEADER = "OpenBot-Signal-Forward-Time";
-export const INGRESS_FORWARD_ADDRESS_HEADER = "OpenBot-Signal-Forward-Address";
-export const INGRESS_FORWARD_SIGNATURE_HEADER = "OpenBot-Signal-Forward-Signature";
-export const INGRESS_FORWARD_REFUSED_HEADER = "OpenBot-Signal-Forward";
-export const INGRESS_FORWARD_REFUSED = "refused";
+const INGRESS_FORWARD_TIME_HEADER = "OpenBot-Signal-Forward-Time";
+const INGRESS_FORWARD_ADDRESS_HEADER = "OpenBot-Signal-Forward-Address";
+const INGRESS_FORWARD_SIGNATURE_HEADER = "OpenBot-Signal-Forward-Signature";
+const INGRESS_FORWARD_REFUSED_HEADER = "OpenBot-Signal-Forward";
+const INGRESS_FORWARD_REFUSED = "refused";
 
 const KEY_DOMAIN = "openbot-signal-ingress-forward-key-v1";
 const SIGNATURE_DOMAIN = "openbot-signal-ingress-forward-v1";
@@ -40,7 +40,7 @@ const RELAYED_HEADERS = ["content-type", "cache-control"];
 
 export type ForwardCheck = { readonly kind: "direct" } | { readonly kind: "refused" } | ForwardedRequest;
 
-export interface ForwardedRequest {
+interface ForwardedRequest {
   readonly kind: "forwarded";
   readonly address: string;
 }
