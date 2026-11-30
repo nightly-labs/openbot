@@ -276,6 +276,7 @@ import {
   withSideThreadAttention,
 } from "../agents/agent-thread-attention";
 import { withHostAccountUsage, withHostProfileAccount } from "../agents/host-provider-accounts";
+import { showModelSwitchErrorToast } from "../agents/model-switch-error-toast";
 import { createRemoteAgentAdmin, updateRemoteAgent } from "../agents/remote-agent-admin";
 import type { ServerBrowserProfilesOptions } from "../browser/ServerBrowserProfilesPanel";
 import { createBrowserProfilesStore } from "../browser/stores/browser-profiles-store";
@@ -2248,6 +2249,17 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           controller.setConversationErrors,
           controller.setConversationErrorRuns,
         );
+        return;
+      }
+      if (event.type === "model-switch-error") {
+        const agent = workspace.state.agents.find((candidate) => candidate.id === event.agentId);
+        if (agent && serverId)
+          showModelSwitchErrorToast({
+            key: `${serverId}:${event.agentId}`,
+            agentName: agent.name,
+            model: event.model,
+            reason: event.reason,
+          });
         return;
       }
       if (event.type !== "error") return;

@@ -1,3 +1,4 @@
+import { hasImageSignature } from "@openbot/contracts/avatar-images";
 import {
   CREDIT_MEDIA_FAILURE_REASONS,
   CREDIT_MEDIA_INPUT_LIMIT_BYTES,
@@ -249,7 +250,8 @@ function inputsProblem(model: CreditMediaModel, inputs: readonly CreditMediaInpu
       (input) =>
         input.bytes.byteLength === 0 ||
         input.bytes.byteLength > CREDIT_MEDIA_INPUT_LIMIT_BYTES ||
-        !isOneOf(CREDIT_MEDIA_INPUT_TYPES, input.mimeType),
+        !isOneOf(CREDIT_MEDIA_INPUT_TYPES, input.mimeType) ||
+        !hasImageSignature(input.mimeType, input.bytes),
     )
   );
 }

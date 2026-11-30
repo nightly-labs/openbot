@@ -175,6 +175,7 @@ export { default as Sparkles } from "lucide-solid/icons/sparkles";
 export { default as Split } from "lucide-solid/icons/split";
 export { default as Square } from "lucide-solid/icons/square";
 export { default as SquareArrowOutUpRight } from "lucide-solid/icons/square-arrow-out-up-right";
+export { default as SquareTerminal } from "lucide-solid/icons/square-terminal";
 export { default as Star } from "lucide-solid/icons/star";
 export { default as StarOff } from "lucide-solid/icons/star-off";
 export { default as StickyNote } from "lucide-solid/icons/sticky-note";

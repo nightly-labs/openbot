@@ -67,6 +67,7 @@ await Promise.all([
   access(executablePath),
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/package.json")),
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/dist/index.js")),
+  access(resolve(resourcesPath, `app.asar.unpacked/node_modules/@lydell/node-pty-linux-${architecture}/pty.node`)),
   access(asarPath),
   access(resolve(resourcesPath, "managed-skills")),
   access(resolve(resourcesPath, "licenses/Electron-LICENSE")),
