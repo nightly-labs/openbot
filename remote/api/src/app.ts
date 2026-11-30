@@ -108,10 +108,6 @@ const slackRequestSchema = z.object({
       thread_ts: z.string().optional(),
       bot_id: z.string().optional(),
       subtype: z.string().optional(),
-      tokens: z
-        .object({ bot: z.array(z.string()).optional() })
-        .optional()
-        .catch(undefined),
     })
     .optional()
     .catch(undefined),
@@ -731,9 +727,7 @@ function slackRequest(
       event.subtype !== "message_changed" &&
       event.subtype !== "message_deleted" &&
       (event.channel_type === "im" || event.thread_ts !== undefined));
-  const removed =
-    kind === "events" &&
-    (event?.type === "app_uninstalled" || (event?.type === "tokens_revoked" && (event.tokens?.bot?.length ?? 0) > 0));
+  const removed = kind === "events" && event?.type === "app_uninstalled";
   const eventTime = parsed.data.event_time;
   return teamId && appId && SLACK_ID_PATTERN.test(teamId) && SLACK_ID_PATTERN.test(appId)
     ? {

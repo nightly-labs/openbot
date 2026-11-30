@@ -692,7 +692,7 @@ the answer. Every answer comes from OpenBot.
 - **Events.** Slack posts every workspace's events and button presses to one URL,
   `https://signal.openbot.run/v1/slack/events`. Signal checks Slack's signature with the app's
   signing secret, answers `url_verification`, and reads only the app ID, the workspace ID, the event
-  type and the event time. Each
+  type and, for `app_uninstalled`, the event time. Each
   signing secret is bound to its app, and a route is one app in one workspace, so the production and
   development apps can share a workspace. It passes the exact body to the `ingress` socket (`SignalIngress` in main, a plain `ws` client: no WebRTC, so no hidden
   window) that holds a route ticket for that workspace, and returns the host's answer within 2.5 s,
@@ -708,8 +708,8 @@ the answer. Every answer comes from OpenBot.
   `/v2/remote/resume/validate`) which links of the ticket D1 still has. A route ticket issued after
   the start gets no extra check. Discord, Telegram and webhook route tickets use the same rule. The host trusts a delivery because Signal checked the signature; no host has the
   signing secret.
-- **Uninstall.** When Slack sends `app_uninstalled`, or `tokens_revoked` with a bot token, Signal
-  first passes the event to the host as usual. Then it asks the account service to unlink the
+- **Uninstall.** When Slack sends `app_uninstalled`, Signal first passes the event to the host as
+  usual. Then it asks the account service to unlink the
   workspace (`/v2/remote/slack-route/removed`, signed), also when no host took the event. The
   account service deletes only a link older than the event time, so a late or repeated event does
   not remove a new install, and it sends `slack-route-revoked`. When the account service does not

@@ -1284,13 +1284,13 @@ try {
         peer.frames.filter((frame) => frame.includes('"type":"slack-delivery"')).length;
       const unsigned = await post("T0E2EGONE", { type: "app_uninstalled" }, false);
       await post("T0E2EUSER", { type: "tokens_revoked", tokens: { oauth: ["U0E2E"] } });
+      await post("T0E2EBOT", { type: "tokens_revoked", tokens: { bot: ["B0E2E"] } });
       expect(unsigned === 401, `unsigned uninstall: ${unsigned}`);
-      expect(slackRemovals.length === 0, `an unsigned uninstall or a user token revocation released: ${removals()}`);
+      expect(slackRemovals.length === 0, `an unsigned uninstall or a token revocation released: ${removals()}`);
       const held = await slackHost("host-slack-held", "T0E2EHELD");
       const kept = await slackHost("host-slack-keeps", FAILED_SLACK_REMOVAL_TEAM);
       const heldAnswer = await post("T0E2EHELD", { type: "app_uninstalled" });
       const uninstalled = await post("T0E2EGONE", { type: "app_uninstalled" });
-      const botRevoked = await post("T0E2EBOT", { type: "tokens_revoked", tokens: { bot: ["B0E2E"] } });
       const failed = await post(FAILED_SLACK_REMOVAL_TEAM, { type: "app_uninstalled" });
       expect(heldAnswer === 200 && deliveries(held) === 1, `holder: ${heldAnswer}, ${deliveries(held)} deliveries`);
       expect(failed === 503 && deliveries(kept) === 1, `failed release: ${failed}, ${deliveries(kept)} deliveries`);
@@ -1300,7 +1300,7 @@ try {
       expect(
         removals() ===
           JSON.stringify(
-            ["T0E2EHELD", "T0E2EGONE", "T0E2EBOT", FAILED_SLACK_REMOVAL_TEAM].map((teamId) => ({
+            ["T0E2EHELD", "T0E2EGONE", FAILED_SLACK_REMOVAL_TEAM].map((teamId) => ({
               appId: SLACK_APP_ID,
               teamId,
               removedAt,
@@ -1313,8 +1313,7 @@ try {
         "Signal sent an unsigned Slack release.",
       );
       expect(uninstalled === 503, `app_uninstalled with no host socket: ${uninstalled}`);
-      expect(botRevoked === 503, `bot tokens_revoked with no host socket: ${botRevoked}`);
-      return "unsigned 401 and user token revocation: no release; holder gets the uninstall (200) and the workspace is released; no host socket 503 and released; bot tokens_revoked released; failed release 503 after delivery";
+      return "unsigned 401 and tokens_revoked: no release; holder gets the uninstall (200) and the workspace is released; no host socket 503 and released; failed release 503 after delivery";
     },
   );
 
