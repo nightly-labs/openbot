@@ -3431,6 +3431,7 @@ export async function createApplicationServices({
   const serverUsage = runsAsServer
     ? new ServerUsageReporter({
         path: join(app.getPath("userData"), "server-usage.json"),
+        analyticsOn: analyticsPreference.enabled,
         canSend: () => resolveHostOwner() !== null && Boolean(teamStore.getIdentity()?.serverId),
         send: (report) =>
           centralAuth.requestAuthorized(
@@ -4018,6 +4019,7 @@ export async function createApplicationServices({
     account: centralAuth,
     setTrackingEnabled: (enabled) => {
       accountActivity.setAnalyticsOn(enabled);
+      serverUsage?.setAnalyticsOn(enabled);
       analytics.setTrackingEnabled(enabled);
     },
     followed: (enabled) => {

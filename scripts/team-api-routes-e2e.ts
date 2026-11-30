@@ -840,7 +840,7 @@ const calls: RecordedCall[] = [];
 const logged: string[] = [];
 const uploads: AttachmentDataInput[] = [];
 let clock = Date.now();
-let reportMemberUse: (memberId: string, client: TeamClientUseKind) => void = () => undefined;
+let reportMemberUse: (memberId: string, client: TeamClientUseKind | undefined) => void = () => undefined;
 let reportClientMessage: (client: TeamClientUseKind) => void = () => undefined;
 const routineResultOptions: RoutineResultConnectionOption[] = [
   {

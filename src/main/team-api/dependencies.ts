@@ -656,7 +656,7 @@ export type TeamApiAgentAccess = Pick<AgentAccessStore, "copyAgent" | "get" | "l
 export type TeamApiServerAudit = Pick<ServerAuditStore, "read">;
 
 export interface TeamApiOptions {
-  onMemberUse?: ((memberId: string, client: TeamClientUseKind) => void) | undefined;
+  onMemberUse?: ((memberId: string, client: TeamClientUseKind | undefined) => void) | undefined;
   onClientMessage?: ((client: TeamClientUseKind) => void) | undefined;
   events?: HostEventsApi | undefined;
   channels?: ChannelService | undefined;

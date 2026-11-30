@@ -754,7 +754,7 @@ export class TeamApiServer {
   #port: number | null = null;
   #heartbeat: ReturnType<typeof setInterval> | null = null;
   #lastClientUseAt: number | null = null;
-  readonly #sessionUse = new Map<string, { memberId: string; at: number; client: TeamClientUseKind }>();
+  readonly #sessionUse = new Map<string, { memberId: string; at: number; client: TeamClientUseKind | undefined }>();
   readonly #sessionFocus = new Map<string, { since: number; at: number }>();
   readonly #countedMessages = new Set<string>();
   #agentListener: ((event: AgentEvent, memberId?: string) => void) | null = null;
@@ -1020,7 +1020,7 @@ export class TeamApiServer {
   #recordClientUse(sessionId: string | null, memberId: string, sentClient?: TeamClientUseKind): void {
     const now = Date.now();
     this.#lastClientUseAt = now;
-    const client = sentClient ?? (sessionId ? this.#sessionUse.get(sessionId)?.client : undefined) ?? "other";
+    const client = sentClient ?? (sessionId ? this.#sessionUse.get(sessionId)?.client : undefined);
     this.#options.onMemberUse?.(memberId, client);
     if (!sessionId) return;
     this.#sessionUse.set(sessionId, { memberId, at: now, client });

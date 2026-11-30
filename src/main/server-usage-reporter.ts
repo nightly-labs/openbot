@@ -62,6 +62,7 @@ interface SavedDay {
 
 export interface ServerUsageReporterOptions {
   path: string;
+  analyticsOn: boolean;
   canSend: () => boolean;
   send: (report: ServerUsageDay) => Effect.Effect<unknown, unknown>;
   now?: () => number;
@@ -127,6 +128,7 @@ function addMember(members: Set<string>, memberId: string): boolean {
 export class ServerUsageReporter {
   readonly #path: string;
   readonly #canSend: () => boolean;
+  #analyticsOn: boolean;
   readonly #send: ServerUsageReporterOptions["send"];
   readonly #now: () => number;
   readonly #saveDelayMs: number;
@@ -143,6 +145,7 @@ export class ServerUsageReporter {
   constructor(options: ServerUsageReporterOptions) {
     this.#path = options.path;
     this.#canSend = options.canSend;
+    this.#analyticsOn = options.analyticsOn;
     this.#send = options.send;
     this.#now = options.now ?? Date.now;
     this.#saveDelayMs = options.saveDelayMs ?? SAVE_DELAY_MS;
@@ -160,21 +163,28 @@ export class ServerUsageReporter {
     yield* this.sendClosedDays();
   });
 
+  setAnalyticsOn(enabled: boolean): void {
+    this.#analyticsOn = enabled;
+  }
+
   aiTask(): void {
+    if (!this.#analyticsOn) return;
     const counts = this.#current();
     if (counts.aiTasks >= MAX_AI_TASKS) return;
     counts.aiTasks += 1;
     this.#changed();
   }
 
-  memberUsed(memberId: string, client: TeamClientUseKind): void {
+  memberUsed(memberId: string, client: TeamClientUseKind | undefined): void {
+    if (!this.#analyticsOn) return;
     const counts = this.#current();
     const addedToDay = addMember(counts.members, memberId);
-    const addedToClient = addMember(this.#client(counts, client).members, memberId);
+    const addedToClient = client !== undefined && addMember(this.#client(counts, client).members, memberId);
     if (addedToDay || addedToClient) this.#changed();
   }
 
   clientMessage(client: TeamClientUseKind): void {
+    if (!this.#analyticsOn) return;
     const counts = this.#client(this.#current(), client);
     if (counts.messages >= MAX_MESSAGES) return;
     counts.messages += 1;
@@ -189,6 +199,11 @@ export class ServerUsageReporter {
         const closed = [...this.#days.keys()].filter((day) => day < today).sort();
         for (const day of closed) {
           const counts = this.#days.get(day);
+          if (counts && !this.#analyticsOn) {
+            this.#days.delete(day);
+            this.#dirty = true;
+            continue;
+          }
           if (!counts || !this.#canSend()) break;
           const sent = yield* Effect.exit(
             this.#send({

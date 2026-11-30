@@ -27,6 +27,7 @@ function harness(path: string, start: number) {
   const reporter = new ServerUsageReporter({
     path,
     now: () => now,
+    analyticsOn: true,
     canSend: () => allowed,
     saveDelayMs: LONG_MS,
     checkIntervalMs: LONG_MS,
@@ -69,6 +70,7 @@ async function main() {
     counts.reporter.memberUsed("ada", "phone");
     counts.reporter.memberUsed("ada", "web");
     counts.reporter.memberUsed("bob", "web");
+    counts.reporter.memberUsed("cy", undefined);
     counts.reporter.clientMessage("phone");
     counts.reporter.clientMessage("phone");
     counts.reporter.clientMessage("web");
@@ -83,13 +85,13 @@ async function main() {
     restarted.reporter.memberUsed("ada", "phone");
     await run(restarted.reporter.start());
     check(
-      "after a restart, the saved day is sent once with its AI tasks, its distinct members and the use of each app",
+      "after a restart, the saved day is sent once with its AI tasks, its distinct members and the use of each app; a member with no known app counts only in the day",
       JSON.stringify(restarted.sent) ===
         JSON.stringify([
           {
             day: "2026-11-23",
             aiTasks: 3,
-            activeMembers: 2,
+            activeMembers: 3,
             clients: { web: { activeMembers: 2, messages: 1 }, phone: { activeMembers: 1, messages: 2 } },
           },
         ]),
@@ -148,6 +150,25 @@ async function main() {
       { whileSignedOut, sent: waiting.sent },
     );
     await run(waiting.reporter.stop());
+
+    const off = harness(join(directory, "off.json"), NOON_23RD);
+    await run(off.reporter.start());
+    off.reporter.aiTask();
+    off.reporter.setAnalyticsOn(false);
+    off.reporter.aiTask();
+    off.reporter.memberUsed("ada", "phone");
+    off.reporter.clientMessage("phone");
+    off.setNow(NOON_24TH);
+    await run(off.reporter.sendClosedDays());
+    off.reporter.setAnalyticsOn(true);
+    off.setNow(NOON_25TH);
+    await run(off.reporter.sendClosedDays());
+    check(
+      "with the server's analytics off, nothing counts and the closed days are dropped, not sent later",
+      off.sent.length === 0,
+      off.sent,
+    );
+    await run(off.reporter.stop());
 
     const oldPath = join(directory, "old.json");
     await writeFile(
