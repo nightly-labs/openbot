@@ -21,7 +21,7 @@ import { Deferred, Effect, Result, Schema, type Scope } from "effect";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
 import type { AttachmentOperationError } from "../attachment-effects";
 import { causeHelpers } from "../effect-boundary";
-import type { DeliveryContext, MailboxStore, MessagingOrigin, MessagingReturnRequest } from "../mailbox-store";
+import type { DeliveryContext, MailboxStore, MessagingOrigin } from "../mailbox-store";
 import type { OpenBotDatabase } from "../openbot-database";
 import { MessagingHistoryStore } from "./messaging-history-store";
 import { MessagingMemoryStore } from "./messaging-memory-store";
@@ -211,10 +211,16 @@ export interface MessagingDiscordMention {
 
 export type MessagingMentionResult = "none" | "started" | "skipped";
 
+export interface TeammateRequest {
+  agentId: string;
+  behindOtherWork: boolean;
+}
+
 export interface MessagingThreadsHooks {
   schedule(agentId: string): void;
   queueChanged(agentId: string): void;
   busy(agentId: string, linkId: string): boolean;
+  laneBusy(agentId: string, lane: string | null): boolean;
   interrupt(agentId: string, turnId: string, threadId: string): Effect.Effect<void, MessagingThreadFailed>;
   forgetThread(threadId: string): Effect.Effect<void, MessagingThreadFailed>;
   ownChat(threadId: string): boolean;
@@ -988,8 +994,11 @@ export class MessagingThreads {
     return stopped;
   });
 
-  teammateRequests(linkId: string): MessagingReturnRequest[] {
-    return this.#mailbox.pendingMessagingReturns(linkId);
+  teammateRequests(linkId: string): TeammateRequest[] {
+    return this.#mailbox.pendingMessagingReturns(linkId).map(({ agentId, lane, started, behindOtherWork }) => ({
+      agentId,
+      behindOtherWork: !started && (behindOtherWork || this.#hooks.laneBusy(agentId, lane)),
+    }));
   }
 
   readonly deleteForAgent = Effect.fn("MessagingThreads.deleteForAgent")(function* (

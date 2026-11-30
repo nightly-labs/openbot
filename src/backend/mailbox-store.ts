@@ -138,6 +138,8 @@ interface StoredDelivery {
 
 export interface MessagingReturnRequest {
   agentId: string;
+  lane: string | null;
+  started: boolean;
   behindOtherWork: boolean;
 }
 
@@ -612,15 +614,25 @@ export class MailboxStore {
 
   pendingMessagingReturns(linkId: string): MessagingReturnRequest[] {
     const messages = this.#messagesById();
-    return this.#openDeliveries().flatMap((delivery) => {
-      if (messages.get(delivery.messageId)?.messagingReturn?.linkId !== linkId) return [];
+    const linked = this.#openDeliveries().filter(
+      (delivery) => messages.get(delivery.messageId)?.messagingReturn?.linkId === linkId,
+    );
+    const linkedIds = new Set(linked.map((delivery) => delivery.id));
+    const requests = new Map<string, MessagingReturnRequest>();
+    for (const delivery of linked) {
       const agentId = delivery.recipientAgentId;
       const lane = this.#laneOf(delivery, messages);
+      if (delivery.status !== "queued") {
+        requests.set(agentId, { agentId, lane, started: true, behindOtherWork: false });
+        continue;
+      }
+      if (requests.has(agentId)) continue;
+      const firstQueued = this.laneQueuedIds(agentId, lane)[0];
       const behindOtherWork =
-        delivery.status === "queued" &&
-        (this.laneActive(agentId, lane) || this.laneQueuedIds(agentId, lane)[0] !== delivery.id);
-      return [{ agentId, behindOtherWork }];
-    });
+        this.laneActive(agentId, lane) || (firstQueued !== undefined && !linkedIds.has(firstQueued));
+      requests.set(agentId, { agentId, lane, started: false, behindOtherWork });
+    }
+    return [...requests.values()];
   }
 
   unresolvedMessagingDeliveries(linkId: string): DeliveryContext[] {
