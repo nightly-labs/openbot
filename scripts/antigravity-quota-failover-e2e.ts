@@ -41,7 +41,7 @@ if (process.argv[2] === "--version") {
 }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify(entry) + NL);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-flash"];
+const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-flash"];
 const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })) };
 const current = new Map();
 const setup = (sessionId) => ({ sessionId, models: { ...models, currentModelId: current.get(sessionId) ?? MODELS[0] } });
@@ -69,13 +69,20 @@ function handle(message) {
     const credits = model.startsWith("gemini-credits-") && text.includes("CREDITS-NOW");
     const lost = model === "gemini-lost" && text.includes("LOST-NOW");
     const reset = model === "gemini-reset" && text.includes("RESET-NOW");
-    log({ model, quota: quota || credits || reset, rate: rate || net || gone || license || lost, text });
+    const locked = model.startsWith("gemini-locked-") && text.includes("LOCK-NOW");
+    log({ model, quota: quota || credits || reset || locked, rate: rate || net || gone || license || lost, text });
     if (lost || reset) {
       if (text.includes("ACT-FIRST"))
         update(params.sessionId, { sessionUpdate: "tool_call", toolCallId: "read-" + Date.now(), title: "Read notes.txt", kind: "read", status: "completed", rawInput: { path: "notes.txt" } });
       const failure = lost
         ? "\u26A0 Agent execution error: agent executor error: Error 404, Message: Requested entity was not found., Status: NOT_FOUND, Details: []"
         : "\u26A0 Agent execution error: agent executor error: Error 429, Message: Quota exhausted for this model., Status: RESOURCE_EXHAUSTED, Details: [map[@type:type.googleapis.com/google.rpc.RetryInfo retryDelay:42s] map[@type:type.googleapis.com/google.rpc.ErrorInfo domain:cloudcode-pa.googleapis.com metadata:map[model:gemini-reset quotaResetDelay:1h0m0s] reason:QUOTA_EXHAUSTED]]";
+      update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + failure } });
+      return write({ id: message.id, result: { stopReason: "end_turn" } });
+    }
+    if (locked) {
+      const lock = "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 89h21m";
+      const failure = model === "gemini-locked-a" ? "\u26A0 Usage Limit Reached" + NL + NL + lock : "\u26A0 Agent execution error: " + lock;
       update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + failure } });
       return write({ id: message.id, result: { stopReason: "end_turn" } });
     }
@@ -386,6 +393,82 @@ try {
     });
     assert.ok(error.includes("quotaResetDelay:1h0m0s"), `${name}: the error keeps Google's reset delay: ${error}`);
     assert.equal(resetDelayMs, 3_600_000, `${name}: the hold uses quotaResetDelay, not retryDelay`);
+  }
+
+  const locked = await runCase(
+    "Google plan lock before work, switch without asking",
+    "gemini-locked-a",
+    true,
+    "LOCK-NOW",
+  );
+  assert.deepEqual(
+    locked.prompts.map((prompt) => [prompt.model, prompt.continuation]),
+    [
+      ["gemini-locked-a", false],
+      [BACKUP, false],
+    ],
+    "The message runs again on the backup after Google locks the plan.",
+  );
+  locked.passed = true;
+
+  {
+    const name = "Google plan lock, no backup";
+    const lockMs = (89 * 60 + 21) * 60_000;
+    const agent = await runCauseEffect(
+      agents.createAgent({
+        name,
+        description: "Checks a Google plan lock.",
+        avatarSeed: "gemini-locked-b",
+        avatarHue: null,
+        provider: "antigravity",
+        model: "gemini-locked-b",
+        initialMessage: "Hello.",
+      }),
+    );
+    await waitFor(`${name}: the first turn`, () => idle(agent.id));
+    const since = events.length;
+    const before = prompts().length;
+    const sentAt = Date.now();
+    const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "LOCK-NOW" }));
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId, `${name}: the message has a delivery`);
+    const limit = await waitFor(
+      `${name}: the limit to hold the message`,
+      () =>
+        mailbox.getDelivery(deliveryId)?.delivery.status === "queued" &&
+        prompts().length > before &&
+        agents.getRuntimeSnapshot().usageLimits?.find((entry) => entry.agentId === agent.id),
+    );
+    const result: CaseReport = {
+      name,
+      status: "queued",
+      model: store.list().find((candidate) => candidate.id === agent.id)?.model,
+      prompts: prompts()
+        .slice(before)
+        .map((prompt) => ({
+          model: prompt.model,
+          quota: prompt.quota,
+          rate: prompt.rate,
+          continuation: prompt.text.includes(CONTINUATION),
+          workSteps: prompt.text.includes("Read notes.txt"),
+        })),
+      errors: events.slice(since).filter((event) => event.type === "error" && event.agentId === agent.id).length,
+      passed: false,
+    };
+    report.cases.push(result);
+    assert.deepEqual(
+      result.prompts.map((prompt) => prompt.model),
+      ["gemini-locked-b"],
+      `${name}: the message runs once`,
+    );
+    assert.ok(limit.resetsAt !== null, `${name}: the limit has a reset time`);
+    assert.ok(
+      Math.abs(limit.resetsAt * 1_000 - sentAt - lockMs) < 120_000,
+      `${name}: the limit resets in 89 h 21 min, not in ${limit.resetsAt * 1_000 - sentAt} ms`,
+    );
+    assert.equal(result.errors, 0, `${name}: work that waits for the reset shows no error`);
+    await runCauseEffect(agents.cancelQueuedMessage(agent.id, deliveryId));
+    result.passed = true;
   }
 
   for (const [name, model, text] of [

@@ -234,7 +234,9 @@ Before you reload Nginx with `proxy_bind`, make sure that Signal accepts a conne
 loopback address: `curl -fsS --interface 127.0.0.2 http://127.0.0.1:8081/health/live` (use the
 Signal port of the machine).
 
-The configuration in `nginx/signal.openbot.run.conf` uses the certificate from the ACME volume. Install
+The configurations in `nginx/signal.openbot.run.conf` and `nginx/hooks.openbot.run.conf` use the certificate
+from the ACME volume. `hooks.openbot.run` needs its name in `ACME_EXTRA_DOMAINS` (see
+[Hooks name](../docs/remote-session-deployment.md#hooks-name)). Install
 `openbot-remote-nginx-reload.path` and `openbot-remote-nginx-reload.service` into `/etc/systemd/system/` as
 well. The unit reloads Nginx after the certificate is renewed:
 
@@ -278,7 +280,8 @@ These settings are optional:
 | --- | --- | --- |
 | `REMOTE_HANDOFF_TOKEN` | `REMOTE_METRICS_TOKEN` when it has at least 32 bytes | Token of the `/handoff/*` routes on the health port |
 | `REMOTE_HANDOFF_PEER_PORT` | none | Health port of the other slot. Without it, the process runs alone. |
-| `REMOTE_DRAIN_SECONDS` | 90 | Time in which the old process closes its sockets in waves |
+| `REMOTE_DRAIN_SECONDS` | 90 | Time in which the old process closes its host and client sockets in waves |
+| `REMOTE_DRAIN_INGRESS_PER_SECOND` | 10 | Ingress sockets that the old process closes each second, at the same time as the host and client waves |
 | `REMOTE_STATE_DIR` | none | Directory of the sealed state snapshot. Without it, no snapshot is written. |
 | `REMOTE_STATE_SNAPSHOT_SECONDS` | 30 | Time between two snapshot writes |
 | `REMOTE_HOST_HOME_CHECK_SECONDS` | 300 | Time between two checks that close host sockets whose stored Signal home is another home |
@@ -309,7 +312,9 @@ the entry:
 - A ticket or resume token without a `signal` claim gets close 1013 and no error frame. The peer
   connects again through the entry name. When the machine stops being the entry, it closes these
   sockets (host, client and `ingress`) with 1013.
-- The Slack, Telegram, GitHub and generic webhook routes answer 503.
+- The GitHub route answers 503. The Slack, Telegram and generic webhook routes send the request to the
+  home that the account service names in the route-wake answer (`home`), and answer 503 when there is
+  none or it fails ([Ingress on any home](../docs/architecture/signal-restart.md#ingress-on-any-home)).
 - The Discord Gateway is stopped, and `/v1/discord/api` answers 503 (`unavailable`). The Gateway starts
   again when the machine becomes the entry again.
 

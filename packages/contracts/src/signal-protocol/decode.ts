@@ -51,7 +51,12 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         ...(value.reconnectGraceMs === undefined ? {} : { reconnectGraceMs: duration(value.reconnectGraceMs) }),
       };
     case "host-waiting":
-      return { type: kind, version, resumeToken: identifier(value.resumeToken) };
+      return {
+        type: kind,
+        version,
+        resumeToken: identifier(value.resumeToken),
+        ...(value.capabilities === undefined ? {} : { capabilities: capabilities(value.capabilities) }),
+      };
     case "go-away":
       return { type: kind, version, withinMs: goAwayWindow(value.withinMs) };
     case "sessions-ended":
@@ -138,6 +143,8 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
       return { type: kind, version };
     case "ingress-routes-result":
       return { type: kind, version, requestId: identifier(value.requestId), status: ingressRoutesStatus(value.status) };
+    case "ingress-resume":
+      return { type: kind, version, token: identifier(value.token), expiresAt: timestamp(value.expiresAt) };
     case "github-delivery":
       return {
         type: kind,

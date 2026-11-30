@@ -95,6 +95,8 @@ export const messages = {
   "error.provider.downloadNoData": "Le téléchargement de l’environnement d’exécution n’a renvoyé aucune donnée.",
   "error.provider.downloadStalled":
     "Le téléchargement s'est arrêté, car aucune donnée n'est arrivée pendant une minute. Vérifiez la connexion Internet, puis réessayez.",
+  "error.provider.downloadUnreachable":
+    "OpenBot n’a pas pu télécharger un fichier de l’environnement d’exécution. Vérifiez la connexion Internet, puis réessayez.",
   "error.provider.downloadSize": "Le téléchargement de l’environnement d’exécution a une taille inattendue.",
   "error.provider.downloadIntegrity":
     "Le téléchargement de l’environnement d’exécution a échoué au contrôle d’intégrité.",
@@ -102,6 +104,9 @@ export const messages = {
     "Impossible d’installer l’environnement d’exécution, car une autre instance le remplace.",
   "error.provider.runtimeFilesInUse":
     "Impossible d’installer l’environnement d’exécution, car un autre programme a ses fichiers ouverts. Fermez-le et réessayez.",
+  "error.provider.runtimeInstallFailed":
+    "Le téléchargement est terminé, mais OpenBot n’a pas pu installer les fichiers. Un antivirus ou un autre programme peut les bloquer. Réessayez.",
+  "error.provider.runtimeSetupFailed": "OpenBot n’a pas pu terminer la configuration. Réessayez.",
   "error.provider.metadataHttp":
     "Le téléchargement des métadonnées de l’environnement d’exécution a échoué avec HTTP {status}.",
   "error.provider.metadataIntegrity":
@@ -202,6 +207,8 @@ export const messages = {
     "{provider} n’a pas ouvert de nouvelle conversation à temps, donc ce message n’a pas commencé. Sur l’ordinateur qui exécute OpenBot, ouvrez Fournisseurs, sélectionnez {provider} et cliquez sur Redémarrer. Puis réessayez.",
   "error.provider.sessionResumeTimedOut":
     "{provider} n’a pas ouvert cette conversation à temps, donc ce message n’a pas commencé. Sur l’ordinateur qui exécute OpenBot, ouvrez Fournisseurs, sélectionnez {provider} et cliquez sur Redémarrer. Puis réessayez.",
+  "error.provider.acpSessionOpenTimedOut":
+    "{provider} n’a pas ouvert cette conversation à temps, donc ce message n’a pas commencé. Envoyez de nouveau le message.",
   "error.provider.serviceUnreachable":
     "{provider} ne parvient pas à se connecter à son service. Vérifiez votre connexion internet. OpenBot va réessayer.",
   "error.provider.serviceUnreachableRefresh":
@@ -303,6 +310,8 @@ export const messages = {
     "OpenCode n’a pas pu se connecter au fournisseur du modèle. Vérifiez la connexion réseau de l’ordinateur qui exécute OpenBot, puis réessayez.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT prépare encore son historique local après un démarrage précédent. Attendez quelques minutes, puis réessayez.",
+  "error.provider.codexWorkspaceMissing":
+    "{provider} n'a pas accepté l'espace de travail sélectionné. Reconnectez-vous et choisissez votre compte personnel ou un autre espace de travail.",
   "error.provider.codexThreadInUse":
     "Une autre application Codex a ouvert cette conversation, par exemple l'application de bureau Codex, Codex CLI ou une extension d'IDE. Une seule application à la fois peut écrire dans une conversation Codex. Fermez la conversation dans cette application, puis renvoyez votre message.",
   "error.provider.realtimeLimitZero":
@@ -358,6 +367,8 @@ export const messages = {
     "Gemini a refusé la requête, car une limite de débit ou le quota de l’abonnement est atteint. Attendez quelques minutes ou choisissez un autre modèle, puis réessayez.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google indique qu’une limite d’utilisation de Gemini est atteinte. La limite peut concerner un seul modèle, donc la page d’utilisation de votre abonnement peut afficher du reste. Choisissez un autre modèle Gemini ou attendez la réinitialisation.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google a bloqué un groupe de modèles de votre abonnement jusqu’à la réinitialisation de la limite. Un autre modèle Gemini peut avoir la même limite. Attendez la réinitialisation ou choisissez un modèle d’un autre fournisseur.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini ne peut pas utiliser ce modèle pour le moment. Choisissez un autre modèle, puis réessayez.\n{detail}",
   "error.provider.antigravityServiceFailure":

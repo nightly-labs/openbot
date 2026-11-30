@@ -352,12 +352,6 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       const message = timelineMessages()[index];
       return message ? rowKey(message) : index;
     },
-    keyVersion: () => {
-      const messages = timelineMessages();
-      const first = messages[0];
-      const last = messages.at(-1);
-      return `${first ? rowKey(first) : ""}:${last ? rowKey(last) : ""}`;
-    },
     scrollMargin: virtualScrollMargin,
     keptIndexes: usedPageIndexes,
     stickToLatest: deps.sticky.getStickToLatest,

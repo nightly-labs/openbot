@@ -12,6 +12,9 @@ export const messages = defineMessages("server", {
   "server.connection.loading": "Loading {name}",
   "server.connection.connecting": "Connecting to {name}",
   "server.connection.reconnecting": "Reconnecting to {name}",
+  "server.connection.unreachable": "Cannot reach {name}",
+  "server.connection.unreachableHint":
+    "Make sure that its computer is on and OpenBot is open. If they are, try a different network.",
   "server.connection.blocked": "{name} needs your attention",
   "server.connection.nextRetry": "Next attempt in {seconds} seconds.",
   "server.connection.wakeHint": "Use this workspace or select Retry to start the server.",
@@ -483,6 +486,15 @@ export const messages = defineMessages("server", {
   "server.settings.agentTaskLimitDescription":
     "How many threads each agent can run at the same time when the agent has no limit of its own.",
   "server.settings.agentTaskLimitDefault": "Default ({count})",
+  "server.settings.agentLimit": "Agents on this server",
+  "server.settings.agentLimitDescription": {
+    one: "How many agents this server can have. It has {count} agent now.",
+    other: "How many agents this server can have. It has {count} agents now.",
+  },
+  "server.settings.agentLimitDefault": "Default ({count})",
+  "server.settings.agentLimitOldApps":
+    "When this server has more than {count} agents, OpenBot apps that are not up to date cannot connect to it until they update.",
+  "server.settings.agentLimitLoadFailed": "Could not load the agent limit of this server.",
   "server.settings.mediaApprovalCredits": "Ask before spending more than",
   "server.settings.mediaApprovalCreditsUnit": "credits",
   "server.settings.mediaApprovalCreditsLoadFailed": "Could not load the credit approval limit of this server.",

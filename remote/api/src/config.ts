@@ -33,8 +33,10 @@ export interface RemoteApiConfig {
   handoffPeerPort: number | null;
   handoffToken: string | null;
   drainSeconds: number;
+  drainIngressPerSecond: number;
   snapshotSeconds: number;
   hostHomeCheckSeconds: number;
+  ingressForwardTestLoopback: boolean;
 }
 
 export interface SignalEntryConfig {
@@ -186,8 +188,10 @@ export function readRemoteApiConfig(environment: Record<string, string | undefin
     handoffPeerPort: optionalPort(environment.REMOTE_HANDOFF_PEER_PORT),
     handoffToken: readHandoffToken(environment.REMOTE_HANDOFF_TOKEN, environment.REMOTE_METRICS_TOKEN),
     drainSeconds: positiveInteger(environment.REMOTE_DRAIN_SECONDS, 90),
+    drainIngressPerSecond: positiveInteger(environment.REMOTE_DRAIN_INGRESS_PER_SECOND, 10),
     snapshotSeconds: positiveInteger(environment.REMOTE_STATE_SNAPSHOT_SECONDS, 30),
     hostHomeCheckSeconds: positiveInteger(environment.REMOTE_HOST_HOME_CHECK_SECONDS, 300),
+    ingressForwardTestLoopback: environment.SIGNAL_INGRESS_FORWARD_TEST_LOOPBACK === "true",
   };
 }
 

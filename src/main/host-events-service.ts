@@ -35,9 +35,14 @@ import {
 import type { AgentApiKeys } from "../backend/agent-api-keys";
 import { causeHelpers } from "../backend/effect-boundary";
 import type { RoutineRecords } from "../backend/routine-records";
-import type { OwnedRoutineRecord, RoutineRecordInput, WebhookReceiveResult } from "../backend/routine-store";
+import type {
+  OwnedRoutineRecord,
+  ReceivedWebhookEvent,
+  RoutineRecordInput,
+  WebhookReceiveResult,
+} from "../backend/routine-store";
 import type { WebhookRouteOwner } from "../backend/webhook-route-store";
-import { WEBHOOK_EVENT_TYPE_MAX_LENGTH } from "../backend/webhook-trigger";
+import { WEBHOOK_EVENT_TYPE_MAX_LENGTH, WEBHOOK_INLINE_DATA_CHARS } from "../backend/webhook-trigger";
 import type { WorkflowWebhookDelivery, WorkflowWebhookResult } from "../backend/workflows/workflows";
 import {
   type HostEventsApi,
@@ -47,6 +52,7 @@ import {
 } from "./host-events-api";
 import type { SecretCipher } from "./provider-credential-store";
 import type { WebhookIngressDelivery } from "./signal-ingress";
+import type { HostWebhookEventFiles } from "./webhook-event-files";
 import { signWebhookBody, verifyStandardWebhookSignature, verifyWebhookSignature } from "./webhook-security";
 
 const logger = createOpenBotLogger("host-events");
@@ -121,6 +127,7 @@ export interface HostEventsServiceOptions {
   workflows?: HostWorkflowWebhooks;
   cipher: SecretCipher;
   relay: HostWebhookRelay;
+  eventFiles?: HostWebhookEventFiles;
   accountPrincipal: () => string | null;
   onDelivery?: (report: WebhookDeliveryReport) => void;
 }
@@ -630,8 +637,28 @@ export class HostEventsService implements HostEventsApi {
     const received: ReceivedDelivery =
       owner.kind === "workflow"
         ? yield* this.#receiveWorkflow({ workflowId: owner.id, nodeId: route.routineId, event })
-        : yield* toHostEventsFailure(this.#options.routines.receiveWebhook(owner, route.routineId, event));
+        : yield* this.#receiveRoutine(owner, route.routineId, event);
     return { status: deliveryStatus(received), received, refusal: null, ownerKind, authenticated: true };
+  });
+
+  readonly #receiveRoutine = Effect.fn("HostEvents.receiveRoutine")(function* (
+    this: HostEventsService,
+    owner: EventRoutineOwner,
+    routineId: string,
+    event: ReceivedWebhookEvent,
+  ) {
+    const receive = (input: ReceivedWebhookEvent) =>
+      toHostEventsFailure(this.#options.routines.receiveWebhook(owner, routineId, input));
+    const files = this.#options.eventFiles;
+    if (!files) return yield* receive(event);
+    if (JSON.stringify(event.data).length <= WEBHOOK_INLINE_DATA_CHARS) {
+      const inline = yield* receive(event);
+      if (inline.kind !== "too-large") return inline;
+    }
+    const dataFile = yield* files.save(JSON.stringify(event.data, null, 2));
+    return yield* receive({ ...event, dataFile }).pipe(
+      Effect.tap((received) => (received.kind === "started" ? Effect.void : files.discard(dataFile.path))),
+    );
   });
 
   #receiveWorkflow(delivery: WorkflowWebhookDelivery): Effect.Effect<ReceivedDelivery, HostEventsFailure> {
