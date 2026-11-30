@@ -44,11 +44,35 @@ const TOKEN_REUSE_SECONDS = 50 * 60;
 const REQUEST_TIMEOUT_MS = 5_000;
 const WIDGET_PUSH_LIFETIME_SECONDS = 60 * 60;
 const WIDGET_PUSH_PAYLOAD = { aps: { "content-changed": true } };
+const APNS_REASON_PATTERN = /^[A-Za-z]{1,64}$/u;
 const GONE_REASONS = new Set(["BadDeviceToken", "DeviceTokenNotForTopic", "ExpiredToken", "Unregistered"]);
 
 type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 
 class ApnsProviderError extends Schema.TaggedError<ApnsProviderError>()("ApnsProviderError", {}) {}
+
+class ApnsRequestError extends Schema.TaggedError<ApnsRequestError>()("ApnsRequestError", {
+  cause: Schema.Literals(["timeout", "network"]),
+}) {}
+
+const ApnsReasonBody = Schema.Struct({ reason: Schema.String });
+
+function requestFailure(cause: unknown): ApnsRequestError {
+  const timeout = cause instanceof Error && cause.name === "TimeoutError";
+  return new ApnsRequestError({ cause: timeout ? "timeout" : "network" });
+}
+
+interface ApnsFailure {
+  readonly pushType: string;
+  readonly result: Exclude<ApnsRelayResult, "sent">;
+  readonly status: number | null;
+  readonly reason: string;
+  readonly tokenAgeSeconds: number | null;
+}
+
+function logApnsFailure(failure: ApnsFailure): void {
+  console.warn("APNs push failed.", failure);
+}
 
 export class ApnsRelaySender {
   readonly #config: ApnsConfig;
@@ -122,6 +146,11 @@ export class ApnsRelaySender {
       ? `${this.#config.origin}/${sandbox ? "sandbox" : "production"}/3/device/${device.token}`
       : `https://${sandbox ? "api.sandbox.push.apple.com" : "api.push.apple.com"}/3/device/${device.token}`;
     const token = yield* this.#providerToken();
+    const tokenAgeSeconds = this.#token ? Math.floor(this.#now() / 1000) - this.#token.issuedAt : null;
+    const failed = (result: ApnsFailure["result"], status: number | null, reason: string) => {
+      logApnsFailure({ pushType: headers["apns-push-type"] ?? "", result, status, reason, tokenAgeSeconds });
+      return result;
+    };
     const response = yield* Effect.tryPromise({
       try: (signal) =>
         this.#fetch(url, {
@@ -130,22 +159,23 @@ export class ApnsRelaySender {
           body: JSON.stringify(payload),
           signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
         }),
-      catch: () => new ApnsProviderError({}),
-    }).pipe(Effect.catch(() => Effect.succeed(null)));
-    if (!response) return "unavailable";
+      catch: requestFailure,
+    }).pipe(Effect.catch((error) => Effect.succeed(error)));
+    if (response instanceof ApnsRequestError) return failed("unavailable", null, response.cause);
     if (response.ok) return "sent";
     if (response.status === 410) return "gone";
-    if (response.status === 429 || response.status >= 500) return "unavailable";
     const reason = yield* Effect.tryPromise({
       try: () => response.json(),
       catch: () => new ApnsProviderError({}),
     }).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ reason: Schema.String }))),
-      Effect.map((value) => value.reason),
+      Effect.flatMap(Schema.decodeUnknownEffect(ApnsReasonBody)),
+      Effect.map((value) => (APNS_REASON_PATTERN.test(value.reason) ? value.reason : "other")),
       Effect.catch(() => Effect.succeed("")),
     );
+    if (response.status === 429 || response.status >= 500) return failed("unavailable", response.status, reason);
     if (reason === "ExpiredProviderToken" || reason === "InvalidProviderToken") this.#token = null;
-    return GONE_REASONS.has(reason) ? "gone" : "rejected";
+    if (GONE_REASONS.has(reason)) return "gone";
+    return failed("rejected", response.status, reason);
   });
 
   readonly #providerToken = Effect.fn("ApnsRelaySender.providerToken")(function* (

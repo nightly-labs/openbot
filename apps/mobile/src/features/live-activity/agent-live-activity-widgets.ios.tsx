@@ -314,7 +314,7 @@ const AVATAR_PIXELS = 132;
 const AVATAR_EXTENSIONS: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const STYLE_FILE = "plush-style.txt";
 
-function fittedAvatar(data: string, extension: string): { data: string; extension: string } | null {
+export function fittedAvatar(data: string, extension: string): { data: string; extension: string } | null {
   const image = Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(data));
   if (!image) return null;
   const side = Math.min(image.width(), image.height());

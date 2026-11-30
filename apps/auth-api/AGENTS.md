@@ -37,3 +37,33 @@ keep profile and session notifications on the signed Signal path without polling
 Profile writes await only the durable outbox insert. Schedule Signal delivery with Worker
 `waitUntil`, and bound each webhook request with a timeout so a slow Signal cannot turn a
 successful profile save into a client timeout. Failed delivery stays in the existing retry outbox.
+
+## Durable Objects
+
+These rules apply to each change to a Durable Object (`AccountLive`, `HostState`, and new objects)
+and to its clients. Decided by the developer on 2026-11-29.
+
+- **Rows written.** Write as few SQLite rows as possible. Do not write on a ping, a pong, a
+  reconnect, a token refresh or a read. Write a `last_seen` value at most once in 24 h. Add an
+  index only when a query needs it.
+- **Write budget tests.** A change to a handler of an object needs an E2E check of the exact rows
+  that each frequent action writes: 0 for a connect or a reconnect, 0 or 1 for a presence change.
+  `MeasuredAccountLive` in `scripts/account-live-worker.ts` shows how to count them. A lazy
+  `CREATE TABLE` counts as 2 rows.
+- **Retries.** Each retry, on a client or in the Worker, uses exponential backoff with jitter and a
+  maximum number of tries.
+- **Concurrency.** Do not `await` while you change state. Run the SQL synchronously before a
+  `fetch` or a call to another object. After an `await`, read the state again.
+- **Messages between objects.** Each message has an idempotency key or a version that only
+  increases. Do not send critical state without a retry: use Queues, or an outbox table with an
+  Alarm. A notification that D1 or a later check can repair is not critical state; write the
+  reason in `docs/architecture/`.
+- **Hibernation.** Use `acceptWebSocket`, the WebSocket handlers and `setWebSocketAutoResponse`
+  for ping and pong. Do not use `setInterval`. Keep each `serializeAttachment` value under 1 KB.
+  Keep the socket code apart from the business logic: a deploy closes all sockets.
+- **Limits.** Send at most 6 outgoing requests at the same time; put push notifications in batches.
+  Bind at most 100 parameters in one query. Delete old rows with an Alarm, and keep each object
+  under a few hundred KB.
+- **Schema.** Make each schema change lazy, idempotent and additive: `CREATE TABLE IF NOT EXISTS`,
+  and `PRAGMA user_version` in `blockConcurrencyWhile`.
+- **Data.** An object keeps only control-plane state: no chats, files or commands.

@@ -219,4 +219,6 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows ha restituito un'immagine vuota. Chiedi all'utente di sbloccare il computer e chiudere i contenuti protetti. Anche un criterio dell'organizzazione può bloccare l'acquisizione dello schermo.",
   "error.agent.screenCaptureFailed": "L'acquisizione dello schermo non è riuscita. Riprova.",
+  "error.agent.terminalNoAgent": "La cartella di questo agente non è su questo computer.",
+  "error.agent.terminalFailed": "Impossibile avviare il terminale.",
 } as const satisfies PartialTranslation<typeof source>;

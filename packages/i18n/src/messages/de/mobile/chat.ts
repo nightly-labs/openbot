@@ -229,6 +229,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "Mikrofon einschalten",
   "mobile.chat.liveVoice.interrupt": "Unterbrechen",
   "mobile.chat.liveVoice.end": "Sprachgespräch beenden",
+  "mobile.chat.liveVoice.ended": "Sprachgespräch beendet",
+  "mobile.chat.liveVoice.open": "Sprachgespräch öffnen",
   "mobile.chat.liveVoice.notSent": "Die Nachricht wurde nicht gesendet. Sprich noch einmal.",
   "mobile.chat.liveVoice.offline":
     "Der Server ist nicht verbunden. Das Gespräch geht weiter, sobald er wieder verbunden ist.",
@@ -251,6 +253,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice wurde beendet",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "Erlaube OpenBot in den Einstellungen, das Mikrofon zu verwenden. Hebe dann die Stummschaltung auf.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "GPT Live Voice gibt es auf diesem Server nicht",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT ist auf dem Computer dieses Servers nicht geladen, darum kann GPT Live Voice nicht starten. Dieser Chat verwendet die Stimme dieses Telefons.",
   "mobile.chat.composer.addAttachment": "Anhang hinzufügen",
   "mobile.chat.composer.ask": "{name} fragen",
   "mobile.chat.composer.stopFailed": "Der Agent konnte nicht gestoppt werden. Möglicherweise ist er bereits fertig.",
@@ -417,7 +422,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "Diese Website akzeptiert keine Anmeldung vom Server. Öffne diesen Chat in der OpenBot-Desktop-App auf deinem Computer und melde dich dort an.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot konnte das Passwort oder den Code nicht vollständig eingeben. Gib auf der Seite ein, was fehlt. Lade dann die Seite neu, bevor du „Fertig“ wählst.",
+    "OpenBot konnte das Passwort oder den Code nicht vollständig eingeben. Die Felder können wieder leer sein. Gib alle Werte erneut ein, schließe jede Prüfung auf der Seite ab und melde dich an. Lade dann die Seite neu, bevor du „Fertig“ wählst.",
   "mobile.chat.browserSecret.takeoverFailed": "Die Anfrage konnte nicht abgeschlossen werden.",
   "mobile.chat.browserSecret.done": "Fertig",
   "mobile.chat.browserSecret.submitOnce": "Einmal an {origin} senden. Dieser Wert wird nicht zum Chat hinzugefügt.",
@@ -543,6 +548,8 @@ export const messages = {
   "mobile.chat.history.syncing": "Suche nach neuen Nachrichten",
   "mobile.chat.history.loadFailed": "Chatverlauf konnte nicht geladen werden",
   "mobile.chat.scrollToLatest": "Zur neuesten Nachricht scrollen",
+  "mobile.chat.keepWorking": "Weiterarbeiten",
+  "mobile.chat.keepWorkingMessage": "Arbeite an meiner Anfrage dort weiter, wo du aufgehört hast.",
   "mobile.chat.agentUnavailable.title": "Agent nicht verfügbar",
   "mobile.chat.agentUnavailable.body": "Dieser Agent ist auf dem ausgewählten Server nicht mehr verfügbar.",
   "mobile.chat.agentUnavailable.goBack": "Zurück",

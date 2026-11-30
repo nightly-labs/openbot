@@ -107,6 +107,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { guardedListDecoder, optionalHistoryExtent, requiredString } from "@openbot/contracts/ipc-decoding";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "@openbot/contracts/owner-transfer";
+import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES, WORKSPACE_FILE_EXACT_PATH_QUERY } from "@openbot/contracts/team-api-routes";
 import {
@@ -366,6 +367,7 @@ interface WebOwnerTransfers {
   incoming(): Promise<OwnerTransfer[]>;
   accept(transferId: string): Promise<AcceptedOwnerTransfer>;
   decline(transferId: string): Promise<void>;
+  listedKey?(): string | null;
 }
 
 export interface WebWorkspaceRuntime {
@@ -510,6 +512,7 @@ export interface WebRuntimeEvents {
   hostSessionRevoked?(): void;
   hostTaken?(hostId: string): void;
   hostNotice?(hostId: string, event: WebHostNotice, agents: ClientAgentSummary[]): void;
+  liveTicket?(sessionId: string, clientPublicKey: string): Promise<RemoteSessionTicket | null>;
 }
 
 export class WebHostIncompatibleError extends Error {
@@ -616,6 +619,8 @@ export function createWebWorkspaceRuntime(
     fetch: accountFetch,
     inviteLinks: { allowLocalDevelopmentApiUrl: import.meta.env.DEV },
     verifyHostKeySignature: verifyEd25519Base64Url,
+    liveTicket: (sessionId, clientPublicKey) =>
+      events.liveTicket?.(sessionId, clientPublicKey) ?? Promise.resolve(null),
     hostKeys: {
       get: async (id) => localStorage.getItem(`openbot.web.host-key:${accountId}:${id}`),
       set: async (id, key) => localStorage.setItem(`openbot.web.host-key:${accountId}:${id}`, key),
@@ -1472,6 +1477,7 @@ export function createWebWorkspaceRuntime(
       incoming: () => runTeamEffect(directory.incomingOwnerTransfers()),
       accept: (transferId) => runTeamEffect(directory.acceptOwnerTransfer(transferId)),
       decline: (transferId) => runTeamEffect(directory.declineOwnerTransfer(transferId)),
+      listedKey: () => directory.listedOwnerTransfersKey(),
     },
     async removeOwnedHost(hostId) {
       const response = await accountFetch(`/api/browser/v2/remote/hosts/${encodeURIComponent(hostId)}`, {

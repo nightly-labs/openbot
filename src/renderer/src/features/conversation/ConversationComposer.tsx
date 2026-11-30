@@ -9,6 +9,7 @@ import {
   type CustomProviderSummary,
   canPreviewAttachment,
   customProviderOfModel,
+  DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   type QueueSnapshot,
   queueHoldWorker,
@@ -335,14 +336,13 @@ export function ConversationComposer() {
       : undefined;
   const textOnlyCustomModel = createMemo(() => {
     const agent = props.agent;
-    if (channel || agent?.provider !== "pi" || !props.onUpdateCustomProvider) return undefined;
+    if (channel || !agent || !props.onUpdateCustomProvider) return undefined;
     if (!currentDraft().attachments.some((attachment) => attachment.kind === "image")) return undefined;
     const endpoint = customProviderOfModel(agent.model, props.customProviders ?? []);
-    if (endpoint?.harness !== "pi") return undefined;
-    const model = endpoint.models.find(
-      (item) => savedCustomModelId(endpoint.id, endpoint.harness, item.id) === agent.model,
-    );
-    if (!model || (model.inputs ?? CUSTOM_PROVIDER_DEFAULT_INPUTS.pi).includes("image")) return undefined;
+    const harness = endpoint?.harness ?? DEFAULT_CUSTOM_PROVIDER_HARNESS;
+    if (!endpoint || harness !== agent.provider) return undefined;
+    const model = endpoint.models.find((item) => savedCustomModelId(endpoint.id, harness, item.id) === agent.model);
+    if (!model || (model.inputs ?? CUSTOM_PROVIDER_DEFAULT_INPUTS[harness]).includes("image")) return undefined;
     return { endpoint, model };
   });
   const [allowingImages, setAllowingImages] = createSignal(false);
