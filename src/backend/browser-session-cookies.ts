@@ -16,7 +16,7 @@ function setCookieClearsValue(pair: string): boolean {
   return separator >= 0 && pair.slice(separator + 1).trim() === "";
 }
 
-export function withSessionCookieMaxAge(setCookie: string): string {
+function withSessionCookieMaxAge(setCookie: string): string {
   const [pair = "", ...attributes] = setCookie.split(";");
   if (setCookieHasExpiry(attributes) || setCookieClearsValue(pair)) return setCookie;
   return `${setCookie}; Max-Age=${SESSION_COOKIE_LIFETIME_SECONDS}`;
