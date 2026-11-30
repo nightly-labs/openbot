@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { hasImageSignature } from "@openbot/contracts/avatar-images";
 import {
   isAgentTemplateCardPng,
   isSkillCategory,
@@ -428,8 +429,7 @@ export class SkillMarketplace {
         const iconKey = input.icon ? `skills/${skillId}/versions/${versionId}.icon` : null;
         if (
           input.icon &&
-          (input.icon.bytes.byteLength > MAX_ICON_BYTES ||
-            !["image/png", "image/jpeg", "image/webp"].includes(input.icon.mimeType))
+          (input.icon.bytes.byteLength > MAX_ICON_BYTES || !hasImageSignature(input.icon.mimeType, input.icon.bytes))
         ) {
           return yield* Effect.fail(
             marketplaceError(
