@@ -519,6 +519,8 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.history.syncing": "Checking for new messages",
   "mobile.chat.history.loadFailed": "Could not load chat history",
   "mobile.chat.scrollToLatest": "Scroll to latest message",
+  "mobile.chat.keepWorking": "Keep working",
+  "mobile.chat.keepWorkingMessage": "Keep working on my request from where you stopped.",
   "mobile.chat.agentUnavailable.title": "Agent unavailable",
   "mobile.chat.agentUnavailable.body": "This agent is no longer available on the selected server.",
   "mobile.chat.agentUnavailable.goBack": "Go back",

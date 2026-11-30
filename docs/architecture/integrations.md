@@ -92,7 +92,8 @@ The host checks each request in [`mcp-member-access.ts`](../../src/main/team-api
 | Part | Rule |
 | --- | --- |
 | Client | The host lets a member in only when the client also sends the capability. A released client stays admin-only. `serverCanManageMcp` decides what the desktop and web clients offer, and `canManageMcpServers` what the phone offers. |
-| Read and add | A member reads the whole list, with its `env` and header values, tests a server, and adds a server, a stdio command too. |
+| Read and add | A member reads the list, tests a server, and adds a server, a stdio command too. On each row where the member's level is below `manage`, the host replaces each `env` and header value that is not empty with `MASKED_MCP_SECRET` (`••••••••`). The keys and names stay. |
+| Masked values | A test of a saved row where the member's level is below `manage` uses the stored row on the host, not the sent config, so the test has the real values and a changed command or address cannot get them. When a save or a test of a saved row sends `MASKED_MCP_SECRET` for a key that the row has, the host keeps the stored value. A member below `manage` cannot save the row (403), so a mask never replaces a stored value. |
 | Change | A member changes, turns on or off, or removes only a server that the member added. Any other row gets 403 `error.team.mcpServerNotYours`. Owners and admins change every row. |
 | Owners | `McpServerOwnersStore` keeps the member ID of each row that a joined server added, in `openbot-mcp-server-owners-v1.json`. A row with no entry, such as one added on the host, counts as an admin's. A damaged file reads as empty. |
 | Sign-in | A sign-in belongs to an address with its account fragment (`mcpOAuthAccountKey`), not to a row. A member starts, cancels or signs out a sign-in, or changes a sign-in app, only when each row with that sign-in is the member's. A new member row on the address of another person gets its own account, so the member signs it in. Each server keeps one sign-in, which every agent of the host uses. |
@@ -108,14 +109,16 @@ A host with `mcp-access-v1` keeps one entry for each MCP server in
 | Part | Rule |
 | --- | --- |
 | Agents | `agents: null` gives the server to each agent, also to a new one. A list gives it only to those agents. `AgentService` applies the list when it gives the enabled servers to a provider session. |
+| New member server | When a member adds a server through the Team API, the host first saves it off, then writes an entry with `agents` set to the agents where that member has `manage` at that time (`McpAccessStore.limitNewServer`), then turns it on when the member asked for that. So the server never starts in an agent that the member cannot manage, and a later agent does not get it. An owner or admin can widen the list. A server that an owner or admin adds keeps `agents: null`. |
+| Earlier member server | One time, at the first start on this version, the host limits each server that a member added before the rule above (`TeamApiServer.limitEarlierMemberMcpServers`, `McpAccessStore.limitMemberServers`). It reads the person who added the server from `openbot-mcp-server-owners-v1.json`. When that person is still a member (not an owner or admin) and the entry is missing or has `agents: null`, it sets `agents` to the agents where that member has `manage` now and keeps the other fields of the entry. It skips a server of a removed member, an entry that has a list, and all servers while the roles file is closed. It never deletes a server, an owner record or an entry, and never widens an entry. It runs after the agent roster loads and before the providers start. It then writes `memberServersLimited: true` to `openbot-mcp-access-v1.json`, so a later admin choice of `agents: null` stays. When it fails, the host logs a warning, starts as usual and tries again at the next start. |
 | Members | `everyone` and each role have a level: `none` hides the server and refuses it, `use` gives the rights on a server of another person, `manage` gives the rights of the person who added it. A member gets the highest level. An owner, an admin and the person who added the server always manage. |
 | `none` | The host leaves the server out of the list and out of the sign-in states, and it refuses a change, a test, a sign-in and a sign-in status for the server. The host also refuses the member each saved row (new or moved), test, sign-in status and sign-in state on that address, with any account fragment, the member's own rows included. |
-| Routes | `POST /v1/mcp-access` reads and `POST /v1/mcp-access/set` replaces one entry ([`route-mcp-access.ts`](../../src/main/team-api/route-mcp-access.ts)). Only an owner or admin reads the entries and sets them; a member reads `mine`. |
+| Routes | `POST /v1/mcp-access` reads and `POST /v1/mcp-access/set` replaces one entry ([`route-mcp-access.ts`](../../src/main/team-api/route-mcp-access.ts)). Only an owner or admin reads the entries and sets them; a member reads `mine` and cannot change the agents of a server, also of a server that the member added. |
 | Revision | The snapshot has a `revision`, and a replace names the one that the client read. Each replace adds 1. When another admin saved first, the host answers 409 `error.team.mcpAccessStale` and changes nothing; the client reads again. |
 | Sessions | A replace that changes the agents of a server gives each agent a new provider session. A replace of the levels only does not. |
 | Client | The Marketplace page of a connected app or custom server shows the Agents and Roles sections when `serverCanAdminister(server, "mcp-access-v1")` is true. |
 | Damaged file | Each server is closed to agents and members until an owner or admin saves its access. |
-| Not covered | Access for each tool. The built-in entries (Computer Use, the GitHub connector) have no MCP row, so each agent gets them, also after a damaged file. The MCP management tools of an agent do not apply the agent list. |
+| Not covered | Access for each tool. The built-in entries (Computer Use, the GitHub connector) have no MCP row, so each agent gets them, also after a damaged file. The MCP management tools of an agent do not apply the agent list, and a server that an agent adds for a member keeps `agents: null`. |
 
 Run `bun run test:mcp-member-access` to check the routes and the levels through the Team API.
 
@@ -862,12 +865,15 @@ The extension is a remote client, so no new data channel is necessary:
 
 ### The extension side
 
-The extension (`apps/browser-extension`) shares the user's open web tabs while the user is signed in.
-There is no switch to stop it. A tab that an agent works in joins the Chrome tab group "OpenBot" of its
+The extension (`apps/browser-extension`) shares the user's open web tabs while the user is signed in
+and the "Share browser tabs" switch in Settings is on. The switch is stored in
+`openbot.client-browser.sharing-enabled.v1`; only a stored `false` turns sharing off, so sharing stays
+on after an update until the user turns it off. While it is off, the presence has no tabs, a command
+gets `not-shared`, and the offscreen page closes when it is idle. A tab that an agent works in joins the Chrome tab group "OpenBot" of its
 window.
 
 - **Worker** (`src/client-browser-worker.ts`). Only the worker can use `chrome.debugger`, so it owns the
-  group, the approvals and the commands. Sharing is always on; `openbot.client-browser.sharing.v1` keeps
+  group, the approvals and the commands. `openbot.client-browser.sharing.v1` keeps
   only the ID of the OpenBot group, and the worker ignores an `{ off: true }` that an older version
   stored. The worker
   answers the presence (the open web tabs, the active tab first, at most 50), and tells the page with
@@ -876,8 +882,8 @@ window.
 - **Connection** (`src/client-browser-link.ts`). The page that holds the server connection (the side
   panel, else the offscreen page) sends the presence when it changes (at most once in 5 s, and an
   unchanged presence only every 30 s) and at once after a reconnection. It passes each `client-browser-command` event to the worker and posts the worker's
-  answer to `/v1/client-browser/result`. The offscreen page does not close when it is idle, and the
-  worker opens it when the last panel closes or the browser starts.
+  answer to `/v1/client-browser/result`. While sharing is on, the offscreen page does not close when it
+  is idle, and the worker opens it when the last panel closes or the browser starts.
 - **Commands** (`src/client-browser-executor.ts`). CDP 1.3 on any open web tab: it attaches on demand,
   puts the tab into the OpenBot group of its window, and detaches after 30 s with no command. Page
   scripts run in one isolated world per tab, made again after a navigation. `snapshot` keeps a map from

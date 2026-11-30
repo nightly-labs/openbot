@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { ACCOUNT_LIVE_PATH } from "@openbot/contracts/account-live";
 import { companySignInErrorKey } from "@openbot/contracts/company-sign-in";
 import { CREDIT_MEDIA_HOST_HEADER, CREDIT_MEDIA_HOST_TOKEN_HEADER } from "@openbot/contracts/credit-media";
 import type { HostKeyHandover } from "@openbot/contracts/host-key-handover";
@@ -45,6 +46,7 @@ import {
   decodeIngressTickets,
   decodeRemoteSession,
   decodeRemoteSessionTicket,
+  type IngressHomeRequest,
   type IngressTicketRoute,
   type IngressTickets,
   type RemoteSession,
@@ -302,6 +304,18 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
 
   stopProfileRefresh(): void {
     this.#profileRefreshGeneration += 1;
+  }
+
+  liveSocketBearer(): Effect.Effect<string | null> {
+    const token = this.#sessionToken;
+    if (this.#state.status !== "signed_in" || !token) return Effect.succeed(null);
+    return this.#accountBearer(token, ACCOUNT_LIVE_PATH, "GET");
+  }
+
+  liveSocketRefused(bearer: string): void {
+    const token = this.#sessionToken;
+    if (token && bearer !== token)
+      this.#accessTokens.expire({ apiUrl: this.#options.apiUrl, sessionToken: token }, bearer);
   }
 
   readonly refreshProfile = Effect.fn("CentralAuth.refreshProfileAdmission")(
@@ -810,6 +824,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       this: CentralAuthManager,
       hostId: string,
       routes: readonly IngressTicketRoute[],
+      ingressHome: IngressHomeRequest,
     ): Effect.fn.Return<IngressTickets | "unsupported", CentralAuthOperationError, CentralAuthTransport> {
       const machineToken = yield* this.#hostMachineToken(hostId);
       return yield* this.#requestEffect(
@@ -817,7 +832,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ machineToken, routes }),
+          body: JSON.stringify({ machineToken, routes, ingressHome }),
         },
         (value) => decodeIngressTickets(value, routes),
       ).pipe(
@@ -1546,7 +1561,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     function* (
       this: CentralAuthManager,
     ): Effect.fn.Return<OwnerTransfer[], CentralAuthOperationError, CentralAuthTransport> {
-      const listed = this.#listedTransfersToken === this.#sessionToken ? this.#listedTransfers.fresh() : null;
+      const listed = this.#listedTransfersToken === this.#sessionToken ? this.#listedTransfers.live() : null;
       if (listed) return listed;
       return yield* this.#authorizedRequestEffect(
         "/v2/remote/owner-transfers/",

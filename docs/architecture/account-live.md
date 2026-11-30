@@ -1,0 +1,312 @@
+# Account live socket
+
+Status: on in production since 2026-11-29 (developer decision), and in `env.test`. `env.preview`
+has no binding and no mode. To stop it, set `ACCOUNT_LIVE_MODE` to `off`: the routes return 404 and
+the clients go back to the 15-minute checks.
+
+Decided by the developer on 2026-11-29: one Durable Object for each user that tells the clients of
+that user when the server list, the profile or the credits change. D1 stays the source of truth.
+The object keeps no account data.
+
+## Goal
+
+Before, each client asked the account service for changes on a timer: the server list and the
+profile each 15 minutes (`REMOTE_ACCOUNT_CHECK_INTERVAL_MS`), and the web client also on each focus
+after 60 s. A change on one device showed on another device only after the next check. With the
+socket, a change shows in about 1 s, and the timers run once an hour as a fallback.
+
+## Parts
+
+| Part | File |
+| --- | --- |
+| Wire contract (paths, messages, close codes, limits) | `packages/contracts/src/account-live.ts` |
+| Durable Object `AccountLive` (`idFromName(userId)`, hibernating WebSockets) | `apps/auth-api/src/server/account-live-object.ts` |
+| Upgrade route `/v1/live` (bearer) and `/api/browser/live` (cookie) | `apps/auth-api/src/server/account-live-route.ts` |
+| Change fan-out from the Worker | `apps/auth-api/src/server/account-live.ts` |
+| Shared client (retry, heartbeat, version check, suspend) | `packages/team-client/src/account-live.ts` |
+| Desktop main process | `src/main/account-live-connection.ts`, `src/main/application-services.ts` |
+| Web client | `src/renderer/src/features/web-client/web-account-live.ts`, `web-client-context.tsx` |
+| Mobile | `apps/mobile/src/features/auth/model/mobile-account-live.ts`, `mobile-session-context.tsx` |
+| Presence router (known host, `online` spread) | `packages/team-client/src/account-live-presence.ts` |
+| Presence in the clients | `src/main/remote-server-manager.ts`, `src/main/remote-server-event-stream.ts`, `web-host-connections.ts`, `packages/team-client/src/remote-recovery.ts`, `apps/mobile/src/features/workspace/context/mobile-workspace-context.tsx` |
+| E2E | `apps/auth-api/scripts/account-live-e2e.ts` (`bun run test:account-live`), `scripts/account-live-presence-client-e2e.ts` (`bun run test:account-live-presence-client`) |
+
+## Flow
+
+1. The client opens `wss://<api>/v1/live` with `Authorization: Bearer <session or access token>`.
+   The web client opens `/api/browser/live` with its cookie. The route refuses a browser request
+   with another `Origin` or with `Sec-Fetch-Site: cross-site`.
+2. The route reads the session from the D1 replica. The session read goes to the primary when the
+   replica does not have the session. Then it sends the upgrade to the object of that user.
+3. The object accepts the socket with hibernation and sends `{type: "state", version}`.
+4. A Worker write that changes account data adds `account-servers-changed` or
+   `account-profile-changed` to the `remote_auth_events` outbox. The outbox dispatch calls
+   `changed(topics, bookmark)` on the object of each target user, at the same time as the Signal
+   webhooks. A credit action that changes a balance calls it with `credits` after the write. The bookmark is a D1 primary bookmark.
+5. The object increments its version and sends `{type: "changed", version, topics, bookmark}` to
+   each socket.
+6. The client adopts the bookmark for its next account read, so that read sees the write, and
+   reloads only the topics in the message:
+
+| Topic | Desktop | Web | Mobile |
+| --- | --- | --- | --- |
+| `servers` | host directory refresh | `retryHosts()` | server list refresh |
+| `profile` | `/v1/me` refresh | session check | profile refresh |
+| `credits` | credits event to the renderer | credits summary, and the open credits page | credit queries |
+
+When the version in a message is more than the last version plus 1, or the `state` version after a
+reconnect is different, the client reloads all topics.
+
+## Fallback
+
+- When the mode is not `on` or the binding is missing, the route returns 404. The client retries
+  from 2 s to 1 h with jitter, and the 15-minute checks stay. A window focus starts a new try only
+  after the client was live one time.
+- After 12 failed tries in sequence (about 1 to 2 hours), the client stops. Then a window focus, or
+  the return of the mobile app to the foreground, starts one new try at most once an hour. A window
+  focus does this only after the client was live one time. The next failure stops the client again.
+- When a live socket closes (for example, at a Worker deploy), the client connects again after 2 s
+  to 32 s, so that all clients do not connect in the same second. A host or a Worker without the socket
+  works as before.
+- The client counts as live only after it gets a `state` message. Only then do the checks go to
+  once an hour.
+- Close code 4000: a newer socket replaced this one (more than 32 sockets for the user). The client
+  waits 10 minutes.
+- Close code 4001: the socket is older than 24 h. The client connects again, which checks the
+  session again.
+- A 401 on the upgrade drops the cached access token, so the next try gets a new one.
+- Mobile closes the socket in the background and opens it in the foreground. The version found on
+  return reloads the topics that changed in the background.
+- The client sends `ping` each 45 s. The object answers with an automatic `pong`, which does not
+  wake it. With no answer in 15 s, the client connects again.
+
+## Cost and limits
+
+- One socket for each signed-in client in the foreground: desktop, web tab, phone.
+- Each upgrade is one Durable Object request and one D1 session read.
+- Each change is one Durable Object request for each user it targets, and one message for each
+  socket.
+- A logo or appearance change of a server adds one `account-servers-changed` outbox event for each
+  active member, so that their server lists show the new picture. This occurs only when the mode is
+  `on`. Each event also goes to the Signal webhooks. When the outbox write fails, the change is
+  still saved, and the hourly check shows it.
+- The pings reach the object as WebSocket messages. Cloudflare bills incoming WebSocket messages at
+  20 messages for one request. Not confirmed: whether an automatic response counts as an incoming
+  message. At 1 ping each 45 s, that is at most 96 billed requests a day for each socket.
+- The object stores one row (`live_state.version`). Rows written, from the write-budget checks of
+  the E2E test: 0 for an upgrade, a ping or a reconnect; 3 for the first change of a user (the
+  table one time, then the version); 1 for each later change. The object writes nothing else.
+- A user can have at most 32 sockets. Cloudflare allows 32,768 hibernated WebSockets for one object.
+
+## Known gaps
+
+- A change between the first load of a client and its first `state` message is found only by the
+  hourly check.
+- The 24-hour session check runs only when a change arrives. An idle socket of a revoked session
+  stays open until the next change, the next reconnect or the next hourly check. A Signal revocation
+  still ends the remote sessions at once.
+- Outbox rows written before the deploy cause no message.
+- The `credits` message is a notification, not state: the Worker sends it after the response, with
+  no outbox. When it fails, D1 still has the balance, and the next check shows it.
+- A member of a server gets no `credits` message when the server wallet changes. Only the user who
+  made the credit action gets one.
+- Without `REMOTE_AUTH_WEBHOOK_SECRET`, the dispatch sends no webhook. When the mode is `on`, it
+  marks each outbox event delivered after the object gets it, and Signal does not get the event.
+  Production and `env.test` require the secret, so this occurs only in local development.
+- The E2E test does not cover the dispatch from the scheduled Worker handler.
+- While the mode is `off`, a web client logs a failed WebSocket in the browser console at each retry.
+
+## Session tickets
+
+A client can get a Signal session ticket over the live socket, so that a reconnect does not need a
+separate `POST /v2/remote/sessions/<id>/ticket` request. The Worker setting `ACCOUNT_LIVE_TICKETS`
+turns it on (`on`). When it is not `on`, the object sends no `features` and ignores ticket requests,
+and clients keep the HTTP route.
+
+Wire, in `packages/contracts/src/account-live.ts`:
+
+- The `state` message has `features: ["tickets"]` when tickets are on. Released clients ignore the
+  field.
+- The client sends `{"type":"ticket-request","id","sessionId","clientPublicKey"}`. The `id` has at
+  most 64 characters; it only matches the reply to the request.
+- The object answers `{"type":"ticket","id","ticket","expiresAt","signalUrl"}` or
+  `{"type":"ticket-error","id","status","code"}`. The codes are the codes of the HTTP route:
+  `sign_in_required` (401), `session_inactive` (403), `rate_limited` (429),
+  `service_unavailable` (503), and each `RemoteControlPlaneError`.
+- A request that does not decode gets no reply. The ticket messages are not in the
+  `AccountLiveMessage` union, so released clients ignore them.
+
+Security:
+
+- The route authenticates the upgrade and sets the header `x-openbot-live-account`. It always
+  replaces a value from the client. For a session token the value is the token hash and whether the
+  socket came from the browser cookie; for an access token it is the auth session ID, the user ID and
+  the token expiry. The object keeps the value in
+  the socket attachment, not in storage.
+- Each request runs `findSignedInSession` and `issueSignedInSessionTicket`, as the HTTP routes do.
+  A browser cookie socket gets tickets only for remote sessions of the same sign-in, as
+  `/api/browser/v2/remote/sessions/<id>/ticket` does. A bearer socket gets tickets for each remote
+  session of its user, as `/v2/remote/sessions/<id>/ticket` does.
+  D1 checks the sign-in each time, so a revoked sign-in gets 401 on its next request.
+- A socket opened with an access token gets 401 `sign_in_required` after the token expires. The
+  client then opens a new socket with a new token.
+- One object handles at most 8 ticket requests at the same time; more get 429.
+
+Clients:
+
+- Desktop, web and mobile use a live ticket when their socket is live and its `state` lists
+  `tickets`. The share extension and the browser extension have no live socket and keep the HTTP
+  route.
+- `requestTicket` in `packages/team-client/src/account-live.ts` waits at most 3 s and sends at most
+  8 requests at the same time. A timeout, a closed socket, a `ticket-error`, a Signal URL that
+  `decodeRemoteSessionTicket` refuses, or a missing feature gives `null`, and the client sends the
+  same request to the HTTP route. So an error keeps the HTTP meaning, for example a 403 that makes
+  `createBootstrap` start a new session.
+- `scripts/account-live-client-probe.ts` drives the real client in `bun run test:account-live`.
+
+Cost: a ticket request is a WebSocket message, billed at 1/20 of a request, and writes no object
+row (E2E write-budget check). It does not reduce D1 reads: the session check still reads D1, as the
+HTTP route does. A D1 cut needs the object to keep the session state and get revocations as events.
+That is a separate decision.
+
+## Host presence
+
+A host can keep a socket open to its `HostState` object, so that members learn in less than 5 s
+that the host went offline. The host side is in `src/main/host-live-connection.ts` (see [Host client](#host-client)).
+The desktop, web and mobile clients use presence (see [Presence client](#presence-client)).
+
+Route and setting:
+
+- `GET /v2/remote/hosts/<id>/live` is a WebSocket upgrade. The host sends its machine credential in
+  `Authorization: Bearer`. The route checks it with `assertHostCredential`, as the other host routes
+  do, removes the header, and sets `x-openbot-live-host` to the host ID. The object never sees the
+  credential.
+- The Worker setting `HOST_LIVE_MODE` turns the route on (`on`). When it is not `on`, or the
+  `HOST_STATE` binding is missing, the route answers 404. A request that is not GET gets 405, and a
+  request that is not a WebSocket upgrade gets 426.
+- The object accepts the socket with hibernation, and answers `ping` with `pong` with no wake-up. It
+  keeps at most 4 sockets for each host and closes the oldest.
+
+Offline and online:
+
+- When the last host socket closes, the object sets one alarm for 3 s later. When a host socket is
+  open again at the alarm, it does nothing. So a reconnect in less than 3 s sends nothing.
+- At the alarm, the object writes `host_presence(offline_at)`, reads the active members of the host
+  from the D1 replica (`remote_memberships`, at most 1000 rows), and calls `AccountLive.presence` of
+  each member, at most 6 at the same time, with a 1 s limit for each call.
+- When a host socket opens after an `offline` was sent, the object deletes the row and sends
+  `online` the same way. It sends `online` only after the `offline` fan-out is done. It never sends
+  `online` when it did not send `offline`.
+
+Wire, in `packages/contracts/src/account-live.ts`:
+
+- The message is `{"type":"presence","host","online","at"}`. `at` is the time of the change in
+  milliseconds. It has no `version`, and it does not change the state version.
+- Only a socket that opens `/v1/live?caps=presence` gets it. The object keeps the flag in the socket
+  attachment. A socket without the cap gets no presence message.
+- The message is not in the `AccountLiveMessage` union. `decodeAccountLiveMessage` returns `null`
+  for it, and released clients ignore `null`. `decodeAccountLivePresence` reads it.
+- A client keeps the newest `at` for each host and ignores an older message.
+
+Cost (E2E write-budget check):
+
+| Event | `HostState` rows written | `AccountLive` rows written |
+| --- | --- | --- |
+| Host connect, reconnect, second socket | 0 | 0 |
+| Close with a reconnect in less than 3 s | 0 | 0 |
+| First `offline` of an object | 3 (the table once, then the row) | 0 |
+| Next `offline` | 1 | 0 |
+| `online` | 1 | 0 |
+
+A presence change writes 1 row, not 0, so that an object that was evicted after an `offline` still
+sends `online` when the host comes back. The `apps/auth-api` rules permit 0 or 1 row for a presence
+change. A presence change also reads 1 D1 replica query and sends 1 RPC to each member object.
+
+Presence is a notification, not critical state: there is no outbox and no retry. When a call fails,
+the Signal peer socket of the host is still the source of truth, and the client finds the state at
+its next connect.
+
+Known gaps:
+
+- A revoked host credential keeps its open socket until the socket closes.
+- When a deploy restarts the object in the 3 s window, the object can miss an `offline`. No false
+  `offline` is the better failure.
+- A host with more than 1000 active members tells only the first 1000.
+- After the host comes back, `online` waits for the `offline` fan-out to end.
+- A host that loses power or its network sends no close frame. Its socket stays open until the
+  Cloudflare edge closes it, which takes much longer than 3 s, so its `offline` comes late. The ping
+  auto response does not wake the object. A stale-socket alarm for each connected host would wake
+  the object for each check: at 10,000 hosts and one check each 60 s, about 14 million object
+  requests per day. The 100x plan is to lower Cloudflare cost, so the object does not do
+  this. A client must not treat a missing `offline` as proof that the host is online.
+
+`bun run test:host-live` (`apps/auth-api/scripts/host-live-e2e.ts`) drives the route, both objects
+and the released decoder in the local Worker, and writes `.openbot-build/host-live/report.json`.
+It checks: mode off gives 404; no token, a bad token and a session token give 401; `offline` arrives
+in less than 5 s (about 3.0 s); a reconnect in less than 3 s sends nothing; the row counts above; a
+socket without the cap and a user who is not a member get nothing; the old client keeps its version.
+
+### Host client
+
+`HostLiveConnection` (`src/main/host-live-connection.ts`) is an Effect service with its own managed
+runtime. `application-services.ts` builds it after the host service, and the teardown step
+`hostLive` (89, before `host` at 90) disposes it. A desktop and a hosted server use the same code.
+It needs no window.
+
+- It holds one socket while the local host is `online` and the account has a machine credential for
+  the host ID (`hostSiteCredential`). A client that only joins servers has no `online` host, so it
+  opens no socket. The URL is `hostLivePath(hostId)` on the account API origin
+  (`resolveApiUrl("/")`), with `ws:` or `wss:`. The proxy comes from the Electron session, as for
+  the Signal ingress socket.
+- Each host status change and each account change reads the target again. A new host ID or a new
+  credential opens a new socket. A sign-in or sign-out change starts again, also after a refusal.
+- After a close of an open socket, it connects again after 0.5 s to 2.5 s. This must stay less than
+  the 3 s offline delay: a Worker deploy closes all sockets at the same time, and a slow reconnect
+  sends a false `offline` to each member. The jitter spreads the `assertHostCredential` reads.
+- A socket that closes in less than 30 s after it opened counts as a failure for the next close.
+  A failed open (no `open` event) also counts. Each failure doubles the delay, from 1 s to 2 s at
+  the first failure up to 2.5 min to 5 min.
+- It sends `ping` each 30 s. With no `pong` in 10 s, it terminates the socket and connects again.
+- 404 (mode off): it tries again after 22.5 min to 37.5 min, or at the next sign-in change or app
+  start. 401 or 403: it stops until the credential, the host ID or the sign-in state changes.
+- Sign-out, a removed host (no `online` status or no credential) and app shutdown close the socket
+  with code 1000. The object then sends `offline` after 3 s.
+- The logs contain no credential, no URL and no header.
+
+Known gaps: a silent network loss on the host is found only by the missing `pong`, after 30 s to
+40 s. The server side has the gap in [Host presence](#host-presence). Three closes in sequence, each
+less than 30 s after its open, can wait more than 3 s and send a false `offline`.
+
+`bun run test:host-live-client` (`scripts/host-live-client-e2e.ts`) drives the real service against
+a local Bun WebSocket server and writes `.openbot-build/host-live-client/report.json`. It checks the
+path and the bearer, the reconnect delay after a server close, ping and pong, the backoff after
+failed opens, 404, 401, 403, a new credential, sign-out and shutdown. CI runs it in the Signal E2E
+job.
+
+### Presence client
+
+The shared client opens `/v1/live?caps=presence` (`accountLivePresenceUrl`), keeps the newest `at`
+for each host, and gives each newer message to the `presence` callback. `createHostPresenceRouter`
+ignores a host that the user does not have, calls `offline` at once, and calls `online` after a
+random delay of 0 to 1 s, so that the members of one host do not all connect at the same time.
+
+- `offline` for a joined server that is not connected shows the existing offline state ("The host
+  is offline.") and slows the reconnects. The desktop uses its offline delay (5 min, 15 min while
+  the app is not focused) until `online`, app focus, a wake, a server select, a directory change or
+  a transport connect. Web and mobile (`hostOffline` in `remote-recovery.ts`) wait 5 min after the
+  last attempt until `online`, a refresh, a foreground, a network change or a successful connect.
+- `online` starts a reconnect at once (after the spread). The desktop skips it when the server is
+  connected or the Signal room already waits for the host.
+- When the client is connected over Signal, `offline` changes nothing: the Signal peer connection is
+  the source of truth. The desktop also ignores `offline` while a hosted server sleeps, wakes or
+  starts, while a host restarts, and while reconnects are suspended.
+- Presence never lists the servers again and never loads the owner transfers.
+- There is no host capability gate: an old host never opens the host socket, so its members get no
+  presence, and an old client does not send the cap, so it gets none.
+
+`bun run test:account-live-presence-client` (`scripts/account-live-presence-client-e2e.ts`) drives
+the shared client, the desktop account live connection and `RemoteServerManager` against a local Bun
+server, and the shared recovery and router directly. It writes
+`.openbot-build/account-live-presence-client/report.json`. It checks the cap, an older `at`, offline
+and the slow retry, `online` in about 1 s, an unknown host, `offline` while Signal is connected, and
+no host list. It does not drive the web or mobile UI. CI runs it in the Signal E2E job.

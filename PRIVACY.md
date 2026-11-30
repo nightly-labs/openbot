@@ -392,6 +392,7 @@ The local host also records how the agents are used:
   responsiveness, with the number of minutes that had a delay of 1 second or more, and for the
   longest delay whether it came in the first minutes after the start or a wake from sleep, in the
   first hour or later, and whether an agent turn ran; agent database statement times and counts;
+  the times and counts of database commits on the main process;
   counts of processes that stopped unexpectedly, by reason and by process type (such as GPU,
   database, voice or network); the number of tasks over 200 ms in the app windows, and how long the
   windows waited before they handled a key press or a click (the windows count these and send no
@@ -1574,7 +1575,9 @@ Network traffic can also occur when:
   account service (`api.openbot.run/v1/near/*`), which adds the OpenBot partner key and passes them
   through in transit only. It does not store or log them. It keeps only the wallet ID, the OpenBot
   account or server that owns it, and the time it was made, so that only that owner can use the
-  wallet. The owner signs on the OpenBot page
+  wallet. It also keeps the request ID of each wallet action with its owner and time for 30 days, so
+  that only that owner can sign the action or read its status, and a short record for each wallet
+  that is being made, which it deletes after 5 minutes. The owner signs on the OpenBot page
   `nearintents.openbot.run/near/sign` in the system browser; the request is in the address fragment, which the
   browser does not send to the server, and the page sends the signature back to OpenBot only. The
   agent's reason and the domain of a payment stay on this computer. The chat card and the Crypto tab

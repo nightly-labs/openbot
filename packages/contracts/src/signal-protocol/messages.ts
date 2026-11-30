@@ -21,6 +21,7 @@ export const SIGNAL_NO_READY_CLOSE_CODE = "no-ready";
 
 export const SIGNAL_GO_AWAY_CAPABILITY = "go-away";
 export const SIGNAL_RESUME_FROM_CAPABILITY = "resume-from";
+export const SIGNAL_HOME_WATCH_CAPABILITY = "home-watch";
 export const SIGNAL_GO_AWAY_WITHIN_MS_LIMIT = 10 * 60_000;
 
 export const SIGNAL_SESSIONS_ENDED_LIMIT = 256;
@@ -107,6 +108,7 @@ export type SignalClientMessage =
       watchRelay?: boolean;
       goAway?: boolean;
       resumeFrom?: string;
+      ingressResume?: boolean;
     }
   | {
       type: "telegram-call";
@@ -166,7 +168,7 @@ export type SignalServerMessage =
       capabilities?: string[];
       reconnectGraceMs?: number;
     }
-  | { type: "host-waiting"; version: SignalProtocolVersion; resumeToken: string }
+  | { type: "host-waiting"; version: SignalProtocolVersion; resumeToken: string; capabilities?: string[] }
   | { type: "go-away"; version: SignalProtocolVersion; withinMs: number }
   | { type: "sessions-ended"; version: SignalProtocolVersion; sessionIds: string[] }
   | {
@@ -208,6 +210,7 @@ export type SignalServerMessage =
   | { type: "webhook-ready"; version: SignalProtocolVersion }
   | { type: "github-ready"; version: SignalProtocolVersion }
   | { type: "ingress-routes-result"; version: SignalProtocolVersion; requestId: string; status: IngressRoutesStatus }
+  | { type: "ingress-resume"; version: SignalProtocolVersion; token: string; expiresAt: number }
   | {
       type: "github-delivery";
       version: SignalProtocolVersion;

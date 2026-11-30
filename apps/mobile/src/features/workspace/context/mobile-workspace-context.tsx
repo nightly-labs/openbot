@@ -146,6 +146,7 @@ import {
   remoteRecoveryMessage,
   runTeamEffect,
 } from "@openbot/team-client";
+import { createHostPresenceRouter } from "@openbot/team-client/account-live-presence";
 import { verifyEd25519Base64Url } from "@openbot/team-client/ed25519";
 import { feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { createFocusUsePing } from "@openbot/team-client/focus-use";
@@ -469,7 +470,14 @@ function withoutKeys<T>(record: Record<string, T>, keys: ReadonlySet<string>): R
 }
 
 export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
-  const { session, sessionScope } = useMobileSession();
+  const {
+    session,
+    sessionScope,
+    accountCheckIntervalMs,
+    subscribeAccountLive,
+    subscribeHostPresence,
+    requestLiveTicket,
+  } = useMobileSession();
   const queryClient = useQueryClient();
   useEffect(() => () => queryClient.removeQueries({ queryKey: queryKeys.chatQueue() }), [queryClient]);
   const presenceSignatures = useRef(new Map<string, string>());
@@ -489,8 +497,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         hostKeys: trustedHostKeys(session.apiUrl, session.user.id),
         pairedHost: session.host,
         verifyHostKeySignature: verifyEd25519Base64Url,
+        liveTicket: requestLiveTicket,
       }),
-    [session.apiUrl, session.sessionToken, session.user.id, session.host],
+    [session.apiUrl, session.sessionToken, session.user.id, session.host, requestLiveTicket],
   );
   const connections = useRef(new Map<string, ServerConnectionHandle>());
   const [connectionWaits] = useState(() => new ConnectionWaits());
@@ -770,32 +779,56 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
 
   const directoryRefresh = useMemo(
     () =>
-      createRemoteAccountRefresh(() =>
-        Effect.gen(function* () {
-          const generation = ++directoryGeneration.current;
-          setServerDirectoryState("loading");
-          setServerDirectoryError(null);
-          const hosts = yield* directory.listHosts().pipe(
-            Effect.tapError((error) =>
-              Effect.sync(() => {
-                if (generation !== directoryGeneration.current) return;
-                setServerDirectoryState("error");
-                const text = currentText();
-                setServerDirectoryError(
-                  text.errorMessage(error, text.t("mobile.workspace.error.directoryUnavailable")),
-                );
-              }),
-            ),
-          );
-          if (generation !== directoryGeneration.current) return;
-          directoryLoaded.current = true;
-          installHosts(hosts);
-          setServerDirectoryState("ready");
-          setDirectoryLoads((count) => count + 1);
-        }),
+      createRemoteAccountRefresh(
+        () =>
+          Effect.gen(function* () {
+            const generation = ++directoryGeneration.current;
+            setServerDirectoryState("loading");
+            setServerDirectoryError(null);
+            const hosts = yield* directory.listHosts().pipe(
+              Effect.tapError((error) =>
+                Effect.sync(() => {
+                  if (generation !== directoryGeneration.current) return;
+                  setServerDirectoryState("error");
+                  const text = currentText();
+                  setServerDirectoryError(
+                    text.errorMessage(error, text.t("mobile.workspace.error.directoryUnavailable")),
+                  );
+                }),
+              ),
+            );
+            if (generation !== directoryGeneration.current) return;
+            directoryLoaded.current = true;
+            installHosts(hosts);
+            setServerDirectoryState("ready");
+            setDirectoryLoads((count) => count + 1);
+          }),
+        Date.now,
+        accountCheckIntervalMs,
       ),
-    [directory, installHosts],
+    [directory, installHosts, accountCheckIntervalMs],
   );
+  useEffect(
+    () =>
+      subscribeAccountLive((event) => {
+        if (event === "servers") directoryRefresh.invalidate();
+        else directoryRefresh.intervalChanged();
+      }),
+    [subscribeAccountLive, directoryRefresh],
+  );
+  useEffect(() => {
+    const router = createHostPresenceRouter({
+      known: (hostId) => connections.current.has(hostId),
+      offline: (hostId) => connections.current.get(hostId)?.hostPresence(false),
+      online: (hostId) => connections.current.get(hostId)?.hostPresence(true),
+      cleared: (hostId) => connections.current.get(hostId)?.hostPresenceCleared(),
+    });
+    const unsubscribe = subscribeHostPresence(router);
+    return () => {
+      unsubscribe();
+      router.stop();
+    };
+  }, [subscribeHostPresence]);
   useEffect(() => {
     if (!workspaceCache) return;
     let current = true;

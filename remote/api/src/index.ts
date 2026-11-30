@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { type IngressRoute, ROUTE_HOST_STATES } from "@openbot/contracts/signal-protocol/ingress-queue";
 import type { Server } from "bun";
-import { Context, Effect, Layer, ManagedRuntime, Schema, Semaphore } from "effect";
+import { Context, Effect, Layer, ManagedRuntime, Option, Schema, Semaphore } from "effect";
 import { goAwayRoute } from "./admin-go-away";
 import { applyAuthEvent, createRemoteApiApp, decodeAuthEvent, prometheusMetrics } from "./app";
 import { readRemoteApiConfig } from "./config";
@@ -10,10 +10,11 @@ import type { DiscordApi } from "./discord-api";
 import { DiscordGateway, type DiscordGatewayHandoff } from "./discord-gateway";
 import { SignalEntry } from "./entry";
 import { SignalHandoff } from "./handoff";
+import { IngressForward } from "./ingress-forward";
 import type { RouteWake } from "./ingress-queue";
 import { makeResumeBatcher } from "./resume-batch";
 import { sameSecret } from "./same-secret";
-import { SignalService } from "./signal-service";
+import { type SignalHostSocket, SignalService } from "./signal-service";
 import {
   openSnapshot,
   readSnapshotFile,
@@ -33,6 +34,7 @@ import {
 import { TurnRelays } from "./turn-relays";
 
 const config = readRemoteApiConfig();
+const ingressForward = new IngressForward(config.sessionSecret, config.ingressForwardTestLoopback);
 const turnRelays = new TurnRelays(config);
 const entry = new SignalEntry(config);
 const turnRuntime = ManagedRuntime.make(turnRelays.watch());
@@ -74,7 +76,16 @@ const SIGTERM_DRAIN_SLACK_MILLISECONDS = 15_000;
 const RouteWakeAnswer = Schema.Struct({
   hostId: Schema.NullOr(Schema.String),
   state: Schema.Literals(ROUTE_HOST_STATES),
+  home: Schema.optionalKey(Schema.Unknown),
 });
+const decodeIngressHome = Schema.decodeUnknownOption(
+  Schema.Struct({ id: Schema.NullOr(Schema.String), url: Schema.String }),
+);
+
+function routeWakeOf({ home, ...wake }: typeof RouteWakeAnswer.Type): RouteWake {
+  const decoded = home === undefined ? Option.none() : decodeIngressHome(home);
+  return Option.isSome(decoded) ? { ...wake, home: decoded.value } : wake;
+}
 
 class ControlPlane extends Context.Service<
   ControlPlane,
@@ -309,6 +320,7 @@ class ControlPlane extends Context.Service<
                   });
                 return yield* readJson(response).pipe(
                   Effect.flatMap(Schema.decodeUnknownEffect(RouteWakeAnswer)),
+                  Effect.map(routeWakeOf),
                   Effect.mapError(() => new ControlPlaneError({ message: "The account service response is invalid." })),
                 );
               }),
@@ -325,6 +337,7 @@ class ControlPlane extends Context.Service<
                   return yield* new ControlPlaneError({ message: "The account service did not answer the host wake." });
                 return yield* readJson(response).pipe(
                   Effect.flatMap(Schema.decodeUnknownEffect(RouteWakeAnswer)),
+                  Effect.map(routeWakeOf),
                   Effect.mapError(() => new ControlPlaneError({ message: "The account service response is invalid." })),
                 );
               }),
@@ -471,6 +484,7 @@ const signal = new SignalService(
     hostWaker: (hostId) => controlPlaneService.hostWake(hostId).pipe(Effect.catch(() => Effect.succeed(null))),
     fork: (work) => void signalRuntime.runFork(work),
     isEntry: () => entry.isEntry,
+    homeWatch: config.signalId !== null,
   },
 );
 const tlsPaths =
@@ -547,6 +561,7 @@ const handoff = new SignalHandoff({
   peerPort: config.handoffPeerPort,
   token: config.handoffToken,
   drainSeconds: config.drainSeconds,
+  drainIngressPerSecond: config.drainIngressPerSecond,
   signal,
   tokens,
   runtime: signalRuntime,
@@ -583,7 +598,7 @@ const healthServer = Bun.serve({
       const authorization = request.headers.get("Authorization") ?? "";
       if (!config.metricsToken || !sameSecret(authorization, `Bearer ${config.metricsToken}`))
         return new Response("Not found", { status: 404 });
-      return new Response(prometheusMetrics(signal, turnRelays, entry), {
+      return new Response(prometheusMetrics(signal, turnRelays, entry, ingressForward), {
         headers: { "Content-Type": "text/plain; version=0.0.4" },
       });
     },
@@ -680,6 +695,7 @@ const entryRuntime = ManagedRuntime.make(
 await entryRuntime.runPromise(Effect.void);
 const app = createRemoteApiApp(config, signal, signalRuntime, turnRelays, entry, () => discordApi, {
   handoff: handoff.app,
+  ingressForward,
   authEventApplied: () => {
     lastAuthEventAt = Date.now();
   },
@@ -720,26 +736,39 @@ let certificateHash = await controlPlane.runPromise(tlsCertificateHash());
 let pendingReload: Promise<void> | null = null;
 let shuttingDown = false;
 const certificateTimer = setInterval(() => void reloadTlsWhenChanged(), 5 * 60_000);
+type HostHomeCheck = { host: SignalHostSocket } | { waitedHostId: string };
+
+const hostHomeCheckId = (check: HostHomeCheck) => ("host" in check ? check.host.hostId : check.waitedHostId);
+
 const moveHostsHomedElsewhere = Effect.fn("Signal.moveHostsHomedElsewhere")(function* (signalId: string) {
-  const settled = signal.settledHosts(
-    signalId,
-    Date.now() - Math.min(HOST_HOME_SETTLE_MILLISECONDS, config.hostHomeCheckSeconds * 1_000),
-  );
+  const settledBefore = Date.now() - Math.min(HOST_HOME_SETTLE_MILLISECONDS, config.hostHomeCheckSeconds * 1_000);
+  const checks: HostHomeCheck[] = [
+    ...signal.settledHosts(signalId, settledBefore).map((host) => ({ host })),
+    ...signal.waitingClientHosts(signalId, settledBefore).map((waitedHostId) => ({ waitedHostId })),
+  ];
   let moved = 0;
-  for (let start = 0; start < settled.length; start += HOST_HOME_BATCH_LIMIT) {
-    const batch = settled.slice(start, start + HOST_HOME_BATCH_LIMIT);
-    const elsewhere = yield* controlPlaneService.hostsHomedElsewhere(
-      signalId,
-      batch.map((host) => host.hostId),
-    );
+  let sentHome = 0;
+  for (let start = 0; start < checks.length; start += HOST_HOME_BATCH_LIMIT) {
+    const batch = checks.slice(start, start + HOST_HOME_BATCH_LIMIT);
+    const elsewhere = yield* controlPlaneService.hostsHomedElsewhere(signalId, [
+      ...new Set(batch.map(hostHomeCheckId)),
+    ]);
     if (elsewhere === "unsupported") return;
     const homedElsewhere = new Set(elsewhere);
+    const found = batch.filter((check) => homedElsewhere.has(hostHomeCheckId(check)));
     moved += signal.moveHostsElsewhere(
-      batch.filter((host) => homedElsewhere.has(host.hostId)),
+      found.flatMap((check) => ("host" in check ? [check.host] : [])),
       Date.now() + HOST_HOME_REFUSE_MILLISECONDS,
+    );
+    sentHome += signal.sendWaitingClientsHome(
+      signalId,
+      found.flatMap((check) => ("waitedHostId" in check ? [check.waitedHostId] : [])),
+      settledBefore,
     );
   }
   if (moved > 0) console.log(`OpenBot Signal closed ${moved} host sockets that have another Signal home.`);
+  if (sentHome > 0)
+    console.log(`OpenBot Signal sent ${sentHome} waiting clients to the other Signal home of their host.`);
 });
 let pendingHostHomeCheck: Promise<void> | null = null;
 const checkHostHomes = () => {
@@ -829,7 +858,7 @@ const drainThenStop = () => {
     void shutdown();
     return;
   }
-  const bound = setTimeout(() => void shutdown(), config.drainSeconds * 1_000 + SIGTERM_DRAIN_SLACK_MILLISECONDS);
+  const bound = setTimeout(() => void shutdown(), handoff.drainMilliseconds() + SIGTERM_DRAIN_SLACK_MILLISECONDS);
   bound.unref();
   void handoff.drain().catch(() => shutdown());
 };

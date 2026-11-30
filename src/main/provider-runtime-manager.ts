@@ -58,6 +58,8 @@ import {
 import { runCauseEffect } from "../backend/effect-boundary";
 import { sha256File } from "../backend/file-hash";
 import { type McpToolRuntimes, NO_MCP_TOOL_RUNTIMES } from "../backend/mcp-provider-shapes";
+import type { ProcessLaunch } from "../backend/process-launch";
+import { launchedProcessOutput } from "../backend/process-launch-output";
 import { measureTree } from "../backend/storage-usage";
 import type { HermesInstaller } from "./hermes-installer";
 import { isSafeLinkTarget } from "./provider-runtime-archive";
@@ -69,7 +71,7 @@ import {
   type RuntimeSpec,
   type RuntimeTarget,
 } from "./provider-runtime-descriptors";
-import { ProviderRuntimeFailure, runtimeIO, runtimeSync } from "./provider-runtime-effects";
+import { ProviderRuntimeFailure, runtimeIO, runtimeSync, toProviderRuntimeFailure } from "./provider-runtime-effects";
 import {
   type BlockedVersions,
   fetchBlockedVersions,
@@ -114,6 +116,7 @@ export interface ProviderRuntimeManagerOptions {
   availableDiskBytes?: () => Promise<number>;
   heldStageWaitMs?: number;
   hermesInstaller?: HermesInstaller;
+  launchProcess?: ProcessLaunch;
   heldSourceWaitsMs?: readonly number[];
   updateRuntime?: (
     runtime: ManagedRuntimeId,
@@ -141,6 +144,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   readonly #heldStageWaitMs: number;
   readonly #heldSourceWaitsMs: readonly number[];
   readonly #hermesInstaller: HermesInstaller | null;
+  readonly #launchProcess: ProcessLaunch | null;
   readonly #statuses: Record<ManagedRuntimeId, ProviderRuntimeStatus>;
   readonly #controllers = new Map<ManagedRuntimeId, AbortController>();
   readonly #tasks = new Map<ManagedRuntimeId, Fiber.Fiber<void, ProviderRuntimeFailure>>();
@@ -189,6 +193,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     this.#heldStageWaitMs = options.heldStageWaitMs ?? HELD_STAGE_WAIT_MS;
     this.#heldSourceWaitsMs = options.heldSourceWaitsMs ?? HELD_SOURCE_WAITS_MS;
     this.#hermesInstaller = options.hermesInstaller ?? null;
+    this.#launchProcess = options.launchProcess ?? null;
     this.#hermesInstaller?.on("status", () => {
       this.#revision += 1;
       this.emit("status", this.getStatus());
@@ -734,7 +739,9 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     if (!isKeyOnlyProvider(provider)) return Effect.void;
     const removal = this.#removals.get("pi");
     return (removal ? Fiber.await(removal) : Effect.void).pipe(
-      Effect.andThen(resolvePiCli({ bundledExecutable: this.executablePath("pi") })),
+      Effect.andThen(
+        resolvePiCli({ bundledExecutable: this.executablePath("pi"), launchProcess: this.#launchProcess ?? undefined }),
+      ),
       Effect.asVoid,
       Effect.catch(() => this.downloadAndWait("pi")),
     );
@@ -753,7 +760,14 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       const removal = this.#removals.get(provider);
       return removal ? Fiber.await(removal) : Effect.void;
     }).pipe(
-      Effect.andThen(Effect.suspend(() => resolveCli({ bundledExecutable: this.executablePath(provider) }))),
+      Effect.andThen(
+        Effect.suspend(() =>
+          resolveCli({
+            bundledExecutable: this.executablePath(provider),
+            launchProcess: this.#launchProcess ?? undefined,
+          }),
+        ),
+      ),
       Effect.as(false),
       Effect.catch(() =>
         this.download(provider).pipe(
@@ -838,7 +852,13 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       for (const version of versions) {
         const spec = version === pinned.version ? pinned : recordedSpec(pinned, version);
         const installRoot = join(targetRoot, version);
-        const failure = yield* verifyChangedRuntime(installRoot, spec, this.#lock, this.#runsHere).pipe(
+        const failure = yield* verifyChangedRuntime(
+          installRoot,
+          spec,
+          this.#lock,
+          this.#runsHere,
+          this.#launchProcess,
+        ).pipe(
           Effect.as(null),
           Effect.catch((error) => Effect.succeed(error)),
         );
@@ -866,7 +886,13 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   #readStoreEffect(spec: RuntimeSpec): Effect.Effect<ProviderRuntimeStatus, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<ProviderRuntimeStatus, ProviderRuntimeFailure> {
       const installRoot = this.#installRoot(spec);
-      const verified = yield* verifyChangedRuntime(installRoot, spec, this.#lock, this.#runsHere).pipe(
+      const verified = yield* verifyChangedRuntime(
+        installRoot,
+        spec,
+        this.#lock,
+        this.#runsHere,
+        this.#launchProcess,
+      ).pipe(
         Effect.as(true),
         Effect.catch(() => Effect.succeed(false)),
       );
@@ -1093,12 +1119,20 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
                   spec,
                   this.#lock,
                   this.#runsHere,
+                  this.#launchProcess,
                   yield* runtimeFingerprint(staging),
                 );
                 const destination = this.#installRoot(spec);
                 yield* runtimeIO(() => mkdir(dirname(destination), { recursive: true }));
                 committed = yield* this.#commitEffect(staging, destination, spec);
-                yield* verifyChangedRuntime(destination, spec, this.#lock, this.#runsHere, committed ? staged : null);
+                yield* verifyChangedRuntime(
+                  destination,
+                  spec,
+                  this.#lock,
+                  this.#runsHere,
+                  this.#launchProcess,
+                  committed ? staged : null,
+                );
                 return committed;
               }),
             );
@@ -1198,7 +1232,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   }
 
   #verifiesEffect(installRoot: string, spec: RuntimeSpec): Effect.Effect<boolean, ProviderRuntimeFailure> {
-    return verifyInstalledRuntime(installRoot, spec, this.#lock, this.#runsHere).pipe(
+    return verifyInstalledRuntime(installRoot, spec, this.#lock, this.#runsHere, this.#launchProcess).pipe(
       Effect.as(true),
       Effect.catch(() => Effect.succeed(false)),
     );
@@ -1509,6 +1543,7 @@ const verifyInstalledRuntime = Effect.fn("ProviderRuntime.verifyInstalledRuntime
   spec: RuntimeSpec,
   lock: AgentRuntimeLock,
   isProviderOn: (provider: ManagedProviderId) => boolean,
+  launchProcess: ProcessLaunch | null,
 ): Effect.fn.Return<void, ProviderRuntimeFailure> {
   const descriptor = providerRuntimeDescriptor(spec.runtime);
   const executable = join(root, "bin", spec.executableName);
@@ -1519,12 +1554,10 @@ const verifyInstalledRuntime = Effect.fn("ProviderRuntime.verifyInstalledRuntime
   const versionFile = descriptor.versionFile;
   const output = versionFile
     ? yield* runtimeIO(() => readFile(join(root, versionFile), "utf8"))
-    : (yield* runtimeIO(() =>
-        execFileAsync(executable, ["--version"], {
-          encoding: "utf8",
-          env: { ...process.env, ...descriptor.versionEnvironment },
-          windowsHide: true,
-        }),
+    : (yield* runtimeVersionOutput(
+        executable,
+        { ...process.env, ...descriptor.versionEnvironment },
+        launchProcess,
       ).pipe(
         Effect.mapError((failure) =>
           windowsBlockedFailure(spec.runtime, unsupportedProcessorFailure(spec.runtime, failure)),
@@ -1534,6 +1567,18 @@ const verifyInstalledRuntime = Effect.fn("ProviderRuntime.verifyInstalledRuntime
     return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.unexpectedVersion")) });
   }
 });
+
+function runtimeVersionOutput(
+  executable: string,
+  env: NodeJS.ProcessEnv,
+  launchProcess: ProcessLaunch | null,
+): Effect.Effect<{ stdout: string }, ProviderRuntimeFailure> {
+  if (launchProcess)
+    return launchedProcessOutput(launchProcess, { command: executable, args: ["--version"], env }).pipe(
+      toProviderRuntimeFailure,
+    );
+  return runtimeIO(() => execFileAsync(executable, ["--version"], { encoding: "utf8", env, windowsHide: true }));
+}
 
 function unsupportedProcessorFailure(
   runtime: ManagedRuntimeId,
@@ -1622,9 +1667,10 @@ const verifyRuntimeFiles = Effect.fn("ProviderRuntime.verifyRuntimeFiles")(funct
   spec: RuntimeSpec,
   lock: AgentRuntimeLock,
   isProviderOn: (provider: ManagedProviderId) => boolean,
+  launchProcess: ProcessLaunch | null,
   before: string[] | null,
 ): Effect.fn.Return<RuntimeVerification | null, ProviderRuntimeFailure> {
-  yield* verifyInstalledRuntime(root, spec, lock, isProviderOn);
+  yield* verifyInstalledRuntime(root, spec, lock, isProviderOn, launchProcess);
   if (before === null) return null;
   const after = yield* runtimeFingerprint(root);
   if (after === null || after.join("\n") !== before.join("\n")) {
@@ -1639,6 +1685,7 @@ const verifyChangedRuntime = Effect.fn("ProviderRuntime.verifyChangedRuntime")(f
   spec: RuntimeSpec,
   lock: AgentRuntimeLock,
   isProviderOn: (provider: ManagedProviderId) => boolean,
+  launchProcess: ProcessLaunch | null,
   verified: RuntimeVerification | null = null,
 ): Effect.fn.Return<void, ProviderRuntimeFailure> {
   const recordPath = verificationRecordPath(root);
@@ -1651,7 +1698,7 @@ const verifyChangedRuntime = Effect.fn("ProviderRuntime.verifyChangedRuntime")(f
   }
   const saved = yield* readVerificationRecord(recordPath);
   if (verificationCovers(saved, key, versionChecked, before)) return;
-  const checked = yield* verifyRuntimeFiles(root, spec, lock, isProviderOn, before);
+  const checked = yield* verifyRuntimeFiles(root, spec, lock, isProviderOn, launchProcess, before);
   if (checked !== null) yield* writeVerificationRecord(recordPath, checked);
 });
 

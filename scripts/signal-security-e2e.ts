@@ -79,6 +79,8 @@ const LINK_CHAT = "-500";
 const LINK_CODE = randomBytes(32).toString("base64url");
 const OFFLINE_LINKED_CHAT = "-700";
 const FAILED_LOOKUP_CHAT = "-701";
+const TELEGRAM_WAKE_CHECK_HOST_ID = "host-telegram-wake-check";
+const TELEGRAM_WAKE_CHECK_CHATS = new Set(["-600", "-601", "-602", "-603", "-604", "-605", "606", "-607", "-608"]);
 const UNLINKED_CHAT = "-702";
 const LAST_UNLINKED_CHAT = "-709";
 const UNAVAILABLE_HOST_ID = "host-unavailable-e2e";
@@ -291,6 +293,8 @@ function startControlPlane(port: number): Promise<Server> {
         routeWakes.push({ chatId: payload.route.chatId, wake: payload.wake });
         if (payload.route.chatId === OFFLINE_LINKED_CHAT) return answer(200, { hostId: HOST_ID, state: "not_hosted" });
         if (payload.route.chatId === FAILED_LOOKUP_CHAT) return answer(500);
+        if (TELEGRAM_WAKE_CHECK_CHATS.has(payload.route.chatId))
+          return answer(200, { hostId: TELEGRAM_WAKE_CHECK_HOST_ID, state: payload.wake ? "starting" : "sleeping" });
       }
       if (payload.route?.platform === "webhook") {
         webhookWakes.push({ routeId: payload.route.routeId, wake: payload.wake });
@@ -850,14 +854,13 @@ try {
       const response = await postUpdate(JSON.stringify({ update_id: 1, ...body }));
       expect(response.status === 200, `chat ${chatId}: ${response.status}`);
     }
+    const woke = (chatId: string) => routeWakes.some((call) => call.chatId === chatId && call.wake);
+    const asked = (chatId: string) => routeWakes.some((call) => call.chatId === chatId);
     const deadline = Date.now() + 5_000;
-    while (cases.some(({ chatId }) => !routeWakes.some((call) => call.chatId === chatId)) && Date.now() < deadline)
+    while (cases.some(({ chatId, wake }) => !asked(chatId) || (wake && !woke(chatId))) && Date.now() < deadline)
       await new Promise((next) => setTimeout(next, 20));
-    const wrong = cases.filter(({ chatId, wake }) => routeWakes.find((call) => call.chatId === chatId)?.wake !== wake);
-    expect(
-      wrong.length === 0,
-      `wrong wake: ${wrong.map(({ chatId }) => `${chatId}=${routeWakes.find((call) => call.chatId === chatId)?.wake}`).join(", ")}`,
-    );
+    const wrong = cases.filter(({ chatId, wake }) => woke(chatId) !== wake);
+    expect(wrong.length === 0, `wrong wake: ${wrong.map(({ chatId }) => `${chatId}=${woke(chatId)}`).join(", ")}`);
     return "plain text and caption: wake=false; mention, caption mention, reply, thread, direct, rename, button: wake=true";
   });
 
@@ -900,7 +903,7 @@ try {
         `notice: ${notice[0]?.body}`,
       );
       const noticed = [...new Set(botApiCalls.map((call) => String(call.chatId)))].sort();
-      const expected = ["-602", "-603", "606", UNLINKED_CHAT, LAST_UNLINKED_CHAT].sort();
+      const expected = [UNLINKED_CHAT, LAST_UNLINKED_CHAT].sort();
       expect(JSON.stringify(noticed) === JSON.stringify(expected), `notices in ${noticed.join(", ")}`);
       expect(
         botApiCalls.every((call) => call.method === "sendMessage"),
@@ -1003,7 +1006,11 @@ try {
     await waitUntil(() => calls("route-sleeping-b", true) === 1, "wake of route-sleeping-b");
     statuses.push((await post("route-sleeping-c")).status);
     await waitUntil(() => calls("route-sleeping-c", true) === 1, "failed wake of route-sleeping-c");
-    statuses.push((await post("route-sleeping-c")).status);
+    const secondWakeDeadline = Date.now() + 5_000;
+    while (calls("route-sleeping-c", true) < 2 && Date.now() < secondWakeDeadline) {
+      statuses.push((await post("route-sleeping-c")).status);
+      await new Promise((next) => setTimeout(next, 100));
+    }
     await waitUntil(() => calls("route-sleeping-c", true) === 2, "second wake of route-sleeping-c");
     statuses.push((await post("route-starting-d")).status);
     await waitUntil(() => calls("route-starting-d", true) === 1, "wake of route-starting-d");
@@ -1938,12 +1945,23 @@ try {
     peer.socket.close();
     return "ready";
   });
-  await check("A Signal that is not the entry answers webhooks with 503", async () => {
-    const webhook = await postEntryWebhook();
+  await check("A Signal that is not the entry answers a signed webhook with 503 when no home takes it", async () => {
+    const unsigned = await postEntryWebhook();
+    expect(unsigned.status === 415, `unsigned webhook status: ${unsigned.status}`);
+    const webhook = await fetch(`${entryBase}${WEBHOOK_EVENTS_PATH}/${WEBHOOK_ROUTE}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        [WEBHOOK_TIMESTAMP_HEADER]: nowSeconds(),
+        [WEBHOOK_DELIVERY_ID_HEADER]: "delivery-not-entry",
+        [WEBHOOK_SIGNATURE_HEADER]: `sha256=${"a".repeat(64)}`,
+      },
+      body: "{}",
+    });
     expect(webhook.status === 503, `webhook status: ${webhook.status}`);
     const health = await fetch(`${entryBase}/health/ready`);
     expect(health.status === 200, `health status: ${health.status}`);
-    return `webhook ${webhook.status}; health ${health.status}`;
+    return `unsigned ${unsigned.status} as on the entry; signed ${webhook.status}; health ${health.status}`;
   });
   await check("A Signal that is not the entry answers a watch request without a signal claim with 503", async () => {
     const keys = await watchKeys();
