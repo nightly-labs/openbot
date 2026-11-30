@@ -64,6 +64,7 @@ import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { taskWaitsFor } from "../agent-threads/conversation-threads";
 import { createAgentActivity } from "../agents/agent-activity";
 import { attentionKey } from "../agents/agent-runtime-snapshot";
+import { threadWaitsOf, waitingSideThread } from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { useBrowserTabs } from "../browser/browser-context";
 import {
@@ -219,6 +220,13 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     setWaitedUsageLimits,
   } = useTurns();
   const { readerMemberId } = usePresence();
+  const threadWaits = createMemo(() => threadWaitsOf(pendingPrompts(), approvals()));
+  const waitingThread = (agentId: string) =>
+    waitingSideThread(
+      agentTasks,
+      agentList().find((agent) => agent.id === agentId),
+      threadWaits(),
+    );
   const auth = useAuth();
   const { activeServer } = useServers();
   const { browserTabs } = useBrowserTabs();
@@ -424,8 +432,10 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     const own = shownAgents().flatMap((agent) =>
       agent.id === seat.id && agent.threadId ? [{ agentId: agent.id, threadId: agent.threadId }] : [],
     );
-    const thread = openThread(seat.id);
-    return thread ? [{ agentId: seat.id, threadId: thread.threadId }, ...own] : own;
+    const side = [openThread(seat.id), waitingThread(seat.id)].flatMap((thread) =>
+      thread ? [{ agentId: seat.id, threadId: thread.threadId }] : [],
+    );
+    return [...side, ...own];
   };
   const approvalOf = (seat: AgentDockSeatRef): AgentDockApproval | null => {
     const threads = threadsOf(seat);
@@ -745,6 +755,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     },
     mainTabOf(agentId: string): string | undefined {
       const state = agentStates()[agentId];
+      if (state?.kind === "waiting") return waitingThread(agentId)?.id;
       if (state?.kind !== "unread" || state.count > 0) return undefined;
       let newest: { id: string; updatedAt: string } | undefined;
       for (const task of agentTasks.snapshot(agentId)?.tasks ?? []) {
