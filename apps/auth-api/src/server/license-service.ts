@@ -1304,8 +1304,7 @@ function awaitsFirstChargeAfterTrial(
   const invoiceStatus = subscriptionLatestCycleInvoiceStatus(subscription);
   return (
     subscription.status === "active" &&
-    invoiceStatus !== null &&
-    invoiceStatus !== "paid" &&
+    (invoiceStatus === "draft" || invoiceStatus === "open") &&
     inFirstPeriodAfterTrial(subscription, interval, periodEnd)
   );
 }
