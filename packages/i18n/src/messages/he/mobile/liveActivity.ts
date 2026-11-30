@@ -12,6 +12,7 @@ export const messages = {
   "mobile.liveActivity.unread": { one: "אחת שלא נקראה", two: "שתיים שלא נקראו", other: "{count} שלא נקראו" },
   "mobile.liveActivity.moreRequests": { one: "+בקשה נוספת", two: "+שתי בקשות נוספות", other: "+{count} בקשות נוספות" },
   "mobile.liveActivity.moreChats": { one: "+אחד נוסף", two: "+שניים נוספים", other: "+{count} נוספים" },
+  "mobile.liveActivity.planStep": "שלב {current} מתוך {total}",
   "mobile.liveActivity.question.fallback": "{name} צריך תשובה.",
   "mobile.liveActivity.approval.fallback": "יש לבדוק את הפעולה המבוקשת לפני שתרוץ.",
   "mobile.liveActivity.takeover.fallback": "יש להשלים את שלב הדפדפן כדי שהסוכן יוכל להמשיך.",
