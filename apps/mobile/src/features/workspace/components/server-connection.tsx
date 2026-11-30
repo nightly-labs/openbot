@@ -41,6 +41,8 @@ export interface ServerConnectionHandle {
   refresh(): void;
   reconnect(): void;
   quietStart(): void;
+  hostPresence(online: boolean): void;
+  hostPresenceCleared(): void;
 }
 
 export interface ServerLoadContext {
@@ -248,6 +250,11 @@ export const ServerConnection = memo(function ServerConnection({
         recovery.refresh();
       },
       quietStart,
+      hostPresence: (online) => {
+        if (online) recovery.hostOnline();
+        else recovery.hostOffline();
+      },
+      hostPresenceCleared: () => recovery.hostPresenceCleared(),
     });
     recovery.setActive(activeRef.current);
     return () => {
