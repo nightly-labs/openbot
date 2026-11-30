@@ -1890,7 +1890,7 @@ export class TurnLifecycle {
             this.#runningTurns.has(errorTurnId) &&
             this.#hooks.poolMovesOffAccount(agentId)
           )
-            this.#markFailed(agentId, context.model, { message, context, quiet: true });
+            yield* this.#markFailed(agentId, context.model, { message, context, quiet: true }, null);
           if (
             notification.method === "error" &&
             agentId &&
