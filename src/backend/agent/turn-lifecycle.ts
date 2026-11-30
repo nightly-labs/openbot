@@ -71,6 +71,7 @@ import { HANDOFF_START } from "./delivery-content";
 import type { DeltaBuffer } from "./delta-buffer";
 import type { FailureContext, FailureSignal } from "./failure-signal";
 import {
+  completedFormLine,
   FINISH_CHECK_ABORT_POLL,
   FINISH_CHECK_CONTEXT_MESSAGES,
   FINISH_CHECK_DEADLINE_MS,
@@ -853,6 +854,12 @@ export class TurnLifecycle {
       })
       .sort((first, second) => snapshot.messages.indexOf(first) - snapshot.messages.indexOf(second))
       .map((message) => redact(message.text));
+    const requestTurnIds = new Set([...earlierTurnIds, turnId]);
+    const completedForms = snapshot.messages.flatMap((message) => {
+      const line =
+        message.turnId !== undefined && requestTurnIds.has(message.turnId) ? completedFormLine(message) : null;
+      return line === null ? [] : [redact(line)];
+    });
     const input: FinishCheckInput = {
       request,
       context,
@@ -871,6 +878,7 @@ export class TurnLifecycle {
       answer: redact(answer),
       ...(earlierAnswers.length > 0 ? { earlierAnswers } : {}),
       ...(earlierGaps.length > 0 ? { earlierGaps } : {}),
+      ...(completedForms.length > 0 ? { completedForms } : {}),
       continuations,
       ...(awaitsTeammate ? { awaitsTeammate } : {}),
     };

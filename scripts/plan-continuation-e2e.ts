@@ -22,6 +22,7 @@ process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
 mkdirSync(home, { recursive: true });
 
+const { AgentApiKeys } = await import("../src/backend/agent-api-keys");
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
@@ -282,6 +283,7 @@ function openService() {
     preferredProvider: "codex",
     offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
     finishCheck: true,
+    agentApiKeys: new AgentApiKeys(join(root, "agent-api-keys")),
   });
   const events: AgentEvent[] = [];
   service.on("event", (event) => events.push(event));
@@ -1603,6 +1605,47 @@ try {
     assert.equal(await settled(question), "completed");
     assert.equal(turnsSince(asked).length, 1, "A question that needs the user does not continue.");
     return { offer: 2, question: 1 };
+  });
+
+  await check("a key saved in an earlier turn of the request shows to each later check", async () => {
+    const agent = await createAgent("KeyForm");
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const secret = "sk-e2e-form-value-4f7a9c2d1b";
+    const id = await send(
+      agent.id,
+      `Connect the service and give me a secure field for its key. ${verdicts({ verdict: "continue", missing: "Test the connection." })} ${plan(
+        {
+          steps: [],
+          calls: [{ tool: "request_api_key", arguments: { name: "SERVICE_API_KEY", title: "Service key" } }],
+          commands: ["service setup"],
+          answer: "The service is set up.",
+        },
+        { steps: [], commands: ["service test"], answer: "The service works." },
+      )}`,
+    );
+    const prompt = await waitFor("the API key form", () =>
+      current.service.pendingPrompts().find((pending) => pending.agentId === agent.id),
+    );
+    await runCauseEffect(current.service.respondToPrompt({ requestId: prompt.requestId, answers: { key: [secret] } }));
+    assert.equal(await settled(id), "completed");
+    assert.deepEqual(
+      turnsSince(mark).map((turn) => turn.note),
+      [false, true],
+      "One continuation turn runs.",
+    );
+    const ran = loggedChecks().slice(checks);
+    assert.equal(ran.length, 2, "Each turn gets one check.");
+    const form = 'answered: secure form "Service key" (SERVICE_API_KEY)';
+    for (const [index, entry] of ran.entries()) {
+      assert.ok(
+        entry.text.includes(`<completed-forms>\n- ${form}\n</completed-forms>`),
+        `Check ${index + 1} sees the form.`,
+      );
+      assert.ok(entry.text.includes("A form in <completed-forms> is done."), `Check ${index + 1} has the rule.`);
+      assert.ok(!entry.text.includes(secret), `Check ${index + 1} does not hold the key.`);
+    }
+    return { checks: ran.length, form };
   });
 
   await check("a restart while a continuation waits completes the request with no new turn", async () => {
