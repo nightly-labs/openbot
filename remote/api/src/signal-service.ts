@@ -1,7 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { DiscordDelivery } from "@openbot/contracts/signal-protocol/discord-api";
-import type { DiscordRouteGuild } from "@openbot/contracts/signal-protocol/discord-route";
-import type { GitHubRouteRepository } from "@openbot/contracts/signal-protocol/github-route";
+import { DISCORD_ROUTE_GUILDS_LIMIT, type DiscordRouteGuild } from "@openbot/contracts/signal-protocol/discord-route";
+import {
+  GITHUB_ROUTE_REPOSITORIES_LIMIT,
+  type GitHubRouteRepository,
+} from "@openbot/contracts/signal-protocol/github-route";
 import {
   INGRESS_QUEUE_CAPABILITY,
   type IngressRoute,
@@ -9,15 +12,23 @@ import {
   type QueuedSignalMessage,
 } from "@openbot/contracts/signal-protocol/ingress-queue";
 import {
+  INGRESS_RESUME_CAPABILITY,
+  INGRESS_RESUME_ROUTE_KINDS,
+  INGRESS_RESUME_TOKEN_LENGTH_LIMIT,
+  type IngressResumeRouteKind,
+  type IngressResumeRoutes,
+} from "@openbot/contracts/signal-protocol/ingress-resume";
+import {
   INGRESS_ROUTES_CAPABILITY,
   SIGNAL_GO_AWAY_CAPABILITY,
   SIGNAL_GO_AWAY_WITHIN_MS_LIMIT,
   SIGNAL_HOME_WATCH_CAPABILITY,
   SIGNAL_RESUME_FROM_CAPABILITY,
 } from "@openbot/contracts/signal-protocol/messages";
-import type { SlackRouteTeam } from "@openbot/contracts/signal-protocol/slack-route";
+import { SLACK_ROUTE_TEAMS_LIMIT, type SlackRouteTeam } from "@openbot/contracts/signal-protocol/slack-route";
 import {
   TELEGRAM_CAPABILITY,
+  TELEGRAM_ROUTE_CHATS_LIMIT,
   TELEGRAM_ROUTE_TTL_SECONDS,
   type TelegramCallResult,
   type TelegramRouteChat,
@@ -36,7 +47,11 @@ import {
   watchProofMessage,
   watchSealedDigest,
 } from "@openbot/contracts/signal-protocol/watch-relay";
-import type { WebhookRoute, WebhookSignatureFormat } from "@openbot/contracts/signal-protocol/webhook-route";
+import {
+  WEBHOOK_ROUTES_LIMIT,
+  type WebhookRoute,
+  type WebhookSignatureFormat,
+} from "@openbot/contracts/signal-protocol/webhook-route";
 import { sourceText } from "@openbot/i18n/source";
 import { Context, Deferred, Effect, Fiber, Layer, Result, Schema } from "effect";
 import { type HandedOverQueue, IngressQueue, queueRouteKey, type RouteWake, type RouteWaker } from "./ingress-queue";
@@ -60,7 +75,7 @@ import {
 } from "./protocol";
 import type { SignalRefusals } from "./state-snapshot";
 import { runTelegramCall, type SignalTelegram, type TelegramAnswer, telegramFailure } from "./telegram";
-import { RemoteTokenError, RemoteTokenUnavailableError, type TelegramChatLink } from "./tokens";
+import { isIngressResumeToken, RemoteTokenError, RemoteTokenUnavailableError, type TelegramChatLink } from "./tokens";
 
 interface SlackRoute {
   teams: SlackRouteTeam[];
@@ -91,6 +106,13 @@ export interface RemoteTokenProvider {
   verifyResumeToken(token: string): Effect.Effect<RemoteTicketClaims, RemoteTokenError | RemoteTokenUnavailableError>;
   validateClaims(claims: RemoteTicketClaims): Effect.Effect<boolean, RemoteTokenUnavailableError>;
   issueResumeToken(claims: RemoteTicketClaims): Effect.Effect<string, RemoteTokenError>;
+  issueIngressResumeToken?(
+    claims: RemoteTicketClaims,
+    routes: IngressResumeRoutes,
+  ): Effect.Effect<{ token: string; expiresAt: number }, RemoteTokenError>;
+  verifyIngressResumeToken?(
+    token: string,
+  ): Effect.Effect<{ claims: RemoteTicketClaims; routes: IngressResumeRoutes }, RemoteTokenError>;
   verifyContinuity?(token: string, ticket: RemoteTicketClaims): Effect.Effect<boolean>;
   iceServers(claims: RemoteTicketClaims): IceServer[];
   verifySlackRoute?(token: string, hostId: string): Effect.Effect<SlackRoute, RemoteTokenError>;
@@ -149,6 +171,15 @@ interface AuthenticatedPeer {
   goAway: boolean;
   waitsForHost: boolean;
   turnCredentials: { iceServers: IceServer[]; issuedAt: number } | null;
+  ingressResume: IngressResumeState | null;
+}
+
+interface IngressResumeState {
+  slack: Map<string, SlackRouteTeam> | null;
+  discord: Map<string, DiscordRouteGuild> | null;
+  webhook: Map<string, WebhookRoute> | null;
+  github: Map<string, GitHubRouteRepository> | null;
+  telegram: Map<string, TelegramRouteChat> | null;
 }
 
 export interface SignalGoAwayWaves {
@@ -444,6 +475,7 @@ const SIGNAL_HELLO_DEADLINE_MILLISECONDS = 30_000;
 const TURN_CREDENTIAL_REUSE_MILLISECONDS = 5 * 60_000;
 const MAXIMUM_SOCKETS_PER_HOST = 4;
 const TICKET_CLOCK_SKEW_SECONDS = 5;
+const INGRESS_RESUME_REFRESH_MINIMUM_MILLISECONDS = 5_000;
 const MAXIMUM_EXPIRATION_TIMER_MILLISECONDS = 24 * 60 * 60_000;
 const INGRESS_RATE_FACTOR = 10;
 const HOST_RATE_FACTOR = 10;
@@ -481,7 +513,10 @@ export class SignalService {
   readonly #slackRouteFloor = new Map<string, number>();
   readonly #telegramChats = new Map<string, string>();
   readonly #telegramRouteFloor = new Map<string, number>();
-  readonly #telegramLinks = new Map<string, { hostId: string; linkedAt: number; expiresAt: number }>();
+  readonly #telegramLinks = new Map<
+    string,
+    { hostId: string; botId: string; chatId: string; linkedAt: number; expiresAt: number }
+  >();
   readonly #telegramCallbacks = new Map<string, { socketId: string; expiresAt: number }>();
   readonly #telegramCalls = new Map<string, Set<Fiber.Fiber<void>>>();
   readonly #telegramUnlinkedNoticeTimes = new Map<string, number>();
@@ -510,6 +545,7 @@ export class SignalService {
   readonly #connectionDropTimers = new Map<string, ReturnType<typeof setTimeout>>();
   readonly #peerExpirationTimers = new Map<string, ReturnType<typeof setTimeout>>();
   readonly #helloTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  readonly #ingressResumeTimers = new Map<string, ReturnType<typeof setTimeout>>();
   readonly #usedTicketIds = new Map<string, number>();
   readonly #revokedEpochs = new Map<string, number>();
   readonly #revokedSessions = new Map<string, number>();
@@ -815,9 +851,11 @@ export class SignalService {
     for (const timer of this.#connectionDropTimers.values()) clearTimeout(timer);
     for (const timer of this.#peerExpirationTimers.values()) clearTimeout(timer);
     for (const timer of this.#helloTimers.values()) clearTimeout(timer);
+    for (const timer of this.#ingressResumeTimers.values()) clearTimeout(timer);
     this.#connectionDropTimers.clear();
     this.#peerExpirationTimers.clear();
     this.#helloTimers.clear();
+    this.#ingressResumeTimers.clear();
     for (const timer of this.#drain?.timers ?? []) clearTimeout(timer);
     this.#drain?.timers.clear();
     for (const requestId of [...this.#pendingDeliveries.keys()]) this.#settleDelivery(requestId, null);
@@ -961,6 +999,7 @@ export class SignalService {
       const peer = this.#peers.get(socket.id);
       this.#clearPeerExpiration(socket.id);
       this.#clearHelloTimer(socket.id);
+      this.#clearIngressResumeTimer(socket.id);
       if (!peer) return;
       this.#removePeer(socket.id);
       if (peer.peer === "host") {
@@ -1628,6 +1667,8 @@ export class SignalService {
       this.#telegramLinks.delete(route);
       this.#telegramLinks.set(route, {
         hostId: link.hostId,
+        botId,
+        chatId,
         linkedAt: link.linkedAt,
         expiresAt: now + TELEGRAM_ROUTE_TTL_SECONDS * 1_000,
       });
@@ -1636,6 +1677,8 @@ export class SignalService {
       if (ingress) {
         this.#telegramChats.set(route, ingress.socket.id);
         ingress.telegramChats.push(route);
+        ingress.ingressResume?.telegram?.set(route, { id: chatId, botId, linkedAt: link.linkedAt });
+        yield* this.#sendIngressResume(ingress);
       } else this.#telegramChats.delete(route);
       return true;
     }),
@@ -1762,6 +1805,7 @@ export class SignalService {
       ...(this.#queue.enabled ? [INGRESS_QUEUE_CAPABILITY] : []),
       WATCH_RELAY_CAPABILITY,
       INGRESS_ROUTES_CAPABILITY,
+      ...(this.#ingressResumeAvailable() ? [INGRESS_RESUME_CAPABILITY] : []),
     ];
     return capabilities.length > 0 ? { capabilities } : {};
   }
@@ -1855,22 +1899,41 @@ export class SignalService {
         let step: AuthenticationStep = "ticket";
         let initialTicketReason: AuthenticationFailureReason | undefined;
         let unavailableReason: AuthenticationUnavailableReason = "ticket";
+        const resuming =
+          message.peer === "ingress" && message.ingressResume === true && isIngressResumeToken(message.token);
         const authentication = yield* Effect.gen({ self: this }, function* () {
-          const initial = yield* Effect.gen({ self: this }, function* () {
-            const claims = yield* tokens.verifyTicket(message.token);
-            if (this.#issuedBeforeStart(claims.iat) && !(yield* tokens.validateClaims(claims))) {
-              return yield* new RemoteTokenError({ message: "The remote session is not active.", reason: "inactive" });
-            }
-            return claims;
-          }).pipe(Effect.result);
           let claims: RemoteTicketClaims;
-          if (Result.isFailure(initial)) {
-            if (initial.failure._tag === "RemoteTokenUnavailableError") return yield* initial.failure;
+          let resumedRoutes: IngressResumeRoutes | null = null;
+          if (resuming) {
             usedInitialTicket = false;
-            initialTicketReason = initial.failure.reason;
-            unavailableReason = "resume";
-            claims = yield* tokens.verifyResumeToken(message.token);
-          } else claims = initial.success;
+            if (!tokens.verifyIngressResumeToken)
+              return yield* new RemoteTokenError({ message: "Ingress resume is not available." });
+            if (hasRouteTickets(message))
+              return yield* new RemoteTokenError({ message: "An ingress resume hello carries no route tickets." });
+            const resumed = yield* tokens.verifyIngressResumeToken(message.token);
+            if (resumed.claims.iat <= Math.max(this.#ticketsIssuedBeforeStartUntil, this.#routesIssuedBeforeStartUntil))
+              return yield* new RemoteTokenError({ message: "The ingress resume token is older than this process." });
+            claims = resumed.claims;
+            resumedRoutes = resumed.routes;
+          } else {
+            const initial = yield* Effect.gen({ self: this }, function* () {
+              const claims = yield* tokens.verifyTicket(message.token);
+              if (this.#issuedBeforeStart(claims.iat) && !(yield* tokens.validateClaims(claims))) {
+                return yield* new RemoteTokenError({
+                  message: "The remote session is not active.",
+                  reason: "inactive",
+                });
+              }
+              return claims;
+            }).pipe(Effect.result);
+            if (Result.isFailure(initial)) {
+              if (initial.failure._tag === "RemoteTokenUnavailableError") return yield* initial.failure;
+              usedInitialTicket = false;
+              initialTicketReason = initial.failure.reason;
+              unavailableReason = "resume";
+              claims = yield* tokens.verifyResumeToken(message.token);
+            } else claims = initial.success;
+          }
           if (!claims.signal && !this.#isEntry()) return yield* new NotEntryError();
           step = "role";
           if (message.peer !== "client" && claims.role !== "host")
@@ -1883,7 +1946,18 @@ export class SignalService {
           let webhookRoute: WebhookRouteTicket = { routes: [] };
           let githubRoute: GitHubRoute = { repositories: [] };
           step = "route";
-          if (message.peer === "ingress") {
+          if (resumedRoutes) {
+            if (!INGRESS_RESUME_ROUTE_KINDS.some((kind) => resumedRoutes[kind]) && message.watchRelay !== true)
+              return yield* new RemoteTokenError({ message: "The ingress resume token holds no routes." });
+            const telegram = this.#telegram;
+            slackRoute = { teams: resumedRoutes.slack ?? [] };
+            discordRoute = { guilds: resumedRoutes.discord ?? [] };
+            webhookRoute = { routes: resumedRoutes.webhook ?? [] };
+            githubRoute = { repositories: resumedRoutes.github ?? [] };
+            telegramRoute = {
+              chats: telegram ? (resumedRoutes.telegram ?? []).filter((chat) => telegram.bot.hasBot(chat.botId)) : [],
+            };
+          } else if (message.peer === "ingress") {
             if (
               !message.slackRoute &&
               !message.discordRoute &&
@@ -1979,6 +2053,7 @@ export class SignalService {
             githubRoute,
             resumeToken,
             continued,
+            routeKinds: requestedRouteKinds(message, resumedRoutes),
           };
         }).pipe(Effect.result);
         if (Result.isFailure(authentication)) {
@@ -2012,8 +2087,17 @@ export class SignalService {
           socket.close(1013, HOMED_ELSEWHERE_REASON);
           return;
         }
-        const { claims, slackRoute, telegramRoute, discordRoute, webhookRoute, githubRoute, resumeToken, continued } =
-          authentication.success;
+        const {
+          claims,
+          slackRoute,
+          telegramRoute,
+          discordRoute,
+          webhookRoute,
+          githubRoute,
+          resumeToken,
+          continued,
+          routeKinds,
+        } = authentication.success;
         const replaced = message.peer === "client" ? this.#clientForSession(claims) : null;
         if (
           message.peer === "client" &&
@@ -2044,6 +2128,10 @@ export class SignalService {
           goAway: message.peer !== "ingress" && message.goAway === true,
           waitsForHost: message.peer === "client" && message.waitForHost === true,
           turnCredentials: null,
+          ingressResume:
+            message.peer === "ingress" && message.ingressResume === true && this.#ingressResumeAvailable()
+              ? ingressResumeState(routeKinds)
+              : null,
         };
         this.#addPeer(peer);
         this.#schedulePeerExpiration(peer);
@@ -2054,6 +2142,7 @@ export class SignalService {
             if (team.linkedAt < (this.#slackRouteFloor.get(route) ?? 0)) continue;
             this.#slackRouteFloor.set(route, team.linkedAt);
             this.#slackTeams.set(route, socket.id);
+            peer.ingressResume?.slack?.set(route, team);
           }
           for (const chat of telegramRoute.chats) {
             const route = telegramRouteKey(chat.botId, chat.id);
@@ -2061,17 +2150,9 @@ export class SignalService {
             this.#telegramRouteFloor.set(route, chat.linkedAt);
             this.#telegramChats.set(route, socket.id);
             peer.telegramChats.push(route);
+            peer.ingressResume?.telegram?.set(route, chat);
           }
-          if (message.telegramRoute && this.#telegram) {
-            const now = Date.now();
-            for (const [route, link] of this.#telegramLinks) {
-              if (link.hostId !== claims.hostId || link.expiresAt <= now || peer.telegramChats.includes(route))
-                continue;
-              if (link.linkedAt < (this.#telegramRouteFloor.get(route) ?? 0)) continue;
-              this.#telegramChats.set(route, socket.id);
-              peer.telegramChats.push(route);
-            }
-          }
+          if (routeKinds.has("telegram") && this.#telegram) this.#holdTelegramLinks(peer);
           const heldGuilds: string[] = [];
           for (const guild of discordRoute.guilds) {
             if (guild.linkedAt < (this.#discordRouteFloor.get(guild.id) ?? 0)) continue;
@@ -2085,16 +2166,20 @@ export class SignalService {
             this.#discordRouteFloor.set(guild.id, guild.linkedAt);
             this.#discordGuilds.set(guild.id, socket.id);
             heldGuilds.push(guild.id);
+            peer.ingressResume?.discord?.set(guild.id, guild);
           }
           for (const route of webhookRoute.routes) {
             if (route.linkedAt < (this.#webhookRouteFloor.get(route.id) ?? 0)) continue;
             this.#webhookRouteFloor.set(route.id, route.linkedAt);
             this.#webhookRoutes.set(route.id, socket.id);
+            peer.ingressResume?.webhook?.set(route.id, route);
           }
-          for (const route of peer.githubRepositories) {
+          for (const repository of githubRoute.repositories) {
+            const route = githubRepositoryKey(repository.installationId, repository.id);
             const hosts = this.#githubRepositories.get(route) ?? new Map<string, string>();
             hosts.set(claims.hostId, socket.id);
             this.#githubRepositories.set(route, hosts);
+            peer.ingressResume?.github?.set(route, repository);
           }
           if (peer.watchRelay) this.#watchRelays.set(claims.hostId, socket.id);
           this.#send(socket, {
@@ -2108,8 +2193,8 @@ export class SignalService {
           if (webhookRoute.routes.length > 0) {
             this.#send(socket, { type: "webhook-ready", version: 1 });
           }
-          if (message.githubRoute) this.#send(socket, { type: "github-ready", version: 1 });
-          if (this.#discordEnabled && message.discordRoute) {
+          if (routeKinds.has("github")) this.#send(socket, { type: "github-ready", version: 1 });
+          if (this.#discordEnabled && routeKinds.has("discord")) {
             const token = randomBytes(DISCORD_SESSION_TOKEN_BYTES).toString("base64url");
             peer.discordSession = discordSessionKey(token);
             this.#discordSessions.set(peer.discordSession, socket.id);
@@ -2118,6 +2203,7 @@ export class SignalService {
           const queueKey = message.queueKey && isIngressQueueKey(message.queueKey) ? message.queueKey : null;
           this.#queue.rememberKey(claims.hostId, queueKey);
           if (queueKey) this.#flushQueue(peer);
+          yield* this.#sendIngressResume(peer);
           return;
         }
         if (message.peer === "host") {
@@ -2265,11 +2351,18 @@ export class SignalService {
           return;
         }
         const { webhookRoute, githubRoute, telegramRoute } = verified.success;
+        const resume = peer.ingressResume;
+        if (resume) {
+          if (message.webhookRoute) resume.webhook ??= new Map();
+          if (message.githubRoute) resume.github ??= new Map();
+          if (message.telegramRoute) resume.telegram ??= new Map();
+        }
         for (const route of webhookRoute.routes) {
           if (route.linkedAt < (this.#webhookRouteFloor.get(route.id) ?? 0)) continue;
           this.#webhookRouteFloor.set(route.id, route.linkedAt);
           this.#webhookRoutes.set(route.id, socket.id);
           if (!peer.webhookRoutes.includes(route.id)) peer.webhookRoutes.push(route.id);
+          resume?.webhook?.set(route.id, route);
         }
         for (const repository of githubRoute.repositories) {
           const route = githubRepositoryKey(repository.installationId, repository.id);
@@ -2277,6 +2370,7 @@ export class SignalService {
           hosts.set(hostId, socket.id);
           this.#githubRepositories.set(route, hosts);
           if (!peer.githubRepositories.includes(route)) peer.githubRepositories.push(route);
+          resume?.github?.set(route, repository);
         }
         for (const chat of telegramRoute.chats) {
           const route = telegramRouteKey(chat.botId, chat.id);
@@ -2284,16 +2378,9 @@ export class SignalService {
           this.#telegramRouteFloor.set(route, chat.linkedAt);
           this.#telegramChats.set(route, socket.id);
           if (!peer.telegramChats.includes(route)) peer.telegramChats.push(route);
+          resume?.telegram?.set(route, chat);
         }
-        if (message.telegramRoute && this.#telegram) {
-          const now = Date.now();
-          for (const [route, link] of this.#telegramLinks) {
-            if (link.hostId !== hostId || link.expiresAt <= now || peer.telegramChats.includes(route)) continue;
-            if (link.linkedAt < (this.#telegramRouteFloor.get(route) ?? 0)) continue;
-            this.#telegramChats.set(route, socket.id);
-            peer.telegramChats.push(route);
-          }
-        }
+        if (message.telegramRoute && this.#telegram) this.#holdTelegramLinks(peer);
         this.#send(socket, {
           type: "ingress-routes-result",
           version: 1,
@@ -2302,8 +2389,115 @@ export class SignalService {
         });
         if (webhookRoute.routes.length > 0) this.#send(socket, { type: "webhook-ready", version: 1 });
         if (message.githubRoute) this.#send(socket, { type: "github-ready", version: 1 });
+        yield* this.#sendIngressResume(peer);
       }),
   );
+
+  #holdTelegramLinks(peer: AuthenticatedPeer): void {
+    const now = Date.now();
+    for (const [route, link] of this.#telegramLinks) {
+      if (link.hostId !== peer.claims.hostId || link.expiresAt <= now || peer.telegramChats.includes(route)) continue;
+      if (link.linkedAt < (this.#telegramRouteFloor.get(route) ?? 0)) continue;
+      this.#telegramChats.set(route, peer.socket.id);
+      peer.telegramChats.push(route);
+      peer.ingressResume?.telegram?.set(route, { id: link.chatId, botId: link.botId, linkedAt: link.linkedAt });
+    }
+  }
+
+  #ingressResumeAvailable(): boolean {
+    return Boolean(this.#tokens.issueIngressResumeToken && this.#tokens.verifyIngressResumeToken);
+  }
+
+  readonly #sendIngressResume = Effect.fn("Signal.sendIngressResume")((peer: AuthenticatedPeer) =>
+    Effect.gen({ self: this }, function* () {
+      const tokens = this.#tokens;
+      const resume = peer.ingressResume;
+      if (!resume || !tokens.issueIngressResumeToken || this.#peers.get(peer.socket.id) !== peer) return;
+      const issued = yield* tokens
+        .issueIngressResumeToken(peer.claims, this.#ingressResumeRoutes(peer, resume))
+        .pipe(Effect.result);
+      if (Result.isFailure(issued) || this.#peers.get(peer.socket.id) !== peer) return;
+      const { token, expiresAt } = issued.success;
+      if (token.length > INGRESS_RESUME_TOKEN_LENGTH_LIMIT) return;
+      this.#send(peer.socket, { type: "ingress-resume", version: 1, token, expiresAt });
+      this.#scheduleIngressResume(peer, expiresAt);
+    }),
+  );
+
+  #ingressResumeRoutes(peer: AuthenticatedPeer, resume: IngressResumeState): IngressResumeRoutes {
+    const socketId = peer.socket.id;
+    const held = <T>(
+      routes: Map<string, T> | null,
+      owner: (key: string) => string | undefined,
+      floor: (key: string) => number,
+      linkedAt: (route: T) => number,
+      limit: number,
+    ): T[] | undefined => {
+      if (!routes) return undefined;
+      const kept = [...routes].filter(([key, route]) => owner(key) === socketId && linkedAt(route) >= floor(key));
+      return kept.length <= limit ? kept.map(([, route]) => route) : undefined;
+    };
+    const slack = held(
+      resume.slack,
+      (key) => this.#slackTeams.get(key),
+      (key) => this.#slackRouteFloor.get(key) ?? 0,
+      (team) => team.linkedAt,
+      SLACK_ROUTE_TEAMS_LIMIT,
+    );
+    const discord = held(
+      resume.discord,
+      (key) => this.#discordGuilds.get(key),
+      (key) => this.#discordRouteFloor.get(key) ?? 0,
+      (guild) => guild.linkedAt,
+      DISCORD_ROUTE_GUILDS_LIMIT,
+    );
+    const webhook = held(
+      resume.webhook,
+      (key) => this.#webhookRoutes.get(key),
+      (key) => this.#webhookRouteFloor.get(key) ?? 0,
+      (route) => route.linkedAt,
+      WEBHOOK_ROUTES_LIMIT,
+    );
+    const github = held(
+      resume.github,
+      (key) => this.#githubRepositories.get(key)?.get(peer.claims.hostId),
+      () => 0,
+      () => 0,
+      GITHUB_ROUTE_REPOSITORIES_LIMIT,
+    );
+    const telegram = held(
+      resume.telegram,
+      (key) => this.#telegramChats.get(key),
+      (key) => this.#telegramRouteFloor.get(key) ?? 0,
+      (chat) => chat.linkedAt,
+      TELEGRAM_ROUTE_CHATS_LIMIT,
+    );
+    return {
+      ...(slack ? { slack } : {}),
+      ...(discord ? { discord } : {}),
+      ...(webhook ? { webhook } : {}),
+      ...(github ? { github } : {}),
+      ...(telegram ? { telegram } : {}),
+    };
+  }
+
+  #scheduleIngressResume(peer: AuthenticatedPeer, expiresAt: number): void {
+    this.#clearIngressResumeTimer(peer.socket.id);
+    const remaining = expiresAt * 1_000 - Date.now();
+    if (remaining < INGRESS_RESUME_REFRESH_MINIMUM_MILLISECONDS * 2) return;
+    const timer = setTimeout(() => {
+      this.#ingressResumeTimers.delete(peer.socket.id);
+      if (this.#peers.get(peer.socket.id) === peer) this.#fork(this.#sendIngressResume(peer));
+    }, remaining / 2);
+    timer.unref?.();
+    this.#ingressResumeTimers.set(peer.socket.id, timer);
+  }
+
+  #clearIngressResumeTimer(socketId: string): void {
+    const timer = this.#ingressResumeTimers.get(socketId);
+    if (timer) clearTimeout(timer);
+    this.#ingressResumeTimers.delete(socketId);
+  }
 
   #issuedBeforeStart(issuedAt: number | undefined): boolean {
     return issuedAt === undefined || issuedAt <= this.#ticketsIssuedBeforeStartUntil;
@@ -2670,6 +2864,36 @@ function randomIdentifier(): string {
 
 function discordSessionKey(token: string): string {
   return createHash("sha256").update(token).digest("base64url");
+}
+
+function hasRouteTickets(message: Extract<SignalClientMessage, { type: "hello" }>): boolean {
+  return Boolean(
+    message.slackRoute || message.discordRoute || message.webhookRoute || message.githubRoute || message.telegramRoute,
+  );
+}
+
+function requestedRouteKinds(
+  message: Extract<SignalClientMessage, { type: "hello" }>,
+  resumedRoutes: IngressResumeRoutes | null,
+): ReadonlySet<IngressResumeRouteKind> {
+  const requested: Record<IngressResumeRouteKind, boolean> = {
+    slack: Boolean(message.slackRoute),
+    discord: Boolean(message.discordRoute),
+    webhook: Boolean(message.webhookRoute),
+    github: Boolean(message.githubRoute),
+    telegram: Boolean(message.telegramRoute),
+  };
+  return new Set(INGRESS_RESUME_ROUTE_KINDS.filter((kind) => requested[kind] || resumedRoutes?.[kind] !== undefined));
+}
+
+function ingressResumeState(kinds: ReadonlySet<IngressResumeRouteKind>): IngressResumeState {
+  return {
+    slack: kinds.has("slack") ? new Map() : null,
+    discord: kinds.has("discord") ? new Map() : null,
+    webhook: kinds.has("webhook") ? new Map() : null,
+    github: kinds.has("github") ? new Map() : null,
+    telegram: kinds.has("telegram") ? new Map() : null,
+  };
 }
 
 function slackRouteKey(appId: string, teamId: string): string {
