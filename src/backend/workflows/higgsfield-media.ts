@@ -36,6 +36,7 @@ export const HIGGSFIELD_MCP_HOST = "mcp.higgsfield.ai";
 const HIGGSFIELD_MEDIA_HOSTS: ReadonlySet<string> = new Set(["d8j0ntlcm91z4.cloudfront.net"]);
 const HIGGSFIELD_DOMAIN = "higgsfield.ai";
 
+const HIGGSFIELD_STUCK_JOB_DEADLINE = Duration.hours(2);
 const HIGGSFIELD_POLL = { image: Duration.seconds(3), video: Duration.seconds(6) } as const;
 const HIGGSFIELD_POLL_SECONDS = { min: 1, max: 15 } as const;
 const HIGGSFIELD_CALL_TIMEOUT_MS = 120_000;
@@ -322,7 +323,9 @@ export const generateHiggsfieldMedia = Effect.fn("generateHiggsfieldMedia")(func
       const now = settled(job);
       if (typeof now === "string") return now;
       if (now) return yield* now;
-      return yield* waitForFile(client, id, request.kind);
+      return yield* waitForFile(client, id, request.kind).pipe(
+        Effect.timeoutOrElse({ duration: HIGGSFIELD_STUCK_JOB_DEADLINE, orElse: () => Effect.fail(timedOut()) }),
+      );
     }),
   );
   const file = yield* downloadMedia(made, request.kind, {
