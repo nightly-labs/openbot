@@ -15,6 +15,9 @@ const SCREENSHOT_WAIT_MS = 15_000;
 const SEND_WAIT_MS = 20_000;
 const TAB_NOT_ANSWERING =
   "The tab did not answer in time, so OpenBot stopped this action. The action may have happened: read the page before you try again.";
+const OTHER_EXTENSION_REFUSAL = /Cannot access a chrome-extension:\/\/ URL of different extension/iu;
+const OTHER_EXTENSION_BLOCKS =
+  'Another Chrome extension shows its own part inside this page, so Chrome does not let OpenBot read or use the page. Do not try again now. Tell the person: in Chrome, click the Extensions button (the puzzle piece) next to the address bar, and turn off the other extensions for this site one at a time, or set their site access to "When you click the extension". Password managers and writing helpers often do this. Then reload the page. Try again only after the person says that it is done.';
 const SNAPSHOT_TEXT = 40_000;
 const SNAPSHOT_ELEMENTS = 400;
 const FRAME_WAIT_MS = 5_000;
@@ -121,10 +124,20 @@ class TabNotAnswering extends BrowserCommandError {}
 
 class FrameNotAnswering extends BrowserCommandError {}
 
+class OtherExtensionBlocks extends BrowserCommandError {}
+
+function refusalOrFailure(error: unknown, prefix: string): BrowserCommandError {
+  const text = errorText(error);
+  if (OTHER_EXTENSION_REFUSAL.test(text)) return new OtherExtensionBlocks("failed", OTHER_EXTENSION_BLOCKS);
+  return new BrowserCommandError("failed", `${prefix}${text}`);
+}
+
+const endsCommand = (error: unknown) => error instanceof TabNotAnswering || error instanceof OtherExtensionBlocks;
+
 const waitFor = (session: string | undefined) => (session ? FRAME_WAIT_MS : SEND_WAIT_MS);
 
 function quiet(error: unknown): null {
-  if (error instanceof TabNotAnswering) throw error;
+  if (endsCommand(error)) throw error;
   return null;
 }
 
@@ -155,8 +168,7 @@ async function send(
     const target = sessionId ? { tabId, sessionId } : { tabId };
     answer = await Promise.race([chrome.debugger.sendCommand(target, method, params), silent]);
   } catch (error) {
-    if (!(error instanceof TabNotAnswering))
-      throw new BrowserCommandError("failed", `${method} failed: ${errorText(error)}`);
+    if (!(error instanceof TabNotAnswering)) throw refusalOrFailure(error, `${method} failed: `);
     if (sessionId) throw new FrameNotAnswering("failed", `${method} failed: the frame did not answer.`);
     await letGo(tabId);
     throw error;
@@ -171,13 +183,13 @@ async function attach(tabId: number): Promise<Attached> {
   let entry = attached.get(tabId);
   if (!entry) {
     await chrome.debugger.attach({ tabId }, "1.3").catch((error: unknown) => {
-      throw new BrowserCommandError("failed", `Chrome could not attach to the tab: ${errorText(error)}`);
+      throw refusalOrFailure(error, "Chrome could not attach to the tab: ");
     });
     entry = { idle: undefined, takesInput: false };
     attached.set(tabId, entry);
     await send(tabId, "Page.enable");
     await send(tabId, "Target.setAutoAttach", FRAME_ATTACH).catch((error: unknown) => {
-      if (error instanceof TabNotAnswering) throw error;
+      if (endsCommand(error)) throw error;
     });
   }
   clearTimeout(entry.idle);
@@ -191,7 +203,7 @@ async function attachForInput(tabId: number): Promise<void> {
   if (entry.takesInput) return;
   entry.takesInput = true;
   await send(tabId, "Emulation.setFocusEmulationEnabled", { enabled: true }).catch((error: unknown) => {
-    if (error instanceof TabNotAnswering) throw error;
+    if (endsCommand(error)) throw error;
   });
   for (const sessionId of frameSessions.get(tabId) ?? []) emulateFocus(tabId, sessionId);
 }
@@ -200,7 +212,7 @@ type OverlayInput = Parameters<typeof pageOverlay>[0];
 
 async function overlay(tabId: number, input: OverlayInput): Promise<void> {
   await inPage(tabId, pageOverlay, input).catch((error: unknown) => {
-    if (error instanceof TabNotAnswering) throw error;
+    if (endsCommand(error)) throw error;
   });
 }
 
@@ -253,7 +265,7 @@ async function inPage<I>(tabId: number, script: (input: I) => object, input: I, 
       frame?.session,
     );
   const answer = await evaluate(false).catch((error: unknown) => {
-    if (error instanceof TabNotAnswering || error instanceof FrameNotAnswering) throw error;
+    if (endsCommand(error) || error instanceof FrameNotAnswering) throw error;
     return evaluate(true);
   });
   if (isDynamicRecord(answer.exceptionDetails)) {
@@ -432,7 +444,7 @@ async function frameBox(tabId: number, frame: Frame, frames: Map<string, Frame>)
     const resolveOwner = async (fresh: boolean) =>
       call("DOM.resolveNode", { backendNodeId, executionContextId: await world(tabId, fresh, parentWorld) });
     const node = await resolveOwner(false).catch((error: unknown) => {
-      if (error instanceof TabNotAnswering || error instanceof FrameNotAnswering) throw error;
+      if (endsCommand(error) || error instanceof FrameNotAnswering) throw error;
       return resolveOwner(true);
     });
     const objectId = isDynamicRecord(node.object) ? node.object.objectId : null;
@@ -626,7 +638,7 @@ async function locate(id: number, target: ClientBrowserTarget, focus: boolean): 
   const gone = `No element matches ${targetWords(target)}. Take a new snapshot.`;
   const value: DynamicRecord = await inPage(id, pageLocate, { target, focus, interactive: INTERACTIVE }, frame).catch(
     (error: unknown) => {
-      if (!frame || error instanceof TabNotAnswering) throw error;
+      if (!frame || endsCommand(error)) throw error;
       return { found: false, reason: gone };
     },
   );
