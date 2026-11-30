@@ -1987,9 +1987,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               );
               const response = providerResult(
                 yield* Effect.result(
-                  afterSignInRead(
-                    sessionTransport ? restored : this.#whileProcessWrites(restored, `session/${restoreMethod}`),
-                  ),
+                  afterSignInRead(this.#boundSessionOpen(restored, `session/${restoreMethod}`, sessionTransport)),
                 ),
               );
               id = requestedThreadId;
@@ -1999,9 +1997,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             } else {
               const created = providerCall(() => connection().newSession({ cwd, ...directories, mcpServers, ...meta }));
               const response = providerResult(
-                yield* Effect.result(
-                  afterSignInRead(sessionTransport ? created : this.#whileProcessWrites(created, "session/new")),
-                ),
+                yield* Effect.result(afterSignInRead(this.#boundSessionOpen(created, "session/new", sessionTransport))),
               );
               id = response.sessionId;
               configOptions = response.configOptions ?? [];
@@ -2028,9 +2024,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
                 { sessionId: id, cwd, ...directories, mcpServers, ...meta },
                 "resume",
               );
-              const retried = yield* Effect.result(
-                sessionTransport ? retry : this.#whileProcessWrites(retry, "session/resume"),
-              );
+              const retried = yield* Effect.result(this.#boundSessionOpen(retry, "session/resume", sessionTransport));
               mcpDropped = mcp.dropped(retriedAt, connectLimit);
               if (Result.isFailure(retried) || mcpDropped)
                 this.emit("diagnostic", `${this.#label} still did not load OpenBot's tools.`);
@@ -4075,6 +4069,28 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return true;
   });
 
+  #boundSessionOpen<A>(
+    request: Effect.Effect<A, ProviderClientOperationError>,
+    method: string,
+    sessionTransport: AcpConnection | null,
+  ) {
+    if (!sessionTransport) return this.#whileProcessWrites(request, method);
+    const limit = this.options.turnStallMs ?? ACP_TURN_STALL_MS;
+    return Effect.raceFirst(
+      request,
+      Effect.sleep(limit).pipe(Effect.andThen(Effect.suspend(() => this.#sessionOpenTimedOut(method, limit)))),
+    );
+  }
+
+  #sessionOpenTimedOut(method: string, limit: number): Effect.Effect<never, ProviderClientOperationError> {
+    logger.warn("An ACP agent did not open a session in time. Only this message fails.", {
+      provider: this.provider,
+      method,
+      limitMs: limit,
+    });
+    return providerFailure(new Error(sourceText("error.provider.acpSessionOpenTimedOut", { provider: this.#label })));
+  }
+
   #whileProcessWrites<A>(request: Effect.Effect<A, ProviderClientOperationError>, method: string) {
     const limit = this.options.turnStallMs ?? ACP_TURN_STALL_MS;
     const startedAt = Date.now();
@@ -4085,11 +4101,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         return turn ? turn.toolItems.size > 0 || turn.waitingOnUser > 0 : false;
       });
     const silent = Effect.gen({ self: this }, function* () {
-      for (;;) {
-        const silentFor = Date.now() - Math.max(startedAt, this.#transport.lastOutputAt);
-        if (silentFor >= limit && !busy()) break;
-        yield* Effect.sleep(silentFor < limit ? limit - silentFor : limit);
-      }
+      for (let openFor = 0; openFor < limit; openFor = Date.now() - startedAt) yield* Effect.sleep(limit - openFor);
+      const silentFor = Date.now() - Math.max(startedAt, this.#transport.lastOutputAt);
+      if (silentFor < limit || busy()) return yield* this.#sessionOpenTimedOut(method, limit);
       const message = sourceText("error.provider.acpUnresponsive", { provider: this.#label });
       logger.warn("An ACP agent wrote nothing while a session opened, so OpenBot ended its process.", {
         provider: this.provider,
