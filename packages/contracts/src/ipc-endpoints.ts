@@ -1009,7 +1009,6 @@ export const IPC_ENDPOINTS = {
     open: request<TerminalOpenInput, TerminalSnapshot>()("terminal:open"),
     write: request<TerminalWriteInput, void>()("terminal:write"),
     resize: request<TerminalResizeInput, void>()("terminal:resize"),
-    close: request<string, void>()("terminal:close"),
     output: event<TerminalOutput>()("terminal:output"),
     exit: event<TerminalExit>()("terminal:exit"),
   },

@@ -32,6 +32,19 @@ interface Rgba {
   alpha: number;
 }
 
+function inputParts(data: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  while (start < data.length) {
+    let end = Math.min(data.length, start + TERMINAL_INPUT_LIMIT);
+    const last = data.charCodeAt(end - 1);
+    if (end < data.length && last >= 0xd800 && last <= 0xdbff) end -= 1;
+    parts.push(data.slice(start, end));
+    start = end;
+  }
+  return parts;
+}
+
 function rgbaText({ red, green, blue, alpha }: Rgba): string {
   return `rgba(${red}, ${green}, ${blue}, ${alpha.toFixed(3)})`;
 }
@@ -129,6 +142,8 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
   let terminal: Terminal | undefined;
   let fit: FitAddon | undefined;
   let seq = 0;
+  let synced = false;
+  let replaying = false;
 
   const fitScreen = () => {
     if (terminal?.element?.clientWidth) fit?.fit();
@@ -136,16 +151,23 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
 
   const show = (snapshot: TerminalSnapshot) => {
     setCwd(snapshot.cwd);
-    if (!terminal || snapshot.seq === seq) return;
-    terminal.reset();
-    terminal.write(snapshot.data);
+    const screen = terminal;
+    if (!screen) return;
+    synced = true;
+    if (snapshot.seq === seq) return;
     seq = snapshot.seq;
+    screen.reset();
+    replaying = true;
+    screen.write(snapshot.data, () => {
+      if (terminal === screen) replaying = false;
+    });
   };
 
   const open = () => {
     const screen = terminal;
     if (!screen) return;
     setFailure(null);
+    synced = false;
     terminalPort()
       .terminal.open({ agentId: props.agentId, cols: screen.cols, rows: screen.rows })
       .then((snapshot) => {
@@ -188,15 +210,14 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
 
     const port = terminalPort().terminal;
     const input = screen.onData((data) => {
-      if (exitCode() !== null) return;
-      for (let start = 0; start < data.length; start += TERMINAL_INPUT_LIMIT) {
-        const part = data.slice(start, start + TERMINAL_INPUT_LIMIT);
+      if (replaying || exitCode() !== null) return;
+      for (const part of inputParts(data)) {
         void port.write({ agentId: props.agentId, data: part }).catch(() => undefined);
       }
     });
     const backgroundQuery = screen.parser.registerOscHandler(11, (data) => {
       if (data !== "?") return false;
-      if (exitCode() === null) {
+      if (!replaying && exitCode() === null) {
         void port.write({ agentId: props.agentId, data: backgroundReport(element) }).catch(() => undefined);
       }
       return true;
@@ -205,7 +226,7 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
       if (exitCode() === null) void port.resize({ agentId: props.agentId, cols, rows }).catch(() => undefined);
     });
     const stopOutput = port.onOutput((output: TerminalOutput) => {
-      if (output.agentId !== props.agentId || output.seq <= seq) return;
+      if (!synced || output.agentId !== props.agentId || output.seq <= seq) return;
       seq = output.seq;
       screen.write(output.data);
     });

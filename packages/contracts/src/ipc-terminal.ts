@@ -86,5 +86,9 @@ export function isTerminalOutput(value: unknown): value is TerminalOutput {
 }
 
 export function isTerminalExit(value: unknown): value is TerminalExit {
-  return isDynamicRecord(value) && isIdentifier(value.agentId) && integerInRange(value.exitCode, -1_000, 1_000);
+  return (
+    isDynamicRecord(value) &&
+    isIdentifier(value.agentId) &&
+    integerInRange(value.exitCode, Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)
+  );
 }

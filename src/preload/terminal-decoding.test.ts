@@ -31,6 +31,10 @@ describe("terminal decoding", () => {
     );
     expect(decodeTerminalOutput({ agentId: "agent-1", data: "ok" })).toBe(null);
     expect(decodeTerminalExit({ agentId: "agent-1", exitCode: 130 })).toEqual({ agentId: "agent-1", exitCode: 130 });
-    expect(decodeTerminalExit({ agentId: "agent-1", exitCode: 5_000 })).toBe(null);
+    expect(decodeTerminalExit({ agentId: "agent-1", exitCode: 3_221_225_786 })).toEqual({
+      agentId: "agent-1",
+      exitCode: 3_221_225_786,
+    });
+    expect(decodeTerminalExit({ agentId: "agent-1", exitCode: 1.5 })).toBe(null);
   });
 });

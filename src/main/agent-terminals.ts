@@ -137,9 +137,15 @@ function homeRelative(folder: string): string {
 
 const LINE_START_SEARCH = 8 * 1024;
 
+function isLowSurrogate(text: string, index: number): boolean {
+  const code = text.charCodeAt(index);
+  return code >= 0xdc00 && code <= 0xdfff;
+}
+
 function scrollbackTail(data: string): string {
   if (data.length <= TERMINAL_SCROLLBACK_LIMIT) return data;
-  const start = data.length - TERMINAL_SCROLLBACK_LIMIT;
+  const cut = data.length - TERMINAL_SCROLLBACK_LIMIT;
+  const start = isLowSurrogate(data, cut) ? cut + 1 : cut;
   const line = data.indexOf("\n", start);
   return line === -1 || line - start > LINE_START_SEARCH ? data.slice(start) : data.slice(line + 1);
 }
@@ -263,7 +269,7 @@ export class AgentTerminals {
       markExited();
       if (this.#shells.get(agent.id) !== shell) return;
       this.#flush(agent.id);
-      this.#options.sendExit({ agentId: agent.id, exitCode: Math.max(-1_000, Math.min(1_000, exitCode)) });
+      this.#options.sendExit({ agentId: agent.id, exitCode });
     });
     return shell;
   }

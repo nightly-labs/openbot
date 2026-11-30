@@ -39,10 +39,6 @@ function register(mainRendererId: number | null = MAIN_ID) {
       resize: (agentId, size) => {
         calls.push(["resize", agentId, size.cols, size.rows]);
       },
-      close: (agentId) =>
-        Effect.sync(() => {
-          calls.push(["close", agentId]);
-        }),
     },
     mainRendererId: () => mainRendererId,
   });
@@ -65,11 +61,15 @@ describe("terminal handlers", () => {
       ["open", open],
       ["write", { agentId: "agent-1", data: "ls\r" }],
       ["resize", open],
-      ["close", "agent-1"],
     ] as const) {
       expect(() => call(name, OTHER_ID, payload)).toThrow("outside the main window");
     }
     expect(calls).toEqual([]);
+  });
+
+  it("has no endpoint other than open, write and resize", () => {
+    register();
+    expect([...registrations.keys()].sort()).toEqual(["terminal:open", "terminal:resize", "terminal:write"]);
   });
 
   it("refuses every window while the main window is closed", () => {
@@ -97,16 +97,13 @@ describe("terminal handlers", () => {
     expect(() => call("resize", MAIN_ID, { agentId: "agent-1", cols: 80, rows: 10_000 })).toThrow(
       "Invalid terminal resize input",
     );
-    expect(() => call("close", MAIN_ID, { agentId: "agent-1" })).toThrow();
     await call("open", MAIN_ID, { agentId: "agent-1", cols: 80, rows: 24, cwd: "/" });
     await call("write", MAIN_ID, { agentId: "agent-1", data: "ls\r" });
     await call("resize", MAIN_ID, { agentId: "agent-1", cols: 100, rows: 30 });
-    await call("close", MAIN_ID, "agent-1");
     expect(calls).toEqual([
       ["open", { agentId: "agent-1", cols: 80, rows: 24 }],
       ["write", "agent-1", "ls\r"],
       ["resize", "agent-1", 100, 30],
-      ["close", "agent-1"],
     ]);
   });
 });

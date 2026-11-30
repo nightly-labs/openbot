@@ -301,21 +301,21 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     if ("group" in target) {
       if (target.group >= groups.length) return;
       if (target.group < 0) {
+        const inMain = from < 0 && (panels.side[agentId]?.panes ?? []).includes(pane);
         if (from >= 0) {
           removeSplitPane(pane, agentId);
           deps.invalidateFilePreviewGeneration();
         }
-        showInMainGroup(pane, agentId);
+        if (!inMain) showInMainGroup(pane, agentId);
         updateSidePanel(agentId, (state) => ({ ...state, panes: placeBefore(state.panes, pane, target.before) }));
         return;
       }
       if (target.group === from) {
         updateSplits(agentId, (current) =>
           current.map((group, index) =>
-            index === from ? { panes: placeBefore(group.panes, pane, target.before), selected: pane } : group,
+            index === from ? { ...group, panes: placeBefore(group.panes, pane, target.before) } : group,
           ),
         );
-        selectSplitPane(agentId, pane);
         return;
       }
     } else if (groups.length >= MAX_SIDE_SPLITS) return;

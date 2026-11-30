@@ -1,4 +1,3 @@
-import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   isTerminalOpenInput,
   isTerminalResizeInput,
@@ -7,17 +6,14 @@ import {
   type TerminalResizeInput,
   type TerminalWriteInput,
 } from "@openbot/contracts/ipc";
-import { Effect } from "effect";
 import type { IpcMainInvokeEvent } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { AgentTerminals } from "../agent-terminals";
 import { authorizedHandler, type IpcGroupHandlers } from "./define-ipc-group";
-import { requireString } from "./validation";
 
 export interface TerminalIpcDependencies {
   terminals: Pick<AgentTerminals, "write" | "resize"> & {
     open: OmitThisParameter<AgentTerminals["open"]>;
-    close: OmitThisParameter<AgentTerminals["close"]>;
   };
   mainRendererId: () => number | null;
 }
@@ -52,11 +48,6 @@ export function terminalIpcHandlers({
       ),
       resize: authorizedHandler(fromMainRenderer, decodeResize, (_event, input) =>
         terminals.resize(input.agentId, input),
-      ),
-      close: authorizedHandler(
-        fromMainRenderer,
-        (value) => requireString(value, "agentId", INPUT_LIMITS.identifier),
-        (_event, agentId) => Effect.runPromise(terminals.close(agentId)),
       ),
     },
   };

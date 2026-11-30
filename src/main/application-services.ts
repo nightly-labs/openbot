@@ -2458,9 +2458,6 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.agentTerminals, "the agent terminals", () =>
     Effect.runPromise(agentTerminals.dispose()),
   );
-  service.on("event", (event) => {
-    if (event.type === "agents-changed") Effect.runFork(agentTerminals.agentsChanged());
-  });
   serverPersonality.onChange(() => service.responseStyleChanged());
   hostTurnLimits.onChange(() => service.turnLimitsChanged());
   let skillRevision = skillLearning.get().mode === "automatic";
