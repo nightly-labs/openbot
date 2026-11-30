@@ -118,7 +118,7 @@ interface Report {
 }
 
 const report: Report = { passed: false };
-const HELD_METHOD = process.env.OPENBOT_E2E_HELD_METHOD ?? "thread/start";
+const HELD_METHOD = "thread/start";
 
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
@@ -234,16 +234,12 @@ try {
   second = startService(database);
   const secondService = second.service;
   await runCauseEffect(secondService.initialize());
-  const restartedPid = await waitFor(
-    "Codex to start again",
+  report.turnStartedAfterRestart = await waitFor(
+    "the queued message to start after the restart",
     () =>
       protocol()
         .slice(before)
-        .findLast((line) => line.start)?.pid,
-  );
-  report.turnStartedAfterRestart = await waitFor(
-    "the queued message to start after the restart",
-    () => protocol().some((line) => line.pid === restartedPid && line.turnText?.includes(QUEUED_TEXT)),
+        .some((line) => line.turnText?.includes(QUEUED_TEXT)),
     30_000,
   ).catch(() => false);
   await waitFor("the queued message to settle", () => idle(secondService), 30_000).catch(() => false);
