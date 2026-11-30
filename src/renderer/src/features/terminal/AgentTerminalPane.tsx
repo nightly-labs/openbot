@@ -50,7 +50,6 @@ function paletteTheme(element: HTMLElement): ITheme {
   if (!context) return {};
   const color = (name: string, opacity?: number) => resolvedColor(context, token(name), opacity);
   const surface = resolvedColor(context, surfaceColor(element));
-  const clear = resolvedColor(context, surfaceColor(element), 0);
   const foreground = color("--openbot-text-primary");
   const muted = color("--openbot-text-muted");
   const danger = color("--openbot-danger-text");
@@ -58,7 +57,7 @@ function paletteTheme(element: HTMLElement): ITheme {
   const accent = color("--openbot-accent-text");
   const warning = color("--openbot-warning-text");
   return {
-    background: clear,
+    background: surface,
     foreground,
     cursor: foreground,
     cursorAccent: surface,
@@ -133,7 +132,6 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
     const font = getComputedStyle(pane).getPropertyValue("--openbot-font-mono").trim();
     const screen = new Terminal({
       allowProposedApi: false,
-      allowTransparency: true,
       convertEol: false,
       cursorBlink: true,
       cursorInactiveStyle: "outline",
