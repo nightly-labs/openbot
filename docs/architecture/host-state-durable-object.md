@@ -39,6 +39,10 @@ refused queries (error 7429) at about 23,000 primary queries a minute.
 
 The object has 2 tables: `host_state(generation)` and `host_copy(key, value, checked_at)`.
 
+When `HOST_LIVE_MODE` is `on`, the object also keeps the host presence sockets and the table
+`host_presence(offline_at)`. It makes that table only at the first `offline`.
+[Host presence](account-live.md#host-presence) describes them.
+
 | Key | Slice | Value | Read by |
 | --- | --- | --- | --- |
 | `v1:credential` | 1 | Host row: token hash, `auth_epoch`, owner, device key, `signal_home`, name, logo | `authenticateHost`, `assertHostCredential`, host claims in validate-batch |

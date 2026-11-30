@@ -166,3 +166,79 @@ Cost: a ticket request is a WebSocket message, billed at 1/20 of a request, and 
 row (E2E write-budget check). It does not reduce D1 reads: the session check still reads D1, as the
 HTTP route does. A D1 cut needs the object to keep the session state and get revocations as events.
 That is a separate decision.
+
+## Host presence
+
+A host can keep a socket open to its `HostState` object, so that members learn in less than 5 s
+that the host went offline. This part is on the server only; no released host or client uses it yet.
+
+Route and setting:
+
+- `GET /v2/remote/hosts/<id>/live` is a WebSocket upgrade. The host sends its machine credential in
+  `Authorization: Bearer`. The route checks it with `assertHostCredential`, as the other host routes
+  do, removes the header, and sets `x-openbot-live-host` to the host ID. The object never sees the
+  credential.
+- The Worker setting `HOST_LIVE_MODE` turns the route on (`on`). When it is not `on`, or the
+  `HOST_STATE` binding is missing, the route answers 404. A request that is not GET gets 405, and a
+  request that is not a WebSocket upgrade gets 426.
+- The object accepts the socket with hibernation, and answers `ping` with `pong` with no wake-up. It
+  keeps at most 4 sockets for each host and closes the oldest.
+
+Offline and online:
+
+- When the last host socket closes, the object sets one alarm for 3 s later. When a host socket is
+  open again at the alarm, it does nothing. So a reconnect in less than 3 s sends nothing.
+- At the alarm, the object writes `host_presence(offline_at)`, reads the active members of the host
+  from the D1 replica (`remote_memberships`, at most 1000 rows), and calls `AccountLive.presence` of
+  each member, at most 6 at the same time, with a 1 s limit for each call.
+- When a host socket opens after an `offline` was sent, the object deletes the row and sends
+  `online` the same way. It sends `online` only after the `offline` fan-out is done. It never sends
+  `online` when it did not send `offline`.
+
+Wire, in `packages/contracts/src/account-live.ts`:
+
+- The message is `{"type":"presence","host","online","at"}`. `at` is the time of the change in
+  milliseconds. It has no `version`, and it does not change the state version.
+- Only a socket that opens `/v1/live?caps=presence` gets it. The object keeps the flag in the socket
+  attachment. A socket without the cap gets no presence message.
+- The message is not in the `AccountLiveMessage` union. `decodeAccountLiveMessage` returns `null`
+  for it, and released clients ignore `null`. `decodeAccountLivePresence` reads it.
+- A client keeps the newest `at` for each host and ignores an older message.
+
+Cost (E2E write-budget check):
+
+| Event | `HostState` rows written | `AccountLive` rows written |
+| --- | --- | --- |
+| Host connect, reconnect, second socket | 0 | 0 |
+| Close with a reconnect in less than 3 s | 0 | 0 |
+| First `offline` of an object | 3 (the table once, then the row) | 0 |
+| Next `offline` | 1 | 0 |
+| `online` | 1 | 0 |
+
+A presence change writes 1 row, not 0, so that an object that was evicted after an `offline` still
+sends `online` when the host comes back. The `apps/auth-api` rules permit 0 or 1 row for a presence
+change. A presence change also reads 1 D1 replica query and sends 1 RPC to each member object.
+
+Presence is a notification, not critical state: there is no outbox and no retry. When a call fails,
+the Signal peer socket of the host is still the source of truth, and the client finds the state at
+its next connect.
+
+Known gaps:
+
+- A revoked host credential keeps its open socket until the socket closes.
+- When a deploy restarts the object in the 3 s window, the object can miss an `offline`. No false
+  `offline` is the better failure.
+- A host with more than 1000 active members tells only the first 1000.
+- After the host comes back, `online` waits for the `offline` fan-out to end.
+- A host that loses power or its network sends no close frame. Its socket stays open until the
+  Cloudflare edge closes it, which takes much longer than 3 s, so its `offline` comes late. The ping
+  auto response does not wake the object. A stale-socket alarm for each connected host would wake
+  the object for each check: at 10,000 hosts and one check each 60 s, about 14 million object
+  requests per day. The 100x plan is to lower Cloudflare cost, so the object does not do
+  this. A client must not treat a missing `offline` as proof that the host is online.
+
+`bun run test:host-live` (`apps/auth-api/scripts/host-live-e2e.ts`) drives the route, both objects
+and the released decoder in the local Worker, and writes `.openbot-build/host-live/report.json`.
+It checks: mode off gives 404; no token, a bad token and a session token give 401; `offline` arrives
+in less than 5 s (about 3.0 s); a reconnect in less than 3 s sends nothing; the row counts above; a
+socket without the cap and a user who is not a member get nothing; the old client keeps its version.

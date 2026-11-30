@@ -1,4 +1,4 @@
-import { ACCOUNT_LIVE_BROWSER_PATH, ACCOUNT_LIVE_PATH } from "@openbot/contracts/account-live";
+import { ACCOUNT_LIVE_BROWSER_PATH, ACCOUNT_LIVE_PATH, hostLiveHostId } from "@openbot/contracts/account-live";
 import { Effect, Result } from "effect";
 import { routeRequest as routeHostedSiteRequest } from "../../../site-router/src/index";
 import { passkeyWalletHostResponse } from "../lib/near-sign-csp";
@@ -56,6 +56,8 @@ type WorkerFetchBindings = Pick<WorkerBindings, "MARKETPLACE_INGRESS_RATE_LIMITE
       | "CF_VERSION_METADATA"
       | "ACCOUNT_LIVE"
       | "ACCOUNT_LIVE_MODE"
+      | "HOST_STATE"
+      | "HOST_LIVE_MODE"
     >
   >;
 
@@ -112,6 +114,11 @@ export function createWorkerHandler(
     if (isAccountLiveRequest(request)) {
       const { accountLiveResponse } = await import("./account-live-route");
       return accountLiveResponse(request, bindings);
+    }
+    const liveHostId = hostLiveHostId(new URL(request.url).pathname);
+    if (liveHostId !== null) {
+      const { hostLiveResponse } = await import("./host-live-route");
+      return hostLiveResponse(request, liveHostId, bindings);
     }
     if (isMissingAssetRequest(request)) return missingAssetResponse();
     if (request.method === "GET" && new URL(request.url).pathname === "/billing/checkout-return") {
