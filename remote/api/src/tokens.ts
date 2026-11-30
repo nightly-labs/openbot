@@ -564,6 +564,10 @@ export class RemoteTokenService {
     }
   }
 
+  revokeRefusedTrust(refused: (token: TrustedResumeTokenEntry[1]) => boolean): void {
+    for (const [jti, token] of this.#trustedResumeTokens) if (refused(token)) this.#trustedResumeTokens.delete(jti);
+  }
+
   #trustResumeToken(claims: RemoteTicketClaims): void {
     const token = {
       expiresAt: claims.exp,
