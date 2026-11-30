@@ -235,12 +235,12 @@ data class ComplicationData(
       return ComplicationStore.stored()?.data?.get(server) ?: load()
     }
 
-    fun update(all: WatchReadySnapshot, previous: WatchReadySnapshot?, chosen: String) {
-      val change = save(all, previous, chosen)
+    fun update(all: WatchReadySnapshot, previous: WatchReadySnapshot?, chosen: String, fresh: Boolean) {
+      val change = save(all, previous, chosen, fresh)
       if (change.data) WearSurfaces.schedule()
     }
 
-    fun save(all: WatchReadySnapshot, previous: WatchReadySnapshot?, chosen: String): ComplicationChange {
+    fun save(all: WatchReadySnapshot, previous: WatchReadySnapshot?, chosen: String, fresh: Boolean): ComplicationChange {
       val main = ready(all, previous, chosen, stored()?.agent)
       var store: ComplicationStore? = null
       if (all.servers.size > 1) {
@@ -248,7 +248,7 @@ data class ComplicationData(
         val data = all.servers.associate { server -> server.id to ready(all, previous, server.id, kept[server.id]?.agent) }
         store = ComplicationStore(all.servers.map { ComplicationServer(it.id, it.name) }, data)
       }
-      WidgetSource.save(chosen)
+      WidgetSource.save(chosen, fresh)
       return persist(main, store)
     }
 
@@ -387,11 +387,11 @@ object WidgetSource {
   private const val CHOSEN_KEY = "openbot.watch.widget.server"
   private const val FRESH_KEY = "openbot.watch.widget.fresh"
 
-  fun save(chosen: String) {
+  fun save(chosen: String, fresh: Boolean) {
     val preferences = WearPreferences.preferences
     preferences.edit {
       if (preferences.getString(CHOSEN_KEY, null) != chosen) putString(CHOSEN_KEY, chosen)
-      putLong(FRESH_KEY, System.currentTimeMillis())
+      if (fresh) putLong(FRESH_KEY, System.currentTimeMillis())
     }
   }
 

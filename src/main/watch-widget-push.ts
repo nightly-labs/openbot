@@ -257,7 +257,12 @@ export class WatchWidgetPushService {
         }),
       ),
       Effect.catch((error) =>
-        Effect.sync(() => this.#options.logger?.warn("Watch widget push was not sent:", toLogValue(error.cause))),
+        Effect.sync(() =>
+          this.#options.logger?.warn(
+            target.kind === "widget" ? "Watch widget push was not sent:" : "Wear OS watch push was not sent:",
+            toLogValue(error.cause),
+          ),
+        ),
       ),
       Effect.ensuring(
         Effect.sync(() => {

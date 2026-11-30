@@ -549,14 +549,15 @@ class WatchStore private constructor(context: Context) {
   }
 
   private fun apply(next: WatchSnapshot, json: String, fresh: Boolean, origin: Origin) {
+    if (next is WatchSnapshot.SignedOut) {
+      removeEverything()
+      mutableState.update { it.copy(snapshot = null, lastFreshMs = null) }
+      return
+    }
     val snapshot = current.snapshot
     if (snapshot != null && next.generatedAt < snapshot.generatedAt) return
     when (next) {
-      is WatchSnapshot.SignedOut -> {
-        removeEverything()
-        mutableState.update { it.copy(snapshot = null, lastFreshMs = null) }
-        return
-      }
+      is WatchSnapshot.SignedOut -> return
       is WatchSnapshot.Locked -> {
         if (origin == Origin.Phone) learnPhoneText(next.snapshot.text)
         WatchAvatarFiles.remove(emptySet())
@@ -575,7 +576,7 @@ class WatchStore private constructor(context: Context) {
         WatchAvatarFiles.remove(kept)
         pictures.keys.retainAll(kept)
         pictureTints.keys.retainAll(kept)
-        ComplicationData.update(ready, readySnapshot, current.chosenServerId)
+        ComplicationData.update(ready, readySnapshot, current.chosenServerId, fresh)
       }
     }
     WearPreferences.putString(WidgetSource.SNAPSHOT_KEY, json)
@@ -612,6 +613,8 @@ class WatchStore private constructor(context: Context) {
         avatarRevision = it.avatarRevision + 1,
       )
     }
+    pushJob?.cancel()
+    pushJob = null
     WearPushRegistry.forget()
     WearRefreshWorker.cancel(application)
     ComplicationData.remove()
@@ -738,6 +741,6 @@ class WatchStore private constructor(context: Context) {
   }
 
   fun refreshComplication() {
-    readySnapshot?.let { ComplicationData.update(it, null, current.chosenServerId) }
+    readySnapshot?.let { ComplicationData.update(it, null, current.chosenServerId, fresh = false) }
   }
 }

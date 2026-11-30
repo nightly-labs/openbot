@@ -22,6 +22,7 @@ object WatchLink {
   private const val PAYLOAD_KEY = "payload"
   private const val TIME_KEY = "ts"
   private const val COMMAND_LIMIT = 8_000
+  private const val COMMAND_BYTE_LIMIT = COMMAND_LIMIT * 4
   private const val LISTEN_LIMIT_MS = 6_000L
   private const val REPLY_LIMIT_MS = 24_000L
   private const val FAILED_REPLY = """{"ok":false,"error":"failed","message":""}"""
@@ -127,8 +128,9 @@ object WatchLink {
 
   fun receive(context: Context, path: String, request: ByteArray): Task<ByteArray> {
     activate(context)
-    if (path != COMMAND_PATH || request.size > COMMAND_LIMIT) return Tasks.forResult(FAILED_REPLY.toByteArray())
+    if (path != COMMAND_PATH || request.size > COMMAND_BYTE_LIMIT) return Tasks.forResult(FAILED_REPLY.toByteArray())
     val command = request.toString(Charsets.UTF_8)
+    if (command.codePointCount(0, command.length) > COMMAND_LIMIT) return Tasks.forResult(FAILED_REPLY.toByteArray())
     val id = UUID.randomUUID().toString()
     val reply = TaskCompletionSource<ByteArray>()
     val listener = synchronized(lock) {

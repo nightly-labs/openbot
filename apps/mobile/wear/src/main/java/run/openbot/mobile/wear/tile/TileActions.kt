@@ -33,7 +33,7 @@ sealed interface TileClick {
       get() = Uri.Builder().scheme(SCHEME).authority(SERVER).appendQueryParameter(SERVER, serverId).appendQueryParameter(AT, at.toString()).build().toString()
   }
 
-  data class Decide(val allow: Boolean, val agent: AgentKey, val requestId: String) : TileClick {
+  data class Decide(val allow: Boolean, val agent: AgentKey, val requestId: String, val at: Long) : TileClick {
     override val id: String
       get() =
         Uri.Builder()
@@ -42,6 +42,7 @@ sealed interface TileClick {
           .appendQueryParameter(SERVER, agent.serverId)
           .appendQueryParameter(AGENT, agent.id)
           .appendQueryParameter(REQUEST, requestId)
+          .appendQueryParameter(AT, at.toString())
           .build()
           .toString()
   }
@@ -68,7 +69,7 @@ sealed interface TileClick {
           val server = uri.getQueryParameter(SERVER) ?: return null
           val agent = uri.getQueryParameter(AGENT) ?: return null
           val request = uri.getQueryParameter(REQUEST) ?: return null
-          Decide(uri.authority == ALLOW, AgentKey(server, agent), request)
+          Decide(uri.authority == ALLOW, AgentKey(server, agent), request, uri.getQueryParameter(AT)?.toLongOrNull() ?: 0L)
         }
         else -> null
       }
@@ -86,18 +87,18 @@ object TileActions {
   private const val HANDLED_LIMIT = 20
   private const val SEEN_LIMIT = 20
   private const val HANDLED_KEY = ComplicationData.SURFACE_PREFIX + "tile.handled"
+  private const val LAST_CLICK_KEY = ComplicationData.SURFACE_PREFIX + "tile.lastClick"
+  private const val CLICK_LIFETIME_MS = 60_000L
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private val lock = Any()
   private val pending = mutableMapOf<String, TileClick.Decide>()
   private val firstSeen = linkedMapOf<String, Long>()
   private var outcome: TileOutcome? = null
-  private var lastClick: String? = null
-
   fun accept(clickId: String?): TileClick? =
     synchronized(lock) {
-      if (clickId.isNullOrEmpty() || clickId == lastClick) return null
-      lastClick = clickId
+      if (clickId.isNullOrEmpty() || clickId == WearPreferences.string(LAST_CLICK_KEY)) return null
+      WearPreferences.putString(LAST_CLICK_KEY, clickId)
       TileClick.parse(clickId)
     }
 
@@ -116,7 +117,8 @@ object TileActions {
     val application = context.applicationContext
     val wait = shown?.wait
     val now = System.currentTimeMillis()
-    val armed = !click.allow || synchronized(lock) { firstSeen[click.requestId]?.let { now >= it } ?: true }
+    val recent = click.at in (now - CLICK_LIFETIME_MS)..now
+    val armed = recent && (!click.allow || synchronized(lock) { firstSeen[click.requestId]?.let { now >= it } ?: false })
     val current =
       shown != null &&
         shown.key == click.agent &&

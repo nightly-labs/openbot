@@ -191,12 +191,12 @@ class TileLayout(private val context: Context, private val scope: MaterialScope,
   private fun decisionButtons(agent: ComplicationAgent, approval: TileApproval, armed: Boolean): LayoutElementBuilders.LayoutElement {
     val rowWidth = width * TileApprovalGeometry.BUTTONS_WIDTH_RATIO
     val buttonWidth = (rowWidth - BUTTON_SPACE_DP) / 2
-    val deny = TileClick.Decide(allow = false, agent = agent.key, requestId = approval.wait.requestId)
+    val deny = TileClick.Decide(allow = false, agent = agent.key, requestId = approval.wait.requestId, at = System.currentTimeMillis())
     val denyLabel = content.text(TextKey.DENY)
     val second: LayoutElementBuilders.LayoutElement =
       if (approval.canAllow) {
         val allowLabel = content.text(TextKey.ALLOW)
-        val allow = TileClick.Decide(allow = true, agent = agent.key, requestId = approval.wait.requestId)
+        val allow = TileClick.Decide(allow = true, agent = agent.key, requestId = approval.wait.requestId, at = System.currentTimeMillis())
         val showsText = fits(denyLabel, buttonWidth) && fits(allowLabel, buttonWidth)
         if (armed) {
           decisionButton(allowLabel, R.drawable.ui_check, "ui_check", showsText, buttonWidth, load(allow.id), ButtonColors(LayoutColor(GREEN), LayoutColor(Color.BLACK), LayoutColor(Color.BLACK), LayoutColor(Color.BLACK)))
