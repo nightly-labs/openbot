@@ -435,6 +435,15 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Le nombre de fils que chaque agent sans limite propre peut exécuter en même temps.",
   "server.settings.agentTaskLimitDefault": "Par défaut ({count})",
+  "server.settings.agentLimit": "Agents sur ce serveur",
+  "server.settings.agentLimitDescription": {
+    one: "Le nombre d’agents que ce serveur peut avoir. Il en a {count} maintenant.",
+    other: "Le nombre d’agents que ce serveur peut avoir. Il en a {count} maintenant.",
+  },
+  "server.settings.agentLimitDefault": "Par défaut ({count})",
+  "server.settings.agentLimitOldApps":
+    "Quand ce serveur a plus de {count} agents, les apps OpenBot qui ne sont pas à jour ne peuvent pas s’y connecter avant leur mise à jour.",
+  "server.settings.agentLimitLoadFailed": "Impossible de charger la limite d’agents de ce serveur.",
   "server.settings.mediaApprovalCredits": "Demander avant de dépenser plus de",
   "server.settings.mediaApprovalCreditsUnit": "crédits",
   "server.settings.mediaApprovalCreditsLoadFailed":

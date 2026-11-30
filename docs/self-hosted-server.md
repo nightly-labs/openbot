@@ -185,6 +185,9 @@ again when memory is available. A message from a person starts first. The browse
 and unloads idle pages sooner. By default, a fixed number of turns run at the same time: 2 up to
 5 GiB of memory, 8 up to 10 GiB, and 16 above. An owner or admin can choose another number, 1 to 128, or
 Unlimited, in Server Settings > Agent defaults > Threads at the same time. Low memory still holds a new turn.
+A server has at most 100 agents by default. An owner or admin can choose 1 to 500 in Server Settings >
+Agent defaults > Agents on this server. While a server has more than 100 agents, OpenBot apps of an
+older version cannot connect to it until they update.
 
 The memory ceiling is the smaller of the machine memory and the limit of `openbot.service`
 (`MemoryMax=90%`). To give OpenBot less memory, lower the limit with

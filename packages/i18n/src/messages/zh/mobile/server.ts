@@ -496,6 +496,17 @@ export const messages = {
   "mobile.server.settings.agentTaskLimit": "每个助手的并行话题数",
   "mobile.server.settings.agentTaskLimitDescription": "没有自身限制的每个助手可以同时运行的话题数。",
   "mobile.server.settings.agentTaskLimitDefault": "默认（{count}）",
+  "mobile.server.settings.agentLimit": "此服务器上的助手",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "此服务器可以拥有的助手数。现在有 {count} 个助手。",
+    other: "此服务器可以拥有的助手数。现在有 {count} 个助手。",
+  },
+  "mobile.server.settings.agentLimitDefault": "默认（{count}）",
+  "mobile.server.settings.agentLimitOldApps":
+    "当此服务器上的助手超过 {count} 个时，未更新的 OpenBot 应用在更新前无法连接到它。",
+  "mobile.server.settings.agentLimitLoadFailed": "无法加载此服务器的助手数限制。",
+  "mobile.server.settings.agentLimitSaveFailed": "无法保存助手数限制，请重试。",
+  "mobile.server.settings.agentLimitUnsupported": "请更新该服务器上的 OpenBot，才能在此更改其助手数限制。",
   "mobile.server.settings.memoryLimit": "每个助手的记忆数量",
   "mobile.server.settings.memoryLimitDescription": "该服务器上每个助手最多可保存多少条记忆。",
   "mobile.server.settings.memoryLimitLoadFailed": "无法加载该服务器的记忆数量上限。",

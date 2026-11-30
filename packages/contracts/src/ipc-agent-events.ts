@@ -217,7 +217,7 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
     case "agents-changed":
       return (
         Array.isArray(value.agents) &&
-        value.agents.length <= INPUT_LIMITS.agents &&
+        value.agents.length <= INPUT_LIMITS.hostAgents &&
         value.agents.every(isClientAgentSummary)
       );
     case "memories-changed":

@@ -586,6 +586,20 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "Ile wątków może jednocześnie prowadzić każdy agent, który nie ma własnego limitu.",
   "mobile.server.settings.agentTaskLimitDefault": "Domyślnie ({count})",
+  "mobile.server.settings.agentLimit": "Agenci na tym serwerze",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "Ile agentów może mieć ten serwer. Ma teraz {count} agenta.",
+    few: "Ile agentów może mieć ten serwer. Ma teraz {count} agentów.",
+    many: "Ile agentów może mieć ten serwer. Ma teraz {count} agentów.",
+    other: "Ile agentów może mieć ten serwer. Ma teraz {count} agenta.",
+  },
+  "mobile.server.settings.agentLimitDefault": "Domyślnie ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "Gdy ten serwer ma więcej niż {count} agentów, nieaktualne aplikacje OpenBot nie mogą się z nim połączyć, dopóki nie zostaną zaktualizowane.",
+  "mobile.server.settings.agentLimitLoadFailed": "Nie udało się wczytać limitu agentów tego serwera.",
+  "mobile.server.settings.agentLimitSaveFailed": "Nie udało się zapisać limitu agentów. Spróbuj ponownie.",
+  "mobile.server.settings.agentLimitUnsupported":
+    "Zaktualizuj OpenBot na tym serwerze, aby zmienić tu jego limit agentów.",
   "mobile.server.settings.memoryLimit": "Wspomnienia na agenta",
   "mobile.server.settings.memoryLimitDescription": "Ile wspomnień może przechowywać każdy agent na tym serwerze.",
   "mobile.server.settings.memoryLimitLoadFailed": "Nie udało się wczytać limitu wspomnień tego serwera.",

@@ -445,6 +445,15 @@ export const messages = {
   "server.settings.agentTaskLimit": "Parallelle threads per agent",
   "server.settings.agentTaskLimitDescription": "Hoeveel threads elke agent zonder eigen limiet tegelijk kan draaien.",
   "server.settings.agentTaskLimitDefault": "Standaard ({count})",
+  "server.settings.agentLimit": "Agents op deze server",
+  "server.settings.agentLimitDescription": {
+    one: "Hoeveel agents deze server kan hebben. Er is nu {count} agent.",
+    other: "Hoeveel agents deze server kan hebben. Er zijn nu {count} agents.",
+  },
+  "server.settings.agentLimitDefault": "Standaard ({count})",
+  "server.settings.agentLimitOldApps":
+    "Als deze server meer dan {count} agents heeft, kunnen OpenBot-apps die niet up-to-date zijn pas verbinden na een update.",
+  "server.settings.agentLimitLoadFailed": "Kan de agentlimiet van deze server niet laden.",
   "server.settings.mediaApprovalCredits": "Vragen bij meer dan",
   "server.settings.mediaApprovalCreditsUnit": "credits",
   "server.settings.mediaApprovalCreditsLoadFailed": "Kan de creditgoedkeuringsgrens van deze server niet laden.",

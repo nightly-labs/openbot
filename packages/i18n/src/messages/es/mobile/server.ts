@@ -535,6 +535,18 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "Cuántos hilos puede ejecutar a la vez cada agente que no tiene un límite propio.",
   "mobile.server.settings.agentTaskLimitDefault": "Predeterminado ({count})",
+  "mobile.server.settings.agentLimit": "Agentes en este servidor",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "Cuántos agentes puede tener este servidor. Ahora tiene {count} agente.",
+    other: "Cuántos agentes puede tener este servidor. Ahora tiene {count} agentes.",
+  },
+  "mobile.server.settings.agentLimitDefault": "Predeterminado ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "Cuando este servidor tiene más de {count} agentes, las apps de OpenBot que no están actualizadas no pueden conectarse a él hasta que se actualicen.",
+  "mobile.server.settings.agentLimitLoadFailed": "No se pudo cargar el límite de agentes de este servidor.",
+  "mobile.server.settings.agentLimitSaveFailed": "No se pudo guardar el límite de agentes. Inténtalo de nuevo.",
+  "mobile.server.settings.agentLimitUnsupported":
+    "Actualiza OpenBot en este servidor para cambiar aquí su límite de agentes.",
   "mobile.server.settings.memoryLimit": "Recuerdos por agente",
   "mobile.server.settings.memoryLimitDescription": "Cuántos recuerdos puede guardar cada agente en este servidor.",
   "mobile.server.settings.memoryLimitLoadFailed": "No se pudo cargar el límite de recuerdos de este servidor.",
