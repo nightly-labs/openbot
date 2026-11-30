@@ -205,7 +205,7 @@ class TelegramAdapter implements MessagingAdapter {
           });
           if (!ticket.uploadToken) return yield* new MessagingAdapterError({ cause: new Error("no_upload_token") });
           const messageId = yield* this.#gateway.upload(ticket.uploadToken, file.path);
-          this.#state.rememberThread(messageId, this.#replyThreadKey(target));
+          if (target.replyThreadId !== null) this.#state.rememberThread(messageId, this.#replyThreadKey(target));
           firstId ??= String(messageId);
           return true;
         }),
