@@ -13,6 +13,9 @@ export const messages = {
   "server.connection.loading": "{name} 불러오는 중",
   "server.connection.connecting": "{name}에 연결하는 중",
   "server.connection.reconnecting": "{name}에 다시 연결하는 중",
+  "server.connection.unreachable": "{name}에 연결할 수 없어요",
+  "server.connection.unreachableHint":
+    "그 컴퓨터가 켜져 있고 OpenBot이 열려 있는지 확인하세요. 그렇다면 다른 네트워크를 사용해 보세요.",
   "server.connection.blocked": "{name}에 확인이 필요해요",
   "server.connection.nextRetry": "{seconds}초 후에 다시 시도해요.",
   "server.connection.wakeHint": "이 워크스페이스를 사용하거나 다시 시도를 선택하면 서버가 시작돼요.",
