@@ -10,6 +10,8 @@ OpenBot Mobile uses the same ticket, authentication transcript, framing, RPC cod
 In Expo Go, an Expo DOM component owns the browser `RTCPeerConnection` inside a hidden WebView and
 passes only serializable, validated commands and events to the native React UI; no native WebRTC
 module or development build is required.
+The `events` channel also carries keyed collection sync, the optional `sync-v1` capability. See
+[Sync engine](sync.md).
 The host's network route preference (`openbot-remote-network-route-v1.json`) applies to every
 remote connection to the computer. With `private`, the host gives WebRTC no ICE servers, and the
 hidden page removes each local, remote, and SDP candidate that is not a `host` candidate on a private
@@ -29,7 +31,7 @@ the read state and the sections load. These three reads run together. Cached con
 again after Online, the open conversation first; a chat that did not load then loads when it opens.
 Transport failures and reconnect attempts show Offline, and protocol failures show Connection error.
 The existing RTC connection updates and recovery controller are the source of truth; the indicator
-adds no polling or health requests. Foreground resume reuses a healthy connection without showing a
+adds no polling or health requests of its own. Foreground resume reuses a healthy connection without showing a
 reconnect. When the connection from before the background stays (`kept` on the `connect` result) and
 no read stopped at background entry, the first attempt only checks the path with the compatibility
 read and reads the open chats again; the event stream delivered every event, or an `event-reset`
@@ -47,10 +49,30 @@ first attempt connects. A move to another kind of network, such as Wi-Fi to mobi
 (`expo-network`, `apps/mobile/src/shared/lib/network-path.ts`), ends the connection, and the recovery
 makes a new one on the same session at once (`networkMoved`); the WebView's `online` event does not
 fire for such a move. In support logs, an ICE restart after a network move did not bring the path
-back within 6 s, and a new connection was up in 1.5–3 s. In other cases, a probe of the path waits up
+back within 6 s, and a new connection was up in 1.5–3 s. A new Wi-Fi address (`getIpAddressAsync`)
+is also a move. A change that involves a VPN, such as a VPN or Tailscale that turns on or off (iOS
+reports the type as unknown, Android as VPN), keeps the connection: the peer renews its Signal socket
+and restarts ICE, which gathers the candidates of the new interface and keeps the old path until a
+new one answers, and it checks the path with the compatibility read (`networkChanged`,
+`apps/mobile/src/shared/lib/network-change.ts`). While a VPN is on, iOS reports the type as unknown on
+Wi-Fi and on mobile data, and `getIpAddressAsync` gives the Wi-Fi address or no address. Thus a new,
+lost or returned address with a VPN type is also such a change. A dead path then makes a new connection. Such a
+change waits 1 s, so that a short series of changes sends one restart; a move goes at once. In other cases, a probe of the path waits up
 to 6 s after the start of an ICE restart (`ICE_RESTART_PROBE_MS`) before it judges the path dead. The desktop host closes a connection
 at its 11th ICE restart, so the peer counts its restart offers and, after 10, makes a new connection
-on the same session instead of an 11th. A new connection to a known host opens its Signal socket while the ticket request runs,
+on the same session instead of an 11th. While the app is open and the connection is online, the peer
+reads the selected candidate pair every 5 s (`packages/team-client/src/remote-path-watch.ts`). After
+12 s with no received bytes and no ICE consent answers, it checks the path with the compatibility
+read, which replaces a dead connection. A connection on a TURN relay restarts ICE 60 s, 3 minutes
+and 9 minutes after it found the relay, to find a direct path; these restarts stop while 3 or fewer
+of the 10 restarts are left. A failed attempt is retried after 0.5, 1.2, 2.7 and 4.8 s, each with
+up to 20 % more, then the recovery waits 15 s before the next 5 attempts (`REMOTE_RETRY_DELAYS_MS`,
+`REMOTE_RETRY_COOLDOWN_MS`). Each next wait is two times longer, up to 5 minutes
+(`REMOTE_RETRY_COOLDOWN_MAX_MS`). A connection, a refresh, a return to the app and a network change
+start the waits again at 15 s. When Signal answers `host_unavailable`, the host is off: the quick
+retries stop, and each attempt waits 15 s, then two times longer, up to 5 minutes. A return to the
+app keeps this wait, but tries again no later than 15 s after the last attempt; a refresh and a
+network change try at once. A new connection to a known host opens its Signal socket while the ticket request runs,
 and, with ICE servers less than 30 minutes old, gathers candidates before `ready`; its first offer
 holds the candidates gathered so far. A server that was
 Online when the app left keeps its Online look during the first attempt after the return, for up to
@@ -278,11 +300,66 @@ never tokens or token hashes, and all operations are scoped to the authenticated
 Cloudflare issues short ES256 connection tickets and stores the logical session. Signal issues a
 10-minute resume token, so a short Signal update does not end an active WebRTC connection. Signal
 validates a trusted, non-expired resume token locally. After a Signal restart, the first use of a token
-checks the durable control plane once. An expired token also needs one durable check before Signal issues
-a replacement. Later reconnects use the in-memory trust cache. This is not a heartbeat.
+checks the durable control plane once. A connection ticket is checked the same way when it was issued
+before the Signal start (with 5 s for clock skew), because Signal forgot the revocations from before
+its restart. Tickets issued after the start get no extra check. The Signal homes and Cloudflare use
+NTP, and the homes were less than 1 ms off on 2026-11-28. The old 60 s margin also covered the
+tickets of desktops that connected again in the first minute, so after a restart Signal sent one
+account service request for each route ticket. Host tickets check the machine
+token on the D1 primary, not on a read replica: a replica that has not yet seen a credential change
+would give a ticket with the old auth epoch, and a Signal that started after the revocation event
+would accept it with no check. An expired token also needs one
+durable check before Signal issues a replacement. Later reconnects use the in-memory trust cache.
+This is not a heartbeat. Signal collects these checks for 25 ms and sends up to 100 of them in one
+signed `/v2/remote/resume/validate-batch` request, which reads the D1 primary with one host query and
+one session query, so a restart that reconnects every host costs about one request per 100 hosts, not
+one per host. Signal sends at most 128 batch requests at a time, and closes a socket with 1013 when
+its check has no answer after 15 s. One batch request takes 0.2 to 3.3 s in production
+(2026-11-28), also with 128 requests at a time, so a home with 18,000 sockets is checked in about
+2 rounds. With 8 at a time, a home with 4,100 sockets needed about 6 rounds, and 186 checks passed
+the old 7 s limit. An account service without the batch route answers 404; Signal then uses the
+single `/v2/remote/resume/validate` route, at most 64 at a time, and tries the batch route again
+after 10 minutes.
+The account service can accept a revoked credential for up to 60 s (developer decision,
+2026-11-28). Thus these checks read the D1 read replica first and read the primary only when the
+replica has no row or the row does not match: the machine token check of notifications and route
+tickets, the notification session check, the role check of the member, invitation
+and logo reads, the host list, the server list of the credits page and the pool machine token. A new
+host, session, role or machine works at once, and the primary decides each refusal. The machine token
+check also keeps an accepted token hash for 30 s in each Worker isolate, so a rotated or revoked token
+works for at most 30 s plus the replica lag. Host tickets, resume validation, money paths, writes, ticket
+consume, invitation redeem and owner transfer accept still read the primary: Signal trusts a resumed
+token until it expires, and after a restart it does not know the revocations that it had before.
+The pool machine writes its `seen_at` only when the primary value is more than 60 s old, so a late
+replica does not add writes. `apps/auth-api/scripts/host-replica-reads-e2e.ts` counts the queries for each check.
+One rule in `apps/auth-api/src/server/d1-request-session.ts` sets the D1 session of each request. A GET
+or HEAD reads the replica: from the request bookmark when the client sends one, otherwise
+`first-unconstrained`. When that GET answers 403 or 404 after a replica read that found no row, the
+Worker runs it once more on a `first-primary` session and sends that answer, so a row that the replica
+does not have yet does not cause a refusal. A refusal from an upstream service, after replica reads that
+found their rows, is sent at once and does not call that service again. Other methods use a `first-primary` session. In them, the bearer check of the session and the
+checks above read the replica first, and read the primary when the replica has no row. The own account
+(`/v1/me` and the browser session) without a bookmark, the bearer check of billing, license, credits
+and checkout writes, sign-in codes, host tickets, credit holds and charges, invitation and owner transfer accept, and Stripe webhook dedupe still read the primary.
+`apps/auth-api/scripts/d1-replica-reads-all-e2e.ts` counts primary and replica statements for each
+request type.
 Session endings and access changes use a durable D1 outbox. Cloudflare sends each revocation to Signal
 immediately and retries failed deliveries from a scheduled task. This keeps reconnect validation local
 without losing revocations when Signal is temporarily unavailable.
+A host does not need its Signal socket to keep a WebRTC connection, so Signal must tell it about a
+session that ended while the host socket was away. Signal keeps the ended session IDs of each host for
+24 hours and sends them in a `sessions-ended` frame each time a host socket authenticates, and at once
+to a host socket that is connected. The host closes the child peer of each listed session. A
+[Signal handoff](signal-restart.md) keeps these IDs, and a crash restart keeps them from the last
+snapshot; a restart with no snapshot forgets them. So the host also fails closed: after each new host Signal socket,
+every child peer must be confirmed again by a `peer-ready` for its session, or the host closes it.
+Each child peer has 11 minutes for this (`CLIENT_RECONFIRM_MS` in `team-webrtc.ts`): the 10-minute
+client reconnect grace of Signal and 1 minute more. The time counts only while the host has a ready
+Signal socket, so a Signal outage does not close healthy peers. Signal confirms a client at once when
+the client socket is connected and Signal maps it to the resumed host socket. A client that is away
+from Signal is confirmed when it comes back. Host frames use their own Signal rate key
+(`host:<hostId>`, 10 times the per-user limit), so the traffic of an owner's client cannot close the
+host socket. Older hosts ignore `sessions-ended`.
 
 Protocol v1 remains frozen for compatibility fixtures, but its public HTTP, WebSocket, and Cloudflare
 Tunnel transport is retired. The old public endpoints return `host_update_required`.
@@ -597,9 +674,9 @@ and spend no credits; `list_media_models` still works. When `askWhenBlocked` is 
 not hold: the tool tells the agent that it skipped the step. When
 one `generate_image` or `generate_video` call costs more credits than this limit, the user must approve
 it. When the agent names no model, the call uses the default model of its kind if that model takes the
-input pictures. With no default model set, it uses the preferred model
-(`CREDIT_MEDIA_PREFERRED_MODELS`: `gpt-image-2.6` for images, `seedance-2.5` for videos), and
-`list_media_models` gives these as `defaultModels`. Only owners and admins can use them (else 403); the host refuses a value outside the
+input pictures. With no default model set, it uses the first preferred model in the catalog that
+takes the input pictures (`CREDIT_MEDIA_PREFERRED_MODELS`: `gpt-image-2.6` for images; `magi-2`, then
+`seedance-2.5` for videos), and `list_media_models` gives the first available one as `defaultModels`. Only owners and admins can use them (else 403); the host refuses a value outside the
 range, not whole, or a model ID that is not valid with 400. A change applies to the next call.
 `src/main/team-api/route-media-approval-credits.ts` owns them. Without the capability a client hides
 the row for that host.

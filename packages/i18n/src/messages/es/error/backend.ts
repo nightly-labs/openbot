@@ -140,6 +140,20 @@ export const messages = {
     "El modelo del coordinador no está disponible. Elige otro modelo para el coordinador o elige un miembro.",
   "error.backend.channelLeadRefused":
     "El modelo del coordinador rechazó esta solicitud. Elige un miembro u otro modelo para el coordinador.",
+  "error.backend.channelLeadNotPermitted":
+    "El proveedor del coordinador rechazó el acceso de esta cuenta. Revisa la cuenta o elige un miembro.",
+  "error.backend.channelLeadBilling":
+    "La cuenta del coordinador no tiene crédito, o su plan no incluye este modelo. Revisa el plan o elige un miembro.",
+  "error.backend.channelLeadUsageLimit":
+    "El modelo del coordinador alcanzó su límite de uso. Elige un miembro o elige otro modelo para el coordinador.",
+  "error.backend.channelLeadBlocked":
+    "El proveedor del coordinador bloqueó esta solicitud. Cambia la solicitud o elige un miembro.",
+  "error.backend.channelLeadNoAnswer":
+    "El modelo del coordinador no dio ninguna respuesta. Inténtalo de nuevo o elige un miembro.",
+  "error.backend.channelLeadProviderError":
+    "El proveedor del coordinador tuvo un error. Inténtalo de nuevo en unos minutos o elige un miembro.",
+  "error.backend.channelLeadStopped":
+    "El modelo del coordinador se detuvo antes de responder. Inténtalo de nuevo o elige un miembro.",
   "error.backend.channelRequestMemberRequired": "Elige un miembro para esta solicitud.",
   "error.backend.channelDeliveryNotCreated": "No se creó la entrega del canal.",
   "error.backend.channelAssignmentStopped": "Esta asignación del canal se detuvo o se reemplazó.",
@@ -216,6 +230,7 @@ export const messages = {
   "error.backend.videoGenerationFailed": "La generación del video falló.",
   "error.backend.videoGenerationNoVideo": "La generación del video no devolvió ningún video.",
   "error.backend.videoGenerationInterrupted": "La generación del video se interrumpió.",
+  "error.backend.grokVideoNoQuota": "Tu cuenta de Grok no puede crear videos. Genera el video con créditos.",
   "error.backend.attachmentNotRegularFile": "Solo se pueden adjuntar archivos normales: {name}",
   "error.backend.attachmentCopyFailed": "OpenBot no pudo copiar {name}.",
   "error.backend.routineNameRequired": "Se requiere un nombre para la rutina.",
@@ -370,6 +385,8 @@ export const messages = {
     "Este equipo bloqueó la conexión con el servidor. Revisa tu cortafuegos o software de seguridad y vuelve a intentarlo.",
   "error.backend.mcpServerIncompatible":
     "Algo respondió en esta dirección, pero no como un servidor MCP por Streamable HTTP. Revisa la URL y actualiza la app que ejecuta el servidor.",
+  "error.backend.mcpServerKeyNotAccepted":
+    "El servidor no aceptó la clave de API. Revisa la clave y vuelve a intentarlo.",
   "error.backend.mcpRemoteBridge":
     "{reason} Este comando ejecuta el puente mcp-remote. Elige Streamable HTTP con la URL {url} y OpenBot iniciará tu sesión.",
   "error.backend.oauthNotHttps": "El endpoint OAuth {origin} no usa https, por lo que no se enviaron las credenciales.",

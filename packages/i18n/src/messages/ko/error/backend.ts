@@ -129,6 +129,18 @@ export const messages = {
     "채널 리더의 모델을 사용할 수 없어요. 리더에게 다른 모델을 고르거나 멤버를 선택해 주세요.",
   "error.backend.channelLeadRefused":
     "채널 리더의 모델이 이 요청을 거부했어요. 멤버를 선택하거나 리더에게 다른 모델을 골라 주세요.",
+  "error.backend.channelLeadNotPermitted":
+    "채널 리더의 제공업체가 이 계정의 접근을 거부했어요. 계정을 확인하거나 멤버를 선택해 주세요.",
+  "error.backend.channelLeadBilling":
+    "채널 리더의 계정에 크레딧이 없거나 요금제에 이 모델이 포함되지 않아요. 요금제를 확인하거나 멤버를 선택해 주세요.",
+  "error.backend.channelLeadUsageLimit":
+    "채널 리더의 모델이 사용 한도에 도달했어요. 멤버를 선택하거나 리더에게 다른 모델을 선택해 주세요.",
+  "error.backend.channelLeadBlocked":
+    "채널 리더의 제공업체가 이 요청을 차단했어요. 요청을 바꾸거나 멤버를 선택해 주세요.",
+  "error.backend.channelLeadNoAnswer": "채널 리더의 모델이 답하지 않았어요. 다시 시도하거나 멤버를 선택해 주세요.",
+  "error.backend.channelLeadProviderError":
+    "채널 리더의 제공업체에 오류가 생겼어요. 몇 분 뒤에 다시 시도하거나 멤버를 선택해 주세요.",
+  "error.backend.channelLeadStopped": "채널 리더의 모델이 답하기 전에 멈췄어요. 다시 시도하거나 멤버를 선택해 주세요.",
   "error.backend.channelRequestMemberRequired": "이 요청을 맡을 멤버를 선택하세요.",
   "error.backend.channelDeliveryNotCreated": "채널 전달이 만들어지지 않았어요.",
   "error.backend.channelAssignmentStopped": "이 채널 배정은 중지되었거나 다른 배정으로 바뀌었어요.",
@@ -201,6 +213,7 @@ export const messages = {
   "error.backend.videoGenerationFailed": "동영상을 생성하지 못했어요.",
   "error.backend.videoGenerationNoVideo": "동영상 생성 결과로 동영상이 오지 않았어요.",
   "error.backend.videoGenerationInterrupted": "동영상 생성이 중단됐어요.",
+  "error.backend.grokVideoNoQuota": "이 Grok 계정으로는 동영상을 만들 수 없어요. 대신 크레딧으로 동영상을 생성하세요.",
   "error.backend.attachmentNotRegularFile": "일반 파일만 첨부할 수 있어요: {name}",
   "error.backend.attachmentCopyFailed": "OpenBot이 {name}을(를) 복사할 수 없었어요.",
   "error.backend.routineNameRequired": "루틴 이름이 필요해요.",
@@ -347,6 +360,7 @@ export const messages = {
     "이 컴퓨터가 서버 연결을 차단했어요. 방화벽이나 보안 소프트웨어를 확인한 후 다시 시도해 주세요.",
   "error.backend.mcpServerIncompatible":
     "이 주소에서 응답은 있지만 Streamable HTTP 기반 MCP 서버가 아니에요. URL을 확인하고 서버를 실행하는 앱을 업데이트하세요.",
+  "error.backend.mcpServerKeyNotAccepted": "서버가 API 키를 받아들이지 않았어요. 키를 확인한 다음 다시 시도하세요.",
   "error.backend.mcpRemoteBridge":
     "{reason} 이 명령은 mcp-remote 브리지를 실행해요. 대신 Streamable HTTP를 선택하고 URL {url}을(를) 사용하면 OpenBot이 로그인해 줘요.",
   "error.backend.oauthNotHttps": "OAuth 엔드포인트 {origin}이(가) https가 아니어서 자격 증명을 보내지 않았어요.",

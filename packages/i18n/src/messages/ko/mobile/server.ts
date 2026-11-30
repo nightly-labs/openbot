@@ -103,18 +103,7 @@ export const messages = {
   "mobile.server.hosted.intro.title": "에이전트가 항상 켜져 있어요",
   "mobile.server.hosted.intro.description":
     "컴퓨터가 꺼져 있어도 클라우드 서버가 에이전트와 루틴을 실행해요. OpenBot이 설정하고 계속 실행 상태를 유지해요.",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.steps.title": "컴퓨터에서 추가하세요",
-  "mobile.server.hosted.steps.open": "컴퓨터에서 OpenBot을 여세요.",
-  "mobile.server.hosted.steps.settings": "설정 → 호스팅 서버로 이동하세요.",
-  "mobile.server.hosted.steps.add": "서버 추가를 선택하고 요금제를 고르세요.",
-  "mobile.server.hosted.plansToggle": "요금제별 포함 항목",
-  "mobile.server.hosted.computer.add": "클라우드 서버 추가",
-  "mobile.server.hosted.computer.addHint": "OpenBot에서 설정 → 호스팅 서버를 열고 서버 추가를 선택하세요.",
-  "mobile.server.hosted.computer.change": "요금제 변경",
-  "mobile.server.hosted.computer.changeHint": "OpenBot에서 설정 → 결제를 여세요.",
   "mobile.server.hosted.yourServers": "내 서버",
-  "mobile.server.hosted.currentPlan": "내 요금제",
   "mobile.server.hosted.soldOut": "품절",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · {date} 종료",
@@ -555,6 +544,10 @@ export const messages = {
   "mobile.server.settings.browsingMemoryDescription":
     "에이전트의 브라우저를 조작하면 에이전트가 사용한 페이지와 버튼에서 사이트 사용법을 학습합니다. 입력한 텍스트는 저장되지 않습니다.",
   "mobile.server.settings.browsingMemoryLoadFailed": "브라우징 설정을 불러올 수 없습니다.",
+  "mobile.server.settings.remoteChatContent": "채팅에서 외부 콘텐츠 불러오기",
+  "mobile.server.settings.remoteChatContentDescription":
+    "채팅에서 다른 웹사이트의 사진과 사이트 아이콘을 표시합니다. 끄면 링크로 표시되며, 다이어그램과 페이지는 탭할 때만 불러옵니다. 이 서버의 모든 사람에게 적용됩니다.",
+  "mobile.server.settings.remoteChatContentLoadFailed": "외부 콘텐츠 설정을 불러올 수 없습니다.",
   "mobile.server.settings.learningSaveFailed": "이 설정을 저장하지 못했어요. 다시 시도해 주세요.",
   "mobile.server.settings.learningUnsupported": "여기에서 이 설정을 변경하려면 이 서버의 OpenBot을 업데이트해 주세요.",
   "mobile.server.settings.responseStyleDescription":
@@ -1139,6 +1132,11 @@ export const messages = {
   "mobile.server.providers.pool": "계정 풀 사용",
   "mobile.server.providers.poolHint":
     "에이전트는 사용량 한도에 가까워질 때까지 한 계정을 쓰고, 그다음 한도가 가장 먼저 초기화되는 계정을 써요.",
+  "mobile.server.providers.poolStrategy": "계정 사용 방식",
+  "mobile.server.providers.poolFillFirst": "먼저 채우기",
+  "mobile.server.providers.poolSpread": "분산",
+  "mobile.server.providers.poolSpreadHint":
+    "에이전트가 사용량이 가장 많이 남은 계정에 나뉘어요. 다른 계정에 여유가 훨씬 많을 때만 에이전트가 계정을 바꿔요.",
   "mobile.server.providers.accountsPooledHint":
     "에이전트가 이 계정들을 함께 써요. 새 계정은 이 휴대폰에서 계정 페이지로 로그인해요.",
   "mobile.server.providers.accountsPooledOnComputer":
@@ -1336,6 +1334,7 @@ export const messages = {
   "mobile.server.planLimits.windowLeft": "{window} {percent}% 남음",
   "mobile.server.planLimits.resetsAt": "{time} 초기화",
   "mobile.server.planLimits.empty": "한도를 보고한 제공자가 아직 없어요.",
+  "mobile.server.planLimits.notReported": "사용량 정보 없음",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "한도",
   "mobile.server.planLimits.window.weekly": "주간",
@@ -1345,6 +1344,9 @@ export const messages = {
   "mobile.server.planLimits.window.hours": { other: "{count}시간" },
   "mobile.server.planLimits.window.minutes": "{minutes}분",
   "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "전체",
+  "mobile.server.planLimits.window.cursorModels": "Cursor 모델",
+  "mobile.server.planLimits.window.otherModels": "기타 모델",
   "mobile.server.settings.updates": "업데이트",
   "mobile.server.settings.updateAvailable": "업데이트 가능",
   "mobile.server.route.updates": "업데이트",

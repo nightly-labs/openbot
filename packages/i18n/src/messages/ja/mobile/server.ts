@@ -104,19 +104,7 @@ export const messages = {
   "mobile.server.hosted.intro.title": "エージェントを常に稼働",
   "mobile.server.hosted.intro.description":
     "クラウドサーバーは、コンピューターの電源が切れていてもエージェントとルーティンを実行します。セットアップと運用は OpenBot が行います。",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.steps.title": "コンピューターで追加",
-  "mobile.server.hosted.steps.open": "コンピューターで OpenBot を開きます。",
-  "mobile.server.hosted.steps.settings": "「設定」→「ホスト型サーバー」に移動します。",
-  "mobile.server.hosted.steps.add": "「サーバーを追加」を選択し、プランを選びます。",
-  "mobile.server.hosted.plansToggle": "各プランの内容",
-  "mobile.server.hosted.computer.add": "クラウドサーバーを追加",
-  "mobile.server.hosted.computer.addHint":
-    "OpenBot で「設定」→「ホスト型サーバー」を開き、「サーバーを追加」を選択します。",
-  "mobile.server.hosted.computer.change": "プランを変更",
-  "mobile.server.hosted.computer.changeHint": "OpenBot で「設定」→「お支払い」を開きます。",
   "mobile.server.hosted.yourServers": "あなたのサーバー",
-  "mobile.server.hosted.currentPlan": "ご利用中のプラン",
   "mobile.server.hosted.soldOut": "売り切れ",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · {date} に終了",
@@ -573,6 +561,10 @@ export const messages = {
   "mobile.server.settings.browsingMemoryDescription":
     "エージェントのブラウザーを操作すると、使ったページとボタンからエージェントがサイトの使い方を学習します。入力したテキストは保存されません。",
   "mobile.server.settings.browsingMemoryLoadFailed": "閲覧の設定を読み込めませんでした。",
+  "mobile.server.settings.remoteChatContent": "チャットで外部コンテンツを読み込む",
+  "mobile.server.settings.remoteChatContentDescription":
+    "チャットで他のウェブサイトの画像とサイトアイコンを表示します。オフのときはリンクとして表示され、図とページはタップしたときだけ読み込まれます。このサーバーの全員に適用されます。",
+  "mobile.server.settings.remoteChatContentLoadFailed": "外部コンテンツの設定を読み込めませんでした。",
   "mobile.server.settings.learningSaveFailed": "この設定を保存できませんでした。もう一度お試しください。",
   "mobile.server.settings.learningUnsupported":
     "ここでこの設定を変更するには、このサーバーの OpenBot を更新してください。",
@@ -1167,6 +1159,11 @@ export const messages = {
   "mobile.server.providers.pool": "アカウントをプール",
   "mobile.server.providers.poolHint":
     "エージェントは使用量の上限に近づくまで 1 つのアカウントを使い、その後は上限が最初にリセットされるアカウントを使います。",
+  "mobile.server.providers.poolStrategy": "アカウントの使い方",
+  "mobile.server.providers.poolFillFirst": "順番に使い切る",
+  "mobile.server.providers.poolSpread": "分散",
+  "mobile.server.providers.poolSpreadHint":
+    "エージェントは使用量が最も残っているアカウントに分散します。エージェントは、別のアカウントにずっと多くの余裕があるときだけアカウントを変えます。",
   "mobile.server.providers.accountsPooledHint":
     "エージェントはこれらのアカウントを共有します。新しいアカウントは、このスマートフォンでそのページからサインインします。",
   "mobile.server.providers.accountsPooledOnComputer":
@@ -1369,6 +1366,7 @@ export const messages = {
   "mobile.server.planLimits.windowLeft": "{window} 残り {percent}%",
   "mobile.server.planLimits.resetsAt": "{time} にリセット",
   "mobile.server.planLimits.empty": "上限を報告したプロバイダーはまだありません。",
+  "mobile.server.planLimits.notReported": "使用量データなし",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "上限",
   "mobile.server.planLimits.window.weekly": "週間",
@@ -1378,6 +1376,9 @@ export const messages = {
   "mobile.server.planLimits.window.hours": { other: "{count} 時間" },
   "mobile.server.planLimits.window.minutes": "{minutes} 分",
   "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "合計",
+  "mobile.server.planLimits.window.cursorModels": "Cursor モデル",
+  "mobile.server.planLimits.window.otherModels": "その他のモデル",
   "mobile.server.settings.updates": "アップデート",
   "mobile.server.settings.updateAvailable": "アップデートあり",
   "mobile.server.route.updates": "アップデート",

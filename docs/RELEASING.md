@@ -453,9 +453,10 @@ A store that a newer version replaced is `Skipped (Android)`, and `/changelog` s
 
 A fix with no native change can go to the phones of a store version with no store review, as an
 over-the-air update: `bun run mobile:ota:publish`. Its notes get a section with a fourth number, such
-as `1.5.0.1`, from `bun run mobile:release:ota`; the store version and `app.json` do not change. The
-steps, the limits and the rollback are in
-[the mobile README](../apps/mobile/README.md#over-the-air-updates).
+as `1.5.0.1`, from `bun run mobile:release:ota`; the store version and `app.json` do not change.
+Merge the notes before the publish, so that the update banner shows them. The steps, the limits and
+the rollback are in [the mobile README](../apps/mobile/README.md#over-the-air-updates). The
+`release-mobile-ota` skill does the full delivery with its checks.
 
 The same step sets that version for the store in `MOBILE_LATEST_VERSIONS` and in the `upTo` of each
 feature in `apps/auth-api/src/server/mobile-features-config.ts`. The merge deploys the account
@@ -672,7 +673,7 @@ It logs in to Azure, then signs a throwaway executable once immediately and once
 the delay between login and signing in a release build. It uploads and publishes nothing. Run it once
 after a change to the Azure setup or to `electron-builder.windows-signing.yml`, before the next tag.
 
-Installed OpenBot builds check for updates shortly after launch and every four minutes. A new version
+Installed OpenBot builds check for updates shortly after launch and roughly every hour (60 minutes ±25%). A new version
 goes to a part of the installs first (see [Staged rollout](#staged-rollout)). New versions
 download automatically while **Automatically download updates** is on, which is the default and is
 persisted per user in `openbot-update-preference-v1.json`; with the setting off, a download starts
@@ -684,7 +685,12 @@ stage the user waits on is bounded by a timeout and recorded in `logs/update/upd
 check, download, or restart reports an actionable error and can be retried in place.
 
 The voice runtime (the sherpa-onnx N-API addon and ONNX Runtime, from the pinned `sherpa-onnx-*`
-npm packages) is part of the macOS, Windows and Linux applications, in `voice/runtime`. Each Linux
+npm packages) is part of the macOS, Windows and Linux applications, in `voice/runtime`. The runtime
+also holds the pinned Silero VAD v5 speech detector (`silero_vad_v5.onnx`, 2.3 MB, MIT, notice in
+`NOTICE`), which `scripts/prepare-voice.ts` downloads and checks. Before a Whisper model (local or
+Groq) transcribes a recording, the transcription host runs the detector, and a recording with no
+speech gives an empty text and is not uploaded. When the file is missing, transcription works as
+before. Each Linux
 AppImage carries the runtime of its architecture. The Linux arm64 AppImage ships no remote desktop
 runtime. The NVIDIA Parakeet TDT 0.6B v3 int8 model is not part of an application or update
 artifact. OpenBot downloads its four pinned files on first voice use, checks the size and SHA-256 of
@@ -772,7 +778,7 @@ such as the SHA-512 or the size of a file.
 that each other value is the same. It uploads only these four `.yml` files, downloads them again and
 compares them. It never uploads, replaces or deletes a binary. It refuses a draft, and only a run
 from `main` uploads. At 100 it removes the field, so the manifests are the same as before the stage.
-Installs read the new percentage at their next check, which is at most four minutes later.
+Installs read the new percentage at their next check, which is at most 75 minutes later.
 
 ### Pause a release
 
@@ -864,6 +870,42 @@ How the apps use it:
   confirmed state. An answer with no readable minimum removes the block.
 - An install that cannot update itself (a Linux package, Nix) shows only the download page.
 
+## Browser extension
+
+Each release tag also releases the Chrome extension. `.github/workflows/release-extension.yml` runs
+on the tag push, builds the zip from the tag, and `scripts/chrome-web-store-release.ts` uploads it to
+the Chrome Web Store and submits it with automatic publish. The store reviews the version, then
+publishes it to all users. Chrome updates each install within a few hours. The extension version is
+the release version.
+
+The workflow does not upload, and the job summary says why, when:
+
+- the package asks for a permission, a host or a match pattern that the public version does not
+  have. Chrome can disable the extension for each user until the user accepts the new warning.
+  Confirm the change, then run the workflow by hand on the tag with `publish` and
+  `allow_new_permissions`;
+- an earlier version is still in review. The next release uploads after the review. To replace the
+  version in review, run the workflow by hand on the tag with `publish` and `replace_pending`;
+- the store already has this version or a newer one, for example after a patch of an older release.
+
+It also stops on a development build, a source map, or a manifest version that is not the tag. A run
+by hand on a branch only builds and checks the zip. The `release-extension-safely` skill audits a
+range for the hazards that the script cannot see: stored state, host capability gates and account
+service routes. Use it on a pull request that changes the extension.
+
+### One-time Chrome Web Store setup
+
+1. In Google Cloud, enable the **Chrome Web Store API** in a project, create a service account with
+   no roles, and create a JSON key for it.
+2. In the Chrome Web Store Developer Dashboard of the "Nightly" publisher, add the service account
+   email in **Account**. A publisher has one service account. Copy the publisher ID from
+   **Publisher > Settings**.
+3. In `nightly-labs/openbot`, create the `chrome-web-store` environment. Limit its deployments to
+   `v*.*.*` tags. Add the secret `CHROME_WEB_STORE_SERVICE_ACCOUNT_KEY` (the JSON key) and the
+   variable `CHROME_WEB_STORE_PUBLISHER_ID`.
+4. In the dashboard, set the distribution and the rollout percentage. The API publishes with the
+   saved settings. After a change of visibility in the dashboard, publish once by hand.
+
 ## Release health after publishing
 
 Before a staged rollout goes to 100%, run the release health check. It compares how the new release
@@ -878,16 +920,22 @@ MAIN="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 ```
 
 It prints a table per platform and for servers, and writes `.openbot-build/release-health/report.json`.
-The metrics are finished starts, crashes, startup crashes, quit hangs, and update arrivals: the share
-of the computers that started an update install and then started a version other than the one that
-installed it, before the end of the window. An install of an older release that a computer downloaded
+The metrics are finished starts, the share of the computers with a crash, with a startup crash and
+with a quit hang, and update arrivals: the share of the computers that started an update install and
+then started a version other than the one that installed it, before the end of the window. The crash
+and hang metrics count each computer once, so one computer that crashes again and again does not stop
+a rollout. They skip an unclean exit when the next start has a different version: on Windows the
+installer stops a running OpenBot that did not start the install, and that is not a crash of the
+release. The table also shows crashes, startup crashes and quit hangs per 100 starts, for
+information only. An install of an older release that a computer downloaded
 earlier counts for the window in which it started. The thresholds are in the script header.
 
 - Exit code 0: no metric is clearly worse. Raise the rollout.
 - Exit code 1: a metric is clearly worse. Keep the rollout where it is, find the cause, and publish a
   patch version if the release is bad.
 - Exit code 3: not enough data yet. Run it again later. The previous release gets the same number of
-  hours, so a check soon after the release is fair, but it needs 200 starts in each group.
+  hours, so a check soon after the release is fair, but it needs 200 starts in each group, and 200
+  computers for the crash and hang shares.
 
 `.github/workflows/release-health.yml` runs the check for the newest release every two hours in its
 first 72 hours. When a metric is worse, or the check fails, it posts to the private release regression

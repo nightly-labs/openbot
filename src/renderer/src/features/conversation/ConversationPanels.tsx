@@ -14,12 +14,14 @@ import {
 } from "@openbot/ui/features/browser/browser-page-cover";
 import { BROWSER_NEW_TAB_URL, browserDisplayUrl } from "@openbot/ui/features/browser/browser-suggestions";
 import {
+  type PaneTabArea,
   type SidePanelBrowsers,
   SidePanelHeader,
   SidePanelLauncher,
   type SidePanelMove,
   type SidePanelPane,
   type SidePanelPaneBadge,
+  type SidePanelPaneDrag,
   SidePanelToggle,
 } from "@openbot/ui/features/conversation/SidePanel";
 import { SideQuestionPanel } from "@openbot/ui/features/conversation/SideQuestionPanel";
@@ -36,6 +38,7 @@ import {
   SIDE_PANEL_DEFAULT,
   saveSidePanelWidth,
 } from "../../components/side-panel-width";
+import { usePlatform } from "../../platform";
 import { deviceQuoteShortcut } from "../../send-shortcut-preference";
 import { type AgentTemplatePublishCalls, agentTemplatesPort } from "../agent-templates/agent-templates-port";
 import { createPublishAgent } from "../agent-templates/PublishAgent";
@@ -44,6 +47,7 @@ import { moveBrowserTab, orderedBrowserTabs } from "../browser/browser-tab-sessi
 import type { AgentFilesOptions } from "../files/AgentFilesSettings";
 import type { ChatFilesSource } from "../files/ChatFilesPanel";
 import { canManageStorage, serverHasChannelStorage, serverHasStorage } from "../files/storage-usage";
+import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { serverCanAdminister, serverCanManageMcp, serverSupportsCapability } from "../servers/server-capabilities";
 import { codexLiveAccess } from "../speech/codex-live-access";
 import { speechPort } from "../speech/speech-port";
@@ -269,7 +273,9 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     channel,
     replyJump,
   } = useConversationViewScope();
+  const remoteChatContent = useRemoteChatContent();
   const { t, errorMessage } = useText();
+  const platform = usePlatform();
   const sidePanelToggle = useSidePanelToggle();
   const chatAgentKey = () => {
     const ownerId = conversationOwnerId(props);
@@ -441,6 +447,8 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
   };
   const storageReachable = () => !props.runtime || props.runtime.storageCalls !== undefined;
   let browserPreviewTrigger: HTMLButtonElement | undefined;
+  const terminalAvailable = () =>
+    Boolean(props.agent) && !channel && props.server?.kind === "local" && !props.runtime && !platform.chatWindow;
   const filesSource = (): ChatFilesSource | undefined => {
     if (channel) return { scope: "channel", channelId: channel.id };
     const threadId = props.agent?.threadId;
@@ -469,6 +477,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     ...(props.browserEnabled !== false && channelBrowserPane() ? (["browser"] as const) : []),
     ...(filesServer() && filesSource() ? (["files"] as const) : []),
     ...(props.agent && !channel && props.threads ? (["threads"] as const) : []),
+    ...(terminalAvailable() ? (["terminal"] as const) : []),
     ...(props.agent || channel ? (["settings"] as const) : []),
   ]);
   const panelSubagent = createMemo(() => {
@@ -664,6 +673,36 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       move === "split" ? { newGroupAt: group + 1 } : { group: move === "up" ? group - 1 : group + 1 },
     );
   const mainTabCount = () => sidePanel().panes.length + sidePanel().files.length + sideThreadTabs().length;
+  const paneAreas = (): PaneTabArea[] => {
+    const panel = conversationPanelElement();
+    const strip = panel?.querySelector(":scope > .side-panel-header");
+    if (!panel || !strip) return [];
+    const splits = panel.querySelector("#side-splits")?.getBoundingClientRect();
+    const areas: PaneTabArea[] = [
+      { group: -1, strip, bottom: splits ? splits.top : panel.getBoundingClientRect().bottom, canSplitAbove: false },
+    ];
+    sideSplits().forEach((_, index) => {
+      const group = panel.querySelector(`#side-split-${index + 2}`);
+      const header = group?.querySelector(".side-panel-header");
+      if (group && header) {
+        areas.push({ group: index, strip: header, bottom: group.getBoundingClientRect().bottom, canSplitAbove: true });
+      }
+    });
+    return areas;
+  };
+  const groupTabCount = (group: number) => (group < 0 ? mainTabCount() : (sideSplits()[group]?.panes.length ?? 0));
+  const paneDrag = (group: number): SidePanelPaneDrag => ({
+    group,
+    areas: paneAreas,
+    canSplit: () => groupTabCount(group) > 1 && sideSplits().length < MAX_SIDE_SPLITS,
+    onDrop: (pane, drop) =>
+      moveSidePanelPane(
+        pane,
+        drop.zone === "into"
+          ? { group: drop.group, before: drop.before }
+          : { newGroupAt: drop.zone === "above" ? drop.group : drop.group + 1 },
+      ),
+  });
   const closeSplitGroup = (group: number) => {
     for (const pane of [...(sideSplits()[group]?.panes ?? [])]) closeSidePanelPane(pane);
   };
@@ -721,6 +760,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
           resizer={paneResizer(split, "side-question-panel")}
           onOpenLink={(url) => void openExternalMessageUrl(url)}
           macWindowControls={props.platform === "darwin"}
+          remoteContent={remoteChatContent.enabled(props.server?.id ?? LOCAL_SERVER_ID)}
         />
       )}
     </Show>
@@ -746,6 +786,17 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       onClosePanel={() => closeSidePanelPane("subagent")}
       resizer={paneResizer(split, "subagent-panel")}
     />
+  );
+  const terminalPane = (split: boolean) => (
+    <Show when={terminalAvailable() && props.agent?.id} keyed>
+      {(agentId) => (
+        <AgentTerminalPane
+          agentId={agentId}
+          onClosePanel={() => closeSidePanelPane("terminal")}
+          resizer={paneResizer(split, "agent-terminal-panel")}
+        />
+      )}
+    </Show>
   );
   const shownPages = (browserSelected: () => boolean) => (pageTabsShown() ? browserPages(browserSelected) : undefined);
   const pageTabsChoice = {
@@ -937,6 +988,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     if (pane === "question") return questionPane(true);
     if (pane === "threads") return threadsPane(true);
     if (pane === "subagent") return subagentPane(true);
+    if (pane === "terminal") return terminalPane(true);
     if (pane === "settings") return settingsPane(true);
     return <Show when={browserSidebarOpen()}>{browserPane(true)}</Show>;
   };
@@ -978,6 +1030,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
             outerToggle={sidePanelToggle() !== undefined}
             moves={groupMoves(-1, mainTabCount())}
             onMove={moveFromGroup(-1)}
+            paneDrag={paneDrag(-1)}
             windows={paneWindows()}
             onNewBrowserTab={() => {
               openSidePanelPane("browser");
@@ -1022,6 +1075,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               <FilePreviewPanel
                 allowExternalOpen={!props.runtime}
                 macWindowControls={props.platform === "darwin"}
+                remoteContent={remoteChatContent.enabled(props.server?.id ?? LOCAL_SERVER_ID)}
                 preview={file().preview}
                 directory={file().directory ?? null}
                 agents={props.agents}
@@ -1082,6 +1136,8 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       <Show when={activeRightPanel() === "threads"}>{threadsPane(false)}</Show>
 
       <Show when={activeRightPanel() === "subagent"}>{subagentPane(false)}</Show>
+
+      <Show when={activeRightPanel() === "terminal"}>{terminalPane(false)}</Show>
 
       <Show
         when={
@@ -1161,6 +1217,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
                     onCollapse={() => closeSplitGroup(index)}
                     moves={groupMoves(index, group().panes.length)}
                     onMove={moveFromGroup(index)}
+                    paneDrag={paneDrag(index)}
                     windows={paneWindows()}
                     onCloseGroup={() => closeSplitGroup(index)}
                     browsers={shownPages(() => group().selected === "browser")}
@@ -1200,5 +1257,6 @@ const BrowserFullViewAdapter = lazy(() => import("./BrowserFullViewAdapter"));
 const BrowserWindowBridge = lazy(() => import("./BrowserWindowBridge"));
 const FilePreviewPanel = lazy(() => import("./FilePreviewPanel"));
 const ChatFilesPanel = lazy(() => import("../files/ChatFilesPanel"));
+const AgentTerminalPane = lazy(() => import("../terminal/AgentTerminalPane"));
 
 const BrowserPreviewSidebar = lazy(() => import("./BrowserPreviewSidebar"));

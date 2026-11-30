@@ -157,6 +157,8 @@ export const messages = {
   "chat.marker.instructionsView": "Ver",
   "chat.marker.instructionsUndo": "Desfazer",
   "chat.marker.instructionsUndone": "Desfeito",
+  "chat.marker.keepWorking": "Continuar trabalhando",
+  "chat.marker.keepWorkingMessage": "Continue trabalhando no meu pedido de onde você parou.",
   "chat.usageLimit.title": "Limite de uso de {provider} atingido",
   "chat.usageLimit.modelTitle": "Limite de uso de {model} atingido",
   "chat.usageLimit.onHold": "Mensagem em espera",
@@ -175,6 +177,7 @@ export const messages = {
   "chat.marker.settingLink": "Mostrou uma configuração",
   "chat.settingLink.desktopOnly": "Abra no app OpenBot do seu computador.",
   "chat.settingLink.agentChatOnly": "Abra na sua conversa com este agente.",
+  "chat.settingLink.adminOnly": "Só o proprietário do servidor ou um administrador pode alterar esta configuração.",
   "chat.marker.skillSuggestion": "Sugeriu uma habilidade",
   "chat.marker.serverInstall": "Criou um comando para instalar um servidor",
   "chat.marker.skill.created": "Habilidade criada",
@@ -530,4 +533,13 @@ export const messages = {
   "chat.feedbackWithdrawn.title": "Relato removido",
   "chat.feedbackWithdrawn.badge": "Removido",
   "chat.feedbackWithdrawn.body": "Seu relato não está mais no GitHub. Para enviar um relato corrigido, peça ao agente.",
+  "chat.remoteContent.pictureNotLoaded":
+    "Imagem de {host}. Não foi carregada porque o conteúdo remoto está desativado neste servidor.",
+  "chat.remoteContent.loadPicture": "Carregar imagem",
+  "chat.remoteContent.diagramNotDrawn":
+    "Este diagrama pode carregar uma imagem de outro site. Ele não foi desenhado porque o conteúdo remoto está desativado neste servidor.",
+  "chat.remoteContent.loadDiagram": "Carregar diagrama",
+  "chat.remoteContent.pageStatic":
+    "Exibida sem scripts e conteúdo remoto porque o conteúdo remoto está desativado neste servidor.",
+  "chat.remoteContent.runPage": "Executar página",
 } as const satisfies PartialTranslation<typeof source>;

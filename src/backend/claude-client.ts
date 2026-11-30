@@ -77,6 +77,7 @@ import {
   ProviderModelLimitedError,
   ProviderTurnActiveError,
   RequestTimeoutError,
+  reportsMissingClaudeSession,
 } from "./agent-client";
 import { OPENBOT_BROWSER_NAMESPACE } from "./browser-tools";
 import { CHANNEL_TOOL_DEFINITIONS } from "./channel-tools";
@@ -87,6 +88,7 @@ import {
   claudeHistoryFromMessages,
   claudeHistoryReader,
   claudeTaskTurnId,
+  claudeWakeTurnId,
   isClaudeNoResponsePlaceholder,
 } from "./claude-history";
 import { readClaudeStoredSignIn } from "./claude-stored-sign-in";
@@ -361,6 +363,7 @@ interface ThreadConfig {
   channelTools: boolean;
   workspaceOnly: boolean;
   excludedFolders: string[];
+  writeAreas: string[];
   excludedInstructionFiles: string[];
   agentId: string | null;
 }
@@ -720,6 +723,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #turnContext = new TurnContext();
   readonly #threadResumes = new Map<string, Deferred.Deferred<void, ProviderClientOperationError>>();
   readonly #lostWork = new Map<string, { runtime: ThreadRuntime; work: LostBackgroundWork }>();
+  readonly #missingSessions = new Set<string>();
   #running = false;
   #scope = Scope.makeUnsafe();
   #weeklyLimitKey = "seven_day";
@@ -783,6 +787,15 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (!launchProcess) return {};
     return {
       spawnClaudeCodeProcess: (options: SpawnOptions) => spawnClaudeThroughLauncher(options, stderr, launchProcess),
+    };
+  }
+
+  #probeProcessSpawner(): Pick<ClaudeSdkLaunch, "spawnClaudeCodeProcess"> {
+    const launchProcess = this.#launchProcess;
+    if (this.#sdkLaunch.spawnClaudeCodeProcess || !launchProcess) return {};
+    return {
+      spawnClaudeCodeProcess: (options: SpawnOptions) =>
+        spawnClaudeThroughLauncher(options, new ClaudeStderrTail(), launchProcess),
     };
   }
 
@@ -1130,7 +1143,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       }
       case "thread/resume": {
         const threadId = yield* providerSync(() => requiredString(params, "threadId"));
-        if (!isUuid(threadId)) return yield* providerFailure(new MissingClaudeSessionError(threadId));
+        if (!isUuid(threadId) || this.#missingSessions.has(threadId))
+          return yield* providerFailure(new MissingClaudeSessionError(threadId));
         const config = readThreadConfig(params);
         this.#turnContext.set(threadId, params, true);
         const previous = this.#threadResumes.get(threadId);
@@ -1237,6 +1251,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const options: Options = {
       cwd: process.cwd(),
       ...this.#sdkLaunch,
+      ...this.#probeProcessSpawner(),
       settingSources: userSetup ? ["user", "project", "local"] : [],
       ...(settingsFile ? { settings: settingsFile } : {}),
       mcpServers: {},
@@ -1474,10 +1489,16 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     for (;;) {
       yield* this.#threads.opened(threadId);
       const current = this.#threads.get(threadId);
-      if (current && threadConfigKey(current.config, true) === threadConfigKey(config, true)) return;
+      if (current && threadConfigKey(current.config, true) === threadConfigKey(config, true)) {
+        current.config.writeAreas = config.writeAreas;
+        return;
+      }
       if (current) {
         if (current.activeTurn) return yield* providerFailure(new Error(sourceText("error.provider.claudeTurnActive")));
-        if (threadConfigKey(current.config, false) === threadConfigKey(config, false)) return;
+        if (threadConfigKey(current.config, false) === threadConfigKey(config, false)) {
+          current.config.writeAreas = config.writeAreas;
+          return;
+        }
         queryLogger.info("Restarting a Claude query.", {
           reason: "configuration-change",
           count: ++this.#queryRestarts,
@@ -1500,6 +1521,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     config: ThreadConfig,
     resume: boolean,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
+    if (resume && this.#missingSessions.has(threadId))
+      return yield* providerFailure(new MissingClaudeSessionError(threadId));
     this.#decideApiKey();
     const input = new AsyncMessageQueue();
     const appliedEffort = this.#resolveEffort(config.model, config.effort);
@@ -1515,6 +1538,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
               toolInput,
               config.cwd,
               config.additionalDirectories,
+              config.writeAreas,
             );
             if (outside)
               return yield* this.#requestWriteApprovalEffect(
@@ -1637,7 +1661,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         : {}),
     };
     const sandbox = config.workspaceOnly
-      ? claudeWorkspaceSandbox(config.additionalDirectories, config.excludedFolders)
+      ? yield* claudeWorkspaceSandbox(config.additionalDirectories, config.excludedFolders, config.writeAreas)
       : null;
     const settingsFile =
       Object.keys(signInSettings).length > 0
@@ -1705,7 +1729,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           ...(sandbox && !settingsFile ? { sandbox } : {}),
           ...(config.workspaceOnly
             ? {
-                hooks: claudeWorkspaceHooks(config.cwd, config.additionalDirectories, config.excludedFolders),
+                hooks: claudeWorkspaceHooks(
+                  config.cwd,
+                  config.additionalDirectories,
+                  config.excludedFolders,
+                  () => config.writeAreas,
+                ),
                 managedSettings: CLAUDE_WORKSPACE_MANAGED_SETTINGS,
               }
             : {}),
@@ -1782,8 +1811,17 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const threadId = yield* providerSync(() => requiredString(params, "threadId"));
     return yield* this.#threads
       .startTurn(threadId, () => this.#openTurn(threadId, params))
-      .pipe(toProviderClientOperationError);
+      .pipe(
+        toProviderClientOperationError,
+        Effect.mapError((failure) => this.#missingSessionFailure(threadId, failure)),
+      );
   });
+
+  #missingSessionFailure(threadId: string, failure: ProviderClientOperationError): ProviderClientOperationError {
+    if (!reportsMissingClaudeSession(failure.cause)) return failure;
+    this.#missingSessions.add(threadId);
+    return providerFailure(new MissingClaudeSessionError(threadId));
+  }
 
   readonly #applyFastMode = Effect.fn("ClaudeAgentClient.applyFastMode")(function* (
     runtime: ThreadRuntime,
@@ -1806,6 +1844,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const runtime = yield* providerSync(() => this.#requireThread(threadId));
     if (runtime.activeTurn) return yield* providerFailure(this.#turnActiveError(runtime.activeTurn));
     runtime.contextRequest += 1;
+    const writeAreas = readWriteAreas(params);
+    if (writeAreas) runtime.config.writeAreas = writeAreas;
 
     const requestedModel = getString(params, "model");
     const modelChanged = Boolean(requestedModel && requestedModel !== runtime.config.model);
@@ -2080,6 +2120,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     runtime: ThreadRuntime,
     error: unknown,
   ) {
+    if (reportsMissingClaudeSession(error)) this.#missingSessions.add(runtime.id);
     const noSandbox = CLAUDE_SANDBOX_UNAVAILABLE.test(String(error));
     if (!noSandbox && !runtime.answered) {
       if (runtime.activeTurn) yield* this.#completeTurn(runtime, "failed", error);
@@ -2269,6 +2310,16 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       !message.resume_reason
     )
       runtime.nextTurnId = message.user_message_uuid;
+    else if (
+      !runtime.activeTurn &&
+      runtime.nextTurnId === null &&
+      message.parent_tool_use_id === null &&
+      !message.resume_reason &&
+      isString(message.session_id)
+    ) {
+      const apiMessageId = claudeReplyMessageId(message);
+      if (apiMessageId) runtime.nextTurnId = claudeWakeTurnId(message.session_id, apiMessageId);
+    }
     if (message.type === "stream_event" && message.parent_tool_use_id === null) {
       const event = message.event;
       const delta = isRecord(event) ? event.delta : null;
@@ -3252,14 +3303,17 @@ export function claudeOpenBotTools(
         CLAUDE_TERMINAL_CHANNEL_TOOLS.includes(`mcp__openbot__${definition.name}`),
       )
     : [];
-  const claudeTool = (definition: (typeof channel)[number], extras?: { alwaysLoad: true }) =>
-    tool(
+  const claudeTool = (definition: (typeof channel)[number], extras?: { alwaysLoad: true }) => {
+    const shape = advertisedZodShape(z.strictObject(definition.shape));
+    const registered = tool(
       definition.name,
       definition.description,
-      advertisedZodShape(z.strictObject(definition.shape)),
+      shape,
       (args) => call(definition.name, args),
       extras,
     );
+    return definition.name === "tool_call" ? { ...registered, inputSchema: z.looseObject(shape) } : registered;
+  };
   return [
     ...visibleToolDefinitions("claude")
       .filter((definition) => definition.name !== "ask_user")
@@ -3605,6 +3659,7 @@ function readThreadConfig(params: unknown): ThreadConfig {
       isRecord(params) && Array.isArray(params.excludedFolders)
         ? params.excludedFolders.filter((value): value is string => isString(value))
         : [],
+    writeAreas: readWriteAreas(params) ?? [],
     excludedInstructionFiles:
       isRecord(params) && Array.isArray(params.excludedInstructionFiles)
         ? params.excludedInstructionFiles.filter((value): value is string => isString(value))
@@ -3613,7 +3668,13 @@ function readThreadConfig(params: unknown): ThreadConfig {
   };
 }
 
-function threadConfigKey(config: ThreadConfig, withModel: boolean): string {
+function readWriteAreas(params: unknown): string[] | null {
+  return isRecord(params) && Array.isArray(params.writeAreas)
+    ? params.writeAreas.filter((value): value is string => isString(value))
+    : null;
+}
+
+function threadConfigKey({ writeAreas: _, ...config }: ThreadConfig, withModel: boolean): string {
   const fields = {
     ...config,
     model: withModel ? (config.model ?? null) : null,
@@ -3773,6 +3834,14 @@ function takePrompt(runtime: ThreadRuntime, uuid: string): void {
     if (runtime.promptIds.size <= TAKEN_PROMPT_LIMIT) break;
     runtime.promptIds.delete(old);
   }
+}
+
+function claudeReplyMessageId(message: ClaudeStreamMessage): string | null {
+  if (message.type === "assistant")
+    return isClaudeNoResponsePlaceholder(message.message) ? null : getString(message.message, "id");
+  if (message.type === "stream_event" && isRecord(message.event) && message.event.type === "message_start")
+    return getString(message.event.message, "id");
+  return null;
 }
 
 function takenMessageIds(message: ClaudeStreamMessage): string[] {

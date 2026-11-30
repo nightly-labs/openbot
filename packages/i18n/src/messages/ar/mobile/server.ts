@@ -131,18 +131,7 @@ export const messages = {
   "mobile.server.hosted.intro.title": "وكلاؤك يعملون دائمًا",
   "mobile.server.hosted.intro.description":
     "يشغّل الخادم السحابي وكلاءك ومهامك الدورية عندما يكون حاسوبك مطفأً. يُعدّه OpenBot ويُبقيه قيد التشغيل.",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.steps.title": "أضِفه على حاسوبك",
-  "mobile.server.hosted.steps.open": "افتح OpenBot على حاسوبك.",
-  "mobile.server.hosted.steps.settings": "انتقل إلى الإعدادات ← الخوادم المستضافة.",
-  "mobile.server.hosted.steps.add": "اختر إضافة خادم ثم اختر خطة.",
-  "mobile.server.hosted.plansToggle": "ما تتضمنه كل خطة",
-  "mobile.server.hosted.computer.add": "إضافة خادم سحابي",
-  "mobile.server.hosted.computer.addHint": "في OpenBot، افتح الإعدادات ← الخوادم المستضافة واختر إضافة خادم.",
-  "mobile.server.hosted.computer.change": "تغيير خطة",
-  "mobile.server.hosted.computer.changeHint": "في OpenBot، افتح الإعدادات ← الفوترة.",
   "mobile.server.hosted.yourServers": "خوادمك",
-  "mobile.server.hosted.currentPlan": "خطتك",
   "mobile.server.hosted.soldOut": "نفدت الكمية",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · تنتهي في {date}",
@@ -655,6 +644,10 @@ export const messages = {
   "mobile.server.settings.browsingMemoryDescription":
     "عندما تتحكم في متصفح الوكيل، يتعلّم الوكيل كيف تعمل المواقع من الصفحات والأزرار التي تستخدمها. لا يُحفظ النص الذي تكتبه.",
   "mobile.server.settings.browsingMemoryLoadFailed": "تعذّر تحميل إعداد التصفّح.",
+  "mobile.server.settings.remoteChatContent": "تحميل المحتوى الخارجي في الدردشات",
+  "mobile.server.settings.remoteChatContentDescription":
+    "عرض الصور وأيقونات المواقع من مواقع ويب أخرى في الدردشات. عند إيقاف هذا الخيار، تظهر كروابط، ولا يتم تحميل المخططات والصفحات إلا عند النقر. ينطبق هذا على الجميع في هذا الخادم.",
+  "mobile.server.settings.remoteChatContentLoadFailed": "تعذّر تحميل إعداد المحتوى الخارجي.",
   "mobile.server.settings.learningSaveFailed": "تعذّر حفظ هذا الإعداد. أعد المحاولة.",
   "mobile.server.settings.learningUnsupported": "حدّث OpenBot على هذا الخادم لتغيير هذا الإعداد من هنا.",
   "mobile.server.settings.responseStyleDescription":
@@ -1496,6 +1489,11 @@ export const messages = {
   "mobile.server.providers.pool": "تجميع الحسابات",
   "mobile.server.providers.poolHint":
     "يستخدم الوكلاء حسابًا واحدًا حتى يقترب من حد الاستخدام، ثم الحساب الذي يُعاد تعيين حده أولًا.",
+  "mobile.server.providers.poolStrategy": "طريقة الاستخدام",
+  "mobile.server.providers.poolFillFirst": "ملء الأول أولًا",
+  "mobile.server.providers.poolSpread": "توزيع",
+  "mobile.server.providers.poolSpreadHint":
+    "يتوزع الوكلاء على الحسابات التي بقي فيها أكبر قدر من الاستخدام. لا يغيّر الوكيل حسابه إلا عندما يكون لدى حساب آخر مساحة أكبر بكثير.",
   "mobile.server.providers.accountsPooledHint":
     "يتشارك الوكلاء هذه الحسابات. يسجّل الحساب الجديد الدخول في صفحته على هذا الهاتف.",
   "mobile.server.providers.accountsPooledOnComputer": "يتشارك الوكلاء هذه الحسابات. أضف حسابًا في OpenBot على حاسوب.",
@@ -1872,6 +1870,7 @@ export const messages = {
   "mobile.server.planLimits.windowLeft": "{window} متبقٍّ {percent}%",
   "mobile.server.planLimits.resetsAt": "يُعاد التعيين {time}",
   "mobile.server.planLimits.empty": "لم يُبلغ أي مزوّد عن حدوده بعد.",
+  "mobile.server.planLimits.notReported": "لا توجد قراءة للاستخدام",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "الحد",
   "mobile.server.planLimits.window.weekly": "أسبوعي",
@@ -1888,6 +1887,9 @@ export const messages = {
   },
   "mobile.server.planLimits.window.minutes": "{minutes} دقيقة",
   "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "الإجمالي",
+  "mobile.server.planLimits.window.cursorModels": "نماذج Cursor",
+  "mobile.server.planLimits.window.otherModels": "نماذج أخرى",
   "mobile.server.settings.updates": "التحديثات",
   "mobile.server.settings.updateAvailable": "يتوفر تحديث",
   "mobile.server.route.updates": "التحديثات",

@@ -16,6 +16,8 @@ export const messages = {
   "error.remote.testPanelFailed": "המארח לא הצליח לפתוח את חלונית הבדיקה.",
   "error.remote.sessionCapacity": "במארח כבר יש ארבעה סשנים פעילים.",
   "error.remote.linuxNeedsX11": "שולחן עבודה מרוחק ב-Linux דורש סשן X11. Wayland אינו נתמך.",
+  "error.remote.macosUpdateRequired":
+    "שולחן עבודה מרוחק דורש macOS {version} ואילך במארח. עדכן את macOS במארח ונסה שוב.",
   "error.remote.runtimeMissing":
     "סביבת הריצה של Sunshine ו-Moonlight Web חסרה או שאינה נתמכת במארח הזה. יש להתקין את גרסת OpenBot המלאה ב-Mac, במארח Windows x64 או במארח Linux x64, ואז להפעיל מחדש את OpenBot.",
   "error.remote.testActive": "בדיקת שולחן עבודה מרוחק פעילה. יש לנסות שוב כשהיא תסתיים.",
@@ -94,6 +96,8 @@ export const messages = {
     "OpenBot לא הצליח להתחיל את החיבור לשרת הזה. אם הבעיה נמשכת, צאו מ-OpenBot ופתחו אותו שוב.",
   "error.remote.connectionServiceUnreachable":
     "המחשב הזה לא מצליח להגיע לשירות החיבור של OpenBot. יש לבדוק את החיבור שלו לאינטרנט. OpenBot יתחבר שוב אוטומטית.",
+  "error.remote.deviceConnectionServiceUnreachable":
+    "המכשיר הזה לא מצליח להגיע לשירות החיבור של OpenBot. יש לבדוק את החיבור שלו לאינטרנט ואת ה-VPN. OpenBot יתחבר שוב אוטומטית.",
   "error.remote.serverAnswerTimeout": "השרת לא ענה בזמן. OpenBot יתחבר שוב אוטומטית.",
   "error.remote.signInConnectionClosed":
     "החיבור לשרת נסגר במהלך הכניסה. אם זה חוזר, ודאו שהתאריך והשעה נכונים בשרת ובמכשיר הזה.",

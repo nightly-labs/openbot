@@ -83,7 +83,10 @@ ignores these files when OpenBot 0.75.0 or earlier wrote them: those versions co
 mistake after a reboot or a GPU reset. A GPU process restart after a lost GPU context, for example
 after suspend, does not count. A GPU process that stops while OpenBot quits or the computer shuts down
 or restarts does not count either. A server (`OPENBOT_SERVER=1` or a hosted server) always renders on the
-CPU, and its browser runs WebGL on the CPU (SwiftShader) for sites such as the Figma editor. A GPU
+CPU, and its browser runs WebGL on the CPU (SwiftShader) for sites such as the Figma editor. Its GPU
+process starts on SwiftShader at once and does not try a GPU first: a virtual display has none. If the
+GPU process stops 10 times in a minute, not counting lost GPU contexts, a server quits, and its
+service starts it again. A GPU
 process crash on a server writes `gpu-crash.json` and turns off WebGL at the next start. Chromium
 also renders on the CPU when it blocks the GPU driver, for example in a remote desktop.
 
@@ -227,6 +230,24 @@ version changed. OpenBot reads the newest change in your data, without a write, 
 the last version that opened. When that version cannot open the data, or when OpenBot is not sure,
 the window offers the latest version instead. An older version would only stop again with the
 message below.
+
+## Security software stops OpenBot on Windows
+
+When security software stops the OpenBot window as it starts, OpenBot says "Security software on
+this computer probably stopped the OpenBot window." Older versions show
+`ERR_FAILED (-2) loading 'openbot-app://app/index.html'`. A new version can be blocked although an
+earlier version worked, because the security software does not know the new `OpenBot.exe` yet. The
+same can occur after an update of the security software. Your local data was not reset or
+overwritten.
+
+1. To find the OpenBot folder, right-click the OpenBot shortcut and click **Open file location**.
+2. In your security software, add `OpenBot.exe` from that folder as a trusted application. In
+   Kaspersky, open **Exclusions and actions on object detection** in the security settings, then
+   **Specify trusted applications**. Add `OpenBot.exe`, and select **Do not monitor application
+   activity** and **Do not monitor child application activity** (apply recursively).
+3. Start OpenBot again.
+
+Do not start OpenBot with `--no-sandbox`. It is not a supported workaround.
 
 ## OpenBot says a newer version saved your data
 

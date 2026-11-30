@@ -103,19 +103,7 @@ export const messages = {
   "mobile.server.hosted.intro.title": "Seus agentes sempre ativos",
   "mobile.server.hosted.intro.description":
     "Um servidor na nuvem executa seus agentes e rotinas quando o computador está desligado. O OpenBot configura e mantém o servidor funcionando.",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.steps.title": "Adicione no seu computador",
-  "mobile.server.hosted.steps.open": "Abra o OpenBot no seu computador.",
-  "mobile.server.hosted.steps.settings": "Vá em Configurações → Servidores hospedados.",
-  "mobile.server.hosted.steps.add": "Selecione Adicionar servidor e escolha um plano.",
-  "mobile.server.hosted.plansToggle": "O que cada plano inclui",
-  "mobile.server.hosted.computer.add": "Adicionar um servidor na nuvem",
-  "mobile.server.hosted.computer.addHint":
-    "No OpenBot, abra Configurações → Servidores hospedados e selecione Adicionar servidor.",
-  "mobile.server.hosted.computer.change": "Mudar de plano",
-  "mobile.server.hosted.computer.changeHint": "No OpenBot, abra Configurações → Cobrança.",
   "mobile.server.hosted.yourServers": "Seus servidores",
-  "mobile.server.hosted.currentPlan": "Seu plano",
   "mobile.server.hosted.soldOut": "Esgotado",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Termina em {date}",
@@ -586,6 +574,10 @@ export const messages = {
   "mobile.server.settings.browsingMemoryDescription":
     "Quando você controla o navegador de um agente, o agente aprende como os sites funcionam pelas páginas e botões que você usa. O texto digitado não é guardado.",
   "mobile.server.settings.browsingMemoryLoadFailed": "Não foi possível carregar a configuração de navegação.",
+  "mobile.server.settings.remoteChatContent": "Carregar conteúdo externo nos chats",
+  "mobile.server.settings.remoteChatContentDescription":
+    "Mostra imagens e ícones de outros sites nos chats. Quando desativado, eles aparecem como links, e diagramas e páginas só carregam quando você toca. Vale para todos neste servidor.",
+  "mobile.server.settings.remoteChatContentLoadFailed": "Não foi possível carregar a configuração de conteúdo externo.",
   "mobile.server.settings.learningSaveFailed": "Não foi possível salvar esta configuração. Tente de novo.",
   "mobile.server.settings.learningUnsupported":
     "Atualize o OpenBot neste servidor para alterar esta configuração aqui.",
@@ -1207,6 +1199,11 @@ export const messages = {
   "mobile.server.providers.pool": "Agrupar contas",
   "mobile.server.providers.poolHint":
     "Os agentes usam uma conta até ela chegar perto de um limite de uso e depois a conta cujo limite reinicia primeiro.",
+  "mobile.server.providers.poolStrategy": "Usar contas",
+  "mobile.server.providers.poolFillFirst": "Encher primeiro",
+  "mobile.server.providers.poolSpread": "Distribuir",
+  "mobile.server.providers.poolSpreadHint":
+    "Os agentes se distribuem entre as contas com mais uso restante. Um agente só troca de conta quando outra conta tem muito mais margem.",
   "mobile.server.providers.accountsPooledHint":
     "Os agentes compartilham estas contas. Uma conta nova entra pela página dela neste celular.",
   "mobile.server.providers.accountsPooledOnComputer":
@@ -1412,6 +1409,7 @@ export const messages = {
   "mobile.server.planLimits.windowLeft": "{window} {percent}% restante",
   "mobile.server.planLimits.resetsAt": "Renova em {time}",
   "mobile.server.planLimits.empty": "Nenhum provedor informou seus limites ainda.",
+  "mobile.server.planLimits.notReported": "Sem dados de uso",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limite",
   "mobile.server.planLimits.window.weekly": "Semanal",
@@ -1421,6 +1419,9 @@ export const messages = {
   "mobile.server.planLimits.window.hours": { one: "{count} hora", other: "{count} horas" },
   "mobile.server.planLimits.window.minutes": "{minutes} min",
   "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "Total",
+  "mobile.server.planLimits.window.cursorModels": "Modelos do Cursor",
+  "mobile.server.planLimits.window.otherModels": "Outros modelos",
   "mobile.server.settings.updates": "Atualizações",
   "mobile.server.settings.updateAvailable": "Atualização disponível",
   "mobile.server.route.updates": "Atualizações",

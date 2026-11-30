@@ -138,6 +138,20 @@ export const messages = {
     "Il modello del responsabile non è disponibile. Scegli un altro modello per il responsabile o un membro.",
   "error.backend.channelLeadRefused":
     "Il modello del responsabile ha rifiutato questa richiesta. Scegli un membro o un altro modello per il responsabile.",
+  "error.backend.channelLeadNotPermitted":
+    "Il provider del responsabile ha negato l'accesso a questo account. Controlla l'account o scegli un membro.",
+  "error.backend.channelLeadBilling":
+    "L'account del responsabile non ha credito, o il suo piano non include questo modello. Controlla il piano o scegli un membro.",
+  "error.backend.channelLeadUsageLimit":
+    "Il modello del responsabile ha raggiunto il limite di utilizzo. Scegli un membro o un altro modello per il responsabile.",
+  "error.backend.channelLeadBlocked":
+    "Il provider del responsabile ha bloccato questa richiesta. Modifica la richiesta o scegli un membro.",
+  "error.backend.channelLeadNoAnswer":
+    "Il modello del responsabile non ha dato una risposta. Riprova o scegli un membro.",
+  "error.backend.channelLeadProviderError":
+    "Il provider del responsabile ha avuto un errore. Riprova tra qualche minuto o scegli un membro.",
+  "error.backend.channelLeadStopped":
+    "Il modello del responsabile si è fermato prima di rispondere. Riprova o scegli un membro.",
   "error.backend.channelRequestMemberRequired": "Scegli un membro per questa richiesta.",
   "error.backend.channelDeliveryNotCreated": "La consegna del canale non è stata creata.",
   "error.backend.channelAssignmentStopped": "Questa assegnazione del canale è stata interrotta o sostituita.",
@@ -214,6 +228,7 @@ export const messages = {
   "error.backend.videoGenerationFailed": "La generazione del video non è riuscita.",
   "error.backend.videoGenerationNoVideo": "La generazione del video non ha restituito alcun video.",
   "error.backend.videoGenerationInterrupted": "La generazione del video è stata interrotta.",
+  "error.backend.grokVideoNoQuota": "Il tuo account Grok non può creare video. Genera il video con i crediti.",
   "error.backend.attachmentNotRegularFile": "Si possono allegare solo file normali: {name}",
   "error.backend.attachmentCopyFailed": "OpenBot non è riuscito a copiare {name}.",
   "error.backend.routineNameRequired": "Il nome della routine è obbligatorio.",
@@ -368,6 +383,8 @@ export const messages = {
     "Questo computer ha bloccato la connessione al server. Controlla il firewall o il software di sicurezza, poi riprova.",
   "error.backend.mcpServerIncompatible":
     "A questo indirizzo qualcosa ha risposto, ma non come server MCP via Streamable HTTP. Controlla l'URL e aggiorna l'app che esegue il server.",
+  "error.backend.mcpServerKeyNotAccepted":
+    "Il server non ha accettato la chiave API. Controlla la chiave, poi riprova.",
   "error.backend.mcpRemoteBridge":
     "{reason} Questo comando esegue il bridge mcp-remote. Scegli invece Streamable HTTP con l'URL {url} e OpenBot ti fa accedere.",
   "error.backend.oauthNotHttps":

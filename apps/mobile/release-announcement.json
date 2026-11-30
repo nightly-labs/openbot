@@ -1,10 +1,10 @@
 {
-  "version": "1.4.13",
+  "version": "1.4.15",
   "highlights": [
-    "Choose how agents access your location: once, always, or never.",
-    "Background refresh keeps agents and chats up to date when you open the app.",
-    "Workflows now support image, video, and asset steps, with pause and resume controls.",
-    "Transfer ownership of your server to another OpenBot account.",
-    "Introducing Neon Coast, a sunset backdrop featuring a police chase and fireworks."
+    "Chats open faster, and long chats scroll and stream more smoothly.",
+    "Agents, channels and the newest messages now stay up to date by themselves.",
+    "Change the provider or model of an agent while it works: it uses the new choice from its next turn.",
+    "New privacy setting: \"Load remote content in chats\", in Server Settings > Agents.",
+    "On Android, dictation now continues until you tap Stop."
   ]
 }

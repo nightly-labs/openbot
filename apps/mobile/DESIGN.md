@@ -138,12 +138,13 @@ sheet, as Agent info > Skills does for a new skill. Several agents that can use 
 
 ## Wide windows and iPhone Duo
 
-The app supports iPad and iPhone Duo. Apple and Expo ask for one design that widens, not a design
-for each device or pose: a folded iPhone Duo is a compact window, and an open one is a wide window.
+The app supports iPad, Android tablets and iPhone Duo. Apple, Google and Expo ask for one design that
+widens, not a design for each device or pose: a folded iPhone Duo is a compact window, and an open one
+is a wide window. An Android tablet gets the same layout as an iPad.
 
 - `AdaptiveSplit` (`src/shared/components/adaptive-split.tsx`) decides the layout from the window.
-  A window 700 pt or wider (iPad in both orientations, the open iPhone Duo, an open Android foldable)
-  shows the chat list as a pane beside the stack. Narrower windows (phones, the folded iPhone Duo, a
+  A window 700 pt or wider (iPad and Android tablet in both orientations, the open iPhone Duo, an
+  open Android foldable) shows the chat list as a pane beside the stack. Narrower windows (phones, the folded iPhone Duo, a
   half of Split View) show the stack alone, as before.
 - A vertical fold, from `react-native-reserved-regions`, ends the pane, so neither column lies across
   it. Without a fold the pane takes about a third of the window, from 320 to 400 pt.
@@ -164,6 +165,11 @@ for each device or pose: a folded iPhone Duo is a compact window, and an open on
   up with the composer beside them. The phone keeps the large field. Use the hook for a new one.
 - The stack stays mounted when the layout changes. A chat that is open when the device folds stays
   open, with its state. Home then shows the list again under it.
+- A workspace page (Schedule, Threads, Workflows, Marketplace, Usage, Library, Control computer and
+  their pages, `WORKSPACE_PAGES` in `src/app/(app)/_layout.tsx`) shows the pane as the rail while it
+  is the top page under the sheets, and the list comes back with a chat or home. This does not change
+  the saved mode, and a drag opens the list again until the next workspace page. Beside the pane,
+  chats and workspace pages open with a fade, not a push.
 - On a wide window, `connected` shows the empty detail, the pane draws its own bar (the native bar
   belongs to the stack), a chat opens in place of the chat before it, and a chat beside the pane has
   no Back and no edge swipe (`useSplitDetailRoot`).
@@ -175,6 +181,11 @@ for each device or pose: a folded iPhone Duo is a compact window, and an open on
   scroll view with `contentInsetAdjustmentBehavior="always"` (a margin on the scroll view), because
   iOS would also inset its content by them.
 - Native headers, toolbars and sheets place themselves, rail included. Do not move them by hand.
+- The safe area does not include the window controls of iPadOS windowed mode. A bar that a column
+  draws itself goes in `CornerSafeArea` (`src/shared/components/corner-safe-area.tsx`), which
+  measures the corner-adapted insets at the bar on iPad: `horizontal` moves a wide bar to the right
+  of the controls, and `vertical` moves the narrow rail button below them. iPhone and Android keep
+  the regular insets.
 - While iOS shows the vertical bar (`useVerticalBarShown`), it moves native bar buttons (Back, icon
   buttons, menus) into it; custom views (`Stack.Toolbar.View`) stay at the top. A JS header cannot
   move, so `ChatHeader` then shows the native bar with its Back, browser and actions as toolbar items
@@ -183,8 +194,12 @@ for each device or pose: a folded iPhone Duo is a compact window, and an open on
   stack reports. The bars start at `useBarTop()` (at least 20 pt from the top edge), and the
   large-title screens pad their content themselves (`scroll.ownsInset`, as on Android), so the
   caption stays below the scroll edge effect. Without the vertical bar nothing changes.
-- Check folded, open, partially open, Split View and rotation on iPhone Duo, iPad in both
-  orientations, and a standard iPhone, which must not change.
+- Phones stay in portrait. A display with a smallest width of 600 dp or more rotates: the iPad by its
+  Info.plist, an Android tablet or an open foldable by `plugins/with-android-large-screen-rotation.js`.
+  The plugin removes the portrait lock of `MainActivity` and locks portrait again while the display
+  (not the window) is narrower than 600 dp, also after a fold or unfold.
+- Check folded, open, partially open, Split View and rotation on iPhone Duo, iPad and an Android
+  tablet in both orientations, and a standard iPhone and Android phone, which must not change.
 
 ## Sheets
 

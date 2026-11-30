@@ -45,7 +45,7 @@ export const messages = {
   "prompt.browser.title.pending": "{host}에서 단계를 완료해 주세요",
   "prompt.browser.cancelled": "취소됨",
   "prompt.browser.reload":
-    "OpenBot이 비밀번호 또는 코드를 끝까지 입력하지 못했어요. 페이지를 확인하고 빠진 부분을 입력해 주세요. 로그인을 마친 다음 “완료했어요”를 선택하기 전에 브라우저 페이지를 새로 고쳐 주세요. 페이지를 새로 고칠 때까지 페이지 검사가 차단돼요.",
+    "OpenBot이 비밀번호 또는 코드를 끝까지 입력하지 못했어요. 입력란이 다시 비어 있을 수 있어요. 모든 값을 다시 입력하고 페이지의 확인 단계를 마쳐 주세요. 로그인을 마친 다음 “완료했어요”를 선택하기 전에 브라우저 페이지를 새로 고쳐 주세요. 페이지를 새로 고칠 때까지 페이지 검사가 차단돼요.",
   "prompt.browser.continuing": "{name}이(가) 이어서 진행하는 중이에요.",
   "prompt.browser.cancelledBody": "브라우저 단계가 취소되었어요.",
   "prompt.browser.pendingBody":
@@ -82,6 +82,8 @@ export const messages = {
   "prompt.mediaApproval.setDefault": "기본값으로 설정",
   "prompt.mediaApproval.perImage": "이미지당",
   "prompt.mediaApproval.forSeconds": "{count}초",
+  "prompt.mediaApproval.freeCredits": "무료 크레딧",
+  "prompt.mediaApproval.paidOnly": "유료 크레딧 전용",
   "prompt.mediaApproval.defaultFailed": "기본 모델을 저장하지 못했습니다. 다시 시도하세요.",
   "prompt.creditsHold.needMore": "크레딧이 더 필요해요",
   "prompt.creditsHold.cannotUse": "크레딧을 사용할 수 없어요",

@@ -255,6 +255,8 @@ export const messages = {
   "chat.marker.instructionsView": "عرض",
   "chat.marker.instructionsUndo": "تراجع",
   "chat.marker.instructionsUndone": "تم التراجع",
+  "chat.marker.keepWorking": "واصل العمل",
+  "chat.marker.keepWorkingMessage": "واصل العمل على طلبي من حيث توقفت.",
   "chat.usageLimit.title": "تم بلوغ حد الاستخدام لدى {provider}",
   "chat.usageLimit.modelTitle": "تم بلوغ حد الاستخدام لـ {model}",
   "chat.usageLimit.onHold": "الرسالة معلّقة",
@@ -273,6 +275,7 @@ export const messages = {
   "chat.marker.settingLink": "عرض إعدادًا",
   "chat.settingLink.desktopOnly": "افتحه في تطبيق OpenBot على حاسوبك.",
   "chat.settingLink.agentChatOnly": "افتحه في محادثتك مع هذا الوكيل.",
+  "chat.settingLink.adminOnly": "يمكن لمالك الخادم أو المسؤول فقط تغيير هذا الإعداد.",
   "chat.marker.skillSuggestion": "اقترح مهارة",
   "chat.marker.mcpSignIn": "طلب منك تسجيل الدخول إلى خادم MCP",
   "chat.marker.serverInstall": "أنشأ أمرًا لتثبيت خادم",
@@ -689,4 +692,11 @@ export const messages = {
   "chat.feedbackWithdrawn.title": "أُزيل البلاغ",
   "chat.feedbackWithdrawn.badge": "أُزيل",
   "chat.feedbackWithdrawn.body": "لم يعد بلاغك على GitHub. لإرسال بلاغ مصحَّح، اطلب ذلك من الوكيل.",
+  "chat.remoteContent.pictureNotLoaded": "صورة من {host}. لم يتم تحميلها لأن المحتوى البعيد متوقف على هذا الخادم.",
+  "chat.remoteContent.loadPicture": "تحميل الصورة",
+  "chat.remoteContent.diagramNotDrawn":
+    "قد يحمّل هذا المخطط صورة من موقع آخر. لم يتم رسمه لأن المحتوى البعيد متوقف على هذا الخادم.",
+  "chat.remoteContent.loadDiagram": "تحميل المخطط",
+  "chat.remoteContent.pageStatic": "معروضة بدون نصوص برمجية ومحتوى بعيد لأن المحتوى البعيد متوقف على هذا الخادم.",
+  "chat.remoteContent.runPage": "تشغيل الصفحة",
 } as const satisfies PartialTranslation<typeof source>;

@@ -210,4 +210,6 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows zwrócił pusty obraz. Poproś użytkownika, aby odblokował komputer i zamknął chronione treści. Przechwytywanie ekranu może też blokować zasada organizacji.",
   "error.agent.screenCaptureFailed": "Przechwycenie ekranu nie powiodło się. Spróbuj ponownie.",
+  "error.agent.terminalNoAgent": "Folderu tego agenta nie ma na tym komputerze.",
+  "error.agent.terminalFailed": "Nie udało się uruchomić terminala.",
 } as const satisfies PartialTranslation<typeof source>;
