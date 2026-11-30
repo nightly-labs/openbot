@@ -12,6 +12,9 @@ export const messages = defineMessages("server", {
   "server.connection.loading": "Loading {name}",
   "server.connection.connecting": "Connecting to {name}",
   "server.connection.reconnecting": "Reconnecting to {name}",
+  "server.connection.unreachable": "Cannot reach {name}",
+  "server.connection.unreachableHint":
+    "Make sure that its computer is on and OpenBot is open. If they are, try a different network.",
   "server.connection.blocked": "{name} needs your attention",
   "server.connection.nextRetry": "Next attempt in {seconds} seconds.",
   "server.connection.wakeHint": "Use this workspace or select Retry to start the server.",

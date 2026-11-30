@@ -13,6 +13,9 @@ export const messages = {
   "server.connection.loading": "{name} wird geladen",
   "server.connection.connecting": "Verbindung mit {name} wird hergestellt",
   "server.connection.reconnecting": "Verbindung mit {name} wird wiederhergestellt",
+  "server.connection.unreachable": "{name} ist nicht erreichbar",
+  "server.connection.unreachableHint":
+    "Prüfe, ob sein Computer eingeschaltet und OpenBot geöffnet ist. Wenn ja, versuche ein anderes Netzwerk.",
   "server.connection.blocked": "{name} erfordert deine Aufmerksamkeit",
   "server.connection.nextRetry": "Nächster Versuch in {seconds} Sekunden.",
   "server.connection.wakeHint": "Verwende diesen Arbeitsbereich oder wähle „Wiederholen“, um den Server zu starten.",
