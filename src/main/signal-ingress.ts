@@ -1,6 +1,7 @@
 import type { MessagingPlatform } from "@openbot/contracts/ipc";
 import {
   INGRESS_TICKET_ROUTES,
+  type IngressHomeRequest,
   type IngressRouteResult,
   type IngressRouteTicket,
   type IngressTicketRoute,
@@ -153,6 +154,7 @@ interface IngressOpening {
   token: string;
   routes: HelloRoutes;
   resumed: boolean;
+  placed: boolean;
   webhookMissing: boolean;
   githubMissing: boolean;
   telegramMissing: boolean;
@@ -163,6 +165,7 @@ interface IngressOpening {
 interface IngressResumeGrant {
   hostId: string;
   signalUrl: string;
+  placed: boolean;
   token: string;
   expiresAt: number;
   kinds: Set<IngressResumeRouteKind>;
@@ -191,6 +194,7 @@ function resumedOpening(grant: IngressResumeGrant): IngressOpening {
     token: grant.token,
     routes: {},
     resumed: true,
+    placed: grant.placed,
     webhookMissing: false,
     githubMissing: false,
     telegramMissing: false,
@@ -206,6 +210,7 @@ const PING_INTERVAL_MS = 30_000;
 const PONG_TIMEOUT_MS = 10_000;
 const READY_TIMEOUT_MS = 15_000;
 const INGRESS_RESUME_MARGIN_MS = 30_000;
+const INGRESS_HOME_FAILURE_MS = 30 * 60_000;
 const INGRESS_RESUME_REFUSAL_CLOSE_CODES: ReadonlySet<number> = new Set([1003, 1008, 1009]);
 const SIGNAL_TRY_AGAIN_LATER_CLOSE_CODE = 1013;
 const DISCORD_SESSION_WAIT_MS = 15_000;
@@ -225,6 +230,7 @@ export interface SignalIngressOptions {
   issueIngressTickets?(
     hostId: string,
     routes: readonly IngressTicketRoute[],
+    ingressHome: IngressHomeRequest,
   ): Effect.Effect<IngressTickets | "unsupported", RemoteWorkflowError>;
   queueKey?(): Effect.Effect<IngressQueueKey | null>;
   resolveProxy?(url: string): Effect.Effect<string>;
@@ -254,6 +260,7 @@ class SignalIngressAccount extends Context.Service<
     ingressTickets(
       hostId: string,
       routes: readonly IngressTicketRoute[],
+      ingressHome: IngressHomeRequest,
     ): Effect.Effect<IngressTickets | "unsupported", RemoteWorkflowError>;
   }
 >()("openbot/main/SignalIngressAccount") {
@@ -270,9 +277,9 @@ class SignalIngressAccount extends Context.Service<
           options.issueTelegramRoute
             ? options.issueTelegramRoute(hostId)
             : Effect.fail(new RemoteWorkflowError({ cause: { code: TELEGRAM_NOT_CONFIGURED } })),
-        ingressTickets: (hostId, routes) =>
+        ingressTickets: (hostId, routes, ingressHome) =>
           options.issueIngressTickets
-            ? options.issueIngressTickets(hostId, routes)
+            ? options.issueIngressTickets(hostId, routes, ingressHome)
             : Effect.succeed("unsupported" as const),
       }),
     );
@@ -367,6 +374,8 @@ export class SignalIngress implements MessagingIngress {
   #authEpoch: number | null = null;
   #directNext = false;
   #signalUrl: string | null = null;
+  #placed = false;
+  #entryOnlyUntil = 0;
   #resumeGrant: IngressResumeGrant | null = null;
   readonly #sessionListeners = new Set<(session: DiscordSession | null) => void>();
   readonly #routeListeners = new Set<(guildIds: ReadonlySet<string>) => void>();
@@ -667,7 +676,7 @@ export class SignalIngress implements MessagingIngress {
       github,
       telegram,
     };
-    const grant = this.#usableResumeGrant(hostId, wants);
+    const grant = this.#usableResumeGrant(hostId, wants, watchRelay);
     const opening = grant ? resumedOpening(grant) : yield* this.#issueOpening(generation, hostId, wants, watchRelay);
     if (!opening) return;
     const proxyUrl = this.#directNext ? null : yield* this.#proxyFor(opening.signalUrl);
@@ -689,6 +698,7 @@ export class SignalIngress implements MessagingIngress {
     }, READY_TIMEOUT_MS);
     this.#authEpoch = ticketAuthEpoch(opening.token);
     this.#signalUrl = opening.signalUrl;
+    this.#placed = opening.placed;
     this.#apiUrl = discordApiUrl(opening.signalUrl);
     this.#signalOrigin = signalHttpOrigin(opening.signalUrl);
     let opened = false;
@@ -718,6 +728,7 @@ export class SignalIngress implements MessagingIngress {
       logger.info("The Signal ingress socket closed.", { code, opened, resumed: opening.resumed });
       if (refused || code === SIGNAL_TRY_AGAIN_LATER_CLOSE_CODE || (opening.resumed && !wasOnline))
         this.#resumeGrant = null;
+      if (opening.placed && !opening.resumed && !wasOnline) this.#entryOnlyUntil = Date.now() + INGRESS_HOME_FAILURE_MS;
       this.#socket = null;
       this.#directNext = proxyUrl !== null && !opened;
       this.#discordSession = null;
@@ -767,12 +778,14 @@ export class SignalIngress implements MessagingIngress {
       );
     const ticketWants: Record<IngressTicketRoute, boolean> = { slack, discord, telegram, webhook: webhooks };
     const webhookOptional = slack || discord || telegram || github || watchRelay;
+    const ingressHome = this.#ingressHomeRequest(wants, watchRelay);
     const issued = yield* Effect.all(
       [
         this.#issueRoutes(
           account,
           hostId,
           INGRESS_TICKET_ROUTES.filter((route) => ticketWants[route]),
+          ingressHome,
         ),
         githubTicket,
       ],
@@ -810,6 +823,7 @@ export class SignalIngress implements MessagingIngress {
     const opening: IngressOpening = {
       signalUrl: bootstrap.signalUrl,
       token: bootstrap.ticket,
+      placed: ingressHome === "place",
       routes: {
         ...(slackRoute === null ? {} : { slackRoute: slackRoute.ticket }),
         ...(discordRoute === null ? {} : { discordRoute: discordRoute.ticket }),
@@ -827,13 +841,19 @@ export class SignalIngress implements MessagingIngress {
     return opening;
   });
 
-  #usableResumeGrant(hostId: string, wants: IngressRouteWants): IngressResumeGrant | null {
+  #ingressHomeRequest(wants: IngressRouteWants, watchRelay: boolean): IngressHomeRequest {
+    if (wants.discord || wants.github || watchRelay || Date.now() < this.#entryOnlyUntil) return "entry";
+    return "place";
+  }
+
+  #usableResumeGrant(hostId: string, wants: IngressRouteWants, watchRelay: boolean): IngressResumeGrant | null {
     const grant = this.#resumeGrant;
     if (!grant) return null;
     const usable =
       grant.hostId === hostId &&
       grant.expiresAt * 1_000 - Date.now() > INGRESS_RESUME_MARGIN_MS &&
-      INGRESS_RESUME_ROUTE_KINDS.every((kind) => wants[kind] === grant.kinds.has(kind));
+      INGRESS_RESUME_ROUTE_KINDS.every((kind) => wants[kind] === grant.kinds.has(kind)) &&
+      (!grant.placed || this.#ingressHomeRequest(wants, watchRelay) === "place");
     if (!usable) this.#resumeGrant = null;
     return usable ? grant : null;
   }
@@ -844,7 +864,7 @@ export class SignalIngress implements MessagingIngress {
     const routes = resumeGrantRoutes(token);
     if (!hostId || !signalUrl || !routes || !this.#capabilities.has(INGRESS_RESUME_CAPABILITY)) return;
     if (this.#holds("telegram") && !this.#telegramMissing) routes.kinds.add("telegram");
-    this.#resumeGrant = { hostId, signalUrl, token, expiresAt, ...routes };
+    this.#resumeGrant = { hostId, signalUrl, placed: this.#placed, token, expiresAt, ...routes };
   }
 
   readonly #receive = Effect.fn("SignalIngress.receive")(function* (
@@ -1132,10 +1152,11 @@ export class SignalIngress implements MessagingIngress {
     account: Context.Service.Shape<typeof SignalIngressAccount>,
     hostId: string,
     routes: readonly IngressTicketRoute[],
+    ingressHome: IngressHomeRequest,
   ): Effect.Effect<{ bootstrap: IngressBootstrap; routes: IssuedRoutes }, RemoteWorkflowError> {
     const separate = Effect.suspend(() => this.#issueSeparateRoutes(account, hostId, routes));
     if (!this.#combinedTickets) return separate;
-    return account.ingressTickets(hostId, routes).pipe(
+    return account.ingressTickets(hostId, routes, ingressHome).pipe(
       Effect.flatMap((issued) => {
         if (issued !== "unsupported") {
           const decoded: IssuedRoutes = {};
@@ -1223,7 +1244,7 @@ export class SignalIngress implements MessagingIngress {
     const issued = yield* Effect.all(
       [
         routes.length > 0
-          ? this.#issueRoutes(account, hostId, routes).pipe(Effect.map((tickets) => tickets.routes))
+          ? this.#issueRoutes(account, hostId, routes, "keep").pipe(Effect.map((tickets) => tickets.routes))
           : Effect.succeed<IssuedRoutes>({}),
         github
           ? account.githubRoute(hostId).pipe(
