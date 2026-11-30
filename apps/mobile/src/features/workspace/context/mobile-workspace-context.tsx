@@ -219,7 +219,12 @@ import { ShareExtensionSync } from "@/features/share/share-extension-sync";
 import { ShortcutsSync } from "@/features/shortcuts/shortcuts-sync";
 import { supportLog } from "@/features/support/model/support-log";
 import { forgetPhoneFeedback, shownPhoneFeedback } from "@/features/support/model/support-log-capture";
-import { useVoiceCall, useVoiceCallQuietAgents, voiceCallRunsInBackground } from "@/features/voice/model/voice-call";
+import {
+  useVoiceCall,
+  useVoiceCallQuiet,
+  voiceCallQuietOf,
+  voiceCallRunsInBackground,
+} from "@/features/voice/model/voice-call";
 import { useWatchAwake } from "@/features/watch/model/watch-awake";
 import { WatchSync } from "@/features/watch/watch-sync";
 import { nativeTeamTransportAvailable } from "@/features/workspace/components/native-team-transport";
@@ -1811,26 +1816,23 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       wakeSelectedServer(activeServerId);
     }
   }, [foreground, activeServerId, wakeSelectedServer]);
-  const voiceCallQuiet = useVoiceCallQuietAgents();
+  const voiceCallQuiet = useVoiceCallQuiet();
   useEffect(() => {
-    if (!voiceCallQuiet) return;
-    const [serverId, ...members] = voiceCallQuiet.split("\n");
-    const agentIds = members.slice(0, PUSH_NOTIFICATION_VOICE_CALL_AGENT_LIMIT);
-    if (!serverId || !hasCapability(serverCapabilities.current, serverId, PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY))
-      return;
-    const send = (ids: readonly string[]) =>
-      void request(
-        "POST",
-        PUSH_NOTIFICATION_VOICE_CALL_ROUTES.set,
-        ignoreResponse,
-        { agentIds: [...ids] },
-        serverId,
-      ).catch(() => undefined);
-    send(agentIds);
-    const timer = setInterval(() => send(agentIds), PUSH_NOTIFICATION_VOICE_CALL_INTERVAL_MS);
+    const quiet = voiceCallQuiet ? voiceCallQuietOf(voiceCallQuiet) : null;
+    if (!quiet || quiet.threadIds.length === 0) return;
+    const { serverId } = quiet;
+    if (!hasCapability(serverCapabilities.current, serverId, PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY)) return;
+    const agentIds = quiet.agentIds.slice(0, PUSH_NOTIFICATION_VOICE_CALL_AGENT_LIMIT);
+    const threadIds = quiet.threadIds.slice(0, PUSH_NOTIFICATION_VOICE_CALL_AGENT_LIMIT);
+    const send = (body: { agentIds: string[]; threadIds: string[] }) =>
+      void request("POST", PUSH_NOTIFICATION_VOICE_CALL_ROUTES.set, ignoreResponse, body, serverId).catch(
+        () => undefined,
+      );
+    send({ agentIds, threadIds });
+    const timer = setInterval(() => send({ agentIds, threadIds }), PUSH_NOTIFICATION_VOICE_CALL_INTERVAL_MS);
     return () => {
       clearInterval(timer);
-      send([]);
+      send({ agentIds: [], threadIds: [] });
     };
   }, [voiceCallQuiet, request]);
   const focusUse = useMemo(

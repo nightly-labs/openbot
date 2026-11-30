@@ -25,6 +25,7 @@ import {
   type DictationTranscript,
   dictationDraft,
   dictationFailedNotice,
+  dictationNotice,
   emptyDictationTranscript,
   microphoneOffNotice,
   spokenText,
@@ -64,6 +65,13 @@ const SCRIBE_NOTICES: Record<ScribeFailure | ElevenLabsError["code"], DictationN
   terms: { title: "mobile.chat.dictation.stopped", message: "mobile.chat.dictation.elevenLabsTerms" },
   failed: dictationFailedNotice,
 };
+
+const SPEECH_CAPTURE_ERRORS = ["service-not-allowed", "audio-capture", "busy", "network", "not-allowed"] as const;
+
+function speechCaptureNotice(error: string): DictationNotice | null {
+  const code = SPEECH_CAPTURE_ERRORS.find((item) => item === error);
+  return code ? dictationNotice(code) : dictationFailedNotice;
+}
 
 const modelLoadNotice: DictationNotice = {
   title: "mobile.chat.dictation.unavailable",
@@ -275,9 +283,14 @@ export function useModelDictation({
           return;
         }
         if (error && phaseRef.current !== "stopping") {
-          fail(current, error === "permission" ? microphoneOffNotice : dictationFailedNotice, {
-            reference: referenceFrom("speech", error),
-          });
+          const notice =
+            current.engine === "speech"
+              ? speechCaptureNotice(error)
+              : error === "permission"
+                ? microphoneOffNotice
+                : dictationFailedNotice;
+          if (notice) fail(current, notice, { reference: referenceFrom("speech", error) });
+          else settle(false);
           return;
         }
         if (error) current.cutShort = true;

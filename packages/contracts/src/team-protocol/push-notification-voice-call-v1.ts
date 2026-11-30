@@ -14,11 +14,18 @@ export const PUSH_NOTIFICATION_VOICE_CALL_AGENT_LIMIT = 100;
 
 export interface PushNotificationVoiceCall {
   agentIds: string[];
+  threadIds: string[];
 }
 
 export const PUSH_NOTIFICATION_VOICE_CALL_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [
     PUSH_NOTIFICATION_VOICE_CALL_ROUTES.set,
-    adminRoute(fields({ agentIds: list(identifier, PUSH_NOTIFICATION_VOICE_CALL_AGENT_LIMIT) }), empty),
+    adminRoute(
+      fields({
+        agentIds: list(identifier, PUSH_NOTIFICATION_VOICE_CALL_AGENT_LIMIT),
+        threadIds: list(identifier, PUSH_NOTIFICATION_VOICE_CALL_AGENT_LIMIT),
+      }),
+      empty,
+    ),
   ],
 ]);

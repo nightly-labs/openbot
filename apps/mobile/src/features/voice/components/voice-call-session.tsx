@@ -117,7 +117,9 @@ function AgentVoiceCall({ request }: { request: VoiceCallRequest }) {
   const speaker = useMemo(() => speakerOf(agent), [agent]);
   const name = agent?.name ?? "";
   const agentIds = useMemo(() => [agentId], [agentId]);
-  const display = useMemo(() => ({ name, speaker, agentIds }), [name, speaker, agentIds]);
+  const threadId = stored?.threadId ?? null;
+  const threadIds = useMemo(() => (threadId ? [threadId] : []), [threadId]);
+  const display = useMemo(() => ({ name, speaker, agentIds, threadIds }), [name, speaker, agentIds, threadIds]);
   return (
     <VoiceCallRunner
       request={request}
@@ -164,7 +166,9 @@ function ChannelVoiceCall({ request }: { request: VoiceCallRequest }) {
   const name = channel?.name ?? "";
   const memberKey = members?.map((member) => member.agentId).join("\n") ?? "";
   const agentIds = useMemo(() => (memberKey ? memberKey.split("\n") : []), [memberKey]);
-  const display = useMemo(() => ({ name, speaker, agentIds }), [name, speaker, agentIds]);
+  const threadKey = state.summary?.threads?.map((thread) => thread.threadId).join("\n") ?? "";
+  const threadIds = useMemo(() => (threadKey ? threadKey.split("\n") : []), [threadKey]);
+  const display = useMemo(() => ({ name, speaker, agentIds, threadIds }), [name, speaker, agentIds, threadIds]);
   return (
     <VoiceCallRunner
       request={request}

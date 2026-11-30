@@ -1,6 +1,9 @@
 import type { AvatarColor, AvatarHue } from "@openbot/contracts/ipc";
+import { isString } from "@openbot/contracts/runtime-values";
 import { create } from "zustand";
 import type { LiveConversation } from "@/features/chat/components/use-live-conversation";
+import { outboxChatKey } from "@/features/chat/model/outbox";
+import { storedFields } from "@/features/settings/model/stored-fields";
 import { isIOS } from "@/shared/lib/platform";
 import { speechNative } from "./speech-native";
 
@@ -33,6 +36,7 @@ export interface VoiceCallDisplay {
   name: string;
   speaker: VoiceCallSpeaker | null;
   agentIds: readonly string[];
+  threadIds: readonly string[];
 }
 
 interface VoiceCallState {
@@ -48,10 +52,6 @@ export const useVoiceCall = create<VoiceCallState>(() => ({ request: null, live:
 
 let sequence = 0;
 
-function voiceCallKey(target: VoiceCallTarget): string {
-  return `${target.kind}:${target.serverId}:${target.id}`;
-}
-
 export function beginVoiceCall(target: VoiceCallTarget, mode: VoiceCallMode): void {
   const running = useVoiceCall.getState().live;
   if (running?.open && !running.exit) running.end();
@@ -60,7 +60,7 @@ export function beginVoiceCall(target: VoiceCallTarget, mode: VoiceCallMode): vo
   useVoiceCall.setState({
     request: {
       id: `${startedAt.toString(36)}-${sequence}`,
-      key: voiceCallKey(target),
+      key: outboxChatKey(target),
       target: { kind: target.kind, serverId: target.serverId, id: target.id },
       mode,
       startedAt,
@@ -82,7 +82,8 @@ export function publishVoiceCallDisplay(id: string, display: VoiceCallDisplay): 
   if (
     current.display?.name === display.name &&
     sameSpeaker(current.display.speaker, display.speaker) &&
-    sameIds(current.display.agentIds, display.agentIds)
+    sameIds(current.display.agentIds, display.agentIds) &&
+    sameIds(current.display.threadIds, display.threadIds)
   )
     return;
   useVoiceCall.setState({ display });
@@ -149,12 +150,35 @@ function sameLive(previous: LiveConversation, next: LiveConversation): boolean {
   );
 }
 
-export function useVoiceCallQuietAgents(): string | null {
+interface VoiceCallQuiet {
+  serverId: string;
+  agentIds: readonly string[];
+  threadIds: readonly string[];
+}
+
+export function useVoiceCallQuiet(): string | null {
   return useVoiceCall((state) =>
     state.request && state.live?.open && !state.live.exit && state.display?.agentIds.length
-      ? [state.request.target.serverId, ...state.display.agentIds].join("\n")
+      ? JSON.stringify({
+          serverId: state.request.target.serverId,
+          agentIds: state.display.agentIds,
+          threadIds: state.display.threadIds,
+        })
       : null,
   );
+}
+
+export function voiceCallQuietOf(value: string): VoiceCallQuiet | null {
+  const fields = storedFields(value);
+  const serverId = fields?.get("serverId");
+  const agentIds = fields?.get("agentIds");
+  const threadIds = fields?.get("threadIds");
+  if (!isString(serverId) || !Array.isArray(agentIds) || !Array.isArray(threadIds)) return null;
+  return {
+    serverId,
+    agentIds: agentIds.filter(isString),
+    threadIds: threadIds.filter(isString),
+  };
 }
 
 function sameIds(previous: readonly string[], next: readonly string[]): boolean {

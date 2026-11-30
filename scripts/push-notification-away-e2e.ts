@@ -448,28 +448,42 @@ try {
   await step("a voice call keeps the replies of its agents quiet until it ends or stops renewing", async () => {
     const codec = optionalRouteCodec(PUSH_NOTIFICATION_VOICE_CALL_ROUTES.set);
     assert.ok(codec, "The route has no codec.");
-    assert.deepEqual(codec.request({ agentIds: [AGENT_A] }), { agentIds: [AGENT_A] });
-    assert.deepEqual(codec.request({ agentIds: [] }), { agentIds: [] });
-    assert.throws(() => codec.request({ agentIds: [""] }));
+    assert.deepEqual(codec.request({ agentIds: [AGENT_A], threadIds: [AGENT_A] }), {
+      agentIds: [AGENT_A],
+      threadIds: [AGENT_A],
+    });
+    assert.deepEqual(codec.request({ agentIds: [], threadIds: [] }), { agentIds: [], threadIds: [] });
+    assert.throws(() => codec.request({ agentIds: [""], threadIds: [] }));
+    assert.throws(() => codec.request({ agentIds: [AGENT_A] }));
     assert.throws(() => codec.request({}));
-    registerAndroid(true);
+    registerAndroid(true, [PUSH_NOTIFICATION_THREADS_CAPABILITY]);
     state.failedTurns = [];
     state.unread.set(AGENT_A, 1);
     state.unread.set(AGENT_B, 1);
     const from = sent.length;
-    phones.setVoiceCall(ANDROID, [AGENT_A]);
+    phones.setVoiceCall(ANDROID, [AGENT_A], [AGENT_A]);
     events.emit("event", reply(AGENT_A, "turn-call-1"));
     events.emit("event", prompt(21));
     events.emit("event", reply(AGENT_B, "turn-call-2"));
     const during = await sendsUntil(ANDROID, from, `reply ${AGENT_B}`);
     assert.deepEqual(during, [`input ${AGENT_A}`, `reply ${AGENT_B}`]);
+    const otherThread = sent.length;
+    state.unread.set(AGENT_A, 1);
+    events.emit("event", {
+      type: "thread-turn-completed",
+      taskId: "task-call",
+      routine: false,
+      turn: sideReply(AGENT_A, "turn-call-side", "agent"),
+    });
+    const side = await sendsUntil(ANDROID, otherThread, `reply ${AGENT_A}`);
+    assert.deepEqual(side, [`reply ${AGENT_A}`], "A reply in another thread of the agent stayed quiet.");
     const ended = sent.length;
-    phones.setVoiceCall(ANDROID, []);
+    phones.setVoiceCall(ANDROID, [], []);
     events.emit("event", reply(AGENT_A, "turn-call-3"));
     const after = await sendsUntil(ANDROID, ended, `reply ${AGENT_A}`);
     assert.deepEqual(after, [`reply ${AGENT_A}`]);
     const stale = sent.length;
-    phones.setVoiceCall(ANDROID, [AGENT_A]);
+    phones.setVoiceCall(ANDROID, [AGENT_A], [AGENT_A]);
     clockOffset += PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS;
     events.emit("event", reply(AGENT_A, "turn-call-4"));
     const expired = await sendsUntil(ANDROID, stale, `reply ${AGENT_A}`);

@@ -251,6 +251,10 @@ private final class SpeechCapture {
   private(set) var keepsEngine = false
   private var speechRequest: SFSpeechAudioBufferRecognitionRequest?
   private var speechTask: SFSpeechRecognitionTask?
+  private var speechRecognizer: SFSpeechRecognizer?
+  private var speechHeard = false
+  private var speechFellBack = false
+  private var speechTaskId = 0
 
   func start(mode: String, locale: String?) throws {
     session += 1
@@ -278,23 +282,43 @@ private final class SpeechCapture {
     guard SFSpeechRecognizer.authorizationStatus() == .authorized else { throw CaptureError.permission }
     let chosen = locale.flatMap { $0.isEmpty ? nil : SFSpeechRecognizer(locale: Locale(identifier: $0)) }
     guard let recognizer = chosen ?? SFSpeechRecognizer(), recognizer.isAvailable else { throw CaptureError.noRecognizer }
+    speechRecognizer = recognizer
+    speechHeard = false
+    speechFellBack = false
+    runSpeech(onDevice: recognizer.supportsOnDeviceRecognition)
+  }
+
+  private func runSpeech(onDevice: Bool) {
+    guard let recognizer = speechRecognizer else { return }
     let request = SFSpeechAudioBufferRecognitionRequest()
     request.shouldReportPartialResults = true
     request.taskHint = .dictation
-    request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+    request.requiresOnDeviceRecognition = onDevice
     if #available(iOS 16.0, *) { request.addsPunctuation = true }
     let own = session
+    speechTaskId += 1
+    let task = speechTaskId
     speechRequest = request
     speechTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
       guard let self else { return }
       let text = result?.bestTranscription.formattedString
       let final = result?.isFinal == true
       self.queue.async {
-        guard own == self.session, self.mode == "speech" else { return }
-        if let text { self.send("onCaptureText", ["text": text, "final": final]) }
+        guard own == self.session, task == self.speechTaskId, self.mode == "speech" else { return }
+        if let text {
+          if !text.isEmpty { self.speechHeard = true }
+          self.send("onCaptureText", ["text": text, "final": final])
+        }
         guard final || error != nil else { return }
+        let code = error.flatMap(speechErrorCode)
+        if let code, onDevice, !self.speechHeard, !self.speechFellBack, self.accepting, speechRetriesOnServer(code) {
+          self.speechFellBack = true
+          self.speechTask?.cancel()
+          self.runSpeech(onDevice: false)
+          return
+        }
         self.release()
-        self.end(error: nil)
+        self.end(error: code)
       }
     }
   }
@@ -536,6 +560,34 @@ private final class SpeechCapture {
     }
     send("onCaptureAudio", ["pcm": data.base64EncodedString()])
   }
+}
+
+private func speechErrorCode(_ error: Error) -> String? {
+  let failure = error as NSError
+  switch failure.code {
+  case 301, 1110:
+    return nil
+  case 102, 201:
+    return "service-not-allowed"
+  case 203:
+    if let underlying = failure.userInfo[NSUnderlyingErrorKey] as? NSError,
+       underlying.domain == "SiriSpeechErrorDomain", underlying.code == 1 {
+      return nil
+    }
+    return "audio-capture"
+  case 1100:
+    return "busy"
+  case 1101, 1107:
+    return "network"
+  case 1700:
+    return "not-allowed"
+  default:
+    return "audio-capture"
+  }
+}
+
+private func speechRetriesOnServer(_ code: String) -> Bool {
+  code == "audio-capture" || code == "service-not-allowed"
 }
 
 private enum CaptureError: Error {

@@ -41,7 +41,8 @@ export async function routePushNotifications(
     }
     const call = await readJson(request);
     const agentIds = Array.isArray(call.agentIds) ? call.agentIds.filter(isString) : [];
-    notifications.setVoiceCall(sessionId, agentIds);
+    const threadIds = Array.isArray(call.threadIds) ? call.threadIds.filter(isString) : [];
+    notifications.setVoiceCall(sessionId, agentIds, threadIds);
     return json(200, {});
   }
   const route = pushRoute(url.pathname);
