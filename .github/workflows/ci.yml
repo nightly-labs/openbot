@@ -593,6 +593,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:update-host-takeover
 
+      - name: Run the macOS staged update quit E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:mac-staged-update-quit
+
       - name: Run the hosted update idle wait E2E test
         if: ${{ !cancelled() }}
         run: bun run test:hosted-update-idle-wait
@@ -1072,6 +1076,7 @@ jobs:
             .openbot-build/agent-hide-restore-e2e/
             .openbot-build/agent-create-retry-e2e/
             .openbot-build/update-host-takeover-e2e/
+            .openbot-build/mac-staged-update-quit-e2e/
             .openbot-build/hosted-update-idle-wait-e2e/
             .openbot-build/hosted-stuck-setup-restart-e2e/
             .openbot-build/hosted-watchdog-e2e/
