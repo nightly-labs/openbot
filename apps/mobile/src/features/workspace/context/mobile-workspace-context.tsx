@@ -146,6 +146,7 @@ import {
   remoteRecoveryMessage,
   runTeamEffect,
 } from "@openbot/team-client";
+import { createHostPresenceRouter } from "@openbot/team-client/account-live-presence";
 import { verifyEd25519Base64Url } from "@openbot/team-client/ed25519";
 import { feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { createFocusUsePing } from "@openbot/team-client/focus-use";
@@ -469,7 +470,14 @@ function withoutKeys<T>(record: Record<string, T>, keys: ReadonlySet<string>): R
 }
 
 export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
-  const { session, sessionScope, accountCheckIntervalMs, subscribeAccountLive, requestLiveTicket } = useMobileSession();
+  const {
+    session,
+    sessionScope,
+    accountCheckIntervalMs,
+    subscribeAccountLive,
+    subscribeHostPresence,
+    requestLiveTicket,
+  } = useMobileSession();
   const queryClient = useQueryClient();
   useEffect(() => () => queryClient.removeQueries({ queryKey: queryKeys.chatQueue() }), [queryClient]);
   const presenceSignatures = useRef(new Map<string, string>());
@@ -808,6 +816,19 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       }),
     [subscribeAccountLive, directoryRefresh],
   );
+  useEffect(() => {
+    const router = createHostPresenceRouter({
+      known: (hostId) => connections.current.has(hostId),
+      offline: (hostId) => connections.current.get(hostId)?.hostPresence(false),
+      online: (hostId) => connections.current.get(hostId)?.hostPresence(true),
+      cleared: (hostId) => connections.current.get(hostId)?.hostPresenceCleared(),
+    });
+    const unsubscribe = subscribeHostPresence(router);
+    return () => {
+      unsubscribe();
+      router.stop();
+    };
+  }, [subscribeHostPresence]);
   useEffect(() => {
     if (!workspaceCache) return;
     let current = true;
