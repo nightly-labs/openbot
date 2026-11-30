@@ -124,6 +124,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       sessionScope.current += 1;
       queryClient.removeQueries({ queryKey: queryKeys.accountSessions() });
       queryClient.removeQueries({ queryKey: queryKeys.hostedServerPlans() });
+      queryClient.removeQueries({ queryKey: queryKeys.hostedServerCatalog() });
       queryClient.removeQueries({ queryKey: queryKeys.billing() });
       queryClient.removeQueries({ queryKey: queryKeys.credits() });
       queryClient.removeQueries({ queryKey: queryKeys.creditActivity() });
