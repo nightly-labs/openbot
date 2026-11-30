@@ -18,6 +18,7 @@
   "dependencies": {
     "@openbot/contracts": "workspace:*",
     "@openbot/logging": "workspace:*",
-    "effect": "4.0.0"
+    "effect": "4.0.0",
+    "werift": "0.29.0"
   }
 }
