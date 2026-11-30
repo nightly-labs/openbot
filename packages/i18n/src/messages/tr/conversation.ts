@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "Sekme işlemleri",
   "conversation.sidePanel.more": "Diğer işlemler",
   "conversation.sidePanel.splitDown": "Aşağı böl",
+  "conversation.sidePanel.splitUp": "Yukarı böl",
+  "conversation.sidePanel.moveHere": "Buraya taşı",
   "conversation.sidePanel.moveUp": "Üstteki gruba taşı",
   "conversation.sidePanel.moveDown": "Alttaki gruba taşı",
   "conversation.sidePanel.group": "Panel grubu {number}",
@@ -238,4 +240,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "Onayınızı bekliyor",
   "conversation.tasks.state.waitingAnswer": "Sizi bekliyor",
   "conversation.tasks.title": "Mesaj dizileri",
+  "conversation.sidePanel.pane.terminal": "Terminal",
+  "conversation.terminal.exited": "Kabuk {code} koduyla durdu.",
+  "conversation.terminal.restart": "Yeniden başlat",
 } as const satisfies PartialTranslation<typeof source>;

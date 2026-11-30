@@ -127,7 +127,8 @@ export interface UpdateDiagnosticEvent {
   errorCode: UpdateFailureCode | null;
 }
 
-const DEFAULT_CHECK_INTERVAL = 4 * 60 * 1_000;
+const DEFAULT_UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1_000;
+const DEFAULT_INITIAL_CHECK_DELAY_MS = 12_000;
 const MAX_LOG_BYTES = 1024 * 1024;
 const MAX_DIAGNOSTIC_EVENTS = 20;
 
@@ -217,8 +218,8 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     this.#options = {
       ...options,
       platform: options.platform ?? process.platform,
-      initialCheckDelayMs: options.initialCheckDelayMs ?? 12_000,
-      checkIntervalMs: options.checkIntervalMs ?? DEFAULT_CHECK_INTERVAL,
+      initialCheckDelayMs: options.initialCheckDelayMs ?? DEFAULT_INITIAL_CHECK_DELAY_MS,
+      checkIntervalMs: options.checkIntervalMs ?? DEFAULT_UPDATE_CHECK_INTERVAL_MS,
       phaseTimeoutsMs: {
         checking: options.checkTimeoutMs ?? DEFAULT_PHASE_TIMEOUTS.checking,
         downloading: options.downloadStallTimeoutMs ?? DEFAULT_PHASE_TIMEOUTS.downloading,
@@ -298,7 +299,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
 
     this.#checksScheduled = scheduleChecks;
     if (scheduleChecks && this.#options.enabled) {
-      this.#scheduleCheck(this.#options.initialCheckDelayMs);
+      this.#scheduleCheck(this.#options.initialCheckDelayMs, true);
     }
   }
 
@@ -306,7 +307,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     if (!this.#started) return;
     if (!this.#phaseTimer) this.#armPhaseTimer();
     if (!this.#checksScheduled || !this.#options.enabled || this.#checkTimer) return;
-    this.#scheduleCheck(this.#options.initialCheckDelayMs);
+    this.#scheduleCheck(this.#options.initialCheckDelayMs, true);
   }
 
   getStatus(): UpdateStatus {
@@ -376,7 +377,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       message: null,
       errorCode: null,
     });
-    if (!managed && this.#options.enabled) this.#scheduleCheck(this.#options.initialCheckDelayMs);
+    if (!managed && this.#options.enabled) this.#scheduleCheck(this.#options.initialCheckDelayMs, true);
   }
 
   setHostState(state: HostUpdateState): void {
@@ -741,9 +742,14 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     });
   }
 
-  #scheduleCheck(delayMs: number): void {
+  #jitteredCheckDelay(delayMs: number, initial: boolean): number {
+    if (delayMs <= 0) return 0;
+    return initial ? Math.round(delayMs * (1 + Math.random())) : Math.round(delayMs * (0.75 + Math.random() * 0.5));
+  }
+
+  #scheduleCheck(delayMs: number, initial = false): void {
     if (this.#checkTimer) clearTimeout(this.#checkTimer);
-    this.#checkTimer = setTimeout(() => this.#fork(this.#check(false)), delayMs);
+    this.#checkTimer = setTimeout(() => this.#fork(this.#check(false)), this.#jitteredCheckDelay(delayMs, initial));
     this.#checkTimer.unref?.();
   }
 

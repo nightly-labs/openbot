@@ -97,7 +97,7 @@ jobs:
           fi
           lane_unless desktop '^(apps/(auth-api|browser-extension|mobile|mobile-updates|site-router|status)|docker|remote)/'
           lane api '^(apps/(auth-api|site-router)|src/renderer|resources)/|^(apps/mobile/)?CHANGELOG\.md$'
-          lane remote '^(remote|scripts)/'
+          lane remote '^(remote|scripts)/|^src/main/(team-webrtc-host-gateway|host-live-connection)\.ts$'
           lane storybook '^(src|apps/(auth-api|status)|\.storybook|resources|marketplace|build)/'
           lane schema '^(src/backend/|scripts/released-schema-fixtures\.ts$)'
           lane surfaces '^(apps/(browser-extension|mobile|mobile-updates|site-router|status)|remote|scripts)/'
@@ -276,6 +276,27 @@ jobs:
       - name: Run the Signal E2E test
         run: bun run test:signal
 
+      - name: Run the Signal cross-home E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-cross-home
+
+      - name: Run the Signal host home check E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-host-home-check
+      - name: Run the Signal same-home handoff E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-handoff
+      - name: Run the Signal ingress on any home E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-ingress-any-home
+      - name: Run the Signal host home ingress E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-host-home-ingress
+
+      - name: Run the host Signal home follow E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:host-signal-home-follow
+
       - name: Run the direct remote protocol E2E test
         if: ${{ !cancelled() }}
         run: bun run test:remote-protocol
@@ -283,6 +304,26 @@ jobs:
       - name: Run the account service server list E2E test
         if: ${{ !cancelled() }}
         run: bun run test:host-list-batch
+
+      - name: Run the owner transfer server list E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:owner-transfer-host-list
+
+      - name: Run the owner transfer server drop E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:owner-transfer-host-drop
+
+      - name: Run the client home watch E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:client-home-watch
+
+      - name: Run the web hidden host peers E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:web-hidden-host-peers
+
+      - name: Run the browser extension reconnect backoff E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:browser-extension-reconnect-backoff
 
       - name: Run the account service database replica E2E test
         if: ${{ !cancelled() }}
@@ -292,6 +333,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:d1-request-session
 
+      - name: Run the account access token E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:account-access-token
+
+      - name: Run the host live client E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:host-live-client
+
+      - name: Run the account live presence client E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:account-live-presence-client
+
       - name: Upload the Signal E2E report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -299,8 +352,20 @@ jobs:
           name: signal-security-e2e
           path: |
             .openbot-build/signal-security-e2e/
+            .openbot-build/signal-cross-home/
+            .openbot-build/signal-host-home-check/
+            .openbot-build/client-home-watch/
+            .openbot-build/web-hidden-host-peers-e2e/
+            .openbot-build/browser-extension-reconnect-backoff-e2e/
+            .openbot-build/host-live-client/
+            .openbot-build/account-live-presence-client/
+            .openbot-build/signal-handoff/
+            .openbot-build/signal-ingress-any-home/
+            .openbot-build/signal-host-home-ingress/
+            .openbot-build/host-signal-home-follow-e2e/
             .openbot-build/remote-protocol-e2e/
             .openbot-build/d1-request-session-e2e/
+            .openbot-build/account-access-token/
           if-no-files-found: ignore
 
   automation-cli-e2e:
@@ -529,6 +594,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:hosted-update-idle-wait
 
+      - name: Run the hosted stuck setup restart E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:hosted-stuck-setup-restart
+
       - name: Run the hosted watchdog E2E test
         if: ${{ !cancelled() }}
         run: bun run test:hosted-watchdog
@@ -628,6 +697,10 @@ jobs:
       - name: Run the Codex warning banner E2E test
         if: ${{ !cancelled() }}
         run: bun run test:codex-warning-banner
+
+      - name: Run the Codex lost steer E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:codex-lost-steer
 
       - name: Run the usage read pacing E2E test
         if: ${{ !cancelled() }}
@@ -957,12 +1030,17 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:skill-revision
 
+      - name: Run the agent terminal E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:agent-terminal
+
       - name: Upload the reports
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: reverse-actions-e2e
           path: |
+            .openbot-build/agent-terminal-e2e/
             .openbot-build/team-api-legacy-clients-e2e/
             .openbot-build/team-protocol-v10-e2e/
             .openbot-build/team-webrtc-wire-parity-e2e/
@@ -988,6 +1066,7 @@ jobs:
             .openbot-build/agent-create-retry-e2e/
             .openbot-build/update-host-takeover-e2e/
             .openbot-build/hosted-update-idle-wait-e2e/
+            .openbot-build/hosted-stuck-setup-restart-e2e/
             .openbot-build/hosted-watchdog-e2e/
             .openbot-build/messaging-pause-resume-e2e/
             .openbot-build/messaging-discord-access-e2e/
@@ -1012,6 +1091,7 @@ jobs:
             .openbot-build/codex-usage-metering-e2e/
             .openbot-build/codex-usage-reset-e2e/
             .openbot-build/codex-capacity-retry-e2e/
+            .openbot-build/codex-lost-steer-e2e/
             .openbot-build/usage-read-pacing-e2e/
             .openbot-build/routine-fresh-session-e2e/
             .openbot-build/routine-report-failure-e2e/
@@ -1556,6 +1636,18 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 3
+
+      - name: Run the account Worker cost E2E test
+        run: bun run test:worker-cost
+
+      - name: Upload the account Worker cost report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: worker-cost-report
+          path: .openbot-build/worker-cost/report.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   storybook:
     name: Storybook build
