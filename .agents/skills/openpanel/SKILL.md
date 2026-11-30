@@ -130,7 +130,7 @@ the two units and the script.
 ## Release health check
 
 `scripts/release-health.ts <version | latest>` compares a new release with the release before it over
-the same hours after each GitHub Release: finished starts, the share of the computers with a crash,
+the same hours after each GitHub Release: finished starts (starts with start kind `unknown`, the first start after an install, are left out), the share of the computers with a crash,
 a startup crash or a quit hang (each computer counts once, and an exit before a version change is
 skipped), and update arrivals, per platform and for
 servers. Crashes per 100 starts show only for information. It is the check before a staged rollout goes to 100%
