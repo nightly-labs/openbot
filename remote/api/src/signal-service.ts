@@ -79,6 +79,7 @@ import {
   type SlackDeliveryKind,
   type SlackDeliveryStatus,
   type TelegramCall,
+  WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
   type WebhookDeliveryStatus,
 } from "./protocol";
 import type { SignalRefusals } from "./state-snapshot";
@@ -177,6 +178,7 @@ interface AuthenticatedPeer {
   githubRepositories: string[];
   watchRelay: boolean;
   largeSlackBodies: boolean;
+  largeWebhookBodies: boolean;
   goAway: boolean;
   waitsForHost: boolean;
   turnCredentials: { iceServers: IceServer[]; issuedAt: number } | null;
@@ -1351,12 +1353,11 @@ export class SignalService {
 
   readonly deliverWebhook = Effect.fn("Signal.deliverWebhook")((routeId: string, delivery: WebhookDelivery) => {
     const socketId = this.#webhookRoutes.get(routeId);
-    if (
-      delivery.format &&
-      socketId !== undefined &&
-      this.#peers.get(socketId)?.webhookFormats.has(delivery.format) === false
-    )
+    const ingress = socketId === undefined ? undefined : this.#peers.get(socketId);
+    if (delivery.format && ingress?.webhookFormats.has(delivery.format) === false)
       return Effect.succeed<WebhookDeliveryResponse>(REFUSED_FORMAT);
+    if (ingress && !ingress.largeWebhookBodies && delivery.body.byteLength > WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT)
+      return Effect.succeed<WebhookDeliveryResponse>(TOO_LARGE);
     return this.#deliver("webhook", socketId, delivery.body, (requestId, bodyBase64) => ({
       type: "webhook-delivery",
       version: 1,
@@ -2164,6 +2165,7 @@ export class SignalService {
           ),
           watchRelay: message.peer === "ingress" && message.watchRelay === true,
           largeSlackBodies: message.peer === "ingress" && message.largeSlackBodies === true,
+          largeWebhookBodies: message.peer === "ingress" && message.largeWebhookBodies === true,
           goAway: message.peer !== "ingress" && message.goAway === true,
           waitsForHost: message.peer === "client" && message.waitForHost === true,
           turnCredentials: null,
