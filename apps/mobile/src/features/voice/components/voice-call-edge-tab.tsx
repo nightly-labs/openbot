@@ -298,6 +298,10 @@ function EdgeTab({
       settle(!(speed > FLING || (speed > -FLING && reveal.get() < 1 - OPEN_THRESHOLD)), -speed / travel);
     });
 
+  const tabContentStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: -sideValue.get() * (TAB_TUCK / 2) * (1 - lift.get()) }],
+  }));
+
   const tabStyle = useAnimatedStyle(() => {
     const raised = lift.get();
     const hidden = Math.max(1 - presence.get(), reveal.get()) * (1 - raised);
@@ -374,15 +378,8 @@ function EdgeTab({
             isInteractive={liquidGlass}
             style={[glass(TAB_WIDTH / 2), { flex: 1 }]}
           >
-            <View
-              style={{
-                flex: 1,
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 12,
-                paddingLeft: side === 1 ? 0 : TAB_TUCK,
-                paddingRight: side === 1 ? TAB_TUCK : 0,
-              }}
+            <Animated.View
+              style={[{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }, tabContentStyle]}
             >
               {speaker ? (
                 <BloubAvatarPreview
@@ -400,7 +397,7 @@ function EdgeTab({
               ) : (
                 <LevelBars level={live.level} breathing={busy} reduced={reduced} color={ink} />
               )}
-            </View>
+            </Animated.View>
           </GlassView>
         </Animated.View>
       </GestureDetector>
