@@ -137,8 +137,8 @@ import { Route as V1AgentTemplatesIndexRouteImport } from './routes/v1/agent-tem
 import { Route as V1AgentTemplatesTemplateIdRouteImport } from './routes/v1/agent-templates/$templateId'
 import { Route as V1AgentTemplatesMineRouteImport } from './routes/v1/agent-templates/mine'
 import { Route as V1AppMinimumVersionRouteImport } from './routes/v1/app/minimum-version'
-import { Route as V1AuthLogoutRouteImport } from './routes/v1/auth/logout'
 import { Route as V1AuthAccessTokenRouteImport } from './routes/v1/auth/access-token'
+import { Route as V1AuthLogoutRouteImport } from './routes/v1/auth/logout'
 import { Route as V1AvatarsUserIdRouteImport } from './routes/v1/avatars/$userId'
 import { Route as V1BrowserExtensionXRulesRouteImport } from './routes/v1/browser-extension/x-rules'
 import { Route as V1FeedbackSimilarRouteImport } from './routes/v1/feedback/similar'
@@ -236,8 +236,8 @@ import { Route as V2RemoteInvitesPreviewRouteImport } from './routes/v2/remote/i
 import { Route as V2RemoteOwnerTransfersIndexRouteImport } from './routes/v2/remote/owner-transfers/index'
 import { Route as V2RemoteResumeValidateRouteImport } from './routes/v2/remote/resume/validate'
 import { Route as V2RemoteResumeValidateBatchRouteImport } from './routes/v2/remote/resume/validate-batch'
-import { Route as V2RemoteSignalHostsHomedElsewhereRouteImport } from './routes/v2/remote/signal-hosts/homed-elsewhere'
 import { Route as V2RemoteSessionsIndexRouteImport } from './routes/v2/remote/sessions/index'
+import { Route as V2RemoteSignalHostsHomedElsewhereRouteImport } from './routes/v2/remote/signal-hosts/homed-elsewhere'
 import { Route as V2RemoteSlackRouteValidateRouteImport } from './routes/v2/remote/slack-route/validate'
 import { Route as V2RemoteTelegramRouteLinkRouteImport } from './routes/v2/remote/telegram-route/link'
 import { Route as V2RemoteTelegramRouteValidateRouteImport } from './routes/v2/remote/telegram-route/validate'
@@ -5491,18 +5491,18 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V2RemoteResumeValidateBatchRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/v2/remote/signal-hosts/homed-elsewhere': {
-      id: '/v2/remote/signal-hosts/homed-elsewhere'
-      path: '/v2/remote/signal-hosts/homed-elsewhere'
-      fullPath: '/v2/remote/signal-hosts/homed-elsewhere'
-      preLoaderRoute: typeof V2RemoteSignalHostsHomedElsewhereRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/v2/remote/sessions/': {
       id: '/v2/remote/sessions/'
       path: '/v2/remote/sessions'
       fullPath: '/v2/remote/sessions/'
       preLoaderRoute: typeof V2RemoteSessionsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v2/remote/signal-hosts/homed-elsewhere': {
+      id: '/v2/remote/signal-hosts/homed-elsewhere'
+      path: '/v2/remote/signal-hosts/homed-elsewhere'
+      fullPath: '/v2/remote/signal-hosts/homed-elsewhere'
+      preLoaderRoute: typeof V2RemoteSignalHostsHomedElsewhereRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v2/remote/slack-route/validate': {
@@ -6472,7 +6472,8 @@ const rootRouteChildren: RootRouteChildren = {
   V2RemoteInvitesPreviewRoute: V2RemoteInvitesPreviewRoute,
   V2RemoteResumeValidateRoute: V2RemoteResumeValidateRoute,
   V2RemoteResumeValidateBatchRoute: V2RemoteResumeValidateBatchRoute,
-  V2RemoteSignalHostsHomedElsewhereRoute: V2RemoteSignalHostsHomedElsewhereRoute,
+  V2RemoteSignalHostsHomedElsewhereRoute:
+    V2RemoteSignalHostsHomedElsewhereRoute,
   V2RemoteSlackRouteValidateRoute: V2RemoteSlackRouteValidateRoute,
   V2RemoteTelegramRouteLinkRoute: V2RemoteTelegramRouteLinkRoute,
   V2RemoteTelegramRouteValidateRoute: V2RemoteTelegramRouteValidateRoute,
