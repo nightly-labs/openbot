@@ -38,6 +38,13 @@ class StagedReleaseUpdater extends EventEmitter {
   getStatus = () => this.status;
   checkForUpdates = () => Effect.sync(() => this.status);
   downloadUpdate = () => Effect.sync(() => this.status);
+  stages = 0;
+  stageGate: Promise<void> = Promise.resolve();
+  stageUpdate = () =>
+    Effect.promise(() => {
+      this.stages += 1;
+      return this.stageGate;
+    });
   installUpdate = () =>
     Effect.sync(() => {
       this.installs += 1;
@@ -196,6 +203,36 @@ await until("the install that ignores agent setup that never finished", () => st
 assert.ok(hasLine(stuckSetup.log, "It ignored: initialization."), "The ignored agent setup was not logged.");
 await Effect.runPromise(stuckSetup.requested.dispose());
 
+const turnDuringStageState: HostState = {
+  agentTurn: false,
+  browserView: false,
+  remoteDesktop: false,
+  browserControls: 0,
+  providerIdleWait: false,
+  providerOperation: false,
+  clientInUse: false,
+};
+const turnDuringStage = hostedServer(turnDuringStageState, null);
+let finishStage = () => {};
+turnDuringStage.updater.stageGate = new Promise((done) => {
+  finishStage = done;
+});
+await until("the start of the stage", () => turnDuringStage.updater.stages === 1);
+turnDuringStageState.agentTurn = true;
+finishStage();
+await until("the wait for the agent turn that started during the stage", () =>
+  hasLine(turnDuringStage.log, "waits for: agent-turn."),
+);
+await morePolls(turnDuringStage, POLLS_PAST_MAXIMUM);
+assert.equal(
+  turnDuringStage.updater.installs,
+  0,
+  "The release installed over an agent turn that started during the stage.",
+);
+turnDuringStageState.agentTurn = false;
+await until("the install after the agent turn", () => turnDuringStage.updater.installs === 1);
+await Effect.runPromise(turnDuringStage.requested.dispose());
+
 const unlimitedState: HostState = { ...providerState, providerOperation: false, browserView: true };
 const unlimited = hostedServer(unlimitedState, null);
 await until("the logged wait without a maximum", () => hasLine(unlimited.log, "waits for: browser-view."));
@@ -229,6 +266,11 @@ const report = {
   pollMs: POLL_MS,
   hosted: { installs: hosted.updater.installs, announced: hosted.announced, log: hosted.log },
   providerOperation: { installs: provider.updater.installs, log: provider.log },
+  turnDuringStage: {
+    stages: turnDuringStage.updater.stages,
+    installs: turnDuringStage.updater.installs,
+    log: turnDuringStage.log,
+  },
   withoutMaximum: { installs: unlimited.updater.installs, log: unlimited.log },
   spread: { spreadMs: SPREAD_MS, installs: spread.updater.installs, log: spread.log },
 };

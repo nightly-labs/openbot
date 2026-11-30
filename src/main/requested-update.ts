@@ -11,7 +11,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import type { HostRestartState } from "@openbot/contracts/team-protocol/host-update-v1";
 import { sourceText } from "@openbot/i18n/source";
-import { Effect, Exit, Schema, Scope } from "effect";
+import { Effect, Exit, Result, Schema, Scope } from "effect";
 import { runCauseEffect } from "../backend/effect-boundary";
 import type { PreferenceFileFailure } from "./preference-file";
 import { RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
@@ -39,6 +39,7 @@ interface RequestedUpdateUpdater {
   checkForUpdates(): Effect.Effect<UpdateStatus, UpdateOperationFailure>;
   downloadUpdate(): Effect.Effect<UpdateStatus, UpdateOperationFailure>;
   installUpdate(): Effect.Effect<void, UpdateOperationFailure>;
+  stageUpdate(): Effect.Effect<void, UpdateOperationFailure>;
   setScheduledRestart(restart: ScheduledUpdateRestart | null): void;
   getAutoDownload(): boolean;
   setAutoDownload(enabled: boolean): Effect.Effect<void>;
@@ -312,6 +313,12 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
   readonly #attemptEffect = Effect.fn("RequestedUpdate.attempt")(function* (this: RequestedUpdate) {
     const schedule = this.#schedule;
     if (!schedule || this.#updater.getStatus().phase !== "ready") return;
+    const staged = yield* Effect.result(this.#updater.stageUpdate());
+    if (this.#schedule !== schedule || this.#installing) return;
+    if (Result.isFailure(staged)) {
+      this.#installFailed(schedule, staged.failure.cause);
+      return;
+    }
     const waitingFor = schedule.mode === "when-idle" ? this.#waitingFor(schedule) : [];
     const blockers = waitingFor.length > 0 ? this.#blockers(schedule, waitingFor) : [];
     if (blockers.length > 0) {
@@ -340,17 +347,7 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
       .installUpdate()
       .pipe(Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause })))
       .pipe(
-        Effect.catch((failure) =>
-          Effect.sync(() => {
-            const error = failure.cause;
-            this.#log(`The requested update restart failed: ${error instanceof Error ? error.message : String(error)}`);
-            if (this.#schedule === schedule) {
-              this.#installError = "install_failed";
-              if (schedule.memberId === null) this.#declinedVersion = this.#updater.getStatus().availableVersion;
-              this.#clear();
-            }
-          }),
-        ),
+        Effect.catch((failure) => Effect.sync(() => this.#installFailed(schedule, failure.cause))),
         Effect.ensuring(
           Effect.sync(() => {
             this.#installing = false;
@@ -358,6 +355,14 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
         ),
       );
   });
+
+  #installFailed(schedule: Schedule, error: unknown): void {
+    this.#log(`The requested update restart failed: ${error instanceof Error ? error.message : String(error)}`);
+    if (this.#schedule !== schedule) return;
+    this.#installError = "install_failed";
+    if (schedule.memberId === null) this.#declinedVersion = this.#updater.getStatus().availableVersion;
+    this.#clear();
+  }
 
   #waitingFor(schedule: Schedule): string[] {
     const { safeToRestart, reasons } = this.#describeReadiness();
