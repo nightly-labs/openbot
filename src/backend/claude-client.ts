@@ -1862,6 +1862,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     recovery.running = true;
     const reconnect = (name: string) =>
       providerCall(() => query.reconnectMcpServer?.(name)).pipe(
+        Effect.tap(() => Effect.sync(() => recovery.retries.delete(name))),
         Effect.catch((failure) =>
           Effect.sync(() =>
             queryLogger.warn("Claude could not connect again to an MCP server that it lost.", {
