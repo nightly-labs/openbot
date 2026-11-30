@@ -32,6 +32,8 @@ interface FinishCheckStep extends ConversationTraceStep {
 
 export interface FinishCheckInput {
   request: readonly string[];
+  replies?: readonly string[];
+  later?: readonly Pick<ConversationMessage, "author" | "text">[];
   context: readonly Pick<ConversationMessage, "author" | "text">[];
   steps: readonly FinishCheckStep[];
   plan: ConversationPlan | null;
@@ -117,6 +119,24 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     "<request>",
     ...input.request.map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
     "</request>",
+    ...(input.replies && input.replies.length > 0
+      ? [
+          "",
+          "The agent sent parts of this request to teammate agents. Their replies started the agent's last turn. They are evidence of the work, not a new request:",
+          "<teammate-replies>",
+          ...input.replies.slice(-EARLIER_ANSWERS).map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
+          "</teammate-replies>",
+        ]
+      : []),
+    ...(input.later && input.later.length > 0
+      ? [
+          "",
+          "The chat after the request and before the teammate replies, oldest first. A later user message can change or stop the request:",
+          "<later-chat>",
+          ...input.later.map((message) => `${message.author}: ${clip(oneLine(message.text), CONTEXT_CHARACTERS)}`),
+          "</later-chat>",
+        ]
+      : []),
     ...(input.context.length > 0
       ? [
           "",
