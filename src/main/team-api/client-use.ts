@@ -90,6 +90,7 @@ import { PROVIDER_USE_ROUTES } from "@openbot/contracts/team-protocol/provider-u
 import { PROVIDERS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/providers-v1";
 import { PROVIDERS_RUNTIMES_V2_ROUTES } from "@openbot/contracts/team-protocol/providers-v2";
 import { PUSH_NOTIFICATION_THREADS_ROUTES } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
+import { PUSH_NOTIFICATION_VOICE_CALL_ROUTES } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { ANDROID_PUSH_NOTIFICATIONS_ROUTES } from "@openbot/contracts/team-protocol/push-notifications-android-v1";
 import { PUSH_NOTIFICATIONS_ROUTES } from "@openbot/contracts/team-protocol/push-notifications-v1";
 import { ROUTINE_PAUSE_REASONS_ROUTES } from "@openbot/contracts/team-protocol/routine-pause-reasons-v1";
@@ -192,6 +193,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   ANDROID_PUSH_NOTIFICATIONS_ROUTES.register,
   ANDROID_PUSH_NOTIFICATIONS_ROUTES.remove,
   PUSH_NOTIFICATION_THREADS_ROUTES.set,
+  PUSH_NOTIFICATION_VOICE_CALL_ROUTES.set,
   STORAGE_ROUTES.usage,
   STORAGE_DISK_ROUTES.disk,
   STORAGE_USER_FILES_ROUTES.disk,

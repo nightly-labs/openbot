@@ -45,7 +45,7 @@ Pod::Spec.new do |s|
 
   s.source_files = "*.swift"
   s.vendored_frameworks = 'vendor/SherpaOnnxC.xcframework'
-  s.frameworks = 'AVFoundation'
+  s.frameworks = 'AVFoundation', 'Speech'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     'SWIFT_COMPILATION_MODE' => 'wholemodule'
