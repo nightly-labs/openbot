@@ -187,11 +187,6 @@ export function createWorkspace(
     chat: null,
     prompts: [],
   });
-  const pictures = createAgentPictures(request, (agentId, picture) =>
-    setState((draft) => {
-      draft.pictures[agentId] = picture;
-    }),
-  );
   const has = (capability: string) => capabilities.includes(capability);
   const sync = syncLink
     ? createClientSync({
@@ -208,6 +203,11 @@ export function createWorkspace(
   let syncPaused = false;
   const request: TeamApiRequest = (method, path, decode, body, upload) =>
     hostRequest(method, path, decode, body, upload).finally(() => sync?.wrote(method, path));
+  const pictures = createAgentPictures(request, (agentId, picture) =>
+    setState((draft) => {
+      draft.pictures[agentId] = picture;
+    }),
+  );
   const raw = (method: string, path: string, body?: TeamProtocolV2Json) =>
     request(method, path, (value) => value, body);
   let readsTimer: ReturnType<typeof setTimeout> | null = null;
