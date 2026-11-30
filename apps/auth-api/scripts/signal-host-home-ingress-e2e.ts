@@ -502,7 +502,6 @@ const ports = {
   dns: dnsServer.address().port,
   botApi: botApiPort,
 };
-const signalsStartedAt = Date.now();
 const homeA: Home = {
   id: "a",
   signalPort: aSignal,
@@ -527,6 +526,7 @@ const remember = (host: IngressHost) => {
 try {
   await waitForEntryState(homeA, true);
   await waitForEntryState(homeB, false);
+  const signalsReadyAt = Date.now();
   logger.info("Signal a is the entry and Signal b is not. The host's Signal home is b.");
 
   for (const value of [undefined, "off"]) {
@@ -588,7 +588,7 @@ try {
   });
 
   await check("The host socket opens on home b, and webhooks sent to the entry reach it there", async () => {
-    await until(() => Date.now() > signalsStartedAt + SIGNAL_START_RESUME_WINDOW_MS, "Signal start resume window");
+    await until(() => Date.now() > signalsReadyAt + SIGNAL_START_RESUME_WINDOW_MS, "Signal start resume window");
     const tickets = await ingressTickets("place", ROUTES);
     const host = remember(await connectIngress(tickets));
     const before = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };

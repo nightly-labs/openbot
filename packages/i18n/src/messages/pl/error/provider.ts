@@ -91,12 +91,17 @@ export const messages = {
   "error.provider.downloadNoData": "Pobieranie środowiska uruchomieniowego nie zwróciło danych.",
   "error.provider.downloadStalled":
     "Pobieranie zatrzymało się, ponieważ przez minutę nie dotarły żadne dane. Sprawdź połączenie z internetem, a potem spróbuj ponownie.",
+  "error.provider.downloadUnreachable":
+    "Nie udało się pobrać pliku środowiska uruchomieniowego. Sprawdź połączenie z internetem, a potem spróbuj ponownie.",
   "error.provider.downloadSize": "Pobrane środowisko uruchomieniowe ma nieoczekiwany rozmiar.",
   "error.provider.downloadIntegrity": "Pobrane środowisko uruchomieniowe nie przeszło kontroli integralności.",
   "error.provider.runtimeReplacing":
     "Nie udało się zainstalować środowiska uruchomieniowego, ponieważ inna instancja je zastępuje.",
   "error.provider.runtimeFilesInUse":
     "Nie udało się zainstalować środowiska uruchomieniowego, ponieważ inny program ma otwarte jego pliki. Zamknij go i spróbuj ponownie.",
+  "error.provider.runtimeInstallFailed":
+    "Pobieranie zakończyło się, ale OpenBot nie mógł zainstalować plików. Program antywirusowy lub inny program może je blokować. Spróbuj ponownie.",
+  "error.provider.runtimeSetupFailed": "OpenBot nie mógł dokończyć konfiguracji. Spróbuj ponownie.",
   "error.provider.metadataHttp": "Pobieranie metadanych środowiska uruchomieniowego nie powiodło się (HTTP {status}).",
   "error.provider.metadataIntegrity": "Metadane środowiska uruchomieniowego nie przeszły kontroli integralności.",
   "error.provider.diskSpace": "Za mało wolnego miejsca na dysku dla tego dostawcy.",
@@ -183,6 +188,8 @@ export const messages = {
     "{provider} nie otworzył nowego czatu na czas, więc ta wiadomość się nie rozpoczęła. Na komputerze, na którym działa OpenBot, otwórz Dostawcy, wybierz {provider} i kliknij Uruchom ponownie. Potem spróbuj jeszcze raz.",
   "error.provider.sessionResumeTimedOut":
     "{provider} nie otworzył tego czatu na czas, więc ta wiadomość się nie rozpoczęła. Na komputerze, na którym działa OpenBot, otwórz Dostawcy, wybierz {provider} i kliknij Uruchom ponownie. Potem spróbuj jeszcze raz.",
+  "error.provider.acpSessionOpenTimedOut":
+    "{provider} nie otworzył tego czatu na czas, więc ta wiadomość się nie rozpoczęła. Wyślij wiadomość ponownie.",
   "error.provider.serviceUnreachable":
     "{provider} nie może połączyć się ze swoją usługą. Sprawdź połączenie z internetem. OpenBot spróbuje ponownie.",
   "error.provider.serviceUnreachableRefresh":
@@ -283,6 +290,8 @@ export const messages = {
     "OpenCode nie połączył się z dostawcą modelu. Sprawdź połączenie sieciowe komputera, na którym działa OpenBot, a potem spróbuj ponownie.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT nadal przygotowuje swoją lokalną historię po wcześniejszym uruchomieniu. Poczekaj kilka minut, a potem spróbuj ponownie.",
+  "error.provider.codexWorkspaceMissing":
+    "{provider} nie zaakceptował wybranego obszaru roboczego. Zaloguj się ponownie i wybierz konto osobiste lub inny obszar roboczy.",
   "error.provider.codexThreadInUse":
     "Inna aplikacja Codex ma otwarty ten czat, na przykład aplikacja Codex na komputer, Codex CLI lub rozszerzenie IDE. Tylko jedna aplikacja naraz może pisać do czatu Codex. Zamknij czat w tamtej aplikacji, a potem wyślij wiadomość ponownie.",
   "error.provider.realtimeLimitZero":

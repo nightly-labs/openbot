@@ -85,10 +85,15 @@ export const messages = {
   "error.provider.downloadNoData": "لم يُرجع تنزيل بيئة التشغيل أي بيانات.",
   "error.provider.downloadStalled":
     "توقف التنزيل لأنه لم تصل أي بيانات لمدة دقيقة. تحقق من الاتصال بالإنترنت، ثم حاول مرة أخرى.",
+  "error.provider.downloadUnreachable":
+    "تعذّر على OpenBot تنزيل أحد ملفات بيئة التشغيل. تحقق من الاتصال بالإنترنت، ثم حاول مرة أخرى.",
   "error.provider.downloadSize": "حجم تنزيل بيئة التشغيل غير متوقع.",
   "error.provider.downloadIntegrity": "فشل تنزيل بيئة التشغيل في فحص السلامة.",
   "error.provider.runtimeReplacing": "تعذّر تثبيت بيئة التشغيل لأن نسخة أخرى تستبدلها.",
   "error.provider.runtimeFilesInUse": "تعذّر تثبيت بيئة التشغيل لأن برنامجًا آخر يفتح ملفاتها. أغلقه وأعد المحاولة.",
+  "error.provider.runtimeInstallFailed":
+    "اكتمل التنزيل، لكن تعذّر على OpenBot تثبيت الملفات. قد يحظرها برنامج مكافحة الفيروسات أو برنامج آخر. حاول مرة أخرى.",
+  "error.provider.runtimeSetupFailed": "تعذّر على OpenBot إكمال الإعداد. حاول مرة أخرى.",
   "error.provider.metadataHttp": "فشل تنزيل بيانات تعريف بيئة التشغيل برمز HTTP {status}.",
   "error.provider.metadataIntegrity": "فشلت بيانات تعريف بيئة التشغيل في فحص السلامة.",
   "error.provider.diskSpace": "لا توجد مساحة قرص فارغة كافية لهذا المزوّد.",
@@ -170,6 +175,8 @@ export const messages = {
     "لم يفتح {provider} محادثة جديدة في الوقت المحدد، لذلك لم تبدأ هذه الرسالة. على الكمبيوتر الذي يشغّل OpenBot، افتح المزوّدون، واختر {provider}، وانقر إعادة التشغيل. ثم حاول مرة أخرى.",
   "error.provider.sessionResumeTimedOut":
     "لم يفتح {provider} هذه المحادثة في الوقت المحدد، لذلك لم تبدأ هذه الرسالة. على الكمبيوتر الذي يشغّل OpenBot، افتح المزوّدون، واختر {provider}، وانقر إعادة التشغيل. ثم حاول مرة أخرى.",
+  "error.provider.acpSessionOpenTimedOut":
+    "لم يفتح {provider} هذه المحادثة في الوقت المحدد، لذلك لم تبدأ هذه الرسالة. أرسل الرسالة مرة أخرى.",
   "error.provider.serviceUnreachable":
     "لا يستطيع {provider} الاتصال بخدمته. تحقّق من اتصال الإنترنت. سيعيد OpenBot المحاولة.",
   "error.provider.serviceUnreachableRefresh":
@@ -266,6 +273,8 @@ export const messages = {
   "error.provider.opencodeNetwork":
     "تعذّر على OpenCode الاتصال بمزوّد النموذج. تحقق من اتصال الشبكة للحاسوب الذي يشغّل OpenBot، ثم أعد المحاولة.\n{detail}",
   "error.provider.codexStateBusy": "لا يزال ChatGPT يجهّز سجله المحلي بعد تشغيل سابق. انتظر بضع دقائق، ثم أعد المحاولة.",
+  "error.provider.codexWorkspaceMissing":
+    "لم يقبل {provider} مساحة العمل التي اخترتها. سجّل الدخول مرة أخرى واختر حسابك الشخصي أو مساحة عمل أخرى.",
   "error.provider.codexThreadInUse":
     "تطبيق Codex آخر يفتح هذه الدردشة، مثل تطبيق Codex لسطح المكتب أو Codex CLI أو إضافة IDE. يمكن لتطبيق واحد فقط في كل مرة أن يكتب في دردشة Codex. أغلق الدردشة في ذلك التطبيق، ثم أرسل رسالتك مرة أخرى.",
   "error.provider.realtimeLimitZero":

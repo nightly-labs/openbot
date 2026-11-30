@@ -109,6 +109,7 @@ export const messages = {
   "composer.voice.recording": "音声の録音",
   "composer.voice.limitSoon": "あと {seconds} 秒で録音が止まります。",
   "composer.voice.limitReached": "10 分の上限に達したため録音を停止しました。話した内容はメッセージに入っています。",
+  "composer.voice.microphoneStopped": "マイクが停止しました。それまでに話した内容はメッセージに入っています。",
   "composer.voice.languageNotice":
     "音声入力が認識できるのは英語など 25 のヨーロッパ言語です。ほかの言語には大きなモデル（{size}）が必要で、テキストは停止後に表示されます。",
   "composer.voice.languageNotice.action": "別の言語を話す",
@@ -152,6 +153,11 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "Claude の応答が速くなりますが、トークンあたりの料金が高くなります。Claude サブスクリプションでは、プランの使用量が残っていても、高速モードは常に使用クレジットを使います。",
   "composer.fastMode.confirm": "オンにする",
+  "composer.unsavedKey.title": "先にキーを保存しますか？",
+  "composer.unsavedKey.description":
+    "フォームにキーを入力しましたが、まだ保存していません。今メッセージを送信すると、フォームが閉じてキーは失われます。",
+  "composer.unsavedKey.save": "保存して送信",
+  "composer.unsavedKey.send": "キーなしで送信",
   "composer.context.label": "コンテキスト使用率 {percent}",
   "composer.context.labelEstimated": "コンテキスト使用率 約 {percent}",
   "composer.context.labelCompacting": "コンテキストを圧縮しています",

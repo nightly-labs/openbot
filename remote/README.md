@@ -354,6 +354,65 @@ each relay every 5 minutes.
 Production uses `turn2.openbot.run` on the second Signal machine as the second relay; see
 [the deployment procedure](../docs/remote-session-deployment.md#second-signal-machine).
 
+## TURN on port 443
+
+Some networks (hotels, offices, schools, some countries) allow only TCP 80 and 443. There the relay
+URLs on 3478 and 5349 fail, and a connection that needs a relay fails with `webrtc/ice/failed`.
+`TURN_TLS_PORT=443` makes Signal give `turns:<relay>:443` in place of `turns:<relay>:5349`. The number
+of URLs, and so of allocations, does not change. The default stays 5349.
+
+Signal gives one port for all its relays, so set 443 only when the machine of each relay in
+`TURN_HOST` and `TURN_EXTRA_HOSTS` has this setup:
+
+1. `apt install libnginx-mod-stream`. Copy `nginx/openbot-remote-stream.conf` to `/etc/nginx/` and add
+   `include /etc/nginx/openbot-remote-stream.conf;` to `/etc/nginx/nginx.conf`, at the top level, after
+   the `modules-enabled` include.
+2. In each HTTPS server of the machine, replace the `listen 443` lines with these three:
+
+   ```nginx
+   listen 127.0.0.1:8444 ssl proxy_protocol;
+   set_real_ip_from 127.0.0.1;
+   real_ip_header proxy_protocol;
+   ```
+
+   nginx then gives the client address in `$remote_addr` and `X-Forwarded-For` as before.
+3. `nginx -t`, then `systemctl reload nginx`. If the reload fails, nginx keeps the old configuration.
+4. Check `/health/ready` and `/health/turn` on the machine, and that the access log shows client
+   addresses, not `127.0.0.1`. Then allocate through 443 without changing a client. On the machine,
+   from a checkout of the release:
+
+   ```sh
+   slot=$(docker ps --format '{{.Names}}' | grep -E '^openbot-remote-remote-api-(blue|green)-1$' | head -1)
+   docker exec -i "$slot" sh -c 'cd /app/remote/api && bun -e "$(cat)" turn-<home>.openbot.run 443' < remote/scripts/turn-tls-probe.ts
+   ```
+
+   It sends the relay name as SNI and makes one allocation. Then it sends data through the relay to a
+   UDP socket on the machine and back, and frees the allocation. It never prints the secret or the
+   credentials. It must show `Relayed data in both directions: success`: an allocation alone does not
+   prove that peers can reach the relay. The optional third argument is the address to connect to, when
+   it is not the relay name. `bun -e` puts the arguments right after `bun`, and the probe reads them
+   from there.
+5. Set `TURN_TLS_PORT=443` in `/opt/openbot/remote/.env.production` and run `remote/scripts/signal-handoff.sh`.
+   The new slot reads the file; the old slot keeps its sockets until the handoff moves them.
+
+The stream reads only the server name (SNI) of each TLS connection and does not decrypt it, so it adds
+almost no CPU. A `turn*.openbot.run` name goes to coturn; every other name goes to the HTTPS servers on
+`127.0.0.1:8444`. Thus no HTTPS server on the machine can keep a `listen 443`. Each proxied connection
+uses two nginx connections, and a TURN one uses three, so check `worker_connections` (see "Production
+requirements"). The stream keeps an idle connection for 1 day, because a Signal WebSocket can stay open
+that long (`proxy_read_timeout 1d` in the HTTPS server). coturn closes a TURN connection when its
+allocation ends.
+
+coturn reads only the binary PROXY protocol, which nginx cannot send. So a second stream server removes
+the PROXY header and connects to coturn on the address that the client connected to
+(`$proxy_protocol_server_addr`), not on `127.0.0.1`. coturn binds the relay to the address of the
+connection it accepts, so a connection to `127.0.0.1:5349` gives a relay on `127.0.0.1` that no peer can
+reach, although the allocation succeeds. coturn sees the machine's own address as the client of each TLS
+connection on 443. Port 5349 stays open.
+
+To roll back, set `TURN_TLS_PORT` back to 5349 and run `remote/scripts/signal-handoff.sh` first; then restore the
+`listen 443` lines and remove the include.
+
 Current hosts advertise `multiplex: true` and support independent device sessions at the same time.
 Reconnecting one session replaces only that session's Signal socket. Disconnecting or revoking one device
 must not end another device's session. Legacy hosts that omit `multiplex` keep the one-client limit:

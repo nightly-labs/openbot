@@ -1,22 +1,22 @@
-import { siteLimitForPlan } from "@openbot/contracts/billing";
 import type { HostedServerCatalogPlan, HostedServerList, HostedServerSummary } from "@openbot/contracts/hosted-servers";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { skipToken, useQuery } from "@tanstack/react-query";
+import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import { Button, Chip, Skeleton, Typography } from "heroui-native";
+import { Button, Skeleton, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Monitor from "lucide-react-native/icons/monitor";
+import Cloud from "lucide-react-native/icons/cloud";
 import Ticket from "lucide-react-native/icons/ticket";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import type { MobileSession } from "@/features/auth/api/mobile-auth";
 import { useMobileSession, useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { hostedServerCalls } from "@/features/servers/api/hosted-servers";
-import { LocalServerOptions } from "@/features/servers/components/local-server-options";
+import { CloudServerBackdrop } from "@/features/servers/components/cloud-server-hero";
+import { LocalServerRow, useLocalServerComputers } from "@/features/servers/components/local-server-options";
 import {
   hostedServerListState,
   ownedHostedServers,
@@ -24,7 +24,10 @@ import {
   useHostedServerAvailability,
 } from "@/features/servers/model/hosted-server-availability";
 import { hostedServerInSetup, HOSTED_PLAN_TEXT as PLAN_TEXT } from "@/features/servers/model/hosted-server-plans";
+import { useServerPlush } from "@/features/servers/model/server-plush";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import { hexColor } from "@/features/settings/model/credit-pack-look";
+import { useStoreOffers } from "@/features/settings/model/store-offers";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
@@ -67,8 +70,11 @@ export function HostedServerPlansScreen() {
     retry: false,
   });
 
+  const backdrop = load.data ? plansBackdrop(load.data.list, load.data.plans, cloudServersOn) : !load.isError;
+
   return (
     <PlansContent>
+      {backdrop ? <CloudServerBackdrop /> : null}
       {load.data ? (
         <PlansReady
           plans={load.data.plans}
@@ -104,9 +110,11 @@ function PlansReady({
   cloudServersOn: boolean;
 }) {
   const { t } = useText();
+  const [foreground] = useThemeColor(["foreground"]);
+  const offers = useStoreOffers();
+  const computers = useLocalServerComputers();
   const owned = ownedHostedServers(list);
-  const showPlans = (devFeatureOverride("cloudServers") ?? (list.available && cloudServersOn)) && plans.length > 0;
-  const ownedPlans = new Set(owned.map((server) => server.plan));
+  const showPlans = plansShown(list, plans, cloudServersOn);
 
   return (
     <>
@@ -124,19 +132,60 @@ function PlansReady({
         </SettingsSection>
       ) : null}
 
-      {showPlans ? <ComputerSteps showChangePlan={owned.length > 0} /> : null}
-
-      {showPlans ? <PlanDetails plans={plans} ownedPlans={ownedPlans} /> : null}
-
-      <LocalServerOptions pathname="/hosted-server/local" />
-      <OtherOptions />
+      <SettingsSection footer={showPlans && !offers ? t("mobile.server.hosted.computerHint") : undefined}>
+        {showPlans ? (
+          <SettingsRow
+            leading={
+              <View className="mr-1">
+                <Cloud color={foreground} size={22} strokeWidth={1.8} />
+              </View>
+            }
+            supportingText={t("mobile.settings.billing.offers.serverHint")}
+            onPress={() => router.push("/hosted-server/offers")}
+          >
+            <Typography.Paragraph>
+              {owned.length > 0
+                ? t("mobile.settings.billing.offers.anotherServer")
+                : t("mobile.settings.billing.offers.server")}
+            </Typography.Paragraph>
+          </SettingsRow>
+        ) : null}
+        {computers.map((server) => (
+          <LocalServerRow
+            key={server.id}
+            serverId={server.id}
+            serverName={server.name}
+            pathname="/hosted-server/local"
+          />
+        ))}
+        <SettingsRow
+          leading={
+            <View className="mr-1">
+              <Ticket color={foreground} size={22} strokeWidth={1.8} />
+            </View>
+          }
+          supportingText={t("mobile.server.hosted.joinHint")}
+          onPress={() => router.push("/hosted-server/join")}
+        >
+          <Typography.Paragraph>{t("mobile.server.hosted.join")}</Typography.Paragraph>
+        </SettingsRow>
+      </SettingsSection>
     </>
   );
+}
+
+function plansShown(list: HostedServerList, plans: HostedServerCatalogPlan[], cloudServersOn: boolean) {
+  return (devFeatureOverride("cloudServers") ?? (list.available && cloudServersOn)) && plans.length > 0;
+}
+
+function plansBackdrop(list: HostedServerList, plans: HostedServerCatalogPlan[], cloudServersOn: boolean) {
+  return plansShown(list, plans, cloudServersOn) || ownedHostedServers(list).length === 0;
 }
 
 function PlansContent({ children }: { children: ReactNode }) {
   return (
     <SheetScrollView
+      androidHeaderClearAtTop
       scrollEdgeEffect={false}
       contentContainerClassName="gap-6 px-4 pb-safe-offset-5 pt-5"
       keyboardDismissMode="interactive"
@@ -158,44 +207,50 @@ async function readPlans(session: MobileSession): Promise<PlansData> {
   return { plans: catalog.plans, list };
 }
 
+const LOADING_ROWS = ["first", "second", "third"] as const;
+
 function PlansLoading() {
   const { t } = useText();
   return (
     <View accessible accessibilityLabel={t("mobile.server.hosted.loading")} className="gap-6">
-      <View className="items-center gap-2 px-4 pt-1">
-        <Skeleton className="h-6 w-3/5 rounded-full" />
-        <Skeleton className="h-4 w-4/5 rounded-full" />
-        <Skeleton className="h-4 w-3/5 rounded-full" />
-      </View>
-      <View className="gap-2">
-        <Skeleton className="mx-4 h-3 w-16 rounded-full" />
-        <View className="overflow-hidden rounded-grouped bg-grouped">
-          {[0, 1, 2].map((index) => (
-            <View key={index}>
-              {index > 0 ? <View className="ml-4 h-px bg-grouped-border" /> : null}
-              <View className="gap-2 px-4 py-3">
-                <Skeleton className="h-4 w-24 rounded-full" />
+      <PlansHeader />
+      <View className="overflow-hidden rounded-grouped bg-grouped">
+        {LOADING_ROWS.map((row, index) => (
+          <View key={row}>
+            {index > 0 ? <View className="ml-4 h-px bg-grouped-border" /> : null}
+            <View className="min-h-12 flex-row items-center gap-3 px-4 py-3">
+              <Skeleton className="mr-1 size-[22px] rounded-md" />
+              <View className="min-w-0 flex-1 gap-2">
+                <Skeleton className="h-4 w-2/5 rounded-full" />
                 <Skeleton className="h-3 w-4/5 rounded-full" />
                 <Skeleton className="h-3 w-3/5 rounded-full" />
               </View>
             </View>
-          ))}
-        </View>
+          </View>
+        ))}
       </View>
     </View>
   );
 }
 
-function PlansHeader({ description }: { description: string }) {
+function PlansHeader({ description }: { description?: string }) {
   const { t } = useText();
   return (
-    <View className="items-center gap-2 px-4 pt-1">
+    <View className="items-center gap-2 px-4">
       <Typography.Heading type="h4" align="center">
         {t("mobile.server.hosted.intro.title")}
       </Typography.Heading>
-      <Typography.Paragraph type="body-sm" align="center" className="max-w-80 text-text-secondary">
-        {description}
-      </Typography.Paragraph>
+      {description === undefined ? (
+        <View className="w-full max-w-80 items-center gap-2 pt-1">
+          <Skeleton className="h-3 w-full rounded-full" />
+          <Skeleton className="h-3 w-11/12 rounded-full" />
+          <Skeleton className="h-3 w-1/2 rounded-full" />
+        </View>
+      ) : (
+        <Typography.Paragraph type="body-sm" align="center" className="max-w-80 text-text-secondary">
+          {description}
+        </Typography.Paragraph>
+      )}
     </View>
   );
 }
@@ -234,6 +289,25 @@ function ownedServerState(server: HostedServerSummary): OwnedServerState {
   }
 }
 
+const STATE_TEXT = {
+  active: "text-grouped-secondary",
+  danger: "text-danger-text",
+  muted: "text-grouped-secondary",
+} as const;
+const OWNED_PICTURE_SIZE = 36;
+
+function OwnedServerPicture({ serverId }: { serverId: string }) {
+  const blue = String(useCSSVariable("--openbot-credit-basic"));
+  const plush = useServerPlush(serverId, { shape: "nuage", color: hexColor(blue) }, OWNED_PICTURE_SIZE, 1).uri;
+  return (
+    <View style={{ width: OWNED_PICTURE_SIZE, height: OWNED_PICTURE_SIZE }}>
+      {plush ? (
+        <Image source={{ uri: plush }} style={{ width: OWNED_PICTURE_SIZE, height: OWNED_PICTURE_SIZE }} />
+      ) : null}
+    </View>
+  );
+}
+
 function OwnedServerRow({ server, listed }: { server: HostedServerSummary; listed: boolean }) {
   const { t, format } = useText();
   const [muted] = useThemeColor(["muted"]);
@@ -254,22 +328,24 @@ function OwnedServerRow({ server, listed }: { server: HostedServerSummary; liste
           })
         : t("mobile.server.hosted.serverPlan", { plan, interval });
   const inSetup = hostedServerInSetup(server, listed);
+  const tone = state === "running" ? "active" : state === "failed" || state === "planEnded" ? "danger" : "muted";
+  const dotColors = useCSSVariable([
+    "--openbot-credit-basic",
+    "--openbot-danger-text",
+    "--openbot-text-grouped-secondary",
+  ]);
+  const dot = String(dotColors[tone === "active" ? 0 : tone === "danger" ? 1 : 2]);
   const label = (
-    <Typography.Paragraph
-      type="body-xs"
-      className={
-        state === "running"
-          ? "text-success-text"
-          : state === "failed" || state === "planEnded"
-            ? "text-danger-text"
-            : "text-text-secondary"
-      }
-    >
-      {t(OWNED_STATE_TEXT[state])}
-    </Typography.Paragraph>
+    <View className="flex-row items-center gap-1.5">
+      <View className="size-2 rounded-full" style={{ backgroundColor: dot }} />
+      <Typography.Paragraph type="body-xs" weight="medium" className={STATE_TEXT[tone]}>
+        {t(OWNED_STATE_TEXT[state])}
+      </Typography.Paragraph>
+    </View>
   );
   return (
     <SettingsRow
+      leading={<OwnedServerPicture serverId={server.serverId} />}
       supportingText={supportingText}
       accessibilityLabel={`${server.name}, ${supportingText}, ${t(OWNED_STATE_TEXT[state])}`}
       trailing={
@@ -294,121 +370,5 @@ function OwnedServerRow({ server, listed }: { server: HostedServerSummary; liste
     >
       <Typography.Paragraph numberOfLines={1}>{server.name}</Typography.Paragraph>
     </SettingsRow>
-  );
-}
-
-function OtherOptions() {
-  const { t } = useText();
-  const [foreground] = useThemeColor(["foreground"]);
-  return (
-    <SettingsSection>
-      <SettingsRow
-        leading={<Ticket color={foreground} size={22} strokeWidth={1.8} />}
-        supportingText={t("mobile.server.hosted.joinHint")}
-        onPress={() => router.push("/hosted-server/join")}
-      >
-        <Typography.Paragraph>{t("mobile.server.hosted.join")}</Typography.Paragraph>
-      </SettingsRow>
-    </SettingsSection>
-  );
-}
-
-function PlanRow({ plan, current }: { plan: HostedServerCatalogPlan; current: boolean }) {
-  const { t } = useText();
-  const facts = t("mobile.server.hosted.planFacts", {
-    members: t("mobile.server.hosted.members", { count: plan.memberLimit }),
-    storage: t("mobile.server.hosted.storage", { count: plan.diskGb }),
-    sites: t("mobile.server.hosted.sites", { count: siteLimitForPlan(plan.id) }),
-    speed:
-      plan.relativeSpeed === 1
-        ? t("mobile.server.hosted.speedBase")
-        : t("mobile.server.hosted.speedFaster", { factor: plan.relativeSpeed }),
-  });
-  return (
-    <SettingsRow supportingText={facts}>
-      <View className="flex-row items-center gap-2">
-        <Typography.Paragraph weight="semibold">{t(PLAN_TEXT[plan.id].name)}</Typography.Paragraph>
-        {current ? (
-          <Chip size="sm" variant="soft" color="accent">
-            <Chip.Label>{t("mobile.server.hosted.currentPlan")}</Chip.Label>
-          </Chip>
-        ) : null}
-        {plan.soldOut && !current ? (
-          <Chip size="sm" variant="soft">
-            <Chip.Label>{t("mobile.server.hosted.soldOut")}</Chip.Label>
-          </Chip>
-        ) : null}
-      </View>
-      <Typography.Paragraph type="body-sm">{t(PLAN_TEXT[plan.id].summary)}</Typography.Paragraph>
-    </SettingsRow>
-  );
-}
-
-const COMPUTER_STEPS = [
-  "mobile.server.hosted.steps.open",
-  "mobile.server.hosted.steps.settings",
-  "mobile.server.hosted.steps.add",
-] as const satisfies readonly MobileTextKey[];
-
-function ComputerSteps({ showChangePlan }: { showChangePlan: boolean }) {
-  const { t, format } = useText();
-  const accent = String(useCSSVariable("--openbot-accent-text"));
-  return (
-    <View className="gap-4 rounded-grouped bg-grouped p-4">
-      <View className="flex-row items-center gap-3">
-        <View className="size-11 items-center justify-center rounded-xl bg-accent/15">
-          <Monitor color={accent} size={24} strokeWidth={1.8} />
-        </View>
-        <Typography.Paragraph weight="semibold" className="min-w-0 flex-1">
-          {t("mobile.server.hosted.steps.title")}
-        </Typography.Paragraph>
-      </View>
-      <View accessibilityRole="list" className="gap-3">
-        {COMPUTER_STEPS.map((key, index) => (
-          <View key={key} accessible className="flex-row gap-3">
-            <View className="min-h-6 min-w-6 items-center justify-center rounded-full border border-grouped-border px-1.5">
-              <Typography.Paragraph type="body-xs" weight="semibold" className="text-grouped-secondary">
-                {format.number(index + 1)}
-              </Typography.Paragraph>
-            </View>
-            <Typography.Paragraph className="min-w-0 flex-1">{t(key)}</Typography.Paragraph>
-          </View>
-        ))}
-      </View>
-      {showChangePlan ? (
-        <View className="gap-1 border-t border-grouped-border pt-4">
-          <Typography.Paragraph weight="semibold">{t("mobile.server.hosted.computer.change")}</Typography.Paragraph>
-          <Typography.Paragraph type="body-xs" className="text-grouped-secondary">
-            {t("mobile.server.hosted.computer.changeHint")}
-          </Typography.Paragraph>
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-function PlanDetails({
-  plans,
-  ownedPlans,
-}: {
-  plans: HostedServerCatalogPlan[];
-  ownedPlans: ReadonlySet<HostedServerCatalogPlan["id"]>;
-}) {
-  const { t } = useText();
-  const [muted] = useThemeColor(["muted"]);
-  const [open, setOpen] = useState(false);
-  const Disclosure = open ? ChevronDown : ChevronRight;
-  return (
-    <SettingsSection>
-      <SettingsRow
-        disclosure={false}
-        expanded={open}
-        trailing={<Disclosure size={18} color={muted} strokeWidth={1.5} style={open ? undefined : MIRROR_IN_RTL} />}
-        onPress={() => setOpen((value) => !value)}
-      >
-        <Typography.Paragraph>{t("mobile.server.hosted.plansToggle")}</Typography.Paragraph>
-      </SettingsRow>
-      {open ? plans.map((entry) => <PlanRow key={entry.id} plan={entry} current={ownedPlans.has(entry.id)} />) : null}
-    </SettingsSection>
   );
 }

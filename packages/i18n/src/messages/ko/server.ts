@@ -13,6 +13,9 @@ export const messages = {
   "server.connection.loading": "{name} 불러오는 중",
   "server.connection.connecting": "{name}에 연결하는 중",
   "server.connection.reconnecting": "{name}에 다시 연결하는 중",
+  "server.connection.unreachable": "{name}에 연결할 수 없어요",
+  "server.connection.unreachableHint":
+    "그 컴퓨터가 켜져 있고 OpenBot이 열려 있는지 확인하세요. 그렇다면 다른 네트워크를 사용해 보세요.",
   "server.connection.blocked": "{name}에 확인이 필요해요",
   "server.connection.nextRetry": "{seconds}초 후에 다시 시도해요.",
   "server.connection.wakeHint": "이 워크스페이스를 사용하거나 다시 시도를 선택하면 서버가 시작돼요.",
@@ -428,6 +431,14 @@ export const messages = {
   "server.settings.agentTaskLimit": "에이전트별 병렬 스레드",
   "server.settings.agentTaskLimitDescription": "자체 제한이 없는 각 에이전트가 동시에 실행할 수 있는 스레드 수입니다.",
   "server.settings.agentTaskLimitDefault": "기본값({count})",
+  "server.settings.agentLimit": "이 서버의 에이전트",
+  "server.settings.agentLimitDescription": {
+    other: "이 서버에 둘 수 있는 에이전트 수입니다. 지금 에이전트가 {count}개 있습니다.",
+  },
+  "server.settings.agentLimitDefault": "기본값({count})",
+  "server.settings.agentLimitOldApps":
+    "이 서버의 에이전트가 {count}개를 넘으면 최신 버전이 아닌 OpenBot 앱은 업데이트할 때까지 이 서버에 연결할 수 없습니다.",
+  "server.settings.agentLimitLoadFailed": "이 서버의 에이전트 제한을 불러올 수 없습니다.",
   "server.settings.mediaApprovalCredits": "다음 값을 넘으면 확인",
   "server.settings.mediaApprovalCreditsUnit": "크레딧",
   "server.settings.mediaApprovalCreditsLoadFailed": "이 서버의 크레딧 승인 한도를 불러오지 못했어요.",

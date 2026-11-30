@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.81.3",
+    "date": "2026-11-30",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. De knop “Verder werken”, het langere agentwerk en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Op de regel die zegt dat een agent is gestopt voor het einde van een verzoek, verschijnt een knop “Verder werken”. Die zegt de agent verder te gaan waar hij stopte."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agents blijven werken aan lange verzoeken zolang elke beurt voortgang maakt. Een agent stopt wanneer 3 beurten achter elkaar geen voortgang maken, of na 30 automatische vervolgstappen.",
+          "Agents kiezen zelf kleine details, zoals een naam of een bestandsformaat, en vertellen je welke ze hebben gekozen. Ze vragen alleen als jouw antwoord het resultaat verandert.",
+          "De serverlijst, je profiel en je credits worden binnen ongeveer 1 seconde bijgewerkt op je andere apparaten."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een Claude Code-agent herstelt zich wanneer Claude Code de opgeslagen sessie van een chat niet kan vinden. Eerder mislukte elk bericht met “No conversation found with session ID”.",
+          "Op een server waarbij je bent aangesloten, stopt een agentchat na een paar berichten niet meer met bijwerken.",
+          "Op Windows loopt OpenBot minder vast wanneer agentprogramma’s starten, stoppen of worden gecontroleerd, en in de eerste minuten na een update.",
+          "Wanneer Google de Gemini-modellen van je abonnement vergrendelt tot een resettijd, wacht een Antigravity-agent tot dat tijdstip of schakelt over naar zijn back-upmodel.",
+          "Een gehoste server start zichzelf één keer opnieuw wanneer zijn agents 15 minuten na de start van de server nog niet zijn gestart.",
+          "Chats doorzoeken gaat sneller, en chatantwoorden verschijnen sneller."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.2",
     "date": "2026-11-29",
     "notices": [

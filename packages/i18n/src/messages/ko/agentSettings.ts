@@ -12,6 +12,7 @@ export const messages = {
   "agentSettings.session.resetNamed": "{name} 재설정",
   "agentSettings.label": "에이전트 설정",
   "agentSettings.title": "설정",
+  "agentSettings.loadFailed": "설정을 불러올 수 없어요",
   "agentSettings.backToDetails": "상세 정보로 돌아가기",
   "agentSettings.closeDetails": "상세 정보 닫기",
   "agentSettings.backToSettings": "설정으로 돌아가기",

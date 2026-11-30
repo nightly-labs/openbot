@@ -113,6 +113,7 @@ export const messages = {
   "composer.voice.recording": "Ses kaydı",
   "composer.voice.limitSoon": "Kayıt {seconds} saniye içinde duracak.",
   "composer.voice.limitReached": "Kayıt 10 dakika sınırında durdu. Söyledikleriniz mesajda.",
+  "composer.voice.microphoneStopped": "Mikrofon durdu. O ana kadar söyledikleriniz mesajda.",
   "composer.voice.languageNotice":
     "Dikte, İngilizce gibi 25 Avrupa dilini tanır. Diğer diller daha büyük bir model ({size}) gerektirir ve metin durdurduktan sonra görünür.",
   "composer.voice.languageNotice.action": "Başka bir dil konuşuyorum",
@@ -156,6 +157,11 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "Claude daha hızlı yanıt verir, ancak her token daha pahalıdır. Claude aboneliğinde hızlı mod, planınızda kullanım kalsa bile her zaman kullanım kredisi harcar.",
   "composer.fastMode.confirm": "Aç",
+  "composer.unsavedKey.title": "Önce anahtar kaydedilsin mi?",
+  "composer.unsavedKey.description":
+    "Forma bir anahtar yazdınız ama kaydetmediniz. Mesajınızı şimdi gönderirseniz form kapanır ve anahtar kaybolur.",
+  "composer.unsavedKey.save": "Kaydet ve gönder",
+  "composer.unsavedKey.send": "Anahtarsız gönder",
   "composer.context.label": "Bağlam {percent} dolu",
   "composer.context.labelEstimated": "Bağlam yaklaşık {percent} dolu",
   "composer.context.labelCompacting": "Bağlam sıkıştırılıyor",
