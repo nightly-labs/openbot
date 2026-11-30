@@ -4356,6 +4356,11 @@ export class ProviderRuntime implements ProviderPort {
         this.#signInRechecks.delete(provider);
         return;
       }
+      if (this.#providerStarts.has(provider) && requireProviderDriver(provider).rechecksFirstSignInFailure) {
+        recheck.attempts -= 1;
+        this.#recheckSignIn(provider, false);
+        return;
+      }
       Effect.runFork(
         this.#startProvider(provider, { preserveCheckErrors: true }).pipe(
           Effect.ensuring(

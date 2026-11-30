@@ -12,7 +12,8 @@ import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { BUILT_IN_PROVIDER_DRIVERS, NO_PROVIDER_CREDENTIALS } from "../src/backend/provider-drivers";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-launch-sign-in-recheck-e2e");
-const RECOVERY_WAIT_MS = 20_000;
+const RECOVERY_WAIT_MS = 30_000;
+const PI_VERSION_DELAY_MS = 7_000;
 const EXHAUSTION_WAIT_MS = 75_000;
 
 const FAKE_AGY = `#!/usr/bin/env node
@@ -58,6 +59,23 @@ process.stdin.on("data", (chunk) => {
 process.stdin.on("end", () => process.exit(0));
 `;
 
+const SLOW_PI = `#!/usr/bin/env node
+if (process.argv.includes("--version")) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${PI_VERSION_DELAY_MS});
+  process.stdout.write("1.2.0\\n");
+  process.exit(0);
+}
+const readline = require("node:readline");
+const lines = readline.createInterface({ input: process.stdin });
+lines.on("close", () => process.exit(0));
+lines.on("line", (line) => {
+  const message = JSON.parse(line);
+  if (message.id === undefined) return;
+  const data = message.type === "get_available_models" ? { models: [] } : {};
+  process.stdout.write(JSON.stringify({ type: "response", id: message.id, command: message.type, success: true, data }) + "\\n");
+});
+`;
+
 interface CaseReport {
   atLaunch?: { state: AgentProviderState | undefined; recheckPending: boolean; starts: number };
   sendDuringRecheck?: { failed: boolean; recheckPending: boolean; signInRequired: boolean };
@@ -76,6 +94,7 @@ const log = join(root, "agy.jsonl");
 const signedInFile = join(root, "signed-in");
 const offlineFile = join(root, "offline");
 const executable = join(root, "bin", "antigravity");
+const slowPi = join(root, "bin", "pi");
 const report: Report = { passed: false };
 const saved = {
   GEMINI_HOME: process.env.GEMINI_HOME,
@@ -83,12 +102,18 @@ const saved = {
   FAKE_AGY_LOG: process.env.FAKE_AGY_LOG,
   FAKE_AGY_SIGNED_IN: process.env.FAKE_AGY_SIGNED_IN,
   FAKE_AGY_OFFLINE: process.env.FAKE_AGY_OFFLINE,
+  OPENBOT_PI_PATH: process.env.OPENBOT_PI_PATH,
+  OPENBOT_GROK_PATH: process.env.OPENBOT_GROK_PATH,
+  PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR,
 };
 process.env.GEMINI_HOME = join(root, "gemini");
 delete process.env.OPENBOT_ANTIGRAVITY_PATH;
 process.env.FAKE_AGY_LOG = log;
 process.env.FAKE_AGY_SIGNED_IN = signedInFile;
 process.env.FAKE_AGY_OFFLINE = offlineFile;
+process.env.OPENBOT_PI_PATH = slowPi;
+process.env.OPENBOT_GROK_PATH = join(root, "bin", "missing-grok");
+process.env.PI_CODING_AGENT_DIR = join(root, "pi-agent");
 
 async function starts(): Promise<number> {
   const text = await readFile(log, "utf8").catch(() => "");
@@ -99,7 +124,9 @@ const store = new AgentStore(join(root, "profile"), join(root, "home"), new Open
 
 function createRuntime(states: (AgentProviderState | undefined)[], onStatus: () => void): ProviderRuntime {
   return new ProviderRuntime({
-    offProviders: BUILT_IN_PROVIDER_DRIVERS.map((driver) => driver.id).filter((id) => id !== "antigravity"),
+    offProviders: BUILT_IN_PROVIDER_DRIVERS.map((driver) => driver.id).filter(
+      (id) => id !== "antigravity" && id !== "pi" && id !== "grok",
+    ),
     conversation: new ConversationRuntime(
       store,
       () => undefined,
@@ -128,7 +155,7 @@ function createRuntime(states: (AgentProviderState | undefined)[], onStatus: () 
     },
     emitError: () => undefined,
     requestTimeoutMs: 5_000,
-    preferredProvider: "antigravity",
+    preferredProvider: "grok",
     clientFactory: null,
     bundledExecutables: { antigravity: executable },
     credentials: NO_PROVIDER_CREDENTIALS,
@@ -194,6 +221,8 @@ try {
   await mkdir(join(root, "bin"), { recursive: true });
   await writeFile(executable, FAKE_AGY);
   await chmod(executable, 0o755);
+  await writeFile(slowPi, SLOW_PI);
+  await chmod(slowPi, 0o755);
   const stateOf = (runtime: ProviderRuntime) =>
     runtime.status().providers?.find((row) => row.id === "antigravity")?.state;
 
@@ -210,6 +239,7 @@ try {
   assert.equal(report.offlineAtLaunch.atLaunch?.recheckPending, true);
   assert.equal(report.offlineAtLaunch.end?.states.at(-1), "available");
   assert.equal(report.offlineAtLaunch.end?.recheckPending, false);
+  assert.equal(report.offlineAtLaunch.end?.starts, 2, "Gemini started at launch and for 1 recheck");
 
   const signedOut: CaseReport = {};
   report.signedOut = signedOut;
@@ -237,7 +267,7 @@ try {
   assert.deepEqual(signedOut.sendDuringRecheck, { failed: true, recheckPending: true, signInRequired: true });
   assert.equal(signedOut.end?.recheckPending, false);
   assert.equal(signedOut.end?.states.at(-1), "sign-in-required");
-  assert.ok((signedOut.end?.starts ?? 0) <= 5, "Gemini was checked at most 3 more times after the send");
+  assert.equal(signedOut.end?.starts, 5, "Gemini started at launch, for the send, and for 3 rechecks");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? error.message : String(error);
