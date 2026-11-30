@@ -204,6 +204,10 @@ Agent processes run at nice 10 with an OOM value of 500, also a job that an agen
 `critical` level, OpenBot stops leftover agent processes first. Node programs of agents see the CPU
 limit of the unit in `os.cpus()`. See [agent processes](hosted-servers.md#memory).
 
+`openbot.service` asks `systemd-oomd` to stop and restart OpenBot when the machine runs out of
+memory and swap. The install does not add `systemd-oomd` or change its settings, so this acts only
+when the computer already runs it, as Ubuntu desktop does.
+
 ## Display size
 
 A self-hosted server gives the agents a virtual display (Xvfb), and computer use reads that display.
