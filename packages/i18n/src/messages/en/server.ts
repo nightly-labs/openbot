@@ -483,6 +483,15 @@ export const messages = defineMessages("server", {
   "server.settings.agentTaskLimitDescription":
     "How many threads each agent can run at the same time when the agent has no limit of its own.",
   "server.settings.agentTaskLimitDefault": "Default ({count})",
+  "server.settings.agentLimit": "Agents on this server",
+  "server.settings.agentLimitDescription": {
+    one: "How many agents this server can have. It has {count} agent now.",
+    other: "How many agents this server can have. It has {count} agents now.",
+  },
+  "server.settings.agentLimitDefault": "Default ({count})",
+  "server.settings.agentLimitOldApps":
+    "When this server has more than {count} agents, OpenBot apps that are not up to date cannot connect to it until they update.",
+  "server.settings.agentLimitLoadFailed": "Could not load the agent limit of this server.",
   "server.settings.mediaApprovalCredits": "Ask before spending more than",
   "server.settings.mediaApprovalCreditsUnit": "credits",
   "server.settings.mediaApprovalCreditsLoadFailed": "Could not load the credit approval limit of this server.",
@@ -883,4 +892,8 @@ export const messages = defineMessages("server", {
   "server.ownerTransfer.accepted": "You are now the owner of {server}",
   "server.ownerTransfer.acceptFailed": "Could not accept the ownership transfer.",
   "server.ownerTransfer.declineFailed": "Could not decline the ownership transfer.",
+  "server.settings.privacyTitle": "Privacy",
+  "server.settings.remoteChatContent": "Load remote content in chats",
+  "server.settings.remoteChatContentDescription":
+    "Show pictures, site icons, diagrams and pages that load content from other web sites in chats. When this is off, this content loads only after a click, so other web sites do not learn when a chat opens. This applies to everyone on this server.",
 });

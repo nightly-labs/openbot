@@ -428,6 +428,14 @@ export const messages = {
   "server.settings.agentTaskLimit": "에이전트별 병렬 스레드",
   "server.settings.agentTaskLimitDescription": "자체 제한이 없는 각 에이전트가 동시에 실행할 수 있는 스레드 수입니다.",
   "server.settings.agentTaskLimitDefault": "기본값({count})",
+  "server.settings.agentLimit": "이 서버의 에이전트",
+  "server.settings.agentLimitDescription": {
+    other: "이 서버에 둘 수 있는 에이전트 수입니다. 지금 에이전트가 {count}개 있습니다.",
+  },
+  "server.settings.agentLimitDefault": "기본값({count})",
+  "server.settings.agentLimitOldApps":
+    "이 서버의 에이전트가 {count}개를 넘으면 최신 버전이 아닌 OpenBot 앱은 업데이트할 때까지 이 서버에 연결할 수 없습니다.",
+  "server.settings.agentLimitLoadFailed": "이 서버의 에이전트 제한을 불러올 수 없습니다.",
   "server.settings.mediaApprovalCredits": "다음 값을 넘으면 확인",
   "server.settings.mediaApprovalCreditsUnit": "크레딧",
   "server.settings.mediaApprovalCreditsLoadFailed": "이 서버의 크레딧 승인 한도를 불러오지 못했어요.",
@@ -815,4 +823,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "이제 {server}의 소유자예요",
   "server.ownerTransfer.acceptFailed": "소유권 이전을 수락하지 못했어요.",
   "server.ownerTransfer.declineFailed": "소유권 이전을 거절하지 못했어요.",
+  "server.settings.privacyTitle": "개인정보",
+  "server.settings.remoteChatContent": "채팅에서 원격 콘텐츠 불러오기",
+  "server.settings.remoteChatContentDescription":
+    "채팅에서 다른 웹사이트의 콘텐츠를 불러오는 그림, 사이트 아이콘, 다이어그램, 페이지를 표시합니다. 끄면 이 콘텐츠는 클릭한 후에만 불러오므로 다른 웹사이트는 채팅이 열린 것을 알 수 없습니다. 이 서버의 모든 사람에게 적용됩니다.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -214,4 +214,6 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows가 빈 이미지를 반환했어요. 사용자에게 컴퓨터 잠금을 해제하고 보호된 콘텐츠를 닫도록 요청하세요. 조직의 정책이 화면 캡처를 막을 수도 있어요.",
   "error.agent.screenCaptureFailed": "화면 캡처에 실패했어요. 다시 시도해 주세요.",
+  "error.agent.terminalNoAgent": "이 에이전트의 폴더가 이 컴퓨터에 없습니다.",
+  "error.agent.terminalFailed": "터미널을 시작할 수 없습니다.",
 } as const satisfies PartialTranslation<typeof source>;

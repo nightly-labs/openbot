@@ -214,4 +214,6 @@ export const messages = defineMessages("error.agent", {
   "error.agent.screenCaptureEmptyWindows":
     "Windows gave an empty image. Ask the user to unlock the computer and close protected content. A policy of the organization can also stop screen capture.",
   "error.agent.screenCaptureFailed": "The screen capture failed. Try again.",
+  "error.agent.terminalNoAgent": "The folder of this agent is not on this computer.",
+  "error.agent.terminalFailed": "The terminal could not start.",
 });

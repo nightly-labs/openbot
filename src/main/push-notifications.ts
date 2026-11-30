@@ -1,6 +1,7 @@
 import {
   type AgentEvent,
   type AgentSummary,
+  type AgentTaskReadState,
   type AgentTurnCompletedEvent,
   type ConversationMessage,
   latestTurnAnswer,
@@ -16,6 +17,7 @@ import {
 } from "@openbot/contracts/notification-relay";
 import { TEAM_CHANNEL_ATTENTION_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
+import { PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
 import { resolveLocale, translateFor } from "@openbot/i18n";
 import { redactText, toLogValue } from "@openbot/logging";
@@ -66,7 +68,7 @@ type PushNotificationAgents = Pick<
   TeamApiAgents,
   "on" | "off" | "listAgents" | "readConversationPageFor" | "getRuntimeSnapshot" | "listConversationReads"
 > &
-  Pick<AgentService, "readTask">;
+  Pick<AgentService, "readTask" | "listTaskReads">;
 
 interface WorkflowPushNotice {
   type: "workflow-notice";
@@ -147,6 +149,10 @@ export class PushNotificationService {
   readonly #now: () => number;
   readonly #registrations = new Map<string, Registration>();
   readonly #computerInput = new Map<string, { memberId: string; at: number }>();
+  readonly #voiceCalls = new Map<
+    string,
+    { agentIds: ReadonlySet<string>; threadIds: ReadonlySet<string>; until: number }
+  >();
   readonly #awayAfterMs: number;
   readonly #listener = (event: AgentEvent) => {
     this.#releaseAnswered(event);
@@ -227,6 +233,26 @@ export class PushNotificationService {
     this.#save();
   }
 
+  setVoiceCall(sessionId: string, agentIds: readonly string[], threadIds: readonly string[]): void {
+    if (agentIds.length === 0 || threadIds.length === 0) this.#voiceCalls.delete(sessionId);
+    else
+      this.#voiceCalls.set(sessionId, {
+        agentIds: new Set(agentIds),
+        threadIds: new Set(threadIds),
+        until: this.#now() + PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS,
+      });
+  }
+
+  #inVoiceCall(sessionId: string, agentId: string, threadId: string, now: number): boolean {
+    const call = this.#voiceCalls.get(sessionId);
+    if (!call) return false;
+    if (call.until <= now) {
+      this.#voiceCalls.delete(sessionId);
+      return false;
+    }
+    return call.agentIds.has(agentId) && call.threadIds.has(threadId);
+  }
+
   disconnected(sessionId: string): void {
     const registration = this.#registrations.get(sessionId);
     if (!registration) return;
@@ -243,6 +269,7 @@ export class PushNotificationService {
 
   remove(sessionId: string): void {
     this.#computerInput.delete(sessionId);
+    this.#voiceCalls.delete(sessionId);
     const registration = this.#registrations.get(sessionId);
     if (!this.#running || !registration) return;
     this.#dropHeld(registration);
@@ -469,6 +496,8 @@ export class PushNotificationService {
   ): boolean {
     const { value, memberId, protocol, sessionId } = registration.stored;
     const { now } = delivery;
+    const callThread = voiceCallThread(received);
+    if (agentId !== null && callThread !== null && this.#inVoiceCall(sessionId, agentId, callThread, now)) return false;
     if (!value.away && registration.connected && !delivery.sendWhileOpen) {
       if (!delivery.only) this.#hold(registration, received, now);
       return false;
@@ -590,14 +619,22 @@ export class PushNotificationService {
     registration.held = [];
     if (!held.length) return;
     const snapshot = this.#options.agents.getRuntimeSnapshot();
-    const reads = this.#options.agents.listConversationReads(
-      memberId,
-      markerExclusionsForCapabilities(registration.capabilities),
-    );
+    const exclusions = markerExclusionsForCapabilities(registration.capabilities);
+    const reads = this.#options.agents.listConversationReads(memberId, exclusions);
+    const threadReads = new Map<string, readonly AgentTaskReadState[]>();
+    const threadUnread = (agentId: string, taskId: string): boolean | null => {
+      let agentReads = threadReads.get(agentId);
+      if (!agentReads) {
+        agentReads = this.#options.agents.listTaskReads(agentId, memberId, exclusions);
+        threadReads.set(agentId, agentReads);
+      }
+      const read = agentReads.find((candidate) => candidate.taskId === taskId);
+      return read ? read.unreadCount > 0 : null;
+    };
     const agents = this.#options.agents.listAgents();
     const sawScreen = registration.connected;
     for (const { event } of held) {
-      const unseen = heldEventUnseen(event, snapshot, reads, agents);
+      const unseen = heldEventUnseen(event, snapshot, reads, agents, threadUnread);
       if (unseen === false || (unseen === null && sawScreen)) continue;
       yield* this.#deliver(event, registration);
     }
@@ -629,6 +666,12 @@ export class PushNotificationService {
   }
 }
 
+function voiceCallThread(received: PushNotice): string | null {
+  if (received.type === "turn-completed") return received.threadId;
+  if (received.type === "thread-turn-completed") return received.turn.threadId;
+  return null;
+}
+
 function soundOf(value: StoredPushRegistration["value"]): NotificationSound | null {
   return value.sound === "none" ? null : value.sound;
 }
@@ -652,8 +695,12 @@ function heldEventUnseen(
   snapshot: ReturnType<PushNotificationAgents["getRuntimeSnapshot"]>,
   reads: ReturnType<PushNotificationAgents["listConversationReads"]>,
   agents: readonly AgentSummary[],
+  threadUnread: (agentId: string, taskId: string) => boolean | null,
 ): boolean | null {
-  if (event.type === "error" || event.type === "thread-turn-completed") return null;
+  if (event.type === "error") return null;
+  if (event.type === "thread-turn-completed") {
+    return event.turn.status === "completed" ? threadUnread(event.turn.agentId, event.taskId) : null;
+  }
   if (event.type === "provider-sign-in-wait") return true;
   if (event.type !== "turn-completed") return true;
   if (event.status !== "completed") {

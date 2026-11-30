@@ -1,47 +1,27 @@
-import type {
-  CreditActivityEntry,
-  CreditExpiring,
-  CreditServerRole,
-  CreditServerWallet,
-  CreditsState,
-} from "@openbot/contracts/credits";
-import type { MobileTextKey } from "@openbot/i18n/mobile";
+import { CREDIT_PACK_INDEXES, type CreditsState, creditStopAt, creditStopPrice } from "@openbot/contracts/credits";
 import { router, useFocusEffect } from "expo-router";
 import { Button, Typography } from "heroui-native";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
+import { useThemeColor } from "heroui-native/hooks";
+import type { LucideIcon } from "lucide-react-native";
+import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
+import History from "lucide-react-native/icons/history";
 import Hourglass from "lucide-react-native/icons/hourglass";
-import Server from "lucide-react-native/icons/server";
-import { useCallback, useEffect, useState } from "react";
+import Sparkles from "lucide-react-native/icons/sparkles";
+import { useCallback } from "react";
 import { type TextStyle, View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
-import { ServerAvatar } from "@/features/servers/components/server-avatar";
-import { CreditActivityRow } from "@/features/settings/components/credit-activity-list";
 import { CreditCountUp } from "@/features/settings/components/credit-count-up";
+import { CreditExpiringText } from "@/features/settings/components/credit-expiring-text";
 import { CreditStar } from "@/features/settings/components/credit-star";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
-import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { type CreditMoveHighlight, useCreditMoveHighlight } from "@/features/settings/model/credit-move-highlight";
-import { useCreditActivity, useCreditsState } from "@/features/settings/model/credits";
-import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
+import { formatMinorMoney } from "@/features/settings/model/credit-pack-look";
+import { useCreditsState } from "@/features/settings/model/credits";
+import { offerCurrency, useStoreOffers } from "@/features/settings/model/store-offers";
+import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
 import { useText } from "@/shared/lib/text";
-import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 
-const ROLE_TEXT = {
-  owner: "mobile.settings.credits.role.owner",
-  admin: "mobile.settings.credits.role.admin",
-  member: "mobile.settings.credits.role.member",
-} as const satisfies Record<CreditServerRole, MobileTextKey>;
-
-const STEPS = [
-  { title: "mobile.settings.credits.steps.move", detail: "mobile.settings.credits.steps.moveDetail" },
-  { title: "mobile.settings.credits.steps.use", detail: "mobile.settings.credits.steps.useDetail" },
-] as const satisfies readonly { title: MobileTextKey; detail: MobileTextKey }[];
-
-const LONG_DATE = { dateStyle: "long" } as const satisfies Intl.DateTimeFormatOptions;
-const ROW_AVATAR_SIZE = 20;
-const RECENT_ACTIVITY = 3;
 const HIGHLIGHT_MAX_AGE_MS = 5000;
 const HERO_STAR_SIZE = 34;
 const BALANCE_TEXT: TextStyle = { fontSize: 48, lineHeight: 56, letterSpacing: -1.4, fontVariant: ["tabular-nums"] };
@@ -50,6 +30,7 @@ export function CreditsSettingsScreen() {
   const { t, errorMessage } = useText();
   const signedIn = useMobileSession().session !== null;
   const credits = useCreditsState();
+  const offers = useStoreOffers();
   const storedHighlight = useCreditMoveHighlight((state) => state.highlight);
   const clearHighlight = useCreditMoveHighlight((state) => state.clear);
   const highlight = storedHighlight && Date.now() - storedHighlight.at < HIGHLIGHT_MAX_AGE_MS ? storedHighlight : null;
@@ -62,19 +43,11 @@ export function CreditsSettingsScreen() {
       [clearHighlight],
     ),
   );
-  const available = credits.data?.available === true;
-  const activity = useCreditActivity(available);
   const { refetch: refetchCredits } = credits;
-  const { refetch: refetchActivity } = activity;
   useFocusEffect(
     useCallback(() => {
       if (signedIn) void refetchCredits({ cancelRefetch: false });
     }, [refetchCredits, signedIn]),
-  );
-  useFocusEffect(
-    useCallback(() => {
-      if (signedIn && available) void refetchActivity({ cancelRefetch: false });
-    }, [available, refetchActivity, signedIn]),
   );
 
   if (credits.data?.available === false) {
@@ -113,15 +86,7 @@ export function CreditsSettingsScreen() {
   return (
     <SettingsContent>
       <BalanceHero state={state} highlight={highlight} onHighlightDone={clearHighlight} />
-      {state.servers.length > 0 ? (
-        <ServerCredits servers={state.servers} highlight={highlight} onHighlightDone={clearHighlight} />
-      ) : null}
-      <CreditActivity
-        state={state}
-        entries={activity.data?.entries}
-        failed={activity.isError && !activity.data}
-        loading={activity.isPending}
-      />
+      <CreditActions state={state} offers={offers} />
     </SettingsContent>
   );
 }
@@ -162,7 +127,7 @@ function BalanceHero({ state, highlight, onHighlightDone }: { state: CreditsStat
         >
           <Hourglass color={String(warning)} size={13} strokeWidth={2} />
           <Typography.Paragraph type="body-xs" className="font-medium text-warning-text">
-            <ExpiringText expiring={state.expiring} />
+            <CreditExpiringText expiring={state.expiring} />
           </Typography.Paragraph>
         </View>
       ) : null}
@@ -170,175 +135,61 @@ function BalanceHero({ state, highlight, onHighlightDone }: { state: CreditsStat
   );
 }
 
-function ServerCredits({ servers, highlight, onHighlightDone }: { servers: CreditServerWallet[] } & HighlightProps) {
-  const { t } = useText();
-  const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
-  const [showsEmpty, setShowsEmpty] = useState(false);
-  const funded = servers.filter((server) => server.balance > 0);
-  const empty = servers.filter((server) => server.balance === 0);
-  const highlightedEmpty = highlight !== null && empty.some((server) => server.serverId === highlight.serverId);
-  useEffect(() => {
-    if (highlightedEmpty) setShowsEmpty(true);
-  }, [highlightedEmpty]);
+function ActionIcon({ icon: Icon }: { icon: LucideIcon }) {
+  const [foreground] = useThemeColor(["foreground"]);
   return (
-    <SettingsSection
-      title={t("mobile.settings.credits.servers")}
-      footer={
-        servers.some((server) => server.role === "owner") ? t("mobile.settings.credits.serversFooter") : undefined
-      }
-    >
-      {funded.map((wallet) => (
-        <ServerCreditRow
-          key={wallet.serverId}
-          wallet={wallet}
-          highlight={highlight}
-          onHighlightDone={onHighlightDone}
-        />
-      ))}
-      {empty.length > 0 ? (
+    <View className="mr-1">
+      <Icon color={foreground} size={22} strokeWidth={1.8} />
+    </View>
+  );
+}
+
+function CreditActions({ state, offers }: { state: CreditsState; offers: boolean }) {
+  const { t, format } = useText();
+  const currency = offerCurrency(offers, state.currencies, state.currency);
+  const first = creditStopAt(CREDIT_PACK_INDEXES[0] ?? 0, currency);
+  const best = Math.max(...CREDIT_PACK_INDEXES.map((index) => creditStopAt(index, currency).discount));
+  const billing = useRefreshedMobileFeature(useMobileSession().session?.apiUrl ?? "", "billing");
+  const owned = state.servers.filter((server) => server.role === "owner");
+  const onlyServer = owned.length === 1 ? owned[0] : undefined;
+  return (
+    <SettingsSection footer={t("mobile.settings.credits.footer")}>
+      {billing ? (
         <SettingsRow
-          leading={<RowIcon icon={Server} />}
-          expanded={showsEmpty}
-          disclosure={false}
-          onPress={() => setShowsEmpty((current) => !current)}
-          trailing={
-            <ChevronDown
-              color={muted}
-              size={18}
-              strokeWidth={1.5}
-              style={{ transform: [{ rotate: showsEmpty ? "180deg" : "0deg" }] }}
-            />
-          }
+          leading={<ActionIcon icon={Sparkles} />}
+          supportingText={t("mobile.settings.credits.packsHint", {
+            price: formatMinorMoney(format, creditStopPrice(first, currency), currency),
+            percent: format.number(best / 100, { style: "percent" }),
+          })}
+          onPress={() => router.push("/settings/credits-buy")}
         >
-          <Typography.Paragraph className="text-grouped-secondary">
-            {t("mobile.settings.credits.emptyServers", { count: empty.length })}
+          <Typography.Paragraph>
+            {offers ? t("mobile.settings.billing.offers.credits") : t("mobile.settings.offers.creditPacks")}
           </Typography.Paragraph>
         </SettingsRow>
       ) : null}
-      {showsEmpty
-        ? empty.map((wallet) => (
-            <ServerCreditRow
-              key={wallet.serverId}
-              wallet={wallet}
-              highlight={highlight}
-              onHighlightDone={onHighlightDone}
-            />
-          ))
-        : null}
-    </SettingsSection>
-  );
-}
-
-function ServerCreditRow({ wallet, highlight, onHighlightDone }: { wallet: CreditServerWallet } & HighlightProps) {
-  const { t, format } = useText();
-  const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
-  const owner = wallet.role === "owner";
-  const highlighted = highlight?.serverId === wallet.serverId ? highlight : null;
-  const server = useMobileWorkspaceSelector((current) => current.servers.find((item) => item.id === wallet.serverId));
-  return (
-    <SettingsRow
-      leading={
-        server ? <ServerAvatar server={server} size={ROW_AVATAR_SIZE} showStatus={false} /> : <RowIcon icon={Server} />
-      }
-      supportingText={t(ROLE_TEXT[wallet.role])}
-      description={wallet.expiring ? <ExpiringText expiring={wallet.expiring} /> : undefined}
-      value={highlighted ? undefined : format.number(wallet.balance)}
-      trailing={
-        highlighted ? (
-          <View className="flex-row items-center gap-2">
-            <CreditCountUp
-              paragraph
-              align="right"
-              value={wallet.balance}
-              from={highlighted.serverFrom}
-              highlightId={highlighted.id}
-              className="text-grouped-secondary"
-              onDone={onHighlightDone}
-            />
-            {owner ? <ChevronRight size={18} color={muted} strokeWidth={1.5} style={MIRROR_IN_RTL} /> : null}
-          </View>
-        ) : undefined
-      }
-      onPress={
-        owner
-          ? () => router.push({ pathname: "/settings/credits-move", params: { serverId: wallet.serverId } })
-          : undefined
-      }
-    >
-      <Typography.Paragraph numberOfLines={1}>{wallet.name}</Typography.Paragraph>
-    </SettingsRow>
-  );
-}
-
-function ExpiringText({ expiring }: { expiring: CreditExpiring }) {
-  const { t, format } = useText();
-  return t("mobile.settings.credits.expiring", {
-    count: expiring.credits,
-    amount: format.number(expiring.credits),
-    date: format.date(new Date(expiring.expiresAt), LONG_DATE),
-  });
-}
-
-function CreditActivity({
-  state,
-  entries,
-  failed,
-  loading,
-}: {
-  state: CreditsState;
-  entries: CreditActivityEntry[] | undefined;
-  failed: boolean;
-  loading: boolean;
-}) {
-  const { t } = useText();
-  const footer = t("mobile.settings.credits.footer");
-  const title = t("mobile.settings.credits.activity.recent");
-  if (failed || (!entries && loading)) {
-    return (
-      <SettingsSection title={title} footer={footer}>
-        <SettingsRow>
-          <Typography.Paragraph className="text-grouped-secondary">
-            {failed ? t("mobile.settings.credits.activity.loadFailed") : t("mobile.settings.credits.activity.loading")}
-          </Typography.Paragraph>
-        </SettingsRow>
-      </SettingsSection>
-    );
-  }
-  if (!entries) return null;
-  if (entries.length === 0) return <CreditSteps />;
-  return (
-    <SettingsSection title={title} footer={footer}>
-      {entries.slice(0, RECENT_ACTIVITY).map((entry) => (
-        <CreditActivityRow key={entry.id} entry={entry} state={state} withDay />
-      ))}
-      <SettingsRow key="all" onPress={() => router.push("/settings/credits-activity")}>
-        <Typography.Paragraph className="text-accent-text">
-          {t("mobile.settings.credits.activity.seeAll")}
-        </Typography.Paragraph>
-      </SettingsRow>
-    </SettingsSection>
-  );
-}
-
-function CreditSteps() {
-  const { t, format } = useText();
-  return (
-    <SettingsSection title={t("mobile.settings.credits.steps.title")}>
-      {STEPS.map((step, index) => (
+      {owned.length > 0 ? (
         <SettingsRow
-          key={step.title}
-          leading={
-            <View className="size-5 items-center justify-center rounded-full bg-control-active">
-              <Typography type="body-xs" weight="semibold">
-                {format.number(index + 1)}
-              </Typography>
-            </View>
+          leading={<ActionIcon icon={ArrowLeftRight} />}
+          supportingText={t("mobile.settings.credits.moveHint")}
+          onPress={() =>
+            router.push(
+              onlyServer
+                ? { pathname: "/settings/credits-move", params: { serverId: onlyServer.serverId } }
+                : "/settings/credits-move",
+            )
           }
-          supportingText={t(step.detail)}
         >
-          <Typography.Paragraph>{t(step.title)}</Typography.Paragraph>
+          <Typography.Paragraph>{t("mobile.settings.credits.move.title")}</Typography.Paragraph>
         </SettingsRow>
-      ))}
+      ) : null}
+      <SettingsRow
+        leading={<ActionIcon icon={History} />}
+        supportingText={t("mobile.settings.credits.historyHint")}
+        onPress={() => router.push("/settings/credits-activity")}
+      >
+        <Typography.Paragraph>{t("mobile.settings.credits.history")}</Typography.Paragraph>
+      </SettingsRow>
     </SettingsSection>
   );
 }

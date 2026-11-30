@@ -163,6 +163,8 @@ export const messages = {
   "chat.marker.instructionsView": "Visualizza",
   "chat.marker.instructionsUndo": "Annulla",
   "chat.marker.instructionsUndone": "Annullato",
+  "chat.marker.keepWorking": "Continua a lavorare",
+  "chat.marker.keepWorkingMessage": "Continua a lavorare sulla mia richiesta da dove ti sei fermato.",
   "chat.usageLimit.title": "Limite di utilizzo di {provider} raggiunto",
   "chat.usageLimit.modelTitle": "Limite di utilizzo di {model} raggiunto",
   "chat.usageLimit.onHold": "Messaggio in attesa",
@@ -468,6 +470,7 @@ export const messages = {
   "chat.send.unconfirmed": "Non confermato. Controlla la chat prima di inviarlo di nuovo.",
   "chat.send.edit": "Modifica",
   "chat.send.dismiss": "Chiudi",
+  "chat.send.waitingForFailed": "In attesa del messaggio non inviato",
   "chat.history.olderFailed": "Non è stato possibile caricare i messaggi meno recenti.",
   "chat.messageUnavailable": "Questo messaggio non è più disponibile.",
   "chat.activity.workingIn": "Al lavoro in {channel}",
@@ -542,4 +545,13 @@ export const messages = {
   "chat.feedbackWithdrawn.badge": "Rimossa",
   "chat.feedbackWithdrawn.body":
     "La tua segnalazione non è più su GitHub. Per inviarne una corretta, chiedilo all’agente.",
+  "chat.remoteContent.pictureNotLoaded":
+    "Immagine da {host}. Non è stata caricata perché i contenuti remoti sono disattivati su questo server.",
+  "chat.remoteContent.loadPicture": "Carica immagine",
+  "chat.remoteContent.diagramNotDrawn":
+    "Questo diagramma può caricare un'immagine da un altro sito. Non è stato disegnato perché i contenuti remoti sono disattivati su questo server.",
+  "chat.remoteContent.loadDiagram": "Carica diagramma",
+  "chat.remoteContent.pageStatic":
+    "Mostrata senza script e contenuti remoti, perché i contenuti remoti sono disattivati su questo server.",
+  "chat.remoteContent.runPage": "Avvia pagina",
 } as const satisfies PartialTranslation<typeof source>;

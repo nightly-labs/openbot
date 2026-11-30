@@ -92,6 +92,8 @@ export const messages = {
   "error.provider.downloadNoData": "Il download del runtime non ha restituito dati.",
   "error.provider.downloadStalled":
     "Il download si è interrotto perché non sono arrivati dati per un minuto. Controlla la connessione a internet, poi riprova.",
+  "error.provider.downloadUnreachable":
+    "OpenBot non è riuscito a scaricare un file del runtime. Controlla la connessione a internet, poi riprova.",
   "error.provider.downloadSize": "Il download del runtime ha una dimensione inattesa.",
   "error.provider.downloadIntegrity": "Il download del runtime non ha superato il controllo di integrità.",
   "error.provider.runtimeReplacing": "Impossibile installare il runtime perché un'altra istanza lo sta sostituendo.",
@@ -292,6 +294,8 @@ export const messages = {
     "OpenCode non è riuscito a connettersi al provider del modello. Controlla la connessione di rete del computer che esegue OpenBot, poi riprova.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT sta ancora preparando la cronologia locale dopo un avvio precedente. Attendi qualche minuto, poi riprova.",
+  "error.provider.codexWorkspaceMissing":
+    "{provider} non ha accettato lo spazio di lavoro selezionato. Accedi di nuovo e scegli il tuo account personale o un altro spazio di lavoro.",
   "error.provider.codexThreadInUse":
     "Un'altra app Codex ha aperto questa chat, ad esempio l'app desktop di Codex, Codex CLI o un'estensione IDE. Solo un'app alla volta può scrivere in una chat di Codex. Chiudi la chat in quell'app, poi invia di nuovo il messaggio.",
   "error.provider.realtimeLimitZero":
@@ -346,6 +350,8 @@ export const messages = {
     "Gemini ha rifiutato la richiesta perché è stato raggiunto un limite di richieste o la quota del piano. Attendi qualche minuto o scegli un altro modello, poi riprova.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google segnala che è stato raggiunto un limite di utilizzo di Gemini. Il limite può valere per un solo modello, quindi la pagina di utilizzo del piano può mostrare altro disponibile. Scegli un altro modello Gemini o attendi il ripristino.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google ha bloccato un gruppo di modelli del tuo piano fino al ripristino del limite. Un altro modello Gemini può avere lo stesso limite. Attendi il ripristino o scegli un modello di un altro provider.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini non può usare questo modello al momento. Scegli un altro modello, poi riprova.\n{detail}",
   "error.provider.antigravityServiceFailure":
