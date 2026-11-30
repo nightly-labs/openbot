@@ -93,6 +93,8 @@ export const messages = {
   "error.provider.downloadNoData": "La descarga del entorno de ejecución no devolvió datos.",
   "error.provider.downloadStalled":
     "La descarga se detuvo porque no llegaron datos durante un minuto. Comprueba la conexión a internet y vuelve a intentarlo.",
+  "error.provider.downloadUnreachable":
+    "OpenBot no pudo descargar un archivo del entorno de ejecución. Comprueba la conexión a internet y vuelve a intentarlo.",
   "error.provider.downloadSize": "La descarga del entorno de ejecución tiene un tamaño inesperado.",
   "error.provider.downloadIntegrity": "La descarga del entorno de ejecución no superó la comprobación de integridad.",
   "error.provider.runtimeReplacing":
@@ -295,6 +297,8 @@ export const messages = {
     "OpenCode no pudo conectarse al proveedor del modelo. Comprueba la conexión de red del equipo que ejecuta OpenBot e inténtalo de nuevo.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT todavía está preparando su historial local después de un inicio anterior. Espera unos minutos y vuelve a intentarlo.",
+  "error.provider.codexWorkspaceMissing":
+    "{provider} no aceptó el espacio de trabajo que elegiste. Vuelve a iniciar sesión y elige tu cuenta personal u otro espacio de trabajo.",
   "error.provider.codexThreadInUse":
     "Otra app de Codex tiene este chat abierto, como la app de escritorio de Codex, Codex CLI o una extensión de IDE. Solo una app a la vez puede escribir en un chat de Codex. Cierra el chat en esa app y vuelve a enviar tu mensaje.",
   "error.provider.realtimeLimitZero":

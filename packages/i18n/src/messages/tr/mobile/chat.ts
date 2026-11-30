@@ -226,6 +226,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "Mikrofonun sesini aç",
   "mobile.chat.liveVoice.interrupt": "Böl",
   "mobile.chat.liveVoice.end": "Sesli konuşmayı bitir",
+  "mobile.chat.liveVoice.ended": "Sesli konuşma bitti",
+  "mobile.chat.liveVoice.open": "Sesli konuşmayı aç",
   "mobile.chat.liveVoice.notSent": "Mesaj gönderilmedi. Yeniden konuş.",
   "mobile.chat.liveVoice.offline": "Sunucu bağlı değil. Yeniden bağlandığında konuşma devam eder.",
   "mobile.chat.liveVoice.speakFailed": "Yanıt sesli okunamadı.",
@@ -408,7 +410,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "Bu site sunucudan oturum açmayı kabul etmiyor. Bu sohbeti bilgisayarınızdaki OpenBot masaüstü uygulamasında açın ve orada oturum açın.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot parolayı veya kodu girmeyi tamamlayamadı. Eksik olanı sayfaya girin. Ardından “Bitirdim” seçeneğini seçmeden önce sayfayı yeniden yükleyin.",
+    "OpenBot parolayı veya kodu girmeyi tamamlayamadı. Alanlar yeniden boş olabilir. Tüm değerleri yeniden girin, sayfadaki doğrulamaları tamamlayın ve oturum açın. Ardından “Bitirdim” seçeneğini seçmeden önce sayfayı yeniden yükleyin.",
   "mobile.chat.browserSecret.takeoverFailed": "İstek tamamlanamadı.",
   "mobile.chat.browserSecret.done": "Bitirdim",
   "mobile.chat.browserSecret.submitOnce": "{origin} adresine bir kez gönderin. Bu değer sohbete eklenmez.",

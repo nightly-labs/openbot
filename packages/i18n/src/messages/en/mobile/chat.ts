@@ -224,6 +224,8 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.liveVoice.unmute": "Unmute the microphone",
   "mobile.chat.liveVoice.interrupt": "Interrupt",
   "mobile.chat.liveVoice.end": "End voice conversation",
+  "mobile.chat.liveVoice.ended": "Voice conversation ended",
+  "mobile.chat.liveVoice.open": "Open the voice conversation",
   "mobile.chat.liveVoice.notSent": "The message was not sent. Speak again.",
   "mobile.chat.liveVoice.offline": "The server is not connected. The conversation continues when it connects again.",
   "mobile.chat.liveVoice.speakFailed": "The reply could not be read aloud.",
@@ -401,7 +403,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.browserSecret.signInBlockedBody":
     "This site does not accept a sign-in from the server. Open this chat in the OpenBot desktop app on your computer, and sign in there.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot could not finish entering the password or code. Enter what is missing on the page. Then reload the page before choosing I’m done.",
+    "OpenBot could not finish entering the password or code. The fields can be empty again. Type all values again, complete any check on the page, and sign in. Then reload the page before choosing I’m done.",
   "mobile.chat.browserSecret.takeoverFailed": "The request could not be completed.",
   "mobile.chat.browserSecret.done": "I'm done",
   "mobile.chat.browserSecret.submitOnce": "Submit once to {origin}. This value is not added to chat.",

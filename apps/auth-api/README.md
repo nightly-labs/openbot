@@ -309,8 +309,11 @@ Cloudflare Access also protects the admin routes (`/v1/skills/admin/`, `/v1/mark
 set, an admin request needs a valid `Cf-Access-Jwt-Assertion` as well as the admin token. With only
 one of them set, every admin request is refused. They are not secrets: set them in `wrangler.jsonc`
 `vars` only after the Access application exists. Development keeps them empty. The Access policy
-allows only a service token; there is no interactive sign-in. Scripts send an Access service token when `CF_ACCESS_CLIENT_ID` and
-`CF_ACCESS_CLIENT_SECRET` are in the environment (`scripts/cloudflare-access-headers.ts`).
+allows only the operator emails, after an email code and a Cloudflare MFA step (TOTP, biometrics or a
+security key). No policy accepts a service token. Before a script calls an admin route of
+`api.openbot.run`, sign in once with `cloudflared access login https://api.openbot.run/v2/admin/`.
+The scripts then send the short-lived token of `cloudflared access token` in `cf-access-token`
+(`scripts/cloudflare-access-headers.ts`), or the value of `CF_ACCESS_TOKEN` when it is set.
 
 `COMPANY_SIGN_IN_SECRET` (at least 32 random bytes) turns on company sign-in (OpenID Connect and
 SCIM). It encrypts each company's client secret in D1, so never change or lose it: with another

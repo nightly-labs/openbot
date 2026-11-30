@@ -285,6 +285,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "Включить микрофон",
   "mobile.chat.liveVoice.interrupt": "Прервать",
   "mobile.chat.liveVoice.end": "Завершить голосовой разговор",
+  "mobile.chat.liveVoice.ended": "Голосовой разговор завершён",
+  "mobile.chat.liveVoice.open": "Открыть голосовой разговор",
   "mobile.chat.liveVoice.notSent": "Сообщение не отправлено. Скажите ещё раз.",
   "mobile.chat.liveVoice.offline": "Сервер не подключён. Разговор продолжится, когда он снова подключится.",
   "mobile.chat.liveVoice.speakFailed": "Не удалось прочитать ответ вслух.",
@@ -475,7 +477,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "Этот сайт не принимает вход с сервера. Откройте этот чат в приложении OpenBot для компьютера и войдите там.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot не смог до конца ввести пароль или код. Введите на странице недостающее. Затем обновите страницу и только потом нажмите «Готово».",
+    "OpenBot не смог до конца ввести пароль или код. Поля могут снова оказаться пустыми. Введите все значения ещё раз, пройдите проверку на странице, если она есть, и войдите. Затем обновите страницу и только потом нажмите «Готово».",
   "mobile.chat.browserSecret.takeoverFailed": "Не удалось выполнить запрос.",
   "mobile.chat.browserSecret.done": "Готово",
   "mobile.chat.browserSecret.submitOnce": "Однократная отправка на {origin}. Это значение не попадёт в чат.",

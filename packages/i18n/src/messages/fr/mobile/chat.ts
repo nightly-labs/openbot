@@ -232,6 +232,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "Réactiver le micro",
   "mobile.chat.liveVoice.interrupt": "Interrompre",
   "mobile.chat.liveVoice.end": "Terminer la conversation vocale",
+  "mobile.chat.liveVoice.ended": "Conversation vocale terminée",
+  "mobile.chat.liveVoice.open": "Ouvrir la conversation vocale",
   "mobile.chat.liveVoice.notSent": "Le message n’a pas été envoyé. Parlez à nouveau.",
   "mobile.chat.liveVoice.offline": "Le serveur n’est pas connecté. La conversation reprend quand il se reconnecte.",
   "mobile.chat.liveVoice.speakFailed": "La réponse n’a pas pu être lue à voix haute.",
@@ -419,7 +421,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "Ce site n’accepte pas de connexion depuis le serveur. Ouvrez ce chat dans l’application de bureau OpenBot sur votre ordinateur, et connectez-vous là.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot n’a pas pu finir de saisir le mot de passe ou le code. Saisissez sur la page ce qui manque. Rechargez ensuite la page avant de choisir « J’ai terminé ».",
+    "OpenBot n’a pas pu finir de saisir le mot de passe ou le code. Les champs peuvent être vides de nouveau. Saisissez à nouveau toutes les valeurs, effectuez toute vérification demandée par la page et connectez-vous. Rechargez ensuite la page avant de choisir « J’ai terminé ».",
   "mobile.chat.browserSecret.takeoverFailed": "La demande n’a pas pu aboutir.",
   "mobile.chat.browserSecret.done": "J’ai terminé",
   "mobile.chat.browserSecret.submitOnce":

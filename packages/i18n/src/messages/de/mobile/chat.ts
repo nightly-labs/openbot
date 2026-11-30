@@ -229,6 +229,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "Mikrofon einschalten",
   "mobile.chat.liveVoice.interrupt": "Unterbrechen",
   "mobile.chat.liveVoice.end": "Sprachgespräch beenden",
+  "mobile.chat.liveVoice.ended": "Sprachgespräch beendet",
+  "mobile.chat.liveVoice.open": "Sprachgespräch öffnen",
   "mobile.chat.liveVoice.notSent": "Die Nachricht wurde nicht gesendet. Sprich noch einmal.",
   "mobile.chat.liveVoice.offline":
     "Der Server ist nicht verbunden. Das Gespräch geht weiter, sobald er wieder verbunden ist.",
@@ -420,7 +422,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "Diese Website akzeptiert keine Anmeldung vom Server. Öffne diesen Chat in der OpenBot-Desktop-App auf deinem Computer und melde dich dort an.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot konnte das Passwort oder den Code nicht vollständig eingeben. Gib auf der Seite ein, was fehlt. Lade dann die Seite neu, bevor du „Fertig“ wählst.",
+    "OpenBot konnte das Passwort oder den Code nicht vollständig eingeben. Die Felder können wieder leer sein. Gib alle Werte erneut ein, schließe jede Prüfung auf der Seite ab und melde dich an. Lade dann die Seite neu, bevor du „Fertig“ wählst.",
   "mobile.chat.browserSecret.takeoverFailed": "Die Anfrage konnte nicht abgeschlossen werden.",
   "mobile.chat.browserSecret.done": "Fertig",
   "mobile.chat.browserSecret.submitOnce": "Einmal an {origin} senden. Dieser Wert wird nicht zum Chat hinzugefügt.",

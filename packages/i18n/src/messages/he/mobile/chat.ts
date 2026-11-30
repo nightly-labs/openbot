@@ -230,6 +230,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "ביטול השתקת המיקרופון",
   "mobile.chat.liveVoice.interrupt": "הפסקה",
   "mobile.chat.liveVoice.end": "סיום השיחה הקולית",
+  "mobile.chat.liveVoice.ended": "השיחה הקולית הסתיימה",
+  "mobile.chat.liveVoice.open": "פתיחת השיחה הקולית",
   "mobile.chat.liveVoice.notSent": "ההודעה לא נשלחה. יש לדבר שוב.",
   "mobile.chat.liveVoice.offline": "השרת לא מחובר. השיחה תימשך כשהוא יתחבר שוב.",
   "mobile.chat.liveVoice.speakFailed": "לא ניתן היה להקריא את התשובה.",
@@ -407,7 +409,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "האתר הזה לא מקבל התחברות מהשרת. יש לפתוח את הצ׳אט הזה באפליקציית OpenBot למחשב, ולהתחבר שם.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot לא הצליח להשלים את הזנת הסיסמה או הקוד. יש להזין בדף את מה שחסר. לאחר מכן יש לטעון את הדף מחדש לפני שבוחרים ב״סיימתי״.",
+    "OpenBot לא הצליח להשלים את הזנת הסיסמה או הקוד. ייתכן שהשדות ריקים שוב. יש להזין שוב את כל הערכים, להשלים כל בדיקה שהדף מבקש ולהתחבר. לאחר מכן יש לטעון את הדף מחדש לפני שבוחרים ב״סיימתי״.",
   "mobile.chat.browserSecret.takeoverFailed": "לא ניתן להשלים את הבקשה.",
   "mobile.chat.browserSecret.done": "סיימתי",
   "mobile.chat.browserSecret.submitOnce": "שליחה חד-פעמית אל {origin}. הערך הזה לא מתווסף לצ'אט.",

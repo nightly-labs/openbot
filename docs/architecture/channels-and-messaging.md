@@ -95,7 +95,13 @@ that it goes away, and the host sees the lost path about 30 seconds later. So an
 while the phone looks on screen is kept in memory for 5 minutes (`HELD_EVENT_MS`). When the phone
 says that it is away, or its path fails, and does not come back within 3 seconds, the host sends
 each kept event that the member has not seen: a reply that is still unread in the agent's own chat,
-a failed turn that still shows as failed, or a request that nobody answered. A send that the
+a failed turn that still shows as failed, or a request that nobody answered. During a voice
+conversation, a phone on a host with `push-notification-voice-call-v1` sends the agents and the
+threads of the call (`/v1/push-notifications/voice-call`) each minute: the agent's main thread, or
+the channel's agent threads. It sends empty lists when the call starts to end. The host keeps them in
+memory for that session for 3 minutes after each send. In that time it sends and keeps no finished
+turn (a reply or a failed turn) of those agents in those threads to that phone: the call reads the
+reply aloud. Their turns in other threads, such as side threads or direct chats, still go out. Questions, approvals and sign-in waits of those agents still go out. A send that the
 account service, Apple or Google does not take goes again after 10 and 60 seconds. No event goes while the member uses a
 desktop app, which shows the event and asks for input, an approval, or a browser step itself: that
 computer had input in the last 30 seconds (`powerMonitor.getSystemIdleState`), and
@@ -769,7 +775,11 @@ transport for its events. `messaging-types.ts` is the seam; the core never reads
   it starts with five memories, which are facts only, because the model reads memories as data. It
   gives work to one teammate with `send_message`; the request carries `messagingReturn`, so the
   teammate's answer runs as a follow-up turn in the same Slack thread. A turn that only asked a
-  teammate posts "A teammate is working on it" (`MessagingThreads.awaitsTeammate`). It goes in the
+  teammate posts a status from `MessagingThreads.teammateRequests`. It names the teammate when one
+  teammate has the request, for example "Teammate Sales is working on it". It says that the teammate
+  starts after its current work when the request waits behind other work: an active delivery in its
+  lane, other work first in the queue (also a request from an earlier chat message), or a drain
+  scheduler hold for other work. It goes in the
   sidebar's Integrations section, which `MessagingService` creates the first time; the renderer shows
   that section collapsed. A disconnect deletes the orchestrator that no other connected place uses
   (`AgentService.deleteAgent`, which also removes its links), and then the section when no agent is
