@@ -26,12 +26,23 @@ state ends the activity.
 `live-activity-seal.ts` seals the props with keys derived from a secret that the phone makes for
 that host (an HMAC of the phone secret and the server ID). The
 host sends the sealed text to `POST /v2/remote/hosts/:hostId/live-activity` with its machine
-credential. The Worker checks the credential and a per-host rate limit, makes the APNs payload and
-provider token itself, and forwards the request. It stores and logs nothing. The widget cannot load a
+credential. The Worker checks the credential and a per-host rate limit, makes the APNs payload, and
+forwards the request. It stores and logs nothing. The widget cannot load a
 library, so the phone composes its layout with the two widget keys and the App Group folder, and
 `live-activity-open.ts` opens the sealed props with its own SHA-256. Button links that change host
 state carry an HMAC signature, which the app checks with the key of the host that the action goes
 to, so one host cannot sign an action for another.
+
+Apple refuses a new APNs provider token (`429 TooManyProviderTokenUpdates`) when the token changes
+more than once in 20 minutes, and a token is valid for 60 minutes. One Durable Object,
+`ApnsProviderToken` (`idFromName("apns-provider-token")`), is the only code that signs the token. It
+keeps the token in its storage and signs a new one when the token is 40 minutes old, or after Apple
+answers `ExpiredProviderToken` or `InvalidProviderToken` for a token that is 20 minutes old or more.
+Each Worker isolate keeps a copy and reads the object again when the token is 40 minutes old, the same
+age at which the object renews it, or once after one of these two answers. Thus no isolate sends the
+old token after another isolate has received the new one. When the object does not answer, the push is `unavailable`; the
+isolate never signs a token itself. The object keeps one row: the token, its time, the key ID and the
+team ID.
 
 A question, an approval or a browser step can be of a side thread of an agent or of a channel thread.
 The tap link and the button links of such a view name the thread of the request in a `thread`
