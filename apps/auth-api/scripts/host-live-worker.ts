@@ -77,7 +77,7 @@ export default {
     if (url.pathname === ACCOUNT_LIVE_PATH) return accountLiveResponse(request, env);
     const hostId = hostLiveHostId(url.pathname);
     if (hostId === null) return new Response(null, { status: 404 });
-    const mode = request.headers.get("x-probe-live") === "off" ? "off" : env.HOST_LIVE_MODE;
+    const mode = request.headers.get("x-probe-live") === "off" ? "off" : (env.HOST_LIVE_MODE ?? "off");
     return hostLiveResponse(request, hostId, { ...env, HOST_LIVE_MODE: mode });
   },
 };
