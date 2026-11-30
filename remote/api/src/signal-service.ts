@@ -54,7 +54,14 @@ import {
 } from "@openbot/contracts/signal-protocol/webhook-route";
 import { sourceText } from "@openbot/i18n/source";
 import { Context, Deferred, Effect, Fiber, Layer, Result, Schema } from "effect";
-import { type HandedOverQueue, IngressQueue, queueRouteKey, type RouteWake, type RouteWaker } from "./ingress-queue";
+import {
+  type HandedOverQueue,
+  type IngressHome,
+  IngressQueue,
+  queueRouteKey,
+  type RouteWake,
+  type RouteWaker,
+} from "./ingress-queue";
 import {
   type DecodedSignalClientMessage,
   decodeSignalClientMessage,
@@ -483,6 +490,8 @@ const ENDED_SESSION_MEMORY_SECONDS = 24 * 60 * 60;
 const SLACK_TEAM_RATE_FACTOR = 2;
 const WEBHOOK_WAKE_RATE_FACTOR = 1 / 10;
 const WEBHOOK_WAKE_TOTAL_RATE_FACTOR = 1;
+const INGRESS_LOOKUP_RATE_FACTOR = 1 / 10;
+const INGRESS_LOOKUP_TOTAL_RATE_FACTOR = 1;
 const TELEGRAM_CALLBACK_TTL_MILLISECONDS = 15 * 60_000;
 const MAXIMUM_TELEGRAM_CALLBACKS = 100_000;
 const TELEGRAM_UNLINKED_NOTICE_INTERVAL_MILLISECONDS = 24 * 60 * 60_000;
@@ -1142,6 +1151,21 @@ export class SignalService {
       }),
     );
   }
+
+  readonly locateIngressHome = Effect.fn("Signal.locateIngressHome")(function* (
+    this: SignalService,
+    route: IngressRoute,
+    address: string,
+  ): Effect.fn.Return<IngressHome | null> {
+    const wake = yield* this.#queue.locate(route, queueRouteKey(route.platform, ingressRouteKey(route)), () => {
+      const now = Date.now();
+      return (
+        this.#acceptRateKey(`ingress-lookup:${address}`, now, INGRESS_LOOKUP_RATE_FACTOR) &&
+        this.#acceptRateKey("ingress-lookup", now, INGRESS_LOOKUP_TOTAL_RATE_FACTOR)
+      );
+    });
+    return wake?.home ?? null;
+  });
 
   #keepDiscord(guildId: string, delivery: DiscordDelivery, frame: QueuedSignalMessage): Effect.Effect<void> {
     return Effect.suspend(() => {
@@ -2906,4 +2930,11 @@ function telegramRouteKey(botId: string, chatId: string): string {
 
 function githubRepositoryKey(installationId: number, repositoryId: number): string {
   return `${installationId}:${repositoryId}`;
+}
+
+function ingressRouteKey(route: IngressRoute): string {
+  if (route.platform === "slack") return slackRouteKey(route.appId, route.teamId);
+  if (route.platform === "telegram") return telegramRouteKey(route.botId, route.chatId);
+  if (route.platform === "discord") return route.guildId;
+  return route.routeId;
 }
