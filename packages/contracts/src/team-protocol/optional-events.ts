@@ -21,8 +21,10 @@ import { type LibraryFoldersEvent, libraryFoldersEvent } from "./library-folders
 import { type LiveVoiceEvent, liveVoiceEvent } from "./live-voice-v1";
 import { type MachineAlertEvent, machineAlertEvent } from "./machine-resources-v1";
 import { type MessagePinsEvent, messagePinsEvent } from "./message-pins-v1";
+import { type ModelSwitchErrorEvent, modelSwitchErrorEvent } from "./model-switch-error-v1";
 import { type OpenBotCreditsEvent, openBotCreditsEvent } from "./openbot-credits-events-v1";
 import { type QuietTurnCompletedEvent, quietTurnEvent } from "./quiet-turn-v1";
+import { type RemoteChatContentEvent, remoteChatContentEvent } from "./remote-chat-content-v1";
 import { type RoutineFlowsEvent, routineFlowsEvent } from "./routine-flows-v1";
 import { type SidebarFoldersEvent, sidebarFoldersEvent } from "./sidebar-folders-v1";
 import { type SidebarPinsEvent, sidebarPinsEvent } from "./sidebar-pins-v1";
@@ -49,12 +51,14 @@ export type OptionalTeamEvent =
   | AgentTasksEvent
   | ChannelEvent
   | HostAppearanceEvent
+  | RemoteChatContentEvent
   | HostRestartEvent
   | HostTurnLimitsEvent
   | LibraryFoldersEvent
   | LiveVoiceEvent
   | MachineAlertEvent
   | MessagePinsEvent
+  | ModelSwitchErrorEvent
   | OpenBotCreditsEvent
   | SidebarPinsEvent
   | SidebarFoldersEvent
@@ -89,12 +93,14 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     agentTasksEvent(value) ??
     channelEvent(value) ??
     hostAppearanceEvent(value) ??
+    remoteChatContentEvent(value) ??
     hostRestartEvent(value) ??
     hostTurnLimitsEvent(value) ??
     libraryFoldersEvent(value) ??
     liveVoiceEvent(value) ??
     machineAlertEvent(value) ??
     messagePinsEvent(value) ??
+    modelSwitchErrorEvent(value) ??
     openBotCreditsEvent(value) ??
     sidebarPinsEvent(value) ??
     sidebarFoldersEvent(value) ??

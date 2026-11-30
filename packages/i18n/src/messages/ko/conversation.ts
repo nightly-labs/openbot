@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "탭 작업",
   "conversation.sidePanel.more": "추가 작업",
   "conversation.sidePanel.splitDown": "아래로 분할",
+  "conversation.sidePanel.splitUp": "위로 분할",
+  "conversation.sidePanel.moveHere": "여기로 이동",
   "conversation.sidePanel.moveUp": "위 그룹으로 이동",
   "conversation.sidePanel.moveDown": "아래 그룹으로 이동",
   "conversation.sidePanel.group": "패널 그룹 {number}",
@@ -236,4 +238,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "승인 대기 중",
   "conversation.tasks.state.waitingAnswer": "내 응답 대기 중",
   "conversation.tasks.title": "스레드",
+  "conversation.sidePanel.pane.terminal": "터미널",
+  "conversation.terminal.exited": "셸이 코드 {code}(으)로 종료되었습니다.",
+  "conversation.terminal.restart": "다시 시작",
 } as const satisfies PartialTranslation<typeof source>;

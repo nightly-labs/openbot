@@ -429,6 +429,15 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Kendi sınırı olmayan her ajanın aynı anda kaç mesaj dizisi çalıştırabileceği.",
   "server.settings.agentTaskLimitDefault": "Varsayılan ({count})",
+  "server.settings.agentLimit": "Bu sunucudaki ajanlar",
+  "server.settings.agentLimitDescription": {
+    one: "Bu sunucuda kaç ajan olabileceği. Şu anda {count} ajan var.",
+    other: "Bu sunucuda kaç ajan olabileceği. Şu anda {count} ajan var.",
+  },
+  "server.settings.agentLimitDefault": "Varsayılan ({count})",
+  "server.settings.agentLimitOldApps":
+    "Bu sunucuda {count} ajandan fazlası olduğunda, güncel olmayan OpenBot uygulamaları güncellenene kadar sunucuya bağlanamaz.",
+  "server.settings.agentLimitLoadFailed": "Bu sunucunun ajan sınırı yüklenemedi.",
   "server.settings.mediaApprovalCredits": "Şu miktarı aşınca sor",
   "server.settings.mediaApprovalCreditsUnit": "kredi",
   "server.settings.mediaApprovalCreditsLoadFailed": "Bu sunucunun kredi onay sınırı yüklenemedi.",
@@ -780,4 +789,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "Artık {server} sunucusunun sahibisiniz",
   "server.ownerTransfer.acceptFailed": "Devir kabul edilemedi.",
   "server.ownerTransfer.declineFailed": "Devir reddedilemedi.",
+  "server.settings.privacyTitle": "Gizlilik",
+  "server.settings.remoteChatContent": "Sohbetlerde uzak içeriği yükle",
+  "server.settings.remoteChatContentDescription":
+    "Sohbetlerde başka sitelerden içerik yükleyen görselleri, site simgelerini, diyagramları ve sayfaları göster. Kapalıyken bu içerik yalnızca bir tıklamadan sonra yüklenir, böylece diğer siteler bir sohbetin ne zaman açıldığını öğrenmez. Bu, bu sunucudaki herkes için geçerlidir.",
 } as const satisfies PartialTranslation<typeof source>;

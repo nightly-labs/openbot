@@ -440,6 +440,17 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Сколько веток одновременно может выполнять каждый агент без собственного ограничения.",
   "server.settings.agentTaskLimitDefault": "По умолчанию ({count})",
+  "server.settings.agentLimit": "Агенты на этом сервере",
+  "server.settings.agentLimitDescription": {
+    one: "Сколько агентов может быть на этом сервере. Сейчас на нём {count} агент.",
+    few: "Сколько агентов может быть на этом сервере. Сейчас на нём {count} агента.",
+    many: "Сколько агентов может быть на этом сервере. Сейчас на нём {count} агентов.",
+    other: "Сколько агентов может быть на этом сервере. Сейчас на нём {count} агента.",
+  },
+  "server.settings.agentLimitDefault": "По умолчанию ({count})",
+  "server.settings.agentLimitOldApps":
+    "Когда на этом сервере больше {count} агентов, устаревшие приложения OpenBot не могут к нему подключиться, пока не обновятся.",
+  "server.settings.agentLimitLoadFailed": "Не удалось загрузить ограничение числа агентов этого сервера.",
   "server.settings.mediaApprovalCredits": "Спрашивать, если больше",
   "server.settings.mediaApprovalCreditsUnit": "кредитов",
   "server.settings.mediaApprovalCreditsLoadFailed": "Не удалось загрузить порог подтверждения кредитов этого сервера.",
@@ -804,4 +815,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "Теперь вы владелец сервера {server}",
   "server.ownerTransfer.acceptFailed": "Не удалось принять передачу.",
   "server.ownerTransfer.declineFailed": "Не удалось отклонить передачу.",
+  "server.settings.privacyTitle": "Конфиденциальность",
+  "server.settings.remoteChatContent": "Загружать внешний контент в чатах",
+  "server.settings.remoteChatContentDescription":
+    "Показывать в чатах изображения, значки сайтов, диаграммы и страницы, которые загружают контент с других сайтов. Когда это выключено, такой контент загружается только после нажатия, поэтому другие сайты не узнают, когда открывается чат. Это действует для всех на этом сервере.",
 } as const satisfies PartialTranslation<typeof source>;

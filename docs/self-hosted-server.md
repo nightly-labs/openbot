@@ -93,12 +93,18 @@ An operator who sets up a server for somebody else can sign it in with no code. 
 one-time claim for the owner's email, and the server redeems it. The owner does nothing: when they
 sign in to OpenBot with that email, the server is in their server list.
 
-```sh
+The operator makes the claim on their own computer, after a Cloudflare Access sign-in with MFA
+(`cloudflared access login https://api.openbot.run/v2/admin/`), and sends only the claim to the
+server over SSH. The Access token never goes to the server. In bash:
+
+```bash
+access=$(cloudflared access token -app=https://api.openbot.run/v2/admin/) && [ -n "$access" ] &&
 printf '{"email":"%s"}' owner@example.com |
   curl --fail -sS -X POST https://api.openbot.run/v2/admin/server-claims \
-    -H @server-claims.header -H 'content-type: application/json' --data-binary @- |
+    -H @server-claims.header -H @<(printf 'cf-access-token: %s\n' "$access") \
+    -H 'content-type: application/json' --data-binary @- |
   sed -n 's/.*"claim":"\([A-Za-z0-9_-]*\)".*/\1/p' |
-  sudo openbot login --claim --name <name>
+  ssh root@<server> 'openbot login --claim --name <name>'
 ```
 
 `server-claims.header` holds one line, `Authorization: Bearer <token>`, so the token is in no process
@@ -107,6 +113,13 @@ in a terminal, for the same reason.
 
 - `POST /v2/admin/server-claims` needs the `SERVER_CLAIMS_ADMIN_TOKEN` of the account service. It
   makes the account of the email when there is none, and answers `{"claim", "expiresAt"}`.
+- When the account service has Cloudflare Access on its admin routes, the request also needs the
+  line `cf-access-token: <token>`. An operator gets the token on their own computer, after a sign-in
+  with MFA: `cloudflared access login https://api.openbot.run/v2/admin/`, then
+  `cloudflared access token -app=https://api.openbot.run/v2/admin/`. It expires after 24 hours, so do
+  not store it in `server-claims.header`. Without it Access sends the request to its sign-in page
+  (302). The
+  [account service setup](../apps/auth-api/README.md) tells how Access protects the admin routes.
 - The claim works once, for 15 minutes. The account service keeps only its hash.
 - The server sends it to `POST /v2/server-claims/redeem` and gets a session of the owner. The owner
   is then the only owner of the server. The operator does not need the owner's email or password.
@@ -172,6 +185,9 @@ again when memory is available. A message from a person starts first. The browse
 and unloads idle pages sooner. By default, a fixed number of turns run at the same time: 2 up to
 5 GiB of memory, 8 up to 10 GiB, and 16 above. An owner or admin can choose another number, 1 to 128, or
 Unlimited, in Server Settings > Agent defaults > Threads at the same time. Low memory still holds a new turn.
+A server has at most 100 agents by default. An owner or admin can choose 1 to 500 in Server Settings >
+Agent defaults > Agents on this server. While a server has more than 100 agents, OpenBot apps of an
+older version cannot connect to it until they update.
 
 The memory ceiling is the smaller of the machine memory and the limit of `openbot.service`
 (`MemoryMax=90%`). To give OpenBot less memory, lower the limit with
@@ -190,6 +206,10 @@ one warning.
 Agent processes run at nice 10 with an OOM value of 500, also a job that an agent detaches. At the
 `critical` level, OpenBot stops leftover agent processes first. Node programs of agents see the CPU
 limit of the unit in `os.cpus()`. See [agent processes](hosted-servers.md#memory).
+
+`openbot.service` asks `systemd-oomd` to stop and restart OpenBot when the machine runs out of
+memory and swap. The install does not add `systemd-oomd` or change its settings, so this acts only
+when the computer already runs it, as Ubuntu desktop does.
 
 ## Display size
 

@@ -58,7 +58,7 @@ export async function routeThreadMessageSearch(
     ? Math.min(Math.max(body.limit, 1), THREAD_MESSAGE_SEARCH_PAGE_LIMIT)
     : DEFAULT_PAGE_SIZE;
   const page = searchPageWithinFrame(
-    (size) => agents.searchConversationMessages(query, agentId, cursor, size, true),
+    (size) => agents.searchConversationMessages(query, agentId, cursor, size, true, hiddenAgentIds),
     limit,
   );
   return json(200, { ...page, results: page.results.map((result) => ({ ...result, taskId: result.taskId ?? null })) });
