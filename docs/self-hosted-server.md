@@ -111,7 +111,8 @@ in a terminal, for the same reason.
   line `cf-access-token: <token>`. An operator gets the token on their own computer, after a sign-in
   with MFA: `cloudflared access login https://api.openbot.run/v2/admin/`, then
   `cloudflared access token -app=https://api.openbot.run/v2/admin/`. It expires after 24 hours, so do
-  not store it in `server-claims.header`. Without it the request gets 403. The
+  not store it in `server-claims.header`. Without it Access sends the request to its sign-in page
+  (302). The
   [account service setup](../apps/auth-api/README.md) tells how Access protects the admin routes.
 - The claim works once, for 15 minutes. The account service keeps only its hash.
 - The server sends it to `POST /v2/server-claims/redeem` and gets a session of the owner. The owner
