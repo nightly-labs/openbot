@@ -222,8 +222,8 @@ export class UsageLimitGate {
     this.#hooks.emitRuntimeSnapshot();
   }
 
-  notOffered(agentId: string, model: string | null = null): void {
-    this.failed(agentId, model, null, false, false, true);
+  notOffered(agentId: string, model: string | null = null, reason: string | null = null): void {
+    this.failed(agentId, model, null, false, false, true, reason);
   }
 
   #refusedHold(key: string, held: boolean): number {
