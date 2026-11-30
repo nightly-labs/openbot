@@ -86,7 +86,7 @@ export const LOCAL_SKILL_TOOL_DEFINITIONS = [
   {
     name: "install_local_skill",
     description:
-      "Install a selected local skill revision for yourself or another local agent when the user asks to add or update it. Omit agentId for yourself. Preserves disabled state and refuses to overwrite modified files.",
+      "Install a selected local skill revision for yourself or another local agent when the user asks to add or update it. Omit agentId for yourself. Preserves disabled state and refuses to overwrite modified files; if it refuses because the installed files were changed, only the user can confirm the replacement.",
     shape: installLocalSkillSchema.shape,
   },
   {
