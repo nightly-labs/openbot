@@ -722,6 +722,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:agent-webhook-routine
 
+      - name: Run the webhook event file E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:webhook-event-file
+
       - name: Run the agent channel management E2E test
         if: ${{ !cancelled() }}
         run: bun run test:agent-channel-manage
