@@ -7,6 +7,7 @@ import { profileFrameLabel } from "./main-loop-profile";
 
 const CHECK_INTERVAL_MS = 250;
 const PAUSE_TIMEOUT_MS = 2_000;
+const STEP_TIMEOUT_MS = 2_000;
 const MAX_FRAMES = 40;
 const BYTES_PER_MB = 1024 * 1024;
 
@@ -28,6 +29,17 @@ const decodeHeapUsage = Schema.decodeUnknownSync(Schema.Struct({ usedSize: Schem
 
 type Trigger = "stall" | "memory";
 
+type CaptureStep = "connect" | "enable" | "heap" | "resume" | "disable";
+
+class CaptureStepFailed extends Error {
+  readonly step: CaptureStep;
+
+  constructor(step: CaptureStep) {
+    super(`The ${step} step of the stack capture failed.`);
+    this.step = step;
+  }
+}
+
 interface PausedFrame {
   functionName: string;
   url: string;
@@ -35,12 +47,20 @@ interface PausedFrame {
 }
 
 type StackSample =
-  | { afterMs: number; heapUsedMb: number; heapTotalMb: number; frames: string[] }
+  | { afterMs: number; heapUsedMb: number | null; heapTotalMb: number | null; frames: string[] }
   | { afterMs: number; paused: false };
 
-type StackRecord =
-  | { at: string; trigger: Trigger; stalledMs: number; rssMb: number; rssAfterMb: number; samples: StackSample[] }
-  | { at: string; trigger: Trigger; failed: string };
+interface StackRecord {
+  at: string;
+  trigger: Trigger;
+  stalledMs: number;
+  rssMb: number;
+  rssAfterMb: number;
+  samples: StackSample[];
+  failed?: CaptureStep | "unknown";
+}
+
+type NextPause = () => Promise<PausedFrame[] | null>;
 
 const settings = Schema.decodeUnknownSync(CaptureSettings)(workerData);
 
@@ -63,6 +83,22 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function withDeadline<T>(step: CaptureStep, promise: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new CaptureStepFailed(step)), STEP_TIMEOUT_MS);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        reject(new CaptureStepFailed(step));
+      },
+    );
+  });
+}
+
 function appendRecord(record: StackRecord): void {
   mkdirSync(dirname(settings.path), { recursive: true });
   const size = (() => {
@@ -76,61 +112,90 @@ function appendRecord(record: StackRecord): void {
   appendFileSync(settings.path, `${JSON.stringify(record)}\n`);
 }
 
-function waitForPause(session: Session): Promise<PausedFrame[] | null> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      session.off("Debugger.paused", paused);
-      resolve(null);
-    }, PAUSE_TIMEOUT_MS);
-    function paused(message: { params: { callFrames: PausedFrame[] } }): void {
-      clearTimeout(timer);
-      resolve(message.params.callFrames);
-    }
-    session.once("Debugger.paused", paused);
+function resumeUnclaimedPauses(session: Session): NextPause {
+  let claim: ((frames: PausedFrame[]) => void) | null = null;
+  session.on("Debugger.paused", (message: { params: { callFrames: PausedFrame[] } }) => {
+    const waiting = claim;
+    claim = null;
+    if (waiting) waiting(message.params.callFrames);
+    else session.post("Debugger.resume").catch(() => undefined);
   });
+  return () =>
+    new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        claim = null;
+        resolve(null);
+      }, PAUSE_TIMEOUT_MS);
+      claim = (frames) => {
+        clearTimeout(timer);
+        resolve(frames);
+      };
+    });
+}
+
+async function readHeap(session: Session): Promise<{ usedMb: number; totalMb: number } | null> {
+  try {
+    const heap = decodeHeapUsage(await withDeadline("heap", session.post("Runtime.getHeapUsage")));
+    return { usedMb: megabytes(heap.usedSize), totalMb: megabytes(heap.totalSize) };
+  } catch {
+    return null;
+  }
 }
 
 async function sampleStack(
   session: Session,
+  nextPause: NextPause,
   scriptUrls: ReadonlyMap<string, string>,
   startedAt: number,
 ): Promise<StackSample> {
-  const pause = waitForPause(session);
-  await session.post("Debugger.pause");
-  const frames = await pause;
+  const paused = nextPause();
+  session.post("Debugger.pause").catch(() => undefined);
+  const frames = await paused;
   if (frames === null) return { afterMs: Date.now() - startedAt, paused: false };
   try {
-    const heap = decodeHeapUsage(await session.post("Runtime.getHeapUsage"));
+    const heap = await readHeap(session);
     return {
       afterMs: Date.now() - startedAt,
-      heapUsedMb: megabytes(heap.usedSize),
-      heapTotalMb: megabytes(heap.totalSize),
+      heapUsedMb: heap?.usedMb ?? null,
+      heapTotalMb: heap?.totalMb ?? null,
       frames: frames.slice(0, MAX_FRAMES).map((frame) => frameText(frame, scriptUrls)),
     };
   } finally {
-    await session.post("Debugger.resume");
+    await withDeadline("resume", session.post("Debugger.resume"));
+  }
+}
+
+async function collectSamples(samples: StackSample[], startedAt: number): Promise<void> {
+  const session = new Session();
+  const scriptUrls = new Map<string, string>();
+  session.on("Debugger.scriptParsed", (message: { params: { scriptId: string; url: string } }) => {
+    if (message.params.url) scriptUrls.set(message.params.scriptId, message.params.url);
+  });
+  const nextPause = resumeUnclaimedPauses(session);
+  try {
+    try {
+      session.connectToMainThread();
+    } catch {
+      throw new CaptureStepFailed("connect");
+    }
+    await withDeadline("enable", session.post("Debugger.enable"));
+    for (let index = 0; index < settings.samples; index += 1) {
+      if (index > 0) await delay(settings.sampleGapMs);
+      samples.push(await sampleStack(session, nextPause, scriptUrls, startedAt));
+    }
+  } finally {
+    await withDeadline("disable", session.post("Debugger.disable")).catch(() => undefined);
+    session.disconnect();
   }
 }
 
 async function captureEpisode(trigger: Trigger, stalledMs: number, rssBytes: number): Promise<void> {
   const startedAt = Date.now();
-  const session = new Session();
-  session.connectToMainThread();
   const samples: StackSample[] = [];
-  const scriptUrls = new Map<string, string>();
-  session.on("Debugger.scriptParsed", (message: { params: { scriptId: string; url: string } }) => {
-    if (message.params.url) scriptUrls.set(message.params.scriptId, message.params.url);
-  });
-  try {
-    await session.post("Debugger.enable");
-    for (let index = 0; index < settings.samples; index += 1) {
-      if (index > 0) await delay(settings.sampleGapMs);
-      samples.push(await sampleStack(session, scriptUrls, startedAt));
-    }
-  } finally {
-    await session.post("Debugger.disable").catch(() => undefined);
-    session.disconnect();
-  }
+  const failed = await collectSamples(samples, startedAt).then(
+    () => null,
+    (cause: unknown) => (cause instanceof CaptureStepFailed ? cause.step : "unknown"),
+  );
   appendRecord({
     at: new Date(startedAt).toISOString(),
     trigger,
@@ -138,6 +203,7 @@ async function captureEpisode(trigger: Trigger, stalledMs: number, rssBytes: num
     rssMb: megabytes(rssBytes),
     rssAfterMb: megabytes(process.memoryUsage.rss()),
     samples,
+    ...(failed === null ? {} : { failed }),
   });
 }
 
@@ -169,13 +235,6 @@ setInterval(() => {
   episodes += 1;
   lastEpisodeAt = now;
   captureEpisode(trigger, stalledMs, rssBytes)
-    .catch((cause: unknown) =>
-      appendRecord({
-        at: new Date(now).toISOString(),
-        trigger,
-        failed: cause instanceof Error ? cause.name : "unknown",
-      }),
-    )
     .catch(() => undefined)
     .finally(() => {
       capturing = false;

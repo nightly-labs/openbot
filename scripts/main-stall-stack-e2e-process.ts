@@ -10,7 +10,10 @@ import {
 
 const NEVER_BYTES = Number.MAX_SAFE_INTEGER;
 const RECORD_DEADLINE_MS = 20_000;
+const QUIET_WINDOW_MS = 4_000;
 const BLOCK_MS = 5_000;
+const WARM_UP_MS = 300;
+const CALIBRATION_MS = 1_000;
 
 type Scenario = "stall" | "memory" | "quiet";
 
@@ -42,17 +45,30 @@ const THRESHOLDS: Record<Scenario, Partial<MainStallStackThresholds>> = {
     sampleGapMs: 300,
     maxEpisodes: 1,
   },
-  quiet: {},
+  quiet: {
+    stallMs: 1_000,
+    samples: 1,
+    sampleGapMs: 0,
+    maxEpisodes: 1,
+  },
 };
 
-function growHeapInTightLoop(ms: number): number {
+function growHeapInTightLoop(maxIterations: number, maxMs: number) {
   const kept: [string, unknown][][] = [];
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) {
+  const deadline = Date.now() + maxMs;
+  let iterations = 0;
+  while (iterations < maxIterations && Date.now() < deadline) {
     kept.push(Object.entries({ marker, at: Date.now(), list: [1, 2, 3] }));
     if (kept.length > 200_000) kept.length = 0;
+    iterations += 1;
   }
-  return kept.length;
+  return iterations;
+}
+
+function iterationsForBlock(): number {
+  growHeapInTightLoop(Number.POSITIVE_INFINITY, WARM_UP_MS);
+  const iterations = growHeapInTightLoop(Number.POSITIVE_INFINITY, CALIBRATION_MS);
+  return Math.round((iterations * BLOCK_MS) / CALIBRATION_MS);
 }
 
 function countTimerTicks(state: { ticks: number }): ReturnType<typeof setInterval> {
@@ -62,8 +78,8 @@ function countTimerTicks(state: { ticks: number }): ReturnType<typeof setInterva
   }, 5);
 }
 
-async function waitForRecord(path: string): Promise<boolean> {
-  const deadline = Date.now() + RECORD_DEADLINE_MS;
+async function waitForRecord(path: string, windowMs: number): Promise<boolean> {
+  const deadline = Date.now() + windowMs;
   while (Date.now() < deadline) {
     if (existsSync(path)) return true;
     await delay(50);
@@ -71,6 +87,7 @@ async function waitForRecord(path: string): Promise<boolean> {
   return false;
 }
 
+const blockIterations = scenario === "memory" ? 0 : iterationsForBlock();
 const capture = MainStallStackCapture.start({
   workerPath,
   logsDirectory,
@@ -80,9 +97,12 @@ const capture = MainStallStackCapture.start({
 const state = { ticks: 0 };
 const ticker = countTimerTicks(state);
 const blockStartedAt = Date.now();
-if (scenario !== "memory") growHeapInTightLoop(BLOCK_MS);
+growHeapInTightLoop(blockIterations, Number.POSITIVE_INFINITY);
 const blockedMs = Date.now() - blockStartedAt;
-const recorded = scenario === "quiet" ? false : await waitForRecord(mainStallStacksPath(logsDirectory));
+const recorded = await waitForRecord(
+  mainStallStacksPath(logsDirectory),
+  scenario === "quiet" ? QUIET_WINDOW_MS : RECORD_DEADLINE_MS,
+);
 const ticksAtRecord = state.ticks;
 await delay(200);
 const ticksAfter = state.ticks;
