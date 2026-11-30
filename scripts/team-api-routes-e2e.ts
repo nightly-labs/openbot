@@ -273,6 +273,7 @@ import {
   type ClientBrowserCommandEvent,
   clientBrowserCommandEvent,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
+import { TEAM_CLIENT_KIND_HEADER, type TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
 import {
   CONTEXT_COMPACT_CAPABILITY,
@@ -843,7 +844,8 @@ const calls: RecordedCall[] = [];
 const logged: string[] = [];
 const uploads: AttachmentDataInput[] = [];
 let clock = Date.now();
-let reportMemberUse: (memberId: string) => void = () => undefined;
+let reportMemberUse: (memberId: string, client: TeamClientUseKind | undefined) => void = () => undefined;
+let reportClientMessage: (client: TeamClientUseKind) => void = () => undefined;
 const routineResultOptions: RoutineResultConnectionOption[] = [
   {
     connectionId: "slack-acme",
@@ -2983,7 +2985,8 @@ try {
   server = new TeamApiServer({
     appVersion: APP_VERSION,
     agentCount: () => hostAgentCount,
-    onMemberUse: (memberId) => reportMemberUse(memberId),
+    onMemberUse: (memberId, client) => reportMemberUse(memberId, client),
+    onClientMessage: (client) => reportClientMessage(client),
     agentImport,
     libraryFolders,
     store,
@@ -17162,6 +17165,46 @@ try {
           ["agent-ada"],
         ),
       [summary(fromChrome), callsOf("taskMessageFromChrome")],
+    );
+
+    const clientUse: string[] = [];
+    reportMemberUse = (memberId, client) => clientUse.push(`use:${memberId === bobId ? "bob" : memberId}:${client}`);
+    reportClientMessage = (client) => clientUse.push(`message:${client}`);
+    const replyFrom = (client: string | null, clientMessageId = `client-kind-${client ?? "none"}`) =>
+      call("POST", AGENT_THREAD_REPLIES_ROUTES.send, {
+        token: bobToken,
+        capabilities: [AGENT_HIDDEN_CAPABILITY, AGENT_THREAD_REPLIES_CAPABILITY],
+        ...(client ? { headers: { [TEAM_CLIENT_KIND_HEADER]: client } } : {}),
+        json: {
+          agentId: "agent-ada",
+          taskId: "task-1",
+          text: "Which app?",
+          attachmentDraftIds: [],
+          replyToMessageId: "message-7",
+          clientMessageId,
+        },
+      });
+    const clientReplies = [
+      await replyFrom("phone"),
+      await replyFrom(null),
+      await replyFrom("tv"),
+      await replyFrom("phone"),
+    ];
+    reportMemberUse = () => undefined;
+    reportClientMessage = () => undefined;
+    check(
+      "a message counts once for the app that sent it, a resent message does not count again, and a message from an old or unknown app counts as other",
+      clientReplies.every((reply) => reply.status === 202) &&
+        isDeepStrictEqual(clientUse, [
+          "use:bob:phone",
+          "message:phone",
+          "use:bob:other",
+          "message:other",
+          "use:bob:other",
+          "message:other",
+          "use:bob:phone",
+        ]),
+      [clientReplies.map(summary), clientUse],
     );
 
     const agent = { id: "agent-ada", name: "Ada" };
