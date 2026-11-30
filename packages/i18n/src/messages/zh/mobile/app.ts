@@ -89,4 +89,5 @@ export const messages = {
   "mobile.app.rate.thanks": "谢谢，这帮助很大。",
   "mobile.app.rate.feedbackThanks": "谢谢，我们会阅读每一条消息。",
   "mobile.app.rate.openFailed": "无法打开页面。",
+  "mobile.app.notification.unreadable": "你有一条新通知。打开 OpenBot 查看。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -285,6 +285,7 @@ import {
   CHANNEL_PAGE_TASKS_CAPABILITY,
   decodeTeamProtocolSupportExpanded,
   TEAM_CURRENT_CAPABILITIES,
+  TEAM_HISTORY_EXTENT_CAPABILITY,
   TEAM_USAGE_GROUPS_CAPABILITY,
   TEAM_USAGE_READ_FAILED_CAPABILITY,
   teamCapabilitiesForProtocol,
@@ -397,6 +398,7 @@ import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contr
 import { MESSAGE_PINS_CAPABILITY, MESSAGE_PINS_ROUTES } from "@openbot/contracts/team-protocol/message-pins-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mistral-code-sign-in-v1";
 import { MODEL_STEERING_CAPABILITY, MODEL_STEERING_ROUTES } from "@openbot/contracts/team-protocol/model-steering-v1";
+import { MODEL_SWITCH_ERROR_CAPABILITY } from "@openbot/contracts/team-protocol/model-switch-error-v1";
 import {
   MODEL_VISIBILITY_KEPT_CAPABILITY,
   MODEL_VISIBILITY_KEPT_ROUTES,
@@ -482,6 +484,11 @@ import { PROVIDERS_V5_CAPABILITY, PROVIDERS_V5_ROUTES } from "@openbot/contracts
 import { PROVIDERS_V8_CAPABILITY, PROVIDERS_V8_ROUTES } from "@openbot/contracts/team-protocol/providers-v8";
 import { QueueEditRejectedError, TEAM_QUEUE_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
+import {
+  REMOTE_CHAT_CONTENT_CAPABILITY,
+  REMOTE_CHAT_CONTENT_EVENT,
+  REMOTE_CHAT_CONTENT_ROUTES,
+} from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import {
   ROUTINE_PAUSE_REASONS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_ROUTES,
@@ -666,6 +673,7 @@ import {
   providerEnvironmentControl,
   providerEnvironmentSecret,
 } from "../src/main/provider-environment-store";
+import { RemoteChatContentPreferenceStore } from "../src/main/remote-chat-content-preference-store";
 import { downloadTransferInParts, uploadTransferInParts } from "../src/main/remote-instance-transfer-chunks";
 import { RemoteRequestError } from "../src/main/remote-server-errors";
 import { RemoteWorkflowError } from "../src/main/remote-service-effects";
@@ -2761,6 +2769,8 @@ const skillLearningFile = join(root, "skill-learning.json");
 const skillLearning = new SkillLearningPreferenceStore(skillLearningFile);
 const browsingMemoryFile = join(root, "browsing-memory.json");
 const browsingMemory = new BrowsingMemoryPreferenceStore(browsingMemoryFile);
+const remoteChatContentFile = join(root, "remote-chat-content.json");
+const remoteChatContent = new RemoteChatContentPreferenceStore(remoteChatContentFile);
 const agentLevelsFile = join(root, "agent-notification-levels.json");
 const agentLevels = new AgentNotificationLevelStore(agentLevelsFile);
 const sidebarPinsFile = join(root, "sidebar-pins.json");
@@ -3031,6 +3041,7 @@ try {
       memoryReview,
       skillLearning,
       browsingMemory,
+      remoteChatContent,
       hostKey: {
         rotate: () =>
           refuseHostKeyRotation
@@ -8570,6 +8581,128 @@ try {
   }
 
   {
+    const capabilities = [REMOTE_CHAT_CONTENT_CAPABILITY];
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises remote-chat-content-v1 on protocol 10 and not on protocol 9",
+      list(field(compatibility.body, "capabilities")).includes(REMOTE_CHAT_CONTENT_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(REMOTE_CHAT_CONTENT_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const memberRead = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.settings, {
+      token: bobToken,
+      json: {},
+      capabilities,
+    });
+    const unsupported = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.settings, { token: bobToken, json: {} });
+    check(
+      "a member reads the default: remote content in chats is off; without the capability the route gets 400",
+      memberRead.status === 200 &&
+        isDeepStrictEqual(memberRead.body, { enabled: false }) &&
+        errorIs(unsupported, 400, sourceText("error.team.remoteChatContentUnsupported")),
+      [summary(memberRead), summary(unsupported)],
+    );
+
+    const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
+      TEAM_PROTOCOL_V1_WEBSOCKET,
+      `openbot-token.${bobToken}`,
+    ]);
+    const seen: boolean[] = [];
+    const waiters = new Set<() => void>();
+    socket.addEventListener("message", (message) => {
+      const value = JSON.parse(String(message.data));
+      if (!isDynamicRecord(value) || value.type !== REMOTE_CHAT_CONTENT_EVENT || value.serverId !== serverId) return;
+      if (typeof value.enabled === "boolean") seen.push(value.enabled);
+      for (const wake of waiters) wake();
+    });
+    await new Promise<void>((resolveOpen, reject) => {
+      socket.addEventListener("open", () => resolveOpen(), { once: true });
+      socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+    });
+    const until = (count: number) =>
+      new Promise<boolean>((resolveReady) => {
+        if (seen.length >= count) return resolveReady(true);
+        const timer = setTimeout(() => {
+          waiters.delete(wake);
+          resolveReady(false);
+        }, 5_000);
+        const wake = () => {
+          if (seen.length < count) return;
+          clearTimeout(timer);
+          waiters.delete(wake);
+          resolveReady(true);
+        };
+        waiters.add(wake);
+      });
+    socket.send(JSON.stringify({ type: "agent-event-scope", includeConversations: false, capabilities }));
+    const atConnect = await until(1);
+    check(
+      "a member's event socket that declares remote-chat-content-v1 gets the setting at once",
+      atConnect && isDeepStrictEqual(seen, [false]),
+      seen,
+    );
+
+    const memberSet = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
+      token: bobToken,
+      json: { enabled: true },
+      capabilities,
+    });
+    const invalid = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
+      token: adaToken,
+      json: { enabled: "yes" },
+      capabilities,
+    });
+    check(
+      "a member cannot turn remote content on, a bad value gets 400, and nothing is saved",
+      errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
+        invalid.status === 400 &&
+        !remoteChatContent.get().enabled &&
+        !existsSync(remoteChatContentFile),
+      [summary(memberSet), summary(invalid)],
+    );
+    const on = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
+      token: adaToken,
+      json: { enabled: true },
+      capabilities,
+    });
+    const pushed = await until(2);
+    const reloaded = new RemoteChatContentPreferenceStore(remoteChatContentFile);
+    await runCauseEffect(reloaded.load());
+    const memberAfter = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.settings, {
+      token: bobToken,
+      json: {},
+      capabilities,
+    });
+    check(
+      "an admin turns remote content on: the host saves it, a restart reads it, and the member sees it at once",
+      on.status === 200 &&
+        isDeepStrictEqual(on.body, { enabled: true }) &&
+        reloaded.get().enabled &&
+        pushed &&
+        isDeepStrictEqual(seen, [false, true]) &&
+        isDeepStrictEqual(memberAfter.body, { enabled: true }),
+      [summary(on), seen, summary(memberAfter)],
+    );
+    const off = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
+      token: adaToken,
+      json: { enabled: false },
+      capabilities,
+    });
+    const pushedOff = await until(3);
+    socket.close();
+    check(
+      "an admin turns remote content off again, and the member's socket gets it",
+      off.status === 200 &&
+        isDeepStrictEqual(off.body, { enabled: false }) &&
+        !remoteChatContent.get().enabled &&
+        pushedOff &&
+        isDeepStrictEqual(seen, [false, true, false]),
+      [summary(off), seen],
+    );
+  }
+
+  {
     const capabilities = [HOST_KEY_ROTATION_CAPABILITY];
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: 8 });
@@ -11242,6 +11375,55 @@ try {
         taskIds(fullTasks).join() === "task-history,task-open,task-shown" &&
         taskIds(windowTasks).join() === "task-open,task-shown",
       [taskIds(fullTasks), taskIds(windowTasks)],
+    );
+
+    for (let index = 1; index <= 60; index += 1) postAlert(`page-cap-${index}`, alertMember);
+    const pageReadAll = await markRead(pictures.store.page(channelId).throughSequence, "page-cap-read-all");
+    const extentUse = { ...use, capabilities: [...pictured, TEAM_HISTORY_EXTENT_CAPABILITY] };
+    const firstChannelPage = await call("POST", CHANNEL_ROUTES.read, { ...extentUse, json: { channelId } });
+    const firstCursor = field(firstChannelPage.body, "olderCursor");
+    const olderChannelPage = await call("POST", CHANNEL_ROUTES.read, {
+      ...extentUse,
+      json: { channelId, beforeSequence: firstCursor },
+    });
+    check(
+      "a read channel opens on 24 messages with olderCursor and olderCount, and older pages still return up to 100 messages",
+      pageReadAll.status === 200 &&
+        firstChannelPage.status === 200 &&
+        list(field(firstChannelPage.body, "messages")).length === 24 &&
+        typeof firstCursor === "number" &&
+        Number(field(firstChannelPage.body, "olderCount")) >= 36 &&
+        olderChannelPage.status === 200 &&
+        list(field(olderChannelPage.body, "messages")).length > 24,
+      [
+        summary(pageReadAll),
+        list(field(firstChannelPage.body, "messages")).length,
+        firstCursor,
+        field(firstChannelPage.body, "olderCount"),
+        list(field(olderChannelPage.body, "messages")).length,
+      ],
+    );
+    const pageMessageIds = (reply: Reply) => list(field(reply.body, "messages")).map((item) => field(item, "id"));
+    for (let index = 1; index <= 30; index += 1) postAlert(`page-unread-${index}`, alertMember);
+    const unreadChannelPage = await call("POST", CHANNEL_ROUTES.read, { ...extentUse, json: { channelId } });
+    for (let index = 31; index <= 120; index += 1) postAlert(`page-unread-${index}`, alertMember);
+    const cappedChannelPage = await call("POST", CHANNEL_ROUTES.read, { ...extentUse, json: { channelId } });
+    check(
+      "a channel with unread messages opens on the messages after the last read one and one read message, up to 100 messages",
+      unreadChannelPage.status === 200 &&
+        pageMessageIds(unreadChannelPage).length === 31 &&
+        pageMessageIds(unreadChannelPage)[0] === "page-cap-60" &&
+        pageMessageIds(unreadChannelPage)[1] === "page-unread-1" &&
+        cappedChannelPage.status === 200 &&
+        pageMessageIds(cappedChannelPage).length === 100 &&
+        pageMessageIds(cappedChannelPage)[0] === "page-unread-21" &&
+        typeof field(cappedChannelPage.body, "olderCursor") === "number",
+      [
+        pageMessageIds(unreadChannelPage).slice(0, 2),
+        pageMessageIds(unreadChannelPage).length,
+        pageMessageIds(cappedChannelPage)[0],
+        pageMessageIds(cappedChannelPage).length,
+      ],
     );
   }
 
@@ -14290,13 +14472,7 @@ try {
           ["hit-chat", "hit-pi"],
         ) &&
         list(field(released.body, "results")).every((result) => field(result, "taskId") === undefined) &&
-        isDeepStrictEqual(callsOf("searchConversationMessages").at(-1), [
-          "report",
-          undefined,
-          undefined,
-          50,
-          undefined,
-        ]),
+        isDeepStrictEqual(callsOf("searchConversationMessages").at(-1), ["report", undefined, undefined, 50, false]),
       [summary(released), callsOf("searchConversationMessages").at(-1)],
     );
   }
@@ -15574,6 +15750,46 @@ try {
   }
 
   {
+    const switchError = {
+      type: "model-switch-error" as const,
+      agentId: "agent-ada",
+      model: "Claude Opus 4.6 (Thinking)",
+      reason: "Gemini cannot use this model now. Choose another model, then try again.",
+    };
+    const isSwitchError = (event: DynamicRecord) => event.type === "model-switch-error";
+    const emitSwitchError = () => {
+      for (const listener of agentEventListeners) listener(switchError);
+    };
+    const withCapability = await openEventSocket([MODEL_SWITCH_ERROR_CAPABILITY]);
+    const withoutCapability = await openEventSocket(null);
+    let switchArrived = false;
+    for (let attempt = 0; attempt < 20 && !switchArrived; attempt += 1) {
+      emitSwitchError();
+      switchArrived = await withCapability.arrived(isSwitchError, 250);
+    }
+    emitSwitchError();
+    for (const listener of agentEventListeners)
+      listener({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_001 });
+    const barrier = await withoutCapability.arrived(
+      (event) => event.type === "conversation-invalidated" && event.revision === 91_001,
+      5_000,
+    );
+    withCapability.socket.close();
+    withoutCapability.socket.close();
+    check(
+      "a backup model switch with a provider error reaches a client with model-switch-error-v1 with the model and the error, and no client without it",
+      switchArrived &&
+        withCapability.events.filter(isSwitchError).every((event) => isDeepStrictEqual(event, switchError)) &&
+        barrier &&
+        !withoutCapability.events.some(isSwitchError),
+      {
+        with: withCapability.events.filter(isSwitchError),
+        without: withoutCapability.events.map((event) => event.type),
+      },
+    );
+  }
+
+  {
     const capabilities = [AGENT_QUEUE_TASK_CAPABILITY];
     const v9 = { capabilities, protocol: TEAM_PROTOCOL_V9 };
     const body = { agentId: "agent-ada", deliveryId: "delivery-1" };
@@ -16692,19 +16908,47 @@ try {
       json: { id: bobSocket.events[1]?.id, ok: false, error: "", code: "denied" },
     });
     const deniedResult = await screenshot;
+    const unanswered = runTool([bobId], "snapshot", { tabId: chromeTabId });
+    await bobSocket.until(() => bobSocket.events.length === 3);
+    const askReason = "The person did not answer in time. Ask the person in the chat first.";
+    const askTimedOut = await call("POST", CLIENT_BROWSER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: { id: bobSocket.events[2]?.id, ok: false, error: askReason, code: "timeout" },
+    });
+    const unansweredResult = await unanswered;
+    const queuedTooLong = runTool([bobId], "snapshot", { tabId: chromeTabId });
+    await bobSocket.until(() => bobSocket.events.length === 4);
+    const extensionLate = await call("POST", CLIENT_BROWSER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: {
+        id: bobSocket.events[3]?.id,
+        ok: false,
+        error: "The command took too long, and the agent was told that it did not run.",
+        code: "timeout",
+      },
+    });
+    const queuedTooLongResult = await queuedTooLong;
     const timedOut = await runTool([bobId], "snapshot", { tabId: chromeTabId });
     check(
-      "a denied command and a command with no answer end the tool call with a failure",
+      "a denied command, a command whose approval nobody answered, and a command with no answer end the tool call with their own reason",
       denied.status === 200 &&
         !deniedResult.success &&
         text(deniedResult).includes("denied") &&
+        askTimedOut.status === 200 &&
+        !unansweredResult.success &&
+        text(unansweredResult) === askReason &&
+        extensionLate.status === 200 &&
+        !queuedTooLongResult.success &&
+        text(queuedTooLongResult).includes("sent no answer in time") &&
         !timedOut.success &&
-        text(timedOut).includes("did not answer in time") &&
+        text(timedOut).includes("sent no answer in time") &&
         isDeepStrictEqual(
           bobSocket.events.map((event) => event.command.kind),
-          ["click", "screenshot", "snapshot"],
+          ["click", "screenshot", "snapshot", "snapshot", "snapshot"],
         ),
-      [deniedResult, timedOut, bobSocket.events.map((event) => event.command)],
+      [deniedResult, unansweredResult, queuedTooLongResult, timedOut, bobSocket.events.map((event) => event.command)],
     );
 
     const script = await runTool([bobId], "run_script", { tabId: chromeTabId, script: "await snapshot()" });
@@ -16727,12 +16971,12 @@ try {
         !otherChrome.success &&
         text(otherChrome).startsWith("The tab is not shared now") &&
         !httpOnly.success &&
-        bobSocket.events.length === 3,
+        bobSocket.events.length === 5,
       [script, role, notRequester, groupTurn, otherChrome, httpOnly],
     );
 
     const waiting = runTool([bobId], "snapshot", { tabId: chromeTabId });
-    await bobSocket.until(() => bobSocket.events.length === 4);
+    await bobSocket.until(() => bobSocket.events.length === 6);
     const stopped = await call("POST", CLIENT_BROWSER_ROUTES.presence, {
       token: bobToken,
       ...v10,

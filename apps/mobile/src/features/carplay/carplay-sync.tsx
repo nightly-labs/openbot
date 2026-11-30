@@ -11,6 +11,7 @@ import type { LiveConversationPhase } from "@/features/chat/model/live-conversat
 import { outboxChatKey, outboxTargetKey } from "@/features/chat/model/outbox";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
 import { readReply } from "@/features/voice/model/reply-voice";
+import { voiceCallRunsInBackground } from "@/features/voice/model/voice-call";
 import { useAgentFirstUnreadMessageId, useUnreadAgentIds } from "@/features/workspace/components/use-live-workspace";
 import {
   useMobileWorkspaceReader,
@@ -144,6 +145,8 @@ function CarPlayVoiceSession({ agent, onClose }: { agent: MobileAgent; onClose: 
     online,
     focused: true,
     foreground: true,
+    background: voiceCallRunsInBackground,
+    endsOnBack: false,
     conversation,
     provider: agent.provider,
     channel: null,

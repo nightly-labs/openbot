@@ -182,6 +182,7 @@ interface HostServiceOptions {
   admin?: ForwardedApiOptions["admin"];
   focusUse?: ForwardedApiOptions["focusUse"];
   watchRelay?: ForwardedApiOptions["watchRelay"];
+  pluginCatalogLoaded?: ForwardedApiOptions["pluginCatalogLoaded"];
   appVersion: string;
   store: TeamStore;
   agents: ForwardedApiOptions["agents"] &
@@ -210,6 +211,7 @@ interface HostServiceOptions {
     appPath: string,
   ) => Effect.Effect<void, RemoteWorkflowError>;
   remoteDesktopRuntimePaths?: RemoteDesktopRuntimePaths | null;
+  systemVersion?: string;
   remoteDesktopStateDirectory?: string;
   createRemoteDesktopRuntime?: RemoteScreenGatewayCreateRuntime;
   getRemoteDesktopRuntimeCredentials?: () => Effect.Effect<{ username: string; password: string }, RemoteWorkflowError>;
@@ -352,6 +354,7 @@ export class HostService extends EventEmitter<HostEvents> {
     this.#remoteScreen = new RemoteScreenGateway({
       platform: options.platform ?? normalizeRemoteDesktopPlatform(process.platform),
       unattended: options.unattended ?? false,
+      systemVersion: options.systemVersion,
       runtimePaths: options.remoteDesktopRuntimePaths ?? null,
       runtimeStateDirectory: options.remoteDesktopStateDirectory ?? ".openbot-remote-desktop",
       getRuntimeCredentials:
@@ -559,6 +562,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(this.#pushNotifications === undefined ? {} : { pushNotifications: this.#pushNotifications }),
       ...(options.focusUse === undefined ? {} : { focusUse: options.focusUse }),
       ...(options.watchRelay === undefined ? {} : { watchRelay: options.watchRelay }),
+      ...(options.pluginCatalogLoaded === undefined ? {} : { pluginCatalogLoaded: options.pluginCatalogLoaded }),
     });
     this.#runtime = ManagedRuntime.make(
       Layer.succeed(
@@ -1596,6 +1600,10 @@ export class HostService extends EventEmitter<HostEvents> {
     (operation) => this.#memberWrites.withPermit(operation),
     (operation) => this.#provide(operation),
   ).bind(this);
+
+  limitEarlierMemberMcpServers(): Effect.Effect<void> {
+    return this.#api.limitEarlierMemberMcpServers();
+  }
 
   copyAgentAccess(sourceAgentId: string, agentId: string): Effect.Effect<void> {
     return this.#api.copyAgentAccess(sourceAgentId, agentId);

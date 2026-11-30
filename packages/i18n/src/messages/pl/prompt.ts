@@ -45,7 +45,7 @@ export const messages = {
   "prompt.browser.title.pending": "Wykonaj krok: {host}",
   "prompt.browser.cancelled": "Anulowano",
   "prompt.browser.reload":
-    "OpenBot nie mógł dokończyć wpisywania hasła ani kodu. Sprawdź stronę i wpisz to, czego brakuje. Dokończ logowanie, a potem przeładuj stronę w przeglądarce, zanim wybierzesz „Gotowe”. Sprawdzanie strony pozostaje zablokowane do jej przeładowania.",
+    "OpenBot nie mógł dokończyć wpisywania hasła ani kodu. Pola mogą być znowu puste. Wpisz ponownie wszystkie wartości i przejdź każdą weryfikację na stronie. Dokończ logowanie, a potem przeładuj stronę w przeglądarce, zanim wybierzesz „Gotowe”. Sprawdzanie strony pozostaje zablokowane do jej przeładowania.",
   "prompt.browser.continuing": "{name} kontynuuje.",
   "prompt.browser.cancelledBody": "Krok w przeglądarce został anulowany.",
   "prompt.browser.pendingBody":

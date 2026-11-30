@@ -84,6 +84,16 @@ const PROVIDER_MISSING_KEYS: ReadonlySet<string> = new Set([
   "error.provider.nativeMissing",
 ]);
 const TURN_START_GRACE_MS = 5 * 60_000;
+const OTHER_WORK_HOLDS: ReadonlySet<string> = new Set([
+  "active-turn",
+  "provider-turn",
+  "one-turn",
+  "channel-turn",
+  "task-limit",
+  "channel",
+  "compaction",
+  "routine",
+]);
 const PROVIDER_SESSION_BUSY_RETRY_MS = 15_000;
 const PROVIDER_SESSION_BUSY_RETRY_MAX_MS = 2 * 60_000;
 const SESSION_RESUME_TIMEOUT_RETRIES = 3;
@@ -104,7 +114,6 @@ export interface DrainHooks {
   liveVoiceRelayed(deliveryId: string): LiveVoiceRelayed | null;
   fromChrome(deliveryId: string): boolean;
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean): Effect.Effect<boolean>;
-  mayContinueOnBackup(agentId: string): boolean;
   mayFailOver(agentId: string): boolean;
   followUsageLimit(agentId: string): boolean;
   followPendingRuntime(agentId: string): boolean;
@@ -474,6 +483,11 @@ export class DrainScheduler {
       channelLanes.some((lane) => laneChannelId(lane.taskId) === channelId) ||
       channelLanes.length >= this.channelTurnLimit(agentId)
     );
+  }
+
+  busyWithOtherWork(agentId: string, taskId: string | null): boolean {
+    const hold = this.#heldBy({ agentId, taskId });
+    return hold !== null && OTHER_WORK_HOLDS.has(hold);
   }
 
   ownChatHold(agentId: string): string | null {
@@ -1242,13 +1256,21 @@ export class DrainScheduler {
                 model: requestedModel,
                 reason: this.#hooks.redactMcp(error.message),
               });
-              this.#usageLimits.failed(delivery.recipientAgentId, requestedModel, providerResetDelayMs(error.message));
+              this.#usageLimits.failed(
+                delivery.recipientAgentId,
+                requestedModel,
+                providerResetDelayMs(error.message),
+                false,
+                false,
+                false,
+                error.message,
+              );
             } else {
               logger.warn("A session does not offer the agent's model. The agent moves to its backup model.", {
                 agentId: delivery.recipientAgentId,
                 model: requestedModel,
               });
-              this.#usageLimits.notOffered(delivery.recipientAgentId, requestedModel);
+              this.#usageLimits.notOffered(delivery.recipientAgentId, requestedModel, error.message);
             }
             for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
             this.#mailboxSync.emitQueue(delivery.recipientAgentId);
@@ -1333,11 +1355,7 @@ export class DrainScheduler {
               return;
             }
             yield* this.#usageLimits.reached(delivery.recipientAgentId, null, requestedModel);
-            if (
-              context.resumeAfterUsageLimit &&
-              this.#hooks.mayContinueOnBackup(delivery.recipientAgentId) &&
-              (yield* this.#hooks.requeueChannelDelivery(delivery.id, true))
-            ) {
+            if (context.resumeAfterUsageLimit && (yield* this.#hooks.requeueChannelDelivery(delivery.id, true))) {
               yield* this.#mailbox.restoreQueued(delivery.id).pipe(toDeliveryStartFailed);
               this.#mailboxSync.emitQueue(delivery.recipientAgentId);
               this.#requeuedAtLimit.add(delivery.recipientAgentId);

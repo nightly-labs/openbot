@@ -103,19 +103,7 @@ export const messages = {
   "mobile.server.hosted.intro.title": "Tus agentes, siempre activos",
   "mobile.server.hosted.intro.description":
     "Un servidor en la nube ejecuta tus agentes y rutinas cuando tu equipo está apagado. OpenBot lo configura y lo mantiene en marcha.",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.steps.title": "Añádelo en tu ordenador",
-  "mobile.server.hosted.steps.open": "Abre OpenBot en tu ordenador.",
-  "mobile.server.hosted.steps.settings": "Ve a Ajustes → Servidores alojados.",
-  "mobile.server.hosted.steps.add": "Selecciona Añadir servidor y elige un plan.",
-  "mobile.server.hosted.plansToggle": "Qué incluye cada plan",
-  "mobile.server.hosted.computer.add": "Añadir un servidor en la nube",
-  "mobile.server.hosted.computer.addHint":
-    "En OpenBot, abre Ajustes → Servidores alojados y selecciona Añadir servidor.",
-  "mobile.server.hosted.computer.change": "Cambiar de plan",
-  "mobile.server.hosted.computer.changeHint": "En OpenBot, abre Ajustes → Facturación.",
   "mobile.server.hosted.yourServers": "Tus servidores",
-  "mobile.server.hosted.currentPlan": "Tu plan",
   "mobile.server.hosted.soldOut": "Agotado",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Termina el {date}",
@@ -584,6 +572,10 @@ export const messages = {
   "mobile.server.settings.browsingMemoryDescription":
     "Cuando controlas el navegador de un agente, el agente aprende cómo funcionan los sitios a partir de las páginas y los botones que usas. El texto que escribes no se guarda.",
   "mobile.server.settings.browsingMemoryLoadFailed": "No se pudo cargar el ajuste de navegación.",
+  "mobile.server.settings.remoteChatContent": "Cargar contenido externo en los chats",
+  "mobile.server.settings.remoteChatContentDescription":
+    "Muestra imágenes e iconos de otros sitios web en los chats. Si está desactivado, se muestran como enlaces, y los diagramas y las páginas solo se cargan al tocarlos. Se aplica a todos en este servidor.",
+  "mobile.server.settings.remoteChatContentLoadFailed": "No se pudo cargar el ajuste de contenido externo.",
   "mobile.server.settings.learningSaveFailed": "No se pudo guardar este ajuste. Inténtalo de nuevo.",
   "mobile.server.settings.learningUnsupported": "Actualiza OpenBot en este servidor para cambiar aquí este ajuste.",
   "mobile.server.settings.responseStyleDescription":
@@ -1420,6 +1412,7 @@ export const messages = {
   "mobile.server.planLimits.windowLeft": "{window} {percent}% restante",
   "mobile.server.planLimits.resetsAt": "Se restablece el {time}",
   "mobile.server.planLimits.empty": "Ningún proveedor ha informado aún de sus límites.",
+  "mobile.server.planLimits.notReported": "Sin datos de uso",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Límite",
   "mobile.server.planLimits.window.weekly": "Semanal",
@@ -1429,6 +1422,9 @@ export const messages = {
   "mobile.server.planLimits.window.hours": { one: "{count} hora", other: "{count} horas" },
   "mobile.server.planLimits.window.minutes": "{minutes} min",
   "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "Total",
+  "mobile.server.planLimits.window.cursorModels": "Modelos de Cursor",
+  "mobile.server.planLimits.window.otherModels": "Otros modelos",
   "mobile.server.settings.updates": "Actualizaciones",
   "mobile.server.settings.updateAvailable": "Actualización disponible",
   "mobile.server.route.updates": "Actualizaciones",

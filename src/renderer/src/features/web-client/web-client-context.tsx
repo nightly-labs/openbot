@@ -1,3 +1,4 @@
+import type { AccountLiveTopic } from "@openbot/contracts/account-live";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AgentApproval,
@@ -50,6 +51,8 @@ import { HOST_APPEARANCE_CAPABILITY, type ServerAppearance } from "@openbot/cont
 import { HOST_RESTART_CAPABILITY } from "@openbot/contracts/team-protocol/host-restart-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
+import { createHostPresenceRouter } from "@openbot/team-client/account-live-presence";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { createFocusUsePing } from "@openbot/team-client/focus-use";
 import { WAKE_RECONNECT_DELAY_MS } from "@openbot/team-client/hosted-server-wake";
@@ -71,6 +74,13 @@ import { currentText } from "@openbot/ui/text";
 import { errorReference, type UserErrorDetails } from "@openbot/user-errors";
 import { createEffect, createMemo, createSignal, createStore, onSettled } from "solid-js";
 import { toAgentProfile } from "../../app-message-projection";
+import {
+  cancelQueueEdit,
+  patchQueueDeliveries,
+  type QueueEdit,
+  reorderQueueEdit,
+  steerQueueEdit,
+} from "../../queue-optimistic";
 import { backgroundWorkKey } from "../conversation/background-work-key";
 import { messagePromptRequestKey, promptRequestKey } from "../conversation/conversation-keys";
 import {
@@ -78,7 +88,14 @@ import {
   missingReplyOriginals,
   windowedSnapshotMessages,
 } from "../conversation/conversation-merge";
-import { latestIncomingConversationMessage } from "../conversation/conversation-read-state";
+import {
+  heldUnreadState,
+  isIncomingConversationMessage,
+  latestIncomingConversationMessage,
+  markedReadState,
+  markedUnreadState,
+  sameReadState,
+} from "../conversation/conversation-read-state";
 import type { PromptAnswerOptions } from "../conversation/conversation-types";
 import { appendTurnStepLine, type TurnStepLines } from "../conversation/turn-step-lines";
 import {
@@ -93,6 +110,7 @@ import { createSidebarPreferences } from "../sidebar/sidebar-preferences";
 import { defaultSidebarLayout } from "../sidebar/sidebar-sections";
 import { createHostRestartToasts, type HostRestartView } from "../updates/host-restart-toast";
 import { deleteCachedWorkflows, keepCachedWorkflows } from "../workflows/workflow-cache";
+import type { WebAccountLive, WebAccountLiveFactory } from "./web-account-live";
 import {
   agentPictureMark,
   deleteSavedAgentPictures,
@@ -230,6 +248,7 @@ export function createWebWorkspace(
     onSessionCheck: () => Promise<void>;
     accountSessionEnded?: () => boolean;
     createRuntime?: WebRuntimeFactory | undefined;
+    accountLive?: WebAccountLiveFactory | undefined;
   },
   hooks: {
     onStatus?: (status: AgentStatus) => void;
@@ -317,6 +336,8 @@ export function createWebWorkspace(
   const aroundReads = new Map<string, number>();
   const heldDeltas = new Map<string, Array<Extract<AgentEvent, { type: "conversation-delta" }>>>();
   const hostEventListeners = new Set<(event: AgentEvent | TeamRealtimeEvent) => void>();
+  let accountLive: WebAccountLive | null = null;
+  let accountLiveActive = false;
   let connectionPromise: { hostId: string; opened: boolean; promise: Promise<void> } | null = null;
   let recoveryBlocked = false;
   let recovery = makeRecovery();
@@ -480,6 +501,8 @@ export function createWebWorkspace(
     {
       accountChanged: props.onSessionCheck,
       serversChanged: retryHosts,
+      liveTicket: (sessionId, clientPublicKey) =>
+        accountLive?.requestTicket(sessionId, clientPublicKey) ?? Promise.resolve(null),
       accessDenied(id, error) {
         if (!disposed && id === hostId) blockAccess(error);
       },
@@ -833,6 +856,15 @@ export function createWebWorkspace(
         : null,
     (id) => focusUse.setTarget(id),
   );
+  createEffect(
+    () => state.selectedId ?? null,
+    (agentId) => {
+      runtime.focusSync?.(agentId);
+    },
+  );
+  runtime.onConversationReadsChanged?.(() => {
+    if (!disposed) loadReads();
+  });
   const [serverOrder, setServerOrder] = createSignal(readWebServerOrder(props.accountId));
   const orderedHosts = createMemo(() => orderWebHosts(state.hosts, serverOrder()));
   const [avatars, setAvatars] = createSignal<ReadonlyMap<string, { source: string; url: string }>>(new Map());
@@ -1218,6 +1250,14 @@ export function createWebWorkspace(
   }
   function retryHosts(): Promise<void> {
     return refreshHosts().catch(() => undefined);
+  }
+  let focusAccountCheckedAt = Number.NEGATIVE_INFINITY;
+  function focusAccountCheck(): Promise<void> {
+    const now = Date.now();
+    const interval = accountLiveActive ? ACCOUNT_LIVE_CHECK_INTERVAL_MS : FOCUS_ACCOUNT_CHECK_MS;
+    if (now - focusAccountCheckedAt < interval) return Promise.resolve();
+    focusAccountCheckedAt = now;
+    return props.onSessionCheck().then(retryHosts);
   }
   function setHostedSleep(hostedSleep: HostedServerSleep | null): void {
     if (state.hostedSleep !== hostedSleep)
@@ -1831,12 +1871,52 @@ export function createWebWorkspace(
       }
     })();
   }
-  function changeQueue(change: (agentId: string) => Promise<void>) {
+  interface ShownQueueEdit {
+    agentId: string;
+    edit: QueueEdit;
+    revision: number;
+    generation: number;
+  }
+  function showQueueEdit(agentId: string, edit: QueueEdit | null): ShownQueueEdit | null {
+    if (edit === null) return null;
+    const revision = (queueRevisions.get(agentId) ?? 0) + 1;
+    queueRevisions.set(agentId, revision);
+    setState((draft) => {
+      const queue = draft.queues[agentId];
+      if (queue) patchQueueDeliveries(queue.deliveries, edit, "apply");
+    });
+    return { agentId, edit, revision, generation };
+  }
+  function rollBackQueueEdit(shown: ShownQueueEdit | null): void {
+    if (shown === null || disposed || shown.generation !== generation) return;
+    if ((queueRevisions.get(shown.agentId) ?? 0) !== shown.revision) {
+      loadQueue(shown.agentId);
+      return;
+    }
+    setState((draft) => {
+      const queue = draft.queues[shown.agentId];
+      if (queue) patchQueueDeliveries(queue.deliveries, shown.edit, "roll-back");
+    });
+  }
+  function showCancelEdit(agentIds: readonly string[], deliveryId: string): ShownQueueEdit | null {
+    for (const agentId of agentIds) {
+      const shown = showQueueEdit(agentId, cancelQueueEdit(state.queues[agentId], deliveryId));
+      if (shown !== null) return shown;
+    }
+    return null;
+  }
+  function changeQueue(
+    change: (agentId: string) => Promise<void>,
+    show: (agentId: string) => ShownQueueEdit | null = () => null,
+    quietFailure: (agentId: string) => boolean = () => false,
+  ) {
     const id = selectedId;
     const current = generation;
     if (!id || state.status !== "online") return;
+    const shown = show(id);
     void change(id).catch((error) => {
-      if (current === generation) report(error);
+      rollBackQueueEdit(shown);
+      if (current === generation && !quietFailure(id)) report(error);
     });
   }
   async function select(id: string) {
@@ -2056,22 +2136,56 @@ export function createWebWorkspace(
     readWrites.set(id, write);
     return write;
   }
+  function holdRead(agentId: string, optimistic: ConversationReadState): () => void {
+    const current = generation;
+    let restore: ConversationReadState | undefined;
+    setState((draft) => {
+      const read = draft.reads[agentId];
+      restore = read ? { ...read } : undefined;
+      draft.reads[agentId] = optimistic;
+    });
+    return () => {
+      if (disposed || current !== generation) return;
+      setState((draft) => {
+        if (!sameReadState(draft.reads[agentId], optimistic)) return;
+        if (restore) draft.reads[agentId] = restore;
+        else delete draft.reads[agentId];
+      });
+    };
+  }
+  function selectedLatestPage(agentId: string): ConversationPage | undefined {
+    const conversation = state.conversations[agentId];
+    const page = conversation?.page;
+    if (selectedId !== agentId || !page || conversation.loading || conversation.around) return undefined;
+    return page.messages.length > 0 ? page : undefined;
+  }
   function markAgentRead(id: string) {
     const current = generation;
+    const loaded = selectedLatestPage(id);
+    const loadedLatest = loaded ? { threadId: loaded.threadId, messageId: loaded.messages.at(-1)?.id } : undefined;
+    const rollback = holdRead(
+      id,
+      markedReadState(loadedLatest?.messageId ?? state.reads[id]?.throughMessageId ?? null),
+    );
     const write = (readWrites.get(id) ?? Promise.resolve())
       .catch(() => undefined)
       .then(async () => {
         if (disposed || current !== generation) return;
-        const page = await runtime.conversation(id);
-        const latestMessageId = page.messages.at(-1)?.id;
+        const fetched = loadedLatest ? undefined : await runtime.conversation(id);
+        const threadId = loadedLatest ? loadedLatest.threadId : fetched?.threadId;
+        const latestMessageId = loadedLatest ? loadedLatest.messageId : fetched?.messages.at(-1)?.id;
         if (!latestMessageId || disposed || current !== generation) return;
         const readState = await runtime.markRead(id, latestMessageId);
         if (disposed || current !== generation) return;
         setState((draft) => {
           const value = draft.conversations[id]?.page;
-          if (value?.threadId === page.threadId) value.readState = readState;
+          if (value && value.threadId === threadId) value.readState = readState;
           draft.reads[id] = readState;
         });
+      })
+      .catch((error: unknown) => {
+        rollback();
+        throw error;
       });
     readWrites.set(id, write);
     return write;
@@ -2089,6 +2203,15 @@ export function createWebWorkspace(
   }
   async function markUnreadFrom(agentId: string, messageId: string): Promise<void> {
     const current = generation;
+    const rollback = holdRead(
+      agentId,
+      markedUnreadState(
+        state.conversations[agentId]?.page?.messages ?? [],
+        messageId,
+        isIncomingConversationMessage,
+        state.reads[agentId],
+      ),
+    );
     const write = (readWrites.get(agentId) ?? Promise.resolve())
       .catch(() => undefined)
       .then(async () => {
@@ -2099,13 +2222,27 @@ export function createWebWorkspace(
           if (value) value.readState = readState;
           draft.reads[agentId] = readState;
         });
+      })
+      .catch((error: unknown) => {
+        rollback();
+        throw error;
       });
     readWrites.set(agentId, write);
     await write;
   }
   async function markLatestReplyUnread(agentId: string): Promise<void> {
-    const reply = latestIncomingConversationMessage((await runtime.conversation(agentId)).messages);
-    if (reply) await markUnreadFrom(agentId, reply.id);
+    const loaded = selectedLatestPage(agentId);
+    const loadedReply = loaded ? latestIncomingConversationMessage(loaded.messages) : undefined;
+    if (loadedReply) return markUnreadFrom(agentId, loadedReply.id);
+    const rollback = holdRead(agentId, heldUnreadState(state.reads[agentId]));
+    try {
+      const reply = latestIncomingConversationMessage((await runtime.conversation(agentId)).messages);
+      if (reply) await markUnreadFrom(agentId, reply.id);
+      else rollback();
+    } catch (error) {
+      rollback();
+      throw error;
+    }
   }
   const hostViews = (): HostRestartView[] =>
     state.host
@@ -2121,15 +2258,54 @@ export function createWebWorkspace(
         ]
       : [];
   createHostRestartToasts(() => hostViews().filter((host) => !followsServerUpdate(host.id)));
+  const hostPresence = createHostPresenceRouter({
+    known: (id) => !disposed && state.hosts.some((host) => host.hostId === id),
+    offline: (id) => hostPresenceChanged(id, false),
+    online: (id) => hostPresenceChanged(id, true),
+    cleared: (id) => {
+      if (id === hostId) recovery.hostPresenceCleared();
+      else runtime.hosts?.hostPresenceCleared(id);
+    },
+  });
+  function hostPresenceChanged(id: string, online: boolean): void {
+    if (id !== hostId) {
+      runtime.hosts?.hostPresence(id, online);
+      return;
+    }
+    if (recoveryBlocked || state.hostedSleep !== null || state.hostRestart !== null) return;
+    if (online) {
+      recovery.hostOnline();
+      return;
+    }
+    if (state.status === "online" || !recovery.hostOffline()) return;
+    setState((draft) => {
+      draft.hostOffline = true;
+    });
+  }
+  function accountLiveChanged(topics: ReadonlySet<AccountLiveTopic>): void {
+    if (disposed) return;
+    if (topics.has("servers")) void retryHosts();
+    if (topics.has("profile")) void props.onSessionCheck().catch(() => undefined);
+    if (topics.has("credits")) for (const listener of hostEventListeners) listener({ type: "openbot-credits-changed" });
+  }
   onSettled(() => {
+    focusAccountCheckedAt = Date.now();
     void refreshHosts().catch(report);
+    accountLive =
+      props.accountLive?.({
+        changed: accountLiveChanged,
+        liveChanged: (live) => {
+          accountLiveActive = live;
+          if (!live) hostPresence.lost();
+        },
+        presence: hostPresence.accept,
+      }) ?? null;
     const pageFocus = () => setPageFocused(!document.hidden && document.hasFocus());
     const focus = () => {
       pageFocus();
+      accountLive?.wake();
       runtime.hosts?.refresh();
-      void props
-        .onSessionCheck()
-        .then(retryHosts)
+      void focusAccountCheck()
         .then(() => {
           if (state.status === "online") return Date.now() - syncedAt < FOCUS_RESYNC_MS ? undefined : resync();
           if (state.recovery?.phase !== "suspended") recoverNow();
@@ -2143,6 +2319,7 @@ export function createWebWorkspace(
         if (hostId && state.status !== "online") generation += 1;
         recovery.setActive(false);
       } else {
+        accountLive?.wake();
         hostLifecycle.resume();
         if (state.status !== "online" && state.recovery?.phase !== "suspended") recoverNow();
       }
@@ -2162,6 +2339,9 @@ export function createWebWorkspace(
       recovery.dispose();
       hostLifecycle.dispose();
       focusUse.dispose();
+      accountLive?.stop();
+      accountLive = null;
+      hostPresence.stop();
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("online", network);
       acceptedInvite = null;
@@ -2216,19 +2396,27 @@ export function createWebWorkspace(
     refresh,
     send,
     cancelQueued: (deliveryId: string, recipientAgentId?: string) =>
-      changeQueue((agentId) => runtime.cancelQueued({ agentId: recipientAgentId ?? agentId, deliveryId })),
+      changeQueue(
+        (agentId) => runtime.cancelQueued({ agentId: recipientAgentId ?? agentId, deliveryId }),
+        (agentId) => showCancelEdit([recipientAgentId ?? agentId, agentId], deliveryId),
+      ),
     steerQueued(deliveryId: string) {
       const expectedTurnId = conversation()?.page?.activeTurnId;
       if (!expectedTurnId) return;
-      changeQueue((agentId) =>
-        runtime.steerQueued({ agentId, deliveryId, expectedTurnId }).catch((error: unknown) => {
+      changeQueue(
+        (agentId) => runtime.steerQueued({ agentId, deliveryId, expectedTurnId }),
+        (agentId) => showQueueEdit(agentId, steerQueueEdit(state.queues[agentId], deliveryId, expectedTurnId)),
+        (agentId) => {
           const delivery = state.queues[agentId]?.deliveries.find((item) => item.id === deliveryId);
-          if (delivery && delivery.status !== "queued") return;
-          throw error;
-        }),
+          return delivery !== undefined && delivery.status !== "queued";
+        },
       );
     },
-    reorderQueue: (deliveryIds: string[]) => changeQueue((agentId) => runtime.reorderQueue({ agentId, deliveryIds })),
+    reorderQueue: (deliveryIds: string[]) =>
+      changeQueue(
+        (agentId) => runtime.reorderQueue({ agentId, deliveryIds }),
+        (agentId) => showQueueEdit(agentId, reorderQueueEdit(state.queues[agentId], deliveryIds)),
+      ),
     async updateQueued(
       deliveryId: string,
       text: string,
@@ -2654,6 +2842,7 @@ export function createWebWorkspace(
 }
 
 const FOCUS_RESYNC_MS = 30_000;
+const FOCUS_ACCOUNT_CHECK_MS = 60_000;
 
 function changedConversation(event: AgentEvent | TeamRealtimeEvent): string | undefined {
   switch (event.type) {

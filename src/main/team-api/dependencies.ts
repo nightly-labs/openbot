@@ -96,6 +96,7 @@ import type { ProviderEnvironmentControl } from "../provider-environment-store";
 import type { ProviderHostSignIns } from "../provider-host-sign-ins";
 import type { ProviderRuntimeManager } from "../provider-runtime-manager";
 import type { PushNotificationService } from "../push-notifications";
+import type { RemoteChatContentPreferenceStore } from "../remote-chat-content-preference-store";
 import type { RemoteScreenGateway } from "../remote-screen-gateway";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import type { RequestedUpdate } from "../requested-update";
@@ -221,11 +222,16 @@ export type TeamApiMcpServers = Pick<
   "listMcpServers" | "saveMcpServer" | "removeMcpServer" | "setMcpServerEnabled" | "testMcpServer"
 >;
 
-export type TeamApiMcpServerOwners = Pick<McpServerOwnersStore, "addedBy" | "add" | "remove"> & {
+export type TeamApiMcpServerOwners = Pick<McpServerOwnersStore, "addedBy" | "add" | "remove" | "entries"> & {
   level?(mcpServerId: string, memberId: string): McpAccessLevel;
 };
 
 export type TeamApiMcpAccess = McpAccessControl;
+
+export interface TeamApiMcpNewServerScope {
+  managedAgentIds(memberId: string): string[];
+  limit(mcpServerId: string, agents: readonly string[]): Effect.Effect<void, PreferenceFileFailure>;
+}
 
 export type TeamApiMcpSignIns = Pick<
   McpHostSignIns,
@@ -491,6 +497,7 @@ export interface TeamApiAdmin {
   memoryReview?: MemoryReviewPreferenceStore;
   skillLearning?: SkillLearningPreferenceStore;
   browsingMemory?: BrowsingMemoryPreferenceStore;
+  remoteChatContent?: RemoteChatContentPreferenceStore;
   promptCacheTtl?: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup?: ClaudeUserSetupControl;
   cacheExpiryCompaction?: CacheExpiryCompactionControl;
@@ -543,7 +550,8 @@ interface TeamApiProviders {
   pasteSignIn: boolean;
 }
 
-export type TeamApiMailbox = Pick<MailboxStore, "resolveAttachment">;
+export type TeamApiMailbox = Pick<MailboxStore, "resolveAttachment"> &
+  Partial<Pick<MailboxStore, "attachmentPaths" | "knownAttachmentSizes">>;
 export interface TeamApiAttachmentPreviews {
   file(attachmentId: string, source: PreviewFile): Effect.Effect<PreviewFile | null>;
 }
@@ -715,6 +723,7 @@ export interface TeamApiOptions {
   liveActivityPush?: LiveActivityPushService | undefined;
   pushNotifications?: PushNotificationService | undefined;
   watchRelay?: TeamApiWatchRelay | undefined;
+  pluginCatalogLoaded?: (() => boolean) | undefined;
   focusUse?: boolean | undefined;
   rateLimitCapacity?: number | undefined;
   workflowSpotStaleMs?: number | undefined;
