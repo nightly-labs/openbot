@@ -1183,6 +1183,14 @@ export class TurnLifecycle {
     );
   }
 
+  #channelsKeepDeliveries(deliveries: readonly DeliveryContext[]): Effect.Effect<boolean> {
+    return Effect.gen({ self: this }, function* () {
+      for (const { delivery, channelId } of deliveries)
+        if (channelId && !(yield* this.#hooks.requeueChannelDelivery(delivery.id, true))) return false;
+      return true;
+    });
+  }
+
   #carriesWork(agentId: string, turnId: string, running: { acted: boolean } | undefined): boolean {
     return (
       running !== undefined &&
@@ -2426,24 +2434,13 @@ export class TurnLifecycle {
           : null;
       const carriesWork = this.#carriesWork(agentId, turnId, running);
       const waitsHere = !channelTurn && deliveries.every(({ channelId }) => channelId === undefined);
-      let continuing =
-        limited && carriesWork && deliveries.length > 0 && (waitsHere || this.#hooks.mayContinueOnBackup(agentId));
-      if (continuing) {
-        for (const { delivery, channelId } of deliveries) {
-          if (channelId && !(yield* this.#hooks.requeueChannelDelivery(delivery.id, true))) {
-            continuing = false;
-            break;
-          }
-        }
-      }
-      if (continuesAfterImageLimit) {
-        for (const { delivery, channelId } of deliveries) {
-          if (channelId && !(yield* this.#hooks.requeueChannelDelivery(delivery.id, true))) {
-            continuesAfterImageLimit = false;
-            break;
-          }
-        }
-      }
+      const continuing =
+        limited &&
+        carriesWork &&
+        deliveries.length > 0 &&
+        (waitsHere || this.#hooks.mayContinueOnBackup(agentId)) &&
+        (yield* this.#channelsKeepDeliveries(deliveries));
+      if (continuesAfterImageLimit) continuesAfterImageLimit = yield* this.#channelsKeepDeliveries(deliveries);
       const repeatable = limited && running !== undefined && (!running.acted || continuing) && deliveries.length > 0;
       const requeue = repeatable && (!channelTurn || continuing);
       const resumed =
