@@ -96,6 +96,9 @@ export const messages = defineMessages("error.provider", {
   "error.provider.runtimeReplacing": "The runtime could not be installed because another instance is replacing it.",
   "error.provider.runtimeFilesInUse":
     "The runtime could not be installed because another program has its files open. Close it and try again.",
+  "error.provider.runtimeInstallFailed":
+    "The download is complete, but OpenBot could not install the files. Antivirus software or another program can block them. Try again.",
+  "error.provider.runtimeSetupFailed": "OpenBot could not finish the setup. Try again.",
   "error.provider.metadataHttp": "Runtime metadata download failed with HTTP {status}.",
   "error.provider.metadataIntegrity": "Runtime metadata failed its integrity check.",
   "error.provider.diskSpace": "There is not enough free disk space for this provider.",
@@ -181,6 +184,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} did not open a new chat in time, so this message did not start. On the computer that runs OpenBot, open Providers, select {provider} and click Restart. Then try again.",
   "error.provider.sessionResumeTimedOut":
     "{provider} did not open this chat in time, so this message did not start. On the computer that runs OpenBot, open Providers, select {provider} and click Restart. Then try again.",
+  "error.provider.acpSessionOpenTimedOut":
+    "{provider} did not open this chat in time, so this message did not start. Send the message again.",
   "error.provider.serviceUnreachable":
     "{provider} cannot connect to its service. Check your internet connection. OpenBot will try again.",
   "error.provider.serviceUnreachableRefresh":

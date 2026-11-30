@@ -159,6 +159,7 @@ export interface AcpFlavor {
   replyEvent?: (method: string, params: DynamicRecord) => AcpReplyEvent | null;
   retryUpdate?: (update: SessionUpdate) => AcpRetryUpdate | null;
   modelRetryUpdate?: (update: SessionUpdate) => boolean;
+  attemptRetry?: (update: SessionUpdate) => boolean;
   turnStallMs?: number;
   openToolStallMs?: number;
   subagentTools?: readonly string[];
@@ -175,6 +176,7 @@ export interface AcpFlavor {
   mcpToolCallLimitMs?: number;
   mcpToolsFixedAtStart?: true;
   catalogAsMcpTools?: true;
+  openCodeExecute?: true;
   contextCompaction?: "handoff";
   compactsItself?: true;
   reopenKeepsPrompts?: true;
@@ -322,6 +324,7 @@ function grokTurnFailure(error: unknown, detail: string): string {
 const GROK_RETRY_TYPES: ReadonlyMap<string, boolean> = new Map([
   ["api", false],
   ["idle_timeout", false],
+  ["empty_response", false],
   ["http", true],
 ]);
 
@@ -621,6 +624,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     messagePerId: true,
   },
   "kiro-cli": { ...CUSTOM_ACP_FLAVOR, mcpToolCallLimitMs: 120_000, modelConfigId: "model" },
+  opencode: { ...CUSTOM_ACP_FLAVOR, openCodeExecute: true },
 };
 
 export function customAgentFlavor(command: string): AcpFlavor {

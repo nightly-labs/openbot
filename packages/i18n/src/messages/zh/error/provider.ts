@@ -86,6 +86,9 @@ export const messages = {
   "error.provider.downloadIntegrity": "运行时下载未通过完整性校验。",
   "error.provider.runtimeReplacing": "另一个实例正在替换该运行时，无法安装。",
   "error.provider.runtimeFilesInUse": "有其他程序正在占用该运行时的文件，无法安装。请关闭它后重试。",
+  "error.provider.runtimeInstallFailed":
+    "下载已完成，但 OpenBot 无法安装这些文件。杀毒软件或其他程序可能阻止了它们。请重试。",
+  "error.provider.runtimeSetupFailed": "OpenBot 无法完成设置。请重试。",
   "error.provider.metadataHttp": "运行时元数据下载失败，HTTP {status}。",
   "error.provider.metadataIntegrity": "运行时元数据未通过完整性校验。",
   "error.provider.diskSpace": "磁盘可用空间不足，无法安装该服务商。",
@@ -163,6 +166,7 @@ export const messages = {
     "{provider} 未能及时打开新对话，因此此消息没有开始。请在运行 OpenBot 的电脑上打开服务商，选择 {provider}，点击重启，然后重试。",
   "error.provider.sessionResumeTimedOut":
     "{provider} 未能及时打开此对话，因此此消息没有开始。请在运行 OpenBot 的电脑上打开服务商，选择 {provider}，点击重启，然后重试。",
+  "error.provider.acpSessionOpenTimedOut": "{provider} 未能及时打开此对话，因此此消息没有开始。请重新发送此消息。",
   "error.provider.serviceUnreachable": "{provider} 无法连接到其服务。请检查网络连接。OpenBot 将重试。",
   "error.provider.serviceUnreachableRefresh": "{provider} 无法连接到其服务。请检查网络连接，然后刷新服务商。",
   "error.provider.acpStartTimedOut": "{provider} 未在 {seconds} 秒内完成启动，电脑可能正忙。",

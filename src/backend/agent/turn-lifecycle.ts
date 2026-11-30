@@ -189,6 +189,14 @@ export const FAILOVER_CAUSES: ReadonlySet<CauseCode> = new Set([
 const CODEX_SAFETY_BLOCKS: ReadonlySet<string> = new Set(["cyberPolicy", "misalignmentPolicyViolation"]);
 const SAFETY_BLOCK_REVERT_TIMEOUT_MS = 10_000;
 
+function failedTurnImages(deliveries: readonly DeliveryContext[]): string[] {
+  return deliveries.flatMap(({ delivery, managedAttachments }) =>
+    delivery.sender.kind === "user"
+      ? managedAttachments.filter((attachment) => attachment.kind === "image").map((attachment) => attachment.path)
+      : [],
+  );
+}
+
 function carriesHandoff(item: DynamicRecord): boolean {
   return getArray(item, "content").some(
     (part) => isRecord(part) && isString(part.text) && part.text.startsWith(HANDOFF_START),
@@ -278,7 +286,11 @@ export interface TurnHooks {
   emitRuntimeSnapshot(): void;
   scheduleDrain(agentId: string): void;
   steerAgentMessage(recipientAgentId: string, deliveryId: string): Effect.Effect<void>;
-  dropRefusedSession(agentId: string, externalThreadId: string): Effect.Effect<void, TurnOperationFailed>;
+  dropRefusedSession(
+    agentId: string,
+    externalThreadId: string,
+    failedTurnImages?: readonly string[],
+  ): Effect.Effect<void, TurnOperationFailed>;
   listAgents(): AgentSummary[];
   redactMcp(text: string): string;
   checkFinish?(agentId: string, input: FinishCheckInput): Effect.Effect<FinishCheckResult | null>;
@@ -398,6 +410,7 @@ interface RunningTurn {
   unprompted: boolean;
   reports: Map<string, string>;
   continues: readonly string[];
+  taskReports: Map<string, string[]>;
 }
 
 export class TurnLifecycle {
@@ -425,6 +438,7 @@ export class TurnLifecycle {
   readonly #turnAssociations = new Map<string, Deferred.Deferred<void, TurnOperationFailed>>();
   readonly #turnErrors = new Map<string, string>();
   readonly #turnCauses = new Map<string, CauseCode>();
+  readonly #freshSessionTurns = new Set<string>();
   readonly #turnRetries = new Map<string, number>();
   readonly #capacityNotices = new Set<string>();
   readonly #retryNotices = new Set<string>();
@@ -603,6 +617,7 @@ export class TurnLifecycle {
     this.#turnAssociations.clear();
     this.#turnErrors.clear();
     this.#turnCauses.clear();
+    this.#freshSessionTurns.clear();
     this.#turnRetries.clear();
     this.#capacityNotices.clear();
     this.#retryNotices.clear();
@@ -1221,10 +1236,10 @@ export class TurnLifecycle {
     agentId: string,
     turnId: string,
     snapshot: ConversationSnapshot,
-    unread: ReadonlyMap<string, string>,
+    running: Pick<RunningTurn, "reports" | "continues" | "taskReports">,
   ): { deliveries: DeliveryContext[]; continuations: Map<string, UsageLimitContinuation> } | null {
     const reports = new Map<string, string[]>();
-    for (const [subagentId, earlier] of unread) {
+    for (const [subagentId, earlier] of running.reports) {
       const subagent = snapshot.messages
         .find((message) => message.id === `${earlier}:subagents`)
         ?.subagents?.find((candidate) => candidate.id === subagentId);
@@ -1233,6 +1248,10 @@ export class TurnLifecycle {
       const report = subagent.status === "completed" ? text : (subagent.error ?? text);
       const line = `Background subagent "${subagent.title}" ${subagent.status}${report ? `: ${report}` : "."}`;
       reports.set(earlier, [...(reports.get(earlier) ?? []), this.#hooks.redactMcp(line)]);
+    }
+    for (const origin of new Set(running.continues)) {
+      const lines = (running.taskReports.get(origin) ?? []).map((line) => this.#hooks.redactMcp(line));
+      reports.set(origin, [...(reports.get(origin) ?? []), ...lines]);
     }
     const deliveries: DeliveryContext[] = [];
     const continuations = new Map<string, UsageLimitContinuation>();
@@ -1448,6 +1467,7 @@ export class TurnLifecycle {
           reports: new Map(),
           continues:
             unprompted && isRecord(params) && Array.isArray(params.continues) ? params.continues.filter(isString) : [],
+          taskReports: unprompted ? startedTaskReports(params) : new Map(),
         });
         this.#traces.begin(turnId, new Date().toISOString());
         const publicThreadId = this.#conversation.publicThreadId(agentId, threadId);
@@ -1694,6 +1714,10 @@ export class TurnLifecycle {
         if (!running) return;
         const origin = isRecord(params) && isString(params.continues) ? params.continues : null;
         running.continues = origin !== null && running.continues.length > 0 ? [...running.continues, origin] : [];
+        const report = getString(params, "report");
+        if (origin !== null && report !== null && running.continues.length > 0)
+          running.taskReports.set(origin, [...(running.taskReports.get(origin) ?? []), report]);
+        else if (running.continues.length === 0) running.taskReports.clear();
         if (origin !== null)
           this.#noteSelfStartedOrigins(turnId, [...(this.#selfStartedOrigins.get(turnId) ?? []), origin]);
         return;
@@ -1830,6 +1854,7 @@ export class TurnLifecycle {
         if (notification.method === "error" && errorTurnId && this.#runningTurns.has(errorTurnId)) {
           this.#turnErrors.set(errorTurnId, shownMessage);
           this.#turnCauses.set(errorTurnId, causeCode);
+          if (isRecord(params) && params.freshSession === true) this.#freshSessionTurns.add(errorTurnId);
           if (refusedSessionFailure(source.provider, message) !== null) return;
           const errorInfo = error?.codexErrorInfo;
           if (source.provider === "codex" && typeof errorInfo === "string" && CODEX_SAFETY_BLOCKS.has(errorInfo)) {
@@ -2368,6 +2393,7 @@ export class TurnLifecycle {
       this.#turnErrors.delete(turnId);
       const failureCause = this.#turnCauses.get(turnId);
       this.#turnCauses.delete(turnId);
+      const needsFreshSession = this.#freshSessionTurns.delete(turnId);
       this.#turnRetries.delete(turnId);
       this.#capacityNotices.delete(turnId);
       this.#retryNotices.delete(turnId);
@@ -2425,6 +2451,7 @@ export class TurnLifecycle {
             failover?.context.causeCode !== "usage_limit" &&
             compactionFailure === undefined &&
             !routineSession,
+          needsFreshSession,
         );
       const shouldCompact =
         !refused &&
@@ -2491,7 +2518,7 @@ export class TurnLifecycle {
       const requeue = repeatable && (!channelTurn || continuing);
       const resumed =
         limited && running?.unprompted === true && deliveries.length === 0 && !channelTurn && !routineSession
-          ? this.#backgroundWork(agentId, turnId, snapshot, running.reports)
+          ? this.#backgroundWork(agentId, turnId, snapshot, running)
           : null;
       const model = this.#hooks.turnModel(agentId, turnId);
       const failedKey = this.#usageLimits.failureKey(agentId, model);
@@ -2666,7 +2693,8 @@ export class TurnLifecycle {
           this.#hooks.taskFailed(laneTaskId, failure);
         } else this.#hooks.emitError("agent_error", failure, agentId, context);
       }
-      if (failingSession) yield* this.#dropFailingSession(agentId, threadId, running.client.provider);
+      if (failingSession)
+        yield* this.#dropFailingSession(agentId, threadId, running.client.provider, failedTurnImages(deliveries));
       if (deliveries.some((delivery) => delivery.delivery.sender.kind === "agent")) {
         dropPlaceholderAnswers(snapshot, turnId);
       }
@@ -3114,12 +3142,18 @@ export class TurnLifecycle {
     }).pipe(Effect.catchCause(report));
   }, Effect.uninterruptible);
 
-  #countSessionFailure(running: { client: AgentClient }, threadId: string, status: string, count: boolean): boolean {
+  #countSessionFailure(
+    running: { client: AgentClient },
+    threadId: string,
+    status: string,
+    count: boolean,
+    needsFreshSession: boolean,
+  ): boolean {
     if (running.client.provider !== "antigravity") return false;
     if (status === "completed") this.#sessionFailures.delete(threadId);
     if (status !== "failed" || !count) return false;
     const failures = (this.#sessionFailures.get(threadId) ?? 0) + 1;
-    if (failures >= SESSION_FAILURE_LIMIT) {
+    if (needsFreshSession || failures >= SESSION_FAILURE_LIMIT) {
       this.#sessionFailures.delete(threadId);
       return true;
     }
@@ -3159,12 +3193,13 @@ export class TurnLifecycle {
     agentId: string,
     threadId: string,
     provider: AgentClient["provider"],
+    images: readonly string[] = [],
   ) {
-    logger.warn("A provider session failed turns in a row; OpenBot opens a new one.", {
+    logger.warn("A provider session cannot answer; OpenBot opens a new one.", {
       provider,
-      failures: SESSION_FAILURE_LIMIT,
+      images: images.length,
     });
-    yield* this.#hooks.dropRefusedSession(agentId, threadId);
+    yield* this.#hooks.dropRefusedSession(agentId, threadId, images);
   });
 
   #markEnded(turnId: string): void {
@@ -4097,4 +4132,15 @@ function endedTaskReportNote(reason: string | null, fallback: string): string {
     "Evidence: none",
     "Unblock: The teammate's chat has the task result. Send the request again if you still need the answer.",
   ].join("\n");
+}
+
+function startedTaskReports(params: unknown): Map<string, string[]> {
+  const reports = new Map<string, string[]>();
+  const listed = isRecord(params) && Array.isArray(params.taskReports) ? params.taskReports : [];
+  for (const entry of listed) {
+    const origin = getString(entry, "origin");
+    const text = getString(entry, "text");
+    if (origin !== null && text !== null) reports.set(origin, [...(reports.get(origin) ?? []), text]);
+  }
+  return reports;
 }

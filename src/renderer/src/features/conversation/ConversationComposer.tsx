@@ -66,6 +66,7 @@ import { useConversationController } from "./conversation-controller-context";
 import { composerDraftKey } from "./conversation-keys";
 import { useConversationViewScope } from "./conversation-scope";
 import { conversationOwnerId, currentConversationTarget } from "./stores/composer-store";
+import { voiceStopNoticeText } from "./voice-status";
 
 const [dismissedCompactions, setDismissedCompactions] = createSignal<Record<string, string>>({});
 const [dismissedUsageLimits, setDismissedUsageLimits] = createStore<Record<string, Record<string, string>>>({});
@@ -137,8 +138,8 @@ export function ConversationComposer() {
     updateTeamTyping,
     voiceElapsedSeconds,
     voiceLevels,
-    voiceLimitNotice,
-    dismissVoiceLimitNotice,
+    shownVoiceStopNotice,
+    dismissVoiceStopNotice,
     voiceLanguageNotice,
     dismissVoiceLanguageNotice,
     chooseOtherVoiceLanguage,
@@ -674,12 +675,12 @@ export function ConversationComposer() {
               />
             )}
           </ComposerStackCard>
-          <ComposerStackCard when={voiceLimitNotice()}>
-            {() => (
+          <ComposerStackCard when={shownVoiceStopNotice()}>
+            {(notice) => (
               <ComposerNotice
-                body={t("composer.voice.limitReached")}
+                body={voiceStopNoticeText(notice())}
                 onDismiss={() => {
-                  dismissVoiceLimitNotice();
+                  dismissVoiceStopNotice();
                   setComposerFocusRequest((current) => current + 1);
                 }}
               />

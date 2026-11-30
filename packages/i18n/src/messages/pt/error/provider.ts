@@ -102,6 +102,9 @@ export const messages = {
     "Não foi possível instalar o ambiente de execução porque outra instância está substituindo-o.",
   "error.provider.runtimeFilesInUse":
     "Não foi possível instalar o ambiente de execução porque outro programa está com os arquivos dele abertos. Feche esse programa e tente de novo.",
+  "error.provider.runtimeInstallFailed":
+    "O download terminou, mas o OpenBot não conseguiu instalar os arquivos. Um antivírus ou outro programa pode bloqueá-los. Tente novamente.",
+  "error.provider.runtimeSetupFailed": "O OpenBot não conseguiu concluir a configuração. Tente novamente.",
   "error.provider.metadataHttp": "O download dos metadados do ambiente de execução falhou com HTTP {status}.",
   "error.provider.metadataIntegrity": "Os metadados do ambiente de execução falharam na verificação de integridade.",
   "error.provider.diskSpace": "Não há espaço livre em disco suficiente para este provedor.",
@@ -191,6 +194,8 @@ export const messages = {
     "{provider} não abriu um novo chat a tempo, então esta mensagem não começou. No computador que executa o OpenBot, abra Provedores, selecione {provider} e clique em Reiniciar. Depois tente de novo.",
   "error.provider.sessionResumeTimedOut":
     "{provider} não abriu este chat a tempo, então esta mensagem não começou. No computador que executa o OpenBot, abra Provedores, selecione {provider} e clique em Reiniciar. Depois tente de novo.",
+  "error.provider.acpSessionOpenTimedOut":
+    "{provider} não abriu este chat a tempo, então esta mensagem não começou. Envie a mensagem de novo.",
   "error.provider.serviceUnreachable":
     "{provider} não consegue se conectar ao serviço dele. Verifique sua conexão com a internet. O OpenBot tentará de novo.",
   "error.provider.serviceUnreachableRefresh":

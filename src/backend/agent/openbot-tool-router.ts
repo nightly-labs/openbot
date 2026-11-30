@@ -451,6 +451,7 @@ export interface OpenBotToolRouterHooks {
   listModels(): AgentModelOption[];
   hiddenModels?(provider: AgentProvider): ReadonlySet<string> | undefined;
   agentModels(choice: Pick<AgentModelChoice, "provider" | "providerAccountId">): AgentModelOption[];
+  poolModel?(provider: AgentProvider, model: string): AgentModelOption | undefined;
   providerAccounts: ProviderAccountRows;
   providerStatuses(): readonly ProviderStatusRow[];
   customEndpoints(): readonly ListedCustomEndpoint[];
@@ -2556,13 +2557,25 @@ export class OpenBotToolRouter {
         });
       }
       const appId = args.app;
-      const suggestCard = () =>
+      const inAgentTask = this.#runsAgentTask(senderAgentId, executionThreadId, params.turnId);
+      const taskHasNoCard =
+        "This task runs in its own tab, which the user does not read, so no card shows. Do not say that a card is in the chat.";
+      const mainChatCall = `call openbot.suggest_marketplace_app with app ${appId} in your main chat, where the user sees the card`;
+      const askMainChat = () =>
+        openBotToolResult({
+          status: "ask_requester",
+          app: appId,
+          next: `${taskHasNoCard} When you can do the task now another way, do it. Otherwise end your report: the user must connect the app, and you ${mainChatCall}.`,
+        });
+      const suggestCard = () => {
+        if (inAgentTask) return;
         this.#postSystemCard(senderAgentId, executionThreadId, params.turnId, {
           itemType: marketplaceSuggestionItemType({ appId }),
           text: sourceText("status.agent.marketplaceSuggested", { app: appId }),
           eventType: "marketplace.suggested",
           detail: { appId },
         });
+      };
       const enabled = this.#messaging.store
         .connections()
         .filter((record) => record.enabled && record.lastErrorCode === null && record.platform === args.app);
@@ -2576,7 +2589,11 @@ export class OpenBotToolRouter {
           return openBotToolResult({
             status: "no_agent",
             app: args.app,
-            next: `${name} is connected for every agent of this server, so openbot.messaging_post can post there; do the task. But the ${name} Orchestrator is missing, so no agent answers new messages that people send there, except the ones that a workflow takes. Only the user can add it. When the user wants an agent to answer there, tell them to open the card in the chat, or Marketplace > Apps > ${name}, and click Add agent.`,
+            next: `${name} is connected for every agent of this server, so openbot.messaging_post can post there; do the task. But the ${name} Orchestrator is missing, so no agent answers new messages that people send there, except the ones that a workflow takes. Only the user can add it. ${
+              inAgentTask
+                ? `${taskHasNoCard} When the user wants an agent to answer there, say so in your report, and ${mainChatCall}.`
+                : `When the user wants an agent to answer there, tell them to open the card in the chat, or Marketplace > Apps > ${name}, and click Add agent.`
+            }`,
           });
         }
         return openBotToolResult({
@@ -2592,14 +2609,28 @@ export class OpenBotToolRouter {
         return openBotToolResult({
           status: "keys_unreadable",
           app: args.app,
-          next: `${name} was connected on this server, but OpenBot cannot read its saved keys now, so the connection does not run and the openbot.messaging tools cannot use it. Do not say that ${name} is connected. The card is in the chat. End your answer: tell the user in plain words that OpenBot cannot read the saved keys of ${name}, and that they must connect it again with the card, or in Marketplace > Apps > ${name}, as the panel there shows.`,
+          next: `${name} was connected on this server, but OpenBot cannot read its saved keys now, so the connection does not run and the openbot.messaging tools cannot use it. Do not say that ${name} is connected. ${
+            inAgentTask
+              ? `${taskHasNoCard} End your report: OpenBot cannot read the saved keys of ${name}, so the user must connect it again, and you ${mainChatCall}.`
+              : `The card is in the chat. End your answer: tell the user in plain words that OpenBot cannot read the saved keys of ${name}, and that they must connect it again with the card, or in Marketplace > Apps > ${name}, as the panel there shows.`
+          }`,
         });
       }
       const installed = this.#marketplaceAppServer(args.app);
-      if (installed && this.#mcpServers)
-        return yield* marketplaceAppStatus(this.#mcpServers, installed, (config) =>
-          toolStep(() => this.#postMcpSignInCard(senderAgentId, executionThreadId, params.turnId, config)),
+      if (installed && this.#mcpServers) {
+        if (!inAgentTask)
+          return yield* marketplaceAppStatus(this.#mcpServers, installed, (config) =>
+            toolStep(() => this.#postMcpSignInCard(senderAgentId, executionThreadId, params.turnId, config)),
+          );
+        let needsSignIn = false;
+        const status = yield* marketplaceAppStatus(this.#mcpServers, installed, () =>
+          Effect.sync(() => {
+            needsSignIn = true;
+          }),
         );
+        return needsSignIn ? askMainChat() : status;
+      }
+      if (inAgentTask) return askMainChat();
       if (this.#servesTeammateRequest(senderAgentId, params.turnId, executionThreadId))
         return openBotToolResult({
           status: "ask_requester",
@@ -3288,6 +3319,15 @@ export class OpenBotToolRouter {
     if (oldest !== undefined) this.#routineRunTurns.delete(oldest);
   }
 
+  #runsAgentTask(agentId: string, threadId: string, turnId: string): boolean {
+    return (
+      this.#tasks.isStartedTaskThread(agentId, threadId) &&
+      this.#mailbox.findDeliveriesByTurn(agentId, turnId)[0]?.delivery.sender.kind !== "user" &&
+      !this.#channels.store.channelForThread(threadId) &&
+      !this.#messaging.store.linkForThread(threadId)
+    );
+  }
+
   #servesTeammateRequest(agentId: string, turnId: string, executionThreadId: string): boolean {
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId).length;
     return (
@@ -3643,10 +3683,16 @@ export class OpenBotToolRouter {
             ? target.providerAccountId
             : undefined;
       const requestedProvider = provider ?? target.provider;
+      const accountModels = this.#hooks.agentModels({
+        provider: requestedProvider,
+        providerAccountId: accountFor(requestedProvider),
+      });
+      const poolModel =
+        !providerAccountId && model !== undefined ? this.#hooks.poolModel?.(requestedProvider, model) : undefined;
       const runtime = requestedRuntime(
         target,
         runtimeRequest,
-        this.#hooks.agentModels({ provider: requestedProvider, providerAccountId: accountFor(requestedProvider) }),
+        poolModel ? [...accountModels, poolModel] : accountModels,
       );
       requireRunnableChange(target, runtime, this.#hooks.providerStatuses());
       const ownProvider = runtime.provider ?? target.provider;
