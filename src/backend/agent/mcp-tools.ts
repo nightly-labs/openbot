@@ -224,6 +224,7 @@ export interface McpServerToolCall {
   approve(reason: string, cwd?: string | null): Effect.Effect<boolean, ToolOperationFailed>;
   keysFromPerson(values: readonly string[]): Effect.Effect<boolean>;
   requestSignIn(config: McpServerConfig): Effect.Effect<void, ToolOperationFailed>;
+  marketplaceApp?(config: McpServerConfig): Effect.Effect<OpenBotToolResponse | null>;
   added(config: McpServerConfig): Effect.Effect<void>;
   removed(mcpServerId: string): Effect.Effect<void>;
 }
@@ -337,6 +338,10 @@ const runMcpServerTool = Effect.fn("McpServerTools.handle")(function* (
       const invalid = errors.name ?? errors.command ?? errors.url ?? errors.headers;
       if (invalid) return openBotToolFailure(invalid);
       const headers = input.headers ?? [];
+      if (!existing && headers.every(({ value }) => !value) && config.transport === "http" && call.marketplaceApp) {
+        const offered = yield* call.marketplaceApp(config);
+        if (offered) return offered;
+      }
       if (headers.length > 0 && config.transport !== "http")
         return openBotToolFailure(sourceText("error.agent.mcpServerHeadersNeedHttp", { name: config.name }));
       const givenKeys = headers.flatMap(({ value }) => (value ? [value] : []));

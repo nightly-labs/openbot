@@ -26,12 +26,18 @@ import {
   mcpServersFromGateway,
   mcpToolCallResponse,
 } from "../src/backend/agent/mcp-tools";
+import { openBotToolResult } from "../src/backend/agent/routine-tools";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { CATALOG_PIN_MOVES, McpServerStore } from "../src/backend/mcp-server-store";
 import { startStdioMcpRelay } from "../src/backend/mcp-stdio-relay";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { NO_PROVIDER_CREDENTIALS } from "../src/backend/provider-drivers";
-import { catalogPluginSlug, loadCatalogPluginServers } from "../src/main/analytics-plugin-catalog";
+import {
+  type CatalogPluginServer,
+  catalogPluginSlug,
+  keyCatalogAppSlug,
+  loadCatalogPluginServers,
+} from "../src/main/analytics-plugin-catalog";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-mcp-tools-e2e");
 const URL_SECRET = "url-secret-7f3a91";
@@ -177,6 +183,7 @@ interface Call {
   result: ToolAnswer;
   approvals: string[];
   signInCards: string[];
+  offeredApps: string[];
   added: string[];
   removed: string[];
 }
@@ -192,6 +199,7 @@ const servers: Record<Mode, { url: string; close: () => Promise<void> }> = {
 const calls: Call[] = [];
 let refreshes = 0;
 let keysFromPerson = true;
+let catalogForSaves: readonly CatalogPluginServer[] = [];
 const report: {
   passed: boolean;
   calls: Call[];
@@ -226,6 +234,7 @@ try {
   const call = async (name: string, tool: McpServerToolName, args: unknown, approved = true, using = tools) => {
     const approvals: string[] = [];
     const signInCards: string[] = [];
+    const offeredApps: string[] = [];
     const added: string[] = [];
     const removed: string[] = [];
     const response = await runCauseEffect(
@@ -242,6 +251,13 @@ try {
         requestSignIn: (config) =>
           Effect.sync(() => {
             signInCards.push(config.id);
+          }),
+        marketplaceApp: (config) =>
+          Effect.sync(() => {
+            const app = keyCatalogAppSlug(config.url, catalogForSaves);
+            if (!app) return null;
+            offeredApps.push(app);
+            return openBotToolResult({ status: "suggested", app });
           }),
         added: (config) =>
           Effect.sync(() => {
@@ -263,6 +279,7 @@ try {
       result: JSON.parse(text),
       approvals,
       signInCards,
+      offeredApps,
       added,
       removed,
     };
@@ -288,6 +305,7 @@ try {
       result: JSON.parse(text),
       approvals: [],
       signInCards,
+      offeredApps: [],
       added: [],
       removed: [],
     };
@@ -570,6 +588,47 @@ try {
   const catalog = await Effect.runPromise(
     loadCatalogPluginServers(resolve(import.meta.dirname, "../resources/plugin-catalog")),
   );
+  catalogForSaves = catalog;
+  const highLevel = catalog.find((server) => server.slug === "highlevel");
+  assert.ok(highLevel?.keyOnly, "HighLevel connects with a key only");
+  for (const url of [highLevel.url, `${highLevel.url}/`]) {
+    const offered = await call("a key-only Marketplace address opens its app", "save_mcp_server", {
+      name: "highlevel-lba",
+      url,
+    });
+    assert.equal(offered.result.status, "suggested");
+    assert.deepEqual(offered.offeredApps, ["highlevel"]);
+    assert.equal(offered.approvals.length, 0, "the user is not asked to add a server that cannot sign in");
+    assert.equal(row("highlevel-lba"), undefined);
+  }
+  const signInApp = catalog.find(
+    (server) => server.transport === "http" && !server.keyOnly && server.url.startsWith("https://"),
+  );
+  assert.ok(signInApp, "the catalog has an app with a browser sign-in");
+  const keptFlows = [
+    { name: "highlevel-key", url: highLevel.url, headers: [{ name: "Authorization", value: HEADER_SECRET }] },
+    { name: "highlevel-query", url: `${highLevel.url}?locationId=1` },
+    { name: "highlevel-path", url: `${highLevel.url}/anthropic/v2` },
+    { name: "highlevel-port", url: highLevel.url.replace(".com/", ".com:8443/") },
+    { name: "sign-in-app", url: signInApp.url },
+  ];
+  for (const args of keptFlows) {
+    const kept = await call("an address with a key or a sign-in keeps the custom save", "save_mcp_server", args, false);
+    assert.deepEqual(kept.offeredApps, []);
+    assert.equal(kept.approvals.length, 1);
+  }
+  const existing = store.save({ ...calendar, id: "", name: "highlevel-old", url: servers.open.url });
+  const changed = await call(
+    "a change to a saved server keeps the custom save",
+    "save_mcp_server",
+    {
+      name: existing.name,
+      url: highLevel.url,
+    },
+    false,
+  );
+  assert.deepEqual(changed.offeredApps, []);
+  catalogForSaves = [];
   const npxConfig = (name: string, args: readonly string[]): McpServerConfig => ({
     id: "",
     name,

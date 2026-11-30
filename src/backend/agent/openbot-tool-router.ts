@@ -332,6 +332,8 @@ const PIN_REFUSALS: Record<AgentPinRefusal, string> = {
   "not-pinnable-chat": "This chat keeps no pins. Pins are only in your own chat and its side threads.",
 };
 const FEEDBACK_URL_LIMIT = 8000;
+const MARKETPLACE_APP_INSTEAD_NEXT =
+  "OpenBot did not add this server: a Marketplace app connects this service with a key, and its card is in the chat. Do not add the server again. End your answer: tell the user to connect the app with the card or in Marketplace, on the Apps tab; you have no tools for it until then. When the user still wants their own server for this address, they add it in Marketplace, Apps.";
 
 export type FeedbackSendResult =
   | {
@@ -522,6 +524,7 @@ export interface OpenBotToolRouterOptions {
   avatarDecoder?: AvatarImageDecoder | null | undefined;
   mcpServers?: AgentMcpServers | null | undefined;
   marketplaceAppServer?: ((appId: string) => MarketplaceAppServer | null) | undefined;
+  marketplaceAppForAddress?: ((url: string) => string | null) | undefined;
   githubConnected?: (() => boolean) | undefined;
   passwordManagerConnected?: ((manager: PasswordManagerId) => boolean) | undefined;
   feedbackFacts?: FeedbackFacts | null | undefined;
@@ -580,6 +583,7 @@ export class OpenBotToolRouter {
   readonly #avatarDecoder: AvatarImageDecoder | null;
   readonly #mcpServers: AgentMcpServers | null;
   readonly #marketplaceAppServer: (appId: string) => MarketplaceAppServer | null;
+  readonly #marketplaceAppForAddress: (url: string) => string | null;
   readonly #githubConnected: () => boolean;
   readonly #passwordManagerConnected: (manager: PasswordManagerId) => boolean;
   readonly #feedbackFacts: FeedbackFacts | null;
@@ -652,6 +656,7 @@ export class OpenBotToolRouter {
     this.#avatarDecoder = options.avatarDecoder ?? null;
     this.#mcpServers = options.mcpServers ?? null;
     this.#marketplaceAppServer = options.marketplaceAppServer ?? (() => null);
+    this.#marketplaceAppForAddress = options.marketplaceAppForAddress ?? (() => null);
     this.#githubConnected = options.githubConnected ?? (() => false);
     this.#passwordManagerConnected = options.passwordManagerConnected ?? (() => false);
     this.#feedbackFacts = options.feedbackFacts ?? null;
@@ -2553,13 +2558,7 @@ export class OpenBotToolRouter {
         });
       }
       const appId = args.app;
-      const suggestCard = () =>
-        this.#postSystemCard(senderAgentId, executionThreadId, params.turnId, {
-          itemType: marketplaceSuggestionItemType({ appId }),
-          text: sourceText("status.agent.marketplaceSuggested", { app: appId }),
-          eventType: "marketplace.suggested",
-          detail: { appId },
-        });
+      const suggestCard = () => this.#postMarketplaceSuggestion(senderAgentId, executionThreadId, params.turnId, appId);
       const enabled = this.#messaging.store
         .connections()
         .filter((record) => record.enabled && record.lastErrorCode === null && record.platform === args.app);
@@ -2592,26 +2591,15 @@ export class OpenBotToolRouter {
           next: `${name} was connected on this server, but OpenBot cannot read its saved keys now, so the connection does not run and the openbot.messaging tools cannot use it. Do not say that ${name} is connected. The card is in the chat. End your answer: tell the user in plain words that OpenBot cannot read the saved keys of ${name}, and that they must connect it again with the card, or in Marketplace > Apps > ${name}, as the panel there shows.`,
         });
       }
-      const installed = this.#marketplaceAppServer(args.app);
-      if (installed && this.#mcpServers)
-        return yield* marketplaceAppStatus(this.#mcpServers, installed, (config) =>
-          toolStep(() => this.#postMcpSignInCard(senderAgentId, executionThreadId, params.turnId, config)),
-        );
-      if (this.#servesTeammateRequest(senderAgentId, params.turnId, executionThreadId))
-        return openBotToolResult({
-          status: "ask_requester",
-          app: args.app,
-          next: `In this turn you answer a teammate, not the user, so the user does not read your chat and no card shows. Do not say that a card is in the chat. When you can do the task now another way, do it. Otherwise end your answer: tell the teammate that the user must connect the app, and that the teammate calls openbot.suggest_marketplace_app with app ${args.app} in its own chat, where the user sees the card.`,
-        });
-      suggestCard();
-      return openBotToolResult({
-        status: "suggested",
-        app: args.app,
-        next:
-          args.app === "github"
-            ? "The card is in the chat. When you can do the task now another way, such as with gh, git, or public pages, do it, and tell the user in one sentence that connecting GitHub in Marketplace > Apps > GitHub also signs in gh and git. Otherwise end your answer: tell the user to connect GitHub there."
-            : "The card is in the chat. When you can do the task now another way, such as with web search, the shell, or the browser, do it, and mention the card in one sentence. Otherwise end your answer: tell the user to connect the app with the card or in Marketplace, on the Apps tab, so that every agent can use it directly; you have no tools for it until then.",
-      });
+      return yield* this.#offerMarketplaceApp(
+        senderAgentId,
+        executionThreadId,
+        params.turnId,
+        args.app,
+        args.app === "github"
+          ? "The card is in the chat. When you can do the task now another way, such as with gh, git, or public pages, do it, and tell the user in one sentence that connecting GitHub in Marketplace > Apps > GitHub also signs in gh and git. Otherwise end your answer: tell the user to connect GitHub there."
+          : "The card is in the chat. When you can do the task now another way, such as with web search, the shell, or the browser, do it, and mention the card in one sentence. Otherwise end your answer: tell the user to connect the app with the card or in Marketplace, on the Apps tab, so that every agent can use it directly; you have no tools for it until then.",
+      );
     }
 
     if (params.tool === "show_setting") {
@@ -3160,6 +3148,12 @@ export class OpenBotToolRouter {
           ),
       keysFromPerson: (values) => this.#keysFromPerson(agentId, params.turnId, threadId, values),
       requestSignIn: (config) => toolStep(() => this.#postMcpSignInCard(agentId, threadId, params.turnId, config)),
+      marketplaceApp: (config) => {
+        const appId = this.#marketplaceAppForAddress(config.url);
+        return appId && MARKETPLACE_APP_IDS.includes(appId)
+          ? this.#offerMarketplaceApp(agentId, threadId, params.turnId, appId, MARKETPLACE_APP_INSTEAD_NEXT)
+          : Effect.succeed(null);
+      },
       added: (config) => this.#recordMcpServerAdder(agentId, params.turnId, config),
       removed: (mcpServerId) => this.#keepMcpServerOwners(this.#mcpServerOwners?.removed(mcpServerId)),
     });
@@ -3233,6 +3227,38 @@ export class OpenBotToolRouter {
         ),
       ),
     );
+  }
+
+  readonly #offerMarketplaceApp = Effect.fn("OpenBotToolRouter.offerMarketplaceApp")(function* (
+    this: OpenBotToolRouter,
+    agentId: string,
+    threadId: string,
+    turnId: string,
+    appId: string,
+    next: string,
+  ) {
+    const installed = this.#marketplaceAppServer(appId);
+    if (installed && this.#mcpServers)
+      return yield* marketplaceAppStatus(this.#mcpServers, installed, (config) =>
+        toolStep(() => this.#postMcpSignInCard(agentId, threadId, turnId, config)),
+      );
+    if (this.#servesTeammateRequest(agentId, turnId, threadId))
+      return openBotToolResult({
+        status: "ask_requester",
+        app: appId,
+        next: `In this turn you answer a teammate, not the user, so the user does not read your chat and no card shows. Do not say that a card is in the chat. When you can do the task now another way, do it. Otherwise end your answer: tell the teammate that the user must connect the app, and that the teammate calls openbot.suggest_marketplace_app with app ${appId} in its own chat, where the user sees the card.`,
+      });
+    this.#postMarketplaceSuggestion(agentId, threadId, turnId, appId);
+    return openBotToolResult({ status: "suggested", app: appId, next });
+  });
+
+  #postMarketplaceSuggestion(agentId: string, threadId: string, turnId: string, appId: string): void {
+    this.#postSystemCard(agentId, threadId, turnId, {
+      itemType: marketplaceSuggestionItemType({ appId }),
+      text: sourceText("status.agent.marketplaceSuggested", { app: appId }),
+      eventType: "marketplace.suggested",
+      detail: { appId },
+    });
   }
 
   #postMcpSignInCard(agentId: string, threadId: string, turnId: string, config: McpServerConfig): void {
