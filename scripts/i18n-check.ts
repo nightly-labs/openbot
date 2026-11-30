@@ -43,6 +43,7 @@ const RELEASED_SOURCE_KEYS = new Set([
   "error.provider.customEndpointKeyRefused",
   "error.connector.protonPassPlan",
   "error.remote.fileSetTooLarge",
+  "error.connector.onePasswordRateLimited",
 ]);
 
 const logger = createOpenBotLogger("i18n-check");
