@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "Sekme işlemleri",
   "conversation.sidePanel.more": "Diğer işlemler",
   "conversation.sidePanel.splitDown": "Aşağı böl",
+  "conversation.sidePanel.splitUp": "Yukarı böl",
+  "conversation.sidePanel.moveHere": "Buraya taşı",
   "conversation.sidePanel.moveUp": "Üstteki gruba taşı",
   "conversation.sidePanel.moveDown": "Alttaki gruba taşı",
   "conversation.sidePanel.group": "Panel grubu {number}",

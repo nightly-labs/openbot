@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "탭 작업",
   "conversation.sidePanel.more": "추가 작업",
   "conversation.sidePanel.splitDown": "아래로 분할",
+  "conversation.sidePanel.splitUp": "위로 분할",
+  "conversation.sidePanel.moveHere": "여기로 이동",
   "conversation.sidePanel.moveUp": "위 그룹으로 이동",
   "conversation.sidePanel.moveDown": "아래 그룹으로 이동",
   "conversation.sidePanel.group": "패널 그룹 {number}",

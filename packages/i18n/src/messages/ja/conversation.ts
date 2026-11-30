@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "タブの操作",
   "conversation.sidePanel.more": "その他の操作",
   "conversation.sidePanel.splitDown": "下に分割",
+  "conversation.sidePanel.splitUp": "上に分割",
+  "conversation.sidePanel.moveHere": "ここに移動",
   "conversation.sidePanel.moveUp": "上のグループへ移動",
   "conversation.sidePanel.moveDown": "下のグループへ移動",
   "conversation.sidePanel.group": "パネルグループ {number}",

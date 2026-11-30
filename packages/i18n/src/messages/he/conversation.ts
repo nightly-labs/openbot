@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "פעולות לשונית",
   "conversation.sidePanel.more": "פעולות נוספות",
   "conversation.sidePanel.splitDown": "פיצול למטה",
+  "conversation.sidePanel.splitUp": "פיצול למעלה",
+  "conversation.sidePanel.moveHere": "העברה לכאן",
   "conversation.sidePanel.moveUp": "העברה לקבוצה שלמעלה",
   "conversation.sidePanel.moveDown": "העברה לקבוצה שלמטה",
   "conversation.sidePanel.group": "קבוצת חלוניות {number}",

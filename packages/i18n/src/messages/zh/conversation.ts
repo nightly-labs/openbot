@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "标签页操作",
   "conversation.sidePanel.more": "更多操作",
   "conversation.sidePanel.splitDown": "向下拆分",
+  "conversation.sidePanel.splitUp": "向上拆分",
+  "conversation.sidePanel.moveHere": "移到这里",
   "conversation.sidePanel.moveUp": "移到上方分组",
   "conversation.sidePanel.moveDown": "移到下方分组",
   "conversation.sidePanel.group": "面板组 {number}",

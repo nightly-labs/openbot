@@ -14,12 +14,14 @@ import {
 } from "@openbot/ui/features/browser/browser-page-cover";
 import { BROWSER_NEW_TAB_URL, browserDisplayUrl } from "@openbot/ui/features/browser/browser-suggestions";
 import {
+  type PaneTabArea,
   type SidePanelBrowsers,
   SidePanelHeader,
   SidePanelLauncher,
   type SidePanelMove,
   type SidePanelPane,
   type SidePanelPaneBadge,
+  type SidePanelPaneDrag,
   SidePanelToggle,
 } from "@openbot/ui/features/conversation/SidePanel";
 import { SideQuestionPanel } from "@openbot/ui/features/conversation/SideQuestionPanel";
@@ -671,6 +673,36 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       move === "split" ? { newGroupAt: group + 1 } : { group: move === "up" ? group - 1 : group + 1 },
     );
   const mainTabCount = () => sidePanel().panes.length + sidePanel().files.length + sideThreadTabs().length;
+  const paneAreas = (): PaneTabArea[] => {
+    const panel = conversationPanelElement();
+    const strip = panel?.querySelector(":scope > .side-panel-header");
+    if (!panel || !strip) return [];
+    const splits = panel.querySelector("#side-splits")?.getBoundingClientRect();
+    const areas: PaneTabArea[] = [
+      { group: -1, strip, bottom: splits ? splits.top : panel.getBoundingClientRect().bottom, canSplitAbove: false },
+    ];
+    sideSplits().forEach((_, index) => {
+      const group = panel.querySelector(`#side-split-${index + 2}`);
+      const header = group?.querySelector(".side-panel-header");
+      if (group && header) {
+        areas.push({ group: index, strip: header, bottom: group.getBoundingClientRect().bottom, canSplitAbove: true });
+      }
+    });
+    return areas;
+  };
+  const groupTabCount = (group: number) => (group < 0 ? mainTabCount() : (sideSplits()[group]?.panes.length ?? 0));
+  const paneDrag = (group: number): SidePanelPaneDrag => ({
+    group,
+    areas: paneAreas,
+    canSplit: () => groupTabCount(group) > 1 && sideSplits().length < MAX_SIDE_SPLITS,
+    onDrop: (pane, drop) =>
+      moveSidePanelPane(
+        pane,
+        drop.zone === "into"
+          ? { group: drop.group, before: drop.before }
+          : { newGroupAt: drop.zone === "above" ? drop.group : drop.group + 1 },
+      ),
+  });
   const closeSplitGroup = (group: number) => {
     for (const pane of [...(sideSplits()[group]?.panes ?? [])]) closeSidePanelPane(pane);
   };
@@ -998,6 +1030,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
             outerToggle={sidePanelToggle() !== undefined}
             moves={groupMoves(-1, mainTabCount())}
             onMove={moveFromGroup(-1)}
+            paneDrag={paneDrag(-1)}
             windows={paneWindows()}
             onNewBrowserTab={() => {
               openSidePanelPane("browser");
@@ -1184,6 +1217,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
                     onCollapse={() => closeSplitGroup(index)}
                     moves={groupMoves(index, group().panes.length)}
                     onMove={moveFromGroup(index)}
+                    paneDrag={paneDrag(index)}
                     windows={paneWindows()}
                     onCloseGroup={() => closeSplitGroup(index)}
                     browsers={shownPages(() => group().selected === "browser")}

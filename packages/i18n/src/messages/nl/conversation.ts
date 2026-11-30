@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "Tabbladacties",
   "conversation.sidePanel.more": "Meer acties",
   "conversation.sidePanel.splitDown": "Omlaag splitsen",
+  "conversation.sidePanel.splitUp": "Omhoog splitsen",
+  "conversation.sidePanel.moveHere": "Hierheen verplaatsen",
   "conversation.sidePanel.moveUp": "Naar groep erboven verplaatsen",
   "conversation.sidePanel.moveDown": "Naar groep eronder verplaatsen",
   "conversation.sidePanel.group": "Paneelgroep {number}",

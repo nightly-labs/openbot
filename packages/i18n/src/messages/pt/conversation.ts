@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "Ações da aba",
   "conversation.sidePanel.more": "Mais ações",
   "conversation.sidePanel.splitDown": "Dividir para baixo",
+  "conversation.sidePanel.splitUp": "Dividir para cima",
+  "conversation.sidePanel.moveHere": "Mover para cá",
   "conversation.sidePanel.moveUp": "Mover para o grupo acima",
   "conversation.sidePanel.moveDown": "Mover para o grupo abaixo",
   "conversation.sidePanel.group": "Grupo de painéis {number}",

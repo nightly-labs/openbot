@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "إجراءات علامة التبويب",
   "conversation.sidePanel.more": "مزيد من الإجراءات",
   "conversation.sidePanel.splitDown": "تقسيم للأسفل",
+  "conversation.sidePanel.splitUp": "تقسيم للأعلى",
+  "conversation.sidePanel.moveHere": "نقل إلى هنا",
   "conversation.sidePanel.moveUp": "نقل إلى المجموعة العليا",
   "conversation.sidePanel.moveDown": "نقل إلى المجموعة السفلى",
   "conversation.sidePanel.group": "مجموعة اللوحات {number}",
