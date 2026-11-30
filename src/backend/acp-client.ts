@@ -3850,8 +3850,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.attemptText = false;
     this.#completeThought(thread, turn);
     this.#completeMessage(thread, turn, "commentary");
-    this.#appendThought(thread, turn, sourceText("status.provider.modelAttemptRetried", { provider: this.#label }));
-    this.#completeThought(thread, turn);
+    turn.text = sourceText("status.provider.modelAttemptRetried", { provider: this.#label });
+    this.#completeMessage(thread, turn, "commentary");
   }
 
   #completeMessage(
