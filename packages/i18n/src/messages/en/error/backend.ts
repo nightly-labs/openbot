@@ -349,6 +349,8 @@ export const messages = defineMessages("error.backend", {
     "{provider} could not reach the MCP server {name}. Open {name} in Marketplace, Apps, and make sure that its address is correct and that the server is running. Then start a new chat to try again.",
   "error.backend.githubToolsNotStarted":
     "{provider} could not get the GitHub tools, because GitHub did not answer. Open GitHub in Marketplace, Apps, and connect it again if it asks you to. Then start a new chat to try again.",
+  "error.backend.computerUseNotStarted":
+    "{provider} could not start Computer Use, so agents cannot use other apps now. Start a new chat to try again. If it fails again, restart OpenBot and check the setup in Settings, Computer Use.",
   "error.backend.mcpAppReconnect":
     "{name} on ChatGPT asks you to sign in again. Reconnect {name} on ChatGPT, then ask the agent again.",
   "error.backend.mcpAppAutoReview":
