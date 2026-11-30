@@ -129,6 +129,7 @@ import {
   type BrowserStepOutcome,
   runBrowserScript,
 } from "./browser-script";
+import { headersKeepingSessionCookies, keptSessionCookieExpiration } from "./browser-session-cookies";
 import {
   type BrowserContextMenuItem,
   browserContextMenuItems,
@@ -687,7 +688,7 @@ export class BrowserHost {
       },
     );
     app.userAgentFallback = sessionBrowserUserAgent(app.userAgentFallback);
-    this.#configureSession(this.#session);
+    this.#configureSession(this.#session, true);
     this.#controls.onChanged((state) => this.#syncAgentPinchZoom(state));
     this.#idleTabSweep = setInterval(() => {
       void runCauseEffect(this.#sleepIdleTabs()).catch((error) =>
@@ -1045,7 +1046,7 @@ export class BrowserHost {
     url: string,
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
     const privateSession = session.fromPartition(`openbot-private-${randomUUID()}`, { cache: false });
-    this.#configureSession(privateSession);
+    this.#configureSession(privateSession, false);
     return yield* this.#open(url, null, null, false, true, null, privateSession);
   }).bind(this);
 
@@ -1255,10 +1256,12 @@ export class BrowserHost {
     const page = URL.canParse(tab.contents.getURL()) ? new URL(tab.contents.getURL()) : null;
     if (!page || (page.protocol !== "https:" && page.protocol !== "http:")) return { cookies: 0, storage: 0 };
     const target = this.#tabSession(tab);
+    const sessionCookieExpiration = tab.privateSession ? null : keptSessionCookieExpiration(Date.now());
     const results = yield* Effect.forEach(
       cookies.filter((cookie) => browserSignInCookieFitsHost(cookie.domain, page.hostname)),
-      (cookie) =>
-        browserCall(() =>
+      (cookie) => {
+        const expirationDate = cookie.expirationDate ?? sessionCookieExpiration;
+        return browserCall(() =>
           target.cookies.set({
             url: `${cookie.secure ? "https" : "http"}://${cookie.domain.replace(/^\./u, "")}${cookie.path}`,
             name: cookie.name,
@@ -1268,9 +1271,10 @@ export class BrowserHost {
             secure: cookie.secure,
             httpOnly: cookie.httpOnly,
             sameSite: cookie.sameSite,
-            ...(cookie.expirationDate === null ? {} : { expirationDate: cookie.expirationDate }),
+            ...(expirationDate === null ? {} : { expirationDate }),
           }),
-        ).pipe(Effect.match({ onSuccess: () => 1, onFailure: () => 0 })),
+        ).pipe(Effect.match({ onSuccess: () => 1, onFailure: () => 0 }));
+      },
     );
     const count = results.reduce((total, set) => total + set, 0);
     if (count > 0) yield* browserCall(() => target.cookies.flushStore());
@@ -3706,7 +3710,7 @@ export class BrowserHost {
     const existing = this.#tabSessions.get(partition);
     if (existing) return existing;
     const target = session.fromPartition(`persist:${partition}`, { cache: true });
-    this.#configureSession(target);
+    this.#configureSession(target, true);
     this.#tabSessions.set(partition, target);
     return target;
   }
@@ -3777,7 +3781,7 @@ export class BrowserHost {
     return view;
   }
 
-  #configureSession(target: Session): void {
+  #configureSession(target: Session, keepSessionCookies: boolean): void {
     app.userAgentFallback = sessionBrowserUserAgent(app.userAgentFallback);
     target.setUserAgent(sessionBrowserUserAgent(target.getUserAgent()), preferredBrowserLanguageCodes());
     const hintRequests = new BrowserHintRequests();
@@ -3799,7 +3803,8 @@ export class BrowserHost {
     });
     target.webRequest.onHeadersReceived((details, callback) => {
       if (details.resourceType === "mainFrame") hintRequests.note(details.url, details.responseHeaders);
-      callback({});
+      const responseHeaders = keepSessionCookies ? headersKeepingSessionCookies(details.responseHeaders) : null;
+      callback(responseHeaders ? { responseHeaders } : {});
     });
     target.webRequest.onCompleted((details) => {
       const tab = [...this.#tabs.values()].find((candidate) => candidate.contents.id === details.webContentsId);
