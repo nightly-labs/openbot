@@ -501,11 +501,14 @@ let discordApi: DiscordApi | null = null;
 let discordGateway: DiscordGateway["Service"] | null = null;
 let takeOverDiscord: (handoff: DiscordGatewayHandoff | null) => void = () => undefined;
 let discordTakeover: Promise<DiscordGatewayHandoff | null> = Promise.resolve(null);
+let discordReleased = false;
+let discordStopped = false;
 const discordWhileEntry: Effect.Effect<void> = discordConfig
   ? Effect.scoped(
       Effect.gen(function* () {
         const takeover = yield* Effect.promise(() => discordTakeover);
         discordTakeover = Promise.resolve(null);
+        if (discordReleased) return yield* Effect.never;
         const services = yield* Layer.build(
           DiscordGateway.layer(
             discordConfig,
@@ -520,6 +523,7 @@ const discordWhileEntry: Effect.Effect<void> = discordConfig
         const gateway = Context.get(services, DiscordGateway);
         discordGateway = gateway;
         discordApi = gateway.api;
+        if (discordReleased) yield* gateway.handOver;
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
             discordApi = null;
@@ -572,8 +576,14 @@ const handoff = new SignalHandoff({
   stopListening: () => {
     for (const server of servers) void server.stop(false);
   },
-  discordHandOver: async () => (discordGateway ? Effect.runPromise(discordGateway.handOver) : null),
+  discordHandOver: async () => {
+    discordReleased = true;
+    const handedOver = discordGateway ? await Effect.runPromise(discordGateway.handOver) : null;
+    discordStopped = true;
+    return handedOver;
+  },
   discordTakeOver: (takeover) => takeOverDiscord(takeover),
+  holdsDiscord: () => discordConfig !== null && !discordStopped,
   authEventApplied: () => {
     lastAuthEventAt = Date.now();
   },
@@ -832,6 +842,7 @@ function shutdown(): Promise<void> {
     clearInterval(certificateTimer);
     clearInterval(hostHomeTimer);
     if (snapshotTimer) clearInterval(snapshotTimer);
+    await handoff.releaseDiscord();
     handoff.close();
     healthServer.stop(true);
     await pendingReload;
