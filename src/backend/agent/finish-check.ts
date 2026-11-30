@@ -87,8 +87,8 @@ function earlierTurnLines(answers: readonly string[], gaps: readonly string[]): 
 
 export function completedFormLine(message: Pick<ConversationMessage, "questionPrompt" | "uiBlock">): string | null {
   const resolution = message.questionPrompt?.resolution;
-  if (resolution?.status !== "answered") return null;
   const block = message.uiBlock;
+  if (resolution?.status !== "answered" || block?.state.autoAnswer?.done) return null;
   const answered = (message.questionPrompt?.questions ?? []).filter(
     (question) => resolution.responses[question.id]?.status === "answered",
   );
@@ -202,7 +202,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
       : []),
     ...(forms.length > 0
       ? [
-          "A form in <completed-forms> is done. Do not tell the agent to show it again or to ask the user again for the same key, answer, or item, also not in different words.",
+          "A form in <completed-forms> is done. Do not tell the agent to show it again or to ask the user again for the same key, answer, or item, also not in different words, unless a tool step shows that the given value was refused.",
         ]
       : []),
     "",
