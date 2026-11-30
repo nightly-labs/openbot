@@ -75,6 +75,7 @@ import {
   type SignalClientMessage,
   type SignalErrorCode,
   type SignalServerMessage,
+  SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
   type SlackDeliveryKind,
   type SlackDeliveryStatus,
   type TelegramCall,
@@ -175,6 +176,7 @@ interface AuthenticatedPeer {
   webhookFormats: ReadonlySet<string>;
   githubRepositories: string[];
   watchRelay: boolean;
+  largeSlackBodies: boolean;
   goAway: boolean;
   waitsForHost: boolean;
   turnCredentials: { iceServers: IceServer[]; issuedAt: number } | null;
@@ -366,7 +368,7 @@ export interface SlackDelivery {
 }
 
 export interface SlackDeliveryResponse {
-  status: SlackDeliveryStatus;
+  status: SlackDeliveryStatus | 413;
   contentType?: "application/json" | "text/plain";
   body?: string;
 }
@@ -474,6 +476,7 @@ const DEFAULT_INGRESS_DELIVERY_LIMITS: IngressDeliveryLimits = {
 };
 
 const UNAVAILABLE = { status: 503 } as const;
+const TOO_LARGE = { status: 413 } as const;
 const REFUSED_FORMAT = { status: 401 } as const;
 
 const MAXIMUM_RATE_WINDOWS = 100_000;
@@ -1295,8 +1298,12 @@ export class SignalService {
         retryReason: delivery.retryReason,
         bodyBase64,
       }) as const;
-    if (!socketId || !this.#peers.has(socketId)) {
+    const ingress = socketId ? this.#peers.get(socketId) : undefined;
+    const large = delivery.body.byteLength > SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT;
+    if (large && ingress && !ingress.largeSlackBodies) return Effect.succeed<SlackDeliveryResponse>(TOO_LARGE);
+    if (!ingress) {
       this.#undelivered("slack");
+      if (large) return Effect.succeed<SlackDeliveryResponse>(delivery.chatter ? { status: 200 } : UNAVAILABLE);
       return this.#keep(
         { platform: "slack", appId, teamId },
         route,
@@ -2149,6 +2156,7 @@ export class SignalService {
             githubRepositoryKey(repository.installationId, repository.id),
           ),
           watchRelay: message.peer === "ingress" && message.watchRelay === true,
+          largeSlackBodies: message.peer === "ingress" && message.largeSlackBodies === true,
           goAway: message.peer !== "ingress" && message.goAway === true,
           waitsForHost: message.peer === "client" && message.waitForHost === true,
           turnCredentials: null,

@@ -19,7 +19,11 @@ import {
   importIngressQueuePrivateKey,
   openQueuedDelivery,
 } from "@openbot/contracts/signal-protocol/ingress-queue";
-import { SLACK_EVENTS_PATH } from "@openbot/contracts/signal-protocol/slack-route";
+import {
+  SLACK_DELIVERY_BODY_BYTES_LIMIT,
+  SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
+} from "@openbot/contracts/signal-protocol/messages";
+import { SLACK_EVENTS_PATH, SLACK_ROUTE_AUDIENCE } from "@openbot/contracts/signal-protocol/slack-route";
 import { TELEGRAM_ROUTE_AUDIENCE, TELEGRAM_UPDATES_PATH } from "@openbot/contracts/signal-protocol/telegram-route";
 import {
   REMOTE_TICKET_AUDIENCE,
@@ -286,6 +290,8 @@ function startControlPlane(port: number): Promise<Server> {
       return answer(200, { valid: payload.hostId !== INACTIVE_HOST_ID });
     }
     if (path === "/v2/remote/telegram-route/validate") return answer(200, { chats: payload.chats });
+    if (path === "/v2/remote/slack-route/validate")
+      return answer(200, { teams: payload.teams.map((team: { id: string }) => team.id) });
     if (path === "/v2/remote/telegram-route/link")
       return payload.code === LINK_CODE ? answer(200, { hostId: LINK_HOST_ID, linkedAt: Date.now() }) : answer(404);
     if (path === "/v2/remote/route-wake") {
@@ -1214,6 +1220,82 @@ try {
     expect(reply === 503, `thread reply: ${reply}`);
     expect(uninstalled === 503, `app_uninstalled: ${uninstalled}`);
     return "channel message 200; mention, direct message, thread reply, app_uninstalled 503";
+  });
+
+  await check("A Slack event above 64 KiB reaches only a host that takes large Slack bodies", async () => {
+    const slackIngress = async (hostId: string, teamId: string, largeSlackBodies: boolean) => {
+      const peer = await connect(signalUrl);
+      peer.socket.addEventListener("message", (event) => {
+        const frame = JSON.parse(String(event.data));
+        if (frame.type === "slack-delivery")
+          peer.socket.send(
+            JSON.stringify({ type: "slack-delivery-result", version: 1, requestId: frame.requestId, status: 200 }),
+          );
+      });
+      peer.socket.send(
+        JSON.stringify({
+          type: "hello",
+          version: 1,
+          peer: "ingress",
+          token: await remoteTicket({ hostId, membershipId: `${hostId}:host` }),
+          slackRoute: await sign(
+            { hid: hostId, teams: [{ id: teamId, appId: SLACK_APP_ID, linkedAt: 1_000 }] },
+            SLACK_ROUTE_AUDIENCE,
+          ),
+          ...(largeSlackBodies ? { largeSlackBodies: true } : {}),
+        }),
+      );
+      await peer.next((frame) => frame.includes('"type":"ready"'), "ready after a Slack hello");
+      return peer;
+    };
+    const slackEvent = (teamId: string, bytes: number, channelType = "channel") => {
+      const empty = JSON.stringify({
+        type: "event_callback",
+        api_app_id: SLACK_APP_ID,
+        team_id: teamId,
+        event: { type: "app_mention", channel_type: channelType, text: "" },
+      });
+      return empty.replace('"text":""', `"text":"${"x".repeat(bytes - empty.length)}"`);
+    };
+    const post = async (body: string) => {
+      const time = nowSeconds();
+      return (await postSlack(body, time, slackSignature(body, time))).status;
+    };
+    const deliveredBytes = (peer: Peer) =>
+      peer.frames.flatMap((frame) => {
+        const parsed = JSON.parse(frame);
+        return parsed.type === "slack-delivery" ? [Buffer.from(parsed.bodyBase64, "base64").byteLength] : [];
+      });
+    const large = 200 * 1024;
+    const largest = SLACK_DELIVERY_BODY_BYTES_LIMIT;
+    const current = await slackIngress("host-slack-large", "T0E2ELARGE", true);
+    const currentLarge = await post(slackEvent("T0E2ELARGE", large));
+    const currentLargest = await post(slackEvent("T0E2ELARGE", largest));
+    const currentOver = await post(slackEvent("T0E2ELARGE", largest + 1));
+    expect(currentLarge === 200, `${large} bytes to a current host: ${currentLarge}`);
+    expect(currentLargest === 200, `${largest} bytes to a current host: ${currentLargest}`);
+    expect(currentOver === 413, `${largest + 1} bytes to a current host: ${currentOver}`);
+    const currentBytes = deliveredBytes(current);
+    expect(
+      currentBytes.length === 2 && currentBytes[0] === large && currentBytes[1] === largest,
+      `bodies the current host got: ${currentBytes.join(", ")}`,
+    );
+    const released = await slackIngress("host-slack-released", "T0E2ERELEASED", false);
+    const releasedLarge = await post(slackEvent("T0E2ERELEASED", SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT + 1));
+    const releasedSmall = await post(slackEvent("T0E2ERELEASED", SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT));
+    expect(releasedLarge === 413, `a large body to a released host: ${releasedLarge}`);
+    expect(releasedSmall === 200, `a 64 KiB body to a released host after the refusal: ${releasedSmall}`);
+    const releasedBytes = deliveredBytes(released);
+    expect(
+      releasedBytes.length === 1 && releasedBytes[0] === SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
+      `bodies the released host got: ${releasedBytes.join(", ")}`,
+    );
+    expect(released.socket.readyState === WebSocket.OPEN, "The released host socket closed.");
+    const offlineMention = await post(slackEvent("T0E2ELARGEOFF", large));
+    expect(offlineMention === 503, `a large mention for a host with no socket: ${offlineMention}`);
+    current.socket.close();
+    released.socket.close();
+    return `current host: ${large} B 200, ${largest} B 200, ${largest + 1} B 413; released host: large 413, 64 KiB 200, socket open; no socket: 503`;
   });
 
   await check("A Slack request or an account event with a body that does not end gets 413", async () => {
