@@ -1,15 +1,19 @@
 import { DurableObject } from "cloudflare:workers";
 import {
+  ACCOUNT_LIVE_CAPS_PARAM,
   ACCOUNT_LIVE_PING,
   ACCOUNT_LIVE_PONG,
+  ACCOUNT_LIVE_PRESENCE_CAP,
   ACCOUNT_LIVE_REPLACED_CLOSE_CODE,
   ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE,
   ACCOUNT_LIVE_SOCKETS_PER_USER,
   type AccountLiveTicketReply,
   type AccountLiveTicketRequest,
   type AccountLiveTopic,
+  accountLiveCaps,
   decodeAccountLiveTicketRequest,
   encodeAccountLiveMessage,
+  encodeAccountLivePresence,
   encodeAccountLiveTicketReply,
 } from "@openbot/contracts/account-live";
 import { Effect, Option, Schema } from "effect";
@@ -31,6 +35,7 @@ export type AccountLiveAccount = typeof AccountLiveAccountSchema.Type;
 interface AccountLiveSocket {
   connectedAt: number;
   account?: AccountLiveAccount;
+  presence?: true;
 }
 
 const SCHEMA_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'live_state'";
@@ -42,7 +47,11 @@ ON CONFLICT(slot) DO UPDATE SET version = live_state.version + 1
 RETURNING version`;
 
 const decodeSocketInfo = Schema.decodeUnknownOption(
-  Schema.Struct({ connectedAt: Schema.Number, account: Schema.optionalKey(AccountLiveAccountSchema) }),
+  Schema.Struct({
+    connectedAt: Schema.Number,
+    account: Schema.optionalKey(AccountLiveAccountSchema),
+    presence: Schema.optionalKey(Schema.Literal(true)),
+  }),
 );
 const decodeAccount = Schema.decodeUnknownOption(Schema.fromJsonString(AccountLiveAccountSchema));
 
@@ -53,6 +62,10 @@ function socketInfo(socket: WebSocket): AccountLiveSocket {
 function requestAccount(request: Request): AccountLiveAccount | undefined {
   const header = request.headers.get(ACCOUNT_LIVE_ACCOUNT_HEADER);
   return header === null ? undefined : Option.getOrUndefined(decodeAccount(header));
+}
+
+function wantsPresence(request: Request): boolean {
+  return accountLiveCaps(new URL(request.url).searchParams.get(ACCOUNT_LIVE_CAPS_PARAM)).has(ACCOUNT_LIVE_PRESENCE_CAP);
 }
 
 function signedInAccount(account: AccountLiveAccount): SignedInAccount {
@@ -101,6 +114,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     server.serializeAttachment({
       connectedAt: Date.now(),
       ...(account ? { account } : {}),
+      ...(wantsPresence(request) ? { presence: true } : {}),
     } satisfies AccountLiveSocket);
     this.#closeOldest();
     server.send(
@@ -193,6 +207,19 @@ export class AccountLive extends DurableObject<WorkerBindings> {
         closeSocket(socket, ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE, "Check the session again.");
     }
     return this.#version;
+  }
+
+  presence(host: string, online: boolean, at: number): number {
+    const message = encodeAccountLivePresence({ type: "presence", host, online, at });
+    let sent = 0;
+    for (const socket of this.ctx.getWebSockets()) {
+      if (!socketInfo(socket).presence) continue;
+      try {
+        socket.send(message);
+        sent += 1;
+      } catch {}
+    }
+    return sent;
   }
 
   #closeOldest(): void {
