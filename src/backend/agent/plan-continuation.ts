@@ -276,6 +276,15 @@ export class PlanContinuation {
       });
       return { kind: "check", continuations: count, earlierGaps };
     };
+    if (
+      chained &&
+      previous.kind === "finishCheck" &&
+      !input.worked &&
+      open.length === 0 &&
+      answer.length > 0 &&
+      !stoppedBeforeNextStep(input.answer)
+    )
+      return checkAtLimit();
     if (count >= this.#limit) return chained && open.length > 0 ? STOPPED : checkAtLimit();
     let kind: ContinuationKind;
     if (open.length > 0 && mode !== "only") {
