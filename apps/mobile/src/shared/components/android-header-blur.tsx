@@ -113,9 +113,11 @@ export function AndroidBlurHeader({
   navigation,
   blurTarget,
   underStatusBar,
+  blurShown,
 }: Pick<NativeStackHeaderProps, "options" | "back" | "navigation"> & {
   blurTarget: RefObject<ViewInstance | null>;
   underStatusBar: boolean;
+  blurShown?: SharedValue<number>;
 }) {
   const insets = useSafeAreaInsets();
   const foreground = String(useThemeColor("foreground"));
@@ -129,7 +131,7 @@ export function AndroidBlurHeader({
   const title = typeof options.headerTitle === "string" ? options.headerTitle : (options.title ?? "");
   return (
     <View style={{ paddingTop: underStatusBar ? insets.top : 0 }}>
-      <AndroidHeaderBlur target={blurTarget} shape={underStatusBar ? "screen" : "sheet"} />
+      <AndroidHeaderBlur target={blurTarget} shape={underStatusBar ? "screen" : "sheet"} progress={blurShown} />
       <View
         className="flex-row items-center"
         style={{ height: BAR_HEIGHT, paddingLeft: insets.left + 4, paddingRight: insets.right + 4 }}
