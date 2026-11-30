@@ -37,6 +37,16 @@ const server = createServer((request, response) => {
   receivedCookies.set(path, request.headers.cookie ?? "");
   if (path.endsWith("sign-in")) response.setHeader("Set-Cookie", [...SIGN_IN_COOKIES, "gone=1; Path=/"]);
   if (path === "/sign-out") response.setHeader("Set-Cookie", "gone=; Path=/; Max-Age=0");
+  if (path === "/mixed-case") {
+    response.writeHead(200, [
+      ["Set-Cookie", "upper=1; Path=/"],
+      ["set-cookie", "lower=1; Path=/"],
+      ["set-cookie", "cleared=; Path=/"],
+      ["Content-Type", "text/html; charset=utf-8"],
+    ]);
+    response.end('<!doctype html><meta charset="utf-8"><title>Fixture</title><p>Fixture</p>');
+    return;
+  }
   response.setHeader("Content-Type", "text/html; charset=utf-8");
   response.end('<!doctype html><meta charset="utf-8"><title>Fixture</title><p>Fixture</p>');
 });
@@ -127,10 +137,19 @@ async function main(): Promise<void> {
       assert.equal(imported.cookies, 1);
       assert.equal((await sharedCookie("imported")).session, false);
       recordCase("imported-session-cookie-gets-kept-lifetime");
+
+      const mixedCase = loadedContents(host, page("mixed-case"));
+      await runCauseEffect(host.loadUrl(shared.tab.id, page("mixed-case")));
+      await mixedCase;
+      assert.equal((await sharedCookie("upper")).session, false);
+      assert.equal((await sharedCookie("lower")).session, false);
+      recordCase("every-set-cookie-header-case-gets-kept-lifetime");
+      assert.equal((await sharedCookie("cleared")).session, true);
+      recordCase("empty-value-clear-stays-session-only");
       await writeReport("signed-in");
     } else {
       const names = (await cookies(SHARED_PARTITION)).map((cookie) => cookie.name).sort();
-      assert.deepEqual(names, ["imported", "note", "short", "sid"]);
+      assert.deepEqual(names, ["imported", "lower", "note", "short", "sid", "upper"]);
       recordCase("shared-session-cookies-survive-restart");
       assert.equal((await cookieNamed(AGENT_PARTITION, "sid")).value, "signed-in");
       recordCase("agent-session-cookie-survives-restart");
