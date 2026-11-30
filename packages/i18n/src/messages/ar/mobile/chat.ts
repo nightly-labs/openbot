@@ -489,7 +489,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "لا يقبل هذا الموقع تسجيل الدخول من الخادم. افتح هذه المحادثة في تطبيق OpenBot لسطح المكتب على حاسوبك، وسجّل الدخول هناك.",
   "mobile.chat.browserSecret.takeoverReload":
-    "تعذّر على OpenBot إكمال إدخال كلمة المرور أو الرمز. أدخل ما ينقص في الصفحة. ثم أعد تحميل الصفحة قبل اختيار «انتهيت».",
+    "تعذّر على OpenBot إكمال إدخال كلمة المرور أو الرمز. قد تكون الحقول فارغة مرة أخرى. أدخل كل القيم مرة أخرى، وأكمل أي تحقق في الصفحة، وسجّل الدخول. ثم أعد تحميل الصفحة قبل اختيار «انتهيت».",
   "mobile.chat.browserSecret.takeoverFailed": "تعذّر إكمال الطلب.",
   "mobile.chat.browserSecret.done": "انتهيت",
   "mobile.chat.browserSecret.submitOnce": "إرسال مرة واحدة إلى {origin}. لا تُضاف هذه القيمة إلى الدردشة.",

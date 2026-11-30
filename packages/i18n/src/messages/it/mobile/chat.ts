@@ -408,7 +408,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "Questo sito non accetta un accesso dal server. Apri questa chat nell’app desktop di OpenBot sul tuo computer e accedi da lì.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot non è riuscito a finire di inserire la password o il codice. Inserisci nella pagina ciò che manca. Poi ricarica la pagina prima di scegliere «Ho finito».",
+    "OpenBot non è riuscito a finire di inserire la password o il codice. I campi possono essere di nuovo vuoti. Inserisci di nuovo tutti i valori, completa qualsiasi verifica richiesta dalla pagina e accedi. Poi ricarica la pagina prima di scegliere «Ho finito».",
   "mobile.chat.browserSecret.takeoverFailed": "Impossibile completare la richiesta.",
   "mobile.chat.browserSecret.done": "Ho finito",
   "mobile.chat.browserSecret.submitOnce":
