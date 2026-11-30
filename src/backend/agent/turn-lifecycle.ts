@@ -2702,7 +2702,11 @@ export class TurnLifecycle {
       const turnPlan = snapshot.messages.find((message) => message.id === `${turnId}:plan`)?.plan ?? null;
       const toolSteps = trace?.steps.filter((step) => step.kind === "tool") ?? [];
       const requestTurnIds = [turnId, ...deliveries.flatMap(({ planContinuation }) => planContinuation?.turnIds ?? [])];
-      const heldNoAnswerNotice = this.#heldNoAnswerNotice(requestTurnIds);
+      const turnShowsResult =
+        latestAssistant !== undefined ||
+        snapshot.messages.some((message) => message.turnId === turnId && showsOutput(message));
+      if (turnShowsResult) for (const id of requestTurnIds) this.#heldNoAnswerNotices.delete(id);
+      const heldNoAnswerNotice = turnShowsResult ? undefined : this.#heldNoAnswerNotice(requestTurnIds);
       const checkedAnswer =
         latestAssistant?.text ?? (heldNoAnswerNotice !== undefined && toolSteps.length > 0 ? "" : undefined);
       const finishCheck: FinishCheckMode =
@@ -2759,6 +2763,8 @@ export class TurnLifecycle {
           laneTaskId ?? (this.#laneForThread(agentId, threadId) === MESSAGING_LANE ? MESSAGING_LANE : null),
         );
         for (const id of requestTurnIds) this.#heldNoAnswerNotices.delete(id);
+        if (outcome === "completed" && heldNoAnswerNotice !== undefined)
+          this.#showNoAnswerAfterSteps(agentId, turnId, heldNoAnswerNotice, snapshot.messages);
       }
       const resultsKey = `${agentId}\u0000${publicThreadId}`;
       if (deliveries.length > 0) {
@@ -2896,8 +2902,6 @@ export class TurnLifecycle {
           text: sourceText(planStopped ? "status.agent.planStopped" : "status.agent.continuationLimitReached"),
         });
       }
-      if (!continuation && outcome === "completed" && heldNoAnswerNotice !== undefined && latestAssistant === undefined)
-        this.#showNoAnswerAfterSteps(agentId, turnId, heldNoAnswerNotice, snapshot.messages);
       const provider = running?.client.provider;
       if (
         ownLane &&

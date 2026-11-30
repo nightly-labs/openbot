@@ -1567,6 +1567,19 @@ try {
           ],
           expected: { turns: 2, checks: 2, notices: 1 },
         },
+        {
+          name: "continue, an answer, continue, then no answer",
+          verdicts: [
+            { verdict: "continue", missing: "Fix c.ts." },
+            { verdict: "continue", missing: "Run the tests." },
+          ],
+          turns: [
+            { steps: [], commands: ["edit a.ts"], noAnswer: true },
+            { steps: [], commands: ["edit c.ts"], answer: "I fixed a.ts and c.ts." },
+            { steps: [], commands: ["bun test"], noAnswer: true },
+          ],
+          expected: { turns: 3, checks: 2, notices: 0 },
+        },
       ] satisfies { name: string; verdicts: Verdict[]; turns: FakeTurn[]; expected: Record<string, number> }[];
       const results = [];
       for (const item of cases) {
