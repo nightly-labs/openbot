@@ -100,6 +100,7 @@ import {
   isImageCountDiagnostic,
   isPlanLimitDiagnostic,
   isUsageLimitDiagnostic,
+  isWorkspaceCreditsDiagnostic,
   providerResetDelayMs,
 } from "./provider-diagnostics";
 import type { ProviderRuntime } from "./provider-runtime";
@@ -286,6 +287,7 @@ export interface TurnHooks {
   backupReadyAt(agentId: string): number | null;
   backupsAtLimit(agentId: string): boolean;
   poolHasOtherAccount(agentId: string): boolean;
+  poolMovesOffAccount(agentId: string): boolean;
   mayContinueOnBackup(agentId: string): boolean;
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean): Effect.Effect<boolean>;
   keepChannelDelivery(deliveryId: string): Effect.Effect<boolean>;
@@ -1053,13 +1055,14 @@ export class TurnLifecycle {
       });
       return false;
     }
-    const teammateResults = deliveries.every(({ delivery }) => answeredRequestId(delivery) !== null);
+    const teammateResults = deliveries.every(({ delivery }) => teammateReply(delivery));
     if (teammateResults && this.#awaitsTeammateInOwnLane(agentId, threadId, snapshot.threadId)) {
       logger.info("A turn for a teammate result ended with no answer while a teammate still works.", {
         agentId,
         turnId,
         provider: source.provider,
       });
+      dropEmptyAttempts(messages, turnId);
       return false;
     }
     if (!NO_ANSWER_CHECKED_PROVIDERS.has(source.provider)) return false;
@@ -1069,6 +1072,7 @@ export class TurnLifecycle {
         turnId,
         provider: source.provider,
       });
+      dropEmptyAttempts(messages, turnId);
       return false;
     }
     if (deliveries.every(replaysStartedResult)) {
@@ -1189,11 +1193,7 @@ export class TurnLifecycle {
     const narration = messages.find((message) => message.id === narrationId && message.turnId === turnId);
     if (narration?.itemType !== "commentary" || !narration.text.trim()) return false;
     narration.itemType = "final_answer";
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-      const message = messages[index];
-      const row = message?.itemType === "final_answer" ? { ...message, itemType: "agentMessage" } : message;
-      if (isEmptyAttemptText(row, turnId)) messages.splice(index, 1);
-    }
+    dropEmptyAttempts(messages, turnId);
     return true;
   }
 
@@ -1281,21 +1281,33 @@ export class TurnLifecycle {
     }
   }
 
-  #markFailed(agentId: string, model: string | null, failover: HeldProviderError): void {
+  #failureFlags(failover: HeldProviderError) {
     const resetDelayMs = providerResetDelayMs(failover.message);
-    const spent = failover.quiet === true && resetDelayMs === null && isBalanceDiagnostic(failover.message);
     const { causeCode, provider } = failover.context;
-    const notOffered = causeCode === "model_not_found" && provider === "claude";
-    this.#usageLimits.failed(
-      agentId,
-      model,
+    return {
       resetDelayMs,
-      spent,
-      causeCode === "authentication",
-      notOffered,
-      failover.message,
-    );
+      spent: failover.quiet === true && resetDelayMs === null && isBalanceDiagnostic(failover.message),
+      refused: causeCode === "authentication",
+      notOffered: causeCode === "model_not_found" && provider === "claude",
+    };
   }
+
+  #spentWindowReset(agentId: string, model: string | null, failover: HeldProviderError): Effect.Effect<number | null> {
+    const { spent, refused, notOffered } = this.#failureFlags(failover);
+    return spent && !refused && !notOffered ? this.#usageLimits.spentWindowReset(agentId, model) : Effect.succeed(null);
+  }
+
+  readonly #markFailed = Effect.fn("TurnLifecycle.markFailed")(function* (
+    this: TurnLifecycle,
+    agentId: string,
+    model: string | null,
+    failover: HeldProviderError,
+    windowReset: number | null,
+  ) {
+    if (windowReset !== null) return yield* this.#usageLimits.reached(agentId, windowReset, model);
+    const { resetDelayMs, spent, refused, notOffered } = this.#failureFlags(failover);
+    this.#usageLimits.failed(agentId, model, resetDelayMs, spent, refused, notOffered, failover.message);
+  });
 
   #noteEvent(params: unknown): { threadId: string | null; agentId: string | undefined } {
     const threadId = getString(params, "threadId");
@@ -1867,6 +1879,18 @@ export class TurnLifecycle {
           yield* this.#providers.refreshUsageAfterLimit(source);
           if (
             notification.method === "error" &&
+            source.provider === "codex" &&
+            error?.codexErrorInfo === "usageLimitExceeded" &&
+            !planLimit &&
+            isWorkspaceCreditsDiagnostic(message) &&
+            agentId &&
+            errorTurnId !== null &&
+            this.#runningTurns.has(errorTurnId) &&
+            this.#hooks.poolMovesOffAccount(agentId)
+          )
+            yield* this.#markFailed(agentId, context.model, { message, context, quiet: true }, null);
+          if (
+            notification.method === "error" &&
             agentId &&
             errorTurnId !== null &&
             this.#runningTurns.has(errorTurnId) &&
@@ -1946,7 +1970,7 @@ export class TurnLifecycle {
           !isRefusedGeminiToken(source.provider, message) &&
           this.#hooks.poolHasOtherAccount(agentId)
         )
-          this.#markFailed(agentId, context.model, { message, context });
+          yield* this.#markFailed(agentId, context.model, { message, context }, null);
         if (
           notification.method === "error" &&
           agentId &&
@@ -2449,7 +2473,9 @@ export class TurnLifecycle {
             })
           : null;
       const carriesWork = this.#carriesWork(agentId, turnId, running);
-      const waitsHere = !channelTurn && deliveries.every(({ channelId }) => channelId === undefined);
+      const waitsHere = channelTurn
+        ? deliveries.some(({ channelId }) => channelId !== undefined)
+        : deliveries.every(({ channelId }) => channelId === undefined);
       let continuing =
         limited && carriesWork && deliveries.length > 0 && (waitsHere || this.#hooks.mayContinueOnBackup(agentId));
       if (continuing) {
@@ -2499,9 +2525,7 @@ export class TurnLifecycle {
           this.#conversation.channelForThread(snapshot.threadId) === null &&
           (tokenRefused ||
             (failover.context.causeCode === "empty_answer" &&
-              deliveries.every(
-                ({ delivery }) => delivery.sender.kind === "agent" && Boolean(delivery.replyToMessageId),
-              ))));
+              deliveries.every(({ delivery }) => teammateReply(delivery)))));
       const continuedWork = Effect.gen({ self: this }, function* () {
         const workSteps = running
           ? yield* readCapturedSteps(running.client, threadId, turnId).pipe(
@@ -2590,6 +2614,8 @@ export class TurnLifecycle {
           const failed = this.#failoverRetries.get(delivery.id) ?? new Set<string>();
           this.#failoverRetries.set(delivery.id, failed.add(failedKey));
         }
+        const marksFailure = failedOver || (channelRunsAgain && backupTakes());
+        const windowReset = marksFailure ? yield* this.#spentWindowReset(agentId, model, failover) : null;
         yield* this.#requeueTurn(
           agentId,
           threadId,
@@ -2599,7 +2625,7 @@ export class TurnLifecycle {
           (failedOver && mayContinue) || (runsAgainHere && !mayRunAgain) ? yield* continuedWork : undefined,
           running?.failureReports,
         );
-        if (failedOver || (channelRunsAgain && backupTakes())) this.#markFailed(agentId, model, failover);
+        if (marksFailure) yield* this.#markFailed(agentId, model, failover, windowReset);
         if (failingSession) yield* this.#dropFailingSession(agentId, threadId, running.client.provider);
         this.#hooks.scheduleDrain(agentId);
         return;
@@ -2609,7 +2635,7 @@ export class TurnLifecycle {
         failedKey !== null &&
         ((mayRunAgain && taskTurn && this.#hooks.mayFailOver(agentId)) || (channelTask && backupTakes()))
       )
-        this.#markFailed(agentId, model, failover);
+        yield* this.#markFailed(agentId, model, failover, yield* this.#spentWindowReset(agentId, model, failover));
       if (failover) this.#showFailoverError(agentId, threadId, failover, status === "failed" && !limited);
       if (compactionFailure && compactionContinuation)
         this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...compactionFailure.context });
@@ -3871,6 +3897,18 @@ function dropPlaceholderAnswers(snapshot: ConversationSnapshot, turnId: string):
     if (message.attachments?.length || message.imageGeneration || message.videoGeneration) continue;
     if (!message.text.trim() || /[\p{L}\p{N}]/u.test(message.text)) continue;
     snapshot.messages.splice(index, 1);
+  }
+}
+
+function teammateReply(delivery: QueueDelivery): boolean {
+  return delivery.sender.kind === "agent" && Boolean(delivery.replyToMessageId);
+}
+
+function dropEmptyAttempts(messages: ConversationMessage[], turnId: string): void {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    const row = message?.itemType === "final_answer" ? { ...message, itemType: "agentMessage" } : message;
+    if (isEmptyAttemptText(row, turnId)) messages.splice(index, 1);
   }
 }
 
