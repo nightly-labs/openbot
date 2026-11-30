@@ -295,8 +295,8 @@ async function main(): Promise<void> {
       refusals.plainText = message;
       assert.match(message, /Target is ambiguous \(at least 2 matches\)/u);
       assert.equal(candidateLines(message).length, 2, message);
-      assert.match(message, /add nth/u);
-      assert(!message.includes("Take a fresh snapshot"), message);
+      assert.match(message, /Add nth/u);
+      assert(!/ref=|\bref\b|fresh snapshot/u.test(message), message);
       assert.deepEqual(await chosen(), ["错误:1"], "The refused click reached the page.");
       const second = await call("click", { tabId, target: { kind: "text", text: "重复", nth: 1 } });
       assert.equal(second.success, true, text(second));

@@ -3538,7 +3538,9 @@ export class BrowserCdpEngine {
     const message = [
       `${summary}. No input was sent. Candidates:`,
       ...lines,
-      "Act on the ref of the intended item, add nth (0 for candidate 1) to the target, or use a target that matches only that item." +
+      (refHint
+        ? "Act on the ref of the intended item, add nth (0 for candidate 1) to the target, or use a target that matches only that item."
+        : "Add nth (0 for candidate 1) to the target, or use a target that matches only that item.") +
         (missingRef && refHint ? " Take a fresh snapshot to get a ref for a candidate that has none." : "") +
         " If the task does not say which item, ask the user.",
     ].join("\n");

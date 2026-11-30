@@ -680,7 +680,9 @@ export const visibleTextObjectMatches = Effect.fn("Browser.visibleTextObjectMatc
           if (truncated) break;
         }
         if (truncated && matches.length < 2) throw new Error('Semantic target uniqueness scan exceeded the safe node limit.');
-        return plainText ? prefer(prefer(matches, isOnTop), hasPointer).slice(0, ${limit}) : matches;
+        if (!plainText) return matches;
+        const ranked = matches.length < ${collectLimit} ? prefer(prefer(matches, hasPointer), isOnTop) : matches;
+        return ranked.slice(0, ${limit});
       })()`,
       contextId,
       returnByValue: false,
