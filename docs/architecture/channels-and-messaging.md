@@ -95,7 +95,11 @@ that it goes away, and the host sees the lost path about 30 seconds later. So an
 while the phone looks on screen is kept in memory for 5 minutes (`HELD_EVENT_MS`). When the phone
 says that it is away, or its path fails, and does not come back within 3 seconds, the host sends
 each kept event that the member has not seen: a reply that is still unread in the agent's own chat,
-a failed turn that still shows as failed, or a request that nobody answered. A send that the
+a failed turn that still shows as failed, or a request that nobody answered. During a voice
+conversation, a phone on a host with `push-notification-voice-call-v1` sends the agents of the call
+(`/v1/push-notifications/voice-call`) each minute and an empty list at the end. The host keeps them
+in memory for that session for 3 minutes after each send, and sends and keeps no event of those
+agents to that phone in that time. A send that the
 account service, Apple or Google does not take goes again after 10 and 60 seconds. No event goes while the member uses a
 desktop app, which shows the event and asks for input, an approval, or a browser step itself: that
 computer had input in the last 30 seconds (`powerMonitor.getSystemIdleState`), and

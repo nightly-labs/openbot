@@ -29,6 +29,7 @@ import { watchAndroidShares } from "@/features/share/model/android-share-watch";
 import { setShareSheetOpener } from "@/features/share/model/share-sheet-opener";
 import type { ShortcutOpenTarget } from "@/features/shortcuts/model/shortcut-target";
 import { setShortcutNavigator } from "@/features/shortcuts/shortcuts-native";
+import { VoiceCallHost } from "@/features/voice/components/voice-call-host";
 import {
   MobileWorkspaceProvider,
   useMobileWorkspaceReader,
@@ -495,6 +496,7 @@ export default function AuthenticatedLayout() {
               </AuthenticatedSplit>
               <MermaidRendererHost />
               <AudioWaveformHost />
+              <VoiceCallHost />
             </QueuedMessagesProvider>
           </AppDrawerShell>
         </OutboxProvider>

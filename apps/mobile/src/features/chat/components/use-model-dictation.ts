@@ -31,7 +31,7 @@ import {
 } from "../model/voice-dictation";
 import type { VoiceDictation } from "./use-voice-dictation";
 
-export type ModelRecognition = LocalRecognition | "elevenlabs" | "voice-server";
+export type ModelRecognition = LocalRecognition | "elevenlabs" | "voice-server" | "speech";
 
 const LOCAL_MODEL_THREADS = 4;
 const STOP_TIMEOUT_MS = {
@@ -40,6 +40,7 @@ const STOP_TIMEOUT_MS = {
   "qwen3-asr": 20_000,
   elevenlabs: 12_000,
   "voice-server": 125_000,
+  speech: 8_000,
 } as const;
 const MODEL_LOAD_TIMEOUT_MS = 30_000;
 
@@ -155,6 +156,19 @@ export function trackTurn(
 export const modelCaptureAvailable = (): boolean =>
   typeof speechNative?.startCapture === "function" && speechRecognition !== null;
 
+export const speechCaptureAvailable = (): boolean =>
+  modelCaptureAvailable() && typeof speechNative?.keepMicrophone === "function";
+
+function captureTranscription(engine: ModelRecognition): "cloud" | "local" | undefined {
+  if (engine === "speech") return undefined;
+  return engine === "elevenlabs" || engine === "voice-server" ? "cloud" : "local";
+}
+
+function captureMode(engine: ModelRecognition): "transcribe" | "stream" | "speech" {
+  if (engine === "speech") return "speech";
+  return engine === "elevenlabs" || engine === "voice-server" ? "stream" : "transcribe";
+}
+
 let owner: symbol | null = null;
 
 export function useModelDictation({
@@ -162,11 +176,15 @@ export function useModelDictation({
   enabled,
   onDraft,
   endsOnPause = false,
+  background = false,
+  speechLocale,
 }: {
   engine: ModelRecognition | null;
   enabled: boolean;
   onDraft: (text: string) => void;
   endsOnPause?: boolean;
+  background?: boolean;
+  speechLocale: () => Promise<string>;
 }): VoiceDictation {
   const [id] = useState(() => Symbol("model-dictation"));
   const available = engine !== null && modelCaptureAvailable();
@@ -192,11 +210,7 @@ export function useModelDictation({
   const settle = useCallback(
     (delivered = true) => {
       const complete = delivered && !session.current?.ending && !session.current?.cutShort;
-      if (session.current)
-        trackTurn(
-          session.current,
-          session.current.engine === "elevenlabs" || session.current.engine === "voice-server" ? "cloud" : "local",
-        );
+      if (session.current) trackTurn(session.current, captureTranscription(session.current.engine));
       if (owner === id) owner = null;
       session.current = null;
       if (stopTimer.current) clearTimeout(stopTimer.current);
@@ -329,7 +343,9 @@ export function useModelDictation({
       const stillCurrent = () => owner === id && session.current === current && phaseRef.current === "starting";
       void (async () => {
         try {
-          const permission = await recognizer.requestMicrophonePermissionsAsync();
+          const permission = await (engine === "speech"
+            ? recognizer.requestPermissionsAsync()
+            : recognizer.requestMicrophonePermissionsAsync());
           if (!stillCurrent()) return;
           if (!permission.granted) {
             current.ending = "permission_denied";
@@ -337,7 +353,9 @@ export function useModelDictation({
             showNotice(microphoneOffNotice);
             return;
           }
-          if (engine === "voice-server") {
+          let locale: string | undefined;
+          if (engine === "speech") locale = await speechLocale();
+          else if (engine === "voice-server") {
             if (!useVoiceServer.getState().server?.routes.dictation)
               throw new VoiceServerError("address", sourceText("error.voice.server.routeOff"));
           } else if (engine !== "elevenlabs") {
@@ -369,7 +387,7 @@ export function useModelDictation({
             return;
           }
           current.native = true;
-          await module.startCapture?.(engine === "elevenlabs" || engine === "voice-server" ? "stream" : "transcribe");
+          await module.startCapture?.(captureMode(engine), locale);
           if (!stillCurrent()) return;
           current.listeningAt = performance.now();
           update("listening");
@@ -391,7 +409,7 @@ export function useModelDictation({
       })();
       return true;
     },
-    [engine, fail, id, settle, showText, update],
+    [engine, fail, id, settle, showText, update, speechLocale],
   );
 
   const cancelNative = useCallback((current: CaptureSession) => {
@@ -439,7 +457,7 @@ export function useModelDictation({
     settle();
   }, [cancelNative, id, settle]);
 
-  const foreground = useAppForeground();
+  const foreground = useAppForeground() || background;
   useEffect(() => {
     if (owner !== id) return;
     if (!enabled || (!foreground && phaseRef.current !== "starting")) void finish();
@@ -456,5 +474,5 @@ export function useModelDictation({
     [cancelNative, id],
   );
 
-  return { available, phase, level, start, finish, cancel };
+  return { available, capture: true, phase, level, start, finish, cancel };
 }

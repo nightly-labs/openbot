@@ -226,6 +226,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "Ativar o microfone",
   "mobile.chat.liveVoice.interrupt": "Interromper",
   "mobile.chat.liveVoice.end": "Encerrar a conversa por voz",
+  "mobile.chat.liveVoice.ended": "Conversa por voz encerrada",
+  "mobile.chat.liveVoice.open": "Abrir a conversa por voz",
   "mobile.chat.liveVoice.notSent": "A mensagem não foi enviada. Fale de novo.",
   "mobile.chat.liveVoice.offline": "O servidor não está conectado. A conversa continua quando ele se conectar de novo.",
   "mobile.chat.liveVoice.speakFailed": "Não foi possível ler a resposta em voz alta.",

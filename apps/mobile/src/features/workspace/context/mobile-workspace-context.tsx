@@ -98,6 +98,12 @@ import { PLUGIN_CATALOG_CAPABILITY } from "@openbot/contracts/team-protocol/plug
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { PROVIDERS_ADMIN_CAPABILITY } from "@openbot/contracts/team-protocol/providers-v1";
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
+import {
+  PUSH_NOTIFICATION_VOICE_CALL_AGENT_LIMIT,
+  PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY,
+  PUSH_NOTIFICATION_VOICE_CALL_INTERVAL_MS,
+  PUSH_NOTIFICATION_VOICE_CALL_ROUTES,
+} from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { ANDROID_PUSH_NOTIFICATIONS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notifications-android-v1";
 import { PUSH_NOTIFICATIONS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notifications-v1";
 import {
@@ -213,6 +219,7 @@ import { ShareExtensionSync } from "@/features/share/share-extension-sync";
 import { ShortcutsSync } from "@/features/shortcuts/shortcuts-sync";
 import { supportLog } from "@/features/support/model/support-log";
 import { forgetPhoneFeedback, shownPhoneFeedback } from "@/features/support/model/support-log-capture";
+import { useVoiceCall, useVoiceCallQuietAgents, voiceCallRunsInBackground } from "@/features/voice/model/voice-call";
 import { useWatchAwake } from "@/features/watch/model/watch-awake";
 import { WatchSync } from "@/features/watch/watch-sync";
 import { OwnerTransferPrompts } from "@/features/workspace/components/owner-transfer-prompts";
@@ -507,6 +514,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   const directoryGeneration = useRef(0);
   const foreground = useAppForeground();
   const watchAwake = useWatchAwake();
+  const voiceCallServerId = useVoiceCall((state) =>
+    voiceCallRunsInBackground && state.live?.open ? (state.request?.target.serverId ?? null) : null,
+  );
   const [servers, setServers] = useState<MobileServer[]>([]);
   const [serverDirectoryState, setServerDirectoryState] = useState<MobileServerDirectoryState>("loading");
   const [serverDirectoryError, setServerDirectoryError] = useState<string | null>(null);
@@ -521,7 +531,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     loaded: () => allSettled(serverLoads.current),
     saved: () => allSettled(cacheWrites.current),
   });
-  const live = foreground || backgroundRefreshing || watchAwake;
+  const live = foreground || backgroundRefreshing || watchAwake || voiceCallServerId !== null;
   const firstConnectionTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const [sidebarByServer, setSidebarByServer] = useState<
     Record<string, { layout: SidebarLayoutSnapshot | null; error: string | null }>
@@ -1658,7 +1668,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     [session.apiUrl, session.sessionToken],
   );
   const foregroundRef = useRef(foreground);
-  foregroundRef.current = foreground;
+  foregroundRef.current = foreground || voiceCallServerId !== null;
   const sendApproval = useCallback(
     async (serverId: string, input: RespondToApprovalInput, approval: PendingApproval) => {
       const phone =
@@ -1793,6 +1803,28 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       wakeSelectedServer(activeServerId);
     }
   }, [foreground, activeServerId, wakeSelectedServer]);
+  const voiceCallQuiet = useVoiceCallQuietAgents();
+  useEffect(() => {
+    if (!voiceCallQuiet) return;
+    const [serverId, ...members] = voiceCallQuiet.split("\n");
+    const agentIds = members.slice(0, PUSH_NOTIFICATION_VOICE_CALL_AGENT_LIMIT);
+    if (!serverId || !hasCapability(serverCapabilities.current, serverId, PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY))
+      return;
+    const send = (ids: readonly string[]) =>
+      void request(
+        "POST",
+        PUSH_NOTIFICATION_VOICE_CALL_ROUTES.set,
+        ignoreResponse,
+        { agentIds: [...ids] },
+        serverId,
+      ).catch(() => undefined);
+    send(agentIds);
+    const timer = setInterval(() => send(agentIds), PUSH_NOTIFICATION_VOICE_CALL_INTERVAL_MS);
+    return () => {
+      clearInterval(timer);
+      send([]);
+    };
+  }, [voiceCallQuiet, request]);
   const focusUse = useMemo(
     () =>
       createFocusUsePing(
@@ -3273,7 +3305,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
               hostId={server.id}
               publicKey={server.publicKey}
               active={
-                (foreground && (!othersHeld || server.id === activeServerId)) || backgroundRefreshing || watchAwake
+                (foreground && (!othersHeld || server.id === activeServerId)) ||
+                backgroundRefreshing ||
+                watchAwake ||
+                server.id === voiceCallServerId
               }
               background={!foreground}
               directory={directory}

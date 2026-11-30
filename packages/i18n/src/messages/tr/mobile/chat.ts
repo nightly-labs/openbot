@@ -226,6 +226,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "Mikrofonun sesini aç",
   "mobile.chat.liveVoice.interrupt": "Böl",
   "mobile.chat.liveVoice.end": "Sesli konuşmayı bitir",
+  "mobile.chat.liveVoice.ended": "Sesli konuşma bitti",
+  "mobile.chat.liveVoice.open": "Sesli konuşmayı aç",
   "mobile.chat.liveVoice.notSent": "Mesaj gönderilmedi. Yeniden konuş.",
   "mobile.chat.liveVoice.offline": "Sunucu bağlı değil. Yeniden bağlandığında konuşma devam eder.",
   "mobile.chat.liveVoice.speakFailed": "Yanıt sesli okunamadı.",
