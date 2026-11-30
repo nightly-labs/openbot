@@ -2523,7 +2523,12 @@ Google can keep its own delivery logs under its own policy.
 
 On the phone, the app opens the notification with keys that it keeps in its private files folder,
 and Android shows the agent name and the text. A notification that the app cannot open shows the app
-name only. Signing out removes the keys from the phone and makes a new phone secret, as on an iPhone.
+name and the same fixed sentence as on an iPhone, which the app keeps in that folder with the keys.
+When the phone has no keys, because it is signed out, it shows nothing. As on an iPhone, the phone
+keeps the time and the reason for each notification that it cannot open in a small file and in the
+system log of the phone, and the app moves them into the support log. They have no keys, names or
+text, and they do not leave the phone unless the user sends the support log. Signing out removes the
+keys and that file from the phone and makes a new phone secret, as on an iPhone.
 Notifications only inform: they have no buttons.
 
 Settings > Notifications turns this off, and sets the preview and the sound. Android also lists one

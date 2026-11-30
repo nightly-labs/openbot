@@ -138,8 +138,9 @@ keeps a copy without file protection in `push-notification-unreadable.txt`, beca
 it read the keys file before the first unlock after a restart. Sign-out deletes both files. iOS groups
 the notifications that the extension cannot open into one stack (thread `openbot.unopened`).
 
-The app writes the keys file in one step (`modules/push-keys`: `Data.write` with `.atomic` on iOS, a
-temporary file and a rename on Android), so the extension never reads a part of it. A sign-in waits
+The app writes the keys file in one step (native module `OpenBotPushKeys`: `Data.write` with
+`.atomic` in `modules/push-keys` on iOS, a temporary file and a rename in `AtomicFiles` of
+`modules/android-notifications` on Android), so the extension never reads a part of it. A sign-in waits
 until the sign-out has deleted the old phone secret (`live-activity-keys.ts`), so a new session cannot
 register the old secret with a host.
 

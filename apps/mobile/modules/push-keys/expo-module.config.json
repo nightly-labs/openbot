@@ -1,9 +1,6 @@
 {
-  "platforms": ["apple", "android"],
+  "platforms": ["apple"],
   "apple": {
     "modules": ["PushKeysModule"]
-  },
-  "android": {
-    "modules": ["run.openbot.pushkeys.PushKeysModule"]
   }
 }
