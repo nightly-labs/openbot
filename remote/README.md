@@ -386,15 +386,29 @@ Signal gives one port for all its relays, so set 443 only when the machine of ea
    docker exec -i "$slot" sh -c 'cd /app/remote/api && bun -e "$(cat)" turn-<home>.openbot.run 443' < remote/scripts/turn-tls-probe.ts
    ```
 
-   It sends the relay name as SNI, makes one allocation, frees it, and never prints the secret.
+   It sends the relay name as SNI and makes one allocation. Then it sends data through the relay to a
+   UDP socket on the machine and back, and frees the allocation. It never prints the secret or the
+   credentials. It must show `Relayed data in both directions: success`: an allocation alone does not
+   prove that peers can reach the relay. The optional third argument is the address to connect to, when
+   it is not the relay name. `bun -e` puts the arguments right after `bun`, and the probe reads them
+   from there.
 5. Set `TURN_TLS_PORT=443` in `/opt/openbot/remote/.env.production` and run `remote/scripts/signal-handoff.sh`.
    The new slot reads the file; the old slot keeps its sockets until the handoff moves them.
 
-The stream reads only the server name of each TLS connection and does not decrypt it, so it adds
-almost no CPU. Each proxied connection uses two nginx connections, and a TURN one uses three, so
-check `worker_connections` (see "Production requirements"). coturn reads only the binary PROXY
-protocol, which nginx cannot send, so coturn sees `127.0.0.1` as the client of each TLS connection
-on 443. Port 5349 stays open.
+The stream reads only the server name (SNI) of each TLS connection and does not decrypt it, so it adds
+almost no CPU. A `turn*.openbot.run` name goes to coturn; every other name goes to the HTTPS servers on
+`127.0.0.1:8444`. Thus no HTTPS server on the machine can keep a `listen 443`. Each proxied connection
+uses two nginx connections, and a TURN one uses three, so check `worker_connections` (see "Production
+requirements"). The stream keeps an idle connection for 1 day, because a Signal WebSocket can stay open
+that long (`proxy_read_timeout 1d` in the HTTPS server). coturn closes a TURN connection when its
+allocation ends.
+
+coturn reads only the binary PROXY protocol, which nginx cannot send. So a second stream server removes
+the PROXY header and connects to coturn on the address that the client connected to
+(`$proxy_protocol_server_addr`), not on `127.0.0.1`. coturn binds the relay to the address of the
+connection it accepts, so a connection to `127.0.0.1:5349` gives a relay on `127.0.0.1` that no peer can
+reach, although the allocation succeeds. coturn sees the machine's own address as the client of each TLS
+connection on 443. Port 5349 stays open.
 
 To roll back, set `TURN_TLS_PORT` back to 5349 and run `remote/scripts/signal-handoff.sh` first; then restore the
 `listen 443` lines and remove the include.
