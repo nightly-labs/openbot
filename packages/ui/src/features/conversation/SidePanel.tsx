@@ -139,7 +139,7 @@ function paneTabDropAt(drag: SidePanelPaneDrag, pane: SidePanelPane, x: number, 
     if (y <= strip.bottom) {
       const box = own
         ? null
-        : { left: strip.left, top: strip.top, width: strip.width, height: area.bottom - strip.top };
+        : { left: strip.left, top: strip.bottom, width: strip.width, height: area.bottom - strip.bottom };
       return { group: area.group, zone: "into", before: paneBefore(area.strip, pane, x), box };
     }
     const height = area.bottom - strip.bottom;
@@ -205,10 +205,8 @@ function PaneTabCarry(props: { group: number; label: (pane: SidePanelPane) => st
             style={`left: ${carry().x}px; top: ${carry().y}px;`}
             aria-hidden="true"
           >
-            <span class="side-panel-tab-close">
-              <span class="side-panel-tab-icon">
-                <PaneIcon pane={carry().pane} />
-              </span>
+            <span class="side-panel-tab-icon">
+              <PaneIcon pane={carry().pane} />
             </span>
             <span class="side-panel-tab-label">{props.label(carry().pane)}</span>
           </div>
