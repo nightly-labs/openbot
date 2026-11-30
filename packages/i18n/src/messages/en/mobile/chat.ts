@@ -244,6 +244,9 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT live voice stopped",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "Allow OpenBot to use the microphone in Settings. Then unmute to try again.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "GPT live voice is not on this server",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT is not downloaded on the computer that runs this server, so GPT live voice cannot start. This chat uses the voice of this phone.",
   "mobile.chat.composer.addAttachment": "Add attachment",
   "mobile.chat.composer.ask": "Ask {name}",
   "mobile.chat.composer.stopFailed": "Could not stop the agent. It may have finished already.",
