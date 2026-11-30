@@ -758,6 +758,7 @@ function startFailure(cause: unknown): { code: string | number | null; signal?: 
 }
 
 export const resolvePiCli = (input?: CliResolveInput) => resolveNativeCli("pi", input);
+export const resolveStepcodeCli = (input?: CliResolveInput) => resolveNativeCli("stepcode", input);
 export const resolveMuseCli = (input?: CliResolveInput) => resolveNativeCli("muse", input);
 export const resolveDevinCli = (input?: CliResolveInput) => resolveNativeCli("devin", input);
 export const resolveCopilotCli = (input?: CliResolveInput) => resolveNativeCli("copilot", input);
@@ -812,10 +813,11 @@ const VERSION_READ_ENV: Partial<Record<AgentProviderId, Readonly<Record<string, 
   antigravity: ANTIGRAVITY_UPDATE_ENV,
 };
 
-type NativeCliProvider = "pi" | "muse" | "devin" | "copilot" | "mistral" | "antigravity";
+type NativeCliProvider = "pi" | "stepcode" | "muse" | "devin" | "copilot" | "mistral" | "antigravity";
 
 export const NATIVE_VERSION_PARSERS: Readonly<Record<NativeCliProvider, (output: string) => string>> = {
   pi: parsePiVersion,
+  stepcode: parsePiVersion,
   muse: parseMuseVersion,
   devin: parseDevinVersion,
   copilot: parseCopilotVersion,
@@ -946,7 +948,13 @@ export function chooseInstalledFirst<Cli extends AgentCliInfo, E>(
 }
 
 function cliCommandName(provider: AgentProviderId): string {
-  return provider === "cursor" ? "cursor-agent" : provider === "mistral" ? "vibe-acp" : provider;
+  return provider === "cursor"
+    ? "cursor-agent"
+    : provider === "mistral"
+      ? "vibe-acp"
+      : provider === "stepcode"
+        ? "step"
+        : provider;
 }
 
 export function configuredCliPath(provider: AgentProviderId): string | null {
@@ -1204,6 +1212,7 @@ function windowsFallbackPaths(
     if (localAppData) paths.push(win32.join(localAppData, "Microsoft", "WinGet", "Links", "opencode.exe"));
   }
   if (command === "kimi") paths.push(win32.join(userHome, ".kimi-code", "bin", "kimi.exe"));
+  if (command === "step") paths.push(win32.join(userHome, ".stepcode", "bin", "step.exe"));
   if (command === "hermes") {
     const configuredRoot = environment.HERMES_HOME?.trim();
     const hermesRoots = [
@@ -1356,6 +1365,7 @@ function posixFallbackPaths(
   if (command === "opencode") paths.push(posix.join(userHome, ".opencode", "bin", "opencode"));
   if (command === "grok") paths.push(posix.join(userHome, ".grok", "bin", "grok"));
   if (command === "kimi") paths.push(posix.join(userHome, ".kimi-code", "bin", "kimi"));
+  if (command === "step") paths.push(posix.join(userHome, ".stepcode", "bin", "step"));
   paths.push(
     posix.join(userHome, ".npm-global", "bin", command),
     posix.join(userHome, ".volta", "bin", command),

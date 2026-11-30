@@ -356,6 +356,35 @@ export function piStatePaths(env: NodeJS.ProcessEnv = process.env, home = homedi
   };
 }
 
+export function stepcodeAuthPath(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
+  return env.STEPCODE_AUTH_PATH?.trim() || join(home, env.STEPCODE_CONFIG_DIR?.trim() || ".stepcode", "auth.json");
+}
+
+export function stepcodeStatePaths(env: NodeJS.ProcessEnv = process.env, home = homedir()): ProviderStatePaths {
+  const root = dirname(stepcodeAuthPath(env, home));
+  return {
+    writable: [],
+    writableContents: [stepcodeAuthPath(env, home)],
+    protected: [
+      "agent",
+      "bin",
+      "cache",
+      "config.json",
+      "config.toml",
+      ".credentials.json",
+      "marketplaces",
+      "models-store.json",
+      "models.json",
+      "plugins",
+      "sessions",
+      "settings.json",
+      "skills",
+      "trust.json",
+    ].map((name) => join(root, name)),
+    lockFolders: [join(root, "auth.json.lock")],
+  };
+}
+
 export function museStatePaths(env: NodeJS.ProcessEnv = process.env, home = homedir()): ProviderStatePaths {
   const root = join(env.XDG_DATA_HOME?.trim() || join(home, ".local", "share"), "muse");
   return {
@@ -446,6 +475,7 @@ const PROJECT_SETTINGS = [
   ".devin",
   ".windsurf",
   ".pi",
+  ".stepcode",
   ".muse",
   ".gemini",
   ".agents",

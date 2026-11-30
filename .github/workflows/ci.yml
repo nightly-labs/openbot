@@ -998,6 +998,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:pi-sign-in-watch
 
+      - name: Run the Step Code MCP E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:stepcode-mcp
+
       - name: Run the provider launch order E2E test
         if: ${{ !cancelled() }}
         run: bun run test:provider-launch-order
@@ -1161,6 +1165,7 @@ jobs:
             .openbot-build/cursor-key-accounts-e2e/
             .openbot-build/opencode-go-usage-e2e/
             .openbot-build/pi-sign-in-watch-e2e/
+            .openbot-build/stepcode-mcp-e2e/
             .openbot-build/provider-launch-order-e2e/
             .openbot-build/agent-api-keys-e2e/
             .openbot-build/remote-connect-analytics-e2e/

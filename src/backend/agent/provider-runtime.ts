@@ -4062,7 +4062,8 @@ export class ProviderRuntime implements ProviderPort {
       if (
         isGlogBelowErrorDiagnostic(message) ||
         isRustLogBelowErrorDiagnostic(message) ||
-        ((client.provider === "pi" || isKeyOnlyProvider(client.provider)) && isPiWarningDiagnostic(message))
+        ((client.provider === "pi" || client.provider === "stepcode" || isKeyOnlyProvider(client.provider)) &&
+          isPiWarningDiagnostic(message))
       ) {
         stderrLogger.info("A provider logged an info or warning record.", { provider: client.provider, message });
         return;

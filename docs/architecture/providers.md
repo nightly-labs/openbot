@@ -1957,6 +1957,21 @@ Managed Pi archives come from official GitHub releases and use the published SHA
 Sign-in opens Pi in a host terminal. Close Pi after sign-in to refresh models in OpenBot.
 Remote clients must complete sign-in on the host. There is no separate Pi account screen.
 
+## Step Code
+
+Step Code is a built-in provider that runs the `step` CLI from `~/.stepcode/bin/step`. It uses
+`PiAgentClient` because Step Code is a pi fork and implements the same `--mode rpc` command and
+event protocol. OpenBot does not store a Step API key. Before the first turn, the owner runs
+`step login --no-browser` in a terminal on the host, and Step Code keeps its refreshed Step Plan credentials in
+`~/.stepcode/auth.json`. OpenBot starts Step Code with `STEP_PERMISSION_PRESET=approve-for-me`: routine tools run
+automatically, while dangerous actions still request approval. Models come from the running CLI. When OpenBot
+sends no model, Step Code's own configured default applies. OpenBot writes a per-thread Step Code `config.toml`
+for MCP servers and loads an extension without `registerMcpServer`, which Step Code does not expose. The config
+lives beside `STEP_CODING_AGENT_DIR`, matching Step Code's `dirname(agentDir)` rule.
+`STEP_CODING_AGENT_DIR` isolates each thread's state and `STEPCODE_AUTH_PATH` points to the owner's credential.
+Project-level `.stepcode/config.toml` declarations are trusted after the workspace is trusted, matching the other
+harnesses. Step Code has no managed runtime, so the host administrator installs it with the official installer.
+
 ## Inception
 
 Inception is a provider of its own that runs on Pi's managed CLI. Its driver sets `cliProvider: "pi"`,

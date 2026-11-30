@@ -39,13 +39,15 @@ const PI_EXTENSION_FAILURE_DETAIL_LIMIT = 500;
 
 export class PiProcessClosedError extends Error {}
 
+export type PiClientProvider = "pi" | "stepcode" | KeyOnlyProviderId;
+
 export class PiRpc extends EventEmitter<{ record: [DynamicRecord]; diagnostic: [string]; exit: [Error] }> {
   readonly #pending = new Map<string, (result: Effect.Effect<DynamicRecord, ProviderClientOperationError>) => void>();
   #child: ChildProcessWithoutNullStreams | null = null;
   #stopping = false;
   constructor(
     private readonly redact: (text: string) => string,
-    private readonly provider: "pi" | KeyOnlyProviderId = "pi",
+    private readonly provider: PiClientProvider = "pi",
   ) {
     super();
   }

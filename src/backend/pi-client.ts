@@ -46,9 +46,9 @@ import { createPiCustomEndpointExtension, piCustomEndpointSecrets } from "./pi-c
 import { createPiKeyExtension } from "./pi-key-providers";
 import { createPiMcpExtension, type PiMcpExtension, piMcpServerKeys, piMcpStartFailures } from "./pi-mcp";
 import { piMessageItems, piPrompt, piShellCommand, piText } from "./pi-messages";
-import { PI_REQUEST_TIMEOUT_MS, PiProcessClosedError, PiRpc } from "./pi-rpc";
+import { PI_REQUEST_TIMEOUT_MS, type PiClientProvider, PiProcessClosedError, PiRpc } from "./pi-rpc";
 import { piWindowsShellArguments } from "./pi-windows-shell";
-import type { SpawnTarget } from "./process-confinement";
+import { type SpawnTarget, stepcodeAuthPath } from "./process-confinement";
 import {
   type AppServerNotification,
   type AppServerRequest,
@@ -148,6 +148,7 @@ export interface PiProviderOptions {
   customEndpoints?: CustomProviderSource;
   providerStateDirectory?: string;
   profileGeneration?: boolean;
+  providerId?: "pi" | "stepcode";
   mcpServers?: McpServerSource;
   reportMcpDrops?: McpDropReporter;
   mcpToolRuntimes?: McpToolRuntimeSource;
@@ -206,7 +207,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   readonly turnContext = true;
   readonly imageInput = (): boolean => true;
   readonly #turnContext = new TurnContext();
-  readonly provider: "pi" | KeyOnlyProviderId;
+  readonly provider: PiClientProvider;
   readonly #bridge = new LocalMcpBridge();
   readonly #requests = new PendingServerRequests((request) => this.emit("request", request));
   readonly #threads = new Map<string, PiThread>();
@@ -221,7 +222,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     private readonly options: PiProviderOptions,
   ) {
     super();
-    this.provider = options.keyProvider?.id ?? "pi";
+    this.provider = options.providerId ?? options.keyProvider?.id ?? "pi";
   }
   get running(): boolean {
     return this.#running;
@@ -245,7 +246,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   #redact = (text: string): string => redactMcpValues(redactText(text), this.#secretValues());
 
   #failureText(message: string | null): string {
-    if (message && this.provider !== "pi") {
+    if (message && this.options.keyProvider) {
       const provider = agentProviderName(this.provider);
       if (/^401\b/u.test(message)) return sourceText("error.provider.keyProviderRefused", { provider });
       if (/^402\b/u.test(message) && /\bcan only afford\b/iu.test(message)) {
@@ -303,7 +304,9 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
 
   readonly stop = Effect.fn("PiAgentClient.stop")(function* (this: PiAgentClient) {
     this.#running = false;
-    this.#requests.rejectAll(sourceText("error.provider.piStopped"));
+    this.#requests.rejectAll(
+      sourceText(this.provider === "stepcode" ? "error.provider.stepcodeStopped" : "error.provider.piStopped"),
+    );
     for (const rpc of this.#starting) yield* rpc.stop();
     yield* this.#opening.withPermit(Effect.void);
     for (const thread of this.#threads.values()) yield* this.#close(thread);
@@ -331,7 +334,14 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       this.#turnContext.forget(id);
       return;
     }
-    if (thread.turn) return yield* providerFailure(new Error(sourceText("error.provider.piSessionBusy")));
+    if (thread.turn)
+      return yield* providerFailure(
+        new Error(
+          sourceText(
+            this.provider === "stepcode" ? "error.provider.stepcodeSessionBusy" : "error.provider.piSessionBusy",
+          ),
+        ),
+      );
     yield* this.#close(thread);
     this.#threads.delete(id);
     this.#released.delete(id);
@@ -371,7 +381,14 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   #endAfterExit(thread: PiThread) {
     return thread.turn?.stopped
       ? this.#finish(thread, "interrupted")
-      : this.#finish(thread, "failed", sourceText("error.provider.piThreadStopped"), "provider_exited");
+      : this.#finish(
+          thread,
+          "failed",
+          sourceText(
+            this.provider === "stepcode" ? "error.provider.stepcodeThreadStopped" : "error.provider.piThreadStopped",
+          ),
+          "provider_exited",
+        );
   }
 
   readonly #markIdle = Effect.fn("PiAgentClient.markIdle")(function* (this: PiAgentClient, thread: PiThread) {
@@ -406,7 +423,12 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     decoder: ResponseDecoder<T>,
     timeoutMs?: number,
   ): Effect.fn.Return<T, ProviderClientOperationError> {
-    if (!this.running) return yield* providerFailure(new Error(sourceText("error.provider.piStopped")));
+    if (!this.running)
+      return yield* providerFailure(
+        new Error(
+          sourceText(this.provider === "stepcode" ? "error.provider.stepcodeStopped" : "error.provider.piStopped"),
+        ),
+      );
     let response: unknown;
     switch (method) {
       case "initialize":
@@ -563,6 +585,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   });
 
   readonly #refreshCatalog = Effect.fn("PiAgentClient.refreshCatalog")(function* (this: PiAgentClient) {
+    if (this.provider === "stepcode") return;
     const keyProvider = this.options.keyProvider;
     const environment: Record<string, string> = {};
     if (keyProvider) {
@@ -670,7 +693,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       .pipe(toProviderClientOperationError);
     this.#starting.add(rpc);
     const model = getString(params, "model");
-    const selection = model ? piModelSelection(this.provider, model) : undefined;
+    const selection = model ? piModelSelection(this.provider === "stepcode" ? "pi" : this.provider, model) : undefined;
     const modelKey = selection ? `${selection.provider}/${selection.modelId}` : undefined;
     const opened = yield* Effect.gen({ self: this }, function* () {
       const handoff = claudeMcpServers(
@@ -683,8 +706,17 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       );
       this.options.reportMcpDrops?.(this.provider, handoff.dropped);
       const relay =
-        this.options.confine && !this.options.profileGeneration ? { environment: this.#environment(), cwd } : undefined;
-      extension = yield* createPiMcpExtension(handoff.servers, mcp, this.options.providerStateDirectory, relay);
+        !this.options.profileGeneration && (this.provider === "stepcode" || this.options.confine)
+          ? { environment: this.#environment(), cwd }
+          : undefined;
+      const servers = this.options.profileGeneration && this.provider === "stepcode" ? {} : handoff.servers;
+      extension = yield* createPiMcpExtension(
+        servers,
+        mcp,
+        this.options.providerStateDirectory,
+        relay,
+        this.provider === "stepcode" ? { authPath: stepcodeAuthPath() } : undefined,
+      );
       for (const secret of extension.secrets) this.#secrets.add(secret);
       keyExtension = yield* this.#keyExtension();
       const mcpServerKeys = piMcpServerKeys(handoff.servers);
@@ -718,7 +750,11 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       const withExtensions = modelKey !== undefined && extensionModels.has(modelKey);
       args.push(
         ...(this.options.profileGeneration
-          ? ["--no-tools", ...(withExtensions ? [] : ["--no-extensions"]), "--no-mcp"]
+          ? [
+              "--no-tools",
+              ...(withExtensions ? [] : ["--no-extensions"]),
+              ...(this.provider === "stepcode" ? [] : ["--no-mcp"]),
+            ]
           : ["--extension", extension.path]),
       );
       if (!this.options.profileGeneration && process.platform === "win32")
@@ -729,18 +765,39 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         yield* providerCall(() => writeFile(path, instructions, { mode: 0o600 }));
         args.push("--append-system-prompt", path);
       }
-      if (!this.#running) return yield* providerFailure(new Error(sourceText("error.provider.piStopped")));
+      if (!this.#running)
+        return yield* providerFailure(
+          new Error(
+            sourceText(this.provider === "stepcode" ? "error.provider.stepcodeStopped" : "error.provider.piStopped"),
+          ),
+        );
       const environment = { ...extension?.environment, ...keyExtension?.environment };
       yield* providerSync(() => this.#spawn(rpc, cwd, args, environment));
       if (switchesSession) {
         const loaded = yield* rpc.request({ type: "switch_session", sessionPath: requestedId }, PI_START_TIMEOUT_MS);
         if (loaded.cancelled === true)
-          return yield* providerFailure(new Error(sourceText("error.provider.piResumeCancelled")));
+          return yield* providerFailure(
+            new Error(
+              sourceText(
+                this.provider === "stepcode"
+                  ? "error.provider.stepcodeResumeCancelled"
+                  : "error.provider.piResumeCancelled",
+              ),
+            ),
+          );
       }
       const state = yield* rpc.request({ type: "get_state" }, switchesSession ? undefined : PI_START_TIMEOUT_MS);
       const id = getString(state, "sessionFile");
       if (!id || (resume && id !== requestedId))
-        return yield* providerFailure(new Error(sourceText("error.provider.piSessionIdentity")));
+        return yield* providerFailure(
+          new Error(
+            sourceText(
+              this.provider === "stepcode"
+                ? "error.provider.stepcodeSessionIdentity"
+                : "error.provider.piSessionIdentity",
+            ),
+          ),
+        );
       if (this.options.profileGeneration && selection && modelKey && !withExtensions) {
         const listed = yield* rpc.request({ type: "get_available_models" });
         const known = getArray(listed, "models").some(
@@ -760,7 +817,8 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         mcp,
         extension,
         keyExtension,
-        deferredMcp: !this.options.profileGeneration && Object.keys(handoff.servers).length > 0,
+        deferredMcp:
+          this.provider !== "stepcode" && !this.options.profileGeneration && Object.keys(handoff.servers).length > 0,
         turn: null,
         closed: false,
         gate: Semaphore.makeUnsafe(1),
@@ -817,8 +875,15 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   ) {
     const model = getString(params, "model");
     if (model) {
-      const selection = piModelSelection(this.provider, model);
-      if (!selection) return yield* providerFailure(new Error(sourceText("error.provider.piModelInvalid")));
+      const selection = piModelSelection(this.provider === "stepcode" ? "pi" : this.provider, model);
+      if (!selection)
+        return yield* providerFailure(
+          new Error(
+            sourceText(
+              this.provider === "stepcode" ? "error.provider.stepcodeModelInvalid" : "error.provider.piModelInvalid",
+            ),
+          ),
+        );
       yield* thread.rpc.request({ type: "set_model", ...selection });
     }
     const effort = getString(params, "effort") ?? getString(params, "reasoningEffort");
@@ -884,7 +949,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
                   Effect.flatMap((state) =>
                     answered || turn.waitingOnUser > 0 || state.isStreaming === true || state.isCompacting === true
                       ? Effect.void
-                      : fail(providerFailure(new RequestTimeoutError("Pi", "prompt"))),
+                      : fail(providerFailure(new RequestTimeoutError(agentProviderName(this.provider), "prompt"))),
                   ),
                   Effect.catch((failure) => (answered ? Effect.void : fail(failure))),
                 ),
@@ -900,7 +965,11 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   #turnActiveError(turn: PiTurn): Error {
     return turn.unprompted
       ? new ProviderTurnActiveError(agentProviderName(this.provider))
-      : new Error(sourceText("error.provider.piSessionBusy"));
+      : new Error(
+          sourceText(
+            this.provider === "stepcode" ? "error.provider.stepcodeSessionBusy" : "error.provider.piSessionBusy",
+          ),
+        );
   }
 
   #openTurn(thread: PiThread, id: string, unprompted = false): PiTurn {
@@ -1231,7 +1300,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       method === "confirm"
         ? [confirm, sourceText("status.provider.confirmCancel")]
         : getArray(record, "options").filter(isString);
-    const question = getString(record, "message") ?? getString(record, "title") ?? "Pi";
+    const question = getString(record, "message") ?? getString(record, "title") ?? agentProviderName(this.provider);
     const turn = thread.turn;
     if (turn) turn.waitingOnUser += 1;
     const result = yield* this.#requests
@@ -1241,7 +1310,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         questions: [
           {
             id,
-            header: "Pi",
+            header: agentProviderName(this.provider),
             question: this.#redact(question),
             isSecret: secretElicitationField(question, undefined),
             options: options.length ? options.map((label) => ({ label, description: label })) : null,
@@ -1334,7 +1403,12 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     cwd: string,
   ) {
     yield* requireSessionFile(sessionFile);
-    if (!this.#running) return yield* providerFailure(new Error(sourceText("error.provider.piStopped")));
+    if (!this.#running)
+      return yield* providerFailure(
+        new Error(
+          sourceText(this.provider === "stepcode" ? "error.provider.stepcodeStopped" : "error.provider.piStopped"),
+        ),
+      );
     const keyProvider = this.options.keyProvider;
     const key = keyProvider?.apiKey();
     if (key) this.#secrets.add(key);
@@ -1349,10 +1423,18 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         this.#starting.add(rpc);
       }),
       () =>
-        Effect.gen(function* () {
+        Effect.gen({ self: this }, function* () {
           const loaded = yield* rpc.request({ type: "switch_session", sessionPath: sessionFile });
           if (loaded.cancelled === true)
-            return yield* providerFailure(new Error(sourceText("error.provider.piResumeCancelled")));
+            return yield* providerFailure(
+              new Error(
+                sourceText(
+                  this.provider === "stepcode"
+                    ? "error.provider.stepcodeResumeCancelled"
+                    : "error.provider.piResumeCancelled",
+                ),
+              ),
+            );
           return getArray(yield* rpc.request({ type: "get_messages" }), "messages");
         }),
       () =>

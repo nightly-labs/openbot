@@ -211,7 +211,10 @@ function isClaudeContextOverflow(provider: AgentProvider, message: string): bool
 }
 
 function isPiContextOverflow(provider: AgentProvider, message: string): boolean {
-  return (provider === "pi" || isKeyOnlyProvider(provider)) && classifyFailure(message) === "context_too_long";
+  return (
+    (provider === "pi" || provider === "stepcode" || isKeyOnlyProvider(provider)) &&
+    classifyFailure(message) === "context_too_long"
+  );
 }
 
 const SMALL_CONTEXT_WINDOW = 64_000;

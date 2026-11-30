@@ -42,6 +42,9 @@ const ACP_PROMPT_PATH =
 
 const ACP_CURSOR_PATH = "M12 17a1 1 0 0 1 1-1h7a1 1 0 1 1 0 2h-7a1 1 0 0 1-1-1Z";
 
+// Step Code's monochrome mark from apps/cli/src/ui/view/chrome/step-logo.ts (MIT).
+const STEPCODE_PATH = "M3 0h2v2H3zM5 0h2v2H5zM3 3h2v2H3zM0 6h2v2H0zM3 6h2v2H3z";
+
 const UNKNOWN_PATH = "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z";
 
 const GROK_PATHS = [
@@ -78,6 +81,7 @@ export type ProviderLogoVariant =
   | "mistral"
   | "acp"
   | "pi"
+  | "stepcode"
   | "muse"
   | "inception"
   | "deepseek"
@@ -140,6 +144,8 @@ export function providerLogoShape(provider: ProviderLogoVariant): ProviderLogoSh
       return { viewBox: "0 0 20 20", paths: [{ d: HIGGSFIELD_PATH }] };
     case "openbot":
       return { viewBox: "0 0 240 240", paths: [{ d: OPENBOT_PATH, evenOdd: true }] };
+    case "stepcode":
+      return { viewBox: "0 0 8 8", paths: [{ d: STEPCODE_PATH }] };
     case "acp":
     case "pi":
     case "muse":
