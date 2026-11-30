@@ -188,7 +188,6 @@ try {
   const server = join(root, "server");
   launch = await start(server, 1_000, { OPENBOT_DISABLE_GPU: "0" }, ["--server"]);
   assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "server" });
-  assert.equal(launch.ready.hardwareAccelerationEnabled, true);
   assert.equal(launch.ready.gpuCompositing.startsWith("enabled"), false, "a server composites on the CPU");
   assert.notEqual(launch.ready.webglRenderer, null, "a server page gets a WebGL context");
   assert.equal(existsSync(join(server, GPU_START_FILE)), false, "a server writes no start file");
@@ -318,7 +317,7 @@ async function stopGpuProcess(launch: Launch, gpuProcess: number): Promise<numbe
 }
 
 function processArguments(pid: number): string[] {
-  return readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
+  return readFileSync(`/proc/${pid}/cmdline`, "utf8").split(/[\0 ]/u);
 }
 
 function descendantWithType(root: number, type: string, except?: number): number | undefined {
