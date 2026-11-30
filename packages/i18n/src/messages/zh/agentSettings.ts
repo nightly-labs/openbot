@@ -11,6 +11,7 @@ export const messages = {
   "agentSettings.session.resetNamed": "重置 {name}",
   "agentSettings.label": "助手设置",
   "agentSettings.title": "设置",
+  "agentSettings.loadFailed": "设置加载失败",
   "agentSettings.backToDetails": "返回详情",
   "agentSettings.closeDetails": "关闭详情",
   "agentSettings.backToSettings": "返回设置",
