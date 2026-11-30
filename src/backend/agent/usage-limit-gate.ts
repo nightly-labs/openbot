@@ -370,6 +370,13 @@ export class UsageLimitGate {
     this.#scope = Scope.makeUnsafe();
   }).bind(this);
 
+  announceHeld(agentId: string): void {
+    const agent = this.#agent(agentId);
+    if (!agent) return;
+    const limit = this.#limits.get(limitKey(providerForAgent(agent), accountOf(agent), agent.model));
+    if (limit) this.#announce(agentId, limit);
+  }
+
   #agent(agentId: string) {
     return this.#store.list().find((candidate) => candidate.id === agentId);
   }
