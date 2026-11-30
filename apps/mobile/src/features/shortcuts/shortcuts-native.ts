@@ -40,6 +40,8 @@ function decodeOpenTarget(payload: string): ShortcutOpenTarget | null {
         : null;
     return { screen: "chat", agentId: value.agentId, draft };
   }
+  if (value.screen === "voice" && isString(value.agentId) && isString(value.serverId))
+    return { screen: "voice", agentId: value.agentId, serverId: value.serverId };
   return { screen: value.screen === "settings" ? "settings" : "home" };
 }
 

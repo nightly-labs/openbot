@@ -572,8 +572,9 @@ export const messages = {
   "mobile.settings.shortcuts.card.locked.action": "OpenBot を開く",
   "mobile.settings.shortcuts.card.message": "{name} にメッセージ",
   "mobile.settings.shortcuts.card.messagePrompt": "{name} へのメッセージ",
+  "mobile.settings.shortcuts.card.talk": "{name} と話す",
   "mobile.settings.shortcuts.footer":
-    "ショートカットアプリの Send Message はこのエージェントに送信します。アプリは開きません。Open Agent はこのエージェントのチャットを開きます。",
+    "ショートカットアプリの Send Message はこのエージェントに送信します。アプリは開きません。Open Agent はこのエージェントのチャットを開きます。Talk to Agent はこのエージェントとの音声会話を始めます。",
   "mobile.settings.shortcuts.send.sent": "送信済み",
   "mobile.settings.shortcuts.send.failed": "OpenBot はこれを送信できませんでした。",
   "mobile.settings.shortcuts.send.unconfirmed":

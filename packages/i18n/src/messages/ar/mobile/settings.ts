@@ -597,8 +597,9 @@ export const messages = {
   "mobile.settings.shortcuts.card.locked.action": "فتح OpenBot",
   "mobile.settings.shortcuts.card.message": "مراسلة {name}",
   "mobile.settings.shortcuts.card.messagePrompt": "رسالة إلى {name}",
+  "mobile.settings.shortcuts.card.talk": "التحدث إلى {name}",
   "mobile.settings.shortcuts.footer":
-    "ترسل Send Message في تطبيق الاختصارات إلى هذا الوكيل. لا يفتح التطبيق. ويفتح Open Agent محادثته.",
+    "ترسل Send Message في تطبيق الاختصارات إلى هذا الوكيل. لا يفتح التطبيق. ويفتح Open Agent محادثته. ويبدأ Talk to Agent محادثة صوتية معه.",
   "mobile.settings.shortcuts.send.sent": "تم الإرسال",
   "mobile.settings.shortcuts.send.failed": "تعذّر على OpenBot إرسال هذا.",
   "mobile.settings.shortcuts.send.unconfirmed": "لا رد من الخادم. قد تكون الرسالة في المحادثة.",

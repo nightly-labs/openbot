@@ -561,8 +561,9 @@ export const messages = {
   "mobile.settings.shortcuts.card.locked.action": "OpenBot 열기",
   "mobile.settings.shortcuts.card.message": "{name}에게 메시지 보내기",
   "mobile.settings.shortcuts.card.messagePrompt": "{name}에게 보낼 메시지",
+  "mobile.settings.shortcuts.card.talk": "음성 대화: {name}",
   "mobile.settings.shortcuts.footer":
-    "단축어 앱의 Send Message는 이 에이전트에게 보냅니다. 앱은 열리지 않습니다. Open Agent는 이 에이전트의 채팅을 엽니다.",
+    "단축어 앱의 Send Message는 이 에이전트에게 보냅니다. 앱은 열리지 않습니다. Open Agent는 이 에이전트의 채팅을 엽니다. Talk to Agent는 이 에이전트와 음성 대화를 시작합니다.",
   "mobile.settings.shortcuts.send.sent": "보냄",
   "mobile.settings.shortcuts.send.failed": "OpenBot이 이 메시지를 보내지 못했습니다.",
   "mobile.settings.shortcuts.send.unconfirmed": "서버에서 응답이 없습니다. 메시지가 채팅에 있을 수 있습니다.",

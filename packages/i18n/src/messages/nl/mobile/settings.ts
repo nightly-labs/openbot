@@ -443,8 +443,9 @@ export const messages = {
   "mobile.settings.shortcuts.card.locked.action": "Open OpenBot",
   "mobile.settings.shortcuts.card.message": "{name} een bericht sturen",
   "mobile.settings.shortcuts.card.messagePrompt": "Bericht aan {name}",
+  "mobile.settings.shortcuts.card.talk": "Met {name} praten",
   "mobile.settings.shortcuts.footer":
-    "Send Message in de Opdrachten-app stuurt naar deze agent. De app gaat niet open. Open Agent opent de chat.",
+    "Send Message in de Opdrachten-app stuurt naar deze agent. De app gaat niet open. Open Agent opent de chat. Talk to Agent start een spraakgesprek met de agent.",
   "mobile.settings.shortcuts.send.sent": "Verzonden",
   "mobile.settings.shortcuts.send.failed": "OpenBot kon dit niet verzenden.",
   "mobile.settings.shortcuts.send.unconfirmed": "Geen antwoord van de server. Het bericht kan in de chat staan.",

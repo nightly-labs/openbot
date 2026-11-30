@@ -563,8 +563,9 @@ export const messages = {
   "mobile.settings.shortcuts.card.locked.action": "פתיחת OpenBot",
   "mobile.settings.shortcuts.card.message": "שליחת הודעה אל {name}",
   "mobile.settings.shortcuts.card.messagePrompt": "הודעה אל {name}",
+  "mobile.settings.shortcuts.card.talk": "דיבור עם {name}",
   "mobile.settings.shortcuts.footer":
-    "Send Message באפליקציית הקיצורים שולח לסוכן הזה. האפליקציה לא נפתחת. Open Agent פותח את הצ׳אט שלו.",
+    "Send Message באפליקציית הקיצורים שולח לסוכן הזה. האפליקציה לא נפתחת. Open Agent פותח את הצ׳אט שלו. Talk to Agent מתחיל איתו שיחה קולית.",
   "mobile.settings.shortcuts.send.sent": "נשלח",
   "mobile.settings.shortcuts.send.failed": "OpenBot לא הצליח לשלוח את זה.",
   "mobile.settings.shortcuts.send.unconfirmed": "אין תשובה מהשרת. ייתכן שההודעה בצ׳אט.",

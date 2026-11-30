@@ -588,8 +588,9 @@ export const messages = {
   "mobile.settings.shortcuts.card.locked.action": "OpenBot öffnen",
   "mobile.settings.shortcuts.card.message": "{name} eine Nachricht senden",
   "mobile.settings.shortcuts.card.messagePrompt": "Nachricht an {name}",
+  "mobile.settings.shortcuts.card.talk": "Mit {name} sprechen",
   "mobile.settings.shortcuts.footer":
-    "Send Message in der Kurzbefehle-App sendet an diesen Agenten. Die App öffnet sich nicht. Open Agent öffnet seinen Chat.",
+    "Send Message in der Kurzbefehle-App sendet an diesen Agenten. Die App öffnet sich nicht. Open Agent öffnet seinen Chat. Talk to Agent startet ein Sprachgespräch mit ihm.",
   "mobile.settings.shortcuts.send.sent": "Gesendet",
   "mobile.settings.shortcuts.send.failed": "OpenBot konnte das nicht senden.",
   "mobile.settings.shortcuts.send.unconfirmed": "Keine Antwort vom Server. Die Nachricht kann im Chat sein.",

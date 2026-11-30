@@ -5,7 +5,7 @@ import Foundation
   internal import OpenBotShortcuts
 #endif
 
-// The shortcuts of OpenBot: List Agents, Send Message and Open Agent.
+// The shortcuts of OpenBot: List Agents, Send Message, Open Agent and Talk to Agent.
 //
 // They run without the JavaScript of the app. iOS runs a shortcut in the background, also when the
 // app is not in memory, and there the app has no window and React Native does not run. List Agents
@@ -157,6 +157,27 @@ struct OpenAgentIntent: AppIntent {
   }
 }
 
+@available(iOS 26.0, *)
+struct TalkToAgentIntent: AppIntent {
+  static let title: LocalizedStringResource = "Talk to Agent"
+  static let description = IntentDescription(
+    "Starts a voice conversation with the agent that you chose in OpenBot Settings > Shortcuts."
+  )
+  static let supportedModes: IntentModes = .foreground(.immediate)
+
+  func perform() async throws -> some IntentResult {
+    let directory = ShortcutDirectory.read()
+    var payload = ["screen": "home"]
+    if let agent = directory?.agent {
+      payload = ["screen": "voice", "agentId": agent.id, "serverId": agent.serverId]
+    } else if directory != nil {
+      payload = ["screen": "settings"]
+    }
+    ShortcutBridge.shared.open(shortcutPayload(payload))
+    return .result()
+  }
+}
+
 /// Opens the app: the chat of an agent, or Settings > Shortcuts. JavaScript takes the request when
 /// its screens show, so it also waits for an app that starts now.
 @available(iOS 26.0, *)
@@ -165,7 +186,7 @@ struct OpenOpenBotIntent: AppIntent {
   static let isDiscoverable = false
   static let supportedModes: IntentModes = .foreground(.immediate)
 
-  /// `chat`, `settings` or `home`.
+  /// `chat`, `voice`, `settings` or `home`.
   @Parameter(title: "Screen")
   var screen: String?
 
@@ -187,6 +208,12 @@ struct OpenOpenBotIntent: AppIntent {
     self.agentId = agentId
   }
 
+  init(voice agent: ShortcutDirectory.Agent) {
+    self.screen = "voice"
+    self.agentId = agent.id
+    self.serverId = agent.serverId
+  }
+
   init(draft text: String, for agent: ShortcutDirectory.Agent) {
     self.screen = "chat"
     self.agentId = agent.id
@@ -197,10 +224,8 @@ struct OpenOpenBotIntent: AppIntent {
   func perform() async throws -> some IntentResult {
     var payload = ["screen": screen ?? "home"]
     if let agentId { payload["agentId"] = agentId }
-    if let text, let serverId {
-      payload["text"] = text
-      payload["serverId"] = serverId
-    }
+    if let serverId { payload["serverId"] = serverId }
+    if let text, serverId != nil { payload["text"] = text }
     ShortcutBridge.shared.open(shortcutPayload(payload))
     return .result()
   }
@@ -228,6 +253,12 @@ struct OpenBotAppShortcuts: AppShortcutsProvider {
       phrases: ["Open my agent in \(.applicationName)", "Open \(.applicationName) agent"],
       shortTitle: "Open Agent",
       systemImageName: "bubble.left.and.bubble.right"
+    )
+    AppShortcut(
+      intent: TalkToAgentIntent(),
+      phrases: ["Talk to my agent in \(.applicationName)", "Start a voice conversation in \(.applicationName)"],
+      shortTitle: "Talk to Agent",
+      systemImageName: "mic"
     )
   }
 }

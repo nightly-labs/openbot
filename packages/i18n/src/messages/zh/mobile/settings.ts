@@ -541,8 +541,9 @@ export const messages = {
   "mobile.settings.shortcuts.card.locked.action": "打开 OpenBot",
   "mobile.settings.shortcuts.card.message": "给 {name} 发消息",
   "mobile.settings.shortcuts.card.messagePrompt": "发给 {name} 的消息",
+  "mobile.settings.shortcuts.card.talk": "与 {name} 语音对话",
   "mobile.settings.shortcuts.footer":
-    "“快捷指令”App 中的 Send Message 会发送给此智能体。App 不会打开。Open Agent 会打开此智能体的聊天。",
+    "“快捷指令”App 中的 Send Message 会发送给此智能体。App 不会打开。Open Agent 会打开此智能体的聊天。Talk to Agent 会与此智能体开始语音对话。",
   "mobile.settings.shortcuts.send.sent": "已发送",
   "mobile.settings.shortcuts.send.failed": "OpenBot 无法发送此消息。",
   "mobile.settings.shortcuts.send.unconfirmed": "服务器没有应答。消息可能已在聊天中。",

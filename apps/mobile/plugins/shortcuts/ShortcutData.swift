@@ -129,6 +129,7 @@ enum ShortcutText {
     "mobile.settings.shortcuts.card.locked.action": "Open OpenBot",
     "mobile.settings.shortcuts.card.message": "Message {name}",
     "mobile.settings.shortcuts.card.messagePrompt": "Message to {name}",
+    "mobile.settings.shortcuts.card.talk": "Talk to {name}",
   ]
 
   static func text(_ key: String, in directory: ShortcutDirectory?) -> String {

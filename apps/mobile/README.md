@@ -326,8 +326,8 @@ chat on screen is not marked as read. A refresh sends no connection analytics.
 
 ## iOS shortcuts
 
-The Shortcuts app of iOS 26 and later has three OpenBot shortcuts: List Agents, Send Message and
-Open Agent. An older iOS has none: their cards need `SnippetIntent`.
+The Shortcuts app of iOS 26 and later has four OpenBot shortcuts: List Agents, Send Message, Open
+Agent and Talk to Agent. An older iOS has none: their cards need `SnippetIntent`.
 
 The shortcuts run in native code, with no JavaScript of the app. iOS runs a shortcut in the
 background, also when the app is not in memory. There the app has no window, React Native does not
@@ -341,11 +341,19 @@ start, and iOS suspends the app soon after the intent returns.
   (`src/features/shortcuts/model/shortcut-directory.ts`): the agents, the agent of Settings >
   Shortcuts, the app lock and the card text. Sign-out deletes it. The servers with their public
   keys and the agent pictures are the ones that the app writes for the share extension.
-- List Agents reads that file. A tap on an agent opens its chat. The message button of an agent runs
-  the hidden intent Message Agent: it asks for the text and sends it to that agent as Send Message
-  does, and the app does not open.
+- List Agents reads that file. A tap on an agent opens its chat. The mic button of an agent opens the
+  app and starts a voice conversation with that agent, as Talk to Agent does. The message button of
+  an agent runs the hidden intent Message Agent: it asks for the text and sends it to that agent as
+  Send Message does, and the app does not open.
 - Open Agent opens the app on the chat of the agent of Settings > Shortcuts. With no agent, it opens
   Settings > Shortcuts. It uses the same `ShortcutBridge` path as the card buttons.
+- Talk to Agent opens the app and starts a voice conversation with the agent of Settings >
+  Shortcuts, with the edge tab and the Live Activity of each voice conversation. The user can put
+  it on the Action Button. iOS does not let an app start the microphone in the background, so the
+  app must open. The app waits up to 20 seconds for the agent's server, then starts GPT live voice
+  or the chosen recognition and reply voice, as the chat's voice button does
+  (`src/features/shortcuts/shortcut-voice-call.tsx`). With no voice ready, it opens Settings >
+  Voice. When the server does not connect in time, or the agent is view only, it opens the chat.
 - Send Message sends to the agent of Settings > Shortcuts with the sender of the share extension
   (`plugins/share-extension/ShareSender.swift` and the page `share-sender.html`, which the plugin
   also adds to the app target). A hidden web view with the Team client connects to the agent's

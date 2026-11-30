@@ -570,8 +570,9 @@ export const messages = {
   "mobile.settings.shortcuts.card.locked.action": "OpenBot’u aç",
   "mobile.settings.shortcuts.card.message": "Mesaj gönder: {name}",
   "mobile.settings.shortcuts.card.messagePrompt": "Mesaj: {name}",
+  "mobile.settings.shortcuts.card.talk": "Sesli konuş: {name}",
   "mobile.settings.shortcuts.footer":
-    "Kestirmeler uygulamasındaki Send Message bu ajana gönderir. Uygulama açılmaz. Open Agent bu ajanın sohbetini açar.",
+    "Kestirmeler uygulamasındaki Send Message bu ajana gönderir. Uygulama açılmaz. Open Agent bu ajanın sohbetini açar. Talk to Agent bu ajanla sesli konuşma başlatır.",
   "mobile.settings.shortcuts.send.sent": "Gönderildi",
   "mobile.settings.shortcuts.send.failed": "OpenBot bunu gönderemedi.",
   "mobile.settings.shortcuts.send.unconfirmed": "Sunucudan yanıt yok. Mesaj sohbette olabilir.",
