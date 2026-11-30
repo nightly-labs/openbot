@@ -97,7 +97,7 @@ jobs:
           fi
           lane_unless desktop '^(apps/(auth-api|browser-extension|mobile|mobile-updates|site-router|status)|docker|remote)/'
           lane api '^(apps/(auth-api|site-router)|src/renderer|resources)/|^(apps/mobile/)?CHANGELOG\.md$'
-          lane remote '^(remote|scripts)/|^src/main/team-webrtc-host-gateway\.ts$'
+          lane remote '^(remote|scripts)/|^src/main/(team-webrtc-host-gateway|host-live-connection)\.ts$'
           lane storybook '^(src|apps/(auth-api|status)|\.storybook|resources|marketplace|build)/'
           lane schema '^(src/backend/|scripts/released-schema-fixtures\.ts$)'
           lane surfaces '^(apps/(browser-extension|mobile|mobile-updates|site-router|status)|remote|scripts)/'
@@ -331,6 +331,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:account-access-token
 
+      - name: Run the host live client E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:host-live-client
+
       - name: Upload the Signal E2E report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -343,6 +347,7 @@ jobs:
             .openbot-build/client-home-watch/
             .openbot-build/web-hidden-host-peers-e2e/
             .openbot-build/browser-extension-reconnect-backoff-e2e/
+            .openbot-build/host-live-client/
             .openbot-build/signal-handoff/
             .openbot-build/host-signal-home-follow-e2e/
             .openbot-build/remote-protocol-e2e/
