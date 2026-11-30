@@ -219,6 +219,7 @@ try {
 
   let reportId = "";
   let replyId = "";
+  let chainId = "";
   await boot(async (threads) => {
     const connection = connectionOf(threads);
     assert.ok(connection, "The Telegram connection is missing.");
@@ -238,7 +239,7 @@ try {
       const own = messages.find((message) => message.id === reportId);
       assert.ok(own, `The sent post is missing from the history: ${JSON.stringify(messages)}`);
       assert.equal(own.text, "Daily report: 3 tasks done.");
-      assert.equal(own.author, BOT_USERNAME);
+      assert.equal(own.author, "OpenBot");
       return { messages };
     });
 
@@ -255,6 +256,20 @@ try {
       const ids = messagesOf(read.result).map((message) => message.id);
       assert.deepEqual(ids, [reportId, replyId]);
       return { ids };
+    });
+
+    await step("a reply to a reply stays in the thread of the first post", async () => {
+      const posted = await call(threads, "messaging_post", {
+        connection,
+        place: CHAT,
+        text: "Last note for today.",
+        replyTo: replyId,
+      });
+      assert.ok(posted.success, JSON.stringify(posted.result));
+      chainId = String(posted.result.messageId ?? "");
+      const thread = threads.history.recent(connection, CHAT, reportId, 10).map((message) => message.id);
+      assert.deepEqual(thread, [reportId, replyId, chainId], "A reply post left the thread of the first post.");
+      return { thread };
     });
 
     await step("a post that Telegram refuses does not show in messaging_history", async () => {
@@ -275,7 +290,7 @@ try {
       const messages = messagesOf(read.result);
       assert.deepEqual(
         messages.map((message) => message.id),
-        [reportId, replyId],
+        [reportId, replyId, chainId],
       );
       return { messages, sent: sent.length };
     });
