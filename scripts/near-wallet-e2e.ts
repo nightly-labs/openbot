@@ -259,13 +259,13 @@ class RelayClient {
   }
 
   async call(owner: string, method: "GET" | "POST", path: string, body?: Json): Promise<RelayAnswer> {
+    return this.send(owner, method, path, body === undefined ? null : JSON.stringify(body));
+  }
+
+  async send(owner: string, method: "GET" | "POST", path: string, body: string | null): Promise<RelayAnswer> {
     const headers = new Headers({ "x-e2e-owner": owner });
-    if (body !== undefined) headers.set("content-type", "application/json");
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? null : JSON.stringify(body),
-    });
+    if (body !== null) headers.set("content-type", "application/json");
+    const response = await fetch(`${this.baseUrl}${path}`, { method, headers, body });
     const text = await response.text();
     const parsed = relayErrorSchema.safeParse(text ? JSON.parse(text) : null);
     return { status: response.status, code: parsed.success ? (parsed.data.errors[0]?.code ?? null) : null };
@@ -416,12 +416,26 @@ async function relayScenarios(): Promise<RecordedRequest[]> {
         `/v1/submit-intent?correlation_id=${encodeURIComponent(createId)}`,
         submitBody(randomUUID()),
       );
+      const duplicateAgentKey = await client.send(
+        "user-b",
+        "POST",
+        "/v1/generate-intent",
+        `{"type":"agent_policy","agent_id":${JSON.stringify(otherAgent)},"agent_id":${JSON.stringify(ownAgent)}}`,
+      );
+      const duplicateIntentKey = await client.send(
+        "user-b",
+        "POST",
+        "/v1/submit-intent",
+        `{"type":"agent_create","correlation_id":${JSON.stringify(createId)},"correlation_id":${JSON.stringify(randomUUID())}}`,
+      );
       details.set("agents", { own: Boolean(ownAgent), other: Boolean(otherAgent) });
-      details.set("answers", { twoAgents, twoQueryIntents, queryAndBody });
+      details.set("answers", { twoAgents, twoQueryIntents, queryAndBody, duplicateAgentKey, duplicateIntentKey });
       assert.ok(ownAgent && otherAgent && ownAgent !== otherAgent, "both users have a wallet");
       assert.deepEqual(twoAgents, { status: 400, code: "invalid_request" });
       assert.deepEqual(twoQueryIntents, { status: 400, code: "invalid_request" });
       assert.deepEqual(queryAndBody, { status: 400, code: "invalid_request" });
+      assert.deepEqual(duplicateAgentKey, { status: 400, code: "invalid_request" });
+      assert.deepEqual(duplicateIntentKey, { status: 400, code: "invalid_request" });
       assert.equal(api.requests.length, mark, "no ambiguous request reaches the Agent API");
     });
 

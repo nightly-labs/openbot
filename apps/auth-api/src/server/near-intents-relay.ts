@@ -130,11 +130,35 @@ function readFacts(text: string | null): JsonFacts {
       type: stringField(value, "type"),
       agentId: agentId ?? detailsAgentId,
       correlationId: stringField(value, "correlation_id"),
-      ambiguous: agentId !== null && detailsAgentId !== null && agentId !== detailsAgentId,
+      ambiguous: (agentId !== null && detailsAgentId !== null && agentId !== detailsAgentId) || hasDuplicateKeys(text),
     };
   } catch {
     return none;
   }
+}
+
+function hasDuplicateKeys(text: string): boolean {
+  const objects: (Set<string> | null)[] = [];
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (character === "{") objects.push(new Set());
+    else if (character === "[") objects.push(null);
+    else if (character === "}" || character === "]") objects.pop();
+    else if (character === '"') {
+      let end = index + 1;
+      while (end < text.length && text[end] !== '"') end += text[end] === "\\" ? 2 : 1;
+      const token = text.slice(index, end + 1);
+      index = end;
+      let next = end + 1;
+      while (next < text.length && /\s/u.test(text[next] ?? "")) next += 1;
+      const keys = objects.at(-1);
+      if (text[next] !== ":" || !keys) continue;
+      const key = String(JSON.parse(token));
+      if (keys.has(key)) return true;
+      keys.add(key);
+    }
+  }
+  return false;
 }
 
 function selectsMoreThanOneRecord(sent: JsonFacts, query: URLSearchParams, pathAgentId: string | null): boolean {
