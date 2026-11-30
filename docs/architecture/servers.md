@@ -952,6 +952,18 @@ desktop and the web client show a waiting row with a timer in the chat or the th
 wakes the agent. A host without the capability never sends it, so the client shows no row. Only a
 Claude agent reports background work. The iPhone app does not show the row.
 
+### Plan steps
+
+`agent-plan-steps-v1` (protocol 10) gives a client the plan step of each agent's running turn (see
+`team-protocol/agent-plan-steps-v1.ts`). It adds `planSteps` beside the frozen keys of the `snapshot`
+of the `runtime-snapshot` event: one entry for each running turn whose plan has 2 or more steps, with
+`botId`, `turnId`, `current` and `total`. `current` is the step in progress, or the first step that is
+not completed. The backend sends a new runtime snapshot when the step of a plan changes. The host adds
+the field only for a connection that advertises the capability, and filters it as the rest of the
+snapshot. The iPhone Live Activity shows "Step N of M" while one agent works. The host's Live Activity
+push and the app's own update read the same value, so the two agree. A host without the capability
+never sends it, so the phone shows no step.
+
 ### Queue window
 
 `queue-window-v1` keeps the queue snapshot of a long-lived agent inside one WebRTC frame. The
