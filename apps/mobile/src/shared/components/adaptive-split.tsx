@@ -135,12 +135,13 @@ function SplitColumns({
   const lastCompactHeld = useRef(compactHeld);
   const settledOnUI = useRef<number | null>(null);
   useEffect(() => {
+    if (!splitShown) return;
     const chosen = lastPreference.current !== preference || lastCompactHeld.current !== compactHeld;
     lastPreference.current = preference;
     lastCompactHeld.current = compactHeld;
     const animating = settledOnUI.current === paneWidth;
     settledOnUI.current = null;
-    if (!splitShown || (chosen && animating)) return;
+    if (chosen && animating) return;
     shownWidth.set(
       chosen
         ? withTiming(paneWidth, { duration: 280, easing: PANE_EASE, reduceMotion: ReduceMotion.System })
@@ -256,7 +257,9 @@ function SplitColumns({
 
 function heldDetailBounds(split: SplitLayout | null, windowWidth: number) {
   if (!isAndroid) return null;
-  return split ? { minWidth: Math.min(DETAIL_MIN_WIDTH, split.detailWidth) } : { maxWidth: windowWidth };
+  if (!split) return { maxWidth: windowWidth };
+  const divider = Math.max(split.foldWidth, StyleSheet.hairlineWidth);
+  return { minWidth: Math.min(DETAIL_MIN_WIDTH, split.detailWidth) - divider };
 }
 
 export function SplitPaneLayers({ list, rail }: { list: ReactNode; rail: ReactNode }) {

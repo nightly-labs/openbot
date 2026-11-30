@@ -176,7 +176,9 @@ layout as an iPad.
   row keeps the detail at the end edge: a split detail stays at least 380 pt wide (the pane moves off
   the start edge), and a stack alone keeps its old width. So a fold does not press the chat into a
   narrow column, and an unfold does not lay out the chat at the full width before the pane comes. The
-  pane keeps its last width while the window is compact, so it comes back at that width.
+  pane keeps its last width while the window is compact, so it comes back at that width. On every
+  platform, the pane content skips its entering animations when the pane mounts, so the list comes in
+  one step.
 - A workspace page (Schedule, Threads, Workflows, Marketplace, Usage, Library, Control computer, the
   agent browser and their pages, `WORKSPACE_PAGES` in `src/app/(app)/_layout.tsx`) shows the pane as the rail while it
   is the top page under the sheets, and the list comes back with a chat or home. This does not change
