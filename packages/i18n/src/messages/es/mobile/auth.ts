@@ -32,6 +32,8 @@ export const messages = {
   "mobile.auth.signIn.helpStep1": "1. Abre OpenBot en tu equipo.",
   "mobile.auth.signIn.helpStep2": "2. Ve a Ajustes → Conexión móvil.",
   "mobile.auth.signIn.helpStep3": "3. Elige Añadir teléfono → Sí, iniciar sesión y escanea el código aquí.",
+  "mobile.auth.signIn.helpEmail":
+    "Si usas OpenBot en un navegador o en un servidor, toca Continuar con correo. Usa el correo de tu cuenta de OpenBot.",
   "mobile.auth.signIn.emailButton": "Continuar con correo",
   "mobile.auth.done.title": "Conectado",
   "mobile.auth.done.body": "Has iniciado sesión.",
