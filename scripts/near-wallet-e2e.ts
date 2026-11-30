@@ -206,7 +206,7 @@ const UNLIMITED = 1_000_000;
 
 const relayErrorSchema = z.object({ errors: z.array(z.object({ code: z.string() })) });
 const relayTablesSchema = z.object({
-  agents: z.array(z.object({ owner: z.string() })),
+  agents: z.array(z.object({ agent_id: z.string(), owner: z.string() })),
   intents: z.array(z.object({ correlation_id: z.string(), owner: z.string() })),
   reservations: z.array(z.object({ owner: z.string() })),
 });
@@ -393,6 +393,36 @@ async function relayScenarios(): Promise<RecordedRequest[]> {
       assert.equal(forwarded, 0, "no refused request reaches the Agent API");
       assert.equal(own.status, 200, "the owner reads its own intent");
       assert.equal(api.requests.length, mark + 1);
+    });
+
+    await scenario("the relay refuses a request that names two wallets or two intents", async (details) => {
+      const agents = (await client.tables()).agents;
+      const ownAgent = agents.find((row) => row.owner === "user:user-b")?.agent_id ?? "";
+      const otherAgent = agents.find((row) => row.owner === "user:user-a")?.agent_id ?? "";
+      const mark = api.requests.length;
+      const twoAgents = await client.call("user-b", "POST", "/v1/generate-intent", {
+        type: "agent_policy",
+        agent_id: ownAgent,
+        details: { agent_id: otherAgent },
+      });
+      const twoQueryIntents = await client.call(
+        "user-b",
+        "GET",
+        `${statusPath(randomUUID())}&correlation_id=${encodeURIComponent(createId)}`,
+      );
+      const queryAndBody = await client.call(
+        "user-b",
+        "POST",
+        `/v1/submit-intent?correlation_id=${encodeURIComponent(createId)}`,
+        submitBody(randomUUID()),
+      );
+      details.set("agents", { own: Boolean(ownAgent), other: Boolean(otherAgent) });
+      details.set("answers", { twoAgents, twoQueryIntents, queryAndBody });
+      assert.ok(ownAgent && otherAgent && ownAgent !== otherAgent, "both users have a wallet");
+      assert.deepEqual(twoAgents, { status: 400, code: "invalid_request" });
+      assert.deepEqual(twoQueryIntents, { status: 400, code: "invalid_request" });
+      assert.deepEqual(queryAndBody, { status: 400, code: "invalid_request" });
+      assert.equal(api.requests.length, mark, "no ambiguous request reaches the Agent API");
     });
 
     await scenario(
