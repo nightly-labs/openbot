@@ -3797,24 +3797,26 @@ export async function createApplicationServices({
     return hostLive.dispose();
   });
   const watchTeamApi = host.watchTeamApi();
+  const watchPushHost = <T>(
+    send: (hostId: string) => Effect.Effect<T, unknown>,
+  ): Effect.Effect<T, WatchWidgetPushFailure> => {
+    const hostId = teamStore.getIdentity()?.serverId;
+    if (!hostId)
+      return Effect.fail(
+        new WatchWidgetPushFailure({ cause: new Error(sourceText("error.auth.hostCredentialUnavailable")) }),
+      );
+    return send(hostId).pipe(Effect.mapError((error) => new WatchWidgetPushFailure({ cause: error })));
+  };
   const watchWidgetPush = new WatchWidgetPushService({
     agents: service,
     hiddenAgentIds: (member) => watchTeamApi.hiddenAgentIds(member),
     channels: (member) => visibleWatchChannels(watchTeamApi, member),
     member: (memberId) => teamStore.getMember(memberId),
-    send: (push) => {
-      const hostId = teamStore.getIdentity()?.serverId;
-      if (!hostId)
-        return Effect.fail(
-          new WatchWidgetPushFailure({ cause: new Error(sourceText("error.auth.hostCredentialUnavailable")) }),
-        );
-      return centralAuth
-        .sendWatchWidgetPush(hostId, push)
-        .pipe(Effect.mapError((error) => new WatchWidgetPushFailure({ cause: error })));
-    },
+    send: (push) => watchPushHost((hostId) => centralAuth.sendWatchWidgetPush(hostId, push)),
+    sendWear: (push) => watchPushHost((hostId) => centralAuth.sendWatchWearPush(hostId, push)),
     logger,
   });
-  teardown.push(TEARDOWN_ORDER.watchWidgetPush, "the Apple Watch widget pushes", () =>
+  teardown.push(TEARDOWN_ORDER.watchWidgetPush, "the watch widget pushes", () =>
     Effect.runPromise(watchWidgetPush.dispose()),
   );
   watchCommands = new WatchRelayCommands(watchTeamApi, { widgetPush: watchWidgetPush });

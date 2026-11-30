@@ -529,6 +529,13 @@ the widget, and the widget gets its data from the host over the watch direct lin
 in `LIVE_ACTIVITY_RATE_LIMITER` and stores and logs nothing. See
 [Widget push](../../docs/architecture/watch-relay.md#widget-push).
 
+`POST /v2/remote/hosts/:hostId/wear-push` takes `{ machineToken, token, urgent }` and sends a Wear OS
+watch an FCM data message with no agent data: `data: { openbot: "watch-refresh" }`, priority `HIGH`
+when `urgent` is true, else `NORMAL`, a 1-hour TTL and the collapse key `openbot-watch-refresh`. The
+watch then gets its data from the host over the direct link. It uses the Firebase sender of the
+Android notifications, has its own key in `LIVE_ACTIVITY_RATE_LIMITER` (`wear:host:<hostId>`), and
+stores and logs nothing. See [Wear OS push](../../docs/architecture/watch-relay.md#wear-os-push).
+
 `POST /v2/remote/watch/sessions` pairs an Apple Watch with the phone account session that sends it
 (`watch_sessions` in D1). The body is `{ publicKey }`, the raw P-256 key of the watch. The answer is
 `{ watchSessionId, token, expiresAt }`; D1 keeps only the hash of the token. The watch session ends

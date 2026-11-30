@@ -126,7 +126,9 @@ does not learn about these. It makes the APNs alert itself, with "OpenBot" as th
 the Worker or Apple, removes the registration.
 
 The same APNs relay sends the empty watch widget pushes (`POST /v2/remote/hosts/:hostId/widget-push`);
-see [Widget push](watch-relay.md#widget-push).
+see [Widget push](watch-relay.md#widget-push). The Firebase sender of the Android notifications sends
+the Wear OS watch pushes (`POST /v2/remote/hosts/:hostId/wear-push`); see
+[Wear OS push](watch-relay.md#wear-os-push).
 
 The Notification Service Extension of the app (`apps/mobile/plugins/with-notification-service.js`,
 `NotificationService.swift`) opens the seal with the keys that the app writes into the App Group
