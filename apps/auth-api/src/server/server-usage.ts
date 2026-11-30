@@ -15,7 +15,7 @@ import { sha256 } from "./crypto";
 const SERVER_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
 const DAY_MS = 24 * 60 * 60_000;
-export const MAX_SERVER_USAGE_AGE_DAYS = 15;
+const MAX_SERVER_USAGE_AGE_DAYS = 15;
 const SERVER_USAGE_REPORT_ID_LENGTH = 16;
 
 class ServerUsageError extends Schema.TaggedError<ServerUsageError>()("ServerUsageError", {}) {}

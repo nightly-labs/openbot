@@ -24,12 +24,12 @@ const DAY_FORMAT = new Intl.DateTimeFormat("en-CA", {
 
 const logger = createOpenBotLogger("server-usage");
 
-export interface ServerUsageClient {
+interface ServerUsageClient {
   activeMembers: number;
   messages: number;
 }
 
-export type ServerUsageClients = Partial<Record<TeamClientUseKind, ServerUsageClient>>;
+type ServerUsageClients = Partial<Record<TeamClientUseKind, ServerUsageClient>>;
 
 export interface ServerUsageDay {
   day: string;

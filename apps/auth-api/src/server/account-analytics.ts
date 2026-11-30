@@ -97,13 +97,13 @@ export type PlanEndReason = (typeof PLAN_END_REASONS)[number];
 const ACCOUNT_SURFACES = ["desktop", "mobile", "web"] as const;
 export type AccountSurface = (typeof ACCOUNT_SURFACES)[number];
 const ATTRIBUTION_SOURCES = ["sign_in", "checkout"] as const;
-export const SERVER_USAGE_KINDS = ["hosted", "self"] as const;
+const SERVER_USAGE_KINDS = ["hosted", "self"] as const;
 export type ServerUsageKind = (typeof SERVER_USAGE_KINDS)[number];
 export const MAX_SERVER_USAGE_AI_TASKS = 1_000_000;
 export const MAX_SERVER_USAGE_MEMBERS = 10_000;
 export const MAX_SERVER_USAGE_MESSAGES = 1_000_000;
 export const SERVER_USAGE_CLIENTS: readonly TeamClientUseKind[] = [...TEAM_CLIENT_KINDS, "other"];
-export interface ServerUsageClient {
+interface ServerUsageClient {
   activeMembers: number;
   messages: number;
 }
