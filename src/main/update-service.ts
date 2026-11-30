@@ -97,11 +97,15 @@ interface UpdateServiceEvents {
   diagnostic: [event: UpdateDiagnosticEvent];
 }
 
+export interface UpdateInstallPreparation {
+  staged: boolean;
+}
+
 interface UpdateServiceOptions {
   currentVersion: string;
   enabled: boolean;
   autoDownload: boolean;
-  beforeInstall: () => Promise<void>;
+  beforeInstall: (install: UpdateInstallPreparation) => Promise<void>;
   stageInstall?: (() => Effect.Effect<void, UpdateOperationFailure>) | undefined;
   checkSiblingInstances?: (() => Effect.Effect<readonly OpenBotSiblingInstance[], SiblingScanFailed>) | undefined;
   currentUid?: number | undefined;
@@ -674,7 +678,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       const installed = yield* Effect.result(
         Effect.gen({ self: this }, function* () {
           this.#teardownCommitted = true;
-          yield* updateIO(() => this.#options.beforeInstall());
+          yield* updateIO(() => this.#options.beforeInstall({ staged: this.#options.stageInstall !== undefined }));
           if (this.#installGeneration !== generation) return;
           if (this.#checkRequest) yield* Deferred.await(this.#checkRequest).pipe(Effect.catch(() => Effect.void));
           if (this.#installGeneration !== generation) return;
