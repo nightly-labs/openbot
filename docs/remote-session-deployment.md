@@ -451,6 +451,12 @@ A Worker rollback to a version without this change ignores `ingressHome` and the
 after step 2, for the same reason. A Signal rollback must wait until step 2 too: an old Signal still
 accepts a socket with a claim, but it does not forward Telegram links to the host's home.
 
+TURN on port 443 ([remote/README.md](../remote/README.md#turn-on-port-443)): `au` is the first
+machine. `us` and `sg` can follow on their own, because each Signal gives only its own relay. `signal1` and
+`signal2` give each other's relay, so they must both have the setup before either sets
+`TURN_TLS_PORT=443`. On `sui-alexandria` about 12 other sites (OpenPanel and others) listen on 443, and
+each one must move to the internal listener.
+
 ## Required device validation — pending
 
 Use a current desktop B as host, desktop A as a client, and a mobile client from a compatible source.
