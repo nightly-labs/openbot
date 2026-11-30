@@ -32,6 +32,7 @@ const ROUTE_ID = "route-host-home";
 const BOT_ID = "7000000001";
 const BOT_TOKEN = `${BOT_ID}:host-home-bot-secret`;
 const CHAT_ID = "-1009000001";
+const DIRECT_CHAT_ID = "-1009000002";
 const SIGNAL_START_RESUME_WINDOW_MS = 6_000;
 
 const logger = createOpenBotLogger("signal-host-home-ingress-e2e");
@@ -355,10 +356,10 @@ async function postWebhook(home: Home, deliveryId: string) {
   return response.status;
 }
 
-async function postTelegram(home: Home, text: string) {
+async function postTelegram(home: Home, text: string, chatId = CHAT_ID) {
   const body = JSON.stringify({
     update_id: Date.now(),
-    message: { message_id: 1, date: 0, chat: { id: Number(CHAT_ID), type: "private" }, text },
+    message: { message_id: 1, date: 0, chat: { id: Number(chatId), type: "private" }, text },
   });
   const response = await fetch(`http://127.0.0.1:${home.signalPort}${TELEGRAM_UPDATES_PATH}/${BOT_ID}`, {
     method: "POST",
@@ -619,6 +620,31 @@ try {
     await until(() => host.telegram.filter((value) => value.chatId === CHAT_ID).length >= 2, "second delivery on b");
     return "the link update to a reached b as a linked delivery; the next message to a reached b too";
   });
+
+  await check(
+    "A Telegram /start link sent to home b for a new chat links and delivers on b with no forward",
+    async () => {
+      const host = current;
+      expect(host !== null && host.url === HOME_B_URL, "No host on b.");
+      const { code } = await run(plane().issueTelegramLinkCode(HOST_ID, MACHINE_TOKEN));
+      const before = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
+      const linked = await postTelegram(homeB, `/start ${code}`, DIRECT_CHAT_ID);
+      expect(linked === 200, `link status ${linked}`);
+      await until(
+        () => host.telegram.some((value) => value.chatId === DIRECT_CHAT_ID && value.linked),
+        "linked delivery of the new chat on b",
+      );
+      const message = await postTelegram(homeA, "hello to the new chat", DIRECT_CHAT_ID);
+      expect(message === 200, `message status ${message}`);
+      await until(
+        () => host.telegram.filter((value) => value.chatId === DIRECT_CHAT_ID).length >= 2,
+        "second delivery of the new chat on b",
+      );
+      const after = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
+      expect(after.b.forwarded === before.b.forwarded, `b forwarded ${before.b.forwarded} -> ${after.b.forwarded}`);
+      return `the link update to b was delivered on b with linked true; b forwarded nothing; a forwarded ${after.a.forwarded - before.a.forwarded} for the next message`;
+    },
+  );
 
   await check("The socket on home b resumes on b with its resume token, and events still reach it", async () => {
     const host = current;

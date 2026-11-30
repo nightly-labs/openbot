@@ -532,21 +532,30 @@ export function createRemoteApiApp(
         const route: IngressRoute = { platform: "telegram", botId, chatId: update.chatId };
         const senderAddress = () =>
           forward.kind === "forwarded" ? forward.address : clientAddress(request, remoteAddress);
-        if (!signal.holdsTelegramChat(botId, update.chatId)) {
+        const holdsChat = () => signal.holdsTelegramChat(botId, update.chatId);
+        const linkChat = async () =>
+          update.linkCode
+            ? await runtime.runPromise(signal.linkTelegramChat(botId, update.chatId, update.linkCode))
+            : false;
+        let linked: boolean | null = null;
+        if (!holdsChat()) {
           const moved = await handOff(request, body, remoteAddress);
           if (moved) return moved;
-          const forwarded = await forwardToHome(route, request, body, senderAddress(), forward);
-          if (forwarded) return forwarded;
-          const kept = keepLocally(forward);
-          if (kept === "refuse") return forwardRefusedResponse();
-          if (kept === "unavailable") return emptyResponse(503);
+          if (forward.kind === "direct") linked = await linkChat();
+          if (!holdsChat()) {
+            const forwarded = await forwardToHome(route, request, body, senderAddress(), forward);
+            if (forwarded) return forwarded;
+            const kept = keepLocally(forward);
+            if (kept === "refuse") return forwardRefusedResponse();
+            if (kept === "unavailable") return emptyResponse(503);
+          }
         }
-        const linked = update.linkCode
-          ? await runtime.runPromise(signal.linkTelegramChat(botId, update.chatId, update.linkCode))
-          : false;
-        if (linked && !signal.holdsTelegramChat(botId, update.chatId)) {
-          const forwarded = await forwardToHome(route, request, body, senderAddress(), forward);
-          if (forwarded) return forwarded;
+        if (linked === null) {
+          linked = await linkChat();
+          if (linked && !holdsChat()) {
+            const forwarded = await forwardToHome(route, request, body, senderAddress(), forward);
+            if (forwarded) return forwarded;
+          }
         }
         signal.deliverTelegram(
           botId,
