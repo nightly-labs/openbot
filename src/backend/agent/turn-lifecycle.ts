@@ -1129,7 +1129,7 @@ export class TurnLifecycle {
     )
       return;
     logger.info("A turn ended with no answer after its steps.", { agentId, turnId, provider: source.provider });
-    const notice = sourceText("error.provider.noAnswerAfterSteps", {
+    const notice = sourceText("error.provider.stepsWithoutAnswer", {
       provider: agentProviderDescriptor(source.provider).displayName,
     });
     messages.push({
