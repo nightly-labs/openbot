@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.81.3",
+    "date": "2026-11-30",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Die Schaltfläche „Weiterarbeiten“, die längere Arbeit der Agenten und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Auf der Zeile, die sagt, dass ein Agent vor dem Ende einer Anfrage angehalten hat, erscheint die Schaltfläche „Weiterarbeiten“. Sie sagt dem Agenten, dass er dort weitermachen soll, wo er angehalten hat."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenten arbeiten an langen Anfragen weiter, solange jede Runde Fortschritte macht. Ein Agent hört auf, wenn 3 Runden hintereinander keinen Fortschritt machen, oder nach 30 automatischen Fortsetzungen.",
+          "Agenten wählen kleine Details, etwa einen Namen oder ein Dateiformat, selbst aus und sagen dir, was sie gewählt haben. Sie fragen dich nur, wenn deine Antwort das Ergebnis ändert.",
+          "Die Serverliste, dein Profil und deine Credits aktualisieren sich auf deinen anderen Geräten in etwa 1 Sekunde."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Claude-Code-Agent erholt sich, wenn Claude Code die gespeicherte Sitzung eines Chats nicht finden kann. Vorher scheiterte jede Nachricht mit „No conversation found with session ID“.",
+          "Auf einem verbundenen Server hört ein Agent-Chat nach einigen Nachrichten nicht mehr auf, sich zu aktualisieren.",
+          "Unter Windows friert OpenBot seltener ein, wenn Agentenprogramme starten, stoppen oder geprüft werden, und in den ersten Minuten nach einem Update.",
+          "Wenn Google die Gemini-Modelle deines Tarifs bis zu einer Zurücksetzungszeit sperrt, wartet ein Antigravity-Agent bis zu dieser Zeit oder wechselt zu seinem Ersatzmodell.",
+          "Ein gehosteter Server startet sich einmal selbst neu, wenn seine Agenten 15 Minuten nach dem Start des Servers nicht gestartet sind.",
+          "Die Chat-Suche ist schneller, und Chat-Antworten werden schneller gestreamt."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.2",
     "date": "2026-11-29",
     "notices": [

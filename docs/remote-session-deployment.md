@@ -376,6 +376,81 @@ To roll back one machine, remove it from `REMOTE_SIGNAL_HOMES`, `REMOTE_SIGNAL_H
 one list fails each ticket with `503 remote_not_configured`. Its hosts move at their next ticket, or
 after 20 seconds without Signal when the machine is stopped.
 
+## Hooks name
+
+`hooks.openbot.run` takes generic webhooks, Slack events and Telegram updates on every home. Each
+home sends a request to the home of the ingress socket
+([Ingress on any home](architecture/signal-restart.md#ingress-on-any-home)). `signal.openbot.run`
+keeps its one A record. Do these steps in this order, each with approval:
+
+1. Account service: deploy the Worker that answers `home` in `/v2/remote/route-wake`.
+2. Signal: stage the new commit and hand off one home at a time (`us`, `au`, `sg`, `b`), then the
+   entry `a` last. Check `/health/live` and the `openbot_remote_ingress_forwards_*` metrics on each.
+3. On each home, add `hooks.openbot.run` to `ACME_EXTRA_DOMAINS` (space-separated) in
+   `/opt/openbot/remote/.env.production` and recreate the `acme` container. Check that the
+   certificate names it:
+   `openssl x509 -noout -ext subjectAltName -in /var/lib/docker/volumes/openbot-remote_acme-data/_data/certificates/signal.openbot.run.crt`.
+   `remote/acme/renew.sh` runs `lego run` again each 12 h with `--renew-days 30`. Whether lego adds
+   a new name to a certificate that is not near its end at once is not confirmed. When the name is
+   missing, ask before you remove the certificate files to make lego issue them again.
+4. DNS only, TTL 300: one A record `hooks` for each home address (`a`, `b`, `us`, `au`, `sg`).
+5. Nginx on each home: install `remote/nginx/hooks.openbot.run.conf` next to the
+   `signal.openbot.run` vhost, run `nginx -t`, and reload. On `signal2`, change each `proxy_pass` to
+   `http://127.0.0.1:8091`, the Signal port of that machine.
+6. Check `curl -sS -o /dev/null -w '%{http_code}' -X POST https://hooks.openbot.run/v1/webhooks/x`
+   against each address (`--resolve hooks.openbot.run:443:<address>`). A route that is not linked
+   gives 503 on the entry and on the other homes.
+
+GitHub stays on `signal.openbot.run`, and `hooks.openbot.run` has no GitHub location. Telegram on
+`hooks.openbot.run` takes updates of at most 64 KiB.
+
+Rollback: remove the `hooks` records first, then the Nginx file. A Signal rollback needs no other
+change; an old Signal ignores `home`.
+
+## Ingress socket on the host home
+
+With `SIGNAL_INGRESS_HOME_MODE=on`, the desktop ingress socket connects to the host's own Signal
+home, not to the entry
+([Ingress socket on the host home](architecture/signal-restart.md#ingress-socket-on-the-host-home)).
+Hosts with a Discord route, a GitHub route or the watch relay, and released desktops, stay on the
+entry. Do these steps in this order, each with approval:
+
+1. Signal: deploy the commit with this change on every home (`us`, `au`, `sg`, `b`), then the entry
+   `a` last, as in [Hooks name](#hooks-name). A Signal without it does not forward a Telegram link to
+   the host's home.
+2. Check that every home has the Telegram settings that the entry has. A host on a home sends its
+   Telegram calls and file requests to that home. Compare only the key names, never the values:
+   `ssh <home> "grep -vE '^#|^$' /opt/openbot/remote/.env.production | cut -d= -f1 | sort"`. Each
+   home must list `TELEGRAM_BOT_TOKENS`, `TELEGRAM_WEBHOOK_SECRET` and `TELEGRAM_WEBHOOK_ORIGIN`.
+   Not confirmed for the production homes: nobody read their files for this change.
+3. Account service: deploy the Worker with this change. Its D1 migration
+   `0087_ingress_signal_home.sql` adds one empty column and runs before the new code. The switch is
+   absent, so tickets and route-wake answers do not change.
+4. In a separate PR, add `"SIGNAL_INGRESS_HOME_MODE": "on"` to the production `vars` of
+   `apps/auth-api/wrangler.jsonc` and deploy the Worker. Do not set it in the dashboard: the next
+   deploy removes it. Hosts move to their home when they ask for new ingress tickets. A socket that
+   resumes with a token stays where it is until it asks again.
+5. Check the hosts on each home:
+   `SELECT ingress_signal_home, COUNT(*) FROM remote_hosts WHERE ingress_signal_home IS NOT NULL GROUP BY 1`.
+   On each home, check `openbot_remote_ingress_forwards_*` and that webhooks get 2xx.
+
+Rollback:
+
+1. Set `SIGNAL_INGRESS_HOME_MODE` to `drain` in `wrangler.jsonc` and deploy the Worker. New
+   tickets name the entry and clear the stored home. Route-wake still names the stored home, so
+   events reach the hosts that are still on a home. A host moves when it asks for new tickets: after
+   a desktop restart, a change of its routes, or a restart of its home without a handoff (a cold
+   start refuses older resume tokens). A reconnect after a network loss resumes on the same home.
+2. Wait until
+   `SELECT host_id, ingress_signal_home FROM remote_hosts WHERE ingress_signal_home IS NOT NULL`
+   returns no row.
+3. Remove the variable and deploy the Worker. With `off` and a host still on a home, the other homes
+   forward its events to the entry, which does not hold the socket.
+
+A Worker rollback to a version without this change ignores `ingressHome` and the column. Do it only
+after step 2, for the same reason. A Signal rollback must wait until step 2 too: an old Signal still
+accepts a socket with a claim, but it does not forward Telegram links to the host's home.
+
 ## Required device validation — pending
 
 Use a current desktop B as host, desktop A as a client, and a mobile client from a compatible source.

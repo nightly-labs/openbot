@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -19,6 +19,8 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { cliSpawnTarget } from "./cli";
 import { boundedError, MCP_TOOL_CALL_TIMEOUT_MS, type McpToolArguments, type McpToolCallResult } from "./mcp-probe";
+import type { SpawnTarget } from "./process-confinement";
+import type { ProcessLaunch, StreamedProcess } from "./process-launch";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
 import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP } from "./provider-process-group";
 
@@ -28,6 +30,7 @@ export interface StdioMcpLaunch {
   env: Record<string, string>;
   cwd: string;
   onStartAbandoned?: () => void;
+  launchProcess?: ProcessLaunch | undefined;
 }
 
 export type RelayedMcpToolOutcome = { result: McpToolCallResult } | { error: string };
@@ -57,8 +60,14 @@ interface ServerOutput {
   handshake: Handshake | null;
 }
 
+interface ServerProcess {
+  readonly child: StreamedProcess;
+  readonly forceStop: () => void;
+}
+
 interface RunningServer {
-  child: ChildProcess;
+  child: StreamedProcess;
+  server: ServerProcess;
   initialized: boolean;
   output: ServerOutput;
 }
@@ -72,7 +81,7 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
   const expected = Buffer.from(`Bearer ${token}`);
   const transports = new Set<StreamableHTTPServerTransport>();
   const sessions = new Map<string, StreamableHTTPServerTransport>();
-  const children = new Set<ChildProcess>();
+  const children = new Set<ServerProcess>();
   const running: RunningServer[] = [];
   const abandoned = new WeakSet<StreamableHTTPServerTransport>();
   let starting: RunningServer | null = null;
@@ -85,15 +94,16 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
 
   const launchServer = (transport: StreamableHTTPServerTransport) => {
     const output: ServerOutput = { transport, pending: new Set(), own: new Map(), handshake: null };
-    const child = startServer(launch, output);
-    const entry: RunningServer = { child, initialized: false, output };
+    const server = startServer(launch, output);
+    const { child } = server;
+    const entry: RunningServer = { child, server, initialized: false, output };
     const forget = () => {
-      children.delete(child);
+      children.delete(server);
       if (starting === entry) starting = null;
       const index = running.indexOf(entry);
       if (index >= 0) running.splice(index, 1);
     };
-    children.add(child);
+    children.add(server);
     running.push(entry);
     child.once("exit", forget);
     child.once("error", forget);
@@ -106,7 +116,7 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
     if (!entry || !handshake || handshake.client !== handshakeClient(request)) return null;
     starting = null;
     if (handshake.answer && isJSONRPCErrorResponse(handshake.answer)) {
-      void stopServer(entry.child);
+      void stopServer(entry.server);
       return null;
     }
     entry.output.transport = transport;
@@ -157,7 +167,7 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
       if (transport.sessionId) sessions.delete(transport.sessionId);
       if (!live || live.output.transport !== transport) return;
       if (abandoned.has(transport) && keepStarting(live)) return;
-      void stopServer(live.child);
+      void stopServer(live.server);
     };
     return transport;
   };
@@ -263,17 +273,43 @@ function handshakeClient(request: JSONRPCRequest): string {
   return JSON.stringify([request.params?.protocolVersion, request.params?.capabilities]);
 }
 
-function startServer(launch: StdioMcpLaunch, output: ServerOutput): ChildProcess {
-  const target = cliSpawnTarget(launch.command, launch.args);
+function spawnServer(launch: StdioMcpLaunch, target: SpawnTarget): ServerProcess {
+  const launchProcess = launch.launchProcess;
+  if (launchProcess) {
+    const child = launchProcess({
+      command: target.command,
+      args: target.args,
+      ...(launch.cwd ? { cwd: launch.cwd } : {}),
+      env: launch.env,
+      windowsVerbatimArguments: target.windowsVerbatimArguments,
+    });
+    return { child, forceStop: () => child.kill("SIGKILL") };
+  }
   const child = spawn(target.command, target.args, {
     ...(launch.cwd ? { cwd: launch.cwd } : {}),
     env: launch.env,
-    stdio: ["pipe", "pipe", "ignore"],
+    stdio: ["pipe", "pipe", "pipe"],
     detached: PROVIDER_PROCESS_GROUP,
     windowsVerbatimArguments: target.windowsVerbatimArguments,
     windowsHide: true,
   });
   endProcessGroupOnExit(child);
+  const pid = child.pid;
+  return {
+    child,
+    forceStop: () => {
+      if (pid === undefined) return;
+      try {
+        process.kill(PROVIDER_PROCESS_GROUP ? -pid : pid, "SIGKILL");
+      } catch {}
+    },
+  };
+}
+
+function startServer(launch: StdioMcpLaunch, output: ServerOutput): ServerProcess {
+  const server = spawnServer(launch, cliSpawnTarget(launch.command, launch.args));
+  const { child } = server;
+  child.stderr.resume();
   const buffer = new ReadBuffer();
   const end = () => {
     for (const answer of [...output.own.values()]) answer(null);
@@ -335,23 +371,22 @@ function startServer(launch: StdioMcpLaunch, output: ServerOutput): ChildProcess
     stdout.once("end", drained);
     stdout.once("close", drained);
   });
-  return child;
+  return server;
 }
 
-function stopServer(child: ChildProcess): Promise<void> {
-  const pid = child.pid;
-  if (pid === undefined || child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+function stopServer({ child, forceStop }: ServerProcess): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
   return new Promise((resolve) => {
-    const kill = setTimeout(() => {
-      try {
-        process.kill(PROVIDER_PROCESS_GROUP ? -pid : pid, "SIGKILL");
-      } catch {}
-    }, STOP_GRACE_MS);
-    child.once("exit", () => {
+    const kill = setTimeout(forceStop, STOP_GRACE_MS);
+    const stopped = () => {
       clearTimeout(kill);
+      child.off("exit", stopped);
+      child.off("error", stopped);
       resolve();
-    });
-    child.stdin?.end();
-    child.kill("SIGTERM");
+    };
+    child.once("exit", stopped);
+    child.once("error", stopped);
+    child.stdin.end();
+    if (!child.kill("SIGTERM")) stopped();
   });
 }
