@@ -98,6 +98,7 @@ export const messages = {
   "agent.error.providerNamed": "{provider} 오류",
   "agent.modelSwitch.toastTitle": "{agent}이(가) {model}(으)로 전환했어요",
   "agent.modelSwitch.toastBody": "이전 모델에서 제공자 오류가 발생했어요.",
+  "agent.modelSwitch.toastBodyNoLicense": "Google에 따르면 이 계정은 이전 모델을 사용할 수 없습니다.",
   "agent.modelSwitch.showError": "오류 보기",
   "agent.color.red": "빨강",
   "agent.color.orange": "주황",
