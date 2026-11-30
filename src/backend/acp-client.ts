@@ -3584,7 +3584,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #applyTurnUpdate(thread: AcpThread, turn: AcpTurn, update: SessionUpdate): void {
-    if (!SESSION_STATE_UPDATES.has(update.sessionUpdate)) this.#releaseHeldToolFailures(thread, turn);
+    const heldFailure =
+      update.sessionUpdate === "tool_call_update" &&
+      update.status === "failed" &&
+      turn.unshownTools.has(update.toolCallId);
+    if (!SESSION_STATE_UPDATES.has(update.sessionUpdate) && !heldFailure) this.#releaseHeldToolFailures(thread, turn);
     if (STEER_READ_UPDATES.has(update.sessionUpdate))
       for (const [messageId, accepted] of turn.unreadSteers) if (accepted) turn.unreadSteers.delete(messageId);
     if (!SESSION_STATE_UPDATES.has(update.sessionUpdate)) markAnswered(turn);
@@ -3767,7 +3771,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       turn.toolItems.set(update.toolCallId, item);
       if (update.locations?.length) turn.toolLocations.set(update.toolCallId, update.locations);
       if (this.#holdsUnshownTool(turn, update, reported)) return;
-      if (reported === "in_progress" || reported === "completed") turn.attemptText = false;
+      if (reported === "in_progress" || reported === "completed" || reported === "failed") turn.attemptText = false;
       this.#foldSubagentTool(thread, turn, update.toolCallId, update.content, item);
       const mediaKind = this.#flavor.mediaTools?.kind(update) ?? turn.mediaKinds.get(update.toolCallId);
       if (mediaKind) turn.mediaKinds.set(update.toolCallId, mediaKind);
@@ -3836,16 +3840,20 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
   }
 
-  #closeRetriedAttempt(thread: AcpThread, turn: AcpTurn): void {
-    for (const id of turn.heldToolFailures.keys()) {
-      turn.unshownTools.delete(id);
+  #forgetUnshownTools(turn: AcpTurn): void {
+    for (const id of turn.unshownTools) {
       turn.toolItems.delete(id);
       turn.toolNames.delete(id);
       turn.toolKinds.delete(id);
       turn.toolLocations.delete(id);
       turn.mediaKinds.delete(id);
     }
+    turn.unshownTools.clear();
     turn.heldToolFailures.clear();
+  }
+
+  #closeRetriedAttempt(thread: AcpThread, turn: AcpTurn): void {
+    this.#forgetUnshownTools(turn);
     if (!turn.attemptText) return;
     turn.attemptText = false;
     this.#completeThought(thread, turn);
@@ -4461,6 +4469,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (thread.activeTurn !== turn || turn.completing) return;
     this.#releaseBeforeWakeEcho(thread, turn);
     this.#releaseHeldToolFailures(thread, turn);
+    this.#forgetUnshownTools(turn);
     turn.completing = true;
     endAnswerWait(turn);
     if (this.#flavor.childSessionUpdates) yield* Effect.promise(() => new Promise<void>((next) => setImmediate(next)));
