@@ -1269,6 +1269,12 @@
       "detailSha256": "32aa44496aa4cece24787a2fef51ae6523f65c03881ee897585baf8959e4f8ca"
     },
     {
+      "slug": "socialmediascraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "f104e5645d0397ce42091067e9388a83aeb3765ad21dd1a335a4f91b8ab0707e"
+    },
+    {
       "slug": "searchatlas",
       "version": "1.0.0",
       "featured": false,
