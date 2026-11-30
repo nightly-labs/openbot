@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentEvent,
   type ConversationMessage,
@@ -365,6 +366,78 @@ try {
     const resolution = message.questionPrompt?.resolution;
     assert.deepEqual(Object.keys(resolution?.status === "answered" ? resolution.responses : {}), ["action"]);
     return { agentGot: sent, stored: message.uiBlock };
+  });
+
+  await step("long confirmation previews stay complete in saved messages and late answers", async () => {
+    const sections = [1, 2, 3, 4, 5].map((n) => `Section ${n}\n${`Details for section ${n}. `.repeat(30).trim()}`);
+    const longPreview = sections.join("\n\n");
+    assert.ok(longPreview.length > INPUT_LIMITS.promptQuestion);
+    const { id, spec, message } = ask({ ...draftSpec, preview: longPreview }, "turn-long-preview");
+    const fallbackQuestion = message.questionPrompt?.questions[0]?.question ?? "";
+    assert.ok(fallbackQuestion.length <= INPUT_LIMITS.promptQuestion);
+    assert.ok(message.text.includes("Section 5"), "initial message.text should keep the full preview");
+    await answer(id, asNewClient(spec, { actionId: "send" }), OWNER);
+    assert.ok(message.text.includes("Section 5"), "resolved message.text should keep the full preview");
+
+    const editedSections = [1, 2, 3, 4, 5].map((n) => `Edited ${n}\n${`Updated text ${n}. `.repeat(32).trim()}`);
+    const editedLongPreview = editedSections.join("\n\n");
+    assert.ok(editedLongPreview.length > INPUT_LIMITS.promptQuestion);
+    const editedBlock = ask({ ...draftSpec, preview: longPreview }, "turn-long-edit");
+    await answer(
+      editedBlock.id,
+      { ...asNewClient(editedBlock.spec, { actionId: "send" }), [UI_CONFIRM_PREVIEW_ANSWER_ID]: [editedLongPreview] },
+      OWNER,
+    );
+    assert.ok((editedBlock.message.questionPrompt?.questions[0]?.question.length ?? 0) <= INPUT_LIMITS.promptQuestion);
+    assert.ok(editedBlock.message.text.includes("Edited 5"), "edited message.text should keep the full preview");
+
+    const lateAnswers: string[] = [];
+    const lateSnapshot: ConversationSnapshot = {
+      agentId: "agent-1",
+      threadId: THREAD,
+      activeTurnId: null,
+      revision: 0,
+      messages: [],
+    };
+    const lateRegistry = new AttentionRegistry({
+      conversation: {
+        agentForThread: (threadId) => (threadId === THREAD ? "agent-1" : undefined),
+        publicThreadId: (_agentId, threadId) => threadId,
+        ensureSnapshot: () => lateSnapshot,
+        emitConversation: () => {
+          lateSnapshot.revision += 1;
+        },
+      },
+      browser: {
+        listTabs: () => [],
+        toolCanUseTab: () => false,
+        beginTakeover: () => Effect.void,
+        endTakeover: () => {},
+      },
+      hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
+      routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
+      lateAnswerTarget: () => ({}),
+      sendLateAnswer: (_agentId, _target, text) => {
+        lateAnswers.push(text);
+      },
+      emit: () => {},
+      emitError: () => {},
+      emitRuntimeSnapshot: () => {},
+    });
+    const detachedId = nextRequest++;
+    const normalized = normalizeUiBlockSpec({ ...draftSpec, preview: longPreview });
+    assert(normalized);
+    lateRegistry.surfaceUiBlock(
+      client,
+      { id: detachedId, method: "item/tool/call", params: { threadId: THREAD, turnId: "turn-long-detach" } },
+      { blockId: `block-${detachedId}`, spec: normalized },
+    );
+    lateRegistry.cancelRequest(client, detachedId, true);
+    await runCauseEffect(
+      lateRegistry.respondToPrompt({ requestId: detachedId, answers: asNewClient(normalized, { actionId: "send" }) }),
+    );
+    assert.equal(lateAnswers.length, 1);
+    assert.ok(lateAnswers[0]?.includes("Section 5"), "late answer should keep the full preview");
   });
 
   await step("an unchanged draft adds nothing; a blank one, or an edit with no Edit button, is refused", async () => {
