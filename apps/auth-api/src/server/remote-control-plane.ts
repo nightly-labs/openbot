@@ -480,9 +480,9 @@ const INGRESS_ROUTE_QUERIES: Record<IngressTicketRoute, string> = {
     ORDER BY connected_at DESC LIMIT ?`,
 };
 
-export type SignalIngressHomeMode = "off" | "on" | "drain";
+type SignalIngressHomeMode = "off" | "on" | "drain";
 
-export function signalIngressHomeMode(value: string | undefined): SignalIngressHomeMode {
+function signalIngressHomeMode(value: string | undefined): SignalIngressHomeMode {
   const mode = value?.trim();
   return mode === "on" || mode === "drain" ? mode : "off";
 }
