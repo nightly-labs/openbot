@@ -159,17 +159,28 @@ export async function saveVoiceSettings(change: Partial<VoiceSettings>): Promise
   await SecureStore.setItemAsync(SETTINGS_KEY, JSON.stringify(settings));
 }
 
+let elevenLabsKey: Promise<string | null> | null = null;
+
 export function readElevenLabsKey(): Promise<string | null> {
-  return SecureStore.getItemAsync(ELEVENLABS_KEY);
+  const read = elevenLabsKey ?? SecureStore.getItemAsync(ELEVENLABS_KEY);
+  elevenLabsKey = read;
+  read.catch(() => {
+    if (elevenLabsKey === read) elevenLabsKey = null;
+  });
+  return read;
 }
 
 export async function saveElevenLabsKey(key: string): Promise<void> {
+  elevenLabsKey = null;
   await SecureStore.setItemAsync(ELEVENLABS_KEY, key);
+  elevenLabsKey = Promise.resolve(key);
   useVoiceSettings.setState({ hasElevenLabsKey: true });
 }
 
 export async function removeElevenLabsKey(): Promise<void> {
+  elevenLabsKey = null;
   await SecureStore.deleteItemAsync(ELEVENLABS_KEY);
+  elevenLabsKey = Promise.resolve(null);
   useVoiceSettings.setState({ hasElevenLabsKey: false });
   const { recognition } = useVoiceSettings.getState();
   await saveVoiceSettings({

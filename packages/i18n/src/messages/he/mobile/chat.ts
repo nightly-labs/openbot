@@ -230,6 +230,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "ביטול השתקת המיקרופון",
   "mobile.chat.liveVoice.interrupt": "הפסקה",
   "mobile.chat.liveVoice.end": "סיום השיחה הקולית",
+  "mobile.chat.liveVoice.ended": "השיחה הקולית הסתיימה",
+  "mobile.chat.liveVoice.open": "פתיחת השיחה הקולית",
   "mobile.chat.liveVoice.notSent": "ההודעה לא נשלחה. יש לדבר שוב.",
   "mobile.chat.liveVoice.offline": "השרת לא מחובר. השיחה תימשך כשהוא יתחבר שוב.",
   "mobile.chat.liveVoice.speakFailed": "לא ניתן היה להקריא את התשובה.",
