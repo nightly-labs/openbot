@@ -511,6 +511,17 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "자체 제한이 없는 각 에이전트가 동시에 실행할 수 있는 스레드 수입니다.",
   "mobile.server.settings.agentTaskLimitDefault": "기본값({count})",
+  "mobile.server.settings.agentLimit": "이 서버의 에이전트",
+  "mobile.server.settings.agentLimitDescription": {
+    other: "이 서버에 둘 수 있는 에이전트 수입니다. 지금 에이전트가 {count}개 있습니다.",
+  },
+  "mobile.server.settings.agentLimitDefault": "기본값({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "이 서버의 에이전트가 {count}개를 넘으면 최신 버전이 아닌 OpenBot 앱은 업데이트할 때까지 이 서버에 연결할 수 없습니다.",
+  "mobile.server.settings.agentLimitLoadFailed": "이 서버의 에이전트 제한을 불러올 수 없습니다.",
+  "mobile.server.settings.agentLimitSaveFailed": "에이전트 제한을 저장하지 못했어요. 다시 시도해 주세요.",
+  "mobile.server.settings.agentLimitUnsupported":
+    "여기에서 에이전트 제한을 변경하려면 이 서버의 OpenBot을 업데이트해 주세요.",
   "mobile.server.settings.memoryLimit": "에이전트당 메모리 수",
   "mobile.server.settings.memoryLimitDescription": "이 서버의 각 에이전트가 보관할 수 있는 메모리 수예요.",
   "mobile.server.settings.memoryLimitLoadFailed": "이 서버의 메모리 한도를 불러오지 못했어요.",
