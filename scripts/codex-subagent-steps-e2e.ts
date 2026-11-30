@@ -58,6 +58,13 @@ const readAgent = (threadId, turnId) =>
     answers.set(id, done);
     write({ id, method: "item/tool/call", params: { threadId, turnId, callId: id, namespace: "openbot", tool: "read_agent", arguments: {} } });
   }).then((result) => (result && result.success ? JSON.parse(result.contentItems[0].text).id : "error"));
+let approvals = 0;
+const approve = (threadId, turnId, command) =>
+  new Promise((done) => {
+    const id = "approval-" + ++approvals;
+    answers.set(id, done);
+    write({ id, method: "item/commandExecution/requestApproval", params: { threadId, turnId, itemId: "call-" + approvals, command, cwd: "/tmp" } });
+  }).then((result) => (result && result.decision) || "error");
 async function runTurn(threadId, turnId) {
   const parent = (method, item) => write({ method, params: { threadId, turnId, item } });
   const child = (childThread, method, item) =>
@@ -83,12 +90,19 @@ async function runTurn(threadId, turnId) {
     v2: await readAgent("child-2", "child-turn-2"),
     unknown: await readAgent("child-unknown", "child-turn-x"),
   };
+  const approved = {
+    v1: await approve("child-1", "child-turn", "ls -la"),
+    v2: await approve("child-2", "child-turn-2", "pwd"),
+    unknown: await approve("child-unknown", "child-turn-x", "rm -rf /tmp/x"),
+  };
   parent("item/completed", activity("completed"));
   await step(20);
   consented.ended = await consent("child-2", "child-turn-2");
   readers.ended = await readAgent("child-2", "child-turn-2");
+  approved.ended = await approve("child-2", "child-turn-2", "uname -a");
   parent("item/completed", { type: "agentMessage", id: "consents-" + turnId, text: "Consents: " + JSON.stringify(consented) });
   parent("item/completed", { type: "agentMessage", id: "readers-" + turnId, text: "Readers: " + JSON.stringify(readers) });
+  parent("item/completed", { type: "agentMessage", id: "approvals-" + turnId, text: "Approvals: " + JSON.stringify(approved) });
   const command = { type: "commandExecution", id: "cmd-1", command: "bun test", status: "inProgress" };
   child("child-1", "item/started", command);
   child("child-1", "item/completed", { ...command, status: "completed" });
@@ -171,12 +185,21 @@ interface ConsentCard {
   header: string;
 }
 
+interface ApprovalCard {
+  requestId: string | number;
+  threadId: string;
+  turnId: string;
+  command: string | null;
+}
+
 interface Report {
   passed: boolean;
   cards?: Card[];
   consents?: Record<string, string>;
   readers?: Record<string, string>;
+  approvals?: Record<string, string>;
   consentCards?: ConsentCard[];
+  approvalCards?: ApprovalCard[];
   declineNotices?: number;
   error?: string;
 }
@@ -229,9 +252,24 @@ const agents = new AgentService({
 });
 
 const consentCards: ConsentCard[] = [];
+const approvalCards: ApprovalCard[] = [];
 let declineNotices = 0;
 agents.on("event", (event) => {
   if (event.type === "error" && event.code === "mcp_safety_handoff") declineNotices += 1;
+  if (event.type === "approval") {
+    approvalCards.push({
+      requestId: event.approval.requestId,
+      threadId: event.approval.threadId,
+      turnId: event.approval.turnId,
+      command: event.approval.command,
+    });
+    runCauseEffect(agents.respondToApproval({ requestId: event.approval.requestId, decision: "accept" })).catch(
+      (error: unknown) => {
+        report.error = `The approval answer failed: ${String(error)}`;
+      },
+    );
+    return;
+  }
   if (event.type !== "prompt") return;
   consentCards.push({ threadId: event.threadId, turnId: event.turnId, header: event.questions[0]?.header ?? "" });
   const answer = { [MCP_ELICITATION_DECISION_QUESTION_ID]: ["Allow once"] };
@@ -285,19 +323,33 @@ try {
   const readersText = snapshot.messages.find((message) => message.text.startsWith("Readers: "))?.text ?? "";
   report.readers = readersText ? JSON.parse(readersText.slice("Readers: ".length)) : {};
   const expectedReaders = { v1: agent.id, v2: agent.id, unknown: "error", ended: "error" };
+  const approvalsText = snapshot.messages.find((message) => message.text.startsWith("Approvals: "))?.text ?? "";
+  report.approvals = approvalsText ? JSON.parse(approvalsText.slice("Approvals: ".length)) : {};
+  report.approvalCards = approvalCards;
+  const expectedApprovals = { v1: "accept", v2: "accept", unknown: "decline", ended: "decline" };
   const cardsInParent =
     consentCards.length === 2 &&
     consentCards.every(
       (card) => card.threadId === snapshot.threadId && card.turnId.startsWith("turn-") && card.header === "probe",
     );
+  const approvalCardsInParent =
+    approvalCards.length === 2 &&
+    approvalCards.every(
+      (card) =>
+        card.threadId === snapshot.threadId &&
+        card.turnId.startsWith("turn-") &&
+        String(card.requestId).startsWith("approval-"),
+    );
   report.passed =
     JSON.stringify(report.cards) === JSON.stringify(expected) &&
     JSON.stringify(report.consents) === JSON.stringify(expectedConsents) &&
     JSON.stringify(report.readers) === JSON.stringify(expectedReaders) &&
+    JSON.stringify(report.approvals) === JSON.stringify(expectedApprovals) &&
     cardsInParent &&
+    approvalCardsInParent &&
     declineNotices === 2;
   if (!report.passed)
-    report.error ??= `Expected cards ${JSON.stringify(expected)}, consents ${JSON.stringify(expectedConsents)}, readers ${JSON.stringify(expectedReaders)}, two consent cards in the parent chat and turn, and two decline notices.`;
+    report.error ??= `Expected cards ${JSON.stringify(expected)}, consents ${JSON.stringify(expectedConsents)}, readers ${JSON.stringify(expectedReaders)}, approvals ${JSON.stringify(expectedApprovals)}, two consent cards and two approval cards in the parent chat and turn, and two decline notices.`;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
 } finally {

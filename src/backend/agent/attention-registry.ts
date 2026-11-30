@@ -1317,19 +1317,17 @@ export class AttentionRegistry {
   }
 
   surfaceApproval(client: AgentClient, request: AppServerRequest, kind: AgentApprovalKind): void {
-    const threadId = getString(request.params, "threadId");
-    const turnId = getString(request.params, "turnId") ?? (kind === "file-change" ? String(request.id) : null);
-    const agentId = threadId ? this.#conversation.agentForThread(threadId) : undefined;
-    if (!threadId || !turnId || !agentId) {
+    const owner = this.#requestOwner(request.params, kind === "file-change" ? String(request.id) : null);
+    if (!owner) {
       this.#respondToMalformedApproval(client, request);
       return;
     }
 
     const approval: AgentApproval = {
       requestId: request.id,
-      agentId,
-      threadId: this.#conversation.publicThreadId(agentId, threadId),
-      turnId,
+      agentId: owner.agentId,
+      threadId: owner.publicThreadId,
+      turnId: owner.turnId,
       kind,
       command: commandText(request.params),
       cwd: getString(request.params, "cwd"),
@@ -1338,7 +1336,7 @@ export class AttentionRegistry {
       permissions: kind === "permissions" ? approvalPermissions(request.params) : null,
     };
     if (this.#answerWithoutAsking(client, request, approval)) return;
-    this.#holdApproval({ client, id: request.id, method: request.method, params: request.params, approval });
+    this.#holdApproval({ client, id: request.id, method: request.method, params: owner.params, approval });
   }
 
   readonly awaitToolApproval = Effect.fn("AttentionRegistry.awaitToolApproval")(function* (
@@ -1474,9 +1472,8 @@ export class AttentionRegistry {
   }, Effect.uninterruptible).bind(this);
 
   surfaceLegacyApproval(client: AgentClient, request: AppServerRequest): void {
-    const threadId = getString(request.params, "conversationId");
-    const agentId = threadId ? this.#conversation.agentForThread(threadId) : undefined;
-    if (!threadId || !agentId) {
+    const owner = this.#requestOwner(request.params, String(request.id), "conversationId");
+    if (!owner) {
       this.#respondToMalformedApproval(client, request);
       return;
     }
@@ -1484,9 +1481,9 @@ export class AttentionRegistry {
     const kind: AgentApprovalKind = request.method === "execCommandApproval" ? "command" : "file-change";
     const approval: AgentApproval = {
       requestId: request.id,
-      agentId,
-      threadId: this.#conversation.publicThreadId(agentId, threadId),
-      turnId: getString(request.params, "turnId") ?? String(request.id),
+      agentId: owner.agentId,
+      threadId: owner.publicThreadId,
+      turnId: owner.turnId,
       kind,
       command: commandText(request.params),
       cwd: getString(request.params, "cwd"),
@@ -1495,7 +1492,7 @@ export class AttentionRegistry {
       permissions: null,
     };
     if (this.#answerWithoutAsking(client, request, approval)) return;
-    this.#holdApproval({ client, id: request.id, method: request.method, params: request.params, approval });
+    this.#holdApproval({ client, id: request.id, method: request.method, params: owner.params, approval });
   }
 
   readonly surfaceBrowserTakeover = Effect.fn("AttentionRegistry.surfaceBrowserTakeover")(function* (
@@ -2368,9 +2365,13 @@ export class AttentionRegistry {
     return mcpToolCallConsent(params) && this.#answersForAgent(agentId);
   }
 
-  #requestOwner(params: unknown): { agentId: string; publicThreadId: string; turnId: string; params: unknown } | null {
-    const threadId = getString(params, "threadId");
-    const turnId = getString(params, "turnId");
+  #requestOwner(
+    params: unknown,
+    fallbackTurnId: string | null = null,
+    threadKey: "threadId" | "conversationId" = "threadId",
+  ): { agentId: string; publicThreadId: string; turnId: string; params: unknown } | null {
+    const threadId = getString(params, threadKey);
+    const turnId = getString(params, "turnId") ?? fallbackTurnId;
     if (!threadId || !turnId) return null;
     const agentId = this.#conversation.agentForThread(threadId);
     if (agentId)
@@ -2382,7 +2383,7 @@ export class AttentionRegistry {
       agentId: parent.agentId,
       publicThreadId: this.#conversation.publicThreadId(parent.agentId, parent.threadId),
       turnId: parent.turnId,
-      params: { ...params, threadId: parent.threadId, turnId: parent.turnId },
+      params: { ...params, [threadKey]: parent.threadId, turnId: parent.turnId },
     };
   }
 
