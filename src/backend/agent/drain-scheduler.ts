@@ -414,7 +414,7 @@ export class DrainScheduler {
     }
     if (
       agent &&
-      this.#providers.signInRequired(providerForAgent(agent)) &&
+      this.#providers.signInRequired(providerForAgent(agent), agent.hermesProfileId) &&
       this.#waitsForSignIn(this.#mailbox.nextQueued(agentId, taskId)?.delivery)
     )
       return "sign-in";
@@ -488,7 +488,7 @@ export class DrainScheduler {
   }
 
   #providerHold(agentId: string): "providers-not-ready" | "provider-cli-replaced" | "endpoint-reload" | null {
-    if (!this.#providers.isReady()) return "providers-not-ready";
+    if (!this.#providerReady(agentId)) return "providers-not-ready";
     if (this.#deliveryProviders(agentId).some((provider) => this.#providers.isReplacingCli(provider)))
       return "provider-cli-replaced";
     if (this.awaitsEndpointReload(agentId)) return "endpoint-reload";
@@ -585,7 +585,7 @@ export class DrainScheduler {
     const key = laneKey(lane);
     if (this.#hooks.isStopping() || this.#scheduledDrains.has(key)) return false;
     const hold =
-      (!this.#providers.isReady() && "providers-not-ready") ||
+      (!this.#providerReady(lane.agentId) && "providers-not-ready") ||
       (this.#drainingLanes.has(key) && "drain-running") ||
       this.#heldBy(lane) ||
       (this.#heldByMachine(lane) && "machine");
@@ -677,6 +677,11 @@ export class DrainScheduler {
     if (this.#slots.mayStart(key)) return false;
     this.#slotWaiters.add(key);
     return true;
+  }
+
+  #providerReady(agentId: string): boolean {
+    const agent = this.#store.get(agentId);
+    return this.#providers.isReady(agent ? { ...agent, provider: providerForAgent(agent) } : undefined);
   }
 
   #mayStartNow(lane: Lane): boolean {
@@ -1207,7 +1212,9 @@ export class DrainScheduler {
           if (
             error instanceof ProviderTurnActiveError ||
             resumeTimedOut ||
-            (recipient && this.#providers.signInRequired(providerForAgent(recipient)) && this.#waitsForSignIn(delivery))
+            (recipient &&
+              this.#providers.signInRequired(providerForAgent(recipient), recipient.hermesProfileId) &&
+              this.#waitsForSignIn(delivery))
           ) {
             if (
               (error instanceof ProviderTurnActiveError || resumeTimedOut) &&
@@ -1557,7 +1564,9 @@ export class DrainScheduler {
       this.#providers.status().providers?.find((status) => status.id === provider)?.message === error.message;
     if (statusText && matchingSourceKeys(error.message).some((key) => PROVIDER_MISSING_KEYS.has(key)))
       return error.message;
-    const signInText = error instanceof ProviderSignInError || (this.#providers.signInRequired(provider) && statusText);
+    const signInText =
+      error instanceof ProviderSignInError ||
+      (this.#providers.signInRequired(provider, recipient.hermesProfileId) && statusText);
     if (signInText && isFixedSourceText(error.message)) return error.message;
     if (signInText || classifyUserError(error) === "auth")
       return sourceText("error.provider.signInExpired", { provider: providerLabel(provider) });

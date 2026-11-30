@@ -1,6 +1,6 @@
 import type { OpenBotDesktopApi } from "@openbot/contracts/ipc";
 
-export interface AgentsPort {
+export interface AgentsPort extends Pick<OpenBotDesktopApi, "listHermesProfiles" | "listHermesModels"> {
   agent: Pick<
     OpenBotDesktopApi["agent"],
     | "createAgent"

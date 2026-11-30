@@ -466,6 +466,8 @@ export interface AcpSavedSignInCheck {
 }
 
 export interface AcpProviderOptions {
+  /** Stable profile identity. Absent keeps released raw session IDs. */
+  sessionNamespace?: string;
   provider: AgentProvider;
   history?: AcpHistoryPersistence | undefined;
   label?: string;
@@ -665,6 +667,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       provider: this.options.provider,
       cli: this.#cli,
       argv: this.options.argv,
+      sessionNamespace: this.options.sessionNamespace,
       env: this.options.env,
       extraEnv: this.options.extraEnv,
       confine: this.options.confine,
@@ -696,6 +699,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     request: ProviderHistoryRequest,
     consume: ProviderHistoryConsumer,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
+    if (this.options.sessionNamespace && !request.threadId.startsWith(this.options.sessionNamespace))
+      return yield* providerFailure(
+        new MissingAcpSessionError(`ACP session not found: ${request.threadId}`, "different profile"),
+      );
     const history = this.options.history;
     const reader = history?.read;
     const append = history?.append;
@@ -1154,6 +1161,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     timeoutMs?: number,
   ): Effect.fn.Return<T, ProviderClientOperationError> {
     const sessionId = getString(params, "threadId");
+    if (sessionId && this.options.sessionNamespace && !sessionId.startsWith(this.options.sessionNamespace))
+      return yield* providerFailure(
+        new MissingAcpSessionError(`ACP session not found: ${sessionId}`, "different profile"),
+      );
     const transport = (sessionId ? this.#threads.get(sessionId)?.transport : null) ?? this.#transport;
     const ended = transport.ended;
     let result = yield* Effect.result(this.#requestEffect(method, params, decoder, timeoutMs));

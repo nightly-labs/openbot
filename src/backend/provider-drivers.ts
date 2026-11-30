@@ -77,6 +77,7 @@ import {
 } from "./custom-acp-agents-client";
 import { isMissingFileError } from "./file-errors";
 import { GrokAgentClient } from "./grok-client";
+import { type HermesRuntimeContext, resolveHermesRuntime } from "./hermes-profiles";
 import { hermesSettingsEnvironment } from "./hermes-settings";
 import { isPythonKimiCli, kimiPythonLoginEnv, kimiPythonSavedRegionEnv, type SignInRegion } from "./kimi-region";
 import { kimiSavedSignInCheck, kimiSavedSignInVersion } from "./kimi-sign-in-check";
@@ -125,6 +126,7 @@ import {
   grokHomeDirectory,
   hermesHome,
   hermesStatePaths,
+  hermesStatePathsForHome,
   kimiCodeStatePaths,
   kimiStatePaths,
   mistralHomeDirectory,
@@ -376,6 +378,64 @@ function confineClineTarget(target: SpawnTarget, confinement: ProcessConfinement
 
 const HERMES_ARGV: readonly string[] = ["acp"];
 
+function hermesClient(
+  cli: AgentCliInfo,
+  timeout: number,
+  context: ProviderClientContext,
+  confinement?: ProcessConfinement,
+  profileGeneration = false,
+): AgentClient {
+  const profile = context.hermesProfile;
+  const selected = profile?.profileId;
+  const environment = () => {
+    if (!profile && profileGeneration) return hermesSettingsEnvironment(process.env, context.providerStateDirectory);
+    const agent = context.agentEnvironment?.() ?? {};
+    const inherited = { ...process.env, ...agent };
+    if (!profile || selected === undefined)
+      return { ...hermesSettingsEnvironment(inherited, context.providerStateDirectory), ...agent };
+    resolveHermesRuntime(selected, { ...inherited, HERMES_HOME: profile.home });
+    return {
+      ...hermesSettingsEnvironment(inherited, context.providerStateDirectory, profile.home),
+      ...agent,
+      HERMES_HOME: profile.home,
+    };
+  };
+  return new AcpAgentClient(cli, timeout, {
+    launchProcess: context.launchProcess,
+    provider: "hermes",
+    flavor: HERMES_ACP_FLAVOR,
+    argv: selected === undefined ? HERMES_ARGV : ["--profile", selected, ...HERMES_ARGV],
+    env: {},
+    extraEnv: environment,
+    ...(profile && selected !== undefined ? { sessionNamespace: `hermes:${profile.identity}:` } : {}),
+    ...(profileGeneration ? { profileGeneration: true } : {}),
+    ...(confinement
+      ? {
+          confine: (target: SpawnTarget) => {
+            if (!profile || selected === undefined)
+              return confineHermesTarget(target, confinement, { ...process.env, ...context.agentEnvironment?.() });
+            resolveHermesRuntime(selected, { ...process.env, HERMES_HOME: profile.home });
+            const installRoot = selected === "default" ? profile.home : dirname(dirname(profile.home));
+            return confineSpawnTarget(target, confinement, hermesStatePathsForHome(profile.home, installRoot));
+          },
+        }
+      : {}),
+    signInMessage: sourceText("error.provider.hermesSignIn"),
+    authenticate: requireHermesProvider,
+    servesModel: context.servesModel,
+    ...(profileGeneration
+      ? {}
+      : {
+          mcpServers: context.mcpServers,
+          fitImage: context.fitImage,
+          reportMcpDrops: context.reportMcpDrops,
+          mcpToolRuntimes: context.mcpToolRuntimes,
+          mcpEndpoint: context.mcpEndpoint,
+          history: context.history?.("hermes"),
+        }),
+  });
+}
+
 const HERMES_NOUS_SIGN_IN: readonly string[] = ["auth", "add", "nous", "--type", "oauth"];
 
 const HERMES_SETUP_METHOD = "hermes-setup";
@@ -442,6 +502,7 @@ const MISTRAL_ENV: Readonly<Record<string, string>> = {
 const MISTRAL_ARGV: readonly string[] = [];
 
 export interface ProviderClientContext {
+  readonly hermesProfile?: HermesRuntimeContext;
   apiKey(provider: AgentProviderId): string | null;
   readonly accountKeys?: ProviderAccountKeys;
   readonly history?: (provider: AgentProviderId) => AcpHistoryPersistence | undefined;
@@ -1404,49 +1465,8 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     },
     signInFiles: () => ["auth.json", ".env", "config.yaml"].map((name) => join(hermesHome(), name)),
     resolveCli: (options) => resolveHermesCli({ launchProcess: options?.launchProcess }),
-    createClient: (cli, timeout, context, confinement) =>
-      new AcpAgentClient(cli, timeout, {
-        launchProcess: context.launchProcess,
-        provider: "hermes",
-        flavor: HERMES_ACP_FLAVOR,
-        argv: HERMES_ARGV,
-        env: {},
-        ...(confinement
-          ? {
-              confine: (target) =>
-                confineHermesTarget(target, confinement, { ...process.env, ...context.agentEnvironment?.() }),
-            }
-          : {}),
-        extraEnv: () => {
-          const agentEnvironment = context.agentEnvironment?.() ?? {};
-          return {
-            ...hermesSettingsEnvironment({ ...process.env, ...agentEnvironment }, context.providerStateDirectory),
-            ...agentEnvironment,
-          };
-        },
-        signInMessage: sourceText("error.provider.hermesSignIn"),
-        authenticate: requireHermesProvider,
-        servesModel: context.servesModel,
-        mcpServers: context.mcpServers,
-        fitImage: context.fitImage,
-        reportMcpDrops: context.reportMcpDrops,
-        mcpToolRuntimes: context.mcpToolRuntimes,
-        mcpEndpoint: context.mcpEndpoint,
-        history: context.history?.("hermes"),
-      }),
-    createProfileClient: (cli, timeout, context) =>
-      new AcpAgentClient(cli, timeout, {
-        launchProcess: context.launchProcess,
-        provider: "hermes",
-        flavor: HERMES_ACP_FLAVOR,
-        argv: HERMES_ARGV,
-        profileGeneration: true,
-        env: {},
-        extraEnv: () => hermesSettingsEnvironment(process.env, context.providerStateDirectory),
-        signInMessage: sourceText("error.provider.hermesSignIn"),
-        authenticate: requireHermesProvider,
-        servesModel: context.servesModel,
-      }),
+    createClient: (cli, timeout, context, confinement) => hermesClient(cli, timeout, context, confinement),
+    createProfileClient: (cli, timeout, context) => hermesClient(cli, timeout, context, undefined, true),
     authState: (account) => ({ kind: "hermes", email: account?.email ?? null }),
     validateAccount: () => undefined,
   },

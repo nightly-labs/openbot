@@ -175,28 +175,40 @@ export function hermesHome(
   home = homedir(),
   platform: NodeJS.Platform = process.platform,
 ): string {
-  const root = hermesConfiguredHome(env, home, platform);
-  return isHermesProfile(root) ? root : hermesActiveProfile(root);
+  const configured = hermesConfiguredHome(env, home, platform);
+  return isHermesProfile(configured) ? configured : hermesActiveProfile(configured);
 }
 
 function hermesConfiguredHome(env: NodeJS.ProcessEnv, home: string, platform: NodeJS.Platform): string {
-  const configured = env.HERMES_HOME?.trim();
-  return configured
-    ? configured === "~" || configured.startsWith("~/")
-      ? join(home, configured.slice(1))
-      : configured
-    : platform === "win32"
-      ? join(env.LOCALAPPDATA?.trim() || join(home, "AppData", "Local"), "hermes")
-      : join(home, ".hermes");
+  const expanded = env.HERMES_HOME?.trim().replace(
+    /\$\{([^}]+)\}|\$([A-Za-z0-9_]+)/gu,
+    (match, braced, name) => env[braced ?? name] ?? match,
+  );
+  const configured =
+    platform === "win32" ? expanded?.replace(/%([^%]+)%/gu, (match, name) => env[name] ?? match) : expanded;
+  if (configured)
+    return resolve(
+      configured === "~" || configured.startsWith("~/") || (platform === "win32" && configured.startsWith("~\\"))
+        ? join(home, configured.slice(1))
+        : configured,
+    );
+  const suffix = env.HERMES_DATA_DIR_SUFFIX ?? "";
+  return platform === "win32"
+    ? join(env.LOCALAPPDATA?.trim() || join(home, "AppData", "Local"), `hermes${suffix}`)
+    : join(home, `.hermes${suffix}`);
+}
+
+export function hermesRoot(
+  env: NodeJS.ProcessEnv = process.env,
+  home = homedir(),
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const configured = hermesConfiguredHome(env, home, platform);
+  return isHermesProfile(configured) ? dirname(dirname(configured)) : configured;
 }
 
 function isHermesProfile(path: string): boolean {
   return basename(dirname(path)) === "profiles";
-}
-
-function hermesInstallStates(env: NodeJS.ProcessEnv, home: string): string {
-  const configured = hermesConfiguredHome(env, home, process.platform);
-  return join(isHermesProfile(configured) ? dirname(dirname(configured)) : configured, "installs");
 }
 
 function hermesActiveProfile(root: string): string {
@@ -215,7 +227,13 @@ function hermesActiveProfile(root: string): string {
 }
 
 export function hermesStatePaths(env: NodeJS.ProcessEnv = process.env, home = homedir()): ProviderStatePaths {
-  const root = hermesHome(env, home);
+  return hermesStatePathsForHome(hermesHome(env, home), hermesRoot(env, home));
+}
+
+export function hermesStatePathsForHome(
+  root: string,
+  installRoot = isHermesProfile(root) ? dirname(dirname(root)) : root,
+): ProviderStatePaths {
   return {
     writable: [root],
     protected: [
@@ -240,7 +258,7 @@ export function hermesStatePaths(env: NodeJS.ProcessEnv = process.env, home = ho
       "bootstrap-cache",
       "tools",
     ].map((name) => join(root, name)),
-    lockFilesIn: [hermesInstallStates(env, home)],
+    lockFilesIn: [join(installRoot, "installs")],
   };
 }
 

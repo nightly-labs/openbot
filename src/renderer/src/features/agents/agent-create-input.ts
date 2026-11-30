@@ -3,7 +3,7 @@ import { createAgentInitialMessage } from "@openbot/ui/features/agents/agent-ini
 import type { FirstAgentDraft } from "@openbot/ui/features/agents/FirstAgentSetup";
 
 export type NewAgentDraft = Pick<FirstAgentDraft, "name" | "purpose" | "avatarSeed" | "avatarHue" | "avatarColor"> &
-  Partial<Pick<FirstAgentDraft, "provider" | "model" | "reasoningEffort" | "providerAccountId">>;
+  Partial<Pick<FirstAgentDraft, "provider" | "model" | "reasoningEffort" | "providerAccountId" | "hermesProfileId">>;
 
 export function newAgentInput(
   draft: NewAgentDraft,
@@ -22,6 +22,7 @@ export function newAgentInput(
           model: draft.model,
           ...(draft.reasoningEffort ? { reasoningEffort: draft.reasoningEffort } : {}),
           ...(draft.providerAccountId ? { providerAccountId: draft.providerAccountId } : {}),
+          ...(draft.hermesProfileId === undefined ? {} : { hermesProfileId: draft.hermesProfileId }),
         }
       : {}),
     initialMessage: createAgentInitialMessage(draft, welcomeSupported),

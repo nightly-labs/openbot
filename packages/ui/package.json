@@ -87,6 +87,7 @@
     "./features/agents/AgentSearchSelect": "./src/features/agents/AgentSearchSelect.tsx",
     "./features/agents/AgentDeleteUndoToast": "./src/features/agents/AgentDeleteUndoToast.tsx",
     "./features/agents/AgentTemplateInstallDialog": "./src/features/agents/AgentTemplateInstallDialog.tsx",
+    "./features/agents/HermesProfileSelect": "./src/features/agents/HermesProfileSelect.tsx",
     "./features/agents/FirstAgentSetup": "./src/features/agents/FirstAgentSetup.tsx",
     "./features/agents/agent-creation-model": "./src/features/agents/agent-creation-model.ts",
     "./features/agents/agent-initial-message": "./src/features/agents/agent-initial-message.ts",

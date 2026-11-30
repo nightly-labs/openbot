@@ -1,6 +1,11 @@
 import { feedbackSentIssue } from "@openbot/contracts/feedback";
 import { serverInstallEvent } from "@openbot/contracts/hosted-servers";
-import type { ConversationMessage, ConversationSearchPage, QueueDeliveryStatus } from "@openbot/contracts/ipc";
+import type {
+  ClientAgentSummary,
+  ConversationMessage,
+  ConversationSearchPage,
+  QueueDeliveryStatus,
+} from "@openbot/contracts/ipc";
 import {
   AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE,
   AGENT_WELCOME_ITEM_TYPE,
@@ -30,8 +35,6 @@ import {
 import { sourceText as englishSourceText } from "@openbot/i18n/source";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 
-export { toAgentProfile } from "@openbot/ui/features/agents/agent-profile";
-
 import type {
   AgentDeliveryMarkerStatus,
   AgentMessage,
@@ -40,10 +43,18 @@ import type {
   ChatActionMarkerModel,
   ComposerThreadMessageMatch,
 } from "@openbot/ui/data";
+import { toAgentProfile as toSharedAgentProfile } from "@openbot/ui/features/agents/agent-profile";
 import { formatChatTimestamp } from "@openbot/ui/features/conversation/chat-timestamp";
 import type { TaskListItem } from "@openbot/ui/features/conversation/TaskList";
 import { currentText } from "@openbot/ui/text";
 import { isRoutineEventItem } from "./features/conversation/conversation-read-state";
+
+export function toAgentProfile(stored: ClientAgentSummary): AgentProfile {
+  return {
+    ...toSharedAgentProfile(stored),
+    ...(stored.hermesProfileId === undefined ? {} : { hermesProfileId: stored.hermesProfileId }),
+  };
+}
 
 function feedbackSentTitle(text: string): string {
   for (const key of ["status.agent.feedbackSent", "status.agent.feedbackWithdrawn"] as const) {
@@ -252,6 +263,7 @@ export function agentProfilesEqual(left: AgentProfile, right: AgentProfile): boo
     left.model === right.model &&
     left.reasoningEffort === right.reasoningEffort &&
     left.providerAccountId === right.providerAccountId &&
+    left.hermesProfileId === right.hermesProfileId &&
     JSON.stringify(left.backupModels) === JSON.stringify(right.backupModels) &&
     (left.additionalFolders ?? []).join("\n") === (right.additionalFolders ?? []).join("\n") &&
     (left.excludedFolders ?? []).join("\n") === (right.excludedFolders ?? []).join("\n") &&

@@ -4,6 +4,12 @@ import type { AccountUsageLimit, AgentAuthState } from "./ipc-agent-status";
 import type { ExternalDestination } from "./ipc-app-auth";
 import { isOneOf, isString } from "./runtime-values";
 
+export const MAX_HERMES_PROFILE_IDS = 4096;
+
+export function isHermesProfileId(value: unknown): value is string {
+  return isString(value) && /^[a-z0-9][a-z0-9_-]{0,63}$/u.test(value);
+}
+
 export const AGENT_PROVIDERS = [
   "codex",
   "claude",
