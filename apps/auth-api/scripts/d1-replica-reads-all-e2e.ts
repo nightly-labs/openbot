@@ -392,6 +392,10 @@ async function measure() {
     APNS_KEY_ID: "KEY1234567",
     APNS_TEAM_ID: "TEAM123456",
     APNS_TOPIC: "run.openbot.app",
+    APNS_PROVIDER_TOKEN: {
+      idFromName: (name: string) => name,
+      get: () => ({ token: async () => ({ value: "provider-token", issuedAt: Math.floor(Date.now() / 1_000) }) }),
+    },
   };
 
   const outbound: string[] = [];

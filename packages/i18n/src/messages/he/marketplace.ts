@@ -170,6 +170,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "אפשר להגיב לפוסט ב-X ולתייג את @openbot_. התשובה ממתינה בצ'אט של X.",
   "marketplace.app.onePasswordCategory": "ניהול כניסות ופרטי גישה",
   "marketplace.app.yourApps": "האפליקציות שלך",
+  "marketplace.app.off": "כבויה",
   "marketplace.app.addCustom": "הוספה מותאמת אישית",
   "marketplace.app.server": "שרת",
   "marketplace.app.command": "פקודה",

@@ -220,13 +220,15 @@ function inWindow(window: Window, versionColumn: string, end = window.to): strin
   return `(${versionColumn} = '${window.version}' AND created_at >= ${at(window.from)} AND created_at < ${at(end)})`;
 }
 
+const knownDesktopStart = "properties['host_kind'] != 'server' AND properties['start_kind'] != 'unknown'";
+
 const startsSql = (windows: readonly Window[]) => `SELECT
   properties['app_version'] AS version,
   ${group} AS grp,
   count() AS starts,
   uniqExact(profile_id) AS computers,
-  countIf(properties['host_kind'] != 'server') AS desktop_starts,
-  countIf(properties['host_kind'] != 'server' AND isNotNull(${number("workspace_ready_ms")})) AS finished,
+  countIf(${knownDesktopStart}) AS known_desktop_starts,
+  countIf(${knownDesktopStart} AND isNotNull(${number("workspace_ready_ms")})) AS finished,
   uniqExactIf(profile_id, properties['start_kind'] = 'updated') AS updated_computers,
   quantileExactIf(0.5)(${number("workspace_ready_ms")}, properties['host_kind'] != 'server') AS ready_p50
 FROM events
@@ -396,7 +398,7 @@ function compare(
     });
     const startCount = pick(starts, "starts");
     const computerCount = pick(starts, "computers");
-    const desktopStarts = pick(starts, "desktop_starts");
+    const desktopStarts = pick(starts, "known_desktop_starts");
     const ofComputers = (column: string) => {
       const affected = pick(exits, column);
       return {
@@ -571,7 +573,7 @@ function verdict(report: Report): string {
 function summary(report: Report): string {
   return `Release health: ${report.next.version} against ${report.previous.version}, the first ${report.hours.toFixed(1)} h after each release (production)
 ${verdict(report)}
-"!" worse, "?" to watch, "~" not enough data. n is starts for finished starts, computers that started the release for crash and hang shares, and installs for arrivals. Rows per 100 starts are for information only.`;
+"!" worse, "?" to watch, "~" not enough data. n is starts that are not the first start after an install (start kind not unknown) for finished starts, computers that started the release for crash and hang shares, and installs for arrivals. Rows per 100 starts are for information only.`;
 }
 
 function buildDirectory(): string {

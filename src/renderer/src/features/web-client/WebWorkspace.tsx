@@ -276,6 +276,8 @@ import {
   withSideThreadAttention,
 } from "../agents/agent-thread-attention";
 import { withHostAccountUsage, withHostProfileAccount } from "../agents/host-provider-accounts";
+import { showMcpStartFailureToast } from "../agents/mcp-start-failure-toast";
+import { showModelSwitchErrorToast } from "../agents/model-switch-error-toast";
 import { createRemoteAgentAdmin, updateRemoteAgent } from "../agents/remote-agent-admin";
 import type { ServerBrowserProfilesOptions } from "../browser/ServerBrowserProfilesPanel";
 import { createBrowserProfilesStore } from "../browser/stores/browser-profiles-store";
@@ -2250,6 +2252,17 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         );
         return;
       }
+      if (event.type === "model-switch-error") {
+        const agent = workspace.state.agents.find((candidate) => candidate.id === event.agentId);
+        if (agent && serverId)
+          showModelSwitchErrorToast({
+            key: `${serverId}:${event.agentId}`,
+            agentName: agent.name,
+            model: event.model,
+            reason: event.reason,
+          });
+        return;
+      }
       if (event.type !== "error") return;
       if (event.agentId && serverId) {
         const key = composerDraftKey({ agentId: event.agentId, serverId });
@@ -2280,8 +2293,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       const description = readableAgentError(remoteAgentError(event.message));
       if (!claimErrorToast(description)) return;
       if (event.code === "mcp_server_not_started") {
-        toast.error(t("agent.error.mcpNotStarted"), {
-          ...{ description },
+        showMcpStartFailureToast(server()?.id ?? "", description, {
           ...(serverCanManageMcp(server())
             ? { action: { label: t("agent.error.openMarketplace"), onClick: openMarketplace } }
             : {}),

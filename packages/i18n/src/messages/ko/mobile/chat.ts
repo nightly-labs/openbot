@@ -225,6 +225,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "마이크 음소거 해제",
   "mobile.chat.liveVoice.interrupt": "끼어들기",
   "mobile.chat.liveVoice.end": "음성 대화 종료",
+  "mobile.chat.liveVoice.ended": "음성 대화가 종료됨",
+  "mobile.chat.liveVoice.open": "음성 대화 열기",
   "mobile.chat.liveVoice.notSent": "메시지를 보내지 못했어요. 다시 말씀해 주세요.",
   "mobile.chat.liveVoice.offline": "서버에 연결되지 않았어요. 다시 연결되면 대화를 이어갈게요.",
   "mobile.chat.liveVoice.speakFailed": "답변을 소리 내어 읽지 못했어요.",

@@ -299,6 +299,7 @@ interface Probe {
   seeded: SeededRoutes;
   webhooks: boolean;
   delivered: string[];
+  slackBodyBytes: number[];
   states: string[];
   onlineCount: () => number;
   release: () => void;
@@ -328,10 +329,12 @@ async function probe(hostId: string, platforms: readonly MessagingPlatform[], we
   });
   const states: string[] = [];
   const delivered: string[] = [];
+  const slackBodyBytes: number[] = [];
   ingress.onState((state) => states.push(state));
   ingress.handle((workspaceId, delivery) =>
     Effect.sync(() => {
       delivered.push(`${delivery.platform}:${workspaceId}`);
+      if (delivery.platform === "slack") slackBodyBytes.push(delivery.body.byteLength);
       return { status: 200 as const };
     }),
   );
@@ -351,6 +354,7 @@ async function probe(hostId: string, platforms: readonly MessagingPlatform[], we
     seeded,
     webhooks,
     delivered,
+    slackBodyBytes,
     states,
     onlineCount: () => states.filter((state) => state === "online").length,
     release: () => {
@@ -360,6 +364,32 @@ async function probe(hostId: string, platforms: readonly MessagingPlatform[], we
 }
 
 let updateId = 0;
+
+const LARGE_SLACK_BODY_BYTES = 300 * 1024;
+
+async function deliverSlackBody(entry: Probe, bytes: number) {
+  entry.slackBodyBytes.length = 0;
+  const timestamp = String(Math.floor(Date.now() / 1_000));
+  updateId += 1;
+  const empty = JSON.stringify({
+    type: "event_callback",
+    api_app_id: SLACK_APP_ID,
+    team_id: entry.seeded.slackTeamId,
+    event_id: `Ev${updateId}`,
+    event: { type: "app_mention", user: "U0SENDER", channel: "C0INGRESS", text: "", ts: `${updateId}.000001` },
+  });
+  const body = empty.replace('"text":""', `"text":"${"x".repeat(bytes - empty.length)}"`);
+  const response = await fetch(`${signalHttp}${SLACK_EVENTS_PATH}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-slack-request-timestamp": timestamp,
+      "x-slack-signature": `v0=${hmac(SLACK_SIGNING_SECRET, `v0:${timestamp}:${body}`)}`,
+    },
+    body,
+  });
+  return { status: response.status, bodyBytes: [...entry.slackBodyBytes] };
+}
 
 async function deliver(entry: Probe) {
   entry.delivered.length = 0;
@@ -533,6 +563,13 @@ try {
     "Before the move: Signal delivers Slack, Telegram and webhook events to the real SignalIngress",
     firstDeliveries.every((entry) => entry.passed),
     firstDeliveries,
+  );
+  const largeSlack = await deliverSlackBody(full, LARGE_SLACK_BODY_BYTES);
+  const largeSlackThen = await deliver(full);
+  check(
+    "A Slack event of 300 KiB reaches the real SignalIngress, and the socket stays open for the next event",
+    largeSlack.status === 200 && largeSlack.bodyBytes.includes(LARGE_SLACK_BODY_BYTES) && largeSlackThen.passed,
+    { large: largeSlack, next: largeSlackThen },
   );
 
   const oldHost = await rawHost("host-resume-old-hello");
