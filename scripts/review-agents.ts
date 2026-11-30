@@ -1,4 +1,5 @@
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
+import { cloudflareAccessHeaders } from "./cloudflare-access-headers";
 import { listingsWithoutCards, outDirectoryArgument, refreshCardAfterReview, runCardCommand } from "./marketplace-card";
 
 const [command, targetId, ...rest] = process.argv.slice(2);
@@ -7,7 +8,7 @@ const token = process.env.SKILLS_ADMIN_TOKEN;
 
 if (!token) throw new Error("SKILLS_ADMIN_TOKEN is required.");
 
-const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+const headers = { ...cloudflareAccessHeaders(), Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
 const api = { apiUrl, token };
 
 if (command === "list") {
@@ -32,7 +33,6 @@ if (command === "list") {
           .trim()
       : undefined;
   if (command === "reject" && !note) throw new Error("Rejecting an agent requires --note <reason>.");
-  // The card belongs to the listing's approved version, so it needs the agent id of this version.
   const agentId = command === "approve" ? await submissionAgentId(targetId) : null;
   const response = await fetch(
     new URL(`/v1/marketplace/agents/admin/submissions/${encodeURIComponent(targetId)}`, apiUrl),
@@ -59,7 +59,6 @@ if (command === "list") {
   );
   if (!response.ok) throw new Error(await response.text());
   process.stdout.write(`${rest[0] === "on" ? "Verified" : "Unverified"} ${targetId}.\n`);
-  // The card shows the shield after the name.
   await refreshCardAfterReview(api, "agent", targetId);
 } else if (command === "card" && targetId) {
   await runCardCommand(api, "agent", [targetId], outDirectoryArgument(rest));

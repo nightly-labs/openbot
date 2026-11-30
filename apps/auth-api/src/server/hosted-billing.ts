@@ -1,7 +1,8 @@
 import { Effect } from "effect";
 import { createAccountAnalytics } from "./account-analytics";
+import { withAccountLiveCredits } from "./account-live";
 import { BillingOss } from "./billing-oss";
-import { purchaseAlertText } from "./billing-purchase";
+import { creditPurchaseAlertText, purchaseAlertText } from "./billing-purchase";
 import { BillingSales } from "./billing-sales";
 import { BillingService } from "./billing-service";
 import { vatAlertText } from "./billing-tax";
@@ -36,36 +37,33 @@ export type HostedBillingBindings = HostedServerBindings &
       | "BILLING_COUNTRY_REQUIRED"
       | "OPENPANEL_CLIENT_ID"
       | "OPENPANEL_CLIENT_SECRET"
+      | "ACCOUNT_LIVE"
+      | "ACCOUNT_LIVE_MODE"
     >
   >;
 
-/**
- * Billing and hosted servers, linked in both directions: a server starts a Checkout, and a stored
- * subscription starts or stops its server. Billing is null when the deployment has no Stripe key.
- */
 export function createHostedBilling(
   bindings: HostedBillingBindings,
   options: Pick<HostedServerServiceOptions, "removeHost" | "developerKey"> & {
-    /** Tells the members of a host that its plan, and so its member limit, can be different. */
     planChanged: (hostId: string) => Effect.Effect<void, RemoteFailure>;
-    /** Tells the members of an account's servers that its license, and so their member limit, can be different. */
     licenseChanged: (userId: string) => Effect.Effect<void, RemoteFailure>;
-    /** Keeps the Worker alive until an analytics send or a server start command ends (`waitUntil`). */
     schedule: (work: Effect.Effect<void>) => void;
-    /** The network of Stripe, boat, OpenPanel and the operator webhook. A test gives its own. */
     fetch?: (input: string, init: RequestInit) => Promise<Response>;
   },
 ): { billing: BillingService | null; hosting: HostedServerService } {
   const send = options.fetch ?? ((input, init) => fetch(input, init));
-  // The operator webhook of the pool alerts also gets each new subscription (docs/hosted-servers.md#pool-alerts).
   const operatorAlert = createHostedPoolAlert(bindings.HOSTED_POOL_ALERT_WEBHOOK_URL, send);
-  const analytics = createAccountAnalytics({
-    clientId: bindings.OPENPANEL_CLIENT_ID,
-    clientSecret: bindings.OPENPANEL_CLIENT_SECRET,
-    fetch: send,
-    schedule: options.schedule,
-    database: bindings.DB,
-  });
+  const analytics = withAccountLiveCredits(
+    createAccountAnalytics({
+      clientId: bindings.OPENPANEL_CLIENT_ID,
+      clientSecret: bindings.OPENPANEL_CLIENT_SECRET,
+      fetch: send,
+      schedule: options.schedule,
+      database: bindings.DB,
+    }),
+    bindings,
+    options.schedule,
+  );
   const secretKey = bindings.STRIPE_SECRET_KEY?.trim();
   const sales =
     bindings.OPENPANEL_CLIENT_ID?.trim() && bindings.OPENPANEL_CLIENT_SECRET?.trim()
@@ -109,11 +107,14 @@ export function createHostedBilling(
         ...(operatorAlert
           ? {
               onPurchase: (purchase) => options.schedule(operatorAlert(purchaseAlertText(purchase))),
+              onCreditPurchase: (purchase) => options.schedule(operatorAlert(creditPurchaseAlertText(purchase))),
               onVatMismatch: (text) => options.schedule(operatorAlert(vatAlertText(text))),
             }
           : {}),
         onSubscriptionSynced: (sync) =>
           hosting.onSubscriptionSynced(sync).pipe(Effect.andThen(() => options.planChanged(sync.serverId))),
+        onServerRefunded: (refund) => hosting.deleteForRefund(refund),
+        onCustomServerChanged: options.planChanged,
         onLicenseChanged: options.licenseChanged,
       })
     : null;
@@ -128,10 +129,6 @@ export function createHostedBilling(
   return { billing, hosting };
 }
 
-/**
- * A deployment without SMTP sends no billing email. A failed send is not sent again. Each result logs
- * one line with no address.
- */
 function sendBillingEmail<Message>(
   name: "welcome email" | `license email ${LicenseEmailInput["kind"]}`,
   createDelivery: () => { send(message: Message): Effect.Effect<void, EmailDeliveryError | SmtpFailure> } | null,

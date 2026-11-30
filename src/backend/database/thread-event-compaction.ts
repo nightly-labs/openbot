@@ -1,11 +1,13 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
-import type { DynamicRecord } from "@openbot/contracts/runtime-values";
-import type { DatabaseCore } from "./database-core";
+import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { CONVERSATION_UPDATED, GENERATED_UPDATE_COMMAND } from "./conversation-writer";
+import { type DatabaseCore, deleteReceiptsOf } from "./database-core";
 import { databaseRow, objectValue, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 import { withTransaction } from "./sqlite-transaction";
 import {
   mergeReplayedLiveMessage,
+  type ThreadEventBranch,
   type ThreadEventMessages,
   ThreadMessageFold,
   threadEventMessages,
@@ -15,66 +17,49 @@ export interface ThreadEventCompactionOptions {
   core: DatabaseCore;
 }
 
-/** One batch of `ThreadEventCompaction.compactNext`. */
 export interface ThreadEventCompactionBatch {
-  /** No thread is left to compact in this run. */
   done: boolean;
-  /** The events that the batch read. */
   events: number;
-  /** The events whose payload the batch wrote again, smaller. */
   rewritten: number;
-  /** The payload bytes of the rewritten events, before and after. */
+  deleted: number;
   bytesBefore: number;
   bytesAfter: number;
-  /** The batch finished a thread. */
   completedThread: boolean;
-  /**
-   * The batch could not compact a thread and rolled back. The run goes on with the next thread, and
-   * the next run tries this one again. The name of the error only: its message can hold a payload.
-   */
   failedThread: string | null;
 }
 
+interface MessageUpdate {
+  sequence: number;
+  keys: string[];
+}
+
+interface SupersededUpdates {
+  lastUpdate: Map<string, MessageUpdate>;
+  openItems: Map<number, number>;
+}
+
 const BATCH_EVENTS = 256;
+const REFOLD_MIN_NEW_EVENTS = 1000;
 const BATCH_BYTES = 4 * 1024 * 1024;
-/** A thread whose earlier events change this many times during one run waits for the next run. */
 const MAX_RESTARTS = 3;
 
 interface ThreadProgress {
   threadId: string;
-  /** The last event of the thread when its compaction started. Later events have the new shape. */
   cutoff: number;
   fold: ThreadMessageFold;
-  /** The last event that the fold read. */
   through: number;
-  /** The number and the sum of the sequences of the events that the fold read. */
   count: number;
   sequenceSum: number;
-  /** The last event and the deleted-message count when the previous batch ended. */
   lastSequence: number;
   deletedMessages: number;
   restarts: number;
+  updates: SupersededUpdates;
 }
 
-/**
- * Removes the `changedMessages` items of old thread events that do not change a replay.
- *
- * Before #8166 and #8794, each conversation update wrote every message of the thread again, so
- * `orchestration_events` holds one full copy of the chat for each update (11.9 GB on one server).
- * After start, this class reads each thread's events in sequence order with the replay's own fold
- * (`ThreadMessageFold`) and drops an item when the replay already has that message with the same
- * value: the message is in the fold before the event, the event does not remove it, and
- * `mergeReplayedLiveMessage` of the message and the item gives the same message, with the same keys
- * in the same order. Each event row stays, with its sequence, type, detail, removed ids and active
- * turn, so the activities, the revision and the receipts of a replay stay the same. An event that
- * would then take another branch of the replay keeps one item.
- *
- * It works in small transactions and keeps the fold of the current thread in memory between them.
- * Before each batch, it checks that no earlier event of the thread was deleted or scrubbed since
- * the previous batch, and starts the thread again when one was. A thread is done when its row is in
- * `thread_event_compaction`. A kill loses only the work of the current thread since its start: a
- * second pass over compacted events finds nothing to drop. The class never imports the facade.
- */
+function supersededUpdates(): SupersededUpdates {
+  return { lastUpdate: new Map(), openItems: new Map() };
+}
+
 export class ThreadEventCompaction {
   readonly #core: DatabaseCore;
   #current: ThreadProgress | null = null;
@@ -84,13 +69,13 @@ export class ThreadEventCompaction {
     this.#core = options.core;
   }
 
-  /** Compacts one bounded batch of events of the current or the next thread, in its own transaction. */
   compactNext(): ThreadEventCompactionBatch {
     const db = this.#core.connection;
     const empty: ThreadEventCompactionBatch = {
       done: false,
       events: 0,
       rewritten: 0,
+      deleted: 0,
       bytesBefore: 0,
       bytesAfter: 0,
       completedThread: false,
@@ -98,8 +83,6 @@ export class ThreadEventCompaction {
     };
     const current = this.#current ?? this.#startNextThread(db);
     if (!current) {
-      // The next run starts again from the first thread. It skips the threads that are done and
-      // tries again the ones that failed in this run.
       this.#afterThreadId = "";
       return { ...empty, done: true };
     }
@@ -107,7 +90,6 @@ export class ThreadEventCompaction {
     try {
       return withTransaction(db, () => this.#compactBatch(db, current));
     } catch (error) {
-      // The fold already read events that the rollback undid. This thread waits for the next run.
       this.#current = null;
       return { ...empty, failedThread: error instanceof Error ? error.name : typeof error };
     }
@@ -119,10 +101,16 @@ export class ThreadEventCompaction {
         .prepare(
           `SELECT t.thread_id, t.agent_id FROM projection_threads t
            WHERE t.thread_id > ?
-             AND NOT EXISTS (SELECT 1 FROM thread_event_compaction c WHERE c.thread_id = t.thread_id)
+             AND NOT EXISTS (
+               SELECT 1 FROM thread_event_compaction c
+               WHERE c.thread_id = t.thread_id AND (
+                 SELECT count(*) FROM orchestration_events e
+                 WHERE e.aggregate_type = 'thread' AND e.aggregate_id = t.thread_id AND e.sequence > c.through_sequence
+               ) < max(?, (SELECT count(*) FROM projection_thread_messages m WHERE m.thread_id = t.thread_id))
+             )
            ORDER BY t.thread_id LIMIT 1`,
         )
-        .get(this.#afterThreadId),
+        .get(this.#afterThreadId, REFOLD_MIN_NEW_EVENTS),
     );
     if (!row) return null;
     const threadId = requiredStringColumn(row, "thread_id");
@@ -138,6 +126,7 @@ export class ThreadEventCompaction {
       lastSequence,
       deletedMessages: deletedMessageCount(db, threadId),
       restarts: 0,
+      updates: supersededUpdates(),
     };
   }
 
@@ -146,6 +135,7 @@ export class ThreadEventCompaction {
       done: false,
       events: 0,
       rewritten: 0,
+      deleted: 0,
       bytesBefore: 0,
       bytesAfter: 0,
       completedThread: false,
@@ -155,7 +145,6 @@ export class ThreadEventCompaction {
       db.prepare("SELECT agent_id FROM projection_threads WHERE thread_id = ?").get(progress.threadId),
     );
     if (!thread) {
-      // The thread was deleted between two batches. Its events went with it.
       this.#current = null;
       return batch;
     }
@@ -174,6 +163,7 @@ export class ThreadEventCompaction {
         lastSequence,
         deletedMessages: deletedMessageCount(db, progress.threadId),
         restarts: progress.restarts + 1,
+        updates: supersededUpdates(),
       });
     }
 
@@ -184,6 +174,7 @@ export class ThreadEventCompaction {
        ORDER BY sequence`,
     );
     const rewrites: Array<{ row: DynamicRecord; payload: string }> = [];
+    const superseded: number[] = [];
     let bytes = 0;
     let reachedEnd = true;
     for (const value of select.iterate(progress.threadId, progress.through, progress.cutoff)) {
@@ -199,23 +190,31 @@ export class ThreadEventCompaction {
       batch.events += 1;
       const record = objectValue(JSON.parse(payloadJson));
       const messages = threadEventMessages(record);
-      if (record && progress.fold.branchOf(messages) === "changes") {
+      const branch = progress.fold.branchOf(messages);
+      const deletable =
+        requiredStringColumn(row, "event_type") === CONVERSATION_UPDATED &&
+        GENERATED_UPDATE_COMMAND.test(requiredStringColumn(row, "command_id"));
+      let storedMessages = messages;
+      if (record && branch === "changes") {
         const kept = keptChangedMessages(progress.fold.latest, record, messages);
         if (kept) {
-          const compacted = JSON.stringify({ ...record, changedMessages: kept });
+          const compactedRecord = { ...record, changedMessages: kept };
+          const compacted = JSON.stringify(compactedRecord);
           rewrites.push({ row, payload: compacted });
           batch.bytesBefore += Buffer.byteLength(payloadJson);
           batch.bytesAfter += Buffer.byteLength(compacted);
+          storedMessages = threadEventMessages(compactedRecord);
         }
       }
+      superseded.push(
+        ...trackSupersededUpdates(progress.updates, progress.fold.latest, sequence, branch, storedMessages, deletable),
+      );
       progress.fold.apply(sequence, messages);
       progress.through = sequence;
       progress.count += 1;
       progress.sequenceSum += sequence;
     }
 
-    // Delete and insert again with the same sequence: an UPDATE that makes a row smaller leaves its
-    // pages almost empty (see `compactRows` in provider-history-store.ts).
     const remove = db.prepare("DELETE FROM orchestration_events WHERE sequence = ?");
     const insert = db.prepare(
       `INSERT INTO orchestration_events
@@ -236,6 +235,7 @@ export class ThreadEventCompaction {
       );
     }
     batch.rewritten = rewrites.length;
+    batch.deleted = deleteSupersededUpdates(db, progress, superseded);
 
     progress.lastSequence = threadLastSequence(db, progress.threadId);
     progress.deletedMessages = deletedMessageCount(db, progress.threadId);
@@ -251,12 +251,6 @@ export class ThreadEventCompaction {
     return batch;
   }
 
-  /**
-   * Whether the events that the fold read are still the same. A write between two batches can delete
-   * an earlier event (a superseded update or flush, a pruned snapshot) or scrub a deleted message
-   * from it, and the fold would then not be the replay's. Each of these writes also appends an event
-   * or records a deleted message, so the full count runs only when one of those two values moved.
-   */
   #earlierEventsUnchanged(db: DatabaseSync, progress: ThreadProgress): boolean {
     if (deletedMessageCount(db, progress.threadId) !== progress.deletedMessages) return false;
     if (threadLastSequence(db, progress.threadId) === progress.lastSequence) return true;
@@ -276,10 +270,84 @@ export class ThreadEventCompaction {
   }
 }
 
-/**
- * The `changedMessages` items of a "changes" event that a replay needs, or null when it needs all
- * of them. `latest` is the fold before the event.
- */
+function trackSupersededUpdates(
+  updates: SupersededUpdates,
+  latest: ConversationSnapshot | null,
+  sequence: number,
+  branch: ThreadEventBranch,
+  messages: ThreadEventMessages,
+  deletable: boolean,
+): number[] {
+  if (branch === "snapshot") {
+    updates.lastUpdate.clear();
+    return [];
+  }
+  if (branch !== "changes") {
+    const touched = messages.streamedMessage ?? messages.appendedMessage ?? messages.importedMessage;
+    if (touched) updates.lastUpdate.delete(touched.id);
+    return [];
+  }
+  const removed = new Set(messages.removedMessageIds);
+  for (const id of removed) updates.lastUpdate.delete(id);
+  const shownTimes = countIds(latest?.messages ?? []);
+  const changedTimes = countIds(messages.changedMessages);
+  const singleUpdate = (id: string) => changedTimes.get(id) === 1 && shownTimes.get(id) === 1 && !removed.has(id);
+  const setsActiveTurn = isString(messages.activeTurnId) || messages.activeTurnId === null;
+  const tracked =
+    deletable &&
+    removed.size === 0 &&
+    messages.changedMessages.length > 0 &&
+    messages.changedEntries.every((entry) => entry !== null) &&
+    messages.changedMessages.every((message) => singleUpdate(message.id));
+  const done: number[] = [];
+  for (const message of messages.changedMessages) {
+    const previous = updates.lastUpdate.get(message.id);
+    updates.lastUpdate.delete(message.id);
+    if (!singleUpdate(message.id)) continue;
+    const keys = definedKeys(message);
+    if (previous && setsActiveTurn && previous.keys.every((key) => keys.includes(key))) {
+      const open = (updates.openItems.get(previous.sequence) ?? 0) - 1;
+      if (open > 0) updates.openItems.set(previous.sequence, open);
+      else if (updates.openItems.delete(previous.sequence)) done.push(previous.sequence);
+    }
+    if (tracked) updates.lastUpdate.set(message.id, { sequence, keys });
+  }
+  if (tracked) updates.openItems.set(sequence, messages.changedMessages.length);
+  return done;
+}
+
+function deleteSupersededUpdates(db: DatabaseSync, progress: ThreadProgress, sequences: readonly number[]): number {
+  const remove = db.prepare(
+    `DELETE FROM orchestration_events
+     WHERE sequence = ? AND aggregate_type = 'thread' AND aggregate_id = ? AND event_type = ?
+     RETURNING command_id`,
+  );
+  const removeActivities = db.prepare(
+    "DELETE FROM projection_thread_activities WHERE thread_id = ? AND last_event_sequence = ?",
+  );
+  const commandIds: string[] = [];
+  for (const sequence of sequences) {
+    const row = databaseRow(remove.get(sequence, progress.threadId, CONVERSATION_UPDATED));
+    if (!row) continue;
+    commandIds.push(requiredStringColumn(row, "command_id"));
+    removeActivities.run(progress.threadId, sequence);
+    progress.count -= 1;
+    progress.sequenceSum -= sequence;
+  }
+  deleteReceiptsOf(db, commandIds);
+  return commandIds.length;
+}
+
+function countIds(messages: readonly ConversationMessage[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const message of messages) counts.set(message.id, (counts.get(message.id) ?? 0) + 1);
+  return counts;
+}
+
+function definedKeys(message: ConversationMessage): string[] {
+  return Object.entries(message).flatMap(([key, value]) => (value === undefined ? [] : [key]));
+}
+
 function keptChangedMessages(
   latest: ConversationSnapshot | null,
   record: DynamicRecord,
@@ -293,7 +361,6 @@ function keptChangedMessages(
     if (shown.has(message.id)) repeated.add(message.id);
     shown.set(message.id, message);
   }
-  // The replay applies the last item of an id (a Map), so the decision is made on that item.
   const lastById = new Map(messages.changedMessages.map((message) => [message.id, message]));
   const removed = new Set(messages.removedMessageIds);
   const unneeded = new Set<string>();
@@ -306,17 +373,11 @@ function keptChangedMessages(
   const needed = messages.changedEntries.map((message) => !message || !unneeded.has(message.id));
   const keepsMessage = messages.changedEntries.some((message, index) => message !== null && needed[index]);
   if (!keepsMessage && messages.removedMessageIds.length === 0 && !messages.hasActiveTurnChange) {
-    // Without a message, the event would not take the "changes" branch, and the replay would not
-    // move its revision to it. The first message stays; it changes nothing.
     needed[messages.changedEntries.findIndex((message) => message !== null)] = true;
   }
   return needed.every(Boolean) ? null : raw.filter((_, index) => needed[index]);
 }
 
-/**
- * Deep equality that also compares the order of keys and keys with an undefined value. A message
- * becomes `message_json` with `JSON.stringify`, and a later merge keeps the position of each key.
- */
 function sameValue(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) return true;
   if (Array.isArray(left) || Array.isArray(right)) {

@@ -1,10 +1,10 @@
 {
-  "version": "1.4.11",
+  "version": "1.4.15",
   "highlights": [
-    "Added new integrations and expanded app connectivity.",
-    "Improved chat with context tracking, subagent progress, and memory updates.",
-    "Redesigned workflow editor with interactive Flow view.",
-    "Added more customization options for chat appearance and behavior.",
-    "Improved file handling, connection reliability, and overall app stability."
+    "Chats open faster, and long chats scroll and stream more smoothly.",
+    "Agents, channels and the newest messages now stay up to date by themselves.",
+    "Change the provider or model of an agent while it works: it uses the new choice from its next turn.",
+    "New privacy setting: \"Load remote content in chats\", in Server Settings > Agents.",
+    "On Android, dictation now continues until you tap Stop."
   ]
 }

@@ -1,4 +1,12 @@
-import type { AvatarImageInput, ChannelCommand, ChannelPage, ChannelSummary } from "@openbot/contracts/ipc";
+import {
+  type AvatarImageInput,
+  type Channel,
+  type ChannelCommand,
+  type ChannelPage,
+  type ChannelSummary,
+  closedChannelTaskSequences,
+  mergeChannelTasks,
+} from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import type { AgentProfile } from "@openbot/ui/data";
 import { currentText } from "@openbot/ui/text";
@@ -7,10 +15,6 @@ import { actionToast } from "../../action-toast";
 import { type DesktopAnalyticsProperties, desktopAnalytics } from "../../analytics";
 import { mergeChannelPage } from "./channel-page-merge";
 
-/**
- * Takes the older edge of a page: its cursor, and the unloaded length that belongs to that cursor. A
- * page with no length removes the old one, so the scroll rail never draws a length for another window.
- */
 function takeOlderWindow(target: ChannelPage, source: ChannelPage): void {
   target.olderCursor = source.olderCursor;
   if (source.olderCount === undefined) delete target.olderCount;
@@ -19,83 +23,47 @@ function takeOlderWindow(target: ChannelPage, source: ChannelPage): void {
   else target.oldestAt = source.oldestAt;
 }
 
+import type { ChannelFoldersMode } from "./channel-folders-port";
 import type { ChannelsPort } from "./channels-port";
 
 interface ChannelsState {
   channels: ChannelSummary[];
-  /** A list read for this reader has answered. Until then, a client can show the channels of its frame. */
   listed: boolean;
   selectedId: string | null;
   page: ChannelPage | null;
   loading: boolean;
   pending: boolean;
   error: string | null;
-  /** The code of the failure in `error`. It shows only while `error` is set. */
   errorReference: string | null;
   editing: "create" | "settings" | null;
   archived: boolean;
   collapsed: boolean;
 }
 
-/**
- * What the channels domain needs from the app around it. The desktop builds it from its contexts;
- * the browser client builds it from its host connection. The domain itself is the same code.
- */
 export interface ChannelsEnvironment {
-  /** Read on each call, so a test can replace the runtime per case. */
   port: () => ChannelsPort;
   agents: () => AgentProfile[];
-  /** Who reads. A change drops the list, the selection, and every command still pending. */
   scopeKey: () => string;
-  /** The channel this reader had open, if they are known and had one. */
   readSelection: (scope: string) => string | null;
   writeSelection: (channelId: string | null) => void;
+  remote: () => boolean;
   supported: () => boolean;
-  /** Whether this reader may delete a channel; `supported()` is checked as well. */
   deletionSupported: () => boolean;
-  /** Whether the host deletes a message (`message-delete-v1`); `supported()` is checked as well. */
   messageDeletionSupported: () => boolean;
-  /**
-   * Whether this reader may delete the messages of other senders: this computer, or an admin of the
-   * server. Every reader may delete a message that they sent. The host checks it again.
-   */
   deletesAnyMessage: () => boolean;
-  /** Whether the host takes `cancel` (`channel-task-cancel-v1`); `supported()` is checked as well. */
   taskCancelSupported: () => boolean;
-  /**
-   * Whether the host reads and keeps "Keep memories in this channel" (`channel-isolation-v1`);
-   * `supported()` is checked as well. An older joined server drops the setting on the wire, so its
-   * switch would always show off and never save.
-   */
   isolationSupported: () => boolean;
-  /**
-   * Whether the host reads and keeps the Browser setting (`channel-browser-v1`); `supported()` is
-   * checked as well. An older joined server drops the setting on the wire, so its select would always
-   * show every member and never save.
-   */
   browserSupported: () => boolean;
-  /**
-   * Whether this reader can change the picture of a channel. The host keeps a channel picture, and
-   * only a phone with `channel-picture-v1` changes it over the Team API, so a joined server and the
-   * browser client cannot.
-   */
   pictureSupported: () => boolean;
-  /**
-   * Whether this reader can start a new conversation in a channel or compact it: this computer, or a
-   * joined server with `chat-history-v1`.
-   */
   contextActionsSupported: () => boolean;
-  /** Clears whatever else covers the workspace, because a channel is about to cover it. */
+  foldersMode: () => ChannelFoldersMode | null;
   beforeOpen: () => void;
-  /** Whether a message that arrives now is in front of the reader. */
   canMarkRead: () => boolean;
-  /** Each channel list that the reader of `scope` gets, before the read marks the open channel read. */
   onList?: (channels: ChannelSummary[], scope: string) => void;
 }
 
 export type ChannelsController = ReturnType<typeof createChannelsController>;
 
-/** The localized and redacted sentence for a failure, and its code. */
 function failure(error: unknown, fallback: AppTextKey): Pick<ChannelsState, "error" | "errorReference"> {
   const details = currentText().errorDetails(error, currentText().t(fallback));
   return { error: details.message, errorReference: details.reference };
@@ -103,7 +71,6 @@ function failure(error: unknown, fallback: AppTextKey): Pick<ChannelsState, "err
 
 type ChannelAction = DesktopAnalyticsProperties<"channel_action">["action"];
 
-/** The tracked action of a command, or `null` for one that is not tracked, such as a settings edit. */
 function channelAction(input: ChannelCommand, creating: boolean, page: ChannelPage | null): ChannelAction | null {
   if (input.type === "archive") return "archived";
   if (input.type !== "save") return null;
@@ -113,9 +80,28 @@ function channelAction(input: ChannelCommand, creating: boolean, page: ChannelPa
   return input.draft.members.some((member) => !members.has(member.agentId)) ? "member_added" : null;
 }
 
-/** How many left channels keep their page for the next visit. */
+function summaryWith(summary: ChannelSummary, channel: Channel): ChannelSummary {
+  const { unreadCount, activeTasks, openTasks, lastMessage, threads } = summary;
+  return {
+    ...channel,
+    unreadCount,
+    activeTasks,
+    lastMessage,
+    ...(openTasks === undefined ? {} : { openTasks }),
+    ...(threads === undefined ? {} : { threads }),
+  };
+}
+
+type CommandRead = "none" | "page" | "all";
+
+function commandRead(input: ChannelCommand, creating: boolean, listed: boolean, selected: boolean): CommandRead {
+  if (creating || !listed) return "all";
+  if (input.type === "save" || input.type === "archive" || input.type === "restore" || input.type === "read")
+    return "none";
+  return selected ? "page" : "none";
+}
+
 const KEPT_PAGES = 6;
-/** The shortest time from the start of one read to the next one that only host events asked for. */
 const CHANGE_READ_GAP_MS = 250;
 
 export function createChannelsController(env: ChannelsEnvironment) {
@@ -137,18 +123,11 @@ export function createChannelsController(env: ChannelsEnvironment) {
   let refreshId = 0;
   let failedCommand: ChannelCommand | null = null;
   const readThrough = new Map<string, number>();
-  /**
-   * The open channel, once this visit has read it. A message that arrives while the reader looks at
-   * it is read at once, as in an agent chat, so it does not take the unread divider. Before, each
-   * answer was unread for one refresh, and the divider moved to it.
-   */
   let visitRead: string | null = null;
-  /**
-   * The pages of the channels the reader left last, newest last. A visit shows the kept page at once
-   * and the read brings it up to date, as a chat app does. Before, each visit showed Loading.
-   */
   const keptPages = new Map<string, ChannelPage>();
-  /** Other readers of channel pages, such as the agent dock. Null is a resync: every page can be old. */
+  let replaceLoadedPage = false;
+  let prefetchEpoch = 0;
+  const prefetching = new Map<string, number>();
   const changeListeners = new Set<(channelId: string | null) => void>();
   function announce(channelId: string | null): void {
     for (const listener of changeListeners) listener(channelId);
@@ -164,41 +143,25 @@ export function createChannelsController(env: ChannelsEnvironment) {
   }
 
   const supported = env.supported;
-  /**
-   * One read at a time, and at most one more behind it.
-   *
-   * A channel publishes on every streamed chunk, and a read is two calls: a read for each event,
-   * of which only the newest may write, threw away every answer while a member was writing. The
-   * transcript then stood still until the turn ended, and an opening channel stayed on Loading.
-   * Waiting for the newest answer instead of the newest request keeps the reads bounded and each
-   * one lands.
-   */
   let reading: Promise<void> | null = null;
   let readAgain = false;
-  /** Whether the read behind the current one also reads the open channel, not only the list. */
   let readAgainPage = false;
+  let readAgainList = false;
   let readToken = 0;
   let laterRead: Promise<void> | null = null;
   let settleLaterRead: (() => void) | null = null;
-  /** When the current read started, for the gap before a read that only host events asked for. */
   let readStartedAt = 0;
-  /** Ends the gap before a read that waits for it, so the read starts now. */
   let endWaitingGap: (() => void) | null = null;
-  /**
-   * `withPage: false` reads only the list: a change in another channel moves its row and its unread
-   * count, and the open transcript stays as it is. Before, each streamed chunk of any channel read
-   * the open channel's page again.
-   */
-  function refresh(selectedOverride?: string | null, withPage = true): Promise<void> {
-    // Navigation carries the selection it wants, so it never waits behind the read it replaces.
+  function refresh(selectedOverride?: string | null, withPage = true, withList = true): Promise<void> {
     if (reading && selectedOverride === undefined) {
       readAgain = true;
       readAgainPage ||= withPage;
+      readAgainList ||= withList;
       return reading;
     }
     const token = ++readToken;
     readStartedAt = Date.now();
-    const run = read(selectedOverride, withPage).finally(() => {
+    const run = read(selectedOverride, withPage, withList).finally(() => {
       if (token !== readToken) return;
       reading = null;
       const settle = settleLaterRead;
@@ -206,24 +169,19 @@ export function createChannelsController(env: ChannelsEnvironment) {
       settleLaterRead = null;
       if (readAgain && !disposed) {
         const page = readAgainPage;
+        const list = readAgainList;
         readAgain = false;
         readAgainPage = false;
+        readAgainList = false;
         const gap = settle ? 0 : CHANGE_READ_GAP_MS - (Date.now() - readStartedAt);
-        if (gap <= 0) void refresh(undefined, page).finally(() => settle?.());
-        else readAfterGap(gap, page);
+        if (gap <= 0) void refresh(undefined, page, list).finally(() => settle?.());
+        else readAfterGap(gap, page, list);
       } else settle?.();
     });
     reading = run;
     return run;
   }
-  /**
-   * Host events alone asked for the next read, so it starts `CHANGE_READ_GAP_MS` after the last one.
-   * Each streamed chunk of each member is an event, and a read lists every channel and reads the
-   * open page: back to back, with many members writing, the reads kept the host busy all the time.
-   * The events of the gap join this read. A write that waits for a read (`refreshAfter`) ends the
-   * gap at once, and a navigation replaces the read.
-   */
-  function readAfterGap(gap: number, page: boolean): void {
+  function readAfterGap(gap: number, page: boolean, list: boolean): void {
     const held = new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, gap);
       endWaitingGap = () => {
@@ -236,51 +194,103 @@ export function createChannelsController(env: ChannelsEnvironment) {
       reading = null;
       if (disposed) return;
       const withPage = page || readAgainPage;
+      const withList = list || readAgainList;
       readAgain = false;
       readAgainPage = false;
-      return refresh(undefined, withPage);
+      readAgainList = false;
+      return refresh(undefined, withPage, withList);
     });
     reading = held;
   }
-  /**
-   * A read that starts after this call.
-   *
-   * The read in flight started before the write, so its answer can hold the state the write
-   * replaced. A settings panel that saves each field builds the next save from the page it holds,
-   * and two removals in a row put the first member back.
-   */
-  function refreshAfter(): Promise<void> {
-    if (!reading) return refresh();
+  function refreshAfter(withList = true): Promise<void> {
+    if (!reading) return refresh(undefined, true, withList);
     readAgain = true;
     readAgainPage = true;
+    readAgainList ||= withList;
     laterRead ??= new Promise<void>((resolve) => {
       settleLaterRead = resolve;
     });
     endWaitingGap?.();
     return laterRead;
   }
-  async function read(selectedOverride?: string | null, withPage = true) {
+  function clearUnread(channelId: string): void {
+    setState((state) => {
+      const listed = state.channels.find((channel) => channel.id === channelId);
+      if (listed && listed.unreadCount > 0) listed.unreadCount = 0;
+    });
+  }
+  function applyChannel(channel: Channel): boolean {
+    let listed = false;
+    setState((state) => {
+      const current = state.channels.find((item) => item.id === channel.id);
+      listed = current !== undefined;
+      if (current && channel.revision >= current.revision)
+        reconcile(
+          snapshot(state.channels).map((item) => (item.id === channel.id ? summaryWith(item, channel) : item)),
+          "id",
+        )(state.channels);
+      const page = state.page;
+      if (page?.channel.id === channel.id && channel.revision >= page.channel.revision) page.channel = channel;
+    });
+    return listed;
+  }
+  async function markRead(channelId: string, throughSequence: number, id: number, account: string): Promise<void> {
+    try {
+      await env.port().agent.channelCommand({
+        type: "read",
+        channelId,
+        throughSequence,
+        operationId: crypto.randomUUID(),
+      });
+      if (!disposed && account === env.scopeKey()) clearUnread(channelId);
+    } catch (error) {
+      if (readThrough.get(channelId) === throughSequence) readThrough.delete(channelId);
+      if (!disposed && account === env.scopeKey() && id === refreshId)
+        setState((state) => {
+          Object.assign(state, {
+            ...failure(error, "channel.error.load"),
+            loading: false,
+          });
+        });
+    }
+  }
+  async function read(selectedOverride?: string | null, withPage = true, withList = true) {
     if (!supported()) return;
     const id = ++refreshId;
     const account = env.scopeKey();
     const selected = selectedOverride === undefined ? state.selectedId : selectedOverride;
-    try {
-      const channels = await env.port().agent.listChannels();
-      const selectedExists = selected !== null && channels.some((channel) => channel.id === selected);
-      const page = selectedExists && withPage ? await env.port().agent.readChannel({ channelId: selected }) : null;
-      if (disposed || account !== env.scopeKey() || id !== refreshId || selected !== state.selectedId) return;
-      env.onList?.(channels, account);
-      const readNow = selected !== null && selected === visitRead && env.canMarkRead();
-      const listed = readNow
-        ? channels.map((channel) =>
-            channel.id === selected && channel.unreadCount > 0 ? { ...channel, unreadCount: 0 } : channel,
-          )
-        : channels;
+    if (selected && withPage && state.page?.channel.id !== selected)
       setState((state) => {
-        // Keep each summary object, so the sidebar, which keys its rows by object, does not remount
-        // every channel row (and close an open menu) on each refresh.
-        reconcile(listed, "id")(state.channels);
-        state.listed = true;
+        state.loading = true;
+        if (!failedCommand) Object.assign(state, { error: null, errorReference: null });
+      });
+    try {
+      const known = selected !== null && state.listed && state.channels.some((channel) => channel.id === selected);
+      const listing = withList || !known ? env.port().agent.listChannels() : null;
+      const pageRead = selected !== null && withPage ? env.port().agent.readChannel({ channelId: selected }) : null;
+      if (listing) void pageRead?.catch(() => undefined);
+      const channels = listing ? await listing : null;
+      const selectedExists =
+        selected !== null && (channels ?? state.channels).some((channel) => channel.id === selected);
+      const page = selectedExists && pageRead ? await pageRead : null;
+      if (disposed || account !== env.scopeKey() || id !== refreshId || selected !== state.selectedId) return;
+      if (channels) env.onList?.(channels, account);
+      let closed: number[] = [];
+      const readNow = selected !== null && selected === visitRead && env.canMarkRead();
+      const listed =
+        channels && readNow
+          ? channels.map((channel) =>
+              channel.id === selected && channel.unreadCount > 0 ? { ...channel, unreadCount: 0 } : channel,
+            )
+          : channels;
+      setState((state) => {
+        if (listed) {
+          reconcile(listed, "id")(state.channels);
+          state.listed = true;
+        } else if (readNow) {
+          const current = state.channels.find((channel) => channel.id === selected);
+          if (current && current.unreadCount > 0) current.unreadCount = 0;
+        }
         if (selected && !selectedExists) {
           state.selectedId = null;
           state.editing = null;
@@ -289,9 +299,16 @@ export function createChannelsController(env: ChannelsEnvironment) {
           if (failedCommand?.channelId === selected) failedCommand = null;
         }
         if (page && state.page?.channel.id === page.channel.id) {
-          const merged = mergeChannelPage(state.page.messages, page.messages);
+          const merged =
+            (replaceLoadedPage && state.page.channel.revision !== page.channel.revision) || page.olderCursor === null
+              ? { messages: page.messages, takeFetchedCursor: true }
+              : mergeChannelPage(state.page.messages, page.messages);
+          const kept = merged.messages.slice(0, merged.messages.length - page.messages.length);
+          const held = snapshot(state.page.tasks);
+          const tasks = mergeChannelTasks(page.tasks, held, kept);
+          closed = closedChannelTaskSequences(page.tasks, held, kept);
           reconcile(merged.messages, "id")(state.page.messages);
-          reconcile(page.tasks, "id")(state.page.tasks);
+          reconcile(tasks, "id")(state.page.tasks);
           Object.assign(state.page, { channel: page.channel, throughSequence: page.throughSequence });
           if (page.waits === undefined) delete state.page.waits;
           else state.page.waits = page.waits;
@@ -300,21 +317,13 @@ export function createChannelsController(env: ChannelsEnvironment) {
         if (withPage || !selectedExists) state.loading = false;
         if (!failedCommand && withPage) state.error = null;
       });
+      if (page) replaceLoadedPage = false;
+      if (selected && closed.length) void loadClosedTasks(selected, closed, account);
       if (selected && !selectedExists) env.writeSelection(null);
       if (selected && page && env.canMarkRead()) visitRead = selected;
       if (selected && page && env.canMarkRead() && page.throughSequence > (readThrough.get(selected) ?? 0)) {
         readThrough.set(selected, page.throughSequence);
-        try {
-          await env.port().agent.channelCommand({
-            type: "read",
-            channelId: selected,
-            throughSequence: page.throughSequence,
-            operationId: crypto.randomUUID(),
-          });
-        } catch (error) {
-          readThrough.delete(selected);
-          throw error;
-        }
+        void markRead(selected, page.throughSequence, id, account);
       }
     } catch (error) {
       if (!disposed && account === env.scopeKey() && id === refreshId)
@@ -327,8 +336,6 @@ export function createChannelsController(env: ChannelsEnvironment) {
     }
   }
   async function open(channelId: string) {
-    // A saved selection, a search result or a notification can name a channel on a server that has
-    // no channels.
     if (!supported()) return;
     env.beforeOpen();
     env.writeSelection(channelId);
@@ -336,12 +343,13 @@ export function createChannelsController(env: ChannelsEnvironment) {
     visitRead = null;
     const kept = keptPages.get(channelId) ?? null;
     keptPages.delete(channelId);
+    replaceLoadedPage = kept !== null;
     flush(() =>
       setState((state) => {
         Object.assign(state, { selectedId: channelId, page: kept, editing: null, loading: kept === null });
+        if (!failedCommand) Object.assign(state, { error: null, errorReference: null });
       }),
     );
-    // The read carries the channel, so it does not wait behind a read of the channel the reader left.
     await refresh(channelId);
   }
   async function perform(action: () => Promise<void>): Promise<boolean> {
@@ -358,24 +366,12 @@ export function createChannelsController(env: ChannelsEnvironment) {
       return false;
     }
   }
-  /**
-   * `onAccepted` runs after the service accepts the command and the channel refreshes. When the
-   * reader leaves the scope during the request, it runs at once and the result is `false`: a sent
-   * message must still leave the composer, or it comes back as a draft.
-   */
   async function command(input: ChannelCommand, onAccepted?: (accepted: ChannelCommand) => void): Promise<boolean> {
     const account = env.scopeKey();
-    // Only the save that creates a channel opens it, and only while the reader has stayed where
-    // the save started. The sidebar takes a click through a save of the settings, and settings
-    // save on every field, so a save that selected its own channel on arrival would pull the
-    // reader back out of the channel they opened and drop the draft they began there.
     const creating = input.type === "save" && state.editing === "create";
     const selectedBefore = state.selectedId;
     const action = channelAction(input, creating, state.page);
     let accepted = false;
-    // A `save` is never dropped: settings commit each field as it is left, and a silently
-    // discarded autosave is lost work. The service serializes saves per channel and every
-    // command is idempotent on its `operationId`, so letting them queue is safe.
     if (
       state.pending &&
       input.type !== "stop" &&
@@ -396,7 +392,7 @@ export function createChannelsController(env: ChannelsEnvironment) {
       }),
     );
     try {
-      await env.port().agent.channelCommand(attempt);
+      const channel = await env.port().agent.channelCommand(attempt);
       accepted = true;
       if (action) desktopAnalytics.track("channel_action", { action, result: "succeeded" });
       if (disposed || account !== env.scopeKey()) {
@@ -404,8 +400,6 @@ export function createChannelsController(env: ChannelsEnvironment) {
         return false;
       }
       failedCommand = null;
-      // Only creation closes the editor. Settings save on every field, so closing on a save
-      // would shut the panel under the user between two edits.
       if (creating && state.selectedId === selectedBefore) {
         env.beforeOpen();
         env.writeSelection(input.channelId);
@@ -416,11 +410,13 @@ export function createChannelsController(env: ChannelsEnvironment) {
           }),
         );
       }
-      await refreshAfter();
+      const listed = applyChannel(channel);
+      if (attempt.type === "read") clearUnread(attempt.channelId);
+      const after = commandRead(attempt, creating, listed, attempt.channelId === state.selectedId);
+      if (after !== "none") await refreshAfter(after === "all");
       onAccepted?.(attempt);
       return true;
     } catch (error) {
-      // A refresh that fails after the service accepted the command is not a failed action.
       if (action && !accepted) desktopAnalytics.track("channel_action", { action, result: "failed" });
       if (!disposed && account === env.scopeKey()) {
         failedCommand = attempt;
@@ -437,24 +433,36 @@ export function createChannelsController(env: ChannelsEnvironment) {
         });
     }
   }
-  /**
-   * Sends a message and gives back a page that holds it. Unlike `command`, a failure throws and
-   * leaves the channel error alone: the conversation shows the message as not sent, with its own
-   * Retry, and the retry sends the same `operationId` again.
-   */
   async function send(input: Extract<ChannelCommand, { type: "send" }>): Promise<ChannelPage> {
     const account = env.scopeKey();
-    // The host that stored the message gives the page, also when the reader changes scope meanwhile.
     const port = env.port();
     const before = state.page?.channel.id === input.channelId ? state.page.throughSequence : null;
-    await port.agent.channelCommand(input);
+    const channel = await port.agent.channelCommand(input);
     if (disposed || account !== env.scopeKey()) return port.agent.readChannel({ channelId: input.channelId });
-    await refreshAfter();
-    // A refresh that fails keeps the earlier page, which does not hold the message.
+    const listed = applyChannel(channel);
+    if (!listed) await refreshAfter();
+    else if (state.selectedId === input.channelId) await refreshAfter(false);
     const page = state.page;
     return page?.channel.id === input.channelId && (before === null || page.throughSequence > before)
       ? page
       : port.agent.readChannel({ channelId: input.channelId });
+  }
+  async function loadClosedTasks(channelId: string, sequences: readonly number[], account: string) {
+    let covered = Number.POSITIVE_INFINITY;
+    for (const sequence of sequences) {
+      if (sequence >= covered) continue;
+      const fetched = await env
+        .port()
+        .agent.readChannel({ channelId, beforeSequence: sequence + 1 })
+        .catch(() => null);
+      if (!fetched || disposed || account !== env.scopeKey() || state.page?.channel.id !== channelId) return;
+      covered = fetched.messages[0]?.sequence ?? sequence;
+      setState((state) => {
+        const page = state.page;
+        if (!page || page.channel.id !== channelId) return;
+        reconcile(mergeChannelTasks(snapshot(page.tasks), fetched.tasks, snapshot(page.messages)), "id")(page.tasks);
+      });
+    }
   }
   async function loadOlder() {
     const channelId = state.selectedId;
@@ -468,7 +476,10 @@ export function createChannelsController(env: ChannelsEnvironment) {
           const page = state.page;
           if (!page || page.olderCursor !== beforeSequence) return;
           const ids = new Set(page.messages.map((item) => item.id));
-          reconcile([...older.messages.filter((item) => !ids.has(item.id)), ...page.messages], "id")(page.messages);
+          const added = older.messages.filter((item) => !ids.has(item.id));
+          const tasks = mergeChannelTasks(snapshot(page.tasks), older.tasks, added);
+          reconcile([...added, ...page.messages], "id")(page.messages);
+          reconcile(tasks, "id")(page.tasks);
           takeOlderWindow(page, older);
         });
     } catch (error) {
@@ -486,6 +497,9 @@ export function createChannelsController(env: ChannelsEnvironment) {
         refreshId += 1;
         readThrough.clear();
         keptPages.clear();
+        replaceLoadedPage = false;
+        prefetchEpoch += 1;
+        prefetching.clear();
         visitRead = null;
         failedCommand = null;
         pendingCommands = 0;
@@ -496,8 +510,10 @@ export function createChannelsController(env: ChannelsEnvironment) {
               listed: false,
               selectedId: selected,
               page: null,
+              loading: selected !== null,
               pending: false,
               error: null,
+              errorReference: null,
               editing: null,
             });
           }),
@@ -505,16 +521,12 @@ export function createChannelsController(env: ChannelsEnvironment) {
         if (next.supported) void untrack(() => refresh(selected));
         return;
       }
-      // A capability change does not reset the open channel. Support can arrive after the scope starts:
-      // a remote host reports its capabilities after it connects, and again after each reconnect.
       if (!next.supported || previous.supported) return;
       const saved = state.selectedId === null ? env.readSelection(next.scope) : null;
       if (saved === null) {
         void refresh();
         return;
       }
-      // As `open`, but the read gets the channel as an argument: a store write in an effect shows only
-      // after the flush, so a read that takes the selection from the store reads the old one.
       env.beforeOpen();
       flush(() =>
         setState((state) => {
@@ -522,6 +534,70 @@ export function createChannelsController(env: ChannelsEnvironment) {
         }),
       );
       void refresh(saved);
+    },
+  );
+  createEffect(
+    () => ({
+      scope: env.scopeKey(),
+      remote: env.remote(),
+      supported: supported(),
+      listed: state.listed,
+      channelIds: state.channels
+        .filter((channel) => !channel.archived)
+        .map((channel) => channel.id)
+        .join("\0"),
+    }),
+    ({ scope, remote, supported, listed, channelIds }) => {
+      if (!remote || !supported || !listed || !channelIds || typeof window.requestIdleCallback !== "function") return;
+      const selected = untrack(() => state.selectedId);
+      const remaining = Math.max(0, KEPT_PAGES - keptPages.size - prefetching.size);
+      if (remaining === 0) return;
+      const candidates = channelIds
+        .split("\0")
+        .filter((id) => id !== selected && !keptPages.has(id) && !prefetching.has(id))
+        .slice(0, remaining);
+      if (candidates.length === 0) return;
+      let stopped = false;
+      let idle: number | undefined;
+      function next(): void {
+        const channelId = candidates.shift();
+        if (stopped || disposed || !channelId) return;
+        idle = window.requestIdleCallback(() => {
+          if (stopped || disposed || scope !== env.scopeKey()) return;
+          if (keptPages.size + prefetching.size >= KEPT_PAGES) return;
+          if (keptPages.has(channelId) || prefetching.has(channelId) || untrack(() => state.selectedId) === channelId) {
+            next();
+            return;
+          }
+          const epoch = prefetchEpoch;
+          prefetching.set(channelId, epoch);
+          void env
+            .port()
+            .agent.readChannel({ channelId })
+            .then((page) => {
+              if (
+                !disposed &&
+                epoch === prefetchEpoch &&
+                scope === env.scopeKey() &&
+                untrack(() => state.selectedId) !== channelId &&
+                !keptPages.has(channelId) &&
+                keptPages.size < KEPT_PAGES
+              ) {
+                keepPage(page);
+              }
+            })
+            .catch(() => undefined)
+            .finally(() => {
+              if (prefetching.get(channelId) === epoch) prefetching.delete(channelId);
+              next();
+            });
+        });
+      }
+      next();
+      return () => {
+        stopped = true;
+        if (idle !== undefined) window.cancelIdleCallback(idle);
+      };
     },
   );
   onSettled(() => {
@@ -534,7 +610,6 @@ export function createChannelsController(env: ChannelsEnvironment) {
       window.removeEventListener("focus", focus);
     };
   });
-  /** Reads each unread channel's latest page for its boundary, since a summary has no sequence. */
   function markAllRead(): Promise<boolean> {
     const unread = state.channels.filter((channel) => channel.unreadCount > 0).map((channel) => channel.id);
     const account = env.scopeKey();
@@ -542,7 +617,6 @@ export function createChannelsController(env: ChannelsEnvironment) {
       const results = await Promise.allSettled(
         unread.map(async (channelId) => {
           const page = await env.port().agent.readChannel({ channelId });
-          // The port follows the current server, so a read for the previous one must not reach it.
           if (disposed || account !== env.scopeKey()) return;
           await env.port().agent.channelCommand({
             type: "read",
@@ -552,7 +626,6 @@ export function createChannelsController(env: ChannelsEnvironment) {
           });
         }),
       );
-      // The other channels are read, so the list shows them before the first failure is reported.
       const failure = results.find((result) => result.status === "rejected");
       if (failure) {
         await refreshAfter();
@@ -562,10 +635,6 @@ export function createChannelsController(env: ChannelsEnvironment) {
   }
   const messageDeletionSupported = () =>
     supported() && env.messageDeletionSupported() && env.port().agent.deleteChannelMessage !== undefined;
-  /**
-   * Deletes one message of a channel, and removes it from the open page at once. The host also
-   * announces the change. A failure throws to the dialog that asked, not to the channel error.
-   */
   async function deleteMessage(channelId: string, messageId: string): Promise<void> {
     const remove = env.port().agent.deleteChannelMessage;
     if (!remove || !messageDeletionSupported()) throw new Error(currentText().t("error.team.messageDeleteUnsupported"));
@@ -592,7 +661,7 @@ export function createChannelsController(env: ChannelsEnvironment) {
     deletesAnyMessage: env.deletesAnyMessage,
     deleteMessage,
     pictureSupported: () => supported() && env.pictureSupported() && env.port().agent.setChannelImage !== undefined,
-    /** Saves or removes the uploaded image of a channel; a failure shows as the channel error. */
+    foldersMode: () => (supported() && env.port().agent.listChannelFolders !== undefined ? env.foldersMode() : null),
     setImage: (channelId: string, image: AvatarImageInput | null) =>
       perform(async () => {
         const setChannelImage = env.port().agent.setChannelImage;
@@ -604,31 +673,32 @@ export function createChannelsController(env: ChannelsEnvironment) {
       env.contextActionsSupported() &&
       env.port().agent.clearChannelContext !== undefined &&
       env.port().agent.compactChannelContext !== undefined,
-    /** "New conversation": the members forget the earlier messages. A failure rejects, for the dialog to show. */
     clearContext: async (channelId: string) => {
       const clearChannelContext = env.port().agent.clearChannelContext;
       if (!clearChannelContext) throw new Error(currentText().t("channel.error.action"));
       await clearChannelContext(channelId);
       await refreshAfter();
     },
-    /** Whether the host deletes a channel history: as the context actions, for an owner or admin only. */
     historyDeletionSupported: () =>
       supported() &&
       env.contextActionsSupported() &&
       env.deletesAnyMessage() &&
       env.port().agent.deleteChannelHistory !== undefined,
-    /** "Delete history": the messages go, and the members forget them. A failure rejects, for the dialog to show. */
     deleteHistory: async (channelId: string) => {
       const deleteChannelHistory = env.port().agent.deleteChannelHistory;
       if (!deleteChannelHistory) throw new Error(currentText().t("channel.error.action"));
       await deleteChannelHistory(channelId);
+      keptPages.delete(channelId);
       await refreshAfter();
     },
-    /** Compacts the channel session of each member now. A failure rejects, for the row to show. */
     compactContext: async (channelId: string) => {
       const compactChannelContext = env.port().agent.compactChannelContext;
       if (!compactChannelContext) throw new Error(currentText().t("channel.error.action"));
       await compactChannelContext(channelId);
+    },
+    compactAvailable: async (channelId: string) => {
+      const channelCompactAvailability = env.port().agent.channelCompactAvailability;
+      return channelCompactAvailability ? (await channelCompactAvailability(channelId)).available : true;
     },
     refresh,
     retry: async (onAccepted?: (accepted: ChannelCommand) => void) => {
@@ -646,10 +716,6 @@ export function createChannelsController(env: ChannelsEnvironment) {
         state.editing = "settings";
       });
     },
-    /**
-     * The delete dialog shows a failure, so it does not stay as the open channel's error with a Retry
-     * of this delete. The host refuses it while a task runs there (#10472).
-     */
     remove: async (channelId: string) => {
       if (await command({ type: "archive", channelId, operationId: crypto.randomUUID() })) return;
       const message = state.error ?? currentText().t("channel.error.delete");
@@ -661,10 +727,6 @@ export function createChannelsController(env: ChannelsEnvironment) {
       }
       throw new Error(message);
     },
-    /**
-     * A deleted channel comes back with its history. Its stopped tasks stay stopped. The sidebar menu
-     * shows no channel error, so a failure is a toast, and it does not stay for the next channel.
-     */
     restore: async (channelId: string) => {
       if (await command({ type: "restore", channelId, operationId: crypto.randomUUID() })) return;
       if (failedCommand?.type !== "restore" || failedCommand.channelId !== channelId) return;
@@ -675,28 +737,14 @@ export function createChannelsController(env: ChannelsEnvironment) {
       });
       actionToast.error(message, { report: { operation: "other", source: "action", cause_code: "unknown" } });
     },
-    /**
-     * A host event for one channel. Another channel changes only the list; the open one reads its
-     * page too. A left channel drops its kept page, so the next visit does not show old work.
-     */
     changed: (channelId: string) => {
-      if (channelId !== state.selectedId) keptPages.delete(channelId);
       announce(channelId);
       return refresh(undefined, channelId === state.selectedId);
     },
-    /**
-     * A runtime snapshot follows a start or a reconnect, when host events can be missed. The kept
-     * pages can then be old, so they go, and the next visit shows Loading until its read ends.
-     */
     resync: () => {
-      keptPages.clear();
       announce(null);
       return refresh();
     },
-    /**
-     * Calls `listener` with the channel of each host event, and with null after a resync. Returns the
-     * function that removes it.
-     */
     onChange: (listener: (channelId: string | null) => void) => {
       changeListeners.add(listener);
       return () => {
@@ -709,8 +757,9 @@ export function createChannelsController(env: ChannelsEnvironment) {
     loadOlder,
     close: () => {
       env.writeSelection(null);
+      if (state.page?.channel.id === state.selectedId) keepPage(state.page);
       setState((state) => {
-        Object.assign(state, { selectedId: null, page: null, editing: null });
+        Object.assign(state, { selectedId: null, page: null, editing: null, loading: false });
       });
     },
     edit: () =>

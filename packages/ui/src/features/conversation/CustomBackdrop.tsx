@@ -1,44 +1,87 @@
 import {
   CHAT_VISUAL_FRAME_SANDBOX,
+  CHAT_VISUAL_STATIC_SANDBOX,
   chatVisualAppTheme,
   chatVisualDocument,
   chatVisualFrameUrl,
+  chatVisualStaticDocument,
+  chatVisualStaticFrameUrl,
 } from "@openbot/contracts/chat-visual";
-import { Match, Switch } from "solid-js";
+import { Match, onSettled, Switch } from "solid-js";
 import { documentColorScheme } from "../../document-color-scheme";
+import { REDUCED_MOTION_QUERY } from "../../utils";
 
-/**
- * What a backdrop that the user added shows: a picture or GIF from a data URL, or an HTML page. The
- * desktop serves a page at an `openbot-visual:` address (`src`), because its policy stops scripts in
- * `srcdoc`; the web client gives the HTML (`html`).
- */
 export type CustomBackdropSource =
   | { kind: "image"; url: string }
+  | { kind: "video"; url: string }
   | { kind: "page"; src: string }
   | { kind: "page"; html: string };
 
-/**
- * A backdrop that the user added, behind the whole window like `ChatBackdrop`. A page plays in the
- * same locked frame as a visual reply, and it gets no pointer or keyboard input. A tint in the chat
- * color keeps the text readable on a bright or busy picture.
- */
-export function CustomBackdrop(props: { source: CustomBackdropSource; title: string }) {
+function BackdropVideo(props: { url: string }) {
+  let video: HTMLVideoElement | undefined;
+  const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
+  const sync = () => {
+    if (!video) return;
+    if (reducedMotion.matches || document.hidden) video.pause();
+    else void video.play().catch(() => undefined);
+  };
+  onSettled(() => {
+    reducedMotion.addEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+    sync();
+    return () => {
+      reducedMotion.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  });
+  return (
+    <video
+      ref={(element) => {
+        video = element;
+      }}
+      class="chat-backdrop-media"
+      src={props.url}
+      muted
+      loop
+      playsinline
+      preload="auto"
+      disablepictureinpicture
+      disableremoteplayback
+      tabindex={-1}
+      onLoadedData={sync}
+    />
+  );
+}
+
+export function CustomBackdrop(props: {
+  source: CustomBackdropSource;
+  title: string;
+  remoteContent?: boolean | undefined;
+}) {
   const theme = () => chatVisualAppTheme(documentColorScheme());
+  const staticPage = () => props.remoteContent !== true;
   return (
     <div class="chat-backdrop chat-backdrop-custom" aria-hidden="true">
       <Switch>
-        <Match when={"url" in props.source ? props.source.url : undefined}>
+        <Match when={props.source.kind === "image" ? props.source.url : undefined}>
           {(url) => <img class="chat-backdrop-media" src={url()} alt="" draggable={false} />}
+        </Match>
+        <Match when={props.source.kind === "video" ? props.source.url : undefined}>
+          {(url) => <BackdropVideo url={url()} />}
         </Match>
         <Match when={"src" in props.source ? props.source.src : undefined}>
           {(src) => (
             <iframe
               class="chat-backdrop-media"
               title={props.title}
-              sandbox={CHAT_VISUAL_FRAME_SANDBOX}
+              sandbox={staticPage() ? CHAT_VISUAL_STATIC_SANDBOX : CHAT_VISUAL_FRAME_SANDBOX}
               referrerpolicy="no-referrer"
               tabindex={-1}
-              src={chatVisualFrameUrl(src(), theme())}
+              src={
+                staticPage()
+                  ? chatVisualStaticFrameUrl(src(), documentColorScheme())
+                  : chatVisualFrameUrl(src(), theme())
+              }
             />
           )}
         </Match>
@@ -47,10 +90,13 @@ export function CustomBackdrop(props: { source: CustomBackdropSource; title: str
             <iframe
               class="chat-backdrop-media"
               title={props.title}
-              sandbox={CHAT_VISUAL_FRAME_SANDBOX}
+              sandbox={staticPage() ? CHAT_VISUAL_STATIC_SANDBOX : CHAT_VISUAL_FRAME_SANDBOX}
               referrerpolicy="no-referrer"
               tabindex={-1}
-              srcdoc={chatVisualDocument(html(), { theme: theme(), appearance: documentColorScheme() })}
+              srcdoc={(staticPage() ? chatVisualStaticDocument : chatVisualDocument)(html(), {
+                theme: theme(),
+                appearance: documentColorScheme(),
+              })}
             />
           )}
         </Match>

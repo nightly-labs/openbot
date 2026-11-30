@@ -3,9 +3,11 @@ import { Button } from "@openbot/ui";
 import type { AvatarMood } from "@openbot/ui/bloub-avatar";
 import type { ThreadItem } from "@openbot/ui/features/conversation/threads/thread-types";
 import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
+import { SidebarChromeExtensionCard } from "@openbot/ui/features/sidebar/SidebarChromeExtensionCard";
 import { SidebarCommunityCard } from "@openbot/ui/features/sidebar/SidebarCommunityCard";
 import { SidebarMachineCard } from "@openbot/ui/features/sidebar/SidebarMachineCard";
 import { SidebarMobileAppCard } from "@openbot/ui/features/sidebar/SidebarMobileAppCard";
+import { SidebarPromoDeck } from "@openbot/ui/features/sidebar/SidebarPromoDeck";
 import { SidebarStorageCard } from "@openbot/ui/features/sidebar/SidebarStorageCard";
 import { normalizeSidebarPinnedItems, type SidebarPinnedItem } from "@openbot/ui/features/sidebar/sidebar-pins";
 import {
@@ -67,7 +69,6 @@ const sectionedLayout: SidebarLayoutSnapshot = {
   agentAssignments: { chief: demoSectionId, research: demoSectionId },
   agentOrder: ["chief", "research", "sales"],
 };
-/** "Research" keeps its "Core team" section while it is hidden, so Restore names that section. */
 const userHiddenAgents: HiddenAgent[] = [
   { agentId: "research", hiddenAt: "2026-09-28T09:00:00.000Z" },
   { agentId: "sales", hiddenAt: "2026-10-02T15:30:00.000Z" },
@@ -112,9 +113,6 @@ const stressLayout: SidebarLayoutSnapshot = {
   agentOrder: stressAgents.map((agent) => agent.id),
 };
 
-/* One channel for each shape the member cluster has to draw: a single face, a pair, the triangle,
- * the full quad, the count that takes the last cell when the members outnumber it, and the count of
- * two digits that takes the bottom row. */
 const channelSizes = [
   { name: "Solo", size: 1 },
   { name: "Pair", size: 2 },
@@ -169,6 +167,7 @@ const args: Parameters<typeof Sidebar>[0] = {
   onOpenSearch: fn(),
   onOpenMarketplace: fn(),
   onChatOrderChange: fn(),
+  onTabIdsChange: fn(),
 };
 
 function InteractiveSidebar(props: Parameters<typeof Sidebar>[0]) {
@@ -178,7 +177,7 @@ function InteractiveSidebar(props: Parameters<typeof Sidebar>[0]) {
   const [collapsedSectionIds, setCollapsedSectionIds] = createSignal(untrack(() => props.collapsedSectionIds));
   const [hiddenAgents, setHiddenAgents] = createSignal(untrack(() => props.userHiddenAgents ?? []));
   const [chatOrder, setChatOrder] = createSignal(untrack(() => props.chatOrder));
-  // Opening a chat reads it, as in the app, so the unread orders can be tried here.
+  const [tabIds, setTabIds] = createSignal(untrack(() => props.tabIds));
   const [activeAgentId, setActiveAgentId] = createSignal(untrack(() => props.activeAgentId));
   const [readAgentIds, setReadAgentIds] = createSignal<ReadonlySet<string>>(new Set());
   const [mutedAgentIds, setMutedAgentIds] = createSignal<ReadonlySet<string>>(new Set());
@@ -227,6 +226,11 @@ function InteractiveSidebar(props: Parameters<typeof Sidebar>[0]) {
       onChatOrderChange={(order) => {
         setChatOrder(order);
         props.onChatOrderChange?.(order);
+      }}
+      tabIds={tabIds()}
+      onTabIdsChange={(next) => {
+        setTabIds(next);
+        props.onTabIdsChange?.(next);
       }}
       collapsedSectionIds={collapsedSectionIds()}
       pinnedItems={pinnedItems()}
@@ -284,31 +288,26 @@ export const Populated: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** "Recent activity": each section shows its chats by last activity, the most recent first. */
 export const RecentActivity: Story = {
   args: { chatOrder: "recent", pinnedItems: pinnedOne },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** "Unread in a group": the chats with unread replies leave their sections for a group under "Needs you". */
 export const UnreadGroup: Story = {
   args: { chatOrder: "unread-group", pinnedItems: pinnedOne },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** "Unread first in folders": each section shows its unread chats first, then the others by recency. */
 export const UnreadFirst: Story = {
   args: { chatOrder: "unread-first", pinnedItems: pinnedOne },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** A joined server has a new OpenBot version. The header button opens its update. */
 export const ServerUpdate: Story = {
   args: { serverName: "Research server", serverUpdate: { version: "0.24.0", running: false, onOpen: fn() } },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** Back opens the chat that was open before. Forward has no chat yet, so it is disabled. */
 export const ChatHistory: Story = {
   args: {
     chatHistory: {
@@ -323,7 +322,34 @@ export const ChatHistory: Story = {
 };
 
 export const MobileAppCard: Story = {
-  args: { footer: <SidebarMobileAppCard onOpenInstall={fn()} onDismiss={fn()} /> },
+  args: { footer: <SidebarMobileAppCard agents={STORY_AGENTS} onInstall={fn()} onDismiss={fn()} /> },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const ChromeExtensionCard: Story = {
+  args: { footer: <SidebarChromeExtensionCard agents={STORY_AGENTS} onAdd={fn()} onDismiss={fn()} /> },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const PromoDeck: Story = {
+  args: {
+    footer: (
+      <SidebarPromoDeck
+        cards={[
+          {
+            id: "chrome-extension",
+            label: "Your agents, in Chrome",
+            content: () => <SidebarChromeExtensionCard agents={STORY_AGENTS} onAdd={fn()} onDismiss={fn()} />,
+          },
+          {
+            id: "mobile-app",
+            label: "Your agents, in your pocket",
+            content: () => <SidebarMobileAppCard agents={STORY_AGENTS} onInstall={fn()} onDismiss={fn()} />,
+          },
+        ]}
+      />
+    ),
+  },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
@@ -334,7 +360,6 @@ export const CommunityCard: Story = {
 
 const GB = 1024 ** 3;
 
-/** A 12 GB hosted server with 1.1 GB free: the card shows, and it can be closed. */
 export const StorageLow: Story = {
   args: {
     footer: (
@@ -343,6 +368,7 @@ export const StorageLow: Story = {
         serverName="Acme HQ"
         freeBytes={1.1 * GB}
         totalBytes={12 * GB}
+        hostedPlan
         onFreeUpSpace={fn()}
         onDismiss={fn()}
       />
@@ -351,7 +377,6 @@ export const StorageLow: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** At "full" the card is red and has no close button. */
 export const StorageFull: Story = {
   args: {
     footer: (
@@ -360,6 +385,7 @@ export const StorageFull: Story = {
         serverName="Acme HQ"
         freeBytes={0.14 * GB}
         totalBytes={12 * GB}
+        hostedPlan
         onFreeUpSpace={fn()}
         onDismiss={fn()}
       />
@@ -368,7 +394,23 @@ export const StorageFull: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** The disk of a hosted server passed the 80% alert level that an admin set. */
+export const StorageThisComputer: Story = {
+  args: {
+    footer: (
+      <SidebarStorageCard
+        level="low"
+        serverName="OpenBot"
+        freeBytes={5_100_000_000}
+        totalBytes={245_000_000_000}
+        thisComputer
+        onFreeUpSpace={fn()}
+        onDismiss={fn()}
+      />
+    ),
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
 export const MachineDiskAlert: Story = {
   args: {
     footer: (
@@ -388,7 +430,6 @@ export const MachineDiskAlert: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** Memory far above its level: the card is red and has no close button. */
 export const MachineMemoryCritical: Story = {
   args: {
     footer: (
@@ -457,7 +498,6 @@ export const AgentTiles: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** Two agents on a spent plan: one with a reported reset, one without. */
 export const UsageLimit: Story = {
   args: {
     agentStates: {
@@ -469,7 +509,6 @@ export const UsageLimit: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** A thread that changed `minutes` ago. */
 function storyThread(id: string, title: string, minutes: number, status: ThreadItem["status"], unread = 0): ThreadItem {
   return {
     id,
@@ -498,7 +537,6 @@ const storyThreads: Record<string, ThreadItem[]> = {
   ],
 };
 
-/** The side threads of the story agents. The open agent shows its first earlier thread as open. */
 function storyAgentThreads(): SidebarAgentThreads {
   return {
     threads: (agentId) => storyThreads[agentId] ?? [],
@@ -509,10 +547,6 @@ function storyAgentThreads(): SidebarAgentThreads {
   };
 }
 
-/**
- * Agents with side threads. The arrow at the end of a row shows them under it: the threads that need a
- * look first, then three earlier ones. A longer hover on the row shows all of them in a card.
- */
 export const AgentThreads: Story = {
   args: { agentThreads: storyAgentThreads(), pinnedItems: pinnedOne },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
@@ -576,7 +610,6 @@ export const AgentContextMenu: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** A custom section's menu offers Duplicate when the server can copy agents and change the layout. */
 export const Sections: Story = {
   args: {
     layout: sectionedLayout,
@@ -595,7 +628,6 @@ const folderIds = {
   internal: "55555555-5555-4555-8555-555555555554",
   archive: "55555555-5555-4555-8555-555555555555",
 };
-/** Three levels: "Clients / Acme Robotics / Launch". "Archive" is empty. */
 const folderLayout: SidebarLayoutSnapshot = {
   revision: 1,
   sections: [
@@ -630,7 +662,6 @@ const folderLayout: SidebarLayoutSnapshot = {
 };
 const folderAgents = stressAgents.slice(0, 11);
 
-/** Folders in folders. A folder header stays at the top while its chats scroll under it. */
 export const Folders: Story = {
   args: {
     agents: folderAgents,
@@ -643,7 +674,6 @@ export const Folders: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** Closed folders are a list of headers. A closed folder shows its unread count. */
 export const FoldersClosed: Story = {
   args: {
     agents: folderAgents,
@@ -651,6 +681,17 @@ export const FoldersClosed: Story = {
     pinnedItems: [],
     foldersSupported: true,
     collapsedSectionIds: [folderIds.acme, folderIds.internal],
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const FolderTabs: Story = {
+  args: {
+    agents: folderAgents,
+    layout: folderLayout,
+    pinnedItems: [],
+    foldersSupported: true,
+    tabIds: ["unread", `folder:${folderIds.clients}`, `folder:${folderIds.internal}`, `folder:${folderIds.archive}`],
   },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
@@ -665,7 +706,6 @@ export const SectionsCollapsed: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** The Hidden group is collapsed until the user opens it. Hide and Restore work in the agent menu. */
 export const HiddenAgents: Story = {
   args: { layout: sectionedLayout, pinnedItems: [], userHiddenAgents, onHideAgent: fn(), onRestoreAgent: fn() },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
@@ -729,9 +769,6 @@ export const EmptyPinDropTarget: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** Three pinned tiles, three people and one small section of three agents, so every region has
- *  rows to shift during a drag. The pinned agents are excluded from the section list, which is
- *  why the section holds stress agents rather than the three real ones. */
 const dragOffsetAgents = stressAgents.slice(0, 6);
 const dragOffsetLayout: SidebarLayoutSnapshot = {
   revision: 1,
@@ -817,7 +854,6 @@ export const Channels: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/** Two channels whose work waits for the user: one in "Needs you" with an agent, one pinned. */
 export const ChannelsWaiting: Story = {
   args: {
     ...Channels.args,
@@ -847,8 +883,6 @@ export const DeletedChats: Story = {
   },
 };
 
-/* The felt badges: unread counts of one, two and three digits, a failed routine, and the "+N" count
- * of the channel clusters. "Research" is pinned and active, so its badge sits on the raised row. */
 const feltBadgeStates: Record<string, SidebarAgentState> = {
   chief: { kind: "unread", count: 1 },
   research: { kind: "unread", count: 10 },
@@ -872,8 +906,6 @@ export const FeltBadges: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
-/* The steps of the smoke: a new unread, two counts that go up, the count read to zero, and a routine
- * that fails and then succeeds. Each button sets the state, so each transition can run again. */
 const feltBadgeSteps: {
   label: string;
   chief?: SidebarAgentState | undefined;
@@ -916,7 +948,6 @@ function FeltBadgeTransitions(props: Parameters<typeof Sidebar>[0]) {
   );
 }
 
-/** Each button sets one state, so the badge lands, rolls its digits, closes, and the X lands. */
 export const FeltBadgeMotion: Story = {
   args: { pinnedItems: [{ kind: "agent", id: "chief" }], activeAgentId: "research" },
   render: (storyArgs) => <SettledArgs>{() => <FeltBadgeTransitions {...storyArgs} />}</SettledArgs>,

@@ -1,12 +1,3 @@
-// Reading a Team API request: the parsers, the validators and the capability filters that every
-// route module needs and none of them owns.
-//
-// Two rules hold this file together. Every validator here throws `HttpError` rather than returning a
-// failure, because the router has the only `try` and turning a throw into a response in one place is
-// what keeps a route from accidentally answering twice. And every limit is checked here, not at the
-// call site: this is the outside edge of the machine, so `readJson` refusing an oversized body is a
-// property of the reader, not something ~50 routes each have to remember.
-
 import type { IncomingMessage } from "node:http";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
@@ -51,6 +42,8 @@ import {
   TEAM_AGENT_CREATE_MODEL_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
 import { teamHttpCodec } from "@openbot/contracts/team-protocol/http-codecs";
+import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-many-accounts-v1";
+import { PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { ROUTINE_QUIET_ANSWERS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-quiet-answers-v1";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
@@ -73,28 +66,17 @@ import { HttpError } from "./http-error";
 import type { TeamApiRequestContext } from "./request-context";
 
 export const JSON_LIMIT = 1024 * 1024;
-/** A response body leaves room in one WebRTC frame for the response envelope around it. */
 export const WEBRTC_FRAME_BODY_BUDGET = Math.floor(TEAM_PROTOCOL_V2_MAX_JSON_FRAME_BYTES * 0.75);
 
-/** A client draws a text of a few megabytes for seconds, so a cut text keeps at most this much. */
 const CUT_TEXT_BYTES = 256 * 1024;
 
-/**
- * A page of one message can still be larger than one WebRTC frame, and a remote client could then not
- * open the chat or read the history behind that message. The texts of `messages` give up
- * `excessBytes` of their JSON size: the largest texts are cut to one size, at most `CUT_TEXT_BYTES`,
- * and the smaller texts stay whole. The start and the end of a cut text stay, with a note between
- * them. The host keeps the whole text.
- */
 export function messageTextCut(
   messages: readonly ConversationMessage[],
   excessBytes: number,
 ): (message: ConversationMessage) => ConversationMessage {
   const sizes = new Map(messages.map((message) => [message, jsonBytes(message.text)]));
-  // A message that is also a reply reference is in the page twice, so its size counts twice.
   const ascending = messages.map((message) => sizes.get(message) ?? 0).sort((left, right) => left - right);
   let remaining = ascending.reduce((sum, size) => sum + size, 0) - excessBytes;
-  // The rest of the page alone is too large: a cut cannot help, so every text stays whole.
   if (remaining <= 0) return (message) => message;
   let cap = Number.POSITIVE_INFINITY;
   for (const [index, size] of ascending.entries()) {
@@ -113,12 +95,10 @@ export function messageTextCut(
 function cutText(text: string, maxBytes: number): string {
   const textBytes = Buffer.byteLength(text);
   for (let keep = Math.floor(text.length / 2); ; ) {
-    // Do not split a surrogate pair at either cut.
     const end = isHighSurrogate(text.charCodeAt(keep - 1)) ? keep - 1 : keep;
     const start = isLowSurrogate(text.charCodeAt(text.length - keep)) ? text.length - keep + 1 : text.length - keep;
     const head = text.slice(0, end);
     const tail = text.slice(start);
-    // Rounded up to 0.1 MB, so a cut never reads as 0.0 MB.
     const size = (Math.ceil((textBytes - Buffer.byteLength(head) - Buffer.byteLength(tail)) / 104_857.6) / 10).toFixed(
       1,
     );
@@ -144,20 +124,17 @@ function isLowSurrogate(code: number): boolean {
 export function requestCapabilities(request: IncomingMessage): Set<string> {
   const protocol = requestProtocol(request);
   if (protocol >= TEAM_PROTOCOL_V10) {
-    // `#protocolIssue` refuses a malformed list; a route above it reads none.
     const lists = requestCapabilityListsV10(request);
     return new Set(lists ? expandTeamCapabilitiesV10(lists).filter(isTeamCurrentCapability) : []);
   }
   const header = request.headers[TEAM_CAPABILITIES_HEADER.toLowerCase()];
   const value = Array.isArray(header) ? header.join(",") : header;
-  // Protocol 9 lists up to 256 capabilities, which can pass 4 KB.
   if (!value || value.length > (protocol >= TEAM_PROTOCOL_V9 ? 8_192 : 4_096)) return new Set();
   const capabilities = value.split(",").map((capability) => capability.trim());
   if (capabilities.length > teamProtocolCapabilityLimit(protocol)) return new Set();
   return new Set(capabilities.filter(isTeamCurrentCapability));
 }
 
-/** The two lists of a protocol 10 request (`v10.ts`), or null when one is malformed. A missing header is an empty list. */
 export function requestCapabilityListsV10(request: IncomingMessage): TeamCapabilitiesV10 | null {
   return readTeamCapabilitiesV10(
     headerCapabilityList(request, TEAM_CAPABILITIES_HEADER),
@@ -233,18 +210,10 @@ export function markerExclusionsForCapabilities(capabilities: ReadonlySet<string
   };
 }
 
-/**
- * Whether a client can show a message of this kind. A quiet routine answer goes only to a client that
- * folds it into its run (`routine-quiet-answers-v1`): another client would show it as a new answer,
- * and before it, a user on a server could never read a report that the agent ended quiet (#11174). A
- * new agent's setup message (`agent-welcome-v1`) and the continuation of a channel request are for the
- * agent only, so they go to none.
- */
 export function markerSupported(itemType: string | undefined, capabilities: ReadonlySet<string>): boolean {
   if (itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE) return capabilities.has(ROUTINE_QUIET_ANSWERS_CAPABILITY);
   if (itemType === AGENT_WELCOME_ITEM_TYPE || itemType === CHANNEL_RESUME_ITEM_TYPE) return false;
   if (itemType?.startsWith(ROUTINE_EVENT_ITEM_TYPE_PREFIX)) return capabilities.has("routine-event-markers");
-  // Paged history drops suggestions with routine events, so live events drop them the same way.
   if (itemType?.startsWith(MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX)) return capabilities.has("routine-event-markers");
   if (itemType?.startsWith(ROUTINE_RUN_EVENT_ITEM_TYPE_PREFIX)) {
     return capabilities.has("routine-run-event-markers");
@@ -277,12 +246,10 @@ export function firstHeaderValue(value: string | string[] | undefined): string |
   return first?.trim();
 }
 
-/** The member who made this request, as the sender the host stamps on the message they write. */
 export function memberSender(member: TeamMemberSummary): ConversationMessageSender | undefined {
   return conversationMessageSender(member.id, member.name?.trim() || member.email || member.username);
 }
 
-/** The released routine codecs reject a `once` schedule, so a Team API request cannot save one. */
 export function requireReleasedSchedule(schedule: unknown): void {
   if (schedule !== undefined && !isReleasedRoutineSchedule(schedule)) {
     throw new HttpError(400, sourceText("error.backend.routineScheduleInvalid"));
@@ -297,30 +264,18 @@ export function requireOwner(member: TeamMemberSummary): void {
   if (member.role !== "owner") throw new HttpError(403, sourceText("error.team.ownerRequired"));
 }
 
-/**
- * An action on one agent never creates it. A device can still hold the id of an agent that another
- * device deleted; it gets the same 404 as for an agent hidden from it.
- */
 export function requireListedAgent(agents: { listAgents(): readonly { id: string }[] }, agentId: string): void {
   if (!agents.listAgents().some((agent) => agent.id === agentId)) {
     throw new HttpError(404, sourceText("error.team.agentNotFound"));
   }
 }
 
-/**
- * The router checks the agent ID in the path and the query. A module that reads it from the body
- * checks it here: an agent hidden from the caller answers as a missing agent does.
- */
 export function requireVisibleBodyAgent(body: DynamicRecord, hiddenAgentIds: ReadonlySet<string>): void {
   if (isString(body.agentId) && hiddenAgentIds.has(body.agentId)) {
     throw new HttpError(404, sourceText("error.team.agentNotFound"));
   }
 }
 
-/**
- * A write to one agent needs the level that it changes: `chat` to talk to the agent, `manage` to change
- * it. A `none` agent never gets here; the router answers 404 for it.
- */
 export function requireAgentLevel(
   context: Pick<TeamApiRequestContext, "agentLevel">,
   agentId: string,
@@ -369,6 +324,8 @@ export async function readJson(request: IncomingMessage): Promise<DynamicRecord>
         channelIsolation: capabilities.has(CHANNEL_ISOLATION_CAPABILITY),
         channelPicture: capabilities.has(CHANNEL_PICTURE_CAPABILITY),
         channelBrowser: capabilities.has(CHANNEL_BROWSER_CAPABILITY),
+        providerManyAccounts: capabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY),
+        providerManyAccountsV2: capabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
       });
       if (!isDynamicRecord(input)) throw new Error("Invalid side-protocol request.");
       return input;
@@ -569,7 +526,6 @@ export function agentCreate(value: DynamicRecord): CreateAgentInput {
     ...(value.provider === undefined ? {} : { provider: value.provider }),
     ...(value.model === undefined ? {} : { model: value.model }),
     ...(value.reasoningEffort === undefined ? {} : { reasoningEffort: value.reasoningEffort }),
-    // `agent-create-operation-v1`: the protocol 9 codec already checked it. A released client does not send it.
     ...(isString(value.operationId) ? { operationId: value.operationId } : {}),
   };
 }
@@ -581,37 +537,97 @@ function requiredCreateText(value: unknown, field: string, maximum: number): str
   return value;
 }
 
-/**
- * Reads a body of up to `limit` bytes into one array. With a `Content-Length`, the chunks go
- * directly into that array, so the body is in memory one time. Without it, the chunks are kept
- * until the end and then copied one time.
- */
-export async function readBinary(request: IncomingMessage, limit: number): Promise<Uint8Array> {
+const BINARY_READ_IDLE_TIMEOUT_MS = 30_000;
+
+export async function readBinary(
+  request: IncomingMessage,
+  limit: number,
+  idleTimeoutMs = BINARY_READ_IDLE_TIMEOUT_MS,
+): Promise<Uint8Array> {
   const tooLarge = () => new HttpError(413, "Attachment exceeds the 100 MB limit.");
   const header = request.headers["content-length"];
   const declared = header !== undefined && /^\d+$/u.test(header) ? Number(header) : null;
-  // Node ends the body at `Content-Length`, so a larger declared body always fails the limit.
   if (declared !== null && declared > limit) throw tooLarge();
-  const target = declared === null ? null : new Uint8Array(declared);
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request) {
-    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    if (size + bytes.length > limit) throw tooLarge();
-    if (!target) chunks.push(bytes);
-    else if (size + bytes.length > target.length)
-      throw new Error("The request body is longer than its Content-Length.");
-    else target.set(bytes, size);
-    size += bytes.length;
-  }
-  if (target) return size === target.length ? target : target.slice(0, size);
-  const body = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return body;
+  return new Promise<Uint8Array>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const finish = (outcome: { ok: true; body: Uint8Array } | { ok: false; error: unknown }) => {
+      if (settled) return;
+      settled = true;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      request.off("data", onData);
+      request.off("end", onEnd);
+      request.off("error", onError);
+      request.off("aborted", onAborted);
+      if (outcome.ok) resolve(outcome.body);
+      else reject(outcome.error);
+    };
+
+    const armTimer = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        const error = new HttpError(408, "The request body timed out.");
+        finish({ ok: false, error });
+        request.destroy();
+      }, idleTimeoutMs);
+      timer.unref?.();
+    };
+
+    const onData = (chunk: unknown) => {
+      armTimer();
+      const bytes = Buffer.isBuffer(chunk)
+        ? chunk
+        : chunk instanceof Uint8Array
+          ? Buffer.from(chunk)
+          : Buffer.from(String(chunk));
+      if (size + bytes.length > limit) {
+        finish({ ok: false, error: tooLarge() });
+        request.destroy();
+        return;
+      }
+      if (declared !== null && size + bytes.length > declared) {
+        finish({ ok: false, error: new Error("The request body is longer than its Content-Length.") });
+        request.destroy();
+        return;
+      }
+      chunks.push(bytes);
+      size += bytes.length;
+    };
+
+    const onEnd = () => {
+      const body = new Uint8Array(size);
+      let offset = 0;
+      for (const chunk of chunks) {
+        body.set(chunk, offset);
+        offset += chunk.length;
+      }
+      finish({ ok: true, body });
+    };
+
+    const onError = (error: unknown) => finish({ ok: false, error });
+    const onAborted = () => finish({ ok: false, error: new HttpError(408, "The request body was aborted.") });
+
+    if (request.destroyed || request.aborted) {
+      reject(new HttpError(408, "The request body was aborted."));
+      return;
+    }
+    if (request.readableEnded) {
+      resolve(new Uint8Array(0));
+      return;
+    }
+
+    armTimer();
+    request.on("data", onData);
+    request.on("end", onEnd);
+    request.on("error", onError);
+    request.on("aborted", onAborted);
+  });
 }
 
 export function pageAnchor(url: URL): ConversationPageAnchor {

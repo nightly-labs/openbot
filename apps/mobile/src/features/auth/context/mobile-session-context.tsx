@@ -1,4 +1,8 @@
+import type { AccountLivePresence } from "@openbot/contracts/account-live";
+import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { createRemoteAccountRefresh, runTeamEffect } from "@openbot/team-client";
+import { ACCOUNT_LIVE_CHECK_INTERVAL_MS, type AccountLiveClient } from "@openbot/team-client/account-live";
+import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import { Effect } from "effect";
 import {
   createContext,
@@ -24,10 +28,14 @@ import {
   MobileSessionExpiredError,
   readMobileSession,
   retryMobileSessionRevocations,
+  sameCredential,
   updateMobileProfile,
   validateMobileSession,
 } from "@/features/auth/api/mobile-auth";
+import { startMobileAccountLive } from "@/features/auth/model/mobile-account-live";
 import { deleteComposerDrafts } from "@/features/chat/model/composer-drafts";
+import { deleteLocationAlwaysAllowed } from "@/features/chat/model/location-always-allowed";
+import { deleteSideQuestions } from "@/features/chat/model/side-questions";
 import { deleteAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { deleteAgentAvatars } from "@/features/workspace/model/agent-avatar-cache";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
@@ -38,6 +46,13 @@ import { useAppForeground } from "@/shared/lib/use-app-foreground";
 
 import { resolveSessionValidation } from "./session-validation";
 
+export type MobileAccountLiveEvent = "servers" | "live";
+
+interface HostPresenceListener {
+  accept(presence: AccountLivePresence): void;
+  lost(): void;
+}
+
 interface MobileSessionContextValue {
   loading: boolean;
   session: MobileSession | null;
@@ -47,17 +62,20 @@ interface MobileSessionContextValue {
   connect: (session: MobileSession) => void;
   signOut: () => Promise<void>;
   updateProfile: (change: MobileProfileChange) => Promise<MobileSession>;
-  /** Sends this phone's unsent analytics choice to the account. */
   sendAnalyticsChoice: () => Promise<void>;
+  accountCheckIntervalMs: () => number;
+  subscribeAccountLive: (listener: (event: MobileAccountLiveEvent) => void) => () => void;
+  subscribeHostPresence: (listener: HostPresenceListener) => () => void;
+  requestLiveTicket: (sessionId: string, clientPublicKey: string) => Promise<RemoteSessionTicket | null>;
 }
 
 const MobileSessionContext = createContext<MobileSessionContextValue | null>(null);
 
-/** Deletes the account data that this phone keeps between launches. */
 function deletePhoneCopy() {
   void deleteWorkspaceCaches();
   deleteAgentBackdrops();
   deleteAgentAvatars();
+  deleteLocationAlwaysAllowed();
 }
 
 export function MobileSessionProvider({ children }: PropsWithChildren) {
@@ -70,18 +88,49 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
   const validation = useRef<ReturnType<typeof createRemoteAccountRefresh> | null>(null);
   const refreshProfileRef = useRef<() => Promise<void>>(async () => undefined);
   const refreshProfile = useCallback(() => refreshProfileRef.current(), []);
+  const accountLive = useRef<AccountLiveClient | null>(null);
+  const accountLiveActive = useRef(false);
+  const accountLiveListeners = useRef(new Set<(event: MobileAccountLiveEvent) => void>());
+  const accountCheckIntervalMs = useCallback(
+    () => (accountLiveActive.current ? ACCOUNT_LIVE_CHECK_INTERVAL_MS : REMOTE_ACCOUNT_CHECK_INTERVAL_MS),
+    [],
+  );
+  const subscribeAccountLive = useCallback((listener: (event: MobileAccountLiveEvent) => void) => {
+    const listeners = accountLiveListeners.current;
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, []);
+  const hostPresenceListeners = useRef(new Set<HostPresenceListener>());
+  const subscribeHostPresence = useCallback((listener: HostPresenceListener) => {
+    const listeners = hostPresenceListeners.current;
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, []);
+  const requestLiveTicket = useCallback(
+    (sessionId: string, clientPublicKey: string) =>
+      accountLive.current?.requestTicket(sessionId, clientPublicKey) ?? Promise.resolve(null),
+    [],
+  );
+  const notifyAccountLive = useCallback((event: MobileAccountLiveEvent) => {
+    for (const listener of accountLiveListeners.current) listener(event);
+  }, []);
 
   const setCurrentSession = useCallback((session: MobileSession | null) => {
     if (sessionRef.current?.sessionToken !== session?.sessionToken || sessionRef.current?.apiUrl !== session?.apiUrl) {
       sessionScope.current += 1;
       queryClient.removeQueries({ queryKey: queryKeys.accountSessions() });
-      // The hosted server plans keep the last answer for the life of the app; a new session drops it.
       queryClient.removeQueries({ queryKey: queryKeys.hostedServerPlans() });
       queryClient.removeQueries({ queryKey: queryKeys.billing() });
-      // Unsent text belongs to one account. This also drops text that a closing chat wrote after sign-out.
+      queryClient.removeQueries({ queryKey: queryKeys.credits() });
+      queryClient.removeQueries({ queryKey: queryKeys.creditActivity() });
+      queryClient.removeQueries({ queryKey: queryKeys.referrals() });
       deleteComposerDrafts();
+      deleteSideQuestions();
     }
-    // Sign-out, and a session that the account service refused or that expired, delete the phone's copy.
     if (sessionRef.current && !session) deletePhoneCopy();
     mobileAnalytics.setUser(session?.user ?? null);
     sessionRef.current = session;
@@ -92,8 +141,8 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
     (error: unknown, initiatingSession: MobileSession) => {
       if (
         error instanceof MobileSessionExpiredError &&
-        sessionRef.current?.sessionToken === initiatingSession.sessionToken &&
-        sessionRef.current?.apiUrl === initiatingSession.apiUrl
+        sessionRef.current &&
+        sameCredential(sessionRef.current, initiatingSession)
       )
         setCurrentSession(null);
     },
@@ -107,13 +156,9 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
     const read = () =>
       readMobileSession().then((stored) => {
         if (!active || scope !== sessionScope.current) return;
-        // The keychain opened and has no valid session: a copy left by a sign-out or an invalid session
-        // that the app did not finish deleting belongs to no account. A closed keychain throws instead.
         if (!stored) deletePhoneCopy();
         setCurrentSession(stored);
       });
-    // A start in the background can find the keychain closed. The app reads again when the user
-    // opens it, so it does not show sign-in for a session that it still has.
     void read()
       .catch(() => untilForeground().then(read))
       .catch(() => {
@@ -129,16 +174,19 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!credentialToken || !credentialApiUrl) return;
     let active = true;
-    const controller = createRemoteAccountRefresh(() =>
-      Effect.tryPromise(async () => {
-        const current = sessionRef.current;
-        if (!current) return;
-        await validateMobileSession(current, (validated) => {
-          if (!active) return;
-          const next = resolveSessionValidation(sessionRef.current, current, validated);
-          if (next !== sessionRef.current) setCurrentSession(next);
-        });
-      }),
+    const controller = createRemoteAccountRefresh(
+      () =>
+        Effect.tryPromise(async () => {
+          const current = sessionRef.current;
+          if (!current) return;
+          await validateMobileSession(current, (validated) => {
+            if (!active) return;
+            const next = resolveSessionValidation(sessionRef.current, current, validated);
+            if (next !== sessionRef.current) setCurrentSession(next);
+          });
+        }),
+      Date.now,
+      accountCheckIntervalMs,
     );
     validation.current = controller;
     refreshProfileRef.current = () => {
@@ -146,16 +194,49 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       return runTeamEffect(controller.refresh()).catch(() => undefined);
     };
     controller.setActive(foregroundRef.current);
+    const live = startMobileAccountLive(
+      { apiUrl: credentialApiUrl, sessionToken: credentialToken },
+      {
+        changed: (topics) => {
+          if (!active) return;
+          if (topics.has("profile")) void refreshProfileRef.current();
+          if (topics.has("credits")) {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.credits() });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.creditActivity() });
+          }
+          if (topics.has("servers")) notifyAccountLive("servers");
+        },
+        liveChanged: (next) => {
+          if (!active) return;
+          accountLiveActive.current = next;
+          controller.intervalChanged();
+          notifyAccountLive("live");
+          if (!next) for (const listener of hostPresenceListeners.current) listener.lost();
+        },
+        presence: (presence) => {
+          if (!active) return;
+          for (const listener of hostPresenceListeners.current) listener.accept(presence);
+        },
+      },
+    );
+    if (!foregroundRef.current) live.suspend();
+    accountLive.current = live;
     return () => {
       active = false;
+      live.stop();
+      accountLive.current = null;
+      accountLiveActive.current = false;
+      notifyAccountLive("live");
       controller.dispose();
       validation.current = null;
       refreshProfileRef.current = async () => undefined;
     };
-  }, [credentialToken, credentialApiUrl, setCurrentSession]);
+  }, [credentialToken, credentialApiUrl, setCurrentSession, accountCheckIntervalMs, notifyAccountLive]);
 
   useEffect(() => {
     validation.current?.setActive(foreground);
+    if (foreground) accountLive.current?.resume();
+    else accountLive.current?.suspend();
     if (foreground) void retryMobileSessionRevocations();
   }, [foreground]);
 
@@ -164,9 +245,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
     if (!current) return;
     await mobileAnalytics.operation("account_sign_out", {}, () => logoutMobileSession(current));
     deleteAgentAvatars();
-    if (sessionRef.current?.sessionToken === current.sessionToken && sessionRef.current?.apiUrl === current.apiUrl) {
-      setCurrentSession(null);
-    }
+    if (sessionRef.current && sameCredential(sessionRef.current, current)) setCurrentSession(null);
   }, [setCurrentSession]);
 
   const updateProfile = useCallback(
@@ -192,8 +271,6 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
   );
   const sendUnsentAnalytics = useCallback(() => sendAnalyticsChoice(sendAnalytics), [sendAnalytics]);
 
-  // The account keeps the user's latest analytics answer. This phone sends its unsent choice, or
-  // follows the account. A failed send stays marked for the next profile refresh.
   const accountAnalytics = sessionState?.user.analyticsEnabled;
   const signedIn = Boolean(sessionState);
   useEffect(() => {
@@ -212,8 +289,24 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       signOut,
       updateProfile,
       sendAnalyticsChoice: sendUnsentAnalytics,
+      accountCheckIntervalMs,
+      subscribeAccountLive,
+      subscribeHostPresence,
+      requestLiveTicket,
     }),
-    [sessionState, setCurrentSession, signOut, updateProfile, sendUnsentAnalytics, handleSessionError, refreshProfile],
+    [
+      sessionState,
+      setCurrentSession,
+      signOut,
+      updateProfile,
+      sendUnsentAnalytics,
+      handleSessionError,
+      refreshProfile,
+      accountCheckIntervalMs,
+      subscribeAccountLive,
+      subscribeHostPresence,
+      requestLiveTicket,
+    ],
   );
 
   return <MobileSessionContext.Provider value={value}>{children}</MobileSessionContext.Provider>;
@@ -225,7 +318,6 @@ export function useMobileSession(): MobileSessionContextValue {
   return value;
 }
 
-/** The account part of the query keys (`queryKeys`). */
 export function useQueryScope(): QueryScope {
   const { session, sessionScope } = useMobileSession();
   return [session?.apiUrl, session?.user.id, sessionScope];

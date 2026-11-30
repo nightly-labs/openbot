@@ -1,14 +1,8 @@
-// What main forwards from an agent service, local or remote, with the server it came from.
-//
-// An approval is checked field by field, not with `isAgentEvent`. That guard carries the Team API
-// size limits, and a local provider can ask to approve a command longer than 100,000 characters or
-// write access to more than 100 paths. The user must see that approval in full, so it must not fail
-// here.
-
 import {
   type AgentApproval,
   type AgentApprovalPermissions,
   type AgentEvent,
+  type AgentSyncChangedEvent,
   isAgentEvent,
   type ScopedAgentEvent,
 } from "@openbot/contracts/ipc";
@@ -25,6 +19,11 @@ export function decodeScopedAgentEvent(value: unknown): ScopedAgentEvent {
   if (bufferedLive === undefined) return { serverId, event };
   if (!isBoolean(bufferedLive)) throw new Error("Invalid agent event.");
   return { serverId, event, bufferedLive };
+}
+
+export function decodeAgentSyncChangedEvent(value: unknown): AgentSyncChangedEvent {
+  const change = decodeRecord(value, "sync change");
+  return { serverId: requiredString(change, "serverId"), name: requiredString(change, "name") };
 }
 
 function agentEvent(value: unknown): AgentEvent {

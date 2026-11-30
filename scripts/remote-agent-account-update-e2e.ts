@@ -1,11 +1,3 @@
-// Checks a change of an agent's account or chat colour from a desktop that is joined to a server.
-// The real `updateRemoteAgent` of the `agent:update` handler sends its requests to a fake server
-// connection. The fake checks each released Team API body with the released Team protocol v1
-// decoder, as a host does, so an empty profile PATCH fails here as it fails on a host
-// ("Invalid Team protocol v1 HTTP request.").
-// Run: `bun scripts/remote-agent-account-update-e2e.ts`.
-// Writes .openbot-build/remote-agent-account-update-e2e/report.json.
-
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,7 +22,6 @@ const SERVER_ID = "joined-server";
 const AGENT_ID = "agent-1";
 const ACCOUNT_ID = "a0123456789abcdef";
 
-// The handler module imports Electron through the main process. No check here opens a window.
 plugin({
   name: "remote-agent-account-update-electron-boundary",
   setup(build) {
@@ -72,7 +63,6 @@ interface SentRequest {
   body: unknown;
 }
 
-/** The agent as a host lists it. */
 function hostAgent(name: string) {
   return {
     id: AGENT_ID,
@@ -93,7 +83,6 @@ function hostAgent(name: string) {
   };
 }
 
-/** A joined server with the given capabilities. It records each request and checks Team API bodies. */
 function fakeServer(capabilities: readonly string[]) {
   const sent: SentRequest[] = [];
   const chatColors: SetAgentChatColorInput[] = [];
@@ -104,7 +93,6 @@ function fakeServer(capabilities: readonly string[]) {
     sent.push({ method, path, body: init.body });
     if (method === "GET" && path === TEAM_API_ROUTES.agents.all) return decoder([hostAgent(name)]);
     if (method === "PATCH" && path === TEAM_API_ROUTES.agent.one(AGENT_ID)) {
-      // A host refuses this body before it reaches the agent store.
       const body = decodeTeamProtocolV1HttpRequest(method, path, init.body);
       if (typeof body.name === "string") name = body.name;
       return decoder(hostAgent(name));
@@ -209,7 +197,6 @@ try {
   });
 
   await step("A change with nothing for the host to do still fails", async () => {
-    // An agent colour without its capability and without a hue changes nothing, as before the fix.
     const server = fakeServer([]);
     await assert.rejects(
       server.update({ agentId: AGENT_ID, avatarColor: "#8b5cf6" }),

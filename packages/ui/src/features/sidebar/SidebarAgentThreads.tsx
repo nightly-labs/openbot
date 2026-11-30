@@ -1,33 +1,22 @@
-/**
- * The side threads of one agent in the sidebar. The chevron in the corner of the agent row shows them
- * under the row: the threads that need a look first, then the latest others, cut short. A longer
- * hover on the row shows all of them in a card beside the sidebar, with a new thread item at the top.
- * The icon of each thread shows its state, as the tabs of the chat header do.
- */
-
-import { Button, ChevronDown, MessageCirclePlus, Popover } from "@openbot/ui";
+import { Archive, Button, ChevronDown, ContextMenu, MessageCirclePlus, Popover, Trash2 } from "@openbot/ui";
+import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { useText } from "../../text";
 import { ThreadStatusText, ThreadTabIcon } from "../conversation/threads/ThreadStatusMark";
 import { ThreadTitle } from "../conversation/threads/ThreadTitle";
-import type { ThreadItem } from "../conversation/threads/thread-types";
+import { type ThreadItem, threadBusy } from "../conversation/threads/thread-types";
 import { sidebarMessageTime } from "./sidebar-filtering";
 import { useSidebarScope } from "./sidebar-scope";
 import type { SidebarAgentThreads as SidebarAgentThreadsModel } from "./sidebar-types";
 
-/** A pointer that stays this long on an agent row opens its thread card. A pass over the list does not. */
 const CARD_OPEN_DELAY = 700;
-/** Time to move the pointer from the row into the card before it closes. */
 const CARD_CLOSE_DELAY = 220;
-/** The threads that need no look and show under the row before "Show more". */
 const EARLIER_LIMIT = 3;
 
-/** A thread that needs a look: it runs, waits, failed, or has unread messages. */
 function needsLook(thread: ThreadItem): boolean {
   return thread.status.kind !== "idle" || (thread.unread ?? 0) > 0;
 }
 
-/** The latest threads, with the open thread in the list even when it is older. */
 function shownThreads(threads: readonly ThreadItem[], openId: string | undefined, limit: number): ThreadItem[] {
   const latest = threads.slice(0, limit);
   const open = threads.find((thread) => thread.id === openId);
@@ -35,11 +24,85 @@ function shownThreads(threads: readonly ThreadItem[], openId: string | undefined
   return [...latest.slice(0, limit - 1), open];
 }
 
-/** One thread under the agent row: state icon, title, time. */
-function ThreadRow(props: { thread: ThreadItem; current: boolean; index: number; onOpen: () => void }) {
+function ThreadRowItem(props: {
+  model: SidebarAgentThreadsModel;
+  agentId: string;
+  thread: ThreadItem;
+  class?: string | undefined;
+  index?: number | undefined;
+  onMenuChange?: ((open: boolean) => void) | undefined;
+  children: JSX.Element;
+}) {
+  const { t } = useText();
+  const busy = () => threadBusy(props.thread.status);
+  let menuOpen = false;
+  const menuChange = (open: boolean) => {
+    menuOpen = open;
+    props.onMenuChange?.(open);
+  };
+  onCleanup(() => {
+    if (menuOpen) props.onMenuChange?.(false);
+  });
+  const style = () => (props.index === undefined ? undefined : { "--sidebar-thread-index": props.index });
+  return (
+    <Show
+      when={props.model.onArchive || props.model.onDelete}
+      fallback={
+        <li class={props.class} style={style()}>
+          {props.children}
+        </li>
+      }
+    >
+      <ContextMenu.Root modal={false} onOpenChange={menuChange}>
+        <ContextMenu.Trigger as="li" class={props.class ?? ""} style={style() ?? {}}>
+          {props.children}
+        </ContextMenu.Trigger>
+        <ContextMenu.Portal>
+          <ContextMenu.Content class="agent-context-menu" aria-label={t("conversation.threads.actions")}>
+            <Show when={props.model.onArchive}>
+              {(archive) => (
+                <ContextMenu.Item disabled={busy()} onSelect={() => archive()(props.agentId, props.thread.id)}>
+                  <Archive class="agent-context-icon size-4" aria-hidden="true" />
+                  <span>{t("conversation.threads.archive")}</span>
+                </ContextMenu.Item>
+              )}
+            </Show>
+            <Show when={props.model.onDelete}>
+              {(remove) => (
+                <ContextMenu.Item
+                  class="ui-action-menu-danger"
+                  disabled={busy() || props.thread.status.kind === "queued"}
+                  onSelect={() => remove()(props.agentId, props.thread.id)}
+                >
+                  <Trash2 class="agent-context-icon size-4" aria-hidden="true" />
+                  <span>{t("common.delete")}</span>
+                </ContextMenu.Item>
+              )}
+            </Show>
+          </ContextMenu.Content>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+    </Show>
+  );
+}
+
+function ThreadRow(props: {
+  model: SidebarAgentThreadsModel;
+  agentId: string;
+  thread: ThreadItem;
+  current: boolean;
+  index: number;
+  onOpen: () => void;
+}) {
   const { format } = useText();
   return (
-    <li class="sidebar-thread-item" style={{ "--sidebar-thread-index": props.index }}>
+    <ThreadRowItem
+      model={props.model}
+      agentId={props.agentId}
+      thread={props.thread}
+      class="sidebar-thread-item"
+      index={props.index}
+    >
       <Button
         variant="ghost"
         class="sidebar-thread-row"
@@ -53,11 +116,10 @@ function ThreadRow(props: { thread: ThreadItem; current: boolean; index: number;
         <ThreadStatusText status={props.thread.status} unread={props.thread.unread} />
         <span class="sidebar-thread-time">{sidebarMessageTime(props.thread.updatedAt, format)}</span>
       </Button>
-    </li>
+    </ThreadRowItem>
   );
 }
 
-/** The threads under the agent row. They open and close in place. */
 function InlineThreads(props: {
   model: SidebarAgentThreadsModel;
   agentId: string;
@@ -79,6 +141,8 @@ function InlineThreads(props: {
           <For each={shown()} keyed={(thread) => thread.id}>
             {(thread, index) => (
               <ThreadRow
+                model={props.model}
+                agentId={props.agentId}
                 thread={thread()}
                 current={props.model.openId(props.agentId) === thread().id}
                 index={index()}
@@ -111,7 +175,6 @@ function InlineThreads(props: {
   );
 }
 
-/** The card beside the sidebar: a new thread, then every thread of the agent. */
 function ThreadCard(props: {
   model: SidebarAgentThreadsModel;
   agentId: string;
@@ -124,10 +187,23 @@ function ThreadCard(props: {
   onClose: () => void;
 }) {
   const { format, t } = useText();
+  const [rowMenuOpen, setRowMenuOpen] = createSignal(false);
+  let content: HTMLElement | undefined;
   const pick = (action: () => void) => {
     props.onClose();
     action();
   };
+  const rowMenuChange = (open: boolean) => {
+    setRowMenuOpen(open);
+    if (open) props.onKeep();
+    else if (!content?.matches(":hover") && !props.anchor?.matches(":hover")) props.onLeave();
+  };
+  createEffect(
+    () => props.open,
+    (open) => {
+      if (!open) setRowMenuOpen(false);
+    },
+  );
   return (
     <Popover.Root
       open={props.open}
@@ -141,12 +217,20 @@ function ThreadCard(props: {
     >
       <Popover.Portal>
         <Popover.Content
+          ref={(element: HTMLElement) => {
+            content = element;
+          }}
           class="ui-action-menu sidebar-threads-card"
           aria-label={t("sidebar.threads.label", { name: props.agentName })}
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
+          onInteractOutside={(event) => {
+            if (rowMenuOpen()) event.preventDefault();
+          }}
           onPointerEnter={props.onKeep}
-          onPointerLeave={props.onLeave}
+          onPointerLeave={() => {
+            if (!rowMenuOpen()) props.onLeave();
+          }}
         >
           <Show when={props.model.onNew}>
             {(onNew) => (
@@ -165,7 +249,12 @@ function ThreadCard(props: {
           <ul class="sidebar-threads-card-list">
             <For each={props.threads} keyed={(thread) => thread.id}>
               {(thread) => (
-                <li>
+                <ThreadRowItem
+                  model={props.model}
+                  agentId={props.agentId}
+                  thread={thread()}
+                  onMenuChange={rowMenuChange}
+                >
                   <Button
                     variant="ghost"
                     class="sidebar-threads-card-row"
@@ -179,7 +268,7 @@ function ThreadCard(props: {
                     <ThreadStatusText status={thread().status} unread={thread().unread} />
                     <span class="sidebar-threads-card-time">{sidebarMessageTime(thread().updatedAt, format)}</span>
                   </Button>
-                </li>
+                </ThreadRowItem>
               )}
             </For>
           </ul>
@@ -189,23 +278,16 @@ function ThreadCard(props: {
   );
 }
 
-/**
- * The thread part of an agent's sidebar item: the chevron, the threads under the row, and the card.
- * `row` is the agent row button. It shows nothing for an agent without side threads.
- */
 export function SidebarAgentThreads(threadProps: {
   model: SidebarAgentThreadsModel;
   agentId: string;
   agentName: string;
   row: HTMLElement | undefined;
-  /** The row's context menu is open. The card does not open over it. */
   menuOpen: boolean;
-  /** Tells the row that the card opens or closes, so that the row's own tooltip does not show under it. */
   onCardChange?: ((open: boolean) => void) | undefined;
 }) {
   const { t } = useText();
   const { agentThreadsOpen, toggleAgentThreads } = useSidebarScope();
-  // The list is read once for each change, not again by each part that shows it.
   const threads = createMemo(() => threadProps.model.threads(threadProps.agentId));
   const expanded = () => agentThreadsOpen(threadProps.agentId);
   const [card, setCard] = createSignal(false);
@@ -219,7 +301,6 @@ export function SidebarAgentThreads(threadProps: {
     clear();
     setCard(false);
   };
-  // The list under the row already shows the threads, so the card does not open over it.
   const arm = () => {
     clear();
     threadProps.model.load(threadProps.agentId);
@@ -233,21 +314,18 @@ export function SidebarAgentThreads(threadProps: {
     closeTimer = setTimeout(() => setCard(false), CARD_CLOSE_DELAY);
   };
 
-  // An open list reads its threads when they are not read yet.
   createEffect(expanded, (open) => {
     if (open) threadProps.model.load(threadProps.agentId);
   });
   createEffect(card, (open) => {
     threadProps.onCardChange?.(open);
   });
-  // The card goes with the last thread, and it does not open again by itself when a thread comes back.
   createEffect(
     () => threads().length === 0,
     (empty) => {
       if (empty) close();
     },
   );
-  // The row stops hiding its tooltip when this part goes, such as in a compact sidebar.
   onCleanup(() => {
     clear();
     threadProps.onCardChange?.(false);
@@ -262,12 +340,10 @@ export function SidebarAgentThreads(threadProps: {
     () => threadProps.row,
     (row) => {
       if (!row) return;
-      // A keyboard user gets the chevron too: focus reads the threads, as a hover does.
       const load = () => threadProps.model.load(threadProps.agentId);
       row.addEventListener("pointerenter", arm);
       row.addEventListener("pointerleave", leave);
       row.addEventListener("focus", load);
-      // A click on the row opens the agent's chat; the card is not needed then.
       row.addEventListener("pointerdown", close);
       return () => {
         clear();

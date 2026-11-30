@@ -1,13 +1,3 @@
-// Checks that the WebRTC wire of Team protocols 1-10 does not change when code moves between the
-// contracts files (plan 011 item 2, step 2). It runs every WebRTC HTTP codec of protocols 2-10, the
-// protocol 2 request and response frames, and the WebRTC framing (frames, file chunks, the
-// authentication transcript) on one fixed corpus, and records each result or error.
-// - Always: the protocol 4-10 frame of each bodyless request (GET, DELETE, routine test, remote viewer)
-//   is the frame of the v3 WebRTC codec, which those protocols used before.
-// - With `--before=<git ref>`: the same corpus runs on a `git archive` copy of
-//   `packages/contracts/src` at that ref, and each result must be the same, byte for byte.
-// Run: `bun run test:team-webrtc-wire-parity` (CI), or add `-- --before=<ref>` for the comparison.
-// Writes .openbot-build/team-webrtc-wire-parity-e2e/{after,before,report}.json.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -17,7 +7,6 @@ const OUT = join(ROOT, ".openbot-build/team-webrtc-wire-parity-e2e");
 const beforeRef = process.argv.find((argument) => argument.startsWith("--before="))?.slice("--before=".length);
 
 type Outcome = { ok: unknown } | { error: string };
-/** The exports of one contracts module, by name. */
 type ModuleExports = ReadonlyMap<string, unknown>;
 
 const CODEC_MODULES = [
@@ -68,8 +57,6 @@ const NO_BODY_GET_PATHS = [
 ];
 const REQUEST_ROUTES: ReadonlyArray<readonly [string, string]> = [
   ...NO_BODY_GET_PATHS.map((path) => ["GET", path] as const),
-  // GET routes outside the frozen list: the scoped usage and analytics routes, and routes that a newer
-  // codec owns (a bodyless frame refuses them).
   ["GET", "/v1/agents/agent-1/analytics"],
   ["GET", "/v1/analytics?range=7d"],
   ["GET", "/v1/agents/agent-1/usage"],
@@ -88,7 +75,6 @@ const REQUEST_ROUTES: ReadonlyArray<readonly [string, string]> = [
   ["POST", "/v1/remote-screen/sessions/session-1/viewer"],
   ["POST", "/v1/remote-screen/sessions/session-1/authorize"],
   ["POST", "/v1/remote-screen/sessions/session-1/moonlight/pair"],
-  // Routes with a body: their codecs did not move, and they must not change either.
   ["POST", "/v1/agents/agent-1/conversation/unread"],
   ["POST", "/v1/agents/agent-1/duplicate"],
   ["POST", "/v1/agents/agent-1/queue/edit"],
@@ -121,6 +107,63 @@ const RESPONSE_VALUES: ReadonlyArray<readonly [string, unknown]> = [
   ["error", { error: "Not found." }],
   ["coded-error", { error: "Not found.", code: "not_found" }],
   ["viewer", { url: "https://viewer.invalid/", token: "viewer-token" }],
+];
+
+const SYNC_VERSION = "AAAAAAAAAAAAAAAA";
+const SYNC_CLIENT_MESSAGES: ReadonlyArray<readonly [string, unknown]> = [
+  ["subscribe", { type: "sync-subscribe", collection: "agents.v1", have: [["agent-1", SYNC_VERSION]], more: false }],
+  ["subscribe-no-more", { type: "sync-subscribe", collection: "agents.v1", have: [] }],
+  ["subscribe-param", { type: "sync-subscribe", collection: "messages.v1:agent-1", have: [], more: true }],
+  ["unsubscribe", { type: "sync-unsubscribe", collection: "agents.v1" }],
+  ["barrier", { type: "sync-barrier", id: "barrier-1" }],
+  ["log-subscribe", { type: "sync-log-subscribe", log: "messages.v1:agent-1", after: "12.abc", limit: 50 }],
+  ["log-subscribe-start", { type: "sync-log-subscribe", log: "messages.v1:agent-1", limit: 50 }],
+  ["log-older", { type: "sync-log-older", log: "messages.v1:agent-1", id: "page-1", before: "12.abc", limit: 50 }],
+  ["bad-collection", { type: "sync-subscribe", collection: "Agents V1", have: [], more: false }],
+  ["bad-have", { type: "sync-subscribe", collection: "agents.v1", have: [["agent-1"]], more: false }],
+  ["bad-barrier-id", { type: "sync-barrier", id: "a b" }],
+  ["bad-limit", { type: "sync-log-subscribe", log: "messages.v1:agent-1", after: null, limit: 0 }],
+  ["unknown-type", { type: "sync-replace", collection: "agents.v1" }],
+];
+const SYNC_SERVER_MESSAGES: ReadonlyArray<readonly [string, unknown]> = [
+  [
+    "changes",
+    {
+      type: "sync-changes",
+      collection: "agents.v1",
+      upserts: [{ key: "agent-1", version: SYNC_VERSION, value: { name: "Agent" } }],
+      deletes: ["agent-2"],
+      synced: true,
+    },
+  ],
+  ["barrier", { type: "sync-barrier", id: "barrier-1" }],
+  ["unavailable", { type: "sync-unavailable", collection: "agents.v1" }],
+  [
+    "log-changes",
+    {
+      type: "sync-log-changes",
+      log: "messages.v1:agent-1",
+      rows: [{ key: "msg-1", order: "0000000001", value: { text: "hello" } }],
+      deletes: [],
+      cursor: "12.abc",
+      reset: false,
+      olderCursor: null,
+      synced: true,
+      references: [{ key: "att-1", value: { name: "a.txt" } }],
+    },
+  ],
+  [
+    "log-page",
+    {
+      type: "sync-log-page",
+      log: "messages.v1:agent-1",
+      id: "page-1",
+      rows: [],
+      olderCursor: null,
+      done: true,
+    },
+  ],
+  ["bad-changes", { type: "sync-changes", collection: "agents.v1", upserts: [{ key: "agent-1" }], deletes: [] }],
 ];
 
 const FRAMES: ReadonlyArray<readonly [string, unknown]> = [
@@ -173,6 +216,12 @@ const FRAMES: ReadonlyArray<readonly [string, unknown]> = [
   ["file-cancel", { version: 2, type: "file-cancel", transferId: "t-1", reason: "cancelled" }],
   ["wrong-version", { version: 3, type: "request", requestId: "r-1", operation: "x", payload: null }],
   ["no-request-id", { version: 2, type: "request", operation: "http.request", payload: null }],
+  ...SYNC_CLIENT_MESSAGES.map(
+    ([label, control]) => [`sync-control ${label}`, { version: 2, type: "event-control", control }] as const,
+  ),
+  ...SYNC_SERVER_MESSAGES.map(
+    ([label, payload]) => [`sync-event ${label}`, { version: 2, type: "event", sequence: 5, payload }] as const,
+  ),
 ];
 
 function outcome(run: () => unknown): Outcome {
@@ -188,7 +237,6 @@ async function loadModule(source: string, name: string): Promise<ModuleExports> 
   return new Map(Object.entries(await import(join(source, "team-protocol", `${name}.ts`))));
 }
 
-/** A codec function of a module that this script loads by path, so its signature is not known here. */
 function exported(module: ModuleExports, name: string): (...input: unknown[]) => unknown {
   const fn = module.get(name);
   if (typeof fn !== "function") throw new Error(`${name} is not exported.`);
@@ -250,7 +298,6 @@ async function runCorpus(source: string): Promise<Record<string, Outcome>> {
       { status: 200, body: value },
     );
 
-  // The framing is in `v2.ts` before the move and re-exported from it after the move.
   const framing = await loadModule(source, "v2");
   for (const name of [
     "TEAM_PROTOCOL_V2",
@@ -310,6 +357,12 @@ async function runCorpus(source: string): Promise<Record<string, Outcome>> {
     a: [1, "b", null, { c: true }],
   });
   results["framing.decodeTeamProtocolV2Json NaN"] = call(framing, "decodeTeamProtocolV2Json", Number.NaN);
+  if (!existsSync(join(source, "team-protocol", "sync-v1.ts"))) return results;
+  const sync = await loadModule(source, "sync-v1");
+  for (const [label, message] of SYNC_CLIENT_MESSAGES)
+    results[`sync-v1.decodeSyncClientMessage ${label}`] = call(sync, "decodeSyncClientMessage", message);
+  for (const [label, message] of SYNC_SERVER_MESSAGES)
+    results[`sync-v1.decodeSyncServerMessage ${label}`] = call(sync, "decodeSyncServerMessage", message);
   return results;
 }
 
@@ -323,7 +376,6 @@ function isBodylessRoute(method: string, path: string): boolean {
   );
 }
 
-/** The protocol 4-10 frame of a bodyless request must be the frame of the v3 WebRTC codec. */
 function bodylessMismatches(results: Record<string, Outcome>): string[] {
   const mismatches: string[] = [];
   let compared = 0;
@@ -334,7 +386,6 @@ function bodylessMismatches(results: Record<string, Outcome>): string[] {
     if (!match) continue;
     const [, version, direction, method, path, rest] = match;
     if (Number(version) < 4 || !method || !path || !isBodylessRoute(method, path)) continue;
-    // The browser display and view session routes have their own empty frame since protocol 4.
     if (path.startsWith("/v1/browser/display") || path.includes("/browser/view")) continue;
     const v3 = results[`v3-webrtc-adapter.${direction}TeamProtocolV3WebRtcHttpRequest ${method} ${path} ${rest}`];
     compared += 1;
@@ -345,10 +396,42 @@ function bodylessMismatches(results: Record<string, Outcome>): string[] {
   return mismatches;
 }
 
+function syncExpectations(): ReadonlyArray<readonly [string, "ok" | "null" | "error"]> {
+  const refused = (label: string) => label.startsWith("bad-");
+  return [
+    ...SYNC_CLIENT_MESSAGES.flatMap(([label]) => [
+      [
+        `framing.decodeTeamProtocolV2EventFrame sync-control ${label}`,
+        refused(label) || label === "unknown-type" ? "error" : "ok",
+      ] as const,
+      [
+        `sync-v1.decodeSyncClientMessage ${label}`,
+        refused(label) ? "error" : label === "unknown-type" ? "null" : "ok",
+      ] as const,
+    ]),
+    ...SYNC_SERVER_MESSAGES.flatMap(([label]) => [
+      [`framing.decodeTeamProtocolV2EventFrame sync-event ${label}`, "ok"] as const,
+      [`sync-v1.decodeSyncServerMessage ${label}`, refused(label) ? "error" : "ok"] as const,
+    ]),
+  ];
+}
+
+function syncMismatches(results: Record<string, Outcome>): string[] {
+  return syncExpectations()
+    .filter(([key, expected]) => {
+      const result = results[key];
+      if (!result) return true;
+      if ("error" in result) return expected !== "error";
+      return expected !== (result.ok === null ? "null" : "ok");
+    })
+    .map(([key]) => key);
+}
+
 mkdirSync(OUT, { recursive: true });
 const after = await runCorpus(join(ROOT, "packages/contracts/src"));
 writeFileSync(join(OUT, "after.json"), `${JSON.stringify(after, null, 2)}\n`);
 const bodyless = bodylessMismatches(after);
+const sync = syncMismatches(after);
 
 let before: { ref: string; commit: string; compared: number; mismatches: string[] } | null = null;
 if (beforeRef) {
@@ -381,9 +464,10 @@ const report = {
   cases: Object.keys(after).length,
   errors: Object.values(after).filter((value) => "error" in value).length,
   bodylessMismatches: bodyless,
+  syncMismatches: sync,
   before,
 };
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 const summary = { ...report, before: before && { ...before, mismatches: before.mismatches.slice(0, 20) } };
 process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
-if (bodyless.length > 0 || (before && before.mismatches.length > 0)) process.exit(1);
+if (bodyless.length > 0 || sync.length > 0 || (before && before.mismatches.length > 0)) process.exit(1);

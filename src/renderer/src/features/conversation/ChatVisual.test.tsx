@@ -1,6 +1,7 @@
 import {
   CHAT_VISUAL_CONTEXT_LIMIT,
   CHAT_VISUAL_FRAME_SANDBOX,
+  CHAT_VISUAL_STATIC_SANDBOX,
   type ChatVisualKey,
   parseChatVisualMessage,
 } from "@openbot/contracts/chat-visual";
@@ -9,17 +10,36 @@ import { ChatVisual } from "@openbot/ui/features/conversation/ChatVisual";
 import { render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// The browser client shows an agent's page from its HTML. The page runs scripts next to the app
-// origin, which keeps the host device keys, so the frame must give it an opaque origin.
 describe("ChatVisual from HTML", () => {
   it("shows the page as srcdoc in the sandbox, never from a URL", async () => {
-    render(() => <ChatVisual html="<p>Chart</p>" title="Launch chart" onOpenLink={vi.fn()} />);
+    render(() => <ChatVisual html="<p>Chart</p>" title="Launch chart" onOpenLink={vi.fn()} remoteContent />);
 
     const frame = screen.getByTitle("Launch chart");
     await waitFor(() => expect(frame.getAttribute("srcdoc")).toContain("<p>Chart</p>"));
     expect(frame).not.toHaveAttribute("src");
     expect(frame.getAttribute("sandbox")).toBe(CHAT_VISUAL_FRAME_SANDBOX);
     expect(frame).toHaveAttribute("referrerpolicy", "no-referrer");
+  });
+
+  it("shows the page with no scripts and no remote loads until the user runs it", async () => {
+    render(() => (
+      <ChatVisual html={'<img src="https://example.com/a.png">'} title="Launch chart" onOpenLink={vi.fn()} />
+    ));
+
+    const frame = screen.getByTitle("Launch chart");
+    await waitFor(() => expect(frame.getAttribute("srcdoc")).toContain("example.com/a.png"));
+    expect(frame.getAttribute("sandbox")).toBe(CHAT_VISUAL_STATIC_SANDBOX);
+    const page = frame.getAttribute("srcdoc") ?? "";
+    expect(page.indexOf('http-equiv="Content-Security-Policy"')).toBeLessThan(page.indexOf("example.com/a.png"));
+    expect(page).toContain("img-src data:");
+    expect(page).not.toContain("openbot-visual-bootstrap");
+
+    screen.getByText("Run page").click();
+
+    await waitFor(() =>
+      expect(screen.getByTitle("Launch chart").getAttribute("sandbox")).toBe(CHAT_VISUAL_FRAME_SANDBOX),
+    );
+    expect(screen.getByTitle("Launch chart").getAttribute("srcdoc")).not.toContain("Content-Security-Policy");
   });
 
   it("gives the page no same-origin access, popups, downloads or top navigation", () => {
@@ -29,7 +49,7 @@ describe("ChatVisual from HTML", () => {
 
   it("opens no link that a window other than the frame asks for", async () => {
     const onOpenLink = vi.fn();
-    render(() => <ChatVisual html="<p>Chart</p>" title="Launch chart" onOpenLink={onOpenLink} />);
+    render(() => <ChatVisual html="<p>Chart</p>" title="Launch chart" onOpenLink={onOpenLink} remoteContent />);
     const frame = screen.getByTitle("Launch chart");
     await waitFor(() => expect(frame).toHaveAttribute("srcdoc"));
 
@@ -44,7 +64,6 @@ describe("ChatVisual from HTML", () => {
   });
 });
 
-// A page acts for the user only from its own frame, and only right after a click or a key in it.
 describe("ChatVisual page requests", () => {
   const message = (text: string) => ({
     jsonrpc: "2.0",
@@ -71,6 +90,7 @@ describe("ChatVisual page requests", () => {
       <ChatVisual
         html="<p>Choice</p>"
         title="Pick a plan"
+        remoteContent
         onOpenLink={vi.fn()}
         onMessage={onMessage}
         onContext={onContext}
@@ -83,7 +103,6 @@ describe("ChatVisual page requests", () => {
     if (!page) throw new Error("The frame has no window.");
     const post = (data: unknown, source: Window = page) =>
       window.dispatchEvent(new MessageEvent("message", { source, data }));
-    /** The page asks for a message and the context, which both change the draft. */
     const ask = (source?: Window) => {
       post(message("Pick B"), source);
       post(context("Count 3"), source);
@@ -153,7 +172,6 @@ describe("ChatVisual page requests", () => {
     expect(parseChatVisualMessage(image("data:text/html,<script>alert(1)</script>"))).toBeNull();
     expect(parseChatVisualMessage(image("http://example.com/chart.png"))).toBeNull();
 
-    // A request with text out of range is refused, so the page's promise fails and does not wait.
     expect(parseChatVisualMessage(message("x".repeat(INPUT_LIMITS.messageText + 1)))).toEqual({
       type: "refused",
       id: 7,
