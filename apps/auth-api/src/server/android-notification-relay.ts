@@ -18,11 +18,18 @@ export interface FcmConfig {
 
 export type FcmRelayResult = "sent" | "gone" | "rejected" | "unavailable";
 
+export interface WearRelayPush {
+  token: string;
+  urgent: boolean;
+}
+
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const MESSAGING_SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
 const ASSERTION_LIFETIME_SECONDS = 60 * 60;
 const TOKEN_MARGIN_SECONDS = 5 * 60;
 const NOTIFICATION_LIFETIME = "86400s";
+const WEAR_PUSH_LIFETIME = "3600s";
+const WEAR_PUSH_COLLAPSE_KEY = "openbot-watch-refresh";
 const REQUEST_TIMEOUT_MS = 5_000;
 const GONE_ERRORS = new Set(["UNREGISTERED", "SENDER_ID_MISMATCH"]);
 
@@ -54,6 +61,20 @@ export class FcmRelaySender {
     this: FcmRelaySender,
     push: AndroidNotificationRelayPush,
   ): Effect.fn.Return<FcmRelayResult> {
+    return yield* this.#deliver(notificationMessage(push));
+  }).bind(this);
+
+  readonly sendWearPush = Effect.fn("FcmRelaySender.sendWearPush")(function* (
+    this: FcmRelaySender,
+    push: WearRelayPush,
+  ): Effect.fn.Return<FcmRelayResult> {
+    return yield* this.#deliver(wearPushMessage(push));
+  }).bind(this);
+
+  readonly #deliver = Effect.fn("FcmRelaySender.deliver")(function* (
+    this: FcmRelaySender,
+    message: unknown,
+  ): Effect.fn.Return<FcmRelayResult> {
     const token = yield* this.#accessToken().pipe(Effect.catch(() => Effect.succeed(null)));
     if (!token) return "unavailable";
     const response = yield* Effect.tryPromise({
@@ -63,7 +84,7 @@ export class FcmRelaySender {
           {
             method: "POST",
             headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-            body: JSON.stringify(notificationMessage(push)),
+            body: JSON.stringify(message),
             signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
           },
         ),
@@ -87,7 +108,7 @@ export class FcmRelaySender {
       Effect.catch(() => Effect.succeed<readonly string[]>([])),
     );
     return response.status === 404 || errors.some((error) => GONE_ERRORS.has(error)) ? "gone" : "rejected";
-  }).bind(this);
+  });
 
   readonly #accessToken = Effect.fn("FcmRelaySender.accessToken")(function* (
     this: FcmRelaySender,
@@ -145,6 +166,27 @@ function notificationMessage(push: AndroidNotificationRelayPush) {
       android: { priority: "HIGH", ttl: NOTIFICATION_LIFETIME },
     },
   };
+}
+
+function wearPushMessage(push: WearRelayPush) {
+  return {
+    message: {
+      token: push.token,
+      data: { openbot: "watch-refresh" },
+      android: {
+        priority: push.urgent ? "HIGH" : "NORMAL",
+        ttl: WEAR_PUSH_LIFETIME,
+        collapse_key: WEAR_PUSH_COLLAPSE_KEY,
+      },
+    },
+  };
+}
+
+export function readWearRelayPush(body: DynamicRecord): WearRelayPush | null {
+  const { token, urgent } = body;
+  if (!isString(token) || !ANDROID_PUSH_TOKEN_PATTERN.test(token)) return null;
+  if (typeof urgent !== "boolean") return null;
+  return { token, urgent };
 }
 
 export function readAndroidNotificationRelayPush(body: DynamicRecord): AndroidNotificationRelayPush | null {
