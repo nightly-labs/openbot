@@ -498,6 +498,24 @@ try {
     return { turns: turnsSince(mark).length };
   });
 
+  await check("a continuation that works but repeats its answer and open steps stops the chain", async () => {
+    const agent = await createAgent("Repeating");
+    const mark = loggedTurns().length;
+    const repeating: FakeTurn = {
+      steps: [
+        ["Read", "completed"],
+        ["Fix", "inProgress"],
+      ],
+      commands: ["fix part.ts"],
+      answer: "I am still on the fix.",
+    };
+    const id = await send(agent.id, `Fix it. ${plan(repeating, repeating, repeating)}`);
+    assert.equal(await settled(id), "completed");
+    assert.equal(turnsSince(mark).length, 2, "One continuation turn runs.");
+    assert.equal(stopLines(agent.id).length, 1, "The chat says that the agent stopped.");
+    return { turns: turnsSince(mark).length };
+  });
+
   await check("a chain that stops after an answer also shows the stop line", async () => {
     const agent = await createAgent("Answered");
     const mark = loggedTurns().length;
