@@ -151,6 +151,7 @@ import { MESSAGE_DELETE_CAPABILITY } from "./message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY } from "./message-pins-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "./mistral-code-sign-in-v1";
 import { MODEL_STEERING_CAPABILITY } from "./model-steering-v1";
+import { MODEL_SWITCH_ERROR_CAPABILITY } from "./model-switch-error-v1";
 import { MODEL_VISIBILITY_KEPT_CAPABILITY } from "./model-visibility-kept-v1";
 import { MODEL_VISIBILITY_CAPABILITY } from "./model-visibility-v1";
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "./onepassword-connector-v1";
@@ -429,6 +430,7 @@ export {
   MESSAGE_DELETE_CAPABILITY,
   MESSAGE_PINS_CAPABILITY,
   MODEL_STEERING_CAPABILITY,
+  MODEL_SWITCH_ERROR_CAPABILITY,
   MODEL_VISIBILITY_CAPABILITY,
   ONEPASSWORD_CONNECTOR_CAPABILITY,
   OPENBOT_CREDITS_EVENTS_CAPABILITY,
@@ -876,6 +878,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [TEAM_BROWSER_VIEW_DIALOG_CAPABILITY, V10],
   [BROWSER_HTTP_SIGN_IN_CAPABILITY, V10],
   [CHANNEL_COMPACT_AVAILABILITY_CAPABILITY, V10],
+  [MODEL_SWITCH_ERROR_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

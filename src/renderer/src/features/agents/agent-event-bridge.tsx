@@ -66,6 +66,7 @@ import {
 } from "./agent-runtime-snapshot";
 import { useAgents } from "./agents-context";
 import { agentsPort } from "./agents-port";
+import { showModelSwitchErrorToast } from "./model-switch-error-toast";
 
 const agentBackdropPage = {
   title: (message: ConversationMessage) => message.text,
@@ -453,6 +454,17 @@ export function AgentEventBridge() {
           description: event.title
             ? t("notification.subagentFailedFor", { task: event.title })
             : t("notification.subagentFailed"),
+        });
+        return;
+      }
+      case "model-switch-error": {
+        const agent = agentList().find((candidate) => candidate.id === event.agentId);
+        if (!agent || platform.chatWindow) return;
+        showModelSwitchErrorToast({
+          key: `${activeServerId()}:${event.agentId}`,
+          agentName: agent.name,
+          model: event.model,
+          reason: event.reason,
         });
         return;
       }

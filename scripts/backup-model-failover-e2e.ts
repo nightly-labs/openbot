@@ -760,11 +760,9 @@ try {
     assert.ok(providerErrorText, "The error has a text.");
     return outcome;
   });
-  const switchedForError = () =>
-    sourceText("status.agent.modelSwitchedForErrorWithReason", {
-      model: modelName(BACKUP),
-      reason: providerErrorText,
-    });
+  const switchedForError = () => sourceText("status.agent.modelSwitchedForError", { model: modelName(BACKUP) });
+  const switchErrorsFor = (agentId: string, since: number) =>
+    events.slice(since).filter((event) => event.type === "model-switch-error" && event.agentId === agentId);
 
   await check("a provider error moves the agent to its backup model", async () => {
     const since = events.length;
@@ -783,9 +781,15 @@ try {
     assert.equal(agent.usageLimitReturn?.cause, "provider-error", "The return names the provider error.");
     assert.deepEqual(errorsFor(mover.id, since), [], "No error shows for the moved turn.");
     const notes = await markers(mover.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
-    assert.deepEqual(notes, [switchedForError()], "The switch note gives the provider error.");
+    assert.deepEqual(notes, [switchedForError()], "The switch note stays as before.");
+    const switchErrors = switchErrorsFor(mover.id, since);
+    assert.deepEqual(
+      switchErrors,
+      [{ type: "model-switch-error", agentId: mover.id, model: modelName(BACKUP), reason: providerErrorText }],
+      "The switch sends the provider error for the toast.",
+    );
     await verifyHistoryKeepsRequests(mover.id);
-    return { ran, notes };
+    return { ran, notes, switchErrors };
   });
 
   await check("read_agent shows that a provider error moved the agent", async () => {
