@@ -994,11 +994,13 @@ export class MessagingThreads {
     return stopped;
   });
 
-  teammateRequests(linkId: string): TeammateRequest[] {
-    return this.#mailbox.pendingMessagingReturns(linkId).map(({ agentId, lane, started, behindOtherWork }) => ({
-      agentId,
-      behindOtherWork: !started && (behindOtherWork || this.#hooks.laneBusy(agentId, lane)),
-    }));
+  teammateRequests(linkId: string, platformMessageId: string | null): TeammateRequest[] {
+    return this.#mailbox
+      .pendingMessagingReturns(linkId, platformMessageId)
+      .map(({ agentId, lane, started, behindOtherWork }) => ({
+        agentId,
+        behindOtherWork: !started && (behindOtherWork || this.#hooks.laneBusy(agentId, lane)),
+      }));
   }
 
   readonly deleteForAgent = Effect.fn("MessagingThreads.deleteForAgent")(function* (

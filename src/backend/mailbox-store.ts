@@ -612,11 +612,12 @@ export class MailboxStore {
     );
   }
 
-  pendingMessagingReturns(linkId: string): MessagingReturnRequest[] {
+  pendingMessagingReturns(linkId: string, platformMessageId: string | null): MessagingReturnRequest[] {
     const messages = this.#messagesById();
-    const linked = this.#openDeliveries().filter(
-      (delivery) => messages.get(delivery.messageId)?.messagingReturn?.linkId === linkId,
-    );
+    const returnOf = (delivery: StoredDelivery) => messages.get(delivery.messageId)?.messagingReturn;
+    const onLink = this.#openDeliveries().filter((delivery) => returnOf(delivery)?.linkId === linkId);
+    const forMessage = onLink.filter((delivery) => returnOf(delivery)?.platformMessageId === platformMessageId);
+    const linked = forMessage.length > 0 ? forMessage : onLink;
     const linkedIds = new Set(linked.map((delivery) => delivery.id));
     const requests = new Map<string, MessagingReturnRequest>();
     for (const delivery of linked) {

@@ -1532,8 +1532,8 @@ export class MessagingService {
     return name ? `OpenBot, a post by your teammate ${name}` : "OpenBot";
   }
 
-  #delegatedStatus(linkId: string): string | null {
-    const requests = this.#threads.teammateRequests(linkId);
+  #delegatedStatus(linkId: string, platformMessageId: string | null): string | null {
+    const requests = this.#threads.teammateRequests(linkId, platformMessageId);
     const [request] = requests;
     if (!request) return null;
     const agent =
@@ -1948,7 +1948,7 @@ export class MessagingService {
     this.#targets.delete(key);
     const final = finalPost(
       activity,
-      () => this.#delegatedStatus(activity.link.linkId),
+      () => this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null),
       this.#quietEnd(activity.link.connectionId, target),
       this.#withoutStatusPost(activity.link.connectionId),
       live !== undefined,
