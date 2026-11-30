@@ -386,8 +386,12 @@ async function navigate(
 
 async function listFrames(tabId: number): Promise<Map<string, Frame>> {
   const frames = new Map<string, Frame>();
-  for (const session of [undefined, ...(frameSessions.get(tabId) ?? [])]) {
-    const tree = await send(tabId, "Page.getFrameTree", undefined, waitFor(session), session).catch(quiet);
+  const sessions = [undefined, ...(frameSessions.get(tabId) ?? [])];
+  const trees = await Promise.all(
+    sessions.map((session) => send(tabId, "Page.getFrameTree", undefined, waitFor(session), session).catch(quiet)),
+  );
+  for (const [index, tree] of trees.entries()) {
+    const session = sessions[index];
     const pending: unknown[] = tree ? [tree.frameTree] : [];
     for (let node = pending.shift(); node !== undefined; node = pending.shift()) {
       if (!isDynamicRecord(node) || !isDynamicRecord(node.frame)) continue;
