@@ -2397,6 +2397,9 @@ export class TurnLifecycle {
       let continuesAfterImageLimit =
         runsAgainAfterRefusal &&
         !imageLimitRepeated &&
+        !limited &&
+        failover === undefined &&
+        compactionFailure === undefined &&
         reportedError !== undefined &&
         isImageCountDiagnostic(reportedError);
       this.#noteImageLimit(imageLimitChat, status, reportedError);
@@ -2552,15 +2555,7 @@ export class TurnLifecycle {
         return;
       }
       if (continuesAfterImageLimit) {
-        yield* this.#retryRefusedTurn(
-          agentId,
-          threadId,
-          turnId,
-          snapshot,
-          deliveries,
-          yield* continuedWork,
-          running?.failureReports,
-        );
+        yield* this.#retryRefusedTurn(agentId, threadId, turnId, snapshot, deliveries, yield* continuedWork);
         return;
       }
       if (requeue) {
@@ -3173,10 +3168,9 @@ export class TurnLifecycle {
     snapshot: ConversationSnapshot,
     deliveries: readonly DeliveryContext[],
     continuation?: UsageLimitContinuation,
-    failureReports?: ReadonlySet<string>,
   ) {
     for (const { delivery } of deliveries) this.#refusedRetries.add(delivery.id);
-    yield* this.#requeueTurn(agentId, threadId, turnId, snapshot, deliveries, continuation, failureReports);
+    yield* this.#requeueTurn(agentId, threadId, turnId, snapshot, deliveries, continuation);
     yield* this.#hooks.dropRefusedSession(agentId, threadId);
     this.#hooks.scheduleDrain(agentId);
   }, Effect.uninterruptible);
