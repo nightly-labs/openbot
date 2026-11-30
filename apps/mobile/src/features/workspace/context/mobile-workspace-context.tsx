@@ -222,6 +222,7 @@ import { forgetPhoneFeedback, shownPhoneFeedback } from "@/features/support/mode
 import { useVoiceCall, useVoiceCallQuietAgents, voiceCallRunsInBackground } from "@/features/voice/model/voice-call";
 import { useWatchAwake } from "@/features/watch/model/watch-awake";
 import { WatchSync } from "@/features/watch/watch-sync";
+import { nativeTeamTransportAvailable } from "@/features/workspace/components/native-team-transport";
 import { OwnerTransferPrompts } from "@/features/workspace/components/owner-transfer-prompts";
 import type { RemoteTeamTransportRef } from "@/features/workspace/components/remote-team-transport";
 import {
@@ -3310,6 +3311,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
                 watchAwake ||
                 server.id === voiceCallServerId
               }
+              handover={!foreground && nativeTeamTransportAvailable && server.id === voiceCallServerId}
               background={!foreground}
               directory={directory}
               sync={serverSync}
