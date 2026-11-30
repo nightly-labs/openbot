@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { type IngressRoute, ROUTE_HOST_STATES } from "@openbot/contracts/signal-protocol/ingress-queue";
 import type { Server } from "bun";
-import { Context, Effect, Layer, ManagedRuntime, Schema, Semaphore } from "effect";
+import { Context, Effect, Layer, ManagedRuntime, Option, Schema, Semaphore } from "effect";
 import { goAwayRoute } from "./admin-go-away";
 import { applyAuthEvent, createRemoteApiApp, decodeAuthEvent, prometheusMetrics } from "./app";
 import { readRemoteApiConfig } from "./config";
@@ -10,6 +10,7 @@ import type { DiscordApi } from "./discord-api";
 import { DiscordGateway, type DiscordGatewayHandoff } from "./discord-gateway";
 import { SignalEntry } from "./entry";
 import { SignalHandoff } from "./handoff";
+import { IngressForward } from "./ingress-forward";
 import type { RouteWake } from "./ingress-queue";
 import { makeResumeBatcher } from "./resume-batch";
 import { sameSecret } from "./same-secret";
@@ -33,6 +34,7 @@ import {
 import { TurnRelays } from "./turn-relays";
 
 const config = readRemoteApiConfig();
+const ingressForward = new IngressForward(config.sessionSecret, config.ingressForwardTestLoopback);
 const turnRelays = new TurnRelays(config);
 const entry = new SignalEntry(config);
 const turnRuntime = ManagedRuntime.make(turnRelays.watch());
@@ -74,7 +76,16 @@ const SIGTERM_DRAIN_SLACK_MILLISECONDS = 15_000;
 const RouteWakeAnswer = Schema.Struct({
   hostId: Schema.NullOr(Schema.String),
   state: Schema.Literals(ROUTE_HOST_STATES),
+  home: Schema.optionalKey(Schema.Unknown),
 });
+const decodeIngressHome = Schema.decodeUnknownOption(
+  Schema.Struct({ id: Schema.NullOr(Schema.String), url: Schema.String }),
+);
+
+function routeWakeOf({ home, ...wake }: typeof RouteWakeAnswer.Type): RouteWake {
+  const decoded = home === undefined ? Option.none() : decodeIngressHome(home);
+  return Option.isSome(decoded) ? { ...wake, home: decoded.value } : wake;
+}
 
 class ControlPlane extends Context.Service<
   ControlPlane,
@@ -309,6 +320,7 @@ class ControlPlane extends Context.Service<
                   });
                 return yield* readJson(response).pipe(
                   Effect.flatMap(Schema.decodeUnknownEffect(RouteWakeAnswer)),
+                  Effect.map(routeWakeOf),
                   Effect.mapError(() => new ControlPlaneError({ message: "The account service response is invalid." })),
                 );
               }),
@@ -325,6 +337,7 @@ class ControlPlane extends Context.Service<
                   return yield* new ControlPlaneError({ message: "The account service did not answer the host wake." });
                 return yield* readJson(response).pipe(
                   Effect.flatMap(Schema.decodeUnknownEffect(RouteWakeAnswer)),
+                  Effect.map(routeWakeOf),
                   Effect.mapError(() => new ControlPlaneError({ message: "The account service response is invalid." })),
                 );
               }),
@@ -585,7 +598,7 @@ const healthServer = Bun.serve({
       const authorization = request.headers.get("Authorization") ?? "";
       if (!config.metricsToken || !sameSecret(authorization, `Bearer ${config.metricsToken}`))
         return new Response("Not found", { status: 404 });
-      return new Response(prometheusMetrics(signal, turnRelays, entry), {
+      return new Response(prometheusMetrics(signal, turnRelays, entry, ingressForward), {
         headers: { "Content-Type": "text/plain; version=0.0.4" },
       });
     },
@@ -682,6 +695,7 @@ const entryRuntime = ManagedRuntime.make(
 await entryRuntime.runPromise(Effect.void);
 const app = createRemoteApiApp(config, signal, signalRuntime, turnRelays, entry, () => discordApi, {
   handoff: handoff.app,
+  ingressForward,
   authEventApplied: () => {
     lastAuthEventAt = Date.now();
   },

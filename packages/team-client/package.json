@@ -12,6 +12,7 @@
     "./listed-owner-transfers": "./src/listed-owner-transfers.ts",
     "./account-bookmark": "./src/account-bookmark.ts",
     "./account-live": "./src/account-live.ts",
+    "./account-live-presence": "./src/account-live-presence.ts",
     "./account-access-token": "./src/account-access-token.ts",
     "./ice-diagnostics": "./src/ice-diagnostics.ts",
     "./remote-peer": "./src/remote-peer.ts",

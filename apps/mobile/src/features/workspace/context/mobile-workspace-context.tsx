@@ -146,6 +146,7 @@ import {
   remoteRecoveryMessage,
   runTeamEffect,
 } from "@openbot/team-client";
+import { createHostPresenceRouter } from "@openbot/team-client/account-live-presence";
 import { verifyEd25519Base64Url } from "@openbot/team-client/ed25519";
 import { feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { createFocusUsePing } from "@openbot/team-client/focus-use";
@@ -186,7 +187,7 @@ import { replaceEqualDeep, useQueryClient } from "@tanstack/react-query";
 import { Effect } from "effect";
 import * as Crypto from "expo-crypto";
 import { type PropsWithChildren, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { View } from "react-native";
+import { AppState, View } from "react-native";
 import { agentInitialMessage, type NewAgentInput } from "@/features/agents/model/agent-initial-message";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
@@ -264,6 +265,7 @@ import {
   ConnectionUnavailableError,
   ConnectionWaits,
   isConnectionStop,
+  stoppedInBackground,
 } from "@/features/workspace/model/connection-waits";
 import { NO_CONTEXT_STATES, reduceContextStates } from "@/features/workspace/model/context-states";
 import { conversationMessageId, decodeConversationPage } from "@/features/workspace/model/conversation";
@@ -355,6 +357,7 @@ import {
 import * as LockedKeychain from "@/shared/lib/locked-keychain";
 import { isAndroid } from "@/shared/lib/platform";
 import { currentText } from "@/shared/lib/text";
+import { untilActive } from "@/shared/lib/until-foreground";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 
 export {
@@ -469,7 +472,14 @@ function withoutKeys<T>(record: Record<string, T>, keys: ReadonlySet<string>): R
 }
 
 export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
-  const { session, sessionScope, accountCheckIntervalMs, subscribeAccountLive } = useMobileSession();
+  const {
+    session,
+    sessionScope,
+    accountCheckIntervalMs,
+    subscribeAccountLive,
+    subscribeHostPresence,
+    requestLiveTicket,
+  } = useMobileSession();
   const queryClient = useQueryClient();
   useEffect(() => () => queryClient.removeQueries({ queryKey: queryKeys.chatQueue() }), [queryClient]);
   const presenceSignatures = useRef(new Map<string, string>());
@@ -489,8 +499,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         hostKeys: trustedHostKeys(session.apiUrl, session.user.id),
         pairedHost: session.host,
         verifyHostKeySignature: verifyEd25519Base64Url,
+        liveTicket: requestLiveTicket,
       }),
-    [session.apiUrl, session.sessionToken, session.user.id, session.host],
+    [session.apiUrl, session.sessionToken, session.user.id, session.host, requestLiveTicket],
   );
   const connections = useRef(new Map<string, ServerConnectionHandle>());
   const [connectionWaits] = useState(() => new ConnectionWaits());
@@ -807,6 +818,19 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       }),
     [subscribeAccountLive, directoryRefresh],
   );
+  useEffect(() => {
+    const router = createHostPresenceRouter({
+      known: (hostId) => connections.current.has(hostId),
+      offline: (hostId) => connections.current.get(hostId)?.hostPresence(false),
+      online: (hostId) => connections.current.get(hostId)?.hostPresence(true),
+      cleared: (hostId) => connections.current.get(hostId)?.hostPresenceCleared(),
+    });
+    const unsubscribe = subscribeHostPresence(router);
+    return () => {
+      unsubscribe();
+      router.stop();
+    };
+  }, [subscribeHostPresence]);
   useEffect(() => {
     if (!workspaceCache) return;
     let current = true;
@@ -2366,6 +2390,23 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         if (!showsOnline(serversRef.current.find((server) => server.id === serverId)))
           throw new Error(currentText().t("mobile.workspace.error.approvalOffline"));
         await sendApproval(serverId, input, pending);
+      },
+      whenServerBack: async (serverId, stop) => {
+        let lastStop = stop;
+        for (;;) {
+          if (AppState.currentState === "background") return untilActive();
+          if (stoppedInBackground(lastStop)) return;
+          const server = serversRef.current.find((candidate) => candidate.id === serverId);
+          if (!server)
+            throw new ConnectionUnavailableError(currentText().t("mobile.workspace.error.transportNotReady"));
+          if (!showsOnline(server) && server.state !== "connecting") throw lastStop;
+          try {
+            return await connectionWaits.whenOnlineAgain(serverId);
+          } catch (error) {
+            if (!stoppedInBackground(error)) throw error;
+            lastStop = error;
+          }
+        }
       },
       readsWholeApprovals: (serverId) =>
         hasCapability(serverCapabilities.current, serverId, PENDING_APPROVAL_CAPABILITY),

@@ -1,8 +1,9 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { decodeProtectedHeader, importJWK, jwtVerify } from "jose";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
 import WebSocket from "ws";
 import type { ProbeRequest, ProbeResult } from "./account-live-worker";
@@ -11,6 +12,7 @@ const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
 const APP = join(ROOT, "apps", "auth-api");
 const PROBE_WORKER = join(APP, "scripts", "account-live-worker.ts");
+const CLIENT_PROBE = join(ROOT, "scripts", "account-live-client-probe.ts");
 const MIGRATIONS = join(APP, "migrations");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const OUT = join(ROOT, ".openbot-build", "account-live");
@@ -18,6 +20,8 @@ const FAR_FUTURE = 4_102_444_800_000;
 const MESSAGE_LIMIT_MS = 10_000;
 const SOCKETS_PER_USER = 32;
 const CLOSE_HANDSHAKE_MS = 1_000;
+const ACCESS_TOKEN_TEST_MS = 3_000;
+const CLOCK_SLACK_MS = 1_000;
 const RATE_LIMITERS = [
   "MARKETPLACE_INGRESS_RATE_LIMITER",
   "MARKETPLACE_MUTATION_RATE_LIMITER",
@@ -30,7 +34,11 @@ const RATE_LIMITERS = [
   "NEAR_RELAY_RATE_LIMITER",
   "NEAR_CREATE_RATE_LIMITER",
 ];
-const USERS = ["alice", "bob", "carol", "dave"] as const;
+const USERS = ["alice", "bob", "carol", "dave", "erin"] as const;
+const HOST_ID = "host-live";
+const SIGNAL_URL = "wss://signal.account-live.test";
+const CLIENT_PUBLIC_KEY = "client-public-key-0123456789";
+const TICKET_KEY_ID = "ticket-live-1";
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
 function check(name: string, passed: boolean, detail?: unknown) {
@@ -48,12 +56,45 @@ function quote(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
 }
 
-function seedSql(): string {
-  return USERS.flatMap((userId) => [
-    `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (${quote(userId)}, ${quote(`email:${userId}@example.test`)}, ${quote(`${userId}@example.test`)}, ${quote(userId)}, 1, 1);`,
-    `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at, revoked_at) VALUES (${quote(`auth-${userId}`)}, ${quote(userId)}, ${quote(tokenHash(sessionToken(userId)))}, ${FAR_FUTURE}, 1, 1, NULL);`,
-  ]).join("\n");
+function remoteSessionSql(sessionId: string, userId: string, endedAt: number | null, authSessionHash?: string): string {
+  return `INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, ended_at, expires_at, auth_session_hash) VALUES (${quote(sessionId)}, ${quote(HOST_ID)}, ${quote(userId)}, ${quote(`${HOST_ID}:${userId}`)}, 1, ${endedAt ?? "NULL"}, ${FAR_FUTURE}, ${authSessionHash ? quote(authSessionHash) : "NULL"});`;
 }
+
+function seedSql(): string {
+  return [
+    ...USERS.flatMap((userId) => [
+      `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (${quote(userId)}, ${quote(`email:${userId}@example.test`)}, ${quote(`${userId}@example.test`)}, ${quote(userId)}, 1, 1);`,
+      `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at, revoked_at) VALUES (${quote(`auth-${userId}`)}, ${quote(userId)}, ${quote(tokenHash(sessionToken(userId)))}, ${FAR_FUTURE}, 1, ${Date.now()}, NULL);`,
+    ]),
+    `INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, created_at, updated_at) VALUES (${quote(HOST_ID)}, 'alice', ${quote(HOST_ID)}, ${quote(tokenHash("host-live-machine-token"))}, 'host-live-device-key', 1, 1, 1);`,
+    `INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES (${quote(`${HOST_ID}:alice`)}, ${quote(HOST_ID)}, 'alice', 'owner', 'active', 1, 1);`,
+    ...["bob", "erin"].map(
+      (userId) =>
+        `INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES (${quote(`${HOST_ID}:${userId}`)}, ${quote(HOST_ID)}, ${quote(userId)}, 'member', 'active', 1, 1);`,
+    ),
+    remoteSessionSql("session-alice", "alice", null),
+    remoteSessionSql("session-alice-web", "alice", null, tokenHash(sessionToken("alice"))),
+    remoteSessionSql("session-bob", "bob", null),
+    remoteSessionSql("session-bob-ended", "bob", 1),
+    remoteSessionSql("session-erin", "erin", null),
+  ].join("\n");
+}
+
+async function ticketKeys() {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  return {
+    publicJwk,
+    vars: {
+      REMOTE_TICKET_PRIVATE_JWK: JSON.stringify({ ...privateJwk, kid: TICKET_KEY_ID }),
+      REMOTE_TICKET_PUBLIC_JWKS: JSON.stringify({ keys: [{ ...publicJwk, kid: TICKET_KEY_ID }] }),
+      REMOTE_TICKET_KEY_ID: TICKET_KEY_ID,
+    },
+  };
+}
+
+const keys = await ticketKeys();
 
 async function startProbe(): Promise<Unstable_DevWorker> {
   const work = join(OUT, "probe");
@@ -76,9 +117,10 @@ async function startProbe(): Promise<Unstable_DevWorker> {
         bindings: [
           { name: "ACCOUNT_LIVE", class_name: "MeasuredAccountLive" },
           { name: "ACCOUNT_LIVE_WRITES", class_name: "MeasuredAccountLive" },
+          { name: "ACCOUNT_LIVE_TICKETS_OFF", class_name: "TicketsOffAccountLive" },
         ],
       },
-      migrations: [{ tag: "account-live-v1", new_sqlite_classes: ["MeasuredAccountLive"] }],
+      migrations: [{ tag: "account-live-v1", new_sqlite_classes: ["MeasuredAccountLive", "TicketsOffAccountLive"] }],
       r2_buckets: ["AVATARS", "SKILLS", "SITES"].map((binding) => ({
         binding,
         bucket_name: `account-live-e2e-${binding.toLowerCase()}`,
@@ -90,6 +132,9 @@ async function startProbe(): Promise<Unstable_DevWorker> {
       })),
       vars: {
         ACCOUNT_LIVE_MODE: "on",
+        ACCOUNT_LIVE_TICKETS: "on",
+        REMOTE_SIGNAL_URL: SIGNAL_URL,
+        ...keys.vars,
         SITE_REPORT_HASH_SECRET: "account-live-e2e-secret-not-for-production",
         AUTH_EXPOSE_DEVELOPMENT_CODE: "true",
       },
@@ -114,7 +159,14 @@ interface LiveMessage {
   type: string;
   version?: number;
   topics?: string[];
+  features?: string[];
   bookmark?: string | null;
+  id?: string;
+  ticket?: string;
+  expiresAt?: number;
+  signalUrl?: string;
+  status?: number;
+  code?: string;
 }
 
 interface LiveClient {
@@ -178,6 +230,28 @@ function upgradeStatus(url: string, headers: Record<string, string>): Promise<nu
       socket.close();
     });
     socket.on("error", () => resolveStatus(0));
+  });
+}
+
+interface ClientProbeStep {
+  name: string;
+  passed: boolean;
+  detail?: unknown;
+}
+
+function clientProbe(input: Record<string, string>): Promise<ClientProbeStep[]> {
+  return new Promise((resolveSteps, rejectSteps) => {
+    const child = spawn("bun", [CLIENT_PROBE], { cwd: ROOT, stdio: ["pipe", "pipe", "inherit"] });
+    let output = "";
+    child.stdout.on("data", (chunk) => {
+      output += chunk.toString();
+    });
+    child.on("error", rejectSteps);
+    child.on("close", (code) => {
+      if (code !== 0) rejectSteps(new Error(`Client probe exited with ${code}.`));
+      else resolveSteps(JSON.parse(output));
+    });
+    child.stdin.end(JSON.stringify(input));
   });
 }
 
@@ -351,6 +425,172 @@ try {
   await daveAgain.next();
   const secondChangeRows = await rowsWritten("dave");
   check("next change writes 1 row", secondChangeRows - firstChangeRows === 1, secondChangeRows);
+
+  const ticketKey = await importJWK(keys.publicJwk, "ES256");
+  let requestCount = 0;
+  const requestTicket = async (client: LiveClient, sessionId: string) => {
+    requestCount += 1;
+    const id = `ticket-${requestCount}`;
+    client.socket.send(JSON.stringify({ type: "ticket-request", id, sessionId, clientPublicKey: CLIENT_PUBLIC_KEY }));
+    const reply = await client.next();
+    return { id, reply };
+  };
+  const isError = (reply: LiveMessage | string, id: string, status: number, code: string) =>
+    typeof reply === "object" &&
+    reply.type === "ticket-error" &&
+    reply.id === id &&
+    reply.status === status &&
+    reply.code === code;
+
+  const bobRowsBefore = await rowsWritten("bob");
+  const bobTickets = await open(liveUrl, bearer("bob"));
+  const ticketState = await bobTickets.next();
+  check(
+    "state lists the tickets feature",
+    typeof ticketState === "object" && ticketState.type === "state" && ticketState.features?.join(",") === "tickets",
+    ticketState,
+  );
+  const issued = await requestTicket(bobTickets, "session-bob");
+  const issuedReply = issued.reply;
+  if (typeof issuedReply === "object" && issuedReply.type === "ticket" && typeof issuedReply.ticket === "string") {
+    const verified = await jwtVerify(issuedReply.ticket, ticketKey, { audience: "openbot-remote" });
+    check(
+      "member gets a signed ticket for their session",
+      issuedReply.id === issued.id &&
+        issuedReply.signalUrl === SIGNAL_URL &&
+        typeof issuedReply.expiresAt === "number" &&
+        decodeProtectedHeader(issuedReply.ticket).kid === TICKET_KEY_ID &&
+        verified.payload.sessionId === "session-bob" &&
+        verified.payload.userId === "bob" &&
+        verified.payload.hostId === HOST_ID &&
+        verified.payload.clientPublicKey === CLIENT_PUBLIC_KEY,
+      { reply: { ...issuedReply, ticket: "<ticket>" }, payload: verified.payload },
+    );
+  } else check("member gets a signed ticket for their session", false, issuedReply);
+  const other = await requestTicket(bobTickets, "session-alice");
+  check(
+    "session of another user answers 403 session_inactive",
+    isError(other.reply, other.id, 403, "session_inactive"),
+    other,
+  );
+  const ended = await requestTicket(bobTickets, "session-bob-ended");
+  check("ended session answers 403 session_inactive", isError(ended.reply, ended.id, 403, "session_inactive"), ended);
+  bobTickets.socket.send(JSON.stringify({ type: "ticket-request", id: "no-session" }));
+  const afterMalformed = await requestTicket(bobTickets, "session-bob");
+  check(
+    "malformed request gets no reply",
+    typeof afterMalformed.reply === "object" && afterMalformed.reply.id === afterMalformed.id,
+    afterMalformed.reply,
+  );
+  const bobRowsAfter = await rowsWritten("bob");
+  check("ticket requests write 0 object rows", bobRowsAfter - bobRowsBefore === 0, { bobRowsBefore, bobRowsAfter });
+
+  const spoofed = await open(liveUrl, {
+    ...bearer("erin"),
+    "x-openbot-live-account": JSON.stringify({ authSessionHash: tokenHash(sessionToken("bob")) }),
+  });
+  await spoofed.next();
+  const spoofedTicket = await requestTicket(spoofed, "session-bob");
+  check(
+    "client account header is replaced by the route",
+    isError(spoofedTicket.reply, spoofedTicket.id, 403, "session_inactive"),
+    spoofedTicket,
+  );
+  const erinTicket = await requestTicket(spoofed, "session-erin");
+  check(
+    "socket keeps its own account",
+    typeof erinTicket.reply === "object" && erinTicket.reply.type === "ticket",
+    erinTicket.reply,
+  );
+
+  const access = await probe({ op: "access-token", userId: "erin", expiresInMs: ACCESS_TOKEN_TEST_MS });
+  const accessExpiresAt = Date.now() + ACCESS_TOKEN_TEST_MS;
+  const accessSocket = await open(liveUrl, { Authorization: `Bearer ${access.accessToken ?? ""}` });
+  await accessSocket.next();
+  const accessTicket = await requestTicket(accessSocket, "session-erin");
+  check(
+    "access token socket gets a ticket",
+    typeof accessTicket.reply === "object" && accessTicket.reply.type === "ticket",
+    accessTicket.reply,
+  );
+  let expiredReply: Awaited<ReturnType<typeof requestTicket>> | null = null;
+  while (Date.now() < accessExpiresAt + MESSAGE_LIMIT_MS) {
+    const attempt = await requestTicket(accessSocket, "session-erin");
+    if (typeof attempt.reply === "object" && attempt.reply.type === "ticket-error") {
+      expiredReply = attempt;
+      break;
+    }
+  }
+  check(
+    "access token socket stops at the token expiry",
+    expiredReply !== null &&
+      isError(expiredReply.reply, expiredReply.id, 401, "sign_in_required") &&
+      Date.now() >= accessExpiresAt - CLOCK_SLACK_MS,
+    expiredReply,
+  );
+
+  await probe({ op: "revoke", userId: "erin" });
+  const revoked = await requestTicket(spoofed, "session-erin");
+  check(
+    "revoked sign-in answers 401 sign_in_required",
+    isError(revoked.reply, revoked.id, 401, "sign_in_required"),
+    revoked,
+  );
+
+  const ticketsOff = await open(liveUrl, { ...bearer("bob"), "x-probe-live": "tickets-off" });
+  const offState = await ticketsOff.next();
+  check(
+    "tickets off sends no features",
+    typeof offState === "object" && offState.type === "state" && offState.features === undefined,
+    offState,
+  );
+  ticketsOff.socket.send(
+    JSON.stringify({ type: "ticket-request", id: "off", sessionId: "session-bob", clientPublicKey: CLIENT_PUBLIC_KEY }),
+  );
+  const onAfterOff = await requestTicket(bobTickets, "session-bob");
+  ticketsOff.socket.send("ping");
+  const offReply = await ticketsOff.next();
+  check(
+    "tickets off gives no reply while the same request on gets one",
+    offReply === "pong" && typeof onAfterOff.reply === "object" && onAfterOff.reply.type === "ticket",
+    { offReply, onAfterOff: typeof onAfterOff.reply === "object" ? onAfterOff.reply.type : onAfterOff.reply },
+  );
+
+  const aliceTickets = await open(liveUrl, bearer("alice"));
+  await aliceTickets.next();
+  const bearerLegacy = await requestTicket(aliceTickets, "session-alice");
+  check(
+    "bearer socket gets a ticket for a session of another sign-in of its user",
+    typeof bearerLegacy.reply === "object" && bearerLegacy.reply.type === "ticket",
+    bearerLegacy.reply,
+  );
+  const aliceWeb = await open(browserUrl, browserHeaders("alice"));
+  await aliceWeb.next();
+  const webBound = await requestTicket(aliceWeb, "session-alice-web");
+  check(
+    "browser socket gets a ticket for a session of its sign-in",
+    typeof webBound.reply === "object" && webBound.reply.type === "ticket",
+    webBound.reply,
+  );
+  const webLegacy = await requestTicket(aliceWeb, "session-alice");
+  check(
+    "browser socket refuses a session of another sign-in",
+    isError(webLegacy.reply, webLegacy.id, 403, "session_inactive"),
+    webLegacy,
+  );
+
+  const clientSteps = await clientProbe({
+    origin,
+    liveUrl,
+    bearer: sessionToken("bob"),
+    hostId: HOST_ID,
+    signalUrl: SIGNAL_URL,
+    clientPublicKey: CLIENT_PUBLIC_KEY,
+    session: "session-bob",
+    endedSession: "session-bob-ended",
+  });
+  check("client probe ran its steps", clientSteps.length > 0, clientSteps.length);
+  for (const step of clientSteps) check(`client: ${step.name}`, step.passed, step.detail);
 } catch (error) {
   check("run completed", false, error instanceof Error ? error.message : String(error));
 } finally {

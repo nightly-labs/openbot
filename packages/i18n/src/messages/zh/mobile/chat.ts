@@ -233,6 +233,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptFailedTitle": "无法启动 GPT Live Voice",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice 已停止",
   "mobile.chat.liveVoice.gptMicrophoneOff": "请在“设置”中允许 OpenBot 使用麦克风，然后取消静音以重试。",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "此服务器上没有 GPT 实时语音",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "运行此服务器的电脑上没有下载 ChatGPT，因此无法开始 GPT 实时语音。此聊天会使用这部手机的语音。",
   "mobile.chat.composer.addAttachment": "添加附件",
   "mobile.chat.composer.ask": "问 {name}",
   "mobile.chat.composer.stopFailed": "无法停止该助手，它可能已经完成了。",
@@ -386,7 +389,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "此网站不接受来自服务器的登录。请在你电脑上的 OpenBot 桌面应用中打开此聊天，并在那里登录。",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot 未能完成输入密码或验证码。请在页面上补全缺少的部分。然后刷新页面，再选择“我已完成”。",
+    "OpenBot 未能完成输入密码或验证码。输入框可能已再次变空。请重新输入所有内容，完成页面上的验证并登录。然后刷新页面，再选择“我已完成”。",
   "mobile.chat.browserSecret.takeoverFailed": "无法完成该请求。",
   "mobile.chat.browserSecret.done": "我已完成",
   "mobile.chat.browserSecret.submitOnce": "只会向 {origin} 提交一次。该值不会加入对话。",
@@ -502,6 +505,8 @@ export const messages = {
   "mobile.chat.history.syncing": "正在检查新消息",
   "mobile.chat.history.loadFailed": "无法加载对话记录",
   "mobile.chat.scrollToLatest": "滚动到最新消息",
+  "mobile.chat.keepWorking": "继续工作",
+  "mobile.chat.keepWorkingMessage": "从你停下的地方继续处理我的请求。",
   "mobile.chat.agentUnavailable.title": "助手不可用",
   "mobile.chat.agentUnavailable.body": "该助手在所选服务器上已不可用。",
   "mobile.chat.agentUnavailable.goBack": "返回",

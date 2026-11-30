@@ -17,7 +17,7 @@ import { localizeSourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
 import { createRemoteDirectoryRefresh, REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
-import { Effect, Semaphore } from "effect";
+import { Effect, Fiber, Semaphore } from "effect";
 import {
   app,
   BrowserWindow,
@@ -128,6 +128,7 @@ import { sharedTableIpcHandlers } from "./ipc/shared-table-handlers";
 import { skillIpcHandlers } from "./ipc/skill-handlers";
 import { storageIpcHandlers } from "./ipc/storage-handlers";
 import { teamIpcHandlers } from "./ipc/team-handlers";
+import { terminalIpcHandlers } from "./ipc/terminal-handlers";
 import { updateIpcHandlers } from "./ipc/update-handlers";
 import { vaultIpcHandlers } from "./ipc/vault-handlers";
 import { voiceIpcHandlers } from "./ipc/voice-handlers";
@@ -189,6 +190,12 @@ import { singleInstanceExitMessage, singleInstanceOwnerPid } from "./single-inst
 import { StartAttempts, takeForcedRendererStop, takeForcedStartFailure } from "./start-attempts";
 import { compatiblePreviousRelease, readDatabaseSchemaVersion } from "./start-recovery-release";
 import { openStartRecoveryWindow, type StartRecovery } from "./start-recovery-window";
+import {
+  LINUX_BOOT_ID_PATH,
+  restartWhenSetupIsStuck,
+  STUCK_SETUP_RECHECK_INTERVAL,
+  STUCK_SETUP_RESTART_DELAY,
+} from "./stuck-setup-restart";
 import { trustSystemCertificates } from "./system-certificates";
 import { systemHourCycle } from "./system-hour-cycle";
 import { TeardownRegistry } from "./teardown-registry";
@@ -827,6 +834,7 @@ function registerIpcHandlers({
   voiceServer,
   dynamicIsland,
   agentDock,
+  agentTerminals,
   cuaDriver,
   computerUsePermissionHelp,
   storageUsage,
@@ -905,6 +913,13 @@ function registerIpcHandlers({
       platform: process.platform,
       agents: () => service.listAgents(),
       remoteServers,
+    }),
+    ...terminalIpcHandlers({
+      terminals: agentTerminals,
+      mainRendererId: () => {
+        const window = windowHolder.current;
+        return window && !window.isDestroyed() ? window.webContents.id : null;
+      },
     }),
     ...providerIpcHandlers({
       service,
@@ -1616,6 +1631,9 @@ if (!hasSingleInstanceLock) {
       });
       service.on("event", (event) => trace.observeAgentEvent(event));
       service.on("event", (event) => forwardAgentEvent("local", event));
+      service.on("event", (event) => {
+        if (event.type === "agents-changed") Effect.runFork(built.agentTerminals.agentsChanged());
+      });
       let webhookAgentIds = new Set(service.listAgents().map((agent) => agent.id));
       const onRoutineEvent = (event: AgentEvent): void => {
         switch (event.type) {
@@ -1905,6 +1923,25 @@ if (!hasSingleInstanceLock) {
       void runCauseEffect(built.agentInitialization.start()).catch((error) => {
         logger.error("Unable to initialize the local agent backend:", toLogValue(error));
       });
+      if (hostedServer) {
+        const stuckSetupRestart = Effect.runFork(
+          restartWhenSetupIsStuck({
+            userDataPath: app.getPath("userData"),
+            bootIdPath: LINUX_BOOT_ID_PATH,
+            delay: STUCK_SETUP_RESTART_DELAY,
+            recheckInterval: STUCK_SETUP_RECHECK_INTERVAL,
+            setupPending: () => built.agentInitialization.pending,
+            workBlockingRestart: built.describeStuckSetupRestartWork,
+            restart: Effect.sync(() => {
+              void prepareForShutdown(SHUTDOWN_DEADLINE_MS)
+                .catch((error) => logger.error("The stop before the restart failed:", toLogValue(error)))
+                .then(() => app.quit());
+            }),
+            onDiagnostic: (message) => logger.warn(message),
+          }),
+        );
+        teardown.push(0, "stuck setup restart", () => Effect.runPromise(Fiber.interrupt(stuckSetupRestart)));
+      }
 
       const directoryRefresh = createRemoteDirectoryRefresh(() => {
         const generation = centralAuthGeneration;

@@ -830,6 +830,38 @@ that blocked is not confirmed: the processes were gone after the restart.
 interval against fake apps that write, stop writing or never write the file, that did not finish
 their start, that quit, or that are not `openbot`.
 
+## Stuck agent setup
+
+The watchdog does not see a main thread that runs but whose agent setup never finishes: the heartbeat
+continues, and no agent or provider starts. On a hosted server, main checks the agent setup 15 minutes
+after the start (`src/main/stuck-setup-restart.ts`). When the setup still runs, main writes the
+kernel boot ID (`/proc/sys/kernel/random/boot_id`) to
+`~/.config/OpenBot/openbot-stuck-setup-restart-v1.json`, logs "Agent setup did not finish after
+15m", and quits with exit code 0. `Restart=always` starts it again 10 s later. The Docker entrypoint
+does not run in hosted mode, so this check is not there. Main does not restart:
+
+- when the setup finished or failed. A failed setup is not stuck, and a member can try it again;
+- while agent work, a routine run or a file transfer runs. These are the reasons that the automatic
+  update waits for after its maximum wait (`blockersAfterMaximumWait`). Main checks again each minute
+  and restarts when the work stops. It ignores provider starts and provider processes, because the
+  setup starts the providers and a hung provider start is a likely cause of a stuck setup. It also
+  ignores queued deliveries: they cannot start before the providers, and the database keeps them.
+  When no turn runs, it also ignores all agent work: open turns, routine runs, channel tasks and
+  drain tasks that the last run left. They stay stored until all providers start, and they cannot
+  continue without a turn. Boot recovery marks the open turns as lost (`isOrphanedDelivery`), so
+  `hasRunningTurn` finds only turns that run. A running turn, a workflow run and a file transfer
+  still block the restart;
+- when the file already has the boot ID of this boot, so it restarts once at most until the machine
+  starts again. The boot ID does not change when the clock moves;
+- when it cannot read the boot ID or write the file, so a full disk cannot cause a restart loop.
+
+In November 2026 a Standard server on Leaseweb (0.80.0) stayed in agent setup for 3 days, before its
+providers started. No client could use it, and the automatic update waited for the setup. The step
+that did not finish is not confirmed. `scripts/hosted-stuck-setup-restart-e2e.ts`
+(`bun run test:hosted-stuck-setup-restart`) runs the check with a 50 ms delay for a finished setup,
+agent work that ends, a setup that finishes during a file transfer, a stuck setup, a second check in the same boot, a new boot, a missing boot ID, a damaged
+or unwritable record, and a shutdown before the check.
+
 ## Memory
 
 One systemd unit holds OpenBot, its browser tabs and every agent process: one `claude` process for

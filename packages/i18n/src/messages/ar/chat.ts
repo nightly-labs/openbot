@@ -255,6 +255,8 @@ export const messages = {
   "chat.marker.instructionsView": "عرض",
   "chat.marker.instructionsUndo": "تراجع",
   "chat.marker.instructionsUndone": "تم التراجع",
+  "chat.marker.keepWorking": "واصل العمل",
+  "chat.marker.keepWorkingMessage": "واصل العمل على طلبي من حيث توقفت.",
   "chat.usageLimit.title": "تم بلوغ حد الاستخدام لدى {provider}",
   "chat.usageLimit.modelTitle": "تم بلوغ حد الاستخدام لـ {model}",
   "chat.usageLimit.onHold": "الرسالة معلّقة",

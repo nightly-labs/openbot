@@ -668,6 +668,7 @@ export function ChatView({
   const gptLiveChosen = useVoiceSettings((state) => state.gptLive);
   const gptLiveVoice = useVoiceSettings((state) => state.gptLiveVoice);
   const serverLiveVoice = useMobileWorkspaceSelector((current) => current.canUseLiveVoice(target.serverId));
+  const startPhoneVoice = useRef<(() => void) | undefined>(undefined);
   const gptLive = useGptLiveConversation({
     active: target.kind === "agent" && gptLiveChosen && serverLiveVoice && liveVoiceWebRtc !== null,
     enabled: isFocused && writable,
@@ -679,6 +680,7 @@ export function ChatView({
     serverId: target.serverId,
     startSession: (input) => workspace().startLiveVoice(input, target.serverId),
     stopSession: (sessionId) => workspace().stopLiveVoice(sessionId, target.serverId),
+    onPhoneVoice: () => startPhoneVoice.current?.(),
   });
   const phoneLive = useLiveConversation({
     enabled: isFocused && writable && !gptLive.open,
@@ -762,6 +764,7 @@ export function ChatView({
     liveVoiceMissing,
     t,
   ]);
+  startPhoneVoice.current = usesGptLive ? undefined : composerVoice?.start;
   const voiceAgentId = voiceAgent?.id;
   const voiceAvatarSeed = voiceAgent?.avatarSeed;
   const voiceAvatarHue = voiceAgent?.avatarHue;
@@ -1091,6 +1094,11 @@ export function ChatView({
   const latestSend = useRef(sendMessage);
   latestSend.current = sendMessage;
   const send = useCallback((value: string) => latestSend.current(value), []);
+  const latestKeepWorking = useRef(() => {});
+  latestKeepWorking.current = () => {
+    if (writable) deliver(t("mobile.chat.keepWorkingMessage"), null, []);
+  };
+  const keepWorking = useCallback(() => latestKeepWorking.current(), []);
   const cancelReply = useCallback(() => setReplyTarget(null), []);
   const respondToApproval = useCallback(
     (approval: PendingApproval, decision: ApprovalDecision) =>
@@ -1226,6 +1234,7 @@ export function ChatView({
                 onOpenTurn={thinkingAgentId ? openTurn : undefined}
                 onOpenSubagents={thinkingAgentId ? openSubagents : undefined}
                 onOpenMemoryChanges={thinkingAgentId ? openMemoryChanges : undefined}
+                onKeepWorking={target.kind === "agent" && writable ? keepWorking : undefined}
                 questionForm={questionForm?.messageId ? questionForm : undefined}
                 onSelectQuestion={readOnly ? undefined : onSelectQuestion}
                 activityAccessory={activityAccessory}

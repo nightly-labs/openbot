@@ -1,8 +1,18 @@
-import { ACCOUNT_LIVE_BROWSER_PATH, type AccountLiveTopic } from "@openbot/contracts/account-live";
+import {
+  ACCOUNT_LIVE_BROWSER_PATH,
+  type AccountLivePresence,
+  type AccountLiveTopic,
+} from "@openbot/contracts/account-live";
+import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { adoptAccountBookmark } from "@openbot/team-client/account-bookmark";
-import { type AccountLiveSocket, startAccountLiveClient } from "@openbot/team-client/account-live";
+import {
+  type AccountLiveSocket,
+  accountLivePresenceUrl,
+  startAccountLiveClient,
+} from "@openbot/team-client/account-live";
 
 export interface WebAccountLive {
+  requestTicket(sessionId: string, clientPublicKey: string): Promise<RemoteSessionTicket | null>;
   wake(): void;
   stop(): void;
 }
@@ -10,6 +20,7 @@ export interface WebAccountLive {
 interface WebAccountLiveOptions {
   readonly changed: (topics: ReadonlySet<AccountLiveTopic>) => void;
   readonly liveChanged: (live: boolean) => void;
+  readonly presence: (presence: AccountLivePresence) => void;
 }
 
 export type WebAccountLiveFactory = (options: WebAccountLiveOptions) => WebAccountLive;
@@ -17,7 +28,7 @@ export type WebAccountLiveFactory = (options: WebAccountLiveOptions) => WebAccou
 function browserAccountLiveUrl(): string {
   const url = new URL(ACCOUNT_LIVE_BROWSER_PATH, window.location.origin);
   url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
-  return url.toString();
+  return accountLivePresenceUrl(url);
 }
 
 class BrowserAccountLiveSocket implements AccountLiveSocket {
@@ -58,4 +69,5 @@ export const startWebAccountLive: WebAccountLiveFactory = (options) =>
       options.changed(topics);
     },
     liveChanged: options.liveChanged,
+    presence: options.presence,
   });

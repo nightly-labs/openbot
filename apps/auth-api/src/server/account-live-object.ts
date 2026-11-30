@@ -1,20 +1,41 @@
 import { DurableObject } from "cloudflare:workers";
 import {
+  ACCOUNT_LIVE_CAPS_PARAM,
   ACCOUNT_LIVE_PING,
   ACCOUNT_LIVE_PONG,
+  ACCOUNT_LIVE_PRESENCE_CAP,
   ACCOUNT_LIVE_REPLACED_CLOSE_CODE,
   ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE,
   ACCOUNT_LIVE_SOCKETS_PER_USER,
+  type AccountLiveTicketReply,
+  type AccountLiveTicketRequest,
   type AccountLiveTopic,
+  accountLiveCaps,
+  decodeAccountLiveTicketRequest,
   encodeAccountLiveMessage,
+  encodeAccountLivePresence,
+  encodeAccountLiveTicketReply,
 } from "@openbot/contracts/account-live";
-import { Option, Schema } from "effect";
-import type { WorkerBindings } from "./types";
+import { Effect, Option, Schema } from "effect";
+import { ACCOUNT_LIVE_ACCOUNT_HEADER, accountLiveTicketsOn } from "./account-live";
+import { runApiEffect } from "./effect-runtime";
+import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
+import { requireWorkerBindings, type WorkerBindings } from "./types";
 
 const ACCOUNT_LIVE_SOCKET_MAX_AGE_MS = 24 * 60 * 60_000;
+const ACCOUNT_LIVE_TICKETS_IN_FLIGHT = 8;
+
+const AccountLiveAccountSchema = Schema.Union([
+  Schema.Struct({ authSessionHash: Schema.String, browser: Schema.Boolean }),
+  Schema.Struct({ authSessionId: Schema.String, userId: Schema.String, until: Schema.Number }),
+]);
+
+export type AccountLiveAccount = typeof AccountLiveAccountSchema.Type;
 
 interface AccountLiveSocket {
   connectedAt: number;
+  account?: AccountLiveAccount;
+  presence?: true;
 }
 
 const SCHEMA_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'live_state'";
@@ -25,10 +46,42 @@ const NEXT_VERSION = `INSERT INTO live_state(slot, version) VALUES (1, 1)
 ON CONFLICT(slot) DO UPDATE SET version = live_state.version + 1
 RETURNING version`;
 
-const decodeSocketInfo = Schema.decodeUnknownOption(Schema.Struct({ connectedAt: Schema.Number }));
+const decodeSocketInfo = Schema.decodeUnknownOption(
+  Schema.Struct({
+    connectedAt: Schema.Number,
+    account: Schema.optionalKey(AccountLiveAccountSchema),
+    presence: Schema.optionalKey(Schema.Literal(true)),
+  }),
+);
+const decodeAccount = Schema.decodeUnknownOption(Schema.fromJsonString(AccountLiveAccountSchema));
 
 function socketInfo(socket: WebSocket): AccountLiveSocket {
   return Option.getOrElse(decodeSocketInfo(socket.deserializeAttachment()), () => ({ connectedAt: 0 }));
+}
+
+function requestAccount(request: Request): AccountLiveAccount | undefined {
+  const header = request.headers.get(ACCOUNT_LIVE_ACCOUNT_HEADER);
+  return header === null ? undefined : Option.getOrUndefined(decodeAccount(header));
+}
+
+function wantsPresence(request: Request): boolean {
+  return accountLiveCaps(new URL(request.url).searchParams.get(ACCOUNT_LIVE_CAPS_PARAM)).has(ACCOUNT_LIVE_PRESENCE_CAP);
+}
+
+function signedInAccount(account: AccountLiveAccount): SignedInAccount {
+  return "authSessionHash" in account
+    ? { authSessionHash: account.authSessionHash }
+    : { authSessionId: account.authSessionId, userId: account.userId };
+}
+
+function ticketError(id: string, status: number, code: string): AccountLiveTicketReply {
+  return { type: "ticket-error", id, status, code };
+}
+
+function sendSafely(socket: WebSocket, message: string): void {
+  try {
+    socket.send(message);
+  } catch {}
 }
 
 function closeSocket(socket: WebSocket, code: number, reason: string): void {
@@ -40,6 +93,8 @@ function closeSocket(socket: WebSocket, code: number, reason: string): void {
 export class AccountLive extends DurableObject<WorkerBindings> {
   #version: number;
   #schema: boolean;
+  #ticketsInFlight = 0;
+  #remote: RemoteControlPlane | null = null;
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, env);
@@ -55,13 +110,75 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     const client = pair[0];
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ connectedAt: Date.now() } satisfies AccountLiveSocket);
+    const account = requestAccount(request);
+    server.serializeAttachment({
+      connectedAt: Date.now(),
+      ...(account ? { account } : {}),
+      ...(wantsPresence(request) ? { presence: true } : {}),
+    } satisfies AccountLiveSocket);
     this.#closeOldest();
-    server.send(encodeAccountLiveMessage({ type: "state", version: this.#version }));
+    server.send(
+      encodeAccountLiveMessage(
+        accountLiveTicketsOn(this.env)
+          ? { type: "state", version: this.#version, features: ["tickets"] }
+          : { type: "state", version: this.#version },
+      ),
+    );
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  override webSocketMessage(): void {}
+  override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (!accountLiveTicketsOn(this.env)) return;
+    const request = decodeAccountLiveTicketRequest(message);
+    if (!request) return;
+    sendSafely(socket, encodeAccountLiveTicketReply(await this.#ticketReply(socketInfo(socket).account, request)));
+  }
+
+  async #ticketReply(
+    account: AccountLiveAccount | undefined,
+    request: AccountLiveTicketRequest,
+  ): Promise<AccountLiveTicketReply> {
+    if (!account || ("until" in account && account.until <= Date.now()))
+      return ticketError(request.id, 401, "sign_in_required");
+    if (this.#ticketsInFlight >= ACCOUNT_LIVE_TICKETS_IN_FLIGHT) return ticketError(request.id, 429, "rate_limited");
+    this.#ticketsInFlight += 1;
+    try {
+      return await runApiEffect(this.#issueTicket(account, request));
+    } catch (error) {
+      if (error instanceof RemoteControlPlaneError) return ticketError(request.id, error.status, error.code);
+      console.error("Account live ticket failed.");
+      return ticketError(request.id, 503, "service_unavailable");
+    } finally {
+      this.#ticketsInFlight -= 1;
+    }
+  }
+
+  #issueTicket(account: AccountLiveAccount, request: AccountLiveTicketRequest) {
+    const remote = this.#remoteControlPlane();
+    return Effect.gen(function* () {
+      const signedIn = yield* remote.findSignedInSession({
+        ...signedInAccount(account),
+        sessionId: request.sessionId,
+        boundToAuthSession: "browser" in account && account.browser,
+      });
+      if (!signedIn) return ticketError(request.id, 401, "sign_in_required");
+      const issued = yield* remote.issueSignedInSessionTicket(signedIn, request.clientPublicKey);
+      return {
+        type: "ticket",
+        id: request.id,
+        ticket: issued.ticket,
+        expiresAt: issued.expiresAt,
+        signalUrl: issued.signalUrl,
+      } satisfies AccountLiveTicketReply;
+    });
+  }
+
+  #remoteControlPlane(): RemoteControlPlane {
+    this.#remote ??= new RemoteControlPlane(requireWorkerBindings(this.env), {
+      schedule: (work) => this.ctx.waitUntil(runApiEffect(work).catch(() => undefined)),
+    });
+    return this.#remote;
+  }
 
   override webSocketClose(socket: WebSocket, code: number): void {
     closeSocket(socket, code === 1005 || code === 1006 ? 1000 : code, "");
@@ -90,6 +207,19 @@ export class AccountLive extends DurableObject<WorkerBindings> {
         closeSocket(socket, ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE, "Check the session again.");
     }
     return this.#version;
+  }
+
+  presence(host: string, online: boolean, at: number): number {
+    const message = encodeAccountLivePresence({ type: "presence", host, online, at });
+    let sent = 0;
+    for (const socket of this.ctx.getWebSockets()) {
+      if (!socketInfo(socket).presence) continue;
+      try {
+        socket.send(message);
+        sent += 1;
+      } catch {}
+    }
+    return sent;
   }
 
   #closeOldest(): void {

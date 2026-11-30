@@ -46,6 +46,7 @@ import {
   decodeIngressTickets,
   decodeRemoteSession,
   decodeRemoteSessionTicket,
+  type IngressHomeRequest,
   type IngressTicketRoute,
   type IngressTickets,
   type RemoteSession,
@@ -823,6 +824,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       this: CentralAuthManager,
       hostId: string,
       routes: readonly IngressTicketRoute[],
+      ingressHome: IngressHomeRequest,
     ): Effect.fn.Return<IngressTickets | "unsupported", CentralAuthOperationError, CentralAuthTransport> {
       const machineToken = yield* this.#hostMachineToken(hostId);
       return yield* this.#requestEffect(
@@ -830,7 +832,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ machineToken, routes }),
+          body: JSON.stringify({ machineToken, routes, ingressHome }),
         },
         (value) => decodeIngressTickets(value, routes),
       ).pipe(

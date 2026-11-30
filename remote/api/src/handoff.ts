@@ -39,10 +39,10 @@ const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const CLAIM_TIMEOUT_MILLISECONDS = 2_000;
 const FORWARD_TIMEOUT_MILLISECONDS = 15_000;
 const SYNC_TIMEOUT_MILLISECONDS = 5_000;
-const PING_TIMEOUT_MILLISECONDS = 1_000;
+const PING_TIMEOUT_MILLISECONDS = 3_000;
 const PING_INTERVAL_MILLISECONDS = 1_000;
 const PEER_GONE_PINGS = 2;
-const PEER_HUNG_PINGS = 5;
+const PEER_HUNG_MILLISECONDS = 30_000;
 const TRUST_FLUSH_MILLISECONDS = 250;
 const TRUST_BATCH_LIMIT = 5_000;
 const HANDOFF_BODY_BYTES_LIMIT = 64 * 1024 * 1024;
@@ -118,13 +118,14 @@ export class SignalHandoff {
   #state: HandoffState = "starting";
   #role: SiblingRole | null = null;
   #missedPings = 0;
-  #unansweredPings = 0;
+  #lastAnswerAt = 0;
   #pinging = false;
   #pingTimer: ReturnType<typeof setInterval> | null = null;
   #trustTimer: ReturnType<typeof setInterval> | null = null;
   #pendingTrust: TrustedResumeTokenEntry[] = [];
   #drain: Promise<DrainReport> | null = null;
   #lastDrain: DrainReport | null = null;
+  #discordStop: Promise<DiscordGatewayHandoff | null> | null = null;
 
   constructor(dependencies: HandoffDependencies) {
     this.#dependencies = dependencies;
@@ -184,7 +185,7 @@ export class SignalHandoff {
   link(role: SiblingRole): void {
     this.#role = role;
     this.#missedPings = 0;
-    this.#unansweredPings = 0;
+    this.#lastAnswerAt = Date.now();
     this.#dependencies.signal.setSibling(this.#sibling(role));
     this.#dependencies.tokens.onTrustedResumeToken((entry) => {
       if (this.#pendingTrust.length < TRUST_BATCH_LIMIT) this.#pendingTrust.push(entry);
@@ -205,6 +206,10 @@ export class SignalHandoff {
     this.#trustTimer = null;
     this.#pingTimer = null;
     if (role === "old") this.#dependencies.discordTakeOver(null);
+    if (role === "new" && this.#state === "draining" && this.#discordStop === null) {
+      console.log("OpenBot Signal stops its Discord gateway: the new process stopped answering during the drain.");
+      void this.#stopDiscord();
+    }
     console.log(
       reason === "left"
         ? "OpenBot Signal handoff is complete. The other process left."
@@ -348,12 +353,12 @@ export class SignalHandoff {
     if (this.#role === null) return;
     if (result === "answered") {
       this.#missedPings = 0;
-      this.#unansweredPings = 0;
+      this.#lastAnswerAt = Date.now();
       return;
     }
     if (result === "gone") this.#missedPings += 1;
-    this.#unansweredPings += 1;
-    if (this.#missedPings >= PEER_GONE_PINGS || this.#unansweredPings >= PEER_HUNG_PINGS) this.#unlink("gone");
+    const hung = Date.now() - this.#lastAnswerAt >= PEER_HUNG_MILLISECONDS;
+    if (this.#missedPings >= PEER_GONE_PINGS || hung) this.#unlink("gone");
   }
 
   routes(): Record<string, (request: Request, server: Server<unknown>) => Response | Promise<Response>> {
@@ -571,8 +576,13 @@ export class SignalHandoff {
     if (typeof answer !== "string") await answer.body?.cancel();
   }
 
+  #stopDiscord(): Promise<DiscordGatewayHandoff | null> {
+    this.#discordStop ??= this.#dependencies.discordHandOver().catch(() => null);
+    return this.#discordStop;
+  }
+
   async #handOverDiscord(): Promise<boolean> {
-    const handoff = await this.#dependencies.discordHandOver();
+    const handoff = await this.#stopDiscord();
     if (!handoff) return false;
     const answer = await this.#post("/handoff/discord-session", JSON.stringify(handoff), SYNC_TIMEOUT_MILLISECONDS);
     if (typeof answer === "string") return false;

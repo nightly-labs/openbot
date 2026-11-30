@@ -140,6 +140,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "Responda a um post no X e mencione @openbot_. A resposta espera no chat do X.",
   "marketplace.app.onePasswordCategory": "Gerenciamento de logins e credenciais",
   "marketplace.app.yourApps": "Seus apps",
+  "marketplace.app.off": "Desativado",
   "marketplace.app.addCustom": "Adicionar personalizado",
   "marketplace.app.server": "Servidor",
   "marketplace.app.command": "Comando",

@@ -1,10 +1,11 @@
-import { ACCOUNT_LIVE_PATH, type AccountLiveTopic } from "@openbot/contracts/account-live";
+import { ACCOUNT_LIVE_PATH, type AccountLivePresence, type AccountLiveTopic } from "@openbot/contracts/account-live";
 import { runTeamEffect } from "@openbot/team-client";
 import { type AccountAccessRequest, accountAccessTokens } from "@openbot/team-client/account-access-token";
 import { adoptAccountBookmark } from "@openbot/team-client/account-bookmark";
 import {
   type AccountLiveClient,
   type AccountLiveSocket,
+  accountLivePresenceUrl,
   startAccountLiveClient,
 } from "@openbot/team-client/account-live";
 import { fetch } from "../../support/model/logged-fetch";
@@ -17,6 +18,7 @@ interface MobileAccountLiveCredential {
 export interface MobileAccountLiveOptions {
   readonly changed: (topics: ReadonlySet<AccountLiveTopic>) => void;
   readonly liveChanged: (live: boolean) => void;
+  readonly presence: (presence: AccountLivePresence) => void;
 }
 
 const REFUSED_STATUS = /\b401\b/u;
@@ -36,7 +38,7 @@ function errorText(event: Event): string {
 function accountLiveUrl(apiUrl: string): string {
   const url = new URL(ACCOUNT_LIVE_PATH, apiUrl);
   url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
-  return url.toString();
+  return accountLivePresenceUrl(url);
 }
 
 class MobileAccountLiveSocket implements AccountLiveSocket {
@@ -113,5 +115,6 @@ export function startMobileAccountLive(
       options.changed(topics);
     },
     liveChanged: options.liveChanged,
+    presence: options.presence,
   });
 }

@@ -1,3 +1,5 @@
+import type { AccountLivePresence } from "@openbot/contracts/account-live";
+import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { createRemoteAccountRefresh, runTeamEffect } from "@openbot/team-client";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS, type AccountLiveClient } from "@openbot/team-client/account-live";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
@@ -46,6 +48,11 @@ import { resolveSessionValidation } from "./session-validation";
 
 export type MobileAccountLiveEvent = "servers" | "live";
 
+interface HostPresenceListener {
+  accept(presence: AccountLivePresence): void;
+  lost(): void;
+}
+
 interface MobileSessionContextValue {
   loading: boolean;
   session: MobileSession | null;
@@ -58,6 +65,8 @@ interface MobileSessionContextValue {
   sendAnalyticsChoice: () => Promise<void>;
   accountCheckIntervalMs: () => number;
   subscribeAccountLive: (listener: (event: MobileAccountLiveEvent) => void) => () => void;
+  subscribeHostPresence: (listener: HostPresenceListener) => () => void;
+  requestLiveTicket: (sessionId: string, clientPublicKey: string) => Promise<RemoteSessionTicket | null>;
 }
 
 const MobileSessionContext = createContext<MobileSessionContextValue | null>(null);
@@ -93,6 +102,19 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       listeners.delete(listener);
     };
   }, []);
+  const hostPresenceListeners = useRef(new Set<HostPresenceListener>());
+  const subscribeHostPresence = useCallback((listener: HostPresenceListener) => {
+    const listeners = hostPresenceListeners.current;
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, []);
+  const requestLiveTicket = useCallback(
+    (sessionId: string, clientPublicKey: string) =>
+      accountLive.current?.requestTicket(sessionId, clientPublicKey) ?? Promise.resolve(null),
+    [],
+  );
   const notifyAccountLive = useCallback((event: MobileAccountLiveEvent) => {
     for (const listener of accountLiveListeners.current) listener(event);
   }, []);
@@ -102,6 +124,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       sessionScope.current += 1;
       queryClient.removeQueries({ queryKey: queryKeys.accountSessions() });
       queryClient.removeQueries({ queryKey: queryKeys.hostedServerPlans() });
+      queryClient.removeQueries({ queryKey: queryKeys.hostedServerCatalog() });
       queryClient.removeQueries({ queryKey: queryKeys.billing() });
       queryClient.removeQueries({ queryKey: queryKeys.credits() });
       queryClient.removeQueries({ queryKey: queryKeys.creditActivity() });
@@ -189,6 +212,11 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
           accountLiveActive.current = next;
           controller.intervalChanged();
           notifyAccountLive("live");
+          if (!next) for (const listener of hostPresenceListeners.current) listener.lost();
+        },
+        presence: (presence) => {
+          if (!active) return;
+          for (const listener of hostPresenceListeners.current) listener.accept(presence);
         },
       },
     );
@@ -264,6 +292,8 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       sendAnalyticsChoice: sendUnsentAnalytics,
       accountCheckIntervalMs,
       subscribeAccountLive,
+      subscribeHostPresence,
+      requestLiveTicket,
     }),
     [
       sessionState,
@@ -275,6 +305,8 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       refreshProfile,
       accountCheckIntervalMs,
       subscribeAccountLive,
+      subscribeHostPresence,
+      requestLiveTicket,
     ],
   );
 

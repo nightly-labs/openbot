@@ -133,6 +133,7 @@ const ROW_VALUES: Record<string, { readonly count: number; readonly values: (row
   },
   workflow_nodes: { count: 2, values: () => ({ workflow_id: "workflow_id-0" }) },
   crm_sources: { count: 1, values: () => ({}) },
+  thread_message_search_state: { count: 1, values: () => ({ id: 1 }) },
   projection_queue_state: {
     count: 2,
     values: (row) =>

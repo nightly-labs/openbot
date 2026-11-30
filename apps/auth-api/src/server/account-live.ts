@@ -3,6 +3,8 @@ import { Effect } from "effect";
 import type { AccountAnalytics, AccountAnalyticsEvent, CreditActionEvent } from "./account-analytics";
 import type { AccountLive } from "./account-live-object";
 
+export const ACCOUNT_LIVE_ACCOUNT_HEADER = "x-openbot-live-account";
+
 const ACCOUNT_LIVE_CHANGE_LIMIT = "1 second";
 const ACCOUNT_LIVE_CHANGE_CONCURRENCY = 6;
 const BALANCE_UNCHANGED_ACTIONS: ReadonlySet<CreditActionEvent["action"]> = new Set([
@@ -17,6 +19,11 @@ function changesCredits(event: AccountAnalyticsEvent): boolean {
 export interface AccountLiveBindings {
   readonly ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   readonly ACCOUNT_LIVE_MODE?: string;
+  readonly ACCOUNT_LIVE_TICKETS?: string;
+}
+
+export function accountLiveTicketsOn(bindings: AccountLiveBindings): boolean {
+  return bindings.ACCOUNT_LIVE_TICKETS?.trim() === "on";
 }
 
 interface AccountLiveChange {
