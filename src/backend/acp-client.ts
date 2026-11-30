@@ -251,6 +251,7 @@ interface AcpTurn {
   providerError: string | null;
   signInLost: boolean;
   failureCause: CauseCode | null;
+  needsFreshSession: boolean;
   accountLink: string | null;
   accountVerification: boolean;
   sessionLost: boolean;
@@ -490,6 +491,7 @@ export interface AcpProviderOptions {
   confine?(target: SpawnTarget): SpawnTarget;
   causeLine?: AcpConnectionOptions["causeLine"];
   privateTemp?: AcpConnectionOptions["privateTemp"];
+  launchProcess?: AcpConnectionOptions["launchProcess"];
   signInMessage: string;
   servesModel?: ((modelId: string) => boolean) | undefined;
   mcpServers?: McpServerSource | undefined;
@@ -647,6 +649,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       setsConfigOnlyOnChange: options.flavor.setsConfigOnlyOnChange === true,
       modelSetUnsaved: options.flavor.modelSetUnsaved,
       modelNotOffered: options.flavor.modelNotOffered,
+      listedModelRefused: options.flavor.listedModelRefused,
       modelConfigId: options.flavor.modelConfigId,
       configSetUnsaved: options.flavor.configSetUnsaved,
       configConflict: options.flavor.configConflict,
@@ -669,6 +672,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       confine: this.options.confine,
       causeLine: this.options.causeLine,
       privateTemp: this.options.privateTemp,
+      launchProcess: this.options.launchProcess,
       label: () => this.#label,
       redact: (text) => this.#redact(text),
       peek: this.options.flavor.replyEvent ? (message) => this.#peekMessage(message) : undefined,
@@ -2175,6 +2179,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               args: server.args,
               env: { ...environment(), ...Object.fromEntries(server.env.map(({ name, value }) => [name, value])) },
               cwd: server.cwd ? resolve(cwd, server.cwd) : cwd,
+              launchProcess: this.options.launchProcess,
               onStartAbandoned: () =>
                 this.#reportFailedMcpServer(
                   cwd,
@@ -2669,6 +2674,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       providerError: null,
       signInLost: false,
       failureCause: null,
+      needsFreshSession: false,
       accountLink: null,
       accountVerification: false,
       sessionLost: false,
@@ -2915,7 +2921,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           }
         }
       }
-      if (!thread.mcpListed) thread.mcpListed = this.#listedInTime(thread.mcp, sentAt);
+      if (!thread.mcpListed)
+        thread.mcpListed = this.#listedInTime(thread.mcp, sentAt) || thread.mcp.calledSince(sentAt);
       if (
         !promptedAgain &&
         !turn.wake &&
@@ -3189,6 +3196,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         });
         thread.needsResume = true;
         turn.failureCause = "stalled";
+        turn.needsFreshSession = true;
         return Result.fail(
           providerFailure(
             sourceText("error.agent.turnStalled", {
@@ -4478,6 +4486,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           message,
           causeCode,
           ...(turn.accountLink ? { link: turn.accountLink } : {}),
+          ...(turn.needsFreshSession ? { freshSession: true } : {}),
         },
       });
     }

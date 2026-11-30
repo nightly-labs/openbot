@@ -568,6 +568,7 @@ export function createConversationViewScope(props: ConversationProps) {
       setActiveRightPanel,
       reattachBrowserWindow,
       closeBrowserPane,
+      dropBrowserPane,
     },
   });
   const {
@@ -732,6 +733,10 @@ export function createConversationViewScope(props: ConversationProps) {
     if (paneSplit("browser")) removeSplitPane("browser");
     else showSidePanelInPlaceOf(removeSidePanelPane("browser"));
   }
+  function dropBrowserPane() {
+    if (paneSplit("browser")) removeSplitPane("browser");
+    else if (sidePanel().panes.includes("browser")) removeSidePanelPane("browser");
+  }
   function showSidePanelInPlaceOf(next: SidePanelPane | null) {
     const thread = sideThreadIds()[0];
     const file = sidePanel().files.at(-1);
@@ -834,6 +839,9 @@ export function createConversationViewScope(props: ConversationProps) {
       .filter((send) => !send.queued || send.state === "failed" || (send.late && !queuedIds.has(send.clientMessageId)))
       .map(pendingSendMessage);
   });
+  const pendingSendsHeldByFailed = createMemo(
+    () => currentPendingSends().find((send) => send.state !== "sent")?.state === "failed",
+  );
   const pendingSendFor = (messageId: string | undefined) =>
     messageId?.startsWith(PENDING_SEND_ID_PREFIX)
       ? currentPendingSends().find((send) => `${PENDING_SEND_ID_PREFIX}${send.clientMessageId}` === messageId)
@@ -1193,6 +1201,32 @@ export function createConversationViewScope(props: ConversationProps) {
     setPromptComposerAnswer(() => answer);
     return () => setPromptComposerAnswer((current) => (current === answer ? undefined : current));
   };
+  const [unsavedKey, setUnsavedKey] = createSignal<() => Promise<boolean>>();
+  const [heldKeySend, setHeldKeySend] = createSignal<() => void>();
+  const keepUnsavedKey = (save: (() => Promise<boolean>) | undefined) => {
+    setUnsavedKey(() => save);
+    if (!save) setHeldKeySend(undefined);
+  };
+  const unsavedKeyDialogOpen = () => heldKeySend() !== undefined && unsavedKey() !== undefined;
+  const holdForUnsavedKey = (resend: () => void) => {
+    if (!unsavedKey()) return false;
+    setHeldKeySend(() => resend);
+    return true;
+  };
+  async function saveKeyAndSend(): Promise<void> {
+    const save = unsavedKey();
+    const resend = heldKeySend();
+    if (!save || !resend) return;
+    const saved = await save();
+    setHeldKeySend(undefined);
+    if (saved) resend();
+  }
+  function sendWithoutKey(): void {
+    const resend = heldKeySend();
+    setHeldKeySend(undefined);
+    resend?.();
+  }
+  const cancelUnsavedKeySend = () => setHeldKeySend(undefined);
   const openPromptKey = () => promptRequestKey(props.prompt?.turnId, props.prompt?.requestId);
   const openChatKey = () => {
     const open = props.threads?.open;
@@ -1327,6 +1361,7 @@ export function createConversationViewScope(props: ConversationProps) {
     pendingSends,
     attachmentPicker: () => attachmentPicker,
     promptComposerAnswer: composerPromptAnswer,
+    holdForUnsavedKey,
   });
   const {
     updateTeamTyping,
@@ -1384,8 +1419,16 @@ export function createConversationViewScope(props: ConversationProps) {
     setComposerError: setScopedComposerError,
     setComposerFocusRequest,
   });
-  const { replyToMessage, addPageText, setPageContext, reactToMessage, copyMessage, messageText, removeAttachment } =
-    messageActions;
+  const {
+    replyToMessage,
+    addPageText,
+    setPageContext,
+    reactToMessage,
+    withPendingReaction,
+    copyMessage,
+    messageText,
+    removeAttachment,
+  } = messageActions;
   const settings = createSettingsStore({
     props,
     runtimeSettingsAttempts: resources.runtimeSettingsAttempts,
@@ -1502,7 +1545,13 @@ export function createConversationViewScope(props: ConversationProps) {
         chatGlideFrame = undefined;
         return;
       }
-      element.scrollTop = current + left * (1 - Math.exp(-elapsed / CHAT_GLIDE_TIME_CONSTANT_MS));
+      const glide = left * (1 - Math.exp(-elapsed / CHAT_GLIDE_TIME_CONSTANT_MS));
+      element.scrollTop = current + Math.max(glide, Math.min(left, 1));
+      if (element.scrollTop === current) {
+        followConversationBottom(element);
+        chatGlideFrame = undefined;
+        return;
+      }
       chatGlideFrame = requestAnimationFrame(step);
     };
     chatGlideFrame = requestAnimationFrame(step);
@@ -1844,18 +1893,27 @@ export function createConversationViewScope(props: ConversationProps) {
       messageIds: props.messageFocusRequest ? props.messages.map((message) => message.id).join("\u0000") : "",
       index: props.messageFocusRequest ? timelineIndexById().get(props.messageFocusRequest.messageId) : undefined,
     }),
-    ({ request, agentId, loaded, index }) => {
+    ({ request, agentId, loaded }) => {
       if (!request || request.agentId !== agentId || !loaded || handledMessageFocusRequests.has(request)) return;
       const focus = (frame: number) =>
         requestAnimationFrame(() => {
           if (handledMessageFocusRequests.has(request)) return;
           const messageId = CSS.escape(request.messageId);
-          const target = scrollElement?.querySelector<HTMLElement>(
-            `[data-chat-search-message="${messageId}"], [data-chat-search-group~="${messageId}"]`,
-          );
+          const rowIndex = untrack(timelineIndexById).get(request.messageId);
+          const target =
+            scrollElement?.querySelector<HTMLElement>(
+              `[data-chat-search-message="${messageId}"], [data-chat-search-group~="${messageId}"]`,
+            ) ??
+            (rowIndex === undefined
+              ? null
+              : scrollElement?.querySelector<HTMLElement>(`.virtual-chat-row[data-index="${rowIndex}"]`));
           if (!target) {
-            if (index === undefined || frame >= MESSAGE_FOCUS_ROW_FRAMES) return;
-            messageVirtualizer.scrollToIndex(index);
+            if (rowIndex === undefined) return;
+            if (frame >= MESSAGE_FOCUS_ROW_FRAMES) {
+              handledMessageFocusRequests.add(request);
+              return;
+            }
+            messageVirtualizer.scrollToIndex(rowIndex);
             focus(frame + 1);
             return;
           }
@@ -2572,13 +2630,28 @@ export function createConversationViewScope(props: ConversationProps) {
       previousMaxScrollTop - element.scrollTop > 80
     );
   }
+  function frameHasReaderInput(element: HTMLElement): boolean {
+    const focused = element.ownerDocument.activeElement;
+    return (
+      element.querySelector("iframe:hover") !== null ||
+      (focused instanceof HTMLIFrameElement && element.contains(focused))
+    );
+  }
+  function readerScrolledUpInFrame(element: HTMLElement): boolean {
+    const aboveEnd = element.scrollHeight - element.scrollTop - element.clientHeight > 1;
+    return stickToLatest && aboveEnd && frameHasReaderInput(element);
+  }
+  function readerReachedEndInFrame(element: HTMLElement): boolean {
+    const atEnd = element.scrollHeight - element.scrollTop - element.clientHeight <= 1;
+    return readerLeftLatest && atEnd && frameHasReaderInput(element);
+  }
   const followReaderScroll = (element: HTMLElement) => {
     const moved = element.scrollTop - lastScrollTop;
     lastScrollTop = element.scrollTop;
     lastMaxScrollTop = element.scrollHeight - element.clientHeight;
     const intent = readerIntent && performance.now() - readerIntent.at < READER_INPUT_WINDOW_MS ? readerIntent : null;
-    if (moved < 0 && (readerDragging || intent?.up === true)) leaveLatest();
-    else if (moved > 0 && (readerDragging || intent?.up === false)) {
+    if (moved < 0 && (readerDragging || intent?.up === true || readerScrolledUpInFrame(element))) leaveLatest();
+    else if (moved > 0 && (readerDragging || intent?.up === false || readerReachedEndInFrame(element))) {
       readerLeftLatest = false;
       unreadOpening.holding = false;
     }
@@ -2900,6 +2973,7 @@ export function createConversationViewScope(props: ConversationProps) {
     awaitingReplies,
     channel,
     pendingSendFor,
+    pendingSendsHeldByFailed,
     retryPendingSend,
     editPendingSend,
     dismissPendingSend,
@@ -2911,6 +2985,7 @@ export function createConversationViewScope(props: ConversationProps) {
     queueOpen,
     renderedQueueDeliveries,
     reactToMessage,
+    withPendingReaction,
     navigateBrowserTab,
     reloadBrowserTab,
     stopBrowserTab,
@@ -2965,6 +3040,10 @@ export function createConversationViewScope(props: ConversationProps) {
     ultrafast,
     fastModeChange,
     fastModeConfirmationOpen,
+    unsavedKeyDialogOpen,
+    saveKeyAndSend,
+    sendWithoutKey,
+    cancelUnsavedKeySend,
     confirmFastMode,
     cancelFastModeConfirmation,
     setComposerFocusRequest,
@@ -2974,6 +3053,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setRequiredInteractionElement,
     registerPromptComposerAnswer,
     keepUnsentPromptAnswer,
+    keepUnsavedKey,
     handleRoutineSettingsRequest,
     setShowComposerActions,
     settingsModel,

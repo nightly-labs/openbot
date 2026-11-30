@@ -423,6 +423,14 @@ export const messages = {
   "server.settings.agentTaskLimit": "エージェントごとの並列スレッド",
   "server.settings.agentTaskLimitDescription": "独自の上限がない各エージェントが同時に実行できるスレッド数です。",
   "server.settings.agentTaskLimitDefault": "デフォルト ({count})",
+  "server.settings.agentLimit": "このサーバーのエージェント",
+  "server.settings.agentLimitDescription": {
+    other: "このサーバーに置けるエージェントの数です。現在は {count} 個あります。",
+  },
+  "server.settings.agentLimitDefault": "デフォルト ({count})",
+  "server.settings.agentLimitOldApps":
+    "このサーバーのエージェントが {count} 個を超えると、最新ではない OpenBot アプリは更新するまでこのサーバーに接続できません。",
+  "server.settings.agentLimitLoadFailed": "このサーバーのエージェント上限を読み込めませんでした。",
   "server.settings.mediaApprovalCredits": "次の値を超えたら確認",
   "server.settings.mediaApprovalCreditsUnit": "クレジット",
   "server.settings.mediaApprovalCreditsLoadFailed": "このサーバーのクレジット確認の上限を読み込めませんでした。",
@@ -765,4 +773,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "{server} の所有者になりました",
   "server.ownerTransfer.acceptFailed": "所有権の移転を承認できませんでした。",
   "server.ownerTransfer.declineFailed": "所有権の移転を拒否できませんでした。",
+  "server.settings.privacyTitle": "プライバシー",
+  "server.settings.remoteChatContent": "チャットでリモートコンテンツを読み込む",
+  "server.settings.remoteChatContentDescription":
+    "チャットで、別のサイトからコンテンツを読み込む画像、サイトアイコン、図、ページを表示します。オフのときは、クリックした後にだけ読み込むため、ほかのサイトはチャットが開かれたことを知りません。このサーバーの全員に適用されます。",
 } as const satisfies PartialTranslation<typeof source>;

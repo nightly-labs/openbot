@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -88,7 +89,9 @@ import {
   promptInstructionsFile,
 } from "./workspace-instructions";
 import {
+  agentWriteAreas,
   type CodexApprovalPolicy,
+  type CodexSandboxConfig,
   checkAgentFolders,
   codexApprovalPolicy,
   codexSandboxConfig,
@@ -228,6 +231,7 @@ export class ThreadLifecycle {
   readonly #routineThread: (threadId: string) => boolean;
   readonly #asksFirst: (agentId: string) => boolean;
   readonly #pendingHandoffs = new Map<string, string>();
+  readonly #failedTurnImages = new Map<string, readonly string[]>();
   readonly #givenTurnContext = new Map<string, string>();
   readonly #handoffWrites = Semaphore.makeUnsafe(1);
   readonly #archiveRetries: CodexArchiveRetries;
@@ -308,6 +312,15 @@ export class ThreadLifecycle {
 
   consumePendingHandoff(threadId: string): string | undefined {
     return this.#pendingHandoffs.get(threadId);
+  }
+
+  failedTurnImages(agentId: string, providerThreadId: string): string[] {
+    const images = this.#failedTurnImages.get(this.#conversation.publicThreadId(agentId, providerThreadId)) ?? [];
+    return images.filter((path) => existsSync(path));
+  }
+
+  forgetFailedTurnImages(agentId: string, providerThreadId: string): void {
+    this.#failedTurnImages.delete(this.#conversation.publicThreadId(agentId, providerThreadId));
   }
 
   readonly deletePendingHandoff = Effect.fn("ThreadLifecycle.deletePendingHandoff")(function* (
@@ -413,6 +426,7 @@ export class ThreadLifecycle {
 
   dispose(): void {
     this.#pendingHandoffs.clear();
+    this.#failedTurnImages.clear();
     this.#pendingRuntimeRefreshes.clear();
     this.#mcpRuntimeRefreshes.clear();
     this.#pendingStarts.clear();
@@ -858,7 +872,7 @@ export class ThreadLifecycle {
         CodexPromptSettings &
         typeof CODEX_BROWSER_PLUGINS_OFF &
         Partial<typeof CODEX_COMPUTER_USE_PLUGINS_OFF> &
-        ReturnType<typeof codexSandboxConfig>;
+        CodexSandboxConfig;
     },
     ThreadOperationFailed
   > {
@@ -884,7 +898,7 @@ export class ThreadLifecycle {
           ...CODEX_DIRECT_ONLY_NAMESPACES,
           ...codexDirectMcpNamespaces(servers),
         ],
-        ...codexSandboxConfig(agent, this.#store.sharedRoot),
+        ...(yield* codexSandboxConfig(agent, this.#store.sharedRoot, this.writeAreas())),
         ...Object.fromEntries(
           Object.entries(environment).map(([name, value]) => [`shell_environment_policy.set.${name}`, value]),
         ),
@@ -1055,14 +1069,30 @@ export class ThreadLifecycle {
     return agentMcpServers(this.#mcpServers(agent.id), agentComputerUseEnabled(agent));
   }
 
-  #workspaceOnlyParam(agent: AgentSummary, client: AgentClient): { workspaceOnly?: true; excludedFolders?: string[] } {
+  #workspaceOnlyParam(
+    agent: AgentSummary,
+    client: AgentClient,
+  ): { workspaceOnly?: true; excludedFolders?: string[]; writeAreas?: string[] } {
     if (
       agentProviderDescriptor(client.provider).workspaceEnforcement !== "tool-sandbox" ||
       !workspaceAccessEnforced(agent)
     )
       return {};
     const excluded = workspaceExcludedFolders(agent);
-    return { workspaceOnly: true, ...(excluded.length ? { excludedFolders: excluded } : {}) };
+    return {
+      workspaceOnly: true,
+      ...(excluded.length ? { excludedFolders: excluded } : {}),
+      writeAreas: this.writeAreas(),
+    };
+  }
+
+  writeAreasParam(agent: AgentSummary, client: AgentClient): { writeAreas?: string[] } {
+    const { writeAreas } = this.#workspaceOnlyParam(agent, client);
+    return writeAreas ? { writeAreas } : {};
+  }
+
+  writeAreas(): string[] {
+    return agentWriteAreas(this.#store.list(), this.#store.sharedRoot);
   }
 
   #computerUseParam(agent: AgentSummary, client: AgentClient): { computerUse?: false } {
@@ -1380,11 +1410,15 @@ export class ThreadLifecycle {
     this: ThreadLifecycle,
     agentId: string,
     externalThreadId: string,
+    failedTurnImages: readonly string[] = [],
   ) {
     const agent = this.#store.list().find((candidate) => candidate.id === agentId);
     if (!agent) return;
+    const publicThreadId = this.#conversation.publicThreadId(agentId, externalThreadId);
     yield* this.#releaseProviderSession(externalThreadId);
     this.retireProviderSession(agent, externalThreadId);
+    if (failedTurnImages.length > 0) this.#failedTurnImages.set(publicThreadId, failedTurnImages);
+    else this.#failedTurnImages.delete(publicThreadId);
     this.#hooks.logRecovery(agentId, agent.provider, "replaced");
   }, Effect.uninterruptible).bind(this);
 
@@ -1571,6 +1605,7 @@ export class ThreadLifecycle {
       return;
     }
     this.#store.database.deactivateProviderSessions(threadId);
+    this.#failedTurnImages.delete(threadId);
     for (const session of sessions) {
       yield* this.#releaseProviderSession(session.externalSessionId);
       this.#conversation.unbindThread(session.externalSessionId);

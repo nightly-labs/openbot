@@ -99,6 +99,8 @@ export interface WebHostConnections {
   holdSelected(hostId: string, held: boolean): void;
   reportSelected(hostId: string, state: WebHostState): void;
   refresh(): void;
+  hostPresence(hostId: string, online: boolean): void;
+  hostPresenceCleared(hostId: string): void;
   agentNotificationLevels(hostId: string): Promise<AgentNotificationLevelsSnapshot>;
   notificationSettings(hostId: string): Promise<WebHostNotificationSettings>;
   setAgentNotificationLevel(
@@ -338,12 +340,17 @@ export function createWebHostConnections(options: {
     const listed = new Map(hosts.map((host) => [host.hostId, host]));
     for (const [hostId, entry] of entries) {
       const host = listed.get(hostId);
-      if (!host || hostId === selected?.hostId || host.devicePublicKey !== entry.host.devicePublicKey)
+      if (
+        !host ||
+        host.hidden === true ||
+        hostId === selected?.hostId ||
+        host.devicePublicKey !== entry.host.devicePublicKey
+      )
         void stop(hostId);
     }
     const now = Date.now();
     for (const host of hosts) {
-      if (host.hostId === selected?.hostId || entries.has(host.hostId)) continue;
+      if (host.hidden === true || host.hostId === selected?.hostId || entries.has(host.hostId)) continue;
       if ((restingUntil.get(host.hostId) ?? 0) > now) continue;
       restingUntil.delete(host.hostId);
       start(host);
@@ -416,6 +423,15 @@ export function createWebHostConnections(options: {
     },
     refresh() {
       for (const entry of entries.values()) entry.recovery?.refresh();
+    },
+    hostPresence(hostId, online) {
+      const recovery = entries.get(hostId)?.recovery;
+      if (!recovery) return;
+      if (online) recovery.hostOnline();
+      else if (recovery.hostOffline()) setState(hostId, "offline");
+    },
+    hostPresenceCleared(hostId) {
+      entries.get(hostId)?.recovery?.hostPresenceCleared();
     },
     async agentNotificationLevels(hostId) {
       const { entry, request } = hostRequest(hostId);

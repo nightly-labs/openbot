@@ -475,7 +475,7 @@ export const messages = {
   "sitePage.site.plugins.summary": "Приложения и навыки, которые может использовать агент.",
   "sitePage.site.plugins.index": "Все плагины",
   "sitePage.site.resources": "Ресурсы",
-  "sitePage.site.resources.summary": "Исходный код OpenBot открыт.",
+  "sitePage.site.resources.summary": "Исходный код OpenBot доступен на GitHub.",
   "sitePage.site.sourceCode": "Исходный код",
   "sitePage.site.download.description": "macOS, Windows и Linux",
   "sitePage.site.changelog": "Список изменений",

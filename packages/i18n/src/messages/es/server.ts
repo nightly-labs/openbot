@@ -434,6 +434,15 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Cuántos hilos puede ejecutar a la vez cada agente que no tiene un límite propio.",
   "server.settings.agentTaskLimitDefault": "Predeterminado ({count})",
+  "server.settings.agentLimit": "Agentes en este servidor",
+  "server.settings.agentLimitDescription": {
+    one: "Cuántos agentes puede tener este servidor. Ahora tiene {count} agente.",
+    other: "Cuántos agentes puede tener este servidor. Ahora tiene {count} agentes.",
+  },
+  "server.settings.agentLimitDefault": "Predeterminado ({count})",
+  "server.settings.agentLimitOldApps":
+    "Cuando este servidor tiene más de {count} agentes, las apps de OpenBot que no están actualizadas no pueden conectarse a él hasta que se actualicen.",
+  "server.settings.agentLimitLoadFailed": "No se pudo cargar el límite de agentes de este servidor.",
   "server.settings.mediaApprovalCredits": "Preguntar antes de gastar más de",
   "server.settings.mediaApprovalCreditsUnit": "créditos",
   "server.settings.mediaApprovalCreditsLoadFailed":
@@ -786,4 +795,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "Ahora eres propietario de {server}",
   "server.ownerTransfer.acceptFailed": "No se pudo aceptar la transferencia.",
   "server.ownerTransfer.declineFailed": "No se pudo rechazar la transferencia.",
+  "server.settings.privacyTitle": "Privacidad",
+  "server.settings.remoteChatContent": "Cargar contenido remoto en los chats",
+  "server.settings.remoteChatContentDescription":
+    "Muestra en los chats imágenes, iconos de sitios, diagramas y páginas que cargan contenido de otros sitios web. Si está desactivado, este contenido solo se carga tras un clic, así otros sitios web no saben cuándo se abre un chat. Se aplica a todos en este servidor.",
 } as const satisfies PartialTranslation<typeof source>;
