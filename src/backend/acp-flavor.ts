@@ -31,6 +31,11 @@ interface AcpRetryUpdate {
   readonly cause: AcpRetryCause;
 }
 
+interface AcpTokenUsage {
+  readonly usedTokens: number;
+  readonly windowTokens: number;
+}
+
 export interface AcpReplyEvent {
   readonly sessionId: string;
   readonly reply: string;
@@ -159,6 +164,7 @@ export interface AcpFlavor {
   replyEvent?: (method: string, params: DynamicRecord) => AcpReplyEvent | null;
   retryUpdate?: (update: SessionUpdate) => AcpRetryUpdate | null;
   modelRetryUpdate?: (update: SessionUpdate) => boolean;
+  tokenUsage?: (update: SessionUpdate) => AcpTokenUsage | null;
   turnStallMs?: number;
   openToolStallMs?: number;
   subagentTools?: readonly string[];
@@ -591,6 +597,36 @@ const CUSTOM_ACP_FLAVOR: AcpFlavor = {
   failureCause: customFailureCause,
 };
 
+function kiroTokenUsage(update: SessionUpdate): AcpTokenUsage | null {
+  if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return null;
+  const kiro = update._meta.kiro;
+  if (!isRecord(kiro)) return null;
+  const usage = kiro.contextUsage;
+  if (!isRecord(usage) || typeof usage.usagePercentage !== "number" || !Number.isFinite(usage.usagePercentage))
+    return null;
+  const usedTokens = kiroBreakdownTokens(kiro.breakdown);
+  if (usedTokens === null || usedTokens <= 0) return null;
+  const windowTokens = Math.round((usedTokens / usage.usagePercentage) * 100);
+  if (!Number.isFinite(windowTokens) || windowTokens <= 0) return null;
+  return { usedTokens, windowTokens };
+}
+
+function kiroBreakdownTokens(breakdown: unknown): number | null {
+  if (!isRecord(breakdown)) return null;
+  let total = 0;
+  for (const category of Object.values(breakdown)) {
+    if (
+      !isRecord(category) ||
+      typeof category.tokens !== "number" ||
+      !Number.isFinite(category.tokens) ||
+      category.tokens < 0
+    )
+      return null;
+    total += category.tokens;
+  }
+  return total;
+}
+
 const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   omp: OMP_ACP_FLAVOR,
   hermes: {
@@ -620,7 +656,12 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     unsentTaskTurns: KIMI_TASK_TURNS,
     messagePerId: true,
   },
-  "kiro-cli": { ...CUSTOM_ACP_FLAVOR, mcpToolCallLimitMs: 120_000, modelConfigId: "model" },
+  "kiro-cli": {
+    ...CUSTOM_ACP_FLAVOR,
+    mcpToolCallLimitMs: 120_000,
+    modelConfigId: "model",
+    tokenUsage: kiroTokenUsage,
+  },
 };
 
 export function customAgentFlavor(command: string): AcpFlavor {
