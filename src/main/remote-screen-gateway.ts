@@ -44,6 +44,7 @@ import { HttpError } from "./team-api/http-error";
 import { rawDataSize, rawDataText } from "./ws-raw-data";
 
 const GRANT_TTL_MS = 60_000;
+const VIEWER_RECONNECT_GRACE_MS = 60_000;
 const REMOTE_DESKTOP_MAX_SESSIONS = 4;
 const MAC_SCREEN_WAKE_TIMEOUT_MS = 2_000;
 const MAC_SCREEN_WAKE_POLL_MS = 100;
@@ -127,6 +128,7 @@ interface ManagedRemoteScreenSession {
   memberId: string;
   teamSessionId: string;
   grantExpirationTimer: CancellableTimer | null;
+  viewerAbsenceTimer: CancellableTimer | null;
   teamSessionExpirationTimer: CancellableTimer;
   streamerSlot: number;
   viewerGrantHash: Buffer;
@@ -644,6 +646,7 @@ export class RemoteScreenGateway {
       memberId: input.memberId,
       teamSessionId: input.teamSessionId,
       grantExpirationTimer,
+      viewerAbsenceTimer: null,
       teamSessionExpirationTimer,
       streamerSlot,
       viewerGrantHash: secretHash(viewerGrant),
@@ -809,6 +812,7 @@ export class RemoteScreenGateway {
         session.viewerGrantUsed = true;
         session.grantExpirationTimer?.cancel();
         session.grantExpirationTimer = null;
+        this.#closeWhenViewerStaysAway(session);
         session.viewerCookieHash = secretHash(cookie);
         const cookiePolicy =
           this.#localTestServers.has(session.snapshot.id) || request.headers["x-forwarded-proto"] === "https"
@@ -822,6 +826,7 @@ export class RemoteScreenGateway {
         return;
       }
       if (!this.#viewerAuthorized(request, session)) return sendText(response, 401, "Remote viewer is not authorized.");
+      if (!session.clientSocket && session.viewerAbsenceTimer) this.#closeWhenViewerStaysAway(session);
       if (!route.startsWith("moonlight")) return sendText(response, 404, "Remote route not found.");
       const upstreamPath = route.slice("moonlight".length) || "/";
       if (!allowedMoonlightPath(upstreamPath)) return sendText(response, 404, "Moonlight route is not exposed.");
@@ -860,6 +865,8 @@ export class RemoteScreenGateway {
       session.upstreamSocket?.close();
       session.clientSocket = client;
       session.upstreamSocket = upstream;
+      session.viewerAbsenceTimer?.cancel();
+      session.viewerAbsenceTimer = null;
       upstream.once("open", () => {
         this.#queueStreamStart(session.snapshot.id, () => {
           if (
@@ -924,6 +931,8 @@ export class RemoteScreenGateway {
         upstream.close();
         if (this.#testSessionId === session.snapshot.id)
           Effect.runFork(this.closeSession(session.snapshot.id, "connection_failed"));
+        else if (!session.clientSocket && this.#sessions.get(session.snapshot.id) === session)
+          this.#closeWhenViewerStaysAway(session);
       };
       client.once("close", close);
       upstream.once("close", close);
@@ -953,6 +962,7 @@ export class RemoteScreenGateway {
       }
       this.#finishStreamStart(id);
       session.grantExpirationTimer?.cancel();
+      session.viewerAbsenceTimer?.cancel();
       session.teamSessionExpirationTimer.cancel();
       session.snapshot.phase = "disconnecting";
       session.clientSocket?.close(4403, reason);
@@ -1340,6 +1350,19 @@ export class RemoteScreenGateway {
       ...(reason ? { reason } : {}),
       timestamp: new Date(this.#options.now()).toISOString(),
     });
+  }
+
+  #closeWhenViewerStaysAway(session: ManagedRemoteScreenSession): void {
+    session.viewerAbsenceTimer?.cancel();
+    const id = session.snapshot.id;
+    session.viewerAbsenceTimer = scheduleDeadline(
+      this.#options.now() + VIEWER_RECONNECT_GRACE_MS,
+      this.#options.now,
+      () => {
+        if (this.#sessions.get(id) === session && !session.clientSocket)
+          Effect.runFork(this.closeSession(id, "session_expired"));
+      },
+    );
   }
 
   #pruneExpiredGrants(): void {
