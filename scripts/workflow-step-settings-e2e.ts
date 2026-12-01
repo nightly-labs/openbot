@@ -29,12 +29,13 @@ interface Recorded {
 interface Report {
   checks: string[];
   prompts: string[];
+  pictures: number;
   steps: Record<string, Recorded>;
   passed: boolean;
   failure?: string;
 }
 
-const report: Report = { checks: [], prompts: [], steps: {}, passed: false };
+const report: Report = { checks: [], prompts: [], pictures: 0, steps: {}, passed: false };
 const check = (name: string, ok: boolean, detail?: unknown) => {
   assert.ok(ok, `${name}${detail === undefined ? "" : `: ${JSON.stringify(detail)}`}`);
   report.checks.push(name);
@@ -57,6 +58,24 @@ function graph(prompt: string): WorkflowGraph {
     edges: [
       { id: "brief>title", from: "brief", to: "title", type: "text" },
       { id: "photo>title", from: "photo", to: "title", type: "file" },
+    ],
+    strokes: [],
+  };
+}
+
+function reuseGraph(title: string, titleInput = "brief"): WorkflowGraph {
+  return {
+    nodes: [
+      { id: "brief", kind: "prompt", at: { x: 0, y: 0 }, fields: { text: "Spring sale" } },
+      { id: "other", kind: "prompt", at: { x: 0, y: 200 }, fields: { text: "Summer sale" } },
+      { id: "title", kind: "llm", at: { x: 300, y: 0 }, fields: { prompt: title } },
+      { id: "poster", kind: "image", at: { x: 300, y: 300 }, fields: { media: "image", prompt: "A red bicycle" } },
+      { id: "summary", kind: "llm", at: { x: 600, y: 0 }, fields: { prompt: "Sum up the sale" } },
+    ],
+    edges: [
+      { id: "input>title", from: titleInput, to: "title", type: "text" },
+      { id: "title>summary", from: "title", to: "summary", type: "text" },
+      { id: "poster>summary", from: "poster", to: "summary", type: "image" },
     ],
     strokes: [],
   };
@@ -91,7 +110,11 @@ async function open() {
           model: request.model ?? "gpt-5.5",
           effort: request.effort ?? "medium",
         }),
-      generateMedia: () => Effect.succeed(PICTURE),
+      generateMedia: () =>
+        Effect.sync(() => {
+          report.pictures += 1;
+          return PICTURE;
+        }),
       filePath: (attachmentId) => Effect.succeed(join(directory, `${attachmentId}.png`)),
       notify: () => {},
       connectionOn: () => false,
@@ -278,6 +301,107 @@ try {
     rerun.settings?.prompt === "Write a title v4" &&
       rerun.sources?.find((source) => source.from === "brief")?.stepId === reused.id,
     rerun.sources,
+  );
+
+  const reuse = await runCauseEffect(workflows.create({ title: "Reuse" }));
+  const reuseId = reuse.summary.id;
+  let reuseRevision = reuse.revision;
+  const saveReuse = async (title: string, titleInput?: string) => {
+    const saved = await runCauseEffect(
+      workflows.saveGraph({
+        workflowId: reuseId,
+        baseRevision: reuseRevision,
+        graph: reuseGraph(title, titleInput),
+      }),
+    );
+    if (!saved.ok) throw new Error("The graph did not save.");
+    reuseRevision = saved.revision;
+  };
+  const alone = async (nodeId: string, requestId: string) =>
+    ended(await runCauseEffect(workflows.runStep({ workflowId: reuseId, nodeId, requestId })));
+  const runFrom = async (fromNodeId: string, requestId: string) =>
+    runEnded(
+      workflows,
+      (await runCauseEffect(workflows.startRun({ workflowId: reuseId, requestId, fromNodeId }))).run.id,
+    );
+  const titleAsked = (since: number, title: string) =>
+    report.prompts.slice(since).some((prompt) => prompt.includes(title));
+
+  await saveReuse("Name the sale v1");
+  await runEnded(
+    workflows,
+    (await runCauseEffect(workflows.startRun({ workflowId: reuseId, requestId: "reuse-run-1" }))).run.id,
+  );
+  remember("alone title v1", await alone("title", "reuse-alone-title-1"));
+  remember("alone poster", await alone("poster", "reuse-alone-poster"));
+  let pictures = report.pictures;
+  let since = report.prompts.length;
+  await runFrom("summary", "reuse-from-1");
+  check(
+    "a run after unedited single steps reuses their answers and makes no picture again",
+    !titleAsked(since, "Name the sale") && report.pictures === pictures,
+    { prompts: report.prompts.slice(since), pictures: report.pictures },
+  );
+
+  await saveReuse("Name the sale v2");
+  since = report.prompts.length;
+  await runFrom("summary", "reuse-from-2");
+  check(
+    "a run after an edited single step runs that step again with the edit",
+    titleAsked(since, "Name the sale v2") && report.pictures === pictures,
+    { prompts: report.prompts.slice(since), pictures: report.pictures },
+  );
+
+  await saveReuse("Name the sale FAIL");
+  const failing = await runFrom("title", "reuse-from-fail");
+  const failedTitle = stepOf(failing.steps, "title");
+  check("the title step fails in a run", failedTitle.status === "failed", failedTitle);
+  await saveReuse("Name the sale v3");
+  remember(
+    "retried title v3",
+    await ended(await runCauseEffect(workflows.retryStep({ stepId: failedTitle.id, requestId: "reuse-retry" }))),
+  );
+  await runEnded(workflows, failing.run.id);
+  since = report.prompts.length;
+  await runFrom("summary", "reuse-from-3");
+  check(
+    "a run after an unedited retried step reuses its answer",
+    !titleAsked(since, "Name the sale") && report.pictures === pictures,
+    { prompts: report.prompts.slice(since), pictures: report.pictures },
+  );
+
+  await saveReuse("Name the sale v4");
+  since = report.prompts.length;
+  await runFrom("summary", "reuse-from-4");
+  check(
+    "a run after an edited retried step runs that step again with the edit",
+    titleAsked(since, "Name the sale v4") && report.pictures === pictures,
+    { prompts: report.prompts.slice(since), pictures: report.pictures },
+  );
+
+  remember("alone title v4", await alone("title", "reuse-alone-title-2"));
+  await saveReuse("Name the sale v4", "other");
+  since = report.prompts.length;
+  await runFrom("summary", "reuse-from-5");
+  check(
+    "a run after a single step whose input link changed runs that step again",
+    titleAsked(since, "Name the sale v4") &&
+      report.prompts.slice(since).some((prompt) => prompt.includes("Summer sale")),
+    report.prompts.slice(since),
+  );
+
+  const unrecorded = await alone("title", "reuse-alone-title-3");
+  database.connection
+    .prepare("UPDATE workflow_steps SET settings_json = NULL, sources_json = NULL WHERE step_id = ?")
+    .run(unrecorded.id);
+  await saveReuse("Name the sale v5", "other");
+  pictures = report.pictures;
+  since = report.prompts.length;
+  await runFrom("summary", "reuse-from-6");
+  check(
+    "a run after a single step from an older release keeps its answer",
+    !titleAsked(since, "Name the sale") && report.pictures === pictures,
+    { prompts: report.prompts.slice(since), pictures: report.pictures },
   );
 
   await close();
