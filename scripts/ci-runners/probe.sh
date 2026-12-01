@@ -5,7 +5,7 @@ VMS="$STATE/vms"
 OVERLAY="$VMS/probe.qcow2"
 ENVFILE="$VMS/probe.env"
 MNT=$(mktemp -d)
-PUBLIC_IP=$(ip -4 -o addr show "$(ip route show default | awk '{print $5; exit}')" | awk '{print $4}' | cut -d/ -f1)
+PUBLIC_IP=$(ip -4 -o addr show "$(ip route show default | awk '{print $5; exit}')" | awk '{print $4}' | cut -d/ -f1 | head -1)
 PORTS=$(ss -tlnH | awk '{print $4}' | sed 's/.*://' | sort -un)
 BRIDGE_IPS=$(ip -4 -o addr show | awk -v br="$BRIDGE" '$2 != br && $2 != "lo" {split($4, a, "/"); print a[1]}' | grep -v "^$PUBLIC_IP$")
 PROBES=""
@@ -16,14 +16,22 @@ done
 for ip in $BRIDGE_IPS; do
   PROBES+="probe host-address-$ip 'ping -c1 -W2 $ip'"$'\n'
 done
-OTHER_VM=10.88.0.11
+OTHER_VM=${GATEWAY%.*}.11
 ping -c1 -W2 "$OTHER_VM" >/dev/null 2>&1 && echo "CONTROL host reaches $OTHER_VM" || echo "CONTROL host does not reach $OTHER_VM: the other-vm line proves nothing"
 
-qemu-img create -q -f qcow2 -b "$(readlink -f "$STATE/images/base.qcow2")" -F qcow2 "$OVERLAY"
+cleanup() {
+  umount "$MNT" 2>/dev/null
+  qemu-nbd -d /dev/nbd7 >/dev/null 2>&1
+  rmdir "$MNT" 2>/dev/null
+  rm -f "$OVERLAY" "$ENVFILE" "$VMS/probe.out"
+}
+trap cleanup EXIT
+
+qemu-img create -q -f qcow2 -b "$(readlink -f "$STATE/images/base.qcow2")" -F qcow2 "$OVERLAY" || exit 1
 modprobe nbd max_part=8
-qemu-nbd -c /dev/nbd7 "$OVERLAY"
-sleep 1
-mount /dev/nbd7p1 "$MNT"
+qemu-nbd -c /dev/nbd7 "$OVERLAY" || exit 1
+for _ in $(seq 1 20); do [ -b /dev/nbd7p1 ] && break; sleep 0.5; done
+mount /dev/nbd7p1 "$MNT" || exit 1
 cat > "$MNT/usr/local/sbin/openbot-ci-boot" <<EOF
 #!/bin/bash
 trap "" HUP
@@ -47,12 +55,11 @@ EOF
 chmod 755 "$MNT/usr/local/sbin/openbot-ci-boot"
 umount "$MNT"; qemu-nbd -d /dev/nbd7 >/dev/null; rmdir "$MNT"
 
-( umask 077; printf 'IP=10.88.0.10\nGATEWAY=%s\nDNS=1.1.1.1\nJIT=none\n' "$GATEWAY" > "$ENVFILE" )
+( umask 077; printf 'IP=%s.10\nGATEWAY=%s\nDNS=1.1.1.1\nJIT=none\n' "${GATEWAY%.*}" "$GATEWAY" > "$ENVFILE" )
 truncate -s 16K "$ENVFILE"
 timeout 5m qemu-system-x86_64 -machine q35,accel=kvm -cpu host -smp "$VCPUS" -m "$MEMORY_MB" -no-reboot \
   -drive "file=$OVERLAY,if=virtio,cache=unsafe" \
   -netdev tap,id=n0,ifname=ocitap$SLOTS,script=no,downscript=no -device virtio-net-pci,netdev=n0 \
   -drive "file=$ENVFILE,if=virtio,format=raw,readonly=on" \
   -display none -monitor none -serial "file:$VMS/probe.console.log" -serial "file:$VMS/probe.out"
-cat "$VMS/probe.out"; rm -f "$VMS/probe.out"
-rm -f "$OVERLAY" "$ENVFILE"
+cat "$VMS/probe.out"

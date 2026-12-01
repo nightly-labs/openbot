@@ -22,6 +22,11 @@ To stop using the self-hosted runners, set `CI_SELF_HOSTED` to `false`. The next
 `ubuntu-latest`. Do this when the host is down, or jobs wait for an `openbot-ci` runner that does
 not come.
 
+A pull request from a fork runs the workflow files of the fork, so it can ask for `openbot-ci`
+itself. The repository setting "Require approval for fork pull request workflows" must stay at
+"Require approval for all external contributors". Before you approve a fork run, look for changes
+to `.github/`.
+
 The `openbot-ci` runners have only the label `openbot-ci`. They do not have `self-hosted`, so the
 NorbiAI review (`runs-on: [self-hosted]`) never runs on them, and the six CI jobs never run on the
 Macs.
@@ -37,7 +42,8 @@ what is left after the peak memory use of the last 7 days (sysstat), with headro
 | `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (20 GB, no history before 2026-12-01) | 4 | `openbot-ci-2` |
 | `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 13 GB) | 5 | `openbot-ci-3` |
 
-The runner units have `CPUWeight=50`, so the other services get the CPU first. They have
+The runner units are in `openbot-ci.slice` with `CPUWeight=50`. All slots together get one third of
+the CPU when `system.slice`, where the other services run, also needs it. The units have
 `OOMScoreAdjust=500`, so when the host is out of memory, the kernel stops a CI VM and not the other
 services. After each VM, the slot writes a `vm stats:` line to its journal with the CPU time and the
 peak memory of the VM. Use these lines before you add slots.
@@ -49,14 +55,15 @@ peak memory of the VM. Use these lines before you add slots.
   job and stops. Then the slot deletes the disk and the runner, and starts again.
 - The VM reads its address and its JIT configuration from a small read-only second disk
   (`/dev/vdb`). The Ubuntu cloud kernel does not have `qemu_fw_cfg`.
-- Each VM has 2 CPUs, 7 GB of memory and an 80 GB disk (`/etc/openbot-ci/config`). The job user
+- Each VM has 4 CPUs, 7 GB of memory and an 80 GB disk (`/etc/openbot-ci/config`). The job user
   `runner` has `sudo`. Runner names are `<RUNNER_PREFIX>-s<slot>-<time>`.
 - `openbot-ci-net.service` makes the bridge `ocibr0` (`10.88.0.0/24`) with one isolated port for
   each slot. A VM can open connections to the internet only. It cannot reach the host, private
   address ranges, Docker networks, or another VM. IPv6 is off on the bridge. When Docker is
   installed, `DOCKER-USER` also sends VM traffic to the same rules.
 - `openbot-ci-image.timer` builds a new base image each Sunday with the newest GitHub Actions
-  runner. A running VM keeps its old base image. The build keeps the two newest images and each
+  runner. `provision-image.sh` runs in the build VM, and the build keeps the image only when the
+  script completes. A running VM keeps its old base image. The build keeps the two newest images and each
   image that a running VM uses.
 - The images use `mirror.hetzner.com`: `archive.ubuntu.com` did not answer from the host.
 
@@ -77,7 +84,8 @@ systemctl enable --now openbot-ci-net.service
 /opt/openbot-ci/build-image.sh
 systemctl start openbot-ci-runner@1
 /opt/openbot-ci/probe.sh
-systemctl enable --now openbot-ci-runner@{1..12} openbot-ci-image.timer
+systemctl enable --now openbot-ci-image.timer
+systemctl enable --now $(seq -f 'openbot-ci-runner@%g' 1 "$(. /etc/openbot-ci/config; echo "$SLOTS")")
 ```
 
 `probe.sh` starts one VM on the port of the last slot and prints which addresses it can reach:
@@ -87,7 +95,8 @@ reaches slot 1, so `other-vm BLOCKED` proves that VMs cannot reach each other. W
 stop the last slot first.
 
 To change the number of slots, change `SLOTS` in `/etc/openbot-ci/config`, run
-`/opt/openbot-ci/net.sh`, and enable or disable `openbot-ci-runner@<n>`. Do not restart
+`/opt/openbot-ci/net.sh`, and enable or disable `openbot-ci-runner@<n>`. A slot above `SLOTS`
+stops and does not restart. Do not restart
 `openbot-ci-net.service` while jobs run: the slots require it and restart with it.
 
 ## Operations

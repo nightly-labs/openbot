@@ -22,6 +22,7 @@ qemu-img convert -O qcow2 "$WORK/cloud.img" "$WORK/$NAME"
 qemu-img resize "$WORK/$NAME" "${DISK_GB}G"
 
 BOOT_B64=$(base64 -w0 /opt/openbot-ci/guest-boot.sh)
+PROVISION_B64=$(base64 -w0 /opt/openbot-ci/provision-image.sh)
 cat > "$WORK/user-data" <<EOF
 #cloud-config
 apt:
@@ -31,67 +32,15 @@ apt:
   security:
     - arches: [default]
       uri: http://mirror.hetzner.com/ubuntu/security
-package_update: true
-package_upgrade: true
-packages:
-  - build-essential
-  - git
-  - git-lfs
-  - curl
-  - wget
-  - jq
-  - zip
-  - unzip
-  - xz-utils
-  - zstd
-  - python3
-  - python3-pip
-  - python-is-python3
-  - openssh-client
-  - openssl
-  - sqlite3
-  - ffmpeg
-  - xvfb
-  - xauth
-  - xdotool
-  - dbus
-  - dbus-x11
-  - gnome-keyring
-  - libsecret-1-0
-  - fonts-liberation
-  - fonts-dejavu-core
-  - fonts-noto-color-emoji
-  - rsync
-  - file
-  - lsof
-  - psmisc
-  - netcat-openbsd
-  - libnss3
-  - libnspr4
-  - libatk1.0-0t64
-  - libatk-bridge2.0-0t64
-  - libcups2t64
-  - libdrm2
-  - libgbm1
-  - libgtk-3-0t64
-  - libxss1
-  - libasound2t64
-  - libxkbcommon0
-  - libxcomposite1
-  - libxdamage1
-  - libxrandr2
-  - libxfixes3
-  - libxtst6
-  - libx11-xcb1
-  - libxshmfence1
-  - libnotify4
-  - libgl1
-  - libegl1
 write_files:
   - path: /usr/local/sbin/openbot-ci-boot
     permissions: "0755"
     encoding: b64
     content: $BOOT_B64
+  - path: /root/openbot-ci-provision
+    permissions: "0755"
+    encoding: b64
+    content: $PROVISION_B64
   - path: /etc/systemd/system/openbot-ci-runner.service
     content: |
       [Unit]
@@ -107,15 +56,7 @@ write_files:
     permissions: "0440"
     content: "runner ALL=(ALL) NOPASSWD:ALL\n"
 runcmd:
-  - [bash, -euxc, 'useradd -m -s /bin/bash runner']
-  - [bash, -euxc, 'curl -fsSL -o /tmp/runner.tgz https://github.com/actions/runner/releases/download/v$RUNNER_VERSION/actions-runner-linux-x64-$RUNNER_VERSION.tar.gz && echo "$RUNNER_SHA256  /tmp/runner.tgz" | sha256sum -c - && mkdir -p /home/runner/actions-runner && tar xzf /tmp/runner.tgz -C /home/runner/actions-runner && rm /tmp/runner.tgz']
-  - [bash, -euxc, '/home/runner/actions-runner/bin/installdependencies.sh']
-  - [bash, -euxc, 'printf "ImageOS=ubuntu24\nLANG=C.UTF-8\n" > /home/runner/actions-runner/.env && chown -R runner:runner /home/runner']
-  - [bash, -euxc, 'apt-get purge -y snapd unattended-upgrades needrestart || true; apt-get autoremove -y; apt-get clean']
-  - [bash, -euxc, 'systemctl disable apt-daily.timer apt-daily-upgrade.timer man-db.timer motd-news.timer systemd-resolved systemd-networkd || true; systemctl mask systemd-networkd-wait-online.service']
-  - [bash, -euxc, 'rm -f /etc/netplan/*.yaml /etc/resolv.conf && touch /etc/resolv.conf']
-  - [bash, -euxc, 'systemctl enable openbot-ci-runner.service && touch /etc/cloud/cloud-init.disabled']
-  - [bash, -euxc, 'echo OPENBOT_CI_IMAGE_READY > /dev/ttyS0']
+  - [bash, -euxc, '/root/openbot-ci-provision $RUNNER_VERSION $RUNNER_SHA256 && rm /root/openbot-ci-provision && echo OPENBOT_CI_IMAGE_READY > /dev/ttyS0']
 power_state:
   mode: poweroff
   condition: true
@@ -127,9 +68,13 @@ timeout 30m qemu-system-x86_64 -machine q35,accel=kvm -cpu host -smp 8 -m 8192 \
   -drive "file=$WORK/$NAME,if=virtio,cache=unsafe" \
   -drive "file=$WORK/seed.iso,if=virtio,format=raw,readonly=on" \
   -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
-  -serial "file:$WORK/console.log" -monitor none -display none
+  -serial "file:$WORK/console.log" -monitor none -display none || true
 
-grep -q OPENBOT_CI_IMAGE_READY "$WORK/console.log" || { tail -50 "$WORK/console.log"; exit 1; }
+if ! grep -q OPENBOT_CI_IMAGE_READY "$WORK/console.log"; then
+  cp "$WORK/console.log" "$STATE/last-failed-build.console.log"
+  tail -50 "$WORK/console.log"
+  exit 1
+fi
 qemu-img convert -O qcow2 "$WORK/$NAME" "$IMAGES/$NAME"
 chmod 0444 "$IMAGES/$NAME"
 ln -sfn "$IMAGES/$NAME" "$IMAGES/base.qcow2.new" && mv -T "$IMAGES/base.qcow2.new" "$IMAGES/base.qcow2"

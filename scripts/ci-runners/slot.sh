@@ -2,6 +2,10 @@
 set -euo pipefail
 source /etc/openbot-ci/config
 SLOT=$1
+if [ "$SLOT" -gt "$SLOTS" ]; then
+  echo "Slot $SLOT is above SLOTS=$SLOTS" >&2
+  exit 64
+fi
 VMS="$STATE/vms"
 OVERLAY="$VMS/slot$SLOT.qcow2"
 ENVFILE="$VMS/slot$SLOT.env"
@@ -10,7 +14,7 @@ TOKEN=$(cat /etc/openbot-ci/github-token)
 mkdir -p "$VMS"
 
 api() {
-  curl -fsS -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+  curl -fsS -H @<(printf 'Authorization: Bearer %s\n' "$TOKEN") -H "Accept: application/vnd.github+json" \
     -H "X-GitHub-Api-Version: 2022-11-28" "$@"
 }
 
@@ -31,7 +35,7 @@ JIT=$(jq -r '.encoded_jit_config' <<< "$response")
 BASE=$(readlink -f "$STATE/images/base.qcow2")
 rm -f "$OVERLAY"
 qemu-img create -q -f qcow2 -b "$BASE" -F qcow2 "$OVERLAY"
-( umask 077; printf 'IP=10.88.0.%d\nGATEWAY=%s\nDNS=%s\nJIT=%s\n' "$((10 + SLOT))" "$GATEWAY" "$DNS" "$JIT" > "$ENVFILE" )
+( umask 077; printf 'IP=%s.%d\nGATEWAY=%s\nDNS=%s\nJIT=%s\n' "${GATEWAY%.*}" "$((10 + SLOT))" "$GATEWAY" "$DNS" "$JIT" > "$ENVFILE" )
 truncate -s 16K "$ENVFILE"
 
 timeout "$JOB_TIMEOUT" qemu-system-x86_64 -name "$NAME" -machine q35,accel=kvm -cpu host \
