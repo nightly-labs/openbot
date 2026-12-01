@@ -26,7 +26,7 @@ import {
   creditCodeHash,
   generateCreditCode,
 } from "../src/server/credit-codes";
-import { CreditGrants, licenseCreditSlot } from "../src/server/credit-grants";
+import { CreditGrants, consumeGrantsSql, licenseCreditSlot } from "../src/server/credit-grants";
 import type { CreditService } from "../src/server/credit-service";
 import {
   CREDIT_HOLD_FIRST_CHECK_MS,
@@ -78,6 +78,16 @@ function check(name: string, passed: boolean, detail?: unknown) {
 }
 
 type WelcomeStart = "used" | "unissued";
+
+function settledGrantSearches(database: DatabaseSync): string {
+  const charged = `SELECT user_id, server_id, funding, charged_tenths AS tenths, created_at FROM credit_holds
+    WHERE job_id = ?1 AND status = 'charged'`;
+  return database
+    .prepare(`EXPLAIN QUERY PLAN ${consumeGrantsSql(charged)}`)
+    .all("job-1")
+    .map((row) => String(row.detail))
+    .join("; ");
+}
 
 function migratedDatabase(welcome: WelcomeStart): DatabaseSync {
   const database = new DatabaseSync(":memory:");
@@ -984,6 +994,14 @@ async function holdsAndSpending() {
 
   const started = await run(spending.start("job-1", "p-1"));
   const charged = await run(spending.settle("job-1", { outcome: "completed" }));
+  const grantSearches = settledGrantSearches(database);
+  check(
+    "a settled generation reads only the grants of its own account and server",
+    grantSearches.includes("credit_grants_user") &&
+      grantSearches.includes("credit_grants_server") &&
+      !grantSearches.includes("credit_grants_due"),
+    grantSearches,
+  );
   const chargedAgain = await run(spending.settle("job-1", { outcome: "failed" }));
   const spendRows = () =>
     database
@@ -1357,8 +1375,8 @@ async function holdLimits() {
   clock = start + CREDIT_HOLD_START_GRACE_MS + 60_000;
   const early = await run(spending.sweep(checker));
   check(
-    "a hold whose request went to the processor stays held when no job id came back",
-    early.abandoned === 0 && (await find("job-sent"))?.status === "held" && (await balance()) === 1_800,
+    "a hold whose request went to the processor is freed after its submit lease and the start grace when no job id came back",
+    early.abandoned === 1 && (await find("job-sent"))?.outcome === "abandoned" && (await balance()) === 1_850,
     early,
   );
 
@@ -1373,10 +1391,10 @@ async function holdLimits() {
   check(
     "at the time limit the sweep checks each started job first: a completed job is charged, a running job is freed, and a job that cannot be checked stays held",
     limit.settled === 1 &&
-      limit.expired === 2 &&
+      limit.expired === 1 &&
       done?.status === "charged" &&
       running?.outcome === "expired" &&
-      sent?.outcome === "expired" &&
+      sent?.outcome === "abandoned" &&
       down?.status === "held" &&
       (await balance()) === 1_900,
     { limit, sent, done, running, down },
@@ -1627,6 +1645,62 @@ async function freeMonthlyCredits() {
       back.every((row) => row.user_id === OWNER.id && row.server_id === null && row.expires_at === renewedEnd) &&
       back.reduce((sum, row) => sum + row.remaining, 0) === 200,
     back,
+  );
+}
+
+async function welcomeOncePerInbox() {
+  const { database, state, creditEvents } = await harness("unissued");
+  const addUser = (id: string, email: string) =>
+    database
+      .prepare("INSERT INTO users(id, identity_key, email, created_at, updated_at) VALUES (?, ?, ?, 1, 1)")
+      .run(id, `email:${email}`, email);
+  addUser("inbox-first", "ana.lopez@gmail.com");
+  addUser("inbox-dots", "AnaLopez@GoogleMail.com");
+  addUser("inbox-tag", "a.n.a.lopez+promo@gmail.com");
+  addUser("inbox-other", "ana.lopez2@gmail.com");
+  const grants = () =>
+    database
+      .prepare("SELECT user_id FROM credit_grants WHERE source = 'welcome' ORDER BY user_id")
+      .all()
+      .map((row) => String(row.user_id));
+  const inboxRows = () => database.prepare("SELECT inbox, user_id FROM credit_welcome_inboxes ORDER BY inbox").all();
+
+  const first = await state("inbox-first");
+  const dots = await state("inbox-dots");
+  const tag = await state("inbox-tag");
+  const other = await state("inbox-other");
+  const plain = await state(OWNER.id);
+  const firstAgain = await state("inbox-first");
+  const events = await creditEvents();
+  const granted = ["inbox-first", "inbox-dots", "inbox-tag", "inbox-other", OWNER.id].map(
+    (id) => eventsOf(events, id, { action: "granted", wallet: "personal", credits: 10 }).length,
+  );
+  check(
+    "free credits go once to a Gmail inbox: dot and +tag aliases get none, other inboxes and other domains get 10",
+    first.welcome === 10 &&
+      firstAgain.welcome === 10 &&
+      dots.welcome === undefined &&
+      dots.balance === 0 &&
+      tag.welcome === undefined &&
+      tag.balance === 0 &&
+      other.welcome === 10 &&
+      plain.welcome === 10 &&
+      JSON.stringify(grants()) === JSON.stringify(["inbox-first", "inbox-other", OWNER.id].sort()) &&
+      JSON.stringify(inboxRows()) ===
+        JSON.stringify([
+          { inbox: "analopez2@gmail.com", user_id: "inbox-other" },
+          { inbox: "analopez@gmail.com", user_id: "inbox-first" },
+        ]) &&
+      JSON.stringify(granted) === JSON.stringify([1, 0, 0, 1, 1]),
+    { first, dots, tag, other, plain, grants: grants(), inboxes: inboxRows(), granted },
+  );
+
+  database.prepare("DELETE FROM users WHERE id = 'inbox-first'").run();
+  const afterDelete = await state("inbox-dots");
+  check(
+    "a deleted account frees its Gmail inbox for free credits",
+    afterDelete.welcome === 10 && grants().includes("inbox-dots"),
+    { afterDelete, grants: grants() },
   );
 }
 
@@ -2096,6 +2170,7 @@ try {
   await holdLimits();
   await freeMonthlyCredits();
   await welcomeCredits();
+  await welcomeOncePerInbox();
   await creditCodes();
   passed = checks.every((item) => item.passed);
 } finally {

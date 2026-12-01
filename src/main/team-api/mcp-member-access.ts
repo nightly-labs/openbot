@@ -1,6 +1,8 @@
 import {
   canAdministerServer,
+  MASKED_MCP_SECRET,
   type McpAccessLevel,
+  type McpKeyValue,
   type McpServerConfig,
   type TeamMemberSummary,
 } from "@openbot/contracts/ipc";
@@ -33,7 +35,48 @@ export function requireOwnMcpServer(access: McpMemberAccess, mcpServerId: string
 }
 
 export function visibleMcpServers(access: McpMemberAccess, servers: McpServerConfig[]): McpServerConfig[] {
-  return access ? servers.filter((server) => seesMcpServer(access, server.id)) : servers;
+  if (!access) return servers;
+  return servers.flatMap((server) => {
+    const level = memberLevel(access, server.id);
+    if (level === "none") return [];
+    return level === "manage" ? [server] : [maskedMcpServer(server)];
+  });
+}
+
+function maskedMcpServer(server: McpServerConfig): McpServerConfig {
+  return { ...server, env: maskedPairs(server.env), headers: maskedPairs(server.headers) };
+}
+
+function maskedPairs(pairs: readonly McpKeyValue[]): McpKeyValue[] {
+  return pairs.map(({ key, value }) => ({ key, value: value ? MASKED_MCP_SECRET : value }));
+}
+
+export function restoreMaskedMcpSecrets(config: McpServerConfig, servers: readonly McpServerConfig[]): McpServerConfig {
+  const stored = servers.find((server) => server.id === config.id);
+  if (!stored) return config;
+  return {
+    ...config,
+    env: restoredPairs(config.env, stored.env),
+    headers: restoredPairs(config.headers, stored.headers),
+  };
+}
+
+function restoredPairs(sent: readonly McpKeyValue[], stored: readonly McpKeyValue[]): McpKeyValue[] {
+  return sent.map((pair) => {
+    if (pair.value !== MASKED_MCP_SECRET) return pair;
+    const kept = stored.find((candidate) => candidate.key === pair.key);
+    return kept ? { key: pair.key, value: kept.value } : pair;
+  });
+}
+
+export function mcpTestConfig(
+  access: McpMemberAccess,
+  servers: readonly McpServerConfig[],
+  config: McpServerConfig,
+): McpServerConfig {
+  const stored = servers.find((server) => server.id === config.id);
+  if (stored && access && memberLevel(access, stored.id) !== "manage") return stored;
+  return restoreMaskedMcpSecrets(config, servers);
 }
 
 export function seesMcpServer(access: McpMemberAccess, mcpServerId: string): boolean {
