@@ -1327,9 +1327,7 @@ function QuestionContent(props: {
     },
   );
   const questions = () => props.item.questions;
-  const answersOnlyInOpenBot = createMemo(() =>
-    questions().some((question) => question.id === UI_CONFIRM_ACTION_QUESTION_ID),
-  );
+  const answersOnlyInOpenBot = createMemo(() => questions()[0]?.id === UI_CONFIRM_ACTION_QUESTION_ID);
   const directAnswerAvailable = createMemo(
     () =>
       !answersOnlyInOpenBot() &&
