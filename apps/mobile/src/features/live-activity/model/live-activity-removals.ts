@@ -54,11 +54,11 @@ export function decodeLiveActivityRegistrations(value: unknown): LiveActivityReg
   return { hosts: [...hosts.values()] };
 }
 
-export function removedHostIsGone(error: unknown): boolean {
+function removedHostIsGone(error: unknown): boolean {
   return isDynamicRecord(error) && typeof error.reference === "string" && GONE_REFERENCES.has(error.reference);
 }
 
-export function liveActivityRetryDelay(attempts: number): number {
+function liveActivityRetryDelay(attempts: number): number {
   return Math.min(LAST_RETRY_MS, FIRST_RETRY_MS * 2 ** Math.max(0, attempts - 1));
 }
 
