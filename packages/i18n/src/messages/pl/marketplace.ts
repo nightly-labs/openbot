@@ -166,6 +166,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "Odpowiedz na wpis na X i oznacz @openbot_. Odpowiedź czeka na czacie X.",
   "marketplace.app.onePasswordCategory": "Zarządzanie logowaniem i danymi uwierzytelniającymi",
   "marketplace.app.yourApps": "Twoje aplikacje",
+  "marketplace.app.off": "Wyłączona",
   "marketplace.app.addCustom": "Dodaj własną",
   "marketplace.app.server": "Serwer",
   "marketplace.app.command": "Polecenie",
@@ -500,7 +501,8 @@ export const messages = {
     "Podsumuj moje nieprzeczytane e-maile i napisz szkice odpowiedzi na pilne.",
   "marketplace.plugin.composio.prompt.handoff": "Opublikuj podsumowanie tego pull requestu na kanale naszego zespołu.",
   "marketplace.plugin.composio.prompt.apps": "Jakich aplikacji i akcji możesz używać przez Composio?",
-  "marketplace.plugin.composio.hint.apiKey": "Znajdziesz go na koncie Composio, w Settings > Sessions & API Key.",
+  "marketplace.plugin.composio.hint.apiKey":
+    "Użyj klucza Composio Connect, który zaczyna się od ck_. Znajdziesz go na koncie Composio, w Settings > Sessions & API Key. Klucz projektu, który zaczyna się od ak_, tu nie działa, bo potrzebuje własnego adresu sesji.",
   "marketplace.plugin.neon.tagline": "Projekty, gałęzie i migracje Postgres",
   "marketplace.plugin.neon.description":
     "Neon pozwala agentom wyświetlać projekty i gałęzie, uruchamiać SQL, czytać schematy tabel, testować zmiany schematu w tymczasowej gałęzi, znajdować wolne zapytania i przeszukiwać dokumentację Neon. Każdy użytkownik loguje się na własne konto Neon przez przeglądarkę i podczas autoryzacji może wybrać dostęp tylko do odczytu. Przy pełnym dostępie agenci mogą uruchamiać SQL, który zmienia lub usuwa dane, oraz tworzyć, resetować i usuwać gałęzie, bazy danych i projekty. Neon zaleca swój serwer MCP do programowania i testów, a nie do produkcyjnych baz danych.",

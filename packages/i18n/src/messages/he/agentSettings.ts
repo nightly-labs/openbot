@@ -11,6 +11,7 @@ export const messages = {
   "agentSettings.session.resetNamed": "איפוס {name}",
   "agentSettings.label": "הגדרות סוכן",
   "agentSettings.title": "הגדרות",
+  "agentSettings.loadFailed": "לא ניתן לטעון את ההגדרות",
   "agentSettings.backToDetails": "חזרה לפרטים",
   "agentSettings.closeDetails": "סגירת הפרטים",
   "agentSettings.backToSettings": "חזרה להגדרות",

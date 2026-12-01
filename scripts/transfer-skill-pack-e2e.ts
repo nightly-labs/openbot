@@ -154,6 +154,7 @@ try {
 
   const transferAgents: InstanceTransferOptions["agents"] = {
     listAgents: () => agents,
+    agentLimit: () => 100,
     listRoutines: () => [],
     listRoutineRuns: () => [],
     importRoutineRuns: () => [],

@@ -448,7 +448,7 @@ export const messages = {
   "sitePage.site.plugins.summary": "助手可以使用的应用和技能。",
   "sitePage.site.plugins.index": "浏览插件",
   "sitePage.site.resources": "资源",
-  "sitePage.site.resources.summary": "OpenBot 的源代码是开放的。",
+  "sitePage.site.resources.summary": "OpenBot 的源代码可在 GitHub 上查看。",
   "sitePage.site.sourceCode": "源代码",
   "sitePage.site.download.description": "macOS、Windows 和 Linux",
   "sitePage.site.changelog": "更新日志",

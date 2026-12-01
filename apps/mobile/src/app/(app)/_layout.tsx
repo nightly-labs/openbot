@@ -1,6 +1,7 @@
 import type { AgentTasksSnapshot } from "@openbot/contracts/ipc";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useGlobalSearchParams, useSegments } from "expo-router";
+import { type NavigationState, useNavigationState } from "expo-router/react-navigation";
 import { Stack } from "expo-router/stack";
 import { useThemeColor } from "heroui-native/hooks";
 import { type PropsWithChildren, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -29,6 +30,7 @@ import { watchAndroidShares } from "@/features/share/model/android-share-watch";
 import { setShareSheetOpener } from "@/features/share/model/share-sheet-opener";
 import type { ShortcutOpenTarget } from "@/features/shortcuts/model/shortcut-target";
 import { setShortcutNavigator } from "@/features/shortcuts/shortcuts-native";
+import { VoiceCallHost } from "@/features/voice/components/voice-call-host";
 import {
   MobileWorkspaceProvider,
   useMobileWorkspaceReader,
@@ -69,6 +71,42 @@ export const unstable_settings = {
   anchor: "connected",
 };
 
+const WORKSPACE_PAGES = new Set([
+  "server-routines/index",
+  "server-routines/agent-routine",
+  "server-routines/channel-routine",
+  "server-tasks",
+  "server-workflows/index",
+  "server-workflows/workflow",
+  "server-workflows/runs",
+  "server-workflows/run",
+  "server-workflows/versions",
+  "server-workflows/version",
+  "server-workflows/github-events",
+  "workflow-editor",
+  "server-usage/index",
+  "server-library",
+  "server-marketplace/index",
+  "remote-desktop/[serverId]",
+  "browser/[agentId]",
+]);
+
+const CHAT_PAGES = new Set([
+  "connected",
+  "chat/[agentId]",
+  "side-question/[agentId]",
+  "task/[taskId]",
+  "channel/[channelId]",
+  "code-preview/[previewId]",
+  "image-gallery/[galleryId]",
+]);
+
+function shownWorkspacePage(state: NavigationState): string | null {
+  const pages = state.routes.find((route) => route.name === "(app)")?.state?.routes ?? [];
+  const topPage = pages.findLast((route) => WORKSPACE_PAGES.has(route.name) || CHAT_PAGES.has(route.name));
+  return topPage && WORKSPACE_PAGES.has(topPage.name) ? (topPage.key ?? topPage.name) : null;
+}
+
 type ShownScreen = { agentId: string; serverId: string | null; taskId: string | null } | null;
 
 function shownScreen(screen: string | undefined, agentId: unknown, serverId: unknown, taskId: unknown): ShownScreen {
@@ -95,7 +133,8 @@ function ShownScreenTracker({ onChange }: { onChange: (shown: ShownScreen) => vo
 
 function AuthenticatedStack() {
   const pushAnimation = useReducedMotion() ? "fade" : "slide_from_right";
-  const chatAnimation = useSplitLayout() ? "fade" : pushAnimation;
+  const splitShown = useSplitLayout() !== null;
+  const columnAnimation = splitShown ? "fade" : pushAnimation;
   const { t } = useText();
   const background = useThemeColor("background");
   const sheetBackground = String(useCSSVariable("--openbot-bg-sheet") ?? background);
@@ -106,21 +145,21 @@ function AuthenticatedStack() {
     title: "",
   } as const;
   const largeTitlePage = {
-    animation: pushAnimation,
+    animation: columnAnimation,
     contentStyle: { backgroundColor: sheetBackground },
     headerTransparent: true,
     scrollEdgeEffects: { top: "hidden", bottom: "soft" },
     title: "",
   } as const;
   const chatPage = {
-    animation: chatAnimation,
+    animation: columnAnimation,
     contentStyle: { backgroundColor: background },
     fullScreenGestureEnabled: true,
     gestureEnabled: true,
     ...nativeBarOptions,
   } as const;
   const routinePage = {
-    animation: pushAnimation,
+    animation: columnAnimation,
     contentStyle: { backgroundColor: sheetBackground },
     headerStyle: { backgroundColor: isIOS ? "transparent" : sheetBackground },
     headerBlurEffect: "none",
@@ -373,7 +412,7 @@ function AuthenticatedStack() {
         <Stack.Screen
           name="browser/[agentId]"
           options={{
-            animation: pushAnimation,
+            animation: columnAnimation,
             contentStyle: { backgroundColor: background },
             fullScreenGestureEnabled: false,
             gestureEnabled: true,
@@ -384,7 +423,7 @@ function AuthenticatedStack() {
         <Stack.Screen
           name="remote-desktop/[serverId]"
           options={{
-            animation: pushAnimation,
+            animation: columnAnimation,
             contentStyle: { backgroundColor: background },
             fullScreenGestureEnabled: false,
             gestureEnabled: true,
@@ -442,6 +481,7 @@ function AuthenticatedStack() {
             headerShown: false,
             scrollEdgeEffects: { top: "hidden", bottom: "soft" },
             presentation: "card",
+            ...(splitShown && { animation: "fade" }),
           }}
         />
         <Stack.Screen name="server-usage/index" options={largeTitlePage} />
@@ -465,9 +505,11 @@ function AuthenticatedStack() {
 function AuthenticatedSplit({ children }: PropsWithChildren) {
   const onboarding = useHomeOnboarding();
   const { t } = useText();
+  const workspacePage = useNavigationState(shownWorkspacePage);
   return (
     <AdaptiveSplit
       enabled={!onboarding.active}
+      compactKey={workspacePage}
       resizeLabel={t("mobile.agent.home.chatListWidth")}
       pane={
         <ChatListPaneProvider>
@@ -495,6 +537,7 @@ export default function AuthenticatedLayout() {
               </AuthenticatedSplit>
               <MermaidRendererHost />
               <AudioWaveformHost />
+              <VoiceCallHost />
             </QueuedMessagesProvider>
           </AppDrawerShell>
         </OutboxProvider>

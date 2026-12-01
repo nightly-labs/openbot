@@ -12,6 +12,7 @@ export const messages = {
   "agentSettings.session.resetNamed": "Réinitialiser {name}",
   "agentSettings.label": "Réglages de l’agent",
   "agentSettings.title": "Réglages",
+  "agentSettings.loadFailed": "Impossible de charger les réglages",
   "agentSettings.backToDetails": "Retour aux détails",
   "agentSettings.closeDetails": "Fermer les détails",
   "agentSettings.backToSettings": "Retour aux réglages",

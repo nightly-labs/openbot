@@ -7,6 +7,9 @@ request and the reply are encrypted end to end between the watch and the host. S
 account service see only metadata. The iPhone link (WatchConnectivity) stays as the fallback and for
 pairing.
 
+The Wear OS app (`apps/mobile/wear`) uses the same direct link, the same commands and the same
+snapshot. Its phone link is the Wearable Data Layer of the Android app. See [Wear OS](#wear-os).
+
 Decided by the developer on 2026-11-25:
 
 - The watch has its own watch session, a child of the phone's account session.
@@ -125,7 +128,7 @@ reloads a widget when it gets a widget push. A widget push has no data.
   more than 5 seconds old, and saves it without a reload. The 5 seconds skip a fetch just after the
   watch app saved data and reloaded the widget itself.
 - `WatchWidgetPushService` (`src/main/watch-widget-push.ts`) keeps the tokens in memory only, for
-  each member, at most 5 for each member. It forgets a token 12 hours after the last registration,
+  each member, at most 5 APNs tokens for each member. It forgets a token 12 hours after the last registration,
   when the account service answers `410`, when the member is removed or disabled (checked before each
   push and at each expiry), and when the host stops.
 - Triggers: on agent events, at most once each 2 seconds, the host reads for each member with a token
@@ -143,6 +146,40 @@ reloads a widget when it gets a widget push. A widget push has no data.
   `apns-priority: 5` and a 1-hour expiration. It stores and logs nothing. Answers: `204` sent, `410`
   token gone, `400` refused by Apple or invalid, `429` rate limited, `503` not available.
 - On the push, watchOS reloads the widget, and the widget gets the new state over the direct link.
+
+## Wear OS push
+
+The Wear OS app uses the same direct link and the same push service as the Apple Watch. It gets a
+Firebase Cloud Messaging (FCM) data message instead of an APNs widget push. The message has no agent
+data.
+
+- The watch sends `wearPush { token }` on the direct link to each host, with the same times as
+  `widgetPush`: at app launch, when the token changes, and when the last registration on that host is
+  more than 15 minutes old. The token must match `ANDROID_PUSH_TOKEN_PATTERN`
+  (`packages/contracts/src/team-protocol/push-notifications-android-v1.ts`). Only a success counts as
+  a registration. A host that does not know `wearPush` cannot decode the request, so it answers status
+  `400` with no sealed body, and Signal gives that status to the watch. The watch counts this `400` as
+  a registration and asks that host again only after the renewal time, as the Apple Watch does for
+  `widgetPush`. The phone link answers `failed`.
+- `WatchWidgetPushService` keeps FCM tokens next to the APNs tokens of the member, in memory only. The
+  limit is 5 tokens of each kind for each member, not 5 in total: the two kinds renew on their own,
+  so a new token of one kind does not remove a token of the other kind, and the APNs limit stays as
+  before. The other rules are the same as for APNs: the same triggers, the same limits for each token
+  (a wait at most each 10 seconds, other changes at most once each 60 seconds as one trailing push),
+  and the token is forgotten 12 hours after the last registration, on `410`, when the member is
+  removed or disabled, and when the host stops.
+- The host sends `POST /v2/remote/hosts/:hostId/wear-push` with `{ machineToken, token, urgent }`.
+  `urgent` is `true` when the push is for an agent that starts to wait.
+- The Worker checks the credential and the per-host rate limit in `LIVE_ACTIVITY_RATE_LIMITER` (key
+  `wear:host:<hostId>`, the same limits as the widget push), and sends this FCM message with the
+  sender of the Android notifications (`FcmRelaySender.sendWearPush` in
+  `apps/auth-api/src/server/android-notification-relay.ts`):
+  `{ message: { token, data: { openbot: "watch-refresh" }, android: { priority, ttl: "3600s",
+  collapse_key: "openbot-watch-refresh" } } }`, where `priority` is `HIGH` when `urgent` is true, else
+  `NORMAL`. It stores and logs nothing. Answers: `204` sent, `410` token gone (FCM `404`,
+  `UNREGISTERED` or `SENDER_ID_MISMATCH`), `400` refused by Firebase or invalid, `429` rate limited,
+  `503` not available.
+- On the message, the watch gets the new state over the direct link.
 
 ## Phone
 
@@ -190,6 +227,51 @@ reloads a widget when it gets a widget push. A widget push has no data.
 - While the app is open, the watch refreshes every 5 seconds when it has direct credentials, else every 15 seconds.
 - Background refresh (`WKApplicationRefreshBackgroundTask`) refreshes directly and updates the
   complication.
+
+## Wear OS
+
+Decided by the developer on 2026-11-30: the Wear OS app has the same functions as the Apple Watch
+app, and it works when the phone app is closed.
+
+- Build: the Gradle module `:wear` (`apps/mobile/wear`). `plugins/with-wear-app.js` adds it to the
+  generated `android/settings.gradle`. The package name is `run.openbot.mobile`, the same as the phone
+  app, and the release build uses the signing of the phone app, because the Data Layer connects only
+  apps with the same package and signature. The version code is `1_000_000_000` plus the version code
+  of the phone app. The EAS profile `wear-production` builds the AAB, and the Fastlane lane `wear`
+  uploads it to `wear:qa` (internal) or `wear:alpha`. `com.google.android.wearable.standalone` is
+  `false`, because the watch pairs only through the Android app.
+- Phone side: the Android part of the native module `OpenBotWatch`
+  (`apps/mobile/modules/watch/android`) has the same JavaScript API as the iOS part.
+  - Capabilities: the phone app declares `openbot_phone_app`, the watch app `openbot_wear_app`.
+  - Command: the watch calls `MessageClient.sendRequest(node, "/openbot/watch/command", command)`.
+    The reply is the UTF-8 JSON of a `WatchResult`. The phone refuses a command of more than 8000
+    bytes, answers `asleep` when JavaScript does not take the command in 6 seconds, and `timeout`
+    after 24 seconds. Credentials travel only in the reply to `pair`.
+  - Snapshot: the phone writes the DataItem `/openbot/watch/snapshot` with the Asset `payload` (the
+    snapshot JSON) and the long `ts`, as an urgent item, only while a watch has the app.
+  - The phone keeps the watch pictures in `Paths.document/watch` on Android. Sign-out deletes them.
+  - On Android, the phone sends the text of `mobile.watch.android.*` under the key names that the
+    watch reads, so the watch says "phone" and not "iPhone". A host sends the Apple text, so the
+    Wear app keeps the phone values of these keys (`TextKey.PHONE_KEYS`) when it merges.
+- Watch storage: the signing key is an Android Keystore P-256 key (StrongBox when available). The
+  credentials are encrypted with a Keystore AES-GCM key. The snapshot, the pictures and the Tile data
+  are in the app storage. `android:allowBackup` is `false`. Sign-out deletes all of it.
+- Fresh data: the FCM push of [Wear OS push](#wear-os-push) starts a direct refresh, which updates the
+  Tile and the complication. A WorkManager job refreshes every 15 minutes and renews the push
+  registration. The Tile also has a freshness interval of 15 minutes, and the complication an update
+  period of 900 seconds.
+- Tile actions: when the shown agent waits for an approval, the Tile shows Deny. It shows Allow only
+  when the wait has `whole: true` and the full title, body and path fit on the Tile
+  (`TileApprovalFit`: at most 40, 80 and 40 characters, no control or format characters, and the
+  measured lines fit the screen size and the font scale). If not, it shows Review, which opens the
+  agent page. Allow becomes active 1 second after the Tile first shows the request. Before the watch
+  sends a decision, it checks again that the request is the current wait of the agent with the same
+  text. It sends each request one time only.
+- Server choice: the Tile follows the server chosen in the app. Its server chip changes the Tile
+  server only, until the app choice changes. Each complication has its own server choice in its
+  settings screen. The default follows the app. Sign-out deletes these choices.
+- `scripts/wear-crypto-interop-e2e.ts` (`bun run test:wear-crypto-interop`) checks that the Kotlin
+  crypto and the host give the same bytes.
 
 ## Exact algorithms
 

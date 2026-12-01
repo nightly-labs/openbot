@@ -371,11 +371,17 @@ async function gatewayFlow() {
   });
   const service = new CreditMediaService({
     database: sqliteD1(database),
+    billing: sqliteD1(database),
     gateway: new HttpMediaGateway(upstream.fetch),
     now: () => clock,
     analytics,
   });
-  const offline = new CreditMediaService({ database: sqliteD1(database), gateway: null, now: () => clock });
+  const offline = new CreditMediaService({
+    database: sqliteD1(database),
+    billing: sqliteD1(database),
+    gateway: null,
+    now: () => clock,
+  });
   const owner: CreditMediaPayer = { wallet: "personal", userId: OWNER };
   const outsider: CreditMediaPayer = { wallet: "personal", userId: OUTSIDER };
   const studio: CreditMediaPayer = { wallet: "server", serverId: SERVER_ID };
@@ -666,6 +672,12 @@ async function gatewayFlow() {
     [
       "a frame of an unsupported type",
       submission("video-one", {}, [{ role: "first", bytes: PNG, mimeType: "image/gif" }]),
+    ],
+    [
+      "a frame that says image/png but has no PNG signature",
+      submission("video-one", {}, [
+        { role: "first", bytes: new TextEncoder().encode("<html><script>alert(1)</script>"), mimeType: "image/png" },
+      ]),
     ],
   ];
   const submitsBeforeInvalid = upstream.submits.length;
@@ -966,6 +978,7 @@ async function routingFlow() {
   const gateway = routedGateway();
   const service = new CreditMediaService({
     database: sqliteD1(database),
+    billing: sqliteD1(database),
     gateway: new HttpMediaGateway(gateway.fetch),
     now: () => clock,
   });
@@ -1211,6 +1224,7 @@ async function welcomeRouteFlow() {
   gateway.route("router", "image-one", { welcome: "tasks" });
   const service = new CreditMediaService({
     database: sqliteD1(database),
+    billing: sqliteD1(database),
     gateway: new HttpMediaGateway(gateway.fetch),
     now: () => 1_000_000,
   });
