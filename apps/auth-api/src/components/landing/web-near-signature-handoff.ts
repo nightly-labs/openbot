@@ -6,7 +6,7 @@ import {
   webNearSignatureKey,
 } from "@openbot/contracts/web-near-signature";
 
-const RECEIPT_TIMEOUT_MS = 3_000;
+const RECEIPT_TIMEOUT_MS = 20_000;
 
 export function handOffNearSignature(fragment: URLSearchParams): Promise<boolean> {
   const signature = decodeWebNearSignature({ nonce: fragment.get("nonce"), data: fragment.get("data") });

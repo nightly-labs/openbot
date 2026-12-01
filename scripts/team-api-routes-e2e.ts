@@ -685,7 +685,7 @@ import {
 import { MemoryReviewPreferenceStore } from "../src/main/memory-review-preference-store";
 import { ModelReleaseCatalog, ModelVisibility } from "../src/main/model-visibility";
 import { NearOperationError } from "../src/main/near-wallet-effects";
-import { NearSigningOnMember } from "../src/main/near-wallet-service";
+import { NearMemberSigning } from "../src/main/near-wallet-service";
 import type { PasswordManagerDriver } from "../src/main/password-managers/driver";
 import { PasswordManagersService } from "../src/main/password-managers/password-managers-service";
 import { ProviderAccountsHost } from "../src/main/provider-accounts-host";
@@ -2686,25 +2686,27 @@ const nearShow = (change: Partial<NearWalletStatus>) => {
 };
 const nearOwnerStep = (action: "freeze" | "unfreeze") =>
   Effect.gen(function* () {
-    nearCalls.push(`${action}:${(yield* NearSigningOnMember) ? "member" : "host"}`);
+    const member = yield* NearMemberSigning;
+    nearCalls.push(`${action}:${member ? "member" : "host"}`);
     nearShow({ signing: { action, requestId: null }, error: null });
     yield* Effect.promise(
       () =>
         new Promise<void>((resolve) => {
           nearSession = resolve;
           nearShow({});
+          member?.opened();
         }),
     );
     nearShow({ signing: null, state: action === "freeze" ? "frozen" : "ready" });
     return nearStatus;
   });
+const nearOnChanged = (listener: (status: NearWalletStatus) => void) => {
+  nearListeners.add(listener);
+  return () => nearListeners.delete(listener);
+};
 const nearWallet: TeamApiNearWallet = {
   status: () => nearStatus,
   refresh: () => Effect.succeed(nearStatus),
-  onChanged: (listener) => {
-    nearListeners.add(listener);
-    return () => nearListeners.delete(listener);
-  },
   createAndWait: () =>
     Effect.sync(() => {
       nearCalls.push("create");
@@ -13567,7 +13569,7 @@ try {
       [summary(busy), summary(webPage), summary(badReturn), summary(memberSignature), summary(wrongNonce)],
     );
     const frozen = new Promise<NearWalletStatus>((resolve) => {
-      const stop = nearWallet.onChanged((status) => {
+      const stop = nearOnChanged((status) => {
         if (status.state !== "frozen") return;
         stop();
         resolve(status);

@@ -25,6 +25,7 @@ import {
   type NearWalletSigningReturn,
 } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { NearWalletService } from "../near-wallet-service";
@@ -36,6 +37,7 @@ import type { IpcGroupHandlers } from "./define-ipc-group";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 
 const OWNER_ACTION_TIMEOUT_MS = 75_000;
+const logger = createOpenBotLogger("near-wallet");
 
 type NearWalletBody =
   | NearWalletCreateInput
@@ -131,7 +133,12 @@ export function nearWalletIpcHandlers({
   };
   const ownerAction = async (serverId: string, route: NearWalletRoute, body: NearWalletBody = {}) => {
     const status = await post(serverId, route, hostStatus, body, OWNER_ACTION_TIMEOUT_MS);
-    if (status.signing) await openHostSigning(serverId);
+    if (status.signing)
+      await openHostSigning(serverId).catch((error: unknown) =>
+        logger.warn("The signing page of a joined server's NEAR wallet could not be opened.", {
+          cause: toLogValue(error),
+        }),
+      );
     return status;
   };
 

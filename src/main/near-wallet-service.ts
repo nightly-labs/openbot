@@ -58,8 +58,12 @@ import type { NearOwner, NearStoredPayment, NearWalletRecord, NearWalletStore } 
 
 const logger = createOpenBotLogger("near-wallet");
 
-export const NearSigningOnMember = Context.Reference<boolean>("openbot/NearSigningOnMember", {
-  defaultValue: () => false,
+export interface NearMemberSigning {
+  opened: () => void;
+}
+
+export const NearMemberSigning = Context.Reference<NearMemberSigning | null>("openbot/NearMemberSigning", {
+  defaultValue: () => null,
 });
 
 const GRANT_DAYS = 30;
@@ -851,10 +855,14 @@ export class NearWalletService implements NearWallet {
     owner: NearOwner | null,
     requestId: string | null,
   ) {
-    const onMember = yield* NearSigningOnMember;
+    const member = yield* NearMemberSigning;
     this.#signingState = { action: request.action, requestId };
     this.#emitStatus();
-    return yield* nearCall(() => this.#signing.sign(request, owner, !onMember, () => this.#emitStatus())).pipe(
+    const opened = () => {
+      this.#emitStatus();
+      member?.opened();
+    };
+    return yield* nearCall(() => this.#signing.sign(request, owner, member === null, opened)).pipe(
       Effect.ensuring(
         Effect.sync(() => {
           this.#signingState = null;

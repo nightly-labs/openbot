@@ -17,7 +17,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
 import { z } from "zod";
 import type { NearPaymentPlan, NearPaymentRequest, NearPaymentResult } from "../src/backend/near-wallet";
-import { NearSigningOnMember, NearWalletService } from "../src/main/near-wallet-service";
+import { NearMemberSigning, NearWalletService } from "../src/main/near-wallet-service";
 import { NearOwnerSigning } from "../src/main/near-wallet-signing";
 import { NearWalletStore } from "../src/main/near-wallet-store";
 import {
@@ -993,11 +993,14 @@ async function main(): Promise<void> {
       const agentId = wallet.store.read().wallet?.agentId ?? "";
       const fakeAgent = api.agents.get(agentId);
       assert.ok(fakeAgent);
-      const frozen = Effect.runPromise(wallet.service.freeze().pipe(Effect.provideService(NearSigningOnMember, true)));
-      await wallet.waitFor(
-        "member signing opens",
-        (status) => status.signing?.action === "freeze" && wallet.service.signingPage("web") !== null,
+      let opened = () => {};
+      const pageOpened = new Promise<void>((resolve) => {
+        opened = resolve;
+      });
+      const frozen = Effect.runPromise(
+        wallet.service.freeze().pipe(Effect.provideService(NearMemberSigning, { opened })),
       );
+      await withDeadline("member signing opens", pageOpened);
       const web = wallet.service.signingPage("web");
       const app = wallet.service.signingPage("app");
       assert.ok(web && app);

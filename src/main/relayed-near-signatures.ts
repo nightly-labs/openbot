@@ -27,13 +27,14 @@ export class RelayedNearSignatures {
     this.#prune();
     const pending = this.#pending.get(nonce);
     if (!pending) return false;
-    this.#pending.delete(nonce);
-    return yield* this.#remote.request(
+    const accepted = yield* this.#remote.request(
       pending.serverId,
       NEAR_WALLET_ROUTES.signature,
       (value) => requiredBoolean(decodeRecord(value, "NEAR signature"), "accepted"),
       { method: "POST", body: { nonce, data } },
     );
+    this.#pending.delete(nonce);
+    return accepted;
   });
 
   #prune(): void {

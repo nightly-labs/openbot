@@ -17,13 +17,22 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
-import { NearSigningOnMember } from "../near-wallet-service";
+import { NearMemberSigning } from "../near-wallet-service";
 import type { TeamApiNearWallet } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, requireAdmin, stringField } from "./request-helpers";
 
 const OWNER_ACTION_WAIT_MS = 60_000;
+const STATUS_REFRESH_MS = 30_000;
+const refreshedAt = new WeakMap<TeamApiNearWallet, number>();
+
+function refreshAtMostEvery(wallet: TeamApiNearWallet, intervalMs: number): void {
+  const now = Date.now();
+  if ((refreshedAt.get(wallet) ?? 0) + intervalMs > now) return;
+  refreshedAt.set(wallet, now);
+  Effect.runFork(wallet.refresh());
+}
 const INVALID_REQUEST = "Invalid NEAR wallet request.";
 const ROUTES: ReadonlySet<string> = new Set(Object.values(NEAR_WALLET_ROUTES));
 
@@ -40,24 +49,16 @@ function startOwnerAction(
   if (wallet.status().signing) return Promise.reject(new HttpError(409, sourceText("error.connector.nearSigningBusy")));
   return new Promise((resolve) => {
     let settled = false;
-    let errorCleared = wallet.status().error === null;
     const finish = (status: NearWalletStatus) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      stop();
       resolve(status);
     };
-    const stop = wallet.onChanged((status) => {
-      if (status.error === null) errorCleared = true;
-      if ((status.signing && wallet.signingPage("app")) || (errorCleared && status.error)) finish(status);
-    });
     const timer = setTimeout(() => finish(wallet.status()), OWNER_ACTION_WAIT_MS);
-    void Effect.runPromise(action.pipe(Effect.provideService(NearSigningOnMember, true))).then(
-      (status) => {
-        finish(status);
-      },
-      () => finish(wallet.status()),
+    const member: NearMemberSigning = { opened: () => finish(wallet.status()) };
+    void Effect.runPromise(action.pipe(Effect.provideService(NearMemberSigning, member))).then(finish, () =>
+      finish(wallet.status()),
     );
   });
 }
@@ -119,7 +120,7 @@ export async function routeNearWallet(
         ),
       });
     default:
-      Effect.runFork(wallet.refresh());
+      refreshAtMostEvery(wallet, STATUS_REFRESH_MS);
       return json(200, wallet.status());
   }
 }

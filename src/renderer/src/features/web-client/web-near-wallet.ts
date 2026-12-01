@@ -5,6 +5,7 @@ import {
   parseNearDepositAddress,
   parseNearWalletStatus,
 } from "@openbot/contracts/ipc";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import {
   decodeNearWalletSigningPage,
   isNearWalletSigningPage,
@@ -38,6 +39,10 @@ function decodeDepositAddress(value: unknown): NearDepositAddress {
   return address;
 }
 
+function decodeAccepted(value: unknown): boolean {
+  return isDynamicRecord(value) && value.accepted === true;
+}
+
 function withStorage(action: (storage: Storage) => void): void {
   try {
     action(localStorage);
@@ -55,10 +60,26 @@ export function webNearWalletApi(
   onHostEvent: WebWorkspace["onHostEvent"],
 ): NearWalletDesktopApi {
   const pending = new Map<string, number>();
+  const listeners = new Set<(status: NearWalletStatus) => void>();
+  let stopEvents: (() => void) | null = null;
   let channel: BroadcastChannel | null = null;
   const post = <T>(path: NearWalletRoute, decode: (value: unknown) => T, body: Parameters<TeamApiRequest>[3] = {}) =>
     request()("POST", path, decode, body);
 
+  const watchHost = () => {
+    let generation = 0;
+    return onHostEvent((event) => {
+      if (event.type !== "near-wallet-changed") return;
+      const current = ++generation;
+      post(NEAR_WALLET_ROUTES.status, decodeStatus).then(
+        (status) => {
+          if (current !== generation) return;
+          for (const listener of [...listeners]) listener(status);
+        },
+        () => undefined,
+      );
+    });
+  };
   const forget = (nonce: string) => {
     pending.delete(nonce);
     withStorage((storage) => storage.removeItem(webNearSignatureKey(nonce)));
@@ -70,11 +91,19 @@ export function webNearWalletApi(
     const signature = decodeWebNearSignature(event.data);
     const expiresAt = signature ? pending.get(signature.nonce) : undefined;
     if (!signature || expiresAt === undefined) return;
-    const live = expiresAt >= Date.now();
-    if (live) channel?.postMessage(webNearSignatureReceipt(signature.nonce));
-    forget(signature.nonce);
-    if (!live) return;
-    void post(NEAR_WALLET_ROUTES.signature, (value) => value, { ...signature }).catch(() => undefined);
+    pending.delete(signature.nonce);
+    if (expiresAt < Date.now()) {
+      forget(signature.nonce);
+      return;
+    }
+    void post(NEAR_WALLET_ROUTES.signature, decodeAccepted, { ...signature })
+      .then(
+        (accepted) => {
+          if (accepted) channel?.postMessage(webNearSignatureReceipt(signature.nonce));
+        },
+        () => undefined,
+      )
+      .finally(() => forget(signature.nonce));
   };
   const remember = (nonce: string) => {
     const now = Date.now();
@@ -132,18 +161,14 @@ export function webNearWalletApi(
     checkBackup: () => ownerAction(NEAR_WALLET_ROUTES.checkBackup),
     disconnect: () => post(NEAR_WALLET_ROUTES.disconnect, decodeStatus),
     onChanged: (listener) => {
-      let generation = 0;
-      const stop = onHostEvent((event) => {
-        if (event.type !== "near-wallet-changed") return;
-        const current = ++generation;
-        post(NEAR_WALLET_ROUTES.status, decodeStatus).then(
-          (status) => {
-            if (current === generation) listener(status);
-          },
-          () => undefined,
-        );
-      });
-      return stop;
+      listeners.add(listener);
+      stopEvents ??= watchHost();
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size > 0) return;
+        stopEvents?.();
+        stopEvents = null;
+      };
     },
   };
 }

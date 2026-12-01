@@ -1,4 +1,4 @@
-import type { NearWalletDesktopApi, NearWalletStatus } from "@openbot/contracts/ipc";
+import type { NearWalletDesktopApi, NearWalletStatus, ServerSummary } from "@openbot/contracts/ipc";
 
 const hostApis = new Map<string, NearWalletDesktopApi>();
 
@@ -59,10 +59,18 @@ function hostApiFor(serverId: string): NearWalletDesktopApi {
     const unsubscribe = window.openbot.agent.onScopedEvent((scoped) => {
       if (scoped.serverId === serverId && scoped.event.type === "near-wallet-changed") read();
     });
-    let online = true;
+    const isOnline = (servers: readonly ServerSummary[]) =>
+      servers.some((server) => server.id === serverId && server.state === "online");
+    let online: boolean | null = null;
+    void window.openbot.servers.list().then(
+      (servers) => {
+        online ??= isOnline(servers);
+      },
+      () => undefined,
+    );
     const reconnect = window.openbot.servers.onEvent((servers) => {
-      const now = servers.some((server) => server.id === serverId && server.state === "online");
-      if (now && !online) read();
+      const now = isOnline(servers);
+      if (now && online === false) read();
       online = now;
     });
     return () => {

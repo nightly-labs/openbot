@@ -40,6 +40,7 @@ export function createNearWalletStore(api: () => NearWalletDesktopApi = () => wi
       if (current === request) show(status);
     },
     subscribe: () => api().onChanged(show),
+    reset: () => show(structuredClone(NO_NEAR_WALLET)),
   };
 }
 
