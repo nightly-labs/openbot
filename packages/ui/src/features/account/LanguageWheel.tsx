@@ -46,11 +46,16 @@ const FLAG_REGION: Record<TranslatedLocale, string> = {
   "zh-Hant": "HK",
 };
 
+function speaksSystemLanguage(id: TranslatedLocale, locale: Intl.Locale, systemLocale: string): boolean {
+  if (id === "en" && locale.language !== "en") return false;
+  return resolveLocale("system", systemLocale) === id;
+}
+
 function flagFor(id: TranslatedLocale, systemLocale: string): string {
   let region = FLAG_REGION[id];
   try {
     const locale = new Intl.Locale(systemLocale);
-    if (id !== "pt" && resolveLocale("system", systemLocale) === id && locale.region) region = locale.region;
+    if (id !== "pt" && speaksSystemLanguage(id, locale, systemLocale) && locale.region) region = locale.region;
   } catch {}
   return String.fromCodePoint(...[...region.toUpperCase()].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65));
 }
