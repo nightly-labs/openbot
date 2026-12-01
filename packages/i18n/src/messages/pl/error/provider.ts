@@ -567,6 +567,8 @@ export const messages = {
     "Nie można odczytać zapisanych ustawień dostawców. Zaktualizuj OpenBot, zanim je zmienisz.",
   "error.provider.useChangeFailed": "Nie udało się zmienić ustawienia dostawcy.",
   "error.provider.accountsUnsupported": "{provider} obsługuje tylko jedno konto.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} nie może rozdzielać agentów między konta. Wybierz konto każdego agenta.",
   "error.provider.accountNeedsConnection": "Połącz {provider}, zanim dodasz kolejne konto.",
   "error.provider.usageResetUnsupported": "{provider} nie może resetować limitów użycia.",
   "error.provider.signOutUnsupported": "OpenBot nie może odłączyć logowania {provider}.",

@@ -591,6 +591,8 @@ export const messages = {
     "保存されたプロバイダーの設定を読み取れません。変更する前に OpenBot を更新してください。",
   "error.provider.useChangeFailed": "OpenBot はプロバイダーの設定を変更できませんでした。",
   "error.provider.accountsUnsupported": "{provider} で使えるアカウントは 1 つだけです。",
+  "error.provider.accountPoolUnsupported":
+    "{provider} ではエージェントを複数のアカウントに振り分けられません。エージェントごとにアカウントを選んでください。",
   "error.provider.accountNeedsConnection": "別のアカウントを追加する前に {provider} に接続してください。",
   "error.provider.usageResetUnsupported": "{provider} は使用量の上限をリセットできません。",
   "error.provider.signOutUnsupported": "OpenBot は {provider} のサインインを切断できません。",

@@ -574,6 +574,8 @@ export const messages = {
     "As configurações salvas do provedor não podem ser lidas. Atualize o OpenBot antes de alterá-las.",
   "error.provider.useChangeFailed": "O OpenBot não conseguiu mudar a configuração do provedor.",
   "error.provider.accountsUnsupported": "{provider} aceita apenas uma conta.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} não pode dividir agentes entre contas. Escolha a conta de cada agente.",
   "error.provider.accountNeedsConnection": "Conecte {provider} antes de adicionar outra conta.",
   "error.provider.usageResetUnsupported": "{provider} não pode redefinir limites de uso.",
   "error.provider.signOutUnsupported": "O OpenBot não pode desconectar o login do {provider}.",

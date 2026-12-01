@@ -1091,7 +1091,10 @@ export class ProviderRuntime implements ProviderPort {
               usage = yield* this.#refreshUsage(client, defaultUsageModel(provider), false).pipe(deadline);
               const first = usage.limits[0];
               const last = this.#lastUsage.get(provider);
-              if (last && !first?.primary && !first?.secondary && !usageWindowHasReset(last)) return last;
+              const accounts = ProviderAccounts.support(provider);
+              const leavesSession = Boolean(accounts && !isKeyAccountSupport(accounts) && accounts.usageLeavesSession);
+              if (last && !first?.primary && !first?.secondary && (leavesSession || !usageWindowHasReset(last)))
+                return last;
             }
           }
           const limit = usage.limits[0];
@@ -1193,7 +1196,8 @@ export class ProviderRuntime implements ProviderPort {
       codexType !== "apiKey" &&
       codexType !== CODEX_MODEL_PROVIDER_ACCOUNT_TYPE &&
       accounts &&
-      !isKeyAccountSupport(accounts)
+      !isKeyAccountSupport(accounts) &&
+      !accounts.usageLeavesSession
       ? cli
       : undefined;
   }
