@@ -887,7 +887,12 @@ window.
 - **Commands** (`src/client-browser-executor.ts`). CDP 1.3 on any open web tab: it attaches on demand,
   puts the tab into the OpenBot group of its window, and detaches after 30 s with no command. Page
   scripts run in one isolated world per tab, made again after a navigation. `snapshot` keeps a map from
-  each `ref` to its element in that world, where page scripts cannot change it. A command gets `not-found` for a closed tab. The X agent's chat of each post is kept for its notification (`openbot.x-chats.v1`,
+  each `ref` to its element in that world, where page scripts cannot change it. A command gets `not-found` for a closed tab.
+  A page dialog (`alert`, `confirm`, `prompt`, `beforeunload`, also from a frame) stops the tab. The
+  executor never answers it: each command on that tab then fails at once with the dialog type and text
+  (at most 500 characters), says whether the command opened it, and tells the agent to ask the person
+  to answer it in Chrome. The tab stays attached until the dialog closes. The host redacts the failure
+  text before the agent gets it. `scripts/browser-extension-dialog-e2e.ts` checks this in Chromium. The X agent's chat of each post is kept for its notification (`openbot.x-chats.v1`,
   the newest 20), and becomes the chat to open only when the user clicks that notification.
 - **Approvals.** Before a command, the worker checks the site (origin) of the tab or address. A site
   that is not in `openbot.client-browser.sites.v1` gets a card in the side panel (Allow once / Always

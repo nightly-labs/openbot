@@ -24,6 +24,7 @@ const FRAME_WAIT_MS = 5_000;
 const MAX_FRAMES = 12;
 const FRAME_BUDGET_MS = 30_000;
 const FRAME_ATTACH = { autoAttach: true, waitForDebuggerOnStart: false, flatten: true, filter: [{ type: "iframe" }] };
+const DIALOG_TEXT = 500;
 
 interface Frame {
   id: string;
@@ -55,7 +56,16 @@ interface Attached {
   takesInput: boolean;
 }
 
+interface OpenDialog {
+  type: string;
+  message: string;
+  openedAt: number;
+}
+
 const attached = new Map<number, Attached>();
+const dialogs = new Map<number, OpenDialog>();
+const dialogWatchers = new Map<number, Set<(dialog: OpenDialog) => void>>();
+const running = new Map<number, number>();
 let workingLabel = "";
 let groupTab: (tabId: number) => Promise<void> = async () => undefined;
 const revisions = new Map<number, number>();
@@ -87,10 +97,14 @@ export function installExecutor(): void {
   chrome.tabs.onRemoved.addListener((tabId) => {
     forget(tabId);
     revisions.delete(tabId);
+    dialogWatchers.delete(tabId);
   });
   chrome.debugger.onEvent.addListener((source, method, params) => {
     const { tabId } = source;
-    if (tabId === undefined || !attached.has(tabId) || !isDynamicRecord(params) || !isString(params.sessionId)) return;
+    if (tabId === undefined || !attached.has(tabId) || !isDynamicRecord(params)) return;
+    if (method === "Page.javascriptDialogOpening") return dialogOpened(tabId, params);
+    if (method === "Page.javascriptDialogClosed") return dialogClosed(tabId);
+    if (!isString(params.sessionId)) return;
     const sessions = frameSessions.get(tabId) ?? new Set<string>();
     frameSessions.set(tabId, sessions);
     if (method === "Target.detachedFromTarget") sessions.delete(params.sessionId);
@@ -98,6 +112,7 @@ export function installExecutor(): void {
     if (params.targetInfo.type !== "iframe") return;
     sessions.add(params.sessionId);
     if (attached.get(tabId)?.takesInput) emulateFocus(tabId, params.sessionId);
+    void chrome.debugger.sendCommand({ tabId, sessionId: params.sessionId }, "Page.enable").catch(() => undefined);
     void chrome.debugger
       .sendCommand({ tabId, sessionId: params.sessionId }, "Target.setAutoAttach", FRAME_ATTACH)
       .catch(() => undefined);
@@ -106,9 +121,39 @@ export function installExecutor(): void {
 
 const worlds = new Map<string, number>();
 
+function dialogOpened(tabId: number, params: DynamicRecord): void {
+  if (dialogs.has(tabId)) return;
+  const dialog = {
+    type: isString(params.type) ? params.type : "page",
+    message: isString(params.message) ? params.message.slice(0, DIALOG_TEXT) : "",
+    openedAt: Date.now(),
+  };
+  dialogs.set(tabId, dialog);
+  for (const notify of dialogWatchers.get(tabId) ?? []) notify(dialog);
+}
+
+function dialogClosed(tabId: number): void {
+  dialogs.delete(tabId);
+  if (!running.has(tabId)) release(tabId);
+}
+
+function watchDialog(tabId: number, notify: (dialog: OpenDialog) => void): () => void {
+  const watchers = dialogWatchers.get(tabId) ?? new Set();
+  dialogWatchers.set(tabId, watchers);
+  watchers.add(notify);
+  return () => watchers.delete(notify);
+}
+
+function dialogBlocksText(dialog: OpenDialog, title: string, reached: boolean): string {
+  const step = reached ? "This action opened it, so the action reached the page." : "This action did not run.";
+  const article = /^[aeiou]/iu.test(dialog.type) ? "An" : "A";
+  return `${article} ${dialog.type} dialog is open in the Chrome tab ${JSON.stringify(title)}: ${JSON.stringify(dialog.message)}. ${step} Chrome stops the tab until somebody answers the dialog, and an agent cannot answer it on a Chrome tab. Do not try again now. Tell the person what the dialog asks, and ask them to answer it in that tab. Try again only after the person says that it is done, and read the page first.`;
+}
+
 function forget(tabId: number): void {
   clearTimeout(attached.get(tabId)?.idle);
   attached.delete(tabId);
+  dialogs.delete(tabId);
   frameSessions.delete(tabId);
   frameRefs.delete(tabId);
   for (const key of worlds.keys()) if (key.split(":")[0] === String(tabId)) worlds.delete(key);
@@ -126,13 +171,20 @@ class FrameNotAnswering extends BrowserCommandError {}
 
 class OtherExtensionBlocks extends BrowserCommandError {}
 
+class DialogBlocks extends BrowserCommandError {
+  constructor(readonly dialog: OpenDialog) {
+    super("failed", "A page dialog blocks the tab.");
+  }
+}
+
 function refusalOrFailure(error: unknown, prefix: string): BrowserCommandError {
   const text = errorText(error);
   if (OTHER_EXTENSION_REFUSAL.test(text)) return new OtherExtensionBlocks("failed", OTHER_EXTENSION_BLOCKS);
   return new BrowserCommandError("failed", `${prefix}${text}`);
 }
 
-const endsCommand = (error: unknown) => error instanceof TabNotAnswering || error instanceof OtherExtensionBlocks;
+const endsCommand = (error: unknown) =>
+  error instanceof TabNotAnswering || error instanceof OtherExtensionBlocks || error instanceof DialogBlocks;
 
 const waitFor = (session: string | undefined) => (session ? FRAME_WAIT_MS : SEND_WAIT_MS);
 
@@ -159,21 +211,27 @@ async function send(
   waitMs = SEND_WAIT_MS,
   sessionId?: string,
 ): Promise<DynamicRecord> {
+  const open = dialogs.get(tabId);
+  if (open) throw new DialogBlocks(open);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopWatching: () => void = () => undefined;
   const silent = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => reject(new TabNotAnswering("failed", TAB_NOT_ANSWERING)), waitMs);
+    stopWatching = watchDialog(tabId, (dialog) => reject(new DialogBlocks(dialog)));
   });
   let answer: unknown;
   try {
     const target = sessionId ? { tabId, sessionId } : { tabId };
     answer = await Promise.race([chrome.debugger.sendCommand(target, method, params), silent]);
   } catch (error) {
+    if (error instanceof DialogBlocks) throw error;
     if (!(error instanceof TabNotAnswering)) throw refusalOrFailure(error, `${method} failed: `);
     if (sessionId) throw new FrameNotAnswering("failed", `${method} failed: the frame did not answer.`);
     await letGo(tabId);
     throw error;
   } finally {
     clearTimeout(timer);
+    stopWatching();
   }
   return isDynamicRecord(answer) ? answer : {};
 }
@@ -220,7 +278,7 @@ function release(tabId: number): void {
   const entry = attached.get(tabId);
   if (!entry) return;
   clearTimeout(entry.idle);
-  entry.idle = setTimeout(() => void detach(tabId), ATTACH_IDLE_MS);
+  entry.idle = dialogs.has(tabId) ? undefined : setTimeout(() => void detach(tabId), ATTACH_IDLE_MS);
 }
 
 async function detach(tabId: number): Promise<void> {
@@ -313,6 +371,8 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
   groupTab = context.addToGroup;
   const { id, tab } = await sharedTab(command.tabId);
   const url = tab.url ?? "";
+  const started = Date.now();
+  running.set(id, (running.get(id) ?? 0) + 1);
   try {
     switch (command.kind) {
       case "navigate":
@@ -356,7 +416,14 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
         await chrome.tabs.remove(id);
         return result("Closed the tab.", null);
     }
+  } catch (error) {
+    if (!(error instanceof DialogBlocks)) throw error;
+    const reached = error.dialog.openedAt >= started;
+    throw new BrowserCommandError("failed", dialogBlocksText(error.dialog, tab.title ?? "", reached));
   } finally {
+    const left = (running.get(id) ?? 1) - 1;
+    if (left > 0) running.set(id, left);
+    else running.delete(id);
     release(id);
   }
 }
