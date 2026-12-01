@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "08afd754a53fa7c0d44f155b4b7ddb8e6d9677c80d44ce07664e3eabeddd51f4",
+  catalogSha256: "f151274f924c13f85c829daca1b2afa7eb561ec4c9485dd26dacd555106228df",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -235,6 +235,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "0f046745727ede2b63de200dd5618a4b2dd0896111ade094d4136582be2aee1d",
+    },
+    {
+      slug: "openpanel",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "3daf887014e6129b22f7a1a7405fd4dd2e7e0302e0b8944e7bde39072dd39e39",
     },
     {
       slug: "airtable",
@@ -2969,6 +2975,61 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://posthog.com",
     privacyPolicyUrl: "https://posthog.com/privacy",
     termsUrl: "https://posthog.com/terms",
+    skills: [],
+  },
+  openpanel: {
+    slug: "openpanel",
+    name: "OpenPanel",
+    tagline: "Open-source web and product analytics",
+    description:
+      "OpenPanel lets agents query events, sessions, profiles, funnels, retention, top pages and referrers, and read dashboards and reports in OpenPanel. A read client can see one project. A root client can see all projects of the organization and can also change dashboards and reports. The MCP token from Settings → API Clients goes into one Authorization header.",
+    category: "data-analytics",
+    creatorName: "OpenPanel",
+    iconUrl: "https://openpanel.dev/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-overview",
+        text: "How many visitors and sessions did we have in the last 7 days, compared with the week before?",
+      },
+      { id: "prompt-funnel", text: "Show the signup funnel for the last 30 days and the step with the largest drop." },
+      { id: "prompt-retention", text: "What is the weekly retention of users who signed up this month?" },
+    ],
+    apps: [
+      {
+        id: "app-openpanel-mcp",
+        name: "OpenPanel",
+        description:
+          "Events, sessions, profiles, funnels, retention and dashboards, over OpenPanel's MCP server with an MCP token.",
+        iconUrl: "https://openpanel.dev/apple-touch-icon.png",
+        server: {
+          name: "openpanel",
+          transport: "http",
+          url: "https://api.openpanel.dev/mcp",
+          auth: [
+            {
+              id: "openpanel-key",
+              kind: "key",
+              label: "MCP token",
+              fields: [
+                {
+                  id: "token",
+                  label: "MCP token",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "OpenPanel Settings → API Clients: create a read or root client and copy its MCP token.",
+                },
+              ],
+              docsUrl: "https://openpanel.dev/docs/mcp",
+              docsLabel: "Get a token",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://openpanel.dev",
+    privacyPolicyUrl: "https://openpanel.dev/privacy",
+    termsUrl: "https://openpanel.dev/terms",
     skills: [],
   },
   airtable: {
