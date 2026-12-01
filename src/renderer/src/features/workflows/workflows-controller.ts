@@ -23,7 +23,7 @@ import {
   type WorkflowSpotEvent,
   type WorkflowSpotInput,
 } from "@openbot/contracts/team-protocol/workflow-presence-v1";
-import type { AppTextKey } from "@openbot/i18n";
+import { type AppTextKey, matchingSourceKeys } from "@openbot/i18n";
 import { toast } from "@openbot/ui";
 import type { WorkflowCanvasProps } from "@openbot/ui/features/workflows/WorkflowCanvas";
 import type { WorkflowCanvasTabs } from "@openbot/ui/features/workflows/WorkflowTabs";
@@ -45,6 +45,7 @@ import type {
 import type { WorkflowOwnSpot } from "@openbot/ui/features/workflows/workflow-presence";
 import { EMPTY_WORKFLOW_RUN_VIEW, sameWorkflowStep } from "@openbot/ui/features/workflows/workflow-run-view";
 import { useText } from "@openbot/ui/text";
+import { normalizeMessage } from "@openbot/user-errors/reference";
 import { createEffect, createMemo, createSignal, onSettled, untrack } from "solid-js";
 import { agentAskedHere } from "../../agent-requests";
 import type { DesktopAnalyticsScope, WorkflowAnalyticsAction } from "../../analytics";
@@ -77,6 +78,9 @@ const autoVersionDue = (versions: readonly { at: string }[]) => {
 };
 
 const NO_OPTIONS: WorkflowGitHubRepositoryOptions = { labels: [], people: [] };
+
+const workflowMissing = (error: unknown) =>
+  matchingSourceKeys(normalizeMessage(error)).includes("error.workflow.missing");
 
 const FAILURE_CODES = {
   create: "create_failed",
@@ -394,7 +398,7 @@ export function createWorkflowsController(
   const read = async (workflowId: string, agentId?: string, listed?: readonly WorkflowSummary[], ticket?: number) => {
     const superseded = () => workflowId !== current || (ticket !== undefined && ticket !== opens);
     const seen = edits;
-    const details = workflowId === current ? readDetail(workflowId) : undefined;
+    const details = workflowId !== "" && workflowId === current ? readDetail(workflowId) : undefined;
     details?.catch(() => undefined);
     const list = listed ?? (await host.workflows.list());
     if (disposed) return;
@@ -406,9 +410,22 @@ export function createWorkflowsController(
       if (entry) entry.library = list;
       else cache.set(hostKey, { library: list, workflows: new Map() });
     }
-    if (superseded() || !list.some((summary) => summary.id === workflowId)) return;
-    const [next, page, versions, github] = await (details ?? readDetail(workflowId));
-    if (disposed || superseded()) return;
+    if (superseded()) return;
+    const inList = list.some((summary) => summary.id === workflowId);
+    if (!inList && !details) return;
+    let fetched: Awaited<ReturnType<typeof readDetail>>;
+    try {
+      fetched = await (details ?? readDetail(workflowId));
+    } catch (error) {
+      if (!disposed && !superseded() && workflowMissing(error)) {
+        lost(workflowId, ticket);
+        return;
+      }
+      if (!inList) return;
+      throw error;
+    }
+    if (!inList || disposed || superseded()) return;
+    const [next, page, versions, github] = fetched;
     const open = stored();
     const shown = open?.detail.summary.id === workflowId ? open.detail : undefined;
     const known = shown && bases.get(workflowId);
@@ -481,6 +498,44 @@ export function createWorkflowsController(
 
   const loadAfterWrites = (task: () => Promise<unknown>) => {
     writes.then(task).catch(report);
+  };
+
+  const openInstead = async (workflowId: string, index: number, rest: readonly WorkflowSummary[]) => {
+    const ids = untrack(tabIds);
+    const at = ids.indexOf(workflowId);
+    const neighbor = [...ids.slice(at + 1), ...ids.slice(0, Math.max(at, 0)).reverse()].find((id) =>
+      rest.some((summary) => summary.id === id),
+    );
+    const next = neighbor ?? rest[Math.min(Math.max(index, 0), rest.length - 1)]?.id;
+    const opened = next ?? (await host.workflows.create({ title: t("workflow.canvas.untitled") })).summary.id;
+    closePreview();
+    await load(opened);
+  };
+
+  let firstOpen: number | undefined;
+  const lost = (workflowId: string, ticket: number | undefined) => {
+    const before = untrack(summaries);
+    const index = before.findIndex((summary) => summary.id === workflowId);
+    const rest = before.filter((summary) => summary.id !== workflowId);
+    dropPending(workflowId);
+    bases.delete(workflowId);
+    foreign.delete(workflowId);
+    closePreview();
+    library = rest;
+    setSummaries(rest);
+    if (hostKey !== undefined) {
+      const entry = cache.get(hostKey);
+      entry?.workflows.delete(workflowId);
+      if (entry) entry.library = rest;
+    }
+    if (ticket !== undefined && ticket === firstOpen) return;
+    loadAfterWrites(async () => {
+      if (disposed || workflowId !== current) return;
+      toast.info(t("error.workflow.missing"));
+      const fresh = (await host.workflows.list()).filter((summary) => summary.id !== workflowId);
+      if (disposed || workflowId !== current) return;
+      await openInstead(workflowId, index, fresh);
+    });
   };
 
   const readVersions = (workflowId: string) => {
@@ -567,6 +622,7 @@ export function createWorkflowsController(
     } catch (error) {
       saving = undefined;
       settleOwnEvent(workflowId, false);
+      if (!bases.has(workflowId)) return;
       return saveFailed(edit, error);
     }
     saving = undefined;
@@ -910,6 +966,7 @@ export function createWorkflowsController(
   });
   const openFirst = async () => {
     const ticket = ++opens;
+    firstOpen = ticket;
     const asked = untrack(() => requested?.workflowId());
     const remembered = hostKey === undefined ? undefined : readLastWorkflow(hostKey);
     const known = asked ?? (current === "" ? remembered : current);
@@ -1157,16 +1214,11 @@ export function createWorkflowsController(
         await tracked("delete", () => host.workflows.delete(workflowId));
         if (hostKey !== undefined) cache.get(hostKey)?.workflows.delete(workflowId);
         if (disposed || workflowId !== current) return;
-        const rest = before.filter((summary) => summary.id !== workflowId);
-        const ids = untrack(shownTabs);
-        const at = ids.indexOf(workflowId);
-        const neighbor = [...ids.slice(at + 1), ...ids.slice(0, Math.max(at, 0)).reverse()].find((id) =>
-          rest.some((summary) => summary.id === id),
+        await openInstead(
+          workflowId,
+          index,
+          before.filter((summary) => summary.id !== workflowId),
         );
-        const next = neighbor ?? rest[Math.min(Math.max(index, 0), rest.length - 1)]?.id;
-        const opened = next ?? (await host.workflows.create({ title: t("workflow.canvas.untitled") })).summary.id;
-        closePreview();
-        await load(opened);
       });
     },
   };
