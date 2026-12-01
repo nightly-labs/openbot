@@ -206,6 +206,7 @@ jobs:
           - name: Install a virtual display
             shell: bash
             run: |
+              command -v xvfb-run >/dev/null && exit 0
               sudo apt-get update
               sudo apt-get install --no-install-recommends --yes xvfb
 

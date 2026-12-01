@@ -30,8 +30,39 @@ mkdir -p /home/runner/actions-runner
 tar xzf /tmp/runner.tgz -C /home/runner/actions-runner
 rm /tmp/runner.tgz
 /home/runner/actions-runner/bin/installdependencies.sh
-printf 'ImageOS=ubuntu24\nLANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/sbin/openbot-ci-job-guard.sh\n' \
-  > /home/runner/actions-runner/.env
+TOOLS=/opt/hostedtoolcache
+printf 'ImageOS=ubuntu24\nLANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/sbin/openbot-ci-job-guard.sh\nAGENT_TOOLSDIRECTORY=%s\nRUNNER_TOOL_CACHE=%s\n' \
+  "$TOOLS" "$TOOLS" > /home/runner/actions-runner/.env
+
+WARM=/tmp/openbot-warm
+git clone --depth 1 https://github.com/nightly-labs/openbot.git "$WARM"
+NODE_MAJOR=$(tr -dc '0-9' < "$WARM/.nvmrc")
+BUN_VERSION=$(sed -n 's/^ *bun-version: *//p' "$WARM/.github/actions/setup-bun/action.yml")
+
+NODE_DIST="https://nodejs.org/dist/latest-v$NODE_MAJOR.x"
+curl -fsSL -o /tmp/node-sums.txt "$NODE_DIST/SHASUMS256.txt"
+NODE_FILE=$(awk '$2 ~ /^node-v[0-9.]+-linux-x64\.tar\.xz$/ {print $2}' /tmp/node-sums.txt)
+NODE_VERSION=$(sed -E 's/^node-v([0-9.]+)-linux-x64\.tar\.xz$/\1/' <<< "$NODE_FILE")
+curl -fsSL -o "/tmp/$NODE_FILE" "$NODE_DIST/$NODE_FILE"
+(cd /tmp && grep " $NODE_FILE\$" node-sums.txt | sha256sum -c -)
+mkdir -p "$TOOLS/node/$NODE_VERSION/x64"
+tar xJf "/tmp/$NODE_FILE" -C "$TOOLS/node/$NODE_VERSION/x64" --strip-components=1
+touch "$TOOLS/node/$NODE_VERSION/x64.complete"
+rm /tmp/node-sums.txt "/tmp/$NODE_FILE"
+
+BUN_DIST="https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VERSION"
+curl -fsSL -o /tmp/bun-linux-x64.zip "$BUN_DIST/bun-linux-x64.zip"
+curl -fsSL -o /tmp/bun-sums.txt "$BUN_DIST/SHASUMS256.txt"
+(cd /tmp && grep " bun-linux-x64.zip\$" bun-sums.txt | sha256sum -c -)
+unzip -q -o /tmp/bun-linux-x64.zip -d /tmp/bun
+install -D -m 755 /tmp/bun/bun-linux-x64/bun /home/runner/.bun/bin/bun
+rm -rf /tmp/bun /tmp/bun-linux-x64.zip /tmp/bun-sums.txt
+
+chown -R runner:runner /home/runner "$TOOLS" "$WARM"
+runuser -u runner -- env HOME=/home/runner \
+  PATH="$TOOLS/node/$NODE_VERSION/x64/bin:/home/runner/.bun/bin:$PATH" \
+  bash -euxc "cd $WARM && bun install --frozen-lockfile"
+rm -rf "$WARM"
 chown -R runner:runner /home/runner
 
 apt-get purge -y snapd unattended-upgrades needrestart || true
@@ -49,4 +80,7 @@ test -x /home/runner/actions-runner/bin/Runner.Listener
 test -x /usr/local/sbin/openbot-ci-boot
 test -x /usr/local/sbin/openbot-ci-job-guard.sh
 test -x /opt/google/chrome/chrome
+test -x /home/runner/.bun/bin/bun
+test -d /home/runner/.bun/install/cache
+ls /opt/hostedtoolcache/node/*/x64.complete
 for tool in git jq xvfb-run xdotool sqlite3 ffmpeg python3 zip; do command -v "$tool"; done
