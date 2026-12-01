@@ -125,7 +125,12 @@ function ChannelChat({
   const serverBrowserRequests = useBrowserRequests(serverId);
   const memberWork = useMemo(() => {
     if (archived) return [];
-    const working = channelTaskActivities(page?.tasks ?? [], page?.messages ?? [], channel?.leadAgentId ?? null);
+    const working = channelTaskActivities(
+      page?.tasks ?? [],
+      page?.messages ?? [],
+      channel?.leadAgentId ?? null,
+      page?.startingTaskIds,
+    );
     const waits = new Map<string, MobileAgentWaitReason>();
     for (const approval of approvals) waits.set(approval.agentId, "approval");
     for (const request of serverBrowserRequests)
@@ -159,6 +164,7 @@ function ChannelChat({
     channel?.leadAgentId,
     page?.tasks,
     page?.messages,
+    page?.startingTaskIds,
     approvals,
     serverBrowserRequests,
     threadIds,
@@ -170,8 +176,9 @@ function ChannelChat({
     const notes = (page?.waits ?? []).flatMap((wait) => {
       const name = serverAgents.find((agent) => agent.id === wait.agentId)?.name;
       if (!name) return [];
-      return wait.reason === "agent-busy"
-        ? [t("mobile.channel.chat.waitBusy", { name, channel: wait.channelName })]
+      if (wait.reason === "agent-busy") return [t("mobile.channel.chat.waitBusy", { name, channel: wait.channelName })];
+      return wait.reason === "agent-working"
+        ? [t("mobile.channel.chat.waitWork", { name })]
         : [t("mobile.channel.chat.waitFull", { name })];
     });
     return [...new Set(notes)];

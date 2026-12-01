@@ -44,6 +44,7 @@ export const messages = {
   "mobile.channel.chat.deletedNotice": "Canale eliminato. Solo anteprima.",
   "mobile.channel.chat.waitBusy": "In attesa - {name} sta lavorando in {channel}",
   "mobile.channel.chat.waitFull": "In attesa - {name} inizia quando termina un'attività in corso",
+  "mobile.channel.chat.waitWork": "In attesa - {name} inizia quando termina il lavoro in corso",
   "mobile.channel.records.connect": "Connettiti al server per modificare questo canale.",
   "mobile.channel.records.loadFailed": "Impossibile caricare le impostazioni del canale.",
   "mobile.channel.records.gone": "Questo elemento non è più disponibile.",

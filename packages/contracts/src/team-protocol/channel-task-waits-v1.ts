@@ -15,7 +15,12 @@ function invalid(): never {
   throw new Error("Invalid channel task waits.");
 }
 
-export function withChannelTaskWaits(path: string, projected: TeamProtocolV2Json, source: unknown): TeamProtocolV2Json {
+export function withChannelTaskWaits(
+  path: string,
+  projected: TeamProtocolV2Json,
+  source: unknown,
+  agentWorking = false,
+): TeamProtocolV2Json {
   if (new URL(path, "http://openbot.invalid").pathname !== CHANNEL_ROUTES.read) return projected;
   if (!isDynamicRecord(projected) || !isDynamicRecord(source) || source.waits === undefined) return projected;
   const tasks = Array.isArray(projected.tasks)
@@ -33,6 +38,8 @@ export function withChannelTaskWaits(path: string, projected: TeamProtocolV2Json
       const task = tasks.find((item) => item.id === wait.taskId);
       if (task?.state !== "queued" || task.ownerAgentId !== wait.agentId) invalid();
       if (wait.reason === "channel-full") return { taskId: wait.taskId, agentId: wait.agentId, reason: "channel-full" };
+      if (agentWorking && wait.reason === "agent-working")
+        return { taskId: wait.taskId, agentId: wait.agentId, reason: "agent-working" };
       if (
         wait.reason !== "agent-busy" ||
         !identifier(wait.channelId) ||

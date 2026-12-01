@@ -43,6 +43,7 @@ export const messages = {
   "mobile.channel.chat.deletedNotice": "Canal excluído. Apenas visualização.",
   "mobile.channel.chat.waitBusy": "Aguardando - {name} está trabalhando em {channel}",
   "mobile.channel.chat.waitFull": "Aguardando - {name} começa quando uma tarefa em andamento terminar",
+  "mobile.channel.chat.waitWork": "Aguardando - {name} começa quando o trabalho atual terminar",
   "mobile.channel.records.connect": "Conecte-se ao servidor para editar este canal.",
   "mobile.channel.records.loadFailed": "Não foi possível carregar as configurações do canal.",
   "mobile.channel.records.gone": "Este item não está mais disponível.",

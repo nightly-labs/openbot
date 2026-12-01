@@ -15,6 +15,7 @@ export const messages = {
     "Участники передавали эту задачу друг другу слишком много раз. Она остановлена, чтобы не зациклиться.",
   "channel.conversation.noMembers": "Добавьте агентов в настройках канала, чтобы начать работу.",
   "channel.conversation.waitFull": "Ожидание — {name} начнёт, когда завершится одна из текущих задач",
+  "channel.conversation.waitWork": "Ожидание — {name} начнёт, когда закончит текущую работу",
   "channel.conversation.archivedNotice": "Канал удалён. Только просмотр.",
   "channel.composer.label": "Сообщение в канал",
   "channel.composer.placeholder": "Сообщение: {name}",

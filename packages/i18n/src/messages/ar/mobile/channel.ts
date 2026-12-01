@@ -49,6 +49,7 @@ export const messages = {
   "mobile.channel.chat.deletedNotice": "قناة محذوفة. للمعاينة فقط.",
   "mobile.channel.chat.waitBusy": "في الانتظار - {name} يعمل في {channel}",
   "mobile.channel.chat.waitFull": "في الانتظار - يبدأ {name} عند انتهاء مهمة قيد التشغيل",
+  "mobile.channel.chat.waitWork": "في الانتظار - يبدأ {name} عند انتهاء عمله الحالي",
   "mobile.channel.records.connect": "اتصل بالخادم لتعديل هذه القناة.",
   "mobile.channel.records.loadFailed": "تعذّر تحميل إعدادات القناة.",
   "mobile.channel.records.gone": "هذا العنصر لم يعد متاحًا.",
