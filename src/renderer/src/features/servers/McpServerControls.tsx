@@ -109,7 +109,7 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
     const tested = normalizeMcpConfig(current);
     const knewNoSignIn = noSignInNeeded();
     setState((draft) => {
-      draft.test = { test: { status: pending }, config: tested };
+      draft.test = { test: { status: pending }, config: tested, ...(knewNoSignIn ? { noSignIn: true } : {}) };
     });
     const result = await answer(tested);
     if (mine !== run) return;
