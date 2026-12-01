@@ -160,6 +160,8 @@ export const messages = {
   "chat.marker.instructionsView": "Ansehen",
   "chat.marker.instructionsUndo": "Rückgängig",
   "chat.marker.instructionsUndone": "Rückgängig gemacht",
+  "chat.marker.keepWorking": "Weiterarbeiten",
+  "chat.marker.keepWorkingMessage": "Arbeite an meiner Anfrage dort weiter, wo du aufgehört hast.",
   "chat.usageLimit.title": "Nutzungslimit von {provider} erreicht",
   "chat.usageLimit.modelTitle": "Nutzungslimit von {model} erreicht",
   "chat.usageLimit.onHold": "Nachricht wartet",
@@ -180,6 +182,7 @@ export const messages = {
   "chat.marker.settingLink": "Einstellung gezeigt",
   "chat.settingLink.desktopOnly": "Öffne sie in der OpenBot-App auf deinem Computer.",
   "chat.settingLink.agentChatOnly": "Öffne sie in deinem Chat mit diesem Agenten.",
+  "chat.settingLink.adminOnly": "Nur der Serverbesitzer oder ein Admin kann diese Einstellung ändern.",
   "chat.marker.skillSuggestion": "Fähigkeit vorgeschlagen",
   "chat.marker.serverInstall": "Hat einen Befehl zum Installieren eines Servers erstellt",
   "chat.marker.skill.created": "Fähigkeit erstellt",
@@ -477,6 +480,7 @@ export const messages = {
   "chat.send.unconfirmed": "Nicht bestätigt. Prüfe den Chat, bevor du erneut sendest.",
   "chat.send.edit": "Bearbeiten",
   "chat.send.dismiss": "Ausblenden",
+  "chat.send.waitingForFailed": "Wartet auf die nicht gesendete Nachricht",
   "chat.history.olderFailed": "Ältere Nachrichten konnten nicht geladen werden.",
   "chat.messageUnavailable": "Diese Nachricht ist nicht mehr verfügbar.",
   "chat.activity.workingIn": "Arbeitet in {channel}",
@@ -553,4 +557,13 @@ export const messages = {
   "chat.feedbackWithdrawn.badge": "Entfernt",
   "chat.feedbackWithdrawn.body":
     "Dein Bericht ist nicht mehr auf GitHub. Um einen korrigierten Bericht zu senden, bitte den Agenten darum.",
+  "chat.remoteContent.pictureNotLoaded":
+    "Bild von {host}. Es wurde nicht geladen, weil externe Inhalte auf diesem Server aus sind.",
+  "chat.remoteContent.loadPicture": "Bild laden",
+  "chat.remoteContent.diagramNotDrawn":
+    "Dieses Diagramm kann ein Bild von einer anderen Website laden. Es wurde nicht gezeichnet, weil externe Inhalte auf diesem Server aus sind.",
+  "chat.remoteContent.loadDiagram": "Diagramm laden",
+  "chat.remoteContent.pageStatic":
+    "Ohne Skripte und externe Inhalte angezeigt, weil externe Inhalte auf diesem Server aus sind.",
+  "chat.remoteContent.runPage": "Seite starten",
 } as const satisfies PartialTranslation<typeof source>;

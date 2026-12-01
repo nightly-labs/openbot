@@ -83,6 +83,7 @@ export const messages = {
   "error.team.threadQueueUnsupported": "החיבור הזה אינו יכול להציג את התור של שרשור צדדי.",
   "error.team.threadRequestsUnsupported": "החיבור הזה אינו יכול להציג את הבקשות של שרשור צדדי לסוכנים אחרים.",
   "error.team.hostTurnLimitsUnsupported": "החיבור הזה לא יכול להציג או לשנות את מגבלות השרשורים של השרת.",
+  "error.team.hostAgentLimitUnsupported": "החיבור הזה לא יכול להציג או לשנות את מגבלת הסוכנים של השרת.",
   "error.team.usageLimitUnsupported": "החיבור הזה אינו יכול להציג או לשנות את מגבלות השימוש של סוכנים.",
   "error.team.hermesImportUnsupported": "החיבור הזה אינו יכול לייבא פרופילי Hermes מהשרת.",
   "error.team.providerDetectionUnsupported": "החיבור הזה אינו יכול למצוא את שרתי המודלים והסוכנים של השרת.",
@@ -209,4 +210,6 @@ export const messages = {
   "error.team.providerUseInvalid": "לספק הזה אין מתג הפעלה וכיבוי.",
   "error.team.mediaApprovalChoiceUnsupported": "השרת הזה לא תומך בבחירת מודל באישורי מדיה. יש לעדכן את OpenBot בשרת.",
   "error.team.mediaApprovalChoiceInvalid": "הבחירה באישור המדיה אינה תקינה.",
+  "error.team.remoteChatContentUnsupported": "החיבור הזה לא תומך בהגדרת התוכן המרוחק. עדכן את OpenBot בשרת.",
+  "error.team.remoteChatContentRequired": "הגדרת התוכן המרוחק חייבת להיות פועלת או כבויה.",
 } as const satisfies PartialTranslation<typeof source>;

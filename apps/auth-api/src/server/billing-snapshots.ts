@@ -65,11 +65,11 @@ type StripeDiscount = typeof StripeDiscount.Type;
 type StripePrice = typeof StripePrice.Type;
 
 const BILLING_SNAPSHOT_EVENT = "billing_snapshot" as const;
-const PERMANENT_ROW_ERRORS: ReadonlySet<BillingSnapshotError["code"]> = new Set([
-  "missing_subscription",
-  "invalid_subscription",
-  "currency",
-]);
+const PERMANENT_ROW_ERRORS = ["missing_subscription", "invalid_subscription", "currency"] as const;
+const SNAPSHOT_STRIPE_READS_PER_TICK = 150;
+const SNAPSHOT_TRANSIENT_FAILURES_PER_TICK = 5;
+const SNAPSHOT_MAX_ROW_ATTEMPTS = 3;
+const SNAPSHOT_PROGRESS_WRITE_CHUNK = 25;
 
 export class BillingSnapshotError extends Schema.TaggedError<BillingSnapshotError>()("BillingSnapshotError", {
   code: Schema.Literals([
@@ -124,6 +124,38 @@ interface SubscriptionSample {
   cancelAtPeriodEnd: boolean;
 }
 
+type PermanentRowError = (typeof PERMANENT_ROW_ERRORS)[number];
+
+type CountedSample = Pick<
+  SubscriptionSample,
+  "quantity" | "status" | "amountMinor" | "currency" | "interval" | "cancelAtPeriodEnd"
+>;
+
+type RowState =
+  | { kind: "counted"; sample: CountedSample }
+  | { kind: "not_counted" }
+  | { kind: "skipped"; code: PermanentRowError }
+  | { kind: "retry"; attempts: number };
+
+interface SnapshotProgressWrite {
+  row: StoredSubscription;
+  state: RowState;
+}
+
+interface StoredProgressRow {
+  product: StoredSubscription["product"];
+  stripe_subscription_id: string;
+  outcome: string;
+  error_code: string | null;
+  attempts: number;
+  status: string | null;
+  amount_minor: number | null;
+  currency: string | null;
+  interval: string | null;
+  quantity: number | null;
+  cancel_at_period_end: number | null;
+}
+
 interface StripeSubscriptionItem {
   price: StripePrice;
   quantity: number;
@@ -163,23 +195,51 @@ export const captureBillingSnapshot = Effect.fn("captureBillingSnapshot")(functi
   if (alreadyRecorded) return;
 
   const rows = yield* readKnownSubscriptions(bindings.DB).pipe(Effect.mapError(() => snapshotError("database")));
+  const stored = yield* readSnapshotProgress(bindings.DB, day).pipe(Effect.mapError(() => snapshotError("database")));
+  const states = new Map(
+    stored.map((entry) => [progressKey(entry.product, entry.stripe_subscription_id), progressState(entry)]),
+  );
+  const stateOf = (row: StoredSubscription) => states.get(progressKey(row.product, row.stripe_subscription_id));
+  const pending = rows
+    .flatMap((row) => {
+      const attempts = pendingAttempts(stateOf(row));
+      return attempts === null ? [] : [{ row, attempts }];
+    })
+    .sort((left, right) => left.attempts - right.attempts)
+    .slice(0, SNAPSHOT_STRIPE_READS_PER_TICK);
+  const writes: SnapshotProgressWrite[] = [];
+  let transientFailures = 0;
+  for (const { row, attempts } of pending) {
+    if (transientFailures >= SNAPSHOT_TRANSIENT_FAILURES_PER_TICK) break;
+    const state = yield* readRowState(row, attempts, secretKey, fetcher, timestamp);
+    if (state.kind === "retry") transientFailures += 1;
+    states.set(progressKey(row.product, row.stripe_subscription_id), state);
+    writes.push({ row, state });
+    if (writes.length >= SNAPSHOT_PROGRESS_WRITE_CHUNK)
+      yield* saveSnapshotProgress(bindings.DB, day, writes.splice(0), timestamp);
+  }
+  yield* saveSnapshotProgress(bindings.DB, day, writes.splice(0), timestamp);
+
+  const remaining = rows.filter((row) => pendingAttempts(stateOf(row)) !== null).length;
+  if (remaining > 0) {
+    console.info("billing snapshot: in progress", { remaining, total: rows.length, transientFailures });
+    return;
+  }
+
   const samples: SubscriptionSample[] = [];
   const skipped: BillingSnapshotError[] = [];
   for (const row of rows) {
-    const sample = yield* subscriptionSample(row, secretKey, fetcher, timestamp).pipe(
-      Effect.catchIf(
-        (error) => PERMANENT_ROW_ERRORS.has(error.code),
-        (error) => {
-          console.warn("billing snapshot: subscription skipped", {
-            subscriptionId: row.stripe_subscription_id,
-            code: error.code,
-          });
-          skipped.push(error);
-          return Effect.succeed(null);
-        },
-      ),
-    );
-    if (sample) samples.push(sample);
+    const state = stateOf(row);
+    if (state?.kind === "counted")
+      samples.push({
+        ...state.sample,
+        id: row.stripe_subscription_id,
+        userId: row.user_id,
+        serverId: row.server_id,
+        product: row.product,
+      });
+    else if (state?.kind === "skipped") skipped.push(snapshotError(state.code));
+    else if (state?.kind === "retry") skipped.push(snapshotError("stripe"));
   }
   const [firstSkip] = skipped;
   if (firstSkip && skipped.length === rows.length) return yield* firstSkip;
@@ -290,7 +350,153 @@ export const captureBillingSnapshot = Effect.fn("captureBillingSnapshot")(functi
           : snapshotError("delivery"),
       ),
     );
+  yield* deleteSnapshotProgress(bindings.DB, day).pipe(
+    Effect.catch(() => Effect.sync(() => console.warn("billing snapshot: progress cleanup failed", { day }))),
+  );
 });
+
+function readRowState(
+  row: StoredSubscription,
+  attempts: number,
+  secretKey: string,
+  fetcher: BillingSnapshotFetch,
+  timestamp: number,
+): Effect.Effect<RowState> {
+  return subscriptionSample(row, secretKey, fetcher, timestamp).pipe(
+    Effect.map((sample): RowState => (sample ? { kind: "counted", sample } : { kind: "not_counted" })),
+    Effect.catch((error) =>
+      Effect.sync((): RowState => {
+        const permanent = permanentRowError(error.code);
+        console.warn(permanent ? "billing snapshot: subscription skipped" : "billing snapshot: subscription retry", {
+          subscriptionId: row.stripe_subscription_id,
+          code: error.code,
+          attempts: attempts + 1,
+        });
+        return permanent ? { kind: "skipped", code: permanent } : { kind: "retry", attempts: attempts + 1 };
+      }),
+    ),
+  );
+}
+
+function permanentRowError(code: BillingSnapshotError["code"]): PermanentRowError | null {
+  return PERMANENT_ROW_ERRORS.find((permanent) => permanent === code) ?? null;
+}
+
+function pendingAttempts(state: RowState | undefined) {
+  if (!state) return 0;
+  if (state.kind === "retry" && state.attempts < SNAPSHOT_MAX_ROW_ATTEMPTS) return state.attempts;
+  return null;
+}
+
+function progressKey(product: StoredSubscription["product"], subscriptionId: string): string {
+  return `${product}:${subscriptionId}`;
+}
+
+function progressState(entry: StoredProgressRow): RowState | undefined {
+  if (entry.outcome === "not_counted") return { kind: "not_counted" };
+  if (entry.outcome === "retry") return { kind: "retry", attempts: entry.attempts };
+  if (entry.outcome === "skipped") {
+    const code = entry.error_code === null ? null : PERMANENT_ROW_ERRORS.find((value) => value === entry.error_code);
+    return code ? { kind: "skipped", code } : undefined;
+  }
+  if (
+    entry.outcome !== "counted" ||
+    (entry.status !== "active" && entry.status !== "past_due") ||
+    (entry.interval !== "month" && entry.interval !== "year") ||
+    entry.currency === null ||
+    !isBillingUsdCurrency(entry.currency) ||
+    entry.amount_minor === null ||
+    entry.quantity === null ||
+    entry.cancel_at_period_end === null
+  )
+    return undefined;
+  return {
+    kind: "counted",
+    sample: {
+      status: entry.status,
+      interval: entry.interval,
+      currency: entry.currency,
+      amountMinor: entry.amount_minor,
+      quantity: entry.quantity,
+      cancelAtPeriodEnd: entry.cancel_at_period_end === 1,
+    },
+  };
+}
+
+function readSnapshotProgress(database: D1Database, day: string): Effect.Effect<StoredProgressRow[], unknown> {
+  return Effect.tryPromise({
+    try: async () =>
+      (
+        await database
+          .prepare(
+            `SELECT product, stripe_subscription_id, outcome, error_code, attempts, status, amount_minor, currency,
+                    interval, quantity, cancel_at_period_end
+               FROM billing_snapshot_rows
+              WHERE snapshot_day = ?`,
+          )
+          .bind(day)
+          .all<StoredProgressRow>()
+      ).results,
+    catch: () => new Error("database"),
+  });
+}
+
+function saveSnapshotProgress(
+  database: D1Database,
+  day: string,
+  writes: readonly SnapshotProgressWrite[],
+  timestamp: number,
+): Effect.Effect<void, BillingSnapshotError> {
+  if (writes.length === 0) return Effect.void;
+  const statement = database.prepare(
+    `INSERT INTO billing_snapshot_rows(
+       snapshot_day, product, stripe_subscription_id, outcome, error_code, attempts, status, amount_minor, currency,
+       interval, quantity, cancel_at_period_end, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(snapshot_day, product, stripe_subscription_id) DO UPDATE SET
+       outcome = excluded.outcome,
+       error_code = excluded.error_code,
+       attempts = excluded.attempts,
+       status = excluded.status,
+       amount_minor = excluded.amount_minor,
+       currency = excluded.currency,
+       interval = excluded.interval,
+       quantity = excluded.quantity,
+       cancel_at_period_end = excluded.cancel_at_period_end,
+       updated_at = excluded.updated_at`,
+  );
+  return Effect.tryPromise({
+    try: () =>
+      database.batch(
+        writes.map(({ row, state }) => {
+          const sample = state.kind === "counted" ? state.sample : null;
+          return statement.bind(
+            day,
+            row.product,
+            row.stripe_subscription_id,
+            state.kind,
+            state.kind === "skipped" ? state.code : state.kind === "retry" ? "stripe" : null,
+            state.kind === "retry" ? state.attempts : 0,
+            sample?.status ?? null,
+            sample?.amountMinor ?? null,
+            sample?.currency ?? null,
+            sample?.interval ?? null,
+            sample?.quantity ?? null,
+            sample ? (sample.cancelAtPeriodEnd ? 1 : 0) : null,
+            timestamp,
+          );
+        }),
+      ),
+    catch: () => snapshotError("database"),
+  }).pipe(Effect.asVoid);
+}
+
+function deleteSnapshotProgress(database: D1Database, day: string): Effect.Effect<void, unknown> {
+  return Effect.tryPromise({
+    try: () => database.prepare("DELETE FROM billing_snapshot_rows WHERE snapshot_day <= ?").bind(day).run(),
+    catch: () => new Error("database"),
+  }).pipe(Effect.asVoid);
+}
 
 function utcDay(timestamp: number): string {
   return new Date(timestamp).toISOString().slice(0, 10);

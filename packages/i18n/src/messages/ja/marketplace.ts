@@ -90,6 +90,8 @@ export const messages = {
   "marketplace.app.partialTitle": "{name} は完了していません",
   "marketplace.app.partialDescription":
     "一部のアプリまたはスキルがインストールされていません。再接続するとインストールされます。",
+  "marketplace.app.pausedTitle": "{name} はオフです",
+  "marketplace.app.pausedDescription": "エージェントは {name} のツールを使えません。再接続するとオンになります。",
   "marketplace.app.notConnected": "未接続",
   "marketplace.app.paused": "一時停止中",
   "marketplace.app.custom": "MCP サーバー",
@@ -145,6 +147,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "X でポストに返信し、@openbot_ をメンションします。回答は X チャットに届きます。",
   "marketplace.app.onePasswordCategory": "ログインと認証情報の管理",
   "marketplace.app.yourApps": "あなたのアプリ",
+  "marketplace.app.off": "オフ",
   "marketplace.app.addCustom": "カスタムを追加",
   "marketplace.app.server": "サーバー",
   "marketplace.app.command": "コマンド",

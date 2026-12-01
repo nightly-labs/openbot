@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentEvent, BrowserTab, ConversationSnapshot } from "@openbot/contracts/ipc";
-import { uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
+import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
 import { Effect } from "effect";
 import { AttentionRegistry } from "../src/backend/agent/attention-registry";
 import { vaultRequestFormSpec } from "../src/backend/agent/prompts";
@@ -28,6 +28,7 @@ interface AgentAnswer {
   status?: string;
   next?: string;
   secureInput?: string;
+  page?: string;
 }
 
 class RecordingClient extends CodexAppServerClient {
@@ -74,6 +75,8 @@ const tabs: BrowserTab[] = [
 ];
 const events: AgentEvent[] = [];
 const browserLog: string[] = [];
+const takenTabs = new Set<string>();
+let takeoverStart: Promise<boolean> | undefined;
 const submitted: string[] = [];
 let fillFailure: Error | undefined;
 
@@ -116,11 +119,15 @@ const registry = new AttentionRegistry({
       ),
     prepareSecret: () => Effect.sync(preparedSecret),
     beginTakeover: (tabId) =>
-      Effect.sync(() => {
+      Effect.promise(async () => {
         browserLog.push(`begin:${tabId}`);
+        const reloaded = takeoverStart ? await takeoverStart : false;
+        takenTabs.add(tabId);
+        return reloaded;
       }),
     endTakeover: (tabId) => {
       browserLog.push(`end:${tabId}`);
+      takenTabs.delete(tabId);
     },
   },
   hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
@@ -296,6 +303,41 @@ try {
     return other;
   });
 
+  await step("a turn that ends while the host reloads a stuck page leaves the tab free", async () => {
+    let finishReload: (reloaded: boolean) => void = () => {};
+    takeoverStart = new Promise((done) => {
+      finishReload = done;
+    });
+    const begun = browserLog.length;
+    const shown = count("browser-takeover-requested");
+    const waiting = call("request_takeover", "turn-reload-1");
+    while (!browserLog.slice(begun).includes(`begin:${TAB}`)) await new Promise((done) => setImmediate(done));
+    registry.clearForTurn(THREAD, "turn-reload-1", true);
+    finishReload(true);
+    const answer = answerOf(await waiting);
+    takeoverStart = undefined;
+    assert.equal(answer.status, "cancelled");
+    assert.equal(count("browser-takeover-requested"), shown, "a card was shown for an ended turn");
+    assert(!takenTabs.has(TAB), "the tab stayed under takeover after the turn ended");
+    return answer;
+  });
+
+  await step("the agent hears that the host reloaded a stuck page before the takeover", async () => {
+    takeoverStart = Promise.resolve(true);
+    const shown = count("browser-takeover-requested");
+    const waiting = call("request_takeover", "turn-reload-2");
+    await cardShown(shown);
+    takeoverStart = undefined;
+    const requestId = openCards()[0]?.requestId;
+    assert(requestId !== undefined);
+    await runCauseEffect(registry.respondToBrowserTakeover({ requestId, decision: "complete" }));
+    const answer = answerOf(await waiting);
+    assert.equal(answer.status, "completed");
+    assert.match(answer.page ?? "", /reloaded it before the user took over/u);
+    assert(!takenTabs.has(TAB));
+    return answer;
+  });
+
   await step("a question detaches before the deadline", async () => {
     const id = nextRequest++;
     registry.surfaceDynamicPrompt(client, {
@@ -348,7 +390,7 @@ try {
                 candidate.ownerAgentId === params.ownerAgentId &&
                 candidate.ownerThreadId === params.threadId,
             ),
-          beginTakeover: () => Effect.void,
+          beginTakeover: () => Effect.succeed(false),
           endTakeover: () => {},
         },
         hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
@@ -412,6 +454,87 @@ try {
     }
   });
 
+  await step("a confirm card answers a provider deadline first, stays open, and its answer comes late", async () => {
+    const lateAnswers: string[] = [];
+    const cardRegistry = new AttentionRegistry({
+      conversation: {
+        agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
+        publicThreadId: (_agentId, threadId) => threadId,
+        ensureSnapshot: () => snapshot,
+        emitConversation: () => {
+          snapshot.revision += 1;
+        },
+      },
+      browser: {
+        listTabs: () => tabs,
+        toolCanUseTab: () => false,
+        beginTakeover: () => Effect.succeed(false),
+        endTakeover: () => {},
+      },
+      hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
+      routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
+      emit: (event) => events.push(event),
+      emitError: () => {},
+      emitRuntimeSnapshot: () => {},
+      lateAnswerTarget: () => ({}),
+      sendLateAnswer: (_agentId, _target, text) => lateAnswers.push(text),
+    });
+    const surface = (turnId: string, spec: UiBlockSpec, deadline: boolean) => {
+      const id = nextRequest++;
+      cardRegistry.surfaceUiBlock(
+        client,
+        {
+          id,
+          method: "item/tool/call",
+          params: { threadId: THREAD, turnId, callId: `call-${id}`, namespace: "openbot", tool: "ask_ui" },
+          ...(deadline ? { detachAfterMs: DEADLINE_MS } : {}),
+        },
+        { blockId: `block-${id}`, spec },
+      );
+      return id;
+    };
+    const spec: UiBlockSpec = {
+      type: "confirm",
+      title: "Post the weekly status update?",
+      fields: [{ label: "Channel", value: "#team" }],
+      actions: [
+        { id: "post", label: "Post", style: "primary" },
+        { id: "skip", label: "Not now" },
+      ],
+    };
+    const noDeadlineId = surface("turn-card-1", spec, false);
+    const secretId = surface(
+      "turn-card-2",
+      {
+        type: "form",
+        title: "Connect the service",
+        fields: [{ id: "token", kind: "text", label: "Token", secret: true }],
+      },
+      true,
+    );
+    const id = surface("turn-card-3", spec, true);
+    const waiting = answerOf(await client.answered(id));
+    assert.equal(waiting.status, "waiting");
+    assert.equal(waiting.success, true, "the agent got a failed call");
+    assert(!client.answers.has(secretId), "a form with a secret field answered its call");
+    assert(!client.answers.has(noDeadlineId), "a card with no provider deadline answered its call");
+    const card = () => cardRegistry.runtimeAttention().pendingPrompts.find((prompt) => prompt.requestId === id);
+    assert.equal(card()?.detached, true);
+    cardRegistry.clearForTurn(THREAD, "turn-card-3", true);
+    assert(card(), "the end of the turn closed the card");
+    await runCauseEffect(
+      cardRegistry.respondToPrompt(
+        { requestId: id, answers: uiBlockAnswersFromResponse(spec, { actionId: "post" }) },
+        { sender: { id: "owner", name: "Ada" }, privileged: true },
+      ),
+    );
+    assert.equal(card(), undefined);
+    assert.deepEqual(lateAnswers, ["> Post the weekly status update?\n> \n> Channel: #team\n\nPost"]);
+    cardRegistry.clearForTurn(THREAD, "turn-card-1", true);
+    cardRegistry.clearForTurn(THREAD, "turn-card-2", true);
+    return { waiting, lateAnswer: lateAnswers[0] };
+  });
+
   const releasedAnswers: string[] = [];
   const limitedEvents: AgentEvent[] = [];
   const limitedLog: string[] = [];
@@ -438,6 +561,7 @@ try {
         beginTakeover: (tabId) =>
           Effect.sync(() => {
             limitedLog.push(`begin:${tabId}`);
+            return false;
           }),
         endTakeover: (tabId) => {
           limitedLog.push(`end:${tabId}`);
@@ -796,7 +920,7 @@ try {
                   return "submitted" as const;
                 }),
             })),
-          beginTakeover: () => Effect.void,
+          beginTakeover: () => Effect.succeed(false),
           endTakeover: () => {},
         },
         hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
@@ -911,7 +1035,7 @@ try {
                   return "submitted" as const;
                 }),
             })),
-          beginTakeover: () => Effect.void,
+          beginTakeover: () => Effect.succeed(false),
           endTakeover: () => {},
         },
         hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
@@ -988,6 +1112,11 @@ try {
       while (cards() === 0 && !unnamedAnswered) await new Promise((done) => setImmediate(done));
       const card = vaultRegistry.runtimeAttention().pendingBrowserTakeovers[0];
       assert(card?.secret, "no password card for a sign-in without loginId");
+      assert.equal(
+        card.vaultSkip,
+        "agent-script",
+        "the password card does not say that an agent script blocked the saved login",
+      );
       await runCauseEffect(
         vaultRegistry.respondToBrowserSecret({
           requestId: card.requestId,
@@ -1037,7 +1166,7 @@ try {
                   ? Effect.fail(browserFailure("The secure field changed before OpenBot could enter the value."))
                   : Effect.succeed("submitted" as const),
             })),
-          beginTakeover: () => Effect.void,
+          beginTakeover: () => Effect.succeed(false),
           endTakeover: () => {},
         },
         hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },

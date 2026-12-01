@@ -1,6 +1,7 @@
 import { randomBytes, verify } from "node:crypto";
 import type { RemoteDesktopCapabilities, ServerCompatibility } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
+import { TEAM_CLIENT_KIND_HEADER } from "@openbot/contracts/team-protocol/client-kind-v1";
 import {
   decodeTeamProtocolSupportExpanded,
   isAgentCreateRoute,
@@ -213,6 +214,7 @@ export class RemoteServerClient {
       const compatibility = yield* this.ensureCompatibility(server);
       const headers = new Headers(init.headers);
       headers.set("Authorization", `Bearer ${this.#servers.token(server)}`);
+      headers.set(TEAM_CLIENT_KIND_HEADER, "desktop");
       headers.set(TEAM_PROTOCOL_VERSION_HEADER, String(compatibility.negotiatedProtocol));
       if (this.#appVersion) {
         headers.set(TEAM_APP_VERSION_HEADER, this.#appVersion);

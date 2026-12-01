@@ -14,6 +14,15 @@ import type { ReadProviderHistory } from "./provider-history";
 
 export type AgentProvider = AgentProviderId;
 
+export const CLAUDE_CONTEXT_COMPACTION = "native";
+export const CUSTOM_ACP_CONTEXT_COMPACTION = "unsupported";
+
+export function fixedContextCompaction(provider: AgentProvider): AgentClient["contextCompaction"] {
+  if (provider === "claude") return CLAUDE_CONTEXT_COMPACTION;
+  if (provider === "acp") return CUSTOM_ACP_CONTEXT_COMPACTION;
+  return undefined;
+}
+
 export interface DiagnosticOrigin {
   readonly duringStop: boolean;
   readonly stderr?: boolean;
@@ -35,6 +44,7 @@ export interface AgentClient {
   readonly deferredMcpTools?: (externalThreadId: string) => boolean;
   readonly mcpToolsFixedAtStart?: (externalThreadId: string) => boolean;
   readonly catalogAsMcpTools?: (model: string) => boolean;
+  readonly openCodeExecute?: (model: string) => boolean;
   readonly sessionMcpServerName?: (config: McpServerConfig, cwd: string) => string;
   readonly imageInput?: (externalThreadId: string) => boolean;
   readonly structuredOutput?: boolean;
@@ -146,6 +156,10 @@ export class MissingClaudeSessionError extends Error {
     super(`Claude session not found: ${threadId}`);
     this.name = "MissingClaudeSessionError";
   }
+}
+
+export function reportsMissingClaudeSession(cause: unknown): boolean {
+  return /\bNo conversation found with session ID\b/.test(cause instanceof Error ? cause.message : String(cause));
 }
 
 export class MissingPiSessionError extends Error {

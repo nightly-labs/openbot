@@ -13,6 +13,9 @@ export const messages = {
   "server.connection.loading": "{name} wird geladen",
   "server.connection.connecting": "Verbindung mit {name} wird hergestellt",
   "server.connection.reconnecting": "Verbindung mit {name} wird wiederhergestellt",
+  "server.connection.unreachable": "{name} ist nicht erreichbar",
+  "server.connection.unreachableHint":
+    "Prüfe, ob sein Computer eingeschaltet und OpenBot geöffnet ist. Wenn ja, versuche ein anderes Netzwerk.",
   "server.connection.blocked": "{name} erfordert deine Aufmerksamkeit",
   "server.connection.nextRetry": "Nächster Versuch in {seconds} Sekunden.",
   "server.connection.wakeHint": "Verwende diesen Arbeitsbereich oder wähle „Wiederholen“, um den Server zu starten.",
@@ -438,6 +441,15 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Wie viele Threads jeder Agent gleichzeitig ausführen kann, wenn er kein eigenes Limit hat.",
   "server.settings.agentTaskLimitDefault": "Standard ({count})",
+  "server.settings.agentLimit": "Agenten auf diesem Server",
+  "server.settings.agentLimitDescription": {
+    one: "Wie viele Agenten dieser Server haben kann. Er hat jetzt {count} Agent.",
+    other: "Wie viele Agenten dieser Server haben kann. Er hat jetzt {count} Agenten.",
+  },
+  "server.settings.agentLimitDefault": "Standard ({count})",
+  "server.settings.agentLimitOldApps":
+    "Wenn dieser Server mehr als {count} Agenten hat, können sich nicht aktuelle OpenBot-Apps erst nach einem Update mit ihm verbinden.",
+  "server.settings.agentLimitLoadFailed": "Das Agentenlimit dieses Servers konnte nicht geladen werden.",
   "server.settings.mediaApprovalCredits": "Fragen bei mehr als",
   "server.settings.mediaApprovalCreditsUnit": "Credits",
   "server.settings.mediaApprovalCreditsLoadFailed":
@@ -792,4 +804,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "Du bist jetzt Eigentümer von {server}",
   "server.ownerTransfer.acceptFailed": "Die Übertragung konnte nicht angenommen werden.",
   "server.ownerTransfer.declineFailed": "Die Übertragung konnte nicht abgelehnt werden.",
+  "server.settings.privacyTitle": "Datenschutz",
+  "server.settings.remoteChatContent": "Externe Inhalte in Chats laden",
+  "server.settings.remoteChatContentDescription":
+    "Bilder, Website-Symbole, Diagramme und Seiten in Chats zeigen, die Inhalte von anderen Websites laden. Wenn das aus ist, werden diese Inhalte erst nach einem Klick geladen, sodass andere Websites nicht erfahren, wann ein Chat geöffnet wird. Das gilt für alle auf diesem Server.",
 } as const satisfies PartialTranslation<typeof source>;

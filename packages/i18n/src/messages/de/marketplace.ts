@@ -96,6 +96,8 @@ export const messages = {
   "marketplace.app.partialTitle": "{name} ist nicht vollständig",
   "marketplace.app.partialDescription":
     "Einige Apps oder Skills sind nicht installiert. „Neu verbinden“ installiert sie.",
+  "marketplace.app.pausedTitle": "{name} ist ausgeschaltet",
+  "marketplace.app.pausedDescription": "Agenten bekommen die Tools von {name} nicht. „Neu verbinden“ schaltet es ein.",
   "marketplace.app.notConnected": "Nicht verbunden",
   "marketplace.app.paused": "Pausiert",
   "marketplace.app.custom": "MCP-Server",
@@ -153,6 +155,7 @@ export const messages = {
     "Antworte auf X auf einen Post und erwähne @openbot_. Die Antwort wartet im X-Chat.",
   "marketplace.app.onePasswordCategory": "Verwaltung von Anmeldungen und Zugangsdaten",
   "marketplace.app.yourApps": "Deine Apps",
+  "marketplace.app.off": "Aus",
   "marketplace.app.addCustom": "Eigene hinzufügen",
   "marketplace.app.server": "Server",
   "marketplace.app.command": "Befehl",

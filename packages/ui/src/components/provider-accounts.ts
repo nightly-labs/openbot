@@ -3,6 +3,7 @@ import {
   type AgentProviderId,
   type ClientAgentModelOption,
   DEFAULT_PROVIDER_ACCOUNT_ID,
+  type ProviderAccountPoolStrategy,
   type ProviderAccountStatus,
   type ProviderUsageResetOutcome,
   type ProviderUsageResets,
@@ -26,7 +27,15 @@ export interface ProviderAccountActions {
   usageResets?: ((provider: AgentProviderId) => Promise<readonly ProviderUsageResets[]>) | undefined;
   resetUsage?: ((provider: AgentProviderId, accountId: string) => Promise<ProviderUsageResetOutcome>) | undefined;
   signOut?: ((provider: AgentProviderId) => Promise<void>) | undefined;
-  setPool?: ((provider: AgentProviderId, enabled: boolean, leftOut: readonly string[]) => Promise<void>) | undefined;
+  setPool?:
+    | ((
+        provider: AgentProviderId,
+        enabled: boolean,
+        leftOut: readonly string[],
+        strategy?: ProviderAccountPoolStrategy,
+      ) => Promise<void>)
+    | undefined;
+  poolStrategy?: boolean | undefined;
   setLiveVoiceAccount?: ((accountId: string | null) => Promise<void>) | undefined;
   maxAccounts?: number | undefined;
   local?: boolean | undefined;
@@ -34,7 +43,7 @@ export interface ProviderAccountActions {
 
 export function providerAccountName(
   t: AppTranslate,
-  accounts: readonly Pick<ProviderAccountStatus, "id" | "label" | "email">[],
+  accounts: readonly Pick<ProviderAccountStatus, "id" | "label" | "email" | "usesApiKey">[],
   accountId: string,
 ): string {
   const index = Math.max(
@@ -46,7 +55,7 @@ export function providerAccountName(
   return (
     account?.label ||
     (sharesEmail ? null : account?.email) ||
-    (account && isApiKeyAccount(account.id) ? t("provider.account.apiKey") : null) ||
+    (account && (account.usesApiKey || isApiKeyAccount(account.id)) ? t("provider.account.apiKey") : null) ||
     t("provider.account.numbered", { number: index + 1 })
   );
 }
@@ -86,7 +95,8 @@ export function accountCodeSignInOffered(provider: string, actions: ProviderAcco
   return (
     codeSignIn === "device" ||
     (codeSignIn === "paste" && actions.pasteCodeSignIn === true) ||
-    (descriptor.windowsCodeSignIn === "paste" && actions.windowsCodeSignIn === true)
+    (descriptor.windowsCodeSignIn === "paste" && actions.windowsCodeSignIn === true) ||
+    (descriptor.localCodeSignIn === "paste" && actions.local === true && actions.pasteCodeSignIn === true)
   );
 }
 

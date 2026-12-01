@@ -4,6 +4,7 @@ import { Dynamic } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import type { BrowseLists } from "./MarketplaceBrowse";
 import { AppMark } from "./MarketplaceParts";
+import { customServerOff } from "./marketplace-model";
 import {
   MARKETPLACE_TAB_LABEL,
   MARKETPLACE_TABS,
@@ -74,12 +75,16 @@ export function MarketplaceNav(props: { scope: MarketplaceScope; lists: BrowseLi
                     class="settings-modal-nav-item marketplace-nav-item marketplace-nav-app"
                     data-cuelume-tap="navigate"
                     aria-current={appCurrent(app().id)}
+                    data-off={customServerOff(app()) ? "" : undefined}
                     onClick={() => nav().show("apps", { kind: "app", id: app().id })}
                   >
                     <span class="marketplace-nav-mark">
                       <AppMark app={app()} />
                     </span>
                     <span class="marketplace-nav-name">{app().name}</span>
+                    <Show when={customServerOff(app())}>
+                      <span class="marketplace-nav-off">{t("marketplace.app.off")}</span>
+                    </Show>
                     <Show when={app().status === "attention"}>
                       <TriangleAlert class="marketplace-nav-warning" aria-hidden="true" />
                       <span class="marketplace-visually-hidden">{t("marketplace.app.attention")}</span>

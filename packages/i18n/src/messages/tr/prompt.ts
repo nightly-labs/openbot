@@ -45,7 +45,7 @@ export const messages = {
   "prompt.browser.title.pending": "{host} üzerinde adımı tamamlayın",
   "prompt.browser.cancelled": "İptal edildi",
   "prompt.browser.reload":
-    "OpenBot parolayı veya kodu girmeyi tamamlayamadı. Sayfayı kontrol edin ve eksik olanı girin. Oturum açma işlemini tamamlayın, ardından “Tamamladım” seçeneğini seçmeden önce tarayıcı sayfasını yenileyin. Sayfa incelemesi, sayfa yeniden yüklenene kadar engellenir.",
+    "OpenBot parolayı veya kodu girmeyi tamamlayamadı. Alanlar yeniden boş olabilir. Tüm değerleri yeniden girin ve sayfadaki doğrulamaları tamamlayın. Oturum açma işlemini tamamlayın, ardından “Tamamladım” seçeneğini seçmeden önce tarayıcı sayfasını yenileyin. Sayfa incelemesi, sayfa yeniden yüklenene kadar engellenir.",
   "prompt.browser.continuing": "{name} devam ediyor.",
   "prompt.browser.cancelledBody": "Tarayıcı adımı iptal edildi.",
   "prompt.browser.pendingBody":
@@ -82,6 +82,8 @@ export const messages = {
   "prompt.mediaApproval.setDefault": "Varsayılan yap",
   "prompt.mediaApproval.perImage": "görsel başına",
   "prompt.mediaApproval.forSeconds": "{count} sn için",
+  "prompt.mediaApproval.freeCredits": "Ücretsiz kredi",
+  "prompt.mediaApproval.paidOnly": "Yalnızca ücretli kredi",
   "prompt.mediaApproval.defaultFailed": "Varsayılan model kaydedilemedi. Yeniden deneyin.",
   "prompt.creditsHold.needMore": "Daha fazla krediye ihtiyacım var",
   "prompt.creditsHold.cannotUse": "Kredi kullanamıyorum",
