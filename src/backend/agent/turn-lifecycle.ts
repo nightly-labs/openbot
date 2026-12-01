@@ -2750,7 +2750,7 @@ export class TurnLifecycle {
       const failedOver = movesToBackup && openDeliveries.length > 0;
       const answeredOnly = movesToBackup && openDeliveries.length === 0;
       const mayRunHere =
-        !failedOver &&
+        !movesToBackup &&
         (mayRunAgain || (failedOnProvider && tokenRefused)) &&
         failedKey !== null &&
         deliveries.length > 0 &&
