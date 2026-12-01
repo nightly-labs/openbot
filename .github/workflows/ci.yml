@@ -1652,7 +1652,7 @@ jobs:
     needs: detect
     if: needs.detect.outputs.api == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -1739,6 +1739,18 @@ jobs:
         with:
           name: host-truth-shadow-report
           path: .openbot-build/host-truth-shadow/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Run the session truth shadow E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:session-truth-shadow
+      - name: Upload the session truth shadow report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: session-truth-shadow-report
+          path: .openbot-build/session-truth-shadow/report.json
           if-no-files-found: ignore
           retention-days: 7
 
