@@ -54,6 +54,10 @@ export function mobileCatalog(locale: TranslatedLocale): PartialTranslation<AppM
       const catalog: typeof import("./messages/ru/mobile") = require("./messages/ru/mobile");
       return catalog.ruMobile;
     }
+    case "th": {
+      const catalog: typeof import("./messages/th/mobile") = require("./messages/th/mobile");
+      return catalog.thMobile;
+    }
     case "tr": {
       const catalog: typeof import("./messages/tr/mobile") = require("./messages/tr/mobile");
       return catalog.trMobile;

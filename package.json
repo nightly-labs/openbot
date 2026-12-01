@@ -286,6 +286,7 @@
     "test:devin-steer": "bun scripts/devin-steer-e2e.ts",
     "test:grok-steer": "bun scripts/grok-steer-e2e.ts",
     "test:opencode-steer": "bun scripts/opencode-steer-e2e.ts && bun scripts/opencode-late-steer-e2e.ts",
+    "test:opencode-instructions-once": "bun scripts/opencode-instructions-once-e2e.ts",
     "test:custom-agent-steer": "bun scripts/custom-agent-steer-e2e.ts",
     "test:grok-question": "bun scripts/grok-question-e2e.ts",
     "test:grok-partial-model-list": "bun scripts/grok-partial-model-list-e2e.ts",
@@ -335,7 +336,8 @@
     "test:mcp-server-unreadable-row": "bun scripts/mcp-server-unreadable-row-e2e.ts",
     "test:mcp-own-sign-in": "bun scripts/mcp-own-sign-in-e2e.ts",
     "test:mcp-tool-consent": "bun scripts/mcp-tool-consent-e2e.ts",
-    "test:agent-mcp-tools": "bun scripts/agent-mcp-tools-e2e.ts",
+    "test:mcp-stdio-relay-slow-start": "tsx scripts/mcp-stdio-relay-slow-start-e2e.ts",
+    "test:agent-mcp-tools": "bun scripts/agent-mcp-tools-e2e.ts && bun run test:mcp-stdio-relay-slow-start",
     "test:agent-update-agents": "bun scripts/agent-update-agents-e2e.ts",
     "test:ui-blocks": "bun scripts/ui-blocks-e2e.ts",
     "test:composer-attachments": "bun scripts/composer-attachments-e2e.ts",
@@ -599,6 +601,7 @@
     "test:d1-request-session": "bun apps/auth-api/scripts/d1-request-session-e2e.ts",
     "test:host-list-batch": "bun apps/auth-api/scripts/host-list-batch-e2e.ts",
     "test:worker-cost": "bun apps/auth-api/scripts/worker-cost-e2e.ts --no-build",
+    "test:billing-d1-split": "bun apps/auth-api/scripts/billing-d1-split-e2e.ts --no-build",
     "test:owner-transfer-host-list": "bun apps/auth-api/scripts/owner-transfer-host-list-e2e.ts",
     "test:owner-transfer-host-drop": "bun scripts/owner-transfer-host-drop-e2e.ts",
     "test:account-activity-reporter": "bun scripts/account-activity-reporter-e2e.ts",
@@ -784,6 +787,7 @@
   ],
   "overrides": {
     "shell-quote": "1.12.0",
-    "proxy-addr": "2.0.8"
+    "proxy-addr": "2.0.8",
+    "cross-spawn": "7.1.2"
   }
 }
