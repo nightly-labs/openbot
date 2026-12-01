@@ -298,6 +298,9 @@ jobs:
       - name: Run the Signal host home ingress E2E test
         if: ${{ !cancelled() }}
         run: bun run test:signal-host-home-ingress
+      - name: Run the revocation latency E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:revocation-latency
       - name: Run the Signal ingress resume E2E test
         if: ${{ !cancelled() }}
         run: bun run test:signal-ingress-resume
@@ -377,6 +380,7 @@ jobs:
             .openbot-build/signal-ingress-resume/
             .openbot-build/ingress-combined-tickets-e2e/
             .openbot-build/signal-host-home-ingress/
+            .openbot-build/revocation-latency-e2e/
             .openbot-build/host-signal-home-follow-e2e/
             .openbot-build/remote-protocol-e2e/
             .openbot-build/d1-request-session-e2e/
@@ -1671,6 +1675,17 @@ jobs:
 
       - name: Run the account Worker cost E2E test
         run: bun run test:worker-cost
+      - name: Run the revocation latency E2E test
+        if: ${{ !cancelled() && needs.detect.outputs.remote != 'true' }}
+        run: bun run test:revocation-latency
+      - name: Upload the revocation latency report
+        if: ${{ !cancelled() && needs.detect.outputs.remote != 'true' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: revocation-latency-report
+          path: .openbot-build/revocation-latency-e2e/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload the account Worker cost report
         if: ${{ !cancelled() }}
