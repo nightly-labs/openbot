@@ -50,6 +50,14 @@ function readBody(request: IncomingMessage): Promise<string> {
   });
 }
 
+function parseJson(text: string) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 function sse(data: unknown): string {
   return `data: ${JSON.stringify(data)}${NL}${NL}`;
 }
@@ -77,12 +85,22 @@ const model = createServer(async (request: IncomingMessage, response: ServerResp
 
 const mcp = createServer(async (request: IncomingMessage, response: ServerResponse) => {
   const body = await readBody(request);
+  if (request.method === "POST" && request.url?.startsWith("/broken")) {
+    response.writeHead(500);
+    response.end();
+    return;
+  }
   if (request.method !== "POST" || !request.url?.startsWith("/mcp")) {
     response.writeHead(405);
     response.end();
     return;
   }
-  const message = JSON.parse(body);
+  const message = parseJson(body);
+  if (message === null) {
+    response.writeHead(400);
+    response.end();
+    return;
+  }
   const id = isRecord(message) ? message.id : undefined;
   const method = getString(message, "method");
   if (id === undefined) {
@@ -130,7 +148,7 @@ async function runCase(
   name: string,
   delayMs: number,
   cli: AgentCliInfo,
-  server: McpServerConfig,
+  servers: McpServerConfig[],
   workspace: string,
   stop = false,
 ): Promise<CaseReport> {
@@ -140,7 +158,7 @@ async function runCase(
   const client = requireProviderDriver("grok").createClient(cli, 60_000, {
     apiKey: () => null,
     customProviders: () => [],
-    mcpServers: () => [server],
+    mcpServers: () => servers,
   });
   clients.push(client);
   client.start();
@@ -203,7 +221,13 @@ try {
     headers: [],
   };
 
-  const slow = await runCase("server ready after 3 s", 3_000, cli, server, workspace);
+  const broken: McpServerConfig = {
+    ...server,
+    id: "broken",
+    name: "broken",
+    url: `http://127.0.0.1:${mcpPort}/broken`,
+  };
+  const slow = await runCase("server ready after 3 s, another fails at once", 3_000, cli, [server, broken], workspace);
   assert.equal(slow.status, "completed");
   assert.ok(slow.mcpReadyAfterMs !== null, "Grok lists the tools of the slow server.");
   assert.ok(
@@ -212,7 +236,7 @@ try {
   );
   assert.equal(slow.connectingNoteSent, false, "The model gets no 'still connecting' note.");
 
-  const stalled = await runCase("server not ready in 10 s", 30_000, cli, server, workspace);
+  const stalled = await runCase("server not ready in 10 s", 30_000, cli, [server], workspace);
   assert.equal(stalled.status, "completed");
   assert.ok(
     stalled.firstModelRequestAfterMs !== null &&
@@ -222,7 +246,7 @@ try {
   );
   assert.equal(stalled.connectingNoteSent, true, "Grok still tells the model about a server that is not ready.");
 
-  const interrupted = await runCase("Stop while the server connects", 30_000, cli, server, workspace, true);
+  const interrupted = await runCase("Stop while the server connects", 30_000, cli, [server], workspace, true);
   assert.equal(interrupted.status, "interrupted");
   assert.ok(interrupted.turnMs < STARTUP_WAIT_MS, "Stop ends the wait at once.");
   assert.equal(interrupted.firstModelRequestAfterMs, null, "A stopped message is not sent to the model.");
