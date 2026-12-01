@@ -93,6 +93,7 @@ export function serverSupportsCapability(
       capability === "host-timezone-v1" ||
       capability === "host-signal-home-v1" ||
       capability === "host-turn-limits-v1" ||
+      capability === "host-agent-limit-v1" ||
       capability === "host-restart-v1" ||
       capability === "host-appearance-v1" ||
       capability === "agent-memory-limit-v1" ||
@@ -162,6 +163,7 @@ export function serverSupportsCapability(
       capability === "workflow-folders-v1" ||
       capability === "workflow-presence-v1" ||
       capability === "vault-import-v1" ||
+      capability === "plugin-catalog-v1" ||
       capability === "agent-waits-v1" ||
       capability === "agent-queue-task-v1" ||
       capability === "background-processes-v1" ||

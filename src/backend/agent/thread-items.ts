@@ -17,6 +17,7 @@ import {
   MissingClaudeSessionError,
   MissingPiSessionError,
   RequestTimeoutError,
+  reportsMissingClaudeSession,
 } from "../agent-client";
 import { AppServerError } from "../app-server-client";
 import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
@@ -187,7 +188,9 @@ function isFailedOpenCodeCompaction(provider: AgentProvider, message: string): b
 function isUnsendableOpenCodeMedia(provider: AgentProvider, message: string): boolean {
   return (
     provider === "opencode" &&
-    /\bMedia strings must be base64\b|\bLocal file references must be read with Media\.file\b/i.test(message)
+    /\bMedia strings must be base64\b|\bLocal file references must be read with Media\.file\b|\bImage could not be decoded\b/i.test(
+      message,
+    )
   );
 }
 
@@ -196,7 +199,7 @@ function isMuseMcpStartupFault(provider: AgentProvider, message: string): boolea
 }
 
 function isMissingClaudeSession(provider: AgentProvider, message: string): boolean {
-  return provider === "claude" && /\bNo conversation found with session ID\b/.test(message);
+  return provider === "claude" && reportsMissingClaudeSession(message);
 }
 
 function isMissingOpenCodeSession(provider: AgentProvider, message: string): boolean {
