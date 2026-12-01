@@ -46,6 +46,7 @@ import { Route as HomeNlRouteImport } from './routes/_home/nl'
 import { Route as HomePlRouteImport } from './routes/_home/pl'
 import { Route as HomePtRouteImport } from './routes/_home/pt'
 import { Route as HomeRuRouteImport } from './routes/_home/ru'
+import { Route as HomeThRouteImport } from './routes/_home/th'
 import { Route as HomeTrRouteImport } from './routes/_home/tr'
 import { Route as HomeZhRouteImport } from './routes/_home/zh'
 import { Route as PricingPricingRouteImport } from './routes/_pricing/pricing'
@@ -96,6 +97,7 @@ import { Route as ContactNlContactRouteImport } from './routes/_contact/nl/conta
 import { Route as ContactPlContactRouteImport } from './routes/_contact/pl/contact'
 import { Route as ContactPtContactRouteImport } from './routes/_contact/pt/contact'
 import { Route as ContactRuContactRouteImport } from './routes/_contact/ru/contact'
+import { Route as ContactThContactRouteImport } from './routes/_contact/th/contact'
 import { Route as ContactTrContactRouteImport } from './routes/_contact/tr/contact'
 import { Route as ContactZhContactRouteImport } from './routes/_contact/zh/contact'
 import { Route as PricingArPricingRouteImport } from './routes/_pricing/ar/pricing'
@@ -110,6 +112,7 @@ import { Route as PricingNlPricingRouteImport } from './routes/_pricing/nl/prici
 import { Route as PricingPlPricingRouteImport } from './routes/_pricing/pl/pricing'
 import { Route as PricingPtPricingRouteImport } from './routes/_pricing/pt/pricing'
 import { Route as PricingRuPricingRouteImport } from './routes/_pricing/ru/pricing'
+import { Route as PricingThPricingRouteImport } from './routes/_pricing/th/pricing'
 import { Route as PricingTrPricingRouteImport } from './routes/_pricing/tr/pricing'
 import { Route as PricingZhPricingRouteImport } from './routes/_pricing/zh/pricing'
 import { Route as TeamsArTeamsRouteImport } from './routes/_teams/ar/teams'
@@ -124,6 +127,7 @@ import { Route as TeamsNlTeamsRouteImport } from './routes/_teams/nl/teams'
 import { Route as TeamsPlTeamsRouteImport } from './routes/_teams/pl/teams'
 import { Route as TeamsPtTeamsRouteImport } from './routes/_teams/pt/teams'
 import { Route as TeamsRuTeamsRouteImport } from './routes/_teams/ru/teams'
+import { Route as TeamsThTeamsRouteImport } from './routes/_teams/th/teams'
 import { Route as TeamsTrTeamsRouteImport } from './routes/_teams/tr/teams'
 import { Route as TeamsZhTeamsRouteImport } from './routes/_teams/zh/teams'
 import { Route as ApiBrowserSplatRouteImport } from './routes/api/browser/$'
@@ -266,6 +270,7 @@ import { Route as V2HostingServersServerIdRestartRouteImport } from './routes/v2
 import { Route as V2HostingServersServerIdStatusRouteImport } from './routes/v2/hosting/servers/$serverId/status'
 import { Route as V2HostingServersServerIdWakeRouteImport } from './routes/v2/hosting/servers/$serverId/wake'
 import { Route as V2RemoteHostsHostIdIndexRouteImport } from './routes/v2/remote/hosts/$hostId/index'
+import { Route as V2RemoteHostsHostIdAndroidLiveUpdateRouteImport } from './routes/v2/remote/hosts/$hostId/android-live-update'
 import { Route as V2RemoteHostsHostIdAndroidNotificationRouteImport } from './routes/v2/remote/hosts/$hostId/android-notification'
 import { Route as V2RemoteHostsHostIdAppearanceRouteImport } from './routes/v2/remote/hosts/$hostId/appearance'
 import { Route as V2RemoteHostsHostIdCheckoutRouteImport } from './routes/v2/remote/hosts/$hostId/checkout'
@@ -491,6 +496,11 @@ const HomePtRoute = HomePtRouteImport.update({
 const HomeRuRoute = HomeRuRouteImport.update({
   id: '/ru',
   path: '/ru',
+  getParentRoute: () => HomeRoute,
+} as any)
+const HomeThRoute = HomeThRouteImport.update({
+  id: '/th',
+  path: '/th',
   getParentRoute: () => HomeRoute,
 } as any)
 const HomeTrRoute = HomeTrRouteImport.update({
@@ -743,6 +753,11 @@ const ContactRuContactRoute = ContactRuContactRouteImport.update({
   path: '/ru/contact',
   getParentRoute: () => ContactRoute,
 } as any)
+const ContactThContactRoute = ContactThContactRouteImport.update({
+  id: '/th/contact',
+  path: '/th/contact',
+  getParentRoute: () => ContactRoute,
+} as any)
 const ContactTrContactRoute = ContactTrContactRouteImport.update({
   id: '/tr/contact',
   path: '/tr/contact',
@@ -813,6 +828,11 @@ const PricingRuPricingRoute = PricingRuPricingRouteImport.update({
   path: '/ru/pricing',
   getParentRoute: () => PricingRoute,
 } as any)
+const PricingThPricingRoute = PricingThPricingRouteImport.update({
+  id: '/th/pricing',
+  path: '/th/pricing',
+  getParentRoute: () => PricingRoute,
+} as any)
 const PricingTrPricingRoute = PricingTrPricingRouteImport.update({
   id: '/tr/pricing',
   path: '/tr/pricing',
@@ -881,6 +901,11 @@ const TeamsPtTeamsRoute = TeamsPtTeamsRouteImport.update({
 const TeamsRuTeamsRoute = TeamsRuTeamsRouteImport.update({
   id: '/ru/teams',
   path: '/ru/teams',
+  getParentRoute: () => TeamsRoute,
+} as any)
+const TeamsThTeamsRoute = TeamsThTeamsRouteImport.update({
+  id: '/th/teams',
+  path: '/th/teams',
   getParentRoute: () => TeamsRoute,
 } as any)
 const TeamsTrTeamsRoute = TeamsTrTeamsRouteImport.update({
@@ -1636,6 +1661,12 @@ const V2RemoteHostsHostIdIndexRoute =
     path: '/v2/remote/hosts/$hostId/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const V2RemoteHostsHostIdAndroidLiveUpdateRoute =
+  V2RemoteHostsHostIdAndroidLiveUpdateRouteImport.update({
+    id: '/v2/remote/hosts/$hostId/android-live-update',
+    path: '/v2/remote/hosts/$hostId/android-live-update',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const V2RemoteHostsHostIdAndroidNotificationRoute =
   V2RemoteHostsHostIdAndroidNotificationRouteImport.update({
     id: '/v2/remote/hosts/$hostId/android-notification',
@@ -1934,6 +1965,7 @@ export interface FileRoutesByFullPath {
   '/pl': typeof HomePlRoute
   '/pt': typeof HomePtRoute
   '/ru': typeof HomeRuRoute
+  '/th': typeof HomeThRoute
   '/tr': typeof HomeTrRoute
   '/zh': typeof HomeZhRoute
   '/pricing': typeof PricingPricingRoute
@@ -1984,6 +2016,7 @@ export interface FileRoutesByFullPath {
   '/pl/contact': typeof ContactPlContactRoute
   '/pt/contact': typeof ContactPtContactRoute
   '/ru/contact': typeof ContactRuContactRoute
+  '/th/contact': typeof ContactThContactRoute
   '/tr/contact': typeof ContactTrContactRoute
   '/zh/contact': typeof ContactZhContactRoute
   '/ar/pricing': typeof PricingArPricingRoute
@@ -1998,6 +2031,7 @@ export interface FileRoutesByFullPath {
   '/pl/pricing': typeof PricingPlPricingRoute
   '/pt/pricing': typeof PricingPtPricingRoute
   '/ru/pricing': typeof PricingRuPricingRoute
+  '/th/pricing': typeof PricingThPricingRoute
   '/tr/pricing': typeof PricingTrPricingRoute
   '/zh/pricing': typeof PricingZhPricingRoute
   '/ar/teams': typeof TeamsArTeamsRoute
@@ -2012,6 +2046,7 @@ export interface FileRoutesByFullPath {
   '/pl/teams': typeof TeamsPlTeamsRoute
   '/pt/teams': typeof TeamsPtTeamsRoute
   '/ru/teams': typeof TeamsRuTeamsRoute
+  '/th/teams': typeof TeamsThTeamsRoute
   '/tr/teams': typeof TeamsTrTeamsRoute
   '/zh/teams': typeof TeamsZhTeamsRoute
   '/api/browser/$': typeof ApiBrowserSplatRoute
@@ -2151,6 +2186,7 @@ export interface FileRoutesByFullPath {
   '/v2/hosting/servers/$serverId/restart': typeof V2HostingServersServerIdRestartRoute
   '/v2/hosting/servers/$serverId/status': typeof V2HostingServersServerIdStatusRoute
   '/v2/hosting/servers/$serverId/wake': typeof V2HostingServersServerIdWakeRoute
+  '/v2/remote/hosts/$hostId/android-live-update': typeof V2RemoteHostsHostIdAndroidLiveUpdateRoute
   '/v2/remote/hosts/$hostId/android-notification': typeof V2RemoteHostsHostIdAndroidNotificationRoute
   '/v2/remote/hosts/$hostId/appearance': typeof V2RemoteHostsHostIdAppearanceRoute
   '/v2/remote/hosts/$hostId/checkout': typeof V2RemoteHostsHostIdCheckoutRoute
@@ -2233,6 +2269,7 @@ export interface FileRoutesByTo {
   '/pl': typeof HomePlRoute
   '/pt': typeof HomePtRoute
   '/ru': typeof HomeRuRoute
+  '/th': typeof HomeThRoute
   '/tr': typeof HomeTrRoute
   '/zh': typeof HomeZhRoute
   '/pricing': typeof PricingPricingRoute
@@ -2283,6 +2320,7 @@ export interface FileRoutesByTo {
   '/pl/contact': typeof ContactPlContactRoute
   '/pt/contact': typeof ContactPtContactRoute
   '/ru/contact': typeof ContactRuContactRoute
+  '/th/contact': typeof ContactThContactRoute
   '/tr/contact': typeof ContactTrContactRoute
   '/zh/contact': typeof ContactZhContactRoute
   '/ar/pricing': typeof PricingArPricingRoute
@@ -2297,6 +2335,7 @@ export interface FileRoutesByTo {
   '/pl/pricing': typeof PricingPlPricingRoute
   '/pt/pricing': typeof PricingPtPricingRoute
   '/ru/pricing': typeof PricingRuPricingRoute
+  '/th/pricing': typeof PricingThPricingRoute
   '/tr/pricing': typeof PricingTrPricingRoute
   '/zh/pricing': typeof PricingZhPricingRoute
   '/ar/teams': typeof TeamsArTeamsRoute
@@ -2311,6 +2350,7 @@ export interface FileRoutesByTo {
   '/pl/teams': typeof TeamsPlTeamsRoute
   '/pt/teams': typeof TeamsPtTeamsRoute
   '/ru/teams': typeof TeamsRuTeamsRoute
+  '/th/teams': typeof TeamsThTeamsRoute
   '/tr/teams': typeof TeamsTrTeamsRoute
   '/zh/teams': typeof TeamsZhTeamsRoute
   '/api/browser/$': typeof ApiBrowserSplatRoute
@@ -2450,6 +2490,7 @@ export interface FileRoutesByTo {
   '/v2/hosting/servers/$serverId/restart': typeof V2HostingServersServerIdRestartRoute
   '/v2/hosting/servers/$serverId/status': typeof V2HostingServersServerIdStatusRoute
   '/v2/hosting/servers/$serverId/wake': typeof V2HostingServersServerIdWakeRoute
+  '/v2/remote/hosts/$hostId/android-live-update': typeof V2RemoteHostsHostIdAndroidLiveUpdateRoute
   '/v2/remote/hosts/$hostId/android-notification': typeof V2RemoteHostsHostIdAndroidNotificationRoute
   '/v2/remote/hosts/$hostId/appearance': typeof V2RemoteHostsHostIdAppearanceRoute
   '/v2/remote/hosts/$hostId/checkout': typeof V2RemoteHostsHostIdCheckoutRoute
@@ -2536,6 +2577,7 @@ export interface FileRoutesById {
   '/_home/pl': typeof HomePlRoute
   '/_home/pt': typeof HomePtRoute
   '/_home/ru': typeof HomeRuRoute
+  '/_home/th': typeof HomeThRoute
   '/_home/tr': typeof HomeTrRoute
   '/_home/zh': typeof HomeZhRoute
   '/_pricing/pricing': typeof PricingPricingRoute
@@ -2587,6 +2629,7 @@ export interface FileRoutesById {
   '/_contact/pl/contact': typeof ContactPlContactRoute
   '/_contact/pt/contact': typeof ContactPtContactRoute
   '/_contact/ru/contact': typeof ContactRuContactRoute
+  '/_contact/th/contact': typeof ContactThContactRoute
   '/_contact/tr/contact': typeof ContactTrContactRoute
   '/_contact/zh/contact': typeof ContactZhContactRoute
   '/_pricing/ar/pricing': typeof PricingArPricingRoute
@@ -2601,6 +2644,7 @@ export interface FileRoutesById {
   '/_pricing/pl/pricing': typeof PricingPlPricingRoute
   '/_pricing/pt/pricing': typeof PricingPtPricingRoute
   '/_pricing/ru/pricing': typeof PricingRuPricingRoute
+  '/_pricing/th/pricing': typeof PricingThPricingRoute
   '/_pricing/tr/pricing': typeof PricingTrPricingRoute
   '/_pricing/zh/pricing': typeof PricingZhPricingRoute
   '/_teams/ar/teams': typeof TeamsArTeamsRoute
@@ -2615,6 +2659,7 @@ export interface FileRoutesById {
   '/_teams/pl/teams': typeof TeamsPlTeamsRoute
   '/_teams/pt/teams': typeof TeamsPtTeamsRoute
   '/_teams/ru/teams': typeof TeamsRuTeamsRoute
+  '/_teams/th/teams': typeof TeamsThTeamsRoute
   '/_teams/tr/teams': typeof TeamsTrTeamsRoute
   '/_teams/zh/teams': typeof TeamsZhTeamsRoute
   '/api/browser/$': typeof ApiBrowserSplatRoute
@@ -2754,6 +2799,7 @@ export interface FileRoutesById {
   '/v2/hosting/servers/$serverId/restart': typeof V2HostingServersServerIdRestartRoute
   '/v2/hosting/servers/$serverId/status': typeof V2HostingServersServerIdStatusRoute
   '/v2/hosting/servers/$serverId/wake': typeof V2HostingServersServerIdWakeRoute
+  '/v2/remote/hosts/$hostId/android-live-update': typeof V2RemoteHostsHostIdAndroidLiveUpdateRoute
   '/v2/remote/hosts/$hostId/android-notification': typeof V2RemoteHostsHostIdAndroidNotificationRoute
   '/v2/remote/hosts/$hostId/appearance': typeof V2RemoteHostsHostIdAppearanceRoute
   '/v2/remote/hosts/$hostId/checkout': typeof V2RemoteHostsHostIdCheckoutRoute
@@ -2838,6 +2884,7 @@ export interface FileRouteTypes {
     | '/pl'
     | '/pt'
     | '/ru'
+    | '/th'
     | '/tr'
     | '/zh'
     | '/pricing'
@@ -2888,6 +2935,7 @@ export interface FileRouteTypes {
     | '/pl/contact'
     | '/pt/contact'
     | '/ru/contact'
+    | '/th/contact'
     | '/tr/contact'
     | '/zh/contact'
     | '/ar/pricing'
@@ -2902,6 +2950,7 @@ export interface FileRouteTypes {
     | '/pl/pricing'
     | '/pt/pricing'
     | '/ru/pricing'
+    | '/th/pricing'
     | '/tr/pricing'
     | '/zh/pricing'
     | '/ar/teams'
@@ -2916,6 +2965,7 @@ export interface FileRouteTypes {
     | '/pl/teams'
     | '/pt/teams'
     | '/ru/teams'
+    | '/th/teams'
     | '/tr/teams'
     | '/zh/teams'
     | '/api/browser/$'
@@ -3055,6 +3105,7 @@ export interface FileRouteTypes {
     | '/v2/hosting/servers/$serverId/restart'
     | '/v2/hosting/servers/$serverId/status'
     | '/v2/hosting/servers/$serverId/wake'
+    | '/v2/remote/hosts/$hostId/android-live-update'
     | '/v2/remote/hosts/$hostId/android-notification'
     | '/v2/remote/hosts/$hostId/appearance'
     | '/v2/remote/hosts/$hostId/checkout'
@@ -3137,6 +3188,7 @@ export interface FileRouteTypes {
     | '/pl'
     | '/pt'
     | '/ru'
+    | '/th'
     | '/tr'
     | '/zh'
     | '/pricing'
@@ -3187,6 +3239,7 @@ export interface FileRouteTypes {
     | '/pl/contact'
     | '/pt/contact'
     | '/ru/contact'
+    | '/th/contact'
     | '/tr/contact'
     | '/zh/contact'
     | '/ar/pricing'
@@ -3201,6 +3254,7 @@ export interface FileRouteTypes {
     | '/pl/pricing'
     | '/pt/pricing'
     | '/ru/pricing'
+    | '/th/pricing'
     | '/tr/pricing'
     | '/zh/pricing'
     | '/ar/teams'
@@ -3215,6 +3269,7 @@ export interface FileRouteTypes {
     | '/pl/teams'
     | '/pt/teams'
     | '/ru/teams'
+    | '/th/teams'
     | '/tr/teams'
     | '/zh/teams'
     | '/api/browser/$'
@@ -3354,6 +3409,7 @@ export interface FileRouteTypes {
     | '/v2/hosting/servers/$serverId/restart'
     | '/v2/hosting/servers/$serverId/status'
     | '/v2/hosting/servers/$serverId/wake'
+    | '/v2/remote/hosts/$hostId/android-live-update'
     | '/v2/remote/hosts/$hostId/android-notification'
     | '/v2/remote/hosts/$hostId/appearance'
     | '/v2/remote/hosts/$hostId/checkout'
@@ -3439,6 +3495,7 @@ export interface FileRouteTypes {
     | '/_home/pl'
     | '/_home/pt'
     | '/_home/ru'
+    | '/_home/th'
     | '/_home/tr'
     | '/_home/zh'
     | '/_pricing/pricing'
@@ -3490,6 +3547,7 @@ export interface FileRouteTypes {
     | '/_contact/pl/contact'
     | '/_contact/pt/contact'
     | '/_contact/ru/contact'
+    | '/_contact/th/contact'
     | '/_contact/tr/contact'
     | '/_contact/zh/contact'
     | '/_pricing/ar/pricing'
@@ -3504,6 +3562,7 @@ export interface FileRouteTypes {
     | '/_pricing/pl/pricing'
     | '/_pricing/pt/pricing'
     | '/_pricing/ru/pricing'
+    | '/_pricing/th/pricing'
     | '/_pricing/tr/pricing'
     | '/_pricing/zh/pricing'
     | '/_teams/ar/teams'
@@ -3518,6 +3577,7 @@ export interface FileRouteTypes {
     | '/_teams/pl/teams'
     | '/_teams/pt/teams'
     | '/_teams/ru/teams'
+    | '/_teams/th/teams'
     | '/_teams/tr/teams'
     | '/_teams/zh/teams'
     | '/api/browser/$'
@@ -3657,6 +3717,7 @@ export interface FileRouteTypes {
     | '/v2/hosting/servers/$serverId/restart'
     | '/v2/hosting/servers/$serverId/status'
     | '/v2/hosting/servers/$serverId/wake'
+    | '/v2/remote/hosts/$hostId/android-live-update'
     | '/v2/remote/hosts/$hostId/android-notification'
     | '/v2/remote/hosts/$hostId/appearance'
     | '/v2/remote/hosts/$hostId/checkout'
@@ -3865,6 +3926,7 @@ export interface RootRouteChildren {
   V2HostingServersServerIdRestartRoute: typeof V2HostingServersServerIdRestartRoute
   V2HostingServersServerIdStatusRoute: typeof V2HostingServersServerIdStatusRoute
   V2HostingServersServerIdWakeRoute: typeof V2HostingServersServerIdWakeRoute
+  V2RemoteHostsHostIdAndroidLiveUpdateRoute: typeof V2RemoteHostsHostIdAndroidLiveUpdateRoute
   V2RemoteHostsHostIdAndroidNotificationRoute: typeof V2RemoteHostsHostIdAndroidNotificationRoute
   V2RemoteHostsHostIdAppearanceRoute: typeof V2RemoteHostsHostIdAppearanceRoute
   V2RemoteHostsHostIdCheckoutRoute: typeof V2RemoteHostsHostIdCheckoutRoute
@@ -4171,6 +4233,13 @@ declare module '@tanstack/solid-router' {
       path: '/ru'
       fullPath: '/ru'
       preLoaderRoute: typeof HomeRuRouteImport
+      parentRoute: typeof HomeRoute
+    }
+    '/_home/th': {
+      id: '/_home/th'
+      path: '/th'
+      fullPath: '/th'
+      preLoaderRoute: typeof HomeThRouteImport
       parentRoute: typeof HomeRoute
     }
     '/_home/tr': {
@@ -4523,6 +4592,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof ContactRuContactRouteImport
       parentRoute: typeof ContactRoute
     }
+    '/_contact/th/contact': {
+      id: '/_contact/th/contact'
+      path: '/th/contact'
+      fullPath: '/th/contact'
+      preLoaderRoute: typeof ContactThContactRouteImport
+      parentRoute: typeof ContactRoute
+    }
     '/_contact/tr/contact': {
       id: '/_contact/tr/contact'
       path: '/tr/contact'
@@ -4621,6 +4697,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof PricingRuPricingRouteImport
       parentRoute: typeof PricingRoute
     }
+    '/_pricing/th/pricing': {
+      id: '/_pricing/th/pricing'
+      path: '/th/pricing'
+      fullPath: '/th/pricing'
+      preLoaderRoute: typeof PricingThPricingRouteImport
+      parentRoute: typeof PricingRoute
+    }
     '/_pricing/tr/pricing': {
       id: '/_pricing/tr/pricing'
       path: '/tr/pricing'
@@ -4717,6 +4800,13 @@ declare module '@tanstack/solid-router' {
       path: '/ru/teams'
       fullPath: '/ru/teams'
       preLoaderRoute: typeof TeamsRuTeamsRouteImport
+      parentRoute: typeof TeamsRoute
+    }
+    '/_teams/th/teams': {
+      id: '/_teams/th/teams'
+      path: '/th/teams'
+      fullPath: '/th/teams'
+      preLoaderRoute: typeof TeamsThTeamsRouteImport
       parentRoute: typeof TeamsRoute
     }
     '/_teams/tr/teams': {
@@ -5713,6 +5803,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V2RemoteHostsHostIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v2/remote/hosts/$hostId/android-live-update': {
+      id: '/v2/remote/hosts/$hostId/android-live-update'
+      path: '/v2/remote/hosts/$hostId/android-live-update'
+      fullPath: '/v2/remote/hosts/$hostId/android-live-update'
+      preLoaderRoute: typeof V2RemoteHostsHostIdAndroidLiveUpdateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v2/remote/hosts/$hostId/android-notification': {
       id: '/v2/remote/hosts/$hostId/android-notification'
       path: '/v2/remote/hosts/$hostId/android-notification'
@@ -6038,6 +6135,7 @@ interface ContactRouteChildren {
   ContactPlContactRoute: typeof ContactPlContactRoute
   ContactPtContactRoute: typeof ContactPtContactRoute
   ContactRuContactRoute: typeof ContactRuContactRoute
+  ContactThContactRoute: typeof ContactThContactRoute
   ContactTrContactRoute: typeof ContactTrContactRoute
   ContactZhContactRoute: typeof ContactZhContactRoute
 }
@@ -6056,6 +6154,7 @@ const ContactRouteChildren: ContactRouteChildren = {
   ContactPlContactRoute: ContactPlContactRoute,
   ContactPtContactRoute: ContactPtContactRoute,
   ContactRuContactRoute: ContactRuContactRoute,
+  ContactThContactRoute: ContactThContactRoute,
   ContactTrContactRoute: ContactTrContactRoute,
   ContactZhContactRoute: ContactZhContactRoute,
 }
@@ -6076,6 +6175,7 @@ interface HomeRouteChildren {
   HomePlRoute: typeof HomePlRoute
   HomePtRoute: typeof HomePtRoute
   HomeRuRoute: typeof HomeRuRoute
+  HomeThRoute: typeof HomeThRoute
   HomeTrRoute: typeof HomeTrRoute
   HomeZhRoute: typeof HomeZhRoute
   HomeIndexRoute: typeof HomeIndexRoute
@@ -6094,6 +6194,7 @@ const HomeRouteChildren: HomeRouteChildren = {
   HomePlRoute: HomePlRoute,
   HomePtRoute: HomePtRoute,
   HomeRuRoute: HomeRuRoute,
+  HomeThRoute: HomeThRoute,
   HomeTrRoute: HomeTrRoute,
   HomeZhRoute: HomeZhRoute,
   HomeIndexRoute: HomeIndexRoute,
@@ -6115,6 +6216,7 @@ interface PricingRouteChildren {
   PricingPlPricingRoute: typeof PricingPlPricingRoute
   PricingPtPricingRoute: typeof PricingPtPricingRoute
   PricingRuPricingRoute: typeof PricingRuPricingRoute
+  PricingThPricingRoute: typeof PricingThPricingRoute
   PricingTrPricingRoute: typeof PricingTrPricingRoute
   PricingZhPricingRoute: typeof PricingZhPricingRoute
 }
@@ -6133,6 +6235,7 @@ const PricingRouteChildren: PricingRouteChildren = {
   PricingPlPricingRoute: PricingPlPricingRoute,
   PricingPtPricingRoute: PricingPtPricingRoute,
   PricingRuPricingRoute: PricingRuPricingRoute,
+  PricingThPricingRoute: PricingThPricingRoute,
   PricingTrPricingRoute: PricingTrPricingRoute,
   PricingZhPricingRoute: PricingZhPricingRoute,
 }
@@ -6154,6 +6257,7 @@ interface TeamsRouteChildren {
   TeamsPlTeamsRoute: typeof TeamsPlTeamsRoute
   TeamsPtTeamsRoute: typeof TeamsPtTeamsRoute
   TeamsRuTeamsRoute: typeof TeamsRuTeamsRoute
+  TeamsThTeamsRoute: typeof TeamsThTeamsRoute
   TeamsTrTeamsRoute: typeof TeamsTrTeamsRoute
   TeamsZhTeamsRoute: typeof TeamsZhTeamsRoute
 }
@@ -6172,6 +6276,7 @@ const TeamsRouteChildren: TeamsRouteChildren = {
   TeamsPlTeamsRoute: TeamsPlTeamsRoute,
   TeamsPtTeamsRoute: TeamsPtTeamsRoute,
   TeamsRuTeamsRoute: TeamsRuTeamsRoute,
+  TeamsThTeamsRoute: TeamsThTeamsRoute,
   TeamsTrTeamsRoute: TeamsTrTeamsRoute,
   TeamsZhTeamsRoute: TeamsZhTeamsRoute,
 }
@@ -6522,6 +6627,8 @@ const rootRouteChildren: RootRouteChildren = {
   V2HostingServersServerIdRestartRoute: V2HostingServersServerIdRestartRoute,
   V2HostingServersServerIdStatusRoute: V2HostingServersServerIdStatusRoute,
   V2HostingServersServerIdWakeRoute: V2HostingServersServerIdWakeRoute,
+  V2RemoteHostsHostIdAndroidLiveUpdateRoute:
+    V2RemoteHostsHostIdAndroidLiveUpdateRoute,
   V2RemoteHostsHostIdAndroidNotificationRoute:
     V2RemoteHostsHostIdAndroidNotificationRoute,
   V2RemoteHostsHostIdAppearanceRoute: V2RemoteHostsHostIdAppearanceRoute,
