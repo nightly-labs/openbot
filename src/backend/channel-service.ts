@@ -2002,10 +2002,14 @@ export class ChannelService {
     const starting = new Set(
       this.store.assignmentsInStates(channelId, ["starting"]).map((assignment) => assignment.taskId),
     );
+    const stoppedRoots = new Set(
+      tasks.filter((task) => STOPPED_TASK_STATES.includes(task.state)).map((task) => task.id),
+    );
     return tasks.flatMap((task) =>
       task.state === "queued" &&
       task.ownerAgentId &&
       starting.has(task.id) &&
+      !stoppedRoots.has(task.rootTaskId) &&
       !this.hooks.usageLimited?.(task.ownerAgentId)
         ? [task.id]
         : [],
@@ -4154,6 +4158,7 @@ function terminal(task: ChannelTask): boolean {
   return task.state === "completed" || task.state === "cancelled";
 }
 const ACTIVE_ASSIGNMENT_STATES: readonly ChannelAssignment["state"][] = ["starting", "running", "queued"];
+const STOPPED_TASK_STATES: readonly ChannelTask["state"][] = ["paused", "failed", "cancelled"];
 function channelCandidate(message: ConversationMessage): boolean {
   return (
     message.author === "assistant" ||
