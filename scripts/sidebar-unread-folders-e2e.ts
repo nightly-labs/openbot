@@ -54,17 +54,23 @@ const allUnread = new Set(chats.values());
 function view(layout: SidebarLayoutSnapshot) {
   const unreadGroup = sidebarUnreadGroupIds(layout, allUnread);
   const sectionOf = sidebarSectionResolver(layout);
+  const assigned = Object.entries(layout.agentAssignments);
   const folders = Object.fromEntries(
     layout.sections.map((section) => [
       section.name,
-      [...allUnread]
-        .filter((chatId) => !unreadGroup.has(chatId) && sectionOf(chatId) === section.id)
-        .map((chatId) => nameOf.get(chatId))
+      assigned
+        .filter(([, sectionId]) => sectionId === section.id)
+        .map(([chatId]) => nameOf.get(chatId))
         .sort(),
     ]),
   );
-  const unread = [...unreadGroup].map((chatId) => nameOf.get(chatId)).sort();
+  const inFolderAndUnread = assigned
+    .filter(([chatId]) => unreadGroup.has(chatId))
+    .map(([chatId]) => nameOf.get(chatId));
+  assert.deepEqual(inFolderAndUnread, [], "A chat in a folder is in the Unread group.");
   const outside = [...allUnread].filter((chatId) => sectionOf(chatId) === SIDEBAR_UNASSIGNED_SECTION_ID);
+  assert.equal(unreadGroup.size, outside.length, "The Unread group does not hold every unread chat with no folder.");
+  const unread = [...unreadGroup].map((chatId) => nameOf.get(chatId)).sort();
   return { folders, unread, outsideFolders: outside.length };
 }
 
