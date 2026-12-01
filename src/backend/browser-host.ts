@@ -129,6 +129,7 @@ import {
   type BrowserStepOutcome,
   runBrowserScript,
 } from "./browser-script";
+import { headersKeepingSessionCookies, keptSessionCookieExpiration } from "./browser-session-cookies";
 import {
   type BrowserContextMenuItem,
   browserContextMenuItems,
@@ -690,7 +691,7 @@ export class BrowserHost {
       },
     );
     app.userAgentFallback = sessionBrowserUserAgent(app.userAgentFallback);
-    this.#configureSession(this.#session);
+    this.#configureSession(this.#session, true);
     this.#controls.onChanged((state) => this.#syncAgentPinchZoom(state));
     this.#idleTabSweep = setInterval(() => {
       void runCauseEffect(this.#sleepIdleTabs()).catch((error) =>
@@ -1048,7 +1049,7 @@ export class BrowserHost {
     url: string,
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
     const privateSession = session.fromPartition(`openbot-private-${randomUUID()}`, { cache: false });
-    this.#configureSession(privateSession);
+    this.#configureSession(privateSession, false);
     return yield* this.#open(url, null, null, false, true, null, privateSession);
   }).bind(this);
 
@@ -1104,6 +1105,7 @@ export class BrowserHost {
           tab.contents,
           () => tab.contents.loadURL(normalizedUrl, browserLoadOptions()),
           firstLoadTimeoutMs,
+          "keep",
         ).pipe(
           Effect.catchIf(isCommittedNavigationTimeout, () => Effect.void),
           Effect.ensuring(Effect.sync(() => (tab.opening = false))),
@@ -1261,10 +1263,12 @@ export class BrowserHost {
     const page = URL.canParse(tab.contents.getURL()) ? new URL(tab.contents.getURL()) : null;
     if (!page || (page.protocol !== "https:" && page.protocol !== "http:")) return { cookies: 0, storage: 0 };
     const target = this.#tabSession(tab);
+    const sessionCookieExpiration = tab.privateSession ? null : keptSessionCookieExpiration(Date.now());
     const results = yield* Effect.forEach(
       cookies.filter((cookie) => browserSignInCookieFitsHost(cookie.domain, page.hostname)),
-      (cookie) =>
-        browserCall(() =>
+      (cookie) => {
+        const expirationDate = cookie.expirationDate ?? sessionCookieExpiration;
+        return browserCall(() =>
           target.cookies.set({
             url: `${cookie.secure ? "https" : "http"}://${cookie.domain.replace(/^\./u, "")}${cookie.path}`,
             name: cookie.name,
@@ -1274,9 +1278,10 @@ export class BrowserHost {
             secure: cookie.secure,
             httpOnly: cookie.httpOnly,
             sameSite: cookie.sameSite,
-            ...(cookie.expirationDate === null ? {} : { expirationDate: cookie.expirationDate }),
+            ...(expirationDate === null ? {} : { expirationDate }),
           }),
-        ).pipe(Effect.match({ onSuccess: () => 1, onFailure: () => 0 })),
+        ).pipe(Effect.match({ onSuccess: () => 1, onFailure: () => 0 }));
+      },
     );
     const count = results.reduce((total, set) => total + set, 0);
     if (count > 0) yield* browserCall(() => target.cookies.flushStore());
@@ -3191,32 +3196,28 @@ export class BrowserHost {
       tabId,
       "navigate",
       undefined,
-      (tab, deadline) =>
+      (tab, deadline, _markDispatched, keepPageLoading) =>
         Effect.gen({ self: this }, function* () {
           const operationTimeout = yield* browserSync(() => remainingTime(deadline, "Browser navigate timed out."));
+          const loadKeepingCommittedPage = (initiate: () => boolean | Promise<unknown>) =>
+            navigateAndWait(tab.contents, initiate, operationTimeout, "keep").pipe(
+              Effect.catchIf(isCommittedNavigationTimeout, () => Effect.sync(keepPageLoading)),
+            );
           if (url) {
             const normalizedUrl = yield* browserSync(() => normalizeBrowserUrl(url));
             tab.requestedUrl = normalizedUrl;
-            yield* navigateAndWait(
-              tab.contents,
-              () => tab.contents.loadURL(normalizedUrl, browserLoadOptions()),
-              operationTimeout,
-            ).pipe(
+            yield* loadKeepingCommittedPage(() => tab.contents.loadURL(normalizedUrl, browserLoadOptions())).pipe(
               Effect.catch((failure) =>
                 this.#loadFailure(tab, failure, normalizedUrl).pipe(Effect.flatMap(Effect.fail)),
               ),
             );
           } else if (direction === "reload") {
-            yield* navigateAndWait(
-              tab.contents,
-              () => {
-                tab.contents.reloadIgnoringCache();
-                return true;
-              },
-              operationTimeout,
-            );
+            yield* loadKeepingCommittedPage(() => {
+              tab.contents.reloadIgnoringCache();
+              return true;
+            });
           } else if (direction) {
-            yield* navigateAndWait(tab.contents, () => navigateHistory(tab.contents, direction), operationTimeout);
+            yield* loadKeepingCommittedPage(() => navigateHistory(tab.contents, direction));
           }
         }),
       readResult,
@@ -3721,7 +3722,7 @@ export class BrowserHost {
     const existing = this.#tabSessions.get(partition);
     if (existing) return existing;
     const target = session.fromPartition(`persist:${partition}`, { cache: true });
-    this.#configureSession(target);
+    this.#configureSession(target, true);
     this.#tabSessions.set(partition, target);
     return target;
   }
@@ -3792,7 +3793,7 @@ export class BrowserHost {
     return view;
   }
 
-  #configureSession(target: Session): void {
+  #configureSession(target: Session, keepSessionCookies: boolean): void {
     app.userAgentFallback = sessionBrowserUserAgent(app.userAgentFallback);
     target.setUserAgent(sessionBrowserUserAgent(target.getUserAgent()), preferredBrowserLanguageCodes());
     const hintRequests = new BrowserHintRequests();
@@ -3814,7 +3815,8 @@ export class BrowserHost {
     });
     target.webRequest.onHeadersReceived((details, callback) => {
       if (details.resourceType === "mainFrame") hintRequests.note(details.url, details.responseHeaders);
-      callback({});
+      const responseHeaders = keepSessionCookies ? headersKeepingSessionCookies(details.responseHeaders) : null;
+      callback(responseHeaders ? { responseHeaders } : {});
     });
     target.webRequest.onCompleted((details) => {
       const tab = [...this.#tabs.values()].find((candidate) => candidate.contents.id === details.webContentsId);
@@ -4832,6 +4834,7 @@ export class BrowserHost {
       tab: BrowserHostTab,
       deadline: number,
       markDispatched: () => void,
+      keepPageLoading: () => void,
     ) => Effect.Effect<void, BrowserOperationError>,
     readResult: ActionResultReader<A>,
     timeoutMs?: number,

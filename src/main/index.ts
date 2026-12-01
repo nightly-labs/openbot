@@ -205,6 +205,7 @@ import { macShipItDirectory, shipItInstallInProgress } from "./update-install-gu
 import { UPDATE_INSTALL_TIMEOUT_MS } from "./update-service";
 import { setInitialWindowGlass, setWindowAppearance } from "./window-appearance";
 import { placeWindowButtons } from "./window-buttons";
+import { configureWindowsGpu, windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
 import { clearEarlierWindowsNotifications } from "./windows-notification-history";
 import { restartOutsideWindowsPackage } from "./windows-package-restart";
 
@@ -436,6 +437,7 @@ configureLinuxGpu({
   ownsInstance: hasSingleInstanceLock,
   server: hostedServer !== null || serverMode !== null,
 });
+const windowsGpu = configureWindowsGpu({ ownsInstance: hasSingleInstanceLock });
 const appVariant = readAppVariant(process.env.OPENBOT_APP_VARIANT, app.isPackaged);
 const appIconPath = resolveAppIconPath({
   variant: appVariant,
@@ -688,6 +690,7 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
   if (process.platform !== "win32") return;
   window.on("query-session-end", () => {
     systemSessionEnding = true;
+    windowsGpu.setSessionEnding(true);
     isQuitting = true;
     if (systemSessionEndFlushStarted) return;
     systemSessionEndFlushStarted = true;
@@ -703,6 +706,7 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
   window.hookWindowMessage(WM_ENDSESSION, (wParam) => {
     if (quitStarted || !systemSessionEnding || wParam.some((byte) => byte !== 0)) return;
     systemSessionEnding = false;
+    windowsGpu.setSessionEnding(false);
     systemSessionEndFlushStarted = false;
     isQuitting = false;
     services?.updater.resume();
@@ -710,6 +714,7 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
   window.on("session-end", () => {
     recordExit("session_end");
     systemSessionEnding = true;
+    windowsGpu.setSessionEnding(true);
     isQuitting = true;
     quitStarted = true;
     hideExceptionErrorBox();
@@ -1590,6 +1595,21 @@ if (!hasSingleInstanceLock) {
         quitting: () => quitStarted,
       });
       services = built;
+      windowsGpu.onSoftwareRestart({
+        whenIdle: () => {
+          const pending = built.updater.getStatus().idleRestart;
+          if (pending && !pending.error) return;
+          try {
+            built.idleRestart.request("relaunch");
+          } catch (error) {
+            logger.warn("The restart on the CPU could not be scheduled.", toLogValue(error));
+          }
+        },
+        now: () => {
+          if (app.isPackaged) relaunchApp(app, [...process.argv.slice(1), ...windowsGpuRelaunchArguments()]);
+          app.quit();
+        },
+      });
       performance.mark("openbot:services-built");
       placeWindowButtons(BrowserWindow.getAllWindows());
       if (app.isPackaged && !serverMode && !hostedServer && !localServerChild) {
