@@ -38,7 +38,7 @@ write_files:
     permissions: "0755"
     encoding: b64
     content: $BOOT_B64
-  - path: /usr/local/sbin/openbot-ci-job-guard
+  - path: /usr/local/sbin/openbot-ci-job-guard.sh
     permissions: "0755"
     encoding: b64
     content: $GUARD_B64

@@ -24,7 +24,7 @@ mkdir -p /home/runner/actions-runner
 tar xzf /tmp/runner.tgz -C /home/runner/actions-runner
 rm /tmp/runner.tgz
 /home/runner/actions-runner/bin/installdependencies.sh
-printf 'ImageOS=ubuntu24\nLANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/sbin/openbot-ci-job-guard\n' \
+printf 'ImageOS=ubuntu24\nLANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/sbin/openbot-ci-job-guard.sh\n' \
   > /home/runner/actions-runner/.env
 chown -R runner:runner /home/runner
 
@@ -41,5 +41,5 @@ touch /etc/cloud/cloud-init.disabled
 
 test -x /home/runner/actions-runner/bin/Runner.Listener
 test -x /usr/local/sbin/openbot-ci-boot
-test -x /usr/local/sbin/openbot-ci-job-guard
+test -x /usr/local/sbin/openbot-ci-job-guard.sh
 for tool in git jq xvfb-run xdotool sqlite3 ffmpeg python3 zip; do command -v "$tool"; done
