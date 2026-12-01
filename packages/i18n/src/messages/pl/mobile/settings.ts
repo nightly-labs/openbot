@@ -202,6 +202,10 @@ export const messages = {
     "Pokazuje pracę agentów, wiadomości, pytania i zatwierdzenia na ekranie blokady i w Dynamic Island, gdy OpenBot działa.",
   "mobile.settings.liveActivities.toggle": "Pokazuj aktywność agentów",
   "mobile.settings.liveActivities.retry": "Ponów zapis ustawienia Aktywności na żywo",
+  "mobile.settings.liveUpdates.title": "Aktualizacje na żywo",
+  "mobile.settings.liveUpdates.footer":
+    "Pokazuje pracę agentów, wiadomości, pytania i zatwierdzenia na pasku stanu i ekranie blokady.",
+  "mobile.settings.liveUpdates.retry": "Ponów zapis ustawienia Aktualizacji na żywo",
   "mobile.settings.notifications.title": "Powiadomienia",
   "mobile.settings.notifications.toggle": "Zezwalaj na powiadomienia",
   "mobile.settings.notifications.footer":
