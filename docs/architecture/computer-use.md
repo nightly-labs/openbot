@@ -107,6 +107,14 @@ screenshot-only read (`include_accessibility_tree: false`, `include_screenshot: 
 accessibility result to fail, so the driver keeps its frame. The agent instructions name that read
 on macOS. When a driver release with trycua/cua#8117 is pinned, the rule can go.
 
+Driver 0.52.9 reads an empty `screenshot_out_file` as a file path: `get_window_state` then takes a
+screenshot also with `include_screenshot: false`, fails to write the PNG to `""`, and fails the
+whole read, accessibility tree included (#18369). Some models send `""` for each optional string. So
+the tap reads every request line on every platform and removes `screenshot_out_file` when it is
+exactly `""`, from a direct `get_window_state` call, from each `get_window_state` step of a
+`run_steps` call, and from its `observe`. A line without that empty field goes to the driver as it
+is. When a driver release reads an empty path as no path, the rewrite can go.
+
 On a Linux desktop where the driver uses its X11 routes (an X11 session, or XWayland without
 `CUA_DRIVER_RS_ENABLE_WAYLAND`) and no separate agent display is set, the tap sends every input
 call in the foreground. Background input on X11 adds an XInput2 master pointer and keyboard that

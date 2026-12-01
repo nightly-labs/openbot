@@ -321,9 +321,12 @@ When skill learning is Automatic, an agent can also fix one of its local skills 
 a question first. This follows the skill patch of Hermes Agent: the developer instructions
 (`skillRevision`) tell the agent to revise a `local-skill-` skill when the user corrects how it
 follows that skill, or when a step fails and it finds the fix, and to change only that step. Not for
-a one-time preference. Ask first and Off leave the line out, so the agent changes a skill only when
-the user asks. The line is not in `tools/agent-context/budget.json`, because that fixture has no
-setting.
+a one-time preference. Ask first and Off leave the line out, and they also replace the general skill
+line ("Keep reusable procedures in skills") with one that tells the agent to save a skill only when
+the user asks or agrees to a skill question. So in these modes the agent does not save a skill that
+nobody asked for. The `create_skill` and `revise_skill` tools stay, so a request from the user still
+works. The line is not in `tools/agent-context/budget.json`, because that fixture has no setting; the
+fixture measures the Ask first and Off line, which has the same length as the general line of Automatic.
 
 `revise_skill` publishes the next revision and installs it for the calling agent when that agent has
 the skill (`installedRevision` is not null), so the chat shows one "Revised skill" line. Other agents
@@ -739,11 +742,13 @@ a subagent and git, and that the user's `config.toml` value wins.
 The pinned runtime is OpenCode 2 (`@opencode/cli`). Its platform tarballs carry no licence file, so
 the stage step copies `LICENSE` from the `opencode-ai` tarball that `licensePackage` in
 `native-runtime.lock.json` names. Every OpenCode install on the computer shares
-`~/.local/share/opencode/opencode.db`. When OpenCode 2 migrates a database of OpenCode 1, it adds
-`session_v2` and keeps `session`, so OpenCode 1 can still open it. A database that OpenCode 2
-creates has no `session` table, and OpenCode 1 then refuses to start with "Database is not empty and
-has no session table" (OpenCode issue #53221); `ProviderRuntime` replaces that exit text with
-`error.provider.opencodeDatabaseNewer`. OpenBot does
+`~/.local/share/opencode/opencode.db`. OpenCode 2 renames the `session` table of an OpenCode 1
+database to `session_v2` (2.4.2 has this migration), and a database that it creates has no `session`
+table. OpenCode 1 then refuses to start with "Database is not empty and has no session table"
+(OpenCode issues #53221 and #61106); `ProviderRuntime` replaces that exit text with
+`error.provider.opencodeDatabaseNewer`. When OpenBot's copy fails three starts in a row, the
+installed CLI runs in its place only when it has the same major version: an installed OpenCode 1
+does not run after OpenBot's OpenCode 2, and the user can still select it in Settings. OpenBot does
 not move OpenCode to a separate database, because the threads would lose their sessions. OpenCode 2
 differs from OpenCode 1 on the wire in three places that `acp-client.ts` handles: a missing session
 is `-32602` "session not found: <id>" instead of an `-32603` service failure; `session/resume` can
