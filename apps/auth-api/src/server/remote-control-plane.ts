@@ -76,6 +76,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Context, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
 import { importJWK, type JWK, type JWTPayload, SignJWT } from "jose";
 import { type AccountLiveStore, accountLiveNamespace, accountLiveStore, primaryBookmark } from "./account-live";
+import { billingD1 } from "./billing-d1";
 import {
   type BillingEntitlement,
   getServerEntitlement,
@@ -90,6 +91,7 @@ import {
   serverEntitlementsJsonSql,
   serverMemberLimitValueSql,
 } from "./billing-entitlement";
+import { ledgerTenthsSql } from "./credit-balance-snapshots";
 import { decodeBase64Url, hmacSha256, importHmacSha256Key, randomToken, sha256 } from "./crypto";
 import { CUSTOM_SERVER_OFFER_COLUMNS, type CustomServerOfferRow, customServerPayment } from "./custom-server-offers";
 import { updateSessionActivity } from "./d1-auth-repository";
@@ -1276,6 +1278,7 @@ export class RemoteControlPlane {
   readonly #layer: Layer.Layer<RemoteDependencies>;
 
   readonly #database: D1Database;
+  readonly #billing: D1Database;
   readonly #signer: RemoteTicketSigner;
   #leasedAuthEventIds: string[] = [];
   readonly #hostCredentials: HostCredentialCache;
@@ -1318,6 +1321,7 @@ export class RemoteControlPlane {
       throw new RemoteControlPlaneError(503, "remote_not_configured", "Remote ticket signing is not configured.");
     }
     this.#database = bindings.DB;
+    this.#billing = billingD1(bindings);
     this.#hostCredentials = options.hostCredentials ?? isolateHostCredentials;
     this.#signer = sharedTicketSigner({
       privateJwk: bindings.REMOTE_TICKET_PRIVATE_JWK,
@@ -3493,6 +3497,51 @@ export class RemoteControlPlane {
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
 
+  readonly #moveServerCredits = Effect.fn("RemoteControlPlane.moveServerCredits")(function* (
+    this: RemoteControlPlane,
+    ownerUserId: string,
+    hostId: string,
+    now: number,
+  ): Effect.fn.Return<void, RemoteFailure> {
+    const owned = yield* remoteCall(() =>
+      this.#database
+        .prepare("SELECT 1 AS owned FROM remote_hosts WHERE host_id = ?1 AND owner_user_id = ?2")
+        .bind(hostId, ownerUserId)
+        .first(),
+    );
+    if (!owned) return;
+    const creditMoveId = `server-removed:${crypto.randomUUID()}`;
+    const billing = this.#billing;
+    yield* remoteCall(() =>
+      billing.batch([
+        billing
+          .prepare(
+            `INSERT INTO credit_ledger(
+               entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
+             )
+             SELECT ?1, NULL, ?2, -balance, 'transfer', ?3, ?2, ?4
+               FROM (SELECT ${ledgerTenthsSql("server_id", "?2")} AS balance)
+              WHERE balance > 0`,
+          )
+          .bind(`${creditMoveId}:out`, hostId, ownerUserId, now),
+        billing
+          .prepare(
+            `INSERT INTO credit_ledger(
+               entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
+             )
+             SELECT ?1, ?2, NULL, -amount_tenths, 'transfer', ?2, ?3, ?4 FROM credit_ledger WHERE entry_id = ?5`,
+          )
+          .bind(`${creditMoveId}:in`, ownerUserId, hostId, now, `${creditMoveId}:out`),
+        billing
+          .prepare("UPDATE credit_holds SET user_id = ?2, server_id = NULL WHERE server_id = ?1 AND status = 'held'")
+          .bind(hostId, ownerUserId),
+        billing
+          .prepare("UPDATE credit_grants SET user_id = ?2, server_id = NULL WHERE server_id = ?1 AND status = 'active'")
+          .bind(hostId, ownerUserId),
+      ]),
+    );
+  });
+
   readonly deleteHost = Effect.fn("RemoteControlPlane.deleteHost")(
     function* (
       this: RemoteControlPlane,
@@ -3502,41 +3551,9 @@ export class RemoteControlPlane {
     ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
-      const creditMoveId = `server-removed:${crypto.randomUUID()}`;
+      yield* this.#moveServerCredits(ownerUserId, hostId, now);
       yield* remoteCall(() =>
         dependencies.database.batch([
-          dependencies.database
-            .prepare(
-              `INSERT INTO credit_ledger(
-                 entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
-               )
-               SELECT ?1, NULL, ?2, -balance, 'transfer', ?3, ?2, ?4
-                 FROM (SELECT COALESCE(SUM(amount_tenths), 0) AS balance FROM credit_ledger WHERE server_id = ?2)
-                WHERE balance > 0 AND EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ?2 AND owner_user_id = ?3)`,
-            )
-            .bind(`${creditMoveId}:out`, hostId, ownerUserId, now),
-          dependencies.database
-            .prepare(
-              `INSERT INTO credit_ledger(
-                 entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
-               )
-               SELECT ?1, ?2, NULL, -amount_tenths, 'transfer', ?2, ?3, ?4 FROM credit_ledger WHERE entry_id = ?5`,
-            )
-            .bind(`${creditMoveId}:in`, ownerUserId, hostId, now, `${creditMoveId}:out`),
-          dependencies.database
-            .prepare(
-              `UPDATE credit_holds SET user_id = ?2, server_id = NULL
-                WHERE server_id = ?1 AND status = 'held'
-                  AND EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ?1 AND owner_user_id = ?2)`,
-            )
-            .bind(hostId, ownerUserId),
-          dependencies.database
-            .prepare(
-              `UPDATE credit_grants SET user_id = ?2, server_id = NULL
-                WHERE server_id = ?1 AND status = 'active'
-                  AND EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ?1 AND owner_user_id = ?2)`,
-            )
-            .bind(hostId, ownerUserId),
           dependencies.database
             .prepare(
               `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
