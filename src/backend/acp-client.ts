@@ -88,7 +88,12 @@ import {
 } from "./agent-client";
 import { type AgentCliInfo, cliPathEnvironment, compareReleases, isVersion, olderVersion } from "./cli";
 import { runCauseEffect } from "./effect-boundary";
-import { encodedModelId, providerModelValue } from "./encoded-model-id";
+import {
+  encodedAfterProvider,
+  encodedModelId,
+  providerModelValue,
+  providerModelValueAfterProvider,
+} from "./encoded-model-id";
 import { IdleThreadPool } from "./idle-thread-pool";
 import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "./local-mcp-bridge";
 import type { McpToolArguments } from "./mcp-probe";
@@ -502,7 +507,7 @@ export interface AcpProviderOptions {
   discoveryCwd?: () => string;
   additionalModels?: () => Effect.Effect<AcpModel[]>;
   modelName?: (id: string, name: string) => string;
-  encodesModelIds?: boolean;
+  encodesModelIds?: "whole" | "afterProvider";
   customEndpoint?: (modelId: string | null) => AcpCustomEndpoint | null;
   savedKey?: (modelId: string | null) => boolean;
   providerKeyStored?: (provider: string) => boolean;
@@ -1309,7 +1314,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           decoder({
             ...(this.#steerExtension || this.#steersByPrompt ? { steersTurns: true } : {}),
             data: this.#models.map((model) => ({
-              model: this.options.encodesModelIds ? encodedModelId("", model.id) : model.id,
+              model: this.#listedModelId(model.id),
               displayName: model.name,
               description: model.description,
               defaultReasoningEffort: model.defaultReasoningEffort,
@@ -2783,9 +2788,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return turn;
   }
 
+  #listedModelId(id: string): string {
+    if (this.options.encodesModelIds === "whole") return encodedModelId("", id);
+    if (this.options.encodesModelIds === "afterProvider") return encodedAfterProvider(id);
+    return id;
+  }
+
   #requestedModel(params: unknown): string | null {
     const model = getString(params, "model");
-    return model !== null && this.options.encodesModelIds ? providerModelValue(model) : model;
+    if (model === null) return null;
+    if (this.options.encodesModelIds === "whole") return providerModelValue(model);
+    if (this.options.encodesModelIds === "afterProvider") return providerModelValueAfterProvider(model);
+    return model;
   }
 
   #requireServedModel(thread: AcpThread): void {
