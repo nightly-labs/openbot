@@ -54,6 +54,13 @@ serveFakeAcpAgent({
         status: "completed",
       });
       message("m-tool", "<think>The file is read.</think>Answer after the tool.");
+    } else if (prompt.includes("retried")) {
+      message("m-retry-1", "<think>Partial");
+      peer.update(sessionId, {
+        sessionUpdate: "session_info_update",
+        _meta: { "opencode/retry": { attempt: 1, error: { message: "The provider failed." } } },
+      });
+      message("m-retry-2", "<think>Plan.</think>Full answer.");
     } else if (prompt.includes("broken")) {
       message("m-broken", "<think>Partial");
       message("m-broken", "API Error: The stream ended. The response above may be incomplete.");

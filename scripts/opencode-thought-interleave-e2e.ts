@@ -105,6 +105,12 @@ try {
   const toolFirst = await answers("tool first");
   assert.deepEqual(toolFirst.answers, ["Answer after the tool."], "A thinking block after a tool step moves too.");
   assert.ok(toolFirst.thoughts.includes("The file is read."), "The thinking after a tool step is a thought.");
+  const retried = await answers("retried");
+  assert.deepEqual(retried.answers, ["Full answer."], "A retried attempt drops the cut thinking block.");
+  assert.ok(
+    retried.thoughts.every((text) => !text?.includes("<think>") && !text?.includes("Partial")),
+    "The cut thinking block of a retried attempt shows nowhere.",
+  );
   const broken = await answers("broken");
   assert.deepEqual(broken.answers, ["Full answer."], "The retried answer has no reasoning in it.");
   assert.ok(

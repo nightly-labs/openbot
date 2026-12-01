@@ -3928,6 +3928,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #closeRetriedAttempt(thread: AcpThread, turn: AcpTurn): void {
     this.#forgetUnshownTools(turn);
+    turn.leadingThought = new LeadingThoughtSplitter();
     if (!turn.attemptText) return;
     turn.attemptText = false;
     this.#completeThought(thread, turn);
