@@ -302,6 +302,8 @@ export const messages = {
     "{provider} קיבל את התוצאות מחברי הצוות, ואז סיים את התור בלי תשובה. יש לבקש מהסוכן להמשיך.",
   "error.provider.noAnswerAfterSteps":
     "{provider} ביצע כמה צעדים ואז סיים את התור בלי תשובה. יש לשאול את הסוכן מה הוא עשה לפני שליחת אותה בקשה שוב.",
+  "error.provider.stepsWithoutAnswer":
+    "{provider} ביצע כמה צעדים אבל לא ענה. יש לשאול את הסוכן מה הוא עשה לפני שמנסים שוב.",
   "error.provider.acpRefusedNoReason": "{provider} עצר בלי תשובה. יש לשלוח את ההודעה שוב.",
   "error.provider.channelNoAnswer":
     "{provider} סיים את התור בלי תשובה. בערוץ, יש ללחוץ על המשך כדי להריץ את המשימה שוב, או על הקצאה מחדש כדי לתת אותה לחבר אחר.",
