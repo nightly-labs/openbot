@@ -86,6 +86,7 @@ import { useAppDrawer } from "@/features/servers/components/app-drawer-shell";
 import { PlanLimitsHeaderButton } from "@/features/servers/components/plan-limits-header-button";
 import { usePlanLimits } from "@/features/servers/model/plan-limits";
 import { saveChatOrderPreference, useChatOrderPreference } from "@/features/settings/model/chat-order";
+import { useMutedAgentIds } from "@/features/settings/model/notification-levels";
 import { ConnectionHeaderStatus } from "@/features/workspace/components/connection-header-status";
 import { useWaitingAgentIds } from "@/features/workspace/components/use-agent-activity";
 import { useHomeThreadState } from "@/features/workspace/components/use-home-thread-state";
@@ -443,6 +444,11 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
       agents.some((agent) => agent.serverId === activeServer.id && unread.has(agent.id))
     );
   }, [agents, activeServer.id, unreadAgentIds, channels.channels]);
+  const mutedAgentIds = useMutedAgentIds(activeServer.id);
+  const listedUnreadAgentIds = useMemo(
+    () => (mutedAgentIds.size === 0 ? unreadAgentIds : unreadAgentIds.filter((agentId) => !mutedAgentIds.has(agentId))),
+    [unreadAgentIds, mutedAgentIds],
+  );
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const activeServerOnline = showsOnline(activeServer);
   const canMarkAllRead = hasUnread && !markingAllRead && activeServerOnline;
@@ -473,10 +479,10 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
       chatOrder === "manual" || chatOrder === "recent"
         ? NO_CHAT_IDS
         : new Set<string>([
-            ...unreadAgentIds,
+            ...listedUnreadAgentIds,
             ...openChannels.filter((channel) => channel.unreadCount > 0).map((channel) => channel.id),
           ]),
-    [chatOrder, unreadAgentIds, openChannels],
+    [chatOrder, listedUnreadAgentIds, openChannels],
   );
   const [dragging, setDragging] = useState(false);
   const heldItems = useRef<MobileSidebarItem[] | null>(null);
@@ -598,9 +604,12 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   useHomeThreadState(activeServer.id, activeAgentIds);
   const keptRows = useRef<readonly ChatListRow[]>(NO_ROWS);
   const rows = useMemo(() => {
-    keptRows.current = chatListRows({ items, collapsedSectionIds, unreadAgentIds, unreadCounts }, keptRows.current);
+    keptRows.current = chatListRows(
+      { items, collapsedSectionIds, unreadAgentIds: listedUnreadAgentIds, unreadCounts },
+      keptRows.current,
+    );
     return keptRows.current;
-  }, [items, collapsedSectionIds, unreadAgentIds, unreadCounts]);
+  }, [items, collapsedSectionIds, listedUnreadAgentIds, unreadCounts]);
   const [rowActivation] = useState(createChatRowActivation);
   useEffect(() => {
     if (listServerId) rowActivation.reset();

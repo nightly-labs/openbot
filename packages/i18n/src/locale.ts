@@ -15,6 +15,7 @@ export const TRANSLATED_LOCALES = [
   "pl",
   "pt",
   "ru",
+  "th",
   "tr",
   "zh",
 ] as const;
