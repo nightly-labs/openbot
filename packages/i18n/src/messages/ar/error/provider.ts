@@ -539,6 +539,7 @@ export const messages = {
   "error.provider.useSettingsReadOnly": "تتعذّر قراءة إعدادات المزوّد المحفوظة. حدّث OpenBot قبل تغييرها.",
   "error.provider.useChangeFailed": "تعذّر على OpenBot تغيير إعداد المزوّد.",
   "error.provider.accountsUnsupported": "لا يقبل {provider} إلا حسابًا واحدًا.",
+  "error.provider.accountPoolUnsupported": "لا يمكن لـ {provider} توزيع الوكلاء على عدة حسابات. اختر حساب كل وكيل.",
   "error.provider.accountNeedsConnection": "اربط {provider} قبل إضافة حساب آخر.",
   "error.provider.usageResetUnsupported": "لا يستطيع {provider} إعادة تعيين حدود الاستخدام.",
   "error.provider.signOutUnsupported": "لا يستطيع OpenBot فصل تسجيل الدخول إلى {provider}.",
