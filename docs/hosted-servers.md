@@ -905,7 +905,9 @@ The unit (`openbot.service`):
   controllers still apply. An agent runs as the service user, so it can change these values or move
   itself back to `main`; the split protects main from load, not from an agent that wants to escape. `io.weight` acts only with an I/O scheduler that supports it (BFQ or `io.cost`).
   `service_openbot` in the launcher compares the unit cgroup, without `/main` or `/.control`, so
-  the watchdog and `--stop` find main in its child cgroup.
+  the watchdog and `--stop` find main in its child cgroup. `in_service_group` of the `openbot`
+  command also accepts the child cgroup `main` of the unit, so `sudo openbot status` and the
+  account commands still find the main process.
 - `ManagedOOMSwap=kill`, `ManagedOOMMemoryPressure=kill` and `ManagedOOMMemoryPressureLimit=60%`:
   when the memory of the machine runs out, `systemd-oomd` stops a child cgroup of the unit; only a
   child can be its candidate. After the split of the launcher (see `Delegate=yes`), it stops the
