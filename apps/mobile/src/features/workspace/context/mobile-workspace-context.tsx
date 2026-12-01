@@ -1509,11 +1509,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           }
         }
         const agentsToWarm = agentIds
-          .filter((agentId) => !conversationStore.get(agentId) && !conversationStore.isObserved(agentId))
+          .filter((agentId) => !conversationStore.has(agentId) && !conversationStore.isObserved(agentId))
           .slice(0, 6);
         for (const agentId of agentsToWarm) {
           if (!context.isCurrent() || !foregroundRef.current || serverId !== activeServerIdRef.current) return;
-          if (conversationStore.get(agentId) || conversationStore.isObserved(agentId)) continue;
+          if (conversationStore.has(agentId) || conversationStore.isObserved(agentId)) continue;
           const page = await conversationStore
             .loadLatest(
               agentId,
