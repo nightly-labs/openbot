@@ -89,12 +89,17 @@ export const messages = {
   "error.provider.downloadNoData": "Download van de runtime gaf geen gegevens.",
   "error.provider.downloadStalled":
     "De download is gestopt omdat er een minuut lang geen gegevens binnenkwamen. Controleer de internetverbinding en probeer het opnieuw.",
+  "error.provider.downloadUnreachable":
+    "OpenBot kon een runtimebestand niet downloaden. Controleer de internetverbinding en probeer het opnieuw.",
   "error.provider.downloadSize": "De download van de runtime heeft een onverwachte grootte.",
   "error.provider.downloadIntegrity": "De download van de runtime heeft de integriteitscontrole niet doorstaan.",
   "error.provider.runtimeReplacing":
     "De runtime kon niet worden geïnstalleerd, omdat een andere instantie hem vervangt.",
   "error.provider.runtimeFilesInUse":
     "De runtime kon niet worden geïnstalleerd, omdat een ander programma de bestanden open heeft. Sluit het en probeer het opnieuw.",
+  "error.provider.runtimeInstallFailed":
+    "De download is voltooid, maar OpenBot kon de bestanden niet installeren. Antivirussoftware of een ander programma kan ze blokkeren. Probeer het opnieuw.",
+  "error.provider.runtimeSetupFailed": "OpenBot kon het instellen niet voltooien. Probeer het opnieuw.",
   "error.provider.metadataHttp": "Download van de runtime-metadata is mislukt met HTTP {status}.",
   "error.provider.metadataIntegrity": "De runtime-metadata hebben de integriteitscontrole niet doorstaan.",
   "error.provider.diskSpace": "Er is niet genoeg vrije schijfruimte voor deze aanbieder.",
@@ -184,6 +189,8 @@ export const messages = {
     "{provider} opende niet op tijd een nieuwe chat, dus dit bericht is niet begonnen. Open op de computer waarop OpenBot draait Aanbieders, kies {provider} en klik op Herstarten. Probeer het daarna opnieuw.",
   "error.provider.sessionResumeTimedOut":
     "{provider} opende deze chat niet op tijd, dus dit bericht is niet begonnen. Open op de computer waarop OpenBot draait Aanbieders, kies {provider} en klik op Herstarten. Probeer het daarna opnieuw.",
+  "error.provider.acpSessionOpenTimedOut":
+    "{provider} opende deze chat niet op tijd, dus dit bericht is niet begonnen. Stuur het bericht opnieuw.",
   "error.provider.serviceUnreachable":
     "{provider} kan geen verbinding maken met zijn service. Controleer je internetverbinding. OpenBot probeert het opnieuw.",
   "error.provider.serviceUnreachableRefresh":
@@ -288,6 +295,8 @@ export const messages = {
     "OpenCode kon geen verbinding maken met de modelaanbieder. Controleer de netwerkverbinding van de computer waarop OpenBot draait en probeer het opnieuw.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT bereidt na een eerdere start nog de lokale geschiedenis voor. Wacht een paar minuten en probeer het opnieuw.",
+  "error.provider.codexWorkspaceMissing":
+    "{provider} heeft de gekozen werkruimte niet geaccepteerd. Log opnieuw in en kies je persoonlijke account of een andere werkruimte.",
   "error.provider.codexThreadInUse":
     "Een andere Codex-app heeft deze chat open, zoals de Codex-desktopapp, de Codex CLI of een IDE-extensie. Maar één app tegelijk kan naar een Codex-chat schrijven. Sluit de chat in die app en stuur je bericht dan opnieuw.",
   "error.provider.realtimeLimitZero":
@@ -316,6 +325,8 @@ export const messages = {
     "{provider} kreeg de resultaten van zijn teamgenoten en beëindigde daarna de beurt zonder antwoord. Vraag de agent om verder te gaan.",
   "error.provider.noAnswerAfterSteps":
     "{provider} voerde enkele stappen uit en beëindigde de beurt daarna zonder antwoord. Vraag de agent wat hij deed voordat je hetzelfde verzoek opnieuw stuurt.",
+  "error.provider.stepsWithoutAnswer":
+    "{provider} voerde enkele stappen uit, maar gaf geen antwoord. Vraag de agent wat hij deed voordat je het opnieuw probeert.",
   "error.provider.acpRefusedNoReason": "{provider} stopte zonder antwoord. Stuur het bericht opnieuw.",
   "error.provider.channelNoAnswer":
     "{provider} beëindigde de beurt zonder antwoord. Klik in het kanaal op Doorgaan om de taak opnieuw uit te voeren, of op Opnieuw toewijzen om hem aan een ander lid te geven.",
@@ -342,12 +353,16 @@ export const messages = {
     "Gemini heeft het verzoek geweigerd, omdat een limiet op het aantal verzoeken of het quotum van het abonnement is bereikt. Wacht een paar minuten of kies een ander model, en probeer het opnieuw.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google meldt dat een gebruikslimiet van Gemini is bereikt. De limiet kan voor één model gelden, dus de gebruikspagina van je abonnement kan meer resterend tonen. Kies een ander Gemini-model, of wacht tot de limiet wordt gereset.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google heeft een groep modellen in je abonnement geblokkeerd tot de limiet wordt gereset. Een ander Gemini-model kan dezelfde limiet hebben. Wacht op de reset, of kies een model van een andere provider.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini kan dit model nu niet gebruiken. Kies een ander model en probeer het opnieuw.\n{detail}",
   "error.provider.antigravityServiceFailure":
     "De Gemini-service van Google heeft het verzoek niet voltooid. Probeer het over een paar minuten opnieuw.\n{detail}",
   "error.provider.antigravitySignInRefused":
     "Google heeft de Gemini-aanmelding voor dit verzoek niet geaccepteerd. Stuur je bericht opnieuw. Blijft de fout, verbind Gemini dan opnieuw in Instellingen.\n{detail}",
+  "error.provider.antigravityToolFormatRefused":
+    "Gemini kan het invoerformaat van een tool uit een van je apps niet lezen, dus deze agent heeft niet geantwoord. Zet in Marktplaats, Apps steeds één app uit en stuur je bericht opnieuw, of kies een model van een andere aanbieder.",
   "error.provider.antigravityRequestRejected":
     "Gemini heeft dit verzoek geweigerd. Kies een ander model en stuur je bericht opnieuw. Mislukt het weer, start dan een nieuwe chat.\n{detail}",
   "error.provider.antigravityNetwork":
@@ -383,6 +398,8 @@ export const messages = {
     "Cursor kon met je aanmelding geen verbinding maken met zijn server. Controleer je internetverbinding en log daarna opnieuw in bij Cursor.",
   "error.provider.cursorNoModels":
     "Cursor heeft zijn lijst met modellen niet gestuurd. Kies 'Verbinden' om opnieuw aan te melden bij Cursor. Blijft dit bericht staan, controleer dan of je Cursor-abonnement modellen bevat.",
+  "error.provider.geminiNoModels":
+    "Gemini heeft zijn lijst met modellen niet gestuurd. Kies 'Verbinden' om opnieuw aan te melden met Google. Blijft dit bericht staan, controleer dan of je Google-account Gemini kan gebruiken.",
   "error.provider.clineArchivePath": "Het Cline-archief heeft een onverwacht pad.",
   "error.provider.clinePackageMismatch": "Het Cline-pakket komt niet overeen met de runtimecatalogus.",
   "error.provider.clineChecksum": "Checksum van de Cline-runtime komt niet overeen.",
@@ -410,6 +427,8 @@ export const messages = {
     "Log in met Nous Portal of voer `hermes setup` uit in een terminal om Hermes te gebruiken.",
   "error.provider.hermesTurnFailed":
     "Hermes kon deze beurt niet afmaken. Als het antwoord een reden geeft, volg die dan. Zo niet, dan is een MCP-server van deze agent misschien niet beschikbaar: controleer hem in Marktplaats, Apps, en stuur je bericht opnieuw.",
+  "error.provider.hermesProviderFailed":
+    "Hermes kon deze beurt niet afmaken, omdat zijn modelaanbieder een fout gaf. Volg het bericht van de aanbieder hieronder, of kies een ander model voor deze agent, en stuur je bericht opnieuw.\n{detail}",
   "error.provider.hermesRefused":
     "Hermes heeft dit bericht geweigerd voordat het begon. Stuur het opnieuw. Als Hermes elk bericht weigert, start OpenBot dan opnieuw op de computer waarop deze agent draait.",
   "error.provider.hermesConnectionLost":
@@ -441,6 +460,10 @@ export const messages = {
     "{provider} heeft dit bericht geblokkeerd vanwege zijn veiligheidsregels: {reason} De agent ziet dit bericht nu niet meer, dus het houdt je volgende berichten niet tegen. Stuur je verzoek opnieuw met andere woorden.",
   "error.provider.codexSafetyBlockedKept":
     "{provider} heeft dit bericht geblokkeerd vanwege zijn veiligheidsregels: {reason} Als {provider} ook je volgende berichten blokkeert, start dan een nieuwe chat.",
+  "error.provider.claudeSafetyBlocked":
+    "{provider} heeft dit bericht geblokkeerd vanwege zijn veiligheidsregels. De agent ziet dit bericht nu niet meer, dus het houdt je volgende berichten niet tegen. Stuur je verzoek opnieuw met andere woorden.",
+  "error.provider.claudeSafetyBlockedKept":
+    "{provider} heeft dit bericht geblokkeerd vanwege zijn veiligheidsregels. Als {provider} ook je volgende berichten blokkeert, start dan een nieuwe chat.",
   "error.provider.codexAudioRefused":
     "Dit model kan geen audio beluisteren, dus het accepteerde het geluid in deze chat niet. OpenBot heeft een nieuwe Codex-sessie gestart met de chatgeschiedenis. Stuur je verzoek opnieuw en vraag de agent om zonder het geluid te werken om verder te gaan. Kies in het modelmenu van de agent een model dat audio kan beluisteren om geluid te controleren.",
   "error.provider.codexAccountSettingsUnreadable":
@@ -596,6 +619,8 @@ export const messages = {
   "error.provider.acpModelNotOffered":
     "{provider} biedt {model} nu niet aan. Kies een ander model voor deze agent en probeer het opnieuw.",
   "error.provider.piStopped": "Pi draait niet. Verbind Pi en probeer het opnieuw.",
+  "error.provider.piStartTimeout":
+    "{provider} deed er te lang over om te starten. Start {provider} opnieuw om het nog eens te proberen.",
   "error.provider.piSessionMissing": "Het Pi-sessiebestand is niet beschikbaar op deze computer.",
   "error.provider.piResumeCancelled": "Pi heeft het hervatten van de sessie geannuleerd. Probeer het opnieuw.",
   "error.provider.piSessionIdentity": "Pi gaf een andere sessie terug. De opgeslagen sessie is niet vervangen.",

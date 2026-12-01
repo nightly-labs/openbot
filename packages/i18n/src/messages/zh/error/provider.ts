@@ -81,10 +81,14 @@ export const messages = {
   "error.provider.downloadHttp": "运行时下载失败，HTTP {status}。",
   "error.provider.downloadNoData": "运行时下载未返回任何数据。",
   "error.provider.downloadStalled": "由于一分钟内没有收到数据，下载已停止。请检查网络连接，然后重试。",
+  "error.provider.downloadUnreachable": "OpenBot 无法下载运行时文件。请检查网络连接，然后重试。",
   "error.provider.downloadSize": "运行时下载的大小异常。",
   "error.provider.downloadIntegrity": "运行时下载未通过完整性校验。",
   "error.provider.runtimeReplacing": "另一个实例正在替换该运行时，无法安装。",
   "error.provider.runtimeFilesInUse": "有其他程序正在占用该运行时的文件，无法安装。请关闭它后重试。",
+  "error.provider.runtimeInstallFailed":
+    "下载已完成，但 OpenBot 无法安装这些文件。杀毒软件或其他程序可能阻止了它们。请重试。",
+  "error.provider.runtimeSetupFailed": "OpenBot 无法完成设置。请重试。",
   "error.provider.metadataHttp": "运行时元数据下载失败，HTTP {status}。",
   "error.provider.metadataIntegrity": "运行时元数据未通过完整性校验。",
   "error.provider.diskSpace": "磁盘可用空间不足，无法安装该服务商。",
@@ -162,6 +166,7 @@ export const messages = {
     "{provider} 未能及时打开新对话，因此此消息没有开始。请在运行 OpenBot 的电脑上打开服务商，选择 {provider}，点击重启，然后重试。",
   "error.provider.sessionResumeTimedOut":
     "{provider} 未能及时打开此对话，因此此消息没有开始。请在运行 OpenBot 的电脑上打开服务商，选择 {provider}，点击重启，然后重试。",
+  "error.provider.acpSessionOpenTimedOut": "{provider} 未能及时打开此对话，因此此消息没有开始。请重新发送此消息。",
   "error.provider.serviceUnreachable": "{provider} 无法连接到其服务。请检查网络连接。OpenBot 将重试。",
   "error.provider.serviceUnreachableRefresh": "{provider} 无法连接到其服务。请检查网络连接，然后刷新服务商。",
   "error.provider.acpStartTimedOut": "{provider} 未在 {seconds} 秒内完成启动，电脑可能正忙。",
@@ -251,6 +256,8 @@ export const messages = {
   "error.provider.opencodeNetwork":
     "OpenCode 无法连接模型服务商。请检查运行 OpenBot 的电脑的网络连接后重试。\n{detail}",
   "error.provider.codexStateBusy": "ChatGPT 仍在为上一次启动准备本地历史记录。请等几分钟，然后重试。",
+  "error.provider.codexWorkspaceMissing":
+    "{provider} 不接受你选择的工作区。请重新登录，并选择你的个人账户或其他工作区。",
   "error.provider.codexThreadInUse":
     "另一个 Codex 应用（例如 Codex 桌面应用、Codex CLI 或 IDE 扩展）打开了此聊天。同一时间只有一个应用可以写入 Codex 聊天。请在该应用中关闭此聊天，然后重新发送消息。",
   "error.provider.realtimeLimitZero":
@@ -274,6 +281,7 @@ export const messages = {
     "{provider} 收到了团队成员的结果，然后结束本轮对话时没有给出回答。请让助手继续。",
   "error.provider.noAnswerAfterSteps":
     "{provider} 执行了一些步骤后结束了本轮对话，但没有给出回答。再次发送相同请求之前，请先问问助手做了什么。",
+  "error.provider.stepsWithoutAnswer": "{provider} 执行了一些步骤，但没有给出回答。重试之前，请先问问助手做了什么。",
   "error.provider.acpRefusedNoReason": "{provider} 已停止，没有给出回答。请重新发送消息。",
   "error.provider.channelNoAnswer":
     "{provider} 结束本轮对话时没有给出回答。请在频道中点击“继续”再次运行任务，或点击“重新分配”将它交给其他成员。",
@@ -299,10 +307,14 @@ export const messages = {
     "由于触发速率限制或套餐配额用尽，Gemini 拒绝了该请求。请等待几分钟或改用其他模型后重试。\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google 提示已达到 Gemini 用量上限。上限可能只针对某一个模型，因此你的套餐用量页面可能显示还有剩余。请选择其他 Gemini 模型，或等待重置。\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google 已暂停你套餐中的一组模型，直到上限重置。其他 Gemini 模型可能共用同一上限。请等待重置，或选择其他提供商的模型。\n{detail}",
   "error.provider.antigravityModelUnavailable": "Gemini 目前无法使用该模型。请改用其他模型后重试。\n{detail}",
   "error.provider.antigravityServiceFailure": "Google 的 Gemini 服务未能完成该请求。请过几分钟再试。\n{detail}",
   "error.provider.antigravitySignInRefused":
     "Google 未接受此请求的 Gemini 登录。请重新发送你的消息；若错误持续，请在设置中重新连接 Gemini。\n{detail}",
+  "error.provider.antigravityToolFormatRefused":
+    "Gemini 无法读取你某个应用中一个工具的输入格式，因此此智能体没有回答。请在“市场”的“应用”中一次关闭一个应用并重新发送消息，或选择其他提供商的模型。",
   "error.provider.antigravityRequestRejected":
     "Gemini 拒绝了此请求。请改用其他模型，然后重新发送消息。如果仍然失败，请开始新对话。\n{detail}",
   "error.provider.antigravityNetwork": "Gemini 与 Google 的连接已断开。请重新发送消息。({cause})",
@@ -334,6 +346,8 @@ export const messages = {
     "Cursor 无法使用你的登录信息连接到其服务器。请检查网络连接，然后重新登录 Cursor。",
   "error.provider.cursorNoModels":
     "Cursor 没有发送模型列表。请选择“连接”，重新登录 Cursor。如果此消息仍然存在，请确认你的 Cursor 套餐包含模型。",
+  "error.provider.geminiNoModels":
+    "Gemini 没有发送模型列表。请选择“连接”，重新使用 Google 登录。如果此消息仍然存在，请确认你的 Google 账号可以使用 Gemini。",
   "error.provider.clineArchivePath": "Cline 压缩包中包含异常的路径。",
   "error.provider.clinePackageMismatch": "Cline 包与运行时目录不匹配。",
   "error.provider.clineChecksum": "Cline 运行时校验和不匹配。",
@@ -360,6 +374,8 @@ export const messages = {
   "error.provider.hermesSignIn": "要使用 Hermes，请使用 Nous Portal 登录，或在终端中运行 `hermes setup`。",
   "error.provider.hermesTurnFailed":
     "Hermes 未能完成本轮。如果它的回复说明了原因，请按回复操作。如果没有，此智能体的某个 MCP 服务器可能不可用：请在 市场、应用 中检查，然后重新发送消息。",
+  "error.provider.hermesProviderFailed":
+    "模型服务商返回了错误，因此 Hermes 未能完成本轮。请按下方服务商的消息操作，或为此智能体改用其他模型，然后重新发送消息。\n{detail}",
   "error.provider.hermesRefused":
     "Hermes 在开始前拒绝了这条消息。请重新发送。如果 Hermes 拒绝每条消息，请在运行此智能体的计算机上重新启动 OpenBot。",
   "error.provider.hermesConnectionLost":
@@ -390,6 +406,10 @@ export const messages = {
     "{provider} 因其安全规则拦截了此消息：{reason} 智能体现在看不到此消息，因此它不会阻止你后续的消息。请换一种说法重新发送你的请求。",
   "error.provider.codexSafetyBlockedKept":
     "{provider} 因其安全规则拦截了此消息：{reason} 如果 {provider} 也拦截你后续的消息，请开始新对话。",
+  "error.provider.claudeSafetyBlocked":
+    "{provider} 因其安全规则拦截了此消息。智能体现在看不到此消息，因此它不会阻止你后续的消息。请换一种说法重新发送你的请求。",
+  "error.provider.claudeSafetyBlockedKept":
+    "{provider} 因其安全规则拦截了此消息。如果 {provider} 也拦截你后续的消息，请开始新对话。",
   "error.provider.codexAudioRefused":
     "此模型无法收听音频，因此未接受此聊天中的声音。OpenBot 已使用聊天记录开始新的 Codex 会话。要继续，请重新发送你的请求，并让智能体在不使用声音的情况下工作。要检查声音，请在智能体的模型菜单中选择一个可以收听音频的模型。",
   "error.provider.codexAccountSettingsUnreadable":
@@ -518,6 +538,7 @@ export const messages = {
   "error.provider.acpSessionStale": "{provider} 无法加载此对话的最新版本。请重新发送你的消息。",
   "error.provider.acpModelNotOffered": "{provider} 目前不提供 {model}。请为此智能体选择其他模型，然后重试。",
   "error.provider.piStopped": "Pi 未运行。请连接 Pi 后重试。",
+  "error.provider.piStartTimeout": "{provider} 启动时间过长。请重新启动 {provider} 后重试。",
   "error.provider.piSessionMissing": "该电脑上没有可用的 Pi 会话文件。",
   "error.provider.piResumeCancelled": "Pi 取消了会话恢复，请重试。",
   "error.provider.piSessionIdentity": "Pi 返回了另一个会话，已保存的会话未被替换。",

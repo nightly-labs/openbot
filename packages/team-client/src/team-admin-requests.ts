@@ -78,6 +78,7 @@ import {
   decodeCustomProviderSummaries,
   decodeGithubSkillSource,
   decodeHostAddedAgent,
+  decodeHostAgentLimit,
   decodeHostAgentMemoryLimit,
   decodeHostAgentTemplatePreview,
   decodeHostAgentTemplatePublication,
@@ -137,6 +138,8 @@ import {
   type GithubSkillSource,
   type HiddenAgentsSnapshot,
   type HostAddMessagingOrchestratorInput,
+  type HostAgentLimit,
+  type HostAgentLimitInput,
   type HostAgentMemoryLimit,
   type HostBrowsingMemory,
   type HostDiscordAccessInput,
@@ -346,6 +349,7 @@ import { DISCORD_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/discord-
 import { EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
 import { GITHUB_SKILLS_ROUTES } from "@openbot/contracts/team-protocol/github-skills-v1";
 import { HOST_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/host-admin-v1";
+import { HOST_AGENT_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
 import { HOST_APPEARANCE_ROUTES, type ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { HOST_KEY_ROTATION_ROUTES } from "@openbot/contracts/team-protocol/host-key-rotation-v1";
 import { HOST_MEMBER_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-member-update-v1";
@@ -856,6 +860,17 @@ export function setHostTurnLimits(
   return adminCall(() =>
     request("POST", HOST_TURN_LIMITS_ROUTES.update, decodeHostTurnLimits, { turnLimit, agentTaskLimit }),
   );
+}
+
+export function getHostAgentLimit(request: TeamApiRequest): Effect.Effect<HostAgentLimit, TeamAdminRequestError> {
+  return adminCall(() => request("POST", HOST_AGENT_LIMIT_ROUTES.settings, decodeHostAgentLimit, {}));
+}
+
+export function setHostAgentLimit(
+  request: TeamApiRequest,
+  { limit }: HostAgentLimitInput,
+): Effect.Effect<HostAgentLimit, TeamAdminRequestError> {
+  return adminCall(() => request("POST", HOST_AGENT_LIMIT_ROUTES.update, decodeHostAgentLimit, { limit }));
 }
 
 export function getHostVoiceModel(request: TeamApiRequest): Effect.Effect<HostVoiceModel, TeamAdminRequestError> {

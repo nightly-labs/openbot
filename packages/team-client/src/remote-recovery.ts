@@ -4,6 +4,7 @@ import { SIDEBAR_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/sidebar
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { errorReference } from "@openbot/user-errors/reference";
 import { Effect, Result, Schema } from "effect";
+import { HOST_PRESENCE_OFFLINE_RETRY_MS } from "./account-live-presence";
 import { runTeamEffect } from "./effect-boundary";
 
 class RemoteRecoveryError extends Schema.TaggedError<RemoteRecoveryError>()("RemoteRecoveryError", {
@@ -207,6 +208,7 @@ export function createRemoteConnectionRecovery(
   let attempt = 0;
   let cooldowns = 0;
   let hostAwayFailures = 0;
+  let presenceOffline = false;
   let lastAttemptAt = 0;
   let retryAt: number | null = null;
   let retryDelay: number | null = null;
@@ -230,6 +232,7 @@ export function createRemoteConnectionRecovery(
 
   function refresh() {
     if (disposed) return;
+    presenceOffline = false;
     checkOnReturn = false;
     suspended = false;
     retryAt = null;
@@ -246,6 +249,7 @@ export function createRemoteConnectionRecovery(
     const startingDelay = startingRetryDelay();
     retryAt ??= Date.now() + (startingDelay ?? retryDelay ?? remoteRetryDelay(attempt, cooldowns));
     if (startingDelay !== null) retryAt = Math.min(retryAt, Date.now() + startingDelay);
+    else if (presenceOffline) retryAt = Math.max(retryAt, lastAttemptAt + HOST_PRESENCE_OFFLINE_RETRY_MS);
     retryDelay = null;
     if (!active) return;
     const remaining = Math.max(0, retryAt - Date.now());
@@ -332,6 +336,7 @@ export function createRemoteConnectionRecovery(
             else if (interrupted) again = true;
             else {
               online = true;
+              presenceOffline = false;
               attempt = 0;
               cooldowns = 0;
               hostAwayFailures = 0;
@@ -355,6 +360,7 @@ export function createRemoteConnectionRecovery(
       }
       if (active) {
         suspended = false;
+        presenceOffline = false;
         if (running) return;
         else if (retryAt !== null) scheduleRetry();
         else {
@@ -376,6 +382,7 @@ export function createRemoteConnectionRecovery(
       scheduleRetry();
     },
     networkRestored() {
+      presenceOffline = false;
       if (disposed || suspended || online || running || retryAt === null) return;
       retryAt = null;
       attempt = 0;
@@ -395,11 +402,13 @@ export function createRemoteConnectionRecovery(
     },
     refresh,
     resume() {
+      presenceOffline = false;
       if (hostAwayFailures > 0) retryHostAwaySoon();
       else refresh();
     },
     resetBackoff() {
       if (disposed || suspended) return;
+      presenceOffline = false;
       if (hostAwayFailures > 0) {
         retryHostAwaySoon();
         return;
@@ -415,6 +424,28 @@ export function createRemoteConnectionRecovery(
       retryAt = null;
       cancelTimer();
       if (active) startRun();
+    },
+    hostOffline(): boolean {
+      if (disposed || suspended || online) return false;
+      presenceOffline = true;
+      if (!running && retryAt !== null) {
+        cancelTimer();
+        scheduleRetry();
+      }
+      return true;
+    },
+    hostOnline() {
+      presenceOffline = false;
+      if (disposed || suspended || online) return;
+      refresh();
+    },
+    hostPresenceCleared() {
+      if (!presenceOffline) return;
+      presenceOffline = false;
+      if (disposed || suspended || running || retryAt === null) return;
+      retryAt = null;
+      cancelTimer();
+      scheduleRetry();
     },
     dispose() {
       disposed = true;

@@ -14,6 +14,9 @@ export const messages = {
   "server.connection.loading": "{name} を読み込んでいます",
   "server.connection.connecting": "{name} に接続しています",
   "server.connection.reconnecting": "{name} に再接続しています",
+  "server.connection.unreachable": "{name} に接続できません",
+  "server.connection.unreachableHint":
+    "そのコンピューターの電源が入っていて OpenBot が開いていることを確認してください。問題がなければ、別のネットワークを試してください。",
   "server.connection.blocked": "{name} で対応が必要です",
   "server.connection.nextRetry": "{seconds} 秒後に再試行します。",
   "server.connection.wakeHint": "このワークスペースを使用するか、「再試行」を選択してサーバーを起動してください。",
@@ -423,6 +426,14 @@ export const messages = {
   "server.settings.agentTaskLimit": "エージェントごとの並列スレッド",
   "server.settings.agentTaskLimitDescription": "独自の上限がない各エージェントが同時に実行できるスレッド数です。",
   "server.settings.agentTaskLimitDefault": "デフォルト ({count})",
+  "server.settings.agentLimit": "このサーバーのエージェント",
+  "server.settings.agentLimitDescription": {
+    other: "このサーバーに置けるエージェントの数です。現在は {count} 個あります。",
+  },
+  "server.settings.agentLimitDefault": "デフォルト ({count})",
+  "server.settings.agentLimitOldApps":
+    "このサーバーのエージェントが {count} 個を超えると、最新ではない OpenBot アプリは更新するまでこのサーバーに接続できません。",
+  "server.settings.agentLimitLoadFailed": "このサーバーのエージェント上限を読み込めませんでした。",
   "server.settings.mediaApprovalCredits": "次の値を超えたら確認",
   "server.settings.mediaApprovalCreditsUnit": "クレジット",
   "server.settings.mediaApprovalCreditsLoadFailed": "このサーバーのクレジット確認の上限を読み込めませんでした。",

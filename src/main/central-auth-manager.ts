@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { ACCOUNT_LIVE_PATH } from "@openbot/contracts/account-live";
 import { companySignInErrorKey } from "@openbot/contracts/company-sign-in";
 import { CREDIT_MEDIA_HOST_HEADER, CREDIT_MEDIA_HOST_TOKEN_HEADER } from "@openbot/contracts/credit-media";
 import type { HostKeyHandover } from "@openbot/contracts/host-key-handover";
@@ -45,6 +46,7 @@ import {
   decodeIngressTickets,
   decodeRemoteSession,
   decodeRemoteSessionTicket,
+  type IngressHomeRequest,
   type IngressTicketRoute,
   type IngressTickets,
   type RemoteSession,
@@ -73,6 +75,7 @@ import { createLocalJWKSet, type JWTPayload, jwtVerify } from "jose";
 import { z } from "zod";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { isMissingFileError } from "../backend/file-errors";
+import { CERTIFICATE_NAME_MISMATCH_CODES, UNTRUSTED_CERTIFICATE_CODES } from "../backend/tls-certificate-errors";
 import { authCall, authDecode, CentralAuthOperationError, CentralAuthTransport } from "./central-auth-effects";
 import {
   decodeAcceptedRemoteInvite,
@@ -98,7 +101,7 @@ import {
 } from "./central-auth-records";
 import { awaitCompanySignIn, type CompanySignInBrowser, CompanySignInBrowserError } from "./company-sign-in-browser";
 import type { NotificationRelayRequest } from "./push-notifications";
-import type { WatchWidgetPush } from "./watch-widget-push";
+import type { WatchWearPush, WatchWidgetPush } from "./watch-widget-push";
 
 interface CentralAuthEvents {
   changed: [state: CentralAuthState];
@@ -302,6 +305,18 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
 
   stopProfileRefresh(): void {
     this.#profileRefreshGeneration += 1;
+  }
+
+  liveSocketBearer(): Effect.Effect<string | null> {
+    const token = this.#sessionToken;
+    if (this.#state.status !== "signed_in" || !token) return Effect.succeed(null);
+    return this.#accountBearer(token, ACCOUNT_LIVE_PATH, "GET");
+  }
+
+  liveSocketRefused(bearer: string): void {
+    const token = this.#sessionToken;
+    if (token && bearer !== token)
+      this.#accessTokens.expire({ apiUrl: this.#options.apiUrl, sessionToken: token }, bearer);
   }
 
   readonly refreshProfile = Effect.fn("CentralAuth.refreshProfileAdmission")(
@@ -810,6 +825,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       this: CentralAuthManager,
       hostId: string,
       routes: readonly IngressTicketRoute[],
+      ingressHome: IngressHomeRequest,
     ): Effect.fn.Return<IngressTickets | "unsupported", CentralAuthOperationError, CentralAuthTransport> {
       const machineToken = yield* this.#hostMachineToken(hostId);
       return yield* this.#requestEffect(
@@ -817,7 +833,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ machineToken, routes }),
+          body: JSON.stringify({ machineToken, routes, ingressHome }),
         },
         (value) => decodeIngressTickets(value, routes),
       ).pipe(
@@ -1100,6 +1116,33 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ machineToken, token: push.token, environment: push.environment }),
+        },
+        () => undefined,
+      ).pipe(
+        Effect.as("sent" as const),
+        Effect.catch(({ cause: error }) =>
+          error instanceof AuthApiError && error.status === 410
+            ? Effect.succeed("gone" as const)
+            : Effect.fail(new CentralAuthOperationError({ cause: error })),
+        ),
+      );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly sendWatchWearPush = Effect.fn("CentralAuth.sendWatchWearPush")(
+    function* (
+      this: CentralAuthManager,
+      hostId: string,
+      push: WatchWearPush,
+    ): Effect.fn.Return<"sent" | "gone", CentralAuthOperationError, CentralAuthTransport> {
+      const machineToken = yield* this.#hostMachineToken(hostId);
+      return yield* this.#requestEffect(
+        `/v2/remote/hosts/${encodeURIComponent(hostId)}/wear-push`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ machineToken, token: push.token, urgent: push.urgent }),
         },
         () => undefined,
       ).pipe(
@@ -2959,18 +3002,6 @@ class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
 
 class NetworkBlockedError extends Error {}
 
-const INTERCEPTED_TLS_CODES = new Set([
-  "SELF_SIGNED_CERT_IN_CHAIN",
-  "DEPTH_ZERO_SELF_SIGNED_CERT",
-  "UNABLE_TO_GET_ISSUER_CERT",
-  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
-  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
-  "CERT_UNTRUSTED",
-  "ERR_TLS_CERT_ALTNAME_INVALID",
-  "ERR_CERT_AUTHORITY_INVALID",
-  "ERR_CERT_COMMON_NAME_INVALID",
-]);
-
 function detectBlockingNetwork(fetcher: AuthFetcher, apiUrl: string): AuthFetcher {
   const blocked = () =>
     new NetworkBlockedError(sourceText("error.auth.networkBlocked", { host: new URL(apiUrl).host }));
@@ -3002,7 +3033,11 @@ function isFilterPage(response: Response): boolean {
 
 function isInterceptedTlsError(error: unknown): boolean {
   const cause = error instanceof Error ? error.cause : undefined;
-  return isDynamicRecord(cause) && isString(cause.code) && INTERCEPTED_TLS_CODES.has(cause.code);
+  return (
+    isDynamicRecord(cause) &&
+    isString(cause.code) &&
+    (UNTRUSTED_CERTIFICATE_CODES.has(cause.code) || CERTIFICATE_NAME_MISMATCH_CODES.has(cause.code))
+  );
 }
 
 function centralAuthIssue(error: unknown, fallbackCode: string, fallbackMessage: string): CentralAuthIssue {
