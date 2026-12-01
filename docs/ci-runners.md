@@ -1,22 +1,23 @@
 # CI runners
 
 The free GitHub plan runs at most 20 Linux jobs at the same time, and one CI run starts about 16
-jobs. When two or more pull requests run CI, jobs wait in the queue. To decrease the wait, the six
-longest CI jobs can run on self-hosted runners with the label `openbot-ci`. The files are in
+jobs. When two or more pull requests run CI, jobs wait in the queue. Other workflows, such as
+Contribution policy and CLA, use the same 20 places. To remove the wait, the CI jobs can run on
+self-hosted runners with the label `openbot-ci`. The files are in
 `scripts/ci-runners/`.
 
 ## Which job runs where
 
 | Runners | Jobs |
 | --- | --- |
-| `openbot-ci` (self-hosted, Linux VMs) | Check, Browser smoke, Signal E2E, Team API and reverse actions E2E, Provider fakes E2E, API |
-| `ubuntu-latest` (GitHub) | All other CI jobs, `deploy-production`, all other workflows |
+| `openbot-ci` (self-hosted, Linux VMs) | All CI jobs except Surfaces and `deploy-production` |
+| `ubuntu-latest` (GitHub) | Surfaces (it uses Docker), `deploy-production` (production secrets), all other workflows |
 | `self-hosted` Macs | NorbiAI review, Provider live E2E |
 
-The `detect` job in `.github/workflows/ci.yml` sets the output `heavy_runner`. It is `openbot-ci`
-only when the repository variable `CI_SELF_HOSTED` is `true` and the run is a push, a manual run, or
+The `detect` job in `.github/workflows/ci.yml` runs on, and sets the output `ci_runner` to,
+`openbot-ci` only when the repository variable `CI_SELF_HOSTED` is `true` and the run is a push, a manual run, or
 a pull request from a branch of this repository that Dependabot did not open. In all other cases it
-is `ubuntu-latest`.
+is `ubuntu-latest`. The other jobs use `ci_runner`.
 
 To stop using the self-hosted runners, set `CI_SELF_HOSTED` to `false`. The next runs use
 `ubuntu-latest`. Do this when the host is down, or jobs wait for an `openbot-ci` runner that does

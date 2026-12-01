@@ -137,9 +137,8 @@ The desktop test shards keep separate runners. The API checks, artifact uploads,
 deployment dependencies keep their existing order. Local commands do not change. Compare job
 times on GitHub before claiming a time reduction; parallel steps share the runner's resources.
 
-The six longest CI jobs (Check, Browser smoke, Signal E2E, Team API and reverse actions E2E,
-Provider fakes E2E, API) can run on the self-hosted `openbot-ci` runners instead of
-`ubuntu-latest`. The repository variable `CI_SELF_HOSTED` turns this on. Pull requests from forks
+All CI jobs except Surfaces and `deploy-production` can run on the self-hosted `openbot-ci`
+runners instead of `ubuntu-latest`. The repository variable `CI_SELF_HOSTED` turns this on. Pull requests from forks
 and Dependabot always use `ubuntu-latest`. See [CI runners](ci-runners.md).
 
 The `Provider CLI canary` workflow is not a pull request check. It runs every six hours on the newest

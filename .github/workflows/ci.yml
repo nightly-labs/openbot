@@ -34,7 +34,7 @@ jobs:
     # Electron build does not read. `api` also reads the renderer: the Worker bundles its preview
     # and web client.
     name: Detect changed areas
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && 'openbot-ci' || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       code: ${{ steps.lanes.outputs.code }}
@@ -45,7 +45,7 @@ jobs:
       storybook: ${{ steps.lanes.outputs.storybook }}
       schema: ${{ steps.lanes.outputs.schema }}
       surfaces: ${{ steps.lanes.outputs.surfaces }}
-      heavy_runner: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && 'openbot-ci' || 'ubuntu-latest' }}
+      ci_runner: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && 'openbot-ci' || 'ubuntu-latest' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -117,7 +117,7 @@ jobs:
     name: Check
     needs: detect
     if: ${{ !cancelled() && (needs.detect.result != 'success' || needs.detect.outputs.code == 'true' || needs.detect.outputs.docs == 'true') }}
-    runs-on: ${{ needs.detect.outputs.heavy_runner || 'ubuntu-latest' }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 60
     env:
       CODE: ${{ needs.detect.result != 'success' || needs.detect.outputs.code == 'true' }}
@@ -193,7 +193,7 @@ jobs:
     name: Browser smoke
     needs: detect
     if: needs.detect.outputs.desktop == 'true'
-    runs-on: ${{ needs.detect.outputs.heavy_runner || 'ubuntu-latest' }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 60
     steps:
       - name: Check out repository
@@ -242,7 +242,7 @@ jobs:
     name: Tests (desktop ${{ matrix.shard }}/2)
     needs: detect
     if: needs.detect.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -266,7 +266,7 @@ jobs:
     name: Signal E2E
     needs: detect
     if: needs.detect.outputs.remote == 'true'
-    runs-on: ${{ needs.detect.outputs.heavy_runner || 'ubuntu-latest' }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -394,7 +394,7 @@ jobs:
     name: Local scripts CLI E2E
     needs: detect
     if: needs.detect.outputs.desktop == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -423,7 +423,7 @@ jobs:
     name: Team API routes E2E
     needs: detect
     if: needs.detect.outputs.desktop == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -505,7 +505,7 @@ jobs:
     name: Team API and reverse actions E2E
     needs: detect
     if: needs.detect.outputs.desktop == 'true'
-    runs-on: ${{ needs.detect.outputs.heavy_runner || 'ubuntu-latest' }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -1220,7 +1220,7 @@ jobs:
     name: Provider fakes E2E
     needs: detect
     if: needs.detect.outputs.desktop == 'true'
-    runs-on: ${{ needs.detect.outputs.heavy_runner || 'ubuntu-latest' }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - name: Check out repository
@@ -1512,7 +1512,7 @@ jobs:
     name: Share extension page E2E
     needs: detect
     if: needs.detect.outputs.surfaces == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -1552,7 +1552,7 @@ jobs:
     name: Mobile update server E2E
     needs: detect
     if: needs.detect.outputs.surfaces == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -1598,7 +1598,7 @@ jobs:
     name: Mobile runtime version
     needs: detect
     if: github.event_name == 'pull_request' && needs.detect.outputs.surfaces == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -1647,7 +1647,7 @@ jobs:
     name: API
     needs: detect
     if: needs.detect.outputs.api == 'true'
-    runs-on: ${{ needs.detect.outputs.heavy_runner || 'ubuntu-latest' }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -1744,7 +1744,7 @@ jobs:
     name: Storybook build
     needs: detect
     if: needs.detect.outputs.storybook == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -1768,7 +1768,7 @@ jobs:
     name: All required checks pass
     if: always()
     needs: [detect, check, browser, tests-desktop, signal-e2e, automation-cli-e2e, team-api-routes-e2e, reverse-actions-e2e, provider-fakes-e2e, surfaces, mobile-share-sender-e2e, mobile-ota-e2e, api, storybook]
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Fail on a failed or cancelled job
