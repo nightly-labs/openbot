@@ -2034,9 +2034,10 @@ export class TurnLifecycle {
             isPlanLimitDiagnostic(message) ||
             (error?.codexErrorInfo === "usageLimitExceeded" && !isBalanceDiagnostic(message));
           if (planLimit && notification.method === "error" && errorTurnId && this.#runningTurns.has(errorTurnId)) {
-            const resetDelayMs = agentProviderDescriptor(source.provider).reportsUsage
-              ? null
-              : providerResetDelayMs(message);
+            const resetDelayMs =
+              agentProviderDescriptor(source.provider).reportsUsage && source.provider !== "antigravity"
+                ? null
+                : providerResetDelayMs(message);
             const namedReset =
               resetDelayMs === null ? null : Math.ceil((Date.now() + resetDelayMs + TEXT_RESET_MARGIN_MS) / 1_000);
             this.#limitedTurns.set(errorTurnId, this.#limitedTurns.get(errorTurnId) ?? namedReset);

@@ -574,6 +574,8 @@ export const messages = {
     "De opgeslagen instellingen voor aanbieders kunnen niet worden gelezen. Werk OpenBot bij voordat je ze wijzigt.",
   "error.provider.useChangeFailed": "OpenBot kon de instelling van de aanbieder niet wijzigen.",
   "error.provider.accountsUnsupported": "{provider} kan maar één account hebben.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} kan agents niet over accounts verdelen. Kies het account van elke agent.",
   "error.provider.accountNeedsConnection": "Verbind {provider} voordat je nog een account toevoegt.",
   "error.provider.usageResetUnsupported": "{provider} kan gebruikslimieten niet resetten.",
   "error.provider.signOutUnsupported": "OpenBot kan de {provider}-aanmelding niet verbreken.",
