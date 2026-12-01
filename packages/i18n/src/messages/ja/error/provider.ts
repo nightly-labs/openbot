@@ -7,9 +7,9 @@ export const messages = {
   "error.provider.computerUseConfig":
     "OpenBot は Codex の設定に Computer Use を登録できませんでした。Codex の config.toml が有効で書き込み可能であることを確認してから、OpenBot を再起動してください。Computer Use なしで続行するには、エージェントの設定で Computer Use をオフにできます。",
   "error.provider.codexSettingsRefused":
-    "Codex が設定を受け付けなかったため、メッセージを開始できませんでした。下に表示される Codex の問題を修正してから、メッセージをもう一度送信してください。\n{detail}",
+    "Codex が設定を受け付けませんでした。下の問題を修正してから、メッセージをもう一度送信してください。\n{detail}",
   "error.provider.codexComputerUseSettingsRefused":
-    "Codex が設定を受け付けなかったため、メッセージを開始できませんでした。下に表示される Codex の問題を修正してから、メッセージをもう一度送信してください。Computer Use なしで続行するには、エージェントの設定で Computer Use をオフにできます。\n{detail}",
+    "Codex が設定を受け付けませんでした。下の問題を修正してから、メッセージをもう一度送信してください。Computer Use なしで続行するには、エージェントの設定で Computer Use をオフにできます。\n{detail}",
   "error.provider.codexUnresponsive": "Codex が応答しなくなったため、OpenBot がそのプロセスを終了しました。",
   "error.provider.acpUnresponsive": "{provider} が時間内に応答しなかったため、OpenBot がそのプロセスを終了しました。",
   "error.provider.acpSignInLost":

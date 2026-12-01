@@ -7,9 +7,9 @@ export const messages = {
   "error.provider.computerUseConfig":
     "OpenBot לא הצליח לרשום את שליטה במחשב בהגדרות של Codex. יש לוודא שהקובץ config.toml של Codex תקין וניתן לכתיבה, ואז להפעיל מחדש את OpenBot. אפשר לכבות את שליטה במחשב בהגדרות הסוכן כדי להמשיך בלעדיה.",
   "error.provider.codexSettingsRefused":
-    "Codex לא קיבל את ההגדרות שלו, ולכן ההודעה לא התחילה. יש לתקן את הבעיה ש-Codex מציין למטה, ואז לשלוח את ההודעה שוב.\n{detail}",
+    "Codex לא קיבל את ההגדרות שלו. יש לתקן את הבעיה שלמטה, ואז לשלוח את ההודעה שוב.\n{detail}",
   "error.provider.codexComputerUseSettingsRefused":
-    "Codex לא קיבל את ההגדרות שלו, ולכן ההודעה לא התחילה. יש לתקן את הבעיה ש-Codex מציין למטה, ואז לשלוח את ההודעה שוב. אפשר לכבות את שליטה במחשב בהגדרות הסוכן כדי להמשיך בלעדיה.\n{detail}",
+    "Codex לא קיבל את ההגדרות שלו. יש לתקן את הבעיה שלמטה, ואז לשלוח את ההודעה שוב. אפשר לכבות את שליטה במחשב בהגדרות הסוכן כדי להמשיך בלעדיה.\n{detail}",
   "error.provider.codexUnresponsive": "Codex הפסיק להגיב, ולכן OpenBot סיים את התהליך שלו.",
   "error.provider.acpUnresponsive": "{provider} לא הגיב בזמן, ולכן OpenBot סיים את התהליך שלו.",
   "error.provider.acpSignInLost":
