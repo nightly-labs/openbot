@@ -62,5 +62,9 @@ export function mobileCatalog(locale: TranslatedLocale): PartialTranslation<AppM
       const catalog: typeof import("./messages/zh/mobile") = require("./messages/zh/mobile");
       return catalog.zhMobile;
     }
+    case "zh-Hant": {
+      const catalog: typeof import("./messages/zh-Hant/mobile") = require("./messages/zh-Hant/mobile");
+      return catalog.zhHantMobile;
+    }
   }
 }

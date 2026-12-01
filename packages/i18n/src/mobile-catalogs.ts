@@ -15,6 +15,7 @@ import { ptMobile } from "./messages/pt/mobile";
 import { ruMobile } from "./messages/ru/mobile";
 import { trMobile } from "./messages/tr/mobile";
 import { zhMobile } from "./messages/zh/mobile";
+import { zhHantMobile } from "./messages/zh-Hant/mobile";
 
 const catalogs = {
   ar: arMobile,
@@ -32,6 +33,7 @@ const catalogs = {
   ru: ruMobile,
   tr: trMobile,
   zh: zhMobile,
+  "zh-Hant": zhHantMobile,
 } as const;
 
 export function mobileCatalog(locale: TranslatedLocale): PartialTranslation<AppMobileMessages> {

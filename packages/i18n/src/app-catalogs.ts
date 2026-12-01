@@ -15,8 +15,9 @@ import { pt } from "./messages/pt/index";
 import { ru } from "./messages/ru/index";
 import { tr } from "./messages/tr/index";
 import { zh } from "./messages/zh/index";
+import { zhHant } from "./messages/zh-Hant/index";
 
-const catalogs = { en, ar, de, es, fr, he, it, ja, ko, nl, pl, pt, ru, tr, zh } as const;
+const catalogs = { en, ar, de, es, fr, he, it, ja, ko, nl, pl, pt, ru, tr, zh, "zh-Hant": zhHant } as const;
 
 export function appTranslation(locale: TranslatedLocale): PartialTranslation<AppMessages> | undefined {
   return catalogs[locale];

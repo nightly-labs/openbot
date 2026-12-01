@@ -23,6 +23,7 @@ const LABELS: Record<AppLanguage, AppLanguageOption> = {
   ru: { id: "ru", label: "Русский", lang: "ru" },
   tr: { id: "tr", label: "Türkçe", lang: "tr" },
   zh: { id: "zh", label: "简体中文", lang: "zh-CN" },
+  "zh-Hant": { id: "zh-Hant", label: "繁體中文", lang: "zh-TW" },
 };
 
 export const APP_LANGUAGE_OPTIONS: readonly AppLanguageOption[] = APP_LANGUAGES.map((id) => LABELS[id]);
