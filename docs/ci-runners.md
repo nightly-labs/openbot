@@ -42,8 +42,8 @@ Macs.
   Browser smoke in 2, and API in 4. Each test step has `matrix.shard == <n>` in its `if:`; the steps were spread by
   their measured times. Give a new test step the shard with the least time. API reads the scripts
   of `check:api` from `package.json`: shard 1 runs the first and the last script (the typecheck and
-  the preview build) and three short tests. The session truth, billing and host truth tests run in
-  shards 2, 3 and 4, and `load` starts each shard with that time. Shards 2 to 4 share the other
+  the preview build) and the tests that use that build (`--no-build`). The host truth test runs
+  in shard 4, and `load` starts that shard with its time. Shards 2 to 4 share the other
   scripts, the longest first, by the times in `weight` (other scripts count 10 s).
   Artifact names end in the shard number, except `cloudflare-preview`, which only shard 1 uploads.
   `bun run check:ci-shards` (in the Check job) fails when a step after the setup of a sharded
@@ -68,7 +68,7 @@ what is left after the peak memory use of the last 7 days (sysstat), with headro
 
 | SSH host | CPU, memory | Also runs | `SLOTS` | `BIG_SLOTS` | `SLICE_MEMORY_MAX` | `RUNNER_PREFIX` | `EXTRA_LABELS` |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 16 | 3 | `82G` | `openbot-ci-1` | `openbot-ci-fast` |
+| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 16 | 4 | `82G` | `openbot-ci-1` | `openbot-ci-fast` |
 | `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (peak 20 GB) | 6 | 1 | `29G` | `openbot-ci-2` | `openbot-ci-fast` |
 | `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 13 GB, caps 20 + 8 GB) | 6 | 0 | `26G` | `openbot-ci-3` | none |
 

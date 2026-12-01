@@ -1848,7 +1848,7 @@ jobs:
           [ "${#scripts[@]}" -gt 2 ]
           last=$((${#scripts[@]} - 1))
           declare -A weight=([test:smtp-stall]=116 [test:d1-replica-reads-all]=70 [test:host-live]=56 [test:host-state-sessions]=42 [test:d1-write-cuts]=40 [test:account-live]=40 [test:sign-in-code-format]=37 [test:session-idle-expiry]=36 [test:host-state-object]=33 [test:uploaded-content]=31)
-          declare -A load=([2]=129 [3]=58 [4]=39)
+          declare -A load=([2]=0 [3]=0 [4]=39)
           mine=()
           while read -r cost name; do
             best=2
@@ -1899,10 +1899,10 @@ jobs:
           retention-days: 7
 
       - name: Run the billing D1 split E2E test
-        if: ${{ (!cancelled()) && matrix.shard == 3 }}
+        if: ${{ (!cancelled()) && matrix.shard == 1 }}
         run: bun run test:billing-d1-split
       - name: Upload the billing D1 split report
-        if: ${{ (!cancelled()) && matrix.shard == 3 }}
+        if: ${{ (!cancelled()) && matrix.shard == 1 }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: billing-d1-split-report
@@ -1922,10 +1922,10 @@ jobs:
           retention-days: 7
 
       - name: Run the session truth shadow E2E test
-        if: ${{ (!cancelled()) && matrix.shard == 2 }}
+        if: ${{ (!cancelled()) && matrix.shard == 1 }}
         run: bun run test:session-truth-shadow
       - name: Upload the session truth shadow report
-        if: ${{ (!cancelled()) && matrix.shard == 2 }}
+        if: ${{ (!cancelled()) && matrix.shard == 1 }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: session-truth-shadow-report
