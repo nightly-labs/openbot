@@ -55,6 +55,12 @@ interface AcpTaskTurns {
   readonly toolCallKey: (toolCallId: string) => string;
 }
 
+export interface StoredTurnFailure {
+  readonly type: string;
+  readonly status: number | null;
+  readonly body: string | null;
+}
+
 export interface AcpFlavor {
   mediaTools?: {
     kind(update: {
@@ -79,7 +85,7 @@ export interface AcpFlavor {
     savedKey: boolean,
     providerKeyStored: (provider: string) => boolean,
     label: string,
-    refusalStatus: () => number | null,
+    storedFailure: () => StoredTurnFailure | null,
     savedKeyShadowed: () => boolean,
     answer: string,
   ): string;
@@ -370,7 +376,7 @@ const hermesFlavorTurnFailure: NonNullable<AcpFlavor["turnFailure"]> = (
   _savedKey,
   _providerKeyStored,
   _label,
-  _refusalStatus,
+  _storedFailure,
   _savedKeyShadowed,
   answer,
 ) => hermesTurnFailure(error, detail, redact, answer);
@@ -658,7 +664,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
       _savedKey,
       _providerKeyStored,
       label,
-      _refusalStatus,
+      _storedFailure,
       _savedKeyShadowed,
       answer,
     ) => customRefusal(error, hermesTurnFailure(error, detail, redact, answer), label),

@@ -3,7 +3,13 @@ import { isFreeOpencodeModel } from "@openbot/contracts/ipc";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import type { CauseCode } from "@openbot/telemetry";
-import { type AcpCustomEndpoint, type AcpFlavor, type AcpRetryCause, shownFailureDetail } from "./acp-flavor";
+import {
+  type AcpCustomEndpoint,
+  type AcpFlavor,
+  type AcpRetryCause,
+  type StoredTurnFailure,
+  shownFailureDetail,
+} from "./acp-flavor";
 import {
   isContextTooSmallFailure,
   isImageCountDiagnostic,
@@ -11,6 +17,7 @@ import {
   isImageTooSmallDiagnostic,
   isUnreadableContentDiagnostic,
   isUsageLimitDiagnostic,
+  unreadableContentDiagnostic,
 } from "./agent/provider-diagnostics";
 import { isRecord } from "./protocol";
 
@@ -95,7 +102,7 @@ function openCodeAuthRequired(
   endpoint: AcpCustomEndpoint | null,
   savedKey: boolean,
   providerKeyStored: (provider: string) => boolean,
-  refusalStatus: () => number | null,
+  storedFailure: () => StoredTurnFailure | null,
   savedKeyShadowed: () => boolean,
 ): string | null {
   if (!(error instanceof RequestError) || error.code !== -32000) return null;
@@ -109,7 +116,9 @@ function openCodeAuthRequired(
   if (model?.toLowerCase().startsWith("opencode/") && isFreeOpencodeModel(model, model))
     return sourceText("error.provider.opencodeFreeModelRefused");
   if (savedKey) {
-    if (refusalStatus() === 403) return sourceText("error.provider.opencodeGoRequestRefused");
+    const refused = storedFailure();
+    if (refused?.type === "provider.auth" && refused.status === 403)
+      return sourceText("error.provider.opencodeGoRequestRefused");
     return sourceText(
       savedKeyShadowed() ? "error.provider.opencodeOwnGoKeyRefused" : "error.provider.opencodeKeyRefused",
     );
@@ -160,12 +169,18 @@ const OPENCODE_REQUEST_FAILURES = [
   ],
 ] as const satisfies readonly (readonly [keyof SourceMessages, RegExp])[];
 
+function storedContentRefusal(storedFailure: () => StoredTurnFailure | null): string | null {
+  const stored = storedFailure();
+  return stored?.type === "provider.invalid-request" && stored.body ? unreadableContentDiagnostic(stored.body) : null;
+}
+
 function openCodeRequestFailure(
   error: unknown,
   detail: string,
   redact: (text: string) => string,
   log: (text: string) => void,
   endpoint: AcpCustomEndpoint | null,
+  storedFailure: () => StoredTurnFailure | null,
 ): string {
   if (isOpenCodeSafetyRefusal(error)) {
     logger.warn("A model provider's safety rules refused an OpenCode turn.", { detail });
@@ -183,6 +198,11 @@ function openCodeRequestFailure(
   if (isUnreadableContentDiagnostic(reason)) {
     log(`OpenCode model refused the chat content: ${reason}`);
     return redact(reason);
+  }
+  const refusedContent = storedContentRefusal(storedFailure);
+  if (refusedContent) {
+    log(`OpenCode model refused the chat content: ${reason}: ${refusedContent}`);
+    return redact(refusedContent);
   }
   if (isRecord(error.data) && error.data.errorName === "provider.invalid-output")
     return sourceText("error.provider.opencodeIncompleteReply", { detail: shownFailureDetail(redact(reason)) });
@@ -270,7 +290,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     savedKey,
     providerKeyStored,
     _label,
-    refusalStatus,
+    storedFailure,
     savedKeyShadowed,
   ) => {
     const authRequired = openCodeAuthRequired(
@@ -279,7 +299,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
       endpoint,
       savedKey,
       providerKeyStored,
-      refusalStatus,
+      storedFailure,
       savedKeyShadowed,
     );
     if (authRequired) return authRequired;
@@ -293,7 +313,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
       logger.warn("A custom endpoint refused the reasoning effort.", { detail });
       return sourceText("error.provider.customEndpointEffortRefused", { provider: endpoint.name });
     }
-    return openCodeRequestFailure(error, detail, redact, log, endpoint);
+    return openCodeRequestFailure(error, detail, redact, log, endpoint, storedFailure);
   },
   failureCause: openCodeFailureCause,
   serverLost: isOpenCodeServerLost,
