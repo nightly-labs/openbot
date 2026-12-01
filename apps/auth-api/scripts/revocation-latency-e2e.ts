@@ -14,7 +14,7 @@ const OUT = join(ROOT, ".openbot-build", "revocation-latency-e2e");
 const MIGRATIONS = join(SOURCE, "migrations");
 const GATE_MS = 2_000;
 const WAIT_MS = 10_000;
-const CRON_PERIOD_MS = 60_000;
+const CRON_PERIOD_MS = 300_000;
 const HOST_ID = "host-latency";
 const OTHER_HOST_ID = "host-unrelated";
 const OWNER = "owner";
@@ -587,7 +587,7 @@ interface RetryResult {
   worstCase: string;
 }
 
-const runCron = (scheduledTime: number) => app.scheduled({ scheduledTime, cron: "* * * * *" }, env);
+const runCron = (scheduledTime: number) => app.scheduled({ scheduledTime, cron: "*/5 * * * *" }, env);
 
 let retry: RetryResult | null = null;
 try {
