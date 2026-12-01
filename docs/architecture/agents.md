@@ -1076,9 +1076,11 @@ on its card.
 A turn that a failed sign-in, a rate limit, a provider that does not answer, a dropped connection or
 a timeout ended after work started continues on the backup model, with the work steps of the turn,
 as after a usage limit, when the agent is set to switch without asking (#8406, #14512).
-A failed sign-in (`authentication`) holds the whole provider account, not only the model that failed:
-`UsageLimitGate.isFailed` is true for each model of that account while a refused hold of the account
-lasts. `TurnLifecycle` records the hold when the error comes, before the end of the turn picks a backup,
+A failed sign-in (`authentication`) holds the whole provider account, not only the model that failed,
+when one sign-in covers the account (a provider with `ProviderAccounts.support`: ChatGPT, Claude,
+Grok, Antigravity and Cursor). `UsageLimitGate.isFailed` is then true for each model of that account
+while a refused hold of the account lasts. Pi, OpenCode and other providers that can use a different
+key for each model keep the hold on the one model. `TurnLifecycle` records the hold when the error comes, before the end of the turn picks a backup,
 so no backup model on the refused account runs, and a backup on another provider or account takes over.
 A completed turn on that account, or a new sign-in (`credentialChanged`), ends the hold (#19025).
 

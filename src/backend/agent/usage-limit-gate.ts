@@ -31,6 +31,7 @@ export interface UsageLimitHooks {
   ): Effect.Effect<AccountUsage | null, UsageReadFailed>;
   held(agentIds: readonly string[]): Effect.Effect<void>;
   released(limit: UsageLimitKey): Effect.Effect<void>;
+  signInCoversAccount(provider: AgentProvider): boolean;
 }
 
 export interface UsageLimitGateOptions {
@@ -361,9 +362,10 @@ export class UsageLimitGate {
     if (this.#limits.has(key)) yield* this.#release(key);
     if (this.#failures.has(key)) yield* this.#releaseFailure(key);
     const accountId = accountOf(agent);
-    for (const [refusedKey, failure] of [...this.#failures])
-      if (failure.refused && failure.provider === provider && failure.accountId === accountId)
-        yield* this.#releaseFailure(refusedKey);
+    if (this.#hooks.signInCoversAccount(provider))
+      for (const [refusedKey, failure] of [...this.#failures])
+        if (failure.refused && failure.provider === provider && failure.accountId === accountId)
+          yield* this.#releaseFailure(refusedKey);
     if (![...this.#limits.values()].some((limit) => limit.provider === provider)) this.#announced.delete(provider);
   }).bind(this);
 
@@ -414,6 +416,7 @@ export class UsageLimitGate {
   }
 
   #refusedAccount(limit: UsageLimitKey): ProviderFailure | undefined {
+    if (!this.#hooks.signInCoversAccount(limit.provider)) return undefined;
     let latest: ProviderFailure | undefined;
     for (const failure of this.#failures.values())
       if (

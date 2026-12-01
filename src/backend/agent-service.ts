@@ -303,6 +303,7 @@ import {
 import { ProfileSave, standingProfileChanged, toProfileSaveFailed } from "./agent/profile-save";
 import { pickPoolAccount, pickSpreadPoolAccount } from "./agent/provider-account-pool";
 import type { ProviderAccountStore } from "./agent/provider-account-store";
+import { ProviderAccounts } from "./agent/provider-accounts";
 import {
   isBalanceDiagnostic,
   isGeminiLicenseRefusal,
@@ -1912,6 +1913,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             Effect.forkIn(this.#scope, { startImmediately: true }),
             Effect.asVoid,
           ),
+        signInCoversAccount: (provider) => ProviderAccounts.support(provider) !== undefined,
       },
     });
     this.#drain = new DrainScheduler({
