@@ -189,7 +189,7 @@ export function createMainWindowBoundsRecorder({
   };
 }
 
-export function resolveMainWindowBounds(
+function resolveMainWindowBounds(
   stored: Rectangle | null,
   workAreas: Rectangle[],
   currentWorkArea: Rectangle,
@@ -248,7 +248,7 @@ type DisplayFittedWindow = Pick<
 
 const MAIN_WINDOW_DEFAULT_SIZE = { width: 1200, height: 820 };
 
-export function minimumSizeWithinWorkArea(preferred: WindowMinimumSize, workArea: Rectangle): WindowMinimumSize {
+function minimumSizeWithinWorkArea(preferred: WindowMinimumSize, workArea: Rectangle): WindowMinimumSize {
   return {
     minWidth: Math.min(preferred.minWidth, Math.max(workArea.width, NARROWEST_DESKTOP_LAYOUT_WIDTH)),
     minHeight: Math.min(preferred.minHeight, workArea.height),
