@@ -9,6 +9,7 @@ import {
   collectionFeedUrl,
   collectionIndexUrl,
 } from "./content-collection";
+import { pluginShareImagePath } from "./plugin-share-images";
 import { PLUGIN_PAGE_SOCIAL_IMAGE, pluginUrl, type SitePlugin } from "./plugins";
 import {
   OPENBOT_LOGO_URL,
@@ -208,11 +209,31 @@ function collectionStructuredData(collection: ContentCollection, siteUrl: string
   };
 }
 
+function pluginSocialImageMeta(plugin: SitePlugin, siteUrl: string) {
+  const path = pluginShareImagePath(plugin.slug);
+  if (!path) return pageSocialImageMeta(PLUGIN_PAGE_SOCIAL_IMAGE, siteUrl);
+  const url = new URL(path, siteUrl).toString();
+  const alt = `${plugin.name} logo on an OpenBot felt patch`;
+  return {
+    openGraph: [
+      { property: "og:image", content: url },
+      { property: "og:image:type", content: "image/jpeg" },
+      { property: "og:image:width", content: String(OG_IMAGE_WIDTH) },
+      { property: "og:image:height", content: String(OG_IMAGE_HEIGHT) },
+      { property: "og:image:alt", content: alt },
+    ],
+    twitter: [
+      { name: "twitter:image", content: url },
+      { name: "twitter:image:alt", content: alt },
+    ],
+  } as const;
+}
+
 export function pluginHead(plugin: SitePlugin, siteUrl: string) {
   const url = pluginUrl(plugin.slug, siteUrl);
   const title = `${plugin.name} MCP Server and Connector for AI Agents — OpenBot`;
   const description = searchDescription(plugin.description);
-  const image = pageSocialImageMeta(PLUGIN_PAGE_SOCIAL_IMAGE, siteUrl);
+  const image = pluginSocialImageMeta(plugin, siteUrl);
 
   return {
     meta: [
