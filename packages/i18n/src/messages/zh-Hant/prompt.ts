@@ -67,6 +67,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "需要你輸入。{question}",
   "prompt.mediaApproval.imageTitle": "生成圖片",
   "prompt.mediaApproval.videoTitle": "生成影片",
+  "prompt.mediaApproval.allowed": "已允許",
+  "prompt.mediaApproval.denied": "已拒絕",
   "prompt.mediaApproval.imageModel": "圖片模型",
   "prompt.mediaApproval.videoModel": "影片模型",
   "prompt.mediaApproval.duration": "時長",

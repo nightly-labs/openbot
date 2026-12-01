@@ -115,6 +115,12 @@ export const messages = {
   "customProvider.discovery.selectAll": "全選",
   "customProvider.discovery.deselectAll": "取消全選",
   "customProvider.discovery.noMatch": "沒有與搜尋匹配的模型。",
+  "customProvider.discovery.unlisted": {
+    one: "有 {count} 個模型不在此清單中：{names}。",
+    other: "有 {count} 個模型不在此清單中：{names}。",
+  },
+  "customProvider.discovery.unlistedMore": { one: "另外 {count} 個", other: "另外 {count} 個" },
+  "customProvider.discovery.removeUnlisted": { one: "移除 {count} 個模型", other: "移除 {count} 個模型" },
 
   "customProvider.preset.title": "新增供應商或助手",
   "customProvider.preset.description": "選擇本機模型伺服器、端點或 ACP 助手。",
