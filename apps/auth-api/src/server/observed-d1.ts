@@ -5,7 +5,7 @@ import {
   d1RequestTarget,
 } from "./d1-request-session";
 
-type D1FailureClass = "overloaded" | "constraint" | "network" | "other";
+type D1FailureClass = "overloaded" | "constraint" | "schema" | "network" | "other";
 
 type D1RetryOutcome = "none" | "succeeded" | "failed";
 
@@ -35,10 +35,11 @@ function rememberUnrecovered(failure: D1FailureClass): void {
   if (failure === "overloaded") unrecoveredOverloadAt = Date.now();
 }
 
-function d1FailureClass(error: unknown): D1FailureClass {
+export function d1FailureClass(error: unknown): D1FailureClass {
   const message = error instanceof Error ? error.message : String(error);
   if (/overloaded/i.test(message)) return "overloaded";
   if (/constraint failed/i.test(message)) return "constraint";
+  if (/no such (table|column)/i.test(message)) return "schema";
   if (/network connection lost|connection reset|internal error|timed? ?out/i.test(message)) return "network";
   return "other";
 }

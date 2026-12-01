@@ -7,7 +7,7 @@ import {
   billingD1RowJson,
   billingD1Table,
 } from "./billing-d1-tables";
-import { primaryD1 } from "./observed-d1";
+import { d1FailureClass, primaryD1 } from "./observed-d1";
 import type { WorkerBindings } from "./types";
 
 export const BILLING_D1_COPY_CRONS: ReadonlySet<string> = new Set(["*/1 * * * *", "* * * * *"]);
@@ -77,8 +77,6 @@ const COMPARE_BATCH = 25;
 const COMPARE_ATTEMPTS = 5;
 const KEPT_DIFFERENCES = 100;
 
-type FailureClass = "overloaded" | "constraint" | "schema" | "network" | "other";
-
 type D1Value = null | number | string | ArrayBuffer;
 
 type CompareRow = Readonly<Record<string, D1Value>>;
@@ -89,19 +87,10 @@ const decodeCompareParams = Schema.decodeUnknownOption(
 
 const decodeCompareTables = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)));
 
-function failureClass(error: unknown): FailureClass {
-  const message = error instanceof Error ? error.message : String(error);
-  if (/overloaded/i.test(message)) return "overloaded";
-  if (/constraint failed/i.test(message)) return "constraint";
-  if (/no such (table|column)/i.test(message)) return "schema";
-  if (/network connection lost|connection reset|internal error|timed? ?out/i.test(message)) return "network";
-  return "other";
-}
-
 function d1Call<A>(stage: BillingD1Stage, operation: () => Promise<A>): Effect.Effect<A, BillingD1CopyError> {
   return Effect.tryPromise({
     try: operation,
-    catch: (error) => new BillingD1CopyError({ stage, failure: failureClass(error) }),
+    catch: (error) => new BillingD1CopyError({ stage, failure: d1FailureClass(error) }),
   });
 }
 
