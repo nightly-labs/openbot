@@ -28,7 +28,7 @@ import { d1OverloadedRecently, observedD1 } from "./observed-d1";
 import { sharedPageCache } from "./page-cache";
 import { pageMarkdownResponse } from "./page-markdown";
 import {
-  deliverPendingRemoteAuthEvents,
+  deliverDueRemoteAuthEvents,
   type RemoteAuthEventBindings,
   RemoteControlPlane,
   type RemoteFailure,
@@ -42,7 +42,7 @@ type WorkerFetch = (request: Request) => Response | Promise<Response>;
 type AuthDataPruner = typeof pruneExpiredAuthData;
 type RetentionLogger = (result: AuthRetentionResult) => void;
 type WorkerExecutionContext = Pick<ExecutionContext, "waitUntil">;
-type RemoteAuthEventDelivery = typeof deliverPendingRemoteAuthEvents;
+type RemoteAuthEventDelivery = typeof deliverDueRemoteAuthEvents;
 type WorkerFetchBindings = Pick<WorkerBindings, "MARKETPLACE_INGRESS_RATE_LIMITER"> &
   Partial<
     Pick<
@@ -101,7 +101,7 @@ export function createWorkerHandler(
   fetchHandler: WorkerFetch,
   prune: AuthDataPruner = pruneExpiredAuthData,
   log: RetentionLogger = logRetentionResult,
-  deliverRemoteAuthEvents: RemoteAuthEventDelivery = deliverPendingRemoteAuthEvents,
+  deliverRemoteAuthEvents: RemoteAuthEventDelivery = deliverDueRemoteAuthEvents,
 ) {
   async function handleFetch(
     request: Request,
@@ -187,10 +187,12 @@ export function createWorkerHandler(
     ) {
       const bindings = { ...workerBindings, DB: observedD1(workerBindings.DB) };
       if (controller.cron === SIGNAL_ENTRY_CRON) {
-        await Promise.all([
+        const [, , delivery] = await Promise.all([
           runSignalEntryCheck(bindings),
           runApiEffect(Effect.exit(retryPendingHostStateInvalidations(bindings, controller.scheduledTime))),
+          runApiEffect(Effect.exit(deliverRemoteAuthEvents(bindings, controller.scheduledTime))),
         ]);
+        await runApiEffect(delivery);
         return;
       }
       const now = controller.scheduledTime;
@@ -204,11 +206,10 @@ export function createWorkerHandler(
         );
         return isAuthRetentionRun(now) ? yield* prune(bindings.DB, now) : null;
       });
-      const [retention, , sites] = await runApiEffect(
+      const [retention, sites] = await runApiEffect(
         Effect.all(
           [
             Effect.exit(hostingThenRetention),
-            Effect.exit(deliverRemoteAuthEvents(bindings, now)),
             Effect.exit(
               bindings.SITES ? new HostedSiteService(bindings.DB, bindings.SITES).cleanup(now) : Effect.succeed(null),
             ),
@@ -222,20 +223,9 @@ export function createWorkerHandler(
           { concurrency: "unbounded" },
         ).pipe(
           Effect.flatMap(
-            ([
-              retentionExit,
-              deliveryExit,
-              sitesExit,
-              salesExit,
-              poolExit,
-              referralExit,
-              holdsExit,
-              grantsExit,
-              activityExit,
-            ]) =>
+            ([retentionExit, sitesExit, salesExit, poolExit, referralExit, holdsExit, grantsExit, activityExit]) =>
               Effect.all([
                 retentionExit,
-                deliveryExit,
                 sitesExit,
                 salesExit,
                 poolExit,
