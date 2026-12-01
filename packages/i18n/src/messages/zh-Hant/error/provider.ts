@@ -13,6 +13,7 @@ export const messages = {
   "error.provider.acpRefusedUntilRestart": "{provider} 拒絕了一條訊息，OpenBot 已結束其程序。請重新發送訊息。",
   "error.provider.acpServerLost": "{provider} 的連線已斷開。請重新發送訊息。",
   "error.provider.acpServerLostEnded": "{provider} 的連線已斷開，OpenBot 已結束其程序。",
+  "error.provider.acpModelLimited": "{provider} 目前無法執行此模型。請稍後再試，或選擇其他模型。",
   "error.provider.acpSettingsTimedOut": "{provider} 未及時響應。請稍後重試。",
   "error.provider.acpPlanUsedUp": "{provider} 提示你的方案額度已用完。請選擇其他模型，或升級你的 {provider} 方案。",
   "error.provider.acpMcpNotLoaded":

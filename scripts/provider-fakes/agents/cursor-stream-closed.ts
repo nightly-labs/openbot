@@ -4,6 +4,7 @@ const MODEL = "auto";
 const QUOTED_ANSWER = "Cursor said: Error: RetriableError: WritableIterable is closed";
 const STREAM_CANCELED = "RetriableError: [canceled] http/2 stream closed with error code CANCEL (0x8)";
 const INTERNAL_FAILURE = "\n\nError: RetriableError: [internal] The agent loop failed.";
+const MODEL_LIMITED = "RetriableError: [resource_exhausted] Error";
 
 let count = 0;
 serveFakeAcpAgent({
@@ -28,6 +29,16 @@ serveFakeAcpAgent({
     } else if (text.includes("canceled-reject-case")) {
       peer.fail(request, { code: -32603, message: "Internal error", data: { details: STREAM_CANCELED } });
       return;
+    } else if (text.includes("limit-chunk-case")) {
+      peer.say(sessionId, `\n\nError: ${MODEL_LIMITED}`);
+    } else if (text.includes("limit-recovered-case")) {
+      peer.say(sessionId, `\n\nError: ${MODEL_LIMITED}`);
+      peer.say(sessionId, "Done.");
+    } else if (text.includes("limit-reject-case")) {
+      peer.fail(request, { code: -32603, message: "Internal error", data: { details: MODEL_LIMITED } });
+      return;
+    } else if (text.includes("limit-quote-case")) {
+      peer.say(sessionId, `Cursor said: Error: ${MODEL_LIMITED}`);
     } else if (text.includes("internal-case")) {
       peer.say(sessionId, INTERNAL_FAILURE);
     } else if (text.includes("quote-case")) {
