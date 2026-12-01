@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { AVATAR_IMAGE_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { AVATAR_IMAGE_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_IMPORT_LIMITS,
   type AgentImportChannel,
@@ -67,6 +67,7 @@ const REMOTE_IMPORT_ARCHIVE: ArchiveLimits = {
 
 export interface AgentImportAgents {
   listAgents(): AgentSummary[];
+  agentLimit(): number;
   createAgentProfile(input: {
     name: string;
     title?: string;
@@ -559,10 +560,9 @@ export class AgentImportService {
     const selectedChannels = staged.channels.filter((channel) => input.channelKeys.includes(channel.key));
     if (selectedChannels.length !== input.channelKeys.length)
       return yield* archiveFailure(new Error(sourceText("error.import.channelNotInExport")));
-    if (this.agents.listAgents().length + selected.length > INPUT_LIMITS.agents)
-      return yield* archiveFailure(
-        new Error(sourceText("error.import.serverAgentLimit", { limit: INPUT_LIMITS.agents })),
-      );
+    const agentLimit = this.agents.agentLimit();
+    if (this.agents.listAgents().length + selected.length > agentLimit)
+      return yield* archiveFailure(new Error(sourceText("error.import.serverAgentLimit", { limit: agentLimit })));
 
     const archive = yield* readArchiveEffect(staged.path, staged.limits);
     if (archive.fingerprint !== staged.fingerprint)

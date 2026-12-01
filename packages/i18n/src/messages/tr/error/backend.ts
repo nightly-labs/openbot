@@ -353,13 +353,15 @@ export const messages = {
     "{provider}, {name} MCP sunucusuna ulaşamadı. Pazaryeri, Uygulamalar bölümünde {name} öğesini açın ve adresin doğru olduğunu ve sunucunun çalıştığını kontrol edin. Ardından yeniden denemek için yeni bir sohbet başlatın.",
   "error.backend.githubToolsNotStarted":
     "{provider}, GitHub yanıt vermediği için GitHub araçlarını alamadı. Pazaryeri, Uygulamalar bölümünde GitHub öğesini açın ve isterse yeniden bağlayın. Ardından yeniden denemek için yeni bir sohbet başlatın.",
+  "error.backend.computerUseNotStarted":
+    "{provider}, Bilgisayar Kullanımı'nı başlatamadı, bu yüzden ajanlar şu anda başka uygulamaları kullanamıyor. Yeniden denemek için yeni bir sohbet başlatın. Yine başarısız olursa OpenBot'u yeniden başlatın ve Ayarlar, Bilgisayar Kullanımı bölümünde kurulumu kontrol edin.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot bu sunucu için yerel oturum açma bağlantısını başlatamadı. OpenBot'u yeniden başlatın ve tekrar deneyin.",
   "error.backend.mcpOAuthSignInNeeded":
     "Bu MCP sunucusundaki oturum sona erdi. Kullanıcının OpenBot'ta yeniden oturum açması gerekiyor.",
-  "error.backend.mcpOAuthRenewalFailed":
-    "OpenBot bu MCP sunucusundaki oturumu şu anda yenileyemedi. Oturum korunuyor ve sonraki istek yeniden deneyecek. Bu hata sürerse kullanıcı OpenBot'ta sunucudan çıkış yapıp yeniden giriş yapabilir.",
   "error.backend.mcpServerUnreachable": "OpenBot sunucuya ulaşamadı. URL'yi ve ağınızı kontrol edin.",
+  "error.backend.mcpServerCertificateUntrusted":
+    "OpenBot bu sunucunun güvenlik sertifikasına güvenmiyor. OpenBot'u çalıştıran bilgisayarın bu sertifikaya güvendiğinden emin olun. Sertifikaya OpenBot başladıktan sonra güvendiyseniz, o bilgisayarda OpenBot'tan çıkın ve yeniden açın.",
   "error.backend.mcpLocalServerOff":
     "Bu bilgisayarda {address} adresinde yanıt veren bir sunucu yok. Sunucuyu başlatın veya onu çalıştıran uygulamada açın, ardından tekrar deneyin.",
   "error.backend.mcpServerBlocked":

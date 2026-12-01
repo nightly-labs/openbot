@@ -23,6 +23,7 @@ import type {
   VoiceLiveEvent,
   VoiceTranscriptionResult,
 } from "@openbot/contracts/ipc";
+import type { TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import type { WatchRelaySetup } from "@openbot/contracts/team-protocol/watch-relay-v1";
 import type { WorkflowSpotEvent } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import type { Logger } from "@openbot/logging";
@@ -65,6 +66,7 @@ import type { PeerCustomProviderChanges } from "../custom-provider-changes";
 import type { GitHubConnectorService } from "../github-connector-service";
 import type { WorkflowGitHubDirectory } from "../github-rest";
 import type { HermesImportService } from "../hermes-import-service";
+import type { HostAgentLimitSetting } from "../host-agent-limit-preference-store";
 import type { HostEventsApi } from "../host-events-api";
 import type { HostEventsService } from "../host-events-service";
 import type { HostReleaseService } from "../host-release-service";
@@ -486,6 +488,7 @@ export interface TeamApiAdmin {
   voiceModel?: Pick<HostVoiceModelService, "snapshot" | "change">;
   signalHome?: Pick<HostSignalHomeService, "snapshot" | "set">;
   turnLimits?: Pick<HostTurnLimitsPreferenceStore, "get" | "set">;
+  agentLimit?: Pick<HostAgentLimitSetting, "get" | "set">;
   personality?: Pick<ServerPersonalityPreferenceStore, "get" | "set">;
   hostKey?: { rotate(): Effect.Effect<{ publicKey: string }, RemoteWorkflowError> };
   localServers?: {
@@ -653,7 +656,8 @@ export type TeamApiAgentAccess = Pick<AgentAccessStore, "copyAgent" | "get" | "l
 export type TeamApiServerAudit = Pick<ServerAuditStore, "read">;
 
 export interface TeamApiOptions {
-  onMemberUse?: ((memberId: string) => void) | undefined;
+  onMemberUse?: ((memberId: string, client: TeamClientUseKind | undefined) => void) | undefined;
+  onClientMessage?: ((client: TeamClientUseKind) => void) | undefined;
   events?: HostEventsApi | undefined;
   channels?: ChannelService | undefined;
   mcpServers?: TeamApiMcpServers | undefined;
@@ -695,6 +699,7 @@ export interface TeamApiOptions {
   agentTasks?: TeamApiAgentTasks;
   browserProfiles?: TeamApiBrowserProfiles;
   admin?: TeamApiAdmin;
+  agentCount?: () => number;
   appVersion?: string;
   store: TeamStore;
   agents: TeamApiAgents;

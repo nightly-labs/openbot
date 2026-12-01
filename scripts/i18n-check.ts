@@ -41,7 +41,10 @@ const RELEASED_SOURCE_KEYS = new Set([
   "error.backend.channelRequestMemberRequired",
   "error.backend.recipientHidden",
   "error.provider.customEndpointKeyRefused",
+  "error.provider.noAnswerAfterSteps",
   "error.connector.protonPassPlan",
+  "error.remote.fileSetTooLarge",
+  "error.connector.onePasswordRateLimited",
 ]);
 
 const logger = createOpenBotLogger("i18n-check");
