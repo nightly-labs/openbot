@@ -511,6 +511,8 @@ export const messages = {
     "Claude Code n’a pas trouvé la session enregistrée de cette conversation. OpenBot a ouvert une nouvelle session Claude Code avec l’historique de la conversation. Réessayez.",
   "error.provider.opencodeSessionMissing":
     "OpenCode n’a pas trouvé la session enregistrée de cette conversation. OpenBot a ouvert une nouvelle session OpenCode avec l’historique de la conversation. Réessayez.",
+  "error.provider.sessionTurnLimit":
+    "Le service du modèle n’autorise qu’un nombre fixe de tours par session, et cette conversation l’a atteint. OpenBot a ouvert une nouvelle session {provider} avec l’historique de la conversation. Réessayez.",
   "error.provider.grokSignIn": "Exécutez `grok login` ou définissez XAI_API_KEY pour utiliser Grok.",
   "error.provider.acpSignInNoStart":
     "Le fournisseur n’a pas démarré, donc la connexion n’a pas pu commencer. Réessayez ou redémarrez OpenBot.",
