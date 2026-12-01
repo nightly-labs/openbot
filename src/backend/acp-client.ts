@@ -5182,12 +5182,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (sessionId && this.#historyReplays.has(sessionId)) return { outcome: "cancel" };
     const turn = sessionId ? this.#threads.get(sessionId)?.activeTurn : undefined;
     const serverName = getString(params, "serverName");
-    const serverToolCalls =
+    const openServerCalls =
       sessionId && turn && serverName
         ? [...turn.toolItems]
             .filter(([, item]) => isString(item.name) && item.name.startsWith(`${serverName}__`))
             .map(([toolCallId]) => toolCallKey(sessionId, toolCallId))
         : [];
+    const serverToolCalls = openServerCalls.length === 1 ? openServerCalls : [];
     const stoppedWaiting = new AbortController();
     const toolCallEnded = new AbortController();
     toolCallEnded.signal.addEventListener("abort", () => stoppedWaiting.abort(), { once: true });
