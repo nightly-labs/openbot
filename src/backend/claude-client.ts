@@ -465,6 +465,7 @@ interface ThreadRuntime {
   mcpRecovery: ClaudeMcpRecovery | null;
   sideloadFlags: boolean;
   skillsLeftOut: boolean;
+  heldInput: SDKUserMessage[] | null;
 }
 
 interface ClaudeMcpRecovery {
@@ -2007,6 +2008,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       sideloadFlags:
         !sideloadFlagsRefused && (skillPlugins.length > 0 || Object.keys(handoff?.servers ?? {}).length > 0),
       skillsLeftOut: sideloadFlagsRefused && skillPlugins.length > 0,
+      heldInput: null,
     };
     runtime.consume = yield* Effect.forkIn(this.#consume(runtime), this.#scope, { startImmediately: true });
     const initialization = mcpConfigFile ? claudeQuery.initializationResult?.() : undefined;
@@ -2078,6 +2080,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       runtime.activeTurn = null;
       next.activeTurn = turn;
       for (const id of runtime.promptIds) next.promptIds.add(id);
+      next.heldInput = [];
       this.#threads.holdForTurn(next);
       this.#warnSkillsLeftOut(next, turn.id);
       carried.next = next;
@@ -2087,6 +2090,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       this.#startThread(runtime.id, runtime.config, runtime.resumedUsage, null, adopt),
     );
     const { next, turn } = carried;
+    const held = next?.heldInput ?? [];
+    if (next) next.heldInput = null;
     const kept = next !== null && turn !== null && next.activeTurn === turn;
     if (Exit.isFailure(restarted)) {
       if (kept) {
@@ -2095,9 +2100,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       }
       return yield* this.#endFailedQuery(runtime, error);
     }
-    if (kept && turn.prompt)
+    if (kept && turn.stopRequested) yield* this.#completeTurn(next, "interrupted", null);
+    else if (kept && turn.prompt)
       try {
-        next.input.push(turn.prompt.message);
+        for (const message of [turn.prompt.message, ...held]) next.input.push(message);
       } catch {}
     if (runtime.activeTurn) yield* this.#completeTurn(runtime, "failed", error);
     yield* Effect.forkIn(this.#closeRuntime(runtime), this.#scope, { startImmediately: true });
@@ -2460,7 +2466,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const stopsRunningTools =
       !waitsForRunningTools && runtime.activeTurn.toolCalls.size > 0 && runtime.activeTurn.personRequests === 0;
     if (stopsRunningTools) runtime.activeTurn.untakenSteerIds.add(messageId);
-    runtime.input.push({
+    (runtime.heldInput ?? runtime.input).push({
       type: "user",
       message: { role: "user", content: readInputText(params) },
       parent_tool_use_id: null,
