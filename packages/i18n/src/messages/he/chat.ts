@@ -157,6 +157,8 @@ export const messages = {
   "chat.marker.instructionsView": "הצגה",
   "chat.marker.instructionsUndo": "ביטול",
   "chat.marker.instructionsUndone": "בוטל",
+  "chat.marker.keepWorking": "להמשיך לעבוד",
+  "chat.marker.keepWorkingMessage": "המשך לעבוד על הבקשה שלי מהמקום שבו עצרת.",
   "chat.usageLimit.title": "הגעת למגבלת השימוש של {provider}",
   "chat.usageLimit.modelTitle": "הגעת למגבלת השימוש של {model}",
   "chat.usageLimit.onHold": "ההודעה בהמתנה",
@@ -468,6 +470,7 @@ export const messages = {
   "chat.send.unconfirmed": "לא אושרה. יש לבדוק את הצ'אט לפני שליחה חוזרת.",
   "chat.send.edit": "עריכה",
   "chat.send.dismiss": "סגירה",
+  "chat.send.waitingForFailed": "ממתין להודעה שלא נשלחה",
   "chat.history.olderFailed": "לא ניתן היה לטעון הודעות ישנות יותר.",
   "chat.messageUnavailable": "ההודעה הזו אינה זמינה עוד.",
   "chat.activity.workingIn": "עובד ב-{channel}",
@@ -545,4 +548,11 @@ export const messages = {
   "chat.feedbackWithdrawn.title": "הדיווח הוסר",
   "chat.feedbackWithdrawn.badge": "הוסר",
   "chat.feedbackWithdrawn.body": "הדיווח שלך כבר לא ב-GitHub. כדי לשלוח דיווח מתוקן, בקשו זאת מהסוכן.",
+  "chat.remoteContent.pictureNotLoaded": "תמונה מ-{host}. היא לא נטענה כי תוכן מרוחק כבוי בשרת הזה.",
+  "chat.remoteContent.loadPicture": "טען תמונה",
+  "chat.remoteContent.diagramNotDrawn":
+    "התרשים הזה יכול לטעון תמונה מאתר אחר. הוא לא צויר כי תוכן מרוחק כבוי בשרת הזה.",
+  "chat.remoteContent.loadDiagram": "טען תרשים",
+  "chat.remoteContent.pageStatic": "מוצג בלי סקריפטים ובלי תוכן מרוחק כי תוכן מרוחק כבוי בשרת הזה.",
+  "chat.remoteContent.runPage": "הפעל דף",
 } as const satisfies PartialTranslation<typeof source>;

@@ -231,6 +231,7 @@ const MAX_ENCODED_CAPTURE_PIXELS = 4_194_304;
 const MIN_CAPTURE_SIDE = 64;
 const DOCUMENT_ENUMERATION_TIMEOUT_MS = 10_000;
 const PREVIEW_STALE_AFTER_MS = 1_000;
+const DIAGNOSTIC_CHANGE_INTERVAL_MS = 250;
 const VIEW_FRAME_QUALITY = 60;
 const VIEW_FRAME_MAX_WIDTH = 1_280;
 const VIEW_FRAME_MAX_HEIGHT = 800;
@@ -608,6 +609,8 @@ export class BrowserHost {
   readonly #memoryCritical: () => boolean;
   readonly #tabLimit: () => number;
   readonly #idleTabSweep: NodeJS.Timeout;
+  #diagnosticChangeTimer: NodeJS.Timeout | null = null;
+  #diagnosticChangePending = false;
   readonly #awakeTabGraceMs: number;
   readonly #idleTabFreezeMs: number;
   readonly #webPreferences: ReturnType<typeof browserWebPreferences>;
@@ -1224,6 +1227,9 @@ export class BrowserHost {
     this: BrowserHost,
     tabId: string,
   ): Effect.fn.Return<void, BrowserOperationError> {
+    const tab = this.#tabs.get(tabId);
+    const protection = tab?.secret;
+    if (tab && protection?.submitted) return yield* this.#reloadProtected(tab, protection);
     yield* this.#leaveSilentPage(tabId);
     yield* this.#reloadPage(tabId);
   }).bind(this);
@@ -1498,9 +1504,13 @@ export class BrowserHost {
   readonly beginTakeover = Effect.fn("BrowserHost.beginTakeover")(function* (
     this: BrowserHost,
     tabId: string,
-  ): Effect.fn.Return<void, BrowserOperationError> {
+  ): Effect.fn.Return<boolean, BrowserOperationError> {
     const tab = this.#tabs.get(tabId);
     if (!tab) return yield* browserFailure(new Error(sourceText("error.backend.browserTabNotFound")));
+    const reloaded = yield* this.#leaveSilentPage(tabId);
+    if (reloaded) yield* this.#reloadPage(tabId).pipe(Effect.timeoutOption(CRASH_RELOAD_TIMEOUT_MS), Effect.ignore);
+    if (this.#tabs.get(tabId) !== tab || tab.closing)
+      return yield* browserFailure(new Error(sourceText("error.backend.browserTabNotFound")));
     tab.engine.invalidateReferences();
     this.#takeoverTabIds.add(tabId);
     this.#takeoverSignInTabIds.delete(tabId);
@@ -1520,6 +1530,7 @@ export class BrowserHost {
         }),
       ),
     );
+    return reloaded;
   }).bind(this);
 
   readonly takeUserControl = Effect.fn("BrowserHost.takeUserControl")(function* (
@@ -2132,17 +2143,20 @@ export class BrowserHost {
   }
 
   #reloadProtected(tab: BrowserHostTab, protection: NonNullable<BrowserHostTab["secret"]>) {
-    return this.#enqueue(
-      tab.id,
-      (current) =>
-        Effect.gen(function* () {
-          if (current.contents.isLoadingMainFrame())
-            yield* waitForLoading(current.contents, 10_000).pipe(Effect.ignore);
-          if (current.secret !== protection) return;
-          yield* untilStopped(current, reloadWithGet(current));
-        }),
-      true,
-    );
+    return Effect.gen({ self: this }, function* () {
+      yield* this.#leaveSilentPage(tab.id, undefined, true);
+      yield* this.#enqueue(
+        tab.id,
+        (current) =>
+          Effect.gen(function* () {
+            if (current.contents.isLoadingMainFrame())
+              yield* waitForLoading(current.contents, 10_000).pipe(Effect.ignore);
+            if (current.secret !== protection) return;
+            yield* untilStopped(current, reloadWithGet(current));
+          }),
+        true,
+      );
+    });
   }
 
   #reloadShownSecret(tab: BrowserHostTab) {
@@ -3394,6 +3408,7 @@ export class BrowserHost {
     const done = Deferred.makeUnsafe<void, BrowserOperationError>();
     this.#destroying = done;
     clearInterval(this.#idleTabSweep);
+    this.#stopDiagnosticChanges();
     this.#closeBackgroundWindow();
     const result = yield* Effect.exit(
       Effect.gen({ self: this }, function* () {
@@ -3814,7 +3829,7 @@ export class BrowserHost {
         method: details.method,
         status: details.statusCode,
       });
-      if (details.statusCode >= 400) this.#emitChanged();
+      if (details.statusCode >= 400) this.#emitDiagnosticChange();
     });
     target.webRequest.onErrorOccurred((details) => {
       const tab = [...this.#tabs.values()].find((candidate) => candidate.contents.id === details.webContentsId);
@@ -3832,7 +3847,7 @@ export class BrowserHost {
         ...diagnosticUrlField(details.url),
         method: details.method,
       });
-      if (!cancelled) this.#emitChanged();
+      if (!cancelled) this.#emitDiagnosticChange();
     });
     target.setPermissionRequestHandler((webContents, permission, callback, details) => {
       if (permission === "geolocation") {
@@ -4123,7 +4138,8 @@ export class BrowserHost {
       );
     });
     contents.on("console-message", (...eventArgs) => {
-      if (this.#takeoverTabIds.has(tab.id) || this.#userControlTabIds.has(tab.id) || tab.secret) return;
+      if (this.#takeoverTabIds.has(tab.id) || this.#userControlTabIds.has(tab.id) || tab.secret || tab.secretDocument)
+        return;
       const details = readConsoleMessage(eventArgs);
       if (!details) return;
       tab.diagnostics.add({
@@ -4132,7 +4148,7 @@ export class BrowserHost {
         message: details.message,
         ...diagnosticUrlField(details.sourceId),
       });
-      if (details.level === "error") this.#emitChanged();
+      if (details.level === "error") this.#emitDiagnosticChange();
     });
     contents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
       if (!isMainFrame || code === -3 || tab.secret) return;
@@ -4764,12 +4780,18 @@ export class BrowserHost {
     this: BrowserHost,
     tabId: string,
     direction?: BrowserNavigationDirection | "reload",
+    afterSignIn = false,
   ) {
     const tab = this.#tabs.get(tabId);
-    if (!tab || tab.closing || tab.secret || tab.pendingRestore || tab.contents.isDestroyed()) return false;
+    if (!tab || tab.closing || tab.pendingRestore || tab.contents.isDestroyed()) return false;
+    const protection = tab.secret;
+    const blockedBySignIn = () =>
+      tab.secret !== protection || (protection !== undefined && !(afterSignIn && signInEnded(protection)));
+    if (blockedBySignIn()) return false;
     if (direction === "back" && !hasHistoryEntry(tab.contents, -1)) return false;
     if (direction === "forward" && !hasHistoryEntry(tab.contents, 1)) return false;
     if (yield* tab.engine.pageAnswers().pipe(Effect.orElseSucceed(() => true))) return false;
+    if (blockedBySignIn() || tab.closing || tab.contents.isDestroyed()) return false;
     logger.warn("Ending the renderer of a browser tab whose page does not answer before it navigates");
     const contents = tab.contents;
     yield* Effect.callback<void>((resume) => {
@@ -4956,6 +4978,30 @@ export class BrowserHost {
     for (const listener of this.#listeners) listener(tabs, this.#activeTabId);
   }
 
+  #emitDiagnosticChange(): void {
+    if (this.#destroying) return;
+    if (this.#diagnosticChangeTimer) {
+      this.#diagnosticChangePending = true;
+      return;
+    }
+    this.#emitChanged();
+    this.#diagnosticChangeTimer = setTimeout(() => this.#endDiagnosticChangeWindow(), DIAGNOSTIC_CHANGE_INTERVAL_MS);
+    this.#diagnosticChangeTimer.unref();
+  }
+
+  #endDiagnosticChangeWindow(): void {
+    this.#diagnosticChangeTimer = null;
+    if (!this.#diagnosticChangePending) return;
+    this.#diagnosticChangePending = false;
+    this.#emitDiagnosticChange();
+  }
+
+  #stopDiagnosticChanges(): void {
+    if (this.#diagnosticChangeTimer) clearTimeout(this.#diagnosticChangeTimer);
+    this.#diagnosticChangeTimer = null;
+    this.#diagnosticChangePending = false;
+  }
+
   #schedulePersist(): void {
     if (this.#destroying) return;
     void runCauseEffect(
@@ -5108,6 +5154,10 @@ function paddedCaptureDataUrl(image: NativeImage): string {
   for (let row = 0; row < size.height; row++)
     pixels.copy(padded, row * width * 4, row * size.width * 4, (row + 1) * size.width * 4);
   return nativeImage.createFromBitmap(padded, { width, height }).toDataURL();
+}
+
+function signInEnded(protection: NonNullable<BrowserHostTab["secret"]>): boolean {
+  return protection.submitted && !protection.running;
 }
 
 function reloadWithGet(tab: BrowserHostTab): Effect.Effect<void, BrowserOperationError> {

@@ -15,7 +15,7 @@ import {
   type ChatVisualPreviewRequest,
   type ChatVisualPreviewResult,
 } from "../backend/agent/chat-visual-preview";
-import { chatVisualResponse } from "./chat-visual-protocol";
+import { chatVisualResponse, STATIC_PREVIEW_POLICY } from "./chat-visual-protocol";
 import { usesX11Windows } from "./linux-wayland-output";
 
 const PREVIEW_PARTITION = "openbot-visual-preview";
@@ -57,7 +57,7 @@ function boundedPng(image: NativeImage): string {
 }
 
 export class ChatVisualPreviewer implements ChatVisualPreviewHost {
-  readonly #pages = new Map<string, { bytes: Uint8Array; appearance: ChatVisualAppearance }>();
+  readonly #pages = new Map<string, { bytes: Uint8Array; appearance: ChatVisualAppearance; staticPage: boolean }>();
   readonly #lock = Semaphore.makeUnsafe(1);
   #session: Session | null = null;
 
@@ -67,9 +67,14 @@ export class ChatVisualPreviewer implements ChatVisualPreviewHost {
     session.protocol.handle("openbot-visual", (request) => {
       const url = new URL(request.url);
       const page = url.hostname === PREVIEW_HOST ? this.#pages.get(url.pathname.slice(1)) : undefined;
-      return page
-        ? chatVisualResponse(page.bytes, { appearance: page.appearance })
-        : new Response("Not found", { status: 404 });
+      if (!page) return new Response("Not found", { status: 404 });
+      const options = { appearance: page.appearance };
+      return chatVisualResponse(
+        page.bytes,
+        options,
+        page.staticPage ? { ...options, theme: chatVisualAppTheme(page.appearance) } : null,
+        STATIC_PREVIEW_POLICY,
+      );
     });
     session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     session.setPermissionCheckHandler(() => false);
@@ -106,7 +111,11 @@ export class ChatVisualPreviewer implements ChatVisualPreviewHost {
               },
             });
             const token = randomUUID();
-            this.#pages.set(token, { bytes: new TextEncoder().encode(request.html), appearance: request.appearance });
+            this.#pages.set(token, {
+              bytes: new TextEncoder().encode(request.html),
+              appearance: request.appearance,
+              staticPage: request.staticPage === true,
+            });
             return { token, window };
           },
           catch: () => previewFailure("OpenBot could not open a window to draw the page."),

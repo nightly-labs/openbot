@@ -1,5 +1,109 @@
 [
   {
+    "version": "0.81.3",
+    "date": "2026-11-30",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. De knop “Verder werken”, het langere agentwerk en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Op de regel die zegt dat een agent is gestopt voor het einde van een verzoek, verschijnt een knop “Verder werken”. Die zegt de agent verder te gaan waar hij stopte."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agents blijven werken aan lange verzoeken zolang elke beurt voortgang maakt. Een agent stopt wanneer 3 beurten achter elkaar geen voortgang maken, of na 30 automatische vervolgstappen.",
+          "Agents kiezen zelf kleine details, zoals een naam of een bestandsformaat, en vertellen je welke ze hebben gekozen. Ze vragen alleen als jouw antwoord het resultaat verandert.",
+          "De serverlijst, je profiel en je credits worden binnen ongeveer 1 seconde bijgewerkt op je andere apparaten."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een Claude Code-agent herstelt zich wanneer Claude Code de opgeslagen sessie van een chat niet kan vinden. Eerder mislukte elk bericht met “No conversation found with session ID”.",
+          "Op een server waarbij je bent aangesloten, stopt een agentchat na een paar berichten niet meer met bijwerken.",
+          "Op Windows loopt OpenBot minder vast wanneer agentprogramma’s starten, stoppen of worden gecontroleerd, en in de eerste minuten na een update.",
+          "Wanneer Google de Gemini-modellen van je abonnement vergrendelt tot een resettijd, wacht een Antigravity-agent tot dat tijdstip of schakelt over naar zijn back-upmodel.",
+          "Een gehoste server start zichzelf één keer opnieuw wanneer zijn agents 15 minuten na de start van de server nog niet zijn gestart.",
+          "Chats doorzoeken gaat sneller, en chatantwoorden verschijnen sneller."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. De hogere accountlimiet, de wijzigingen in MCP-toegang en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "De Chrome-extensie heeft een schakelaar “Browsertabbladen delen” in zijn instellingen. Het delen van tabbladen blijft aan tot je de schakelaar uitzet."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Een aanbieder kan nu tot 100 accounts bewaren. Eerder was de limiet 20.",
+          "Je verbindingen met servers blijven open terwijl een OpenBot Signal-server herstart of stopt voor onderhoud.",
+          "Op een server waarbij je bent aangesloten, draait een MCP-server die een lid toevoegt alleen in de agents die dit lid mag beheren. Leden zien de geheime waarden van MCP-servers die ze niet mogen beheren niet meer."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een Codex-agent beantwoordt nu een bericht dat je stuurt terwijl hij werkt. Eerder kon het bericht geen antwoord krijgen.",
+          "Een agent kan klikken, typen en scrollen in een gedeeld Chrome-tabblad dat niet vooraan staat. Eerder stopte elke actie na 20 seconden.",
+          "Wanneer je van server wisselt, toont de werkruimte van de andere server zodra die klaar is.",
+          "Menu’s, pop-ups en tooltips zijn weer effen op een computer die met de CPU tekent, zoals een virtuele machine.",
+          "In een lange chat staat elk antwoord onder het bericht dat het beantwoordt."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.0",
+    "date": "2026-11-27",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. De instelling voor externe inhoud, de snellere chats en kanalen, video’s op het canvas en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Zet video’s en audiobestanden op een canvas. Sleep ze erheen, plak ze of upload ze, zoals bij afbeeldingen. Een bestandsstap speelt de clip af en kan die naar een agent of naar een videostap sturen.",
+          "Een nieuwe serverinstelling, “Externe inhoud laden in chats”, staat onder Serverinstellingen › Algemeen › Privacy. Zolang die uit staat, wat de standaard is, laden chats niets van andere websites tot je klikt.",
+          "Plak afbeeldingen in de chat van de Chrome-extensie: in agentchats, in threads en in kanalen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Op een server waarbij je bent aangesloten, houden de desktopapp en de webclient agents, kanalen, routines, workflows en de nieuwste berichten uit zichzelf up-to-date. De server stuurt alleen wat is veranderd.",
+          "Op een server waarbij je bent aangesloten, verschijnen reacties, leesmarkeringen, wisselingen van routines, kanaalopdrachten en wijzigingen in berichten in de wachtrij meteen. Chats en kanalen openen sneller.",
+          "Een server met veel agents of een lange berichtgeschiedenis gebruikt veel minder CPU. Met 70.000 berichten zijn het versturen van een bericht en het openen van een gesprek 5 tot 30 keer sneller.",
+          "De meeste OpenBot-creditprijzen voor afbeeldingen en video’s zijn lager, met tot 80%.",
+          "Menu’s, keuzelijsten, tooltips en de kaarten voor gebruik en credits zijn nu matglas. Als je vervagingseffecten uitzet, zijn ze effen."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een MCP-server die je toevoegt op het adres van een andere MCP-server meldt zich nu aan bij het eigen account. Eerder gebruikten beide servers één aanmelding.",
+          "Als de kanaalleider een bericht niet kan doorsturen, zegt het kanaal nu waarom en wat je daarna kunt doen.",
+          "Afbeeldingen in een chat op een server waarbij je bent aangesloten hebben hun juiste formaat voordat ze laden, dus de chat schuift niet meer.",
+          "Op Windows stopt de app niet langer enkele seconden ongeveer elke 5 minuten terwijl hij het gebruik van het Claude-abonnement leest.",
+          "Wanneer de veiligheidscontrole van het model een OpenBot-creditafbeelding of -video weigert, zeggen de workflow en de agent nu waarom. Er worden geen credits gebruikt."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.80.0",
     "date": "2026-11-26",
     "notices": [
