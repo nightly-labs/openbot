@@ -2192,10 +2192,9 @@ async function runStuckPageTakeoverScenario(browser: BrowserHost, origin: string
     contents.focus();
     await contents.executeJavaScript("document.querySelector('#code').focus()", true);
     for (const keyCode of ["4", "2"]) contents.sendInputEvent({ type: "char", keyCode });
-    const readCode = (): Promise<string> => contents.executeJavaScript("document.querySelector('#code').value", true);
-    await waitFor(async () => (await readCode()) === "42", "the typed code in the takeover page").catch(
-      () => undefined,
-    );
+    const readCode = async (): Promise<string> =>
+      await contents.executeJavaScript("document.querySelector('#code').value", true);
+    await waitFor(async () => (await readCode()) === "42", "typed takeover code").catch(() => undefined);
     return await readCode();
   };
   const stuck = await openTabWithContents(browser, `${origin}/takeover-stuck`, "smoke-thread", "smoke-bot");
