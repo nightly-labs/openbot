@@ -56,6 +56,9 @@ export function isOpenStep(step: Pick<WorkflowStep, "status">): boolean {
   return isOneOf(OPEN_STEP_STATUSES, step.status);
 }
 const OPEN_RUN_STATUSES = ["running", "approval", "stopping"] as const satisfies readonly WorkflowRunStatus[];
+export function isOpenRun(run: Pick<WorkflowRun, "status">): boolean {
+  return isOneOf(OPEN_RUN_STATUSES, run.status);
+}
 
 export interface WorkflowMediaOutput {
   attachmentId: string;
