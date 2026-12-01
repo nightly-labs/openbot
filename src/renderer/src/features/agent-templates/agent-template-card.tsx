@@ -4,10 +4,11 @@ import { bloubAvatarProfile } from "@openbot/ui/bloub-avatar";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
 import { loadImage, loadSvg } from "../../avatar-canvas";
-import { loadFeltCardArt } from "./felt-card-art";
+import { type FeltCardArt, loadFeltCardArt } from "./felt-card-art";
 
 const { width: WIDTH, height: HEIGHT } = AGENT_TEMPLATE_CARD;
-const BODY = { x: 0, y: 34, size: 510 };
+const BODY = { y: 60, size: 510, photoX: 45 };
+const SHADOW = { width: 250, height: 22, opacity: 0.32, blur: 10 };
 const PHOTO_SIZE = 300;
 const COLUMN = { x: 619, width: 518, centre: 317, bottom: 482 };
 const NAME = { size: 75, lineHeight: 91, maxLines: 2, minSize: 52 };
@@ -32,12 +33,13 @@ export async function renderAgentTemplateCard(preview: AgentTemplatePreview): Pr
 
   context.fillStyle = "#000000";
   context.fillRect(0, 0, WIDTH, HEIGHT);
-  drawCover(context, art.planet);
+  drawCover(context, art.world);
   if (preview.avatarImage) {
     await drawPhoto(context, preview.avatarImage);
   } else {
-    context.drawImage(art.body, BODY.x, BODY.y, BODY.size, BODY.size);
-    context.drawImage(art.eyes, BODY.x, BODY.y, BODY.size, BODY.size);
+    drawContactShadow(context, art);
+    context.drawImage(art.body, art.placement.bodyX, BODY.y, BODY.size, BODY.size);
+    context.drawImage(art.eyes, art.placement.bodyX, BODY.y, BODY.size, BODY.size);
   }
   drawColumn(context, preview);
 
@@ -53,12 +55,33 @@ function drawCover(context: CanvasRenderingContext2D, image: HTMLImageElement): 
   context.drawImage(image, (WIDTH - width) / 2, (HEIGHT - height) / 2, width, height);
 }
 
+function drawContactShadow(context: CanvasRenderingContext2D, art: FeltCardArt): void {
+  const { shadowX, shadowY } = art.placement;
+  context.save();
+  context.globalCompositeOperation = "multiply";
+  context.globalAlpha = SHADOW.opacity;
+  context.filter = `blur(${SHADOW.blur}px)`;
+  context.fillStyle = art.shadowColor;
+  context.beginPath();
+  context.ellipse(
+    shadowX + SHADOW.width / 2,
+    shadowY + SHADOW.height / 2,
+    SHADOW.width / 2,
+    SHADOW.height / 2,
+    0,
+    0,
+    Math.PI * 2,
+  );
+  context.fill();
+  context.restore();
+}
+
 async function drawPhoto(
   context: CanvasRenderingContext2D,
   photo: NonNullable<AgentTemplatePreview["avatarImage"]>,
 ): Promise<void> {
   const image = await loadImage(new Blob([new Uint8Array(photo.bytes)], { type: photo.mimeType }));
-  const cx = BODY.x + BODY.size / 2;
+  const cx = BODY.photoX + BODY.size / 2;
   const cy = BODY.y + BODY.size / 2;
   const radius = PHOTO_SIZE / 2;
   const scale = Math.max(PHOTO_SIZE / image.naturalWidth, PHOTO_SIZE / image.naturalHeight);
