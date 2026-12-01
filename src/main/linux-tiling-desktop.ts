@@ -35,7 +35,7 @@ export function onNiriDesktop(environment: NodeJS.ProcessEnv): boolean {
 export const onTilingLinuxDesktop = isTilingLinuxDesktop(process.platform, process.env);
 
 const NO_MINIMUM_SIZE = { minWidth: 0, minHeight: 0 } as const;
-const NARROWEST_DESKTOP_LAYOUT_WIDTH = 721;
+export const NARROWEST_DESKTOP_LAYOUT_WIDTH = 721;
 
 export function windowMinimumSize(preferred: { readonly minWidth: number; readonly minHeight: number }) {
   return onTilingLinuxDesktop ? NO_MINIMUM_SIZE : preferred;
