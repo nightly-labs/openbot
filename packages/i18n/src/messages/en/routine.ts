@@ -327,7 +327,7 @@ export const messages = defineMessages("routine", {
   "routine.webhook.secretGiven": "{name} has the new signing secret.",
   "routine.webhook.stepDone": "Done",
   "routine.webhook.stepUrl": "Copy the endpoint into the sending service",
-  "routine.webhook.stepUrlHint": "The sender makes a POST request with a JSON body of at most 64 KiB.",
+  "routine.webhook.stepUrlHint": "The sender makes a POST request with a JSON body of at most 512 KiB.",
   "routine.webhook.saveForUrl": "Save and get the endpoint",
   "routine.webhook.stepSecret": "Add the signing secret to the sender",
   "routine.webhook.stepSecretHint":

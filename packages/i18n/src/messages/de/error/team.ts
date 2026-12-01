@@ -90,6 +90,8 @@ export const messages = {
     "Diese Verbindung kann die Anfragen eines Nebenthreads an andere Agenten nicht anzeigen.",
   "error.team.hostTurnLimitsUnsupported":
     "Diese Verbindung kann die Thread-Limits des Servers nicht anzeigen oder ändern.",
+  "error.team.hostAgentLimitUnsupported":
+    "Diese Verbindung kann das Agentenlimit des Servers nicht anzeigen oder ändern.",
   "error.team.usageLimitUnsupported":
     "Diese Verbindung kann die Nutzungslimits von Agenten nicht anzeigen oder ändern.",
   "error.team.hermesImportUnsupported": "Diese Verbindung kann keine Hermes-Profile vom Server importieren.",
@@ -228,4 +230,7 @@ export const messages = {
   "error.team.mediaApprovalChoiceUnsupported":
     "Dieser Server unterstützt keine Modellwahl bei Medienfreigaben. Aktualisiere OpenBot auf dem Server.",
   "error.team.mediaApprovalChoiceInvalid": "Die Auswahl für die Medienfreigabe ist ungültig.",
+  "error.team.remoteChatContentUnsupported":
+    "Diese Verbindung unterstützt die Einstellung für externe Inhalte nicht. Aktualisiere OpenBot auf dem Server.",
+  "error.team.remoteChatContentRequired": "Die Einstellung für externe Inhalte muss an oder aus sein.",
 } as const satisfies PartialTranslation<typeof source>;
