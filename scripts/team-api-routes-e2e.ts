@@ -68,6 +68,8 @@ import {
   LOCAL_VOICE_MODEL_IDS,
   type LocalVoiceModelId,
   type MediaApprovalOffer,
+  type NearWalletStatus,
+  NO_NEAR_WALLET,
   type PasswordManagerConnectMethod,
   type PasswordManagerStatus,
   type PinnedMessagesSnapshot,
@@ -418,6 +420,7 @@ import {
   MODEL_VISIBILITY_CAPABILITY,
   MODEL_VISIBILITY_ROUTES,
 } from "@openbot/contracts/team-protocol/model-visibility-v1";
+import { NEAR_WALLET_CAPABILITY, NEAR_WALLET_ROUTES } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { OPENBOT_CREDITS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/openbot-credits-events-v1";
 import { optionalRouteCodec } from "@openbot/contracts/team-protocol/optional-routes";
 import {
@@ -681,6 +684,8 @@ import {
 } from "../src/main/media-approval-credits-preference-store";
 import { MemoryReviewPreferenceStore } from "../src/main/memory-review-preference-store";
 import { ModelReleaseCatalog, ModelVisibility } from "../src/main/model-visibility";
+import { NearOperationError } from "../src/main/near-wallet-effects";
+import { NearSigningOnMember } from "../src/main/near-wallet-service";
 import type { PasswordManagerDriver } from "../src/main/password-managers/driver";
 import { PasswordManagersService } from "../src/main/password-managers/password-managers-service";
 import { ProviderAccountsHost } from "../src/main/provider-accounts-host";
@@ -706,6 +711,7 @@ import type {
   TeamApiConnectors,
   TeamApiLiveVoice,
   TeamApiMailbox,
+  TeamApiNearWallet,
   TeamApiRoutineRunPlaces,
   TeamApiVoiceTranscription,
 } from "../src/main/team-api/dependencies";
@@ -2668,6 +2674,65 @@ const connectors: TeamApiConnectors = {
 };
 const vaultFile = join(root, "openbot-vault-v1.json");
 const vault = new VaultService({ store: new VaultStore(vaultFile, fakeCipher), canPersist: () => true });
+
+const NEAR_E2E_NONCE = "near-e2e-nonce-0123456789";
+const nearListeners = new Set<(status: NearWalletStatus) => void>();
+const nearCalls: string[] = [];
+let nearStatus: NearWalletStatus = { ...structuredClone(NO_NEAR_WALLET), state: "ready" };
+let nearSession: (() => void) | null = null;
+const nearShow = (change: Partial<NearWalletStatus>) => {
+  nearStatus = { ...nearStatus, ...change };
+  for (const listener of [...nearListeners]) listener(structuredClone(nearStatus));
+};
+const nearOwnerStep = (action: "freeze" | "unfreeze") =>
+  Effect.gen(function* () {
+    nearCalls.push(`${action}:${(yield* NearSigningOnMember) ? "member" : "host"}`);
+    nearShow({ signing: { action, requestId: null }, error: null });
+    yield* Effect.promise(
+      () =>
+        new Promise<void>((resolve) => {
+          nearSession = resolve;
+          nearShow({});
+        }),
+    );
+    nearShow({ signing: null, state: action === "freeze" ? "frozen" : "ready" });
+    return nearStatus;
+  });
+const nearWallet: TeamApiNearWallet = {
+  status: () => nearStatus,
+  refresh: () => Effect.succeed(nearStatus),
+  onChanged: (listener) => {
+    nearListeners.add(listener);
+    return () => nearListeners.delete(listener);
+  },
+  create: unused("nearWallet.create"),
+  setBudget: unused("nearWallet.setBudget"),
+  setAgents: (input) =>
+    Effect.sync(() => {
+      nearShow({ allAgents: input.allAgents, agentIds: input.agentIds });
+      return nearStatus;
+    }),
+  renewGrant: unused("nearWallet.renewGrant"),
+  freeze: () => nearOwnerStep("freeze"),
+  unfreeze: () => nearOwnerStep("unfreeze"),
+  deposit: () =>
+    Effect.fail(new NearOperationError({ cause: new Error(sourceText("error.connector.nearProviderBusy")) })),
+  saveRule: unused("nearWallet.saveRule"),
+  removeRule: unused("nearWallet.removeRule"),
+  allowPayment: unused("nearWallet.allowPayment"),
+  cancelSigning: unused("nearWallet.cancelSigning"),
+  checkBackup: unused("nearWallet.checkBackup"),
+  disconnect: unused("nearWallet.disconnect"),
+  signingPage: (returnTo) =>
+    nearSession ? { url: `https://nearintents.openbot.run/near/sign#${returnTo}`, nonce: NEAR_E2E_NONCE } : null,
+  receiveSignature: (nonce) => {
+    const resolve = nearSession;
+    if (!resolve || nonce !== NEAR_E2E_NONCE) return false;
+    nearSession = null;
+    resolve();
+    return true;
+  },
+};
 await Effect.runPromise(vault.load());
 const providerCredentials = new ProviderCredentialStore(join(root, "provider-credentials.json"), fakeCipher);
 await Effect.runPromise(providerCredentials.load());
@@ -3364,6 +3429,7 @@ try {
     passwordManagers,
     connectors,
     vault,
+    nearWallet,
     instanceTransfer: emptyInstanceTransferService(transferUploads, [transferAgent], () => store.getOwnerMemberId()),
     browserProfiles,
     machine,
@@ -13445,6 +13511,86 @@ try {
       "an admin deletes the key through vault-v4",
       isDeepStrictEqual(deleted.body, { status: "ready", items: [] }) && vault.state().items.length === 0,
       summary(deleted),
+    );
+  }
+
+  {
+    const nearCall = (token: string, path: string, json: unknown = {}) =>
+      call("POST", path, { token, json, capabilities: [NEAR_WALLET_CAPABILITY] });
+    const unsupported = await call("POST", NEAR_WALLET_ROUTES.status, { token: adaToken, json: {} });
+    const memberStatus = await nearCall(bobToken, NEAR_WALLET_ROUTES.status);
+    const adminStatus = await nearCall(adaToken, NEAR_WALLET_ROUTES.status);
+    check(
+      "the near-wallet-v1 routes need the capability and an owner or admin",
+      errorIs(unsupported, 400, sourceText("error.team.vaultUnsupported")) &&
+        errorIs(memberStatus, 403, sourceText("error.team.adminRequired")) &&
+        adminStatus.status === 200 &&
+        field(adminStatus.body, "state") === "ready",
+      [summary(unsupported), summary(memberStatus), summary(adminStatus)],
+    );
+    const freeze = await nearCall(adaToken, NEAR_WALLET_ROUTES.freeze);
+    const pageOpen = nearSession !== null;
+    check(
+      "an admin's freeze runs with member signing and answers when the signing page is ready",
+      freeze.status === 200 &&
+        field(freeze.body, "signing", "action") === "freeze" &&
+        pageOpen &&
+        isDeepStrictEqual(nearCalls, ["freeze:member"]),
+      [summary(freeze), { pageOpen, nearCalls }],
+    );
+    const busy = await nearCall(adaToken, NEAR_WALLET_ROUTES.unfreeze);
+    const webPage = await nearCall(adaToken, NEAR_WALLET_ROUTES.signingPage, { returnTo: "web" });
+    const badReturn = await nearCall(adaToken, NEAR_WALLET_ROUTES.signingPage, { returnTo: "mail" });
+    const memberSignature = await nearCall(bobToken, NEAR_WALLET_ROUTES.signature, {
+      nonce: NEAR_E2E_NONCE,
+      data: "e30",
+    });
+    const wrongNonce = await nearCall(adaToken, NEAR_WALLET_ROUTES.signature, {
+      nonce: "near-e2e-wrong-nonce-000",
+      data: "e30",
+    });
+    check(
+      "a second owner action is refused while a signature waits, the page has a web return, and only the right nonce counts",
+      errorIs(busy, 409, sourceText("error.connector.nearSigningBusy")) &&
+        isDeepStrictEqual(webPage.body, {
+          page: { url: "https://nearintents.openbot.run/near/sign#web", nonce: NEAR_E2E_NONCE },
+        }) &&
+        badReturn.status === 400 &&
+        errorIs(memberSignature, 403, sourceText("error.team.adminRequired")) &&
+        isDeepStrictEqual(wrongNonce.body, { accepted: false }) &&
+        nearSession !== null,
+      [summary(busy), summary(webPage), summary(badReturn), summary(memberSignature), summary(wrongNonce)],
+    );
+    const frozen = new Promise<NearWalletStatus>((resolve) => {
+      const stop = nearWallet.onChanged((status) => {
+        if (status.state !== "frozen") return;
+        stop();
+        resolve(status);
+      });
+    });
+    const signed = await nearCall(adaToken, NEAR_WALLET_ROUTES.signature, { nonce: NEAR_E2E_NONCE, data: "e30" });
+    const done = await frozen;
+    const after = await nearCall(adaToken, NEAR_WALLET_ROUTES.status);
+    check(
+      "the signature from the member's browser finishes the freeze on the host",
+      isDeepStrictEqual(signed.body, { accepted: true }) &&
+        done.signing === null &&
+        field(after.body, "state") === "frozen" &&
+        field(after.body, "signing") === null,
+      [summary(signed), summary(after)],
+    );
+    const deposit = await nearCall(adaToken, NEAR_WALLET_ROUTES.deposit, { assetId: "nep141:usdc.e2e" });
+    const agentsSet = await nearCall(adaToken, NEAR_WALLET_ROUTES.setAgents, {
+      allAgents: false,
+      agentIds: ["agent-a"],
+    });
+    check(
+      "a refused deposit carries the wallet's message, and the agent list saves with no signature",
+      errorIs(deposit, 400, sourceText("error.connector.nearProviderBusy")) &&
+        agentsSet.status === 200 &&
+        isDeepStrictEqual(field(agentsSet.body, "agentIds"), ["agent-a"]) &&
+        nearSession === null,
+      [summary(deposit), summary(agentsSet)],
     );
   }
 
