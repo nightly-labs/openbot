@@ -22,6 +22,8 @@ const WHISPER_TOKENS_PER_SECOND = "15";
 const REPETITIVE_COMPRESSION_RATIO = 2.4;
 const REPEAT_RUN = /(.{1,32}?)\1{4,}/gsu;
 const WHITESPACE = /\s/u;
+const LETTER = /\p{L}/u;
+const TRAILING_MARKS = /[\s\p{P}]+$/u;
 const MAXIMUM_LEADING_SILENCE_SAMPLES = SAMPLE_RATE;
 const MAXIMUM_THREADS = 64;
 const SESSION_CONFIG_PATTERN = /^(?:[a-z0-9-]+\.cfg)?$/u;
@@ -350,35 +352,44 @@ async function transcribe(request: VoiceTranscriptionRequest): Promise<string> {
 async function whisperText(loaded: LoadedRecognizer, samples: Float32Array): Promise<string> {
   const text = await decode(loaded, samples);
   if (!isRepetitive(text)) return text;
-  if (loaded.language) {
-    const automatic = await decode(loaded, samples, { languageCandidates: automaticCandidates(loaded.language) }).catch(
-      () => "",
-    );
+  if (loaded.language && loaded.language !== "en") {
+    const automatic = await decode(loaded, samples, { languageCandidates: `${loaded.language},en` }).catch(() => "");
     if (automatic && !isRepetitive(automatic)) return automatic;
   }
-  return withoutRepeatLoop(text);
-}
-
-function automaticCandidates(language: string): string {
-  return language === "en" ? "" : `${language},en`;
+  return withoutRepeatLoops(text);
 }
 
 function isRepetitive(text: string): boolean {
-  const bytes = Buffer.from(text, "utf8");
-  return bytes.byteLength > 0 && bytes.byteLength / deflateSync(bytes).byteLength > REPETITIVE_COMPRESSION_RATIO;
+  const codes = new Map<string, number>();
+  const characters = Uint8Array.from(text, (character) => {
+    const code = codes.get(character) ?? codes.size % 256;
+    codes.set(character, code);
+    return code;
+  });
+  return (
+    characters.byteLength > 0 &&
+    characters.byteLength / deflateSync(characters).byteLength > REPETITIVE_COMPRESSION_RATIO
+  );
 }
 
-function withoutRepeatLoop(text: string): string {
+function withoutRepeatLoops(text: string): string {
+  let kept = "";
+  let next = 0;
   for (const loop of text.matchAll(REPEAT_RUN)) {
     const unit = loop[1] ?? "";
     const start = loop.index ?? 0;
-    if (!unit.startsWith(text.slice(start + loop[0].length))) continue;
-    let end = start + unit.length;
-    if (WHITESPACE.test(unit) && !WHITESPACE.test(text[end - 1] ?? " "))
-      while (end < text.length && !WHITESPACE.test(text[end] ?? " ")) end += 1;
-    return text.slice(0, end).trim();
+    if (!LETTER.test(unit)) continue;
+    const end = start + loop[0].length;
+    if (unit.startsWith(text.slice(end).replace(TRAILING_MARKS, ""))) {
+      let cut = start + unit.length;
+      if (WHITESPACE.test(unit) && !WHITESPACE.test(text[cut - 1] ?? " "))
+        while (cut < text.length && !WHITESPACE.test(text[cut] ?? " ")) cut += 1;
+      return `${kept}${text.slice(next, cut)}`.trim();
+    }
+    kept += text.slice(next, start + unit.length);
+    next = end;
   }
-  return text;
+  return `${kept}${text.slice(next)}`.trim();
 }
 
 async function decode(

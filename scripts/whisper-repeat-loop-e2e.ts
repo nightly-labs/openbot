@@ -1,4 +1,5 @@
 import { type ChildProcess, fork } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -8,7 +9,7 @@ import { SUPERTONIC_MODEL_DIRECTORY, WHISPER_TURBO_MODEL_DIRECTORY } from "../sr
 import type { VoiceSpeechRequest } from "../src/main/voice-speech-protocol";
 import type { VoiceTranscriptionRequest } from "../src/main/voice-transcription-protocol";
 
-const ROOT = resolve(".");
+const ROOT = resolve(import.meta.dirname, "..");
 const RESOURCES_ROOT = join(ROOT, ".openbot-build/voice");
 const OUTPUT = join(ROOT, ".openbot-build/whisper-repeat-loop-e2e");
 const ADDON = join(RESOURCES_ROOT, "runtime", "sherpa-onnx.node");
@@ -94,22 +95,31 @@ function toPcm16k(bytes: Uint8Array, sampleRate: number): Uint8Array {
 }
 
 function compressionRatio(text: string): number {
-  const bytes = Buffer.from(text, "utf8");
-  return bytes.byteLength === 0 ? 0 : bytes.byteLength / deflateSync(bytes).byteLength;
+  const codes = new Map<string, number>();
+  const characters = Uint8Array.from(text, (character) => {
+    const code = codes.get(character) ?? codes.size % 256;
+    codes.set(character, code);
+    return code;
+  });
+  return characters.byteLength === 0 ? 0 : characters.byteLength / deflateSync(characters).byteLength;
+}
+
+function spokenHash(spoken: string): string {
+  return createHash("sha256").update(spoken).digest("hex").slice(0, 12);
 }
 
 async function main(): Promise<void> {
   for (const path of [ADDON, SPEECH_DETECTOR, join(RESOURCES_ROOT, WHISPER_TURBO_MODEL_DIRECTORY)])
     if (!existsSync(path)) throw new Error(`Run "bun run voice:prepare" and download Whisper turbo first: ${path}`);
   await mkdir(OUTPUT, { recursive: true });
-  const speech = host(resolve("src/main/voice-speech-host.ts"), []);
-  const transcription = host(resolve("src/main/voice-transcription-host.ts"), ["--import", PCM_FROM_JSON]);
+  const speech = host(join(ROOT, "src/main/voice-speech-host.ts"), []);
+  const transcription = host(join(ROOT, "src/main/voice-transcription-host.ts"), ["--import", PCM_FROM_JSON]);
   const results: unknown[] = [];
   let failed = false;
   let id = 0;
   try {
     for (const sample of CASES) {
-      const recording = join(OUTPUT, `${sample.name}.pcm`);
+      const recording = join(OUTPUT, `${sample.name}-${spokenHash(sample.spoken)}.pcm`);
       if (!existsSync(recording)) {
         id += 1;
         const spoken = await ask(speech, {
