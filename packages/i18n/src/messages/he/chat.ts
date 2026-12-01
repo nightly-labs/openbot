@@ -173,6 +173,8 @@ export const messages = {
   "chat.usageLimit.wait": "המתנה לאיפוס",
   "chat.usageLimit.send": "שליחה אל {model}",
   "chat.usageLimit.failed": "לא ניתן היה להחליף את המודל. יש לנסות שוב.",
+  "chat.usageLimit.workspaceOnly":
+    "מודלי הגיבוי של הסוכן הזה לא עובדים עם „סביבת עבודה בלבד” ב-Windows וב-Linux. כדי להשתמש בהם, שנו את ההרשאות ל„גישה מלאה” בהגדרות הסוכן, או הוסיפו מודל גיבוי של Claude או ChatGPT.",
   "chat.marker.marketplaceSuggestion": "הציע אפליקציה מהחנות",
   "chat.marker.settingLink": "הציג הגדרה",
   "chat.settingLink.desktopOnly": "יש לפתוח אותה באפליקציית OpenBot במחשב שלך.",

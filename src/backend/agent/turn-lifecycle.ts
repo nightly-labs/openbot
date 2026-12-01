@@ -168,6 +168,13 @@ function keepNewest(turns: Set<string>, turnId: string): void {
   if (oldest !== undefined) turns.delete(oldest);
 }
 const SESSION_FAILURE_LIMIT = 2;
+
+export type BlockedBackups = "at-limit" | "workspace-only";
+
+const BLOCKED_BACKUPS_TEXT = {
+  "at-limit": "error.agent.backupModelsAtLimit",
+  "workspace-only": "error.agent.backupModelsWorkspaceOnly",
+} as const satisfies Record<BlockedBackups, string>;
 const QUIET_END_MS = 30_000;
 const QUIET_END_MAX_MS = 2 * 60_000;
 const QUIET_REPEAT_POLL_MS = 1_000;
@@ -303,7 +310,7 @@ export interface TurnHooks {
   turnModel(agentId: string, turnId: string): string | null;
   mayFailOver(agentId: string): boolean;
   backupReadyAt(agentId: string): number | null;
-  backupsAtLimit(agentId: string): boolean;
+  blockedBackups(agentId: string): BlockedBackups | null;
   poolHasOtherAccount(agentId: string): boolean;
   poolMovesOffAccount(agentId: string): boolean;
   mayContinueOnBackup(agentId: string): boolean;
@@ -2055,19 +2062,19 @@ export class TurnLifecycle {
         }
         const taskId =
           notification.method === "error" && agentId && threadId ? this.#taskForThread(agentId, threadId) : null;
-        const backupsAtLimit =
-          notification.method === "error" &&
-          context.causeCode === "usage_limit" &&
-          agentId !== undefined &&
-          this.#hooks.backupsAtLimit(agentId);
-        if (backupsAtLimit)
+        const blockedBackups =
+          notification.method === "error" && context.causeCode === "usage_limit" && agentId !== undefined
+            ? this.#hooks.blockedBackups(agentId)
+            : null;
+        if (blockedBackups)
           logger.warn("A usage limit stopped an agent, and no backup model can take over.", {
             agentId,
             provider: source.provider,
             model: context.model,
+            reason: blockedBackups,
             message: this.#hooks.redactMcp(message),
           });
-        const shown = backupsAtLimit ? sourceText("error.agent.backupModelsAtLimit") : shownMessage;
+        const shown = blockedBackups ? sourceText(BLOCKED_BACKUPS_TEXT[blockedBackups]) : shownMessage;
         if (taskId !== null) {
           this.#hooks.emitFailure?.({ code: "agent_error", ...(agentId ? { agentId } : {}), ...context });
           this.#hooks.taskFailed(taskId, shown);

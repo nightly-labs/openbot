@@ -170,6 +170,8 @@ export const messages = {
     "Los modelos de respaldo solo se pueden configurar en el equipo que ejecuta el agente.",
   "error.agent.backupModelsAtLimit":
     "Ningún modelo de respaldo puede tomar el relevo ahora: cada uno llegó a su límite de uso o falló hace poco. Los modelos de una cuenta pueden compartir un límite. Para continuar ahora, añade un modelo de respaldo de otro proveedor o de otra cuenta, o espera al reinicio.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "Ningún modelo de respaldo puede tomar el relevo: en Windows y Linux, los respaldos de este agente no funcionan con Solo espacio de trabajo. Cambia Acceso a Acceso completo en los ajustes del agente, añade un respaldo de Claude o ChatGPT, o espera al reinicio.",
   "error.agent.taskLimitLocalOnly": "El límite de tareas solo se puede configurar en el equipo que ejecuta el agente.",
   "error.agent.localScriptsOff": "Este agente no permite scripts locales.",
   "error.agent.localScriptsRateLimited":

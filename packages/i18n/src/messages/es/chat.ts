@@ -176,6 +176,8 @@ export const messages = {
   "chat.usageLimit.wait": "Esperar al reinicio",
   "chat.usageLimit.send": "Enviar a {model}",
   "chat.usageLimit.failed": "No se pudo cambiar el modelo. Inténtalo de nuevo.",
+  "chat.usageLimit.workspaceOnly":
+    "Los modelos de respaldo de este agente no funcionan con Solo espacio de trabajo en Windows y Linux. Para usarlos, cambia Acceso a Acceso completo en los ajustes del agente, o añade un modelo de respaldo de Claude o ChatGPT.",
   "chat.marker.marketplaceSuggestion": "Aplicación de Marketplace sugerida",
   "chat.marker.settingLink": "Ajuste mostrado",
   "chat.settingLink.desktopOnly": "Ábrelo en la aplicación OpenBot de tu equipo.",

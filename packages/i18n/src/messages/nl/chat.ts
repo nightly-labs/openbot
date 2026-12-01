@@ -175,6 +175,8 @@ export const messages = {
   "chat.usageLimit.wait": "Wachten op de reset",
   "chat.usageLimit.send": "Sturen naar {model}",
   "chat.usageLimit.failed": "Het model kon niet worden gewijzigd. Probeer het opnieuw.",
+  "chat.usageLimit.workspaceOnly":
+    "De reservemodellen van deze agent werken op Windows en Linux niet met Alleen werkruimte. Zet Machtigingen op Volledige toegang in de agentinstellingen om ze te gebruiken, of voeg een reservemodel van Claude of ChatGPT toe.",
   "chat.marker.marketplaceSuggestion": "Stelde een app uit de marktplaats voor",
   "chat.marker.settingLink": "Toonde een instelling",
   "chat.settingLink.desktopOnly": "Open hem in de OpenBot-app op je computer.",

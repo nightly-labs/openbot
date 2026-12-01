@@ -45,6 +45,7 @@ export interface BackupModelOption {
   model: string;
   account: string | null;
   state: BackupModelState;
+  workspaceOnly?: boolean;
 }
 
 export interface BackupModelSource {
@@ -52,6 +53,14 @@ export interface BackupModelSource {
   providers: AgentStatus["providers"];
   limited?: ((choice: AgentModelChoice) => boolean) | undefined;
   failed?: ((choice: AgentModelChoice) => boolean) | undefined;
+  workspaceOnly?: boolean | undefined;
+}
+
+function blockedByWorkspaceOnly(choice: AgentModelChoice, source: BackupModelSource): boolean {
+  return (
+    source.workspaceOnly === true &&
+    source.modelOptions.some((option) => option.provider === choice.provider && option.workspaceOnlyUnavailable)
+  );
 }
 
 export function backupModelOption(choice: AgentModelChoice, source: BackupModelSource): BackupModelOption {
@@ -62,6 +71,7 @@ export function backupModelOption(choice: AgentModelChoice, source: BackupModelS
   const model =
     source.modelOptions.find((option) => option.provider === choice.provider && option.id === choice.model) ??
     account?.models?.find((option) => option.id === choice.model);
+  const workspaceOnly = blockedByWorkspaceOnly(choice, source);
   const usable =
     provider !== undefined &&
     provider.off !== true &&
@@ -73,7 +83,8 @@ export function backupModelOption(choice: AgentModelChoice, source: BackupModelS
     choice,
     model: model?.name ?? choice.model,
     account: accounts && accounts.length > 1 ? providerAccountName(currentText().t, accounts, accountId) : null,
-    state: !usable ? "unavailable" : source.limited?.(choice) ? "limit" : "ready",
+    state: !usable || workspaceOnly ? "unavailable" : source.limited?.(choice) ? "limit" : "ready",
+    ...(workspaceOnly ? { workspaceOnly } : {}),
   };
 }
 
@@ -228,7 +239,9 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
                         {t(
                           entry.state === "limit"
                             ? "agentSettings.backupModels.limited"
-                            : "agentSettings.backupModels.unavailable",
+                            : entry.workspaceOnly
+                              ? "agentSettings.backupModels.workspaceOnly"
+                              : "agentSettings.backupModels.unavailable",
                         )}
                       </span>
                     </Show>
@@ -304,6 +317,7 @@ export interface UsageLimitAskCardProps {
   resetsAt: number | null;
   options: readonly BackupModelOption[];
   rememberable?: boolean;
+  workspaceOnlyNote?: boolean;
   onSend: (option: BackupModelOption, remember: boolean) => Promise<void>;
   onWait: () => void;
 }
@@ -354,34 +368,36 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
       waiting
       waitingLabel={t("chat.usageLimit.onHold")}
       footerStart={
-        <Select<BackupModelOption>
-          class="ui-block-footer-select"
-          sameWidth={false}
-          placement="bottom-start"
-          options={[...props.options]}
-          optionValue="key"
-          optionTextValue={label}
-          value={picked() ?? null}
-          disabled={sending()}
-          onChange={(option) => {
-            if (option) setChoice(option);
-          }}
-          itemComponent={(item) => (
-            <SelectItem item={item.item}>
-              <OptionContent option={item.item.rawValue} />
-            </SelectItem>
-          )}
-        >
-          <SelectTrigger aria-label={t("chat.usageLimit.sendTo")} size="sm">
-            <SelectValue<BackupModelOption>>
-              {(state) => {
-                const option = state.selectedOption();
-                return option ? <OptionContent option={option} /> : null;
-              }}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent />
-        </Select>
+        <Show when={props.options.length > 0}>
+          <Select<BackupModelOption>
+            class="ui-block-footer-select"
+            sameWidth={false}
+            placement="bottom-start"
+            options={[...props.options]}
+            optionValue="key"
+            optionTextValue={label}
+            value={picked() ?? null}
+            disabled={sending()}
+            onChange={(option) => {
+              if (option) setChoice(option);
+            }}
+            itemComponent={(item) => (
+              <SelectItem item={item.item}>
+                <OptionContent option={item.item.rawValue} />
+              </SelectItem>
+            )}
+          >
+            <SelectTrigger aria-label={t("chat.usageLimit.sendTo")} size="sm">
+              <SelectValue<BackupModelOption>>
+                {(state) => {
+                  const option = state.selectedOption();
+                  return option ? <OptionContent option={option} /> : null;
+                }}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent />
+          </Select>
+        </Show>
       }
       actions={
         <>
@@ -398,7 +414,12 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
         </>
       }
     >
-      <Show when={props.rememberable !== false}>
+      <Show when={props.workspaceOnlyNote}>
+        <Text as="p" variant="body-sm" tone="secondary">
+          {t("chat.usageLimit.workspaceOnly")}
+        </Text>
+      </Show>
+      <Show when={props.rememberable !== false && props.options.length > 0}>
         <label class="usage-limit-ask-remember" for={rememberId}>
           <Checkbox
             id={rememberId}
@@ -418,6 +439,20 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
         )}
       </Show>
     </UiBlockCard>
+  );
+}
+
+export function backupsSkippedForWorkspaceOnly(
+  own: AgentModelChoice,
+  backupModels: AgentBackupModels | undefined,
+  source: BackupModelSource,
+): boolean {
+  const saved = (backupModels?.order ?? [])
+    .filter((choice) => !sameAgentModelChoice(choice, own))
+    .map((choice) => backupModelOption(choice, source));
+  return (
+    saved.some((option) => option.workspaceOnly) &&
+    saved.every((option) => option.workspaceOnly || option.state === "limit")
   );
 }
 

@@ -240,6 +240,8 @@ export const messages = {
   "chat.usageLimit.wait": "Poczekaj na reset",
   "chat.usageLimit.send": "Wyślij do {model}",
   "chat.usageLimit.failed": "Nie udało się zmienić modelu. Spróbuj ponownie.",
+  "chat.usageLimit.workspaceOnly":
+    "Modele zapasowe tego agenta nie działają z ustawieniem Tylko obszar roboczy w systemach Windows i Linux. Aby ich używać, zmień Dostęp na Pełny dostęp w ustawieniach agenta albo dodaj model zapasowy od Claude lub ChatGPT.",
   "chat.marker.marketplaceSuggestion": "Zaproponowano aplikację z Marketplace",
   "chat.marker.settingLink": "Pokazano ustawienie",
   "chat.settingLink.desktopOnly": "Otwórz je w aplikacji OpenBot na swoim komputerze.",

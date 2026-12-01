@@ -337,7 +337,13 @@ import {
 import { type RuntimeRefreshTiming, ThreadLifecycle } from "./agent/thread-lifecycle";
 import { ToolOperationFailed, toToolOperationFailed } from "./agent/tool-operation";
 import { TurnContext } from "./agent/turn-context";
-import { type AgentBrowserHost, FAILOVER_CAUSES, isStreamingDelta, TurnLifecycle } from "./agent/turn-lifecycle";
+import {
+  type AgentBrowserHost,
+  type BlockedBackups,
+  FAILOVER_CAUSES,
+  isStreamingDelta,
+  TurnLifecycle,
+} from "./agent/turn-lifecycle";
 import { sideSessionUsageObserver, workflowUsageObserver } from "./agent/usage-collection";
 import { toUsageReadFailed, UsageLimitGate, type UsageLimitKey } from "./agent/usage-limit-gate";
 import type { VideoReaderHost } from "./agent/video-reader";
@@ -2098,7 +2104,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         turnModel: (agentId, turnId) => this.#drain.modelForTurn(agentId, turnId),
         mayFailOver: (agentId) => this.#mayFailOver(agentId),
         backupReadyAt: (agentId) => this.#backupReadyAt(agentId),
-        backupsAtLimit: (agentId) => this.#backupsAtLimit(agentId),
+        blockedBackups: (agentId) => this.#blockedBackups(agentId),
         poolHasOtherAccount: (agentId) => this.#poolHasOtherAccount(agentId),
         poolMovesOffAccount: (agentId) => this.#poolMovesOffAccount(agentId),
         mayContinueOnBackup: (agentId) => this.#mayContinueStoppedWork(agentId),
@@ -4616,18 +4622,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
-  #backupsAtLimit(agentId: string): boolean {
+  #blockedBackups(agentId: string): BlockedBackups | null {
     const agent = this.#store.get(agentId);
-    if (!agent?.backupModels?.automatic || this.#mayFailOver(agentId)) return false;
+    if (!agent?.backupModels?.automatic || this.#mayFailOver(agentId)) return null;
     const current = agentModelChoice(agent);
     const backups = agent.backupModels.order.filter((choice) => !sameAgentModelChoice(choice, current));
-    return (
-      backups.length > 0 &&
-      backups.every((choice) => {
-        const limit = usageLimitOf(choice);
-        return this.#usageLimits.isLimited(limit) || this.#usageLimits.isFailed(limit);
-      })
-    );
+    const workspaceOnly = (choice: AgentModelChoice) =>
+      workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider);
+    const spent = (choice: AgentModelChoice) => {
+      const limit = usageLimitOf(choice);
+      return this.#usageLimits.isLimited(limit) || this.#usageLimits.isFailed(limit);
+    };
+    if (backups.length === 0 || !backups.every((choice) => workspaceOnly(choice) || spent(choice))) return null;
+    return backups.some(workspaceOnly) ? "workspace-only" : "at-limit";
   }
 
   #waitsForLimit(agentId: string): boolean {

@@ -8,6 +8,7 @@ import {
   DEFAULT_PROVIDER_ACCOUNT_ID,
   type HostProviderAccounts,
   sameAgentModelChoice,
+  workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import { useQuery } from "@tanstack/react-query";
 import { router, useNavigation } from "expo-router";
@@ -20,6 +21,7 @@ import Trash2 from "lucide-react-native/icons/trash";
 import { type ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
+import { useAgentAdminSettings } from "@/features/agents/components/agent-access-fields";
 import { type AgentHostFieldsProps, useAgentHostRecord } from "@/features/agents/components/agent-host-fields";
 import { useProviderAccountName, useProviderAccounts } from "@/features/agents/components/agent-runtime-fields";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -42,6 +44,7 @@ interface BackupModelOption {
   choice: AgentModelChoice;
   label: string;
   ready: boolean;
+  blocked: boolean;
 }
 
 type BackupModelsProps = AgentHostFieldsProps;
@@ -103,7 +106,11 @@ function choiceKey(choice: AgentModelChoice): string {
   return `${choice.provider}\u0000${choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID}\u0000${choice.model}`;
 }
 
-function useBackupModelOptions(models: readonly AgentModelOption[] | undefined, accounts: HostProviderAccounts | null) {
+function useBackupModelOptions(
+  models: readonly AgentModelOption[] | undefined,
+  accounts: HostProviderAccounts | null,
+  workspaceOnly: boolean,
+) {
   const { t } = useText();
   const accountName = useProviderAccountName();
   const option = (choice: AgentModelChoice, namesProvider: boolean): BackupModelOption => {
@@ -119,6 +126,10 @@ function useBackupModelOptions(models: readonly AgentModelOption[] | undefined, 
         })
       : (model?.name ?? choice.model);
     const showsAccount = providerAccounts !== undefined && providerAccounts.length > 1;
+    const blocked =
+      workspaceOnly &&
+      (models?.some((candidate) => candidate.provider === choice.provider && candidate.workspaceOnlyUnavailable) ??
+        false);
     return {
       key: choiceKey(choice),
       choice,
@@ -129,7 +140,9 @@ function useBackupModelOptions(models: readonly AgentModelOption[] | undefined, 
               account: accountName(account, accountIndex, providerAccounts ?? []),
             })
           : modelName,
+      blocked,
       ready:
+        !blocked &&
         (models === undefined || model !== undefined) &&
         (providerAccounts !== undefined
           ? account?.state === "connected"
@@ -165,7 +178,12 @@ function useBackupModelEditor(props: BackupModelsProps) {
     enabled: available && canManage,
     retry: false,
   });
-  const { option, all } = useBackupModelOptions(models.data, accounts);
+  const { settings: adminSettings } = useAgentAdminSettings(agent, props.server, available && canManage);
+  const { option, all } = useBackupModelOptions(
+    models.data,
+    accounts,
+    adminSettings ? workspaceAccessEnforced(adminSettings) : false,
+  );
   if (!canManage || !current) return { canManage, failed, retry, editor: null };
 
   const automatic = current.backupModels?.automatic === true;
@@ -315,7 +333,13 @@ export function AgentBackupModelsPage(props: BackupModelsProps) {
                 </View>
               </View>
             }
-            supportingText={entry.ready ? undefined : t("mobile.agent.backupModels.unavailable")}
+            supportingText={
+              entry.blocked
+                ? t("mobile.agent.backupModels.workspaceOnly")
+                : entry.ready
+                  ? undefined
+                  : t("mobile.agent.backupModels.unavailable")
+            }
             trailing={
               <View className="flex-row items-center gap-4">
                 {iconButton(

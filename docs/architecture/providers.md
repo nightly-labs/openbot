@@ -1779,6 +1779,18 @@ a refused `turn/start`, and a provider that fails to start do not fail over. A m
 most once for each model that failed it, so a move that cannot happen shows the error on the next
 failure; the check for a ready backup runs again when the turn ends.
 
+On Windows and Linux a Workspace only agent skips each backup on a `confined-process` provider,
+because the host cannot confine it (see `canConfineProcesses`). The Backup models page on desktop,
+the web client and mobile marks such a backup "Does not work with Workspace only · skipped" and
+does not offer it in "Add backup model". It reads the agent's access and the `workspaceOnlyUnavailable`
+flag that `withWorkspaceOnlyLimit` puts on each model, so a host without
+`workspace-only-process-limit-v1` shows no mark. A usage limit of Claude or Codex holds the queue, so
+the chat shows the usage limit card: when each saved backup is skipped for Workspace only or is at its
+limit, the card shows `chat.usageLimit.workspaceOnly`, also with no other model to offer. A limit that
+comes as a turn error uses `AgentService.#blockedBackups`: the error is
+`error.agent.backupModelsWorkspaceOnly` when a Workspace only skip is part of it, or
+`error.agent.backupModelsAtLimit` otherwise.
+
 ### Usage read pacing
 
 Each desktop window, web tab and phone polls the plan usage every five minutes, and each poll reaches

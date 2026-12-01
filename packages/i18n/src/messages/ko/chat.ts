@@ -174,6 +174,8 @@ export const messages = {
   "chat.usageLimit.wait": "초기화까지 대기",
   "chat.usageLimit.send": "{model}(으)로 보내기",
   "chat.usageLimit.failed": "모델을 변경할 수 없어요. 다시 시도해 주세요.",
+  "chat.usageLimit.workspaceOnly":
+    "Windows와 Linux에서는 이 에이전트의 백업 모델이 '워크스페이스만'에서 작동하지 않아요. 사용하려면 에이전트 설정에서 권한을 '전체 접근'으로 바꾸거나, Claude 또는 ChatGPT 백업 모델을 추가하세요.",
   "chat.marker.marketplaceSuggestion": "마켓플레이스 앱을 추천함",
   "chat.marker.settingLink": "설정을 표시함",
   "chat.settingLink.desktopOnly": "내 컴퓨터의 OpenBot 앱에서 열어 주세요.",
