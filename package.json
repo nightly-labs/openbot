@@ -481,6 +481,7 @@
     "test:browser-extension-reconnect-backoff": "bun scripts/browser-extension-reconnect-backoff-e2e.ts",
     "test:signal-handoff": "bun scripts/signal-handoff-e2e.ts",
     "test:signal-ingress-any-home": "bun scripts/signal-ingress-any-home-e2e.ts",
+    "test:signal-home-stop-gate": "bun scripts/signal-home-stop-gate-e2e.ts",
     "test:signal-host-home-ingress": "bun apps/auth-api/scripts/signal-host-home-ingress-e2e.ts",
     "test:host-signal-home-follow": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/host-signal-home-follow-e2e.ts",
     "test:watch-sessions": "bun apps/auth-api/scripts/watch-sessions-e2e.ts",
