@@ -4237,7 +4237,7 @@ const NO_RESULT_FILE_LIMIT = 8;
 const NO_RESULT_TEXT_LIMIT = 160;
 const NO_REPLY_NOTE = [
   "Status: done",
-  "Result: OpenBot note, not written by this teammate: the teammate read your message and ended its turn without a reply. It needs nothing more from you. Do not send this message again.",
+  "Result: OpenBot note, not written by this teammate: the teammate read your message and ended its turn without a reply. Do not send this message again.",
   "Evidence: none",
 ].join("\n");
 

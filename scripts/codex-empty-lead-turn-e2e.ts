@@ -846,6 +846,46 @@ try {
     },
   );
 
+  await check("an empty turn on a first request from a teammate that the agent never asked still fails", async () => {
+    const since = events.length;
+    const alphaBefore = new Set(agents.listQueue(alpha.id).deliveries.map((delivery) => delivery.id));
+    const betaBefore = new Set(agents.listQueue(beta.id).deliveries.map((delivery) => delivery.id));
+    await runCauseEffect(
+      agents.sendMessage({
+        agentId: beta.id,
+        text: `Ask Anchor. ${calls({
+          tool: "send_message",
+          arguments: { recipientAgentIds: [alpha.id], text: "EMPTY-TURN first question", expectsReply: true },
+        })}`,
+      }),
+    );
+    const request = await waitFor("the request to end", () =>
+      agents
+        .listQueue(alpha.id)
+        .deliveries.find(
+          (delivery) => !alphaBefore.has(delivery.id) && delivery.sender.kind === "agent" && ended(delivery.status),
+        ),
+    );
+    const note = await waitFor("the note to the asker to end", () =>
+      agents
+        .listQueue(beta.id)
+        .deliveries.find(
+          (delivery) =>
+            !betaBefore.has(delivery.id) &&
+            delivery.sender.kind === "agent" &&
+            delivery.replyToMessageId === request.messageId &&
+            ended(delivery.status),
+        ),
+    );
+    await waitFor("both agents to be idle", () =>
+      [alpha.id, beta.id].every((id) => agents.listQueue(id).deliveries.every((d) => ended(d.status))),
+    );
+    assert.equal(request.status, "failed", "The first request still fails.");
+    assert.deepEqual(errorsFor(alpha.id, since), [NO_ANSWER]);
+    assert.match(note.text, /^Status: blocked/u);
+    return { request: request.status, note: note.text };
+  });
+
   await check("in a thread, an empty lead turn after a teammate result runs once more", async () => {
     const outcome = await askTeammateInThread(lead.id, alpha.id, "thread-empty-once");
     assert.deepEqual(
