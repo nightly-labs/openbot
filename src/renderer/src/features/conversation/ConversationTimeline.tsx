@@ -1,6 +1,11 @@
 import type { AgentProviderId } from "@openbot/contracts/agent-providers";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
-import type { AgentApproval, ConversationMessageSender, MessageReaction } from "@openbot/contracts/ipc";
+import {
+  type AgentApproval,
+  type ConversationMessageSender,
+  LOCAL_SERVER_ID,
+  type MessageReaction,
+} from "@openbot/contracts/ipc";
 import { speechTextFromMarkdown } from "@openbot/contracts/speech-text";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
@@ -45,12 +50,14 @@ import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread
 import { UnreadMessagesBanner, UnreadMessagesDivider } from "@openbot/ui/features/conversation/UnreadMessages";
 import { VoicePlayer } from "@openbot/ui/features/conversation/VoicePlayer";
 import { teamMemberName } from "@openbot/ui/features/team/TeamPersonAvatar";
+import { NearPaymentRecordCard } from "@openbot/ui/features/vault/NearPaymentRecordCard";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, For, Loading, onSettled, Show, untrack } from "solid-js";
 import { useShowAgentSteps } from "../../agent-steps-preference";
 import { planItems, planTitle, replacedPlanIds } from "../../app-message-projection";
 import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { useCompactMessageActions } from "../../compact-message-actions-preference";
+import { useRemoteChatContent } from "../servers/remote-chat-content";
 import {
   remoteRoutineRecovery,
   serverRoleCanAdminister,
@@ -118,6 +125,7 @@ function rowDrawsTime(message: AgentMessage): boolean {
     message.kind !== "plan" &&
     message.kind !== "subagents" &&
     message.kind !== "memory-changes" &&
+    message.kind !== "near-payment" &&
     message.kind !== "thinking" &&
     chatVisualReply(message) === null
   );
@@ -191,6 +199,7 @@ export function ConversationTimeline() {
     openQuote,
     openTaggedReference,
     pendingSendFor,
+    pendingSendsHeldByFailed,
     presentedQueueDeliveries,
     providerUpdateRequired,
     previewAttachment,
@@ -199,6 +208,7 @@ export function ConversationTimeline() {
     sendCardMessage,
     saveSkillSuggestion,
     reactToMessage,
+    withPendingReaction,
     renderedAgentActivity,
     activeStepActivity,
     activeTurnOutputShown,
@@ -217,6 +227,7 @@ export function ConversationTimeline() {
     setOpenReactionMessageId,
     setRequiredInteractionElement,
     registerPromptComposerAnswer,
+    keepUnsavedKey,
     showScrollToLatest,
     unreadDividerVisible,
     updateScrollFade,
@@ -236,6 +247,8 @@ export function ConversationTimeline() {
   } = useConversationViewScope();
   const { t, format } = useText();
   const controller = useConversationController();
+  const remoteChatContent = useRemoteChatContent();
+  const remoteContentShown = () => remoteChatContent.enabled(props.server?.id ?? LOCAL_SERVER_ID);
   const waitingProviderName = () => {
     const waiting = providerSilentMinutes() !== null || providerOffline();
     return waiting ? agentProviderName() : undefined;
@@ -506,6 +519,7 @@ export function ConversationTimeline() {
               onOpenQuote={openQuote}
               onOpenTag={openTaggedReference}
               macWindowControls={props.platform === "darwin"}
+              remoteContent={remoteContentShown()}
             />
           )}
         </Show>
@@ -525,6 +539,7 @@ export function ConversationTimeline() {
               onOpenQuote={openQuote}
               onOpenTag={openTaggedReference}
               macWindowControls={props.platform === "darwin"}
+              remoteContent={remoteContentShown()}
             />
           )}
         </For>
@@ -647,6 +662,17 @@ export function ConversationTimeline() {
       ? (provider: AgentProviderId) => void signIn(provider)
       : undefined;
   };
+  const keepWorkingAction = (message: AgentMessage | undefined) => {
+    const marker = message?.actionMarker;
+    return !channel &&
+      !props.activeTurnId &&
+      marker?.kind === "plan-continuation" &&
+      marker.stopped &&
+      props.messages.at(-1)?.id === message?.id &&
+      timelineMessages().at(-1)?.id === message?.id
+      ? () => void sendCardMessage(t("chat.marker.keepWorkingMessage"))
+      : undefined;
+  };
   const serverInstallCard = (marker: ChatActionMarkerModel) => {
     const watch = props.serverInstall;
     return marker.kind === "server-install" && watch ? { marker, watch } : undefined;
@@ -708,6 +734,7 @@ export function ConversationTimeline() {
       next.kind === "plan" ||
       next.kind === "subagents" ||
       next.kind === "memory-changes" ||
+      next.kind === "near-payment" ||
       next.kind === "thinking" ||
       shownVisualReply(next, runtime.visualPage)
     )
@@ -853,6 +880,11 @@ export function ConversationTimeline() {
         >
           <ReplyReturnButton onBack={() => void replyJump.returnToReply()} onStay={replyJump.stayHere} />
         </Show>
+        <Show when={!props.loaded && channel?.loading?.()}>
+          <div class="conversation-history-status" role="status">
+            {t("conversation.direct.loading")}
+          </div>
+        </Show>
         <Show when={props.loaded}>
           <Show when={props.loadingOlder || props.olderError}>
             <div class="conversation-history-status" role={props.olderError ? "alert" : "status"}>
@@ -889,7 +921,8 @@ export function ConversationTimeline() {
                 const index = createMemo(() => timelineIndexById().get(virtualRow.key));
                 const message = createMemo(() => {
                   const current = index();
-                  return current === undefined ? undefined : timelineMessages()[current];
+                  const row = current === undefined ? undefined : timelineMessages()[current];
+                  return row ? withPendingReaction(row) : undefined;
                 });
                 const previousMessage = () => {
                   const current = index();
@@ -1097,6 +1130,7 @@ export function ConversationTimeline() {
                                                             instructions={changeMarkerActions.instructions}
                                                             onOpenInstructions={changeMarkerActions.onOpenInstructions}
                                                             onSignInProvider={signInAction(message())}
+                                                            onKeepWorking={keepWorkingAction(message())}
                                                           />
                                                         }
                                                       >
@@ -1315,6 +1349,56 @@ export function ConversationTimeline() {
                                 subagents={current()}
                                 selectedId={shownSubagentId()}
                                 onOpen={toggleSubagentPanel}
+                              />
+                            )}
+                          </Show>
+                        </article>
+                      </ChatRowBoundary>
+                    </div>
+                  );
+                }
+                if (untrack(() => initialMessage.kind === "near-payment")) {
+                  const nearPayment = () => message()?.nearPayment ?? initialMessage.nearPayment;
+                  return (
+                    <div
+                      data-index={virtualRow.index}
+                      ref={messageVirtualizer.measureElement}
+                      class="virtual-chat-row"
+                      style={{
+                        transform: messageVirtualizer.isVirtualized()
+                          ? `translateY(${virtualRow.start - messageVirtualizer.scrollMargin()}px)`
+                          : "none",
+                      }}
+                    >
+                      <Show when={message()?.id === compactionBefore()}>
+                        <CompactionMarker />
+                      </Show>
+                      <Show when={dayMarker()}>
+                        {(label) => (
+                          <div class="time-marker">
+                            <span>{label()}</span>
+                          </div>
+                        )}
+                      </Show>
+                      <Show when={message()?.id === unreadBoundaryMessageId()}>
+                        <UnreadMessagesDivider
+                          animateIn={unreadDividerArrives}
+                          elementRef={(element) => {
+                            setUnreadMessagesDividerElement(element);
+                            scheduleUnreadDividerVisibilityUpdate();
+                          }}
+                        />
+                      </Show>
+                      <ChatRowBoundary>
+                        <article
+                          data-chat-search-message={message()?.id}
+                          class={{ "message-entry-animated": animateEntrance }}
+                        >
+                          <Show when={nearPayment()}>
+                            {(current) => (
+                              <NearPaymentRecordCard
+                                payment={current()}
+                                onOpenLink={(url) => void openExternalMessageUrl(url)}
                               />
                             )}
                           </Show>
@@ -1573,6 +1657,7 @@ export function ConversationTimeline() {
                             imageCopies={imageCopies()}
                             downloads={attachmentDownloads}
                             macWindowControls={props.platform === "darwin"}
+                            remoteContent={remoteContentShown()}
                             loadImageFile={messageImageFiles && loadImageFile}
                             onDownloadImageFile={
                               messageImageFiles &&
@@ -1588,6 +1673,7 @@ export function ConversationTimeline() {
                                   <PendingSendStatus
                                     state={pendingState()}
                                     updateRequired={Boolean(providerUpdateRequired())}
+                                    heldByFailed={pendingSendsHeldByFailed()}
                                     error={pendingSend()?.error ?? null}
                                     errorReference={pendingSend()?.errorReference ?? null}
                                     retrySafe={pendingRetrySafe()}
@@ -1714,6 +1800,7 @@ export function ConversationTimeline() {
                 <ConversationQuestionPrompt
                   elementRef={setRequiredInteractionElement}
                   registerComposerAnswer={registerPromptComposerAnswer}
+                  onUnsavedKeyChange={keepUnsavedKey}
                 />
               </div>
             </Show>

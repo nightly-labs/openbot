@@ -78,6 +78,7 @@ import {
   decodeCustomProviderSummaries,
   decodeGithubSkillSource,
   decodeHostAddedAgent,
+  decodeHostAgentLimit,
   decodeHostAgentMemoryLimit,
   decodeHostAgentTemplatePreview,
   decodeHostAgentTemplatePublication,
@@ -96,6 +97,7 @@ import {
   decodeHostProviderAccounts,
   decodeHostProviderAccountUsage,
   decodeHostReleaseStatus,
+  decodeHostRemoteChatContent,
   decodeHostSignalHomeSettings,
   decodeHostSkillLearning,
   decodeHostTimezoneSettings,
@@ -136,6 +138,8 @@ import {
   type GithubSkillSource,
   type HiddenAgentsSnapshot,
   type HostAddMessagingOrchestratorInput,
+  type HostAgentLimit,
+  type HostAgentLimitInput,
   type HostAgentMemoryLimit,
   type HostBrowsingMemory,
   type HostDiscordAccessInput,
@@ -148,6 +152,7 @@ import {
   type HostPersonality,
   type HostProviderAccounts,
   type HostReleaseStatus,
+  type HostRemoteChatContent,
   type HostSetDiscordAccessInput,
   type HostSetMessagingEnabledInput,
   type HostSignalHomeSettings,
@@ -344,6 +349,7 @@ import { DISCORD_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/discord-
 import { EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
 import { GITHUB_SKILLS_ROUTES } from "@openbot/contracts/team-protocol/github-skills-v1";
 import { HOST_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/host-admin-v1";
+import { HOST_AGENT_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
 import { HOST_APPEARANCE_ROUTES, type ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { HOST_KEY_ROTATION_ROUTES } from "@openbot/contracts/team-protocol/host-key-rotation-v1";
 import { HOST_MEMBER_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-member-update-v1";
@@ -377,6 +383,11 @@ import { PROMPT_CACHE_TTL_ROUTES } from "@openbot/contracts/team-protocol/prompt
 import { PROVIDER_ACCOUNT_CODE_ROUTES } from "@openbot/contracts/team-protocol/provider-account-code-v1";
 import { PROVIDER_ACCOUNT_KEYS_ROUTES } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_MODELS_ROUTES } from "@openbot/contracts/team-protocol/provider-account-models-v1";
+import {
+  decodeProviderAccountPoolStrategies,
+  PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES,
+  withProviderAccountPoolStrategies,
+} from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
 import { PROVIDER_ACCOUNT_POOL_ROUTES } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
 import type {
   ProviderAccountRelay,
@@ -402,6 +413,7 @@ import { PROVIDERS_SIGN_IN_V3_ROUTES } from "@openbot/contracts/team-protocol/pr
 import type { PROVIDERS_V4_ROUTES } from "@openbot/contracts/team-protocol/providers-v4";
 import type { PROVIDERS_V5_ROUTES } from "@openbot/contracts/team-protocol/providers-v5";
 import { PROVIDERS_V8_ROUTES } from "@openbot/contracts/team-protocol/providers-v8";
+import { REMOTE_CHAT_CONTENT_ROUTES } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import { ROUTINE_RECOVERY_ROUTES } from "@openbot/contracts/team-protocol/routine-recovery-v1";
 import { ROUTINE_RESULTS_ROUTES } from "@openbot/contracts/team-protocol/routine-results-v1";
 import {
@@ -850,6 +862,17 @@ export function setHostTurnLimits(
   );
 }
 
+export function getHostAgentLimit(request: TeamApiRequest): Effect.Effect<HostAgentLimit, TeamAdminRequestError> {
+  return adminCall(() => request("POST", HOST_AGENT_LIMIT_ROUTES.settings, decodeHostAgentLimit, {}));
+}
+
+export function setHostAgentLimit(
+  request: TeamApiRequest,
+  { limit }: HostAgentLimitInput,
+): Effect.Effect<HostAgentLimit, TeamAdminRequestError> {
+  return adminCall(() => request("POST", HOST_AGENT_LIMIT_ROUTES.update, decodeHostAgentLimit, { limit }));
+}
+
 export function getHostVoiceModel(request: TeamApiRequest): Effect.Effect<HostVoiceModel, TeamAdminRequestError> {
   return adminCall(() => request("POST", HOST_VOICE_MODEL_ROUTES.settings, decodeHostVoiceModel, {}));
 }
@@ -1023,6 +1046,19 @@ export function setHostBrowsingMemory(
   enabled: boolean,
 ): Effect.Effect<HostBrowsingMemory, TeamAdminRequestError> {
   return adminCall(() => request("POST", BROWSING_MEMORY_ROUTES.update, decodeHostBrowsingMemory, { enabled }));
+}
+
+export function getHostRemoteChatContent(
+  request: TeamApiRequest,
+): Effect.Effect<HostRemoteChatContent, TeamAdminRequestError> {
+  return adminCall(() => request("POST", REMOTE_CHAT_CONTENT_ROUTES.settings, decodeHostRemoteChatContent, {}));
+}
+
+export function setHostRemoteChatContent(
+  request: TeamApiRequest,
+  enabled: boolean,
+): Effect.Effect<HostRemoteChatContent, TeamAdminRequestError> {
+  return adminCall(() => request("POST", REMOTE_CHAT_CONTENT_ROUTES.update, decodeHostRemoteChatContent, { enabled }));
 }
 
 export function getHostAgentAccess(request: TeamApiRequest): Effect.Effect<AgentAccessSnapshot, TeamAdminRequestError> {
@@ -1484,6 +1520,7 @@ export function listProviderAccountsWithModels(
   withModels: boolean,
   withPools: boolean,
   withLiveVoice = false,
+  withPoolStrategy = false,
 ): Effect.Effect<HostProviderAccounts, TeamAdminRequestError> {
   if (!withModels && !withPools && !withLiveVoice) return listProviderAccounts(request);
   return Effect.all(
@@ -1505,12 +1542,19 @@ export function listProviderAccountsWithModels(
             Effect.orElseSucceed(() => null),
           )
         : Effect.succeed(null),
+      withPools && withPoolStrategy
+        ? adminCall(() =>
+            request("POST", PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES.list, decodeProviderAccountPoolStrategies, {}),
+          ).pipe(Effect.orElseSucceed(() => null))
+        : Effect.succeed(null),
     ],
     { concurrency: "unbounded" },
   ).pipe(
-    Effect.map(([accounts, models, pools, liveVoice]) => {
+    Effect.map(([accounts, models, pools, liveVoice, strategies]) => {
       const withAccountModels = models ? withHostProviderAccountModels(accounts, models) : accounts;
-      const withPools = pools ? { ...withAccountModels, pools } : withAccountModels;
+      const withPools = pools
+        ? { ...withAccountModels, pools: strategies ? withProviderAccountPoolStrategies(pools, strategies) : pools }
+        : withAccountModels;
       return liveVoice ? { ...withPools, liveVoiceAccount: liveVoice.accountId } : withPools;
     }),
   );
@@ -1557,9 +1601,21 @@ export function cancelProviderAccountCodeLogin(
 
 export function setProviderAccountPool(
   request: TeamApiRequest,
-  input: SetProviderAccountPoolInput,
+  { strategy, ...input }: SetProviderAccountPoolInput,
+  withStrategy = false,
 ): Effect.Effect<void, TeamAdminRequestError> {
-  return adminCall(() => request("POST", PROVIDER_ACCOUNT_POOL_ROUTES.update, ignoreResponse, { ...input }));
+  const update = adminCall(() => request("POST", PROVIDER_ACCOUNT_POOL_ROUTES.update, ignoreResponse, { ...input }));
+  if (!strategy || !withStrategy || !input.enabled) return update;
+  return update.pipe(
+    Effect.andThen(
+      adminCall(() =>
+        request("POST", PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES.update, ignoreResponse, {
+          provider: input.provider,
+          strategy,
+        }),
+      ),
+    ),
+  );
 }
 
 export function setLiveVoiceAccount(

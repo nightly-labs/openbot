@@ -21,6 +21,8 @@ export interface McpKeyValue {
   value: string;
 }
 
+export const MASKED_MCP_SECRET = "••••••••";
+
 export interface McpServerConfig {
   id: string;
   name: string;

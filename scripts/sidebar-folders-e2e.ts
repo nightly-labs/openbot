@@ -442,6 +442,60 @@ try {
     return { order: loaded.order.length, sections: loaded.sections.length };
   });
 
+  await step("store: a layout made again after a damaged file keeps a revision above what clients saw", async () => {
+    const path = join(root, "reset", "sidebar-layout.json");
+    mkdirSync(join(root, "reset"), { recursive: true });
+    writeFileSync(path, JSON.stringify({ version: 2, revision: 26, sections: "damaged" }));
+    const store = new SidebarLayoutStore(path);
+    await runCauseEffect(store.initialize());
+    const reset = store.getSnapshot();
+    assert.ok(reset.revision > 26, `The new layout went back to revision ${reset.revision}.`);
+    assert.deepEqual(reset.sections, [], "The new layout kept damaged sections.");
+    const restarted = new SidebarLayoutStore(path);
+    await runCauseEffect(restarted.initialize());
+    assert.ok(restarted.getSnapshot().revision >= reset.revision, "A restart lowered the revision.");
+    const changed = await runCauseEffect(restarted.mutate({ type: "create", name: "Work" }, new Set()));
+    assert.ok(changed.revision > reset.revision, "A change did not raise the revision.");
+    const reloaded = new SidebarLayoutStore(path);
+    await runCauseEffect(reloaded.initialize());
+    assert.equal(reloaded.getSnapshot().revision, changed.revision, "A saved layout changed its revision on load.");
+    return { reset: reset.revision, changed: changed.revision };
+  });
+
+  await step(
+    "store: a layout restored after a damaged file keeps its folders and a revision above clients",
+    async () => {
+      const path = join(root, "restored", "sidebar-layout.json");
+      mkdirSync(join(root, "restored"), { recursive: true });
+      const work = randomUUID();
+      const agentId = randomUUID();
+      const file = {
+        version: 2,
+        revision: 26,
+        sections: [{ id: work, name: "Work" }],
+        order: [SIDEBAR_PEOPLE_SECTION_ID, work, SIDEBAR_UNASSIGNED_SECTION_ID],
+        agentAssignments: { [agentId]: work },
+        agentOrder: [agentId],
+      };
+      writeFileSync(path, JSON.stringify(file));
+      const store = new SidebarLayoutStore(path);
+      await runCauseEffect(store.initialize());
+      const seen = await runCauseEffect(store.mutate({ type: "create", name: "Later" }, new Set([agentId])));
+      writeFileSync(path, '{"version": 2, "revision": 28, "sec');
+      const restored = new SidebarLayoutStore(path);
+      await runCauseEffect(restored.initialize());
+      const layout = restored.getSnapshot();
+      assert.deepEqual(
+        layout.sections.map((section) => section.name),
+        ["Work"],
+        "The folders did not come back.",
+      );
+      assert.equal(layout.agentAssignments[agentId], work, "A chat lost its folder.");
+      assert.ok(layout.revision > seen.revision, `The restored layout went back to revision ${layout.revision}.`);
+      return { seen: seen.revision, restored: layout.revision };
+    },
+  );
+
   host = await startHost();
 
   const setup = await step(

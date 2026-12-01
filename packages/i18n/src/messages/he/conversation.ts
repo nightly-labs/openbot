@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "פעולות לשונית",
   "conversation.sidePanel.more": "פעולות נוספות",
   "conversation.sidePanel.splitDown": "פיצול למטה",
+  "conversation.sidePanel.splitUp": "פיצול למעלה",
+  "conversation.sidePanel.moveHere": "העברה לכאן",
   "conversation.sidePanel.moveUp": "העברה לקבוצה שלמעלה",
   "conversation.sidePanel.moveDown": "העברה לקבוצה שלמטה",
   "conversation.sidePanel.group": "קבוצת חלוניות {number}",
@@ -241,4 +243,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "ממתין לאישור שלך",
   "conversation.tasks.state.waitingAnswer": "ממתין לך",
   "conversation.tasks.title": "שרשורים",
+  "conversation.sidePanel.pane.terminal": "מסוף",
+  "conversation.terminal.exited": "ה-Shell נעצר עם הקוד {code}.",
+  "conversation.terminal.restart": "הפעלה מחדש",
 } as const satisfies PartialTranslation<typeof source>;

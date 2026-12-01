@@ -104,19 +104,7 @@ export const messages = {
   "mobile.server.hosted.intro.title": "Vos agents, toujours actifs",
   "mobile.server.hosted.intro.description":
     "Un serveur cloud exécute vos agents et vos routines lorsque votre ordinateur est éteint. OpenBot le configure et le maintient en marche.",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.steps.title": "Ajoutez-le sur votre ordinateur",
-  "mobile.server.hosted.steps.open": "Ouvrez OpenBot sur votre ordinateur.",
-  "mobile.server.hosted.steps.settings": "Allez dans Réglages → Serveurs hébergés.",
-  "mobile.server.hosted.steps.add": "Sélectionnez « Ajouter un serveur » et choisissez une offre.",
-  "mobile.server.hosted.plansToggle": "Ce que comprend chaque offre",
-  "mobile.server.hosted.computer.add": "Ajouter un serveur cloud",
-  "mobile.server.hosted.computer.addHint":
-    "Dans OpenBot, ouvrez Réglages → Serveurs hébergés et sélectionnez « Ajouter un serveur ».",
-  "mobile.server.hosted.computer.change": "Changer d’offre",
-  "mobile.server.hosted.computer.changeHint": "Dans OpenBot, ouvrez Réglages → Facturation.",
   "mobile.server.hosted.yourServers": "Vos serveurs",
-  "mobile.server.hosted.currentPlan": "Votre offre",
   "mobile.server.hosted.soldOut": "Épuisé",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Se termine le {date}",
@@ -549,6 +537,18 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "Le nombre de fils que chaque agent sans limite propre peut exécuter en même temps.",
   "mobile.server.settings.agentTaskLimitDefault": "Par défaut ({count})",
+  "mobile.server.settings.agentLimit": "Agents sur ce serveur",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "Le nombre d’agents que ce serveur peut avoir. Il en a {count} maintenant.",
+    other: "Le nombre d’agents que ce serveur peut avoir. Il en a {count} maintenant.",
+  },
+  "mobile.server.settings.agentLimitDefault": "Par défaut ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "Quand ce serveur a plus de {count} agents, les apps OpenBot qui ne sont pas à jour ne peuvent pas s’y connecter avant leur mise à jour.",
+  "mobile.server.settings.agentLimitLoadFailed": "Impossible de charger la limite d’agents de ce serveur.",
+  "mobile.server.settings.agentLimitSaveFailed": "Impossible d’enregistrer la limite d’agents. Réessayez.",
+  "mobile.server.settings.agentLimitUnsupported":
+    "Mettez à jour OpenBot sur ce serveur pour changer sa limite d’agents ici.",
   "mobile.server.settings.memoryLimit": "Souvenirs par agent",
   "mobile.server.settings.memoryLimitDescription": "Nombre de souvenirs que chaque agent de ce serveur peut conserver.",
   "mobile.server.settings.memoryLimitLoadFailed": "Impossible de charger la limite de souvenirs de ce serveur.",
@@ -585,6 +585,10 @@ export const messages = {
   "mobile.server.settings.browsingMemoryDescription":
     "Quand vous contrôlez le navigateur d'un agent, l'agent apprend le fonctionnement des sites à partir des pages et des boutons que vous utilisez. Le texte saisi n'est pas conservé.",
   "mobile.server.settings.browsingMemoryLoadFailed": "Impossible de charger le réglage de navigation.",
+  "mobile.server.settings.remoteChatContent": "Charger le contenu externe dans les chats",
+  "mobile.server.settings.remoteChatContentDescription":
+    "Affiche les images et les icônes d’autres sites web dans les chats. Si ce réglage est désactivé, elles s’affichent comme des liens, et les diagrammes et les pages ne se chargent que si vous touchez. Cela s’applique à tous sur ce serveur.",
+  "mobile.server.settings.remoteChatContentLoadFailed": "Impossible de charger le réglage du contenu externe.",
   "mobile.server.settings.learningSaveFailed": "Impossible d’enregistrer ce réglage. Réessayez.",
   "mobile.server.settings.learningUnsupported": "Mettez à jour OpenBot sur ce serveur pour changer ce réglage ici.",
   "mobile.server.settings.responseStyleDescription":
@@ -944,7 +948,7 @@ export const messages = {
   "mobile.server.connectors.telegram.directDescription":
     "Chaque message de cette discussion va au Telegram Orchestrator.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "Le bot OpenBot n’est plus dans cette discussion. Déconnectez la discussion, puis ajoutez à nouveau le bot.",
+    "Le bot a été retiré, ou le groupe est devenu un supergroupe. Associez-le à nouveau avec « Associer une autre discussion ».",
   "mobile.server.connectors.telegram.helpRelay":
     "OpenBot sur {host} ne peut pas recevoir de messages Telegram. Sur {host}, connectez-vous, donnez un nom au serveur dans les Réglages du serveur et gardez OpenBot ouvert.",
   "mobile.server.connectors.telegram.helpError":
@@ -1204,6 +1208,11 @@ export const messages = {
   "mobile.server.providers.pool": "Regrouper les comptes",
   "mobile.server.providers.poolHint":
     "Les agents utilisent un compte jusqu’à ce qu’il approche d’une limite d’usage, puis le compte dont la limite se réinitialise en premier.",
+  "mobile.server.providers.poolStrategy": "Utiliser les comptes",
+  "mobile.server.providers.poolFillFirst": "Remplir d’abord",
+  "mobile.server.providers.poolSpread": "Répartir",
+  "mobile.server.providers.poolSpreadHint":
+    "Les agents se répartissent sur les comptes qui ont le plus d’usage restant. Un agent change de compte seulement quand un autre compte a beaucoup plus de marge.",
   "mobile.server.providers.accountsPooledHint":
     "Les agents partagent ces comptes. Un nouveau compte se connecte sur sa page, sur ce téléphone.",
   "mobile.server.providers.accountsPooledOnComputer":
@@ -1412,6 +1421,7 @@ export const messages = {
   "mobile.server.planLimits.windowLeft": "{window} {percent} % restants",
   "mobile.server.planLimits.resetsAt": "Réinitialisation le {time}",
   "mobile.server.planLimits.empty": "Aucun fournisseur n’a encore indiqué ses limites.",
+  "mobile.server.planLimits.notReported": "Aucune donnée d’utilisation",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limite",
   "mobile.server.planLimits.window.weekly": "Hebdomadaire",
@@ -1421,6 +1431,9 @@ export const messages = {
   "mobile.server.planLimits.window.hours": { one: "{count} heure", other: "{count} heures" },
   "mobile.server.planLimits.window.minutes": "{minutes} min",
   "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "Total",
+  "mobile.server.planLimits.window.cursorModels": "Modèles Cursor",
+  "mobile.server.planLimits.window.otherModels": "Autres modèles",
   "mobile.server.settings.updates": "Mises à jour",
   "mobile.server.settings.updateAvailable": "Mise à jour disponible",
   "mobile.server.route.updates": "Mises à jour",

@@ -14,6 +14,7 @@ import { HOSTED_PLAN_SIZE, HOSTED_SERVER_SIZE_NAMES } from "@openbot/contracts/h
 import { isOneOf } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { z } from "zod";
+import { cloudflareAccessHeaders } from "../cloudflare-access-headers";
 import {
   ARCHIVE_REGION,
   abortUpload,
@@ -219,7 +220,7 @@ echo "version=$v"
 echo "user=$(cat /opt/OpenBot/hosted/service-user 2>/dev/null || true)"
 echo "ids=$(id -u user 2>/dev/null || true):$(id -g user 2>/dev/null || true)"
 echo "enabled=$(systemctl is-enabled openbot.service 2>/dev/null || true)"
-if [ -e /home/user/.config/OpenBot ] || [ -e /home/user/.config/openbot-hosted ] || [ -e /srv/openbot-hosted/keyrings ]; then echo data=yes; else echo data=no; fi
+if [ -e /home/user/.config/OpenBot ] || [ -e /home/user/.config/openbot-hosted ] || [ -e /srv/openbot-hosted/keyrings ] || [ -e /srv/openbot-keyring ]; then echo data=yes; else echo data=no; fi
 echo "hostkey=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"`;
 
 const CUSTOM_STATE = `export LC_ALL=C
@@ -365,6 +366,7 @@ function movableFolder(folder: string) {
   return (
     /^\/(?:srv\/|mnt\/|media\/)?[A-Za-z0-9_@+-][A-Za-z0-9._@+-]*$/u.test(folder) &&
     folder !== "/srv/openbot-hosted" &&
+    folder !== "/srv/openbot-keyring" &&
     !/^\/(?:bin|boot|cdrom|dev|etc|gnu|home|initrd.*|lib.*|lost\+found|media|mnt|nix|opt|proc|root|run|sbin|snap|srv|swap.*|sys|tmp|usr|var)$/u.test(
       folder,
     )
@@ -1480,7 +1482,11 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     const authApi = this.#testDatabase ? AUTH_API_URL.test : AUTH_API_URL.production;
     const response = await fetch(`${authApi}/v2/admin/server-claims`, {
       method: "POST",
-      headers: { authorization: `Bearer ${this.#claimsToken}`, "content-type": "application/json" },
+      headers: {
+        ...cloudflareAccessHeaders(authApi, this.#environment),
+        authorization: `Bearer ${this.#claimsToken}`,
+        "content-type": "application/json",
+      },
       body: JSON.stringify({ email: owner }),
       signal: AbortSignal.timeout(30_000),
     });
