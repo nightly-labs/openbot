@@ -361,11 +361,13 @@ export class UsageLimitGate {
       yield* this.#hooks.released({ provider, accountId: accountOf(agent), model: model ?? agent.model });
     if (this.#limits.has(key)) yield* this.#release(key);
     if (this.#failures.has(key)) yield* this.#releaseFailure(key);
-    const accountId = accountOf(agent);
-    if (this.#hooks.signInCoversAccount(provider))
+    if (this.#hooks.signInCoversAccount(provider)) {
+      const account = limitKey(provider, accountOf(agent), "");
+      for (const refusedKey of [...this.#refusals.keys()])
+        if (refusedKey.startsWith(account)) this.#refusals.delete(refusedKey);
       for (const [refusedKey, failure] of [...this.#failures])
-        if (failure.refused && failure.provider === provider && failure.accountId === accountId)
-          yield* this.#releaseFailure(refusedKey);
+        if (failure.refused && refusedKey.startsWith(account)) yield* this.#releaseFailure(refusedKey);
+    }
     if (![...this.#limits.values()].some((limit) => limit.provider === provider)) this.#announced.delete(provider);
   }).bind(this);
 
@@ -519,9 +521,22 @@ export class UsageLimitGate {
     this.#failures.delete(key);
     if (!this.#limits.has(key))
       for (const [agentId, tryKey] of this.#tries) if (tryKey === key) this.#tries.delete(agentId);
+    if (failure.refused && this.#refusedAccount(failure) === undefined) this.#wakeRefusedAccount(failure);
     this.#hooks.emitRuntimeSnapshot();
     yield* this.#hooks.released({ provider: failure.provider, accountId: failure.accountId, model: failure.model });
   });
+
+  #wakeRefusedAccount(failure: ProviderFailure): void {
+    if (!this.#hooks.signInCoversAccount(failure.provider)) return;
+    const account = limitKey(failure.provider, failure.accountId, "");
+    for (const [agentId, tryKey] of this.#tries)
+      if (tryKey.startsWith(account) && !this.#limits.has(tryKey)) this.#tries.delete(agentId);
+    for (const agent of this.#store.list()) {
+      const returnTo = agent.usageLimitReturn;
+      if (returnTo?.provider === failure.provider && accountOf(returnTo) === failure.accountId)
+        this.#hooks.scheduleDrain(agent.id);
+    }
+  }
 
   #readReturn(key: string, limit: UsageLimitKey, hold: ReturnHold): void {
     Effect.runFork(this.#confirmReturn(key, limit, hold).pipe(Effect.forkIn(this.#scope)));

@@ -2133,7 +2133,8 @@ export class TurnLifecycle {
           this.#runningTurns.has(errorTurnId) &&
           POOL_PASS_OVER_CAUSES.has(context.causeCode) &&
           !isRefusedGeminiToken(source.provider, message) &&
-          (context.causeCode === "authentication" || this.#hooks.poolHasOtherAccount(agentId))
+          ((context.causeCode === "authentication" && this.#hooks.mayFailOver(agentId)) ||
+            this.#hooks.poolHasOtherAccount(agentId))
         )
           yield* this.#markFailed(agentId, context.model, { message, context }, null);
         if (
