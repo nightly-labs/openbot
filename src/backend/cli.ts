@@ -710,6 +710,7 @@ const resolveNativeCli = Effect.fn("Cli.resolveNativeCli")(function* (
   let found = false;
   let outdated: CodexCliError | undefined;
   let failedSource: "system" | "managed" | undefined;
+  let windowsBlocked = false;
   for (const candidate of candidates) {
     if (provider === "muse" && isWindowsLauncherScript(candidate.executable)) continue;
     if (!(yield* isExecutable(candidate.executable))) continue;
@@ -729,6 +730,7 @@ const resolveNativeCli = Effect.fn("Cli.resolveNativeCli")(function* (
     else if (isCliTimeout(cause)) return yield* Effect.fail(attempt.failure);
     else {
       failedSource ??= candidate.source;
+      windowsBlocked ||= isWindowsSpawnBlock(cause);
       const failure = startFailure(cause);
       const logged = `${candidate.executable}\0${failure.code}\0${failure.signal ?? ""}`;
       if (!loggedStartFailures.has(logged)) {
@@ -740,15 +742,27 @@ const resolveNativeCli = Effect.fn("Cli.resolveNativeCli")(function* (
   if (outdated) return yield* Effect.fail(providerFailure(outdated));
   const key = !found
     ? "error.provider.nativeMissing"
-    : failedSource === "managed"
-      ? "error.provider.nativeManagedNotStarted"
-      : "error.provider.nativeNotStarted";
+    : windowsBlocked
+      ? "error.provider.windowsBlocked"
+      : failedSource === "managed"
+        ? "error.provider.nativeManagedNotStarted"
+        : "error.provider.nativeNotStarted";
   return yield* Effect.fail(
     providerFailure(
       new CodexCliError(sourceText(key, { provider: agentProviderName(provider) }), found ? "invalid" : "missing"),
     ),
   );
 });
+
+function isWindowsSpawnBlock(cause: unknown): boolean {
+  return (
+    process.platform === "win32" &&
+    isDynamicRecord(cause) &&
+    cause.code === "UNKNOWN" &&
+    typeof cause.syscall === "string" &&
+    cause.syscall.startsWith("spawn")
+  );
+}
 
 function startFailure(cause: unknown): { code: string | number | null; signal?: string } {
   if (cause instanceof CodexCliError) return { code: cause.code };
