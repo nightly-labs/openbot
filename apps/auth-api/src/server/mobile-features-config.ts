@@ -9,10 +9,6 @@ export const MOBILE_FEATURE_CONFIG: MobileFeatureConfig = {
     ios: { upTo: "1.4.15" },
     android: { upTo: "1.4.15" },
   },
-  billing: {
-    ios: { upTo: "1.4.15" },
-    android: { upTo: "1.4.15" },
-  },
 };
 
 export const MOBILE_LATEST_VERSIONS: MobileLatestVersions = {

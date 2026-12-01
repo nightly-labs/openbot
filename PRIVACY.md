@@ -134,17 +134,6 @@ Once a day, the account service sends OpenPanel the number of accounts that were
 day before, with no account ID. It counts each account once, on all its computers, phones and
 servers. It does not count an account whose analytics answer is off, an account whose computer has
 analytics off, or a member who has not turned analytics on.
-Once a day, a server (a hosted server, a computer in server mode, or a server that you run) sends the
-account service two counts for each closed day: the number of AI tasks that started on it, and the
-number of different members who used it. It also counts, for each kind of app (phone, web, desktop,
-watch, Chrome extension, or other), the members who used it from that app and the messages they sent
-from it. Each app tells the server only its kind, with no device or install ID. The server sends the
-counts with the session of the signed-in owner.
-A plain desktop app does not send them. The account service checks that the account owns the server
-and sends OpenPanel one event under the owner's account ID, with the day, the counts and whether
-the server is hosted or run by the owner. It does not store the counts and sends no server ID, member
-ID or member account. It does not send the event when the owner's analytics answer is off. The server
-keeps the counts of the last 14 days on its disk until they are sent.
 The account service also sends an event when it makes a new account (with the app used to sign in)
 and when it saves the first website visit of an account. A payment event and a revenue event include
 that first visit when the account has one.
@@ -340,23 +329,19 @@ pages open in that language. The browser sends this cookie only to openbot.run. 
 session, device, browser, operating-system, network, and approximate geographic metadata from a
 request. The analytics service runs on OpenBot's self-hosted infrastructure and receives events
 through `analytics.openbot.run`.
-Desktop installs from before the first-run analytics box keep analytics on, and a browser keeps a choice
-that it saved before. On a new desktop
-install, on a new phone install, in the Chrome extension, and at web sign-in, with no saved choice and no
-answer from the account, the default comes from the region. In the European Economic Area, the United
-Kingdom, Switzerland, their territories and the European microstates, the **Help make OpenBot better**
-box shows and starts clear, and only the anonymous events that "Install ID" describes go until the user
-ticks it. A device is in that group when its region (of the system on desktop, of the browser language on
-web and in the extension, of the phone on mobile) is one of these countries, or its time zone is any
-`Europe/` time zone or a time zone of these countries and territories. When the region and the time zone are both unknown or not tied to a place (such as `UTC`), the
-device is not in that group. Everywhere else, the box does not show at setup or at web sign-in, and linking analytics to the account is
-on by default. The check runs on the device and sends nothing. Desktop users can turn it off
+Desktop and web installs from before the first-run analytics box keep analytics on. On a new desktop
+install, and at web sign-in with no saved choice, the **Help make OpenBot better** box starts ticked
+only when both the region (of the system on desktop, of the browser language on web) and the time
+zone are in the United States and its territories, Mexico, Australia, New Zealand or Japan. The
+check runs on the device and sends nothing. Everywhere else, and when the region is unknown, the box starts
+clear, and only the anonymous events that "Install ID" describes go until the user ticks it. Desktop users can turn it off
 under **Settings → General → Permissions → Link analytics to my account**. The preference is stored
 locally and applies to UI analytics and to lifecycle analytics emitted by the local host: when it is
 off, both send only the anonymous events that "Install ID" describes. Website analytics does not use the desktop preference.
 Mobile has its own phone-wide **Settings → Privacy → Link analytics to my account** preference,
-independent of desktop and host collection. With no saved choice, it uses the region default above. It is
-read before collection starts, and remains disabled if the stored preference cannot be read.
+independent of desktop and host collection. It defaults to enabled in a
+configured production build, is read before collection starts, and remains disabled if the stored
+preference cannot be read.
 When the user signs in, the account service keeps their latest analytics answer: on, off, or no
 answer yet. A box that the user ticks or clears, and a Settings switch that the user changes on
 desktop, web or mobile, sends the answer (one true or false value) and the age of the choice in
@@ -979,11 +964,9 @@ in its mailbox and uses your address only to answer you.
 
 Cloudflare processes account and configuration API requests. It does not carry Team API, file,
 message, command, Remote Desktop media, or Remote Desktop input traffic. It forwards sealed iPhone
-Live Activity updates and phone notifications that it cannot read, and empty watch widget pushes and
-Wear OS watch pushes; see
+Live Activity updates and phone notifications that it cannot read, and empty watch widget pushes; see
 [iPhone Live Activity](#iphone-live-activity), [iPhone notifications](#iphone-notifications),
-[Android notifications](#android-notifications), [Watch widget updates](#watch-widget-updates) and
-[Wear OS watch updates](#wear-os-watch-updates). For an
+[Android notifications](#android-notifications) and [Watch widget updates](#watch-widget-updates). For an
 agent's Slack app, it exchanges the Slack sign-in and serves the install page; see
 [Slack connections](#slack-connections). It does the same for the Discord app; see
 [Discord connections](#discord-connections). For the OpenBot Telegram bot, it records which
@@ -2475,22 +2458,6 @@ and the environment, with its own server credential. The account service sends A
 then reloads the widget, and the widget gets the new state from the server over the direct link.
 Apple can keep its own delivery logs under its own policy.
 
-### Wear OS watch updates
-
-A Wear OS watch gets the newest state of your agents in the same way. The watch gives each server,
-over the end-to-end encrypted direct link, its Firebase Cloud Messaging push token. To get the token,
-the Firebase library on the watch connects to Google. The server keeps the token in memory only, at
-most 5 Wear OS tokens for each member, and forgets it as it forgets an Apple Watch token, also when
-Google refuses the token.
-
-When the state that the watch shows changes, the server sends the OpenBot account service only the
-token and whether an agent starts to wait for you, with its own server credential. The account
-service sends Google a data message that has only the word "watch-refresh", with high priority when
-an agent starts to wait and normal priority for other changes. It has no agent data, and the account
-service stores and logs nothing from these requests. The watch then gets the new state from the
-server over the direct link. Google receives the push token and that message, and can keep its own
-delivery logs under its own policy.
-
 ## iPhone notifications
 
 The iPhone app can show a notification when an agent finishes a task, stops with an error, or needs
@@ -2533,14 +2500,8 @@ keep its own delivery logs under its own policy.
 
 On the phone, the notification extension of the app opens the notification with keys that the app
 keeps in its App Group, and iOS shows the agent name and the text. A notification that the extension
-cannot open shows the app name and a fixed sentence that the app wrote, such as "You have a new
-notification. Open OpenBot to see it.", so the account service, Apple, or a host that does not have
-the keys of the phone cannot make it show its own text. The extension keeps a copy of that sentence
-without file protection, so it can show it before the first unlock after a restart. The copy holds
-only that sentence, and signing out deletes it. When the phone cannot open a notification, it keeps
-the time and the reason (for example "the keys file was locked") in a small file, and the app moves
-them into the support log of the phone. That file has no keys, names or text, and it does not leave
-the phone unless the user sends the support log. A host that has the keys can show text only in the name
+cannot open shows the app name only, so the account service, Apple, or a host that does not have the
+keys of the phone cannot make it show text. A host that has the keys can show text only in the name
 of its own server. Signing out removes the keys from the phone, asks each connected host to remove
 the registration, and makes a new phone secret. A host that does not get the request sends nothing
 more, because the account service refuses the ended session.
@@ -2574,12 +2535,7 @@ Google can keep its own delivery logs under its own policy.
 
 On the phone, the app opens the notification with keys that it keeps in its private files folder,
 and Android shows the agent name and the text. A notification that the app cannot open shows the app
-name and the same fixed sentence as on an iPhone, which the app keeps in that folder with the keys.
-When the phone has no keys, because it is signed out, it shows nothing. As on an iPhone, the phone
-keeps the time and the reason for each notification that it cannot open in a small file and in the
-system log of the phone, and the app moves them into the support log. They have no keys, names or
-text, and they do not leave the phone unless the user sends the support log. Signing out removes the
-keys and that file from the phone and makes a new phone secret, as on an iPhone.
+name only. Signing out removes the keys from the phone and makes a new phone secret, as on an iPhone.
 Notifications only inform: they have no buttons.
 
 Settings > Notifications turns this off, and sets the preview and the sound. Android also lists one

@@ -23,7 +23,6 @@ import type {
   VoiceLiveEvent,
   VoiceTranscriptionResult,
 } from "@openbot/contracts/ipc";
-import type { TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import type { WatchRelaySetup } from "@openbot/contracts/team-protocol/watch-relay-v1";
 import type { WorkflowSpotEvent } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import type { Logger } from "@openbot/logging";
@@ -656,8 +655,7 @@ export type TeamApiAgentAccess = Pick<AgentAccessStore, "copyAgent" | "get" | "l
 export type TeamApiServerAudit = Pick<ServerAuditStore, "read">;
 
 export interface TeamApiOptions {
-  onMemberUse?: ((memberId: string, client: TeamClientUseKind | undefined) => void) | undefined;
-  onClientMessage?: ((client: TeamClientUseKind) => void) | undefined;
+  onMemberUse?: ((memberId: string) => void) | undefined;
   events?: HostEventsApi | undefined;
   channels?: ChannelService | undefined;
   mcpServers?: TeamApiMcpServers | undefined;

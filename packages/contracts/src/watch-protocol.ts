@@ -1,6 +1,5 @@
 import { isDynamicRecord, isString } from "./runtime-values";
 import type { ServerAppearanceShape } from "./team-protocol/host-appearance-v1";
-import { ANDROID_PUSH_TOKEN_PATTERN } from "./team-protocol/push-notifications-android-v1";
 
 export const WATCH_PROTOCOL_VERSION = 1;
 
@@ -170,8 +169,7 @@ export type WatchCommand =
   | { type: "open" | "read"; serverId: string; agentId: string }
   | { type: "sendChannel"; serverId: string; channelId: string; text: string; messageId?: string }
   | { type: "readChannel"; serverId: string; channelId: string }
-  | { type: "widgetPush"; token: string; environment: WatchPushEnvironment }
-  | { type: "wearPush"; token: string };
+  | { type: "widgetPush"; token: string; environment: WatchPushEnvironment };
 
 export type WatchPushEnvironment = "production" | "development";
 
@@ -210,7 +208,6 @@ export function decodeWatchCommand(text: string): WatchCommand | null {
   }
   if (type === "avatars") return decodeAvatarRequest(value.names);
   if (type === "widgetPush") return decodeWidgetPush(value.token, value.environment);
-  if (type === "wearPush") return decodeWearPush(value.token);
   if (type === "sendChannel" || type === "readChannel") {
     const { channelId, text, messageId } = value;
     return decodeChannelCommand(type, { serverId, channelId, text, messageId });
@@ -267,10 +264,6 @@ function decodeWidgetPush(token: unknown, environment: unknown): WatchCommand | 
   if (!isString(token) || !WATCH_WIDGET_PUSH_TOKEN_PATTERN.test(token)) return null;
   if (environment !== "production" && environment !== "development") return null;
   return { type: "widgetPush", token, environment };
-}
-
-function decodeWearPush(token: unknown): WatchCommand | null {
-  return isString(token) && ANDROID_PUSH_TOKEN_PATTERN.test(token) ? { type: "wearPush", token } : null;
 }
 
 function decodeAvatarRequest(names: unknown): WatchCommand | null {

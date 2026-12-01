@@ -46,20 +46,6 @@ export type LiveVoiceSource = Pick<
   | "caption"
 >;
 
-export function liveVoicePhase(
-  live: Pick<LiveConversation, "phase" | "muted" | "micOpen">,
-  t: MobileTranslate,
-): string {
-  const opening = live.phase === "listening" && !live.muted && !live.micOpen;
-  return t(
-    live.muted && live.phase === "listening"
-      ? "mobile.chat.liveVoice.phase.muted"
-      : opening
-        ? LIVE_PHASES.starting
-        : LIVE_PHASES[live.phase],
-  );
-}
-
 export function liveVoice(live: LiveVoiceSource, name: string, t: MobileTranslate): ComposerVoice {
   const opening = live.phase === "listening" && !live.muted && !live.micOpen;
   const hearing = live.phase === "listening" && !live.muted && !live.exit && live.micOpen;
@@ -93,7 +79,16 @@ export function liveVoice(live: LiveVoiceSource, name: string, t: MobileTranslat
       onPress: live.interrupt,
     },
     bar: {
-      title: t("mobile.chat.liveVoice.status", { name, phase: liveVoicePhase(live, t) }),
+      title: t("mobile.chat.liveVoice.status", {
+        name,
+        phase: t(
+          live.muted && live.phase === "listening"
+            ? "mobile.chat.liveVoice.phase.muted"
+            : opening
+              ? LIVE_PHASES.starting
+              : LIVE_PHASES[live.phase],
+        ),
+      }),
       caption: live.error ?? (live.caption || (hearing ? t("mobile.chat.liveVoice.speakNow") : "")),
     },
   };

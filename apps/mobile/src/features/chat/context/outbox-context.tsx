@@ -14,7 +14,6 @@ import { useMobileSession } from "@/features/auth/context/mobile-session-context
 import { ChannelHistoryRefreshError } from "@/features/channels/model/channel-store";
 import { donateShareTarget } from "@/features/share/model/share-extension";
 import { supportLog } from "@/features/support/model/support-log";
-import { useVoiceCall, voiceCallRunsInBackground } from "@/features/voice/model/voice-call";
 import {
   useMobileWorkspaceReader,
   useMobileWorkspaceSelector,
@@ -96,15 +95,10 @@ export function OutboxProvider({ children }: PropsWithChildren) {
       .join("\n"),
   );
   const foreground = useAppForeground();
-  const callServerId = useVoiceCall((state) =>
-    voiceCallRunsInBackground && state.live?.open ? (state.request?.target.serverId ?? null) : null,
+  const online = useMemo(
+    () => (foreground && onlineKey ? new Set(onlineKey.split("\n")) : NO_SERVERS),
+    [foreground, onlineKey],
   );
-  const online = useMemo(() => {
-    if (!onlineKey) return NO_SERVERS;
-    const servers = onlineKey.split("\n");
-    if (foreground) return new Set(servers);
-    return callServerId && servers.includes(callServerId) ? new Set([callServerId]) : NO_SERVERS;
-  }, [foreground, onlineKey, callServerId]);
   useEffect(() => {
     void store.load();
   }, [store]);

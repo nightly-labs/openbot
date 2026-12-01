@@ -31,7 +31,6 @@ interface GptLiveConversationInput {
   online: boolean;
   focused: boolean;
   foreground: boolean;
-  endsOnBack: boolean;
   agentId: string;
   voice: CodexLiveVoice | null;
   startSession: (input: LiveVoiceStartRequest) => Promise<LiveVoiceSessionResponse>;
@@ -86,7 +85,7 @@ export function useGptLiveConversation(input: GptLiveConversationInput): LiveCon
     if (state.open && (!input.focused || (!input.foreground && !starting))) controller.end();
   }, [controller, state.open, input.focused, input.foreground, starting]);
 
-  useLiveCallSession(controller, state.open, input.endsOnBack);
+  useLiveCallSession(controller, state.open, input.focused);
 
   return {
     open: state.open,

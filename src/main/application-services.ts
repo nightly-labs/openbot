@@ -469,7 +469,6 @@ import { ServerMode, type ServerModeEnvironment } from "./server-mode";
 import { ServerPersonalityPreferenceStore } from "./server-personality-preference-store";
 import { ServerSetupPage } from "./server-setup-page";
 import { SERVER_TIMEZONE_PREFERENCE_FILE, ServerTimezonePreferenceStore } from "./server-timezone-preference-store";
-import { SERVER_USAGE_PATH, ServerUsageReporter } from "./server-usage-reporter";
 import {
   configureApplicationProtocol,
   configureAttachmentProtocol,
@@ -682,7 +681,6 @@ const TEARDOWN_ORDER = {
   cuaDriver: 110.5,
   mcpOAuth: 111,
   analytics: 112,
-  serverUsage: 113,
   centralAuth: 115,
   trace: 120,
   providerLog: 121,
@@ -3431,39 +3429,8 @@ export async function createApplicationServices({
         (value) => value,
       ),
   });
-  const serverUsage = runsAsServer
-    ? new ServerUsageReporter({
-        path: join(app.getPath("userData"), "server-usage.json"),
-        analyticsOn: analyticsPreference.enabled,
-        canSend: () => resolveHostOwner() !== null && Boolean(teamStore.getIdentity()?.serverId),
-        send: (report) =>
-          centralAuth.requestAuthorized(
-            SERVER_USAGE_PATH,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ serverId: teamStore.getIdentity()?.serverId, ...report }),
-            },
-            (value) => value,
-          ),
-      })
-    : null;
-  if (serverUsage) {
-    Effect.runFork(
-      serverUsage
-        .start()
-        .pipe(
-          Effect.catch((error) =>
-            Effect.sync(() => logger.warn("The server usage counts could not start.", toLogValue(error))),
-          ),
-        ),
-    );
-    teardown.push(TEARDOWN_ORDER.serverUsage, "server usage counts", () => Effect.runPromise(serverUsage.stop()));
-  }
   service.on("event", (event) => {
-    if (event.type !== "turn-started") return;
-    accountActivity.turnStarted();
-    serverUsage?.aiTask();
+    if (event.type === "turn-started") accountActivity.turnStarted();
   });
   let watchCommands: WatchRelayCommands | null = null;
   const watchRelay = new WatchRelayService({
@@ -3482,11 +3449,7 @@ export async function createApplicationServices({
   const host = new HostService({
     watchRelay,
     pluginCatalogLoaded: () => pluginCatalog.loaded(),
-    onMemberUse: (memberId, client) => {
-      accountActivity.memberUsed(memberId);
-      serverUsage?.memberUsed(memberId, client);
-    },
-    onClientMessage: (client) => serverUsage?.clientMessage(client),
+    onMemberUse: (memberId) => accountActivity.memberUsed(memberId),
     appVersion: app.getVersion(),
     store: teamStore,
     agents: service,
@@ -3875,26 +3838,24 @@ export async function createApplicationServices({
     return hostLive.dispose();
   });
   const watchTeamApi = host.watchTeamApi();
-  const watchPushHost = <T>(
-    send: (hostId: string) => Effect.Effect<T, unknown>,
-  ): Effect.Effect<T, WatchWidgetPushFailure> => {
-    const hostId = teamStore.getIdentity()?.serverId;
-    if (!hostId)
-      return Effect.fail(
-        new WatchWidgetPushFailure({ cause: new Error(sourceText("error.auth.hostCredentialUnavailable")) }),
-      );
-    return send(hostId).pipe(Effect.mapError((error) => new WatchWidgetPushFailure({ cause: error })));
-  };
   const watchWidgetPush = new WatchWidgetPushService({
     agents: service,
     hiddenAgentIds: (member) => watchTeamApi.hiddenAgentIds(member),
     channels: (member) => visibleWatchChannels(watchTeamApi, member),
     member: (memberId) => teamStore.getMember(memberId),
-    send: (push) => watchPushHost((hostId) => centralAuth.sendWatchWidgetPush(hostId, push)),
-    sendWear: (push) => watchPushHost((hostId) => centralAuth.sendWatchWearPush(hostId, push)),
+    send: (push) => {
+      const hostId = teamStore.getIdentity()?.serverId;
+      if (!hostId)
+        return Effect.fail(
+          new WatchWidgetPushFailure({ cause: new Error(sourceText("error.auth.hostCredentialUnavailable")) }),
+        );
+      return centralAuth
+        .sendWatchWidgetPush(hostId, push)
+        .pipe(Effect.mapError((error) => new WatchWidgetPushFailure({ cause: error })));
+    },
     logger,
   });
-  teardown.push(TEARDOWN_ORDER.watchWidgetPush, "the watch widget pushes", () =>
+  teardown.push(TEARDOWN_ORDER.watchWidgetPush, "the Apple Watch widget pushes", () =>
     Effect.runPromise(watchWidgetPush.dispose()),
   );
   watchCommands = new WatchRelayCommands(watchTeamApi, { widgetPush: watchWidgetPush });
@@ -4022,7 +3983,6 @@ export async function createApplicationServices({
     account: centralAuth,
     setTrackingEnabled: (enabled) => {
       accountActivity.setAnalyticsOn(enabled);
-      serverUsage?.setAnalyticsOn(enabled);
       analytics.setTrackingEnabled(enabled);
     },
     followed: (enabled) => {

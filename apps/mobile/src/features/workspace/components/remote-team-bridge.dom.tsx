@@ -130,11 +130,7 @@ export default function RemoteTeamBridge({
       await callbacks.onConnectionUpdate(update);
     },
   };
-  if (!runtime.current)
-    runtime.current = createRemoteTeamPeer(actions, {
-      clientProtocol: TEAM_WEB_CLIENT_PROTOCOL,
-      clientKind: "phone",
-    });
+  if (!runtime.current) runtime.current = createRemoteTeamPeer(actions, { clientProtocol: TEAM_WEB_CLIENT_PROTOCOL });
   const peer = runtime.current;
   if (!browserView.current)
     browserView.current = createBrowserViewBridge(

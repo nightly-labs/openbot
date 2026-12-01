@@ -2,13 +2,8 @@ import type { LegendListRef } from "@legendapp/list/react-native";
 import { type RefObject, useEffect } from "react";
 import { Dimensions, Platform, type ScaledSize } from "react-native";
 
-const IPHONE = Platform.OS === "ios" && !Platform.isPad;
-const ANDROID = Platform.OS === "android";
+const FOLDS = Platform.OS === "ios" && !Platform.isPad;
 const SETTLE_FRAMES = 12;
-
-function shortSide(size: ScaledSize): number {
-  return Math.min(size.width, size.height);
-}
 
 type Anchor = { kind: "end" } | { kind: "row"; index: number; offset: number };
 
@@ -27,16 +22,12 @@ function anchorOf(list: LegendListRef): Anchor | null {
 
 export function useFoldScrollAnchor(listRef: RefObject<LegendListRef | null>): void {
   useEffect(() => {
-    if (!IPHONE && !ANDROID) return;
+    if (!FOLDS) return;
     let width = Dimensions.get("window").width;
-    let display = shortSide(Dimensions.get("screen"));
     let frame: number | null = null;
-    const subscription = Dimensions.addEventListener("change", (sizes: { window: ScaledSize; screen: ScaledSize }) => {
-      const widthChanged = sizes.window.width !== width;
-      const displayChanged = shortSide(sizes.screen) !== display;
-      width = sizes.window.width;
-      display = shortSide(sizes.screen);
-      if (IPHONE ? !widthChanged : !displayChanged) return;
+    const subscription = Dimensions.addEventListener("change", ({ window }: { window: ScaledSize }) => {
+      if (window.width === width) return;
+      width = window.width;
       const list = listRef.current;
       const anchor = list ? anchorOf(list) : null;
       if (!list || !anchor) return;

@@ -1,10 +1,8 @@
-import type { BillingPlanId } from "@openbot/contracts/billing";
 import type { MobileFeature } from "@openbot/contracts/mobile-features";
 
 const DEV_FEATURE_OVERRIDES: Readonly<Record<MobileFeature, boolean | null>> = {
   cloudServers: null,
   browser: null,
-  billing: null,
 };
 
 export function devFeatureOverride(feature: MobileFeature): boolean | null {
@@ -33,16 +31,4 @@ const DEV_MOCK_CREDITS = false;
 
 export function devMockCredits(): boolean {
   return __DEV__ && DEV_MOCK_CREDITS;
-}
-
-const DEV_STOREFRONT_COUNTRY: string | null = null;
-
-export function devStorefrontCountry(): string | null {
-  return __DEV__ ? DEV_STOREFRONT_COUNTRY : null;
-}
-
-const DEV_MOCK_SERVER_PLAN: BillingPlanId | null = null;
-
-export function devMockServerPlan(): BillingPlanId | null {
-  return __DEV__ ? DEV_MOCK_SERVER_PLAN : null;
 }

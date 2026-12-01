@@ -81,7 +81,6 @@ async function send(method: string, path: string, dependencies: TeamRouteDepende
     sessionId: "session-a",
     sessionExpiresAt: "2026-10-18T00:00:00.000Z",
     fromChrome: false,
-    sentMessage: () => undefined,
     json: (status) => {
       statuses.push(status);
       return "handled";

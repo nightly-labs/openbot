@@ -275,7 +275,6 @@ export function OtaUpdateBlock({
   const top = scroll.headerHeight + TOP_GAP;
   const fixed = top + headerHeight + (canExpand ? toggleHeight || TOGGLE_ESTIMATE : 0) + footerHeight + BOTTOM_PADDING;
   const barHeight = scroll.headerHeight;
-  const { scrolled, barTop } = scroll;
   const newestNotes = notes.data ? newestReleaseVersion(notes.data) : null;
 
   const clipHeight = useDerivedValue(() => {
@@ -289,8 +288,8 @@ export function OtaUpdateBlock({
   useAnimatedReaction(
     () => {
       const total = fixed + clipHeight.get();
-      const bottom = total - (1 - drop.get()) * (total + 20) - Math.max(0, scrolled.get());
-      return measured && bottom > barTop;
+      const bottom = total - (1 - drop.get()) * (total + 20) - Math.max(0, scroll.scrolled.get());
+      return measured && bottom > scroll.barTop;
     },
     (next, previous) => {
       if (next !== previous) scheduleOnRN(setUnderStatusBar, next);
@@ -352,7 +351,9 @@ export function OtaUpdateBlock({
   });
   const blockStyle = useAnimatedStyle(() => ({
     opacity: measured && !hidden ? 1 : 0,
-    transform: [{ translateY: -(1 - drop.get()) * (fixed + clipHeight.get() + 20) - Math.max(0, scrolled.get()) }],
+    transform: [
+      { translateY: -(1 - drop.get()) * (fixed + clipHeight.get() + 20) - Math.max(0, scroll.scrolled.get()) },
+    ],
   }));
   const clipStyle = useAnimatedStyle(() => ({ height: clipHeight.get() }));
   const chevronStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${reveal.get() * 180}deg` }] }));

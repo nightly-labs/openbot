@@ -1,6 +1,3 @@
 {
-  "platforms": ["android"],
-  "android": {
-    "modules": ["run.openbot.mobile.notifications.PushKeysModule"]
-  }
+  "platforms": ["android"]
 }

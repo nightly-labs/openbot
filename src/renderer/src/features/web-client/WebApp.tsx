@@ -30,7 +30,6 @@ import {
   setWebAccountPending,
   setWebReportsEnabled,
   webAccountPending,
-  webAnalyticsDefault,
   webKeepsOff,
   webReportsAgreed,
   webReportsEnabled,
@@ -220,7 +219,6 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
         .catch(() => undefined);
     },
   );
-  const analyticsOnHere = webAnalyticsDefault();
   const [analyticsAgreed, setAnalyticsAgreed] = createSignal(webReportsAgreed());
   const [analyticsChoice, setAnalyticsChoice] = createSignal(webReportsEnabled());
   let analyticsTouched = false;
@@ -657,7 +655,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                       });
                     }}
                     consent={
-                      <Show when={!analyticsAgreed() && !analyticsOnHere}>
+                      <Show when={!analyticsAgreed()}>
                         <AnalyticsConsentRow
                           class="web-consent-row"
                           checked={analyticsChoice()}

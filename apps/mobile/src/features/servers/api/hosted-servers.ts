@@ -7,8 +7,6 @@ import {
   parseHostedServerSummary,
 } from "@openbot/contracts/hosted-servers";
 import { type MobileSession, requestMobileAccount } from "@/features/auth/api/mobile-auth";
-import { mockHostedServerList } from "@/features/settings/api/server-plan-mock";
-import { devMockServerPlan } from "@/shared/lib/dev-feature-overrides";
 import { currentText } from "@/shared/lib/text";
 
 export interface HostedServerCalls {
@@ -23,17 +21,14 @@ export function hostedServerCalls(session: MobileSession): HostedServerCalls {
   const serverPath = (serverId: string, action: string) =>
     `/v2/hosting/servers/${encodeURIComponent(serverId)}/${action}`;
   return {
-    list: async () => {
-      const list = await requestMobileAccount(
+    list: () =>
+      requestMobileAccount(
         session,
         "/v2/hosting/servers/",
         {},
         parseHostedServerList,
         t("mobile.server.hosted.loadFailed"),
-      );
-      const mockPlan = devMockServerPlan();
-      return mockPlan ? mockHostedServerList(mockPlan, list) : list;
-    },
+      ),
     plans: () =>
       requestMobileAccount(
         session,

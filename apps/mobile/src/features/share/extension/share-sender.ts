@@ -200,7 +200,7 @@ async function send(request: ShareSendRequest): Promise<void> {
       onTeamEvent: async () => undefined,
     },
   };
-  const peer = createRemoteTeamPeer(actions, { waitForHost: request.hosted, clientKind: "phone" });
+  const peer = createRemoteTeamPeer(actions, { waitForHost: request.hosted });
   let commands = 0;
   const teamRequest = async (
     stage: string,

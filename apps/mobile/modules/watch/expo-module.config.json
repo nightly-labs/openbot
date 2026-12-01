@@ -1,10 +1,7 @@
 {
-  "platforms": ["apple", "android"],
+  "platforms": ["apple"],
   "apple": {
     "modules": ["WatchModule"],
     "appDelegateSubscribers": ["WatchAppDelegateSubscriber"]
-  },
-  "android": {
-    "modules": ["run.openbot.watch.WatchModule"]
   }
 }

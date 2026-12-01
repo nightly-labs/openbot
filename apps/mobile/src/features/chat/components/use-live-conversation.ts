@@ -56,8 +56,6 @@ interface LiveConversationInput {
   online: boolean;
   focused: boolean;
   foreground: boolean;
-  background: boolean;
-  endsOnBack: boolean;
   conversation: { messages: readonly ConversationMessage[]; activeTurnId: string | null } | null;
   provider: AgentProviderRef | undefined;
   channel: LiveChannel | null;
@@ -117,7 +115,6 @@ export function useLiveConversation(input: LiveConversationInput): LiveConversat
     enabled: input.enabled && input.online && state.open && !state.exit,
     onDraft: controller.hear,
     endsOnPause: true,
-    background: input.background,
   });
   dictationRef.current = dictation;
   const { conversation, channel, deliveries, outboxMessages } = input;
@@ -140,20 +137,7 @@ export function useLiveConversation(input: LiveConversationInput): LiveConversat
     if (state.open && (!input.focused || (!input.foreground && !asking))) controller.end();
   }, [controller, state.open, input.focused, input.foreground, asking]);
 
-  useLiveCallSession(controller, state.open, input.endsOnBack);
-
-  const holds = state.open && input.background;
-  const keepsMicrophone = holds && dictation.capture;
-  useEffect(() => {
-    if (!holds) return;
-    speechNative?.holdAudio?.(true);
-    return () => speechNative?.holdAudio?.(false);
-  }, [holds]);
-  useEffect(() => {
-    if (!keepsMicrophone) return;
-    speechNative?.keepMicrophone?.(true);
-    return () => speechNative?.keepMicrophone?.(false);
-  }, [keepsMicrophone]);
+  useLiveCallSession(controller, state.open, input.focused);
 
   return {
     ...state,
@@ -171,7 +155,7 @@ export function useLiveConversation(input: LiveConversationInput): LiveConversat
 export function useLiveCallSession(
   controller: { end: () => void; dispose: () => void },
   open: boolean,
-  endsOnBack: boolean,
+  focused: boolean,
 ) {
   const keepAwakeTag = useId();
   useEffect(() => {
@@ -183,13 +167,13 @@ export function useLiveCallSession(
   }, [open, keepAwakeTag]);
 
   useEffect(() => {
-    if (!open || !endsOnBack) return;
+    if (!open || !focused) return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       controller.end();
       return true;
     });
     return () => subscription.remove();
-  }, [controller, open, endsOnBack]);
+  }, [controller, open, focused]);
 
   useEffect(() => () => controller.dispose(), [controller]);
 }
