@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "6b81437e0217db29807a4ba2b3a3246a88196431f834c8c3dba3c57c8f8aad8d",
+  catalogSha256: "32a49d780dd19a4c26a40f1893dfd35c6ed0d7e193895905e0acfa0b2ec2d75a",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -949,6 +949,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "0c90faeb61463ad0a7e5ef1cb86d9b1478fad14c0f70cc8b410c788ac5a2b9c6",
+    },
+    {
+      slug: "leksio",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "a0a56d808de436df4a0eaa12eec59b5f858372f7ccd6ed4470dd8c87605248f1",
     },
     {
       slug: "lemlist",
@@ -7274,6 +7280,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://launchdarkly.com",
     privacyPolicyUrl: "https://launchdarkly.com/policies/privacy/",
     termsUrl: "https://launchdarkly.com/terms-of-service/",
+    skills: [],
+  },
+  leksio: {
+    slug: "leksio",
+    name: "Leksio",
+    tagline: "Polish law research with sources",
+    description:
+      "Leksio lets agents research Polish law in the SIP Leksio database: statutes and regulations with their wording on a given date, case law of the Polish administrative and common courts, the Supreme Court, the Constitutional Tribunal and the CJEU, tax and social insurance rulings, and decisions of the financial, data protection and consumer protection authorities. Every answer can cite its sources with links. Each user signs in to their own Leksio account through the browser. The tools are read-only. A free account includes 5 researches a month; SIP Pro and SIP Pro+ include more.",
+    category: "research",
+    creatorName: "Leksio",
+    iconUrl: "https://leksio.pl/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-provision-on-date", text: "What did art. 15 sec. 1 of the Polish CIT Act say on 1 January 2024?" },
+      {
+        id: "prompt-case-law-line",
+        text: "Are contractual penalties paid to a counterparty tax-deductible costs in Polish CIT? Show this year's rulings.",
+      },
+      { id: "prompt-check-citations", text: "Check the case numbers and provisions cited in this memo." },
+    ],
+    apps: [
+      {
+        id: "app-leksio-mcp",
+        name: "Leksio",
+        description:
+          "Search and reading of Polish statutes, case law, tax rulings and regulators' decisions, over the Leksio MCP server with browser sign-in.",
+        iconUrl: "https://leksio.pl/icon-512.png",
+        server: {
+          name: "leksio",
+          transport: "http",
+          url: "https://mcp.leksio.pl/sip",
+          auth: [{ id: "leksio-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://leksio.pl/pomoc?temat=leksio-mcp",
+    privacyPolicyUrl: "https://leksio.pl/zasady/prywatnosc",
+    termsUrl: "https://leksio.pl/zasady/leksio-mcp",
     skills: [],
   },
   lemlist: {

@@ -6589,6 +6589,50 @@ const LAUNCHDARKLY: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/launchdarkly",
 };
 
+const LEKSIO: MarketplacePluginDetail = {
+  id: "plugin-leksio",
+  slug: "leksio",
+  name: "Leksio",
+  tagline: "Polish law research with sources",
+  description:
+    "Leksio lets agents research Polish law in the SIP Leksio database: statutes and regulations with their wording on a given date, case law of the Polish administrative and common courts, the Supreme Court, the Constitutional Tribunal and the CJEU, tax and social insurance rulings, and decisions of the financial, data protection and consumer protection authorities. Every answer can cite its sources with links. Each user signs in to their own Leksio account through the browser. The tools are read-only. A free account includes 5 researches a month; SIP Pro and SIP Pro+ include more.",
+  category: "research",
+  creatorName: "Leksio",
+  iconUrl: "https://leksio.pl/icon-512.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-provision-on-date", text: "What did art. 15 sec. 1 of the Polish CIT Act say on 1 January 2024?" },
+    {
+      id: "prompt-case-law-line",
+      text: "Are contractual penalties paid to a counterparty tax-deductible costs in Polish CIT? Show this year's rulings.",
+    },
+    { id: "prompt-check-citations", text: "Check the case numbers and provisions cited in this memo." },
+  ],
+  apps: [
+    {
+      id: "app-leksio-mcp",
+      name: "Leksio",
+      description:
+        "Search and reading of Polish statutes, case law, tax rulings and regulators' decisions, over the Leksio MCP server with browser sign-in.",
+      iconUrl: "https://leksio.pl/icon-512.png",
+      server: {
+        name: "leksio",
+        transport: "http",
+        url: "https://mcp.leksio.pl/sip",
+        auth: [{ id: "leksio-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://leksio.pl/pomoc?temat=leksio-mcp",
+  privacyPolicyUrl: "https://leksio.pl/zasady/prywatnosc",
+  termsUrl: "https://leksio.pl/zasady/leksio-mcp",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/leksio",
+};
+
 const LEMLIST: MarketplacePluginDetail = {
   id: "plugin-lemlist",
   slug: "lemlist",
@@ -10932,6 +10976,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   KRISP,
   LARK,
   LAUNCHDARKLY,
+  LEKSIO,
   LEMLIST,
   LITTLEBIRD,
   LOCALMCP,
