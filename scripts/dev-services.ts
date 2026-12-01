@@ -39,8 +39,8 @@ import {
 } from "./development-environment";
 import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
 import { withoutElectronRuntimeFlags } from "./electron-spawn-env";
-import { resolvePackageBin } from "./package-bin";
 import { prepareDevelopmentEnvironment } from "./prepare-dev-environment";
+import { realNodeRuntime } from "./run-development";
 
 const logger = createOpenBotLogger("dev-services");
 
@@ -130,11 +130,20 @@ export function createDevelopmentServiceSpec(
 
   const isTestClient = name === "test-client";
   const outputDirectory = isTestClient ? "out-dev-test-client" : "out-dev-app";
-  const electronVite = resolvePackageBin(projectRoot, "electron-vite");
+  // electron-vite runs under real Node: under bun, `node` is bun's shim (see `realNodeRuntime`).
+  const electronVite = join(projectRoot, "node_modules", "electron-vite", "bin", "electron-vite.js");
   return {
     name,
-    executable: electronVite,
-    args: ["dev", "--watch", "--outDir", outputDirectory, "--entry", join(outputDirectory, "main", "start.js")],
+    executable: realNodeRuntime(),
+    args: [
+      electronVite,
+      "dev",
+      "--watch",
+      "--outDir",
+      outputDirectory,
+      "--entry",
+      join(outputDirectory, "main", "start.js"),
+    ],
     cwd: projectRoot,
     env: {
       ...childEnvironment,
