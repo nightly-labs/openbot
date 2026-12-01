@@ -12,6 +12,28 @@ ENVFILE="$VMS/slot$SLOT.env"
 NAME="$RUNNER_PREFIX-s$SLOT-$(date -u +%Y%m%d%H%M%S)"
 TOKEN=$(cat /etc/openbot-ci/github-token)
 mkdir -p "$VMS"
+FAILURES_FILE="$VMS/slot$SLOT.failures"
+MIN_VM_SECONDS=20
+MAX_BACKOFF_SECONDS=300
+FAILURES=$(cat "$FAILURES_FILE" 2>/dev/null || echo 0)
+VM_RAN=0
+
+wait_after_failures() {
+  local steps=$((FAILURES > 6 ? 6 : FAILURES))
+  local delay=$((10 << (steps - 1)))
+  [ "$delay" -gt "$MAX_BACKOFF_SECONDS" ] && delay=$MAX_BACKOFF_SECONDS
+  echo "Slot $SLOT waits ${delay}s after $FAILURES failed starts"
+  sleep "$delay" &
+  wait $!
+}
+
+record_result() {
+  if [ "$1" -eq 0 ] && [ "$VM_RAN" -eq 1 ]; then
+    rm -f "$FAILURES_FILE"
+  elif [ "$1" -ne 143 ] && [ "$1" -ne 64 ]; then
+    echo $((FAILURES + 1)) > "$FAILURES_FILE"
+  fi
+}
 
 api() {
   curl -fsS -H @<(printf 'Authorization: Bearer %s\n' "$TOKEN") -H "Accept: application/vnd.github+json" \
@@ -20,11 +42,15 @@ api() {
 
 RUNNER_ID=""
 cleanup() {
+  local status=$?
   rm -f "$OVERLAY" "$ENVFILE"
   [ -n "$RUNNER_ID" ] && api -X DELETE "https://api.github.com/orgs/$ORG/actions/runners/$RUNNER_ID" >/dev/null 2>&1 || true
+  record_result "$status"
 }
 trap cleanup EXIT
 trap 'exit 143' TERM INT
+
+[ "$FAILURES" -gt 0 ] && wait_after_failures
 
 VM_MEMORY_MB=$MEMORY_MB
 BIG_LABEL=""
@@ -71,4 +97,5 @@ while kill -0 "$VM_PID" 2>/dev/null; do
   sleep 10
 done
 wait "$VM_PID" || true
+[ $((SECONDS - STARTED)) -ge "$MIN_VM_SECONDS" ] && VM_RAN=1
 echo "vm stats: runner=$NAME lifetime=$((SECONDS - STARTED))s cpu=$((CPU_TICKS / $(getconf CLK_TCK)))s peak_rss=$((PEAK_KB / 1024))MB"

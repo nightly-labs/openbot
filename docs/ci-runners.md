@@ -99,9 +99,12 @@ All small slots take the same jobs. An earlier label `openbot-ci-fast` kept the 
 used the other hosts' slots. `EXTRA_LABELS` in the config can still add labels.
 
 The runner units are in `openbot-ci.slice` with `CPUWeight=50` and `MemoryMax=$SLICE_MEMORY_MAX`
-(`net.sh` sets it). When a slot cannot register, systemd waits 10 s, and then longer, up to 5
-minutes (`RestartSteps`, `RestartMaxDelaySec`), so a GitHub outage does not use up the token's API
-limit. All slots together get one third of
+(`net.sh` sets it). After a VM ends, systemd starts the slot again in 2 s. When a slot cannot
+register or start a VM, or the VM stops in less than 20 s, `slot.sh` counts a failure in
+`$STATE/vms/slot<N>.failures` and waits 10 s before the next start, then longer, up to 5 minutes,
+so a GitHub outage or a broken image does not use up the token's API limit. A VM that runs clears
+the count. Do not use `RestartSteps` for this: systemd counts each normal exit too and never resets
+the count, so after 6 jobs each slot waited 5 minutes between jobs. All slots together get one third of
 the CPU when `system.slice`, where the other services run, also needs it. The units have
 `OOMScoreAdjust=500`, so when the host is out of memory, the kernel stops a CI VM and not the other
 services. After each VM, the slot writes a `vm stats:` line to its journal with the CPU time and the
