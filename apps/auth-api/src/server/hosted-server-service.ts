@@ -995,16 +995,22 @@ export class HostedServerService {
       hostId: string,
     ): Effect.fn.Return<RouteHostState, HostedFailure, HostedServerDependencies> {
       const dependencies = yield* HostedServerDependencies;
-      const row = yield* hostedCall(() =>
-        dependencies.database
-          .prepare(`SELECT ${ROW_COLUMNS} FROM hosted_servers WHERE server_id = ? AND desired_state != 'deleted'`)
-          .bind(hostId)
-          .first<HostedServerRow>(),
-      );
-      if (!row) return "not_hosted";
-      if (row.desired_state === "stopped" || (row.observed_state === "awaiting_payment" && !row.archived))
-        return "ended";
-      return row.desired_state === "idle" ? "sleeping" : "starting";
+      const read = (database: D1Database) =>
+        hostedCall(() =>
+          database
+            .prepare(`SELECT ${ROW_COLUMNS} FROM hosted_servers WHERE server_id = ? AND desired_state != 'deleted'`)
+            .bind(hostId)
+            .first<HostedServerRow>(),
+        );
+      const state = (row: HostedServerRow | null): RouteHostState => {
+        if (!row) return "not_hosted";
+        if (row.desired_state === "stopped" || (row.observed_state === "awaiting_payment" && !row.archived))
+          return "ended";
+        return row.desired_state === "idle" ? "sleeping" : "starting";
+      };
+      const replica = state(yield* read(replicaD1(dependencies.database)));
+      if (replica !== "ended") return replica;
+      return state(yield* read(primaryD1(dependencies.database)));
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
