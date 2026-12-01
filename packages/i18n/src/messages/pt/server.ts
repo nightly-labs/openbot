@@ -14,6 +14,9 @@ export const messages = {
   "server.connection.loading": "Carregando {name}",
   "server.connection.connecting": "Conectando a {name}",
   "server.connection.reconnecting": "Reconectando a {name}",
+  "server.connection.unreachable": "Não foi possível conectar a {name}",
+  "server.connection.unreachableHint":
+    "Verifique se o computador dele está ligado e se o OpenBot está aberto. Se estiverem, tente outra rede.",
   "server.connection.blocked": "{name} precisa da sua atenção",
   "server.connection.nextRetry": "Próxima tentativa em {seconds} segundos.",
   "server.connection.wakeHint": "Use este espaço de trabalho ou selecione Repetir para iniciar o servidor.",
@@ -433,6 +436,15 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Quantos tópicos cada agente sem limite próprio pode executar ao mesmo tempo.",
   "server.settings.agentTaskLimitDefault": "Padrão ({count})",
+  "server.settings.agentLimit": "Agentes neste servidor",
+  "server.settings.agentLimitDescription": {
+    one: "Quantos agentes este servidor pode ter. Agora ele tem {count} agente.",
+    other: "Quantos agentes este servidor pode ter. Agora ele tem {count} agentes.",
+  },
+  "server.settings.agentLimitDefault": "Padrão ({count})",
+  "server.settings.agentLimitOldApps":
+    "Quando este servidor tem mais de {count} agentes, os apps do OpenBot que não estão atualizados não conseguem se conectar a ele até serem atualizados.",
+  "server.settings.agentLimitLoadFailed": "Não foi possível carregar o limite de agentes deste servidor.",
   "server.settings.mediaApprovalCredits": "Perguntar antes de gastar mais de",
   "server.settings.mediaApprovalCreditsUnit": "créditos",
   "server.settings.mediaApprovalCreditsLoadFailed":
@@ -776,4 +788,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "Agora você é o proprietário de {server}",
   "server.ownerTransfer.acceptFailed": "Não foi possível aceitar a transferência.",
   "server.ownerTransfer.declineFailed": "Não foi possível recusar a transferência.",
+  "server.settings.privacyTitle": "Privacidade",
+  "server.settings.remoteChatContent": "Carregar conteúdo remoto nos chats",
+  "server.settings.remoteChatContentDescription":
+    "Mostra nos chats imagens, ícones de sites, diagramas e páginas que carregam conteúdo de outros sites. Quando desativado, esse conteúdo só carrega após um clique, então outros sites não sabem quando um chat é aberto. Vale para todos neste servidor.",
 } as const satisfies PartialTranslation<typeof source>;

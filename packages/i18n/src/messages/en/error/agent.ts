@@ -103,6 +103,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.endpointRemoved": "The endpoint this agent used was removed. Choose another model for it.",
   "error.agent.turnStalled":
     "{provider} stopped responding, so OpenBot ended this turn. Send the message again, or choose another model.",
+  "error.agent.stepStalled":
+    'The step "{detail}" showed no progress for a long time, so OpenBot ended this turn. Send the message again.',
   "error.agent.promptCancelled": "{provider} cancelled this message before it started. Send the message again.",
   "error.agent.toolLoopStopped":
     "{provider} repeated a failed step many times, so OpenBot stopped this turn. Send the message again, or choose another model.",
@@ -175,6 +177,8 @@ export const messages = defineMessages("error.agent", {
     "Workspace only needs {tool}, which OpenBot did not find. Install it, or choose Full access in the agent settings.",
   "error.agent.codexSandboxUnavailable":
     "Workspace only needs the Codex sandbox, which Codex cannot start on this computer, so the agent's commands fail. Choose Ask first or Full access in the agent settings.",
+  "error.agent.codexSandboxLinkRefused":
+    "Workspace only cannot use one of this agent's folders, because its path goes through a link that a Workspace only agent can change. Remove that link, or choose Ask first or Full access in the agent settings.",
   "error.agent.claudeSandboxUnavailable":
     "Workspace only needs the Claude sandbox, which Claude cannot start on this computer: {reason}. Choose Full access or another provider in the agent settings.",
   "error.agent.claudeNoSandbox":
@@ -214,4 +218,6 @@ export const messages = defineMessages("error.agent", {
   "error.agent.screenCaptureEmptyWindows":
     "Windows gave an empty image. Ask the user to unlock the computer and close protected content. A policy of the organization can also stop screen capture.",
   "error.agent.screenCaptureFailed": "The screen capture failed. Try again.",
+  "error.agent.terminalNoAgent": "The folder of this agent is not on this computer.",
+  "error.agent.terminalFailed": "The terminal could not start.",
 });

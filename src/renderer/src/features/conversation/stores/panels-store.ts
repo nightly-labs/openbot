@@ -70,7 +70,18 @@ export interface SideSplitState {
   selected: SidePanelPane | null;
 }
 
-export type SidePanelTarget = { group: number } | { newGroupAt: number };
+export type SidePanelTarget = { group: number; before?: SidePanelPane | null } | { newGroupAt: number };
+
+function placeBefore(
+  panes: readonly SidePanelPane[],
+  pane: SidePanelPane,
+  before: SidePanelPane | null | undefined,
+): SidePanelPane[] {
+  const rest = panes.filter((item) => item !== pane);
+  const index = before ? rest.indexOf(before) : -1;
+  rest.splice(index < 0 ? rest.length : index, 0, pane);
+  return rest;
+}
 
 export const MAX_SIDE_SPLITS = 2;
 
@@ -288,11 +299,23 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     const groups = panels.splits[agentId] ?? NO_SPLITS;
     const from = splitIndex(agentId, pane);
     if ("group" in target) {
-      if (target.group === from || target.group >= groups.length) return;
+      if (target.group >= groups.length) return;
       if (target.group < 0) {
-        removeSplitPane(pane, agentId);
-        deps.invalidateFilePreviewGeneration();
-        showInMainGroup(pane, agentId);
+        const inMain = from < 0 && (panels.side[agentId]?.panes ?? []).includes(pane);
+        if (from >= 0) {
+          removeSplitPane(pane, agentId);
+          deps.invalidateFilePreviewGeneration();
+        }
+        if (!inMain) showInMainGroup(pane, agentId);
+        updateSidePanel(agentId, (state) => ({ ...state, panes: placeBefore(state.panes, pane, target.before) }));
+        return;
+      }
+      if (target.group === from) {
+        updateSplits(agentId, (current) =>
+          current.map((group, index) =>
+            index === from ? { ...group, panes: placeBefore(group.panes, pane, target.before) } : group,
+          ),
+        );
         return;
       }
     } else if (groups.length >= MAX_SIDE_SPLITS) return;
@@ -302,7 +325,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
       if ("newGroupAt" in target) next.splice(target.newGroupAt, 0, { panes: [pane], selected: pane });
       else {
         const group = next[target.group];
-        if (group) next[target.group] = { panes: [...group.panes, pane], selected: pane };
+        if (group) next[target.group] = { panes: placeBefore(group.panes, pane, target.before), selected: pane };
       }
       return next;
     });

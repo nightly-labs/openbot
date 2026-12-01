@@ -348,6 +348,10 @@ while this computer has no Signal connection is lost, except for a hosted server
   server starts (a few minutes). A restart of Signal in that time loses it. After a restart of
   Signal, a Telegram or Discord message to a sleeping server starts it but is lost; send it again
   when the server is on. Slack sends its message again by itself.
+- A Slack event can be at most 512 KiB. A host older than this limit takes at most 64 KiB: Signal
+  answers 413 for a larger event, and Slack sends it again, then drops it. Signal does not keep an
+  event larger than 64 KiB for a sleeping server. It starts the server, and the server gets the event
+  when Slack sends it again.
 - When an agent asks another OpenBot agent for something in a Slack conversation, the reply comes
   back to that conversation. The agent then posts its answer in the same thread, and the original
   message keeps its reactions.
@@ -357,8 +361,10 @@ while this computer has no Signal connection is lost, except for a hosted server
   press, and gets it when it connects.
 - In a basic Telegram group (not a supergroup), OpenBot finds the reply chain in memory. After a
   restart, a reply to an older message starts a new conversation.
-- When a Telegram group becomes a supergroup, it gets a new ID. OpenBot shows the chat as removed:
-  disconnect it, and add the bot again.
+- When a Telegram group becomes a supergroup, it gets a new ID. OpenBot shows the chat as removed.
+  Link the group again with "Link a chat". The old chat keeps its saved history until you disconnect
+  it. Agents see a chat that does not run in `messaging_list_places` with a `stopped` text that says
+  why and what the user must do.
 - Telegram has no history API. The agent sees as context only the messages that this computer saw
   since it started, and the message that a request answers.
 - WhatsApp is an unofficial client. WhatsApp can restrict or block a number that it sees as automated,

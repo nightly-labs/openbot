@@ -1,3 +1,4 @@
+import { CHAT_HTML_PREVIEW_POLICY } from "./chat-preview";
 import { INPUT_LIMITS } from "./input-limits";
 import { type AvatarColor, isAvatarColor } from "./ipc-agent-identity";
 import { isBoundedString, isIdentifier } from "./ipc-bounded-values";
@@ -360,9 +361,44 @@ const BASE_STYLE = [
   "img:not(a img,button img,label img){cursor:zoom-in}",
 ].join("");
 
+const STORAGE_STAND_IN_QUOTA = 5 * 1_024 * 1_024;
 const BOOTSTRAP = `(()=>{
+for(const name of ["localStorage","sessionStorage"]){
+try{window[name];continue;}catch{}
+const items=new Map();
+let used=0;
+const write=(key,value)=>{
+key=String(key);value=String(value);
+const next=used-(items.has(key)?key.length+items.get(key).length:0)+key.length+value.length;
+if(next>${STORAGE_STAND_IN_QUOTA})throw new DOMException("The quota has been exceeded.","QuotaExceededError");
+used=next;items.set(key,value);
+};
+const forget=(key)=>{key=String(key);if(!items.has(key))return;used-=key.length+items.get(key).length;items.delete(key);};
+const methods=Object.create(typeof Storage==="function"?Storage.prototype:Object.prototype,{
+getItem:{value:(key)=>{key=String(key);return items.has(key)?items.get(key):null;}},
+setItem:{value:write},
+removeItem:{value:forget},
+clear:{value:()=>{items.clear();used=0;}},
+key:{value:(index)=>{const keys=[...items.keys()];index=Math.trunc(Number(index))||0;return index>=0&&index<keys.length?keys[index]:null;}},
+length:{get:()=>items.size}
+});
+const own=(key)=>typeof key==="string"&&!(key in methods);
+const storage=new Proxy(Object.create(methods),{
+get:(target,key)=>own(key)?items.get(key):Reflect.get(target,key),
+set:(target,key,value)=>{if(typeof key!=="string")return Reflect.set(target,key,value);write(key,value);return true;},
+defineProperty:(target,key,descriptor)=>{if(typeof key!=="string")return Reflect.defineProperty(target,key,descriptor);write(key,descriptor.value);return true;},
+has:(target,key)=>(own(key)&&items.has(key))||key in target,
+deleteProperty:(target,key)=>{if(own(key))forget(key);return true;},
+ownKeys:()=>[...items.keys()],
+getOwnPropertyDescriptor:(target,key)=>own(key)&&items.has(key)?{value:items.get(key),writable:true,enumerable:true,configurable:true}:undefined
+});
+try{Object.defineProperty(window,name,{configurable:true,enumerable:true,get:()=>storage});}catch{}
+}
 const parentWindow=window.parent,root=document.documentElement,marker="#${CHAT_VISUAL_THEME_FRAGMENT}";
-const apply=(theme)=>{if(!theme||typeof theme!=="object")return;for(const [name,value] of Object.entries(theme)){if(name.startsWith("--")&&typeof value==="string")root.style.setProperty(name,value);}};
+const baseSheet=document.getElementById("openbot-visual-base")?.sheet;
+let themeRule;
+const themeDeclarations=()=>{if(!themeRule&&baseSheet){try{themeRule=baseSheet.cssRules[baseSheet.insertRule(":root{}",baseSheet.cssRules.length)];}catch{}}return themeRule&&themeRule.style;};
+const apply=(theme)=>{if(!theme||typeof theme!=="object")return;const declarations=themeDeclarations();if(!declarations)return;for(const [name,value] of Object.entries(theme)){if(name.startsWith("--")&&typeof value==="string")declarations.setProperty(name,value);}};
 if(location.hash.startsWith(marker)){
 try{apply(JSON.parse(decodeURIComponent(location.hash.slice(marker.length))));}catch{}
 try{history.replaceState(null,"",location.href.split("#")[0]);}catch{}
@@ -536,4 +572,28 @@ export function chatVisualDocument(html: string, options: ChatVisualDocumentOpti
     }
   }
   return `<!doctype html><html><head>${head}</head><body>${html}</body></html>`;
+}
+
+export const CHAT_VISUAL_STATIC_SANDBOX = "";
+
+export const CHAT_VISUAL_STATIC_PARAMETER = "static";
+
+export const CHAT_VISUAL_STATIC_APPEARANCE_PARAMETER = "appearance";
+
+export function chatVisualStaticFrameUrl(src: string, appearance: ChatVisualAppearance): string {
+  const base = src.split("#", 1)[0] ?? src;
+  return `${base}${base.includes("?") ? "&" : "?"}${CHAT_VISUAL_STATIC_PARAMETER}=1&${CHAT_VISUAL_STATIC_APPEARANCE_PARAMETER}=${appearance}`;
+}
+
+const RESOURCE_HINT =
+  /<link\b[^>]*\brel\s*=\s*["']?[^"'>]*\b(?:dns-prefetch|preconnect|prefetch|prerender|preload|modulepreload)\b[^>]*>/giu;
+
+export const CHAT_VISUAL_NO_DNS_PREFETCH = '<meta http-equiv="x-dns-prefetch-control" content="off">';
+
+export function withoutResourceHints(html: string): string {
+  return html.replace(RESOURCE_HINT, "");
+}
+
+export function chatVisualStaticDocument(html: string, options: ChatVisualDocumentOptions = {}): string {
+  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${CHAT_HTML_PREVIEW_POLICY}">${CHAT_VISUAL_NO_DNS_PREFETCH}${chatVisualDocument(withoutResourceHints(html), { ...options, bootstrap: false })}`;
 }

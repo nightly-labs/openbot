@@ -209,18 +209,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.hosted.intro.title": "Your agents, always on",
   "mobile.server.hosted.intro.description":
     "A cloud server runs your agents and routines when your computer is off. OpenBot sets it up and keeps it running.",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.steps.title": "Add it on your computer",
-  "mobile.server.hosted.steps.open": "Open OpenBot on your computer.",
-  "mobile.server.hosted.steps.settings": "Go to Settings → Hosted servers.",
-  "mobile.server.hosted.steps.add": "Select Add server and choose a plan.",
-  "mobile.server.hosted.plansToggle": "What each plan includes",
-  "mobile.server.hosted.computer.add": "Add a cloud server",
-  "mobile.server.hosted.computer.addHint": "In OpenBot, open Settings → Hosted servers and select Add server.",
-  "mobile.server.hosted.computer.change": "Change a plan",
-  "mobile.server.hosted.computer.changeHint": "In OpenBot, open Settings → Billing.",
+  "mobile.server.hosted.computerHint": "To get a cloud server or change a plan, use OpenBot on your computer.",
   "mobile.server.hosted.yourServers": "Your servers",
-  "mobile.server.hosted.currentPlan": "Your plan",
   "mobile.server.hosted.soldOut": "Sold out",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Ends on {date}",
@@ -634,6 +624,17 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.settings.agentTaskLimitDescription":
     "How many threads each agent can run at the same time when the agent has no limit of its own.",
   "mobile.server.settings.agentTaskLimitDefault": "Default ({count})",
+  "mobile.server.settings.agentLimit": "Agents on this server",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "How many agents this server can have. It has {count} agent now.",
+    other: "How many agents this server can have. It has {count} agents now.",
+  },
+  "mobile.server.settings.agentLimitDefault": "Default ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "When this server has more than {count} agents, OpenBot apps that are not up to date cannot connect to it until they update.",
+  "mobile.server.settings.agentLimitLoadFailed": "Could not load the agent limit of this server.",
+  "mobile.server.settings.agentLimitSaveFailed": "Could not save the agent limit. Try again.",
+  "mobile.server.settings.agentLimitUnsupported": "Update OpenBot on this server to change its agent limit here.",
   "mobile.server.settings.memoryLimit": "Memories per agent",
   "mobile.server.settings.memoryLimitDescription": "How many memories each agent on this server can keep.",
   "mobile.server.settings.memoryLimitLoadFailed": "Could not load the memory limit of this server.",
@@ -665,6 +666,10 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.settings.browsingMemoryDescription":
     "When you control an agent's browser, the agent learns how sites work from the pages and buttons you use. Typed text is not kept.",
   "mobile.server.settings.browsingMemoryLoadFailed": "Could not load the browsing setting.",
+  "mobile.server.settings.remoteChatContent": "Load remote content in chats",
+  "mobile.server.settings.remoteChatContentDescription":
+    "Show pictures and site icons from other websites in chats. When this is off, they show as links, and diagrams and pages load only when you tap. This applies to everyone on this server.",
+  "mobile.server.settings.remoteChatContentLoadFailed": "Could not load the remote content setting.",
   "mobile.server.settings.learningSaveFailed": "Could not save this setting. Try again.",
   "mobile.server.settings.learningUnsupported": "Update OpenBot on this server to change this setting here.",
   "mobile.server.settings.responseStyleDescription":
@@ -1164,7 +1169,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.connectors.telegram.directDescription":
     "Every message in this chat goes to the Telegram Orchestrator.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "The OpenBot bot is no longer in this chat. Disconnect the chat, then add the bot again.",
+    "The bot was removed, or the group became a supergroup. Link it again with Link another chat.",
   "mobile.server.connectors.telegram.helpRelay":
     "OpenBot on {host} cannot receive Telegram messages. On {host}, sign in, give the server a name in Server settings, and keep OpenBot open.",
   "mobile.server.connectors.telegram.helpError": "OpenBot cannot reach this chat. Reconnect, or disconnect the chat.",
@@ -1794,6 +1799,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.planLimits.windowLeft": "{window} {percent}% left",
   "mobile.server.planLimits.resetsAt": "Resets {time}",
   "mobile.server.planLimits.empty": "No provider has reported its limits yet.",
+  "mobile.server.planLimits.notReported": "No usage reading",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limit",
   "mobile.server.planLimits.window.weekly": "Weekly",
@@ -1803,6 +1809,9 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.planLimits.window.hours": { one: "{count}-hour", other: "{count}-hour" },
   "mobile.server.planLimits.window.minutes": "{minutes} min",
   "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "Total",
+  "mobile.server.planLimits.window.cursorModels": "Cursor models",
+  "mobile.server.planLimits.window.otherModels": "Other models",
   "mobile.server.settings.updates": "Updates",
   "mobile.server.settings.updateAvailable": "Update available",
   "mobile.server.route.updates": "Updates",

@@ -9,6 +9,11 @@ export const messages = {
   "status.messaging.noAnswer": "OpenBot завершил работу без письменного ответа.",
   "status.messaging.noAgent": "Пока нет агента, который мог бы здесь ответить. Добавьте Оркестратора Slack в OpenBot.",
   "status.messaging.delegated": "Над этим работает один из агентов. Ответ придёт сюда.",
+  "status.messaging.delegatedBehindOtherWork":
+    "Один из агентов возьмётся за это, когда закончит текущую работу. Ответ придёт сюда.",
+  "status.messaging.delegatedTo": "Агент {agent} работает над этим. Ответ придёт сюда.",
+  "status.messaging.delegatedToBusy":
+    "Агент {agent} возьмётся за это, когда закончит текущую работу. Ответ придёт сюда.",
   "status.messaging.stopped": "Остановлено.",
   "status.messaging.stop": "Остановить",
   "status.messaging.approvalTitle": "OpenBot просит подтверждения, чтобы продолжить.",
@@ -40,6 +45,16 @@ export const messages = {
     "OpenBot подключён к этому чату. Упомяните {bot} или ответьте на сообщение OpenBot, чтобы обратиться к агентам.",
   "status.messaging.telegramNotLinked":
     "OpenBot не подключён к этому чату. Чтобы подключить его, откройте приложение OpenBot, перейдите в Каталог → Приложения → Telegram и выберите «Добавить в группу» или «Открыть личный чат».",
+  "status.messaging.telegramLinkTaken":
+    "К этому чату подключён другой аккаунт OpenBot. Чтобы подключить его к вашему OpenBot, сначала отключите его в другом аккаунте: Каталог → Приложения → Telegram → «Отключить».",
+  "status.messaging.telegramLinkLimit":
+    "На этом сервере OpenBot уже максимальное число чатов Telegram. Чтобы подключить этот чат, отключите другой чат в OpenBot: Каталог → Приложения → Telegram.",
+  "status.messaging.telegramLinkExpired":
+    "Срок действия этой ссылки истёк, или она уже использована. В OpenBot перейдите в Каталог → Приложения → Telegram и снова выберите «Открыть личный чат» или «Добавить в группу».",
+  "status.messaging.telegramLinkFailed":
+    "OpenBot не удалось подключить этот чат. Подождите несколько минут. Затем в OpenBot перейдите в Каталог → Приложения → Telegram и снова выберите «Добавить в группу» или «Открыть личный чат».",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot не удалось подключить эту группу. Возможные причины: срок действия ссылки истёк, на сервере OpenBot уже максимальное число чатов, или к этой группе подключён другой аккаунт OpenBot. В OpenBot перейдите в Каталог → Приложения → Telegram и снова выберите «Добавить в группу».",
   "status.messaging.telegramOrchestratorName": "Оркестратор Telegram",
   "status.messaging.telegramOrchestratorTitle": "Отвечает в Telegram и обращается к команде",
   "status.messaging.whatsappNoAgent":

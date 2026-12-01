@@ -12,6 +12,7 @@ export const messages = {
   "mobile.liveActivity.unread": { one: "{count} não lida", other: "{count} não lidas" },
   "mobile.liveActivity.moreRequests": { one: "+{count} solicitação", other: "+{count} solicitações" },
   "mobile.liveActivity.moreChats": { other: "+{count} mais" },
+  "mobile.liveActivity.planStep": "Etapa {current} de {total}",
   "mobile.liveActivity.question.fallback": "{name} precisa de uma resposta.",
   "mobile.liveActivity.approval.fallback": "Revise a ação solicitada antes da execução.",
   "mobile.liveActivity.takeover.fallback": "Conclua a etapa no navegador para que o agente possa continuar.",

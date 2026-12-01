@@ -498,6 +498,15 @@ sent through `POST /v1/attachments` as a picture of the host with no owner agent
 answers `missing`. Each member who can use workflows can keep a picture, as each member can send a
 draft. A client without the capability does not offer image and asset steps.
 
+`workflows-media-clips-v1` tells a client that the host also keeps an MP4 or MOV video, or an MP3,
+M4A, WAV, AAC, OGG or FLAC audio file, through the same `keep-picture` route, and runs an asset node
+that names one. The asset node then has `media: "video"` or `media: "audio"` and gives a `file`
+edge, so an `image` step with a video model gets it as a video or audio input, and an agent or LLM
+step gets it as a file. A graph with such a node has workflow format 4, so an older client opens it
+read-only. A client offers clips only when the host has the capability and format 4; the phone
+app keeps pictures only, because its photo picker gives no audio files, and shows a clip asset by
+its name.
+
 `workflows-sunra-v1` lets the host run an `image` node with a Sunra model of `WORKFLOW_MEDIA_MODELS`
 (the ids that start with `sunra-`). The host calls the tools of Sunra's MCP server with the Sunra
 sign-in of an enabled Sunra row in its Apps (`src/backend/workflows/sunra-media.ts`), and the credits
@@ -943,6 +952,18 @@ desktop and the web client show a waiting row with a timer in the chat or the th
 wakes the agent. A host without the capability never sends it, so the client shows no row. Only a
 Claude agent reports background work. The iPhone app does not show the row.
 
+### Plan steps
+
+`agent-plan-steps-v1` (protocol 10) gives a client the plan step of each agent's running turn (see
+`team-protocol/agent-plan-steps-v1.ts`). It adds `planSteps` beside the frozen keys of the `snapshot`
+of the `runtime-snapshot` event: one entry for each running turn whose plan has 2 or more steps, with
+`botId`, `turnId`, `current` and `total`. `current` is the step in progress, or the first step that is
+not completed. The backend sends a new runtime snapshot when the step of a plan changes. The host adds
+the field only for a connection that advertises the capability, and filters it as the rest of the
+snapshot. The iPhone Live Activity shows "Step N of M" while one agent works. The host's Live Activity
+push and the app's own update read the same value, so the two agree. A host without the capability
+never sends it, so the phone shows no step.
+
 ### Queue window
 
 `queue-window-v1` keeps the queue snapshot of a long-lived agent inside one WebRTC frame. The
@@ -1032,14 +1053,14 @@ the `browser-takeover-requested` event and in `pendingBrowserTakeovers`, only fo
 the desktop app shows the button for a web tab. With the reason, the card asks only for the sign-in
 on this computer and has no "I'm done" button. A sign-in that sets cookies completes the takeover of
 that tab.
-The window also sends by itself (`src/main/browser-sign-in-page.ts`): after a page with a sign-in
-address or a visible password field, a new `HttpOnly` cookie of the site, and then a page of the site
-that is not a sign-in step. For the pages only, the site also includes the other subdomains of the
-same registrable domain (`tldts`, private suffixes kept apart), because some sites sign in on one
-subdomain and then show the page on another (#11219). The cookies and the page storage keep the
-scope above. This is a guess, so after that send the desktop reads the server's tab list. When the
-tab still shows a sign-in step, it opens the window's page in the tab (with `browser-navigation`) and reads the list again. The window closes only when the tab left the sign-in
-steps; otherwise it stays open and waits for the next cookie. Done sends without this check.
+The window does not send by itself. A site can show more steps after it sets its session cookie, for
+example a verification code on a page with no sign-in word in its address, so only Done sends
+(#17404). After a send that set cookies, when the window shows a page of the site that is not a
+sign-in step (`src/main/browser-sign-in-page.ts`) and the server tab still shows a sign-in step, the
+desktop opens the window's page in the tab (with `browser-navigation`). For the pages only, the site
+also includes the other subdomains of the same registrable domain (`tldts`, private suffixes kept
+apart), because some sites sign in on one subdomain and then show the page on another (#11219). The
+cookies and the page storage keep the scope above.
 The desktop discards the window's session after a send that set cookies, on Cancel, and at shutdown.
 A failed send keeps it, so Done can try again. The web client has no menu item: a web page cannot
 read the cookies of another site.
@@ -1049,7 +1070,7 @@ read the cookies of another site.
 Some sites keep the sign-in in the page storage (localStorage), not in a cookie (#8686). `storage` is
 null, or the origin of the window's page and its pairs, at most 1000 pairs and 262,144 characters in
 all. The window reads the page storage in its isolated world when the page is on the tab's host,
-at each check and at Done, and keeps the last copy, so a closed window still sends it. The host sets
+after each page load and at Done, and keeps the last copy, so a closed window still sends it. The host sets
 the cookies as `browser-sign-in` does. It writes the pairs only when the tab shows the same origin,
 keeps the other pairs of that origin, and loads the tab again when it set a cookie or a pair. A
 desktop uses this route when the server advertises the capability, and `browser-sign-in` with
@@ -1216,6 +1237,8 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `host-signal-home-v1` | Read (any member) the Signal servers of the host with the latency that the host measures, and choose (owner or admin) one or automatic. Protocol 10 only | `hostAdmin` |
 | `host-voice-model-v1` | Read the speech recognition model of the host and its downloads, and select, download, stop or remove a model. Owner or admin. Only a server in server mode, a hosted server or a server on a computer advertises it: the desktop app of a person keeps the model in its own Settings > Voice. Protocol 10 only | `hostAdmin` |
 | `host-turn-limits-v1` | Read and set the turns at the same time on the host (1 to 128, unlimited, or automatic) and the default task limit of an agent (1 to 64). Owner or admin. Protocol 9 only | `hostAdmin` |
+| `host-agent-limit-v1` | Read and set the most agents on the host (1 to 500, or the default 100). Owner or admin. Protocol 10 | `hostAdmin` |
+| `large-agent-lists-v1` | The client decodes agent lists of up to 500 agents. Above 100 agents, the host refuses a client without it. Protocol 10 | none |
 | `host-personality-v1` | Read (any member) and set (owner or admin) the response style of the agents | `hostAdmin` |
 | `host-key-rotation-v1` | Change the host's key. Owner only: an admin gets 403 | none: only the mobile app sends it |
 | `host-restart-v1` | Restart a self-hosted or hosted server now. Owner or admin. Only a host in server mode or a hosted server advertises it. Protocol 9 only | `hostAdmin` |
@@ -1339,6 +1362,22 @@ value can be above it; low memory still holds a new turn. `agentTaskLimit` is th
 agent with no limit of its own; `null` is `defaultAgentTaskLimit` (4). A save starts the turns that a
 higher limit lets start. `openbot status` shows the limit that runs.
 
+`host-agent-limit-v1` reads and sets the most agents on the host (`openbot-host-agent-limit-v1.json`,
+Server Settings › Agent defaults › Agents on this server). `limit` is 1 to 500; `null` is `defaultLimit`
+(100). `agentCount` is the number of agents now. A create, a duplicate, an import, a Hermes import and a
+transfer above the limit fail with "A host can have up to {limit} agents." (409 on the Team API) or
+"A server can have at most {limit} agents.". A lower limit does not remove agents; it only stops new ones.
+
+Releases before `large-agent-lists-v1` decode at most 100 agents in a list. While the host has more than
+100 agents, it answers each request of a client without `large-agent-lists-v1` (after the protocol gate)
+with 426 `client_update_required`, and closes its event socket with 1008: at the capability
+declaration, or at the next event for a socket that was open before. `/v1/compatibility`, an attachment
+upload (`POST /v1/attachments`), an attachment delete and a message to an agent stay open: their answers
+have no agent list, and the mobile share extension (protocol 9) uses only these. The
+desktop shows its compatibility screen; the web client, mobile and the browser extension show the error
+text. The developer decided on 2026-11-30 to refuse these clients only on a host with more than 100
+agents; a host with 100 or fewer agents serves them as before.
+
 `host-personality-v1` reads and sets how the agents of a server talk while they work
 (`openbot-server-personality-v1.json`, Server settings → Personality). `natural`, the default, tells
 the agents to send short updates between their steps, and the chat shows them as messages.
@@ -1377,6 +1416,19 @@ rebinds the owner of its team file and signs in as the new owner. Only a host in
 OpenBot does not host does this, because a desktop app must keep the account of the person at the
 computer.
 Agents, chats, provider sign-ins, saved keys, Vault logins and browser sign-ins stay on the server.
+
+The account host list (`GET /v2/remote/hosts/`) also sends `pendingIncomingTransfers`: the same
+records as `GET /v2/remote/owner-transfers/` (the live pending requests to the email of the caller),
+read in the same D1 batch with the `remote_owner_transfers_pending_email` index. The desktop, the web
+client and mobile keep the last list and show it in the prompt; they remove a request when it
+expires, and they do not call `GET /v2/remote/owner-transfers/` while the host list has the field.
+They get a new list each time they load the host list: on the 15-minute check and on each
+`account-servers-changed` event. The account service sends that event to the new owner when a
+request is made, accepted, cancelled or replaced by a request to another email, and to the earlier
+owner on accept and to the new owner on decline, so the other devices of that account remove the
+request. An older account service does not send the field; then the clients use
+`GET /v2/remote/owner-transfers/` as before. Before the first host list of a session the web client
+and mobile show no request, and do not call the route.
 
 `host-key-rotation-v1` lets the owner change the host's key from another device, with the same steps
 as Server settings → General → Server key on the host computer (`HostService.rotateIdentityKey`).
@@ -1807,7 +1859,7 @@ DELETE, end every session of the account, spend its open email and company sign-
 create for a person who exists sets `active` as a PATCH does. Off → on joins the person again,
 also after that revocation. A repeated on does not change a membership that the owner revoked.
 
-The daily retention task removes flows after 10 minutes, and codes after they expire or are used.
+The hourly retention task removes flows after 10 minutes, and codes after they expire or are used.
 
 Known limits:
 
@@ -1881,8 +1933,14 @@ creates them and the Customer Portal settings.
     Checkout and the license split subscription get the `default_tax_rates` of the Tax Rate with the
     metadata `openbot_vat=pl_standard` (`VAT_TAX_RATE`, made by `api:stripe:bootstrap`).
   - A VAT ID of another EU country gets reverse charge (`tax_exempt=reverse`, no Tax Rate) only after
-    the EU VIES REST service confirms it. An unknown ID returns 400 `vat_id_invalid`; no answer from
-    VIES returns 503 `vat_id_unverified`, and nothing changes. The Worker tries VIES up to 3 times in
+    the EU VIES REST service confirms it. An unknown ID returns 400 `vat_id_invalid`. When VIES does
+    not answer after its tries, or blocks the VAT ID or the caller, the `PUT` still saves the country and the `eu_vat` tax ID, but not as confirmed: the
+    buyer pays Polish VAT, the reply and the next `GET` have no VAT ID, and the operator alert
+    (`HOSTED_POOL_ALERT_WEBHOOK_URL`) gets a "VAT check" line with the customer and the VAT ID. The
+    operator checks the ID and can set reverse charge, or the buyer saves the ID again. When Stripe's
+    own check later marks the saved `eu_vat` ID `verified`, the next Checkout also gets reverse charge. An ID that was
+    confirmed before for this customer (by VIES, or `verified` by Stripe) keeps reverse charge, also with
+    an alert. The Worker tries VIES up to 3 times in
     20 seconds (9 seconds for each try), and checks again without `VIES_REQUESTER_VAT_ID` when VIES
     refuses it. It stops at once when VIES blocks the VAT ID or the caller (`VAT_BLOCKED`,
     `IP_BLOCKED`). Desktop and the web client wait 30 seconds for this `PUT`. The optional setting

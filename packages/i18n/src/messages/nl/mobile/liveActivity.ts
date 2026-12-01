@@ -12,6 +12,7 @@ export const messages = {
   "mobile.liveActivity.unread": { other: "{count} ongelezen" },
   "mobile.liveActivity.moreRequests": { one: "+{count} ander verzoek", other: "+{count} andere verzoeken" },
   "mobile.liveActivity.moreChats": { other: "+{count} meer" },
+  "mobile.liveActivity.planStep": "Stap {current} van {total}",
   "mobile.liveActivity.question.fallback": "{name} heeft een antwoord nodig.",
   "mobile.liveActivity.approval.fallback": "Bekijk de gevraagde actie voordat deze wordt uitgevoerd.",
   "mobile.liveActivity.takeover.fallback": "Voltooi de browserstap zodat de agent verder kan.",
