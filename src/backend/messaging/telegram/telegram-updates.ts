@@ -8,7 +8,7 @@ import type { TelegramChatState } from "./telegram-chats";
 
 export const TELEGRAM_CALLBACK_PREFIXES = { accept: "a:", decline: "d:", stop: "s:" } as const;
 
-const TELEGRAM_DIRECT_THREAD = "dm";
+export const TELEGRAM_DIRECT_THREAD = "dm";
 
 const START_COMMAND = /^\/start(?:@[A-Za-z0-9_]{1,64})?(?:\s+(\S+))?\s*$/u;
 
