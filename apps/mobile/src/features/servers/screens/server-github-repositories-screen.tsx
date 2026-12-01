@@ -50,7 +50,11 @@ export function ServerGitHubRepositoriesScreen() {
         />
       ) : null}
       {list.repositories.length === 0 ? (
-        <SettingsNote>{t("mobile.server.connectors.github.noRepositories")}</SettingsNote>
+        <SettingsNote>
+          {repositories.isError
+            ? errorMessage(repositories.error, t("mobile.server.connectors.github.repositoriesFailed"))
+            : t("mobile.server.connectors.github.noRepositories")}
+        </SettingsNote>
       ) : matches.length === 0 ? (
         <SettingsNote>{t("mobile.server.connectors.github.noMatch", { query: search.trim() })}</SettingsNote>
       ) : (

@@ -257,9 +257,11 @@ function RepositoriesSection(props: {
             <Show
               when={list().repositories.length > 0}
               fallback={
-                <Text class="integration-card-note" tone="muted" variant="caption">
-                  {t("connector.github.noRepositories")}
-                </Text>
+                <Show when={!props.repositoriesError}>
+                  <Text class="integration-card-note" tone="muted" variant="caption">
+                    {t("connector.github.noRepositories")}
+                  </Text>
+                </Show>
               }
             >
               <div class="integration-card-body">
