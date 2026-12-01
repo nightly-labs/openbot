@@ -19,14 +19,14 @@ Every event has these low-cardinality properties:
 - `surface`: `desktop`, `desktop_host`, `landing`, `web`, `mobile`, `extension`, `account_api`, or `signal`;
 - `environment`: currently `production` only;
 - `event_schema_version`: the integer schema generation of that surface: currently `14` on `desktop`,
-  `23` on `desktop_host`, `10` on `landing`, `26` on `account_api`, `5` on `mobile`, `2` on `web`, `1` on `extension`, and `2` on
+  `23` on `desktop_host`, `10` on `landing`, `26` on `account_api`, `5` on `mobile`, `2` on `web`, `2` on `extension`, and `2` on
   `signal`;
 - `app_version` and `platform` on desktop surfaces, and on `extension` (`platform: chrome`);
 - `acquisition_source` on landing surfaces: `direct`, `search`, `social`, `github`, or `other`;
 - `source_platform` on landing surfaces: an allowlisted platform name, or `unknown`.
 
 Each surface counts its own generations, so a report filters by `surface` and that surface's current
-generation. Host generation 23 adds `main_db_commit_ms_p95`, `main_db_commit_ms_max`, `main_db_commit_count` and `main_db_slow_commit_count` on `system_resources`. Host generation 22 adds `system_credit_media`. Desktop generation 14 adds `credits_card_action`. Signal generation 3 adds `network_in_bytes` and `network_out_bytes` on `signal_capacity`. Host generation 21 adds `signal_home` on `system_remote_connect`. Host generation 20 adds `window_gone_count` on `system_resources`. Host generation 19 adds `system_main_loop_profile`. Host generation 18 adds the app window heap figures (`window_js_heap_mb_p95`,
+generation. Extension generation 2 adds `kind: approval` with `decision: accept` or `decline` on `agent_input_action`. Host generation 23 adds `main_db_commit_ms_p95`, `main_db_commit_ms_max`, `main_db_commit_count` and `main_db_slow_commit_count` on `system_resources`. Host generation 22 adds `system_credit_media`. Desktop generation 14 adds `credits_card_action`. Signal generation 3 adds `network_in_bytes` and `network_out_bytes` on `signal_capacity`. Host generation 21 adds `signal_home` on `system_remote_connect`. Host generation 20 adds `window_gone_count` on `system_resources`. Host generation 19 adds `system_main_loop_profile`. Host generation 18 adds the app window heap figures (`window_js_heap_mb_p95`,
 `window_js_heap_total_mb_p95`, `window_dom_heap_mb_p95`, `window_array_buffer_mb_p95`,
 `window_dom_node_count_p95`) and `<group>_private_mb_p95` on `system_resources`. Host generation 17 adds the `service_<step>_ms` step times on `system_startup`. Host generation 16 adds `system_webhook_delivery`, `run_source` and the `webhook`
 `trigger_type` on `system_routine_run`, and `enabled_webhook_routine_count` and `webhook_route_count`
@@ -251,7 +251,7 @@ queue: an event that fails to send is dropped. Each extension event and property
 | `message_send` (extension) | Do users send messages from the side panel? | Extension. `target`: `chat`, `thread`, `new_thread` or `channel`; `result`: `succeeded` or `failed`. No text, agent or channel |
 | `voice_transcription` (extension) | Does dictation in the side panel work? | Extension. `result`, `audio_duration_seconds`, and `empty: true` when the server found no words |
 | `agent_action`, `channel_action`, `folder_action` (extension) | Do users make agents, channels and folders in the side panel? | Extension. `action`: `create` (agent) or `created` (channel, folder); `result`. No names |
-| `agent_input_action` (extension) | Do users answer agent questions in the side panel? | Extension. `kind: prompt`, `decision: answered`, `result` |
+| `agent_input_action` (extension) | Do users answer agent questions and approvals in the side panel? | Extension. `kind: prompt` with `decision: answered`; from extension generation 2 also `kind: approval` with `decision: accept` or `decline`; `result` |
 | `x_reply_action` | Do X replies reach the X agent? | Extension. `action`: `queued` (the reply is in the outbox), `sent` (the server has it), `retry` (an attempt failed; `reached` says if it may have reached the server), `dropped` (too old to send) or `notification_opened`. `attempts` is the count of failed attempts before. No post, handle or address |
 | `browser_sharing_action` | Do users remove the sites that they allowed? | Extension. `action`: `site_removed` (an "Always" site removed in the panel). No site |
 | `browser_sharing_ask` | How do users answer the shared-tab questions? | Extension. `kind`: `site`, `password`, `payment`, `download` or `sign-in`; `choice`: `once`, `always`, `deny` or `timeout`. No site, agent or action detail |
