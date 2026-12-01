@@ -48,6 +48,8 @@ export const messages = defineMessages("error.import", {
     one: "{name}: {count} skill is left out because its folder name is a full computer path.",
     other: "{name}: {count} skills are left out because their folder names are full computer paths.",
   },
+  "error.import.onlyFullPaths":
+    "All file names in the export are full computer paths, so nothing can be imported. Make the export again with the OpenBot export agent.",
   "error.import.empty": "The export is empty.",
   "error.import.remoteZipTooLarge": "To import into a joined server, the export must be a .zip under 100 MB.",
   "error.import.hostBusy": "The server is reading other exports. Try again in a few minutes.",
