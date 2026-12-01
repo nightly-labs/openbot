@@ -170,7 +170,10 @@ export interface MessagingAdapter {
   upload(
     target: MessageTarget,
     files: MessagingAnswerFile[],
-  ): Effect.Effect<{ skipped: string[]; firstId: string | null }, MessagingAdapterError>;
+  ): Effect.Effect<
+    { skipped: string[]; firstId: string | null; skipReasons?: ReadonlyMap<string, MessagingUploadSkip> },
+    MessagingAdapterError
+  >;
   postFileWithText?(
     target: MessageTarget,
     markdown: string,
@@ -261,6 +264,11 @@ export class TelegramCallError extends Error {
     this.code = `telegram_${errorCode}`;
   }
 }
+
+export type MessagingUploadSkip =
+  | { reason: "empty" | "unreadable" | "offline" | "no_answer" }
+  | { reason: "too_large"; limitBytes: number }
+  | { reason: "refused"; code: string };
 
 export class WhatsAppRefusedError extends Error {
   readonly code: string;
