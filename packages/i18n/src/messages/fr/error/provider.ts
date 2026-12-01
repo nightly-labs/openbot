@@ -7,9 +7,9 @@ export const messages = {
   "error.provider.computerUseConfig":
     "OpenBot n’a pas pu enregistrer Computer Use dans la configuration de Codex. Vérifiez que votre fichier config.toml de Codex est valide et accessible en écriture, puis redémarrez OpenBot. Vous pouvez désactiver Computer Use dans les réglages du coéquipier pour continuer sans.",
   "error.provider.codexSettingsRefused":
-    "Codex n’a pas accepté ses réglages, donc le message n’a pas démarré. Corrigez le problème que Codex signale ci-dessous, puis renvoyez le message.\n{detail}",
+    "Codex n’a pas accepté ses réglages. Corrigez le problème ci-dessous, puis renvoyez le message.\n{detail}",
   "error.provider.codexComputerUseSettingsRefused":
-    "Codex n’a pas accepté ses réglages, donc le message n’a pas démarré. Corrigez le problème que Codex signale ci-dessous, puis renvoyez le message. Vous pouvez désactiver Computer Use dans les réglages du coéquipier pour continuer sans.\n{detail}",
+    "Codex n’a pas accepté ses réglages. Corrigez le problème ci-dessous, puis renvoyez le message. Vous pouvez désactiver Computer Use dans les réglages du coéquipier pour continuer sans.\n{detail}",
   "error.provider.codexUnresponsive": "Codex ne répondait plus, OpenBot a donc arrêté son processus.",
   "error.provider.acpUnresponsive": "{provider} n’a pas répondu à temps, OpenBot a donc arrêté son processus.",
   "error.provider.acpSignInLost":

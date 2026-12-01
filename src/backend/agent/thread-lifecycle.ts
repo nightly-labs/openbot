@@ -1794,7 +1794,10 @@ function missingSessionFile(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
+const ABSOLUTE_FILE_PATH = /(?<![\w:/.~-])(?:[A-Za-z]:\\|\/)(?:[^\s\\/:"'`]+[\\/])+([^\s\\/:"'`]+)/gu;
+
 function codexRefusalReason(message: string): string | null {
   const reason = message.trim().replace(/\s+/gu, " ");
-  return reason && !isFixedSourceText(reason) ? shownFailureDetail(redactText(reason)) : null;
+  if (!reason || isFixedSourceText(reason)) return null;
+  return shownFailureDetail(redactText(reason).replace(ABSOLUTE_FILE_PATH, "$1"));
 }

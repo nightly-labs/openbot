@@ -7,9 +7,9 @@ export const messages = {
   "error.provider.computerUseConfig":
     "OpenBot kon Computerbesturing niet registreren in de configuratie van Codex. Controleer of je Codex-config.toml geldig en beschrijfbaar is en start OpenBot opnieuw. Je kunt Computerbesturing uitzetten in de instellingen van de teamgenoot om zonder door te gaan.",
   "error.provider.codexSettingsRefused":
-    "Codex accepteerde zijn instellingen niet, dus het bericht is niet gestart. Los het probleem op dat Codex hieronder meldt en stuur het bericht opnieuw.\n{detail}",
+    "Codex accepteerde zijn instellingen niet. Los het probleem hieronder op en stuur het bericht opnieuw.\n{detail}",
   "error.provider.codexComputerUseSettingsRefused":
-    "Codex accepteerde zijn instellingen niet, dus het bericht is niet gestart. Los het probleem op dat Codex hieronder meldt en stuur het bericht opnieuw. Je kunt Computerbesturing uitzetten in de instellingen van de teamgenoot om zonder door te gaan.\n{detail}",
+    "Codex accepteerde zijn instellingen niet. Los het probleem hieronder op en stuur het bericht opnieuw. Je kunt Computerbesturing uitzetten in de instellingen van de teamgenoot om zonder door te gaan.\n{detail}",
   "error.provider.codexUnresponsive": "Codex reageerde niet meer, dus OpenBot heeft het proces beëindigd.",
   "error.provider.acpUnresponsive": "{provider} reageerde niet op tijd, dus OpenBot heeft het proces beëindigd.",
   "error.provider.acpSignInLost":
