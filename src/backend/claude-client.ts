@@ -411,6 +411,7 @@ interface ActiveTurn {
   promptStarted: boolean;
   lastActivityAt: number;
   stalled: boolean;
+  hostCallsStoppedAt: number | null;
   hostRequests: number;
   personRequests: number;
   stopRequested: boolean;
@@ -505,6 +506,20 @@ const CLAUDE_TURN_STALL_MS = 15 * 60_000;
 const CLAUDE_TOOL_STALL_MS = 60 * 60_000;
 
 const CLAUDE_STALL_CHECK_MS = 60_000;
+
+const CLAUDE_STOPPED_HOST_CALL_GRACE_MS = 2 * 60_000;
+
+const STALLED_HOST_CALL = "stalled-host-call";
+
+const STALLED_HOST_CALL_RESULT: CallToolResult = {
+  content: [
+    {
+      type: "text",
+      text: `OpenBot stopped this tool call because it sent no answer for ${CLAUDE_TOOL_STALL_MS / 60_000} minutes. Its action can be incomplete. Check the result before you call the tool again.`,
+    },
+  ],
+  isError: true,
+};
 
 const CLAUDE_TURN_DROP_TIMEOUT = "10 seconds";
 
@@ -1113,12 +1128,27 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       }
       const silentFor = Date.now() - turn.lastActivityAt;
       const limit = turn.toolCalls.size > 0 || runtime.compacting ? CLAUDE_TOOL_STALL_MS : CLAUDE_TURN_STALL_MS;
-      if (turn.stopRequested || silentFor < limit || this.#threads.get(runtime.id) !== runtime) continue;
+      if (turn.stopRequested || this.#threads.get(runtime.id) !== runtime) continue;
+      if (turn.hostCallsStoppedAt === null) {
+        if (silentFor < limit) continue;
+        if (turn.hostToolCalls.size > 0) {
+          queryLogger.warn("Stopped OpenBot tool calls that sent nothing past the stall limit.", {
+            threadId: runtime.id,
+            silentForMinutes: Math.floor(silentFor / 60_000),
+            openHostRequests: turn.hostRequests,
+          });
+          turn.hostCallsStoppedAt = Date.now();
+          for (const hostToolCall of turn.hostToolCalls) hostToolCall.abort(STALLED_HOST_CALL);
+          turn.hostToolCalls.clear();
+          continue;
+        }
+      } else if (Date.now() - turn.hostCallsStoppedAt < CLAUDE_STOPPED_HOST_CALL_GRACE_MS) continue;
       queryLogger.warn("Closed a Claude query that sent nothing past the stall limit.", {
         threadId: runtime.id,
         silentForMinutes: Math.floor(silentFor / 60_000),
         openToolCalls: turn.toolCalls.size,
         openHostRequests: turn.hostRequests,
+        stoppedHostCalls: turn.hostCallsStoppedAt !== null,
       });
       turn.stalled = true;
       for (const hostToolCall of turn.hostToolCalls) hostToolCall.abort();
@@ -2280,6 +2310,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       promptStarted: false,
       lastActivityAt: Date.now(),
       stalled: false,
+      hostCallsStoppedAt: null,
       hostRequests: 0,
       personRequests: 0,
       stopRequested: false,
@@ -2485,7 +2516,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     message: ClaudeStreamMessage,
   ) {
     runtime.lastOutputAt = Date.now();
-    if (runtime.activeTurn && !isToolHeartbeat(message)) runtime.activeTurn.lastActivityAt = runtime.lastOutputAt;
+    if (runtime.activeTurn && !isToolHeartbeat(message)) {
+      runtime.activeTurn.lastActivityAt = runtime.lastOutputAt;
+      runtime.activeTurn.hostCallsStoppedAt = null;
+    }
     runtime.answered = true;
     if (!message.parent_tool_use_id) for (const uuid of takenMessageIds(message)) runtime.unreadSteers.delete(uuid);
     if (message.type === "command_lifecycle") {
@@ -3451,7 +3485,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     ).pipe(
       Effect.ensuring(Effect.sync(() => turn?.hostToolCalls.delete(hostToolCall))),
       toProviderClientOperationError,
+      Effect.catch((error) =>
+        hostToolCall.signal.reason === STALLED_HOST_CALL ? Effect.succeed(STALLED_HOST_CALL) : Effect.fail(error),
+      ),
     );
+    if (result === STALLED_HOST_CALL) return STALLED_HOST_CALL_RESULT;
     if (!isRecord(result)) return { content: [{ type: "text" as const, text: String(result) }] };
     const content: CallToolResult["content"] = [];
     if (Array.isArray(result.contentItems)) {
