@@ -135,7 +135,7 @@ interface ReporterConfig {
   clientId: string;
   clientSecret: string;
   turnMetricsUrl: string;
-  signalMetricsUrl: string;
+  signalMetricsUrls: string[];
   signalMetricsToken: string;
   turnHost: string;
   intervalMilliseconds: number;
@@ -154,7 +154,10 @@ function readConfig(environment: Record<string, string | undefined>): ReporterCo
     clientId,
     clientSecret,
     turnMetricsUrl: environment.TURN_METRICS_URL ?? "http://127.0.0.1:9641/metrics",
-    signalMetricsUrl: environment.SIGNAL_METRICS_URL ?? "http://127.0.0.1:9642/metrics",
+    signalMetricsUrls: (environment.SIGNAL_METRICS_URL?.trim() || "http://127.0.0.1:9642/metrics")
+      .split(",")
+      .map((url) => url.trim())
+      .filter(Boolean),
     signalMetricsToken,
     turnHost,
     intervalMilliseconds: Number(environment.CAPACITY_REPORT_INTERVAL_MS) || SAMPLE_INTERVAL_MILLISECONDS,
@@ -171,9 +174,11 @@ const report = Effect.fn("CapacityReport.report")(function* (
     [
       readNetwork(config),
       request(config.turnMetricsUrl, "turn"),
-      request(config.signalMetricsUrl, "signal", {
-        headers: { Authorization: `Bearer ${config.signalMetricsToken}` },
-      }),
+      Effect.firstSuccessOf(
+        config.signalMetricsUrls.map((url) =>
+          request(url, "signal", { headers: { Authorization: `Bearer ${config.signalMetricsToken}` } }),
+        ),
+      ),
     ],
     { concurrency: "unbounded" },
   );
@@ -191,6 +196,7 @@ const report = Effect.fn("CapacityReport.report")(function* (
   base.webhook = counters;
   if (previous) Object.assign(properties, webhookInterval(signal, previous, counters));
   Object.assign(properties, networkInterval(base.network, network));
+  if (network) base.network = network;
   for (const type of ALLOCATION_TYPES.values()) properties[`turn_allocations_${type}`] = 0;
   for (const sample of samples(turn, "turn_total_allocations")) {
     const type = ALLOCATION_TYPES.get(sample.type);
@@ -205,7 +211,6 @@ const report = Effect.fn("CapacityReport.report")(function* (
     },
     body: JSON.stringify({ type: "track", payload: { name: "signal_capacity", properties } }),
   });
-  if (network) base.network = network;
 });
 
 const main = Effect.gen(function* () {

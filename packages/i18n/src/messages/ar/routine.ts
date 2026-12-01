@@ -401,7 +401,7 @@ export const messages = {
   "routine.webhook.secretGiven": "أصبح لدى {name} سر التوقيع الجديد.",
   "routine.webhook.stepDone": "تم",
   "routine.webhook.stepUrl": "انسخ نقطة النهاية إلى الخدمة المرسِلة",
-  "routine.webhook.stepUrlHint": "يرسل المرسل طلب POST بنص JSON لا يتجاوز 64 KiB.",
+  "routine.webhook.stepUrlHint": "يرسل المرسل طلب POST بنص JSON لا يتجاوز 512 KiB.",
   "routine.webhook.saveForUrl": "الحفظ والحصول على نقطة النهاية",
   "routine.webhook.stepSecret": "أضف سر التوقيع إلى المرسل",
   "routine.webhook.stepSecretHint": "يوقّع المرسل كل طلب بهذا السر. يرفض OpenBot أي طلب بلا توقيع صالح.",

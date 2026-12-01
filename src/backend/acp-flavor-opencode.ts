@@ -31,6 +31,12 @@ function openCodeFinishedCompaction(update: SessionUpdate): string | null {
   return typeof compaction.messageId === "string" && compaction.messageId ? compaction.messageId : null;
 }
 
+function isOpenCodeAttemptRetry(update: SessionUpdate): boolean {
+  if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return false;
+  const retry = update._meta["opencode/retry"];
+  return isRecord(retry) && typeof retry.attempt === "number";
+}
+
 const OPENCODE_RETRY_TYPES: ReadonlyMap<string, boolean> = new Map([
   ["provider.internal", false],
   ["provider.timeout", false],
@@ -316,6 +322,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   reopenKeepsPrompts: true,
   modelRetryUpdate: isOpenCodeTimeoutRetry,
   retryUpdate: openCodeRetryUpdate,
+  attemptRetry: isOpenCodeAttemptRetry,
   finishedCompaction: openCodeFinishedCompaction,
   messagePerId: true,
   mcpServersPerDirectory: true,

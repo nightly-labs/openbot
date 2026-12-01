@@ -100,7 +100,7 @@ function contents(db: DatabaseSync): Contents {
   const tables = db
     .prepare(
       `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'
-       AND name NOT IN ('schema_migrations', 'sync_message_changes') AND name NOT LIKE 'agent_memory_search%'
+       AND name NOT IN ('schema_migrations', 'sync_message_changes') AND name NOT LIKE 'agent_memory_search%' AND name NOT LIKE 'thread_message_search%'
        ORDER BY name`,
     )
     .all()

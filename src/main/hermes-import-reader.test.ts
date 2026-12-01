@@ -67,6 +67,7 @@ describe("Hermes import reader", () => {
     const profiles = await Effect.runPromise(readHermesProfiles(root, "UTC"));
     const agents: HermesImportAgents = {
       listAgents: () => [],
+      agentLimit: () => 100,
       listMcpServers: () => [],
       createAgentProfile: () => Effect.die("unused"),
       updateAgent: () => Effect.die("unused"),
