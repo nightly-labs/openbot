@@ -11,6 +11,7 @@ export const messages = {
   "error.auth.chatColorUnavailable": "账户服务暂不支持聊天颜色。请稍后重试。",
   "error.auth.accountChangedDuringRegister": "注册该服务器期间，已登录的账号发生了变更。",
   "error.auth.hostCredentialUnavailable": "远程主机凭据不可用，请重新注册该主机。",
+  "error.auth.earlierCodeExpired": "此验证码已过期，请使用最新邮件中的验证码。",
   "error.auth.codeNotVerified": "无法验证登录验证码。",
   "error.auth.serviceError": "账号服务返回了错误。",
   "error.auth.serviceUnreachable": "OpenBot 无法连接账号服务。请检查网络连接后重试。",

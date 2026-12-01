@@ -15,6 +15,7 @@ export const messages = {
     "Das angemeldete Konto wurde während der Registrierung dieses Servers geändert.",
   "error.auth.hostCredentialUnavailable":
     "Die Zugangsdaten des entfernten Hosts sind nicht verfügbar. Registriere den Host erneut.",
+  "error.auth.earlierCodeExpired": "Dieser Code ist abgelaufen. Verwende den Code aus deiner neuesten E-Mail.",
   "error.auth.codeNotVerified": "Der Anmeldecode konnte nicht überprüft werden.",
   "error.auth.serviceError": "Der Kontodienst hat einen Fehler zurückgegeben.",
   "error.auth.serviceUnreachable":

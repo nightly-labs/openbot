@@ -65,11 +65,20 @@ export interface D1AuthRepositoryOptions {
 interface ChallengeRow {
   email: string;
   code_hash: string;
+  source_ip_hash: string;
+  created_at: number;
   expires_at: number;
   failed_attempts: number;
   max_attempts: number;
   consumed_at: number | null;
   delivery_state: EmailChallengeDeliveryState;
+}
+
+interface EarlierChallengeScope {
+  email: string;
+  sourceIpHash: string;
+  createdAt: number;
+  idHash: string;
 }
 
 interface HostBindingRow {
@@ -82,6 +91,7 @@ interface HostBindingRow {
 
 const SESSION_ACTIVITY_UPDATE_INTERVAL_MS = 60 * 60_000;
 const SESSION_ACTIVITY_WRITES_KEPT = 10_000;
+const EARLIER_CHALLENGE_LIMIT = 20;
 const sessionActivityWrites = new WeakMap<D1Database, Map<string, number>>();
 export const DELETE_ACCOUNT_ACTIVE_DAYS_SQL = "DELETE FROM account_active_days WHERE account_id = ?";
 
@@ -229,6 +239,31 @@ export class D1AuthRepository implements AuthRepository {
     if (this.#sessionCache) yield* this.#sessionCache.forget(changed, now);
   });
 
+  readonly #earlierChallengeWithCode = Effect.fn("D1AuthRepository.earlierChallengeWithCode")(function* (
+    this: D1AuthRepository,
+    scope: EarlierChallengeScope,
+    codeHash: string,
+    now: number,
+  ): Effect.fn.Return<{ idHash: string; expired: boolean } | null, AuthStoreError, AuthDatabase> {
+    const database = yield* AuthDatabase;
+    const rows = yield* storeCall(() =>
+      database
+        .prepare(
+          `SELECT id_hash, code_hash, expires_at FROM email_login_challenges
+         WHERE email = ? AND source_ip_hash = ? AND created_at <= ? AND id_hash != ? AND consumed_at IS NULL
+           AND delivery_state != 'failed' AND failed_attempts < max_attempts
+         ORDER BY created_at DESC LIMIT ?`,
+        )
+        .bind(scope.email, scope.sourceIpHash, scope.createdAt, scope.idHash, EARLIER_CHALLENGE_LIMIT)
+        .all<{ id_hash: string; code_hash: string; expires_at: number }>(),
+    );
+    const matches = rows.results.filter((row) => constantTimeEqual(row.code_hash, codeHash));
+    const open = matches.find((row) => row.expires_at > now);
+    if (open) return { idHash: open.id_hash, expired: false };
+    const expired = matches[0];
+    return expired ? { idHash: expired.id_hash, expired: true } : null;
+  });
+
   readonly latestEmailChallengeAt = Effect.fn("D1AuthRepository.latestEmailChallengeAt")(
     function* (this: D1AuthRepository, email: string): Effect.fn.Return<number | null, AuthStoreError, AuthDatabase> {
       const database = yield* AuthDatabase;
@@ -366,7 +401,8 @@ export class D1AuthRepository implements AuthRepository {
       const challenge = yield* storeCall(() =>
         database
           .prepare(
-            `SELECT email, code_hash, expires_at, failed_attempts, max_attempts, consumed_at, delivery_state
+            `SELECT email, code_hash, source_ip_hash, created_at, expires_at, failed_attempts, max_attempts,
+              consumed_at, delivery_state
          FROM email_login_challenges WHERE id_hash = ?`,
           )
           .bind(input.idHash)
@@ -379,7 +415,17 @@ export class D1AuthRepository implements AuthRepository {
       if (challenge.failed_attempts >= challenge.max_attempts) {
         return { status: "too_many_attempts" };
       }
-      if (!constantTimeEqual(challenge.code_hash, input.codeHash)) {
+      const scope: EarlierChallengeScope = {
+        email: challenge.email,
+        sourceIpHash: challenge.source_ip_hash,
+        createdAt: challenge.created_at,
+        idHash: input.idHash,
+      };
+      const namedMatch = constantTimeEqual(challenge.code_hash, input.codeHash);
+      const earlierMatch = namedMatch ? null : yield* this.#earlierChallengeWithCode(scope, input.codeHash, input.now);
+      if (earlierMatch?.expired) return { status: "earlier_code_expired" };
+      const matchedIdHash = namedMatch ? input.idHash : (earlierMatch?.idHash ?? null);
+      if (matchedIdHash === null) {
         const result = yield* storeCall(() =>
           database
             .prepare(
@@ -402,7 +448,7 @@ export class D1AuthRepository implements AuthRepository {
          WHERE id_hash = ? AND delivery_state != 'failed' AND consumed_at IS NULL
            AND expires_at > ? AND failed_attempts < max_attempts`,
           )
-          .bind(input.now, input.idHash, input.now)
+          .bind(input.now, matchedIdHash, input.now)
           .run(),
       );
       if (consumed.meta.changes !== 1) return { status: "invalid" };
@@ -432,6 +478,15 @@ export class D1AuthRepository implements AuthRepository {
       } else {
         yield* storeCall(() => insertSession.run());
       }
+      yield* storeCall(() =>
+        database
+          .prepare(
+            `UPDATE email_login_challenges SET consumed_at = ?
+         WHERE email = ? AND source_ip_hash = ? AND created_at <= ? AND consumed_at IS NULL`,
+          )
+          .bind(input.now, scope.email, scope.sourceIpHash, scope.createdAt)
+          .run(),
+      );
       return {
         status: "verified",
         session: { sessionToken: input.session.token, user },

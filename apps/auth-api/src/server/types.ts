@@ -252,7 +252,7 @@ export interface ContactMessageDelivery {
 
 export type EmailVerificationResult =
   | { status: "verified"; session: { sessionToken: string; user: AuthUser }; created: boolean }
-  | { status: "invalid" | "expired" | "too_many_attempts" };
+  | { status: "invalid" | "expired" | "earlier_code_expired" | "too_many_attempts" };
 
 export type EmailChallengeDeliveryState = "pending" | "sent" | "failed";
 

@@ -11,6 +11,7 @@ export const messages = {
   "error.auth.chatColorUnavailable": "שירות החשבון עדיין אינו תומך בצבעי צ'אט. יש לנסות שוב מאוחר יותר.",
   "error.auth.accountChangedDuringRegister": "החשבון המחובר השתנה בזמן רישום השרת הזה.",
   "error.auth.hostCredentialUnavailable": "פרטי הגישה של המארח המרוחק אינם זמינים. יש לרשום את המארח שוב.",
+  "error.auth.earlierCodeExpired": "תוקף הקוד הזה פג. יש להשתמש בקוד מהאימייל האחרון.",
   "error.auth.codeNotVerified": "לא ניתן היה לאמת את קוד ההתחברות.",
   "error.auth.serviceError": "שירות החשבון החזיר שגיאה.",
   "error.auth.serviceUnreachable": "OpenBot לא הצליח להגיע לשירות החשבון. יש לבדוק את החיבור ולנסות שוב.",

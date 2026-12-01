@@ -11,6 +11,7 @@ export const messages = defineMessages("error.auth", {
   "error.auth.chatColorUnavailable": "The account service does not support chat colors yet. Try again later.",
   "error.auth.accountChangedDuringRegister": "The signed-in account changed while this server was being registered.",
   "error.auth.hostCredentialUnavailable": "The remote host credential is unavailable. Register the host again.",
+  "error.auth.earlierCodeExpired": "This code expired. Use the code from your newest email.",
   "error.auth.codeNotVerified": "The sign-in code could not be verified.",
   "error.auth.serviceError": "The account service returned an error.",
   "error.auth.serviceUnreachable":

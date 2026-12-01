@@ -14,6 +14,7 @@ export const messages = {
   "error.auth.accountChangedDuringRegister":
     "Аккаунт, в который выполнен вход, изменился во время регистрации этого сервера.",
   "error.auth.hostCredentialUnavailable": "Учётные данные удалённого хоста недоступны. Зарегистрируйте хост заново.",
+  "error.auth.earlierCodeExpired": "Срок действия этого кода истёк. Используйте код из последнего письма.",
   "error.auth.codeNotVerified": "Не удалось проверить код входа.",
   "error.auth.serviceError": "Служба аккаунтов вернула ошибку.",
   "error.auth.serviceUnreachable":

@@ -15,6 +15,7 @@ export const messages = {
   "error.auth.accountChangedDuringRegister": "A conta conectada mudou durante o registro deste servidor.",
   "error.auth.hostCredentialUnavailable":
     "A credencial do computador anfitrião remoto está indisponível. Registre o computador anfitrião novamente.",
+  "error.auth.earlierCodeExpired": "Este código expirou. Use o código do seu e-mail mais recente.",
   "error.auth.codeNotVerified": "Não foi possível verificar o código de login.",
   "error.auth.serviceError": "O serviço de contas retornou um erro.",
   "error.auth.serviceUnreachable":
