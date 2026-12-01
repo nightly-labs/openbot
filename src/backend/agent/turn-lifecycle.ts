@@ -2879,7 +2879,9 @@ export class TurnLifecycle {
           turnId,
           snapshot,
           runAgain,
-          (failedOver && mayContinue) || (runsAgainHere && !mayRunAgain) ? yield* continuedWork : undefined,
+          (failedOver && (mayContinue || sentMessages.length > 0)) || (runsAgainHere && !mayRunAgain)
+            ? yield* continuedWork
+            : undefined,
           running?.failureReports,
         );
         if (marksFailure) yield* this.#markFailed(agentId, model, failover, windowReset);
