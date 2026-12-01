@@ -75,6 +75,7 @@ import {
   verifyRemoteServiceSignature,
 } from "./remote-control-plane";
 import { SessionCache } from "./session-cache";
+import { sessionTruth } from "./session-truth";
 import { SkillMarketplace, SkillMarketplaceError } from "./skill-marketplace";
 import { SlackAppError, SlackAppService } from "./slack-app";
 import { SOURCE_IP_RETRY_AFTER_SECONDS, sourceIpAllowances } from "./source-ip-rate-limit";
@@ -112,7 +113,10 @@ export function requestAuthService(): AuthService {
   const exposeDevelopmentCode = bindings.AUTH_EXPOSE_DEVELOPMENT_CODE === "true";
   const analytics = accountAnalytics(bindings);
   return new AuthService({
-    repository: new D1AuthRepository(bindings.DB, { sessionCache: new SessionCache(bindings.DB) }),
+    repository: new D1AuthRepository(bindings.DB, {
+      sessionCache: new SessionCache(bindings.DB),
+      sessionTruth: sessionTruth(bindings, schedule),
+    }),
     accessTokenSecret: bindings.SITE_REPORT_HASH_SECRET,
     delivery: exposeDevelopmentCode ? null : createEmailCodeDelivery(bindings, analytics),
     exposeDevelopmentCode,
@@ -139,6 +143,7 @@ export function requestCompanySignIn(): CompanySignInService {
     revokeMembership: (actorUserId, hostId, membershipId) =>
       remote().changeMembership(actorUserId, { hostId, membershipId, revoke: true }).pipe(Effect.asVoid),
     joinServer: (hostId, userId, options) => remote().joinByCompanySignIn(hostId, userId, options),
+    sessionTruth: sessionTruth(bindings, schedule),
   });
 }
 
@@ -615,6 +620,7 @@ export function requestWatchSessions(): WatchSessions {
   return new WatchSessions({
     database: bindings.DB,
     now: () => Date.now(),
+    sessionTruth: sessionTruth(bindings, schedule),
     issueTicket: (input) => Effect.suspend(() => requestRemoteControlPlane().issueWatchTicket(input)),
     allowTicket: limiter
       ? (watchSessionId) =>
