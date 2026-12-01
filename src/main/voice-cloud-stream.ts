@@ -13,6 +13,7 @@ const OPEN_TIMEOUT_MS = 15_000;
 const FINAL_SEGMENT_TIMEOUT_MS = 10_000;
 const QUIET_FINISH_MS = 1_500;
 const IDLE_TIMEOUT_MS = 15_000;
+const ALL_SEGMENTS_DEADLINE_MS = 30_000;
 
 export interface VoiceStreamSocket {
   send(text: string): void;
@@ -97,6 +98,8 @@ export class ScribeRealtimeSession {
   #settleReady: { resolve: () => void; reject: (failure: VoiceStreamFailure) => void } | null = null;
   #settleFinish: ((outcome: VoiceStreamFailure | null) => void) | null = null;
   #finishTimer: NodeJS.Timeout | null = null;
+  #deadlineTimer: NodeJS.Timeout | null = null;
+  #allSegments = false;
   #idleTimer: NodeJS.Timeout | null = null;
   #openTimer: NodeJS.Timeout | null;
 
@@ -131,10 +134,11 @@ export class ScribeRealtimeSession {
     this.#sendChunk(Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength).toString("base64"), false);
   }
 
-  async finish(): Promise<string> {
+  async finish({ allSegments = false }: { allSegments?: boolean } = {}): Promise<string> {
     if (this.#state.phase === "failed") throw this.#state.failure;
     if (this.#state.phase !== "streaming") throw new VoiceStreamFailure(sourceText("error.voice.cloud.streamEnded"));
     this.#state = { phase: "finishing" };
+    this.#allSegments = allSegments;
     if (this.#idleTimer) clearTimeout(this.#idleTimer);
     this.#idleTimer = null;
     const done = new Promise<VoiceStreamFailure | null>((resolve) => {
@@ -142,6 +146,7 @@ export class ScribeRealtimeSession {
     });
     this.#sendChunk("", true);
     this.#armFinishTimer();
+    if (allSegments) this.#deadlineTimer = setTimeout(() => this.#endFinish(null), ALL_SEGMENTS_DEADLINE_MS);
     const failure = await done;
     this.#socket.close();
     if (failure) throw failure;
@@ -202,15 +207,20 @@ export class ScribeRealtimeSession {
       this.#committed.push(text);
       this.#partial = "";
       this.#textChanged();
-      if (this.#state.phase === "finishing") this.#endFinish(null);
+      if (this.#state.phase === "finishing") this.#segmentEnded();
       return;
     }
     if (type === "warning" || type.startsWith("committed_transcript_") || type === "edited_transcript") return;
     if (this.#state.phase === "finishing" && (type === "commit_throttled" || type === "insufficient_audio_activity")) {
-      this.#endFinish(null);
+      this.#segmentEnded();
       return;
     }
     this.#fail(type);
+  }
+
+  #segmentEnded(): void {
+    if (this.#allSegments) this.#armFinishTimer();
+    else this.#endFinish(null);
   }
 
   #textChanged(): void {
@@ -248,7 +258,7 @@ export class ScribeRealtimeSession {
     logger.warn("ElevenLabs ended a dictation stream.", { category });
     const failure = failureFor(category);
     if (this.#state.phase === "finishing") {
-      this.#endFinish(failure);
+      this.#endFinish(this.#allSegments && this.text ? null : failure);
       return;
     }
     this.#state = { phase: "failed", failure };
@@ -267,8 +277,10 @@ export class ScribeRealtimeSession {
     if (this.#openTimer) clearTimeout(this.#openTimer);
     if (this.#finishTimer) clearTimeout(this.#finishTimer);
     if (this.#idleTimer) clearTimeout(this.#idleTimer);
+    if (this.#deadlineTimer) clearTimeout(this.#deadlineTimer);
     this.#openTimer = null;
     this.#finishTimer = null;
     this.#idleTimer = null;
+    this.#deadlineTimer = null;
   }
 }
