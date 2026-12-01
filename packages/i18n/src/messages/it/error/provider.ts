@@ -622,6 +622,8 @@ export const messages = {
   "error.provider.acpModelNotOffered":
     "{provider} non offre {model} al momento. Scegli un altro modello per questo agente, poi riprova.",
   "error.provider.piStopped": "Pi non è in esecuzione. Connetti Pi e riprova.",
+  "error.provider.piStartTimeout":
+    "{provider} ha impiegato troppo tempo ad avviarsi. Riavvia {provider} per riprovare.",
   "error.provider.piSessionMissing": "Il file della sessione di Pi non è disponibile su questo computer.",
   "error.provider.piResumeCancelled": "Pi ha annullato la ripresa della sessione. Riprova.",
   "error.provider.piSessionIdentity":
