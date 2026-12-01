@@ -42,6 +42,8 @@ internal object LiveUpdates {
   private const val AGENT_STATE_FILE = "live-update-agent.json"
   private const val VOICE_CALL_STATE_FILE = "live-update-voice-call.json"
   private const val KEYS_FILE = "live-update-keys.json"
+  private const val CLOCK_PREFERENCES = "openbot.live-updates.clock"
+  private const val HOST_CLOCK_OFFSET = "hostOffsetSeconds"
   private const val STALE_TINT = "#8E8E93"
   private const val MAX_ACTIONS = 3
   private const val AVATAR_PIXELS = 192
@@ -54,7 +56,7 @@ internal object LiveUpdates {
   fun showAgent(context: Context, props: String, staleAt: Long?): Long {
     synchronized(lock) {
       val startedAt = System.currentTimeMillis()
-      postAgent(context, JSONObject(props), startedAt, staleAt, 0)
+      postAgent(context, JSONObject(props), startedAt, staleAt, localUpdatedAt(context, 0))
       return startedAt
     }
   }
@@ -63,7 +65,8 @@ internal object LiveUpdates {
     synchronized(lock) {
       if (!agentShown(context)) return false
       val state = readState(context, AGENT_STATE_FILE) ?: return false
-      postAgent(context, JSONObject(props), state.optLong("startedAt"), staleAt, state.optLong("updatedAt"))
+      val updatedAt = localUpdatedAt(context, state.optLong("updatedAt"))
+      postAgent(context, JSONObject(props), state.optLong("startedAt"), staleAt, updatedAt)
       return true
     }
   }
@@ -98,6 +101,7 @@ internal object LiveUpdates {
       if (!agentShown(context)) return
       val state = readState(context, AGENT_STATE_FILE) ?: return
       if (timestamp < state.optLong("updatedAt")) return
+      saveHostClockOffset(context, timestamp)
       if (data["liveUpdate"] == "end") {
         NotificationManagerCompat.from(context).cancel(AGENT_NOTIFICATION_ID)
         cancelStale(context, KIND_AGENT)
@@ -268,6 +272,20 @@ internal object LiveUpdates {
     val avatar = props.optString("avatar")
     avatarBitmap(context, avatar, circle = props.optBoolean("photo"))?.let { builder.setLargeIcon(it) }
     return builder.build()
+  }
+
+  private fun localUpdatedAt(context: Context, previous: Long): Long {
+    val preferences = context.getSharedPreferences(CLOCK_PREFERENCES, Context.MODE_PRIVATE)
+    if (!preferences.contains(HOST_CLOCK_OFFSET)) return previous
+    val hostNow = System.currentTimeMillis() / 1_000 + preferences.getLong(HOST_CLOCK_OFFSET, 0)
+    return maxOf(previous, hostNow)
+  }
+
+  private fun saveHostClockOffset(context: Context, hostTimestamp: Long) {
+    context.getSharedPreferences(CLOCK_PREFERENCES, Context.MODE_PRIVATE)
+      .edit()
+      .putLong(HOST_CLOCK_OFFSET, hostTimestamp - System.currentTimeMillis() / 1_000)
+      .apply()
   }
 
   private fun baseBuilder(context: Context, tint: Int, startedAt: Long, ongoing: Boolean): NotificationCompat.Builder =
