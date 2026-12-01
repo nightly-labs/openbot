@@ -353,7 +353,7 @@ async function whisperText(loaded: LoadedRecognizer, samples: Float32Array): Pro
   const text = await decode(loaded, samples);
   if (!isRepetitive(text)) return text;
   if (loaded.language && loaded.language !== "en") {
-    const automatic = await decode(loaded, samples, { languageCandidates: `${loaded.language},en` }).catch(() => "");
+    const automatic = await decode(loaded, samples, `${loaded.language},en`).catch(() => "");
     if (automatic && !isRepetitive(automatic)) return automatic;
   }
   return withoutRepeatLoops(text);
@@ -395,16 +395,15 @@ function withoutRepeatLoops(text: string): string {
 async function decode(
   { addon, recognizer, engine, language }: LoadedRecognizer,
   samples: Float32Array,
-  automatic?: { languageCandidates: string },
+  languageCandidates?: string,
 ): Promise<string> {
   try {
     const stream = addon.createOfflineStream(recognizer);
     if (engine === "cohere-transcribe") addon.offlineStreamSetOption(stream, "language", language || "en");
     if (engine === "whisper") addon.offlineStreamSetOption(stream, "max_tokens_per_second", WHISPER_TOKENS_PER_SECOND);
-    if (automatic) {
+    if (languageCandidates) {
       addon.offlineStreamSetOption(stream, "language", "");
-      if (automatic.languageCandidates)
-        addon.offlineStreamSetOption(stream, "language_candidates", automatic.languageCandidates);
+      addon.offlineStreamSetOption(stream, "language_candidates", languageCandidates);
     }
     addon.acceptWaveformOffline(stream, { samples, sampleRate: SAMPLE_RATE });
     await addon.decodeOfflineStreamAsync(recognizer, stream);
