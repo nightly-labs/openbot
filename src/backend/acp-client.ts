@@ -5189,7 +5189,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             .map(([toolCallId]) => toolCallKey(sessionId, toolCallId))
         : [];
     const stoppedWaiting = new AbortController();
-    for (const call of serverToolCalls) this.#openQuestionToolCalls.set(call, stoppedWaiting);
+    const toolCallEnded = new AbortController();
+    toolCallEnded.signal.addEventListener("abort", () => stoppedWaiting.abort(), { once: true });
+    for (const call of serverToolCalls) this.#openQuestionToolCalls.set(call, toolCallEnded);
     const result = yield* this.#waitForUser(
       turn,
       this.#serverRequests.call(
@@ -5206,7 +5208,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       Effect.ensuring(
         Effect.sync(() => {
           for (const call of serverToolCalls)
-            if (this.#openQuestionToolCalls.get(call) === stoppedWaiting) this.#openQuestionToolCalls.delete(call);
+            if (this.#openQuestionToolCalls.get(call) === toolCallEnded) this.#openQuestionToolCalls.delete(call);
         }),
       ),
     );

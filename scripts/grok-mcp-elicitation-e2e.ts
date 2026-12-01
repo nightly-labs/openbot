@@ -252,6 +252,8 @@ try {
       knownAgentIds: () => [AGENT],
     }),
     workspaceSandboxed: () => false,
+    lateAnswerTarget: () => ({}),
+    sendLateAnswer: () => {},
     emit: (event: AgentEvent) => {
       if (event.type === "agent-input-resolved" && event.kind === "prompt") closedPrompts.push(String(event.requestId));
       if (event.type !== "prompt") return;
