@@ -215,6 +215,17 @@ export interface LocalServerAttachInput {
   password: string;
 }
 
+export interface LocalDaemonConnectInput {
+  serverId: string;
+  serverName: string;
+  apiUrl: string;
+  fingerprint: string;
+  publicKey: string;
+  username: string;
+  sessionToken: string;
+  role: TeamRole;
+}
+
 interface RemoteServerEvents {
   directoryInvalidated: [];
   changed: [servers: ServerSummary[]];
@@ -1246,6 +1257,46 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         logoVersion: verifiedIdentity.logoVersion,
         role: input.role ?? "member",
       };
+      this.#connections.setCompatibility(stored.id, verifiedIdentity.compatibility);
+      this.#connections.clearIssue(stored.id);
+      this.#connections.setState(stored.id, "online");
+      stored.remoteDesktopAvailable = yield* this.#client.probeRemoteDesktop(stored);
+      yield* this.#store.adopt(stored);
+      this.#events.syncScopes();
+      this.#emitChanged();
+      yield* this.#events.restart(stored.id, true);
+      return yield* remoteDecode(() => requiredServerSummary(this.list(), stored.id));
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly connectLocalDaemon = Effect.fn("RemoteManager.connectLocalDaemon")(
+    function* (
+      this: RemoteServerManager,
+      input: LocalDaemonConnectInput,
+    ): Effect.fn.Return<ServerSummary, RemoteWorkflowError, RemoteRequest> {
+      if (!isLocalDevelopmentApi(input.apiUrl)) {
+        return yield* new RemoteWorkflowError({
+          cause: new Error("The local daemon API address must be on loopback."),
+        });
+      }
+      const verifiedIdentity = yield* this.#client.verifyIdentity(input.apiUrl, input.serverId, input.fingerprint);
+      if (verifiedIdentity.publicKey !== input.publicKey) {
+        return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.identityNotVerified")) });
+      }
+      const stored: StoredRemoteServer = {
+        id: input.serverId,
+        name: verifiedIdentity.serverName,
+        apiUrl: input.apiUrl,
+        fingerprint: input.fingerprint,
+        publicKey: input.publicKey,
+        username: input.username,
+        encryptedToken: yield* remoteDecode(() => this.#store.sealToken(input.sessionToken)),
+        remoteDesktopAvailable: false,
+        logoVersion: verifiedIdentity.logoVersion,
+        role: input.role,
+      };
+      this.#thisComputerServers = new Set([...this.#thisComputerServers, stored.id]);
       this.#connections.setCompatibility(stored.id, verifiedIdentity.compatibility);
       this.#connections.clearIssue(stored.id);
       this.#connections.setState(stored.id, "online");

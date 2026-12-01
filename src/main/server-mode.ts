@@ -33,9 +33,11 @@ export function takeServerModeEnvironment(
   isPackaged: boolean,
   platform: NodeJS.Platform,
 ): ServerModeEnvironment | null {
-  if (!isPackaged || platform !== "linux" || environment.OPENBOT_SERVER !== "1") return null;
+  const allowedBuild = isPackaged || environment.OPENBOT_DEV_SERVER === "1";
+  if (!allowedBuild || platform !== "linux" || environment.OPENBOT_SERVER !== "1") return null;
   if (environment.OPENBOT_HOSTED_SERVER === "1") return null;
-  const runtimeDirectory = environment.XDG_RUNTIME_DIR?.trim() ?? "";
+  const controlDirectory = environment.OPENBOT_SERVER_CONTROL_DIR?.trim() ?? "";
+  const runtimeDirectory = controlDirectory || (environment.XDG_RUNTIME_DIR?.trim() ?? "");
   if (!isAbsolute(runtimeDirectory)) return null;
   return {
     controlSocketPath: join(runtimeDirectory, CONTROL_SOCKET_FILE),
@@ -69,10 +71,12 @@ export interface ServerModeOptions {
   host: Pick<
     HostService,
     "getStatus" | "configure" | "start" | "updateIdentity" | "getMobileConnectHost" | "refreshRegistration"
-  >;
+  > &
+    Partial<Pick<HostService, "createLocalDaemonConnection">>;
   memory: (Pick<ServerMemory, "level" | "sample"> & { turnLimit(): number | "unlimited" }) | null;
   onError: (message: string, error: unknown) => void;
   uid?: number;
+  userDataPath?: string;
 }
 
 export interface ServerModeAnswer {
@@ -254,6 +258,8 @@ export class ServerMode {
         return runCauseEffect(this.#rename(body.get("name") ?? ""));
       case "POST /v1/mobile-connect":
         return runCauseEffect(this.#mobileConnect());
+      case "POST /v1/local-connect":
+        return runCauseEffect(this.#localConnect());
       case "POST /v1/logout":
         await runCauseEffect(
           this.#options.centralAuth.logout().pipe(Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause }))),
@@ -278,6 +284,7 @@ export class ServerMode {
         server: host.phase,
         server_name: host.serverName ?? this.#pendingName,
         server_message: this.#publishError ?? host.message,
+        user_data: this.#options.userDataPath ?? null,
         ...this.#memoryLines(),
       },
     };
@@ -377,6 +384,32 @@ export class ServerMode {
     const ticket = yield* createHostedMobileConnect(this.#options).pipe(toRemoteWorkflowError);
     const qr = yield* remoteCall(() => QRCode.toString(ticket.qrData, { type: "terminal", small: true }));
     return { status: 200, lines: { qr: Buffer.from(qr).toString("base64"), expires_at: ticket.expiresAt } };
+  });
+
+  readonly #localConnect = Effect.fn("ServerMode.localConnect")(function* (
+    this: ServerMode,
+  ): Effect.fn.Return<Answer, RemoteWorkflowError> {
+    const { host, centralAuth } = this.#options;
+    if (!host.getStatus().configured) {
+      if (centralAuth.getState().status !== "signed_in") return failure(409, "not_configured");
+      yield* host.configure({ serverName: this.#pendingName ?? DEFAULT_SERVER_NAME });
+      this.#pendingName = null;
+    }
+    if (!host.createLocalDaemonConnection) return failure(501, "unsupported");
+    const connection = yield* host.createLocalDaemonConnection();
+    return {
+      status: 200,
+      lines: {
+        server_id: connection.serverId,
+        server_name: connection.serverName,
+        api_url: connection.apiUrl,
+        fingerprint: connection.fingerprint,
+        public_key: connection.publicKey,
+        username: connection.username,
+        session_token: connection.sessionToken,
+        role: connection.role,
+      },
+    };
   });
 
   readonly #rename = Effect.fn("ServerMode.rename")(function* (

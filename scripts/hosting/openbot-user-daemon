@@ -1,0 +1,73 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+
+OPENBOT_BIN=${OPENBOT_BIN:-}
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openbot"
+PID_FILE="$RUNTIME_DIR/openbot.pid"
+DISPLAY_SIZE=${OPENBOT_DISPLAY_SIZE:-1280x800}
+
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+find_binary() {
+  if [ -n "$OPENBOT_BIN" ] && [ -x "$OPENBOT_BIN" ]; then
+    printf '%s
+' "$OPENBOT_BIN"
+    return 0
+  fi
+  if [ -r "$HOME/.config/openbot-user-daemon/binary" ]; then
+    local saved
+    saved=$(<"$HOME/.config/openbot-user-daemon/binary")
+    if [ -n "$saved" ] && [ -x "$saved" ]; then
+      printf '%s
+' "$saved"
+      return 0
+    fi
+  fi
+  local candidate
+  candidate=$(ls -1t "$HOME"/Applications/OpenBot-*.AppImage 2>/dev/null | head -n 1 || true)
+  if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+    printf '%s
+' "$candidate"
+    return 0
+  fi
+  if command -v openbot >/dev/null 2>&1; then
+    command -v openbot
+    return 0
+  fi
+  fail "Could not find an executable OpenBot binary or AppImage. Set OPENBOT_BIN or reinstall with install-user-daemon.sh."
+}
+
+if [ "${1:-}" = --stop ]; then
+  pid=$(cat "$PID_FILE" 2>/dev/null || true)
+  if [[ $pid =~ ^[1-9][0-9]*$ ]] && kill -0 "$pid" 2>/dev/null; then
+    kill -TERM "$pid" 2>/dev/null || true
+    for _ in $(seq 1 150); do
+      [ -e "/proc/$pid" ] || break
+      sleep 0.2
+    done
+  fi
+  exit 0
+fi
+
+command -v xvfb-run >/dev/null 2>&1 || fail "xvfb-run is required. Install xorg-server-xvfb (Arch/Omarchy) or xvfb (Ubuntu/Debian/Fedora)."
+
+mkdir -p "$RUNTIME_DIR"
+chmod 0700 "$RUNTIME_DIR"
+
+if [ "${1:-}" != --in-session ] && [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+  if [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus" ]; then
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus"
+  elif command -v dbus-run-session >/dev/null 2>&1; then
+    exec dbus-run-session -- "$0" --in-session
+  fi
+fi
+
+binary=$(find_binary)
+export OPENBOT_SERVER=1
+export OPENBOT_SERVER_CONTROL_DIR="$RUNTIME_DIR"
+
+exec xvfb-run -a -s "-screen 0 ${DISPLAY_SIZE}x24 -nolisten tcp -wr -noreset"   bash -c 'echo "$$" >"$1" && shift && exec "$@"'   openbot-user-daemon "$PID_FILE" "$binary" --password-store=gnome-libsecret

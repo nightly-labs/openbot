@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { dirname, join } from "node:path";
 import type { HostKeyHandover } from "@openbot/contracts/host-key-handover";
@@ -1253,6 +1253,52 @@ export class HostService extends EventEmitter<HostEvents> {
   #localApiUrl(): string | null {
     return this.#api.port === null ? null : `http://localhost:${this.#api.port}`;
   }
+
+  readonly createLocalDaemonConnection = Effect.fn("HostService.createLocalDaemonConnection")(
+    function* (this: HostService): Effect.fn.Return<
+      {
+        serverId: string;
+        serverName: string;
+        apiUrl: string;
+        fingerprint: string;
+        publicKey: string;
+        username: string;
+        sessionToken: string;
+        role: TeamRole;
+      },
+      RemoteWorkflowError,
+      HostApiRuntime
+    > {
+      const identity = this.#options.store.getIdentity();
+      const ownerMemberId = this.#options.store.getOwnerMemberId();
+      if (!identity || !ownerMemberId)
+        return yield* new RemoteWorkflowError({ cause: new Error("The local daemon host is not configured.") });
+      let apiUrl = this.#localApiUrl();
+      if (!apiUrl) {
+        const apiPort = yield* HostApiRuntime.use((api) => api.start());
+        apiUrl = `http://localhost:${apiPort}`;
+      }
+      const userId = this.#options.store.getOwnerEmail() ?? "owner";
+      const authenticated = this.#options.store.openRemoteSession({
+        sessionId: `local-daemon-${randomUUID()}`,
+        membershipId: ownerMemberId,
+        userId,
+        role: "owner",
+      });
+      this.#api.refreshPresence();
+      return {
+        serverId: identity.serverId,
+        serverName: identity.serverName,
+        apiUrl,
+        fingerprint: identity.fingerprint,
+        publicKey: identity.publicKey,
+        username: authenticated.member.username,
+        sessionToken: authenticated.sessionToken,
+        role: authenticated.member.role,
+      };
+    },
+    (operation) => this.#provide(operation),
+  ).bind(this);
 
   readonly createDevelopmentConnection = Effect.fn("HostService.createDevelopmentConnection")(
     function* (this: HostService): Effect.fn.Return<

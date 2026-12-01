@@ -1,0 +1,100 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+
+SOCKET="${OPENBOT_SERVER_CONTROL_DIR:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openbot}/control.sock"
+UNIT="openbot.service"
+
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+usage() {
+  cat <<'EOF'
+Usage: openbot-daemon <command>
+
+  status                         Show account, server status, and shared userData path.
+  login [<email>] [--name <n>]   Sign the user daemon in with an email code.
+  name <name>                    Change the server name.
+  mobile-connect                 Show a QR code for the OpenBot phone app.
+  logout                         Sign out.
+  logs [-f]                      Show systemd --user logs for openbot.service.
+  start | stop | restart         Control the systemd --user openbot.service.
+EOF
+}
+
+api() {
+  local method=$1 path=$2
+  shift 2
+  [ -S "$SOCKET" ] || fail "OpenBot user daemon socket not found at $SOCKET. Start it with: openbot-daemon start"
+  curl -sS --unix-socket "$SOCKET" -X "$method" "$@" "http://localhost$path"
+}
+
+cmd=${1:-}
+shift || true
+case "$cmd" in
+  status)
+    api GET /v1/status
+    ;;
+  name)
+    [ "$#" -eq 1 ] || fail "Usage: openbot-daemon name <name>"
+    api POST /v1/name --data-urlencode "name=$1"
+    ;;
+  mobile-connect)
+    out=$(api POST /v1/mobile-connect)
+    qr=$(sed -n 's/^qr=//p' <<<"$out" | head -n 1)
+    if [ -n "$qr" ]; then
+      printf '%s' "$qr" | base64 -d
+    else
+      printf '%s
+' "$out"
+    fi
+    ;;
+  logout)
+    api POST /v1/logout
+    ;;
+  login)
+    email=""
+    name=""
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --name)
+          [ "$#" -ge 2 ] || fail "Add a server name after --name."
+          name=$2
+          shift 2
+          ;;
+        *)
+          [ -z "$email" ] || fail "Unexpected argument: $1"
+          email=$1
+          shift
+          ;;
+      esac
+    done
+    if [ -z "$email" ]; then
+      read -r -p "Email: " email
+    fi
+    args=(--data-urlencode "email=$email")
+    [ -z "$name" ] || args+=(--data-urlencode "name=$name")
+    start_out=$(api POST /v1/login/start "${args[@]}")
+    challenge=$(sed -n 's/^challenge=//p' <<<"$start_out" | head -n 1)
+    [ -n "$challenge" ] || fail "$start_out"
+    echo "OpenBot sent a sign-in code to $email."
+    read -r -p "Code: " code
+    verify_args=(--data-urlencode "challenge=$challenge" --data-urlencode "code=$code")
+    [ -z "$name" ] || verify_args+=(--data-urlencode "name=$name")
+    api POST /v1/login/verify "${verify_args[@]}"
+    ;;
+  logs)
+    exec journalctl --user -u "$UNIT" --no-pager "$@"
+    ;;
+  start | stop | restart)
+    exec systemctl --user "$cmd" "$UNIT"
+    ;;
+  "" | -h | --help | help)
+    usage
+    ;;
+  *)
+    fail "Unknown command: $cmd"
+    ;;
+esac

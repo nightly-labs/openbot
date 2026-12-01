@@ -147,6 +147,11 @@ import {
   setAboveAppsXWayland,
   takeXWaylandRestartMarker,
 } from "./linux-wayland-output";
+import {
+  detectLocalDaemonClient,
+  type LocalDaemonClientEnvironment,
+  localDaemonClientUserDataPath,
+} from "./local-daemon-client";
 import { openLocalServerControl, takeLocalServerChildEnvironment } from "./local-server-child";
 import { MacHapticFeedback } from "./mac-haptic-feedback";
 import {
@@ -335,6 +340,19 @@ if (commandLineUserDataDirectory) {
   );
 }
 app.setName("OpenBot");
+const explicitDaemonClient = app.commandLine.hasSwitch("connect-daemon") || process.env.OPENBOT_DAEMON_CLIENT === "1";
+const localDaemonClient: LocalDaemonClientEnvironment | null =
+  serverMode || hostedServer || localServerChild
+    ? null
+    : await detectLocalDaemonClient({
+        environment: process.env,
+        platform: process.platform,
+        targetUserDataPath: app.getPath("userData"),
+        explicitConnect: explicitDaemonClient,
+      });
+if (localDaemonClient) {
+  app.setPath("userData", localDaemonClientUserDataPath(localDaemonClient.targetUserDataPath));
+}
 const systemTimezone =
   serverMode || hostedServer || localServerChild
     ? applyServerTimezone(join(app.getPath("userData"), SERVER_TIMEZONE_PREFERENCE_FILE), process.env)
@@ -1577,6 +1595,7 @@ if (!hasSingleInstanceLock) {
         hostingDeveloperKey,
         localServerChild,
         localServerControl,
+        localDaemonClient,
         systemTimezone,
         previousUncleanExit,
         macHapticFeedback,
