@@ -19,6 +19,7 @@ export interface PushConversationPreview {
   messageId: string;
   text: string;
   createdAt: string;
+  truncated?: boolean;
 }
 
 interface StoredPushPreview {
@@ -131,7 +132,7 @@ export class MobileConversationStore {
       source: "assistant",
       text: preview.text,
       createdAt: preview.createdAt,
-      status: preview.text.endsWith("…") ? "streaming" : "completed",
+      status: preview.truncated ? "streaming" : "completed",
     };
     const next = [...current, { threadId: preview.threadId, message }].slice(-PUSH_PREVIEW_LIMIT);
     this.#pushPreviews.set(agentId, next);

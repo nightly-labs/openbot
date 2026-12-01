@@ -819,8 +819,29 @@ try {
       assert.ok(cjkOpened.previewText);
       assert.ok(cjkOpened.previewText.endsWith("…"));
       assert.ok(cjkOpened.previewText.length > 100);
+      assert.equal(cjkOpened.previewTruncated, true);
       assert.equal(cjkOpened.messageId, "main-msg-cjk");
       assert.equal(cjkOpened.createdAt, createdAt);
+
+      mainMessages = [
+        {
+          id: "main-msg-ellipsis",
+          turnId: "preview-turn-ellipsis",
+          author: "assistant",
+          text: "Wait for it…",
+          createdAt,
+          status: "completed",
+        },
+      ];
+      const fromEllipsis = sent.length;
+      events.emit("event", turn(MAIN_THREAD, "preview-turn-ellipsis"));
+      const ellipsisIos = await waitFor(
+        "ellipsis iPhone push",
+        () => sent.slice(fromEllipsis).find((request) => request.push.sessionId === IPHONE) ?? null,
+      );
+      const ellipsisOpened = opened(ellipsisIos);
+      assert.equal(ellipsisOpened.previewText, "Wait for it…");
+      assert.equal(ellipsisOpened.previewTruncated, undefined);
 
       const originalName = agent.name;
       agent.name = "A".repeat(2_500);
@@ -844,6 +865,7 @@ try {
         assert.ok(dropIos.push.sealed.length <= NOTIFICATION_SEALED_LIMIT);
         const dropOpened = opened(dropIos);
         assert.equal(dropOpened.previewText, undefined);
+        assert.equal(dropOpened.previewTruncated, undefined);
         assert.equal(dropOpened.messageId, undefined);
         assert.equal(dropOpened.createdAt, undefined);
       } finally {

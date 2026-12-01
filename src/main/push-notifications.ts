@@ -381,7 +381,7 @@ export class PushNotificationService {
             eventChannel,
           ) ?? fixed)
         : fixed;
-      const previewText =
+      const preview =
         stored.platform !== "android" && value.preview && subject.kind === "reply" && !subject.sideThread && answer
           ? trimPushPreviewText(redactText(answer.text))
           : undefined;
@@ -392,7 +392,14 @@ export class PushNotificationService {
         kind: subject.kind,
         title: notice.title,
         body: notice.body,
-        ...(previewText && answer ? { messageId: answer.id, createdAt: answer.createdAt, previewText } : {}),
+        ...(preview && answer
+          ? {
+              messageId: answer.id,
+              createdAt: answer.createdAt,
+              previewText: preview.text,
+              ...(preview.truncated ? { previewTruncated: true } : {}),
+            }
+          : {}),
       };
       yield* this.#send(registration, content, fixed.body).pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
     }
@@ -562,12 +569,24 @@ export class PushNotificationService {
       if (shortened) {
         sealed = shortened;
       } else {
-        const { messageId: _messageId, createdAt: _createdAt, previewText: _dropped, ...withoutPreview } = content;
+        const {
+          messageId: _messageId,
+          createdAt: _createdAt,
+          previewText: _dropped,
+          previewTruncated: _droppedTruncated,
+          ...withoutPreview
+        } = content;
         sealed = seal(withoutPreview);
       }
     }
     if (sealed.length > NOTIFICATION_SEALED_LIMIT) {
-      const { messageId: _messageId, createdAt: _createdAt, previewText: _previewText, ...base } = content;
+      const {
+        messageId: _messageId,
+        createdAt: _createdAt,
+        previewText: _previewText,
+        previewTruncated: _previewTruncated,
+        ...base
+      } = content;
       const short = { ...base, title: base.title.slice(0, 64), body: shortBody };
       sealed = seal(short);
     }
@@ -762,15 +781,18 @@ function eventSubject(event: AgentEvent, sideThread: boolean): PushNotificationS
 
 const PUSH_PREVIEW_TEXT_LIMIT = 1_500;
 
-function trimPushPreviewText(text: string): string | undefined {
+function trimPushPreviewText(text: string): { text: string; truncated: boolean } | undefined {
   const trimmed = text.trim();
   if (!trimmed) return undefined;
   const characters = Array.from(trimmed);
-  if (characters.length <= PUSH_PREVIEW_TEXT_LIMIT) return trimmed;
-  return `${characters
-    .slice(0, PUSH_PREVIEW_TEXT_LIMIT - 1)
-    .join("")
-    .trimEnd()}…`;
+  if (characters.length <= PUSH_PREVIEW_TEXT_LIMIT) return { text: trimmed, truncated: false };
+  return {
+    text: `${characters
+      .slice(0, PUSH_PREVIEW_TEXT_LIMIT - 1)
+      .join("")
+      .trimEnd()}…`,
+    truncated: true,
+  };
 }
 
 function fitPushPreviewText(
@@ -785,7 +807,7 @@ function fitPushPreviewText(
   while (low <= high) {
     const mid = Math.floor((low + high) / 2);
     const candidate = `${characters.slice(0, mid).join("").trimEnd()}…`;
-    const sealed = seal({ ...content, previewText: candidate });
+    const sealed = seal({ ...content, previewText: candidate, previewTruncated: true });
     if (sealed.length <= NOTIFICATION_SEALED_LIMIT) {
       best = sealed;
       low = mid + 1;

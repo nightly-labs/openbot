@@ -17,6 +17,7 @@ export interface PushNotificationPreview {
   messageId: string;
   text: string;
   createdAt: string;
+  truncated?: boolean;
 }
 
 export function parsePushInboxRecord(raw: string): PushInboxRecord | null {
@@ -66,6 +67,7 @@ export function openPushInboxEntries(
       messageId,
       text: opened.previewText,
       createdAt: opened.createdAt ?? new Date(record.receivedAt).toISOString(),
+      ...(opened.previewTruncated ? { truncated: true } : {}),
     });
   }
   return previews;

@@ -35,6 +35,7 @@ export interface PushNotificationContent {
   messageId?: string;
   createdAt?: string;
   previewText?: string;
+  previewTruncated?: boolean;
 }
 
 export function pushNotificationKeys(secret: Uint8Array): PushNotificationKeys {
@@ -80,5 +81,6 @@ export function openPushNotification(
   if (isString(parsed.messageId) && parsed.messageId) content.messageId = parsed.messageId;
   if (isString(parsed.createdAt) && parsed.createdAt) content.createdAt = parsed.createdAt;
   if (isString(parsed.previewText) && parsed.previewText) content.previewText = parsed.previewText;
+  if (parsed.previewTruncated === true) content.previewTruncated = true;
   return content;
 }
