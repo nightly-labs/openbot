@@ -62,6 +62,7 @@ export interface ScrollStoreDeps {
   setMarkingRead: (reading: boolean) => void;
   setComposerError: (error: string | null, targetOverride?: ConversationTarget) => void;
   pendingMessages: () => AgentMessage[];
+  rowsBeforeSend: (id: string) => ReadonlySet<string> | null | undefined;
   handedOverRowKeys: () => ReadonlyMap<string, string>;
   elements: ScrollElements;
   sticky: ScrollStickyState;
@@ -220,12 +221,22 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       return () => clearTimeout(timer);
     },
   );
+  const rowKey = (message: AgentMessage): string => deps.handedOverRowKeys().get(message.id) ?? message.id;
   const drawnMessages = createMemo(() => {
     const { held } = promptHold();
-    const drawn = [
-      ...placeRoutineRunTurns(summarizeRoutineRunMessages(shownMessages()), routineRunTurns(), openRoutineRuns()),
-      ...deps.pendingMessages(),
-    ];
+    const drawn = placeRoutineRunTurns(
+      summarizeRoutineRunMessages(shownMessages()),
+      routineRunTurns(),
+      openRoutineRuns(),
+    );
+    let afterPreviousSend = 0;
+    for (const message of deps.pendingMessages()) {
+      const before = deps.rowsBeforeSend(message.id);
+      const afterSeen = before ? drawn.findLastIndex((row) => before.has(rowKey(row))) + 1 : drawn.length;
+      const at = Math.max(afterPreviousSend, afterSeen);
+      drawn.splice(at, 0, message);
+      afterPreviousSend = at + 1;
+    }
     return held.size === 0 ? drawn : drawn.filter((message) => !held.has(message.id));
   });
   function toggleRoutineRun(marker: RoutineRunToggleMarkerModel): void {
@@ -276,7 +287,6 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       boundary < 0 ? group(messages) : [...group(messages.slice(0, boundary)), ...group(messages.slice(boundary))];
     return expandRoutineRunGroups(rows, messages, routineRunTurns(), openRoutineRuns());
   });
-  const rowKey = (message: AgentMessage): string => deps.handedOverRowKeys().get(message.id) ?? message.id;
   const timelineIndexById = createMemo(() => {
     const indexes = new Map<VirtualItem["key"], number>();
     timelineMessages().forEach((message, index) => {
