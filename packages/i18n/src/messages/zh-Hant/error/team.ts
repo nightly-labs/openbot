@@ -87,7 +87,7 @@ export const messages = {
   "error.team.usageLimitUnsupported": "目前連線無法顯示或更改助手的用量限制。",
   "error.team.hermesImportUnsupported": "目前連線無法從伺服器匯入 Hermes 設定檔。",
   "error.team.providerDetectionUnsupported": "目前連線無法查詢伺服器上的模型伺服器和智慧體。",
-  "error.team.providerModelSourceUnsupported": "目前連線無法顯示提供商模型的來源。",
+  "error.team.providerModelSourceUnsupported": "目前連線無法顯示供應商模型的來源。",
   "error.team.routineFlowStopUnsupported": "此連線無法停止自動化任務的執行。",
   "error.team.sidebarFoldersUnsupported": "目前連線不支援資料夾巢狀。",
   "error.team.libraryFoldersUnsupported": "目前連線不支援檔案庫資料夾。",
@@ -157,7 +157,7 @@ export const messages = {
   "error.team.mcpUnsupported": "目前連線不支援 MCP 伺服器。",
   "error.team.mcpServerListNeedsUpdate": "請在此裝置上更新 OpenBot，才能在此伺服器上使用超過 {limit} 個 MCP 伺服器。",
   "error.team.providerAccountListNeedsUpdate":
-    "請在此裝置上更新 OpenBot，才能在此伺服器上為一個提供商使用超過 {limit} 個帳號。",
+    "請在此裝置上更新 OpenBot，才能在此伺服器上為一個供應商使用超過 {limit} 個帳號。",
   "error.team.storageUnsupported": "目前連線不支援儲存。",
   "error.team.machineResourcesUnsupported": "目前連線不支援機器使用情況。",
   "error.team.machineAlertMemberInvalid": "只有該伺服器的所有者或管理員可以接收機器警報。",

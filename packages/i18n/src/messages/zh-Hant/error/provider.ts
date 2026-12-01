@@ -240,7 +240,7 @@ export const messages = {
   "error.provider.opencodeContextTooSmall":
     "此聊天超出了模型的上下文視窗。請在 Ollama 或 LM Studio 中以更大的上下文長度載入模型，並在 OpenBot 中該模型提供方的設定裡填寫相同的視窗。或者選擇更大的模型。",
   "error.provider.opencodeFreeLimit":
-    "OpenCode 免費模型已達到使用上限。所有免費模型共用這一上限。要繼續，請在 OpenCode 設定中貼上 OpenCode Go 金鑰，或選擇其他提供商的模型。",
+    "OpenCode 免費模型已達到使用上限。所有免費模型共用這一上限。要繼續，請在 OpenCode 設定中貼上 OpenCode Go 金鑰，或選擇其他供應商的模型。",
   "error.provider.opencodeProviderFailed":
     "模型供應商一側發生故障，不是你的網路問題。請稍後重試或改用其他模型。\n{detail}",
   "error.provider.opencodeModelUnavailable": "你無法使用此模型。請為該助手改用其他模型。\n{detail}",
@@ -309,13 +309,13 @@ export const messages = {
   "error.provider.antigravityQuotaReached":
     "Google 提示已達到 Gemini 用量上限。上限可能只針對某一個模型，因此你的方案用量頁面可能顯示還有剩餘。請選擇其他 Gemini 模型，或等待重置。\n{detail}",
   "error.provider.antigravityQuotaLocked":
-    "Google 已暫停你方案中的一組模型，直到上限重置。其他 Gemini 模型可能共用同一上限。請等待重置，或選擇其他提供商的模型。\n{detail}",
+    "Google 已暫停你方案中的一組模型，直到上限重置。其他 Gemini 模型可能共用同一上限。請等待重置，或選擇其他供應商的模型。\n{detail}",
   "error.provider.antigravityModelUnavailable": "Gemini 目前無法使用該模型。請改用其他模型後重試。\n{detail}",
   "error.provider.antigravityServiceFailure": "Google 的 Gemini 服務未能完成該請求。請過幾分鐘再試。\n{detail}",
   "error.provider.antigravitySignInRefused":
     "Google 未接受此請求的 Gemini 登入。請重新發送你的訊息；若錯誤持續，請在設定中重新連線 Gemini。\n{detail}",
   "error.provider.antigravityToolFormatRefused":
-    "Gemini 無法讀取你某個應用中一個工具的輸入格式，因此此智慧體沒有回答。請在「市場」的「應用」中一次關閉一個應用並重新發送訊息，或選擇其他提供商的模型。",
+    "Gemini 無法讀取你某個應用中一個工具的輸入格式，因此此智慧體沒有回答。請在「市場」的「應用」中一次關閉一個應用並重新發送訊息，或選擇其他供應商的模型。",
   "error.provider.antigravityRequestRejected":
     "Gemini 拒絕了此請求。請改用其他模型，然後重新發送訊息。如果仍然失敗，請開始新對話。\n{detail}",
   "error.provider.antigravityNetwork": "Gemini 與 Google 的連線已斷開。請重新發送訊息。({cause})",
@@ -330,7 +330,7 @@ export const messages = {
   "error.provider.antigravityLocationUnsupported":
     "Google 不允許在執行此助手的電腦所在的網路位置使用 Gemini。請在其他電腦上使用 Gemini，或為此助手選擇其他供應商。\n{detail}",
   "error.provider.antigravityTurnStopped":
-    "Gemini 因出錯而停止。請重新發送你的訊息。如果再次停止，請選擇其他模型或提供商。",
+    "Gemini 因出錯而停止。請重新發送你的訊息。如果再次停止，請選擇其他模型或供應商。",
   "error.provider.antigravityConnectionLost": "Gemini 與其代理的連線已斷開，已停止。請傳送一條訊息以繼續。",
   "error.provider.grokServiceFailure": "Grok 服務繁忙或出錯。請過幾分鐘再試，或選擇其他模型。",
   "error.provider.grokConnectionFailed": "Grok 無法連線到其服務。請檢查網路連線，然後重新發送訊息。",

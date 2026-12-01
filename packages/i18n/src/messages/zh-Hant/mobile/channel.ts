@@ -96,7 +96,7 @@ export const messages = {
   "mobile.channel.compact.title": "壓縮上下文",
   "mobile.channel.compact.compacting": "正在開始壓縮…",
   "mobile.channel.compact.footer": "成員保留頻道會話的簡短摘要,使用更少的令牌。",
-  "mobile.channel.compact.started": "已開始壓縮。成員的提供商會在主機上縮短上下文。",
+  "mobile.channel.compact.started": "已開始壓縮。成員的供應商會在主機上縮短上下文。",
   "mobile.channel.compact.failed": "無法壓縮頻道上下文",
   "mobile.channel.compact.failedBody": "主機無法壓縮上下文。",
   "mobile.channel.deleteHistory.title": "刪除歷史記錄",

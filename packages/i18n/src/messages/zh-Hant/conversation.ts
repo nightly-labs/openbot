@@ -99,7 +99,7 @@ export const messages = {
   "conversation.threads.archivedOlder": "顯示更早的討論串",
   "conversation.threads.restore": "恢復",
   "conversation.threads.deleteUndo.title": "{title} 已刪除",
-  "conversation.threads.hold.threadLimit": { other: "正在等待空位。目前有 {count} 個話題在執行。" },
+  "conversation.threads.hold.threadLimit": { other: "正在等待空位。目前有 {count} 個討論串在執行。" },
   "conversation.threads.view.label": "討論串 {title}",
   "conversation.threads.view.startedByAgent": "該討論串由 {name} 發起。",
   "conversation.threads.view.loadOlder": "載入更早的訊息",

@@ -123,7 +123,7 @@ export const messages = {
   "provider.picker.search": "搜尋模型",
   "provider.picker.noMatches": "沒有匹配的模型。",
   "provider.picker.openrouterNoMatches":
-    "沒有匹配的模型。你在 openrouter.ai 上的隱私、提供商和防護設定可能會在此清單中隱藏部分模型。",
+    "沒有匹配的模型。你在 openrouter.ai 上的隱私、供應商和防護設定可能會在此清單中隱藏部分模型。",
   "provider.picker.workspaceOnlyUnavailable":
     "在 Windows 和 Linux 上，這些模型無法以「僅工作區」執行。要使用它們，請在助手設定中更改「權限」。",
   "provider.picker.olderModels": "舊版模型",
@@ -133,7 +133,7 @@ export const messages = {
   "provider.picker.endpointModelsInCustom": "{name} 執行你的自定義端點。它們的模型在「自定義」分頁中。",
   "provider.picker.showCustomModels": "檢視模型",
   "provider.picker.museNoModels":
-    "Muse 沒有為此帳號返回任何模型。Muse 可能在此智慧體執行的國家或地區不可用。請選擇其他提供商的模型。",
+    "Muse 沒有為此帳號返回任何模型。Muse 可能在此智慧體執行的國家或地區不可用。請選擇其他供應商的模型。",
   "provider.picker.customEmpty":
     "新增一個相容 OpenAI 的端點 —— 可以是這台電腦上的模型服務，也可以是任何提供 base URL 和金鑰的服務。",
   "provider.picker.customPending": "端點的模型尚未載入。目前任務結束後供應商會讀取這些模型。",
@@ -322,7 +322,7 @@ export const messages = {
   "provider.settings.promptCache": "提示快取",
   "provider.settings.promptCacheDescription": "Claude 和 Pi 在兩輪之間將智慧體上下文保留在快取中的時間。",
   "provider.settings.promptCacheHour": "1 小時",
-  "provider.settings.promptCacheDefault": "提供商預設值",
+  "provider.settings.promptCacheDefault": "供應商預設值",
   "provider.settings.promptCacheLoadFailed": "無法載入該伺服器的提示快取時長。",
   "provider.settings.cacheExpiryCompaction": "在快取過期前壓縮",
   "provider.settings.cacheExpiryCompactionDescription":

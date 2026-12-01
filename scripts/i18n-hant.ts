@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, relative, resolve, sep } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
 import * as OpenCC from "opencc-js";
+import { ENGLISH_FILE, type Release, readReleases } from "./whats-new-translations";
 
 export const HANT_LOCALE = "zh-Hant";
 export const HANT_SOURCE_LOCALE = "zh";
@@ -55,6 +56,7 @@ const TAIWAN_TERMS: readonly (readonly [string, string])[] = [
   ["充值", "儲值"],
   ["反饋", "回饋"],
   ["服務商", "供應商"],
+  ["提供商", "供應商"],
   ["請求頭", "請求標頭"],
   ["鑑權", "驗證"],
   ["壓縮包", "壓縮檔"],
@@ -106,7 +108,7 @@ const only =
 const SENSE_TERMS: readonly SenseTerm[] = [
   { from: "專案", to: "項目", appliesTo: unless(/project/iu) },
   { from: "資料庫", to: "檔案庫", appliesTo: unless(/database|\bSQL\b/iu) },
-  { from: "通過", to: "透過", appliesTo: unless(/\bpass(es|ed)?\b|approv|accept|integrity|verified/iu) },
+  { from: "通過", to: "透過", appliesTo: unless(/\bpass(es|ed)?\b|approved|accept|integrity|verified/iu) },
   {
     from: "退出",
     to: "登出",
@@ -119,7 +121,12 @@ const SENSE_TERMS: readonly SenseTerm[] = [
   { from: "後台", to: "背景", appliesTo: only(/background/iu) },
 ];
 
-const CATALOG_ENTRY = /"([^"\n]+)"(:\s*)"((?:[^"\\\n]|\\.)*)"/gu;
+const STRING_LITERAL = String.raw`"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'`;
+const CATALOG_ENTRY = new RegExp(
+  String.raw`"([^"\n]+)"(:\s*)(\{(?:[^{}"']|${STRING_LITERAL})*\}|${STRING_LITERAL})`,
+  "gu",
+);
+const JSON_STRING = /"(?:[^"\\\n]|\\.)*"/gu;
 
 const EXPORT_NAMES: readonly (readonly [RegExp, string])[] = [
   [/^export const zh = \{/m, "export const zhHant = {"],
@@ -152,15 +159,50 @@ function englishCatalog(): Map<string, string> {
   return english;
 }
 
+function withSenseText(value: string, english: string): string {
+  let converted = value;
+  for (const term of SENSE_TERMS) {
+    if (term.appliesTo(english)) converted = converted.replaceAll(term.from, term.to);
+  }
+  return converted;
+}
+
 function withSenseTerms(text: string, english: ReadonlyMap<string, string>): string {
   return text.replace(CATALOG_ENTRY, (entry, key: string, separator: string, value: string) => {
-    const source = english.get(key) ?? "";
-    let converted = value;
-    for (const term of SENSE_TERMS) {
-      if (term.appliesTo(source)) converted = converted.replaceAll(term.from, term.to);
-    }
-    return converted === value ? entry : `"${key}"${separator}"${converted}"`;
+    const converted = withSenseText(value, english.get(key) ?? "");
+    return converted === value ? entry : `"${key}"${separator}${converted}`;
   });
+}
+
+function releaseTexts(release: Release): string[] {
+  return [...release.notices, ...release.groups.flatMap((group) => group.items)];
+}
+
+function releasesOf(file: string): Release[] {
+  const releases = readReleases(file);
+  if (typeof releases === "string") throw new Error(releases);
+  return releases;
+}
+
+function convertNotes(text: string, sourcePath: string): string {
+  const englishByVersion = new Map(
+    releasesOf(resolve(ROOT, ENGLISH_FILE)).map((release) => [release.version, releaseTexts(release)]),
+  );
+  const pairs = releasesOf(sourcePath).flatMap((release) => {
+    const english = englishByVersion.get(release.version) ?? [];
+    return releaseTexts(release).map((value, index) => ({ value: toTaiwanText(value), english: english[index] ?? "" }));
+  });
+  let next = 0;
+  const converted = toTaiwanText(text).replace(JSON_STRING, (literal) => {
+    const pair = pairs[next];
+    if (pair === undefined || JSON.parse(literal) !== pair.value) return literal;
+    next += 1;
+    const sensed = withSenseText(pair.value, pair.english);
+    return sensed === pair.value ? literal : JSON.stringify(sensed);
+  });
+  if (next !== pairs.length)
+    throw new Error(`Only ${next} of ${pairs.length} notes match ${relative(ROOT, sourcePath)}`);
+  return converted;
 }
 
 function convertCatalog(text: string, english: ReadonlyMap<string, string>): string {
@@ -190,9 +232,10 @@ function expectedCatalog(): Map<string, string> {
     const source = readFileSync(sourcePath, "utf8");
     expected.set(target, HEADER + formatted(convertCatalog(source, english), source, target));
   }
-  const notesSource = readFileSync(resolve(WHATS_NEW, `${HANT_SOURCE_LOCALE}.json`), "utf8");
+  const notesPath = resolve(WHATS_NEW, `${HANT_SOURCE_LOCALE}.json`);
+  const notesSource = readFileSync(notesPath, "utf8");
   const notesTarget = resolve(WHATS_NEW, `${HANT_LOCALE}.json`);
-  expected.set(notesTarget, formatted(toTaiwanText(notesSource), notesSource, notesTarget));
+  expected.set(notesTarget, formatted(convertNotes(notesSource, notesPath), notesSource, notesTarget));
   return expected;
 }
 

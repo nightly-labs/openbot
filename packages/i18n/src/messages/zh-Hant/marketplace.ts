@@ -288,7 +288,7 @@ export const messages = {
   "marketplace.plugin.elevenlabs.prompt.conversations": "總結我的客服語音智慧體最近十次對話。",
   "marketplace.plugin.appleApps.tagline": "Mac 上的郵件、日曆等",
   "marketplace.plugin.appleApps.description":
-    "Apple apps 讓助手使用這台 Mac 上的郵件、日曆、通訊錄、提醒事項、備忘錄、資訊和 Safari。它僅適用於 macOS。OpenBot 會啟動 mcp-icloud，這是一個社群伺服器，不是 Apple 或 OpenBot 製作的。該伺服器在這台電腦上通過 AppleScript 控制這些應用，不需要帳號和金鑰。安裝時，OpenBot 可以一次性向 macOS 請求訪問所有這些應用，每個應用顯示一次提示。如果不這樣做，macOS 會在助手第一次使用某個應用時詢問。如需之後更改，開啟系統設定 › 隱私與安全性 › 自動化。助手可以傳送郵件和 iMessage，並修改或刪除日程、聯絡人和提醒事項，因此請在批准前檢查每次寫入。工具讀取的內容（例如郵件正文）會發送給助手的模型提供商。",
+    "Apple apps 讓助手使用這台 Mac 上的郵件、日曆、通訊錄、提醒事項、備忘錄、資訊和 Safari。它僅適用於 macOS。OpenBot 會啟動 mcp-icloud，這是一個社群伺服器，不是 Apple 或 OpenBot 製作的。該伺服器在這台電腦上透過 AppleScript 控制這些應用，不需要帳號和金鑰。安裝時，OpenBot 可以一次性向 macOS 請求訪問所有這些應用，每個應用顯示一次提示。如果不這樣做，macOS 會在助手第一次使用某個應用時詢問。如需之後更改，開啟系統設定 › 隱私與安全性 › 自動化。助手可以傳送郵件和 iMessage，並修改或刪除日程、聯絡人和提醒事項，因此請在批准前檢查每次寫入。工具讀取的內容（例如郵件正文）會發送給助手的模型供應商。",
   "marketplace.plugin.appleApps.app":
     "透過本機 mcp-icloud 伺服器使用郵件、日曆、通訊錄、提醒事項、備忘錄、資訊和 Safari。需要 macOS 和自動化權限。",
   "marketplace.plugin.appleApps.prompt.unread": "總結我今天在 Apple 郵件中的未讀郵件。",
@@ -467,7 +467,7 @@ export const messages = {
   "marketplace.plugin.render.prompt.deploy": "我的 Render 服務最近一次部署為什麼失敗？",
   "marketplace.plugin.atlassian.tagline": "Jira 工作項與 Confluence 頁面",
   "marketplace.plugin.atlassian.description":
-    "Atlassian 讓助手搜尋和讀取 Jira 工作項、Confluence 頁面和 Bitbucket 拉取請求，並建立或更新工作項、頁面和評論。每位使用者通過瀏覽器登入自己的 Atlassian 帳號，並在授權頁面上批准訪問。助手擁有與該使用者相同的權限：可以修改工作項和頁面、修改頁面權限，以及合併拉取請求。刪除 Jira 資料的工具預設關閉，直到組織管理員將其開啟。每次呼叫工具都會消耗 Rovo 點數。",
+    "Atlassian 讓助手搜尋和讀取 Jira 工作項、Confluence 頁面和 Bitbucket 拉取請求，並建立或更新工作項、頁面和評論。每位使用者透過瀏覽器登入自己的 Atlassian 帳號，並在授權頁面上批准訪問。助手擁有與該使用者相同的權限：可以修改工作項和頁面、修改頁面權限，以及合併拉取請求。刪除 Jira 資料的工具預設關閉，直到組織管理員將其開啟。每次呼叫工具都會消耗 Rovo 點數。",
   "marketplace.plugin.atlassian.app": "透過 Atlassian 的 MCP 伺服器和瀏覽器登入，提供 Jira、Confluence 與 Bitbucket。",
   "marketplace.plugin.atlassian.prompt.assigned": "哪些未完成的 Jira 工作項分配給了我？",
   "marketplace.plugin.atlassian.prompt.releasePage": "找到關於我們發布流程的 Confluence 頁面並總結。",
