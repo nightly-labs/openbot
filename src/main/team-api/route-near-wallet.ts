@@ -36,7 +36,6 @@ function decoded<T>(parse: (value: unknown) => T | null, body: unknown): T {
 function startOwnerAction(
   wallet: TeamApiNearWallet,
   action: Effect.Effect<NearWalletStatus, unknown>,
-  continuesInBackground = false,
 ): Promise<NearWalletStatus> {
   if (wallet.status().signing) return Promise.reject(new HttpError(409, sourceText("error.connector.nearSigningBusy")));
   return new Promise((resolve) => {
@@ -56,7 +55,7 @@ function startOwnerAction(
     const timer = setTimeout(() => finish(wallet.status()), OWNER_ACTION_WAIT_MS);
     void Effect.runPromise(action.pipe(Effect.provideService(NearSigningOnMember, true))).then(
       (status) => {
-        if (!continuesInBackground || status.error) finish(status);
+        finish(status);
       },
       () => finish(wallet.status()),
     );
@@ -73,11 +72,11 @@ export async function routeNearWallet(
     throw new HttpError(400, sourceText("error.team.vaultUnsupported"));
   requireAdmin(member);
   const body = await readJson(request);
-  const owner = async (action: Effect.Effect<NearWalletStatus, unknown>, continuesInBackground = false) =>
-    json(200, await startOwnerAction(wallet, action, continuesInBackground));
+  const owner = async (action: Effect.Effect<NearWalletStatus, unknown>) =>
+    json(200, await startOwnerAction(wallet, action));
   switch (url.pathname) {
     case NEAR_WALLET_ROUTES.create:
-      return owner(wallet.create(decoded(parseNearWalletCreateInput, body)), true);
+      return owner(wallet.createAndWait(decoded(parseNearWalletCreateInput, body)));
     case NEAR_WALLET_ROUTES.setBudget:
       return owner(wallet.setBudget(decoded(parseNearBudgetInput, body).dailyBudgetUsd));
     case NEAR_WALLET_ROUTES.setAgents:

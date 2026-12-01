@@ -211,22 +211,38 @@ export class NearWalletService implements NearWallet {
   }).bind(this);
 
   readonly create = Effect.fn("NearWallet.create")(function* (this: NearWalletService, input: NearWalletCreateInput) {
-    if (this.#disposed) return this.status();
+    yield* this.#startCreate(input);
+    return this.status();
+  }).bind(this);
+
+  readonly createAndWait = Effect.fn("NearWallet.createAndWait")(function* (
+    this: NearWalletService,
+    input: NearWalletCreateInput,
+  ) {
+    const steps = yield* this.#startCreate(input);
+    if (steps) yield* Fiber.await(steps);
+    return this.status();
+  }).bind(this);
+
+  readonly #startCreate = Effect.fn("NearWallet.startCreate")(function* (
+    this: NearWalletService,
+    input: NearWalletCreateInput,
+  ) {
+    if (this.#disposed) return null;
     const record = this.#store.read();
     if (!this.#gatewayOwner(record)) {
       this.#error = sourceText("error.connector.nearSignIn");
       this.#emitStatus();
-      return this.status();
+      return null;
     }
     if (record.wallet?.grant?.active) {
       this.#error = sourceText("error.connector.nearWalletExists");
       this.#emitStatus();
-      return this.status();
+      return null;
     }
     this.#error = null;
-    yield* Effect.forkIn(this.#ownerStep(this.#create(input)), this.#scope);
-    return this.status();
-  }).bind(this);
+    return yield* Effect.forkIn(this.#ownerStep(this.#create(input)), this.#scope);
+  });
 
   readonly setBudget = Effect.fn("NearWallet.setBudget")(function* (this: NearWalletService, dailyBudgetUsd: string) {
     return yield* this.#ownerStep(

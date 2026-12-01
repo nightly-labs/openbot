@@ -640,7 +640,7 @@ export type TeamApiNearWallet = Pick<
   | "status"
   | "refresh"
   | "onChanged"
-  | "create"
+  | "createAndWait"
   | "setBudget"
   | "setAgents"
   | "renewGrant"

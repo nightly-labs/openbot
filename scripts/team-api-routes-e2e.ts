@@ -2705,7 +2705,12 @@ const nearWallet: TeamApiNearWallet = {
     nearListeners.add(listener);
     return () => nearListeners.delete(listener);
   },
-  create: unused("nearWallet.create"),
+  createAndWait: () =>
+    Effect.sync(() => {
+      nearCalls.push("create");
+      nearShow({ ownerBackup: { state: "deviceOnly", checkedAt: "2026-12-01T00:00:00.000Z" } });
+      return nearStatus;
+    }),
   setBudget: unused("nearWallet.setBudget"),
   setAgents: (input) =>
     Effect.sync(() => {
@@ -13591,6 +13596,18 @@ try {
         isDeepStrictEqual(field(agentsSet.body, "agentIds"), ["agent-a"]) &&
         nearSession === null,
       [summary(deposit), summary(agentsSet)],
+    );
+    const createStarted = performance.now();
+    const created = await nearCall(adaToken, NEAR_WALLET_ROUTES.create, { dailyBudgetUsd: "25" });
+    const createMs = Math.round(performance.now() - createStarted);
+    check(
+      "a setup that ends with no signature, such as a device-only passkey, answers at once",
+      created.status === 200 &&
+        field(created.body, "ownerBackup", "state") === "deviceOnly" &&
+        field(created.body, "signing") === null &&
+        nearCalls.at(-1) === "create" &&
+        createMs < 10_000,
+      [summary(created), { createMs }],
     );
   }
 
