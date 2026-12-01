@@ -19,6 +19,7 @@ import { CreditGrants } from "./credit-grants";
 import { CreditMediaService } from "./credit-media-service";
 import { withD1RequestSession } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
+import { retryPendingHostTruthSyncs, sweepPendingHostTruth } from "./host-truth";
 import { createHostedBilling } from "./hosted-billing";
 import { createHostedPoolAlert } from "./hosted-pool-alert";
 import { readHostedPool } from "./hosted-pool-snapshot";
@@ -193,6 +194,13 @@ export function createWorkerHandler(
           runSignalEntryCheck(bindings),
           runApiEffect(Effect.exit(retryPendingHostStateInvalidations(bindings, controller.scheduledTime))),
           runApiEffect(Effect.exit(deliverRemoteAuthEvents(bindings, controller.scheduledTime))),
+          runApiEffect(
+            Effect.exit(
+              retryPendingHostTruthSyncs(bindings, controller.scheduledTime).pipe(
+                Effect.andThen(sweepPendingHostTruth(bindings, controller.scheduledTime)),
+              ),
+            ),
+          ),
         ]);
         await runApiEffect(delivery);
         return;
