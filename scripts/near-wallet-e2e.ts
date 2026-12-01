@@ -955,6 +955,38 @@ async function main(): Promise<void> {
       );
     });
 
+    await scenario("a freeze that NEAR did not apply does not keep the wallet paused", async (details) => {
+      const visits = page.visits.length;
+      const agentId = wallet.store.read().wallet?.agentId ?? "";
+      const fakeAgent = api.agents.get(agentId);
+      assert.ok(fakeAgent);
+      api.failNextSubmit = true;
+      const failed = await Effect.runPromise(wallet.service.freeze());
+      details.set("failedFreeze", { state: failed.state, error: failed.error });
+      assert.equal(failed.error, sourceText("error.connector.nearProviderBusy"));
+      assert.equal(failed.state, "frozen");
+      assert.equal(policyOf(fakeAgent).frozen, false);
+      const unfrozen = await Effect.runPromise(wallet.service.unfreeze());
+      details.set("unfrozen", { state: unfrozen.state, error: unfrozen.error });
+      assert.equal(unfrozen.error, null);
+      assert.equal(unfrozen.state, "ready");
+      assert.equal(wallet.service.ready(), true);
+      assert.deepEqual(
+        page.visits.slice(visits).map((visit) => visit.fragment.action),
+        ["freeze"],
+      );
+      fakeAgent.policy = { ...fakeAgent.policy, frozen: true };
+      const frozen = await Effect.runPromise(wallet.service.freeze());
+      details.set("alreadyFrozen", { state: frozen.state, error: frozen.error });
+      assert.equal(frozen.error, null);
+      assert.equal(frozen.state, "frozen");
+      assert.equal(page.visits.length, visits + 1);
+      const resumed = await Effect.runPromise(wallet.service.unfreeze());
+      assert.equal(resumed.error, null);
+      assert.equal(resumed.state, "ready");
+      assert.equal(policyOf(fakeAgent).frozen, false);
+    });
+
     await scenario("forged signature returns are refused", async (details) => {
       const wrongNoncePage = new SigningPage();
       wrongNoncePage.mode = { kind: "wrong-nonce" };

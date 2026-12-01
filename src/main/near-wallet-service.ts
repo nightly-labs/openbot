@@ -270,8 +270,10 @@ export class NearWalletService implements NearWallet {
     this.#emitStatus();
     return yield* this.#ownerStep(
       Effect.gen({ self: this }, function* () {
-        const intent = yield* this.#generate({ type: "agent_freeze", agent_id: wallet.agentId });
-        yield* this.#signAndSubmit("freeze", intent, sourceText("status.agent.nearSummaryFreeze"), null);
+        const intent = yield* this.#generate({ type: "agent_freeze", agent_id: wallet.agentId }).pipe(
+          Effect.catchIf(refusedWithCode("wallet_already_frozen"), () => Effect.succeed(null)),
+        );
+        if (intent) yield* this.#signAndSubmit("freeze", intent, sourceText("status.agent.nearSummaryFreeze"), null);
       }),
     );
   }).bind(this);
@@ -281,8 +283,11 @@ export class NearWalletService implements NearWallet {
       Effect.gen({ self: this }, function* () {
         const wallet = this.#store.read().wallet;
         if (!wallet) return yield* nearFailure(sourceText("error.connector.nearNoWallet"));
-        const intent = yield* this.#generate({ type: "agent_unfreeze", agent_id: wallet.agentId });
-        yield* this.#signAndSubmit("unfreeze", intent, sourceText("status.agent.nearSummaryUnfreeze"), null);
+        const intent = yield* this.#generate({ type: "agent_unfreeze", agent_id: wallet.agentId }).pipe(
+          Effect.catchIf(refusedWithCode("wallet_already_unfrozen"), () => Effect.succeed(null)),
+        );
+        if (intent)
+          yield* this.#signAndSubmit("unfreeze", intent, sourceText("status.agent.nearSummaryUnfreeze"), null);
         yield* this.#store.update((record) =>
           record.wallet ? { ...record, wallet: { ...record.wallet, frozen: false } } : record,
         );
@@ -1334,6 +1339,10 @@ function depositAssets(tokens: TokenView[]): NearDepositAsset[] {
 
 function grantFingerprint(token: string): string {
   return createHash("sha256").update(token).digest("hex").slice(0, 32);
+}
+
+function refusedWithCode(code: string): (error: NearOperationError) => boolean {
+  return (error) => error.cause instanceof AgentApiError && error.cause.code === code;
 }
 
 function isRefusal(error: AgentApiError): boolean {
