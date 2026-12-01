@@ -163,15 +163,3 @@ systemctl start openbot-ci-image.service
 
 A slot that stops removes its runner from GitHub. A runner that a slot could not remove stays
 offline in the organization settings; you can delete it there.
-
-## Known issues
-
-- `test:acp-turn-stall` (Provider fakes E2E) can fail on these runners with "Cline did not open this
-  chat in time" instead of "Cline did not answer in time". In `#whileProcessWrites`
-  (`src/backend/acp-client.ts`), any output of the agent after the session open started makes the
-  open count as not silent. The fake agent answers the first `session/new` and is silent on the
-  second; when that first answer comes after the second request was sent, the other error comes
-  back. It failed in 2 of 5 runs on `openbot-ci` and in 0 of 67 failed runs on `ubuntu-latest`.
-- `test:grok-partial-model-list` fails now and then on both kinds of runner.
-- `test:agent-profile-accounts` failed once in 10 runs on `openbot-ci` (Team API and reverse actions
-  shard 3) while it read a half-written `report.json`.
