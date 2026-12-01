@@ -37,8 +37,9 @@ TOOLS=/opt/hostedtoolcache
 printf 'ImageOS=ubuntu24\nLANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/sbin/openbot-ci-job-guard.sh\nAGENT_TOOLSDIRECTORY=%s\nRUNNER_TOOL_CACHE=%s\n' \
   "$TOOLS" "$TOOLS" > /home/runner/actions-runner/.env
 
-WARM=/tmp/openbot-warm
-git clone --depth 1 https://github.com/nightly-labs/openbot.git "$WARM"
+WARM=/home/runner/work/openbot/openbot
+mkdir -p "$(dirname "$WARM")"
+git clone --depth 1 https://github.com/nightly-labs/openbot "$WARM"
 NODE_MAJOR=$(tr -dc '0-9' < "$WARM/.nvmrc")
 BUN_VERSION=$(sed -n 's/^ *bun-version: *//p' "$WARM/.github/actions/setup-bun/action.yml")
 
@@ -64,8 +65,7 @@ rm -rf /tmp/bun /tmp/bun-linux-x64.zip /tmp/bun-sums.txt
 chown -R runner:runner /home/runner "$TOOLS" "$WARM"
 runuser -u runner -- env HOME=/home/runner \
   PATH="$TOOLS/node/$NODE_VERSION/x64/bin:/home/runner/.bun/bin:$PATH" \
-  bash -euxc "cd $WARM && bun install --frozen-lockfile"
-rm -rf "$WARM"
+  bash -euxc "cd $WARM && bun install --frozen-lockfile && git clean -ffdxq"
 chown -R runner:runner /home/runner
 
 apt-get purge -y snapd unattended-upgrades needrestart || true
@@ -86,5 +86,6 @@ test -x /opt/google/chrome/chrome
 docker compose version
 test -x /home/runner/.bun/bin/bun
 test -d /home/runner/.bun/install/cache
+test "$(runuser -u runner -- git -C /home/runner/work/openbot/openbot config --get remote.origin.url)" = https://github.com/nightly-labs/openbot
 ls /opt/hostedtoolcache/node/*/x64.complete
 for tool in git jq xvfb-run xdotool sqlite3 ffmpeg python3 zip; do command -v "$tool"; done

@@ -33,8 +33,26 @@ not open. For all other jobs it stops the job before the first step. Keep the re
 "Require approval for all external contributors" for fork pull request workflows too.
 
 The `openbot-ci` runners have only the label `openbot-ci`. They do not have `self-hosted`, so the
-NorbiAI review (`runs-on: [self-hosted]`) never runs on them, and the six CI jobs never run on the
+NorbiAI review (`runs-on: [self-hosted]`) never runs on them, and the CI jobs never run on the
 Macs.
+
+## Speed
+
+- **Shards.** Signal E2E and Team API and reverse actions E2E run in 3 shards, Provider fakes E2E in
+  2, and API in 3. Each test step has `matrix.shard == <n>` in its `if:`; the steps were spread by
+  their measured times. Give a new test step the shard with the least time. API reads the scripts
+  of `check:api` from `package.json`: shard 1 runs the first and the last script (the typecheck and
+  the preview build) and the tests after `Check API`, and shards 2 and 3 share the other scripts.
+  Artifact names end in the shard number, except `cloudflare-preview`, which only shard 1 uploads.
+- **Skip what already passed.** In a pull request, `detect` computes a key for each job: the lane
+  flags and a hash of the files that the job's lane reads (`check` uses the whole tree). A job that
+  passes saves an empty cache entry `ci-pass-<job>-<hash>-<shard>` (`.github/actions/ci-pass`).
+  On the next push, `detect` lists these entries and skips each job that has an entry for each
+  shard. A push to `main` runs all jobs. When the lookup fails, no job is skipped.
+- **Warm image.** The image has Node from `.nvmrc` in `/opt/hostedtoolcache`, the Bun version of
+  `setup-bun`, a Bun package cache and the Electron cache from a `bun install` of `main`, Google
+  Chrome, the Docker CLI with the compose plugin, and a clone of the repository at
+  `/home/runner/work/openbot/openbot`, so `actions/checkout` fetches only new objects.
 
 ## Hosts
 
