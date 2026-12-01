@@ -3,14 +3,19 @@ import { createServer, type Server } from "node:http";
 import type { Socket } from "node:net";
 import type { Intent, SignedData } from "@near-intents-agent-api/sdk";
 import type { NearOwnerAction, NearPasskeyBackup } from "@openbot/contracts/ipc";
-import type { NearWalletSigningPage, NearWalletSigningReturn } from "@openbot/contracts/team-protocol/near-wallet-v1";
+import {
+  NEAR_WALLET_SIGNING_ORIGIN,
+  NEAR_WALLET_SIGNING_PAGE_PATH,
+  type NearWalletSigningPage,
+  type NearWalletSigningReturn,
+} from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { z } from "zod";
 import { parseDeepLink } from "./deep-link-router";
 import type { NearOwner } from "./near-wallet-store";
 
-export const NEAR_SIGNING_PATH = "/near/sign";
-export const NEAR_PASSKEY_WALLET_ORIGIN = "https://nearintents.openbot.run";
+export const NEAR_SIGNING_PATH = NEAR_WALLET_SIGNING_PAGE_PATH;
+export const NEAR_PASSKEY_WALLET_ORIGIN = NEAR_WALLET_SIGNING_ORIGIN;
 const NEAR_SIGNATURE_DEV_PATH = "/near-signature";
 const NEAR_SIGNING_TIMEOUT_MS = 10 * 60_000;
 const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "[::1]"]);

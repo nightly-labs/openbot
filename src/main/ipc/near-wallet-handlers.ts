@@ -154,7 +154,7 @@ export function nearWalletIpcHandlers({
       }),
       setAgents: scopedHandler(required(parseNearAgentsInput, "agent list"), {
         local: (input) => runCauseEffect(nearWallet.setAgents(input)),
-        remote: (input, serverId) => ownerAction(serverId, NEAR_WALLET_ROUTES.setAgents, input),
+        remote: (input, serverId) => post(serverId, NEAR_WALLET_ROUTES.setAgents, hostStatus, input),
       }),
       renewGrant: scopedQueryHandler({
         local: () => runCauseEffect(nearWallet.renewGrant()),

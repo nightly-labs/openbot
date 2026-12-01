@@ -79,7 +79,7 @@ export async function routeNearWallet(
     case NEAR_WALLET_ROUTES.setBudget:
       return owner(wallet.setBudget(decoded(parseNearBudgetInput, body).dailyBudgetUsd));
     case NEAR_WALLET_ROUTES.setAgents:
-      return owner(wallet.setAgents(decoded(parseNearAgentsInput, body)));
+      return json(200, await runCauseEffect(wallet.setAgents(decoded(parseNearAgentsInput, body))));
     case NEAR_WALLET_ROUTES.renewGrant:
       return owner(wallet.renewGrant());
     case NEAR_WALLET_ROUTES.freeze:

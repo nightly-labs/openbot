@@ -147,6 +147,7 @@ export const NEAR_WALLET_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new M
   ],
 ]);
 
+export const NEAR_WALLET_SIGNING_ORIGIN = "https://nearintents.openbot.run";
 export const NEAR_WALLET_SIGNING_PAGE_PATH = "/near/sign";
 
 export function isNearWalletSigningPage(url: string, origins: readonly string[]): boolean {

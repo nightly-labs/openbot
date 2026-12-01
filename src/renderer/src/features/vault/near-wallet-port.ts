@@ -1,0 +1,49 @@
+import type { NearWalletDesktopApi, NearWalletStatus } from "@openbot/contracts/ipc";
+
+export function hostNearWalletApi(serverId: string): NearWalletDesktopApi {
+  const near = () => window.openbot.nearWallet;
+  return {
+    status: () => near().status(serverId),
+    create: (input) => near().create(input, serverId),
+    setBudget: (input) => near().setBudget(input, serverId),
+    setAgents: (input) => near().setAgents(input, serverId),
+    renewGrant: () => near().renewGrant(serverId),
+    freeze: () => near().freeze(serverId),
+    unfreeze: () => near().unfreeze(serverId),
+    deposit: (input) => near().deposit(input, serverId),
+    saveRule: (input) => near().saveRule(input, serverId),
+    removeRule: (input) => near().removeRule(input, serverId),
+    allowPayment: (input) => near().allowPayment(input, serverId),
+    openSigning: () => near().openSigning(serverId),
+    cancelSigning: () => near().cancelSigning(serverId),
+    checkBackup: () => near().checkBackup(serverId),
+    disconnect: () => near().disconnect(serverId),
+    onChanged: (listener: (status: NearWalletStatus) => void) => {
+      let generation = 0;
+      const read = () => {
+        const current = ++generation;
+        near()
+          .status(serverId)
+          .then(
+            (status) => {
+              if (current === generation) listener(status);
+            },
+            () => undefined,
+          );
+      };
+      const unsubscribe = window.openbot.agent.onScopedEvent((scoped) => {
+        if (scoped.serverId === serverId && scoped.event.type === "near-wallet-changed") read();
+      });
+      let online = true;
+      const reconnect = window.openbot.servers.onEvent((servers) => {
+        const now = servers.some((server) => server.id === serverId && server.state === "online");
+        if (now && !online) read();
+        online = now;
+      });
+      return () => {
+        unsubscribe();
+        reconnect();
+      };
+    },
+  };
+}
