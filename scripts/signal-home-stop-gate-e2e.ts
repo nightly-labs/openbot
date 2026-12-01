@@ -30,6 +30,7 @@ const DELIVERY_LIMIT_MS = 60_000;
 const SEND_INTERVAL_MS = 500;
 const STEADY_DELIVERIES = 3;
 const QUIET_MS = 3_000;
+const STALE_HOME_LIMIT_MS = 3_000;
 const SESSION_SECRET = randomBytes(32).toString("base64url");
 const AUTH_WEBHOOK_SECRET = randomBytes(32).toString("base64url");
 const TURN_SECRET = randomBytes(32).toString("base64url");
@@ -526,6 +527,22 @@ try {
     term.results.map(({ attempts: _attempts, ...rest }) => rest),
   );
   check(
+    `SIGTERM: each sender gets 202 in ${STALE_HOME_LIMIT_MS / 1_000} s or less after the ingress is online again on home c`,
+    term.summary.ingressBackOnlineAfterStopMs !== null &&
+      term.results.every(
+        (entry) =>
+          entry.firstAcceptedAfterStopMs !== null &&
+          entry.firstAcceptedAfterStopMs - (term.summary.ingressBackOnlineAfterStopMs ?? 0) <= STALE_HOME_LIMIT_MS,
+      ),
+    {
+      ingressBackOnlineAfterStopMs: term.summary.ingressBackOnlineAfterStopMs,
+      senders: term.results.map((entry) => ({
+        home: entry.home,
+        firstAcceptedAfterStopMs: entry.firstAcceptedAfterStopMs,
+      })),
+    },
+  );
+  check(
     "SIGTERM: a webhook sent during the gap gets 503 and is not kept for later",
     term.results.every((entry) => Object.keys(entry.statuses).every((status) => status === "202" || status === "503")),
     term.results.map((entry) => ({ home: entry.home, statuses: entry.statuses })),
@@ -570,6 +587,22 @@ try {
       (entry) => entry.firstAcceptedAfterStopMs !== null && entry.steadyAccepted === STEADY_DELIVERIES,
     ),
     kill.results.map(({ attempts: _attempts, ...rest }) => rest),
+  );
+  check(
+    `SIGKILL: each sender gets 202 in ${STALE_HOME_LIMIT_MS / 1_000} s or less after the ingress is online again on the entry a`,
+    kill.summary.ingressBackOnlineAfterStopMs !== null &&
+      kill.results.every(
+        (entry) =>
+          entry.firstAcceptedAfterStopMs !== null &&
+          entry.firstAcceptedAfterStopMs - (kill.summary.ingressBackOnlineAfterStopMs ?? 0) <= STALE_HOME_LIMIT_MS,
+      ),
+    {
+      ingressBackOnlineAfterStopMs: kill.summary.ingressBackOnlineAfterStopMs,
+      senders: kill.results.map((entry) => ({
+        home: entry.home,
+        firstAcceptedAfterStopMs: entry.firstAcceptedAfterStopMs,
+      })),
+    },
   );
   check(
     "SIGKILL: a webhook sent during the gap gets 503 and is not kept for later",
