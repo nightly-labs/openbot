@@ -85,12 +85,23 @@ export function currentAnswers(
   graph: WorkflowGraph,
   answered: ReadonlyMap<string, StoredWorkflowStep>,
   basisOf: (step: StoredWorkflowStep) => AnswerBasis | undefined,
+  readStep: (stepId: string) => StoredWorkflowStep | undefined,
 ): Map<string, StoredWorkflowStep> {
+  const loops = workflowLoopEdges(graph.nodes, graph.edges);
+  const readOlderInput = (step: StoredWorkflowStep) =>
+    (step.sources ?? []).some((source) => {
+      const newest = answered.get(source.from);
+      if (source.stepId === null || !newest || newest.id === source.stepId) return false;
+      const forward = graph.edges.some(
+        (edge) => edge.from === source.from && edge.to === step.nodeId && !loops.has(edge.id),
+      );
+      const read = forward ? readStep(source.stepId) : undefined;
+      return read !== undefined && (read.output !== newest.output || read.branch !== newest.branch);
+    });
   const changed = [...answered.values()].flatMap((step) => {
     const basis = basisOf(step);
-    return basis && answerChanged(step, basis, graph) ? [step.nodeId] : [];
+    return (basis && answerChanged(step, basis, graph)) || readOlderInput(step) ? [step.nodeId] : [];
   });
-  const loops = workflowLoopEdges(graph.nodes, graph.edges);
   const next = outgoing(graph.edges.filter((edge) => !loops.has(edge.id)));
   const stale = new Set(changed.flatMap((id) => [...reach(id, next)]));
   return new Map([...answered].filter(([id]) => !stale.has(id)));

@@ -1648,7 +1648,12 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           };
           if (detail.needsNewerApp) return yield* refuse("refused", sourceText("error.workflow.newerSteps"));
           const workflowId = detail.summary.id;
-          const answered = currentAnswers(detail.graph, runs.latestDone(workflowId), answerBases());
+          const answered = currentAnswers(
+            detail.graph,
+            runs.latestDone(workflowId),
+            answerBases(),
+            (stepId) => runs.step(stepId) ?? undefined,
+          );
           const scope = runScope(detail.graph, start, new Set(answered.keys()));
           if (detail.graph.nodes.some((node) => scope.nodes.has(node.id) && unsupportedNode(node)))
             return yield* refuse("refused", sourceText("error.workflow.nodeUnsupported"));

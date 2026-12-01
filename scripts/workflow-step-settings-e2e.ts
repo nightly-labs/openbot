@@ -415,6 +415,72 @@ try {
     { prompts: report.prompts.slice(since), pictures: report.pictures },
   );
 
+  const chainGraph = (title: string): WorkflowGraph => ({
+    nodes: [
+      { id: "brief", kind: "prompt", at: { x: 0, y: 0 }, fields: { text: "Autumn sale" } },
+      { id: "title", kind: "llm", at: { x: 300, y: 0 }, fields: { prompt: title, provider: "claude", model: title } },
+      { id: "summary", kind: "llm", at: { x: 600, y: 0 }, fields: { prompt: "Sum up the chain" } },
+      { id: "polish", kind: "llm", at: { x: 900, y: 0 }, fields: { prompt: "Polish the chain" } },
+    ],
+    edges: [
+      { id: "brief>title", from: "brief", to: "title", type: "text" },
+      { id: "title>summary", from: "title", to: "summary", type: "text" },
+      { id: "summary>polish", from: "summary", to: "polish", type: "text" },
+    ],
+    strokes: [],
+  });
+  const chain = await runCauseEffect(workflows.create({ title: "Chain" }));
+  const chainId = chain.summary.id;
+  const firstChain = await runCauseEffect(
+    workflows.saveGraph({ workflowId: chainId, baseRevision: chain.revision, graph: chainGraph("chain-title-v1") }),
+  );
+  if (!firstChain.ok) throw new Error("The graph did not save.");
+  await runEnded(
+    workflows,
+    (await runCauseEffect(workflows.startRun({ workflowId: chainId, requestId: "chain-run-1" }))).run.id,
+  );
+  const secondChain = await runCauseEffect(
+    workflows.saveGraph({
+      workflowId: chainId,
+      baseRevision: firstChain.revision,
+      graph: chainGraph("chain-title-v2"),
+    }),
+  );
+  if (!secondChain.ok) throw new Error("The graph did not save.");
+  await ended(
+    await runCauseEffect(workflows.runStep({ workflowId: chainId, nodeId: "title", requestId: "chain-alone" })),
+  );
+  since = report.prompts.length;
+  await runEnded(
+    workflows,
+    (
+      await runCauseEffect(
+        workflows.startRun({ workflowId: chainId, requestId: "chain-from-polish", fromNodeId: "polish" }),
+      )
+    ).run.id,
+  );
+  const chainPrompts = report.prompts.slice(since);
+  check(
+    "a run after an edited step that ran alone runs the steps that read its old answer again",
+    chainPrompts.some((prompt) => prompt.includes("Sum up the chain") && prompt.includes("chain-title-v2")) &&
+      !chainPrompts.some((prompt) => prompt.startsWith("chain-title")),
+    chainPrompts,
+  );
+  since = report.prompts.length;
+  await runEnded(
+    workflows,
+    (
+      await runCauseEffect(
+        workflows.startRun({ workflowId: chainId, requestId: "chain-from-polish-2", fromNodeId: "polish" }),
+      )
+    ).run.id,
+  );
+  check(
+    "a second run from the same step reuses the answers that read the newest inputs",
+    !report.prompts.slice(since).some((prompt) => prompt.includes("Sum up the chain")),
+    report.prompts.slice(since),
+  );
+
   await close();
   workflows = await open();
   check(
