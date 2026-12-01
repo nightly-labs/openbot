@@ -463,10 +463,13 @@ export const messages = {
   "mobile.settings.voice.tab.speaking": "Mówienie",
   "mobile.settings.voice.tab.gptLive": "GPT na żywo",
   "mobile.settings.voice.pause.title": "Pauza przed wysłaniem",
-  "mobile.settings.voice.pause.label": "Czekaj na nowe słowa",
+  "mobile.settings.voice.pause.label": "Czekaj, gdy przestaniesz mówić",
   "mobile.settings.voice.pause.footer":
-    "W rozmowie głosowej OpenBot wysyła Twoje słowa, gdy przez tak długi czas nie rozpozna nowych słów. Hałas bez słów nie przedłuża słuchania. Wybierz dłuższą pauzę, jeśli mówisz wolno lub zatrzymujesz się, by pomyśleć.",
+    "W rozmowie głosowej OpenBot wysyła Twoje słowa, gdy przez tak długi czas nic nie mówisz. Inne głosy i hałas w pomieszczeniu nie przedłużają słuchania. Wybierz dłuższą pauzę, jeśli mówisz wolno lub zatrzymujesz się, by pomyśleć.",
   "mobile.settings.voice.pause.seconds": "{seconds} s",
+  "mobile.settings.voice.interruptions.title": "Przerywanie mówieniem",
+  "mobile.settings.voice.interruptions.footer":
+    "W rozmowie głosowej zacznij mówić, gdy agent odpowiada, aby zatrzymać odpowiedź. Agent wtedy Cię słucha. Krótki dźwięk nie przerywa odpowiedzi. Działa ze słuchawkami lub z głośnikiem, gdy telefon potrafi usunąć echo.",
   "mobile.settings.voice.speed.title": "Szybkość odpowiedzi",
   "mobile.settings.voice.speed.footer": "Szybkość odpowiedzi, które OpenBot czyta na głos, także w rozmowie głosowej.",
   "mobile.settings.voice.speed.value": "{speed}×",

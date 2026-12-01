@@ -61,6 +61,7 @@ interface VoiceSettings {
   elevenLabsModel: ElevenLabsSpeechModelId;
   speed: SpeechSpeed;
   turnPauseMs: number;
+  interruptions: boolean;
   gptLive: boolean;
   gptLiveVoice: CodexLiveVoice | null;
 }
@@ -73,6 +74,7 @@ const DEFAULT_SETTINGS: VoiceSettings = {
   elevenLabsModel: "elevenlabs-flash-v2.5",
   speed: 1,
   turnPauseMs: 1_500,
+  interruptions: true,
   gptLive: false,
   gptLiveVoice: null,
 };
@@ -110,6 +112,7 @@ function decodeSettings(raw: string | null): VoiceSettings {
       typeof value.turnPauseMs === "number" && Number.isFinite(value.turnPauseMs)
         ? turnPauseMs(value.turnPauseMs)
         : DEFAULT_SETTINGS.turnPauseMs,
+    interruptions: value.interruptions !== false,
     gptLive: value.gptLive === true,
     gptLiveVoice: isCodexLiveVoice(value.gptLiveVoice) ? value.gptLiveVoice : null,
   };
@@ -138,6 +141,7 @@ export async function saveVoiceSettings(change: Partial<VoiceSettings>): Promise
     elevenLabsModel,
     speed,
     turnPauseMs,
+    interruptions,
     gptLive,
     gptLiveVoice,
   } = {
@@ -152,6 +156,7 @@ export async function saveVoiceSettings(change: Partial<VoiceSettings>): Promise
     elevenLabsModel,
     speed,
     turnPauseMs,
+    interruptions,
     gptLive,
     gptLiveVoice,
   };

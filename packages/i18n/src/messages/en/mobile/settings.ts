@@ -547,10 +547,13 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.voice.tab.speaking": "Speaking",
   "mobile.settings.voice.tab.gptLive": "GPT live",
   "mobile.settings.voice.pause.title": "Pause before sending",
-  "mobile.settings.voice.pause.label": "Wait for new words",
+  "mobile.settings.voice.pause.label": "Wait after you stop speaking",
   "mobile.settings.voice.pause.footer":
-    "In a voice conversation, OpenBot sends your words when it recognizes no new words for this long. Noise without words does not keep it listening. Choose a longer pause if you speak slowly or stop to think.",
+    "In a voice conversation, OpenBot sends your words when you stop speaking for this long. Other voices and noise in the room do not keep it listening. Choose a longer pause if you speak slowly or stop to think.",
   "mobile.settings.voice.pause.seconds": "{seconds} s",
+  "mobile.settings.voice.interruptions.title": "Interrupt by speaking",
+  "mobile.settings.voice.interruptions.footer":
+    "In a voice conversation, speak while the agent replies to stop the reply, and the agent listens to you. If you only make a short sound, the reply continues. This works with headphones, or on the loudspeaker when the phone can cancel the echo.",
   "mobile.settings.voice.speed.title": "Reply speed",
   "mobile.settings.voice.speed.footer": "The speed of replies that OpenBot reads aloud, also in a voice conversation.",
   "mobile.settings.voice.speed.value": "{speed}×",

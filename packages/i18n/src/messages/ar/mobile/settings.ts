@@ -463,10 +463,13 @@ export const messages = {
   "mobile.settings.voice.tab.speaking": "التحدث",
   "mobile.settings.voice.tab.gptLive": "GPT المباشر",
   "mobile.settings.voice.pause.title": "التوقف قبل الإرسال",
-  "mobile.settings.voice.pause.label": "انتظار كلمات جديدة",
+  "mobile.settings.voice.pause.label": "الانتظار بعد أن تتوقف عن الكلام",
   "mobile.settings.voice.pause.footer":
-    "في المحادثة الصوتية، يرسل OpenBot كلماتك عندما لا يتعرّف على كلمات جديدة لهذه المدة. الضجيج بلا كلمات لا يبقيه في وضع الاستماع. اختر توقفًا أطول إذا كنت تتكلم ببطء أو تتوقف للتفكير.",
+    "في المحادثة الصوتية، يرسل OpenBot كلماتك عندما تتوقف عن الكلام لهذه المدة. الأصوات الأخرى والضجيج في الغرفة لا تبقيه في وضع الاستماع. اختر توقفًا أطول إذا كنت تتكلم ببطء أو تتوقف للتفكير.",
   "mobile.settings.voice.pause.seconds": "{seconds} ث",
+  "mobile.settings.voice.interruptions.title": "المقاطعة بالكلام",
+  "mobile.settings.voice.interruptions.footer":
+    "في المحادثة الصوتية، تكلّم أثناء رد الوكيل لإيقاف الرد، فيستمع إليك الوكيل. إذا أصدرت صوتًا قصيرًا فقط، يستمر الرد. يعمل ذلك مع سماعات الرأس، أو مع مكبر الصوت عندما يستطيع الهاتف إلغاء الصدى.",
   "mobile.settings.voice.speed.title": "سرعة الردود",
   "mobile.settings.voice.speed.footer": "سرعة الردود التي يقرؤها OpenBot بصوت عالٍ، وكذلك في المحادثة الصوتية.",
   "mobile.settings.voice.speed.value": "{speed}×",

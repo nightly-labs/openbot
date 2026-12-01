@@ -402,6 +402,51 @@ start, and iOS suspends the app soon after the intent returns.
 
 Check the shortcuts on an iPhone, also with the app removed from the app switcher.
 
+## Voice conversation audio
+
+In a phone voice conversation (`src/features/chat/components/use-live-conversation.ts`), JavaScript
+calls `setConversation` of the speech module (`modules/speech`). Dictation in the composer does not
+change.
+
+- **Focus on the user.** Silero VAD (`silero_vad.onnx`, MIT, the sherpa-onnx copy) tells speech from
+  other sound. `pod install` and the Android build download it and check its pinned SHA-256; it is
+  not in the repository. `VoiceFocus` (`ios/VoiceFocus.swift`, `android/.../VoiceFocus.kt`) learns the
+  typical level of the user's speech in each conversation, and treats speech more than 10 dB below
+  it as another person. `SpeechGate` sends to the recognizer
+  only the user's speech, with 300 ms before and 500 ms after it. The phone recognizer and the
+  streaming recognizers get silence in place of the other audio, so they do not stop for missing
+  audio.
+- **End of the turn.** With the native capture, the turn ends when the user did not speak for the
+  pause of Settings > Voice (`onCaptureLevel` `speaking` is the user's voice). New words of other
+  people do not keep it open. A turn ends after 60 seconds in all cases. The Android phone
+  recognizer still ends the turn when no new words come.
+- **Echo and noise.** On iOS the capture engine turns on voice processing (echo canceller and
+  noise filter; automatic gain off, so the level still shows how near the speaker is; the least
+  ducking of other audio on iOS 17 and later). The capture sets the session to `voiceChat` mode at
+  once, so a Bluetooth headset changes the route only one time. It stays open between the turns of
+  the conversation, and replies play through it without a session change, so the echo canceller
+  hears them and the route stays. When the engine runs but its tap gets no audio for 1.5 seconds,
+  such as after a route change, it opens again. Mute keeps the engine open in a call that can run
+  in the background, because iOS does not let an app in the background open the microphone again;
+  the capture only stops using the audio. While a reply plays, mute also keeps the engine, so the
+  reply plays to its end. When it stops, the
+  reply player leaves it, and at the end of the conversation the capture drops it, so only one
+  voice-processing engine exists. While it runs, the background audio hold (silence on a second
+  output engine) pauses: that engine changed the configuration of the microphone's engine and
+  stopped it. Each engine start, stop, configuration change, interruption and route change goes to
+  the device log (`VoiceAudio`). After each capture, the device log (`VoiceAudio`) shows how many frames
+  had speech and the user's voice, and the levels. On Android, with
+  Interrupt by speaking on and an echo canceller on the phone, the conversation uses the call audio
+  mode, replies play as voice communication, and the microphone that waits for an interruption uses
+  `VOICE_COMMUNICATION` with `AcousticEchoCanceler` and `NoiseSuppressor`.
+- **Interrupt by speaking** (Settings > Voice, on by default). While a reply plays, and only when
+  `conversationDuplex` is true (echo canceller or headphones), a `monitor` capture runs. After a
+  grace of 800 ms, 400 ms of the user's voice in 500 ms pauses the reply (`onInterruption`), and
+  the next capture starts with the audio from just before the interruption. JavaScript then waits
+  up to 2.5 seconds for words that are not part of the reply text. With such words, the reply stops
+  and the turn continues; without them, the reply continues. Each interruption goes to Settings >
+  Support > Log.
+
 ## Source structure
 
 The mobile app uses a feature-first structure. Expo Router files stay deliberately thin: `src/app`

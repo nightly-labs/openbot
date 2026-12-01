@@ -1,9 +1,12 @@
 package run.openbot.speech
 
 import android.annotation.SuppressLint
+import android.content.res.AssetManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
 import android.util.Base64
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
@@ -132,12 +135,20 @@ private class SampleBuffer {
 private class LoudnessMeter {
   private var noise = Double.POSITIVE_INFINITY
   private var peak = Double.NEGATIVE_INFINITY
+  /** The level of the last frame, in dBFS. */
+  var level = -100.0
+    private set
+
+  /** The room noise, in dBFS. */
+  val floor: Double
+    get() = if (noise.isFinite()) noise else level
 
   /** From 0 (the room noise) to 1 (the loudest speech so far). */
   fun loudness(frame: FloatArray): Double {
     var sum = 0.0
     for (sample in frame) sum += sample.toDouble() * sample
     val db = 20 * log10(max(sqrt(sum / max(frame.size, 1)), 1e-5))
+    level = db
     if (db > -90) {
       noise = if (db < noise) db else min(db, noise + 0.125)
       peak = max(db, peak - 0.06)
@@ -157,7 +168,29 @@ internal class SpeechCapture(
   private val recognition: ExecutorService,
   private val recognizer: () -> OfflineSpeechRecognizer?,
   private val send: (String, Map<String, Any?>) -> Unit,
+  private val interrupt: () -> Unit,
+  private val assets: () -> AssetManager?,
+  private val replyInHeadphones: () -> Boolean,
 ) {
+  /**
+   * A voice conversation runs: the focus keeps the user's voice and drops the other voices of the
+   * room. With `echoCancelling`, the microphone that waits for an interruption during a reply uses
+   * the call audio of Android and its echo canceller.
+   */
+  private var conversation = false
+  private var echoCancelling = false
+  private var detector: SpeechDetector? = null
+  private var focus = VoiceFocus(null)
+  private val gate = SpeechGate()
+  private var watch = InterruptionWatch()
+  private var echoCanceller: AcousticEchoCanceler? = null
+  private var noiseSuppressor: NoiseSuppressor? = null
+  /** The echo canceller of the microphone that runs now is on. Any thread reads it. */
+  @Volatile var cancelsEcho = false
+    private set
+  /** A reply that plays in headphones does not reach the microphone. */
+  private var headphones = false
+
   private var record: AudioRecord? = null
   private var reader: Thread? = null
   private var meter = LoudnessMeter()
@@ -174,17 +207,35 @@ internal class SpeechCapture(
 
   class PermissionException : Exception()
 
+  /** Runs on `executor`. */
+  fun converse(active: Boolean, echoCancelling: Boolean) {
+    conversation = active
+    this.echoCancelling = active && echoCancelling
+    if (active) {
+      if (detector == null) detector = SpeechDetector.load(assets())
+      focus = VoiceFocus(null)
+      gate.reset()
+    }
+  }
+
   /** Runs on `executor`. The caller checked the microphone permission. */
   @SuppressLint("MissingPermission")
   fun start(mode: String) {
+    val interrupted = if (this.mode == "monitor" && watch.fired) watch.speech() else emptyList()
     stopRecord()
     session += 1
     this.mode = mode
     reset()
-    meter = LoudnessMeter()
+    if (!conversation) meter = LoudnessMeter()
+    val replying = conversation && mode == "monitor"
+    val source = if (replying && echoCancelling) {
+      MediaRecorder.AudioSource.VOICE_COMMUNICATION
+    } else {
+      MediaRecorder.AudioSource.VOICE_RECOGNITION
+    }
     val minimum = AudioRecord.getMinBufferSize(CAPTURE_SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT)
     val created = AudioRecord(
-      MediaRecorder.AudioSource.VOICE_RECOGNITION,
+      source,
       CAPTURE_SAMPLE_RATE,
       AudioFormat.CHANNEL_IN_MONO,
       AudioFormat.ENCODING_PCM_FLOAT,
@@ -195,8 +246,14 @@ internal class SpeechCapture(
       this.mode = null
       throw IllegalStateException("The microphone could not start.")
     }
+    if (source == MediaRecorder.AudioSource.VOICE_COMMUNICATION) attachEffects(created.audioSessionId)
+    headphones = replying && replyInHeadphones()
+    detector?.reset()
+    gate.reset()
+    watch = InterruptionWatch()
     created.startRecording()
     record = created
+    if (conversation && mode != "monitor" && interrupted.isNotEmpty()) replay(interrupted)
     val own = session
     reader = Thread({
       val frame = FloatArray(FRAME_SAMPLES)
@@ -215,6 +272,48 @@ internal class SpeechCapture(
         }
       }
     }, "openbot-speech-capture").apply { start() }
+  }
+
+  private fun attachEffects(sessionId: Int) {
+    echoCanceller = if (AcousticEchoCanceler.isAvailable()) {
+      try {
+        AcousticEchoCanceler.create(sessionId)?.apply { enabled = true }
+      } catch (error: Throwable) {
+        null
+      }
+    } else {
+      null
+    }
+    noiseSuppressor = if (NoiseSuppressor.isAvailable()) {
+      try {
+        NoiseSuppressor.create(sessionId)?.apply { enabled = true }
+      } catch (error: Throwable) {
+        null
+      }
+    } else {
+      null
+    }
+    cancelsEcho = echoCanceller?.enabled == true
+  }
+
+  private fun releaseEffects() {
+    cancelsEcho = false
+    echoCanceller?.release()
+    echoCanceller = null
+    noiseSuppressor?.release()
+    noiseSuppressor = null
+  }
+
+  /** The speech that interrupted a reply starts the turn, so the first words are not lost. */
+  private fun replay(frames: List<FloatArray>) {
+    gate.open()
+    if (mode == "stream") {
+      frames.forEach(::sendAudio)
+      return
+    }
+    frames.forEach(segment::append)
+    spoke = true
+    loudFrames = SPEECH_START_FRAMES
   }
 
   /** Runs on `executor`. Recognizes the speech that is left, then sends the end after it. */
@@ -272,18 +371,40 @@ internal class SpeechCapture(
     }
     reader?.join(500)
     reader = null
+    releaseEffects()
     current.release()
   }
 
   private fun handle(frame: FloatArray) {
     val loudness = meter.loudness(frame)
-    val speaking = loudness >= SPEECH_LOUDNESS
+    var speaking = loudness >= SPEECH_LOUDNESS
+    var frames = listOf(frame)
+    if (conversation) {
+      val speech = detector?.hears(frame) ?: speaking
+      val replying = mode == "monitor"
+      speaking = focus.hearsUser(
+        db = meter.level,
+        noise = meter.floor,
+        speech = speech,
+        margin = if (replying) VoiceFocus.REPLY_MARGIN else VoiceFocus.LISTENING_MARGIN,
+        learn = !replying,
+      )
+      if (replying) {
+        send("onCaptureLevel", mapOf("level" to loudness * loudness, "speaking" to speaking))
+        if (watch.hear(frame, speaking && (cancelsEcho || headphones))) interrupt()
+        return
+      }
+      frames = gate.pass(frame, speaking)
+      // The recognizer keeps its time line: the room is silence.
+      if (frames.isEmpty() && mode == "stream") frames = listOf(FloatArray(frame.size))
+    }
     send("onCaptureLevel", mapOf("level" to loudness * loudness, "speaking" to speaking))
+    if (mode == "monitor") return
     if (mode == "stream") {
-      sendAudio(frame)
+      frames.forEach(::sendAudio)
       return
     }
-    segment.append(frame)
+    frames.forEach(segment::append)
     if (speaking) {
       loudFrames += 1
       quietFrames = 0

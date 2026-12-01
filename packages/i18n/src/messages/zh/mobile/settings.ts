@@ -415,10 +415,13 @@ export const messages = {
   "mobile.settings.voice.tab.speaking": "朗读",
   "mobile.settings.voice.tab.gptLive": "GPT 实时",
   "mobile.settings.voice.pause.title": "发送前的停顿",
-  "mobile.settings.voice.pause.label": "等待新词",
+  "mobile.settings.voice.pause.label": "停止说话后等待",
   "mobile.settings.voice.pause.footer":
-    "在语音对话中，如果在这段时间内没有识别到新词，OpenBot 会发送你的话。没有词语的噪音不会让它继续聆听。如果你说话较慢或会停下来思考，请选择更长的停顿。",
+    "在语音对话中，如果你在这段时间内没有说话，OpenBot 会发送你的话。房间里的其他人声和噪音不会让它继续聆听。如果你说话较慢或会停下来思考，请选择更长的停顿。",
   "mobile.settings.voice.pause.seconds": "{seconds} 秒",
+  "mobile.settings.voice.interruptions.title": "说话即可打断",
+  "mobile.settings.voice.interruptions.footer":
+    "在语音对话中，在智能体回复时说话即可停止回复，智能体会听你说。如果只是发出短暂的声音，回复会继续。使用耳机时可用，或在手机能消除回声时使用扬声器。",
   "mobile.settings.voice.speed.title": "回复速度",
   "mobile.settings.voice.speed.footer": "OpenBot 朗读回复的速度，语音对话中也适用。",
   "mobile.settings.voice.speed.value": "{speed}×",

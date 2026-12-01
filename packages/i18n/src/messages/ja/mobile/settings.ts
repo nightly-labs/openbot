@@ -440,10 +440,13 @@ export const messages = {
   "mobile.settings.voice.tab.speaking": "読み上げ",
   "mobile.settings.voice.tab.gptLive": "GPT ライブ",
   "mobile.settings.voice.pause.title": "送信までの間",
-  "mobile.settings.voice.pause.label": "新しい言葉を待つ時間",
+  "mobile.settings.voice.pause.label": "話し終えてから待つ時間",
   "mobile.settings.voice.pause.footer":
-    "音声会話では、この長さだけ新しい言葉を認識しないと OpenBot が言葉を送信します。言葉のない雑音では聞き取りは続きません。ゆっくり話す場合や考えるために止まる場合は、長めの間を選んでください。",
+    "音声会話では、この長さだけ話さないと OpenBot が言葉を送信します。部屋の他の人の声や雑音では聞き取りは続きません。ゆっくり話す場合や考えるために止まる場合は、長めの間を選んでください。",
   "mobile.settings.voice.pause.seconds": "{seconds} 秒",
+  "mobile.settings.voice.interruptions.title": "話して割り込む",
+  "mobile.settings.voice.interruptions.footer":
+    "音声会話でエージェントの返答中に話すと、返答が止まり、エージェントがあなたの話を聞きます。短い音だけなら返答は続きます。ヘッドホン、または電話がエコーを除去できる場合はスピーカーで使えます。",
   "mobile.settings.voice.speed.title": "返信の速度",
   "mobile.settings.voice.speed.footer": "OpenBot が読み上げる返信の速度です。音声会話にも適用されます。",
   "mobile.settings.voice.speed.value": "{speed}×",

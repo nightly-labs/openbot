@@ -8,9 +8,10 @@ type SpeechEvents = {
   onCaptureAudio: (event: { pcm: string }) => void;
   onCaptureText: (event: { text: string; final: boolean }) => void;
   onCaptureEnd: (event: { error?: string }) => void;
+  onInterruption: () => void;
 };
 
-type CaptureMode = "transcribe" | "stream" | "speech";
+type CaptureMode = "transcribe" | "stream" | "speech" | "monitor";
 
 declare class SpeechModule extends NativeModule<SpeechEvents> {
   modelRoot(): string;
@@ -31,6 +32,15 @@ declare class SpeechModule extends NativeModule<SpeechEvents> {
   setCallAudio?(active: boolean): void;
   holdAudio?(active: boolean): void;
   keepMicrophone?(active: boolean): void;
+  setConversation?(active: boolean, voiceProcessing: boolean): void;
+  conversationDuplex?(): boolean;
+  pausePlayback?(): void;
+  resumePlayback?(): void;
 }
 
 export const speechNative = requireOptionalNativeModule<SpeechModule>("OpenBotSpeech");
+
+export const conversationAudioSupported =
+  typeof speechNative?.setConversation === "function" &&
+  typeof speechNative?.pausePlayback === "function" &&
+  typeof speechNative?.startCapture === "function";

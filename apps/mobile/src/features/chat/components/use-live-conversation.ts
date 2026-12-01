@@ -22,10 +22,12 @@ import {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
+import { supportLog } from "@/features/support/model/support-log";
 import { type ReplyReading, replyVoiceFailureText, streamReply } from "@/features/voice/model/reply-voice";
-import { speechNative } from "@/features/voice/model/speech-native";
+import { conversationAudioSupported, speechNative } from "@/features/voice/model/speech-native";
 import { useVoiceSettings } from "@/features/voice/model/voice-settings";
 import { haptics } from "@/shared/lib/haptics";
+import { isIOS } from "@/shared/lib/platform";
 import { currentText } from "@/shared/lib/text";
 import { type LiveConversationPhase, liveReplyTurn } from "../model/live-conversation";
 import type { OutboxMessage } from "../model/outbox";
@@ -36,6 +38,35 @@ const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 export const PRESENCE_OPEN = { duration: 460, easing: EASE_OUT, reduceMotion: ReduceMotion.System };
 export const PRESENCE_CLOSE = { duration: 400, easing: EASE_OUT, reduceMotion: ReduceMotion.System };
 const SPEAKING_PULSE_MS = 420;
+const MAX_TURN_MS = 60_000;
+const INTERRUPTION_CONFIRM_MS = 2_500;
+const INTERRUPTION_MIN_LETTERS = 3;
+const SHORT_LISTEN_MS = 2_000;
+const SHORT_LISTEN_LIMIT = 3;
+
+function letters(text: string): string {
+  return text
+    .toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+function interruptsReply(heard: string, reply: string): boolean {
+  const said = letters(heard);
+  return said.replace(/ /g, "").length >= INTERRUPTION_MIN_LETTERS && !letters(reply).includes(said);
+}
+
+function speakingPulse(level: SharedValue<number>): void {
+  level.set(
+    withRepeat(
+      withTiming(0.55, { duration: SPEAKING_PULSE_MS, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true,
+      undefined,
+      ReduceMotion.System,
+    ),
+  );
+}
 
 interface PendingReply {
   clientMessageId: string;
@@ -142,6 +173,26 @@ export function useLiveConversation(input: LiveConversationInput): LiveConversat
 
   useLiveCallSession(controller, state.open, input.endsOnBack);
 
+  const interruptions = useVoiceSettings((current) => current.interruptions);
+  const voiceProcessing = isIOS || interruptions;
+  const converses = state.open && (!state.muted || state.phase === "speaking");
+  useEffect(() => {
+    const module = speechNative;
+    if (!converses || !module || !conversationAudioSupported) return;
+    module.setConversation?.(true, voiceProcessing);
+    const subscriptions = [
+      module.addListener("onCaptureLevel", ({ speaking }) => controller.voice(speaking)),
+      module.addListener("onInterruption", controller.interrupted),
+      module.addListener("onCaptureEnd", ({ error }) => {
+        if (error) supportLog.add("warn", "app", `Voice conversation: the microphone stopped (${error})`);
+      }),
+    ];
+    return () => {
+      for (const subscription of subscriptions) subscription.remove();
+      module.setConversation?.(false, false);
+    };
+  }, [controller, converses, voiceProcessing]);
+
   const holds = state.open && input.background;
   const keepsMicrophone = holds && dictation.capture;
   useEffect(() => {
@@ -220,9 +271,15 @@ function createController({
   let readUpdates: { turnId: string; ids: Set<string> } | null = null;
   let generation = 0;
   let pauseTimer: ReturnType<typeof setTimeout> | null = null;
+  let userSpokeAt: number | null = null;
+  let heardAt: number | null = null;
+  let watching = false;
+  let interruption: { reply: string; timer: ReturnType<typeof setTimeout> } | null = null;
   let graceTimer: ReturnType<typeof setTimeout> | null = null;
   let sessionListened = false;
   let previousRecognizerPhase: VoiceDictation["phase"] = "idle";
+  let listeningSince: number | null = null;
+  let shortListens = 0;
   let startedAt = 0;
   let turns = 0;
 
@@ -238,6 +295,68 @@ function createController({
   const setCaption = (caption: string) => update({ caption });
 
   const turnEndSilence = () => useVoiceSettings.getState().turnPauseMs;
+  const hearsVoice = () => conversationAudioSupported && dictation()?.capture === true;
+
+  function stopWatching(): void {
+    if (!watching) return;
+    watching = false;
+    speechNative?.cancelCapture?.();
+  }
+
+  function watchForInterruption(): void {
+    const native = speechNative;
+    if (watching || muted || !open || exiting || phase !== "speaking" || interruption) return;
+    if (!conversationAudioSupported || !useVoiceSettings.getState().interruptions) return;
+    if (!native?.startCapture || dictation()?.phase !== "idle" || !native.conversationDuplex?.()) return;
+    watching = true;
+    native.startCapture("monitor").catch(() => {
+      watching = false;
+    });
+  }
+
+  function clearInterruption(): void {
+    if (interruption) clearTimeout(interruption.timer);
+    interruption = null;
+  }
+
+  function replyText(): string {
+    return readIds.map((id) => readTexts.get(id) ?? "").join("\n\n");
+  }
+
+  function resumeReply(): void {
+    if (!interruption) return;
+    clearInterruption();
+    dictation()?.cancel();
+    if (!open || exiting || phase !== "speaking") return;
+    supportLog.add("info", "app", "Voice conversation: no words after an interruption, the reply continues");
+    speechNative?.resumePlayback?.();
+    speakingPulse(speechLevel);
+    watchForInterruption();
+  }
+
+  function acceptInterruption(text: string): void {
+    clearInterruption();
+    supportLog.add("info", "app", "Voice conversation: the user interrupted the reply");
+    generation += 1;
+    clearTimers();
+    stopSpeaking();
+    pending = null;
+    setPhase("listening");
+    setSpeaker(null);
+    heard = text;
+    heardAt = performance.now();
+    userSpokeAt = heardAt;
+    update({ caption: text, error: null });
+  }
+
+  function checkTurnEnd(now: number): void {
+    if (phase !== "listening" || !heard.trim() || heardAt === null) return;
+    if (now - heardAt >= MAX_TURN_MS) {
+      endTurn();
+      return;
+    }
+    if (hearsVoice() && now - (userSpokeAt ?? heardAt) >= turnEndSilence()) endTurn();
+  }
 
   function clearTimers(): void {
     if (pauseTimer) clearTimeout(pauseTimer);
@@ -247,6 +366,7 @@ function createController({
   }
 
   function stopSpeaking(): void {
+    stopWatching();
     cancelAnimation(speechLevel);
     speechLevel.set(0);
     reading?.stop();
@@ -257,18 +377,23 @@ function createController({
 
   function drop(): void {
     generation += 1;
+    clearInterruption();
     clearTimers();
     stopSpeaking();
     pending = null;
   }
 
   function listen(): void {
+    const recognizing = interruption !== null && dictation()?.phase !== "idle";
+    if (watching && dictation()?.capture && !muted && open) watching = false;
     drop();
     heard = "";
+    heardAt = null;
+    userSpokeAt = null;
     setPhase("listening");
     setCaption("");
     setSpeaker(null);
-    if (muted || !open) return;
+    if (muted || !open || recognizing) return;
     sessionListened = false;
     if (!dictation()?.start("")) setMuted(true);
   }
@@ -326,17 +451,10 @@ function createController({
             if (pauseTimer) clearTimeout(pauseTimer);
             pauseTimer = null;
             setPhase("speaking");
-            speechLevel.set(
-              withRepeat(
-                withTiming(0.55, { duration: SPEAKING_PULSE_MS, easing: Easing.inOut(Easing.ease) }),
-                -1,
-                true,
-                undefined,
-                ReduceMotion.System,
-              ),
-            );
+            speakingPulse(speechLevel);
+            watchForInterruption();
           }
-          setCaption(part);
+          if (!interruption) setCaption(part);
         },
         onDone: () => {
           if (own === generation && open) listen();
@@ -350,11 +468,7 @@ function createController({
     }
     if (!readTexts.has(answer.id)) readIds.push(answer.id);
     readTexts.set(answer.id, answer.text);
-    reading.update(
-      readIds.map((id) => readTexts.get(id) ?? "").join("\n\n"),
-      complete,
-      settled && readIds.at(-1) === answer.id,
-    );
+    reading.update(replyText(), complete, settled && readIds.at(-1) === answer.id);
     if (complete) pending = null;
   }
 
@@ -364,7 +478,7 @@ function createController({
       return;
     }
     pending = null;
-    reading.update(readIds.map((id) => readTexts.get(id) ?? "").join("\n\n"), true);
+    reading.update(replyText(), true);
   }
 
   function followReply(
@@ -454,13 +568,27 @@ function createController({
   function recognizerPhase(next: VoiceDictation["phase"]): void {
     const before = previousRecognizerPhase;
     previousRecognizerPhase = next;
-    if (next === "listening") sessionListened = true;
+    if (next === "listening") {
+      sessionListened = true;
+      listeningSince ??= performance.now();
+    }
+    if (next === "idle" && phase === "speaking") watchForInterruption();
     if (next !== "idle" || before === "idle") return;
+    const listened = listeningSince === null ? 0 : performance.now() - listeningSince;
+    listeningSince = null;
     if (!open || exiting || phase !== "listening" || muted || !input().online) return;
     if (heard.trim()) {
+      shortListens = 0;
       clearTimers();
       setPhase("sending");
       deliver(heard.trim());
+      return;
+    }
+    shortListens = listened < SHORT_LISTEN_MS ? shortListens + 1 : 0;
+    if (shortListens >= SHORT_LISTEN_LIMIT) {
+      supportLog.add("warn", "app", "Voice conversation: the microphone stopped 3 times in a row, muted");
+      shortListens = 0;
+      setMuted(true);
     } else if (sessionListened && input().enabled && input().foreground) listen();
     else setMuted(true);
   }
@@ -510,13 +638,43 @@ function createController({
 
   return {
     hear(text: string): void {
+      if (interruption) {
+        if (interruptsReply(text, interruption.reply)) acceptInterruption(text);
+        return;
+      }
       if (!open || (phase !== "listening" && phase !== "sending")) return;
       const changed = text.trim() !== heard.trim();
       heard = text;
       update({ caption: text });
       if (phase === "sending" || !changed) return;
+      const now = performance.now();
+      if (text.trim()) heardAt ??= now;
+      if (hearsVoice()) {
+        checkTurnEnd(now);
+        return;
+      }
       if (pauseTimer) clearTimeout(pauseTimer);
       pauseTimer = text.trim() ? setTimeout(endTurn, turnEndSilence()) : null;
+      checkTurnEnd(now);
+    },
+    voice(speaking: boolean): void {
+      if (!open || exiting || muted || phase !== "listening" || interruption) return;
+      const now = performance.now();
+      if (speaking) userSpokeAt = now;
+      checkTurnEnd(now);
+    },
+    interrupted(): void {
+      if (!open || exiting || phase !== "speaking" || !watching || interruption) {
+        speechNative?.resumePlayback?.();
+        return;
+      }
+      watching = false;
+      cancelAnimation(speechLevel);
+      speechLevel.set(0);
+      void haptics.impact("light");
+      interruption = { reply: replyText(), timer: setTimeout(resumeReply, INTERRUPTION_CONFIRM_MS) };
+      if (!dictation()?.capture) speechNative?.cancelCapture?.();
+      if (!dictation()?.start("")) resumeReply();
     },
     followReply,
     recognizerPhase,
@@ -547,6 +705,12 @@ function createController({
       if (!open || exiting) return;
       setMuted(!muted);
       void haptics.selection();
+      if (phase === "speaking") {
+        if (muted) {
+          if (interruption) resumeReply();
+          stopWatching();
+        } else watchForInterruption();
+      }
       if (phase !== "listening") return;
       if (muted) {
         generation += 1;
@@ -587,6 +751,7 @@ function createController({
     dispose(): void {
       if (open) stopSpeaking();
       generation += 1;
+      clearInterruption();
       clearTimers();
       open = false;
     },

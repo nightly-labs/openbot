@@ -435,10 +435,13 @@ export const messages = {
   "mobile.settings.voice.tab.speaking": "דיבור",
   "mobile.settings.voice.tab.gptLive": "GPT חי",
   "mobile.settings.voice.pause.title": "השהיה לפני שליחה",
-  "mobile.settings.voice.pause.label": "המתנה למילים חדשות",
+  "mobile.settings.voice.pause.label": "המתנה אחרי שמפסיקים לדבר",
   "mobile.settings.voice.pause.footer":
-    "בשיחה קולית, OpenBot שולח את המילים שלך כשהוא לא מזהה מילים חדשות למשך הזמן הזה. רעש בלי מילים לא ממשיך את ההאזנה. מומלץ לבחור השהיה ארוכה יותר אם מדברים לאט או עוצרים לחשוב.",
+    "בשיחה קולית, OpenBot שולח את המילים שלך כשלא מדברים למשך הזמן הזה. קולות אחרים ורעש בחדר לא ממשיכים את ההאזנה. מומלץ לבחור השהיה ארוכה יותר אם מדברים לאט או עוצרים לחשוב.",
   "mobile.settings.voice.pause.seconds": "{seconds} שנ'",
+  "mobile.settings.voice.interruptions.title": "הפסקה באמצעות דיבור",
+  "mobile.settings.voice.interruptions.footer":
+    "בשיחה קולית, אפשר לדבר בזמן שהסוכן עונה כדי לעצור את התשובה, והסוכן מקשיב לך. צליל קצר בלבד לא עוצר את התשובה. זה עובד עם אוזניות, או ברמקול כשהטלפון יכול לבטל את ההד.",
   "mobile.settings.voice.speed.title": "מהירות תשובות",
   "mobile.settings.voice.speed.footer": "מהירות התשובות ש-OpenBot מקריא, גם בשיחה קולית.",
   "mobile.settings.voice.speed.value": "{speed}×",

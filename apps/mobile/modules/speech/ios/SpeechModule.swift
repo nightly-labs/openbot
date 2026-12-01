@@ -11,6 +11,12 @@ private func sessionState(_ session: AVAudioSession) -> String {
   "\(session.category.rawValue) \(session.mode.rawValue) options=\(session.categoryOptions.rawValue) appActive=\(AppPresence.shared.isActive) otherAudio=\(session.isOtherAudioPlaying)"
 }
 
+private func routeState(_ session: AVAudioSession) -> String {
+  let inputs = session.currentRoute.inputs.map(\.portType.rawValue).joined(separator: ",")
+  let outputs = session.currentRoute.outputs.map(\.portType.rawValue).joined(separator: ",")
+  return "in=\(inputs) out=\(outputs)"
+}
+
 private func logSessionCall(_ name: String, _ call: () throws -> Void) throws {
   do {
     try call()
@@ -208,12 +214,18 @@ private let frameSamples = 1_600
 private struct LoudnessMeter {
   private var noise = Double.infinity
   private var peak = -Double.infinity
+  /// The level of the last frame, in dBFS.
+  private(set) var level = -100.0
+
+  /// The room noise, in dBFS.
+  var floor: Double { noise.isFinite ? noise : level }
 
   /// From 0 (the room noise) to 1 (the loudest speech so far).
   mutating func loudness(_ frame: ArraySlice<Float>) -> Double {
     var sum = 0.0
     for sample in frame { sum += Double(sample) * Double(sample) }
     let db = 20 * log10(max((sum / Double(max(frame.count, 1))).squareRoot(), 1e-5))
+    level = db
     if db > -90 {
       noise = db < noise ? db : min(db, noise + 0.125)
       peak = max(db, peak - 0.06)
@@ -260,11 +272,85 @@ private final class SpeechCapture {
   private let recognition: DispatchQueue
   private let recognizer: () -> OfflineSpeechRecognizer?
   private let send: (String, [String: Any]) -> Void
+  private let interrupt: () -> Void
+  /// The shared engine stops: the reply player leaves it before the echo canceller closes.
+  private let release: (AVAudioEngine) -> Void
+  /// The shared engine starts (true) or stops (false).
+  private let shareChanged: (Bool) -> Void
 
-  init(recognition: DispatchQueue, recognizer: @escaping () -> OfflineSpeechRecognizer?, send: @escaping (String, [String: Any]) -> Void) {
+  init(
+    recognition: DispatchQueue,
+    recognizer: @escaping () -> OfflineSpeechRecognizer?,
+    send: @escaping (String, [String: Any]) -> Void,
+    interrupt: @escaping () -> Void,
+    release: @escaping (AVAudioEngine) -> Void,
+    shareChanged: @escaping (Bool) -> Void
+  ) {
     self.recognition = recognition
     self.recognizer = recognizer
     self.send = send
+    self.interrupt = interrupt
+    self.release = release
+    self.shareChanged = shareChanged
+  }
+
+  /// A voice conversation runs: the engine stays open between the turns, and the focus keeps the
+  /// user's voice and drops the other voices of the room.
+  private var conversation = false
+  /// The conversation asks for the echo canceller and the noise filter of iOS.
+  private var voiceProcessing = false
+  private(set) var engineProcessesVoice = false
+  private var detector: SpeechDetector?
+  private var focus = VoiceFocus(userLevel: nil)
+  private var gate = SpeechGate()
+  private var watch = InterruptionWatch()
+  /// What the focus heard in this capture, for the device log.
+  private var heardFrames = (all: 0, speech: 0, user: 0, loudest: -100.0)
+  private let sharedLock = NSLock()
+  private var shared: AVAudioEngine?
+
+  /// The running engine with the echo canceller: a reply that plays through it is the echo that
+  /// the canceller removes. Any queue can read it.
+  var sharedEngine: AVAudioEngine? {
+    sharedLock.lock()
+    defer { sharedLock.unlock() }
+    return shared
+  }
+
+  private func share(_ engine: AVAudioEngine?) {
+    sharedLock.lock()
+    let changed = (shared == nil) != (engine == nil)
+    shared = engine
+    sharedLock.unlock()
+    if changed { shareChanged(engine != nil) }
+  }
+
+  /// Runs on `queue`.
+  func converse(_ active: Bool, voiceProcessing wanted: Bool) {
+    let processing = active && wanted
+    guard active != conversation || processing != voiceProcessing else { return }
+    conversation = active
+    voiceProcessing = processing
+    if active {
+      if detector == nil {
+        detector = SpeechDetector()
+        if detector == nil { voiceAudioLog.error("Speech detector did not load; the loudness decides alone") }
+      }
+      focus = VoiceFocus(userLevel: nil)
+      gate.reset()
+    }
+    voiceAudioLog.notice("Conversation audio: active=\(active, privacy: .public) voiceProcessing=\(processing, privacy: .public)")
+    guard mode == nil else { return }
+    if !active {
+      // A call that can run in the background keeps the microphone: iOS does not let an app in the
+      // background open it again, so an unmute from the Live Activity would not hear the user.
+      guard !keepsEngine else { return }
+      stopEngine()
+      engine = AVAudioEngine()
+    } else if engine.isRunning, engineProcessesVoice != processing {
+      stopEngine()
+      try? openEngine()
+    }
   }
 
   private var accepting = false
@@ -277,24 +363,46 @@ private final class SpeechCapture {
   private var speechTaskId = 0
 
   func start(mode: String, locale: String?) throws {
+    let interrupted = self.mode == "monitor" && watch.fired ? watch.speech() : []
     session += 1
     self.mode = mode
     reset()
-    meter = LoudnessMeter()
+    if !conversation { meter = LoudnessMeter() }
     if mode == "speech" { try startSpeech(locale: locale) }
-    if !(keepsEngine && engine.isRunning) {
+    let processing = conversation && voiceProcessing
+    if !((keepsEngine || conversation) && engine.isRunning && engineProcessesVoice == processing) {
       stopEngine()
       try openEngine()
     }
+    detector?.reset()
+    gate.reset()
+    watch = InterruptionWatch()
     accepting = true
+    if conversation, mode != "monitor", !interrupted.isEmpty { replay(interrupted) }
+  }
+
+  /// The speech that interrupted a reply starts the turn, so the first words are not lost.
+  private func replay(_ frames: [ArraySlice<Float>]) {
+    gate.open()
+    switch mode {
+    case "speech":
+      frames.forEach(appendSpeech)
+    case "stream":
+      frames.forEach(sendAudio)
+    default:
+      frames.forEach { segment.append(contentsOf: $0) }
+      spoke = true
+      loudFrames = speechStartFrames
+    }
   }
 
   func keep(_ active: Bool) {
     keepsEngine = active
     if active {
       revive()
-    } else if mode == nil {
+    } else if mode == nil, !conversation {
       stopEngine()
+      engine = AVAudioEngine()
     }
   }
 
@@ -337,7 +445,7 @@ private final class SpeechCapture {
           self.runSpeech(onDevice: false)
           return
         }
-        self.release()
+        self.close()
         self.end(error: code)
       }
     }
@@ -350,7 +458,8 @@ private final class SpeechCapture {
   }
 
   func revive() {
-    guard keepsEngine, mode == nil, !engine.isRunning else { return }
+    guard keepsEngine || conversation, mode == nil, !engine.isRunning else { return }
+    voiceAudioLog.notice("Capture engine revives: conversation=\(self.conversation, privacy: .public) keep=\(self.keepsEngine, privacy: .public)")
     stopEngine()
     try? openEngine()
   }
@@ -359,10 +468,39 @@ private final class SpeechCapture {
     let audio = AVAudioSession.sharedInstance()
     guard audio.recordPermission == .granted else { throw CaptureError.permission }
     NotificationCenter.default.post(name: Notification.Name("run.openbot.voice.captureWillOpen"), object: nil)
-    try activateCallSession("capture", [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP]) { _ in true }
+    if conversation && voiceProcessing {
+      // Voice processing puts the session in voice chat mode: set it at once, so the route (such as
+      // a Bluetooth headset) changes only once. The replies of the conversation keep this session.
+      try activateCallSession("capture", [.defaultToSpeaker, .allowBluetoothHFP], mode: .voiceChat) { session in
+        session.category != .playAndRecord || session.mode != .voiceChat
+          || !session.categoryOptions.contains(.allowBluetoothHFP) || sessionMixingIsWrong(session)
+      }
+    } else {
+      try activateCallSession("capture", [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP]) { _ in true }
+    }
     allowHapticsWhileRecording()
     engine = AVAudioEngine()
     let input = engine.inputNode
+    engineProcessesVoice = false
+    if conversation && voiceProcessing {
+      do {
+        try input.setVoiceProcessingEnabled(true)
+        input.isVoiceProcessingAGCEnabled = false
+        if #available(iOS 17.0, *) {
+          input.voiceProcessingOtherAudioDuckingConfiguration = AVAudioVoiceProcessingOtherAudioDuckingConfiguration(
+            enableAdvancedDucking: false,
+            duckingLevel: .min
+          )
+        }
+        _ = engine.mainMixerNode
+        engineProcessesVoice = true
+      } catch {
+        let failure = error as NSError
+        voiceAudioLog.error(
+          "Voice processing did not start: \(failure.domain, privacy: .public) \(failure.code, privacy: .public)"
+        )
+      }
+    }
     let hardware = input.inputFormat(forBus: 0)
     guard hardware.sampleRate > 0, hardware.channelCount > 0 else { throw CaptureError.noMicrophone }
     // A reply that plays, or a new route, changes the session between two captures, and the input
@@ -377,24 +515,61 @@ private final class SpeechCapture {
         if converter?.inputFormat != buffer.format { converter = AVAudioConverter(from: buffer.format, to: self.target) }
         guard let converter, let samples = self.convert(buffer, with: converter) else { return }
         self.queue.async {
+          self.lastFrame = DispatchTime.now()
           guard self.accepting else { return }
           self.receive(samples)
         }
       }
     }
+    if engineProcessesVoice { shareChanged(true) }
     engine.prepare()
     do {
       try logSessionCall("capture engine start") { try engine.start() }
     } catch {
       input.removeTap(onBus: 0)
+      engineProcessesVoice = false
       throw error
+    }
+    if engineProcessesVoice { share(engine) }
+    engineGeneration += 1
+    lastFrame = DispatchTime.now()
+    watchFrames(engineGeneration)
+    let session = AVAudioSession.sharedInstance()
+    let route = routeState(session)
+    let state = sessionState(session)
+    voiceAudioLog.notice(
+      "Capture engine started: voiceProcessing=\(self.engineProcessesVoice, privacy: .public) rate=\(hardware.sampleRate, privacy: .public) channels=\(hardware.channelCount, privacy: .public) \(route, privacy: .public) [\(state, privacy: .public)]"
+    )
+  }
+
+  /// Each open and stop of the engine makes the frame watch of the engine before it stale.
+  private var engineGeneration = 0
+  private var lastFrame = DispatchTime.now()
+
+  /// A route or configuration change can leave the engine running with a tap that gets no audio.
+  /// The engine then opens again, so the user does not have to mute and unmute.
+  private func watchFrames(_ generation: Int) {
+    queue.asyncAfter(deadline: .now() + 1) { [weak self] in
+      guard let self, generation == self.engineGeneration, self.engine.isRunning else { return }
+      let silentFor = DispatchTime.now().uptimeNanoseconds - self.lastFrame.uptimeNanoseconds
+      guard silentFor > 1_500_000_000 else {
+        self.watchFrames(generation)
+        return
+      }
+      voiceAudioLog.error("Capture engine gets no audio: it opens again (mode=\(self.mode ?? "none", privacy: .public))")
+      self.stopEngine()
+      do {
+        try self.openEngine()
+      } catch {
+        self.fail("interrupted")
+      }
     }
   }
 
   /// Runs on `queue`. Recognizes the speech that is left, then sends the end after it.
   func finish() {
     guard mode != nil else { return }
-    release()
+    close()
     let own = session
     if mode == "speech" {
       guard let request = speechRequest else {
@@ -412,14 +587,15 @@ private final class SpeechCapture {
         }
       }
     } else {
-      if !pending.isEmpty { sendAudio(pending[...]) }
+      if mode == "stream", !pending.isEmpty, !conversation || gate.isOpen { sendAudio(pending[...]) }
       end(error: nil)
     }
   }
 
   /// Runs on `queue`. No event follows.
   func cancel() {
-    release()
+    logHeard()
+    close()
     stopSpeech()
     session += 1
     mode = nil
@@ -428,18 +604,31 @@ private final class SpeechCapture {
 
   /// Runs on `queue`. The microphone stopped without a finish, such as for a phone call.
   func fail(_ code: String) {
+    voiceAudioLog.notice(
+      "Capture fails: \(code, privacy: .public) mode=\(self.mode ?? "none", privacy: .public) running=\(self.engine.isRunning, privacy: .public)"
+    )
     guard mode != nil else { return }
-    release()
+    close()
     stopSpeech()
     end(error: code)
   }
 
-  private func release() {
+  private func close() {
     accepting = false
-    if !keepsEngine { stopEngine() }
+    if !keepsEngine, !conversation { stopEngine() }
+  }
+
+  private func logHeard() {
+    guard conversation, heardFrames.all > 0 else { return }
+    let level = focus.userLevel.map { String(format: "%.0f", $0) } ?? "none"
+    voiceAudioLog.notice(
+      "Capture heard: mode=\(self.mode ?? "none", privacy: .public) frames=\(self.heardFrames.all, privacy: .public) speech=\(self.heardFrames.speech, privacy: .public) user=\(self.heardFrames.user, privacy: .public) loudest=\(String(format: "%.0f", self.heardFrames.loudest), privacy: .public) noise=\(String(format: "%.0f", self.meter.floor), privacy: .public) userLevel=\(level, privacy: .public) voiceProcessing=\(self.engineProcessesVoice, privacy: .public)"
+    )
+    heardFrames = (0, 0, 0, -100)
   }
 
   private func end(error: String?) {
+    logHeard()
     speechTask = nil
     speechRequest = nil
     session += 1
@@ -458,8 +647,18 @@ private final class SpeechCapture {
   }
 
   private func stopEngine() {
+    engineGeneration += 1
+    let processed = engineProcessesVoice
+    if engine.isRunning {
+      voiceAudioLog.notice("Capture engine stops: voiceProcessing=\(processed, privacy: .public) mode=\(self.mode ?? "none", privacy: .public)")
+    }
+    if processed {
+      share(nil)
+      release(engine)
+    }
     if engine.isRunning { engine.stop() }
     engine.inputNode.removeTap(onBus: 0)
+    engineProcessesVoice = false
   }
 
   /// Runs on the tap's thread, one buffer after another, so the converter keeps its state.
@@ -492,17 +691,47 @@ private final class SpeechCapture {
 
   private func handle(_ frame: ArraySlice<Float>) {
     let loudness = meter.loudness(frame)
-    let speaking = loudness >= speechLoudness
+    var speaking = loudness >= speechLoudness
+    var frames = [frame]
+    if conversation {
+      let speech = detector?.hears(frame) ?? speaking
+      let replying = mode == "monitor"
+      speaking = focus.hearsUser(
+        db: meter.level,
+        noise: meter.floor,
+        speech: speech,
+        margin: replying ? VoiceFocus.replyMargin : VoiceFocus.listeningMargin,
+        learn: !replying
+      )
+      heardFrames.all += 1
+      if speech { heardFrames.speech += 1 }
+      if speaking { heardFrames.user += 1 }
+      heardFrames.loudest = max(heardFrames.loudest, meter.level)
+      if replying {
+        send("onCaptureLevel", ["level": loudness * loudness, "speaking": speaking])
+        if watch.hear(frame, user: speaking) {
+          voiceAudioLog.notice("The user interrupted the reply")
+          interrupt()
+        }
+        return
+      }
+      frames = gate.pass(frame, user: speaking)
+      // The recognizer keeps its time line and does not stop for missing audio: the room is silence.
+      if frames.isEmpty, mode == "speech" || mode == "stream" {
+        frames = [ArraySlice(repeating: 0, count: frame.count)]
+      }
+    }
     send("onCaptureLevel", ["level": loudness * loudness, "speaking": speaking])
+    if mode == "monitor" { return }
     if mode == "speech" {
-      appendSpeech(frame)
+      frames.forEach(appendSpeech)
       return
     }
     if mode == "stream" {
-      sendAudio(frame)
+      frames.forEach(sendAudio)
       return
     }
-    segment.append(contentsOf: frame)
+    frames.forEach { segment.append(contentsOf: $0) }
     if speaking {
       loudFrames += 1
       quietFrames = 0
@@ -616,24 +845,45 @@ private enum CaptureError: Error {
   case noRecognizer
 }
 
-/// The playback of reply parts, one after another, on one audio engine.
+/// The playback of reply parts, one after another, on one audio engine: its own, or in a voice
+/// conversation the engine of the microphone, so that the echo canceller hears what plays.
 private final class SpeechPlayer {
-  private let engine = AVAudioEngine()
+  private let ownEngine = AVAudioEngine()
+  private var engine: AVAudioEngine
+  private let host: () -> AVAudioEngine?
   private let node = AVAudioPlayerNode()
   /// Changes the speed of the parts and keeps their pitch.
   private let timePitch = AVAudioUnitTimePitch()
   private var format: AVAudioFormat?
   /// The parts that are scheduled, in order. The first one plays.
   private var scheduled: [String] = []
+  /// The user interrupted the reply: the parts wait until it continues or stops.
+  private var paused = false
   private let onStart: (String) -> Void
   private let onDone: (String) -> Void
   let queue = DispatchQueue(label: "run.openbot.speech.playback")
 
-  init(onStart: @escaping (String) -> Void, onDone: @escaping (String) -> Void) {
+  init(host: @escaping () -> AVAudioEngine?, onStart: @escaping (String) -> Void, onDone: @escaping (String) -> Void) {
+    self.host = host
     self.onStart = onStart
     self.onDone = onDone
+    engine = ownEngine
     engine.attach(node)
     engine.attach(timePitch)
+  }
+
+  /// Runs on `queue`.
+  func pause() {
+    paused = true
+    node.pause()
+  }
+
+  /// Runs on `queue`.
+  func resume() {
+    guard paused else { return }
+    paused = false
+    guard engine.isRunning, !scheduled.isEmpty else { return }
+    try? EXUtilities.catchException { self.node.play() }
   }
 
   /// Runs on `queue`. Applies at once, also to the part that plays now.
@@ -670,22 +920,61 @@ private final class SpeechPlayer {
   /// Runs on `queue`. The completions of the dropped parts see that they are not current.
   func stop() {
     scheduled.removeAll()
+    paused = false
     node.stop()
+  }
+
+  /// Runs on `queue`. The engine of the microphone stops: the nodes go back to the own engine, so
+  /// no reference keeps its echo canceller.
+  func leave(_ shared: AVAudioEngine) {
+    guard engine === shared else { return }
+    let dropped = scheduled
+    scheduled.removeAll()
+    paused = false
+    try? move(to: ownEngine)
+    // The parts that could not play end, so the reply does not wait for them for ever.
+    dropped.forEach(onDone)
+  }
+
+  /// Moves the nodes to another engine. Only between replies: the parts of a reply would stop.
+  private func move(to target: AVAudioEngine) throws {
+    let previous = engine
+    try EXUtilities.catchException { [self] in
+      node.stop()
+      previous.detach(timePitch)
+      previous.detach(node)
+      target.attach(node)
+      target.attach(timePitch)
+    }
+    if previous === ownEngine, ownEngine.isRunning { ownEngine.stop() }
+    engine = target
+    format = nil
+    voiceAudioLog.notice("Reply player moved: shared=\(target !== self.ownEngine, privacy: .public)")
   }
 
   private func start(format: AVAudioFormat) throws {
     // The recognizer leaves the session in its measurement mode, which plays quietly. A reply plays
     // at the normal volume on the speaker, and the ringer switch does not silence it.
-    try activateCallSession("reply", [.defaultToSpeaker, .allowBluetoothA2DP]) { session in
-      session.category != .playAndRecord || session.mode != .default || sessionMixingIsWrong(session)
+    let shared = host().flatMap { $0.isRunning ? $0 : nil }
+    // On the microphone's engine the reply keeps the session of the conversation: a change of the
+    // mode or of the options moves the route, such as from a Bluetooth headset to the phone, and
+    // stops the microphone.
+    if shared == nil {
+      try activateCallSession("reply", [.defaultToSpeaker, .allowBluetoothA2DP]) { session in
+        session.category != .playAndRecord || session.mode != .default || sessionMixingIsWrong(session)
+      }
     }
+    let target = shared ?? ownEngine
+    if target !== engine, scheduled.isEmpty { try move(to: target) }
     if self.format != format {
       // A new sample rate, such as a reply of the other voice engine, needs a new connection.
-      node.stop()
-      engine.disconnectNodeOutput(node)
-      engine.disconnectNodeOutput(timePitch)
-      engine.connect(node, to: timePitch, format: format)
-      engine.connect(timePitch, to: engine.mainMixerNode, format: format)
+      try EXUtilities.catchException { [self] in
+        node.stop()
+        engine.disconnectNodeOutput(node)
+        engine.disconnectNodeOutput(timePitch)
+        engine.connect(node, to: timePitch, format: format)
+        engine.connect(timePitch, to: engine.mainMixerNode, format: format)
+      }
       self.format = format
     }
     if !engine.isRunning {
@@ -695,7 +984,7 @@ private final class SpeechPlayer {
     // A session change, such as a capture that starts during a voice conversation, can stop the
     // engine after the check above. The play then raises an Objective-C exception, which stops the
     // app; caught, it fails only this part.
-    if !node.isPlaying { try EXUtilities.catchException { self.node.play() } }
+    if !node.isPlaying, !paused { try EXUtilities.catchException { self.node.play() } }
   }
 }
 
@@ -710,9 +999,10 @@ private final class AppPresence {
     observers = [
       center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { notification in
         let reason = (notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) ?? 0
-        guard reason == AVAudioSession.RouteChangeReason.categoryChange.rawValue else { return }
-        let state = sessionState(AVAudioSession.sharedInstance())
-        voiceAudioLog.notice("Session category changed: \(state, privacy: .public)")
+        let session = AVAudioSession.sharedInstance()
+        let state = sessionState(session)
+        let route = routeState(session)
+        voiceAudioLog.notice("Route changed: reason=\(reason, privacy: .public) \(route, privacy: .public) [\(state, privacy: .public)]")
       },
       center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { [weak self] _ in
         self?.set(true)
@@ -757,6 +1047,7 @@ private let callSessionLock = NSLock()
 private func activateCallSession(
   _ name: String,
   _ base: AVAudioSession.CategoryOptions,
+  mode: AVAudioSession.Mode = .default,
   when needed: (AVAudioSession) -> Bool
 ) throws {
   callSessionLock.lock()
@@ -766,7 +1057,7 @@ private func activateCallSession(
     if needed(session) {
       let options = sessionOptions(base, for: session)
       try logSessionCall("\(name) setCategory") {
-        try session.setCategory(.playAndRecord, mode: .default, options: options)
+        try session.setCategory(.playAndRecord, mode: mode, options: options)
       }
     }
     try logSessionCall("\(name) setActive") { try session.setActive(true) }
@@ -775,7 +1066,7 @@ private func activateCallSession(
   {
     try logSessionCall("\(name) setActive false") { try session.setActive(false) }
     try logSessionCall("\(name) setCategory mixable") {
-      try session.setCategory(.playAndRecord, mode: .default, options: base.union(.mixWithOthers))
+      try session.setCategory(.playAndRecord, mode: mode, options: base.union(.mixWithOthers))
     }
     try logSessionCall("\(name) setActive again") { try session.setActive(true) }
   }
@@ -787,7 +1078,22 @@ private final class AudioHold {
   private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)
   private var silence: AVAudioPCMBuffer?
   private(set) var active = false
+  /// The microphone's engine of a voice conversation runs and keeps the app running: a second
+  /// output engine would change its configuration and stop it.
+  private var suspended = false
   let queue = DispatchQueue(label: "run.openbot.speech.hold")
+
+  func suspend(_ value: Bool) {
+    guard suspended != value else { return }
+    suspended = value
+    voiceAudioLog.notice("Audio hold suspended: \(value, privacy: .public) active=\(self.active, privacy: .public)")
+    if value {
+      node.stop()
+      if engine.isRunning { engine.stop() }
+    } else {
+      resume()
+    }
+  }
 
   init() {
     engine.attach(node)
@@ -808,11 +1114,12 @@ private final class AudioHold {
   }
 
   func resume() {
-    guard active, let silence else { return }
+    guard active, !suspended, let silence else { return }
     try? activateCallSession("hold", [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP]) { session in
       session.category != .playAndRecord || sessionMixingIsWrong(session)
     }
     if !engine.isRunning {
+      voiceAudioLog.notice("Audio hold engine starts")
       engine.prepare()
       do {
         try logSessionCall("hold engine start") { try engine.start() }
@@ -842,16 +1149,39 @@ public class SpeechModule: Module {
   private var recognizer: OfflineSpeechRecognizer?
   private let recognitionQueue = DispatchQueue(label: "run.openbot.speech.recognition", qos: .userInitiated)
   private var observers: [NSObjectProtocol] = []
-  private lazy var capture = SpeechCapture(
+  private lazy var capture: SpeechCapture = SpeechCapture(
     recognition: recognitionQueue,
     recognizer: { [weak self] in self?.recognizer },
-    send: { [weak self] name, body in self?.sendEvent(name, body) }
+    send: { [weak self] name, body in self?.sendEvent(name, body) },
+    interrupt: { [weak self] in
+      guard let self else { return }
+      let player = self.player
+      player.queue.async { player.pause() }
+      self.sendEvent("onInterruption", [:])
+    },
+    release: { [weak self] shared in
+      guard let player = self?.player else { return }
+      player.queue.sync { player.leave(shared) }
+    },
+    shareChanged: { [weak self] sharing in
+      guard let self else { return }
+      let hold = self.hold
+      if sharing {
+        hold.queue.sync { hold.suspend(true) }
+      } else {
+        hold.queue.asyncAfter(deadline: .now() + 1) { [weak self] in
+          guard let self, self.capture.sharedEngine == nil else { return }
+          hold.suspend(false)
+        }
+      }
+    }
   )
   private let lock = NSLock()
   /// Each stop makes the parts that wait or play stale.
   private var generation = 0
   private let hold = AudioHold()
-  private lazy var player = SpeechPlayer(
+  private lazy var player: SpeechPlayer = SpeechPlayer(
+    host: { [weak self] in self?.capture.sharedEngine },
     onStart: { [weak self] id in self?.sendEvent("onSpeechStart", ["id": id]) },
     onDone: { [weak self] id in self?.sendEvent("onSpeechDone", ["id": id]) }
   )
@@ -894,7 +1224,16 @@ public class SpeechModule: Module {
   public func definition() -> ModuleDefinition {
     Name("OpenBotSpeech")
 
-    Events("onSpeechStart", "onSpeechDone", "onSpeechError", "onCaptureLevel", "onCaptureAudio", "onCaptureText", "onCaptureEnd")
+    Events(
+      "onSpeechStart",
+      "onSpeechDone",
+      "onSpeechError",
+      "onCaptureLevel",
+      "onCaptureAudio",
+      "onCaptureText",
+      "onCaptureEnd",
+      "onInterruption"
+    )
 
     OnCreate { [self] in
       _ = AppPresence.shared
@@ -909,6 +1248,11 @@ public class SpeechModule: Module {
       observers = [
         center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { notification in
           let type = (notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+          let reason = (notification.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt) ?? 0
+          let state = sessionState(AVAudioSession.sharedInstance())
+          voiceAudioLog.notice(
+            "Session interruption: \(type == .began ? "began" : "ended", privacy: .public) reason=\(reason, privacy: .public) [\(state, privacy: .public)]"
+          )
           if type == .began { stopped(notification) }
           if type == .ended {
             hold.queue.async { hold.resume() }
@@ -916,18 +1260,26 @@ public class SpeechModule: Module {
           }
         },
         center.addObserver(forName: .AVAudioEngineConfigurationChange, object: hold.engine, queue: nil) { _ in
+          voiceAudioLog.notice("Audio hold engine configuration changed: running=\(hold.engine.isRunning, privacy: .public)")
           hold.queue.async { hold.resume() }
         },
         center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: nil) { _ in
+          voiceAudioLog.error("Media services were reset")
           hold.queue.async { hold.resume() }
           capture.queue.async { capture.revive() }
         },
         // The notice can also come for the change that the start itself made; only a stopped engine
         // ends it. Each capture has a new engine, so the notice names the engine of the capture.
         center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { notification in
-          let changed = notification.object as AnyObject?
+          // Only the identity: the notice can come while iOS frees the engine, and a reference
+          // kept for later would release a freed object.
+          let changed = (notification.object as AnyObject?).map(ObjectIdentifier.init)
           capture.queue.async {
-            guard changed === capture.engine, !capture.engine.isRunning else { return }
+            guard changed == ObjectIdentifier(capture.engine) else { return }
+            voiceAudioLog.notice(
+              "Capture engine configuration changed: running=\(capture.engine.isRunning, privacy: .public) mode=\(capture.mode ?? "none", privacy: .public)"
+            )
+            guard !capture.engine.isRunning else { return }
             capture.fail("interrupted")
             capture.revive()
           }
@@ -973,10 +1325,12 @@ public class SpeechModule: Module {
       }
     }
 
-    /// Opens the microphone: `transcribe` recognizes speech with the loaded recognizer, `stream` sends the audio.
+    /// Opens the microphone: `transcribe` recognizes speech with the loaded recognizer, `stream` sends
+    /// the audio, `speech` recognizes with the phone recognizer, and `monitor` waits, while a reply
+    /// plays in a voice conversation, for the user to interrupt it.
     AsyncFunction("startCapture") { (mode: String, locale: String?, promise: Promise) in
       let capture = self.capture
-      let captureMode = mode == "stream" || mode == "speech" ? mode : "transcribe"
+      let captureMode = ["stream", "speech", "monitor"].contains(mode) ? mode : "transcribe"
       capture.queue.async {
         do {
           try capture.start(mode: captureMode, locale: locale)
@@ -1015,6 +1369,33 @@ public class SpeechModule: Module {
       }
       try? session.setCategory(.playAndRecord, mode: .voiceChat, options: options)
       allowHapticsWhileRecording()
+    }
+
+    /// A voice conversation starts or ends. In it the microphone stays open between the turns, the
+    /// focus keeps only the user's voice, and with `voiceProcessing` the echo canceller and the noise
+    /// filter of iOS run, and the replies play through the microphone's engine.
+    Function("setConversation") { (active: Bool, voiceProcessing: Bool) in
+      let capture = self.capture
+      capture.queue.async { capture.converse(active, voiceProcessing: voiceProcessing) }
+    }
+
+    /// True when a reply cannot reach the microphone as echo: the echo canceller runs, or the reply
+    /// plays in headphones.
+    Function("conversationDuplex") { () -> Bool in
+      if self.capture.sharedEngine != nil { return true }
+      let headphones: Set<AVAudioSession.Port> = [.headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE]
+      return AVAudioSession.sharedInstance().currentRoute.outputs.contains { headphones.contains($0.portType) }
+    }
+
+    /// Pauses the reply that plays. The user interrupted it, and it continues if the user said nothing.
+    Function("pausePlayback") {
+      let player = self.player
+      player.queue.async { player.pause() }
+    }
+
+    Function("resumePlayback") {
+      let player = self.player
+      player.queue.async { player.resume() }
     }
 
     Function("holdAudio") { (active: Bool) in

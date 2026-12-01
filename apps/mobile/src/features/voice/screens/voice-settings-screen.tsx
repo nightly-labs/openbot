@@ -39,7 +39,7 @@ import {
   useQwenModel,
 } from "../model/recognition-models";
 import { canChangeReplySpeed } from "../model/reply-voice";
-import { speechNative } from "../model/speech-native";
+import { conversationAudioSupported, speechNative } from "../model/speech-native";
 import { supertonicModel, useSupertonicModel } from "../model/supertonic-model";
 import { useVoiceServer } from "../model/voice-server";
 import {
@@ -350,6 +350,28 @@ function TurnPauseSection({ onError }: { onError: (message: string) => void }) {
           }}
         />
       </View>
+    </SettingsSection>
+  );
+}
+
+function InterruptionsSection({ onError }: { onError: (message: string) => void }) {
+  const { t } = useText();
+  const { theme } = useUniwind();
+  const ready = useVoiceSettings((state) => state.ready);
+  const enabled = useVoiceSettings((state) => state.interruptions);
+  return (
+    <SettingsSection footer={t("mobile.settings.voice.interruptions.footer")}>
+      <SettingsRow>
+        <SettingsSwitch
+          value={enabled}
+          disabled={!ready}
+          label={t("mobile.settings.voice.interruptions.title")}
+          dark={theme === "dark"}
+          onValueChange={(interruptions) =>
+            void saveVoiceSettings({ interruptions }).catch(() => onError(t("mobile.settings.saveFailed")))
+          }
+        />
+      </SettingsRow>
     </SettingsSection>
   );
 }
@@ -704,12 +726,15 @@ export function VoiceSettingsScreen() {
     </>
   );
   const gptLive = liveVoiceWebRtc || layoutPreview ? <GptLiveSection onError={showError} /> : null;
+  const interruptions =
+    conversationAudioSupported || layoutPreview ? <InterruptionsSection onError={showError} /> : null;
   if (!canRecognize)
     return (
       <SettingsContent>
         {speaking}
         <DictationLanguageSection />
         <TurnPauseSection onError={showError} />
+        {interruptions}
         {gptLive}
       </SettingsContent>
     );
@@ -739,6 +764,7 @@ export function VoiceSettingsScreen() {
           ) : null}
           <VoiceServerSection />
           <TurnPauseSection onError={showError} />
+          {interruptions}
         </>
       ) : tab === "speaking" ? (
         speaking

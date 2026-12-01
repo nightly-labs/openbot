@@ -461,10 +461,13 @@ export const messages = {
   "mobile.settings.voice.tab.speaking": "Озвучивание",
   "mobile.settings.voice.tab.gptLive": "GPT вживую",
   "mobile.settings.voice.pause.title": "Пауза перед отправкой",
-  "mobile.settings.voice.pause.label": "Ждать новые слова",
+  "mobile.settings.voice.pause.label": "Ждать, когда вы замолчите",
   "mobile.settings.voice.pause.footer":
-    "В голосовом разговоре OpenBot отправляет ваши слова, когда столько времени не распознаёт новых слов. Шум без слов не продлевает прослушивание. Выберите паузу длиннее, если говорите медленно или останавливаетесь подумать.",
+    "В голосовом разговоре OpenBot отправляет ваши слова, когда вы молчите столько времени. Другие голоса и шум в комнате не продлевают прослушивание. Выберите паузу длиннее, если говорите медленно или останавливаетесь подумать.",
   "mobile.settings.voice.pause.seconds": "{seconds} с",
+  "mobile.settings.voice.interruptions.title": "Прерывать голосом",
+  "mobile.settings.voice.interruptions.footer":
+    "В голосовом разговоре начните говорить, пока агент отвечает, чтобы остановить ответ, и агент выслушает вас. Короткий звук не прерывает ответ. Работает в наушниках или через динамик, если телефон умеет подавлять эхо.",
   "mobile.settings.voice.speed.title": "Скорость ответов",
   "mobile.settings.voice.speed.footer": "Скорость ответов, которые OpenBot читает вслух, также в голосовом разговоре.",
   "mobile.settings.voice.speed.value": "{speed}×",

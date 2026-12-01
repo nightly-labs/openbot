@@ -448,10 +448,13 @@ export const messages = {
   "mobile.settings.voice.tab.speaking": "Hablar",
   "mobile.settings.voice.tab.gptLive": "GPT en vivo",
   "mobile.settings.voice.pause.title": "Pausa antes de enviar",
-  "mobile.settings.voice.pause.label": "Esperar palabras nuevas",
+  "mobile.settings.voice.pause.label": "Esperar cuando dejas de hablar",
   "mobile.settings.voice.pause.footer":
-    "En una conversación de voz, OpenBot envía tus palabras cuando no reconoce palabras nuevas durante este tiempo. El ruido sin palabras no lo mantiene escuchando. Elige una pausa más larga si hablas despacio o te detienes a pensar.",
+    "En una conversación de voz, OpenBot envía tus palabras cuando dejas de hablar durante este tiempo. Otras voces y el ruido de la sala no lo mantienen escuchando. Elige una pausa más larga si hablas despacio o te detienes a pensar.",
   "mobile.settings.voice.pause.seconds": "{seconds} s",
+  "mobile.settings.voice.interruptions.title": "Interrumpir al hablar",
+  "mobile.settings.voice.interruptions.footer":
+    "En una conversación de voz, habla mientras el agente responde para detener la respuesta, y el agente te escucha. Si solo haces un sonido corto, la respuesta continúa. Funciona con auriculares, o con el altavoz cuando el teléfono puede cancelar el eco.",
   "mobile.settings.voice.speed.title": "Velocidad de respuesta",
   "mobile.settings.voice.speed.footer":
     "La velocidad de las respuestas que OpenBot lee en voz alta, también en una conversación de voz.",

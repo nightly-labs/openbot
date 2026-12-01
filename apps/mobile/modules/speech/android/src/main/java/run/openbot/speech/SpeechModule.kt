@@ -9,6 +9,7 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.PlaybackParams
+import android.media.audiofx.AcousticEchoCanceler
 import android.net.Uri
 import android.os.Build
 import android.view.inputmethod.InputMethodManager
@@ -74,6 +75,11 @@ class SpeechModule : Module() {
   @Volatile private var track: AudioTrack? = null
   /** The speed of every part. 1 is normal speed; the pitch stays the same. */
   @Volatile private var speed = 1f
+  /** The user interrupted the reply: the parts wait until it continues or stops. */
+  @Volatile private var paused = false
+  /** A voice conversation with the echo canceller: replies play as call audio, its echo reference. */
+  @Volatile private var conversationCall = false
+  private var trackCall = false
   private var playback: Thread? = null
   /** The audio mode before GPT live voice set the call mode; null while no call runs. */
   private var callModeBefore: Int? = null
@@ -87,12 +93,45 @@ class SpeechModule : Module() {
     recognition = recognition,
     recognizer = { recognizer },
     send = { name, body -> sendEvent(name, body) },
+    interrupt = {
+      pausePlayback()
+      sendEvent("onInterruption", emptyMap<String, Any?>())
+    },
+    assets = { appContext.reactContext?.assets },
+    replyInHeadphones = { replyInHeadphones() },
   )
+
+  private fun audioManager(): AudioManager? =
+    appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
+  private fun replyInHeadphones(): Boolean {
+    val audio = audioManager() ?: return false
+    val outputs = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }
+    return outputs.any { it in CALL_HEADSETS || it == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+  }
+
+  private fun pausePlayback() {
+    paused = true
+    try {
+      track?.pause()
+    } catch (error: IllegalStateException) {
+      // The playback thread released the track.
+    }
+  }
 
   override fun definition() = ModuleDefinition {
     Name("OpenBotSpeech")
 
-    Events("onSpeechStart", "onSpeechDone", "onSpeechError", "onCaptureLevel", "onCaptureAudio", "onCaptureText", "onCaptureEnd")
+    Events(
+      "onSpeechStart",
+      "onSpeechDone",
+      "onSpeechError",
+      "onCaptureLevel",
+      "onCaptureAudio",
+      "onCaptureText",
+      "onCaptureEnd",
+      "onInterruption",
+    )
 
     OnCreate {
       playback = Thread({ playLoop() }, "openbot-speech-playback").apply { start() }
@@ -168,7 +207,11 @@ class SpeechModule : Module() {
       }
     }
 
-    /** Opens the microphone: `transcribe` recognizes speech with the loaded recognizer, `stream` sends the audio. */
+    /**
+     * Opens the microphone: `transcribe` recognizes speech with the loaded recognizer, `stream` sends
+     * the audio, and `monitor` waits, while a reply plays in a voice conversation, for the user to
+     * interrupt it.
+     */
     AsyncFunction("startCapture") { mode: String, promise: Promise ->
       val context = appContext.reactContext
       if (context?.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -177,7 +220,7 @@ class SpeechModule : Module() {
       }
       captureExecutor.execute {
         try {
-          capture.start(if (mode == "stream") "stream" else "transcribe")
+          capture.start(if (mode == "stream" || mode == "monitor") mode else "transcribe")
           promise.resolve(null)
         } catch (error: Throwable) {
           capture.cancel()
@@ -208,49 +251,34 @@ class SpeechModule : Module() {
      * mode keeps echo cancellation on, and the reply goes to the loudspeaker, or to a headset that is
      * connected. `false` gives the audio back to the mode from before the call.
      */
-    Function("setCallAudio") { active: Boolean ->
-      val audio = appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        ?: return@Function
-      if (active) {
-        if (callModeBefore == null) callModeBefore = audio.mode
-        audio.mode = AudioManager.MODE_IN_COMMUNICATION
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-          val devices = audio.availableCommunicationDevices
-          val output = devices.firstOrNull { it.type in CALL_HEADSETS }
-            ?: devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-          if (output != null) audio.setCommunicationDevice(output)
-        } else {
-          val outputs = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }
-          val headset = outputs.any { it in CALL_HEADSETS }
-          val bluetoothOnly = AudioDeviceInfo.TYPE_BLUETOOTH_SCO in outputs &&
-            outputs.none { it in CALL_HEADSETS && it != AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
-          @Suppress("DEPRECATION")
-          audio.isSpeakerphoneOn = !headset
-          if (bluetoothOnly && !callBluetoothScoStarted) {
-            callBluetoothScoStarted = true
-            @Suppress("DEPRECATION")
-            audio.startBluetoothSco()
-            @Suppress("DEPRECATION")
-            audio.isBluetoothScoOn = true
-          }
-        }
-      } else {
-        val before = callModeBefore ?: return@Function
-        callModeBefore = null
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-          audio.clearCommunicationDevice()
-        } else {
-          @Suppress("DEPRECATION")
-          audio.isSpeakerphoneOn = false
-          if (callBluetoothScoStarted) {
-            callBluetoothScoStarted = false
-            @Suppress("DEPRECATION")
-            audio.isBluetoothScoOn = false
-            @Suppress("DEPRECATION")
-            audio.stopBluetoothSco()
-          }
-        }
-        audio.mode = before
+    Function("setCallAudio") { active: Boolean -> callAudio(active) }
+
+    /**
+     * A voice conversation starts or ends. In it the focus keeps only the user's voice. With
+     * `voiceProcessing` and an echo canceller on the phone, the conversation uses the call audio, so
+     * the user can interrupt a reply that plays on the loudspeaker.
+     */
+    Function("setConversation") { active: Boolean, voiceProcessing: Boolean ->
+      val call = active && voiceProcessing && AcousticEchoCanceler.isAvailable()
+      if (call != conversationCall) {
+        conversationCall = call
+        callAudio(call)
+      }
+      captureExecutor.execute { capture.converse(active, call) }
+    }
+
+    /** True when a reply cannot reach the microphone as echo: the echo canceller runs, or the reply plays in headphones. */
+    Function("conversationDuplex") { conversationCall || replyInHeadphones() }
+
+    /** Pauses the reply that plays. The user interrupted it, and it continues if the user said nothing. */
+    Function("pausePlayback") { pausePlayback() }
+
+    Function("resumePlayback") {
+      paused = false
+      try {
+        track?.let { if (it.playState == AudioTrack.PLAYSTATE_PAUSED) it.play() }
+      } catch (error: IllegalStateException) {
+        // The playback thread released the track.
       }
     }
 
@@ -319,6 +347,7 @@ class SpeechModule : Module() {
     /** Stops the part that plays and drops the parts that wait. */
     Function("stop") {
       generation.incrementAndGet()
+      paused = false
       parts.clear()
       track?.let {
         it.pause()
@@ -327,6 +356,10 @@ class SpeechModule : Module() {
     }
 
     OnDestroy {
+      if (conversationCall) {
+        conversationCall = false
+        callAudio(false)
+      }
       generation.incrementAndGet()
       parts.clear()
       parts.put(SpeechPart(null, FloatArray(0), 0, -1))
@@ -342,6 +375,52 @@ class SpeechModule : Module() {
         recognizer = null
       }
       recognition.shutdown()
+    }
+  }
+
+  /** The call mode keeps echo cancellation on, and the audio goes to the loudspeaker or to a connected headset. */
+  private fun callAudio(active: Boolean) {
+    val audio = audioManager() ?: return
+    if (active) {
+      if (callModeBefore == null) callModeBefore = audio.mode
+      audio.mode = AudioManager.MODE_IN_COMMUNICATION
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val devices = audio.availableCommunicationDevices
+        val output = devices.firstOrNull { it.type in CALL_HEADSETS }
+          ?: devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        if (output != null) audio.setCommunicationDevice(output)
+      } else {
+        val outputs = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }
+        val headset = outputs.any { it in CALL_HEADSETS }
+        val bluetoothOnly = AudioDeviceInfo.TYPE_BLUETOOTH_SCO in outputs &&
+          outputs.none { it in CALL_HEADSETS && it != AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
+        @Suppress("DEPRECATION")
+        audio.isSpeakerphoneOn = !headset
+        if (bluetoothOnly && !callBluetoothScoStarted) {
+          callBluetoothScoStarted = true
+          @Suppress("DEPRECATION")
+          audio.startBluetoothSco()
+          @Suppress("DEPRECATION")
+          audio.isBluetoothScoOn = true
+        }
+      }
+    } else {
+      val before = callModeBefore ?: return
+      callModeBefore = null
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        audio.clearCommunicationDevice()
+      } else {
+        @Suppress("DEPRECATION")
+        audio.isSpeakerphoneOn = false
+        if (callBluetoothScoStarted) {
+          callBluetoothScoStarted = false
+          @Suppress("DEPRECATION")
+          audio.isBluetoothScoOn = false
+          @Suppress("DEPRECATION")
+          audio.stopBluetoothSco()
+        }
+      }
+      audio.mode = before
     }
   }
 
@@ -392,7 +471,7 @@ class SpeechModule : Module() {
     // The head counts from the last flush: `stop` flushes the track, also while no part plays.
     val head = { audio.playbackHeadPosition.toLong() and 0xffffffffL }
     val end = head() + part.samples.size
-    if (audio.playState != AudioTrack.PLAYSTATE_PLAYING) audio.play()
+    if (audio.playState != AudioTrack.PLAYSTATE_PLAYING && !paused) audio.play()
     var offset = 0
     // Non-blocking: a write to a track that `stop` paused would otherwise wait for ever.
     while (offset < part.samples.size && !stale()) {
@@ -402,9 +481,16 @@ class SpeechModule : Module() {
       offset += count
     }
     // The track plays what was written after `write` returns: wait for its head to reach the end,
-    // and no longer than the part lasts at the slowest speed and a little more, in case the track stalls.
-    val deadline = System.nanoTime() + (part.samples.size * 1_000_000_000L / part.sampleRate * 4 / 3) + 2_000_000_000L
+    // and no longer than the part lasts at the slowest speed and a little more, in case the track
+    // stalls. The time of an interruption does not count.
+    var deadline = System.nanoTime() + (part.samples.size * 1_000_000_000L / part.sampleRate * 4 / 3) + 2_000_000_000L
     while (!stale() && offset == part.samples.size && head() < end) {
+      if (paused) {
+        val before = System.nanoTime()
+        Thread.sleep(20)
+        deadline += System.nanoTime() - before
+        continue
+      }
       if (System.nanoTime() > deadline) break
       Thread.sleep(20)
     }
@@ -413,7 +499,8 @@ class SpeechModule : Module() {
 
   private fun trackFor(sampleRate: Int): AudioTrack {
     val current = track
-    if (current != null && trackRate == sampleRate) {
+    val call = conversationCall
+    if (current != null && trackRate == sampleRate && trackCall == call) {
       return current
     }
     current?.release()
@@ -421,7 +508,7 @@ class SpeechModule : Module() {
     val created = AudioTrack.Builder()
       .setAudioAttributes(
         AudioAttributes.Builder()
-          .setUsage(AudioAttributes.USAGE_ASSISTANT)
+          .setUsage(if (call) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_ASSISTANT)
           .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
           .build(),
       )
@@ -438,6 +525,7 @@ class SpeechModule : Module() {
     applySpeed(created)
     track = created
     trackRate = sampleRate
+    trackCall = call
     return created
   }
 

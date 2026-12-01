@@ -438,10 +438,13 @@ export const messages = {
   "mobile.settings.voice.tab.speaking": "Konuşma",
   "mobile.settings.voice.tab.gptLive": "Canlı GPT",
   "mobile.settings.voice.pause.title": "Göndermeden önce duraklama",
-  "mobile.settings.voice.pause.label": "Yeni kelimeleri bekle",
+  "mobile.settings.voice.pause.label": "Konuşmayı bıraktıktan sonra bekle",
   "mobile.settings.voice.pause.footer":
-    "Sesli konuşmada, bu kadar süre yeni kelime tanımadığında OpenBot sözlerinizi gönderir. Kelimesiz gürültü dinlemeyi uzatmaz. Yavaş konuşuyorsanız veya düşünmek için duruyorsanız daha uzun bir duraklama seçin.",
+    "Sesli konuşmada, bu kadar süre konuşmadığınızda OpenBot sözlerinizi gönderir. Odadaki diğer sesler ve gürültü dinlemeyi uzatmaz. Yavaş konuşuyorsanız veya düşünmek için duruyorsanız daha uzun bir duraklama seçin.",
   "mobile.settings.voice.pause.seconds": "{seconds} sn",
+  "mobile.settings.voice.interruptions.title": "Konuşarak böl",
+  "mobile.settings.voice.interruptions.footer":
+    "Sesli konuşmada, ajan yanıt verirken konuşarak yanıtı durdurun; ajan sizi dinler. Yalnızca kısa bir ses çıkarırsanız yanıt devam eder. Kulaklıkla veya telefon yankıyı giderebildiğinde hoparlörle çalışır.",
   "mobile.settings.voice.speed.title": "Yanıt hızı",
   "mobile.settings.voice.speed.footer": "OpenBot'un sesli okuduğu yanıtların hızı, sesli konuşmada da.",
   "mobile.settings.voice.speed.value": "{speed}×",

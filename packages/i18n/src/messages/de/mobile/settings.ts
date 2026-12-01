@@ -453,10 +453,13 @@ export const messages = {
   "mobile.settings.voice.tab.speaking": "Sprechen",
   "mobile.settings.voice.tab.gptLive": "GPT live",
   "mobile.settings.voice.pause.title": "Pause vor dem Senden",
-  "mobile.settings.voice.pause.label": "Auf neue Wörter warten",
+  "mobile.settings.voice.pause.label": "Warten, nachdem du aufhörst zu sprechen",
   "mobile.settings.voice.pause.footer":
-    "In einem Sprachgespräch sendet OpenBot deine Worte, wenn es so lange keine neuen Wörter erkennt. Lärm ohne Wörter hält das Zuhören nicht offen. Wähle eine längere Pause, wenn du langsam sprichst oder zum Nachdenken innehältst.",
+    "In einem Sprachgespräch sendet OpenBot deine Worte, wenn du so lange nicht mehr sprichst. Andere Stimmen und Lärm im Raum halten das Zuhören nicht offen. Wähle eine längere Pause, wenn du langsam sprichst oder zum Nachdenken innehältst.",
   "mobile.settings.voice.pause.seconds": "{seconds} s",
+  "mobile.settings.voice.interruptions.title": "Durch Sprechen unterbrechen",
+  "mobile.settings.voice.interruptions.footer":
+    "Sprich in einem Sprachgespräch, während der Agent antwortet, um die Antwort zu stoppen. Der Agent hört dir dann zu. Bei einem kurzen Geräusch läuft die Antwort weiter. Das funktioniert mit Kopfhörern oder über den Lautsprecher, wenn das Telefon das Echo unterdrücken kann.",
   "mobile.settings.voice.speed.title": "Antworttempo",
   "mobile.settings.voice.speed.footer": "Das Tempo der Antworten, die OpenBot vorliest, auch in einem Sprachgespräch.",
   "mobile.settings.voice.speed.value": "{speed}×",

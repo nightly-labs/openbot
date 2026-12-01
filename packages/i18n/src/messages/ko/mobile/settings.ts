@@ -431,10 +431,13 @@ export const messages = {
   "mobile.settings.voice.tab.speaking": "말하기",
   "mobile.settings.voice.tab.gptLive": "GPT 라이브",
   "mobile.settings.voice.pause.title": "보내기 전 멈춤",
-  "mobile.settings.voice.pause.label": "새 단어 대기",
+  "mobile.settings.voice.pause.label": "말을 멈춘 뒤 대기",
   "mobile.settings.voice.pause.footer":
-    "음성 대화에서 이 시간 동안 새 단어가 인식되지 않으면 OpenBot이 말을 보냅니다. 단어 없는 소음은 듣기를 유지하지 않습니다. 천천히 말하거나 생각하려고 멈춘다면 더 긴 멈춤을 선택하세요.",
+    "음성 대화에서 이 시간 동안 말하지 않으면 OpenBot이 말을 보냅니다. 방 안의 다른 목소리와 소음은 듣기를 유지하지 않습니다. 천천히 말하거나 생각하려고 멈춘다면 더 긴 멈춤을 선택하세요.",
   "mobile.settings.voice.pause.seconds": "{seconds}초",
+  "mobile.settings.voice.interruptions.title": "말해서 끼어들기",
+  "mobile.settings.voice.interruptions.footer":
+    "음성 대화에서 에이전트가 답하는 동안 말하면 답변이 멈추고 에이전트가 사용자의 말을 듣습니다. 짧은 소리만 내면 답변이 계속됩니다. 헤드폰을 쓰거나, 휴대폰이 에코를 제거할 수 있으면 스피커에서도 작동합니다.",
   "mobile.settings.voice.speed.title": "답장 속도",
   "mobile.settings.voice.speed.footer": "OpenBot이 소리 내어 읽는 답장의 속도입니다. 음성 대화에도 적용됩니다.",
   "mobile.settings.voice.speed.value": "{speed}×",
