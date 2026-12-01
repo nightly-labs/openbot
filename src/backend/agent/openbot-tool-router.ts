@@ -2314,8 +2314,7 @@ export class OpenBotToolRouter {
           ? {
               status: "quiet",
               note:
-                (client.provider === "antigravity" || client.quietAnswerMarker?.(params.threadId) === true) &&
-                channelRun === null
+                client.quietAnswerMarker?.(params.threadId) === true && channelRun === null
                   ? QUIET_MARKER_NOTE
                   : QUIET_NOTE,
             }
