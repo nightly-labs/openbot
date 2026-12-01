@@ -93,6 +93,14 @@ const finish = (turn) => {
   if (turn.hold && !existsSync(turn.hold)) return setTimeout(() => finish(turn), 25);
   if (turn.kind === "narration") {
     const hex = Buffer.from(turnId).toString("hex");
+    if (turn.only) {
+      narrate(threadId, turnId, "msg_" + hex + "02", "The folder holds two files.");
+      const answer = { type: "agentMessage", id: "msg_" + hex + "03", text: "", phase: "final_answer" };
+      write({ method: "item/started", params: { threadId, turnId, item: answer } });
+      write({ method: "item/completed", params: { threadId, turnId, item: answer } });
+      write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
+      return;
+    }
     if (!turn.after) narrate(threadId, turnId, "msg_" + hex + "01", "Let me check the folder.");
     const command = { type: "commandExecution", id: "command-" + turnId, command: "ls", cwd: "/tmp", status: "inProgress" };
     write({ method: "item/started", params: { threadId, turnId, item: command } });
@@ -133,6 +141,7 @@ const decide = (text, model) => {
   if (result) {
     const mode = result[1];
     const run = nextRun(mode);
+    if (mode === "channel-narration-only" || mode === "channel-narration-after-step") return { kind: "narration", mode, after: true, only: mode === "channel-narration-only", calls: [], empty: false, reply: "" };
     if (mode === "late-quiet" || mode === "late-user" || mode === "thread-ack-quiet") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: true, reply: "" };
     const empty = mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || (mode === "empty-on-primary" && model === PRIMARY) || (mode === "restart-replay" && run > 1);
     return { kind: "result", mode, calls: [], empty, crash: mode === "restart-replay" && run === 1, reply: "Team done." };
@@ -566,6 +575,7 @@ async function askInChannel(leadId: string, mode: string) {
     state: task.state,
     error: task.error,
     reply: reply?.message.text,
+    channelId,
   };
 }
 
@@ -1009,6 +1019,41 @@ try {
     assert.equal(outcome.turns.length, 2, `The task runs again only once: ${JSON.stringify(outcome)}`);
     assert.equal(outcome.state, "failed");
     assert.equal(outcome.error, CHANNEL_NO_ANSWER);
+    return outcome;
+  });
+
+  const narrationInChannel = async (mode: string) => {
+    const outcome = await askInChannel(lead.id, mode);
+    const runs = fakeTurns().filter((turn) => turn.mode === mode).length;
+    const notes = agents.channels.store
+      .messages(outcome.channelId)
+      .filter((entry) => entry.author.kind === "agent" && entry.message.text === "The folder holds two files.")
+      .map((entry) => entry.message.itemType ?? null);
+    return { ...outcome, runs, notes };
+  };
+
+  await check(
+    "in a channel, a turn with only narration and no step completes with the narration as its result",
+    async () => {
+      const outcome = await narrationInChannel("channel-narration-only");
+      assert.equal(outcome.runs, 1, `The task does not run again: ${JSON.stringify(outcome)}`);
+      assert.equal(outcome.state, "completed", JSON.stringify(outcome));
+      assert.equal(outcome.error, null);
+      assert.equal(outcome.reply, "The folder holds two files.");
+      assert.equal(outcome.notes.length, 1, `The channel shows the narration once: ${JSON.stringify(outcome)}`);
+      return outcome;
+    },
+  );
+
+  await check("in a channel, narration after a step stays a progress note", async () => {
+    const outcome = await narrationInChannel("channel-narration-after-step");
+    assert.equal(outcome.runs, 1, `The task does not run again: ${JSON.stringify(outcome)}`);
+    assert.equal(outcome.error, null);
+    assert.equal(
+      outcome.notes.every((itemType) => itemType === "commentary"),
+      true,
+      `The narration is not the result: ${JSON.stringify(outcome)}`,
+    );
     return outcome;
   });
 
