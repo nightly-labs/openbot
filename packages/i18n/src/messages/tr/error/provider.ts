@@ -91,11 +91,16 @@ export const messages = {
   "error.provider.downloadNoData": "Çalışma zamanı indirmesi veri döndürmedi.",
   "error.provider.downloadStalled":
     "Bir dakika boyunca veri gelmediği için indirme durdu. İnternet bağlantısını kontrol edin, ardından yeniden deneyin.",
+  "error.provider.downloadUnreachable":
+    "OpenBot bir çalışma zamanı dosyasını indiremedi. İnternet bağlantısını kontrol edin, ardından yeniden deneyin.",
   "error.provider.downloadSize": "Çalışma zamanı indirmesi beklenmeyen bir boyuta sahip.",
   "error.provider.downloadIntegrity": "Çalışma zamanı indirmesi bütünlük denetiminde başarısız oldu.",
   "error.provider.runtimeReplacing": "Başka bir örnek onun yerini aldığından çalışma zamanı yüklenemedi.",
   "error.provider.runtimeFilesInUse":
     "Başka bir program dosyalarını açık tuttuğu için çalışma zamanı yüklenemedi. Programı kapatıp tekrar deneyin.",
+  "error.provider.runtimeInstallFailed":
+    "İndirme tamamlandı, ancak OpenBot dosyaları yükleyemedi. Virüsten koruma yazılımı veya başka bir program onları engelliyor olabilir. Tekrar deneyin.",
+  "error.provider.runtimeSetupFailed": "OpenBot kurulumu tamamlayamadı. Tekrar deneyin.",
   "error.provider.metadataHttp": "Çalışma zamanı meta veri indirmesi HTTP {status} ile başarısız oldu.",
   "error.provider.metadataIntegrity": "Çalışma zamanı meta verileri bütünlük denetiminde başarısız oldu.",
   "error.provider.diskSpace": "Bu sağlayıcı için yeterli boş disk alanı yok.",
@@ -183,6 +188,8 @@ export const messages = {
     "{provider} yeni bir sohbeti zamanında açamadı, bu yüzden bu mesaj başlamadı. OpenBot'u çalıştıran bilgisayarda Sağlayıcılar sayfasını açın, {provider} öğesini seçin ve Yeniden başlat'a tıklayın. Sonra tekrar deneyin.",
   "error.provider.sessionResumeTimedOut":
     "{provider} bu sohbeti zamanında açamadı, bu yüzden bu mesaj başlamadı. OpenBot'u çalıştıran bilgisayarda Sağlayıcılar sayfasını açın, {provider} öğesini seçin ve Yeniden başlat'a tıklayın. Sonra tekrar deneyin.",
+  "error.provider.acpSessionOpenTimedOut":
+    "{provider} bu sohbeti zamanında açamadı, bu yüzden bu mesaj başlamadı. Mesajı yeniden gönderin.",
   "error.provider.serviceUnreachable":
     "{provider} hizmetine bağlanamıyor. İnternet bağlantınızı kontrol edin. OpenBot tekrar deneyecek.",
   "error.provider.serviceUnreachableRefresh":
@@ -288,6 +295,8 @@ export const messages = {
     "OpenCode model sağlayıcısına bağlanamadı. OpenBot'u çalıştıran bilgisayarın ağ bağlantısını kontrol edin, ardından tekrar deneyin.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT önceki bir başlatmadan sonra yerel geçmişini hâlâ hazırlıyor. Birkaç dakika bekleyin, sonra yeniden deneyin.",
+  "error.provider.codexWorkspaceMissing":
+    "{provider} seçtiğiniz çalışma alanını kabul etmedi. Yeniden oturum açın ve kişisel hesabınızı ya da başka bir çalışma alanını seçin.",
   "error.provider.codexThreadInUse":
     "Bu sohbet başka bir Codex uygulamasında açık; örneğin Codex masaüstü uygulaması, Codex CLI veya bir IDE uzantısı. Bir Codex sohbetine aynı anda yalnızca bir uygulama yazabilir. Sohbeti o uygulamada kapatın, sonra mesajınızı yeniden gönderin.",
   "error.provider.realtimeLimitZero":
@@ -350,6 +359,8 @@ export const messages = {
     "Google'ın Gemini hizmeti isteği tamamlamadı. Birkaç dakika sonra yeniden deneyin.\n{detail}",
   "error.provider.antigravitySignInRefused":
     "Google bu istek için Gemini oturum açma bilgisini kabul etmedi. Mesajınızı yeniden gönderin. Hata devam ederse Ayarlar'dan Gemini'ye yeniden bağlanın.\n{detail}",
+  "error.provider.antigravityToolFormatRefused":
+    "Gemini, uygulamalarınızdan birindeki bir aracın giriş biçimini okuyamıyor, bu yüzden bu ajan yanıt vermedi. Pazar yeri, Uygulamalar bölümünde uygulamaları birer birer kapatıp mesajınızı yeniden gönderin veya başka bir sağlayıcının modelini seçin.",
   "error.provider.antigravityRequestRejected":
     "Gemini bu isteği reddetti. Başka bir model seçin, sonra mesajınızı yeniden gönderin. Yine başarısız olursa yeni bir sohbet başlatın.\n{detail}",
   "error.provider.antigravityNetwork":
@@ -446,6 +457,10 @@ export const messages = {
     "{provider}, güvenlik kuralları nedeniyle bu mesajı engelledi: {reason} Ajan artık bu mesajı görmüyor, bu yüzden mesaj sonraki mesajlarınızı durdurmaz. İsteğinizi farklı kelimelerle yeniden gönderin.",
   "error.provider.codexSafetyBlockedKept":
     "{provider}, güvenlik kuralları nedeniyle bu mesajı engelledi: {reason} {provider} sonraki mesajlarınızı da engellerse yeni bir sohbet başlatın.",
+  "error.provider.claudeSafetyBlocked":
+    "{provider}, güvenlik kuralları nedeniyle bu mesajı engelledi. Ajan artık bu mesajı görmüyor, bu yüzden mesaj sonraki mesajlarınızı durdurmaz. İsteğinizi farklı kelimelerle yeniden gönderin.",
+  "error.provider.claudeSafetyBlockedKept":
+    "{provider}, güvenlik kuralları nedeniyle bu mesajı engelledi. {provider} sonraki mesajlarınızı da engellerse yeni bir sohbet başlatın.",
   "error.provider.codexAudioRefused":
     "Bu model ses dinleyemez, bu yüzden bu sohbetteki sesi kabul etmedi. OpenBot, sohbet geçmişiyle yeni bir Codex oturumu başlattı. Devam etmek için isteğinizi yeniden gönderin ve ajandan ses olmadan çalışmasını isteyin. Sesi kontrol etmek için ajanın model menüsünde ses dinleyebilen bir model seçin.",
   "error.provider.codexAccountSettingsUnreadable":

@@ -537,9 +537,9 @@ const storyThreads: Record<string, ThreadItem[]> = {
   ],
 };
 
-function storyAgentThreads(): SidebarAgentThreads {
+function storyAgentThreads(threadsByAgent: Record<string, ThreadItem[]> = storyThreads): SidebarAgentThreads {
   return {
-    threads: (agentId) => storyThreads[agentId] ?? [],
+    threads: (agentId) => threadsByAgent[agentId] ?? [],
     openId: (agentId) => (agentId === "chief" ? "chief-board" : undefined),
     load: fn(),
     onOpen: fn(),
@@ -549,6 +549,24 @@ function storyAgentThreads(): SidebarAgentThreads {
 
 export const AgentThreads: Story = {
   args: { agentThreads: storyAgentThreads(), pinnedItems: pinnedOne },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+const manyResearchThreads: ThreadItem[] = Array.from({ length: 30 }, (_, index) =>
+  storyThread(
+    `research-many-${index}`,
+    `Discount offer ${index + 1} for the dealer CRM`,
+    index * 90,
+    { kind: "idle" },
+    index % 3,
+  ),
+);
+
+export const AgentThreadsMany: Story = {
+  args: {
+    agentThreads: storyAgentThreads({ research: manyResearchThreads }),
+    pinnedItems: pinnedOne,
+  },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 

@@ -68,6 +68,7 @@ import {
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
 import { FOCUS_USE_CAPABILITY, FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { HOST_ADMIN_CAPABILITY } from "@openbot/contracts/team-protocol/host-admin-v1";
+import { HOST_AGENT_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
 import { HOST_APPEARANCE_CAPABILITY } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { HOST_KEY_ROTATION_CAPABILITY } from "@openbot/contracts/team-protocol/host-key-rotation-v1";
 import { HOST_MEMBER_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/host-member-update-v1";
@@ -98,6 +99,12 @@ import { PLUGIN_CATALOG_CAPABILITY } from "@openbot/contracts/team-protocol/plug
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { PROVIDERS_ADMIN_CAPABILITY } from "@openbot/contracts/team-protocol/providers-v1";
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
+import {
+  PUSH_NOTIFICATION_VOICE_CALL_AGENT_LIMIT,
+  PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY,
+  PUSH_NOTIFICATION_VOICE_CALL_INTERVAL_MS,
+  PUSH_NOTIFICATION_VOICE_CALL_ROUTES,
+} from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { ANDROID_PUSH_NOTIFICATIONS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notifications-android-v1";
 import { PUSH_NOTIFICATIONS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notifications-v1";
 import {
@@ -187,7 +194,7 @@ import { replaceEqualDeep, useQueryClient } from "@tanstack/react-query";
 import { Effect } from "effect";
 import * as Crypto from "expo-crypto";
 import { type PropsWithChildren, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { View } from "react-native";
+import { AppState, View } from "react-native";
 import { agentInitialMessage, type NewAgentInput } from "@/features/agents/model/agent-initial-message";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
@@ -213,8 +220,15 @@ import { ShareExtensionSync } from "@/features/share/share-extension-sync";
 import { ShortcutsSync } from "@/features/shortcuts/shortcuts-sync";
 import { supportLog } from "@/features/support/model/support-log";
 import { forgetPhoneFeedback, shownPhoneFeedback } from "@/features/support/model/support-log-capture";
+import {
+  useVoiceCall,
+  useVoiceCallQuiet,
+  voiceCallQuietOf,
+  voiceCallRunsInBackground,
+} from "@/features/voice/model/voice-call";
 import { useWatchAwake } from "@/features/watch/model/watch-awake";
 import { WatchSync } from "@/features/watch/watch-sync";
+import { nativeTeamTransportAvailable } from "@/features/workspace/components/native-team-transport";
 import { OwnerTransferPrompts } from "@/features/workspace/components/owner-transfer-prompts";
 import type { RemoteTeamTransportRef } from "@/features/workspace/components/remote-team-transport";
 import {
@@ -265,6 +279,7 @@ import {
   ConnectionUnavailableError,
   ConnectionWaits,
   isConnectionStop,
+  stoppedInBackground,
 } from "@/features/workspace/model/connection-waits";
 import { NO_CONTEXT_STATES, reduceContextStates } from "@/features/workspace/model/context-states";
 import { conversationMessageId, decodeConversationPage } from "@/features/workspace/model/conversation";
@@ -356,6 +371,7 @@ import {
 import * as LockedKeychain from "@/shared/lib/locked-keychain";
 import { isAndroid } from "@/shared/lib/platform";
 import { currentText } from "@/shared/lib/text";
+import { untilActive } from "@/shared/lib/until-foreground";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 
 export {
@@ -507,6 +523,14 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   const directoryGeneration = useRef(0);
   const foreground = useAppForeground();
   const watchAwake = useWatchAwake();
+  const voiceCallServerId = useVoiceCall((state) =>
+    voiceCallRunsInBackground && state.live?.open ? (state.request?.target.serverId ?? null) : null,
+  );
+  const voiceCallHandoverServerId = useVoiceCall((state) =>
+    voiceCallRunsInBackground && state.live?.open && state.request?.mode === "phone"
+      ? state.request.target.serverId
+      : null,
+  );
   const [servers, setServers] = useState<MobileServer[]>([]);
   const [serverDirectoryState, setServerDirectoryState] = useState<MobileServerDirectoryState>("loading");
   const [serverDirectoryError, setServerDirectoryError] = useState<string | null>(null);
@@ -521,7 +545,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     loaded: () => allSettled(serverLoads.current),
     saved: () => allSettled(cacheWrites.current),
   });
-  const live = foreground || backgroundRefreshing || watchAwake;
+  const live = foreground || backgroundRefreshing || watchAwake || voiceCallServerId !== null;
   const firstConnectionTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const [sidebarByServer, setSidebarByServer] = useState<
     Record<string, { layout: SidebarLayoutSnapshot | null; error: string | null }>
@@ -1658,7 +1682,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     [session.apiUrl, session.sessionToken],
   );
   const foregroundRef = useRef(foreground);
-  foregroundRef.current = foreground;
+  foregroundRef.current = foreground || voiceCallServerId !== null;
   const sendApproval = useCallback(
     async (serverId: string, input: RespondToApprovalInput, approval: PendingApproval) => {
       const phone =
@@ -1793,6 +1817,25 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       wakeSelectedServer(activeServerId);
     }
   }, [foreground, activeServerId, wakeSelectedServer]);
+  const voiceCallQuiet = useVoiceCallQuiet();
+  useEffect(() => {
+    const quiet = voiceCallQuiet ? voiceCallQuietOf(voiceCallQuiet) : null;
+    if (!quiet || quiet.threadIds.length === 0) return;
+    const { serverId } = quiet;
+    if (!hasCapability(serverCapabilities.current, serverId, PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY)) return;
+    const agentIds = quiet.agentIds.slice(0, PUSH_NOTIFICATION_VOICE_CALL_AGENT_LIMIT);
+    const threadIds = quiet.threadIds.slice(0, PUSH_NOTIFICATION_VOICE_CALL_AGENT_LIMIT);
+    const send = (body: { agentIds: string[]; threadIds: string[] }) =>
+      void request("POST", PUSH_NOTIFICATION_VOICE_CALL_ROUTES.set, ignoreResponse, body, serverId).catch(
+        () => undefined,
+      );
+    send({ agentIds, threadIds });
+    const timer = setInterval(() => send({ agentIds, threadIds }), PUSH_NOTIFICATION_VOICE_CALL_INTERVAL_MS);
+    return () => {
+      clearInterval(timer);
+      send({ agentIds: [], threadIds: [] });
+    };
+  }, [voiceCallQuiet, request]);
   const focusUse = useMemo(
     () =>
       createFocusUsePing(
@@ -2388,6 +2431,23 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         if (!showsOnline(serversRef.current.find((server) => server.id === serverId)))
           throw new Error(currentText().t("mobile.workspace.error.approvalOffline"));
         await sendApproval(serverId, input, pending);
+      },
+      whenServerBack: async (serverId, stop) => {
+        let lastStop = stop;
+        for (;;) {
+          if (AppState.currentState === "background") return untilActive();
+          if (stoppedInBackground(lastStop)) return;
+          const server = serversRef.current.find((candidate) => candidate.id === serverId);
+          if (!server)
+            throw new ConnectionUnavailableError(currentText().t("mobile.workspace.error.transportNotReady"));
+          if (!showsOnline(server) && server.state !== "connecting") throw lastStop;
+          try {
+            return await connectionWaits.whenOnlineAgain(serverId);
+          } catch (error) {
+            if (!stoppedInBackground(error)) throw error;
+            lastStop = error;
+          }
+        }
       },
       readsWholeApprovals: (serverId) =>
         hasCapability(serverCapabilities.current, serverId, PENDING_APPROVAL_CAPABILITY),
@@ -3047,6 +3107,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         canRestartServerItself: (serverId) => administers(serverId, HOST_RESTART_CAPABILITY),
         canManageServerTimezone: (serverId) => administers(serverId, HOST_TIMEZONE_CAPABILITY),
         canManageServerTurnLimits: (serverId) => administers(serverId, HOST_TURN_LIMITS_CAPABILITY),
+        canManageServerAgentLimit: (serverId) => administers(serverId, HOST_AGENT_LIMIT_CAPABILITY),
         canManageServerVoiceModel: (serverId) => administers(serverId, HOST_VOICE_MODEL_CAPABILITY),
         canManageServerSignalHome: (serverId) => administers(serverId, HOST_SIGNAL_HOME_CAPABILITY),
         servesServerSignalHome: (serverId) => {
@@ -3273,8 +3334,12 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
               hostId={server.id}
               publicKey={server.publicKey}
               active={
-                (foreground && (!othersHeld || server.id === activeServerId)) || backgroundRefreshing || watchAwake
+                (foreground && (!othersHeld || server.id === activeServerId)) ||
+                backgroundRefreshing ||
+                watchAwake ||
+                server.id === voiceCallServerId
               }
+              handover={!foreground && nativeTeamTransportAvailable && server.id === voiceCallHandoverServerId}
               background={!foreground}
               directory={directory}
               sync={serverSync}

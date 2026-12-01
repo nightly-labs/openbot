@@ -69,6 +69,7 @@ import {
   type SignalSocket,
   type SignalTokens,
   type SlackDeliveryResponse,
+  type TelegramLinkFailure,
   type WatchRelayAnswer,
   type WatchRelayErrorCode,
   WEBHOOK_ANSWER_STATUSES,
@@ -537,11 +538,16 @@ export function createRemoteApiApp(
           update.linkCode
             ? await runtime.runPromise(signal.linkTelegramChat(botId, update.chatId, update.linkCode))
             : false;
-        let linked: boolean | null = null;
+        const refuseLink = (failure: TelegramLinkFailure) => {
+          signal.refuseTelegramLink(botId, update.chatId, failure);
+          return emptyResponse(200);
+        };
+        let linked: boolean | TelegramLinkFailure | null = null;
         if (!holdsChat()) {
           const moved = await handOff(request, body, remoteAddress);
           if (moved) return moved;
           if (forward.kind === "direct") linked = await linkChat();
+          if (typeof linked === "string") return refuseLink(linked);
           if (!holdsChat()) {
             const forwarded = await forwardToHome(route, request, body, senderAddress(), forward);
             if (forwarded) return forwarded;
@@ -552,6 +558,7 @@ export function createRemoteApiApp(
         }
         if (linked === null) {
           linked = await linkChat();
+          if (typeof linked === "string") return refuseLink(linked);
           if (linked && !holdsChat()) {
             const forwarded = await forwardToHome(route, request, body, senderAddress(), forward);
             if (forwarded) return forwarded;

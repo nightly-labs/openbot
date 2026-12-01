@@ -19,7 +19,13 @@ import {
   importIngressQueuePrivateKey,
   openQueuedDelivery,
 } from "@openbot/contracts/signal-protocol/ingress-queue";
-import { SLACK_EVENTS_PATH } from "@openbot/contracts/signal-protocol/slack-route";
+import {
+  SLACK_DELIVERY_BODY_BYTES_LIMIT,
+  SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
+  WEBHOOK_DELIVERY_BODY_BYTES_LIMIT,
+  WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
+} from "@openbot/contracts/signal-protocol/messages";
+import { SLACK_EVENTS_PATH, SLACK_ROUTE_AUDIENCE } from "@openbot/contracts/signal-protocol/slack-route";
 import { TELEGRAM_ROUTE_AUDIENCE, TELEGRAM_UPDATES_PATH } from "@openbot/contracts/signal-protocol/telegram-route";
 import {
   REMOTE_TICKET_AUDIENCE,
@@ -77,6 +83,57 @@ const GITHUB_REPOSITORY = 77;
 const LINK_HOST_ID = "host-link-e2e";
 const LINK_CHAT = "-500";
 const LINK_CODE = randomBytes(32).toString("base64url");
+const REFUSED_LINKS = [
+  {
+    chatId: "880001",
+    code: randomBytes(32).toString("base64url"),
+    status: 409,
+    error: "telegram_chat_taken",
+    text: "status.messaging.telegramLinkTaken",
+  },
+  {
+    chatId: "880002",
+    code: randomBytes(32).toString("base64url"),
+    status: 409,
+    error: "telegram_chat_limit",
+    text: "status.messaging.telegramLinkLimit",
+  },
+  {
+    chatId: "880003",
+    code: randomBytes(32).toString("base64url"),
+    status: 404,
+    error: "telegram_link_invalid",
+    text: "status.messaging.telegramLinkExpired",
+  },
+  {
+    chatId: "880004",
+    code: randomBytes(32).toString("base64url"),
+    status: 503,
+    error: "internal_error",
+    text: "status.messaging.telegramLinkFailed",
+  },
+  {
+    chatId: "-880005",
+    code: randomBytes(32).toString("base64url"),
+    status: 409,
+    error: "telegram_chat_taken",
+    text: "status.messaging.telegramLinkRefusedGroup",
+  },
+  {
+    chatId: "-880006",
+    code: randomBytes(32).toString("base64url"),
+    status: 503,
+    error: "internal_error",
+    text: "status.messaging.telegramLinkFailed",
+  },
+  {
+    chatId: "880001",
+    code: randomBytes(32).toString("base64url"),
+    status: 404,
+    error: "telegram_link_invalid",
+    text: "status.messaging.telegramLinkExpired",
+  },
+] as const;
 const OFFLINE_LINKED_CHAT = "-700";
 const FAILED_LOOKUP_CHAT = "-701";
 const TELEGRAM_WAKE_CHECK_HOST_ID = "host-telegram-wake-check";
@@ -237,6 +294,9 @@ const STARTING_WEBHOOK_ROUTES: Record<string, string> = { "route-starting-d": "h
 let failNextWebhookWake = "route-sleeping-c";
 const webhookWakes: Array<{ routeId: string; wake: boolean }> = [];
 const hostWakes: Array<{ hostId: string; wake: boolean }> = [];
+const slackWakes: Array<{ teamId: string; wake: boolean }> = [];
+const SLEEPING_SLACK_TEAM = "T0E2ESLEEPS";
+const SLEEPING_SLACK_HOST_ID = "host-slack-sleeping";
 function readBody(request: IncomingMessage): Promise<string> {
   return new Promise((resolveBody, reject) => {
     const chunks: Buffer[] = [];
@@ -286,6 +346,11 @@ function startControlPlane(port: number): Promise<Server> {
       return answer(200, { valid: payload.hostId !== INACTIVE_HOST_ID });
     }
     if (path === "/v2/remote/telegram-route/validate") return answer(200, { chats: payload.chats });
+    const refusedLink = REFUSED_LINKS.find((link) => link.code === payload.code);
+    if (path === "/v2/remote/telegram-route/link" && refusedLink)
+      return answer(refusedLink.status, { error: { code: refusedLink.error, message: "refused" } });
+    if (path === "/v2/remote/slack-route/validate")
+      return answer(200, { teams: payload.teams.map((team: { id: string }) => team.id) });
     if (path === "/v2/remote/telegram-route/link")
       return payload.code === LINK_CODE ? answer(200, { hostId: LINK_HOST_ID, linkedAt: Date.now() }) : answer(404);
     if (path === "/v2/remote/route-wake") {
@@ -295,6 +360,11 @@ function startControlPlane(port: number): Promise<Server> {
         if (payload.route.chatId === FAILED_LOOKUP_CHAT) return answer(500);
         if (TELEGRAM_WAKE_CHECK_CHATS.has(payload.route.chatId))
           return answer(200, { hostId: TELEGRAM_WAKE_CHECK_HOST_ID, state: payload.wake ? "starting" : "sleeping" });
+      }
+      if (payload.route?.platform === "slack") {
+        slackWakes.push({ teamId: payload.route.teamId, wake: payload.wake });
+        if (payload.route.teamId === SLEEPING_SLACK_TEAM)
+          return answer(200, { hostId: SLEEPING_SLACK_HOST_ID, state: payload.wake ? "starting" : "sleeping" });
       }
       if (payload.route?.platform === "webhook") {
         webhookWakes.push({ routeId: payload.route.routeId, wake: payload.wake });
@@ -913,6 +983,49 @@ try {
     },
   );
 
+  await check("A refused Telegram link gets one reason in the chat and reaches no host", async () => {
+    const start = (chatId: string, code: string) =>
+      JSON.stringify({
+        update_id: 1,
+        message: {
+          message_id: 1,
+          from: { id: 5 },
+          chat: { id: Number(chatId), type: chatId.startsWith("-") ? "group" : "private" },
+          text: `/start ${code}`,
+          entities: [{ type: "bot_command", offset: 0, length: 6 }],
+        },
+      });
+    for (const link of REFUSED_LINKS) {
+      const answer = await postUpdate(start(link.chatId, link.code));
+      expect(answer.status === 200, `webhook answer ${answer.status}`);
+    }
+    const [taken] = REFUSED_LINKS;
+    const again = await postUpdate(start(taken.chatId, taken.code));
+    expect(again.status === 200, `repeated webhook answer ${again.status}`);
+    const replyOf = (link: (typeof REFUSED_LINKS)[number]) =>
+      JSON.stringify({ chat_id: Number(link.chatId), text: sourceText(link.text) });
+    const repliesFor = (link: (typeof REFUSED_LINKS)[number]) =>
+      botApiCalls.filter(
+        (call) => call.method === "sendMessage" && call.chatId === Number(link.chatId) && call.body === replyOf(link),
+      );
+    const deadline = Date.now() + 5_000;
+    while (REFUSED_LINKS.some((link) => repliesFor(link).length === 0) && Date.now() < deadline)
+      await new Promise((next) => setTimeout(next, 20));
+    for (const link of REFUSED_LINKS) {
+      const replies = repliesFor(link);
+      expect(replies.length === 1, `${replies.length} replies of ${link.text} in ${link.chatId}`);
+    }
+    const chats = [...new Set(REFUSED_LINKS.map((link) => Number(link.chatId)))];
+    const allReplies = botApiCalls.filter((call) => call.chatId !== null && chats.includes(call.chatId));
+    expect(
+      allReplies.length === REFUSED_LINKS.length,
+      `${allReplies.length} replies for ${REFUSED_LINKS.length} refusals`,
+    );
+    const passedOn = routeWakes.filter((call) => REFUSED_LINKS.some((link) => link.chatId === call.chatId));
+    expect(passedOn.length === 0, `route lookups for refused links: ${passedOn.length}`);
+    return "taken, limit, expired and unavailable each gave one reason; a group got the generic text, or the wait text for an outage; a repeat got none; a different reason in the same chat got its own reply; no update went on";
+  });
+
   await check("An account event with a bad or stale signature gets 401; a signed one revokes the route", async () => {
     const body = JSON.stringify({ type: "telegram-route-revoked", botId: BOT_ID, chatId: ROUTED_CHAT, through: 2_000 });
     const bad = await postAuthEvent(body, nowSeconds(), "x".repeat(43));
@@ -1088,6 +1201,83 @@ try {
     return `older host 401, malformed 401, ${statuses.join(", ")} with the format`;
   });
 
+  await check("A webhook above 64 KiB reaches only a host that takes large webhook bodies", async () => {
+    const webhookIngress = async (hostId: string, routeId: string, largeWebhookBodies: boolean) => {
+      const peer = await connect(signalUrl);
+      peer.socket.addEventListener("message", (event) => {
+        const frame = JSON.parse(String(event.data));
+        if (frame.type === "webhook-delivery")
+          peer.socket.send(
+            JSON.stringify({ type: "webhook-delivery-result", version: 1, requestId: frame.requestId, status: 202 }),
+          );
+      });
+      peer.socket.send(
+        JSON.stringify({
+          type: "hello",
+          version: 1,
+          peer: "ingress",
+          token: await remoteTicket({ hostId, membershipId: `${hostId}:host` }),
+          webhookRoute: await sign({ hid: hostId, routes: [{ id: routeId, linkedAt: 1_000 }] }, WEBHOOK_ROUTE_AUDIENCE),
+          ...(largeWebhookBodies ? { largeWebhookBodies: true } : {}),
+        }),
+      );
+      await peer.next((frame) => frame.includes('"type":"ready"'), "ready after a webhook hello");
+      return peer;
+    };
+    const webhookBody = (bytes: number) => {
+      const empty = JSON.stringify({ event: "e2e-large", text: "" });
+      return empty.replace('"text":""', `"text":"${"x".repeat(bytes - empty.length)}"`);
+    };
+    const post = async (routeId: string, bytes: number) =>
+      (
+        await fetch(`${base}${WEBHOOK_EVENTS_PATH}/${routeId}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            [WEBHOOK_TIMESTAMP_HEADER]: nowSeconds(),
+            [WEBHOOK_DELIVERY_ID_HEADER]: `large-${routeId}-${bytes}`,
+            [WEBHOOK_SIGNATURE_HEADER]: `sha256=${"a".repeat(64)}`,
+          },
+          body: webhookBody(bytes),
+        })
+      ).status;
+    const deliveredBytes = (peer: Peer) =>
+      peer.frames.flatMap((frame) => {
+        const parsed = JSON.parse(frame);
+        return parsed.type === "webhook-delivery" ? [Buffer.from(parsed.bodyBase64, "base64").byteLength] : [];
+      });
+    const large = 200 * 1024;
+    const largest = WEBHOOK_DELIVERY_BODY_BYTES_LIMIT;
+    const current = await webhookIngress("host-webhook-large", "route-large-e2e", true);
+    const currentLarge = await post("route-large-e2e", large);
+    const currentLargest = await post("route-large-e2e", largest);
+    const currentOver = await post("route-large-e2e", largest + 1);
+    expect(currentLarge === 202, `${large} bytes to a current host: ${currentLarge}`);
+    expect(currentLargest === 202, `${largest} bytes to a current host: ${currentLargest}`);
+    expect(currentOver === 413, `${largest + 1} bytes to a current host: ${currentOver}`);
+    const currentBytes = deliveredBytes(current);
+    expect(
+      currentBytes.length === 2 && currentBytes[0] === large && currentBytes[1] === largest,
+      `bodies the current host got: ${currentBytes.join(", ")}`,
+    );
+    const released = await webhookIngress("host-webhook-released", "route-released-e2e", false);
+    const releasedLarge = await post("route-released-e2e", WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT + 1);
+    const releasedSmall = await post("route-released-e2e", WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT);
+    expect(releasedLarge === 413, `a large body to a released host: ${releasedLarge}`);
+    expect(releasedSmall === 202, `a 64 KiB body to a released host after the refusal: ${releasedSmall}`);
+    const releasedBytes = deliveredBytes(released);
+    expect(
+      releasedBytes.length === 1 && releasedBytes[0] === WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
+      `bodies the released host got: ${releasedBytes.join(", ")}`,
+    );
+    expect(released.socket.readyState === WebSocket.OPEN, "The released host socket closed.");
+    const unheld = await post("route-large-nobody-holds", large);
+    expect(unheld === 503, `a large body for a route that no host holds: ${unheld}`);
+    current.socket.close();
+    released.socket.close();
+    return `current host: ${large} B 202, ${largest} B 202, ${largest + 1} B 413; released host: large 413, 64 KiB 202, socket open; unheld route 503`;
+  });
+
   await check("A GitHub route ticket of another host is refused", async () => {
     const peer = await githubIngress(HOST_ID, GITHUB_HOST_ID);
     const code = await withDeadline(peer.closed, "close after a GitHub route of another host");
@@ -1214,6 +1404,94 @@ try {
     expect(reply === 503, `thread reply: ${reply}`);
     expect(uninstalled === 503, `app_uninstalled: ${uninstalled}`);
     return "channel message 200; mention, direct message, thread reply, app_uninstalled 503";
+  });
+
+  await check("A Slack event above 64 KiB reaches only a host that takes large Slack bodies", async () => {
+    const slackIngress = async (hostId: string, teamId: string, largeSlackBodies: boolean) => {
+      const peer = await connect(signalUrl);
+      peer.socket.addEventListener("message", (event) => {
+        const frame = JSON.parse(String(event.data));
+        if (frame.type === "slack-delivery")
+          peer.socket.send(
+            JSON.stringify({ type: "slack-delivery-result", version: 1, requestId: frame.requestId, status: 200 }),
+          );
+      });
+      peer.socket.send(
+        JSON.stringify({
+          type: "hello",
+          version: 1,
+          peer: "ingress",
+          token: await remoteTicket({ hostId, membershipId: `${hostId}:host` }),
+          slackRoute: await sign(
+            { hid: hostId, teams: [{ id: teamId, appId: SLACK_APP_ID, linkedAt: 1_000 }] },
+            SLACK_ROUTE_AUDIENCE,
+          ),
+          ...(largeSlackBodies ? { largeSlackBodies: true } : {}),
+        }),
+      );
+      await peer.next((frame) => frame.includes('"type":"ready"'), "ready after a Slack hello");
+      return peer;
+    };
+    const slackEvent = (teamId: string, bytes: number, eventType = "app_mention") => {
+      const empty = JSON.stringify({
+        type: "event_callback",
+        api_app_id: SLACK_APP_ID,
+        team_id: teamId,
+        event: { type: eventType, channel_type: "channel", text: "" },
+      });
+      return empty.replace('"text":""', `"text":"${"x".repeat(bytes - empty.length)}"`);
+    };
+    const post = async (body: string) => {
+      const time = nowSeconds();
+      return (await postSlack(body, time, slackSignature(body, time))).status;
+    };
+    const deliveredBytes = (peer: Peer) =>
+      peer.frames.flatMap((frame) => {
+        const parsed = JSON.parse(frame);
+        return parsed.type === "slack-delivery" ? [Buffer.from(parsed.bodyBase64, "base64").byteLength] : [];
+      });
+    const large = 200 * 1024;
+    const largest = SLACK_DELIVERY_BODY_BYTES_LIMIT;
+    const current = await slackIngress("host-slack-large", "T0E2ELARGE", true);
+    const currentLarge = await post(slackEvent("T0E2ELARGE", large));
+    const currentLargest = await post(slackEvent("T0E2ELARGE", largest));
+    const currentOver = await post(slackEvent("T0E2ELARGE", largest + 1));
+    expect(currentLarge === 200, `${large} bytes to a current host: ${currentLarge}`);
+    expect(currentLargest === 200, `${largest} bytes to a current host: ${currentLargest}`);
+    expect(currentOver === 413, `${largest + 1} bytes to a current host: ${currentOver}`);
+    const currentBytes = deliveredBytes(current);
+    expect(
+      currentBytes.length === 2 && currentBytes[0] === large && currentBytes[1] === largest,
+      `bodies the current host got: ${currentBytes.join(", ")}`,
+    );
+    const released = await slackIngress("host-slack-released", "T0E2ERELEASED", false);
+    const releasedLarge = await post(slackEvent("T0E2ERELEASED", SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT + 1));
+    const releasedChatter = await post(slackEvent("T0E2ERELEASED", large, "message"));
+    const releasedSmall = await post(slackEvent("T0E2ERELEASED", SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT));
+    expect(releasedLarge === 413, `a large body to a released host: ${releasedLarge}`);
+    expect(releasedChatter === 200, `large chatter to a released host: ${releasedChatter}`);
+    expect(releasedSmall === 200, `a 64 KiB body to a released host after the refusal: ${releasedSmall}`);
+    const releasedBytes = deliveredBytes(released);
+    expect(
+      releasedBytes.length === 1 && releasedBytes[0] === SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
+      `bodies the released host got: ${releasedBytes.join(", ")}`,
+    );
+    expect(released.socket.readyState === WebSocket.OPEN, "The released host socket closed.");
+    const offlineMention = await post(slackEvent("T0E2ELARGEOFF", large));
+    const offlineChatter = await post(slackEvent("T0E2ELARGEOFF", large, "message"));
+    expect(offlineMention === 503, `a large mention for a host with no socket: ${offlineMention}`);
+    expect(offlineChatter === 200, `large chatter for a host with no socket: ${offlineChatter}`);
+    const sleepingChatter = await post(slackEvent(SLEEPING_SLACK_TEAM, large, "message"));
+    const sleepingMention = await post(slackEvent(SLEEPING_SLACK_TEAM, large));
+    const woke = () => slackWakes.some((call) => call.teamId === SLEEPING_SLACK_TEAM && call.wake);
+    const deadline = Date.now() + WAIT_MS;
+    while (!woke() && Date.now() < deadline) await new Promise((wake) => setTimeout(wake, 50));
+    expect(sleepingMention === 503, `a large mention for a sleeping host: ${sleepingMention}`);
+    expect(sleepingChatter === 200, `large chatter for a sleeping host: ${sleepingChatter}`);
+    expect(woke(), `Signal did not wake the sleeping host: ${JSON.stringify(slackWakes)}`);
+    current.socket.close();
+    released.socket.close();
+    return `current host: ${large} B 200, ${largest} B 200, ${largest + 1} B 413; released host: large 413, large chatter 200, 64 KiB 200, socket open; no socket: mention 503, chatter 200; sleeping host: mention 503 and a wake`;
   });
 
   await check("A Slack request or an account event with a body that does not end gets 413", async () => {

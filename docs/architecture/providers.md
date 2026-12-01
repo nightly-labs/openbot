@@ -1035,10 +1035,22 @@ discovery (`session/new`), not the auth methods advertised by `initialize`. A se
 refreshes the token when its session opens. When Google refuses it, 1.5.4 answers `session/new` with
 ACP's `authRequired` error and opens no browser; the flavor's `authRequiredSignsOut` then reports the
 sign-out. Runtime installation alone does not confirm authentication.
+The CLI gives the same `authRequired` answer when it cannot reach Google, and its log then says
+`token may still be valid` (seen with 1.5.19, #18655). So the driver sets `rechecksFirstSignInFailure`:
+the first start that finds no sign-in, also at launch, runs the 5, 10 and 20 s rechecks that other
+providers get only after an idle wake. A recheck that fires while a Gemini start still runs, such as the
+shared launch start of all providers, waits for the same delay again and does not count. A start that works,
+or a sign-out from OpenBot, resets this, so
+a user who is really signed out gets one series and no more. `scripts/antigravity-launch-sign-in-recheck-e2e.ts`
+proves the recovery and the end of the series.
 On Ubuntu 24.04, install a desktop browser and `xdg-utils` before sign-in. The Google
 callback uses `127.0.0.1` on the host, so complete sign-in in a desktop session on that same
 VM. A browser on another computer cannot complete this loopback callback. A server with no
 desktop signs Gemini in with the code sign-in below.
+CLI 1.5.18 refuses the browser sign-in with "No browser is available here" when the OpenBot process
+has no `DISPLAY` and no `WAYLAND_DISPLAY`, also when a browser is installed (#17940). Thus the local
+desktop on Linux also offers "Log in with code" for Gemini (`localCodeSignIn: "paste"`), and the
+code sign-in for an added account. While a browser sign-in runs, "Paste the address" replaces it.
 
 The local Server settings > Providers screen offers Connect for both a managed runtime and an
 external runtime. Gemini has no device-code flow, so a remote host signs it in on a page in its
@@ -1870,6 +1882,16 @@ The frozen `provider-account-pool-v1` rows keep their shape, and the client merg
 into them (`withProviderAccountPoolStrategies`). An update when the pool is off does nothing. A client
 sends the strategy only after the v1 pool update, and only to a host with the capability; Settings
 hides the choice for a host without it.
+
+The pool entry of the model picker lists the shared models and the own models of each connected
+member (`ProviderAccountStatus.models`), for example the Claude models of an Antigravity account. A
+pooled turn goes only to a member that lists its model: `#readyPoolMembers` keeps a member only when
+`#modelChoiceReady` finds the model in that account's list. When a person or an agent selects a model
+that the current account does not list and gives no account, the update check
+(`AgentService.#poolAccountForModel`) puts the agent on a ready member that lists it, or, when none is
+ready, on a member that lists it, where the agent waits at that limit. The local status marks the pool
+with `accountModels`. A joined client sets it only for a host with the protocol 10 capability
+`provider-account-pool-models-v1`, because an older host refuses these models for a pooled agent.
 
 When an admin removes an account that a running turn uses, the account stays until the turn ends
 (`status.provider.accountRemovesAfterTurn`). Then OpenBot moves its agents to other accounts and

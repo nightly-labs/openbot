@@ -140,6 +140,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "在 X 上回复帖子并提及 @openbot_。回答会在 X 聊天中等你。",
   "marketplace.app.onePasswordCategory": "登录与凭据管理",
   "marketplace.app.yourApps": "你的应用",
+  "marketplace.app.off": "已关闭",
   "marketplace.app.addCustom": "添加自定义项",
   "marketplace.app.server": "服务器",
   "marketplace.app.command": "命令",

@@ -138,6 +138,10 @@ import {
   AGENT_INSTRUCTIONS_CAPABILITY,
   AGENT_INSTRUCTIONS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-instructions-v1";
+import {
+  AGENT_MODEL_INPUTS_CAPABILITY,
+  AGENT_MODEL_INPUTS_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-model-inputs-v1";
 import { AGENT_NEW_CHAT_CAPABILITY, AGENT_NEW_CHAT_ROUTES } from "@openbot/contracts/team-protocol/agent-new-chat-v1";
 import {
   AGENT_NOTIFICATION_LEVELS_CAPABILITY,
@@ -269,6 +273,7 @@ import {
   type ClientBrowserCommandEvent,
   clientBrowserCommandEvent,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
+import { TEAM_CLIENT_KIND_HEADER, type TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
 import {
   CONTEXT_COMPACT_CAPABILITY,
@@ -319,6 +324,10 @@ import {
 import { GITHUB_SKILLS_CAPABILITY, GITHUB_SKILLS_ROUTES } from "@openbot/contracts/team-protocol/github-skills-v1";
 import { HERMES_IMPORT_CAPABILITY, HERMES_IMPORT_ROUTES } from "@openbot/contracts/team-protocol/hermes-import-v1";
 import {
+  HOST_AGENT_LIMIT_CAPABILITY,
+  HOST_AGENT_LIMIT_ROUTES,
+} from "@openbot/contracts/team-protocol/host-agent-limit-v1";
+import {
   HOST_APPEARANCE_CAPABILITY,
   HOST_APPEARANCE_EVENT,
   HOST_APPEARANCE_ROUTES,
@@ -357,6 +366,7 @@ import {
   INSTANCE_TRANSFER_CAPABILITY,
   INSTANCE_TRANSFER_ROUTES,
 } from "@openbot/contracts/team-protocol/instance-transfer-v1";
+import { LARGE_AGENT_LISTS_CAPABILITY } from "@openbot/contracts/team-protocol/large-agent-lists-v1";
 import { LIBRARY_FOLDERS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/library-folders-events-v1";
 import {
   LIBRARY_FOLDERS_CAPABILITY,
@@ -398,6 +408,7 @@ import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contr
 import { MESSAGE_PINS_CAPABILITY, MESSAGE_PINS_ROUTES } from "@openbot/contracts/team-protocol/message-pins-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mistral-code-sign-in-v1";
 import { MODEL_STEERING_CAPABILITY, MODEL_STEERING_ROUTES } from "@openbot/contracts/team-protocol/model-steering-v1";
+import { MODEL_SWITCH_ERROR_CAPABILITY } from "@openbot/contracts/team-protocol/model-switch-error-v1";
 import {
   MODEL_VISIBILITY_KEPT_CAPABILITY,
   MODEL_VISIBILITY_KEPT_ROUTES,
@@ -646,6 +657,7 @@ import { ClientBrowserHub } from "../src/main/client-browser-hub";
 import { createCustomProviderChanges } from "../src/main/custom-provider-changes";
 import { CustomProviderStore } from "../src/main/custom-provider-store";
 import { githubSkillSource } from "../src/main/github-skill-source";
+import { HostAgentLimitPreferenceStore, hostAgentLimitSetting } from "../src/main/host-agent-limit-preference-store";
 import type { HostEventsApi } from "../src/main/host-events-api";
 import { HostSignalHomeService, SIGNAL_HOME_PREFERENCE_FILE } from "../src/main/host-signal-home";
 import { HostTurnLimitsPreferenceStore } from "../src/main/host-turn-limits-preference-store";
@@ -748,6 +760,11 @@ const busyMessageModePreferences = new BusyMessageModePreferenceStore(join(root,
 const hostTurnLimitsPath = join(root, "host-turn-limits.json");
 const hostTurnLimits = new HostTurnLimitsPreferenceStore(hostTurnLimitsPath, () => 8);
 await runCauseEffect(hostTurnLimits.load());
+const hostAgentLimitPath = join(root, "host-agent-limit.json");
+const hostAgentLimitPreference = new HostAgentLimitPreferenceStore(hostAgentLimitPath);
+await runCauseEffect(hostAgentLimitPreference.load());
+let hostAgentCount = 3;
+const hostAgentLimit = hostAgentLimitSetting(hostAgentLimitPreference, () => hostAgentCount);
 
 class FakeVoiceModels extends EventEmitter<{ modelStatus: [VoiceModelStatus] }> implements VoiceModels {
   settings: VoiceSettings = { ...DEFAULT_VOICE_SETTINGS };
@@ -827,7 +844,8 @@ const calls: RecordedCall[] = [];
 const logged: string[] = [];
 const uploads: AttachmentDataInput[] = [];
 let clock = Date.now();
-let reportMemberUse: (memberId: string) => void = () => undefined;
+let reportMemberUse: (memberId: string, client: TeamClientUseKind | undefined) => void = () => undefined;
+let reportClientMessage: (client: TeamClientUseKind) => void = () => undefined;
 const routineResultOptions: RoutineResultConnectionOption[] = [
   {
     connectionId: "slack-acme",
@@ -946,7 +964,32 @@ const FAST_MODE_MODELS: AgentModelOption[] = [
     defaultReasoningEffort: "medium",
     supportedReasoningEfforts: ["medium"],
   },
+  {
+    provider: "opencode",
+    id: "opencode/glm-5.3-flash-free",
+    name: "GLM 5.3 Flash Free",
+    description: "",
+    defaultReasoningEffort: "medium",
+    supportedReasoningEfforts: ["medium"],
+  },
+  {
+    provider: "opencode",
+    id: "opencode/seaglass-alpha-free",
+    name: "Seaglass Alpha Free",
+    description: "",
+    defaultReasoningEffort: "medium",
+    supportedReasoningEfforts: ["medium"],
+  },
 ];
+
+const OPENCODE_CATALOG = {
+  opencode: {
+    models: {
+      "glm-5.3-flash-free": { modalities: { input: ["text", "image", "video"], output: ["text"] } },
+      "seaglass-alpha-free": { modalities: { input: ["text"], output: ["text"] } },
+    },
+  },
+};
 
 const SPENT_WEEK = { usedPercent: 100, windowDurationMins: 10_080, resetsAt: 1_900_000_000 };
 
@@ -962,6 +1005,8 @@ const FAKE_SECRET = ["sk", "ant", "e2e", "fake0000000000000000"].join("-");
 
 const files = join(root, "files");
 mkdirSync(files, { recursive: true });
+mkdirSync(join(root, "cache", "opencode"), { recursive: true });
+writeFileSync(join(root, "cache", "opencode", "models.json"), JSON.stringify(OPENCODE_CATALOG));
 const attachmentPath = join(files, "report one.txt");
 const attachmentBytes = "attachment bytes for the download check\n";
 writeFileSync(attachmentPath, attachmentBytes);
@@ -2870,6 +2915,7 @@ try {
   const agentImport = new AgentImportService(
     {
       listAgents: () => [],
+      agentLimit: () => 100,
       createAgentProfile: () => Effect.die("The import is not applied in this run."),
       createRoutine: unused("agentImport.createRoutine"),
       createMemory: unused("agentImport.createMemory"),
@@ -2938,7 +2984,9 @@ try {
   });
   server = new TeamApiServer({
     appVersion: APP_VERSION,
-    onMemberUse: (memberId) => reportMemberUse(memberId),
+    agentCount: () => hostAgentCount,
+    onMemberUse: (memberId, client) => reportMemberUse(memberId, client),
+    onClientMessage: (client) => reportClientMessage(client),
     agentImport,
     libraryFolders,
     store,
@@ -3064,6 +3112,7 @@ try {
           ),
       },
       turnLimits: hostTurnLimits,
+      agentLimit: hostAgentLimit,
       voiceModel: new HostVoiceModelService(fakeVoiceModels),
       signalHome: hostSignalHome,
       localServers: {
@@ -4665,6 +4714,202 @@ try {
       "an admin returns both limits to their defaults",
       adminReset.status === 200 && isDeepStrictEqual(adminReset.body, automatic),
       summary(adminReset),
+    );
+  }
+
+  {
+    const v10 = {
+      capabilities: [HOST_AGENT_LIMIT_CAPABILITY, LARGE_AGENT_LISTS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    };
+    const defaults = { limit: null, defaultLimit: 100, agentCount: 3 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const adminRead = await call("POST", HOST_AGENT_LIMIT_ROUTES.settings, { token: adaToken, json: {}, ...v10 });
+    check(
+      "the host advertises host-agent-limit-v1 and large-agent-lists-v1, and an admin reads the default agent limit",
+      JSON.stringify(compatibility.body).includes(HOST_AGENT_LIMIT_CAPABILITY) &&
+        JSON.stringify(compatibility.body).includes(LARGE_AGENT_LISTS_CAPABILITY) &&
+        adminRead.status === 200 &&
+        isDeepStrictEqual(adminRead.body, defaults),
+      summary(adminRead),
+    );
+    const unsupported = await call("POST", HOST_AGENT_LIMIT_ROUTES.settings, {
+      token: adaToken,
+      json: {},
+      capabilities: [],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const memberRead = await call("POST", HOST_AGENT_LIMIT_ROUTES.settings, { token: bobToken, json: {}, ...v10 });
+    const memberSet = await call("POST", HOST_AGENT_LIMIT_ROUTES.update, {
+      token: bobToken,
+      json: { limit: 300 },
+      ...v10,
+    });
+    check(
+      "a member cannot read or set the agent limit, and a client without host-agent-limit-v1 gets 400",
+      errorIs(unsupported, 400, sourceText("error.team.hostAgentLimitUnsupported")) &&
+        errorIs(memberRead, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
+        isDeepStrictEqual(hostAgentLimit.get(), defaults),
+      [summary(unsupported), summary(memberRead), summary(memberSet)],
+    );
+    const outOfRange = await Promise.all(
+      [{ limit: 0 }, { limit: 501 }, { limit: 2.5 }, { limit: "300" }, {}].map((json) =>
+        call("POST", HOST_AGENT_LIMIT_ROUTES.update, { token: adaToken, json, ...v10 }),
+      ),
+    );
+    check(
+      "the host refuses an agent limit outside 1 to 500 and saves nothing",
+      outOfRange.every((reply) => reply.status === 400) &&
+        isDeepStrictEqual(hostAgentLimit.get(), defaults) &&
+        !existsSync(hostAgentLimitPath),
+      outOfRange.map(summary),
+    );
+    const adminSet = await call("POST", HOST_AGENT_LIMIT_ROUTES.update, {
+      token: adaToken,
+      json: { limit: 300 },
+      ...v10,
+    });
+    const reloaded = new HostAgentLimitPreferenceStore(hostAgentLimitPath);
+    await runCauseEffect(reloaded.load());
+    check(
+      "an admin sets 300 agents, and the file keeps it",
+      adminSet.status === 200 &&
+        isDeepStrictEqual(adminSet.body, { limit: 300, defaultLimit: 100, agentCount: 3 }) &&
+        reloaded.agentLimit() === 300,
+      summary(adminSet),
+    );
+
+    const openAgentListSocket = async (capabilities: string[], token = bobToken) => {
+      const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
+        TEAM_PROTOCOL_V1_WEBSOCKET,
+        `openbot-token.${token}`,
+      ]);
+      const state: { declared: boolean; closeCode: number | null; largestAgentList: number } = {
+        declared: false,
+        closeCode: null,
+        largestAgentList: 0,
+      };
+      const listWaiters = new Set<() => void>();
+      const closed = new Promise<void>((resolveClosed) =>
+        socket.addEventListener(
+          "close",
+          (event) => {
+            state.closeCode = event.code;
+            resolveClosed();
+          },
+          { once: true },
+        ),
+      );
+      const declared = new Promise<void>((resolveDeclared) =>
+        socket.addEventListener("message", (message) => {
+          const value = JSON.parse(String(message.data));
+          if (isDynamicRecord(value) && value.type === "chat-colors-changed") {
+            state.declared = true;
+            resolveDeclared();
+          }
+          const listed = isDynamicRecord(value) ? (value.agents ?? value.bots) : undefined;
+          if (Array.isArray(listed)) {
+            state.largestAgentList = Math.max(state.largestAgentList, listed.length);
+            for (const wake of listWaiters) wake();
+          }
+        }),
+      );
+      await new Promise<void>((resolveOpen, reject) => {
+        socket.addEventListener("open", () => resolveOpen(), { once: true });
+        socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+      });
+      socket.send(
+        JSON.stringify({
+          type: "agent-event-scope",
+          includeConversations: false,
+          capabilities: [CHAT_COLORS_CAPABILITY, ...capabilities],
+        }),
+      );
+      await Promise.race([declared, closed]);
+      const listsAtLeast = (count: number) =>
+        new Promise<boolean>((resolveList) => {
+          if (state.largestAgentList >= count) return resolveList(true);
+          const timer = setTimeout(() => {
+            listWaiters.delete(wake);
+            resolveList(false);
+          }, 5_000);
+          const wake = () => {
+            if (state.largestAgentList < count) return;
+            clearTimeout(timer);
+            listWaiters.delete(wake);
+            resolveList(true);
+          };
+          listWaiters.add(wake);
+        });
+      return { socket, state, closed, listsAtLeast };
+    };
+
+    hostAgentCount = 101;
+    const olderRequest = await call("GET", TEAM_API_ROUTES.identity, { token: bobToken });
+    const olderV10Request = await call("GET", TEAM_API_ROUTES.identity, {
+      token: bobToken,
+      capabilities: [HOST_AGENT_LIMIT_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const newerRequest = await call("GET", TEAM_API_ROUTES.identity, { token: bobToken, ...v10 });
+    const compatibilityAbove = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const olderShareMessage = await call("POST", TEAM_API_ROUTES.agent.messages("agent-missing"), {
+      token: bobToken,
+      json: { text: "shared" },
+    });
+    const olderSocket = await openAgentListSocket([]);
+    const newerSocket = await openAgentListSocket([LARGE_AGENT_LISTS_CAPABILITY]);
+    check(
+      "above 100 agents, a client without large-agent-lists-v1 gets update required and its event socket closes, but can still send a shared message; a newer client keeps working",
+      errorIs(olderRequest, 426, sourceText("error.team.clientUpdateRequired")) &&
+        field(olderRequest.body, "code") === "client_update_required" &&
+        errorIs(olderV10Request, 426, sourceText("error.team.clientUpdateRequired")) &&
+        newerRequest.status === 200 &&
+        compatibilityAbove.status === 200 &&
+        olderShareMessage.status !== 426 &&
+        olderSocket.state.closeCode === 1008 &&
+        !olderSocket.state.declared &&
+        newerSocket.state.declared &&
+        newerSocket.state.closeCode === null,
+      JSON.stringify({
+        older: summary(olderRequest),
+        olderV10: summary(olderV10Request),
+        newer: summary(newerRequest),
+        olderShareMessage: summary(olderShareMessage),
+        olderSocket: olderSocket.state,
+        newerSocket: newerSocket.state,
+      }),
+    );
+    newerSocket.socket.close();
+    await newerSocket.closed;
+
+    const largeList = await openAgentListSocket([...TEAM_CURRENT_CAPABILITIES], adaToken);
+    const manyAgents = Array.from({ length: 150 }, (_, index) =>
+      agent(`agent-many-${index}`, `Many ${index}`, "claude", "claude-sonnet-4-5"),
+    );
+    for (const listener of agentEventListeners) listener({ type: "agents-changed", agents: manyAgents });
+    const heardManyAgents = await largeList.listsAtLeast(150);
+    largeList.socket.close();
+    await largeList.closed;
+    check(
+      "the host sends a list of 150 agents to a client with large-agent-lists-v1",
+      largeList.state.declared && heardManyAgents,
+      JSON.stringify(largeList.state),
+    );
+
+    hostAgentCount = 100;
+    const olderAtLimit = await call("GET", TEAM_API_ROUTES.identity, { token: bobToken });
+    hostAgentCount = 3;
+    const adminReset = await call("POST", HOST_AGENT_LIMIT_ROUTES.update, {
+      token: adaToken,
+      json: { limit: null },
+      ...v10,
+    });
+    check(
+      "with 100 agents an older client still works, and an admin returns the agent limit to the default",
+      olderAtLimit.status === 200 && adminReset.status === 200 && isDeepStrictEqual(adminReset.body, defaults),
+      [summary(olderAtLimit), summary(adminReset)],
     );
   }
 
@@ -6806,6 +7051,35 @@ try {
         list(released.body).every((model) => field(model, "steersTurns") === undefined),
       summary(released),
     );
+    const inputsV10 = { capabilities: [AGENT_MODEL_INPUTS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const inputsCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const inputsOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const inputs = await call("POST", AGENT_MODEL_INPUTS_ROUTES.list, { token: bobToken, json: {}, ...inputsV10 });
+    const withoutInputs = await call("POST", AGENT_MODEL_INPUTS_ROUTES.list, {
+      token: bobToken,
+      json: {},
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "the host advertises agent-model-inputs-v1 to a protocol 10 peer only, and a client without it gets 400",
+      list(field(inputsCompatibility.body, "capabilities")).includes(AGENT_MODEL_INPUTS_CAPABILITY) &&
+        inputsOlder.status === 200 &&
+        !list(field(inputsOlder.body, "capabilities")).includes(AGENT_MODEL_INPUTS_CAPABILITY) &&
+        errorIs(withoutInputs, 400, sourceText("error.team.modelVisibilityUnsupported")),
+      [summary(inputsCompatibility), summary(inputsOlder), summary(withoutInputs)],
+    );
+    check(
+      "a member reads the image input of each OpenCode model that the OpenCode catalog lists, and the released model list keeps its fields",
+      inputs.status === 200 &&
+        isDeepStrictEqual(inputs.body, {
+          models: [
+            { provider: "opencode", id: "opencode/glm-5.3-flash-free", inputs: ["image"] },
+            { provider: "opencode", id: "opencode/seaglass-alpha-free", inputs: [] },
+          ],
+        }) &&
+        list(released.body).every((model) => field(model, "inputs") === undefined),
+      [summary(inputs), summary(released)],
+    );
     check(
       "a member reads only the custom agent models that steer",
       steering.status === 200 &&
@@ -8596,9 +8870,9 @@ try {
     });
     const unsupported = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.settings, { token: bobToken, json: {} });
     check(
-      "a member reads the default: remote content in chats is off; without the capability the route gets 400",
+      "a member reads the default: remote content in chats is on; without the capability the route gets 400",
       memberRead.status === 200 &&
-        isDeepStrictEqual(memberRead.body, { enabled: false }) &&
+        isDeepStrictEqual(memberRead.body, { enabled: true }) &&
         errorIs(unsupported, 400, sourceText("error.team.remoteChatContentUnsupported")),
       [summary(memberRead), summary(unsupported)],
     );
@@ -8638,13 +8912,13 @@ try {
     const atConnect = await until(1);
     check(
       "a member's event socket that declares remote-chat-content-v1 gets the setting at once",
-      atConnect && isDeepStrictEqual(seen, [false]),
+      atConnect && isDeepStrictEqual(seen, [true]),
       seen,
     );
 
     const memberSet = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
       token: bobToken,
-      json: { enabled: true },
+      json: { enabled: false },
       capabilities,
     });
     const invalid = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
@@ -8653,16 +8927,16 @@ try {
       capabilities,
     });
     check(
-      "a member cannot turn remote content on, a bad value gets 400, and nothing is saved",
+      "a member cannot turn remote content off, a bad value gets 400, and nothing is saved",
       errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
         invalid.status === 400 &&
-        !remoteChatContent.get().enabled &&
+        remoteChatContent.get().enabled &&
         !existsSync(remoteChatContentFile),
       [summary(memberSet), summary(invalid)],
     );
-    const on = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
+    const off = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
       token: adaToken,
-      json: { enabled: true },
+      json: { enabled: false },
       capabilities,
     });
     const pushed = await until(2);
@@ -8674,30 +8948,30 @@ try {
       capabilities,
     });
     check(
-      "an admin turns remote content on: the host saves it, a restart reads it, and the member sees it at once",
-      on.status === 200 &&
-        isDeepStrictEqual(on.body, { enabled: true }) &&
-        reloaded.get().enabled &&
-        pushed &&
-        isDeepStrictEqual(seen, [false, true]) &&
-        isDeepStrictEqual(memberAfter.body, { enabled: true }),
-      [summary(on), seen, summary(memberAfter)],
-    );
-    const off = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
-      token: adaToken,
-      json: { enabled: false },
-      capabilities,
-    });
-    const pushedOff = await until(3);
-    socket.close();
-    check(
-      "an admin turns remote content off again, and the member's socket gets it",
+      "an admin turns remote content off: the host saves it, a restart reads it, and the member sees it at once",
       off.status === 200 &&
         isDeepStrictEqual(off.body, { enabled: false }) &&
-        !remoteChatContent.get().enabled &&
-        pushedOff &&
-        isDeepStrictEqual(seen, [false, true, false]),
-      [summary(off), seen],
+        !reloaded.get().enabled &&
+        pushed &&
+        isDeepStrictEqual(seen, [true, false]) &&
+        isDeepStrictEqual(memberAfter.body, { enabled: false }),
+      [summary(off), seen, summary(memberAfter)],
+    );
+    const on = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
+      token: adaToken,
+      json: { enabled: true },
+      capabilities,
+    });
+    const pushedOn = await until(3);
+    socket.close();
+    check(
+      "an admin turns remote content on again, and the member's socket gets it",
+      on.status === 200 &&
+        isDeepStrictEqual(on.body, { enabled: true }) &&
+        remoteChatContent.get().enabled &&
+        pushedOn &&
+        isDeepStrictEqual(seen, [true, false, true]),
+      [summary(on), seen],
     );
   }
 
@@ -15156,6 +15430,38 @@ try {
         errorIs(applyClosed, 409, sourceText("error.import.exportClosed")),
       [summary(again), summary(discarded), summary(applyClosed)],
     );
+    const manyAgentsExport = zipSync({
+      "many/openbot-import.json": strToU8(
+        JSON.stringify({
+          format: "openbot-agent-import",
+          version: 1,
+          source: { app: "openbot", exportedAt: "2026-11-30T10:00:00Z" },
+          agents: Array.from({ length: 101 }, (_, index) => ({
+            key: `agent-${index}`,
+            name: `Agent ${index}`,
+            description: "One of many.",
+          })),
+        }),
+      ),
+    });
+    const olderMany = await call("POST", AGENT_IMPORT_ROUTES.stage, { ...asMember, bytes: manyAgentsExport });
+    const newerMany = await call("POST", AGENT_IMPORT_ROUTES.stage, {
+      ...asMember,
+      capabilities: [...importCapabilities, LARGE_AGENT_LISTS_CAPABILITY],
+      bytes: manyAgentsExport,
+    });
+    const newerManyDiscarded = await call("POST", AGENT_IMPORT_ROUTES.discard, {
+      ...asMember,
+      json: { token: field(newerMany.body, "token") },
+    });
+    check(
+      "an export of 101 agents: a client without large-agent-lists-v1 gets the old limit error, and a newer client gets the preview",
+      errorIs(olderMany, 400, sourceText("error.import.tooManyAgents", { limit: 100 })) &&
+        newerMany.status === 200 &&
+        list(field(newerMany.body, "agents")).length === 101 &&
+        newerManyDiscarded.status === 200,
+      [summary(olderMany), { status: newerMany.status, agents: list(field(newerMany.body, "agents")).length }],
+    );
   }
 
   {
@@ -15743,6 +16049,46 @@ try {
         !withoutCapability.events.some(isPinsChanged),
       {
         with: withCapability.events.filter(isPinsChanged).length,
+        without: withoutCapability.events.map((event) => event.type),
+      },
+    );
+  }
+
+  {
+    const switchError = {
+      type: "model-switch-error" as const,
+      agentId: "agent-ada",
+      model: "Claude Opus 4.6 (Thinking)",
+      reason: "Gemini cannot use this model now. Choose another model, then try again.",
+    };
+    const isSwitchError = (event: DynamicRecord) => event.type === "model-switch-error";
+    const emitSwitchError = () => {
+      for (const listener of agentEventListeners) listener(switchError);
+    };
+    const withCapability = await openEventSocket([MODEL_SWITCH_ERROR_CAPABILITY]);
+    const withoutCapability = await openEventSocket(null);
+    let switchArrived = false;
+    for (let attempt = 0; attempt < 20 && !switchArrived; attempt += 1) {
+      emitSwitchError();
+      switchArrived = await withCapability.arrived(isSwitchError, 250);
+    }
+    emitSwitchError();
+    for (const listener of agentEventListeners)
+      listener({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_001 });
+    const barrier = await withoutCapability.arrived(
+      (event) => event.type === "conversation-invalidated" && event.revision === 91_001,
+      5_000,
+    );
+    withCapability.socket.close();
+    withoutCapability.socket.close();
+    check(
+      "a backup model switch with a provider error reaches a client with model-switch-error-v1 with the model and the error, and no client without it",
+      switchArrived &&
+        withCapability.events.filter(isSwitchError).every((event) => isDeepStrictEqual(event, switchError)) &&
+        barrier &&
+        !withoutCapability.events.some(isSwitchError),
+      {
+        with: withCapability.events.filter(isSwitchError),
         without: withoutCapability.events.map((event) => event.type),
       },
     );
@@ -16819,6 +17165,46 @@ try {
           ["agent-ada"],
         ),
       [summary(fromChrome), callsOf("taskMessageFromChrome")],
+    );
+
+    const clientUse: string[] = [];
+    reportMemberUse = (memberId, client) => clientUse.push(`use:${memberId === bobId ? "bob" : memberId}:${client}`);
+    reportClientMessage = (client) => clientUse.push(`message:${client}`);
+    const replyFrom = (client: string | null, clientMessageId = `client-kind-${client ?? "none"}`) =>
+      call("POST", AGENT_THREAD_REPLIES_ROUTES.send, {
+        token: bobToken,
+        capabilities: [AGENT_HIDDEN_CAPABILITY, AGENT_THREAD_REPLIES_CAPABILITY],
+        ...(client ? { headers: { [TEAM_CLIENT_KIND_HEADER]: client } } : {}),
+        json: {
+          agentId: "agent-ada",
+          taskId: "task-1",
+          text: "Which app?",
+          attachmentDraftIds: [],
+          replyToMessageId: "message-7",
+          clientMessageId,
+        },
+      });
+    const clientReplies = [
+      await replyFrom("phone"),
+      await replyFrom(null),
+      await replyFrom("tv"),
+      await replyFrom("phone"),
+    ];
+    reportMemberUse = () => undefined;
+    reportClientMessage = () => undefined;
+    check(
+      "a message counts once for the app that sent it, a resent message does not count again, and a message from an old or unknown app counts as other",
+      clientReplies.every((reply) => reply.status === 202) &&
+        isDeepStrictEqual(clientUse, [
+          "use:bob:phone",
+          "message:phone",
+          "use:bob:other",
+          "message:other",
+          "use:bob:other",
+          "message:other",
+          "use:bob:phone",
+        ]),
+      [clientReplies.map(summary), clientUse],
     );
 
     const agent = { id: "agent-ada", name: "Ada" };

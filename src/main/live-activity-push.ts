@@ -314,6 +314,7 @@ export class LiveActivityPushService {
       actionKey: registration.keys.action,
       threadId: this.#threadId(registration, presentation),
       redact: redactText,
+      planStep: (agentId, turnId) => registration.coordinator.planStep(value.serverId, agentId, turnId),
     });
     return {
       props,
@@ -405,6 +406,7 @@ function visibleSnapshot(snapshot: AgentRuntimeSnapshot, hidden: ReadonlySet<str
     pendingApprovals: visible(snapshot.pendingApprovals),
     pendingBrowserTakeovers: visible(snapshot.pendingBrowserTakeovers),
     failedTurns: visible(snapshot.failedTurns),
+    ...(snapshot.planSteps ? { planSteps: visible(snapshot.planSteps) } : {}),
   };
 }
 

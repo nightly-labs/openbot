@@ -229,6 +229,9 @@ jobs:
       - name: Run the browser ambiguous targets E2E
         run: xvfb-run -a bun run test:browser-ambiguous-targets
 
+      - name: Run the main stall stack E2E
+        run: bun run test:main-stall-stack
+
   tests-desktop:
     # ubuntu-latest gives 4 vCPUs, so vitest runs 3 workers and the job is
     # CPU-bound. The suite is split across shards that run as their own
@@ -292,6 +295,12 @@ jobs:
       - name: Run the Signal host home ingress E2E test
         if: ${{ !cancelled() }}
         run: bun run test:signal-host-home-ingress
+      - name: Run the Signal ingress resume E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-ingress-resume
+      - name: Run the ingress combined tickets E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:ingress-combined-tickets
 
       - name: Run the host Signal home follow E2E test
         if: ${{ !cancelled() }}
@@ -361,6 +370,8 @@ jobs:
             .openbot-build/account-live-presence-client/
             .openbot-build/signal-handoff/
             .openbot-build/signal-ingress-any-home/
+            .openbot-build/signal-ingress-resume/
+            .openbot-build/ingress-combined-tickets-e2e/
             .openbot-build/signal-host-home-ingress/
             .openbot-build/host-signal-home-follow-e2e/
             .openbot-build/remote-protocol-e2e/
@@ -444,6 +455,14 @@ jobs:
       - name: Run the account activity reporter E2E test
         if: ${{ !cancelled() }}
         run: bun run test:account-activity-reporter
+
+      - name: Run the server usage reporter E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:server-usage-reporter
+
+      - name: Run the analytics region default E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:analytics-region-default
 
       - name: Run the release version comparator E2E test
         if: ${{ !cancelled() }}
@@ -590,6 +609,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:update-host-takeover
 
+      - name: Run the macOS staged update quit E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:mac-staged-update-quit
+
       - name: Run the hosted update idle wait E2E test
         if: ${{ !cancelled() }}
         run: bun run test:hosted-update-idle-wait
@@ -721,6 +744,10 @@ jobs:
       - name: Run the agent webhook routine E2E test
         if: ${{ !cancelled() }}
         run: bun run test:agent-webhook-routine
+
+      - name: Run the webhook event file E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:webhook-event-file
 
       - name: Run the agent channel management E2E test
         if: ${{ !cancelled() }}
@@ -1030,12 +1057,17 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:skill-revision
 
+      - name: Run the agent terminal E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:agent-terminal
+
       - name: Upload the reports
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: reverse-actions-e2e
           path: |
+            .openbot-build/agent-terminal-e2e/
             .openbot-build/team-api-legacy-clients-e2e/
             .openbot-build/team-protocol-v10-e2e/
             .openbot-build/team-webrtc-wire-parity-e2e/
@@ -1060,6 +1092,7 @@ jobs:
             .openbot-build/agent-hide-restore-e2e/
             .openbot-build/agent-create-retry-e2e/
             .openbot-build/update-host-takeover-e2e/
+            .openbot-build/mac-staged-update-quit-e2e/
             .openbot-build/hosted-update-idle-wait-e2e/
             .openbot-build/hosted-stuck-setup-restart-e2e/
             .openbot-build/hosted-watchdog-e2e/

@@ -19,6 +19,7 @@ export const messages = {
   "mobile.liveActivity.moreChats": {
     other: "+{count} más",
   },
+  "mobile.liveActivity.planStep": "Paso {current} de {total}",
   "mobile.liveActivity.question.fallback": "{name} necesita una respuesta.",
   "mobile.liveActivity.approval.fallback": "Revisa la acción solicitada antes de ejecutarla.",
   "mobile.liveActivity.takeover.fallback": "Completa el paso del navegador para que el agente pueda continuar.",
