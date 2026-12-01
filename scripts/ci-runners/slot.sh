@@ -32,7 +32,11 @@ if [ "$SLOT" -le "${BIG_SLOTS:-0}" ]; then
   VM_MEMORY_MB=$BIG_MEMORY_MB
   BIG_LABEL=openbot-ci-big
 fi
-labels=$(printf '%s\n' "$LABEL" ${EXTRA_LABELS:-} $BIG_LABEL | jq -R . | jq -sc .)
+if [ -n "$BIG_LABEL" ]; then
+  labels=$(jq -nc --arg label "$BIG_LABEL" '[$label]')
+else
+  labels=$(printf '%s\n' "$LABEL" ${EXTRA_LABELS:-} | jq -R . | jq -sc .)
+fi
 request=$(jq -nc --arg name "$NAME" --argjson labels "$labels" --argjson group "$RUNNER_GROUP_ID" \
   '{name: $name, runner_group_id: $group, labels: $labels, work_folder: "../work"}')
 response=$(api -X POST "https://api.github.com/orgs/$ORG/actions/runners/generate-jitconfig" -d "$request")

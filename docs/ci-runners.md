@@ -42,8 +42,9 @@ Macs.
   Browser smoke in 2, and API in 4. Each test step has `matrix.shard == <n>` in its `if:`; the steps were spread by
   their measured times. Give a new test step the shard with the least time. API reads the scripts
   of `check:api` from `package.json`: shard 1 runs the first and the last script (the typecheck and
-  the preview build) and the tests after `Check API`. Shards 2 to 4 share the other scripts, the
-  longest first, by the times in `weight` (other scripts count 10 s).
+  the preview build) and three short tests. The session truth, billing and host truth tests run in
+  shards 2, 3 and 4, and `load` starts each shard with that time. Shards 2 to 4 share the other
+  scripts, the longest first, by the times in `weight` (other scripts count 10 s).
   Artifact names end in the shard number, except `cloudflare-preview`, which only shard 1 uploads.
   `bun run check:ci-shards` (in the Check job) fails when a step after the setup of a sharded
   job does not use `matrix.shard`, because such a step runs in each shard, and its artifact upload
@@ -67,12 +68,13 @@ what is left after the peak memory use of the last 7 days (sysstat), with headro
 
 | SSH host | CPU, memory | Also runs | `SLOTS` | `BIG_SLOTS` | `SLICE_MEMORY_MAX` | `RUNNER_PREFIX` | `EXTRA_LABELS` |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 16 | 5 | `82G` | `openbot-ci-1` | `openbot-ci-fast` |
+| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 16 | 3 | `82G` | `openbot-ci-1` | `openbot-ci-fast` |
 | `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (peak 20 GB) | 6 | 1 | `29G` | `openbot-ci-2` | `openbot-ci-fast` |
 | `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 13 GB, caps 20 + 8 GB) | 6 | 0 | `26G` | `openbot-ci-3` | none |
 
-There are two VM sizes. Slots 1 to `BIG_SLOTS` have `BIG_MEMORY_MB` (7 GB) and the label
-`openbot-ci-big`; the other slots have `MEMORY_MB` (4 GB). The memory a job used (`vm stats`,
+There are two VM sizes. Slots 1 to `BIG_SLOTS` have `BIG_MEMORY_MB` (7 GB) and only the label
+`openbot-ci-big`, so other jobs cannot take them; the other slots have `MEMORY_MB` (4 GB). Two
+hosts have big slots, so one host down does not stop the big jobs. The memory a job used (`vm stats`,
 with the guest file cache) decides its size: API shard 1 (typecheck and build) 7.0 GB, Storybook
 6.6 GB, Check 5.9 GB and Tests (desktop) 4.5 GB ask for `openbot-ci-big`; all other jobs used at
 most 3.5 GB. `SLICE_MEMORY_MAX` is the sum of the VM sizes with a small margin, and the host keeps

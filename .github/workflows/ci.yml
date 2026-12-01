@@ -168,7 +168,7 @@ jobs:
     name: Check
     needs: detect
     if: ${{ (!cancelled() && (needs.detect.result != 'success' || needs.detect.outputs.code == 'true' || needs.detect.outputs.docs == 'true')) && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'check') }}
-    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci", "openbot-ci-big"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci-big"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 60
     env:
       CODE: ${{ needs.detect.result != 'success' || needs.detect.outputs.code == 'true' }}
@@ -322,7 +322,7 @@ jobs:
     name: Tests (desktop ${{ matrix.shard }}/2)
     needs: detect
     if: ${{ (needs.detect.outputs.code == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'tests-desktop') }}
-    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci", "openbot-ci-big"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci-big"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -1805,7 +1805,7 @@ jobs:
     name: API
     needs: detect
     if: ${{ (needs.detect.outputs.api == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'api') }}
-    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && (matrix.shard == 1 && '["openbot-ci", "openbot-ci-fast", "openbot-ci-big"]' || '["openbot-ci", "openbot-ci-fast"]') || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && (matrix.shard == 1 && '["openbot-ci-big"]' || '["openbot-ci", "openbot-ci-fast"]') || '["ubuntu-latest"]') }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -1848,7 +1848,7 @@ jobs:
           [ "${#scripts[@]}" -gt 2 ]
           last=$((${#scripts[@]} - 1))
           declare -A weight=([test:smtp-stall]=116 [test:d1-replica-reads-all]=70 [test:host-live]=56 [test:host-state-sessions]=42 [test:d1-write-cuts]=40 [test:account-live]=40 [test:sign-in-code-format]=37 [test:session-idle-expiry]=36 [test:host-state-object]=33 [test:uploaded-content]=31)
-          declare -A load=([2]=0 [3]=0 [4]=0)
+          declare -A load=([2]=129 [3]=58 [4]=39)
           mine=()
           while read -r cost name; do
             best=2
@@ -1899,10 +1899,10 @@ jobs:
           retention-days: 7
 
       - name: Run the billing D1 split E2E test
-        if: ${{ (!cancelled()) && matrix.shard == 1 }}
+        if: ${{ (!cancelled()) && matrix.shard == 3 }}
         run: bun run test:billing-d1-split
       - name: Upload the billing D1 split report
-        if: ${{ (!cancelled()) && matrix.shard == 1 }}
+        if: ${{ (!cancelled()) && matrix.shard == 3 }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: billing-d1-split-report
@@ -1910,10 +1910,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host truth shadow E2E test
-        if: ${{ (!cancelled()) && matrix.shard == 1 }}
+        if: ${{ (!cancelled()) && matrix.shard == 4 }}
         run: bun run test:host-truth-shadow
       - name: Upload the host truth shadow report
-        if: ${{ (!cancelled()) && matrix.shard == 1 }}
+        if: ${{ (!cancelled()) && matrix.shard == 4 }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-truth-shadow-report
@@ -1922,10 +1922,10 @@ jobs:
           retention-days: 7
 
       - name: Run the session truth shadow E2E test
-        if: ${{ (!cancelled()) && matrix.shard == 1 }}
+        if: ${{ (!cancelled()) && matrix.shard == 2 }}
         run: bun run test:session-truth-shadow
       - name: Upload the session truth shadow report
-        if: ${{ (!cancelled()) && matrix.shard == 1 }}
+        if: ${{ (!cancelled()) && matrix.shard == 2 }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: session-truth-shadow-report
@@ -1956,7 +1956,7 @@ jobs:
     name: Storybook build
     needs: detect
     if: ${{ (needs.detect.outputs.storybook == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'storybook') }}
-    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci", "openbot-ci-big"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci-big"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
