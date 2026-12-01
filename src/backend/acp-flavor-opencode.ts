@@ -169,7 +169,8 @@ const OPENCODE_REQUEST_FAILURES = [
   ],
 ] as const satisfies readonly (readonly [keyof SourceMessages, RegExp])[];
 
-function storedContentRefusal(storedFailure: () => StoredTurnFailure | null): string | null {
+function storedContentRefusal(error: RequestError, storedFailure: () => StoredTurnFailure | null): string | null {
+  if (!isRecord(error.data) || error.data.errorName !== "provider.invalid-request") return null;
   const stored = storedFailure();
   return stored?.type === "provider.invalid-request" && stored.body ? unreadableContentDiagnostic(stored.body) : null;
 }
@@ -199,7 +200,7 @@ function openCodeRequestFailure(
     log(`OpenCode model refused the chat content: ${reason}`);
     return redact(reason);
   }
-  const refusedContent = storedContentRefusal(storedFailure);
+  const refusedContent = storedContentRefusal(error, storedFailure);
   if (refusedContent) {
     log(`OpenCode model refused the chat content: ${reason}: ${refusedContent}`);
     return redact(refusedContent);

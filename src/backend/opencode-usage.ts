@@ -13,6 +13,7 @@ import {
   bindingWindow,
   getRecord,
   getString,
+  isRecord,
 } from "./protocol";
 
 const OPENCODE_GO_USAGE_URL = "https://opencode.ai/zen/go/v1/usage";
@@ -226,7 +227,7 @@ const FailedTurn = Schema.Struct({
   error: Schema.Struct({
     type: Schema.String,
     status: Schema.optional(Schema.Finite),
-    response: Schema.optional(Schema.Struct({ body: Schema.optional(Schema.String) })),
+    response: Schema.optional(Schema.Unknown),
   }),
 });
 
@@ -248,7 +249,8 @@ export const readOpenCodeTurnFailure = Effect.fn("OpenCode.readTurnFailure")(fun
   const failed = Schema.decodeUnknownOption(Schema.fromJsonString(FailedTurn))(row?.data);
   if (Option.isNone(failed)) return null;
   const { type, status, response } = failed.value.error;
-  return { type, status: status ?? null, body: response?.body ?? null } satisfies StoredTurnFailure;
+  const body = isRecord(response) && typeof response.body === "string" ? response.body : null;
+  return { type, status: status ?? null, body } satisfies StoredTurnFailure;
 });
 
 interface AuthFileApiKey {
