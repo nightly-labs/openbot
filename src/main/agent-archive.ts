@@ -72,9 +72,11 @@ export const readArchiveEffect = Effect.fn("Archive.readArchive")(function* (
               ? new Error(
                   error.entry ? sourceText("error.import.unsafeFile", { name: error.entry }) : limits.expandedTooLarge,
                 )
-              : error instanceof EmptyArchive
-                ? new Error(sourceText("error.import.empty"))
-                : new Error(limits.invalid),
+              : error instanceof OnlyFullPaths
+                ? new Error(sourceText("error.import.onlyFullPaths"))
+                : error instanceof EmptyArchive
+                  ? new Error(sourceText("error.import.empty"))
+                  : new Error(limits.invalid),
           ),
       });
       const fingerprint = createHash("sha256").update(`${info.size}\0`).update(directory).digest("hex");
@@ -229,7 +231,7 @@ function directoryEntries(
       skipped += 1;
       continue;
     }
-    if (limits.skipDriveLetterPaths && hasDriveLetterPart(name)) {
+    if (limits.skipDriveLetterPaths && hasDrivePart(name)) {
       driveLetterPathsSkipped += 1;
       continue;
     }
@@ -245,7 +247,7 @@ function directoryEntries(
       executable: (system === 3 || system === 19) && (mode & 0o111) !== 0,
     });
   }
-  if (!entries.size) throw new EmptyArchive();
+  if (!entries.size) throw driveLetterPathsSkipped ? new OnlyFullPaths() : new EmptyArchive();
   return { entries, skipped, driveLetterPathsSkipped };
 }
 
@@ -340,15 +342,17 @@ export const readAtEffect = Effect.fn("Archive.readAt")(function* (
   return buffer;
 });
 
-export function hasDriveLetterPart(name: string): boolean {
-  return name.split("/").some((part) => /^[a-z]:/iu.test(part));
+export function hasDrivePart(name: string): boolean {
+  return name.split("/").some((part) => /^[a-z]:$/iu.test(part));
 }
 
 export function isUnsafeEntry(name: string): boolean {
-  return isUnsafeArchivePath(name) || hasDriveLetterPart(name);
+  return isUnsafeArchivePath(name) || name.split("/").some((part) => /^[a-z]:/iu.test(part));
 }
 
 class EmptyArchive extends Schema.TaggedError<EmptyArchive>()("EmptyArchive", {}) {}
+
+class OnlyFullPaths extends Schema.TaggedError<OnlyFullPaths>()("OnlyFullPaths", {}) {}
 
 class UnsafeEntry extends Schema.TaggedError<UnsafeEntry>()("UnsafeEntry", {
   entry: Schema.NullOr(Schema.String),

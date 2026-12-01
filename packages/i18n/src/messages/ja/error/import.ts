@@ -50,6 +50,8 @@ export const messages = {
   "error.import.fullPathSkillsSkipped": {
     other: "{name}：フォルダー名がコンピューターの完全なパスのため、{count} 個のスキルを除外しました。",
   },
+  "error.import.onlyFullPaths":
+    "エクスポート内のすべてのファイル名がコンピューターの完全なパスのため、何もインポートできません。OpenBot のエクスポートエージェントでもう一度エクスポートしてください。",
   "error.import.empty": "エクスポートが空です。",
   "error.import.remoteZipTooLarge":
     "参加しているサーバーにインポートするには、エクスポートは 100 MB 未満の .zip である必要があります。",

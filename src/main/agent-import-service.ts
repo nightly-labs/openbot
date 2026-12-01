@@ -31,7 +31,7 @@ import {
   type ArchiveFile,
   type ArchiveLimits,
   avatarImage,
-  hasDriveLetterPart,
+  hasDrivePart,
   MANIFEST_MAX_BYTES,
   readArchiveEffect,
   readEntriesEffect,
@@ -427,9 +427,9 @@ export class AgentImportService {
     const avatars = new Map<string, AvatarImageInput>();
     const existing = new Set(this.agents.listAgents().map((agent) => agent.name.toLowerCase()));
     for (const agent of manifest.agents) {
-      const fullPathSkills = agent.skills.filter(hasDriveLetterPart).length;
+      const fullPathSkills = agent.skills.filter(hasDrivePart).length;
       if (fullPathSkills) {
-        agent.skills = agent.skills.filter((skill) => !hasDriveLetterPart(skill));
+        agent.skills = agent.skills.filter((skill) => !hasDrivePart(skill));
         warnings.push(sourceText("error.import.fullPathSkillsSkipped", { name: agent.name, count: fullPathSkills }));
       }
       for (const skill of agent.skills)

@@ -55,6 +55,8 @@ export const messages = {
     many: "{name}: pominięto {count} umiejętności, ponieważ nazwy ich folderów to pełne ścieżki komputera.",
     other: "{name}: pominięto {count} umiejętności, ponieważ nazwy ich folderów to pełne ścieżki komputera.",
   },
+  "error.import.onlyFullPaths":
+    "Wszystkie nazwy plików w eksporcie to pełne ścieżki komputera, więc nie można nic zaimportować. Utwórz eksport ponownie za pomocą agenta eksportu OpenBot.",
   "error.import.empty": "Eksport jest pusty.",
   "error.import.remoteZipTooLarge":
     "Aby zaimportować na dołączony serwer, eksport musi być plikiem .zip poniżej 100 MB.",

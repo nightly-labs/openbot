@@ -53,6 +53,8 @@ export const messages = {
     other:
       "{name}: {count} habilidades foram deixadas de fora porque os nomes das pastas são caminhos completos do computador.",
   },
+  "error.import.onlyFullPaths":
+    "Todos os nomes de arquivo da exportação são caminhos completos do computador, então nada pode ser importado. Faça a exportação de novo com o agente de exportação do OpenBot.",
   "error.import.empty": "A exportação está vazia.",
   "error.import.remoteZipTooLarge":
     "Para importar em um servidor ao qual você se conectou, a exportação deve ser um .zip com menos de 100 MB.",

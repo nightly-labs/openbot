@@ -52,6 +52,8 @@ export const messages = {
     one: "{name}: {count} Skill wird ausgelassen, weil sein Ordnername ein vollständiger Computerpfad ist.",
     other: "{name}: {count} Skills werden ausgelassen, weil ihre Ordnernamen vollständige Computerpfade sind.",
   },
+  "error.import.onlyFullPaths":
+    "Alle Dateinamen im Export sind vollständige Computerpfade, daher kann nichts importiert werden. Erstelle den Export erneut mit dem OpenBot-Export-Agenten.",
   "error.import.empty": "Der Export ist leer.",
   "error.import.remoteZipTooLarge":
     "Für den Import auf einen Server, dem du beigetreten bist, muss der Export eine .zip-Datei unter 100 MB sein.",

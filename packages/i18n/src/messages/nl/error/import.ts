@@ -51,6 +51,8 @@ export const messages = {
     one: "{name}: {count} skill wordt overgeslagen, omdat de mapnaam een volledig computerpad is.",
     other: "{name}: {count} skills worden overgeslagen, omdat hun mapnamen volledige computerpaden zijn.",
   },
+  "error.import.onlyFullPaths":
+    "Alle bestandsnamen in de export zijn volledige computerpaden, dus er kan niets worden geïmporteerd. Maak de export opnieuw met de OpenBot-exportagent.",
   "error.import.empty": "De export is leeg.",
   "error.import.remoteZipTooLarge":
     "Om te importeren in een server waaraan je deelneemt, moet de export een .zip van minder dan 100 MB zijn.",
