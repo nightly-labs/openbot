@@ -35,7 +35,7 @@ process.exit(2);
 
 interface CaseReport {
   readonly before: Pick<AgentProviderStatus, "state" | "message"> | null;
-  readonly after: Pick<AgentProviderStatus, "state" | "message" | "email" | "connectionState"> | null;
+  readonly after: (Pick<AgentProviderStatus, "state" | "message"> & { readonly email: string | null }) | null;
   readonly loginStarts: number;
 }
 
@@ -167,9 +167,7 @@ async function runCase(savedOnComputerAfterLaunch: boolean): Promise<CaseReport>
     const row = claudeRow(runtime);
     return {
       before,
-      after: row
-        ? { state: row.state, message: row.message, email: row.email, connectionState: row.connectionState }
-        : null,
+      after: row ? { state: row.state, message: row.message, email: row.email ?? null } : null,
       loginStarts: await loginStarts(),
     };
   } finally {
