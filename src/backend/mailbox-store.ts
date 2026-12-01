@@ -2886,6 +2886,31 @@ export class MailboxStore {
     });
   }
 
+  hasReplyFromTurn(agentId: string, turnId: string, requestId: string, recipientAgentId: string): boolean {
+    const turnIds = this.#sourceTurnIds();
+    return this.#state.messages.some(
+      (message) =>
+        message.sender.kind === "agent" &&
+        message.sender.agentId === agentId &&
+        message.replyToMessageId === requestId &&
+        turnIds.get(message.id) === turnId &&
+        this.#deliveriesOfMessage(message.id).some((delivery) => delivery.recipientAgentId === recipientAgentId),
+    );
+  }
+
+  sentFromTurn(agentId: string, turnId: string): { recipientAgentIds: string[]; text: string }[] {
+    const turnIds = this.#sourceTurnIds();
+    return this.#state.messages
+      .filter(
+        (message) =>
+          message.sender.kind === "agent" && message.sender.agentId === agentId && turnIds.get(message.id) === turnId,
+      )
+      .map((message) => ({
+        recipientAgentIds: this.#deliveriesOfMessage(message.id).map((delivery) => delivery.recipientAgentId),
+        text: message.text,
+      }));
+  }
+
   hasRequestFromTurn(agentId: string, turnId: string): boolean {
     const turnIds = this.#sourceTurnIds();
     return this.#state.messages.some(
