@@ -574,6 +574,7 @@
     "test:remote-resume-batch": "bun apps/auth-api/scripts/remote-resume-batch-e2e.ts",
     "test:host-credential-replica": "bun apps/auth-api/scripts/host-credential-replica-e2e.ts",
     "test:host-state-object": "node apps/auth-api/scripts/host-state-object-e2e.ts",
+    "test:host-truth-shadow": "node apps/auth-api/scripts/host-truth-shadow-e2e.ts",
     "test:worker-isolate-reuse": "bun apps/auth-api/scripts/worker-isolate-reuse-e2e.ts",
     "test:host-state-sessions": "node apps/auth-api/scripts/host-state-sessions-e2e.ts",
     "test:account-live": "node apps/auth-api/scripts/account-live-e2e.ts",
