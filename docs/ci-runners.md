@@ -48,7 +48,10 @@ Macs.
   Artifact names end in the shard number, except `cloudflare-preview`, which only shard 1 uploads.
   `bun run check:ci-shards` (in the Check job) fails when a step after the setup of a sharded
   job does not use `matrix.shard`, because such a step runs in each shard, and its artifact upload
-  fails in all shards but one.
+  fails in all shards but one. `bun run check:ci-shards --fix` gives each such step the shard with
+  the fewest steps (API: shard 1, which has the Worker build for `--no-build` tests), and upload
+  steps go with the test before them. The pre-commit hook runs it when `ci.yml` is staged, so a new
+  test step needs no manual shard.
 - **Skip what already passed.** In a pull request, `detect` computes a key for each job: the lane
   flags and a hash of the files that the job's lane reads in the head commit of the pull request
   (`HEAD^2` of the merge commit; `check` uses its whole tree). The key does not use the merge
