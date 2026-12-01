@@ -170,3 +170,5 @@ offline in the organization settings; you can delete it there.
   second; when that first answer comes after the second request was sent, the other error comes
   back. It failed in 2 of 5 runs on `openbot-ci` and in 0 of 67 failed runs on `ubuntu-latest`.
 - `test:grok-partial-model-list` fails now and then on both kinds of runner.
+- `test:agent-profile-accounts` failed once in 10 runs on `openbot-ci` (Team API and reverse actions
+  shard 3) while it read a half-written `report.json`.
