@@ -672,6 +672,9 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       if (removal) yield* Fiber.join(removal);
       if (this.#tasks.has(runtime)) return this.getStatus();
       const spec = this.#targetSpec(runtime, target);
+      const executable = this.executablePath(runtime);
+      if (this.#statuses[runtime].phase === "ready" && executable && !(yield* pathExists(executable)))
+        this.#setStatus(runtime, yield* this.#inspectEffect(runtime));
       const current = this.#statuses[runtime];
       if (
         current.version &&
