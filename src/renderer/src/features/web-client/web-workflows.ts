@@ -5,6 +5,7 @@ import {
   fillWorkflowFileExport,
   STORAGE_CAPABILITY,
   type TeamRealtimeEvent,
+  telegramChatIsDirect,
   WORKFLOW_MEDIA_CATALOG_MAX,
   type WorkflowFileMediaKind,
   type WorkflowFileSaveResult,
@@ -414,7 +415,11 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
       if (!chatsSupported()) return [];
       return (await connectionOptions())
         .filter((option) => option.platform === "telegram")
-        .map((option) => ({ connectionId: option.connectionId, name: option.connectionName }));
+        .map((option) => ({
+          connectionId: option.connectionId,
+          name: option.connectionName,
+          direct: telegramChatIsDirect(option.places),
+        }));
     },
     async slackWorkspaces() {
       if (!chatsSupported()) return [];

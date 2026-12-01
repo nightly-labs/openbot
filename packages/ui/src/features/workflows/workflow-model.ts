@@ -74,6 +74,7 @@ export interface WorkflowDiscordServer {
 export interface WorkflowTelegramChat {
   connectionId: string;
   name: string;
+  direct?: boolean | undefined;
 }
 
 export interface WorkflowSlackWorkspace {
