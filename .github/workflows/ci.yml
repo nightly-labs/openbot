@@ -635,6 +635,10 @@ jobs:
         if: ${{ (!cancelled()) && matrix.shard == 1 }}
         run: bun run test:team-legacy-clients
 
+      - name: Run the Team API backpressure E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:team-api-backpressure
+
       - name: Run the Team API protocol 10 E2E test
         if: ${{ (!cancelled()) && matrix.shard == 1 }}
         run: bun run test:team-protocol-v10
@@ -1202,6 +1206,7 @@ jobs:
           path: |
             .openbot-build/agent-terminal-e2e/
             .openbot-build/team-api-legacy-clients-e2e/
+            .openbot-build/team-api-backpressure-e2e/
             .openbot-build/team-protocol-v10-e2e/
             .openbot-build/team-webrtc-wire-parity-e2e/
             .openbot-build/remote-viewer-proxy-e2e/
