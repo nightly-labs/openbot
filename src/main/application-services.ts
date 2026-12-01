@@ -59,6 +59,7 @@ import { makeOpenBotSignalRepository } from "@openbot/whatsapp/signal-repository
 import { Effect, Fiber, ManagedRuntime, Schema } from "effect";
 import {
   app,
+  autoUpdater,
   BrowserWindow,
   clipboard,
   desktopCapturer,
@@ -273,6 +274,11 @@ import { githubSkillSource } from "./github-skill-source";
 import { hermesRoot } from "./hermes-import-reader";
 import { HermesImportService } from "./hermes-import-service";
 import { HermesInstaller } from "./hermes-installer";
+import {
+  HostAgentLimitPreferenceStore,
+  type HostAgentLimitSetting,
+  hostAgentLimitSetting,
+} from "./host-agent-limit-preference-store";
 import { HostEventsRuntime } from "./host-events-runtime";
 import {
   agentWebhookRoutineWriter,
@@ -341,8 +347,10 @@ import type { MacHapticFeedback } from "./mac-haptic-feedback";
 import { restartFromInstalledCopy } from "./mac-installed-copy";
 import { hidePanelFromWindowSwitchers } from "./mac-panel-activation";
 import { MAC_PERMISSION_URLS } from "./mac-permission-urls";
+import { stageSquirrelUpdate } from "./mac-squirrel-stage";
 import { MACHINE_ALERTS_PREFERENCE_FILE, MachineAlertMonitor, MachineAlertPreferenceStore } from "./machine-alerts";
 import { MachineMetricsSampler } from "./machine-metrics";
+import { MainStallStackCapture } from "./main-stall-stack";
 import {
   computerUseCoveringWindowIds,
   computerUseDesktopPoint,
@@ -461,6 +469,7 @@ import { ServerMode, type ServerModeEnvironment } from "./server-mode";
 import { ServerPersonalityPreferenceStore } from "./server-personality-preference-store";
 import { ServerSetupPage } from "./server-setup-page";
 import { SERVER_TIMEZONE_PREFERENCE_FILE, ServerTimezonePreferenceStore } from "./server-timezone-preference-store";
+import { SERVER_USAGE_PATH, ServerUsageReporter } from "./server-usage-reporter";
 import {
   configureApplicationProtocol,
   configureAttachmentProtocol,
@@ -470,7 +479,7 @@ import { readSetupState, writeSetupState } from "./setup-store";
 import { OWNER_PIN_KEY, SidebarPinStore } from "./sidebar-pin-store";
 import { SignInRelayClient } from "./sign-in-relay-client";
 import { agentPrintedLink, SignInRelayHost } from "./sign-in-relay-host";
-import { SignalIngress } from "./signal-ingress";
+import { type GitHubRouteIssue, SignalIngress } from "./signal-ingress";
 import { SkillLearningPreferenceStore } from "./skill-learning-preference-store";
 import { SkillMarketplaceService } from "./skill-marketplace-service";
 import { SLACK_DEV_CALLBACK_PATH, startSlackDevCallbackServer } from "./slack-dev-callback-server";
@@ -501,6 +510,8 @@ import {
   loadElectronUpdater,
   supportsInstalledUpdates,
   type UpdateAdapter,
+  type UpdateInstallPreparation,
+  UpdateOperationFailure,
   UpdateService,
 } from "./update-service";
 import { listSiblingOpenBotInstances } from "./update-sibling-instances";
@@ -529,7 +540,9 @@ import { visibleWatchChannels, WatchRelayCommands } from "./watch-relay-commands
 import { createWatchRelayWantedStore, loadWatchRelayKey } from "./watch-relay-key";
 import { WatchRelayService } from "./watch-relay-service";
 import { WatchWidgetPushFailure, WatchWidgetPushService } from "./watch-widget-push";
+import { WEBHOOK_EVENT_FILES_DIRECTORY, webhookEventFiles } from "./webhook-event-files";
 import { WebhookRelay } from "./webhook-relay";
+import { windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
 import { WindowsTopmostKeeper } from "./windows-topmost-keeper";
 import { createWorkflowFileExporter, type WorkflowFileExporter } from "./workflow-file-export";
 import { WorkflowFoldersService } from "./workflow-folders-service";
@@ -561,6 +574,7 @@ const USER_BROWSING_FILE = "openbot-browsing-steps-v1.json";
 const AGENT_NOTIFICATION_LEVELS_FILE = "openbot-agent-notification-levels-v1.json";
 const SIDEBAR_PINS_FILE = "openbot-sidebar-pins-v1.json";
 const HOST_TURN_LIMITS_PREFERENCE_FILE = "openbot-host-turn-limits-v1.json";
+const HOST_AGENT_LIMIT_PREFERENCE_FILE = "openbot-host-agent-limit-v1.json";
 const SERVER_PERSONALITY_PREFERENCE_FILE = "openbot-server-personality-v1.json";
 const PROMPT_CACHE_TTL_PREFERENCE_FILE = "openbot-prompt-cache-ttl-v1.json";
 const CLAUDE_USER_SETUP_PREFERENCE_FILE = "openbot-claude-user-setup-v1.json";
@@ -603,6 +617,7 @@ const PACKAGED_BUNDLE_IDENTIFIER = "app.openbot.desktop";
 const DEVELOPMENT_BUNDLE_IDENTIFIER = "com.github.Electron";
 
 const TEARDOWN_ORDER = {
+  mainStallStack: 8.5,
   resourceMonitor: 9,
   startupTiming: 9.5,
   requiredUpdate: 9.8,
@@ -668,6 +683,7 @@ const TEARDOWN_ORDER = {
   cuaDriver: 110.5,
   mcpOAuth: 111,
   analytics: 112,
+  serverUsage: 113,
   centralAuth: 115,
   trace: 120,
   providerLog: 121,
@@ -702,7 +718,7 @@ export interface ApplicationServiceContext {
   forwardVoiceServerSettings: (settings: VoiceServerSettings | null) => void;
   forwardWorkflowNotice: (notice: WorkflowNotice) => void;
   forwardAccountCreditsChanged: () => void;
-  prepareForUpdateInstall: () => Promise<void>;
+  prepareForUpdateInstall: (install: UpdateInstallPreparation) => Promise<void>;
   quitting: () => boolean;
 }
 
@@ -777,6 +793,7 @@ export interface ApplicationServices {
   serverTimezone: ServerTimezonePreferenceStore;
   hostSignalHome: HostSignalHomeService;
   hostTurnLimits: HostTurnLimitsPreferenceStore;
+  hostAgentLimit: HostAgentLimitSetting;
   serverPersonality: ServerPersonalityPreferenceStore;
   promptCacheTtl: PromptCacheTtlPreferenceStore;
   claudeUserSetup: ClaudeUserSetupControl;
@@ -860,7 +877,7 @@ interface MessagingServicesContext {
   service: AgentService;
   sidebarLayout: SidebarLayoutStore;
   readHostId: () => string | null;
-  issueGitHubRoute: (hostId: string) => Effect.Effect<string, RemoteWorkflowError>;
+  issueGitHubRoute: (hostId: string) => Effect.Effect<GitHubRouteIssue, RemoteWorkflowError>;
   openLink: (url: string) => Promise<void>;
 }
 
@@ -1329,13 +1346,19 @@ export async function createApplicationServices({
     join(app.getPath("userData"), AGENT_DEFAULTS_PREFERENCE_FILE),
   );
   await runCauseEffect(agentDefaults.load());
+  const hostAgentLimitPreference = new HostAgentLimitPreferenceStore(
+    join(app.getPath("userData"), HOST_AGENT_LIMIT_PREFERENCE_FILE),
+  );
+  await runCauseEffect(hostAgentLimitPreference.load());
   const store = new AgentStore(
     app.getPath("userData"),
     homedir(),
     new OpenBotDatabase(app.getPath("userData"), checkDatabaseIntegrityInHost),
     () => agentDefaults.get(),
     localServerChild?.agentRoot,
+    () => hostAgentLimitPreference.agentLimit(),
   );
+  const hostAgentLimit = hostAgentLimitSetting(hostAgentLimitPreference, () => store.agentCount());
   performance.mark("openbot:services.pre-store");
   await runCauseEffect(store.initialize());
   performance.mark("openbot:services.store");
@@ -2115,6 +2138,7 @@ export async function createApplicationServices({
           ownPid: process.pid,
           ownCoveringWindowIds: computerUseCoveringWindowIds(),
           previous,
+          pointer: cuaDriver.lastPointer(COMPUTER_USE_ACTION_MAX_AGE_MS),
           toDesktop: computerUseDesktopRect,
         });
       }),
@@ -2231,6 +2255,7 @@ export async function createApplicationServices({
     mediaApprovalCredits: () => mediaApprovalCredits.get(),
     creditAsks,
     visualPreview: new ChatVisualPreviewer(),
+    remoteChatContent: () => remoteChatContent.get().enabled,
     avatarDecoder: (bytes) => !nativeImage.createFromBuffer(Buffer.from(bytes)).isEmpty(),
     setCommitCoAuthor: (enabled) => agentDefaultsSettings.update({ commitCoAuthor: enabled }),
     clearPictureBackground: (bytes) => {
@@ -2925,6 +2950,8 @@ export async function createApplicationServices({
     return state.status === "signed_in" ? state.user.id : null;
   };
   let reportWebhookDelivery: ((report: WebhookDeliveryReport) => void) | null = null;
+  const webhookFiles = webhookEventFiles(join(app.getPath("userData"), WEBHOOK_EVENT_FILES_DIRECTORY));
+  void Effect.runPromise(webhookFiles.sweep());
   const events = new HostEventsService({
     routines: service.routineRecords,
     agentKeys: hostAgentWebhookKeys(
@@ -2937,6 +2964,7 @@ export async function createApplicationServices({
     },
     cipher: secretCipher,
     relay: webhookRelay,
+    eventFiles: webhookFiles,
     accountPrincipal: webhookPrincipal,
     onDelivery: (report) => reportWebhookDelivery?.(report),
   });
@@ -3123,6 +3151,7 @@ export async function createApplicationServices({
   const hermesImport = new HermesImportService(
     {
       listAgents: () => service.listAgents(),
+      agentLimit: () => service.agentLimit(),
       createAgentProfile: (input) => service.createAgentProfile(input),
       updateAgent: (input) => service.updateAgent(input),
       deleteAgent: (agentId) => service.deleteAgent(agentId),
@@ -3403,8 +3432,39 @@ export async function createApplicationServices({
         (value) => value,
       ),
   });
+  const serverUsage = runsAsServer
+    ? new ServerUsageReporter({
+        path: join(app.getPath("userData"), "server-usage.json"),
+        analyticsOn: analyticsPreference.enabled,
+        canSend: () => resolveHostOwner() !== null && Boolean(teamStore.getIdentity()?.serverId),
+        send: (report) =>
+          centralAuth.requestAuthorized(
+            SERVER_USAGE_PATH,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ serverId: teamStore.getIdentity()?.serverId, ...report }),
+            },
+            (value) => value,
+          ),
+      })
+    : null;
+  if (serverUsage) {
+    Effect.runFork(
+      serverUsage
+        .start()
+        .pipe(
+          Effect.catch((error) =>
+            Effect.sync(() => logger.warn("The server usage counts could not start.", toLogValue(error))),
+          ),
+        ),
+    );
+    teardown.push(TEARDOWN_ORDER.serverUsage, "server usage counts", () => Effect.runPromise(serverUsage.stop()));
+  }
   service.on("event", (event) => {
-    if (event.type === "turn-started") accountActivity.turnStarted();
+    if (event.type !== "turn-started") return;
+    accountActivity.turnStarted();
+    serverUsage?.aiTask();
   });
   let watchCommands: WatchRelayCommands | null = null;
   const watchRelay = new WatchRelayService({
@@ -3423,7 +3483,11 @@ export async function createApplicationServices({
   const host = new HostService({
     watchRelay,
     pluginCatalogLoaded: () => pluginCatalog.loaded(),
-    onMemberUse: (memberId) => accountActivity.memberUsed(memberId),
+    onMemberUse: (memberId, client) => {
+      accountActivity.memberUsed(memberId);
+      serverUsage?.memberUsed(memberId, client);
+    },
+    onClientMessage: (client) => serverUsage?.clientMessage(client),
     appVersion: app.getVersion(),
     store: teamStore,
     agents: service,
@@ -3515,6 +3579,7 @@ export async function createApplicationServices({
     agentTasks: service,
     browserProfiles,
     focusUse: hostedServer !== null,
+    agentCount: () => store.agentCount(),
     admin: {
       agents: agentAdminSettings,
       agentHost: agentHostSettings,
@@ -3556,6 +3621,7 @@ export async function createApplicationServices({
           }
         : {}),
       turnLimits: hostTurnLimits,
+      agentLimit: hostAgentLimit,
       ...(serverModeEnvironment || hostedServer
         ? {
             restart: {
@@ -3871,9 +3937,20 @@ export async function createApplicationServices({
     : undefined;
   const trace = new TraceFile({ directory: join(app.getPath("userData"), "logs") });
   teardown.push(TEARDOWN_ORDER.trace, "the trace file", () => Effect.runPromise(trace.close()));
+  const serverResources = hostedServer !== null || serverModeEnvironment !== null;
+  if (serverResources) {
+    const mainStallStack = MainStallStackCapture.start({
+      workerPath: join(__dirname, "main-stall-stack-worker.js"),
+      logsDirectory: join(app.getPath("userData"), "logs"),
+      appRoot: app.getAppPath(),
+    });
+    teardown.push(TEARDOWN_ORDER.mainStallStack, "the main stall stack capture", () =>
+      Effect.runPromise(mainStallStack.close()),
+    );
+  }
   const resourceMonitor = new ResourceMonitor({
     userDataPath: app.getPath("userData"),
-    server: hostedServer !== null || serverModeEnvironment !== null,
+    server: serverResources,
     trace,
     statementTimings,
     tabProcessIds: () => browser.tabProcessIds(),
@@ -3946,6 +4023,7 @@ export async function createApplicationServices({
     account: centralAuth,
     setTrackingEnabled: (enabled) => {
       accountActivity.setAnalyticsOn(enabled);
+      serverUsage?.setAnalyticsOn(enabled);
       analytics.setTrackingEnabled(enabled);
     },
     followed: (enabled) => {
@@ -4418,6 +4496,8 @@ export async function createApplicationServices({
     ...(process.platform === "darwin"
       ? {
           shipItDirectory: macShipItDirectory(),
+          stageInstall: () =>
+            stageSquirrelUpdate(autoUpdater).pipe(Effect.mapError((cause) => new UpdateOperationFailure({ cause }))),
           handoverPath: join(app.getPath("userData"), UPDATE_HANDOVER_FILE),
           installRecordPath: join(app.getPath("userData"), UPDATE_INSTALL_RECORD_FILE),
           notInstalledVersion: Effect.runSync(
@@ -4519,7 +4599,7 @@ export async function createApplicationServices({
       }
     },
     relaunch: () => {
-      if (app.isPackaged) relaunchApp(app, process.argv.slice(1));
+      if (app.isPackaged) relaunchApp(app, [...process.argv.slice(1), ...windowsGpuRelaunchArguments()]);
       app.quit();
     },
     log: (message) => logger.info(message),
@@ -4728,6 +4808,7 @@ export async function createApplicationServices({
     serverTimezone,
     hostSignalHome,
     hostTurnLimits,
+    hostAgentLimit,
     serverPersonality,
     promptCacheTtl,
     claudeUserSetup: claudeUserSetupSetting,

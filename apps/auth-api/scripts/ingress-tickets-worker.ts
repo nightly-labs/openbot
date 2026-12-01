@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { parseIngressTicketRoutes } from "@openbot/contracts/remote-control-plane";
+import { parseIngressHomeRequest, parseIngressTicketRoutes } from "@openbot/contracts/remote-control-plane";
 import { Cause, Effect, Exit, Schema } from "effect";
 import { RemoteControlPlane, RemoteControlPlaneError } from "../src/server/remote-control-plane";
 import { sqliteD1 } from "./sqlite-d1";
@@ -32,9 +32,19 @@ const ShimBody = Schema.Struct({
   combined: Schema.optional(Schema.Boolean),
   telegram: Schema.optional(Schema.Boolean),
   failWebhook: Schema.optional(Schema.Number),
+  ingressHome: Schema.optional(Schema.String),
+  failedSignalUrl: Schema.optional(Schema.String),
+  preferredSignalHome: Schema.optional(Schema.String),
+  country: Schema.optional(Schema.String),
 });
 type ShimBody = typeof ShimBody.Type;
 const decodeShimBody = Schema.decodeUnknownSync(Schema.fromJsonString(ShimBody));
+const SignalServiceBody = Schema.Struct({
+  route: Schema.optional(Schema.Struct({ platform: Schema.String, routeId: Schema.optional(Schema.String) })),
+  routes: Schema.optional(Schema.Array(Schema.Struct({ id: Schema.String }))),
+  claims: Schema.optional(Schema.Array(Schema.Unknown)),
+});
+const decodeSignalServiceBody = Schema.decodeUnknownSync(Schema.fromJsonString(SignalServiceBody));
 
 let seededHosts = 0;
 const counts: D1Counts = { roundTrips: 0, statements: 0, batches: 0 };
@@ -153,6 +163,11 @@ async function signingKeys() {
 
 const signalUrl = process.env.INGRESS_E2E_SIGNAL_URL ?? "";
 const telegramBotId = process.env.INGRESS_E2E_TELEGRAM_BOT_ID ?? "";
+const signalHomes = {
+  REMOTE_SIGNAL_HOMES: process.env.INGRESS_E2E_SIGNAL_HOMES ?? "",
+  REMOTE_SIGNAL_HOME_COUNTRIES: process.env.INGRESS_E2E_SIGNAL_HOME_COUNTRIES ?? "",
+  SIGNAL_INGRESS_HOME_MODE: process.env.INGRESS_E2E_INGRESS_HOME_MODE ?? "off",
+};
 if (!signalUrl || !telegramBotId)
   throw new Error("INGRESS_E2E_SIGNAL_URL and INGRESS_E2E_TELEGRAM_BOT_ID are required.");
 const database = await migratedDatabase();
@@ -164,9 +179,10 @@ const planes = {
     REMOTE_SIGNAL_URL: signalUrl,
     TELEGRAM_BOT_ID: telegramBotId,
     TELEGRAM_BOT_USERNAME: "openbot_ingress_e2e_bot",
+    ...signalHomes,
     ...keys.bindings,
   }),
-  withoutTelegram: new RemoteControlPlane({ DB, REMOTE_SIGNAL_URL: signalUrl, ...keys.bindings }),
+  withoutTelegram: new RemoteControlPlane({ DB, REMOTE_SIGNAL_URL: signalUrl, ...signalHomes, ...keys.bindings }),
 };
 
 function errorResponse(error: unknown): Response {
@@ -197,7 +213,16 @@ async function hostRoute(hostId: string, action: string, body: ShimBody): Promis
   const token = body.machineToken;
   if (action === "ticket") {
     const signalHome = body.signalHome ?? null;
-    return answer(plane.issueHostTicket(hostId, token, { signalHome, failedSignalUrl: null, location: null }));
+    const placed = signalHome === true;
+    return answer(
+      plane.issueHostTicket(hostId, token, {
+        signalHome,
+        failedSignalUrl: placed ? (body.failedSignalUrl ?? null) : null,
+        location: null,
+        country: placed ? (body.country ?? null) : null,
+        preferredSignalHome: placed ? (body.preferredSignalHome ?? null) : null,
+      }),
+    );
   }
   if (action === "slack-route") return answer(plane.issueSlackRoute(hostId, token));
   if (action === "discord-route") return answer(plane.issueDiscordRoute(hostId, token));
@@ -210,7 +235,8 @@ async function hostRoute(hostId: string, action: string, body: ShimBody): Promis
     if (!wanted)
       return Response.json({ error: { code: "invalid_remote_request", message: "Invalid." } }, { status: 400 });
     const fault = wanted.has("webhook") && webhookFault();
-    return answer(plane.issueIngressTickets(hostId, token, wanted), (issued) =>
+    const ingressHome = parseIngressHomeRequest(body.ingressHome);
+    return answer(plane.issueIngressTickets(hostId, token, wanted, ingressHome), (issued) =>
       fault ? { ...issued, routes: { ...issued.routes, webhook: { error: "remote_unavailable" } } } : issued,
     );
   }
@@ -238,6 +264,26 @@ async function control(path: string, body: ShimBody): Promise<Response> {
   return new Response("not found", { status: 404 });
 }
 
+async function signalService(path: string, text: string): Promise<Response> {
+  const body = decodeSignalServiceBody(text || "{}");
+  if (path === "/v2/remote/resume/validate") return Response.json({ valid: true });
+  if (path === "/v2/remote/resume/validate-batch") return Response.json({ valid: (body.claims ?? []).map(() => true) });
+  if (path === "/v2/remote/webhook-route/validate")
+    return Response.json({ routes: (body.routes ?? []).map((route) => route.id) });
+  if (path === "/v2/remote/route-wake") {
+    const routeId = body.route?.platform === "webhook" ? body.route.routeId : undefined;
+    if (routeId === undefined) return Response.json({ hostId: null, state: "not_hosted" });
+    const plane = planes.withoutTelegram;
+    const located = Effect.gen(function* () {
+      const hostId = yield* plane.routeHost({ platform: "webhook", routeId });
+      const home = yield* plane.ingressHome(hostId);
+      return { hostId, state: "not_hosted", ...(home ? { home } : {}) };
+    });
+    return answer(located);
+  }
+  return new Response("not found", { status: 404 });
+}
+
 const HOST_ROUTE = /^\/v2\/remote\/hosts\/([^/]+)\/([a-z-]+)$/u;
 
 const server = Bun.serve({
@@ -246,6 +292,10 @@ const server = Bun.serve({
   async fetch(request) {
     const path = new URL(request.url).pathname;
     const text = request.method === "POST" ? await request.text() : "";
+    if (signalHomes.SIGNAL_INGRESS_HOME_MODE === "on" && !HOST_ROUTE.test(path) && path.startsWith("/v2/remote/")) {
+      requests.push(path);
+      return signalService(path, text);
+    }
     const body = decodeShimBody(text || "{}");
     if (path.startsWith("/__")) return control(path, body);
     requests.push(body.routes ? `${path}#${body.routes.join(",")}` : path);

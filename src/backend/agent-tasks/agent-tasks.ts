@@ -495,6 +495,11 @@ export class AgentTasks implements TaskLanes {
     return thread?.agentId === agentId && thread.origin === "user" && thread.routineId === null;
   }
 
+  isStartedTaskThread(agentId: string, threadId: string): boolean {
+    const task = this.#store.taskForThread(threadId);
+    return Boolean(task && task.agentId === agentId && isStartedTask(task));
+  }
+
   isBranchThread(threadId: string): boolean {
     return Boolean(this.#store.taskForThread(threadId)?.branch);
   }

@@ -624,6 +624,17 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.settings.agentTaskLimitDescription":
     "How many threads each agent can run at the same time when the agent has no limit of its own.",
   "mobile.server.settings.agentTaskLimitDefault": "Default ({count})",
+  "mobile.server.settings.agentLimit": "Agents on this server",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "How many agents this server can have. It has {count} agent now.",
+    other: "How many agents this server can have. It has {count} agents now.",
+  },
+  "mobile.server.settings.agentLimitDefault": "Default ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "When this server has more than {count} agents, OpenBot apps that are not up to date cannot connect to it until they update.",
+  "mobile.server.settings.agentLimitLoadFailed": "Could not load the agent limit of this server.",
+  "mobile.server.settings.agentLimitSaveFailed": "Could not save the agent limit. Try again.",
+  "mobile.server.settings.agentLimitUnsupported": "Update OpenBot on this server to change its agent limit here.",
   "mobile.server.settings.memoryLimit": "Memories per agent",
   "mobile.server.settings.memoryLimitDescription": "How many memories each agent on this server can keep.",
   "mobile.server.settings.memoryLimitLoadFailed": "Could not load the memory limit of this server.",
@@ -1158,7 +1169,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.connectors.telegram.directDescription":
     "Every message in this chat goes to the Telegram Orchestrator.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "The OpenBot bot is no longer in this chat. Disconnect the chat, then add the bot again.",
+    "The bot was removed, or the group became a supergroup. Link it again with Link another chat.",
   "mobile.server.connectors.telegram.helpRelay":
     "OpenBot on {host} cannot receive Telegram messages. On {host}, sign in, give the server a name in Server settings, and keep OpenBot open.",
   "mobile.server.connectors.telegram.helpError": "OpenBot cannot reach this chat. Reconnect, or disconnect the chat.",

@@ -33,6 +33,7 @@ export interface IngressQueueLimits {
   webhookWakeMilliseconds: number;
   locateMilliseconds: number;
   locateDeadlineMilliseconds: number;
+  locateRetryMilliseconds: number;
 }
 
 const DEFAULT_INGRESS_QUEUE_LIMITS: IngressQueueLimits = {
@@ -45,6 +46,7 @@ const DEFAULT_INGRESS_QUEUE_LIMITS: IngressQueueLimits = {
   webhookWakeMilliseconds: 30 * 60_000,
   locateMilliseconds: 30_000,
   locateDeadlineMilliseconds: 1_500,
+  locateRetryMilliseconds: 2_000,
 };
 
 const EXPIRY_INTERVAL_MILLISECONDS = 30_000;
@@ -245,6 +247,19 @@ export class IngressQueue {
 
   forget(routeKey: string): void {
     this.#routes.delete(routeKey);
+  }
+
+  retryLocateSoon(routeKey: string): void {
+    const known = this.#routes.get(routeKey);
+    if (!known) return;
+    const now = this.#now();
+    const retry = this.#limits.locateRetryMilliseconds;
+    if (now - known.at >= retry) {
+      this.#routes.delete(routeKey);
+      return;
+    }
+    const at = Math.min(known.at, known.at + retry - this.#limits.locateMilliseconds);
+    this.#routes.set(routeKey, { ...known, at });
   }
 
   readonly keep = Effect.fn("IngressQueue.keep")(function* (

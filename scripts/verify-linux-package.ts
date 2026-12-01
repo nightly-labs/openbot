@@ -79,8 +79,8 @@ await Promise.all([
   access(resolve(voiceRuntimePath, "silero_vad_v5.onnx")),
   access(voiceHostPath),
   access(speechHostPath),
-  ...["packages.txt", "optional-packages.txt", "openbot-hosted.apparmor", ...HOSTED_UNITS].map((file) =>
-    access(resolve(resourcesPath, "hosting", file)),
+  ...["packages.txt", "optional-packages.txt", "openbot-hosted.apparmor", "openbot-oomd.conf", ...HOSTED_UNITS].map(
+    (file) => access(resolve(resourcesPath, "hosting", file)),
   ),
   ...HOSTED_SCRIPTS.map((file) => access(resolve(resourcesPath, "hosting", file), constants.X_OK)),
   access(resolve(resourcesPath, "hosting/openbot-desktop"), constants.X_OK),

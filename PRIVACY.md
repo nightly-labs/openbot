@@ -35,7 +35,7 @@ Worker. A Slack or Discord install sends its sealed grant to the host on the sam
 computer cannot open it. Neither computer logs the code, and the host keeps the grant.
 When a member of a joined server selects "Sign in on this computer" in that server's browser, the
 desktop app opens the site in a window on their computer, with a session in memory only. When the
-window finds a completed sign-in, or when the member selects Done, it sends the cookies of that site,
+member selects Done, it sends the cookies of that site,
 and of no other site, to the host through the same encrypted host connection, not through the account
 Worker. The host sets them in the browser session of the tab: the shared session, which every agent
 and member of the server can use, the session of an agent that has a browser session of its own, or
@@ -98,7 +98,7 @@ Each event has your account ID and only fixed values: the action, whether it is 
 license, the plan, the number of license users, the billing period, the currency, the amount that
 Stripe reports, the place in the app where the plans were opened, the server size, the start reason,
 how long a start took, and an error code. It has
-no email, name, Stripe ID or server ID. The desktop analytics setting does not stop these events,
+no email, name, Stripe ID or server ID, except the payment history event below. The desktop analytics setting does not stop these events,
 because the account service sends them and not your computer.
 When you pay for a plan or a license (it starts, each payment succeeds, it changes, or its renewal
 is cancelled or resumed), or when you buy credits, the account service also sets your normalized account email on the OpenPanel
@@ -122,12 +122,29 @@ currency, and dated exchange rate. Daily totals contain recurring revenue, overd
 revenue, paid accounts, paid servers, scheduled cancellations, and license recurring revenue,
 accounts and users. These totals have no account ID.
 The service stores payment facts and a delivery ledger in D1 to prevent duplicate revenue events.
-It does not send Stripe identifiers, server identifiers, or Checkout return tokens to OpenPanel.
+It does not send server identifiers or Checkout return tokens to OpenPanel. It sends Stripe
+identifiers only in the payment history event: for each payment, failed payment, refund, dispute and
+plan change, and once for each plan and license, this event has your account ID, the Stripe
+subscription ID, the Stripe invoice, refund or dispute ID, the plan or the number of license users,
+the billing period, the currency, the amount and its USD amount, the subscription status, the end of
+the paid period, whether the renewal is cancelled, and the reason that a payment failed or a plan
+ended. It has no email, name, card data or server ID.
 An account deletion clears its profile reference and stops pending account event delivery.
 Once a day, the account service sends OpenPanel the number of accounts that were active on the
 day before, with no account ID. It counts each account once, on all its computers, phones and
 servers. It does not count an account whose analytics answer is off, an account whose computer has
 analytics off, or a member who has not turned analytics on.
+Once a day, a server (a hosted server, a computer in server mode, or a server that you run) sends the
+account service two counts for each closed day: the number of AI tasks that started on it, and the
+number of different members who used it. It also counts, for each kind of app (phone, web, desktop,
+watch, Chrome extension, or other), the members who used it from that app and the messages they sent
+from it. Each app tells the server only its kind, with no device or install ID. The server sends the
+counts with the session of the signed-in owner.
+A plain desktop app does not send them. The account service checks that the account owns the server
+and sends OpenPanel one event under the owner's account ID, with the day, the counts and whether
+the server is hosted or run by the owner. It does not store the counts and sends no server ID, member
+ID or member account. It does not send the event when the owner's analytics answer is off. The server
+keeps the counts of the last 14 days on its disk until they are sent.
 The account service also sends an event when it makes a new account (with the app used to sign in)
 and when it saves the first website visit of an account. A payment event and a revenue event include
 that first visit when the account has one.
@@ -323,19 +340,23 @@ pages open in that language. The browser sends this cookie only to openbot.run. 
 session, device, browser, operating-system, network, and approximate geographic metadata from a
 request. The analytics service runs on OpenBot's self-hosted infrastructure and receives events
 through `analytics.openbot.run`.
-Desktop and web installs from before the first-run analytics box keep analytics on. On a new desktop
-install, and at web sign-in with no saved choice, the **Help make OpenBot better** box starts ticked
-only when both the region (of the system on desktop, of the browser language on web) and the time
-zone are in the United States and its territories, Mexico, Australia, New Zealand or Japan. The
-check runs on the device and sends nothing. Everywhere else, and when the region is unknown, the box starts
-clear, and only the anonymous events that "Install ID" describes go until the user ticks it. Desktop users can turn it off
+Desktop installs from before the first-run analytics box keep analytics on, and a browser keeps a choice
+that it saved before. On a new desktop
+install, on a new phone install, in the Chrome extension, and at web sign-in, with no saved choice and no
+answer from the account, the default comes from the region. In the European Economic Area, the United
+Kingdom, Switzerland, their territories and the European microstates, the **Help make OpenBot better**
+box shows and starts clear, and only the anonymous events that "Install ID" describes go until the user
+ticks it. A device is in that group when its region (of the system on desktop, of the browser language on
+web and in the extension, of the phone on mobile) is one of these countries, or its time zone is any
+`Europe/` time zone or a time zone of these countries and territories. When the region and the time zone are both unknown or not tied to a place (such as `UTC`), the
+device is not in that group. Everywhere else, the box does not show at setup or at web sign-in, and linking analytics to the account is
+on by default. The check runs on the device and sends nothing. Desktop users can turn it off
 under **Settings → General → Permissions → Link analytics to my account**. The preference is stored
 locally and applies to UI analytics and to lifecycle analytics emitted by the local host: when it is
 off, both send only the anonymous events that "Install ID" describes. Website analytics does not use the desktop preference.
 Mobile has its own phone-wide **Settings → Privacy → Link analytics to my account** preference,
-independent of desktop and host collection. It defaults to enabled in a
-configured production build, is read before collection starts, and remains disabled if the stored
-preference cannot be read.
+independent of desktop and host collection. With no saved choice, it uses the region default above. It is
+read before collection starts, and remains disabled if the stored preference cannot be read.
 When the user signs in, the account service keeps their latest analytics answer: on, off, or no
 answer yet. A box that the user ticks or clears, and a Settings switch that the user changes on
 desktop, web or mobile, sends the answer (one true or false value) and the age of the choice in
@@ -590,6 +611,12 @@ On macOS, that protection is the Keychain. When the Keychain refuses OpenBot (fo
 with it while the Keychain cannot encrypt. Secrets that the Keychain keeps stay there, and when the
 Keychain works again, it keeps the new secrets. Delete the file only when no secret uses it; a
 secret that it encrypted then cannot be read, and you must sign in again or save it again.
+
+On Windows, that protection is the Windows data protection of your user account (DPAPI). When it is
+not available when OpenBot starts, OpenBot makes the same random key in
+`%APPDATA%\OpenBot\secret-storage.key` and encrypts new secrets with it while the Windows protection
+is not available. Only the access rights of your user folder protect that file. The same rules as on
+macOS apply when the Windows protection works again and when you delete the file.
 
 The desktop app also keeps, for each joined server, the ID of its logical remote session and the
 Signal address, so that the next start asks only for a new ticket. The file
@@ -1228,6 +1255,12 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   file, package names and Node module names. It holds no directories, arguments, values, queries or
   text of the user. It is kept to two files of 256 KB each. The five heaviest functions of a line
   also go out as one product analytics event, at most once in 6 hours.
+- On a server, `logs/main-stall-stacks.ndjson` in the same folder holds one line when the main
+  process stops for 3 seconds or more with 1.5 GB of memory or more, or uses 3 GB of memory or more:
+  the memory of the process and up to five stacks of the main process, one second apart. A stack
+  holds function names, the file name of an OpenBot file, package names and Node module names. It
+  holds no directories, arguments, values, queries or text of the user. A process writes at most
+  three lines, 10 minutes apart. It is kept to two files of 256 KB each and is never sent.
 - `~/Library/Application Support/OpenBot/openbot-push-notifications-v1.json` holds, for each member
   phone that gets notifications from this host, the session ID, the member ID, the Apple or Firebase
   push token, the secret that seals the notifications, the interface language, and the notification
@@ -1377,15 +1410,15 @@ Network traffic can also occur when:
   site can see that the visit came from OpenBot. It adds nothing else. It does not change a link that already has a `utm_source`,
   a link to a local or private address, or a link with sign-in or signature values such as `state`,
   `code`, `token` or `X-Amz-Signature`;
-- a chat shows content from another web site. While "Load remote content in chats" is off (the
-  default, set by the server owner or an admin for everyone on the server), the app makes no such
-  request until a user clicks: a picture shows "Load picture", a diagram that names a picture shows
-  "Load diagram", a link shows no site icon, an agent page or an HTML file preview shows without
-  scripts and remote content until the user clicks "Run page", and a backdrop page shows without
-  scripts and remote content. When the setting
-  is on, the device that shows the chat loads these pictures, the site icon of each link
-  (`/favicon.ico` on the link's site), diagram pictures, and the content that pages load, from the
-  addresses in the message, as a browser does;
+- a chat shows content from another web site. "Load remote content in chats" is on by default. The
+  server owner or an admin can turn it off for everyone on the server. When the setting is on, the
+  device that shows the chat loads these pictures, the site icon of each link (`/favicon.ico` on
+  the link's site), diagram pictures, and the content that pages load, from the addresses in the
+  message, as a browser does. While the setting is off, the app makes no such request until a user
+  clicks: a picture shows "Load picture", a diagram that names a picture shows "Load diagram", a
+  link shows no site icon, an agent page or an HTML file preview shows without scripts and remote
+  content until the user clicks "Run page", and a backdrop page shows without scripts and remote
+  content;
 - a locally installed Codex plugin connects to its service;
 - an MCP server the user enabled is reached at its own address, and, when that server asks for a
   sign-in, OpenBot connects to the server's authorization service to register itself, to exchange
@@ -2500,8 +2533,14 @@ keep its own delivery logs under its own policy.
 
 On the phone, the notification extension of the app opens the notification with keys that the app
 keeps in its App Group, and iOS shows the agent name and the text. A notification that the extension
-cannot open shows the app name only, so the account service, Apple, or a host that does not have the
-keys of the phone cannot make it show text. A host that has the keys can show text only in the name
+cannot open shows the app name and a fixed sentence that the app wrote, such as "You have a new
+notification. Open OpenBot to see it.", so the account service, Apple, or a host that does not have
+the keys of the phone cannot make it show its own text. The extension keeps a copy of that sentence
+without file protection, so it can show it before the first unlock after a restart. The copy holds
+only that sentence, and signing out deletes it. When the phone cannot open a notification, it keeps
+the time and the reason (for example "the keys file was locked") in a small file, and the app moves
+them into the support log of the phone. That file has no keys, names or text, and it does not leave
+the phone unless the user sends the support log. A host that has the keys can show text only in the name
 of its own server. Signing out removes the keys from the phone, asks each connected host to remove
 the registration, and makes a new phone secret. A host that does not get the request sends nothing
 more, because the account service refuses the ended session.
@@ -2535,7 +2574,12 @@ Google can keep its own delivery logs under its own policy.
 
 On the phone, the app opens the notification with keys that it keeps in its private files folder,
 and Android shows the agent name and the text. A notification that the app cannot open shows the app
-name only. Signing out removes the keys from the phone and makes a new phone secret, as on an iPhone.
+name and the same fixed sentence as on an iPhone, which the app keeps in that folder with the keys.
+When the phone has no keys, because it is signed out, it shows nothing. As on an iPhone, the phone
+keeps the time and the reason for each notification that it cannot open in a small file and in the
+system log of the phone, and the app moves them into the support log. They have no keys, names or
+text, and they do not leave the phone unless the user sends the support log. Signing out removes the
+keys and that file from the phone and makes a new phone secret, as on an iPhone.
 Notifications only inform: they have no buttons.
 
 Settings > Notifications turns this off, and sets the preview and the sound. Android also lists one

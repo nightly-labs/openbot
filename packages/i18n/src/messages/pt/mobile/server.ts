@@ -536,6 +536,18 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "Quantos tópicos cada agente sem limite próprio pode executar ao mesmo tempo.",
   "mobile.server.settings.agentTaskLimitDefault": "Padrão ({count})",
+  "mobile.server.settings.agentLimit": "Agentes neste servidor",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "Quantos agentes este servidor pode ter. Agora ele tem {count} agente.",
+    other: "Quantos agentes este servidor pode ter. Agora ele tem {count} agentes.",
+  },
+  "mobile.server.settings.agentLimitDefault": "Padrão ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "Quando este servidor tem mais de {count} agentes, os apps do OpenBot que não estão atualizados não conseguem se conectar a ele até serem atualizados.",
+  "mobile.server.settings.agentLimitLoadFailed": "Não foi possível carregar o limite de agentes deste servidor.",
+  "mobile.server.settings.agentLimitSaveFailed": "Não foi possível salvar o limite de agentes. Tente de novo.",
+  "mobile.server.settings.agentLimitUnsupported":
+    "Atualize o OpenBot neste servidor para alterar o limite de agentes aqui.",
   "mobile.server.settings.memoryLimit": "Memórias por agente",
   "mobile.server.settings.memoryLimitDescription": "Quantas memórias cada agente neste servidor pode manter.",
   "mobile.server.settings.memoryLimitLoadFailed": "Não foi possível carregar o limite de memórias deste servidor.",
@@ -937,7 +949,7 @@ export const messages = {
   "mobile.server.connectors.telegram.directDescription":
     "Todas as mensagens deste chat vão para o Orquestrador do Telegram.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "O bot do OpenBot não está mais neste chat. Desconecte o chat e adicione o bot novamente.",
+    "O bot foi removido, ou o grupo virou um supergrupo. Vincule de novo com “Vincular outro chat”.",
   "mobile.server.connectors.telegram.helpRelay":
     "O OpenBot em {host} não consegue receber mensagens do Telegram. Em {host}, entre na sua conta, dê um nome ao servidor nas Configurações do servidor e mantenha o OpenBot aberto.",
   "mobile.server.connectors.telegram.helpError":

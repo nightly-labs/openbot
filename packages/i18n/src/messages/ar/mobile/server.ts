@@ -606,6 +606,21 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "عدد السلاسل التي يمكن لكل وكيل ليس له حد خاص تشغيلها في الوقت نفسه.",
   "mobile.server.settings.agentTaskLimitDefault": "افتراضي ({count})",
+  "mobile.server.settings.agentLimit": "الوكلاء على هذا الخادم",
+  "mobile.server.settings.agentLimitDescription": {
+    zero: "عدد الوكلاء الذي يمكن أن يضمه هذا الخادم. لا يضم أي وكيل الآن.",
+    one: "عدد الوكلاء الذي يمكن أن يضمه هذا الخادم. يضم وكيلًا واحدًا الآن.",
+    two: "عدد الوكلاء الذي يمكن أن يضمه هذا الخادم. يضم وكيلين الآن.",
+    few: "عدد الوكلاء الذي يمكن أن يضمه هذا الخادم. يضم {count} وكلاء الآن.",
+    many: "عدد الوكلاء الذي يمكن أن يضمه هذا الخادم. يضم {count} وكيلًا الآن.",
+    other: "عدد الوكلاء الذي يمكن أن يضمه هذا الخادم. يضم {count} وكيل الآن.",
+  },
+  "mobile.server.settings.agentLimitDefault": "افتراضي ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "عندما يضم هذا الخادم أكثر من {count} وكيل، لا يمكن لتطبيقات OpenBot غير المحدّثة الاتصال به حتى يتم تحديثها.",
+  "mobile.server.settings.agentLimitLoadFailed": "تعذّر تحميل حد الوكلاء لهذا الخادم.",
+  "mobile.server.settings.agentLimitSaveFailed": "تعذّر حفظ حد الوكلاء. أعد المحاولة.",
+  "mobile.server.settings.agentLimitUnsupported": "حدّث OpenBot على هذا الخادم لتغيير حد الوكلاء من هنا.",
   "mobile.server.settings.memoryLimit": "الذكريات لكل وكيل",
   "mobile.server.settings.memoryLimitDescription": "عدد الذكريات التي يمكن لكل وكيل على هذا الخادم الاحتفاظ بها.",
   "mobile.server.settings.memoryLimitLoadFailed": "تعذّر تحميل حد الذاكرة لهذا الخادم.",
@@ -1215,7 +1230,7 @@ export const messages = {
   "mobile.server.connectors.telegram.groupDescription": "يذكر الأشخاص البوت أو يردون على رسائله.",
   "mobile.server.connectors.telegram.directDescription": "تذهب كل رسالة في هذه الدردشة إلى Telegram Orchestrator.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "لم يعد بوت OpenBot في هذه الدردشة. اقطع اتصال الدردشة، ثم أضف البوت مجددًا.",
+    "أُزيل البوت، أو أصبحت المجموعة مجموعة خارقة. اربطها مجددًا عبر “ربط دردشة أخرى”.",
   "mobile.server.connectors.telegram.helpRelay":
     "لا يستطيع OpenBot على {host} تلقي رسائل Telegram. على {host}، سجّل الدخول، وامنح الخادم اسمًا في إعدادات الخادم، وأبقِ OpenBot مفتوحًا.",
   "mobile.server.connectors.telegram.helpError":

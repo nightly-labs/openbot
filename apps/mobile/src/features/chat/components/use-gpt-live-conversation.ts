@@ -257,7 +257,9 @@ function createController({
       showCaption();
     } else if (turn.step === "user-done") {
       turns += 1;
-      if (phase !== "speaking") setPhase("thinking");
+      if (phase !== "speaking" && !silenceNextReply) setPhase("thinking");
+    } else if (turn.step === "request-started") {
+      if (phase !== "speaking" && !silenceNextReply) setPhase("thinking");
     } else if (turn.step === "reply-started") {
       currentReply = turn.id;
       routeCall();
