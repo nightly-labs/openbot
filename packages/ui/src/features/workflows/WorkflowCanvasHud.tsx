@@ -204,12 +204,15 @@ export function WorkflowCanvasHeader(props: {
           </div>
         </Show>
         <Show when={props.updating}>
-          <div class="wfn-hud" role="status">
-            <LoaderCircle class="wfn-hud-spin" aria-hidden="true" />
+          <div class="wfn-hud" aria-hidden="true">
+            <LoaderCircle class="wfn-hud-spin" />
             <span class="wfn-hud-label">{t("workflow.canvas.updating")}</span>
           </div>
         </Show>
         <div class="sr-only" role="status">
+          <Show when={props.updating}>
+            <div>{t("workflow.canvas.updating")}</div>
+          </Show>
           <Show when={announcement()}>
             {(said) => (
               <>
