@@ -266,6 +266,7 @@ import { Route as V2HostingServersServerIdRestartRouteImport } from './routes/v2
 import { Route as V2HostingServersServerIdStatusRouteImport } from './routes/v2/hosting/servers/$serverId/status'
 import { Route as V2HostingServersServerIdWakeRouteImport } from './routes/v2/hosting/servers/$serverId/wake'
 import { Route as V2RemoteHostsHostIdIndexRouteImport } from './routes/v2/remote/hosts/$hostId/index'
+import { Route as V2RemoteHostsHostIdAndroidLiveUpdateRouteImport } from './routes/v2/remote/hosts/$hostId/android-live-update'
 import { Route as V2RemoteHostsHostIdAndroidNotificationRouteImport } from './routes/v2/remote/hosts/$hostId/android-notification'
 import { Route as V2RemoteHostsHostIdAppearanceRouteImport } from './routes/v2/remote/hosts/$hostId/appearance'
 import { Route as V2RemoteHostsHostIdCheckoutRouteImport } from './routes/v2/remote/hosts/$hostId/checkout'
@@ -1636,6 +1637,12 @@ const V2RemoteHostsHostIdIndexRoute =
     path: '/v2/remote/hosts/$hostId/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const V2RemoteHostsHostIdAndroidLiveUpdateRoute =
+  V2RemoteHostsHostIdAndroidLiveUpdateRouteImport.update({
+    id: '/v2/remote/hosts/$hostId/android-live-update',
+    path: '/v2/remote/hosts/$hostId/android-live-update',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const V2RemoteHostsHostIdAndroidNotificationRoute =
   V2RemoteHostsHostIdAndroidNotificationRouteImport.update({
     id: '/v2/remote/hosts/$hostId/android-notification',
@@ -2151,6 +2158,7 @@ export interface FileRoutesByFullPath {
   '/v2/hosting/servers/$serverId/restart': typeof V2HostingServersServerIdRestartRoute
   '/v2/hosting/servers/$serverId/status': typeof V2HostingServersServerIdStatusRoute
   '/v2/hosting/servers/$serverId/wake': typeof V2HostingServersServerIdWakeRoute
+  '/v2/remote/hosts/$hostId/android-live-update': typeof V2RemoteHostsHostIdAndroidLiveUpdateRoute
   '/v2/remote/hosts/$hostId/android-notification': typeof V2RemoteHostsHostIdAndroidNotificationRoute
   '/v2/remote/hosts/$hostId/appearance': typeof V2RemoteHostsHostIdAppearanceRoute
   '/v2/remote/hosts/$hostId/checkout': typeof V2RemoteHostsHostIdCheckoutRoute
@@ -2450,6 +2458,7 @@ export interface FileRoutesByTo {
   '/v2/hosting/servers/$serverId/restart': typeof V2HostingServersServerIdRestartRoute
   '/v2/hosting/servers/$serverId/status': typeof V2HostingServersServerIdStatusRoute
   '/v2/hosting/servers/$serverId/wake': typeof V2HostingServersServerIdWakeRoute
+  '/v2/remote/hosts/$hostId/android-live-update': typeof V2RemoteHostsHostIdAndroidLiveUpdateRoute
   '/v2/remote/hosts/$hostId/android-notification': typeof V2RemoteHostsHostIdAndroidNotificationRoute
   '/v2/remote/hosts/$hostId/appearance': typeof V2RemoteHostsHostIdAppearanceRoute
   '/v2/remote/hosts/$hostId/checkout': typeof V2RemoteHostsHostIdCheckoutRoute
@@ -2754,6 +2763,7 @@ export interface FileRoutesById {
   '/v2/hosting/servers/$serverId/restart': typeof V2HostingServersServerIdRestartRoute
   '/v2/hosting/servers/$serverId/status': typeof V2HostingServersServerIdStatusRoute
   '/v2/hosting/servers/$serverId/wake': typeof V2HostingServersServerIdWakeRoute
+  '/v2/remote/hosts/$hostId/android-live-update': typeof V2RemoteHostsHostIdAndroidLiveUpdateRoute
   '/v2/remote/hosts/$hostId/android-notification': typeof V2RemoteHostsHostIdAndroidNotificationRoute
   '/v2/remote/hosts/$hostId/appearance': typeof V2RemoteHostsHostIdAppearanceRoute
   '/v2/remote/hosts/$hostId/checkout': typeof V2RemoteHostsHostIdCheckoutRoute
@@ -3055,6 +3065,7 @@ export interface FileRouteTypes {
     | '/v2/hosting/servers/$serverId/restart'
     | '/v2/hosting/servers/$serverId/status'
     | '/v2/hosting/servers/$serverId/wake'
+    | '/v2/remote/hosts/$hostId/android-live-update'
     | '/v2/remote/hosts/$hostId/android-notification'
     | '/v2/remote/hosts/$hostId/appearance'
     | '/v2/remote/hosts/$hostId/checkout'
@@ -3354,6 +3365,7 @@ export interface FileRouteTypes {
     | '/v2/hosting/servers/$serverId/restart'
     | '/v2/hosting/servers/$serverId/status'
     | '/v2/hosting/servers/$serverId/wake'
+    | '/v2/remote/hosts/$hostId/android-live-update'
     | '/v2/remote/hosts/$hostId/android-notification'
     | '/v2/remote/hosts/$hostId/appearance'
     | '/v2/remote/hosts/$hostId/checkout'
@@ -3657,6 +3669,7 @@ export interface FileRouteTypes {
     | '/v2/hosting/servers/$serverId/restart'
     | '/v2/hosting/servers/$serverId/status'
     | '/v2/hosting/servers/$serverId/wake'
+    | '/v2/remote/hosts/$hostId/android-live-update'
     | '/v2/remote/hosts/$hostId/android-notification'
     | '/v2/remote/hosts/$hostId/appearance'
     | '/v2/remote/hosts/$hostId/checkout'
@@ -3865,6 +3878,7 @@ export interface RootRouteChildren {
   V2HostingServersServerIdRestartRoute: typeof V2HostingServersServerIdRestartRoute
   V2HostingServersServerIdStatusRoute: typeof V2HostingServersServerIdStatusRoute
   V2HostingServersServerIdWakeRoute: typeof V2HostingServersServerIdWakeRoute
+  V2RemoteHostsHostIdAndroidLiveUpdateRoute: typeof V2RemoteHostsHostIdAndroidLiveUpdateRoute
   V2RemoteHostsHostIdAndroidNotificationRoute: typeof V2RemoteHostsHostIdAndroidNotificationRoute
   V2RemoteHostsHostIdAppearanceRoute: typeof V2RemoteHostsHostIdAppearanceRoute
   V2RemoteHostsHostIdCheckoutRoute: typeof V2RemoteHostsHostIdCheckoutRoute
@@ -5713,6 +5727,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V2RemoteHostsHostIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v2/remote/hosts/$hostId/android-live-update': {
+      id: '/v2/remote/hosts/$hostId/android-live-update'
+      path: '/v2/remote/hosts/$hostId/android-live-update'
+      fullPath: '/v2/remote/hosts/$hostId/android-live-update'
+      preLoaderRoute: typeof V2RemoteHostsHostIdAndroidLiveUpdateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v2/remote/hosts/$hostId/android-notification': {
       id: '/v2/remote/hosts/$hostId/android-notification'
       path: '/v2/remote/hosts/$hostId/android-notification'
@@ -6522,6 +6543,8 @@ const rootRouteChildren: RootRouteChildren = {
   V2HostingServersServerIdRestartRoute: V2HostingServersServerIdRestartRoute,
   V2HostingServersServerIdStatusRoute: V2HostingServersServerIdStatusRoute,
   V2HostingServersServerIdWakeRoute: V2HostingServersServerIdWakeRoute,
+  V2RemoteHostsHostIdAndroidLiveUpdateRoute:
+    V2RemoteHostsHostIdAndroidLiveUpdateRoute,
   V2RemoteHostsHostIdAndroidNotificationRoute:
     V2RemoteHostsHostIdAndroidNotificationRoute,
   V2RemoteHostsHostIdAppearanceRoute: V2RemoteHostsHostIdAppearanceRoute,

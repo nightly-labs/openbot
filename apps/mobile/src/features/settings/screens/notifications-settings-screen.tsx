@@ -13,6 +13,7 @@ import {
   savePushNotificationPreference,
   usePushNotificationPreference,
 } from "@/features/settings/model/push-notifications";
+import { expoGoOnAndroid } from "@/shared/lib/expo-go";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
@@ -111,10 +112,13 @@ export function NotificationsSettingsScreen() {
           />
         </SettingsRow>
       </SettingsSection>
-      {isAndroid ? null : (
+      {expoGoOnAndroid() ? null : (
         <SettingsSection
-          title={t("mobile.settings.liveActivities.title")}
-          footer={liveActivitiesError ?? t("mobile.settings.liveActivities.footer")}
+          title={t(isAndroid ? "mobile.settings.liveUpdates.title" : "mobile.settings.liveActivities.title")}
+          footer={
+            liveActivitiesError ??
+            t(isAndroid ? "mobile.settings.liveUpdates.footer" : "mobile.settings.liveActivities.footer")
+          }
         >
           <SettingsRow>
             <SettingsSwitch
@@ -134,7 +138,9 @@ export function NotificationsSettingsScreen() {
               disclosure={false}
               onPress={() => saveLiveActivities(liveActivities.enabled)}
             >
-              <Typography.Paragraph>{t("mobile.settings.liveActivities.retry")}</Typography.Paragraph>
+              <Typography.Paragraph>
+                {t(isAndroid ? "mobile.settings.liveUpdates.retry" : "mobile.settings.liveActivities.retry")}
+              </Typography.Paragraph>
             </SettingsRow>
           ) : null}
         </SettingsSection>
