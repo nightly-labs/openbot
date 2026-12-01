@@ -408,18 +408,25 @@ export const sweepPendingHostTruth = Effect.fn("HostTruth.sweep")(function* (bin
   const hostIds = (hosts.results ?? []).map((row) => row.host_id);
   if (hostIds.length === 0 && cursor === "") return;
   const finished = hostIds.length < limit;
+  const next = finished ? "" : (hostIds.at(-1) ?? "");
+  const stored = yield* attempt(() =>
+    target.database
+      .prepare(STORE_SWEEP)
+      .bind(next, finished ? 1 : 0, now)
+      .run(),
+  );
+  if (!stored) {
+    console.error("Host truth sweep could not be stored.");
+    return;
+  }
   const synced = yield* syncHosts(target, hostIds, HOST_TRUTH_BACKGROUND_CALL_LIMIT);
   const kinds = synced.flatMap((result) => {
     if (!result.applied) return ["sweep.failed"];
     if (!result.applied.filled) return result.applied.changes.length > 0 ? ["sweep.backfill"] : [];
     return result.applied.changes.map((change) => `repair.${change}`);
   });
-  const next = finished ? "" : (hostIds.at(-1) ?? "");
-  const written = yield* attempt(() =>
-    target.database.batch([
-      target.database.prepare(STORE_SWEEP).bind(next, finished ? 1 : 0, now),
-      ...countStatement(target.database, now, tally(kinds)),
-    ]),
-  );
-  if (!written) console.error("Host truth sweep could not be stored.");
+  const counts = countStatement(target.database, now, tally(kinds));
+  if (counts.length === 0) return;
+  const written = yield* attempt(() => target.database.batch(counts));
+  if (!written) console.error("Host truth sweep counts could not be stored.");
 });

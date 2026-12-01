@@ -217,8 +217,11 @@ export function createWorkerHandler(
           runApiEffect(Effect.exit(retryPendingHostStateInvalidations(bindings, controller.scheduledTime))),
           runApiEffect(Effect.exit(deliverRemoteAuthEvents(bindings, controller.scheduledTime))),
           billingCopy,
-          runApiEffect(tickSessionTruthMinute(bindings, controller.scheduledTime)),
-          runApiEffect(tickSessionTruthSweep(bindings, controller.scheduledTime)),
+          runApiEffect(
+            tickSessionTruthMinute(bindings, controller.scheduledTime).pipe(
+              Effect.andThen(tickSessionTruthSweep(bindings, controller.scheduledTime)),
+            ),
+          ),
           runApiEffect(
             Effect.exit(
               retryPendingHostTruthSyncs(bindings, controller.scheduledTime).pipe(
