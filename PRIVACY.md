@@ -2582,6 +2582,9 @@ text, and they do not leave the phone unless the user sends the support log. Sig
 keys and that file from the phone and makes a new phone secret, as on an iPhone.
 Notifications only inform: they have no buttons.
 
+Settings > Notifications turns this off, and sets the preview and the sound. Android also lists one
+notification channel for each sound in the system settings of the app.
+
 ## Android Live Updates
 
 The Android app shows the same agent view as the iPhone Live Activity, as an ongoing notification
@@ -2614,9 +2617,6 @@ approves it.
 
 Settings > Notifications > Live updates turns this off. The phone then removes its token from the
 host. Signing out removes the view, the pictures and the keys from the phone.
-
-Settings > Notifications turns this off, and sets the preview and the sound. Android also lists one
-notification channel for each sound in the system settings of the app.
 
 ## Phone background refresh
 
