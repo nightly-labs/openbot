@@ -35,21 +35,21 @@ export const messages = {
   "status.messaging.discordOrchestratorName": "Discord 排程助手",
   "status.messaging.discordOrchestratorTitle": "在 Discord 中回答並排程團隊",
   "status.messaging.integrationsSection": "整合",
-  "status.messaging.signInReceived": "OpenBot 已收到 Slack 安裝請求，你可以關閉該標籤頁。",
+  "status.messaging.signInReceived": "OpenBot 已收到 Slack 安裝請求，你可以關閉該分頁。",
   "status.messaging.signInUnknown": "該 Slack 安裝不是由 OpenBot 發起的，請在 OpenBot 中重新開始。",
   "status.messaging.telegramNoAgent":
     "這裡還沒有助手能回答。請在 OpenBot 中開啟 市場 > 應用 > Telegram，然後點選 新增助手。",
   "status.messaging.telegramLinked": "OpenBot 已連線到該聊天。提及 {bot} 或回覆 OpenBot 的訊息即可向助手提問。",
   "status.messaging.telegramNotLinked":
-    "OpenBot 未連線到該聊天。要連線，請開啟 OpenBot 應用，前往 市場 → 應用 → Telegram，然後選擇「加入群組」或「開啟私聊」。",
+    "OpenBot 未連線到該聊天。要連線，請開啟 OpenBot 應用，前往 市場 → 應用 → Telegram，然後選擇「加入群組」或「開啟私訊」。",
   "status.messaging.telegramLinkTaken":
     "另一個 OpenBot 帳戶已連線到該聊天。要將其連線到你的 OpenBot，請先在另一個帳戶中斷開連線：市場 → 應用 → Telegram →「斷開連線」。",
   "status.messaging.telegramLinkLimit":
     "該 OpenBot 伺服器的 Telegram 聊天數已達上限。要連線該聊天，請在 OpenBot 中斷開另一個聊天：市場 → 應用 → Telegram。",
   "status.messaging.telegramLinkExpired":
-    "該連結已過期或已被使用。請在 OpenBot 中前往 市場 → 應用 → Telegram，然後再次選擇「開啟私聊」或「加入群組」。",
+    "該連結已過期或已被使用。請在 OpenBot 中前往 市場 → 應用 → Telegram，然後再次選擇「開啟私訊」或「加入群組」。",
   "status.messaging.telegramLinkFailed":
-    "OpenBot 無法連線該聊天。請等待幾分鐘，然後在 OpenBot 中前往 市場 → 應用 → Telegram，再次選擇「加入群組」或「開啟私聊」。",
+    "OpenBot 無法連線該聊天。請等待幾分鐘，然後在 OpenBot 中前往 市場 → 應用 → Telegram，再次選擇「加入群組」或「開啟私訊」。",
   "status.messaging.telegramLinkRefusedGroup":
     "OpenBot 無法連線該群組。可能的原因：連結已過期、OpenBot 伺服器的聊天數已達上限，或另一個 OpenBot 帳戶已連線到該群組。請在 OpenBot 中前往 市場 → 應用 → Telegram，然後再次選擇「加入群組」。",
   "status.messaging.telegramOrchestratorName": "Telegram 排程助手",
@@ -65,9 +65,9 @@ export const messages = {
   "status.messaging.whatsappWelcomeDedicated":
     "👋 *OpenBot 已連線*\n\n你在 OpenBot 中允許的人現在可以給這個號碼發訊息。新的聯絡人會收到一個程式碼：請在 OpenBot 的「請求」中批准。\n\n傳送 *stop* 可停止請求。",
   "status.messaging.whatsappOtherOpenBot":
-    "此 WhatsApp 號碼還關聯了另一個 OpenBot，所以你可能會收到兩條回覆。要解決此問題，請在手機上的 WhatsApp 中開啟「已關聯裝置」，然後退出你不用的 OpenBot。",
+    "此 WhatsApp 號碼還關聯了另一個 OpenBot，所以你可能會收到兩條回覆。要解決此問題，請在手機上的 WhatsApp 中開啟「已關聯裝置」，然後登出你不用的 OpenBot。",
   "status.messaging.whatsappPaused":
-    "短時間內收到的訊息太多，OpenBot 已在此暫停回覆 10 分鐘。如果此號碼還關聯了另一個 OpenBot，請在手機上的 WhatsApp 中開啟「已關聯裝置」，然後退出你不用的 OpenBot。",
+    "短時間內收到的訊息太多，OpenBot 已在此暫停回覆 10 分鐘。如果此號碼還關聯了另一個 OpenBot，請在手機上的 WhatsApp 中開啟「已關聯裝置」，然後登出你不用的 OpenBot。",
   "status.messaging.whatsappNotDelivered": "WhatsApp 沒有接受這條回答，所以對方沒有收到。",
   "status.messaging.whatsappPartlyDelivered": "WhatsApp 沒有接受這條回答的全部內容，所以對方只收到了一部分。",
   "status.messaging.whatsappOrchestratorName": "WhatsApp 排程助手",

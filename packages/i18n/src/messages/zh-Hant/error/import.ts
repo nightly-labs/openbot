@@ -65,7 +65,7 @@ export const messages = {
   "error.import.transferAgentInvalid": "檔案中的第 {number} 個助手無效，已跳過。",
   "error.import.transferSettingsInvalid": "檔案中的應用設定無效，因此未匯入。",
   "error.import.transferModelMissing":
-    "{name}：模型「{model}」在此處暫不可用，助手將使用預設模型。待其服務商就緒後請重新選擇該模型。",
+    "{name}：模型「{model}」在此處暫不可用，助手將使用預設模型。待其供應商就緒後請重新選擇該模型。",
   "error.import.transferSettingSkipped": "{name} 未匯入。{reason}",
   "error.import.transferRunsSkipped": "{name}：自動化任務「{routine}」的執行歷史未匯入。",
   "error.import.transferSharedSkillsSkipped": "無法讀取共享技能，因此檔案中不包含它們。",

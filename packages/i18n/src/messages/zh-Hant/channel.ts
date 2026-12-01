@@ -80,7 +80,7 @@ export const messages = {
   "channel.picture.edit": "編輯頻道圖片",
   "channel.picture.editor": "頻道圖片",
   "channel.picture.icon": "圖示",
-  "channel.picture.icons": "圖示列表",
+  "channel.picture.icons": "圖示清單",
   "channel.picture.reset": "顯示成員頭像",
   "channel.picture.colorLabel": "頻道顏色",
   "channel.picture.hueColor": "{hue} 頻道顏色",

@@ -4,9 +4,9 @@ import type { messages as source } from "../en/account";
 
 export const messages = {
   "account.menu.billing": "帳單",
-  "account.menu.sendFeedback": "傳送反饋",
+  "account.menu.sendFeedback": "傳送回饋",
   "account.menu.signOut": "登出",
-  "account.menu.signingOut": "正在退出…",
+  "account.menu.signingOut": "正在登出…",
   "account.menu.updateFailed": "無法更新 OpenBot。",
   "account.menu.signOutFailed": "無法登出。",
   "account.usage.title": "用量",
@@ -15,7 +15,7 @@ export const messages = {
   "account.usage.refreshTitle": "重新整理用量",
   "account.usage.loading": "正在載入用量…",
   "account.usage.empty": "沒有可顯示的用量",
-  "account.usage.providers": "服務商用量",
+  "account.usage.providers": "供應商用量",
   "account.usage.value.loading": "載入中…",
   "account.usage.value.unavailable": "不可用",
   "account.usage.notReported": "未報告額度上限",

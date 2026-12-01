@@ -20,7 +20,7 @@ export const messages = {
   "mobile.appLock.lockWithPhone": "手機鎖屏時",
   "mobile.appLock.lockAfter.footer": "從你離開 OpenBot 時開始計時。OpenBot 重新啟動時始終會鎖定。",
   "mobile.appLock.device.turnOnPrompt": "為 OpenBot 開啟 {method}",
-  "mobile.appLock.device.failed": "{method} 驗證未通過，請重試。",
+  "mobile.appLock.device.failed": "{method} 驗證未透過，請重試。",
   "mobile.appLock.device.unavailable": "請先在手機上設定鎖屏密碼。",
   "mobile.appLock.pinSetup.title": "PIN 碼",
   "mobile.appLock.pinSetup.enter": "輸入新的 4 位 PIN",
@@ -45,7 +45,7 @@ export const messages = {
   "mobile.appLock.lock.signOut": "登出",
   "mobile.appLock.lock.signOutTitle": "登出 OpenBot？",
   "mobile.appLock.lock.signOutBody":
-    "這會移除應用鎖，並在這台手機上登出。你可通過掃描桌面端 OpenBot 生成的新QR 碼重新連線。",
+    "這會移除應用鎖，並在這台手機上登出。你可透過掃描桌面版 OpenBot 生成的新QR 碼重新連線。",
   "mobile.appLock.lock.signedOut": "PIN 錯誤次數過多，OpenBot 已在這台手機上登出。",
   "mobile.appLock.lock.delete": "刪除數字",
   "mobile.appLock.lock.progress": { other: "已輸入 {count}/4 位" },

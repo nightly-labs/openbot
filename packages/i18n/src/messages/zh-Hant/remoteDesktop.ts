@@ -46,7 +46,7 @@ export const messages = {
   "remoteDesktop.setup.grantAccess": "授予 {name} 存取權限",
   "remoteDesktop.setup.grant": "授予",
   "remoteDesktop.setup.grantHelp":
-    "請保持 Sunshine 帳號在 Mac 上登入。在該帳號下前往「系統設定 → 隱私與安全性」授予權限。點「授予」會開啟一個輔助視窗，請把 Sunshine.app 拖入權限列表。",
+    "請保持 Sunshine 帳號在 Mac 上登入。在該帳號下前往「系統設定 → 隱私與安全性」授予權限。點「授予」會開啟一個輔助視窗，請把 Sunshine.app 拖入權限清單。",
   "remoteDesktop.setup.restartRequired":
     "Sunshine 需要重新啟動。請結束目前遠端桌面會話後重新檢查。活躍會話不會被重新啟動。",
   "remoteDesktop.setup.showInFinder": "在訪達中顯示 Sunshine",
@@ -65,7 +65,7 @@ export const messages = {
   "remoteDesktop.setup.testRemote": "測試遠端桌面",
   "remoteDesktop.setup.videoFailed": "測試影片連線失敗。",
   "remoteDesktop.setup.inputInstructions": "點選測試面板中的目標，然後輸入 {code}。滑鼠：{mouse}。鍵盤：{keyboard}。",
-  "remoteDesktop.setup.videoOnly": "僅測試影片。滑鼠和鍵盤測試需要更新後的 Sunshine 執行時。",
+  "remoteDesktop.setup.videoOnly": "僅測試影片。滑鼠和鍵盤測試需要更新後的 Sunshine 執行環境。",
   "remoteDesktop.setup.pictureConfirmed": "畫面已確認",
   "remoteDesktop.setup.seeDesktop": "我能看到我的桌面",
   "remoteDesktop.setup.seeTestPanel": "我能看到測試面板",

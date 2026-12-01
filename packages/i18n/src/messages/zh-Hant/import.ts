@@ -33,12 +33,12 @@ export const messages = {
   "import.guide.chooseNote": "在改動任何內容之前，你可以先看清裡面的助手。",
   "import.guide.hermesTitle": "把助手從 Hermes Agent 遷移過來",
   "import.guide.hermesLede":
-    "每個 Hermes 配置檔案會變成一個助手。你可以讀取這台電腦上的配置檔案，也可以讓 Hermes 中的匯出技能把它們打包成一個 .zip 檔案。",
+    "每個 Hermes 設定檔會變成一個助手。你可以讀取這台電腦上的設定檔，也可以讓 Hermes 中的匯出技能把它們打包成一個 .zip 檔案。",
   "import.guide.hermesLedeServer":
-    "每個 Hermes 配置檔案會變成一個助手。你可以讀取伺服器上的配置檔案，也可以讓 Hermes 中的匯出技能把它們打包成一個 .zip 檔案。",
+    "每個 Hermes 設定檔會變成一個助手。你可以讀取伺服器上的設定檔，也可以讓 Hermes 中的匯出技能把它們打包成一個 .zip 檔案。",
   "import.guide.hermesLedeExport":
-    "每個 Hermes 配置檔案會變成一個助手。Hermes 中的匯出技能會把它們打包成一個 .zip 檔案。",
-  "import.guide.hermesSetupLabel": "如何帶入配置檔案",
+    "每個 Hermes 設定檔會變成一個助手。Hermes 中的匯出技能會把它們打包成一個 .zip 檔案。",
+  "import.guide.hermesSetupLabel": "如何帶入設定檔",
   "import.guide.setupFolder": "讀取這台電腦",
   "import.guide.setupServer": "讀取伺服器",
   "import.guide.setupCommand": "用命令安裝",
@@ -47,7 +47,7 @@ export const messages = {
   "import.guide.readFolder": "讀取 Hermes 資料夾",
   "import.guide.readFolderMeta": "OpenBot 會讀取 ~/.hermes，不會改動其中任何內容。",
   "import.guide.readFolderNote":
-    "在改動任何內容之前，你可以先看到每個配置檔案的所有項目。MCP 伺服器也會一併帶入，但處於關閉狀態。",
+    "在改動任何內容之前，你可以先看到每個設定檔的所有項目。MCP 伺服器也會一併帶入，但處於關閉狀態。",
   "import.guide.copyCommand": "複製命令",
   "import.guide.commandCopied": "命令已複製",
   "import.guide.commandNote":
@@ -55,7 +55,7 @@ export const messages = {
   "import.guide.hermesSkillNote":
     "把它儲存為 ~/.hermes/skills/openbot-export/SKILL.md。Hermes 會在下一次對話中找到它。匯出內容不包含它本身。",
   "import.guide.hermesMessageNote":
-    "它會詢問要匯出哪些配置檔案，然後把 .zip 檔案儲存到「下載」。金鑰和 MCP 伺服器會留在 Hermes 中。",
+    "它會詢問要匯出哪些設定檔，然後把 .zip 檔案儲存到「下載」。金鑰和 MCP 伺服器會留在 Hermes 中。",
   "import.review.title": "{source} 匯出",
   "import.review.exported": "匯出於 {date}",
   "import.review.fileSize": "{size} 的檔案",
@@ -99,11 +99,11 @@ export const messages = {
   "import.source.grokNote": "在雲端。那裡的匯出助手會生成 .zip 檔案。",
   "import.source.transfer": "另一台 OpenBot 電腦",
   "import.source.transferNote": "用「遷移」可以一併移動助手和設定。",
-  "import.hermes.reading": "正在讀取 Hermes 配置檔案…",
+  "import.hermes.reading": "正在讀取 Hermes 設定檔…",
   "import.hermes.readFailed": "無法讀取 Hermes 資料夾",
-  "import.hermes.notFound": "這台電腦上沒有 Hermes 配置檔案",
+  "import.hermes.notFound": "這台電腦上沒有 Hermes 設定檔",
   "import.hermes.notFoundNote": "如果 Hermes 使用其他資料夾，例如由 HERMES_HOME 指定的資料夾，請選擇該資料夾。",
-  "import.hermes.notFoundServer": "這台伺服器上沒有 Hermes 配置檔案",
+  "import.hermes.notFoundServer": "這台伺服器上沒有 Hermes 設定檔",
   "import.hermes.notFoundServerNote":
     "OpenBot 讀取伺服器上的 Hermes 資料夾。要從這台電腦匯入 Hermes，請從 Hermes 匯出 .zip 檔案。",
   "import.hermes.chooseFolder": "選擇 Hermes 資料夾",
@@ -113,7 +113,7 @@ export const messages = {
   "import.hermes.caption": "{path} · 只讀 · .env 中的金鑰不會被複制",
   "import.hermes.items": { other: "{count} 個專案" },
   "import.hermes.importedBefore": "之前已匯入",
-  "import.hermes.rerunNote": "{name} 來自該配置檔案。它的對話會保留。",
+  "import.hermes.rerunNote": "{name} 來自該設定檔。它的對話會保留。",
   "import.hermes.rerunLabel": "如何處理 {name}",
   "import.hermes.update": "更新",
   "import.hermes.leave": "保持不變",
@@ -139,9 +139,9 @@ export const messages = {
   "import.hermes.item.history": "過往會話",
   "import.hermes.reason.defaultSoul": "這是 Hermes 的初始文字，因此該助手保留 OpenBot 的指令。",
   "import.hermes.reason.scripts": "它會執行自己的指令碼。只有在你信任這些程式碼時才允許。",
-  "import.hermes.reason.unsafeFile": "其中有機密檔案、私鑰或壓縮包。OpenBot 從不復制這些內容。",
+  "import.hermes.reason.unsafeFile": "其中有機密檔案、私鑰或壓縮檔。OpenBot 從不複製這些內容。",
   "import.hermes.reason.invalidSkill": "它的 SKILL.md 沒有有效的名稱和描述。",
-  "import.hermes.reason.duplicateSkill": "該配置檔案中的另一個技能有相同的名稱。",
+  "import.hermes.reason.duplicateSkill": "該設定檔中的另一個技能有相同的名稱。",
   "import.hermes.reason.builtIn": "它們隨 Hermes 一起提供。OpenBot 有自己的技能。",
   "import.hermes.reason.mcpOff": "它會以關閉狀態新增。檢查後，在 市場、應用 中開啟。",
   "import.hermes.reason.mcpNameTaken": "這裡已有同名的伺服器。",

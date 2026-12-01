@@ -21,7 +21,7 @@ export const messages = {
   "error.agent.toolCallUnknownToolSuggest":
     "工具未執行。tool_call 找不到此名稱的工具。完整名稱可能是 {name}。如果是，請使用該名稱再次傳送呼叫。",
   "error.agent.toolCallNullValue":
-    "工具未執行。{name} 在 {paths} 需要物件或列表，但這些列表項都以 null 到達。請再次傳送呼叫，並將每一項作為包含其 JSON 的字串傳入。",
+    "工具未執行。{name} 在 {paths} 需要物件或清單，但這些清單項都以 null 到達。請再次傳送呼叫，並將每一項作為包含其 JSON 的字串傳入。",
   "error.agent.toolDescribeUnknownNames":
     "tool_describe 未找到名為 {names} 的 OpenBot 工具。它只描述 openbot.tool_search 列出的 OpenBot 和瀏覽器工具，不描述 MCP 工具。",
   "error.agent.toolDescribeDiscoveryNames": "請直接呼叫 {names}。tool_describe 不描述發現工具。",
@@ -60,19 +60,19 @@ export const messages = {
   "error.agent.modelNotInProviderList": "所選的助手模型「{model}」不可用：{provider} 未列出該模型。",
   "error.agent.modelVariantNotListed":
     "所選的助手模型「{model}」不可用：{provider} 未列出該模型。請使用 {provider} 為該模型列出的以下值之一：{models}。",
-  "error.agent.modelProviderMismatch": "所選模型不屬於該服務商。",
+  "error.agent.modelProviderMismatch": "所選模型不屬於該供應商。",
   "error.agent.modelNotListed": "模型「{model}」不可用。可用模型：{models}。",
   "error.agent.providerNotListed": "目前沒有可用的 {provider} 模型，請呼叫 list_models 檢視可用模型。",
   "error.agent.creatorModelNotListed":
-    "你的模型「{model}」目前不在模型列表中，因此新智慧體無法使用它啟動。請幾秒後重試，或將 provider 和 model 設為 list_models 顯示的模型。",
+    "你的模型「{model}」目前不在模型清單中，因此新智慧體無法使用它啟動。請幾秒後重試，或將 provider 和 model 設為 list_models 顯示的模型。",
   "error.agent.reasoningEffortUnsupported": "模型「{model}」不支援推理強度「{effort}」。支援的強度：{efforts}。",
   "error.agent.reasoningEffortNotConfigurable": "模型「{model}」沒有推理強度設定，因此無法更改其推理強度。",
   "error.agent.noStartingModelInSettings":
-    "{provider} 沒有可用模型，其他已登入的服務商也沒有。請登入某個服務商，或在「伺服器設定 → 服務商」中更改預設服務商。",
+    "{provider} 沒有可用模型，其他已登入的供應商也沒有。請登入某個供應商，或在「伺服器設定 → 供應商」中更改預設供應商。",
   "error.agent.noStartingModel":
-    "{provider} 沒有可用模型，其他已登入的服務商也沒有。請登入某個服務商，或在「服務商與權限」中更改預設服務商。",
-  "error.agent.waitBeforeProviderChange": "請等目前輪次和佇列結束後再更改服務商。",
-  "error.agent.waitForTasksBeforeProviderChange": "該助手的任務正在執行，請等它們結束或先停止它們，再更改服務商。",
+    "{provider} 沒有可用模型，其他已登入的供應商也沒有。請登入某個供應商，或在「供應商與權限」中更改預設供應商。",
+  "error.agent.waitBeforeProviderChange": "請等目前輪次和佇列結束後再更改供應商。",
+  "error.agent.waitForTasksBeforeProviderChange": "該助手的任務正在執行，請等它們結束或先停止它們，再更改供應商。",
   "error.agent.waitBeforeClearContext": "請等目前輪次和佇列結束後再開始新對話。",
   "error.agent.waitBeforeCompactContext": "請等目前輪次和佇列結束後再壓縮上下文。",
   "error.agent.waitBeforeDeleteHistory": "請等目前輪次和佇列結束後再刪除歷史記錄。",
@@ -104,14 +104,14 @@ export const messages = {
     "{provider} 反覆壓縮上下文，但每次壓縮後仍然太滿，無法繼續，因此 OpenBot 停止了這一輪。請關閉此智慧體不需要的 MCP 伺服器或電腦操控，然後傳送一條訊息。如果你或智慧體更改過 {provider} 的壓縮時機，請撤銷該更改。",
   "error.agent.selectedGone": "所選的助手已不存在。",
   "error.agent.profileEndpointsChanged": "生成期間自定義端點發生了變更，請重試。",
-  "error.agent.profileInvalid": "服務商返回了無效的資料，請試著修改提示詞。",
+  "error.agent.profileInvalid": "供應商返回了無效的資料，請試著修改提示詞。",
   "error.agent.profileSectionUnavailable": "生成的章節不可用，請重試或手動選擇章節。",
   "error.agent.profileTimedOut": "資料生成超時，請重試。",
-  "error.agent.profileDisconnected": "生成資料時服務商連線斷開。",
-  "error.agent.profileToolUse": "服務商嘗試呼叫工具，請試著修改提示詞。",
-  "error.agent.profileFailed": "服務商無法生成資料，請重試。",
+  "error.agent.profileDisconnected": "生成資料時供應商連線斷開。",
+  "error.agent.profileToolUse": "供應商嘗試呼叫工具，請試著修改提示詞。",
+  "error.agent.profileFailed": "供應商無法生成資料，請重試。",
   "error.agent.profileTooLarge": "生成的資料過大，請使用更短的提示詞。",
-  "error.agent.profileNotStarted": "服務商無法開始生成資料。",
+  "error.agent.profileNotStarted": "供應商無法開始生成資料。",
   "error.agent.deletionBusy": "助手正在刪除中。",
   "error.agent.stopBeforeDelete": "請先停止該助手並取消它的排隊訊息，再刪除它。",
   "error.agent.deleteIncomplete": "助手資料未能完全移除，請重試刪除。",
@@ -129,7 +129,7 @@ export const messages = {
     "已儲存的助手資料 {id} 中「{field}」的值無法讀取，請先更新資料再啟動 OpenBot。",
   "error.agent.queueEditRejected": "佇列編輯被拒絕：{reason}",
   "error.agent.computerUseLocalOnly": "Computer Use 只能在執行該助手的電腦上更改。",
-  "error.agent.automationLocalOnly": "本地指令碼只能在執行該助手的電腦上允許。",
+  "error.agent.automationLocalOnly": "本機指令碼只能在執行該助手的電腦上允許。",
   "error.agent.newChatLocalOnly": "只有執行該助手的電腦才能讓它開始新對話。",
   "error.agent.quickAcknowledgementLocalOnly": "只有執行該助手的電腦才能更改該設定。",
   "error.agent.sideQuestionBusy": "同時進行的旁問過多，請稍後重試。",
@@ -140,17 +140,17 @@ export const messages = {
   "error.agent.busyMessageModeLocalOnly": "忙碌時訊息的處理方式只能在執行該助手的電腦上設定。",
   "error.agent.backupModelsLocalOnly": "備用模型只能在執行該助手的電腦上設定。",
   "error.agent.backupModelsAtLimit":
-    "現在沒有備用模型可以接手：每個備用模型都已達到使用上限，或剛剛失敗。同一帳號的模型可能共用一個上限。要現在繼續，請新增來自其他服務商或其他帳號的備用模型，或等待上限重置。",
+    "現在沒有備用模型可以接手：每個備用模型都已達到使用上限，或剛剛失敗。同一帳號的模型可能共用一個上限。要現在繼續，請新增來自其他供應商或其他帳號的備用模型，或等待上限重置。",
   "error.agent.taskLimitLocalOnly": "任務併發數只能在執行該助手的電腦上設定。",
-  "error.agent.localScriptsOff": "該助手不允許使用本地指令碼。",
+  "error.agent.localScriptsOff": "該助手不允許使用本機指令碼。",
   "error.agent.localScriptsRateLimited":
-    "過去一小時內本地指令碼向該助手傳送了 {limit} 條訊息或自動化任務請求，請稍後再試。",
-  "error.agent.automationOff": "該助手不允許本地指令碼執行它的自動化任務。",
+    "過去一小時內本機指令碼向該助手傳送了 {limit} 條訊息或自動化任務請求，請稍後再試。",
+  "error.agent.automationOff": "該助手不允許本機指令碼執行它的自動化任務。",
   "error.agent.automationPayloadTooLong": "載荷超過 {limit} 個字元。",
-  "error.agent.automationRateLimited": "過去一小時內本地指令碼執行了該助手的自動化任務 {limit} 次，請稍後再試。",
-  "error.agent.workspaceOnlyMacOnly": "該服務商的「僅工作區」僅在 macOS 上可用，請在助手設定中選擇完全訪問。",
+  "error.agent.automationRateLimited": "過去一小時內本機指令碼執行了該助手的自動化任務 {limit} 次，請稍後再試。",
+  "error.agent.workspaceOnlyMacOnly": "該供應商的「僅工作區」僅在 macOS 上可用，請在助手設定中選擇完全訪問。",
   "error.agent.lowMemory":
-    "該伺服器記憶體不足。你的訊息會在佇列中等待，記憶體釋放後自動開始。更大的套餐可為伺服器提供更多記憶體。",
+    "該伺服器記憶體不足。你的訊息會在佇列中等待，記憶體釋放後自動開始。更大的方案可為伺服器提供更多記憶體。",
   "error.agent.lowMemoryServer": "該伺服器記憶體不足。你的訊息會在佇列中等待，記憶體釋放後自動開始。",
   "error.agent.workspaceOnlyToolMissing":
     "「僅工作區」需要 {tool}，但 OpenBot 沒有找到它。請安裝它，或在助手設定中選擇完全訪問。",
@@ -159,16 +159,16 @@ export const messages = {
   "error.agent.codexSandboxLinkRefused":
     "此助手的一個資料夾路徑經過一個「僅工作區」助手可以更改的連結，因此「僅工作區」無法使用它。請刪除該連結，或在助手設定中選擇「先詢問」或「完全訪問」。",
   "error.agent.claudeSandboxUnavailable":
-    "「僅工作區」需要 Claude 沙盒，但 Claude 無法在這台電腦上啟動它：{reason}。請在助手設定中選擇完全訪問或其他服務商。",
+    "「僅工作區」需要 Claude 沙盒，但 Claude 無法在這台電腦上啟動它：{reason}。請在助手設定中選擇完全訪問或其他供應商。",
   "error.agent.claudeNoSandbox":
-    "Claude 無法在這台電腦上使用沙盒，因此「僅工作區」對它不可用。請在助手設定中選擇完全訪問或其他服務商。",
+    "Claude 無法在這台電腦上使用沙盒，因此「僅工作區」對它不可用。請在助手設定中選擇完全訪問或其他供應商。",
   "error.agent.claudeSandboxBlocked":
-    "「僅工作區」需要 Claude 沙盒，但 Claude 無法在這台電腦上啟動它，所以助手的命令會失敗。請在助手設定中選擇完全訪問或其他服務商。",
+    "「僅工作區」需要 Claude 沙盒，但 Claude 無法在這台電腦上啟動它，所以助手的命令會失敗。請在助手設定中選擇完全訪問或其他供應商。",
   "error.agent.screenCaptureOff": "該助手的截圖功能已關閉，使用者可以在助手設定中開啟 Computer Use。",
   "error.agent.screenCaptureUnavailable": "這台電腦不支援截圖。",
   "error.agent.screenCaptureShared": "在 Slack、Discord、Telegram 對話中無法使用截圖，因為其他人也會收到這些檔案。",
   "error.agent.screenCaptureDeclined": "使用者未允許本次截圖，沒有擷取任何內容。",
-  "error.agent.creditMediaDeclined": "使用者未允許此次生成。未花費任何積分。",
+  "error.agent.creditMediaDeclined": "使用者未允許此次生成。未花費任何點數。",
   "error.agent.creditMediaNotSaved": "檔案已生成，但 OpenBot 無法將其儲存到聊天中。",
   "error.agent.mcpServerDeclined": "使用者未允許這次 MCP 伺服器更改，未做任何更改。",
   "error.agent.mcpToolDeclined": "使用者未允許這次 MCP 工具呼叫，工具沒有執行。",
@@ -176,7 +176,7 @@ export const messages = {
   "error.agent.mcpServerKeysMove":
     "MCP 伺服器 {name} 儲存著目前伺服器的金鑰。請讓使用者在「市場 → 應用 → {name}」中更改它的地址、命令、引數或傳輸方式。",
   "error.agent.mcpServerHeadersNeedHttp":
-    "MCP 伺服器 {name} 執行本地命令，因此不接受標頭。請讓使用者在「市場 → 應用 → {name}」中輸入它的金鑰。",
+    "MCP 伺服器 {name} 執行本機命令，因此不接受標頭。請讓使用者在「市場 → 應用 → {name}」中輸入它的金鑰。",
   "error.agent.mcpServerHeadersNeedPerson":
     "只有此 OpenBot 的使用者可以在與你的聊天中提供 MCP 伺服器 {name} 的金鑰。請讓使用者在「市場 → 應用 → {name}」中輸入金鑰。",
   "error.agent.mcpServerBuiltIn":

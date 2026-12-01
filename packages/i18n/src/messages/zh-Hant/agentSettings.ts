@@ -3,11 +3,11 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/agentSettings";
 
 export const messages = {
-  "agentSettings.session.title": "服務商設定",
-  "agentSettings.session.readFailed": "無法讀取服務商設定。",
+  "agentSettings.session.title": "供應商設定",
+  "agentSettings.session.readFailed": "無法讀取供應商設定。",
   "agentSettings.session.pending": "已儲存的更改將在下一輪開始前生效。",
   "agentSettings.session.unavailable": "已儲存的值 {value} 不可用，請選擇其他值或重置。",
-  "agentSettings.session.effective": "服務商目前值：{value}",
+  "agentSettings.session.effective": "供應商目前值：{value}",
   "agentSettings.session.reset": "重置設定",
   "agentSettings.session.resetNamed": "重置 {name}",
   "agentSettings.label": "助手設定",
@@ -78,7 +78,7 @@ export const messages = {
   "agentSettings.backupModels.valueCount": { one: "{mode} · {count}", other: "{mode} · {count}" },
   "agentSettings.backupModels.intro": "如果 {model} 在 {name} 開始輸出之前就用完了額度，{name} 會詢問你要用哪個模型。",
   "agentSettings.backupModels.introAutomatic":
-    "如果 {model} 用完了額度，{name} 會按順序切換到第一個可用模型。如果 {model} 在 {name} 開始輸出之前出現服務商錯誤，{name} 也會切換。",
+    "如果 {model} 用完了額度，{name} 會按順序切換到第一個可用模型。如果 {model} 在 {name} 開始輸出之前出現供應商錯誤，{name} 也會切換。",
   "agentSettings.backupModels.ask": "切換前詢問",
   "agentSettings.backupModels.order": "順序",
   "agentSettings.backupModels.listLabel": "備用模型（按順序）",
@@ -92,7 +92,7 @@ export const messages = {
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":
-    "{name} 開始工作後若因用量上限停止，會用順序中第一個可用的模型繼續同一項工作。額度重置後會回到 {model}；出現服務商錯誤時，則在 10 分鐘後回到 {model}。",
+    "{name} 開始工作後若因用量上限停止，會用順序中第一個可用的模型繼續同一項工作。額度重置後會回到 {model}；出現供應商錯誤時，則在 10 分鐘後回到 {model}。",
   "agentSettings.groups.brain": "核心",
   "agentSettings.groups.knows": "已知",
   "agentSettings.groups.does": "行為",
@@ -149,7 +149,7 @@ export const messages = {
   "agentSettings.runtime.workingDirectory": "工作目錄",
   "agentSettings.runtime.notAvailable": "暫不可用",
   "agentSettings.runtime.fullAccessNote": "助手可從其工作區和共享資料夾獲得完整的電腦存取權限。",
-  "agentSettings.runtime.askNote": "在呼叫 OpenBot 工具、釋出站點，以及服務商要求批准時，它會先詢問你。",
+  "agentSettings.runtime.askNote": "在呼叫 OpenBot 工具、發布站點，以及供應商要求批准時，它會先詢問你。",
   "agentSettings.runtime.fullNote": "除非它主動提問，否則執行操作時不再詢問。",
 
   "agentSettings.access.workspace": "僅工作區",
@@ -193,7 +193,7 @@ export const messages = {
   "agentSettings.fullAccess.askTitle": "允許該助手在其工作區之外工作？",
   "agentSettings.fullAccess.description":
     "助手將能讀取、修改和刪除你的帳號可訪問的任何檔案，執行任何命令，並訪問網路。一條理解錯的指令或一個惡意網頁，就可能波及你的個人檔案。",
-  "agentSettings.fullAccess.noApproval": "助手執行命令、修改檔案、使用工具和釋出站點時都不會再先詢問你。",
+  "agentSettings.fullAccess.noApproval": "助手執行命令、修改檔案、使用工具和發布站點時都不會再先詢問你。",
   "agentSettings.fullAccess.confirm": "允許完全訪問",
   "agentSettings.fullAccess.askConfirm": "使用「先詢問」",
 
@@ -217,7 +217,7 @@ export const messages = {
     "Computer Use 和 OpenBot 瀏覽器不受該限制；你可以在下方關閉 Computer Use。",
   "agentSettings.computerUse.title": "Computer Use",
   "agentSettings.computerUse.description": "允許該助手控制這台電腦上的應用",
-  "agentSettings.automation.title": "本地指令碼",
+  "agentSettings.automation.title": "本機指令碼",
   "agentSettings.automation.description": "允許主機上的指令碼傳送訊息、執行自動化任務、回答問題，以及接受或拒絕批准",
   "agentSettings.agentNewChat.title": "助手自行開始新對話",
   "agentSettings.agentNewChat.description": "對話變長時，讓助手自行開始新對話。它會先儲存筆記。",
@@ -226,14 +226,14 @@ export const messages = {
   "agentSettings.builtinMemory.title": "OpenBot 記憶",
   "agentSettings.builtinMemory.description":
     "助手會儲存並讀取自己的記憶。關閉後只使用記憶應用，例如 Mem0。已儲存的記憶會保留。",
-  "agentSettings.browserProfile.label": "瀏覽器配置檔案",
+  "agentSettings.browserProfile.label": "瀏覽器設定檔",
   "agentSettings.browserProfile.shared": "共享",
   "agentSettings.browserProfile.agent": "僅該助手",
   "agentSettings.browserProfile.missing": "已刪除的配置",
   "agentSettings.browserProfile.new": "新建配置",
-  "agentSettings.browserProfile.manageTitle": "瀏覽器配置檔案",
+  "agentSettings.browserProfile.manageTitle": "瀏覽器設定檔",
   "agentSettings.browserProfile.manageDescription":
-    "每個配置都有各自的登入狀態和 Cookie。更改後，助手已開啟的標籤頁會關閉。",
+    "每個配置都有各自的登入狀態和 Cookie。更改後，助手已開啟的分頁會關閉。",
   "agentSettings.browserProfile.manage": "管理",
   "agentSettings.browserProfile.movedNote": "網站登入狀態保留在舊配置中。助手必須重新登入這些網站。",
   "agentSettings.runtime.workspaceEnforcedProcess":

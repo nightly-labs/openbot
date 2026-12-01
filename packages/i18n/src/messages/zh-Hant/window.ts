@@ -3,8 +3,8 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/window";
 
 export const messages = {
-  "window.localHostTitle": "OpenBot 本地主機",
-  "window.localClientTitle": "OpenBot 本地用戶端",
+  "window.localHostTitle": "OpenBot 本機主機",
+  "window.localClientTitle": "OpenBot 本機用戶端",
   "window.computerUsePermissionTitle": "開啟 Computer Use",
   "window.rendererStoppedTitle": "OpenBot 已停止工作",
   "window.rendererStoppedBody": "視窗多次停止執行。你的聊天已儲存，智慧體仍在繼續工作。",

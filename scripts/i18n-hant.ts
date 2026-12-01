@@ -50,6 +50,37 @@ const TAIWAN_TERMS: readonly (readonly [string, string])[] = [
   ["文本", "文字"],
   ["移動端", "行動裝置"],
   ["客戶端", "用戶端"],
+  ["計算機", "電腦"],
+  ["套餐", "方案"],
+  ["充值", "儲值"],
+  ["反饋", "回饋"],
+  ["服務商", "供應商"],
+  ["請求頭", "請求標頭"],
+  ["鑑權", "驗證"],
+  ["壓縮包", "壓縮檔"],
+  ["選單欄", "選單列"],
+  ["擴充套件程式", "擴充功能"],
+  ["擴充套件", "擴充功能"],
+  ["前台", "前景"],
+  ["滾動", "捲動"],
+  ["條形圖", "長條圖"],
+  ["積分", "點數"],
+  ["回撥", "回呼"],
+  ["標籤頁", "分頁"],
+  ["拖拽", "拖曳"],
+  ["私聊", "私訊"],
+  ["舉報", "檢舉"],
+  ["撤回", "收回"],
+  ["手機端", "手機版"],
+  ["桌面端", "桌面版"],
+  ["服務端", "伺服器端"],
+  ["數據", "資料"],
+  ["復制", "複製"],
+  ["協議", "協定"],
+  ["本地", "本機"],
+  ["釋出", "發布"],
+  ["列表", "清單"],
+  ["打開", "開啟"],
   ["“", "「"],
   ["”", "」"],
   ["‘", "『"],
@@ -59,12 +90,33 @@ const TAIWAN_TERMS: readonly (readonly [string, string])[] = [
 interface SenseTerm {
   readonly from: string;
   readonly to: string;
-  readonly keepWhenEnglish: RegExp;
+  readonly appliesTo: (english: string) => boolean;
 }
 
+const unless =
+  (pattern: RegExp) =>
+  (english: string): boolean =>
+    !pattern.test(english);
+
+const only =
+  (pattern: RegExp) =>
+  (english: string): boolean =>
+    pattern.test(english);
+
 const SENSE_TERMS: readonly SenseTerm[] = [
-  { from: "專案", to: "項目", keepWhenEnglish: /project/iu },
-  { from: "資料庫", to: "檔案庫", keepWhenEnglish: /database|\bSQL\b/iu },
+  { from: "專案", to: "項目", appliesTo: unless(/project/iu) },
+  { from: "資料庫", to: "檔案庫", appliesTo: unless(/database|\bSQL\b/iu) },
+  { from: "通過", to: "透過", appliesTo: unless(/\bpass(es|ed)?\b|approv|accept|integrity|verified/iu) },
+  {
+    from: "退出",
+    to: "登出",
+    appliesTo: only(/^(?!.*\b(quit|leaves?|left|exit)).*\b(sign|log)(s|ed|ged|ing|ging)?\b[^.]{0,40}?\bout\b/isu),
+  },
+  { from: "退出", to: "離開", appliesTo: only(/^(?!.*\b(quit|exit|sign|log)).*\b(leaves?|left)\b/isu) },
+  { from: "執行時", to: "執行環境", appliesTo: only(/runtime/iu) },
+  { from: "話題", to: "討論串", appliesTo: only(/thread/iu) },
+  { from: "配置檔案", to: "設定檔", appliesTo: only(/profile/iu) },
+  { from: "後台", to: "背景", appliesTo: only(/background/iu) },
 ];
 
 const CATALOG_ENTRY = /"([^"\n]+)"(:\s*)"((?:[^"\\\n]|\\.)*)"/gu;
@@ -105,7 +157,7 @@ function withSenseTerms(text: string, english: ReadonlyMap<string, string>): str
     const source = english.get(key) ?? "";
     let converted = value;
     for (const term of SENSE_TERMS) {
-      if (!term.keepWhenEnglish.test(source)) converted = converted.replaceAll(term.from, term.to);
+      if (term.appliesTo(source)) converted = converted.replaceAll(term.from, term.to);
     }
     return converted === value ? entry : `"${key}"${separator}"${converted}"`;
   });

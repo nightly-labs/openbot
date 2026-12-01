@@ -28,8 +28,8 @@ export const messages = {
   "common.download": "下載",
   "common.removing": "移除中…",
   "common.sending": "傳送中…",
-  "common.scrollLeft": "向左滾動",
-  "common.scrollRight": "向右滾動",
-  "common.scrollUp": "向上滾動",
-  "common.scrollDown": "向下滾動",
+  "common.scrollLeft": "向左捲動",
+  "common.scrollRight": "向右捲動",
+  "common.scrollUp": "向上捲動",
+  "common.scrollDown": "向下捲動",
 } as const satisfies PartialTranslation<typeof source>;

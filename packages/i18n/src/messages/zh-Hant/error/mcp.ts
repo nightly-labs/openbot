@@ -3,7 +3,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/mcp";
 
 export const messages = {
-  "error.mcp.redirectByName": "無法通過名稱訪問該地址。",
+  "error.mcp.redirectByName": "無法透過名稱訪問該地址。",
   "error.mcp.redirectNotSignIn": "該地址不屬於任何登入流程。",
   "error.mcp.redirectRefused": "登入被拒絕，請返回 OpenBot 重試。",
   "error.mcp.redirectNoSignIn": "此登入已失效。請返回 OpenBot，重新開始登入。",

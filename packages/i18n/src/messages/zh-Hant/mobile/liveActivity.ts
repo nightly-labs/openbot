@@ -35,7 +35,7 @@ export const messages = {
   "mobile.liveActivity.error.answer": "無法傳送回答",
   "mobile.liveActivity.error.answerFallback": "請開啟該對話並在其中回答。",
   "mobile.liveActivity.error.decision": "無法傳送決定",
-  "mobile.liveActivity.error.decisionFallback": "請在桌面端開啟該請求。",
+  "mobile.liveActivity.error.decisionFallback": "請在桌面版開啟該請求。",
   "mobile.liveActivity.island.taskWorking": "正在處理你的請求",
   "mobile.liveActivity.island.questionHeader": "你的助手有問題",
   "mobile.liveActivity.island.questionText": "開啟 OpenBot 來回答這個問題。",

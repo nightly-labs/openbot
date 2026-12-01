@@ -16,7 +16,7 @@ export const messages = {
   "error.update.checkStalled": "更新檢查停止響應，請重試。",
   "error.update.checkOffline": "無法連線更新服務，請檢查網路後重試。",
   "error.update.checkUnavailable": "更新服務沒有響應，OpenBot 會在幾分鐘後自動重試。",
-  "error.update.checkNoRelease": "未找到適用於該平台的已釋出更新，OpenBot 會在幾分鐘後自動重試。",
+  "error.update.checkNoRelease": "未找到適用於該平台的已發布更新，OpenBot 會在幾分鐘後自動重試。",
   "error.update.managedByNix": "該 OpenBot 副本的更新由 Nix 安裝。請用 Nix 更新。",
   "error.update.managedByHost": "這台 Mac 的更新由主機安裝。更新會保持就緒，等主機維護執行時安裝。",
   "error.update.siblingSession":

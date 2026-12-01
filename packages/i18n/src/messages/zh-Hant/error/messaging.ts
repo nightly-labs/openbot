@@ -24,7 +24,7 @@ export const messages = {
   "error.messaging.whatsappTooManySenders": "一個 WhatsApp 號碼最多可允許 200 個聯絡人和群組。",
   "error.messaging.whatsappNumberNotFound":
     "此號碼沒有 WhatsApp 帳號。請連同國家程式碼一起輸入，例如 +44 7700 900123。",
-  "error.messaging.whatsappSenderNotFound": "此聯絡人或群組已不在列表中。",
+  "error.messaging.whatsappSenderNotFound": "此聯絡人或群組已不在清單中。",
   "error.messaging.whatsappRequestEnded": "該請求已結束。請讓對方重新發訊息以取得新程式碼。",
   "error.messaging.memoryLimit": "一個已連線的工作區最多可有 {limit} 條記憶，請先刪除一條。",
 } as const satisfies PartialTranslation<typeof source>;
