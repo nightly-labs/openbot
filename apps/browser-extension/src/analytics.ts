@@ -38,7 +38,7 @@ interface ExtensionEvents {
   agent_action: { action: "create"; result: Result };
   channel_action: { action: "created"; result: Result };
   folder_action: { action: "created"; result: Result };
-  agent_input_action: { kind: "prompt"; decision: "answered"; result: Result };
+  agent_input_action: { kind: "prompt" | "approval"; decision: "answered" | "accept" | "decline"; result: Result };
   x_reply_action: { action: XReplyAction; attempts?: number; reached?: boolean };
   browser_sharing_action: { action: "site_removed" | "enabled" | "disabled" };
   browser_sharing_ask: { kind: AskKind; choice: AskChoice | "timeout" };
@@ -63,7 +63,7 @@ const EVENT_RULES: Rules = {
   agent_action: { action: ["create"], result: RESULTS },
   channel_action: { action: ["created"], result: RESULTS },
   folder_action: { action: ["created"], result: RESULTS },
-  agent_input_action: { kind: ["prompt"], decision: ["answered"], result: RESULTS },
+  agent_input_action: { kind: ["prompt", "approval"], decision: ["answered", "accept", "decline"], result: RESULTS },
   x_reply_action: { action: X_REPLY_ACTIONS, attempts: "count", reached: "boolean" },
   browser_sharing_action: { action: ["site_removed", "enabled", "disabled"] },
   browser_sharing_ask: { kind: ASK_KINDS, choice: [...ASK_CHOICES, "timeout"] },
