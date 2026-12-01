@@ -132,7 +132,7 @@ export class ProbeAccountLive extends AccountLive {
     cursors.set(key, opened);
     sql.exec = (query, ...bindings) => {
       const cursor = exec(query, ...bindings);
-      if (!query.includes("__miniflare_")) opened.push(cursor);
+      if (query.includes("truth_")) opened.push(cursor);
       return cursor;
     };
     super(ctx, env);
