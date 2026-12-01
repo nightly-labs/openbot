@@ -166,6 +166,8 @@ export const messages = {
     "Claude 無法在這台電腦上使用沙盒，因此「僅工作區」對它不可用。請在助手設定中選擇完全訪問或其他供應商。",
   "error.agent.claudeSandboxBlocked":
     "「僅工作區」需要 Claude 沙盒，但 Claude 無法在這台電腦上啟動它，所以助手的命令會失敗。請在助手設定中選擇完全訪問或其他供應商。",
+  "error.agent.claudeSkillsBlocked":
+    "你所在組織的 Claude 設定不允許此智慧體在這台電腦上使用其技能。智慧體仍可聊天並使用其他工具。",
   "error.agent.screenCaptureOff": "該助手的截圖功能已關閉，使用者可以在助手設定中開啟 Computer Use。",
   "error.agent.screenCaptureUnavailable": "這台電腦不支援截圖。",
   "error.agent.screenCaptureShared": "在 Slack、Discord、Telegram 對話中無法使用截圖，因為其他人也會收到這些檔案。",
