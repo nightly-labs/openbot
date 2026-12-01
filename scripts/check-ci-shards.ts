@@ -6,7 +6,6 @@ import { parse } from "yaml";
 
 const WORKFLOW = resolve(import.meta.dirname, "..", ".github/workflows/ci.yml");
 const PASS_ACTION = "./.github/actions/ci-pass";
-const SHARD_CONDITION = /matrix\.shard == (\d+)/;
 const BUILD_SHARD: Readonly<Record<string, number>> = { api: 1 };
 
 const Scalar = Schema.Union([Schema.String, Schema.Number, Schema.Boolean]);
@@ -30,7 +29,12 @@ const Job = Schema.Struct({
 const Workflow = Schema.Struct({ jobs: Schema.Record(Schema.String, Job) });
 type WorkflowStep = typeof Step.Type;
 
-type Placement = { job: string; step: string; shard: number };
+type Placement = { job: string; step: string; shard: number; rest: string | undefined };
+type Condition =
+  | { state: "none"; rest: string | undefined }
+  | { state: "valid"; shard: number }
+  | { state: "fixable"; shard: number; rest: string | undefined }
+  | { state: "invalid" };
 
 const logger = createOpenBotLogger("check-ci-shards");
 const fix = process.argv.includes("--fix");
@@ -52,14 +56,31 @@ function shardCount(shards: ReadonlyArray<typeof Scalar.Type> | string): number 
   return list.split(",").length;
 }
 
+function readCondition(value: WorkflowStep["if"]): Condition {
+  if (value === undefined) return { state: "none", rest: undefined };
+  const text = String(value).trim();
+  const inner = text.startsWith("${{") && text.endsWith("}}") ? text.slice(3, -2).trim() : text;
+  if (!text.includes("matrix.shard")) return { state: "none", rest: inner };
+  const plain = /^matrix\.shard == (\d+) \|\| matrix\.shard == 0$/.exec(text);
+  if (plain) return { state: "valid", shard: Number(plain[1]) };
+  const wrapped = /^\$\{\{ \((.*)\) && \(matrix\.shard == (\d+) \|\| matrix\.shard == 0\) \}\}$/.exec(text);
+  if (wrapped && !(wrapped[1] ?? "").includes("matrix.shard")) return { state: "valid", shard: Number(wrapped[2]) };
+  const oldPlain = /^matrix\.shard == (\d+)$/.exec(text);
+  if (oldPlain) return { state: "fixable", shard: Number(oldPlain[1]), rest: undefined };
+  const oldWrapped = /^\$\{\{ \((.*)\) && matrix\.shard == (\d+) \}\}$/.exec(text);
+  if (oldWrapped && !(oldWrapped[1] ?? "").includes("matrix.shard"))
+    return { state: "fixable", shard: Number(oldWrapped[2]), rest: oldWrapped[1] ?? "true" };
+  return { state: "invalid" };
+}
+
 function shardOf(step: WorkflowStep): number | undefined {
-  const match = typeof step.if === "string" ? SHARD_CONDITION.exec(step.if) : null;
-  return match ? Number(match[1]) : undefined;
+  const condition = readCondition(step.if);
+  return condition.state === "valid" || condition.state === "fixable" ? condition.shard : undefined;
 }
 
 function place(text: string, placements: readonly Placement[]): string {
   const lines = text.split("\n");
-  for (const { job, step, shard } of placements) {
+  for (const { job, step, shard, rest } of placements) {
     const start = lines.indexOf(`  ${job}:`);
     let end = start + 1;
     while (end < lines.length && !/^ {2}[a-z0-9-]+:$/.test(lines[end] ?? "")) end += 1;
@@ -68,17 +89,13 @@ function place(text: string, placements: readonly Placement[]): string {
     let next = at + 1;
     while (next < end && !(lines[next] ?? "").startsWith("      - ")) next += 1;
     const condition = lines.findIndex((line, index) => index > at && index < next && line.startsWith("        if: "));
-    if (condition === -1) {
-      lines.splice(at + 1, 0, `        if: matrix.shard == ${shard} || matrix.shard == 0`);
+    const term = `matrix.shard == ${shard} || matrix.shard == 0`;
+    if (condition === -1 || rest === undefined) {
+      if (condition === -1) lines.splice(at + 1, 0, `        if: ${term}`);
+      else lines[condition] = `        if: ${term}`;
       continue;
     }
-    const expression = (lines[condition] ?? "").slice("        if: ".length).trim();
-    const unwrapped =
-      expression.startsWith("${{") && expression.endsWith("}}") ? expression.slice(3, -2).trim() : expression;
-    const inner = unwrapped
-      .replace(/^\((.*)\) && matrix\.shard == \d+$/, "$1")
-      .replace(/^matrix\.shard == \d+$/, "true");
-    lines[condition] = `        if: \${{ (${inner}) && (matrix.shard == ${shard} || matrix.shard == 0) }}`;
+    lines[condition] = `        if: \${{ (${rest}) && (${term}) }}`;
   }
   return lines.join("\n");
 }
@@ -107,18 +124,30 @@ for (const [id, job] of Object.entries(workflow.jobs)) {
   let blockShard: number | undefined;
   steps.forEach((step, index) => {
     if (index < first || step.uses === PASS_ACTION) return;
-    if (usesShard(step)) {
-      blockShard = shardOf(step);
-      if (blockShard !== undefined && !String(step.if).includes("matrix.shard == 0")) {
-        if (fix && step.name !== undefined) placements.push({ job: id, step: step.name, shard: blockShard });
-        else
-          problems.push(
-            `${id}: "${label(step, index)}" has no "|| matrix.shard == 0", so it does not run on ubuntu-latest. ` +
-              'Run "bun run check:ci-shards --fix". See docs/ci-runners.md#speed.',
-          );
-      }
+    const condition = readCondition(step.if);
+    if (condition.state === "invalid") {
+      problems.push(
+        `${id}: "${label(step, index)}" has a shard condition that this check cannot read. Write it as ` +
+          '"matrix.shard == <n> || matrix.shard == 0", or as the expression "(<condition>) && (matrix.shard == <n> || matrix.shard == 0)".',
+      );
       return;
     }
+    if (condition.state === "fixable") {
+      blockShard = condition.shard;
+      if (fix && step.name !== undefined)
+        placements.push({ job: id, step: step.name, shard: condition.shard, rest: condition.rest });
+      else
+        problems.push(
+          `${id}: "${label(step, index)}" has no "|| matrix.shard == 0", so it does not run on ubuntu-latest. ` +
+            'Run "bun run check:ci-shards --fix". See docs/ci-runners.md#speed.',
+        );
+      return;
+    }
+    if (condition.state === "valid") {
+      blockShard = condition.shard;
+      return;
+    }
+    if (usesShard(step)) return;
     const name = label(step, index);
     if (!fix || step.name === undefined) {
       problems.push(
@@ -132,7 +161,7 @@ for (const [id, job] of Object.entries(workflow.jobs)) {
         BUILD_SHARD[id] ?? [...load.entries()].reduce((best, entry) => (entry[1] < best[1] ? entry : best))[0];
       load.set(blockShard, (load.get(blockShard) ?? 0) + 1);
     }
-    placements.push({ job: id, step: step.name, shard: blockShard });
+    placements.push({ job: id, step: step.name, shard: blockShard, rest: condition.rest });
   });
 }
 
