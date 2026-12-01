@@ -187,6 +187,8 @@ export const messages = {
     "이 컴퓨터에서는 Claude가 샌드박스를 사용할 수 없어서 워크스페이스 전용 모드가 작동하지 않아요. 에이전트 설정에서 전체 접근 권한이나 다른 제공자를 선택하세요.",
   "error.agent.claudeSandboxBlocked":
     "워크스페이스 전용 모드에는 Claude 샌드박스가 필요하지만 이 컴퓨터에서는 Claude가 샌드박스를 시작할 수 없어서 에이전트의 명령이 실패해요. 에이전트 설정에서 전체 접근 권한이나 다른 제공자를 선택하세요.",
+  "error.agent.claudeSkillsBlocked":
+    "조직의 Claude 설정 때문에 이 컴퓨터에서는 이 에이전트가 스킬을 사용할 수 없습니다. 에이전트는 계속 채팅하고 다른 도구를 사용할 수 있습니다.",
   "error.agent.screenCaptureOff":
     "이 에이전트는 화면 캡처가 꺼져 있어요. 사용자가 에이전트 설정에서 컴퓨터 제어를 켤 수 있어요.",
   "error.agent.screenCaptureUnavailable": "이 컴퓨터에서는 화면 캡처를 사용할 수 없어요.",
