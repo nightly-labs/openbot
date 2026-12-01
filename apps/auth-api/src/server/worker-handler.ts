@@ -39,6 +39,12 @@ import {
   retryPendingHostStateInvalidations,
 } from "./remote-control-plane";
 import { SalesAnalyticsDelivery } from "./sales-analytics-delivery";
+import {
+  sessionTruthPruneUsers,
+  syncSessionTruthUsers,
+  tickSessionTruthMinute,
+  tickSessionTruthSweep,
+} from "./session-truth";
 import { checkSignalEntry, SIGNAL_ENTRY_CRON, type SignalEntryBindings } from "./signal-entry-failover";
 import type { WorkerBindings } from "./types";
 
@@ -190,7 +196,12 @@ export function createWorkerHandler(
         Partial<
           Pick<
             WorkerBindings,
-            "SITES" | HostedServerTickBindingKey | "BILLING_DB" | "BILLING_D1_MODE" | "BILLING_D1_BACKFILL_ROWS"
+            | "SITES"
+            | HostedServerTickBindingKey
+            | SessionTruthBindingKey
+            | "BILLING_DB"
+            | "BILLING_D1_MODE"
+            | "BILLING_D1_BACKFILL_ROWS"
           > &
             SignalEntryBindings
         >,
@@ -206,6 +217,7 @@ export function createWorkerHandler(
           runApiEffect(Effect.exit(retryPendingHostStateInvalidations(bindings, controller.scheduledTime))),
           runApiEffect(Effect.exit(deliverRemoteAuthEvents(bindings, controller.scheduledTime))),
           billingCopy,
+          runApiEffect(tickSessionTruthMinute(bindings, controller.scheduledTime)),
           runApiEffect(
             Effect.exit(
               retryPendingHostTruthSyncs(bindings, controller.scheduledTime).pipe(
@@ -226,12 +238,18 @@ export function createWorkerHandler(
         yield* pruneExpiredRateLimits(bindings.DB, now).pipe(
           Effect.catch(() => Effect.sync(() => console.warn("Rate limit retention failed."))),
         );
-        return isAuthRetentionRun(now) ? yield* prune(bindings.DB, now) : null;
+        return isAuthRetentionRun(now)
+          ? yield* prune(
+              bindings.DB,
+              now,
+              sessionTruthPruneUsers(bindings) ? (userIds) => syncSessionTruthUsers(bindings, userIds) : null,
+            )
+          : null;
       });
       const [retention, sites] = await runApiEffect(
         Effect.all(
           [
-            Effect.exit(hostingThenRetention),
+            Effect.exit(hostingThenRetention.pipe(Effect.ensuring(tickSessionTruthSweep(bindings, now)))),
             Effect.exit(
               bindings.SITES ? new HostedSiteService(bindings.DB, bindings.SITES).cleanup(now) : Effect.succeed(null),
             ),
@@ -277,6 +295,8 @@ export function createWorkerHandler(
     },
   } satisfies ExportedHandler<WorkerBindings>;
 }
+
+type SessionTruthBindingKey = "SESSION_TRUTH_MODE" | "SESSION_TRUTH_COMPARE_SAMPLE" | "SESSION_TRUTH_SWEEP_USERS";
 
 const STRICT_TRANSPORT_SECURITY = "Strict-Transport-Security";
 

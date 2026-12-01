@@ -84,7 +84,8 @@
     "ACCOUNT_LIVE_MODE": "on",
     "ACCOUNT_LIVE_TICKETS": "on",
     "HOST_LIVE_MODE": "on",
-    "BILLING_D1_MODE": "off"
+    "BILLING_D1_MODE": "off",
+    "SESSION_TRUTH_MODE": "off"
   },
   "durable_objects": {
     "bindings": [
@@ -249,7 +250,8 @@
         "CF_ACCESS_ADMIN_AUD": "",
         "HOST_STATE_MODE": "off",
         "HOST_TRUTH_MODE": "off",
-        "BILLING_D1_MODE": "off"
+        "BILLING_D1_MODE": "off",
+        "SESSION_TRUTH_MODE": "off"
       },
       "durable_objects": { "bindings": [] },
       "migrations": [],
@@ -398,7 +400,8 @@
         "HOST_TRUTH_MODE": "off",
         "ACCOUNT_LIVE_MODE": "on",
         "ACCOUNT_LIVE_TICKETS": "on",
-        "BILLING_D1_MODE": "off"
+        "BILLING_D1_MODE": "off",
+        "SESSION_TRUTH_MODE": "off"
       },
       "durable_objects": {
         "bindings": [
