@@ -33,6 +33,8 @@ interface FinishCheckStep extends ConversationTraceStep {
 
 export interface FinishCheckInput {
   request: readonly string[];
+  replies?: readonly string[];
+  later?: readonly Pick<ConversationMessage, "author" | "text">[];
   context: readonly Pick<ConversationMessage, "author" | "text">[];
   steps: readonly FinishCheckStep[];
   plan: ConversationPlan | null;
@@ -48,6 +50,15 @@ const clip = (text: string, limit: number) =>
   text.length <= limit ? text : `${text.slice(0, limit)}… [${text.length - limit} more characters]`;
 
 const clipEnd = (text: string, limit: number) => (text.length <= limit ? text : `…${text.slice(1 - limit)}`);
+
+const MIDDLE_LEFT_OUT = "\n[… the middle of this answer is left out …]\n";
+
+function answerPart(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  const room = limit - MIDDLE_LEFT_OUT.length;
+  const end = Math.floor((room * 2) / 5);
+  return `${text.slice(0, room - end)}${MIDDLE_LEFT_OUT}${text.slice(-end)}`;
+}
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
@@ -69,7 +80,7 @@ function earlierTurnLines(answers: readonly string[], gaps: readonly string[]): 
             .slice(-EARLIER_ANSWERS)
             .flatMap((answer, index) => [
               `--- answer ${index + 1} ---`,
-              clip(answer.trim(), EARLIER_ANSWER_CHARACTERS),
+              answerPart(answer.trim(), EARLIER_ANSWER_CHARACTERS),
             ]),
           "</earlier-answers>",
         ]
@@ -139,6 +150,8 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const plan = input.plan?.steps.map((step) => `- [${step.status}] ${oneLine(step.text)}`) ?? [];
   const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? []);
   const forms = completedFormLines(input.completedForms ?? []);
+  const answer = answerPart(input.answer.trim(), ANSWER_CHARACTERS);
+  const partShown = answer.includes(MIDDLE_LEFT_OUT) || earlier.some((line) => line.includes(MIDDLE_LEFT_OUT));
   return [
     `${FINISH_CHECK_MARKER}. You check whether an AI agent finished the user's request. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
     "",
@@ -146,6 +159,24 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     "<request>",
     ...input.request.map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
     "</request>",
+    ...(input.replies && input.replies.length > 0
+      ? [
+          "",
+          "The agent sent parts of this request to teammate agents. Their replies started the agent's last turn. They are evidence of the work, not a new request:",
+          "<teammate-replies>",
+          ...input.replies.slice(-EARLIER_ANSWERS).map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
+          "</teammate-replies>",
+        ]
+      : []),
+    ...(input.later && input.later.length > 0
+      ? [
+          "",
+          "The chat after the request and before the teammate replies, oldest first. A later user message can change or stop the request:",
+          "<later-chat>",
+          ...input.later.map((message) => `${message.author}: ${clip(oneLine(message.text), CONTEXT_CHARACTERS)}`),
+          "</later-chat>",
+        ]
+      : []),
     ...(input.context.length > 0
       ? [
           "",
@@ -170,10 +201,17 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
         ]),
     ...(plan.length > 0 ? ["", "The agent's plan:", ...plan] : []),
     "",
-    "The agent's last answer to the user:",
-    "<answer>",
-    clip(input.answer.trim(), ANSWER_CHARACTERS),
-    "</answer>",
+    ...(input.answer.trim().length === 0
+      ? [
+          'The agent ended its last turn with no answer to the user, so the user did not see a result. When the tool steps did the whole request, choose "continue" and tell the agent to give the user its answer.',
+        ]
+      : ["The agent's last answer to the user:", "<answer>", answer, "</answer>"]),
+    ...(partShown
+      ? [
+          "",
+          "A long answer shows only its start and its end. The middle part that is left out is not missing work, and the answer is not cut off: judge the answer from its start and its end.",
+        ]
+      : []),
     "",
     `The request continued automatically ${input.continuations} times before this turn.`,
     ...(input.awaitsTeammate

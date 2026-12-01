@@ -384,6 +384,11 @@
   animation:
     sidebar-chrome-agent-hop 620ms var(--openbot-ease-out) 1150ms both,
     sidebar-mobile-app-crew-peek 3.6s ease-in-out 1.8s infinite;
+  animation-play-state: running, paused;
+}
+
+.sidebar-chrome-card[data-pointer-in-sidebar] .sidebar-chrome-agent {
+  animation-play-state: running;
 }
 
 .sidebar-chrome-agent > .sidebar-chrome-avatar {
@@ -410,7 +415,12 @@
   height: 3px;
   border-radius: var(--openbot-radius-pill);
   background: color-mix(in srgb, var(--openbot-logo-eye) 55%, transparent);
-  animation: sidebar-chrome-typing 1.2s ease-in-out infinite;
+  animation: sidebar-chrome-typing 1.2s ease-in-out infinite both;
+  animation-play-state: paused;
+}
+
+.sidebar-chrome-card[data-pointer-in-sidebar] .sidebar-chrome-typing-dot {
+  animation-play-state: running;
 }
 
 .sidebar-chrome-typing-dot[data-index="1"] {

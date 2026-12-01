@@ -11,7 +11,11 @@ import { DEFAULT_TEAM_MEMBER_LIMIT } from "@openbot/contracts/input-limits";
 import { isAvatarColor } from "@openbot/contracts/ipc";
 import { isSignalHomeId } from "@openbot/contracts/ipc-host-signal-home";
 import type { MobileConnectHostBinding } from "@openbot/contracts/mobile-connect";
-import { INGRESS_TICKET_ROUTES, type IngressTicketRoute } from "@openbot/contracts/remote-control-plane";
+import {
+  INGRESS_TICKET_ROUTES,
+  type IngressHomeRequest,
+  type IngressTicketRoute,
+} from "@openbot/contracts/remote-control-plane";
 import { type DynamicRecord, isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import type { RemoteAuthEvent } from "@openbot/contracts/signal-protocol/auth-events";
 import {
@@ -72,6 +76,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Context, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
 import { importJWK, type JWK, type JWTPayload, SignJWT } from "jose";
 import { type AccountLiveStore, accountLiveNamespace, accountLiveStore, primaryBookmark } from "./account-live";
+import { billingD1 } from "./billing-d1";
 import {
   type BillingEntitlement,
   getServerEntitlement,
@@ -86,6 +91,7 @@ import {
   serverEntitlementsJsonSql,
   serverMemberLimitValueSql,
 } from "./billing-entitlement";
+import { ledgerTenthsSql } from "./credit-balance-snapshots";
 import { decodeBase64Url, hmacSha256, importHmacSha256Key, randomToken, sha256 } from "./crypto";
 import { CUSTOM_SERVER_OFFER_COLUMNS, type CustomServerOfferRow, customServerPayment } from "./custom-server-offers";
 import { updateSessionActivity } from "./d1-auth-repository";
@@ -475,6 +481,29 @@ const INGRESS_ROUTE_QUERIES: Record<IngressTicketRoute, string> = {
       AND account_id = (SELECT owner_user_id FROM remote_hosts WHERE host_id = ?)
     ORDER BY connected_at DESC LIMIT ?`,
 };
+
+type SignalIngressHomeMode = "off" | "on" | "drain";
+
+function signalIngressHomeMode(value: string | undefined): SignalIngressHomeMode {
+  const mode = value?.trim();
+  return mode === "on" || mode === "drain" ? mode : "off";
+}
+
+interface IngressHomeRow {
+  signal_home: string | null;
+  ingress_signal_home: string | null;
+}
+
+function ingressTicketHome(
+  signal: RemoteSignalPlan,
+  mode: SignalIngressHomeMode,
+  request: IngressHomeRequest | null,
+  row: IngressHomeRow,
+): RemoteSignalHome | null {
+  if (request === "keep") return configuredSignalHome(signal, row.ingress_signal_home);
+  if (request === "place" && mode === "on") return configuredSignalHome(signal, row.signal_home);
+  return null;
+}
 
 function ingressRouteBindings(route: IngressTicketRoute, hostId: string): (string | number)[] {
   if (route === "slack") return [hostId, SLACK_ROUTE_TEAMS_LIMIT];
@@ -934,6 +963,11 @@ interface RemoteSignalHome {
   url: string;
 }
 
+export interface IngressHome {
+  id: string | null;
+  url: string;
+}
+
 const SIGNAL_COUNTRY_PATTERN = /^[A-Z][A-Z0-9]$/u;
 const NEAR_SIGNAL_HOME_MARGIN_KM = 1_000;
 const EARTH_RADIUS_KM = 6_371;
@@ -1232,6 +1266,7 @@ class RemoteDependencies extends Context.Service<
     schedule: ((delivery: Effect.Effect<void, RemoteFailure>) => void) | null;
     fetch: RemoteFetch;
     signal: RemoteSignalPlan | null;
+    ingressHomeMode: SignalIngressHomeMode;
     webhookUrls: readonly string[];
     webhookSecret: string | null;
     hostState: HostStateStore | null;
@@ -1243,6 +1278,7 @@ export class RemoteControlPlane {
   readonly #layer: Layer.Layer<RemoteDependencies>;
 
   readonly #database: D1Database;
+  readonly #billing: D1Database;
   readonly #signer: RemoteTicketSigner;
   #leasedAuthEventIds: string[] = [];
   readonly #hostCredentials: HostCredentialCache;
@@ -1271,6 +1307,7 @@ export class RemoteControlPlane {
       | "HOST_STATE_MODE"
       | "ACCOUNT_LIVE"
       | "ACCOUNT_LIVE_MODE"
+      | "SIGNAL_INGRESS_HOME_MODE"
     >,
     options: {
       fetch?: RemoteFetch;
@@ -1284,6 +1321,7 @@ export class RemoteControlPlane {
       throw new RemoteControlPlaneError(503, "remote_not_configured", "Remote ticket signing is not configured.");
     }
     this.#database = bindings.DB;
+    this.#billing = billingD1(bindings);
     this.#hostCredentials = options.hostCredentials ?? isolateHostCredentials;
     this.#signer = sharedTicketSigner({
       privateJwk: bindings.REMOTE_TICKET_PRIVATE_JWK,
@@ -1313,6 +1351,7 @@ export class RemoteControlPlane {
       schedule,
       fetch: fetcher,
       signal: sharedSignalPlan(bindings),
+      ingressHomeMode: signalIngressHomeMode(bindings.SIGNAL_INGRESS_HOME_MODE),
       webhookUrls,
       webhookSecret,
       hostState:
@@ -3228,6 +3267,29 @@ export class RemoteControlPlane {
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
 
+  readonly ingressHome = Effect.fn("RemoteControlPlane.ingressHome")(
+    function* (hostId: string | null): Effect.fn.Return<IngressHome | null, RemoteFailure, RemoteDependencies> {
+      const dependencies = yield* RemoteDependencies;
+      const signal = dependencies.signal;
+      if (!signal) return null;
+      const url = signalHttpOrigin(signal.entryUrl);
+      const entry = url ? { id: null, url } : null;
+      if (dependencies.ingressHomeMode === "off" || hostId === null) return entry;
+      const read = (database: D1Database) =>
+        remoteCall(() =>
+          database
+            .prepare("SELECT ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1")
+            .bind(hostId)
+            .first<{ ingress_signal_home: string | null }>(),
+        );
+      const row = (yield* read(replicaD1(dependencies.database))) ?? (yield* read(primaryD1(dependencies.database)));
+      const home = configuredSignalHome(signal, row?.ingress_signal_home ?? null);
+      const homeUrl = home ? signalHttpOrigin(home.url) : null;
+      return home && homeUrl ? { id: home.id, url: homeUrl } : entry;
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
   readonly issueSessionTicket = Effect.fn("RemoteControlPlane.issueSessionTicket")(
     function* (
       this: RemoteControlPlane,
@@ -3435,6 +3497,51 @@ export class RemoteControlPlane {
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
 
+  readonly #moveServerCredits = Effect.fn("RemoteControlPlane.moveServerCredits")(function* (
+    this: RemoteControlPlane,
+    ownerUserId: string,
+    hostId: string,
+    now: number,
+  ): Effect.fn.Return<void, RemoteFailure> {
+    const owned = yield* remoteCall(() =>
+      this.#database
+        .prepare("SELECT 1 AS owned FROM remote_hosts WHERE host_id = ?1 AND owner_user_id = ?2")
+        .bind(hostId, ownerUserId)
+        .first(),
+    );
+    if (!owned) return;
+    const creditMoveId = `server-removed:${crypto.randomUUID()}`;
+    const billing = this.#billing;
+    yield* remoteCall(() =>
+      billing.batch([
+        billing
+          .prepare(
+            `INSERT INTO credit_ledger(
+               entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
+             )
+             SELECT ?1, NULL, ?2, -balance, 'transfer', ?3, ?2, ?4
+               FROM (SELECT ${ledgerTenthsSql("server_id", "?2")} AS balance)
+              WHERE balance > 0`,
+          )
+          .bind(`${creditMoveId}:out`, hostId, ownerUserId, now),
+        billing
+          .prepare(
+            `INSERT INTO credit_ledger(
+               entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
+             )
+             SELECT ?1, ?2, NULL, -amount_tenths, 'transfer', ?2, ?3, ?4 FROM credit_ledger WHERE entry_id = ?5`,
+          )
+          .bind(`${creditMoveId}:in`, ownerUserId, hostId, now, `${creditMoveId}:out`),
+        billing
+          .prepare("UPDATE credit_holds SET user_id = ?2, server_id = NULL WHERE server_id = ?1 AND status = 'held'")
+          .bind(hostId, ownerUserId),
+        billing
+          .prepare("UPDATE credit_grants SET user_id = ?2, server_id = NULL WHERE server_id = ?1 AND status = 'active'")
+          .bind(hostId, ownerUserId),
+      ]),
+    );
+  });
+
   readonly deleteHost = Effect.fn("RemoteControlPlane.deleteHost")(
     function* (
       this: RemoteControlPlane,
@@ -3444,41 +3551,9 @@ export class RemoteControlPlane {
     ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
-      const creditMoveId = `server-removed:${crypto.randomUUID()}`;
+      yield* this.#moveServerCredits(ownerUserId, hostId, now);
       yield* remoteCall(() =>
         dependencies.database.batch([
-          dependencies.database
-            .prepare(
-              `INSERT INTO credit_ledger(
-                 entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
-               )
-               SELECT ?1, NULL, ?2, -balance, 'transfer', ?3, ?2, ?4
-                 FROM (SELECT COALESCE(SUM(amount_tenths), 0) AS balance FROM credit_ledger WHERE server_id = ?2)
-                WHERE balance > 0 AND EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ?2 AND owner_user_id = ?3)`,
-            )
-            .bind(`${creditMoveId}:out`, hostId, ownerUserId, now),
-          dependencies.database
-            .prepare(
-              `INSERT INTO credit_ledger(
-                 entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
-               )
-               SELECT ?1, ?2, NULL, -amount_tenths, 'transfer', ?2, ?3, ?4 FROM credit_ledger WHERE entry_id = ?5`,
-            )
-            .bind(`${creditMoveId}:in`, ownerUserId, hostId, now, `${creditMoveId}:out`),
-          dependencies.database
-            .prepare(
-              `UPDATE credit_holds SET user_id = ?2, server_id = NULL
-                WHERE server_id = ?1 AND status = 'held'
-                  AND EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ?1 AND owner_user_id = ?2)`,
-            )
-            .bind(hostId, ownerUserId),
-          dependencies.database
-            .prepare(
-              `UPDATE credit_grants SET user_id = ?2, server_id = NULL
-                WHERE server_id = ?1 AND status = 'active'
-                  AND EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ?1 AND owner_user_id = ?2)`,
-            )
-            .bind(hostId, ownerUserId),
           dependencies.database
             .prepare(
               `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
@@ -3656,27 +3731,26 @@ export class RemoteControlPlane {
       route: IngressRoute,
     ): Effect.fn.Return<string | null, RemoteFailure, RemoteDependencies> {
       const dependencies = yield* RemoteDependencies;
-      const statement =
+      const statement = (database: D1Database) =>
         route.platform === "slack"
-          ? dependencies.database
+          ? database
               .prepare("SELECT host_id FROM slack_workspace_routes WHERE team_id = ? AND app_id = ?")
               .bind(route.teamId, route.appId)
           : route.platform === "discord"
-            ? dependencies.database
-                .prepare("SELECT host_id FROM discord_guild_routes WHERE guild_id = ?")
-                .bind(route.guildId)
+            ? database.prepare("SELECT host_id FROM discord_guild_routes WHERE guild_id = ?").bind(route.guildId)
             : route.platform === "telegram"
-              ? dependencies.database
+              ? database
                   .prepare("SELECT host_id FROM telegram_chat_routes WHERE bot_id = ? AND chat_id = ?")
                   .bind(route.botId, route.chatId)
-              : dependencies.database
+              : database
                   .prepare(
                     `SELECT route.host_id FROM webhook_routes route
                      JOIN remote_hosts host ON host.host_id = route.host_id AND host.owner_user_id = route.account_id
                      WHERE route.route_id = ? AND route.revoked_at IS NULL`,
                   )
                   .bind(route.routeId);
-      const row = yield* remoteCall(() => statement.first<{ host_id: string }>());
+      const read = (database: D1Database) => remoteCall(() => statement(database).first<{ host_id: string }>());
+      const row = (yield* read(replicaD1(dependencies.database))) ?? (yield* read(primaryD1(dependencies.database)));
       return row?.host_id ?? null;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -4179,6 +4253,7 @@ export class RemoteControlPlane {
       hostId: string,
       machineToken: string,
       wanted: ReadonlySet<IngressTicketRoute>,
+      homeRequest: IngressHomeRequest | null = null,
     ) {
       const dependencies = yield* RemoteDependencies;
       const host = yield* this.authenticateHost(hostId, machineToken);
@@ -4196,10 +4271,23 @@ export class RemoteControlPlane {
       const statements = reads.map((route) =>
         dependencies.database.prepare(INGRESS_ROUTE_QUERIES[route]).bind(...ingressRouteBindings(route, hostId)),
       );
-      const results =
-        statements.length === 0
-          ? []
-          : yield* remoteCall(() => dependencies.database.batch<IngressRouteRow>(statements));
+      const mode = dependencies.ingressHomeMode;
+      const [results, homeRow] = yield* Effect.all(
+        [
+          statements.length === 0
+            ? Effect.succeed([])
+            : remoteCall(() => dependencies.database.batch<IngressRouteRow>(statements)),
+          mode === "off"
+            ? Effect.succeed(null)
+            : remoteCall(() =>
+                dependencies.database
+                  .prepare("SELECT signal_home, ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1")
+                  .bind(hostId)
+                  .first<IngressHomeRow>(),
+              ),
+        ],
+        { concurrency: "unbounded" },
+      );
       const rowsOf = (route: IngressTicketRoute): IngressRouteRow[] => results[reads.indexOf(route)]?.results ?? [];
       const now = dependencies.now();
       const routes: IngressTicketResults = {};
@@ -4248,6 +4336,15 @@ export class RemoteControlPlane {
           routes: webhookRoutes.map((route) => route.id),
         };
       }
+      const home = homeRow ? ingressTicketHome(signal, mode, homeRequest, homeRow) : null;
+      const homeId = home?.id ?? null;
+      if (homeRow && homeRequest !== "keep" && homeRow.ingress_signal_home !== homeId)
+        yield* remoteCall(() =>
+          dependencies.database
+            .prepare("UPDATE remote_hosts SET ingress_signal_home = ? WHERE host_id = ?")
+            .bind(homeId, hostId)
+            .run(),
+        );
       const issued = yield* dependencies.signer.issue({
         sessionId: `host-${hostId}`,
         hostId,
@@ -4256,9 +4353,10 @@ export class RemoteControlPlane {
         role: "host",
         authEpoch: host.auth_epoch,
         sessionExpiresAt: PERSISTENT_SESSION_EXPIRES_AT,
+        ...(home ? { signal: home.id } : {}),
         now,
       });
-      return { ...issued, signalUrl: signal.entryUrl, routes };
+      return { ...issued, signalUrl: home?.url ?? signal.entryUrl, routes };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -5141,6 +5239,17 @@ function urlProtocol(value: string): string | null {
   }
 }
 
+function signalHttpOrigin(signalUrl: string): string | null {
+  try {
+    const url = new URL(signalUrl);
+    if (url.protocol === "wss:") return `https://${url.host}`;
+    if (url.protocol === "ws:") return `http://${url.host}`;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function configuredSignalHome(signal: RemoteSignalPlan, id: string | null): RemoteSignalHome | null {
   const url = id === null ? undefined : signal.homes.get(id);
   return id !== null && url !== undefined ? { id, url } : null;
@@ -5295,19 +5404,31 @@ function licenseUsersFull(): RemoteControlPlaneError {
   );
 }
 
-export function deliverPendingRemoteAuthEvents(
-  bindings: RemoteAuthEventBindings,
-  now: number,
-  fetcher: RemoteFetch = (input, init) => fetch(input, init),
-) {
-  return deliverRemoteAuthEvents({
+function authEventDelivery(bindings: RemoteAuthEventBindings, now: number, fetcher: RemoteFetch) {
+  return {
     database: bindings.DB,
     webhookUrls: remoteAuthWebhookUrls(bindings),
     webhookSecret: bindings.REMOTE_AUTH_WEBHOOK_SECRET?.trim() || null,
     accountLive: accountLiveStore(bindings),
     fetch: fetcher,
     now,
-  });
+  };
+}
+
+export function deliverPendingRemoteAuthEvents(
+  bindings: RemoteAuthEventBindings,
+  now: number,
+  fetcher: RemoteFetch = (input, init) => fetch(input, init),
+) {
+  return deliverRemoteAuthEvents(authEventDelivery(bindings, now, fetcher));
+}
+
+export function deliverDueRemoteAuthEvents(
+  bindings: RemoteAuthEventBindings,
+  now: number,
+  fetcher: RemoteFetch = (input, init) => fetch(input, init),
+) {
+  return deliverRemoteAuthEvents({ ...authEventDelivery(bindings, now, fetcher), claimOnlyWhenReplicaShowsDue: true });
 }
 
 export function retryPendingHostStateInvalidations(bindings: RemoteAuthEventBindings, now: number) {
@@ -5381,6 +5502,7 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
   fetch: RemoteFetch;
   now: number;
   leasedEventIds?: readonly string[];
+  claimOnlyWhenReplicaShowsDue?: boolean;
 }) {
   const { webhookSecret, accountLive } = input;
   const webhookUrls = webhookSecret ? input.webhookUrls : [];
@@ -5399,7 +5521,7 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
             .all<RemoteAuthEventRow & { created_at: number }>(),
         )).results ?? []);
   const due =
-    leasedEventIds.length === 0 ||
+    (leasedEventIds.length === 0 && !input.claimOnlyWhenReplicaShowsDue) ||
     (yield* remoteCall(() =>
       replicaD1(input.database)
         .prepare("SELECT 1 FROM remote_auth_events WHERE next_attempt_at <= ? AND pending_targets IS NOT ? LIMIT 1")

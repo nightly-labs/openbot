@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.81.3",
+    "date": "2026-11-30",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. \"Çalışmaya devam et\" düğmesi, aşağıdaki daha uzun ajan çalışması ve birçok düzeltme bir sunucuda yalnızca sunucu bu sürümdeyse çalışır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Bir ajanın istek bitmeden durduğunu bildiren satırda \"Çalışmaya devam et\" düğmesi görünür. Ajana durduğu yerden devam etmesini söyler."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Her tur ilerleme kaydettikçe ajanlar uzun isteklerde çalışmaya devam eder. Art arda 3 tur ilerleme kaydedemezse veya 30 otomatik devamdan sonra ajan durur.",
+          "Ajanlar, bir ad ya da dosya biçimi gibi küçük ayrıntıları kendileri seçer ve seçimlerini size söyler. Yalnızca yanıtınız sonucu değiştirdiğinde size sorarlar.",
+          "Sunucu listeniz, profiliniz ve kredileriniz diğer cihazlarınızda yaklaşık 1 saniye içinde güncellenir."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Claude Code, bir sohbetin kayıtlı oturumunu bulamadığında Claude Code ajanı kendini onarır. Önceden her mesaj \"No conversation found with session ID\" hatasıyla başarısız oluyordu.",
+          "Katıldığınız bir sunucuda ajan sohbeti, birkaç mesajdan sonra artık güncellenmeyi durdurmaz.",
+          "Windows'ta OpenBot, ajan programları başlatılırken, durdurulurken veya kontrol edilirken ve bir güncellemeden sonraki ilk dakikalarda daha az donar.",
+          "Google, planınızın Gemini modellerini bir sıfırlama saatine kadar kilitlediğinde, Antigravity ajanı o saate kadar bekler ya da yedek modeline geçer.",
+          "Sunucu başladıktan sonra 15 dakika içinde ajanları başlamayan barındırılan bir sunucu, bir kez kendiliğinden yeniden başlar.",
+          "Sohbet araması daha hızlı, sohbet yanıtları ise daha hızlı akar."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.2",
     "date": "2026-11-29",
     "notices": [

@@ -1,6 +1,15 @@
 import { DurableObject } from "cloudflare:workers";
 import { isAccountBookmark } from "@openbot/contracts/account-bookmark";
+import { ACCOUNT_LIVE_PING, ACCOUNT_LIVE_PONG } from "@openbot/contracts/account-live";
 import type { RemoteMemberRole } from "@openbot/contracts/signal-protocol/ticket";
+import { Option, Schema } from "effect";
+import { runApiEffect } from "./effect-runtime";
+import {
+  announceHostPresence,
+  HOST_LIVE_HOST_HEADER,
+  HOST_LIVE_OFFLINE_DELAY_MS,
+  HOST_LIVE_SOCKETS_PER_HOST,
+} from "./host-live";
 import type { WorkerBindings } from "./types";
 
 export interface HostStateCredential {
@@ -73,12 +82,22 @@ const LISTING_KEY = "v1:listing";
 const BOOKMARK_KEY = "v1:bookmark";
 const SESSION_KEY_PREFIX = "v1:session:";
 
-const SCHEMA_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'host_copy'";
+const TABLES = "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('host_copy', 'host_presence')";
 
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS host_state (slot INTEGER PRIMARY KEY CHECK (slot = 1), generation INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS host_copy (key TEXT PRIMARY KEY, value TEXT NOT NULL, checked_at INTEGER NOT NULL)",
 ];
+
+const PRESENCE_SCHEMA =
+  "CREATE TABLE IF NOT EXISTS host_presence (slot INTEGER PRIMARY KEY CHECK (slot = 1), offline_at INTEGER NOT NULL)";
+
+const OFFLINE_AT = "SELECT offline_at FROM host_presence WHERE slot = 1";
+
+const MARK_OFFLINE = `INSERT INTO host_presence(slot, offline_at) VALUES (1, ?)
+ON CONFLICT(slot) DO UPDATE SET offline_at = excluded.offline_at`;
+
+const MARK_ONLINE = "DELETE FROM host_presence WHERE slot = 1";
 
 const GENERATION = "SELECT generation FROM host_state WHERE slot = 1";
 
@@ -106,6 +125,25 @@ function storedBookmark(value: string): string | null {
   return isAccountBookmark(bookmark) ? bookmark : null;
 }
 
+interface HostLiveSocket {
+  connectedAt: number;
+  hostId: string;
+}
+
+const decodeHostLiveSocket = Schema.decodeUnknownOption(
+  Schema.Struct({ connectedAt: Schema.Number, hostId: Schema.String }),
+);
+
+function hostLiveSocket(socket: WebSocket): HostLiveSocket | null {
+  return Option.getOrNull(decodeHostLiveSocket(socket.deserializeAttachment()));
+}
+
+function closeSocket(socket: WebSocket, code: number): void {
+  try {
+    socket.close(code, "");
+  } catch {}
+}
+
 function emptySnapshot(generation: number): HostStateSnapshot {
   return { generation, credential: null, sessions: {}, listing: null, bookmark: null };
 }
@@ -114,11 +152,106 @@ export class HostState extends DurableObject<WorkerBindings> {
   #generation: number;
   #schema: boolean;
   #invalidationFailed = false;
+  #presenceSchema: boolean;
+  #offlineAt: number | null;
+  #hostId: string | null = null;
+  #announcing: Promise<void> = Promise.resolve();
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, env);
-    this.#schema = ctx.storage.sql.exec(SCHEMA_EXISTS).toArray().length > 0;
+    const tables = new Set(
+      ctx.storage.sql
+        .exec<{ name: string }>(TABLES)
+        .toArray()
+        .map((row) => row.name),
+    );
+    this.#schema = tables.has("host_copy");
     this.#generation = this.#schema ? HostState.#storedGeneration(ctx.storage.sql) : 0;
+    this.#presenceSchema = tables.has("host_presence");
+    const [presence] = this.#presenceSchema ? ctx.storage.sql.exec<{ offline_at: number }>(OFFLINE_AT).toArray() : [];
+    this.#offlineAt = presence?.offline_at ?? null;
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(ACCOUNT_LIVE_PING, ACCOUNT_LIVE_PONG));
+  }
+
+  override async fetch(request: Request): Promise<Response> {
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response(null, { status: 426 });
+    const hostId = request.headers.get(HOST_LIVE_HOST_HEADER);
+    if (!hostId) return new Response(null, { status: 400 });
+    const pair = new WebSocketPair();
+    const client = pair[0];
+    const server = pair[1];
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ connectedAt: Date.now(), hostId } satisfies HostLiveSocket);
+    this.#hostId = hostId;
+    this.#closeOldestHostSockets();
+    if (this.#offlineAt !== null) this.#markOnline(hostId);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  override webSocketMessage(): void {}
+
+  override async webSocketClose(socket: WebSocket, code: number): Promise<void> {
+    closeSocket(socket, code === 1005 || code === 1006 ? 1000 : code);
+    await this.#hostLeft(socket);
+  }
+
+  override async webSocketError(socket: WebSocket): Promise<void> {
+    closeSocket(socket, 1011);
+    await this.#hostLeft(socket);
+  }
+
+  override async alarm(): Promise<void> {
+    if (this.#openHostSockets() > 0 || this.#offlineAt !== null) return;
+    const hostId = this.#hostId ?? this.ctx.id.name;
+    if (!hostId) return;
+    const at = Date.now();
+    if (!this.#presenceSchema) {
+      this.ctx.storage.sql.exec(PRESENCE_SCHEMA);
+      this.#presenceSchema = true;
+    }
+    this.ctx.storage.sql.exec(MARK_OFFLINE, at);
+    this.#offlineAt = at;
+    await this.#announce(hostId, false, at);
+  }
+
+  async #hostLeft(socket: WebSocket): Promise<void> {
+    const left = hostLiveSocket(socket);
+    if (left) this.#hostId = left.hostId;
+    if (this.#openHostSockets(socket) > 0 || this.#offlineAt !== null) return;
+    await this.ctx.storage.setAlarm(Date.now() + HOST_LIVE_OFFLINE_DELAY_MS);
+  }
+
+  #markOnline(hostId: string): void {
+    this.ctx.storage.sql.exec(MARK_ONLINE);
+    this.#offlineAt = null;
+    this.ctx.waitUntil(this.#announce(hostId, true, Date.now()));
+  }
+
+  #announce(hostId: string, online: boolean, at: number): Promise<void> {
+    const announced = this.#announcing
+      .then(() => runApiEffect(announceHostPresence(this.env, hostId, online, at)))
+      .then(
+        () => undefined,
+        () => undefined,
+      );
+    this.#announcing = announced;
+    return announced;
+  }
+
+  #openHostSockets(except?: WebSocket): number {
+    return this.ctx.getWebSockets().filter((socket) => socket !== except && socket.readyState === WebSocket.OPEN)
+      .length;
+  }
+
+  #closeOldestHostSockets(): void {
+    const sockets = this.ctx.getWebSockets();
+    const extra = sockets.length - HOST_LIVE_SOCKETS_PER_HOST;
+    if (extra <= 0) return;
+    const oldest = sockets
+      .map((socket) => ({ socket, connectedAt: hostLiveSocket(socket)?.connectedAt ?? 0 }))
+      .sort((left, right) => left.connectedAt - right.connectedAt)
+      .slice(0, extra);
+    for (const { socket } of oldest) closeSocket(socket, 1000);
   }
 
   static #storedGeneration(sql: SqlStorage): number {
