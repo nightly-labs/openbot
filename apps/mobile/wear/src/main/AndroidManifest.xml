@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <uses-feature android:name="android.hardware.type.watch" />
+
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+
+  <application
+    android:name=".WearApplication"
+    android:allowBackup="false"
+    android:icon="@mipmap/ic_launcher"
+    android:label="@string/app_name"
+    android:supportsRtl="true"
+    android:theme="@android:style/Theme.DeviceDefault">
+
+    <uses-library
+      android:name="com.google.android.wearable"
+      android:required="false" />
+
+    <meta-data
+      android:name="com.google.android.wearable.standalone"
+      android:value="false" />
+
+    <activity
+      android:name=".MainActivity"
+      android:exported="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.DeviceDefault">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+
+    <service
+      android:name=".tile.OpenBotTileService"
+      android:exported="true"
+      android:icon="@drawable/ic_openbot_eyes"
+      android:label="@string/app_name"
+      android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+      <intent-filter>
+        <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+      </intent-filter>
+      <meta-data
+        android:name="androidx.wear.tiles.PREVIEW"
+        android:resource="@drawable/tile_preview" />
+    </service>
+
+    <service
+      android:name=".complication.OpenBotComplicationService"
+      android:exported="true"
+      android:icon="@drawable/ic_openbot_eyes"
+      android:label="@string/app_name"
+      android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+      <intent-filter>
+        <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+      </intent-filter>
+      <meta-data
+        android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+        android:value="SHORT_TEXT,LONG_TEXT,SMALL_IMAGE,MONOCHROMATIC_IMAGE" />
+      <meta-data
+        android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+        android:value="900" />
+      <meta-data
+        android:name="android.support.wearable.complications.PROVIDER_CONFIG_ACTION"
+        android:value="run.openbot.mobile.wear.COMPLICATION_SERVER" />
+      <meta-data
+        android:name="androidx.watchface.complications.datasource.DEFAULT_CONFIG_SUPPORTED"
+        android:value="true" />
+    </service>
+
+    <activity
+      android:name=".complication.ComplicationServerActivity"
+      android:exported="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.DeviceDefault">
+      <intent-filter>
+        <action android:name="run.openbot.mobile.wear.COMPLICATION_SERVER" />
+        <category android:name="android.support.wearable.complications.category.PROVIDER_CONFIG" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+    </activity>
+
+    <service
+      android:name=".link.PhoneListenerService"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+        <data
+          android:host="*"
+          android:pathPrefix="/openbot/watch"
+          android:scheme="wear" />
+      </intent-filter>
+    </service>
+
+    <service
+      android:name=".link.WearMessagingService"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

@@ -17,6 +17,7 @@ import {
 } from "@openbot/contracts/notification-relay";
 import { TEAM_CHANNEL_ATTENTION_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
+import { PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
 import { resolveLocale, translateFor } from "@openbot/i18n";
 import { redactText, toLogValue } from "@openbot/logging";
@@ -148,6 +149,10 @@ export class PushNotificationService {
   readonly #now: () => number;
   readonly #registrations = new Map<string, Registration>();
   readonly #computerInput = new Map<string, { memberId: string; at: number }>();
+  readonly #voiceCalls = new Map<
+    string,
+    { agentIds: ReadonlySet<string>; threadIds: ReadonlySet<string>; until: number }
+  >();
   readonly #awayAfterMs: number;
   readonly #listener = (event: AgentEvent) => {
     this.#releaseAnswered(event);
@@ -228,6 +233,26 @@ export class PushNotificationService {
     this.#save();
   }
 
+  setVoiceCall(sessionId: string, agentIds: readonly string[], threadIds: readonly string[]): void {
+    if (agentIds.length === 0 || threadIds.length === 0) this.#voiceCalls.delete(sessionId);
+    else
+      this.#voiceCalls.set(sessionId, {
+        agentIds: new Set(agentIds),
+        threadIds: new Set(threadIds),
+        until: this.#now() + PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS,
+      });
+  }
+
+  #inVoiceCall(sessionId: string, agentId: string, threadId: string, now: number): boolean {
+    const call = this.#voiceCalls.get(sessionId);
+    if (!call) return false;
+    if (call.until <= now) {
+      this.#voiceCalls.delete(sessionId);
+      return false;
+    }
+    return call.agentIds.has(agentId) && call.threadIds.has(threadId);
+  }
+
   disconnected(sessionId: string): void {
     const registration = this.#registrations.get(sessionId);
     if (!registration) return;
@@ -244,6 +269,7 @@ export class PushNotificationService {
 
   remove(sessionId: string): void {
     this.#computerInput.delete(sessionId);
+    this.#voiceCalls.delete(sessionId);
     const registration = this.#registrations.get(sessionId);
     if (!this.#running || !registration) return;
     this.#dropHeld(registration);
@@ -470,6 +496,8 @@ export class PushNotificationService {
   ): boolean {
     const { value, memberId, protocol, sessionId } = registration.stored;
     const { now } = delivery;
+    const callThread = voiceCallThread(received);
+    if (agentId !== null && callThread !== null && this.#inVoiceCall(sessionId, agentId, callThread, now)) return false;
     if (!value.away && registration.connected && !delivery.sendWhileOpen) {
       if (!delivery.only) this.#hold(registration, received, now);
       return false;
@@ -636,6 +664,12 @@ export class PushNotificationService {
     this.#options.workflowNotices?.on("notice", this.#workflowListener);
     this.#listening = true;
   }
+}
+
+function voiceCallThread(received: PushNotice): string | null {
+  if (received.type === "turn-completed") return received.threadId;
+  if (received.type === "thread-turn-completed") return received.turn.threadId;
+  return null;
 }
 
 function soundOf(value: StoredPushRegistration["value"]): NotificationSound | null {

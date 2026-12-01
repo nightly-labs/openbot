@@ -95,6 +95,8 @@ export const messages = {
   "error.agent.endpointRemoved": "أُزيلت نقطة النهاية التي استخدمها هذا الوكيل. اختر نموذجًا آخر له.",
   "error.agent.turnStalled":
     "توقّف {provider} عن الاستجابة، لذا أنهى OpenBot هذا الدور. أرسل الرسالة مرة أخرى، أو اختر نموذجًا آخر.",
+  "error.agent.stepStalled":
+    "لم تُظهر الخطوة «{detail}» أي تقدّم لمدة طويلة، لذا أنهى OpenBot هذا الدور. أرسل الرسالة مرة أخرى.",
   "error.agent.promptCancelled": "ألغى {provider} هذه الرسالة قبل أن تبدأ. أرسل الرسالة مرة أخرى.",
   "error.agent.toolLoopStopped":
     "كرر {provider} خطوة فاشلة مرات كثيرة، لذلك أوقف OpenBot هذا الدور. أرسل الرسالة مرة أخرى، أو اختر نموذجًا آخر.",
@@ -164,6 +166,8 @@ export const messages = {
     "يحتاج خيار «مساحة العمل فقط» إلى {tool}، ولم يجده OpenBot. ثبّته، أو اختر الوصول الكامل في إعدادات الوكيل.",
   "error.agent.codexSandboxUnavailable":
     "يحتاج خيار «مساحة العمل فقط» إلى بيئة Codex المعزولة، ولا يستطيع Codex تشغيلها على هذا الحاسوب، لذلك تفشل أوامر الوكيل. اختر «السؤال أولًا» أو «وصول كامل» في إعدادات الوكيل.",
+  "error.agent.codexSandboxLinkRefused":
+    "لا يمكن لوضع «مساحة العمل فقط» استخدام أحد مجلدات هذا الوكيل، لأن مساره يمر عبر رابط يستطيع وكيل بوضع «مساحة العمل فقط» تغييره. احذف هذا الرابط، أو اختر «السؤال أولًا» أو «وصول كامل» في إعدادات الوكيل.",
   "error.agent.claudeSandboxUnavailable":
     "يحتاج خيار «مساحة العمل فقط» إلى بيئة Claude المعزولة، ولا يستطيع Claude تشغيلها على هذا الحاسوب: {reason}. اختر الوصول الكامل أو مزوّدًا آخر في إعدادات الوكيل.",
   "error.agent.claudeNoSandbox":
@@ -203,4 +207,6 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "أعاد Windows صورة فارغة. اطلب من المستخدم إلغاء قفل الحاسوب وإغلاق المحتوى المحمي. يمكن أيضًا لسياسة المؤسسة إيقاف التقاط الشاشة.",
   "error.agent.screenCaptureFailed": "فشل التقاط الشاشة. أعد المحاولة.",
+  "error.agent.terminalNoAgent": "مجلد هذا الوكيل ليس على هذا الكمبيوتر.",
+  "error.agent.terminalFailed": "تعذّر تشغيل الطرفية.",
 } as const satisfies PartialTranslation<typeof source>;

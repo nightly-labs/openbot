@@ -18,6 +18,7 @@ export const messages = {
   "status.provider.modelRetryOutOfMemory":
     "De modelserver heeft niet genoeg geheugen voor deze chat. {provider} probeert het opnieuw: poging {attempt}. Een nieuwe chat heeft minder geheugen nodig.",
   "status.provider.modelRetryRecovered": "De modelaanbieder antwoordt weer.",
+  "status.provider.modelAttemptRetried": "Het model stopte voordat het klaar was. {provider} probeerde het opnieuw.",
   "status.provider.retryRecovered": "{provider} krijgt weer antwoorden van zijn server.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude antwoordde op de standaardsnelheid. Met een Claude-abonnement gebruikt de snelle modus gebruikstegoed. Schakel het in je Claude-account in.",

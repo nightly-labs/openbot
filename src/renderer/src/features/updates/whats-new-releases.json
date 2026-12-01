@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.81.3",
+    "date": "2026-11-30",
+    "notices": [
+      "Update each joined server to this version too. The \"Keep working\" button, the longer agent work and many fixes below work on a server only when the server has this version."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "A \"Keep working\" button shows on the line that says an agent stopped before the end of a request. It tells the agent to go on from where it stopped."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agents keep working on long requests while each turn makes progress. An agent stops when 3 turns in a row make no progress, or after 30 automatic continuations.",
+          "Agents choose small details, such as a name or a file format, themselves and tell you what they chose. They ask you only when your answer changes the result.",
+          "The server list, your profile and your credits update on your other devices in about 1 second."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "A Claude Code agent recovers when Claude Code cannot find the saved session of a chat. Before, each message failed with \"No conversation found with session ID\".",
+          "On a joined server, an agent chat no longer stops updating after some prompts.",
+          "On Windows, OpenBot freezes less when agent programs start, stop or are checked, and in the first minutes after an update.",
+          "When Google locks the Gemini models of your plan until a reset time, an Antigravity agent waits until that time or moves to its backup model.",
+          "A hosted server restarts by itself once when its agents did not start 15 minutes after the server started.",
+          "Chat search is faster, and chat answers stream faster."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.2",
     "date": "2026-11-29",
     "notices": [

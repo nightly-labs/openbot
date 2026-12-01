@@ -1,12 +1,16 @@
 import {
+  ACCOUNT_LIVE_CAPS_PARAM,
   ACCOUNT_LIVE_PING,
   ACCOUNT_LIVE_PONG,
+  ACCOUNT_LIVE_PRESENCE_CAP,
   ACCOUNT_LIVE_REPLACED_CLOSE_CODE,
   ACCOUNT_LIVE_TOPICS,
   type AccountLiveFeature,
+  type AccountLivePresence,
   type AccountLiveTicket,
   type AccountLiveTopic,
   decodeAccountLiveMessage,
+  decodeAccountLivePresence,
   decodeAccountLiveTicketReply,
   encodeAccountLiveTicketRequest,
 } from "@openbot/contracts/account-live";
@@ -37,6 +41,7 @@ export interface AccountLiveClientOptions {
   readonly open: () => AccountLiveSocket | null;
   readonly changed: (topics: ReadonlySet<AccountLiveTopic>, bookmark: string | null) => void;
   readonly liveChanged?: (live: boolean) => void;
+  readonly presence?: (presence: AccountLivePresence) => void;
 }
 
 export interface AccountLiveClient {
@@ -46,6 +51,12 @@ export interface AccountLiveClient {
   suspend(): void;
   resume(): void;
   stop(): void;
+}
+
+export function accountLivePresenceUrl(url: URL): string {
+  const next = new URL(url);
+  next.searchParams.set(ACCOUNT_LIVE_CAPS_PARAM, ACCOUNT_LIVE_PRESENCE_CAP);
+  return next.toString();
 }
 
 const ALL_TOPICS: ReadonlySet<AccountLiveTopic> = new Set(ACCOUNT_LIVE_TOPICS);
@@ -82,6 +93,14 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
   let features: ReadonlySet<AccountLiveFeature> = new Set();
   let ticketSequence = 0;
   const pendingTickets = new Map<string, PendingTicket>();
+  const presenceAt = new Map<string, number>();
+
+  const receivedPresence = (presence: AccountLivePresence) => {
+    const newest = presenceAt.get(presence.host);
+    if (newest !== undefined && presence.at <= newest) return;
+    presenceAt.set(presence.host, presence.at);
+    options.presence?.(presence);
+  };
 
   const settleTicket = (id: string, ticket: RemoteSessionTicket | null) => {
     const pending = pendingTickets.get(id);
@@ -197,6 +216,11 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
       settleTicket(reply.id, reply.type === "ticket" ? sessionTicket(reply) : null);
       return;
     }
+    const presence = decodeAccountLivePresence(data);
+    if (presence) {
+      receivedPresence(presence);
+      return;
+    }
     const message = decodeAccountLiveMessage(data);
     if (!message) return;
     if (message.type === "state") {
@@ -295,6 +319,7 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
     stop() {
       if (stopped) return;
       stopped = true;
+      presenceAt.clear();
       clearTimer(retryTimer);
       retryTimer = null;
       const current = socket;

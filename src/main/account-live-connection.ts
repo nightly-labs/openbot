@@ -1,10 +1,11 @@
-import { ACCOUNT_LIVE_PATH, type AccountLiveTopic } from "@openbot/contracts/account-live";
+import { ACCOUNT_LIVE_PATH, type AccountLivePresence, type AccountLiveTopic } from "@openbot/contracts/account-live";
 import type { CentralAuthState } from "@openbot/contracts/ipc";
 import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { adoptAccountBookmark } from "@openbot/team-client/account-bookmark";
 import {
   type AccountLiveClient,
   type AccountLiveSocket,
+  accountLivePresenceUrl,
   startAccountLiveClient,
 } from "@openbot/team-client/account-live";
 import { Effect } from "effect";
@@ -20,6 +21,8 @@ export interface AccountLiveConnectionOptions {
   readonly refused: (bearer: string) => void;
   readonly resolveProxy: (url: string) => Effect.Effect<string>;
   readonly changed: (topics: ReadonlySet<AccountLiveTopic>) => void;
+  readonly presence: (presence: AccountLivePresence) => void;
+  readonly presenceLost: () => void;
 }
 
 export interface AccountLiveConnection {
@@ -39,7 +42,7 @@ interface LiveTarget {
 function accountLiveUrl(apiUrl: string): string {
   const url = new URL(ACCOUNT_LIVE_PATH, apiUrl);
   url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
-  return url.toString();
+  return accountLivePresenceUrl(url);
 }
 
 function messageText(data: WebSocket.RawData, isBinary: boolean): string | null {
@@ -131,6 +134,10 @@ export function createAccountLiveConnection(options: AccountLiveConnectionOption
       changed: (topics, bookmark) => {
         adoptAccountBookmark(options.apiUrl(), bookmark);
         options.changed(topics);
+      },
+      presence: options.presence,
+      liveChanged: (live) => {
+        if (!live) options.presenceLost();
       },
     });
   };

@@ -31,6 +31,8 @@ export const messages = defineMessages("mobile.auth", {
   "mobile.auth.signIn.helpStep1": "1. Open OpenBot on your computer.",
   "mobile.auth.signIn.helpStep2": "2. Go to Settings → Mobile Connect.",
   "mobile.auth.signIn.helpStep3": "3. Choose Add phone → Yes, sign in, then scan the code here.",
+  "mobile.auth.signIn.helpEmail":
+    "If you use OpenBot in a browser or on a server, tap Continue with email. Use the email of your OpenBot account.",
   "mobile.auth.signIn.emailButton": "Continue with email",
   "mobile.auth.done.title": "Connected",
   "mobile.auth.done.body": "You are signed in.",

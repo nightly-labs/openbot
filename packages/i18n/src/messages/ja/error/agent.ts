@@ -114,6 +114,8 @@ export const messages = {
     "このエージェントが使用していたエンドポイントは削除されました。別のモデルを選択してください。",
   "error.agent.turnStalled":
     "{provider} が応答しなくなったため、OpenBot はこのターンを終了しました。メッセージをもう一度送信するか、別のモデルを選択してください。",
+  "error.agent.stepStalled":
+    "ステップ「{detail}」が長い間進まなかったため、OpenBot はこのターンを終了しました。メッセージをもう一度送信してください。",
   "error.agent.promptCancelled":
     "{provider} が開始前にこのメッセージをキャンセルしました。メッセージをもう一度送信してください。",
   "error.agent.toolLoopStopped":
@@ -192,6 +194,8 @@ export const messages = {
     "「ワークスペースのみ」には {tool} が必要ですが、OpenBot は見つけられませんでした。インストールするか、エージェントの設定で「フルアクセス」を選んでください。",
   "error.agent.codexSandboxUnavailable":
     "「ワークスペースのみ」には Codex のサンドボックスが必要ですが、このコンピューターでは Codex がサンドボックスを開始できないため、エージェントのコマンドが失敗します。エージェントの設定で「事前に確認」か「フルアクセス」を選んでください。",
+  "error.agent.codexSandboxLinkRefused":
+    "このエージェントのフォルダーの1つは、「ワークスペースのみ」のエージェントが変更できるリンクを経由しているため、「ワークスペースのみ」では使えません。そのリンクを削除するか、エージェント設定で「事前に確認」または「フルアクセス」を選んでください。",
   "error.agent.claudeSandboxUnavailable":
     "「ワークスペースのみ」には Claude のサンドボックスが必要ですが、このコンピューターでは Claude がサンドボックスを開始できません: {reason}。エージェントの設定で「フルアクセス」か別のプロバイダーを選んでください。",
   "error.agent.claudeNoSandbox":
@@ -222,4 +226,6 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows が空の画像を返しました。コンピューターのロックを解除し、保護されたコンテンツを閉じるようユーザーに依頼してください。組織のポリシーによって画面キャプチャが止められている場合もあります。",
   "error.agent.screenCaptureFailed": "画面キャプチャに失敗しました。もう一度お試しください。",
+  "error.agent.terminalNoAgent": "このエージェントのフォルダーはこのコンピューターにありません。",
+  "error.agent.terminalFailed": "ターミナルを起動できませんでした。",
 } as const satisfies PartialTranslation<typeof source>;

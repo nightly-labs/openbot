@@ -1,5 +1,5 @@
 import { isAccountBookmark } from "./account-bookmark";
-import { type DynamicRecord, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
+import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
 
 export const ACCOUNT_LIVE_PATH = "/v1/live";
 export const ACCOUNT_LIVE_BROWSER_PATH = "/api/browser/live";
@@ -8,6 +8,12 @@ export const ACCOUNT_LIVE_PONG = "pong";
 export const ACCOUNT_LIVE_SOCKETS_PER_USER = 32;
 export const ACCOUNT_LIVE_REPLACED_CLOSE_CODE = 4000;
 export const ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE = 4001;
+export const ACCOUNT_LIVE_CAPS_PARAM = "caps";
+export const ACCOUNT_LIVE_PRESENCE_CAP = "presence";
+
+const HOST_LIVE_PATH_PREFIX = "/v2/remote/hosts/";
+const HOST_LIVE_PATH_SUFFIX = "/live";
+const HOST_ID_MAX_LENGTH = 200;
 
 const ACCOUNT_LIVE_TICKET_ID_MAX_LENGTH = 64;
 const ACCOUNT_LIVE_TICKET_FIELD_MAX_LENGTH = 8_192;
@@ -56,6 +62,37 @@ export interface AccountLiveTicketError {
 }
 
 export type AccountLiveTicketReply = AccountLiveTicket | AccountLiveTicketError;
+
+export interface AccountLivePresence {
+  readonly type: "presence";
+  readonly host: string;
+  readonly online: boolean;
+  readonly at: number;
+}
+
+function isHostId(value: unknown): value is string {
+  return isString(value) && value.length > 0 && value.length <= HOST_ID_MAX_LENGTH && !value.includes("/");
+}
+
+export function hostLivePath(hostId: string): string {
+  return `${HOST_LIVE_PATH_PREFIX}${encodeURIComponent(hostId)}${HOST_LIVE_PATH_SUFFIX}`;
+}
+
+export function hostLiveHostId(pathname: string): string | null {
+  if (!pathname.startsWith(HOST_LIVE_PATH_PREFIX) || !pathname.endsWith(HOST_LIVE_PATH_SUFFIX)) return null;
+  const segment = pathname.slice(HOST_LIVE_PATH_PREFIX.length, -HOST_LIVE_PATH_SUFFIX.length);
+  if (segment.includes("/")) return null;
+  try {
+    const hostId = decodeURIComponent(segment);
+    return isHostId(hostId) ? hostId : null;
+  } catch {
+    return null;
+  }
+}
+
+export function accountLiveCaps(value: string | null): ReadonlySet<string> {
+  return new Set((value ?? "").split(",").map((cap) => cap.trim()));
+}
 
 function isVersion(value: unknown): value is number {
   return isNumber(value) && Number.isSafeInteger(value) && value >= 0;
@@ -115,6 +152,17 @@ export function decodeAccountLiveMessage(text: unknown): AccountLiveMessage | nu
 
 export function encodeAccountLiveMessage(message: AccountLiveMessage): string {
   return JSON.stringify(message);
+}
+
+export function decodeAccountLivePresence(text: unknown): AccountLivePresence | null {
+  const value = parsedRecord(text);
+  if (value?.type !== "presence" || !isHostId(value.host) || !isBoolean(value.online)) return null;
+  if (!isNumber(value.at) || !Number.isSafeInteger(value.at) || value.at < 0) return null;
+  return { type: "presence", host: value.host, online: value.online, at: value.at };
+}
+
+export function encodeAccountLivePresence(presence: AccountLivePresence): string {
+  return JSON.stringify(presence);
 }
 
 export function decodeAccountLiveTicketRequest(text: unknown): AccountLiveTicketRequest | null {
