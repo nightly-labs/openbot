@@ -190,6 +190,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} cannot connect to its service. Check your internet connection. OpenBot will try again.",
   "error.provider.serviceUnreachableRefresh":
     "{provider} cannot connect to its service. Check your internet connection, then refresh the providers.",
+  "error.provider.serviceUnreachableTryAgain":
+    "{provider} cannot connect to its service. Check your internet connection, then try again.",
   "error.provider.acpStartTimedOut": "{provider} did not finish starting within {seconds} s. The computer may be busy.",
   "error.provider.acpModelsTimedOut":
     "{provider} did not list its models within {seconds} s. The computer may be busy.",

@@ -174,6 +174,8 @@ export const messages = {
     "{provider} เชื่อมต่อบริการของตัวเองไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต OpenBot จะลองอีกครั้ง",
   "error.provider.serviceUnreachableRefresh":
     "{provider} เชื่อมต่อบริการของตัวเองไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วรีเฟรชผู้ให้บริการ",
+  "error.provider.serviceUnreachableTryAgain":
+    "{provider} เชื่อมต่อบริการของตัวเองไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วลองอีกครั้ง",
   "error.provider.acpStartTimedOut": "{provider} เริ่มทำงานไม่เสร็จภายใน {seconds} s คอมพิวเตอร์อาจทำงานหนักอยู่",
   "error.provider.acpModelsTimedOut": "{provider} ไม่ได้แสดงรายการโมเดลภายใน {seconds} s คอมพิวเตอร์อาจทำงานหนักอยู่",
   "error.provider.startStopped": "{provider} เริ่มทำงานไม่สำเร็จหลายครั้งติดต่อกัน OpenBot จึงหยุดลอง รีเฟรชผู้ให้บริการเพื่อลองอีกครั้ง",
