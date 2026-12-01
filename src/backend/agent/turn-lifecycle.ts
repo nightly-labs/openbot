@@ -1214,7 +1214,7 @@ export class TurnLifecycle {
     { provider, model }: HeldNoAnswerNotice,
     messages: ConversationMessage[],
   ): void {
-    const notice = sourceText("error.provider.noAnswerAfterSteps", {
+    const notice = sourceText("error.provider.stepsWithoutAnswer", {
       provider: agentProviderDescriptor(provider).displayName,
     });
     messages.push({
