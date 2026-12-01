@@ -29,6 +29,7 @@ export const messages = {
   "usage.sessions": { other: "{sessions} セッション" },
   "usage.costEstimate": "API 推定 · USD",
   "usage.knownTokens": "既知のトークン (キャッシュ読み取りを除く)",
+  "usage.missingUsage": "{providers} の一部のターンにはトークンのデータがありません。この合計には含まれません。",
   "usage.provider.shareOfCost": "既知のコストの {share}",
   "usage.provider.shareOfTokens": "既知のトークンの {share}",
   "usage.dailyCost": "日別のコスト",

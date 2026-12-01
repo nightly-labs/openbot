@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "f151274f924c13f85c829daca1b2afa7eb561ec4c9485dd26dacd555106228df",
+  catalogSha256: "5da5562517bb88bde396c84cf3d2473c0c07826bc351f4df34075cc876d32841",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -286,9 +286,9 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
     },
     {
       slug: "composio",
-      version: "1.2.0",
+      version: "1.2.1",
       featured: false,
-      detailSha256: "26cdd485b5cf08c7ccc54d1bb110e27990cbb02544209c1816151a89c8f4c7b3",
+      detailSha256: "b761fa5bef187d0d50ec71116357e87ab4285b013d307daac723290e24cd6fff",
     },
     {
       slug: "clickup",
@@ -3375,7 +3375,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     category: "automation",
     creatorName: "Composio",
     iconUrl: "https://composio.dev/favicon.ico",
-    version: "1.2.0",
+    version: "1.2.1",
     prompts: [
       { id: "prompt-inbox", text: "Summarize my unread email and draft replies to the urgent ones." },
       { id: "prompt-handoff", text: "Post a summary of this pull request to our team channel." },
@@ -3405,7 +3405,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
                   label: "API key",
                   header: "x-consumer-api-key",
                   placeholder: "ck_…",
-                  hint: "Find it in your Composio account, in Settings > Sessions & API Key.",
+                  hint: "Use the Composio Connect key that starts with ck_. Find it in your Composio account, in Settings > Sessions & API Key. A project key that starts with ak_ does not work here, because it needs its own session address.",
                 },
               ],
             },
