@@ -1697,7 +1697,7 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
       "Composio connects your agents to Gmail, Slack, GitHub and more than 1,000 other apps through one MCP server. Sign in with your Composio account. When an agent needs an app, it asks you to connect that app.",
     category: "automation",
     creatorName: "Composio",
-    version: "1.2.0",
+    version: "1.2.1",
     prompts: [
       { id: "prompt-inbox", text: "Summarize my unread email and draft replies to the urgent ones." },
       { id: "prompt-handoff", text: "Post a summary of this pull request to our team channel." },
@@ -1730,7 +1730,7 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
                   label: "API key",
                   header: "x-consumer-api-key",
                   placeholder: "ck_…",
-                  hint: "Find it in your Composio account, in Settings > Sessions & API Key.",
+                  hint: "Use the Composio Connect key that starts with ck_. Find it in your Composio account, in Settings > Sessions & API Key. A project key that starts with ak_ does not work here, because it needs its own session address.",
                 },
               ],
             },
