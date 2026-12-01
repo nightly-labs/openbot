@@ -122,6 +122,28 @@
   filter: blur(var(--text-swap-blur));
 }
 
+.account-update-island__not-installed {
+  display: grid;
+  min-width: 0;
+  align-items: end;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--openbot-space-2);
+}
+
+.account-update-island__detail {
+  min-width: 0;
+  margin: 0;
+  color: var(--openbot-accent-text);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-sm);
+  overflow-wrap: anywhere;
+}
+
+.account-update-island__download.ui-button {
+  color: var(--openbot-accent-text);
+}
+
 .account-update-island__action-shell {
   position: relative;
   display: grid;

@@ -7,7 +7,8 @@ export const messages = {
   "error.update.restartFailed": "OpenBot ไม่สามารถรีสตาร์ตเพื่อติดตั้งอัปเดตได้",
   "error.update.downloadStalled": "การดาวน์โหลดอัปเดตหยุดตอบสนอง ลองอีกครั้ง",
   "error.update.installFailed": "ติดตั้งอัปเดตไม่สำเร็จ ปิดแล้วเปิด OpenBot ใหม่ แล้วลองอีกครั้ง",
-  "error.update.notInstalled": "การรีสตาร์ตครั้งล่าสุดไม่ได้ติดตั้งอัปเดต รีสตาร์ตเพื่อลองอีกครั้ง",
+  "error.update.notInstalled":
+    "การรีสตาร์ตครั้งล่าสุดไม่ได้ติดตั้งอัปเดต รีสตาร์ตเพื่อลองอีกครั้ง หรือดาวน์โหลด OpenBot จาก openbot.run/download",
   "error.update.downloadFailed": "ดาวน์โหลดอัปเดตไม่สำเร็จ ลองอีกครั้ง",
   "error.update.signatureNotConfirmed":
     "OpenBot ไม่สามารถยืนยันอัปเดตได้ ลองอีกครั้ง หากยังเกิดข้อผิดพลาดนี้ ให้ดาวน์โหลด OpenBot จาก openbot.run/download",

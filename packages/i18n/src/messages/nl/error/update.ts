@@ -9,7 +9,7 @@ export const messages = {
   "error.update.installFailed":
     "Kan de update niet installeren. Stop OpenBot, open het opnieuw en probeer het nog eens.",
   "error.update.notInstalled":
-    "Bij de laatste herstart is de update niet geïnstalleerd. Start opnieuw om het nog eens te proberen.",
+    "Bij de laatste herstart is de update niet geïnstalleerd. Start opnieuw om het nog eens te proberen, of download OpenBot via openbot.run/download.",
   "error.update.downloadFailed": "Kan de update niet downloaden. Probeer het opnieuw.",
   "error.update.signatureNotConfirmed":
     "OpenBot kan de update niet verifiëren. Probeer het opnieuw. Blijft deze fout terugkomen, download OpenBot dan via openbot.run/download.",

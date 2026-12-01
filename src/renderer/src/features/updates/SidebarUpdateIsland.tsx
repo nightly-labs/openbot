@@ -4,6 +4,7 @@ import { AccountUpdateIsland } from "@openbot/ui/features/account/AccountUpdateI
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal } from "solid-js";
 import { actionToast } from "../../action-toast";
+import { appPort } from "../../app-port";
 import { beam } from "../../theme-sweep";
 import { useUpdates } from "./updates-context";
 
@@ -95,6 +96,7 @@ export function SidebarUpdateIsland() {
         updateStatus={updates.status()}
         errorMessage={updateError()}
         onUpdateAction={runUpdateAction}
+        onOpenDownloadPage={() => void appPort().openExternal("download")}
         actionRef={setActionButton}
       />
     </div>

@@ -14,6 +14,7 @@ interface AccountUpdateIslandProps {
   updateStatus: UpdateStatus;
   errorMessage?: string | null;
   onUpdateAction: (button: HTMLButtonElement) => Promise<void>;
+  onOpenDownloadPage: () => void;
   actionRef?: (button: HTMLButtonElement) => void;
 }
 
@@ -214,6 +215,24 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
             />
           </Show>
         </div>
+        <Show when={!failed() && notInstalledMessage()}>
+          {(message) => (
+            <div class="account-update-island__not-installed">
+              <p class="account-update-island__detail">{message()}</p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                class="account-update-island__download"
+                disabled={!open() || busy()}
+                onClick={() => props.onOpenDownloadPage()}
+              >
+                <Download aria-hidden="true" />
+                {t("common.download")}
+              </Button>
+            </div>
+          )}
+        </Show>
       </div>
     </Show>
   );
