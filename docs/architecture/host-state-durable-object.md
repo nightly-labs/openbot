@@ -100,6 +100,11 @@ retries each marker row and deletes it after a successful invalidation. The auth
 (`deliverPendingRemoteAuthEvents`) skips the marker rows. So a failed invalidation is applied within about
 60 s, and the recheck can be 10 min. In mode `off`, or with no binding, the retry makes no query.
 
+The same 1 min cron is the only cron that delivers the auth events that wait for a retry
+(`deliverDueRemoteAuthEvents`). It reads the D1 replica first (index `remote_auth_events_pending`) and
+claims rows on the primary only when an event is due. So a revocation whose first delivery fails
+reaches Signal within about 2 min: 60 s backoff and one cron period.
+
 ## Consistency
 
 | Change | Seen by the next request | Worst case |

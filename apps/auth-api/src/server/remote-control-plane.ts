@@ -5387,19 +5387,31 @@ function licenseUsersFull(): RemoteControlPlaneError {
   );
 }
 
-export function deliverPendingRemoteAuthEvents(
-  bindings: RemoteAuthEventBindings,
-  now: number,
-  fetcher: RemoteFetch = (input, init) => fetch(input, init),
-) {
-  return deliverRemoteAuthEvents({
+function authEventDelivery(bindings: RemoteAuthEventBindings, now: number, fetcher: RemoteFetch) {
+  return {
     database: bindings.DB,
     webhookUrls: remoteAuthWebhookUrls(bindings),
     webhookSecret: bindings.REMOTE_AUTH_WEBHOOK_SECRET?.trim() || null,
     accountLive: accountLiveStore(bindings),
     fetch: fetcher,
     now,
-  });
+  };
+}
+
+export function deliverPendingRemoteAuthEvents(
+  bindings: RemoteAuthEventBindings,
+  now: number,
+  fetcher: RemoteFetch = (input, init) => fetch(input, init),
+) {
+  return deliverRemoteAuthEvents(authEventDelivery(bindings, now, fetcher));
+}
+
+export function deliverDueRemoteAuthEvents(
+  bindings: RemoteAuthEventBindings,
+  now: number,
+  fetcher: RemoteFetch = (input, init) => fetch(input, init),
+) {
+  return deliverRemoteAuthEvents({ ...authEventDelivery(bindings, now, fetcher), claimOnlyWhenReplicaShowsDue: true });
 }
 
 export function retryPendingHostStateInvalidations(bindings: RemoteAuthEventBindings, now: number) {
@@ -5473,6 +5485,7 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
   fetch: RemoteFetch;
   now: number;
   leasedEventIds?: readonly string[];
+  claimOnlyWhenReplicaShowsDue?: boolean;
 }) {
   const { webhookSecret, accountLive } = input;
   const webhookUrls = webhookSecret ? input.webhookUrls : [];
@@ -5491,7 +5504,7 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
             .all<RemoteAuthEventRow & { created_at: number }>(),
         )).results ?? []);
   const due =
-    leasedEventIds.length === 0 ||
+    (leasedEventIds.length === 0 && !input.claimOnlyWhenReplicaShowsDue) ||
     (yield* remoteCall(() =>
       replicaD1(input.database)
         .prepare("SELECT 1 FROM remote_auth_events WHERE next_attempt_at <= ? AND pending_targets IS NOT ? LIMIT 1")
