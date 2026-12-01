@@ -38,11 +38,11 @@ Macs.
 
 ## Speed
 
-- **Shards.** Signal E2E and Team API and reverse actions E2E run in 3 shards, Provider fakes E2E in
-  2, and API in 3. Each test step has `matrix.shard == <n>` in its `if:`; the steps were spread by
+- **Shards.** Signal E2E and Team API and reverse actions E2E run in 3 shards, Provider fakes E2E and
+  Browser smoke in 2, and API in 4. Each test step has `matrix.shard == <n>` in its `if:`; the steps were spread by
   their measured times. Give a new test step the shard with the least time. API reads the scripts
   of `check:api` from `package.json`: shard 1 runs the first and the last script (the typecheck and
-  the preview build) and the tests after `Check API`, and shards 2 and 3 share the other scripts.
+  the preview build) and the tests after `Check API`, and shards 2 to 4 share the other scripts.
   Artifact names end in the shard number, except `cloudflare-preview`, which only shard 1 uploads.
 - **Skip what already passed.** In a pull request, `detect` computes a key for each job: the lane
   flags and a hash of the files that the job's lane reads (`check` uses the whole tree). A job that
