@@ -137,6 +137,18 @@ function editableTarget(target: EventTarget | null): boolean {
   );
 }
 
+const DIALOG_SELECTOR = "[role=dialog], [role=alertdialog]";
+
+function innerScrollTakesWheel(target: EventTarget | null, scroller: HTMLElement, deltaY: number): boolean {
+  for (let node = target instanceof Element ? target : null; node && node !== scroller; node = node.parentElement) {
+    if (node.scrollHeight <= node.clientHeight) continue;
+    const overflow = getComputedStyle(node).overflowY;
+    if (overflow !== "auto" && overflow !== "scroll") continue;
+    if (deltaY < 0 ? node.scrollTop > 0 : node.scrollTop + node.clientHeight < node.scrollHeight) return true;
+  }
+  return false;
+}
+
 function shownInThread(message: AgentMessage): boolean {
   if (message.kind === "thinking" || message.kind === "memory-changes") return false;
   return (
@@ -382,6 +394,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     let readerUpAt = Number.NEGATIVE_INFINITY;
     let userActionAt = Number.NEGATIVE_INFINITY;
     let readerDragging = false;
+    let frameHovered = false;
     let lastTouchY: number | undefined;
     const noteReader = (up: boolean) => {
       readerUpAt = up ? performance.now() : Number.NEGATIVE_INFINITY;
@@ -390,10 +403,9 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       readerDragging ||
       performance.now() - readerUpAt < READER_INPUT_WINDOW_MS ||
       performance.now() - userActionAt < READER_INPUT_WINDOW_MS ||
-      element.querySelector("iframe:hover") !== null ||
-      (document.activeElement instanceof HTMLIFrameElement && element.contains(document.activeElement));
+      frameHovered;
     const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.deltaY === 0) return;
+      if (event.ctrlKey || event.deltaY === 0 || innerScrollTakesWheel(event.target, element, event.deltaY)) return;
       noteReader(event.deltaY < 0);
     };
     const onTouchMove = (event: TouchEvent) => {
@@ -405,13 +417,27 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       lastTouchY = undefined;
     };
     const onUserPointerDown = (event: PointerEvent) => {
-      userActionAt = performance.now();
-      if (event.button === 0 && event.target instanceof Node && element.contains(event.target)) readerDragging = true;
+      const inThread = event.target instanceof Node && element.contains(event.target);
+      readerDragging = inThread;
+      if (inThread || (event.target instanceof Element && event.target.closest(DIALOG_SELECTOR)))
+        userActionAt = performance.now();
     };
     const onUserKeyDown = (event: KeyboardEvent) => {
-      if (!editableTarget(event.target)) userActionAt = performance.now();
+      if (event.key === "Tab" || !editableTarget(event.target)) userActionAt = performance.now();
     };
-    const onPointerUp = () => {
+    const onFocusIn = () => {
+      userActionAt = performance.now();
+    };
+    const onPointerOver = (event: PointerEvent) => {
+      frameHovered = event.target instanceof HTMLIFrameElement;
+    };
+    const onPointerLeave = () => {
+      frameHovered = false;
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.buttons === 0) readerDragging = false;
+    };
+    const endDrag = () => {
       readerDragging = false;
     };
     const onScroll = () => {
@@ -438,10 +464,15 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     element.addEventListener("touchmove", onTouchMove, { passive: true });
     element.addEventListener("touchend", onTouchEnd);
     element.addEventListener("touchcancel", onTouchEnd);
+    element.addEventListener("focusin", onFocusIn);
+    element.addEventListener("pointerover", onPointerOver);
+    element.addEventListener("pointerleave", onPointerLeave);
     window.addEventListener("pointerdown", onUserPointerDown, true);
     window.addEventListener("keydown", onUserKeyDown, true);
-    window.addEventListener("pointerup", onPointerUp);
-    window.addEventListener("pointercancel", onPointerUp);
+    window.addEventListener("pointermove", onPointerMove, true);
+    window.addEventListener("pointerup", endDrag, true);
+    window.addEventListener("pointercancel", endDrag, true);
+    window.addEventListener("blur", endDrag);
     return () => {
       follow.disconnect();
       element.removeEventListener("scroll", onScroll);
@@ -449,10 +480,15 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       element.removeEventListener("touchmove", onTouchMove);
       element.removeEventListener("touchend", onTouchEnd);
       element.removeEventListener("touchcancel", onTouchEnd);
+      element.removeEventListener("focusin", onFocusIn);
+      element.removeEventListener("pointerover", onPointerOver);
+      element.removeEventListener("pointerleave", onPointerLeave);
       window.removeEventListener("pointerdown", onUserPointerDown, true);
       window.removeEventListener("keydown", onUserKeyDown, true);
-      window.removeEventListener("pointerup", onPointerUp);
-      window.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("pointermove", onPointerMove, true);
+      window.removeEventListener("pointerup", endDrag, true);
+      window.removeEventListener("pointercancel", endDrag, true);
+      window.removeEventListener("blur", endDrag);
       fades.stop();
     };
   });
