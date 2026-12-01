@@ -1,4 +1,5 @@
 import { getShaderColorFromString, meshGradientFragmentShader, ShaderMount } from "@paper-design/shaders";
+import { drawAppBadge } from "./content-image-app";
 import { drawFeltBackground, drawFeltLockup, drawFeltMarkRow } from "./content-image-felt";
 import { drawHeadline, drawIllustration } from "./content-image-headline";
 import { drawMark, FONT_FAMILY, roundedRect } from "./content-image-marks";
@@ -18,6 +19,7 @@ const TITLE_MAX_LINES_WITH_LOCKUP = 2;
 window.openBotContentImage = { render: renderContentImage };
 
 const WEBP_QUALITY = 0.9;
+const JPEG_QUALITY = 0.9;
 
 async function renderContentImage(job: ContentImageRenderJob): Promise<string> {
   const canvas = document.createElement("canvas");
@@ -27,9 +29,12 @@ async function renderContentImage(job: ContentImageRenderJob): Promise<string> {
   if (!context) throw new Error("Paper shaders: a 2D canvas context is not available.");
 
   await drawBackground(context, job);
+  if (job.appBadge && job.iconUrl) await drawAppBadge(context, job, job.appBadge, job.iconUrl);
   if (job.title && job.withTitle) drawForeground(context, job);
 
-  return job.fileName.endsWith(".webp") ? canvas.toDataURL("image/webp", WEBP_QUALITY) : canvas.toDataURL("image/png");
+  if (job.fileName.endsWith(".webp")) return canvas.toDataURL("image/webp", WEBP_QUALITY);
+  if (job.fileName.endsWith(".jpg")) return canvas.toDataURL("image/jpeg", JPEG_QUALITY);
+  return canvas.toDataURL("image/png");
 }
 
 async function drawBackground(context: CanvasRenderingContext2D, job: ContentImageRenderJob): Promise<void> {

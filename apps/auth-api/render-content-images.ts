@@ -25,6 +25,12 @@ const appRoot = path.dirname(fileURLToPath(import.meta.url));
 
 const ELECTRON_SILENCE_MS = 90_000;
 
+const INPUT_MEDIA_TYPES: Record<string, string> = {
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+};
+
 const started = Date.now();
 const jobs = contentImageJobs();
 const previous = await readContentArtManifest();
@@ -61,7 +67,7 @@ async function renderInElectron(jobs: ContentImageJob[]): Promise<void> {
 
   try {
     const control = {
-      jobs: await Promise.all(jobs.map(withBackgroundUrl)),
+      jobs: await Promise.all(jobs.map(withInputUrls)),
       outputDirectory: CONTENT_ART_DIRECTORY,
       viewportWidth: Math.max(...jobs.map((job) => job.width)),
       viewportHeight: Math.max(...jobs.map((job) => job.height)),
@@ -78,10 +84,17 @@ async function renderInElectron(jobs: ContentImageJob[]): Promise<void> {
   }
 }
 
-async function withBackgroundUrl(job: ContentImageJob): Promise<ContentImageRenderJob> {
-  if (!job.background) return job;
-  const image = await readFile(path.join(CONTENT_BACKGROUND_DIRECTORY, job.background), "base64");
-  return { ...job, backgroundUrl: `data:image/jpeg;base64,${image}` };
+async function withInputUrls(job: ContentImageJob): Promise<ContentImageRenderJob> {
+  const backgroundUrl = job.background && (await inputDataUrl(job.background));
+  const iconUrl = job.appBadge && (await inputDataUrl(job.appBadge.icon));
+  return { ...job, backgroundUrl, iconUrl };
+}
+
+async function inputDataUrl(fileName: string): Promise<string> {
+  const mediaType = INPUT_MEDIA_TYPES[path.extname(fileName)];
+  if (!mediaType) throw new Error(`${fileName} is not a JPEG, PNG or SVG input.`);
+  const data = await readFile(path.join(CONTENT_BACKGROUND_DIRECTORY, fileName), "base64");
+  return `data:${mediaType};base64,${data}`;
 }
 
 function resolveElectronBinary(): string {
