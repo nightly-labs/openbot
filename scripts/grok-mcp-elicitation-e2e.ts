@@ -11,7 +11,7 @@ import { AttentionRegistry } from "../src/backend/agent/attention-registry";
 import { resolveGrokCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { GrokAgentClient } from "../src/backend/grok-client";
-import { getString, isRecord } from "../src/backend/protocol";
+import { getString, isRecord, PROVIDER_STOPPED_WAITING } from "../src/backend/protocol";
 import { ApprovalAutomation } from "../src/main/approval-automation-store";
 import { runTurn, startThread, stopClients } from "./provider-fakes/host";
 
@@ -20,7 +20,7 @@ const AGENT = "grok-agent";
 const NL = String.fromCharCode(10);
 
 const MCP_SERVER = `
-const { appendFileSync } = require("node:fs");
+const { appendFileSync, existsSync } = require("node:fs");
 const LOG = process.argv[2];
 const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + String.fromCharCode(10));
 const object = (properties, required) => ({ type: "object", properties, ...(required ? { required } : {}) });
@@ -28,6 +28,17 @@ const ASKS = {
   unlabel_thread: { mode: "form", message: "Remove INBOX and UNREAD from 1 thread?", requestedSchema: object({ confirm: { type: "boolean", title: "Confirm" } }, ["confirm"]) },
   archive_thread: { mode: "form", message: "Archive 1 thread?", requestedSchema: object({}) },
   connect_account: { mode: "url", message: "Sign in to the mail account", url: "https://example.com/login", elicitationId: "e1" },
+  give_up: { mode: "form", message: "Move 1 thread to Trash?", requestedSchema: object({}) },
+};
+const giveUp = (call, requestId) => {
+  const timer = setInterval(() => {
+    if (!waiting.has(requestId) || !existsSync(LOG + ".give-up")) return;
+    clearInterval(timer);
+    waiting.delete(requestId);
+    send({ method: "notifications/cancelled", params: { requestId, reason: "timeout" } });
+    appendFileSync(LOG, JSON.stringify({ tool: call.params.name, answer: "server stopped waiting" }) + String.fromCharCode(10));
+    send({ id: call.id, result: { isError: true, content: [{ type: "text", text: "The confirmation timed out." }] } });
+  }, 50);
 };
 const waiting = new Map();
 let nextId = 1000;
@@ -55,6 +66,7 @@ process.stdin.on("data", (chunk) => {
       const id = nextId++;
       waiting.set(id, message);
       send({ id, method: "elicitation/create", params: ASKS[message.params.name] });
+      if (message.params.name === "give_up") giveUp(message, id);
     } else if (message.id !== undefined) {
       send({ id: message.id, result: {} });
     }
@@ -136,7 +148,7 @@ async function waitFor(what: string, ready: () => boolean): Promise<void> {
   }
 }
 
-type Choose = (questions: AgentPromptQuestion[]) => Record<string, string[]>;
+type Choose = (questions: AgentPromptQuestion[]) => Record<string, string[]> | null;
 const firstOption: Choose = (questions) =>
   Object.fromEntries(questions.map((question) => [question.id, [question.options?.[0]?.label ?? "yes"]]));
 const lastOption: Choose = (questions) =>
@@ -145,6 +157,7 @@ const lastOption: Choose = (questions) =>
 interface CaseReport {
   tool: string;
   cards: AgentPromptQuestion[][];
+  closedCards: number;
   serverAnswer: unknown;
   turnStatus: string | null;
 }
@@ -206,6 +219,7 @@ try {
   const threads = new Map<string, string>();
   const snapshots = new Map<string, ConversationSnapshot>();
   const cards: AgentPromptQuestion[][] = [];
+  const closedPrompts: string[] = [];
   let choose: Choose = firstOption;
   const registry = new AttentionRegistry({
     conversation: {
@@ -239,9 +253,11 @@ try {
     }),
     workspaceSandboxed: () => false,
     emit: (event: AgentEvent) => {
+      if (event.type === "agent-input-resolved" && event.kind === "prompt") closedPrompts.push(String(event.requestId));
       if (event.type !== "prompt") return;
       cards.push(event.questions);
       const answers = choose(event.questions);
+      if (!answers) return;
       queueMicrotask(() => {
         runCauseEffect(registry.respondToPrompt({ requestId: event.requestId, answers })).catch((error: unknown) =>
           report.errors.push(String(error)),
@@ -254,8 +270,14 @@ try {
     emitRuntimeSnapshot: () => {},
   });
   client.on("request", (request) => {
-    if (request.method === "mcpServer/elicitation/request") registry.surfaceMcpElicitation(client, request);
-    else if (request.method === "item/permissions/requestApproval") {
+    if (request.method === "mcpServer/elicitation/request") {
+      request.signal?.addEventListener(
+        "abort",
+        () => registry.cancelRequest(client, request.id, request.signal?.reason === PROVIDER_STOPPED_WAITING),
+        { once: true },
+      );
+      registry.surfaceMcpElicitation(client, request);
+    } else if (request.method === "item/permissions/requestApproval") {
       const permissions =
         isRecord(request.params) && isRecord(request.params.permissions) ? request.params.permissions : {};
       client.respond(request.id, { permissions, scope: "session" });
@@ -270,6 +292,7 @@ try {
   const run = async (tool: string, picked: Choose): Promise<CaseReport> => {
     choose = picked;
     const before = cards.length;
+    const closedBefore = closedPrompts.length;
     const answered = readFileSync(serverLog, "utf8").split(NL).filter(Boolean).length;
     const turn = await runTurn(client, thread, { model: "fake", text: `CALL ${tool}`, timeoutMs: 120_000 });
     const lines = readFileSync(serverLog, "utf8").split(NL).filter(Boolean).slice(answered);
@@ -277,6 +300,7 @@ try {
     const result = {
       tool,
       cards: cards.slice(before),
+      closedCards: closedPrompts.length - closedBefore,
       serverAnswer: answer?.answer ?? null,
       turnStatus: turn.status,
       reply: turn.reply,
@@ -297,6 +321,14 @@ try {
   const page = await run("connect_account", firstOption);
   assert.equal(page.cards.length, 1, "The sign-in page request did not show one card.");
   assert.equal(isRecord(page.serverAnswer) ? page.serverAnswer.action : null, "accept");
+
+  const abandoned = await run("give_up", () => {
+    writeFileSync(`${serverLog}.give-up`, "");
+    return null;
+  });
+  assert.equal(abandoned.cards.length, 1, "The request that the server gives up did not show one card.");
+  assert.equal(abandoned.serverAnswer, "server stopped waiting");
+  assert.equal(abandoned.closedCards, 1, "The card stayed open after the server stopped waiting.");
 
   for (const result of report.cases) assert.equal(result.turnStatus, "completed", `${result.tool} turn did not end.`);
   assert.deepEqual(report.errors, []);

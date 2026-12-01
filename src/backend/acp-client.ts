@@ -5181,18 +5181,33 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const sessionId = getString(params, "sessionId") ?? [...this.#threads.ids()][0];
     if (sessionId && this.#historyReplays.has(sessionId)) return { outcome: "cancel" };
     const turn = sessionId ? this.#threads.get(sessionId)?.activeTurn : undefined;
+    const serverName = getString(params, "serverName");
+    const serverToolCalls =
+      sessionId && turn && serverName
+        ? [...turn.toolItems]
+            .filter(([, item]) => isString(item.name) && item.name.startsWith(`${serverName}__`))
+            .map(([toolCallId]) => toolCallKey(sessionId, toolCallId))
+        : [];
+    const stoppedWaiting = new AbortController();
+    for (const call of serverToolCalls) this.#openQuestionToolCalls.set(call, stoppedWaiting);
     const result = yield* this.#waitForUser(
       turn,
       this.#serverRequests.call(
         "mcpServer/elicitation/request",
         { ...params, threadId: sessionId, turnId: turn?.id ?? randomUUID() },
-        turn?.stop.signal,
+        turn ? AbortSignal.any([turn.stop.signal, stoppedWaiting.signal]) : stoppedWaiting.signal,
       ),
     ).pipe(
       toProviderClientOperationError,
       Effect.catchIf(
-        () => turn?.stopped === true,
+        () => turn?.stopped === true || stoppedWaiting.signal.aborted,
         () => Effect.succeed(null),
+      ),
+      Effect.ensuring(
+        Effect.sync(() => {
+          for (const call of serverToolCalls)
+            if (this.#openQuestionToolCalls.get(call) === stoppedWaiting) this.#openQuestionToolCalls.delete(call);
+        }),
       ),
     );
     const action = getString(result, "action");
