@@ -3068,6 +3068,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#emit({ type: "vault-changed" });
   }
 
+  notifyNearWalletChanged(): void {
+    this.#emit({ type: "near-wallet-changed" });
+  }
+
   notifyBrowserProfilesChanged(): void {
     this.#emit({ type: "browser-profiles-changed" });
   }
