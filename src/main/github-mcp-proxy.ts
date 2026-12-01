@@ -19,6 +19,12 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { readJsonBody } from "../backend/local-mcp-bridge";
+import {
+  GITHUB_TOOL_SERVER_NETWORK_FAILURE,
+  GITHUB_TOOL_SERVER_UNREACHABLE,
+  isNetworkFailure,
+  networkFailureCode,
+} from "../backend/mcp-probe";
 import { cutModelText, MCP_RESULT_MORE, MCP_RESULT_TEXT_LIMIT } from "../backend/model-text-limit";
 import { GitHubOperationError, githubCall, toGitHubOperationError } from "./github-effects";
 
@@ -161,14 +167,14 @@ export class GitHubMcpProxy {
     const mcp = yield* this.#serverForEffect(userToken).pipe(
       Effect.catch(({ cause: error }) =>
         Effect.sync(() => {
-          logger.warn("GitHub's MCP server could not be reached.", { cause: toLogValue(error) });
-          return null;
+          logUnreachable(error);
+          return isNetworkFailure(error) ? GITHUB_TOOL_SERVER_NETWORK_FAILURE : "github_unreachable";
         }),
       ),
     );
-    if (!mcp) {
+    if (isString(mcp)) {
       response.writeHead(502, { "content-type": "application/json" });
-      response.end(JSON.stringify({ error: "github_unreachable" }));
+      response.end(JSON.stringify({ error: mcp }));
       return;
     }
     const transport = new StreamableHTTPServerTransport({});
@@ -234,7 +240,17 @@ export class GitHubMcpProxy {
         Effect.gen({ self: this }, function* () {
           const result = yield* this.#call(token, (client) =>
             client.callTool(params, undefined, requestOptions(extra.signal)),
+          ).pipe(
+            Effect.catchIf(
+              ({ cause }) => isNetworkFailure(cause),
+              ({ cause }) =>
+                Effect.sync(() => {
+                  logUnreachable(cause);
+                  return null;
+                }),
+            ),
           );
+          if (result === null) return unreachableToolResult();
           if (params.name === "create_repository") addRepositoryCreationHint(result);
           const singleSignOn = owner !== null && isSingleSignOnRefused(result);
           if (singleSignOn) addHint(result, singleSignOnHint(owner));
@@ -366,6 +382,17 @@ function isNotFoundOrRefused(result: Awaited<ReturnType<Client["callTool"]>>): b
 
 function isSingleSignOnRefused(result: Awaited<ReturnType<Client["callTool"]>>): boolean {
   return errorTexts(result).some((text) => SAML_ENFORCEMENT.test(text));
+}
+
+function logUnreachable(error: unknown): void {
+  logger.warn("GitHub's MCP server could not be reached.", {
+    cause: toLogValue(error),
+    code: networkFailureCode(error),
+  });
+}
+
+function unreachableToolResult(): Awaited<ReturnType<Client["callTool"]>> {
+  return { isError: true, content: [{ type: "text", text: GITHUB_TOOL_SERVER_UNREACHABLE }] };
 }
 
 function addHint(result: Awaited<ReturnType<Client["callTool"]>>, hint: string): void {

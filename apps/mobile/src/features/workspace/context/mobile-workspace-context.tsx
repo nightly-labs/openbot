@@ -944,6 +944,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   );
   const applyLiveActivityEvent = useLiveActivity({
     servers,
+    serversReady: serverDirectoryState === "ready",
     activeServerId,
     agents: directoryAgents,
     liveState,
@@ -3341,6 +3342,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
               }
               handover={!foreground && nativeTeamTransportAvailable && server.id === voiceCallHandoverServerId}
               background={!foreground}
+              fullLoad={backgroundRefreshing}
               directory={directory}
               sync={serverSync}
               register={registerConnection}
