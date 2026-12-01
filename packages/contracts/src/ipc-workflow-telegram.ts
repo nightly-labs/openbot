@@ -9,4 +9,9 @@ export type WorkflowTelegramEmoji = (typeof WORKFLOW_TELEGRAM_EMOJI)[number];
 
 export const WORKFLOW_TELEGRAM_TRIGGER_CHAT = "trigger";
 
+export function telegramChatIsDirect(places: readonly { id: string }[]): boolean | undefined {
+  const chat = places[0];
+  return chat ? !chat.id.startsWith("-") : undefined;
+}
+
 export const WORKFLOW_TELEGRAM_TEXT_LIMIT = 200;
