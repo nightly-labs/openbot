@@ -35,7 +35,7 @@ validation window.
 ## Slack requests
 
 The OpenBot Slack app sends the events and button presses of every workspace to one request URL,
-`https://signal.openbot.run/v1/slack/events`. Signal checks Slack's signature with the app's signing
+`https://hooks.openbot.run/v1/slack/events`, on every home. Signal checks Slack's signature with the app's signing
 secret, answers Slack's `url_verification` challenge, and reads only the app ID (`api_app_id`), the
 workspace ID, and the event's type, channel type, thread and bot ID (to know whether it addresses
 OpenBot, not its text). `SLACK_SIGNING_SECRET` is a comma-separated list of `<app ID>:<signing secret>`,
@@ -137,7 +137,9 @@ value turns off only Telegram. With `TELEGRAM_WEBHOOK_ORIGIN`, Signal sets the w
 Telegram posts each update to `/v1/telegram/updates/<bot ID>`. Signal checks the secret header,
 reads only the chat ID, the callback query ID and a `/start <code>` link code, and passes the exact
 body to the `ingress` socket of the chat's host. A link code makes Signal ask the account service to
-link the chat (`/v2/remote/telegram-route/link`), and routes the chat to that host at once. Signal
+link the chat (`/v2/remote/telegram-route/link`), and routes the chat to that host at once. When the
+account service refuses the link or does not answer, Signal posts the reason in the chat and does not
+pass that update on. Signal
 answers 200 to each signed update, also when no host holds the chat: Telegram holds back the bot's
 other updates while one fails.
 
@@ -318,7 +320,8 @@ the entry:
 - The Discord Gateway is stopped, and `/v1/discord/api` answers 503 (`unavailable`). The Gateway starts
   again when the machine becomes the entry again.
 
-Set `TELEGRAM_WEBHOOK_ORIGIN` and the Slack, GitHub and webhook URLs to the entry name.
+Set the GitHub and webhook URLs to the entry name. Set `TELEGRAM_WEBHOOK_ORIGIN` and the Slack request
+URL to `https://hooks.openbot.run`: each home sends the request to the home of the `ingress` socket.
 
 On failover, the entry name moves. With it move the bots (Slack, Telegram, Discord, GitHub, webhooks), the
 `ingress` sockets, and the hosts and clients whose tickets have no `signal` claim. A peer whose ticket
@@ -367,6 +370,16 @@ Signal gives one port for all its relays, so set 443 only when the machine of ea
 1. `apt install libnginx-mod-stream`. Copy `nginx/openbot-remote-stream.conf` to `/etc/nginx/` and add
    `include /etc/nginx/openbot-remote-stream.conf;` to `/etc/nginx/nginx.conf`, at the top level, after
    the `modules-enabled` include.
+
+   Each Signal socket now uses 4 nginx connections in place of 2: the stream accept, the hop to
+   127.0.0.1:8444, the HTTPS accept, and the hop to Signal. Before the reload, make sure that
+   `worker_processes` × `worker_connections` is at least 6 times the peak socket count of the home
+   (the `sockets` totals in the handoff output), and that `worker_rlimit_nofile` is at least
+   `worker_connections`. The homes use `worker_connections 32768;` and `worker_rlimit_nofile 131072;`.
+   When the limit is too low, nginx logs `worker_connections are not enough` and resets new connections.
+   Old connections stay, so the failure starts only when many clients reconnect, for example after a
+   handoff. On 2026-11-30, us (4 workers × 8192, about 14,000 sockets) refused new connections for
+   about 2 minutes after its handoff.
 2. In each HTTPS server of the machine, replace the `listen 443` lines with these three:
 
    ```nginx

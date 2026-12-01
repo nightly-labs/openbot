@@ -469,6 +469,7 @@ import { ServerMode, type ServerModeEnvironment } from "./server-mode";
 import { ServerPersonalityPreferenceStore } from "./server-personality-preference-store";
 import { ServerSetupPage } from "./server-setup-page";
 import { SERVER_TIMEZONE_PREFERENCE_FILE, ServerTimezonePreferenceStore } from "./server-timezone-preference-store";
+import { SERVER_USAGE_PATH, ServerUsageReporter } from "./server-usage-reporter";
 import {
   configureApplicationProtocol,
   configureAttachmentProtocol,
@@ -509,6 +510,7 @@ import {
   loadElectronUpdater,
   supportsInstalledUpdates,
   type UpdateAdapter,
+  type UpdateInstallPreparation,
   UpdateOperationFailure,
   UpdateService,
 } from "./update-service";
@@ -540,6 +542,7 @@ import { WatchRelayService } from "./watch-relay-service";
 import { WatchWidgetPushFailure, WatchWidgetPushService } from "./watch-widget-push";
 import { WEBHOOK_EVENT_FILES_DIRECTORY, webhookEventFiles } from "./webhook-event-files";
 import { WebhookRelay } from "./webhook-relay";
+import { windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
 import { WindowsTopmostKeeper } from "./windows-topmost-keeper";
 import { createWorkflowFileExporter, type WorkflowFileExporter } from "./workflow-file-export";
 import { WorkflowFoldersService } from "./workflow-folders-service";
@@ -680,6 +683,7 @@ const TEARDOWN_ORDER = {
   cuaDriver: 110.5,
   mcpOAuth: 111,
   analytics: 112,
+  serverUsage: 113,
   centralAuth: 115,
   trace: 120,
   providerLog: 121,
@@ -714,7 +718,7 @@ export interface ApplicationServiceContext {
   forwardVoiceServerSettings: (settings: VoiceServerSettings | null) => void;
   forwardWorkflowNotice: (notice: WorkflowNotice) => void;
   forwardAccountCreditsChanged: () => void;
-  prepareForUpdateInstall: () => Promise<void>;
+  prepareForUpdateInstall: (install: UpdateInstallPreparation) => Promise<void>;
   quitting: () => boolean;
 }
 
@@ -2134,6 +2138,7 @@ export async function createApplicationServices({
           ownPid: process.pid,
           ownCoveringWindowIds: computerUseCoveringWindowIds(),
           previous,
+          pointer: cuaDriver.lastPointer(COMPUTER_USE_ACTION_MAX_AGE_MS),
           toDesktop: computerUseDesktopRect,
         });
       }),
@@ -2250,6 +2255,7 @@ export async function createApplicationServices({
     mediaApprovalCredits: () => mediaApprovalCredits.get(),
     creditAsks,
     visualPreview: new ChatVisualPreviewer(),
+    remoteChatContent: () => remoteChatContent.get().enabled,
     avatarDecoder: (bytes) => !nativeImage.createFromBuffer(Buffer.from(bytes)).isEmpty(),
     setCommitCoAuthor: (enabled) => agentDefaultsSettings.update({ commitCoAuthor: enabled }),
     clearPictureBackground: (bytes) => {
@@ -3426,8 +3432,39 @@ export async function createApplicationServices({
         (value) => value,
       ),
   });
+  const serverUsage = runsAsServer
+    ? new ServerUsageReporter({
+        path: join(app.getPath("userData"), "server-usage.json"),
+        analyticsOn: analyticsPreference.enabled,
+        canSend: () => resolveHostOwner() !== null && Boolean(teamStore.getIdentity()?.serverId),
+        send: (report) =>
+          centralAuth.requestAuthorized(
+            SERVER_USAGE_PATH,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ serverId: teamStore.getIdentity()?.serverId, ...report }),
+            },
+            (value) => value,
+          ),
+      })
+    : null;
+  if (serverUsage) {
+    Effect.runFork(
+      serverUsage
+        .start()
+        .pipe(
+          Effect.catch((error) =>
+            Effect.sync(() => logger.warn("The server usage counts could not start.", toLogValue(error))),
+          ),
+        ),
+    );
+    teardown.push(TEARDOWN_ORDER.serverUsage, "server usage counts", () => Effect.runPromise(serverUsage.stop()));
+  }
   service.on("event", (event) => {
-    if (event.type === "turn-started") accountActivity.turnStarted();
+    if (event.type !== "turn-started") return;
+    accountActivity.turnStarted();
+    serverUsage?.aiTask();
   });
   let watchCommands: WatchRelayCommands | null = null;
   const watchRelay = new WatchRelayService({
@@ -3446,7 +3483,11 @@ export async function createApplicationServices({
   const host = new HostService({
     watchRelay,
     pluginCatalogLoaded: () => pluginCatalog.loaded(),
-    onMemberUse: (memberId) => accountActivity.memberUsed(memberId),
+    onMemberUse: (memberId, client) => {
+      accountActivity.memberUsed(memberId);
+      serverUsage?.memberUsed(memberId, client);
+    },
+    onClientMessage: (client) => serverUsage?.clientMessage(client),
     appVersion: app.getVersion(),
     store: teamStore,
     agents: service,
@@ -3982,6 +4023,7 @@ export async function createApplicationServices({
     account: centralAuth,
     setTrackingEnabled: (enabled) => {
       accountActivity.setAnalyticsOn(enabled);
+      serverUsage?.setAnalyticsOn(enabled);
       analytics.setTrackingEnabled(enabled);
     },
     followed: (enabled) => {
@@ -4557,7 +4599,7 @@ export async function createApplicationServices({
       }
     },
     relaunch: () => {
-      if (app.isPackaged) relaunchApp(app, process.argv.slice(1));
+      if (app.isPackaged) relaunchApp(app, [...process.argv.slice(1), ...windowsGpuRelaunchArguments()]);
       app.quit();
     },
     log: (message) => logger.info(message),

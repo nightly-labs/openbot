@@ -134,6 +134,17 @@ Once a day, the account service sends OpenPanel the number of accounts that were
 day before, with no account ID. It counts each account once, on all its computers, phones and
 servers. It does not count an account whose analytics answer is off, an account whose computer has
 analytics off, or a member who has not turned analytics on.
+Once a day, a server (a hosted server, a computer in server mode, or a server that you run) sends the
+account service two counts for each closed day: the number of AI tasks that started on it, and the
+number of different members who used it. It also counts, for each kind of app (phone, web, desktop,
+watch, Chrome extension, or other), the members who used it from that app and the messages they sent
+from it. Each app tells the server only its kind, with no device or install ID. The server sends the
+counts with the session of the signed-in owner.
+A plain desktop app does not send them. The account service checks that the account owns the server
+and sends OpenPanel one event under the owner's account ID, with the day, the counts and whether
+the server is hosted or run by the owner. It does not store the counts and sends no server ID, member
+ID or member account. It does not send the event when the owner's analytics answer is off. The server
+keeps the counts of the last 14 days on its disk until they are sent.
 The account service also sends an event when it makes a new account (with the app used to sign in)
 and when it saves the first website visit of an account. A payment event and a revenue event include
 that first visit when the account has one.
@@ -329,19 +340,23 @@ pages open in that language. The browser sends this cookie only to openbot.run. 
 session, device, browser, operating-system, network, and approximate geographic metadata from a
 request. The analytics service runs on OpenBot's self-hosted infrastructure and receives events
 through `analytics.openbot.run`.
-Desktop and web installs from before the first-run analytics box keep analytics on. On a new desktop
-install, and at web sign-in with no saved choice, the **Help make OpenBot better** box starts ticked
-only when both the region (of the system on desktop, of the browser language on web) and the time
-zone are in the United States and its territories, Mexico, Australia, New Zealand or Japan. The
-check runs on the device and sends nothing. Everywhere else, and when the region is unknown, the box starts
-clear, and only the anonymous events that "Install ID" describes go until the user ticks it. Desktop users can turn it off
+Desktop installs from before the first-run analytics box keep analytics on, and a browser keeps a choice
+that it saved before. On a new desktop
+install, on a new phone install, in the Chrome extension, and at web sign-in, with no saved choice and no
+answer from the account, the default comes from the region. In the European Economic Area, the United
+Kingdom, Switzerland, their territories and the European microstates, the **Help make OpenBot better**
+box shows and starts clear, and only the anonymous events that "Install ID" describes go until the user
+ticks it. A device is in that group when its region (of the system on desktop, of the browser language on
+web and in the extension, of the phone on mobile) is one of these countries, or its time zone is any
+`Europe/` time zone or a time zone of these countries and territories. When the region and the time zone are both unknown or not tied to a place (such as `UTC`), the
+device is not in that group. Everywhere else, the box does not show at setup or at web sign-in, and linking analytics to the account is
+on by default. The check runs on the device and sends nothing. Desktop users can turn it off
 under **Settings → General → Permissions → Link analytics to my account**. The preference is stored
 locally and applies to UI analytics and to lifecycle analytics emitted by the local host: when it is
 off, both send only the anonymous events that "Install ID" describes. Website analytics does not use the desktop preference.
 Mobile has its own phone-wide **Settings → Privacy → Link analytics to my account** preference,
-independent of desktop and host collection. It defaults to enabled in a
-configured production build, is read before collection starts, and remains disabled if the stored
-preference cannot be read.
+independent of desktop and host collection. With no saved choice, it uses the region default above. It is
+read before collection starts, and remains disabled if the stored preference cannot be read.
 When the user signs in, the account service keeps their latest analytics answer: on, off, or no
 answer yet. A box that the user ticks or clears, and a Settings switch that the user changes on
 desktop, web or mobile, sends the answer (one true or false value) and the age of the choice in
@@ -1395,15 +1410,15 @@ Network traffic can also occur when:
   site can see that the visit came from OpenBot. It adds nothing else. It does not change a link that already has a `utm_source`,
   a link to a local or private address, or a link with sign-in or signature values such as `state`,
   `code`, `token` or `X-Amz-Signature`;
-- a chat shows content from another web site. While "Load remote content in chats" is off (the
-  default, set by the server owner or an admin for everyone on the server), the app makes no such
-  request until a user clicks: a picture shows "Load picture", a diagram that names a picture shows
-  "Load diagram", a link shows no site icon, an agent page or an HTML file preview shows without
-  scripts and remote content until the user clicks "Run page", and a backdrop page shows without
-  scripts and remote content. When the setting
-  is on, the device that shows the chat loads these pictures, the site icon of each link
-  (`/favicon.ico` on the link's site), diagram pictures, and the content that pages load, from the
-  addresses in the message, as a browser does;
+- a chat shows content from another web site. "Load remote content in chats" is on by default. The
+  server owner or an admin can turn it off for everyone on the server. When the setting is on, the
+  device that shows the chat loads these pictures, the site icon of each link (`/favicon.ico` on
+  the link's site), diagram pictures, and the content that pages load, from the addresses in the
+  message, as a browser does. While the setting is off, the app makes no such request until a user
+  clicks: a picture shows "Load picture", a diagram that names a picture shows "Load diagram", a
+  link shows no site icon, an agent page or an HTML file preview shows without scripts and remote
+  content until the user clicks "Run page", and a backdrop page shows without scripts and remote
+  content;
 - a locally installed Codex plugin connects to its service;
 - an MCP server the user enabled is reached at its own address, and, when that server asks for a
   sign-in, OpenBot connects to the server's authorization service to register itself, to exchange

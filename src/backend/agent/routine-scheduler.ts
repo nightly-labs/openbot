@@ -114,7 +114,8 @@ const RUN_REFUSED_ROUTINE_TOOLS: ReadonlySet<string> = new Set(["create_routine"
 const RUN_ROUTINE_TOOL_REFUSAL =
   "A routine run cannot create, delete, or test routines. Do not try again in this run, and say in your report that the change was not made.";
 const RUNS_CHANGE_ROUTINES_SWITCH = "Runs can change routines";
-const SKIPPED_WHILE_CLOSED = "Skipped: OpenBot was closed at the scheduled time.";
+const SKIPPED_WITHOUT_KNOWN_CAUSE =
+  "Skipped: OpenBot did not start the routine at the scheduled time. OpenBot does not know why.";
 const QUEUED_RUN_REASONS: Record<string, string> = {
   "active-turn": "Waiting: another turn still runs in the same chat. This run starts when that turn ends.",
   "provider-start": "Waiting: the provider did not start a new chat in time. OpenBot tries again later.",
@@ -231,7 +232,7 @@ export class RoutineScheduler implements RoutineDueSource {
     return {
       count: rows.reduce((total, row) => total + row.count, 0),
       complete,
-      reasons: [...new Set(rows.map((row) => (row.error ? redactText(row.error) : SKIPPED_WHILE_CLOSED)))],
+      reasons: [...new Set(rows.map((row) => (row.error ? redactText(row.error) : SKIPPED_WITHOUT_KNOWN_CAUSE)))],
     };
   }
 
@@ -971,6 +972,7 @@ export class RoutineScheduler implements RoutineDueSource {
     active: () => boolean = () => true,
   ) {
     const changedAgents = new Set<string>();
+    const agentsWithOpenRuns = new Set<string>();
     yield* Effect.gen({ self: this }, function* () {
       const dueRoutines = yield* routineStep(() => this.#routines.due(now, this.#hooks.excludedAgents()));
       for (const due of dueRoutines) {
@@ -997,7 +999,8 @@ export class RoutineScheduler implements RoutineDueSource {
             new Date(current.trigger.nextRunAt),
             now,
           );
-          const skipReason = this.#hasLiveRun(current.agentId, current.id)
+          const runOpen = this.#hasLiveRun(current.agentId, current.id);
+          const skipReason = runOpen
             ? sourceText("status.agent.routineSkippedRunOpen")
             : current.limitPolicy === "skip" && this.#hooks.usageLimited(current.agentId)
               ? sourceText("status.agent.routineSkippedUsageLimit")
@@ -1006,6 +1009,7 @@ export class RoutineScheduler implements RoutineDueSource {
           if (skipReason) {
             const due = new Date(current.trigger.nextRunAt);
             this.#routines.skipOccurrences(current, due, scheduledFor, nextRunAt, skipReason);
+            if (runOpen) agentsWithOpenRuns.add(current.agentId);
             return null;
           }
           const queued = this.#routines.createRun(current, current.trigger.id, "scheduled", scheduledFor.toISOString());
@@ -1024,6 +1028,7 @@ export class RoutineScheduler implements RoutineDueSource {
       Effect.ensuring(
         Effect.sync(() => {
           for (const agentId of changedAgents) this.stateChanged(agentId);
+          for (const agentId of agentsWithOpenRuns) this.#hooks.scheduleDrain(agentId);
         }),
       ),
     );
@@ -1366,7 +1371,7 @@ export class RoutineScheduler implements RoutineDueSource {
     const reason = run.error
       ? redactText(run.error)
       : run.missed
-        ? SKIPPED_WHILE_CLOSED
+        ? SKIPPED_WITHOUT_KNOWN_CAUSE
         : this.#queuedRunHold(agentId, run);
     return {
       status: run.status,

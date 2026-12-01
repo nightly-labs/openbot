@@ -50,6 +50,7 @@ import {
   decodeHostPasswordManagerStatus,
   decodeHostProviderAccountModels,
   decodeHostProviderAccountPools,
+  decodeHostProviderAccounts,
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
@@ -273,6 +274,7 @@ import {
   type ClientBrowserCommandEvent,
   clientBrowserCommandEvent,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
+import { TEAM_CLIENT_KIND_HEADER, type TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
 import {
   CONTEXT_COMPACT_CAPABILITY,
@@ -462,6 +464,11 @@ import {
   PROVIDER_ACCOUNT_POOL_CAPABILITY,
   PROVIDER_ACCOUNT_POOL_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
+import {
+  PROVIDER_ACCOUNTS_CAPABILITY,
+  PROVIDER_ACCOUNTS_CODECS,
+  PROVIDER_ACCOUNTS_ROUTES,
+} from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import {
   PROVIDER_DEFAULT_CAPABILITY,
   PROVIDER_DEFAULT_ROUTES,
@@ -847,7 +854,8 @@ const calls: RecordedCall[] = [];
 const logged: string[] = [];
 const uploads: AttachmentDataInput[] = [];
 let clock = Date.now();
-let reportMemberUse: (memberId: string) => void = () => undefined;
+let reportMemberUse: (memberId: string, client: TeamClientUseKind | undefined) => void = () => undefined;
+let reportClientMessage: (client: TeamClientUseKind) => void = () => undefined;
 const routineResultOptions: RoutineResultConnectionOption[] = [
   {
     connectionId: "slack-acme",
@@ -1222,7 +1230,11 @@ function accountModelsStatus(): AgentStatus {
         state: "available",
         version: null,
         message: null,
-        accounts: [account("default"), account(ULTRA_ACCOUNT, [ARGON_MODEL]), account(FREE_ACCOUNT, [])],
+        accounts: [
+          { ...account("default"), usesApiKey: true },
+          account(ULTRA_ACCOUNT, [ARGON_MODEL]),
+          account(FREE_ACCOUNT, []),
+        ],
         ...(antigravityPool ? { accountPool: antigravityPool } : {}),
       },
     ],
@@ -2704,9 +2716,11 @@ const machineAlertStore = new MachineAlertPreferenceStore(join(root, "machine-al
 const voiceTranscription: TeamApiVoiceTranscription = {
   transcribe: (audio) => {
     record("transcribe", audio.byteLength);
-    return audio.byteLength === 44
-      ? Effect.fail(new VoiceOperationError({ cause: new Error(sourceText("error.voice.host.preparing")) }))
-      : Effect.succeed({ text: `heard ${audio.byteLength - 44} bytes` });
+    if (audio.byteLength === 44)
+      return Effect.fail(new VoiceOperationError({ cause: new Error(sourceText("error.voice.host.preparing")) }));
+    if (audio.byteLength === 46)
+      return Effect.fail(new VoiceOperationError({ cause: new Error(sourceText("error.voice.host.notSetUp")) }));
+    return Effect.succeed({ text: `heard ${audio.byteLength - 44} bytes` });
   },
 };
 
@@ -2992,7 +3006,8 @@ try {
   server = new TeamApiServer({
     appVersion: APP_VERSION,
     agentCount: () => hostAgentCount,
-    onMemberUse: (memberId) => reportMemberUse(memberId),
+    onMemberUse: (memberId, client) => reportMemberUse(memberId, client),
+    onClientMessage: (client) => reportClientMessage(client),
     agentImport,
     libraryFolders,
     store,
@@ -5495,6 +5510,27 @@ try {
         ],
       ),
       merged,
+    );
+  }
+
+  {
+    const v9 = { capabilities: [PROVIDER_ACCOUNTS_CAPABILITY], protocol: TEAM_PROTOCOL_V9 };
+    const listed = await call("POST", PROVIDER_ACCOUNTS_ROUTES.list, { token: adaToken, json: {}, ...v9 });
+    const onClient = decodeHostProviderAccounts(
+      PROVIDER_ACCOUNTS_CODECS.get(PROVIDER_ACCOUNTS_ROUTES.list)?.response(listed.status, listed.body),
+    );
+    check(
+      "the account list marks the account that runs on the saved API key, and the client keeps the mark",
+      listed.status === 200 &&
+        isDeepStrictEqual(
+          onClient.providers[0]?.accounts.map((account) => [account.id, account.usesApiKey ?? false]),
+          [
+            ["default", true],
+            [ULTRA_ACCOUNT, false],
+            [FREE_ACCOUNT, false],
+          ],
+        ),
+      summary(listed),
     );
   }
 
@@ -8876,9 +8912,9 @@ try {
     });
     const unsupported = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.settings, { token: bobToken, json: {} });
     check(
-      "a member reads the default: remote content in chats is off; without the capability the route gets 400",
+      "a member reads the default: remote content in chats is on; without the capability the route gets 400",
       memberRead.status === 200 &&
-        isDeepStrictEqual(memberRead.body, { enabled: false }) &&
+        isDeepStrictEqual(memberRead.body, { enabled: true }) &&
         errorIs(unsupported, 400, sourceText("error.team.remoteChatContentUnsupported")),
       [summary(memberRead), summary(unsupported)],
     );
@@ -8918,13 +8954,13 @@ try {
     const atConnect = await until(1);
     check(
       "a member's event socket that declares remote-chat-content-v1 gets the setting at once",
-      atConnect && isDeepStrictEqual(seen, [false]),
+      atConnect && isDeepStrictEqual(seen, [true]),
       seen,
     );
 
     const memberSet = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
       token: bobToken,
-      json: { enabled: true },
+      json: { enabled: false },
       capabilities,
     });
     const invalid = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
@@ -8933,16 +8969,16 @@ try {
       capabilities,
     });
     check(
-      "a member cannot turn remote content on, a bad value gets 400, and nothing is saved",
+      "a member cannot turn remote content off, a bad value gets 400, and nothing is saved",
       errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
         invalid.status === 400 &&
-        !remoteChatContent.get().enabled &&
+        remoteChatContent.get().enabled &&
         !existsSync(remoteChatContentFile),
       [summary(memberSet), summary(invalid)],
     );
-    const on = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
+    const off = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
       token: adaToken,
-      json: { enabled: true },
+      json: { enabled: false },
       capabilities,
     });
     const pushed = await until(2);
@@ -8954,30 +8990,30 @@ try {
       capabilities,
     });
     check(
-      "an admin turns remote content on: the host saves it, a restart reads it, and the member sees it at once",
-      on.status === 200 &&
-        isDeepStrictEqual(on.body, { enabled: true }) &&
-        reloaded.get().enabled &&
-        pushed &&
-        isDeepStrictEqual(seen, [false, true]) &&
-        isDeepStrictEqual(memberAfter.body, { enabled: true }),
-      [summary(on), seen, summary(memberAfter)],
-    );
-    const off = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
-      token: adaToken,
-      json: { enabled: false },
-      capabilities,
-    });
-    const pushedOff = await until(3);
-    socket.close();
-    check(
-      "an admin turns remote content off again, and the member's socket gets it",
+      "an admin turns remote content off: the host saves it, a restart reads it, and the member sees it at once",
       off.status === 200 &&
         isDeepStrictEqual(off.body, { enabled: false }) &&
-        !remoteChatContent.get().enabled &&
-        pushedOff &&
-        isDeepStrictEqual(seen, [false, true, false]),
-      [summary(off), seen],
+        !reloaded.get().enabled &&
+        pushed &&
+        isDeepStrictEqual(seen, [true, false]) &&
+        isDeepStrictEqual(memberAfter.body, { enabled: false }),
+      [summary(off), seen, summary(memberAfter)],
+    );
+    const on = await call("POST", REMOTE_CHAT_CONTENT_ROUTES.update, {
+      token: adaToken,
+      json: { enabled: true },
+      capabilities,
+    });
+    const pushedOn = await until(3);
+    socket.close();
+    check(
+      "an admin turns remote content on again, and the member's socket gets it",
+      on.status === 200 &&
+        isDeepStrictEqual(on.body, { enabled: true }) &&
+        remoteChatContent.get().enabled &&
+        pushedOn &&
+        isDeepStrictEqual(seen, [true, false, true]),
+      [summary(on), seen],
     );
   }
 
@@ -17199,16 +17235,18 @@ try {
     );
     const heard = await call("POST", route, { ...options, bytes: wav(1_600) });
     const preparing = await call("POST", route, { ...options, bytes: wav(0) });
+    const notSetUp = await call("POST", route, { ...options, bytes: wav(1) });
     check(
-      "a member's recording comes back as text, and a host with no model ready answers 409 with the sentence",
+      "a member's recording comes back as text, and a host with no model ready or set up answers 409 with the sentence",
       heard.status === 200 &&
         isDeepStrictEqual(heard.body, { text: "heard 3200 bytes" }) &&
         errorIs(preparing, 409, sourceText("error.voice.host.preparing")) &&
+        errorIs(notSetUp, 409, sourceText("error.voice.host.notSetUp")) &&
         isDeepStrictEqual(
           callsOf("transcribe").map((args) => args[0]),
-          [3_244, 44],
+          [3_244, 44, 46],
         ),
-      [summary(heard), summary(preparing), callsOf("transcribe")],
+      [summary(heard), summary(preparing), summary(notSetUp), callsOf("transcribe")],
     );
   }
 
@@ -17344,6 +17382,46 @@ try {
           ["agent-ada"],
         ),
       [summary(fromChrome), callsOf("taskMessageFromChrome")],
+    );
+
+    const clientUse: string[] = [];
+    reportMemberUse = (memberId, client) => clientUse.push(`use:${memberId === bobId ? "bob" : memberId}:${client}`);
+    reportClientMessage = (client) => clientUse.push(`message:${client}`);
+    const replyFrom = (client: string | null, clientMessageId = `client-kind-${client ?? "none"}`) =>
+      call("POST", AGENT_THREAD_REPLIES_ROUTES.send, {
+        token: bobToken,
+        capabilities: [AGENT_HIDDEN_CAPABILITY, AGENT_THREAD_REPLIES_CAPABILITY],
+        ...(client ? { headers: { [TEAM_CLIENT_KIND_HEADER]: client } } : {}),
+        json: {
+          agentId: "agent-ada",
+          taskId: "task-1",
+          text: "Which app?",
+          attachmentDraftIds: [],
+          replyToMessageId: "message-7",
+          clientMessageId,
+        },
+      });
+    const clientReplies = [
+      await replyFrom("phone"),
+      await replyFrom(null),
+      await replyFrom("tv"),
+      await replyFrom("phone"),
+    ];
+    reportMemberUse = () => undefined;
+    reportClientMessage = () => undefined;
+    check(
+      "a message counts once for the app that sent it, a resent message does not count again, and a message from an old or unknown app counts as other",
+      clientReplies.every((reply) => reply.status === 202) &&
+        isDeepStrictEqual(clientUse, [
+          "use:bob:phone",
+          "message:phone",
+          "use:bob:other",
+          "message:other",
+          "use:bob:other",
+          "message:other",
+          "use:bob:phone",
+        ]),
+      [clientReplies.map(summary), clientUse],
     );
 
     const agent = { id: "agent-ada", name: "Ada" };

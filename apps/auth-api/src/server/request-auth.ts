@@ -20,6 +20,7 @@ import {
   isStrictAccountWrite,
   readStoreReviewSignIn,
 } from "./auth-service";
+import { billingD1 } from "./billing-d1";
 import { BillingError, type BillingService } from "./billing-service";
 import { cloudflareAccessAllows } from "./cloudflare-access";
 import { CompanySignInError, CompanySignInService } from "./company-sign-in";
@@ -95,6 +96,10 @@ function accountAnalytics(bindings: WorkerBindings): AccountAnalytics {
     database: bindings.DB,
   });
   return withAccountLiveCredits(analytics, bindings, schedule);
+}
+
+export function requestAccountAnalytics(): AccountAnalytics {
+  return accountAnalytics(requireWorkerBindings(env));
 }
 
 export function requestAccountAttribution(): AccountAttribution {
@@ -187,6 +192,7 @@ export function requestCreditMedia(): CreditMediaService {
   const bindings = requireWorkerBindings(env);
   return new CreditMediaService({
     database: bindings.DB,
+    billing: billingD1(bindings),
     gateway: mediaGatewayFromBinding(bindings.MEDIA_GATEWAY),
     now: () => Date.now(),
     analytics: accountAnalytics(bindings),
