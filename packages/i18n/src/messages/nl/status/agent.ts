@@ -13,6 +13,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "Fout bij de aanbieder. Overgeschakeld naar {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} heeft geen tegoed meer. Overgeschakeld naar {model}. Voeg tegoed toe en selecteer het daarna om het weer te gebruiken.",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google zegt dat je account {previous} niet kan gebruiken. Overgeschakeld naar {model}. Selecteer het om het opnieuw te proberen.",
   "status.agent.modelReturnedAfterError": "Teruggeschakeld naar {model} na de fout bij de aanbieder.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} is niet meer beschikbaar. Overgeschakeld naar {model}.",
   "status.agent.marketplaceSuggested": "Een app uit de marktplaats voorgesteld: {app}.",
@@ -85,6 +87,8 @@ export const messages = {
   "status.agent.nearSummaryBudget": "Wijzig het dagbudget van de wallet naar {amount} USD.",
   "status.agent.nearSummaryAutoPay":
     "Laat OpenBot zonder je handtekening betalen als een betaalregel dat toestaat. Voor andere betalingen krijg je nog steeds een vraag in de chat.",
+  "status.agent.nearSummaryManualPay":
+    "Er is geen betaalregel meer. OpenBot vraagt weer voor elke betaling om je handtekening.",
   "status.agent.nearSummaryPayment": "Keur de betaling van {amount} aan {recipient} goed.",
   "status.agent.nearSummaryFreeze": "Agents kunnen niet uit deze wallet betalen tot je de betalingen hervat.",
   "status.agent.nearSummaryUnfreeze": "Agents kunnen weer uit deze wallet betalen, binnen je regels.",

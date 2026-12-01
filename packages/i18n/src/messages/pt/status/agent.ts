@@ -13,6 +13,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "Erro do provedor. O modelo mudou para {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} ficou sem créditos. Trocado para {model}. Para usá-lo de novo, adicione créditos e depois selecione-o.",
+  "status.agent.modelSwitchedForNoLicense":
+    "O Google diz que sua conta não pode usar {previous}. Trocado para {model}. Para tentar de novo, selecione-o.",
   "status.agent.modelReturnedAfterError": "Após o erro do provedor, o modelo voltou para {model}.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} não está mais disponível. O modelo mudou para {model}.",
   "status.agent.marketplaceSuggested": "App da loja sugerido: {app}.",
@@ -83,6 +85,8 @@ export const messages = {
   "status.agent.nearSummaryBudget": "Alterar o orçamento diário da carteira para {amount} USD.",
   "status.agent.nearSummaryAutoPay":
     "Permitir que o OpenBot pague sem sua assinatura quando uma regra de pagamento permitir. Outros pagamentos continuam pedindo sua aprovação no chat.",
+  "status.agent.nearSummaryManualPay":
+    "Não resta nenhuma regra de pagamento. O OpenBot voltará a pedir sua assinatura para cada pagamento.",
   "status.agent.nearSummaryPayment": "Aprovar o pagamento de {amount} para {recipient}.",
   "status.agent.nearSummaryFreeze": "Os agentes não podem pagar por esta carteira até você retomar os pagamentos.",
   "status.agent.nearSummaryUnfreeze": "Os agentes podem pagar por esta carteira de novo, dentro das suas regras.",

@@ -12,6 +12,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "服务商出错，已切换到 {model}。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} 的额度已用完。已切换到 {model}。要再次使用它，请添加额度，然后选择它。",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google 表示你的账户无法使用 {previous}。已切换到 {model}。要再次尝试，请选择它。",
   "status.agent.modelReturnedAfterError": "服务商出错后，已切回 {model}。",
   "status.agent.modelSwitchedForRemovedModel": "{previous} 已不可用，已切换到 {model}。",
   "status.agent.marketplaceSuggested": "推荐了一个市场应用：{app}。",
@@ -75,6 +77,7 @@ export const messages = {
   "status.agent.nearSummaryGrant": "允许此 OpenBot 应用在 {days} 天内按你的规则从钱包付款。",
   "status.agent.nearSummaryBudget": "将钱包的每日预算改为 {amount} USD。",
   "status.agent.nearSummaryAutoPay": "当付款规则允许时，让 OpenBot 无需你的签名即可付款。其他付款仍会在聊天中询问你。",
+  "status.agent.nearSummaryManualPay": "已没有付款规则。OpenBot 将再次为每笔付款请求你的签名。",
   "status.agent.nearSummaryPayment": "批准向 {recipient} 支付 {amount}。",
   "status.agent.nearSummaryFreeze": "在你恢复付款之前，助手无法从此钱包付款。",
   "status.agent.nearSummaryUnfreeze": "助手可以再次按你的规则从此钱包付款。",

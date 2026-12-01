@@ -57,6 +57,19 @@ adding a module or moving ownership between workspaces.
   The phone also keeps the newest backdrop page that an agent set for its user with `set_backdrop`
   (`apps/mobile/src/features/settings/model/chat-backdrop.ts`); sign-out, session expiry and server
   removal delete it too.
+  The paired Apple Watch keeps a copy of the agents, their states and the requests they wait on, and
+  of the channels with the start of their last message (`apps/mobile/src/features/watch/`), also with
+  the app lock on. It gets them from the iPhone app or
+  directly from the host through Signal, end to end encrypted (`docs/architecture/watch-relay.md`).
+  It keeps a watch session token and the hosts' public watch keys in its Keychain. Sign-out deletes
+  all of it. Decided by the developer on 2026-11-25.
+  The watch also keeps the logo picture of each server (the plush or the uploaded logo, which the iPhone
+  draws into `watch-server-pictures` in the App Group), its color and its shape. Sign-out deletes them
+  with the other watch pictures. Decided by the developer on 2026-11-27.
+  A Wear OS watch (`apps/mobile/wear`) keeps the same copy as the Apple Watch, in its app storage. It
+  gets it from the Android phone app over the Wearable Data Layer, or directly from the host through
+  Signal. Its signing key and the key that encrypts its watch session token are in the Android
+  Keystore. Sign-out deletes all of it. Decided by the developer on 2026-11-30.
   A desktop or browser client also keeps a copy of the agent and channel pictures that it loaded from a
   joined server (`src/main/remote-picture-cache.ts`,
   `src/renderer/src/features/web-client/web-agent-pictures.ts`), so the saved workspace shows the agent
@@ -75,7 +88,9 @@ adding a module or moving ownership between workspaces.
   the active upstream, work in that repository and deploy its Worker as its README says.
   Exception: the crypto wallet sends its NEAR Intents Agent API calls through the account service
   (`/v1/near/*`), which adds the partner key (`NEAR_INTENTS_PARTNER_KEY`, a secret). It passes them
-  through in transit only, and keeps only the wallet ID, its owner and its creation time in D1.
+  through in transit only, and keeps only the wallet ID, its owner and its creation time in D1. It
+  also keeps the request ID of each wallet action with its owner and time for 30 days, and a
+  reservation for each wallet that is being made for 5 minutes.
 - The user's SQLite database is the source of truth, not a remote cache.
 - Agents keep their workspace, thread, and identity across provider switches and restarts.
   Do not reset an agent to simplify state.

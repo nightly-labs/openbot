@@ -23,6 +23,8 @@ import type {
   VoiceLiveEvent,
   VoiceTranscriptionResult,
 } from "@openbot/contracts/ipc";
+import type { TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
+import type { WatchRelaySetup } from "@openbot/contracts/team-protocol/watch-relay-v1";
 import type { WorkflowSpotEvent } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import type { Logger } from "@openbot/logging";
 import type { Effect } from "effect";
@@ -64,6 +66,7 @@ import type { PeerCustomProviderChanges } from "../custom-provider-changes";
 import type { GitHubConnectorService } from "../github-connector-service";
 import type { WorkflowGitHubDirectory } from "../github-rest";
 import type { HermesImportService } from "../hermes-import-service";
+import type { HostAgentLimitSetting } from "../host-agent-limit-preference-store";
 import type { HostEventsApi } from "../host-events-api";
 import type { HostEventsService } from "../host-events-service";
 import type { HostReleaseService } from "../host-release-service";
@@ -95,6 +98,7 @@ import type { ProviderEnvironmentControl } from "../provider-environment-store";
 import type { ProviderHostSignIns } from "../provider-host-sign-ins";
 import type { ProviderRuntimeManager } from "../provider-runtime-manager";
 import type { PushNotificationService } from "../push-notifications";
+import type { RemoteChatContentPreferenceStore } from "../remote-chat-content-preference-store";
 import type { RemoteScreenGateway } from "../remote-screen-gateway";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import type { RequestedUpdate } from "../requested-update";
@@ -220,11 +224,16 @@ export type TeamApiMcpServers = Pick<
   "listMcpServers" | "saveMcpServer" | "removeMcpServer" | "setMcpServerEnabled" | "testMcpServer"
 >;
 
-export type TeamApiMcpServerOwners = Pick<McpServerOwnersStore, "addedBy" | "add" | "remove"> & {
+export type TeamApiMcpServerOwners = Pick<McpServerOwnersStore, "addedBy" | "add" | "remove" | "entries"> & {
   level?(mcpServerId: string, memberId: string): McpAccessLevel;
 };
 
 export type TeamApiMcpAccess = McpAccessControl;
+
+export interface TeamApiMcpNewServerScope {
+  managedAgentIds(memberId: string): string[];
+  limit(mcpServerId: string, agents: readonly string[]): Effect.Effect<void, PreferenceFileFailure>;
+}
 
 export type TeamApiMcpSignIns = Pick<
   McpHostSignIns,
@@ -283,6 +292,8 @@ export type TeamApiProviderAccounts = Pick<
   | "models"
   | "pools"
   | "setPool"
+  | "poolStrategies"
+  | "setPoolStrategy"
   | "liveVoiceAccount"
   | "setLiveVoiceAccount"
   | "usage"
@@ -477,6 +488,7 @@ export interface TeamApiAdmin {
   voiceModel?: Pick<HostVoiceModelService, "snapshot" | "change">;
   signalHome?: Pick<HostSignalHomeService, "snapshot" | "set">;
   turnLimits?: Pick<HostTurnLimitsPreferenceStore, "get" | "set">;
+  agentLimit?: Pick<HostAgentLimitSetting, "get" | "set">;
   personality?: Pick<ServerPersonalityPreferenceStore, "get" | "set">;
   hostKey?: { rotate(): Effect.Effect<{ publicKey: string }, RemoteWorkflowError> };
   localServers?: {
@@ -488,6 +500,7 @@ export interface TeamApiAdmin {
   memoryReview?: MemoryReviewPreferenceStore;
   skillLearning?: SkillLearningPreferenceStore;
   browsingMemory?: BrowsingMemoryPreferenceStore;
+  remoteChatContent?: RemoteChatContentPreferenceStore;
   promptCacheTtl?: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup?: ClaudeUserSetupControl;
   cacheExpiryCompaction?: CacheExpiryCompactionControl;
@@ -540,7 +553,8 @@ interface TeamApiProviders {
   pasteSignIn: boolean;
 }
 
-export type TeamApiMailbox = Pick<MailboxStore, "resolveAttachment">;
+export type TeamApiMailbox = Pick<MailboxStore, "resolveAttachment"> &
+  Partial<Pick<MailboxStore, "attachmentPaths" | "knownAttachmentSizes">>;
 export interface TeamApiAttachmentPreviews {
   file(attachmentId: string, source: PreviewFile): Effect.Effect<PreviewFile | null>;
 }
@@ -633,11 +647,17 @@ export type TeamApiClientBrowser = Pick<
   "setPresence" | "resolve" | "sessionEnded" | "subscribe" | "shares"
 >;
 
+export interface TeamApiWatchRelay {
+  available(): boolean;
+  setup(): Effect.Effect<WatchRelaySetup | null>;
+}
+
 export type TeamApiAgentAccess = Pick<AgentAccessStore, "copyAgent" | "get" | "levels" | "set" | "subscribe">;
 export type TeamApiServerAudit = Pick<ServerAuditStore, "read">;
 
 export interface TeamApiOptions {
-  onMemberUse?: ((memberId: string) => void) | undefined;
+  onMemberUse?: ((memberId: string, client: TeamClientUseKind | undefined) => void) | undefined;
+  onClientMessage?: ((client: TeamClientUseKind) => void) | undefined;
   events?: HostEventsApi | undefined;
   channels?: ChannelService | undefined;
   mcpServers?: TeamApiMcpServers | undefined;
@@ -679,6 +699,7 @@ export interface TeamApiOptions {
   agentTasks?: TeamApiAgentTasks;
   browserProfiles?: TeamApiBrowserProfiles;
   admin?: TeamApiAdmin;
+  agentCount?: () => number;
   appVersion?: string;
   store: TeamStore;
   agents: TeamApiAgents;
@@ -706,6 +727,8 @@ export interface TeamApiOptions {
   onSessionRevoked?: ((sessionId: string) => Effect.Effect<void, RemoteWorkflowError>) | undefined;
   liveActivityPush?: LiveActivityPushService | undefined;
   pushNotifications?: PushNotificationService | undefined;
+  watchRelay?: TeamApiWatchRelay | undefined;
+  pluginCatalogLoaded?: (() => boolean) | undefined;
   focusUse?: boolean | undefined;
   rateLimitCapacity?: number | undefined;
   workflowSpotStaleMs?: number | undefined;

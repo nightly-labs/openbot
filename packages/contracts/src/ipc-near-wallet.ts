@@ -13,6 +13,7 @@ export type NearOwnerAction =
   | "freeze"
   | "unfreeze"
   | "auto-pay"
+  | "manual-pay"
   | "approve-payment"
   | "check-backup";
 export const NEAR_OWNER_ACTIONS = [
@@ -23,6 +24,7 @@ export const NEAR_OWNER_ACTIONS = [
   "freeze",
   "unfreeze",
   "auto-pay",
+  "manual-pay",
   "approve-payment",
   "check-backup",
 ] as const satisfies NearOwnerAction[];
@@ -226,7 +228,7 @@ export function isNearRecipient(value: unknown): value is string {
 function isIdList(value: unknown): value is string[] {
   return (
     Array.isArray(value) &&
-    value.length <= INPUT_LIMITS.agents &&
+    value.length <= INPUT_LIMITS.hostAgents &&
     value.every(isIdentifier) &&
     new Set(value).size === value.length
   );

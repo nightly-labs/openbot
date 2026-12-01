@@ -12,6 +12,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "שגיאת ספק. עבר אל {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "ל-{previous} לא נשארו קרדיטים. עבר ל-{model}. כדי להשתמש בו שוב, הוסף קרדיטים ואז בחר בו.",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google מציינת שהחשבון שלך לא יכול להשתמש ב-{previous}. עבר ל-{model}. כדי לנסות שוב, בחר בו.",
   "status.agent.modelReturnedAfterError": "חזר אל {model} אחרי שגיאת הספק.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} כבר לא זמין. עבר אל {model}.",
   "status.agent.marketplaceSuggested": "הציע אפליקציה מהחנות: {app}.",
@@ -78,6 +80,7 @@ export const messages = {
   "status.agent.nearSummaryBudget": "שינוי התקציב היומי של הארנק ל-{amount} USD.",
   "status.agent.nearSummaryAutoPay":
     "מתן הרשאה ל-OpenBot לשלם בלי החתימה שלך כשכלל תשלום מאפשר זאת. תשלומים אחרים עדיין ממתינים לאישור שלך בצ'אט.",
+  "status.agent.nearSummaryManualPay": "לא נשאר כלל תשלום. OpenBot יבקש שוב את החתימה שלך לכל תשלום.",
   "status.agent.nearSummaryPayment": "אישור התשלום של {amount} ל-{recipient}.",
   "status.agent.nearSummaryFreeze": "הסוכנים לא יוכלו לשלם מהארנק הזה עד שהתשלומים יחודשו.",
   "status.agent.nearSummaryUnfreeze": "הסוכנים יכולים שוב לשלם מהארנק הזה, במסגרת הכללים שלך.",

@@ -201,7 +201,7 @@ export interface MessagingAdapter {
 }
 
 export interface TransportSink {
-  state(state: MessagingConnectionState, detail?: { retryAt?: string }): void;
+  state(state: MessagingConnectionState, detail?: { retryAt?: string; migratedTo?: string }): void;
   message(message: InboundMessage): void;
   action(action: InboundAction): void;
   placeCreated?(platformChannelId: string): void;
@@ -230,6 +230,8 @@ export interface IngressAnswer {
 }
 
 export type IngressState = "online" | "connecting" | "signed_out" | "no_host" | "unavailable";
+
+export type IngressFailure = "refused" | "certificate";
 
 export type IngressHandler = (
   workspaceId: string,
@@ -279,6 +281,7 @@ export class WhatsAppAnswerPartlySent extends Error {
 export interface MessagingIngress {
   acquire(platform: MessagingPlatform): () => void;
   state(): IngressState;
+  failure?(): IngressFailure | null;
   onState(listener: (state: IngressState) => void): () => void;
   handle(handler: IngressHandler | null): void;
   readonly telegram: TelegramGateway;

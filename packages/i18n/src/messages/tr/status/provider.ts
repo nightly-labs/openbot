@@ -17,6 +17,7 @@ export const messages = {
   "status.provider.modelRetryOutOfMemory":
     "Model sunucusunun belleği bu sohbet için yetmedi. {provider} yeniden deniyor: deneme {attempt}. Yeni bir sohbet daha az bellek gerektirir.",
   "status.provider.modelRetryRecovered": "Model sağlayıcısı yeniden yanıt veriyor.",
+  "status.provider.modelAttemptRetried": "Model bitirmeden durdu. {provider} yeniden denedi.",
   "status.provider.retryRecovered": "{provider} sunucusundan yeniden yanıt alıyor.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude standart hızda yanıt verdi. Claude aboneliğinde hızlı mod kullanım kredisi harcar. Bunu Claude hesabınızda açın.",
@@ -31,4 +32,6 @@ export const messages = {
     "Claude standart hızda yanıt verdi. Claude Code bu turda hızlı modu kullanamadı.",
   "status.provider.claudeOwnApiKey":
     "Claude Code bir Anthropic API anahtarı kullanacak şekilde ayarlı. Anthropic her isteği Claude planınızdan değil, anahtarın API kredisinden ücretlendirir. Planınızı kullanmak için anahtarı Claude Code ayarlarından veya ortam değişkenlerinden kaldırın, ardından OpenBot'u yeniden başlatın.",
+  "status.provider.accountRemovesAfterTurn":
+    "OpenBot, süren turlar bitince bu hesabı kaldırır. Ajanları sonra başka hesapları kullanır.",
 } as const satisfies PartialTranslation<typeof source>;

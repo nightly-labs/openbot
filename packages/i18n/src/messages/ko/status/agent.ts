@@ -12,6 +12,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "제공자 오류가 발생했어요. {model}(으)로 전환했어요.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous}의 크레딧이 모두 소진되었습니다. {model}(으)로 전환했습니다. 다시 사용하려면 크레딧을 추가한 후 선택하세요.",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google에 따르면 이 계정은 {previous}을(를) 사용할 수 없습니다. {model}(으)로 전환했습니다. 다시 시도하려면 선택하세요.",
   "status.agent.modelReturnedAfterError": "제공자 오류 후 {model}(으)로 다시 전환했어요.",
   "status.agent.modelSwitchedForRemovedModel": "{previous}을(를) 더 이상 사용할 수 없어요. {model}(으)로 전환했어요.",
   "status.agent.marketplaceSuggested": "마켓플레이스 앱을 추천했어요: {app}.",
@@ -81,6 +83,7 @@ export const messages = {
   "status.agent.nearSummaryBudget": "지갑의 일일 예산을 {amount} USD로 변경합니다.",
   "status.agent.nearSummaryAutoPay":
     "결제 규칙이 허용하면 OpenBot이 내 서명 없이 결제하도록 허용합니다. 다른 결제는 계속 채팅에서 확인을 요청합니다.",
+  "status.agent.nearSummaryManualPay": "남은 결제 규칙이 없습니다. OpenBot이 결제마다 다시 내 서명을 요청합니다.",
   "status.agent.nearSummaryPayment": "{recipient}에게 보내는 {amount} 결제를 승인합니다.",
   "status.agent.nearSummaryFreeze": "결제를 재개할 때까지 에이전트가 이 지갑으로 결제할 수 없습니다.",
   "status.agent.nearSummaryUnfreeze": "에이전트가 내 규칙 범위 안에서 다시 이 지갑으로 결제할 수 있습니다.",

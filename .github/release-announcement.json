@@ -1,10 +1,10 @@
 {
-  "version": "0.79.0",
+  "version": "0.81.3",
   "highlights": [
-    "Update your joined servers to this version too, so that credit image and video tools, location requests and many fixes work there.",
-    "Ask an agent for an image or a video with OpenBot credits. An approval card shows the model, the price and the prompt first. Each account gets 10 free welcome credits.",
-    "Let agents pay sites in crypto from a NEAR Intents wallet on this computer. You approve each payment in the chat, or let a site be paid without asking up to a daily limit.",
-    "Allow or block a website's location request from the chat of an agent's browser tab.",
-    "Use sidebar tabs above the chat list to see All chats, Unread chats or the folders that you choose."
+    "Click \"Keep working\" when an agent stops before the end of a request.",
+    "Let agents finish long requests: they keep going while each turn makes progress.",
+    "Keep using a Claude Code chat when Claude Code loses its saved session.",
+    "See your server list, profile and credits update on your other devices in about 1 second.",
+    "Use OpenBot on Windows with fewer freezes when agents start and stop."
   ]
 }
