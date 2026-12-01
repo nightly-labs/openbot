@@ -258,23 +258,10 @@ export class MobileChannelStore {
       ...(supported ? {} : { listed: true, channels: [], pages: new Map() }),
     });
   }
-  restore(
-    serverId: string,
-    capabilities: readonly string[],
-    channels: ChannelSummary[],
-    pages: ChannelPage[],
-    warmedIds?: ReadonlySet<string>,
-  ) {
+  restore(serverId: string, capabilities: readonly string[], channels: ChannelSummary[], pages: ChannelPage[]) {
     const entry = this.entry(serverId);
     if (entry.state.listed || entry.state.channels.length || !capabilities.includes(CHANNEL_CHATS_CAPABILITY)) return;
     const ids = new Set(channels.map((channel) => channel.id));
-    if (warmedIds) {
-      for (const page of pages) {
-        if (ids.has(page.channel.id) && warmedIds.has(page.channel.id) && !entry.observed.has(page.channel.id)) {
-          entry.warmed.add(page.channel.id);
-        }
-      }
-    }
     this.publish(entry, {
       supported: true,
       canDelete: capabilities.includes(CHANNEL_DELETE_CAPABILITY),

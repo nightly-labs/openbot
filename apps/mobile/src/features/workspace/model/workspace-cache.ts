@@ -180,14 +180,12 @@ function decodeLegacyServer(value: unknown): CachedWorkspace {
     throw new Error("The workspace cache is invalid.");
   const channels = decodeCachedChannels(value.channels);
   const conversations: unknown[] = value.conversations;
-  const warmed = decodeCachedWarmed(value.warmed);
   return {
     ...decodeWorkspaceFields(value),
     channels: channels?.channels ?? null,
     readPages: async () => ({
       conversations: conversations.map(decodeConversationPage),
       channelPages: channels?.pages ?? [],
-      warmed,
     }),
   };
 }
