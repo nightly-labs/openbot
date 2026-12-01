@@ -84,6 +84,8 @@ export const messages = {
   "marketplace.app.partialTitle": "{name} is niet compleet",
   "marketplace.app.partialDescription":
     "Sommige apps of vaardigheden ervan zijn niet geïnstalleerd. “Opnieuw koppelen” installeert ze.",
+  "marketplace.app.pausedTitle": "{name} staat uit",
+  "marketplace.app.pausedDescription": "Agents krijgen de tools van {name} niet. “Opnieuw koppelen” zet het aan.",
   "marketplace.app.notConnected": "Niet gekoppeld",
   "marketplace.app.paused": "Gepauzeerd",
   "marketplace.app.custom": "MCP-server",
@@ -140,6 +142,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "Reageer op een post op X en noem @openbot_. Het antwoord wacht in de X-chat.",
   "marketplace.app.onePasswordCategory": "Beheer van logins en inloggegevens",
   "marketplace.app.yourApps": "Jouw apps",
+  "marketplace.app.off": "Uit",
   "marketplace.app.addCustom": "Eigen toevoegen",
   "marketplace.app.server": "Server",
   "marketplace.app.command": "Opdracht",

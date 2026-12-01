@@ -59,6 +59,7 @@ export interface ServerConnectionNoticeProps {
   remainingSeconds?: number;
   busy?: boolean;
   detail?: string | null;
+  nextStep?: string | null;
   reference?: string | null;
   updateVersion?: string | null;
   ready?: boolean | undefined;
@@ -132,6 +133,10 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
         return t("server.connection.connecting", { name: props.name });
       case "blocked":
         return t("server.connection.blocked", { name: props.name });
+      case "waiting":
+        return t(props.initial ? "server.connection.unreachable" : "server.connection.reconnecting", {
+          name: props.name,
+        });
       default:
         return t("server.connection.reconnecting", { name: props.name });
     }
@@ -233,6 +238,7 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
       </Show>
       <strong class="server-connection-toast-title">{title()}</strong>
       <Show when={detail()}>{(text) => <p class="server-connection-toast-body">{text()}</p>}</Show>
+      <Show when={props.nextStep}>{(text) => <p class="server-connection-toast-body">{text()}</p>}</Show>
       <ErrorReference reference={reference()} />
       {upsell()}
       <Show when={!starting()}>

@@ -3,9 +3,11 @@ import { Button } from "@openbot/ui";
 import type { AvatarMood } from "@openbot/ui/bloub-avatar";
 import type { ThreadItem } from "@openbot/ui/features/conversation/threads/thread-types";
 import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
+import { SidebarChromeExtensionCard } from "@openbot/ui/features/sidebar/SidebarChromeExtensionCard";
 import { SidebarCommunityCard } from "@openbot/ui/features/sidebar/SidebarCommunityCard";
 import { SidebarMachineCard } from "@openbot/ui/features/sidebar/SidebarMachineCard";
 import { SidebarMobileAppCard } from "@openbot/ui/features/sidebar/SidebarMobileAppCard";
+import { SidebarPromoDeck } from "@openbot/ui/features/sidebar/SidebarPromoDeck";
 import { SidebarStorageCard } from "@openbot/ui/features/sidebar/SidebarStorageCard";
 import { normalizeSidebarPinnedItems, type SidebarPinnedItem } from "@openbot/ui/features/sidebar/sidebar-pins";
 import {
@@ -324,6 +326,33 @@ export const MobileAppCard: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
+export const ChromeExtensionCard: Story = {
+  args: { footer: <SidebarChromeExtensionCard agents={STORY_AGENTS} onAdd={fn()} onDismiss={fn()} /> },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const PromoDeck: Story = {
+  args: {
+    footer: (
+      <SidebarPromoDeck
+        cards={[
+          {
+            id: "chrome-extension",
+            label: "Your agents, in Chrome",
+            content: () => <SidebarChromeExtensionCard agents={STORY_AGENTS} onAdd={fn()} onDismiss={fn()} />,
+          },
+          {
+            id: "mobile-app",
+            label: "Your agents, in your pocket",
+            content: () => <SidebarMobileAppCard agents={STORY_AGENTS} onInstall={fn()} onDismiss={fn()} />,
+          },
+        ]}
+      />
+    ),
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
 export const CommunityCard: Story = {
   args: { footer: <SidebarCommunityCard onJoinDiscord={fn()} onFollowX={fn()} onDismiss={fn()} /> },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
@@ -508,9 +537,9 @@ const storyThreads: Record<string, ThreadItem[]> = {
   ],
 };
 
-function storyAgentThreads(): SidebarAgentThreads {
+function storyAgentThreads(threadsByAgent: Record<string, ThreadItem[]> = storyThreads): SidebarAgentThreads {
   return {
-    threads: (agentId) => storyThreads[agentId] ?? [],
+    threads: (agentId) => threadsByAgent[agentId] ?? [],
     openId: (agentId) => (agentId === "chief" ? "chief-board" : undefined),
     load: fn(),
     onOpen: fn(),
@@ -520,6 +549,24 @@ function storyAgentThreads(): SidebarAgentThreads {
 
 export const AgentThreads: Story = {
   args: { agentThreads: storyAgentThreads(), pinnedItems: pinnedOne },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+const manyResearchThreads: ThreadItem[] = Array.from({ length: 30 }, (_, index) =>
+  storyThread(
+    `research-many-${index}`,
+    `Discount offer ${index + 1} for the dealer CRM`,
+    index * 90,
+    { kind: "idle" },
+    index % 3,
+  ),
+);
+
+export const AgentThreadsMany: Story = {
+  args: {
+    agentThreads: storyAgentThreads({ research: manyResearchThreads }),
+    pinnedItems: pinnedOne,
+  },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 

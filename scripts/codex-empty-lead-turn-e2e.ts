@@ -30,7 +30,7 @@ const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: agentProv
 const CHANNEL_NO_ANSWER = sourceText("error.provider.channelNoAnswer", {
   provider: agentProviderDescriptor("codex").displayName,
 });
-const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.noAnswerAfterSteps", {
+const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.stepsWithoutAnswer", {
   provider: agentProviderDescriptor("codex").displayName,
 });
 const TEAMMATE_NO_ANSWER = sourceText("error.provider.teammateResultsNoAnswer", {

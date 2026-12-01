@@ -123,6 +123,16 @@ export const messages = {
   "error.backend.channelLeadModelGone": "نموذج الوكيل الرئيسي غير متاح. اختر نموذجًا آخر للوكيل الرئيسي، أو اختر عضوًا.",
   "error.backend.channelLeadRefused":
     "رفض نموذج الوكيل الرئيسي هذا الطلب. اختر عضوًا، أو اختر نموذجًا آخر للوكيل الرئيسي.",
+  "error.backend.channelLeadNotPermitted": "رفض مزوّد الوكيل الرئيسي الوصول لهذا الحساب. تحقّق من الحساب، أو اختر عضوًا.",
+  "error.backend.channelLeadBilling":
+    "لا يوجد رصيد في حساب الوكيل الرئيسي، أو أن خطته لا تتضمن هذا النموذج. تحقّق من الخطة، أو اختر عضوًا.",
+  "error.backend.channelLeadUsageLimit":
+    "وصل نموذج الوكيل الرئيسي إلى حد الاستخدام. اختر عضوًا، أو اختر نموذجًا آخر للوكيل الرئيسي.",
+  "error.backend.channelLeadBlocked": "حظر مزوّد الوكيل الرئيسي هذا الطلب. غيّر الطلب، أو اختر عضوًا.",
+  "error.backend.channelLeadNoAnswer": "لم يُقدّم نموذج الوكيل الرئيسي أي إجابة. حاول مرة أخرى، أو اختر عضوًا.",
+  "error.backend.channelLeadProviderError":
+    "حدث خطأ لدى مزوّد الوكيل الرئيسي. حاول مرة أخرى بعد بضع دقائق، أو اختر عضوًا.",
+  "error.backend.channelLeadStopped": "توقّف نموذج الوكيل الرئيسي قبل أن يُجيب. حاول مرة أخرى، أو اختر عضوًا.",
   "error.backend.channelRequestMemberRequired": "اختر عضوًا لهذا الطلب.",
   "error.backend.channelDeliveryNotCreated": "لم يتم إنشاء تسليم القناة.",
   "error.backend.channelAssignmentStopped": "تم إيقاف تعيين القناة هذا أو استبداله.",
@@ -194,6 +204,8 @@ export const messages = {
   "error.backend.videoGenerationFailed": "فشل إنشاء الفيديو.",
   "error.backend.videoGenerationNoVideo": "لم يُرجع إنشاء الفيديو أي فيديو.",
   "error.backend.videoGenerationInterrupted": "تمت مقاطعة إنشاء الفيديو.",
+  "error.backend.grokVideoNoQuota":
+    "لا يمكن لحساب Grok الخاص بك إنشاء مقاطع فيديو. أنشئ الفيديو باستخدام الأرصدة بدلًا من ذلك.",
   "error.backend.attachmentNotRegularFile": "يمكن إرفاق الملفات العادية فقط: {name}",
   "error.backend.attachmentCopyFailed": "تعذّر على OpenBot نسخ {name}.",
   "error.backend.routineNameRequired": "يلزم اسم للمهمة الدورية.",
@@ -324,19 +336,22 @@ export const messages = {
     "تعذّر على {provider} الوصول إلى خادم MCP {name}. افتح {name} في المتجر، التطبيقات، وتأكد من أن عنوانه صحيح وأن الخادم يعمل. ثم ابدأ محادثة جديدة للمحاولة مرة أخرى.",
   "error.backend.githubToolsNotStarted":
     "تعذّر على {provider} الحصول على أدوات GitHub، لأن GitHub لم يردّ. افتح GitHub في المتجر، التطبيقات، واربطه مرة أخرى إذا طلب منك ذلك. ثم ابدأ محادثة جديدة للمحاولة مرة أخرى.",
+  "error.backend.computerUseNotStarted":
+    "تعذّر على {provider} تشغيل التحكم في الحاسوب، لذلك لا يمكن للوكلاء استخدام التطبيقات الأخرى الآن. ابدأ دردشة جديدة لتحاول مرة أخرى. إذا فشل ذلك مرة أخرى، فأعد تشغيل OpenBot وتحقق من الإعداد في الإعدادات، التحكم في الحاسوب.",
   "error.backend.mcpOAuthProxyUnavailable":
     "تعذّر على OpenBot بدء اتصال تسجيل الدخول المحلي لهذا الخادم. أعد تشغيل OpenBot، ثم حاول مرة أخرى.",
   "error.backend.mcpOAuthSignInNeeded":
     "انتهى تسجيل الدخول إلى خادم MCP هذا. يجب على المستخدم تسجيل الدخول إليه مرة أخرى في OpenBot.",
-  "error.backend.mcpOAuthRenewalFailed":
-    "تعذّر على OpenBot تجديد تسجيل الدخول إلى خادم MCP هذا الآن. يبقى تسجيل الدخول محفوظًا، وسيحاول الطلب التالي مرة أخرى. إذا استمر هذا الخطأ، يمكن للمستخدم تسجيل الخروج من الخادم في OpenBot ثم تسجيل الدخول مرة أخرى.",
   "error.backend.mcpServerUnreachable": "تعذّر على OpenBot الوصول إلى الخادم. تحقق من URL ومن شبكتك.",
+  "error.backend.mcpServerCertificateUntrusted":
+    "لا يثق OpenBot بشهادة الأمان لهذا الخادم. تأكد من أن الكمبيوتر الذي يشغّل OpenBot يثق بها. إذا وثقت بها بعد بدء OpenBot، فأغلق OpenBot على ذلك الكمبيوتر ثم افتحه مرة أخرى.",
   "error.backend.mcpLocalServerOff":
     "لا يُجيب أي خادم على {address} في هذا الحاسوب. شغّل الخادم، أو فعّله في التطبيق الذي يشغّله، ثم حاول مرة أخرى.",
   "error.backend.mcpServerBlocked":
     "حظر هذا الحاسوب الاتصال بالخادم. تحقق من جدار الحماية أو برنامج الأمان، ثم حاول مرة أخرى.",
   "error.backend.mcpServerIncompatible":
     "أجاب شيء ما على هذا العنوان، لكن ليس كخادم MCP عبر Streamable HTTP. تحقق من URL، وحدّث التطبيق الذي يشغّل الخادم.",
+  "error.backend.mcpServerKeyNotAccepted": "لم يقبل الخادم مفتاح API. تحقق من المفتاح، ثم حاول مرة أخرى.",
   "error.backend.mcpRemoteBridge":
     "{reason} يشغّل هذا الأمر جسر mcp-remote. اختر Streamable HTTP مع URL {url} بدلًا من ذلك، وسيسجّل OpenBot دخولك.",
   "error.backend.oauthNotHttps": "نقطة نهاية OAuth {origin} ليست https، لذا لم يتم إرسال بيانات الاعتماد.",

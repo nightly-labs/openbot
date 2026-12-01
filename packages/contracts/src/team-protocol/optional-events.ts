@@ -21,15 +21,23 @@ import { type LibraryFoldersEvent, libraryFoldersEvent } from "./library-folders
 import { type LiveVoiceEvent, liveVoiceEvent } from "./live-voice-v1";
 import { type MachineAlertEvent, machineAlertEvent } from "./machine-resources-v1";
 import { type MessagePinsEvent, messagePinsEvent } from "./message-pins-v1";
+import { type ModelSwitchErrorEvent, modelSwitchErrorEvent } from "./model-switch-error-v1";
 import { type OpenBotCreditsEvent, openBotCreditsEvent } from "./openbot-credits-events-v1";
 import { type QuietTurnCompletedEvent, quietTurnEvent } from "./quiet-turn-v1";
+import { type RemoteChatContentEvent, remoteChatContentEvent } from "./remote-chat-content-v1";
 import { type RoutineFlowsEvent, routineFlowsEvent } from "./routine-flows-v1";
+import {
+  type RoutineThreadTurnCompletedEvent,
+  routineThreadTurnEvent,
+  routineThreadTurnToCurrent,
+} from "./routine-thread-turn-v1";
 import { type SidebarFoldersEvent, sidebarFoldersEvent } from "./sidebar-folders-v1";
 import { type SidebarPinsEvent, sidebarPinsEvent } from "./sidebar-pins-v1";
 import { type SkillsEvent, skillsEvent } from "./skills-events-v1";
 import { type UsageCreditsEvent, usageCreditsEvent } from "./usage-credits-v1";
 import { type VaultEvent, vaultEvent } from "./vault-v1";
 import { type WorkflowFoldersEvent, workflowFoldersEvent } from "./workflow-folders-v1";
+import { type WorkflowSpotEvent, workflowSpotEvent } from "./workflow-presence-v1";
 import { type WorkflowsEvent, workflowsEvent } from "./workflows-v1";
 
 export type OptionalTeamEvent =
@@ -48,22 +56,26 @@ export type OptionalTeamEvent =
   | AgentTasksEvent
   | ChannelEvent
   | HostAppearanceEvent
+  | RemoteChatContentEvent
   | HostRestartEvent
   | HostTurnLimitsEvent
   | LibraryFoldersEvent
   | LiveVoiceEvent
   | MachineAlertEvent
   | MessagePinsEvent
+  | ModelSwitchErrorEvent
   | OpenBotCreditsEvent
   | SidebarPinsEvent
   | SidebarFoldersEvent
   | SkillsEvent
   | QuietTurnCompletedEvent
+  | RoutineThreadTurnCompletedEvent
   | RoutineFlowsEvent
   | UsageCreditsEvent
   | VaultEvent
   | WorkflowsEvent
   | WorkflowFoldersEvent
+  | WorkflowSpotEvent
   | CrmEvent;
 
 export interface OptionalTeamEventOptions {
@@ -87,22 +99,26 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     agentTasksEvent(value) ??
     channelEvent(value) ??
     hostAppearanceEvent(value) ??
+    remoteChatContentEvent(value) ??
     hostRestartEvent(value) ??
     hostTurnLimitsEvent(value) ??
     libraryFoldersEvent(value) ??
     liveVoiceEvent(value) ??
     machineAlertEvent(value) ??
     messagePinsEvent(value) ??
+    modelSwitchErrorEvent(value) ??
     openBotCreditsEvent(value) ??
     sidebarPinsEvent(value) ??
     sidebarFoldersEvent(value) ??
     skillsEvent(value) ??
     quietTurnEvent(value) ??
+    routineThreadTurnEvent(value) ??
     routineFlowsEvent(value) ??
     usageCreditsEvent(value) ??
     vaultEvent(value) ??
     workflowsEvent(value) ??
     workflowFoldersEvent(value) ??
+    workflowSpotEvent(value) ??
     crmEvent(value);
   return event && options?.agentTaskUiBlocks ? withAgentTaskEventUiBlocks(event, value) : event;
 }
@@ -110,6 +126,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
 export function optionalTeamEventToCurrent(event: OptionalTeamEvent) {
   if (event.type === "sidebar-folders-changed")
     return { type: "sidebar-layout-changed" as const, layout: event.layout };
+  if (event.type === "routine-thread-turn-completed") return routineThreadTurnToCurrent(event);
   return event.type === "quiet-turn-completed"
     ? { ...event, type: "turn-completed" as const, quiet: true as const }
     : event;

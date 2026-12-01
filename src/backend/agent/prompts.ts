@@ -396,10 +396,18 @@ export function promptResolution(
   };
 }
 
-export function dynamicPromptResult(answers: Record<string, string[]>): DynamicToolResult {
+export function dynamicPromptResult(
+  questions: AgentPromptQuestion[],
+  answers: Record<string, string[]>,
+): DynamicToolResult {
+  const responses = questions.map((question) => {
+    const values = answers[question.id] ?? [];
+    const asked = { id: question.id, question: question.question };
+    return values.length > 0 ? { ...asked, status: "answered", answer: values } : { ...asked, status: "skipped" };
+  });
   return {
     success: true,
-    contentItems: [{ type: "inputText", text: JSON.stringify(answers) }],
+    contentItems: [{ type: "inputText", text: JSON.stringify({ responses }) }],
   };
 }
 
@@ -680,13 +688,18 @@ const TAKEOVER_SIGN_IN_MISSING_NEXT =
 const TAKEOVER_USER_CANCELLED_NEXT =
   "The user selected Cancel. Do not call submit_secret or request_takeover again for this step, and do not try to get the same result another way. Say in your reply that the user cancelled it, and wait for the user before you try again.";
 
+const TAKEOVER_PAGE_RELOADED =
+  "The page did not answer because a script on it kept running, so OpenBot reloaded it before the user took over. Values that were on the page before the reload are gone.";
+
 function browserTakeoverNotes(
   vault: string | undefined,
   vaultSkipped: string | undefined,
   signInMissing: boolean,
   secureInputFailed: string | undefined,
+  pageReloaded: boolean,
 ) {
   return {
+    ...(pageReloaded ? { page: TAKEOVER_PAGE_RELOADED } : {}),
     ...(vault ? { vault } : {}),
     ...(vaultSkipped ? { vaultSkipped } : {}),
     ...(signInMissing ? { signIn: "not-received" } : {}),
@@ -703,8 +716,9 @@ export function browserTakeoverLateNotes(
   vaultSkipped: string | undefined,
   signInMissing: boolean,
   secureInputFailed: string | undefined,
+  pageReloaded: boolean,
 ): string {
-  const notes = browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed);
+  const notes = browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded);
   if (Object.keys(notes).length === 0) return "";
   return JSON.stringify(signInMissing ? { ...notes, next: TAKEOVER_SIGN_IN_MISSING_NEXT } : notes);
 }
@@ -716,6 +730,7 @@ export function browserTakeoverResult(
   signInMissing = false,
   userCancelled = false,
   secureInputFailed?: string,
+  pageReloaded = false,
 ): DynamicToolResult {
   return {
     success: true,
@@ -724,7 +739,7 @@ export function browserTakeoverResult(
         type: "inputText",
         text: JSON.stringify({
           status: decision === "complete" ? "completed" : "cancelled",
-          ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed),
+          ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded),
           ...(decision === "complete"
             ? { next: signInMissing ? TAKEOVER_SIGN_IN_MISSING_NEXT : "Take a fresh snapshot and continue the task." }
             : userCancelled

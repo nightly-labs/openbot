@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import {
   CREDIT_MEDIA_PROMPT_LIMIT,
@@ -46,6 +46,8 @@ export const CREDIT_MEDIA_TOOL_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 export const DEFAULT_MEDIA_APPROVAL_CREDITS = 50;
+
+const UNFINISHED_JOB_MS = 60 * 60_000;
 
 const localPath = z.string().trim().min(1).max(INPUT_LIMITS.path);
 const modelId = z.string().trim().min(1).max(80);
@@ -191,7 +193,7 @@ export interface CreditMediaToolsOptions {
   askWhenBlocked: () => boolean;
   asksMuted: (personIds: readonly string[]) => boolean;
   muteAsks: (person: CreditAsksPerson | null) => Effect.Effect<void, unknown>;
-  defaultModel: (kind: CreditMediaGenerationKind) => string | null;
+  defaultModels: (kind: CreditMediaGenerationKind) => readonly string[];
   fitImage: ImageFitter | null;
   scope: () => Scope.Scope;
   report?: (report: CreditMediaReport) => void;
@@ -328,12 +330,14 @@ function extensionOf(mimeType: string): string {
 function chosenModel(
   ofKind: readonly CreditMediaModel[],
   requested: string | undefined,
-  defaultModel: string | null,
+  defaultModels: readonly string[],
   inputs: Inputs,
 ): CreditMediaModel | undefined {
   if (requested !== undefined) return ofKind.find((candidate) => candidate.id === requested);
-  const preferred = ofKind.find((candidate) => candidate.id === defaultModel);
-  if (preferred && takesInputs(preferred, inputs)) return preferred;
+  for (const id of defaultModels) {
+    const preferred = ofKind.find((candidate) => candidate.id === id);
+    if (preferred && takesInputs(preferred, inputs)) return preferred;
+  }
   return ofKind.find((candidate) => takesInputs(candidate, inputs));
 }
 
@@ -342,11 +346,11 @@ function plannedJob(
   kind: CreditMediaGenerationKind,
   args: JobArguments,
   inputs: Inputs,
-  defaultModel: string | null,
+  defaultModels: readonly string[],
 ): PlannedJob | string {
   const ofKind = models.filter((model) => model.kind === kind);
   if (ofKind.length === 0) return `No ${kind} model is available now. Try again later.`;
-  const model = chosenModel(ofKind, args.model, defaultModel, inputs);
+  const model = chosenModel(ofKind, args.model, defaultModels, inputs);
   if (!model)
     return args.model === undefined
       ? `No ${kind} model takes these pictures. Call ${LIST_MEDIA_MODELS_TOOL}.`
@@ -392,12 +396,12 @@ function freeFit(
   const fits = (planned: PlannedJob | string): planned is PlannedJob =>
     typeof planned !== "string" && planned.cost <= credits;
   const asked = free
-    .map((model) => plannedJob(models, kind, { ...args, model: model.id }, inputs, null))
+    .map((model) => plannedJob(models, kind, { ...args, model: model.id }, inputs, []))
     .filter(fits)
     .sort((a, b) => a.cost - b.cost);
   if (asked[0]) return asked[0];
   const reduced = free
-    .flatMap((model) => settingChoices(model, args).map((choice) => plannedJob(models, kind, choice, inputs, null)))
+    .flatMap((model) => settingChoices(model, args).map((choice) => plannedJob(models, kind, choice, inputs, [])))
     .filter(fits)
     .sort((a, b) => (b.job.duration ?? 0) - (a.job.duration ?? 0) || b.cost - a.cost);
   return reduced[0] ?? null;
@@ -457,7 +461,7 @@ function approvalOffer(
   models: readonly CreditMediaModel[],
   kind: CreditMediaGenerationKind,
   planned: PlannedJob,
-  defaultModel: string | null,
+  defaultModels: readonly string[],
   balance: CreditMediaBalance | null,
 ): MediaApprovalOffer {
   const others = models.filter(
@@ -469,7 +473,7 @@ function approvalOffer(
     prompt: planned.job.prompt,
     agentModel: planned.model.id,
     choice: choiceOf(planned),
-    defaultModel: offered.some((model) => model.id === defaultModel) ? defaultModel : null,
+    defaultModel: defaultModels.find((id) => offered.some((model) => model.id === id)) ?? null,
     canSetDefault: true,
     models: offered,
     ...(balance ? { balance: { available: balance.available, welcome: balance.welcome ?? 0 } } : {}),
@@ -490,6 +494,26 @@ function argumentsOf(prompt: string, choice: MediaApprovalChoice): JobArguments 
 interface InputRole {
   role: CreditMediaInputRole;
   path: string;
+}
+
+interface UnfinishedJob {
+  jobId: string;
+  planned: PlannedJob;
+  roles: readonly InputRole[];
+  digest: string;
+  at: number;
+}
+
+type Delivery = Pick<UnfinishedJob, "jobId" | "planned" | "roles"> & { files: readonly Uint8Array[]; key: string };
+
+function requestKey(call: CreditMediaToolCall, args: JobArguments, inputs: Inputs): string {
+  return JSON.stringify([call.agentId, call.tool, args, inputs]);
+}
+
+function inputsDigest(files: readonly Uint8Array[]): string {
+  const hash = createHash("sha256");
+  for (const file of files) hash.update(`${file.byteLength}:`).update(file);
+  return hash.digest("hex");
 }
 
 function startRun(call: CreditMediaToolCall, kind: CreditMediaGenerationKind): CreditMediaRun {
@@ -546,6 +570,7 @@ function inputRoles(inputs: Inputs): InputRole[] {
 
 export class CreditMediaTools {
   readonly #options: CreditMediaToolsOptions;
+  readonly #unfinished = new Map<string, UnfinishedJob>();
 
   constructor(options: CreditMediaToolsOptions) {
     this.#options = options;
@@ -603,6 +628,12 @@ export class CreditMediaTools {
     );
   }
 
+  #defaultModelIn(models: readonly CreditMediaModel[], kind: CreditMediaGenerationKind): string | null {
+    const preferred = this.#options.defaultModels(kind);
+    const offered = preferred.find((id) => models.some((model) => model.kind === kind && model.id === id));
+    return offered ?? preferred[0] ?? null;
+  }
+
   #list = Effect.fn("CreditMediaTools.list")(function* (
     this: CreditMediaTools,
     media: CreditMediaWorkflows,
@@ -617,7 +648,7 @@ export class CreditMediaTools {
       ...(balance?.welcome ? { freeCredits: balance.welcome } : {}),
       agentsCanUseCredits: this.#options.agentsAllowed(),
       askAboveCredits: this.#options.approvalCredits(),
-      defaultModels: { image: this.#options.defaultModel("image"), video: this.#options.defaultModel("video") },
+      defaultModels: { image: this.#defaultModelIn(models, "image"), video: this.#defaultModelIn(models, "video") },
       models: models.filter((model) => kind === undefined || model.kind === kind).map(listedModel),
     });
   });
@@ -634,9 +665,12 @@ export class CreditMediaTools {
     const roles = inputRoles(inputs);
     run.facts.references = roles.length;
     run.facts.modelSource = args.model === undefined ? "default" : "agent";
+    const key = requestKey(call, args, inputs);
+    const resumed = yield* this.#resume(media, call, run, key);
+    if (resumed) return resumed;
     const models = yield* media.models();
-    const defaultModel = this.#options.defaultModel(kind);
-    const asked = plannedJob(models, kind, args, inputs, defaultModel);
+    const defaultModels = this.#options.defaultModels(kind);
+    const asked = plannedJob(models, kind, args, inputs, defaultModels);
     if (typeof asked === "string") {
       run.facts.outcome = "invalid";
       run.facts.agentModel = args.model ?? null;
@@ -667,7 +701,7 @@ export class CreditMediaTools {
           ? sourceText("status.agent.creditImageApproval", { model: name, credits: first.cost })
           : sourceText("status.agent.creditVideoApproval", { model: name, credits: first.cost });
       const balance = yield* media.balance();
-      const approval = yield* call.approve(reason, approvalOffer(models, kind, first, defaultModel, balance));
+      const approval = yield* call.approve(reason, approvalOffer(models, kind, first, defaultModels, balance));
       run.facts.approval = {
         accepted: approval.accepted,
         via: approval.via,
@@ -678,7 +712,7 @@ export class CreditMediaTools {
         return failure(sourceText("error.agent.creditMediaDeclined"));
       }
       if (approval.choice) {
-        const chosen = plannedJob(models, kind, argumentsOf(args.prompt, approval.choice), inputs, defaultModel);
+        const chosen = plannedJob(models, kind, argumentsOf(args.prompt, approval.choice), inputs, defaultModels);
         if (typeof chosen === "string") {
           run.facts.outcome = "invalid";
           return failure(chosen);
@@ -692,6 +726,35 @@ export class CreditMediaTools {
         planned = chosen;
       }
     }
+    return yield* this.#delivered(media, call, run, { jobId: randomUUID(), planned, roles, files, key });
+  });
+
+  #resume = Effect.fn("CreditMediaTools.resume")(function* (
+    this: CreditMediaTools,
+    media: CreditMediaWorkflows,
+    call: CreditMediaToolCall,
+    run: CreditMediaRun,
+    key: string,
+  ) {
+    const earlier = this.#unfinished.get(key);
+    if (!earlier || !this.#options.agentsAllowed()) return null;
+    const live =
+      Date.now() - earlier.at <= UNFINISHED_JOB_MS ? yield* Effect.result(media.unfinished(earlier.jobId)) : null;
+    if (live?._tag === "Failure") {
+      run.facts.outcome = "failed";
+      return failure(live.failure.message);
+    }
+    this.#unfinished.delete(key);
+    if (!live?.success) return null;
+    const read = yield* Effect.result(call.readInputs(earlier.roles.map(({ path }) => path)));
+    if (read._tag === "Failure" || inputsDigest(read.success) !== earlier.digest) return null;
+    run.facts.agentModel = earlier.planned.model.id;
+    notePlan(run, earlier.planned);
+    return yield* this.#delivered(media, call, run, { ...earlier, files: read.success, key });
+  });
+
+  #delivered(media: CreditMediaWorkflows, call: CreditMediaToolCall, run: CreditMediaRun, delivery: Delivery) {
+    const { roles, files } = delivery;
     const readInput: CreditMediaInputRead = (attachmentId) => {
       const index = Number(attachmentId);
       const role = roles[index];
@@ -700,29 +763,37 @@ export class CreditMediaTools {
         role && bytes ? { mimeType: attachmentMimeTypeForName(role.path), bytes: Effect.succeed(bytes) } : null,
       );
     };
-    const delivery = yield* Effect.suspend(() => {
+    return Effect.suspend(() => {
       run.delivering = true;
-      return this.#deliver(media, call, run, planned, readInput, roles);
+      return this.#deliver(media, call, run, delivery, readInput);
     }).pipe(
       Effect.onExit((exit) => this.#report(run, exitOutcome(exit, run.facts.outcome))),
       Effect.forkIn(this.#options.scope(), { startImmediately: true }),
+      Effect.flatMap(Fiber.join),
     );
-    return yield* Fiber.join(delivery);
-  });
+  }
+
+  #remember(job: Delivery) {
+    const now = Date.now();
+    for (const [key, earlier] of this.#unfinished)
+      if (now - earlier.at > UNFINISHED_JOB_MS) this.#unfinished.delete(key);
+    const { files, key, jobId, planned, roles } = job;
+    this.#unfinished.set(key, { jobId, planned, roles, digest: inputsDigest(files), at: now });
+  }
 
   #deliver = Effect.fn("CreditMediaTools.deliver")(function* (
     this: CreditMediaTools,
     media: CreditMediaWorkflows,
     call: CreditMediaToolCall,
     run: CreditMediaRun,
-    planned: PlannedJob,
+    delivery: Delivery,
     readInput: CreditMediaInputRead,
-    roles: readonly InputRole[],
   ) {
+    const { jobId, planned, roles } = delivery;
     const kind = run.facts.kind;
     const made = yield* Effect.result(
       media.make(readInput, {
-        jobId: randomUUID(),
+        jobId,
         model: planned.model,
         job: planned.job,
         images: roles.map(({ role }, index) => ({ role, attachmentId: String(index) })),
@@ -730,6 +801,7 @@ export class CreditMediaTools {
     );
     if (made._tag === "Failure") {
       run.facts.outcome = "failed";
+      this.#remember(delivery);
       return failure(made.failure.message);
     }
     const { bytes, mimeType, credits } = made.success;
@@ -766,6 +838,7 @@ export class CreditMediaTools {
     );
     if (shown._tag === "Failure") {
       run.facts.outcome = "not_saved";
+      this.#remember(delivery);
       return failure(sourceText("error.agent.creditMediaNotSaved"));
     }
     run.facts.outcome = "generated";

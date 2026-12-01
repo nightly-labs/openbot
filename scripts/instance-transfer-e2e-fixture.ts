@@ -20,6 +20,7 @@ export function emptyInstanceTransferService(
   uploadDirectory: string,
   exported: readonly AgentSummary[] = [],
   ownerMemberId?: () => string | null,
+  settingsOverrides: Partial<InstanceTransferOptions["settings"]> = {},
 ): InstanceTransferService {
   const forExported =
     <T>(operation: string, value: T) =>
@@ -29,6 +30,7 @@ export function emptyInstanceTransferService(
     };
   const agents: InstanceTransferOptions["agents"] = {
     listAgents: () => [...exported],
+    agentLimit: () => 100,
     listRoutines: forExported("listRoutines", []),
     listRoutineRuns: (_input) => [],
     importRoutineRuns: (_agentId, _routineId, _runs) => {
@@ -146,6 +148,7 @@ export function emptyInstanceTransferService(
     routineFlowLinks: (_agentId) => Effect.fail(unexpected("routineFlowLinks")),
     connectRoutineFlow: (_input) => Effect.fail(unexpected("connectRoutineFlow")),
     signedInProviders: () => [],
+    ...settingsOverrides,
   };
   const preference = <T>(name: string, value: T) => ({
     get: () => value,

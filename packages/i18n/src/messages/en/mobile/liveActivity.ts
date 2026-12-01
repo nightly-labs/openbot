@@ -11,6 +11,7 @@ export const messages = defineMessages("mobile.liveActivity", {
   "mobile.liveActivity.unread": { other: "{count} unread" },
   "mobile.liveActivity.moreRequests": { one: "+{count} more request", other: "+{count} more requests" },
   "mobile.liveActivity.moreChats": { other: "+{count} more" },
+  "mobile.liveActivity.planStep": "Step {current} of {total}",
   "mobile.liveActivity.question.fallback": "{name} needs an answer.",
   "mobile.liveActivity.approval.fallback": "Review the requested action before it runs.",
   "mobile.liveActivity.takeover.fallback": "Complete the browser step so the agent can continue.",
