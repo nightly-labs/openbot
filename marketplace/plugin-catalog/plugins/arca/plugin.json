@@ -1,0 +1,51 @@
+{
+  "slug": "arca",
+  "name": "Arca",
+  "tagline": "Task management and automation",
+  "description": "Arca gives your agents task management and automation capabilities. Arca is a task management and automation tool that helps you manage your tasks and projects.",
+  "category": "productivity",
+  "creatorName": "Arca",
+  "iconUrl": "https://getarca.app/images/arca-logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    { "id": "prompt-workspaces", "text": "What workspaces are in my Arca account?" },
+    { "id": "prompt-list-pending", "text": "List all pending tasks in my Arca account?" },
+    { "id": "prompt-new-task", "text": "Create a new task in my Arca account." }
+  ],
+  "apps": [
+    {
+      "id": "app-arca-mcp",
+      "name": "Arca",
+      "description": "Workspaces, tasks, and more, over Arca's MCP server with an API key.",
+      "iconUrl": "https://getarca.app/images/arca-logo.png",
+      "server": {
+        "name": "arca",
+        "transport": "http",
+        "url": "https://mcp.getarca.app/mcp",
+        "auth": [
+          {
+            "id": "arca-key",
+            "kind": "key",
+            "label": "Arca API key",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Arca API key",
+                "header": "Authorization",
+                "prefix": "Bearer ",
+                "placeholder": "arca_…",
+                "hint": "Arca settings → API keys"
+              }
+            ],
+            "docsUrl": "https://docs.getarca.app/api-reference/authentication#creating-an-api-key",
+            "docsLabel": "Create a key"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://getarca.app",
+  "privacyPolicyUrl": "https://getarca.app/legal/privacy-policy",
+  "termsUrl": "https://getarca.app/legal/terms-of-service"
+}

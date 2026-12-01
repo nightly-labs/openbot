@@ -1,9 +1,11 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "v1",
-  "updatedAt": "2026-11-10T00:00:00.000Z",
+  "updatedAt": "2026-11-30T00:00:00.000Z",
   "order": [
     "aave",
+    "arca",
+    "greip",
     "canva",
     "linear",
     "notion",

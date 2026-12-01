@@ -1,0 +1,38 @@
+{
+  "slug": "greip",
+  "name": "Greip",
+  "tagline": "Fraud signals from your Greip account",
+  "description": "Greip lets your agents perform real-time fraud and risk analysis. Greip is a fraud and risk analysis tool that helps you detect and prevent fraud and risk. You can use Greip to score email addresses, phone numbers, payments, as well as lookup services like IP addresses, domains, BINs, IBANs, and more.",
+  "category": "data-analytics",
+  "creatorName": "Greip",
+  "iconUrl": "https://greip.io/img/app-icon-180.png",
+  "version": "1.0.0",
+  "prompts": [
+    { "id": "prompt-today-alerts", "text": "What are the alerts for today?" },
+    { "id": "prompt-account-insights", "text": "What are the insights for my account?" },
+    { "id": "prompt-email-scoring", "text": "Score an email address." },
+    { "id": "prompt-phone-scoring", "text": "Score a phone number." },
+    { "id": "prompt-payment-scoring", "text": "Score a payment." },
+    { "id": "prompt-ip-scoring", "text": "Score an IP address." },
+    { "id": "prompt-bin-lookup", "text": "Lookup a Bank Identification Number (BIN)." },
+    { "id": "prompt-iban-lookup", "text": "Lookup an International Bank Account Number (IBAN)." }
+  ],
+  "apps": [
+    {
+      "id": "app-greip-mcp",
+      "name": "Greip",
+      "description": "Email scoring, phone scoring, payment scoring, IP address scoring, domain name lookup, BIN lookup, and IBAN lookup, over Greip's MCP server with browser sign-in.",
+      "iconUrl": "https://greip.io/img/app-icon-180.png",
+      "server": {
+        "name": "Greip",
+        "transport": "http",
+        "url": "https://dashboard.greip.io/mcp",
+        "auth": [{ "id": "greip-oauth", "kind": "link", "label": "Sign in" }]
+      }
+    }
+  ],
+  "websiteUrl": "https://greip.io",
+  "privacyPolicyUrl": "https://greip.io/legal-and-security/privacy",
+  "termsUrl": "https://greip.io/legal-and-security/terms",
+  "skills": []
+}
