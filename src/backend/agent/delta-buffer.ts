@@ -176,7 +176,7 @@ export class DeltaBuffer {
       turnId: pending.turnId,
       messageId: pending.messageId,
       delta: pending.text,
-      createdAt: pending.createdAt,
+      createdAt: snapshot.messages.find((message) => message.id === pending.messageId)?.createdAt ?? pending.createdAt,
       revision,
     });
   }

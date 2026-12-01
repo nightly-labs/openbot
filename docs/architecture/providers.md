@@ -108,9 +108,12 @@ Codex adds its own base prompt, tools, and skill listing to each Codex request.
 also when the user's `config.toml` turns them on: their `list_available_plugins_to_install` and
 `request_plugin_install` offer Codex plugins and ChatGPT apps that OpenBot cannot install, and the agent
 then tells the user about a prompt that never shows (#8515). It also turns off the skills about the Codex
-app (`CODEX_UNFIT_SKILLS`). The thread value of `skills.config` replaces the whole list, so the user's own
-entries go first and OpenBot adds only the skills that no entry names. On Codex 0.166 and GPT-6
-Luna these settings remove about 1,050 input tokens from each request: `request_plugin_install` about 430
+app (`CODEX_UNFIT_SKILLS`). This includes `visualize:visualize` of the `visualize` plugin: its chart
+reference (`visualize{"path":…}`) shows only in the Codex apps, so an OpenBot agent shows a chart in
+the ways that OpenBot draws, such as `html_render` (#17594). The thread value of `skills.config`
+replaces the whole list, so the user's own entries go first and OpenBot adds only the skills that no
+entry names. On Codex 0.166 and GPT-6 Luna these settings remove about 1,050 input tokens from each
+request: `request_plugin_install` about 430
 and the five skills about 620. Skill descriptions (about 2,950 tokens) and image generation (about 600)
 stay, as agent capabilities. `bun run bench:codex-prompt-settings` runs real turns and writes
 `.openbot-build/codex-prompt-settings-bench/report.json`. `bun run smoke:codex-agent` runs one thread
@@ -318,9 +321,12 @@ When skill learning is Automatic, an agent can also fix one of its local skills 
 a question first. This follows the skill patch of Hermes Agent: the developer instructions
 (`skillRevision`) tell the agent to revise a `local-skill-` skill when the user corrects how it
 follows that skill, or when a step fails and it finds the fix, and to change only that step. Not for
-a one-time preference. Ask first and Off leave the line out, so the agent changes a skill only when
-the user asks. The line is not in `tools/agent-context/budget.json`, because that fixture has no
-setting.
+a one-time preference. Ask first and Off leave the line out, and they also replace the general skill
+line ("Keep reusable procedures in skills") with one that tells the agent to save a skill only when
+the user asks or agrees to a skill question. So in these modes the agent does not save a skill that
+nobody asked for. The `create_skill` and `revise_skill` tools stay, so a request from the user still
+works. The line is not in `tools/agent-context/budget.json`, because that fixture has no setting; the
+fixture measures the Ask first and Off line, which has the same length as the general line of Automatic.
 
 `revise_skill` publishes the next revision and installs it for the calling agent when that agent has
 the skill (`installedRevision` is not null), so the chat shows one "Revised skill" line. Other agents
@@ -790,16 +796,28 @@ credential" or "Missing API key" (#15281, #6432). OpenCode Go has no image or vi
 Go key does not help. When `hasOpenCodeMediaSignIn` finds no sign-in that can pay for these models,
 `openCodeAgentConfig` sends `experimental.image_generate` and `experimental.video_generate` as
 `false`, which removes both tools. OpenBot's own `generate_image` and `generate_video` (OpenBot
-credits) stay, and their guidance sends an agent to them when it has no media tool of its own. The check counts a non-empty environment variable whose name ends in
-`_API_KEY` (`OPENCODE_API_KEY` after `clearedInheritedOpenCodeKeyEnv`, or a provider key such as
-`OPENAI_API_KEY`: 291 of the 326 key variables in the OpenCode 2.4.2 catalog end so), and an
-`auth.json` entry or an active `credential` row for any provider except `opencode-go`. It also counts
-a custom endpoint with a key or headers (`hasCustomProviderCredentials`), and a user OpenCode config
-(the global config files or `OPENCODE_CONFIG`) that sets a provider `apiKey` or
-`experimental.image_generate`/`video_generate`, or that OpenBot cannot decode. A key for another
-provider keeps the tools, because that provider can have its own image models: a custom endpoint
-with the id `openai` and a key gets the OpenAI image models of the catalog in OpenCode 2.4.2. Checked with the real OpenCode 2.4.0 and 2.4.2 on a free
-model; 2.2.5 and 2.3.2 have the same switch. `test:opencode-expired-key` checks the config.
+credits) stay, and their guidance sends an agent to them when it has no media tool of its own.
+
+A key keeps the tools only when its provider can pay for image or video models.
+`readOpenCodeMediaProviders` reads OpenCode's own catalog from `opencode.db` (kv
+`models-dev:v3:catalog` in 2.4, `models-dev:v2:catalog` in 2.2 and 2.3; the v3 `body` is a JSON
+string) and keeps the providers that have a model of type `image` or `video`, with their `env` key
+names. A provider entry or a model entry that does not decode is skipped. The result is cached
+until the catalog `digest` changes, and only when the catalog row has the same `digest` as its
+`:meta` row. A Zen key (`opencode`, `OPENCODE_API_KEY`) always counts. Before OpenCode stores a
+catalog (its first start, or `OPENCODE_DB=:memory:`), or when the catalog cannot be read, the check
+keeps the earlier rule: any `*_API_KEY` variable, and any key except an `opencode-go` key, keep the
+tools, so a working provider key does not lose them. With a catalog, the check counts a
+non-empty `*_API_KEY` variable that the catalog lists for such a provider, an `auth.json` entry or an
+active `credential` row for such a provider, a custom endpoint with a key or headers whose id is
+such a provider (`hasCustomProviderMediaKey`: the id `openai` gets the OpenAI image models of the
+catalog), and a user OpenCode config (the global config files or `OPENCODE_CONFIG`) that sets an
+`apiKey` for such a provider, sets `experimental.image_generate`/`video_generate`, or that OpenBot
+cannot decode. A key for a provider with no image or video model, such as a custom endpoint for a
+text model or a DeepSeek or Anthropic key, does not keep the tools: OpenCode would offer only the
+Zen image model, and the image job would fail with "Invalid credential" (#17402). Checked with the
+real OpenCode 2.4.2 and the catalogs of 2.4.2 and 2.2.5. `test:opencode-expired-key` checks the
+config with a seeded catalog and with no catalog.
 
 OpenCode first lists the models of a cached or built-in catalog and fetches the new catalog in the
 background, about 3 s later. A first start of OpenCode 2.2.5 listed 80 of 88 models. The OpenCode
@@ -1035,10 +1053,22 @@ discovery (`session/new`), not the auth methods advertised by `initialize`. A se
 refreshes the token when its session opens. When Google refuses it, 1.5.4 answers `session/new` with
 ACP's `authRequired` error and opens no browser; the flavor's `authRequiredSignsOut` then reports the
 sign-out. Runtime installation alone does not confirm authentication.
+The CLI gives the same `authRequired` answer when it cannot reach Google, and its log then says
+`token may still be valid` (seen with 1.5.19, #18655). So the driver sets `rechecksFirstSignInFailure`:
+the first start that finds no sign-in, also at launch, runs the 5, 10 and 20 s rechecks that other
+providers get only after an idle wake. A recheck that fires while a Gemini start still runs, such as the
+shared launch start of all providers, waits for the same delay again and does not count. A start that works,
+or a sign-out from OpenBot, resets this, so
+a user who is really signed out gets one series and no more. `scripts/antigravity-launch-sign-in-recheck-e2e.ts`
+proves the recovery and the end of the series.
 On Ubuntu 24.04, install a desktop browser and `xdg-utils` before sign-in. The Google
 callback uses `127.0.0.1` on the host, so complete sign-in in a desktop session on that same
 VM. A browser on another computer cannot complete this loopback callback. A server with no
 desktop signs Gemini in with the code sign-in below.
+CLI 1.5.18 refuses the browser sign-in with "No browser is available here" when the OpenBot process
+has no `DISPLAY` and no `WAYLAND_DISPLAY`, also when a browser is installed (#17940). Thus the local
+desktop on Linux also offers "Log in with code" for Gemini (`localCodeSignIn: "paste"`), and the
+code sign-in for an added account. While a browser sign-in runs, "Paste the address" replaces it.
 
 The local Server settings > Providers screen offers Connect for both a managed runtime and an
 external runtime. Gemini has no device-code flow, so a remote host signs it in on a page in its
@@ -1122,6 +1152,15 @@ Antigravity reports a spent per-user quota as answer text, `Usage Limit Reached`
 reset time; 1.5 puts `⚠ ` before it. A failed MCP server gets the same prefix. The flavor shows it with `error.provider.antigravityQuotaReached`, not the rate-limit
 text, because the quota resets in days. The server names no bucket, so the message says that the
 limit can be for one model and that the plan's usage page can still show room.
+
+When Google locks a group of models on the plan, the text is "Individual quota reached" or
+"Third-party quota reached", followed by "Resets in" and a time (`GOOGLE_TIMED_QUOTA` in
+`src/backend/agent/provider-diagnostics.ts`). This lock is not a turn error: `isPlanLimitDiagnostic`
+accepts it, so the turn gets a plan-limit hold until the reset time from the text
+(`providerResetDelayMs`). The agent moves to its backup model, or the usage-limit card shows the reset
+time and keeps the message queued. The flavor shows it with `error.provider.antigravityQuotaLocked`,
+which does not tell the user to choose another Gemini model, because the lock can cover it too
+(#18869).
 
 Antigravity 1.3.0 to 1.4.5 send ACP `usage_update` after each model step: `used` is the size of
 the last model call, and `size` is the model's context window. The adapter turns it into
@@ -1812,21 +1851,25 @@ without the capability gives no flag, and the client shows **Usage limit reached
 
 ### How many accounts a provider keeps
 
-A provider keeps up to 20 accounts, the default account included (`MAX_PROVIDER_ACCOUNTS`).
+A provider keeps up to 100 accounts, the default account included (`MAX_PROVIDER_ACCOUNTS`).
 `ProviderAccountStore` refuses the next account with `error.provider.accountLimit`. The released
 codecs of `provider-accounts-v1`, `provider-account-models-v1`, `provider-account-pool-v1` and
-`provider-usage-reset-v1` read at most 10 accounts of one provider, and they are frozen. The protocol 10
-capability `provider-many-accounts-v1`
+`provider-usage-reset-v1` read at most 10 accounts of one provider, and they are frozen. Two protocol 10
+capabilities make these lists, and the `leftOut` list of a pool update, longer when both peers send them:
+`provider-many-accounts-v1`
 ([`provider-many-accounts-v1.ts`](../../packages/contracts/src/team-protocol/provider-many-accounts-v1.ts))
-lets these lists, and the `leftOut` list of a pool update, hold 20 accounts when both peers send it. The rows
-keep their frozen shapes.
+lets them hold 20 accounts, and `provider-many-accounts-v2`
+([`provider-many-accounts-v2.ts`](../../packages/contracts/src/team-protocol/provider-many-accounts-v2.ts))
+lets them hold 100. The rows keep their frozen shapes. `peerProviderAccountLimit` gives the limit of a
+peer from its capabilities.
 
 | Peer | Rule |
 | --- | --- |
-| Client with the capability | Reads and sends lists of up to 20 accounts of one provider. Settings allows 20 accounts. |
-| Client without it | Works while each provider has 10 accounts or fewer. When a list would hold more, or a sign-in, a code sign-in, a key, a saved Claude API key or a relay sign-in would add the 11th account, the host refuses it with 409 `error.team.providerAccountListNeedsUpdate` before it changes anything (`requireProviderAccountsFit` in [`route-provider-accounts.ts`](../../src/main/team-api/route-provider-accounts.ts)). |
-| Current client, host without it | Settings allows 10 accounts, and the host keeps its own limit of 10. |
-| Older app on the same computer | Does not delete or change an account file with more than 10 accounts: its store reads the `accounts` list without a limit, and opens the file read-only if a pool leaves out more than 10 accounts. But its preload decoder refuses an agent status with more than 10 accounts of one provider ("Invalid agent status response."), so that app cannot show agent status until it is updated again. |
+| Client with `provider-many-accounts-v2` | Reads and sends lists of up to 100 accounts of one provider. Settings allows 100 accounts. |
+| Client with only `provider-many-accounts-v1` | Works while each provider has 20 accounts or fewer. When a list would hold more, or an add would make the 21st account, the host refuses it with 409 `error.team.providerAccountListNeedsUpdate` before it changes anything. |
+| Client with neither | Works while each provider has 10 accounts or fewer. When a list would hold more, or a sign-in, a code sign-in, a key, a saved Claude API key or a relay sign-in would add the 11th account, the host refuses it with 409 `error.team.providerAccountListNeedsUpdate` before it changes anything (`requireProviderAccountsFit` in [`route-provider-accounts.ts`](../../src/main/team-api/route-provider-accounts.ts)). |
+| Current client, host without `provider-many-accounts-v2` | Settings allows 20 accounts when the host has `provider-many-accounts-v1`, and 10 when it has neither. The host keeps its own limit. |
+| Older app on the same computer | Does not delete or change an account file with more accounts than its limit: its store reads the `accounts` list without a limit, and opens the file read-only if a pool leaves out more accounts than its limit (10 or 20). But its preload decoder refuses an agent status with more accounts of one provider than its limit ("Invalid agent status response."), so that app cannot show agent status until it is updated again. |
 
 Run `bun run test:provider-many-accounts` to check the limits through the Team API and the account store.
 
@@ -1857,6 +1900,16 @@ The frozen `provider-account-pool-v1` rows keep their shape, and the client merg
 into them (`withProviderAccountPoolStrategies`). An update when the pool is off does nothing. A client
 sends the strategy only after the v1 pool update, and only to a host with the capability; Settings
 hides the choice for a host without it.
+
+The pool entry of the model picker lists the shared models and the own models of each connected
+member (`ProviderAccountStatus.models`), for example the Claude models of an Antigravity account. A
+pooled turn goes only to a member that lists its model: `#readyPoolMembers` keeps a member only when
+`#modelChoiceReady` finds the model in that account's list. When a person or an agent selects a model
+that the current account does not list and gives no account, the update check
+(`AgentService.#poolAccountForModel`) puts the agent on a ready member that lists it, or, when none is
+ready, on a member that lists it, where the agent waits at that limit. The local status marks the pool
+with `accountModels`. A joined client sets it only for a host with the protocol 10 capability
+`provider-account-pool-models-v1`, because an older host refuses these models for a pooled agent.
 
 When an admin removes an account that a running turn uses, the account stays until the turn ends
 (`status.provider.accountRemovesAfterTurn`). Then OpenBot moves its agents to other accounts and
