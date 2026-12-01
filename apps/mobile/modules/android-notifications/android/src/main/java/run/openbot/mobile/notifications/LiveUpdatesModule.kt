@@ -44,6 +44,10 @@ class LiveUpdatesModule : Module() {
       LiveUpdates.agentShown(context)
     }
 
+    Function("agentEndedByHost") {
+      LiveUpdates.agentEndedByHost(context)
+    }
+
     Function("endAgent") {
       LiveUpdates.endAgent(context)
     }

@@ -48,7 +48,7 @@ function watchDeviceToken(receive: (token: string) => void): () => void {
 function toInstance(module: LiveUpdatesModule, startedAt: number): LiveActivityInstance<AgentLiveActivityProps> {
   return {
     startedAt,
-    isActive: () => module.agentShown(),
+    isActive: () => module.agentShown() || module.agentEndedByHost(),
     async update(props, staleDate) {
       if (!module.updateAgent(JSON.stringify(props), staleDate?.getTime() ?? null)) {
         throw new Error("The Live Update is no longer shown.");

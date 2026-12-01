@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Linking } from "react-native";
 import { useUniwind } from "uniwind";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
+import { agentLiveActivity } from "@/features/live-activity/agent-live-activity";
 import { NotificationMatrix } from "@/features/push-notifications/components/notification-matrix";
 import { pushNotificationsNative } from "@/features/push-notifications/push-notifications-native";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
@@ -13,7 +14,6 @@ import {
   savePushNotificationPreference,
   usePushNotificationPreference,
 } from "@/features/settings/model/push-notifications";
-import { expoGoOnAndroid } from "@/shared/lib/expo-go";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
@@ -112,7 +112,7 @@ export function NotificationsSettingsScreen() {
           />
         </SettingsRow>
       </SettingsSection>
-      {expoGoOnAndroid() ? null : (
+      {isAndroid && !agentLiveActivity() ? null : (
         <SettingsSection
           title={t(isAndroid ? "mobile.settings.liveUpdates.title" : "mobile.settings.liveActivities.title")}
           footer={

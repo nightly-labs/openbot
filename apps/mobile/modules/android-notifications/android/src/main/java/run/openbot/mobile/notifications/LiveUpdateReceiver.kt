@@ -15,7 +15,8 @@ class LiveUpdateReceiver : BroadcastReceiver() {
         val command = intent.getStringExtra(LiveUpdates.EXTRA_COMMAND) ?: return
         val callId = intent.getStringExtra(LiveUpdates.EXTRA_CALL_ID) ?: return
         if (command != "mute" && command != "unmute" && command != "end") return
-        LiveUpdates.voiceCallCommands?.invoke(command, callId)
+        val receive = LiveUpdates.voiceCallCommands
+        if (receive == null) LiveUpdates.endVoiceCall(context) else receive(command, callId)
       }
     }
   }

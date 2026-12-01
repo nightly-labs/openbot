@@ -54,7 +54,7 @@ internal object LiveUpdates {
   fun showAgent(context: Context, props: String, staleAt: Long?): Long {
     synchronized(lock) {
       val startedAt = System.currentTimeMillis()
-      postAgent(context, JSONObject(props), startedAt, staleAt, startedAt / 1_000)
+      postAgent(context, JSONObject(props), startedAt, staleAt, 0)
       return startedAt
     }
   }
@@ -63,7 +63,7 @@ internal object LiveUpdates {
     synchronized(lock) {
       if (!agentShown(context)) return false
       val state = readState(context, AGENT_STATE_FILE) ?: return false
-      postAgent(context, JSONObject(props), state.optLong("startedAt"), staleAt, System.currentTimeMillis() / 1_000)
+      postAgent(context, JSONObject(props), state.optLong("startedAt"), staleAt, state.optLong("updatedAt"))
       return true
     }
   }
@@ -76,6 +76,13 @@ internal object LiveUpdates {
   }
 
   fun agentShown(context: Context): Boolean = shown(context, AGENT_NOTIFICATION_ID)
+
+  fun agentEndedByHost(context: Context): Boolean {
+    synchronized(lock) {
+      if (agentShown(context)) return false
+      return readState(context, AGENT_STATE_FILE)?.optBoolean("endedByHost") == true
+    }
+  }
 
   fun endAgent(context: Context) {
     synchronized(lock) {
@@ -92,7 +99,13 @@ internal object LiveUpdates {
       val state = readState(context, AGENT_STATE_FILE) ?: return
       if (timestamp < state.optLong("updatedAt")) return
       if (data["liveUpdate"] == "end") {
-        endAgent(context)
+        NotificationManagerCompat.from(context).cancel(AGENT_NOTIFICATION_ID)
+        cancelStale(context, KIND_AGENT)
+        writeState(
+          context,
+          AGENT_STATE_FILE,
+          JSONObject().put("startedAt", state.optLong("startedAt")).put("updatedAt", timestamp).put("endedByHost", true),
+        )
         return
       }
       val sealed = data["sealed"] ?: return
@@ -197,12 +210,12 @@ internal object LiveUpdates {
     val contentTitle = if (agents.isNotEmpty() || title.isBlank()) label else title
     val compact = if (stale) "…" else props.optString("compact")
     val avatar = if (agents.isNotEmpty()) agents.first().optString("avatar") else props.optString("avatar")
-    val publicVersion = baseBuilder(context, tint, startedAt)
+    val publicVersion = baseBuilder(context, tint, startedAt, ongoing = !stale)
       .setContentTitle(appName.ifBlank { label })
       .setContentText(label)
       .setContentIntent(viewIntent(context, tapUrl, 0))
       .build()
-    val builder = baseBuilder(context, tint, startedAt)
+    val builder = baseBuilder(context, tint, startedAt, ongoing = !stale)
       .setContentTitle(contentTitle)
       .setContentText(lines.firstOrNull() ?: "")
       .setSubText(if (contentTitle == label) appName else label)
@@ -238,7 +251,7 @@ internal object LiveUpdates {
     val callId = props.optString("callId")
     val muted = props.optBoolean("muted")
     val startedAt = props.optLong("startedAt").takeIf { it > 0 } ?: System.currentTimeMillis()
-    val builder = baseBuilder(context, parseColor(props.optString("tint")), startedAt)
+    val builder = baseBuilder(context, parseColor(props.optString("tint")), startedAt, ongoing = !stale)
       .setContentTitle(props.optString("name"))
       .setContentText(if (stale) props.optString("endedLabel") else props.optString("status"))
       .setContentIntent(viewIntent(context, props.optString("url"), 0))
@@ -257,17 +270,17 @@ internal object LiveUpdates {
     return builder.build()
   }
 
-  private fun baseBuilder(context: Context, tint: Int, startedAt: Long): NotificationCompat.Builder =
+  private fun baseBuilder(context: Context, tint: Int, startedAt: Long, ongoing: Boolean): NotificationCompat.Builder =
     NotificationCompat.Builder(context, CHANNEL_ID)
       .setSmallIcon(smallIcon(context))
       .setColor(tint)
-      .setOngoing(true)
+      .setOngoing(ongoing)
       .setOnlyAlertOnce(true)
       .setSilent(true)
       .setShowWhen(false)
       .setWhen(startedAt)
       .setCategory(NotificationCompat.CATEGORY_STATUS)
-      .setRequestPromotedOngoing(true)
+      .setRequestPromotedOngoing(ongoing)
 
   private fun ensureChannel(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

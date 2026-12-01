@@ -13,6 +13,7 @@ interface LiveUpdatesModule {
   updateAgent(props: string, staleAt: number | null): boolean;
   agentStartedAt(): number | null;
   agentShown(): boolean;
+  agentEndedByHost(): boolean;
   endAgent(): void;
   showVoiceCall(props: string, staleAt: number | null, mute: string, unmute: string, end: string): void;
   endVoiceCall(): void;
