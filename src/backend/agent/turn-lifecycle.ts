@@ -1260,6 +1260,14 @@ export class TurnLifecycle {
     );
   }
 
+  #channelsKeepDeliveries(deliveries: readonly DeliveryContext[]): Effect.Effect<boolean> {
+    return Effect.gen({ self: this }, function* () {
+      for (const { delivery, channelId } of deliveries)
+        if (channelId && !(yield* this.#hooks.requeueChannelDelivery(delivery.id, true))) return false;
+      return true;
+    });
+  }
+
   #carriesWork(agentId: string, turnId: string, running: { acted: boolean } | undefined): boolean {
     return (
       running !== undefined &&
@@ -2546,16 +2554,23 @@ export class TurnLifecycle {
         snapshot.activeTurnId = null;
       const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
       const taskTurn = this.#conversation.isTaskThread(snapshot.threadId);
-      const retry =
+      const runsAgainAfterRefusal =
         refused &&
-        !running.produced &&
         deliveries.length > 0 &&
         (taskTurn || !this.#conversation.isExecutionThread(snapshot.threadId)) &&
         deliveries.every(({ delivery }) => !this.#refusedRetries.has(delivery.id));
-      if (retry) {
+      if (runsAgainAfterRefusal && !running.produced) {
         yield* this.#retryRefusedTurn(agentId, threadId, turnId, snapshot, deliveries);
         return;
       }
+      let continuesAfterImageLimit =
+        runsAgainAfterRefusal &&
+        !imageLimitRepeated &&
+        !limited &&
+        failover === undefined &&
+        compactionFailure === undefined &&
+        reportedError !== undefined &&
+        isImageCountDiagnostic(reportedError);
       this.#noteImageLimit(imageLimitChat, status, reportedError);
       const channelTurn = !taskTurn && this.#conversation.isExecutionThread(snapshot.threadId);
       const laneTaskId = taskTurn ? this.#taskForThread(agentId, threadId) : null;
@@ -2582,16 +2597,13 @@ export class TurnLifecycle {
       const waitsHere = channelTurn
         ? deliveries.some(({ channelId }) => channelId !== undefined)
         : deliveries.every(({ channelId }) => channelId === undefined);
-      let continuing =
-        limited && carriesWork && deliveries.length > 0 && (waitsHere || this.#hooks.mayContinueOnBackup(agentId));
-      if (continuing) {
-        for (const { delivery, channelId } of deliveries) {
-          if (channelId && !(yield* this.#hooks.requeueChannelDelivery(delivery.id, true))) {
-            continuing = false;
-            break;
-          }
-        }
-      }
+      const continuing =
+        limited &&
+        carriesWork &&
+        deliveries.length > 0 &&
+        (waitsHere || this.#hooks.mayContinueOnBackup(agentId)) &&
+        (yield* this.#channelsKeepDeliveries(deliveries));
+      if (continuesAfterImageLimit) continuesAfterImageLimit = yield* this.#channelsKeepDeliveries(deliveries);
       const repeatable = limited && running !== undefined && (!running.acted || continuing) && deliveries.length > 0;
       const requeue = repeatable && (!channelTurn || continuing);
       const resumed =
@@ -2674,7 +2686,9 @@ export class TurnLifecycle {
       for (const message of snapshot.messages) {
         if (this.#itemTurns.get(message.id) !== turnId || message.status !== "streaming") continue;
         message.status = normalizeCompletionStatus(
-          repeatable || resumed || failedOver || runsAgainHere || compactionContinuation ? "interrupted" : status,
+          repeatable || resumed || failedOver || runsAgainHere || compactionContinuation || continuesAfterImageLimit
+            ? "interrupted"
+            : status,
         );
         markIncompleteMediaGeneration(message, message.status);
       }
@@ -2696,6 +2710,10 @@ export class TurnLifecycle {
         );
         yield* this.#usageLimits.reached(agentId, resetsAt, model);
         this.#hooks.scheduleDrain(agentId);
+        return;
+      }
+      if (continuesAfterImageLimit) {
+        yield* this.#retryRefusedTurn(agentId, threadId, turnId, snapshot, deliveries, yield* continuedWork);
         return;
       }
       if (requeue) {
@@ -3350,9 +3368,10 @@ export class TurnLifecycle {
     turnId: string,
     snapshot: ConversationSnapshot,
     deliveries: readonly DeliveryContext[],
+    continuation?: UsageLimitContinuation,
   ) {
     for (const { delivery } of deliveries) this.#refusedRetries.add(delivery.id);
-    yield* this.#requeueTurn(agentId, threadId, turnId, snapshot, deliveries);
+    yield* this.#requeueTurn(agentId, threadId, turnId, snapshot, deliveries, continuation);
     yield* this.#hooks.dropRefusedSession(agentId, threadId);
     this.#hooks.scheduleDrain(agentId);
   }, Effect.uninterruptible);
