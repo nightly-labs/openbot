@@ -101,6 +101,7 @@ interface Report {
   click?: Step;
   snapshotWhileOpen?: Step;
   screenshotWhileOpen?: Step;
+  navigateWhileOpen?: Step;
   snapshotAfterAnswer?: Step;
   topClick?: Step;
   topSnapshotAfterAnswer?: Step;
@@ -160,6 +161,11 @@ try {
   assert.ok(report.snapshotWhileOpen.text.includes(question), "The snapshot failure names the open dialog.");
   assert.match(report.snapshotWhileOpen.text, /did not run/u, "The snapshot failure says that it did not run.");
   assert.match(report.snapshotWhileOpen.text, /Outer/u, "The failure names the tab.");
+
+  report.navigateWhileOpen = await command({ kind: "navigate", tabId, url: `${topUrl}?navigated` });
+  assert.ok(!report.navigateWhileOpen.ok && report.navigateWhileOpen.ms < FAST_MS, "A navigate fails at once.");
+  assert.match(report.navigateWhileOpen.text, /did not run/u, "The navigate failure says that it did not run.");
+  assert.equal(page.url(), topUrl, "The tab did not navigate away from the open dialog.");
 
   report.screenshotWhileOpen = await command({ kind: "screenshot", tabId });
   assert.ok(!report.screenshotWhileOpen.ok && report.screenshotWhileOpen.ms < FAST_MS, "A screenshot fails at once.");

@@ -889,7 +889,8 @@ window.
   scripts run in one isolated world per tab, made again after a navigation. `snapshot` keeps a map from
   each `ref` to its element in that world, where page scripts cannot change it. A command gets `not-found` for a closed tab.
   A page dialog (`alert`, `confirm`, `prompt`, `beforeunload`, also from a frame) stops the tab. The
-  executor never answers it: each command on that tab then fails at once. The text first tells the
+  executor never answers it: each command on that tab except `close_tab` then fails at once, also a
+  `navigate`, which would close the dialog for the person. The text first tells the
   agent to ask the person to answer it in Chrome, says whether it opened while the command ran, then
   gives the tab title and the dialog type and text (at most 500 characters). The tab stays attached
   until the dialog closes or the top frame navigates. The host redacts the failure text before the

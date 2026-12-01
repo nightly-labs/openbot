@@ -390,6 +390,8 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
   const started = Date.now();
   running.set(id, (running.get(id) ?? 0) + 1);
   try {
+    const open = command.kind === "close_tab" ? undefined : dialogs.get(id);
+    if (open) throw new DialogBlocks(open);
     switch (command.kind) {
       case "navigate":
         return await navigate(id, url, command, context);
