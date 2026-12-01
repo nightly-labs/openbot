@@ -23,6 +23,9 @@ MemoryLow=15%
 OOMScoreAdjust=-500
 OOMPolicy=continue
 Delegate=yes
+ManagedOOMSwap=kill
+ManagedOOMMemoryPressure=kill
+ManagedOOMMemoryPressureLimit=60%
 
 [Install]
 WantedBy=multi-user.target lightdm.service

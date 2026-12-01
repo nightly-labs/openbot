@@ -315,7 +315,7 @@ export const messages = {
   "routine.webhook.secretGiven": "{name} heeft het nieuwe ondertekeningsgeheim.",
   "routine.webhook.stepDone": "Klaar",
   "routine.webhook.stepUrl": "Kopieer het endpoint naar de verzendende dienst",
-  "routine.webhook.stepUrlHint": "De afzender doet een POST-verzoek met een JSON-body van maximaal 64 KiB.",
+  "routine.webhook.stepUrlHint": "De afzender doet een POST-verzoek met een JSON-body van maximaal 512 KiB.",
   "routine.webhook.saveForUrl": "Opslaan en endpoint krijgen",
   "routine.webhook.stepSecret": "Voeg het ondertekeningsgeheim toe aan de afzender",
   "routine.webhook.stepSecretHint":

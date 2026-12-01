@@ -1,4 +1,4 @@
-import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
+import { avatarHeadColor, serverPlushHex } from "@openbot/brand/bloub-avatar";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
 import type { ChannelSummary, ConversationMessage, SidebarLayoutSnapshot, SidebarPin } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
@@ -17,8 +17,10 @@ import {
   type WatchWait,
   watchChannelsWithinLimit,
   watchText,
+  watchTimestamp,
 } from "@openbot/contracts/watch-protocol";
 import { feedbackApproval } from "@openbot/team-client/feedback-approval";
+import { Platform } from "react-native";
 import { approvalCommandText, approvalTitle, shortPath } from "@/features/chat/model/approval-text";
 import type { MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import type { MobileConversation } from "@/features/workspace/model/conversation-store";
@@ -63,6 +65,9 @@ const WATCH_TEXT_KEYS = [
   "mobile.watch.offline.detail",
   "mobile.watch.offline.unlock",
   "mobile.watch.list.pinned",
+  "mobile.watch.settings.title",
+  "mobile.watch.settings.theme",
+  "mobile.watch.settings.themeDetail",
   "mobile.watch.question.private",
   "mobile.agent.list.waiting.title",
   "mobile.agent.list.unreadGroup.title",
@@ -84,9 +89,39 @@ const WATCH_TEXT_KEYS = [
   "common.cancel",
 ] as const;
 
+type WatchTextKey = (typeof WATCH_TEXT_KEYS)[number];
+
+const WEAR_OS_TEXT_KEYS = {
+  "mobile.watch.action.openOnPhone": "mobile.watch.android.action.openOnPhone",
+  "mobile.watch.approval.tooLong": "mobile.watch.android.approval.tooLong",
+  "mobile.watch.approval.onPhone": "mobile.watch.android.approval.onPhone",
+  "mobile.watch.question.onPhone": "mobile.watch.android.question.onPhone",
+  "mobile.watch.question.private": "mobile.watch.android.question.private",
+  "mobile.watch.takeover.onPhone": "mobile.watch.android.takeover.onPhone",
+  "mobile.watch.done.onPhone": "mobile.watch.android.done.onPhone",
+  "mobile.watch.offline.title": "mobile.watch.android.offline.title",
+  "mobile.watch.offline.detail": "mobile.watch.android.offline.detail",
+  "mobile.watch.offline.unlock": "mobile.watch.android.offline.unlock",
+  "mobile.watch.disconnected.detail": "mobile.watch.android.disconnected.detail",
+  "mobile.watch.locked.detail": "mobile.watch.android.locked.detail",
+  "mobile.watch.empty": "mobile.watch.android.empty",
+  "mobile.watch.error.timeout": "mobile.watch.android.error.timeout",
+  "mobile.watch.error.asleep": "mobile.watch.android.error.asleep",
+} as const satisfies Partial<Record<WatchTextKey, string>>;
+
+type WearOsTextKey = keyof typeof WEAR_OS_TEXT_KEYS;
+
+function isWearOsTextKey(key: WatchTextKey): key is WearOsTextKey {
+  return key in WEAR_OS_TEXT_KEYS;
+}
+
+export function watchPlatformText(t: MobileText["t"], key: WatchTextKey): string {
+  return Platform.OS === "android" && isWearOsTextKey(key) ? t(WEAR_OS_TEXT_KEYS[key]) : t(key);
+}
+
 function watchTexts(t: MobileText["t"], waiting: number): Record<string, string> {
   const text: Record<string, string> = {};
-  for (const key of WATCH_TEXT_KEYS) text[key] = t(key);
+  for (const key of WATCH_TEXT_KEYS) text[key] = watchPlatformText(t, key);
   text["mobile.watch.approval.where"] = t("mobile.watch.approval.where", { path: "{path}" });
   text["mobile.watch.stop.title"] = t("mobile.watch.stop.title", { name: "{name}" });
   text["mobile.watch.done.sent"] = t("mobile.watch.done.sent", { name: "{name}" });
@@ -114,6 +149,7 @@ export interface WatchSnapshotInput {
   channels: (serverId: string) => readonly ChannelSummary[];
   online: (server: MobileServer) => boolean;
   watchKey: (serverId: string) => string | undefined;
+  serverPicture: (server: MobileServer) => string | undefined;
   account: string | undefined;
   text: MobileText;
   accent: string;
@@ -336,6 +372,7 @@ export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
         state,
         detail: watchText(state === "working" ? (activity?.detail ?? null) : agent.preview, 160),
         updated: agent.updatedLabel || null,
+        ...watchTimestamp(agent.updatedAt),
         turnId: activity?.turnId ?? null,
         reply: lastReply(conversation?.messages) ?? watchText(agent.preview, WATCH_REPLY_LIMIT),
         wait,
@@ -356,12 +393,16 @@ export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
     text: watchTexts(text.t, waiting),
     servers: servers.map((server) => {
       const watchKey = input.watchKey(server.id);
+      const picture = input.serverPicture(server);
       const hiddenAgents = input.hidden(server.id).slice(0, WATCH_HIDDEN_LIMIT);
       const hiddenChannels = input.hiddenChannels(server.id).slice(0, WATCH_HIDDEN_LIMIT);
       return {
         id: server.id,
         name: server.name,
         online: input.online(server),
+        color: serverPlushHex(server.id, server.appearance?.color),
+        shape: server.appearance?.shape ?? "squircle",
+        ...(picture ? { picture } : {}),
         ...(watchKey ? { watchKey } : {}),
         ...(hiddenAgents.length > 0 ? { hiddenAgents } : {}),
         ...(hiddenChannels.length > 0 ? { hiddenChannels } : {}),
