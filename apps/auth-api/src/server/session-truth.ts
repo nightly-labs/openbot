@@ -10,7 +10,7 @@ import {
   type SessionTruthWatchRow,
 } from "./session-truth-store";
 
-export type SessionTruthMode = "off" | "shadow" | "compare";
+type SessionTruthMode = "off" | "shadow" | "compare";
 
 export interface SessionTruthBindings {
   readonly DB: D1Database;
@@ -22,7 +22,7 @@ export interface SessionTruthBindings {
 
 export type SessionTruthSchedule = (work: Effect.Effect<void>) => void;
 
-export type SessionTruthLocator = { readonly tokenHash: string } | { readonly sessionId: string };
+type SessionTruthLocator = { readonly tokenHash: string } | { readonly sessionId: string };
 
 export interface SessionTruth {
   readonly changed: (userIds: readonly (string | null | undefined)[]) => void;
@@ -146,7 +146,7 @@ const pendingCounts: { readonly counts: Map<string, number>; flushedAt: number |
   flushedAt: null,
 };
 
-export function sessionTruthMode(bindings: Pick<SessionTruthBindings, "SESSION_TRUTH_MODE">): SessionTruthMode {
+function sessionTruthMode(bindings: Pick<SessionTruthBindings, "SESSION_TRUTH_MODE">): SessionTruthMode {
   const mode = bindings.SESSION_TRUTH_MODE?.trim();
   return mode === "shadow" || mode === "compare" ? mode : "off";
 }
@@ -272,7 +272,7 @@ function countLater(database: D1Database, now: number, kind: string): Effect.Eff
     : Effect.void;
 }
 
-export function flushSessionTruthCounts(database: D1Database, now: number): Effect.Effect<void> {
+function flushSessionTruthCounts(database: D1Database, now: number): Effect.Effect<void> {
   if (pendingCounts.counts.size === 0) return Effect.void;
   const counts = new Map(pendingCounts.counts);
   pendingCounts.counts.clear();
@@ -447,7 +447,7 @@ export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTr
   };
 }
 
-export const deliverSessionTruthOutbox = Effect.fn("SessionTruth.deliverOutbox")(function* (
+const deliverSessionTruthOutbox = Effect.fn("SessionTruth.deliverOutbox")(function* (
   bindings: SessionTruthBindings,
   now: number,
 ) {
@@ -508,7 +508,7 @@ function saveProgress(
   ).pipe(Effect.asVoid);
 }
 
-export const syncDeletedSessionTruthUsers = Effect.fn("SessionTruth.syncDeletedUsers")(function* (
+const syncDeletedSessionTruthUsers = Effect.fn("SessionTruth.syncDeletedUsers")(function* (
   bindings: SessionTruthBindings,
   now: number,
 ) {
@@ -542,10 +542,7 @@ export const syncDeletedSessionTruthUsers = Effect.fn("SessionTruth.syncDeletedU
   yield* saveProgress(database, "users", { ...progress, cursor: String(last.id) }, now);
 });
 
-export const sweepSessionTruth = Effect.fn("SessionTruth.sweep")(function* (
-  bindings: SessionTruthBindings,
-  now: number,
-) {
+const sweepSessionTruth = Effect.fn("SessionTruth.sweep")(function* (bindings: SessionTruthBindings, now: number) {
   if (!truthNamespace(bindings)) return;
   const database = bindings.DB;
   const stored = yield* readProgress(database, "sweep");
