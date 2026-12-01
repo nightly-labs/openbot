@@ -103,8 +103,10 @@ function answerChanged(step: StoredWorkflowStep, basis: AnswerBasis, current: Wo
   if (!now || now.kind !== step.kind) return true;
   if (now.kind === "trigger") return false;
   const settings = step.settings;
-  const fieldChanged = Object.entries(runtimeFields(now)).some(
-    ([name, value]) => !RESOLVED_SETTINGS.has(name) && JSON.stringify(settings[name]) !== JSON.stringify(value),
+  const fields = runtimeFields(now);
+  const names = new Set([...Object.keys(settings), ...Object.keys(fields)]);
+  const fieldChanged = [...names].some(
+    (name) => !RESOLVED_SETTINGS.has(name) && JSON.stringify(settings[name]) !== JSON.stringify(fields[name]),
   );
   if (fieldChanged) return true;
   if (basis.kind === "retry") return inputsOf(step.nodeId, basis.graph) !== inputsOf(step.nodeId, current);

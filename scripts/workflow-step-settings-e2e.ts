@@ -63,12 +63,12 @@ function graph(prompt: string): WorkflowGraph {
   };
 }
 
-function reuseGraph(title: string, titleInput = "brief"): WorkflowGraph {
+function reuseGraph(title: string, titleInput = "brief", system?: string): WorkflowGraph {
   return {
     nodes: [
       { id: "brief", kind: "prompt", at: { x: 0, y: 0 }, fields: { text: "Spring sale" } },
       { id: "other", kind: "prompt", at: { x: 0, y: 200 }, fields: { text: "Summer sale" } },
-      { id: "title", kind: "llm", at: { x: 300, y: 0 }, fields: { prompt: title } },
+      { id: "title", kind: "llm", at: { x: 300, y: 0 }, fields: { prompt: title, ...(system ? { system } : {}) } },
       { id: "poster", kind: "image", at: { x: 300, y: 300 }, fields: { media: "image", prompt: "A red bicycle" } },
       { id: "summary", kind: "llm", at: { x: 600, y: 0 }, fields: { prompt: "Sum up the sale" } },
     ],
@@ -306,12 +306,12 @@ try {
   const reuse = await runCauseEffect(workflows.create({ title: "Reuse" }));
   const reuseId = reuse.summary.id;
   let reuseRevision = reuse.revision;
-  const saveReuse = async (title: string, titleInput?: string) => {
+  const saveReuse = async (title: string, titleInput?: string, system?: string) => {
     const saved = await runCauseEffect(
       workflows.saveGraph({
         workflowId: reuseId,
         baseRevision: reuseRevision,
-        graph: reuseGraph(title, titleInput),
+        graph: reuseGraph(title, titleInput, system),
       }),
     );
     if (!saved.ok) throw new Error("The graph did not save.");
@@ -387,6 +387,17 @@ try {
     "a run after a single step whose input link changed runs that step again",
     titleAsked(since, "Name the sale v4") &&
       report.prompts.slice(since).some((prompt) => prompt.includes("Summer sale")),
+    report.prompts.slice(since),
+  );
+
+  await saveReuse("Name the sale v4", "other", "Answer in five words");
+  remember("alone title with system", await alone("title", "reuse-alone-title-system"));
+  await saveReuse("Name the sale v4", "other");
+  since = report.prompts.length;
+  await runFrom("summary", "reuse-from-cleared");
+  check(
+    "a run after a single step whose field was cleared runs that step again",
+    titleAsked(since, "Name the sale v4"),
     report.prompts.slice(since),
   );
 
