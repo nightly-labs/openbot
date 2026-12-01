@@ -18,7 +18,7 @@ const EYES = import.meta.glob<string>("../../assets/felt-card/eyes/*.webp", {
   import: "default",
 });
 
-export interface FeltPlacement {
+interface FeltPlacement {
   bodyX: number;
   shadowX: number;
   shadowY: number;
