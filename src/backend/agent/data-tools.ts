@@ -39,13 +39,17 @@ export const DATA_TOOL_DEFINITIONS = [
   },
 ];
 
+export function isDataTool(tool: string): boolean {
+  return DATA_TOOL_DEFINITIONS.some((definition) => definition.name === tool);
+}
+
 export const handleDataTool = Effect.fn("DataTools.handle")(function* (
   tool: string,
   args: unknown,
   agentId: string,
   tables: AgentTables | null,
 ) {
-  if (!DATA_TOOL_DEFINITIONS.some((definition) => definition.name === tool)) return null;
+  if (!isDataTool(tool)) return null;
   if (!tables) return openBotToolFailure("Shared data is unavailable.");
 
   switch (tool) {
