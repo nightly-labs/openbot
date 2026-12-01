@@ -556,7 +556,6 @@ const sweepSessionTruth = Effect.fn("SessionTruth.sweep")(function* (bindings: S
   const users = yield* truthCall(() =>
     primaryD1(database).prepare(SWEEP_USERS_SQL).bind(progress.cursor, limit).all<{ user_id: string }>(),
   ).pipe(Effect.map((result) => result.results.map((row) => row.user_id)));
-  yield* syncSessionTruthUsers(bindings, users);
   const last = users.at(-1);
   yield* saveProgress(
     database,
@@ -566,6 +565,7 @@ const sweepSessionTruth = Effect.fn("SessionTruth.sweep")(function* (bindings: S
       : { cursor: last ?? progress.cursor, started_at: progress.started_at, completed_at: null },
     now,
   );
+  yield* syncSessionTruthUsers(bindings, users);
 });
 
 export function tickSessionTruthMinute(bindings: SessionTruthBindings, now: number): Effect.Effect<void> {
