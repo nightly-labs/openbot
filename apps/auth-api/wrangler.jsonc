@@ -79,7 +79,7 @@
     "APNS_TOPIC": "run.openbot.mobile",
     "HOST_STATE_MODE": "read",
     "HOST_TRUTH_MODE": "compare",
-    "HOST_TRUTH_SAMPLE": "1",
+    "HOST_TRUTH_SAMPLE": "10",
     "HOST_TRUTH_SWEEP": "200",
     "ACCOUNT_LIVE_MODE": "on",
     "ACCOUNT_LIVE_TICKETS": "on",
@@ -88,7 +88,7 @@
     "BILLING_D1_COMPARE_SAMPLE": "1",
     "BILLING_D1_BACKFILL_ROWS": "2000",
     "SESSION_TRUTH_MODE": "compare",
-    "SESSION_TRUTH_COMPARE_SAMPLE": "1",
+    "SESSION_TRUTH_COMPARE_SAMPLE": "10",
     "SESSION_TRUTH_SWEEP_USERS": "300"
   },
   "durable_objects": {
