@@ -104,6 +104,7 @@ import {
   type MobileChatOrder,
   type MobileSidebarItem,
   mobileChatOrderSortsSections,
+  mobileChatsOutsideFolders,
   mobileSidebarItems,
   mobileUnreadItems,
   mobileWaitingItems,
@@ -486,23 +487,23 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     const listedAgents = unpinnedAgents.filter((agent) => !waitingAgentIds.has(agent.id));
     const listedChannels = openChannels.filter((channel) => !pinnedChannelIds.includes(channel.id));
     const unread = unreadChatIds;
-    const grouped = chatOrder === "unread-group";
+    const aside = chatOrder === "unread-group" ? mobileChatsOutsideFolders(layout, unread) : null;
     const next = [
       ...mobileWaitingItems(
         layout,
         unpinnedAgents.filter((agent) => waitingAgentIds.has(agent.id)),
       ),
-      ...(grouped
+      ...(aside
         ? mobileUnreadItems(
             layout,
-            listedAgents.filter((agent) => unread.has(agent.id)),
-            listedChannels.filter((channel) => unread.has(channel.id)),
+            listedAgents.filter((agent) => aside.has(agent.id)),
+            listedChannels.filter((channel) => aside.has(channel.id)),
           )
         : []),
       ...mobileSidebarItems(layout, listedAgents, listedChannels, undefined, t, {
         recent: chatOrder === "recent",
         unreadFirst: chatOrder === "unread-first" ? unread : null,
-        aside: grouped ? unread : null,
+        aside,
       }),
     ];
     heldItems.current = next;

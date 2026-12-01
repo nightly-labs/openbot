@@ -19,6 +19,14 @@ export function sidebarSectionResolver(layout: SidebarLayoutSnapshot): (chatId: 
   };
 }
 
+export function sidebarUnreadGroupIds(
+  layout: SidebarLayoutSnapshot,
+  unreadIds: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const sectionOf = sidebarSectionResolver(layout);
+  return new Set([...unreadIds].filter((chatId) => sectionOf(chatId) === SIDEBAR_UNASSIGNED_SECTION_ID));
+}
+
 export function sidebarAgentOrder<T extends { id: string }>(
   agents: readonly T[],
   view: {

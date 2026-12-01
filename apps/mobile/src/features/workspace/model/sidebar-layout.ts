@@ -140,6 +140,15 @@ export function mobileUnreadItems(
   return [{ kind: "unread", id: "unread", count: chats.length }, ...chats];
 }
 
+export function mobileChatsOutsideFolders(
+  layout: SidebarLayoutSnapshot | null,
+  chatIds: ReadonlySet<string>,
+): ReadonlySet<string> {
+  if (!layout) return chatIds;
+  const sectionIds = new Set(layout.sections.map((section) => section.id));
+  return new Set([...chatIds].filter((chatId) => !sectionIds.has(layout.agentAssignments[chatId] ?? "")));
+}
+
 export function moveSidebarChat(
   layout: SidebarLayoutSnapshot,
   action: Extract<SidebarLayoutAction, { type: "move-agent" | "assign" }>,
