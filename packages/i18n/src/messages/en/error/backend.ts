@@ -207,6 +207,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.replyReferenceUnknown":
     "replyToMessageId {id} names no message. Use the Message ID of the message that you answer, or leave replyToMessageId out.",
   "error.backend.replyReferenceRequests": "Messages from these recipients in this turn: {ids}.",
+  "error.backend.messageRepeatOpen":
+    "You already sent this message to the same agents, and they have not finished it, so OpenBot did not send it again. Wait for their answer, or send only new information.",
   "error.backend.attachBetween": "Attach between 1 and {limit} files.",
   "error.backend.attachmentNotFile": "Attachment is not a file: {path}",
   "error.backend.generatedImageTooLarge": "Generated image exceeds the 100 MB limit.",
