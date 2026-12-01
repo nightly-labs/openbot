@@ -3151,7 +3151,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     blocks: ContentBlock[],
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     if (messageId !== null) turn.unreadSteers.set(messageId, false);
-    const openReplyId = turn.text ? turn.textMessageId : null;
+    const openReplyId = openReplyMessageId(turn);
     const sent = yield* Effect.exit(
       steer(this.#sessionConnection(thread), { sessionId: thread.id, messageId, blocks }),
     );
@@ -3161,7 +3161,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
     if (thread.activeTurn !== turn || turn.completing)
       return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
-    if (openReplyId !== null && openReplyId === turn.textMessageId) turn.steeredReplyId = openReplyId;
+    if (openReplyId !== null && openReplyId === openReplyMessageId(turn)) turn.steeredReplyId = openReplyId;
     if (messageId !== null) turn.unreadSteers.set(messageId, true);
   });
 
@@ -5433,6 +5433,11 @@ function withLeadingThought(item: ThreadItem): ThreadItem[] {
     text: split.thought,
   };
   return [...(split.thought ? [thought] : []), ...(split.answer ? [{ ...item, text: split.answer }] : [])];
+}
+
+function openReplyMessageId(turn: AcpTurn): string | null {
+  if (turn.leadingThought.hidden) return turn.leadingThought.messageId;
+  return turn.text ? turn.textMessageId : null;
 }
 
 function answersSteer(turn: AcpTurn): boolean {
