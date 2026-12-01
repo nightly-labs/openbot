@@ -292,9 +292,21 @@ jobs:
       - name: Run the Signal ingress on any home E2E test
         if: ${{ !cancelled() }}
         run: bun run test:signal-ingress-any-home
+      - name: Run the Signal home stop webhook gate E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-home-stop-gate
       - name: Run the Signal host home ingress E2E test
         if: ${{ !cancelled() }}
         run: bun run test:signal-host-home-ingress
+      - name: Run the revocation latency E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:revocation-latency
+      - name: Run the Signal ingress resume E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-ingress-resume
+      - name: Run the ingress combined tickets E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:ingress-combined-tickets
 
       - name: Run the host Signal home follow E2E test
         if: ${{ !cancelled() }}
@@ -364,7 +376,11 @@ jobs:
             .openbot-build/account-live-presence-client/
             .openbot-build/signal-handoff/
             .openbot-build/signal-ingress-any-home/
+            .openbot-build/signal-home-stop-gate/
+            .openbot-build/signal-ingress-resume/
+            .openbot-build/ingress-combined-tickets-e2e/
             .openbot-build/signal-host-home-ingress/
+            .openbot-build/revocation-latency-e2e/
             .openbot-build/host-signal-home-follow-e2e/
             .openbot-build/remote-protocol-e2e/
             .openbot-build/d1-request-session-e2e/
@@ -424,6 +440,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:watch-relay-host
 
+      - name: Run the Live Activity send window E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:live-activity-send-window
+
       - name: Run the CRM Team API E2E test
         if: ${{ !cancelled() }}
         run: bun run test:crm-team-api
@@ -469,6 +489,7 @@ jobs:
             .openbot-build/team-api-routes-e2e/
             .openbot-build/crm-team-api-e2e/
             .openbot-build/watch-relay-host-e2e/
+            .openbot-build/live-activity-send-window-e2e/
             .openbot-build/sync/
             .openbot-build/remote-server-sync-e2e/
             .openbot-build/remote-server-sync-webrtc-e2e/
@@ -1471,6 +1492,19 @@ jobs:
       - name: Validate the remote Compose files
         run: bun run remote:check:compose
 
+      - name: Run the Live Activity send window E2E test
+        if: ${{ !cancelled() && needs.detect.outputs.desktop != 'true' && needs.detect.outputs.api != 'true' }}
+        run: bun run test:live-activity-send-window
+
+      - name: Upload the Live Activity send window report
+        if: ${{ !cancelled() && needs.detect.outputs.desktop != 'true' && needs.detect.outputs.api != 'true' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: live-activity-send-window-report-surfaces
+          path: .openbot-build/live-activity-send-window-e2e/
+          if-no-files-found: ignore
+          retention-days: 7
+
   mobile-share-sender-e2e:
     # Builds the page that the iOS share extension runs and drives it in the runner's Chrome, as the
     # extension's web view does. It needs no host, display or external service.
@@ -1659,6 +1693,17 @@ jobs:
 
       - name: Run the account Worker cost E2E test
         run: bun run test:worker-cost
+      - name: Run the revocation latency E2E test
+        if: ${{ !cancelled() && needs.detect.outputs.remote != 'true' }}
+        run: bun run test:revocation-latency
+      - name: Upload the revocation latency report
+        if: ${{ !cancelled() && needs.detect.outputs.remote != 'true' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: revocation-latency-report
+          path: .openbot-build/revocation-latency-e2e/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload the account Worker cost report
         if: ${{ !cancelled() }}
@@ -1666,6 +1711,19 @@ jobs:
         with:
           name: worker-cost-report
           path: .openbot-build/worker-cost/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Run the Live Activity send window E2E test
+        if: ${{ !cancelled() && needs.detect.outputs.desktop != 'true' }}
+        run: bun run test:live-activity-send-window
+
+      - name: Upload the Live Activity send window report
+        if: ${{ !cancelled() && needs.detect.outputs.desktop != 'true' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: live-activity-send-window-report-api
+          path: .openbot-build/live-activity-send-window-e2e/
           if-no-files-found: ignore
           retention-days: 7
 
