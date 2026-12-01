@@ -485,6 +485,7 @@
     "test:host-signal-home-follow": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/host-signal-home-follow-e2e.ts",
     "test:watch-sessions": "bun apps/auth-api/scripts/watch-sessions-e2e.ts",
     "test:watch-relay-host": "bun scripts/watch-relay-host-e2e.ts",
+    "test:live-activity-send-window": "bun scripts/live-activity-send-window-e2e.ts",
     "test:watch-crypto-interop": "bun scripts/watch-crypto-interop-e2e.ts",
     "test:wear-crypto-interop": "bun scripts/wear-crypto-interop-e2e.ts",
     "test:signal-revoked-session": "bun scripts/signal-revoked-session-e2e.ts",

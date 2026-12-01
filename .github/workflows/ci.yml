@@ -424,6 +424,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:watch-relay-host
 
+      - name: Run the Live Activity send window E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:live-activity-send-window
+
       - name: Run the CRM Team API E2E test
         if: ${{ !cancelled() }}
         run: bun run test:crm-team-api
@@ -469,6 +473,7 @@ jobs:
             .openbot-build/team-api-routes-e2e/
             .openbot-build/crm-team-api-e2e/
             .openbot-build/watch-relay-host-e2e/
+            .openbot-build/live-activity-send-window-e2e/
             .openbot-build/sync/
             .openbot-build/remote-server-sync-e2e/
             .openbot-build/remote-server-sync-webrtc-e2e/
