@@ -732,7 +732,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           ),
         sessionUpdate: (params) => this.#sessionUpdate(params),
         createElicitation: (params) => runCauseEffect(this.#createElicitation(params)),
-        extMethod: (method, params) => runCauseEffect(this.#requestUserInput(method, params)),
+        extMethod: (method, params) =>
+          runCauseEffect(
+            method.replace(/^_/u, "") === this.#flavor.mcpElicitationMethod
+              ? this.#requestMcpElicitation(params)
+              : this.#requestUserInput(method, params),
+          ),
         extNotification: (method, params) => this.#extNotification(method, params),
       }),
     });
@@ -5167,6 +5172,33 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         Object.fromEntries(asked.map(({ id }) => [id, getArray(answers[id], "answers").filter(isString)])),
       );
     });
+  });
+
+  readonly #requestMcpElicitation = Effect.fn("AcpAgentClient.requestMcpElicitation")(function* (
+    this: AcpAgentClient,
+    params: DynamicRecord,
+  ): Effect.fn.Return<DynamicRecord, ProviderClientOperationError> {
+    const sessionId = getString(params, "sessionId") ?? [...this.#threads.ids()][0];
+    if (sessionId && this.#historyReplays.has(sessionId)) return { outcome: "cancel" };
+    const turn = sessionId ? this.#threads.get(sessionId)?.activeTurn : undefined;
+    const result = yield* this.#waitForUser(
+      turn,
+      this.#serverRequests.call(
+        "mcpServer/elicitation/request",
+        { ...params, threadId: sessionId, turnId: turn?.id ?? randomUUID() },
+        turn?.stop.signal,
+      ),
+    ).pipe(
+      toProviderClientOperationError,
+      Effect.catchIf(
+        () => turn?.stopped === true,
+        () => Effect.succeed(null),
+      ),
+    );
+    const action = getString(result, "action");
+    const content = getRecord(result, "content");
+    if (action === "accept") return content ? { outcome: action, content } : { outcome: action };
+    return { outcome: action === "decline" ? action : "cancel" };
   });
 
   readonly #createElicitation = Effect.fn("AcpAgentClient.createElicitation")(function* (
