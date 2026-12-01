@@ -184,7 +184,7 @@ export function waveFront(
   return front;
 }
 
-export const LUMPS = 7;
+const LUMPS = 7;
 
 const lumpBuffer = new Float32Array(LUMPS * 3);
 

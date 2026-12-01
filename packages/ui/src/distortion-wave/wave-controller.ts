@@ -45,9 +45,9 @@ export interface CaptureRequest {
   ignore: (element: Element) => boolean;
 }
 
-export type CaptureFunction = (request: CaptureRequest) => TexImageSource | Promise<TexImageSource>;
+type CaptureFunction = (request: CaptureRequest) => TexImageSource | Promise<TexImageSource>;
 
-export type SourceLike = Element | { current: Element | null } | Rect | null | undefined;
+type SourceLike = Element | { current: Element | null } | Rect | null | undefined;
 
 export interface WaveOptions {
   revealed?: boolean | undefined;
