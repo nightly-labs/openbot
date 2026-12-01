@@ -8,11 +8,13 @@ import { sendAccountActivitySnapshots } from "./account-activity";
 import { createAccountAnalytics, createAccountEventDelivery } from "./account-analytics";
 import { withAccountLiveCredits } from "./account-live";
 import { type AuthRetentionResult, pruneExpiredAuthData, pruneExpiredRateLimits } from "./auth-data-retention";
+import { billingD1 } from "./billing-d1";
 import { BillingSales } from "./billing-sales";
 import { BillingService } from "./billing-service";
 import { captureBillingSnapshot } from "./billing-snapshots";
 import { canonicalHostRedirect, permanentTrailingSlashRedirect } from "./canonical-redirect";
 import { CreditAudit } from "./credit-audit";
+import { CreditBalanceSnapshots } from "./credit-balance-snapshots";
 import { CreditGrants } from "./credit-grants";
 import { CreditMediaService } from "./credit-media-service";
 import { withD1RequestSession } from "./d1-request-session";
@@ -218,12 +220,23 @@ export function createWorkerHandler(
             Effect.exit(tickReferralCredit(bindings)),
             Effect.exit(tickCreditHolds(bindings, now)),
             Effect.exit(tickCreditGrants(bindings, now)),
+            Effect.exit(tickCreditBalanceSnapshots(bindings, now)),
             Effect.exit(tickAccountActivity(bindings, now)),
           ],
           { concurrency: "unbounded" },
         ).pipe(
           Effect.flatMap(
-            ([retentionExit, sitesExit, salesExit, poolExit, referralExit, holdsExit, grantsExit, activityExit]) =>
+            ([
+              retentionExit,
+              sitesExit,
+              salesExit,
+              poolExit,
+              referralExit,
+              holdsExit,
+              grantsExit,
+              snapshotsExit,
+              activityExit,
+            ]) =>
               Effect.all([
                 retentionExit,
                 sitesExit,
@@ -232,6 +245,7 @@ export function createWorkerHandler(
                 referralExit,
                 holdsExit,
                 grantsExit,
+                snapshotsExit,
                 activityExit,
               ]),
           ),
@@ -295,6 +309,7 @@ const tickReferralCredit = Effect.fn("ReferralCredit.tick")(function* (bindings:
   if (!secretKey) return;
   const billing = new BillingService({
     database: bindings.DB,
+    billing: billingD1(bindings),
     secretKey,
     webhookSecret: null,
     fetch: (input, init) => fetch(input, init),
@@ -330,23 +345,37 @@ const tickCreditHolds = Effect.fn("CreditHolds.tick")(function* (
   const { analytics, flush } = tickAnalytics(bindings);
   const result = yield* new CreditMediaService({
     database: bindings.DB,
+    billing: billingD1(bindings),
     gateway: mediaGatewayFromBinding(bindings.MEDIA_GATEWAY),
     now: () => now,
     analytics,
   })
     .sweep()
     .pipe(Effect.ensuring(flush));
-  const auditPruned = yield* new CreditAudit(bindings.DB, () => now).prune();
+  const auditPruned = yield* new CreditAudit(bindings.DB, billingD1(bindings), () => now).prune();
   if (Object.values(result).some(Boolean) || auditPruned > 0)
     console.info("Credit hold sweep completed.", { ...result, auditPruned });
 });
 
 const tickCreditGrants = Effect.fn("CreditGrants.tick")(function* (bindings: AnalyticsBindings, now: number) {
   const { analytics, flush } = tickAnalytics(bindings);
-  const result = yield* new CreditGrants({ database: bindings.DB, now: () => now, analytics })
+  const result = yield* new CreditGrants({
+    database: bindings.DB,
+    billing: billingD1(bindings),
+    now: () => now,
+    analytics,
+  })
     .sweep()
     .pipe(Effect.ensuring(flush));
   if (Object.values(result).some(Boolean)) console.info("Credit grant sweep completed.", result);
+});
+
+const tickCreditBalanceSnapshots = Effect.fn("CreditBalanceSnapshots.tick")(function* (
+  bindings: Pick<WorkerBindings, "DB">,
+  now: number,
+) {
+  const folded = yield* new CreditBalanceSnapshots(billingD1(bindings), () => now).fold();
+  if (folded > 0) console.info("Credit balance snapshot completed.", { folded });
 });
 
 const tickAccountActivity = Effect.fn("AccountActivity.tick")(function* (bindings: AnalyticsBindings, now: number) {
