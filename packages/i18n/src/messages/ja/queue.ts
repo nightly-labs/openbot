@@ -20,8 +20,6 @@ export const messages = {
   "queue.item.sendNowTooltip": "エージェントを停止して、このメッセージを今すぐ送信",
   "queue.item.sendNow": "今すぐ送信",
   "queue.item.notSteered": "未修正",
-  "queue.item.steerFallback.providerUnsupported":
-    "このプロバイダーは実行中のターンの方向を修正できないため、メッセージはキューで待ちます。",
   "queue.item.steerFallback.steerFailed": "方向の修正に失敗したため、メッセージはキューで待ちます。",
   "queue.item.steerFallback.routineRun": "ルーティンを実行中のため、メッセージはキューで待ちます。",
   "queue.item.runAsTask": "新しいスレッドで実行",
