@@ -19,9 +19,10 @@ import {
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
-import { sourceText } from "@openbot/i18n/source";
-import { createOpenBotLogger } from "@openbot/logging";
+import { isFixedSourceText, sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { Deferred, Effect, Result, Schema, Semaphore } from "effect";
+import { shownFailureDetail } from "../acp-flavor";
 import { type AgentClient, type AgentProvider, ProviderStoppedError } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import type { ProviderSession } from "../database/provider-sessions";
@@ -946,17 +947,21 @@ export class ThreadLifecycle {
             }),
           );
         }
-        logger.warn("Codex did not register the MCP servers.", {
-          message: failure.cause instanceof Error ? failure.cause.message : String(failure.cause),
-        });
+        const message = failure.cause instanceof Error ? failure.cause.message : String(failure.cause);
+        logger.warn("Codex did not register the MCP servers.", { message });
+        const computerUseOnly = configs.every((server) => server.id === COMPUTER_USE_MCP_SERVER_ID);
+        const reason = codexRefusalReason(message);
         return Effect.fail(
           new ThreadOperationFailed({
             cause: new Error(
-              sourceText(
-                configs.every((server) => server.id === COMPUTER_USE_MCP_SERVER_ID)
-                  ? "error.provider.computerUseConfig"
-                  : "error.provider.mcpConfig",
-              ),
+              reason === null
+                ? sourceText(computerUseOnly ? "error.provider.computerUseConfig" : "error.provider.mcpConfig")
+                : sourceText(
+                    computerUseOnly
+                      ? "error.provider.codexComputerUseSettingsRefused"
+                      : "error.provider.codexSettingsRefused",
+                    { detail: reason },
+                  ),
             ),
           }),
         );
@@ -1787,4 +1792,9 @@ function approvalRevoked(session: CodexToolApprovals, current: CodexToolApproval
 
 function missingSessionFile(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
+function codexRefusalReason(message: string): string | null {
+  const reason = message.trim().replace(/\s+/gu, " ");
+  return reason && !isFixedSourceText(reason) ? shownFailureDetail(redactText(reason)) : null;
 }
