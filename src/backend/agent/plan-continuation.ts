@@ -214,12 +214,11 @@ export function leavesWorkUndone(answer: string | undefined): boolean {
     .replace(NOTHING_FROM_USER, "");
   const { earlier, closing, asksBeforeList } = closingParts(plain);
   if (asksBeforeList) return false;
+  const admitsOpenWork = (sentence: string) => ADMITS_WORK_NOT_DONE.test(sentence) && STILL_OPEN.test(sentence);
   return (
-    closing.some((sentence) => PROMISES_WORK.test(sentence) || ADMITS_WORK_NOT_DONE.test(sentence)) ||
+    closing.some((sentence) => PROMISES_WORK.test(sentence) || admitsOpenWork(sentence)) ||
     earlier.some(
-      (sentence) =>
-        (PROMISES_WORK.test(sentence) && !TALKS_ABOUT_WORK.test(sentence)) ||
-        (ADMITS_WORK_NOT_DONE.test(sentence) && STILL_OPEN.test(sentence)),
+      (sentence) => (PROMISES_WORK.test(sentence) && !TALKS_ABOUT_WORK.test(sentence)) || admitsOpenWork(sentence),
     )
   );
 }

@@ -1874,6 +1874,10 @@ try {
       },
       { answer: "I did not find any problem in the audit.", verdict: { verdict: "continue", missing: "Do more." } },
       {
+        answer: "The parser reads tokens. I didn't make any changes.",
+        verdict: { verdict: "continue", missing: "Do more." },
+      },
+      {
         answer: "Next I will:\n* fix the build path\n* add the release check",
         verdict: { verdict: "continue", missing: "Add the release check." },
       },
@@ -1914,6 +1918,7 @@ try {
         [2, 2],
         [2, 2],
         [2, 2],
+        [1, 0],
         [1, 0],
         [1, 0],
         [2, 2],
