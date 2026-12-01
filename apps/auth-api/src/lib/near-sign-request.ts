@@ -15,7 +15,7 @@ export interface NearWebAuthnPayload {
   timeout: number;
 }
 
-export type NearSignReturn = { kind: "app" } | { kind: "loopback"; port: number } | { kind: "web" };
+type NearSignReturn = { kind: "app" } | { kind: "loopback"; port: number } | { kind: "web" };
 
 export type NearSignRequest =
   | { kind: "register"; nonce: string; summary: string; challenge: string; userId: string; returnTo: NearSignReturn }

@@ -4,7 +4,7 @@ import { handOffNearSignature } from "../landing/web-near-signature-handoff";
 import type { NearSignedText } from "./page-text";
 import { TransactionalPage } from "./TransactionalPage";
 
-export type NearSignedState = "sending" | "received" | "unknown";
+type NearSignedState = "sending" | "received" | "unknown";
 
 const TITLE_ID = "near-signed-title";
 
@@ -19,7 +19,7 @@ export function NearSignedPage(props: { lang: string; text: NearSignedText }) {
   return <NearSignedView lang={props.lang} text={props.text} state={state()} />;
 }
 
-export function NearSignedView(props: { lang: string; text: NearSignedText; state: NearSignedState }) {
+function NearSignedView(props: { lang: string; text: NearSignedText; state: NearSignedState }) {
   return (
     <TransactionalPage titleId={TITLE_ID} lang={props.lang} bare>
       <AppLogo variant="production" animation="blink" class="join-card-logo" />
