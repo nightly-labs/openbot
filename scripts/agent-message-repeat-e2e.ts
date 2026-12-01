@@ -266,6 +266,8 @@ try {
       first: request(HELD_REQUEST),
       repeat: request(HELD_REQUEST),
       other: request(OTHER_REQUEST),
+      task: { tool: "start_task", args: { title: "Ask again", brief: "STEP:task-repeat" } },
+      "task-repeat": request(HELD_REQUEST),
       "after-finish": request(HELD_REQUEST),
     }),
   );
@@ -291,13 +293,23 @@ try {
     other.text,
   );
 
+  const task = await leadStep(lead.id, "task");
+  pass("start_task starts a side task of the lead", task.success, task.text);
+  const fromTask = await stepResult("task-repeat");
+  await idle(lead.id);
+  pass(
+    "The same message from a side task of the lead still goes out",
+    fromTask.success && agentDeliveries(helper.id).length === 3,
+    fromTask.text,
+  );
+
   rmSync(holdFile);
   await idle(helper.id);
   const afterFinish = await leadStep(lead.id, "after-finish");
   await idle(helper.id);
   pass(
     "The same message goes out again after the teammate finished the first copy",
-    afterFinish.success && agentDeliveries(helper.id).length === 3,
+    afterFinish.success && agentDeliveries(helper.id).length === 4,
     afterFinish.text,
   );
 

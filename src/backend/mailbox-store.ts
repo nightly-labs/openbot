@@ -2286,6 +2286,7 @@ export class MailboxStore {
           earlier.sender.agentId !== sender.agentId ||
           earlier.text !== message.text ||
           earlier.replyToMessageId !== message.replyToMessageId ||
+          messageRoute(earlier) !== messageRoute(message) ||
           attachmentDigests(earlier.attachments) !== files
         )
           return false;
@@ -4524,6 +4525,18 @@ function toCurrentMailboxMessage(value: unknown): DynamicRecord | null {
     ...(isConversationMessageSender(senderMember) ? { senderMember } : {}),
     ...(message.replyToMessageId === "" ? { replyToMessageId: null } : {}),
   };
+}
+
+function messageRoute(message: StoredMessage): string {
+  return JSON.stringify([
+    message.taskId ?? null,
+    message.senderTaskId ?? null,
+    message.channelId ?? null,
+    message.messaging?.linkId ?? null,
+    message.messaging?.platformMessageId ?? null,
+    message.messagingReturn?.linkId ?? null,
+    message.messagingReturn?.platformMessageId ?? null,
+  ]);
 }
 
 function attachmentDigests(attachments: readonly StoredAttachment[]): string {
