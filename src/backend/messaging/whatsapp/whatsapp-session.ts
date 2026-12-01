@@ -728,12 +728,13 @@ const baileysLogger: SocketConfig["logger"] = {
 
 function fixedText(object: unknown, message?: string): string {
   const text = typeof message === "string" ? message : typeof object === "string" ? object : "event";
-  const reason = errorReason(object);
+  const reason = LINES_WITH_REASON.has(text) ? errorReason(object) : undefined;
   return (reason ? `${text}: ${reason}` : text).replace(/[0-9]{5,}/gu, "…").slice(0, 200);
 }
 
+const LINES_WITH_REASON = new Set(["failed to decrypt message"]);
+
 function errorReason(object: unknown): string | undefined {
-  if (typeof object !== "object" || object === null) return undefined;
-  const error = "err" in object ? object.err : "error" in object ? object.error : undefined;
-  return error instanceof Error ? error.message : undefined;
+  if (typeof object !== "object" || object === null || !("err" in object)) return undefined;
+  return object.err instanceof Error ? object.err.message : undefined;
 }
