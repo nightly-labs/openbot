@@ -83,6 +83,9 @@ export interface WorkerBindings {
   REMOTE_AUTH_WEBHOOK_SECRET?: string;
   HOST_STATE?: DurableObjectNamespace<HostState>;
   HOST_STATE_MODE?: string;
+  HOST_TRUTH_MODE?: string;
+  HOST_TRUTH_SAMPLE?: string;
+  HOST_TRUTH_SWEEP?: string;
   HOST_LIVE_MODE?: string;
   ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   ACCOUNT_LIVE_MODE?: string;
