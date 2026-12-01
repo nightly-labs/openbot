@@ -253,7 +253,7 @@ export const messages = {
   "error.provider.customEndpointNotFound":
     "OpenBot kan {host}, het adres van het endpoint “{provider}”, niet vinden. Controleer de basis-URL bij Serverinstellingen → Aanbieders. Klopt het adres, controleer dan de netwerkverbinding van de computer waarop OpenBot draait. Probeer het daarna opnieuw.\n{detail}",
   "error.provider.customEndpointRefused":
-    "Het endpoint “{provider}” op {host} heeft de verbinding niet geaccepteerd of gesloten. Controleer dat de server draait en dat geen firewall of proxy hem blokkeert. Probeer het daarna opnieuw.\n{detail}",
+    "Het endpoint “{provider}” op {host} heeft de verbinding niet geaccepteerd, of heeft hem gesloten. Controleer dat de server draait en dat geen firewall of proxy hem blokkeert. Probeer het daarna opnieuw.\n{detail}",
   "error.provider.customEndpointCertificate":
     "De computer waarop OpenBot draait, vertrouwt het beveiligingscertificaat van het endpoint “{provider}” op {host} niet. Gebruik bij Serverinstellingen → Aanbieders een adres met een vertrouwd certificaat, of voeg het certificaat toe aan die computer. Probeer het daarna opnieuw.\n{detail}",
   "error.provider.customEndpointUnreachable":

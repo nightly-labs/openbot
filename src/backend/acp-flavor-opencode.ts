@@ -238,8 +238,12 @@ function openCodeRequestFailure(
     return sourceText("error.provider.opencodeProviderFailed", { detail: shownFailureDetail(redact(reason)) });
   const errorName = isRecord(error.data) ? error.data.errorName : undefined;
   const matched = OPENCODE_REQUEST_FAILURES.find(([, pattern]) => pattern.test(reason))?.[0];
-  if (endpoint?.host && (matched === "error.provider.opencodeNetwork" || errorName === "provider.transport"))
-    return sourceText(ENDPOINT_CONNECTION_FAILURE[connectionFailure(reason)], {
+  const connection = connectionFailure(reason);
+  if (
+    endpoint?.host &&
+    (matched === "error.provider.opencodeNetwork" || (errorName === "provider.transport" && connection !== "unknown"))
+  )
+    return sourceText(ENDPOINT_CONNECTION_FAILURE[connection], {
       provider: endpoint.name,
       host: endpoint.host,
       detail: shownFailureDetail(redact(reason)),
