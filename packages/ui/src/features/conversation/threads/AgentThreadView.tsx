@@ -394,7 +394,6 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     let readerUpAt = Number.NEGATIVE_INFINITY;
     let userActionAt = Number.NEGATIVE_INFINITY;
     let readerDragging = false;
-    let frameHovered = false;
     let lastTouchY: number | undefined;
     const noteReader = (up: boolean) => {
       readerUpAt = up ? performance.now() : Number.NEGATIVE_INFINITY;
@@ -403,7 +402,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       readerDragging ||
       performance.now() - readerUpAt < READER_INPUT_WINDOW_MS ||
       performance.now() - userActionAt < READER_INPUT_WINDOW_MS ||
-      frameHovered;
+      element.querySelector("iframe:hover") !== null;
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.deltaY === 0 || innerScrollTakesWheel(event.target, element, event.deltaY)) return;
       noteReader(event.deltaY < 0);
@@ -427,12 +426,6 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     };
     const onFocusIn = () => {
       userActionAt = performance.now();
-    };
-    const onPointerOver = (event: PointerEvent) => {
-      frameHovered = event.target instanceof HTMLIFrameElement;
-    };
-    const onPointerLeave = () => {
-      frameHovered = false;
     };
     const onPointerMove = (event: PointerEvent) => {
       if (event.buttons === 0) readerDragging = false;
@@ -465,8 +458,6 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     element.addEventListener("touchend", onTouchEnd);
     element.addEventListener("touchcancel", onTouchEnd);
     element.addEventListener("focusin", onFocusIn);
-    element.addEventListener("pointerover", onPointerOver);
-    element.addEventListener("pointerleave", onPointerLeave);
     window.addEventListener("pointerdown", onUserPointerDown, true);
     window.addEventListener("keydown", onUserKeyDown, true);
     window.addEventListener("pointermove", onPointerMove, true);
@@ -481,8 +472,6 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       element.removeEventListener("touchend", onTouchEnd);
       element.removeEventListener("touchcancel", onTouchEnd);
       element.removeEventListener("focusin", onFocusIn);
-      element.removeEventListener("pointerover", onPointerOver);
-      element.removeEventListener("pointerleave", onPointerLeave);
       window.removeEventListener("pointerdown", onUserPointerDown, true);
       window.removeEventListener("keydown", onUserKeyDown, true);
       window.removeEventListener("pointermove", onPointerMove, true);
