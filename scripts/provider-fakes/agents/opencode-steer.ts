@@ -10,6 +10,7 @@ const idleSteer = process.env.FAKE_IDLE_STEER;
 const replyIds = process.env.FAKE_REPLY_IDS === "1";
 const workAfterSteer = process.env.FAKE_WORK_AFTER_STEER === "1";
 const steersPerTurn = Number(process.env.FAKE_STEERS_PER_TURN ?? "1");
+const heldReply = process.env.FAKE_HELD_REPLY === "1";
 const open = new Map<string, AcpRequest>();
 const steered = new Map<string, number>();
 let count = 0;
@@ -29,7 +30,7 @@ function sayInMessage(peer: AcpPeer, sessionId: string, messageId: string, value
 function answerSteer(peer: AcpPeer, sessionId: string, steer: string): void {
   const index = (steered.get(sessionId) ?? 0) + 1;
   steered.set(sessionId, index);
-  if (index === 1) sayInMessage(peer, sessionId, "msg-ready", "dy.");
+  if (index === 1) sayInMessage(peer, sessionId, "msg-ready", heldReply ? "</think>Ready." : "dy.");
   setTimeout(() => {
     sayInMessage(peer, sessionId, `msg-answer-${index}`, `answer: ${steer}`);
     if (index < steersPerTurn) return;
@@ -79,7 +80,10 @@ serveFakeAcpAgent(
       logEntry({ event: "prompt", sessionId, text: prompt });
       if (replyIds && /(^|>)ask$/u.test(prompt)) {
         open.set(sessionId, request);
-        sayInMessage(peer, sessionId, "msg-ready", "Rea");
+        if (heldReply) {
+          sayInMessage(peer, sessionId, "msg-before", "Before.");
+          sayInMessage(peer, sessionId, "msg-ready", "<think>Plan");
+        } else sayInMessage(peer, sessionId, "msg-ready", "Rea");
         return;
       }
       if (!/(^|>)work$/u.test(prompt)) {
