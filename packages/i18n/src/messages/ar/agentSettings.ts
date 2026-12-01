@@ -11,6 +11,7 @@ export const messages = {
   "agentSettings.session.resetNamed": "إعادة ضبط {name}",
   "agentSettings.label": "إعدادات الوكيل",
   "agentSettings.title": "الإعدادات",
+  "agentSettings.loadFailed": "تعذّر تحميل الإعدادات",
   "agentSettings.backToDetails": "العودة إلى التفاصيل",
   "agentSettings.closeDetails": "إغلاق التفاصيل",
   "agentSettings.backToSettings": "العودة إلى الإعدادات",

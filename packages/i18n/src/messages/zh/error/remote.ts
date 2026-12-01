@@ -16,6 +16,8 @@ export const messages = {
   "error.remote.testPanelFailed": "主机无法打开测试面板。",
   "error.remote.sessionCapacity": "主机已有四个活跃会话。",
   "error.remote.linuxNeedsX11": "Linux 上的远程桌面需要 X11 会话，不支持 Wayland。",
+  "error.remote.macosUpdateRequired":
+    "远程桌面需要主机运行 macOS {version} 或更高版本。请在主机上更新 macOS，然后重试。",
   "error.remote.runtimeMissing":
     "缺少 Sunshine 与 Moonlight Web 运行时，或该主机不受支持。请在 Mac、Windows x64 主机或 Linux x64 主机上安装完整的 OpenBot 正式版，然后重启 OpenBot。",
   "error.remote.testActive": "远程桌面测试正在进行，请等它结束后重试。",
@@ -85,6 +87,8 @@ export const messages = {
   "error.remote.connectionNotStarted": "OpenBot 无法开始连接此服务器。如果问题持续，请退出 OpenBot 并重新打开。",
   "error.remote.connectionServiceUnreachable":
     "此电脑无法连接 OpenBot 连接服务。请检查网络连接。OpenBot 会自动重新连接。",
+  "error.remote.deviceConnectionServiceUnreachable":
+    "此设备无法连接 OpenBot 连接服务。请检查网络连接和 VPN。OpenBot 会自动重新连接。",
   "error.remote.serverAnswerTimeout": "服务器未及时响应。OpenBot 会自动重新连接。",
   "error.remote.signInConnectionClosed":
     "登录时与服务器的连接已关闭。如果反复出现，请确认服务器和此设备的日期和时间正确。",
@@ -95,6 +99,7 @@ export const messages = {
   "error.remote.fileTransportIsStopped": "WebRTC 文件传输已停止。",
   "error.remote.fileTooLarge": "文件大于 100 MB。",
   "error.remote.fileSetTooLarge": "当前文件集合大于 250 MB。",
+  "error.remote.fileSetBusy": "同时传输的大文件过多。请等待传输完成后重试。",
   "error.remote.fileTransferTimeout": "WebRTC 文件传输超时。",
   "error.remote.fileTransferFailed": "WebRTC 文件传输失败。",
   "error.remote.fileResumeFailed": "WebRTC 文件传输未能在截止时间前恢复。",

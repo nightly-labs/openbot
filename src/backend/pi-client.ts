@@ -63,7 +63,7 @@ import {
   type ThreadItem,
 } from "./protocol";
 import {
-  type ProviderClientOperationError,
+  ProviderClientOperationError,
   providerCall,
   providerFailure,
   providerSync,
@@ -1114,11 +1114,13 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       this.#observeCacheWrite(thread.id, getRecord(message, "usage"));
       const id = `${turn.id}:message:${turn.messageIndex++}`;
       for (const key of turn.items.keys()) if (key.startsWith(`${id}:`)) turn.items.delete(key);
+      const stop = getString(message, "stopReason");
+      const toolsWillRun = stop !== "error" && stop !== "aborted";
       for (const item of piMessageItems(message, id)) {
         if (item.id) turn.items.set(item.id, item);
+        if (toolsWillRun && item.type === "dynamicToolCall") continue;
         this.#notify("item/completed", thread, { item });
       }
-      const stop = getString(message, "stopReason");
       turn.failure = stop === "error" ? this.#failureText(getString(message, "errorMessage")) : null;
       turn.failureCause = stop === "error" ? piFailureCause(getString(message, "errorMessage")) : null;
       if (stop === "aborted") turn.stopped = true;
@@ -1200,7 +1202,14 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
           complete: true,
         }),
       );
-      if (Exit.isFailure(saved)) status = "failed";
+      if (Exit.isFailure(saved)) {
+        const failure = Cause.squash(saved.cause);
+        logger.warn("Pi could not save a finished turn to its history.", {
+          provider: this.provider,
+          status,
+          error: this.#redact(String(failure instanceof ProviderClientOperationError ? failure.cause : failure)),
+        });
+      }
     }
     if (thread.turn === turn) thread.turn = null;
     this.#notify("turn/completed", thread, {

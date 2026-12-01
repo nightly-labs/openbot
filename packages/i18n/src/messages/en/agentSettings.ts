@@ -10,6 +10,7 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.session.resetNamed": "Reset {name}",
   "agentSettings.label": "Agent settings",
   "agentSettings.title": "Settings",
+  "agentSettings.loadFailed": "Settings could not load",
   "agentSettings.backToDetails": "Back to details",
   "agentSettings.closeDetails": "Close details",
   "agentSettings.backToSettings": "Back to settings",
