@@ -113,3 +113,7 @@ export function mcpTestTone(test: McpTestState): "danger" | "success" | "muted" 
 export function asksForSignIn(test: McpTestState): boolean {
   return test.status === "failed" && test.kind === "sign-in";
 }
+
+export function asksForSignInApp(test: McpTestState | null | undefined): boolean {
+  return test?.status === "failed" && test.kind === "sign-in-app";
+}
