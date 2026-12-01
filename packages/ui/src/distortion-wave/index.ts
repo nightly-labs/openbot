@@ -17,23 +17,14 @@
 
 export {
   type CaptureRequest,
-  type PlayOptions,
   WaveController,
   type WaveOptions,
 } from "./wave-controller";
 export type { Rect } from "./wave-front";
-export { WaveRenderer } from "./wave-renderer";
-export { backgroundOf, snapshot } from "./wave-snapshot";
-export {
-  bezierEase,
-  defaultStyle,
-  duration,
-  PALETTES,
-  type Palette,
-  type PaletteLike,
-  type PaletteName,
-  type RGB,
-  smooth,
-  type WaveStyleInput,
-  type WaveType,
+export { snapshot } from "./wave-snapshot";
+export type {
+  Palette,
+  PaletteName,
+  RGB,
+  WaveStyleInput,
 } from "./wave-style";

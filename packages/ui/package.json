@@ -25,7 +25,6 @@
     "./confirm-dialog": "./src/confirm-dialog.tsx",
     "./utils": "./src/utils.ts",
     "./spring-motion": "./src/spring-motion.ts",
-    "./distortion-wave": "./src/distortion-wave/index.ts",
     "./morph-pill": "./src/morph-pill.tsx",
     "./liquid": "./src/liquid.tsx",
     "./dynamic-island-identity": "./src/dynamic-island-identity.tsx",

@@ -49,10 +49,6 @@ export type CaptureFunction = (request: CaptureRequest) => TexImageSource | Prom
 
 export type SourceLike = Element | { current: Element | null } | Rect | null | undefined;
 
-export interface PlayOptions {
-  source?: SourceLike;
-}
-
 export interface WaveOptions {
   revealed?: boolean | undefined;
   type?: WaveType | undefined;
@@ -253,7 +249,6 @@ export class WaveController {
   private source: Rect = { x: 0, y: 0, w: 1, h: 1 };
   private focus: Point | null = null;
   private held = false;
-  private playOpts: PlayOptions | null = null;
   private launchPoint = 0;
   private clearPoint = 1;
   private press: Press | null = null;
@@ -349,49 +344,6 @@ export class WaveController {
       return;
     }
     if ((this.styleDirty || this.geomDirty) && !this.run && this.p > 0 && this.p < 1) this.invalidate();
-  }
-
-  setRevealedLayer(element: HTMLElement | null): void {
-    if (element === this.revealedLayer) return;
-    this.revealedLayer = element;
-    this.slots.revealed = newSlot();
-    this.renderer?.clearScreen("revealed");
-    this.shown = Number.NaN;
-    if (!this.run) this.show(this.p >= 1 ? 1 : 0);
-  }
-
-  play(options?: PlayOptions): void {
-    if (this.destroyed) return;
-    this.halt();
-    this.p = 0;
-    this.held = false;
-    this.show(0);
-    this.playOpts = options ?? null;
-    this.go(1);
-  }
-
-  reverse(): void {
-    if (this.destroyed) return;
-    this.go(0);
-  }
-
-  reset(): void {
-    if (this.destroyed) return;
-    this.halt();
-    this.p = 0;
-    this.held = false;
-    this.mode = null;
-    this.unlockScale();
-    this.renderer?.clear();
-    if (this.canvas) this.canvas.style.display = "none";
-    this.show(0);
-    this.rest();
-  }
-
-  async prepare(): Promise<void> {
-    if (this.destroyed || this.opts.capture === false || this.motionless() || !this.ensureRenderer()) return;
-    this.flush();
-    await Promise.all(this.needed().map((slot) => (this.fresh(slot) ? undefined : this.capture(slot))));
   }
 
   setScreen(picture: HTMLCanvasElement, slot: ScreenSlot): boolean {
@@ -561,7 +513,7 @@ export class WaveController {
 
   private aim(to: number) {
     const options = this.opts;
-    const source = this.playOpts?.source ?? options.source;
+    const source = options.source;
     if (to === 0 && this.held && source == null) return;
     const geometry = this.geom;
     if (!geometry) return;
@@ -650,7 +602,6 @@ export class WaveController {
     this.raf = 0;
     this.run = null;
     this.fading = false;
-    this.playOpts = null;
   }
 
   private go(to: number) {
@@ -660,7 +611,6 @@ export class WaveController {
     this.flush();
     const atRest = !this.run && (this.p <= 0 || this.p >= 1);
     if (atRest && this.p === to) {
-      this.playOpts = null;
       return;
     }
     cancelAnimationFrame(this.raf);
@@ -681,7 +631,6 @@ export class WaveController {
       this.mode = null;
     }
     this.retime();
-    this.playOpts = null;
     const total = this.total;
     this.run = {
       from: this.p,

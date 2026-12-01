@@ -290,11 +290,6 @@ class GlRenderer {
     this.sizePt.h = Math.max(heightPt, 1);
   }
 
-  clearScreen(slot: ScreenSlot) {
-    this.dropScreen(this.screens[slot]);
-    this.screens[slot] = null;
-  }
-
   private dropScreen(screen: Screen | null) {
     if (!screen) return;
     this.gl.deleteTexture(screen.sharp);
@@ -490,6 +485,14 @@ class GlRenderer {
   }
 }
 
+function createGlRenderer(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, alpha: boolean) {
+  try {
+    return new GlRenderer(gl, canvas, alpha);
+  } catch {
+    return null;
+  }
+}
+
 export class WaveRenderer {
   readonly ok: boolean;
   private readonly inner: GlRenderer | null;
@@ -504,8 +507,8 @@ export class WaveRenderer {
       stencil: false,
       preserveDrawingBuffer: false,
     });
-    this.ok = Boolean(gl);
-    this.inner = gl ? new GlRenderer(gl, canvas, alpha) : null;
+    this.inner = gl ? createGlRenderer(gl, canvas, alpha) : null;
+    this.ok = Boolean(this.inner);
   }
 
   get lost(): boolean {
@@ -533,10 +536,6 @@ export class WaveRenderer {
 
   setSize(widthPt: number, heightPt: number): void {
     this.inner?.setSize(widthPt, heightPt);
-  }
-
-  clearScreen(slot: ScreenSlot): void {
-    this.inner?.clearScreen(slot);
   }
 
   setBlur(blurPt: number): void {
