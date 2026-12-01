@@ -3073,6 +3073,23 @@ export class TurnLifecycle {
           itemType: PLAN_CONTINUATION_ITEM_TYPE,
           text: sourceText(planStopped ? "status.agent.planStopped" : "status.agent.continuationLimitReached"),
         });
+      } else if (
+        outcome === "interrupted" &&
+        !requeued &&
+        ownLane &&
+        !routineSession &&
+        !this.#hooks.inMessagingLane(agentId, publicThreadId) &&
+        (deliveries.length > 0 || snapshot.messages.some((message) => message.turnId === turnId))
+      ) {
+        snapshot.messages.push({
+          id: `${turnId}:stopped`,
+          author: "system",
+          source: "system",
+          status: "completed",
+          createdAt: new Date().toISOString(),
+          itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
+          text: sourceText("status.agent.turnStopped"),
+        });
       }
       const provider = running?.client.provider;
       if (
