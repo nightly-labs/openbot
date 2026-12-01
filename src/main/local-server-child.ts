@@ -6,6 +6,7 @@ import type { AgentSummary } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Exit, Schema, Semaphore } from "effect";
 import { CentralAuthOperationError } from "./central-auth-effects";
+import { AuthApiError } from "./central-auth-manager";
 import { decodeRemoteMembers, type RemoteMemberRecord } from "./central-auth-records";
 import type { HostService } from "./host-service";
 import { RemoteWorkflowError } from "./remote-service-effects";
@@ -64,12 +65,16 @@ const localServerCommandSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal("unpublish") }),
   Schema.Struct({ type: Schema.Literal("members"), members: Schema.Unknown }),
   Schema.Struct({ type: Schema.Literal("members-unavailable") }),
+  Schema.Struct({ type: Schema.Literal("account"), signedIn: Schema.Boolean }),
   Schema.Struct({
     type: Schema.Literal("marketplace"),
     id: Schema.String,
     value: Schema.optional(Schema.Unknown),
     bytes: Schema.optional(Schema.String),
     error: Schema.optional(Schema.String),
+    status: Schema.optional(Schema.Number),
+    code: Schema.optional(Schema.String),
+    retryAfterSeconds: Schema.optional(Schema.Number),
   }),
 ]);
 export type LocalServerCommand = typeof localServerCommandSchema.Type;
@@ -164,10 +169,16 @@ function requestFailed(): CentralAuthOperationError {
   return new CentralAuthOperationError({ cause: new Error(sourceText("error.team.requestFailed")) });
 }
 
+function answerFailure(answer: LocalServerMarketplaceAnswer & { error: string }): Error {
+  if (answer.status === undefined || answer.code === undefined) return new Error(answer.error);
+  return new AuthApiError(answer.status, answer.code, answer.error, answer.retryAfterSeconds);
+}
+
 export class LocalServerMarketplace {
   readonly #write: (line: string) => void;
   readonly #resolveApiUrl: (path: string) => string;
   readonly #pending = new Map<string, Deferred.Deferred<LocalServerMarketplaceAnswer, CentralAuthOperationError>>();
+  #signedIn = false;
 
   constructor(write: (line: string) => void, resolveApiUrl: (path: string) => string) {
     this.#write = write;
@@ -176,6 +187,14 @@ export class LocalServerMarketplace {
 
   resolveApiUrl(path: string): string {
     return this.#resolveApiUrl(path);
+  }
+
+  signedIn(): boolean {
+    return this.#signedIn;
+  }
+
+  setSignedIn(signedIn: boolean): void {
+    this.#signedIn = signedIn;
   }
 
   requestAuthorized<T>(
@@ -208,7 +227,7 @@ export class LocalServerMarketplace {
       pending,
       answer.error === undefined
         ? Exit.succeed(answer)
-        : Exit.fail(new CentralAuthOperationError({ cause: new Error(answer.error) })),
+        : Exit.fail(new CentralAuthOperationError({ cause: answerFailure({ ...answer, error: answer.error }) })),
     );
     return true;
   }
@@ -294,7 +313,7 @@ export interface StartLocalServerChildOptions {
   teamStore: Pick<TeamStore, "configured" | "configure" | "getIdentity" | "getOwnerMemberId">;
   host: Pick<HostService, "startLoopbackOnly" | "applyAccountDirectory">;
   members: Pick<LocalServerMembers, "answer">;
-  marketplace: Pick<LocalServerMarketplace, "answer">;
+  marketplace: Pick<LocalServerMarketplace, "answer" | "setSignedIn">;
   writeReady: (line: string) => void;
   readCommands: (onLine: (line: string) => void) => void;
   publisher: LocalServerPublisher;
@@ -329,6 +348,10 @@ export const startLocalServerChild = Effect.fn("LocalServerChild.start")(functio
     }
     if (command.type === "members-unavailable") {
       members.answer(null);
+      return;
+    }
+    if (command.type === "account") {
+      marketplace.setSignedIn(command.signedIn);
       return;
     }
     if (command.type === "members") {
