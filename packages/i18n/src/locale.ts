@@ -71,7 +71,7 @@ function languageFamily(tag: string): string {
 function withScriptOf(systemTag: string, locale: TranslatedLocale): string {
   const { hourCycle } = new Intl.DateTimeFormat(systemTag, { hour: "numeric" }).resolvedOptions();
   const { script } = new Intl.Locale(locale).maximize();
-  return new Intl.Locale(systemTag, { script, ...(hourCycle ? { hourCycle } : {}) }).toString();
+  return new Intl.Locale(systemTag, { ...(script ? { script } : {}), ...(hourCycle ? { hourCycle } : {}) }).toString();
 }
 
 function dateLocale(language: AppLanguage, systemLocale: string): string {
