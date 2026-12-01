@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -32,6 +33,7 @@ const CLAUDE_MODEL = defaultProviderModel("claude");
 const CLAUDE = agentProviderDescriptor("claude").displayName;
 const DROPPED = sourceText("error.provider.claudeSafetyBlocked", { provider: CLAUDE });
 const KEPT = sourceText("error.provider.claudeSafetyBlockedKept", { provider: CLAUDE });
+const LEAD_BLOCKED = sourceText("error.backend.channelLeadBlocked");
 
 const requests: string[][] = [];
 const userTexts = (body: unknown): string[] =>
@@ -246,6 +248,7 @@ interface Step {
 const report: {
   cli: string;
   steps: Record<string, Step>;
+  channel?: { state: string; error: string | null; coordinatorMessages: string[] };
   passed: boolean;
   failures: string[];
   error?: string;
@@ -369,6 +372,57 @@ try {
     [KEPT],
     false,
   );
+
+  const person = { id: "local", name: "Alex" };
+  const channelId = randomUUID();
+  await runCauseEffect(
+    agents.channels.command(
+      {
+        type: "save",
+        operationId: randomUUID(),
+        channelId,
+        draft: {
+          name: "Blocked routing",
+          title: "",
+          instructions: "",
+          members: [{ agentId: agent.id }, { agentId: first.id }],
+          leadAgentId: agent.id,
+        },
+      },
+      person,
+    ),
+  );
+  await runCauseEffect(
+    agents.channels.command(
+      {
+        type: "send",
+        operationId: randomUUID(),
+        channelId,
+        text: `E2E-${BLOCKED} channel`,
+        recipientAgentId: null,
+        replyToMessageId: null,
+        attachmentDraftIds: [],
+      },
+      person,
+    ),
+  );
+  const routed = await waitFor("the blocked channel request to stop", () =>
+    agents.channels.store.tasks(channelId).find((item) => item.parentTaskId === null && item.state === "paused"),
+  );
+  report.channel = {
+    state: routed.state,
+    error: routed.error,
+    coordinatorMessages: agents.channels.store
+      .messages(channelId)
+      .filter((entry) => entry.author.kind === "coordinator")
+      .map((entry) => entry.message.text),
+  };
+  if (routed.error !== LEAD_BLOCKED)
+    report.failures.push(`blocked channel routing: the request shows ${JSON.stringify(routed.error)}.`);
+  if (JSON.stringify(report.channel.coordinatorMessages) !== JSON.stringify([LEAD_BLOCKED]))
+    report.failures.push(
+      `blocked channel routing: the Coordinator posted ${JSON.stringify(report.channel.coordinatorMessages)}.`,
+    );
 
   report.passed = report.failures.length === 0;
 } catch (error) {
