@@ -11,6 +11,7 @@ const OUT = resolve(import.meta.dirname, `../.openbot-build/${NAME}`);
 const EXTENSION = resolve(OUT, "extension");
 const EXECUTOR = resolve(import.meta.dirname, "../apps/browser-extension/src/client-browser-executor.ts");
 const FAST_MS = 8_000;
+const IDLE_DETACH_MS = 30_000;
 const run = crypto.randomUUID().slice(0, 6);
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(EXTENSION, { recursive: true });
@@ -52,6 +53,7 @@ const html = (body: string) =>
   new Response(`<!doctype html><meta charset="utf-8">${body}`, { headers: { "content-type": "text/html" } });
 const question = `Closing the dialog will discard your unsaved changes ${run}. Would you like to proceed?`;
 const notice = `Saved ${run}`;
+const later = `Leave this page ${run}?`;
 const framed = Bun.serve({
   port: 0,
   hostname: "127.0.0.1",
@@ -68,10 +70,14 @@ const top = Bun.serve({
   hostname: "127.0.0.1",
   fetch: () =>
     html(`<title>Outer ${run}</title><h1>Outer page ${run}</h1>
-<button type="button">Save</button>
-<script>document.querySelector("button").addEventListener("click", () => {
+<button type="button" id="save">Save</button>
+<button type="button" id="later">Later</button>
+<script>document.querySelector("#save").addEventListener("click", () => {
   alert(${JSON.stringify(notice)});
   document.body.dataset.saved = "yes";
+});
+document.querySelector("#later").addEventListener("click", () => {
+  setTimeout(() => confirm(${JSON.stringify(later)}), 1000);
 });</script>
 <iframe src="${framedOrigin}/editor" style="width:600px;height:200px"></iframe>`),
 });
@@ -98,6 +104,9 @@ interface Report {
   snapshotAfterAnswer?: Step;
   topClick?: Step;
   topSnapshotAfterAnswer?: Step;
+  laterClick?: Step;
+  snapshotAfterIdle?: Step;
+  snapshotAfterNavigation?: Step;
   pageAnswer?: string;
   passed: boolean;
 }
@@ -105,9 +114,15 @@ const report: Report = { run, question, passed: false };
 try {
   const worker: Worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
   const page = await context.newPage();
-  const opened = Promise.withResolvers<Dialog>();
-  const topOpened = Promise.withResolvers<Dialog>();
-  page.on("dialog", (dialog) => (dialog.type() === "alert" ? topOpened : opened).resolve(dialog));
+  const seen: Dialog[] = [];
+  page.on("dialog", (dialog) => seen.push(dialog));
+  const dialogNumber = async (index: number): Promise<Dialog> => {
+    for (;;) {
+      const found = seen[index];
+      if (found) return found;
+      await new Promise<void>((done) => page.once("dialog", () => done()));
+    }
+  };
   await page.goto(topUrl);
   const editorFrame = page.frames().find((frame) => frame.url().startsWith(framedOrigin));
   assert.ok(editorFrame, "The page has the cross-origin frame.");
@@ -133,7 +148,7 @@ try {
   assert.ok(closeRef, "The snapshot gives a ref for the button in the cross-origin frame.");
 
   report.click = await command({ kind: "click", tabId, target: { ref: closeRef } });
-  const dialog = await opened.promise;
+  const dialog = await dialogNumber(0);
   assert.equal(dialog.message(), question, "The frame opened the confirm dialog.");
   assert.ok(report.click.ms < FAST_MS, `The click stops at once, not after a timeout (${report.click.ms} ms).`);
   assert.ok(!report.click.ok, "The click that opened the dialog reports it.");
@@ -161,13 +176,34 @@ try {
   const saveRef = /\[(e\d+)\] button "Save"/.exec(report.snapshotAfterAnswer.text)?.[1];
   assert.ok(saveRef, "The snapshot gives a ref for the button in the top frame.");
   report.topClick = await command({ kind: "click", tabId, target: { ref: saveRef } });
-  const alert = await topOpened.promise;
+  const alert = await dialogNumber(1);
   assert.ok(!report.topClick.ok && report.topClick.ms < FAST_MS, "A top-frame alert stops the click at once.");
   assert.ok(report.topClick.text.startsWith("An alert dialog") && report.topClick.text.includes(notice));
   await alert.accept();
   await page.waitForFunction(() => document.body.dataset.saved === "yes");
   report.topSnapshotAfterAnswer = await command({ kind: "snapshot", tabId });
   assert.ok(report.topSnapshotAfterAnswer.ok, "After the person answers the alert, the agent can read the tab again.");
+
+  const laterRef = /\[(e\d+)\] button "Later"/.exec(report.topSnapshotAfterAnswer.text)?.[1];
+  assert.ok(laterRef, "The snapshot gives a ref for the Later button.");
+  report.laterClick = await command({ kind: "click", tabId, target: { ref: laterRef } });
+  assert.ok(report.laterClick.ok, "The click ends before the page opens its dialog.");
+  const lateDialog = await dialogNumber(2);
+  assert.equal(lateDialog.message(), later);
+  await new Promise((done) => setTimeout(done, IDLE_DETACH_MS + 2_000));
+  report.snapshotAfterIdle = await command({ kind: "snapshot", tabId });
+  assert.ok(
+    !report.snapshotAfterIdle.ok &&
+      report.snapshotAfterIdle.ms < FAST_MS &&
+      report.snapshotAfterIdle.text.includes(later),
+    "A dialog that opened after the last command still blocks at once after the idle time.",
+  );
+
+  const navigated = page.waitForURL(`${topUrl}?again`);
+  await worker.evaluate(`chrome.tabs.update(${tabId}, { url: ${JSON.stringify(`${topUrl}?again`)} })`);
+  await navigated;
+  report.snapshotAfterNavigation = await command({ kind: "snapshot", tabId });
+  assert.ok(report.snapshotAfterNavigation.ok, "After the tab navigates away, the agent can read it again.");
   report.passed = true;
 } finally {
   writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
