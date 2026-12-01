@@ -497,7 +497,7 @@ export const messages = {
   "chat.mcpSignIn.signIn": "התחברות",
   "chat.mcpSignIn.signInNamed": "התחברות ל-{name}",
   "chat.mcpSignIn.signedIn": "מחובר",
-  "chat.mcpSignIn.continue": "המשך",
+  "chat.mcpSignIn.continue": "לבדוק שוב",
   "chat.mcpSignIn.continueNamed": "לבקש מהסוכן לבדוק את {name} שוב",
   "chat.mcpSignIn.message": "התחברתי לשרת ה-MCP {name}. אפשר לבדוק אותו שוב.",
   "chat.mcpSignIn.unavailable": "יש להתחבר ל-{name} ב-OpenBot במחשב שלך, בחנות, אפליקציות, {name}.",

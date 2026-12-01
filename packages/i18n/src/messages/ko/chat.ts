@@ -481,7 +481,7 @@ export const messages = {
   "chat.mcpSignIn.signIn": "로그인",
   "chat.mcpSignIn.signInNamed": "{name}에 로그인",
   "chat.mcpSignIn.signedIn": "로그인됨",
-  "chat.mcpSignIn.continue": "계속",
+  "chat.mcpSignIn.continue": "다시 테스트",
   "chat.mcpSignIn.continueNamed": "에이전트에게 {name}을(를) 다시 테스트하도록 요청",
   "chat.mcpSignIn.message": "MCP 서버 {name}에 로그인했어요. 다시 테스트해 줘.",
   "chat.mcpSignIn.unavailable": "내 컴퓨터의 OpenBot에서 마켓플레이스, 앱, {name}(으)로 이동해 로그인해 주세요.",

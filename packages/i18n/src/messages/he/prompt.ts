@@ -68,6 +68,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "נדרש קלט. {question}",
   "prompt.mediaApproval.imageTitle": "יצירת תמונה",
   "prompt.mediaApproval.videoTitle": "יצירת סרטון",
+  "prompt.mediaApproval.allowed": "אושר",
+  "prompt.mediaApproval.denied": "נדחה",
   "prompt.mediaApproval.imageModel": "מודל תמונות",
   "prompt.mediaApproval.videoModel": "מודל וידאו",
   "prompt.mediaApproval.duration": "משך",

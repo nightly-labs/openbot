@@ -16,6 +16,7 @@ import {
   type MediaGenerationStatus,
   mediaRatioValue,
 } from "./media-generation-frame";
+import { mediaCrossOrigin } from "./media-origin";
 import { rememberedMediaSize, rememberMediaSize } from "./media-size-memory";
 import { createSteadyImageUrl } from "./steady-image-url";
 
@@ -61,7 +62,7 @@ export function ImageGeneration(props: ImageGenerationProps) {
     const size = { width: naturalWidth, height: naturalHeight };
     const fromCopy = element.src === untrack(copy);
     setImageSize(size);
-    const id = props.attachment?.id;
+    const id = untrack(() => props.attachment?.id);
     if (id) rememberMediaSize(fromCopy ? copySizeKey(id) : id, size);
   };
   createEffect(
@@ -163,6 +164,7 @@ export function ImageGeneration(props: ImageGenerationProps) {
             onClick={preview}
           >
             <img
+              crossorigin={mediaCrossOrigin(imageUrl())}
               src={imageUrl() ?? ""}
               alt={props.prompt ?? t("chat.image.generated")}
               loading="lazy"
