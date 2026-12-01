@@ -504,6 +504,7 @@ export const messages = {
   "error.provider.useSettingsReadOnly": "無法讀取已儲存的供應商設定。請先更新 OpenBot 再修改。",
   "error.provider.useChangeFailed": "OpenBot 無法更改供應商設定。",
   "error.provider.accountsUnsupported": "{provider} 只能儲存一個帳號。",
+  "error.provider.accountPoolUnsupported": "{provider} 不能在多個帳號之間分配智慧體。請為每個智慧體選擇帳號。",
   "error.provider.accountNeedsConnection": "請先連線 {provider}，再新增其他帳號。",
   "error.provider.usageResetUnsupported": "{provider} 無法重置用量上限。",
   "error.provider.signOutUnsupported": "OpenBot 無法斷開 {provider} 的登入。",
