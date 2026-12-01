@@ -5648,10 +5648,6 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
       )).results ?? [])
     : [];
   const events = [...claimed, ...leased].sort((left, right) => left.created_at - right.created_at);
-  if (hostTruth) {
-    const ended = events.filter((event) => event.attempts === 0).map((event) => event.payload);
-    yield* hostTruth.sync(hostTruthSessionEndedHosts(ended), input.now);
-  }
   const plans = events.map((event) => {
     const change = accountLive ? accountLiveChange(event.payload) : null;
     const targets = pendingAuthEventTargets(
@@ -5726,6 +5722,17 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
         );
       }),
     { concurrency: AUTH_EVENT_SEND_CONCURRENCY, discard: true },
+  ).pipe(
+    Effect.ensuring(
+      hostTruth
+        ? Effect.suspend(() =>
+            hostTruth.sync(
+              hostTruthSessionEndedHosts(events.filter((event) => event.attempts === 0).map((event) => event.payload)),
+              input.now,
+            ),
+          )
+        : Effect.void,
+    ),
   );
 });
 
