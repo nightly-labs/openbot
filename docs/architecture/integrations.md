@@ -710,7 +710,7 @@ agent processes never get the partner key, the grant token or a signature.
   desktop client and the web client. The host runs the wallet and keeps its file and grant; a client
   gets only the status. Routes are in
   [`route-near-wallet.ts`](../../src/main/team-api/route-near-wallet.ts). A member's owner action runs
-  with `NearSigningOnMember`: the host does not open its own browser, and the route answers when the
+  with `NearMemberSigning`: the host does not open its own browser, and the route answers when the
   signing page is ready (or after 60 s). The client then asks `signing-page` and opens it in its own
   browser:
   - **Desktop client:** `returnTo: "app"`. The page returns `openbot://near-signature`, and
