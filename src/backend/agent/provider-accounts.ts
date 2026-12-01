@@ -176,6 +176,7 @@ export class ProviderAccounts {
         email: defaultEmail,
         state: "connected",
         message: defaultMessage,
+        ...(this.#host.defaultUsesApiKey(provider) ? { usesApiKey: true } : {}),
       },
       ...this.#store
         .list(provider)
