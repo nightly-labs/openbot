@@ -2726,6 +2726,17 @@ export class MailboxStore {
     );
   }
 
+  hasAskedAgent(agentId: string, teammateId: string): boolean {
+    return this.#state.messages.some(
+      (message) =>
+        message.sender.kind === "agent" &&
+        message.sender.agentId === agentId &&
+        message.expectsReply !== false &&
+        !message.channelId &&
+        this.#deliveriesOfMessage(message.id).some((delivery) => delivery.recipientAgentId === teammateId),
+    );
+  }
+
   hasOwnReplyFrom(deliveryId: string): boolean {
     const delivery = this.#deliveryById(deliveryId);
     if (!delivery?.turnId) return false;

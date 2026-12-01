@@ -143,6 +143,7 @@ const decide = (text, model) => {
   if (question) return { kind: "question", mode: question[1], calls: [], empty: false, hold: question[1] === "pending-hold" ? RELEASE : ["late-quiet", "late-user"].includes(question[1]) ? RELEASE + "-" + question[1] : null, reply: "TEAM-RESULT mode:" + question[1] };
   const narration = /NARRATION-(AFTER|BEFORE)-STEP/.exec(text);
   if (narration) return { kind: "narration", after: narration[1] === "AFTER", calls: [], empty: false, reply: "" };
+  if (text.includes("ended its turn without a reply")) return { kind: "empty", calls: [], empty: true, reply: "" };
   if (text.includes("STEP-THEN-EMPTY")) return { kind: "step-empty", calls: [], empty: true, step: true, reply: "" };
   if (text.includes("EMPTY-TURN")) return { kind: "empty", calls: [], empty: true, reply: "" };
   return { kind: "chat", calls: [], empty: false, reply: "All good." };
@@ -794,6 +795,56 @@ try {
     assert.deepEqual(errorsFor(alpha.id, since), []);
     return { status: update.status };
   });
+
+  await check(
+    "an empty turn on a teammate's unasked report ends quietly and the teammate is told not to resend",
+    async () => {
+      const since = events.length;
+      const leadBefore = new Set(agents.listQueue(lead.id).deliveries.map((delivery) => delivery.id));
+      const alphaBefore = new Set(agents.listQueue(alpha.id).deliveries.map((delivery) => delivery.id));
+      await runCauseEffect(
+        agents.sendMessage({
+          agentId: alpha.id,
+          text: `Report to the lead. ${calls({
+            tool: "send_message",
+            arguments: { recipientAgentIds: [lead.id], text: "EMPTY-TURN done report", expectsReply: true },
+          })}`,
+        }),
+      );
+      const report = await waitFor("the report to end", () =>
+        agents
+          .listQueue(lead.id)
+          .deliveries.find(
+            (delivery) => !leadBefore.has(delivery.id) && delivery.sender.kind === "agent" && ended(delivery.status),
+          ),
+      );
+      const note = await waitFor("the note to the teammate to end", () =>
+        agents
+          .listQueue(alpha.id)
+          .deliveries.find(
+            (delivery) =>
+              !alphaBefore.has(delivery.id) &&
+              delivery.sender.kind === "agent" &&
+              delivery.replyToMessageId === report.messageId &&
+              ended(delivery.status),
+          ),
+      );
+      await waitFor("both agents to be idle", () =>
+        [lead.id, alpha.id].every((id) => agents.listQueue(id).deliveries.every((d) => ended(d.status))),
+      );
+      const notes = agents
+        .listQueue(alpha.id)
+        .deliveries.filter((delivery) => !alphaBefore.has(delivery.id) && delivery.sender.kind === "agent");
+      assert.equal(report.status, "completed", "The report does not fail.");
+      assert.deepEqual(errorsFor(lead.id, since), [], "The lead's chat shows no error.");
+      assert.equal(notes.length, 1, `The teammate gets one note: ${JSON.stringify(notes.map((d) => d.text))}`);
+      assert.match(note.text, /^Status: done/u);
+      assert.match(note.text, /Do not send this message again\./u);
+      assert.equal(note.status, "completed");
+      assert.deepEqual(errorsFor(alpha.id, since), [], "The teammate's empty turn on the note shows no error.");
+      return { report: report.status, note: note.status, text: note.text };
+    },
+  );
 
   await check("in a thread, an empty lead turn after a teammate result runs once more", async () => {
     const outcome = await askTeammateInThread(lead.id, alpha.id, "thread-empty-once");
