@@ -102,6 +102,7 @@ export class McpGateway {
   readonly #testedTools = new Map<string, string>();
   readonly #providerFailedStarts = new Set<string>();
   readonly #reconnects = new Map<string, number>();
+  #reconnectSequence = 0;
   readonly #signInFailures = new Map<string, string>();
   readonly #proxy: McpOAuthProxy;
   readonly #logger: Logger;
@@ -234,7 +235,8 @@ export class McpGateway {
   }
 
   #reconnect(mcpServerId: string): void {
-    this.#reconnects.set(mcpServerId, this.reconnects(mcpServerId) + 1);
+    this.#reconnectSequence += 1;
+    this.#reconnects.set(mcpServerId, this.#reconnectSequence);
   }
 
   list(): McpServerConfig[] {
