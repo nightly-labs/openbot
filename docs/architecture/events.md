@@ -205,9 +205,13 @@ and only an owner or admin changes a Discord node (`route-workflows.ts`).
 A Telegram trigger uses the Telegram connections of the host's messaging. It has no route, secret or
 table of its own, and Signal does not change: it already passes on each update of a linked chat. One
 connection is one chat. `MessagingService` gives each new conversation in a group (a message that
-mentions the bot or replies to it; not a direct chat, not a message of an existing conversation) to
-`Workflows.receiveTelegram` before it goes to the Telegram Orchestrator. The trigger matches the
-connection (empty: any linked chat) and a text filter (`telegram-matching.ts`). A matched message
+mentions the bot or replies to it; not a message of an existing conversation) and each message of a
+direct chat to `Workflows.receiveTelegram` before it goes to the Telegram Orchestrator. The trigger
+matches the connection (empty: any linked chat) and a text filter (`telegram-matching.ts`); the text
+of a photo is its caption. A direct message matches only a trigger with a text filter, so a trigger
+with no text does not take the direct chat from the Orchestrator. A host with
+`workflows-telegram-direct-v1` does this; the editors on desktop, web and mobile then show the
+direct-chat note under the text filter. A matched message
 starts one run for each trigger, with source `telegram` (schema v52) and the idempotency key
 `telegram:<node>:<connection>:<message>`, because a Telegram message ID is unique only in its chat. It
 does not start an agent conversation. A workflow with an open run

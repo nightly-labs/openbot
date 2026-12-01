@@ -19,6 +19,8 @@ import { createWorkflows, type WorkflowsHandle } from "../src/backend/workflows/
 const OUT = resolve(import.meta.dirname, "../.openbot-build/workflow-telegram-e2e");
 const CONNECTION = "messaging-telegram-e2e";
 const CHAT = "-1001234567890";
+const DIRECT_CONNECTION = "messaging-telegram-e2e-direct";
+const DIRECT_CHAT = "500000002";
 const WAIT_MS = 5_000;
 
 interface Report {
@@ -64,17 +66,18 @@ const telegramTrigger = node(
 const webhookTrigger = node("trigger", "trigger", { trigger: "webhook" }, 0);
 
 let nextMessage = 4000;
-const mentionOf = (text: string): MessagingTelegramMention => {
+const mentionOf = (text: string, direct = false): MessagingTelegramMention => {
   nextMessage += 1;
   return {
-    connectionId: CONNECTION,
+    connectionId: direct ? DIRECT_CONNECTION : CONNECTION,
     chatName: "Nightly",
-    chatId: CHAT,
-    threadKey: String(nextMessage),
+    chatId: direct ? DIRECT_CHAT : CHAT,
+    threadKey: direct ? "dm" : String(nextMessage),
     messageId: String(nextMessage),
     authorId: "500000002",
     authorName: "Bob",
     text,
+    direct,
     receivedAt: new Date().toISOString(),
   };
 };
@@ -162,6 +165,13 @@ try {
        VALUES (?, 'telegram', ?, 'Nightly', 1, ?, ?)`,
     )
     .run(CONNECTION, CHAT, now, now);
+  database.connection
+    .prepare(
+      `INSERT INTO projection_messaging_connections
+         (connection_id, platform, workspace_id, workspace_name, enabled, created_at, updated_at)
+       VALUES (?, 'telegram', ?, 'Bob', 1, ?, ?)`,
+    )
+    .run(DIRECT_CONNECTION, DIRECT_CHAT, now, now);
 
   const deploy = await workflowWith(workflows, "Deploy", graphOf(telegramTrigger));
 
@@ -208,6 +218,45 @@ try {
     (await runCauseEffect(workflows.runs({ workflowId: deploy, limit: 10 }))).runs.length === 2,
   );
   answer = "posted";
+
+  const solo = await workflowWith(
+    workflows,
+    "Solo",
+    graphOf(node("trigger", "trigger", { trigger: "telegram", event: "mention", text: "solo" }, 0)),
+  );
+  const anyText = await workflowWith(
+    workflows,
+    "Any text",
+    graphOf(node("trigger", "trigger", { trigger: "telegram", event: "mention" }, 0)),
+  );
+  check(
+    "a direct message without the trigger text stays with the agents",
+    (await runCauseEffect(workflows.receiveTelegram(mentionOf("hello there", true)))) === "none",
+  );
+  const direct = mentionOf("solo look at this photo", true);
+  check(
+    "a direct message with the trigger text starts a run",
+    (await runCauseEffect(workflows.receiveTelegram(direct))) === "started",
+  );
+  const directRun = await newestRun(workflows, solo, ended);
+  check(
+    "the run of a direct message reacts on that message in the direct chat",
+    report.sends.some(
+      (send) =>
+        send.connectionId === DIRECT_CONNECTION && send.action === "react" && send.messageId === direct.messageId,
+    ),
+    report.sends,
+  );
+  check(
+    "a trigger with no text does not start from a direct message",
+    (await runCauseEffect(workflows.runs({ workflowId: anyText, limit: 10 }))).runs.length === 0,
+  );
+  const directAgain = mentionOf("solo again", true);
+  check(
+    "a later direct message in the same chat with the trigger text starts a new run",
+    (await runCauseEffect(workflows.receiveTelegram(directAgain))) === "started",
+  );
+  await newestRun(workflows, solo, (detail) => detail.run.id !== directRun.run.id && ended(detail));
 
   const hook = await workflowWith(workflows, "Hook", graphOf(webhookTrigger));
   const before = sends.length;

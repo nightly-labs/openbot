@@ -134,6 +134,7 @@ export function TelegramTriggerFields({ node, draft }: { node: WorkflowNode; dra
   const { t } = useText();
   const setFields = useWorkflowDraft((state) => state.setFields);
   const access = useChatAccess(draft);
+  const direct = useMobileWorkspaceSelector((current) => current.canUseWorkflowTelegramDirect(draft.serverId));
   const connectionId = fieldText(node, "connectionId");
   const chats = access.options ? telegramChats(access.options) : null;
   const oneChat = telegramChatLabel(t, connectionId);
@@ -157,6 +158,13 @@ export function TelegramTriggerFields({ node, draft }: { node: WorkflowNode; dra
         <ValueRow label={t("mobile.workflow.telegram.event")} value={t("mobile.workflow.telegram.event.mention")} />
       </SettingsSection>
       <TextFilter node={node} limit={WORKFLOW_TELEGRAM_TEXT_LIMIT} editable={access.editable} />
+      {direct ? (
+        <SettingsNote>
+          {fieldText(node, "text").trim()
+            ? t("mobile.workflow.telegram.directChatText")
+            : t("mobile.workflow.telegram.directChatNoText")}
+        </SettingsNote>
+      ) : null}
       <ChatNote access={access} hostOnly={t("mobile.workflow.telegram.hostOnly")} />
     </>
   );
