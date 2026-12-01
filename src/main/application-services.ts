@@ -4096,6 +4096,7 @@ export async function createApplicationServices({
       },
       accountReady: centralAuthInitialization,
       headlessHost: Boolean(hostedServer || serverModeEnvironment),
+      includeLocalServer: !localDaemonClient,
       ...(hostedServer || serverModeEnvironment || localServerChild
         ? {}
         : {

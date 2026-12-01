@@ -11,27 +11,34 @@ export function remoteServerSummaries(
   localMemberLimit: Pick<ServerSummary, "memberLimit" | "licenseRaisesMemberLimit"> = {},
   isThisComputer: (serverId: string) => boolean = () => false,
   keyChangedAt: (serverId: string) => number | undefined = () => undefined,
+  includeLocalServer = true,
 ): ServerSummary[] {
   const localKeyChangedAt = keyChangedAt(LOCAL_SERVER_ID);
+  const localSummary: ServerSummary[] =
+    includeLocalServer || servers.length === 0
+      ? [
+          {
+            id: LOCAL_SERVER_ID,
+            notificationsMuted: false,
+            notificationsMutedUntil: null,
+            notificationLevel: "all",
+            name: "Local",
+            kind: "local",
+            state: "online",
+            apiUrl: null,
+            remoteDesktopAvailable: false,
+            logoUrl: null,
+            role: null,
+            active: activeServerId === LOCAL_SERVER_ID,
+            ...localMemberLimit,
+            ...(localKeyChangedAt === undefined ? {} : { keyChangedAt: localKeyChangedAt }),
+            compatibility: null,
+            issue: null,
+          },
+        ]
+      : [];
   return [
-    {
-      id: LOCAL_SERVER_ID,
-      notificationsMuted: false,
-      notificationsMutedUntil: null,
-      notificationLevel: "all",
-      name: "Local",
-      kind: "local",
-      state: "online",
-      apiUrl: null,
-      remoteDesktopAvailable: false,
-      logoUrl: null,
-      role: null,
-      active: activeServerId === LOCAL_SERVER_ID,
-      ...localMemberLimit,
-      ...(localKeyChangedAt === undefined ? {} : { keyChangedAt: localKeyChangedAt }),
-      compatibility: null,
-      issue: null,
-    },
+    ...localSummary,
     ...servers.map((server) => {
       const status = statusFor(server.id);
       const changedAt = keyChangedAt(server.id);

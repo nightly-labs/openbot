@@ -27,7 +27,16 @@ EOF
 api() {
   local method=$1 path=$2
   shift 2
-  [ -S "$SOCKET" ] || fail "OpenBot user daemon socket not found at $SOCKET. Start it with: openbot-daemon start"
+  if [ ! -S "$SOCKET" ]; then
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user is-failed --quiet "$UNIT" 2>/dev/null; then
+      local recent
+      recent=$(journalctl --user -u "$UNIT" -n 5 -o cat --no-pager 2>/dev/null || true)
+      if [ -n "$recent" ]; then
+        printf '%s\n' "$recent" >&2
+      fi
+    fi
+    fail "OpenBot user daemon socket not found at $SOCKET. Start it with: openbot-daemon start"
+  fi
   curl -sS --unix-socket "$SOCKET" -X "$method" "$@" "http://localhost$path"
 }
 

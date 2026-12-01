@@ -404,7 +404,7 @@ export class ServerMode {
         server_name: connection.serverName,
         api_url: connection.apiUrl,
         fingerprint: connection.fingerprint,
-        public_key: connection.publicKey,
+        public_key_b64: Buffer.from(connection.publicKey, "utf8").toString("base64"),
         username: connection.username,
         session_token: connection.sessionToken,
         role: connection.role,

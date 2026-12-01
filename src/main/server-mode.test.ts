@@ -109,7 +109,7 @@ describe("ServerMode local daemon endpoints", () => {
           serverName: "KovaForge",
           apiUrl: "http://localhost:43123",
           fingerprint: "fp-123",
-          publicKey: "pub-123",
+          publicKey: "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAtest\n-----END PUBLIC KEY-----\n",
           username: "owner@example.com",
           sessionToken: "tok-secret-123",
           role: "owner" as const,
@@ -157,16 +157,18 @@ describe("ServerMode local daemon endpoints", () => {
 
     const connectRes = await sendSocketRequest(socketPath, "POST", "/v1/local-connect");
     expect(connectRes.status).toBe(200);
+    const expectedPublicKey = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAtest\n-----END PUBLIC KEY-----\n";
     expect(connectRes.lines).toMatchObject({
       server_id: "srv-1",
       server_name: "KovaForge",
       api_url: "http://localhost:43123",
       fingerprint: "fp-123",
-      public_key: "pub-123",
+      public_key_b64: Buffer.from(expectedPublicKey, "utf8").toString("base64"),
       username: "owner@example.com",
       session_token: "tok-secret-123",
       role: "owner",
     });
+    expect(Buffer.from(connectRes.lines.public_key_b64 ?? "", "base64").toString("utf8")).toBe(expectedPublicKey);
   });
 
   it("returns 409 not_configured on /v1/local-connect when signed out and unconfigured", async () => {

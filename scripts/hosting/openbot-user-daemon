@@ -5,11 +5,29 @@ umask 077
 OPENBOT_BIN=${OPENBOT_BIN:-}
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openbot"
 PID_FILE="$RUNTIME_DIR/openbot.pid"
+USER_DATA_DIR="${OPENBOT_USER_DATA_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/OpenBot}"
 DISPLAY_SIZE=${OPENBOT_DISPLAY_SIZE:-1280x800}
 
 fail() {
   echo "$*" >&2
   exit 1
+}
+
+check_existing_instance() {
+  local lock_path="$USER_DATA_DIR/SingletonLock"
+  [ -L "$lock_path" ] || return 0
+  local target host_name owner_pid
+  target=$(readlink "$lock_path" 2>/dev/null || true)
+  host_name=$(hostname 2>/dev/null || uname -n)
+  case "$target" in
+    "${host_name}-"*)
+      owner_pid=${target#"${host_name}-"}
+      if [[ $owner_pid =~ ^[1-9][0-9]*$ ]] && kill -0 "$owner_pid" 2>/dev/null; then
+        echo "Another OpenBot process (pid $owner_pid) already uses $USER_DATA_DIR. Quit the OpenBot desktop app first, then run: openbot-daemon start" >&2
+        exit 78
+      fi
+      ;;
+  esac
 }
 
 find_binary() {
@@ -54,6 +72,8 @@ if [ "${1:-}" = --stop ]; then
 fi
 
 command -v xvfb-run >/dev/null 2>&1 || fail "xvfb-run is required. Install xorg-server-xvfb (Arch/Omarchy) or xvfb (Ubuntu/Debian/Fedora)."
+
+check_existing_instance
 
 mkdir -p "$RUNTIME_DIR"
 chmod 0700 "$RUNTIME_DIR"

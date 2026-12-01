@@ -11,6 +11,7 @@ import {
   requestLocalDaemonConnection,
   resolveLocalDaemonSocketCandidates,
 } from "./local-daemon-client";
+import { remoteServerSummaries } from "./remote-server-summaries";
 
 async function startMockSocket(
   dirMode: number,
@@ -97,6 +98,70 @@ describe("local-daemon-client", () => {
       sessionToken: "tok",
       role: "owner",
     });
+  });
+
+  it("preserves multiline PEM public keys via public_key_b64", () => {
+    const pem = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAtest\n-----END PUBLIC KEY-----\n";
+    const decoded = decodeLocalDaemonConnection({
+      server_id: "srv-1",
+      server_name: "KovaForge",
+      api_url: "http://localhost:43123",
+      fingerprint: "fp",
+      public_key_b64: Buffer.from(pem, "utf8").toString("base64"),
+      username: "owner",
+      session_token: "tok",
+      role: "owner",
+    });
+    expect(decoded?.publicKey).toBe(pem);
+  });
+
+  it("omits the synthetic local server summary when includeLocalServer is false and remote servers exist", () => {
+    const remoteServers = [
+      {
+        id: "srv-1",
+        name: "KovaForge",
+        apiUrl: "http://localhost:43123",
+        fingerprint: "fp",
+        publicKey: "pub",
+        username: "owner@example.com",
+        encryptedToken: "",
+        remoteDesktopAvailable: false,
+        logoVersion: null,
+        role: "owner" as const,
+      },
+    ];
+    const statusFor = () => ({
+      state: "online" as const,
+      compatibility: null,
+      issue: null,
+      connectionSequence: 1,
+      capabilitiesPending: false,
+      hostRestart: null,
+      hostedSleep: null,
+      hostedIssue: null,
+      hostedStart: null,
+    });
+    const hidden = remoteServerSummaries(
+      remoteServers,
+      "srv-1",
+      statusFor,
+      {},
+      () => false,
+      () => undefined,
+      false,
+    );
+    expect(hidden.map((server) => server.id)).toEqual(["srv-1"]);
+
+    const fallback = remoteServerSummaries(
+      [],
+      "local",
+      statusFor,
+      {},
+      () => false,
+      () => undefined,
+      false,
+    );
+    expect(fallback.map((server) => server.id)).toEqual(["local"]);
   });
 
   it("detects a matching private user daemon and fetches its loopback connection", async () => {

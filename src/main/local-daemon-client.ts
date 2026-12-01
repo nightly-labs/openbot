@@ -169,10 +169,14 @@ export function decodeLocalDaemonConnection(lines: Record<string, string>): Loca
   const serverName = lines.server_name?.trim() ?? "";
   const apiUrl = lines.api_url?.trim() ?? "";
   const fingerprint = lines.fingerprint?.trim() ?? "";
-  const publicKey = lines.public_key?.trim() ?? "";
+  const publicKeyB64 = lines.public_key_b64?.trim() ?? "";
+  const publicKey = publicKeyB64
+    ? Buffer.from(publicKeyB64, "base64").toString("utf8")
+    : (lines.public_key?.trim() ?? "");
   const username = lines.username?.trim() ?? "";
   const sessionToken = lines.session_token?.trim() ?? "";
-  if (!serverId || !serverName || !apiUrl || !fingerprint || !publicKey || !username || !sessionToken) return null;
+  if (!serverId || !serverName || !apiUrl || !fingerprint || !publicKey.trim() || !username || !sessionToken)
+    return null;
   if (!isLocalDevelopmentApi(apiUrl)) return null;
   return {
     serverId,

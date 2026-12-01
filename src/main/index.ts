@@ -1509,7 +1509,12 @@ app.on("continue-activity", (event, type, _userInfo, details) => {
 });
 
 if (!hasSingleInstanceLock) {
-  logger.warn(singleInstanceExitMessage(singleInstanceOwnerPid(app.getPath("userData"))));
+  const message = singleInstanceExitMessage(singleInstanceOwnerPid(app.getPath("userData")));
+  logger.warn(message);
+  if (serverMode || hostedServer) {
+    process.stderr.write(`${message}\n`);
+    process.exit(78);
+  }
   process.exit(0);
 } else {
   app.on("second-instance", (_event, argv) => {
