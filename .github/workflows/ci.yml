@@ -97,7 +97,7 @@ jobs:
           fi
           lane_unless desktop '^(apps/(auth-api|browser-extension|mobile|mobile-updates|site-router|status)|docker|remote)/'
           lane api '^(apps/(auth-api|site-router)|src/renderer|resources)/|^(apps/mobile/)?CHANGELOG\.md$'
-          lane remote '^(remote|scripts)/'
+          lane remote '^(remote|scripts)/|^src/main/(team-webrtc-host-gateway|host-live-connection)\.ts$'
           lane storybook '^(src|apps/(auth-api|status)|\.storybook|resources|marketplace|build)/'
           lane schema '^(src/backend/|scripts/released-schema-fixtures\.ts$)'
           lane surfaces '^(apps/(browser-extension|mobile|mobile-updates|site-router|status)|remote|scripts)/'
@@ -229,6 +229,9 @@ jobs:
       - name: Run the browser ambiguous targets E2E
         run: xvfb-run -a bun run test:browser-ambiguous-targets
 
+      - name: Run the main stall stack E2E
+        run: bun run test:main-stall-stack
+
   tests-desktop:
     # ubuntu-latest gives 4 vCPUs, so vitest runs 3 workers and the job is
     # CPU-bound. The suite is split across shards that run as their own
@@ -276,6 +279,39 @@ jobs:
       - name: Run the Signal E2E test
         run: bun run test:signal
 
+      - name: Run the Signal cross-home E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-cross-home
+
+      - name: Run the Signal host home check E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-host-home-check
+      - name: Run the Signal same-home handoff E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-handoff
+      - name: Run the Signal ingress on any home E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-ingress-any-home
+      - name: Run the Signal home stop webhook gate E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-home-stop-gate
+      - name: Run the Signal host home ingress E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-host-home-ingress
+      - name: Run the revocation latency E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:revocation-latency
+      - name: Run the Signal ingress resume E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-ingress-resume
+      - name: Run the ingress combined tickets E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:ingress-combined-tickets
+
+      - name: Run the host Signal home follow E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:host-signal-home-follow
+
       - name: Run the direct remote protocol E2E test
         if: ${{ !cancelled() }}
         run: bun run test:remote-protocol
@@ -283,6 +319,26 @@ jobs:
       - name: Run the account service server list E2E test
         if: ${{ !cancelled() }}
         run: bun run test:host-list-batch
+
+      - name: Run the owner transfer server list E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:owner-transfer-host-list
+
+      - name: Run the owner transfer server drop E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:owner-transfer-host-drop
+
+      - name: Run the client home watch E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:client-home-watch
+
+      - name: Run the web hidden host peers E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:web-hidden-host-peers
+
+      - name: Run the browser extension reconnect backoff E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:browser-extension-reconnect-backoff
 
       - name: Run the account service database replica E2E test
         if: ${{ !cancelled() }}
@@ -292,6 +348,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:d1-request-session
 
+      - name: Run the account access token E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:account-access-token
+
+      - name: Run the host live client E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:host-live-client
+
+      - name: Run the account live presence client E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:account-live-presence-client
+
       - name: Upload the Signal E2E report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -299,8 +367,24 @@ jobs:
           name: signal-security-e2e
           path: |
             .openbot-build/signal-security-e2e/
+            .openbot-build/signal-cross-home/
+            .openbot-build/signal-host-home-check/
+            .openbot-build/client-home-watch/
+            .openbot-build/web-hidden-host-peers-e2e/
+            .openbot-build/browser-extension-reconnect-backoff-e2e/
+            .openbot-build/host-live-client/
+            .openbot-build/account-live-presence-client/
+            .openbot-build/signal-handoff/
+            .openbot-build/signal-ingress-any-home/
+            .openbot-build/signal-home-stop-gate/
+            .openbot-build/signal-ingress-resume/
+            .openbot-build/ingress-combined-tickets-e2e/
+            .openbot-build/signal-host-home-ingress/
+            .openbot-build/revocation-latency-e2e/
+            .openbot-build/host-signal-home-follow-e2e/
             .openbot-build/remote-protocol-e2e/
             .openbot-build/d1-request-session-e2e/
+            .openbot-build/account-access-token/
           if-no-files-found: ignore
 
   automation-cli-e2e:
@@ -356,6 +440,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:watch-relay-host
 
+      - name: Run the Live Activity send window E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:live-activity-send-window
+
       - name: Run the CRM Team API E2E test
         if: ${{ !cancelled() }}
         run: bun run test:crm-team-api
@@ -380,6 +468,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:account-activity-reporter
 
+      - name: Run the server usage reporter E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:server-usage-reporter
+
+      - name: Run the analytics region default E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:analytics-region-default
+
       - name: Run the release version comparator E2E test
         if: ${{ !cancelled() }}
         run: bun scripts/release-version-comparator-e2e.ts
@@ -393,6 +489,7 @@ jobs:
             .openbot-build/team-api-routes-e2e/
             .openbot-build/crm-team-api-e2e/
             .openbot-build/watch-relay-host-e2e/
+            .openbot-build/live-activity-send-window-e2e/
             .openbot-build/sync/
             .openbot-build/remote-server-sync-e2e/
             .openbot-build/remote-server-sync-webrtc-e2e/
@@ -525,9 +622,17 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:update-host-takeover
 
+      - name: Run the macOS staged update quit E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:mac-staged-update-quit
+
       - name: Run the hosted update idle wait E2E test
         if: ${{ !cancelled() }}
         run: bun run test:hosted-update-idle-wait
+
+      - name: Run the hosted stuck setup restart E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:hosted-stuck-setup-restart
 
       - name: Run the hosted watchdog E2E test
         if: ${{ !cancelled() }}
@@ -629,6 +734,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:codex-warning-banner
 
+      - name: Run the Codex lost steer E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:codex-lost-steer
+
       - name: Run the usage read pacing E2E test
         if: ${{ !cancelled() }}
         run: bun run test:usage-read-pacing
@@ -648,6 +757,10 @@ jobs:
       - name: Run the agent webhook routine E2E test
         if: ${{ !cancelled() }}
         run: bun run test:agent-webhook-routine
+
+      - name: Run the webhook event file E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:webhook-event-file
 
       - name: Run the agent channel management E2E test
         if: ${{ !cancelled() }}
@@ -957,12 +1070,17 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:skill-revision
 
+      - name: Run the agent terminal E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:agent-terminal
+
       - name: Upload the reports
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: reverse-actions-e2e
           path: |
+            .openbot-build/agent-terminal-e2e/
             .openbot-build/team-api-legacy-clients-e2e/
             .openbot-build/team-protocol-v10-e2e/
             .openbot-build/team-webrtc-wire-parity-e2e/
@@ -987,7 +1105,9 @@ jobs:
             .openbot-build/agent-hide-restore-e2e/
             .openbot-build/agent-create-retry-e2e/
             .openbot-build/update-host-takeover-e2e/
+            .openbot-build/mac-staged-update-quit-e2e/
             .openbot-build/hosted-update-idle-wait-e2e/
+            .openbot-build/hosted-stuck-setup-restart-e2e/
             .openbot-build/hosted-watchdog-e2e/
             .openbot-build/messaging-pause-resume-e2e/
             .openbot-build/messaging-discord-access-e2e/
@@ -1012,6 +1132,7 @@ jobs:
             .openbot-build/codex-usage-metering-e2e/
             .openbot-build/codex-usage-reset-e2e/
             .openbot-build/codex-capacity-retry-e2e/
+            .openbot-build/codex-lost-steer-e2e/
             .openbot-build/usage-read-pacing-e2e/
             .openbot-build/routine-fresh-session-e2e/
             .openbot-build/routine-report-failure-e2e/
@@ -1371,6 +1492,19 @@ jobs:
       - name: Validate the remote Compose files
         run: bun run remote:check:compose
 
+      - name: Run the Live Activity send window E2E test
+        if: ${{ !cancelled() && needs.detect.outputs.desktop != 'true' && needs.detect.outputs.api != 'true' }}
+        run: bun run test:live-activity-send-window
+
+      - name: Upload the Live Activity send window report
+        if: ${{ !cancelled() && needs.detect.outputs.desktop != 'true' && needs.detect.outputs.api != 'true' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: live-activity-send-window-report-surfaces
+          path: .openbot-build/live-activity-send-window-e2e/
+          if-no-files-found: ignore
+          retention-days: 7
+
   mobile-share-sender-e2e:
     # Builds the page that the iOS share extension runs and drives it in the runner's Chrome, as the
     # extension's web view does. It needs no host, display or external service.
@@ -1556,6 +1690,42 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 3
+
+      - name: Run the account Worker cost E2E test
+        run: bun run test:worker-cost
+      - name: Run the revocation latency E2E test
+        if: ${{ !cancelled() && needs.detect.outputs.remote != 'true' }}
+        run: bun run test:revocation-latency
+      - name: Upload the revocation latency report
+        if: ${{ !cancelled() && needs.detect.outputs.remote != 'true' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: revocation-latency-report
+          path: .openbot-build/revocation-latency-e2e/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload the account Worker cost report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: worker-cost-report
+          path: .openbot-build/worker-cost/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Run the Live Activity send window E2E test
+        if: ${{ !cancelled() && needs.detect.outputs.desktop != 'true' }}
+        run: bun run test:live-activity-send-window
+
+      - name: Upload the Live Activity send window report
+        if: ${{ !cancelled() && needs.detect.outputs.desktop != 'true' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: live-activity-send-window-report-api
+          path: .openbot-build/live-activity-send-window-e2e/
+          if-no-files-found: ignore
+          retention-days: 7
 
   storybook:
     name: Storybook build

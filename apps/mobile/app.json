@@ -19,7 +19,7 @@
           "NSAllowsLocalNetworking": true
         },
         "ITSAppUsesNonExemptEncryption": false,
-        "UIBackgroundModes": ["fetch"],
+        "UIBackgroundModes": ["fetch", "audio"],
         "BGTaskSchedulerPermittedIdentifiers": ["run.openbot.mobile.refresh"]
       },
       "icon": "./assets/icons/app-icon.icon"
@@ -50,6 +50,8 @@
       "./plugins/with-android-main-handler-first",
       "./plugins/with-android-view-preallocation-off",
       "./plugins/with-android-optional-features",
+      "./plugins/with-android-large-screen-rotation",
+      "./plugins/with-wear-app",
       "expo-router",
       "expo-video",
       [

@@ -131,16 +131,13 @@ export async function routeChannels(
   if (input.type === "cancel" && !capabilities.has(CHANNEL_TASK_CANCEL_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.channelTaskCancelUnsupported"));
   if (input.type === "save") requireChatForAddedAgents(context, input, channels, hiddenAgentIds);
-  return json(
-    200,
-    peerChannel(
-      await runCauseEffect(
-        channels.command(input, { id: member.id, name: member.name ?? "Team member" }, (queued) =>
-          keepLongInstructions(keepHiddenMembers(queued, channels, hiddenAgentIds), channels),
-        ),
-      ),
+  const channel = await runCauseEffect(
+    channels.command(input, { id: member.id, name: member.name ?? "Team member" }, (queued) =>
+      keepLongInstructions(keepHiddenMembers(queued, channels, hiddenAgentIds), channels),
     ),
   );
+  if (input.type === "send") context.sentMessage(input.operationId);
+  return json(200, peerChannel(channel));
 }
 
 export function channelReadPage(

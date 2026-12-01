@@ -830,6 +830,38 @@ that blocked is not confirmed: the processes were gone after the restart.
 interval against fake apps that write, stop writing or never write the file, that did not finish
 their start, that quit, or that are not `openbot`.
 
+## Stuck agent setup
+
+The watchdog does not see a main thread that runs but whose agent setup never finishes: the heartbeat
+continues, and no agent or provider starts. On a hosted server, main checks the agent setup 15 minutes
+after the start (`src/main/stuck-setup-restart.ts`). When the setup still runs, main writes the
+kernel boot ID (`/proc/sys/kernel/random/boot_id`) to
+`~/.config/OpenBot/openbot-stuck-setup-restart-v1.json`, logs "Agent setup did not finish after
+15m", and quits with exit code 0. `Restart=always` starts it again 10 s later. The Docker entrypoint
+does not run in hosted mode, so this check is not there. Main does not restart:
+
+- when the setup finished or failed. A failed setup is not stuck, and a member can try it again;
+- while agent work, a routine run or a file transfer runs. These are the reasons that the automatic
+  update waits for after its maximum wait (`blockersAfterMaximumWait`). Main checks again each minute
+  and restarts when the work stops. It ignores provider starts and provider processes, because the
+  setup starts the providers and a hung provider start is a likely cause of a stuck setup. It also
+  ignores queued deliveries: they cannot start before the providers, and the database keeps them.
+  When no turn runs, it also ignores all agent work: open turns, routine runs, channel tasks and
+  drain tasks that the last run left. They stay stored until all providers start, and they cannot
+  continue without a turn. Boot recovery marks the open turns as lost (`isOrphanedDelivery`), so
+  `hasRunningTurn` finds only turns that run. A running turn, a workflow run and a file transfer
+  still block the restart;
+- when the file already has the boot ID of this boot, so it restarts once at most until the machine
+  starts again. The boot ID does not change when the clock moves;
+- when it cannot read the boot ID or write the file, so a full disk cannot cause a restart loop.
+
+In November 2026 a Standard server on Leaseweb (0.80.0) stayed in agent setup for 3 days, before its
+providers started. No client could use it, and the automatic update waited for the setup. The step
+that did not finish is not confirmed. `scripts/hosted-stuck-setup-restart-e2e.ts`
+(`bun run test:hosted-stuck-setup-restart`) runs the check with a 50 ms delay for a finished setup,
+agent work that ends, a setup that finishes during a file transfer, a stuck setup, a second check in the same boot, a new boot, a missing boot ID, a damaged
+or unwritable record, and a shutdown before the check.
+
 ## Memory
 
 One systemd unit holds OpenBot, its browser tabs and every agent process: one `claude` process for
@@ -849,6 +881,36 @@ The unit (`openbot.service`):
   before main. The processes of the Electron binary do not change: Chromium sets the values of its
   renderers and GPU process, and its zygotes keep -500, because a new renderer starts from them.
 - `OOMPolicy=continue`: one killed agent process does not stop the unit.
+- `ManagedOOMSwap=kill`, `ManagedOOMMemoryPressure=kill` and `ManagedOOMMemoryPressureLimit=60%`:
+  `systemd-oomd` stops the whole unit when the memory of the machine runs out, and `Restart=always`
+  starts it again 10 s later. A hosted server gets `systemd-oomd` and
+  `/etc/systemd/oomd.conf.d/50-openbot.conf` (from `openbot-oomd.conf`: `SwapUsedLimit=80%`,
+  `DefaultMemoryPressureDurationSec=30s`) from `install_memory_guard` in `openbot-hosted-update`.
+  `provision.sh` runs it, and each hourly `check` runs it at its end, after the start-loop recovery,
+  so a server that an older release updated gets it within one hour. It does not run in `apply`:
+  a package install there would keep OpenBot stopped longer. It writes nothing on a self-hosted
+  server: there, the lines act only when the owner runs `systemd-oomd`. When it installs
+  `systemd-oomd`, changes the file or finds the service stopped, it reloads D-Bus and restarts
+  `systemd-oomd`. Without the D-Bus reload, a `systemd-oomd` that is installed while D-Bus runs has
+  no bus name (`org.freedesktop.oom1`), and `oomctl` waits 25 s and fails. It does not restart
+  `systemd-oomd` in other cases: a restart clears the pressure history that the 30 s rule needs.
+  The Ubuntu package also sets `ManagedOOMSwap=auto` on `-.slice` (no action) and a 50% pressure
+  rule on `user@.service`; on a hosted server, the user managers hold only the `systemd` of SSH
+  logins.
+
+  Why: `MemoryMax` does not count swap, and zram keeps its compressed pages in memory outside the
+  unit. On 2026-11-30 a 24 GB server (12 GB zram) had main at 7.4 GB and one renderer at 4.6 GB.
+  The zram pages held 8.9 GB more, and the machine thrashed. The kernel's OOM killer acted for the
+  whole machine, not for the unit, and stopped only small `claude` processes (OOM value 500). The
+  machine did not answer for two hours. In a test of the same leak, the unit's own `memory.pressure`
+  stayed at 5–35% while the machine's was 30–50%, so the swap rule acts first: when both the used memory
+  and the used swap are above 80%, `systemd-oomd` stops the unit with the most swap. The limit is not
+  lower because a 4 GB server can keep 2 GB in swap in normal use.
+  `scripts/hosting/memory-guard-e2e.ts root@<test machine> --fresh` installs the guard on a test
+  machine without OpenBot, checks that a second run changes nothing, and runs a memory leak in a
+  unit with the memory lines of `openbot.service`. `systemd-oomd` stops it, the unit starts again,
+  the kernel's OOM killer does not act and SSH answers. It writes
+  `.openbot-build/memory-guard-e2e/report.json`.
 - `provision.sh` adds compressed swap (zram, half of the memory) when the kernel has the module.
   A Starter server then has 3.9 GB of memory and 3.9 GB of swap: the 2 GB file on disk and 1.9 GB of
   zram. zram keeps its pages compressed in the same memory, about 3 to 1 for program memory, so it
