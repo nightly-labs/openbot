@@ -179,12 +179,7 @@ function openCodeRequestFailure(
   if (/\bapi key has expired\b[\s\S]*\bopencode console\b/iu.test(detail))
     return sourceText("error.provider.opencodeKeyExpired");
   if (isUsageLimitDiagnostic(reason)) return redact(reason);
-  if (
-    isImageTooSmallDiagnostic(reason) ||
-    isImageTooLargeDiagnostic(reason) ||
-    isImageCountDiagnostic(reason) ||
-    isRequestBodyLimitDiagnostic(reason)
-  )
+  if (isImageTooSmallDiagnostic(reason) || isImageTooLargeDiagnostic(reason) || isImageCountDiagnostic(reason))
     return redact(reason);
   if (isUnreadableContentDiagnostic(reason)) {
     log(`OpenCode model refused the chat content: ${reason}`);
@@ -206,6 +201,7 @@ function openCodeRequestFailure(
     log(`OpenCode request does not fit the model's context window: ${reason}`);
     return sourceText("error.provider.opencodeContextTooSmall");
   }
+  if (isRequestBodyLimitDiagnostic(reason)) return redact(reason);
   if (NVIDIA_MODEL_NOT_SERVED.test(reason)) {
     log(`The model provider does not serve this model to the account: ${reason}`);
     return sourceText("error.provider.opencodeModelNotServed");

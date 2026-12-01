@@ -1,4 +1,5 @@
 import { RequestError } from "@agentclientprotocol/sdk";
+import { isKeyOnlyProvider } from "@openbot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentStepActivity,
@@ -209,8 +210,8 @@ function isClaudeContextOverflow(provider: AgentProvider, message: string): bool
   return provider === "claude" && /^Prompt is too long\b/.test(message);
 }
 
-function isContextOverflow(message: string): boolean {
-  return classifyFailure(message) === "context_too_long";
+function isPiContextOverflow(provider: AgentProvider, message: string): boolean {
+  return (provider === "pi" || isKeyOnlyProvider(provider)) && classifyFailure(message) === "context_too_long";
 }
 
 const SMALL_CONTEXT_WINDOW = 64_000;
@@ -265,7 +266,7 @@ export function refusedSessionFailure(
   if (isMissingClaudeSession(provider, message)) return sourceText("error.provider.claudeSessionMissing");
   if (isMissingOpenCodeSession(provider, message)) return sourceText("error.provider.opencodeSessionMissing");
   if (isClaudeContextOverflow(provider, message)) return sourceText("error.provider.claudeContextFull");
-  if (isContextOverflow(message))
+  if (isPiContextOverflow(provider, message))
     return sourceText("error.provider.requestTooLarge", { provider: providerLabel(provider) });
   return null;
 }
