@@ -80,7 +80,8 @@
     "HOST_STATE_MODE": "read",
     "ACCOUNT_LIVE_MODE": "on",
     "ACCOUNT_LIVE_TICKETS": "on",
-    "HOST_LIVE_MODE": "on"
+    "HOST_LIVE_MODE": "on",
+    "SESSION_TRUTH_MODE": "off"
   },
   "durable_objects": {
     "bindings": [
@@ -237,7 +238,8 @@
         "SIGNAL_ENTRY_ZONE_ID": "",
         "CF_ACCESS_TEAM_DOMAIN": "",
         "CF_ACCESS_ADMIN_AUD": "",
-        "HOST_STATE_MODE": "off"
+        "HOST_STATE_MODE": "off",
+        "SESSION_TRUTH_MODE": "off"
       },
       "durable_objects": { "bindings": [] },
       "migrations": [],
@@ -378,7 +380,8 @@
         "APNS_TOPIC": "run.openbot.mobile",
         "HOST_STATE_MODE": "off",
         "ACCOUNT_LIVE_MODE": "on",
-        "ACCOUNT_LIVE_TICKETS": "on"
+        "ACCOUNT_LIVE_TICKETS": "on",
+        "SESSION_TRUTH_MODE": "off"
       },
       "durable_objects": {
         "bindings": [
