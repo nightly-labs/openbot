@@ -28,6 +28,7 @@ import {
   AGENT_WELCOME_ITEM_TYPE,
   BROWSER_TAKEOVER_REASONS,
   cardBrand,
+  isSessionBoundSignInSite,
   NEAR_PAYMENT_ITEM_TYPE,
   NEAR_WALLET_LIMITS,
 } from "@openbot/contracts/ipc";
@@ -291,6 +292,8 @@ const MCP_TOOL_CONSENT_UNANSWERABLE = {
   _meta: { codex_approval_cancellation_reason: "non_interactive" },
 } as const;
 
+const SESSION_BOUND_SIGN_IN_REFUSED =
+  "This site locks the account when its sign-in moves from the user's device to the server browser, so OpenBot does not move it. Do not call request_takeover with reason sign-in-blocked for this site again. For Meta ad accounts, call openbot.suggest_marketplace_app with app meta-ads. For other tasks on this site, tell the user in one short sentence that the server browser cannot sign in to this site.";
 const TAKEOVER_TAB_ID_MISSING = "Give tabId: the id of the tab, from open or list_tabs.";
 const TAKEOVER_TAB_OF_OTHER_CHAT =
   "This chat cannot use this tab. Open the page in this chat with open, then call this tool with the new tabId.";
@@ -1576,9 +1579,11 @@ export class AttentionRegistry {
     }
     if (params.tool === "request_takeover" && this.#messagingRequestTurn(agentId, turnId))
       return browserTakeoverError(MESSAGING_REQUEST_CARD_REFUSED);
+    const reason = getString(args, "reason");
+    if (params.tool === "request_takeover" && reason === "sign-in-blocked" && isSessionBoundSignInSite(tab.url))
+      return browserTakeoverError(SESSION_BOUND_SIGN_IN_REFUSED);
 
     const requestId = params.tool === "submit_secret" ? randomUUID() : request.id;
-    const reason = getString(args, "reason");
     const takeover: BrowserTakeoverRequest = {
       requestId,
       agentId,

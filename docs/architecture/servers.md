@@ -1053,6 +1053,10 @@ the `browser-takeover-requested` event and in `pendingBrowserTakeovers`, only fo
 the desktop app shows the button for a web tab. With the reason, the card asks only for the sign-in
 on this computer and has no "I'm done" button. A sign-in that sets cookies completes the takeover of
 that tab.
+The host refuses a `sign-in-blocked` takeover, before a card, for a site that locks the account when
+its session moves to another device: Facebook, Instagram and the other Meta sites
+(`isSessionBoundSignInSite`). The agent gets a text that sends it to the Meta Ads Marketplace app for
+ad accounts (#18867). A takeover with no reason, and the manual "Sign in on this computer" item, stay.
 The window does not send by itself. A site can show more steps after it sets its session cookie, for
 example a verification code on a page with no sign-in word in its address, so only Done sends
 (#17404). After a send that set cookies, when the window shows a page of the site that is not a

@@ -98,6 +98,22 @@ export function agentAutoApprovalEnabled(preference: ApprovalAutomationPreferenc
 export const BROWSER_TAKEOVER_REASONS = ["sign-in-blocked"] as const;
 export type BrowserTakeoverReason = (typeof BROWSER_TAKEOVER_REASONS)[number];
 
+const SESSION_BOUND_SIGN_IN_DOMAINS = [
+  "facebook.com",
+  "fb.com",
+  "instagram.com",
+  "messenger.com",
+  "meta.com",
+  "threads.com",
+  "threads.net",
+] as const;
+
+export function isSessionBoundSignInSite(url: string): boolean {
+  if (!URL.canParse(url)) return false;
+  const host = new URL(url).hostname;
+  return SESSION_BOUND_SIGN_IN_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
 export const BROWSER_VAULT_SKIP_REASONS = [
   "agent-script",
   "field-kind",

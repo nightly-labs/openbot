@@ -303,6 +303,60 @@ try {
     return other;
   });
 
+  await step("a sign-in-blocked takeover for a Meta site is refused before a card, other takeovers stay", async () => {
+    const siteTabs: BrowserTab[] = [
+      { id: "tab-meta", title: "Ads Manager", url: "https://adsmanager.facebook.com/adsmanager/" },
+      { id: "tab-instagram", title: "Instagram", url: "https://www.instagram.com/accounts/login/" },
+      { id: "tab-lookalike", title: "Sign in", url: "https://notfacebook.com/login" },
+    ].map((tab) => ({ ...tab, loading: false, ownerThreadId: THREAD, ownerAgentId: AGENT }));
+    tabs.push(...siteTabs);
+    const takeover = (tabId: string, turnId: string, reason?: string) => {
+      const id = nextRequest++;
+      return runCauseEffect(
+        registry.surfaceBrowserTakeover(client, {
+          id,
+          method: "item/tool/call",
+          params: {
+            threadId: THREAD,
+            turnId,
+            callId: `call-${id}`,
+            namespace: "openbot_browser",
+            tool: "request_takeover",
+            arguments: { tabId, ...(reason ? { reason } : {}) },
+          },
+          answerBeforeMs: DEADLINE_MS,
+        }),
+      );
+    };
+    const refused = [];
+    for (const tabId of ["tab-meta", "tab-instagram"]) {
+      const shown = count("browser-takeover-requested");
+      const begun = browserLog.length;
+      const answer = answerOf(await takeover(tabId, `turn-meta-${tabId}`, "sign-in-blocked"));
+      assert.equal(answer.success, false, `the sign-in-blocked takeover of ${tabId} was not refused`);
+      assert.match(answer.next ?? "", /openbot\.suggest_marketplace_app with app meta-ads/u);
+      assert.match(answer.next ?? "", /Do not call request_takeover with reason sign-in-blocked/u);
+      assert.equal(count("browser-takeover-requested"), shown, `a card was shown for ${tabId}`);
+      assert(!browserLog.slice(begun).includes(`begin:${tabId}`), `the host began a takeover of ${tabId}`);
+      assert.equal(openCards().length, 0);
+      refused.push(answer);
+    }
+    const lookalikeShown = count("browser-takeover-requested");
+    const lookalike = answerOf(await takeover("tab-lookalike", "turn-meta-lookalike", "sign-in-blocked"));
+    assert.equal(lookalike.status, "waiting", "a site that only ends with a Meta name was refused");
+    assert.equal(count("browser-takeover-requested"), lookalikeShown + 1);
+    assert.equal(openCards()[0]?.reason, "sign-in-blocked");
+    registry.clearForTurn(THREAD, "turn-meta-lookalike", true);
+    const plainShown = count("browser-takeover-requested");
+    const plain = answerOf(await takeover("tab-meta", "turn-meta-plain"));
+    assert.equal(plain.status, "waiting", "an ordinary takeover of a Meta site was refused");
+    assert.equal(count("browser-takeover-requested"), plainShown + 1);
+    registry.clearForTurn(THREAD, "turn-meta-plain", true);
+    assert.equal(openCards().length, 0);
+    tabs.splice(tabs.length - siteTabs.length, siteTabs.length);
+    return { refused, lookalike, plain };
+  });
+
   await step("a turn that ends while the host reloads a stuck page leaves the tab free", async () => {
     let finishReload: (reloaded: boolean) => void = () => {};
     takeoverStart = new Promise((done) => {
