@@ -199,6 +199,7 @@ export function ConversationTimeline() {
     openQuote,
     openTaggedReference,
     pendingSendFor,
+    pendingSendsHeldByFailed,
     presentedQueueDeliveries,
     providerUpdateRequired,
     previewAttachment,
@@ -207,6 +208,7 @@ export function ConversationTimeline() {
     sendCardMessage,
     saveSkillSuggestion,
     reactToMessage,
+    withPendingReaction,
     renderedAgentActivity,
     activeStepActivity,
     activeTurnOutputShown,
@@ -225,6 +227,7 @@ export function ConversationTimeline() {
     setOpenReactionMessageId,
     setRequiredInteractionElement,
     registerPromptComposerAnswer,
+    keepUnsavedKey,
     showScrollToLatest,
     unreadDividerVisible,
     updateScrollFade,
@@ -665,6 +668,17 @@ export function ConversationTimeline() {
       ? (provider: AgentProviderId) => void signIn(provider)
       : undefined;
   };
+  const keepWorkingAction = (message: AgentMessage | undefined) => {
+    const marker = message?.actionMarker;
+    return !channel &&
+      !props.activeTurnId &&
+      marker?.kind === "plan-continuation" &&
+      marker.stopped &&
+      props.messages.at(-1)?.id === message?.id &&
+      timelineMessages().at(-1)?.id === message?.id
+      ? () => void sendCardMessage(t("chat.marker.keepWorkingMessage"))
+      : undefined;
+  };
   const serverInstallCard = (marker: ChatActionMarkerModel) => {
     const watch = props.serverInstall;
     return marker.kind === "server-install" && watch ? { marker, watch } : undefined;
@@ -913,7 +927,8 @@ export function ConversationTimeline() {
                 const index = createMemo(() => timelineIndexById().get(virtualRow.key));
                 const message = createMemo(() => {
                   const current = index();
-                  return current === undefined ? undefined : timelineMessages()[current];
+                  const row = current === undefined ? undefined : timelineMessages()[current];
+                  return row ? withPendingReaction(row) : undefined;
                 });
                 const previousMessage = () => {
                   const current = index();
@@ -1121,6 +1136,7 @@ export function ConversationTimeline() {
                                                             instructions={changeMarkerActions.instructions}
                                                             onOpenInstructions={changeMarkerActions.onOpenInstructions}
                                                             onSignInProvider={signInAction(message())}
+                                                            onKeepWorking={keepWorkingAction(message())}
                                                           />
                                                         }
                                                       >
@@ -1663,6 +1679,7 @@ export function ConversationTimeline() {
                                   <PendingSendStatus
                                     state={pendingState()}
                                     updateRequired={Boolean(providerUpdateRequired())}
+                                    heldByFailed={pendingSendsHeldByFailed()}
                                     error={pendingSend()?.error ?? null}
                                     errorReference={pendingSend()?.errorReference ?? null}
                                     retrySafe={pendingRetrySafe()}
@@ -1789,6 +1806,7 @@ export function ConversationTimeline() {
                 <ConversationQuestionPrompt
                   elementRef={setRequiredInteractionElement}
                   registerComposerAnswer={registerPromptComposerAnswer}
+                  onUnsavedKeyChange={keepUnsavedKey}
                 />
               </div>
             </Show>

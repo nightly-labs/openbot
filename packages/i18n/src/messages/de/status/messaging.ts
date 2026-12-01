@@ -9,6 +9,11 @@ export const messages = {
   "status.messaging.noAnswer": "OpenBot wurde ohne schriftliche Antwort fertig.",
   "status.messaging.noAgent": "Hier kann noch kein Agent antworten. Füge den Slack Orchestrator in OpenBot hinzu.",
   "status.messaging.delegated": "Ein Teamkollege arbeitet daran. Die Antwort erscheint hier.",
+  "status.messaging.delegatedBehindOtherWork":
+    "Ein Teamkollege beginnt damit, sobald er seine aktuelle Arbeit beendet hat. Die Antwort erscheint hier.",
+  "status.messaging.delegatedTo": "Teamkollege {agent} arbeitet daran. Die Antwort erscheint hier.",
+  "status.messaging.delegatedToBusy":
+    "Teamkollege {agent} beginnt damit, sobald die aktuelle Arbeit beendet ist. Die Antwort erscheint hier.",
   "status.messaging.stopped": "Gestoppt.",
   "status.messaging.stop": "Stoppen",
   "status.messaging.approvalTitle": "OpenBot bittet um Genehmigung, um fortzufahren.",
@@ -41,6 +46,16 @@ export const messages = {
     "OpenBot ist mit diesem Chat verbunden. Erwähne {bot} oder antworte auf eine Nachricht von OpenBot, um die Agenten zu fragen.",
   "status.messaging.telegramNotLinked":
     "OpenBot ist nicht mit diesem Chat verbunden. Öffne zum Verbinden die OpenBot-App, gehe zu Marketplace → Apps → Telegram und wähle „Zu Gruppe hinzufügen“ oder „Direkten Chat öffnen“.",
+  "status.messaging.telegramLinkTaken":
+    "Ein anderes OpenBot-Konto ist mit diesem Chat verbunden. Um ihn mit deinem OpenBot zu verbinden, trenne ihn zuerst im anderen Konto: Marketplace → Apps → Telegram → „Trennen“.",
+  "status.messaging.telegramLinkLimit":
+    "Dieser OpenBot-Server hat die maximale Anzahl an Telegram-Chats. Um diesen Chat zu verbinden, trenne in OpenBot einen anderen Chat: Marketplace → Apps → Telegram.",
+  "status.messaging.telegramLinkExpired":
+    "Dieser Link ist abgelaufen oder wurde schon verwendet. Gehe in OpenBot zu Marketplace → Apps → Telegram und wähle erneut „Direkten Chat öffnen“ oder „Zu Gruppe hinzufügen“.",
+  "status.messaging.telegramLinkFailed":
+    "OpenBot konnte diesen Chat nicht verbinden. Warte ein paar Minuten. Gehe dann in OpenBot zu Marketplace → Apps → Telegram und wähle erneut „Zu Gruppe hinzufügen“ oder „Direkten Chat öffnen“.",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot konnte diese Gruppe nicht verbinden. Mögliche Ursachen: Der Link ist abgelaufen, der OpenBot-Server hat die maximale Anzahl an Chats, oder ein anderes OpenBot-Konto ist mit dieser Gruppe verbunden. Gehe in OpenBot zu Marketplace → Apps → Telegram und wähle erneut „Zu Gruppe hinzufügen“.",
   "status.messaging.telegramOrchestratorName": "Telegram-Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Antwortet in Telegram und fragt das Team",
   "status.messaging.whatsappNoAgent":

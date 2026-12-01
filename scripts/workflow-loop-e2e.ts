@@ -70,6 +70,33 @@ const RESEARCH: WorkflowGraph = {
   strokes: [],
 };
 
+const doneInputLoop = (side: WorkflowGraph["nodes"][number]): WorkflowGraph => ({
+  nodes: [
+    { id: "start", kind: "trigger", at: { x: 0, y: 0 }, fields: { trigger: "manual" } },
+    { id: "work", kind: "approval", at: { x: 300, y: 0 }, fields: { question: "Work?" } },
+    { id: "gate", kind: "condition", at: { x: 600, y: 0 }, fields: { check: "again" } },
+    { id: "done", kind: "output", at: { x: 900, y: 0 }, fields: { target: "notify" } },
+    side,
+    { id: "fix", kind: "approval", at: { x: 600, y: 300 }, fields: { question: "Fix?" } },
+  ],
+  edges: [
+    { id: "start>work", from: "start", to: "work", type: "text" },
+    { id: "work>gate", from: "work", to: "gate", type: "text" },
+    { id: "gate>fix", from: "gate", to: "fix", type: "text", branch: "yes" },
+    { id: "gate>done", from: "gate", to: "done", type: "text", branch: "no" },
+    { id: "side>fix", from: side.id, to: "fix", type: "text" },
+    { id: "fix>work", from: "fix", to: "work", type: "text" },
+  ],
+  strokes: [],
+});
+const SECOND_TRIGGER = doneInputLoop({
+  id: "side",
+  kind: "trigger",
+  at: { x: 0, y: 300 },
+  fields: { trigger: "manual" },
+});
+const PROMPT_INPUT = doneInputLoop({ id: "side", kind: "prompt", at: { x: 0, y: 300 }, fields: { text: "Notes" } });
+
 const directory = await mkdtemp(join(tmpdir(), "openbot-workflow-loop-"));
 const database = new OpenBotDatabase(directory);
 let service: WorkflowsHandle | null = null;
@@ -119,6 +146,30 @@ async function waiting(workflows: WorkflowsHandle, runId: string): Promise<Workf
 const inputOf = (step: WorkflowStep) => new WorkflowRunStore({ database }).step(step.id)?.input;
 const runStatus = async (workflows: WorkflowsHandle, runId: string) =>
   (await runCauseEffect(workflows.run(runId))).run.status;
+
+async function approveUntilEnd(workflows: WorkflowsHandle, runId: string, limit: number): Promise<string[]> {
+  const approved: string[] = [];
+  for (;;) {
+    const status = await runStatus(workflows, runId);
+    if (status !== "approval" && status !== "running") return approved;
+    if (approved.length >= limit) {
+      await runCauseEffect(workflows.stopRun(runId));
+      return approved;
+    }
+    const step = await waiting(workflows, runId);
+    approved.push(step.nodeId);
+    await runCauseEffect(workflows.decide({ stepId: step.id, approved: true }));
+  }
+}
+
+async function saveGraph(workflows: WorkflowsHandle, title: string, graph: WorkflowGraph): Promise<string> {
+  const created = await runCauseEffect(workflows.create({ title }));
+  const saved = await runCauseEffect(
+    workflows.saveGraph({ workflowId: created.summary.id, baseRevision: created.revision, graph }),
+  );
+  check(`the ${title} graph saves`, saved.ok, saved);
+  return created.summary.id;
+}
 
 try {
   const workflows = await open();
@@ -255,6 +306,40 @@ try {
     { step, input: inputOf(step), steps: resumedSteps.map((each) => `${each.nodeId}:${each.attempt}:${each.status}`) },
   );
   await runCauseEffect(workflows.stopRun(resumed.id));
+
+  check(
+    "the fix step enters the loop from the side, so the loop goes back to the work step",
+    [SECOND_TRIGGER, PROMPT_INPUT].every(
+      (graph) => [...workflowLoopEdges(graph.nodes, graph.edges)].join() === "fix>work",
+    ),
+  );
+  const fromSide = await saveGraph(workflows, "second trigger", SECOND_TRIGGER);
+  const sideRun = (
+    await runCauseEffect(workflows.startRun({ workflowId: fromSide, requestId: "side-1", fromNodeId: "side" }))
+  ).run;
+  const sideApproved = await approveUntilEnd(workflows, sideRun.id, 6);
+  const sideSteps = (await runCauseEffect(workflows.run(sideRun.id))).steps;
+  check(
+    "a run from the second trigger ends when the condition chooses the other branch; the old trigger answer does not start the fix step again",
+    sideApproved.join() === "fix,work" &&
+      (await runStatus(workflows, sideRun.id)) === "done" &&
+      sideSteps.filter((each) => each.nodeId === "fix" && each.status !== "skipped").length === 1,
+    { sideApproved, steps: sideSteps.map((each) => `${each.nodeId}:${each.attempt}:${each.status}`) },
+  );
+
+  const withPrompt = await saveGraph(workflows, "prompt input", PROMPT_INPUT);
+  const promptRun = (
+    await runCauseEffect(workflows.startRun({ workflowId: withPrompt, requestId: "prompt-1", fromNodeId: "start" }))
+  ).run;
+  const promptApproved = await approveUntilEnd(workflows, promptRun.id, 6);
+  const promptSteps = (await runCauseEffect(workflows.run(promptRun.id))).steps;
+  check(
+    "a finished prompt input does not start the fix step again when the condition chooses the other branch",
+    promptApproved.join() === "work,fix,work" &&
+      (await runStatus(workflows, promptRun.id)) === "done" &&
+      promptSteps.some((each) => each.nodeId === "fix" && each.attempt === 2 && each.status === "skipped"),
+    { promptApproved, steps: promptSteps.map((each) => `${each.nodeId}:${each.attempt}:${each.status}`) },
+  );
 
   report.passed = true;
 } catch (error) {

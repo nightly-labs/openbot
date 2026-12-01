@@ -26,6 +26,7 @@ import type {
   AgentModelOption,
   AgentNewChatSettings,
   AgentNotificationLevelsSnapshot,
+  AgentPendingRuntime,
   AgentPlanCardSettings,
   AgentProviderId,
   AgentReasoningEffort,
@@ -73,6 +74,8 @@ import type {
   ForeignProviderId,
   GitHubConnectorRepositories,
   HostAddMessagingOrchestratorInput,
+  HostAgentLimit,
+  HostAgentLimitInput,
   HostAgentMemoryLimit,
   HostAnalytics,
   HostAnalyticsInput,
@@ -237,6 +240,7 @@ import type { MobileChannelStore } from "@/features/channels/model/channel-store
 import type { MessageFileTarget } from "@/features/chat/model/message-file-target";
 import type { ProviderAdmin } from "@/features/servers/model/provider-admin";
 import type { RemoteDesktopConnection } from "@/features/workspace/components/remote-team-transport";
+import type { WorkspaceSyncCollections } from "@/features/workspace/sync/workspace-sync";
 import type { MobileConversationStore } from "./conversation-store";
 import type { LiveWorkspaceStore } from "./live-workspace-store";
 import type { PendingApproval } from "./pending-approvals";
@@ -291,6 +295,7 @@ export interface MobileAgent {
   foreignProvider?: ForeignProviderId | undefined;
   model?: AgentModelId;
   reasoningEffort?: AgentReasoningEffort;
+  pendingRuntime?: AgentPendingRuntime | undefined;
   notifications?: boolean;
   workspacePath?: string;
   id: string;
@@ -377,6 +382,7 @@ export interface MobileWorkspaceContextValue {
   deleteMessage: (serverId: string, target: MessageDeleteTarget) => Promise<void>;
   interruptTurn: (agentId: string, turnId: string, serverId?: string) => Promise<void>;
   channelStore: MobileChannelStore;
+  syncCollections: WorkspaceSyncCollections;
   servers: MobileServer[];
   reorderServers: (serverIds: string[]) => boolean;
   memberCountByServer: Readonly<Record<string, number>>;
@@ -446,6 +452,9 @@ export interface MobileWorkspaceContextValue {
   canManageServerTurnLimits: (serverId: string) => boolean;
   loadServerTurnLimits: (serverId: string) => Promise<HostTurnLimits>;
   setServerTurnLimits: (input: HostTurnLimitsInput, serverId: string) => Promise<HostTurnLimits>;
+  canManageServerAgentLimit: (serverId: string) => boolean;
+  loadServerAgentLimit: (serverId: string) => Promise<HostAgentLimit>;
+  setServerAgentLimit: (input: HostAgentLimitInput, serverId: string) => Promise<HostAgentLimit>;
   canManageServerVoiceModel: (serverId: string) => boolean;
   canManageServerSignalHome: (serverId: string) => boolean;
   servesServerSignalHome: (serverId: string) => boolean;
@@ -848,6 +857,7 @@ export interface MobileWorkspaceContextValue {
     wanted?: () => boolean,
   ) => Promise<RemoteFileUpload>;
   prioritizeAttachmentDownload: (serverId: string, attachmentId: string) => void;
+  whenServerBack: (serverId: string, stop: Error) => Promise<void>;
   downloadMessageFile: (serverId: string, file: MessageFileTarget) => Promise<RemoteFileUpload>;
   discardAttachment: (agentId: string, attachmentId: string, serverId?: string) => Promise<void>;
   hidesAgentsOnServer: (serverId: string) => boolean;
@@ -915,6 +925,7 @@ type ServerCheckKey =
   | "canRestartServerItself"
   | "canManageServerTimezone"
   | "canManageServerTurnLimits"
+  | "canManageServerAgentLimit"
   | "canManageServerVoiceModel"
   | "canManageServerSignalHome"
   | "servesServerSignalHome"

@@ -44,6 +44,7 @@ import {
   decodeCreditsHoldResult,
   decodeHermesImportPreview,
   decodeHermesImportResult,
+  decodeHostAgentLimit,
   decodeHostAgentMemoryLimit,
   decodeHostBrowsingMemory,
   decodeHostMemoryReview,
@@ -167,7 +168,7 @@ import {
   decodeAgentDockOffset,
   decodeAgentDockPresentation,
 } from "./agent-dock-decoding";
-import { decodeScopedAgentEvent } from "./agent-event-decoding";
+import { decodeAgentSyncChangedEvent, decodeScopedAgentEvent } from "./agent-event-decoding";
 import {
   decodeAccountSessions,
   decodeAgentDefaults,
@@ -264,7 +265,6 @@ import {
   decodeBrowserControlState,
   decodeBrowserDisplayState,
   decodeBrowserLiveViewEvent,
-  decodeBrowserLocalSignInEnd,
   decodeBrowserLocalSignInResult,
   decodeBrowserPictureInPictureEvent,
   decodeBrowserPreviewFromMain,
@@ -398,6 +398,7 @@ import {
   decodeTeamPresenceSnapshot,
   decodeTeamSessions,
 } from "./team-decoding";
+import { decodeTerminalExit, decodeTerminalOutput, decodeTerminalSnapshot } from "./terminal-decoding";
 import { decodeVaultCodes, decodeVaultImportResult, decodeVaultSecret, decodeVaultState } from "./vault-decoding";
 import {
   decodeWorkflowDetail,
@@ -728,6 +729,7 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   respondToBrowserSecret: decodeVoid,
   respondToBrowserTakeover: decodeVoid,
   scopedEvent: decodeScopedAgentEvent,
+  syncChanged: decodeAgentSyncChangedEvent,
 });
 
 const agentFoldersGroup = bridgeGroup(IPC_ENDPOINTS.agentFolders, {
@@ -918,6 +920,13 @@ const openbotApi: OpenBotDesktopApi = {
   backgroundProcesses: bridgeGroup(IPC_ENDPOINTS.backgroundProcesses, {
     list: decodeBackgroundProcesses,
     stop: decodeVoid,
+  }),
+  terminal: bridgeGroup(IPC_ENDPOINTS.terminal, {
+    open: decodeTerminalSnapshot,
+    write: decodeVoid,
+    resize: decodeVoid,
+    output: dropInvalid(decodeTerminalOutput),
+    exit: dropInvalid(decodeTerminalExit),
   }),
   providerRuntimes: bridgeGroup(IPC_ENDPOINTS.providerRuntimes, {
     getStatus: decodeProviderRuntimeSnapshot,
@@ -1376,6 +1385,8 @@ const openbotApi: OpenBotDesktopApi = {
     setSignalHome: decodeHostSignalHomeSettings,
     getTurnLimits: decodeHostTurnLimits,
     setTurnLimits: decodeHostTurnLimits,
+    getAgentLimit: decodeHostAgentLimit,
+    setAgentLimit: decodeHostAgentLimit,
     getPersonality: decodeHostPersonality,
     setPersonality: decodeHostPersonality,
     getAgentMemoryLimit: decodeHostAgentMemoryLimit,
@@ -1644,7 +1655,7 @@ const openbotApi: OpenBotDesktopApi = {
       sendWindowAction: decodeVoid,
       windowModel: decodeBrowserWindowModelUpdate,
       windowEvent: decodeBrowserWindowEvent,
-      openLocalSignIn: decodeBrowserLocalSignInEnd,
+      openLocalSignIn: decodeVoid,
       finishLocalSignIn: decodeBrowserLocalSignInResult,
       answerHttpSignIn: decodeVoid,
     }),

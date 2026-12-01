@@ -45,7 +45,7 @@ export const messages = {
   "prompt.browser.title.pending": "Completa il passaggio su {host}",
   "prompt.browser.cancelled": "Annullato",
   "prompt.browser.reload":
-    "OpenBot non è riuscito a finire di inserire la password o il codice. Controlla la pagina e inserisci ciò che manca. Completa l'accesso, poi ricarica la pagina del browser prima di scegliere «Ho finito». L'ispezione della pagina resta bloccata finché non viene ricaricata.",
+    "OpenBot non è riuscito a finire di inserire la password o il codice. I campi possono essere di nuovo vuoti. Inserisci di nuovo tutti i valori e completa qualsiasi verifica richiesta dalla pagina. Completa l'accesso, poi ricarica la pagina del browser prima di scegliere «Ho finito». L'ispezione della pagina resta bloccata finché non viene ricaricata.",
   "prompt.browser.continuing": "{name} sta continuando.",
   "prompt.browser.cancelledBody": "Il passaggio nel browser è stato annullato.",
   "prompt.browser.pendingBody":

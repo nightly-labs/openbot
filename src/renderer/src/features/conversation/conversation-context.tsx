@@ -33,7 +33,7 @@ import { isConnectionDrop, useUiErrors } from "../../ui-errors";
 import { useAuth } from "../account/account-context";
 import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useAgentReadTracking } from "../agents/agent-read-tracking";
-import { appendLatestRuntimeMessages, attentionKey } from "../agents/agent-runtime-snapshot";
+import { attentionKey } from "../agents/agent-runtime-snapshot";
 import { useAgents } from "../agents/agents-context";
 import { useChannels } from "../channels/channels-context";
 import { useServers } from "../servers/servers-context";
@@ -51,13 +51,18 @@ import { mergeConversationPage, missingReplyOriginals, windowedSnapshotMessages 
 import { conversationPort } from "./conversation-port";
 import {
   decideAgentAutoRead,
+  heldUnreadState,
+  isIncomingAgentMessage,
   latestIncomingConversationMessage,
   latestVisibleAgentMessageId,
+  markedReadState,
+  markedUnreadState,
   preserveKnownAgentUnread,
   readStateForMessages,
   retainedAutoReadState,
+  sameReadState,
 } from "./conversation-read-state";
-import type { ConversationMessagePins, SendMessageResult } from "./conversation-types";
+import type { AgentSendMessageResult, ConversationMessagePins } from "./conversation-types";
 import { useDirectMessages } from "./direct-messages-context";
 import { noteAgentMessageSent } from "./github-star-prompt";
 import { noteSocialFollowMessageSent } from "./social-follow-prompt";
@@ -67,6 +72,7 @@ type ConversationDeltaEvent = Extract<AgentEvent, { type: "conversation-delta" }
 const LATEST_PAGE_SIZE = 50;
 const REMOTE_LATEST_PAGE_SIZE = 24;
 const INACTIVE_SNAPSHOT_TAIL = LATEST_PAGE_SIZE * 4;
+const RUNTIME_REPLY_READ_ATTEMPTS = 2;
 
 function trimToLatestPage(conversation: ConversationState): void {
   if (conversation.messages.length <= LATEST_PAGE_SIZE) return;
@@ -205,7 +211,10 @@ const Conversation = createSimpleContext({
     const conversationReadOperations = new Map<string, Promise<void>>();
     const heldUnreadAgentChats = new Set<string>();
 
+    const runtimeReplyReads = new Map<string, { messageId: string; attempts: number; reading: boolean }>();
+    let runtimeRepliesToCheck: AgentRuntimeSnapshot["latestMessages"] = [];
     let cancelConversationFrame: (() => void) | undefined;
+    let cancelRuntimeReplyFrame: (() => void) | undefined;
 
     function onNextFrame(run: () => void): () => void {
       if (document.visibilityState === "hidden") {
@@ -418,35 +427,57 @@ const Conversation = createSimpleContext({
       conversationPageRequests.delete(agentId);
       prefetchedConversationPages.delete(agentId);
       agentChatsRetriedOnOpen.delete(agentId);
+      runtimeReplyReads.delete(agentId);
     }
 
     function applyRuntimeMessages(messages: AgentRuntimeSnapshot["latestMessages"]): void {
-      setConversations((current) => {
-        const pending = messages.filter((message) => {
-          if (current[message.agentId]?.windowMode === "around") return false;
-          const loaded = current[message.agentId]?.messages;
-          if (!loaded?.some((candidate) => candidate.id === message.id)) return true;
-          return message.agentId !== activeAgentId() && loaded.length > LATEST_PAGE_SIZE;
-        });
-        if (pending.length === 0) return;
-        const agentIds = new Set(pending.map((message) => message.agentId));
-        const currentMessages: Record<string, ConversationState["messages"]> = {};
-        for (const agentId of agentIds) {
-          const loaded = current[agentId]?.messages;
-          if (loaded) currentMessages[agentId] = loaded;
-        }
-        const next = appendLatestRuntimeMessages(currentMessages, pending);
-        for (const message of pending) {
-          if (currentMessages[message.agentId]?.some((candidate) => candidate.id === message.id)) continue;
-          if (!next[message.agentId]?.some((candidate) => candidate.id === message.id)) continue;
-          rawAgentMessageBodies.set(agentMessageKey(message.agentId, message.id), "");
-        }
-        for (const agentId of agentIds) {
-          current[agentId] ??= { messages: [] };
-          current[agentId].messages = next[agentId] ?? [];
-          if (agentId !== activeAgentId()) trimToLatestPage(current[agentId]);
-        }
-      });
+      runtimeRepliesToCheck = messages;
+      cancelRuntimeReplyFrame ??= onNextFrame(readMissingRuntimeReplies);
+    }
+
+    function readMissingRuntimeReplies(): void {
+      cancelRuntimeReplyFrame = undefined;
+      applyPendingConversations();
+      const replies = runtimeRepliesToCheck;
+      runtimeRepliesToCheck = [];
+      for (const reply of replies) {
+        const conversation = conversations[reply.agentId];
+        if (conversation?.loaded !== true || conversation.windowMode === "around") continue;
+        if (conversation.messages.some((message) => message.id === reply.id)) continue;
+        const tried = runtimeReplyReads.get(reply.agentId);
+        const attempts = tried?.messageId === reply.id ? tried.attempts : 0;
+        if ((tried?.messageId === reply.id && tried.reading) || attempts >= RUNTIME_REPLY_READ_ATTEMPTS) continue;
+        readRuntimeReply(reply.agentId, reply.id, attempts);
+      }
+    }
+
+    function readRuntimeReply(agentId: string, messageId: string, attempts: number): void {
+      const server = activeServer();
+      if (server?.kind === "remote" && server.state !== "online") return;
+      const serverId = activeServerId();
+      const request = conversationPageRequests.get(agentId) ?? 0;
+      runtimeReplyReads.set(agentId, { messageId, attempts, reading: true });
+      const finish = (failed: boolean) => {
+        if (runtimeReplyReads.get(agentId)?.messageId !== messageId) return;
+        runtimeReplyReads.set(agentId, { messageId, attempts: failed ? attempts + 1 : attempts, reading: false });
+      };
+      void conversationPort()
+        .agent.readConversationPage(
+          { agentId, anchor: { type: "latest" }, limit: latestPageSize(agentId, server?.kind === "remote") },
+          serverId,
+        )
+        .then((page) => {
+          if (!scopeIsCurrent() || conversationPageRequests.get(agentId) !== request) {
+            finish(false);
+            return;
+          }
+          const applied =
+            page.messages.some((message) => message.id === messageId) &&
+            applyConversationPage(page, "latest", "latest");
+          if (applied && agentId !== activeAgentId()) pruneInactiveAgentHistory(agentId);
+          finish(!applied);
+        })
+        .catch(() => finish(true));
     }
 
     function applyConversationReads(reads: Record<string, ConversationReadState>): void {
@@ -1067,7 +1098,7 @@ const Conversation = createSimpleContext({
       target?: { agentId: string; serverId: string },
       clientMessageId?: string,
       voiceRecordingDraftId?: string,
-    ): Promise<SendMessageResult> {
+    ): Promise<AgentSendMessageResult> {
       const agentId = target?.agentId ?? activeAgent()?.id;
       const serverId = target?.serverId ?? activeServerId();
       if (!agentId || (!body.trim() && attachmentDraftIds.length === 0))
@@ -1091,7 +1122,7 @@ const Conversation = createSimpleContext({
       serverId = activeServerId(),
       clientMessageId?: string,
       voiceRecordingDraftId?: string,
-    ): Promise<SendMessageResult> {
+    ): Promise<AgentSendMessageResult> {
       const analytics = desktopAnalytics.scope();
       const properties = analyticsAgentProperties(agentId);
       const attachmentKinds = takeAttachmentKinds(attachmentDraftIds);
@@ -1216,13 +1247,53 @@ const Conversation = createSimpleContext({
       }
     }
 
+    function holdReadState(agentId: string, serverId: string, optimistic: ConversationReadState): () => void {
+      if (!scopeIsCurrent() || serverId !== activeServerId()) return () => undefined;
+      let restore: ConversationReadState | undefined;
+      updateConversation(agentId, (conversation) => {
+        restore = conversation.read ? { ...conversation.read } : undefined;
+        conversation.read = optimistic;
+      });
+      return () => {
+        if (!scopeIsCurrent() || serverId !== activeServerId()) return;
+        updateConversation(agentId, (conversation) => {
+          if (sameReadState(conversation.read, optimistic)) conversation.read = restore;
+        });
+      };
+    }
+
+    function loadedLatestMessages(agentId: string): AgentMessage[] | undefined {
+      flushConversationDeltas();
+      const conversation = conversations[agentId];
+      if (!conversation || conversation.loading || conversation.windowMode === "around") return undefined;
+      const messages = conversation.messages.filter(
+        (message) =>
+          !message.streaming &&
+          !message.id.startsWith("thinking:") &&
+          !message.id.startsWith("ui-") &&
+          !message.id.startsWith("pending:"),
+      );
+      return messages.length > 0 ? messages : undefined;
+    }
+
     async function markAgentMessagesUnread(
       agentId: string,
       fromMessageId: string,
       serverId = activeServerId(),
     ): Promise<void> {
+      await markUnreadFromMessage(agentId, fromMessageId, serverId);
+    }
+
+    async function markUnreadFromMessage(agentId: string, fromMessageId: string, serverId: string): Promise<boolean> {
+      flushConversationDeltas();
       const requestKey = agentConversationKey(serverId, agentId);
       heldUnreadAgentChats.add(requestKey);
+      const conversation = conversations[agentId];
+      const rollback = holdReadState(
+        agentId,
+        serverId,
+        markedUnreadState(conversation?.messages ?? [], fromMessageId, isIncomingAgentMessage, conversation?.read),
+      );
       const operation: Promise<void> = (conversationReadOperations.get(requestKey) ?? Promise.resolve())
         .catch(() => undefined)
         .then(async () => {
@@ -1233,9 +1304,12 @@ const Conversation = createSimpleContext({
       conversationReadOperations.set(requestKey, operation);
       try {
         await operation;
+        return true;
       } catch (error) {
         heldUnreadAgentChats.delete(requestKey);
+        rollback();
         appendUiError(agentId, error, currentText().t("chat.errorStatus.readState"), serverId);
+        return false;
       } finally {
         if (conversationReadOperations.get(requestKey) === operation) conversationReadOperations.delete(requestKey);
       }
@@ -1283,12 +1357,27 @@ const Conversation = createSimpleContext({
       const reportFailure = (error: unknown) =>
         appendUiError(agentId, error, currentText().t("chat.errorStatus.readState"), serverId);
       const readOwnChat = async () => {
-        const page = await conversationPort().agent.readConversationPage(
-          { agentId, anchor: { type: "latest" }, limit: 1 },
+        const loadedMessageId = serverId === activeServerId() ? loadedLatestMessages(agentId)?.at(-1)?.id : undefined;
+        const rollback = holdReadState(
+          agentId,
           serverId,
+          markedReadState(loadedMessageId ?? conversations[agentId]?.read?.throughMessageId ?? null),
         );
-        const latestMessageId = page.messages.at(-1)?.id;
-        if (latestMessageId) await markAgentMessagesRead(agentId, latestMessageId, serverId);
+        try {
+          const latestMessageId =
+            loadedMessageId ??
+            (
+              await conversationPort().agent.readConversationPage(
+                { agentId, anchor: { type: "latest" }, limit: 1 },
+                serverId,
+              )
+            ).messages.at(-1)?.id;
+          if (latestMessageId) await markAgentMessagesRead(agentId, latestMessageId, serverId);
+          else rollback();
+        } catch (error) {
+          rollback();
+          throw error;
+        }
       };
       await Promise.all([
         (unreadReplies()[agentId] ?? 0) > 0 ? readOwnChat().catch(reportFailure) : undefined,
@@ -1304,14 +1393,22 @@ const Conversation = createSimpleContext({
     }
 
     async function markAgentChatUnread(agentId: string, serverId = activeServerId()): Promise<void> {
+      const loaded = serverId === activeServerId() ? loadedLatestMessages(agentId) : undefined;
+      const loadedReply = loaded?.findLast(isIncomingAgentMessage);
+      if (loadedReply) {
+        await markUnreadFromMessage(agentId, loadedReply.id, serverId);
+        return;
+      }
+      const rollback = holdReadState(agentId, serverId, heldUnreadState(conversations[agentId]?.read));
       try {
         const page = await conversationPort().agent.readConversationPage(
           { agentId, anchor: { type: "latest" }, limit: LATEST_PAGE_SIZE },
           serverId,
         );
         const latestReply = latestIncomingConversationMessage(page.messages);
-        if (latestReply) await markAgentMessagesUnread(agentId, latestReply.id, serverId);
+        if (!latestReply || !(await markUnreadFromMessage(agentId, latestReply.id, serverId))) rollback();
       } catch (error) {
+        rollback();
         appendUiError(agentId, error, currentText().t("chat.errorStatus.readState"), serverId);
       }
     }
@@ -1345,6 +1442,7 @@ const Conversation = createSimpleContext({
       document.removeEventListener("visibilitychange", applyPendingConversations);
       cancelConversationFrame?.();
       cancelDeltaFrame?.();
+      cancelRuntimeReplyFrame?.();
     });
 
     return {
