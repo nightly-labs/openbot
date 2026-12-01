@@ -10,7 +10,7 @@ self-hosted runners with the label `openbot-ci`. The files are in
 
 | Runners | Jobs |
 | --- | --- |
-| `openbot-ci` (self-hosted, Linux VMs) | All CI jobs except `deploy-production`. Also Changelog, and Vulnerability scan except its weekly run |
+| `openbot-ci` (self-hosted, Linux VMs) | All CI jobs except `deploy-production`. Also Changelog, and Vulnerability scan except its daily run |
 | `ubuntu-latest` (GitHub) | `deploy-production` (production secrets), CLA and Contribution policy (`pull_request_target`), the NorbiAI `authorize` job, scheduled runs, all other workflows |
 | `self-hosted` Macs | NorbiAI review, Provider live E2E |
 

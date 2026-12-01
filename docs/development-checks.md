@@ -142,6 +142,14 @@ All CI jobs except `deploy-production`, and the Changelog and Vulnerability scan
 run on the self-hosted `openbot-ci` runners instead of `ubuntu-latest`. The repository variable `CI_SELF_HOSTED` turns this on. Pull requests from forks
 and Dependabot always use `ubuntu-latest`. See [CI runners](ci-runners.md).
 
+The `Vulnerability scan` workflow is not a required check. On a pull request, it runs only when a
+`bun.lock`, a `package.json` or `osv-scanner.toml` changes. It scans the pull request and its base
+branch, and fails only on a vulnerability with CVSS 7.0 or more that the pull request adds. A daily
+run and each dependency change on `main` scan all lockfiles. When they find a vulnerability with
+CVSS 7.0 or more, they open or update the issue "OSV-Scanner finds vulnerabilities on main"; the next
+run without them closes it. Fix it with a version bump, or with a reviewed exception that has an end
+date in `osv-scanner.toml`.
+
 The `Provider CLI canary` workflow is not a pull request check. It runs every six hours on the newest
 upstream provider CLIs, which reach users without an OpenBot release; see
 [Provider CLI updates](architecture/providers.md#provider-cli-updates).
