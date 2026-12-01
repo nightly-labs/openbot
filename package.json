@@ -708,7 +708,7 @@
     "smol-toml": "catalog:",
     "solid-js": "2.0.3",
     "tldts": "7.4.19",
-    "ws": "8.22.0",
+    "ws": "8.23.0",
     "yaml": "catalog:",
     "zod": "catalog:"
   },
@@ -795,6 +795,24 @@
   "overrides": {
     "shell-quote": "1.12.0",
     "proxy-addr": "2.0.8",
-    "cross-spawn": "7.1.2"
+    "cross-spawn": "7.1.2",
+    "@cloudflare/vite-plugin": {
+      "ws": "8.23.0"
+    },
+    "@react-native/dev-middleware": {
+      "ws": "7.5.14"
+    },
+    "metro": {
+      "ws": "7.5.14"
+    },
+    "miniflare": {
+      "ws": "8.23.0"
+    },
+    "react-devtools-core": {
+      "ws": "7.5.14"
+    },
+    "react-native": {
+      "ws": "7.5.14"
+    }
   }
 }
