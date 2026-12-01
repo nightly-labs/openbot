@@ -120,20 +120,18 @@ export function nextActions(
       const source = latest.get(edge.from);
       return source !== undefined && (current === undefined || source.sequence > current.sequence);
     };
-    const nextPass = back.some((edge) => {
+    const fresh = (edge: WorkflowEdge) => {
       const source = latest.get(edge.from);
       return source !== undefined && edgeActive(edge, source) && newer(edge);
-    });
+    };
+    const nextPass = back.some(fresh);
     const inputChanges = ahead.some((edge) => newer(edge) || thisRound.has(edge.from));
     if (current && !nextPass && !inputChanges) continue;
     due.add(nodeId);
     if (!current || inputChanges) thisRound.add(nodeId);
     if (ahead.some((edge) => due.has(edge.from) || isWaiting(latest.get(edge.from)))) continue;
     const outside = (before.get(nodeId) ?? []).length > edges.length;
-    const answered = edges.some((edge) => {
-      const source = latest.get(edge.from);
-      return source !== undefined && edgeActive(edge, source);
-    });
+    const answered = edges.some(fresh);
     if (!answered && (ahead.length > 0 || outside)) {
       actions.push({ nodeId, action: "skip" });
       continue;
