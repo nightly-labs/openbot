@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/provider";
 
 export const messages = {
   "error.provider.mcpConfig":
-    "OpenBot ไม่สามารถลงทะเบียนเซิร์ฟเวอร์ MCP ในการกำหนดค่า Codex ได้ ตรวจสอบว่า config.toml ของ Codex ถูกต้องและเขียนได้ แล้วรีสตาร์ท OpenBot",
+    "OpenBot ไม่สามารถลงทะเบียนเซิร์ฟเวอร์ MCP ในการกำหนดค่า Codex ได้ ตรวจสอบว่า config.toml ของ Codex ถูกต้องและเขียนได้ แล้วรีสตาร์ต OpenBot",
   "error.provider.computerUseConfig":
-    "OpenBot ไม่สามารถลงทะเบียนควบคุมคอมพิวเตอร์ในการกำหนดค่า Codex ได้ ตรวจสอบว่า config.toml ของ Codex ถูกต้องและเขียนได้ แล้วรีสตาร์ท OpenBot หากต้องการทำงานต่อโดยไม่ใช้ควบคุมคอมพิวเตอร์ ให้ปิดในการตั้งค่าเพื่อนร่วมทีม",
+    "OpenBot ไม่สามารถลงทะเบียนควบคุมคอมพิวเตอร์ในการกำหนดค่า Codex ได้ ตรวจสอบว่า config.toml ของ Codex ถูกต้องและเขียนได้ แล้วรีสตาร์ต OpenBot หากต้องการทำงานต่อโดยไม่ใช้ควบคุมคอมพิวเตอร์ ให้ปิดในการตั้งค่าเพื่อนร่วมทีม",
   "error.provider.codexUnresponsive": "Codex หยุดตอบสนอง OpenBot จึงปิดโปรเซสของ Codex",
   "error.provider.acpUnresponsive": "{provider} ไม่ตอบกลับภายในเวลาที่กำหนด OpenBot จึงปิดโปรเซสของ {provider}",
   "error.provider.acpSignInLost": "{provider} สูญเสียการลงชื่อเข้าใช้ OpenBot จึงปิดโปรเซส ส่งข้อความอีกครั้ง",
@@ -166,9 +166,9 @@ export const messages = {
     "{provider} ไม่ตอบกลับภายในเวลาที่กำหนด คอมพิวเตอร์อาจทำงานหนักอยู่ รีเฟรชผู้ให้บริการเพื่อลองอีกครั้ง",
   "error.provider.stoppedBeforeStart": "{provider} หยุดก่อนข้อความนี้จะเริ่ม ส่งข้อความอีกครั้ง",
   "error.provider.sessionStartTimedOut":
-    "{provider} ไม่ได้เปิดแชทใหม่ภายในเวลาที่กำหนด ข้อความนี้จึงไม่ได้เริ่ม บนคอมพิวเตอร์ที่รัน OpenBot ให้เปิด “ผู้ให้บริการ” เลือก {provider} แล้วคลิก “รีสตาร์ท” จากนั้นลองอีกครั้ง",
+    "{provider} ไม่ได้เปิดแชทใหม่ภายในเวลาที่กำหนด ข้อความนี้จึงไม่ได้เริ่ม บนคอมพิวเตอร์ที่รัน OpenBot ให้เปิด “ผู้ให้บริการ” เลือก {provider} แล้วคลิก “รีสตาร์ต” จากนั้นลองอีกครั้ง",
   "error.provider.sessionResumeTimedOut":
-    "{provider} ไม่ได้เปิดแชทนี้ภายในเวลาที่กำหนด ข้อความนี้จึงไม่ได้เริ่ม บนคอมพิวเตอร์ที่รัน OpenBot ให้เปิด “ผู้ให้บริการ” เลือก {provider} แล้วคลิก “รีสตาร์ท” จากนั้นลองอีกครั้ง",
+    "{provider} ไม่ได้เปิดแชทนี้ภายในเวลาที่กำหนด ข้อความนี้จึงไม่ได้เริ่ม บนคอมพิวเตอร์ที่รัน OpenBot ให้เปิด “ผู้ให้บริการ” เลือก {provider} แล้วคลิก “รีสตาร์ต” จากนั้นลองอีกครั้ง",
   "error.provider.acpSessionOpenTimedOut": "{provider} ไม่ได้เปิดแชทนี้ภายในเวลาที่กำหนด ข้อความนี้จึงไม่ได้เริ่ม ส่งข้อความอีกครั้ง",
   "error.provider.serviceUnreachable":
     "{provider} เชื่อมต่อบริการของตัวเองไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต OpenBot จะลองอีกครั้ง",
@@ -189,7 +189,7 @@ export const messages = {
   "error.provider.codeLoginUnsupported":
     "เซิร์ฟเวอร์นี้ลงชื่อเข้าใช้ด้วยรหัสที่วางไม่ได้ ลงชื่อเข้าใช้บนคอมพิวเตอร์เซิร์ฟเวอร์ในเบราว์เซอร์ของเครื่องนั้น",
   "error.provider.claudeLoginNotSaved":
-    "Claude บันทึกการลงชื่อเข้าใช้บน Mac ไม่ได้ รีสตาร์ท Mac ที่รัน OpenBot แล้วเชื่อมต่อ Claude อีกครั้ง",
+    "Claude บันทึกการลงชื่อเข้าใช้บน Mac ไม่ได้ รีสตาร์ต Mac ที่รัน OpenBot แล้วเชื่อมต่อ Claude อีกครั้ง",
   "error.provider.cliBusyRetry": "{provider} CLI กำลังทำงานในรอบหนึ่งอยู่ รอให้เสร็จ แล้วลองอีกครั้ง",
   "error.provider.cliSigningIn": "{provider} CLI กำลังลงชื่อเข้าใช้ ลงชื่อเข้าใช้ให้เสร็จหรือยกเลิก แล้วอัปเดต",
   "error.provider.cliBusyUpdate": "{provider} CLI กำลังทำงานในรอบหนึ่งอยู่ รอให้เสร็จ แล้วอัปเดต",
@@ -267,7 +267,7 @@ export const messages = {
   "error.provider.codexThreadInUse":
     "แอป Codex อื่นเปิดแชทนี้อยู่ เช่น แอปเดสก์ท็อป Codex, Codex CLI หรือส่วนขยาย IDE มีเพียงแอปเดียวเท่านั้นที่เขียนแชท Codex ได้ในแต่ละครั้ง ปิดแชทในแอปนั้น แล้วส่งข้อความอีกครั้ง",
   "error.provider.realtimeLimitZero":
-    "Linux หยุดผู้ให้บริการเพราะ OpenBot มีขีดจำกัด CPU แบบเรียลไทม์เป็น 0 ขีดจำกัดนี้มาจากระบบของคุณ ติดตั้งและเริ่ม rtkit (`rtkit-daemon`) รัน `systemctl --user restart xdg-desktop-portal` แล้วรีสตาร์ท OpenBot การรีสตาร์ท xdg-desktop-portal อย่างเดียวไม่ช่วยหากไม่มี rtkit",
+    "Linux หยุดผู้ให้บริการเพราะ OpenBot มีขีดจำกัด CPU แบบเรียลไทม์เป็น 0 ขีดจำกัดนี้มาจากระบบของคุณ ติดตั้งและเริ่ม rtkit (`rtkit-daemon`) รัน `systemctl --user restart xdg-desktop-portal` แล้วรีสตาร์ต OpenBot การรีสตาร์ต xdg-desktop-portal อย่างเดียวไม่ช่วยหากไม่มี rtkit",
   "error.provider.cpuUnsupported": "โปรเซสเซอร์ของคอมพิวเตอร์เครื่องนี้รันผู้ให้บริการนี้ไม่ได้ ใช้ผู้ให้บริการอื่น",
   "error.provider.largeMemoryPages":
     "ผู้ให้บริการนี้รันบนเคอร์เนล Linux นี้ไม่ได้ เพราะเคอร์เนลใช้หน้าหน่วยความจำที่ใหญ่กว่า 4 KiB เช่นบน Raspberry Pi 5 หรือ Asahi Linux ใช้เคอร์เนลที่มีหน้าขนาด 4 KiB หรือผู้ให้บริการอื่น",
@@ -304,7 +304,7 @@ export const messages = {
   "error.provider.antigravityMissing": "ยังไม่ได้ดาวน์โหลด Gemini ดาวน์โหลดใน OpenBot เพื่อดำเนินการต่อ",
   "error.provider.antigravityNotStarted": "พบเซิร์ฟเวอร์ Gemini แต่อ่านเวอร์ชันไม่ได้",
   "error.provider.antigravityOverrideInvalid":
-    "เซิร์ฟเวอร์ Gemini ใน OPENBOT_ANTIGRAVITY_PATH หายไปหรือเรียกใช้ไม่ได้ แก้ไขพาธหรือนำตัวแปรออก แล้วรีสตาร์ท OpenBot",
+    "เซิร์ฟเวอร์ Gemini ใน OPENBOT_ANTIGRAVITY_PATH หายไปหรือเรียกใช้ไม่ได้ แก้ไขพาธหรือนำตัวแปรออก แล้วรีสตาร์ต OpenBot",
   "error.provider.antigravityVersionUnreadable": "อ่านเวอร์ชันของเซิร์ฟเวอร์ Gemini ไม่ได้",
   "error.provider.antigravitySignIn": "ลงชื่อเข้าใช้ด้วย Google เพื่อใช้ Gemini",
   "error.provider.antigravityModelAtCapacity":
@@ -382,7 +382,7 @@ export const messages = {
   "error.provider.hermesProviderFailed":
     "Hermes ทำรอบนี้ไม่เสร็จเพราะผู้ให้บริการโมเดลส่งข้อผิดพลาดกลับมา ทำตามข้อความของผู้ให้บริการด้านล่าง หรือเลือกโมเดลอื่นให้เอเจนต์นี้ แล้วส่งข้อความอีกครั้ง\n{detail}",
   "error.provider.hermesRefused":
-    "Hermes ปฏิเสธข้อความนี้ก่อนเริ่มทำงาน ส่งอีกครั้ง หาก Hermes ปฏิเสธทุกข้อความ ให้รีสตาร์ท OpenBot บนคอมพิวเตอร์ที่รันเอเจนต์นี้",
+    "Hermes ปฏิเสธข้อความนี้ก่อนเริ่มทำงาน ส่งอีกครั้ง หาก Hermes ปฏิเสธทุกข้อความ ให้รีสตาร์ต OpenBot บนคอมพิวเตอร์ที่รันเอเจนต์นี้",
   "error.provider.hermesConnectionLost":
     "Hermes ขาดการเชื่อมต่อระหว่างข้อความนี้ จึงไม่ทราบว่างานเสร็จหรือไม่ ตรวจสอบว่าเอเจนต์ทำอะไรไปแล้วก่อนส่งข้อความอีกครั้ง",
   "error.provider.copilotThinkingRejected":
@@ -443,7 +443,7 @@ export const messages = {
   "error.provider.opencodeSessionMissing":
     "OpenCode ไม่พบเซสชันที่บันทึกไว้ของแชทนี้ OpenBot เริ่มเซสชัน OpenCode ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
   "error.provider.grokSignIn": "รัน `grok login` หรือตั้งค่า XAI_API_KEY เพื่อใช้ Grok",
-  "error.provider.acpSignInNoStart": "ผู้ให้บริการไม่เริ่มทำงาน จึงเริ่มลงชื่อเข้าใช้ไม่ได้ ลองอีกครั้ง หรือรีสตาร์ท OpenBot",
+  "error.provider.acpSignInNoStart": "ผู้ให้บริการไม่เริ่มทำงาน จึงเริ่มลงชื่อเข้าใช้ไม่ได้ ลองอีกครั้ง หรือรีสตาร์ต OpenBot",
   "error.provider.acpSignInTimedOut": "การลงชื่อเข้าใช้หมดเวลา",
   "error.provider.acpSignInStopped": "การลงชื่อเข้าใช้หยุดก่อนเสร็จสมบูรณ์",
   "error.provider.geminiNoBrowserUseCode":
@@ -539,7 +539,7 @@ export const messages = {
   "error.provider.nativeNotStarted":
     "OpenBot พบ {provider} ที่คุณติดตั้งไว้ แต่เริ่มทำงานไม่ได้ อัปเดตหรือติดตั้ง {provider} ใหม่ แล้วลองอีกครั้ง",
   "error.provider.nativeManagedNotStarted":
-    "{provider} เริ่มทำงานไม่ได้บนคอมพิวเตอร์ที่รันเซิร์ฟเวอร์นี้ รีสตาร์ท OpenBot บนคอมพิวเตอร์เครื่องนั้น หากยังเริ่มไม่ได้ ให้เลือก ช่วยเหลือ > รายงานปัญหา",
+    "{provider} เริ่มทำงานไม่ได้บนคอมพิวเตอร์ที่รันเซิร์ฟเวอร์นี้ รีสตาร์ต OpenBot บนคอมพิวเตอร์เครื่องนั้น หากยังเริ่มไม่ได้ ให้เลือก ช่วยเหลือ > รายงานปัญหา",
   "error.provider.nativeVersionUnreadable": "อ่านเวอร์ชันของ {provider} CLI ไม่ได้",
   "error.provider.piSessionBusy": "รอให้รอบ Pi ปัจจุบันเสร็จ",
   "error.provider.acpSessionBusy": "{provider} ยังจบรอบที่หยุดไปไม่เสร็จ ลองอีกครั้งในอีกสักครู่",
@@ -547,6 +547,7 @@ export const messages = {
   "error.provider.acpSessionStale": "{provider} โหลดแชทนี้เวอร์ชันล่าสุดไม่ได้ ส่งข้อความอีกครั้ง",
   "error.provider.acpModelNotOffered": "ตอนนี้ {provider} ไม่มี {model} ให้ใช้ เลือกโมเดลอื่นให้เอเจนต์นี้ แล้วลองอีกครั้ง",
   "error.provider.piStopped": "Pi ไม่ได้ทำงานอยู่ เชื่อมต่อ Pi แล้วลองอีกครั้ง",
+  "error.provider.piStartTimeout": "{provider} ใช้เวลาเริ่มทำงานนานเกินไป รีสตาร์ต {provider} เพื่อลองอีกครั้ง",
   "error.provider.piSessionMissing": "ไม่มีไฟล์เซสชัน Pi บนคอมพิวเตอร์เครื่องนี้",
   "error.provider.piResumeCancelled": "Pi ยกเลิกการกลับมาทำเซสชันต่อ ลองอีกครั้ง",
   "error.provider.piSessionIdentity": "Pi ส่งเซสชันอื่นกลับมา ไม่ได้แทนที่เซสชันที่บันทึกไว้",

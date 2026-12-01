@@ -27,6 +27,7 @@ export const messages = {
   "usage.sessions": { other: "{sessions} เซสชัน" },
   "usage.costEstimate": "ประมาณการ API · USD",
   "usage.knownTokens": "โทเค็นที่ทราบ ไม่รวมการอ่านแคช",
+  "usage.missingUsage": "บางรอบของ {providers} ไม่มีข้อมูลโทเค็น ยอดรวมเหล่านี้ไม่รวมรอบดังกล่าว",
   "usage.provider.shareOfCost": "{share} ของค่าใช้จ่ายที่ทราบ",
   "usage.provider.shareOfTokens": "{share} ของโทเค็นที่ทราบ",
   "usage.dailyCost": "ค่าใช้จ่ายรายวัน",

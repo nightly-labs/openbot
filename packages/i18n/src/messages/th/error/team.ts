@@ -125,7 +125,7 @@ export const messages = {
   "error.team.hostTimezoneUnsupported": "การเชื่อมต่อนี้ไม่รองรับเขตเวลาของเซิร์ฟเวอร์",
   "error.team.hostSignalHomeUnsupported": "การเชื่อมต่อนี้ไม่รองรับการเลือกเซิร์ฟเวอร์ Signal",
   "error.team.hostVoiceModelUnsupported": "การเชื่อมต่อนี้ไม่รองรับโมเดลรู้จำเสียงพูดของเซิร์ฟเวอร์",
-  "error.team.hostRestartUnsupported": "การเชื่อมต่อนี้ไม่รองรับการรีสตาร์ทเซิร์ฟเวอร์",
+  "error.team.hostRestartUnsupported": "การเชื่อมต่อนี้ไม่รองรับการรีสตาร์ตเซิร์ฟเวอร์",
   "error.team.ownerTransferUnsupported": "เซิร์ฟเวอร์นี้ไม่รองรับการโอนความเป็นเจ้าของ",
   "error.team.hostKeyRotationUnsupported": "การเชื่อมต่อนี้ไม่รองรับการเปลี่ยนคีย์เซิร์ฟเวอร์",
   "error.team.localServersUnsupported": "การเชื่อมต่อนี้ไม่รองรับเซิร์ฟเวอร์บนคอมพิวเตอร์นี้",

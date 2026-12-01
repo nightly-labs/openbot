@@ -90,6 +90,7 @@ export const messages = {
   "error.agent.copyNameFailed": "OpenBot สร้างชื่อที่ไม่ซ้ำสำหรับสำเนาเอเจนต์ไม่สำเร็จ",
   "error.agent.endpointRemoved": "เอนด์พอยต์ที่เอเจนต์นี้ใช้ถูกนำออกแล้ว เลือกโมเดลอื่นให้เอเจนต์นี้",
   "error.agent.turnStalled": "{provider} หยุดตอบสนอง OpenBot จึงจบรอบนี้ ส่งข้อความอีกครั้ง หรือเลือกโมเดลอื่น",
+  "error.agent.stepStalled": "ขั้นตอน “{detail}” ไม่มีความคืบหน้าเป็นเวลานาน OpenBot จึงจบรอบนี้ ส่งข้อความอีกครั้ง",
   "error.agent.promptCancelled": "{provider} ยกเลิกข้อความนี้ก่อนที่จะเริ่ม ส่งข้อความอีกครั้ง",
   "error.agent.toolLoopStopped": "{provider} ทำขั้นตอนที่ล้มเหลวซ้ำหลายครั้ง OpenBot จึงหยุดรอบนี้ ส่งข้อความอีกครั้ง หรือเลือกโมเดลอื่น",
   "error.agent.answerCutOff": "เอเจนต์หยุดก่อนตอบเสร็จ คำตอบจึงไม่สมบูรณ์ ส่งข้อความอีกครั้ง",

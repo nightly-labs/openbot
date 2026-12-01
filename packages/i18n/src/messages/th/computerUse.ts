@@ -20,10 +20,10 @@ export const messages = {
   "computerUse.ready.description": "OpenBot มองเห็นและใช้งานแอปบนคอมพิวเตอร์เครื่องนี้ได้ ระบบนี้ไม่ขอสิทธิ์เพิ่มเติม",
   "computerUse.limited.title": "การควบคุมคอมพิวเตอร์บนเดสก์ท็อปนี้มีข้อจำกัด",
   "computerUse.openSettingsFailed.title": "ไม่สามารถเปิดการตั้งค่าระบบได้",
-  "computerUse.restartRequired.title": "ต้องรีสตาร์ท",
+  "computerUse.restartRequired.title": "ต้องรีสตาร์ต",
   "computerUse.restartRequired.description":
-    "macOS ยังบล็อกการคลิกและการพิมพ์ หากยังเกิดขึ้นอีกหลังรีสตาร์ท ให้นำ OpenBot ออกจาก “การช่วยการเข้าถึง” แล้วเพิ่มกลับเข้าไปใหม่",
-  "computerUse.restartRequired.action": "รีสตาร์ท OpenBot",
+    "macOS ยังบล็อกการคลิกและการพิมพ์ หากยังเกิดขึ้นอีกหลังรีสตาร์ต ให้นำ OpenBot ออกจาก “การช่วยการเข้าถึง” แล้วเพิ่มกลับเข้าไปใหม่",
+  "computerUse.restartRequired.action": "รีสตาร์ต OpenBot",
   "computerUse.compact.title": "เปิดใช้การควบคุมคอมพิวเตอร์",
   "computerUse.compact.description": "ให้ OpenBot มองเห็นและใช้งานแอปบนคอมพิวเตอร์เครื่องนี้",
   "computerUse.granted": "อนุญาตแล้ว",

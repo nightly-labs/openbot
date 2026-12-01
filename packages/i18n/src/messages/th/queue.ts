@@ -20,7 +20,6 @@ export const messages = {
   "queue.item.sendNowTooltip": "หยุดเอเจนต์และส่งข้อความนี้ทันที",
   "queue.item.sendNow": "ส่งทันที",
   "queue.item.notSteered": "ไม่ได้ปรับทิศทาง",
-  "queue.item.steerFallback.providerUnsupported": "ผู้ให้บริการนี้ปรับทิศทางรอบที่กำลังทำงานไม่ได้ ข้อความจึงรออยู่ในคิว",
   "queue.item.steerFallback.steerFailed": "ปรับทิศทางไม่สำเร็จ ข้อความจึงรออยู่ในคิว",
   "queue.item.steerFallback.routineRun": "มีงานประจำกำลังทำงานอยู่ ข้อความจึงรออยู่ในคิว",
   "queue.item.runAsTask": "เรียกใช้ในเธรดใหม่",

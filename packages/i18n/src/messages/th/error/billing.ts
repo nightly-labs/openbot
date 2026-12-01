@@ -4,8 +4,8 @@ import type { messages as source } from "../../en/error/billing";
 export const messages = {
   "error.billing.lifecycleFailed": "ไม่สามารถเปลี่ยนแพ็กเกจของเซิร์ฟเวอร์ได้ รีเฟรชหน้าการเรียกเก็บเงินแล้วลองอีกครั้ง",
   "error.billing.confirmMismatch": "พิมพ์ชื่อเซิร์ฟเวอร์เพื่อลบ",
-  "error.billing.restartBusy": "เซิร์ฟเวอร์รีสตาร์ทตอนนี้ไม่ได้ ลองอีกครั้งในอีกหนึ่งนาที",
-  "error.billing.restartUnavailable": "รีสตาร์ทเซิร์ฟเวอร์นี้จากที่นี่ไม่ได้ ติดต่อฝ่ายสนับสนุน",
+  "error.billing.restartBusy": "เซิร์ฟเวอร์รีสตาร์ตตอนนี้ไม่ได้ ลองอีกครั้งในอีกหนึ่งนาที",
+  "error.billing.restartUnavailable": "รีสตาร์ตเซิร์ฟเวอร์นี้จากที่นี่ไม่ได้ ติดต่อฝ่ายสนับสนุน",
   "error.billing.planRequired": "แพ็กเกจของเซิร์ฟเวอร์นี้สิ้นสุดแล้ว ต่ออายุเพื่อเริ่มเซิร์ฟเวอร์",
   "error.billing.planSoldOut": "แพ็กเกจนี้ขายหมดแล้ว เลือกแพ็กเกจอื่น",
   "error.billing.storageUnavailable": "พื้นที่จัดเก็บนี้ไม่พร้อมใช้งานสำหรับเซิร์ฟเวอร์นี้",
