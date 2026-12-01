@@ -108,7 +108,7 @@ export const messages = {
   "browser.secret.failed": "無法完成該請求，請檢查連線後重試。",
   "browser.secret.ended": "此登入請求已結束。請讓助手再試一次。",
   "browser.secret.vaultSkip.agentScript":
-    "由於助手在此頁面上執行了指令碼，OpenBot 沒有使用你儲存的登入資訊。如需使用，請讓助手重新載入頁面後再試一次。",
+    "由於助手在此網站上執行了指令碼，OpenBot 沒有使用你儲存的登入資訊。如需使用，請關閉此網站的其他分頁，然後讓助手重新載入頁面後再試一次。",
   "browser.secret.vaultSkip.fieldKind": "由於助手在頁面上選擇了錯誤的欄位，OpenBot 沒有使用你儲存的登入資訊。",
   "browser.secret.vaultSkip.loginChoice":
     "由於助手沒有選擇此網站已儲存的任何一個登入資訊，OpenBot 沒有使用已儲存的登入資訊。請告訴助手要使用哪個帳戶。",

@@ -182,6 +182,9 @@ export const messages = {
   "mobile.settings.liveActivities.footer": "OpenBot 執行時，在鎖屏和靈動島上顯示助手的工作、訊息、提問和審批。",
   "mobile.settings.liveActivities.toggle": "顯示助手活動",
   "mobile.settings.liveActivities.retry": "重試儲存即時活動設定",
+  "mobile.settings.liveUpdates.title": "即時更新",
+  "mobile.settings.liveUpdates.footer": "在狀態列和鎖屏上顯示助手的工作、訊息、提問和審批。",
+  "mobile.settings.liveUpdates.retry": "重試儲存即時更新設定",
   "mobile.settings.notifications.title": "通知",
   "mobile.settings.notifications.toggle": "允許通知",
   "mobile.settings.notifications.footer":
