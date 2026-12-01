@@ -173,6 +173,7 @@ export interface AcpFlavor {
   mcpListLimit?: { ms: number; since: string };
   relayStdioMcpServers?: true | "unconfined";
   mcpServerFailure?(method: string, params: DynamicRecord): AcpMcpServerFailure | null;
+  mcpStartupWait?: { ms: number; ready(method: string, params: DynamicRecord): string | null };
   mcpServerName?(name: string): string;
   ownMcpServerNames?(cwd: string, argv: readonly string[]): readonly string[];
   mcpServerLimit?: number;
@@ -275,12 +276,19 @@ function grokMcpServerFailure(method: string, params: DynamicRecord): AcpMcpServ
   return { sessionId: params.sessionId, name: params.name, reason };
 }
 
+const GROK_MCP_STARTUP_WAIT_MS = 10_000;
+
+function grokMcpStartedSession(method: string, params: DynamicRecord): string | null {
+  return method === "x.ai/mcp_initialized" && typeof params.sessionId === "string" ? params.sessionId : null;
+}
+
 export const GROK_ACP_FLAVOR: AcpFlavor = {
   mediaTools: { kind: grokMediaKind, item: grokMediaItem, permitted: grokMediaToolKind },
   promptUsage: (response) => (isRecord(response._meta) && isRecord(response._meta.usage) ? response._meta.usage : null),
   emptyAnswerError: /\bempty response from model\b/u,
   emptyAnswerFailure: noAnswerUnlessPlanOrCompaction,
   mcpServerFailure: grokMcpServerFailure,
+  mcpStartupWait: { ms: GROK_MCP_STARTUP_WAIT_MS, ready: grokMcpStartedSession },
   mcpServerName: grokMcpServerName,
   relayStdioMcpServers: "unconfined",
   restoreFailure: (error) =>
