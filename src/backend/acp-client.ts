@@ -181,6 +181,14 @@ const SESSION_STATE_UPDATES: ReadonlySet<SessionUpdate["sessionUpdate"]> = new S
   "user_message_chunk",
 ]);
 
+const PROMPT_CONFIRMING_UPDATES: ReadonlySet<SessionUpdate["sessionUpdate"]> = new Set([
+  "user_message_chunk",
+  "agent_message_chunk",
+  "agent_thought_chunk",
+  "tool_call",
+  "tool_call_update",
+]);
+
 const MODEL_RETRY_STATUS = {
   unreachable: "status.provider.modelRetryUnreachable",
   outOfMemory: "status.provider.modelRetryOutOfMemory",
@@ -248,6 +256,7 @@ interface AcpTurn {
   thought: string;
   thoughtStarted: boolean;
   receivedOutput: boolean;
+  promptConfirmed: boolean;
   reasoned: boolean;
   showedPlanOrCompaction: boolean;
   interruptedAnswer: string | null;
@@ -356,6 +365,7 @@ interface AcpThread {
   backgroundUntil: number;
   backgroundUpdatedAt: string | null;
   backgroundSkipUntil: number;
+  promptUnconfirmed: boolean;
   backgroundReplay: Deferred.Deferred<void> | null;
   workHold: { since: number; changedAt: number } | null;
   wakesAfterCommands: boolean;
@@ -2058,7 +2068,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             if (this.#flavor.mcpServersLoadWithSession && !mcp.reached())
               throw new Error(sourceText("error.provider.acpMcpNotLoaded", { provider: this.#label }));
             mcp.setThreadId(id);
-            const kept = resume && this.#flavor.reopenKeepsPrompts ? this.#threads.released(id) : undefined;
+            const held = this.#flavor.keepsFailedPrompts ? this.#threads.get(id) : undefined;
+            const kept =
+              resume && this.#flavor.reopenKeepsPrompts
+                ? ((held?.promptUnconfirmed === false ? held : undefined) ?? this.#threads.released(id))
+                : undefined;
             const thread: AcpThread = {
               id,
               cwd,
@@ -2091,6 +2105,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               backgroundUntil: 0,
               backgroundUpdatedAt: null,
               backgroundSkipUntil: 0,
+              promptUnconfirmed: false,
               backgroundReplay: null,
               workHold: null,
               wakesAfterCommands: false,
@@ -2686,6 +2701,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       thought: "",
       thoughtStarted: false,
       receivedOutput: false,
+      promptConfirmed: false,
       reasoned: false,
       showedPlanOrCompaction: false,
       interruptedAnswer: null,
@@ -3482,6 +3498,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (!thread) return;
     const update = notification.update;
     const active = thread.activeTurn;
+    if (active && this.#confirmsPrompt(thread, update)) active.promptConfirmed = true;
     if (active && !this.#flavor.modelRetryUpdate?.(update)) {
       active.lastActivityAt = Date.now();
       active.modelRetries = 0;
@@ -4540,6 +4557,19 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     for (const turnId of turnIds) if (!this.#subagents.turns.has(turnId)) this.#subagentThreads.delete(turnId);
   }
 
+  #confirmsPrompt(thread: AcpThread, update: SessionUpdate): boolean {
+    if (Date.now() < thread.backgroundSkipUntil) return false;
+    if (PROMPT_CONFIRMING_UPDATES.has(update.sessionUpdate)) return true;
+    return this.#flavor.retryUpdate?.(update) != null || this.#flavor.modelRetryUpdate?.(update) === true;
+  }
+
+  #promptMayBeLost(thread: AcpThread, turn: AcpTurn, status: string, error: unknown): boolean {
+    if (status === "completed") return false;
+    if (!this.#flavor.keepsFailedPrompts) return status === "failed";
+    if (turn.sessionLost || isSessionNotFound(error, thread.id, this.#flavor)) return true;
+    return status === "failed" && !turn.promptConfirmed;
+  }
+
   readonly #completeTurn = Effect.fn("AcpAgentClient.completeTurn")(function* (
     this: AcpAgentClient,
     thread: AcpThread,
@@ -4554,10 +4584,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.completing = true;
     endAnswerWait(turn);
     if (this.#flavor.childSessionUpdates) yield* Effect.promise(() => new Promise<void>((next) => setImmediate(next)));
-    if (status === "failed") {
+    if (this.#promptMayBeLost(thread, turn, status, error)) {
       thread.instructionsSent = null;
       this.#turnContext.resend(thread.id);
     }
+    thread.promptUnconfirmed = status !== "completed" && !turn.unprompted && !turn.promptConfirmed;
     if (status !== "completed") thread.backgroundSkipUntil = Date.now() + ACP_STOPPED_OUTPUT_MS;
     if (status === "failed" && (turn.sessionLost || isSessionNotFound(error, thread.id, this.#flavor))) {
       this.#forgetMissingSession(thread.id);
