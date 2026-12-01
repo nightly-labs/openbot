@@ -211,10 +211,40 @@ Else it opens the agent's chat at once and reads the thread list from the host
 (`agent-tasks-v1`); when the thread is a side thread, it opens on top of that chat. While the app is
 on screen, a notification of the chat or the side thread that shows is not shown again.
 
+## Android Live Updates
+
+The Android app shows the same views as the iPhone Live Activities. The agent view and the voice
+conversation are ongoing notifications that ask Android to promote them
+(`setRequestPromotedOngoing`), so Android 16 and later show them as Live Updates in the status bar
+and on the lock screen. Older versions show them as ongoing notifications. `LiveUpdates.kt` in
+`apps/mobile/modules/android-notifications` builds them from the same props as the iOS widget:
+the title and the detail as big text, the rows or the unread agents as lines, the compact text as the
+status bar chip (`setShortCriticalText`), and up to three buttons, each an `openbot://` link that
+`+native-intent.tsx` reads as on iOS. Text that the widget shows as Markdown shows as plain text.
+`agent-live-activity.android.ts` and `voice-call-activity.android.ts` give `use-live-activity.ts` and
+`VoiceCallActivitySync` the same interface as the iOS loaders, so the publish, dismissal and restart
+rules are the same. The user can swipe the agent view away; then `isActive` is false, as for a
+dismissed Live Activity. An `AlarmManager` alarm at the stale time shows the stale text, as the
+widget does at its stale date.
+
+While the phone is away, the active host sends the updates through Firebase Cloud Messaging
+(`live-activity-push-android-v1`, `POST /v1/live-activity/android-registration`). The registration
+has the Firebase token instead of the APNs token and environment. `LiveActivityPushService` keeps it
+with the iOS registrations and builds and seals the props in the same way, with the same priority
+rules (`urgent` instead of priority 10). The host sends `{ token, sessionId, event, sealed, timestamp,
+staleAt, urgent }` to `POST /v2/remote/hosts/:hostId/android-live-update`. The Worker checks the
+credential, its own key in `LIVE_ACTIVITY_RATE_LIMITER` (`live-update:host:<hostId>`) and the session,
+and sends a data message with `liveUpdate` (`update` or `end`), `timestamp`, `staleAt` and `sealed`,
+with priority `HIGH` when `urgent`, a 15-minute TTL and the collapse key `openbot-live-update`.
+`OpenBotMessagingService.kt` gives the message to `LiveUpdates.applyPush`, which changes only a view
+that shows, ignores an update older than the last one, and opens the seal with the keys of the
+active host that the app writes into `live-update-keys.json`. A seal that it cannot open shows the
+fallback view as stale. A host advertises the capability only when it has an Android sender.
+
 ## Android notifications
 
 An Android phone gets the same notifications in the same conditions, through Firebase Cloud
-Messaging. Android has no Live Activity, so the host does not check one. The phone registers with
+Messaging. The host does not check the Android Live Update before it sends a notification. The phone registers with
 every connected server that supports `push-notifications-android-v1`
 (`POST /v1/push-notifications/android-registration`): the Firebase token of the app, the secret of
 that host, the language, the level, a mute end, the preview switch, and the sound. A registration
