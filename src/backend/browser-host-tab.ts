@@ -22,7 +22,7 @@ export interface BrowserHostTab {
   hasSharedBrowsingContext?: boolean;
   secretDocument?: boolean;
   secretShown?: boolean;
-  keptSecrets?: readonly string[];
+  keptSecrets?: readonly string[] | undefined;
   filledCard?: boolean;
   scriptedOrigins?: Set<string>;
   workerExposedOrigins?: Set<string>;
