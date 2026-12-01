@@ -19,8 +19,11 @@ apt-get install -y \
 curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
 echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
   > /etc/apt/sources.list.d/google-chrome.list
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /usr/share/keyrings/docker.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu noble stable" \
+  > /etc/apt/sources.list.d/docker.list
 apt-get update
-apt-get install -y google-chrome-stable
+apt-get install -y google-chrome-stable docker-ce-cli docker-compose-plugin
 
 useradd -m -s /bin/bash runner
 curl -fsSL -o /tmp/runner.tgz \
@@ -80,6 +83,7 @@ test -x /home/runner/actions-runner/bin/Runner.Listener
 test -x /usr/local/sbin/openbot-ci-boot
 test -x /usr/local/sbin/openbot-ci-job-guard.sh
 test -x /opt/google/chrome/chrome
+docker compose version
 test -x /home/runner/.bun/bin/bun
 test -d /home/runner/.bun/install/cache
 ls /opt/hostedtoolcache/node/*/x64.complete

@@ -10,8 +10,8 @@ self-hosted runners with the label `openbot-ci`. The files are in
 
 | Runners | Jobs |
 | --- | --- |
-| `openbot-ci` (self-hosted, Linux VMs) | All CI jobs except Surfaces and `deploy-production` |
-| `ubuntu-latest` (GitHub) | Surfaces (it uses Docker), `deploy-production` (production secrets), all other workflows |
+| `openbot-ci` (self-hosted, Linux VMs) | All CI jobs except `deploy-production`. Also Changelog, and Vulnerability scan except its weekly run |
+| `ubuntu-latest` (GitHub) | `deploy-production` (production secrets), CLA and Contribution policy (`pull_request_target`), the NorbiAI `authorize` job, scheduled runs, all other workflows |
 | `self-hosted` Macs | NorbiAI review, Provider live E2E |
 
 The `detect` job in `.github/workflows/ci.yml` runs on, and sets the output `ci_runner` to,
@@ -41,11 +41,15 @@ Macs.
 Each host also runs a validator or a node. Do not stop or change those services. The runners get
 what is left after the peak memory use of the last 7 days (sysstat), with headroom.
 
-| SSH host | CPU, memory | Also runs | Slots | `RUNNER_PREFIX` |
-| --- | --- | --- | --- | --- |
-| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 12 | `openbot-ci-1` |
-| `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (20 GB, no history before 2026-12-01) | 4 | `openbot-ci-2` |
-| `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 13 GB) | 5 | `openbot-ci-3` |
+| SSH host | CPU, memory | Also runs | Slots | `RUNNER_PREFIX` | `EXTRA_LABELS` |
+| --- | --- | --- | --- | --- | --- |
+| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 12 | `openbot-ci-1` | `openbot-ci-fast` |
+| `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (20 GB, no history before 2026-12-01) | 4 | `openbot-ci-2` | `openbot-ci-fast` |
+| `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 13 GB) | 5 | `openbot-ci-3` | none |
+
+API, Signal E2E, Team API and reverse actions E2E, and Provider fakes E2E ask for
+`openbot-ci-fast` too. Their time depends on the speed of one CPU core, and their timeouts are
+near their run time: on the 1700X, `Check API` took 784 s, and on the 3700X 542 s.
 
 The runner units are in `openbot-ci.slice` with `CPUWeight=50`. All slots together get one third of
 the CPU when `system.slice`, where the other services run, also needs it. The units have

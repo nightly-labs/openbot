@@ -267,7 +267,7 @@ jobs:
     name: Signal E2E
     needs: detect
     if: needs.detect.outputs.remote == 'true'
-    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci", "openbot-ci-fast"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -506,7 +506,7 @@ jobs:
     name: Team API and reverse actions E2E
     needs: detect
     if: needs.detect.outputs.desktop == 'true'
-    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci", "openbot-ci-fast"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -1221,7 +1221,7 @@ jobs:
     name: Provider fakes E2E
     needs: detect
     if: needs.detect.outputs.desktop == 'true'
-    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci", "openbot-ci-fast"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 10
     steps:
       - name: Check out repository
@@ -1441,7 +1441,7 @@ jobs:
     name: Surfaces
     needs: detect
     if: needs.detect.outputs.surfaces == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -1648,7 +1648,7 @@ jobs:
     name: API
     needs: detect
     if: needs.detect.outputs.api == 'true'
-    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci", "openbot-ci-fast"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     permissions:
       contents: read

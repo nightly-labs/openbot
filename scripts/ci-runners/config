@@ -1,5 +1,6 @@
 ORG=nightly-labs
 LABEL=openbot-ci
+EXTRA_LABELS=openbot-ci-fast
 RUNNER_PREFIX=openbot-ci-1
 RUNNER_GROUP_ID=1
 SLOTS=12

@@ -12,7 +12,8 @@ curl -fsSL -o "$WORK/cloud.img" "$CLOUD/noble-server-cloudimg-amd64.img"
 expected=$(awk '$2 == "*noble-server-cloudimg-amd64.img" {print $1}' "$WORK/SHA256SUMS")
 echo "$expected  $WORK/cloud.img" | sha256sum -c -
 
-release=$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest)
+release=$(curl -fsSL -H @<(printf "Authorization: Bearer %s\n" "$(cat /etc/openbot-ci/github-token)") \
+  https://api.github.com/repos/actions/runner/releases/latest)
 RUNNER_VERSION=$(jq -r '.tag_name' <<< "$release" | sed 's/^v//')
 RUNNER_SHA256=$(jq -r '.body' <<< "$release" | sed -n 's/.*<!-- BEGIN SHA linux-x64 -->\([0-9a-f]\{64\}\)<!-- END SHA linux-x64 -->.*/\1/p')
 [ ${#RUNNER_SHA256} -eq 64 ] || { echo "No runner checksum for $RUNNER_VERSION" >&2; exit 1; }
