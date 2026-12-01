@@ -33,6 +33,7 @@ export const messages = {
     many: "+{count} أخرى",
     other: "+{count} أخرى",
   },
+  "mobile.liveActivity.planStep": "الخطوة {current} من {total}",
   "mobile.liveActivity.question.fallback": "يحتاج {name} إلى إجابة.",
   "mobile.liveActivity.approval.fallback": "راجع الإجراء المطلوب قبل تنفيذه.",
   "mobile.liveActivity.takeover.fallback": "أكمل خطوة المتصفح ليتمكن الوكيل من المتابعة.",

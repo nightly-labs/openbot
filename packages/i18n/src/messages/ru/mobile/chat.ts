@@ -140,6 +140,9 @@ export const messages = {
   "mobile.chat.preview.openHint": "Открывает предпросмотр",
   "mobile.chat.preview.drawing": "Рисуем диаграмму…",
   "mobile.chat.preview.failed": "Не удалось нарисовать диаграмму.",
+  "mobile.chat.preview.diagramRemoteContent": "Эта диаграмма загружает изображение с другого сайта.",
+  "mobile.chat.preview.loadDiagram": "Загрузить диаграмму",
+  "mobile.chat.preview.runPage": "Запустить страницу",
   "mobile.chat.preview.options": "Параметры предпросмотра",
   "mobile.chat.preview.preview": "Предпросмотр",
   "mobile.chat.preview.code": "Код",
@@ -282,6 +285,8 @@ export const messages = {
   "mobile.chat.liveVoice.unmute": "Включить микрофон",
   "mobile.chat.liveVoice.interrupt": "Прервать",
   "mobile.chat.liveVoice.end": "Завершить голосовой разговор",
+  "mobile.chat.liveVoice.ended": "Голосовой разговор завершён",
+  "mobile.chat.liveVoice.open": "Открыть голосовой разговор",
   "mobile.chat.liveVoice.notSent": "Сообщение не отправлено. Скажите ещё раз.",
   "mobile.chat.liveVoice.offline": "Сервер не подключён. Разговор продолжится, когда он снова подключится.",
   "mobile.chat.liveVoice.speakFailed": "Не удалось прочитать ответ вслух.",
@@ -302,6 +307,9 @@ export const messages = {
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice остановлен",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "Разрешите OpenBot использовать микрофон в Настройках. Затем включите микрофон, чтобы повторить.",
+  "mobile.chat.liveVoice.gptCodexMissingTitle": "Живой голос GPT недоступен на этом сервере",
+  "mobile.chat.liveVoice.gptCodexMissing":
+    "ChatGPT не загружен на компьютер, на котором работает этот сервер, поэтому живой голос GPT не может запуститься. Этот чат использует голос этого телефона.",
   "mobile.chat.composer.addAttachment": "Добавить вложение",
   "mobile.chat.composer.ask": "Спросить: {name}",
   "mobile.chat.composer.stopFailed": "Не удалось остановить агента. Возможно, он уже закончил.",
@@ -469,7 +477,7 @@ export const messages = {
   "mobile.chat.browserSecret.signInBlockedBody":
     "Этот сайт не принимает вход с сервера. Откройте этот чат в приложении OpenBot для компьютера и войдите там.",
   "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot не смог до конца ввести пароль или код. Введите на странице недостающее. Затем обновите страницу и только потом нажмите «Готово».",
+    "OpenBot не смог до конца ввести пароль или код. Поля могут снова оказаться пустыми. Введите все значения ещё раз, пройдите проверку на странице, если она есть, и войдите. Затем обновите страницу и только потом нажмите «Готово».",
   "mobile.chat.browserSecret.takeoverFailed": "Не удалось выполнить запрос.",
   "mobile.chat.browserSecret.done": "Готово",
   "mobile.chat.browserSecret.submitOnce": "Однократная отправка на {origin}. Это значение не попадёт в чат.",
@@ -538,7 +546,8 @@ export const messages = {
   "mobile.chat.outbox.failedHold": "Не отправлено. Нажмите и удерживайте сообщение, чтобы повторить.",
   "mobile.chat.outbox.cancelSend": "Не отправлять",
   "mobile.chat.outbox.menuHint": "Показывает действия для этого сообщения.",
-  "mobile.chat.outbox.unconfirmed": "Не подтверждено. Проверьте чат, прежде чем отправлять сообщение снова.",
+  "mobile.chat.outbox.unconfirmed":
+    "Не подтверждено. Проверьте чат, затем нажмите и удерживайте сообщение, чтобы изменить или отменить его.",
   "mobile.chat.outbox.editFailed": "Не удалось открыть сообщение для изменения.",
   "mobile.chat.outbox.saveFailed":
     "Не удалось сохранить ожидающие сообщения на этом телефоне. Не закрывайте приложение, пока они не будут отправлены.",
@@ -610,6 +619,8 @@ export const messages = {
   "mobile.chat.history.syncing": "Проверка новых сообщений",
   "mobile.chat.history.loadFailed": "Не удалось загрузить историю чата",
   "mobile.chat.scrollToLatest": "К последнему сообщению",
+  "mobile.chat.keepWorking": "Продолжить работу",
+  "mobile.chat.keepWorkingMessage": "Продолжай работу над моим запросом с того места, где остановился.",
   "mobile.chat.agentUnavailable.title": "Агент недоступен",
   "mobile.chat.agentUnavailable.body": "Этого агента больше нет на выбранном сервере.",
   "mobile.chat.agentUnavailable.goBack": "Назад",
@@ -745,6 +756,21 @@ export const messages = {
   "mobile.chat.channelWork.waiting": "Ждёт вас в канале {channel}",
   "mobile.chat.channelWork.open": "{label}. Открывает канал.",
   "mobile.chat.viewOnly": "Вы можете только просматривать этого агента.",
+  "mobile.chat.locationRequest.share": "Поделиться один раз",
+  "mobile.chat.locationRequest.decline": "Не делиться",
+  "mobile.chat.locationRequest.alwaysAllow": "Разрешать всегда",
+  "mobile.chat.locationRequest.alwaysAllowed":
+    "Этот агент получает ваше местоположение без вопроса, пока вы пользуетесь приложением.",
+  "mobile.chat.locationRequest.askEveryTime": "Спрашивать каждый раз",
+  "mobile.chat.locationRequest.locating": "Определяем ваше местоположение…",
+  "mobile.chat.locationRequest.private": "Текущее местоположение телефона будет отправлено этому агенту один раз.",
+  "mobile.chat.locationRequest.shared": "Местоположение отправлено",
+  "mobile.chat.locationRequest.declined": "Не отправлено",
+  "mobile.chat.locationRequest.unavailable": "Телефону не удалось определить местоположение. Попробуйте ещё раз.",
+  "mobile.chat.locationRequest.deniedTitle": "Доступ к геопозиции выключен",
+  "mobile.chat.locationRequest.denied":
+    "Чтобы поделиться местоположением, разрешите OpenBot доступ к нему в Настройках.",
+  "mobile.chat.locationRequest.openSettings": "Открыть Настройки",
   "mobile.chat.appSuggestion.skip": "Пропустить",
   "mobile.chat.appSuggestion.skipNamed": "Пропустить {name}",
   "mobile.chat.appSuggestion.connectNamed": "Подключить {name}",
@@ -775,19 +801,4 @@ export const messages = {
   "mobile.chat.context.noAuto": "Этот агент не сжимает свой контекст.",
   "mobile.chat.context.lastCompaction": "Последнее сжатие: {before} → {after} токенов",
   "mobile.chat.context.unavailable": "Этот чат сейчас не сообщает о своём контексте.",
-  "mobile.chat.locationRequest.share": "Поделиться один раз",
-  "mobile.chat.locationRequest.decline": "Не делиться",
-  "mobile.chat.locationRequest.alwaysAllow": "Разрешать всегда",
-  "mobile.chat.locationRequest.alwaysAllowed":
-    "Этот агент получает ваше местоположение без вопроса, пока вы пользуетесь приложением.",
-  "mobile.chat.locationRequest.askEveryTime": "Спрашивать каждый раз",
-  "mobile.chat.locationRequest.locating": "Определяем ваше местоположение…",
-  "mobile.chat.locationRequest.private": "Текущее местоположение телефона будет отправлено этому агенту один раз.",
-  "mobile.chat.locationRequest.shared": "Местоположение отправлено",
-  "mobile.chat.locationRequest.declined": "Не отправлено",
-  "mobile.chat.locationRequest.unavailable": "Телефону не удалось определить местоположение. Попробуйте ещё раз.",
-  "mobile.chat.locationRequest.deniedTitle": "Доступ к геопозиции выключен",
-  "mobile.chat.locationRequest.denied":
-    "Чтобы поделиться местоположением, разрешите OpenBot доступ к нему в Настройках.",
-  "mobile.chat.locationRequest.openSettings": "Открыть Настройки",
 } as const satisfies PartialTranslation<typeof source>;

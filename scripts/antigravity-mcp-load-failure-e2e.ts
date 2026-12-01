@@ -11,7 +11,7 @@ import type { AgentClient } from "../src/backend/agent-client";
 import type { AgentCliInfo } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { McpServerDrop } from "../src/backend/mcp-provider-shapes";
-import { getRecord, getString } from "../src/backend/protocol";
+import { type AppServerRequest, getRecord, getString } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
 import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, type TurnResult } from "./provider-fakes/host";
 
@@ -500,6 +500,71 @@ try {
     );
   }
 
+  const coordinateClient = (server: string, drops: McpServerDrop[]) => {
+    const client = requireProviderDriver("antigravity").createClient(
+      { executable: googleExecutable, version: "1.5.6", source: "managed" },
+      20_000,
+      {
+        apiKey: () => null,
+        customProviders: () => [],
+        mcpServers: () => [
+          httpServer("atlas", "atlas", "https://atlas.example/mcp"),
+          httpServer(server, server, `https://${server}.example/mcp`),
+        ],
+        reportMcpDrops: (_provider, dropped) => drops.push(...dropped),
+      },
+    );
+    clients.push(client);
+    client.start();
+    return client;
+  };
+  for (const [name, server, text, tool] of [
+    ["googleRefusedTupleItems", "desktop", "CODE_400 Reply with OK only.", /computer/u],
+    ["googleRefusedUnionItems", "pointer", "Reply with OK only.", /move_pointer/u],
+  ] as const) {
+    const drops: McpServerDrop[] = [];
+    const client = coordinateClient(server, drops);
+    const workspace = join(root, `${server}-workspace`);
+    await mkdir(workspace, { recursive: true });
+    const thread = await startThread(client, { cwd: workspace });
+    const turn = await runTurn(client, thread, { text, timeoutMs: 30_000 });
+    report.turns[name] = turn;
+    assert.equal(turn.error, null, "The turn that Google refused for a list field with no item type has no error.");
+    assert.equal(turn.reply, "OK", "The turn answers without the server.");
+    assert.deepEqual(
+      drops.map((drop) => drop.name),
+      [server],
+      "Only this server is left out, not the server whose list field has a typed item.",
+    );
+    assert.match(drops[0]?.detail ?? "", tool, "The report names the tool.");
+  }
+  const blankDrops: McpServerDrop[] = [];
+  const blankClient = coordinateClient("blank", blankDrops);
+  const blankDiagnostics: string[] = [];
+  blankClient.on("diagnostic", (message: string) => blankDiagnostics.push(message));
+  const blankWorkspace = join(root, "blank-workspace");
+  await mkdir(blankWorkspace, { recursive: true });
+  for (const [name, text] of [
+    ["googleRefusedUnknownTool", "Reply with OK only."],
+    ["googleRefusedUnknownToolAnswer", "CODE_400 Reply with OK only."],
+    ["googleRefusedUnknownToolReply", "RPC_400 Reply with OK only."],
+  ] as const) {
+    blankDiagnostics.length = 0;
+    const blankThread = await startThread(blankClient, { cwd: blankWorkspace });
+    const blankTurn = await runTurn(blankClient, blankThread, { text, timeoutMs: 30_000 });
+    report.turns[name] = blankTurn;
+    assert.equal(
+      blankTurn.error,
+      sourceText("error.provider.antigravityToolFormatRefused"),
+      "A refused tool format that OpenBot cannot find gives the plain message, not Google's text.",
+    );
+    assert.ok(
+      blankDiagnostics.some((message) => message.includes("properties[coordinate].items: missing field")),
+      "Google's text goes to the log.",
+    );
+  }
+  assert.deepEqual(blankDrops, [], "No server is left out when OpenBot cannot find the refused tool.");
+
   const listCauses = new Map<string, string | null>();
   const listAgent = async (name: string, env: Record<string, string>) => {
     const executable = join(root, `agy-list-${name}`, "bin", "antigravity");
@@ -512,6 +577,10 @@ try {
       { apiKey: () => null, customProviders: () => [], mcpServers: () => [] },
     );
     clients.push(listClient);
+    listClient.on("request", (request: AppServerRequest) => {
+      if (request.method !== "item/tool/call") return;
+      listClient.respond(request.id, { success: true, contentItems: [{ type: "inputText", text: "Research" }] });
+    });
     listClient.on("notification", (notification: { method: string; params?: unknown }) => {
       if (notification.method !== "error") return;
       const threadId = getString(notification.params, "threadId");
@@ -565,6 +634,24 @@ try {
   const keptTurn = await runTurn(never.listClient, never.threadId, plain);
   report.turns.toolsKept = keptTurn;
   assert.equal(keptTurn.status, "completed", "The session keeps the tools for the next prompt.");
+
+  const called = await listAgent("called", { FAKE_OPEN_LIST: "never" });
+  const calledTurn = await runTurn(called.listClient, called.threadId, { ...plain, text: "call the tool" });
+  report.turns.toolCalledWithoutList = calledTurn;
+  assert.equal(calledTurn.status, "completed", "A turn that ran an OpenBot tool completes.");
+  assert.equal(calledTurn.error, null, "A turn that ran an OpenBot tool has no error.");
+  const calledLog = await readJsonl<{ method: string; listed: number | null; called?: boolean | null }>(called.log);
+  assert.ok(
+    calledLog.some((entry) => entry.method === "session/prompt" && entry.called === true),
+    "The fake ran an OpenBot tool over the bridge with no tool list.",
+  );
+  assert.ok(
+    calledLog.every((entry) => (entry.listed ?? 0) === 0),
+    "The fake did not list OpenBot's tools.",
+  );
+  const afterCallTurn = await runTurn(called.listClient, called.threadId, plain);
+  report.turns.toolsKeptAfterCall = afterCallTurn;
+  assert.equal(afterCallTurn.status, "completed", "The session keeps the tools after a tool call.");
 
   const older = await listAgent("older", { FAKE_OPEN_LIST: "never", FAKE_VERSION: "1.5.10" });
   const olderTurn = await runTurn(older.listClient, older.threadId, plain);

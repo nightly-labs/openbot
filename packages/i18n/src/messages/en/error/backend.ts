@@ -127,6 +127,18 @@ export const messages = defineMessages("error.backend", {
     "The lead's model is not available. Choose another model for the lead, or choose a member.",
   "error.backend.channelLeadRefused":
     "The lead's model refused this request. Choose a member, or choose another model for the lead.",
+  "error.backend.channelLeadNotPermitted":
+    "The lead's provider refused access for this account. Check the account, or choose a member.",
+  "error.backend.channelLeadBilling":
+    "The lead's account has no credit, or its plan does not include this model. Check the plan, or choose a member.",
+  "error.backend.channelLeadUsageLimit":
+    "The lead's model reached its usage limit. Choose a member, or choose another model for the lead.",
+  "error.backend.channelLeadBlocked":
+    "The lead's provider blocked this request. Change the request, or choose a member.",
+  "error.backend.channelLeadNoAnswer": "The lead's model gave no answer. Try again, or choose a member.",
+  "error.backend.channelLeadProviderError":
+    "The lead's provider had an error. Try again in a few minutes, or choose a member.",
+  "error.backend.channelLeadStopped": "The lead's model stopped before it answered. Try again, or choose a member.",
   "error.backend.channelRequestMemberRequired": "Choose a member for this request.",
   "error.backend.channelDeliveryNotCreated": "Channel delivery was not created.",
   "error.backend.channelAssignmentStopped": "This channel assignment has been stopped or replaced.",
@@ -337,6 +349,8 @@ export const messages = defineMessages("error.backend", {
     "{provider} could not reach the MCP server {name}. Open {name} in Marketplace, Apps, and make sure that its address is correct and that the server is running. Then start a new chat to try again.",
   "error.backend.githubToolsNotStarted":
     "{provider} could not get the GitHub tools, because GitHub did not answer. Open GitHub in Marketplace, Apps, and connect it again if it asks you to. Then start a new chat to try again.",
+  "error.backend.computerUseNotStarted":
+    "{provider} could not start Computer Use, so agents cannot use other apps now. Start a new chat to try again. If it fails again, restart OpenBot and check the setup in Settings, Computer Use.",
   "error.backend.mcpAppReconnect":
     "{name} on ChatGPT asks you to sign in again. Reconnect {name} on ChatGPT, then ask the agent again.",
   "error.backend.mcpAppAutoReview":
@@ -351,8 +365,6 @@ export const messages = defineMessages("error.backend", {
     "OpenBot could not start its local sign-in connection for this server. Restart OpenBot, then try again.",
   "error.backend.mcpOAuthSignInNeeded":
     "The sign-in to this MCP server has ended. The user must sign in to it again in OpenBot.",
-  "error.backend.mcpOAuthRenewalFailed":
-    "OpenBot could not renew the sign-in to this MCP server now. The sign-in is kept, and the next request tries again. If this error continues, the user can sign out of the server in OpenBot and sign in again.",
   "error.backend.mcpOAuthRequestRefused":
     "The MCP server refused this request, but the sign-in to it is still active. Possibly the account cannot use this tool, or the sign-in did not give all the necessary access. The user can examine the plan and the access of the account at the service, or sign in to the server again in OpenBot and allow all the access that it asks for.",
   "error.backend.mcpOAuthScopeNeeded":

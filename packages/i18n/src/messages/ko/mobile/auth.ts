@@ -32,6 +32,8 @@ export const messages = {
   "mobile.auth.signIn.helpStep1": "1. 컴퓨터에서 OpenBot을 열어요.",
   "mobile.auth.signIn.helpStep2": "2. 설정 → 모바일 연결로 이동해요.",
   "mobile.auth.signIn.helpStep3": "3. 휴대폰 추가 → 예, 로그인을 선택한 다음 여기서 코드를 스캔해요.",
+  "mobile.auth.signIn.helpEmail":
+    "브라우저나 서버에서 OpenBot을 사용한다면 이메일로 계속을 탭하세요. OpenBot 계정의 이메일을 사용하세요.",
   "mobile.auth.signIn.emailButton": "이메일로 계속",
   "mobile.auth.done.title": "연결됨",
   "mobile.auth.done.body": "로그인했어요.",

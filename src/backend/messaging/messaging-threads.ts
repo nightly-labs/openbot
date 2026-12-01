@@ -211,10 +211,16 @@ export interface MessagingDiscordMention {
 
 export type MessagingMentionResult = "none" | "started" | "skipped";
 
+export interface TeammateRequest {
+  agentId: string;
+  behindOtherWork: boolean;
+}
+
 export interface MessagingThreadsHooks {
   schedule(agentId: string): void;
   queueChanged(agentId: string): void;
   busy(agentId: string, linkId: string): boolean;
+  laneBusy(agentId: string, lane: string | null): boolean;
   interrupt(agentId: string, turnId: string, threadId: string): Effect.Effect<void, MessagingThreadFailed>;
   forgetThread(threadId: string): Effect.Effect<void, MessagingThreadFailed>;
   ownChat(threadId: string): boolean;
@@ -988,8 +994,13 @@ export class MessagingThreads {
     return stopped;
   });
 
-  awaitsTeammate(linkId: string): boolean {
-    return this.#mailbox.pendingMessagingReturns(linkId) > 0;
+  teammateRequests(linkId: string, platformMessageId: string | null): TeammateRequest[] {
+    return this.#mailbox
+      .pendingMessagingReturns(linkId, platformMessageId)
+      .map(({ agentId, lane, started, behindOtherWork }) => ({
+        agentId,
+        behindOtherWork: !started && (behindOtherWork || this.#hooks.laneBusy(agentId, lane)),
+      }));
   }
 
   readonly deleteForAgent = Effect.fn("MessagingThreads.deleteForAgent")(function* (
