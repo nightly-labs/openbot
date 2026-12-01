@@ -6,7 +6,7 @@ import { usageGroupForModel } from "@openbot/contracts/agent-providers";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Option, Schema } from "effect";
 import { ANTIGRAVITY_TOKEN_FILE } from "./antigravity-token-import";
-import { cliSpawnTarget } from "./cli";
+import { antigravityReportsUsage, cliSpawnTarget } from "./cli";
 import {
   type AccountRateLimitGroupResult,
   type AccountRateLimitsReadResult,
@@ -87,36 +87,28 @@ const executablesThatPrompt = new Set<string>();
 
 export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function* (options: {
   readonly executable: string;
+  readonly version: string;
   readonly appDataDir: string;
   readonly model: string | null;
 }) {
-  if (executablesThatPrompt.has(options.executable)) return NO_USAGE;
+  if (!antigravityReportsUsage(options.version) || executablesThatPrompt.has(options.executable)) return NO_USAGE;
   const tokenFile = join(options.appDataDir, ANTIGRAVITY_TOKEN_FILE);
-  const kept = keptReadings.get(tokenFile);
+  const token = yield* Effect.tryPromise(() => stat(tokenFile)).pipe(Effect.option);
+  if (Option.isNone(token) || !token.value.isFile()) return NO_USAGE;
+  const key = `${tokenFile}:${token.value.ino}:${token.value.mtimeMs}`;
+  const kept = keptReadings.get(key);
   if (kept && Date.now() - kept.at < KEPT_READING_MS) return antigravityRateLimits(kept.groups, options.model);
-  const tokenSaved = yield* Effect.tryPromise(() => stat(tokenFile)).pipe(
-    Effect.map((file) => file.isFile()),
-    Effect.orElseSucceed(() => false),
-  );
-  if (!tokenSaved) return NO_USAGE;
   const requestedAt = Date.now();
-  const output = yield* runUsageCommand(options.executable, tokenFile).pipe(
-    Effect.catch((error) =>
-      Effect.sync(() => {
-        logger.warn("The Antigravity CLI did not report the Gemini plan usage.", { reason: String(error.cause) });
-        return null;
-      }),
-    ),
-  );
-  if (output === null) return NO_USAGE;
+  const output = yield* runUsageCommand(options.executable, tokenFile);
   if (answerRanPrompt(output)) {
     executablesThatPrompt.add(options.executable);
     logger.warn("The Antigravity CLI ran /usage as a prompt, so OpenBot stops reading the Gemini plan usage with it.");
     return NO_USAGE;
   }
   const groups = usageGroups(output, requestedAt);
-  if (!groups) return NO_USAGE;
-  keptReadings.set(tokenFile, { at: requestedAt, groups });
+  if (!groups)
+    return yield* new AntigravityUsageFailed({ cause: new Error("The Antigravity CLI gave no usage answer.") });
+  keptReadings.set(key, { at: requestedAt, groups });
   return antigravityRateLimits(groups, options.model);
 });
 
@@ -197,6 +189,7 @@ function collectUsageOutput(executable: string, home: string): Effect.Effect<str
         let stderr = "";
         const readStdout = (chunk: Buffer) => {
           if (stdout.length < MAX_OUTPUT_BYTES) stdout += chunk.toString("utf8");
+          if (stdout.includes(SIGN_IN_PROMPT)) child.kill();
         };
         const readStderr = (chunk: Buffer) => {
           if (stderr.length < MAX_OUTPUT_BYTES) stderr += chunk.toString("utf8");
@@ -205,7 +198,7 @@ function collectUsageOutput(executable: string, home: string): Effect.Effect<str
         const failed = (cause: Error) => resume(Effect.fail(new AntigravityUsageFailed({ cause })));
         const closed = () =>
           resume(
-            stderr.includes(SIGN_IN_PROMPT)
+            stderr.includes(SIGN_IN_PROMPT) || stdout.includes(SIGN_IN_PROMPT)
               ? Effect.fail(new AntigravityUsageFailed({ cause: new Error("The Gemini account is not signed in.") }))
               : Effect.succeed(stdout),
           );

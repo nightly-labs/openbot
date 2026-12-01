@@ -1037,9 +1037,10 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
             ? Effect.succeed({ rateLimits: null, rateLimitsByLimitId: null })
             : readAntigravityUsage({
                 executable: cli.executable,
+                version: cli.version,
                 appDataDir: antigravityAppDataDir({ ...process.env, ...context.accountEnvironment }),
                 model,
-              }),
+              }).pipe(Effect.mapError((failure) => providerFailure(failure.cause))),
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {

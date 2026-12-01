@@ -1130,8 +1130,10 @@ client's browser with `provider-account-relay-v2`. A host with only `provider-ac
 names Codex and Claude only, signs the account in through the live view.
 
 The ACP server reports no plan usage. The CLI's headless `/usage` command does, and Antigravity's
-terms (clause 6, rewritten about 2026-11-30) permit the unmodified CLI in headless mode. So the
-driver's `readRateLimits` (`src/backend/antigravity-usage.ts`) runs
+terms (clause 6, rewritten about 2026-11-30) permit the unmodified CLI in headless mode. So for CLI
+1.5.16 and later (`antigravityReportsUsage`; T3 Code testers confirmed the command on 1.5.16, 1.5.18
+and 1.5.20, and an older CLI may run it as a billed prompt) the driver's `readRateLimits`
+(`src/backend/antigravity-usage.ts`) runs
 `agy -p /usage --output-format json --print-timeout 20s --log-file <null device>`. The command ignores
 `GEMINI_HOME` and refuses `--gemini-dir`: it reads `$HOME/.gemini/antigravity-cli` (on Windows
 `USERPROFILE`). So each run gets a new private home, and its `antigravity-cli/antigravity-oauth-token`
@@ -1139,7 +1141,9 @@ is a symbolic link (on Windows a hard link when a symbolic link is refused) to t
 file. OpenBot does not read or copy the token; the CLI reads its own file. The run gets
 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, `AGY_CLI_DISABLE_AUTO_UPDATE=true` and `SSH_CONNECTION`, so a
 signed-out CLI prints a sign-in link and opens no browser, and none of the `AGY_*`, `GEMINI_*`,
-`GOOGLE_*` and `SSH_*` variables of the app. A sign-in prompt on stderr stops the run at once. The
+`GOOGLE_*` and `SSH_*` variables of the app. A sign-in prompt on stdout or stderr stops the run at
+once. A sign-in prompt, a timeout or an answer with no usage is a failed read, so the usage gate keeps
+the last reading and waits before the next read. The
 private home is deleted after the run. With no token file in the account's folder (a saved key, or a
 sign-in that the CLI kept in the OS keyring) there is no reading.
 
@@ -1149,16 +1153,17 @@ and `gemini-carbon-*` to their own groups, and `3p-*` to the Claude and GPT grou
 `usageQuotaForModel` finds the pool of an agent's model. The 5-hour bucket is the primary window and
 the weekly one the secondary. A disabled bucket is left out. A reset before 2000 (Google sends
 1970-01-01 for a full pool) and the rolling reset of an untouched bucket are not shown. A reading is
-kept for 60 s for each token file. If an answer has `num_turns` above 0 or a `conversation_id`, the CLI
+kept for 60 s for each token file, its inode and its change time, so a new sign-in reads again. If an answer has `num_turns` above 0 or a `conversation_id`, the CLI
 ran `/usage` as a billed prompt: OpenBot stops reading usage with that executable until it restarts.
 `scripts/antigravity-usage-e2e.ts` checks these cases with a fake CLI.
 
-An idle account starts no process to read its usage (`usageLeavesSession`): it keeps the reading of
-its last process until a window of it resets. A Gemini account is never in an account pool
+An idle account, and an idle default provider, start no process to read their usage
+(`usageLeavesSession`): they keep the reading of their last process until a window of it resets. A Gemini account is never in an account pool
 (`poolsProviderAccounts`): Google's forum answer says that it can suspend accounts that a tool
 switches automatically. `ProviderAccounts.pool` ignores a Gemini pool that an older version saved,
 and `setPool` refuses to turn one on (`error.provider.accountPoolUnsupported`) but turns one off.
-The settings page and mobile offer the switch only while such a pool is on.
+The settings page and mobile offer the switch for Gemini only while a host reports such a pool (a host
+before this change), so the user can turn it off there.
 
 OpenBot does not call Google's internal Code Assist API (`cloudcode-pa`, `daily-cloudcode-pa`,
 `v1internal`) for the quota or for an account verification link: the terms forbid other software to

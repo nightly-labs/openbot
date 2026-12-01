@@ -1084,6 +1084,8 @@ export class ProviderRuntime implements ProviderPort {
               const kept = released ? this.#lastUsage.get(provider) : undefined;
               if (kept && !usageWindowHasReset(kept)) return kept;
               if (released && this.#usageUnreported.has(provider)) return null;
+              const accounts = ProviderAccounts.support(provider);
+              if (released && accounts && !isKeyAccountSupport(accounts) && accounts.usageLeavesSession) return null;
               if (this.#startPaused(provider)) return keptReading(provider);
               if (!this.#clients.has(provider)) yield* this.ensureProvider(provider);
               const client = this.#clients.get(provider);
@@ -1091,10 +1093,7 @@ export class ProviderRuntime implements ProviderPort {
               usage = yield* this.#refreshUsage(client, defaultUsageModel(provider), false).pipe(deadline);
               const first = usage.limits[0];
               const last = this.#lastUsage.get(provider);
-              const accounts = ProviderAccounts.support(provider);
-              const leavesSession = Boolean(accounts && !isKeyAccountSupport(accounts) && accounts.usageLeavesSession);
-              if (last && !first?.primary && !first?.secondary && (leavesSession || !usageWindowHasReset(last)))
-                return last;
+              if (last && !first?.primary && !first?.secondary && !usageWindowHasReset(last)) return last;
             }
           }
           const limit = usage.limits[0];

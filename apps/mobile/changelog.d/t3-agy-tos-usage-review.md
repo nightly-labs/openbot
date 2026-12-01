@@ -4,4 +4,4 @@
 
 ### Changed
 
-- Server settings no longer offer an account pool for Gemini. A Gemini pool that is on still shows, so you can turn it off.
+- Server settings no longer offer an account pool for Gemini. On a server before this version, a Gemini pool that is on still shows, so you can turn it off.

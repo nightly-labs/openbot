@@ -170,7 +170,7 @@ interface LogEntry {
 
 interface UsageCase {
   name: string;
-  readings: (AccountRateLimitsReadResult & { model: string | null })[];
+  readings: (AccountRateLimitsReadResult & { model: string | null; failed?: boolean })[];
   usageRuns: LogEntry[];
   acpStarts: LogEntry[];
   elapsedMs: number;
@@ -184,6 +184,7 @@ interface Report {
   savedKey?: UsageCase;
   noToken?: UsageCase;
   signedOut?: UsageCase & { processStopped: boolean };
+  oldCli?: UsageCase;
   prompted?: UsageCase & { later: UsageCase };
 }
 
@@ -250,13 +251,15 @@ async function readUsage(
   client.start();
   const startedAt = Date.now();
   const readings: UsageCase["readings"] = [];
-  for (const model of models)
-    readings.push({
-      model,
-      ...(await runCauseEffect(
-        client.request("account/rateLimits/read", model === null ? {} : { model }, decodeAccountRateLimitsReadResult),
-      )),
-    });
+  for (const model of models) {
+    const reading = await runCauseEffect(
+      client.request("account/rateLimits/read", model === null ? {} : { model }, decodeAccountRateLimitsReadResult),
+    ).then(
+      (result) => ({ model, ...result }),
+      () => ({ model, rateLimits: null, failed: true }),
+    );
+    readings.push(reading);
+  }
   const elapsedMs = Date.now() - startedAt;
   const logged = await entries();
   return {
@@ -390,8 +393,14 @@ try {
   }
   report.signedOut = { ...signedOut, processStopped };
   assertNoReading(signedOut, 1);
+  assert.equal(signedOut.readings[0]?.failed, true, "a sign-in prompt is a failed read, so the last reading stays");
   assert.ok(signedOut.elapsedMs < 10_000, "a sign-in prompt stops the command at once");
   assert.ok(processStopped, "the command does not wait for a sign-in");
+
+  const oldCli = await install("1.5.4");
+  process.env.GEMINI_HOME = (await signedInHome("old-cli-gemini", FIRST)).home;
+  report.oldCli = await readUsage(oldCli, "CLI before 1.5.16", [null]);
+  assertNoReading(report.oldCli, 0);
 
   const promptCli = await install("1.5.21");
   process.env.GEMINI_HOME = (await signedInHome("prompted-gemini", PROMPTED)).home;

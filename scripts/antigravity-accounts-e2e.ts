@@ -369,7 +369,7 @@ try {
   await rm(log, { force: true });
   const store = new ProviderAccountStore(join(root, "accounts.json"), join(root, "accounts"));
   await runCauseEffect(store.load());
-  runtime = createRuntime(await cli("1.5.4"), store);
+  runtime = createRuntime(await cli("1.5.20"), store);
   await runCauseEffect(runtime.ensureProvider("antigravity"));
   assert.equal(accountRows(runtime)?.length, 1, "the first account only");
   await runCauseEffect(runtime.signInProviderAccountOnHost("antigravity", null, openPage));
