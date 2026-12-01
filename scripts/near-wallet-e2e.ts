@@ -17,12 +17,13 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
 import { z } from "zod";
 import type { NearPaymentPlan, NearPaymentRequest, NearPaymentResult } from "../src/backend/near-wallet";
-import { NearWalletService } from "../src/main/near-wallet-service";
+import { NearSigningOnMember, NearWalletService } from "../src/main/near-wallet-service";
 import { NearOwnerSigning } from "../src/main/near-wallet-signing";
 import { NearWalletStore } from "../src/main/near-wallet-store";
 import {
   FakeAgentApi,
   fakeTransactionHash,
+  fragmentSchema,
   type Json,
   KeyedNearGateway,
   PAGE_ORIGIN,
@@ -985,6 +986,41 @@ async function main(): Promise<void> {
       assert.equal(resumed.error, null);
       assert.equal(resumed.state, "ready");
       assert.equal(policyOf(fakeAgent).frozen, false);
+    });
+
+    await scenario("a member's freeze signs in the member's browser, not on the host", async (details) => {
+      const visits = page.visits.length;
+      const agentId = wallet.store.read().wallet?.agentId ?? "";
+      const fakeAgent = api.agents.get(agentId);
+      assert.ok(fakeAgent);
+      const frozen = Effect.runPromise(wallet.service.freeze().pipe(Effect.provideService(NearSigningOnMember, true)));
+      await wallet.waitFor(
+        "member signing opens",
+        (status) => status.signing?.action === "freeze" && wallet.service.signingPage("web") !== null,
+      );
+      const web = wallet.service.signingPage("web");
+      const app = wallet.service.signingPage("app");
+      assert.ok(web && app);
+      assert.equal(web.nonce, app.nonce);
+      const fragmentOf = (url: string) =>
+        fragmentSchema.parse(JSON.parse(Buffer.from(new URL(url).hash.slice(1), "base64url").toString("utf8")));
+      const webFragment = fragmentOf(web.url);
+      details.set("webFragment", { return: webFragment.return, port: webFragment.port ?? null });
+      assert.equal(webFragment.return, "web");
+      assert.equal(webFragment.port, undefined);
+      assert.equal(fragmentOf(app.url).return, undefined);
+      assert.equal(page.visits.length, visits, "the host does not open its own browser");
+      assert.equal(wallet.service.receiveSignature("wrong-nonce-wrong-nonce", "x"), false);
+      assert.equal(wallet.service.receiveSignature(web.nonce, page.result(webFragment, page.owner.privateKey)), true);
+      const done = await frozen;
+      details.set("frozen", { state: done.state, error: done.error });
+      assert.equal(done.error, null);
+      assert.equal(done.state, "frozen");
+      assert.equal(policyOf(fakeAgent).frozen, true);
+      assert.equal(wallet.service.signingPage("web"), null);
+      const local = await Effect.runPromise(wallet.service.unfreeze());
+      assert.equal(local.state, "ready");
+      assert.equal(page.visits.length, visits + 1, "a local unfreeze still opens the host browser");
     });
 
     await scenario("forged signature returns are refused", async (details) => {

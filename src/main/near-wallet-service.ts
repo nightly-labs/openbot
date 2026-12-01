@@ -33,9 +33,10 @@ import {
   type NearWalletState,
   type NearWalletStatus,
 } from "@openbot/contracts/ipc";
+import type { NearWalletSigningPage, NearWalletSigningReturn } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, registerSecretValue, toLogValue } from "@openbot/logging";
-import { Duration, Effect, Exit, Fiber, Result, Scope, Semaphore } from "effect";
+import { Context, Duration, Effect, Exit, Fiber, Result, Scope, Semaphore } from "effect";
 import {
   type NearPaymentPlan,
   type NearPaymentRequest,
@@ -56,6 +57,10 @@ import {
 import type { NearOwner, NearStoredPayment, NearWalletRecord, NearWalletStore } from "./near-wallet-store";
 
 const logger = createOpenBotLogger("near-wallet");
+
+export const NearSigningOnMember = Context.Reference<boolean>("openbot/NearSigningOnMember", {
+  defaultValue: () => false,
+});
 
 const GRANT_DAYS = 30;
 const DAY_MS = 24 * 60 * 60_000;
@@ -404,6 +409,10 @@ export class NearWalletService implements NearWallet {
 
   receiveSignature(nonce: string, data: string): boolean {
     return this.#signing.receive(nonce, data);
+  }
+
+  signingPage(returnTo: NearWalletSigningReturn): NearWalletSigningPage | null {
+    return this.#signing.page(returnTo);
   }
 
   readonly disconnect = Effect.fn("NearWallet.disconnect")(function* (this: NearWalletService) {
@@ -826,9 +835,10 @@ export class NearWalletService implements NearWallet {
     owner: NearOwner | null,
     requestId: string | null,
   ) {
+    const onMember = yield* NearSigningOnMember;
     this.#signingState = { action: request.action, requestId };
     this.#emitStatus();
-    return yield* nearCall(() => this.#signing.sign(request, owner)).pipe(
+    return yield* nearCall(() => this.#signing.sign(request, owner, !onMember, () => this.#emitStatus())).pipe(
       Effect.ensuring(
         Effect.sync(() => {
           this.#signingState = null;

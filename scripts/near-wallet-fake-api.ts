@@ -783,6 +783,7 @@ export const fragmentSchema = z.object({
   userId: z.string().optional(),
   intent: z.object({ standard: z.literal("webauthn"), payload: webAuthnPayloadSchema }).optional(),
   port: z.number().int().optional(),
+  return: z.literal("web").optional(),
 });
 export type Fragment = z.infer<typeof fragmentSchema>;
 
