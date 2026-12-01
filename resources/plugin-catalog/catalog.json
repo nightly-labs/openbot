@@ -933,6 +933,12 @@
       "detailSha256": "0c90faeb61463ad0a7e5ef1cb86d9b1478fad14c0f70cc8b410c788ac5a2b9c6"
     },
     {
+      "slug": "leksio",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "a0a56d808de436df4a0eaa12eec59b5f858372f7ccd6ed4470dd8c87605248f1"
+    },
+    {
       "slug": "lemlist",
       "version": "1.0.0",
       "featured": false,
