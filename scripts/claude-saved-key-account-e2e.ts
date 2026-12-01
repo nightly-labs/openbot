@@ -80,15 +80,22 @@ try {
   assert.ok(savedKey.durationMs < 5_000, "The saved key account is ready before the CLI could answer.");
 
   delete process.env.OPENBOT_E2E_SLOW_CLI;
-  const gatewayDirectory = join(root, "gateway");
-  await mkdir(gatewayDirectory, { recursive: true });
-  await writeFile(
-    join(gatewayDirectory, "settings.json"),
-    JSON.stringify({ env: { ANTHROPIC_BASE_URL: "https://gateway.invalid" } }),
-  );
-  const gateway = await readAccount("saved key with a gateway in settings", gatewayDirectory, executable, marker);
-  assert.equal(gateway.cliStarted, true, "A gateway in settings.json keeps the Claude CLI check.");
-  assert.equal(gateway.accountType, "claude", "The CLI check gives the same account type.");
+  const cliCases: { name: string; settings?: object; environment?: Record<string, string> }[] = [
+    { name: "a gateway in settings.json", settings: { env: { ANTHROPIC_BASE_URL: "https://gateway.invalid" } } },
+    { name: "an apiKeyHelper in settings.json", settings: { apiKeyHelper: "echo helper-key" } },
+    { name: "a gateway in the process environment", environment: { ANTHROPIC_BASE_URL: "https://gateway.invalid" } },
+  ];
+  for (const [index, cliCase] of cliCases.entries()) {
+    await rm(marker, { force: true });
+    const directory = join(root, `cli-case-${index}`);
+    await mkdir(directory, { recursive: true });
+    if (cliCase.settings) await writeFile(join(directory, "settings.json"), JSON.stringify(cliCase.settings));
+    Object.assign(process.env, cliCase.environment);
+    const result = await readAccount(`saved key with ${cliCase.name}`, directory, executable, marker);
+    for (const name of Object.keys(cliCase.environment ?? {})) delete process.env[name];
+    assert.equal(result.cliStarted, true, `With ${cliCase.name}, the Claude CLI check runs.`);
+    assert.equal(result.accountType, "claude", `With ${cliCase.name}, the account type is the same.`);
+  }
   passed = true;
 } catch (error) {
   report.error = error instanceof Error ? error.message : String(error);
