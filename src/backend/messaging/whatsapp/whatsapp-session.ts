@@ -728,5 +728,12 @@ const baileysLogger: SocketConfig["logger"] = {
 
 function fixedText(object: unknown, message?: string): string {
   const text = typeof message === "string" ? message : typeof object === "string" ? object : "event";
-  return text.replace(/[0-9]{5,}/gu, "…").slice(0, 200);
+  const reason = errorReason(object);
+  return (reason ? `${text}: ${reason}` : text).replace(/[0-9]{5,}/gu, "…").slice(0, 200);
+}
+
+function errorReason(object: unknown): string | undefined {
+  if (typeof object !== "object" || object === null) return undefined;
+  const error = "err" in object ? object.err : "error" in object ? object.error : undefined;
+  return error instanceof Error ? error.message : undefined;
 }
