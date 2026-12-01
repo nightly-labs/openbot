@@ -555,7 +555,12 @@ export interface AttentionRegistryOptions {
   approvalAutomation?: ApprovalAutomationPolicy | undefined;
   workspaceSandboxed?(agentId: string): boolean;
   confinedWritesAllowed?(agentId: string, paths: readonly string[]): boolean;
-  beforeFileChangeAccepted?(agentId: string, paths: readonly string[]): Effect.Effect<void>;
+  beforeFileChangeAccepted?(
+    client: AgentClient,
+    threadId: string | null,
+    agentId: string,
+    paths: readonly string[],
+  ): Effect.Effect<void>;
   messagingThread?(threadId: string): boolean;
   messagingRequestTurn?(agentId: string, turnId: string): boolean;
   approvalChatThread?(agentId: string, threadId: string): string;
@@ -604,7 +609,7 @@ export class AttentionRegistry {
   readonly #approvalAutomation: ApprovalAutomationPolicy;
   readonly #workspaceSandboxed: (agentId: string) => boolean;
   readonly #confinedWritesAllowed: (agentId: string, paths: readonly string[]) => boolean;
-  readonly #beforeFileChangeAccepted: (agentId: string, paths: readonly string[]) => Effect.Effect<void>;
+  readonly #beforeFileChangeAccepted: NonNullable<AttentionRegistryOptions["beforeFileChangeAccepted"]>;
   readonly #messagingThread: (threadId: string) => boolean;
   readonly #messagingRequestTurn: (agentId: string, turnId: string) => boolean;
   readonly #approvalChatThread: (agentId: string, threadId: string) => string;
@@ -1162,7 +1167,7 @@ export class AttentionRegistry {
     } else {
       if (input.decision === "accept") {
         this.#approvals.delete(input.requestId);
-        yield* this.#beforeAccept(pending.approval, pending.params);
+        yield* this.#beforeAccept(pending.client, pending.approval, pending.params);
       }
       pending.client.respond(
         pending.id,
@@ -1289,11 +1294,12 @@ export class AttentionRegistry {
     if (!this.#answersForAgent(approval.agentId) && !this.#confinedWrite(request, approval)) return false;
     const answer = () => client.respond(request.id, approvalReply(request.method, request.params, "accept", ""));
     if (approval.kind !== "file-change") answer();
-    else Effect.runFork(this.#beforeAccept(approval, request.params).pipe(Effect.ensuring(Effect.sync(answer))));
+    else
+      Effect.runFork(this.#beforeAccept(client, approval, request.params).pipe(Effect.ensuring(Effect.sync(answer))));
     return true;
   }
 
-  #beforeAccept(approval: AgentApproval, params: unknown): Effect.Effect<void> {
+  #beforeAccept(client: AgentClient, approval: AgentApproval, params: unknown): Effect.Effect<void> {
     if (approval.kind !== "file-change") return Effect.void;
     const paths = [
       getString(params, "grantRoot"),
@@ -1301,7 +1307,10 @@ export class AttentionRegistry {
       ...getArray(params, "filePaths"),
     ].filter(isString);
     if (paths.length === 0) return Effect.void;
-    return this.#beforeFileChangeAccepted(approval.agentId, paths).pipe(Effect.catchCause(() => Effect.void));
+    const threadId = getString(params, "threadId") ?? getString(params, "conversationId");
+    return this.#beforeFileChangeAccepted(client, threadId, approval.agentId, paths).pipe(
+      Effect.catchCause(() => Effect.void),
+    );
   }
 
   #confinedWrite(request: AppServerRequest, approval: AgentApproval): boolean {

@@ -1321,9 +1321,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         const agent = store.get(agentId);
         return agent !== undefined && confinedWritesAllowed(agent, store.sharedRoot, paths);
       },
-      beforeFileChangeAccepted: (agentId, paths) => {
+      beforeFileChangeAccepted: (client, threadId, agentId, paths) => {
         const workspace = store.get(agentId)?.workspacePath;
-        return workspace ? this.#instructionChanges.beforeAgentWrite(agentId, workspace, paths) : Effect.void;
+        if (!workspace) return Effect.void;
+        const queue = threadId ? this.#notificationQueues.get(client)?.get(threadId) : undefined;
+        const handled = queue ? Deferred.await(queue.tail) : Effect.void;
+        return this.#instructionChanges.beforeAgentWrite(agentId, workspace, paths, handled);
       },
       messagingThread: (threadId) => this.messaging.store.linkForThread(threadId) !== null,
       messagingRequestTurn: (agentId, turnId) => this.#mailbox.answersMessagingRequest(agentId, turnId),

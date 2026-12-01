@@ -105,9 +105,12 @@ export class InstructionsChanges {
     agentId: string,
     workspace: string,
     paths: readonly string[],
+    agentUpdatesHandled: Effect.Effect<void>,
   ) {
     const baseline = this.#agents.get(agentId);
-    if (!baseline || !(yield* targetsInstructionFile(workspace, paths))) return;
+    if (!baseline || !paths.some(namesInstructionFile)) return;
+    yield* agentUpdatesHandled;
+    if (!(yield* targetsInstructionFile(workspace, paths))) return;
     const text = yield* currentText(workspace);
     if (text !== null) baseline.beforeWrites.push(text);
   });
