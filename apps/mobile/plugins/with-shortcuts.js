@@ -18,7 +18,13 @@ const { buildPage } = require("./with-share-target");
 // the session of the share extension. `expo-widgets` and `with-share-target.js` add both entitlements, so this plugin adds none.
 
 const SOURCE_DIRECTORY = path.join(__dirname, "shortcuts");
-const SOURCES = ["ShortcutData.swift", "ShortcutIntents.swift", "ShortcutSend.swift", "ShortcutSnippets.swift"];
+const SOURCES = [
+  "ShortcutData.swift",
+  "ShortcutIntents.swift",
+  "ShortcutSend.swift",
+  "ShortcutSnippets.swift",
+  "ShortcutVoiceActivity.swift",
+];
 const SENDER = path.join(__dirname, "share-extension", "ShareSender.swift");
 const PAGE = "share-sender.html";
 

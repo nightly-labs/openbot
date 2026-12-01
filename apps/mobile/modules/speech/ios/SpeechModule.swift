@@ -3,6 +3,26 @@ import ExpoModulesCore
 import SherpaOnnxC
 import Speech
 import UIKit
+import os
+
+private let voiceAudioLog = Logger(subsystem: "run.openbot.mobile", category: "VoiceAudio")
+
+private func sessionState(_ session: AVAudioSession) -> String {
+  "\(session.category.rawValue) \(session.mode.rawValue) options=\(session.categoryOptions.rawValue) appActive=\(AppPresence.shared.isActive) otherAudio=\(session.isOtherAudioPlaying)"
+}
+
+private func logSessionCall(_ name: String, _ call: () throws -> Void) throws {
+  do {
+    try call()
+  } catch {
+    let failure = error as NSError
+    let state = sessionState(AVAudioSession.sharedInstance())
+    voiceAudioLog.error(
+      "\(name, privacy: .public) failed: \(failure.domain, privacy: .public) \(failure.code, privacy: .public) [\(state, privacy: .public)]"
+    )
+    throw error
+  }
+}
 
 /// The files of the Supertonic 3 export, as `@openbot/contracts/speech-models` downloads them.
 private let supertonicFiles = (
@@ -338,8 +358,8 @@ private final class SpeechCapture {
   private func openEngine() throws {
     let audio = AVAudioSession.sharedInstance()
     guard audio.recordPermission == .granted else { throw CaptureError.permission }
-    try audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP])
-    try audio.setActive(true)
+    NotificationCenter.default.post(name: Notification.Name("run.openbot.voice.captureWillOpen"), object: nil)
+    try activateCallSession("capture", [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP]) { _ in true }
     allowHapticsWhileRecording()
     engine = AVAudioEngine()
     let input = engine.inputNode
@@ -364,7 +384,7 @@ private final class SpeechCapture {
     }
     engine.prepare()
     do {
-      try engine.start()
+      try logSessionCall("capture engine start") { try engine.start() }
     } catch {
       input.removeTap(onBus: 0)
       throw error
@@ -656,11 +676,9 @@ private final class SpeechPlayer {
   private func start(format: AVAudioFormat) throws {
     // The recognizer leaves the session in its measurement mode, which plays quietly. A reply plays
     // at the normal volume on the speaker, and the ringer switch does not silence it.
-    let session = AVAudioSession.sharedInstance()
-    if session.category != .playAndRecord || session.mode != .default {
-      try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+    try activateCallSession("reply", [.defaultToSpeaker, .allowBluetoothA2DP]) { session in
+      session.category != .playAndRecord || session.mode != .default || sessionNeedsMixing(session)
     }
-    try session.setActive(true)
     if self.format != format {
       // A new sample rate, such as a reply of the other voice engine, needs a new connection.
       node.stop()
@@ -679,6 +697,79 @@ private final class SpeechPlayer {
     // app; caught, it fails only this part.
     if !node.isPlaying { try EXUtilities.catchException { self.node.play() } }
   }
+}
+
+private final class AppPresence {
+  static let shared = AppPresence()
+  private let lock = NSLock()
+  private var active = false
+  private var observers: [NSObjectProtocol] = []
+
+  private init() {
+    let center = NotificationCenter.default
+    observers = [
+      center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { notification in
+        let reason = (notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) ?? 0
+        guard reason == AVAudioSession.RouteChangeReason.categoryChange.rawValue else { return }
+        let state = sessionState(AVAudioSession.sharedInstance())
+        voiceAudioLog.notice("Session category changed: \(state, privacy: .public)")
+      },
+      center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { [weak self] _ in
+        self?.set(true)
+      },
+      center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: nil) { [weak self] _ in
+        self?.set(false)
+      },
+    ]
+    DispatchQueue.main.async { [weak self] in
+      self?.set(UIApplication.shared.applicationState == .active)
+    }
+  }
+
+  var isActive: Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    return active
+  }
+
+  private func set(_ value: Bool) {
+    lock.lock()
+    active = value
+    lock.unlock()
+  }
+}
+
+private func sessionOptions(_ options: AVAudioSession.CategoryOptions) -> AVAudioSession.CategoryOptions {
+  AppPresence.shared.isActive ? options : options.union(.mixWithOthers)
+}
+
+private func sessionNeedsMixing(_ session: AVAudioSession) -> Bool {
+  !AppPresence.shared.isActive && !session.categoryOptions.contains(.mixWithOthers)
+}
+
+private let callSessionLock = NSLock()
+
+private func activateCallSession(
+  _ name: String,
+  _ base: AVAudioSession.CategoryOptions,
+  when needed: (AVAudioSession) -> Bool
+) throws {
+  callSessionLock.lock()
+  defer { callSessionLock.unlock() }
+  let session = AVAudioSession.sharedInstance()
+  if needed(session) {
+    let options = sessionOptions(base)
+    let setCategory = { try session.setCategory(.playAndRecord, mode: .default, options: options) }
+    do {
+      try logSessionCall("\(name) setCategory", setCategory)
+    } catch let failure as NSError
+      where failure.code == AVAudioSession.ErrorCode.cannotInterruptOthers.rawValue && !AppPresence.shared.isActive
+    {
+      try logSessionCall("\(name) setActive false") { try session.setActive(false) }
+      try logSessionCall("\(name) setCategory again", setCategory)
+    }
+  }
+  try logSessionCall("\(name) setActive") { try session.setActive(true) }
 }
 
 private final class AudioHold {
@@ -709,15 +800,13 @@ private final class AudioHold {
 
   func resume() {
     guard active, let silence else { return }
-    let session = AVAudioSession.sharedInstance()
-    if session.category != .playAndRecord {
-      try? session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP])
+    try? activateCallSession("hold", [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP]) { session in
+      session.category != .playAndRecord || sessionNeedsMixing(session)
     }
-    try? session.setActive(true)
     if !engine.isRunning {
       engine.prepare()
       do {
-        try engine.start()
+        try logSessionCall("hold engine start") { try engine.start() }
       } catch {
         return
       }
@@ -799,6 +888,7 @@ public class SpeechModule: Module {
     Events("onSpeechStart", "onSpeechDone", "onSpeechError", "onCaptureLevel", "onCaptureAudio", "onCaptureText", "onCaptureEnd")
 
     OnCreate { [self] in
+      _ = AppPresence.shared
       let center = NotificationCenter.default
       // A phone call or another app takes the microphone, or the route changes, such as headphones
       // that connect: the engine stops, and the session ends with what it heard.
@@ -886,6 +976,10 @@ public class SpeechModule: Module {
           capture.cancel()
           promise.reject("ERR_CAPTURE_PERMISSION", "Microphone access is off.")
         } catch {
+          let failure = error as NSError
+          voiceAudioLog.error(
+            "Capture did not start: \(failure.domain, privacy: .public) \(failure.code, privacy: .public)"
+          )
           capture.cancel()
           promise.reject("ERR_CAPTURE", "The microphone could not start.")
         }

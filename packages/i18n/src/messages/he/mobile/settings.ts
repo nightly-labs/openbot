@@ -571,6 +571,8 @@ export const messages = {
   "mobile.settings.shortcuts.send.unconfirmed": "אין תשובה מהשרת. ייתכן שההודעה בצ׳אט.",
   "mobile.settings.shortcuts.send.inApp": "שליחה ב-OpenBot",
   "mobile.settings.shortcuts.send.openChat": "פתיחת הצ׳אט",
+  "mobile.settings.shortcuts.voice.failed": "OpenBot לא הצליח להתחיל את השיחה הקולית.",
+  "mobile.settings.shortcuts.voice.noVoice": "הגדירו את השיחה הקולית ב-OpenBot בהגדרות > קול.",
   "mobile.settings.invite.title": "הזמנת חברים",
   "mobile.settings.invite.heading": "כרטיס אחד. חבר אחד.",
   "mobile.settings.invite.subtitle": "תלשו את הספח לאורך הקו כדי לשתף את ההזמנה.",

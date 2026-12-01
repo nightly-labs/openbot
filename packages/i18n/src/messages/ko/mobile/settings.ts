@@ -569,6 +569,8 @@ export const messages = {
   "mobile.settings.shortcuts.send.unconfirmed": "서버에서 응답이 없습니다. 메시지가 채팅에 있을 수 있습니다.",
   "mobile.settings.shortcuts.send.inApp": "OpenBot에서 보내기",
   "mobile.settings.shortcuts.send.openChat": "채팅 열기",
+  "mobile.settings.shortcuts.voice.failed": "OpenBot이 음성 대화를 시작하지 못했습니다.",
+  "mobile.settings.shortcuts.voice.noVoice": "OpenBot의 설정 > 음성에서 음성 대화를 설정하세요.",
   "mobile.settings.invite.title": "친구 초대",
   "mobile.settings.invite.heading": "티켓 한 장, 친구 한 명.",
   "mobile.settings.invite.subtitle": "점선을 따라 쿠폰을 뜯어 초대를 공유하세요.",

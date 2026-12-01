@@ -549,6 +549,8 @@ export const messages = {
   "mobile.settings.shortcuts.send.unconfirmed": "服务器没有应答。消息可能已在聊天中。",
   "mobile.settings.shortcuts.send.inApp": "在 OpenBot 中发送",
   "mobile.settings.shortcuts.send.openChat": "打开聊天",
+  "mobile.settings.shortcuts.voice.failed": "OpenBot 无法开始语音对话。",
+  "mobile.settings.shortcuts.voice.noVoice": "请在 OpenBot 的设置 > 语音中设置语音对话。",
   "mobile.settings.invite.title": "邀请好友",
   "mobile.settings.invite.heading": "一张票，一位好友。",
   "mobile.settings.invite.subtitle": "沿虚线撕下票根，分享你的邀请。",

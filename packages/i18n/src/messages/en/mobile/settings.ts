@@ -685,6 +685,8 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.shortcuts.send.unconfirmed": "No answer from the server. The message can be in the chat.",
   "mobile.settings.shortcuts.send.inApp": "Send in OpenBot",
   "mobile.settings.shortcuts.send.openChat": "Open chat",
+  "mobile.settings.shortcuts.voice.failed": "OpenBot could not start the voice conversation.",
+  "mobile.settings.shortcuts.voice.noVoice": "Set up the voice conversation in OpenBot Settings > Voice.",
   "mobile.settings.invite.title": "Invite friends",
   "mobile.settings.invite.heading": "One ticket. One friend.",
   "mobile.settings.invite.subtitle": "Tear the stub along the line to share your invite.",

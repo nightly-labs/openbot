@@ -578,6 +578,8 @@ export const messages = {
   "mobile.settings.shortcuts.send.unconfirmed": "Sunucudan yanıt yok. Mesaj sohbette olabilir.",
   "mobile.settings.shortcuts.send.inApp": "OpenBot’ta gönder",
   "mobile.settings.shortcuts.send.openChat": "Sohbeti aç",
+  "mobile.settings.shortcuts.voice.failed": "OpenBot sesli konuşmayı başlatamadı.",
+  "mobile.settings.shortcuts.voice.noVoice": "Sesli konuşmayı OpenBot Ayarlar > Ses bölümünde ayarlayın.",
   "mobile.settings.invite.title": "Arkadaşlarını davet et",
   "mobile.settings.invite.heading": "Bir bilet. Bir arkadaş.",
   "mobile.settings.invite.subtitle": "Davetini paylaşmak için koçanı çizgi boyunca kopar.",

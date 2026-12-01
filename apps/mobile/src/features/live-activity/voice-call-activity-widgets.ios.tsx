@@ -183,7 +183,10 @@ export const voiceCallActivity: VoiceCallActivityLoader = () => {
   const factory = createLiveActivity<VoiceCallLayoutProps>(ACTIVITY_NAME, voiceCallLayout);
   native = {
     start(props, staleDate) {
-      const activity = factory.start({ ...props, dir }, VOICE_CALL_LINK, staleDate);
+      const [existing, ...others] = factory.getInstances();
+      for (const other of others) void other.end("immediate").catch(() => undefined);
+      if (existing) void existing.update({ ...props, dir }, staleDate).catch(() => undefined);
+      const activity = existing ?? factory.start({ ...props, dir }, VOICE_CALL_LINK, staleDate);
       return {
         update: (next, nextStale) => activity.update({ ...next, dir }, nextStale),
         end: () => activity.end("immediate"),

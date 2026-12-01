@@ -13,6 +13,7 @@ import { useVoiceCall, type VoiceCallSpeaker } from "../model/voice-call";
 
 const STALE_AFTER_MS = 120_000;
 const REFRESH_MS = 60_000;
+const LEFTOVER_WAIT_MS = 30_000;
 
 type ShownAvatar = { file: string; photo: boolean };
 
@@ -81,8 +82,12 @@ export function VoiceCallActivitySync() {
 
   useEffect(() => {
     if (!native) return;
-    native.endAll();
-    native.removeAvatars(null);
+    const timer = setTimeout(() => {
+      if (activity.current || useVoiceCall.getState().request) return;
+      native.endAll();
+      native.removeAvatars(null);
+    }, LEFTOVER_WAIT_MS);
+    return () => clearTimeout(timer);
   }, [native]);
 
   useEffect(() => {
@@ -144,7 +149,11 @@ export function VoiceCallActivitySync() {
       void current.instance.update(props, staleAfterNow()).catch(() => undefined);
       return;
     }
-    if (current) void current.instance.end().catch(() => undefined);
+    if (current) {
+      activity.current = { callId, instance: current.instance };
+      void current.instance.update(props, staleAfterNow()).catch(() => undefined);
+      return;
+    }
     try {
       activity.current = { callId, instance: native.start(props, staleAfterNow()) };
     } catch {

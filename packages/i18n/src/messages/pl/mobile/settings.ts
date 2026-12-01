@@ -607,6 +607,8 @@ export const messages = {
   "mobile.settings.shortcuts.send.unconfirmed": "Brak odpowiedzi serwera. Wiadomość może być w czacie.",
   "mobile.settings.shortcuts.send.inApp": "Wyślij w OpenBot",
   "mobile.settings.shortcuts.send.openChat": "Otwórz czat",
+  "mobile.settings.shortcuts.voice.failed": "OpenBot nie mógł zacząć rozmowy głosowej.",
+  "mobile.settings.shortcuts.voice.noVoice": "Skonfiguruj rozmowę głosową w OpenBot: Ustawienia > Głos.",
   "mobile.settings.invite.title": "Zaproś znajomych",
   "mobile.settings.invite.heading": "Jeden bilet. Jeden znajomy.",
   "mobile.settings.invite.subtitle": "Oderwij odcinek wzdłuż linii, aby udostępnić zaproszenie.",

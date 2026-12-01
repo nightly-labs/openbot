@@ -216,6 +216,7 @@ import { QuickActionsSync } from "@/features/quick-actions/quick-actions-sync";
 import { forgetAgentBackdrops, retainAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { setSyncedNotificationLevels } from "@/features/settings/model/notification-levels";
 import { ShareExtensionSync } from "@/features/share/share-extension-sync";
+import { useShortcutVoiceServerId } from "@/features/shortcuts/model/shortcut-voice-request";
 import { ShortcutsSync } from "@/features/shortcuts/shortcuts-sync";
 import { supportLog } from "@/features/support/model/support-log";
 import { forgetPhoneFeedback, shownPhoneFeedback } from "@/features/support/model/support-log-capture";
@@ -525,6 +526,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   const voiceCallServerId = useVoiceCall((state) =>
     voiceCallRunsInBackground && state.live?.open ? (state.request?.target.serverId ?? null) : null,
   );
+  const shortcutVoiceServerId = useShortcutVoiceServerId();
   const voiceCallHandoverServerId = useVoiceCall((state) =>
     voiceCallRunsInBackground && state.live?.open && state.request?.mode === "phone"
       ? state.request.target.serverId
@@ -3335,7 +3337,8 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
                 (foreground && (!othersHeld || server.id === activeServerId)) ||
                 backgroundRefreshing ||
                 watchAwake ||
-                server.id === voiceCallServerId
+                server.id === voiceCallServerId ||
+                server.id === shortcutVoiceServerId
               }
               handover={!foreground && nativeTeamTransportAvailable && server.id === voiceCallHandoverServerId}
               background={!foreground}

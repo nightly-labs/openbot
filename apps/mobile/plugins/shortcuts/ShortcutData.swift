@@ -130,6 +130,10 @@ enum ShortcutText {
     "mobile.settings.shortcuts.card.message": "Message {name}",
     "mobile.settings.shortcuts.card.messagePrompt": "Message to {name}",
     "mobile.settings.shortcuts.card.talk": "Talk to {name}",
+    "mobile.settings.shortcuts.voice.failed": "OpenBot could not start the voice conversation.",
+    "mobile.settings.shortcuts.voice.noVoice": "Set up the voice conversation in OpenBot Settings > Voice.",
+    "mobile.chat.liveVoice.phase.starting": "Starting",
+    "mobile.chat.liveVoice.ended": "Voice conversation ended",
   ]
 
   static func text(_ key: String, in directory: ShortcutDirectory?) -> String {

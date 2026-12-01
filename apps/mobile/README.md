@@ -341,19 +341,44 @@ start, and iOS suspends the app soon after the intent returns.
   (`src/features/shortcuts/model/shortcut-directory.ts`): the agents, the agent of Settings >
   Shortcuts, the app lock and the card text. Sign-out deletes it. The servers with their public
   keys and the agent pictures are the ones that the app writes for the share extension.
-- List Agents reads that file. A tap on an agent opens its chat. The mic button of an agent opens the
-  app and starts a voice conversation with that agent, as Talk to Agent does. The message button of
-  an agent runs the hidden intent Message Agent: it asks for the text and sends it to that agent as
-  Send Message does, and the app does not open.
+- List Agents reads that file. A tap on an agent opens its chat. The waveform button of an agent
+  runs the hidden intent Talk with Agent, which starts a voice conversation with that agent as Talk
+  to Agent does. The message button of an agent runs the hidden intent Message Agent: it asks for
+  the text and sends it to that agent as Send Message does, and the app does not open.
 - Open Agent opens the app on the chat of the agent of Settings > Shortcuts. With no agent, it opens
   Settings > Shortcuts. It uses the same `ShortcutBridge` path as the card buttons.
-- Talk to Agent opens the app and starts a voice conversation with the agent of Settings >
-  Shortcuts, with the edge tab and the Live Activity of each voice conversation. The user can put
-  it on the Action Button. iOS does not let an app start the microphone in the background, so the
-  app must open. The app waits up to 20 seconds for the agent's server, then starts GPT live voice
-  or the chosen recognition and reply voice, as the chat's voice button does
-  (`src/features/shortcuts/shortcut-voice-call.tsx`). With no voice ready, it opens Settings >
-  Voice. When the server does not connect in time, or the agent is view only, it opens the chat.
+- Talk to Agent starts a voice conversation with the agent of Settings > Shortcuts. The user can
+  put it on the Action Button. The app does not open: only the Live Activity shows the
+  conversation. The intents are `AudioRecordingIntent`s that run in the background only. They ask
+  JavaScript through `ShortcutBridge.send` (`src/features/shortcuts/shortcut-voice-call.tsx`), which
+  starts the call with the chosen recognition and reply voice, and answers when the microphone
+  listens. GPT live voice is not used here: its session starts on the web view connection, which
+  iOS pauses in the background. The call's server moves to the native transport, as for each call
+  in the background.
+- When iOS starts the app for an intent, it gives the app a window scene, so React Native starts.
+  But the main thread waits until that first `perform` returns, so React Native cannot start
+  before. After `perform`, an `AudioRecordingIntent` gives the app 3 seconds to start a Live
+  Activity (a SessionKit session); with none, iOS suspends the app. So when no JavaScript listens,
+  the intent starts the `VoiceCall` Live Activity itself (`plugins/shortcuts/ShortcutVoiceActivity.swift`,
+  with the same `LiveActivityAttributes` shape as `expo-widgets`). It shows the agent's picture
+  from the share extension folder. The intent also starts the microphone (`ShortcutMicrophoneHold`),
+  so iOS keeps the app running as an app that records audio, gives the request to the app through
+  `ShortcutBridge.open`, and returns. When JavaScript runs, it starts the call in the background and
+  takes over that Live Activity: the voice call activity updates an activity that runs and does not
+  start a second one. A start in the background reads the settings only in the foreground, because a locked phone cannot read them (`src/app/_layout.tsx`). A voice shortcut launch reads them at once when the phone is unlocked (`protectedDataAvailable`); on a locked phone the call cannot start before the user opens the app. The server of a waiting shortcut call connects also in the background. The
+  hold stops when the speech module opens its capture (notification
+  `run.openbot.voice.captureWillOpen`), when the start fails, or after 45 seconds; then it also ends
+  the Live Activity. Leftover activities end 30 seconds after the start when no call runs. Each
+  JavaScript step of the start goes to the device log (category `VoiceIntent`) and to Settings >
+  Support > Log. The open request also tells JavaScript whether the Live Activity and the microphone
+  started, so the Support log shows the native part of a launch too.
+- In the background, iOS refuses a non-mixable audio session (`'!int'`), also a category change of
+  a session that is still active as non-mixable. So the speech module (`modules/speech`) adds
+  `.mixWithOthers` when it sets the session while the app is not active. When iOS refuses the
+  change, it deactivates the session and sets it again. Each session change and failure goes to the
+  device log (subsystem `run.openbot.mobile`, categories `VoiceAudio` and `VoiceIntent`).
+- When the call cannot start, the intent shows a short message and the app does not open: the app
+  lock is on, no agent is chosen, no voice is set up, or the microphone does not listen in time.
 - Send Message sends to the agent of Settings > Shortcuts with the sender of the share extension
   (`plugins/share-extension/ShareSender.swift` and the page `share-sender.html`, which the plugin
   also adds to the app target). A hidden web view with the Team client connects to the agent's

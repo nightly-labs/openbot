@@ -605,6 +605,8 @@ export const messages = {
   "mobile.settings.shortcuts.send.unconfirmed": "لا رد من الخادم. قد تكون الرسالة في المحادثة.",
   "mobile.settings.shortcuts.send.inApp": "إرسال في OpenBot",
   "mobile.settings.shortcuts.send.openChat": "فتح المحادثة",
+  "mobile.settings.shortcuts.voice.failed": "تعذّر على OpenBot بدء المحادثة الصوتية.",
+  "mobile.settings.shortcuts.voice.noVoice": "اضبط المحادثة الصوتية في OpenBot من الإعدادات > الصوت.",
   "mobile.settings.invite.title": "دعوة الأصدقاء",
   "mobile.settings.invite.heading": "تذكرة واحدة. صديق واحد.",
   "mobile.settings.invite.subtitle": "اقطع القسيمة على طول الخط لمشاركة دعوتك.",

@@ -1,5 +1,9 @@
+import ActivityKit
 import AppIntents
 import Foundation
+import os
+
+private let voiceIntentLog = Logger(subsystem: "run.openbot.mobile", category: "VoiceIntent")
 
 #if canImport(OpenBotShortcuts)
   internal import OpenBotShortcuts
@@ -157,24 +161,112 @@ struct OpenAgentIntent: AppIntent {
   }
 }
 
+struct ShortcutVoiceError: Error, CustomLocalizedStringResourceConvertible {
+  let text: String
+
+  init(_ key: String, in directory: ShortcutDirectory?) {
+    text = ShortcutText.text(key, in: directory)
+  }
+
+  var localizedStringResource: LocalizedStringResource { "\(text)" }
+}
+
 @available(iOS 26.0, *)
-struct TalkToAgentIntent: AppIntent {
+protocol VoiceStartingIntent: AudioRecordingIntent, LiveActivityIntent {}
+
+@available(iOS 26.0, *)
+extension VoiceStartingIntent {
+  func voiceAgent(
+    _ agentOf: (ShortcutDirectory) -> ShortcutDirectory.Agent?
+  ) throws -> (directory: ShortcutDirectory, agent: ShortcutDirectory.Agent) {
+    guard let directory = ShortcutDirectory.read() else {
+      throw ShortcutVoiceError("mobile.settings.shortcuts.card.setUp.title", in: nil)
+    }
+    if directory.locked { throw ShortcutVoiceError("mobile.settings.shortcuts.card.locked.title", in: directory) }
+    guard let agent = agentOf(directory) else {
+      throw ShortcutVoiceError("mobile.settings.shortcuts.card.noAgent.title", in: directory)
+    }
+    return (directory, agent)
+  }
+
+  func voiceResult(
+    _ agentOf: (ShortcutDirectory) -> ShortcutDirectory.Agent?
+  ) async throws -> IntentResultContainer<Never, Never, Never, Never> {
+    let (directory, agent) = try voiceAgent(agentOf)
+    guard ShortcutBridge.shared.listensForSends else {
+      voiceIntentLog.notice("No JavaScript listener: the app starts the call when it runs")
+      let activity = ShortcutVoiceActivity.start(for: agent, in: directory)
+      let activityState =
+        activity != nil ? "started" : ActivityAuthorizationInfo().areActivitiesEnabled ? "failed" : "off"
+      let microphone = ShortcutMicrophoneHold.shared.start(showing: activity)
+      await ShortcutVoiceActivity.keepAppRunning()
+      ShortcutBridge.shared.open(
+        shortcutPayload([
+          "screen": "voice",
+          "agentId": agent.id,
+          "serverId": agent.serverId,
+          "activity": activityState,
+          "microphone": microphone,
+        ])
+      )
+      return .result()
+    }
+    try await startVoice(agent, in: directory)
+    return .result()
+  }
+
+  func startVoice(_ agent: ShortcutDirectory.Agent, in directory: ShortcutDirectory) async throws {
+    let request = ["kind": "voice", "agentId": agent.id, "serverId": agent.serverId]
+    let answer = await ShortcutBridge.shared.send(shortcutPayload(request), limit: 19)
+    voiceIntentLog.notice("Voice start answer: \(answer ?? "none", privacy: .public)")
+    switch answer {
+    case "started":
+      return
+    case "no-voice":
+      throw ShortcutVoiceError("mobile.settings.shortcuts.voice.noVoice", in: directory)
+    default:
+      throw ShortcutVoiceError("mobile.settings.shortcuts.voice.failed", in: directory)
+    }
+  }
+}
+
+@available(iOS 26.0, *)
+struct TalkToAgentIntent: VoiceStartingIntent {
   static let title: LocalizedStringResource = "Talk to Agent"
   static let description = IntentDescription(
     "Starts a voice conversation with the agent that you chose in OpenBot Settings > Shortcuts."
   )
-  static let supportedModes: IntentModes = .foreground(.immediate)
+  static let supportedModes: IntentModes = .background
 
   func perform() async throws -> some IntentResult {
-    let directory = ShortcutDirectory.read()
-    var payload = ["screen": "home"]
-    if let agent = directory?.agent {
-      payload = ["screen": "voice", "agentId": agent.id, "serverId": agent.serverId]
-    } else if directory != nil {
-      payload = ["screen": "settings"]
+    try await voiceResult { $0.agent }
+  }
+}
+
+@available(iOS 26.0, *)
+struct TalkWithListedAgentIntent: VoiceStartingIntent {
+  static let title: LocalizedStringResource = "Talk with Agent"
+  static let isDiscoverable = false
+  static let supportedModes: IntentModes = .background
+
+  @Parameter(title: "Agent")
+  var agentId: String?
+
+  @Parameter(title: "Server")
+  var serverId: String?
+
+  init() {}
+
+  init(agent: ShortcutDirectory.Agent) {
+    self.agentId = agent.id
+    self.serverId = agent.serverId
+  }
+
+  func perform() async throws -> some IntentResult {
+    try await voiceResult { directory in
+      guard let agentId, let serverId else { return nil }
+      return directory.agent(id: agentId, serverId: serverId)
     }
-    ShortcutBridge.shared.open(shortcutPayload(payload))
-    return .result()
   }
 }
 
@@ -186,7 +278,7 @@ struct OpenOpenBotIntent: AppIntent {
   static let isDiscoverable = false
   static let supportedModes: IntentModes = .foreground(.immediate)
 
-  /// `chat`, `voice`, `settings` or `home`.
+  /// `chat`, `settings` or `home`.
   @Parameter(title: "Screen")
   var screen: String?
 
@@ -208,12 +300,6 @@ struct OpenOpenBotIntent: AppIntent {
     self.agentId = agentId
   }
 
-  init(voice agent: ShortcutDirectory.Agent) {
-    self.screen = "voice"
-    self.agentId = agent.id
-    self.serverId = agent.serverId
-  }
-
   init(draft text: String, for agent: ShortcutDirectory.Agent) {
     self.screen = "chat"
     self.agentId = agent.id
@@ -224,8 +310,10 @@ struct OpenOpenBotIntent: AppIntent {
   func perform() async throws -> some IntentResult {
     var payload = ["screen": screen ?? "home"]
     if let agentId { payload["agentId"] = agentId }
-    if let serverId { payload["serverId"] = serverId }
-    if let text, serverId != nil { payload["text"] = text }
+    if let text, let serverId {
+      payload["text"] = text
+      payload["serverId"] = serverId
+    }
     ShortcutBridge.shared.open(shortcutPayload(payload))
     return .result()
   }
@@ -258,7 +346,7 @@ struct OpenBotAppShortcuts: AppShortcutsProvider {
       intent: TalkToAgentIntent(),
       phrases: ["Talk to my agent in \(.applicationName)", "Start a voice conversation in \(.applicationName)"],
       shortTitle: "Talk to Agent",
-      systemImageName: "mic"
+      systemImageName: "waveform"
     )
   }
 }

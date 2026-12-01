@@ -109,8 +109,8 @@ private struct AgentRow: View {
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      Button(intent: OpenOpenBotIntent(voice: agent)) {
-        Image(systemName: "mic.fill")
+      Button(intent: TalkWithListedAgentIntent(agent: agent)) {
+        Image(systemName: "waveform")
           .font(.body.weight(.semibold))
           .foregroundStyle(.tertiary)
           .frame(width: 44, height: 44)

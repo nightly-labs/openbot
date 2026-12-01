@@ -592,6 +592,8 @@ export const messages = {
   "mobile.settings.shortcuts.send.unconfirmed": "Pas de réponse du serveur. Le message est peut-être dans le chat.",
   "mobile.settings.shortcuts.send.inApp": "Envoyer dans OpenBot",
   "mobile.settings.shortcuts.send.openChat": "Ouvrir le chat",
+  "mobile.settings.shortcuts.voice.failed": "OpenBot n’a pas pu lancer la conversation vocale.",
+  "mobile.settings.shortcuts.voice.noVoice": "Configurez la conversation vocale dans OpenBot, Réglages > Voix.",
   "mobile.settings.invite.title": "Inviter des amis",
   "mobile.settings.invite.heading": "Un billet. Un ami.",
   "mobile.settings.invite.subtitle": "Détachez le talon le long de la ligne pour partager votre invitation.",

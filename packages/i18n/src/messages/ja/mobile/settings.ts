@@ -581,6 +581,8 @@ export const messages = {
     "サーバーから応答がありません。メッセージはチャットにある可能性があります。",
   "mobile.settings.shortcuts.send.inApp": "OpenBot で送信",
   "mobile.settings.shortcuts.send.openChat": "チャットを開く",
+  "mobile.settings.shortcuts.voice.failed": "OpenBot は音声会話を開始できませんでした。",
+  "mobile.settings.shortcuts.voice.noVoice": "OpenBot の設定 > 音声で音声会話を設定してください。",
   "mobile.settings.invite.title": "友だちを招待",
   "mobile.settings.invite.heading": "チケット1枚で、友だち1人。",
   "mobile.settings.invite.subtitle": "線に沿って半券を切り取ると、招待を共有できます。",
