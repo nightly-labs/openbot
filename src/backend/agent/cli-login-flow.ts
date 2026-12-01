@@ -1,5 +1,6 @@
 import type { ProviderCodeLoginStart } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { Effect, Exit, Fiber, Schema, Scope } from "effect";
 import type { AgentClient, AgentProvider } from "./../agent-client";
 import type { AgentCliInfo } from "./../cli";
@@ -11,6 +12,8 @@ import { recordRestartActivity } from "../restart-activity";
 import { stopProcessTree } from "../windows-process-tree";
 import type { CliCodeLogin, CliCodeLoginFailed } from "./cli-code-login";
 import type { ProviderProcessFailed } from "./provider-status";
+
+const logger = createOpenBotLogger("cli-login");
 
 interface PendingCliLogin {
   child?: RunningProcess;
@@ -206,7 +209,14 @@ export class CliLoginFlow {
     }
     yield* (pending.child ? stopProcessTree(pending.child) : Effect.void).pipe(Effect.ignore);
     return yield* this.#connectSignedIn(provider, pending).pipe(
-      Effect.catch(() => this.#fail(provider, pending, error).pipe(Effect.as(false))),
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.info("The saved sign-in did not connect after a failed login.", {
+            provider,
+            reason: redactText(failure.cause instanceof Error ? failure.cause.message : String(failure.cause)),
+          }),
+        ).pipe(Effect.andThen(this.#fail(provider, pending, error)), Effect.as(false)),
+      ),
     );
   }, Effect.uninterruptible);
 
