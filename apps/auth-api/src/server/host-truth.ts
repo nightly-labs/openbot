@@ -19,7 +19,6 @@ const HOST_TRUTH_RETRY_JITTER_MS = 15_000;
 const HOST_TRUTH_CALL_LIMIT = "1 second";
 const HOST_TRUTH_CONCURRENCY = 6;
 const HOST_TRUTH_BACKGROUND_CALL_LIMIT = "5 seconds";
-const HOST_TRUTH_BACKGROUND_CONCURRENCY = 16;
 const HOST_TRUTH_READ_HOSTS = 50;
 const HOST_TRUTH_RETRY_BATCH = 50;
 const DEFAULT_SAMPLE = 100;
@@ -224,10 +223,7 @@ interface SyncLimits {
 }
 
 const REQUEST_SYNC: SyncLimits = { call: HOST_TRUTH_CALL_LIMIT, concurrency: HOST_TRUTH_CONCURRENCY };
-const BACKGROUND_SYNC: SyncLimits = {
-  call: HOST_TRUTH_BACKGROUND_CALL_LIMIT,
-  concurrency: HOST_TRUTH_BACKGROUND_CONCURRENCY,
-};
+const BACKGROUND_SYNC: SyncLimits = { call: HOST_TRUTH_BACKGROUND_CALL_LIMIT, concurrency: HOST_TRUTH_CONCURRENCY };
 
 const syncHosts = Effect.fn("HostTruth.syncHosts")(function* (
   target: HostTruthTarget,
