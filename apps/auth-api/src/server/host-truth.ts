@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect";
+import { type Duration, Effect, Option, Schema } from "effect";
 import type { HostState } from "./host-state-object";
 import type {
   HostTruthApplied,
@@ -18,6 +18,8 @@ const HOST_TRUTH_RETRY_CAP_MS = 60 * 60_000;
 const HOST_TRUTH_RETRY_JITTER_MS = 15_000;
 const HOST_TRUTH_CALL_LIMIT = "1 second";
 const HOST_TRUTH_CONCURRENCY = 6;
+const HOST_TRUTH_BACKGROUND_CALL_LIMIT = "5 seconds";
+const HOST_TRUTH_BACKGROUND_CONCURRENCY = 16;
 const HOST_TRUTH_READ_HOSTS = 50;
 const HOST_TRUTH_RETRY_BATCH = 50;
 const DEFAULT_SAMPLE = 100;
@@ -216,7 +218,22 @@ function truthStub(target: HostTruthTarget, hostId: string) {
   return target.namespace.get(target.namespace.idFromName(hostId));
 }
 
-const syncHosts = Effect.fn("HostTruth.syncHosts")(function* (target: HostTruthTarget, hostIds: readonly string[]) {
+interface SyncLimits {
+  readonly call: Duration.Input;
+  readonly concurrency: number;
+}
+
+const REQUEST_SYNC: SyncLimits = { call: HOST_TRUTH_CALL_LIMIT, concurrency: HOST_TRUTH_CONCURRENCY };
+const BACKGROUND_SYNC: SyncLimits = {
+  call: HOST_TRUTH_BACKGROUND_CALL_LIMIT,
+  concurrency: HOST_TRUTH_BACKGROUND_CONCURRENCY,
+};
+
+const syncHosts = Effect.fn("HostTruth.syncHosts")(function* (
+  target: HostTruthTarget,
+  hostIds: readonly string[],
+  limits: SyncLimits,
+) {
   const unique = [...new Set(hostIds)];
   const results = yield* Effect.forEach(
     chunks(unique, HOST_TRUTH_READ_HOSTS),
@@ -229,12 +246,12 @@ const syncHosts = Effect.fn("HostTruth.syncHosts")(function* (target: HostTruthT
           (hostId) => {
             const snapshot = snapshots.get(hostId);
             return attempt(async () => (snapshot ? truthStub(target, hostId).syncTruth(snapshot) : null)).pipe(
-              Effect.timeout(HOST_TRUTH_CALL_LIMIT),
+              Effect.timeout(limits.call),
               Effect.catch(() => Effect.succeed(null)),
               Effect.map((applied): HostSync => ({ hostId, applied })),
             );
           },
-          { concurrency: HOST_TRUTH_CONCURRENCY },
+          { concurrency: limits.concurrency },
         );
       }),
     { concurrency: 1 },
@@ -263,7 +280,7 @@ const syncAndQueue = Effect.fn("HostTruth.sync")(function* (
   now: number,
 ) {
   if (hostIds.length === 0) return;
-  const synced = yield* syncHosts(target, hostIds);
+  const synced = yield* syncHosts(target, hostIds, REQUEST_SYNC);
   const failed = synced.filter((result) => result.applied === null).map((result) => result.hostId);
   if (failed.length > 0) yield* queueFailed(target, failed, now, {});
 });
@@ -296,7 +313,7 @@ const compareHost = Effect.fn("HostTruth.compare")(function* (
   );
   if (!comparison) return yield* countKinds(target.database, now, { "check.failed": 1 });
   if (comparison.filled && comparison.differences.length === 0) return;
-  const [synced] = yield* syncHosts(target, [hostId]);
+  const [synced] = yield* syncHosts(target, [hostId], REQUEST_SYNC);
   const applied = synced?.applied ?? null;
   if (!applied) {
     const unconfirmed: Record<string, number> = comparison.filled ? { "check.unconfirmed": 1 } : {};
@@ -367,7 +384,7 @@ export const retryPendingHostTruthSyncs = Effect.fn("HostTruth.retry")(function*
     if (!retry || event.attempts > HOST_TRUTH_MAX_ATTEMPTS) dropped.push(event.event_id);
     else byHost.set(retry.hostId, [...(byHost.get(retry.hostId) ?? []), event.event_id]);
   }
-  const synced = yield* syncHosts(target, [...byHost.keys()]);
+  const synced = yield* syncHosts(target, [...byHost.keys()], BACKGROUND_SYNC);
   const done = synced.flatMap((result) => (result.applied ? (byHost.get(result.hostId) ?? []) : []));
   const failed = synced.length - synced.filter((result) => result.applied).length;
   const counts: Record<string, number> = {};
@@ -403,7 +420,7 @@ export const sweepPendingHostTruth = Effect.fn("HostTruth.sweep")(function* (bin
   const hostIds = (hosts.results ?? []).map((row) => row.host_id);
   if (hostIds.length === 0 && cursor === "") return;
   const finished = hostIds.length < limit;
-  const synced = yield* syncHosts(target, hostIds);
+  const synced = yield* syncHosts(target, hostIds, BACKGROUND_SYNC);
   const kinds = synced.flatMap((result) => {
     if (!result.applied) return ["sweep.failed"];
     if (!result.applied.filled) return result.applied.changes.length > 0 ? ["sweep.backfill"] : [];

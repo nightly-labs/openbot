@@ -218,6 +218,7 @@ export function createWorkerHandler(
           runApiEffect(Effect.exit(deliverRemoteAuthEvents(bindings, controller.scheduledTime))),
           billingCopy,
           runApiEffect(tickSessionTruthMinute(bindings, controller.scheduledTime)),
+          runApiEffect(tickSessionTruthSweep(bindings, controller.scheduledTime)),
           runApiEffect(
             Effect.exit(
               retryPendingHostTruthSyncs(bindings, controller.scheduledTime).pipe(
@@ -249,7 +250,7 @@ export function createWorkerHandler(
       const [retention, sites] = await runApiEffect(
         Effect.all(
           [
-            Effect.exit(hostingThenRetention.pipe(Effect.ensuring(tickSessionTruthSweep(bindings, now)))),
+            Effect.exit(hostingThenRetention),
             Effect.exit(
               bindings.SITES ? new HostedSiteService(bindings.DB, bindings.SITES).cleanup(now) : Effect.succeed(null),
             ),
