@@ -850,16 +850,21 @@ try {
         await until(() => phone.sockets.length > sockets && connection(messaging)?.state === "connected", "the wake");
         const recent = held("written while the computer slept", 5);
         const old = held("written long before the wake", 30);
-        phone.current().receive([old, recent], "append");
+        const stale = held("written two days before the wake", 2 * 24 * 60);
+        const expired = held("written before the history keep window", 91 * 24 * 60);
+        phone.current().receive([expired, stale, old, recent], "append");
         await readUpTo("a live message after the wake");
         assert.equal(journaled(recent.key.id), true, "A message that WhatsApp held during the sleep was dropped.");
         assert.equal(journaled(old.key.id), false, "A message older than the held-message window was answered.");
+        assert.equal(journaled(stale.key.id), false, "A message older than one day was answered.");
         const saved = new Set(
           agents.messaging.history.recent(connectionId(agents), OWNER_JID, null, 200).map((entry) => entry.id),
         );
         assert.ok(saved.has(history.key.id ?? ""), "A message from the history of a new link was not saved.");
         assert.ok(saved.has(old.key.id ?? ""), "A message older than the held-message window was not saved.");
-        return { history: false, recent: true, old: false, saved: true };
+        assert.ok(saved.has(stale.key.id ?? ""), "A message older than one day was not saved (#20975).");
+        assert.equal(saved.has(expired.key.id ?? ""), false, "A message older than the history keep window was saved.");
+        return { history: false, recent: true, old: false, stale: false, saved: true };
       },
     );
 
@@ -1927,34 +1932,6 @@ try {
         return { approved: true };
       },
     );
-
-    await step("a message older than one day is saved in the history but gets no answer", async () => {
-      const chats = new WhatsAppChatState();
-      const context = {
-        me: { number: OWNER, lid: `${OWNER_LID}@lid` },
-        openedAt: Date.now(),
-        now: Date.now(),
-        rules: {
-          ownNumber: true,
-          contacts: new Map<string, string>(),
-          groups: new Set<string>(),
-          readOnly: new Set<string>(),
-        },
-        chats,
-        isOwnPost: () => false,
-        threadOf: () => null,
-        numberForLid: async () => null,
-      };
-      const stale = {
-        ...message({ chat: OWNER_JID, fromMe: true, text: "sent during the outage" }),
-        messageTimestamp: Math.floor((Date.now() - 2 * 24 * 60 * 60_000) / 1_000),
-      };
-      const event = await whatsAppInbound(stale, context);
-      assert.equal(event, null, "A message older than one day got an answer.");
-      const saved = chats.recent(OWNER_JID, "dm", 10).map((entry) => entry.text);
-      assert.ok(saved.includes("sent during the outage"), "A message older than one day was not saved.");
-      return { saved: saved.length };
-    });
 
     await step("adapter: a post outside the allowed chats is refused, and a late edit becomes a new post", async () => {
       const values = credentials.get(connectionId(agents));
