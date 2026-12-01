@@ -317,7 +317,7 @@ export interface UsageLimitAskCardProps {
   resetsAt: number | null;
   options: readonly BackupModelOption[];
   rememberable?: boolean;
-  workspaceOnlyNote?: boolean;
+  workspaceOnlyNote?: boolean | undefined;
   onSend: (option: BackupModelOption, remember: boolean) => Promise<void>;
   onWait: () => void;
 }
