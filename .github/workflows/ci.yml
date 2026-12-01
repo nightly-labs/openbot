@@ -1015,7 +1015,7 @@ jobs:
         run: bun run test:agent-update-agents
 
       - name: Run the Gemini usage E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && matrix.shard == 2 }}
         run: bun run test:antigravity-usage
 
       - name: Run the Gemini accounts E2E test
