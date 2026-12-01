@@ -9,6 +9,7 @@ const logger = createOpenBotLogger("voice-cloud-stream");
 
 const SCRIBE_REALTIME_URL = "wss://api.elevenlabs.io/v1/speech-to-text/realtime";
 const SAMPLE_RATE = 16_000;
+const PCM_BYTES_PER_MS = (SAMPLE_RATE * 2) / 1_000;
 const OPEN_TIMEOUT_MS = 15_000;
 const FINAL_SEGMENT_TIMEOUT_MS = 10_000;
 const QUIET_FINISH_MS = 1_500;
@@ -100,6 +101,7 @@ export class ScribeRealtimeSession {
   #finishTimer: NodeJS.Timeout | null = null;
   #deadlineTimer: NodeJS.Timeout | null = null;
   #allSegments = false;
+  #sentBytes = 0;
   #idleTimer: NodeJS.Timeout | null = null;
   #openTimer: NodeJS.Timeout | null;
 
@@ -131,6 +133,7 @@ export class ScribeRealtimeSession {
     if (this.#state.phase !== "streaming") throw new VoiceStreamFailure(sourceText("error.voice.cloud.streamEnded"));
     this.#armIdleTimer();
     if (pcm.byteLength === 0) return;
+    this.#sentBytes += pcm.byteLength;
     this.#sendChunk(Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength).toString("base64"), false);
   }
 
@@ -146,7 +149,11 @@ export class ScribeRealtimeSession {
     });
     this.#sendChunk("", true);
     this.#armFinishTimer();
-    if (allSegments) this.#deadlineTimer = setTimeout(() => this.#endFinish(null), ALL_SEGMENTS_DEADLINE_MS);
+    if (allSegments)
+      this.#deadlineTimer = setTimeout(
+        () => this.#endFinish(null),
+        ALL_SEGMENTS_DEADLINE_MS + this.#sentBytes / PCM_BYTES_PER_MS,
+      );
     const failure = await done;
     this.#socket.close();
     if (failure) throw failure;
