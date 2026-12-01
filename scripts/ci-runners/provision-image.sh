@@ -16,6 +16,12 @@ apt-get install -y \
   libgtk-3-0t64 libxss1 libasound2t64 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 \
   libxfixes3 libxtst6 libx11-xcb1 libxshmfence1 libnotify4 libgl1 libegl1
 
+curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
+  > /etc/apt/sources.list.d/google-chrome.list
+apt-get update
+apt-get install -y google-chrome-stable
+
 useradd -m -s /bin/bash runner
 curl -fsSL -o /tmp/runner.tgz \
   "https://github.com/actions/runner/releases/download/v$RUNNER_VERSION/actions-runner-linux-x64-$RUNNER_VERSION.tar.gz"
@@ -42,4 +48,5 @@ touch /etc/cloud/cloud-init.disabled
 test -x /home/runner/actions-runner/bin/Runner.Listener
 test -x /usr/local/sbin/openbot-ci-boot
 test -x /usr/local/sbin/openbot-ci-job-guard.sh
+test -x /opt/google/chrome/chrome
 for tool in git jq xvfb-run xdotool sqlite3 ffmpeg python3 zip; do command -v "$tool"; done
