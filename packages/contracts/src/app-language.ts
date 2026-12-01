@@ -13,6 +13,7 @@ export const APP_LANGUAGES = [
   "pl",
   "pt",
   "ru",
+  "th",
   "tr",
   "zh",
 ] as const;
