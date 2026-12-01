@@ -1337,15 +1337,16 @@ export class TurnLifecycle {
       turnId,
       provider: source.provider,
     });
-    const notice = this.#addNoAnswerNotice(turnId, source.provider, messages);
-    if (this.#conversation.isTaskThread(publicThreadId)) return;
-    this.#hooks.emitError("agent_error", notice, agentId, {
-      causeCode: "empty_answer",
-      provider: source.provider,
-      model: this.#hooks.turnModel(agentId, turnId),
+    if (this.#conversation.isTaskThread(publicThreadId)) {
+      this.#addNoAnswerNotice(turnId, source.provider, messages);
+      return;
+    }
+    this.#showNoAnswerAfterSteps(
+      agentId,
       turnId,
-      severity: "warning",
-    });
+      { provider: source.provider, model: this.#hooks.turnModel(agentId, turnId) },
+      messages,
+    );
   }
 
   #noAnswerNoticeThread(agentId: string, threadId: string): boolean {
