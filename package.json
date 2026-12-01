@@ -746,6 +746,7 @@
     "katex": "catalog:",
     "knip": "6.42.1",
     "lucide-solid": "catalog:",
+    "opencc-js": "1.4.2",
     "playwright-core": "1.64.1",
     "solid-recharts": "catalog:",
     "solid-sonner": "catalog:",
