@@ -89,11 +89,16 @@ export const messages = defineMessages("error.provider", {
   "error.provider.downloadNoData": "Runtime download returned no data.",
   "error.provider.downloadStalled":
     "The download stopped because no data arrived for one minute. Check the internet connection, then try again.",
+  "error.provider.downloadUnreachable":
+    "A runtime file did not download. Check the internet connection, then try again.",
   "error.provider.downloadSize": "The runtime download has an unexpected size.",
   "error.provider.downloadIntegrity": "The runtime download failed its integrity check.",
   "error.provider.runtimeReplacing": "The runtime could not be installed because another instance is replacing it.",
   "error.provider.runtimeFilesInUse":
     "The runtime could not be installed because another program has its files open. Close it and try again.",
+  "error.provider.runtimeInstallFailed":
+    "The download is complete, but OpenBot could not install the files. Antivirus software or another program can block them. Try again.",
+  "error.provider.runtimeSetupFailed": "OpenBot could not finish the setup. Try again.",
   "error.provider.metadataHttp": "Runtime metadata download failed with HTTP {status}.",
   "error.provider.metadataIntegrity": "Runtime metadata failed its integrity check.",
   "error.provider.diskSpace": "There is not enough free disk space for this provider.",
@@ -179,6 +184,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} did not open a new chat in time, so this message did not start. On the computer that runs OpenBot, open Providers, select {provider} and click Restart. Then try again.",
   "error.provider.sessionResumeTimedOut":
     "{provider} did not open this chat in time, so this message did not start. On the computer that runs OpenBot, open Providers, select {provider} and click Restart. Then try again.",
+  "error.provider.acpSessionOpenTimedOut":
+    "{provider} did not open this chat in time, so this message did not start. Send the message again.",
   "error.provider.serviceUnreachable":
     "{provider} cannot connect to its service. Check your internet connection. OpenBot will try again.",
   "error.provider.serviceUnreachableRefresh":
@@ -278,6 +285,8 @@ export const messages = defineMessages("error.provider", {
     "OpenCode could not connect to the model provider. Check the network connection of the computer that runs OpenBot, then try again.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT is still preparing its local history after an earlier start. Wait a few minutes, then try again.",
+  "error.provider.codexWorkspaceMissing":
+    "{provider} did not accept the workspace that you selected. Sign in again and select your personal account or a different workspace.",
   "error.provider.codexThreadInUse":
     "Another Codex app has this chat open, such as the Codex desktop app, the Codex CLI or an IDE extension. Only one app at a time can write to a Codex chat. Close the chat in that app, then send your message again.",
   "error.provider.realtimeLimitZero":
@@ -305,6 +314,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} received the results from its teammates, then ended the turn with no answer. Ask the agent to continue.",
   "error.provider.noAnswerAfterSteps":
     "{provider} did some steps, then ended the turn with no answer. Ask the agent what it did before you send the same request again.",
+  "error.provider.stepsWithoutAnswer":
+    "{provider} did some steps but did not answer. Ask the agent what it did before you try again.",
   "error.provider.acpRefusedNoReason": "{provider} stopped without an answer. Send the message again.",
   "error.provider.channelNoAnswer":
     "{provider} ended the turn with no answer. In the channel, click Continue to run the task again, or Reassign to give it to another member.",
@@ -330,12 +341,16 @@ export const messages = defineMessages("error.provider", {
     "Gemini refused the request because a rate limit or the plan's quota is reached. Wait a few minutes or choose another model, then try again.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google says a Gemini usage limit is reached. The limit can be for one model, so the usage page of your plan can show more left. Choose another Gemini model, or wait for the reset.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google stopped a group of models on your plan until the limit resets. Another Gemini model can have the same limit. Wait for the reset, or choose a model from a different provider.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini cannot use this model now. Choose another model, then try again.\n{detail}",
   "error.provider.antigravityServiceFailure":
     "Google's Gemini service did not complete the request. Try again in a few minutes.\n{detail}",
   "error.provider.antigravitySignInRefused":
     "Google did not accept the Gemini sign-in for this request. Send your message again. If the error continues, reconnect Gemini in Settings.\n{detail}",
+  "error.provider.antigravityToolFormatRefused":
+    "Gemini cannot read the input format of a tool from one of your apps, so this agent did not answer. In Marketplace, Apps, turn off one app at a time and send your message again, or choose a model from another provider.",
   "error.provider.antigravityRequestRejected":
     "Gemini refused this request. Choose another model, then send your message again. If it fails again, start a new chat.\n{detail}",
   "error.provider.antigravityNetwork": "Gemini lost its connection to Google. Send your message again. ({cause})",
@@ -370,6 +385,8 @@ export const messages = defineMessages("error.provider", {
     "Cursor could not connect to its server with your sign-in. Check your internet connection, then sign in to Cursor again.",
   "error.provider.cursorNoModels":
     "Cursor did not send its list of models. Select Connect to sign in to Cursor again. If this message stays, check that your Cursor plan includes models.",
+  "error.provider.geminiNoModels":
+    "Gemini did not send its list of models. Select Connect to sign in with Google again. If this message stays, check that your Google account can use Gemini.",
   "error.provider.clineArchivePath": "The Cline archive has an unexpected path.",
   "error.provider.clinePackageMismatch": "The Cline package does not match the runtime catalog.",
   "error.provider.clineChecksum": "Cline runtime checksum mismatch.",
@@ -396,6 +413,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.hermesSignIn": "Sign in with Nous Portal, or run `hermes setup` in a terminal, to use Hermes.",
   "error.provider.hermesTurnFailed":
     "Hermes could not finish this turn. If its reply gives a reason, do what it says. If not, an MCP server of this agent can be unavailable: check it in Marketplace, Apps, then send your message again.",
+  "error.provider.hermesProviderFailed":
+    "Hermes could not finish this turn because its model provider returned an error. Do what the provider's message below says, or select a different model for this agent, then send your message again.\n{detail}",
   "error.provider.hermesRefused":
     "Hermes refused this message before it started. Send it again. If Hermes refuses each message, restart OpenBot on the computer that runs this agent.",
   "error.provider.hermesConnectionLost":
@@ -427,6 +446,10 @@ export const messages = defineMessages("error.provider", {
     "{provider} blocked this message because of its safety rules: {reason} The agent does not see this message now, so it does not stop your next messages. Send your request again with different words.",
   "error.provider.codexSafetyBlockedKept":
     "{provider} blocked this message because of its safety rules: {reason} If {provider} also blocks your next messages, start a new chat.",
+  "error.provider.claudeSafetyBlocked":
+    "{provider} blocked this message because of its safety rules. The agent does not see this message now, so it does not stop your next messages. Send your request again with different words.",
+  "error.provider.claudeSafetyBlockedKept":
+    "{provider} blocked this message because of its safety rules. If {provider} also blocks your next messages, start a new chat.",
   "error.provider.codexAudioRefused":
     "This model cannot listen to audio, so it did not accept the sound in this chat. OpenBot started a new Codex session with the chat history. To continue, send your request again and ask the agent to work without the sound. To check sound, select a model that can listen to audio in the agent's model menu.",
   "error.provider.codexAccountSettingsUnreadable":
@@ -574,6 +597,7 @@ export const messages = defineMessages("error.provider", {
   "error.provider.acpModelNotOffered":
     "{provider} does not offer {model} now. Choose another model for this agent, then try again.",
   "error.provider.piStopped": "Pi is not running. Connect Pi and try again.",
+  "error.provider.piStartTimeout": "{provider} took too long to start. Restart {provider} to try again.",
   "error.provider.piSessionMissing": "The Pi session file is not available on this computer.",
   "error.provider.piResumeCancelled": "Pi cancelled the session resume. Try again.",
   "error.provider.piSessionIdentity": "Pi returned a different session. The saved session was not replaced.",

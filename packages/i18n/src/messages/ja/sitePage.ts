@@ -469,7 +469,7 @@ export const messages = {
   "sitePage.site.plugins.summary": "エージェントが使えるアプリとスキル。",
   "sitePage.site.plugins.index": "プラグインを見る",
   "sitePage.site.resources": "リソース",
-  "sitePage.site.resources.summary": "OpenBot のソースコードは公開されています。",
+  "sitePage.site.resources.summary": "OpenBot のソースコードは GitHub で公開されています。",
   "sitePage.site.sourceCode": "ソースコード",
   "sitePage.site.download.description": "macOS、Windows、Linux",
   "sitePage.site.changelog": "変更履歴",

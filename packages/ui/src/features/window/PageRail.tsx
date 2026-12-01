@@ -26,7 +26,11 @@ import {
   Waypoints,
 } from "@openbot/ui";
 import { AccountUsageDetails, AccountUsageWindowList } from "@openbot/ui/features/account/AccountUsageDetails";
-import { type AccountUsageProviderRow, accountUsageRowKey } from "@openbot/ui/features/account/account-usage-view";
+import {
+  type AccountUsagePaceChoice,
+  type AccountUsageProviderRow,
+  accountUsageRowKey,
+} from "@openbot/ui/features/account/account-usage-view";
 import { useText } from "@openbot/ui/text";
 import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
@@ -143,7 +147,7 @@ function RailButton(props: {
   );
 }
 
-function UsageCard(props: { rows: AccountUsageProviderRow[] }) {
+function UsageCard(props: { rows: AccountUsageProviderRow[]; pace: AccountUsagePaceChoice | undefined }) {
   const { t } = useText();
   return (
     <AccountUsageDetails
@@ -154,6 +158,7 @@ function UsageCard(props: { rows: AccountUsageProviderRow[] }) {
       refreshDisabled
       onRefresh={() => undefined}
       title={<h2 class="account-usage-popover-title">{t("account.usage.title")}</h2>}
+      pace={props.pace}
     />
   );
 }
@@ -175,6 +180,7 @@ function UsageRings(props: {
   row: AccountUsageProviderRow;
   shared: readonly AccountUsageProviderRow[];
   accounts: readonly AccountUsageProviderRow[];
+  pace: AccountUsagePaceChoice | undefined;
   onOpen: (button: HTMLElement) => void;
 }) {
   const { t, format } = useText();
@@ -197,6 +203,8 @@ function UsageRings(props: {
     );
   };
   const windows = () => [...ringRow().ringWindows].reverse().slice(0, 2);
+  const paceShown = () =>
+    [props.row, ...props.shared].some((row) => props.pace?.shown.includes(accountUsageRowKey(row)) === true);
   const unavailable = () => props.row.readFailed && windows().length === 0;
   const outerRadius = (RING.size - RING.stroke) / 2;
   const [now, setNow] = createSignal(Date.now());
@@ -205,7 +213,7 @@ function UsageRings(props: {
   return (
     <RailButton
       label={label()}
-      card={() => <UsageCard rows={rows()} />}
+      card={() => <UsageCard rows={rows()} pace={props.pace} />}
       class="window-rail-usage"
       onClick={props.onOpen}
     >
@@ -233,7 +241,9 @@ function UsageRings(props: {
                   stroke-dasharray={`${window().remainingPercent} 100`}
                 />
               </Show>
-              <Show when={usagePaceRemainingPercent(window().durationMins, window().resetsAt, now())}>
+              <Show
+                when={paceShown() ? usagePaceRemainingPercent(window().durationMins, window().resetsAt, now()) : null}
+              >
                 {(pace) => {
                   const tick = () => paceTick(outerRadius - index * RING.spacing, pace());
                   return (
@@ -294,13 +304,17 @@ function providerRings(rings: readonly UsageRing[]): UsageRing[] {
   });
 }
 
-function MoreUsageRings(props: { rings: readonly UsageRing[]; onOpen: (button: HTMLElement) => void }) {
+function MoreUsageRings(props: {
+  rings: readonly UsageRing[];
+  pace: AccountUsagePaceChoice | undefined;
+  onOpen: (button: HTMLElement) => void;
+}) {
   const { t } = useText();
   const rows = () => props.rings.flatMap((ring) => [ring.row, ...ring.shared, ...ring.accounts]);
   return (
     <RailButton
       label={t("app.rail.moreUsage", { count: rows().length })}
-      card={() => <UsageCard rows={rows()} />}
+      card={() => <UsageCard rows={rows()} pace={props.pace} />}
       class="window-rail-usage window-rail-usage-more"
       onClick={props.onOpen}
     >
@@ -512,6 +526,7 @@ export interface PageRailProps {
   pinned: readonly PageRailPinnablePage[];
   onPinChange: (page: PageRailPinnablePage, pinned: boolean) => void;
   usageRows: readonly AccountUsageProviderRow[];
+  usagePace?: AccountUsagePaceChoice | undefined;
   customAgentUsage?: readonly CustomAgentUsageRailRow[] | undefined;
   mediaCredits?: readonly MediaCreditsRailRow[] | undefined;
   onMediaCredits?: ((provider: MediaCreditsRailRow["provider"]) => void) | undefined;
@@ -838,11 +853,17 @@ export function PageRail(props: PageRailProps) {
           >
             <For each={ringLayout().shown} keyed={(ring) => accountUsageRowKey(ring.row)}>
               {(ring) => (
-                <UsageRings row={ring().row} shared={ring().shared} accounts={ring().accounts} onOpen={props.onUsage} />
+                <UsageRings
+                  row={ring().row}
+                  shared={ring().shared}
+                  accounts={ring().accounts}
+                  pace={props.usagePace}
+                  onOpen={props.onUsage}
+                />
               )}
             </For>
             <Show when={ringLayout().more.length > 0}>
-              <MoreUsageRings rings={ringLayout().more} onOpen={props.onUsage} />
+              <MoreUsageRings rings={ringLayout().more} pace={props.usagePace} onOpen={props.onUsage} />
             </Show>
             <For each={props.customAgentUsage ?? []} keyed={(row) => row.id}>
               {(row) => <CustomAgentUsageButton row={row()} onOpen={props.onUsage} />}

@@ -262,9 +262,9 @@
     },
     {
       "slug": "composio",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "featured": false,
-      "detailSha256": "26cdd485b5cf08c7ccc54d1bb110e27990cbb02544209c1816151a89c8f4c7b3"
+      "detailSha256": "b761fa5bef187d0d50ec71116357e87ab4285b013d307daac723290e24cd6fff"
     },
     {
       "slug": "clickup",

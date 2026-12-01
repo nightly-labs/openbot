@@ -12,8 +12,9 @@ asks the right agent and answers. No code runs here: each directory holds only t
 
 `.slack/apps.json` links each directory to its app. Run the Slack CLI from inside a directory.
 
-Both apps send events and button presses to `https://signal.openbot.run/v1/slack/events`. For local
-work, `bun run dev:slack` prints a tunnel address: set it as the development app's request URL while
+The production app sends events and button presses to `https://hooks.openbot.run/v1/slack/events`,
+which reaches every Signal home. The development app sends them to
+`https://signal.openbot.run/v1/slack/events`. For local work, `bun run dev:slack` prints a tunnel address: set it as the development app's request URL while
 you test.
 
 ## Apply a manifest

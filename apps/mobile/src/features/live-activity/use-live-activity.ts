@@ -59,6 +59,8 @@ import {
   resetLiveActivityActions,
   setLiveActivityLinkKeys,
 } from "./model/live-activity-link";
+import { liveActivityRegistrationFile } from "./model/live-activity-registration-file";
+import { LiveActivityRemovals } from "./model/live-activity-removals";
 import { LiveActivitySync, RESTART_AFTER_MS } from "./model/live-activity-sync";
 
 const STALE_AFTER_BACKGROUND_MS = 5 * 60 * 1000;
@@ -72,6 +74,7 @@ type BloubAgent = Pick<DynamicIslandAgentIdentity, "avatarSeed" | "avatarHue" | 
 
 interface LiveActivityInput {
   servers: readonly Pick<MobileServer, "id" | "state">[];
+  serversReady: boolean;
   activeServerId: string | null;
   agents: readonly MobileAgent[];
   liveState: LiveWorkspaceStore;
@@ -84,6 +87,7 @@ interface LiveActivityInput {
 
 export function useLiveActivity({
   servers,
+  serversReady,
   activeServerId,
   agents,
   liveState,
@@ -302,6 +306,7 @@ export function useLiveActivity({
         actionKey: liveActivityHostKeys(phoneSecret, presentation.serverId).keys.action,
         threadId: live.coordinator.requestThreadId(presentation) ?? workingThread(),
         redact: redactText,
+        planStep: (agentId, turnId) => live.coordinator.planStep(presentation.serverId, agentId, turnId),
       });
       if (avatars.current.size !== keptAvatars.current) keepAvatars();
       const mode = props?.mode ?? null;
@@ -592,6 +597,45 @@ export function useLiveActivity({
       ? activeServerId
       : null;
   pushServerRef.current = pushServerId;
+  const removals = useRef<LiveActivityRemovals | null>(null);
+  useEffect(() => {
+    if (!live) return;
+    const created = new LiveActivityRemovals({
+      storage: liveActivityRegistrationFile,
+      remove: (serverId) =>
+        new Promise<void>((resolve, reject) => {
+          void enqueueRegistration(() =>
+            postRef.current(serverId, LIVE_ACTIVITY_PUSH_ROUTES.remove, {}).then(resolve, reject),
+          );
+        }),
+    });
+    removals.current = created;
+    return () => {
+      removals.current = null;
+      created.clear();
+    };
+  }, [live, enqueueRegistration]);
+  const wasForeground = useRef(false);
+  useEffect(() => {
+    const current = removals.current;
+    if (!current) return;
+    const retryNow = foreground && !wasForeground.current;
+    wasForeground.current = foreground;
+    void current.observe({
+      known: serversReady ? new Set(servers.map((server) => server.id)) : null,
+      online: new Set(servers.filter((server) => server.state === "online").map((server) => server.id)),
+      retryNow,
+    });
+  }, [servers, serversReady, foreground]);
+  useEffect(() => {
+    const removeWhenOff = (state: { ready: boolean; enabled: boolean }) => {
+      if (state.ready && !state.enabled) void removals.current?.removeAll();
+    };
+    removeWhenOff(useLiveActivitiesPreference.getState());
+    return useLiveActivitiesPreference.subscribe((state, previous) => {
+      if (state.ready !== previous.ready || state.enabled !== previous.enabled) removeWhenOff(state);
+    });
+  }, []);
   useEffect(() => {
     if (!live || foreground || !pushServerId) return;
     const saved = savedDismissals();
@@ -607,7 +651,7 @@ export function useLiveActivity({
     const previous = registered.current;
     if (previous && previous.serverId !== pushServerId) {
       registered.current = null;
-      void enqueueRegistration(() => post(previous.serverId, LIVE_ACTIVITY_PUSH_ROUTES.remove, {}));
+      void removals.current?.remove(previous.serverId);
     }
     if (!pushServerOnline && registered.current) registered.current = { ...registered.current, key: "" };
     if (!pushServerId || !pushServerOnline || !pushToken || !secret || !environment) return;
@@ -648,6 +692,7 @@ export function useLiveActivity({
       await enqueueRegistration(async () => {
         if (cancelled || disposed.current || registered.current?.key === key) return;
         registered.current = { serverId: pushServerId, key: "" };
+        removals.current?.register(pushServerId);
         try {
           await post(pushServerId, LIVE_ACTIVITY_PUSH_ROUTES.register, { ...registration });
         } catch {
@@ -655,6 +700,7 @@ export function useLiveActivity({
         }
         if (!cancelled && registered.current?.serverId === pushServerId) {
           registered.current = { serverId: pushServerId, key };
+          removals.current?.register(pushServerId);
         }
       });
     })().catch(() => undefined);
