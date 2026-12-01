@@ -519,6 +519,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:team-legacy-clients
 
+      - name: Run the Team API backpressure E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:team-api-backpressure
+
       - name: Run the Team API protocol 10 E2E test
         if: ${{ !cancelled() }}
         run: bun run test:team-protocol-v10
@@ -894,6 +898,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:agent-update-agents
 
+      - name: Run the Gemini usage E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:antigravity-usage
+
       - name: Run the Gemini accounts E2E test
         if: ${{ !cancelled() }}
         run: bun run test:antigravity-accounts
@@ -1086,6 +1094,7 @@ jobs:
           path: |
             .openbot-build/agent-terminal-e2e/
             .openbot-build/team-api-legacy-clients-e2e/
+            .openbot-build/team-api-backpressure-e2e/
             .openbot-build/team-protocol-v10-e2e/
             .openbot-build/team-webrtc-wire-parity-e2e/
             .openbot-build/remote-viewer-proxy-e2e/
@@ -1172,6 +1181,7 @@ jobs:
             .openbot-build/agent-mcp-tools-e2e/
             .openbot-build/mcp-server-unreadable-row-e2e/
             .openbot-build/agent-update-agents-e2e/
+            .openbot-build/antigravity-usage-e2e/
             .openbot-build/antigravity-accounts-e2e/
             .openbot-build/antigravity-usage-metering-e2e/
             .openbot-build/antigravity-quota-failover-e2e/

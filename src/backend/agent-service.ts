@@ -1239,6 +1239,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         mcpServers: (agentId) => this.#mcp.record(this.#mcpServersFor(credentials.mcpServers(), agentId)),
         reportMcpDrops: (provider, drops) => this.#mcp.reportDrops(provider, drops),
         mcpEndpoint: (config, agentId) => this.#mcp.endpoint(config, agentId).pipe(toMcpOperationError),
+        mcpReconnect: (mcpServerId) => this.#mcp.reconnects(mcpServerId),
       },
       mcpHandoff: this.#mcp.handoffLog(),
       redactMcp: (text) => this.#mcp.redact(text),
@@ -1320,6 +1321,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       confinedWritesAllowed: (agentId, paths) => {
         const agent = store.get(agentId);
         return agent !== undefined && confinedWritesAllowed(agent, store.sharedRoot, paths);
+      },
+      beforeFileChangeAccepted: (client, threadId, agentId, paths) => {
+        const workspace = store.get(agentId)?.workspacePath;
+        if (!workspace) return Effect.void;
+        const queue = threadId ? this.#notificationQueues.get(client)?.get(threadId) : undefined;
+        const handled = queue ? Deferred.await(queue.tail) : Effect.void;
+        return this.#instructionChanges.beforeAgentWrite(agentId, workspace, paths, handled);
       },
       messagingThread: (threadId) => this.messaging.store.linkForThread(threadId) !== null,
       messagingRequestTurn: (agentId, turnId) => this.#mailbox.answersMessagingRequest(agentId, turnId),
