@@ -78,14 +78,18 @@
     "APNS_TEAM_ID": "8A47NKRZSJ",
     "APNS_TOPIC": "run.openbot.mobile",
     "HOST_STATE_MODE": "read",
-    "HOST_TRUTH_MODE": "shadow",
-    "HOST_TRUTH_SAMPLE": "100",
-    "HOST_TRUTH_SWEEP": "50",
+    "HOST_TRUTH_MODE": "compare",
+    "HOST_TRUTH_SAMPLE": "10",
+    "HOST_TRUTH_SWEEP": "200",
     "ACCOUNT_LIVE_MODE": "on",
     "ACCOUNT_LIVE_TICKETS": "on",
     "HOST_LIVE_MODE": "on",
-    "BILLING_D1_MODE": "shadow",
-    "SESSION_TRUTH_MODE": "shadow"
+    "BILLING_D1_MODE": "compare",
+    "BILLING_D1_COMPARE_SAMPLE": "1",
+    "BILLING_D1_BACKFILL_ROWS": "2000",
+    "SESSION_TRUTH_MODE": "compare",
+    "SESSION_TRUTH_COMPARE_SAMPLE": "10",
+    "SESSION_TRUTH_SWEEP_USERS": "300"
   },
   "durable_objects": {
     "bindings": [

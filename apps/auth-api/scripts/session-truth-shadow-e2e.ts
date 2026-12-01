@@ -706,6 +706,11 @@ async function sessionIdOf(worker: Worker, token: string): Promise<string> {
 }
 
 async function phaseLazy(worker: Worker, users: Users) {
+  const paused = Date.now();
+  await d1(
+    worker,
+    `INSERT OR REPLACE INTO session_truth_progress(name, cursor, started_at, completed_at, updated_at) VALUES ('sweep', '', ${paused}, ${paused}, ${paused})`,
+  );
   const before = await objectState(worker, users.p.userId);
   const read = await measure(worker, "first read of an old user (lazy backfill)", [users.p.userId], () =>
     request(worker, "/v1/me", { token: users.p.token }),
@@ -728,9 +733,10 @@ async function phaseLazy(worker: Worker, users: Users) {
 async function phaseShadow(worker: Worker, users: Users) {
   await scheduled(worker, MINUTE_CRON);
   const oBefore = await objectState(worker, users.o.userId);
+  await d1(worker, "DELETE FROM session_truth_progress WHERE name = 'sweep'");
   const sweepRuns: number[] = [];
   for (let run = 0; run < 6; run += 1) {
-    await scheduled(worker, FIVE_MINUTE_CRON);
+    await scheduled(worker, MINUTE_CRON);
     const [progress] = await d1(worker, "SELECT cursor, completed_at FROM session_truth_progress WHERE name = 'sweep'");
     sweepRuns.push(run);
     if (progress?.completed_at !== null && progress?.completed_at !== undefined) break;
