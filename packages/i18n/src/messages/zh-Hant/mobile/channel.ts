@@ -43,6 +43,7 @@ export const messages = {
   "mobile.channel.chat.deletedNotice": "已刪除的頻道。僅供預覽。",
   "mobile.channel.chat.waitBusy": "等待中 - {name} 正在 {channel} 中工作",
   "mobile.channel.chat.waitFull": "等待中 - 正在執行的任務結束後 {name} 將開始",
+  "mobile.channel.chat.waitWork": "等待中 - {name} 完成目前工作後將開始",
   "mobile.channel.records.connect": "連線到伺服器後才能編輯該頻道。",
   "mobile.channel.records.loadFailed": "無法載入頻道設定。",
   "mobile.channel.records.gone": "該項目已不可用。",
