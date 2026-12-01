@@ -40,6 +40,14 @@ export const messages = {
   "error.import.entryDamaged": "Dosya, dışa aktarımda bozuk.",
   "error.import.foldersSkipped":
     ".git ve node_modules klasörlerindeki {number} dosya dışarıda bırakıldı. Bir araç bunları yeniden oluşturabilir.",
+  "error.import.fullPathsSkipped": {
+    one: "Adı tam bir bilgisayar yolu olduğu için {count} dosya dışarıda bırakıldı.",
+    other: "Adları tam bilgisayar yolları olduğu için {count} dosya dışarıda bırakıldı.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}: klasör adı tam bir bilgisayar yolu olduğu için {count} beceri dışarıda bırakıldı.",
+    other: "{name}: klasör adları tam bilgisayar yolları olduğu için {count} beceri dışarıda bırakıldı.",
+  },
   "error.import.empty": "Dışa aktarım boş.",
   "error.import.remoteZipTooLarge":
     "Katılınan bir sunucuya içe aktarmak için dışa aktarım 100 MB altında bir .zip olmalıdır.",
