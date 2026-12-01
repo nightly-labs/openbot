@@ -106,11 +106,12 @@ const SESSION_BOUND_SIGN_IN_DOMAINS = [
   "meta.com",
   "threads.com",
   "threads.net",
+  "workplace.com",
 ] as const;
 
 export function isSessionBoundSignInSite(url: string): boolean {
   if (!URL.canParse(url)) return false;
-  const host = new URL(url).hostname;
+  const host = new URL(url).hostname.replace(/\.$/u, "");
   return SESSION_BOUND_SIGN_IN_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
 }
 

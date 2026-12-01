@@ -136,6 +136,7 @@ const registry = new AttentionRegistry({
   emitError: () => {},
   emitRuntimeSnapshot: () => {},
   lateAnswerTarget: () => ({}),
+  serverHost: true,
 });
 
 let nextRequest = 1;
@@ -307,13 +308,14 @@ try {
     const siteTabs: BrowserTab[] = [
       { id: "tab-meta", title: "Ads Manager", url: "https://adsmanager.facebook.com/adsmanager/" },
       { id: "tab-instagram", title: "Instagram", url: "https://www.instagram.com/accounts/login/" },
+      { id: "tab-dotted", title: "Facebook", url: "https://www.facebook.com./login/" },
       { id: "tab-lookalike", title: "Sign in", url: "https://notfacebook.com/login" },
     ].map((tab) => ({ ...tab, loading: false, ownerThreadId: THREAD, ownerAgentId: AGENT }));
     tabs.push(...siteTabs);
-    const takeover = (tabId: string, turnId: string, reason?: string) => {
+    const takeover = (tabId: string, turnId: string, reason?: string, target = registry) => {
       const id = nextRequest++;
       return runCauseEffect(
-        registry.surfaceBrowserTakeover(client, {
+        target.surfaceBrowserTakeover(client, {
           id,
           method: "item/tool/call",
           params: {
@@ -329,13 +331,13 @@ try {
       );
     };
     const refused = [];
-    for (const tabId of ["tab-meta", "tab-instagram"]) {
+    for (const tabId of ["tab-meta", "tab-instagram", "tab-dotted"]) {
       const shown = count("browser-takeover-requested");
       const begun = browserLog.length;
       const answer = answerOf(await takeover(tabId, `turn-meta-${tabId}`, "sign-in-blocked"));
       assert.equal(answer.success, false, `the sign-in-blocked takeover of ${tabId} was not refused`);
       assert.match(answer.next ?? "", /openbot\.suggest_marketplace_app with app meta-ads/u);
-      assert.match(answer.next ?? "", /Do not call request_takeover with reason sign-in-blocked/u);
+      assert.match(answer.next ?? "", /Do not call request_takeover for a sign-in on this site again/u);
       assert.equal(count("browser-takeover-requested"), shown, `a card was shown for ${tabId}`);
       assert(!browserLog.slice(begun).includes(`begin:${tabId}`), `the host began a takeover of ${tabId}`);
       assert.equal(openCards().length, 0);
@@ -353,8 +355,33 @@ try {
     assert.equal(count("browser-takeover-requested"), plainShown + 1);
     registry.clearForTurn(THREAD, "turn-meta-plain", true);
     assert.equal(openCards().length, 0);
+    const localEvents: AgentEvent[] = [];
+    const localRegistry = new AttentionRegistry({
+      conversation: {
+        agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
+        publicThreadId: (_agentId, threadId) => threadId,
+        ensureSnapshot: () => snapshot,
+        emitConversation: () => {},
+      },
+      browser: {
+        listTabs: () => tabs,
+        toolCanUseTab: (_params, tabId) => tabs.some((candidate) => candidate.id === tabId),
+        beginTakeover: () => Effect.succeed(false),
+        endTakeover: () => {},
+      },
+      hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
+      routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
+      emit: (event) => localEvents.push(event),
+      emitError: () => {},
+      emitRuntimeSnapshot: () => {},
+      lateAnswerTarget: () => ({}),
+    });
+    const local = answerOf(await takeover("tab-meta", "turn-meta-local", "sign-in-blocked", localRegistry));
+    assert.equal(local.status, "waiting", "a desktop that is not a server refused the takeover of a Meta site");
+    assert.equal(localEvents.filter((event) => event.type === "browser-takeover-requested").length, 1);
+    localRegistry.clearForTurn(THREAD, "turn-meta-local", true);
     tabs.splice(tabs.length - siteTabs.length, siteTabs.length);
-    return { refused, lookalike, plain };
+    return { refused, lookalike, plain, local };
   });
 
   await step("a turn that ends while the host reloads a stuck page leaves the tab free", async () => {

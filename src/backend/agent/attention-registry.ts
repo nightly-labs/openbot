@@ -293,7 +293,7 @@ const MCP_TOOL_CONSENT_UNANSWERABLE = {
 } as const;
 
 const SESSION_BOUND_SIGN_IN_REFUSED =
-  "This site locks the account when its sign-in moves from the user's device to the server browser, so OpenBot does not move it. Do not call request_takeover with reason sign-in-blocked for this site again. For Meta ad accounts, call openbot.suggest_marketplace_app with app meta-ads. For other tasks on this site, tell the user in one short sentence that the server browser cannot sign in to this site.";
+  "This site locks the account when its sign-in moves from the user's device to the server browser, so OpenBot does not move it. Do not call request_takeover for a sign-in on this site again. For Meta ad accounts, call openbot.suggest_marketplace_app with app meta-ads. For other tasks on this site, tell the user in one short sentence that the server browser cannot sign in to this site.";
 const TAKEOVER_TAB_ID_MISSING = "Give tabId: the id of the tab, from open or list_tabs.";
 const TAKEOVER_TAB_OF_OTHER_CHAT =
   "This chat cannot use this tab. Open the page in this chat with open, then call this tool with the new tabId.";
@@ -560,6 +560,7 @@ export interface AttentionRegistryOptions {
   confinedWritesAllowed?(agentId: string, paths: readonly string[]): boolean;
   messagingThread?(threadId: string): boolean;
   messagingRequestTurn?(agentId: string, turnId: string): boolean;
+  serverHost?: boolean;
   approvalChatThread?(agentId: string, threadId: string): string;
   emit(event: AgentEvent): void;
   emitError(code: string, error: unknown, agentId?: string): void;
@@ -608,6 +609,7 @@ export class AttentionRegistry {
   readonly #confinedWritesAllowed: (agentId: string, paths: readonly string[]) => boolean;
   readonly #messagingThread: (threadId: string) => boolean;
   readonly #messagingRequestTurn: (agentId: string, turnId: string) => boolean;
+  readonly #serverHost: boolean;
   readonly #approvalChatThread: (agentId: string, threadId: string) => string;
   readonly #emit: (event: AgentEvent) => void;
   readonly #emitError: (code: string, error: unknown, agentId?: string) => void;
@@ -639,6 +641,7 @@ export class AttentionRegistry {
     this.#confinedWritesAllowed = options.confinedWritesAllowed ?? (() => false);
     this.#messagingThread = options.messagingThread ?? (() => false);
     this.#messagingRequestTurn = options.messagingRequestTurn ?? (() => false);
+    this.#serverHost = options.serverHost === true;
     this.#approvalChatThread = options.approvalChatThread ?? ((_agentId, threadId) => threadId);
     this.#emit = options.emit;
     this.#emitError = options.emitError;
@@ -1580,7 +1583,12 @@ export class AttentionRegistry {
     if (params.tool === "request_takeover" && this.#messagingRequestTurn(agentId, turnId))
       return browserTakeoverError(MESSAGING_REQUEST_CARD_REFUSED);
     const reason = getString(args, "reason");
-    if (params.tool === "request_takeover" && reason === "sign-in-blocked" && isSessionBoundSignInSite(tab.url))
+    if (
+      this.#serverHost &&
+      params.tool === "request_takeover" &&
+      reason === "sign-in-blocked" &&
+      isSessionBoundSignInSite(tab.url)
+    )
       return browserTakeoverError(SESSION_BOUND_SIGN_IN_REFUSED);
 
     const requestId = params.tool === "submit_secret" ? randomUUID() : request.id;
