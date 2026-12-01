@@ -490,8 +490,30 @@ function urlCarriesSecret(url: string, secret: string): boolean {
   }
 }
 
+function urlValueIs(url: string, secret: string): boolean {
+  if (!URL.canParse(url)) return false;
+  const parsed = new URL(url);
+  return [
+    ...parsed.searchParams.values(),
+    ...new URLSearchParams(parsed.hash.slice(1)).values(),
+    ...parsed.pathname.split("/").map(safeDecode),
+  ].includes(secret);
+}
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 function keptSecretIn(tab: BrowserHostTab, url: string): boolean {
-  return tab.keptSecrets?.some((secret) => urlCarriesSecret(url, secret)) === true;
+  return (
+    tab.keptSecrets?.some((secret) =>
+      secret.length >= 8 ? urlCarriesSecret(url, secret) : urlValueIs(url, secret),
+    ) === true
+  );
 }
 
 function rejectTakeoverTool(): Effect.Effect<DynamicToolResult, BrowserOperationError> {
@@ -1817,9 +1839,7 @@ export class BrowserHost {
                   ? [secret, secret]
                   : [secret, ...(filledCode === undefined ? [] : spread(filledCode, codeFields))];
             const secrets = filledCode === undefined ? [secret] : [secret, filledCode];
-            const keepPassword =
-              args.method === "password" &&
-              (entry.hiddenPasswordFill || entry.kinds.some((kind) => kind.password && !kind.oneTimeCode));
+            const keepPassword = args.method === "password" && entry.keepsPassword;
             protection.submitted = true;
             this.#invalidateViews(tab);
             protection.running = true;
@@ -1962,6 +1982,25 @@ export class BrowserHost {
       throw new Error(
         `${action} is unavailable while a page that received a secret is open. Use snapshots and actions until it navigates.`,
       );
+  }
+
+  #requireNoKeptPassword(tab: BrowserHostTab, action: string): void {
+    if (tab.keptSecrets)
+      throw new Error(
+        `${action} is unavailable while the page holds a password that OpenBot typed. Use snapshots until it navigates.`,
+      );
+  }
+
+  #blockKeptSecretNavigation(tab: BrowserHostTab, event: { url: string; preventDefault: () => void }): boolean {
+    if (!keptSecretIn(tab, event.url)) return false;
+    event.preventDefault();
+    tab.diagnostics.add({
+      kind: "load",
+      level: "error",
+      message: "OpenBot stopped a navigation to an address that holds the typed password. Use takeover to continue.",
+    });
+    this.#emitChanged();
+    return true;
   }
 
   #requireNoFilledCard(tab: BrowserHostTab, action: string): void {
@@ -2319,6 +2358,7 @@ export class BrowserHost {
     return yield* this.#enqueue(tabId, (tab, keepQueueBlocked) =>
       Effect.gen({ self: this }, function* () {
         yield* browserSync(() => this.#requireNoFilledCard(tab, "Browser screenshot"));
+        yield* browserSync(() => this.#requireNoKeptPassword(tab, "Browser screenshot"));
         const image = yield* boundEngineOperation(
           tab,
           tab.engine.screenshot(target, Date.now() + 10_000, true),
@@ -2673,7 +2713,10 @@ export class BrowserHost {
         const mode = args.image ?? "auto";
         const capture = yield* this.#enqueue(tabId, (tab, keepQueueBlocked) =>
           Effect.gen({ self: this }, function* () {
-            if (mode === "always") yield* browserSync(() => this.#requireNoFilledCard(tab, "A snapshot image"));
+            if (mode === "always") {
+              yield* browserSync(() => this.#requireNoFilledCard(tab, "A snapshot image"));
+              yield* browserSync(() => this.#requireNoKeptPassword(tab, "A snapshot image"));
+            }
             let imageUrl: string | null = null;
             const result = yield* readTabSnapshot(
               tab,
@@ -2683,7 +2726,8 @@ export class BrowserHost {
               undefined,
               (read) =>
                 Effect.gen(function* () {
-                  const recommended = mode === "auto" && read.recommendImage && !tab.filledCard && !tab.secretShown;
+                  const recommended =
+                    mode === "auto" && read.recommendImage && !tab.filledCard && !tab.secretShown && !tab.keptSecrets;
                   const imageCurrent = hasCurrentImage(tab);
                   if (mode !== "always" && (!recommended || imageCurrent)) {
                     if (imageCurrent) passImageOn(tab);
@@ -3865,7 +3909,7 @@ export class BrowserHost {
         const failure = this.#tabProxyFailure(tab, proxyError);
         this.#noteProxyLoad(tab, failure === "address" ? null : failure);
       }
-      if (!tab || tab.secret) return;
+      if (!tab || tab.secret || tab.keptSecrets) return;
       const cancelled = details.error === "net::ERR_ABORTED" && details.resourceType !== "mainFrame";
       tab.diagnostics.add({
         kind: "network",
@@ -3896,7 +3940,7 @@ export class BrowserHost {
       }
       let note: BrowserDownloadNote | undefined;
       const noteDownload = (text: string) => {
-        if (!tab || tab.secret) return;
+        if (!tab || tab.secret || tab.keptSecrets) return;
         const scrubbed = redactText(tab.engine.scrubText(`Browser download in tab ${tab.id}: ${text}`));
         if (note && this.#downloadNotes.includes(note)) {
           note.text = scrubbed;
@@ -3912,7 +3956,7 @@ export class BrowserHost {
         this.#downloadNotes = [...this.#downloadNotes, added].slice(-MAX_DOWNLOAD_NOTES);
       };
       const stopped = (message: string) => {
-        if (!tab || tab.secret) return;
+        if (!tab || tab.secret || tab.keptSecrets) return;
         tab.diagnostics.add({ kind: "network", level: "error", message, ...diagnosticUrlField(item.getURL()) });
         noteDownload(message);
         this.#emitChanged();
@@ -3950,7 +3994,7 @@ export class BrowserHost {
         this.#reservedDownloadPaths.delete(downloadPath);
         if (state === "interrupted") stopped("Download failed before the file was complete. Try again.");
         if (state !== "completed") return;
-        if (!tab || tab.secret) return;
+        if (!tab || tab.secret || tab.keptSecrets) return;
         const message = `Download complete: saved at ${downloadPath} (${item.getReceivedBytes()} bytes)`;
         tab.diagnostics.add({ kind: "load", level: "info", message, ...diagnosticUrlField(item.getURL()) });
         noteDownload(`${message}.`);
@@ -4178,7 +4222,7 @@ export class BrowserHost {
       if (details.level === "error") this.#emitPageChange();
     });
     contents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
-      if (!isMainFrame || code === -3 || tab.secret) return;
+      if (!isMainFrame || code === -3 || tab.secret || tab.keptSecrets) return;
       tab.diagnostics.add({
         kind: "load",
         level: "error",
@@ -4256,7 +4300,8 @@ export class BrowserHost {
     });
     contents.on("did-navigate-in-page", (_event, url, isMainFrame) => {
       if (this.#tabs.get(tab.id) !== tab) return;
-      if (isMainFrame && isPersistableBrowserUrl(url)) tab.requestedUrl = persistentBrowserUrl(url);
+      if (isMainFrame && isPersistableBrowserUrl(url) && !keptSecretIn(tab, url))
+        tab.requestedUrl = persistentBrowserUrl(url);
       tab.revision += 1;
       this.#emitPageChange();
       this.#schedulePersist();
@@ -4265,10 +4310,10 @@ export class BrowserHost {
       if (!isAllowedMainUrl(url)) event.preventDefault();
     });
     contents.on("will-frame-navigate", (event) => {
-      if (keptSecretIn(tab, event.url)) event.preventDefault();
+      this.#blockKeptSecretNavigation(tab, event);
     });
     contents.on("will-redirect", (event) => {
-      if (!event.isMainFrame) return;
+      if (this.#blockKeptSecretNavigation(tab, event) || !event.isMainFrame) return;
       if (!isAllowedMainUrl(event.url)) event.preventDefault();
     });
     contents.setWindowOpenHandler(({ url, referrer, postBody, disposition }) => {

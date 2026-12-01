@@ -444,6 +444,7 @@ export class BrowserCdpEngine {
       hide: (secret: string, shown: boolean) => void;
       kinds: Array<{ password: boolean; oneTimeCode: boolean }>;
       hiddenPasswordFill: boolean;
+      keepsPassword: boolean;
       servedByWorker: boolean;
       origin: string;
     },
@@ -525,6 +526,7 @@ export class BrowserCdpEngine {
         }
         const kinds: Array<{ password: boolean; oneTimeCode: boolean }> = [];
         const hiddenPasswords: boolean[] = [];
+        const typedPasswords: boolean[] = [];
         let servedByWorker = false;
         for (const node of inputs) {
           const kind = yield* this.#callOnNode(
@@ -540,7 +542,7 @@ export class BrowserCdpEngine {
               const shown = (element) => element.checkVisibility({ visibilityProperty: true });
               const formInputs = [...(this.form?.elements ?? [])].filter((element) => element.localName === 'input' && element !== this);
               const hiddenPassword = this.type === 'password' && !shown(this) && formInputs.some((element) => ['text', 'email', 'tel'].includes(element.type) && !element.disabled && !element.readOnly && shown(element)) && !formInputs.some((element) => element.type === 'password' && shown(element));
-              return { password: this.type === 'password' || (this.type === 'text' && !['', 'none'].includes(getComputedStyle(this).getPropertyValue('-webkit-text-security'))), oneTimeCode, hiddenPassword, network: ${LOADED_FROM_NETWORK} };
+              return { password: this.type === 'password' || (this.type === 'text' && !['', 'none'].includes(getComputedStyle(this).getPropertyValue('-webkit-text-security'))), oneTimeCode, hiddenPassword, typedPassword: this.type === 'password', network: ${LOADED_FROM_NETWORK} };
             }`,
             [],
             node.sessionId,
@@ -551,6 +553,7 @@ export class BrowserCdpEngine {
             oneTimeCode: isDynamicRecord(kind) && kind.oneTimeCode === true,
           });
           hiddenPasswords.push(isDynamicRecord(kind) && kind.hiddenPassword === true);
+          typedPasswords.push(isDynamicRecord(kind) && kind.typedPassword === true);
           servedByWorker ||= !isDynamicRecord(kind) || kind.network !== true;
         }
         const firstInput = inputs[0];
@@ -580,6 +583,7 @@ export class BrowserCdpEngine {
           fingerprints,
           kinds,
           hiddenPasswords,
+          typedPasswords,
           companion:
             companion && isString(companionFingerprint)
               ? { ...companion, fingerprint: companionFingerprint }
@@ -751,18 +755,19 @@ export class BrowserCdpEngine {
           }),
         );
       });
+    const keptPasswordNodes = () => [
+      ...nodes.inputs.filter((_, index) => nodes.typedPasswords[index] && !nodes.kinds[index]?.oneTimeCode),
+      ...(nodes.companion ? [nodes.companion] : []),
+    ];
     const clear = (secrets: readonly string[], keepPassword: boolean) =>
       this.#leaseEffect((send) =>
         Effect.gen({ self: this }, function* () {
-          const passwordInputs = nodes.inputs.filter(
-            (_, index) => nodes.kinds[index]?.password && !nodes.kinds[index]?.oneTimeCode,
-          );
-          const kept = keepPassword ? [...passwordInputs, ...(nodes.companion ? [nodes.companion] : [])] : [];
+          const kept = keepPassword ? keptPasswordNodes() : [];
           for (const node of [...nodes.inputs, ...(nodes.companion ? [nodes.companion] : [])]) {
             const cleared = yield* this.#callOnNode(
               send,
               node.backendNodeId,
-              `function(keep) { if (!keep) this.value = ''; this.defaultValue = ''; return keep || this.value === ''; }`,
+              `function(keep) { const kept = keep && this.type === 'password'; if (!kept) this.value = ''; this.defaultValue = ''; return kept || this.value === ''; }`,
               [kept.includes(node)],
               node.sessionId,
               node.contextId,
@@ -798,6 +803,7 @@ export class BrowserCdpEngine {
       hide,
       kinds: nodes.kinds,
       hiddenPasswordFill: nodes.companion !== undefined,
+      keepsPassword: keptPasswordNodes().length > 0,
       servedByWorker: nodes.servedByWorker,
       origin: nodes.origin,
     };

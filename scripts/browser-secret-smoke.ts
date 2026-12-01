@@ -1395,6 +1395,16 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
       "location.href = '/resend-leak?password=' + encodeURIComponent(document.querySelector('#password').value)",
       true,
     );
+    await contents.executeJavaScript(
+      "window.open('/resend-leak?popup=' + encodeURIComponent(document.querySelector('#password').value))",
+      true,
+    );
+    await contents.executeJavaScript("document.querySelector('#password').type = 'text'", true);
+    const shownScreenshotRefused = await runCauseEffect(browser.screenshot(tab.id)).then(
+      () => false,
+      () => true,
+    );
+    await contents.executeJavaScript("document.querySelector('#password').type = 'password'", true);
     const read = await runCauseEffect(browser.snapshot(tab.id));
     const codeField = read.elements.find((element) => element.name === "Email code");
     const verify = read.elements.find((element) => element.name === "Verify");
@@ -1420,6 +1430,7 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
         codeSubmission === "submitted" &&
         page.kept &&
         !page.attribute &&
+        shownScreenshotRefused &&
         !JSON.stringify(read).includes(secret) &&
         leaks() === 0 &&
         done.url.endsWith("/complete")
@@ -1429,6 +1440,7 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
       codeSubmission,
       passwordKept: page.kept,
       attributeEmpty: !page.attribute,
+      shownScreenshotRefused,
       snapshotHasValue: JSON.stringify(read).includes(secret),
       leakedNavigations: leaks(),
       signedIn: done.url.endsWith("/complete"),
