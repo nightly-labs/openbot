@@ -1,4 +1,3 @@
-import { waitUntil } from "cloudflare:workers";
 import { billingD1QueryTables } from "./billing-d1-tables";
 import { type D1ReadSampler, sampledD1 } from "./observed-d1";
 import type { WorkerBindings } from "./types";
@@ -8,6 +7,12 @@ export type BillingD1Mode = "off" | "shadow" | "compare";
 export type BillingD1ModeBindings = Partial<
   Pick<WorkerBindings, "BILLING_DB" | "BILLING_D1_MODE" | "BILLING_D1_COMPARE_SAMPLE">
 >;
+
+let deferWork: (work: Promise<void>) => void = () => undefined;
+
+export function setBillingD1Defer(defer: (work: Promise<void>) => void): void {
+  deferWork = defer;
+}
 
 const DEFAULT_COMPARE_SAMPLE = 100;
 const MAX_PENDING_COMPARES = 500;
@@ -45,7 +50,7 @@ function compareSampler(billing: D1Database, sample: number): D1ReadSampler {
         () => undefined,
         () => undefined,
       );
-    waitUntil(enqueue);
+    deferWork(enqueue);
   };
 }
 

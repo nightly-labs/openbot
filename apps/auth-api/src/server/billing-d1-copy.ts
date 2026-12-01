@@ -156,7 +156,7 @@ function disableCapture(main: D1Database, now: number, failure: string | null) {
   );
 }
 
-export class BillingD1Copy {
+class BillingD1Copy {
   readonly #main: D1Database;
   readonly #billing: D1Database;
   readonly #now: number;

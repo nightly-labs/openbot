@@ -158,7 +158,7 @@ export const BILLING_D1_TABLES: readonly BillingD1Table[] = [
   },
 ];
 
-export const BILLING_D1_TABLE_NAMES: ReadonlySet<string> = new Set(BILLING_D1_TABLES.map((entry) => entry.name));
+const BILLING_D1_TABLE_NAMES: ReadonlySet<string> = new Set(BILLING_D1_TABLES.map((entry) => entry.name));
 
 export function billingD1Table(name: string): BillingD1Table | undefined {
   return BILLING_D1_TABLES.find((entry) => entry.name === name);
