@@ -226,7 +226,7 @@ export function createWorkerHandler(
       const [retention, sites] = await runApiEffect(
         Effect.all(
           [
-            Effect.exit(hostingThenRetention),
+            Effect.exit(hostingThenRetention.pipe(Effect.ensuring(tickSessionTruthSweep(bindings, now)))),
             Effect.exit(
               bindings.SITES ? new HostedSiteService(bindings.DB, bindings.SITES).cleanup(now) : Effect.succeed(null),
             ),
@@ -237,7 +237,6 @@ export function createWorkerHandler(
             Effect.exit(tickCreditGrants(bindings, now)),
             Effect.exit(tickCreditBalanceSnapshots(bindings, now)),
             Effect.exit(tickAccountActivity(bindings, now)),
-            tickSessionTruthSweep(bindings, now),
           ],
           { concurrency: "unbounded" },
         ).pipe(
