@@ -19,6 +19,7 @@ export interface PendingSend {
   error: string | null;
   errorReference: string | null;
   retrySafe: boolean;
+  unconfirmed: boolean;
   voiceRecordingDraftId: string | null;
   queued: boolean;
   late: boolean;
@@ -35,6 +36,10 @@ const QUEUED_REVEAL_MS = 400;
 
 export function pendingSendRetrySafe(send: PendingSend, now = Date.now()): boolean {
   return send.retrySafe && now - Date.parse(send.createdAt) < RETRY_WINDOW_MS;
+}
+
+export function pendingSendHoldsQueue(send: PendingSend): boolean {
+  return send.state !== "sent" && !send.unconfirmed;
 }
 
 export function createPendingSendStore() {
@@ -55,7 +60,7 @@ export function createPendingSendStore() {
   function pump(key: string): void {
     const queue = queues.get(key) ?? [];
     if (queue.some((send) => send.state === "sending")) return;
-    const next = queue.find((send) => send.state !== "sent");
+    const next = queue.find(pendingSendHoldsQueue);
     const deliver = next ? deliverers.get(next.clientMessageId) : undefined;
     if (next?.state !== "waiting" || !deliver) return;
     next.state = "sending";
@@ -85,6 +90,7 @@ export function createPendingSendStore() {
         } else if ("unconfirmed" in result) {
           next.state = "failed";
           next.retrySafe = false;
+          next.unconfirmed = true;
         } else {
           next.state = "failed";
           next.error = result.error;
@@ -108,6 +114,7 @@ export function createPendingSendStore() {
       ...input,
       starting: false,
       late: false,
+      unconfirmed: false,
       clientMessageId: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
       state: "waiting",
@@ -173,7 +180,7 @@ export function createPendingSendStore() {
   function unsentTexts(): Record<string, string[]> {
     return Object.fromEntries(
       Object.entries(sends).flatMap(([key, queue]) => {
-        const texts = queue.filter((send) => send.state !== "sent").map((send) => send.draft.text);
+        const texts = queue.filter(pendingSendHoldsQueue).map((send) => send.draft.text);
         return texts.length ? [[key, texts]] : [];
       }),
     );
