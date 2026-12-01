@@ -488,7 +488,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     about:
       "Only on the computer that runs the server, by its owner. On: the user's phone, the browser extension, the web app at openbot.run/app and the user's other computers can open this server, and invited people can join it. That computer must stay on, awake and with OpenBot open. Another computer cannot turn it on; when a server of the user's own other computer shows as offline or does not connect, the user turns it on there. Off: only this computer uses the server.",
     words:
-      "publish published unpublished reachable reach online offline remote access share sharing other devices device phone mobile extension browser web another second connect connection",
+      "publish published unpublished reachable reach online offline remote access share sharing other devices device phone mobile extension web another second",
     foundWithoutServerWord: ["publish", "published", "reachable"],
   },
   {
