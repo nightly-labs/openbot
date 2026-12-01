@@ -3899,9 +3899,12 @@ export class OpenBotToolRouter {
       const messagingReturn = turnDeliveries
         .map(({ delivery }) => this.#mailbox.messagingOrigin(delivery.id))
         .find((origin) => origin !== null);
-      const senderTaskId = turnDeliveries
-        .map(({ delivery }) => this.#mailbox.taskIdForDelivery(delivery.id))
-        .find((taskId) => taskId !== null);
+      const senderTaskId =
+        turnDeliveries.length > 0
+          ? turnDeliveries
+              .map(({ delivery }) => this.#mailbox.taskIdForDelivery(delivery.id))
+              .find((taskId) => taskId !== null)
+          : (this.#tasks.taskForThread(this.#conversation.publicThreadId(senderAgentId, params.threadId)) ?? undefined);
       const replyReference =
         replyToMessageId
           ?.trim()
