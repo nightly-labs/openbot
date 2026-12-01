@@ -147,6 +147,8 @@
     "./features/conversation/ChatActionCard": "./src/features/conversation/ChatActionCard.tsx",
     "./features/conversation/MarketplaceSuggestionCard": "./src/features/conversation/MarketplaceSuggestionCard.tsx",
     "./features/conversation/McpSignInCard": "./src/features/conversation/McpSignInCard.tsx",
+    "./features/conversation/ResultWave": "./src/features/conversation/ResultWave.tsx",
+    "./features/conversation/result-waves": "./src/features/conversation/result-waves.ts",
     "./features/conversation/ServerInstallCard": "./src/features/conversation/ServerInstallCard.tsx",
     "./features/conversation/SettingLinkCard": "./src/features/conversation/SettingLinkCard.tsx",
     "./features/conversation/agent-setting-links": "./src/features/conversation/agent-setting-links.ts",
