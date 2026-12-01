@@ -636,7 +636,7 @@ jobs:
         run: bun run test:team-legacy-clients
 
       - name: Run the Team API backpressure E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && matrix.shard == 3 }}
         run: bun run test:team-api-backpressure
 
       - name: Run the Team API protocol 10 E2E test
