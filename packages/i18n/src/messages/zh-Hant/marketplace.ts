@@ -429,7 +429,8 @@ export const messages = {
   "marketplace.plugin.composio.prompt.handoff": "把這個拉取請求的摘要發到我們的團隊頻道。",
   "marketplace.plugin.composio.prompt.apps": "透過 Composio 你能使用哪些應用和操作？",
 
-  "marketplace.plugin.composio.hint.apiKey": "可在你的 Composio 帳號的 Settings > Sessions & API Key 中找到。",
+  "marketplace.plugin.composio.hint.apiKey":
+    "請使用以 ck_ 開頭的 Composio Connect 金鑰。可在你的 Composio 帳號的 Settings > Sessions & API Key 中找到。以 ak_ 開頭的專案金鑰需要自己的會話地址，因此無法在這裡使用。",
   "marketplace.plugin.neon.tagline": "Postgres 專案、分支與遷移",
   "marketplace.plugin.neon.description":
     "Neon 讓助手列出專案和分支、執行 SQL、讀取表結構、在臨時分支上測試結構變更、查詢慢查詢，並搜尋 Neon 文件。每位使用者透過瀏覽器登入自己的 Neon 帳號，並可在授權時選擇只讀訪問。在完全訪問模式下，助手可以執行修改或刪除資料的 SQL，並建立、重置或刪除分支、資料庫和專案。Neon 建議將其 MCP 伺服器用於開發和測試，而不是生產資料庫。",
