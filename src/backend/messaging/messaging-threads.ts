@@ -175,6 +175,7 @@ export interface MessagingTelegramMention {
   authorId: string;
   authorName: string;
   text: string;
+  direct: boolean;
   receivedAt: string;
 }
 

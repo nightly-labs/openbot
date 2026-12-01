@@ -1,6 +1,7 @@
 import {
   canAdministerServer,
   type RoutineResultConnectionOption,
+  telegramChatIsDirect,
   WORKFLOW_SLACK_ACTIONS,
   WORKFLOW_SLACK_EMOJI,
   WORKFLOW_SLACK_TEXT_LIMIT,
@@ -134,9 +135,15 @@ export function TelegramTriggerFields({ node, draft }: { node: WorkflowNode; dra
   const { t } = useText();
   const setFields = useWorkflowDraft((state) => state.setFields);
   const access = useChatAccess(draft);
+  const direct = useMobileWorkspaceSelector((current) => current.canUseWorkflowTelegramDirect(draft.serverId));
   const connectionId = fieldText(node, "connectionId");
   const chats = access.options ? telegramChats(access.options) : null;
   const oneChat = telegramChatLabel(t, connectionId);
+  const chosen = chats?.find((chat) => chat.connectionId === connectionId);
+  const directNote =
+    direct &&
+    connectionId !== WORKFLOW_UNLINKED_CONNECTION &&
+    (!connectionId || !chosen || telegramChatIsDirect(chosen.places) !== false);
   return (
     <>
       <SettingsSection title={t("mobile.workflow.trigger.telegram")}>
@@ -157,6 +164,13 @@ export function TelegramTriggerFields({ node, draft }: { node: WorkflowNode; dra
         <ValueRow label={t("mobile.workflow.telegram.event")} value={t("mobile.workflow.telegram.event.mention")} />
       </SettingsSection>
       <TextFilter node={node} limit={WORKFLOW_TELEGRAM_TEXT_LIMIT} editable={access.editable} />
+      {directNote ? (
+        <SettingsNote>
+          {fieldText(node, "text").trim()
+            ? t("mobile.workflow.telegram.directChatText")
+            : t("mobile.workflow.telegram.directChatNoText")}
+        </SettingsNote>
+      ) : null}
       <ChatNote access={access} hostOnly={t("mobile.workflow.telegram.hostOnly")} />
     </>
   );

@@ -411,6 +411,8 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "OpenBot 멘션",
   "mobile.workflow.telegram.text": "텍스트 포함",
   "mobile.workflow.telegram.anyText": "모든 텍스트",
+  "mobile.workflow.telegram.directChatText": "봇과의 개인 채팅에서는 이 텍스트가 있는 메시지가 워크플로를 시작합니다.",
+  "mobile.workflow.telegram.directChatNoText": "봇과의 개인 채팅에서 워크플로를 시작하려면 위에 텍스트를 추가하세요.",
   "mobile.workflow.telegram.on": "대상",
   "mobile.workflow.telegram.sameMessage": "같은 메시지",
   "mobile.workflow.telegram.action": "작업",

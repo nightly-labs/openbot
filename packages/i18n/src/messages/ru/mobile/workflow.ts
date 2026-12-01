@@ -452,6 +452,8 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "Упоминание OpenBot",
   "mobile.workflow.telegram.text": "Текст содержит",
   "mobile.workflow.telegram.anyText": "Любой текст",
+  "mobile.workflow.telegram.directChatText": "В личном чате с ботом сообщение с этим текстом запускает процесс.",
+  "mobile.workflow.telegram.directChatNoText": "Чтобы запускать процесс из личного чата с ботом, добавьте текст выше.",
   "mobile.workflow.telegram.on": "Где",
   "mobile.workflow.telegram.sameMessage": "То же сообщение",
   "mobile.workflow.telegram.action": "Действие",

@@ -421,6 +421,10 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "Mención a OpenBot",
   "mobile.workflow.telegram.text": "El texto contiene",
   "mobile.workflow.telegram.anyText": "Cualquier texto",
+  "mobile.workflow.telegram.directChatText":
+    "En un chat directo con el bot, un mensaje con este texto inicia el flujo de trabajo.",
+  "mobile.workflow.telegram.directChatNoText":
+    "Para iniciar el flujo de trabajo desde un chat directo con el bot, añade texto arriba.",
   "mobile.workflow.telegram.on": "En",
   "mobile.workflow.telegram.sameMessage": "Mismo mensaje",
   "mobile.workflow.telegram.action": "Acción",

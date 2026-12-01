@@ -1158,6 +1158,7 @@ try {
     authorId: "author-1",
     authorName: "Ada",
     text: "@agent hello",
+    direct: false,
     receivedAt: new Date().toISOString(),
   });
   pass(

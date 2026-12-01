@@ -414,6 +414,8 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "OpenBot הוזכר",
   "mobile.workflow.telegram.text": "הטקסט מכיל",
   "mobile.workflow.telegram.anyText": "כל טקסט",
+  "mobile.workflow.telegram.directChatText": "בצ'אט פרטי עם הבוט, הודעה עם הטקסט הזה מפעילה את תהליך העבודה.",
+  "mobile.workflow.telegram.directChatNoText": "כדי להפעיל את תהליך העבודה מצ'אט פרטי עם הבוט, הוסיפו טקסט למעלה.",
   "mobile.workflow.telegram.on": "על",
   "mobile.workflow.telegram.sameMessage": "אותה הודעה",
   "mobile.workflow.telegram.action": "פעולה",
