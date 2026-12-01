@@ -838,13 +838,46 @@ try {
       assert.equal(report.status, "completed", "The report does not fail.");
       assert.deepEqual(errorsFor(lead.id, since), [], "The lead's chat shows no error.");
       assert.equal(notes.length, 1, `The teammate gets one note: ${JSON.stringify(notes.map((d) => d.text))}`);
-      assert.match(note.text, /^Status: done/u);
+      assert.match(note.text, /^Status: no reply/u);
       assert.match(note.text, /Do not send this message again\./u);
       assert.equal(note.status, "completed");
       assert.deepEqual(errorsFor(alpha.id, since), [], "The teammate's empty turn on the note shows no error.");
       return { report: report.status, note: note.status, text: note.text };
     },
   );
+
+  await check("an empty turn on a second new request from the same teammate still fails", async () => {
+    const since = events.length;
+    const leadBefore = new Set(agents.listQueue(lead.id).deliveries.map((delivery) => delivery.id));
+    await runCauseEffect(
+      agents.sendMessage({
+        agentId: alpha.id,
+        text: `Ask the lead. ${calls({
+          tool: "send_message",
+          arguments: { recipientAgentIds: [lead.id], text: "EMPTY-TURN new question", expectsReply: true },
+        })}`,
+      }),
+    );
+    const request = await waitFor("the request to end", () =>
+      agents
+        .listQueue(lead.id)
+        .deliveries.find(
+          (delivery) => !leadBefore.has(delivery.id) && delivery.sender.kind === "agent" && ended(delivery.status),
+        ),
+    );
+    await waitFor("both agents to be idle", () =>
+      [lead.id, alpha.id].every((id) => agents.listQueue(id).deliveries.every((d) => ended(d.status))),
+    );
+    const note = agents
+      .listQueue(alpha.id)
+      .deliveries.find(
+        (delivery) => delivery.sender.kind === "agent" && delivery.replyToMessageId === request.messageId,
+      );
+    assert.equal(request.status, "failed", "Only the first new message after a request ends quietly.");
+    assert.deepEqual(errorsFor(lead.id, since), [NO_ANSWER]);
+    assert.match(note?.text ?? "", /^Status: blocked/u);
+    return { request: request.status, note: note?.text };
+  });
 
   await check("an empty turn on a first request from a teammate that the agent never asked still fails", async () => {
     const since = events.length;

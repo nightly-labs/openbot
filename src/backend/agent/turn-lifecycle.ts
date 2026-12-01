@@ -2391,7 +2391,7 @@ export class TurnLifecycle {
       channelId === undefined &&
       delivery.sender.kind === "agent" &&
       teammateRequest(delivery) &&
-      this.#mailbox.hasAskedAgent(agentId, delivery.sender.agentId)
+      this.#mailbox.isFirstRequestSinceAsked(agentId, delivery.sender.agentId, delivery.messageId)
     );
   }
 
@@ -4236,7 +4236,7 @@ const NO_RESULT_STEP_LIMIT = 6;
 const NO_RESULT_FILE_LIMIT = 8;
 const NO_RESULT_TEXT_LIMIT = 160;
 const NO_REPLY_NOTE = [
-  "Status: done",
+  "Status: no reply",
   "Result: OpenBot note, not written by this teammate: the teammate read your message and ended its turn without a reply. Do not send this message again.",
   "Evidence: none",
 ].join("\n");

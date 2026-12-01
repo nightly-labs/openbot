@@ -2726,15 +2726,20 @@ export class MailboxStore {
     );
   }
 
-  hasAskedAgent(agentId: string, teammateId: string): boolean {
-    return this.#state.messages.some(
-      (message) =>
-        message.sender.kind === "agent" &&
-        message.sender.agentId === agentId &&
-        message.expectsReply !== false &&
-        !message.channelId &&
-        this.#deliveriesOfMessage(message.id).some((delivery) => delivery.recipientAgentId === teammateId),
-    );
+  isFirstRequestSinceAsked(agentId: string, teammateId: string, messageId: string): boolean {
+    const directRequest = (message: StoredMessage, senderId: string, recipientId: string) =>
+      message.sender.kind === "agent" &&
+      message.sender.agentId === senderId &&
+      message.expectsReply !== false &&
+      !message.channelId &&
+      this.#deliveriesOfMessage(message.id).some((delivery) => delivery.recipientAgentId === recipientId);
+    const messages = this.#state.messages;
+    const asked = messages.findLastIndex((message) => directRequest(message, agentId, teammateId));
+    if (asked < 0) return false;
+    const first = messages
+      .slice(asked + 1)
+      .find((message) => message.replyToMessageId === null && directRequest(message, teammateId, agentId));
+    return first?.id === messageId;
   }
 
   hasOwnReplyFrom(deliveryId: string): boolean {
