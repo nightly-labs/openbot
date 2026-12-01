@@ -50,6 +50,7 @@ import {
   decodeHostPasswordManagerStatus,
   decodeHostProviderAccountModels,
   decodeHostProviderAccountPools,
+  decodeHostProviderAccounts,
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
@@ -463,6 +464,11 @@ import {
   PROVIDER_ACCOUNT_POOL_CAPABILITY,
   PROVIDER_ACCOUNT_POOL_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
+import {
+  PROVIDER_ACCOUNTS_CAPABILITY,
+  PROVIDER_ACCOUNTS_CODECS,
+  PROVIDER_ACCOUNTS_ROUTES,
+} from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import {
   PROVIDER_DEFAULT_CAPABILITY,
   PROVIDER_DEFAULT_ROUTES,
@@ -1220,7 +1226,11 @@ function accountModelsStatus(): AgentStatus {
         state: "available",
         version: null,
         message: null,
-        accounts: [account("default"), account(ULTRA_ACCOUNT, [ARGON_MODEL]), account(FREE_ACCOUNT, [])],
+        accounts: [
+          { ...account("default"), usesApiKey: true },
+          account(ULTRA_ACCOUNT, [ARGON_MODEL]),
+          account(FREE_ACCOUNT, []),
+        ],
         ...(antigravityPool ? { accountPool: antigravityPool } : {}),
       },
     ],
@@ -2697,9 +2707,11 @@ const machineAlertStore = new MachineAlertPreferenceStore(join(root, "machine-al
 const voiceTranscription: TeamApiVoiceTranscription = {
   transcribe: (audio) => {
     record("transcribe", audio.byteLength);
-    return audio.byteLength === 44
-      ? Effect.fail(new VoiceOperationError({ cause: new Error(sourceText("error.voice.host.preparing")) }))
-      : Effect.succeed({ text: `heard ${audio.byteLength - 44} bytes` });
+    if (audio.byteLength === 44)
+      return Effect.fail(new VoiceOperationError({ cause: new Error(sourceText("error.voice.host.preparing")) }));
+    if (audio.byteLength === 46)
+      return Effect.fail(new VoiceOperationError({ cause: new Error(sourceText("error.voice.host.notSetUp")) }));
+    return Effect.succeed({ text: `heard ${audio.byteLength - 44} bytes` });
   },
 };
 
@@ -5489,6 +5501,27 @@ try {
         ],
       ),
       merged,
+    );
+  }
+
+  {
+    const v9 = { capabilities: [PROVIDER_ACCOUNTS_CAPABILITY], protocol: TEAM_PROTOCOL_V9 };
+    const listed = await call("POST", PROVIDER_ACCOUNTS_ROUTES.list, { token: adaToken, json: {}, ...v9 });
+    const onClient = decodeHostProviderAccounts(
+      PROVIDER_ACCOUNTS_CODECS.get(PROVIDER_ACCOUNTS_ROUTES.list)?.response(listed.status, listed.body),
+    );
+    check(
+      "the account list marks the account that runs on the saved API key, and the client keeps the mark",
+      listed.status === 200 &&
+        isDeepStrictEqual(
+          onClient.providers[0]?.accounts.map((account) => [account.id, account.usesApiKey ?? false]),
+          [
+            ["default", true],
+            [ULTRA_ACCOUNT, false],
+            [FREE_ACCOUNT, false],
+          ],
+        ),
+      summary(listed),
     );
   }
 
@@ -17020,16 +17053,18 @@ try {
     );
     const heard = await call("POST", route, { ...options, bytes: wav(1_600) });
     const preparing = await call("POST", route, { ...options, bytes: wav(0) });
+    const notSetUp = await call("POST", route, { ...options, bytes: wav(1) });
     check(
-      "a member's recording comes back as text, and a host with no model ready answers 409 with the sentence",
+      "a member's recording comes back as text, and a host with no model ready or set up answers 409 with the sentence",
       heard.status === 200 &&
         isDeepStrictEqual(heard.body, { text: "heard 3200 bytes" }) &&
         errorIs(preparing, 409, sourceText("error.voice.host.preparing")) &&
+        errorIs(notSetUp, 409, sourceText("error.voice.host.notSetUp")) &&
         isDeepStrictEqual(
           callsOf("transcribe").map((args) => args[0]),
-          [3_244, 44],
+          [3_244, 44, 46],
         ),
-      [summary(heard), summary(preparing), callsOf("transcribe")],
+      [summary(heard), summary(preparing), summary(notSetUp), callsOf("transcribe")],
     );
   }
 

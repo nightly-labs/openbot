@@ -169,6 +169,7 @@ export interface SubscriptionSync {
 
 export interface BillingServiceOptions {
   database: D1Database;
+  billing: D1Database;
   secretKey: string;
   webhookSecret: string | null;
   licenseTrialEnd?: number | null;
@@ -284,9 +285,11 @@ export class BillingService {
   readonly #countryRequired: boolean;
   readonly license: LicenseService;
   readonly credits: CreditService;
+  readonly #billing: D1Database;
 
   constructor(options: BillingServiceOptions) {
     const database = options.database;
+    this.#billing = options.billing;
     const stripe = new StripeClient(options.secretKey, options.fetch);
     this.#secretKey = options.secretKey;
     this.#webhookSecret = options.webhookSecret;
@@ -318,6 +321,7 @@ export class BillingService {
     });
     this.credits = new CreditService({
       database,
+      billing: options.billing,
       stripe,
       secretKey: options.secretKey,
       countryRequired: this.#countryRequired,
@@ -1174,6 +1178,7 @@ export class BillingService {
       const granted = yield* Effect.exit(
         new CreditGrants({
           database: dependencies.database,
+          billing: this.#billing,
           now: dependencies.now,
           analytics: dependencies.analytics,
         }).issue(subscription.id),
