@@ -6,7 +6,7 @@ export const ENGLISH_FILE = `${NOTES_DIR}/whats-new-releases.json`;
 const translationFile = (locale: string) => `${NOTES_DIR}/whats-new/${locale}.json`;
 const GROUP_TYPES = ["added", "changed", "fixed"];
 
-interface Release {
+export interface Release {
   version: string;
   date: string;
   notices: string[];
@@ -37,7 +37,7 @@ function isRelease(value: unknown): value is Release {
   );
 }
 
-function readReleases(file: string): Release[] | string {
+export function readReleases(file: string): Release[] | string {
   let value: unknown;
   try {
     value = JSON.parse(readFileSync(file, "utf8"));

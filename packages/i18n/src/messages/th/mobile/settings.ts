@@ -288,6 +288,9 @@ export const messages = {
     "แสดงงานของเอเจนต์ ข้อความ คำถาม และคำขออนุมัติบนหน้าจอล็อคและใน Dynamic Island ขณะที่ OpenBot ทำงาน",
   "mobile.settings.liveActivities.toggle": "แสดงกิจกรรมของเอเจนต์",
   "mobile.settings.liveActivities.retry": "ลองบันทึกการตั้งค่ากิจกรรมสดอีกครั้ง",
+  "mobile.settings.liveUpdates.title": "การอัปเดตสด",
+  "mobile.settings.liveUpdates.footer": "แสดงงานของเอเจนต์ ข้อความ คำถาม และคำขออนุมัติในแถบสถานะและบนหน้าจอล็อค",
+  "mobile.settings.liveUpdates.retry": "ลองบันทึกการตั้งค่าการอัปเดตสดอีกครั้ง",
   "mobile.settings.notifications.title": "การแจ้งเตือน",
   "mobile.settings.notifications.toggle": "อนุญาตการแจ้งเตือน",
   "mobile.settings.notifications.footer":

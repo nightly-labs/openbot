@@ -22,3 +22,8 @@ ecosystem = "npm"
 vulnerability.ignore = true
 effectiveUntil = 2027-03-01
 reason = "Mobile bundler only (metro); reads repository assets at build time; fix is only in the 2.x major that metro does not allow."
+
+[[IgnoredVulns]]
+id = "GHSA-25mm-r35j-6hgm"
+ignoreUntil = 2027-03-01
+reason = "Desktop build tooling only (app-builder-lib, node-gyp use tar 7.5.22). They extract with tar.extract({ file }) or the async extract stream, not the synchronous stream extraction that this advisory hangs; the fix is only in tar 8.0.0, which their tar ranges do not allow."
