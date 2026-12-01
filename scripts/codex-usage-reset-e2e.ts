@@ -419,6 +419,7 @@ try {
 
   const blind = spawnSync(process.execPath, [join(import.meta.dirname, "usage-limit-blind-recheck-e2e.ts")], {
     encoding: "utf8",
+    timeout: 120_000,
   });
   assert.equal(blind.status, 0, `A hold that the reading cannot see is read again: ${blind.stdout}${blind.stderr}`);
   report.cases.push({
