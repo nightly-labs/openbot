@@ -88,8 +88,8 @@ import { memoryChangesMessage } from "./memory-changes-message";
 import {
   earlierPlanOf,
   type FinishCheckMode,
+  leavesWorkUndone,
   type PlanContinuation,
-  promisesWork,
   waitsForUser,
 } from "./plan-continuation";
 import { PLAN_UPDATED_METHOD, planFromNotification } from "./plan-updates";
@@ -2813,7 +2813,7 @@ export class TurnLifecycle {
       const finishCheck: FinishCheckMode =
         checkedAnswer === undefined ||
         this.#hooks.checkFinish === undefined ||
-        (toolSteps.length === 0 && !promisesWork(checkedAnswer) && !awaitsEarlierRequest && origin === null)
+        (toolSteps.length === 0 && !leavesWorkUndone(checkedAnswer) && !awaitsEarlierRequest && origin === null)
           ? "no"
           : continueMode;
       const proposed =
