@@ -100,7 +100,7 @@ import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
 import type { ChannelService } from "../channel-service";
 import type { CrmHandle } from "../crm/crm";
 import type { ProviderSession } from "../database/provider-sessions";
-import type { MailboxStore } from "../mailbox-store";
+import { type MailboxStore, OpenRepeatRefused } from "../mailbox-store";
 import { agentMcpServers, codexDeferredMcpServers, openCodeMcpServers } from "../mcp-provider-shapes";
 import { type MessagingThreads, PLATFORM_NAMES } from "../messaging/messaging-threads";
 import { isMessagingOutboundCall } from "../messaging/messaging-tools";
@@ -3960,8 +3960,16 @@ export class OpenBotToolRouter {
           ...(senderTaskId ? { senderTaskId } : {}),
           ...(taskId ? { taskId } : {}),
           idempotencyKey: toolCallIdempotencyKey(params),
+          refuseOpenRepeat: true,
         })
-        .pipe(toToolOperationFailed);
+        .pipe(
+          Effect.catchIf(
+            (failure) => failure.cause instanceof OpenRepeatRefused,
+            () => Effect.succeed(null),
+          ),
+          toToolOperationFailed,
+        );
+      if (!receipt) return openBotToolFailure(sourceText("error.backend.messageRepeatOpen"));
       const deliveries = yield* Effect.forEach(
         receipt.deliveries,
         (delivery) =>

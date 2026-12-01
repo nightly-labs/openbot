@@ -265,7 +265,10 @@ interface EnqueueInput {
   voiceRecordingDraftId?: string;
   sourcePaths?: string[];
   idempotencyKey?: string;
+  refuseOpenRepeat?: true;
 }
+
+export class OpenRepeatRefused extends Error {}
 
 export interface MailboxStoredFile {
   attachment: AttachmentSummary;
@@ -762,6 +765,10 @@ export class MailboxStore {
         ...(input.agentSetup ? { agentSetup: true as const } : {}),
         createdAt,
       };
+      if (input.refuseOpenRepeat && this.#repeatsOpenMessage(message, recipients)) {
+        yield* removeTransfers;
+        throw new OpenRepeatRefused();
+      }
       const deliveries = recipients.map<StoredDelivery>((recipientAgentId) => ({
         id: randomUUID(),
         messageId,
@@ -2264,6 +2271,28 @@ export class MailboxStore {
     }
     this.#keptOpenDeliveries = index;
     return index;
+  }
+
+  #repeatsOpenMessage(message: StoredMessage, recipients: readonly string[]): boolean {
+    const { sender } = message;
+    if (sender.kind !== "agent") return false;
+    const recipientSet = new Set(recipients);
+    const files = attachmentDigests(message.attachments);
+    return recipients.some((recipientAgentId) =>
+      this.#openDeliveriesOf(recipientAgentId).some((delivery) => {
+        const earlier = this.#messageById(delivery.messageId);
+        if (
+          earlier?.sender.kind !== "agent" ||
+          earlier.sender.agentId !== sender.agentId ||
+          earlier.text !== message.text ||
+          earlier.replyToMessageId !== message.replyToMessageId ||
+          attachmentDigests(earlier.attachments) !== files
+        )
+          return false;
+        const earlierRecipients = this.#deliveriesOfMessage(earlier.id).map((other) => other.recipientAgentId);
+        return earlierRecipients.length === recipientSet.size && earlierRecipients.every((id) => recipientSet.has(id));
+      }),
+    );
   }
 
   #openDeliveriesOf(agentId: string): StoredDelivery[] {
@@ -4495,6 +4524,13 @@ function toCurrentMailboxMessage(value: unknown): DynamicRecord | null {
     ...(isConversationMessageSender(senderMember) ? { senderMember } : {}),
     ...(message.replyToMessageId === "" ? { replyToMessageId: null } : {}),
   };
+}
+
+function attachmentDigests(attachments: readonly StoredAttachment[]): string {
+  return attachments
+    .map((attachment) => attachment.sha256)
+    .sort()
+    .join(",");
 }
 
 function storedSender(sender: StoredMessage["sender"]): StoredMessage["sender"] {

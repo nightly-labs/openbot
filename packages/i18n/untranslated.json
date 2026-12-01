@@ -980,6 +980,23 @@
     "zh"
   ],
   "error.backend.mcpServerSignInPage": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "ru", "tr", "zh"],
+  "error.backend.messageRepeatOpen": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
   "error.backend.replyReferenceRequests": [
     "ar",
     "de",
