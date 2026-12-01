@@ -266,7 +266,14 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     }
     const refused = message === null ? null : /^403\b:?\s*([\s\S]*)$/u.exec(message);
     if (refused) {
-      const reason = piRefusalReason(this.#redact(refused[1] ?? ""));
+      const body = this.#redact(refused[1] ?? "");
+      const guardrail = openRouterGuardrailPatterns(body);
+      if (guardrail) {
+        return guardrail.length
+          ? sourceText("error.provider.openrouterGuardrailBlockedPatterns", { patterns: guardrail.join(", ") })
+          : sourceText("error.provider.openrouterGuardrailBlocked");
+      }
+      const reason = piRefusalReason(body);
       return reason
         ? sourceText("error.provider.modelServiceRefusedReason", { reason })
         : sourceText("error.provider.modelServiceRefused");
@@ -1523,6 +1530,24 @@ const PiErrorBody = Schema.fromJsonString(
 );
 
 const PI_REFUSAL_REASON_LIMIT = 120;
+
+const OPENROUTER_GUARDRAIL_BLOCK = /\bprompt injection patterns detected\b/iu;
+
+const OpenRouterGuardrailMetadata = Schema.Struct({
+  metadata: Schema.Struct({ patterns: Schema.Array(Schema.String) }),
+});
+
+const OpenRouterGuardrailBody = Schema.fromJsonString(
+  Schema.Union([OpenRouterGuardrailMetadata, Schema.Struct({ error: OpenRouterGuardrailMetadata })]),
+);
+
+function openRouterGuardrailPatterns(body: string): string[] | null {
+  if (!OPENROUTER_GUARDRAIL_BLOCK.test(body)) return null;
+  const decoded = Schema.decodeUnknownOption(OpenRouterGuardrailBody)(body.trim());
+  const metadata = Option.isSome(decoded) ? ("error" in decoded.value ? decoded.value.error : decoded.value) : null;
+  const patterns = metadata?.metadata.patterns ?? [];
+  return patterns.filter((pattern) => /^[\w-]{1,60}$/u.test(pattern)).slice(0, 5);
+}
 
 function piRefusalReason(body: string): string | null {
   const decoded = Schema.decodeUnknownOption(PiErrorBody)(body.trim());
