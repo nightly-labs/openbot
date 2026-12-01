@@ -27,7 +27,7 @@ trap cleanup EXIT
 trap 'exit 143' TERM INT
 
 request=$(jq -nc --arg name "$NAME" --arg label "$LABEL" --argjson group "$RUNNER_GROUP_ID" \
-  '{name: $name, runner_group_id: $group, labels: [$label], work_folder: "_work"}')
+  '{name: $name, runner_group_id: $group, labels: [$label], work_folder: "../work"}')
 response=$(api -X POST "https://api.github.com/orgs/$ORG/actions/runners/generate-jitconfig" -d "$request")
 RUNNER_ID=$(jq -r '.runner.id' <<< "$response")
 JIT=$(jq -r '.encoded_jit_config' <<< "$response")
