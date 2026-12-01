@@ -188,6 +188,9 @@ export const messages = {
     "מציג עבודת סוכנים, הודעות, שאלות ואישורים במסך הנעילה וב-Dynamic Island בזמן ש-OpenBot פועל.",
   "mobile.settings.liveActivities.toggle": "הצגת פעילות סוכנים",
   "mobile.settings.liveActivities.retry": "ניסיון חוזר לשמירת הגדרת Live Activities",
+  "mobile.settings.liveUpdates.title": "עדכונים חיים",
+  "mobile.settings.liveUpdates.footer": "מציג עבודת סוכנים, הודעות, שאלות ואישורים בשורת הסטטוס ובמסך הנעילה.",
+  "mobile.settings.liveUpdates.retry": "ניסיון חוזר לשמירת הגדרת עדכונים חיים",
   "mobile.settings.notifications.title": "התראות",
   "mobile.settings.notifications.toggle": "אישור התראות",
   "mobile.settings.notifications.footer":
