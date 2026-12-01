@@ -10,11 +10,11 @@ const { width: WIDTH, height: HEIGHT } = AGENT_TEMPLATE_CARD;
 const BODY = { y: 60, size: 510, photoX: 45 };
 const SHADOW = { width: 250, height: 22, opacity: 0.32, blur: 10 };
 const PHOTO_SIZE = 300;
-const COLUMN = { x: 619, width: 518, centre: 317, bottom: 482 };
-const NAME = { size: 75, lineHeight: 91, maxLines: 2, minSize: 52 };
-const ROLE = { size: 33, lineHeight: 40, maxLines: 2, gap: 22 };
-const SITE = { size: 24, lineHeight: 29, gap: 10 };
-const TEXT = { name: "#ffffff", role: "#e0e0e0", site: "#b8b8b8" };
+const COLUMN = { x: 620, width: 520, centre: 300, bottom: 482 };
+const NAME = { size: 72, lineHeight: 76, letterSpacing: -1.4, maxLines: 2, minSize: 52 };
+const ROLE = { size: 27, lineHeight: 36, width: 500, maxLines: 2, gap: 32 };
+const BYLINE = { size: 20, height: 34, mark: 24, markGap: 8, gap: 42 };
+const TEXT = { name: "#ffffff", role: "#e0e0e0", byline: "#b8b8b8" };
 export const FONT = '"Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
 export async function renderAgentTemplateCard(preview: AgentTemplatePreview): Promise<Uint8Array> {
@@ -41,7 +41,7 @@ export async function renderAgentTemplateCard(preview: AgentTemplatePreview): Pr
     context.drawImage(art.body, art.placement.bodyX, BODY.y, BODY.size, BODY.size);
     context.drawImage(art.eyes, art.placement.bodyX, BODY.y, BODY.size, BODY.size);
   }
-  drawColumn(context, preview);
+  drawColumn(context, preview, art.mark);
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("The share card cannot be encoded.");
@@ -103,48 +103,63 @@ async function drawPhoto(
   context.drawImage(image, cx - drawWidth / 2, cy - drawHeight / 2, drawWidth, drawHeight);
   context.restore();
 }
-function drawColumn(context: CanvasRenderingContext2D, preview: AgentTemplatePreview): void {
+function drawColumn(context: CanvasRenderingContext2D, preview: AgentTemplatePreview, mark: HTMLImageElement): void {
   const { x, width } = COLUMN;
-  const centre = x + width / 2;
-  context.textAlign = "center";
+  context.textAlign = "left";
   context.textBaseline = "top";
 
   const nameSize = fittedNameSize(context, preview.name, width);
   const nameLineHeight = Math.round((NAME.lineHeight * nameSize) / NAME.size);
-  context.font = `800 ${nameSize}px ${FONT}`;
+  setNameFont(context, nameSize);
   const name = wrapLines(context, preview.name, width, NAME.maxLines);
 
+  context.letterSpacing = "0px";
   context.font = `500 ${ROLE.size}px ${FONT}`;
   const roleText = (preview.title || preview.description).replace(/\s+/gu, " ").trim();
-  const role = roleText ? wrapLines(context, roleText, width, ROLE.maxLines) : [];
+  const role = roleText ? wrapLines(context, roleText, ROLE.width, ROLE.maxLines) : [];
 
   const nameHeight = name.length * nameLineHeight;
   const roleHeight = role.length > 0 ? ROLE.gap + role.length * ROLE.lineHeight : 0;
-  const height = nameHeight + roleHeight + SITE.gap + SITE.lineHeight;
+  const height = nameHeight + roleHeight + BYLINE.gap + BYLINE.height;
   let y = Math.min(COLUMN.centre - height / 2, COLUMN.bottom - height);
 
-  context.font = `800 ${nameSize}px ${FONT}`;
+  setNameFont(context, nameSize);
   context.fillStyle = TEXT.name;
   for (const line of name) {
-    context.fillText(line, centre, y + (nameLineHeight - nameSize) / 2);
+    context.fillText(line, x, y + (nameLineHeight - nameSize) / 2);
     y += nameLineHeight;
   }
+  context.letterSpacing = "0px";
   if (role.length > 0) {
     y += ROLE.gap;
     context.font = `500 ${ROLE.size}px ${FONT}`;
     context.fillStyle = TEXT.role;
     for (const line of role) {
-      context.fillText(line, centre, y + (ROLE.lineHeight - ROLE.size) / 2);
+      context.fillText(line, x, y + (ROLE.lineHeight - ROLE.size) / 2);
       y += ROLE.lineHeight;
     }
   }
-  y += SITE.gap;
-  context.font = `500 ${SITE.size}px ${FONT}`;
-  context.fillStyle = TEXT.site;
-  context.fillText("openbot.run", centre, y + (SITE.lineHeight - SITE.size) / 2);
+  y += BYLINE.gap;
+  drawByline(context, x, y, mark);
   context.textAlign = "start";
   context.textBaseline = "alphabetic";
 }
+
+function drawByline(context: CanvasRenderingContext2D, x: number, y: number, mark: HTMLImageElement): void {
+  context.font = `500 ${BYLINE.size}px ${FONT}`;
+  context.fillStyle = TEXT.byline;
+  const textY = y + (BYLINE.mark - BYLINE.size) / 2;
+  context.fillText("by", x, textY);
+  const markX = x + context.measureText("by").width + BYLINE.markGap;
+  context.drawImage(mark, markX, y, BYLINE.mark, BYLINE.mark);
+  context.fillText("OpenBot", markX + BYLINE.mark + BYLINE.markGap, textY);
+}
+
+function setNameFont(context: CanvasRenderingContext2D, size: number): void {
+  context.font = `800 ${size}px ${FONT}`;
+  context.letterSpacing = `${(NAME.letterSpacing * size) / NAME.size}px`;
+}
+
 function fittedNameSize(context: CanvasRenderingContext2D, name: string, width: number) {
   const longest = name
     .trim()
@@ -152,7 +167,7 @@ function fittedNameSize(context: CanvasRenderingContext2D, name: string, width: 
     .reduce((widest, word) => (word.length > widest.length ? word : widest), "");
   let size = NAME.size;
   for (; size > NAME.minSize; size -= 1) {
-    context.font = `800 ${size}px ${FONT}`;
+    setNameFont(context, size);
     if (context.measureText(longest).width <= width) break;
   }
   return size;

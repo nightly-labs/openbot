@@ -1,5 +1,6 @@
 import { tintRamp } from "@norbert_bodziony/bloub/plush";
 import type { BloubAvatarProfile, SupportedAvatarSilhouetteId } from "@openbot/ui/bloub-avatar";
+import openBotMark from "../../assets/felt-card/openbot-mark.svg?url";
 
 const WORLDS = import.meta.glob<string>("../../assets/felt-card/world/*.webp", {
   eager: true,
@@ -43,6 +44,7 @@ export interface FeltCardArt {
   world: HTMLImageElement;
   body: HTMLCanvasElement;
   eyes: HTMLImageElement;
+  mark: HTMLImageElement;
   placement: FeltPlacement;
   shadowColor: string;
 }
@@ -52,11 +54,17 @@ export async function loadFeltCardArt(profile: BloubAvatarProfile): Promise<Felt
   const bodyUrl = BODIES[`../../assets/felt-card/felt/${profile.shape}.webp`];
   const eyesUrl = EYES[`../../assets/felt-card/eyes/${profile.shape}-${profile.expression}.webp`];
   if (!worldUrl || !bodyUrl || !eyesUrl) throw new Error(`The share card has no felt for ${profile.shape}.`);
-  const [world, grey, eyes] = await Promise.all([loadUrl(worldUrl), loadUrl(bodyUrl), loadUrl(eyesUrl)]);
+  const [world, grey, eyes, mark] = await Promise.all([
+    loadUrl(worldUrl),
+    loadUrl(bodyUrl),
+    loadUrl(eyesUrl),
+    loadUrl(openBotMark),
+  ]);
   return {
     world,
     body: tinted(grey, profile.color),
     eyes,
+    mark,
     placement: FELT_PLACEMENTS[profile.shape],
     shadowColor: feltShadowColor(profile.color),
   };
