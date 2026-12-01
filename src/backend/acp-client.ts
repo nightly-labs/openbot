@@ -42,7 +42,14 @@ import {
   modelsFromSessionSetup,
 } from "./acp-configuration";
 import { AcpConnection, type AcpConnectionOptions } from "./acp-connection";
-import type { AcpCustomEndpoint, AcpFlavor, AcpMcpServerFailure, AcpReplyEvent, AcpRetryCause } from "./acp-flavor";
+import type {
+  AcpConnectionFailure,
+  AcpCustomEndpoint,
+  AcpFlavor,
+  AcpMcpServerFailure,
+  AcpReplyEvent,
+  AcpRetryCause,
+} from "./acp-flavor";
 import {
   foldAcpSubagentTool,
   foldOpenCodeChildUpdate,
@@ -203,6 +210,13 @@ const MODEL_RETRY_STATUS = {
   outOfMemory: "status.provider.modelRetryOutOfMemory",
   serverError: "status.provider.modelRetryServerError",
 } as const satisfies Record<AcpRetryCause, keyof SourceMessages>;
+
+const ENDPOINT_RETRY_STATUS = {
+  notFound: "status.provider.endpointRetryNotFound",
+  refused: "status.provider.endpointRetryRefused",
+  certificate: "status.provider.endpointRetryCertificate",
+  unknown: "status.provider.endpointRetryUnreachable",
+} as const satisfies Record<AcpConnectionFailure, keyof SourceMessages>;
 
 const ACP_STOP_GRACE_MS = 10_000;
 
@@ -3618,11 +3632,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const retry = turn.stopped ? null : this.#flavor.retryUpdate?.(update);
     if (retry) {
       turn.retrying = "model";
-      this.#emitTurnProgress(
-        thread,
-        turn,
-        sourceText(MODEL_RETRY_STATUS[retry.cause], { provider: this.#label, attempt: retry.attempt }),
-      );
+      this.#emitTurnProgress(thread, turn, this.#modelRetryStatus(thread, retry));
     }
     if (turn.retrying && !SESSION_STATE_UPDATES.has(update.sessionUpdate)) {
       const recovered =
@@ -3721,6 +3731,20 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   contextWindow(externalThreadId: string): number | null {
     const thread = this.#threads.get(externalThreadId);
     return (thread && this.options.customEndpoint?.(thread.currentModelId)?.contextWindow) ?? null;
+  }
+
+  #modelRetryStatus(
+    thread: AcpThread,
+    retry: { attempt: number; cause: AcpRetryCause; connection?: AcpConnectionFailure },
+  ): string {
+    const endpoint = this.options.customEndpoint?.(thread.currentModelId);
+    if (retry.connection && endpoint?.host)
+      return sourceText(ENDPOINT_RETRY_STATUS[retry.connection], {
+        provider: endpoint.name,
+        host: endpoint.host,
+        attempt: retry.attempt,
+      });
+    return sourceText(MODEL_RETRY_STATUS[retry.cause], { provider: this.#label, attempt: retry.attempt });
   }
 
   #providerName(thread: AcpThread): string {

@@ -26,9 +26,12 @@ interface AcpRetryNotice {
 
 export type AcpRetryCause = "unreachable" | "outOfMemory" | "serverError";
 
+export type AcpConnectionFailure = "notFound" | "refused" | "certificate" | "unknown";
+
 interface AcpRetryUpdate {
   readonly attempt: number;
   readonly cause: AcpRetryCause;
+  readonly connection?: AcpConnectionFailure;
 }
 
 export interface AcpReplyEvent {
@@ -39,6 +42,7 @@ export interface AcpReplyEvent {
 
 export interface AcpCustomEndpoint {
   readonly name: string;
+  readonly host?: string;
   readonly hasCredentials: boolean;
   readonly stallMs?: number;
   readonly contextWindow?: number;

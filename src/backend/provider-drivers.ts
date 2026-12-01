@@ -938,9 +938,11 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           const contextWindow = endpoint?.models.find(
             (model) => composedCustomModelId(endpoint.id, model.id) === modelId,
           )?.contextWindow;
+          const host = endpoint ? URL.parse(endpoint.baseUrl)?.host : undefined;
           return endpoint
             ? {
                 name: endpoint.name,
+                ...(host ? { host } : {}),
                 hasCredentials: Boolean(endpoint.apiKey) || endpoint.headers.length > 0,
                 stallMs: CUSTOM_ENDPOINT_SILENCE_MS,
                 ...(contextWindow === undefined ? {} : { contextWindow }),

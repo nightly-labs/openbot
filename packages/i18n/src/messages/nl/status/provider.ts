@@ -17,6 +17,14 @@ export const messages = {
     "De modelaanbieder is bezet of heeft een fout. {provider} probeert het opnieuw: poging {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "De modelserver heeft niet genoeg geheugen voor deze chat. {provider} probeert het opnieuw: poging {attempt}. Een nieuwe chat heeft minder geheugen nodig.",
+  "status.provider.endpointRetryNotFound":
+    "OpenBot kan {host}, het adres van “{provider}”, niet vinden. Nieuwe poging: {attempt}.",
+  "status.provider.endpointRetryRefused":
+    "“{provider}” op {host} accepteert de verbinding niet. OpenBot probeert het opnieuw: poging {attempt}.",
+  "status.provider.endpointRetryCertificate":
+    "Het beveiligingscertificaat van “{provider}” op {host} wordt niet vertrouwd. OpenBot probeert het opnieuw: poging {attempt}.",
+  "status.provider.endpointRetryUnreachable":
+    "OpenBot kan geen verbinding maken met “{provider}” op {host}. Nieuwe poging: {attempt}.",
   "status.provider.modelRetryRecovered": "De modelaanbieder antwoordt weer.",
   "status.provider.modelAttemptRetried": "Het model stopte voordat het klaar was. {provider} probeerde het opnieuw.",
   "status.provider.retryRecovered": "{provider} krijgt weer antwoorden van zijn server.",

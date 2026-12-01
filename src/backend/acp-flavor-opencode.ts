@@ -3,7 +3,13 @@ import { isFreeOpencodeModel } from "@openbot/contracts/ipc";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import type { CauseCode } from "@openbot/telemetry";
-import { type AcpCustomEndpoint, type AcpFlavor, type AcpRetryCause, shownFailureDetail } from "./acp-flavor";
+import {
+  type AcpConnectionFailure,
+  type AcpCustomEndpoint,
+  type AcpFlavor,
+  type AcpRetryCause,
+  shownFailureDetail,
+} from "./acp-flavor";
 import {
   isContextTooSmallFailure,
   isImageCountDiagnostic,
@@ -51,19 +57,36 @@ const TEXT_TOOL_CALL_ENDING = new RegExp(
 
 const OPENCODE_OUT_OF_MEMORY = /\bout of memory\b|\binsufficient memory\b|\bmemory limit exceeded\b/iu;
 
-function openCodeRetryUpdate(update: SessionUpdate): { attempt: number; cause: AcpRetryCause } | null {
+const CONNECTION_FAILURES = [
+  ["certificate", /\bcertificate\b|_CERT\b|\bCERT_|SELF_SIGNED|UNABLE_TO_VERIFY_LEAF_SIGNATURE/iu],
+  ["notFound", /\bENOTFOUND\b/u],
+  ["refused", /\bECONNREFUSED\b|\bConnectionRefused\b|\bECONNRESET\b|\bsocket hang up\b/u],
+] as const satisfies readonly (readonly [AcpConnectionFailure, RegExp])[];
+
+function connectionFailure(message: string): AcpConnectionFailure {
+  return CONNECTION_FAILURES.find(([, pattern]) => pattern.test(message))?.[0] ?? "unknown";
+}
+
+const ENDPOINT_CONNECTION_FAILURE = {
+  notFound: "error.provider.customEndpointNotFound",
+  refused: "error.provider.customEndpointRefused",
+  certificate: "error.provider.customEndpointCertificate",
+  unknown: "error.provider.customEndpointUnreachable",
+} as const satisfies Record<AcpConnectionFailure, keyof SourceMessages>;
+
+function openCodeRetryUpdate(
+  update: SessionUpdate,
+): { attempt: number; cause: AcpRetryCause; connection?: AcpConnectionFailure } | null {
   if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return null;
   const retry = update._meta["opencode/retry"];
   if (!isRecord(retry) || !isRecord(retry.error) || typeof retry.attempt !== "number") return null;
   const type = retry.error.type;
   const unreachable = typeof type === "string" ? OPENCODE_RETRY_TYPES.get(type) : undefined;
   if (unreachable === undefined) return null;
-  const cause = unreachable
-    ? "unreachable"
-    : OPENCODE_OUT_OF_MEMORY.test(String(retry.error.message ?? ""))
-      ? "outOfMemory"
-      : "serverError";
-  return { attempt: Math.max(1, retry.attempt - 1), cause };
+  const message = String(retry.error.message ?? "");
+  const attempt = Math.max(1, retry.attempt - 1);
+  if (unreachable) return { attempt, cause: "unreachable", connection: connectionFailure(message) };
+  return { attempt, cause: OPENCODE_OUT_OF_MEMORY.test(message) ? "outOfMemory" : "serverError" };
 }
 
 export function isOpenCodeStarting(error: unknown): boolean {
@@ -214,8 +237,15 @@ function openCodeRequestFailure(
   if (NVIDIA_MODEL_DEGRADED.test(reason))
     return sourceText("error.provider.opencodeProviderFailed", { detail: shownFailureDetail(redact(reason)) });
   const errorName = isRecord(error.data) ? error.data.errorName : undefined;
+  const matched = OPENCODE_REQUEST_FAILURES.find(([, pattern]) => pattern.test(reason))?.[0];
+  if (endpoint?.host && (matched === "error.provider.opencodeNetwork" || errorName === "provider.transport"))
+    return sourceText(ENDPOINT_CONNECTION_FAILURE[connectionFailure(reason)], {
+      provider: endpoint.name,
+      host: endpoint.host,
+      detail: shownFailureDetail(redact(reason)),
+    });
   const key =
-    OPENCODE_REQUEST_FAILURES.find(([, pattern]) => pattern.test(reason))?.[0] ??
+    matched ??
     (errorName === "provider.internal" || errorName === "provider.unknown"
       ? "error.provider.opencodeProviderFailed"
       : errorName === "provider.no-route"

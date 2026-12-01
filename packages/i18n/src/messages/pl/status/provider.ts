@@ -17,6 +17,14 @@ export const messages = {
     "Dostawca modelu jest zajęty lub zwrócił błąd. {provider} ponawia próbę: próba {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "Serwerowi modelu zabrakło pamięci na ten czat. {provider} ponawia próbę: próba {attempt}. Nowy czat potrzebuje mniej pamięci.",
+  "status.provider.endpointRetryNotFound":
+    "OpenBot nie może znaleźć {host}, adresu „{provider}”. Ponawia próbę: próba {attempt}.",
+  "status.provider.endpointRetryRefused":
+    "„{provider}” pod adresem {host} nie przyjmuje połączenia. OpenBot ponawia próbę: próba {attempt}.",
+  "status.provider.endpointRetryCertificate":
+    "Certyfikat bezpieczeństwa „{provider}” pod adresem {host} nie jest zaufany. OpenBot ponawia próbę: próba {attempt}.",
+  "status.provider.endpointRetryUnreachable":
+    "OpenBot nie może połączyć się z „{provider}” pod adresem {host}. Ponawia próbę: próba {attempt}.",
   "status.provider.modelRetryRecovered": "Dostawca modelu znowu odpowiada.",
   "status.provider.modelAttemptRetried": "Model zatrzymał się przed końcem. {provider} spróbował ponownie.",
   "status.provider.retryRecovered": "{provider} znów otrzymuje odpowiedzi ze swojego serwera.",
