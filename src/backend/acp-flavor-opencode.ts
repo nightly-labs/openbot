@@ -9,6 +9,7 @@ import {
   isImageCountDiagnostic,
   isImageTooLargeDiagnostic,
   isImageTooSmallDiagnostic,
+  isRequestBodyLimitDiagnostic,
   isUnreadableContentDiagnostic,
   isUsageLimitDiagnostic,
 } from "./agent/provider-diagnostics";
@@ -178,7 +179,12 @@ function openCodeRequestFailure(
   if (/\bapi key has expired\b[\s\S]*\bopencode console\b/iu.test(detail))
     return sourceText("error.provider.opencodeKeyExpired");
   if (isUsageLimitDiagnostic(reason)) return redact(reason);
-  if (isImageTooSmallDiagnostic(reason) || isImageTooLargeDiagnostic(reason) || isImageCountDiagnostic(reason))
+  if (
+    isImageTooSmallDiagnostic(reason) ||
+    isImageTooLargeDiagnostic(reason) ||
+    isImageCountDiagnostic(reason) ||
+    isRequestBodyLimitDiagnostic(reason)
+  )
     return redact(reason);
   if (isUnreadableContentDiagnostic(reason)) {
     log(`OpenCode model refused the chat content: ${reason}`);
