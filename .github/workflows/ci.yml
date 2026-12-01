@@ -298,6 +298,12 @@ jobs:
       - name: Run the Signal host home ingress E2E test
         if: ${{ !cancelled() }}
         run: bun run test:signal-host-home-ingress
+      - name: Run the Signal ingress resume E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:signal-ingress-resume
+      - name: Run the ingress combined tickets E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:ingress-combined-tickets
 
       - name: Run the host Signal home follow E2E test
         if: ${{ !cancelled() }}
@@ -368,6 +374,8 @@ jobs:
             .openbot-build/signal-handoff/
             .openbot-build/signal-ingress-any-home/
             .openbot-build/signal-home-stop-gate/
+            .openbot-build/signal-ingress-resume/
+            .openbot-build/ingress-combined-tickets-e2e/
             .openbot-build/signal-host-home-ingress/
             .openbot-build/host-signal-home-follow-e2e/
             .openbot-build/remote-protocol-e2e/
