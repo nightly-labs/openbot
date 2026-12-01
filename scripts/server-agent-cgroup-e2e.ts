@@ -16,6 +16,8 @@ const LAUNCHER_FUNCTIONS = ["service_openbot", "service_cgroup", "meminfo_bytes"
 const UNIT = "openbot";
 const UNIT_MEMORY_MAX = 2 * 1024 * 1024 * 1024;
 const DEADLINE_MS = 10_000;
+const HOG_DEADLINE_MS = 60_000;
+const HOG_LIMIT_BYTES = 3 * 1024 * 1024 * 1024;
 const POLL_MS = 50;
 const logger = createOpenBotLogger(NAME);
 
@@ -30,6 +32,9 @@ const Probe = Schema.Struct({
   errors: Schema.Array(Schema.String),
   agentLimits: Schema.Record(Schema.String, Schema.NullOr(Schema.String)),
   mainLimits: Schema.Record(Schema.String, Schema.NullOr(Schema.String)),
+  hog: Schema.NullOr(
+    Schema.Struct({ cgroup: Schema.String, signal: Schema.NullOr(Schema.String), oomKills: Schema.Number }),
+  ),
 });
 type Probe = typeof Probe.Type;
 const decodeProbe = Schema.decodeUnknownSync(Schema.fromJsonString(Probe));
@@ -111,8 +116,12 @@ async function probe(directory: string): Promise<Probe> {
       Object.fromEntries(
         files.map((file) => [file, cgroupRoot === null ? null : readOptional(join(cgroupRoot, child, file))]),
       );
-    const agentLimits = limits("agents", ["cpu.weight", "memory.high", "memory.swap.max"]);
+    const agentLimits = limits("agents", ["cpu.weight", "memory.max", "memory.swap.max"]);
     const mainLimits = limits("main", ["cpu.weight", "memory.low"]);
+    const hog =
+      cgroupRoot !== null && agentLimits["memory.max"] !== null
+        ? await runHog(memory, join(cgroupRoot, "agents"), directory, children)
+        : null;
     return {
       ownCgroup: cgroupOf("self"),
       cgroupRoot,
@@ -124,11 +133,41 @@ async function probe(directory: string): Promise<Probe> {
       errors,
       agentLimits,
       mainLimits,
+      hog,
     };
   } finally {
     if (childPid !== null) stopProcess(childPid);
     for (const child of children) child.kill("SIGKILL");
   }
+}
+
+async function runHog(memory: ServerMemory, agents: string, directory: string, children: ChildProcess[]) {
+  const trigger = join(directory, "hog-trigger");
+  rmSync(trigger, { force: true });
+  const allocate = `const chunks = []; for (let size = 0; size < ${HOG_LIMIT_BYTES}; size += 64 << 20) chunks.push(Buffer.alloc(64 << 20, 1)); setInterval(() => chunks.length, 1000);`;
+  const hog = spawn(
+    "bash",
+    ["-c", 'while [ ! -e "$1" ]; do sleep 0.05; done; exec "$2" -e "$3"', "hog", trigger, process.execPath, allocate],
+    { env: { ...process.env, [AGENT_PROCESS_VARIABLE]: "1" }, stdio: "ignore" },
+  );
+  children.push(hog);
+  const hogPid = await waitFor(() => hog.pid ?? null, "the hog process");
+  await waitFor(() => (runsOwnProgram(hogPid) ? true : null), "the exec of the hog");
+  const exited = new Promise<NodeJS.Signals | null>((resolveExit) =>
+    hog.once("exit", (_code, signal) => resolveExit(signal)),
+  );
+  await Effect.runPromise(memory.tick());
+  const cgroup = cgroupOf(hogPid);
+  if (existsSync(join(agents, "memory.swap.max"))) writeFileSync(join(agents, "memory.swap.max"), "0");
+  writeFileSync(trigger, "");
+  const timeout = new AbortController();
+  const signal = await Promise.race([
+    exited,
+    delay(HOG_DEADLINE_MS, null, { signal: timeout.signal }).catch(() => null),
+  ]);
+  timeout.abort();
+  const oomKills = Number(/^oom_kill (\d+)$/mu.exec(readFileSync(join(agents, "memory.events"), "utf8"))?.[1] ?? 0);
+  return { cgroup, signal, oomKills };
 }
 
 function stopProcess(pid: number): void {
@@ -146,10 +185,10 @@ function swapTotalBytes(): number {
 function expectedMemoryLimits(memoryMax: number, swap: number) {
   const gib = 1024 * 1024 * 1024;
   const reserve = Math.max(Math.floor((memoryMax * 15) / 100), gib);
-  const high = Math.max(memoryMax - reserve, Math.floor(memoryMax / 2));
+  const max = Math.max(memoryMax - reserve, Math.floor(memoryMax / 2));
   return {
     low: String(reserve),
-    high: String(high),
+    max: String(max),
     swap: String(Math.max(swap - reserve, Math.floor(swap / 2))),
   };
 }
@@ -237,12 +276,16 @@ async function main(): Promise<void> {
   assert.equal(serverProbe.unmarkedAfter, serverProbe.ownCgroup, "a process that is not an agent moved");
   assert.equal(serverProbe.childOfMarked, `${unitCgroup}/agents`, "a new agent child did not start in agents");
   assert.deepEqual(serverProbe.errors, []);
-  const memoryDelegated = serverProbe.agentLimits["memory.high"] !== null;
+  const memoryDelegated = serverProbe.agentLimits["memory.max"] !== null;
   if (memoryDelegated) {
     const expected = expectedMemoryLimits(UNIT_MEMORY_MAX, swapTotalBytes());
     assert.equal(serverProbe.mainLimits["memory.low"], expected.low, "main has the wrong memory.low");
-    assert.equal(serverProbe.agentLimits["memory.high"], expected.high, "agents have the wrong memory.high");
+    assert.equal(serverProbe.agentLimits["memory.max"], expected.max, "agents have the wrong memory.max");
     assert.equal(serverProbe.agentLimits["memory.swap.max"], expected.swap, "agents have the wrong memory.swap.max");
+    assert.ok(serverProbe.hog, "the hog did not run");
+    assert.equal(serverProbe.hog.cgroup, `${unitCgroup}/agents`, "the hog did not move to agents");
+    assert.equal(serverProbe.hog.signal, "SIGKILL", "an agent job with no swap left was not stopped");
+    assert.ok(serverProbe.hog.oomKills >= 1, "the agents cgroup has no OOM kill");
   }
   const cpuDelegated = serverProbe.agentLimits["cpu.weight"] !== null;
   if (cpuDelegated) {
