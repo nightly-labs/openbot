@@ -23,7 +23,6 @@ import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } fro
 import {
   type SessionTruthCheckInput,
   type SessionTruthCheckResult,
-  type SessionTruthDifference,
   type SessionTruthSnapshot,
   SessionTruthStore,
   type SessionTruthTouch,
@@ -241,10 +240,6 @@ export class AccountLive extends DurableObject<WorkerBindings> {
 
   sessionTruthCheck(input: SessionTruthCheckInput): SessionTruthCheckResult {
     return this.#sessionTruth().check(input);
-  }
-
-  sessionTruthDifferences(): SessionTruthDifference[] {
-    return this.#sessionTruth().differences();
   }
 
   #sessionTruth(): SessionTruthStore {

@@ -99,8 +99,7 @@ ON CONFLICT(name) DO UPDATE SET cursor = excluded.cursor, started_at = excluded.
   completed_at = excluded.completed_at, updated_at = excluded.updated_at`;
 const SWEEP_USERS_SQL = "SELECT DISTINCT user_id FROM auth_sessions WHERE user_id > ? ORDER BY user_id LIMIT ?";
 const LAST_USER_CHANGE_SQL = "SELECT COALESCE(MAX(id), 0) AS id FROM auth_session_changes";
-const USER_CHANGES_SQL = `SELECT id, subject_id FROM auth_session_changes
-WHERE id > ? AND kind = 'user' ORDER BY id LIMIT ?`;
+const USER_CHANGES_SQL = "SELECT id, kind, subject_id FROM auth_session_changes WHERE id > ? ORDER BY id LIMIT ?";
 
 interface AuthSnapshotRow {
   id: string;
@@ -524,11 +523,15 @@ const syncDeletedSessionTruthUsers = Effect.fn("SessionTruth.syncDeletedUsers")(
     database
       .prepare(USER_CHANGES_SQL)
       .bind(Number(progress.cursor), SESSION_TRUTH_USER_CHANGES_BATCH)
-      .all<{ id: number; subject_id: string }>(),
+      .all<{ id: number; kind: string; subject_id: string }>(),
   ).pipe(Effect.map((result) => result.results));
   const last = changes.at(-1);
   if (!last) return;
-  const subjects = uniqueUsers(changes.map((change) => change.subject_id));
+  const subjects = uniqueUsers(changes.flatMap((change) => (change.kind === "user" ? [change.subject_id] : [])));
+  if (subjects.length === 0) {
+    yield* saveProgress(database, "users", { ...progress, cursor: String(last.id) }, now);
+    return;
+  }
   const present = yield* truthCall(() =>
     database
       .prepare(`SELECT id FROM users WHERE id IN (${subjects.map(() => "?").join(", ")})`)

@@ -57,12 +57,6 @@ export type SessionTruthCheckResult =
   | { readonly state: "unsynced" }
   | { readonly state: "checked"; readonly differences: readonly string[] };
 
-export interface SessionTruthDifference {
-  readonly kind: string;
-  readonly count: number;
-  readonly lastAt: number;
-}
-
 type TruthRow = {
   kind: "auth" | "watch";
   id: string;
@@ -121,7 +115,6 @@ const AUTH_USED_AT = "SELECT used_at FROM truth_sessions WHERE kind = 'auth' AND
 const UPDATE_USED_AT = "UPDATE truth_sessions SET used_at = ? WHERE kind = 'auth' AND id = ?";
 const COUNT_DIFFERENCE = `INSERT INTO truth_differences(kind, count, last_at) VALUES (?, 1, ?)
 ON CONFLICT(kind) DO UPDATE SET count = truth_differences.count + 1, last_at = excluded.last_at`;
-const DIFFERENCES = "SELECT kind, count, last_at FROM truth_differences ORDER BY kind";
 
 function rowKey(kind: string, id: string): string {
   return `${kind}:${id}`;
@@ -351,13 +344,5 @@ export class SessionTruthStore {
       }
       for (const kind of differences) this.#storage.sql.exec(COUNT_DIFFERENCE, kind, now);
     });
-  }
-
-  differences(): SessionTruthDifference[] {
-    if (!this.#differencesExist()) return [];
-    return this.#storage.sql
-      .exec<{ kind: string; count: number; last_at: number }>(DIFFERENCES)
-      .toArray()
-      .map((row) => ({ kind: row.kind, count: row.count, lastAt: row.last_at }));
   }
 }

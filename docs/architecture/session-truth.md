@@ -28,7 +28,7 @@ the `ACCOUNT_LIVE` binding. `env.preview` has no binding, so the copy is off the
 | --- | --- |
 | Worker side: snapshot, sync, outbox, sweep, user delete, compare | `apps/auth-api/src/server/session-truth.ts` |
 | Object side: `truth_sessions`, `truth_differences` | `apps/auth-api/src/server/session-truth-store.ts` |
-| RPC methods `sessionTruthSync`, `sessionTruthTouch`, `sessionTruthCheck`, `sessionTruthDifferences` | `apps/auth-api/src/server/account-live-object.ts` |
+| RPC methods `sessionTruthSync`, `sessionTruthTouch`, `sessionTruthCheck` | `apps/auth-api/src/server/account-live-object.ts` |
 | D1 tables `session_truth_outbox`, `session_truth_counters`, `session_truth_progress` | `apps/auth-api/migrations/0092_session_truth_shadow.sql` |
 | E2E | `apps/auth-api/scripts/session-truth-shadow-e2e.ts` (`bun run test:session-truth-shadow`) |
 
@@ -91,9 +91,11 @@ uses `RETURNING user_id` and syncs the users that it changed. The snapshot sync 
 rows that are not in D1.
 
 No code path deletes a user row now. When one does, the `ON DELETE CASCADE` removes its sessions,
-and the trigger adds a `user` row to `auth_session_changes`. The `*/1` cron reads the new `user`
-rows after its cursor (`session_truth_progress` name `users`) and syncs each user that has no
-`users` row. The object then deletes all rows. The first run only stores the cursor.
+and the trigger adds a `user` row to `auth_session_changes`. The `*/1` cron reads at most 100 new
+change rows after its cursor (`session_truth_progress` name `users`), and moves the cursor to the
+last row that it read. It filters the `user` rows in code, because `kind` has no index. It syncs
+each of these users that has no `users` row. The object then deletes all rows. The first run only
+stores the cursor.
 
 ## Compare
 
