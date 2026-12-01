@@ -23,6 +23,7 @@ qemu-img resize "$WORK/$NAME" "${DISK_GB}G"
 
 BOOT_B64=$(base64 -w0 /opt/openbot-ci/guest-boot.sh)
 PROVISION_B64=$(base64 -w0 /opt/openbot-ci/provision-image.sh)
+GUARD_B64=$(base64 -w0 /opt/openbot-ci/job-guard.sh)
 cat > "$WORK/user-data" <<EOF
 #cloud-config
 apt:
@@ -37,6 +38,10 @@ write_files:
     permissions: "0755"
     encoding: b64
     content: $BOOT_B64
+  - path: /usr/local/sbin/openbot-ci-job-guard
+    permissions: "0755"
+    encoding: b64
+    content: $GUARD_B64
   - path: /root/openbot-ci-provision
     permissions: "0755"
     encoding: b64

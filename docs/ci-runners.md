@@ -23,9 +23,13 @@ To stop using the self-hosted runners, set `CI_SELF_HOSTED` to `false`. The next
 not come.
 
 A pull request from a fork runs the workflow files of the fork, so it can ask for `openbot-ci`
-itself. The repository setting "Require approval for fork pull request workflows" must stay at
-"Require approval for all external contributors". Before you approve a fork run, look for changes
-to `.github/`.
+itself. The Default runner group, which has these runners and the Macs, accepts only
+`nightly-labs/openbot` (organization settings, Actions, Runner groups). Each VM also checks each
+job before it starts: the runner calls
+`job-guard.sh` (`ACTIONS_RUNNER_HOOK_JOB_STARTED`), which accepts only `nightly-labs/openbot` and
+only a push, a manual run, or a pull request from a branch of this repository that Dependabot did
+not open. For all other jobs it stops the job before the first step. Keep the repository setting
+"Require approval for all external contributors" for fork pull request workflows too.
 
 The `openbot-ci` runners have only the label `openbot-ci`. They do not have `self-hosted`, so the
 NorbiAI review (`runs-on: [self-hosted]`) never runs on them, and the six CI jobs never run on the
