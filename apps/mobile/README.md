@@ -341,6 +341,10 @@ start, and iOS suspends the app soon after the intent returns.
   (`src/features/shortcuts/model/shortcut-directory.ts`): the agents, the agent of Settings >
   Shortcuts, the app lock and the card text. Sign-out deletes it. The servers with their public
   keys and the agent pictures are the ones that the app writes for the share extension.
+- Settings > Shortcuts shows the chosen agent and lists the shortcuts. A tap on the agent's picture
+  opens the Agent page (`screens/shortcut-agent-picker-screen.tsx`): a search and the agents by
+  server. A choice saves and goes back. When the save fails, the previous agent comes back and the
+  page shows the error.
 - List Agents reads that file. A tap on an agent opens its chat. The waveform button of an agent
   runs the hidden intent Talk with Agent, which starts a voice conversation with that agent as Talk
   to Agent does. The message button of an agent runs the hidden intent Message Agent: it asks for
