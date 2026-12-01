@@ -617,6 +617,10 @@ import { TeamStoreError } from "./team-store";
 import type { WatchRelayTeamApi } from "./watch-relay-commands";
 
 const EVENT_PAYLOAD_LIMIT = 256 * 1_024;
+const LATEST_STATE_EVENT_TYPES: ReadonlySet<AgentEvent["type"]> = new Set([
+  "browser-changed",
+  "browser-control-changed",
+]);
 const TYPING_TIMEOUT_MS = 5_000;
 const SESSION_USE_LIMIT = 200;
 const SESSION_USE_MAX_AGE_MS = 60 * 60 * 1000;
@@ -657,6 +661,8 @@ interface EventClientState {
   snapshotRequestQueued: boolean;
   nextSnapshotRequestAt: number;
   chatColorsSent: string | null;
+  heldStates: Map<AgentEvent["type"], string>;
+  drainPending: boolean;
 }
 
 type ConversationEventAudience = "all" | "modern" | "legacy";
@@ -2290,6 +2296,13 @@ export class TeamApiServer {
       const limit = event.type === "runtime-snapshot" ? AGENT_RUNTIME_SNAPSHOT_BYTES_LIMIT : JSON_LIMIT;
       if (outgoingBytes > limit) continue;
       if (client.readyState !== webSockets.WebSocket.OPEN) continue;
+      if (LATEST_STATE_EVENT_TYPES.has(event.type)) {
+        if (client.bufferedAmount > EVENT_PAYLOAD_LIMIT) {
+          this.#holdLatestState(client, connection, event.type, outgoing);
+          continue;
+        }
+        connection.heldStates.delete(event.type);
+      }
       client.send(outgoing);
       perfCount(`teamapi.send ${event.type}`);
       perfCount("teamapi.sendBytes", outgoing.length);
@@ -2309,6 +2322,37 @@ export class TeamApiServer {
       client.send(completionSnapshot.value);
       perfCount("teamapi.completionSnapshot");
     }
+  }
+
+  #holdLatestState(
+    client: Ws.WebSocket,
+    connection: EventClientState,
+    type: AgentEvent["type"],
+    payload: string,
+  ): void {
+    connection.heldStates.set(type, payload);
+    perfCount(`teamapi.held ${type}`);
+    this.#sendHeldStatesAfterDrain(client, connection);
+  }
+
+  #sendHeldStatesAfterDrain(client: Ws.WebSocket, connection: EventClientState): void {
+    if (connection.drainPending) return;
+    connection.drainPending = true;
+    client.ping(undefined, undefined, (error) => {
+      connection.drainPending = false;
+      if (error || client.readyState !== webSockets.WebSocket.OPEN) {
+        connection.heldStates.clear();
+        return;
+      }
+      if (connection.heldStates.size === 0) return;
+      if (client.bufferedAmount > EVENT_PAYLOAD_LIMIT) {
+        this.#sendHeldStatesAfterDrain(client, connection);
+        return;
+      }
+      const held = [...connection.heldStates.values()];
+      connection.heldStates.clear();
+      for (const payload of held) client.send(payload);
+    });
   }
 
   #sendAgentColors(client: Ws.WebSocket, connection: EventClientState): void {
@@ -2475,6 +2519,8 @@ export class TeamApiServer {
       snapshotRequestQueued: false,
       nextSnapshotRequestAt: 0,
       chatColorsSent: null,
+      heldStates: new Map(),
+      drainPending: false,
     };
     if (connection.capabilitiesDeclared && this.#refusesLargeAgentLists(connection.capabilities)) {
       client.close(1008, LARGE_AGENT_LISTS_CLOSE_REASON);
