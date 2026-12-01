@@ -10,10 +10,13 @@ const TRANSCRIPTION_MODEL = /whisper|transcri|stt|asr|parakeet|scribe|canary|sen
 const SPEECH_MODEL = /tts|kokoro|piper|orpheus|xtts|kitten|chatterbox|melo|zonos|supertonic|text-to-speech/i;
 const REALTIME_ONLY_MODEL = /(?:^|\/)gpt-(?:[^/]*[-_.])?(?:realtime|live)(?:[-_.]|$)/i;
 
-export function voiceServerModelLists(body: unknown): { transcription: string[]; speech: string[] } | null {
+export function voiceServerModelLists(
+  body: unknown,
+): { transcription: string[]; speech: string[]; other: string[] } | null {
   if (!isDynamicRecord(body) || !Array.isArray(body.data)) return null;
   const transcription: string[] = [];
   const speech: string[] = [];
+  const other: string[] = [];
   for (const entry of body.data) {
     if (!isDynamicRecord(entry) || !isString(entry.id)) continue;
     const id = entry.id.trim();
@@ -30,10 +33,10 @@ export function voiceServerModelLists(body: unknown): { transcription: string[];
               ? transcription
               : SPEECH_MODEL.test(id)
                 ? speech
-                : null;
+                : other;
     if (route && !route.includes(id) && route.length < VOICE_SERVER_LIMITS.entries) route.push(id);
   }
-  return { transcription, speech };
+  return { transcription, speech, other };
 }
 
 export function voiceServerVoiceNames(body: unknown): string[] {
@@ -59,10 +62,24 @@ export function voiceServerVoiceNames(body: unknown): string[] {
   return names;
 }
 
+export type VoiceServerRoute = "transcription" | "speech";
+
+export function voiceServerModelChoices(
+  models: VoiceServerModels,
+  route: VoiceServerRoute,
+): { options: string[]; other: boolean } {
+  const recognized = models[route];
+  return recognized.length > 0 ? { options: recognized, other: false } : { options: models.other, other: true };
+}
+
 export function fitVoiceServerRoutes(routes: VoiceServerRoutes, models: VoiceServerModels): VoiceServerRoutes {
   const known = (list: readonly string[], value: string | null) => (value && list.includes(value) ? value : null);
-  const transcriptionModel = known(models.transcription, routes.transcriptionModel) ?? models.transcription[0] ?? null;
-  const speechModel = known(models.speech, routes.speechModel) ?? models.speech[0] ?? null;
+  const pick = (route: VoiceServerRoute, value: string | null) => {
+    const { options } = voiceServerModelChoices(models, route);
+    return known(options, value) ?? options[0] ?? null;
+  };
+  const transcriptionModel = pick("transcription", routes.transcriptionModel);
+  const speechModel = pick("speech", routes.speechModel);
   const voice = known(models.voices, routes.voice) ?? models.voices[0] ?? null;
   const dictation =
     (routes.dictation || (!routes.transcriptionModel && models.transcription.length > 0)) && !!transcriptionModel;

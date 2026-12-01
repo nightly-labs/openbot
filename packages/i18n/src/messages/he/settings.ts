@@ -775,6 +775,7 @@ export const messages = {
   "settings.voice.server.route.speechModel": "מודל תשובות מוקראות",
   "settings.voice.server.route.voice": "קול",
   "settings.voice.server.route.missing": "לא קיים בשרת הזה",
+  "settings.voice.server.route.other": "מודלים אחרים בשרת הזה",
   "settings.voice.server.connect": "חיבור",
   "settings.voice.server.connecting": "מתחבר…",
   "settings.voice.server.probeFailed": "לא ניתן להתחבר לשרת הקול.",

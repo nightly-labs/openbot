@@ -499,6 +499,7 @@ export const messages = {
   "mobile.settings.voice.server.dictation": "Dictée",
   "mobile.settings.voice.server.speech": "Réponses parlées",
   "mobile.settings.voice.server.missing": "Pas sur ce serveur",
+  "mobile.settings.voice.server.other": "Autres modèles de ce serveur",
   "mobile.settings.voice.server.saveFailed": "Impossible d’enregistrer le serveur vocal.",
   "mobile.settings.voice.server.remove": "Retirer le serveur vocal",
   "mobile.settings.voice.server.removeTitle": "Retirer le serveur vocal ?",

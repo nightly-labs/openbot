@@ -481,6 +481,7 @@ export const messages = {
   "mobile.settings.voice.server.dictation": "הכתבה",
   "mobile.settings.voice.server.speech": "תשובות קוליות",
   "mobile.settings.voice.server.missing": "לא בשרת הזה",
+  "mobile.settings.voice.server.other": "מודלים אחרים בשרת הזה",
   "mobile.settings.voice.server.saveFailed": "לא ניתן לשמור את שרת הקול.",
   "mobile.settings.voice.server.remove": "הסרת שרת הקול",
   "mobile.settings.voice.server.removeTitle": "להסיר את שרת הקול?",

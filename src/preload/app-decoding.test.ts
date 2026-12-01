@@ -137,7 +137,10 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
   [
     "a voice server test that found models",
     decodeVoiceServerProbe,
-    { ok: true, models: { transcription: ["whisper-1"], speech: ["kokoro"], voices: ["af_heart"] } },
+    {
+      ok: true,
+      models: { transcription: ["whisper-1"], speech: ["kokoro"], other: ["voxtral-mini"], voices: ["af_heart"] },
+    },
   ],
   [
     "a voice server test that failed",

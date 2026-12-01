@@ -769,6 +769,7 @@ export const messages = {
   "settings.voice.server.route.speechModel": "โมเดลคำตอบด้วยเสียง",
   "settings.voice.server.route.voice": "เสียง",
   "settings.voice.server.route.missing": "ไม่มีบนเซิร์ฟเวอร์นี้",
+  "settings.voice.server.route.other": "โมเดลอื่นบนเซิร์ฟเวอร์นี้",
   "settings.voice.server.connect": "เชื่อมต่อ",
   "settings.voice.server.connecting": "กำลังเชื่อมต่อ…",
   "settings.voice.server.probeFailed": "ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์เสียง",

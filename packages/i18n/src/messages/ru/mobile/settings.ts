@@ -510,6 +510,7 @@ export const messages = {
   "mobile.settings.voice.server.dictation": "Диктовка",
   "mobile.settings.voice.server.speech": "Озвучивание ответов",
   "mobile.settings.voice.server.missing": "Нет на этом сервере",
+  "mobile.settings.voice.server.other": "Другие модели на этом сервере",
   "mobile.settings.voice.server.saveFailed": "Не удалось сохранить голосовой сервер.",
   "mobile.settings.voice.server.remove": "Удалить голосовой сервер",
   "mobile.settings.voice.server.removeTitle": "Удалить голосовой сервер?",

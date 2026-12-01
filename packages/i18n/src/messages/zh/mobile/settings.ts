@@ -461,6 +461,7 @@ export const messages = {
   "mobile.settings.voice.server.dictation": "听写",
   "mobile.settings.voice.server.speech": "语音回复",
   "mobile.settings.voice.server.missing": "此服务器上没有",
+  "mobile.settings.voice.server.other": "此服务器上的其他模型",
   "mobile.settings.voice.server.saveFailed": "无法保存语音服务器。",
   "mobile.settings.voice.server.remove": "移除语音服务器",
   "mobile.settings.voice.server.removeTitle": "要移除语音服务器吗？",

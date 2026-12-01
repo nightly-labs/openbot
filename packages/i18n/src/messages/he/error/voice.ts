@@ -50,4 +50,7 @@ export const messages = {
   "error.voice.server.tooLarge": "התשובה מ-{host} גדולה מדי.",
   "error.voice.server.modelUnsupported":
     "{host} לא יכול לתמלל עם {model}. יש לבחור מודל הכתבה אחר לשרת הקול בהגדרות ← קול.",
+  "error.voice.server.speechModelUnsupported":
+    "{host} לא יכול להקריא תשובות עם {model}. יש לבחור מודל אחר לתשובות מוקראות לשרת הקול בהגדרות ← קול.",
+  "error.voice.server.noModels": "{host} לא מציג מודלים להכתבה או לתשובות מוקראות. יש לבדוק את הכתובת.",
 } as const satisfies PartialTranslation<typeof source>;
