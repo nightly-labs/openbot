@@ -202,6 +202,10 @@ export const messages = {
     "Показывает работу агентов, сообщения, вопросы и запросы одобрения на экране блокировки и в Dynamic Island, пока работает OpenBot.",
   "mobile.settings.liveActivities.toggle": "Показывать активность агентов",
   "mobile.settings.liveActivities.retry": "Повторить сохранение настройки Live Activities",
+  "mobile.settings.liveUpdates.title": "Обновления в реальном времени",
+  "mobile.settings.liveUpdates.footer":
+    "Показывает работу агентов, сообщения, вопросы и запросы одобрения в строке состояния и на экране блокировки.",
+  "mobile.settings.liveUpdates.retry": "Повторить сохранение настройки обновлений в реальном времени",
   "mobile.settings.notifications.title": "Уведомления",
   "mobile.settings.notifications.toggle": "Разрешить уведомления",
   "mobile.settings.notifications.footer":
