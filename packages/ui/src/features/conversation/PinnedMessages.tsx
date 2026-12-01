@@ -55,7 +55,7 @@ export function PinnedMessages(props: PinnedMessagesProps) {
   return (
     <Popover.Root open={open()} onOpenChange={change} placement="bottom-end" gutter={6}>
       <Popover.Trigger
-        class={`${buttonVariants({ variant: "ghost" })} header-panel-toggle no-drag`}
+        class={`${buttonVariants({ variant: "ghost" })} header-panel-toggle pinned-messages-trigger no-drag`}
         aria-label={triggerLabel()}
         title={triggerLabel()}
       >
