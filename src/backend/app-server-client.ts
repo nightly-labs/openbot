@@ -129,6 +129,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly turnContext = true;
   readonly imageInput = (): boolean => true;
   readonly modelAddressVariable?: string;
+  readonly cliVersion?: string;
   readonly #turnContext: TurnContext;
   readonly #executable: string;
   readonly #requestTimeoutMs: number;
@@ -169,9 +170,11 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     configOverrides: readonly string[] = [],
     modelAddressVariable?: string,
     launchProcess?: ProcessLaunch,
+    cliVersion?: string,
   ) {
     super();
     this.#launchProcess = launchProcess;
+    if (cliVersion) this.cliVersion = cliVersion;
     this.#turnContext = turnContext;
     this.#executable = executable;
     this.#requestTimeoutMs = requestTimeoutMs;
