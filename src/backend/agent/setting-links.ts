@@ -482,6 +482,16 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     words: "quit exit joined membership",
   },
   {
+    title: "Publish this server",
+    place:
+      "On the computer that runs the server: in the server list on the left, right-click the server of this computer, then Server settings > Members > Access > Publish this server.",
+    about:
+      "Only on the computer that runs the server, by its owner. On: the user's phone, the browser extension, the web app at openbot.run/app and the user's other computers can open this server, and invited people can join it. That computer must stay on, awake and with OpenBot open. Another computer cannot turn it on; when a server of the user's own other computer shows as offline or does not connect, the user turns it on there. Off: only this computer uses the server.",
+    words:
+      "publish published unpublished reachable reach online offline remote access share sharing other devices device phone mobile extension browser web another second connect connection",
+    foundWithoutServerWord: ["publish", "published", "reachable"],
+  },
+  {
     title: "Transfer",
     place: `On a computer: ${SERVER_SETTINGS} > Transfer.`,
     about:
