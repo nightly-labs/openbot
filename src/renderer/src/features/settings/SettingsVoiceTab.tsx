@@ -29,6 +29,7 @@ import {
   type VoiceTurnPause,
   WHISPER_LANGUAGES,
   type WhisperLanguage,
+  whisperModelBytes,
   XAI_SPEECH_VOICES,
 } from "@openbot/contracts/ipc";
 import { isOneOf } from "@openbot/contracts/runtime-values";
@@ -95,13 +96,6 @@ const FIXED_LANGUAGE: Partial<Record<VoiceModelInfo["id"], { language: VoiceLang
   "parakeet-unified-en-0.6b": { language: "en", description: "settings.voice.language.parakeetUnifiedEnglishOnly" },
   "bark-3.0-plus": { language: "en", description: "settings.voice.language.englishOnly" },
 };
-
-function whisperModelBytes(): number {
-  return (
-    VOICE_MODELS.flatMap((model) => (model.kind === "local" && model.id === "whisper-turbo" ? [model.bytes] : []))[0] ??
-    0
-  );
-}
 
 const LANGUAGE_NAME = {
   af: "language.name.af",
