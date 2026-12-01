@@ -151,6 +151,10 @@
   white-space: nowrap;
 }
 
+.pinned-messages-trigger {
+  position: relative;
+}
+
 .pinned-messages-count {
   --pinned-count-text: calc(var(--openbot-text-sm) - 3px);
 
