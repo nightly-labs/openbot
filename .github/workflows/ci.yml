@@ -78,7 +78,9 @@ jobs:
           all="$changed"
           changed="$(grep -Ev "$docs" <<<"$changed" || true)"
           shared='^(package\.json|bun\.lock|bunfig\.toml|\.nvmrc|biome\.json|tsconfig[^/]*\.json|\.github/|packages/|patches/|tools/|vendor/)'
-          entries="$(git ls-tree -r --full-tree HEAD | awk -F'\t' -v OFS='\t' '{ split($1, a, " "); print $2, a[3] }' | DOCS="$docs" awk -F'\t' '$1 !~ ENVIRON["DOCS"]')"
+          key_commit=HEAD
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then key_commit=HEAD^2; fi
+          entries="$(git ls-tree -r --full-tree "$key_commit" | awk -F'\t' -v OFS='\t' '{ split($1, a, " "); print $2, a[3] }' | DOCS="$docs" awk -F'\t' '$1 !~ ENVIRON["DOCS"]')"
           lane_key() {
             echo "key_$1=$(A="$2" B="$3" awk -F'\t' -v mode="$4" '(mode == "match" && ($1 ~ ENVIRON["A"] || $1 ~ ENVIRON["B"])) || (mode == "unless" && $1 !~ ENVIRON["A"])' <<<"$entries" | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
           }
@@ -127,7 +129,7 @@ jobs:
           LANES: ${{ toJSON(steps.lanes.outputs) }}
         run: |
           flags="$(jq -r '[.code, .docs, .desktop, .api, .remote, .storybook, .schema, .surfaces] | join(",")' <<<"$LANES")"
-          tree="$(git rev-parse 'HEAD^{tree}')"
+          tree="$(git rev-parse 'HEAD^2^{tree}')"
           declare -A lane=([check]=tree [browser]=desktop [tests-desktop]=code [signal-e2e]=remote [automation-cli-e2e]=desktop [team-api-routes-e2e]=desktop [reverse-actions-e2e]=desktop [provider-fakes-e2e]=desktop [surfaces]=surfaces [mobile-share-sender-e2e]=surfaces [mobile-ota-e2e]=surfaces [mobile-runtime]=surfaces [api]=api [storybook]=storybook)
           declare -A shards=([check]=1 [browser]=2 [tests-desktop]=2 [signal-e2e]=3 [automation-cli-e2e]=1 [team-api-routes-e2e]=1 [reverse-actions-e2e]=3 [provider-fakes-e2e]=2 [surfaces]=1 [mobile-share-sender-e2e]=1 [mobile-ota-e2e]=1 [mobile-runtime]=1 [api]=4 [storybook]=1)
           keys='{}'

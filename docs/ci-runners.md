@@ -50,7 +50,10 @@ Macs.
   job does not use `matrix.shard`, because such a step runs in each shard, and its artifact upload
   fails in all shards but one.
 - **Skip what already passed.** In a pull request, `detect` computes a key for each job: the lane
-  flags and a hash of the files that the job's lane reads (`check` uses the whole tree). A job that
+  flags and a hash of the files that the job's lane reads in the head commit of the pull request
+  (`HEAD^2` of the merge commit; `check` uses its whole tree). The key does not use the merge
+  commit: `main` changes many times each hour, so a merge-commit key almost never repeats. Thus a
+  skipped job does not test the newest `main` again; each push to `main` runs all jobs. A job that
   passes saves an empty cache entry `ci-pass-<job>-<hash>-<shard>` (`.github/actions/ci-pass`).
   On the next push, `detect` lists these entries and skips each job that has an entry for each
   shard. A push to `main` runs all jobs. When the lookup fails, no job is skipped.
