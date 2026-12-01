@@ -529,7 +529,7 @@ export function createWorkflowsController(
       if (entry) entry.library = rest;
     }
     if (ticket !== undefined && ticket === firstOpen) return;
-    loadAfterWrites(async () => {
+    write(async () => {
       if (disposed || workflowId !== current) return;
       toast.info(t("error.workflow.missing"));
       const fresh = (await host.workflows.list()).filter((summary) => summary.id !== workflowId);
