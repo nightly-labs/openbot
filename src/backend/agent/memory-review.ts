@@ -42,6 +42,7 @@ import {
   writerCanRevise,
 } from "./skill-learning";
 import { reviewedChat, skillSuggestionMessages, skillSuggestionSaved } from "./skill-suggestion";
+import { promptInstructionsFile } from "./workspace-instructions";
 
 const logger = createOpenBotLogger("memory-review");
 
@@ -388,12 +389,16 @@ export class MemoryReview {
       const skillInput = yield* this.#skillInput(agentId, messages);
       if (!memoryEnabled && !skillInput) return yield* this.#saveCursor(conversation);
       const browsing = options.browsing && memoryEnabled ? yield* options.browsing.pending(agentId) : [];
+      const instructions = memoryEnabled
+        ? yield* promptInstructionsFile(agent.workspacePath, []).pipe(Effect.orElseSucceed(() => null))
+        : null;
       const prompt = memoryReviewPrompt(
         agent,
         { ...base, memories: memoryEnabled ? redacted : [] },
         excerpt.map((message) => redactedMessage(message, options.redact)),
         skillInput ?? undefined,
         browsing.map((step) => redactedStep(step, options.redact)),
+        instructions,
       );
       const client = yield* Effect.try(() => options.createProfileClient(agent));
       const answer = yield* options.profileClients.run(client, (cancelled) =>

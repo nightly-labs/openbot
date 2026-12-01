@@ -421,6 +421,8 @@ try {
   await runCauseEffect(service.initialize());
 
   const first = await createAgent("Counter");
+  const HEALTH_RULE = "Never keep my health data in memory.";
+  await writeFile(join(first.workspacePath, "AGENTS.md"), `${HEALTH_RULE}\nThe old key ${SECRET} is gone.\n`);
   await check("nineteen turns start no review, the twentieth does", async () => {
     const since = events.length;
     await send(first.id, `My deploy token is ${SECRET}, but do not keep it.`);
@@ -447,6 +449,16 @@ try {
     assert.ok(prompt.includes("My deploy token is"), "The prompt has the message with the secret.");
     assert.ok(!prompt.includes(SECRET), "The secret is redacted.");
     return { characters: prompt.length };
+  });
+
+  await check("the review prompt has the instruction file and the chat-request rule", async () => {
+    const prompt = reviews()[0] ?? "";
+    const block = /<agent_instructions>\n([\s\S]*?)\n<\/agent_instructions>/u.exec(prompt)?.[1] ?? "";
+    assert.ok(block.includes(HEALTH_RULE), "The review reads the agent's instruction file.");
+    assert.ok(block.includes("The old key"), "The review reads the rest of the file.");
+    assert.ok(!block.includes(SECRET), "The secret in the instruction file is redacted.");
+    assert.ok(prompt.includes("can ask the agent not to keep something in memory"), "The chat-request rule is there.");
+    return { instructionCharacters: block.length };
   });
 
   await check("a review shows the related searchable memories within its budget", async () => {

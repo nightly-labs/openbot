@@ -131,7 +131,7 @@ function clearedChat(messages: readonly ConversationMessage[], clearedAt: number
 }
 
 function clearedChatBlocks(agentName: string, chat: readonly ConversationMessage[]): string[] {
-  const transcript = chatTranscript({ name: agentName }, chat, CLEARED_CHAT_CHARACTERS);
+  const transcript = chatTranscript({ name: agentName }, chat, { budget: CLEARED_CHAT_CHARACTERS });
   if (!transcript.length) return [];
   const steps = workSteps(chat);
   return [
