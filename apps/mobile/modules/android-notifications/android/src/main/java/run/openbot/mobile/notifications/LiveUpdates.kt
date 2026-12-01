@@ -23,6 +23,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 
 internal class VoiceCallLabels(val mute: String, val unmute: String, val end: String)
 
@@ -44,6 +45,7 @@ internal object LiveUpdates {
   private const val KEYS_FILE = "live-update-keys.json"
   private const val CLOCK_PREFERENCES = "openbot.live-updates.clock"
   private const val HOST_CLOCK_OFFSET = "hostOffsetSeconds"
+  private const val CLOCK_KEY = "clockKey"
   private const val STALE_TINT = "#8E8E93"
   private const val MAX_ACTIONS = 3
   private const val AVATAR_PIXELS = 192
@@ -65,7 +67,7 @@ internal object LiveUpdates {
     synchronized(lock) {
       if (!agentShown(context)) return false
       val state = readState(context, AGENT_STATE_FILE) ?: return false
-      val updatedAt = localUpdatedAt(context, state.optLong("updatedAt"))
+      val updatedAt = localUpdatedAt(context, sameClockUpdatedAt(context, state))
       postAgent(context, JSONObject(props), state.optLong("startedAt"), staleAt, updatedAt)
       return true
     }
@@ -100,7 +102,7 @@ internal object LiveUpdates {
       val timestamp = data["timestamp"]?.toLongOrNull() ?: return
       if (!agentShown(context)) return
       val state = readState(context, AGENT_STATE_FILE) ?: return
-      if (timestamp < state.optLong("updatedAt")) return
+      if (timestamp < sameClockUpdatedAt(context, state)) return
       saveHostClockOffset(context, timestamp)
       if (data["liveUpdate"] == "end") {
         NotificationManagerCompat.from(context).cancel(AGENT_NOTIFICATION_ID)
@@ -108,7 +110,11 @@ internal object LiveUpdates {
         writeState(
           context,
           AGENT_STATE_FILE,
-          JSONObject().put("startedAt", state.optLong("startedAt")).put("updatedAt", timestamp).put("endedByHost", true),
+          JSONObject()
+            .put("startedAt", state.optLong("startedAt"))
+            .put("updatedAt", timestamp)
+            .put(CLOCK_KEY, clockKey(context))
+            .put("endedByHost", true),
         )
         return
       }
@@ -184,7 +190,11 @@ internal object LiveUpdates {
     writeState(
       context,
       AGENT_STATE_FILE,
-      JSONObject().put("startedAt", startedAt).put("updatedAt", updatedAt).put("props", props),
+      JSONObject()
+        .put("startedAt", startedAt)
+        .put("updatedAt", updatedAt)
+        .put(CLOCK_KEY, clockKey(context))
+        .put("props", props),
     )
     NotificationManagerCompat.from(context).notifyIfAllowed(
       AGENT_NOTIFICATION_ID,
@@ -276,15 +286,25 @@ internal object LiveUpdates {
 
   private fun localUpdatedAt(context: Context, previous: Long): Long {
     val preferences = context.getSharedPreferences(CLOCK_PREFERENCES, Context.MODE_PRIVATE)
-    if (!preferences.contains(HOST_CLOCK_OFFSET)) return previous
+    if (preferences.getString(CLOCK_KEY, null) != clockKey(context)) return previous
     val hostNow = System.currentTimeMillis() / 1_000 + preferences.getLong(HOST_CLOCK_OFFSET, 0)
     return maxOf(previous, hostNow)
+  }
+
+  private fun sameClockUpdatedAt(context: Context, state: JSONObject): Long =
+    if (state.optString(CLOCK_KEY) == clockKey(context)) state.optLong("updatedAt") else 0
+
+  private fun clockKey(context: Context): String {
+    val seal = readKeys(context)?.optString("seal").orEmpty()
+    val digest = MessageDigest.getInstance("SHA-256").digest(seal.toByteArray(Charsets.UTF_8))
+    return digest.joinToString("") { "%02x".format(it) }
   }
 
   private fun saveHostClockOffset(context: Context, hostTimestamp: Long) {
     context.getSharedPreferences(CLOCK_PREFERENCES, Context.MODE_PRIVATE)
       .edit()
       .putLong(HOST_CLOCK_OFFSET, hostTimestamp - System.currentTimeMillis() / 1_000)
+      .putString(CLOCK_KEY, clockKey(context))
       .apply()
   }
 
