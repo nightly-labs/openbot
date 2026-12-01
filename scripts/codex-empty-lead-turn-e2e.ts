@@ -116,13 +116,14 @@ const finish = (turn) => {
     write({ method: "item/completed", params: { threadId, turnId, item } });
   }
   write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
-  if (turn.selfStart) setTimeout(() => startOwnTurn(threadId), 100);
+  if (turn.selfStart) setTimeout(() => startOwnTurn(threadId, turn.selfStart), 100);
 };
-const startOwnTurn = (threadId) => {
+const startOwnTurn = (threadId, mode) => {
   const turnId = "turn-" + process.pid + "-" + (++turns);
-  appendFileSync(LOG, JSON.stringify({ turnId, model: PRIMARY, kind: "self-started", mode: null, empty: true }) + "\\n");
+  appendFileSync(LOG, JSON.stringify({ turnId, model: PRIMARY, kind: "self-started", mode, empty: true }) + "\\n");
   write({ method: "turn/started", params: { threadId, unprompted: true, turn: { id: turnId } } });
-  finish({ threadId, turnId, kind: "step-empty", calls: [], empty: true, step: true, reply: "" });
+  if (mode === "narration") finish({ threadId, turnId, kind: "narration", after: true, calls: [], empty: false, reply: "" });
+  else finish({ threadId, turnId, kind: "step-empty", calls: [], empty: true, step: true, reply: "" });
 };
 const callNext = (turn) => {
   const call = turn.calls.shift();
@@ -150,7 +151,8 @@ const decide = (text, model) => {
   if (question) return { kind: "question", mode: question[1], calls: [], empty: false, hold: question[1] === "pending-hold" ? RELEASE : ["late-quiet", "late-user"].includes(question[1]) ? RELEASE + "-" + question[1] : null, reply: "TEAM-RESULT mode:" + question[1] };
   const narration = /NARRATION-(AFTER|BEFORE)-STEP/.exec(text);
   if (narration) return { kind: "narration", after: narration[1] === "AFTER", calls: [], empty: false, reply: "" };
-  if (text.includes("SELF-START-THEN-EMPTY")) return { kind: "chat", calls: [], empty: false, reply: "Started.", selfStart: true };
+  if (text.includes("SELF-START-NARRATION")) return { kind: "chat", calls: [], empty: false, reply: "Started.", selfStart: "narration" };
+  if (text.includes("SELF-START-THEN-EMPTY")) return { kind: "chat", calls: [], empty: false, reply: "Started.", selfStart: "empty" };
   if (text.includes("STEP-THEN-EMPTY")) return { kind: "step-empty", calls: [], empty: true, step: true, reply: "" };
   if (text.includes("EMPTY-TURN")) return { kind: "empty", calls: [], empty: true, reply: "" };
   return { kind: "chat", calls: [], empty: false, reply: "All good." };
@@ -756,7 +758,7 @@ try {
     await runCauseEffect(agents.sendMessage({ agentId: solo.id, text: "SELF-START-THEN-EMPTY" }));
     const turnId = await waitFor(
       "the self-started turn",
-      () => fakeTurns().find((turn) => turn.kind === "self-started")?.turnId,
+      () => fakeTurns().find((turn) => turn.kind === "self-started" && turn.mode === "empty")?.turnId,
     );
     await waitFor("the self-started turn to end", () =>
       events.slice(since).some((event) => event.type === "turn-completed" && event.turnId === turnId),
@@ -767,6 +769,37 @@ try {
     assert.deepEqual(errorsFor(solo.id, since), [NO_ANSWER_AFTER_STEPS]);
     return { turnId, notice: row.text, errors: errorsFor(solo.id, since) };
   });
+
+  await check(
+    "a turn that the agent starts itself, with narration after its step, keeps it as the answer",
+    async () => {
+      const since = events.length;
+      await runCauseEffect(agents.sendMessage({ agentId: solo.id, text: "SELF-START-NARRATION" }));
+      const turnId = await waitFor(
+        "the self-started turn",
+        () => fakeTurns().find((turn) => turn.kind === "self-started" && turn.mode === "narration")?.turnId,
+      );
+      await waitFor("the self-started turn to end", () =>
+        events.slice(since).some((event) => event.type === "turn-completed" && event.turnId === turnId),
+      );
+      const snapshot = await runCauseEffect(agents.readConversation(solo.id));
+      const rows = snapshot.messages
+        .filter((message) => message.turnId === turnId || message.id === `${turnId}:no-answer`)
+        .map((message) => ({ id: message.id, itemType: message.itemType, text: message.text }));
+      assert.equal(
+        rows.some((row) => row.id === `${turnId}:no-answer`),
+        false,
+        `No notice shows: ${JSON.stringify(rows)}`,
+      );
+      assert.equal(
+        rows.some((row) => row.itemType === "final_answer" && row.text === "The folder holds two files."),
+        true,
+        `The narration is the answer: ${JSON.stringify(rows)}`,
+      );
+      assert.deepEqual(errorsFor(solo.id, since), []);
+      return { turnId, rows };
+    },
+  );
 
   await check("a task turn with a step and no answer shows the notice in the task only", async () => {
     const since = events.length;

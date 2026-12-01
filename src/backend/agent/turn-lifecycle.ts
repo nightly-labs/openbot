@@ -1315,6 +1315,7 @@ export class TurnLifecycle {
       !NO_ANSWER_CHECKED_PROVIDERS.has(source.provider) ||
       this.#noUpdateTurns.has(turnId) ||
       this.#continuesQuietTurns(running.continues, []) ||
+      this.#conversation.isRoutineSession(threadId) ||
       !this.#noAnswerNoticeThread(agentId, threadId)
     )
       return;
@@ -1327,6 +1328,10 @@ export class TurnLifecycle {
       this.#awaitsTeammateInOwnLane(agentId, threadId, publicThreadId)
     )
       return;
+    if (this.#answerWithNarration(messages, turnId, running.narration)) {
+      logger.info("A turn's last narration became its answer.", { agentId, turnId, provider: source.provider });
+      return;
+    }
     logger.info("A turn that the agent started ended with no answer after its steps.", {
       agentId,
       turnId,
