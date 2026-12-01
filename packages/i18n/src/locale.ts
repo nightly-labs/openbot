@@ -63,17 +63,25 @@ export function withHourCycle(tag: string, hourCycle: HourCycle | undefined): st
   }
 }
 
-function languageFamily(locale: TranslatedLocale): string {
-  return locale.split("-")[0] ?? locale;
+function languageFamily(tag: string): string {
+  const language = tag.toLowerCase().split(/[-_]/u)[0] ?? "";
+  return language === "yue" ? "zh" : language;
+}
+
+function withScriptOf(systemTag: string, locale: TranslatedLocale): string {
+  const { hourCycle } = new Intl.DateTimeFormat(systemTag, { hour: "numeric" }).resolvedOptions();
+  const { script } = new Intl.Locale(locale).maximize();
+  return new Intl.Locale(systemTag, { script, ...(hourCycle ? { hourCycle } : {}) }).toString();
 }
 
 function dateLocale(language: AppLanguage, systemLocale: string): string {
   const locale = resolveLocale(language, systemLocale);
-  if (language !== "system" && languageFamily(systemTranslatedLocale(systemLocale)) !== languageFamily(locale)) {
-    return locale;
-  }
+  if (language !== "system" && languageFamily(systemLocale) !== languageFamily(locale)) return locale;
+  const systemTranslated = systemTranslatedLocale(systemLocale);
   try {
-    return Intl.getCanonicalLocales(systemLocale)[0] ?? locale;
+    const systemTag = Intl.getCanonicalLocales(systemLocale)[0];
+    if (!systemTag) return locale;
+    return systemTranslated === locale ? systemTag : withScriptOf(systemTag, locale);
   } catch {
     return locale;
   }
