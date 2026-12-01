@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { isDynamicRecord, isNumber } from "@openbot/contracts/runtime-values";
 import { Deferred, Effect } from "effect";
-import type { Rectangle } from "electron";
+import type { BrowserWindow, Rectangle, Screen } from "electron";
 import { writeJsonFileAtomically } from "../backend/atomic-json-file";
 import { isMissingFileError } from "../backend/file-errors";
 import { type RemoteWorkflowError, remoteCall, remoteDecode, toRemoteWorkflowError } from "./remote-service-effects";
@@ -221,6 +221,80 @@ export function resolveMainWindowBounds(
     width,
     height,
   };
+}
+
+export interface WindowMinimumSize {
+  minWidth: number;
+  minHeight: number;
+}
+
+type MainWindowScreen = Pick<
+  Screen,
+  "getAllDisplays" | "getCursorScreenPoint" | "getDisplayMatching" | "getDisplayNearestPoint"
+>;
+
+type DisplayFittedWindow = Pick<
+  BrowserWindow,
+  | "isDestroyed"
+  | "isFullScreen"
+  | "isMaximized"
+  | "isMinimized"
+  | "getNormalBounds"
+  | "getMinimumSize"
+  | "setMinimumSize"
+  | "setBounds"
+>;
+
+const MAIN_WINDOW_DEFAULT_SIZE = { width: 1200, height: 820 };
+
+export function minimumSizeWithinWorkArea(preferred: WindowMinimumSize, workArea: Rectangle): WindowMinimumSize {
+  return {
+    minWidth: Math.min(preferred.minWidth, workArea.width),
+    minHeight: Math.min(preferred.minHeight, workArea.height),
+  };
+}
+
+export function mainWindowPlacement(
+  stored: Rectangle | null,
+  displays: MainWindowScreen,
+  preferredMinimumSize: WindowMinimumSize,
+): { bounds: Rectangle; minimumSize: WindowMinimumSize } {
+  const bounds = resolveMainWindowBounds(
+    stored,
+    displays.getAllDisplays().map((display) => display.workArea),
+    displays.getDisplayNearestPoint(displays.getCursorScreenPoint()).workArea,
+    MAIN_WINDOW_DEFAULT_SIZE,
+    { width: preferredMinimumSize.minWidth, height: preferredMinimumSize.minHeight },
+  );
+  return {
+    bounds,
+    minimumSize: minimumSizeWithinWorkArea(preferredMinimumSize, displays.getDisplayMatching(bounds).workArea),
+  };
+}
+
+export function fitMainWindowMinimumSize(
+  window: DisplayFittedWindow,
+  displays: MainWindowScreen,
+  preferredMinimumSize: WindowMinimumSize,
+): Rectangle | null {
+  if (window.isDestroyed()) return null;
+  const workArea = displays.getDisplayMatching(window.getNormalBounds()).workArea;
+  const { minWidth, minHeight } = minimumSizeWithinWorkArea(preferredMinimumSize, workArea);
+  const [currentWidth, currentHeight] = window.getMinimumSize();
+  if (currentWidth !== minWidth || currentHeight !== minHeight) window.setMinimumSize(minWidth, minHeight);
+  return workArea;
+}
+
+export function fitMainWindowToDisplay(
+  window: DisplayFittedWindow,
+  displays: MainWindowScreen,
+  preferredMinimumSize: WindowMinimumSize,
+): void {
+  const workArea = fitMainWindowMinimumSize(window, displays, preferredMinimumSize);
+  if (!workArea || window.isFullScreen() || window.isMaximized() || window.isMinimized()) return;
+  const bounds = window.getNormalBounds();
+  if (bounds.width <= workArea.width && bounds.height <= workArea.height) return;
+  window.setBounds(resolveMainWindowBounds(bounds, [workArea], workArea, bounds, { width: 0, height: 0 }));
 }
 
 function intersectionArea(left: Rectangle, right: Rectangle): number {
