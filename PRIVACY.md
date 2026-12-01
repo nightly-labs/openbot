@@ -2536,9 +2536,11 @@ keeps in its App Group, and iOS shows the agent name and the text. For main-chat
 previews on, the sealed notification can also carry up to 1,500 characters of the redacted reply
 (shortened as needed to fit the sealed payload limit), its message ID, and its timestamp. The
 notification extension stores the sealed payload in the `push-notification-inbox/` folder of the
-App Group (protected until first unlock, at most 20 files for at most 24 hours) so the app can show
-the reply as soon as it opens before the host connection finishes. Opening the app drains and
-deletes these files; sign-out, session expiry, and server removal delete them as well. A
+App Group (protected until first unlock, at most 20 files) so the app can show the reply as soon as
+it opens before the host connection finishes. Opening the app deletes these files, and the app does
+not show a file that is older than 24 hours. The extension deletes the files older than 24 hours
+when it stores a new one, so a file stays longer only while no new reply notification arrives and
+the app is not opened. Sign-out, session expiry, and server removal delete them as well. A
 notification that the extension cannot open shows the app name and a fixed sentence that the app
 wrote, such as "You have a new notification. Open OpenBot to see it.", so the account service,
 Apple, or a host that does not have the keys of the phone cannot make it show its own text. The

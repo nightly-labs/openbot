@@ -563,32 +563,19 @@ export class PushNotificationService {
     const { stored, keys } = registration;
     const seal = (payload: PushNotificationContent) =>
       sealPushNotification(payload, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+    const {
+      messageId: _messageId,
+      createdAt: _createdAt,
+      previewText: _previewText,
+      previewTruncated: _previewTruncated,
+      ...withoutPreview
+    } = content;
     let sealed = seal(content);
     if (sealed.length > NOTIFICATION_SEALED_LIMIT && content.previewText !== undefined) {
-      const shortened = fitPushPreviewText(content, seal);
-      if (shortened) {
-        sealed = shortened;
-      } else {
-        const {
-          messageId: _messageId,
-          createdAt: _createdAt,
-          previewText: _dropped,
-          previewTruncated: _droppedTruncated,
-          ...withoutPreview
-        } = content;
-        sealed = seal(withoutPreview);
-      }
+      sealed = fitPushPreviewText(content, seal) ?? seal(withoutPreview);
     }
     if (sealed.length > NOTIFICATION_SEALED_LIMIT) {
-      const {
-        messageId: _messageId,
-        createdAt: _createdAt,
-        previewText: _previewText,
-        previewTruncated: _previewTruncated,
-        ...base
-      } = content;
-      const short = { ...base, title: base.title.slice(0, 64), body: shortBody };
-      sealed = seal(short);
+      sealed = seal({ ...withoutPreview, title: withoutPreview.title.slice(0, 64), body: shortBody });
     }
     const request = relayRequest(stored, sealed, Math.floor(this.#now() / 1_000));
     if (!request) return;

@@ -1,7 +1,7 @@
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { openPushNotification, type PushNotificationKeys } from "@openbot/team-client/push-notification-seal";
 
-export const PUSH_INBOX_MAX_AGE_MS = 24 * 60 * 60 * 1_000;
+const PUSH_INBOX_MAX_AGE_MS = 24 * 60 * 60 * 1_000;
 
 export interface PushInboxRecord {
   id: string;
