@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { sourceText } from "@openbot/i18n/source";
+import { refusedSessionFailure } from "../src/backend/agent/thread-items";
 import type { AgentClient } from "../src/backend/agent-client";
 import type { AgentCliInfo } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -37,6 +38,7 @@ interface Report {
   inheritedEnvKey?: { envKey: string | null; configKey: string | null };
   ownGoKey?: { error: string };
   sameGoKey?: { error: string };
+  storedImageRefusal?: { error: string; shown: string | null; withoutBody: string; shownWithoutBody: string | null };
   mediaTools?: {
     goKeyOnly: (boolean | null)[];
     otherProviderEnvKey: (boolean | null)[];
@@ -407,6 +409,54 @@ try {
     "When OpenCode's own Go key is the saved key, the saved key is named as refused.",
   );
   report.sameGoKey = { error: sameGo };
+  await runCauseEffect(tenth.stop());
+
+  storedKey = "fresh";
+  process.env.FAKE_INVALID_REQUEST = "1";
+  const eleventh = open(cli);
+  const turns = new DatabaseSync(join(openCodeData, "opencode.db"));
+  const invalidRequest = async (body: string | null) => {
+    const session = await startThread(eleventh, { cwd: workspace });
+    const error = {
+      type: "provider.invalid-request",
+      message: "Invalid request parameters",
+      status: 400,
+      ...(body === null ? {} : { response: { body } }),
+    };
+    const insert = turns.prepare(
+      "INSERT INTO session_message (id, session_id, type, seq, data) VALUES (?, ?, ?, ?, ?)",
+    );
+    insert.run(`${session}-1`, session, "user", 1, JSON.stringify({ text: "Read the screenshot" }));
+    insert.run(`${session}-2`, session, "idle", 2, JSON.stringify({ outcome: "failed", error }));
+    const failure = (await runTurn(eleventh, session)).error;
+    assert.ok(failure, "The refused turn fails.");
+    return failure;
+  };
+  try {
+    const imageRefused = await invalidRequest(
+      JSON.stringify({
+        error: "Invalid request parameters",
+        details: "Image content is not supported by this model. Please use a model that supports vision.",
+      }),
+    );
+    const shown = refusedSessionFailure("opencode", imageRefused);
+    assert.equal(
+      shown,
+      sourceText("error.provider.opencodeUnreadableContent"),
+      "A stored image refusal shows that the model cannot read the image and starts a new session (#18983).",
+    );
+    const withoutBody = await invalidRequest(null);
+    const shownWithoutBody = refusedSessionFailure("opencode", withoutBody);
+    assert.equal(
+      shownWithoutBody,
+      sourceText("error.provider.opencodeSessionRejected"),
+      "With no stored reason, the refused request keeps its message and new session.",
+    );
+    report.storedImageRefusal = { error: imageRefused, shown, withoutBody, shownWithoutBody };
+  } finally {
+    turns.close();
+    delete process.env.FAKE_INVALID_REQUEST;
+  }
   report.passed = true;
 } finally {
   await stopClients(clients);

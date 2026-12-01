@@ -3,6 +3,7 @@ import { logEntry, serveFakeAcpAgent } from "../acp-agent";
 const EXPIRED =
   "This API key has expired. Create a new API key in OpenCode Console and replace it in your client or secret store. Signing in again will not renew this key.";
 const PROVIDER_AUTH = process.env.FAKE_PROVIDER_AUTH === "1";
+const INVALID_REQUEST = process.env.FAKE_INVALID_REQUEST === "1";
 const MODEL = PROVIDER_AUTH ? "anthropic/claude-sonnet-5" : "opencode-go/glm-5.3";
 
 interface ProviderOptions {
@@ -45,6 +46,14 @@ serveFakeAcpAgent({
   },
   "session/prompt": (request, peer) => {
     logEntry({ event: "prompt", sessionId: request.params.sessionId, key });
+    if (INVALID_REQUEST) {
+      peer.fail(request, {
+        code: -32603,
+        message: "Internal error: Invalid request parameters",
+        data: { service: "session", errorName: "provider.invalid-request" },
+      });
+      return;
+    }
     if (PROVIDER_AUTH || key === "expired-v2") {
       peer.fail(request, {
         code: -32000,
