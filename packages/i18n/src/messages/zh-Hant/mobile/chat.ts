@@ -472,7 +472,7 @@ export const messages = {
   "mobile.chat.approval.effect.fileChange": "「允許」會讓 {name} 在 {server} 上修改這些檔案；「拒絕」則保持檔案不變。",
   "mobile.chat.approval.effect.permissions": "「允許」會在 {server} 上授予 {name} 這些權限；「拒絕」則保持目前權限。",
   "mobile.chat.approval.partial":
-    "{server} 只把該請求的開頭髮送到手機。如需允許，請更新 {server} 上的 OpenBot，或在 OpenBot 桌面應用中開啟此聊天。你也可以在這裡拒絕。",
+    "{server} 只把該請求的開頭發送到手機。如需允許，請更新 {server} 上的 OpenBot，或在 OpenBot 桌面應用中開啟此聊天。你也可以在這裡拒絕。",
   "mobile.chat.approval.loading": "正在載入完整請求…",
   "mobile.chat.approval.loadFailed": "無法載入完整請求。你可以在這裡拒絕。",
   "mobile.chat.approval.retry": "重試",

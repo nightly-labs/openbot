@@ -296,14 +296,14 @@ export const messages = {
   "marketplace.plugin.appleApps.prompt.schedule": "找到關於專案會議的最新郵件，並把這個會議新增到我的日曆中。",
   "marketplace.plugin.sentry.tagline": "錯誤與崩潰排查",
   "marketplace.plugin.sentry.description":
-    "Sentry 讓助手搜尋最近的錯誤、檢視堆疊與受影響的版本，並總結髮布後出了什麼問題。每位使用者透過瀏覽器登入自己的 Sentry 帳號。",
+    "Sentry 讓助手搜尋最近的錯誤、檢視堆疊與受影響的版本，並總結發布後出了什麼問題。每位使用者透過瀏覽器登入自己的 Sentry 帳號。",
   "marketplace.plugin.sentry.app": "透過 Sentry 的 MCP 伺服器和瀏覽器登入，提供錯誤搜尋、Issue 檢查與版本健康狀況。",
   "marketplace.plugin.sentry.prompt.newErrors": "昨天發布之後出現了哪些新錯誤？",
   "marketplace.plugin.sentry.prompt.topCrash": "解釋行動裝置專案中最嚴重的崩潰及其可能原因。",
   "marketplace.plugin.sentry.prompt.releaseHealth": "目前版本的健康狀況與上一個版本相比如何？",
   "marketplace.plugin.gitlab.tagline": "Issue、合併請求和流水線",
   "marketplace.plugin.gitlab.description":
-    "GitLab 讓助手在 GitLab.com 上搜尋專案、閱讀和建立 Issue、審查和更新合併請求、閱讀儲存庫檔案和提交，並檢查 CI 流水線和作業。每位使用者透過瀏覽器登入自己的 GitLab 帳號。助手擁有與使用者相同的權限：可以推送提交、修改 Issue 和合並請求，並執行合併。對於自託管的 GitLab，請在 MCP 伺服器設定中新增一個伺服器，地址為你的 GitLab 地址加上 /api/v4/mcp，然後在那裡登入。",
+    "GitLab 讓助手在 GitLab.com 上搜尋專案、閱讀和建立 Issue、審查和更新合併請求、閱讀儲存庫檔案和提交，並檢查 CI 流水線和作業。每位使用者透過瀏覽器登入自己的 GitLab 帳號。助手擁有與使用者相同的權限：可以推送提交、修改 Issue 和合併請求，並執行合併。對於自託管的 GitLab，請在 MCP 伺服器設定中新增一個伺服器，地址為你的 GitLab 地址加上 /api/v4/mcp，然後在那裡登入。",
   "marketplace.plugin.gitlab.app":
     "透過 GitLab 的 MCP 伺服器和瀏覽器登入，提供專案、Issue、合併請求、儲存庫和 CI 流水線。",
   "marketplace.plugin.gitlab.prompt.reviewQueue": "哪些合併請求在等我審查？",
@@ -356,7 +356,7 @@ export const messages = {
     "在 RevenueCat 控制台中，開啟專案的 API keys，並建立一個金鑰 API 金鑰。只讀金鑰就足以檢視資料。",
   "marketplace.plugin.posthog.tagline": "產品分析與功能開關",
   "marketplace.plugin.posthog.description":
-    "PostHog 讓助手查詢事件和漏斗、檢查功能開關，並總結髮布後的變化。把專案設定中的個人 API 金鑰填入一個 Authorization 請求標頭即可。",
+    "PostHog 讓助手查詢事件和漏斗、檢查功能開關，並總結發布後的變化。把專案設定中的個人 API 金鑰填入一個 Authorization 請求標頭即可。",
   "marketplace.plugin.posthog.app": "透過 PostHog 的 MCP 伺服器和個人 API 金鑰，提供事件、漏斗與功能開關訪問。",
   "marketplace.plugin.posthog.prompt.funnel": "最近 14 天的註冊漏斗情況如何？",
   "marketplace.plugin.posthog.prompt.flag": "該使用者啟用了哪些功能開關？",
@@ -399,7 +399,7 @@ export const messages = {
   "marketplace.plugin.resend.prompt.template": "為新流程起草一封密碼重置郵件。",
   "marketplace.plugin.omnisend.tagline": "郵件和簡訊營銷",
   "marketplace.plugin.omnisend.description":
-    "Omnisend 讓智慧體讀取活動和表單報告，查詢聯絡人和細分，並建立和編輯活動、自動化流程、郵件範本、表單和商品。每位使用者使用自己 Omnisend 帳號中的 API 金鑰連線。智慧體可以執行該金鑰允許的操作，可能包括髮送活動和刪除資料。",
+    "Omnisend 讓智慧體讀取活動和表單報告，查詢聯絡人和細分，並建立和編輯活動、自動化流程、郵件範本、表單和商品。每位使用者使用自己 Omnisend 帳號中的 API 金鑰連線。智慧體可以執行該金鑰允許的操作，可能包括發送活動和刪除資料。",
   "marketplace.plugin.omnisend.app":
     "活動、自動化流程、聯絡人、細分、表單和報告，透過 Omnisend 的 MCP 伺服器並使用 API 金鑰。",
   "marketplace.plugin.omnisend.prompt.lastCampaign": "上週的活動與前一週相比效果如何？",
