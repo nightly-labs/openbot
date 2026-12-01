@@ -38,12 +38,17 @@ const ElectronReportSchema = z.object({
   }),
 });
 
+let electronStderr = "";
+
 function runElectron(args: string[]): Promise<number | null> {
   const child = spawn(
     "xvfb-run",
     ["-a", "-s", `-screen 0 ${SCREEN.width}x${SCREEN.height}x24`, electronPath, "--no-sandbox", ...args],
-    { env: withoutElectronRuntimeFlags(process.env), stdio: "ignore" },
+    { env: withoutElectronRuntimeFlags(process.env), stdio: ["ignore", "ignore", "pipe"] },
   );
+  child.stderr?.on("data", (chunk: Buffer) => {
+    electronStderr += chunk.toString();
+  });
   return new Promise((resolveExit, rejectExit) => {
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
@@ -77,7 +82,7 @@ try {
   assert.equal(build.status, 0, `bun build failed: ${build.stderr.toString()}`);
 
   const exitCode = await runElectron([bundle, `--user-data=${join(root, "user-data")}`, `--report-file=${reportFile}`]);
-  assert.equal(exitCode, 0, "Electron exited with an error");
+  assert.equal(exitCode, 0, `Electron exited with an error: ${electronStderr.slice(-4000)}`);
   report = ElectronReportSchema.parse(JSON.parse(await readFile(reportFile, "utf8")));
 
   assert.equal(report.workArea.height, SCREEN.height, "the work area is the short screen");

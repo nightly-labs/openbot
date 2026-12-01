@@ -54,7 +54,7 @@ import { usesX11Windows } from "./linux-wayland-output";
 import { hidePanelFromWindowSwitchers, keepPanelThroughAppHide, preventPanelActivation } from "./mac-panel-activation";
 import {
   createMainWindowBoundsRecorder,
-  fitMainWindowMinimumSize,
+  fitMainWindowMinimumSizeWhileMoving,
   fitMainWindowToDisplay,
   mainWindowPlacement,
   presentMainWindow,
@@ -358,13 +358,16 @@ export function createMainWindowController({
     });
     window.on("move", () => {
       rememberMainWindowBounds(window.getNormalBounds());
-      if (!onTilingLinuxDesktop) fitMainWindowMinimumSize(window, screen, preferredMinimumSize);
+      if (!onTilingLinuxDesktop) fitMainWindowMinimumSizeWhileMoving(window, screen, preferredMinimumSize);
     });
     if (!onTilingLinuxDesktop) {
       const fitToDisplay = () => fitMainWindowToDisplay(window, screen, preferredMinimumSize);
       screen.on("display-added", fitToDisplay);
       screen.on("display-removed", fitToDisplay);
       screen.on("display-metrics-changed", fitToDisplay);
+      window.on("unmaximize", fitToDisplay);
+      window.on("restore", fitToDisplay);
+      window.on("leave-full-screen", fitToDisplay);
       window.once("closed", () => {
         screen.off("display-added", fitToDisplay);
         screen.off("display-removed", fitToDisplay);
