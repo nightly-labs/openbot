@@ -124,7 +124,7 @@ export function parseVoiceStream(input: unknown): VoiceStream {
 export function parseVoiceStreamFinish(input: unknown): VoiceStreamFinish {
   const { streamId } = parseVoiceStream(input);
   if (!isObject(input) || input.allSegments === undefined) return { streamId };
-  if (typeof input.allSegments !== "boolean") throw new Error("A voice stream is required.");
+  if (typeof input.allSegments !== "boolean") throw new Error("The voice stream finish option is not valid.");
   return { streamId, allSegments: input.allSegments };
 }
 
