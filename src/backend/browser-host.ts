@@ -490,6 +490,10 @@ function urlCarriesSecret(url: string, secret: string): boolean {
   }
 }
 
+function keptSecretIn(tab: BrowserHostTab, url: string): boolean {
+  return tab.keptSecrets?.some((secret) => urlCarriesSecret(url, secret)) === true;
+}
+
 function rejectTakeoverTool(): Effect.Effect<DynamicToolResult, BrowserOperationError> {
   return Effect.fail(
     browserFailure(new Error("Browser takeover is handled by the agent service, not the browser host.")),
@@ -1813,6 +1817,9 @@ export class BrowserHost {
                   ? [secret, secret]
                   : [secret, ...(filledCode === undefined ? [] : spread(filledCode, codeFields))];
             const secrets = filledCode === undefined ? [secret] : [secret, filledCode];
+            const keepPassword =
+              args.method === "password" &&
+              (entry.hiddenPasswordFill || entry.kinds.some((kind) => kind.password && !kind.oneTimeCode));
             protection.submitted = true;
             this.#invalidateViews(tab);
             protection.running = true;
@@ -1873,13 +1880,13 @@ export class BrowserHost {
                     if (!protection.replaced) {
                       const cleared = yield* boundEngineOperation(
                         tab,
-                        entry.clear(secrets),
+                        entry.clear(secrets, keepPassword),
                         10_000,
                         "Authentication field cleanup timed out.",
                         keepQueueBlocked,
                       ).pipe(Effect.catch(() => Effect.succeed(false)));
                       if (!protection.replaced && (cleared || !leaked)) {
-                        for (const value of secrets) entry.hide(value, !cleared);
+                        for (const value of secrets) entry.hide(value, !cleared || (keepPassword && value === secret));
                         kept = true;
                         shown = !cleared;
                       }
@@ -1909,6 +1916,7 @@ export class BrowserHost {
                   } else if (kept) {
                     tab.secretDocument = true;
                     if (shown) tab.secretShown = true;
+                    if (keepPassword) tab.keptSecrets = [...(tab.keptSecrets ?? []), secret];
                     tab.secret = undefined;
                     this.#syncAttachedView();
                   }
@@ -3839,7 +3847,7 @@ export class BrowserHost {
       const tab = [...this.#tabs.values()].find((candidate) => candidate.contents.id === details.webContentsId);
       if (tab && details.resourceType === "mainFrame")
         this.#noteProxyLoad(tab, details.statusCode === 407 ? "signIn" : null);
-      if (!tab || tab.secret) return;
+      if (!tab || tab.secret || tab.keptSecrets) return;
       tab.diagnostics.add({
         kind: "network",
         level: details.statusCode >= 400 ? "error" : "info",
@@ -4223,6 +4231,7 @@ export class BrowserHost {
       if (tab.secretDocument) {
         tab.secretDocument = false;
         tab.secretShown = false;
+        tab.keptSecrets = undefined;
         contents.navigationHistory.clear();
       }
       if (tab.filledCard) {
@@ -4255,6 +4264,9 @@ export class BrowserHost {
     contents.on("will-navigate", (event, url) => {
       if (!isAllowedMainUrl(url)) event.preventDefault();
     });
+    contents.on("will-frame-navigate", (event) => {
+      if (keptSecretIn(tab, event.url)) event.preventDefault();
+    });
     contents.on("will-redirect", (event) => {
       if (!event.isMainFrame) return;
       if (!isAllowedMainUrl(event.url)) event.preventDefault();
@@ -4262,17 +4274,18 @@ export class BrowserHost {
     contents.setWindowOpenHandler(({ url, referrer, postBody, disposition }) => {
       if (this.#destroying || this.#tabs.get(tab.id) !== tab) return { action: "deny" };
       const unsupported = !["foreground-tab", "background-tab", "new-window"].includes(disposition);
-      const failure = tab.secret
-        ? sourceText("error.backend.popupSecureInput")
-        : unsupported
-          ? sourceText("error.backend.popupUnsupportedType")
-          : !isAllowedMainUrl(url)
-            ? sourceText("error.backend.popupUnsupportedAddress")
-            : !this.#hasTabCapacity(tab.ownerThreadId, tab.ownerAgentId)
-              ? sourceText("error.backend.popupTabLimit")
-              : this.#memoryLow()
-                ? sourceText("error.backend.browserLowMemory")
-                : undefined;
+      const failure =
+        tab.secret || keptSecretIn(tab, url)
+          ? sourceText("error.backend.popupSecureInput")
+          : unsupported
+            ? sourceText("error.backend.popupUnsupportedType")
+            : !isAllowedMainUrl(url)
+              ? sourceText("error.backend.popupUnsupportedAddress")
+              : !this.#hasTabCapacity(tab.ownerThreadId, tab.ownerAgentId)
+                ? sourceText("error.backend.popupTabLimit")
+                : this.#memoryLow()
+                  ? sourceText("error.backend.browserLowMemory")
+                  : undefined;
       if (failure) {
         tab.popupFailure = { id: randomUUID(), message: failure };
         this.#emitChanged();

@@ -440,7 +440,7 @@ export class BrowserCdpEngine {
         vault: boolean,
         onSubmitSent: () => void,
       ) => Effect.Effect<void, BrowserOperationError>;
-      clear: (secrets: readonly string[]) => Effect.Effect<boolean, BrowserOperationError>;
+      clear: (secrets: readonly string[], keepPassword: boolean) => Effect.Effect<boolean, BrowserOperationError>;
       hide: (secret: string, shown: boolean) => void;
       kinds: Array<{ password: boolean; oneTimeCode: boolean }>;
       hiddenPasswordFill: boolean;
@@ -751,15 +751,19 @@ export class BrowserCdpEngine {
           }),
         );
       });
-    const clear = (secrets: readonly string[]) =>
+    const clear = (secrets: readonly string[], keepPassword: boolean) =>
       this.#leaseEffect((send) =>
         Effect.gen({ self: this }, function* () {
+          const passwordInputs = nodes.inputs.filter(
+            (_, index) => nodes.kinds[index]?.password && !nodes.kinds[index]?.oneTimeCode,
+          );
+          const kept = keepPassword ? [...passwordInputs, ...(nodes.companion ? [nodes.companion] : [])] : [];
           for (const node of [...nodes.inputs, ...(nodes.companion ? [nodes.companion] : [])]) {
             const cleared = yield* this.#callOnNode(
               send,
               node.backendNodeId,
-              `function() { this.value = ''; this.defaultValue = ''; return this.value === ''; }`,
-              [],
+              `function(keep) { if (!keep) this.value = ''; this.defaultValue = ''; return keep || this.value === ''; }`,
+              [kept.includes(node)],
               node.sessionId,
               node.contextId,
             ).pipe(Effect.catch(() => Effect.succeed(false)));
@@ -771,13 +775,13 @@ export class BrowserCdpEngine {
             ...(field ? [{ executionContextId: field.contextId, sessionId: field.sessionId }] : []),
           ];
           for (const { executionContextId, sessionId } of documents)
-            for (const secret of secrets) {
+            for (const [index, secret] of secrets.entries()) {
               const scan = yield* send(
                 "Runtime.callFunctionOn",
                 {
                   executionContextId,
                   functionDeclaration: SECRET_SCAN_FUNCTION,
-                  arguments: [{ value: secret }],
+                  arguments: [{ value: secret }, { value: index === 0 && kept.length > 0 }],
                   returnByValue: true,
                 },
                 sessionId,
@@ -4178,7 +4182,7 @@ const waitForDomQuietAcrossTargets = Effect.fn("Browser.waitForDomQuietAcrossTar
   }
 });
 
-const SECRET_SCAN_FUNCTION = `function(secret) {
+const SECRET_SCAN_FUNCTION = `function(secret, maskedPasswordValues) {
   const found = (value) => typeof value === 'string' && value.includes(secret);
   if (found(document.title) || found(location.href)) return true;
   const walk = (root) => {
@@ -4189,7 +4193,8 @@ const SECRET_SCAN_FUNCTION = `function(secret) {
         continue;
       }
       if (node.nodeType !== Node.ELEMENT_NODE) continue;
-      if ('value' in node && found(String(node.value))) return true;
+      const masked = maskedPasswordValues && node.localName === 'input' && node.type === 'password';
+      if ('value' in node && !masked && found(String(node.value))) return true;
       for (const attribute of node.attributes) if (found(attribute.value)) return true;
       if (node.shadowRoot && walk(node.shadowRoot)) return true;
     }

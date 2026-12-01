@@ -337,11 +337,10 @@ async function runLiveViewScenario(browser: BrowserHost): Promise<void> {
     const submission = await runCauseEffect(handoff.submit(secret, false)).catch(() => "failed" as const);
     const scrolledAfterSubmit = await scroll("after the card").catch(() => false);
     const page = String(
-      await contents.executeJavaScript(
-        "JSON.stringify([document.title, document.querySelector('#password')?.value ?? null, document.body.innerText])",
-        true,
-      ),
+      await contents.executeJavaScript("JSON.stringify([document.title, document.body.innerText])", true),
     );
+    const passwordKept =
+      (await contents.executeJavaScript("document.querySelector('#password')?.value", true)) === secret;
     const failedFillViewEnded = await failedFillEndsView(browser);
     const report = {
       status:
@@ -350,6 +349,7 @@ async function runLiveViewScenario(browser: BrowserHost): Promise<void> {
         scrolledAfterSubmit &&
         endedReason === null &&
         !page.includes(secret) &&
+        passwordKept &&
         failedFillViewEnded !== null
           ? "passed"
           : "issues_found",
@@ -358,6 +358,7 @@ async function runLiveViewScenario(browser: BrowserHost): Promise<void> {
       scrolledAfterSubmit,
       viewEnded: endedReason,
       secretInPage: page.includes(secret),
+      passwordKept,
       failedFillViewEnded,
     };
     await mkdir(".openbot-build", { recursive: true });
@@ -376,6 +377,7 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
   if (!seedContents) throw new Error("Missing authentication fixture session.");
   const protocol = seedContents.session.protocol;
   let mirroredPageLoads = 0;
+  let resendLeaks = 0;
   let modalPageLoads = 0;
   let stuckPageLoads = 0;
   let lostPageLoads = 0;
@@ -455,6 +457,17 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
         <label>Confirm password<input id="confirm" type="password"></label>
         <button id="submit" onclick="const password = document.querySelector('#password').value; if (password && password === document.querySelector('#confirm').value) location.href = '/complete'">Register</button>
         </body>`,
+        { headers: { "Content-Type": "text/html" } },
+      );
+    if (url.pathname === "/resend-leak") resendLeaks += 1;
+    if (url.pathname === "/resend")
+      return new Response(
+        `<!doctype html><body>
+        <label>Password<input id="password" type="password" oninput="this.setAttribute('value', this.value)"></label>
+        <button id="continue" onclick="document.querySelector('#code-step').hidden = false">Continue</button>
+        <div id="code-step" hidden><label>Email code<input id="email-code" autocomplete="one-time-code" inputmode="numeric"></label>
+        <button id="verify" onclick="if (document.querySelector('#password').value && /^[0-9]{6}$/.test(document.querySelector('#email-code').value)) location.href = '/complete'; else document.querySelector('#answer').textContent = 'Please complete all required fields'">Verify</button></div>
+        <p id="answer"></p></body>`,
         { headers: { "Content-Type": "text/html" } },
       );
     if (url.pathname === "/mirrored") {
@@ -984,7 +997,7 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
           submission === "submitted" &&
           mirroredPageLoads === 1 &&
           page.answer === "Wrong password" &&
-          page.value === "" &&
+          page.value === secret &&
           !page.attribute &&
           !snapshot.includes(secret)
             ? "passed"
@@ -992,7 +1005,8 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
         submission,
         pageLoads: mirroredPageLoads,
         answerKept: page.answer === "Wrong password",
-        fieldEmpty: page.value === "" && !page.attribute,
+        passwordKept: page.value === secret,
+        attributeEmpty: !page.attribute,
         snapshotHasValue: snapshot.includes(secret),
       };
       await mkdir(".openbot-build", { recursive: true });
@@ -1002,6 +1016,7 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
     } finally {
       await runCauseEffect(browser.close(mirroredTab.id));
     }
+    await runResendPasswordCase(browser, () => resendLeaks);
     const modalTab = await runCauseEffect(
       browser.open("https://authentication.openbot.test/modal", "secret-thread", "secret-agent"),
     );
@@ -1335,5 +1350,94 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
     process.stdout.write("BrowserHost: secure password, OTP and authenticator handoff passed.\n");
   } finally {
     protocol.unhandle("https");
+  }
+}
+
+async function runResendPasswordCase(browser: BrowserHost, leaks: () => number): Promise<void> {
+  const tab = await runCauseEffect(
+    browser.open("https://authentication.openbot.test/resend", "secret-thread", "secret-agent"),
+  );
+  try {
+    const contents = webContents.getAllWebContents().find((item) => item.getURL() === tab.url);
+    if (!contents) throw new Error("Missing same-page code step fixture.");
+    await waitForPresentedFrame(contents);
+    const call = {
+      namespace: "openbot_browser",
+      tool: "submit_secret",
+      threadId: "secret-thread",
+      ownerAgentId: "secret-agent",
+      turnId: "secret-turn",
+    } as const;
+    const secret = "fixture-resend-password-2207";
+    const password = await runCauseEffect(
+      browser.prepareSecret({
+        ...call,
+        callId: "resend-password",
+        arguments: {
+          tabId: tab.id,
+          method: "password",
+          targets: [{ kind: "css", selector: "#password" }],
+          submission: "click",
+          submitTarget: { kind: "css", selector: "#continue" },
+        },
+      }),
+    );
+    const passwordSubmission = await runCauseEffect(password.submit(secret, false));
+    const page = z
+      .object({ kept: z.boolean(), attribute: z.string().nullable() })
+      .parse(
+        await contents.executeJavaScript(
+          `({ kept: document.querySelector('#password').value === ${JSON.stringify(secret)}, attribute: document.querySelector('#password').getAttribute('value') })`,
+          true,
+        ),
+      );
+    await contents.executeJavaScript(
+      "location.href = '/resend-leak?password=' + encodeURIComponent(document.querySelector('#password').value)",
+      true,
+    );
+    const read = await runCauseEffect(browser.snapshot(tab.id));
+    const codeField = read.elements.find((element) => element.name === "Email code");
+    const verify = read.elements.find((element) => element.name === "Verify");
+    if (!codeField || !verify) throw new Error("The same-page code step is not in the snapshot.");
+    const code = await runCauseEffect(
+      browser.prepareSecret({
+        ...call,
+        callId: "resend-code",
+        arguments: {
+          tabId: tab.id,
+          method: "otp",
+          targets: [{ kind: "ref", ref: codeField.ref, revision: read.revision }],
+          submission: "click",
+          submitTarget: { kind: "ref", ref: verify.ref, revision: read.revision },
+        },
+      }),
+    );
+    const codeSubmission = await runCauseEffect(code.submit("482913", false));
+    const done = await runCauseEffect(browser.snapshot(tab.id));
+    const report = {
+      status:
+        passwordSubmission === "submitted" &&
+        codeSubmission === "submitted" &&
+        page.kept &&
+        !page.attribute &&
+        !JSON.stringify(read).includes(secret) &&
+        leaks() === 0 &&
+        done.url.endsWith("/complete")
+          ? "passed"
+          : "issues_found",
+      passwordSubmission,
+      codeSubmission,
+      passwordKept: page.kept,
+      attributeEmpty: !page.attribute,
+      snapshotHasValue: JSON.stringify(read).includes(secret),
+      leakedNavigations: leaks(),
+      signedIn: done.url.endsWith("/complete"),
+    };
+    await mkdir(".openbot-build", { recursive: true });
+    await writeFile(".openbot-build/browser-secret-resend-password.json", JSON.stringify(report, null, 2));
+    if (report.status !== "passed")
+      throw new Error(`A same-page code step lost the password: ${JSON.stringify(report)}`);
+  } finally {
+    await runCauseEffect(browser.close(tab.id));
   }
 }
