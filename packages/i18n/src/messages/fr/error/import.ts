@@ -52,6 +52,8 @@ export const messages = {
     other:
       "{name} : {count} compétences sont ignorées, car les noms de leurs dossiers sont des chemins complets de l’ordinateur.",
   },
+  "error.import.onlyFullPaths":
+    "Tous les noms de fichiers de l’export sont des chemins complets de l’ordinateur, donc rien ne peut être importé. Refaites l’export avec l’agent d’export OpenBot.",
   "error.import.empty": "L’exportation est vide.",
   "error.import.remoteZipTooLarge":
     "Pour importer dans un serveur rejoint, l’exportation doit être un fichier .zip de moins de 100 Mo.",

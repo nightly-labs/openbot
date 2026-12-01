@@ -46,6 +46,8 @@ export const messages = {
   "error.import.fullPathSkillsSkipped": {
     other: "{name}: 폴더 이름이 컴퓨터의 전체 경로라서 스킬 {count}개는 제외돼요.",
   },
+  "error.import.onlyFullPaths":
+    "내보내기의 모든 파일 이름이 컴퓨터의 전체 경로라서 아무것도 가져올 수 없어요. OpenBot 내보내기 에이전트로 다시 내보내 주세요.",
   "error.import.empty": "내보내기 파일이 비어 있어요.",
   "error.import.remoteZipTooLarge": "참여 중인 서버로 가져오려면 내보내기 파일이 100 MB 이하의 .zip이어야 해요.",
   "error.import.hostBusy": "서버가 다른 내보내기 파일을 읽고 있어요. 몇 분 후 다시 시도해 주세요.",
