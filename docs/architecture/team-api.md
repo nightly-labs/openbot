@@ -10,6 +10,18 @@ OpenBot Mobile uses the same ticket, authentication transcript, framing, RPC cod
 In Expo Go, an Expo DOM component owns the browser `RTCPeerConnection` inside a hidden WebView and
 passes only serializable, validated commands and events to the native React UI; no native WebRTC
 module or development build is required.
+iOS pauses that WebView while the app is in the background, also when a voice conversation keeps
+the app running. So while a voice conversation in the phone voice mode (speech recognition and a
+reply voice on the phone) is open on iPhone and the app is in the background, the server of the call
+moves to a native transport (`native-team-transport.ts`, with
+`react-native-webrtc`). The native peer uses the same remote session: the account service gives one
+session per sign-in and host, and the host replaces the WebView's connection with the new one. The
+WebView peer is inactive meanwhile, so it does not take the session back. The native peer never ends
+the session, and when the app returns, the WebView peer connects again on it. During each move the
+server shows as resuming for up to 10 s. The native transport carries requests, events and sync;
+browser views, Remote Desktop and file transfers stay on the WebView. A GPT live voice conversation
+does not move: the host closes the local session of the old connection when a new one takes it over,
+and a closed session stops the GPT live voice session of the call.
 The `events` channel also carries keyed collection sync, the optional `sync-v1` capability. See
 [Sync engine](sync.md).
 The host's network route preference (`openbot-remote-network-route-v1.json`) applies to every
@@ -311,8 +323,8 @@ would give a ticket with the old auth epoch, and a Signal that started after the
 would accept it with no check. An expired token also needs one
 durable check before Signal issues a replacement. Later reconnects use the in-memory trust cache.
 This is not a heartbeat. Signal collects these checks for 25 ms and sends up to 100 of them in one
-signed `/v2/remote/resume/validate-batch` request, which reads D1 with one host query and one
-session query, so a restart that reconnects every host costs about one request per 100 hosts, not
+signed `/v2/remote/resume/validate-batch` request, which reads the D1 primary with one host query and
+one session query, so a restart that reconnects every host costs about one request per 100 hosts, not
 one per host. Signal sends at most 128 batch requests at a time, and closes a socket with 1013 when
 its check has no answer after 15 s. One batch request takes 0.2 to 3.3 s in production
 (2026-11-28), also with 128 requests at a time, so a home with 18,000 sockets is checked in about
@@ -320,6 +332,29 @@ its check has no answer after 15 s. One batch request takes 0.2 to 3.3 s in prod
 the old 7 s limit. An account service without the batch route answers 404; Signal then uses the
 single `/v2/remote/resume/validate` route, at most 64 at a time, and tries the batch route again
 after 10 minutes.
+The account service can accept a revoked credential for up to 60 s (developer decision,
+2026-11-28). Thus these checks read the D1 read replica first and read the primary only when the
+replica has no row or the row does not match: the machine token check of notifications and route
+tickets, the notification session check, the role check of the member, invitation
+and logo reads, the host list, the server list of the credits page and the pool machine token. A new
+host, session, role or machine works at once, and the primary decides each refusal. The machine token
+check also keeps an accepted token hash for 30 s in each Worker isolate, so a rotated or revoked token
+works for at most 30 s plus the replica lag. Host tickets, resume validation, money paths, writes, ticket
+consume, invitation redeem and owner transfer accept still read the primary: Signal trusts a resumed
+token until it expires, and after a restart it does not know the revocations that it had before.
+The pool machine writes its `seen_at` only when the primary value is more than 60 s old, so a late
+replica does not add writes. `apps/auth-api/scripts/host-replica-reads-e2e.ts` counts the queries for each check.
+One rule in `apps/auth-api/src/server/d1-request-session.ts` sets the D1 session of each request. A GET
+or HEAD reads the replica: from the request bookmark when the client sends one, otherwise
+`first-unconstrained`. When that GET answers 403 or 404 after a replica read that found no row, the
+Worker runs it once more on a `first-primary` session and sends that answer, so a row that the replica
+does not have yet does not cause a refusal. A refusal from an upstream service, after replica reads that
+found their rows, is sent at once and does not call that service again. Other methods use a `first-primary` session. In them, the bearer check of the session and the
+checks above read the replica first, and read the primary when the replica has no row. The own account
+(`/v1/me` and the browser session) without a bookmark, the bearer check of billing, license, credits
+and checkout writes, sign-in codes, host tickets, credit holds and charges, invitation and owner transfer accept, and Stripe webhook dedupe still read the primary.
+`apps/auth-api/scripts/d1-replica-reads-all-e2e.ts` counts primary and replica statements for each
+request type.
 Session endings and access changes use a durable D1 outbox. Cloudflare sends each revocation to Signal
 immediately and retries failed deliveries from a scheduled task. This keeps reconnect validation local
 without losing revocations when Signal is temporarily unavailable.

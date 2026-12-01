@@ -161,6 +161,7 @@ export const messages = defineMessages("marketplace", {
   "marketplace.xApp.doneDescription": "Reply to a post on X and mention @openbot_. The answer waits in the X chat.",
   "marketplace.app.onePasswordCategory": "Login and Credential Management",
   "marketplace.app.yourApps": "Your apps",
+  "marketplace.app.off": "Off",
   "marketplace.app.addCustom": "Add custom",
   "marketplace.app.server": "Server",
   "marketplace.app.command": "Command",

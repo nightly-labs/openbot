@@ -139,6 +139,7 @@ type ForwardedApiOptions = ConstructorParameters<typeof TeamApiServer>[0];
 
 interface HostServiceOptions {
   onMemberUse?: ForwardedApiOptions["onMemberUse"];
+  onClientMessage?: ForwardedApiOptions["onClientMessage"];
   channels?: ChannelService;
   mcpServers?: ForwardedApiOptions["mcpServers"];
   mcpServerOwners?: ForwardedApiOptions["mcpServerOwners"];
@@ -181,6 +182,7 @@ interface HostServiceOptions {
   browserProfiles?: ForwardedApiOptions["browserProfiles"];
   admin?: ForwardedApiOptions["admin"];
   focusUse?: ForwardedApiOptions["focusUse"];
+  agentCount?: ForwardedApiOptions["agentCount"];
   watchRelay?: ForwardedApiOptions["watchRelay"];
   pluginCatalogLoaded?: ForwardedApiOptions["pluginCatalogLoaded"];
   appVersion: string;
@@ -485,6 +487,7 @@ export class HostService extends EventEmitter<HostEvents> {
         : undefined;
     this.#api = new TeamApiServer({
       ...(options.onMemberUse === undefined ? {} : { onMemberUse: options.onMemberUse }),
+      ...(options.onClientMessage === undefined ? {} : { onClientMessage: options.onClientMessage }),
       appVersion: options.appVersion,
       store: options.store,
       agents: options.agents,
@@ -561,6 +564,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(this.#liveActivityPush === undefined ? {} : { liveActivityPush: this.#liveActivityPush }),
       ...(this.#pushNotifications === undefined ? {} : { pushNotifications: this.#pushNotifications }),
       ...(options.focusUse === undefined ? {} : { focusUse: options.focusUse }),
+      ...(options.agentCount === undefined ? {} : { agentCount: options.agentCount }),
       ...(options.watchRelay === undefined ? {} : { watchRelay: options.watchRelay }),
       ...(options.pluginCatalogLoaded === undefined ? {} : { pluginCatalogLoaded: options.pluginCatalogLoaded }),
     });
@@ -1600,6 +1604,10 @@ export class HostService extends EventEmitter<HostEvents> {
     (operation) => this.#memberWrites.withPermit(operation),
     (operation) => this.#provide(operation),
   ).bind(this);
+
+  limitEarlierMemberMcpServers(): Effect.Effect<void> {
+    return this.#api.limitEarlierMemberMcpServers();
+  }
 
   copyAgentAccess(sourceAgentId: string, agentId: string): Effect.Effect<void> {
     return this.#api.copyAgentAccess(sourceAgentId, agentId);
