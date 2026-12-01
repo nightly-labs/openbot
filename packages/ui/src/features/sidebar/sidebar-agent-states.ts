@@ -44,9 +44,8 @@ export function computeSidebarAgentStates(input: SidebarAgentStatesInput): Recor
     const marked = sidebarAgentWait(agentId, input) ?? routineBadge(agentId, input);
     if (marked) states[agentId] = marked;
     else if (isAgentWorking(agentId, input.activeTurns, input.queues)) states[agentId] = { kind: "working" };
-    else if (input.mutedAgentIds?.has(agentId)) {
-      if (input.recentReplies[agentId]) states[agentId] = { kind: "responded" };
-    } else if ((input.unreadReplies[agentId] ?? 0) > 0) {
+    else if (input.mutedAgentIds?.has(agentId)) continue;
+    else if ((input.unreadReplies[agentId] ?? 0) > 0) {
       states[agentId] = { kind: "unread", count: input.unreadReplies[agentId] ?? 1 };
     } else if ((input.unreadThreadReplies?.[agentId] ?? 0) > 0) states[agentId] = { kind: "unread", count: 0 };
     else if (input.recentReplies[agentId]) states[agentId] = { kind: "responded" };
