@@ -241,7 +241,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   language: AUTOMATIC_VOICE_LANGUAGE,
 };
 
-const PARAKEET_TDT_LANGUAGES = [
+export const PARAKEET_TDT_LANGUAGES = [
   "bg",
   "cs",
   "da",

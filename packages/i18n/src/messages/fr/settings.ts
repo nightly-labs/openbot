@@ -700,8 +700,8 @@ export const messages = {
     "La langue que vous parlez. « Automatique » la détecte à partir de l’enregistrement.",
   "settings.voice.language.modelLanguages":
     "La langue que vous parlez. Ce modèle ne connaît que ces langues et ne détecte pas la langue lui-même.",
-  "settings.voice.language.modelDetects":
-    "Parakeet détecte seul la langue parlée. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
+  "settings.voice.language.parakeetOther":
+    "Parakeet détecte seul la langue parlée, parmi 25 langues européennes. Pour une autre langue, choisissez-la ici. La dictée utilise alors Whisper large-v3 turbo ({size}), et le texte s’affiche après l’arrêt.",
   "settings.voice.language.englishOnly":
     "Bark reconnaît uniquement l’anglais. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
