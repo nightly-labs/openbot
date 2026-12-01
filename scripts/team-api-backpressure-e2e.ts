@@ -21,20 +21,25 @@ const DEADLINE_MS = 60_000;
 const BURST = 300;
 const TABS_PER_EVENT = 32;
 const TITLE_BYTES = 1_900;
-const HELD_LIMIT_BYTES = 256 * 1_024;
 
 interface Report {
   burst: number;
   eventBytes: number;
-  heldLimitBytes: number;
   host: { heldWhilePaused: number; sentWhilePaused: number; probes: Record<string, number> };
-  slowClient: { received: number; receivedBytes: number; lastStep: number | null; ordered: boolean };
+  slowClient: {
+    received: number;
+    receivedBytes: number;
+    lastStep: number | null;
+    userControlAfterStep: number | null;
+    ordered: boolean;
+  };
   fastClient: { received: number; lastStep: number | null };
   wallMs: number;
 }
 
 interface Received {
   steps: number[];
+  userControlAfterStep: number | null;
   runtimeSnapshots: number;
   wake: (() => void) | null;
 }
@@ -81,6 +86,7 @@ function receive(received: Received, text: string): void {
   }
   if (!isDynamicRecord(value) || !isString(value.type)) return;
   if (value.type === "runtime-snapshot") received.runtimeSnapshots += 1;
+  if (value.type === "browser-user-control-changed") received.userControlAfterStep = received.steps.at(-1) ?? -1;
   if (value.type === "browser-changed" && Array.isArray(value.tabs)) {
     const url =
       value.tabs
@@ -132,7 +138,7 @@ function scopeMessage(): string {
 }
 
 async function openSlowClient(port: number, token: string): Promise<{ socket: Socket; received: Received }> {
-  const received: Received = { steps: [], runtimeSnapshots: 0, wake: null };
+  const received: Received = { steps: [], userControlAfterStep: null, runtimeSnapshots: 0, wake: null };
   const socket = connect(port, "127.0.0.1");
   await new Promise<void>((resolveConnect, reject) => {
     socket.once("connect", () => resolveConnect());
@@ -199,7 +205,7 @@ async function openSlowClient(port: number, token: string): Promise<{ socket: So
 }
 
 async function openFastClient(port: number, token: string): Promise<{ socket: WebSocket; received: Received }> {
-  const received: Received = { steps: [], runtimeSnapshots: 0, wake: null };
+  const received: Received = { steps: [], userControlAfterStep: null, runtimeSnapshots: 0, wake: null };
   const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
     TEAM_PROTOCOL_V1_WEBSOCKET,
     `openbot-token.${token}`,
@@ -384,6 +390,8 @@ try {
   const slow = await openSlowClient(port, slowSession.sessionToken);
   const fast = await openFastClient(port, fastSession.sessionToken);
 
+  slow.received.userControlAfterStep = null;
+  fast.received.userControlAfterStep = null;
   slow.socket.pause();
   probes.clear();
   const startedAt = performance.now();
@@ -392,11 +400,20 @@ try {
     for (const listener of agentEventListeners) listener(burstEvent(step));
     await new Promise<void>((resolveTick) => setImmediate(resolveTick));
   }
-  await waitFor(fast.received, () => fast.received.steps.at(-1) === last, "the last browser state");
+  for (const listener of agentEventListeners) listener({ type: "browser-user-control-changed", tabIds: ["tab-0"] });
+  await waitFor(
+    fast.received,
+    () => fast.received.steps.at(-1) === last && fast.received.userControlAfterStep !== null,
+    "the last browser state and the user control event",
+  );
   const heldWhilePaused = probes.get("teamapi.held browser-changed") ?? 0;
   const sentWhilePaused = probes.get("teamapi.send browser-changed") ?? 0;
   slow.socket.resume();
-  await waitFor(slow.received, () => slow.received.steps.at(-1) === last, "the last browser state after resume");
+  await waitFor(
+    slow.received,
+    () => slow.received.userControlAfterStep !== null,
+    "the user control event after resume",
+  );
   const wallMs = Math.round(performance.now() - startedAt);
 
   const eventBytes = Buffer.byteLength(JSON.stringify(burstEvent(last)));
@@ -408,16 +425,19 @@ try {
   if (!ordered) failures.push("The paused client got browser states out of order.");
   if (slow.received.steps.at(-1) !== last) failures.push("The paused client did not get the last browser state.");
   if (fast.received.steps.at(-1) !== last) failures.push("The fast client did not get the last browser state.");
+  if (slow.received.userControlAfterStep !== last) {
+    failures.push("The paused client got the user control event before the last browser state.");
+  }
 
   report = {
     burst: BURST,
     eventBytes,
-    heldLimitBytes: HELD_LIMIT_BYTES,
     host: { heldWhilePaused, sentWhilePaused, probes: Object.fromEntries(probes) },
     slowClient: {
       received: slow.received.steps.length,
       receivedBytes: slow.received.steps.length * eventBytes,
       lastStep: slow.received.steps.at(-1) ?? null,
+      userControlAfterStep: slow.received.userControlAfterStep,
       ordered,
     },
     fastClient: { received: fast.received.steps.length, lastStep: fast.received.steps.at(-1) ?? null },

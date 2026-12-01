@@ -2303,6 +2303,7 @@ export class TeamApiServer {
         }
         connection.heldStates.delete(event.type);
       }
+      this.#sendHeldStates(client, connection);
       client.send(outgoing);
       perfCount(`teamapi.send ${event.type}`);
       perfCount("teamapi.sendBytes", outgoing.length);
@@ -2330,6 +2331,7 @@ export class TeamApiServer {
     type: AgentEvent["type"],
     payload: string,
   ): void {
+    connection.heldStates.delete(type);
     connection.heldStates.set(type, payload);
     perfCount(`teamapi.held ${type}`);
     this.#sendHeldStatesAfterDrain(client, connection);
@@ -2349,10 +2351,19 @@ export class TeamApiServer {
         this.#sendHeldStatesAfterDrain(client, connection);
         return;
       }
-      const held = [...connection.heldStates.values()];
-      connection.heldStates.clear();
-      for (const payload of held) client.send(payload);
+      this.#sendHeldStates(client, connection);
     });
+  }
+
+  #sendHeldStates(client: Ws.WebSocket, connection: EventClientState): void {
+    if (connection.heldStates.size === 0) return;
+    const held = [...connection.heldStates];
+    connection.heldStates.clear();
+    for (const [type, payload] of held) {
+      client.send(payload);
+      perfCount(`teamapi.send ${type}`);
+      perfCount("teamapi.sendBytes", payload.length);
+    }
   }
 
   #sendAgentColors(client: Ws.WebSocket, connection: EventClientState): void {
