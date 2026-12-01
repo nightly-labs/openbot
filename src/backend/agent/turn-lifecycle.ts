@@ -1214,15 +1214,6 @@ export class TurnLifecycle {
       });
       return false;
     }
-    const channelTask = this.#channelTask(snapshot.threadId, deliveries);
-    if (!running.acted && channelTask && this.#answerWithNarration(messages, turnId, running.narration)) {
-      logger.info("A channel turn's last narration became its answer.", {
-        agentId,
-        turnId,
-        provider: source.provider,
-      });
-      return false;
-    }
     if (running.acted) {
       this.#noteNoAnswerAfterSteps(
         agentId,
@@ -1236,6 +1227,15 @@ export class TurnLifecycle {
       return false;
     }
     if (deliveries.every(({ delivery }) => this.#mailbox.isAgentSetupDelivery(delivery.id))) return false;
+    const channelTask = this.#channelTask(snapshot.threadId, deliveries);
+    if (channelTask && this.#answerWithNarration(messages, turnId, running.narration)) {
+      logger.info("A channel turn's last narration became its answer.", {
+        agentId,
+        turnId,
+        provider: source.provider,
+      });
+      return false;
+    }
     const message = sourceText(
       channelTask
         ? "error.provider.channelNoAnswer"

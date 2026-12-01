@@ -1048,12 +1048,9 @@ try {
   await check("in a channel, narration after a step stays a progress note", async () => {
     const outcome = await narrationInChannel("channel-narration-after-step");
     assert.equal(outcome.runs, 1, `The task does not run again: ${JSON.stringify(outcome)}`);
+    assert.equal(outcome.state, "completed", JSON.stringify(outcome));
     assert.equal(outcome.error, null);
-    assert.equal(
-      outcome.notes.every((itemType) => itemType === "commentary"),
-      true,
-      `The narration is not the result: ${JSON.stringify(outcome)}`,
-    );
+    assert.deepEqual(outcome.notes, ["commentary"], `The narration is not the result: ${JSON.stringify(outcome)}`);
     return outcome;
   });
 
