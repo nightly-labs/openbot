@@ -1113,6 +1113,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const thread = this.#threads.get(sessionId);
     if (!thread) return;
     this.#threads.detach(thread);
+    this.#mcpStarted(thread);
     this.#stopThreadSubagents(thread.id);
     thread.mcp.close();
     Effect.runFork(thread.relays);
@@ -1155,10 +1156,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #noteMcpStarted(sessionId: string): void {
     const thread = this.#threads.get(sessionId);
-    if (thread) {
-      this.#mcpStarted(thread);
-      return;
-    }
+    if (thread) this.#mcpStarted(thread);
     const now = Date.now();
     for (const [id, at] of this.#startedMcpSessions)
       if (now - at >= UNCLAIMED_MCP_FAILURE_MS) this.#startedMcpSessions.delete(id);
@@ -4697,7 +4695,6 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
       const thread = this.#threads.get(failure.sessionId);
       if (thread) {
-        this.#mcpStarted(thread);
         this.#reportMcpServerFailure(thread, failure);
         return;
       }
