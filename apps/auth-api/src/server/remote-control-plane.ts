@@ -3144,7 +3144,8 @@ export class RemoteControlPlane {
         ]),
       );
       const endedHosts = new Set((ended?.results ?? []).map((row) => row.host_id));
-      yield* Effect.forEach(endedHosts, (hostId) => this.#hostChanged(hostId), {
+      yield* this.#hostTruthChanged([...endedHosts]);
+      yield* Effect.forEach(endedHosts, (hostId) => this.#hostChanged(hostId, false), {
         concurrency: "unbounded",
         discard: true,
       });
@@ -4980,8 +4981,11 @@ export class RemoteControlPlane {
     hostIds: readonly string[],
   ): Effect.fn.Return<void, never, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
-    if (!dependencies.hostTruth || hostIds.length === 0) return;
-    yield* dependencies.hostTruth.sync(hostIds, dependencies.now());
+    const hostTruth = dependencies.hostTruth;
+    if (!hostTruth || hostIds.length === 0) return;
+    const sync = Effect.suspend(() => hostTruth.sync(hostIds, dependencies.now()));
+    if (!dependencies.schedule) return yield* sync;
+    dependencies.schedule(sync);
   });
 
   readonly #compareHostTruth = Effect.fn("RemoteControlPlane.compareHostTruth")(function* (

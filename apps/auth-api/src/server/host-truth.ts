@@ -12,7 +12,7 @@ import type {
 type HostTruthMode = "shadow" | "compare";
 
 export const HOST_TRUTH_RETRY_TARGETS = JSON.stringify(["host-truth:"]);
-export const HOST_TRUTH_MAX_ATTEMPTS = 8;
+const HOST_TRUTH_MAX_ATTEMPTS = 8;
 const HOST_TRUTH_RETRY_MS = 30_000;
 const HOST_TRUTH_RETRY_CAP_MS = 60 * 60_000;
 const HOST_TRUTH_RETRY_JITTER_MS = 15_000;

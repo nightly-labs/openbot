@@ -61,7 +61,7 @@ export interface HostTruthCopy {
 
 export const HOST_TRUTH_TABLES = ["truth_host", "truth_membership", "truth_session", "truth_difference"] as const;
 
-export const HOST_TRUTH_ENDING_MS = 5 * 60_000;
+const HOST_TRUTH_ENDING_MS = 5 * 60_000;
 
 const HOST_FIELDS = [
   "owner_user_id",
