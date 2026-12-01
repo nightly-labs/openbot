@@ -73,8 +73,11 @@ function place(text: string, placements: readonly Placement[]): string {
       continue;
     }
     const expression = (lines[condition] ?? "").slice("        if: ".length).trim();
-    const inner =
+    const unwrapped =
       expression.startsWith("${{") && expression.endsWith("}}") ? expression.slice(3, -2).trim() : expression;
+    const inner = unwrapped
+      .replace(/^\((.*)\) && matrix\.shard == \d+$/, "$1")
+      .replace(/^matrix\.shard == \d+$/, "true");
     lines[condition] = `        if: \${{ (${inner}) && (matrix.shard == ${shard} || matrix.shard == 0) }}`;
   }
   return lines.join("\n");
@@ -106,13 +109,21 @@ for (const [id, job] of Object.entries(workflow.jobs)) {
     if (index < first || step.uses === PASS_ACTION) return;
     if (usesShard(step)) {
       blockShard = shardOf(step);
+      if (blockShard !== undefined && !String(step.if).includes("matrix.shard == 0")) {
+        if (fix && step.name !== undefined) placements.push({ job: id, step: step.name, shard: blockShard });
+        else
+          problems.push(
+            `${id}: "${label(step, index)}" has no "|| matrix.shard == 0", so it does not run on ubuntu-latest. ` +
+              'Run "bun run check:ci-shards --fix". See docs/ci-runners.md#speed.',
+          );
+      }
       return;
     }
     const name = label(step, index);
     if (!fix || step.name === undefined) {
       problems.push(
-        `${id}: "${name}" runs in every shard. Run "bun run check:ci-shards --fix", or add "matrix.shard == <n>" to ` +
-          "its if:. See docs/ci-runners.md#speed.",
+        `${id}: "${name}" runs in every shard. Run "bun run check:ci-shards --fix", or add ` +
+          '"matrix.shard == <n> || matrix.shard == 0" to its if:. See docs/ci-runners.md#speed.',
       );
       return;
     }
