@@ -48,4 +48,7 @@ export const messages = {
   "error.voice.live.off": "A voz ao vivo do Codex está desativada. Ative-a em Definições → Voz.",
   "error.voice.server.modelUnsupported":
     "{host} não consegue transcrever com {model}. Em Definições → Voz, escolha outro modelo de ditado para o servidor de voz.",
+  "error.voice.server.speechModelUnsupported":
+    "{host} não consegue ler as respostas em voz alta com {model}. Em Definições → Voz, escolha outro modelo de respostas faladas para o servidor de voz.",
+  "error.voice.server.noModels": "{host} não tem modelos para ditado ou respostas faladas. Verifique o endereço.",
 } as const satisfies PartialTranslation<typeof source>;

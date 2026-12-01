@@ -47,4 +47,7 @@ export const messages = {
   "error.voice.live.off": "Codex canlı ses kapalı. Ayarlar → Ses bölümünden açın.",
   "error.voice.server.modelUnsupported":
     "{host}, {model} ile yazıya dökemiyor. Ayarlar → Ses bölümünde ses sunucusu için başka bir dikte modeli seçin.",
+  "error.voice.server.speechModelUnsupported":
+    "{host}, {model} ile yanıtları sesli okuyamıyor. Ayarlar → Ses bölümünde ses sunucusu için başka bir sesli yanıt modeli seçin.",
+  "error.voice.server.noModels": "{host} dikte veya sesli yanıtlar için model sunmuyor. Adresi kontrol edin.",
 } as const satisfies PartialTranslation<typeof source>;

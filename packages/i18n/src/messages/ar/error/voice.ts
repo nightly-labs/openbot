@@ -50,4 +50,7 @@ export const messages = {
   "error.voice.server.tooLarge": "الرد من {host} كبير جدًا.",
   "error.voice.server.modelUnsupported":
     "لا يستطيع {host} التفريغ النصي باستخدام {model}. في الإعدادات ← الصوت، اختر نموذج إملاء آخر لخادم الصوت.",
+  "error.voice.server.speechModelUnsupported":
+    "لا يستطيع {host} قراءة الردود بصوت عالٍ باستخدام {model}. في الإعدادات ← الصوت، اختر نموذج ردود منطوقة آخر لخادم الصوت.",
+  "error.voice.server.noModels": "لا يعرض {host} أي نماذج للإملاء أو للردود المنطوقة. تحقّق من العنوان.",
 } as const satisfies PartialTranslation<typeof source>;

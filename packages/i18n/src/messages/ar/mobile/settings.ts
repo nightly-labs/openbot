@@ -509,6 +509,7 @@ export const messages = {
   "mobile.settings.voice.server.dictation": "الإملاء",
   "mobile.settings.voice.server.speech": "الردود المنطوقة",
   "mobile.settings.voice.server.missing": "غير موجود على هذا الخادم",
+  "mobile.settings.voice.server.other": "نماذج أخرى على هذا الخادم",
   "mobile.settings.voice.server.saveFailed": "تعذّر حفظ خادم الصوت.",
   "mobile.settings.voice.server.remove": "إزالة خادم الصوت",
   "mobile.settings.voice.server.removeTitle": "هل تريد إزالة خادم الصوت؟",

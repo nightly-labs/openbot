@@ -5679,6 +5679,7 @@
   "mobile.settings.voice.server.dictationReady": ["nl"],
   "mobile.settings.voice.server.footer": ["nl"],
   "mobile.settings.voice.server.missing": ["nl"],
+  "mobile.settings.voice.server.other": ["nl"],
   "mobile.settings.voice.server.notSetUp": ["nl"],
   "mobile.settings.voice.server.probeFailed": ["nl"],
   "mobile.settings.voice.server.remove": ["nl"],
@@ -6541,6 +6542,7 @@
     "zh"
   ],
   "settings.voice.server.route.missing": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
+  "settings.voice.server.route.other": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "settings.voice.server.route.speech": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "settings.voice.server.route.speechModel": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "settings.voice.server.route.voice": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],

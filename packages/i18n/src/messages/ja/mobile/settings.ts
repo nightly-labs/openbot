@@ -488,6 +488,7 @@ export const messages = {
   "mobile.settings.voice.server.dictation": "音声入力",
   "mobile.settings.voice.server.speech": "読み上げ",
   "mobile.settings.voice.server.missing": "このサーバーにはありません",
+  "mobile.settings.voice.server.other": "このサーバーのその他のモデル",
   "mobile.settings.voice.server.saveFailed": "音声サーバーを保存できませんでした。",
   "mobile.settings.voice.server.remove": "音声サーバーを削除",
   "mobile.settings.voice.server.removeTitle": "音声サーバーを削除しますか？",

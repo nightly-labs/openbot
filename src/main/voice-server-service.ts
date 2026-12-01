@@ -168,8 +168,9 @@ export class VoiceServerService extends EventEmitter<VoiceServerEvents> {
     const { server } = this.#preferences.get();
     const routes = server?.routes;
     if (!server || !routes?.speech || !routes.speechModel || !routes.voice) return yield* routeOff();
+    const model = routes.speechModel;
     const body = JSON.stringify({
-      model: routes.speechModel,
+      model,
       input: text,
       voice: routes.voice,
       response_format: "wav",
@@ -187,6 +188,13 @@ export class VoiceServerService extends EventEmitter<VoiceServerEvents> {
             return audio ? Effect.succeed(audio) : Effect.fail(invalidAudio(host));
           }),
         ),
+      (status) =>
+        status === 404
+          ? sourceText("error.voice.server.speechModelUnsupported", {
+              host: voiceServerHost(server.address),
+              model: shortVoiceServerModel(model),
+            })
+          : null,
     ).pipe(Effect.mapError((failure) => new VoiceOperationError({ cause: new Error(failure.message) })));
   }).bind(this);
 
@@ -348,15 +356,21 @@ function listModels(fetcher: typeof fetch, target: ServerTarget): Effect.Effect<
     const body = yield* exchange(fetcher, target, "models", { method: "GET" }, PROBE_TIMEOUT_MS, (response, host) =>
       readJson(response, host, LIST_BODY_LIMIT),
     );
+    const host = voiceServerHost(target.address);
     const lists = voiceServerModelLists(body);
     if (!lists)
       return yield* new VoiceServerFailure({
         field: "address",
-        message: sourceText("error.provider.discoveryInvalid", { host: voiceServerHost(target.address) }),
+        message: sourceText("error.provider.discoveryInvalid", { host }),
       });
-    const { transcription, speech } = lists;
-    const voices = speech.length > 0 ? yield* listVoices(fetcher, target) : [];
-    return { transcription, speech, voices };
+    const { transcription, speech, other } = lists;
+    if (transcription.length + speech.length + other.length === 0)
+      return yield* new VoiceServerFailure({
+        field: "address",
+        message: sourceText("error.voice.server.noModels", { host }),
+      });
+    const voices = speech.length + other.length > 0 ? yield* listVoices(fetcher, target) : [];
+    return { transcription, speech, other, voices };
   });
 }
 

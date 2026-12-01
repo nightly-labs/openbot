@@ -815,6 +815,7 @@ export const messages = {
   "settings.voice.server.route.speechModel": "نموذج الردود المنطوقة",
   "settings.voice.server.route.voice": "الصوت",
   "settings.voice.server.route.missing": "غير موجود على هذا الخادم",
+  "settings.voice.server.route.other": "نماذج أخرى على هذا الخادم",
   "settings.voice.server.connect": "اتصال",
   "settings.voice.server.connecting": "جارٍ الاتصال…",
   "settings.voice.server.probeFailed": "تعذّر الاتصال بخادم الصوت.",

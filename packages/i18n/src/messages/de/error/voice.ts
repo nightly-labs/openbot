@@ -51,4 +51,8 @@ export const messages = {
   "error.voice.live.off": "Codex-Live-Sprache ist aus. Schalte sie unter Einstellungen → Diktat ein.",
   "error.voice.server.modelUnsupported":
     "{host} kann mit {model} nicht transkribieren. Wähle in den Einstellungen ein anderes Diktatmodell für den Sprachserver.",
+  "error.voice.server.speechModelUnsupported":
+    "{host} kann mit {model} keine Antworten vorlesen. Wähle in den Einstellungen ein anderes Modell für gesprochene Antworten für den Sprachserver.",
+  "error.voice.server.noModels":
+    "{host} bietet keine Modelle für Diktat oder gesprochene Antworten. Prüfe die Adresse.",
 } as const satisfies PartialTranslation<typeof source>;

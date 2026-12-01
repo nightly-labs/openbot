@@ -594,6 +594,7 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.voice.server.dictation": "Dictation",
   "mobile.settings.voice.server.speech": "Spoken replies",
   "mobile.settings.voice.server.missing": "Not on this server",
+  "mobile.settings.voice.server.other": "Other models on this server",
   "mobile.settings.voice.server.saveFailed": "Could not save the voice server.",
   "mobile.settings.voice.server.remove": "Remove voice server",
   "mobile.settings.voice.server.removeTitle": "Remove the voice server?",

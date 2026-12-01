@@ -260,13 +260,13 @@ export async function probeVoiceServer(address: string, apiKey: string | null): 
     await exchange(target, "models", { method: "GET" }, PROBE_TIMEOUT_MS, LIST_BODY_LIMIT, asText),
     voiceServerModelLists,
   );
-  if (!lists)
-    throw new VoiceServerError(
-      "address",
-      sourceText("error.provider.discoveryInvalid", { host: voiceServerHost(address) }),
-    );
-  const voices = lists.speech.length > 0 ? await listVoices(target) : [];
-  return { ...lists, voices };
+  const host = voiceServerHost(address);
+  if (!lists) throw new VoiceServerError("address", sourceText("error.provider.discoveryInvalid", { host }));
+  const { transcription, speech, other } = lists;
+  if (transcription.length + speech.length + other.length === 0)
+    throw new VoiceServerError("address", sourceText("error.voice.server.noModels", { host }));
+  const voices = speech.length + other.length > 0 ? await listVoices(target) : [];
+  return { transcription, speech, other, voices };
 }
 
 async function savedTarget(): Promise<{ server: VoiceServer; target: Target }> {
@@ -339,6 +339,13 @@ export async function voiceServerSpeech(text: string, signal: AbortSignal, voice
     SPEECH_BODY_LIMIT,
     asBytes,
     signal,
+    (status) =>
+      status === 404
+        ? sourceText("error.voice.server.speechModelUnsupported", {
+            host: voiceServerHost(server.address),
+            model: shortVoiceServerModel(speechModel),
+          })
+        : null,
   );
   const audio = decodeVoiceServerWav(wav);
   if (!audio)
