@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
-import { BILLING_D1_TABLES } from "../src/server/billing-d1-tables";
+import { BILLING_D1_TABLES, billingD1InsertRows, billingD1RowJson } from "../src/server/billing-d1-tables";
 import { migratedBillingDatabase, migratedDatabase, migration } from "./sqlite-d1";
 
 const databases: DatabaseSync[] = [];
@@ -185,17 +185,10 @@ describe("billing D1 schema 0001", () => {
     const billing = tracked(migratedBillingDatabase());
     for (const entry of BILLING_D1_TABLES) {
       const rows = main
-        .prepare(
-          `SELECT json_object(${entry.columns.map((column) => `'${column}', ${column}`).join(", ")}) AS row FROM ${entry.name}`,
-        )
+        .prepare(`SELECT ${billingD1RowJson(entry)} AS row FROM ${entry.name}`)
         .all()
         .map((row) => String(row.row));
-      const values = entry.columns.map((column) => `json_extract(value, '$.${column}')`).join(", ");
-      billing
-        .prepare(
-          `INSERT OR REPLACE INTO ${entry.name} (${entry.columns.join(", ")}) SELECT ${values} FROM json_each(?1)`,
-        )
-        .run(`[${rows.join(",")}]`);
+      billing.prepare(billingD1InsertRows(entry)).run(`[${rows.join(",")}]`);
       const read = (database: DatabaseSync) =>
         database
           .prepare(
