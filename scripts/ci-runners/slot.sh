@@ -5,7 +5,7 @@ SLOT=$1
 VMS="$STATE/vms"
 OVERLAY="$VMS/slot$SLOT.qcow2"
 ENVFILE="$VMS/slot$SLOT.env"
-NAME="openbot-ci-$SLOT-$(date -u +%Y%m%d%H%M%S)"
+NAME="$RUNNER_PREFIX-s$SLOT-$(date -u +%Y%m%d%H%M%S)"
 TOKEN=$(cat /etc/openbot-ci/github-token)
 mkdir -p "$VMS"
 
@@ -42,4 +42,18 @@ timeout "$JOB_TIMEOUT" qemu-system-x86_64 -name "$NAME" -machine q35,accel=kvm -
   -device virtio-balloon-pci,free-page-reporting=on \
   -drive "file=$ENVFILE,if=virtio,format=raw,readonly=on" \
   -display none -monitor none -serial "file:$VMS/slot$SLOT.console.log" &
-wait $!
+VM_PID=$!
+sleep 1
+QEMU_PID=$(pgrep -P "$VM_PID" || true)
+STARTED=$SECONDS
+PEAK_KB=0
+CPU_TICKS=0
+while kill -0 "$VM_PID" 2>/dev/null; do
+  if [ -n "$QEMU_PID" ]; then
+    PEAK_KB=$(awk '/^VmHWM/ {print $2}' "/proc/$QEMU_PID/status" 2>/dev/null || echo "$PEAK_KB")
+    CPU_TICKS=$(awk '{print $14 + $15}' "/proc/$QEMU_PID/stat" 2>/dev/null || echo "$CPU_TICKS")
+  fi
+  sleep 10
+done
+wait "$VM_PID" || true
+echo "vm stats: runner=$NAME lifetime=$((SECONDS - STARTED))s cpu=$((CPU_TICKS / $(getconf CLK_TCK)))s peak_rss=$((PEAK_KB / 1024))MB"

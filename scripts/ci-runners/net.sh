@@ -29,6 +29,9 @@ iptables -A OPENBOT-CI-FWD -i "$BRIDGE" -o "$WAN" -j ACCEPT
 iptables -A OPENBOT-CI-FWD -i "$BRIDGE" -j DROP
 iptables -A OPENBOT-CI-FWD -o "$BRIDGE" -j DROP
 iptables -C FORWARD -j OPENBOT-CI-FWD 2>/dev/null || iptables -I FORWARD 1 -j OPENBOT-CI-FWD
+if iptables -L DOCKER-USER -n >/dev/null 2>&1; then
+  iptables -C DOCKER-USER -i "$BRIDGE" -j OPENBOT-CI-FWD 2>/dev/null || iptables -I DOCKER-USER 1 -i "$BRIDGE" -j OPENBOT-CI-FWD
+fi
 
 iptables -t nat -C POSTROUTING -s "$SUBNET" -o "$WAN" -j MASQUERADE 2>/dev/null \
   || iptables -t nat -A POSTROUTING -s "$SUBNET" -o "$WAN" -j MASQUERADE

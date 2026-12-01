@@ -7,6 +7,8 @@ After=openbot-ci-net.service
 ExecStart=/opt/openbot-ci/slot.sh %i
 Restart=always
 RestartSec=10
+CPUWeight=50
+OOMScoreAdjust=500
 TimeoutStopSec=60
 
 [Install]

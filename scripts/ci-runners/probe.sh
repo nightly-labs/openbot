@@ -6,6 +6,18 @@ OVERLAY="$VMS/probe.qcow2"
 ENVFILE="$VMS/probe.env"
 MNT=$(mktemp -d)
 PUBLIC_IP=$(ip -4 -o addr show "$(ip route show default | awk '{print $5; exit}')" | awk '{print $4}' | cut -d/ -f1)
+PORTS=$(ss -tlnH | awk '{print $4}' | sed 's/.*://' | sort -un)
+BRIDGE_IPS=$(ip -4 -o addr show | awk -v br="$BRIDGE" '$2 != br && $2 != "lo" {split($4, a, "/"); print a[1]}' | grep -v "^$PUBLIC_IP$")
+PROBES=""
+for port in $PORTS; do
+  PROBES+="probe public-ip-$port 'nc -z -w2 $PUBLIC_IP $port'"$'\n'
+  PROBES+="probe gateway-$port 'nc -z -w2 $GATEWAY $port'"$'\n'
+done
+for ip in $BRIDGE_IPS; do
+  PROBES+="probe host-address-$ip 'ping -c1 -W2 $ip'"$'\n'
+done
+OTHER_VM=10.88.0.11
+ping -c1 -W2 "$OTHER_VM" >/dev/null 2>&1 && echo "CONTROL host reaches $OTHER_VM" || echo "CONTROL host does not reach $OTHER_VM: the other-vm line proves nothing"
 
 qemu-img create -q -f qcow2 -b "$(readlink -f "$STATE/images/base.qcow2")" -F qcow2 "$OVERLAY"
 modprobe nbd max_part=8
@@ -24,14 +36,9 @@ printf 'nameserver 1.1.1.1\n' > /etc/resolv.conf
 probe() { if timeout 5 bash -c "\$2" >/dev/null 2>&1; then echo "PROBE \$1 OPEN"; else echo "PROBE \$1 BLOCKED"; fi; }
 probe github-https 'curl -fsS -o /dev/null https://api.github.com'
 probe npm-registry 'curl -fsS -o /dev/null https://registry.npmjs.org/'
-probe gateway-ssh 'nc -z -w3 $GATEWAY 22'
-probe gateway-iota-8080 'nc -z -w3 $GATEWAY 8080'
 probe gateway-ping 'ping -c1 -W2 $GATEWAY'
-probe public-ip-ssh 'nc -z -w3 $PUBLIC_IP 22'
-probe public-ip-iota-8080 'nc -z -w3 $PUBLIC_IP 8080'
-probe public-ip-metrics-9184 'nc -z -w3 $PUBLIC_IP 9184'
-probe docker0-gateway 'nc -z -w3 172.17.0.1 22'
-probe other-vm 'ping -c1 -W2 10.88.0.11'
+$PROBES
+probe other-vm 'ping -c1 -W2 $OTHER_VM'
 echo "PROBE nproc=\$(nproc) mem_mb=\$(free -m | awk '/Mem:/{print \$2}') disk=\$(df -h / | awk 'NR==2{print \$2}')"
 echo "PROBE tools \$(for t in git bun node xvfb-run xdotool sqlite3 ffmpeg python3 zip jq; do command -v \$t >/dev/null && printf '%s:ok ' \$t || printf '%s:missing ' \$t; done)"
 echo "PROBE runner \$(ls /home/runner/actions-runner/bin/Runner.Listener 2>/dev/null && cat /home/runner/actions-runner/.env | tr '\n' ' ')"
@@ -44,7 +51,7 @@ umount "$MNT"; qemu-nbd -d /dev/nbd7 >/dev/null; rmdir "$MNT"
 truncate -s 16K "$ENVFILE"
 timeout 5m qemu-system-x86_64 -machine q35,accel=kvm -cpu host -smp "$VCPUS" -m "$MEMORY_MB" -no-reboot \
   -drive "file=$OVERLAY,if=virtio,cache=unsafe" \
-  -netdev tap,id=n0,ifname=ocitap12,script=no,downscript=no -device virtio-net-pci,netdev=n0 \
+  -netdev tap,id=n0,ifname=ocitap$SLOTS,script=no,downscript=no -device virtio-net-pci,netdev=n0 \
   -drive "file=$ENVFILE,if=virtio,format=raw,readonly=on" \
   -display none -monitor none -serial "file:$VMS/probe.console.log" -serial "file:$VMS/probe.out"
 cat "$VMS/probe.out"; rm -f "$VMS/probe.out"

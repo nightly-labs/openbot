@@ -26,9 +26,23 @@ The `openbot-ci` runners have only the label `openbot-ci`. They do not have `sel
 NorbiAI review (`runs-on: [self-hosted]`) never runs on them, and the six CI jobs never run on the
 Macs.
 
-## How the host works
+## Hosts
 
-The host is the SSH host `openbot-ci`. It also runs other services. Do not stop or change them.
+Each host also runs a validator or a node. Do not stop or change those services. The runners get
+what is left after the peak memory use of the last 7 days (sysstat), with headroom.
+
+| SSH host | CPU, memory | Also runs | Slots | `RUNNER_PREFIX` |
+| --- | --- | --- | --- | --- |
+| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 12 | `openbot-ci-1` |
+| `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (20 GB, no history before 2026-12-01) | 4 | `openbot-ci-2` |
+| `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 13 GB) | 5 | `openbot-ci-3` |
+
+The runner units have `CPUWeight=50`, so the other services get the CPU first. They have
+`OOMScoreAdjust=500`, so when the host is out of memory, the kernel stops a CI VM and not the other
+services. After each VM, the slot writes a `vm stats:` line to its journal with the CPU time and the
+peak memory of the VM. Use these lines before you add slots.
+
+## How a host works
 
 - Each slot (`openbot-ci-runner@<n>.service`) is a loop. It asks GitHub for a one-time runner
   configuration (JIT), makes a new disk from the base image, and starts a KVM VM. The VM runs one
@@ -36,10 +50,11 @@ The host is the SSH host `openbot-ci`. It also runs other services. Do not stop 
 - The VM reads its address and its JIT configuration from a small read-only second disk
   (`/dev/vdb`). The Ubuntu cloud kernel does not have `qemu_fw_cfg`.
 - Each VM has 2 CPUs, 7 GB of memory and an 80 GB disk (`/etc/openbot-ci/config`). The job user
-  `runner` has `sudo`.
+  `runner` has `sudo`. Runner names are `<RUNNER_PREFIX>-s<slot>-<time>`.
 - `openbot-ci-net.service` makes the bridge `ocibr0` (`10.88.0.0/24`) with one isolated port for
   each slot. A VM can open connections to the internet only. It cannot reach the host, private
-  address ranges, or another VM. IPv6 is off on the bridge.
+  address ranges, Docker networks, or another VM. IPv6 is off on the bridge. When Docker is
+  installed, `DOCKER-USER` also sends VM traffic to the same rules.
 - `openbot-ci-image.timer` builds a new base image each Sunday with the newest GitHub Actions
   runner. A running VM keeps its old base image. The build keeps the two newest images and each
   image that a running VM uses.
@@ -51,7 +66,8 @@ Read and write". It never goes into a VM.
 
 ## Install
 
-Copy `scripts/ci-runners/` to the host and run these commands as root. The second command reads
+Copy `scripts/ci-runners/` to the host and run these commands as root. Set `SLOTS` and
+`RUNNER_PREFIX` in `/etc/openbot-ci/config` after `install.sh`. The `install -m 600` command reads
 the token: paste it, then type Ctrl-D.
 
 ```sh
@@ -59,22 +75,27 @@ the token: paste it, then type Ctrl-D.
 install -m 600 /dev/stdin /etc/openbot-ci/github-token
 systemctl enable --now openbot-ci-net.service
 /opt/openbot-ci/build-image.sh
+systemctl start openbot-ci-runner@1
 /opt/openbot-ci/probe.sh
 systemctl enable --now openbot-ci-runner@{1..12} openbot-ci-image.timer
 ```
 
-`probe.sh` starts one VM and prints which addresses it can reach. GitHub and npm must be `OPEN`.
-All other lines must be `BLOCKED`. It uses the port of slot 12, so stop that slot first when the
-slots run.
+`probe.sh` starts one VM on the port of the last slot and prints which addresses it can reach:
+each port that the host listens on, each other address of the host, and the VM of slot 1. GitHub
+and npm must be `OPEN`. All other lines must be `BLOCKED`. The `CONTROL` line shows that the host
+reaches slot 1, so `other-vm BLOCKED` proves that VMs cannot reach each other. When all slots run,
+stop the last slot first.
 
-To change the number of slots, change `SLOTS` in `/etc/openbot-ci/config`, restart
-`openbot-ci-net.service`, and enable or disable `openbot-ci-runner@<n>`.
+To change the number of slots, change `SLOTS` in `/etc/openbot-ci/config`, run
+`/opt/openbot-ci/net.sh`, and enable or disable `openbot-ci-runner@<n>`. Do not restart
+`openbot-ci-net.service` while jobs run: the slots require it and restart with it.
 
 ## Operations
 
 ```sh
 systemctl list-units 'openbot-ci-*'
 journalctl -u openbot-ci-runner@3
+journalctl -u 'openbot-ci-runner@*' -o cat | grep 'vm stats'
 tail -f /var/lib/openbot-ci/vms/slot3.console.log
 systemctl start openbot-ci-image.service
 ```
