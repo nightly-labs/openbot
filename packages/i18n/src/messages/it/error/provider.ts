@@ -99,6 +99,9 @@ export const messages = {
   "error.provider.runtimeReplacing": "Impossibile installare il runtime perché un'altra istanza lo sta sostituendo.",
   "error.provider.runtimeFilesInUse":
     "Impossibile installare il runtime perché un altro programma ha aperto i suoi file. Chiudilo e riprova.",
+  "error.provider.runtimeInstallFailed":
+    "Il download è completo, ma OpenBot non è riuscito a installare i file. Un antivirus o un altro programma può bloccarli. Riprova.",
+  "error.provider.runtimeSetupFailed": "OpenBot non è riuscito a completare la configurazione. Riprova.",
   "error.provider.metadataHttp": "Download dei metadati del runtime non riuscito con HTTP {status}.",
   "error.provider.metadataIntegrity": "I metadati del runtime non hanno superato il controllo di integrità.",
   "error.provider.diskSpace": "Non c'è abbastanza spazio libero su disco per questo provider.",
@@ -192,6 +195,8 @@ export const messages = {
     "{provider} non ha aperto una nuova chat in tempo, quindi questo messaggio non è iniziato. Sul computer che esegue OpenBot, apri Provider, seleziona {provider} e fai clic su Riavvia. Poi riprova.",
   "error.provider.sessionResumeTimedOut":
     "{provider} non ha aperto questa chat in tempo, quindi questo messaggio non è iniziato. Sul computer che esegue OpenBot, apri Provider, seleziona {provider} e fai clic su Riavvia. Poi riprova.",
+  "error.provider.acpSessionOpenTimedOut":
+    "{provider} non ha aperto questa chat in tempo, quindi questo messaggio non è iniziato. Invia di nuovo il messaggio.",
   "error.provider.serviceUnreachable":
     "{provider} non riesce a connettersi al suo servizio. Controlla la connessione a internet. OpenBot riproverà.",
   "error.provider.serviceUnreachableRefresh":
@@ -324,6 +329,8 @@ export const messages = {
     "{provider} ha ricevuto i risultati dai compagni di squadra, poi ha terminato il turno senza risposta. Chiedi all'agente di continuare.",
   "error.provider.noAnswerAfterSteps":
     "{provider} ha eseguito alcuni passaggi, poi ha chiuso il turno senza risposta. Chiedi all'agente cosa ha fatto prima di inviare di nuovo la stessa richiesta.",
+  "error.provider.stepsWithoutAnswer":
+    "{provider} ha eseguito alcuni passaggi, ma non ha risposto. Chiedi all'agente cosa ha fatto prima di riprovare.",
   "error.provider.acpRefusedNoReason": "{provider} si è fermato senza risposta. Invia di nuovo il messaggio.",
   "error.provider.channelNoAnswer":
     "{provider} ha terminato il turno senza risposta. Nel canale, fai clic su Continua per eseguire di nuovo l'attività, o su Riassegna per darla a un altro membro.",
@@ -358,6 +365,8 @@ export const messages = {
     "Il servizio Gemini di Google non ha completato la richiesta. Riprova tra qualche minuto.\n{detail}",
   "error.provider.antigravitySignInRefused":
     "Google non ha accettato l'accesso a Gemini per questa richiesta. Invia di nuovo il messaggio. Se l'errore continua, riconnetti Gemini in Impostazioni.\n{detail}",
+  "error.provider.antigravityToolFormatRefused":
+    "Gemini non riesce a leggere il formato di input di uno strumento di una delle tue app, quindi questo agente non ha risposto. In Marketplace, App, disattiva un'app alla volta e invia di nuovo il messaggio, oppure scegli un modello di un altro provider.",
   "error.provider.antigravityRequestRejected":
     "Gemini ha rifiutato questa richiesta. Scegli un altro modello, poi invia di nuovo il messaggio. Se non funziona ancora, inizia una nuova chat.\n{detail}",
   "error.provider.antigravityNetwork":
@@ -393,6 +402,8 @@ export const messages = {
     "Cursor non è riuscito a connettersi al suo server con il tuo accesso. Controlla la connessione a Internet, poi accedi di nuovo a Cursor.",
   "error.provider.cursorNoModels":
     "Cursor non ha inviato l’elenco dei modelli. Scegli «Connetti» per accedere di nuovo a Cursor. Se questo messaggio resta, controlla che il tuo piano Cursor includa dei modelli.",
+  "error.provider.geminiNoModels":
+    "Gemini non ha inviato l’elenco dei modelli. Scegli «Connetti» per accedere di nuovo con Google. Se questo messaggio resta, controlla che il tuo account Google possa usare Gemini.",
   "error.provider.clineArchivePath": "L'archivio di Cline ha un percorso inatteso.",
   "error.provider.clinePackageMismatch": "Il pacchetto di Cline non corrisponde al catalogo dei runtime.",
   "error.provider.clineChecksum": "Checksum del runtime di Cline non corrispondente.",
@@ -421,6 +432,8 @@ export const messages = {
   "error.provider.hermesSignIn": "Accedi con Nous Portal o esegui `hermes setup` in un terminale per usare Hermes.",
   "error.provider.hermesTurnFailed":
     "Hermes non è riuscito a completare questo turno. Se la risposta indica un motivo, segui le sue indicazioni. Altrimenti un server MCP di questo agente potrebbe non essere disponibile: controllalo in Marketplace, App, poi invia di nuovo il messaggio.",
+  "error.provider.hermesProviderFailed":
+    "Hermes non è riuscito a completare questo turno perché il provider del modello ha restituito un errore. Segui il messaggio del provider qui sotto, oppure scegli un altro modello per questo agente, poi invia di nuovo il messaggio.\n{detail}",
   "error.provider.hermesRefused":
     "Hermes ha rifiutato questo messaggio prima di iniziare. Invialo di nuovo. Se Hermes rifiuta ogni messaggio, riavvia OpenBot sul computer che esegue questo agente.",
   "error.provider.hermesConnectionLost":
@@ -452,6 +465,10 @@ export const messages = {
     "{provider} ha bloccato questo messaggio per le sue regole di sicurezza: {reason} L'agente non vede più questo messaggio, quindi non blocca i tuoi prossimi messaggi. Invia di nuovo la richiesta con parole diverse.",
   "error.provider.codexSafetyBlockedKept":
     "{provider} ha bloccato questo messaggio per le sue regole di sicurezza: {reason} Se {provider} blocca anche i tuoi prossimi messaggi, avvia una nuova chat.",
+  "error.provider.claudeSafetyBlocked":
+    "{provider} ha bloccato questo messaggio per le sue regole di sicurezza. L'agente non vede più questo messaggio, quindi non blocca i tuoi prossimi messaggi. Invia di nuovo la richiesta con parole diverse.",
+  "error.provider.claudeSafetyBlockedKept":
+    "{provider} ha bloccato questo messaggio per le sue regole di sicurezza. Se {provider} blocca anche i tuoi prossimi messaggi, avvia una nuova chat.",
   "error.provider.codexAudioRefused":
     "Questo modello non può ascoltare l'audio, quindi non ha accettato il suono di questa chat. OpenBot ha avviato una nuova sessione Codex con la cronologia della chat. Per continuare, invia di nuovo la richiesta e chiedi all'agente di lavorare senza il suono. Per controllare il suono, scegli nel menu dei modelli dell'agente un modello che può ascoltare l'audio.",
   "error.provider.codexAccountSettingsUnreadable":

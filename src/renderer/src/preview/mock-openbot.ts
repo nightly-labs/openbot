@@ -255,6 +255,7 @@ import { createMockCredits } from "./mock-credits";
 import { type MockCrmSeed, mockCrm } from "./mock-crm";
 import { createMockEvents } from "./mock-events";
 import { createMockGitHubConnector } from "./mock-github-connector";
+import { createMockHostAgentLimit } from "./mock-host-agent-limit";
 import { createMockHostPersonality } from "./mock-host-personality";
 import { createMockHostSignalHome } from "./mock-host-signal-home";
 import { createMockHostTimezone } from "./mock-host-timezone";
@@ -1677,7 +1678,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           if (!enabled) return rest;
           const inUse = row.accounts?.find((account) => !leftOut.includes(account.id))?.id ?? null;
           const kept = strategy ?? old?.strategy;
-          return { ...rest, accountPool: { leftOut: [...leftOut], inUse, ...(kept ? { strategy: kept } : {}) } };
+          return {
+            ...rest,
+            accountPool: { leftOut: [...leftOut], inUse, ...(kept ? { strategy: kept } : {}), accountModels: true },
+          };
         }),
       };
       return clone(agentStatus);
@@ -3737,6 +3741,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       ...createMockHostSignalHome(),
       ...createMockHostVoiceModel(),
       ...hostTurnLimits,
+      ...createMockHostAgentLimit(() => agents.length),
       ...createMockHostPersonality(),
       getAgentMemoryLimit: async () => hostAgentMemoryLimit(agentMemoryLimit),
       setAgentMemoryLimit: async (limit) => {

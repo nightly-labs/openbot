@@ -776,6 +776,7 @@ function registerIpcHandlers({
   teamStore,
   serverTimezone,
   hostTurnLimits,
+  hostAgentLimit,
   serverPersonality,
   promptCacheTtl,
   claudeUserSetup,
@@ -1064,6 +1065,7 @@ function registerIpcHandlers({
       voiceModel: hostVoiceModel,
       signalHome: hostSignalHome,
       hostTurnLimits,
+      hostAgentLimit,
       serverPersonality,
       agentMemoryLimit,
       memoryReview,
@@ -1583,7 +1585,8 @@ if (!hasSingleInstanceLock) {
         forwardVoiceServerSettings,
         forwardWorkflowNotice,
         forwardAccountCreditsChanged: () => forwardAgentEvent(LOCAL_SERVER_ID, { type: "openbot-credits-changed" }),
-        prepareForUpdateInstall,
+        prepareForUpdateInstall: ({ staged }) =>
+          prepareForUpdateInstall(staged ? SHUTDOWN_DEADLINE_MS : UPDATE_INSTALL_TIMEOUT_MS),
         quitting: () => quitStarted,
       });
       services = built;

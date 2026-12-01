@@ -12,6 +12,7 @@ import { adminTokenMatches } from "./admin-token";
 import { AgentMarketplace, AgentMarketplaceError } from "./agent-marketplace";
 import { AgentTemplates } from "./agent-templates";
 import { type FcmRelaySender, sharedFcmSender } from "./android-notification-relay";
+import { apnsProviderTokenSource } from "./apns-provider-token";
 import {
   AuthOperationError,
   AuthService,
@@ -94,6 +95,10 @@ function accountAnalytics(bindings: WorkerBindings): AccountAnalytics {
     database: bindings.DB,
   });
   return withAccountLiveCredits(analytics, bindings, schedule);
+}
+
+export function requestAccountAnalytics(): AccountAnalytics {
+  return accountAnalytics(requireWorkerBindings(env));
 }
 
 export function requestAccountAttribution(): AccountAttribution {
@@ -449,18 +454,23 @@ export function requestApnsRelay(): {
   allowWidgetPush(hostId: string): Effect.Effect<boolean, AuthOperationError>;
 } | null {
   const bindings = requireWorkerBindings(env);
-  const { APNS_PRIVATE_KEY, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC, APNS_ORIGIN, LIVE_ACTIVITY_RATE_LIMITER } = bindings;
+  const {
+    APNS_PRIVATE_KEY,
+    APNS_KEY_ID,
+    APNS_TEAM_ID,
+    APNS_TOPIC,
+    APNS_ORIGIN,
+    APNS_PROVIDER_TOKEN,
+    LIVE_ACTIVITY_RATE_LIMITER,
+  } = bindings;
   if (!APNS_PRIVATE_KEY || !APNS_KEY_ID || !APNS_TEAM_ID || !APNS_TOPIC || !LIVE_ACTIVITY_RATE_LIMITER) return null;
+  if (!APNS_PROVIDER_TOKEN) return null;
   const origin = developmentApnsOrigin(APNS_ORIGIN);
   const limit = relayLimit(LIVE_ACTIVITY_RATE_LIMITER);
   return {
-    sender: sharedApnsSender({
-      privateKey: APNS_PRIVATE_KEY.replaceAll("\\n", "\n"),
-      keyId: APNS_KEY_ID,
-      teamId: APNS_TEAM_ID,
-      topic: APNS_TOPIC,
-      ...(origin ? { origin } : {}),
-    }),
+    sender: sharedApnsSender({ topic: APNS_TOPIC, ...(origin ? { origin } : {}) }, () =>
+      apnsProviderTokenSource(APNS_PROVIDER_TOKEN),
+    ),
     allow: (hostId) => limit(`host:${hostId}`),
     allowNotification: (hostId) => limit(`notification:host:${hostId}`),
     allowWidgetPush: (hostId) => limit(`widget:host:${hostId}`),

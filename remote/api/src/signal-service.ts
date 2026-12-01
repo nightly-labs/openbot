@@ -79,11 +79,20 @@ import {
   type SlackDeliveryKind,
   type SlackDeliveryStatus,
   type TelegramCall,
+  WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
   type WebhookDeliveryStatus,
 } from "./protocol";
 import type { SignalRefusals } from "./state-snapshot";
 import { runTelegramCall, type SignalTelegram, type TelegramAnswer, telegramFailure } from "./telegram";
-import { isIngressResumeToken, RemoteTokenError, RemoteTokenUnavailableError, type TelegramChatLink } from "./tokens";
+import {
+  isIngressResumeToken,
+  RemoteTokenError,
+  RemoteTokenUnavailableError,
+  type TelegramLinkAnswer,
+  type TelegramLinkRefusal,
+} from "./tokens";
+
+export type TelegramLinkFailure = TelegramLinkRefusal | "telegram_link_unavailable";
 
 interface SlackRoute {
   teams: SlackRouteTeam[];
@@ -130,11 +139,7 @@ export interface RemoteTokenProvider {
     hostId: string,
     chats: TelegramRouteChat[],
   ): Effect.Effect<TelegramRouteChat[], RemoteTokenError>;
-  linkTelegramChat?(
-    botId: string,
-    chatId: string,
-    code: string,
-  ): Effect.Effect<TelegramChatLink | null, RemoteTokenError>;
+  linkTelegramChat?(botId: string, chatId: string, code: string): Effect.Effect<TelegramLinkAnswer, RemoteTokenError>;
   verifyDiscordRoute?(token: string, hostId: string): Effect.Effect<DiscordRoute, RemoteTokenError>;
   validateDiscordRoute?(hostId: string, guilds: DiscordRouteGuild[]): Effect.Effect<string[], RemoteTokenError>;
   verifyWebhookRoute?(token: string, hostId: string): Effect.Effect<WebhookRouteTicket, RemoteTokenError>;
@@ -143,6 +148,7 @@ export interface RemoteTokenProvider {
   verifyWatchTicket?(token: string): Effect.Effect<WatchTicketClaims, RemoteTokenError>;
   revokeHost?(hostId: string, authEpoch: number): void;
   revokeSession?(sessionId: string): void;
+  revokeRefusedTrust?(refused: (token: { hostId: string; sessionId: string; authEpoch: number }) => boolean): void;
 }
 
 export class SignalTokens extends Context.Service<SignalTokens, RemoteTokenProvider>()(
@@ -177,6 +183,7 @@ interface AuthenticatedPeer {
   githubRepositories: string[];
   watchRelay: boolean;
   largeSlackBodies: boolean;
+  largeWebhookBodies: boolean;
   goAway: boolean;
   waitsForHost: boolean;
   turnCredentials: { iceServers: IceServer[]; issuedAt: number } | null;
@@ -499,6 +506,14 @@ const TELEGRAM_CALLBACK_TTL_MILLISECONDS = 15 * 60_000;
 const MAXIMUM_TELEGRAM_CALLBACKS = 100_000;
 const TELEGRAM_UNLINKED_NOTICE_INTERVAL_MILLISECONDS = 24 * 60 * 60_000;
 const MAXIMUM_TELEGRAM_UNLINKED_NOTICES = 100_000;
+const TELEGRAM_LINK_REFUSAL_INTERVAL_MILLISECONDS = 30_000;
+const MAXIMUM_TELEGRAM_LINK_REFUSALS = 100_000;
+const TELEGRAM_LINK_FAILURE_TEXT = {
+  telegram_chat_taken: "status.messaging.telegramLinkTaken",
+  telegram_chat_limit: "status.messaging.telegramLinkLimit",
+  telegram_link_invalid: "status.messaging.telegramLinkExpired",
+  telegram_link_unavailable: "status.messaging.telegramLinkFailed",
+} as const;
 const MAXIMUM_PENDING_TELEGRAM_CALLS = 32;
 const TELEGRAM_FORBIDDEN = telegramFailure(403, "forbidden");
 const DISCORD_SESSION_TOKEN_BYTES = 32;
@@ -532,6 +547,7 @@ export class SignalService {
   readonly #telegramCallbacks = new Map<string, { socketId: string; expiresAt: number }>();
   readonly #telegramCalls = new Map<string, Set<Fiber.Fiber<void>>>();
   readonly #telegramUnlinkedNoticeTimes = new Map<string, number>();
+  readonly #telegramLinkRefusalTimes = new Map<string, number>();
   readonly #telegram: SignalTelegram | null;
   readonly #discordGuilds = new Map<string, string>();
   readonly #discordRouteFloor = new Map<string, number>();
@@ -691,11 +707,8 @@ export class SignalService {
         if (value > (target.get(key) ?? Number.NEGATIVE_INFINITY)) target.set(key, value);
     };
     raise(this.#usedTicketIds, refusals.usedTicketIds);
-    for (const [hostId, authEpoch] of refusals.revokedEpochs) this.revoke(hostId, authEpoch);
-    for (const [sessionId, expiresAt] of refusals.revokedSessions) {
-      raise(this.#revokedSessions, [[sessionId, expiresAt]]);
-      this.#tokens.revokeSession?.(sessionId);
-    }
+    for (const [hostId, authEpoch] of refusals.revokedEpochs) this.#revokeEpoch(hostId, authEpoch);
+    raise(this.#revokedSessions, refusals.revokedSessions);
     for (const [hostId, sessions] of refusals.endedHostSessions) {
       for (const [sessionId, expiresAt] of sessions) this.#rememberEndedHostSession(hostId, sessionId, expiresAt);
     }
@@ -704,6 +717,7 @@ export class SignalService {
     raise(this.#discordRouteFloor, refusals.discordRouteFloors);
     raise(this.#webhookRouteFloor, refusals.webhookRouteFloors);
     this.#pruneReplayCache();
+    this.#tokens.revokeRefusedTrust?.((token) => this.refusesTrust(token));
   }
 
   refusesTrust(token: { hostId: string; sessionId: string; authEpoch: number }): boolean {
@@ -1092,10 +1106,13 @@ export class SignalService {
   }
 
   revoke(hostId: string, authEpoch: number): void {
+    if (this.#revokeEpoch(hostId, authEpoch)) this.#tokens.revokeHost?.(hostId, authEpoch);
+  }
+
+  #revokeEpoch(hostId: string, authEpoch: number): boolean {
     const current = this.#revokedEpochs.get(hostId) ?? 0;
-    if (authEpoch <= current) return;
+    if (authEpoch <= current) return false;
     this.#revokedEpochs.set(hostId, authEpoch);
-    this.#tokens.revokeHost?.(hostId, authEpoch);
     for (const connection of this.#hostConnections(hostId)) {
       const host = this.#peers.get(connection.host.id);
       if (host && host.claims.authEpoch < authEpoch) this.#dropConnection(connection.id, connection.client.id);
@@ -1105,6 +1122,7 @@ export class SignalService {
       if (peer.connectionId) this.#dropConnection(peer.connectionId, peer.socket.id);
       this.#fail(peer.socket, "session_revoked", "Remote access was revoked.", 1008);
     }
+    return true;
   }
 
   revokeSlackRoute(appId: string, teamId: string, through: number): void {
@@ -1153,6 +1171,10 @@ export class SignalService {
         );
       }),
     );
+  }
+
+  retryIngressHomeSoon(route: IngressRoute): void {
+    this.#queue.retryLocateSoon(queueRouteKey(route.platform, ingressRouteKey(route)));
   }
 
   readonly locateIngressHome = Effect.fn("Signal.locateIngressHome")(function* (
@@ -1351,12 +1373,11 @@ export class SignalService {
 
   readonly deliverWebhook = Effect.fn("Signal.deliverWebhook")((routeId: string, delivery: WebhookDelivery) => {
     const socketId = this.#webhookRoutes.get(routeId);
-    if (
-      delivery.format &&
-      socketId !== undefined &&
-      this.#peers.get(socketId)?.webhookFormats.has(delivery.format) === false
-    )
+    const ingress = socketId === undefined ? undefined : this.#peers.get(socketId);
+    if (delivery.format && ingress?.webhookFormats.has(delivery.format) === false)
       return Effect.succeed<WebhookDeliveryResponse>(REFUSED_FORMAT);
+    if (ingress && !ingress.largeWebhookBodies && delivery.body.byteLength > WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT)
+      return Effect.succeed<WebhookDeliveryResponse>(TOO_LARGE);
     return this.#deliver("webhook", socketId, delivery.body, (requestId, bodyBase64) => ({
       type: "webhook-delivery",
       version: 1,
@@ -1691,8 +1712,11 @@ export class SignalService {
     Effect.gen({ self: this }, function* () {
       const tokens = yield* SignalTokens;
       if (!this.#telegram || !tokens.linkTelegramChat) return false;
-      const link = yield* tokens.linkTelegramChat(botId, chatId, code).pipe(Effect.catch(() => Effect.succeed(null)));
-      if (!link) return false;
+      const link: TelegramLinkAnswer | "telegram_link_unavailable" = yield* tokens
+        .linkTelegramChat(botId, chatId, code)
+        .pipe(Effect.catch(() => Effect.succeed("telegram_link_unavailable" as const)));
+      if (link === null) return false;
+      if (typeof link === "string") return link;
       const route = telegramRouteKey(botId, chatId);
       if (link.linkedAt < (this.#telegramRouteFloor.get(route) ?? 0)) return false;
       this.#telegramRouteFloor.set(route, link.linkedAt);
@@ -1721,6 +1745,28 @@ export class SignalService {
       return true;
     }),
   );
+
+  refuseTelegramLink(botId: string, chatId: string, failure: TelegramLinkFailure): void {
+    const route = `${telegramRouteKey(botId, chatId)}:${failure}`;
+    const now = Date.now();
+    const last = this.#telegramLinkRefusalTimes.get(route);
+    if (!this.#telegram || (last !== undefined && now - last < TELEGRAM_LINK_REFUSAL_INTERVAL_MILLISECONDS)) return;
+    for (const [key, sentAt] of this.#telegramLinkRefusalTimes) {
+      if (
+        now - sentAt < TELEGRAM_LINK_REFUSAL_INTERVAL_MILLISECONDS &&
+        this.#telegramLinkRefusalTimes.size < MAXIMUM_TELEGRAM_LINK_REFUSALS
+      )
+        break;
+      this.#telegramLinkRefusalTimes.delete(key);
+    }
+    this.#telegramLinkRefusalTimes.delete(route);
+    this.#telegramLinkRefusalTimes.set(route, now);
+    const key =
+      chatId.startsWith("-") && failure !== "telegram_link_unavailable"
+        ? "status.messaging.telegramLinkRefusedGroup"
+        : TELEGRAM_LINK_FAILURE_TEXT[failure];
+    this.#fork(this.#telegram.bot.call(botId, "sendMessage", { chat_id: Number(chatId), text: sourceText(key) }));
+  }
 
   #rememberCallback(key: string, socketId: string, now = Date.now()): void {
     for (const [callback, entry] of this.#telegramCallbacks) {
@@ -2164,6 +2210,7 @@ export class SignalService {
           ),
           watchRelay: message.peer === "ingress" && message.watchRelay === true,
           largeSlackBodies: message.peer === "ingress" && message.largeSlackBodies === true,
+          largeWebhookBodies: message.peer === "ingress" && message.largeWebhookBodies === true,
           goAway: message.peer !== "ingress" && message.goAway === true,
           waitsForHost: message.peer === "client" && message.waitForHost === true,
           turnCredentials: null,

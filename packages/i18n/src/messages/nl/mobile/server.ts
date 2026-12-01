@@ -533,6 +533,17 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "Hoeveel threads elke agent zonder eigen limiet tegelijk kan draaien.",
   "mobile.server.settings.agentTaskLimitDefault": "Standaard ({count})",
+  "mobile.server.settings.agentLimit": "Agents op deze server",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "Hoeveel agents deze server kan hebben. Er is nu {count} agent.",
+    other: "Hoeveel agents deze server kan hebben. Er zijn nu {count} agents.",
+  },
+  "mobile.server.settings.agentLimitDefault": "Standaard ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "Als deze server meer dan {count} agents heeft, kunnen OpenBot-apps die niet up-to-date zijn pas verbinden na een update.",
+  "mobile.server.settings.agentLimitLoadFailed": "Kan de agentlimiet van deze server niet laden.",
+  "mobile.server.settings.agentLimitSaveFailed": "Kan de agentlimiet niet opslaan. Probeer het opnieuw.",
+  "mobile.server.settings.agentLimitUnsupported": "Werk OpenBot bij op deze server om de agentlimiet hier te wijzigen.",
   "mobile.server.settings.memoryLimit": "Herinneringen per agent",
   "mobile.server.settings.memoryLimitDescription": "Hoeveel herinneringen elke agent op deze server kan bewaren.",
   "mobile.server.settings.memoryLimitLoadFailed": "Kan de geheugenlimiet van deze server niet laden.",
@@ -901,7 +912,7 @@ export const messages = {
   "mobile.server.connectors.telegram.groupDescription": "Mensen noemen de bot of reageren op zijn berichten.",
   "mobile.server.connectors.telegram.directDescription": "Elk bericht in deze chat gaat naar de Telegram Orchestrator.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "De OpenBot-bot zit niet meer in deze chat. Ontkoppel de chat en voeg de bot opnieuw toe.",
+    "De bot is verwijderd, of de groep is een supergroep geworden. Koppel hem opnieuw met “Nog een chat koppelen”.",
   "mobile.server.connectors.telegram.helpRelay":
     "OpenBot op {host} kan geen Telegram-berichten ontvangen. Log op {host} in, geef de server een naam in Serverinstellingen en houd OpenBot open.",
   "mobile.server.connectors.telegram.helpError":

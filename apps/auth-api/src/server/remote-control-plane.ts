@@ -3271,12 +3271,14 @@ export class RemoteControlPlane {
       const url = signalHttpOrigin(signal.entryUrl);
       const entry = url ? { id: null, url } : null;
       if (dependencies.ingressHomeMode === "off" || hostId === null) return entry;
-      const row = yield* remoteCall(() =>
-        dependencies.database
-          .prepare("SELECT ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1")
-          .bind(hostId)
-          .first<{ ingress_signal_home: string | null }>(),
-      );
+      const read = (database: D1Database) =>
+        remoteCall(() =>
+          database
+            .prepare("SELECT ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1")
+            .bind(hostId)
+            .first<{ ingress_signal_home: string | null }>(),
+        );
+      const row = (yield* read(replicaD1(dependencies.database))) ?? (yield* read(primaryD1(dependencies.database)));
       const home = configuredSignalHome(signal, row?.ingress_signal_home ?? null);
       const homeUrl = home ? signalHttpOrigin(home.url) : null;
       return home && homeUrl ? { id: home.id, url: homeUrl } : entry;
@@ -3712,27 +3714,26 @@ export class RemoteControlPlane {
       route: IngressRoute,
     ): Effect.fn.Return<string | null, RemoteFailure, RemoteDependencies> {
       const dependencies = yield* RemoteDependencies;
-      const statement =
+      const statement = (database: D1Database) =>
         route.platform === "slack"
-          ? dependencies.database
+          ? database
               .prepare("SELECT host_id FROM slack_workspace_routes WHERE team_id = ? AND app_id = ?")
               .bind(route.teamId, route.appId)
           : route.platform === "discord"
-            ? dependencies.database
-                .prepare("SELECT host_id FROM discord_guild_routes WHERE guild_id = ?")
-                .bind(route.guildId)
+            ? database.prepare("SELECT host_id FROM discord_guild_routes WHERE guild_id = ?").bind(route.guildId)
             : route.platform === "telegram"
-              ? dependencies.database
+              ? database
                   .prepare("SELECT host_id FROM telegram_chat_routes WHERE bot_id = ? AND chat_id = ?")
                   .bind(route.botId, route.chatId)
-              : dependencies.database
+              : database
                   .prepare(
                     `SELECT route.host_id FROM webhook_routes route
                      JOIN remote_hosts host ON host.host_id = route.host_id AND host.owner_user_id = route.account_id
                      WHERE route.route_id = ? AND route.revoked_at IS NULL`,
                   )
                   .bind(route.routeId);
-      const row = yield* remoteCall(() => statement.first<{ host_id: string }>());
+      const read = (database: D1Database) => remoteCall(() => statement(database).first<{ host_id: string }>());
+      const row = (yield* read(replicaD1(dependencies.database))) ?? (yield* read(primaryD1(dependencies.database)));
       return row?.host_id ?? null;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -5410,19 +5411,31 @@ function licenseUsersFull(): RemoteControlPlaneError {
   );
 }
 
-export function deliverPendingRemoteAuthEvents(
-  bindings: RemoteAuthEventBindings,
-  now: number,
-  fetcher: RemoteFetch = (input, init) => fetch(input, init),
-) {
-  return deliverRemoteAuthEvents({
+function authEventDelivery(bindings: RemoteAuthEventBindings, now: number, fetcher: RemoteFetch) {
+  return {
     database: bindings.DB,
     webhookUrls: remoteAuthWebhookUrls(bindings),
     webhookSecret: bindings.REMOTE_AUTH_WEBHOOK_SECRET?.trim() || null,
     accountLive: accountLiveStore(bindings),
     fetch: fetcher,
     now,
-  });
+  };
+}
+
+export function deliverPendingRemoteAuthEvents(
+  bindings: RemoteAuthEventBindings,
+  now: number,
+  fetcher: RemoteFetch = (input, init) => fetch(input, init),
+) {
+  return deliverRemoteAuthEvents(authEventDelivery(bindings, now, fetcher));
+}
+
+export function deliverDueRemoteAuthEvents(
+  bindings: RemoteAuthEventBindings,
+  now: number,
+  fetcher: RemoteFetch = (input, init) => fetch(input, init),
+) {
+  return deliverRemoteAuthEvents({ ...authEventDelivery(bindings, now, fetcher), claimOnlyWhenReplicaShowsDue: true });
 }
 
 export function retryPendingHostStateInvalidations(bindings: RemoteAuthEventBindings, now: number) {
@@ -5496,6 +5509,7 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
   fetch: RemoteFetch;
   now: number;
   leasedEventIds?: readonly string[];
+  claimOnlyWhenReplicaShowsDue?: boolean;
 }) {
   const { webhookSecret, accountLive } = input;
   const webhookUrls = webhookSecret ? input.webhookUrls : [];
@@ -5514,7 +5528,7 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
             .all<RemoteAuthEventRow & { created_at: number }>(),
         )).results ?? []);
   const due =
-    leasedEventIds.length === 0 ||
+    (leasedEventIds.length === 0 && !input.claimOnlyWhenReplicaShowsDue) ||
     (yield* remoteCall(() =>
       replicaD1(input.database)
         .prepare("SELECT 1 FROM remote_auth_events WHERE next_attempt_at <= ? AND pending_targets IS NOT ? LIMIT 1")

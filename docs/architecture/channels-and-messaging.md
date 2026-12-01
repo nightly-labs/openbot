@@ -26,12 +26,23 @@ state ends the activity.
 `live-activity-seal.ts` seals the props with keys derived from a secret that the phone makes for
 that host (an HMAC of the phone secret and the server ID). The
 host sends the sealed text to `POST /v2/remote/hosts/:hostId/live-activity` with its machine
-credential. The Worker checks the credential and a per-host rate limit, makes the APNs payload and
-provider token itself, and forwards the request. It stores and logs nothing. The widget cannot load a
+credential. The Worker checks the credential and a per-host rate limit, makes the APNs payload, and
+forwards the request. It stores and logs nothing. The widget cannot load a
 library, so the phone composes its layout with the two widget keys and the App Group folder, and
 `live-activity-open.ts` opens the sealed props with its own SHA-256. Button links that change host
 state carry an HMAC signature, which the app checks with the key of the host that the action goes
 to, so one host cannot sign an action for another.
+
+Apple refuses a new APNs provider token (`429 TooManyProviderTokenUpdates`) when the token changes
+more than once in 20 minutes, and a token is valid for 60 minutes. One Durable Object,
+`ApnsProviderToken` (`idFromName("apns-provider-token")`), is the only code that signs the token. It
+keeps the token in its storage and signs a new one when the token is 40 minutes old, or after Apple
+answers `ExpiredProviderToken` or `InvalidProviderToken` for a token that is 20 minutes old or more.
+Each Worker isolate keeps a copy and reads the object again when the token is 40 minutes old, the same
+age at which the object renews it, or once after one of these two answers. Thus no isolate sends the
+old token after another isolate has received the new one. When the object does not answer, the push is `unavailable`; the
+isolate never signs a token itself. The object keeps one row: the token, its time, the key ID and the
+team ID.
 
 A question, an approval or a browser step can be of a side thread of an agent or of a channel thread.
 The tap link and the button links of such a view name the thread of the request in a `thread`
@@ -139,8 +150,28 @@ the Wear OS watch pushes (`POST /v2/remote/hosts/:hostId/wear-push`); see
 The Notification Service Extension of the app (`apps/mobile/plugins/with-notification-service.js`,
 `NotificationService.swift`) opens the seal with the keys that the app writes into the App Group
 file `push-notifications.json`, and shows the agent name and the text. It refuses content that names
-another server than the one whose keys open it. A notification that it cannot open keeps the app
-name only. A tap opens the conversation of the thread that the notification names: the channel of a
+another server than the one whose keys open it. A notification that it cannot open shows the app
+name and the fixed sentence `mobile.app.notification.unreadable` in the language of the app, not an
+empty body. The app writes this sentence into `push-notifications.json` with the keys. The extension
+keeps a copy without file protection in `push-notification-unreadable.txt`, because iOS does not let
+it read the keys file before the first unlock after a restart. Sign-out deletes both files. iOS groups
+the notifications that the extension cannot open into one stack (thread `openbot.unopened`).
+
+The app writes the keys file in one step (native module `OpenBotPushKeys`: `Data.write` with
+`.atomic` in `modules/push-keys` on iOS, a temporary file and a rename in `AtomicFiles` of
+`modules/android-notifications` on Android), so the extension never reads a part of it. A sign-in waits
+until the sign-out has deleted the old phone secret (`live-activity-keys.ts`), so a new session cannot
+register the old secret with a host.
+
+When the extension or the Android service cannot open a notification, it adds the time, a reason code
+and the number of server keys to `push-notification-failures.json` (the App Group on iOS, without file
+protection; the files folder on Android) and writes it to the system log. Each time the app comes to
+the foreground, it moves these entries into the support log and deletes the file, so a user can send
+them with the mobile log. The reason codes are `no-payload`, `keys-missing`, `keys-locked` (before the
+first unlock), `keys-broken`, `payload-broken`, `no-key` (the host has an old key), `content-broken`
+and `timeout` (iOS only). The file holds no keys, names or text.
+
+A tap opens the conversation of the thread that the notification names: the channel of a
 channel thread, a side thread of the agent, or else the chat of the agent.
 
 ### Side thread notifications
@@ -162,6 +193,16 @@ phone stays quiet only while the member uses OpenBot: the window of the host's d
 or the member sent, answered, or typed from another session in the last 30 seconds. Input in another
 app on a computer does not count for it, because no desktop then tells about that turn. A host does
 not keep such a turn for a phone that does not take it.
+
+A joined desktop and the web client get the routine thread turn through the optional
+`routine-thread-turn-v1` capability (`packages/contracts/src/team-protocol/routine-thread-turn-v1.ts`).
+The host sends a client with the capability a `routine-thread-turn-completed` event with the agent,
+the thread, the task, the turn and its status, and the client changes it back to
+`thread-turn-completed`. The desktop then notifies as for the host's own routine thread, and reads
+the preview from the task through `/v1/agent-tasks/read`. The web client notifies the turn as a
+`turn-completed`. The phone app also gets the event and ignores it, because the host's push already
+tells the phone. A host does not send the event of another side thread, and a client without the
+capability gets nothing, as before.
 
 The notification data has the thread of the event, not a task id, and the phone does not know the
 thread of an agent's own chat. So the app (`outside-target.ts`, used by `(app)/_layout.tsx`) opens
@@ -190,7 +231,10 @@ reaches the app, and the Worker answers `410`, which removes the registration.
 `OpenBotMessagingService.kt` (`apps/mobile/modules/android-notifications`) gets the message, also
 while the app does not run. It opens the seal with the keys that the app writes into
 `push-notifications.json` in its files folder, and gives the notification to `expo-notifications`,
-so a tap reaches the app as on iOS. Android plays the sound of the notification channel, so the app
+so a tap reaches the app as on iOS. When no key opens the seal, it shows the app name and the
+sentence `mobile.app.notification.unreadable` from the same file. When the file is missing, the
+phone is signed out, and the service shows nothing. An unopened notification has the fixed
+identifier `openbot.unopened`, so a new one replaces the last one. Android plays the sound of the notification channel, so the app
 makes one channel for each sound (`android-notification-channels.ts`), and the service picks the
 channel of the sound in the message.
 
@@ -458,7 +502,11 @@ A hidden lead does not route. When the user hides an agent, `ChannelService.rele
 queued and starting assignments back to the channel. The task keeps its owner and gets a new
 revision, so the work continues after restore or after a reassign. When an agent that owns waiting
 channel work (`ownsWaitingWork`) reaches its usage limit, the agent moves to its backup model as for
-its own chat. The model-switch marker shows in the agent chat and in each affected channel.
+its own chat. The model-switch marker shows in the agent chat and in each affected channel. When no
+backup model is ready and the limit stops a task after the agent did work, the task keeps its
+assignment and its saved work (`requeueForLimit` with `continueWork`), as a stopped turn of the
+agent's own chat does. The held-queue cleanup does not give such a delivery back to the channel, and
+the same model continues the task when the limit ends.
 
 A one-time routine of a channel stays on this computer. The released Team API channel codec does
 not accept its schedule, so desktop IPC allows it only on the local host.
@@ -692,7 +740,7 @@ the answer. Every answer comes from OpenBot.
   page `/slack/connect` opens `openbot://slack-workspace`. Only the account that linked a workspace
   can move it to another of its hosts; another account gets `slack_workspace_taken`.
 - **Events.** Slack posts every workspace's events and button presses to one URL,
-  `https://signal.openbot.run/v1/slack/events`. Signal checks Slack's signature with the app's
+  `https://hooks.openbot.run/v1/slack/events` (the development app: `signal.openbot.run`). Signal checks Slack's signature with the app's
   signing secret, answers `url_verification`, and reads only the app ID, the workspace ID, the event
   type and, for `app_uninstalled`, the event time. Each
   signing secret is bound to its app, and a route is one app in one workspace, so the production and
@@ -738,9 +786,14 @@ must not reach any host. Only Signal has it (`TELEGRAM_BOT_TOKENS`), and the con
   (`telegram_chat_routes`, `telegram_link_codes`: hashes only, no chat name), routes the chat to that
   host's socket at once, and passes the update on with `linked: true`; the host makes the
   connection only on that flag, because anyone in a routed chat can send a `/start` with any code.
-  The open code holds the host's socket until the link or its expiry, as no connection may hold it. Another
-  account's host gets `telegram_chat_taken`.
-- **Updates.** Telegram posts to `https://signal.openbot.run/v1/telegram/updates/<bot ID>` with a
+  The open code holds the host's socket until the link or its expiry, as no connection may hold it. When
+  the Worker refuses the link (`telegram_chat_taken` for a chat of another account, `telegram_chat_limit`,
+  `telegram_link_invalid` for an expired or used code) or does not answer, Signal does not pass the
+  update on. It posts one `status.messaging.telegramLink*` reply in the chat, at most once in 30 s for
+  each chat and reason: a generic text in a group (the try-again text when the Worker did not answer),
+  the reason in a direct chat. The host gets nothing, so the
+  OpenBot dialog keeps waiting until the user closes it.
+- **Updates.** Telegram posts to `https://hooks.openbot.run/v1/telegram/updates/<bot ID>` with a
   secret header that Signal derives for each bot. Signal reads only the chat ID, a link code and a
   callback query ID, and sends `telegram-delivery` to the socket that holds the chat. It always
   answers 200: Telegram would hold back the bot's other chats behind one offline host. When the

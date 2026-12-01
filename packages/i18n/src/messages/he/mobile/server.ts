@@ -634,6 +634,18 @@ export const messages = {
   "mobile.server.settings.agentTaskLimit": "שרשורים במקביל לכל סוכן",
   "mobile.server.settings.agentTaskLimitDescription": "כמה שרשורים כל סוכן ללא מגבלה משלו יכול להריץ בו־זמנית.",
   "mobile.server.settings.agentTaskLimitDefault": "ברירת מחדל ({count})",
+  "mobile.server.settings.agentLimit": "סוכנים בשרת הזה",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "כמה סוכנים יכולים להיות בשרת הזה. יש בו סוכן אחד כרגע.",
+    two: "כמה סוכנים יכולים להיות בשרת הזה. יש בו שני סוכנים כרגע.",
+    other: "כמה סוכנים יכולים להיות בשרת הזה. יש בו {count} סוכנים כרגע.",
+  },
+  "mobile.server.settings.agentLimitDefault": "ברירת מחדל ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "כשיש בשרת הזה יותר מ־{count} סוכנים, אפליקציות OpenBot שאינן מעודכנות לא יכולות להתחבר אליו עד שיתעדכנו.",
+  "mobile.server.settings.agentLimitLoadFailed": "לא ניתן לטעון את מגבלת הסוכנים של השרת הזה.",
+  "mobile.server.settings.agentLimitSaveFailed": "לא ניתן לשמור את מגבלת הסוכנים. אפשר לנסות שוב.",
+  "mobile.server.settings.agentLimitUnsupported": "יש לעדכן את OpenBot בשרת הזה כדי לשנות כאן את מגבלת הסוכנים שלו.",
   "mobile.server.settings.memoryLimit": "זיכרונות לכל סוכן",
   "mobile.server.settings.memoryLimitDescription": "כמה זיכרונות כל סוכן בשרת הזה יכול לשמור.",
   "mobile.server.settings.memoryLimitLoadFailed": "לא ניתן לטעון את מגבלת הזיכרונות של השרת הזה.",
@@ -1183,7 +1195,7 @@ export const messages = {
   "mobile.server.connectors.telegram.groupDescription": "אנשים מזכירים את הבוט או משיבים להודעות שלו.",
   "mobile.server.connectors.telegram.directDescription": "כל הודעה בצ'אט הזה מועברת ל-Telegram Orchestrator.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "הבוט של OpenBot כבר לא נמצא בצ'אט הזה. יש לנתק את הצ'אט ולהוסיף את הבוט שוב.",
+    "הבוט הוסר, או שהקבוצה הפכה לקבוצת־על. יש לקשר אותה שוב דרך “קישור צ'אט נוסף”.",
   "mobile.server.connectors.telegram.helpRelay":
     "OpenBot ב-{host} לא יכול לקבל הודעות מ-Telegram. ב-{host} יש להתחבר, לתת לשרת שם בהגדרות השרת, ולהשאיר את OpenBot פתוח.",
   "mobile.server.connectors.telegram.helpError": "OpenBot לא מצליח להגיע לצ'אט הזה. אפשר לחבר מחדש, או לנתק את הצ'אט.",

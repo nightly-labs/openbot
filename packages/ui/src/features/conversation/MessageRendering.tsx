@@ -64,6 +64,7 @@ import {
   type ImageLightboxOpening,
   isLightboxImage,
 } from "./ImageLightbox";
+import { IMAGE_LOAD_RETRY_DELAYS_MS } from "./image-load-retry";
 import {
   MarkdownInlineText,
   MarkdownMessageText,
@@ -502,6 +503,31 @@ export function MessageBody(props: {
   const loadedImages = new Set<string>();
   const loadingImages = new Set<string>();
   let loadingSource = untrack(imageSource);
+  const loadRetryTimers = new Set<ReturnType<typeof setTimeout>>();
+  onCleanup(() => {
+    for (const timer of loadRetryTimers) clearTimeout(timer);
+    loadRetryTimers.clear();
+  });
+  const loadArrivingImage = (
+    source: AttachmentMediaSource,
+    attachment: AttachmentSummary,
+    limit: ReturnType<typeof loadLimit>,
+    attempt = 0,
+  ): Promise<boolean | null> =>
+    source
+      .load(attachment, limit)
+      .catch(() => false)
+      .then((shown) => {
+        const delay = IMAGE_LOAD_RETRY_DELAYS_MS[attempt];
+        if (shown || delay === undefined) return shown;
+        return new Promise<boolean | null>((resolve) => {
+          const timer = setTimeout(() => {
+            loadRetryTimers.delete(timer);
+            resolve(loadingSource === source ? loadArrivingImage(source, attachment, limit, attempt + 1) : null);
+          }, delay);
+          loadRetryTimers.add(timer);
+        });
+      });
   createEffect(
     () => standaloneImageAttachments().filter((attachment) => !attachment.previewUrl),
     (arriving) => {
@@ -522,16 +548,14 @@ export function MessageBody(props: {
         const loading = `${attachment.id}:${limit}`;
         if (loadingImages.has(loading)) continue;
         loadingImages.add(loading);
-        void source
-          .load(attachment, limit)
-          .then(
-            (shown) => {
-              if (shown) loadedImages.add(attachment.id);
-              else unloaded(attachment);
-            },
-            () => unloaded(attachment),
-          )
-          .finally(() => loadingImages.delete(loading));
+        void loadArrivingImage(source, attachment, limit)
+          .then((shown) => {
+            if (shown) loadedImages.add(attachment.id);
+            else if (shown === false) unloaded(attachment);
+          })
+          .finally(() => {
+            if (loadingSource === source) loadingImages.delete(loading);
+          });
       }
     },
   );
