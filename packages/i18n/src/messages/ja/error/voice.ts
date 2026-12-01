@@ -48,4 +48,8 @@ export const messages = {
   "error.voice.live.off": "Codex ライブ音声はオフです。設定 → 音声 でオンにしてください。",
   "error.voice.server.modelUnsupported":
     "{host} は {model} で文字起こしできません。設定 → 音声 で、音声サーバーの別の音声入力モデルを選んでください。",
+  "error.voice.server.speechModelUnsupported":
+    "{host} は {model} で返信を読み上げられません。設定 → 音声 で、音声サーバーの別の読み上げモデルを選んでください。",
+  "error.voice.server.noModels":
+    "{host} には音声入力や読み上げに使えるモデルがありません。アドレスを確認してください。",
 } as const satisfies PartialTranslation<typeof source>;

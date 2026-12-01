@@ -49,4 +49,7 @@ export const messages = {
   "error.voice.live.off": "Głos na żywo Codex jest wyłączony. Włącz go w Ustawienia → Głos.",
   "error.voice.server.modelUnsupported":
     "{host} nie może transkrybować za pomocą {model}. W Ustawienia → Głos wybierz inny model dyktowania dla serwera głosowego.",
+  "error.voice.server.speechModelUnsupported":
+    "{host} nie może czytać odpowiedzi na głos za pomocą {model}. W Ustawienia → Głos wybierz inny model odpowiedzi głosowych dla serwera głosowego.",
+  "error.voice.server.noModels": "{host} nie ma modeli do dyktowania ani odpowiedzi głosowych. Sprawdź adres.",
 } as const satisfies PartialTranslation<typeof source>;

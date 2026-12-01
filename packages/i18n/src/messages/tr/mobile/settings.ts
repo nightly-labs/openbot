@@ -486,6 +486,7 @@ export const messages = {
   "mobile.settings.voice.server.dictation": "Dikte",
   "mobile.settings.voice.server.speech": "Sesli yanıtlar",
   "mobile.settings.voice.server.missing": "Bu sunucuda yok",
+  "mobile.settings.voice.server.other": "Bu sunucudaki diğer modeller",
   "mobile.settings.voice.server.saveFailed": "Ses sunucusu kaydedilemedi.",
   "mobile.settings.voice.server.remove": "Ses sunucusunu kaldır",
   "mobile.settings.voice.server.removeTitle": "Ses sunucusu kaldırılsın mı?",

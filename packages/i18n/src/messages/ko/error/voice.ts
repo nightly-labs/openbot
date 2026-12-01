@@ -47,4 +47,7 @@ export const messages = {
   "error.voice.live.off": "Codex 라이브 음성이 꺼져 있습니다. 설정 → 음성에서 켜세요.",
   "error.voice.server.modelUnsupported":
     "{host}에서 {model}(으)로 받아쓰기를 할 수 없습니다. 설정 → 음성에서 음성 서버의 다른 받아쓰기 모델을 선택하세요.",
+  "error.voice.server.speechModelUnsupported":
+    "{host}에서 {model}(으)로 답장을 읽어 줄 수 없습니다. 설정 → 음성에서 음성 서버의 다른 음성 답장 모델을 선택하세요.",
+  "error.voice.server.noModels": "{host}에 받아쓰기나 음성 답장에 쓸 모델이 없습니다. 주소를 확인하세요.",
 } as const satisfies PartialTranslation<typeof source>;

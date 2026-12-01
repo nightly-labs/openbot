@@ -798,6 +798,7 @@ export const messages = defineMessages("settings", {
   "settings.voice.server.route.speechModel": "Spoken replies model",
   "settings.voice.server.route.voice": "Voice",
   "settings.voice.server.route.missing": "Not on this server",
+  "settings.voice.server.route.other": "Other models on this server",
   "settings.voice.server.connect": "Connect",
   "settings.voice.server.connecting": "Connecting…",
   "settings.voice.server.probeFailed": "Could not connect to the voice server.",

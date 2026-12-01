@@ -706,8 +706,11 @@ export function decodeVoiceServerSettings(value: unknown): VoiceServerSettings |
 export function decodeVoiceServerProbe(value: unknown): VoiceServerProbe {
   if (!isVoiceServerProbe(value)) throw new Error("Invalid voice server test result.");
   if (!value.ok) return { ok: false, field: value.field, message: value.message };
-  const { transcription, speech, voices } = value.models;
-  return { ok: true, models: { transcription: [...transcription], speech: [...speech], voices: [...voices] } };
+  const { transcription, speech, other, voices } = value.models;
+  return {
+    ok: true,
+    models: { transcription: [...transcription], speech: [...speech], other: [...other], voices: [...voices] },
+  };
 }
 
 export function decodeExportResult(value: unknown): ExportResult {

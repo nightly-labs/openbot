@@ -573,6 +573,7 @@ export const messages = {
   "mobile.settings.voice.server.dictation": "พิมพ์ด้วยเสียง",
   "mobile.settings.voice.server.speech": "อ่านคำตอบ",
   "mobile.settings.voice.server.missing": "ไม่มีบนเซิร์ฟเวอร์นี้",
+  "mobile.settings.voice.server.other": "โมเดลอื่นบนเซิร์ฟเวอร์นี้",
   "mobile.settings.voice.server.saveFailed": "บันทึกเซิร์ฟเวอร์เสียงไม่สำเร็จ",
   "mobile.settings.voice.server.remove": "ลบเซิร์ฟเวอร์เสียง",
   "mobile.settings.voice.server.removeTitle": "ลบเซิร์ฟเวอร์เสียงไหม",
