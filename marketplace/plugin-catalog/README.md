@@ -461,3 +461,36 @@ Troubleshooting:
 
 - Connect shows "The server answered 401": the token is wrong or was deleted. Create a
   new token and connect again.
+
+## SocialMediaScraper
+
+The listing starts the MIT Python source adapter at
+<https://github.com/aistudio12/socialmediascraper-mcp>, pinned to commit
+`724ae6103d7f12b5212e3e60ad5399f2b64fd36e`. Install Python 3.11 or later and
+[uv](https://docs.astral.sh/uv/getting-started/installation/) on the host that
+runs the agent, with `uvx` on its PATH. The first launch downloads the source
+and dependencies; it does not query social media data. This is a source
+installation, not a published PyPI package.
+
+The local adapter exposes `list_operations`, `describe_operation`,
+`preview_request` and `execute_request`. The first three inspect the bundled
+OpenAPI catalog and price metadata without an API key. The listing sets
+`SOCIALMEDIASCRAPER_ENABLE_PAID_REQUESTS=false` and
+`SOCIALMEDIASCRAPER_PROCESS_BUDGET_USD=0`; `execute_request` is disabled. The
+20 research guides in the source repository explain inputs, report formats
+and platform limitations.
+
+Live requests need a SocialMediaScraper account, API credits and a separately
+configured server with `SOCIALMEDIASCRAPER_API_KEY`, execution opt-in and an
+explicit process budget. This catalog configuration does not enable them.
+A process budget is not an account-wide cap. The hosted MCP server has a
+different tool surface and is not the server that this listing starts.
+
+Troubleshooting:
+
+- `uvx` is not found: install uv on the agent host and make its executable
+  available to the host process. A stdio app needs a host that advertises
+  `plugin-catalog-v1`.
+- Paid execution is refused: this is the configured default. Use the discovery
+  and preview tools, or read the source installation guide before configuring
+  a separate execution-enabled server.
