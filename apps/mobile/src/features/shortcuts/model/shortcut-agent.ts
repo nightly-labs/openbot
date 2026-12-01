@@ -24,7 +24,7 @@ export async function loadShortcutAgent(apiUrl: string, userId: string): Promise
     if (isDynamicRecord(value) && isString(value.serverId) && isString(value.agentId))
       target = { serverId: value.serverId, agentId: value.agentId };
   } catch {}
-  if (useShortcutAgent.getState().account !== account) useShortcutAgent.setState({ account, target });
+  if (useShortcutAgent.getState().account !== account) useShortcutAgent.setState({ account, target, failed: false });
 }
 
 export async function saveShortcutAgent(apiUrl: string, userId: string, target: ShortcutTarget | null): Promise<void> {
@@ -39,6 +39,8 @@ export async function saveShortcutAgent(apiUrl: string, userId: string, target: 
   } catch (error) {
     if (useShortcutAgent.getState().account === account) {
       useShortcutAgent.setState({ target: before, saving: false, failed: true });
+    } else {
+      useShortcutAgent.setState({ saving: false });
     }
     throw error;
   }

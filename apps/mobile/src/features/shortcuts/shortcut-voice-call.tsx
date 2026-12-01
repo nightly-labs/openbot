@@ -4,7 +4,7 @@ import { AppState } from "react-native";
 import { useVoiceDictationAvailable } from "@/features/chat/components/use-voice-dictation";
 import { outboxChatKey } from "@/features/chat/model/outbox";
 import { voiceCallActivity } from "@/features/live-activity/voice-call-activity";
-import { useAgentViewOnly } from "@/features/servers/model/use-server-roles";
+import { useAgentAccessLevels } from "@/features/servers/model/use-server-roles";
 import { liveVoiceWebRtc } from "@/features/voice/model/live-voice-webrtc";
 import { replyVoiceReady } from "@/features/voice/model/reply-voice";
 import { speechNative } from "@/features/voice/model/speech-native";
@@ -30,9 +30,9 @@ import {
 } from "./shortcuts-native";
 
 const START_LIMIT_MS = 20_000;
-const BACKGROUND_READY_LIMIT_MS = 6_000;
+const BACKGROUND_READY_LIMIT_MS = 5_000;
 const LAUNCH_READY_LIMIT_MS = 30_000;
-const BACKGROUND_LISTEN_LIMIT_MS = 8_000;
+const BACKGROUND_LISTEN_LIMIT_MS = 7_000;
 
 type VoiceTarget = { kind: "agent"; serverId: string; id: string };
 
@@ -68,8 +68,10 @@ function startFromIntent({ agentId, serverId }: ShortcutVoiceRequest): Promise<S
 
 export function startShortcutVoiceCall(agentId: string, serverId: string): void {
   const background = AppState.currentState !== "active" && voiceCallRunsInBackground;
-  void placeRequest(agentId, serverId, background, LAUNCH_READY_LIMIT_MS).then((answer) => {
-    if (answer === "started") return;
+  const placed = placeRequest(agentId, serverId, background, LAUNCH_READY_LIMIT_MS);
+  const own = sequence;
+  void placed.then((answer) => {
+    if (answer === "started" || sequence !== own) return;
     releaseShortcutMicrophoneHold();
     voiceCallActivity()?.endAll();
   });
@@ -121,6 +123,12 @@ function endCall(callId: string): void {
   else closeVoiceCall(callId);
 }
 
+function useAgentAccess(serverId: string, agentId: string) {
+  const access = useAgentAccessLevels(serverId);
+  const level = access.level(agentId);
+  return { known: !access.limited || level !== null, viewOnly: level === "view" };
+}
+
 function useVoiceChoice(serverId: string) {
   const serverLiveVoice = useMobileWorkspaceSelector((current) => current.canUseLiveVoice(serverId));
   const gptLiveChosen = useVoiceSettings((state) => state.gptLive);
@@ -140,9 +148,9 @@ function BackgroundVoiceCall({ request }: { request: ShortcutVoiceCallRequest })
   const agentLoaded = useMobileWorkspaceSelector((current) =>
     current.agents.some((agent) => agent.id === agentId && agent.serverId === serverId),
   );
-  const viewOnly = useAgentViewOnly(serverId, agentId);
+  const { known: accessKnown, viewOnly } = useAgentAccess(serverId, agentId);
   const { ready: voiceReady, phoneVoice } = useVoiceChoice(serverId);
-  const ready = agentLoaded && voiceReady;
+  const ready = agentLoaded && accessKnown && voiceReady;
   const decided = useRef(false);
 
   useEffect(() => {
@@ -211,14 +219,15 @@ function PendingVoiceCall({
   const online = useMobileWorkspaceSelector((current) =>
     showsOnline(current.servers.find((server) => server.id === serverId)),
   );
-  const viewOnly = useAgentViewOnly(serverId, agentId);
+  const { known: accessKnown, viewOnly } = useAgentAccess(serverId, agentId);
   const { ready: voiceReady, gptLive, phoneVoice } = useVoiceChoice(serverId);
-  const ready = agentLoaded && online && voiceReady;
+  const ready = agentLoaded && online && accessKnown && voiceReady;
 
   useEffect(() => {
     request.answer("started");
     const timer = setTimeout(() => {
       finishRequest(request);
+      releaseShortcutMicrophoneHold();
       openChatRef.current(request.agentId, request.serverId);
     }, START_LIMIT_MS);
     return () => clearTimeout(timer);
@@ -228,13 +237,14 @@ function PendingVoiceCall({
     if (!ready) return;
     finishRequest(request);
     const target: VoiceTarget = { kind: "agent", serverId, id: agentId };
+    const mode: VoiceCallMode | null =
+      viewOnly || callRunsWith(target) ? null : gptLive ? "gpt" : phoneVoice && replyVoiceReady() ? "phone" : null;
+    if (mode !== "phone") releaseShortcutMicrophoneHold();
     if (viewOnly) {
       openChatRef.current(agentId, serverId);
       return;
     }
     if (callRunsWith(target)) return;
-    const mode: VoiceCallMode | null = gptLive ? "gpt" : phoneVoice && replyVoiceReady() ? "phone" : null;
-    if (mode === "gpt") releaseShortcutMicrophoneHold();
     if (mode) beginVoiceCall(target, mode);
     else router.push("/settings/voice");
   }, [ready, request, agentId, serverId, viewOnly, gptLive, phoneVoice]);

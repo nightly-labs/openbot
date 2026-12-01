@@ -378,7 +378,8 @@ start, and iOS suspends the app soon after the intent returns.
   started, so the Support log shows the native part of a launch too.
 - In the background, iOS refuses a non-mixable audio session (`'!int'`), also a category change of
   a session that is still active as non-mixable. So the speech module (`modules/speech`) adds
-  `.mixWithOthers` when it sets the session while the app is not active. When iOS refuses the
+  `.mixWithOthers` when it sets the session while the app is not active, and removes it again when
+  the app is active. When iOS refuses the
   change, it deactivates the session and sets it again. Each session change and failure goes to the
   device log (subsystem `run.openbot.mobile`, categories `VoiceAudio` and `VoiceIntent`).
 - When the call cannot start, the intent shows a short message and the app does not open: the app

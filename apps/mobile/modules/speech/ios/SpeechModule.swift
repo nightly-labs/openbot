@@ -677,7 +677,7 @@ private final class SpeechPlayer {
     // The recognizer leaves the session in its measurement mode, which plays quietly. A reply plays
     // at the normal volume on the speaker, and the ringer switch does not silence it.
     try activateCallSession("reply", [.defaultToSpeaker, .allowBluetoothA2DP]) { session in
-      session.category != .playAndRecord || session.mode != .default || sessionNeedsMixing(session)
+      session.category != .playAndRecord || session.mode != .default || sessionMixingIsWrong(session)
     }
     if self.format != format {
       // A new sample rate, such as a reply of the other voice engine, needs a new connection.
@@ -743,8 +743,8 @@ private func sessionOptions(_ options: AVAudioSession.CategoryOptions) -> AVAudi
   AppPresence.shared.isActive ? options : options.union(.mixWithOthers)
 }
 
-private func sessionNeedsMixing(_ session: AVAudioSession) -> Bool {
-  !AppPresence.shared.isActive && !session.categoryOptions.contains(.mixWithOthers)
+private func sessionMixingIsWrong(_ session: AVAudioSession) -> Bool {
+  AppPresence.shared.isActive == session.categoryOptions.contains(.mixWithOthers)
 }
 
 private let callSessionLock = NSLock()
@@ -801,7 +801,7 @@ private final class AudioHold {
   func resume() {
     guard active, let silence else { return }
     try? activateCallSession("hold", [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP]) { session in
-      session.category != .playAndRecord || sessionNeedsMixing(session)
+      session.category != .playAndRecord || sessionMixingIsWrong(session)
     }
     if !engine.isRunning {
       engine.prepare()

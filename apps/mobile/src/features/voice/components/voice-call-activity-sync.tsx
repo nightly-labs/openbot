@@ -6,6 +6,7 @@ import type {
   VoiceCallActivityInstance,
   VoiceCallActivityProps,
 } from "@/features/live-activity/voice-call-activity.types";
+import { useShortcutVoiceCall } from "@/features/shortcuts/model/shortcut-voice-request";
 import { useMobileWorkspaceReader } from "@/features/workspace/context/mobile-workspace-context";
 import { agentAvatarDataUrl, savedAgentAvatar } from "@/features/workspace/model/agent-avatar-cache";
 import { useText } from "@/shared/lib/text";
@@ -82,11 +83,17 @@ export function VoiceCallActivitySync() {
 
   useEffect(() => {
     if (!native) return;
-    const timer = setTimeout(() => {
-      if (activity.current || useVoiceCall.getState().request) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const clearLeftovers = () => {
+      if (activity.current) return;
+      if (useVoiceCall.getState().request || useShortcutVoiceCall.getState().request) {
+        timer = setTimeout(clearLeftovers, LEFTOVER_WAIT_MS);
+        return;
+      }
       native.endAll();
       native.removeAvatars(null);
-    }, LEFTOVER_WAIT_MS);
+    };
+    timer = setTimeout(clearLeftovers, LEFTOVER_WAIT_MS);
     return () => clearTimeout(timer);
   }, [native]);
 
