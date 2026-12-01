@@ -78,24 +78,19 @@ export function shortcutDataReadable(): Promise<boolean> {
   return check.call(native).catch(() => false);
 }
 
-let voiceLaunched = false;
-const voiceLaunchListeners = new Set<() => void>();
+let voiceRequested = false;
+const voiceRequestListeners = new Set<() => void>();
 
-function noteVoiceLaunch(): void {
-  if (voiceLaunched) return;
-  voiceLaunched = true;
-  for (const listener of voiceLaunchListeners) listener();
-  voiceLaunchListeners.clear();
+function noteVoiceRequest(): void {
+  voiceRequested = true;
+  for (const listener of voiceRequestListeners) listener();
 }
 
-export function whenShortcutVoiceLaunch(listener: () => void): () => void {
-  if (voiceLaunched) {
-    listener();
-    return () => undefined;
-  }
-  voiceLaunchListeners.add(listener);
+export function onShortcutVoiceRequest(listener: () => void): () => void {
+  voiceRequestListeners.add(listener);
+  if (voiceRequested) listener();
   return () => {
-    voiceLaunchListeners.delete(listener);
+    voiceRequestListeners.delete(listener);
   };
 }
 
@@ -165,6 +160,7 @@ function answerRequest(
   if (!request) return Promise.resolve("declined");
   if (request.kind === "send") return send(request.send).catch((): "unconfirmed" => "unconfirmed");
   const voice = request.voice;
+  noteVoiceRequest();
   return nextVoiceHandler()
     .then((handler): Promise<ShortcutVoiceAnswer> | ShortcutVoiceAnswer => {
       if (handler) return handler(voice);
@@ -184,7 +180,7 @@ export function installShortcuts(): void {
     const target = decodeOpenTarget(payload);
     if (target?.screen === "voice") {
       logVoiceLaunch(payload);
-      noteVoiceLaunch();
+      noteVoiceRequest();
     }
     opener.receive(target);
   });

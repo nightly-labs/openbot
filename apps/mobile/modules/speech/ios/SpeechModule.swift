@@ -739,12 +739,17 @@ private final class AppPresence {
   }
 }
 
-private func sessionOptions(_ options: AVAudioSession.CategoryOptions) -> AVAudioSession.CategoryOptions {
-  AppPresence.shared.isActive ? options : options.union(.mixWithOthers)
+private func sessionOptions(
+  _ options: AVAudioSession.CategoryOptions,
+  for session: AVAudioSession
+) -> AVAudioSession.CategoryOptions {
+  if AppPresence.shared.isActive { return options }
+  if session.category == .playAndRecord, !session.categoryOptions.contains(.mixWithOthers) { return options }
+  return options.union(.mixWithOthers)
 }
 
 private func sessionMixingIsWrong(_ session: AVAudioSession) -> Bool {
-  AppPresence.shared.isActive == session.categoryOptions.contains(.mixWithOthers)
+  AppPresence.shared.isActive && session.categoryOptions.contains(.mixWithOthers)
 }
 
 private let callSessionLock = NSLock()
@@ -757,19 +762,23 @@ private func activateCallSession(
   callSessionLock.lock()
   defer { callSessionLock.unlock() }
   let session = AVAudioSession.sharedInstance()
-  if needed(session) {
-    let options = sessionOptions(base)
-    let setCategory = { try session.setCategory(.playAndRecord, mode: .default, options: options) }
-    do {
-      try logSessionCall("\(name) setCategory", setCategory)
-    } catch let failure as NSError
-      where failure.code == AVAudioSession.ErrorCode.cannotInterruptOthers.rawValue && !AppPresence.shared.isActive
-    {
-      try logSessionCall("\(name) setActive false") { try session.setActive(false) }
-      try logSessionCall("\(name) setCategory again", setCategory)
+  do {
+    if needed(session) {
+      let options = sessionOptions(base, for: session)
+      try logSessionCall("\(name) setCategory") {
+        try session.setCategory(.playAndRecord, mode: .default, options: options)
+      }
     }
+    try logSessionCall("\(name) setActive") { try session.setActive(true) }
+  } catch let failure as NSError
+    where failure.code == AVAudioSession.ErrorCode.cannotInterruptOthers.rawValue && !AppPresence.shared.isActive
+  {
+    try logSessionCall("\(name) setActive false") { try session.setActive(false) }
+    try logSessionCall("\(name) setCategory mixable") {
+      try session.setCategory(.playAndRecord, mode: .default, options: base.union(.mixWithOthers))
+    }
+    try logSessionCall("\(name) setActive again") { try session.setActive(true) }
   }
-  try logSessionCall("\(name) setActive") { try session.setActive(true) }
 }
 
 private final class AudioHold {

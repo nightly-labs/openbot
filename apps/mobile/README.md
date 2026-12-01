@@ -369,19 +369,24 @@ start, and iOS suspends the app soon after the intent returns.
   so iOS keeps the app running as an app that records audio, gives the request to the app through
   `ShortcutBridge.open`, and returns. When JavaScript runs, it starts the call in the background and
   takes over that Live Activity: the voice call activity updates an activity that runs and does not
-  start a second one. A start in the background reads the settings only in the foreground, because a locked phone cannot read them (`src/app/_layout.tsx`). A voice shortcut launch reads them at once when the phone is unlocked (`protectedDataAvailable`); on a locked phone the call cannot start before the user opens the app. The server of a waiting shortcut call connects also in the background. The
+  start a second one. A start in the background reads the settings only in the foreground,
+  because a locked phone cannot read them (`src/app/_layout.tsx`). Each voice shortcut request, on
+  the open path and on the send path, reads them at once when the phone is unlocked
+  (`protectedDataAvailable`). On a locked phone the call cannot start before the user opens the
+  app. The server of a waiting shortcut call connects also in the background. The
   hold stops when the speech module opens its capture (notification
   `run.openbot.voice.captureWillOpen`), when the start fails, or after 45 seconds; then it also ends
   the Live Activity. Leftover activities end 30 seconds after the start when no call runs. Each
   JavaScript step of the start goes to the device log (category `VoiceIntent`) and to Settings >
   Support > Log. The open request also tells JavaScript whether the Live Activity and the microphone
   started, so the Support log shows the native part of a launch too.
-- In the background, iOS refuses a non-mixable audio session (`'!int'`), also a category change of
-  a session that is still active as non-mixable. So the speech module (`modules/speech`) adds
-  `.mixWithOthers` when it sets the session while the app is not active, and removes it again when
-  the app is active. When iOS refuses the
-  change, it deactivates the session and sets it again. Each session change and failure goes to the
-  device log (subsystem `run.openbot.mobile`, categories `VoiceAudio` and `VoiceIntent`).
+- In the background, iOS refuses to activate a non-mixable audio session (`'!int'`). The speech
+  module (`modules/speech`) keeps the mixing of a `playAndRecord` session that a call already uses,
+  so it never changes a session that runs. It adds `.mixWithOthers` only when it sets a new category
+  in the background, and removes it when the app is active. When iOS refuses the activation in the
+  background, it deactivates the session, sets it as mixable and activates it again. Each session
+  change and failure goes to the device log (subsystem `run.openbot.mobile`, categories `VoiceAudio`
+  and `VoiceIntent`).
 - When the call cannot start, the intent shows a short message and the app does not open: the app
   lock is on, no agent is chosen, no voice is set up, or the microphone does not listen in time.
 - Send Message sends to the agent of Settings > Shortcuts with the sender of the share extension

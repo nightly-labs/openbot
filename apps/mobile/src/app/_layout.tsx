@@ -53,9 +53,9 @@ import { resetShortcutDirectory } from "@/features/shortcuts/model/shortcut-dire
 import {
   installShortcuts,
   logShortcutVoice,
+  onShortcutVoiceRequest,
   resetShortcuts,
   shortcutDataReadable,
-  whenShortcutVoiceLaunch,
 } from "@/features/shortcuts/shortcuts-native";
 import { supportLog } from "@/features/support/model/support-log";
 import { installSupportLog } from "@/features/support/model/support-log-capture";
@@ -262,7 +262,8 @@ export default function RootLayout() {
       checkRecognitionModels();
     };
     void untilForeground().then(loadSettings);
-    return whenShortcutVoiceLaunch(() => {
+    return onShortcutVoiceRequest(() => {
+      if (started) return;
       void shortcutDataReadable().then((readable) => {
         logShortcutVoice(`Shortcut voice launch: settings ${readable ? "load now" : "wait for the foreground"}`);
         if (readable) void loadSettings();
