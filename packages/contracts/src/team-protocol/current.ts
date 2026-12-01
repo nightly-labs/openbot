@@ -161,6 +161,7 @@ import { MODEL_SWITCH_ERROR_CAPABILITY } from "./model-switch-error-v1";
 import { MODEL_VISIBILITY_KEPT_CAPABILITY } from "./model-visibility-kept-v1";
 import { MODEL_VISIBILITY_CAPABILITY } from "./model-visibility-v1";
 import { TEAM_NEAR_PAYMENT_CAPABILITY } from "./near-payment-v1";
+import { NEAR_WALLET_CAPABILITY } from "./near-wallet-v1";
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "./onepassword-connector-v1";
 import { OPENBOT_CREDITS_EVENTS_CAPABILITY } from "./openbot-credits-events-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "./owner-transfer-v1";
@@ -454,6 +455,7 @@ export {
   MODEL_STEERING_CAPABILITY,
   MODEL_SWITCH_ERROR_CAPABILITY,
   MODEL_VISIBILITY_CAPABILITY,
+  NEAR_WALLET_CAPABILITY,
   ONEPASSWORD_CONNECTOR_CAPABILITY,
   OPENBOT_CREDITS_EVENTS_CAPABILITY,
   PASSWORD_MANAGERS_CAPABILITY,
@@ -925,6 +927,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_MODEL_INPUTS_CAPABILITY, V10],
   [ROUTINE_THREAD_TURN_CAPABILITY, V10],
   [ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY, V10],
+  [NEAR_WALLET_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);
