@@ -1055,7 +1055,7 @@ export class ThreadLifecycle {
   }).bind(this);
 
   #instructionsFileInTurns(client: AgentClient): boolean {
-    return client.provider === "claude" && client.turnContext === true;
+    return client.turnContext === true;
   }
 
   #rememberTurnContext(client: AgentClient, externalThreadId: string, key: string): void {
