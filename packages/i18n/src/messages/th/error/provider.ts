@@ -362,6 +362,11 @@ export const messages = {
   "error.provider.clineNotStarted": "Cline เริ่มทำงานไม่ได้ รัน `cline --version` ในเทอร์มินัล",
   "error.provider.clineVersionUnreadable": "อ่านเวอร์ชันของ Cline CLI ไม่ได้",
   "error.provider.clineSignIn": "ลงชื่อเข้าใช้ด้วย Cline หรือตั้งค่า CLINE_API_KEY เพื่อใช้ Cline",
+  "error.provider.commandCodeMissing": "ยังไม่ได้ติดตั้ง Command Code CLI รัน `npm i -g command-code` ในเทอร์มินัล แล้วลองอีกครั้ง",
+  "error.provider.commandCodeNotStarted": "Command Code เริ่มทำงานไม่ได้ รัน `command-code --version` ในเทอร์มินัล",
+  "error.provider.commandCodeVersionUnreadable": "อ่านเวอร์ชันของ Command Code CLI ไม่ได้",
+  "error.provider.commandCodeSignIn":
+    "ลงชื่อเข้าใช้ด้วย Command Code เพื่อใช้ Command Code รัน `commandcode login` ในเทอร์มินัล แล้วกดเชื่อมต่ออีกครั้ง",
   "error.provider.kimiArchivePath": "ไฟล์บีบอัดของ Kimi มีพาธที่ไม่คาดคิด",
   "error.provider.kimiChecksum": "checksum ของรันไทม์ Kimi ไม่ตรงกัน",
   "error.provider.kimiLicenseChecksum": "checksum ของสัญญาอนุญาต Kimi ไม่ตรงกัน",

@@ -2195,6 +2195,16 @@ sees the IP address of this computer. Cline's terms apply:
 <https://cline.bot/tos>. Team members see the host's Cline agents, as
 for the other providers, when their app supports Cline.
 
+### Command Code
+
+OpenBot does not download the Command Code CLI. You install it yourself with `npm i -g command-code`,
+and OpenBot finds it on your `PATH` (or at `OPENBOT_COMMANDCODE_PATH`). OpenBot starts the CLI as a
+local process, once for each working folder. Prompts, attachments, and tool results go to that process,
+and the CLI sends them to Command Code and to the model it runs. Sign in runs `command-code login`,
+which opens Command Code's page in your browser. The CLI keeps its sign-in in `~/.commandcode/auth.json`.
+OpenBot does not read, copy, or upload that file, and a confined CLI process can read it but not change it.
+Command Code's terms apply. Team members see the host's Command Code agents, as for the other providers.
+
 ### Kimi
 
 OpenBot downloads the Kimi Code CLI from `github.com` (GitHub release assets), and its license file

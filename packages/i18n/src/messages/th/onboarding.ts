@@ -39,6 +39,7 @@ export const messages = {
   "onboarding.provider.googlePlan": "แพ็กเกจ Google AI Pro หรือ Ultra",
   "onboarding.provider.cursorPlan": "แพ็กเกจ Cursor หรือคีย์ API",
   "onboarding.provider.clineAccount": "โมเดลฟรีด้วยบัญชี Cline",
+  "onboarding.provider.commandCodeAccount": "โมเดลด้วยแพ็กเกจ Command Code",
   "onboarding.provider.kimiAccount": "โมเดล Kimi ด้วยบัญชี Kimi Code",
   "onboarding.provider.devinAccount": "หลายโมเดลด้วยบัญชี Devin",
   "onboarding.provider.copilotAccount": "หลายโมเดลด้วยแพ็กเกจ Copilot",

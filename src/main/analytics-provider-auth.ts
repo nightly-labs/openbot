@@ -49,6 +49,9 @@ export function providerAuthKind(agent: AgentSummary, facts: ProviderAuthFacts):
       return facts.account("devin") ? "subscription" : "unknown";
     case "copilot":
       return facts.account("copilot") ? "subscription" : "unknown";
+    case "commandcode":
+      // Command Code runs on its plan, from its own sign-in (`command-code login`).
+      return facts.account("commandcode") ? "subscription" : "unknown";
     case "mistral":
       return "unknown";
     case "cline":

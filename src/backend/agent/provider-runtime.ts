@@ -247,6 +247,7 @@ const SPAWN_ENVIRONMENT_PROVIDERS: readonly AgentProvider[] = [
   "mistral",
   "hermes",
   "acp",
+  "commandcode",
 ];
 
 function logProviderStateChanges(

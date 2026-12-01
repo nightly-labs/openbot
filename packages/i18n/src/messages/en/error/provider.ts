@@ -396,6 +396,12 @@ export const messages = defineMessages("error.provider", {
   "error.provider.clineNotStarted": "Cline could not start. Run `cline --version` in a terminal.",
   "error.provider.clineVersionUnreadable": "Unable to read the Cline CLI version.",
   "error.provider.clineSignIn": "Sign in with Cline or set CLINE_API_KEY to use Cline.",
+  "error.provider.commandCodeMissing":
+    "Command Code CLI is not installed. Run `npm i -g command-code` in a terminal, then try again.",
+  "error.provider.commandCodeNotStarted": "Command Code could not start. Run `command-code --version` in a terminal.",
+  "error.provider.commandCodeVersionUnreadable": "Unable to read the Command Code CLI version.",
+  "error.provider.commandCodeSignIn":
+    "Sign in with Command Code to use Command Code. Run `commandcode login` in a terminal, then Connect again.",
   "error.provider.kimiArchivePath": "The Kimi archive has an unexpected path.",
   "error.provider.kimiChecksum": "Kimi runtime checksum mismatch.",
   "error.provider.kimiLicenseChecksum": "Kimi license checksum mismatch.",

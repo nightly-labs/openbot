@@ -19,6 +19,7 @@ import { Effect } from "effect";
 import { AcpAgentClient, type AcpHistoryPersistence } from "./acp-client";
 import {
   CLINE_ACP_FLAVOR,
+  COMMANDCODE_ACP_FLAVOR,
   COPILOT_ACP_FLAVOR,
   CURSOR_ACP_FLAVOR,
   customAgentFlavor,
@@ -57,6 +58,7 @@ import {
   resolveClaudeCli,
   resolveClineCli,
   resolveCodexCli,
+  resolveCommandCodeCli,
   resolveCopilotCli,
   resolveCursorCli,
   resolveDevinCli,
@@ -122,6 +124,8 @@ import {
   COPILOT_CONFINED_ENV,
   clineStatePaths,
   codexHomeDirectory,
+  commandCodeHomeDirectory,
+  commandCodeStatePaths,
   confineSpawnTarget,
   copilotHomeDirectory,
   copilotStatePaths,
@@ -1506,6 +1510,23 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     authState: () => ({ kind: "acp", email: null }),
     validateAccount: () => undefined,
   },
+  {
+    id: "commandcode",
+    // The user runs `commandcode login` in a terminal. OpenBot cannot run it: the CLI needs a terminal
+    // (Ink raw mode), and OpenBot starts CLI commands with no stdin (verified 2026-11-30). Connect asks
+    // the provider again. `commandcode logout` signs out of the account.
+    signIn: { kind: "external" },
+    signOut: { argv: ["logout"], env: () => ({}), timeoutMs: 30_000 },
+    // The sign-in is one file in the Command Code folder of the user.
+    signInFiles: () => [join(commandCodeHomeDirectory(), "auth.json")],
+    resolveCli: resolveCommandCodeCli,
+    createClient: (cli, timeout, context, confinement) =>
+      commandCodeRouter(cli.executable, timeout, context, confinement, false),
+    createProfileClient: (cli, timeout, context) =>
+      commandCodeRouter(cli.executable, timeout, context, undefined, true),
+    authState: () => ({ kind: "commandcode", email: null }),
+    validateAccount: () => undefined,
+  },
 ] as const;
 
 function customAgentChild(
@@ -1560,6 +1581,75 @@ function customAgentChild(
           mcpServers: context.mcpServers,
           launchProcess: context.launchProcess,
           fitImage: context.fitImage,
+          reportMcpDrops: context.reportMcpDrops,
+          mcpToolRuntimes: context.mcpToolRuntimes,
+          mcpEndpoint: context.mcpEndpoint,
+        }),
+  });
+}
+
+/**
+ * The Command Code router: one process for each working folder, as for a custom agent, because the
+ * CLI serves one folder for each process. The router runs the CLI that `resolveCli` found (`command`
+ * is its absolute path), so `OPENBOT_COMMANDCODE_PATH` and the Windows `.cmd` shim both apply.
+ */
+function commandCodeRouter(
+  executable: string,
+  timeout: number,
+  context: ProviderClientContext,
+  confinement: ProcessConfinement | undefined,
+  profileGeneration: boolean,
+): AgentClient {
+  const config: CustomAgentConfig = {
+    id: "commandcode",
+    name: "Command Code",
+    command: executable,
+    args: ["acp"],
+    env: [],
+    usagePrompt: null,
+  };
+  return new CustomAcpAgentsClient(
+    () => [config],
+    (agent, child, folder, history, launchPath) =>
+      commandCodeChild(agent, child, folder, timeout, context, confinement, profileGeneration, history, launchPath),
+    undefined,
+    profileGeneration ? undefined : context.history?.("commandcode"),
+    confinement !== undefined,
+    "commandcode",
+  );
+}
+
+/** The ACP process of one Command Code folder. Its sessions are the router's, so the flavor is the only rule here. */
+function commandCodeChild(
+  config: CustomAgentConfig,
+  executable: string,
+  folder: string | null,
+  timeout: number,
+  context: ProviderClientContext,
+  confinement: ProcessConfinement | undefined,
+  profileGeneration: boolean,
+  history?: AcpHistoryPersistence,
+  launchPath?: string | null,
+): AgentClient {
+  const env: Record<string, string> = launchPath ? { PATH: launchPath } : {};
+  return new AcpAgentClient({ executable, version: "", source: "system" }, timeout, {
+    provider: "commandcode",
+    flavor: COMMANDCODE_ACP_FLAVOR,
+    label: "Command Code",
+    allowNoModels: true,
+    discoveryCwd: () => folder ?? discoveryFolder(config.id),
+    argv: config.args,
+    env,
+    ...(profileGeneration ? { profileGeneration: true } : {}),
+    history: profileGeneration ? undefined : history,
+    ...(confinement ? { confine: (target) => confineSpawnTarget(target, confinement, commandCodeStatePaths()) } : {}),
+    signInMessage: sourceText("error.provider.commandCodeSignIn"),
+    servesModel: () => true,
+    ...(profileGeneration
+      ? {}
+      : {
+          extraEnv: () => ({ ...context.agentEnvironment?.() }),
+          mcpServers: context.mcpServers,
           reportMcpDrops: context.reportMcpDrops,
           mcpToolRuntimes: context.mcpToolRuntimes,
           mcpEndpoint: context.mcpEndpoint,

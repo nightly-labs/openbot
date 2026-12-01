@@ -1334,6 +1334,60 @@ adds `cline` to `projection_provider_sessions`.
 Team API v1–v5 do not know `cline`. The host hides Cline agents, models, status, and sign-in state
 from peers on those versions, as for Cursor. Team API v6 and `providers-v4` carry it, as for Cursor.
 
+### Command Code
+
+The Command Code provider (id `commandcode`) runs the Command Code CLI with `commandcode acp`. The
+user installs the CLI with `npm i -g command-code`; OpenBot does not download it, and has no managed
+runtime for it. The npm package needs Node.js 22 or later (its `engines` field, from the npm registry).
+`resolveCommandCodeCli` (`cli.ts`) looks for `commandcode` on `PATH`, then the Windows shim
+`%APPDATA%\npm\commandcode.cmd`, then `%LOCALAPPDATA%\Programs\nodejs\commandcode.cmd`, and
+`OPENBOT_COMMANDCODE_PATH` overrides all of them. It never looks for
+`command-code` or `cmd`. The registry lists `cmd`, `cmdc`, `commandcode` and `command-code` as bins.
+`cmd` is the Windows command shell, so the name `commandcode` avoids that collision. The CLI prints
+its version as a bare `x.y.z` (verified: `commandcode --version` printed `1.93.6`), which
+`parseCommandCodeVersion` reads. There is no minimum version.
+
+Shim location (verified 2026-11-30): OpenBot's machine installed Node.js v26.14.0 from the official zip
+into `%LOCALAPPDATA%\Programs\nodejs`, which became npm's global prefix. `npm i -g command-code` put
+`commandcode.cmd` and `commandcode.ps1` there, not in `%APPDATA%\npm`. The PATH lookup finds it. The
+`%APPDATA%\npm` fallback and the `%LOCALAPPDATA%\Programs\nodejs` fallback find nothing on such an
+install. The MSI installer's default prefix is
+`%APPDATA%\npm`, which the first fallback targets; that default was not verified on this PC.
+
+The code runs one `commandcode acp` process for each working folder. `commandCodeRouter` runs
+`CustomAcpAgentsClient` with one fixed agent, and `commandCodeChild` starts each process, as a custom
+agent does. The provider uses `COMMANDCODE_ACP_FLAVOR`, which has no quirks yet. `servesModel` is
+always true. Verified with a scratch ACP probe (2026-11-30): `commandcode acp` answered `initialize`
+with protocol version 1 and an auth method `command-code-cli`. `session/new` for folder A returned a
+session with the mode and model options. `session/new` for folder B was refused with error `-32602`:
+"This cmd acp process serves <folder A>; start another for <folder B>". So one process serves one
+folder, as the code assumes.
+
+Sign-in kind: `external` (`provider-drivers.ts`). The user runs `commandcode login` in a terminal, and
+Connect asks the provider again. OpenBot does not run `login` itself, because the CLI needs a terminal
+and OpenBot starts CLI commands with no stdin. Repro 2026-11-30: `commandcode login` with stdin, stdout
+and stderr set to `ignore` exited with code 0 in about one second, without signing in. Sign-out is still
+`commandcode logout` (`signOut`).
+Verified with `commandcode --help`, `commandcode login --help` and `commandcode logout --help`: all three
+commands exist, and `login` and `logout` take an optional provider argument (`[provider]`). Verified
+2026-11-30: after `commandcode logout`, `commandcode login` in an interactive terminal completed a
+browser sign-in, and `auth.json` was written. Not verified: the loopback address the old code comment
+described, and Connect in the OpenBot app itself. The docs
+index (`https://commandcode.ai/docs/llms.txt`) names neither `login` nor `logout`, so the help screen is
+the source. `commandcode status` reported an existing signed-in account. The sign-in file
+`~/.commandcode/auth.json` exists on that PC (verified). Its contents were not read. `commandCodeStatePaths`
+lets a confined process write `~/.commandcode` and protects `auth.json`, so a process cannot replace the
+account it runs on (code; not tested against a confined process).
+
+`commandcode` is in `LOCAL_ONLY_PROVIDERS` (`packages/contracts/src/agent-providers.ts`). That list holds
+the providers that no frozen Team API protocol names, so a joined server's settings show it only when
+the host's status names it. The Command Code docs describe paid plans (for example Go, GOAT, Pro and
+Max), so models run on the user's Command Code plan.
+
+Not verified: the browser step of `login` and the result handling; and the contents of `auth.json`,
+which hold the sign-in. `logout --help` was read on 2026-12-01: `logout [options] [provider]`, as
+TASKS.md recorded for 2026-11-30.
+
 ### Devin
 
 The Devin provider (id `devin`) starts Cognition's Devin CLI with `devin acp`. The runtime manager

@@ -126,6 +126,7 @@ export const LANDING_PROVIDERS: readonly LandingProvider[] = [
   { provider: "opencode", name: "OpenCode" },
   { provider: "cursor", name: "Cursor" },
   { provider: "cline", name: "Cline" },
+  { provider: "commandcode", name: "Command Code" },
 ];
 
 export interface LandingPersistSender {

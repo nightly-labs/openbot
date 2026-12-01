@@ -337,6 +337,29 @@ export function devinStatePaths(env: NodeJS.ProcessEnv = process.env, home = hom
   };
 }
 
+/** The home folder of the Command Code CLI: `~/.commandcode`. Its sign-in is `auth.json` in that folder. */
+export function commandCodeHomeDirectory(home = homedir()): string {
+  return join(home, ".commandcode");
+}
+
+/**
+ * The Command Code CLI writes its sessions, settings and logs in `~/.commandcode`. Its sign-in
+ * (`auth.json`) is read by every process of the user, so a confined process can read it but not
+ * change it: a process cannot replace the account it runs on.
+ */
+export function commandCodeStatePaths(_env: NodeJS.ProcessEnv = process.env, home = homedir()): ProviderStatePaths {
+  const dir = commandCodeHomeDirectory(home);
+  return {
+    writable: [dir],
+    protected: [join(dir, "auth.json")],
+  };
+}
+
+/**
+ * A custom agent keeps its state where it wants, and OpenBot cannot know where. A Workspace only
+ * custom agent gets no state folder: an agent that must write in its home folder to run needs Full
+ * access.
+ */
 export function customAgentStatePaths(): ProviderStatePaths {
   return { writable: [], protected: [] };
 }

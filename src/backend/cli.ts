@@ -67,6 +67,17 @@ export interface KimiCliInfo extends ResolvedCli {
   source?: "system" | "managed";
 }
 
+/** The Command Code CLI, which only the user's own install provides: npm installs its `commandcode` command. */
+export interface CommandCodeCliInfo extends ResolvedCli {
+  source?: "system" | "managed";
+}
+
+/**
+ * The user's own `hermes` runs, with the user's own `~/.hermes`, and `resolveHermesCli` gives only
+ * `system`. The Download of `HermesInstaller` runs the official installer, which puts Hermes where a
+ * terminal install does, so OpenBot finds it as the user's CLI. The type keeps `managed`, as each
+ * other CLI does, so a `managed` test value does not narrow `AgentCliInfo`.
+ */
 export interface HermesCliInfo extends ResolvedCli {
   source?: "system" | "managed";
 }
@@ -80,6 +91,7 @@ export type AgentCliInfo =
   | CursorCliInfo
   | ClineCliInfo
   | KimiCliInfo
+  | CommandCodeCliInfo
   | HermesCliInfo;
 
 export class CodexCliError extends Error {
@@ -516,6 +528,49 @@ export const resolveClineCli: CliResolver<ClineCliInfo> = Effect.fn("Cli.resolve
   Effect.catchDefect((cause) => Effect.fail(providerFailure(cause))),
 );
 
+/**
+ * The Command Code CLI is `commandcode` on `PATH`, which `npm i -g command-code` installs. Its
+ * package also has a `command-code` and a `cmd` command; `cmd` is the Windows command shell, so the
+ * resolver never looks for it. There is no minimum version: a user who has the CLI keeps it.
+ */
+export const resolveCommandCodeCli: CliResolver<CommandCodeCliInfo> = Effect.fn("Cli.resolveCommandCodeCli")(
+  function* (input: CliResolveInput = {}): Effect.fn.Return<CommandCodeCliInfo, ProviderClientOperationError> {
+    const candidates = yield* cliCandidates(
+      "commandcode",
+      input.systemCandidates,
+      input.bundledExecutable ?? null,
+      input.launchProcess,
+    );
+    const failures: CodexCliError[] = [];
+    for (const candidate of candidates) {
+      if (!(yield* isExecutable(candidate.executable))) continue;
+      const attempt = yield* Effect.result(
+        Effect.gen(function* () {
+          const { stdout, launch } = yield* readCliVersion(candidate, "commandcode", input.launchProcess);
+          const version = parseCommandCodeVersion(stdout);
+          return { executable: candidate.executable, version, source: candidate.source, ...launch };
+        }).pipe(Effect.catchDefect((cause) => Effect.fail(providerFailure(cause)))),
+      );
+      if (Result.isSuccess(attempt)) return attempt.success;
+      const error = attempt.failure.cause;
+
+      if (isCliTimeout(error)) throw error;
+      failures.push(
+        error instanceof CodexCliError
+          ? error
+          : new CodexCliError(sourceText("error.provider.commandCodeNotStarted"), "invalid"),
+      );
+    }
+    throw failures[0] ?? new CodexCliError(sourceText("error.provider.commandCodeMissing"), "missing");
+  },
+  Effect.catchDefect((cause) => Effect.fail(providerFailure(cause))),
+);
+
+/**
+ * The Kimi Code CLI is `kimi` on `PATH`, which `uv tool install kimi-cli` and Kimi's install script
+ * install. A CLI older than `MINIMUM_KIMI_VERSION` is skipped, so a managed one after it is still
+ * used. With no newer CLI, the outdated one is the error the user sees.
+ */
 export const resolveKimiCli: CliResolver<KimiCliInfo> = Effect.fn("Cli.resolveKimiCli")(
   function* (input: CliResolveInput = {}): Effect.fn.Return<KimiCliInfo, ProviderClientOperationError> {
     const candidates = yield* cliCandidates(
@@ -667,6 +722,18 @@ export function parseClineVersion(output: string): string {
   return `${Number(match[1])}.${Number(match[2])}.${Number(match[3])}`;
 }
 
+/**
+ * Command Code prints its npm version as a bare `1.93.6`, with an optional name in front. Its
+ * `--version` output is read here; a build that prints another shape fails with the unreadable-version
+ * message rather than running an unknown CLI.
+ */
+export function parseCommandCodeVersion(output: string): string {
+  const match = output.trim().match(/^(?:command-?code\s+|cmdc?\s+)?v?(\d+)\.(\d+)\.(\d+)(?:[-+][\w.-]+)?$/i);
+  if (!match) throw new CodexCliError(sourceText("error.provider.commandCodeVersionUnreadable"), "invalid");
+  return `${Number(match[1])}.${Number(match[2])}.${Number(match[3])}`;
+}
+
+/** Kimi prints `kimi, version 1.52.0`. */
 export function parseKimiVersion(output: string): string {
   const match = output.trim().match(/^(?:kimi,?\s+version\s+)?v?(\d+)\.(\d+)\.(\d+)(?:[-+.][\w.-]+)?$/i);
   if (!match) throw new CodexCliError(sourceText("error.provider.kimiVersionUnreadable"), "invalid");
@@ -1189,6 +1256,16 @@ function windowsFallbackPaths(
   const paths: string[] = [];
   const appData = environment.APPDATA?.trim();
   const localAppData = environment.LOCALAPPDATA?.trim();
+
+  // npm's default global folder. A Windows install often leaves it off `PATH`, and then `where.exe` misses it.
+  if (command === "commandcode" && appData) {
+    paths.push(win32.join(appData, "npm", "commandcode.cmd"));
+  }
+  // The official Node.js zip install (no installer) makes its own folder the npm global folder.
+  // A session that started before Node was installed does not see that folder on `PATH`.
+  if (command === "commandcode" && localAppData) {
+    paths.push(win32.join(localAppData, "Programs", "nodejs", "commandcode.cmd"));
+  }
 
   if (command === "codex" && localAppData) {
     paths.push(win32.join(localAppData, "Programs", "OpenAI", "Codex", "bin", "codex.exe"));

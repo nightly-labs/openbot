@@ -562,6 +562,18 @@ export const DEVIN_ACP_FLAVOR: AcpFlavor = {
   },
 };
 
+/**
+ * The Command Code CLI (`command-code acp`). No quirk is verified against a live session yet, so it
+ * takes the default ACP behaviour. Its ACP process serves one working folder, which the router
+ * (`CustomAcpAgentsClient`) handles for each folder: that is not a flavor rule.
+ */
+export const COMMANDCODE_ACP_FLAVOR: AcpFlavor = {};
+
+/**
+ * Mistral Vibe 3.1.0 refuses `session/load` and `session/resume` of a session that it does not have
+ * with "Invalid params", the message `Session not found: <id>` and `{ session_id: <id> }`. Only that
+ * session counts: a wrong config value is also "Invalid params".
+ */
 export const MISTRAL_ACP_FLAVOR: AcpFlavor = {
   sessionNotFound: (error, sessionId) =>
     error.code === -32602 ? isRecord(error.data) && error.data.session_id === sessionId : null,
