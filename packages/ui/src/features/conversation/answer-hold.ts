@@ -7,14 +7,14 @@ export type HoldAnswer = ((held: boolean) => void) | undefined;
 
 export function createAnswerHold(hold: () => HoldAnswer) {
   const [step, setStep] = createSignal<AnswerStep>("pending");
-  let held = false;
+  let kept: ((held: boolean) => void) | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const release = () => {
     clearTimeout(timer);
-    if (!held) return;
-    held = false;
-    untrack(hold)?.(false);
+    const keep = kept;
+    kept = null;
+    keep?.(false);
   };
 
   onCleanup(release);
@@ -24,11 +24,11 @@ export function createAnswerHold(hold: () => HoldAnswer) {
     begin() {
       const keep = untrack(hold);
       if (!keep) return;
-      held = true;
+      kept = keep;
       keep(true);
     },
     answered(next: Exclude<AnswerStep, "pending">) {
-      if (held) setStep(next);
+      if (kept) setStep(next);
     },
     release,
     settle(shown: AnswerStep, waved: boolean) {

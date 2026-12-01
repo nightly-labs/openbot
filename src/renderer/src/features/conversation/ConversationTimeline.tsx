@@ -419,6 +419,20 @@ export function ConversationTimeline() {
     if (held) setAnsweredApproval(approval);
     else if (untrack(answeredApproval) === approval) setAnsweredApproval(null);
   };
+  createEffect(
+    () => `${props.server?.id ?? ""}/${props.agent?.id ?? ""}`,
+    () => {
+      setAnsweredApproval(null);
+    },
+  );
+  const heldNearPayment = (approval: AgentApproval) => {
+    let last: ReturnType<typeof nearPayment>;
+    return () => {
+      const found = nearPayment(approval);
+      if (found) last = found;
+      return found ?? (answeredApproval() === approval ? last : undefined);
+    };
+  };
   const approvalCard = (approval: AgentApproval) => (
     <ApprovalCard
       approval={approval}
@@ -1811,22 +1825,25 @@ export function ConversationTimeline() {
               </div>
             </Show>
             <Show keyed when={props.approval ?? heldFeedback() ?? answeredApproval()}>
-              {(approval) => (
-                <Loading>
-                  <Show when={nearPayment(approval)} fallback={approvalCard(approval)}>
-                    {(payment) => (
-                      <NearPaymentCard
-                        payment={payment()}
-                        status={nearWallet.state.status}
-                        actions={nearWallet.actions}
-                        onApprove={() => approve(approval)}
-                        onReject={() => props.onRespondToApproval("decline")}
-                        onHold={holdAnswered(approval)}
-                      />
-                    )}
-                  </Show>
-                </Loading>
-              )}
+              {(approval) => {
+                const payment = heldNearPayment(approval);
+                return (
+                  <Loading>
+                    <Show when={payment()} fallback={approvalCard(approval)}>
+                      {(pending) => (
+                        <NearPaymentCard
+                          payment={pending()}
+                          status={nearWallet.state.status}
+                          actions={nearWallet.actions}
+                          onApprove={() => approve(approval)}
+                          onReject={() => props.onRespondToApproval("decline")}
+                          onHold={holdAnswered(approval)}
+                        />
+                      )}
+                    </Show>
+                  </Loading>
+                );
+              }}
             </Show>
             <Show when={props.usageLimitAsk}>
               {(ask) => (

@@ -48,24 +48,26 @@ function hiddenZeroBorders(element: Element): Record<string, string> {
   return hidden;
 }
 
-function firstFrame(video: HTMLVideoElement) {
-  if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) return Promise.resolve();
+function withinWait(ready: Promise<unknown>) {
   return new Promise<void>((resolve) => {
     const timer = setTimeout(resolve, FRAME_WAIT_MS);
-    video.addEventListener(
-      "loadeddata",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    ready.then(done, done);
   });
+}
+
+function firstFrame(video: HTMLVideoElement) {
+  if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) return Promise.resolve();
+  if (!video.src && !video.querySelector("source")) return Promise.resolve();
+  return withinWait(new Promise((resolve) => video.addEventListener("loadeddata", resolve, { once: true })));
 }
 
 export function mediaReady(scope: Element | null | undefined) {
   if (!scope) return Promise.resolve();
-  const pictures = [...scope.querySelectorAll("img")].map((picture) => picture.decode().catch(() => undefined));
+  const pictures = [...scope.querySelectorAll("img")].map((picture) => withinWait(picture.decode()));
   const videos = [...scope.querySelectorAll("video")].map(firstFrame);
   return Promise.all([...pictures, ...videos]).then(() => undefined);
 }

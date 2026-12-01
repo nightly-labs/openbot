@@ -29,10 +29,21 @@ function motionAllowed() {
   return document.visibilityState === "visible" && !prefersReducedMotion();
 }
 
+function scrollArea(element: Element) {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    const { overflowY } = getComputedStyle(parent);
+    if (overflowY === "auto" || overflowY === "scroll") return parent.getBoundingClientRect();
+  }
+  return null;
+}
+
 function onScreen(element: Element | undefined) {
   if (!element) return false;
   const box = element.getBoundingClientRect();
-  return box.width > 0 && box.bottom > 0 && box.top < window.innerHeight;
+  const area = scrollArea(element);
+  const top = Math.max(0, area?.top ?? 0);
+  const bottom = Math.min(window.innerHeight, area?.bottom ?? window.innerHeight);
+  return box.width > 0 && box.bottom > top && box.top < bottom;
 }
 
 function edgeSource(element: () => HTMLElement | undefined): Rect {
@@ -234,15 +245,20 @@ function Surface<S extends string>(props: SurfaceProps<S>) {
     const element = root;
     const content = waveLayer(element, "content");
     const revealed = waveLayer(element, "revealed");
-    if (!live || !element || !content || !revealed) return;
+    if (!live) return;
+    if (!element || !content || !revealed) {
+      untrack(() => props.onFinish)();
+      return;
+    }
+    const { transition } = move;
+    const palette = wavePalette(element, transition.tone);
     const wave = new WaveController(element, content, revealed);
     controller = wave;
-    const { transition } = move;
     let resized: Promise<void> = Promise.resolve();
     const options: WaveOptions = {
       type: transition.sweep === "top" ? "vertical" : "center",
       source: transition.sweep === "top" ? edgeSource(() => root) : centerSource(transition.source),
-      palette: wavePalette(element, transition.tone),
+      palette,
       waveStyle: transition.waveStyle,
       capture,
       prewarm: false,
@@ -269,10 +285,9 @@ function Surface<S extends string>(props: SurfaceProps<S>) {
 
   const begin = (move: WaveMove<S>) => {
     const element = root;
-    if (!element || !frame) return;
-    const from = layerSizes(element, "content", media);
-    const to = layerSizes(element, "revealed", media);
-    if (!from || !to) {
+    const from = element ? layerSizes(element, "content", media) : null;
+    const to = element ? layerSizes(element, "revealed", media) : null;
+    if (!element || !frame || !from || !to) {
       untrack(() => props.onFinish)();
       return;
     }

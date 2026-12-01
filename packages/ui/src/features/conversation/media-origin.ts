@@ -1,5 +1,5 @@
 const WEB_SCHEMES = new Set(["http:", "https:"]);
-const LOCAL_SCHEMES = new Set(["blob:", "data:"]);
+const CORS_SCHEMES = new Set(["openbot-attachment:", "openbot-remote-attachment:"]);
 
 function mediaUrl(source: string) {
   try {
@@ -16,5 +16,5 @@ export function foreignMediaUrl(source: string) {
 
 export function mediaCrossOrigin(source: string | null | undefined) {
   const url = source ? mediaUrl(source) : null;
-  return url && !WEB_SCHEMES.has(url.protocol) && !LOCAL_SCHEMES.has(url.protocol) ? "anonymous" : undefined;
+  return url && CORS_SCHEMES.has(url.protocol) ? "anonymous" : undefined;
 }
