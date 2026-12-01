@@ -194,6 +194,10 @@ jobs:
       - name: Check Markdown links and anchors
         run: bun run check:doc-links
 
+      - name: Check the CI shards
+        if: env.CODE == 'true'
+        run: bun run check:ci-shards
+
       - name: Check desktop application
         if: env.CODE == 'true'
         run: bun run check:desktop:static
@@ -687,6 +691,10 @@ jobs:
       - name: Run the computer activity phone notification E2E test
         if: ${{ (!cancelled()) && matrix.shard == 1 }}
         run: bun run test:computer-activity
+
+      - name: Run the Android Live Update E2E test
+        if: ${{ (!cancelled()) && matrix.shard == 1 }}
+        run: bun run test:live-update-android
 
       - name: Run the notification summary E2E test
         if: ${{ (!cancelled()) && matrix.shard == 3 }}
@@ -1204,6 +1212,7 @@ jobs:
             .openbot-build/desktop-notifications-e2e/
             .openbot-build/push-notification-away-e2e/
             .openbot-build/computer-activity-e2e/
+            .openbot-build/live-update-android-e2e/
             .openbot-build/notification-summary-e2e/
             .openbot-build/thread-notifications-e2e/
             .openbot-build/routine-pause-resume-e2e/
@@ -1797,7 +1806,7 @@ jobs:
     needs: detect
     if: ${{ (needs.detect.outputs.api == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'api') }}
     runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && (matrix.shard == 1 && '["openbot-ci", "openbot-ci-fast", "openbot-ci-big"]' || '["openbot-ci", "openbot-ci-fast"]') || '["ubuntu-latest"]') }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -1898,6 +1907,29 @@ jobs:
         with:
           name: billing-d1-split-report
           path: .openbot-build/billing-d1-split/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host truth shadow E2E test
+        if: ${{ (!cancelled()) && matrix.shard == 1 }}
+        run: bun run test:host-truth-shadow
+      - name: Upload the host truth shadow report
+        if: ${{ (!cancelled()) && matrix.shard == 1 }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-truth-shadow-report
+          path: .openbot-build/host-truth-shadow/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Run the session truth shadow E2E test
+        if: ${{ (!cancelled()) && matrix.shard == 1 }}
+        run: bun run test:session-truth-shadow
+      - name: Upload the session truth shadow report
+        if: ${{ (!cancelled()) && matrix.shard == 1 }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: session-truth-shadow-report
+          path: .openbot-build/session-truth-shadow/report.json
           if-no-files-found: ignore
           retention-days: 7
 

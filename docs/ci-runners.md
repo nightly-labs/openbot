@@ -45,6 +45,9 @@ Macs.
   the preview build) and the tests after `Check API`. Shards 2 to 4 share the other scripts, the
   longest first, by the times in `weight` (other scripts count 10 s).
   Artifact names end in the shard number, except `cloudflare-preview`, which only shard 1 uploads.
+  `bun run check:ci-shards` (in the Check job) fails when a step after the setup of a sharded
+  job does not use `matrix.shard`, because such a step runs in each shard, and its artifact upload
+  fails in all shards but one.
 - **Skip what already passed.** In a pull request, `detect` computes a key for each job: the lane
   flags and a hash of the files that the job's lane reads (`check` uses the whole tree). A job that
   passes saves an empty cache entry `ci-pass-<job>-<hash>-<shard>` (`.github/actions/ci-pass`).
