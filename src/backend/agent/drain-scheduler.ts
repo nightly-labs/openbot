@@ -35,7 +35,6 @@ import {
   agentNamesById,
   CURRENT_MESSAGE_SEPARATOR,
   combinedPromptInput,
-  type DeliveryInputItem,
   deliveryPromptInput,
   restartedResultInput,
   restatedContinuationInput,
@@ -1030,11 +1029,11 @@ export class DrainScheduler {
       const deltaInput = delta ? promptInput(delta.text) : null;
       const sentHandoffs = new Map<string, string>();
       const sentStopNotes = new Map<string, StopNote>();
-      const withStopNote = (providerThreadId: string, input: DeliveryInputItem[]) => {
+      const stopNoteFor = (providerThreadId: string) => {
         const stopNote = this.#hooks.stopNote(providerThreadId);
-        if (!stopNote) return input;
+        if (!stopNote) return {};
         sentStopNotes.set(providerThreadId, stopNote);
-        return [{ type: "text" as const, text: stopNote.text }, ...input];
+        return { openBotStopNote: stopNote.text };
       };
       const inputForThread = (providerThreadId: string) => {
         const handoff = this.#threads.consumePendingHandoff(providerThreadId);
@@ -1044,19 +1043,16 @@ export class DrainScheduler {
             : planNote !== undefined && handoff && handoffHasHistory(handoff)
               ? restatedContinuationInput(promptInput(execution?.text), planNote)
               : completeInput;
-        if (!handoff) return withStopNote(providerThreadId, input);
+        if (!handoff) return input;
         sentHandoffs.set(providerThreadId, handoff);
         const withHandoff = input.map((item, index) =>
           index === 0 && item.type === "text"
             ? { ...item, text: `${handoff}${CURRENT_MESSAGE_SEPARATOR}${item.text}` }
             : item,
         );
-        if (input.some((item) => item.type === "localImage")) return withStopNote(providerThreadId, withHandoff);
+        if (input.some((item) => item.type === "localImage")) return withHandoff;
         const failedTurnImages = this.#threads.failedTurnImages(agent.id, providerThreadId);
-        return withStopNote(providerThreadId, [
-          ...withHandoff,
-          ...failedTurnImages.map((path) => ({ type: "localImage" as const, path })),
-        ]);
+        return [...withHandoff, ...failedTurnImages.map((path) => ({ type: "localImage" as const, path }))];
       };
 
       for (const { delivery: item, senderTaskId } of batch) {
@@ -1146,6 +1142,7 @@ export class DrainScheduler {
                 wakeAfterCommands: inOwnChat(providerThreadId),
                 ...this.#threads.writeAreasParam(agent, client),
                 input: inputForThread(providerThreadId),
+                ...stopNoteFor(providerThreadId),
                 cwd,
                 runtimeWorkspaceRoots,
                 approvalPolicy: this.#threads.approvalPolicy(agent),

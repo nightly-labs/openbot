@@ -572,6 +572,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     if (method === "thread/resume") return { ...withoutTurnContextParams(params), excludeTurns: true };
     if (method !== "turn/start" || !isRecord(params) || !isString(params.threadId) || !Array.isArray(params.input))
       return params;
+    this.#turnContext.noteStop(params.threadId, params);
     const blocks = this.#turnContext.take(params.threadId);
     if (blocks.length === 0) return params;
     return { ...params, input: [...blocks.map((text) => ({ type: "text", text })), ...params.input] };

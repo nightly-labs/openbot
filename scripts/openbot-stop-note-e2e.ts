@@ -147,6 +147,7 @@ function promptFor(marker: string): Prompt | undefined {
 const hasStopNote = (prompt: Prompt) => prompt.texts.some((text) => text.startsWith(`${STOP_NOTE_TAG}\n`));
 
 const report: {
+  slashCommand?: { firstBlock: string | undefined; stopNote: boolean };
   afterOpenBotStop?: { stopNote: boolean; reason: boolean; firstBlock: string | undefined };
   secondPromptStopNote?: boolean;
   afterUserStopNote?: boolean;
@@ -194,6 +195,11 @@ try {
   await waitFor("the first turn to end", () => idle(agent.id));
 
   await send(agent.id, "LOOP on the failing tool.");
+  await send(agent.id, "/status SLASH command after the OpenBot stop.");
+  const slash = await waitFor("the slash command prompt", () => promptFor("SLASH command"));
+  report.slashCommand = { firstBlock: slash.texts[0], stopNote: hasStopNote(slash) };
+  assert.ok(report.slashCommand.firstBlock?.startsWith("/status"), "A slash command stays the first block.");
+  assert.equal(report.slashCommand.stopNote, false, "A slash command does not carry the stop note.");
   await send(agent.id, "FIRST message after the OpenBot stop.");
   const afterStop = await waitFor("the prompt after the OpenBot stop", () => promptFor("FIRST message"));
   report.afterOpenBotStop = {
