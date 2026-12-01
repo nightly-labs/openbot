@@ -69,6 +69,7 @@ import {
   type InboundMessage,
   type IngressAnswer,
   type IngressDelivery,
+  type IngressFailure,
   type IngressState,
   type MessageBody,
   type MessageTarget,
@@ -944,7 +945,7 @@ export class MessagingService {
     return Effect.callback<void, MessagingOperationFailed>((resume) => {
       const settled = (state: IngressState) => {
         if (ingress.telegram.available()) resume(Effect.void);
-        else if (state === "online") resume(Effect.fail(telegramNotReady(state)));
+        else if (state === "online") resume(Effect.fail(telegramNotReady(state, null)));
         else return false;
         return true;
       };
@@ -958,7 +959,9 @@ export class MessagingService {
         duration: TELEGRAM_READY_TIMEOUT_MS,
         orElse: () =>
           Effect.suspend(() =>
-            ingress.telegram.available() ? Effect.void : Effect.fail(telegramNotReady(ingress.state())),
+            ingress.telegram.available()
+              ? Effect.void
+              : Effect.fail(telegramNotReady(ingress.state(), ingress.failure?.() ?? null)),
           ),
       }),
     );
@@ -1529,6 +1532,25 @@ export class MessagingService {
     return name ? `OpenBot, a post by your teammate ${name}` : "OpenBot";
   }
 
+  #delegatedStatus(linkId: string, platformMessageId: string | null): string | null {
+    const requests = this.#threads.teammateRequests(linkId, platformMessageId);
+    const [request] = requests;
+    if (!request) return null;
+    const agent =
+      requests.length === 1
+        ? this.#agents.listAgents().find((candidate) => candidate.id === request.agentId)
+        : undefined;
+    if (!agent)
+      return sourceText(
+        requests.some((candidate) => candidate.behindOtherWork)
+          ? "status.messaging.delegatedBehindOtherWork"
+          : "status.messaging.delegated",
+      );
+    return request.behindOtherWork
+      ? sourceText("status.messaging.delegatedToBusy", { agent: agent.name })
+      : sourceText("status.messaging.delegatedTo", { agent: agent.name });
+  }
+
   #orchestrator(record: MessagingConnectionRecord): string | null {
     const id = this.#threads.store.connection(record.connectionId)?.orchestratorAgentId ?? null;
     return id && this.#agents.listAgents().some((agent) => agent.id === id) ? id : null;
@@ -1926,7 +1948,7 @@ export class MessagingService {
     this.#targets.delete(key);
     const final = finalPost(
       activity,
-      this.#threads.awaitsTeammate(activity.link.linkId),
+      () => this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null),
       this.#quietEnd(activity.link.connectionId, target),
       this.#withoutStatusPost(activity.link.connectionId),
       live !== undefined,
@@ -2469,13 +2491,15 @@ const TELEGRAM_RELAY_REFUSALS = new Map([
   ],
 ]);
 
-function telegramNotReady(state: IngressState): MessagingOperationFailed {
+function telegramNotReady(state: IngressState, failure: IngressFailure | null): MessagingOperationFailed {
   const text =
-    state === "online"
-      ? sourceText("error.messaging.telegramServiceUnavailable")
-      : state === "signed_out" || state === "no_host"
-        ? sourceText("error.messaging.telegramRelayUnavailable")
-        : sourceText("error.messaging.telegramRelayUnreachable");
+    state === "signed_out" || state === "no_host"
+      ? sourceText("error.messaging.telegramRelayUnavailable")
+      : state === "online" || failure === "refused"
+        ? sourceText("error.messaging.telegramServiceUnavailable")
+        : failure === "certificate"
+          ? sourceText("error.messaging.telegramRelayCertificate")
+          : sourceText("error.messaging.telegramRelayUnreachable");
   return new MessagingOperationFailed({ cause: new Error(text) });
 }
 
@@ -2503,7 +2527,11 @@ function roleName(name: string): string {
 }
 
 function isQuietAnswer(answer: string): boolean {
-  return answer.trim().replace(/^[`*_"']+|[`*_"'.]+$/g, "") === QUIET_ANSWER;
+  return isQuietLine(answer) || isQuietLine(answer.trim().split("\n").at(-1) ?? "");
+}
+
+function isQuietLine(text: string): boolean {
+  return text.trim().replace(/^[`*_"']+|[`*_"'.]+$/g, "") === QUIET_ANSWER;
 }
 
 function token(): string {
@@ -2512,7 +2540,7 @@ function token(): string {
 
 function finalPost(
   activity: Exclude<MessagingActivity, { type: "started" | "progress" }>,
-  awaitsTeammate: boolean,
+  delegated: () => string | null,
   quiet: boolean,
   answerOnly: boolean,
   sendsFiles: boolean,
@@ -2538,8 +2566,8 @@ function finalPost(
     return { answer: false, text: "", reaction };
   if (activity.answer) return { answer: true, text: redactPostText(activity.answer), reaction };
   if (answerOnly || activity.teammateRequest) return { answer: false, text: "", reaction };
-  if (!activity.followUp && awaitsTeammate)
-    return { answer: false, text: sourceText("status.messaging.delegated"), reaction };
+  const delegatedText = activity.followUp ? null : delegated();
+  if (delegatedText) return { answer: false, text: delegatedText, reaction };
   if (sendsFiles && activity.files.length) return { answer: false, text: "", reaction };
   return { answer: false, text: sourceText("status.messaging.noAnswer"), reaction };
 }

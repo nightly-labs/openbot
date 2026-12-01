@@ -143,6 +143,20 @@ export const messages = {
     "Das Modell der Kanalleitung ist nicht verfügbar. Wähle ein anderes Modell für die Leitung, oder wähle ein Mitglied.",
   "error.backend.channelLeadRefused":
     "Das Modell der Kanalleitung hat diese Anfrage abgelehnt. Wähle ein Mitglied oder ein anderes Modell für die Leitung.",
+  "error.backend.channelLeadNotPermitted":
+    "Der Anbieter der Kanalleitung hat den Zugriff für dieses Konto verweigert. Prüfe das Konto, oder wähle ein Mitglied.",
+  "error.backend.channelLeadBilling":
+    "Das Konto der Kanalleitung hat kein Guthaben, oder sein Tarif enthält dieses Modell nicht. Prüfe den Tarif, oder wähle ein Mitglied.",
+  "error.backend.channelLeadUsageLimit":
+    "Das Modell der Kanalleitung hat sein Nutzungslimit erreicht. Wähle ein Mitglied, oder wähle ein anderes Modell für die Kanalleitung.",
+  "error.backend.channelLeadBlocked":
+    "Der Anbieter der Kanalleitung hat diese Anfrage blockiert. Ändere die Anfrage, oder wähle ein Mitglied.",
+  "error.backend.channelLeadNoAnswer":
+    "Das Modell der Kanalleitung hat keine Antwort gegeben. Versuche es erneut, oder wähle ein Mitglied.",
+  "error.backend.channelLeadProviderError":
+    "Beim Anbieter der Kanalleitung ist ein Fehler aufgetreten. Versuche es in ein paar Minuten erneut, oder wähle ein Mitglied.",
+  "error.backend.channelLeadStopped":
+    "Das Modell der Kanalleitung wurde vor seiner Antwort beendet. Versuche es erneut, oder wähle ein Mitglied.",
   "error.backend.channelRequestMemberRequired": "Wähle ein Mitglied für diese Anfrage.",
   "error.backend.channelDeliveryNotCreated": "Die Kanalzustellung wurde nicht erstellt.",
   "error.backend.channelAssignmentStopped": "Dieser Kanalauftrag wurde gestoppt oder ersetzt.",
@@ -373,13 +387,15 @@ export const messages = {
     "{provider} konnte den MCP-Server {name} nicht erreichen. Öffne {name} unter Marketplace, Apps und prüfe, ob die Adresse stimmt und der Server läuft. Starte dann einen neuen Chat, um es erneut zu versuchen.",
   "error.backend.githubToolsNotStarted":
     "{provider} konnte die GitHub-Tools nicht laden, weil GitHub nicht geantwortet hat. Öffne GitHub unter Marketplace, Apps und verbinde es erneut, wenn du dazu aufgefordert wirst. Starte dann einen neuen Chat, um es erneut zu versuchen.",
+  "error.backend.computerUseNotStarted":
+    "{provider} konnte die PC-Steuerung nicht starten, deshalb können Agenten gerade keine anderen Apps verwenden. Starte einen neuen Chat, um es erneut zu versuchen. Wenn es wieder fehlschlägt, starte OpenBot neu und prüfe die Einrichtung unter Einstellungen, PC-Steuerung.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot konnte die lokale Anmeldeverbindung für diesen Server nicht starten. Starte OpenBot neu und versuche es dann erneut.",
   "error.backend.mcpOAuthSignInNeeded":
     "Die Anmeldung bei diesem MCP-Server ist beendet. Der Benutzer muss sich in OpenBot erneut anmelden.",
-  "error.backend.mcpOAuthRenewalFailed":
-    "OpenBot konnte die Anmeldung bei diesem MCP-Server gerade nicht erneuern. Die Anmeldung bleibt erhalten, und die nächste Anfrage versucht es erneut. Wenn dieser Fehler bleibt, kann sich der Nutzer in OpenBot vom Server abmelden und erneut anmelden.",
   "error.backend.mcpServerUnreachable": "OpenBot konnte den Server nicht erreichen. Prüfe die URL und dein Netzwerk.",
+  "error.backend.mcpServerCertificateUntrusted":
+    "OpenBot vertraut dem Sicherheitszertifikat dieses Servers nicht. Sorge dafür, dass der Computer, auf dem OpenBot läuft, ihm vertraut. Wenn du es nach dem Start von OpenBot als vertrauenswürdig markiert hast, beende OpenBot auf diesem Computer und öffne es erneut.",
   "error.backend.mcpLocalServerOff":
     "Unter {address} antwortet auf diesem Computer kein Server. Starte den Server oder schalte ihn in der App ein, die ihn ausführt, und versuche es dann erneut.",
   "error.backend.mcpServerBlocked":

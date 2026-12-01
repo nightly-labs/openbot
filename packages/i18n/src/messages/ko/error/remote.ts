@@ -16,6 +16,8 @@ export const messages = {
   "error.remote.testPanelFailed": "호스트에서 테스트 패널을 열 수 없어요.",
   "error.remote.sessionCapacity": "호스트에 이미 활성 세션이 4개 있어요.",
   "error.remote.linuxNeedsX11": "Linux의 원격 데스크톱에는 X11 세션이 필요해요. Wayland는 지원하지 않아요.",
+  "error.remote.macosUpdateRequired":
+    "원격 데스크톱을 사용하려면 호스트에 macOS {version} 이상이 필요해요. 호스트의 macOS를 업데이트한 다음 다시 시도하세요.",
   "error.remote.runtimeMissing":
     "Sunshine 및 Moonlight Web 런타임이 없거나 이 호스트에서 지원되지 않아요. Mac, Windows x64 호스트 또는 Linux x64 호스트에 전체 OpenBot 릴리스를 설치한 다음 OpenBot을 다시 시작해 주세요.",
   "error.remote.testActive": "원격 데스크톱 테스트가 진행 중이에요. 테스트가 끝난 후에 다시 시도해 주세요.",
@@ -95,6 +97,8 @@ export const messages = {
     "OpenBot이 이 서버와 연결을 시작하지 못했어요. 문제가 계속되면 OpenBot을 종료하고 다시 여세요.",
   "error.remote.connectionServiceUnreachable":
     "이 컴퓨터가 OpenBot 연결 서비스에 연결할 수 없어요. 인터넷 연결을 확인하세요. OpenBot이 자동으로 다시 연결해요.",
+  "error.remote.deviceConnectionServiceUnreachable":
+    "이 기기가 OpenBot 연결 서비스에 연결할 수 없어요. 인터넷 연결과 VPN을 확인하세요. OpenBot이 자동으로 다시 연결해요.",
   "error.remote.serverAnswerTimeout": "서버가 제때 응답하지 않았어요. OpenBot이 자동으로 다시 연결해요.",
   "error.remote.signInConnectionClosed":
     "로그인 중에 서버 연결이 끊겼어요. 계속 그러면 서버와 이 기기의 날짜와 시간이 맞는지 확인하세요.",
@@ -105,6 +109,8 @@ export const messages = {
   "error.remote.fileTransportIsStopped": "WebRTC 파일 전송이 중지되었어요.",
   "error.remote.fileTooLarge": "파일이 100MB보다 커요.",
   "error.remote.fileSetTooLarge": "활성 파일 세트가 250MB보다 커요.",
+  "error.remote.fileSetBusy":
+    "큰 파일을 한꺼번에 너무 많이 전송하고 있어요. 전송이 끝날 때까지 기다린 후 다시 시도해 주세요.",
   "error.remote.fileTransferTimeout": "WebRTC 파일 전송 시간이 초과되었어요.",
   "error.remote.fileTransferFailed": "WebRTC 파일 전송에 실패했어요.",
   "error.remote.fileResumeFailed": "WebRTC 파일 전송을 제한 시간 안에 재개할 수 없었어요.",

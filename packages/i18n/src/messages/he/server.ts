@@ -13,6 +13,8 @@ export const messages = {
   "server.connection.loading": "טוען את {name}",
   "server.connection.connecting": "מתחבר אל {name}",
   "server.connection.reconnecting": "מתחבר מחדש אל {name}",
+  "server.connection.unreachable": "אין גישה אל {name}",
+  "server.connection.unreachableHint": "יש לוודא שהמחשב שלו פועל וש-OpenBot פתוח. אם כן, כדאי לנסות רשת אחרת.",
   "server.connection.blocked": "{name} דורש את תשומת לבך",
   "server.connection.nextRetry": "הניסיון הבא בעוד {seconds} שניות.",
   "server.connection.wakeHint": "אפשר להשתמש בסביבת העבודה הזו או לבחור ניסיון חוזר כדי להפעיל את השרת.",
@@ -477,6 +479,16 @@ export const messages = {
   "server.settings.agentTaskLimit": "שרשורים במקביל לכל סוכן",
   "server.settings.agentTaskLimitDescription": "כמה שרשורים כל סוכן ללא מגבלה משלו יכול להריץ בו־זמנית.",
   "server.settings.agentTaskLimitDefault": "ברירת מחדל ({count})",
+  "server.settings.agentLimit": "סוכנים בשרת הזה",
+  "server.settings.agentLimitDescription": {
+    one: "כמה סוכנים יכולים להיות בשרת הזה. יש בו סוכן אחד כרגע.",
+    two: "כמה סוכנים יכולים להיות בשרת הזה. יש בו שני סוכנים כרגע.",
+    other: "כמה סוכנים יכולים להיות בשרת הזה. יש בו {count} סוכנים כרגע.",
+  },
+  "server.settings.agentLimitDefault": "ברירת מחדל ({count})",
+  "server.settings.agentLimitOldApps":
+    "כשיש בשרת הזה יותר מ־{count} סוכנים, אפליקציות OpenBot שאינן מעודכנות לא יכולות להתחבר אליו עד שיתעדכנו.",
+  "server.settings.agentLimitLoadFailed": "לא ניתן לטעון את מגבלת הסוכנים של השרת הזה.",
   "server.settings.mediaApprovalCredits": "לשאול לפני הוצאה של יותר מ־",
   "server.settings.mediaApprovalCreditsUnit": "קרדיטים",
   "server.settings.mediaApprovalCreditsLoadFailed": "לא ניתן לטעון את סף אישור הקרדיטים של השרת הזה.",
@@ -870,4 +882,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "הבעלות על {server} עברה אליך",
   "server.ownerTransfer.acceptFailed": "לא ניתן לאשר את העברת הבעלות.",
   "server.ownerTransfer.declineFailed": "לא ניתן לדחות את העברת הבעלות.",
+  "server.settings.privacyTitle": "פרטיות",
+  "server.settings.remoteChatContent": "טעינת תוכן מרוחק בצ'אטים",
+  "server.settings.remoteChatContentDescription":
+    "הצגת תמונות, סמלי אתרים, תרשימים ודפים שטוענים תוכן מאתרים אחרים בצ'אטים. כשהאפשרות כבויה, התוכן נטען רק אחרי לחיצה, כך שאתרים אחרים לא יודעים מתי צ'אט נפתח. ההגדרה חלה על כל מי שבשרת הזה.",
 } as const satisfies PartialTranslation<typeof source>;

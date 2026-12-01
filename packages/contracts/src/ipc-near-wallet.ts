@@ -228,7 +228,7 @@ export function isNearRecipient(value: unknown): value is string {
 function isIdList(value: unknown): value is string[] {
   return (
     Array.isArray(value) &&
-    value.length <= INPUT_LIMITS.agents &&
+    value.length <= INPUT_LIMITS.hostAgents &&
     value.every(isIdentifier) &&
     new Set(value).size === value.length
   );

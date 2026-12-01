@@ -39,6 +39,7 @@ export function ConversationBrowserTakeover() {
     return canOpenBrowserTakeoverTab() && !signInStaysOffServer() ? () => openBrowserTakeoverTab() : undefined;
   };
   const completeHere = () =>
+    !localSignIn.needsDesktopForTakeover() &&
     !(
       platform.chatWindow &&
       props.browserTakeover?.reason === "sign-in-blocked" &&

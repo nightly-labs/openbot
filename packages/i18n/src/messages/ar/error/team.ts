@@ -84,6 +84,7 @@ export const messages = {
   "error.team.threadQueueUnsupported": "لا يمكن لهذا الاتصال عرض قائمة انتظار محادثة جانبية.",
   "error.team.threadRequestsUnsupported": "لا يمكن لهذا الاتصال عرض طلبات محادثة جانبية إلى الوكلاء الآخرين.",
   "error.team.hostTurnLimitsUnsupported": "لا يمكن لهذا الاتصال عرض حدود السلاسل للخادم أو تغييرها.",
+  "error.team.hostAgentLimitUnsupported": "لا يمكن لهذا الاتصال عرض حد الوكلاء للخادم أو تغييره.",
   "error.team.usageLimitUnsupported": "لا يمكن لهذا الاتصال عرض حدود استخدام الوكلاء أو تغييرها.",
   "error.team.hermesImportUnsupported": "لا يمكن لهذا الاتصال استيراد ملفات تعريف Hermes من الخادم.",
   "error.team.providerDetectionUnsupported": "لا يمكن لهذا الاتصال العثور على خوادم النماذج والوكلاء على الخادم.",
@@ -212,4 +213,6 @@ export const messages = {
   "error.team.mediaApprovalChoiceUnsupported":
     "هذا الخادم لا يدعم اختيار النموذج في موافقات الوسائط. حدّث OpenBot على الخادم.",
   "error.team.mediaApprovalChoiceInvalid": "اختيار موافقة الوسائط غير صالح.",
+  "error.team.remoteChatContentUnsupported": "هذا الاتصال لا يدعم إعداد المحتوى البعيد. حدّث OpenBot على الخادم.",
+  "error.team.remoteChatContentRequired": "يجب أن يكون إعداد المحتوى البعيد مفعّلًا أو متوقفًا.",
 } as const satisfies PartialTranslation<typeof source>;

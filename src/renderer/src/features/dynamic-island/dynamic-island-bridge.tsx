@@ -26,7 +26,7 @@ export function DynamicIslandBridge() {
   const { dynamicIslandCoordinator, publishDynamicIslandPresentation } = useDynamicIsland();
   const { selectServer } = useServerSelection();
   const { loaded } = useServerScope();
-  const { pendingIslandAction, setPendingIslandAction } = useServerSwitch();
+  const { pendingIslandAction, setPendingIslandAction, setPendingThreadSelection } = useServerSwitch();
   const { agentList, appendUiError } = useAgents();
   const {
     activeTurns,
@@ -34,6 +34,7 @@ export function DynamicIslandBridge() {
     pendingPrompts,
     setPendingPrompts,
     setSubmittedPromptRequests,
+    approvals,
     pendingApprovals,
     forgetApproval,
     failedTurns,
@@ -144,6 +145,10 @@ export function DynamicIslandBridge() {
       return;
     }
     const opened = selectAgent(action.agentId);
+    if (action.type === "review-attention" && opened) {
+      const threadId = requestThreadId(action.agentId, action.requestId);
+      if (threadId) setPendingThreadSelection({ agentId: action.agentId, threadId });
+    }
     if (action.type === "open-browser-takeover" && opened)
       setBrowserTakeoverPageRequest({ agentId: action.agentId, tabId: action.tabId });
     if (action.type === "open-message") await openAgentMessage(action.agentId, action.messageId);
@@ -160,6 +165,17 @@ export function DynamicIslandBridge() {
       dynamicIslandCoordinator.resolveAction(action);
       publishDynamicIslandPresentation();
     }
+  }
+
+  function requestThreadId(agentId: string, requestId: string | number): string | undefined {
+    const same = (other: string | number) => String(other) === String(requestId);
+    const approval = approvals().find((item) => item.agentId === agentId && same(item.requestId));
+    if (approval) return approval.threadId;
+    for (const event of attentionOfAgent(pendingPrompts(), agentId)) {
+      if (event.type === "prompt" && same(event.requestId)) return event.threadId;
+      if (event.type === "browser-takeover-requested" && same(event.request.requestId)) return event.request.threadId;
+    }
+    return undefined;
   }
 
   return null;
