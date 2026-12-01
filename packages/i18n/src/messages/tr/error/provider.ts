@@ -398,6 +398,8 @@ export const messages = {
     "Cursor, oturum bilgilerinizle sunucusuna bağlanamadı. İnternet bağlantınızı kontrol edin, ardından Cursor'da yeniden oturum açın.",
   "error.provider.cursorNoModels":
     'Cursor model listesini göndermedi. Cursor’a yeniden giriş yapmak için "Bağlan"ı seçin. Bu mesaj kalırsa Cursor planınızın modelleri içerdiğini kontrol edin.',
+  "error.provider.geminiNoModels":
+    'Gemini model listesini göndermedi. Google ile yeniden giriş yapmak için "Bağlan"ı seçin. Bu mesaj kalırsa Google hesabınızın Gemini kullanabildiğini kontrol edin.',
   "error.provider.clineArchivePath": "Cline arşivi beklenmeyen bir yola sahip.",
   "error.provider.clinePackageMismatch": "Cline paketi çalışma zamanı kataloğuyla eşleşmiyor.",
   "error.provider.clineChecksum": "Cline çalışma zamanı sağlama toplamı (checksum) eşleşmiyor.",
@@ -428,6 +430,8 @@ export const messages = {
     "Hermes'i kullanmak için Nous Portal ile oturum açın veya bir terminalde `hermes setup` komutunu çalıştırın.",
   "error.provider.hermesTurnFailed":
     "Hermes bu turu bitiremedi. Yanıtı bir neden veriyorsa onu izleyin. Vermiyorsa bu ajanın bir MCP sunucusu kullanılamıyor olabilir: Pazaryeri, Uygulamalar bölümünden kontrol edin, sonra mesajınızı yeniden gönderin.",
+  "error.provider.hermesProviderFailed":
+    "Model sağlayıcısı bir hata döndürdüğü için Hermes bu turu bitiremedi. Aşağıdaki sağlayıcı mesajını izleyin veya bu ajan için başka bir model seçin, sonra mesajınızı yeniden gönderin.\n{detail}",
   "error.provider.hermesRefused":
     "Hermes bu mesajı başlamadan önce reddetti. Yeniden gönderin. Hermes her mesajı reddediyorsa bu ajanı çalıştıran bilgisayarda OpenBot'u yeniden başlatın.",
   "error.provider.hermesConnectionLost":

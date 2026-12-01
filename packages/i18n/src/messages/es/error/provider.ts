@@ -404,6 +404,8 @@ export const messages = {
     "Cursor no pudo conectarse a su servidor con tu inicio de sesión. Revisa tu conexión a internet y vuelve a iniciar sesión en Cursor.",
   "error.provider.cursorNoModels":
     "Cursor no envió su lista de modelos. Elige «Conectar» para volver a iniciar sesión en Cursor. Si este mensaje sigue apareciendo, comprueba que tu plan de Cursor incluye modelos.",
+  "error.provider.geminiNoModels":
+    "Gemini no envió su lista de modelos. Elige «Conectar» para volver a iniciar sesión con Google. Si este mensaje sigue apareciendo, comprueba que tu cuenta de Google puede usar Gemini.",
   "error.provider.clineArchivePath": "El archivo de Cline tiene una ruta inesperada.",
   "error.provider.clinePackageMismatch": "El paquete de Cline no coincide con el catálogo de entornos de ejecución.",
   "error.provider.clineChecksum": "La suma de comprobación del entorno de ejecución de Cline no coincide.",
@@ -431,6 +433,8 @@ export const messages = {
     "Inicia sesión con Nous Portal o ejecuta `hermes setup` en una terminal para usar Hermes.",
   "error.provider.hermesTurnFailed":
     "Hermes no pudo terminar este turno. Si su respuesta da un motivo, haz lo que indica. Si no, puede que un servidor MCP de este agente no esté disponible: revísalo en Marketplace, Apps, y vuelve a enviar tu mensaje.",
+  "error.provider.hermesProviderFailed":
+    "Hermes no pudo terminar este turno porque su proveedor del modelo devolvió un error. Haz lo que indica el mensaje del proveedor de abajo, o elige otro modelo para este agente, y vuelve a enviar tu mensaje.\n{detail}",
   "error.provider.hermesRefused":
     "Hermes rechazó este mensaje antes de empezar. Envíalo de nuevo. Si Hermes rechaza cada mensaje, reinicia OpenBot en el ordenador que ejecuta este agente.",
   "error.provider.hermesConnectionLost":
