@@ -263,6 +263,7 @@ interface AcpTurn {
   providerError: string | null;
   signInLost: boolean;
   failureCause: CauseCode | null;
+  stoppedByOpenBot: boolean;
   needsFreshSession: boolean;
   accountLink: string | null;
   accountVerification: boolean;
@@ -313,6 +314,8 @@ interface AcpTurn {
   unprompted: boolean;
   textMessageId: string | null;
   textMessageStart: number;
+  steeredReplyId: string | null;
+  readonly heldReplies: ThreadItem[];
   messageChunks: number;
   lastChunkAt: number | null;
   wake: boolean;
@@ -2618,6 +2621,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       (thread.instructionsSent !== thread.developerInstructions ||
         (thread.contextUsed === null && thread.promptsSinceInstructions > ACP_INSTRUCTIONS_REFRESH_PROMPTS));
     if (sendInstructions) this.#turnContext.resend(thread.id);
+    this.#turnContext.noteStop(thread.id, params);
     blocks.unshift(...this.#turnContext.take(thread.id, command).map((text) => ({ type: "text" as const, text })));
     if (!command && idleStoppedSessions.delete(thread.id)) blocks.unshift({ type: "text", text: SESSION_RELOAD_NOTE });
     if (sendInstructions) {
@@ -2708,6 +2712,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       providerError: null,
       signInLost: false,
       failureCause: null,
+      stoppedByOpenBot: false,
       needsFreshSession: false,
       accountLink: null,
       accountVerification: false,
@@ -2757,6 +2762,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       unprompted,
       textMessageId: null,
       textMessageStart: 0,
+      steeredReplyId: null,
+      heldReplies: [],
       messageChunks: 0,
       lastChunkAt: null,
       wake,
@@ -3140,6 +3147,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     blocks: ContentBlock[],
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     if (messageId !== null) turn.unreadSteers.set(messageId, false);
+    const openReplyId = turn.text ? turn.textMessageId : null;
     const sent = yield* Effect.exit(
       steer(this.#sessionConnection(thread), { sessionId: thread.id, messageId, blocks }),
     );
@@ -3149,6 +3157,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
     if (thread.activeTurn !== turn || turn.completing)
       return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
+    if (openReplyId !== null && openReplyId === turn.textMessageId) turn.steeredReplyId = openReplyId;
     if (messageId !== null) turn.unreadSteers.set(messageId, true);
   });
 
@@ -3246,6 +3255,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         });
         thread.needsResume = true;
         turn.failureCause = "stalled";
+        turn.stoppedByOpenBot = true;
         turn.needsFreshSession = true;
         return Result.fail(
           providerFailure(
@@ -3380,6 +3390,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.receivedOutput = false;
     turn.textMessageId = null;
     turn.textMessageStart = 0;
+    turn.steeredReplyId = null;
     turn.messageChunks = 0;
     turn.lastChunkAt = null;
     return true;
@@ -3764,8 +3775,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         messageId !== turn.textMessageId &&
         turn.text
       ) {
-        text = `${turn.text.endsWith("\n\n") ? "" : turn.text.endsWith("\n") ? "\n" : "\n\n"}${text}`;
-        turn.textMessageStart = turn.text.length + text.length - update.content.text.length;
+        if (answersSteer(turn)) this.#holdReply(turn);
+        else {
+          text = `${turn.text.endsWith("\n\n") ? "" : turn.text.endsWith("\n") ? "\n" : "\n\n"}${text}`;
+          turn.textMessageStart = turn.text.length + text.length - update.content.text.length;
+        }
       }
       if (this.#flavor.resendsAnswer && text) {
         turn.messageChunks = turn.text && messageId && messageId === turn.textMessageId ? turn.messageChunks + 1 : 1;
@@ -3900,6 +3914,23 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
   }
 
+  #holdReply(turn: AcpTurn): void {
+    const item = { id: turn.itemId, type: "agentMessage", text: turn.text } satisfies ThreadItem;
+    turn.messages.push(item);
+    turn.heldReplies.push(item);
+    this.#endMessage(turn);
+  }
+
+  #settleHeldReplies(thread: AcpThread, turn: AcpTurn, phase: "commentary" | "final_answer"): void {
+    for (const held of turn.heldReplies.splice(0)) {
+      held.phase = phase;
+      this.emit("notification", {
+        method: "item/completed",
+        params: { threadId: thread.id, turnId: turn.id, item: held },
+      });
+    }
+  }
+
   #holdsUnshownTool(turn: AcpTurn, update: AcpToolCallUpdate, reported: string | null | undefined): boolean {
     if (!this.#flavor.attemptRetry) return false;
     const id = update.toolCallId;
@@ -3954,6 +3985,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     phase: "commentary" | "final_answer",
     failureReport = false,
   ): void {
+    this.#settleHeldReplies(thread, turn, phase);
     if (phase === "final_answer") {
       if (!turn.text.trim() && turn.interruptedAnswer) turn.text = turn.interruptedAnswer;
       turn.interruptedAnswer = null;
@@ -4005,6 +4037,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.answerPaused = false;
     turn.textMessageId = null;
     turn.textMessageStart = 0;
+    turn.steeredReplyId = null;
     turn.messageChunks = 0;
     turn.lastChunkAt = null;
     turn.itemId = `${turn.id}:assistant:${turn.messages.length}`;
@@ -4072,6 +4105,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     Effect.runFork(
       Effect.gen({ self: this }, function* () {
         turn.failureCause = "turn_limit";
+        turn.stoppedByOpenBot = true;
         yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
         yield* this.#abandonTurn(
           thread,
@@ -4136,6 +4170,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (turn.task) yield* Fiber.await(turn.task).pipe(Effect.timeoutOption(Math.min(ACP_STOP_GRACE_MS, limit)));
       if (thread.activeTurn !== turn || turn.completing || turn.stopped) return;
       turn.failureCause = "stalled";
+      turn.stoppedByOpenBot = true;
       yield* this.#abandonTurn(thread, turn, "failed", failure);
     }
   });
@@ -4176,6 +4211,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             turn.text.length > 0 || turn.reasoned || turn.toolNames.size > 0,
           ) ?? cause)
         : cause;
+    turn.stoppedByOpenBot = true;
     const failure = logged && sdkHarness ? sdkHarness.turnFailure(logged) : this.#stallFailure(thread, turn);
     yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
     yield* this.#abandonTurn(thread, turn, "failed", failure);
@@ -4664,6 +4700,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           turnId: turn.id,
           message,
           causeCode,
+          ...(turn.stoppedByOpenBot ? { stoppedBy: "openbot" } : {}),
           ...(turn.accountLink ? { link: turn.accountLink } : {}),
           ...(turn.needsFreshSession ? { freshSession: true } : {}),
         },
@@ -5345,6 +5382,10 @@ class MissingAcpSessionError extends Error {
     super(message, { cause });
     this.name = "MissingAcpSessionError";
   }
+}
+
+function answersSteer(turn: AcpTurn): boolean {
+  return turn.steeredReplyId === turn.textMessageId && turn.sdkFailureAt === null && turn.textToolCallAt === null;
 }
 
 function isEmptyToolInput(input: unknown): boolean {
