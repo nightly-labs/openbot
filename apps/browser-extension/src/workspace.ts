@@ -839,6 +839,9 @@ export function createWorkspace(
       await raw("POST", TEAM_API_ROUTES.respond.approval, { ...input });
     } catch {
       void track("agent_input_action", { kind: "approval", decision: input.decision, result: "failed" });
+      setState((draft) => {
+        if (draft.chat) draft.chat.error = currentText().t("prompt.approval.answerFailed");
+      });
       return false;
     }
     void track("agent_input_action", { kind: "approval", decision: input.decision, result: "succeeded" });
