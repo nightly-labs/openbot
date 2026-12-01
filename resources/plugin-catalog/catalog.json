@@ -1275,6 +1275,12 @@
       "detailSha256": "96562cfa3c92686633fdee1640f9a29d1dba0ee1425a03fd7c645ebe4deac0e8"
     },
     {
+      "slug": "securerooms",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "451c0aa99f23a464473b6b3929a528c596c9595887a2b2e057abb2aaa88bf8e2"
+    },
+    {
       "slug": "semrush",
       "version": "1.0.0",
       "featured": false,
