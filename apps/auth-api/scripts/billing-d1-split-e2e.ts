@@ -305,6 +305,7 @@ async function prepareConfigs(app: string, vars: Record<string, string>) {
         migrations_dir: resolve(server, database.migrations_dir),
       })),
       vars: { ...built.vars, ...vars },
+      services: [{ binding: "MEDIA_GATEWAY", service: "openbot-media-gateway" }],
       secrets: { ...built.secrets, required: required.filter((name) => !(name in vars)) },
     }),
   );
