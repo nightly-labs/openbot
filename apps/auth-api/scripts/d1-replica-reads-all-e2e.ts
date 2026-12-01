@@ -374,6 +374,7 @@ async function measure() {
     AUTH_EXPOSE_DEVELOPMENT_CODE: "true",
     REMOTE_SIGNAL_URL: "wss://signal.openbot.test",
     REMOTE_SIGNAL_HOMES: SIGNAL_HOMES,
+    SIGNAL_INGRESS_HOME_MODE: "on",
     REMOTE_AUTH_WEBHOOK_SECRET: WEBHOOK_SECRET,
     REMOTE_TICKET_KEY_ID: "ticket-1",
     REMOTE_TICKET_PRIVATE_JWK: JSON.stringify({
@@ -392,6 +393,10 @@ async function measure() {
     APNS_KEY_ID: "KEY1234567",
     APNS_TEAM_ID: "TEAM123456",
     APNS_TOPIC: "run.openbot.app",
+    APNS_PROVIDER_TOKEN: {
+      idFromName: (name: string) => name,
+      get: () => ({ token: async () => ({ value: "provider-token", issuedAt: Math.floor(Date.now() / 1_000) }) }),
+    },
   };
 
   const outbound: string[] = [];
@@ -442,6 +447,7 @@ async function measure() {
     ["POST", /^\/v2\/remote\/sessions\/([^/]+)\/end$/u, "v2/remote/sessions/$sessionId/end.ts", ["sessionId"]],
     ["POST", /^\/v2\/remote\/sessions\/?$/u, "v2/remote/sessions/index.ts", []],
     ["POST", /^\/v2\/remote\/signal-hosts\/homed-elsewhere$/u, "v2/remote/signal-hosts/homed-elsewhere.ts", []],
+    ["POST", /^\/v2\/remote\/route-wake$/u, "v2/remote/route-wake.ts", []],
     ["POST", /^\/v2\/remote\/hosts\/register$/u, "v2/remote/hosts/register.ts", []],
     ["POST", /^\/v2\/remote\/hosts\/([^/]+)\/ticket$/u, "v2/remote/hosts/$hostId/ticket.ts", ["hostId"]],
     ["POST", /^\/v2\/remote\/hosts\/([^/]+)\/live-activity$/u, "v2/remote/hosts/$hostId/live-activity.ts", ["hostId"]],
@@ -1233,6 +1239,70 @@ async function measure() {
     "a host that moved to this Signal a moment ago is not named while the replica still has its old home",
     movedHere.status === 200 && Array.isArray(movedHere.body.hostIds) && movedHere.body.hostIds.length === 0,
     { status: movedHere.status, body: movedHere.body, statements: movedHere.statements.map(describe) },
+  );
+  await catchUp();
+  world.lag = false;
+
+  world.type = "route wake";
+  await seed("UPDATE remote_hosts SET ingress_signal_home = 'b' WHERE host_id = ?", HOST_ID);
+  await seed(
+    `INSERT INTO slack_workspace_routes(team_id, host_id, account_id, app_id, bot_user_id, connected_at)
+     VALUES ('T-known', ?, 'owner', 'A-app', 'U-bot', 1)`,
+    HOST_ID,
+  );
+  await seed(
+    `INSERT INTO hosted_servers(server_id, owner_user_id, name, size, plan, billing_interval, currency, desired_state,
+       observed_state, idempotency_key, created_at, updated_at)
+     VALUES (?, 'owner', 'Sleeping hosted', 'default', 'standard', 'month', 'eur', 'idle', 'stopped',
+       'hosted-route-wake-key', 1, 1)`,
+    HOST_ID,
+  );
+  const routeWake = (teamId: string) =>
+    serviceSigned("/v2/remote/route-wake", {
+      route: { platform: "slack", appId: "A-app", teamId },
+      wake: false,
+    });
+  const known = await routeWake("T-known");
+  const knownHome = isDynamicRecord(known.body.home) ? known.body.home : {};
+  check(
+    "a route wake for a linked route reads only a replica",
+    known.status === 200 &&
+      known.body.hostId === HOST_ID &&
+      known.body.state === "sleeping" &&
+      knownHome.id === "b" &&
+      known.statements.length === 3 &&
+      known.statements.every((entry) => entry.instance === "replica"),
+    { status: known.status, body: known.body, statements: known.statements.map(describe) },
+  );
+  world.lag = true;
+  await primaryOnly(
+    `INSERT INTO slack_workspace_routes(team_id, host_id, account_id, app_id, bot_user_id, connected_at)
+     VALUES ('T-new', ?, 'owner', 'A-app', 'U-bot', 2)`,
+    HOST_ID,
+  );
+  const linkedNow = await routeWake("T-new");
+  check(
+    "a route wake for a route linked a moment ago finds the host on the primary while the replica lags",
+    linkedNow.status === 200 && linkedNow.body.hostId === HOST_ID && linkedNow.body.state === "sleeping",
+    { status: linkedNow.status, body: linkedNow.body, statements: linkedNow.statements.map(describe) },
+  );
+  await primaryOnly("UPDATE hosted_servers SET desired_state = 'stopped' WHERE server_id = ?", HOST_ID);
+  await catchUp();
+  await primaryOnly("UPDATE hosted_servers SET desired_state = 'idle' WHERE server_id = ?", HOST_ID);
+  const resumed = await routeWake("T-known");
+  check(
+    "a route wake for a server that ended on the replica and sleeps on the primary answers sleeping",
+    resumed.status === 200 && resumed.body.state === "sleeping",
+    { status: resumed.status, body: resumed.body, statements: resumed.statements.map(describe) },
+  );
+  const unknown = await routeWake("T-unknown");
+  check(
+    "a route wake for an unknown route answers not_hosted after one primary check",
+    unknown.status === 200 &&
+      unknown.body.hostId === null &&
+      unknown.body.state === "not_hosted" &&
+      unknown.statements.filter((entry) => entry.instance === "primary").length === 1,
+    { status: unknown.status, body: unknown.body, statements: unknown.statements.map(describe) },
   );
   await catchUp();
   world.lag = false;

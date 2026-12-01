@@ -61,6 +61,7 @@ import type { RemoteApiConfig } from "./config";
 import { type DiscordApi, type DiscordUpload, decodeDiscordApiRequest } from "./discord-api";
 import type { SignalEntry } from "./entry";
 import { type ForwardCheck, forwardRefusedResponse, type IngressForward } from "./ingress-forward";
+import type { IngressHome } from "./ingress-queue";
 import { SLACK_DELIVERY_BODY_BYTES_LIMIT, type SlackDeliveryKind } from "./protocol";
 import {
   AUTHENTICATION_FAILURE_REASONS,
@@ -69,6 +70,7 @@ import {
   type SignalSocket,
   type SignalTokens,
   type SlackDeliveryResponse,
+  type TelegramLinkFailure,
   type WatchRelayAnswer,
   type WatchRelayErrorCode,
   WEBHOOK_ANSWER_STATUSES,
@@ -252,13 +254,24 @@ export function createRemoteApiApp(
     forward: ForwardCheck,
   ): Promise<Response | null> => {
     if (!ingressForward || forward.kind !== "direct") return null;
-    const home = await runtime.runPromise(signal.locateIngressHome(route, address), { signal: request.signal });
-    if (!home || isThisHome(home.id)) return null;
-    const origin = ingressForward.origin(home);
-    if (!origin) return null;
-    return runtime.runPromise(ingressForward.forward(origin, home, request, body, address), {
-      signal: request.signal,
-    });
+    const sendTo = async (home: IngressHome | null): Promise<Response | null> => {
+      if (!home || isThisHome(home.id)) return null;
+      const origin = ingressForward.origin(home);
+      if (!origin) return null;
+      return runtime.runPromise(ingressForward.forward(origin, home, request, body, address), {
+        signal: request.signal,
+      });
+    };
+    const locate = () => runtime.runPromise(signal.locateIngressHome(route, address), { signal: request.signal });
+    const home = await locate();
+    const sent = await sendTo(home);
+    if (sent || !home || isThisHome(home.id)) return sent;
+    signal.retryIngressHomeSoon(route);
+    const moved = await locate();
+    if (!moved || isThisHome(moved.id)) return null;
+    const resent = moved.id === home.id ? null : await sendTo(moved);
+    if (!resent) signal.retryIngressHomeSoon(route);
+    return resent;
   };
   const keepLocally = (forward: ForwardCheck): "keep" | "refuse" | "unavailable" => {
     if (forward.kind === "forwarded") return isThisHome(forward.home) ? "keep" : "refuse";
@@ -537,11 +550,16 @@ export function createRemoteApiApp(
           update.linkCode
             ? await runtime.runPromise(signal.linkTelegramChat(botId, update.chatId, update.linkCode))
             : false;
-        let linked: boolean | null = null;
+        const refuseLink = (failure: TelegramLinkFailure) => {
+          signal.refuseTelegramLink(botId, update.chatId, failure);
+          return emptyResponse(200);
+        };
+        let linked: boolean | TelegramLinkFailure | null = null;
         if (!holdsChat()) {
           const moved = await handOff(request, body, remoteAddress);
           if (moved) return moved;
           if (forward.kind === "direct") linked = await linkChat();
+          if (typeof linked === "string") return refuseLink(linked);
           if (!holdsChat()) {
             const forwarded = await forwardToHome(route, request, body, senderAddress(), forward);
             if (forwarded) return forwarded;
@@ -552,6 +570,7 @@ export function createRemoteApiApp(
         }
         if (linked === null) {
           linked = await linkChat();
+          if (typeof linked === "string") return refuseLink(linked);
           if (linked && !holdsChat()) {
             const forwarded = await forwardToHome(route, request, body, senderAddress(), forward);
             if (forwarded) return forwarded;

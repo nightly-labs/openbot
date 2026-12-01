@@ -916,6 +916,7 @@ function ServerSettings() {
           hostVoiceModel={{}}
           hostSignalHome={{}}
           hostTurnLimits={{}}
+          hostAgentLimit={{}}
           mediaApprovalCredits={{}}
           hostPersonality={{}}
           hostMemoryLimit={{}}

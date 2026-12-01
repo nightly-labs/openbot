@@ -157,6 +157,7 @@ interface IngressOpening {
   placed: boolean;
   webhookMissing: boolean;
   githubMissing: boolean;
+  githubIncomplete: boolean;
   telegramMissing: boolean;
   telegramIssued: boolean;
   linkedRoutes: LinkedRouteIds;
@@ -197,6 +198,7 @@ function resumedOpening(grant: IngressResumeGrant): IngressOpening {
     placed: grant.placed,
     webhookMissing: false,
     githubMissing: false,
+    githubIncomplete: false,
     telegramMissing: false,
     telegramIssued: grant.kinds.has("telegram"),
     linkedRoutes: grant.linkedRoutes,
@@ -205,6 +207,7 @@ function resumedOpening(grant: IngressResumeGrant): IngressOpening {
 
 const BACKOFF_START_MS = 2_000;
 const BACKOFF_LIMIT_MS = 5 * 60_000;
+const GITHUB_BACKOFF_LIMIT_MS = 60_000;
 const ONLINE_CLOSE_SPREAD_MS = 14_000;
 const PING_INTERVAL_MS = 30_000;
 const PONG_TIMEOUT_MS = 10_000;
@@ -225,7 +228,7 @@ export interface SignalIngressOptions {
   issueSlackRoute(hostId: string): Effect.Effect<LinkedRouteTicket, RemoteWorkflowError>;
   issueDiscordRoute(hostId: string): Effect.Effect<string, RemoteWorkflowError>;
   issueWebhookRoute(hostId: string): Effect.Effect<string, RemoteWorkflowError>;
-  issueGitHubRoute(hostId: string): Effect.Effect<string, RemoteWorkflowError>;
+  issueGitHubRoute(hostId: string): Effect.Effect<GitHubRouteIssue, RemoteWorkflowError>;
   issueTelegramRoute?(hostId: string): Effect.Effect<LinkedRouteTicket, RemoteWorkflowError>;
   issueIngressTickets?(
     hostId: string,
@@ -255,7 +258,7 @@ class SignalIngressAccount extends Context.Service<
     slackRoute(hostId: string): Effect.Effect<LinkedRouteTicket, RemoteWorkflowError>;
     discordRoute(hostId: string): Effect.Effect<string, RemoteWorkflowError>;
     webhookRoute(hostId: string): Effect.Effect<string, RemoteWorkflowError>;
-    githubRoute(hostId: string): Effect.Effect<string, RemoteWorkflowError>;
+    githubRoute(hostId: string): Effect.Effect<GitHubRouteIssue, RemoteWorkflowError>;
     telegramRoute(hostId: string): Effect.Effect<LinkedRouteTicket, RemoteWorkflowError>;
     ingressTickets(
       hostId: string,
@@ -312,6 +315,11 @@ export interface GitHubIngressDelivery {
   body: Uint8Array;
 }
 
+export interface GitHubRouteIssue {
+  ticket: string;
+  complete: boolean;
+}
+
 export interface GitHubIngressHandler {
   deliver(delivery: GitHubIngressDelivery): Effect.Effect<{ status: GitHubDeliveryStatus }, unknown>;
   offline(from: number, to: number): Effect.Effect<void>;
@@ -363,6 +371,7 @@ export class SignalIngress implements MessagingIngress {
   #githubHandler: GitHubIngressHandler | null = null;
   #githubReady = false;
   #githubMissing = false;
+  #githubIncomplete = false;
   #githubBackoffMs = BACKOFF_START_MS;
   #githubLostAt: number | null = null;
   #telegramMissing = false;
@@ -684,7 +693,8 @@ export class SignalIngress implements MessagingIngress {
     this.#queueKey = queueKey;
     if (generation !== this.#generation || this.#unheld()) return;
     this.#webhookMissing = opening.webhookMissing;
-    this.#githubMissing = opening.githubMissing;
+    this.#githubMissing = opening.githubMissing || (opening.resumed && github && this.#githubMissing);
+    this.#githubIncomplete = opening.githubIncomplete || (opening.resumed && github && this.#githubIncomplete);
     this.#telegramMissing = opening.telegramMissing;
     if (telegram && opening.telegramIssued) this.#telegramBackoffMs = BACKOFF_START_MS;
     this.#routeRequest = null;
@@ -715,6 +725,8 @@ export class SignalIngress implements MessagingIngress {
         webhookFormats: [STANDARD_WEBHOOKS_FORMAT],
         ...(watchRelay ? { watchRelay: true } : {}),
         ingressResume: true,
+        largeSlackBodies: true,
+        largeWebhookBodies: true,
       };
       socket.send(JSON.stringify(hello));
     });
@@ -761,7 +773,7 @@ export class SignalIngress implements MessagingIngress {
   ) {
     const account = yield* SignalIngressAccount;
     const { slack, discord, telegram, webhook: webhooks, github } = wants;
-    let githubTicket: Effect.Effect<string | null, RemoteWorkflowError> = github
+    let githubTicket: Effect.Effect<GitHubRouteIssue | null, RemoteWorkflowError> = github
       ? account.githubRoute(hostId)
       : Effect.succeed(null);
     if (github && (slack || discord || telegram || webhooks || watchRelay))
@@ -829,11 +841,12 @@ export class SignalIngress implements MessagingIngress {
         ...(discordRoute === null ? {} : { discordRoute: discordRoute.ticket }),
         ...(webhookRoute === null ? {} : { webhookRoute: webhookRoute.ticket }),
         ...(telegramRoute === null ? {} : { telegramRoute: telegramRoute.ticket }),
-        ...(githubRoute === null ? {} : { githubRoute }),
+        ...(githubRoute === null ? {} : { githubRoute: githubRoute.ticket }),
       },
       resumed: false,
       webhookMissing: webhooks && webhookRoute === null,
-      githubMissing: github && githubRoute === null,
+      githubMissing: github && githubRoute?.complete !== true,
+      githubIncomplete: githubRoute?.complete === false,
       telegramMissing: telegram && telegramRoute === null && telegramFailure?.error !== TELEGRAM_NOT_CONFIGURED,
       telegramIssued: telegramRoute !== null,
       linkedRoutes: { slack: linkedRouteIds(slackRoute), telegram: linkedRouteIds(telegramRoute) },
@@ -937,6 +950,7 @@ export class SignalIngress implements MessagingIngress {
       this.#setLinkedRoutes(this.#pendingLinkedRoutes);
       this.#setState("online");
       if (this.#telegramMissing && !this.#capabilities.has(TELEGRAM_CAPABILITY)) this.#telegramMissing = false;
+      if (this.#githubIncomplete && !this.#capabilities.has(INGRESS_ROUTES_CAPABILITY)) this.#githubMissing = false;
       if (this.#routesMissing()) this.#retryRoutes();
       return;
     }
@@ -967,7 +981,7 @@ export class SignalIngress implements MessagingIngress {
     }
     if (message.type === "github-ready") {
       this.#githubReady = true;
-      this.#githubBackoffMs = BACKOFF_START_MS;
+      if (!this.#githubMissing) this.#githubBackoffMs = BACKOFF_START_MS;
       const lostAt = this.#githubLostAt;
       this.#githubLostAt = null;
       const handler = this.#githubHandler;
@@ -1132,7 +1146,10 @@ export class SignalIngress implements MessagingIngress {
       this.#webhookBackoffMs = Math.min(this.#webhookBackoffMs * 2, BACKOFF_LIMIT_MS);
     } else if (this.#githubMissing) {
       delay = this.#githubBackoffMs * (0.5 + Math.random() / 2);
-      this.#githubBackoffMs = Math.min(this.#githubBackoffMs * 2, BACKOFF_LIMIT_MS);
+      this.#githubBackoffMs = Math.min(
+        this.#githubBackoffMs * 2,
+        this.#githubIncomplete ? GITHUB_BACKOFF_LIMIT_MS : BACKOFF_LIMIT_MS,
+      );
     } else {
       delay = this.#telegramBackoffMs * (0.5 + Math.random() / 2);
       this.#telegramBackoffMs = Math.min(this.#telegramBackoffMs * 2, BACKOFF_LIMIT_MS);
@@ -1247,10 +1264,14 @@ export class SignalIngress implements MessagingIngress {
           ? this.#issueRoutes(account, hostId, routes, "keep").pipe(Effect.map((tickets) => tickets.routes))
           : Effect.succeed<IssuedRoutes>({}),
         github
-          ? account.githubRoute(hostId).pipe(
-              Effect.map((ticket): RouteIssue => ({ ticket, ids: null })),
-              Effect.catch((failure) => Effect.succeed(routeFailure(failure.cause))),
-            )
+          ? account
+              .githubRoute(hostId)
+              .pipe(
+                Effect.catch(
+                  (failure): Effect.Effect<GitHubRouteIssue | RouteFailure> =>
+                    Effect.succeed(routeFailure(failure.cause)),
+                ),
+              )
           : Effect.succeed(null),
       ],
       { concurrency: "unbounded" },
@@ -1264,7 +1285,8 @@ export class SignalIngress implements MessagingIngress {
     const [issuedRoutes, githubIssue] = issued.success;
     const webhookRoute = routeTicket(issuedRoutes.webhook);
     const telegramRoute = routeTicket(issuedRoutes.telegram);
-    const githubRoute = routeTicket(githubIssue);
+    const githubRoute = githubIssue && "ticket" in githubIssue ? githubIssue : null;
+    if (github) this.#githubIncomplete = githubRoute?.complete === false;
     const telegramFailure = routeError(issuedRoutes.telegram);
     if (telegramFailure) {
       this.#logTelegramFailure(telegramFailure);
@@ -1279,7 +1301,7 @@ export class SignalIngress implements MessagingIngress {
       requestId,
       socket,
       webhook: webhookRoute !== null,
-      github: githubRoute !== null,
+      github: githubRoute?.complete === true,
       telegram: telegramRoute,
     };
     const request: SignalClientMessage = {

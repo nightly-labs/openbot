@@ -33,6 +33,7 @@ const LIMIT_REACHED = { kind: "limitReached" } as const;
 
 const IDLE_TURN_LIMIT = 2;
 
+const ORIGIN_COUNTS_KEPT = 200;
 const NEXT_STEP_ANSWER_MAX = 400;
 const CONTINUE_VERB = "(?:continue|keep going|go on|carry on|move on)";
 const WORK_PARTS =
@@ -158,15 +159,68 @@ function stoppedBeforeNextStep(answer: string | undefined): boolean {
 const PROMISES_WORK =
   /(?:^|[^\p{L}'’])(?<!(?:^|[^\p{L}])(?:não|nao|nunca)\s+)(?:i['’]ll|i\s+will|let\s+me|i['’]m\s+going\s+to|i\s+am\s+going\s+to|(?:eu\s+)?vou|(?:eu\s+)?irei|deix[ae](?:-me|\s+eu))\s+(?!(?:not|never|know|wait|hold|pause|stop|be\s+here|aguardar|esperar|ficar\s+(?:aguardando|esperando|no\s+aguardo))(?!\p{L}))\p{L}/iu;
 
-export function promisesWork(answer: string | undefined): boolean {
+const UNDONE_WORK_ANSWER_MAX = 1200;
+const LIST_ITEM = /^\s*(?:[-*+•]|\d+[.)])\s+/u;
+const WORK_DONE_VERB =
+  "(?:applied|apply|changed|change|made|make|fixed|fix|run|ran|started|start|implemented|implement|edited|edit|updated|update|written|write|created|create|sent|send|done|do|executed|execute|touched|touch|finished|finish)";
+const ADMITS_WORK_NOT_DONE = new RegExp(
+  String.raw`(?:^|[^\p{L}'’])(?:i\s+(?:have|had|did)\s+not|i\s+(?:haven['’]?t|hadn['’]?t|didn['’]?t))\s+(?:yet\s+|actually\s+|really\s+)?${WORK_DONE_VERB}(?!\p{L})|(?:^|[^\p{L}])(?:not|nothing)\s+(?:(?:has|have|was|were)\s+)?(?:been\s+)?(?:applied|changed|fixed|implemented|done|sent|started|edited|updated)\s+yet(?!\p{L})|(?:^|[^\p{L}])(?:ainda\s+)?(?:não|nao)\s+(?:fiz|apliquei|corrigi|executei|rodei|enviei|alterei|implementei|mudei|editei|atualizei|criei|terminei|comecei)(?!\p{L})|(?:^|[^\p{L}])ainda\s+(?:não|nao)\s+(?:foi|foram|está|esta|estão|estao)\s+(?:feit|aplicad|corrigid|enviad|alterad|implementad)`,
+  "iu",
+);
+
+const TALKS_ABOUT_WORK =
+  /(?:i['’]ll|i\s+will|let\s+me|i['’]m\s+going\s+to|i\s+am\s+going\s+to)\s+(?:now\s+|first\s+|quickly\s+)?(?:explain|walk\s+you|summari[sz]e|recap|clarify|break\s+(?:it\s+|this\s+)?down|describe|outline|show\s+you|answer|be\s+(?:honest|brief|clear|direct))(?!\p{L})/iu;
+const STILL_OPEN = /(?:^|[^\p{L}])(?:yet|ainda)(?!\p{L})/iu;
+
+interface ClosingParts {
+  earlier: string[];
+  closing: string[];
+  asksBeforeList: boolean;
+}
+
+function closingParts(plain: string): ClosingParts {
+  const lines = plain.split("\n");
+  const blank = (line: string | undefined) => (line ?? "").trim().length === 0;
+  let end = lines.length;
+  while (end > 0 && (LIST_ITEM.test(lines[end - 1] ?? "") || blank(lines[end - 1]))) end -= 1;
+  let start = end;
+  while (start > 0 && !blank(lines[start - 1])) start -= 1;
+  const items = lines
+    .slice(end)
+    .filter((line) => LIST_ITEM.test(line))
+    .map((line) => line.replace(LIST_ITEM, ""));
+  const intro = lines[end - 1];
+  const introduced =
+    intro !== undefined && items[0] !== undefined ? [`${intro.replace(/:\s*$/u, "")} ${items[0]}`] : [];
+  const sentences = lines
+    .slice(start, end)
+    .join("\n")
+    .split(/(?<=[.!…])\s+|\n+/u)
+    .filter((sentence) => !blank(sentence));
+  return {
+    earlier: sentences.slice(0, -1),
+    closing: [...sentences.slice(-1), ...items, ...introduced],
+    asksBeforeList: items.length > 0 && /[?？]/u.test(intro ?? ""),
+  };
+}
+
+export function leavesWorkUndone(answer: string | undefined): boolean {
   const text = answer?.trim() ?? "";
-  if (text.length === 0 || text.length > NEXT_STEP_ANSWER_MAX || waitsForUser(answer)) return false;
+  if (text.length === 0 || text.length > UNDONE_WORK_ANSWER_MAX || waitsForUser(answer)) return false;
   const plain = text
+    .replace(/^(\s*)\*\s+/gmu, "$1- ")
     .replace(/[*_`>#]/g, "")
     .trimEnd()
     .replace(NOTHING_FROM_USER, "");
-  const lastSentence = plain.split(/(?<=[.!…])\s+|\n+/u).at(-1) ?? "";
-  return PROMISES_WORK.test(lastSentence);
+  const { earlier, closing, asksBeforeList } = closingParts(plain);
+  if (asksBeforeList) return false;
+  const admitsOpenWork = (sentence: string) => ADMITS_WORK_NOT_DONE.test(sentence) && STILL_OPEN.test(sentence);
+  return (
+    closing.some((sentence) => PROMISES_WORK.test(sentence) || admitsOpenWork(sentence)) ||
+    earlier.some(
+      (sentence) => (PROMISES_WORK.test(sentence) && !TALKS_ABOUT_WORK.test(sentence)) || admitsOpenWork(sentence),
+    )
+  );
 }
 
 interface ContinuationCount {
@@ -189,6 +243,7 @@ interface Chain {
   plan: ConversationPlan | null;
   openSteps: string;
   earlierSteps: ReadonlySet<string>;
+  origin?: string | undefined;
 }
 
 function laneKey(agentId: string, taskId: string | null): string {
@@ -214,6 +269,7 @@ export function earlierPlanOf(messages: readonly ConversationMessage[], turnId: 
 export class PlanContinuation {
   readonly #limit: number;
   readonly #chains = new Map<string, Chain>();
+  readonly #originCounts = new Map<string, number>();
 
   constructor(options: PlanContinuationOptions) {
     this.#limit = options.limit;
@@ -232,6 +288,7 @@ export class PlanContinuation {
     answer: string | undefined;
     finishCheck?: FinishCheckMode;
     nextStep?: boolean;
+    origin?: string | undefined;
     worked: boolean;
   }): ({ kind: ContinuationKind } & ContinuationCount) | typeof STOPPED | FinishCheckPending | null {
     const key = laneKey(input.agentId, input.taskId);
@@ -247,7 +304,7 @@ export class PlanContinuation {
       : new Set(
           (input.earlierPlan?.steps ?? []).filter((step) => step.status !== "completed").map((step) => stepKey(step)),
         );
-    const count = chained ? previous.count : 0;
+    const count = chained ? previous.count : this.#originCount(key, input.origin);
     const open = plan ? openSteps(plan, earlierSteps) : [];
     const openSignature = JSON.stringify(open.map(stepKey));
     const answer = input.answer?.trim() ?? "";
@@ -259,7 +316,7 @@ export class PlanContinuation {
     const mode = input.finishCheck ?? "no";
     const checkAtLimit = (): FinishCheckPending | null => {
       if (!chained || mode === "no") return null;
-      this.#chains.set(key, {
+      this.#keep(key, {
         deliveryIds: new Set(input.deliveryIds),
         count,
         kind: "finishCheck",
@@ -273,24 +330,28 @@ export class PlanContinuation {
         plan,
         openSteps: openSignature,
         earlierSteps,
+        origin: input.origin,
       });
       return { kind: "check", continuations: count, earlierGaps };
     };
+    if (
+      chained &&
+      previous.kind === "finishCheck" &&
+      !input.worked &&
+      open.length === 0 &&
+      answer.length > 0 &&
+      !stoppedBeforeNextStep(input.answer)
+    )
+      return checkAtLimit();
     if (count >= this.#limit) return chained && open.length > 0 ? STOPPED : checkAtLimit();
     let kind: ContinuationKind;
     if (open.length > 0 && mode !== "only") {
-      if (
-        chained &&
-        previous.kind !== "nextStep" &&
-        previous.kind !== "finishCheck" &&
-        previous.openSteps === openSignature
-      )
-        return STOPPED;
+      if (chained && previous.kind !== "nextStep" && previous.kind !== "finishCheck" && !progressed) return STOPPED;
       kind = "plan";
     } else if (mode !== "only" && input.nextStep !== false && mayRepeat && stoppedBeforeNextStep(input.answer))
       kind = "nextStep";
     else if (mode !== "no" && mayRepeat) {
-      this.#chains.set(key, {
+      this.#keep(key, {
         deliveryIds: new Set(input.deliveryIds),
         count,
         kind: "finishCheck",
@@ -303,11 +364,12 @@ export class PlanContinuation {
         plan,
         openSteps: openSignature,
         earlierSteps,
+        origin: input.origin,
       });
       return { kind: "check", continuations: count, earlierGaps };
     } else return checkAtLimit();
     const shown = this.#shown(count, kind === "plan" ? 0 : idleTurns);
-    this.#chains.set(key, {
+    this.#keep(key, {
       deliveryIds: new Set(input.deliveryIds),
       count: count + 1,
       kind,
@@ -320,8 +382,23 @@ export class PlanContinuation {
       plan,
       openSteps: openSignature,
       earlierSteps,
+      origin: input.origin,
     });
     return { kind, ...shown };
+  }
+
+  #originCount(key: string, origin: string | undefined): number {
+    return origin === undefined ? 0 : (this.#originCounts.get(`${key}\u0000${origin}`) ?? 0);
+  }
+
+  #keep(key: string, chain: Chain): void {
+    this.#chains.set(key, chain);
+    if (chain.origin === undefined) return;
+    const originKey = `${key}\u0000${chain.origin}`;
+    this.#originCounts.delete(originKey);
+    this.#originCounts.set(originKey, chain.count);
+    const oldest = this.#originCounts.keys().next().value;
+    if (this.#originCounts.size > ORIGIN_COUNTS_KEPT && oldest !== undefined) this.#originCounts.delete(oldest);
   }
 
   afterFinishCheck(
@@ -336,7 +413,7 @@ export class PlanContinuation {
       return chain?.final ? LIMIT_REACHED : null;
     }
     const shown = this.#shown(chain.count, chain.idleTurns);
-    this.#chains.set(key, {
+    this.#keep(key, {
       ...chain,
       count: chain.count + 1,
       gap,
@@ -444,5 +521,6 @@ export class PlanContinuation {
 
   dispose(): void {
     this.#chains.clear();
+    this.#originCounts.clear();
   }
 }
