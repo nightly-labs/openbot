@@ -21,8 +21,10 @@ export interface PinnedMessagesProps {
   onUnpin: (id: string) => void;
 }
 
+const PIN_COUNT_SHOWN_MAX = 99;
+
 export function PinnedMessages(props: PinnedMessagesProps) {
-  const { t } = useText();
+  const { t, format } = useText();
   const [open, setOpen] = createSignal(false);
   let surface: HTMLDivElement | undefined;
   const change = (next: boolean) => {
@@ -43,15 +45,26 @@ export function PinnedMessages(props: PinnedMessagesProps) {
       .filter((part) => part !== null)
       .join(" · ");
   const metaId = (pin: PinnedMessageItem, index: number) => (meta(pin) ? `${listId}-${index}` : undefined);
+  const count = () => props.pins.length;
+  const triggerLabel = () => (count() > 0 ? t("chat.pins.count", { count: count() }) : t("chat.pins.title"));
+  const countMark = () =>
+    count() > PIN_COUNT_SHOWN_MAX
+      ? t("chat.pins.countMore", { max: format.number(PIN_COUNT_SHOWN_MAX) })
+      : format.number(count());
 
   return (
     <Popover.Root open={open()} onOpenChange={change} placement="bottom-end" gutter={6}>
       <Popover.Trigger
         class={`${buttonVariants({ variant: "ghost" })} header-panel-toggle no-drag`}
-        aria-label={t("chat.pins.title")}
-        title={t("chat.pins.title")}
+        aria-label={triggerLabel()}
+        title={triggerLabel()}
       >
         <Pin aria-hidden="true" class="size-[14px]" />
+        <Show when={count() > 0}>
+          <span class="pinned-messages-count" aria-hidden="true">
+            {countMark()}
+          </span>
+        </Show>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content

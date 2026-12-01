@@ -150,3 +150,27 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.pinned-messages-count {
+  --pinned-count-text: calc(var(--openbot-text-sm) - 3px);
+
+  position: absolute;
+  top: -3px;
+  inset-inline-end: -4px;
+  display: grid;
+  box-sizing: border-box;
+  min-width: 14px;
+  height: 14px;
+  padding-inline: 3px;
+  place-items: center;
+  border: 1px solid var(--openbot-bg-sidebar);
+  border-radius: var(--openbot-radius-pill);
+  background: var(--openbot-text-muted);
+  color: var(--openbot-bg-sidebar);
+  font-size: var(--pinned-count-text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 1;
+  pointer-events: none;
+  white-space: nowrap;
+}
