@@ -80,8 +80,8 @@ what is left after the peak memory use of the last 7 days (sysstat), with headro
 
 | SSH host | CPU, memory | Also runs | `SLOTS` | `BIG_SLOTS` | `SLICE_MEMORY_MAX` | `RUNNER_PREFIX` |
 | --- | --- | --- | --- | --- | --- | --- |
-| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 16 | 4 | `82G` | `openbot-ci-1` |
-| `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (peak 20 GB) | 6 | 1 | `29G` | `openbot-ci-2` |
+| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 23 | 6 | `82G` | `openbot-ci-1` |
+| `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (peak 20 GB) | 7 | 2 | `29G` | `openbot-ci-2` |
 | `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 13 GB, caps 20 + 8 GB) | 6 | 0 | `26G` | `openbot-ci-3` |
 
 There are two VM sizes. Slots 1 to `BIG_SLOTS` have `BIG_MEMORY_MB` (7 GB) and only the label
@@ -89,9 +89,13 @@ There are two VM sizes. Slots 1 to `BIG_SLOTS` have `BIG_MEMORY_MB` (7 GB) and o
 hosts have big slots, so one host down does not stop the big jobs. The memory a job used (`vm stats`,
 with the guest file cache) decides its size: API shard 1 (typecheck and build) 7.0 GB, Storybook
 6.6 GB, Check 5.9 GB and Tests (desktop) 4.5 GB ask for `openbot-ci-big`; all other jobs used at
-most 3.5 GB. `SLICE_MEMORY_MAX` is the sum of the VM sizes with a small margin, and the host keeps
-the node or validator peak plus 50 % and 4 GB. Host 3 has no big slots and no more slots, because
-the Canton database shares its SATA disks.
+most 3.5 GB. The host keeps the node or validator peak plus 50 % and 4 GB, and `SLICE_MEMORY_MAX`
+is the rest. The slots can ask for more than `SLICE_MEMORY_MAX`, because VMs seldom use all their
+memory at the same time: the highest slice use plus the full size of each added VM must stay below
+it. With 16 and 6 slots, the slice used at most 44.6 GB and 19.4 GB (60 s samples, 2026-12-01), so
+`openbot-ci` got 7 more slots and `openbot-ci-2` 1 more, and each got 1 or 2 more big slots. When
+the slice is full, the kernel stops a CI VM, not the node: the job fails and runs again. Host 3 has
+no big slots and no more slots, because the Canton database shares its SATA disks.
 
 All small slots take the same jobs. An earlier label `openbot-ci-fast` kept the long jobs off the
 1700X (`Check API` took 784 s there, and 542 s on the 3700X), but with the shards each part takes
