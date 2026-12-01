@@ -581,6 +581,8 @@ export const messages = {
     "No se pueden leer los ajustes guardados del proveedor. Actualiza OpenBot antes de cambiarlos.",
   "error.provider.useChangeFailed": "OpenBot no pudo cambiar el ajuste del proveedor.",
   "error.provider.accountsUnsupported": "{provider} solo admite una cuenta.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} no puede repartir agentes entre cuentas. Elige la cuenta de cada agente.",
   "error.provider.accountNeedsConnection": "Conecta {provider} antes de añadir otra cuenta.",
   "error.provider.usageResetUnsupported": "{provider} no puede restablecer los límites de uso.",
   "error.provider.signOutUnsupported": "OpenBot no puede desconectar la sesión de {provider}.",

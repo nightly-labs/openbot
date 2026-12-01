@@ -1647,6 +1647,22 @@ async function main(): Promise<void> {
     }
     const burstChanges = changedEventCount - changesBeforeErrorBurst;
     if (burstChanges > 20) throw new Error(`A burst of 2000 console errors sent ${burstChanges} tab updates.`);
+    const urlBeforeBurst = v2Contents.getURL();
+    const changesBeforeUrlBurst = changedEventCount;
+    let lastBurstUrl = "";
+    const stopUrlBurstWatch = browser.onChanged((tabs) => {
+      lastBurstUrl = tabs.find((candidate) => candidate.id === v2Tab.id)?.url ?? "";
+    });
+    await v2Contents.executeJavaScript(
+      "const startUrl = location.href; const startTitle = document.title; for (let index = 0; index < 100; index += 1) { history.replaceState(history.state, '', '?burst=' + index); document.title = 'smoke burst ' + index; } history.replaceState(history.state, '', startUrl); document.title = startTitle; true",
+      true,
+    );
+    await waitFor(async () => lastBurstUrl === urlBeforeBurst, "the last tab update to carry the URL after the burst");
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    stopUrlBurstWatch();
+    const urlBurstChanges = changedEventCount - changesBeforeUrlBurst;
+    if (urlBurstChanges > 20)
+      throw new Error(`A burst of 100 URL and title changes sent ${urlBurstChanges} tab updates.`);
     const oversizedEnvironment = await callBrowserTool(browser, "set_environment", {
       tabId: v2Tab.id,
       preset: "custom",

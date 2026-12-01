@@ -593,6 +593,8 @@ export const messages = {
     "Die gespeicherten Anbietereinstellungen können nicht gelesen werden. Aktualisiere OpenBot, bevor du sie änderst.",
   "error.provider.useChangeFailed": "OpenBot konnte die Anbietereinstellung nicht ändern.",
   "error.provider.accountsUnsupported": "{provider} unterstützt nur ein Konto.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} kann Agenten nicht auf mehrere Konten verteilen. Wähle das Konto jedes Agenten.",
   "error.provider.accountNeedsConnection": "Verbinde {provider}, bevor du ein weiteres Konto hinzufügst.",
   "error.provider.usageResetUnsupported": "{provider} kann Nutzungslimits nicht zurücksetzen.",
   "error.provider.signOutUnsupported": "OpenBot kann die {provider}-Anmeldung nicht trennen.",

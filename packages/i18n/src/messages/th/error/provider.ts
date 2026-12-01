@@ -512,6 +512,7 @@ export const messages = {
   "error.provider.useSettingsReadOnly": "อ่านการตั้งค่าผู้ให้บริการที่บันทึกไว้ไม่ได้ อัปเดต OpenBot ก่อนเปลี่ยนแปลง",
   "error.provider.useChangeFailed": "OpenBot ไม่สามารถเปลี่ยนการตั้งค่าผู้ให้บริการได้",
   "error.provider.accountsUnsupported": "{provider} มีได้เพียงบัญชีเดียว",
+  "error.provider.accountPoolUnsupported": "{provider} แชร์เอเจนต์ข้ามบัญชีไม่ได้ เลือกบัญชีของแต่ละเอเจนต์",
   "error.provider.accountNeedsConnection": "เชื่อมต่อ {provider} ก่อนเพิ่มบัญชีอื่น",
   "error.provider.usageResetUnsupported": "{provider} รีเซ็ตขีดจำกัดการใช้งานไม่ได้",
   "error.provider.signOutUnsupported": "OpenBot ยกเลิกการเชื่อมต่อการลงชื่อเข้าใช้ {provider} ไม่ได้",

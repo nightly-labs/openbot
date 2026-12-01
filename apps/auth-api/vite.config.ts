@@ -59,6 +59,7 @@ export default defineConfig(({ command }) => {
       }),
       lazyLanguageCatalogs(),
       bloubServerBuild(),
+      browserOnlyServerStubs(),
       tanstackStart(),
       solidPlugin({ ssr: true }),
       tailwindcss({ optimize: false }),
@@ -88,6 +89,25 @@ function developmentLanGuard(): Plugin {
         response.statusCode = 404;
         response.end();
       });
+    },
+  };
+}
+
+const BROWSER_ONLY_PACKAGES = new Set(["mermaid", "katex"]);
+
+const BROWSER_ONLY_STUB = "\0openbot-browser-only-stub";
+
+function browserOnlyServerStubs(): Plugin {
+  return {
+    name: "openbot-browser-only-server-stubs",
+    enforce: "pre",
+    applyToEnvironment: (environment) => environment.name === "ssr",
+    resolveId(source) {
+      return BROWSER_ONLY_PACKAGES.has(source) ? BROWSER_ONLY_STUB : null;
+    },
+    load(id) {
+      if (id !== BROWSER_ONLY_STUB) return null;
+      return 'throw new Error("This package runs only in the browser.");';
     },
   };
 }

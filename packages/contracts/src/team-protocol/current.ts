@@ -137,6 +137,7 @@ import { INSTANCE_TRANSFER_CAPABILITY } from "./instance-transfer-v1";
 import { LARGE_AGENT_LISTS_CAPABILITY } from "./large-agent-lists-v1";
 import { LIBRARY_FOLDERS_EVENTS_CAPABILITY } from "./library-folders-events-v1";
 import { LIBRARY_FOLDERS_CAPABILITY } from "./library-folders-v1";
+import { ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY } from "./live-activity-push-android-v1";
 import { LIVE_ACTIVITY_PUSH_CAPABILITY } from "./live-activity-push-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "./live-voice-account-v1";
 import { LIVE_VOICE_CAPABILITY } from "./live-voice-v1";
@@ -923,6 +924,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY, V10],
   [AGENT_MODEL_INPUTS_CAPABILITY, V10],
   [ROUTINE_THREAD_TURN_CAPABILITY, V10],
+  [ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

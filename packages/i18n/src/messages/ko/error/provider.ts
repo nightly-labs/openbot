@@ -568,6 +568,8 @@ export const messages = {
   "error.provider.useSettingsReadOnly": "저장된 제공자 설정을 읽을 수 없어요. 변경하기 전에 OpenBot을 업데이트하세요.",
   "error.provider.useChangeFailed": "OpenBot이 제공자 설정을 변경할 수 없었어요.",
   "error.provider.accountsUnsupported": "{provider}은(는) 계정을 하나만 둘 수 있어요.",
+  "error.provider.accountPoolUnsupported":
+    "{provider}은(는) 에이전트를 여러 계정에 나눌 수 없어요. 에이전트마다 계정을 고르세요.",
   "error.provider.accountNeedsConnection": "다른 계정을 추가하기 전에 {provider}을(를) 연결하세요.",
   "error.provider.usageResetUnsupported": "{provider}은(는) 사용 한도를 초기화할 수 없어요.",
   "error.provider.signOutUnsupported": "OpenBot은 {provider} 로그인의 연결을 해제할 수 없습니다.",

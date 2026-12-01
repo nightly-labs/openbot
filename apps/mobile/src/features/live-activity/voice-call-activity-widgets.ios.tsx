@@ -26,7 +26,7 @@ import {
 } from "expo-widgets";
 import { renderPlushPicture } from "@/features/agents/model/plush/plush-picture";
 import { VOICE_CALL_LINK } from "@/features/voice/model/voice-call-link";
-import { fittedAvatar } from "./agent-live-activity-widgets.ios";
+import { fittedAvatar } from "./model/fitted-avatar";
 import type {
   VoiceCallActivityCommand,
   VoiceCallActivityLoader,

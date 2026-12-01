@@ -20,7 +20,7 @@ concurrency:
 jobs:
   notes:
     name: Release notes
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && 'openbot-ci' || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Check out repository

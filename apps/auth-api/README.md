@@ -520,6 +520,14 @@ APNs payload itself, and stores and logs nothing. An update that shows an event 
 member has an `alert` with the sound of the phone and "OpenBot" as its only text (iOS shows the text
 on Apple Watch only); a host cannot give the text.
 
+`POST /v2/remote/hosts/:hostId/android-live-update` forwards a sealed Android Live Update through
+Firebase Cloud Messaging. It takes `{ machineToken, token, sessionId, event, sealed, timestamp,
+staleAt, urgent }`, checks the host credential, its own key in `LIVE_ACTIVITY_RATE_LIMITER`
+(`live-update:host:<hostId>`) and the session, and sends a data message with no readable content:
+`liveUpdate`, `timestamp`, `staleAt` and `sealed`, with priority `HIGH` when `urgent`, a 15-minute
+TTL and the collapse key `openbot-live-update`. It needs `FCM_SERVICE_ACCOUNT` and stores and logs
+nothing.
+
 `POST /v2/remote/hosts/:hostId/notification` forwards a sealed iPhone notification in the same way.
 It has its own key in `LIVE_ACTIVITY_RATE_LIMITER`, and it sends nothing for a device session that
 has ended (`RemoteControlPlane.sessionOpen`), because the host does not learn about the end. The

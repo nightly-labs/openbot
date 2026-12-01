@@ -197,6 +197,10 @@ export const messages = {
     "Zeigt Agentenarbeit, Nachrichten, Fragen und Genehmigungen auf dem Sperrbildschirm und in Dynamic Island an, während OpenBot läuft.",
   "mobile.settings.liveActivities.toggle": "Agentenaktivität anzeigen",
   "mobile.settings.liveActivities.retry": "Einstellung für Live-Aktivitäten erneut speichern",
+  "mobile.settings.liveUpdates.title": "Live-Updates",
+  "mobile.settings.liveUpdates.footer":
+    "Zeigt Agentenarbeit, Nachrichten, Fragen und Genehmigungen in der Statusleiste und auf dem Sperrbildschirm an.",
+  "mobile.settings.liveUpdates.retry": "Einstellung für Live-Updates erneut speichern",
   "mobile.settings.notifications.title": "Mitteilungen",
   "mobile.settings.notifications.toggle": "Mitteilungen erlauben",
   "mobile.settings.notifications.footer":

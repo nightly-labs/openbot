@@ -1089,6 +1089,8 @@ export class ProviderRuntime implements ProviderPort {
               const kept = released ? this.#lastUsage.get(provider) : undefined;
               if (kept && !usageWindowHasReset(kept)) return kept;
               if (released && this.#usageUnreported.has(provider)) return null;
+              const accounts = ProviderAccounts.support(provider);
+              if (released && accounts && !isKeyAccountSupport(accounts) && accounts.usageLeavesSession) return null;
               if (this.#startPaused(provider)) return keptReading(provider);
               if (!this.#clients.has(provider)) yield* this.ensureProvider(provider);
               const client = this.#clients.get(provider);
@@ -1198,7 +1200,8 @@ export class ProviderRuntime implements ProviderPort {
       codexType !== "apiKey" &&
       codexType !== CODEX_MODEL_PROVIDER_ACCOUNT_TYPE &&
       accounts &&
-      !isKeyAccountSupport(accounts)
+      !isKeyAccountSupport(accounts) &&
+      !accounts.usageLeavesSession
       ? cli
       : undefined;
   }

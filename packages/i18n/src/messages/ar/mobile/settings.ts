@@ -204,6 +204,9 @@ export const messages = {
     "تعرض عمل الوكلاء والرسائل والأسئلة والموافقات على شاشة القفل وفي Dynamic Island أثناء عمل OpenBot.",
   "mobile.settings.liveActivities.toggle": "عرض نشاط الوكلاء",
   "mobile.settings.liveActivities.retry": "إعادة محاولة حفظ إعداد الأنشطة المباشرة",
+  "mobile.settings.liveUpdates.title": "التحديثات المباشرة",
+  "mobile.settings.liveUpdates.footer": "تعرض عمل الوكلاء والرسائل والأسئلة والموافقات في شريط الحالة وعلى شاشة القفل.",
+  "mobile.settings.liveUpdates.retry": "إعادة محاولة حفظ إعداد التحديثات المباشرة",
   "mobile.settings.notifications.title": "الإشعارات",
   "mobile.settings.notifications.toggle": "السماح بالإشعارات",
   "mobile.settings.notifications.footer":

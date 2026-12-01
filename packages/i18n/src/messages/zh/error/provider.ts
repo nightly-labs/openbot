@@ -503,6 +503,7 @@ export const messages = {
   "error.provider.useSettingsReadOnly": "无法读取已保存的服务商设置。请先更新 OpenBot 再修改。",
   "error.provider.useChangeFailed": "OpenBot 无法更改服务商设置。",
   "error.provider.accountsUnsupported": "{provider} 只能保存一个账号。",
+  "error.provider.accountPoolUnsupported": "{provider} 不能在多个账号之间分配智能体。请为每个智能体选择账号。",
   "error.provider.accountNeedsConnection": "请先连接 {provider}，再添加其他账号。",
   "error.provider.usageResetUnsupported": "{provider} 无法重置用量上限。",
   "error.provider.signOutUnsupported": "OpenBot 无法断开 {provider} 的登录。",

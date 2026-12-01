@@ -500,6 +500,8 @@ first sentence of each item as its headline, as in English; Chinese and Japanese
 Thai has no full stop: put a line break (`\n`) between the headline and the rest of the item, and
 no line break in an item whose English text is one sentence.
 Use the tone, the terms, and the screen names of the app catalogs in [i18n.md](i18n.md#terms).
+Do not translate `zh-Hant.json`: `bun run i18n:check --fix` makes it from `zh.json`
+([Traditional Chinese](i18n.md#traditional-chinese)).
 An agent gives these translations to small-model subagents, as the
 [release-upgrade-safety skill](../.agents/skills/release-upgrade-safety/SKILL.md#subagents-and-models) says.
 `bun scripts/whats-new-translations.ts <version>` checks the files; `release:preflight` and the

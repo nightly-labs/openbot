@@ -205,7 +205,8 @@ the WhatsApp Orchestrator is deleted with its conversations, as for Slack.
 - Short messages that one person sends within 1.5 seconds become one request.
 - Files up to 64 MB go both ways. A voice message arrives as an audio file.
 - A message that arrives while OpenBot is off waits on WhatsApp's servers and arrives when the number
-  connects again. OpenBot answers messages up to one day old.
+  connects again. OpenBot answers messages up to one day old. It saves an older message and its
+  files in the chat history, but does not answer it.
 
 ## Test Telegram locally
 
@@ -373,7 +374,7 @@ while this computer has no Signal connection is lost, except for a hosted server
 - WhatsApp removes a linked device after about 14 days without a connection. Link the number again.
 - WhatsApp gives a new linked device no history, so the agent sees only what this computer saw after
   the link, for 90 days. Disconnect deletes the saved messages and their files. A hosted server does not start for a WhatsApp message: WhatsApp keeps it until the
-  server connects. A message older than one day gets no answer.
+  server connects. A message older than one day gets no answer, but it goes into the saved history.
 - WhatsApp has one session per linked device. A second OpenBot profile that opens the same store
   stops with "locked"; link it as its own device.
 - An owner or admin of a joined server links and manages the host's numbers from their own computer

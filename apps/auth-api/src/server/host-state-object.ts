@@ -10,6 +10,15 @@ import {
   HOST_LIVE_OFFLINE_DELAY_MS,
   HOST_LIVE_SOCKETS_PER_HOST,
 } from "./host-live";
+import {
+  HOST_TRUTH_TABLES,
+  type HostTruthApplied,
+  type HostTruthComparison,
+  type HostTruthCopy,
+  type HostTruthExpected,
+  type HostTruthSnapshot,
+  HostTruthTables,
+} from "./host-truth-object";
 import type { WorkerBindings } from "./types";
 
 export interface HostStateCredential {
@@ -82,7 +91,7 @@ const LISTING_KEY = "v1:listing";
 const BOOKMARK_KEY = "v1:bookmark";
 const SESSION_KEY_PREFIX = "v1:session:";
 
-const TABLES = "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('host_copy', 'host_presence')";
+const TABLES = `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${["host_copy", "host_presence", ...HOST_TRUTH_TABLES].map((name) => `'${name}'`).join(", ")})`;
 
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS host_state (slot INTEGER PRIMARY KEY CHECK (slot = 1), generation INTEGER NOT NULL)",
@@ -156,6 +165,7 @@ export class HostState extends DurableObject<WorkerBindings> {
   #offlineAt: number | null;
   #hostId: string | null = null;
   #announcing: Promise<void> = Promise.resolve();
+  readonly #truth: HostTruthTables;
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, env);
@@ -170,6 +180,7 @@ export class HostState extends DurableObject<WorkerBindings> {
     this.#presenceSchema = tables.has("host_presence");
     const [presence] = this.#presenceSchema ? ctx.storage.sql.exec<{ offline_at: number }>(OFFLINE_AT).toArray() : [];
     this.#offlineAt = presence?.offline_at ?? null;
+    this.#truth = new HostTruthTables(ctx.storage, tables);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(ACCOUNT_LIVE_PING, ACCOUNT_LIVE_PONG));
   }
 
@@ -326,5 +337,17 @@ export class HostState extends DurableObject<WorkerBindings> {
       this.#invalidationFailed = true;
       throw error;
     }
+  }
+
+  syncTruth(snapshot: HostTruthSnapshot): HostTruthApplied {
+    return this.#truth.apply(snapshot);
+  }
+
+  compareTruth(expected: HostTruthExpected, now: number): HostTruthComparison {
+    return this.#truth.compare(expected, now);
+  }
+
+  truthCopy(): HostTruthCopy {
+    return this.#truth.copy();
   }
 }

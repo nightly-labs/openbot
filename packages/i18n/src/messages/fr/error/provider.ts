@@ -594,6 +594,8 @@ export const messages = {
     "Les réglages enregistrés du fournisseur sont illisibles. Mettez à jour OpenBot avant de les modifier.",
   "error.provider.useChangeFailed": "OpenBot n’a pas pu modifier le réglage du fournisseur.",
   "error.provider.accountsUnsupported": "{provider} ne peut avoir qu’un seul compte.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} ne peut pas répartir les agents entre plusieurs comptes. Choisissez le compte de chaque agent.",
   "error.provider.accountNeedsConnection": "Connectez {provider} avant d’ajouter un autre compte.",
   "error.provider.usageResetUnsupported": "{provider} ne peut pas réinitialiser les limites d’usage.",
   "error.provider.signOutUnsupported": "OpenBot ne peut pas déconnecter la connexion {provider}.",

@@ -190,6 +190,9 @@ export const messages = {
     "OpenBot이 실행되는 동안 에이전트 작업, 메시지, 질문, 승인을 잠금 화면과 Dynamic Island에 표시해요.",
   "mobile.settings.liveActivities.toggle": "에이전트 활동 표시",
   "mobile.settings.liveActivities.retry": "실시간 현황 설정 다시 저장",
+  "mobile.settings.liveUpdates.title": "실시간 업데이트",
+  "mobile.settings.liveUpdates.footer": "에이전트 작업, 메시지, 질문, 승인을 상태 표시줄과 잠금 화면에 표시해요.",
+  "mobile.settings.liveUpdates.retry": "실시간 업데이트 설정 다시 저장",
   "mobile.settings.notifications.title": "알림",
   "mobile.settings.notifications.toggle": "알림 허용",
   "mobile.settings.notifications.footer":

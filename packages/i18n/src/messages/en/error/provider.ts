@@ -557,6 +557,8 @@ export const messages = defineMessages("error.provider", {
     "The saved provider settings cannot be read. Update OpenBot before you change them.",
   "error.provider.useChangeFailed": "OpenBot could not change the provider setting.",
   "error.provider.accountsUnsupported": "{provider} can hold one account only.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} cannot share agents across accounts. Pick the account of each agent.",
   "error.provider.accountNeedsConnection": "Connect {provider} before you add another account.",
   "error.provider.usageResetUnsupported": "{provider} cannot reset usage limits.",
   "error.provider.signOutUnsupported": "OpenBot cannot disconnect the {provider} sign-in.",

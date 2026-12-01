@@ -297,6 +297,10 @@ export const messages = defineMessages("mobile.settings", {
     "Shows agent work, messages, questions, and approvals on the Lock Screen and in the Dynamic Island while OpenBot runs.",
   "mobile.settings.liveActivities.toggle": "Show agent activity",
   "mobile.settings.liveActivities.retry": "Retry saving Live Activities setting",
+  "mobile.settings.liveUpdates.title": "Live updates",
+  "mobile.settings.liveUpdates.footer":
+    "Shows agent work, messages, questions, and approvals in the status bar and on the lock screen.",
+  "mobile.settings.liveUpdates.retry": "Retry saving live updates setting",
   "mobile.settings.notifications.title": "Notifications",
   "mobile.settings.notifications.toggle": "Allow notifications",
   "mobile.settings.notifications.footer":

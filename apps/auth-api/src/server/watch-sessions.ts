@@ -8,6 +8,7 @@ import {
 import { Effect, Schema } from "effect";
 import { decodeBase64Url, randomToken, sha256 } from "./crypto";
 import { RemoteControlPlaneError, type RemoteFailure } from "./remote-control-plane";
+import type { SessionTruth } from "./session-truth";
 
 export const WATCH_SESSIONS_PER_USER = 5;
 
@@ -43,6 +44,7 @@ export interface WatchSessionDependencies {
     sessionExpiresAt: number;
   }) => Effect.Effect<IssuedWatchTicket, RemoteFailure>;
   allowTicket: ((watchSessionId: string) => Effect.Effect<boolean, WatchSessionStoreError>) | null;
+  sessionTruth?: SessionTruth | null;
 }
 
 interface ActiveWatchSessionRow {
@@ -143,6 +145,7 @@ export class WatchSessions {
     if (expiresAt === undefined) {
       return yield* new RemoteControlPlaneError(401, "auth_session_revoked", "The account session has ended.");
     }
+    this.#dependencies.sessionTruth?.changed([input.userId]);
     const created: CreatedWatchSession = { watchSessionId, token, expiresAt };
     return created;
   }).bind(this);
@@ -174,6 +177,7 @@ export class WatchSessions {
         .bind(now(), watchSessionId, userId)
         .run(),
     );
+    this.#dependencies.sessionTruth?.changed([userId]);
   }).bind(this);
 
   readonly issueTicket = Effect.fn("WatchSessions.issueTicket")(function* (
@@ -197,6 +201,11 @@ export class WatchSessions {
         .bind(tokenHash, now, now)
         .first<ActiveWatchSessionRow>(),
     );
+    this.#dependencies.sessionTruth?.compareWatch({
+      tokenHash,
+      now,
+      found: session ? { userId: session.user_id, watchSessionId: session.watch_session_id } : null,
+    });
     if (!session) return yield* watchSessionEnded();
     if (allowTicket && !(yield* allowTicket(session.watch_session_id))) {
       return yield* new RemoteControlPlaneError(429, "rate_limited", "Too many watch requests. Try again later.");

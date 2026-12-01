@@ -192,6 +192,10 @@ export const messages = {
     "Toont werk van agents, berichten, vragen en goedkeuringen op het toegangsscherm en in het Dynamic Island terwijl OpenBot actief is.",
   "mobile.settings.liveActivities.toggle": "Agentactiviteit tonen",
   "mobile.settings.liveActivities.retry": "Opslaan van instelling voor live activiteiten opnieuw proberen",
+  "mobile.settings.liveUpdates.title": "Live-updates",
+  "mobile.settings.liveUpdates.footer":
+    "Toont werk van agents, berichten, vragen en goedkeuringen in de statusbalk en op het vergrendelscherm.",
+  "mobile.settings.liveUpdates.retry": "Opslaan van instelling voor live-updates opnieuw proberen",
   "mobile.settings.notifications.title": "Meldingen",
   "mobile.settings.notifications.toggle": "Meldingen toestaan",
   "mobile.settings.notifications.footer":

@@ -194,6 +194,10 @@ export const messages = {
     "Mostra o trabalho dos agentes, mensagens, perguntas e aprovações na Tela Bloqueada e na Dynamic Island enquanto o OpenBot está em execução.",
   "mobile.settings.liveActivities.toggle": "Mostrar atividade dos agentes",
   "mobile.settings.liveActivities.retry": "Tentar salvar Atividades ao Vivo de novo",
+  "mobile.settings.liveUpdates.title": "Atualizações ao vivo",
+  "mobile.settings.liveUpdates.footer":
+    "Mostra o trabalho dos agentes, mensagens, perguntas e aprovações na barra de status e na tela de bloqueio.",
+  "mobile.settings.liveUpdates.retry": "Tentar salvar Atualizações ao vivo de novo",
   "mobile.settings.notifications.title": "Notificações",
   "mobile.settings.notifications.toggle": "Permitir notificações",
   "mobile.settings.notifications.footer":
