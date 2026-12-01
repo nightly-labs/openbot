@@ -129,6 +129,8 @@ const callNext = (turn) => {
   });
 };
 const decide = (text, model) => {
+  const taskReport = /Task report from OpenBot[\\s\\S]*REPORT-SILENT mode:([a-z-]+)/.exec(text);
+  if (taskReport) return { kind: "report", mode: taskReport[1], calls: [], empty: true, reply: "" };
   const result = /TEAM-RESULT mode:([a-z-]+)/.exec(text);
   if (result) {
     const mode = result[1];
@@ -143,6 +145,8 @@ const decide = (text, model) => {
   if (question) return { kind: "question", mode: question[1], calls: [], empty: false, hold: question[1] === "pending-hold" ? RELEASE : ["late-quiet", "late-user"].includes(question[1]) ? RELEASE + "-" + question[1] : null, reply: "TEAM-RESULT mode:" + question[1] };
   const narration = /NARRATION-(AFTER|BEFORE)-STEP/.exec(text);
   if (narration) return { kind: "narration", after: narration[1] === "AFTER", calls: [], empty: false, reply: "" };
+  const startTask = /ASK-LEAD-TASK mode:([a-z-]+)/.exec(text);
+  if (startTask) return { kind: "start", mode: startTask[1], calls: [{ tool: "start_task", arguments: { title: "REPORT-SILENT mode:" + startTask[1], brief: "REPORT-SILENT mode:" + startTask[1] } }], empty: false, reply: "Started." };
   if (text.includes("STEP-THEN-EMPTY")) return { kind: "step-empty", calls: [], empty: true, step: true, reply: "" };
   if (text.includes("EMPTY-TURN")) return { kind: "empty", calls: [], empty: true, reply: "" };
   return { kind: "chat", calls: [], empty: false, reply: "All good." };
@@ -208,7 +212,7 @@ process.stdin.on("data", (chunk) => {
 interface FakeTurn {
   turnId: string;
   model: string;
-  kind: "result" | "calls" | "question" | "empty" | "step-empty" | "chat" | "narration";
+  kind: "result" | "calls" | "question" | "empty" | "step-empty" | "chat" | "narration" | "report" | "start";
   mode: string | null;
   empty: boolean;
 }
@@ -566,6 +570,35 @@ async function askInChannel(leadId: string, mode: string) {
     state: task.state,
     error: task.error,
     reply: reply?.message.text,
+  };
+}
+
+async function taskReportTurn(leadId: string, mode: string, start: () => Promise<unknown>) {
+  const since = events.length;
+  await start();
+  const reportTurns = () => fakeTurns().filter((turn) => turn.kind === "report" && turn.mode === mode);
+  const completed = await waitFor(`the ${mode} task report turn to end`, () => {
+    const last = reportTurns().at(-1);
+    return events
+      .slice(since)
+      .find(
+        (event): event is Extract<AgentEvent, { type: "turn-completed" }> =>
+          event.type === "turn-completed" && event.agentId === leadId && event.turnId === last?.turnId,
+      );
+  });
+  await waitFor("the lead to be idle", () => agents.listQueue(leadId).deliveries.every((d) => ended(d.status)));
+  const snapshot = await runCauseEffect(agents.readConversation(leadId));
+  return {
+    turns: reportTurns(),
+    completed,
+    errors: errorsFor(leadId, since),
+    rows: snapshot.messages
+      .filter(
+        (message) =>
+          message.turnId === completed.turnId &&
+          (message.author === "system" || (message.author === "assistant" && message.itemType !== "commentary")),
+      )
+      .map((message) => ({ author: message.author, itemType: message.itemType, text: message.text })),
   };
 }
 
@@ -1032,6 +1065,36 @@ try {
       return outcome;
     },
   );
+
+  await check("an empty main-chat turn for the report of the agent's own task ends quietly", async () => {
+    const outcome = await taskReportTurn(lead.id, "report-quiet", () =>
+      runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "ASK-LEAD-TASK mode:report-quiet" })),
+    );
+    assert.equal(outcome.turns.length, 1, `The report turn does not run again: ${JSON.stringify(outcome)}`);
+    assert.ok(
+      outcome.completed.status === "completed" && outcome.completed.quiet === true,
+      `The report turn completes quietly: ${JSON.stringify(outcome)}`,
+    );
+    assert.deepEqual(outcome.errors, [], `No error shows: ${JSON.stringify(outcome)}`);
+    assert.deepEqual(outcome.rows, [], `The main chat gets no new row: ${JSON.stringify(outcome)}`);
+    return outcome;
+  });
+
+  await check("an empty turn for a task report that a teammate waits for does not end quietly", async () => {
+    const outcome = await taskReportTurn(lead.id, "report-held", () =>
+      runCauseEffect(
+        agents.sendMessage({
+          agentId: alpha.id,
+          text: `Ask the lead. ${calls({
+            tool: "send_message",
+            arguments: { recipientAgentIds: [lead.id], text: "ASK-LEAD-TASK mode:report-held", expectsReply: true },
+          })}`,
+        }),
+      ),
+    );
+    assert.ok(outcome.completed.quiet !== true, `The report turn keeps its old end: ${JSON.stringify(outcome)}`);
+    return outcome;
+  });
 
   report.passed = true;
 } catch (error) {

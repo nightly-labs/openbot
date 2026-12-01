@@ -1077,6 +1077,13 @@ A turn that a failed sign-in, a rate limit, a provider that does not answer, a d
 a timeout ended after work started continues on the backup model, with the work steps of the turn,
 as after a usage limit, when the agent is set to switch without asking (#8406, #14512).
 
+A task report of the agent's own task (`senderTaskId`, sent by the agent to itself) can also end with
+no text and no step (#19076). The task tab and the report row in the main chat already show the
+result, so the turn completes quietly, with no error, no toast and no new row, as Hermes Agent ends an
+empty turn for a background completion. This applies to the empty completion and to an `empty_answer`
+error from the provider. A report that teammates wait for (its message has held requests or
+requesters) keeps the error, so `endedTaskReportNote` still tells them.
+
 Codex can also write its last words as narration (a `msg_` commentary item) and then send an empty
 answer (#8837). Codex takes that narration as the turn's result, so `TurnLifecycle` makes the
 narration after the turn's last tool step the answer, and removes the empty rows. Outside a channel,
