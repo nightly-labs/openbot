@@ -113,6 +113,7 @@ const reports: McpServerConfig = {
 };
 
 interface Launch {
+  cwd: string;
   mcpConfigFlag: boolean;
   plugins: number;
   startServers: string[];
@@ -122,6 +123,7 @@ const createQuery = observedQuery(
   () => {},
   (options) => {
     launches.push({
+      cwd: options.cwd ?? "",
       mcpConfigFlag: Boolean(options.extraArgs?.["mcp-config"]),
       plugins: options.plugins?.length ?? 0,
       startServers: Object.keys(options.mcpServers ?? {}),
@@ -170,8 +172,6 @@ client.start();
 async function chat(name: string) {
   const workspace = join(root, name);
   mkdirSync(workspace, { recursive: true });
-  const launchesBefore = launches.length;
-  const requestsBefore = modelRequests.length;
   const threadId = await runCauseEffect(
     client.request(
       "thread/start",
@@ -184,21 +184,20 @@ async function chat(name: string) {
     client.request("turn/start", { threadId, model: MODEL, input: [{ type: "text", text: "Say done." }] }, (v) => v),
   );
   const inTime = await Promise.race([ended.then(() => true), Bun.sleep(TURN_DEADLINE_MS).then(() => false)]);
-  const requests = modelRequests.slice(requestsBefore);
   return {
     turnStatus: inTime ? (turnStatus.get(threadId) ?? "ended without status") : "timed out",
-    launches: launches.slice(launchesBefore),
-    modelRequests: requests.length,
-    toolOffered: requests.some((text) => text.includes(TOOL)),
+    launches: launches.filter((launch) => launch.cwd === workspace),
   };
 }
 
-let first: Awaited<ReturnType<typeof chat>> | null = null;
-let second: Awaited<ReturnType<typeof chat>> | null = null;
+type Chat = Awaited<ReturnType<typeof chat>>;
+let first: Chat | null = null;
+let second: Chat | null = null;
+let third: Chat | null = null;
 let error: string | null = null;
 try {
-  first = await chat("first");
-  if (!exitError) second = await chat("second");
+  [first, second] = await Promise.all([chat("first"), chat("second")]);
+  if (!exitError) third = await chat("third");
 } catch (caught) {
   error = caught instanceof Error ? caught.message : String(caught);
 } finally {
@@ -208,24 +207,39 @@ try {
   await rm(root, { recursive: true, force: true });
 }
 
+const restartedWithoutFlags = (run: Chat | null) =>
+  run?.turnStatus === "completed" &&
+  run.launches.length === 2 &&
+  run.launches[0]?.mcpConfigFlag === true &&
+  run.launches[1]?.mcpConfigFlag === false &&
+  run.launches[1]?.plugins === 0 &&
+  !run.launches[1]?.startServers.includes("reports");
 const skillsNotice = sourceText("error.agent.claudeSkillsBlocked");
+const toolOffered = modelRequests.length >= 3 && modelRequests.every((text) => text.includes(TOOL));
 const passed =
   error === null &&
   exitError === null &&
-  first?.turnStatus === "completed" &&
-  first.launches.length === 2 &&
-  first.launches[0]?.mcpConfigFlag === true &&
-  first.launches[1]?.mcpConfigFlag === false &&
-  first.launches[1]?.plugins === 0 &&
-  !first.launches[1]?.startServers.includes("reports") &&
-  first.toolOffered &&
-  second?.turnStatus === "completed" &&
-  second.launches.length === 1 &&
-  second.launches[0]?.mcpConfigFlag === false &&
-  second.toolOffered &&
-  warnings.filter((warning) => warning === skillsNotice).length === 2 &&
+  restartedWithoutFlags(first) &&
+  restartedWithoutFlags(second) &&
+  third?.turnStatus === "completed" &&
+  third.launches.length === 1 &&
+  third.launches[0]?.mcpConfigFlag === false &&
+  toolOffered &&
+  warnings.filter((warning) => warning === skillsNotice).length === 3 &&
   failedServers.length === 0;
-const result = { cli: cli.version, passed, error, exitError, first, second, warnings, failedServers };
+const result = {
+  cli: cli.version,
+  passed,
+  error,
+  exitError,
+  first,
+  second,
+  third,
+  modelRequests: modelRequests.length,
+  toolOffered,
+  warnings,
+  failedServers,
+};
 mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify(result, null, 2)}\n`);
 process.stdout.write(`${JSON.stringify(result, null, 2)}\nReport: ${join(OUT, "report.json")}\n`);
