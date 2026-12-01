@@ -84,7 +84,7 @@ import {
 import { readCapturedSteps } from "./handoff-tool-steps";
 import type { ImageGenRuntime } from "./image-gen-runtime";
 import { markIncompleteMediaGeneration } from "./image-generation";
-import { type InstructionsChanges, instructionsChangeMessage } from "./instructions-changes";
+import { type InstructionsChanges, instructionsChangeMessage, writesInstructionFile } from "./instructions-changes";
 import type { MailboxSync } from "./mailbox-sync";
 import { memoryChangesMessage } from "./memory-changes-message";
 import {
@@ -170,6 +170,8 @@ function keepNewest(turns: Set<string>, turnId: string): void {
   if (oldest !== undefined) turns.delete(oldest);
 }
 const SESSION_FAILURE_LIMIT = 2;
+const HANDOFF_COMPACTION_LIMIT = 3;
+const HANDOFF_PROGRESS_TOOL_CALLS = 3;
 const QUIET_END_MS = 30_000;
 const QUIET_END_MAX_MS = 2 * 60_000;
 const QUIET_REPEAT_POLL_MS = 1_000;
@@ -407,6 +409,8 @@ interface RunningTurn {
   carriedHistory: boolean;
   workedBesidesReaction: boolean;
   compacted: boolean;
+  handoffCompactions: number;
+  toolsSinceCompaction: Set<string>;
   startedBackgroundWork: boolean;
   narration: string | null;
   narrationStepKnown: boolean;
@@ -1022,7 +1026,25 @@ export class TurnLifecycle {
     this.#compactionDeadlines.set(threadId, timer);
   }
 
-  #stopCompactionLoop(agentId: string, threadId: string, turnId: string, client: AgentClient): void {
+  #countHandoffCompaction(agentId: string, threadId: string, client: AgentClient): void {
+    for (const [turnId, running] of this.#runningTurns) {
+      if (running.threadId !== threadId || running.client !== client) continue;
+      if (this.#compaction.isCompactionTurn(threadId, turnId)) continue;
+      const progressed = running.toolsSinceCompaction.size >= HANDOFF_PROGRESS_TOOL_CALLS;
+      running.handoffCompactions = progressed ? 1 : running.handoffCompactions + 1;
+      running.toolsSinceCompaction = new Set();
+      if (running.handoffCompactions < HANDOFF_COMPACTION_LIMIT) continue;
+      this.#stopCompactionLoop(
+        agentId,
+        threadId,
+        turnId,
+        client,
+        sourceText("error.agent.compactionRepeatStopped", { provider: agentProviderName(client.provider) }),
+      );
+    }
+  }
+
+  #stopCompactionLoop(agentId: string, threadId: string, turnId: string, client: AgentClient, message: string): void {
     this.#clearCompactionDeadline(threadId);
     if (this.#compactionFailures.get(turnId)?.loop) return;
     logger.warn("A provider compacted again and again; OpenBot stops its turn.", { provider: client.provider });
@@ -1037,7 +1059,7 @@ export class TurnLifecycle {
       },
       false,
       client,
-      sourceText("error.agent.compactionLoopStopped", { provider: agentProviderName(client.provider) }),
+      message,
     );
     this.#interruptForOpenBot(client, threadId, turnId, "compaction");
   }
@@ -1558,6 +1580,8 @@ export class TurnLifecycle {
           carriedHistory: false,
           workedBesidesReaction: false,
           compacted: false,
+          handoffCompactions: 0,
+          toolsSinceCompaction: new Set(),
           startedBackgroundWork: false,
           narration: null,
           narrationStepKnown: false,
@@ -1621,6 +1645,13 @@ export class TurnLifecycle {
         const turnId = getString(params, "turnId");
         const item = getRecord(params, "item");
         if (!turnId || !item) return;
+        const workspace = this.#store.get(agentId)?.workspacePath;
+        if (notification.method === "item/completed" && item.status === "completed" && workspace) {
+          const written = writesFiles(item) ? getArray(params, "filePaths").filter(isString) : [];
+          if (written.length > 0) yield* this.#instructions.agentWrote(agentId, workspace, written);
+          else if (runsCommand(item) && writesInstructionFile(commandLine(item), workspace))
+            yield* this.#instructions.agentRanCommand(agentId, workspace);
+        }
         this.fileHistory.record(
           agentId,
           this.#conversation.publicThreadId(agentId, threadId),
@@ -1676,7 +1707,13 @@ export class TurnLifecycle {
             !this.#compaction.isCompactionTurn(threadId, turnId)
           ) {
             if (this.#compaction.repeatsCompaction(threadId))
-              this.#stopCompactionLoop(agentId, threadId, turnId, source);
+              this.#stopCompactionLoop(
+                agentId,
+                threadId,
+                turnId,
+                source,
+                sourceText("error.agent.compactionLoopStopped", { provider: agentProviderName(source.provider) }),
+              );
             else this.#armCompactionDeadline(agentId, threadId, turnId, source);
           } else this.#clearCompactionDeadline(threadId);
           if (!this.#compaction.isCompactionTurn(threadId, turnId))
@@ -1855,6 +1892,8 @@ export class TurnLifecycle {
             if (turn.threadId === threadId && turn.client === source) turn.compacted = true;
         if (source.compactsOnDemand === true && this.#compaction.requested(threadId)) return;
         this.#compaction.observeCompaction(threadId, status, "none");
+        if (status === "completed" && source.contextCompaction === "handoff" && getString(params, "compactionId"))
+          this.#countHandoffCompaction(agentId, threadId, source);
         return;
       }
       case "openbot/turn-progress": {
@@ -1995,9 +2034,10 @@ export class TurnLifecycle {
             isPlanLimitDiagnostic(message) ||
             (error?.codexErrorInfo === "usageLimitExceeded" && !isBalanceDiagnostic(message));
           if (planLimit && notification.method === "error" && errorTurnId && this.#runningTurns.has(errorTurnId)) {
-            const resetDelayMs = agentProviderDescriptor(source.provider).reportsUsage
-              ? null
-              : providerResetDelayMs(message);
+            const resetDelayMs =
+              agentProviderDescriptor(source.provider).reportsUsage && source.provider !== "antigravity"
+                ? null
+                : providerResetDelayMs(message);
             const namedReset =
               resetDelayMs === null ? null : Math.ceil((Date.now() + resetDelayMs + TEXT_RESET_MARGIN_MS) / 1_000);
             this.#limitedTurns.set(errorTurnId, this.#limitedTurns.get(errorTurnId) ?? namedReset);
@@ -3787,9 +3827,11 @@ export class TurnLifecycle {
     if (usage) this.#hooks.emitToolUsage({ ...usage, agentId, turnId });
     if (yield* this.#images.handleItem(agentId, threadId, turnId, item, completed)) return;
     const toolProgress = toolProgressText(item, completed);
-    const openTools = this.#runningTurns.get(turnId)?.openTools;
+    const running = this.#runningTurns.get(turnId);
+    const openTools = running?.openTools;
     let lastToolClosed = false;
     if (openTools && isToolItem(item) && isString(item.id)) {
+      running.toolsSinceCompaction.add(item.id);
       if (completed) lastToolClosed = openTools.delete(item.id) && openTools.size === 0;
       else openTools.add(item.id);
     }
@@ -4266,6 +4308,20 @@ function codeModeOpenBotTool(call: unknown): string | null {
 function isUserReactionCall(item: DynamicRecord): boolean {
   const threadItem = toThreadItem(item);
   return threadItem !== null && openBotTool(threadItem) === "react_to_user_message";
+}
+
+const FILE_WRITE_TOOL_KINDS: readonly unknown[] = ["edit", "delete", "move"];
+
+function writesFiles(item: DynamicRecord): boolean {
+  return item.type === "fileChange" || (item.type === "toolCall" && FILE_WRITE_TOOL_KINDS.includes(item.toolKind));
+}
+
+function commandLine(item: DynamicRecord): string {
+  return getString(item, "command") ?? getString(getRecord(item, "arguments"), "command") ?? "";
+}
+
+function runsCommand(item: DynamicRecord): boolean {
+  return item.type === "commandExecution" || (item.type === "toolCall" && item.toolKind === "execute");
 }
 
 function isEmptyAnswer(item: { type?: unknown; phase?: unknown; text?: unknown }): boolean {
