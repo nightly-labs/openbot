@@ -41,6 +41,7 @@ function startOwnerAction(
   if (wallet.status().signing) return Promise.reject(new HttpError(409, sourceText("error.connector.nearSigningBusy")));
   return new Promise((resolve) => {
     let settled = false;
+    let errorCleared = wallet.status().error === null;
     const finish = (status: NearWalletStatus) => {
       if (settled) return;
       settled = true;
@@ -49,12 +50,13 @@ function startOwnerAction(
       resolve(status);
     };
     const stop = wallet.onChanged((status) => {
-      if ((status.signing && wallet.signingPage("app")) || status.error) finish(status);
+      if (status.error === null) errorCleared = true;
+      if ((status.signing && wallet.signingPage("app")) || (errorCleared && status.error)) finish(status);
     });
     const timer = setTimeout(() => finish(wallet.status()), OWNER_ACTION_WAIT_MS);
     void Effect.runPromise(action.pipe(Effect.provideService(NearSigningOnMember, true))).then(
       (status) => {
-        if (!continuesInBackground) finish(status);
+        if (!continuesInBackground || status.error) finish(status);
       },
       () => finish(wallet.status()),
     );

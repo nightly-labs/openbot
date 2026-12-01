@@ -1,6 +1,16 @@
 import type { NearWalletDesktopApi, NearWalletStatus } from "@openbot/contracts/ipc";
 
+const hostApis = new Map<string, NearWalletDesktopApi>();
+
 export function hostNearWalletApi(serverId: string): NearWalletDesktopApi {
+  const known = hostApis.get(serverId);
+  if (known) return known;
+  const api = hostApiFor(serverId);
+  hostApis.set(serverId, api);
+  return api;
+}
+
+function hostApiFor(serverId: string): NearWalletDesktopApi {
   const near = () => window.openbot.nearWallet;
   return {
     status: () => near().status(serverId),

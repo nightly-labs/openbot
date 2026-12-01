@@ -62,14 +62,18 @@ export function webNearWalletApi(
   const forget = (nonce: string) => {
     pending.delete(nonce);
     withStorage((storage) => storage.removeItem(webNearSignatureKey(nonce)));
+    if (pending.size > 0) return;
+    channel?.close();
+    channel = null;
   };
   const receive = (event: MessageEvent) => {
     const signature = decodeWebNearSignature(event.data);
     const expiresAt = signature ? pending.get(signature.nonce) : undefined;
     if (!signature || expiresAt === undefined) return;
+    const live = expiresAt >= Date.now();
+    if (live) channel?.postMessage(webNearSignatureReceipt(signature.nonce));
     forget(signature.nonce);
-    if (expiresAt < Date.now()) return;
-    channel?.postMessage(webNearSignatureReceipt(signature.nonce));
+    if (!live) return;
     void post(NEAR_WALLET_ROUTES.signature, (value) => value, { ...signature }).catch(() => undefined);
   };
   const remember = (nonce: string) => {
@@ -139,11 +143,7 @@ export function webNearWalletApi(
           () => undefined,
         );
       });
-      return () => {
-        stop();
-        channel?.close();
-        channel = null;
-      };
+      return stop;
     },
   };
 }
