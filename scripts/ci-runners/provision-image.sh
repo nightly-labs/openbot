@@ -34,14 +34,23 @@ tar xzf /tmp/runner.tgz -C /home/runner/actions-runner
 rm /tmp/runner.tgz
 /home/runner/actions-runner/bin/installdependencies.sh
 TOOLS=/opt/hostedtoolcache
-printf 'ImageOS=ubuntu24\nLANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/sbin/openbot-ci-job-guard.sh\nAGENT_TOOLSDIRECTORY=%s\nRUNNER_TOOL_CACHE=%s\n' \
-  "$TOOLS" "$TOOLS" > /home/runner/actions-runner/.env
+ARCHIVES=/opt/actionarchivecache
+printf 'ImageOS=ubuntu24\nLANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/sbin/openbot-ci-job-guard.sh\nAGENT_TOOLSDIRECTORY=%s\nRUNNER_TOOL_CACHE=%s\nACTIONS_RUNNER_ACTION_ARCHIVE_CACHE=%s\n' \
+  "$TOOLS" "$TOOLS" "$ARCHIVES" > /home/runner/actions-runner/.env
 
 WARM=/home/runner/work/openbot/openbot
 mkdir -p "$(dirname "$WARM")"
 git clone --depth 1 https://github.com/nightly-labs/openbot "$WARM"
 NODE_MAJOR=$(tr -dc '0-9' < "$WARM/.nvmrc")
 BUN_VERSION=$(sed -n 's/^ *bun-version: *//p' "$WARM/.github/actions/setup-bun/action.yml")
+
+grep -rhoE 'uses: [A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(/[A-Za-z0-9_./-]+)?@[0-9a-f]{40}' "$WARM/.github" \
+  | sed -E 's#^uses: ([^/]+)/([^/@]+)[^@]*@([0-9a-f]{40})$#\1 \2 \3#' | sort -u > /tmp/actions.txt
+while read -r owner repo sha; do
+  mkdir -p "$ARCHIVES/${owner}_${repo}"
+  curl -fsSL -o "$ARCHIVES/${owner}_${repo}/$sha.tar.gz" "https://codeload.github.com/$owner/$repo/tar.gz/$sha"
+done < /tmp/actions.txt
+rm /tmp/actions.txt
 
 NODE_DIST="https://nodejs.org/dist/latest-v$NODE_MAJOR.x"
 curl -fsSL -o /tmp/node-sums.txt "$NODE_DIST/SHASUMS256.txt"
@@ -88,4 +97,5 @@ test -x /home/runner/.bun/bin/bun
 test -d /home/runner/.bun/install/cache
 test "$(runuser -u runner -- git -C /home/runner/work/openbot/openbot config --get remote.origin.url)" = https://github.com/nightly-labs/openbot
 ls /opt/hostedtoolcache/node/*/x64.complete
+ls /opt/actionarchivecache/actions_checkout/*.tar.gz
 for tool in git jq xvfb-run xdotool sqlite3 ffmpeg python3 zip; do command -v "$tool"; done

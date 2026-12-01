@@ -16,6 +16,9 @@ for i in $(seq 1 "$SLOTS"); do
   ip link set "$tap" up
 done
 sysctl -qw net.ipv4.ip_forward=1
+if [ -n "${SLICE_MEMORY_MAX:-}" ]; then
+  systemctl set-property openbot-ci.slice MemoryMax="$SLICE_MEMORY_MAX"
+fi
 
 iptables -N OPENBOT-CI-IN 2>/dev/null || iptables -F OPENBOT-CI-IN
 iptables -A OPENBOT-CI-IN -i "$BRIDGE" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN

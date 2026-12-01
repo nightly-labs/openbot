@@ -42,7 +42,8 @@ Macs.
   Browser smoke in 2, and API in 4. Each test step has `matrix.shard == <n>` in its `if:`; the steps were spread by
   their measured times. Give a new test step the shard with the least time. API reads the scripts
   of `check:api` from `package.json`: shard 1 runs the first and the last script (the typecheck and
-  the preview build) and the tests after `Check API`, and shards 2 to 4 share the other scripts.
+  the preview build) and the tests after `Check API`. Shards 2 to 4 share the other scripts, the
+  longest first, by the times in `weight` (other scripts count 10 s).
   Artifact names end in the shard number, except `cloudflare-preview`, which only shard 1 uploads.
 - **Skip what already passed.** In a pull request, `detect` computes a key for each job: the lane
   flags and a hash of the files that the job's lane reads (`check` uses the whole tree). A job that
@@ -52,24 +53,37 @@ Macs.
 - **Warm image.** The image has Node from `.nvmrc` in `/opt/hostedtoolcache`, the Bun version of
   `setup-bun`, a Bun package cache and the Electron cache from a `bun install` of `main`, Google
   Chrome, the Docker CLI with the compose plugin, and a clone of the repository at
-  `/home/runner/work/openbot/openbot`, so `actions/checkout` fetches only new objects.
+  `/home/runner/work/openbot/openbot`, so `actions/checkout` fetches only new objects. It also
+  has the archive of each action that `.github` pins (`/opt/actionarchivecache`,
+  `ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE`), so the runner does not download them.
 
 ## Hosts
 
 Each host also runs a validator or a node. Do not stop or change those services. The runners get
 what is left after the peak memory use of the last 7 days (sysstat), with headroom.
 
-| SSH host | CPU, memory | Also runs | Slots | `RUNNER_PREFIX` | `EXTRA_LABELS` |
-| --- | --- | --- | --- | --- | --- |
-| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 12 | `openbot-ci-1` | `openbot-ci-fast` |
-| `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (20 GB, no history before 2026-12-01) | 4 | `openbot-ci-2` | `openbot-ci-fast` |
-| `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 13 GB) | 5 | `openbot-ci-3` | none |
+| SSH host | CPU, memory | Also runs | `SLOTS` | `BIG_SLOTS` | `SLICE_MEMORY_MAX` | `RUNNER_PREFIX` | `EXTRA_LABELS` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 16 | 5 | `82G` | `openbot-ci-1` | `openbot-ci-fast` |
+| `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (peak 20 GB) | 6 | 1 | `29G` | `openbot-ci-2` | `openbot-ci-fast` |
+| `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 13 GB, caps 20 + 8 GB) | 6 | 0 | `26G` | `openbot-ci-3` | none |
+
+There are two VM sizes. Slots 1 to `BIG_SLOTS` have `BIG_MEMORY_MB` (7 GB) and the label
+`openbot-ci-big`; the other slots have `MEMORY_MB` (4 GB). The memory a job used (`vm stats`,
+with the guest file cache) decides its size: API shard 1 (typecheck and build) 7.0 GB, Storybook
+6.6 GB, Check 5.9 GB and Tests (desktop) 4.5 GB ask for `openbot-ci-big`; all other jobs used at
+most 3.5 GB. `SLICE_MEMORY_MAX` is the sum of the VM sizes with a small margin, and the host keeps
+the node or validator peak plus 50 % and 4 GB. Host 3 has no big slots and no more slots, because
+the Canton database shares its SATA disks.
 
 API, Signal E2E, Team API and reverse actions E2E, and Provider fakes E2E ask for
 `openbot-ci-fast` too. Their time depends on the speed of one CPU core, and their timeouts are
 near their run time: on the 1700X, `Check API` took 784 s, and on the 3700X 542 s.
 
-The runner units are in `openbot-ci.slice` with `CPUWeight=50`. All slots together get one third of
+The runner units are in `openbot-ci.slice` with `CPUWeight=50` and `MemoryMax=$SLICE_MEMORY_MAX`
+(`net.sh` sets it). When a slot cannot register, systemd waits 10 s, and then longer, up to 5
+minutes (`RestartSteps`, `RestartMaxDelaySec`), so a GitHub outage does not use up the token's API
+limit. All slots together get one third of
 the CPU when `system.slice`, where the other services run, also needs it. The units have
 `OOMScoreAdjust=500`, so when the host is out of memory, the kernel stops a CI VM and not the other
 services. After each VM, the slot writes a `vm stats:` line to its journal with the CPU time and the
@@ -82,7 +96,7 @@ peak memory of the VM. Use these lines before you add slots.
   job and stops. Then the slot deletes the disk and the runner, and starts again.
 - The VM reads its address and its JIT configuration from a small read-only second disk
   (`/dev/vdb`). The Ubuntu cloud kernel does not have `qemu_fw_cfg`.
-- Each VM has 4 CPUs, 7 GB of memory and an 80 GB disk (`/etc/openbot-ci/config`). The job user
+- Each VM has 4 CPUs, 4 or 7 GB of memory and an 80 GB disk (`/etc/openbot-ci/config`). The job user
   `runner` has `sudo`. Runner names are `<RUNNER_PREFIX>-s<slot>-<time>`.
 - `openbot-ci-net.service` makes the bridge `ocibr0` (`10.88.0.0/24`) with one isolated port for
   each slot. A VM can open connections to the internet only. It cannot reach the host, private

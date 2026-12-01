@@ -26,7 +26,13 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 143' TERM INT
 
-labels=$(printf '%s\n' "$LABEL" ${EXTRA_LABELS:-} | jq -R . | jq -sc .)
+VM_MEMORY_MB=$MEMORY_MB
+BIG_LABEL=""
+if [ "$SLOT" -le "${BIG_SLOTS:-0}" ]; then
+  VM_MEMORY_MB=$BIG_MEMORY_MB
+  BIG_LABEL=openbot-ci-big
+fi
+labels=$(printf '%s\n' "$LABEL" ${EXTRA_LABELS:-} $BIG_LABEL | jq -R . | jq -sc .)
 request=$(jq -nc --arg name "$NAME" --argjson labels "$labels" --argjson group "$RUNNER_GROUP_ID" \
   '{name: $name, runner_group_id: $group, labels: $labels, work_folder: "../work"}')
 response=$(api -X POST "https://api.github.com/orgs/$ORG/actions/runners/generate-jitconfig" -d "$request")
@@ -40,7 +46,7 @@ qemu-img create -q -f qcow2 -b "$BASE" -F qcow2 "$OVERLAY"
 truncate -s 16K "$ENVFILE"
 
 timeout "$JOB_TIMEOUT" qemu-system-x86_64 -name "$NAME" -machine q35,accel=kvm -cpu host \
-  -smp "$VCPUS" -m "$MEMORY_MB" -no-reboot \
+  -smp "$VCPUS" -m "$VM_MEMORY_MB" -no-reboot \
   -drive "file=$OVERLAY,if=virtio,cache=unsafe,discard=unmap" \
   -netdev "tap,id=n0,ifname=ocitap$SLOT,script=no,downscript=no" \
   -device "virtio-net-pci,netdev=n0,mac=52:54:00:88:00:$(printf %02x "$SLOT")" \

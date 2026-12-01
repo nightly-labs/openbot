@@ -168,7 +168,7 @@ jobs:
     name: Check
     needs: detect
     if: ${{ (!cancelled() && (needs.detect.result != 'success' || needs.detect.outputs.code == 'true' || needs.detect.outputs.docs == 'true')) && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'check') }}
-    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci", "openbot-ci-big"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 60
     env:
       CODE: ${{ needs.detect.result != 'success' || needs.detect.outputs.code == 'true' }}
@@ -318,7 +318,7 @@ jobs:
     name: Tests (desktop ${{ matrix.shard }}/2)
     needs: detect
     if: ${{ (needs.detect.outputs.code == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'tests-desktop') }}
-    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci", "openbot-ci-big"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -1796,7 +1796,7 @@ jobs:
     name: API
     needs: detect
     if: ${{ (needs.detect.outputs.api == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'api') }}
-    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci", "openbot-ci-fast"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && (matrix.shard == 1 && '["openbot-ci", "openbot-ci-fast", "openbot-ci-big"]' || '["openbot-ci", "openbot-ci-fast"]') || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -1838,15 +1838,20 @@ jobs:
           mapfile -t scripts < <(jq -r '.scripts["check:api"]' package.json | tr '&' '\n' | sed -n 's/^ *bun run \([^ ]*\) *$/\1/p')
           [ "${#scripts[@]}" -gt 2 ]
           last=$((${#scripts[@]} - 1))
-          for i in "${!scripts[@]}"; do
-            if [ "$i" -eq 0 ] || [ "$i" -eq "$last" ]; then
-              owner=1
-            else
-              owner=$((2 + (i - 1) % 3))
-            fi
-            if [ "$owner" -eq "$SHARD" ]; then
-              bun run "${scripts[$i]}"
-            fi
+          declare -A weight=([test:smtp-stall]=116 [test:d1-replica-reads-all]=70 [test:host-live]=56 [test:host-state-sessions]=42 [test:d1-write-cuts]=40 [test:account-live]=40 [test:sign-in-code-format]=37 [test:session-idle-expiry]=36 [test:host-state-object]=33 [test:uploaded-content]=31)
+          declare -A load=([2]=0 [3]=0 [4]=0)
+          mine=()
+          while read -r cost name; do
+            best=2
+            for shard in 3 4; do
+              if [ "${load[$shard]}" -lt "${load[$best]}" ]; then best=$shard; fi
+            done
+            load[$best]=$((load[$best] + cost))
+            if [ "$best" -eq "$SHARD" ]; then mine+=("$name"); fi
+          done < <(for i in $(seq 1 $((last - 1))); do echo "${weight[${scripts[$i]}]:-10} ${scripts[$i]}"; done | sort -k1,1nr -k2,2)
+          if [ "$SHARD" -eq 1 ]; then mine=("${scripts[0]}" "${scripts[$last]}"); fi
+          for name in "${mine[@]}"; do
+            bun run "$name"
           done
 
       - name: Upload preview build
@@ -1919,7 +1924,7 @@ jobs:
     name: Storybook build
     needs: detect
     if: ${{ (needs.detect.outputs.storybook == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'storybook') }}
-    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci", "openbot-ci-big"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
