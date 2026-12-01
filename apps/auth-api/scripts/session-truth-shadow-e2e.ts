@@ -911,6 +911,9 @@ async function phaseShadow(worker: Worker, users: Users) {
   const aRepaired = await objectState(worker, users.a.userId);
   const outboxAfter = await d1(worker, "SELECT user_id FROM session_truth_outbox");
   const found = await counters(worker);
+  const settledRemovals = aBroken.sessions.filter(
+    (row) => row.revoked_at !== null && truthRow(aRepaired, row.kind, row.id) === undefined,
+  ).length;
   check(
     "outbox: a failed object call writes 1 outbox row, and the */1 cron repairs the object",
     truthRow(aBroken, "auth", newestA) === undefined &&
@@ -918,7 +921,8 @@ async function phaseShadow(worker: Worker, users: Users) {
       outbox[0]?.user_id === users.a.userId &&
       truthRow(aRepaired, "auth", newestA) !== undefined &&
       outboxAfter.length === 0 &&
-      repair.action.objectRowsWritten === 1 &&
+      aRepaired.sessions.length === aBroken.sessions.length + 1 - settledRemovals &&
+      repair.action.objectRowsWritten === 1 + settledRemovals &&
       (found["sync.failed"] ?? 0) === 1 &&
       (found["sync.queued"] ?? 0) === 1 &&
       (found["outbox.delivered"] ?? 0) === 1,
@@ -927,6 +931,9 @@ async function phaseShadow(worker: Worker, users: Users) {
       repair: { ...repair.action },
       outbox: outbox.map((row) => ({ ...row })),
       counters: found,
+      settledRemovals,
+      broken: rowsJson(aBroken),
+      repaired: rowsJson(aRepaired),
     },
   );
   return { shadowSignIn: b.action, shadowRead: ping.action, shadowLogout: logout.action };
