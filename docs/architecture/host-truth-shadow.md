@@ -11,8 +11,8 @@ Code: `apps/auth-api/src/server/host-truth.ts` (Worker side) and
 
 ## Modes
 
-`HOST_TRUTH_MODE` in `apps/auth-api/wrangler.jsonc`. The value is `"off"` in production, preview
-and test.
+`HOST_TRUTH_MODE` in `apps/auth-api/wrangler.jsonc`. The value is `"shadow"` in production and `"off"` in
+preview and test.
 
 | Mode | Behavior |
 | --- | --- |
