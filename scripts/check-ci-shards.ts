@@ -19,7 +19,11 @@ const Step = Schema.Struct({
 });
 const Job = Schema.Struct({
   strategy: Schema.optionalKey(
-    Schema.Struct({ matrix: Schema.optionalKey(Schema.Struct({ shard: Schema.optionalKey(Schema.Array(Scalar)) })) }),
+    Schema.Struct({
+      matrix: Schema.optionalKey(
+        Schema.Struct({ shard: Schema.optionalKey(Schema.Union([Schema.Array(Scalar), Schema.String])) }),
+      ),
+    }),
   ),
   steps: Schema.optionalKey(Schema.Array(Step)),
 });
@@ -41,6 +45,13 @@ function label(step: WorkflowStep, index: number): string {
   return step.name ?? step.uses ?? `step ${index + 1}`;
 }
 
+function shardCount(shards: ReadonlyArray<typeof Scalar.Type> | string): number {
+  if (typeof shards !== "string") return shards.length;
+  const list = /'\[([0-9, ]+)\]'/.exec(shards)?.[1];
+  if (list === undefined) throw new Error(`Could not read the shard list in ${shards}.`);
+  return list.split(",").length;
+}
+
 function shardOf(step: WorkflowStep): number | undefined {
   const match = typeof step.if === "string" ? SHARD_CONDITION.exec(step.if) : null;
   return match ? Number(match[1]) : undefined;
@@ -58,13 +69,13 @@ function place(text: string, placements: readonly Placement[]): string {
     while (next < end && !(lines[next] ?? "").startsWith("      - ")) next += 1;
     const condition = lines.findIndex((line, index) => index > at && index < next && line.startsWith("        if: "));
     if (condition === -1) {
-      lines.splice(at + 1, 0, `        if: matrix.shard == ${shard}`);
+      lines.splice(at + 1, 0, `        if: matrix.shard == ${shard} || matrix.shard == 0`);
       continue;
     }
     const expression = (lines[condition] ?? "").slice("        if: ".length).trim();
     const inner =
       expression.startsWith("${{") && expression.endsWith("}}") ? expression.slice(3, -2).trim() : expression;
-    lines[condition] = `        if: \${{ (${inner}) && matrix.shard == ${shard} }}`;
+    lines[condition] = `        if: \${{ (${inner}) && (matrix.shard == ${shard} || matrix.shard == 0) }}`;
   }
   return lines.join("\n");
 }
@@ -85,7 +96,7 @@ for (const [id, job] of Object.entries(workflow.jobs)) {
     problems.push(`${id}: no step uses matrix.shard, so each shard runs every step.`);
     continue;
   }
-  const load = new Map(shards.map((_, index) => [index + 1, 0]));
+  const load = new Map(Array.from({ length: shardCount(shards) }, (_, index) => [index + 1, 0]));
   for (const step of steps) {
     const shard = shardOf(step);
     if (shard !== undefined) load.set(shard, (load.get(shard) ?? 0) + 1);

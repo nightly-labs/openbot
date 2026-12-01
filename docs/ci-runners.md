@@ -46,15 +46,21 @@ Macs.
   in shard 4, and `load` starts that shard with its time. Shards 2 to 4 share the other
   scripts, the longest first, by the times in `weight` (other scripts count 10 s).
   Artifact names end in the shard number, except `cloudflare-preview`, which only shard 1 uploads.
+  On `ubuntu-latest` (forks, Dependabot, `CI_SELF_HOSTED=false`) the matrix is `[0]`, and each
+  condition is `matrix.shard == <n> || matrix.shard == 0`, so one job runs all steps, as before the
+  shards. The API step stops when a part of `check:api` is not `bun run <name>`.
   `bun run check:ci-shards` (in the Check job) fails when a step after the setup of a sharded
   job does not use `matrix.shard`, because such a step runs in each shard, and its artifact upload
   fails in all shards but one. `bun run check:ci-shards --fix` gives each such step the shard with
   the fewest steps (API: shard 1, which has the Worker build for `--no-build` tests), and upload
   steps go with the test before them. The pre-commit hook runs it when `ci.yml` is staged, so a new
   test step needs no manual shard.
-- **Skip what already passed.** In a pull request, `detect` computes a key for each job: the lane
-  flags and a hash of the files that the job's lane reads in the head commit of the pull request
-  (`HEAD^2` of the merge commit; `check` uses its whole tree). The key does not use the merge
+- **Skip what already passed.** In a pull request from a branch of this repository that Dependabot
+  did not open, `detect` computes a key for each job: the lane flags and a hash of all files except
+  Markdown in the head commit of the pull request (`HEAD^2` of the merge commit; `check` uses its
+  whole tree). The lane path rules are not used for this, because a job runs files outside its
+  lane (Signal E2E runs `apps/auth-api/scripts`). Pull requests from forks cannot save or use these
+  entries. The key does not use the merge
   commit: `main` changes many times each hour, so a merge-commit key almost never repeats. Thus a
   skipped job does not test the newest `main` again; each push to `main` runs all jobs. A job that
   passes saves an empty cache entry `ci-pass-<job>-<hash>-<shard>` (`.github/actions/ci-pass`).
@@ -115,7 +121,8 @@ peak memory of the VM. Use these lines before you add slots.
   installed, `DOCKER-USER` also sends VM traffic to the same rules.
 - `openbot-ci-image.timer` builds a new base image each Sunday with the newest GitHub Actions
   runner. `provision-image.sh` runs in the build VM, and the build keeps the image only when the
-  script completes. A running VM keeps its old base image. The build keeps the two newest images and each
+  script completes. The build VM uses the isolated port `ocitap0` (address `.250`), so the same
+  firewall applies to the dependency scripts that run in it. A running VM keeps its old base image. The build keeps the two newest images and each
   image that a running VM uses.
 - The images use `mirror.hetzner.com`: `archive.ubuntu.com` did not answer from the host.
 

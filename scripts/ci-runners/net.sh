@@ -7,7 +7,7 @@ ip link show "$BRIDGE" >/dev/null 2>&1 || ip link add "$BRIDGE" type bridge
 sysctl -qw "net.ipv6.conf.$BRIDGE.disable_ipv6=1"
 ip addr replace "$GATEWAY/24" dev "$BRIDGE"
 ip link set "$BRIDGE" up
-for i in $(seq 1 "$SLOTS"); do
+for i in $(seq 0 "$SLOTS"); do
   tap="ocitap$i"
   ip link show "$tap" >/dev/null 2>&1 || ip tuntap add "$tap" mode tap
   sysctl -qw "net.ipv6.conf.$tap.disable_ipv6=1"

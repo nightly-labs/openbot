@@ -68,12 +68,25 @@ power_state:
   condition: true
 EOF
 printf 'instance-id: build-%s\nlocal-hostname: openbot-ci-build\n' "$(date +%s)" > "$WORK/meta-data"
-cloud-localds "$WORK/seed.iso" "$WORK/user-data" "$WORK/meta-data"
+cat > "$WORK/network-config" <<EOF
+version: 2
+ethernets:
+  build:
+    match:
+      macaddress: "52:54:00:88:00:fa"
+    addresses: [${GATEWAY%.*}.250/24]
+    routes:
+      - to: default
+        via: $GATEWAY
+    nameservers:
+      addresses: [$(echo $DNS | sed 's/ /, /g')]
+EOF
+cloud-localds --network-config="$WORK/network-config" "$WORK/seed.iso" "$WORK/user-data" "$WORK/meta-data"
 
 timeout 30m qemu-system-x86_64 -machine q35,accel=kvm -cpu host -smp 8 -m 8192 \
   -drive "file=$WORK/$NAME,if=virtio,cache=unsafe" \
   -drive "file=$WORK/seed.iso,if=virtio,format=raw,readonly=on" \
-  -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+  -netdev tap,id=n0,ifname=ocitap0,script=no,downscript=no -device virtio-net-pci,netdev=n0,mac=52:54:00:88:00:fa \
   -serial "file:$WORK/console.log" -monitor none -display none || true
 
 if ! grep -q OPENBOT_CI_IMAGE_READY "$WORK/console.log"; then
