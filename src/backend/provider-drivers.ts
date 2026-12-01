@@ -92,7 +92,7 @@ import {
   clearedInheritedOpenCodeKeyEnv,
   customProviderSecretValues,
   customProvidersOn,
-  hasCustomProviderCredentials,
+  hasCustomProviderMediaKey,
   OPENCODE_GO_PROVIDER,
   OPENCODE_PROFILE_CONFIG,
   openCodeAgentConfig,
@@ -104,6 +104,7 @@ import {
   hasOpenCodeMediaSignIn,
   hasOpenCodeProviderKey,
   readOpenCodeGoUsage,
+  readOpenCodeMediaProviders,
   readOpenCodeRefusalStatus,
   readOpenCodeStoredKey,
 } from "./opencode-usage";
@@ -122,7 +123,7 @@ import {
   customAgentStatePaths,
   devinDataDirectory,
   devinStatePaths,
-  grokHomeDirectory,
+  grokSignInFile,
   hermesHome,
   hermesStatePaths,
   kimiCodeStatePaths,
@@ -553,6 +554,7 @@ export interface BuiltInProviderDriver {
   id: AgentProviderId;
   signIn: ProviderSignIn;
   signInFiles?(): readonly string[];
+  rechecksFirstSignInFailure?: boolean;
   codeSignIn?: ProviderCodeSignIn;
   accounts?: ProviderAccountSupport;
   signOut?: ProviderCliCommand;
@@ -560,6 +562,7 @@ export interface BuiltInProviderDriver {
   catalog?: ProviderModelCatalog;
   resolveCli(options?: {
     bundledExecutable?: string | null | undefined;
+    launchProcess?: ProcessLaunch | undefined;
   }): Effect.Effect<AgentCliInfo, ProviderClientOperationError>;
   createClient(
     cli: AgentCliInfo,
@@ -755,6 +758,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         context.codexTurnContext,
         overrides,
         overrides.length > 0 ? CODEX_ADDRESS_VARIABLE : undefined,
+        context.launchProcess,
       );
     },
     authState: (account) => ({ kind: "chatgpt", email: account?.email ?? null }),
@@ -816,7 +820,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       },
       codeSignIn: { flow: "device", command: GROK_CODE_SIGN_IN },
     },
-    signInFiles: () => [join(grokHomeDirectory(), "auth.json")],
+    signInFiles: () => [grokSignInFile()],
     signOut: { argv: ["--no-auto-update", "logout"], env: () => ({}), timeoutMs: 30_000 },
     resolveCli: resolveGrokCli,
     createClient: (cli, requestTimeoutMs, context, confinement) =>
@@ -833,6 +837,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         context.history?.("grok"),
         context.fitImage,
         () => discoveryFolder("grok"),
+        context.launchProcess,
       ),
     createProfileClient: (cli, requestTimeoutMs, { accountEnvironment }) =>
       new GrokAgentClient(
@@ -881,6 +886,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     resolveCli: resolveOpencodeCli,
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "opencode",
         flavor: OPENCODE_ACP_FLAVOR,
         argv: ["acp"],
@@ -891,10 +897,11 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           const agentEnvironment = context.agentEnvironment?.();
           const keyEnv = clearedInheritedOpenCodeKeyEnv(context.apiKey("opencode"));
           const processEnv = { ...process.env, ...agentEnvironment, ...keyEnv };
+          const media = Effect.runSync(readOpenCodeMediaProviders(processEnv));
           const mediaSignIn =
-            hasCustomProviderCredentials(openCodeEndpoints(context)()) ||
-            openCodeUserConfigHasMediaSetup(processEnv) ||
-            Effect.runSync(hasOpenCodeMediaSignIn(processEnv));
+            hasCustomProviderMediaKey(openCodeEndpoints(context)(), media.paysForMedia) ||
+            openCodeUserConfigHasMediaSetup(processEnv, media.paysForMedia) ||
+            Effect.runSync(hasOpenCodeMediaSignIn(processEnv, media));
           return {
             ...agentEnvironment,
             ...opencodeEnv(cli),
@@ -958,6 +965,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "opencode",
         flavor: OPENCODE_ACP_FLAVOR,
         argv: ["acp"],
@@ -979,6 +987,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
   {
     id: "antigravity",
     signIn: ANTIGRAVITY_SIGN_IN,
+    rechecksFirstSignInFailure: true,
     codeSignIn: { kind: "cli", flow: "paste", command: ANTIGRAVITY_CODE_SIGN_IN },
     accounts: {
       homeVariable: "GEMINI_HOME",
@@ -997,6 +1006,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     resolveCli: resolveAntigravityCli,
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "antigravity",
         flavor: ANTIGRAVITY_ACP_FLAVOR,
         argv: antigravityArgv({ ...process.env, ...context.accountEnvironment }),
@@ -1022,6 +1032,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "antigravity",
         flavor: ANTIGRAVITY_ACP_FLAVOR,
         argv: antigravityArgv({ ...process.env, ...context.accountEnvironment }),
@@ -1053,6 +1064,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     resolveCli: resolveCursorCli,
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "cursor",
         flavor: CURSOR_ACP_FLAVOR,
         argv: ["acp"],
@@ -1080,6 +1092,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "cursor",
         flavor: CURSOR_ACP_FLAVOR,
         argv: ["acp"],
@@ -1109,6 +1122,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     resolveCli: resolveClineCli,
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "cline",
         flavor: CLINE_ACP_FLAVOR,
         argv: CLINE_ARGV,
@@ -1128,6 +1142,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "cline",
         flavor: CLINE_ACP_FLAVOR,
         argv: CLINE_ARGV,
@@ -1167,6 +1182,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     resolveCli: resolveKimiCli,
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "kimi",
         flavor: KIMI_ACP_FLAVOR,
         argv: ["acp"],
@@ -1201,6 +1217,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "kimi",
         flavor: KIMI_ACP_FLAVOR,
         argv: ["acp"],
@@ -1221,6 +1238,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     resolveCli: resolveDevinCli,
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "devin",
         flavor: DEVIN_ACP_FLAVOR,
         argv: DEVIN_ARGV,
@@ -1243,6 +1261,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "devin",
         flavor: DEVIN_ACP_FLAVOR,
         argv: DEVIN_ARGV,
@@ -1277,6 +1296,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     resolveCli: resolveCopilotCli,
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "copilot",
         flavor: COPILOT_ACP_FLAVOR,
         argv: COPILOT_ARGV,
@@ -1300,6 +1320,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "copilot",
         flavor: COPILOT_ACP_FLAVOR,
         argv: COPILOT_ARGV,
@@ -1333,6 +1354,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     resolveCli: resolveMistralCli,
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "mistral",
         flavor: MISTRAL_ACP_FLAVOR,
         argv: MISTRAL_ARGV,
@@ -1355,6 +1377,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "mistral",
         flavor: MISTRAL_ACP_FLAVOR,
         argv: MISTRAL_ARGV,
@@ -1384,9 +1407,10 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       },
     },
     signInFiles: () => ["auth.json", ".env", "config.yaml"].map((name) => join(hermesHome(), name)),
-    resolveCli: () => resolveHermesCli(),
+    resolveCli: (options) => resolveHermesCli({ launchProcess: options?.launchProcess }),
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "hermes",
         flavor: HERMES_ACP_FLAVOR,
         argv: HERMES_ARGV,
@@ -1416,6 +1440,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
         provider: "hermes",
         flavor: HERMES_ACP_FLAVOR,
         argv: HERMES_ARGV,
@@ -1478,6 +1503,7 @@ function customAgentChild(
   };
   const values = config.env.map((entry) => entry.value);
   return new AcpAgentClient({ executable, version: "", source: "system" }, timeout, {
+    launchProcess: context.launchProcess,
     provider: "acp",
     flavor: customAgentFlavor(config.command),
     label: config.name,
@@ -1510,6 +1536,7 @@ function customAgentChild(
               ),
             ),
           mcpServers: context.mcpServers,
+          launchProcess: context.launchProcess,
           fitImage: context.fitImage,
           reportMcpDrops: context.reportMcpDrops,
           mcpToolRuntimes: context.mcpToolRuntimes,

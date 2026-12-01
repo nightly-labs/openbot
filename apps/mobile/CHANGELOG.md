@@ -7,7 +7,76 @@ the [root changelog](../../CHANGELOG.md).
 
 ## [Unreleased]
 
-## [1.4.15] - 2026-11-28 (Android)
+## [1.4.15.1] - 2026-12-01
+
+### Added
+
+- The chat shows when an agent stopped before the end of a request, with a "Keep working" button
+  that tells the agent to go on from where it stopped.
+- The Live Activity on the Lock Screen and in the open Dynamic Island shows the plan step of the
+  working agent, for example "Step 2 of 4", while one agent works on a plan with 2 or more steps.
+  The computer or server must also be on the new version.
+- Owners and admins can set how many agents a server can have, 1 to 500, in the server settings. The
+  server must also be on the new OpenBot version. Above 100 agents, older versions of the app cannot
+  connect to that server until they update.
+
+### Changed
+
+- The server list, your profile and your credits update at once when they change on another
+  device. When the account service supports it, the app keeps one connection open while it is in
+  the foreground and asks for changes less often.
+- A reconnect to a server can get its connection ticket over the open account connection, with no
+  separate request. When the account service does not support it, the app uses the old request.
+- The app shows a server as offline as soon as the account service reports that its host went
+  offline, and tries to connect less frequently until it comes back. When the host comes back
+  online, the app connects again in less than 1 second. The server must also be on the new version.
+
+### Fixed
+
+- Use fewer requests while a server is offline. When the connection service supports it, the app
+  waits for the server there and does not ask for a new connection ticket every few minutes.
+- Owner transfer requests now come with the server list. A cancel or a decline also updates the
+  prompt.
+- When you read a chat with an agent, the app now removes the notifications of that chat from the
+  phone's notification list. Before, they stayed and piled up on Android. Notifications of other
+  agents, of routines and of side threads stay.
+- Plan limits now name the three Cursor usage rows "Total", "Cursor models" and "Other models", as
+  the desktop app does. Before, all three rows showed "Monthly".
+- GPT live voice on a server without ChatGPT (Codex) no longer stops with an error and a muted voice
+  bar. The app tells you that the server cannot use GPT live voice and continues with the voice of
+  this phone.
+- An MCP app or provider sign-in that you start on the phone now continues when you come back from
+  the browser. Before, if the connection to the server needed a moment to come back, the sign-in
+  stopped with "The selected server is offline." and the field to paste the address was gone. Now
+  the app tries again, and stops the sign-in only when the server stays unreachable for 60 seconds
+  while the app is open (#18412).
+- A file that you tap in a chat downloads again by itself when you go back to the app or when the
+  server connection comes back, and then opens the share sheet. Before, the download stopped when
+  the app went to the background, and the app showed "The app is in the background.". When you tap
+  several files, their share sheets open one after the other.
+- When OpenBot cannot finish entering a saved password or code, the browser card now says that the
+  fields can be empty again, and that you must type all values again, complete any check on the
+  page, and sign in. Before, it said only to enter what is missing.
+- In Marketplace, a custom MCP server that is turned off now shows as installed and stays in the "Installed" filter. Before, it was missing there until you turned it on.
+- When a site refuses a sign-in from a server, the sign-in card and the browser menu no longer show **I'm done**. Before, **I'm done** closed the card and sent no sign-in, so the agent asked again. The card still tells you to sign in from the OpenBot desktop app on your computer, and it closes by itself when you sign in there.
+- Show the models of all pooled accounts in the agent model list, for example the Claude models of
+  pooled Gemini accounts. Before, the list showed only the models of the agent's current account. The
+  server must also be on the new version.
+- "Where is the QR code?" on the sign-in screen also says that a person who uses OpenBot in a
+  browser or on a server taps Continue with email. Before, the help gave only the steps of the
+  desktop app, and the browser has no QR code.
+- A GPT live voice call now shows **Thinking** while the agent works on a spoken request. Before,
+  the call showed **Listening** with no sound until the answer came, so a long request made the
+  call look as if it had stopped.
+- When the first Claude account of a server has no Claude login and uses the saved Anthropic API
+  key, the app now shows it as "API key". Before, it showed as "Account 1". The server must also
+  run the new version.
+- After the server restarts or updates, you can compact the context of an existing chat again. Before, the context item in the chat menu was gone until the agent finished a new reply. Now it shows "Context size not known yet" until the next reply, and you can compact the context. The server must be on the new OpenBot version for this change.
+- After you move your Live Activity to a different server, the app now tries again to stop the
+  updates from the old server until that server confirms it. Before, when the first try failed, both
+  servers could send updates, and the Live Activity could update two times as often.
+
+## [1.4.15] - 2026-11-28 (Android), 2026-11-29 (iOS)
 
 ### Added
 

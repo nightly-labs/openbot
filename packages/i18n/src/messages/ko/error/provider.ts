@@ -91,11 +91,16 @@ export const messages = {
   "error.provider.downloadNoData": "런타임 다운로드에서 데이터가 반환되지 않았어요.",
   "error.provider.downloadStalled":
     "1분 동안 데이터가 도착하지 않아 다운로드가 중지되었습니다. 인터넷 연결을 확인한 다음 다시 시도하세요.",
+  "error.provider.downloadUnreachable":
+    "OpenBot이 런타임 파일을 다운로드하지 못했습니다. 인터넷 연결을 확인한 다음 다시 시도하세요.",
   "error.provider.downloadSize": "런타임 다운로드의 크기가 예상과 달라요.",
   "error.provider.downloadIntegrity": "런타임 다운로드가 무결성 검사에 실패했어요.",
   "error.provider.runtimeReplacing": "다른 인스턴스가 런타임을 교체하는 중이어서 설치할 수 없었어요.",
   "error.provider.runtimeFilesInUse":
     "다른 프로그램이 런타임 파일을 열고 있어서 설치할 수 없었어요. 해당 프로그램을 닫은 후 다시 시도해 주세요.",
+  "error.provider.runtimeInstallFailed":
+    "다운로드는 완료되었지만 OpenBot이 파일을 설치하지 못했어요. 백신 프로그램이나 다른 프로그램이 파일을 차단할 수 있어요. 다시 시도해 주세요.",
+  "error.provider.runtimeSetupFailed": "OpenBot이 설정을 마치지 못했어요. 다시 시도해 주세요.",
   "error.provider.metadataHttp": "런타임 메타데이터 다운로드가 HTTP {status}(으)로 실패했어요.",
   "error.provider.metadataIntegrity": "런타임 메타데이터가 무결성 검사에 실패했어요.",
   "error.provider.diskSpace": "이 제공자를 설치할 디스크 공간이 부족해요.",
@@ -185,6 +190,8 @@ export const messages = {
     "{provider}이(가) 제시간에 새 채팅을 열지 못해서 이 메시지가 시작되지 않았어요. OpenBot을 실행하는 컴퓨터에서 제공자를 열고 {provider}을(를) 선택한 다음 다시 시작을 클릭하세요. 그런 다음 다시 시도해 주세요.",
   "error.provider.sessionResumeTimedOut":
     "{provider}이(가) 제시간에 이 채팅을 열지 못해서 이 메시지가 시작되지 않았어요. OpenBot을 실행하는 컴퓨터에서 제공자를 열고 {provider}을(를) 선택한 다음 다시 시작을 클릭하세요. 그런 다음 다시 시도해 주세요.",
+  "error.provider.acpSessionOpenTimedOut":
+    "{provider}이(가) 제시간에 이 채팅을 열지 못해서 이 메시지가 시작되지 않았어요. 메시지를 다시 보내 주세요.",
   "error.provider.serviceUnreachable":
     "{provider}이(가) 서비스에 연결할 수 없어요. 인터넷 연결을 확인해 주세요. OpenBot이 다시 시도할게요.",
   "error.provider.serviceUnreachableRefresh":
@@ -286,6 +293,8 @@ export const messages = {
     "OpenCode가 모델 제공자에 연결할 수 없었어요. OpenBot을 실행하는 컴퓨터의 네트워크 연결을 확인한 후 다시 시도해 주세요.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT가 이전 시작 후 아직 로컬 기록을 준비하고 있어요. 몇 분 기다린 후 다시 시도해 주세요.",
+  "error.provider.codexWorkspaceMissing":
+    "{provider}에서 선택한 워크스페이스를 받아들이지 않았어요. 다시 로그인하고 개인 계정이나 다른 워크스페이스를 선택하세요.",
   "error.provider.codexThreadInUse":
     "다른 Codex 앱(Codex 데스크톱 앱, Codex CLI, IDE 확장 프로그램 등)이 이 채팅을 열어 두었어요. Codex 채팅에는 한 번에 하나의 앱만 쓸 수 있어요. 그 앱에서 채팅을 닫은 후 메시지를 다시 보내 주세요.",
   "error.provider.realtimeLimitZero":
@@ -313,6 +322,8 @@ export const messages = {
     "{provider}이(가) 팀원의 결과를 받은 뒤 답변 없이 턴을 끝냈어요. 에이전트에게 계속하라고 요청해 주세요.",
   "error.provider.noAnswerAfterSteps":
     "{provider}이(가) 몇 가지 단계를 실행한 뒤 답변 없이 턴을 끝냈어요. 같은 요청을 다시 보내기 전에 에이전트에게 무엇을 했는지 물어보세요.",
+  "error.provider.stepsWithoutAnswer":
+    "{provider}이(가) 몇 가지 단계를 실행했지만 답변하지 않았어요. 다시 시도하기 전에 에이전트에게 무엇을 했는지 물어보세요.",
   "error.provider.acpRefusedNoReason": "{provider}이(가) 답변 없이 멈췄어요. 메시지를 다시 보내 주세요.",
   "error.provider.channelNoAnswer":
     "{provider}이(가) 답변 없이 턴을 끝냈어요. 채널에서 '계속'을 눌러 작업을 다시 실행하거나, '다시 배정'을 눌러 다른 멤버에게 넘겨 주세요.",
@@ -338,12 +349,16 @@ export const messages = {
     "속도 제한 또는 요금제 할당량에 도달해서 Gemini가 요청을 거부했어요. 몇 분 기다리거나 다른 모델을 선택한 후 다시 시도해 주세요.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google에 따르면 Gemini 사용 한도에 도달했어요. 한도가 모델별일 수 있어서 요금제의 사용량 페이지에는 더 많이 남아 있을 수 있어요. 다른 Gemini 모델을 선택하거나 초기화될 때까지 기다리세요.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google이 한도가 초기화될 때까지 요금제의 모델 그룹을 멈췄어요. 다른 Gemini 모델도 같은 한도를 쓸 수 있어요. 초기화될 때까지 기다리거나 다른 제공업체의 모델을 선택하세요.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini가 지금은 이 모델을 사용할 수 없어요. 다른 모델을 선택한 후 다시 시도해 주세요.\n{detail}",
   "error.provider.antigravityServiceFailure":
     "Google의 Gemini 서비스가 요청을 완료하지 못했어요. 몇 분 후 다시 시도해 주세요.\n{detail}",
   "error.provider.antigravitySignInRefused":
     "Google이 이 요청의 Gemini 로그인을 받아들이지 않았어요. 메시지를 다시 보내 주세요. 오류가 계속되면 설정에서 Gemini를 다시 연결하세요.\n{detail}",
+  "error.provider.antigravityToolFormatRefused":
+    "Gemini가 앱 중 하나에 있는 도구의 입력 형식을 읽을 수 없어 이 에이전트가 답하지 않았어요. 마켓플레이스의 앱에서 앱을 하나씩 끄고 메시지를 다시 보내거나, 다른 제공업체의 모델을 선택해 주세요.",
   "error.provider.antigravityRequestRejected":
     "Gemini가 이 요청을 거부했어요. 다른 모델을 선택한 후 메시지를 다시 보내 주세요. 다시 실패하면 새 채팅을 시작해 주세요.\n{detail}",
   "error.provider.antigravityNetwork": "Gemini와 Google의 연결이 끊겼어요. 메시지를 다시 보내 주세요. ({cause})",
@@ -378,6 +393,8 @@ export const messages = {
     "Cursor가 로그인 정보로 서버에 연결하지 못했어요. 인터넷 연결을 확인한 다음 Cursor에 다시 로그인하세요.",
   "error.provider.cursorNoModels":
     "Cursor가 모델 목록을 보내지 않았습니다. '연결'을 선택해 Cursor에 다시 로그인하세요. 이 메시지가 계속 표시되면 Cursor 요금제에 모델이 포함되어 있는지 확인하세요.",
+  "error.provider.geminiNoModels":
+    "Gemini가 모델 목록을 보내지 않았습니다. '연결'을 선택해 Google로 다시 로그인하세요. 이 메시지가 계속 표시되면 Google 계정에서 Gemini를 사용할 수 있는지 확인하세요.",
   "error.provider.clineArchivePath": "Cline 아카이브에 예상하지 못한 경로가 있어요.",
   "error.provider.clinePackageMismatch": "Cline 패키지가 런타임 카탈로그와 일치하지 않아요.",
   "error.provider.clineChecksum": "Cline 런타임 체크섬이 일치하지 않아요.",
@@ -406,6 +423,8 @@ export const messages = {
     "Hermes를 사용하려면 Nous Portal로 로그인하거나 터미널에서 `hermes setup`을 실행하세요.",
   "error.provider.hermesTurnFailed":
     "Hermes가 이번 턴을 완료하지 못했습니다. 응답에 이유가 있으면 그 안내를 따르세요. 없으면 이 에이전트의 MCP 서버를 사용할 수 없는 상태일 수 있습니다. 마켓플레이스, 앱에서 확인한 다음 메시지를 다시 보내세요.",
+  "error.provider.hermesProviderFailed":
+    "모델 제공자가 오류를 반환해서 Hermes가 이번 턴을 완료하지 못했습니다. 아래 제공자 메시지의 안내를 따르거나 이 에이전트에 다른 모델을 선택한 다음 메시지를 다시 보내세요.\n{detail}",
   "error.provider.hermesRefused":
     "Hermes가 시작하기 전에 이 메시지를 거부했습니다. 다시 보내세요. Hermes가 모든 메시지를 거부하면 이 에이전트를 실행하는 컴퓨터에서 OpenBot을 다시 시작하세요.",
   "error.provider.hermesConnectionLost":
@@ -437,6 +456,10 @@ export const messages = {
     "{provider}이(가) 안전 규칙 때문에 이 메시지를 차단했습니다: {reason} 에이전트가 이제 이 메시지를 보지 않으므로 다음 메시지는 막히지 않습니다. 다른 표현으로 요청을 다시 보내세요.",
   "error.provider.codexSafetyBlockedKept":
     "{provider}이(가) 안전 규칙 때문에 이 메시지를 차단했습니다: {reason} {provider}이(가) 다음 메시지도 차단하면 새 채팅을 시작하세요.",
+  "error.provider.claudeSafetyBlocked":
+    "{provider}이(가) 안전 규칙 때문에 이 메시지를 차단했습니다. 에이전트가 이제 이 메시지를 보지 않으므로 다음 메시지는 막히지 않습니다. 다른 표현으로 요청을 다시 보내세요.",
+  "error.provider.claudeSafetyBlockedKept":
+    "{provider}이(가) 안전 규칙 때문에 이 메시지를 차단했습니다. {provider}이(가) 다음 메시지도 차단하면 새 채팅을 시작하세요.",
   "error.provider.codexAudioRefused":
     "이 모델은 오디오를 들을 수 없어서 이 채팅의 소리를 받지 않았습니다. OpenBot이 채팅 기록으로 새 Codex 세션을 시작했습니다. 계속하려면 요청을 다시 보내고 에이전트에게 소리 없이 작업하라고 요청하세요. 소리를 확인하려면 에이전트의 모델 메뉴에서 오디오를 들을 수 있는 모델을 선택하세요.",
   "error.provider.codexAccountSettingsUnreadable":
@@ -587,6 +610,8 @@ export const messages = {
   "error.provider.acpModelNotOffered":
     "{provider}에서 지금 {model}을(를) 제공하지 않아요. 이 에이전트에 다른 모델을 선택한 후 다시 시도해 주세요.",
   "error.provider.piStopped": "Pi가 실행 중이 아니에요. Pi를 연결한 후 다시 시도해 주세요.",
+  "error.provider.piStartTimeout":
+    "{provider} 시작에 너무 오래 걸렸어요. {provider}을(를) 다시 시작한 후 다시 시도해 주세요.",
   "error.provider.piSessionMissing": "이 컴퓨터에서 Pi 세션 파일을 사용할 수 없어요.",
   "error.provider.piResumeCancelled": "Pi가 세션 재개를 취소했어요. 다시 시도해 주세요.",
   "error.provider.piSessionIdentity": "Pi가 다른 세션을 반환했어요. 저장된 세션은 교체되지 않았어요.",

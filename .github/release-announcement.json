@@ -1,10 +1,10 @@
 {
-  "version": "0.81.2",
+  "version": "0.81.3",
   "highlights": [
-    "Stay connected to your servers while an OpenBot Signal server restarts.",
-    "Keep up to 100 accounts for one provider.",
-    "Get an answer from a Codex agent to a message that you send while it works.",
-    "On a joined server, an MCP server that a member adds runs only in that member's agents, and its secret values stay hidden from other members.",
-    "Let agents click and type in a shared Chrome tab that is not in front."
+    "Click \"Keep working\" when an agent stops before the end of a request.",
+    "Let agents finish long requests: they keep going while each turn makes progress.",
+    "Keep using a Claude Code chat when Claude Code loses its saved session.",
+    "See your server list, profile and credits update on your other devices in about 1 second.",
+    "Use OpenBot on Windows with fewer freezes when agents start and stop."
   ]
 }

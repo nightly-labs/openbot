@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.81.3",
+    "date": "2026-11-30",
+    "notices": [
+      "Actualiza también a esta versión cada servidor al que te has unido. El botón «Seguir trabajando», el trabajo más largo de los agentes y muchas de las correcciones de abajo solo funcionan en un servidor que tenga esta versión."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Aparece un botón «Seguir trabajando» en la línea que indica que un agente se detuvo antes del final de una solicitud. Le indica al agente que continúe desde donde se detuvo."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Los agentes siguen trabajando en solicitudes largas mientras cada turno avance. Un agente se detiene cuando 3 turnos seguidos no avanzan, o después de 30 continuaciones automáticas.",
+          "Los agentes eligen por sí mismos los detalles pequeños, como un nombre o un formato de archivo, y te dicen lo que eligieron. Solo te preguntan cuando tu respuesta cambia el resultado.",
+          "La lista de servidores, tu perfil y tus créditos se actualizan en tus otros dispositivos en aproximadamente 1 segundo."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agente de Claude Code se recupera cuando Claude Code no encuentra la sesión guardada de un chat. Antes, cada mensaje fallaba con «No conversation found with session ID».",
+          "En un servidor al que te has unido, un chat de agente ya no deja de actualizarse después de algunos mensajes.",
+          "En Windows, OpenBot se congela menos cuando los programas de agentes se inician, se detienen o se comprueban, y en los primeros minutos después de una actualización.",
+          "Cuando Google bloquea los modelos Gemini de tu plan hasta una hora de restablecimiento, un agente de Antigravity espera hasta esa hora o cambia a su modelo de respaldo.",
+          "Un servidor alojado se reinicia automáticamente una vez cuando sus agentes no se iniciaron 15 minutos después de que arrancó el servidor.",
+          "La búsqueda de chats es más rápida, y las respuestas de los chats se transmiten más rápido."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.2",
     "date": "2026-11-29",
     "notices": [

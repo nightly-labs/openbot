@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.81.3",
+    "date": "2026-11-30",
+    "notices": [
+      "Zaktualizuj także do tej wersji każdy dołączony serwer. Przycisk „Pracuj dalej”, dłuższa praca agentów i wiele poprawek poniżej działają na serwerze tylko wtedy, gdy serwer ma tę wersję."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Przycisk „Pracuj dalej” pokazuje się w wierszu informującym, że agent zatrzymał się przed końcem żądania. Mówi agentowi, żeby kontynuował od miejsca, w którym się zatrzymał."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenci pracują dalej nad długimi żądaniami, dopóki każda tura przynosi postęp. Agent zatrzymuje się, gdy 3 tury z rzędu nie przynoszą postępu, albo po 30 automatycznych kontynuacjach.",
+          "Agenci sami wybierają drobne szczegóły, na przykład nazwę albo format pliku, i informują cię o swoim wyborze. Pytają cię tylko wtedy, gdy twoja odpowiedź zmienia wynik.",
+          "Lista serwerów, twój profil i twoje kredyty aktualizują się na twoich innych urządzeniach w około 1 sekundę."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Agent Claude Code odzyskuje działanie, gdy Claude Code nie może znaleźć zapisanej sesji czatu. Wcześniej każda wiadomość kończyła się błędem „No conversation found with session ID”.",
+          "Czat z agentem na dołączonym serwerze nie przestaje już się aktualizować po niektórych wiadomościach.",
+          "W Windows OpenBot rzadziej zamarza, gdy programy agentów się uruchamiają, zatrzymują lub są sprawdzane, oraz w pierwszych minutach po aktualizacji.",
+          "Gdy Google blokuje modele Gemini w twoim planie do czasu resetu, agent Antigravity czeka do tego czasu albo przechodzi na zapasowy model.",
+          "Hostowany serwer uruchamia się sam ponownie raz, gdy jego agenci nie wystartowali 15 minut po uruchomieniu serwera.",
+          "Wyszukiwanie czatów jest szybsze, a odpowiedzi w czatach pojawiają się szybciej."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.2",
     "date": "2026-11-29",
     "notices": [
