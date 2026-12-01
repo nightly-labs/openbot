@@ -43,6 +43,7 @@ interface Report {
   answerAfterSteer?: { status: string | null; replies: ShownReply[] };
   workAfterSteer?: { status: string | null; replies: ShownReply[] };
   twoSteers?: { status: string | null; replies: ShownReply[] };
+  heldReplyAtSteer?: { status: string | null; replies: ShownReply[] };
   catalog?: { withMethod: CatalogSteering; withoutMethod: CatalogSteering };
   steered?: { turnId: string; reply: string; status: string | null; steering: LogEntry };
   wrongTurn?: { refused: string; requests: number };
@@ -312,6 +313,22 @@ try {
     "Each steer in one turn gets its own reply below it, and each earlier reply completes.",
   );
   report.twoSteers = twoSteers;
+
+  const held = await open("held-reply-at-steer", { FAKE_REPLY_IDS: "1", FAKE_HELD_REPLY: "1" });
+  const heldThread = await startThread(held.client, { cwd: root });
+  const heldReplyAtSteer = await steerDuringReply(held.client, heldThread, held.log, ["what is the answer"]);
+  assert.equal(heldReplyAtSteer.status, "completed");
+  assert.deepEqual(
+    heldReplyAtSteer.replies
+      .filter(({ id }) => !id.includes(":thought"))
+      .map(({ text, phase, steersBefore }) => ({ text, phase, steersBefore })),
+    [
+      { text: "Before.\n\nReady.", phase: "final_answer", steersBefore: 0 },
+      { text: "answer: what is the answer", phase: "final_answer", steersBefore: 1 },
+    ],
+    "A reply whose thinking block is still open at the steer stays above the steer.",
+  );
+  report.heldReplyAtSteer = heldReplyAtSteer;
 
   const idle = await open("prompt-required", { FAKE_NEVER_RUNNING: "1" });
   const idleThread = await startThread(idle.client, { cwd: root });
