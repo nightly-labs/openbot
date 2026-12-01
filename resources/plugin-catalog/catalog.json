@@ -1005,6 +1005,12 @@
       "detailSha256": "fdbd7ba68d151a49656b1e4c7bbd04c8d0db7c79d7a4d118c151a08b48daabc2"
     },
     {
+      "slug": "memanto",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "875e4f9ba6e5371ca2a4e8c3f7ff477cde824f47b630533e7c86cbc72405a253"
+    },
+    {
       "slug": "mercury",
       "version": "1.0.0",
       "featured": false,

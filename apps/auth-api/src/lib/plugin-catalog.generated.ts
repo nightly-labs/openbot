@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "08afd754a53fa7c0d44f155b4b7ddb8e6d9677c80d44ce07664e3eabeddd51f4",
+  catalogSha256: "90e628873ddf13c6133b70ec9970c6595cfbccaa25cb00b4c57d7f22eca02393",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1021,6 +1021,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "fdbd7ba68d151a49656b1e4c7bbd04c8d0db7c79d7a4d118c151a08b48daabc2",
+    },
+    {
+      slug: "memanto",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "875e4f9ba6e5371ca2a4e8c3f7ff477cde824f47b630533e7c86cbc72405a253",
     },
     {
       slug: "mercury",
@@ -7696,6 +7702,60 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://mem.ai",
     privacyPolicyUrl: "https://mem.ai/privacy",
     termsUrl: "https://mem.ai/terms",
+    skills: [],
+  },
+  memanto: {
+    slug: "memanto",
+    name: "Memanto",
+    tagline: "Persistent semantic memory for AI agents",
+    description:
+      "Memanto gives agents a long-term memory in your Memanto account. Agents save typed facts, preferences, decisions, goals and instructions, recall them by meaning or time window, answer questions grounded in stored memories, and update, expire or resolve conflicting memories. Other AI tools that you connect to Memanto share the same memories. To make Memanto the only memory of an agent, turn off OpenBot memory in the agent's settings. What agents save goes to your Memanto account.",
+    category: "productivity",
+    creatorName: "Moorcheh AI",
+    iconUrl: "https://www.memanto.ai/favicon.ico",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-recall", text: "Search Memanto for what you know about my project preferences before we start." },
+      { id: "prompt-save", text: "Save the key architectural decisions from this thread to Memanto." },
+      { id: "prompt-answer", text: "Ask Memanto what we decided about deployment and summarize the sources." },
+    ],
+    apps: [
+      {
+        id: "app-memanto-mcp",
+        name: "Memanto",
+        description:
+          "Save, recall, update, delete and answer questions over long-term memories in your Memanto account through Memanto's hosted MCP server with browser sign-in or an API key.",
+        iconUrl: "https://www.memanto.ai/favicon.ico",
+        server: {
+          name: "memanto",
+          transport: "http",
+          url: "https://mcp.memanto.ai/mcp",
+          auth: [
+            { id: "memanto-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "memanto-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  placeholder: "mk_…",
+                  hint: "Create a key at console.memanto.ai.",
+                },
+              ],
+              docsUrl: "https://docs.memanto.ai",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://www.memanto.ai",
+    privacyPolicyUrl: "https://www.memanto.ai/privacy",
+    termsUrl: "https://www.memanto.ai/terms",
     skills: [],
   },
   mercury: {
