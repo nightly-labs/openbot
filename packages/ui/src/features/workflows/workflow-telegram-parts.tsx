@@ -106,7 +106,7 @@ export function TelegramTriggerRows(props: { id: string; locked: boolean }) {
       <Show when={board.catalogs().telegramDirect}>
         <SettingsFoot>
           <StaticRow name={t("workflow.telegram.directChat")}>
-            <span class="wfn-row-text">
+            <span>
               {text().trim() ? t("workflow.telegram.directChatText") : t("workflow.telegram.directChatNoText")}
             </span>
           </StaticRow>
