@@ -2,7 +2,7 @@ import type { AgentApproval, NearWalletDesktopApi, ServerSummary } from "@openbo
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { createEffect, createMemo } from "solid-js";
 import { serverCanAdminister } from "../servers/server-capabilities";
-import { hostNearWalletApi } from "../vault/near-wallet-port";
+import { serverNearWalletApi } from "../vault/near-wallet-port";
 import { createNearWalletStore } from "../vault/stores/near-wallet-store";
 import { NearPaymentCard } from "./conversation-cards";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -15,7 +15,7 @@ export function nearWalletApi(
 ): NearWalletDesktopApi | null {
   if (runtime) return runtime.nearWallet ?? null;
   if (!serverCanAdminister(server, NEAR_WALLET_CAPABILITY)) return null;
-  return server.kind === "local" ? window.openbot.nearWallet : hostNearWalletApi(server.id);
+  return serverNearWalletApi(server.id);
 }
 
 export function useNearPaymentApproval(source: () => NearWalletDesktopApi | null) {

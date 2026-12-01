@@ -1,16 +1,21 @@
-import type { NearWalletDesktopApi, NearWalletStatus, ServerSummary } from "@openbot/contracts/ipc";
+import {
+  LOCAL_SERVER_ID,
+  type NearWalletDesktopApi,
+  type NearWalletStatus,
+  type ServerSummary,
+} from "@openbot/contracts/ipc";
 
-const hostApis = new Map<string, NearWalletDesktopApi>();
+const serverApis = new Map<string, NearWalletDesktopApi>();
 
-export function hostNearWalletApi(serverId: string): NearWalletDesktopApi {
-  const known = hostApis.get(serverId);
+export function serverNearWalletApi(serverId: string): NearWalletDesktopApi {
+  const known = serverApis.get(serverId);
   if (known) return known;
-  const api = hostApiFor(serverId);
-  hostApis.set(serverId, api);
+  const api = serverApiFor(serverId);
+  serverApis.set(serverId, api);
   return api;
 }
 
-function hostApiFor(serverId: string): NearWalletDesktopApi {
+function serverApiFor(serverId: string): NearWalletDesktopApi {
   const near = () => window.openbot.nearWallet;
   const listeners = new Set<(status: NearWalletStatus) => void>();
   let stop: (() => void) | null = null;
@@ -31,6 +36,7 @@ function hostApiFor(serverId: string): NearWalletDesktopApi {
     checkBackup: () => near().checkBackup(serverId),
     disconnect: () => near().disconnect(serverId),
     onChanged: (listener: (status: NearWalletStatus) => void) => {
+      if (serverId === LOCAL_SERVER_ID) return near().onChanged(listener);
       listeners.add(listener);
       stop ??= watchHost();
       return () => {

@@ -77,7 +77,7 @@ import { codexLiveAccess as codexLiveAccessOf } from "./features/speech/codex-li
 import { useUpdates } from "./features/updates/updates-context";
 import { useWhatsNew } from "./features/updates/whats-new-context";
 import { usePlanLimitRows } from "./features/usage/plan-limit-rows";
-import { hostNearWalletApi } from "./features/vault/near-wallet-port";
+import { serverNearWalletApi } from "./features/vault/near-wallet-port";
 import { createLinkAccountStore } from "./features/vault/stores/link-account-store";
 import { createNearWalletStore } from "./features/vault/stores/near-wallet-store";
 import { createVaultStore } from "./features/vault/stores/vault-store";
@@ -626,7 +626,7 @@ function ServerSettings() {
       near: local
         ? createNearWalletStore()
         : vaultNear()
-          ? createNearWalletStore(() => hostNearWalletApi(serverId))
+          ? createNearWalletStore(() => serverNearWalletApi(serverId))
           : undefined,
       nearAgents,
       listAgents: () => appPort().agent.listAgents(serverId),
