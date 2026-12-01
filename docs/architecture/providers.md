@@ -1974,8 +1974,8 @@ clients offer it for Claude only there: on this computer by its platform, and on
 `providers-v3`, which only a host that can run a pasted code advertises. Mobile
 does not offer it yet: the phone signs an account in on the page that the host relays.
 
-When `claude auth login` of the own sign-in fails, for example because the browser sign-in stopped,
-and no Claude client is active, the driver flag `usesSavedSignInAfterFailedLogin` makes `CliLoginFlow`
+When `claude auth login` of the own sign-in fails, in the browser sign-in or the code sign-in (for
+example because the browser sign-in stopped or the pasted code was refused), and no Claude client is active, the driver flag `usesSavedSignInAfterFailedLogin` makes `CliLoginFlow`
 read the account once, as at start. A Claude sign-in that is saved on this computer (Keychain,
 Credential Manager or `.credentials.json`) then connects Claude; otherwise the row keeps the error of
 the failed login (#19189). A cancelled sign-in does not check. `scripts/claude-failed-login-saved-sign-in-e2e.ts`
