@@ -177,6 +177,7 @@ export interface AcpFlavor {
   mcpToolCallLimitMs?: number;
   mcpToolsFixedAtStart?: true;
   catalogAsMcpTools?: true;
+  quietAnswerMarker?: true;
   openCodeExecute?: true;
   contextCompaction?: "handoff";
   compactsItself?: true;
@@ -453,6 +454,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   failureCause: hermesFailureCause,
   failureReport: HERMES_FAILURE_SUMMARY,
   catalogAsMcpTools: true,
+  quietAnswerMarker: true,
 };
 
 const CURSOR_STREAM_FAILURE = /\bRetriableError: \[(?:canceled|aborted|unavailable|deadline_exceeded)\] /u;
@@ -616,6 +618,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
     failureReport: HERMES_FAILURE_SUMMARY,
     catalogAsMcpTools: true,
+    quietAnswerMarker: true,
   },
   kimi: {
     ...CUSTOM_ACP_FLAVOR,

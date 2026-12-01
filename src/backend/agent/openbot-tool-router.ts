@@ -2313,7 +2313,11 @@ export class OpenBotToolRouter {
         outcome === "quiet"
           ? {
               status: "quiet",
-              note: client.provider === "antigravity" && channelRun === null ? QUIET_MARKER_NOTE : QUIET_NOTE,
+              note:
+                (client.provider === "antigravity" || client.quietAnswerMarker?.(params.threadId) === true) &&
+                channelRun === null
+                  ? QUIET_MARKER_NOTE
+                  : QUIET_NOTE,
             }
           : { status: "shown", note: "Someone waits for this answer. Report the result as usual." },
       );
