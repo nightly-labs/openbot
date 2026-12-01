@@ -33,6 +33,7 @@ import { WORKFLOWS_MEDIA_TRANSPARENT_CAPABILITY } from "@openbot/contracts/team-
 import { WORKFLOWS_PAUSE_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-pause-v1";
 import { WORKFLOWS_PORTABLE_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-portable-v1";
 import { WORKFLOWS_STEP_SETTINGS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-step-settings-v1";
+import { WORKFLOWS_TELEGRAM_DIRECT_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-telegram-direct-v1";
 import type {
   WorkflowChannel,
   WorkflowDiscordServer,
@@ -73,6 +74,7 @@ export interface WorkflowHost {
   mediaSizeSupported(): boolean;
   agentFilesSupported(): boolean;
   answersSupported(): boolean;
+  telegramDirectSupported(): boolean;
   stepSettingsSupported(): boolean;
   pauseSupported(): boolean;
   portableSupported(): boolean;
@@ -347,6 +349,7 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
     mediaSizeSupported,
     agentFilesSupported,
     answersSupported: () => local() || serverSupportsCapability(server(), WORKFLOWS_ANSWERS_CAPABILITY),
+    telegramDirectSupported: () => local() || serverSupportsCapability(server(), WORKFLOWS_TELEGRAM_DIRECT_CAPABILITY),
     stepSettingsSupported: () => local() || serverSupportsCapability(server(), WORKFLOWS_STEP_SETTINGS_CAPABILITY),
     pauseSupported: () => local() || serverSupportsCapability(server(), WORKFLOWS_PAUSE_CAPABILITY),
     portableSupported: () => local() || serverSupportsCapability(server(), WORKFLOWS_PORTABLE_CAPABILITY),

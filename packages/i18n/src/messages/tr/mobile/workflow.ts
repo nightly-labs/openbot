@@ -422,6 +422,8 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "OpenBot anıldı",
   "mobile.workflow.telegram.text": "Metin içerir",
   "mobile.workflow.telegram.anyText": "Herhangi bir metin",
+  "mobile.workflow.telegram.directChatText": "Botla özel sohbette bu metni içeren bir mesaj iş akışını başlatır.",
+  "mobile.workflow.telegram.directChatNoText": "İş akışını botla özel sohbetten başlatmak için yukarıya metin ekleyin.",
   "mobile.workflow.telegram.on": "Hedef",
   "mobile.workflow.telegram.sameMessage": "Aynı mesaj",
   "mobile.workflow.telegram.action": "Eylem",

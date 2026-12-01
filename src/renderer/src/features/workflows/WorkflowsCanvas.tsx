@@ -242,6 +242,9 @@ export function WorkflowsCanvas(props: {
     get answers() {
       return props.host.answersSupported();
     },
+    get telegramDirect() {
+      return props.host.telegramDirectSupported();
+    },
     get stepSettings() {
       return props.host.stepSettingsSupported() ? props.host.workflows.stepSettings : undefined;
     },

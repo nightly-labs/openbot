@@ -288,6 +288,7 @@ try {
       authorId: "u-2",
       authorName: "ben",
       text: "deploy is done",
+      direct: false,
       receivedAt: RECEIVED_AT,
     }),
   );

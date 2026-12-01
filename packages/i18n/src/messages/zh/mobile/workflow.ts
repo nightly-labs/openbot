@@ -402,6 +402,8 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "提及 OpenBot",
   "mobile.workflow.telegram.text": "文本包含",
   "mobile.workflow.telegram.anyText": "任意文本",
+  "mobile.workflow.telegram.directChatText": "在与机器人的私聊中，包含此文本的消息会启动工作流。",
+  "mobile.workflow.telegram.directChatNoText": "要从与机器人的私聊启动工作流，请在上方添加文本。",
   "mobile.workflow.telegram.on": "作用于",
   "mobile.workflow.telegram.sameMessage": "同一条消息",
   "mobile.workflow.telegram.action": "操作",

@@ -308,6 +308,7 @@ import { WORKFLOWS_PAUSE_CAPABILITY } from "./workflows-pause-v1";
 import { WORKFLOWS_PORTABLE_CAPABILITY } from "./workflows-portable-v1";
 import { WORKFLOWS_STEP_SETTINGS_CAPABILITY } from "./workflows-step-settings-v1";
 import { WORKFLOWS_SUNRA_CAPABILITY } from "./workflows-sunra-v1";
+import { WORKFLOWS_TELEGRAM_DIRECT_CAPABILITY } from "./workflows-telegram-direct-v1";
 import { WORKFLOWS_CAPABILITY } from "./workflows-v1";
 import { WORKSPACE_DIRECTORY_CAPABILITY } from "./workspace-directory-v1";
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "./workspace-only-process-limit-v1";
@@ -575,6 +576,7 @@ export {
   WORKFLOWS_PORTABLE_CAPABILITY,
   WORKFLOWS_STEP_SETTINGS_CAPABILITY,
   WORKFLOWS_SUNRA_CAPABILITY,
+  WORKFLOWS_TELEGRAM_DIRECT_CAPABILITY,
   WORKSPACE_DIRECTORY_CAPABILITY,
   WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY,
 };
@@ -925,6 +927,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_MODEL_INPUTS_CAPABILITY, V10],
   [ROUTINE_THREAD_TURN_CAPABILITY, V10],
   [ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY, V10],
+  [WORKFLOWS_TELEGRAM_DIRECT_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

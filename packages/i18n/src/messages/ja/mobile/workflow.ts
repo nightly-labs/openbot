@@ -420,6 +420,10 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "OpenBot へのメンション",
   "mobile.workflow.telegram.text": "テキストを含む",
   "mobile.workflow.telegram.anyText": "すべてのテキスト",
+  "mobile.workflow.telegram.directChatText":
+    "ボットとの個別チャットでは、このテキストを含むメッセージでワークフローが開始します。",
+  "mobile.workflow.telegram.directChatNoText":
+    "ボットとの個別チャットからワークフローを開始するには、上にテキストを追加してください。",
   "mobile.workflow.telegram.on": "対象",
   "mobile.workflow.telegram.sameMessage": "同じメッセージ",
   "mobile.workflow.telegram.action": "アクション",

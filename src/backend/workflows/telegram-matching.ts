@@ -30,7 +30,8 @@ export function telegramTriggerMatches(node: WorkflowNode, mention: MessagingTel
   const connectionId = text(node, "connectionId");
   if (connectionId && connectionId !== mention.connectionId) return false;
   const contains = text(node, "text").toLocaleLowerCase();
-  return !contains || mention.text.toLocaleLowerCase().includes(contains);
+  if (!contains) return !mention.direct;
+  return mention.text.toLocaleLowerCase().includes(contains);
 }
 
 export function workflowTelegramPayload(nodeId: string, mention: MessagingTelegramMention): string {

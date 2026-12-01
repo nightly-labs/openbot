@@ -401,6 +401,8 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "มีการกล่าวถึง OpenBot",
   "mobile.workflow.telegram.text": "ข้อความมีคำว่า",
   "mobile.workflow.telegram.anyText": "ข้อความใดก็ได้",
+  "mobile.workflow.telegram.directChatText": "ในแชทส่วนตัวกับบอท ข้อความที่มีข้อความนี้จะเริ่มเวิร์กโฟลว์",
+  "mobile.workflow.telegram.directChatNoText": "หากต้องการเริ่มเวิร์กโฟลว์จากแชทส่วนตัวกับบอท ให้เพิ่มข้อความด้านบน",
   "mobile.workflow.telegram.on": "บน",
   "mobile.workflow.telegram.sameMessage": "ข้อความเดียวกัน",
   "mobile.workflow.telegram.action": "การดำเนินการ",

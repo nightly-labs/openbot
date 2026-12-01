@@ -452,6 +452,8 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "ذُكر OpenBot",
   "mobile.workflow.telegram.text": "النص يحتوي على",
   "mobile.workflow.telegram.anyText": "أي نص",
+  "mobile.workflow.telegram.directChatText": "في محادثة خاصة مع البوت، تبدأ رسالة تحتوي على هذا النص سير العمل.",
+  "mobile.workflow.telegram.directChatNoText": "لبدء سير العمل من محادثة خاصة مع البوت، أضف نصًا في الأعلى.",
   "mobile.workflow.telegram.on": "على",
   "mobile.workflow.telegram.sameMessage": "الرسالة نفسها",
   "mobile.workflow.telegram.action": "الإجراء",
