@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import type { AgentClient } from "../src/backend/agent-client";
 import { type AgentCliInfo, resolveGrokCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -24,6 +25,7 @@ interface CaseReport {
   turnMs: number;
   status: string | null;
   connectingNoteSent: boolean;
+  steerRefusal?: string | null;
 }
 
 interface Report {
@@ -144,13 +146,35 @@ function stopWhenStarted(client: AgentClient, thread: string): Promise<void> {
   });
 }
 
+function steerWhenStarted(client: AgentClient, thread: string): Promise<string | null> {
+  return new Promise((done) => {
+    const listener = (notification: AppServerNotification) => {
+      if (notification.method !== "turn/started" || getString(notification.params, "threadId") !== thread) return;
+      client.off("notification", listener);
+      const input = [{ type: "text", text: "Also check the wiki.", text_elements: [] }];
+      const expectedTurnId = getString(getRecord(notification.params, "turn"), "id");
+      runCauseEffect(
+        client.request(
+          "turn/steer",
+          { threadId: thread, expectedTurnId, clientUserMessageId: "steer-1", input },
+          (value) => value,
+        ),
+      ).then(
+        () => done(null),
+        (error: unknown) => done(error instanceof Error ? error.message : String(error)),
+      );
+    };
+    client.on("notification", listener);
+  });
+}
+
 async function runCase(
   name: string,
   delayMs: number,
   cli: AgentCliInfo,
   servers: McpServerConfig[],
   workspace: string,
-  stop = false,
+  action: "none" | "stop" | "steer" = "none",
 ): Promise<CaseReport> {
   mcpDelayMs = delayMs;
   mcpReadyAt = null;
@@ -164,9 +188,11 @@ async function runCase(
   client.start();
   const thread = await startThread(client, { cwd: workspace });
   const startedAt = Date.now();
-  const stopped = stop ? stopWhenStarted(client, thread) : Promise.resolve();
+  const stopped = action === "stop" ? stopWhenStarted(client, thread) : Promise.resolve();
+  const steered = action === "steer" ? steerWhenStarted(client, thread) : Promise.resolve(undefined);
   const turn = await runTurn(client, thread, { text: "Does Notion work?", timeoutMs: 60_000 });
   await stopped;
+  const steerRefusal = await steered;
   const turnMs = Date.now() - startedAt;
   const first = modelRequests[0];
   const result: CaseReport = {
@@ -177,6 +203,7 @@ async function runCase(
     turnMs,
     status: turn.status,
     connectingNoteSent: modelRequests.some((request) => request.body.includes(CONNECTING_NOTE)),
+    ...(steerRefusal === undefined ? {} : { steerRefusal }),
   };
   report.cases.push(result);
   await stopClients([client]);
@@ -246,10 +273,19 @@ try {
   );
   assert.equal(stalled.connectingNoteSent, true, "Grok still tells the model about a server that is not ready.");
 
-  const interrupted = await runCase("Stop while the server connects", 30_000, cli, [server], workspace, true);
+  const interrupted = await runCase("Stop while the server connects", 30_000, cli, [server], workspace, "stop");
   assert.equal(interrupted.status, "interrupted");
   assert.ok(interrupted.turnMs < STARTUP_WAIT_MS, "Stop ends the wait at once.");
   assert.equal(interrupted.firstModelRequestAfterMs, null, "A stopped message is not sent to the model.");
+
+  const steered = await runCase("Steer while the server connects", 3_000, cli, [server], workspace, "steer");
+  assert.equal(steered.status, "completed");
+  assert.equal(
+    steered.steerRefusal,
+    sourceText("error.backend.steerTurnChanged"),
+    "A steer waits in the queue until the first prompt is sent.",
+  );
+  assert.equal(steered.connectingNoteSent, false, "The first prompt still waits for the server.");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
