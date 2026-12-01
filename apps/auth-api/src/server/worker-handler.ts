@@ -9,6 +9,7 @@ import { createAccountAnalytics, createAccountEventDelivery } from "./account-an
 import { withAccountLiveCredits } from "./account-live";
 import { type AuthRetentionResult, pruneExpiredAuthData, pruneExpiredRateLimits } from "./auth-data-retention";
 import { billingD1 } from "./billing-d1";
+import { BILLING_D1_COPY_CRONS, tickBillingD1 } from "./billing-d1-copy";
 import { BillingSales } from "./billing-sales";
 import { BillingService } from "./billing-service";
 import { captureBillingSnapshot } from "./billing-snapshots";
@@ -185,14 +186,25 @@ export function createWorkerHandler(
     async scheduled(
       controller: Pick<ScheduledController, "scheduledTime"> & Partial<Pick<ScheduledController, "cron">>,
       workerBindings: RemoteAuthEventBindings &
-        Partial<Pick<WorkerBindings, "SITES" | HostedServerTickBindingKey> & SignalEntryBindings>,
+        Partial<
+          Pick<
+            WorkerBindings,
+            "SITES" | HostedServerTickBindingKey | "BILLING_DB" | "BILLING_D1_MODE" | "BILLING_D1_BACKFILL_ROWS"
+          > &
+            SignalEntryBindings
+        >,
     ) {
       const bindings = { ...workerBindings, DB: observedD1(workerBindings.DB) };
+      const billingCopy =
+        controller.cron !== undefined && BILLING_D1_COPY_CRONS.has(controller.cron)
+          ? runApiEffect(Effect.exit(tickBillingD1(bindings, controller.scheduledTime)))
+          : null;
       if (controller.cron === SIGNAL_ENTRY_CRON) {
         const [, , delivery] = await Promise.all([
           runSignalEntryCheck(bindings),
           runApiEffect(Effect.exit(retryPendingHostStateInvalidations(bindings, controller.scheduledTime))),
           runApiEffect(Effect.exit(deliverRemoteAuthEvents(bindings, controller.scheduledTime))),
+          billingCopy,
         ]);
         await runApiEffect(delivery);
         return;
@@ -251,6 +263,7 @@ export function createWorkerHandler(
           ),
         ),
       );
+      await billingCopy;
       if (retention) log(retention);
       if (sites) console.info("Hosted site cleanup completed.", sites);
     },
