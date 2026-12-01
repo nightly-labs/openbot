@@ -1092,7 +1092,15 @@ try {
         }),
       ),
     );
-    assert.ok(outcome.completed.quiet !== true, `The report turn keeps its old end: ${JSON.stringify(outcome)}`);
+    assert.ok(
+      outcome.completed.status === "failed" && outcome.completed.quiet !== true,
+      `The report turn keeps its old end: ${JSON.stringify(outcome)}`,
+    );
+    assert.ok(outcome.errors.includes(NO_ANSWER), `The error still shows: ${JSON.stringify(outcome)}`);
+    assert.ok(
+      outcome.rows.some((row) => row.author === "system" && row.text.includes("OpenBot note")),
+      `The waiting teammate gets the OpenBot note: ${JSON.stringify(outcome)}`,
+    );
     return outcome;
   });
 

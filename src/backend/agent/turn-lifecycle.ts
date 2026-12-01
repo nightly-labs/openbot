@@ -1280,6 +1280,7 @@ export class TurnLifecycle {
     const running = this.#runningTurns.get(turnId);
     return (
       running?.acted === false &&
+      running.narration === null &&
       !this.#reportedFailures.has(turnId) &&
       this.#ownTaskReports(this.#mailbox.findDeliveriesByTurn(agentId, turnId))
     );
@@ -2982,6 +2983,7 @@ export class TurnLifecycle {
         outcome === "completed" &&
         reportedFailure === undefined &&
         running !== undefined &&
+        !silentTaskReport &&
         !channelTurn &&
         !routineSession &&
         (!taskTurn || laneTaskId !== null) &&
