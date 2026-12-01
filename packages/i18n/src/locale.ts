@@ -62,9 +62,15 @@ export function withHourCycle(tag: string, hourCycle: HourCycle | undefined): st
   }
 }
 
+function languageFamily(locale: TranslatedLocale): string {
+  return locale.split("-")[0] ?? locale;
+}
+
 function dateLocale(language: AppLanguage, systemLocale: string): string {
   const locale = resolveLocale(language, systemLocale);
-  if (language !== "system" && systemTranslatedLocale(systemLocale) !== locale) return locale;
+  if (language !== "system" && languageFamily(systemTranslatedLocale(systemLocale)) !== languageFamily(locale)) {
+    return locale;
+  }
   try {
     return Intl.getCanonicalLocales(systemLocale)[0] ?? locale;
   } catch {
