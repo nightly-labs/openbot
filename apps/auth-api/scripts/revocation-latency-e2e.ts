@@ -16,6 +16,7 @@ const GATE_MS = 2_000;
 const WAIT_MS = 10_000;
 const AUTH_EVENT_CRON = "*/1 * * * *";
 const FIVE_MINUTE_CRON = "*/5 * * * *";
+const AUTH_RETENTION_MINUTE = 35;
 const CRON_PERIOD_MS = 60_000;
 const WORST_CASE_LIMIT_MS = 120_000;
 const AUTH_EVENT_TABLE = "remote_auth_events";
@@ -765,8 +766,10 @@ try {
     true,
   );
 
+  const idleNow = Date.now();
+  const idleAt = new Date(idleNow).getUTCMinutes() === AUTH_RETENTION_MINUTE ? idleNow - 60_000 : idleNow;
   for (const cron of [AUTH_EVENT_CRON, FIVE_MINUTE_CRON]) {
-    const cost = await countQueries(() => runCron(cron, Date.now()));
+    const cost = await countQueries(() => runCron(cron, idleAt));
     idleCosts.push({
       cron,
       queries: cost.total,
