@@ -292,7 +292,7 @@ const server = Bun.serve({
   async fetch(request) {
     const path = new URL(request.url).pathname;
     const text = request.method === "POST" ? await request.text() : "";
-    if (!HOST_ROUTE.test(path) && path.startsWith("/v2/remote/")) {
+    if (signalHomes.SIGNAL_INGRESS_HOME_MODE === "on" && !HOST_ROUTE.test(path) && path.startsWith("/v2/remote/")) {
       requests.push(path);
       return signalService(path, text);
     }
