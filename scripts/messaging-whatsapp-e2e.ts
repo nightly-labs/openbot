@@ -1928,6 +1928,34 @@ try {
       },
     );
 
+    await step("a message older than one day is saved in the history but gets no answer", async () => {
+      const chats = new WhatsAppChatState();
+      const context = {
+        me: { number: OWNER, lid: `${OWNER_LID}@lid` },
+        openedAt: Date.now(),
+        now: Date.now(),
+        rules: {
+          ownNumber: true,
+          contacts: new Map<string, string>(),
+          groups: new Set<string>(),
+          readOnly: new Set<string>(),
+        },
+        chats,
+        isOwnPost: () => false,
+        threadOf: () => null,
+        numberForLid: async () => null,
+      };
+      const stale = {
+        ...message({ chat: OWNER_JID, fromMe: true, text: "sent during the outage" }),
+        messageTimestamp: Math.floor((Date.now() - 2 * 24 * 60 * 60_000) / 1_000),
+      };
+      const event = await whatsAppInbound(stale, context);
+      assert.equal(event, null, "A message older than one day got an answer.");
+      const saved = chats.recent(OWNER_JID, "dm", 10).map((entry) => entry.text);
+      assert.ok(saved.includes("sent during the outage"), "A message older than one day was not saved.");
+      return { saved: saved.length };
+    });
+
     await step("adapter: a post outside the allowed chats is refused, and a late edit becomes a new post", async () => {
       const values = credentials.get(connectionId(agents));
       assert.ok(values);
