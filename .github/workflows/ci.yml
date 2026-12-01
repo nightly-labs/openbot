@@ -45,6 +45,7 @@ jobs:
       storybook: ${{ steps.lanes.outputs.storybook }}
       schema: ${{ steps.lanes.outputs.schema }}
       surfaces: ${{ steps.lanes.outputs.surfaces }}
+      heavy_runner: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && 'openbot-ci' || 'ubuntu-latest' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -116,7 +117,7 @@ jobs:
     name: Check
     needs: detect
     if: ${{ !cancelled() && (needs.detect.result != 'success' || needs.detect.outputs.code == 'true' || needs.detect.outputs.docs == 'true') }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.heavy_runner || 'ubuntu-latest' }}
     timeout-minutes: 60
     env:
       CODE: ${{ needs.detect.result != 'success' || needs.detect.outputs.code == 'true' }}
@@ -192,7 +193,7 @@ jobs:
     name: Browser smoke
     needs: detect
     if: needs.detect.outputs.desktop == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.heavy_runner || 'ubuntu-latest' }}
     timeout-minutes: 60
     steps:
       - name: Check out repository
@@ -265,7 +266,7 @@ jobs:
     name: Signal E2E
     needs: detect
     if: needs.detect.outputs.remote == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.heavy_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -504,7 +505,7 @@ jobs:
     name: Team API and reverse actions E2E
     needs: detect
     if: needs.detect.outputs.desktop == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.heavy_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -1219,7 +1220,7 @@ jobs:
     name: Provider fakes E2E
     needs: detect
     if: needs.detect.outputs.desktop == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.heavy_runner || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - name: Check out repository
@@ -1646,7 +1647,7 @@ jobs:
     name: API
     needs: detect
     if: needs.detect.outputs.api == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.heavy_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read
