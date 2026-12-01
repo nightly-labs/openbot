@@ -2639,7 +2639,7 @@ export class TurnLifecycle {
       const routineSession = this.#conversation.isRoutineSession(threadId);
       const failedOnProvider = failover !== undefined && !limited && status === "failed" && running !== undefined;
       const sentMessages = failedOnProvider ? this.#mailbox.sentFromTurn(agentId, turnId) : [];
-      const mayRunAgain = failedOnProvider && !running.acted && sentMessages.length === 0;
+      const mayRunAgain = failedOnProvider && !running.acted;
       const tokenRefused = failover !== undefined && isRefusedGeminiToken(failover.context.provider, failover.message);
       const stoppedAfterWork =
         failedOnProvider && (sentMessages.length > 0 || this.#carriesWork(agentId, turnId, running));
@@ -2866,6 +2866,8 @@ export class TurnLifecycle {
           this.#failoverRetries.set(delivery.id, failed.add(failedKey));
         }
         for (const { delivery } of failedOver ? answeredDeliveries : []) {
+          this.#refusedRetries.delete(delivery.id);
+          this.#failoverRetries.delete(delivery.id);
           yield* this.#mailbox.markTerminal(delivery.id, "completed", null).pipe(toTurnOperationFailed);
           this.#mailboxSync.syncDeliveryMessage(snapshot, delivery.id);
         }
