@@ -116,6 +116,16 @@ function newest(messages: ChannelMessage[], limit: number): { kept: ChannelMessa
   return { kept: messages.slice(start), omitted: messages.slice(0, start) };
 }
 
+function conversationVisible(message: ChannelMessage): boolean {
+  return (
+    channelRoutingConversationEvent(message.message) === null &&
+    !isChannelChangeMarker(message.message) &&
+    mcpSignInEvent(message.message) === null &&
+    settingLinkEvent(message.message) === null &&
+    !isMemberThinking(message)
+  );
+}
+
 function conversation(all: ChannelMessage[]): ChannelMessage[] {
   const reset = all.findLastIndex((message) => isContextResetMarker(message.message));
   const messages = reset < 0 ? all : all.slice(reset + 1);
@@ -134,11 +144,7 @@ function conversation(all: ChannelMessage[]): ChannelMessage[] {
   );
   return messages.filter(
     (message) =>
-      channelRoutingConversationEvent(message.message) === null &&
-      !isChannelChangeMarker(message.message) &&
-      mcpSignInEvent(message.message) === null &&
-      settingLinkEvent(message.message) === null &&
-      !isMemberThinking(message) &&
+      conversationVisible(message) &&
       !(
         message.message.itemType === "commentary" &&
         message.message.turnId !== undefined &&
@@ -313,9 +319,10 @@ const summarize = Effect.fn("ChannelHistory.summarize")(function* (
   characterBudget: number,
 ) {
   const dependencies = yield* ChannelHistoryDependencies;
-  let messages = conversation(yield* channelSync(() => dependencies.store.messages(channelId)));
   let summary = yield* channelSync(() => dependencies.store.summary(channelId));
-  let recent = messages.filter((message) => message.sequence > summary.throughSequence);
+  let recent = conversation(
+    yield* channelSync(() => dependencies.store.messagesAfter(channelId, summary.throughSequence)),
+  );
   let summaryPasses = 0;
   const limit = Math.floor(characterBudget * TRANSCRIPT_SHARE);
   while (render(recent).length > limit && recent.length > 1) {
@@ -370,10 +377,11 @@ const summarize = Effect.fn("ChannelHistory.summarize")(function* (
       };
       yield* channelSync(() => dependencies.store.saveSummary(channelId, summary));
     }
-    messages = conversation(yield* channelSync(() => dependencies.store.messages(channelId)));
-    recent = messages.filter((message) => message.sequence > summary.throughSequence);
+    recent = conversation(
+      yield* channelSync(() => dependencies.store.messagesAfter(channelId, summary.throughSequence)),
+    );
   }
-  return { messages, summary, recent, summaryPasses };
+  return { summary, recent, summaryPasses };
 });
 
 class ChannelHistoryDependencies extends Context.Service<
@@ -398,7 +406,7 @@ export class ChannelHistory {
   needsSummary(channelId: string, requestedBudget = CONTEXT_CHARACTERS): boolean {
     const limit = Math.floor(Math.min(CONTEXT_CHARACTERS, requestedBudget) * TRANSCRIPT_SHARE);
     const throughSequence = this.store.summary(channelId).throughSequence;
-    const recent = conversation(this.store.messages(channelId)).filter((message) => message.sequence > throughSequence);
+    const recent = conversation(this.store.messagesAfter(channelId, throughSequence));
     return render(recent).length > limit && recent.length > 1;
   }
 
@@ -448,20 +456,32 @@ export class ChannelHistory {
               channelId: channel.id,
               reason: failure.cause instanceof Error ? failure.cause.message : String(failure.cause),
             });
-            const messages = conversation(yield* channelSync(() => dependencies.store.messages(channel.id)));
             const summary = yield* channelSync(() => dependencies.store.summary(channel.id));
-            const recent = messages.filter((message) => message.sequence > summary.throughSequence);
-            return { messages, summary, recent, summaryPasses: 0 };
+            const recent = conversation(
+              yield* channelSync(() => dependencies.store.messagesAfter(channel.id, summary.throughSequence)),
+            );
+            return { summary, recent, summaryPasses: 0 };
           }),
         ),
       );
-      const { messages, summary, summaryPasses } = summarized;
+      const { summary, summaryPasses } = summarized;
       let { recent } = summarized;
+      const transcript = recent;
       const memories = yield* channelSync(() => dependencies.memories.list(channel.id));
-      const request = messages.find((message) => message.id === task.requestMessageId);
       const tasks = yield* channelSync(() => dependencies.store.tasks(channel.id));
-      const origin = messages.find((message) => message.id === task.sourceMessageIds[0]) ?? request;
-      const answered = messages.some((message) => isTaskAnswer(message, task.id));
+      // Point reads keep the packet off a full channel scan; the summary covers everything before it.
+      const resetSequence = yield* channelSync(() => dependencies.store.contextResetSequence(channel.id));
+      const stored = (messageId: string): Effect.Effect<ChannelMessage | undefined, ChannelOperationError> =>
+        channelSync(() => dependencies.store.message(channel.id, messageId)).pipe(
+          Effect.map((message) =>
+            message !== null && message.sequence > resetSequence && conversationVisible(message) ? message : undefined,
+          ),
+        );
+      const request = yield* stored(task.requestMessageId);
+      const origin = (task.sourceMessageIds[0] ? yield* stored(task.sourceMessageIds[0]) : undefined) ?? request;
+      const answered = (yield* channelSync(() =>
+        dependencies.store.messagesContaining(channel.id, `"taskId":"${task.id}"`, request?.sequence ?? resetSequence),
+      )).some((message) => message.sequence > resetSequence && isTaskAnswer(message, task.id));
       const siblings = new Set(
         task.parentTaskId === null && !answered
           ? tasks
@@ -477,12 +497,24 @@ export class ChannelHistory {
       const hidden = recent.find(sibling);
       const sources = new Set(task.sourceMessageIds);
       sources.add(task.requestMessageId);
-      for (const message of [...messages].reverse())
-        if (sources.has(message.id) && message.message.replyToMessageId) sources.add(message.message.replyToMessageId);
+      const pendingSources = [...sources];
+      const visitedSources = new Set<string>();
+      const sourceMessages: ChannelMessage[] = [];
+      while (pendingSources.length > 0) {
+        const sourceId = pendingSources.pop();
+        if (sourceId === undefined || visitedSources.has(sourceId)) continue;
+        visitedSources.add(sourceId);
+        const source = yield* stored(sourceId);
+        if (source) sourceMessages.push(source);
+        if (source?.message.replyToMessageId) {
+          sources.add(source.message.replyToMessageId);
+          pendingSources.push(source.message.replyToMessageId);
+        }
+      }
       const isSource = (message: ChannelMessage) => sources.has(message.id) && !sibling(message);
       const open = recent.find((message) => message.message.status === "streaming");
       const throughSequence = Math.min(
-        open ? open.sequence - 1 : (messages.at(-1)?.sequence ?? 0),
+        open ? open.sequence - 1 : Math.max(transcript.at(-1)?.sequence ?? 0, summary.throughSequence),
         hidden ? hidden.sequence - 1 : Number.POSITIVE_INFINITY,
       );
       recent = recent.filter((message) => !sibling(message));
@@ -511,14 +543,14 @@ export class ChannelHistory {
       const holds = (message: ChannelMessage) => message.message.text.includes(task.instruction);
       const holder =
         task.instruction.length > REPEATED_ASSIGNMENT_CHARACTERS
-          ? [request, ...[...messages].reverse()].find((message) => message !== undefined && holds(message))
+          ? [request, ...[...transcript].reverse()].find((message) => message !== undefined && holds(message))
           : undefined;
       const instruction =
         holder?.author.kind === "agent" && task.instruction.length > HANDOFF_INSTRUCTION_CHARACTERS
           ? cutInstruction(task.instruction, holder)
           : task.instruction;
       const replyToMessageId = request?.message.replyToMessageId;
-      const replyTarget = replyToMessageId ? messages.find((message) => message.id === replyToMessageId) : undefined;
+      const replyTarget = replyToMessageId ? yield* stored(replyToMessageId) : undefined;
       const requested = `${assignmentText({ ...task, instruction }, request, origin)}\nExpected result: ${task.expectedResult}`;
       const quote = replyTarget?.message.text.trim() ?? "";
       const assignment =
@@ -579,7 +611,11 @@ export class ChannelHistory {
               );
         const { kept, omitted } = newest(withoutAssignment(unread), transcriptCharacters);
         const shown = new Set(kept.map((message) => message.id));
-        const referenced = withoutAssignment(messages.filter((message) => isSource(message) && !shown.has(message.id)));
+        const referenced = withoutAssignment(
+          sourceMessages
+            .sort((left, right) => left.sequence - right.sequence)
+            .filter((message) => isSource(message) && !shown.has(message.id)),
+        );
         const first = omitted[0];
         const last = omitted.at(-1);
         const summaryShown = summary.throughSequence > (seen ?? 0) && summary.text.trim() !== "";

@@ -41,6 +41,12 @@ import { revokeRoutineWebhooks } from "./webhook-route-store";
 const SHOWN_MESSAGE_SQL =
   "(instr(message_json, '\"deleted\"') = 0 OR json_extract(message_json, '$.deleted') IS NOT 1)";
 
+function parseStoredMessage(row: NonNullable<ReturnType<typeof databaseRow>>): ChannelMessage {
+  const value = JSON.parse(requiredStringColumn(row, "message_json"));
+  if (!isChannelMessage(value)) throw new Error("Invalid stored channel message.");
+  return value;
+}
+
 const CHANNEL_SUMMARY_ROWS_SQL = `SELECT c.channel_json AS channel_json,
   (SELECT m.message_json FROM projection_channel_messages AS m
     WHERE m.channel_id = c.channel_id
@@ -428,6 +434,31 @@ export class ChannelStore {
     const value = JSON.parse(requiredStringColumn(row, "message_json"));
     if (!isChannelMessage(value)) throw new Error("Invalid stored channel message.");
     return value;
+  }
+
+  /** Shown messages with a sequence greater than `afterSequence`, oldest first. */
+  messagesAfter(channelId: string, afterSequence: number): ChannelMessage[] {
+    return databaseRows(
+      cachedStatement(
+        this.database.connection,
+        `SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND sequence > ? AND ${SHOWN_MESSAGE_SQL} ORDER BY sequence ASC, message_id ASC`,
+      ).all(channelId, afterSequence),
+    ).map(parseStoredMessage);
+  }
+
+  /**
+   * Shown messages whose compact JSON contains `needle`, oldest first. The needle only narrows the
+   * rows; callers verify the parsed message.
+   */
+  messagesContaining(channelId: string, needle: string, afterSequence: number): ChannelMessage[] {
+    return databaseRows(
+      cachedStatement(
+        this.database.connection,
+        `SELECT message_json FROM projection_channel_messages
+          WHERE channel_id = ? AND sequence > ? AND instr(message_json, ?) > 0 AND ${SHOWN_MESSAGE_SQL}
+          ORDER BY sequence ASC, message_id ASC`,
+      ).all(channelId, afterSequence, needle),
+    ).map(parseStoredMessage);
   }
 
   task(channelId: string, taskId: string): ChannelTask | null {
