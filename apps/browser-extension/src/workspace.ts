@@ -960,6 +960,7 @@ export function createWorkspace(
             event.snapshot.attentionComplete,
           );
         });
+        flush();
         readWholeApprovals();
         return;
       case "approval":
