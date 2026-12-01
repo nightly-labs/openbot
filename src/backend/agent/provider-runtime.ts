@@ -222,6 +222,10 @@ function isCodexServiceUnreachable(error: unknown): boolean {
 }
 
 function codexServiceUnreachableFailure(failure: ProviderOperationFailed): ProviderOperationFailed {
+  logger.warn("A provider could not read its account.", {
+    provider: "codex",
+    message: failure.cause instanceof Error ? failure.cause.message : null,
+  });
   return new ProviderOperationFailed({
     cause: new Error(sourceText("error.provider.serviceUnreachableTryAgain", { provider: providerLabel("codex") }), {
       cause: failure.cause,
