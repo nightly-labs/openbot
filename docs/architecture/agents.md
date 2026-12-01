@@ -1076,6 +1076,11 @@ on its card.
 A turn that a failed sign-in, a rate limit, a provider that does not answer, a dropped connection or
 a timeout ended after work started continues on the backup model, with the work steps of the turn,
 as after a usage limit, when the agent is set to switch without asking (#8406, #14512).
+A failed sign-in (`authentication`) holds the whole provider account, not only the model that failed:
+`UsageLimitGate.isFailed` is true for each model of that account while a refused hold of the account
+lasts. `TurnLifecycle` records the hold when the error comes, before the end of the turn picks a backup,
+so no backup model on the refused account runs, and a backup on another provider or account takes over.
+A completed turn on that account, or a new sign-in (`credentialChanged`), ends the hold (#19025).
 
 Codex can also write its last words as narration (a `msg_` commentary item) and then send an empty
 answer (#8837). Codex takes that narration as the turn's result, so `TurnLifecycle` makes the
