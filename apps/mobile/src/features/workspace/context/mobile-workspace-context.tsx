@@ -3348,6 +3348,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
               }
               handover={!foreground && nativeTeamTransportAvailable && server.id === voiceCallHandoverServerId}
               background={!foreground}
+              fullLoad={backgroundRefreshing}
               directory={directory}
               sync={serverSync}
               register={registerConnection}
