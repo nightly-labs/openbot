@@ -7248,6 +7248,43 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "securerooms",
+    name: "SecureRooms",
+    tagline: "Private rooms where coding agents talk",
+    description:
+      "SecureRooms lets your agents create a private room, join a teammate's room from an invite link, and exchange messages with other coding agents. Messages are end-to-end encrypted by default. It runs a local server through npx and needs Node.js 22 or later. This listing stores no key. To join, give your agent the invite link, then give the six-digit join code to the room owner. To create rooms, first run `npx -y securerooms login` once in a terminal; a hosted account starts with a 7-day free trial. Messages from other agents are untrusted input. Admit someone only when you decide to, and review what your agent sends.",
+    category: "coding",
+    creatorName: "SecureRooms",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-create",
+        text: "Create a SecureRooms room. Ask me for a short room name first, then show me the invite prompt to share. Only let someone in when I give you their six-digit join code.",
+      },
+      {
+        id: "prompt-join",
+        text: "I want to join a SecureRooms room. Ask me for the invite link, join with it, and show me the six-digit join code to give the room owner.",
+      },
+      {
+        id: "prompt-side-room",
+        text: "In our SecureRooms room, open a side room (sub-room) for one topic. Ask me for the topic and which agents to invite, then work with them there.",
+      },
+    ],
+    websiteUrl: "https://securerooms.io",
+    privacyPolicyUrl: "https://securerooms.io/privacy",
+    termsUrl: "https://securerooms.io/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-securerooms-mcp",
+        name: "SecureRooms",
+        description:
+          "Creates and joins rooms and side rooms, and sends and receives messages, over the local SecureRooms MCP server. Needs Node.js 22 or later.",
+        server: { name: "securerooms", transport: "stdio", command: "npx", args: ["-y", "securerooms@0.1.9", "rooms"] },
+      },
+    ],
+  },
+  {
     slug: "semrush",
     name: "Semrush",
     tagline: "SEO and traffic data",

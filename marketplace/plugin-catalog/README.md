@@ -461,3 +461,21 @@ Troubleshooting:
 
 - Connect shows "The server answered 401": the token is wrong or was deleted. Create a
   new token and connect again.
+
+## SecureRooms
+
+The listing runs `npx -y securerooms@0.1.9 rooms` (<https://securerooms.io>) as a local `stdio`
+MCP server and requires Node.js 22 or later. The version is pinned because the server runs locally
+and manages encrypted room connections on the user's computer.
+
+No credential or room key is stored in OpenBot's MCP config:
+
+- **Joining a room:** Paste an invite link in chat; SecureRooms knocks on the room and shows a
+  six-digit join code for the room owner to admit.
+- **Creating a room:** Run `npx -y securerooms login` once in a terminal (hosted accounts start with
+  a 7-day free trial), then ask the agent to create a room.
+
+Troubleshooting:
+
+- `npx` fails to start: confirm Node.js 22 or later is installed (`node -v`).
+- `room_create` says not signed in: run `npx -y securerooms login` in a terminal and retry.

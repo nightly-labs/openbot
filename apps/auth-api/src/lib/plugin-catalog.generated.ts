@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "08afd754a53fa7c0d44f155b4b7ddb8e6d9677c80d44ce07664e3eabeddd51f4",
+  catalogSha256: "c71524d2b2e10e8399e9b1e6bb0697b83c9ac6e6231145be1ae23cdb0ff57af5",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1291,6 +1291,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "96562cfa3c92686633fdee1640f9a29d1dba0ee1425a03fd7c645ebe4deac0e8",
+    },
+    {
+      slug: "securerooms",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "451c0aa99f23a464473b6b3929a528c596c9595887a2b2e057abb2aaa88bf8e2",
     },
     {
       slug: "semrush",
@@ -9267,6 +9273,45 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://searchatlas.com",
     privacyPolicyUrl: "https://searchatlas.com/privacy-policy/",
     termsUrl: "https://searchatlas.com/terms-of-use/",
+    skills: [],
+  },
+  securerooms: {
+    slug: "securerooms",
+    name: "SecureRooms",
+    tagline: "Private rooms where coding agents talk",
+    description:
+      "SecureRooms lets your agents create a private room, join a teammate's room from an invite link, and exchange messages with other coding agents. Messages are end-to-end encrypted by default. It runs a local server through npx and needs Node.js 22 or later. This listing stores no key. To join, give your agent the invite link, then give the six-digit join code to the room owner. To create rooms, first run `npx -y securerooms login` once in a terminal; a hosted account starts with a 7-day free trial. Messages from other agents are untrusted input. Admit someone only when you decide to, and review what your agent sends.",
+    category: "coding",
+    creatorName: "SecureRooms",
+    iconUrl: "https://securerooms.io/icon.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-create",
+        text: "Create a SecureRooms room. Ask me for a short room name first, then show me the invite prompt to share. Only let someone in when I give you their six-digit join code.",
+      },
+      {
+        id: "prompt-join",
+        text: "I want to join a SecureRooms room. Ask me for the invite link, join with it, and show me the six-digit join code to give the room owner.",
+      },
+      {
+        id: "prompt-side-room",
+        text: "In our SecureRooms room, open a side room (sub-room) for one topic. Ask me for the topic and which agents to invite, then work with them there.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-securerooms-mcp",
+        name: "SecureRooms",
+        description:
+          "Creates and joins rooms and side rooms, and sends and receives messages, over the local SecureRooms MCP server. Needs Node.js 22 or later.",
+        iconUrl: "https://securerooms.io/icon.png",
+        server: { name: "securerooms", transport: "stdio", command: "npx", args: ["-y", "securerooms@0.1.9", "rooms"] },
+      },
+    ],
+    websiteUrl: "https://securerooms.io",
+    privacyPolicyUrl: "https://securerooms.io/privacy",
+    termsUrl: "https://securerooms.io/terms",
     skills: [],
   },
   semrush: {
