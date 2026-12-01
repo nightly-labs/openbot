@@ -673,8 +673,8 @@ export const messages = defineMessages("settings", {
   "settings.voice.language.description": "The language that you speak. Automatic finds it from the recording.",
   "settings.voice.language.modelLanguages":
     "The language that you speak. This model knows only these languages and does not find the language itself.",
-  "settings.voice.language.modelDetects":
-    "Parakeet finds the spoken language itself. To set a language, use Whisper, Cohere or ElevenLabs.",
+  "settings.voice.language.parakeetOther":
+    "Parakeet finds the spoken language itself, in 25 European languages. For another language, select it here. Dictation then uses Whisper large-v3 turbo ({size}), and the text shows after you stop.",
   "settings.voice.language.englishOnly":
     "Bark recognizes English only. To set a language, use Whisper, Cohere or ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":

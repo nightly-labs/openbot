@@ -12,6 +12,7 @@ import {
   isVoiceModelId,
   isXaiSpeechVoice,
   modelLanguage,
+  PARAKEET_TDT_LANGUAGES,
   SPEECH_MODEL,
   SPEECH_MODEL_ID,
   SPEECH_SPEEDS,
@@ -30,6 +31,7 @@ import {
   type WhisperLanguage,
   XAI_SPEECH_VOICES,
 } from "@openbot/contracts/ipc";
+import { isOneOf } from "@openbot/contracts/runtime-values";
 import { shortVoiceServerModel, voiceServerHost } from "@openbot/contracts/voice-server";
 import type { AppTextKey } from "@openbot/i18n";
 import {
@@ -90,10 +92,16 @@ const VOICE_OPTIONS: Record<"local" | SpeechKeyProvider, string[]> = {
 };
 
 const FIXED_LANGUAGE: Partial<Record<VoiceModelInfo["id"], { language: VoiceLanguage; description: AppTextKey }>> = {
-  "parakeet-tdt-0.6b-v3": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.modelDetects" },
   "parakeet-unified-en-0.6b": { language: "en", description: "settings.voice.language.parakeetUnifiedEnglishOnly" },
   "bark-3.0-plus": { language: "en", description: "settings.voice.language.englishOnly" },
 };
+
+function whisperModelBytes(): number {
+  return (
+    VOICE_MODELS.flatMap((model) => (model.kind === "local" && model.id === "whisper-turbo" ? [model.bytes] : []))[0] ??
+    0
+  );
+}
 
 const LANGUAGE_NAME = {
   af: "language.name.af",
@@ -214,8 +222,10 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
     const model = activeModel();
     return model && !model.supportsLanguage && !serverDictates() ? FIXED_LANGUAGE[model.id] : undefined;
   };
+  const parakeetFindsLanguage = () => !serverDictates() && settings()?.modelId === "parakeet-tdt-0.6b-v3";
   const modelLanguages = createMemo(() => (serverDictates() ? undefined : activeModel()?.languages));
   const shownLanguage = (): VoiceLanguage | null => {
+    if (parakeetFindsLanguage()) return AUTOMATIC_VOICE_LANGUAGE;
     const fixed = fixedLanguage();
     if (fixed) return fixed.language;
     const model = activeModel();
@@ -226,13 +236,22 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
   const languageDescription = (): AppTextKey =>
     fixedLanguage()?.description ??
     (modelLanguages() ? "settings.voice.language.modelLanguages" : "settings.voice.language.description");
-  const languageLocked = () => !settings() || (!serverDictates() && activeModel()?.supportsLanguage === false);
+  const languageLocked = () =>
+    !settings() || (!serverDictates() && activeModel()?.supportsLanguage === false && !parakeetFindsLanguage());
+  const chooseLanguage = (language: VoiceLanguage) => {
+    if (parakeetFindsLanguage()) props.store.useModelForLanguage("whisper-turbo", language);
+    else props.store.setLanguage(language);
+  };
   const languageName = (language: VoiceLanguage) =>
     language === AUTOMATIC_VOICE_LANGUAGE ? t("settings.voice.language.automatic") : t(LANGUAGE_NAME[language]);
   const languageOptions = createMemo((): VoiceLanguage[] => {
     const collator = new Intl.Collator(format.locale);
     const own = modelLanguages();
-    const languages = own ?? WHISPER_LANGUAGES;
+    const languages =
+      own ??
+      (parakeetFindsLanguage()
+        ? WHISPER_LANGUAGES.filter((language) => !isOneOf(PARAKEET_TDT_LANGUAGES, language))
+        : WHISPER_LANGUAGES);
     const names = new Map(languages.map((language) => [language, languageName(language)]));
     const sorted = [...languages].sort((left, right) =>
       collator.compare(names.get(left) ?? left, names.get(right) ?? right),
@@ -422,14 +441,18 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
           <Item data-settings-row="settings.voice.language.section" class="settings-modal-row">
             <ItemContent>
               <ItemTitle>{t("settings.voice.language.section")}</ItemTitle>
-              <ItemDescription>{t(languageDescription())}</ItemDescription>
+              <ItemDescription>
+                {parakeetFindsLanguage()
+                  ? t("settings.voice.language.parakeetOther", { size: format.fileSize(whisperModelBytes()) })
+                  : t(languageDescription())}
+              </ItemDescription>
             </ItemContent>
             <ItemActions>
               <Select<VoiceLanguage>
                 class="settings-modal-select"
                 options={languageOptions()}
                 value={shownLanguage()}
-                onChange={(next) => next && next !== shownLanguage() && props.store.setLanguage(next)}
+                onChange={(next) => next && next !== shownLanguage() && chooseLanguage(next)}
                 disabled={languageLocked()}
                 placement="bottom-end"
                 itemComponent={(selectProps) => (

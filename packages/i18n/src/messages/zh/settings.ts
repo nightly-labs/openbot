@@ -639,8 +639,8 @@ export const messages = {
   "settings.voice.language.section": "语言",
   "settings.voice.language.description": "你所说的语言。选择自动会从录音中识别。",
   "settings.voice.language.modelLanguages": "你说的语言。此模型只支持这些语言，不会自动识别语言。",
-  "settings.voice.language.modelDetects":
-    "Parakeet 会自动识别语言。若需指定语言，请使用 Whisper、Cohere 或 ElevenLabs。",
+  "settings.voice.language.parakeetOther":
+    "Parakeet 会在 25 种欧洲语言中自动识别语言。其他语言请在此选择。之后听写将使用 Whisper large-v3 turbo（{size}），文字会在停止后显示。",
   "settings.voice.language.englishOnly": "Bark 只能识别英语。要指定语言，请使用 Whisper、Cohere 或 ElevenLabs。",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
     "Parakeet Unified 只能识别英语。要指定语言，请使用 Whisper、Cohere 或 ElevenLabs。",
