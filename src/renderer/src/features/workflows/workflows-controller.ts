@@ -402,6 +402,7 @@ export function createWorkflowsController(
     details?.catch(() => undefined);
     const list = listed ?? (await host.workflows.list());
     if (disposed) return;
+    const listedBefore = untrack(summaries);
     library = list;
     setSummaries(list);
     pruneTabs(list);
@@ -418,7 +419,7 @@ export function createWorkflowsController(
       fetched = await (details ?? readDetail(workflowId));
     } catch (error) {
       if (!disposed && !superseded() && workflowMissing(error)) {
-        lost(workflowId, ticket);
+        lost(workflowId, ticket, listedBefore);
         return;
       }
       if (!inList) return;
@@ -501,7 +502,7 @@ export function createWorkflowsController(
   };
 
   const openInstead = async (workflowId: string, index: number, rest: readonly WorkflowSummary[]) => {
-    const ids = untrack(tabIds);
+    const ids = untrack(shownTabs);
     const at = ids.indexOf(workflowId);
     const neighbor = [...ids.slice(at + 1), ...ids.slice(0, Math.max(at, 0)).reverse()].find((id) =>
       rest.some((summary) => summary.id === id),
@@ -513,10 +514,10 @@ export function createWorkflowsController(
   };
 
   let firstOpen: number | undefined;
-  const lost = (workflowId: string, ticket: number | undefined) => {
-    const before = untrack(summaries);
+  const lost = (workflowId: string, ticket: number | undefined, before = untrack(summaries)) => {
     const index = before.findIndex((summary) => summary.id === workflowId);
-    const rest = before.filter((summary) => summary.id !== workflowId);
+    const rest = untrack(summaries).filter((summary) => summary.id !== workflowId);
+    if (pending?.workflowId === workflowId) failedSaves = 0;
     dropPending(workflowId);
     bases.delete(workflowId);
     foreign.delete(workflowId);
@@ -623,6 +624,10 @@ export function createWorkflowsController(
       saving = undefined;
       settleOwnEvent(workflowId, false);
       if (!bases.has(workflowId)) return;
+      if (workflowMissing(error) && workflowId === current) {
+        lost(workflowId, undefined);
+        return;
+      }
       return saveFailed(edit, error);
     }
     saving = undefined;
