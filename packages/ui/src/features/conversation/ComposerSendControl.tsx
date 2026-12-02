@@ -8,8 +8,6 @@ export type ComposerSendVoice = "start" | "end";
 export interface ComposerSendControlProps {
   stop: boolean;
   onStop: () => void;
-  voice?: ComposerSendVoice | undefined;
-  onVoice?: (() => void) | undefined;
   label: string;
   keyShortcuts?: string | undefined;
   title?: string | undefined;
@@ -80,9 +78,6 @@ export function ComposerSendControl(props: ComposerSendControlProps) {
         >
           <StopIcon />
         </Button>
-      </Match>
-      <Match when={props.voice && props.onVoice ? props.voice : undefined}>
-        {(voice) => <ComposerVoiceCallButton voice={voice()} class="voice-button" onVoice={() => props.onVoice?.()} />}
       </Match>
     </Switch>
   );
