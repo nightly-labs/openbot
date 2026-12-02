@@ -763,6 +763,7 @@ export const messages = {
   "server.update.reason.browserControl": "助手進行的瀏覽器控制",
   "server.update.reason.updateOperation": "另一個更新步驟",
   "server.update.reason.initialization": "OpenBot 啟動過程",
+  "server.update.reason.openQuestion": "助手所提問題的回答",
   "server.update.reason.other": "其他工作",
   "server.restartNotice.waitingTitle": "{name} 將重新啟動以安裝更新",
   "server.restartNotice.waitingVersionTitle": "{name} 將重新啟動以安裝 OpenBot {version}",
