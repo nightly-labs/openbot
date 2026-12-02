@@ -604,7 +604,8 @@ class Pool {
         `desired_state = 'stopped' AND observed_state NOT IN ('stopped', 'deleted') AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0)`,
       ),
       start: query(
-        `desired_state = 'running' AND observed_state NOT IN ('running', 'deleted') AND move_started_at IS NULL
+        `desired_state = 'running' AND observed_state NOT IN ('running', 'deleted')
+           AND NOT (move_started_at IS NOT NULL AND observed_state = 'stopping')
            AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0)`,
       ),
       move: this.#rows(
@@ -1099,7 +1100,17 @@ echo "containers=$(find /var/lib/docker/containers -mindepth 1 -maxdepth 1 -type
          updated_at = ${literal(Date.now())}
        WHERE server_id = ${server} AND operator_host = ${host} AND move_started_at IS NOT NULL`,
     );
-    this.#remote(machine, "rm -f /run/openbot-pre-stop && systemctl start openbot.service");
+    const running = this.#rows(
+      `SELECT server_id FROM hosted_servers WHERE server_id = ${server} AND operator_host = ${host}
+         AND desired_state = 'running'`,
+      z.object({ server_id: z.string() }),
+    );
+    this.#remote(
+      machine,
+      running.length > 0
+        ? "rm -f /run/openbot-pre-stop && systemctl start openbot.service"
+        : "rm -f /run/openbot-pre-stop",
+    );
   }
 
   async #uploadArchive(

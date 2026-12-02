@@ -1089,7 +1089,9 @@ export class BillingService {
       const change = yield* this.#planChangeTarget(userId, request);
       const subscription = change.subscription;
       const scheduleId = subscriptionScheduleId(subscription);
-      if (scheduleId) yield* this.#stripeCall(() => dependencies.stripe.releaseSchedule(scheduleId));
+      const releaseSchedule = () =>
+        scheduleId ? this.#stripeCall(() => dependencies.stripe.releaseSchedule(scheduleId)) : Effect.void;
+      if (change.kind !== "upgrade") yield* releaseSchedule();
       if (change.kind === "keep") {
         yield* this.#setScheduledPlan(subscription.id, null);
         return yield* this.getState(userId);
@@ -1107,7 +1109,7 @@ export class BillingService {
         yield* this.#stripeCall(() =>
           dependencies.stripe.scheduleNextItems(
             { subscription, current: phaseItems(false), next: phaseItems(true) },
-            `openbot-plan-schedule-${subscription.id}-${change.target}-${Math.floor(dependencies.now() / STORAGE_PURCHASE_WINDOW_MS)}`,
+            `openbot-plan-schedule-${subscription.id}-${change.target}-${crypto.randomUUID()}`,
           ),
         );
         yield* this.#setScheduledPlan(subscription.id, change.target);
@@ -1122,7 +1124,7 @@ export class BillingService {
       yield* stripeRequest(() =>
         dependencies.stripe.setPlanItems(
           { subscriptionId: subscription.id, items: change.items, prorationDate },
-          `openbot-plan-${subscription.id}-${change.current}-${change.target}-${prorationDate}`,
+          `openbot-plan-${subscription.id}-${change.current}-${change.target}-${prorationDate}-${crypto.randomUUID()}`,
         ),
       ).pipe(
         Effect.catch((error) =>
@@ -1133,9 +1135,6 @@ export class BillingService {
               );
               if (subscriptionServerItem(after)?.price.id === serverPriceId) return after;
             }
-            if (error instanceof StripeRequestError && error.type === "idempotency_error") {
-              return yield* planChangeUnavailable();
-            }
             return yield* Effect.fail(
               error instanceof StripeRequestError && error.status === 402
                 ? new BillingError(402, "plan_change_payment_failed", sourceText("error.billing.planPaymentFailed"))
@@ -1144,6 +1143,7 @@ export class BillingService {
           }),
         ),
       );
+      yield* releaseSchedule();
       yield* this.#setScheduledPlan(subscription.id, null);
       yield* this.#syncSubscription(subscription.id);
       return yield* this.getState(userId);
@@ -1252,8 +1252,11 @@ export class BillingService {
     const dependencies = yield* BillingDependencies;
     yield* billingCall(() =>
       dependencies.database
-        .prepare("UPDATE billing_subscriptions SET scheduled_plan = ? WHERE stripe_subscription_id = ?")
-        .bind(plan, subscriptionId)
+        .prepare(
+          `UPDATE billing_subscriptions SET scheduled_plan = ?, updated_at = MAX(updated_at, ?)
+         WHERE stripe_subscription_id = ?`,
+        )
+        .bind(plan, dependencies.now(), subscriptionId)
         .run(),
     );
   });
@@ -1492,9 +1495,10 @@ export class BillingService {
       dependencies.database
         .prepare(
           `UPDATE billing_subscriptions SET scheduled_plan = NULL
-         WHERE stripe_subscription_id = ? AND scheduled_plan IS NOT NULL AND (? = 0 OR scheduled_plan = plan)`,
+         WHERE stripe_subscription_id = ? AND scheduled_plan IS NOT NULL AND updated_at <= ?
+           AND (? = 0 OR scheduled_plan = plan)`,
         )
-        .bind(subscription.id, subscriptionScheduleId(subscription) ? 1 : 0)
+        .bind(subscription.id, readAt, subscriptionScheduleId(subscription) ? 1 : 0)
         .run(),
     );
     const synced: SyncedSubscription = {

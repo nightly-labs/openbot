@@ -37,6 +37,12 @@ export function BillingManagedServer(props: {
       if (moving) setMoveSeen(true);
     },
   );
+  createEffect(
+    () => props.plan.move === "pending",
+    (pending) => {
+      if (pending) setMoveSeen(false);
+    },
+  );
   const moveProgress = (): PlanMoveProgress => {
     if (props.server.movingTo) return props.server.restoring ? "copy" : "save";
     return moveSeen() && props.server.state === "running" ? "done" : "waiting";

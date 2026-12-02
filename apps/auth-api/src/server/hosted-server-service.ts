@@ -87,6 +87,13 @@ const UNPAID_RETENTION_MS = 24 * 60 * 60_000;
 const SETUP_RETRY_AFTER_MS = 10 * 60_000;
 const CREATE_LOST_AFTER_MS = 10 * 60_000;
 const POOL_HOST_PATTERN = /^leaseweb:\d{1,20}$/u;
+const MOVE_STATES: ReadonlySet<HostedServerState> = new Set([
+  "stopping",
+  "awaiting_payment",
+  "creating",
+  "starting",
+  "waking",
+]);
 const SERVER_ID_PATTERN = /^[0-9a-f-]{36}$/u;
 export const POOL_SEEN_WITHIN_MS = 150_000;
 const POOL_SEEN_WRITE_AFTER_MS = 60_000;
@@ -1817,10 +1824,20 @@ export class HostedServerService {
           `UPDATE hosted_servers SET plan = ?, billing_interval = ?, currency = ?,
            size = CASE WHEN provider_template IS NULL OR operator_host IS NOT NULL THEN ? ELSE size END,
            pending_size = CASE WHEN provider_template IS NULL OR operator_host IS NOT NULL OR size = ? THEN NULL
-             ELSE ? END, updated_at = ?
+             ELSE ? END, move_requested_at = CASE WHEN plan = ? THEN move_requested_at END, updated_at = ?
          WHERE server_id = ? AND desired_state != 'deleted'`,
         )
-        .bind(sync.plan, sync.interval, sync.currency, size, boatSize, boatSize, dependencies.now(), row.server_id)
+        .bind(
+          sync.plan,
+          sync.interval,
+          sync.currency,
+          size,
+          boatSize,
+          boatSize,
+          sync.plan,
+          dependencies.now(),
+          row.server_id,
+        )
         .run(),
     );
     if (row.provider_sandbox_id) yield* this.#rename({ ...row, plan: sync.plan }, row.provider_sandbox_id);
@@ -3131,7 +3148,8 @@ function elapsedText(milliseconds: number): string {
 }
 
 function movingFields(row: HostedServerRow): { state: "starting"; movingTo: BillingPlanId } | Record<string, never> {
-  if (row.move_started_at === null || row.desired_state !== "running" || row.observed_state === "running") return {};
+  if (row.move_started_at === null || row.desired_state !== "running" || !MOVE_STATES.has(row.observed_state))
+    return {};
   return { state: "starting", movingTo: row.plan };
 }
 
