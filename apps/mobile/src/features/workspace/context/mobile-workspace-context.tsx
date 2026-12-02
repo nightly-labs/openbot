@@ -60,6 +60,7 @@ import { CONNECTORS_CAPABILITY } from "@openbot/contracts/team-protocol/connecto
 import {
   AGENT_HIDDEN_WORK_CAPABILITY,
   AGENT_WELCOME_CAPABILITY,
+  CLAUDE_ASK_FIRST_CAPABILITY,
   MCP_MEMBER_ACCESS_CAPABILITY,
   readTeamHostCompatibility,
   TEAM_AGENT_CREATE_MODEL_CAPABILITY,
@@ -3258,6 +3259,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         canRelayMcpSignIn: (serverId) =>
           managesMcp(serverId) && hasCapability(capabilities, serverId, SIGN_IN_RELAY_CAPABILITY),
         macAppsUnavailable: (serverId) => hasCapability(capabilities, serverId, MAC_APPS_LIMIT_CAPABILITY),
+        asksClaudeFirst: (serverId) => hasCapability(capabilities, serverId, CLAUDE_ASK_FIRST_CAPABILITY),
         hostLoadsPluginCatalog: (serverId) => hasCapability(capabilities, serverId, PLUGIN_CATALOG_CAPABILITY),
         canEditUiBlockPreview: (serverId) => hasCapability(capabilities, serverId, UI_BLOCK_PREVIEW_EDIT_CAPABILITY),
         canManageMcpAccess: (serverId) => administers(serverId, MCP_ACCESS_CAPABILITY),

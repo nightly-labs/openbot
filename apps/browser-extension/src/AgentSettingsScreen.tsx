@@ -116,6 +116,7 @@ export function AgentSettingsScreen(props: {
                 working={working()}
                 autoApprove={autoApprove()}
                 onUpdatePermissions={updatePermissions()}
+                claudeAsksFirst={props.settings.claudeAsksFirst}
                 maxWidth={() => PANEL_WIDTH}
                 width={PANEL_WIDTH}
                 onResize={() => undefined}

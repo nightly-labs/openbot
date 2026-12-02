@@ -4,6 +4,7 @@ import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
   "status.agent.claudeWriteOutside": "寫入 {path}，位置在助手工作區、共享資料夾和臨時資料夾之外。",
+  "status.agent.claudeWrite": "更改檔案 {path}。",
   "status.agent.contextCleared": "上下文已清空，將從這裡開始新對話。",
   "status.agent.instructionsChanged": "更新了它的指令",
   "status.agent.modelSwitchedForLimit": "額度已用完，已切換到 {model}。",
