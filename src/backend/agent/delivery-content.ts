@@ -126,7 +126,7 @@ export interface DeliveryPromptSources {
   taskReportWaiting?: readonly string[];
 }
 
-export interface SkippedRoutineRunGroup {
+interface SkippedRoutineRunGroup {
   count: number;
   from: string;
   until: string | null;
