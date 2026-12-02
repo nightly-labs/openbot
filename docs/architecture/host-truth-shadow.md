@@ -26,8 +26,11 @@ are read only when the mode is not `off`.
 ## Sync after a write
 
 1. The write commits in D1 (the D1 path did not change).
-2. The Worker reads the host row, its memberships and its open sessions in one D1 batch, with the
-   session bookmark of the write. It reads at most 50 hosts in one query.
+2. The Worker reads the host row, its memberships and its open sessions in one D1 statement on the
+   primary (`first-primary`), so the read sees the write. It reads at most 50 hosts in one statement.
+   D1 counts one query for each statement, so one statement costs a third of the earlier batch of 3.
+   The write paths use the D1 binding with no session and get no bookmark, so the read cannot go to a
+   replica.
 3. The Worker calls `syncTruth` on the object of each host, with at most 6 calls at the same time
    and a limit of 1 s for each call.
 4. The object applies the snapshot in one `transactionSync`. It refuses a snapshot whose bookmark is
@@ -117,5 +120,5 @@ outbox insert (and 1 counter upsert in the same batch) only when an object call 
   is.
 - On a rollback to an old Worker, the old Worker marks host truth outbox rows as delivered. The
   production mode is `off`, so there are no such rows.
-- The sync runs inline on the write paths, after the D1 commit. It adds one D1 batch read and one
+- The sync runs inline on the write paths, after the D1 commit. It adds one D1 read and one
   object call to the latency of these writes when the mode is not `off`.
