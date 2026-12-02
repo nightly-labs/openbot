@@ -7,6 +7,9 @@ import type {
   EmailChange,
   EmailDetectInput,
   EmailDetectResult,
+  EmailDraftInput,
+  EmailDraftRef,
+  EmailDraftResult,
   EmailEnhanceInput,
   EmailEnhanceResult,
   EmailListInput,
@@ -15,6 +18,7 @@ import type {
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSyncStatus,
   EmailThread,
   EmailThreadInput,
 } from "@openbot/contracts/ipc";
@@ -40,6 +44,8 @@ export interface EmailOperations {
   thread(input: EmailThreadInput): Effect.Effect<EmailThread, EmailError>;
   apply(change: EmailChange): Effect.Effect<EmailApplyResult, EmailError>;
   send(input: EmailSendInput): Effect.Effect<EmailSendResult, EmailError>;
+  saveDraft(input: EmailDraftInput): Effect.Effect<EmailDraftResult, EmailError>;
+  deleteDraft(input: EmailDraftRef): Effect.Effect<EmailSendResult, EmailError>;
   enhance(input: EmailEnhanceInput): Effect.Effect<EmailEnhanceResult, EmailError>;
 }
 
@@ -47,6 +53,7 @@ export interface EmailServiceOptions {
   directory: string;
   cipher: SecretStorageCipher;
   onChanged: () => void;
+  onSyncChanged: (accounts: EmailSyncStatus[]) => void;
   generateText: DictationGenerator;
 }
 

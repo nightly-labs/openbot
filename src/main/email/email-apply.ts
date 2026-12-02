@@ -1,5 +1,12 @@
 import { randomBytes } from "node:crypto";
-import type { EmailFolder, EmailFolderIcon, EmailMessageRef, EmailRule, EmailTag } from "@openbot/contracts/ipc";
+import type {
+  EmailFolder,
+  EmailFolderIcon,
+  EmailFolderPlace,
+  EmailMessageRef,
+  EmailRule,
+  EmailTag,
+} from "@openbot/contracts/ipc";
 import { EMAIL_LIMITS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { MailboxObject } from "imapflow";
@@ -242,27 +249,27 @@ export function rulesAfterDelete(
   return rules.filter((rule) => rule.accountId !== accountId || !isInside(rule.folderPath, path, delimiter));
 }
 
-export function iconsAfterRename(
-  icons: readonly EmailFolderIcon[],
+export function placesAfterRename<T extends EmailFolderPlace>(
+  places: readonly T[],
   accountId: string,
   from: string,
   to: string,
   delimiter: string,
-): EmailFolderIcon[] {
-  return icons.map((entry) =>
+): T[] {
+  return places.map((entry) =>
     entry.accountId === accountId && isInside(entry.path, from, delimiter)
       ? { ...entry, path: `${to}${entry.path.slice(from.length)}` }
       : entry,
   );
 }
 
-export function iconsAfterDelete(
-  icons: readonly EmailFolderIcon[],
+export function placesAfterDelete<T extends EmailFolderPlace>(
+  places: readonly T[],
   accountId: string,
   path: string,
   delimiter: string,
-): EmailFolderIcon[] {
-  return icons.filter((entry) => entry.accountId !== accountId || !isInside(entry.path, path, delimiter));
+): T[] {
+  return places.filter((entry) => entry.accountId !== accountId || !isInside(entry.path, path, delimiter));
 }
 
 export function folderIcon(icons: readonly EmailFolderIcon[], folder: EmailFolder): string | null {
@@ -323,7 +330,44 @@ export function updateTag(
 
 export function deleteTag(current: EmailPreferences, tagId: string): PreferenceChange {
   if (!current.tags.some((tag) => tag.id === tagId)) return { ok: false, error: emailError("missing") };
-  return { ok: true, preferences: { ...current, tags: current.tags.filter((tag) => tag.id !== tagId) }, id: null };
+  return {
+    ok: true,
+    preferences: {
+      ...current,
+      tags: current.tags.filter((tag) => tag.id !== tagId),
+      order: { ...current.order, tags: current.order.tags.filter((id) => id !== tagId) },
+    },
+    id: null,
+  };
+}
+
+function sentFirst(sent: readonly string[], saved: readonly string[], keep: (id: string) => boolean): string[] {
+  const placed = new Set(sent.filter(keep));
+  return [...placed, ...saved.filter((id) => keep(id) && !placed.has(id))];
+}
+
+export function orderTags(current: EmailPreferences, tagIds: readonly string[]): PreferenceChange {
+  const known = new Set(current.tags.map((tag) => tag.id));
+  const tags = sentFirst(tagIds, current.order.tags, (id) => known.has(id));
+  return { ok: true, preferences: { ...current, order: { ...current.order, tags } }, id: null };
+}
+
+export function orderFolders(
+  current: EmailPreferences,
+  list: FolderList | undefined,
+  accountId: string,
+  paths: readonly string[],
+): PreferenceChange {
+  const saved = current.order.folders.filter((entry) => entry.accountId === accountId).map((entry) => entry.path);
+  const places = sentFirst(paths, saved, (path) => list === undefined || folderAt(list, path) !== undefined)
+    .slice(0, EMAIL_LIMITS.folders)
+    .map((path) => ({ accountId, path }));
+  const others = current.order.folders.filter((entry) => entry.accountId !== accountId);
+  return {
+    ok: true,
+    preferences: { ...current, order: { ...current.order, folders: [...others, ...places] } },
+    id: null,
+  };
 }
 
 export function setRule(

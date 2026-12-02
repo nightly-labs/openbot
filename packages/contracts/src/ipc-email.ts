@@ -121,11 +121,30 @@ export interface EmailSettings {
 
 export const DEFAULT_EMAIL_SETTINGS: EmailSettings = { enabled: false };
 
+export interface EmailFolderPlace {
+  accountId: string;
+  path: string;
+}
+
+export interface EmailOrder {
+  tags: string[];
+  folders: EmailFolderPlace[];
+}
+
+export interface EmailSyncStatus {
+  accountId: string;
+  loaded: number;
+  total: number;
+  retryAt: string | null;
+}
+
 export interface EmailOverview {
   accounts: EmailAccount[];
   folders: EmailFolder[];
   tags: EmailTag[];
   rules: EmailRule[];
+  order?: EmailOrder;
+  sync?: EmailSyncStatus[];
 }
 
 export interface EmailPerson {
@@ -179,6 +198,7 @@ export interface EmailListPage {
 export interface EmailThreadInput {
   accountId: string;
   refs: EmailMessageRef[];
+  drafts?: boolean;
 }
 
 export interface EmailAttachment {
@@ -200,6 +220,7 @@ export interface EmailMessage {
   starred: boolean;
   outgoing: boolean;
   attachments: EmailAttachment[];
+  draft?: boolean;
 }
 
 export interface EmailThread {
@@ -259,6 +280,8 @@ export type EmailChange =
   | { kind: "tag-create"; name: string; hue: number }
   | { kind: "tag-update"; tagId: string; name?: string; hue?: number }
   | { kind: "tag-delete"; tagId: string }
+  | { kind: "tag-order"; tagIds: string[] }
+  | { kind: "folder-order"; accountId: string; paths: string[] }
   | { kind: "rule-set"; accountId: string; address: string; folderPath: string | null };
 
 export type EmailChangeKind = EmailChange["kind"];
@@ -275,9 +298,42 @@ export interface EmailSendInput {
   subject: string;
   text: string;
   replyTo: EmailMessageRef | null;
+  draft?: EmailMessageRef;
 }
 
 export type EmailSendResult = { ok: true } | { ok: false; error: EmailErrorCode };
+
+const EMAIL_DRAFT_FOLDER_NAMES: readonly string[] = ["drafts", "draft"];
+
+function isTopLevelFolder(folder: EmailFolder): boolean {
+  return folder.parentPath === null || folder.parentPath.toUpperCase() === "INBOX";
+}
+
+export function emailDraftsFolder(folders: readonly EmailFolder[], accountId: string): EmailFolder | undefined {
+  const own = folders.filter((folder) => folder.accountId === accountId && folder.selectable);
+  return (
+    own.find((folder) => folder.role === "drafts") ??
+    own.find((folder) => isTopLevelFolder(folder) && EMAIL_DRAFT_FOLDER_NAMES.includes(folder.name.toLowerCase()))
+  );
+}
+
+export interface EmailDraftInput {
+  accountId: string;
+  from: string;
+  to: string[];
+  cc: string[];
+  subject: string;
+  text: string;
+  replyTo: EmailMessageRef | null;
+  replaces: EmailMessageRef | null;
+}
+
+export type EmailDraftResult = { ok: true; ref: EmailMessageRef } | { ok: false; error: EmailErrorCode };
+
+export interface EmailDraftRef {
+  accountId: string;
+  ref: EmailMessageRef;
+}
 
 export interface EmailEnhanceInput {
   text: string;
@@ -449,13 +505,53 @@ export function isEmailSettings(value: unknown): value is EmailSettings {
   return isDynamicRecord(value) && hasOnly(value, ["enabled"]) && isBoolean(value.enabled);
 }
 
+function isFolderPaths(value: unknown): value is string[] {
+  return isListOf(value, EMAIL_LIMITS.folders, isFolderPath) && new Set(value).size === value.length;
+}
+
+export function isEmailFolderPlace(value: unknown): value is EmailFolderPlace {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "path"]) &&
+    isIdentifier(value.accountId) &&
+    isFolderPath(value.path)
+  );
+}
+
+export function isEmailOrder(value: unknown): value is EmailOrder {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["tags", "folders"]) &&
+    isTagIds(value.tags) &&
+    isListOf(value.folders, EMAIL_LIMITS.folders * EMAIL_LIMITS.accounts, isEmailFolderPlace)
+  );
+}
+
+export function isEmailSyncStatus(value: unknown): value is EmailSyncStatus {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "loaded", "total", "retryAt"]) &&
+    isIdentifier(value.accountId) &&
+    isCount(value.loaded) &&
+    isCount(value.total) &&
+    value.loaded <= value.total &&
+    isNullable(value.retryAt, isTimestamp)
+  );
+}
+
+export function isEmailSyncStatusList(value: unknown): value is EmailSyncStatus[] {
+  return isListOf(value, EMAIL_LIMITS.accounts, isEmailSyncStatus);
+}
+
 export function isEmailOverview(value: unknown): value is EmailOverview {
   return (
     isDynamicRecord(value) &&
     isListOf(value.accounts, EMAIL_LIMITS.accounts, isEmailAccount) &&
     isListOf(value.folders, EMAIL_LIMITS.folders * EMAIL_LIMITS.accounts, isEmailFolder) &&
     isListOf(value.tags, EMAIL_LIMITS.tags, isEmailTag) &&
-    isListOf(value.rules, EMAIL_LIMITS.rules, isEmailRule)
+    isListOf(value.rules, EMAIL_LIMITS.rules, isEmailRule) &&
+    isOptional(value.order, isEmailOrder) &&
+    isOptional(value.sync, isEmailSyncStatusList)
   );
 }
 
@@ -528,9 +624,10 @@ export function isEmailListPage(value: unknown): value is EmailListPage {
 export function isEmailThreadInput(value: unknown): value is EmailThreadInput {
   return (
     isDynamicRecord(value) &&
-    hasOnly(value, ["accountId", "refs"]) &&
+    hasOnly(value, ["accountId", "refs", "drafts"]) &&
     isIdentifier(value.accountId) &&
-    isFilledRefs(value.refs)
+    isFilledRefs(value.refs) &&
+    isOptional(value.drafts, isBoolean)
   );
 }
 
@@ -557,7 +654,8 @@ function isMessage(value: unknown): value is EmailMessage {
     isBoolean(value.unread) &&
     isBoolean(value.starred) &&
     isBoolean(value.outgoing) &&
-    isListOf(value.attachments, EMAIL_LIMITS.attachments, isAttachment)
+    isListOf(value.attachments, EMAIL_LIMITS.attachments, isAttachment) &&
+    isOptional(value.draft, isBoolean)
   );
 }
 
@@ -655,6 +753,8 @@ const CHANGE_KEYS: Record<EmailChangeKind, readonly string[]> = {
   "tag-create": ["name", "hue"],
   "tag-update": ["tagId", "name", "hue"],
   "tag-delete": ["tagId"],
+  "tag-order": ["tagIds"],
+  "folder-order": ["accountId", "paths"],
   "rule-set": ["accountId", "address", "folderPath"],
 };
 
@@ -672,6 +772,8 @@ const CHANGE_KINDS: readonly EmailChangeKind[] = [
   "tag-create",
   "tag-update",
   "tag-delete",
+  "tag-order",
+  "folder-order",
   "rule-set",
 ];
 
@@ -716,6 +818,10 @@ function isChangeBody(value: DynamicRecord, kind: EmailChangeKind): boolean {
       );
     case "tag-delete":
       return isIdentifier(value.tagId);
+    case "tag-order":
+      return isTagIds(value.tagIds);
+    case "folder-order":
+      return isIdentifier(value.accountId) && isFolderPaths(value.paths);
     case "rule-set":
       return (
         isIdentifier(value.accountId) && isEmailAddress(value.address) && isNullable(value.folderPath, isFolderPath)
@@ -737,7 +843,7 @@ export function isEmailApplyResult(value: unknown): value is EmailApplyResult {
 export function isEmailSendInput(value: unknown): value is EmailSendInput {
   return (
     isDynamicRecord(value) &&
-    hasOnly(value, ["accountId", "from", "to", "cc", "subject", "text", "replyTo"]) &&
+    hasOnly(value, ["accountId", "from", "to", "cc", "subject", "text", "replyTo", "draft"]) &&
     isIdentifier(value.accountId) &&
     isEmailAddress(value.from) &&
     isListOf(value.to, EMAIL_LIMITS.recipients, isEmailAddress) &&
@@ -745,7 +851,38 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
     isListOf(value.cc, EMAIL_LIMITS.recipients, isEmailAddress) &&
     isBoundedString(value.subject, EMAIL_LIMITS.subject) &&
     isBoundedString(value.text, EMAIL_LIMITS.text) &&
-    isNullable(value.replyTo, isEmailMessageRef)
+    isNullable(value.replyTo, isEmailMessageRef) &&
+    isOptional(value.draft, isEmailMessageRef)
+  );
+}
+
+export function isEmailDraftInput(value: unknown): value is EmailDraftInput {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "from", "to", "cc", "subject", "text", "replyTo", "replaces"]) &&
+    isIdentifier(value.accountId) &&
+    isEmailAddress(value.from) &&
+    isListOf(value.to, EMAIL_LIMITS.recipients, isEmailAddress) &&
+    isListOf(value.cc, EMAIL_LIMITS.recipients, isEmailAddress) &&
+    isBoundedString(value.subject, EMAIL_LIMITS.subject) &&
+    isBoundedString(value.text, EMAIL_LIMITS.text) &&
+    isNullable(value.replyTo, isEmailMessageRef) &&
+    isNullable(value.replaces, isEmailMessageRef)
+  );
+}
+
+export function isEmailDraftResult(value: unknown): value is EmailDraftResult {
+  if (!isDynamicRecord(value)) return false;
+  if (value.ok === false) return isErrorCode(value.error);
+  return value.ok === true && isEmailMessageRef(value.ref);
+}
+
+export function isEmailDraftRef(value: unknown): value is EmailDraftRef {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "ref"]) &&
+    isIdentifier(value.accountId) &&
+    isEmailMessageRef(value.ref)
   );
 }
 

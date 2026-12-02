@@ -7,6 +7,7 @@ import {
   type EmailFolder,
   type EmailFolderRole,
   type EmailMessage,
+  type EmailMessageRef,
   type EmailOverview,
   type EmailOwner,
   type EmailPerson,
@@ -14,12 +15,13 @@ import {
   type EmailSendInput,
   type EmailTag,
   type EmailThreadSummary,
+  emailDraftsFolder,
   isEmailAddress,
   ownsEmailAddress,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 
-export const EMAIL_SYSTEM_PLACES = ["inbox", "unread", "starred", "sent", "archive"] as const;
+export const EMAIL_SYSTEM_PLACES = ["inbox", "unread", "starred", "drafts", "sent", "archive"] as const;
 export type EmailSystemPlace = (typeof EMAIL_SYSTEM_PLACES)[number];
 
 export type EmailPlace =
@@ -51,6 +53,18 @@ export interface EmailData {
   threadLoading: boolean;
 }
 
+export type EmailDraftStatus = "saving" | "saved" | "failed";
+
+export interface EmailDraftContent {
+  accountId: string;
+  from: string;
+  to: string[];
+  cc: string[];
+  subject: string;
+  text: string;
+  replyTo: EmailMessageRef | null;
+}
+
 export interface EmailFlagsChange {
   seen?: boolean;
   flagged?: boolean;
@@ -59,6 +73,9 @@ export interface EmailFlagsChange {
 export interface EmailModel {
   readonly data: EmailData;
   readonly canManage: boolean;
+  readonly canReorder: boolean;
+  reorderTags(tagIds: string[]): void;
+  reorderFolders(accountId: string, paths: string[]): void;
   setPlace(place: EmailPlace): void;
   setQuery(query: string): void;
   loadMore(): void;
@@ -81,7 +98,13 @@ export interface EmailModel {
   addAccount(input: EmailAccountInput): Promise<EmailErrorCode | null>;
   removeAccount(accountId: string): void;
   setAliases(accountId: string, change: { aliases: readonly string[]; catchAll: boolean }): Promise<boolean>;
-  send(input: EmailSendInput, restore: () => void): void;
+  send(input: EmailSendInput, restore: () => void, draft?: string): void;
+  readonly drafts: boolean;
+  draftStatus(draft: string): EmailDraftStatus | null;
+  saveDraft(draft: string, content: EmailDraftContent | null): void;
+  adoptDraft(draft: string, accountId: string, ref: EmailMessageRef): void;
+  discardDraft(draft: string): void;
+  closeDraft(draft: string): void;
   openUrl(url: string): void;
 }
 
@@ -100,6 +123,7 @@ export const EMAIL_PLACE_NAMES = {
   inbox: "email.place.inbox",
   unread: "email.place.unread",
   starred: "email.place.starred",
+  drafts: "email.place.drafts",
   sent: "email.place.sent",
   archive: "email.place.archive",
 } as const satisfies Record<EmailSystemPlace, AppTextKey>;
@@ -246,6 +270,7 @@ const PLACE_ROLES: Record<EmailSystemPlace, EmailFolderRole[]> = {
   inbox: ["inbox"],
   unread: ["inbox"],
   starred: ["flagged"],
+  drafts: ["drafts"],
   sent: ["sent"],
   archive: ["archive", "all"],
 };
@@ -273,6 +298,11 @@ export function placeSources(overview: EmailOverview, place: EmailPlace): EmailF
     return accounts.flatMap((account) => {
       const flagged = roleFolder(overview, account.id, "flagged");
       return flagged?.selectable ? [flagged] : taggedSources(overview, account.id);
+    });
+  if (place.kind === "drafts")
+    return accounts.flatMap((account) => {
+      const drafts = emailDraftsFolder(overview.folders, account.id);
+      return drafts ? [drafts] : [];
     });
   const roles = PLACE_ROLES[place.kind];
   return accounts.flatMap((account) => {
@@ -303,8 +333,33 @@ export function ruleOf(overview: EmailOverview | null, accountId: string, addres
   return overview?.rules.find((rule) => rule.accountId === accountId && rule.address.toLowerCase() === lower);
 }
 
+function inOrder<T>(
+  items: readonly T[],
+  order: readonly string[],
+  key: (item: T) => string,
+  name: (item: T) => string,
+) {
+  const rank = new Map(order.map((id, index) => [id, index]));
+  return [...items].sort((left, right) => {
+    const leftRank = rank.get(key(left)) ?? order.length;
+    const rightRank = rank.get(key(right)) ?? order.length;
+    return leftRank === rightRank ? name(left).localeCompare(name(right)) : leftRank - rightRank;
+  });
+}
+
 export function sortedTags(overview: EmailOverview | null): EmailTag[] {
-  return [...(overview?.tags ?? [])].sort((left, right) => left.name.localeCompare(right.name));
+  return inOrder(
+    overview?.tags ?? [],
+    overview?.order?.tags ?? [],
+    (tag) => tag.id,
+    (tag) => tag.name,
+  );
+}
+
+export function movedTo<T>(items: readonly T[], item: T, index: number): T[] {
+  const rest = items.filter((entry) => entry !== item);
+  rest.splice(Math.max(0, Math.min(index, rest.length)), 0, item);
+  return rest;
 }
 
 export interface EmailFolderEntry {
@@ -313,10 +368,11 @@ export interface EmailFolderEntry {
   depth: number;
 }
 
-export function folderTree(overview: EmailOverview | null, accountId: string): EmailFolderEntry[] {
+export function folderTree(overview: EmailOverview | null, accountId: string, withDrafts: boolean): EmailFolderEntry[] {
   const folders = (overview?.folders ?? []).filter((folder) => folder.accountId === accountId);
   const byPath = new Map(folders.map((folder) => [folder.path, folder]));
-  const custom = folders.filter((folder) => folder.role === null);
+  const drafts = withDrafts ? emailDraftsFolder(folders, accountId)?.path : undefined;
+  const custom = folders.filter((folder) => folder.role === null && folder.path !== drafts);
   const shown = new Set<string>();
   for (const folder of custom) {
     if (!folder.selectable) continue;
@@ -335,11 +391,17 @@ export function folderTree(overview: EmailOverview | null, accountId: string): E
     return null;
   };
   const entries = custom.filter((folder) => shown.has(folder.path));
+  const order = (overview?.order?.folders ?? [])
+    .filter((place) => place.accountId === accountId)
+    .map((place) => place.path);
   const list: EmailFolderEntry[] = [];
   const walk = (parent: string | null, depth: number) => {
-    const children = entries
-      .filter((folder) => parentOf(folder) === parent)
-      .sort((left, right) => left.name.localeCompare(right.name));
+    const children = inOrder(
+      entries.filter((folder) => parentOf(folder) === parent),
+      order,
+      (folder) => folder.path,
+      (folder) => folder.name,
+    );
     for (const folder of children) {
       list.push({ folder, parent, depth });
       walk(folder.path, depth + 1);
@@ -419,6 +481,26 @@ export function replyFrom(account: EmailOwner, messages: readonly EmailMessage[]
     replyFromWith(account, messages, canSendFromEmailAddress) ??
     account.address
   );
+}
+
+export function isDraftsFolder(overview: EmailOverview | null, accountId: string, path: string): boolean {
+  return overview !== null && emailDraftsFolder(overview.folders, accountId)?.path === path;
+}
+
+export function sentMessages(messages: readonly EmailMessage[]): EmailMessage[] {
+  return messages.filter((message) => message.draft !== true);
+}
+
+export function newestDraft(messages: readonly EmailMessage[]): EmailMessage | undefined {
+  return messages.findLast((message) => message.draft === true);
+}
+
+export function editableDraft(message: EmailMessage | undefined): EmailMessage | undefined {
+  return message && message.attachments.length === 0 && !message.truncated ? message : undefined;
+}
+
+export function validAddresses(list: readonly string[]): string[] {
+  return list.filter((part) => isEmailAddress(part));
 }
 
 export function replyTarget(item: EmailListItem, messages: readonly EmailMessage[]) {
