@@ -88,6 +88,7 @@ interface AgentFailure {
   reason: string | null;
   noAnswer: boolean;
   untilTurnEnds: boolean;
+  endsAt: number;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -211,8 +212,8 @@ export class UsageLimitGate {
 
   failureReason(limit: UsageLimitKey, agentId: string): string | null {
     const key = limitKey(limit.provider, limit.accountId, limit.model);
-    const own = this.#agentFailures.get(agentFailureId(agentId, key));
-    if (own) return own.reason;
+    const own = this.#agentFailures.get(agentFailureId(agentId, key))?.reason;
+    if (own) return own;
     const reason = this.#failures.get(key)?.reason;
     return reason?.agentId === agentId ? reason.text : null;
   }
@@ -225,15 +226,17 @@ export class UsageLimitGate {
     return this.#failures.get(limitKey(limit.provider, limit.accountId, limit.model))?.unlicensed === true;
   }
 
-  backupWaitEnd(backups: readonly UsageLimitKey[]): number | null {
+  backupWaitEnd(backups: readonly UsageLimitKey[], agentId: string): number | null {
     const now = Date.now();
     const ends = backups.flatMap((limit) => {
       const key = limitKey(limit.provider, limit.accountId, limit.model);
       const reached = this.#limits.get(key);
       const failure = this.#failures.get(key);
-      if (!reached && !failure) return [];
+      const own = this.#agentFailures.get(agentFailureId(agentId, key));
+      if (!reached && !failure && !own) return [];
       const endsAt = Math.max(
         failure?.endsAt ?? 0,
+        own?.endsAt ?? 0,
         reached ? (reached.resetsAt ?? Number.POSITIVE_INFINITY) * 1_000 : 0,
       );
       return endsAt > now ? [endsAt] : [];
@@ -297,7 +300,6 @@ export class UsageLimitGate {
       if (at + PROVIDER_FAILURE_HOLD_MS <= now) this.#agentFailedAt.delete(earlier);
     const repeated = this.#agentFailedAt.has(id);
     this.#agentFailedAt.set(id, now);
-    if (this.#forgetReturnHold(key)) this.#wakeReturning(provider, turnModel);
     if (this.#tries.get(agentId) === key) this.#tries.delete(agentId);
     const previous = this.#agentFailures.get(id);
     if (previous) clearTimeout(previous.timer);
@@ -307,6 +309,7 @@ export class UsageLimitGate {
       reason,
       noAnswer,
       untilTurnEnds: !repeated,
+      endsAt: now + PROVIDER_FAILURE_HOLD_MS,
       timer: setTimeout(() => this.#releaseAgentFailure(id), PROVIDER_FAILURE_HOLD_MS),
     });
     this.#hooks.emitRuntimeSnapshot();

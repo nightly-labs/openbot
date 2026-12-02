@@ -220,7 +220,7 @@ function safetyBlockText(providerId: AgentProviderId, reason: string, dropped: b
     : sourceText("error.provider.codexSafetyBlockedKept", { provider, reason });
 }
 
-function isRefusedGeminiToken(provider: string | undefined, message: string): boolean {
+export function isRefusedGeminiToken(provider: string | undefined, message: string): boolean {
   return provider === "antigravity" && GEMINI_INVALID_CREDENTIALS.test(message);
 }
 
