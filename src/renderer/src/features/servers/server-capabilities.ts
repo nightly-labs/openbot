@@ -36,6 +36,7 @@ export function serverSupportsCapability(
       capability === "browser-user-control" ||
       capability === "browser-sign-in" ||
       capability === "browser-http-sign-in" ||
+      capability === "browser-element-notes" ||
       capability === "mcp-servers-v1" ||
       capability === "mcp-sign-in-v1" ||
       capability === "mcp-sign-in-app-v1" ||
