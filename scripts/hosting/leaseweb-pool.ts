@@ -41,6 +41,7 @@ const AUTH_API = resolve(import.meta.dirname, "../../apps/auth-api");
 const LEASEWEB_API = "https://api.leaseweb.com/publicCloud/v1/vps";
 const POOL_REFERENCE = "pool";
 const LEGACY_POOL_REFERENCE = "pool-free";
+const TEST_MACHINE_REFERENCE = /^pool-test-\d{2}$/u;
 const isPoolReference = (reference: string | null) =>
   reference === POOL_REFERENCE || reference === LEGACY_POOL_REFERENCE;
 const isOwnerReference = (reference: string) => {
@@ -70,6 +71,10 @@ const SANDBOX_PATTERN = /^bx_[a-z0-9]{4,40}$/u;
 const STATE_PATTERN = /^[a-z_]{1,32}$/u;
 const VERSION_PATTERN = /^\d+\.\d+\.\d+$/u;
 const PRODUCT_OF_PLAN: Record<BillingPlanId, string> = { starter: "VPS01", standard: "VPS02", pro: "VPS03" };
+const PRODUCT_OF_PLAN_SQL = `CASE h.plan ${Object.entries(PRODUCT_OF_PLAN)
+  .map(([plan, product]) => `WHEN '${plan}' THEN '${product}'`)
+  .join(" ")} END`;
+const MOVE_AFTER_NO_USE_MS = 7 * 60_000;
 const AUTH_API_URL = {
   production: "https://api.openbot.run",
   test: "https://openbot-auth-api-test.internal9671.workers.dev",
@@ -162,6 +167,14 @@ const archiveRowSchema = workRowSchema.extend({
   subscription: z.string().regex(SUBSCRIPTION_PATTERN).nullable(),
 });
 type ArchiveRow = z.infer<typeof archiveRowSchema>;
+const planMoveRowSchema = workRowSchema.extend({
+  plan: z.enum(BILLING_PLAN_IDS),
+  currency: z.string(),
+  product: z.string().regex(PRODUCT_PATTERN),
+  email: z.string().nullable(),
+});
+type PlanMoveRow = z.infer<typeof planMoveRowSchema>;
+type UploadedArchive = { objectKey: string; versionId: string; bytes: number };
 const storedArchiveSchema = z.object({
   object_key: z.string().regex(OBJECT_KEY_PATTERN),
   version_id: z.string().regex(ARCHIVE_VALUE_PATTERN),
@@ -214,6 +227,7 @@ interface MachineState {
   enabled: string;
   data: boolean;
   hostKey: string;
+  authApi: string;
 }
 const MACHINE_STATE = `v=$(sed -n 's/^X-AppImage-Version=//p' /opt/OpenBot/app/*.desktop 2>/dev/null | head -n 1)
 echo "version=$v"
@@ -221,7 +235,8 @@ echo "user=$(cat /opt/OpenBot/hosted/service-user 2>/dev/null || true)"
 echo "ids=$(id -u user 2>/dev/null || true):$(id -g user 2>/dev/null || true)"
 echo "enabled=$(systemctl is-enabled openbot.service 2>/dev/null || true)"
 if [ -e /home/user/.config/OpenBot ] || [ -e /home/user/.config/openbot-hosted ] || [ -e /srv/openbot-hosted/keyrings ] || [ -e /srv/openbot-keyring ]; then echo data=yes; else echo data=no; fi
-echo "hostkey=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"`;
+echo "hostkey=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+echo "authapi=$(sed -n 's/^OPENBOT_AUTH_API_URL=//p' /opt/OpenBot/hosted/openbot.env 2>/dev/null | head -n 1)"`;
 
 const CUSTOM_STATE = `export LC_ALL=C
 echo "hostname=$(hostname)"
@@ -513,6 +528,18 @@ class Pool {
     );
   }
 
+  #testMachine(reference: string | null): boolean {
+    return this.#testDatabase && reference !== null && TEST_MACHINE_REFERENCE.test(reference);
+  }
+
+  #authApiUrl(): string {
+    return this.#testDatabase ? AUTH_API_URL.test : AUTH_API_URL.production;
+  }
+
+  #poolMachine(reference: string | null): boolean {
+    return isPoolReference(reference) || this.#testMachine(reference);
+  }
+
   #rows<Row>(sql: string, schema: z.ZodType<Row>): Row[] {
     return z.array(schema).parse(d1Statement(sql, this.#database).results);
   }
@@ -556,6 +583,7 @@ class Pool {
   }
 
   async #setReference(machine: Vps, reference: string) {
+    if (this.#testMachine(machine.reference)) return;
     const response = await this.#leaseweb(machine.key, `/${machine.id}`, {
       method: "PUT",
       body: JSON.stringify({ reference }),
@@ -576,7 +604,22 @@ class Pool {
         `desired_state = 'stopped' AND observed_state NOT IN ('stopped', 'deleted') AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0)`,
       ),
       start: query(
-        `desired_state = 'running' AND observed_state NOT IN ('running', 'deleted') AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0)`,
+        `desired_state = 'running' AND observed_state NOT IN ('running', 'deleted')
+           AND NOT (move_started_at IS NOT NULL AND observed_state = 'stopping')
+           AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0)`,
+      ),
+      move: this.#rows(
+        `SELECT h.server_id, h.operator_host, h.plan, h.currency, o.product,
+           (SELECT u.email FROM users u WHERE u.id = h.owner_user_id) AS email
+         FROM hosted_servers h JOIN operator_hosts o ON o.host_id = h.operator_host
+         WHERE h.desired_state = 'running' AND h.deletion_scheduled_at IS NULL
+           AND o.product < ${PRODUCT_OF_PLAN_SQL}
+           AND (h.move_started_at IS NOT NULL OR (h.observed_state = 'running' AND (h.move_requested_at IS NOT NULL
+             OR COALESCE(h.last_active_at, 0) <= ${literal(Date.now() - MOVE_AFTER_NO_USE_MS)})))
+           AND NOT EXISTS(SELECT 1 FROM hosted_server_archives a WHERE a.server_id = h.server_id
+             AND a.deleted_at IS NULL AND a.restored_at IS NULL AND a.plan_ended_at IS NOT h.move_started_at)
+         ORDER BY COALESCE(h.move_started_at, h.updated_at)`,
+        planMoveRowSchema,
       ),
       reinstall: query("desired_state = 'deleted' AND observed_state = 'deleted'"),
       archive: this.#rows(
@@ -683,7 +726,7 @@ class Pool {
     for (const id of ids) {
       const machine = await this.#vps(id);
       logger.info(`VPS ${id}: ${machine.location} ${machine.product}, reference ${machine.reference ?? "none"}.`);
-      if (machine.reference !== null && !isPoolReference(machine.reference)) {
+      if (machine.reference !== null && !this.#poolMachine(machine.reference)) {
         logger.warn(`VPS ${id} has a reference that is not ${POOL_REFERENCE}. Make sure that it is free, then set it.`);
         continue;
       }
@@ -746,6 +789,7 @@ class Pool {
     for (const row of work.start) await each(row, (item) => this.#runService(item, "running"));
     for (const row of work.reinstall) await each(row, (item) => this.#reinstall(item));
     for (const row of work.archive) await each(row, (item) => this.#archive(item));
+    for (const row of work.move) await each(row, (item) => this.#moveToPlan(item));
     for (const row of this.#dueArchives()) {
       try {
         await this.#deleteStoredArchive(row);
@@ -762,6 +806,19 @@ class Pool {
     }
     if (!this.#apply) logger.info("Nothing changed. Run again with --apply.");
     if (failed > 0) throw new Error(`${failed} machines failed. Run sync again.`);
+  }
+
+  async moves() {
+    let failed = 0;
+    for (const row of this.#work().move) {
+      try {
+        await this.#moveToPlan(row);
+      } catch (error) {
+        failed += 1;
+        logger.error(`The move of server ${row.server_id} from ${row.operator_host} failed.`, toLogValue(error));
+      }
+    }
+    if (failed > 0) throw new Error(`${failed} moves failed. Run moves again.`);
   }
 
   async #nameMachines() {
@@ -791,7 +848,7 @@ class Pool {
       const id = host.replace("leaseweb:", "");
       const reference = references.get(id);
       if (reference === undefined) logger.warn(`No Leaseweb key in the environment shows VPS ${id}.`);
-      if (reference === undefined || reference === POOL_REFERENCE) continue;
+      if (reference === undefined || reference === POOL_REFERENCE || this.#testMachine(reference)) continue;
       if (reference !== LEGACY_POOL_REFERENCE && !isOwnerReference(reference)) {
         logger.warn(`Free VPS ${id} has a reference that is not of the pool. Examine it by hand.`);
         continue;
@@ -888,60 +945,18 @@ class Pool {
     const machine = await this.#vps(row.operator_host.replace("leaseweb:", ""));
     logger.info(`Archive server ${row.server_id} from VPS ${machine.id} in B2, then reinstall the VPS.`);
     if (!this.#apply) return;
-    const { b2, wrapSecret } = this.#archiveKeys();
     const host = literal(row.operator_host, HOST_ID_PATTERN);
     const server = literal(row.server_id, SERVER_ID_PATTERN);
-    this.#remote(machine, "bash -s", {
-      input: `${hostingCopy()}
-command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q age >/dev/null
-`,
-    });
     const started = Date.now();
-    const serverBytes = Number(this.#remote(machine, SERVER_BYTES, { capture: true }).trim());
-    if (!Number.isSafeInteger(serverBytes) || serverBytes <= 0)
-      throw new Error(`VPS ${machine.id} has no server data.`);
-    const objectKey = `${ARCHIVE_REGION}/${row.server_id}/${Date.now()}.tar.age`;
-    const archiveKey = newArchiveKey();
-    const uploadId = await startUpload(b2, objectKey);
-    let versionId = "";
-    let archivedBytes = 0;
-    let kept = false;
-    try {
-      const output = this.#remote(
-        machine,
-        `bash -c ${shellWord(archiveScript(MACHINE_HOSTING))} archive ${archiveKey.recipient} ${PART_BYTES}`,
-        { input: `${partUrls(b2, objectKey, uploadId, partCount(serverBytes))}\n`, capture: true },
-      );
-      const upload = uploadedParts(output);
-      if (upload.parts.length === 0 || upload.sha256 === "" || upload.parts.some((part) => part.etag !== part.md5)) {
-        throw new Error(`B2 did not get each part of server ${row.server_id} as the machine sent it.`);
-      }
-      const head = await completeUpload(b2, objectKey, uploadId, upload.parts);
-      versionId = head.versionId;
-      if (head.status !== 200 || head.size !== upload.bytes || !ARCHIVE_VALUE_PATTERN.test(versionId)) {
-        throw new Error(`B2 has ${head.size} of ${upload.bytes} bytes of the archive of server ${row.server_id}.`);
-      }
-      const wrapped = wrapArchiveKey(wrapSecret, archiveKey.identity, row.server_id, objectKey);
-      const stored = this.#write(
-        `INSERT INTO hosted_server_archives(object_key, server_id, region, bucket, version_id, size_bytes, sha256,
-           wrapped_key, plan_ended_at, delete_after, created_at)
-         SELECT ${literal(objectKey, OBJECT_KEY_PATTERN)}, server_id, '${ARCHIVE_REGION}', '${B2_BUCKET}',
-           ${literal(versionId, ARCHIVE_VALUE_PATTERN)}, ${literal(upload.bytes)}, ${literal(upload.sha256, SHA256_PATTERN)},
-           ${literal(wrapped, ARCHIVE_VALUE_PATTERN)}, plan_ended_at, plan_ended_at + ${literal(ARCHIVE_KEPT_MS)},
-           ${literal(Date.now())}
-         FROM hosted_servers WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'stopped'
-           AND plan_ended_at = ${literal(row.plan_ended_at)}`,
-      );
-      if (stored !== 1) {
-        logger.warn(`Server ${row.server_id} changed during its archive. It stays on VPS ${machine.id}.`);
-        return;
-      }
-      kept = true;
-      archivedBytes = upload.bytes;
-    } finally {
-      if (versionId === "") await abortUpload(b2, objectKey, uploadId);
-      else if (!kept) await deleteArchive(b2, objectKey, versionId).catch(() => undefined);
-    }
+    const archive = await this.#uploadArchive(
+      machine,
+      row.server_id,
+      host,
+      `desired_state = 'stopped' AND plan_ended_at = ${literal(row.plan_ended_at)}`,
+      "plan_ended_at",
+    );
+    if (!archive) return;
+    const { objectKey, versionId, bytes: archivedBytes } = archive;
     const released = this.#write(
       `UPDATE hosted_servers SET operator_host = NULL, updated_at = ${literal(Date.now())}
        WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'stopped'`,
@@ -971,6 +986,239 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
         elapsedText(Date.now() - started),
       ].join(" · "),
     );
+  }
+
+  async #moveToPlan(row: PlanMoveRow) {
+    const target = PRODUCT_OF_PLAN[row.plan];
+    if (!this.#moveCandidates(target, row.currency).some((id) => this.#isReady(id))) {
+      logger.warn(
+        `Server ${row.server_id} has the ${row.plan} plan on a ${row.product}. The pool has no ready ${target}, so it moves at a later sync.`,
+      );
+      return;
+    }
+    const machine = await this.#vps(row.operator_host.replace("leaseweb:", ""));
+    const notCopied = this.#notCopied(machine);
+    if (notCopied.length > 0) {
+      logger.warn(
+        `Server ${row.server_id} has the ${row.plan} plan on a ${row.product}, but VPS ${machine.id} has ${notCopied.join(", ")} that the move does not copy. It stays there. Examine it by hand.`,
+      );
+      return;
+    }
+    logger.info(`Move server ${row.server_id} (${row.plan}) from VPS ${machine.id} (${row.product}) to a ${target}.`);
+    if (!this.#apply) return;
+    const host = literal(row.operator_host, HOST_ID_PATTERN);
+    const server = literal(row.server_id, SERVER_ID_PATTERN);
+    const started = Date.now();
+    const marked = this.#write(
+      `UPDATE hosted_servers SET move_started_at = COALESCE(move_started_at, ${literal(started)}),
+         move_requested_at = NULL, observed_state = 'stopping', updated_at = ${literal(started)}
+       WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'running'`,
+    );
+    if (marked !== 1) {
+      logger.warn(`Server ${row.server_id} changed. Run sync again.`);
+      return;
+    }
+    const stored = this.#moveArchive(server);
+    let archive: UploadedArchive | null = stored;
+    if (stored && this.#ranSince(machine, stored.createdAt)) {
+      logger.warn(`OpenBot ran on VPS ${machine.id} after the archive of server ${row.server_id}. Make a new archive.`);
+      await this.#deleteStoredArchive({
+        object_key: stored.objectKey,
+        version_id: stored.versionId,
+        server_id: row.server_id,
+      });
+      archive = null;
+    }
+    if (!archive) {
+      try {
+        this.#remote(machine, "touch /run/openbot-pre-stop && systemctl stop openbot.service");
+        archive = await this.#uploadArchive(
+          machine,
+          row.server_id,
+          host,
+          "desired_state = 'running' AND move_started_at IS NOT NULL",
+          "move_started_at",
+        );
+      } catch (error) {
+        this.#undoMove(machine, host, server);
+        throw error;
+      }
+    }
+    if (!archive) {
+      this.#undoMove(machine, host, server);
+      return;
+    }
+    const released = this.#write(
+      `UPDATE hosted_servers SET operator_host = NULL, observed_state = 'awaiting_payment', updated_at = ${literal(Date.now())}
+       WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'running'
+         AND move_started_at IS NOT NULL`,
+    );
+    if (released !== 1) {
+      logger.warn(`Server ${row.server_id} changed after its archive. It stays on VPS ${machine.id}.`);
+      await this.#deleteStoredArchive({
+        object_key: archive.objectKey,
+        version_id: archive.versionId,
+        server_id: row.server_id,
+      });
+      this.#undoMove(machine, host, server);
+      return;
+    }
+    this.#write(`UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL WHERE host_id = ${host}`);
+    try {
+      await this.#setReference(machine, POOL_REFERENCE);
+      await this.#erase(machine);
+    } catch (error) {
+      throw new Error(
+        `Server ${row.server_id} is in B2 and restores on a ${target}, but VPS ${machine.id} still has its data. Run prepare --reinstall for it.`,
+        { cause: error },
+      );
+    }
+    logger.info(`VPS ${machine.id} is free. The Worker restores server ${row.server_id} on a ${target}.`);
+    await this.#alert(
+      [
+        `🚚 **Moved** · ${row.plan} server · ${row.email === null ? "unknown account" : alertCode(row.email)}`,
+        `${row.server_id.slice(0, 8)} · ${gigabytes(archive.bytes)} in B2`,
+        `${row.product} → ${target}`,
+        `VPS ${machine.id} free`,
+        elapsedText(Date.now() - started),
+      ].join(" · "),
+    );
+  }
+
+  #ranSince(machine: Vps, since: number): boolean {
+    const started = this.#remote(
+      machine,
+      `touch /run/openbot-pre-stop && systemctl stop openbot.service
+at=$(systemctl show openbot.service -p ActiveEnterTimestamp --value)
+if [ -n "$at" ]; then date -d "$at" +%s; else echo 0; fi`,
+      { capture: true },
+    ).trim();
+    if (!/^\d+$/u.test(started)) throw new Error(`VPS ${machine.id} did not give the last start of OpenBot.`);
+    return Number(started) * 1000 >= since;
+  }
+
+  #moveArchive(server: string): (UploadedArchive & { createdAt: number }) | null {
+    const stored = this.#rows(
+      `SELECT a.object_key, a.version_id, a.size_bytes, a.created_at FROM hosted_server_archives a
+       JOIN hosted_servers h ON h.server_id = a.server_id
+       WHERE a.server_id = ${server} AND a.deleted_at IS NULL AND a.restored_at IS NULL
+         AND a.plan_ended_at = h.move_started_at`,
+      z.object({
+        object_key: z.string().regex(OBJECT_KEY_PATTERN),
+        version_id: z.string().regex(ARCHIVE_VALUE_PATTERN),
+        size_bytes: z.number(),
+        created_at: z.number(),
+      }),
+    )[0];
+    return stored
+      ? {
+          objectKey: stored.object_key,
+          versionId: stored.version_id,
+          bytes: stored.size_bytes,
+          createdAt: stored.created_at,
+        }
+      : null;
+  }
+
+  #notCopied(machine: Vps): string[] {
+    const output = this.#remote(machine, "bash -s", {
+      input: `${hostingCopy()}
+bash ${MACHINE_HOSTING}/move-from-boat.sh packages 2>/dev/null && echo checked=yes
+echo "containers=$(find /var/lib/docker/containers -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)"
+`,
+      capture: true,
+    }).split("\n");
+    const units = output.flatMap((line) => /^unit=(\S+)$/u.exec(line)?.[1] ?? []);
+    const folders = output.flatMap((line) => /^folder=(\/\S.*)$/u.exec(line)?.[1] ?? []);
+    const containers = Number(output.flatMap((line) => /^containers=(\d+)$/u.exec(line)?.[1] ?? [])[0]);
+    if (!output.includes("checked=yes") || !Number.isInteger(containers))
+      return ["an unknown state (the check did not complete)"];
+    return [
+      ...(units.length > 0 ? [`systemd units ${units.join(", ")}`] : []),
+      ...(folders.length > 0 ? [`files of the customer in ${folders.join(", ")}`] : []),
+      ...(containers > 0 ? [`${containers} Docker containers`] : []),
+    ];
+  }
+
+  #undoMove(machine: Vps, host: string, server: string) {
+    this.#write(
+      `UPDATE hosted_servers SET move_started_at = NULL,
+         observed_state = CASE WHEN desired_state = 'running' THEN 'starting' ELSE observed_state END,
+         updated_at = ${literal(Date.now())}
+       WHERE server_id = ${server} AND operator_host = ${host} AND move_started_at IS NOT NULL`,
+    );
+    const running = this.#rows(
+      `SELECT server_id FROM hosted_servers WHERE server_id = ${server} AND operator_host = ${host}
+         AND desired_state = 'running'`,
+      z.object({ server_id: z.string() }),
+    );
+    this.#remote(
+      machine,
+      running.length > 0
+        ? "rm -f /run/openbot-pre-stop && systemctl start openbot.service"
+        : "rm -f /run/openbot-pre-stop",
+    );
+  }
+
+  async #uploadArchive(
+    machine: Vps,
+    serverId: string,
+    host: string,
+    storeWhere: string,
+    keptFrom: string,
+  ): Promise<UploadedArchive | null> {
+    const { b2, wrapSecret } = this.#archiveKeys();
+    const server = literal(serverId, SERVER_ID_PATTERN);
+    this.#remote(machine, "bash -s", {
+      input: `${hostingCopy()}
+command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q age >/dev/null
+`,
+    });
+    const serverBytes = Number(this.#remote(machine, SERVER_BYTES, { capture: true }).trim());
+    if (!Number.isSafeInteger(serverBytes) || serverBytes <= 0)
+      throw new Error(`VPS ${machine.id} has no server data.`);
+    const objectKey = `${ARCHIVE_REGION}/${serverId}/${Date.now()}.tar.age`;
+    const archiveKey = newArchiveKey();
+    const uploadId = await startUpload(b2, objectKey);
+    let versionId = "";
+    let archivedBytes = 0;
+    let kept = false;
+    try {
+      const output = this.#remote(
+        machine,
+        `bash -c ${shellWord(archiveScript(MACHINE_HOSTING))} archive ${archiveKey.recipient} ${PART_BYTES}`,
+        { input: `${partUrls(b2, objectKey, uploadId, partCount(serverBytes))}\n`, capture: true },
+      );
+      const upload = uploadedParts(output);
+      if (upload.parts.length === 0 || upload.sha256 === "" || upload.parts.some((part) => part.etag !== part.md5)) {
+        throw new Error(`B2 did not get each part of server ${serverId} as the machine sent it.`);
+      }
+      const head = await completeUpload(b2, objectKey, uploadId, upload.parts);
+      versionId = head.versionId;
+      if (head.status !== 200 || head.size !== upload.bytes || !ARCHIVE_VALUE_PATTERN.test(versionId)) {
+        throw new Error(`B2 has ${head.size} of ${upload.bytes} bytes of the archive of server ${serverId}.`);
+      }
+      const wrapped = wrapArchiveKey(wrapSecret, archiveKey.identity, serverId, objectKey);
+      const stored = this.#write(
+        `INSERT INTO hosted_server_archives(object_key, server_id, region, bucket, version_id, size_bytes, sha256,
+           wrapped_key, plan_ended_at, delete_after, created_at)
+         SELECT ${literal(objectKey, OBJECT_KEY_PATTERN)}, server_id, '${ARCHIVE_REGION}', '${B2_BUCKET}',
+           ${literal(versionId, ARCHIVE_VALUE_PATTERN)}, ${literal(upload.bytes)}, ${literal(upload.sha256, SHA256_PATTERN)},
+           ${literal(wrapped, ARCHIVE_VALUE_PATTERN)}, ${keptFrom}, ${keptFrom} + ${literal(ARCHIVE_KEPT_MS)},
+           ${literal(Date.now())}
+         FROM hosted_servers WHERE server_id = ${server} AND operator_host = ${host} AND ${storeWhere}`,
+      );
+      if (stored !== 1) {
+        logger.warn(`Server ${serverId} changed during its archive. It stays on VPS ${machine.id}.`);
+        return null;
+      }
+      kept = true;
+      archivedBytes = upload.bytes;
+    } finally {
+      if (versionId === "") await abortUpload(b2, objectKey, uploadId);
+      else if (!kept) await deleteArchive(b2, objectKey, versionId).catch(() => undefined);
+    }
+    return { objectKey, versionId, bytes: archivedBytes };
   }
 
   async #alert(text: string) {
@@ -1102,6 +1350,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       enabled: values.get("enabled") ?? "",
       data: values.get("data") !== "no",
       hostKey: values.get("hostkey") ?? "",
+      authApi: values.get("authapi") ?? "",
     };
   }
 
@@ -1118,7 +1367,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     );
     if (used[0]) throw new Error(`VPS ${id} has server ${used[0].server_id}. It is not free.`);
     const machine = await this.#vps(id);
-    if (!isPoolReference(machine.reference))
+    if (!this.#poolMachine(machine.reference))
       throw new Error(`VPS ${id} does not have the reference ${POOL_REFERENCE}.`);
     if (product && machine.product !== product) {
       throw new Error(`VPS ${id} is a ${machine.product}, and this plan needs a ${product}.`);
@@ -1299,16 +1548,25 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     for (const id of ids) {
       const machine = await this.#freeMachine(id);
       const state = this.#machineState(machine);
-      const erase = Boolean(state?.user && state.data);
+      const otherService = Boolean(state?.user && state.authApi && state.authApi !== this.#authApiUrl());
+      const unknown = state === null && reinstall;
+      const erase = unknown || Boolean(state?.user && (state.data || otherService));
       const upgrade = Boolean(state?.user && !state.data && isOlder(state.version, release.version));
       if (erase && !reinstall) {
         logger.warn(
-          `VPS ${id} is free and has the data of a server: a first start that failed, or a move that went back. ` +
-            "It is not changed. Run prepare with --reinstall to erase its disk.",
+          otherService
+            ? `VPS ${id} is free and is installed for another account service. It is not changed. ` +
+                "Run prepare with --reinstall to erase its disk."
+            : `VPS ${id} is free and has the data of a server: a first start that failed, or a move that went back. ` +
+                "It is not changed. Run prepare with --reinstall to erase its disk.",
         );
         continue;
       }
-      if (erase) logger.info(`VPS ${id}: erase the disk, install OpenBot ${release.version}, and restart.`);
+      if (unknown)
+        logger.info(
+          `VPS ${id}: its state is not known; erase the disk, install OpenBot ${release.version}, and restart.`,
+        );
+      else if (erase) logger.info(`VPS ${id}: erase the disk, install OpenBot ${release.version}, and restart.`);
       else if (upgrade) logger.info(`VPS ${id}: install OpenBot ${release.version} over ${state?.version}.`);
       else if (state?.user) {
         if (this.#isReady(id)) {
@@ -2205,7 +2463,7 @@ systemd-run --quiet --collect --unit=openbot-move-export bash ${SANDBOX_MOVE}/ru
 }
 
 const USAGE =
-  "Usage: leaseweb-pool.ts status | boat | free | traffic [--from=<YYYY-MM-DD>] [--to=<YYYY-MM-DD>] | add <VPS ID>... | remove <VPS ID>... | sync | prepare <VPS ID>... [--keys=<file>] [--reinstall] | move <server ID> <VPS ID | auto> [--keys=<file>] [--units=<unit>,...] [--docker] [--folders=<folder>,...] | custom <VPS ID> --owner=<email> --customer=<word> --name=<server name> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support]] [--keys=<file>] [--apply] [--env=test] | custom-plan <server ID> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support] | --remove] [--apply] [--env=test|local]";
+  "Usage: leaseweb-pool.ts status | boat | free | traffic [--from=<YYYY-MM-DD>] [--to=<YYYY-MM-DD>] | add <VPS ID>... | remove <VPS ID>... | sync | moves | prepare <VPS ID>... [--keys=<file>] [--reinstall] | move <server ID> <VPS ID | auto> [--keys=<file>] [--units=<unit>,...] [--docker] [--folders=<folder>,...] | custom <VPS ID> --owner=<email> --customer=<word> --name=<server name> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support]] [--keys=<file>] [--apply] [--env=test] | custom-plan <server ID> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support] | --remove] [--apply] [--env=test|local]";
 
 async function main(args: string[]) {
   const [command, ...operands] = args.filter((arg) => !arg.startsWith("--"));
@@ -2224,6 +2482,7 @@ async function main(args: string[]) {
   else if (command === "add" && operands.length > 0) await pool.add(operands);
   else if (command === "remove" && operands.length > 0) pool.remove(operands);
   else if (command === "sync") await pool.sync();
+  else if (command === "moves") await pool.moves();
   else if (command === "prepare" && operands.length > 0) await pool.prepare(operands, args.includes("--reinstall"));
   else if (command === "move" && operands.length === 2 && operands[0] && operands[1])
     await pool.move(

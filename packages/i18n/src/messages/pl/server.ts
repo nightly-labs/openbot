@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} nie uruchomił się na czas",
   "server.connection.sleeping": "{name} jest uśpiony",
   "server.connection.waking": "Uruchamianie: {name}",
+  "server.connection.moving": "Przenoszenie {name} na {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "Dostawca chmury ogranicza teraz nowe uruchomienia. OpenBot wkrótce spróbuje ponownie.",
@@ -179,6 +180,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Dodawanie jednorazowego klucza logowania",
   "server.hosted.detail.start.boot": "Włączanie maszyny",
   "server.hosted.detail.start.restore": "Przywracanie danych",
+  "server.hosted.detail.start.moveSave": "Zapisywanie danych",
+  "server.hosted.detail.start.moveCopy": "Kopiowanie danych na nową maszynę",
   "server.hosted.detail.start.app": "Uruchamianie OpenBot",
   "server.hosted.detail.start.wait": "Oczekiwanie na odpowiedź OpenBot",
   "server.hosted.detail.connect.signIn": "Logowanie na twoje konto",

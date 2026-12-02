@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} no se inició a tiempo",
   "server.connection.sleeping": "{name} está en reposo",
   "server.connection.waking": "Iniciando {name}",
+  "server.connection.moving": "Moviendo {name} a {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "El proveedor de la nube limita ahora los nuevos inicios. OpenBot lo intentará de nuevo pronto.",
@@ -174,6 +175,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Añadiendo una clave de inicio de sesión de un solo uso",
   "server.hosted.detail.start.boot": "Encendiendo la máquina",
   "server.hosted.detail.start.restore": "Restaurando datos",
+  "server.hosted.detail.start.moveSave": "Guardando tus datos",
+  "server.hosted.detail.start.moveCopy": "Copiando los datos a la nueva máquina",
   "server.hosted.detail.start.app": "Iniciando OpenBot",
   "server.hosted.detail.start.wait": "Esperando la respuesta de OpenBot",
   "server.hosted.detail.connect.signIn": "Iniciando sesión como tú",
