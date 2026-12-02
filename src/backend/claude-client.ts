@@ -1430,7 +1430,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       );
       if (isDynamicRecord(usage) && usage.rate_limits_available === true && !isDynamicRecord(usage.rate_limits))
         return yield* providerFailure(new Error("Claude could not read the plan usage."));
-      return yield* providerSync(() => claudeRateLimits(usage, model));
+      const rateLimits = yield* providerSync(() => claudeRateLimits(usage, model));
+      const signedInEmail = yield* providerCall(() => claudeQuery.initializationResult?.()).pipe(
+        Effect.map(claudeSignedInEmail),
+        Effect.orElseSucceed(() => undefined),
+      );
+      return signedInEmail ? { ...rateLimits, signedInEmail } : rateLimits;
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -3872,6 +3877,12 @@ function claudeEnvironment(cli: ClaudeCliInfo): NodeJS.ProcessEnv {
     ...cliPathEnvironment(cli),
     ...(cli.source === "managed" ? { DISABLE_AUTOUPDATER: "1" } : {}),
   };
+}
+
+function claudeSignedInEmail(initialization: unknown): string | undefined {
+  if (!isDynamicRecord(initialization) || !isDynamicRecord(initialization.account)) return undefined;
+  const { email } = initialization.account;
+  return isString(email) && email.length > 0 ? email : undefined;
 }
 
 function claudeRateLimits(value: unknown, model: string | null): AccountRateLimitsReadResult {
