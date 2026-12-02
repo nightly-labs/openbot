@@ -12,6 +12,10 @@ import type { SmtpContactMessage, SmtpFailure, SmtpLicenseMessage, SmtpWelcomeMe
 
 export interface WorkerBindings {
   DB: D1Database;
+  BILLING_DB?: D1Database;
+  BILLING_D1_MODE?: string;
+  BILLING_D1_COMPARE_SAMPLE?: string;
+  BILLING_D1_BACKFILL_ROWS?: string;
   CF_VERSION_METADATA?: WorkerVersionMetadata;
   AVATARS: R2Bucket;
   SKILLS: R2Bucket;
@@ -86,6 +90,9 @@ export interface WorkerBindings {
   ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   ACCOUNT_LIVE_MODE?: string;
   ACCOUNT_LIVE_TICKETS?: string;
+  SESSION_TRUTH_MODE?: string;
+  SESSION_TRUTH_COMPARE_SAMPLE?: string;
+  SESSION_TRUTH_SWEEP_USERS?: string;
   APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
   SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;

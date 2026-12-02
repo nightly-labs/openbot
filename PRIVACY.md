@@ -1614,7 +1614,11 @@ Network traffic can also occur when:
   that only that owner can sign the action or read its status, and a short record for each wallet
   that is being made, which it deletes after 5 minutes. The owner signs on the OpenBot page
   `nearintents.openbot.run/near/sign` in the system browser; the request is in the address fragment, which the
-  browser does not send to the server, and the page sends the signature back to OpenBot only. The
+  browser does not send to the server, and the page sends the signature back to OpenBot only. For the
+  wallet of a joined server, the owner or an admin signs in the browser of their own computer, and
+  that OpenBot app or web client tab passes the signature to the server through the Team API. In the
+  web client the page first opens `openbot.run/near/signed`, again with the signature in the address
+  fragment only. The
   agent's reason and the domain of a payment stay on this computer. The chat card and the Crypto tab
   load the icon of the payment's domain from that domain (`/favicon.ico`), with no referrer. Nothing
   else about the user's agents, conversations or files is sent to the Agent API;
@@ -2144,8 +2148,11 @@ do not revoke the sign-in at Google; remove Antigravity's access in your Google 
 apply: <https://antigravity.google/terms>.
 Gemini agents stay on this computer: OpenBot does not show them to team members.
 
-OpenBot does not read the Gemini quota and does not call Google's internal Code Assist service. It
-reads the server's token file only for the email of the Google account. Usage shows no Gemini plan usage.
+OpenBot does not call Google's internal Code Assist service. For the Usage page it runs the
+Antigravity CLI's own `/usage` command, which asks Google for the plan limits of that account. Each run
+gets a new temporary home folder with a link to the account's token file, and the folder is deleted
+after the run; OpenBot does not read or copy the token. OpenBot reads the server's token file only for
+the email of the Google account.
 
 ### Cursor
 

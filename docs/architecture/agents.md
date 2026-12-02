@@ -132,7 +132,9 @@ instructions say when a wake needs no answer. The model decides: in tests, Sonne
 a wake with nothing new, and Haiku often wrote a status line instead. The client starts the CLI with
 `CLAUDE_CODE_SILENT_TURN_REMINDER=0`: that CLI reminder tells the model, after some turns with no
 text, to say what it is doing, so the model wrote a status line on wakes that had nothing new, and
-each line notified the user (#14730). The lifecycle
+each line notified the user (#14730). It also starts the CLI with
+`CLAUDE_CODE_TODO_REMINDER_MODE=off`: after 10 turns with no task tool call, that CLI reminder told the
+model to use its task tools, and the model sometimes copied the reminder into the chat (#19252). The lifecycle
 keeps the newest quiet turns and the newest such turns in memory only, so after a restart such a turn
 shows.
 

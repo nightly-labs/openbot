@@ -247,6 +247,7 @@ export class FakeAgentApi {
   balanceRaw = 1_000n * 10n ** BigInt(USDC_DECIMALS);
   dropNextExecution = false;
   refuseCreateGrant = false;
+  failNextSubmit = false;
   proxyFailures = 0;
   usdPrice = 1;
   #server: Server | null = null;
@@ -358,6 +359,8 @@ export class FakeAgentApi {
           400,
           errorDocument("validation_failed", "request", "A new policy must set confidential to true.", false),
         );
+      const repeated = this.#repeatedFreezeCode(facts.data);
+      if (repeated) return answer(409, errorDocument(repeated, "policy", "Nothing was sent.", false));
       const generated = this.#generate(raw.data, facts.data);
       return generated ? answer(200, generated) : bad("generate-intent agent");
     }
@@ -394,6 +397,15 @@ export class FakeAgentApi {
     if (method === "POST" && (sub === "transfer" || sub === "withdraw"))
       return this.#execute(sub, agent, recorded, bodyText, grantToken, answer, drop);
     return answer(404, errorDocument("not_found", "request", "No such route.", false));
+  }
+
+  #repeatedFreezeCode(facts: z.infer<typeof generateSchema>): string | null {
+    const agent = facts.agent_id ? this.agents.get(facts.agent_id) : undefined;
+    if (!agent) return null;
+    const frozen = policyOf(agent).frozen;
+    if (facts.type === "agent_freeze" && frozen) return "wallet_already_frozen";
+    if (facts.type === "agent_unfreeze" && !frozen) return "wallet_already_unfrozen";
+    return null;
   }
 
   #generate(raw: JsonObject, facts: z.infer<typeof generateSchema>): JsonObject | null {
@@ -455,6 +467,10 @@ export class FakeAgentApi {
   }
 
   #submit(body: z.infer<typeof submitSchema>, answer: (status: number, body: Json) => Answered): Answered {
+    if (this.failNextSubmit) {
+      this.failNextSubmit = false;
+      return answer(503, errorDocument("provider_unavailable", "api", "The provider does not answer.", true));
+    }
     const intent = this.intents.get(body.correlation_id);
     if (!intent) return answer(404, errorDocument("not_found", "request", "No such intent.", false));
     if (intent.status === "SUCCESS") return answer(202, this.#statusOf(intent.correlationId));
@@ -767,6 +783,7 @@ export const fragmentSchema = z.object({
   userId: z.string().optional(),
   intent: z.object({ standard: z.literal("webauthn"), payload: webAuthnPayloadSchema }).optional(),
   port: z.number().int().optional(),
+  return: z.literal("web").optional(),
 });
 export type Fragment = z.infer<typeof fragmentSchema>;
 
