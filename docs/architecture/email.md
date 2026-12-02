@@ -122,9 +122,21 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   newest message of the thread (To or Cc), else the address of the newest sent message; then, with
   `catchAll`, the same search for an address on the domain; else the primary address.
 - A watcher keeps one more connection in IDLE on the inbox (NOOP every 2 minutes when the server has
-  no IDLE). New mail applies the sender rules. New mail, an expunge and a flag change load the cached
-  inbox pages again at once and send `email-changed` when they changed. After a failure it waits
-  30 s, and doubles the wait up to 5 minutes.
+  no IDLE). After an event it waits 1 s, so that a burst of events makes one load. New mail applies
+  the sender rules. The first pass of a connection without rules takes the newest UID from the
+  `SELECT` and does not search; after that, new mail searches only the UIDs after the last seen UID. New mail, an expunge and
+  a flag change load the cached inbox pages again and send `email-changed` when they changed. After
+  a failure it waits 30 s, and doubles the wait up to 5 minutes.
+- A list without search fetches the UIDs and flags of the newest 50 messages by sequence number, not
+  `SEARCH ALL`. A search or a filter still uses `SEARCH`.
+- Throttle: `ETHROTTLE`, the response codes `THROTTLED` and `UNAVAILABLE`, and server text
+  such as "too many connections" or "rate limit" start a cooldown of the account (`email-throttle.ts`).
+  The cooldown is 1 minute, or the wait that the server gives, and it doubles at each new throttle up
+  to 15 minutes. A success after the cooldown resets it. During a cooldown the pool opens no new
+  connection, the sync skips the account and the pages left in a running sync, and the watcher
+  waits until the cooldown ends. A throttle maps to `server`, so the account does not show a sign-in
+  error. The text match does not apply to a failure with the response code `AUTHENTICATIONFAILED`:
+  wrong credentials stay a sign-in error.
 - Errors map to `EmailErrorCode`. The message is a catalog key. Server text never reaches the user
   or the log.
 
@@ -161,20 +173,42 @@ or on the joined server, also while the Email page is closed.
 
 - A read returns the cached value at once. When it is older than 10 s, a load runs in the background
   and sends `email-changed` when the value changed. Two loads of one key share one run.
-- At start, and every 30 s, the sync reads the folder list of each account and loads again each
-  wanted page whose folder version changed. A server without `CONDSTORE` cannot show a flag change in
-  the version, so the sync also loads all pages every 5 minutes. It uses at most 2 connections of the
-  pool, so one stays free for the page.
+- At start, and every 30 s while the page reads Email, the sync reads the folder list of each account
+  and loads again each wanted page whose folder version changed. A server without `CONDSTORE` cannot
+  show a flag change in the version, so the sync also loads all pages every 5 minutes while the page
+  reads Email. It uses at most 2 connections of the pool, so one stays free for the page.
+- When the page has read nothing for 5 minutes, the account is idle: the sync runs every 5 minutes,
+  uses 1 connection, and loads only the pages whose folder version changed. The watcher still shows
+  new inbox mail at once. The next read starts a load in the background. An account that has not had
+  its first sync syncs at once when the sync starts, also while idle.
+- A watcher load skips the pages that loaded less than 3 s before. An account in a throttle cooldown
+  is not synced.
 - The wanted pages are the pages that the page read, and, at the first sync of an account, Inbox,
-  Unread, the Starred sources and every other folder, up to 80.
+  Unread, the Starred sources and the other folders, up to 20. Folders with a role come first.
 - An own edit drops the pages of the folders that it changed (the source, the target, and Trash or
   Archive) and loads them again at once. A list never returns a page from before the edit.
 - `email-cache.bin` in the user data folder keeps the folder lists and the newest 160 wanted pages,
   encrypted with the secret storage key. It is written after a sync that changed a value, when a
   mailbox is removed, and when the app stops. At start, these values show at once and are stale: the
   first sync loads the folders whose version changed, and all pages when the server has no
-  `CONDSTORE`. A file that cannot be decrypted or decoded is not used. Without secret storage, or
+  `CONDSTORE`. The messages of the saved pages also fill the message cache, so this sync gets only
+  the UIDs and flags of a message that it knows, not its headers and preview again. A file that
+  cannot be decrypted or decoded is not used. Without secret storage, or
   when Email is off, there is no file.
+
+## Sync status
+
+`EmailOverview.sync` and the event `email-sync-changed` give one `EmailSyncStatus` for each account.
+
+- `loaded` and `total` count the pages of the first sync of an account that has no saved cache: a
+  new account, or the first start without `email-cache.bin`. Both are 0 at all other times, so a
+  normal start and a background sync show nothing.
+- `retryAt` is the end of the throttle cooldown, or `null`. The host sends no event when the cooldown
+  ends; a client treats a past `retryAt` as `null`.
+- The service sends the event only when the status changed.
+- While the Email page is open, the controller shows a loading toast "Loading mail for {address}"
+  with "{loaded} of {total}", and closes it when the first sync ends. For a cooldown it shows one
+  warning toast with the time of the next try, until that time.
 
 ## Own edits show at once
 
@@ -234,6 +268,9 @@ shared team inbox. `email-changed` goes to each member client that has the capab
 thread that is larger than one WebRTC frame loses its oldest part, and the list `next` cursor moves
 with it.
 
+Capability `email-sync-v1`. The host sends `email-sync-changed` only to a client that has it. A host
+without it sends no event and no `sync` field, and the client shows no sync toast.
+
 Drafts need the capability `email-drafts-v1` (`/v1/email/save-draft` and `/v1/email/delete-draft`, every
 member). Without it the client shows no Drafts place and does not save drafts, and the Drafts folder
 shows as a plain folder.
@@ -270,7 +307,8 @@ line.
 
 - `scripts/email-live-smoke.ts` drives the service against a real mailbox
   (`EMAIL_SMOKE_ADDRESS`, `EMAIL_SMOKE_PASSWORD`) and writes
-  `.openbot-build/email-live-smoke/report.json`.
+  `.openbot-build/email-live-smoke/report.json`. Its step `first-sync-progress` records the
+  progress events of the first sync.
 - `scripts/email-sync-smoke.ts` changes a smoke message and a smoke folder from a second IMAP client
   and measures when the running dev app (`CDP_PORT`) shows each change. It writes
   `.openbot-build/email-sync-smoke/report.json`.
@@ -280,5 +318,6 @@ line.
 - `scripts/email-drafts-smoke.ts` drives the running dev app (`CDP_PORT`): new email and reply
   autosave, the Drafts place, discard, undo send, send and a reload with a pending change. It reads
   each stored draft over IMAP and writes `.openbot-build/email-drafts-smoke/report.json`.
-- `scripts/team-api-routes-e2e.ts` tests the host route.
+- `scripts/team-api-routes-e2e.ts` tests the host route, the overview `sync` field, and that
+  `email-sync-changed` goes only to a client with `email-sync-v1`.
 - `src/main/email/email-account-store-redaction.test.ts` tests password redaction.

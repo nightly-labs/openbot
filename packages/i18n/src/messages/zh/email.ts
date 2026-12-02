@@ -129,6 +129,10 @@ export const messages = {
     other: "已移动 {count} 封邮件。新邮件也会归入该处。",
   },
   "email.toast.senderNew": "来自 {address} 的新邮件也会归入该处。",
+  "email.toast.syncTitle": "正在加载 {address} 的邮件",
+  "email.toast.syncProgress": "{loaded}/{total}",
+  "email.toast.limitedTitle": "邮件服务器限制了 {address}",
+  "email.toast.limitedRetry": "OpenBot 将在 {time} 重试",
 
   "email.compose.new": "新邮件",
   "email.compose.from": "发件人",

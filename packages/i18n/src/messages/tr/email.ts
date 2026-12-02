@@ -130,6 +130,10 @@ export const messages = {
     other: "{count} ileti taşındı. Yeni e-postalar da oraya gider.",
   },
   "email.toast.senderNew": "{address} adresinden gelen yeni e-postalar da oraya gider.",
+  "email.toast.syncTitle": "{address} için e-postalar yükleniyor",
+  "email.toast.syncProgress": "{loaded}/{total}",
+  "email.toast.limitedTitle": "E-posta sunucusu {address} hesabını sınırlıyor",
+  "email.toast.limitedRetry": "OpenBot {time} saatinde yeniden deneyecek",
 
   "email.compose.new": "Yeni e-posta",
   "email.compose.from": "Gönderen",

@@ -793,6 +793,7 @@ export const messages = {
   "server.update.reason.browserControl": "การควบคุมเบราว์เซอร์โดยเอเจนต์",
   "server.update.reason.updateOperation": "ขั้นตอนอัปเดตอื่น",
   "server.update.reason.initialization": "การเริ่มต้น OpenBot",
+  "server.update.reason.openQuestion": "คำตอบสำหรับคำถามของเอเจนต์",
   "server.update.reason.other": "งานอื่น",
   "server.restartNotice.waitingTitle": "{name} จะรีสตาร์ตเพื่อติดตั้งอัปเดต",
   "server.restartNotice.waitingVersionTitle": "{name} จะรีสตาร์ตเพื่อติดตั้ง OpenBot {version}",

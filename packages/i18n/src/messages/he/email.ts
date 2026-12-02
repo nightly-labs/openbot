@@ -131,6 +131,10 @@ export const messages = {
     other: "{count} הודעות הועברו. גם דואר חדש יעבור לשם.",
   },
   "email.toast.senderNew": "גם דואר חדש מ-{address} יעבור לשם.",
+  "email.toast.syncTitle": "טוען דואר עבור {address}",
+  "email.toast.syncProgress": "{loaded} מתוך {total}",
+  "email.toast.limitedTitle": "שרת הדואר מגביל את {address}",
+  "email.toast.limitedRetry": "OpenBot ינסה שוב ב־{time}",
 
   "email.compose.new": "אימייל חדש",
   "email.compose.from": "מאת",

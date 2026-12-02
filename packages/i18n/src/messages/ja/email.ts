@@ -129,6 +129,10 @@ export const messages = {
     other: "{count} 件のメッセージを移動しました。新しいメールもそこに振り分けられます。",
   },
   "email.toast.senderNew": "{address} からの新しいメールもそこに振り分けられます。",
+  "email.toast.syncTitle": "{address} のメールを読み込み中",
+  "email.toast.syncProgress": "{loaded} / {total}",
+  "email.toast.limitedTitle": "メールサーバーが {address} を制限しています",
+  "email.toast.limitedRetry": "OpenBot は {time} に再試行します",
 
   "email.compose.new": "新規メール",
   "email.compose.from": "差出人",
