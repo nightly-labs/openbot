@@ -21,8 +21,12 @@ export function isProgressBubbleItemId(id: string | undefined, provider: AgentPr
 
 const CONTENT_CHARACTER = /[\p{L}\p{N}]/gu;
 
+export function narrationKey(text: string): string {
+  return text.replace(/\s+/gu, " ").trim();
+}
+
 export function showsNarration(text: string, shown: Set<string>): boolean {
-  const key = text.replace(/\s+/gu, " ").trim();
+  const key = narrationKey(text);
   if ((key.match(CONTENT_CHARACTER)?.length ?? 0) < 2 || shown.has(key)) return false;
   shown.add(key);
   return true;

@@ -1,7 +1,13 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
-import { isNarrationItemId, isProgressBubbleItemId, showsNarration } from "@openbot/contracts/conversation-narration";
+import {
+  isNarrationItemId,
+  isProgressBubbleItemId,
+  narrationKey,
+  showsNarration,
+} from "@openbot/contracts/conversation-narration";
 import type { AgentMessage } from "@openbot/ui/data";
 import { formatMessageTime } from "../../app-message-projection";
+import { isTurnAnswer } from "./turn-steps";
 
 type NarrationItemFilter = (id: string, provider: AgentProviderRef | undefined) => boolean;
 
@@ -9,10 +15,11 @@ export function narrationRows(
   thinking: AgentMessage,
   provider: AgentProviderRef | undefined,
   shownItem: NarrationItemFilter = isProgressBubbleItemId,
+  answers?: ReadonlyMap<string, ReadonlySet<string>>,
 ): AgentMessage[] {
   const items = thinking.items ?? [];
   const rows: AgentMessage[] = [];
-  const shown = new Set<string>();
+  const shown = new Set<string>(thinking.turnId === undefined ? undefined : answers?.get(thinking.turnId));
   for (const [index, body] of items.entries()) {
     const id = thinking.itemIds?.[index];
     if (!id || !shownItem(id, provider) || !showsNarration(body, shown)) continue;
@@ -34,6 +41,17 @@ export function narrationRows(
   return rows;
 }
 
+export function turnAnswerTexts(messages: readonly AgentMessage[]): Map<string, Set<string>> {
+  const answers = new Map<string, Set<string>>();
+  for (const message of messages) {
+    if (message.turnId === undefined || !isTurnAnswer(message)) continue;
+    const texts = answers.get(message.turnId) ?? new Set<string>();
+    texts.add(narrationKey(message.body));
+    answers.set(message.turnId, texts);
+  }
+  return answers;
+}
+
 export function questionContextRows(thinking: AgentMessage, provider: AgentProviderRef | undefined): AgentMessage[] {
   return narrationRows(thinking, provider, isNarrationItemId);
 }
@@ -44,9 +62,10 @@ export function naturalThreadRows(
   held: (message: AgentMessage) => boolean,
 ): AgentMessage[] {
   const turns: AgentMessage[][] = [];
+  const answers = turnAnswerTexts(messages);
   const listed = messages.flatMap((message) => {
     if (message.kind !== "thinking") return [message];
-    const rows = [...narrationRows(message, provider), message];
+    const rows = [...narrationRows(message, provider, isProgressBubbleItemId, answers), message];
     turns.push(rows);
     return rows;
   });
