@@ -261,7 +261,16 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                 {(message) => <TransferAlert title={t("settings.transfer.copy.failed")} description={message()} />}
               </Show>
               <Show when={uploading()}>{(progress) => <TransferUploadProgress progress={progress()} />}</Show>
-              <Show when={doneResult()} fallback={<NotMoved text="settings.transfer.copy.notCopied" />}>
+              <Show
+                when={doneResult()}
+                fallback={
+                  <NotMoved
+                    text={
+                      includeFiles() ? "settings.transfer.copy.notCopied" : "settings.transfer.copy.notCopiedNoFiles"
+                    }
+                  />
+                }
+              >
                 {(result) => <CopyResult result={result()} server={to()?.name ?? ""} />}
               </Show>
             </div>
