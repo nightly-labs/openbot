@@ -242,7 +242,7 @@ a {
   justify-self: start;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   border-radius: var(--openbot-radius-md);
   font-size: 16px;
   font-weight: 600;
@@ -261,9 +261,13 @@ a {
 }
 
 .landing-brand-wordmark {
+  --site-lockup-icon: 28px;
+
   width: auto;
-  height: 16px;
+  height: calc(var(--site-lockup-icon) * 0.7545);
   flex: 0 0 auto;
+  align-self: flex-start;
+  margin-top: calc(var(--site-lockup-icon) * 0.207);
 }
 
 .site-nav {
@@ -3743,7 +3747,7 @@ svg[data-icon="arrow-right"]:dir(rtl) {
 .landing-footer-lockup {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 13px;
   border-radius: var(--openbot-radius-md);
   font-size: 21px;
   font-weight: 600;
@@ -3766,9 +3770,13 @@ svg[data-icon="arrow-right"]:dir(rtl) {
 }
 
 .landing-footer-wordmark {
+  --site-lockup-icon: 38px;
+
   width: auto;
-  height: 22px;
+  height: calc(var(--site-lockup-icon) * 0.7545);
   flex: 0 0 auto;
+  align-self: flex-start;
+  margin-top: calc(var(--site-lockup-icon) * 0.207);
 }
 
 .landing-footer-description {
@@ -4297,6 +4305,10 @@ svg[data-icon="arrow-right"]:dir(rtl) {
   .landing-brand-logo {
     width: 25px;
     height: 25px;
+  }
+
+  .landing-brand-wordmark {
+    --site-lockup-icon: 25px;
   }
 
   .landing-hero {
