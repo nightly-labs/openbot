@@ -511,6 +511,8 @@ export const messages = {
     "Claude Code n’a pas trouvé la session enregistrée de cette conversation. OpenBot a ouvert une nouvelle session Claude Code avec l’historique de la conversation. Réessayez.",
   "error.provider.opencodeSessionMissing":
     "OpenCode n’a pas trouvé la session enregistrée de cette conversation. OpenBot a ouvert une nouvelle session OpenCode avec l’historique de la conversation. Réessayez.",
+  "error.provider.sessionTurnLimit":
+    "Le service du modèle n’autorise qu’un nombre fixe de tours par session, et cette conversation l’a atteint. OpenBot a ouvert une nouvelle session {provider} avec l’historique de la conversation. Réessayez.",
   "error.provider.grokSignIn": "Exécutez `grok login` ou définissez XAI_API_KEY pour utiliser Grok.",
   "error.provider.acpSignInNoStart":
     "Le fournisseur n’a pas démarré, donc la connexion n’a pas pu commencer. Réessayez ou redémarrez OpenBot.",
@@ -594,6 +596,8 @@ export const messages = {
     "Les réglages enregistrés du fournisseur sont illisibles. Mettez à jour OpenBot avant de les modifier.",
   "error.provider.useChangeFailed": "OpenBot n’a pas pu modifier le réglage du fournisseur.",
   "error.provider.accountsUnsupported": "{provider} ne peut avoir qu’un seul compte.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} ne peut pas répartir les agents entre plusieurs comptes. Choisissez le compte de chaque agent.",
   "error.provider.accountNeedsConnection": "Connectez {provider} avant d’ajouter un autre compte.",
   "error.provider.usageResetUnsupported": "{provider} ne peut pas réinitialiser les limites d’usage.",
   "error.provider.signOutUnsupported": "OpenBot ne peut pas déconnecter la connexion {provider}.",

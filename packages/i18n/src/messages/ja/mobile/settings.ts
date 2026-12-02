@@ -193,6 +193,10 @@ export const messages = {
     "OpenBot の実行中、エージェントの作業、メッセージ、質問、承認をロック画面と Dynamic Island に表示します。",
   "mobile.settings.liveActivities.toggle": "エージェントのアクティビティを表示",
   "mobile.settings.liveActivities.retry": "ライブアクティビティの設定をもう一度保存",
+  "mobile.settings.liveUpdates.title": "ライブアップデート",
+  "mobile.settings.liveUpdates.footer":
+    "エージェントの作業、メッセージ、質問、承認をステータスバーとロック画面に表示します。",
+  "mobile.settings.liveUpdates.retry": "ライブアップデートの設定をもう一度保存",
   "mobile.settings.notifications.title": "通知",
   "mobile.settings.notifications.toggle": "通知を許可",
   "mobile.settings.notifications.footer":

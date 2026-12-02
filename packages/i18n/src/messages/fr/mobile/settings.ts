@@ -194,6 +194,10 @@ export const messages = {
     "Affiche le travail, les messages, les questions et les approbations des agents sur l’écran verrouillé et dans la Dynamic Island pendant qu’OpenBot est ouvert.",
   "mobile.settings.liveActivities.toggle": "Afficher l’activité des agents",
   "mobile.settings.liveActivities.retry": "Réessayer d’enregistrer le réglage des activités en direct",
+  "mobile.settings.liveUpdates.title": "Mises à jour en direct",
+  "mobile.settings.liveUpdates.footer":
+    "Affiche le travail, les messages, les questions et les approbations des agents dans la barre d’état et sur l’écran verrouillé.",
+  "mobile.settings.liveUpdates.retry": "Réessayer d’enregistrer le réglage des mises à jour en direct",
   "mobile.settings.notifications.title": "Notifications",
   "mobile.settings.notifications.toggle": "Autoriser les notifications",
   "mobile.settings.notifications.footer":

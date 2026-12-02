@@ -192,6 +192,10 @@ export const messages = {
     "OpenBot çalışırken Kilit Ekranı'nda ve Dynamic Island'da ajan çalışmasını, mesajları, soruları ve onayları gösterir.",
   "mobile.settings.liveActivities.toggle": "Ajan etkinliğini göster",
   "mobile.settings.liveActivities.retry": "Canlı Etkinlikler ayarını kaydetmeyi tekrar dene",
+  "mobile.settings.liveUpdates.title": "Canlı güncellemeler",
+  "mobile.settings.liveUpdates.footer":
+    "Ajan çalışmasını, mesajları, soruları ve onayları durum çubuğunda ve kilit ekranında gösterir.",
+  "mobile.settings.liveUpdates.retry": "Canlı güncellemeler ayarını kaydetmeyi tekrar dene",
   "mobile.settings.notifications.title": "Bildirimler",
   "mobile.settings.notifications.toggle": "Bildirimlere izin ver",
   "mobile.settings.notifications.footer":
