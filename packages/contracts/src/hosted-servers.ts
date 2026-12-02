@@ -36,6 +36,17 @@ export const HOSTED_PLAN_SIZE: Readonly<Record<BillingPlanId, HostedServerSize>>
   pro: "large",
 };
 
+export interface HostedPlanMachine {
+  vcpu: number;
+  memoryGb: number;
+}
+
+export const HOSTED_PLAN_MACHINE: Readonly<Record<BillingPlanId, HostedPlanMachine>> = {
+  starter: { vcpu: 4, memoryGb: 6 },
+  standard: { vcpu: 6, memoryGb: 16 },
+  pro: { vcpu: 8, memoryGb: 24 },
+};
+
 export const HOSTED_BOAT_PLAN_SIZE: Readonly<Record<BillingPlanId, HostedServerSize>> = {
   ...HOSTED_PLAN_SIZE,
   starter: "default",
