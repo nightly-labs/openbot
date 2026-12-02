@@ -5,7 +5,7 @@ import { expandAttachmentReferences } from "@openbot/contracts/attachment-refere
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
 import type { AttachmentSummary, BrowserTakeoverRequest } from "@openbot/contracts/ipc";
 import { markdownInlinePlainText, markdownPlainText } from "@openbot/contracts/markdown-preview-text";
-import { useIsFocused } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import CircleX from "lucide-react-native/icons/circle-x";
 import CornerUpRight from "lucide-react-native/icons/corner-up-right";
@@ -66,6 +66,7 @@ import {
   RoutineGroupsContext,
   type RoutineGroupsState,
   RoutineMarkerRow,
+  RoutineOpenContext,
   RoutineRunGroupRow,
   routineGroupKind,
 } from "@/features/chat/components/chat-routine-marker";
@@ -1929,6 +1930,17 @@ export const ChatMessageList = memo(function ChatMessageList({
     collapse: useRoutineCollapsePreference.getState().enabled,
     groups: new Map(),
   }));
+  const openRoutine = useMemo(
+    () =>
+      target.kind === "agent"
+        ? (routineId: string) =>
+            router.push({
+              pathname: "/agent-info/[agentId]/routine",
+              params: { agentId: target.id, serverId: target.serverId, recordId: routineId },
+            })
+        : null,
+    [target.kind, target.id, target.serverId],
+  );
   const routineRowType = useCallback(
     (message: VisibleMessage) => rowType(message, routineGroupsState),
     [routineGroupsState],
@@ -2288,7 +2300,9 @@ export const ChatMessageList = memo(function ChatMessageList({
                         <ChatTimeRevealContext value={timeReveal}>
                           <ChatTimesMountedContext value={timesMounted}>
                             <ListHeaderContext value={listHeader}>
-                              <ListFooterContext value={listFooter}>{list}</ListFooterContext>
+                              <ListFooterContext value={listFooter}>
+                                <RoutineOpenContext value={openRoutine}>{list}</RoutineOpenContext>
+                              </ListFooterContext>
                             </ListHeaderContext>
                           </ChatTimesMountedContext>
                         </ChatTimeRevealContext>
