@@ -196,6 +196,7 @@ const IDLE_CALL = {
   error: null,
   exit: null,
   speakerId: null,
+  spoke: false,
   micOpen: false,
   toggleMute: noCallAction,
   interrupt: noCallAction,
@@ -735,8 +736,10 @@ export function ChatView({
     toggleMute: liveToggleMute,
     interrupt: liveInterrupt,
     end: liveEnd,
+    sendNow: liveSendNow,
     error: liveError,
     caption: liveCaption,
+    spoke: liveSpoke,
   } = live;
   const voiceName = voiceAgent?.name ?? target.name;
   const liveVoiceMissing = voiceMissing && (conversation !== null || liveChannel !== null);
@@ -755,8 +758,10 @@ export function ChatView({
       toggleMute: liveToggleMute,
       interrupt: liveInterrupt,
       end: liveEnd,
+      sendNow: liveSendNow,
       error: liveError,
       caption: liveCaption,
+      spoke: liveSpoke,
     };
     const openSettings = () => router.push("/settings/voice");
     if (!liveAvailable && !liveOpen)
@@ -778,8 +783,10 @@ export function ChatView({
     liveToggleMute,
     liveInterrupt,
     liveEnd,
+    liveSendNow,
     liveError,
     liveCaption,
+    liveSpoke,
     voiceName,
     usesGptLive,
     liveVoiceMissing,
