@@ -182,7 +182,7 @@ export const messages = {
   "browser.signIn.windowClosed": "חלון ההתחברות סגור. יש לבחור ב״סיום״ כדי לשלוח את ההתחברות, או לפתוח את החלון שוב.",
   "browser.signIn.reopen": "פתיחת חלון ההתחברות",
   "browser.signIn.sending": "שולח אל {server}…",
-  "browser.signIn.sent": "התחברת אל {site} ב-{server}",
+  "browser.signIn.sent": "ההתחברות אל {site} נשלחה אל {server}",
   "browser.signIn.notFound": "OpenBot לא מצא התחברות אל {site}. יש להתחבר בחלון ואז לבחור ב״סיום״.",
   "browser.signIn.failed": "OpenBot לא הצליח לשלוח את ההתחברות.",
   "browser.httpSignIn.title": "התחברות אל {site}",
