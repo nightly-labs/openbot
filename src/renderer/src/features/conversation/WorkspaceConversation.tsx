@@ -508,7 +508,8 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         })()}
         mcpSignedIn={(mcpServerId) => {
           const known = mcpSignIns();
-          return known?.serverId === activeServer()?.id && known?.states[mcpServerId]?.signedIn === true;
+          if (!known || known.serverId !== activeServer()?.id) return undefined;
+          return known.states[mcpServerId]?.signedIn === true;
         }}
         refreshMcpSignIns={() => refreshMcpSignIns(activeServer()?.id)}
         serverInstall={{

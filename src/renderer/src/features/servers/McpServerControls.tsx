@@ -16,7 +16,7 @@ import {
 } from "@openbot/ui";
 import { McpSignInLinkCopy } from "@openbot/ui/features/settings/McpSignInDialog";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createMemo, createStore, Show } from "solid-js";
+import { createEffect, createMemo, createStore, Show, untrack } from "solid-js";
 import { McpRelaySignIn } from "./McpRelaySignIn";
 import { McpSignInAppSection } from "./McpSignInAppSection";
 import { asksForSignIn, type McpServerTools, type SettledTest, useMcpRuns } from "./mcp-server-tools";
@@ -36,12 +36,19 @@ interface ControlsState {
   error: string;
   test: { test: McpTestState; config: McpServerConfig } | null;
   signInAppShown: boolean;
+  alreadySignedIn: boolean;
 }
 
 export function McpServerControls(props: { tools: McpServerTools; id: string }) {
   const { t, errorMessage } = useText();
   const runs = useMcpRuns(() => props.tools);
-  const [state, setState] = createStore<ControlsState>({ busy: null, error: "", test: null, signInAppShown: false });
+  const [state, setState] = createStore<ControlsState>({
+    busy: null,
+    error: "",
+    test: null,
+    signInAppShown: false,
+    alreadySignedIn: false,
+  });
   let run = 0;
   let testButton: HTMLButtonElement | undefined;
 
@@ -95,6 +102,7 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
     const tested = normalizeMcpConfig(current);
     setState((draft) => {
       draft.test = { test: { status: pending }, config: tested };
+      draft.alreadySignedIn = false;
     });
     const result = await answer(tested);
     if (mine !== run) return;
@@ -160,12 +168,20 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
   createEffect(
     () => {
       const current = config();
-      return current && props.tools.signInRequest() === props.id ? current : undefined;
+      if (!current || props.tools.signInRequest() !== props.id) return undefined;
+      return { current, signedIn: untrack(() => signedIn() && !asksForSignIn(test() ?? { status: "testing" })) };
     },
-    (current) => {
-      if (!current) return;
+    (request) => {
+      if (!request) return;
       props.tools.endSignInRequest();
-      if (runs.canSignIn(current)) void signIn();
+      if (!runs.canSignIn(request.current)) return;
+      if (request.signedIn) {
+        setState((draft) => {
+          draft.alreadySignedIn = true;
+        });
+        return;
+      }
+      void signIn();
     },
   );
 
@@ -193,6 +209,11 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
                       {runs.testMessage(answer())}
                     </ItemDescription>
                   )}
+                </Show>
+                <Show when={state.alreadySignedIn && signedIn() && !test()}>
+                  <ItemDescription class="server-mcp-row-text" role="status">
+                    {t("mcp.panel.alreadySignedIn", { name: server().name })}
+                  </ItemDescription>
                 </Show>
                 <Show
                   when={

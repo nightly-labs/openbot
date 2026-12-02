@@ -101,6 +101,8 @@ export const messages = {
   "mcp.panel.notTested": "Henüz test edilmedi.",
   "mcp.panel.signIn": "Oturum aç",
   "mcp.panel.signOut": "Oturumu kapat",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot zaten {name} hizmetinde oturum açmış. Yeniden oturum açmak için “Oturumu kapat”, ardından “Oturum aç” seçeneğini seçin.",
   "mcp.panel.cancelSignIn": "Oturum açmayı iptal et",
   "mcp.panel.useAddress": "Bu adresi kullan",
   "mcp.panel.signInTo": "Oturum aç: {name}",
