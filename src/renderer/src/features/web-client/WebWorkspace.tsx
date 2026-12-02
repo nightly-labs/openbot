@@ -3548,6 +3548,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               }
                               models={models}
                               sendShortcut={deviceSendShortcut()}
+                              people={() => workspace.state.presence?.members ?? []}
                             />
                           </Loading>
                         </Show>
@@ -4440,6 +4441,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onLoadOlder={() => void workspace.older()}
                   discontinuous={workspace.conversation()?.around === true}
                   onLoadLatest={workspace.loadLatest}
+                  onSentMessageMissing={(agentId) => {
+                    if (
+                      workspace.state.status === "online" &&
+                      agentId === workspace.state.selectedId &&
+                      workspace.conversation()?.around !== true
+                    )
+                      void workspace.refresh();
+                  }}
                   onSearchMessages={async (query) => {
                     const id = workspace.state.selectedId;
                     if (!id) return { messageIds: [], total: 0 };

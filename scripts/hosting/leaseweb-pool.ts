@@ -825,8 +825,18 @@ class Pool {
        VALUES (${literal(host, HOST_ID_PATTERN)}, ${literal(location, LOCATION_PATTERN)},
          ${literal(product, PRODUCT_PATTERN)}, ${literal(Date.now())}, NULL)
        ON CONFLICT(host_id) DO UPDATE SET location = excluded.location, product = excluded.product,
-         removed_at = NULL`,
+         removed_at = NULL, prepare_requested_at = NULL`,
     );
+  }
+
+  #handToWorker(machine: Vps) {
+    if (machine.provider !== "contabo") return;
+    const host = literal(machine.host, HOST_ID_PATTERN);
+    const changes = this.#write(
+      `UPDATE operator_hosts SET prepare_requested_at = 0 WHERE host_id = ${host} AND removed_at IS NULL
+         AND NOT EXISTS(SELECT 1 FROM hosted_servers WHERE operator_host = ${host})`,
+    );
+    if (changes === 1) logger.info(`${machine.host} is erased. The Worker prepares it and offers it again.`);
   }
 
   async add(hosts: string[]) {
@@ -1058,7 +1068,9 @@ class Pool {
     logger.info(`Reinstall ${machine.host}: server ${row.server_id} is deleted.`);
     if (!this.#apply) return;
     const eraseKeys = await this.#eraseKeys(machine);
-    this.#write(`UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL WHERE host_id = ${host}`);
+    this.#write(
+      `UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL, prepare_requested_at = NULL WHERE host_id = ${host}`,
+    );
     await this.#erase(machine, eraseKeys);
     await this.#setReference(machine, POOL_REFERENCE);
     const changes = this.#write(
@@ -1071,6 +1083,7 @@ class Pool {
         ? `${machine.host} is free. Run prepare to offer it for a new server.`
         : `The row of server ${row.server_id} changed.`,
     );
+    if (changes === 1) this.#handToWorker(machine);
   }
 
   #archiveKeys(): { b2: B2Key; wrapSecret: Buffer } {
@@ -1126,6 +1139,7 @@ class Pool {
     );
     if (!archive) return;
     const { objectKey, versionId, bytes: archivedBytes } = archive;
+    this.#write(`UPDATE operator_hosts SET prepare_requested_at = NULL WHERE host_id = ${host}`);
     const released = this.#write(
       `UPDATE hosted_servers SET operator_host = NULL, updated_at = ${literal(Date.now())}
        WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'stopped'`,
@@ -1135,7 +1149,9 @@ class Pool {
       await this.#deleteStoredArchive({ object_key: objectKey, version_id: versionId, server_id: row.server_id });
       return;
     }
-    this.#write(`UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL WHERE host_id = ${host}`);
+    this.#write(
+      `UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL, prepare_requested_at = NULL WHERE host_id = ${host}`,
+    );
     try {
       await this.#setReference(machine, POOL_REFERENCE);
       await this.#erase(machine, eraseKeys);
@@ -1146,6 +1162,7 @@ class Pool {
       );
     }
     logger.info(`${machine.host} is free. Run prepare to offer it for a new server.`);
+    this.#handToWorker(machine);
     await this.#alert(
       [
         `📦 **Archived** · ${row.plan} server · ${row.email === null ? "unknown account" : alertCode(row.email)}`,
@@ -1218,6 +1235,7 @@ class Pool {
       this.#undoMove(machine, host, server);
       return;
     }
+    this.#write(`UPDATE operator_hosts SET prepare_requested_at = NULL WHERE host_id = ${host}`);
     const released = this.#write(
       `UPDATE hosted_servers SET operator_host = NULL, observed_state = 'awaiting_payment', updated_at = ${literal(Date.now())}
        WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'running'
@@ -1233,7 +1251,9 @@ class Pool {
       this.#undoMove(machine, host, server);
       return;
     }
-    this.#write(`UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL WHERE host_id = ${host}`);
+    this.#write(
+      `UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL, prepare_requested_at = NULL WHERE host_id = ${host}`,
+    );
     try {
       await this.#setReference(machine, POOL_REFERENCE);
       await this.#erase(machine, eraseKeys);
@@ -1244,6 +1264,7 @@ class Pool {
       );
     }
     logger.info(`${machine.host} is free. The Worker restores server ${row.server_id} on a ${target}.`);
+    this.#handToWorker(machine);
     await this.#alert(
       [
         `🚚 **Moved** · ${row.plan} server · ${row.email === null ? "unknown account" : alertCode(row.email)}`,
@@ -1688,7 +1709,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
   #withdrawOffer(id: string) {
     const host = literal(id, HOST_ID_PATTERN);
     this.#write(
-      `UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL
+      `UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL, prepare_requested_at = NULL
        WHERE host_id = ${host} AND NOT EXISTS(SELECT 1 FROM hosted_servers WHERE operator_host = ${host})`,
     );
     const used = this.#rows(

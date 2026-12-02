@@ -169,7 +169,7 @@ export const messages = {
     "로그인 창이 닫혔어요. 로그인 정보를 보내려면 완료를 선택하거나 창을 다시 열어 주세요.",
   "browser.signIn.reopen": "로그인 창 열기",
   "browser.signIn.sending": "{server}(으)로 보내는 중…",
-  "browser.signIn.sent": "{server}에서 {site}에 로그인했어요",
+  "browser.signIn.sent": "{site} 로그인 정보를 {server}에 보냈어요",
   "browser.signIn.notFound": "OpenBot이 {site}의 로그인 정보를 찾지 못했어요. 창에서 로그인한 후 완료를 선택해 주세요.",
   "browser.signIn.failed": "OpenBot이 로그인 정보를 보내지 못했어요.",
   "browser.httpSignIn.title": "{site}에 로그인",
