@@ -557,6 +557,7 @@ export const messages = {
   "mobile.chat.queue.replyState.working": "작업 중",
   "mobile.chat.queue.replyState.replied": "답변함",
   "mobile.chat.queue.replyState.failed": "실패",
+  "mobile.chat.queue.replyState.interrupted": "중단됨",
   "mobile.chat.queue.repliesReadNext": "다음에 {name}이(가) 답변을 읽어요.",
   "mobile.chat.queue.repliesWaitForAll": "모든 팀원이 끝나면 {name}이(가) 답변을 읽어요.",
   "mobile.chat.queue.repliesHide": "이 목록 숨기기",

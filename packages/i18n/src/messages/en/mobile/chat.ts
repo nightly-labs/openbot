@@ -558,6 +558,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.queue.replyState.working": "Working",
   "mobile.chat.queue.replyState.replied": "Replied",
   "mobile.chat.queue.replyState.failed": "Failed",
+  "mobile.chat.queue.replyState.interrupted": "Interrupted",
   "mobile.chat.queue.repliesReadNext": "{name} reads the replies next.",
   "mobile.chat.queue.repliesWaitForAll": "{name} reads the replies when every teammate is done.",
   "mobile.chat.queue.repliesHide": "Hide this list",

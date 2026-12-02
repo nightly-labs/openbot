@@ -31,6 +31,9 @@ export interface BusyMessageModePreference {
 export const QUEUE_STEER_FALLBACKS = ["provider-unsupported", "steer-failed"] as const;
 export type QueueSteerFallback = (typeof QUEUE_STEER_FALLBACKS)[number];
 
+export const QUEUE_REQUEST_OUTCOMES = ["failed", "interrupted"] as const;
+export type QueueRequestOutcome = (typeof QUEUE_REQUEST_OUTCOMES)[number];
+
 export interface QueueDelivery {
   id: string;
   messageId: string;
@@ -50,6 +53,7 @@ export interface QueueDelivery {
   editing?: boolean;
   expectsReply?: boolean;
   steerFallback?: QueueSteerFallback;
+  requestOutcome?: QueueRequestOutcome;
 }
 
 export function isQueuedAgentReply(delivery: QueueDelivery): boolean {
@@ -94,7 +98,8 @@ export function isQueueDelivery(value: unknown): value is QueueDelivery {
     isBoundedString(value.createdAt, 160) &&
     (value.editing === undefined || isBoolean(value.editing)) &&
     (value.expectsReply === undefined || isBoolean(value.expectsReply)) &&
-    (value.steerFallback === undefined || isOneOf(QUEUE_STEER_FALLBACKS, value.steerFallback))
+    (value.steerFallback === undefined || isOneOf(QUEUE_STEER_FALLBACKS, value.steerFallback)) &&
+    (value.requestOutcome === undefined || isOneOf(QUEUE_REQUEST_OUTCOMES, value.requestOutcome))
   );
 }
 

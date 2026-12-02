@@ -680,6 +680,7 @@ export const messages = {
   "mobile.chat.queue.replyState.working": "يعمل",
   "mobile.chat.queue.replyState.replied": "تم الرد",
   "mobile.chat.queue.replyState.failed": "فشل",
+  "mobile.chat.queue.replyState.interrupted": "انقطع",
   "mobile.chat.queue.repliesReadNext": "يقرأ {name} الردود تاليًا.",
   "mobile.chat.queue.repliesWaitForAll": "يقرأ {name} الردود عندما ينتهي كل زميل.",
   "mobile.chat.queue.repliesHide": "إخفاء هذه القائمة",

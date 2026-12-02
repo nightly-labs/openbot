@@ -109,6 +109,7 @@ import {
   AGENT_ACTIVE_QUEUE_DELIVERY_LIMIT,
   AGENT_ACTIVE_QUEUES_CAPABILITY,
   AGENT_ACTIVE_QUEUES_ROUTES,
+  decodeAgentActiveQueues,
 } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
 import {
   AGENT_ARCHIVED_THREADS_CAPABILITY,
@@ -504,6 +505,7 @@ import { PROVIDERS_V5_CAPABILITY, PROVIDERS_V5_ROUTES } from "@openbot/contracts
 import { PROVIDERS_V8_CAPABILITY, PROVIDERS_V8_ROUTES } from "@openbot/contracts/team-protocol/providers-v8";
 import { QueueEditRejectedError, TEAM_QUEUE_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
+import { QUEUE_REQUEST_OUTCOME_CAPABILITY } from "@openbot/contracts/team-protocol/queue-request-outcome-v1";
 import {
   REMOTE_CHAT_CONTENT_CAPABILITY,
   REMOTE_CHAT_CONTENT_EVENT,
@@ -1127,6 +1129,7 @@ function activeQueue(agentId: string): QueueSnapshot {
 }
 
 let queueSnapshotHold: { agentId: string; hold: QueueHold } | null = null;
+let queueSnapshotNotice: QueueDelivery | null = null;
 
 let groupedUsageLimit: AccountUsageLimit | null = null;
 let readFailedUsageLimit: AccountUsageLimit | null = null;
@@ -1151,6 +1154,7 @@ function queueSnapshot(agentId: string): QueueSnapshot {
     ...(queueSnapshotHold?.agentId === agentId ? { hold: queueSnapshotHold.hold } : {}),
     agentId,
     deliveries: [
+      ...(queueSnapshotNotice?.recipientAgentId === agentId ? [queueSnapshotNotice] : []),
       {
         id: "delivery-1",
         messageId: "message-1",
@@ -8695,6 +8699,128 @@ try {
       [summary(restartOnly), summary(signInOlder)],
     );
     queueSnapshotHold = null;
+  }
+
+  {
+    const path = TEAM_API_ROUTES.agent.queue("agent-ada");
+    const read = (headers?: Record<string, string>, protocol: number = TEAM_PROTOCOL_V10) =>
+      call("GET", path, { token: bobToken, protocol, ...(headers ? { headers } : {}) });
+    queueSnapshotNotice = {
+      id: "delivery-notice",
+      messageId: "message-notice",
+      recipientAgentId: "agent-ada",
+      sender: { kind: "agent", agentId: "agent-oc" },
+      text: "Status: blocked\nResult: OpenBot note, not written by this teammate: the teammate's turn stopped when OpenBot or its provider restarted, before the teammate answered.",
+      attachments: [],
+      replyToMessageId: "message-request",
+      status: "queued",
+      position: 2,
+      turnId: null,
+      error: null,
+      createdAt: new Date(0).toISOString(),
+      expectsReply: false,
+      requestOutcome: "interrupted",
+    };
+    const notice = (body: Json | undefined) =>
+      list(field(body, "deliveries")).find((delivery) => field(delivery, "id") === "delivery-notice");
+    const marked = await read(teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES));
+    const decoded =
+      marked.status === 200 ? decodeTeamProtocolV8CurrentHttpResponse("GET", path, 200, marked.body) : null;
+    check(
+      "a client with queue-request-outcome-v1 reads that a teammate reply is the notice of an interrupted request, and its decoder keeps it",
+      marked.status === 200 &&
+        field(notice(marked.body), "requestOutcome") === "interrupted" &&
+        isQueueSnapshot(decoded) &&
+        decoded.deliveries.some(
+          (delivery) =>
+            delivery.id === "delivery-notice" &&
+            delivery.requestOutcome === "interrupted" &&
+            delivery.expectsReply === false,
+        ),
+      [summary(marked), decoded],
+    );
+    const plain = await read(
+      teamCapabilityHeaders(
+        TEAM_PROTOCOL_V10,
+        TEAM_CURRENT_CAPABILITIES.filter((capability) => capability !== QUEUE_REQUEST_OUTCOME_CAPABILITY),
+      ),
+    );
+    const older = await read(undefined, TEAM_PROTOCOL_V9);
+    check(
+      "a client without queue-request-outcome-v1, and a protocol 9 client, read the notice without the mark, as before",
+      plain.status === 200 &&
+        notice(plain.body) !== undefined &&
+        field(notice(plain.body), "requestOutcome") === undefined &&
+        older.status === 200 &&
+        notice(older.body) !== undefined &&
+        field(notice(older.body), "requestOutcome") === undefined,
+      [summary(plain), summary(older)],
+    );
+    const unknown = decodeTeamProtocolV8CurrentHttpResponse(
+      "GET",
+      path,
+      200,
+      isDynamicRecord(marked.body)
+        ? {
+            ...marked.body,
+            deliveries: list(field(marked.body, "deliveries")).map((delivery) =>
+              isDynamicRecord(delivery) && delivery.id === "delivery-notice"
+                ? { ...delivery, requestOutcome: "expired" }
+                : delivery,
+            ),
+          }
+        : marked.body,
+    );
+    check(
+      "a client ignores a request outcome from a newer host that it does not know",
+      isQueueSnapshot(unknown) && unknown.deliveries.every((delivery) => delivery.requestOutcome === undefined),
+      unknown,
+    );
+    const active = await call("POST", AGENT_ACTIVE_QUEUES_ROUTES.list, {
+      token: bobToken,
+      json: { agentIds: ["agent-ada"] },
+      capabilities: [AGENT_HIDDEN_CAPABILITY, AGENT_ACTIVE_QUEUES_CAPABILITY],
+    });
+    const newerOutcome = decodeAgentActiveQueues(
+      teamSideRouteCodec(AGENT_ACTIVE_QUEUES_ROUTES.list)?.response(
+        AGENT_ACTIVE_QUEUES_ROUTES.list,
+        200,
+        isDynamicRecord(active.body)
+          ? {
+              ...active.body,
+              queues: list(field(active.body, "queues")).map((queue) =>
+                isDynamicRecord(queue)
+                  ? {
+                      ...queue,
+                      deliveries: list(field(queue, "deliveries")).map((delivery) =>
+                        isDynamicRecord(delivery) && delivery.requestOutcome !== undefined
+                          ? { ...delivery, requestOutcome: "expired" }
+                          : delivery,
+                      ),
+                    }
+                  : queue,
+              ),
+            }
+          : active.body,
+      ),
+    );
+    check(
+      "the read of all open work ignores a request outcome from a newer host that it does not know",
+      newerOutcome.queues.length > 0 &&
+        newerOutcome.queues.every((queue) =>
+          queue.deliveries.every((delivery) => delivery.requestOutcome === undefined),
+        ),
+      newerOutcome,
+    );
+    check(
+      "the read of all open work keeps the request outcome of the notice",
+      active.status === 200 &&
+        list(field(active.body, "queues"))
+          .flatMap((queue) => list(field(queue, "deliveries")))
+          .some((delivery) => field(delivery, "requestOutcome") === "interrupted"),
+      summary(active),
+    );
+    queueSnapshotNotice = null;
   }
 
   {

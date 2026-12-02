@@ -531,6 +531,7 @@ export const messages = {
   "mobile.chat.queue.replyState.working": "กำลังทำงาน",
   "mobile.chat.queue.replyState.replied": "ตอบแล้ว",
   "mobile.chat.queue.replyState.failed": "ล้มเหลว",
+  "mobile.chat.queue.replyState.interrupted": "ถูกขัดจังหวะ",
   "mobile.chat.queue.repliesReadNext": "{name} จะอ่านคำตอบต่อไป",
   "mobile.chat.queue.repliesWaitForAll": "{name} จะอ่านคำตอบเมื่อเพื่อนร่วมทีมทุกคนทำเสร็จ",
   "mobile.chat.queue.repliesHide": "ซ่อนรายการนี้",

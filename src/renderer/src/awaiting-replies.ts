@@ -57,7 +57,7 @@ export function agentAwaitingReplies(input: AgentAwaitingInput): AwaitingReplyIt
       const id = `${exchange.messageId}:${delivery.recipientAgentId}`;
       if (reply) {
         shownReplies.add(reply.id);
-        rows.push(rowFor(delivery.recipientAgentId, "replied", id, reply));
+        rows.push(rowFor(delivery.recipientAgentId, replyState(reply), id, reply));
         continue;
       }
       const state = deliveryState(delivery.status);
@@ -79,7 +79,7 @@ export function agentAwaitingReplies(input: AgentAwaitingInput): AwaitingReplyIt
   });
   for (const reply of replies) {
     if (shownReplies.has(reply.id) || reply.sender.kind !== "agent") continue;
-    rows.push(rowFor(reply.sender.agentId, "replied", reply.id, reply));
+    rows.push(rowFor(reply.sender.agentId, replyState(reply), reply.id, reply));
   }
   return rows;
 }
@@ -117,8 +117,13 @@ function deliveryState(status: QueueDelivery["status"]): Exclude<AwaitingReplySt
   if (status === "queued") return "asked";
   if (status === "starting" || status === "running") return "working";
   if (status === "cancelled") return "stopped";
-  if (status === "failed" || status === "interrupted") return "failed";
+  if (status === "failed") return "failed";
+  if (status === "interrupted") return "interrupted";
   return null;
+}
+
+function replyState(reply: QueueDelivery): AwaitingReplyState {
+  return reply.requestOutcome ?? "replied";
 }
 
 export interface ChannelAwaitingInput {

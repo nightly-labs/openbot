@@ -2,7 +2,7 @@ import type { ConversationMessage, QueueDelivery } from "@openbot/contracts/ipc"
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { MobileAgentWait } from "@/features/workspace/model/agent-activity";
 
-export type AwaitingReplyState = "asked" | "working" | "replied" | "failed";
+export type AwaitingReplyState = "asked" | "working" | "replied" | "failed" | "interrupted";
 
 export interface AwaitingReply {
   id: string;
@@ -38,7 +38,7 @@ export function awaitingReplies(
         rows.push({
           id,
           agentId: delivery.recipientAgentId,
-          state: "replied",
+          state: reply.requestOutcome ?? "replied",
           preview: replyPreview(reply),
           deliveryId: reply.id,
           wait: null,
@@ -47,8 +47,9 @@ export function awaitingReplies(
       }
       const state = deliveryState(delivery.status);
       const superseded = index < lastUserIndex || index < (lastRequestIndex.get(delivery.recipientAgentId) ?? index);
-      if (!state || (state === "failed" && superseded)) continue;
-      const wait = state === "failed" ? null : (waits[delivery.recipientAgentId] ?? null);
+      const ended = state === "failed" || state === "interrupted";
+      if (!state || (ended && superseded)) continue;
+      const wait = ended ? null : (waits[delivery.recipientAgentId] ?? null);
       rows.push({ id, agentId: delivery.recipientAgentId, state, preview: null, deliveryId: null, wait });
     }
   });
@@ -57,7 +58,7 @@ export function awaitingReplies(
     rows.push({
       id: reply.id,
       agentId: reply.sender.agentId,
-      state: "replied",
+      state: reply.requestOutcome ?? "replied",
       preview: replyPreview(reply),
       deliveryId: reply.id,
       wait: null,
@@ -79,7 +80,8 @@ function lastRequestIndexByRecipient(messages: readonly ConversationMessage[]): 
 function deliveryState(status: QueueDelivery["status"]): Exclude<AwaitingReplyState, "replied"> | null {
   if (status === "queued") return "asked";
   if (status === "starting" || status === "running") return "working";
-  if (status === "failed" || status === "interrupted" || status === "cancelled") return "failed";
+  if (status === "failed" || status === "cancelled") return "failed";
+  if (status === "interrupted") return "interrupted";
   return null;
 }
 

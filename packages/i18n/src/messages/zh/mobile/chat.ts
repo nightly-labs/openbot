@@ -541,6 +541,7 @@ export const messages = {
   "mobile.chat.queue.replyState.working": "处理中",
   "mobile.chat.queue.replyState.replied": "已回复",
   "mobile.chat.queue.replyState.failed": "失败",
+  "mobile.chat.queue.replyState.interrupted": "已中断",
   "mobile.chat.queue.repliesReadNext": "{name} 接下来会读取这些回复。",
   "mobile.chat.queue.repliesWaitForAll": "所有协作助手都完成后，{name} 才会读取这些回复。",
   "mobile.chat.queue.repliesHide": "隐藏该列表",
