@@ -70,6 +70,7 @@ import { Route as HealthReadyRouteImport } from './routes/health/ready'
 import { Route as MarketplaceIndexRouteImport } from './routes/marketplace/index'
 import { Route as MarketplaceAppsRouteImport } from './routes/marketplace/apps'
 import { Route as NearSignRouteImport } from './routes/near/sign'
+import { Route as NearSignedRouteImport } from './routes/near/signed'
 import { Route as NewsIndexRouteImport } from './routes/news/index'
 import { Route as NewsSlugRouteImport } from './routes/news/$slug'
 import { Route as NewsOpenbotVsGrokbotRouteImport } from './routes/news/openbot-vs-grokbot'
@@ -616,6 +617,11 @@ const MarketplaceAppsRoute = MarketplaceAppsRouteImport.update({
 const NearSignRoute = NearSignRouteImport.update({
   id: '/near/sign',
   path: '/near/sign',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NearSignedRoute = NearSignedRouteImport.update({
+  id: '/near/signed',
+  path: '/near/signed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NewsIndexRoute = NewsIndexRouteImport.update({
@@ -1984,6 +1990,7 @@ export interface FileRoutesByFullPath {
   '/health/ready': typeof HealthReadyRoute
   '/marketplace/apps': typeof MarketplaceAppsRoute
   '/near/sign': typeof NearSignRoute
+  '/near/signed': typeof NearSignedRoute
   '/news/$slug': typeof NewsSlugRoute
   '/news/openbot-vs-grokbot': typeof NewsOpenbotVsGrokbotRoute
   '/news/rss.xml': typeof NewsRssDotxmlRoute
@@ -2288,6 +2295,7 @@ export interface FileRoutesByTo {
   '/health/ready': typeof HealthReadyRoute
   '/marketplace/apps': typeof MarketplaceAppsRoute
   '/near/sign': typeof NearSignRoute
+  '/near/signed': typeof NearSignedRoute
   '/news/$slug': typeof NewsSlugRoute
   '/news/openbot-vs-grokbot': typeof NewsOpenbotVsGrokbotRoute
   '/news/rss.xml': typeof NewsRssDotxmlRoute
@@ -2596,6 +2604,7 @@ export interface FileRoutesById {
   '/health/ready': typeof HealthReadyRoute
   '/marketplace/apps': typeof MarketplaceAppsRoute
   '/near/sign': typeof NearSignRoute
+  '/near/signed': typeof NearSignedRoute
   '/news/$slug': typeof NewsSlugRoute
   '/news/openbot-vs-grokbot': typeof NewsOpenbotVsGrokbotRoute
   '/news/rss.xml': typeof NewsRssDotxmlRoute
@@ -2903,6 +2912,7 @@ export interface FileRouteTypes {
     | '/health/ready'
     | '/marketplace/apps'
     | '/near/sign'
+    | '/near/signed'
     | '/news/$slug'
     | '/news/openbot-vs-grokbot'
     | '/news/rss.xml'
@@ -3207,6 +3217,7 @@ export interface FileRouteTypes {
     | '/health/ready'
     | '/marketplace/apps'
     | '/near/sign'
+    | '/near/signed'
     | '/news/$slug'
     | '/news/openbot-vs-grokbot'
     | '/news/rss.xml'
@@ -3514,6 +3525,7 @@ export interface FileRouteTypes {
     | '/health/ready'
     | '/marketplace/apps'
     | '/near/sign'
+    | '/near/signed'
     | '/news/$slug'
     | '/news/openbot-vs-grokbot'
     | '/news/rss.xml'
@@ -3805,6 +3817,7 @@ export interface RootRouteChildren {
   HealthReadyRoute: typeof HealthReadyRoute
   MarketplaceAppsRoute: typeof MarketplaceAppsRoute
   NearSignRoute: typeof NearSignRoute
+  NearSignedRoute: typeof NearSignedRoute
   NewsSlugRoute: typeof NewsSlugRoute
   NewsOpenbotVsGrokbotRoute: typeof NewsOpenbotVsGrokbotRoute
   NewsRssDotxmlRoute: typeof NewsRssDotxmlRoute
@@ -4401,6 +4414,13 @@ declare module '@tanstack/solid-router' {
       path: '/near/sign'
       fullPath: '/near/sign'
       preLoaderRoute: typeof NearSignRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/near/signed': {
+      id: '/near/signed'
+      path: '/near/signed'
+      fullPath: '/near/signed'
+      preLoaderRoute: typeof NearSignedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/news/': {
@@ -6503,6 +6523,7 @@ const rootRouteChildren: RootRouteChildren = {
   HealthReadyRoute: HealthReadyRoute,
   MarketplaceAppsRoute: MarketplaceAppsRoute,
   NearSignRoute: NearSignRoute,
+  NearSignedRoute: NearSignedRoute,
   NewsSlugRoute: NewsSlugRoute,
   NewsOpenbotVsGrokbotRoute: NewsOpenbotVsGrokbotRoute,
   NewsRssDotxmlRoute: NewsRssDotxmlRoute,

@@ -33,6 +33,7 @@ interface ProbeResult {
   equal?: boolean;
   source?: { memberships: { membership_id: string; user_id: string }[] };
   copy?: unknown;
+  applied?: { applied: boolean; refused?: string[] };
   raw?: { host: { deleted: number } | null; differences: Record<string, number> };
   rows?: Record<string, number>;
   counts?: Record<string, number>;
@@ -346,6 +347,14 @@ try {
     shadowChecks.every((item) => item.equal) && triggerEnded.equal === false,
     { shadowChecks, beforeDelivery: triggerEnded.equal },
   );
+  const syncs = (action: string) => budget.find((item) => item.action.startsWith(action))?.truthReads;
+  check(
+    "one sync per write: the event delivery does not sync a host that the write synced, and syncs a host that a trigger changed",
+    syncs("session end") === 1 &&
+      syncs("membership removed with an open session") === 1 &&
+      syncs("session ended by the sign-out trigger") === 1,
+    { budget },
+  );
 
   const deleteFill = await call("shadow", {
     op: "rotate",
@@ -581,6 +590,17 @@ try {
       swept.counts?.["sweep.backfill"] === 1 &&
       swept.counts?.["repair.membership.removed"] === 1,
     { sweeps, counts: swept.counts, oldCopy, offCopy },
+  );
+
+  const beforeOld = await truth("h-shadow");
+  const oldSync = await call("shadow", { op: "old-sync", hostId: "h-shadow", signalHome: "old-home" });
+  const afterOld = await truth("h-shadow");
+  check(
+    "old snapshot: the copy refuses it and names each field that differs",
+    oldSync.applied?.applied === false &&
+      JSON.stringify(oldSync.applied?.refused) === JSON.stringify(["host.signal_home"]) &&
+      JSON.stringify(afterOld.copy) === JSON.stringify(beforeOld.copy),
+    { applied: oldSync.applied },
   );
 
   check(

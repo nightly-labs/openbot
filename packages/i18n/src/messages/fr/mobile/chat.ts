@@ -719,4 +719,5 @@ export const messages = {
   "mobile.chat.context.noAuto": "Cet agent ne compacte pas son contexte.",
   "mobile.chat.context.lastCompaction": "Dernier compactage : {before} → {after} jetons",
   "mobile.chat.context.unavailable": "Ce chat ne signale pas son contexte pour le moment.",
+  "mobile.chat.liveVoice.sendNow": "Envoyer",
 } as const satisfies PartialTranslation<typeof source>;

@@ -9,6 +9,7 @@ import { createAccountAnalytics, createAccountEventDelivery } from "./account-an
 import { withAccountLiveCredits } from "./account-live";
 import { type AuthRetentionResult, pruneExpiredAuthData, pruneExpiredRateLimits } from "./auth-data-retention";
 import { billingD1 } from "./billing-d1";
+import { BILLING_D1_COPY_CRONS, tickBillingD1 } from "./billing-d1-copy";
 import { BillingSales } from "./billing-sales";
 import { BillingService } from "./billing-service";
 import { captureBillingSnapshot } from "./billing-snapshots";
@@ -193,16 +194,34 @@ export function createWorkerHandler(
       controller: Pick<ScheduledController, "scheduledTime"> & Partial<Pick<ScheduledController, "cron">>,
       workerBindings: RemoteAuthEventBindings &
         Partial<
-          Pick<WorkerBindings, "SITES" | HostedServerTickBindingKey | SessionTruthBindingKey> & SignalEntryBindings
+          Pick<
+            WorkerBindings,
+            | "SITES"
+            | HostedServerTickBindingKey
+            | SessionTruthBindingKey
+            | "BILLING_DB"
+            | "BILLING_D1_MODE"
+            | "BILLING_D1_BACKFILL_ROWS"
+          > &
+            SignalEntryBindings
         >,
     ) {
       const bindings = { ...workerBindings, DB: observedD1(workerBindings.DB) };
+      const billingCopy =
+        controller.cron !== undefined && BILLING_D1_COPY_CRONS.has(controller.cron)
+          ? runApiEffect(Effect.exit(tickBillingD1(bindings, controller.scheduledTime)))
+          : null;
       if (controller.cron === SIGNAL_ENTRY_CRON) {
         const [, , delivery] = await Promise.all([
           runSignalEntryCheck(bindings),
           runApiEffect(Effect.exit(retryPendingHostStateInvalidations(bindings, controller.scheduledTime))),
           runApiEffect(Effect.exit(deliverRemoteAuthEvents(bindings, controller.scheduledTime))),
-          runApiEffect(tickSessionTruthMinute(bindings, controller.scheduledTime)),
+          billingCopy,
+          runApiEffect(
+            tickSessionTruthMinute(bindings, controller.scheduledTime).pipe(
+              Effect.andThen(tickSessionTruthSweep(bindings, controller.scheduledTime)),
+            ),
+          ),
           runApiEffect(
             Effect.exit(
               retryPendingHostTruthSyncs(bindings, controller.scheduledTime).pipe(
@@ -234,7 +253,7 @@ export function createWorkerHandler(
       const [retention, sites] = await runApiEffect(
         Effect.all(
           [
-            Effect.exit(hostingThenRetention.pipe(Effect.ensuring(tickSessionTruthSweep(bindings, now)))),
+            Effect.exit(hostingThenRetention),
             Effect.exit(
               bindings.SITES ? new HostedSiteService(bindings.DB, bindings.SITES).cleanup(now) : Effect.succeed(null),
             ),
@@ -274,6 +293,7 @@ export function createWorkerHandler(
           ),
         ),
       );
+      await billingCopy;
       if (retention) log(retention);
       if (sites) console.info("Hosted site cleanup completed.", sites);
     },
