@@ -33,6 +33,7 @@ export const PLUGIN_SHARE_IMAGES: readonly PluginShareImage[] = [
   { slug: "composio", icon: "composio.svg", tile: WHITE },
   { slug: "context7", icon: "context7.svg", tile: OWN },
   { slug: "convex", icon: "convex.svg", tile: WHITE },
+  { slug: "craft", icon: "craft.png", tile: OWN },
   { slug: "customerio", icon: "customerio.svg", tile: OWN },
   { slug: "dart", icon: "dart.png", tile: OWN },
   { slug: "elevenlabs", icon: "elevenlabs.svg", tile: OWN },
