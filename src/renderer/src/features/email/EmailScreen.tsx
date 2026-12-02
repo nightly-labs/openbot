@@ -1,11 +1,13 @@
-import type { ClientAgentModelOption } from "@openbot/contracts/ipc";
+import type { ClientAgentModelOption, TeamMemberSummary } from "@openbot/contracts/ipc";
 import type { SendShortcut } from "@openbot/ui/features/conversation/send-shortcut";
 import { EmailView } from "@openbot/ui/features/email/EmailView";
 import { untrack } from "solid-js";
 import type { ConversationRuntime } from "../conversation/conversation-runtime";
+import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { createEmailController } from "./email-controller";
 import type { EmailFeatures, EmailHost } from "./email-port";
 import { createEmailVoice } from "./email-voice";
+import { senderPictures } from "./sender-pictures";
 
 export function EmailScreen(props: {
   host: EmailHost;
@@ -15,7 +17,13 @@ export function EmailScreen(props: {
   dictation: { runtime?: ConversationRuntime | undefined } | null;
   models: () => readonly ClientAgentModelOption[];
   sendShortcut: SendShortcut;
+  people: () => readonly TeamMemberSummary[];
 }) {
+  const remoteContent = useRemoteChatContent();
+  const pictures = senderPictures({
+    people: () => props.people(),
+    remoteContent: () => remoteContent.enabled(props.serverId),
+  });
   const { model, voice } = untrack(() => {
     const dictation = props.dictation;
     const host = props.host;
@@ -31,7 +39,7 @@ export function EmailScreen(props: {
   });
   return (
     <div class="email-window-page">
-      <EmailView model={model} voice={voice} sendShortcut={props.sendShortcut} />
+      <EmailView model={model} voice={voice} sendShortcut={props.sendShortcut} senderPictures={pictures} />
     </div>
   );
 }

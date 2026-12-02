@@ -561,10 +561,10 @@
   display: flex;
   width: 100%;
   align-items: flex-start;
-  gap: 10px;
-  padding: var(--openbot-space-2) 14px;
+  gap: var(--openbot-space-3);
+  padding: var(--openbot-space-3);
   border: 0;
-  border-radius: var(--openbot-radius-md);
+  border-radius: var(--openbot-radius-lg);
   background: transparent;
   color: var(--openbot-text-secondary);
   font: inherit;
@@ -588,6 +588,7 @@
   min-width: 0;
   flex: 1;
   flex-direction: column;
+  gap: var(--openbot-space-0-5);
 }
 
 .email-row-top {
@@ -755,13 +756,32 @@
   font-size: var(--email-text-tiny);
   font-weight: var(--openbot-weight-semibold);
   line-height: 1;
-  letter-spacing: 0.02em;
+  text-box: trim-both cap alphabetic;
+}
+
+.email-mark[data-picture] {
+  overflow: hidden;
+  background: var(--openbot-paper);
+}
+
+.email-mark > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .email-mark[data-size="lg"] {
   width: 32px;
   height: 32px;
   margin-top: 0;
+  font-size: var(--openbot-text-sm);
+}
+
+.email-row > .email-mark {
+  width: 32px;
+  height: 32px;
+  margin-top: 0;
+  border-radius: var(--openbot-radius-sm);
   font-size: var(--openbot-text-sm);
 }
 
@@ -804,9 +824,10 @@
   align-items: center;
   gap: var(--openbot-space-1);
   padding-inline: calc(
-    clamp(var(--openbot-space-4), (100cqw - var(--email-list, 380px)) * 0.05, 48px) -
-    var(--openbot-space-2)
-  );
+      clamp(var(--openbot-space-4), (100cqw - var(--email-list, 380px)) * 0.05, 48px) -
+      var(--openbot-space-2)
+    )
+    var(--openbot-space-2);
 }
 .email-tools svg[data-on] {
   fill: currentColor;

@@ -172,7 +172,7 @@ export const messages = {
   "browser.signIn.windowClosed": "登入視窗已關閉。選擇「完成」傳送登入狀態，或重新開啟視窗。",
   "browser.signIn.reopen": "開啟登入視窗",
   "browser.signIn.sending": "正在傳送到 {server}…",
-  "browser.signIn.sent": "已在 {server} 上登入 {site}",
+  "browser.signIn.sent": "已將 {site} 的登入狀態傳送到 {server}",
   "browser.signIn.notFound": "OpenBot 沒有找到 {site} 的登入狀態。請在視窗中登入，然後選擇「完成」。",
   "browser.signIn.failed": "OpenBot 無法傳送登入狀態。",
   "browser.httpSignIn.title": "登入 {site}",

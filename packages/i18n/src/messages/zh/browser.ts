@@ -171,7 +171,7 @@ export const messages = {
   "browser.signIn.windowClosed": "登录窗口已关闭。选择“完成”发送登录状态，或重新打开窗口。",
   "browser.signIn.reopen": "打开登录窗口",
   "browser.signIn.sending": "正在发送到 {server}…",
-  "browser.signIn.sent": "已在 {server} 上登录 {site}",
+  "browser.signIn.sent": "已将 {site} 的登录状态发送到 {server}",
   "browser.signIn.notFound": "OpenBot 没有找到 {site} 的登录状态。请在窗口中登录，然后选择“完成”。",
   "browser.signIn.failed": "OpenBot 无法发送登录状态。",
   "browser.httpSignIn.title": "登录 {site}",
