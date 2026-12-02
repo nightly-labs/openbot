@@ -83,16 +83,12 @@ export class MessagePins {
     options: { exclude: ReadonlySet<string>; pinned: boolean },
   ): ConversationMessage | null {
     if (!this.#pinnableThread(agentId, threadId)) return null;
-    const database = this.#store.database;
     const provider = this.#store.list().find((candidate) => candidate.id === agentId)?.provider;
-    return database.newestThreadMessageContaining(
-      threadId,
-      quote,
-      (message) =>
-        canPin(message) &&
-        !options.exclude.has(message.id) &&
-        (options.pinned ? shownInChat(message, provider) : database.threadMessagePinner(threadId, message.id) !== null),
-    );
+    return this.#store.database.newestThreadMessageContaining(threadId, quote, {
+      pinnedOnly: !options.pinned,
+      accept: (message) =>
+        canPin(message) && !options.exclude.has(message.id) && (!options.pinned || shownInChat(message, provider)),
+    });
   }
 
   readonly setByAgent = Effect.fn("MessagePins.setByAgent")(function* (

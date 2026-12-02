@@ -435,9 +435,9 @@ export class OpenBotDatabase {
   newestThreadMessageContaining(
     threadId: string,
     quote: string,
-    accept: (message: ConversationMessage) => boolean,
+    options: { pinnedOnly: boolean; accept: (message: ConversationMessage) => boolean },
   ): ConversationMessage | null {
-    return newestThreadMessageContaining(this.connection, threadId, quote, accept);
+    return newestThreadMessageContaining(this.connection, threadId, quote, options);
   }
 
   upsertProviderHistoryMessage(input: {
