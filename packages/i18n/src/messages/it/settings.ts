@@ -888,4 +888,9 @@ export const messages = {
   "settings.transfer.copy.open": "Apri {server}",
   "settings.transfer.copy.loadFailed": "Impossibile leggere gli agenti",
   "settings.transfer.copy.failed": "La copia non è terminata",
+  "settings.profile.extensionSignIn.title": "Richieste di accesso dell’estensione",
+  "settings.profile.extensionSignIn.snoozed": "Nascoste fino a {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Nascoste finché non le riattivi.",
+  "settings.profile.extensionSignIn.turnOn": "Riattiva",
+  "settings.profile.extensionSignIn.failed": "Impossibile riattivare le richieste di accesso.",
 } as const satisfies PartialTranslation<typeof source>;

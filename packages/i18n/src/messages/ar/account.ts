@@ -125,4 +125,28 @@ export const messages = {
   "account.language.next": "اللغة التالية",
   "account.language.continue": "متابعة",
   "account.language.change": "تغيير اللغة",
+  "account.extensionSignIn.pendingTitle": "تسجيل الدخول إلى الإضافة؟",
+  "account.extensionSignIn.pendingBody":
+    "يطلب Chrome على {platform} تسجيل الدخول باسم {email}. اختر الرقم الذي تعرضه الإضافة.",
+  "account.extensionSignIn.pendingBodyUnknown": "يطلب Chrome تسجيل الدخول باسم {email}. اختر الرقم الذي تعرضه الإضافة.",
+  "account.extensionSignIn.numbers": "الأرقام",
+  "account.extensionSignIn.deny": "رفض",
+  "account.extensionSignIn.snooze": "تأجيل",
+  "account.extensionSignIn.snooze1h": "لمدة ساعة واحدة",
+  "account.extensionSignIn.snooze8h": "لمدة 8 ساعات",
+  "account.extensionSignIn.snooze24h": "لمدة 24 ساعة",
+  "account.extensionSignIn.snoozeOff": "حتى أعيد تفعيلها",
+  "account.extensionSignIn.approvedTitle": "تم تسجيل دخول الإضافة",
+  "account.extensionSignIn.approvedBody": "تستخدم الإضافة الآن {email}.",
+  "account.extensionSignIn.blockedTitle": "تم حظر تسجيل الدخول",
+  "account.extensionSignIn.blockedBody": "لم يتطابق الرقم، لذلك لم يسجّل أحد الدخول.",
+  "account.extensionSignIn.snoozedTitle": "تم تأجيل طلبات تسجيل الدخول",
+  "account.extensionSignIn.snoozedBody":
+    "رفض OpenBot هذا الطلب. ستبقى طلبات تسجيل الدخول الجديدة من الإضافة مخفية حتى {time}.",
+  "account.extensionSignIn.snoozedBodyOff":
+    "رفض OpenBot هذا الطلب. ستبقى طلبات تسجيل الدخول الجديدة من الإضافة مخفية حتى تعيد تفعيلها من الإعدادات > الملف الشخصي.",
+  "account.extensionSignIn.expiredTitle": "انتهت صلاحية الطلب",
+  "account.extensionSignIn.expiredBody": "توقفت الإضافة عن الانتظار. ابدأ من جديد في الإضافة.",
+  "account.extensionSignIn.failed": "تعذّر الرد على طلب تسجيل الدخول.",
+  "account.extensionSignIn.undo": "تراجع",
 } as const satisfies PartialTranslation<typeof source>;
