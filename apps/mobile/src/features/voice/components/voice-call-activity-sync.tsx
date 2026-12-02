@@ -6,6 +6,7 @@ import type {
   VoiceCallActivityInstance,
   VoiceCallActivityProps,
 } from "@/features/live-activity/voice-call-activity.types";
+import { useShortcutVoiceCall } from "@/features/shortcuts/model/shortcut-voice-request";
 import { useMobileWorkspaceReader } from "@/features/workspace/context/mobile-workspace-context";
 import { agentAvatarDataUrl, savedAgentAvatar } from "@/features/workspace/model/agent-avatar-cache";
 import { useText } from "@/shared/lib/text";
@@ -13,6 +14,7 @@ import { useVoiceCall, type VoiceCallSpeaker } from "../model/voice-call";
 
 const STALE_AFTER_MS = 120_000;
 const REFRESH_MS = 60_000;
+const LEFTOVER_WAIT_MS = 30_000;
 
 type ShownAvatar = { file: string; photo: boolean };
 
@@ -81,8 +83,18 @@ export function VoiceCallActivitySync() {
 
   useEffect(() => {
     if (!native) return;
-    native.endAll();
-    native.removeAvatars(null);
+    let timer: ReturnType<typeof setTimeout>;
+    const clearLeftovers = () => {
+      if (activity.current) return;
+      if (useVoiceCall.getState().request || useShortcutVoiceCall.getState().request) {
+        timer = setTimeout(clearLeftovers, LEFTOVER_WAIT_MS);
+        return;
+      }
+      native.endAll();
+      native.removeAvatars(null);
+    };
+    timer = setTimeout(clearLeftovers, LEFTOVER_WAIT_MS);
+    return () => clearTimeout(timer);
   }, [native]);
 
   useEffect(() => {
@@ -144,7 +156,11 @@ export function VoiceCallActivitySync() {
       void current.instance.update(props, staleAfterNow()).catch(() => undefined);
       return;
     }
-    if (current) void current.instance.end().catch(() => undefined);
+    if (current) {
+      activity.current = { callId, instance: current.instance };
+      void current.instance.update(props, staleAfterNow()).catch(() => undefined);
+      return;
+    }
     try {
       activity.current = { callId, instance: native.start(props, staleAfterNow()) };
     } catch {
