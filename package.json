@@ -279,7 +279,7 @@
     "test:acp-turn-stall": "bun scripts/acp-turn-stall-e2e.ts",
     "test:agent-database-host-start": "bun scripts/agent-database-host-start-e2e.ts",
     "test:versioned-json-stores": "bun scripts/versioned-json-stores-e2e.ts",
-    "test:acp-instructions-once": "bun scripts/acp-instructions-once-e2e.ts",
+    "test:acp-instructions-once": "bun scripts/acp-instructions-once-e2e.ts && bun scripts/opencode-instructions-undo-e2e.ts",
     "test:acp-audio-input": "bun scripts/acp-audio-input-e2e.ts",
     "test:antigravity-steer": "bun scripts/antigravity-steer-e2e.ts && bun run test:antigravity-empty-models",
     "test:antigravity-empty-models": "bun scripts/antigravity-empty-models-e2e.ts",
@@ -336,6 +336,7 @@
     "test:mcp-server-unreadable-row": "bun scripts/mcp-server-unreadable-row-e2e.ts",
     "test:mcp-own-sign-in": "bun scripts/mcp-own-sign-in-e2e.ts",
     "test:mcp-tool-consent": "bun scripts/mcp-tool-consent-e2e.ts",
+    "test:grok-mcp-elicitation": "bun scripts/grok-mcp-elicitation-e2e.ts",
     "test:mcp-stdio-relay-slow-start": "tsx scripts/mcp-stdio-relay-slow-start-e2e.ts",
     "test:agent-mcp-tools": "bun scripts/agent-mcp-tools-e2e.ts && bun run test:mcp-stdio-relay-slow-start",
     "test:agent-update-agents": "bun scripts/agent-update-agents-e2e.ts",
@@ -345,6 +346,7 @@
     "test:antigravity-start": "bun scripts/antigravity-start-e2e.ts",
     "test:pi-sign-in-watch": "bun scripts/pi-sign-in-watch-e2e.ts",
     "test:codex-sign-in-watch": "bun scripts/codex-sign-in-watch-e2e.ts",
+    "test:antigravity-usage": "bun scripts/antigravity-usage-e2e.ts",
     "test:antigravity-session-files": "bun scripts/antigravity-session-files-e2e.ts",
     "test:acp-sign-in-errors": "bun scripts/acp-sign-in-errors-e2e.ts",
     "test:gemini-linux-code-sign-in": "bun scripts/gemini-linux-code-sign-in-e2e.ts",
@@ -505,6 +507,7 @@
     "test:automation-cli": "bun scripts/automation-cli-e2e.ts",
     "test:team-api-routes": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/team-api-routes-e2e.ts",
     "test:crm-team-api": "bun scripts/crm-team-api-e2e.ts",
+    "test:team-api-backpressure": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/team-api-backpressure-e2e.ts",
     "test:team-legacy-clients": "bun scripts/team-api-legacy-clients-e2e.ts",
     "test:team-protocol-decoders": "bun scripts/team-protocol-decoder-e2e.ts",
     "test:team-protocol-v10": "bun scripts/team-protocol-v10-e2e.ts",
@@ -520,6 +523,7 @@
     "test:desktop-notifications": "bun scripts/desktop-notifications-e2e.ts",
     "test:push-notification-away": "bun scripts/push-notification-away-e2e.ts",
     "test:computer-activity": "bun scripts/computer-activity-e2e.ts",
+    "test:live-update-android": "bun scripts/live-update-android-e2e.ts",
     "test:cua-driver-foreground-input": "bun scripts/cua-driver-foreground-input-e2e.ts",
     "test:notification-summary": "bun scripts/notification-summary-e2e.ts",
     "test:thread-notifications": "bun scripts/thread-notifications-e2e.ts",
@@ -575,6 +579,7 @@
     "test:remote-resume-batch": "bun apps/auth-api/scripts/remote-resume-batch-e2e.ts",
     "test:host-credential-replica": "bun apps/auth-api/scripts/host-credential-replica-e2e.ts",
     "test:host-state-object": "node apps/auth-api/scripts/host-state-object-e2e.ts",
+    "test:host-truth-shadow": "node apps/auth-api/scripts/host-truth-shadow-e2e.ts",
     "test:worker-isolate-reuse": "bun apps/auth-api/scripts/worker-isolate-reuse-e2e.ts",
     "test:host-state-sessions": "node apps/auth-api/scripts/host-state-sessions-e2e.ts",
     "test:account-live": "node apps/auth-api/scripts/account-live-e2e.ts",
@@ -602,6 +607,8 @@
     "test:host-list-batch": "bun apps/auth-api/scripts/host-list-batch-e2e.ts",
     "test:worker-cost": "bun apps/auth-api/scripts/worker-cost-e2e.ts --no-build",
     "test:billing-d1-split": "bun apps/auth-api/scripts/billing-d1-split-e2e.ts --no-build",
+    "test:billing-d1-dual-write": "bun apps/auth-api/scripts/billing-d1-dual-write-e2e.ts --no-build",
+    "test:session-truth-shadow": "bun apps/auth-api/scripts/session-truth-shadow-e2e.ts --no-build",
     "test:owner-transfer-host-list": "bun apps/auth-api/scripts/owner-transfer-host-list-e2e.ts",
     "test:owner-transfer-host-drop": "bun scripts/owner-transfer-host-drop-e2e.ts",
     "test:account-activity-reporter": "bun scripts/account-activity-reporter-e2e.ts",
@@ -640,6 +647,7 @@
     "check:ui": "bun scripts/ui-foundation-check.ts",
     "check:assets": "bun scripts/check-image-assets.ts",
     "check:doc-links": "bun scripts/check-doc-links.ts",
+    "check:ci-shards": "bun scripts/check-ci-shards.ts",
     "check:app-minimum-version": "bun scripts/check-app-minimum-version.ts",
     "check:agent-context": "bun scripts/agent-context-budget.ts",
     "check:migrations": "bun scripts/check-frozen-migrations.ts",
@@ -702,7 +710,7 @@
     "smol-toml": "catalog:",
     "solid-js": "2.0.3",
     "tldts": "7.4.19",
-    "ws": "8.22.0",
+    "ws": "8.23.0",
     "yaml": "catalog:",
     "zod": "catalog:"
   },
@@ -744,6 +752,7 @@
     "katex": "catalog:",
     "knip": "6.42.1",
     "lucide-solid": "catalog:",
+    "opencc-js": "1.4.2",
     "playwright-core": "1.64.1",
     "solid-recharts": "catalog:",
     "solid-sonner": "catalog:",
@@ -788,6 +797,24 @@
   "overrides": {
     "shell-quote": "1.12.0",
     "proxy-addr": "2.0.8",
-    "cross-spawn": "7.1.2"
+    "cross-spawn": "7.1.2",
+    "@cloudflare/vite-plugin": {
+      "ws": "8.23.0"
+    },
+    "@react-native/dev-middleware": {
+      "ws": "7.5.14"
+    },
+    "metro": {
+      "ws": "7.5.14"
+    },
+    "miniflare": {
+      "ws": "8.23.0"
+    },
+    "react-devtools-core": {
+      "ws": "7.5.14"
+    },
+    "react-native": {
+      "ws": "7.5.14"
+    }
   }
 }
