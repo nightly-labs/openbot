@@ -10,6 +10,8 @@ const LIGHT_WINDOW_BACKGROUND = "#f5f5f6";
 
 const GLASS_VIBRANCY = "under-window";
 
+const NATIVE_FRAME_FOLLOWS_THEME = process.platform === "win32";
+
 let current: AppAppearancePreference = {
   appearance: DEFAULT_APP_APPEARANCE,
   transparentWindow: DEFAULT_TRANSPARENT_WINDOW,
@@ -25,7 +27,7 @@ const listeners = new Set<() => void>();
 export function setWindowAppearance(preference: AppAppearancePreference): void {
   current = { ...preference };
   const appearance = selectedThemePalette(preference)?.scheme ?? preference.appearance;
-  nativeTheme.themeSource = preference.transparentWindow ? appearance : "system";
+  nativeTheme.themeSource = preference.transparentWindow || NATIVE_FRAME_FOLLOWS_THEME ? appearance : "system";
   for (const listener of listeners) listener();
 }
 
