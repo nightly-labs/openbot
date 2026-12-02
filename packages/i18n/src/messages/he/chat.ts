@@ -467,6 +467,7 @@ export const messages = {
   "chat.errorStatus.deleteMessage": "לא ניתן היה למחוק את ההודעה",
   "chat.errorStatus.send": "לא ניתן היה לשלוח את ההודעה",
   "chat.send.failed": "לא נשלחה",
+  "chat.send.connectionLost": "החיבור לשרת נותק. בחרו „ניסיון חוזר” כדי לשלוח אותה שוב.",
   "chat.send.unconfirmed": "לא אושרה. יש לבדוק את הצ'אט לפני שליחה חוזרת.",
   "chat.send.edit": "עריכה",
   "chat.send.dismiss": "סגירה",

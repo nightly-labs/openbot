@@ -468,6 +468,7 @@ export const messages = {
   "chat.errorStatus.deleteMessage": "Mesaj silinemedi",
   "chat.errorStatus.send": "Mesaj gönderilemedi",
   "chat.send.failed": "Gönderilmedi",
+  "chat.send.connectionLost": 'Sunucu bağlantısı kesildi. Yeniden göndermek için "Tekrar dene"yi seçin.',
   "chat.send.unconfirmed": "Onaylanmadı. Yeniden göndermeden önce sohbeti kontrol edin.",
   "chat.send.edit": "Düzenle",
   "chat.send.dismiss": "Kapat",

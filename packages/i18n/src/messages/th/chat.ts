@@ -441,6 +441,7 @@ export const messages = {
   "chat.errorStatus.deleteMessage": "ลบข้อความไม่สำเร็จ",
   "chat.errorStatus.send": "ส่งข้อความไม่สำเร็จ",
   "chat.send.failed": "ส่งไม่สำเร็จ",
+  "chat.send.connectionLost": 'การเชื่อมต่อกับเซิร์ฟเวอร์ขาดหาย เลือก "ลองอีกครั้ง" เพื่อส่งอีกครั้ง',
   "chat.send.unconfirmed": "ยังไม่ได้รับการยืนยัน ตรวจสอบแชทก่อนส่งอีกครั้ง",
   "chat.send.edit": "แก้ไข",
   "chat.send.dismiss": "ปิด",

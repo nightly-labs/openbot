@@ -870,25 +870,36 @@ export function createComposerActions(deps: ComposerActionsDeps) {
           Boolean(server.compatibility?.capabilities.includes(TEAM_MESSAGE_CLIENT_ID_CAPABILITY))));
     const voiceRecordingDraftId = voice?.recordingDraftId ?? null;
     const dictatedSent = claimDictatedSend(target);
-    deps.pendingSends.add(target, { draft, text, retrySafe, voiceRecordingDraftId, queued }, async (pending) => {
-      rememberAttachmentKinds(pending.draft.attachments);
-      const result = await send(
-        pending.text,
-        pending.draft.attachments.map((item) => item.id),
-        pending.draft.replyToMessageId,
-        target,
-        pending.clientMessageId,
-        pending.voiceRecordingDraftId ?? undefined,
-      );
-      if ("messageId" in result) {
-        dictatedSent?.(result.messageId);
-        if (steer && onScreen()) steerQueued?.(result.messageId);
-      } else {
-        playActionSound("error");
-        voice?.onFailed();
-      }
-      return result;
-    });
+    deps.pendingSends.add(
+      target,
+      { draft, text, retrySafe, voiceRecordingDraftId, queued },
+      {
+        deliver: async (pending) => {
+          rememberAttachmentKinds(pending.draft.attachments);
+          const result = await send(
+            pending.text,
+            pending.draft.attachments.map((item) => item.id),
+            pending.draft.replyToMessageId,
+            target,
+            pending.clientMessageId,
+            pending.voiceRecordingDraftId ?? undefined,
+          );
+          if ("messageId" in result) {
+            dictatedSent?.(result.messageId);
+            if (steer && onScreen()) steerQueued?.(result.messageId);
+          }
+          return result;
+        },
+        online: () => {
+          const current = deps.props.server;
+          return current?.id !== target.serverId || current.kind !== "remote" || current.state === "online";
+        },
+        onFailed: () => {
+          playActionSound("error");
+          voice?.onFailed();
+        },
+      },
+    );
   }
 
   function retryPendingSend(clientMessageId: string): void {
