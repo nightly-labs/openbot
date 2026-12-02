@@ -8800,4 +8800,27 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
       },
     ],
   },
+  {
+    slug: "aios-mcps",
+    name: "AIOS MCPs",
+    tagline: "Tools from your local AIOS MCPs installation",
+    description:
+      "Use the tools you select in AIOS MCPs. Install AIOS MCPs on the Mac or Linux computer that runs OpenBot. Run aios-mcp setup, select OpenBot and your MCPs, then select Connect. To change the available tools, run AIOS MCPs setup again.",
+    category: "productivity",
+    creatorName: "AIOS MCPs",
+    version: "1.0.0",
+    prompts: [{ id: "prompt-list-tools", text: "List the tools available through AIOS MCPs." }],
+    websiteUrl: null,
+    privacyPolicyUrl: null,
+    termsUrl: null,
+    featured: false,
+    apps: [
+      {
+        id: "app-aios-mcps",
+        name: "AIOS MCPs",
+        description: "Tools from the MCP servers you selected in AIOS MCPs on this computer.",
+        server: { name: "AIOS MCPs", transport: "stdio", command: "~/.aios-mcps/bin/aios-openbot", args: [] },
+      },
+    ],
+  },
 ];

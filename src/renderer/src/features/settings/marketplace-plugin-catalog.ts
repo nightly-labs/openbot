@@ -10837,6 +10837,37 @@ const ZOOMINFO: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/zoominfo",
 };
 
+const AIOS_MCPS: MarketplacePluginDetail = {
+  id: "plugin-aios-mcps",
+  slug: "aios-mcps",
+  name: "AIOS MCPs",
+  tagline: "Tools from your local AIOS MCPs installation",
+  description:
+    "Use the tools you select in AIOS MCPs. Install AIOS MCPs on the Mac or Linux computer that runs OpenBot. Run aios-mcp setup, select OpenBot and your MCPs, then select Connect. To change the available tools, run AIOS MCPs setup again.",
+  category: "productivity",
+  creatorName: "AIOS MCPs",
+  iconUrl: null,
+  version: "1.0.0",
+  prompts: [{ id: "prompt-list-tools", text: "List the tools available through AIOS MCPs." }],
+  apps: [
+    {
+      id: "app-aios-mcps",
+      name: "AIOS MCPs",
+      description: "Tools from the MCP servers you selected in AIOS MCPs on this computer.",
+      iconUrl: null,
+      server: { name: "AIOS MCPs", transport: "stdio", command: "~/.aios-mcps/bin/aios-openbot", args: [] },
+    },
+  ],
+  websiteUrl: null,
+  privacyPolicyUrl: null,
+  termsUrl: null,
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/aios-mcps",
+};
+
 export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   AAVE,
   CANVA,
@@ -11096,4 +11127,5 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   YOU,
   ZAPIER,
   ZOOMINFO,
+  AIOS_MCPS,
 ];

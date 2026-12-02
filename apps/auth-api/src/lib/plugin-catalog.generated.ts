@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "5da5562517bb88bde396c84cf3d2473c0c07826bc351f4df34075cc876d32841",
+  catalogSha256: "eb59f9ce606a285753da3664dda7ea937f2d9746e29c2499347f915636f3ed62",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1567,6 +1567,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "165a596c50c0bfcdfb4e79ddbb7a85ae01ab1149e7397c2422384244927c5510",
+    },
+    {
+      slug: "aios-mcps",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "6dc8c5702badf2779f74b8841a6a2bf80e71f07565dfa1ac9fabc34548856a27",
     },
   ],
 };
@@ -10925,6 +10931,31 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.zoominfo.com",
     privacyPolicyUrl: "https://www.zoominfo.com/legal/privacy-policy",
     termsUrl: "https://www.zoominfo.com/legal/terms-of-use",
+    skills: [],
+  },
+  "aios-mcps": {
+    slug: "aios-mcps",
+    name: "AIOS MCPs",
+    tagline: "Tools from your local AIOS MCPs installation",
+    description:
+      "Use the tools you select in AIOS MCPs. Install AIOS MCPs on the Mac or Linux computer that runs OpenBot. Run aios-mcp setup, select OpenBot and your MCPs, then select Connect. To change the available tools, run AIOS MCPs setup again.",
+    category: "productivity",
+    creatorName: "AIOS MCPs",
+    iconUrl: null,
+    version: "1.0.0",
+    prompts: [{ id: "prompt-list-tools", text: "List the tools available through AIOS MCPs." }],
+    apps: [
+      {
+        id: "app-aios-mcps",
+        name: "AIOS MCPs",
+        description: "Tools from the MCP servers you selected in AIOS MCPs on this computer.",
+        iconUrl: null,
+        server: { name: "AIOS MCPs", transport: "stdio", command: "~/.aios-mcps/bin/aios-openbot", args: [] },
+      },
+    ],
+    websiteUrl: null,
+    privacyPolicyUrl: null,
+    termsUrl: null,
     skills: [],
   },
 };
