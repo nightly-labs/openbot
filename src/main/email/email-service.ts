@@ -40,12 +40,14 @@ import {
   deleteFolder,
   deleteTag,
   folderIcon,
-  iconsAfterDelete,
-  iconsAfterRename,
   type MessageChangeResult,
   markFolderRead,
   moveMessages,
+  orderFolders,
+  orderTags,
   type PreferenceChange,
+  placesAfterDelete,
+  placesAfterRename,
   renameFolder,
   rulesAfterDelete,
   rulesAfterRename,
@@ -413,6 +415,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       folders: folders.flat().map((folder) => ({ ...folder, icon: folderIcon(prefs.icons, folder) })),
       tags: prefs.tags,
       rules: prefs.rules,
+      order: prefs.order,
       sync: syncStatus(),
     };
   });
@@ -518,6 +521,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       ...current,
       rules: current.rules.filter((rule) => rule.accountId !== ref.accountId),
       icons: current.icons.filter((entry) => entry.accountId !== ref.accountId),
+      order: { ...current.order, folders: current.order.folders.filter((entry) => entry.accountId !== ref.accountId) },
     }));
     yield* restartWatcher();
     yield* changed;
@@ -769,7 +773,17 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
               ? {
                   ...current,
                   rules: rulesAfterRename(current.rules, change.accountId, moved.from, moved.to, folders.delimiter),
-                  icons: iconsAfterRename(current.icons, change.accountId, moved.from, moved.to, folders.delimiter),
+                  icons: placesAfterRename(current.icons, change.accountId, moved.from, moved.to, folders.delimiter),
+                  order: {
+                    ...current.order,
+                    folders: placesAfterRename(
+                      current.order.folders,
+                      change.accountId,
+                      moved.from,
+                      moved.to,
+                      folders.delimiter,
+                    ),
+                  },
                 }
               : current;
           },
@@ -782,11 +796,22 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
           (current, folders) => ({
             ...current,
             rules: rulesAfterDelete(current.rules, change.accountId, change.path, folders.delimiter),
-            icons: iconsAfterDelete(current.icons, change.accountId, change.path, folders.delimiter),
+            icons: placesAfterDelete(current.icons, change.accountId, change.path, folders.delimiter),
+            order: {
+              ...current.order,
+              folders: placesAfterDelete(current.order.folders, change.accountId, change.path, folders.delimiter),
+            },
           }),
         );
       case "folder-icon":
         return yield* iconChange(change.accountId, change.path, change.icon);
+      case "folder-order":
+        if (!accounts.get(change.accountId)) return { ok: false, error: "missing" } satisfies EmailApplyResult;
+        return yield* changePreferences((current) =>
+          orderFolders(current, sync.cachedFolders(change.accountId), change.accountId, change.paths),
+        );
+      case "tag-order":
+        return yield* changePreferences((current) => orderTags(current, change.tagIds));
       case "folder-read":
         return yield* mailChange(change.accountId, [change.path], (session) =>
           Effect.gen(function* () {

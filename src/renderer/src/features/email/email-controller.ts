@@ -265,9 +265,8 @@ function restoredData(memory: EmailMemory | undefined): EmailData {
 
 export function createEmailController(
   host: EmailHost,
-  canManage: () => boolean,
+  access: { canManage: () => boolean; canReorder: () => boolean; drafts: () => boolean },
   serverId: string,
-  drafts: () => boolean,
 ): EmailModel {
   const { t, format, errorMessage } = useText();
   const memory = savedMemory(host, serverId);
@@ -1004,7 +1003,9 @@ export function createEmailController(
     if (running && !fresh) return running;
     const refs = snapshot(target.refs);
     const request = host
-      .thread(drafts() ? { accountId: target.accountId, refs, drafts: true } : { accountId: target.accountId, refs })
+      .thread(
+        access.drafts() ? { accountId: target.accountId, refs, drafts: true } : { accountId: target.accountId, refs },
+      )
       .then((thread) => {
         remember(threads, key, { refs: refsId(refs), at: Date.now(), messages: thread.messages }, THREAD_CACHE_SIZE);
         return thread.messages;
@@ -1142,7 +1143,10 @@ export function createEmailController(
   return {
     data,
     get canManage() {
-      return canManage();
+      return access.canManage();
+    },
+    get canReorder() {
+      return access.canReorder();
     },
     setPlace,
     setQuery(query) {
@@ -1254,6 +1258,20 @@ export function createEmailController(
       const overview = data.overview;
       leaveRemovedPlace((place) => place.kind === "folder" && overview !== null && !placeExists(overview, place));
     },
+    reorderTags(tagIds) {
+      void changeOverview({ kind: "tag-order", tagIds }, (overview) => {
+        overview.order = { tags: [...tagIds], folders: overview.order?.folders ?? [] };
+      });
+    },
+    reorderFolders(accountId, paths) {
+      void changeOverview({ kind: "folder-order", accountId, paths }, (overview) => {
+        const others = (overview.order?.folders ?? []).filter((place) => place.accountId !== accountId);
+        overview.order = {
+          tags: overview.order?.tags ?? [],
+          folders: [...others, ...paths.map((path) => ({ accountId, path }))],
+        };
+      });
+    },
     setFolderIcon(accountId, path, icon) {
       void changeOverview({ kind: "folder-icon", accountId, path, icon }, (overview) =>
         editFolder(overview, accountId, path, (folder) => {
@@ -1362,11 +1380,11 @@ export function createEmailController(
       queueSend(input, restore, draft);
     },
     get drafts() {
-      return drafts();
+      return access.drafts();
     },
     draftStatus: (draft) => draftSlots.status(draft),
     saveDraft(draft, content) {
-      if (drafts()) draftSlots.save(draft, content);
+      if (access.drafts()) draftSlots.save(draft, content);
     },
     adoptDraft(draft, accountId, ref) {
       draftSlots.adopt(draft, { accountId, ref: { folderPath: ref.folderPath, uid: ref.uid } });

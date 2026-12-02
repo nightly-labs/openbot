@@ -73,6 +73,9 @@ export interface EmailFlagsChange {
 export interface EmailModel {
   readonly data: EmailData;
   readonly canManage: boolean;
+  readonly canReorder: boolean;
+  reorderTags(tagIds: string[]): void;
+  reorderFolders(accountId: string, paths: string[]): void;
   setPlace(place: EmailPlace): void;
   setQuery(query: string): void;
   loadMore(): void;
@@ -330,8 +333,33 @@ export function ruleOf(overview: EmailOverview | null, accountId: string, addres
   return overview?.rules.find((rule) => rule.accountId === accountId && rule.address.toLowerCase() === lower);
 }
 
+function inOrder<T>(
+  items: readonly T[],
+  order: readonly string[],
+  key: (item: T) => string,
+  name: (item: T) => string,
+) {
+  const rank = new Map(order.map((id, index) => [id, index]));
+  return [...items].sort((left, right) => {
+    const leftRank = rank.get(key(left)) ?? order.length;
+    const rightRank = rank.get(key(right)) ?? order.length;
+    return leftRank === rightRank ? name(left).localeCompare(name(right)) : leftRank - rightRank;
+  });
+}
+
 export function sortedTags(overview: EmailOverview | null): EmailTag[] {
-  return [...(overview?.tags ?? [])].sort((left, right) => left.name.localeCompare(right.name));
+  return inOrder(
+    overview?.tags ?? [],
+    overview?.order?.tags ?? [],
+    (tag) => tag.id,
+    (tag) => tag.name,
+  );
+}
+
+export function movedTo<T>(items: readonly T[], item: T, index: number): T[] {
+  const rest = items.filter((entry) => entry !== item);
+  rest.splice(Math.max(0, Math.min(index, rest.length)), 0, item);
+  return rest;
 }
 
 export interface EmailFolderEntry {
@@ -363,11 +391,17 @@ export function folderTree(overview: EmailOverview | null, accountId: string, wi
     return null;
   };
   const entries = custom.filter((folder) => shown.has(folder.path));
+  const order = (overview?.order?.folders ?? [])
+    .filter((place) => place.accountId === accountId)
+    .map((place) => place.path);
   const list: EmailFolderEntry[] = [];
   const walk = (parent: string | null, depth: number) => {
-    const children = entries
-      .filter((folder) => parentOf(folder) === parent)
-      .sort((left, right) => left.name.localeCompare(right.name));
+    const children = inOrder(
+      entries.filter((folder) => parentOf(folder) === parent),
+      order,
+      (folder) => folder.path,
+      (folder) => folder.name,
+    );
     for (const folder of children) {
       list.push({ folder, parent, depth });
       walk(folder.path, depth + 1);
