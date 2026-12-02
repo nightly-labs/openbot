@@ -49,6 +49,19 @@ entry the stored sessions already had; and for the stop at teardown, which happe
 before the agent service at 110, and would otherwise deactivate on every quit the sessions the next
 run is meant to resume.
 
+A refresh waits while a turn runs (`ThreadLifecycle.applyPendingRuntimeRefresh`), so a turn that was
+using Computer Use when the daemon died keeps a closed proxy until it ends: Codex answers "Transport
+closed", and a Settings toggle does not help. The new proxy arrives with the next message. Two parts
+tell this to the agent and the user. The Computer Use rule in `developer-instructions.ts` tells the
+agent to stop calling `computer_use` in that turn after a closed transport or connection error.
+`noteComputerUseRestarts` (`computer-use-restart-notice.ts`) takes the turns that used Computer Use
+(`TurnLifecycle.computerUseThreads()`) when the state goes from ready to error, and when the daemon is
+ready again it adds one notice to each of those chats (`AgentService.noteComputerUseRestarted`). The
+notice is a `no-answer-notice` system message, which every released desktop, web and mobile client
+shows as a chat line, so a joined server needs no new capability. A turn that did not use Computer
+Use, an idle agent, and a restart that does not come back get no notice. `bun run
+test:computer-use-restart-notice` checks these cases with a fake Codex and a fake driver.
+
 `capabilities.computerUse` is pushed by main from the daemon's own permission answer. It is no
 longer probed from Codex `plugin/list`, which is why the capability now reports the same state for
 every provider.

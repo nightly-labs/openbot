@@ -13,4 +13,6 @@ export const messages = {
     "Op dit bureaublad kan OpenBot niet typen of klikken in andere apps. Vraag de agent voor taken op websites om de OpenBot-browser te gebruiken.",
   "status.computerUse.progressActing": "Gebruikt een app op deze computer…",
   "status.computerUse.progressDeciding": "Bepaalt de volgende stap in de app…",
+  "status.computerUse.restartedSendMessage":
+    "Computerbesturing is opnieuw gestart. Stuur een bericht nadat de agent stopt om verder te gaan.",
 } as const satisfies PartialTranslation<typeof source>;

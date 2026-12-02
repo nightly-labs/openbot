@@ -12,4 +12,5 @@ export const messages = {
     "בשולחן העבודה הזה OpenBot לא יכול להקליד או ללחוץ באפליקציות אחרות. למשימות באתרים, אפשר לבקש מהסוכן להשתמש בדפדפן של OpenBot.",
   "status.computerUse.progressActing": "משתמש באפליקציה במחשב הזה…",
   "status.computerUse.progressDeciding": "מחליט על הצעד הבא באפליקציה…",
+  "status.computerUse.restartedSendMessage": "שליטה במחשב הופעלה מחדש. כדי להמשיך, שלחו הודעה אחרי שהסוכן עוצר.",
 } as const satisfies PartialTranslation<typeof source>;

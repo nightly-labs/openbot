@@ -12,4 +12,6 @@ export const messages = {
     "Bu masaüstünde OpenBot diğer uygulamalarda yazamaz veya tıklayamaz. Web sitelerindeki görevler için ajandan OpenBot tarayıcısını kullanmasını isteyin.",
   "status.computerUse.progressActing": "Bu bilgisayardaki bir uygulama kullanılıyor…",
   "status.computerUse.progressDeciding": "Uygulamadaki sonraki adıma karar veriliyor…",
+  "status.computerUse.restartedSendMessage":
+    "Bilgisayar Kullanımı yeniden başlatıldı. Devam etmek için ajan durduktan sonra bir mesaj gönderin.",
 } as const satisfies PartialTranslation<typeof source>;

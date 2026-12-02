@@ -595,13 +595,8 @@ export function isToolItem(item: ThreadItem): boolean {
   return /(tool.*call|commandexecution|filechange|websearch|computeraction)/u.test(item.type.toLowerCase());
 }
 
-export function toolProgressText(item: ThreadItem, completed: boolean): string | null {
-  if (!isToolItem(item)) return null;
-  if (completed && getString(item, "status") === "failed") {
-    return sourceText("status.agent.toolStepFailed");
-  }
-
-  const descriptor = [
+function toolDescriptor(item: ThreadItem): string {
+  return [
     item.type,
     getString(item, "name"),
     getString(item, "title"),
@@ -611,7 +606,24 @@ export function toolProgressText(item: ThreadItem, completed: boolean): string |
     .filter(isString)
     .join(" ")
     .toLowerCase();
-  if (getString(item, "server") === COMPUTER_USE_MCP_SERVER_NAME || descriptor.includes(COMPUTER_USE_MCP_SERVER_NAME)) {
+}
+
+export function isComputerUseItem(item: ThreadItem): boolean {
+  return (
+    isToolItem(item) &&
+    (getString(item, "server") === COMPUTER_USE_MCP_SERVER_NAME ||
+      toolDescriptor(item).includes(COMPUTER_USE_MCP_SERVER_NAME))
+  );
+}
+
+export function toolProgressText(item: ThreadItem, completed: boolean): string | null {
+  if (!isToolItem(item)) return null;
+  if (completed && getString(item, "status") === "failed") {
+    return sourceText("status.agent.toolStepFailed");
+  }
+
+  const descriptor = toolDescriptor(item);
+  if (isComputerUseItem(item)) {
     return sourceText(completed ? "status.computerUse.progressDeciding" : "status.computerUse.progressActing");
   }
   const openBot = openBotTool(item);
