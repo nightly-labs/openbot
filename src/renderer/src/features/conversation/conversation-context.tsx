@@ -457,7 +457,7 @@ const Conversation = createSimpleContext({
       if (conversation.messages.some((message) => message.id === messageId)) return;
       const tried = reads.get(agentId);
       const attempts = tried?.messageId === messageId ? tried.attempts : 0;
-      if ((tried?.messageId === messageId && tried.reading) || attempts >= RUNTIME_REPLY_READ_ATTEMPTS) return;
+      if (tried?.reading || attempts >= RUNTIME_REPLY_READ_ATTEMPTS) return;
       readLatestPageFor(agentId, messageId, attempts, reads);
     }
 
