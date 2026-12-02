@@ -1180,8 +1180,9 @@ export function configureApplicationMenu(
             accelerator: "CommandOrControl+-",
             click: () => zoomFocusedContents(interfaceSize, "smaller"),
           },
-          { type: "separator" },
-          { role: "togglefullscreen" },
+          ...(process.platform === "darwin"
+            ? [{ type: "separator" as const }, { role: "togglefullscreen" as const }]
+            : []),
         ],
       },
       process.platform === "darwin"
