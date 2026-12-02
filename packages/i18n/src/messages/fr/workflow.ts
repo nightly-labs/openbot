@@ -285,6 +285,8 @@ export const messages = {
   "workflow.check.title": "Vérification",
   "workflow.check.placeholder": "priority = high and count > 2",
   "workflow.check.fields": "Champs : {names}",
+  "workflow.check.noFields": "Ajoutez des champs de réponse à l’étape précédente. Vérifiez ensuite leurs valeurs ici.",
+  "workflow.check.offer": "Vérifier des valeurs exactes",
   "workflow.names.title": "Champs des étapes précédentes",
   "workflow.names.insert": "Insérer un champ",
   "workflow.names.source": "{step} · {detail}",

@@ -282,6 +282,8 @@ export const messages = {
   "workflow.check.title": "בדיקה",
   "workflow.check.placeholder": "priority = high and count > 2",
   "workflow.check.fields": "שדות: {names}",
+  "workflow.check.noFields": "הוסיפו שדות תשובה לשלב שלפני שלב זה. אחר כך בדקו כאן את הערכים שלהם.",
+  "workflow.check.offer": "בדיקת ערכים מדויקים",
   "workflow.names.title": "שדות משלבים קודמים",
   "workflow.names.insert": "הוספת שדה",
   "workflow.names.source": "{step} · {detail}",

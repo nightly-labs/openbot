@@ -283,6 +283,8 @@ export const messages = {
   "workflow.check.title": "檢查",
   "workflow.check.placeholder": "priority = high and count > 2",
   "workflow.check.fields": "欄位：{names}",
+  "workflow.check.noFields": "請先在上一步添加回答欄位，然後在這裡檢查它們的值。",
+  "workflow.check.offer": "檢查確切值",
   "workflow.names.title": "前面步驟的欄位",
   "workflow.names.insert": "插入欄位",
   "workflow.names.source": "{step} · {detail}",
