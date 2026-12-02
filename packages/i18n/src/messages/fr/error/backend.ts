@@ -390,6 +390,8 @@ export const messages = {
     "Aucun serveur ne répond à {address} sur cet ordinateur. Démarrez le serveur ou activez-le dans l’app qui l’exécute, puis réessayez.",
   "error.backend.mcpServerBlocked":
     "Cet ordinateur a bloqué la connexion au serveur. Vérifiez votre pare-feu ou votre logiciel de sécurité, puis réessayez.",
+  "error.backend.mcpServerCookieCheck":
+    "Ce serveur demande une vérification de navigateur qui dépose un cookie. OpenBot ne peut pas conserver ce cookie, il ne peut donc pas se connecter. Demandez au propriétaire du serveur de retirer cette vérification pour cette adresse, ou utilisez une autre adresse.",
   "error.backend.mcpServerIncompatible":
     "Quelque chose a répondu à cette adresse, mais pas comme un serveur MCP en Streamable HTTP. Vérifiez l’URL et mettez à jour l’app qui exécute le serveur.",
   "error.backend.mcpServerKeyNotAccepted": "Le serveur n’a pas accepté la clé API. Vérifiez la clé, puis réessayez.",

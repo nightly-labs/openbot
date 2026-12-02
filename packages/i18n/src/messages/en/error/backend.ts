@@ -376,6 +376,8 @@ export const messages = defineMessages("error.backend", {
     "No server answers at {address} on this computer. Start the server, or turn it on in the app that runs it, then try again.",
   "error.backend.mcpServerBlocked":
     "This computer blocked the connection to the server. Check your firewall or security software, then try again.",
+  "error.backend.mcpServerCookieCheck":
+    "This server asks for a browser check that sets a cookie. OpenBot cannot keep this cookie, so it cannot connect. Ask the owner of the server to remove this check for this address, or use a different address.",
   "error.backend.mcpServerIncompatible":
     "Something answered at this address, but not as an MCP server over Streamable HTTP. Check the URL, and update the app that runs the server.",
   "error.backend.mcpServerKeyNotAccepted": "The server did not accept the API key. Check the key, then try again.",
