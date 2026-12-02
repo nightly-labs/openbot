@@ -44,6 +44,7 @@ export const messages = {
   "onboarding.provider.cursorPlan": "Cursor プランまたは API キー",
   "onboarding.provider.clineAccount": "Cline アカウントで無料モデル",
   "onboarding.provider.kimiAccount": "Kimi Code アカウントで Kimi モデル",
+  "onboarding.provider.mcodeAccount": "MiniMax Code アカウントで MiniMax モデル",
   "onboarding.provider.devinAccount": "Devin アカウントで使える多数のモデル",
   "onboarding.provider.copilotAccount": "Copilot プランで使える多数のモデル",
   "onboarding.provider.mistralAccount": "Mistral アカウントで使える Mistral のモデル",

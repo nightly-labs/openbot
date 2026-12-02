@@ -289,6 +289,7 @@ export function isMissingProviderSessionError(error: unknown, provider: AgentPro
       provider !== "cursor" &&
       provider !== "cline" &&
       provider !== "kimi" &&
+      provider !== "mcode" &&
       provider !== "devin" &&
       provider !== "copilot" &&
       provider !== "mistral" &&

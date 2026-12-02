@@ -276,6 +276,18 @@ export function kimiCodeStatePaths(env: NodeJS.ProcessEnv = process.env, home = 
   };
 }
 
+export function mcodeHomeDirectory(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
+  return env.MINIMAX_DATA_DIR?.trim() || env.MAVIS_DATA_DIR?.trim() || join(home, ".minimax");
+}
+
+export function mcodeStatePaths(env: NodeJS.ProcessEnv = process.env, home = homedir()): ProviderStatePaths {
+  const mcodeHome = mcodeHomeDirectory(env, home);
+  return {
+    writable: [mcodeHome],
+    protected: ["config.yaml", "auth", "skills", "plugins", "integrations"].map((name) => join(mcodeHome, name)),
+  };
+}
+
 export function mistralHomeDirectory(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
   return env.VIBE_HOME?.trim() || join(home, ".vibe");
 }

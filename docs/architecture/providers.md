@@ -1565,6 +1565,21 @@ neutral `unknown` logo. They do not reset the agent. The model picker and the ba
 out the models of that provider. Host types (`AgentProviderId`, the database, the drivers) stay
 closed.
 
+### MiniMax Code
+
+The MiniMax Code provider (id `mcode`) starts the MiniMax Code CLI with `mcode acp`. OpenBot does
+not download the CLI. `resolveMcodeCli` looks for `mcode` 0.7.10 or newer on `PATH` (and
+`OPENBOT_MCODE_PATH`). Sign in runs `mcode login --region cn` or `--region global`, and the code
+sign-in adds `--no-browser`. The CLI prints `Open: <url>` and `Code: <user code>`, which
+`parseCliCodePrompt` in `cli-code-login.ts` reads as a device-code prompt (`codeLabelLine`). Sign out
+runs `mcode logout`. `mcodeStatePaths` lets a confined process write `MINIMAX_DATA_DIR` (`~/.minimax`
+by default) and protects `config.yaml`, `auth`, `skills`, `plugins` and `integrations` there, because
+every other MiniMax Code process loads them. The CLI reports no plan usage over ACP, so `mcode` keeps
+`reportsUsage: false`. MiniMax Code agents run on this computer.
+
+No frozen Team API protocol knows `mcode`. The host hides MiniMax Code agents, models, status, and
+sign-in state from peers below protocol 8, and `providers-v8` carries it.
+
 ### Hermes
 
 The Hermes provider (id `hermes`) starts the user's own Hermes Agent with `hermes acp`. OpenBot has

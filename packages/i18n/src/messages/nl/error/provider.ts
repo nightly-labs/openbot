@@ -417,6 +417,12 @@ export const messages = {
   "error.provider.kimiNotStarted": "Kimi kon niet starten. Voer `kimi --version` uit in een terminal.",
   "error.provider.kimiVersionUnreadable": "Kan de versie van Kimi CLI niet lezen.",
   "error.provider.kimiSignIn": "Log in met Kimi Code om Kimi te gebruiken.",
+  "error.provider.mcodeMissing":
+    "MiniMax Code is niet geïnstalleerd. Installeer `@minimax-ai/code` (het commando `mcode`) om door te gaan.",
+  "error.provider.mcodeOutdated": "MiniMax Code {version} is te oud. OpenBot vereist 0.7.10 of nieuwer.",
+  "error.provider.mcodeNotStarted": "MiniMax Code kon niet starten. Voer `mcode --version` uit in een terminal.",
+  "error.provider.mcodeVersionUnreadable": "Kan de MiniMax Code-versie niet lezen.",
+  "error.provider.mcodeSignIn": "Log in met MiniMax Code om MiniMax Code te gebruiken.",
   "error.provider.devinSignIn": "Log in met Devin om Devin te gebruiken.",
   "error.provider.copilotSignIn": "Log in met GitHub of stel COPILOT_GITHUB_TOKEN in om GitHub Copilot te gebruiken.",
   "error.provider.mistralSignIn": "Log in met Mistral of stel MISTRAL_API_KEY in om Mistral te gebruiken.",

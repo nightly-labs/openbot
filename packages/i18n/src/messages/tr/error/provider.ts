@@ -417,6 +417,12 @@ export const messages = {
   "error.provider.kimiNotStarted": "Kimi başlatılamadı. Bir terminalde `kimi --version` komutunu çalıştırın.",
   "error.provider.kimiVersionUnreadable": "Kimi CLI sürümü okunamıyor.",
   "error.provider.kimiSignIn": "Kimi'yi kullanmak için Kimi Code ile oturum açın.",
+  "error.provider.mcodeMissing":
+    "MiniMax Code yüklü değil. Devam etmek için `@minimax-ai/code` (`mcode` komutu) yükleyin.",
+  "error.provider.mcodeOutdated": "MiniMax Code {version} çok eski. OpenBot 0.7.10 veya daha yenisini gerektirir.",
+  "error.provider.mcodeNotStarted": "MiniMax Code başlatılamadı. Bir terminalde `mcode --version` çalıştırın.",
+  "error.provider.mcodeVersionUnreadable": "MiniMax Code sürümü okunamıyor.",
+  "error.provider.mcodeSignIn": "MiniMax Code kullanmak için MiniMax Code ile oturum açın.",
   "error.provider.devinSignIn": "Devin'i kullanmak için Devin ile oturum açın.",
   "error.provider.copilotSignIn":
     "GitHub Copilot'ı kullanmak için GitHub ile oturum açın veya COPILOT_GITHUB_TOKEN ayarlayın.",

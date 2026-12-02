@@ -404,6 +404,12 @@ export const messages = defineMessages("error.provider", {
   "error.provider.kimiNotStarted": "Kimi could not start. Run `kimi --version` in a terminal.",
   "error.provider.kimiVersionUnreadable": "Unable to read the Kimi CLI version.",
   "error.provider.kimiSignIn": "Sign in with Kimi Code to use Kimi.",
+  "error.provider.mcodeMissing":
+    "MiniMax Code is not installed. Install `@minimax-ai/code` (the `mcode` command) to continue.",
+  "error.provider.mcodeOutdated": "MiniMax Code {version} is too old. OpenBot requires 0.7.10 or newer.",
+  "error.provider.mcodeNotStarted": "MiniMax Code could not start. Run `mcode --version` in a terminal.",
+  "error.provider.mcodeVersionUnreadable": "Unable to read the MiniMax Code version.",
+  "error.provider.mcodeSignIn": "Sign in with MiniMax Code to use MiniMax Code.",
   "error.provider.devinSignIn": "Sign in with Devin to use Devin.",
   "error.provider.copilotSignIn": "Sign in with GitHub or set COPILOT_GITHUB_TOKEN to use GitHub Copilot.",
   "error.provider.mistralSignIn": "Sign in with Mistral or set MISTRAL_API_KEY to use Mistral.",

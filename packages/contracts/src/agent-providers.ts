@@ -23,6 +23,7 @@ export const AGENT_PROVIDERS = [
   "devin",
   "copilot",
   "mistral",
+  "mcode",
 ] as const;
 export type AgentProviderId = (typeof AGENT_PROVIDERS)[number];
 
@@ -348,6 +349,30 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     approvalsInFullAccess: true,
     foldersInFullAccess: false,
   },
+  mcode: {
+    id: "mcode",
+    displayName: "MiniMax Code",
+    cliName: "MiniMax Code",
+    onboardingDescription: "MiniMax models with a MiniMax Code account",
+    signInMessage: "Sign in with MiniMax to use MiniMax Code.",
+    installGuideLink: null,
+    defaultModel: "",
+    legacyModelPrefix: null,
+    authKind: "mcode",
+    pickerOrder: 17,
+    localCodeSignIn: "device",
+    signInPageEnd: "page",
+    mainlandChinaSignInSite: "minimax.cn",
+    skillFolders: [".minimax/skills", ".agents/skills"],
+    homeSkills: "native",
+    workspaceInstructionFiles: ["AGENTS.md"],
+    workspaceEnforcement: "confined-process",
+    steer: "deferred",
+    concurrentTurns: true,
+    reportsUsage: false,
+    approvalsInFullAccess: false,
+    foldersInFullAccess: false,
+  },
   pi: {
     id: "pi",
     displayName: "Pi",
@@ -590,6 +615,7 @@ export const LOCAL_ONLY_PROVIDERS = [
   "openrouter",
   "hermes",
   "acp",
+  "mcode",
 ] as const satisfies readonly AgentProviderId[];
 
 export function isLocalOnlyProvider(provider: AgentProviderId): boolean {

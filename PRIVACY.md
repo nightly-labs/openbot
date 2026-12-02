@@ -2266,6 +2266,20 @@ when a session opens, Vibe asks Mistral (`api.mistral.ai`) for the models of you
 same API key, and keeps the list in `model_catalog_cache.json` in `~/.vibe`, or in `$VIBE_HOME`.
 Mistral's terms apply. Team members see the host's Mistral agents when their app supports Mistral.
 
+### MiniMax Code
+
+OpenBot does not download MiniMax Code. It starts the `mcode` that you installed, with `mcode acp`,
+as a local process. Prompts, attachments, and tool results go to that process, and MiniMax Code
+sends them to MiniMax. Sign in runs `mcode login --region cn` or `--region global`, which opens
+MiniMax's sign-in page (`account.minimax.cn` or `account.minimax.io`) in your browser, or prints a
+device code when Sign in runs with `--no-browser`. MiniMax Code keeps its login, settings and
+session files in `~/.minimax`, or in `$MINIMAX_DATA_DIR`. OpenBot does not copy or upload these
+files. The change time of `auth` and `config.yaml` in that folder lets OpenBot see that you signed
+in. MiniMax Code uses `MINIMAX_API_KEY` when OpenBot's environment has it; OpenBot does not log or
+export this value. Usage events are off in MiniMax Code unless you turn them on in `config.yaml`.
+OpenBot does not change that setting. MiniMax's terms apply. Team members see the host's MiniMax
+Code agents when their app supports MiniMax Code.
+
 ### Hermes
 
 OpenBot does not download Hermes Agent. It starts the `hermes` that you installed, with `hermes acp`,

@@ -394,6 +394,10 @@
   --openbot-provider-current: var(--openbot-text-primary);
 }
 
+[data-provider="mcode"] {
+  --openbot-provider-current: var(--openbot-text-primary);
+}
+
 [data-provider="devin"] {
   --openbot-provider-current: var(--openbot-text-primary);
 }

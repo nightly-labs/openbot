@@ -25,6 +25,7 @@ import {
   DEVIN_ACP_FLAVOR,
   HERMES_ACP_FLAVOR,
   KIMI_ACP_FLAVOR,
+  MCODE_ACP_FLAVOR,
   MISTRAL_ACP_FLAVOR,
 } from "./acp-flavor";
 import {
@@ -63,6 +64,7 @@ import {
   resolveGrokCli,
   resolveHermesCli,
   resolveKimiCli,
+  resolveMcodeCli,
   resolveMistralCli,
   resolveMuseCli,
   resolveOpencodeCli,
@@ -82,6 +84,7 @@ import { hermesSettingsEnvironment } from "./hermes-settings";
 import { isPythonKimiCli, kimiPythonLoginEnv, kimiPythonSavedRegionEnv, type SignInRegion } from "./kimi-region";
 import { kimiSavedSignInCheck, kimiSavedSignInVersion } from "./kimi-sign-in-check";
 import { readKimiUsage } from "./kimi-usage";
+import { mcodeLoginArgs } from "./mcode-region";
 import type { McpOAuthAuthority } from "./mcp-oauth-provider";
 import type { McpOAuthProxySettingsStore } from "./mcp-oauth-proxy";
 import type {
@@ -135,6 +138,8 @@ import {
   hermesStatePaths,
   kimiCodeStatePaths,
   kimiStatePaths,
+  mcodeHomeDirectory,
+  mcodeStatePaths,
   mistralHomeDirectory,
   mistralStatePaths,
   museStatePaths,
@@ -426,6 +431,15 @@ function kimiProcessEnv(
 ): Record<string, string> {
   const region = isPythonKimiCli(cli) ? kimiPythonSavedRegionEnv({ ...process.env, ...agentEnvironment }) : {};
   return { ...region, ...agentEnvironment };
+}
+
+function mcodeProcessEnv(agentEnvironment: Readonly<Record<string, string>> | undefined): Record<string, string> {
+  const env = { ...process.env, ...agentEnvironment };
+  const dataDir = env.MINIMAX_DATA_DIR?.trim() || env.MAVIS_DATA_DIR?.trim();
+  return {
+    ...(dataDir ? { MINIMAX_DATA_DIR: dataDir, MAVIS_DATA_DIR: dataDir } : {}),
+    ...agentEnvironment,
+  };
 }
 
 function confineWithState(
@@ -1249,7 +1263,68 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         signInMessage: sourceText("error.provider.kimiSignIn"),
         servesModel: context.servesModel,
       }),
+
     authState: (account) => ({ kind: "kimi", email: account?.email ?? null }),
+    validateAccount: () => undefined,
+  },
+  {
+    id: "mcode",
+    signIn: {
+      kind: "cli-command",
+      command: {
+        argv: (_cli, region) => Effect.succeed(mcodeLoginArgs(region, false)),
+        env: () => ({}),
+        timeoutMs: CLI_LOGIN_TIMEOUT_MS,
+      },
+    },
+    codeSignIn: {
+      kind: "cli",
+      flow: "device",
+      command: {
+        argv: (_cli, region) => Effect.succeed(mcodeLoginArgs(region, true)),
+        env: () => ({}),
+        timeoutMs: CLI_LOGIN_TIMEOUT_MS,
+        closeInput: true,
+      },
+    },
+    signInFiles: () => ["auth", "config.yaml"].map((name) => join(mcodeHomeDirectory(), name)),
+    signOut: { argv: ["logout"], env: () => ({}), timeoutMs: 30_000 },
+    resolveCli: resolveMcodeCli,
+    createClient: (cli, timeout, context, confinement) =>
+      new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
+        provider: "mcode",
+        flavor: MCODE_ACP_FLAVOR,
+        argv: ["acp"],
+        env: {},
+        ...(confinement
+          ? {
+              confine: (target) => confineWithState(target, confinement, mcodeStatePaths, context.agentEnvironment?.()),
+            }
+          : {}),
+        extraEnv: () => mcodeProcessEnv(context.agentEnvironment?.()),
+        signInMessage: sourceText("error.provider.mcodeSignIn"),
+        servesModel: context.servesModel,
+        mcpServers: context.mcpServers,
+        fitImage: context.fitImage,
+        reportMcpDrops: context.reportMcpDrops,
+        mcpToolRuntimes: context.mcpToolRuntimes,
+        mcpEndpoint: context.mcpEndpoint,
+        history: context.history?.("mcode"),
+      }),
+    createProfileClient: (cli, timeout, context) =>
+      new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
+        provider: "mcode",
+        flavor: MCODE_ACP_FLAVOR,
+        argv: ["acp"],
+        profileGeneration: true,
+        env: {},
+        extraEnv: () => mcodeProcessEnv(context.agentEnvironment?.()),
+        signInMessage: sourceText("error.provider.mcodeSignIn"),
+        servesModel: context.servesModel,
+      }),
+    authState: (account) => ({ kind: "mcode", email: account?.email ?? null }),
     validateAccount: () => undefined,
   },
   {

@@ -534,6 +534,10 @@ const KIMI_TASK_TURNS: AcpTaskTurns = {
   toolCallKey: (toolCallId) => toolCallId.replace(KIMI_CODE_TOOL_CALL_TURN, ""),
 };
 
+export const MCODE_ACP_FLAVOR: AcpFlavor = {
+  authRequiredSignsOut: true,
+};
+
 export const KIMI_ACP_FLAVOR: AcpFlavor = {
   sessionNotFound: (error) =>
     error.code === -32602 ? isRecord(error.data) && error.data.session_id === "Session not found" : null,

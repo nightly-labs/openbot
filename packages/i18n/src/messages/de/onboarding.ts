@@ -44,6 +44,7 @@ export const messages = {
   "onboarding.provider.cursorPlan": "Cursor-Tarif oder API-Schlüssel",
   "onboarding.provider.clineAccount": "Kostenlose Modelle mit einem Cline-Konto",
   "onboarding.provider.kimiAccount": "Kimi-Modelle mit einem Kimi-Code-Konto",
+  "onboarding.provider.mcodeAccount": "MiniMax-Modelle mit einem MiniMax-Code-Konto",
   "onboarding.provider.devinAccount": "Viele Modelle mit einem Devin-Konto",
   "onboarding.provider.copilotAccount": "Viele Modelle mit einem Copilot-Abo",
   "onboarding.provider.mistralAccount": "Mistral-Modelle mit einem Mistral-Konto",

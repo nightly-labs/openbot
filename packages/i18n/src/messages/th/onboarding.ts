@@ -40,6 +40,7 @@ export const messages = {
   "onboarding.provider.cursorPlan": "แพ็กเกจ Cursor หรือคีย์ API",
   "onboarding.provider.clineAccount": "โมเดลฟรีด้วยบัญชี Cline",
   "onboarding.provider.kimiAccount": "โมเดล Kimi ด้วยบัญชี Kimi Code",
+  "onboarding.provider.mcodeAccount": "โมเดล MiniMax ด้วยบัญชี MiniMax Code",
   "onboarding.provider.devinAccount": "หลายโมเดลด้วยบัญชี Devin",
   "onboarding.provider.copilotAccount": "หลายโมเดลด้วยแพ็กเกจ Copilot",
   "onboarding.provider.mistralAccount": "โมเดล Mistral ด้วยบัญชี Mistral",

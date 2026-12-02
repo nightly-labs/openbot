@@ -12,6 +12,7 @@ const DESCRIPTION_KEYS: Partial<Record<AgentProviderId, AppTextKey>> = {
   cursor: "onboarding.provider.cursorPlan",
   cline: "onboarding.provider.clineAccount",
   kimi: "onboarding.provider.kimiAccount",
+  mcode: "onboarding.provider.mcodeAccount",
   devin: "onboarding.provider.devinAccount",
   copilot: "onboarding.provider.copilotAccount",
   mistral: "onboarding.provider.mistralAccount",

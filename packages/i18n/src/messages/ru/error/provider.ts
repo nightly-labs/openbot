@@ -408,6 +408,12 @@ export const messages = {
   "error.provider.kimiNotStarted": "Kimi не удалось запустить. Выполните `kimi --version` в терминале.",
   "error.provider.kimiVersionUnreadable": "Не удалось прочитать версию Kimi CLI.",
   "error.provider.kimiSignIn": "Войдите через Kimi Code, чтобы использовать Kimi.",
+  "error.provider.mcodeMissing":
+    "MiniMax Code не установлен. Установите `@minimax-ai/code` (команда `mcode`), чтобы продолжить.",
+  "error.provider.mcodeOutdated": "MiniMax Code {version} слишком старый. OpenBot требует версию 0.7.10 или новее.",
+  "error.provider.mcodeNotStarted": "Не удалось запустить MiniMax Code. Выполните `mcode --version` в терминале.",
+  "error.provider.mcodeVersionUnreadable": "Не удалось прочитать версию MiniMax Code.",
+  "error.provider.mcodeSignIn": "Войдите через MiniMax Code, чтобы использовать MiniMax Code.",
   "error.provider.devinSignIn": "Войдите через Devin, чтобы использовать Devin.",
   "error.provider.copilotSignIn":
     "Войдите через GitHub или задайте COPILOT_GITHUB_TOKEN, чтобы использовать GitHub Copilot.",
