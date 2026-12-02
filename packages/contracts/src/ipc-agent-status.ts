@@ -209,6 +209,7 @@ export type AgentAuthState =
   | { kind: "copilot"; email: string | null }
   | { kind: "mistral"; email: string | null }
   | { kind: "pi"; email: string | null }
+  | { kind: "stepcode"; email: string | null }
   | { kind: "muse"; email: string | null }
   | { kind: "inception"; email: string | null }
   | { kind: "deepseek"; email: string | null }

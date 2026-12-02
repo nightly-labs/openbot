@@ -609,6 +609,14 @@ export const messages = defineMessages("error.provider", {
     "Pi stopped because it could not load an extension. Remove or update this extension, then try again. {detail}",
   "error.provider.piThreadStopped": "Pi stopped unexpectedly before it finished this turn. Send a message to continue.",
   "error.provider.piModelInvalid": "Select a Pi model that includes its provider.",
+  "error.provider.stepcodeModelInvalid": "Select a Step Code model that includes its provider.",
+  "error.provider.stepcodeResumeCancelled": "Step Code cancelled the session resume. Try again.",
+  "error.provider.stepcodeSessionBusy": "Wait for the current Step Code turn to finish.",
+  "error.provider.stepcodeSessionIdentity":
+    "Step Code returned a different session. The saved session was not replaced.",
+  "error.provider.stepcodeStopped": "Step Code is not running. Connect Step Code and try again.",
+  "error.provider.stepcodeThreadStopped":
+    "Step Code stopped unexpectedly before it finished this turn. Send a message to continue.",
   "error.provider.piToolInvalid": "The tool returned an invalid result.",
   "error.provider.piSignIn": "Use /login in Pi on the host computer. Close Pi when sign-in is complete.",
   "error.provider.museBusy": "Muse session is busy.",

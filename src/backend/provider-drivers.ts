@@ -67,6 +67,7 @@ import {
   resolveMuseCli,
   resolveOpencodeCli,
   resolvePiCli,
+  resolveStepcodeCli,
 } from "./cli";
 import { clineFreeModels } from "./cline-free-models";
 import { checkCursorApiKey, readCursorUsage } from "./cursor-usage";
@@ -145,6 +146,8 @@ import {
   piAgentDirectory,
   piStatePaths,
   type SpawnTarget,
+  stepcodeAuthPath,
+  stepcodeStatePaths,
 } from "./process-confinement";
 import type { ProcessLaunch } from "./process-launch";
 import { type AccountReadResult, isCodexLoginType, type ModelListResponse } from "./protocol";
@@ -587,7 +590,7 @@ export interface BuiltInProviderDriver {
 }
 
 function piClient(
-  provider: "pi" | KeyOnlyProviderId,
+  provider: "pi" | "stepcode" | KeyOnlyProviderId,
   cli: AgentCliInfo,
   timeout: number,
   context: ProviderClientContext,
@@ -596,13 +599,16 @@ function piClient(
   const history = context.history?.(provider);
   return new PiAgentClient(cli, {
     requestTimeoutMs: timeout,
+    ...(provider === "stepcode" ? { providerId: "stepcode" as const } : {}),
     ...(confinement
       ? {
           confine: (target) => {
-            const paths = piStatePaths();
+            const paths = provider === "stepcode" ? stepcodeStatePaths() : piStatePaths();
             for (const path of paths.writable) mkdirSync(path, { recursive: true, mode: 0o700 });
+            const authPath = provider === "stepcode" ? stepcodeAuthPath() : join(piAgentDirectory(), "auth.json");
+            mkdirSync(dirname(authPath), { recursive: true, mode: 0o700 });
             try {
-              writeFileSync(join(piAgentDirectory(), "auth.json"), "{}", { flag: "wx", mode: 0o600 });
+              writeFileSync(authPath, "{}", { flag: "wx", mode: 0o600 });
             } catch (error) {
               if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
             }
@@ -610,7 +616,11 @@ function piClient(
           },
         }
       : {}),
-    extraEnv: () => ({ ...piCacheEnvironment(context), ...context.agentEnvironment?.() }),
+    extraEnv: () => ({
+      ...(provider === "stepcode" ? { STEP_PERMISSION_PRESET: "approve-for-me" } : {}),
+      ...piCacheEnvironment(context),
+      ...context.agentEnvironment?.(),
+    }),
     ...piKeyProvider(provider, context),
     ...(context.providerStateDirectory ? { providerStateDirectory: context.providerStateDirectory } : {}),
     mcpServers: context.mcpServers,
@@ -625,7 +635,8 @@ function piCacheEnvironment(context: ProviderClientContext): Readonly<Record<str
   return (context.promptCacheTtl?.() ?? DEFAULT_PROMPT_CACHE_TTL.ttl) === "1h" ? { PI_CACHE_RETENTION: "long" } : {};
 }
 
-function piKeyProvider(provider: "pi" | KeyOnlyProviderId, context: ProviderClientContext) {
+function piKeyProvider(provider: "pi" | "stepcode" | KeyOnlyProviderId, context: ProviderClientContext) {
+  if (provider === "stepcode") return {};
   return provider === "pi"
     ? { customEndpoints: customProvidersOn(context.customProviders, "pi") }
     : { keyProvider: { id: provider, apiKey: () => context.apiKey(provider) } };
@@ -641,7 +652,7 @@ function openCodeEndpointSecrets(context: ProviderClientContext): () => readonly
 }
 
 function piProfileClient(
-  provider: "pi" | KeyOnlyProviderId,
+  provider: "pi" | "stepcode" | KeyOnlyProviderId,
   cli: AgentCliInfo,
   timeout: number,
   context: ProviderClientContext,
@@ -649,6 +660,7 @@ function piProfileClient(
   return new PiAgentClient(cli, {
     requestTimeoutMs: timeout,
     profileGeneration: true,
+    ...(provider === "stepcode" ? { providerId: "stepcode" as const } : {}),
     ...piKeyProvider(provider, context),
     ...(context.providerStateDirectory ? { providerStateDirectory: context.providerStateDirectory } : {}),
   });
@@ -663,6 +675,16 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (cli, timeout, context, confinement) => piClient("pi", cli, timeout, context, confinement),
     createProfileClient: (cli, timeout, context) => piProfileClient("pi", cli, timeout, context),
     authState: (account) => ({ kind: "pi", email: account?.email ?? null }),
+    validateAccount: () => undefined,
+  },
+  {
+    id: "stepcode",
+    signIn: { kind: "external" },
+    signInFiles: () => [stepcodeAuthPath()],
+    resolveCli: resolveStepcodeCli,
+    createClient: (cli, timeout, context, confinement) => piClient("stepcode", cli, timeout, context, confinement),
+    createProfileClient: (cli, timeout, context) => piProfileClient("stepcode", cli, timeout, context),
+    authState: (account) => ({ kind: "stepcode", email: account?.email ?? null }),
     validateAccount: () => undefined,
   },
   {
