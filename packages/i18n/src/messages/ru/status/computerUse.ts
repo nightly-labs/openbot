@@ -12,4 +12,6 @@ export const messages = {
     "На этом рабочем столе OpenBot не может печатать и нажимать в других приложениях. Для задач на сайтах попросите агента использовать браузер OpenBot.",
   "status.computerUse.progressActing": "Работаю с приложением на этом компьютере…",
   "status.computerUse.progressDeciding": "Выбираю следующий шаг в приложении…",
+  "status.computerUse.restartedSendMessage":
+    "Управление компьютером перезапущено. Чтобы продолжить, отправьте сообщение, когда агент остановится.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -13,4 +13,6 @@ export const messages = {
     "En este escritorio, OpenBot no puede escribir ni hacer clic en otras apps. Para tareas en sitios web, pide al agente que use el navegador de OpenBot.",
   "status.computerUse.progressActing": "Usando una aplicación de este equipo…",
   "status.computerUse.progressDeciding": "Decidiendo el siguiente paso en la aplicación…",
+  "status.computerUse.restartedSendMessage":
+    "El uso del equipo se reinició. Para continuar, envía un mensaje cuando el agente se detenga.",
 } as const satisfies PartialTranslation<typeof source>;
