@@ -1,4 +1,4 @@
-import type { BrowserPreview, BrowserTab, BrowserTeachStep } from "@openbot/contracts/ipc";
+import type { BrowserElementNotesChange, BrowserPreview, BrowserTab, BrowserTeachStep } from "@openbot/contracts/ipc";
 import { BROWSER_TEACH_CAPABILITY } from "@openbot/contracts/team-protocol/browser-teach-v1";
 import { BROWSER_USER_CONTROL_CAPABILITY } from "@openbot/contracts/team-protocol/browser-user-control-v1";
 import { TEAM_BROWSER_NAVIGATION_CAPABILITY } from "@openbot/contracts/team-protocol/current";
@@ -746,6 +746,29 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     if (await setBrowserControl(tabId, "release")) takenBrowserTabIds.delete(tabId);
   }
 
+  async function changeBrowserElementNotes(change: BrowserElementNotesChange) {
+    if (!browserInteractionAvailable() || closingBrowserTabIds.has(change.tabId)) return;
+    const agentId = deps.props.agent?.id;
+    const target = agentId ? { agentId, serverId: deps.props.server?.id ?? "local" } : undefined;
+    try {
+      await conversationRuntime(deps.props).browser.changeElementNotes(change);
+    } catch (error) {
+      const text = currentText();
+      deps.setComposerError(text.errorMessage(error, text.t("browser.elementNotes.error")), target, error);
+    }
+  }
+
+  async function takeBrowserElementNotes(tabId: string) {
+    const agentId = deps.props.agent?.id;
+    const target = agentId ? { agentId, serverId: deps.props.server?.id ?? "local" } : undefined;
+    try {
+      await conversationRuntime(deps.props).browser.takeElementNotes(tabId);
+    } catch (error) {
+      const text = currentText();
+      deps.setComposerError(text.errorMessage(error, text.t("browser.elementNotes.error")), target, error);
+    }
+  }
+
   let fullViewWasOpen = false;
   createEffect(browserExpandedOpen, (open) => {
     const closed = fullViewWasOpen && !open;
@@ -946,5 +969,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     navigateBrowserTab,
     takeBrowserControl,
     releaseBrowserControl,
+    changeBrowserElementNotes,
+    takeBrowserElementNotes,
   };
 }

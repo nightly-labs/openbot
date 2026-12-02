@@ -964,6 +964,17 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     void submitMessage();
   }
 
+  function submitComposerWithContext(context: string, onSent: () => void, keyChoiceMade = false): void {
+    if (deps.attachmentBusy() || deps.uploadFailed() || deps.voicePhase() !== "idle" || !deps.agentReady()) return;
+    if (deps.currentEditingDeliveryId()) return;
+    if (!keyChoiceMade && deps.holdForUnsavedKey(() => submitComposerWithContext(context, onSent, true))) return;
+    const draft = copyComposerDraft(deps.currentDraft());
+    const text = draft.text.trim() ? `${draft.text.trimEnd()}\n\n${context}` : context;
+    void submitMessage({ ...draft, text }, undefined, draft, undefined, false, true).then((sent) => {
+      if (sent) onSent();
+    });
+  }
+
   function agentSteers(): boolean {
     return !deps.props.agent || agentSteersTurns(deps.props.agent, deps.props.modelOptions);
   }
@@ -1024,6 +1035,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     reorderPresentedQueue,
     submitMessage,
     submitComposer,
+    submitComposerWithContext,
     steerComposer,
     composerAnswersPrompt,
     sendSelectionInstruction,

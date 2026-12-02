@@ -14,7 +14,12 @@ import {
   isBrowserTakeoverRequest,
 } from "./ipc-approvals";
 import { isBoundedString, isIdentifier } from "./ipc-bounded-values";
-import type { BrowserControlState, BrowserTab } from "./ipc-browser";
+import {
+  type BrowserControlState,
+  type BrowserElementNote,
+  type BrowserTab,
+  isBrowserElementNote,
+} from "./ipc-browser";
 import { type AgentChatColorEntry, isChatColors, type MemberChatColorEntry } from "./ipc-chat-colors";
 import { type AgentPromptQuestion, isAgentPromptQuestion, isConversationMessage } from "./ipc-conversation-messages";
 import { CONVERSATION_SUBAGENT_TITLE_LIMIT } from "./ipc-conversation-subagents";
@@ -172,6 +177,7 @@ export type AgentEvent =
       tabs: { tabId: string; canGoBack: boolean; canGoForward: boolean }[];
     }
   | { type: "browser-http-sign-in-changed"; tabs: { tabId: string; origin: string; refused: boolean }[] }
+  | { type: "browser-element-notes-changed"; tabs: { tabId: string; picking: boolean; notes: BrowserElementNote[] }[] }
   | {
       type: "browser-permissions-changed";
       requests: { tabId: string; id: string; origin: string; permission: "geolocation" }[];
@@ -406,6 +412,18 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
         Array.isArray(value.tabs) &&
         value.tabs.every(
           (tab) => isDynamicRecord(tab) && isString(tab.tabId) && isString(tab.origin) && isBoolean(tab.refused),
+        )
+      );
+    case "browser-element-notes-changed":
+      return (
+        Array.isArray(value.tabs) &&
+        value.tabs.every(
+          (tab) =>
+            isDynamicRecord(tab) &&
+            isString(tab.tabId) &&
+            isBoolean(tab.picking) &&
+            Array.isArray(tab.notes) &&
+            tab.notes.every(isBrowserElementNote),
         )
       );
     case "error":
