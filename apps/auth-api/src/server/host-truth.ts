@@ -46,21 +46,21 @@ interface HostTruthTarget {
   readonly namespace: DurableObjectNamespace<HostState>;
 }
 
-type HostRow = HostTruthHost & { host_id: string };
-type MembershipRow = HostTruthMembership & { host_id: string };
-type SessionRow = HostTruthSession & { host_id: string };
+type HostRow = HostTruthHost & { kind: "host"; host_id: string };
+type MembershipRow = HostTruthMembership & { kind: "membership"; host_id: string };
+type SessionRow = HostTruthSession & { kind: "session"; host_id: string };
 type TruthRow = HostRow | MembershipRow | SessionRow;
 
 function isHostRow(row: TruthRow): row is HostRow {
-  return "auth_epoch" in row;
+  return row.kind === "host";
 }
 
 function isMembershipRow(row: TruthRow): row is MembershipRow {
-  return "status" in row;
+  return row.kind === "membership";
 }
 
 function isSessionRow(row: TruthRow): row is SessionRow {
-  return "session_id" in row;
+  return row.kind === "session";
 }
 
 interface HostSync {
@@ -68,14 +68,18 @@ interface HostSync {
   readonly applied: HostTruthApplied | null;
 }
 
-const READ_HOSTS = `SELECT host_id, owner_user_id, auth_epoch, machine_token_hash, device_public_key, signal_home
-FROM remote_hosts WHERE host_id IN (SELECT value FROM json_each(?))`;
-
-const READ_MEMBERSHIPS = `SELECT membership_id, host_id, user_id, role, status
-FROM remote_memberships WHERE host_id IN (SELECT value FROM json_each(?))`;
-
-const READ_SESSIONS = `SELECT session_id, host_id, user_id, membership_id, auth_session_hash, expires_at
-FROM remote_sessions WHERE host_id IN (SELECT value FROM json_each(?)) AND ended_at IS NULL`;
+const READ_TRUTH = `WITH ids(host_id) AS (SELECT value FROM json_each(?))
+SELECT 'host' AS kind, host_id, owner_user_id, auth_epoch, machine_token_hash, device_public_key, signal_home,
+  NULL AS membership_id, NULL AS user_id, NULL AS role, NULL AS status,
+  NULL AS session_id, NULL AS auth_session_hash, NULL AS expires_at
+FROM remote_hosts WHERE host_id IN (SELECT host_id FROM ids)
+UNION ALL
+SELECT 'membership', host_id, NULL, NULL, NULL, NULL, NULL, membership_id, user_id, role, status, NULL, NULL, NULL
+FROM remote_memberships WHERE host_id IN (SELECT host_id FROM ids)
+UNION ALL
+SELECT 'session', host_id, NULL, NULL, NULL, NULL, NULL, membership_id, user_id, NULL, NULL,
+  session_id, auth_session_hash, expires_at
+FROM remote_sessions WHERE host_id IN (SELECT host_id FROM ids) AND ended_at IS NULL`;
 
 const QUEUE_SYNC = `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, pending_targets)
 SELECT lower(hex(randomblob(16))), json_object('type', 'host-truth-sync', 'hostId', value), ?, 0, ?, ?
@@ -166,22 +170,17 @@ function grouped<Row extends { host_id: string }, Value>(
 const readSnapshots = Effect.fn("HostTruth.readSnapshots")(function* (database: D1Database, hostIds: string[]) {
   return yield* attempt(async () => {
     const session = database.withSession("first-primary");
-    const ids = JSON.stringify(hostIds);
-    const [hosts, memberships, sessions] = await session.batch<TruthRow>([
-      session.prepare(READ_HOSTS).bind(ids),
-      session.prepare(READ_MEMBERSHIPS).bind(ids),
-      session.prepare(READ_SESSIONS).bind(ids),
-    ]);
+    const { results: rows } = await session.prepare(READ_TRUTH).bind(JSON.stringify(hostIds)).all<TruthRow>();
     const bookmark = session.getBookmark();
-    if (!bookmark || !hosts || !memberships || !sessions) return null;
-    const hostRows = new Map(hosts.results.filter(isHostRow).map((row) => [row.host_id, row]));
-    const membershipRows = grouped(memberships.results.filter(isMembershipRow), (row) => ({
+    if (!bookmark) return null;
+    const hostRows = new Map(rows.filter(isHostRow).map((row) => [row.host_id, row]));
+    const membershipRows = grouped(rows.filter(isMembershipRow), (row) => ({
       membership_id: row.membership_id,
       user_id: row.user_id,
       role: row.role,
       status: row.status,
     }));
-    const sessionRows = grouped(sessions.results.filter(isSessionRow), (row) => ({
+    const sessionRows = grouped(rows.filter(isSessionRow), (row) => ({
       session_id: row.session_id,
       user_id: row.user_id,
       membership_id: row.membership_id,
