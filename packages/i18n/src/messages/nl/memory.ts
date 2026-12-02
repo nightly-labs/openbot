@@ -11,6 +11,8 @@ export const messages = {
   "memory.new": "Nieuwe herinnering",
   "memory.newPlaceholder": "Voeg een blijvend feit of een voorkeur toe",
   "memory.save": "Herinnering opslaan",
+  "memory.tooLong":
+    "Kort de herinnering in tot {limit} tekens of verdeel hem over meerdere herinneringen. Een langere herinnering wordt niet opgeslagen.",
   "memory.group.always": "Altijd gebruikt",
   "memory.group.relevant": "Gebruikt wanneer nodig",
   "memory.everyChat": "In elke chat gebruiken",
