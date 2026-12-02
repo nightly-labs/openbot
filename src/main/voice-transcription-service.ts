@@ -79,6 +79,7 @@ export const MODEL_ENGINES: Record<LocalVoiceModelId, VoiceTranscriptionEngine> 
   "qwen3-asr-0.6b": "qwen3-asr",
   "sense-voice-small": "sense-voice",
   "zipformer-thai": "zipformer-transducer",
+  "lomasub-open": "whisper",
 };
 const LANGUAGE_ENGINES: readonly VoiceTranscriptionEngine[] = ["whisper", "cohere-transcribe"];
 const LEADING_SILENCE_SAMPLES: Record<LocalVoiceModelId, number> = {
@@ -91,6 +92,7 @@ const LEADING_SILENCE_SAMPLES: Record<LocalVoiceModelId, number> = {
   "qwen3-asr-0.6b": 0,
   "sense-voice-small": 0,
   "zipformer-thai": 0,
+  "lomasub-open": 0,
 };
 
 function hostLanguage(modelId: LocalVoiceModelId, language: VoiceSettings["language"]): string {
@@ -193,6 +195,7 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
       "qwen3-asr-0.6b": model("qwen3-asr-0.6b"),
       "sense-voice-small": model("sense-voice-small"),
       "zipformer-thai": model("zipformer-thai"),
+      "lomasub-open": model("lomasub-open"),
     };
   }
 

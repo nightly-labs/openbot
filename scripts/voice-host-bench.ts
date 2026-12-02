@@ -11,6 +11,7 @@ import { openScribeSocket } from "../src/main/voice-cloud-stream";
 import {
   BARK_PLUS_MODEL_DIRECTORY,
   COHERE_TRANSCRIBE_MODEL_DIRECTORY,
+  LOMASUB_OPEN_MODEL_DIRECTORY,
   PARAKEET_ULTRA_MODEL_DIRECTORY,
   PARAKEET_UNIFIED_MODEL_DIRECTORY,
   QWEN3_ASR_MODEL_DIRECTORY,
@@ -56,6 +57,7 @@ const MODEL_DIRECTORIES: Record<LocalVoiceModelId, string> = {
   "qwen3-asr-0.6b": join(RESOURCES_ROOT, QWEN3_ASR_MODEL_DIRECTORY),
   "sense-voice-small": join(RESOURCES_ROOT, SENSE_VOICE_MODEL_DIRECTORY),
   "zipformer-thai": join(RESOURCES_ROOT, ZIPFORMER_THAI_MODEL_DIRECTORY),
+  "lomasub-open": join(RESOURCES_ROOT, LOMASUB_OPEN_MODEL_DIRECTORY),
 };
 const PCM_FROM_JSON = `data:text/javascript,process.prependListener("message",(m)=>{if(m&&typeof m==="object"&&Array.isArray(m.pcm))m.pcm=Uint8Array.from(m.pcm)});`;
 const IDLE_STOP_LIMIT_MS = 90_000;

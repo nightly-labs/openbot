@@ -203,6 +203,32 @@ export const ZIPFORMER_THAI_MODEL_FILES: readonly SpeechModelFile[] = [
   },
 ];
 
+const LOMASUB_OPEN_MODEL_REVISION = "cbd17feb047a73c71100d3199311acefd8d41cd1";
+const LOMASUB_OPEN_MODEL_BASE_URL = `https://huggingface.co/lomasub/lomasub-open-onnx/resolve/${LOMASUB_OPEN_MODEL_REVISION}`;
+
+export const LOMASUB_OPEN_MODEL_DIRECTORY = "lomasub-open-int8";
+
+export const LOMASUB_OPEN_MODEL_FILES: readonly SpeechModelFile[] = [
+  {
+    name: "turbo-encoder.int8.onnx",
+    url: `${LOMASUB_OPEN_MODEL_BASE_URL}/encoder.int8.onnx`,
+    bytes: 102_931_055,
+    sha256: "3c5eeb3fde0c90c3b2a6e3f14aa0e100e8e2c7c7cafcc48af07ac8767b6a1e2e",
+  },
+  {
+    name: "turbo-decoder.onnx",
+    url: `${LOMASUB_OPEN_MODEL_BASE_URL}/decoder.int8.onnx`,
+    bytes: 195_073_226,
+    sha256: "2335e4a1ff1facc9140b9ee86f22223805c8ff47b31842059bff4a27ee75d5cd",
+  },
+  {
+    name: "turbo-tokens.txt",
+    url: `${LOMASUB_OPEN_MODEL_BASE_URL}/tokens.txt`,
+    bytes: 929_249,
+    sha256: "12ac9ded40445e34742114b62859ddbfe4c759b9a853c697f58ed1d18a82c7ae",
+  },
+];
+
 const SENSE_VOICE_MODEL_REVISION = "2365baeacb507f821a0c8120fcee3d484dba7a07";
 const SENSE_VOICE_MODEL_BASE_URL = `https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/${SENSE_VOICE_MODEL_REVISION}`;
 

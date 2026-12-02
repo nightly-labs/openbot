@@ -77,6 +77,8 @@ extraResources:
     to: licenses/OpenAI-Whisper-LICENSE
   - from: build/licenses/Cohere-Transcribe-LICENSE
     to: licenses/Cohere-Transcribe-LICENSE
+  - from: build/licenses/Lomasub-Open-LICENSE
+    to: licenses/Lomasub-Open-LICENSE
   - from: build/licenses/Supertone-Supertonic-3-LICENSE
     to: licenses/Supertone-Supertonic-3-LICENSE
 directories:
