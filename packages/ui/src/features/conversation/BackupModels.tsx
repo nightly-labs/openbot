@@ -282,23 +282,23 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
           }
         >
           <ol class="backup-models-list" aria-label={t("agentSettings.backupModels.listLabel")}>
-            <For each={entries()}>
+            <For each={entries()} keyed={false}>
               {(entry, index) => (
-                <li class="backup-models-row" data-state={entry.state} data-picker={props.picker ? "" : undefined}>
+                <li class="backup-models-row" data-state={entry().state} data-picker={props.picker ? "" : undefined}>
                   <span class="backup-models-number" aria-hidden="true">
-                    {index() + 1}
+                    {index + 1}
                   </span>
                   <Show when={!props.picker}>
-                    <OptionLogo provider={entry.choice.provider} />
+                    <OptionLogo provider={entry().choice.provider} />
                   </Show>
                   <span class="backup-models-text">
-                    <Show when={props.picker} fallback={<span class="backup-models-name">{label(entry)}</span>}>
+                    <Show when={props.picker} fallback={<span class="backup-models-name">{label(entry())}</span>}>
                       {(picker) => (
                         <ProviderModelPicker
                           variant="field"
-                          ariaLabel={t("agentSettings.backupModels.position", { position: index() + 1 })}
-                          provider={entry.choice.provider}
-                          value={entry.choice.model}
+                          ariaLabel={t("agentSettings.backupModels.position", { position: index + 1 })}
+                          provider={entry().choice.provider}
+                          value={entry().choice.model}
                           agentStatus={picker().agentStatus}
                           modelOptions={picker().modelOptions}
                           runtimeStatuses={picker().runtimeStatuses}
@@ -306,17 +306,17 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
                           customAgents={picker().customAgents}
                           workspaceOnly={picker().workspaceOnly}
                           accountChoice
-                          providerAccountId={entry.choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID}
-                          reasoningEffort={entry.choice.reasoningEffort ?? followedEffort(entry.choice, picker())}
+                          providerAccountId={entry().choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID}
+                          reasoningEffort={entry().choice.reasoningEffort ?? followedEffort(entry().choice, picker())}
                           onReasoningEffortChange={(effort) =>
-                            replace(index(), withEffort(entry.choice, effort, picker()))
+                            replace(index, withEffort(entry().choice, effort, picker()))
                           }
                           onChange={(model, provider, accountId, effort) =>
                             replace(
-                              index(),
+                              index,
                               withEffort(
-                                pickedChoice(entry.choice, model, provider, accountId),
-                                effort ?? entry.choice.reasoningEffort,
+                                pickedChoice(entry().choice, model, provider, accountId),
+                                effort ?? entry().choice.reasoningEffort,
                                 picker(),
                               ),
                             )
@@ -324,10 +324,10 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
                         />
                       )}
                     </Show>
-                    <Show when={entry.state !== "ready"}>
+                    <Show when={entry().state !== "ready"}>
                       <span class="backup-models-state">
                         {t(
-                          entry.state === "limit"
+                          entry().state === "limit"
                             ? "agentSettings.backupModels.limited"
                             : "agentSettings.backupModels.unavailable",
                         )}
@@ -338,29 +338,29 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
                     <IconButton
                       variant="ghost"
                       size="icon-xs"
-                      label={t("agentSettings.backupModels.moveUp", { model: label(entry) })}
-                      disabled={index() === 0}
-                      onClick={() => save({ automatic: automatic(), order: move(order(), index(), -1) })}
+                      label={t("agentSettings.backupModels.moveUp", { model: label(entry()) })}
+                      disabled={index === 0}
+                      onClick={() => save({ automatic: automatic(), order: move(order(), index, -1) })}
                     >
                       <ChevronUp />
                     </IconButton>
                     <IconButton
                       variant="ghost"
                       size="icon-xs"
-                      label={t("agentSettings.backupModels.moveDown", { model: label(entry) })}
-                      disabled={index() === entries().length - 1}
-                      onClick={() => save({ automatic: automatic(), order: move(order(), index(), 1) })}
+                      label={t("agentSettings.backupModels.moveDown", { model: label(entry()) })}
+                      disabled={index === entries().length - 1}
+                      onClick={() => save({ automatic: automatic(), order: move(order(), index, 1) })}
                     >
                       <ChevronDown />
                     </IconButton>
                     <IconButton
                       variant="ghost"
                       size="icon-xs"
-                      label={t("agentSettings.backupModels.remove", { model: label(entry) })}
+                      label={t("agentSettings.backupModels.remove", { model: label(entry()) })}
                       onClick={() =>
                         save({
                           automatic: automatic(),
-                          order: order().filter((_, position) => position !== index()),
+                          order: order().filter((_, position) => position !== index),
                         })
                       }
                     >
