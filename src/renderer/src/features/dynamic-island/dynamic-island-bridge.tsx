@@ -1,4 +1,5 @@
 import type { DynamicIslandAction } from "@openbot/contracts/ipc";
+import { runningThreadTurn } from "@openbot/team-client/dynamic-island-coordinator";
 import { classifyFailure } from "@openbot/telemetry";
 import { useText } from "@openbot/ui/text";
 import { createEffect, onSettled, untrack } from "solid-js";
@@ -7,6 +8,7 @@ import { withoutAgent } from "../../app-message-projection";
 import { useNavigation } from "../../navigation";
 import { usePlatform } from "../../platform";
 import { useTurns } from "../../turns";
+import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { attentionByAgent, attentionEventKey, attentionOfAgent } from "../agents/agent-runtime-snapshot";
 import { useAgents } from "../agents/agents-context";
 import { useChannels } from "../channels/channels-context";
@@ -42,6 +44,7 @@ export function DynamicIslandBridge() {
     setFailedTurns,
   } = useTurns();
   const { unreadReplies, conversations } = useConversation();
+  const agentTasks = useAgentTasks();
   const { selectAgent, openAgentMessage } = useNavigation();
   const { setBrowserTakeoverPageRequest } = useConversationController();
   const channels = useChannels();
@@ -54,6 +57,9 @@ export function DynamicIslandBridge() {
         serverId: activeServerId(),
         agents: agentList(),
         activeTurns: activeTurns(),
+        threadTurns: Object.fromEntries(
+          agentList().map((agent) => [agent.id, runningThreadTurn(agentTasks.snapshot(agent.id))]),
+        ),
         queues: queues(),
         unreadReplies: unreadReplies(),
         unreadMessageIds: Object.fromEntries(

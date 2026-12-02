@@ -33,6 +33,7 @@ import {
   routineThreadTurnEvent,
   routineThreadTurnToCurrent,
 } from "./routine-thread-turn-v1";
+import { type SideThreadTurnCompletedEvent, sideThreadTurnEvent, sideThreadTurnToCurrent } from "./side-thread-turn-v1";
 import { type SidebarFoldersEvent, sidebarFoldersEvent } from "./sidebar-folders-v1";
 import { type SidebarPinsEvent, sidebarPinsEvent } from "./sidebar-pins-v1";
 import { type SkillsEvent, skillsEvent } from "./skills-events-v1";
@@ -72,6 +73,7 @@ export type OptionalTeamEvent =
   | SkillsEvent
   | QuietTurnCompletedEvent
   | RoutineThreadTurnCompletedEvent
+  | SideThreadTurnCompletedEvent
   | RoutineFlowsEvent
   | UsageCreditsEvent
   | VaultEvent
@@ -117,6 +119,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     skillsEvent(value) ??
     quietTurnEvent(value) ??
     routineThreadTurnEvent(value) ??
+    sideThreadTurnEvent(value) ??
     routineFlowsEvent(value) ??
     usageCreditsEvent(value) ??
     vaultEvent(value) ??
@@ -133,6 +136,7 @@ export function optionalTeamEventToCurrent(event: OptionalTeamEvent) {
   if (event.type === "sidebar-folders-changed")
     return { type: "sidebar-layout-changed" as const, layout: event.layout };
   if (event.type === "routine-thread-turn-completed") return routineThreadTurnToCurrent(event);
+  if (event.type === "side-thread-turn-completed") return sideThreadTurnToCurrent(event);
   return event.type === "quiet-turn-completed"
     ? { ...event, type: "turn-completed" as const, quiet: true as const }
     : event;

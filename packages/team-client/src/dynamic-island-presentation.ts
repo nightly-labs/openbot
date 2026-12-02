@@ -40,6 +40,7 @@ export interface DynamicIslandPresentationInput {
   serverId: string;
   agents: DynamicIslandAgentSource[];
   activeTurns: Record<string, string | null>;
+  threadTurns?: Record<string, string | null>;
   queues: Record<string, QueueSnapshot>;
   unreadReplies: Record<string, number>;
   unreadMessageIds?: Record<string, string | null>;
@@ -128,7 +129,7 @@ export function createDynamicIslandPresentation(
     .map((agent) => ({
       agent: agentIdentity(agent),
       task: currentTask(agent.id, input.queues, text),
-      turnId: input.activeTurns[agent.id] ?? null,
+      turnId: input.activeTurns[agent.id] ?? input.threadTurns?.[agent.id] ?? null,
     }));
   if (working.length > 0) return { serverId: input.serverId, mode: "working", working };
 
@@ -168,7 +169,11 @@ function messageTimestamp(value: string): number {
 }
 
 function isAgentWorking(agentId: string, input: DynamicIslandPresentationInput): boolean {
-  return Boolean(input.activeTurns[agentId]) || Boolean(runningDelivery(input.queues[agentId]));
+  return (
+    Boolean(input.activeTurns[agentId]) ||
+    Boolean(input.threadTurns?.[agentId]) ||
+    Boolean(runningDelivery(input.queues[agentId]))
+  );
 }
 
 function currentTask(agentId: string, queues: Record<string, QueueSnapshot>, text: DynamicIslandText): string {

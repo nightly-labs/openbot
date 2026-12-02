@@ -368,9 +368,8 @@ export function createRendererForwarders({
 
   async function notifyAgentEvent(serverId: string, received: AgentEvent): Promise<void> {
     withdrawResolvedNotification(serverId, received);
-    if (received.type === "thread-turn-completed" && !received.routine) return;
     if (teammateTurnCompleted(received)) return;
-    const routineTaskId = received.type === "thread-turn-completed" ? received.taskId : null;
+    const threadTaskId = received.type === "thread-turn-completed" ? received.taskId : null;
     const event = received.type === "thread-turn-completed" ? received.turn : received;
     if (!agentEventCanNotify(event) && event.type !== "usage-limit-reached" && event.type !== "subagent-failed") return;
     const notifyLevel: NotifyLevel = (agentLevels, hiddenAgentIds = null) => {
@@ -385,7 +384,7 @@ export function createRendererForwarders({
     const mostOpen = agentId === null ? null : new Map([[agentId, "all" as const]]);
     if (!notifyLevel(mostOpen) || !Notification.isSupported()) return;
     const requestKey = notificationRequestKey(serverId, event);
-    if (!requestKey) return showAgentNotification(serverId, event, notifyLevel, null, routineTaskId);
+    if (!requestKey) return showAgentNotification(serverId, event, notifyLevel, null, threadTaskId);
     if (!requestNotifications.has(requestKey)) requestNotifications.set(requestKey, null);
     try {
       await showAgentNotification(serverId, event, notifyLevel, requestKey, null);
@@ -399,13 +398,13 @@ export function createRendererForwarders({
     event: AgentEvent,
     notifyLevel: NotifyLevel,
     requestKey: string | null,
-    routineTaskId: string | null,
+    threadTaskId: string | null,
   ): Promise<void> {
     const preview = notificationPreviewEnabled();
     const answer =
       preview && event.type === "turn-completed" && event.status === "completed"
-        ? routineTaskId
-          ? routineTurnAnswer(serverId, event.agentId, routineTaskId, event.turnId)
+        ? threadTaskId
+          ? threadTurnAnswer(serverId, event.agentId, threadTaskId, event.turnId)
           : turnAnswer(serverId, event.agentId, event.turnId)
         : null;
     const agentLookup = notificationAgents(serverId);
@@ -464,7 +463,7 @@ export function createRendererForwarders({
     });
     const ownThreadId = agents.find((agent) => agent.id === content.agentId)?.threadId ?? null;
     if (content.channelId) trackChatNotification(serverId, { channelId: content.channelId }, notification);
-    else if (!routineTaskId && (ownThreadId === null || ownThreadId === content.threadId))
+    else if (!threadTaskId && (ownThreadId === null || ownThreadId === content.threadId))
       trackChatNotification(serverId, { agentId: content.agentId }, notification);
     showRetainedNotification(notification);
   }
@@ -485,7 +484,7 @@ export function createRendererForwarders({
     return answer && !isNoUpdateAnswer(answer) ? answer : null;
   }
 
-  function routineTurnAnswer(
+  function threadTurnAnswer(
     serverId: string,
     agentId: string,
     taskId: string,
