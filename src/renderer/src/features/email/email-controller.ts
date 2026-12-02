@@ -290,6 +290,10 @@ export function createEmailController(
 
   function forgetDraftThreads(key: string): void {
     threads.delete(key);
+    forgetThreadsWithDrafts();
+  }
+
+  function forgetThreadsWithDrafts(): void {
     for (const [cached, entry] of threads) if (entry.messages.some((message) => message.draft)) threads.delete(cached);
   }
 
@@ -650,7 +654,10 @@ export function createEmailController(
       })
       .then((result) => {
         if (!result.ok) undelivered(t(EMAIL_ERROR_KEYS[result.error]));
-        else if (!disposed) scheduleRefresh();
+        else if (!disposed) {
+          forgetThreadsWithDrafts();
+          scheduleRefresh();
+        }
       })
       .catch((error: unknown) => undelivered(errorMessage(error, t("email.compose.failed"))));
   }

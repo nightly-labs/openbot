@@ -203,9 +203,10 @@ Drafts stay in the IMAP Drafts folder of the account. OpenBot keeps no copy in S
   folder named `Drafts` or `Draft` (`emailDraftsFolder` in `packages/contracts`). When there is none,
   the first save makes `Drafts`.
 - `email:save-draft` APPENDs the draft with `\Draft` and `\Seen`. With `replaces`, it APPENDs the new
-  copy first, then deletes the old one. The new copy keeps the Message-ID of the old one, and the
-  reply headers of the old one when `replyTo` is `null`. It returns the new ref. When the old draft is
-  gone, it returns `missing`, and the next save makes a new draft.
+  copy first, then deletes the old one. Each copy gets a new Message-ID. The new copy keeps the reply
+  headers of the old one when `replyTo` is `null` or the original message is gone. It returns the new
+  ref. When the old draft is gone, or its delete fails, the save still succeeds. A `replaces` ref
+  outside the Drafts folder returns `missing`.
 - `email:delete-draft` deletes a draft. A send with `draft` deletes that draft after the server
   accepts the mail.
 - The composer and the reply box save 1.5 s after the last change, and at once when they close or the

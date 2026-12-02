@@ -53,10 +53,10 @@ export const removeDraft = Effect.fn("EmailDrafts.remove")(function* (session: I
 });
 
 const headersFor = Effect.fn("EmailDrafts.headersFor")(function* (session: ImapSession, input: EmailDraftInput) {
-  const known = input.replaces ? yield* draftReplyHeaders(session, input.replaces) : null;
-  if (!input.replyTo) return known;
+  const fromDraft = input.replaces ? draftReplyHeaders(session, input.replaces) : Effect.succeed(null);
+  if (!input.replyTo) return yield* fromDraft;
   return yield* replyHeaders(session, input.replyTo).pipe(
-    Effect.catch((error) => (error.code === "missing" ? Effect.succeed(known) : Effect.fail(error))),
+    Effect.catch((error) => (error.code === "missing" ? fromDraft : Effect.fail(error))),
   );
 });
 
