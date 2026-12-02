@@ -16,7 +16,6 @@ const HOST_TRUTH_MAX_ATTEMPTS = 8;
 const HOST_TRUTH_RETRY_MS = 30_000;
 const HOST_TRUTH_RETRY_CAP_MS = 60 * 60_000;
 const HOST_TRUTH_RETRY_JITTER_MS = 15_000;
-const HOST_TRUTH_CALL_LIMIT = "1 second";
 const HOST_TRUTH_CONCURRENCY = 6;
 const HOST_TRUTH_BACKGROUND_CALL_LIMIT = "5 seconds";
 const HOST_TRUTH_READ_HOSTS = 50;
@@ -267,7 +266,7 @@ const syncAndQueue = Effect.fn("HostTruth.sync")(function* (
   now: number,
 ) {
   if (hostIds.length === 0) return;
-  const synced = yield* syncHosts(target, hostIds, HOST_TRUTH_CALL_LIMIT);
+  const synced = yield* syncHosts(target, hostIds, HOST_TRUTH_BACKGROUND_CALL_LIMIT);
   const refused = synced.filter((result) => (result.applied?.refused ?? []).length > 0);
   const again =
     refused.length === 0
@@ -275,7 +274,7 @@ const syncAndQueue = Effect.fn("HostTruth.sync")(function* (
       : yield* syncHosts(
           target,
           refused.map((result) => result.hostId),
-          HOST_TRUTH_CALL_LIMIT,
+          HOST_TRUTH_BACKGROUND_CALL_LIMIT,
         );
   const counts = tally([
     ...refused.flatMap((result) => (result.applied?.refused ?? []).map((field) => `refused.${field}`)),
@@ -308,13 +307,18 @@ const compareHost = Effect.fn("HostTruth.compare")(function* (
   expected: HostTruthExpected,
   now: number,
 ) {
-  const comparison = yield* attempt(() => truthStub(target, hostId).compareTruth(expected, now)).pipe(
-    Effect.timeout(HOST_TRUTH_CALL_LIMIT),
-    Effect.catch(() => Effect.succeed(null)),
+  const comparison = yield* Effect.tryPromise(() => truthStub(target, hostId).compareTruth(expected, now)).pipe(
+    Effect.timeoutOrElse({
+      duration: HOST_TRUTH_BACKGROUND_CALL_LIMIT,
+      orElse: () => Effect.succeed("timeout" as const),
+    }),
+    Effect.catch(() => Effect.succeed("error" as const)),
   );
-  if (!comparison) return yield* countKinds(target.database, now, { "check.failed": 1 });
+  if (comparison === "timeout" || comparison === "error") {
+    return yield* countKinds(target.database, now, { "check.failed": 1, [`check.failed.${comparison}`]: 1 });
+  }
   if (comparison.filled && comparison.differences.length === 0) return;
-  const [synced] = yield* syncHosts(target, [hostId], HOST_TRUTH_CALL_LIMIT);
+  const [synced] = yield* syncHosts(target, [hostId], HOST_TRUTH_BACKGROUND_CALL_LIMIT);
   const applied = synced?.applied ?? null;
   if (!applied) {
     const unconfirmed: Record<string, number> = comparison.filled ? { "check.unconfirmed": 1 } : {};
@@ -390,7 +394,9 @@ export const retryPendingHostTruthSyncs = Effect.fn("HostTruth.retry")(function*
   const failed = synced.length - synced.filter((result) => result.applied).length;
   const counts: Record<string, number> = {};
   if (dropped.length > 0) counts["outbox.dropped"] = dropped.length;
-  if (done.length > 0) counts["outbox.repaired"] = synced.length - failed;
+  const repaired = synced.filter((result) => (result.applied?.changes.length ?? 0) > 0).length;
+  if (repaired > 0) counts["outbox.repaired"] = repaired;
+  if (synced.length - failed - repaired > 0) counts["outbox.synced"] = synced.length - failed - repaired;
   if (failed > 0) counts["outbox.failed"] = failed;
   const removed = [...dropped, ...done];
   const written = yield* attempt(() =>
