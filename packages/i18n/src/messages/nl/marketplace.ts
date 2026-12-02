@@ -598,6 +598,16 @@ export const messages = {
   "marketplace.plugin.huggingface.prompt.models": "Zoek kleine open modellen voor spraakherkenning op Hugging Face.",
   "marketplace.plugin.huggingface.prompt.papers": "Welke papers zijn vandaag populair op Hugging Face?",
   "marketplace.plugin.huggingface.prompt.dataset": "Zoek een dataset met weertijdreeksen en toon de kolommen.",
+  "marketplace.plugin.mrscraper.tagline": "Webscraping en zoeken",
+  "marketplace.plugin.mrscraper.description":
+    "Met MrScraper kunnen agents webpagina’s lezen als HTML of Markdown, schermafbeeldingen maken, merkgegevens en gestructureerde JSON uit pagina’s halen en op het web zoeken. Agents kunnen ook de status en de profielgegevens van je MrScraper-account lezen. Log in de browser in op je MrScraper-account, of maak verbinding met een API-sleutel. Verzoeken gebruiken de tokens van je eigen MrScraper-abonnement, en MrScraper slaat de resultaten van pagina’s op in je dashboard.",
+  "marketplace.plugin.mrscraper.app":
+    "Accountstatus, HTML van pagina’s, Markdown, schermafbeeldingen, merkgegevens, JSON-extractie en zoeken op het web, via de MCP-server van MrScraper met inloggen in de browser of een API-sleutel.",
+  "marketplace.plugin.mrscraper.prompt.markdown": "Lees deze pagina als Markdown en vat de belangrijkste punten samen.",
+  "marketplace.plugin.mrscraper.prompt.extract": "Haal de productnamen en prijzen van deze pagina op als JSON.",
+  "marketplace.plugin.mrscraper.prompt.search":
+    "Zoek op het web naar recente reviews van dit product en noem de bronnen.",
+  "marketplace.plugin.mrscraper.hint.apiKey": "Maak een sleutel op app.mrscraper.com/api-tokens.",
   "marketplace.auth.apiKey": "API-sleutel",
   "marketplace.auth.personalApiKey": "Persoonlijke API-sleutel",
   "marketplace.auth.createKey": "Sleutel maken",

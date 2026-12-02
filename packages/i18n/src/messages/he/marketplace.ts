@@ -566,6 +566,15 @@ export const messages = {
   "marketplace.plugin.huggingface.prompt.models": "מצא ב-Hugging Face מודלים פתוחים קטנים לזיהוי דיבור.",
   "marketplace.plugin.huggingface.prompt.papers": "אילו מאמרים פופולריים היום ב-Hugging Face?",
   "marketplace.plugin.huggingface.prompt.dataset": "מצא מערך נתונים של סדרות זמן של מזג אוויר והצג את העמודות שלו.",
+  "marketplace.plugin.mrscraper.tagline": "סריקת אתרים וחיפוש ברשת",
+  "marketplace.plugin.mrscraper.description":
+    "MrScraper מאפשר לסוכנים לקרוא דפי אינטרנט כ-HTML או כ-Markdown, לצלם צילומי מסך, לחלץ מדפים נתוני מותג ו-JSON מובנה ולחפש ברשת. הסוכנים יכולים גם לקרוא את המצב ואת פרטי הפרופיל של חשבון ה-MrScraper שלך. יש להתחבר לחשבון MrScraper דרך הדפדפן, או להתחבר עם מפתח API. הבקשות משתמשות בטוקנים של תוכנית ה-MrScraper שלך, ו-MrScraper שומר את תוצאות הדפים בלוח הבקרה שלך.",
+  "marketplace.plugin.mrscraper.app":
+    "מצב החשבון, HTML של דפים, Markdown, צילומי מסך, נתוני מותג, חילוץ JSON וחיפוש ברשת, דרך שרת ה-MCP של MrScraper עם התחברות בדפדפן או מפתח API.",
+  "marketplace.plugin.mrscraper.prompt.markdown": "קרא את הדף הזה כ-Markdown וסכם את הנקודות העיקריות.",
+  "marketplace.plugin.mrscraper.prompt.extract": "חלץ מהדף הזה את שמות המוצרים והמחירים כ-JSON.",
+  "marketplace.plugin.mrscraper.prompt.search": "חפש ברשת ביקורות עדכניות על המוצר הזה ופרט את המקורות.",
+  "marketplace.plugin.mrscraper.hint.apiKey": "יש ליצור מפתח ב-app.mrscraper.com/api-tokens.",
   "marketplace.auth.apiKey": "מפתח API",
   "marketplace.auth.personalApiKey": "מפתח API אישי",
   "marketplace.auth.createKey": "יצירת מפתח",

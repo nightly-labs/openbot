@@ -607,6 +607,15 @@ export const messages = {
   "marketplace.plugin.huggingface.prompt.papers": "Bugün Hugging Face'te hangi makaleler gündemde?",
   "marketplace.plugin.huggingface.prompt.dataset":
     "Hava durumu zaman serilerinden oluşan bir veri kümesi bul ve sütunlarını göster.",
+  "marketplace.plugin.mrscraper.tagline": "Web kazıma ve arama",
+  "marketplace.plugin.mrscraper.description":
+    "MrScraper, ajanların web sayfalarını HTML veya Markdown olarak okumasını, ekran görüntüsü almasını, sayfalardan marka verileri ve yapılandırılmış JSON çıkarmasını ve web'de arama yapmasını sağlar. Ajanlar MrScraper hesabınızın durumunu ve profil bilgilerini de okuyabilir. Tarayıcıda MrScraper hesabınıza giriş yapın veya bir API anahtarıyla bağlanın. İstekler kendi MrScraper planınızın token'larını kullanır ve MrScraper sayfa sonuçlarını panonuza kaydeder.",
+  "marketplace.plugin.mrscraper.app":
+    "Hesap durumu, sayfa HTML'i, Markdown, ekran görüntüleri, marka verileri, JSON çıkarma ve web araması, tarayıcıda giriş veya API anahtarıyla MrScraper'ın MCP sunucusu üzerinden.",
+  "marketplace.plugin.mrscraper.prompt.markdown": "Bu sayfayı Markdown olarak oku ve ana noktaları özetle.",
+  "marketplace.plugin.mrscraper.prompt.extract": "Bu sayfadaki ürün adlarını ve fiyatlarını JSON olarak çıkar.",
+  "marketplace.plugin.mrscraper.prompt.search": "Bu ürünle ilgili güncel yorumları web'de ara ve kaynakları listele.",
+  "marketplace.plugin.mrscraper.hint.apiKey": "app.mrscraper.com/api-tokens adresinde bir anahtar oluşturun.",
   "marketplace.auth.apiKey": "API anahtarı",
   "marketplace.auth.personalApiKey": "Kişisel API anahtarı",
   "marketplace.auth.createKey": "Anahtar oluştur",

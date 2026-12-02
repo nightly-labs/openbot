@@ -593,6 +593,16 @@ export const messages = defineMessages("marketplace", {
   "marketplace.plugin.huggingface.prompt.models": "Find small open models for speech recognition on Hugging Face.",
   "marketplace.plugin.huggingface.prompt.papers": "Which papers are trending on Hugging Face today?",
   "marketplace.plugin.huggingface.prompt.dataset": "Find a dataset of weather time series and show its columns.",
+  "marketplace.plugin.mrscraper.tagline": "Web scraping and search",
+  "marketplace.plugin.mrscraper.description":
+    "MrScraper lets agents read web pages as HTML or Markdown, take screenshots, extract brand data and structured JSON from pages, and search the web. Agents can also read the status and profile details of your MrScraper account. Sign in to your MrScraper account through the browser, or connect with an API key. Requests use the tokens of your own MrScraper plan, and MrScraper saves page results in your dashboard.",
+  "marketplace.plugin.mrscraper.app":
+    "Account status, page HTML, Markdown, screenshots, brand data, JSON extraction and web search, over MrScraper's MCP server with browser sign-in or an API key.",
+  "marketplace.plugin.mrscraper.prompt.markdown": "Read this page as Markdown and summarize the main points.",
+  "marketplace.plugin.mrscraper.prompt.extract": "Extract the product names and prices from this page as JSON.",
+  "marketplace.plugin.mrscraper.prompt.search":
+    "Search the web for recent reviews of this product and list the sources.",
+  "marketplace.plugin.mrscraper.hint.apiKey": "Create a key at app.mrscraper.com/api-tokens.",
   "marketplace.auth.apiKey": "API key",
   "marketplace.auth.personalApiKey": "Personal API key",
   "marketplace.auth.createKey": "Create a key",

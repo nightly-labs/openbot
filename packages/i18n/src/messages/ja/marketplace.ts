@@ -608,6 +608,15 @@ export const messages = {
   "marketplace.plugin.huggingface.prompt.models": "Hugging Face で音声認識用の小さなオープンモデルを探してください。",
   "marketplace.plugin.huggingface.prompt.papers": "今日 Hugging Face で話題の論文はどれですか？",
   "marketplace.plugin.huggingface.prompt.dataset": "気象の時系列データセットを探して、その列を見せてください。",
+  "marketplace.plugin.mrscraper.tagline": "Web スクレイピングと検索",
+  "marketplace.plugin.mrscraper.description":
+    "MrScraper を使うと、エージェントは Web ページを HTML または Markdown として読み取り、スクリーンショットを撮り、ページからブランドデータと構造化 JSON を抽出し、Web を検索できます。エージェントは MrScraper アカウントのステータスとプロフィール情報も読み取れます。ブラウザで MrScraper アカウントにサインインするか、API キーで接続してください。リクエストにはご自身の MrScraper プランのトークンが使われ、MrScraper はページの結果をダッシュボードに保存します。",
+  "marketplace.plugin.mrscraper.app":
+    "アカウントのステータス、ページの HTML、Markdown、スクリーンショット、ブランドデータ、JSON 抽出、Web 検索を、ブラウザでのサインインまたは API キーを使う MrScraper の MCP サーバーで提供します。",
+  "marketplace.plugin.mrscraper.prompt.markdown": "このページを Markdown として読み取り、要点をまとめてください。",
+  "marketplace.plugin.mrscraper.prompt.extract": "このページの商品名と価格を JSON として抽出してください。",
+  "marketplace.plugin.mrscraper.prompt.search": "この商品の最近のレビューを Web で検索し、情報源を一覧にしてください。",
+  "marketplace.plugin.mrscraper.hint.apiKey": "app.mrscraper.com/api-tokens でキーを作成してください。",
   "marketplace.auth.apiKey": "API キー",
   "marketplace.auth.personalApiKey": "個人用 API キー",
   "marketplace.auth.createKey": "キーを作成",

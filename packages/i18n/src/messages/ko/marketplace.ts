@@ -556,6 +556,15 @@ export const messages = {
   "marketplace.plugin.huggingface.prompt.models": "Hugging Face에서 음성 인식용 작은 오픈 모델을 찾아 줘.",
   "marketplace.plugin.huggingface.prompt.papers": "오늘 Hugging Face에서 인기 있는 논문은 뭐야?",
   "marketplace.plugin.huggingface.prompt.dataset": "날씨 시계열 데이터셋을 찾아서 열을 보여 줘.",
+  "marketplace.plugin.mrscraper.tagline": "웹 스크래핑 및 검색",
+  "marketplace.plugin.mrscraper.description":
+    "MrScraper를 사용하면 에이전트가 웹 페이지를 HTML이나 Markdown으로 읽고, 스크린샷을 찍고, 페이지에서 브랜드 데이터와 구조화된 JSON을 추출하고, 웹을 검색할 수 있어요. 에이전트는 MrScraper 계정 상태와 프로필 정보도 읽을 수 있어요. 브라우저에서 MrScraper 계정에 로그인하거나 API 키로 연결하세요. 요청에는 내 MrScraper 플랜의 토큰이 사용되며, MrScraper는 페이지 결과를 대시보드에 저장해요.",
+  "marketplace.plugin.mrscraper.app":
+    "계정 상태, 페이지 HTML, Markdown, 스크린샷, 브랜드 데이터, JSON 추출, 웹 검색을 브라우저 로그인 또는 API 키를 사용하는 MrScraper MCP 서버로 제공해요.",
+  "marketplace.plugin.mrscraper.prompt.markdown": "이 페이지를 Markdown으로 읽고 핵심 내용을 요약해 주세요.",
+  "marketplace.plugin.mrscraper.prompt.extract": "이 페이지에서 상품 이름과 가격을 JSON으로 추출해 주세요.",
+  "marketplace.plugin.mrscraper.prompt.search": "이 제품의 최근 리뷰를 웹에서 검색하고 출처를 나열해 주세요.",
+  "marketplace.plugin.mrscraper.hint.apiKey": "app.mrscraper.com/api-tokens에서 키를 만드세요.",
   "marketplace.auth.apiKey": "API 키",
   "marketplace.auth.personalApiKey": "개인 API 키",
   "marketplace.auth.createKey": "키 만들기",

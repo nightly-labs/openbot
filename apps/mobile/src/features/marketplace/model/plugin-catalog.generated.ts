@@ -6140,6 +6140,58 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "mrscraper",
+    name: "MrScraper",
+    tagline: "Web scraping and search",
+    description:
+      "MrScraper lets agents read web pages as HTML or Markdown, take screenshots, extract brand data and structured JSON from pages, and search the web. Agents can also read the status and profile details of your MrScraper account. Sign in to your MrScraper account through the browser, or connect with an API key. Requests use the tokens of your own MrScraper plan, and MrScraper saves page results in your dashboard.",
+    category: "research",
+    creatorName: "MrScraper",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-markdown", text: "Read this page as Markdown and summarize the main points." },
+      { id: "prompt-extract", text: "Extract the product names and prices from this page as JSON." },
+      { id: "prompt-search", text: "Search the web for recent reviews of this product and list the sources." },
+    ],
+    websiteUrl: "https://mrscraper.com",
+    privacyPolicyUrl: "https://mrscraper.com/privacy-policy",
+    termsUrl: "https://mrscraper.com/terms-of-use",
+    featured: false,
+    apps: [
+      {
+        id: "app-mrscraper-mcp",
+        name: "MrScraper",
+        description:
+          "Account status, page HTML, Markdown, screenshots, brand data, JSON extraction and web search, over MrScraper's MCP server with browser sign-in or an API key.",
+        server: {
+          name: "mrscraper",
+          transport: "http",
+          url: "https://mcp.mrscraper.com/mcp",
+          auth: [
+            { id: "mrscraper-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "mrscraper-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  placeholder: "atk_…",
+                  hint: "Create a key at app.mrscraper.com/api-tokens.",
+                },
+              ],
+              docsUrl: "https://app.mrscraper.com/api-tokens",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     slug: "mural",
     name: "Mural",
     tagline: "Canvases, stickies and diagrams",

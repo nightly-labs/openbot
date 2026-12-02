@@ -17,6 +17,7 @@ import { HINDSIGHT_PLUGIN_GUIDE } from "./hindsight";
 import { HONCHO_PLUGIN_GUIDE } from "./honcho";
 import { HUGGINGFACE_PLUGIN_GUIDE } from "./huggingface";
 import { LINEAR_PLUGIN_GUIDE } from "./linear";
+import { MRSCRAPER_PLUGIN_GUIDE } from "./mrscraper";
 import { NEON_PLUGIN_GUIDE } from "./neon";
 import { NETLIFY_PLUGIN_GUIDE } from "./netlify";
 import { NOTION_PLUGIN_GUIDE } from "./notion";
@@ -81,6 +82,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   neon: NEON_PLUGIN_GUIDE,
   huggingface: HUGGINGFACE_PLUGIN_GUIDE,
   atlassian: ATLASSIAN_PLUGIN_GUIDE,
+  mrscraper: MRSCRAPER_PLUGIN_GUIDE,
 };
 
 export function findPluginGuide(slug: string): PluginGuide | null {

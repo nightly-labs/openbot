@@ -7519,6 +7519,68 @@ const MOOMOO: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/moomoo",
 };
 
+const MRSCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mrscraper",
+  slug: "mrscraper",
+  name: "MrScraper",
+  tagline: "Web scraping and search",
+  description:
+    "MrScraper lets agents read web pages as HTML or Markdown, take screenshots, extract brand data and structured JSON from pages, and search the web. Agents can also read the status and profile details of your MrScraper account. Sign in to your MrScraper account through the browser, or connect with an API key. Requests use the tokens of your own MrScraper plan, and MrScraper saves page results in your dashboard.",
+  category: "research",
+  creatorName: "MrScraper",
+  iconUrl:
+    "https://raw.githubusercontent.com/mrscraper-com/mrscraper-claude-plugin/main/plugins/mrscraper/assets/mrscraper-plugin-logo.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-markdown", text: "Read this page as Markdown and summarize the main points." },
+    { id: "prompt-extract", text: "Extract the product names and prices from this page as JSON." },
+    { id: "prompt-search", text: "Search the web for recent reviews of this product and list the sources." },
+  ],
+  apps: [
+    {
+      id: "app-mrscraper-mcp",
+      name: "MrScraper",
+      description:
+        "Account status, page HTML, Markdown, screenshots, brand data, JSON extraction and web search, over MrScraper's MCP server with browser sign-in or an API key.",
+      iconUrl:
+        "https://raw.githubusercontent.com/mrscraper-com/mrscraper-claude-plugin/main/plugins/mrscraper/assets/mrscraper-plugin-logo.png",
+      server: {
+        name: "mrscraper",
+        transport: "http",
+        url: "https://mcp.mrscraper.com/mcp",
+        auth: [
+          { id: "mrscraper-oauth", kind: "link", label: "Sign in" },
+          {
+            id: "mrscraper-key",
+            kind: "key",
+            label: "API key",
+            fields: [
+              {
+                id: "api-key",
+                label: "API key",
+                header: "Authorization",
+                prefix: "Bearer ",
+                placeholder: "atk_…",
+                hint: "Create a key at app.mrscraper.com/api-tokens.",
+              },
+            ],
+            docsUrl: "https://app.mrscraper.com/api-tokens",
+            docsLabel: "Get a key",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://mrscraper.com",
+  privacyPolicyUrl: "https://mrscraper.com/privacy-policy",
+  termsUrl: "https://mrscraper.com/terms-of-use",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mrscraper",
+};
+
 const MURAL: MarketplacePluginDetail = {
   id: "plugin-mural",
   slug: "mural",
@@ -11015,6 +11077,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   MONARCH,
   MONDAY,
   MOOMOO,
+  MRSCRAPER,
   MURAL,
   NAVAN,
   NORTHBEAM,

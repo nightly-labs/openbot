@@ -485,3 +485,45 @@ Troubleshooting:
   is a `write` client. Copy the MCP token of a `read` or `root` client and connect again.
 - The agent sees only one project: the token is from a `read` client. Use a `root` client to
   see all projects.
+
+## MrScraper
+
+The listing connects to MrScraper's own MCP server at `https://mcp.mrscraper.com/mcp`
+(<https://docs.mrscraper.com/docs/getting-started/mcp-server>). The server uses Streamable HTTP only.
+It answers 401 with a `Bearer` challenge. The protected-resource metadata names
+`https://api.app.mrscraper.com`, which uses OAuth 2.1 with dynamic client registration and client ID
+metadata documents, PKCE S256 and refresh tokens, so the user signs in through the browser and types
+no key (checked 2026-12-01). The resource metadata lists two scopes: `scrape:read` for the six
+scraping and search tools, and `account:read` for `status`. The authorization server also lists
+`offline_access`, so OpenBot asks for it. The access token is valid only for the exact address
+`https://mcp.mrscraper.com/mcp`.
+
+The listing keeps a key flow as a second way in: an API key from
+<https://app.mrscraper.com/api-tokens>, sent as `Authorization: Bearer <key>`. An API key has the
+full authority of the account, and MrScraper applies no scope to it.
+
+The server has seven tools: `status`, `scrapeHtml`, `scrapeMarkdown`, `getScreenshot`,
+`scrapeBrand`, `scrapeJson` and `webSearch`. No tool is destructive. The six scraping and search
+tools use tokens from the plan of the account that is connected. `status` returns the raw MrScraper
+account record: the plan, the token limit, the usage and the remaining tokens, and also the profile
+fields, the linked Google account, the Stripe identifiers and the domains that the account has
+scraped. The agent gets this record, so the model provider sees it. `status` does not return the
+API key. `scrapeHtml`, `scrapeMarkdown`, `getScreenshot` and `scrapeJson` save each result in the
+Result tab of the MrScraper dashboard, so they are not marked read-only. Tools take no MrScraper
+credential as an argument. `scrapeHtml`, `scrapeMarkdown` and `getScreenshot` take an optional
+`cookies` argument for pages behind a login session; the agent sets it, and the model provider sees
+it.
+
+Troubleshooting:
+
+- The server replies 401: the API key is wrong or was deleted. Create a new key at
+  <https://app.mrscraper.com/api-tokens> and connect again, or sign in instead.
+- A tool replies 403 `insufficient_scope`: the sign-in did not grant the scope of that tool. In the
+  MCP servers settings, select Sign out on the MrScraper server, then Sign in, and approve all
+  permissions.
+- `scrapeJson` replies 403 with a very long prompt: above 8,000 characters in the request address,
+  the tool sends a `POST`, which needs `scrape:write`. The sign-in does not ask for that scope. Use a
+  shorter prompt, or connect with an API key.
+- A scraping or search tool fails, and `status` shows no remaining tokens: the plan has no tokens
+  left. Tokens reset each month on the renewal date of the plan. Upgrade the plan in the MrScraper
+  dashboard for more tokens.
