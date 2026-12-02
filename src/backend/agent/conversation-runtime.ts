@@ -102,7 +102,10 @@ interface CachedSnapshot {
   activeTurnId: string | null;
   messageSignatures: Map<string, string>;
   omittedMessageIds: Set<string>;
+  outsideWindowMessageIds: Set<string>;
 }
+
+const NO_MESSAGE_IDS: ReadonlySet<string> = new Set();
 
 export interface ConversationTransaction {
   threadId: string;
@@ -181,7 +184,12 @@ export class ConversationRuntime {
     if (snapshot.threadId && this.#forgottenExecutionThreads.has(snapshot.threadId)) return;
     const current = this.#snapshots.get(agentId);
     if (current?.activeTurnId && current.activeTurnId === snapshot.activeTurnId) {
-      const bounded = boundedConversationSnapshot(snapshot, digests).snapshot;
+      const bounded = boundedConversationSnapshot(
+        snapshot,
+        digests,
+        undefined,
+        this.#outsideWindowIds(snapshot),
+      ).snapshot;
       copySnapshotContents(current, bounded);
       this.#keepSnapshot(agentId, current, digests);
       this.#rememberRead(agentId);
@@ -197,8 +205,9 @@ export class ConversationRuntime {
 
   #keepSnapshot(agentId: string, snapshot: ConversationSnapshot, digests = messageDigests(), signature?: string): void {
     this.#evictedSnapshots.delete(agentId);
+    const outsideWindow = this.#outsideWindowIds(snapshot);
     this.#dropCachedSnapshot(agentId);
-    const cached = boundedConversationSnapshot(snapshot, digests, signature);
+    const cached = boundedConversationSnapshot(snapshot, digests, signature, outsideWindow);
     const current = this.#snapshots.get(agentId);
     const retained = current === snapshot ? copySnapshotContents(snapshot, cached.snapshot) : cached.snapshot;
     this.#snapshots.set(agentId, retained);
@@ -672,8 +681,25 @@ export class ConversationRuntime {
       signature = conversationContentSignature(snapshot);
     this.#conversationSignatures.set(snapshot.threadId ?? snapshot.agentId, signature);
     this.#publishes += 1;
-    this.#emit({ type: "conversation", snapshot: structuredClone(snapshot) });
+    this.#emit({ type: "conversation", snapshot: structuredClone(this.#publishedWindow(snapshot)) });
     return signature;
+  }
+
+  #outsideWindowIds(snapshot: ConversationSnapshot): ReadonlySet<string> {
+    const cached = this.#cachedSnapshots.get(snapshot.agentId);
+    if (!cached || cached.outsideWindowMessageIds.size === 0 || cached.snapshot.threadId !== snapshot.threadId)
+      return NO_MESSAGE_IDS;
+    if (snapshot.messages.some((message) => cached.omittedMessageIds.has(message.id))) return NO_MESSAGE_IDS;
+    return cached.outsideWindowMessageIds;
+  }
+
+  #publishedWindow(snapshot: ConversationSnapshot): ConversationSnapshot {
+    const outsideWindow = this.#outsideWindowIds(snapshot);
+    if (outsideWindow.size === 0) return snapshot;
+    const messages = snapshot.messages.filter(
+      (message) => !outsideWindow.has(message.id) || isActiveMessage(message, snapshot.activeTurnId),
+    );
+    return messages.length === snapshot.messages.length ? snapshot : { ...snapshot, messages };
   }
 
   rememberConversationSignature(snapshot: ConversationSnapshot): void {
@@ -939,15 +965,24 @@ function boundedConversationSnapshot(
   snapshot: ConversationSnapshot,
   digests = messageDigests(),
   signature?: string,
+  outsideWindow: ReadonlySet<string> = NO_MESSAGE_IDS,
 ): CachedSnapshot {
   const activeMessages = snapshot.activeTurnId
     ? snapshot.messages.filter((message) => isActiveMessage(message, snapshot.activeTurnId))
     : [];
   const active = new Set(activeMessages);
   const allCompletedMessages = snapshot.messages.filter((message) => !active.has(message));
+  const windowCandidates =
+    outsideWindow.size === 0
+      ? allCompletedMessages
+      : allCompletedMessages.filter((message) => !outsideWindow.has(message.id));
+  const recentMessages = windowCandidates.slice(-CONVERSATION_SNAPSHOT_MESSAGE_LIMIT);
+  const recent = new Set(recentMessages);
   let completedMessages = withMailboxMessages(
-    allCompletedMessages,
-    allCompletedMessages.slice(-CONVERSATION_SNAPSHOT_MESSAGE_LIMIT),
+    windowCandidates === allCompletedMessages
+      ? allCompletedMessages
+      : [...allCompletedMessages.filter((message) => !recent.has(message)), ...recentMessages],
+    recentMessages,
     activeMessages,
   );
   let completedBytes = digests.snapshotBytes(snapshot, completedMessages);
@@ -985,6 +1020,7 @@ function boundedConversationSnapshot(
     omittedMessageIds: new Set(
       snapshot.messages.flatMap((message) => (retainedIds.has(message.id) ? [] : [message.id])),
     ),
+    outsideWindowMessageIds: new Set(completedMessages.flatMap((message) => (recent.has(message) ? [] : [message.id]))),
   };
 }
 
