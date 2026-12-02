@@ -218,6 +218,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.hosted.state.payment": "Waiting for payment",
   "mobile.server.hosted.state.setup": "Setting up",
   "mobile.server.hosted.state.restoring": "Restoring data",
+  "mobile.server.hosted.state.moving": "Moving",
   "mobile.server.hosted.state.starting": "Starting",
   "mobile.server.hosted.state.running": "Running",
   "mobile.server.hosted.state.stopped": "Stopped",
@@ -1169,7 +1170,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.connectors.telegram.directDescription":
     "Every message in this chat goes to the Telegram Orchestrator.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "The OpenBot bot is no longer in this chat. Disconnect the chat, then add the bot again.",
+    "The bot was removed, or the group became a supergroup. Link it again with Link another chat.",
   "mobile.server.connectors.telegram.helpRelay":
     "OpenBot on {host} cannot receive Telegram messages. On {host}, sign in, give the server a name in Server settings, and keep OpenBot open.",
   "mobile.server.connectors.telegram.helpError": "OpenBot cannot reach this chat. Reconnect, or disconnect the chat.",

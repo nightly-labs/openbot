@@ -49,6 +49,7 @@ const MEDIA = "INVALID_ARGUMENT (code 400): Unable to process input: the file or
 const UNSIGNED = 'Error 400, Message: {"type":"error","error":{"type":"invalid_request_error","message":"messages.1.content.0.thinking.signature: Field required"}}, Status: INVALID_ARGUMENT, Details: []';
 const MODIFIED = "INVALID_ARGUMENT (code 400): invalid_request_error: messages.187.content.1: \\u0060thinking\\u0060 or \\u0060redacted_thinking\\u0060 blocks in the latest assistant message cannot be modified. These blocks must remain as they were in the original response.";
 const UNLINKED = "Agent execution error: agent executor error: generating and executing: Error 400, Message: The referenced name #/$defs/ModelInputLimits in function_response.response does not match to a display_name in the function_response.parts., Status: INVALID_ARGUMENT, Details: []";
+const COUNTED = "At most 3 images may be provided in one request.";
 const answer = (failure) => (failure.startsWith("Agent execution error: ") ? failure : NL + "\\u26A0 " + failure);
 let sessions = 0;
 let tools = 0;
@@ -68,6 +69,8 @@ function handle(message) {
     if (prompt.includes("UNSIGNED") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, UNSIGNED);
     if (prompt.includes("MODIFIED") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, MODIFIED);
     if (prompt.includes("UNLINKED") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, UNLINKED);
+    if (prompt.includes("IMAGES") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, COUNTED);
+    if (prompt.includes("STUBBORN")) poisoned.set(params.sessionId, COUNTED);
     const refused = poisoned.has(params.sessionId);
     const tool = refused && prompt.includes("TOOL") && !prompt.includes("PELICAN");
     log({ sessionId: params.sessionId, refused, tool, text: prompt });
@@ -388,6 +391,36 @@ try {
     afterUnlinked.prompts[0]?.sessionId,
     unlinkedTool.prompts[0]?.sessionId,
     "The next message runs on a new session.",
+  );
+  for (const attempt of ["first", "second"]) {
+    const counted = await send(agent.id, `IMAGES with a TOOL step, ${attempt} request.`);
+    assert.equal(
+      counted.status,
+      "completed",
+      `An image-count refusal after a tool step continues in a new session: ${counted.error ?? ""}`,
+    );
+    assert.deepEqual(
+      counted.prompts.map(({ refused, tool }) => ({ refused, tool })),
+      [
+        { refused: true, tool: true },
+        { refused: false, tool: false },
+      ],
+      "The tool step ran one time, then the request continued.",
+    );
+    assert.notEqual(counted.prompts[0]?.sessionId, counted.prompts[1]?.sessionId, "It continued on a new session.");
+    const continued = prompts().find((prompt) => prompt.sessionId === counted.prompts[1]?.sessionId)?.text ?? "";
+    assert.ok(continued.includes("Do not repeat completed actions."), "The new session gets the continuation note.");
+    assert.ok(continued.includes("PELICAN"), "The new session gets the conversation so far.");
+  }
+
+  const stubborn = await send(agent.id, "STUBBORN IMAGES with a TOOL step.");
+  assert.equal(stubborn.status, "failed", "A second image-count refusal of the same request fails it.");
+  assert.equal(stubborn.prompts.length, 2, "The request continued one time only.");
+  assert.notEqual(stubborn.prompts[0]?.sessionId, stubborn.prompts[1]?.sessionId, "It continued on a new session.");
+  assert.equal(
+    stubborn.error,
+    sourceText("error.provider.imageCountLimitRepeated"),
+    "The request shows the repeated image-count text.",
   );
   report.passed = true;
 } catch (error) {
