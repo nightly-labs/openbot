@@ -75,9 +75,7 @@ class SpeechModule : Module() {
   @Volatile private var track: AudioTrack? = null
   /** The speed of every part. 1 is normal speed; the pitch stays the same. */
   @Volatile private var speed = 1f
-  /** The user interrupted the reply: the parts wait until it continues or stops. */
   @Volatile private var paused = false
-  /** A voice conversation with the echo canceller: replies play as call audio, its echo reference. */
   @Volatile private var conversationCall = false
   private var trackCall = false
   private var playback: Thread? = null
@@ -115,7 +113,6 @@ class SpeechModule : Module() {
     try {
       track?.pause()
     } catch (error: IllegalStateException) {
-      // The playback thread released the track.
     }
   }
 
@@ -198,17 +195,14 @@ class SpeechModule : Module() {
       loadRecognizer(location, RecognizerModel.QWEN3_ASR, threads, promise)
     }
 
-    /** Loads Whisper large-v3 turbo from a downloaded model directory. The same directory keeps the loaded model. */
     AsyncFunction("loadWhisperRecognizer") { location: String, threads: Int, promise: Promise ->
       loadRecognizer(location, RecognizerModel.WHISPER, threads, promise)
     }
 
-    /** Loads a Zipformer transducer, such as the Thai model, from a downloaded model directory. */
     AsyncFunction("loadZipformerRecognizer") { location: String, threads: Int, promise: Promise ->
       loadRecognizer(location, RecognizerModel.ZIPFORMER, threads, promise)
     }
 
-    /** Loads SenseVoice Small from a downloaded model directory. */
     AsyncFunction("loadSenseVoiceRecognizer") { location: String, threads: Int, promise: Promise ->
       loadRecognizer(location, RecognizerModel.SENSE_VOICE, threads, promise)
     }
@@ -222,11 +216,6 @@ class SpeechModule : Module() {
       }
     }
 
-    /**
-     * Opens the microphone: `transcribe` recognizes speech with the loaded recognizer, `stream` sends
-     * the audio, and `monitor` waits, while a reply plays in a voice conversation, for the user to
-     * interrupt it.
-     */
     AsyncFunction("startCapture") { mode: String, promise: Promise ->
       val context = appContext.reactContext
       if (context?.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -268,11 +257,6 @@ class SpeechModule : Module() {
      */
     Function("setCallAudio") { active: Boolean -> callAudio(active) }
 
-    /**
-     * A voice conversation starts or ends. In it the focus keeps only the user's voice. With
-     * `voiceProcessing` and an echo canceller on the phone, the conversation uses the call audio, so
-     * the user can interrupt a reply that plays on the loudspeaker.
-     */
     Function("setConversation") { active: Boolean, voiceProcessing: Boolean ->
       val call = active && voiceProcessing && AcousticEchoCanceler.isAvailable()
       if (call != conversationCall) {
@@ -282,10 +266,8 @@ class SpeechModule : Module() {
       captureExecutor.execute { capture.converse(active, call) }
     }
 
-    /** True when a reply cannot reach the microphone as echo: the echo canceller runs, or the reply plays in headphones. */
     Function("conversationDuplex") { conversationCall || replyInHeadphones() }
 
-    /** Pauses the reply that plays. The user interrupted it, and it continues if the user said nothing. */
     Function("pausePlayback") { pausePlayback() }
 
     Function("resumePlayback") {
@@ -293,7 +275,6 @@ class SpeechModule : Module() {
       try {
         track?.let { if (it.playState == AudioTrack.PLAYSTATE_PAUSED) it.play() }
       } catch (error: IllegalStateException) {
-        // The playback thread released the track.
       }
     }
 
@@ -393,7 +374,6 @@ class SpeechModule : Module() {
     }
   }
 
-  /** The call mode keeps echo cancellation on, and the audio goes to the loudspeaker or to a connected headset. */
   private fun callAudio(active: Boolean) {
     val audio = audioManager() ?: return
     if (active) {
@@ -496,8 +476,6 @@ class SpeechModule : Module() {
       offset += count
     }
     // The track plays what was written after `write` returns: wait for its head to reach the end,
-    // and no longer than the part lasts at the slowest speed and a little more, in case the track
-    // stalls. The time of an interruption does not count.
     var deadline = System.nanoTime() + (part.samples.size * 1_000_000_000L / part.sampleRate * 4 / 3) + 2_000_000_000L
     while (!stale() && offset == part.samples.size && head() < end) {
       if (paused) {

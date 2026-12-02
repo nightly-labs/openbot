@@ -31,6 +31,7 @@ async function request(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const abort = () => controller.abort();
   signal?.addEventListener("abort", abort);
+  if (signal?.aborted) abort();
   try {
     let response: Response;
     try {

@@ -51,9 +51,17 @@ function letters(text: string): string {
     .trim();
 }
 
+const UNSPACED_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
+
+function echoesReply(said: string, reply: string): boolean {
+  const spoken = letters(reply);
+  if (UNSPACED_SCRIPT.test(said)) return spoken.includes(said);
+  return ` ${spoken} `.includes(` ${said} `);
+}
+
 function interruptsReply(heard: string, reply: string): boolean {
   const said = letters(heard);
-  return said.replace(/ /g, "").length >= INTERRUPTION_MIN_LETTERS && !letters(reply).includes(said);
+  return said.replace(/ /g, "").length >= INTERRUPTION_MIN_LETTERS && !echoesReply(said, reply);
 }
 
 function speakingPulse(level: SharedValue<number>): void {
@@ -307,7 +315,9 @@ function createController({
     const native = speechNative;
     if (watching || muted || !open || exiting || phase !== "speaking" || interruption) return;
     if (!conversationAudioSupported || !useVoiceSettings.getState().interruptions) return;
-    if (!native?.startCapture || dictation()?.phase !== "idle" || !native.conversationDuplex?.()) return;
+    const current = dictation();
+    if (!native?.startCapture || current?.phase !== "idle" || !current.liveText || !native.conversationDuplex?.())
+      return;
     watching = true;
     native.startCapture("monitor").catch(() => {
       watching = false;

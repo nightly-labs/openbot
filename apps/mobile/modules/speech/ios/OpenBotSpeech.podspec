@@ -28,8 +28,6 @@ unless File.exist?(marker) && File.directory?(framework)
   File.write(marker, SHERPA_ONNX_SHA256)
 end
 
-# Silero VAD (MIT), the sherpa-onnx copy. A voice conversation uses it to tell speech from noise.
-# It is fetched on `pod install` and checked against this hash; it is not in the repository.
 SILERO_VAD_URL = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx'
 SILERO_VAD_SHA256 = '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6'
 

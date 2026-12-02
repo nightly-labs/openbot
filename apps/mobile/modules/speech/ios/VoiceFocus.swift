@@ -1,7 +1,6 @@
 import Foundation
 import SherpaOnnxC
 
-/// The sample rate of the frames that the focus and the detector receive.
 private let focusSampleRate = 16_000
 
 private func sileroModelPath() -> String? {
@@ -16,8 +15,6 @@ private func sileroModelPath() -> String? {
   return nil
 }
 
-/// Silero VAD in sherpa-onnx: tells speech from other sound, such as a door, music or traffic.
-/// Only the capture queue uses it.
 final class SpeechDetector {
   private let vad: OpaquePointer
 
@@ -44,7 +41,6 @@ final class SpeechDetector {
     SherpaOnnxDestroyVoiceActivityDetector(vad)
   }
 
-  /// True while the frame continues speech. The detector keeps no segments: the capture keeps the audio.
   func hears(_ frame: ArraySlice<Float>) -> Bool {
     frame.withUnsafeBufferPointer { buffer in
       SherpaOnnxVoiceActivityDetectorAcceptWaveform(vad, buffer.baseAddress, Int32(buffer.count))
@@ -59,28 +55,16 @@ final class SpeechDetector {
   }
 }
 
-/// Tells the user's voice from the other voices in the room. The user speaks near the phone, so
-/// the microphone gets the user louder than people who talk some meters away. The focus learns
-/// the level of the user's speech and accepts only speech near that level.
 struct VoiceFocus {
-  /// Speech this many dB below the user's level is another person.
   static let listeningMargin = 10.0
-  /// While a reply plays, the rest of the echo is also near the phone: speech must be nearer to
-  /// the user's level to interrupt.
   static let replyMargin = 6.0
-  /// Speech must be this many dB above the room noise.
   private static let speechAboveNoise = 6.0
-  /// The learned level goes down slowly, so a user who moves away from the phone is heard again.
   private static let decayPerFrame = 0.03
   private static let levelAboveNoise = 10.0
-  /// Frames of speech in a row before the level can learn from them, so a short sound does not.
   private static let learnFrames = 3
-  /// The level follows the user's typical speech, not the loudest word: louder speech moves it a
-  /// little, quieter speech of the user moves it less.
   private static let riseRate = 0.2
   private static let fallRate = 0.05
 
-  /// In dBFS; nil until the user spoke.
   private(set) var userLevel: Double?
   private var recent: [Double] = []
 
@@ -88,7 +72,6 @@ struct VoiceFocus {
     self.userLevel = userLevel
   }
 
-  /// One 100 ms frame. `learn` is false while a reply plays, so the echo does not change the level.
   mutating func hearsUser(db: Double, noise: Double, speech: Bool, margin: Double, learn: Bool) -> Bool {
     let voiced = speech && db >= noise + Self.speechAboveNoise
     guard voiced else {
@@ -117,8 +100,6 @@ struct VoiceFocus {
   }
 }
 
-/// Lets through only the audio of the user's speech: 300 ms before it, so the first word is
-/// complete, and 500 ms after it, so the last word is complete. The rest does not reach the recognizer.
 struct SpeechGate {
   private static let leadFrames = 3
   private static let tailFrames = 5
@@ -155,9 +136,6 @@ struct SpeechGate {
   }
 }
 
-/// While a reply plays: finds the moment the user starts to speak to the agent. It waits a short
-/// time after the start, so the echo canceller can adapt, then needs most of 500 ms of the user's voice.
-/// It keeps the last seconds of audio, so the turn after the interruption starts with the first word.
 struct InterruptionWatch {
   private static let graceFrames = 8
   private static let windowFrames = 5
@@ -172,7 +150,6 @@ struct InterruptionWatch {
 
   var fired: Bool { mark != nil }
 
-  /// True once, for the frame that interrupts.
   mutating func hear(_ frame: ArraySlice<Float>, user: Bool) -> Bool {
     kept.append(frame)
     if kept.count > Self.keptFrames {
@@ -188,7 +165,6 @@ struct InterruptionWatch {
     return true
   }
 
-  /// The audio from just before the interruption to now.
   func speech() -> [ArraySlice<Float>] {
     guard let mark else { return [] }
     return Array(kept[mark...])

@@ -182,6 +182,10 @@ function captureTranscription(engine: ModelRecognition): "cloud" | "local" | und
   return engine === "elevenlabs" || engine === "voice-server" || engine === "groq" ? "cloud" : "local";
 }
 
+function recordsUntilEnd(engine: ModelRecognition | null): boolean {
+  return engine === "voice-server" || engine === "groq";
+}
+
 function captureMode(engine: ModelRecognition): "transcribe" | "stream" | "speech" {
   if (engine === "speech") return "speech";
   return engine === "elevenlabs" || engine === "voice-server" || engine === "groq" ? "stream" : "transcribe";
@@ -357,7 +361,7 @@ export function useModelDictation({
         base,
         transcript: emptyDictationTranscript,
         scribe: null,
-        recording: engine === "voice-server" || engine === "groq" ? [] : null,
+        recording: recordsUntilEnd(engine) ? [] : null,
         spokeAt: null,
         abort: new AbortController(),
         ready: Promise.resolve(null),
@@ -509,5 +513,5 @@ export function useModelDictation({
     [cancelNative, id],
   );
 
-  return { available, capture: true, phase, level, start, finish, cancel };
+  return { available, capture: true, liveText: !recordsUntilEnd(engine), phase, level, start, finish, cancel };
 }

@@ -148,6 +148,7 @@ async function speechCaptureLocale(): Promise<string> {
 export interface VoiceDictation {
   available: boolean;
   capture: boolean;
+  liveText: boolean;
   phase: DictationPhase;
   level: SharedValue<number>;
   start: (base: string) => boolean;
@@ -389,7 +390,7 @@ function useSystemDictation({
     [id],
   );
 
-  return { available, capture: false, phase, level, start, finish, cancel };
+  return { available, capture: false, liveText: true, phase, level, start, finish, cancel };
 }
 
 function useActiveRecognition(): "system" | ModelRecognition {

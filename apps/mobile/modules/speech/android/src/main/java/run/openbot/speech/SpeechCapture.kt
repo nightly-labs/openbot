@@ -82,7 +82,6 @@ internal class OfflineSpeechRecognizer(val directory: String, val model: Recogni
         debug = false,
         provider = "cpu",
       )
-      // The language is empty, so Whisper finds the language itself, as on the desktop.
       RecognizerModel.WHISPER -> OfflineModelConfig(
         whisper = OfflineWhisperModelConfig(
           encoder = file("turbo-encoder.int8.onnx"),
@@ -96,7 +95,6 @@ internal class OfflineSpeechRecognizer(val directory: String, val model: Recogni
         debug = false,
         provider = "cpu",
       )
-      // An icefall Zipformer transducer, such as the Thai model: sherpa-onnx finds its type itself.
       RecognizerModel.ZIPFORMER -> OfflineModelConfig(
         transducer = OfflineTransducerModelConfig(
           encoder = file("encoder.int8.onnx"),
@@ -108,8 +106,6 @@ internal class OfflineSpeechRecognizer(val directory: String, val model: Recogni
         debug = false,
         provider = "cpu",
       )
-      // The language is empty, so SenseVoice finds it itself; inverse text normalization writes
-      // numbers as digits.
       RecognizerModel.SENSE_VOICE -> OfflineModelConfig(
         senseVoice = OfflineSenseVoiceModelConfig(
           model = file("model.int8.onnx"),
@@ -134,7 +130,6 @@ internal class OfflineSpeechRecognizer(val directory: String, val model: Recogni
   fun decode(samples: FloatArray): String {
     if (samples.isEmpty()) return ""
     val stream = recognizer.createStream()
-    // Whisper can repeat words without end on noise; the desktop limits it the same way.
     if (model == RecognizerModel.WHISPER) stream.setOption("max_tokens_per_second", "15")
     return try {
       stream.acceptWaveform(samples, CAPTURE_SAMPLE_RATE)
@@ -178,11 +173,9 @@ private class SampleBuffer {
 private class LoudnessMeter {
   private var noise = Double.POSITIVE_INFINITY
   private var peak = Double.NEGATIVE_INFINITY
-  /** The level of the last frame, in dBFS. */
   var level = -100.0
     private set
 
-  /** The room noise, in dBFS. */
   val floor: Double
     get() = if (noise.isFinite()) noise else level
 
@@ -215,11 +208,6 @@ internal class SpeechCapture(
   private val assets: () -> AssetManager?,
   private val replyInHeadphones: () -> Boolean,
 ) {
-  /**
-   * A voice conversation runs: the focus keeps the user's voice and drops the other voices of the
-   * room. With `echoCancelling`, the microphone that waits for an interruption during a reply uses
-   * the call audio of Android and its echo canceller.
-   */
   private var conversation = false
   private var echoCancelling = false
   private var detector: SpeechDetector? = null
@@ -228,10 +216,8 @@ internal class SpeechCapture(
   private var watch = InterruptionWatch()
   private var echoCanceller: AcousticEchoCanceler? = null
   private var noiseSuppressor: NoiseSuppressor? = null
-  /** The echo canceller of the microphone that runs now is on. Any thread reads it. */
   @Volatile var cancelsEcho = false
     private set
-  /** A reply that plays in headphones does not reach the microphone. */
   private var headphones = false
 
   private var record: AudioRecord? = null
@@ -250,7 +236,6 @@ internal class SpeechCapture(
 
   class PermissionException : Exception()
 
-  /** Runs on `executor`. */
   fun converse(active: Boolean, echoCancelling: Boolean) {
     conversation = active
     this.echoCancelling = active && echoCancelling
@@ -347,7 +332,6 @@ internal class SpeechCapture(
     noiseSuppressor = null
   }
 
-  /** The speech that interrupted a reply starts the turn, so the first words are not lost. */
   private fun replay(frames: List<FloatArray>) {
     gate.open()
     if (mode == "stream") {
@@ -438,7 +422,6 @@ internal class SpeechCapture(
         return
       }
       frames = gate.pass(frame, speaking)
-      // The recognizer keeps its time line: the room is silence.
       if (frames.isEmpty() && mode == "stream") frames = listOf(FloatArray(frame.size))
     }
     send("onCaptureLevel", mapOf("level" to loudness * loudness, "speaking" to speaking))
