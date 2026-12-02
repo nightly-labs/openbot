@@ -2111,7 +2111,7 @@ export function createWebWorkspace(
     clientMessageId?: string,
   ): Promise<{ messageId: string } | { error: string; connectionDrop?: true }> {
     const { t, errorMessage } = currentText();
-    if (state.status !== "online") return { error: t("chat.errorStatus.send") };
+    if (state.status !== "online") return { error: t("chat.errorStatus.send"), connectionDrop: true };
     if (text.length > INPUT_LIMITS.messageText) return { error: t("webClient.error.messageTooLong") };
     const current = generation;
     let messageId: string;
