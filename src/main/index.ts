@@ -571,6 +571,7 @@ const {
   forwardAttachmentImportProgress,
   forwardInstanceTransferUploadProgress,
   forwardOwnerTransfersChanged,
+  forwardExtensionSignInRequestsChanged,
 } = createRendererForwarders({
   getMainWindow: () => windowHolder.current,
   getChatWindows: () => windows.getChatWindows(),
@@ -1764,6 +1765,7 @@ if (!hasSingleInstanceLock) {
       built.vault.onChanged(forwardVaultState);
       remoteServers.on("changed", forwardServers);
       forwardOwnerTransferReloads(remoteServers, built.centralAuth, forwardOwnerTransfersChanged);
+      built.centralAuth.on("extensionSignInRequestsChanged", forwardExtensionSignInRequestsChanged);
       remoteServers.on("agent", (serverId, event, bufferedLive) => {
         forwardAgentEvent(serverId, event, bufferedLive);
       });
