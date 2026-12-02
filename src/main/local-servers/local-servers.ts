@@ -8,6 +8,7 @@ import { type AgentSummary, isAgentSummary, LOCAL_SERVER_LIMIT, type ServerSumma
 import { sourceText } from "@openbot/i18n/source";
 import { registerSecretValue } from "@openbot/logging";
 import { Deferred, Duration, Effect, Exit, Schema, Scope, Semaphore } from "effect";
+import { CLAUDE_USER_CONFIG_DIR_VARIABLE, claudeUserConfigDirectory } from "../../backend/claude-user-config";
 import { causeHelpers } from "../../backend/effect-boundary";
 import type { RemoteMemberRecord } from "../central-auth-records";
 import {
@@ -84,6 +85,8 @@ function childEnvironment(
     if (name === "ELECTRON_RUN_AS_NODE" || name.startsWith("OPENBOT_DEV_")) continue;
     environment[name] = value;
   }
+  if (providerHomes.CLAUDE_CONFIG_DIR)
+    environment[CLAUDE_USER_CONFIG_DIR_VARIABLE] = claudeUserConfigDirectory(environment);
   Object.assign(environment, providerHomes);
   environment[LOCAL_SERVER_ENVIRONMENT.child] = "1";
   environment[LOCAL_SERVER_ENVIRONMENT.agentRoot] = agentRoot;

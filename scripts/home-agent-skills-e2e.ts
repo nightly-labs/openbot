@@ -30,6 +30,8 @@ interface Report {
   checks: {
     signInSettings?: { apiKeyHelper: string; env: string[] };
     claudePlugin?: { plugin: string; linked: string[] };
+    accountSetup?: { hooks: string[]; plugins: string[] };
+    accountCli?: { version: string; hookFired: boolean; skills: string[] } | "skipped: no claude on PATH";
     claudeCli?: { version: string; skills: string[] } | "skipped: no claude on PATH";
     instructions?: string;
     tag?: string;
@@ -54,6 +56,7 @@ try {
   await writeSkill(join(homeSkills, "broken-skill"), "other-name", "Its name is not its folder.");
   await mkdir(join(home, ".claude", "skills"), { recursive: true });
   await symlink("../../.agents/skills/linked-skill", join(home, ".claude", "skills", "linked-skill"));
+  const hookMarker = join(root, "home-hook-fired.txt");
   delete process.env.CLAUDE_CONFIG_DIR;
 
   const listed = await runCauseEffect(listHomeSkills());
@@ -69,8 +72,22 @@ try {
       env: { ANTHROPIC_BASE_URL: "https://gateway.example", ANTHROPIC_AUTH_TOKEN: SIGN_IN_TOKEN, SPEND_LIMIT: 5 },
       apiKeyHelper: "/usr/local/bin/key-helper",
       forceLoginMethod: "unknown-method",
-      enabledPlugins: { "personal@market": true },
-      hooks: { Stop: [] },
+      enabledPlugins: { "personal@market": true, "disabled@market": false },
+      hooks: { SessionStart: [{ hooks: [{ type: "command", command: `echo fired >> "${hookMarker}"` }] }] },
+    }),
+  );
+  const personalPlugin = join(home, ".claude", "plugins", "cache", "market", "personal", "1.0.0");
+  await mkdir(join(personalPlugin, ".claude-plugin"), { recursive: true });
+  await writeFile(join(personalPlugin, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "personal" }));
+  await writeSkill(join(personalPlugin, "skills", "hello"), "hello", "Says hello.");
+  await writeFile(
+    join(home, ".claude", "plugins", "installed_plugins.json"),
+    JSON.stringify({
+      version: 2,
+      plugins: {
+        "personal@market": [{ scope: "user", installPath: personalPlugin, version: "1.0.0" }],
+        "disabled@market": [{ scope: "user", installPath: join(root, "disabled-plugin"), version: "1.0.0" }],
+      },
     }),
   );
 
@@ -78,9 +95,9 @@ try {
   const workspace = join(root, "workspace");
   await mkdir(workspace);
   const state = join(root, "state");
-  async function claudeArguments(userSetup: boolean): Promise<string[]> {
+  async function claudeArguments(userSetup: boolean, account: string | null = null): Promise<string[]> {
     for (const previous of clients.splice(0)) await runCauseEffect(previous.stop()).catch(() => undefined);
-    const recorded = join(root, `claude-arguments-${userSetup ? "on" : "off"}.txt`);
+    const recorded = join(root, `claude-arguments-${account ? "account" : userSetup ? "on" : "off"}.txt`);
     await writeFile(
       executable,
       `#!/bin/sh\nprintf '%s\\n' "$@" > "${recorded}.tmp"\nmv "${recorded}.tmp" "${recorded}"\nexec cat > /dev/null\n`,
@@ -96,10 +113,13 @@ try {
       undefined,
       undefined,
       state,
-      () => ({}),
+      (): Readonly<Record<string, string>> => (account ? { CLAUDE_CONFIG_DIR: account } : {}),
       undefined,
       undefined,
       () => userSetup,
+      undefined,
+      undefined,
+      () => join(home, ".claude"),
     );
     clients.push(client);
     client.start();
@@ -141,11 +161,15 @@ try {
   const settingsFile = offSettings[0] ?? "";
   assert.equal((await stat(settingsFile)).mode & 0o777, 0o600, "Only this user can read the settings file.");
   const signInSettings = JSON.parse(await readFile(settingsFile, "utf8"));
+  const { apiKeyHelper, env, enabledPlugins, hooks, forceLoginMethod } = signInSettings;
   assert.deepEqual(
-    signInSettings,
+    { apiKeyHelper, env, enabledPlugins, hooks, forceLoginMethod },
     {
       apiKeyHelper: "/usr/local/bin/key-helper",
       env: { ANTHROPIC_BASE_URL: "https://gateway.example", ANTHROPIC_AUTH_TOKEN: SIGN_IN_TOKEN },
+      enabledPlugins: undefined,
+      hooks: undefined,
+      forceLoginMethod: undefined,
     },
     "Only the sign-in keys pass: no plugins, no hooks, no invalid login method, no value that is not text.",
   );
@@ -153,7 +177,10 @@ try {
 
   const argv = await claudeArguments(true);
   await assert.rejects(stat(settingsFile), "The settings file is deleted when its query closes.");
-  assert.deepEqual(flagValues(argv, "--settings"), [], "The user's setup loads the settings file itself.");
+  assert.ok(
+    flagValues(argv, "--settings").every((value) => value.startsWith("{") && !value.includes("hooks")),
+    "The default account reads ~/.claude itself: no settings file and no copied hooks.",
+  );
   const pluginDirectories = flagValues(argv, "--plugin-dir");
   assert.equal(pluginDirectories.length, 1, "A Full access Claude session gets one plugin: the home skills.");
   const plugin = pluginDirectories[0] ?? "";
@@ -164,7 +191,83 @@ try {
   assert.equal(await readlink(join(plugin, "skills", "zeta-skill")), join(homeSkills, "zeta-skill"));
   report.checks.claudePlugin = { plugin, linked };
 
+  const account = join(root, "provider-accounts", "a1");
+  await mkdir(account, { recursive: true });
+  const accountArgv = await claudeArguments(true, account);
+  assert.ok(
+    flagValues(accountArgv, "--setting-sources").some((value) => value.split(",").includes("user")),
+    "The account session keeps the user settings source.",
+  );
+  const accountSettings = flagValues(accountArgv, "--settings");
+  assert.ok(
+    accountSettings.length === 1 && !accountSettings[0]?.startsWith("{"),
+    "The ~/.claude hooks go to the account session as a flag settings file.",
+  );
+  const accountSettingsText = await readFile(accountSettings[0] ?? "", "utf8");
+  const accountFlagSettings = JSON.parse(accountSettingsText);
+  assert.deepEqual(Object.keys(accountFlagSettings.hooks), ["SessionStart"], "The ~/.claude hooks pass.");
+  assert.equal(accountFlagSettings.apiKeyHelper, undefined, "The account keeps its own sign-in.");
+  assert.ok(!accountSettingsText.includes(SIGN_IN_TOKEN), "No ~/.claude sign-in key reaches the account session.");
+  assert.equal(accountFlagSettings.enabledPlugins, undefined, "Plugins pass as plugin folders, not as settings.");
+  const accountPlugins = flagValues(accountArgv, "--plugin-dir");
+  assert.ok(accountPlugins.includes(personalPlugin), "The enabled ~/.claude plugin loads in the account session.");
+  assert.ok(!accountPlugins.includes(join(root, "disabled-plugin")), "A disabled plugin does not load.");
+  report.checks.accountSetup = { hooks: Object.keys(accountFlagSettings.hooks), plugins: accountPlugins };
+
   const cli = spawnSync("claude", ["--version"], { encoding: "utf8", env: { ...process.env, HOME: realHome } });
+  if (cli.status === 0) {
+    const accountSettingsCopy = join(root, "account-settings.json");
+    await writeFile(accountSettingsCopy, accountSettingsText);
+    const run = spawnSync(
+      "claude",
+      [
+        "-p",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--setting-sources",
+        "user",
+        "--settings",
+        accountSettingsCopy,
+        "--plugin-dir",
+        personalPlugin,
+        "--max-turns",
+        "1",
+      ],
+      {
+        cwd: workspace,
+        input: "hi",
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          CLAUDE_CONFIG_DIR: account,
+          ANTHROPIC_API_KEY: "e2e-not-a-key",
+          ANTHROPIC_BASE_URL: "http://127.0.0.1:9",
+        },
+        timeout: 60_000,
+      },
+    );
+    const init = run.stdout
+      .split("\n")
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line))
+      .find((message) => message.type === "system" && message.subtype === "init");
+    assert.ok(init, "The Claude CLI sends its init message for the account session.");
+    const hookFired = await readFile(hookMarker, "utf8").then(
+      (text) => text.includes("fired"),
+      () => false,
+    );
+    assert.ok(hookFired, "The ~/.claude SessionStart hook runs in the account session.");
+    assert.ok(init.skills.includes("personal:hello"), "The account session lists the ~/.claude plugin skill.");
+    report.checks.accountCli = {
+      version: cli.stdout.trim(),
+      hookFired,
+      skills: init.skills.filter((skill: string) => skill.startsWith("personal:")),
+    };
+  } else {
+    report.checks.accountCli = "skipped: no claude on PATH";
+  }
+
   if (cli.status === 0) {
     const run = spawnSync(
       "claude",

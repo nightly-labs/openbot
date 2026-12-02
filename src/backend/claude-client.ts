@@ -2,9 +2,9 @@ import { execFile, spawn } from "node:child_process";
 import { randomUUID, type UUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve as resolvePath } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { promisify } from "node:util";
 import {
@@ -18,6 +18,7 @@ import {
   type PermissionResult,
   query,
   type SDKUserMessage,
+  type SdkPluginConfig,
   type SessionMessage,
   type Settings,
   type SpawnedProcess,
@@ -716,6 +717,39 @@ const readClaudeSettingsFile = Effect.fn("readClaudeSettingsFile")(function* (pa
   return record;
 });
 
+interface ClaudeHomeSetup {
+  readonly hooks: DynamicRecord | null;
+  readonly plugins: SdkPluginConfig[];
+}
+
+function claudeUserPluginPath(record: unknown): string | null {
+  if (!isDynamicRecord(record) || !isString(record.installPath)) return null;
+  return record.scope === undefined || record.scope === "user" ? record.installPath : null;
+}
+
+const readClaudeHomeSetup = Effect.fn("readClaudeHomeSetup")(function* (directory: string) {
+  const settings = yield* readClaudeSettingsFile(join(directory, "settings.json"));
+  const enabled = isDynamicRecord(settings.enabledPlugins)
+    ? Object.entries(settings.enabledPlugins).flatMap(([id, on]) => (on === true ? [id] : []))
+    : [];
+  const installed =
+    enabled.length > 0 ? yield* readClaudeSettingsFile(join(directory, "plugins", "installed_plugins.json")) : {};
+  const records = isDynamicRecord(installed.plugins) ? installed.plugins : {};
+  const paths = enabled.flatMap((id) => {
+    const record = records[id];
+    const path = (Array.isArray(record) ? record : [record]).map(claudeUserPluginPath).find(isString);
+    return path ? [path] : [];
+  });
+  const present = yield* Effect.forEach(paths, (path) =>
+    Effect.tryPromise(() => stat(path)).pipe(Effect.option, Effect.map(Option.isSome)),
+  );
+  const setup: ClaudeHomeSetup = {
+    hooks: isDynamicRecord(settings.hooks) && Object.keys(settings.hooks).length > 0 ? settings.hooks : null,
+    plugins: paths.filter((_, index) => present[index]).map((path) => ({ type: "local", path })),
+  };
+  return setup;
+});
+
 function withoutReplacedGateway(
   settings: Settings,
   environment: Readonly<Record<string, string>> | undefined,
@@ -784,6 +818,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #agentEnvironment: ((inherited?: NodeJS.ProcessEnv) => Readonly<Record<string, string>>) | undefined;
   readonly #fallbackApiKey: (() => string | null) | undefined;
   readonly #userSetup: () => boolean;
+  readonly #userSetupDirectory: (() => string | null) | undefined;
   readonly #launchProcess: ProcessLaunch | undefined;
   readonly #waitsForPerson: (threadId: string, turnId: string) => boolean;
   #onApiKey = false;
@@ -826,6 +861,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     userSetup: () => boolean = () => false,
     launchProcess?: ProcessLaunch,
     waitsForPerson: (threadId: string, turnId: string) => boolean = () => false,
+    userSetupDirectory?: () => string | null,
   ) {
     super();
     this.#cli = cli;
@@ -841,6 +877,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this.#agentEnvironment = agentEnvironment;
     this.#fallbackApiKey = fallbackApiKey;
     this.#userSetup = userSetup;
+    this.#userSetupDirectory = userSetupDirectory;
     this.#launchProcess = launchProcess;
     this.#waitsForPerson = waitsForPerson;
     const historyEnvironment = agentEnvironment?.();
@@ -1335,6 +1372,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   #configDirectory(): string {
     return this.#agentEnvironment?.().CLAUDE_CONFIG_DIR ?? process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
   }
+
+  readonly #homeSetupEffect = Effect.fn("ClaudeAgentClient.homeSetup")(function* (this: ClaudeAgentClient) {
+    const directory = this.#userSetupDirectory?.();
+    if (!directory || resolvePath(directory) === resolvePath(this.#configDirectory())) return null;
+    return yield* readClaudeHomeSetup(directory);
+  });
 
   readonly #probeOptionsEffect = Effect.fn("ClaudeAgentClient.probeOptions")(function* (this: ClaudeAgentClient) {
     const userSetup = this.#userSetup();
@@ -1849,7 +1892,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             ),
           )
         : null;
-    const plugins = [skillPlugin, homeSkillPlugin].filter((plugin) => plugin !== null);
+    const homeSetup = userSetup ? yield* this.#homeSetupEffect() : null;
+    const plugins = [skillPlugin, homeSkillPlugin, ...(homeSetup?.plugins ?? [])].filter((plugin) => plugin !== null);
     const launchPath = yield* cliLaunchPath(this.#cli.executable, this.#cli.source);
     const openBotServers = handoff ? this.#createOpenBotServers(threadId, config.channelTools) : {};
     const nodeOptions = this.#agentEnvironment?.().NODE_OPTIONS;
@@ -1903,18 +1947,24 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const sandbox = config.workspaceOnly
       ? yield* claudeWorkspaceSandbox(config.additionalDirectories, config.excludedFolders, config.writeAreas)
       : null;
+    const homeHooks = homeSetup?.hooks ?? null;
     const settingsFile =
-      Object.keys(signInSettings).length > 0
+      Object.keys(signInSettings).length > 0 || homeHooks
         ? stateDirectory
-          ? yield* writeClaudeFlagSettings(stateDirectory, threadId, {
-              ...signInSettings,
-              ...openBotSettings,
-              env: { ...signInSettings.env, ...openBotSettings.env, ...nodeOptionsSettings.env },
-              ...(sandbox ? { sandbox } : {}),
-            }).pipe(
+          ? yield* writeClaudeFlagSettings(
+              stateDirectory,
+              threadId,
+              {
+                ...signInSettings,
+                ...openBotSettings,
+                env: { ...signInSettings.env, ...openBotSettings.env, ...nodeOptionsSettings.env },
+                ...(sandbox ? { sandbox } : {}),
+              },
+              homeHooks,
+            ).pipe(
               Effect.catch((error) =>
                 Effect.sync(() => {
-                  queryLogger.warn("Claude starts without the sign-in settings of its settings file.", {
+                  queryLogger.warn("Claude starts without the sign-in settings and hooks of its settings file.", {
                     error: error.cause,
                   });
                   return null;
@@ -3688,11 +3738,14 @@ const writeClaudeFlagSettings = Effect.fn("ClaudeAgentClient.writeFlagSettings")
   stateDirectory: string,
   threadId: string,
   settings: Settings,
+  hooks: DynamicRecord | null = null,
 ) {
   const directory = join(stateDirectory, "claude-settings");
   const file = join(directory, `${threadId}-${randomUUID()}.json`);
   yield* providerCall(() => mkdir(directory, { recursive: true, mode: 0o700 }));
-  yield* providerCall(() => writeFile(file, JSON.stringify(settings), { mode: 0o600 }));
+  yield* providerCall(() =>
+    writeFile(file, JSON.stringify(hooks ? { ...settings, hooks } : settings), { mode: 0o600 }),
+  );
   return file;
 });
 

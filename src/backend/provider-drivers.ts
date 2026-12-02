@@ -46,6 +46,7 @@ import { ANTIGRAVITY_TOKEN_FILE, importAntigravityToken, readAntigravityEmail } 
 import { readAntigravityUsage } from "./antigravity-usage";
 import { CodexAppServerClient } from "./app-server-client";
 import { ClaudeAgentClient } from "./claude-client";
+import { claudeUserConfigDirectory } from "./claude-user-config";
 import {
   type AgentCliInfo,
   ANTIGRAVITY_UPDATE_ENV,
@@ -523,6 +524,10 @@ function claudeAgentEnvironment(
   };
 }
 
+function claudeUserSetupDirectory(context: ProviderClientContext): () => string | null {
+  return () => (context.providerEnvironment?.("claude").CLAUDE_CONFIG_DIR ? null : claudeUserConfigDirectory());
+}
+
 function claudeFallbackApiKey(context: ProviderClientContext): (() => string | null) | undefined {
   if (context.accountEnvironment) return undefined;
   return () => {
@@ -807,6 +812,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         context.claudeUserSetup,
         context.launchProcess,
         context.waitsForPerson,
+        claudeUserSetupDirectory(context),
       ),
     authState: (account) => ({ kind: "claude", email: account?.email ?? null }),
     validateAccount: () => undefined,
