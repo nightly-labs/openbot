@@ -1546,7 +1546,7 @@ function openRouterGuardrailPatterns(body: string): string[] | null {
   const decoded = Schema.decodeUnknownOption(OpenRouterGuardrailBody)(body.trim());
   const metadata = Option.isSome(decoded) ? ("error" in decoded.value ? decoded.value.error : decoded.value) : null;
   const patterns = metadata?.metadata.patterns ?? [];
-  return patterns.filter((pattern) => /^[\w-]{1,60}$/u.test(pattern)).slice(0, 5);
+  return patterns.filter((pattern) => /^[\w -]{1,60}$/u.test(pattern)).slice(0, 5);
 }
 
 function piRefusalReason(body: string): string | null {
