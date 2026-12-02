@@ -77,9 +77,15 @@ const answer = (message) => {
       const calls = text.includes(${JSON.stringify(CALL_MARK)}) ? [...text.matchAll(/<<ARGS([\\s\\S]*?)ARGS>>/g)] : [];
       const match = calls.at(-1);
       if (!match) return setTimeout(() => finish(params.threadId, turnId), 20);
+      const { __tool, __thought, ...args } = JSON.parse(match[1].replace(/\\\\"/g, '"'));
+      if (__thought) {
+        const text = Buffer.from(__thought, "base64").toString("utf8");
+        const item = { type: "agentMessage", id: "thought-" + turnId, text, phase: "commentary" };
+        write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
+      }
+      if (!__tool) return setTimeout(() => finish(params.threadId, turnId), 20);
       const id = "tool-" + turnId;
       waiting.set(id, { threadId: params.threadId, turnId });
-      const { __tool, ...args } = JSON.parse(match[1].replace(/\\\\"/g, '"'));
       return write({
         id,
         method: "item/tool/call",
@@ -310,6 +316,23 @@ try {
       task !== undefined &&
       pins(agent.id).some((pin) => pin.taskId === task.id && pin.text.startsWith("Thread note.")),
     `${inThread.text} ${JSON.stringify(pins(agent.id))}`,
+  );
+
+  const plan = "Launch the beta in March.";
+  await say(agent.id, plan);
+  const thought = Buffer.from("The beta in March plan is a key decision. I will pin it.").toString("base64");
+  await say(agent.id, `What do you think? ${CALL_MARK} <<ARGS${JSON.stringify({ __thought: thought })}ARGS>>`);
+  const behindThought = await call(
+    "pin past a hidden thought",
+    agent.id,
+    `Pin "beta in March". ${callText({ quote: "beta in March" })}`,
+  );
+  pass(
+    "A quote pins the message in the chat, not a newer hidden thought that repeats it",
+    behindThought.success &&
+      pins(agent.id).some((pin) => pin.text === plan && pin.pinnedBy.kind === "agent") &&
+      !pins(agent.id).some((pin) => pin.text.startsWith("The beta in March plan")),
+    `${behindThought.text} ${JSON.stringify(pins(agent.id))}`,
   );
 
   report.passed = true;

@@ -91,15 +91,16 @@ export function threadMessagesContaining(
   threadId: string,
   quote: string,
   limit: number,
+  offset: number,
 ): ConversationMessage[] {
   return databaseRows(
     db
       .prepare(
         `SELECT message_json FROM projection_thread_messages
          WHERE thread_id = ? AND instr(lower(json_extract(message_json, '$.text')), lower(?)) > 0
-         ORDER BY ordinal DESC LIMIT ?`,
+         ORDER BY ordinal DESC LIMIT ? OFFSET ?`,
       )
-      .all(threadId, quote, limit),
+      .all(threadId, quote, limit, offset),
   ).map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
 }
 
