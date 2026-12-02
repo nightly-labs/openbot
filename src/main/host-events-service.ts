@@ -235,7 +235,7 @@ function runIdOf(run: unknown): string | null {
 
 interface DecodedWebhookBody {
   type: string;
-  alternateType?: string;
+  alternateType?: string | undefined;
   occurredAt: string | null;
   data: EventJsonValue;
 }

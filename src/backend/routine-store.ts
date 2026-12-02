@@ -153,7 +153,7 @@ export interface RoutineRecordInput {
 export interface ReceivedWebhookEvent {
   deliveryId: string;
   eventType: string;
-  alternateEventType?: string;
+  alternateEventType?: string | undefined;
   data: EventJsonValue;
   occurredAt: string;
   receivedAt: string;
