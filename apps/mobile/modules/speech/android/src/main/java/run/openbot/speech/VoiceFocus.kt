@@ -16,8 +16,6 @@ internal class SpeechDetector private constructor(private val vad: Vad) {
 
   fun reset() = vad.reset()
 
-  fun release() = vad.release()
-
   companion object {
     fun load(assets: AssetManager?): SpeechDetector? {
       if (assets == null) return null
@@ -44,8 +42,8 @@ internal class SpeechDetector private constructor(private val vad: Vad) {
   }
 }
 
-internal class VoiceFocus(userLevel: Double?) {
-  var userLevel: Double? = userLevel
+internal class VoiceFocus {
+  var userLevel: Double? = null
     private set
   private val recent = ArrayDeque<Double>()
 
@@ -92,9 +90,6 @@ internal class VoiceFocus(userLevel: Double?) {
 internal class SpeechGate {
   private val lead = ArrayDeque<FloatArray>()
   private var tail = 0
-
-  val isOpen: Boolean
-    get() = tail > 0
 
   fun pass(frame: FloatArray, user: Boolean): List<FloatArray> {
     if (user) {

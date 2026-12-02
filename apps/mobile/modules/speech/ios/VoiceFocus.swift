@@ -68,10 +68,6 @@ struct VoiceFocus {
   private(set) var userLevel: Double?
   private var recent: [Double] = []
 
-  init(userLevel: Double?) {
-    self.userLevel = userLevel
-  }
-
   mutating func hearsUser(db: Double, noise: Double, speech: Bool, margin: Double, learn: Bool) -> Bool {
     let voiced = speech && db >= noise + Self.speechAboveNoise
     guard voiced else {

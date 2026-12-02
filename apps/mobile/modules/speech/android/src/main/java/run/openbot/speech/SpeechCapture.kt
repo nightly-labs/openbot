@@ -211,7 +211,7 @@ internal class SpeechCapture(
   private var conversation = false
   private var echoCancelling = false
   private var detector: SpeechDetector? = null
-  private var focus = VoiceFocus(null)
+  private var focus = VoiceFocus()
   private val gate = SpeechGate()
   private var watch = InterruptionWatch()
   private var echoCanceller: AcousticEchoCanceler? = null
@@ -241,7 +241,7 @@ internal class SpeechCapture(
     this.echoCancelling = active && echoCancelling
     if (active) {
       if (detector == null) detector = SpeechDetector.load(assets())
-      focus = VoiceFocus(null)
+      focus = VoiceFocus()
       gate.reset()
     }
   }

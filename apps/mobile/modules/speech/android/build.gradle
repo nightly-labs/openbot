@@ -59,13 +59,7 @@ def verifySherpaOnnx = tasks.register('verifySherpaOnnx') {
   inputs.files(artifact)
   doLast {
     def file = artifact.singleFile
-    def digest = MessageDigest.getInstance('SHA-256')
-    file.withInputStream { stream ->
-      byte[] buffer = new byte[1 << 20]
-      int read
-      while ((read = stream.read(buffer)) > 0) digest.update(buffer, 0, read)
-    }
-    def actual = digest.digest().encodeHex().toString()
+    def actual = sha256Of(file)
     if (actual != sherpaOnnxSha256) {
       throw new GradleException("OpenBotSpeech: ${file.name} has SHA-256 ${actual}, expected ${sherpaOnnxSha256}")
     }

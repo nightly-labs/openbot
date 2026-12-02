@@ -338,7 +338,7 @@ private final class SpeechCapture {
   private var voiceProcessing = false
   private(set) var engineProcessesVoice = false
   private var detector: SpeechDetector?
-  private var focus = VoiceFocus(userLevel: nil)
+  private var focus = VoiceFocus()
   private var gate = SpeechGate()
   private var watch = InterruptionWatch()
   private var heardFrames = (all: 0, speech: 0, user: 0, loudest: -100.0)
@@ -369,7 +369,7 @@ private final class SpeechCapture {
         detector = SpeechDetector()
         if detector == nil { voiceAudioLog.error("Speech detector did not load; the loudness decides alone") }
       }
-      focus = VoiceFocus(userLevel: nil)
+      focus = VoiceFocus()
       gate.reset()
     }
     voiceAudioLog.notice("Conversation audio: active=\(active, privacy: .public) voiceProcessing=\(processing, privacy: .public)")
