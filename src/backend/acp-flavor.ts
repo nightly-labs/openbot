@@ -213,6 +213,8 @@ interface AcpUserRequest {
   ): DynamicRecord;
 }
 
+export const PARTIAL_LIST_RECHECK_MS = 5_000;
+
 export const DEFAULT_ACP_FLAVOR: AcpFlavor = {};
 
 const COPILOT_PLAN_USED_UP =
