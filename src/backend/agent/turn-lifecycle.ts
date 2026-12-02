@@ -149,7 +149,7 @@ import {
 } from "./thread-items";
 import { type ToolOutcome, TurnTraces, traceMessage } from "./turn-traces";
 import { collectProviderUsage } from "./usage-collection";
-import { USAGE_LIMIT_METHOD, type UsageLimitGate } from "./usage-limit-gate";
+import { sharesFailure, USAGE_LIMIT_METHOD, type UsageLimitGate } from "./usage-limit-gate";
 import { codexSandboxMode } from "./workspace-sandbox";
 
 const logger = createOpenBotLogger("turn-lifecycle");
@@ -1457,9 +1457,14 @@ export class TurnLifecycle {
     model: string | null,
     failover: HeldProviderError,
     windowReset: number | null,
+    shared = false,
   ) {
     if (windowReset !== null) return yield* this.#usageLimits.reached(agentId, windowReset, model);
-    const { resetDelayMs, spent, refused, notOffered, unlicensed } = this.#failureFlags(failover);
+    const flags = this.#failureFlags(failover);
+    const { causeCode, provider } = failover.context;
+    if (!shared && !sharesFailure(causeCode, flags) && !isRefusedGeminiToken(provider, failover.message))
+      return this.#usageLimits.failedTurn(agentId, model, failover.message, causeCode === "empty_answer");
+    const { resetDelayMs, spent, refused, notOffered, unlicensed } = flags;
     this.#usageLimits.failed(agentId, model, resetDelayMs, spent, refused, notOffered, failover.message, unlicensed);
   });
 
@@ -2211,7 +2216,7 @@ export class TurnLifecycle {
           !isRefusedGeminiToken(source.provider, message) &&
           this.#hooks.poolHasOtherAccount(agentId)
         )
-          yield* this.#markFailed(agentId, context.model, { message, context }, null);
+          yield* this.#markFailed(agentId, context.model, { message, context }, null, true);
         if (
           notification.method === "error" &&
           agentId &&
