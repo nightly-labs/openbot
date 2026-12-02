@@ -1,4 +1,5 @@
 import {
+  AUTOMATIC_VOICE_LANGUAGE,
   type ConversationMessage,
   DEFAULT_SPEECH_SETTINGS,
   LOCAL_SERVER_ID,
@@ -7,6 +8,7 @@ import {
   VOICE_AUDIO_LIMITS,
   VOICE_MODELS,
   VOICE_STREAM_LIMITS,
+  type VoiceLanguage,
   type VoiceModelId,
   type VoiceModelStatus,
 } from "@openbot/contracts/ipc";
@@ -147,6 +149,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   let sentTurns = 0;
   const serverKind = deps.serverId === LOCAL_SERVER_ID ? "local" : "remote";
   let ownServer = false;
+  let dictationLanguage: VoiceLanguage = AUTOMATIC_VOICE_LANGUAGE;
   const downloadListeners: Array<() => void> = [];
   const downloads: Array<{ modelId: string; bytes: number; share: number }> = [];
   const transcription = () => {
@@ -326,6 +329,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
         throw new Error(currentText().errorMessage(model.message, currentText().t("composer.voice.prepareFailed")));
       const selected = VOICE_MODELS.find((candidate) => candidate.id === settings.modelId);
       ownServer = server?.routes.dictation === true;
+      dictationLanguage = settings.language;
       cloud = !ownServer && selected?.kind === "cloud";
       streamed = selected?.kind === "cloud" && selected.provider === "elevenlabs" && !ownServer;
       ready = true;
@@ -689,6 +693,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
         always: true,
         progressUpdate: deps.progressUpdate,
         channel: deps.inChannel,
+        dictationLanguage,
       });
       delivered = await deps.submit({ ...EMPTY_DRAFT, text }, target, EMPTY_DRAFT, {
         recordingDraftId: recordingId,

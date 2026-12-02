@@ -1,8 +1,10 @@
 import {
+  AUTOMATIC_VOICE_LANGUAGE,
   DEFAULT_VOICE_MODEL_ID,
   VOICE_AUDIO_LIMITS,
   VOICE_MODELS,
   VOICE_STREAM_LIMITS,
+  type VoiceLanguage,
   type VoiceModelId,
 } from "@openbot/contracts/ipc";
 import { VOICE_LIMIT_WARNING_SECONDS } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
@@ -119,6 +121,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
   let preparingModelId: VoiceModelId | null = null;
   let stopNotice: VoiceStopNotice | null = null;
   let usesDefaultParakeet = false;
+  let dictationLanguage: VoiceLanguage = AUTOMATIC_VOICE_LANGUAGE;
 
   async function startVoiceRecording(threadKey?: string): Promise<void> {
     const agentId = conversationOwnerId(deps.props);
@@ -153,6 +156,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       const [, modelStatus] = await Promise.all([
         Promise.all([voice.getSettings(), voice.getServer()]).then(([settings, server]) => {
           preparingModelId = settings.modelId;
+          dictationLanguage = settings.language;
           const model = VOICE_MODELS.find((candidate) => candidate.id === settings.modelId);
           const own = server?.routes.dictation === true;
           livePreview = !own && (model?.livePreview ?? true);
@@ -437,7 +441,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       const draft = submitRequest?.draft ?? deps.drafts()[composerDraftKey(recordingTarget)] ?? EMPTY_DRAFT;
       const transcribedDraft = { ...draft, text: appendVoiceTranscript(draft.text, result.text) };
       const spokenReply = !deps.props.runtime;
-      const inChannel = (agentId: string) => ({ channel: deps.props.channel?.id === agentId });
+      const inChannel = (agentId: string) => ({ channel: deps.props.channel?.id === agentId, dictationLanguage });
       if (submitRequest) {
         const target = { agentId: submitRequest.agentId, serverId: submitRequest.serverId };
         if (spokenReply) noteDictatedMessage(target, result.text, inChannel(target.agentId));
