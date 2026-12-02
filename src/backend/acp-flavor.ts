@@ -165,6 +165,7 @@ export interface AcpFlavor {
   attemptRetry?: (update: SessionUpdate) => boolean;
   finishedCompaction?: (update: SessionUpdate) => string | null;
   turnStallMs?: number;
+  stallMovesToBackup?: true;
   openToolStallMs?: number;
   subagentTools?: readonly string[];
   mcpServersPerDirectory?: true;
@@ -493,6 +494,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   turnFailure: hermesFlavorTurnFailure,
   failureCause: hermesFailureCause,
   failureReport: HERMES_FAILURE_SUMMARY,
+  stallMovesToBackup: true,
   catalogAsMcpTools: true,
 };
 
@@ -668,6 +670,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     ) => customRefusal(error, hermesTurnFailure(error, detail, redact, answer), label),
     failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
     failureReport: HERMES_FAILURE_SUMMARY,
+    stallMovesToBackup: true,
     catalogAsMcpTools: true,
   },
   kimi: {

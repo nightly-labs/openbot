@@ -85,6 +85,10 @@ serveFakeAcpAgent(
       const text = promptText(request.params).trim();
       logEntry({ event: "prompt", sessionId, text });
       if (text === "hang") return;
+      if (text === "answer-then-hang") {
+        peer.say(sessionId, "partial");
+        return;
+      }
       if (text === "answer-after-cancel" || text === "confirm-cancel" || text === "tool-after-cancel") {
         const onCancel = text === "confirm-cancel" ? "confirm" : text === "tool-after-cancel" ? "tool" : "answer";
         held.set(sessionId, { request, peer, onCancel });

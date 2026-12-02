@@ -2149,7 +2149,8 @@ export class TurnLifecycle {
           agentId &&
           errorTurnId !== null &&
           this.#runningTurns.has(errorTurnId) &&
-          FAILOVER_CAUSES.has(context.causeCode) &&
+          (FAILOVER_CAUSES.has(context.causeCode) ||
+            (context.causeCode === "stalled" && isRecord(params) && params.silentWithoutWork === true)) &&
           ((context.causeCode === "empty_answer" &&
             !(threadId && this.#compaction.isCompactionTurn(threadId, errorTurnId))) ||
             isRefusedGeminiToken(source.provider, message) ||

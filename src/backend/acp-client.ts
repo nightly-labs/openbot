@@ -4269,6 +4269,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
   });
 
+  #stalledWithoutWork(turn: AcpTurn): boolean {
+    return (
+      this.#flavor.stallMovesToBackup === true &&
+      turn.failureCause === "stalled" &&
+      turn.stoppedByOpenBot &&
+      !turn.receivedOutput &&
+      !turn.reasoned &&
+      turn.text.length === 0 &&
+      turn.toolNames.size === 0
+    );
+  }
+
   #stallFailure(thread: AcpThread, turn: AcpTurn): string {
     const openStep = [...turn.toolItems.values()].at(-1);
     const step = openStep ? toolProgressText(openStep, false) : null;
@@ -4799,6 +4811,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           message,
           causeCode,
           ...(turn.stoppedByOpenBot ? { stoppedBy: "openbot" } : {}),
+          ...(this.#stalledWithoutWork(turn) ? { silentWithoutWork: true } : {}),
           ...(turn.accountLink ? { link: turn.accountLink } : {}),
           ...(turn.needsFreshSession ? { freshSession: true } : {}),
         },

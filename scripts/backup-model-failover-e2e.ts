@@ -42,6 +42,7 @@ const BACKUP: AgentModelId = PRIMARY === "claude-sonnet-5-5" ? "claude-opus-5-5"
 const PROVIDER_ERROR =
   'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"},"request_id":"req_e2e"}';
 const CONNECTION_ERROR = "API Error: Connection error.";
+const STALLED = sourceText("error.agent.turnStalled", { provider: "Hermes" });
 const REFUSED_MODEL_SWITCH =
   "API error: 429 This request would exceed your account's rate limit. Please try again later \u00b7 model not changed";
 const REFUSED_REQUEST =
@@ -361,6 +362,13 @@ const answer = (request) => {
           if (!current.includes("usage-tool-only")) item({ type: "agentMessage", id: randomUUID(), phase: "commentary", text: "Checkpoint saved for " + caseId + ". Only the final step remains." });
         }
         if (current.includes("usage-wait")) return;
+        if (current.includes("silent-stall") || current.includes("plain-stall")) {
+          const marked = current.includes("silent-stall") ? { silentWithoutWork: true } : {};
+          write({ method: "error", params: { threadId: thread.id, turnId: turn.id, message: ${JSON.stringify(STALLED)}, causeCode: "stalled", stoppedBy: "openbot", ...marked } });
+          finish("failed");
+          active.delete(turn.id);
+          return;
+        }
         if (current.includes("capacity-")) {
           const error = { message: "Reconnecting... 2/5", codexErrorInfo: { responseStreamDisconnected: { httpStatusCode: null } }, additionalDetails: "Selected model is at capacity. Please try a different model." };
           write({ method: "error", params: { threadId: thread.id, turnId: turn.id, error, willRetry: true } });
@@ -1355,6 +1363,54 @@ try {
     assert.equal(agentOf(agent.id).provider, "codex", "The agent stays on its own model.");
     assert.deepEqual(errorsFor(agent.id, since), [], "No capacity error shows.");
     return outcome;
+  });
+
+  await check("a silent turn that did no work moves to the backup model", async () => {
+    await restart();
+    const agent = await createCodex("Silent stall", automaticBackups);
+    const since = events.length;
+    const beforeClaude = turns().length;
+    const outcome = await send(agent.id, "silent-stall: answer the question.");
+    assert.equal(outcome.status, "completed", `The message completes on the backup: ${outcome.error}`);
+    assert.deepEqual(
+      turns()
+        .slice(beforeClaude)
+        .map((turn) => turn.model),
+      [PRIMARY],
+      "The first backup model runs the message.",
+    );
+    const moved = agentOf(agent.id);
+    assert.equal(moved.provider, "claude", "The agent is on its backup model.");
+    const notes = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
+    assert.deepEqual(notes, [sourceText("status.agent.modelSwitchedForError", { model: modelName(moved.model) })]);
+    assert.deepEqual(errorsFor(agent.id, since), [], "The stall error does not show.");
+    return { outcome, notes };
+  });
+
+  await check("a stalled turn without the no-work mark stays on its model", async () => {
+    await restart();
+    const agent = await createCodex("Plain stall", automaticBackups);
+    const since = events.length;
+    const beforeClaude = turns().length;
+    const outcome = await send(agent.id, "plain-stall: answer the question.");
+    assert.equal(outcome.status, "failed", "The message fails.");
+    assert.equal(turns().length, beforeClaude, "No backup model runs the message.");
+    assert.equal(agentOf(agent.id).provider, "codex", "The agent stays on its own model.");
+    const shown = errorsFor(agent.id, since).map((event) => (event.type === "error" ? event.message : ""));
+    assert.deepEqual(shown, [STALLED], "The chat shows the stall once.");
+    return { shown };
+  });
+
+  await check("without a backup, a silent turn shows the stall", async () => {
+    await restart();
+    const agent = await createCodex("Silent stall alone");
+    const since = events.length;
+    const outcome = await send(agent.id, "silent-stall: answer the question.");
+    assert.equal(outcome.status, "failed", "The message fails.");
+    assert.equal(agentOf(agent.id).provider, "codex", "The agent stays on its own model.");
+    const shown = errorsFor(agent.id, since).map((event) => (event.type === "error" ? event.message : ""));
+    assert.deepEqual(shown, [STALLED], "The chat shows the stall once.");
+    return { shown };
   });
 
   await check("a spent balance names the model it left and what to do", async () => {
