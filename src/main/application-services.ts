@@ -405,6 +405,7 @@ import { NearWalletStore } from "./near-wallet-store";
 import { NotificationPreferenceStore } from "./notification-preference-store";
 import { OnePasswordConnectorService } from "./onepassword-connector-service";
 import { OnePasswordConnectorStore } from "./onepassword-connector-store";
+import { routeOnePasswordFetchThroughSession } from "./onepassword-fetch";
 import { EncryptedRecordStore } from "./password-managers/encrypted-record-store";
 import { PasswordManagersService } from "./password-managers/password-managers-service";
 import { managedProtonPassCli } from "./password-managers/proton-pass-cli-installer";
@@ -2000,6 +2001,7 @@ export async function createApplicationServices({
   await Effect.runPromise(vault.load());
 
   const onePasswordCliTarget = runtimeTarget(process.platform, process.arch);
+  const restoreOnePasswordFetch = routeOnePasswordFetchThroughSession();
   const onePasswordConnector = new OnePasswordConnectorService({
     store: new OnePasswordConnectorStore(join(app.getPath("userData"), ONEPASSWORD_CONNECTOR_FILE), secretCipher),
     hostName: hostname(),
@@ -2012,7 +2014,7 @@ export async function createApplicationServices({
   await runCauseEffect(onePasswordConnector.load());
   performance.mark("openbot:services.connectors");
   teardown.push(TEARDOWN_ORDER.onePasswordConnector, "the 1Password connection", () =>
-    runCauseEffect(onePasswordConnector.dispose()),
+    runCauseEffect(onePasswordConnector.dispose()).finally(restoreOnePasswordFetch),
   );
   const protonPassCliTarget = runtimeTarget(process.platform, process.arch);
   const passwordManagers = new PasswordManagersService([
