@@ -142,6 +142,27 @@ async function main(): Promise<void> {
     );
     recordCases("second-note-keeps-the-first");
 
+    const toolCall = (tool: string) =>
+      runCauseEffect(
+        host.handleDynamicTool({
+          namespace: "openbot_browser",
+          tool,
+          arguments: {},
+          ownerAgentId: "fixture-agent",
+          threadId: "fixture-thread",
+          turnId: "fixture-turn",
+          callId: `fixture-${tool}`,
+        }),
+      );
+    for (const tool of ["list_tabs", "status"]) {
+      const result = await toolCall(tool);
+      const output = result.contentItems.map((item) => (item.type === "inputText" ? item.text : "")).join("\n");
+      assert.ok(output.includes(tab.id), `${tool} does not list the tab.`);
+      assert.ok(!output.includes("Remove this button"), `${tool} gives the agent the unsent note.`);
+      assert.ok(!output.includes("elementNotes"), `${tool} gives the agent the note state.`);
+    }
+    recordCases("agent-tools-do-not-get-unsent-notes");
+
     await runCauseEffect(host.changeElementNotes({ tabId: tab.id, kind: "remove", noteId: first.id }));
     await settled(tab.id, (current) => current.elementNotes?.notes.length === 1);
     assert.equal(notesOf(tab.id)[0]?.text, "Remove this button");

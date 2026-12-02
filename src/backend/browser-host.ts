@@ -3066,7 +3066,8 @@ export class BrowserHost {
     const allTabs = this.listTabs();
     const tabs = allTabs
       .filter((tab) => this.#canUseToolTab(params, tab, chatOf))
-      .map((tab): ToolTab => {
+      .map((listed): ToolTab => {
+        const { elementNotes: _userNotes, ...tab } = listed;
         const hostTab = this.#tabs.get(tab.id);
         const engine = hostTab?.engine;
         const scrubbed = engine ? { ...tab, title: engine.scrubText(tab.title), url: engine.scrubText(tab.url) } : tab;
