@@ -4372,7 +4372,6 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const limit = this.options.turnStallMs ?? ACP_TURN_STALL_MS;
     const ended = yield* Deferred.await(replay).pipe(Effect.timeoutOption(limit));
     if (Option.isSome(ended) || thread.backgroundReplay !== replay) return;
-    thread.backgroundReplay = null;
     this.#backgroundReplays.delete(thread.id);
     Deferred.doneUnsafe(replay, Exit.void);
     thread.needsResume = true;
