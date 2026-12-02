@@ -672,7 +672,7 @@ function describeMcpErrorText(error: unknown, config: McpServerConfig): string {
   if (config.id === GITHUB_CONNECTOR_MCP_SERVER_ID && isGitHubToolServerUnreachable(error))
     return GITHUB_TOOL_SERVER_UNREACHABLE;
   const status = httpStatus(error);
-  if (status !== null) return httpStatusMessage(status);
+  if (status !== null) return httpStatusMessage(status, config);
   if (config.transport === "http" && isNetworkFailure(error)) return sourceText("error.backend.mcpServerUnreachable");
   if (config.transport === "http" && error instanceof McpInitializeUnreadable)
     return hasCredentialHeader(config)
@@ -804,9 +804,11 @@ function isRegistrationRefusal(error: unknown, signIn: McpSignIn): boolean {
   return isAccessRefusal(httpStatus(error));
 }
 
-function httpStatusMessage(status: number): string {
+function httpStatusMessage(status: number, config: McpServerConfig): string {
   if (isAccessRefusal(status)) return sourceText("error.backend.mcpServerHttpCredentials", { status });
   if (status === 404 || status === 410) return sourceText("error.backend.mcpServerHttpUrl", { status });
+  const host = config.transport === "http" ? URL.parse(config.url)?.hostname : undefined;
+  if (status >= 500 && host) return sourceText("error.backend.mcpServerTemporaryFailure", { host });
   return `The server answered ${status}.`;
 }
 

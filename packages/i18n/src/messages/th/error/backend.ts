@@ -461,6 +461,7 @@ export const messages = {
     "ข้อความอยู่ในช่องแล้ว แต่หน้าเว็บย้ายโฟกัสออก จึงไม่ได้ส่ง Enter ห้ามพิมพ์ข้อความซ้ำ ถ่ายสแนปช็อตใหม่",
   "error.backend.mcpServerHttpCredentials": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบคีย์ API หรือข้อมูลรับรองอื่น",
   "error.backend.mcpServerHttpUrl": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบ URL ลิงก์อาจผิด หมดอายุ หรือถูกลบแล้ว",
+  "error.backend.mcpServerTemporaryFailure": "{host} มีปัญหาอยู่ในขณะนี้ ลองอีกครั้งในอีกไม่กี่นาที",
   "error.backend.mcpServerBearerKey":
     "เซิร์ฟเวอร์นี้ใช้คีย์ API ไม่ใช่การลงชื่อเข้าใช้ ใน “ส่วนหัว” ให้ตั้งคีย์เป็น Authorization และตั้งค่าเป็น Bearer ตามด้วยช่องว่างและคีย์ API ของคุณ",
   "error.backend.mcpSignInAppUrl": "แอปลงชื่อเข้าใช้ต้องมี URL เซิร์ฟเวอร์ที่ถูกต้อง",

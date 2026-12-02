@@ -436,6 +436,7 @@ export const messages = {
   "error.backend.browserInputProtected": "驗證期間瀏覽器輸入受保護。",
   "error.backend.mcpServerHttpCredentials": "伺服器返回 {status}。請檢查 API 金鑰或其他憑據。",
   "error.backend.mcpServerHttpUrl": "伺服器返回 {status}。請檢查地址，連結可能錯誤、過期或已刪除。",
+  "error.backend.mcpServerTemporaryFailure": "{host} 目前出現問題。請幾分鐘後再試。",
   "error.backend.mcpServerBearerKey":
     "此伺服器使用 API 金鑰，而不是登入。在「請求標頭」中，將鍵設為 Authorization，將值設為 Bearer、一個空格和你的 API 金鑰。",
   "error.backend.mcpSignInAppUrl": "登入應用需要有效的伺服器地址。",
