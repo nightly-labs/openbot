@@ -498,7 +498,7 @@ export function PlanChangeDialog(props: {
                                   <Circle class="plan-change-step-next" aria-hidden="true" />
                                 </Match>
                               </Switch>
-                              <Text variant="label-sm" tone={order() > 0 ? "muted" : undefined}>
+                              <Text variant="label-sm" tone={order() > 0 ? "muted" : "primary"}>
                                 {t(step.text)}
                               </Text>
                             </li>
