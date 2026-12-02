@@ -400,6 +400,8 @@ export const messages = {
     "Unter {address} antwortet auf diesem Computer kein Server. Starte den Server oder schalte ihn in der App ein, die ihn ausführt, und versuche es dann erneut.",
   "error.backend.mcpServerBlocked":
     "Dieser Computer hat die Verbindung zum Server blockiert. Prüfe deine Firewall oder Sicherheitssoftware und versuche es dann erneut.",
+  "error.backend.mcpServerCookieCheck":
+    "Dieser Server verlangt eine Browserprüfung, die ein Cookie setzt. OpenBot kann dieses Cookie nicht behalten und sich deshalb nicht verbinden. Bitte den Betreiber des Servers, diese Prüfung für diese Adresse zu entfernen, oder verwende eine andere Adresse.",
   "error.backend.mcpServerIncompatible":
     "Unter dieser Adresse hat etwas geantwortet, aber nicht als MCP-Server über Streamable HTTP. Prüfe die URL und aktualisiere die App, die den Server ausführt.",
   "error.backend.mcpServerKeyNotAccepted":

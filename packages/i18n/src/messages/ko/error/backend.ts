@@ -360,6 +360,8 @@ export const messages = {
     "이 컴퓨터의 {address}에서 응답하는 서버가 없어요. 서버를 시작하거나 서버를 실행하는 앱에서 켠 후 다시 시도해 주세요.",
   "error.backend.mcpServerBlocked":
     "이 컴퓨터가 서버 연결을 차단했어요. 방화벽이나 보안 소프트웨어를 확인한 후 다시 시도해 주세요.",
+  "error.backend.mcpServerCookieCheck":
+    "이 서버는 쿠키를 설정하는 브라우저 확인을 요구해요. OpenBot은 이 쿠키를 유지할 수 없어서 연결할 수 없어요. 서버 소유자에게 이 주소의 확인을 해제해 달라고 요청하거나 다른 주소를 사용하세요.",
   "error.backend.mcpServerIncompatible":
     "이 주소에서 응답은 있지만 Streamable HTTP 기반 MCP 서버가 아니에요. URL을 확인하고 서버를 실행하는 앱을 업데이트하세요.",
   "error.backend.mcpServerKeyNotAccepted": "서버가 API 키를 받아들이지 않았어요. 키를 확인한 다음 다시 시도하세요.",

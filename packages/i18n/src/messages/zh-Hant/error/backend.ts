@@ -323,6 +323,8 @@ export const messages = {
   "error.backend.mcpLocalServerOff":
     "該電腦上 {address} 沒有伺服器在響應。請啟動伺服器，或在執行它的應用中開啟它，然後重試。",
   "error.backend.mcpServerBlocked": "該電腦阻止了與該伺服器的連線。請檢查防火牆或安全軟體後重試。",
+  "error.backend.mcpServerCookieCheck":
+    "該伺服器要求進行會設定 Cookie 的瀏覽器檢查。OpenBot 無法保留此 Cookie，因此無法連線。請讓伺服器所有者為此地址移除該檢查，或使用其他地址。",
   "error.backend.mcpServerIncompatible":
     "該地址有響應，但不是透過 Streamable HTTP 提供服務的 MCP 伺服器。請檢查地址，並更新執行該伺服器的應用。",
   "error.backend.mcpServerKeyNotAccepted": "伺服器沒有接受該 API 金鑰。請檢查金鑰，然後重試。",
