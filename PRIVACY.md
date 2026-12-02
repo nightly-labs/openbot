@@ -877,6 +877,16 @@ recognizer chosen under **Speech recognition** in **Settings → Voice**:
   `huggingface.co`, checks the SHA-256 of each file, and keeps it in the app's storage outside the
   device backup until you remove it. The request carries no user data. The audio and the recognized
   text stay on the phone.
+- Parakeet Ultra, Whisper large-v3 turbo, Zipformer Thai and SenseVoice Small. When you press
+  Download, the phone downloads the pinned files of that model from `huggingface.co` (Parakeet Ultra
+  from a community conversion of Moondream's model, Whisper with the same files as desktop), checks
+  the SHA-256 of each file, and keeps them in the app's storage outside the device backup until you
+  remove them. The request carries no user data. The audio and the recognized text stay on the phone.
+- Groq Whisper large-v3 turbo, only with your own Groq API key, which the phone tests by listing
+  your Groq models. After each dictation, the phone sends the recorded audio, and the dictation
+  language when you chose one, to `api.groq.com` with the key, and receives the text. Groq handles
+  the audio and the text under its own policy and your Groq plan. The key stays in the phone's
+  keychain (iOS) or encrypted storage (Android) until you remove it. Nothing else is sent.
 - ElevenLabs Scribe, only with your own ElevenLabs API key. For each dictation, the phone asks
   `api.elevenlabs.io` for a single-use token with the key, then streams the microphone audio to
   ElevenLabs with that token, and receives the text. ElevenLabs handles the audio and the text under
@@ -904,6 +914,17 @@ sent to the agent as a message. The phone then reads the agent's reply aloud wit
   or an analytics event. Remove key in **Settings → Voice** deletes it.
 
 The chosen voice settings are kept on the phone. OpenBot does not store the reply audio.
+
+**Only my voice** (in **Settings → Voice**) is off until you set it up. When you press Download, the
+phone downloads the pinned CAM++ speaker model (3D-Speaker, through
+`huggingface.co/csukuangfj/speaker-embedding-models`), checks its SHA-256, and keeps it in the app's
+storage outside the device backup until you remove it. The request carries no user data. When you
+record your voice, the phone reads a short text from the microphone, turns the audio into a voice
+profile (a list of numbers that describes your voice) on the phone, and deletes the audio. The profile
+is biometric data: it is kept only in the phone's keychain (iOS) or encrypted storage (Android),
+never sent, logged or put in an analytics event. In a voice conversation, the phone compares the
+speech it hears with the profile and ignores speech that does not match. **Delete voice profile**
+deletes it.
 
 ## Company sign-in
 
