@@ -123,7 +123,7 @@
   :root[data-openbot-window-glass]
     .app-window
     .sidebar:not(.sidebar-compact)
-    .sidebar-folder
+    .sidebar-folder[data-sticky-level]
     > .sidebar-section-collapse:not([data-collapsed])
     > .sidebar-section-body {
     animation-name: sidebar-folder-body-under-header;
@@ -136,7 +136,7 @@
   :root[data-openbot-window-glass]
     .app-window
     .sidebar:not(.sidebar-compact)
-    .sidebar-folder[data-depth="1"]
+    .sidebar-folder[data-sticky-level="1"]
     > .sidebar-section-collapse:not([data-collapsed])
     > .sidebar-section-body {
     animation-timeline: view(block 64px 0px);
@@ -145,7 +145,7 @@
   :root[data-openbot-window-glass]
     .app-window
     .sidebar:not(.sidebar-compact)
-    .sidebar-folder[data-depth="2"]
+    .sidebar-folder[data-sticky-level="2"]
     > .sidebar-section-collapse:not([data-collapsed])
     > .sidebar-section-body {
     animation-timeline: view(block 96px 0px);
