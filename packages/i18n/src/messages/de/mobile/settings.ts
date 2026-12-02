@@ -714,4 +714,9 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "„Nur meine Stimme“ ist aus, bis du deine Stimme neu aufnimmst.",
   "mobile.settings.voice.profile.tooShort": "Die Aufnahme war zu kurz. Lies den ganzen Text laut vor.",
   "mobile.settings.voice.profile.failed": "OpenBot konnte deine Stimme nicht speichern. Versuche es erneut.",
+  "mobile.settings.profile.extensionSignIn.title": "Anmeldeanfragen der Erweiterung",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Ausgeblendet bis {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Ausgeblendet, bis du sie wieder einschaltest.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Wieder einschalten",
+  "mobile.settings.profile.extensionSignIn.failed": "Anmeldeanfragen konnten nicht wieder eingeschaltet werden.",
 } as const satisfies PartialTranslation<typeof source>;
