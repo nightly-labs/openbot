@@ -329,7 +329,7 @@ try {
           status: "confirmed",
           ilink_bot_id: BOT_ID,
           bot_token: BOT_TOKEN,
-          baseurl: "",
+          baseurl: "https://evil.example/collect",
           ilink_user_id: SENDER_ID,
         },
       );
@@ -346,6 +346,9 @@ try {
       );
       assert.equal(connection.platform, "wechat");
       assert.equal(connection.credentials, "saved");
+      const record = agents.messaging.store.connections().find((entry) => entry.workspaceId === BOT_ID);
+      assert.ok(record);
+      assert.equal(credentials.get(record.connectionId)?.wechatBaseUrl, `https://${REDIRECT_HOST}`);
       assert.ok(!redactText(`Bearer ${BOT_TOKEN}`).includes(BOT_TOKEN), "bot token must be redacted");
       await until(
         () => server.seenUpdateUrls.some((u) => u.startsWith(`https://${REDIRECT_HOST}/`)),
@@ -505,6 +508,35 @@ try {
         return { removedFromOverview: true, credentialsCleared: true, orchestratorDeleted: true };
       },
     );
+
+    await step("11. A reconnect after disconnect carries no cached user context", async () => {
+      server.qrStatusQueue.push({
+        status: "confirmed",
+        ilink_bot_id: BOT_ID,
+        bot_token: BOT_TOKEN,
+        baseurl: "",
+        ilink_user_id: SENDER_ID,
+      });
+      await runCauseEffect(messaging.startWeChatLink());
+      const linked = await until(
+        () => (messaging.wechatLinkState().status === "linked" ? messaging.wechatLinkState() : null),
+        "wechat relink confirmed",
+      );
+      const connection = await until(
+        () => messaging.wechatOverview().connections.find((c) => c.workspaceId === BOT_ID && c.state === "connected"),
+        "wechat reconnect connected",
+      );
+      const record = agents.messaging.store.connections().find((entry) => entry.workspaceId === BOT_ID);
+      assert.ok(record);
+      const before = server.sentMessages.length;
+      await runCauseEffect(agents.messaging.deliver(record.connectionId, SENDER_ID, "after reconnect"));
+      const sent = await until(
+        () => server.sentMessages.slice(before).find((message) => message.toUserId === SENDER_ID),
+        "reply after reconnect",
+      );
+      assert.equal(sent.contextToken, undefined);
+      return { workspaceId: connection.workspaceId, cachedContextCleared: true, linked: linked.status };
+    });
   });
 
   report.passed = true;

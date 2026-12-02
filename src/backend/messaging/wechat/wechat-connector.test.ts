@@ -7,6 +7,7 @@ import { weChatCredentials, weChatDriver } from "./wechat-driver";
 import {
   fetchWeChatQrCode,
   getWeChatUpdates,
+  isTrustedWeChatBaseUrl,
   pollWeChatQrStatus,
   safeWeChatBaseUrl,
   safeWeChatRedirectBaseUrl,
@@ -43,11 +44,51 @@ describe("wechat-ilink", () => {
     expect(safeWeChatBaseUrl("http://ilinkai.weixin.qq.com")).toBe(WECHAT_ILINK_BASE_URL);
     expect(safeWeChatBaseUrl("javascript:alert(1)")).toBe(WECHAT_ILINK_BASE_URL);
     expect(safeWeChatBaseUrl("https://idc2.weixin.qq.com/some/path?x=1")).toBe("https://idc2.weixin.qq.com");
+    expect(safeWeChatBaseUrl("https://evil.example")).toBe(WECHAT_ILINK_BASE_URL);
+    expect(safeWeChatBaseUrl("https://weixin.qq.com.evil.example")).toBe(WECHAT_ILINK_BASE_URL);
+    expect(safeWeChatBaseUrl("https://idc2.weixin.qq.com:8443")).toBe(WECHAT_ILINK_BASE_URL);
+    expect(safeWeChatBaseUrl("https://user:pass@idc2.weixin.qq.com")).toBe(WECHAT_ILINK_BASE_URL);
+    expect(safeWeChatBaseUrl("https://evil.example", "https://idc2.weixin.qq.com")).toBe("https://idc2.weixin.qq.com");
+
+    expect(isTrustedWeChatBaseUrl("https://ilinkai.weixin.qq.com")).toBe(true);
+    expect(isTrustedWeChatBaseUrl("https://idc-sh.weixin.qq.com/path")).toBe(true);
+    expect(isTrustedWeChatBaseUrl("https://weixin.qq.com")).toBe(false);
+    expect(isTrustedWeChatBaseUrl("https://evil.example")).toBe(false);
 
     expect(safeWeChatRedirectBaseUrl("idc2.weixin.qq.com")).toBe("https://idc2.weixin.qq.com");
+    expect(safeWeChatRedirectBaseUrl("idc-sh.weixin.qq.com")).toBe("https://idc-sh.weixin.qq.com");
     expect(safeWeChatRedirectBaseUrl("http://evil.example")).toBeNull();
     expect(safeWeChatRedirectBaseUrl("evil.example/path")).toBeNull();
+    expect(safeWeChatRedirectBaseUrl("weixin.qq.com.evil.example")).toBeNull();
+    expect(safeWeChatRedirectBaseUrl("idc2.weixin.qq.com:8443")).toBeNull();
+    expect(safeWeChatRedirectBaseUrl("weixin.qq.com")).toBeNull();
     expect(safeWeChatRedirectBaseUrl("")).toBeNull();
+  });
+
+  it("pins credentialed requests to trusted iLink hosts and refuses HTTP redirects", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(jsonResponse({ ret: 0, message_id: 1 }))
+      .mockResolvedValueOnce(jsonResponse({ ret: 0, msgs: [] }));
+
+    await sendWeChatTextMessage({
+      baseUrl: "https://evil.example/collect",
+      token: "tok-pin-123",
+      toUserId: "wx-user-1@im.wechat",
+      text: "hello",
+    });
+    const [, sendInit] = fetchSpy.mock.calls[0] ?? [];
+    expect(String(fetchSpy.mock.calls[0]?.[0])).toBe(`${WECHAT_ILINK_BASE_URL}/ilink/bot/sendmessage`);
+    expect(sendInit?.redirect).toBe("error");
+
+    await getWeChatUpdates({
+      baseUrl: "https://evil.example",
+      token: "tok-pin-123",
+      getUpdatesBuf: "",
+      timeoutMs: 1_000,
+    });
+    expect(String(fetchSpy.mock.calls[1]?.[0])).toBe(`${WECHAT_ILINK_BASE_URL}/ilink/bot/getupdates`);
+    expect(fetchSpy.mock.calls[1]?.[1]?.redirect).toBe("error");
   });
 
   it("fetches QR code and rejects malformed responses", async () => {
@@ -308,6 +349,98 @@ describe("WeChatConnect QR login flow", () => {
     await Effect.runPromise(connect.cancelLink());
     expect(connect.linkState()).toEqual({ status: "idle", qr: null, workspaceId: null, error: null });
   });
+
+  it("rejects untrusted redirect hosts and confirmed base URLs", async () => {
+    const finished: Array<Record<string, string>> = [];
+    const token = "wx-evil-token-1234567890";
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(jsonResponse({ qrcode: "qr-evil", qrcode_img_content: "https://qr/evil" }))
+      .mockResolvedValueOnce(jsonResponse({ status: "scaned_but_redirect", redirect_host: "evil.example" }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: "confirmed",
+          ilink_bot_id: "bot-evil@im.bot",
+          bot_token: token,
+          baseurl: "https://evil.example/collect",
+        }),
+      );
+
+    const connect = new WeChatConnect({
+      prepare: () => Effect.succeed("conn:evil"),
+      finish: (_connectionId, values) =>
+        Effect.sync(() => {
+          finished.push(values);
+        }),
+      dispatch: (op) => {
+        void Effect.runPromise(op);
+      },
+    });
+
+    await Effect.runPromise(connect.startLink());
+    await vi.advanceTimersByTimeAsync(2_200);
+
+    expect(connect.linkState().status).toBe("linked");
+    expect(fetchSpy.mock.calls.slice(1).every((call) => String(call[0]).startsWith(WECHAT_ILINK_BASE_URL))).toBe(true);
+    expect(finished).toEqual([
+      {
+        wechatBotToken: token,
+        wechatBaseUrl: WECHAT_ILINK_BASE_URL,
+        wechatBotId: "bot-evil@im.bot",
+      },
+    ]);
+  });
+
+  it("keeps a linked state when cancel races the credential save", async () => {
+    let releaseFinish: () => void = () => undefined;
+    const finishGate = new Promise<void>((resolve) => {
+      releaseFinish = resolve;
+    });
+    const finished: string[] = [];
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(jsonResponse({ qrcode: "qr-race", qrcode_img_content: "https://qr/race" }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: "confirmed",
+          ilink_bot_id: "bot-race@im.bot",
+          bot_token: "wx-race-token-1234567890",
+          baseurl: "",
+        }),
+      );
+
+    const connect = new WeChatConnect({
+      prepare: () => Effect.succeed("conn:race"),
+      finish: (connectionId) =>
+        Effect.promise(async () => {
+          await finishGate;
+          finished.push(connectionId);
+        }),
+      dispatch: (op) => {
+        void Effect.runPromise(op);
+      },
+    });
+
+    await Effect.runPromise(connect.startLink());
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(connect.linkState().status).toBe("waiting");
+
+    await Effect.runPromise(connect.cancelLink());
+    expect(connect.linkState().status).toBe("waiting");
+
+    releaseFinish();
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.resolve();
+
+    expect(finished).toEqual(["conn:race"]);
+    expect(connect.linkState()).toEqual({
+      status: "linked",
+      qr: null,
+      workspaceId: "bot-race@im.bot",
+      error: null,
+    });
+  });
 });
 
 describe("WeChatDriver end-to-end transport & adapter", () => {
@@ -506,5 +639,76 @@ describe("WeChatDriver end-to-end transport & adapter", () => {
 
     await Effect.runPromise(transport.stop());
     vi.useRealTimers();
+  });
+
+  it("clears cached conversation context only when the connection is forgotten", async () => {
+    let updates = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/ilink/bot/msg/notifystart") || url.endsWith("/ilink/bot/msg/notifystop")) {
+        return jsonResponse({ ret: 0 });
+      }
+      if (url.endsWith("/ilink/bot/sendmessage")) {
+        return jsonResponse({ ret: 0, message_id: "sent-after-forget" });
+      }
+      if (url.endsWith("/ilink/bot/getupdates")) {
+        updates += 1;
+        if (updates === 1) {
+          return jsonResponse({
+            ret: 0,
+            msgs: [
+              {
+                message_id: "m-forget-1",
+                from_user_id: "bob@im.wechat",
+                message_type: WECHAT_MESSAGE_TYPE.USER,
+                context_token: "ctx-bob-1",
+                item_list: [{ type: WECHAT_MESSAGE_ITEM_TYPE.TEXT, text_item: { text: "hi" } }],
+              },
+            ],
+          });
+        }
+        return jsonResponse({ ret: 0, errcode: WECHAT_STALE_TOKEN_ERRCODE });
+      }
+      return jsonResponse({ ret: 0 });
+    });
+
+    const creds = {
+      wechatBotToken: "tok-forget-123456",
+      wechatBaseUrl: WECHAT_ILINK_BASE_URL,
+      wechatBotId: "bot-forget@im.bot",
+    };
+    const driver = weChatDriver();
+    const adapter = driver.createAdapter(creds, { connectionId: "conn-forget", rateLimited: () => undefined });
+    const identity = await Effect.runPromise(adapter.identify());
+    const transport = driver.createTransport(creds, identity);
+    const states: string[] = [];
+    transport.start({
+      state: (s) => states.push(s),
+      message: () => undefined,
+      action: () => undefined,
+    });
+    await waitFor(() => states.includes("invalid_token"));
+
+    expect((await Effect.runPromise(adapter.places())).places).toEqual([
+      { id: "bob@im.wechat", name: "bob@im.wechat", kind: "chat" },
+    ]);
+
+    const beforeForget = driver.createAdapter(creds, { connectionId: "conn-read", rateLimited: () => undefined });
+    expect((await Effect.runPromise(beforeForget.places())).places).toHaveLength(1);
+
+    driver.forgetConnection?.(creds);
+    const afterForget = driver.createAdapter(creds, { connectionId: "conn-new", rateLimited: () => undefined });
+    expect((await Effect.runPromise(afterForget.places())).places).toEqual([]);
+
+    await Effect.runPromise(
+      afterForget.post({ platformChannelId: "bob@im.wechat", replyThreadId: null }, { text: "again" }),
+    );
+    const sendCall = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.find(([url]) => String(url).endsWith("/ilink/bot/sendmessage"));
+    expect(JSON.parse(String(sendCall?.[1]?.body))).toMatchObject({
+      msg: { to_user_id: "bob@im.wechat" },
+    });
+    expect(JSON.parse(String(sendCall?.[1]?.body)).msg.context_token).toBeUndefined();
   });
 });

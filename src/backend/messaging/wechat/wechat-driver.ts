@@ -362,5 +362,9 @@ export function weChatDriver(): MessagingDriver {
       const parsed = weChatCredentials(credentials);
       return new WeChatTransport(parsed, getContexts(parsed.botId || identity.workspaceId));
     },
+    forgetConnection(credentials) {
+      const parsed = weChatCredentials(credentials);
+      contextsByConnection.delete(parsed.botId);
+    },
   };
 }
