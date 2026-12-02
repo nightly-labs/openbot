@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { AGENT_FOLDER_LIMIT, AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { z } from "zod";
@@ -415,10 +415,29 @@ try {
     JSON.stringify(foldersOf(editor.id)),
   );
 
-  const selfCall = callFromChat("add to itself", chief.id, { __tool: "add_agent_folders", folders: [vault] });
+  const many = Array.from({ length: AGENT_FOLDER_LIMIT - 1 }, (_, index) => join(root, "many", `folder-${index}`));
+  await Promise.all(many.map((path) => mkdir(path, { recursive: true })));
+  const overLimit = await callFromChat("add more than the limit together", chief.id, {
+    __tool: "add_agent_folders",
+    agentId: editor.id,
+    folders: many,
+  });
+  pass(
+    "Folders that fit one by one but not together are refused before a card",
+    !overLimit.success &&
+      overLimit.text.includes("Nothing changed") &&
+      approvals.length === 2 &&
+      foldersOf(editor.id).length === 2,
+    overLimit.text,
+  );
+
+  const selfCall = callFromChat("add to itself", chief.id, {
+    __tool: "add_agent_folders",
+    folders: [vault, `${vault}/`],
+  });
   const selfCard = await waitFor("the third card", () => approvals[2]);
   pass(
-    "Without an agent id, the folders go to the agent that asks",
+    "Without an agent id, the folders go to the agent that asks, and the same folder shows once",
     selfCard.reason === sourceText("status.agent.addFolders", { agent: "Chief", folders: vault }),
     String(selfCard.reason),
   );

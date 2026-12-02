@@ -3601,11 +3601,13 @@ export class OpenBotToolRouter {
       const folderPlan =
         args.folders === undefined
           ? null
-          : yield* planAgentFolderGrant(
-              null,
-              args.folders,
-              (folders) => sourceText("status.agent.newAgentFolders", { agent: args.name, folders }),
-              folderRequest(),
+          : yield* Effect.interruptible(
+              planAgentFolderGrant(
+                null,
+                args.folders,
+                (folders) => sourceText("status.agent.newAgentFolders", { agent: args.name, folders }),
+                folderRequest(),
+              ),
             );
       if (folderPlan?.kind === "answer") return folderPlan.response;
       let folderNotes = folderPlan?.notes ?? [];

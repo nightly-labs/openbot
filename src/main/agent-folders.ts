@@ -9,6 +9,7 @@ import {
   type AgentFolderBrowse,
   type AgentFolderBrowseEntry,
   type AgentFolderChange,
+  type AgentFolderCoverage,
   type AgentFolderList,
   type AgentSummary,
   agentExclusionCoverage,
@@ -85,6 +86,13 @@ async function volumes(): Promise<AgentFolderBrowseEntry[]> {
 
 const VOLUMES_TTL_MS = 30_000;
 
+function newAgentFolderCoverage(path: string, shared: string, folders: readonly string[]): AgentFolderCoverage | null {
+  if (folders.includes(path)) return { reason: "already-added", folder: path };
+  if (folderInside(shared, path)) return { reason: "in-shared", folder: shared };
+  const parent = folders.find((folder) => folderInside(folder, path));
+  return parent === undefined ? null : { reason: "in-folder", folder: parent };
+}
+
 export async function isProtectedFolder(
   path: string,
   roots: readonly string[],
@@ -155,15 +163,25 @@ export function createAgentFolders({ service, userDataPath }: AgentFoldersDepend
     ]);
     const coverage = workspace
       ? agentFolderCoverage(path, { workspace, shared, folders: others })
-      : folderInside(shared, path)
-        ? { reason: "in-shared" as const, folder: shared }
-        : null;
+      : newAgentFolderCoverage(path, shared, others);
     if (coverage) return { outcome: "covered", path, coverage };
     if (await isProtected(path, workspace ? [workspace, shared] : [shared]))
       return { outcome: "refused", path, refusal: "protected" };
     if (others.filter((folder) => !folderInside(path, folder)).length >= AGENT_FOLDER_LIMIT)
       return { outcome: "refused", path, refusal: "limit" };
     return { outcome: "ready", path };
+  }
+
+  async function checkAll(agent: AgentSummary | null, picked: readonly string[]): Promise<AgentFolderCheck[]> {
+    let planned = agent?.additionalFolders ?? [];
+    const checks: AgentFolderCheck[] = [];
+    for (const path of picked) {
+      const checked = await checkAdd(agent, path, planned);
+      if (checked.outcome === "ready")
+        planned = [...planned.filter((folder) => !folderInside(checked.path, folder)), checked.path];
+      checks.push(checked);
+    }
+    return checks;
   }
 
   async function addNow(agentId: string, picked: string, replace?: string): Promise<AgentFolderChange> {
@@ -209,10 +227,8 @@ export function createAgentFolders({ service, userDataPath }: AgentFoldersDepend
     requireAgent,
     listAgents: () => service.listAgents(),
     list: (agentId: string) => list(requireAgent(agentId)),
-    check: (agentId: string | null, picked: string): Promise<AgentFolderCheck> => {
-      const agent = agentId === null ? null : requireAgent(agentId);
-      return checkAdd(agent, picked, agent?.additionalFolders ?? []);
-    },
+    check: (agentId: string | null, picked: readonly string[]): Promise<AgentFolderCheck[]> =>
+      agentId === null ? checkAll(null, picked) : oneAtATime(agentId, () => checkAll(requireAgent(agentId), picked)),
     add: (agentId: string, picked: string, replace?: string) =>
       oneAtATime(agentId, () => addNow(agentId, picked, replace)),
     remove: (agentId: string, path: string) =>

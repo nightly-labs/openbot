@@ -21,7 +21,7 @@ export type AgentFolderCheck =
   | { outcome: "refused"; path: string; refusal: AgentFolderRefusal };
 
 export interface AgentFolderGrants {
-  check(agentId: string | null, path: string): Promise<AgentFolderCheck>;
+  check(agentId: string | null, paths: readonly string[]): Promise<AgentFolderCheck[]>;
   add(agentId: string, path: string): Promise<AgentFolderChange>;
 }
 
@@ -119,7 +119,7 @@ export const planAgentFolderGrant = Effect.fn("AgentFoldersTool.plan")(function*
   const refusal = requestRefusal(request);
   if (refusal) return { kind: "answer", response: openBotToolFailure(refusal) } as const;
   const checks = yield* Effect.tryPromise({
-    try: () => Promise.all(paths.map((path) => folders.check(agentId, path))),
+    try: () => folders.check(agentId, paths),
     catch: (cause) => new ToolOperationFailed({ cause }),
   });
   const notes = checks.flatMap((check) => agentFolderNote(check) ?? []);
@@ -154,8 +154,9 @@ export const grantAgentFolders = Effect.fn("AgentFoldersTool.grant")(function* (
   folders: AgentFolderGrants,
   agentId: string,
   paths: readonly string[],
-): Effect.fn.Return<{ added: string[]; notes: AgentFolderNote[] }, ToolOperationFailed> {
+): Effect.fn.Return<{ added: string[]; replaced: string[]; notes: AgentFolderNote[] }, ToolOperationFailed> {
   const added: string[] = [];
+  const replaced: string[] = [];
   const notes: AgentFolderNote[] = [];
   for (const path of paths) {
     const change = yield* Effect.tryPromise({
@@ -164,9 +165,16 @@ export const grantAgentFolders = Effect.fn("AgentFoldersTool.grant")(function* (
     });
     const note = agentFolderNote(change);
     if (note) notes.push(note);
-    else if (change.outcome === "added") added.push(change.path);
+    else if (change.outcome === "added") {
+      added.push(change.path);
+      replaced.push(...change.replaced);
+    }
   }
-  return { added, notes };
+  return {
+    added: added.filter((path) => !replaced.includes(path)),
+    replaced: replaced.filter((path) => !added.includes(path)),
+    notes,
+  };
 });
 
 export interface AddAgentFoldersToolOptions extends AgentFolderToolRequest {
@@ -190,10 +198,11 @@ export const handleAddAgentFoldersTool = Effect.fn("AgentFoldersTool.add")(
       options,
     );
     if (plan.kind === "answer") return plan.response;
-    const { added, notes } = yield* grantAgentFolders(plan.folders, agent.id, plan.paths);
+    const { added, replaced, notes } = yield* grantAgentFolders(plan.folders, agent.id, plan.paths);
     return openBotToolResult({
       status: added.length > 0 ? "changed" : "unchanged",
       added,
+      ...(replaced.length > 0 ? { replacedByParentFolder: replaced } : {}),
       ...(plan.notes.length + notes.length > 0 ? { notAdded: [...plan.notes, ...notes] } : {}),
       ...(added.length > 0 ? { next: "The agent can change files in the added folders from its next turn." } : {}),
     });
