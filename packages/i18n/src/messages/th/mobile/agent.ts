@@ -329,7 +329,7 @@ export const messages = {
   "mobile.agent.access.autoApproveLocked": "โหมด Turbo เปิดอยู่สำหรับโฮสต์นี้ เอเจนต์ทุกตัวจึงอนุมัติอัตโนมัติ",
   "mobile.agent.access.workspaceNote": "เอเจนต์ทำงานในเวิร์กสเปซของตนและโฟลเดอร์ที่แชร์บนโฮสต์",
   "mobile.agent.access.askNote": "เอเจนต์จะถามคุณก่อนใช้เครื่องมือของ OpenBot หรือเผยแพร่เว็บไซต์ และเมื่อผู้ให้บริการขอการอนุมัติ",
-  "mobile.agent.access.fullNote": "เอเจนต์ทำงานโดยไม่ถาม ยกเว้นคำถามที่ต้องการให้คุณตอบ",
+  "mobile.agent.access.fullNote": "เอเจนต์ทำงานโดยไม่ถาม ยกเว้นคำถามที่ต้องการให้คุณตอบและการโพสต์ในแอปแชท",
   "mobile.agent.access.fullTitle": "ให้เอเจนต์นี้เข้าถึงเต็มรูปแบบไหม",
   "mobile.agent.access.askTitle": "ให้เอเจนต์นี้ทำงานนอกเวิร์กสเปซไหม",
   "mobile.agent.access.fullBody":

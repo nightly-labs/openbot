@@ -351,7 +351,8 @@ export const messages = {
   "mobile.agent.access.workspaceNote": "Ajan, ana makinedeki çalışma alanında ve paylaşılan klasörde çalışır.",
   "mobile.agent.access.askNote":
     "Ajan bir OpenBot aracı kullanmadan veya bir site yayımlamadan önce ve sağlayıcısı onay istediğinde size sorar.",
-  "mobile.agent.access.fullNote": "Ajan, size sorduğu sorular hariç, sormadan hareket eder.",
+  "mobile.agent.access.fullNote":
+    "Ajan, size sorduğu sorular ve sohbet uygulamalarındaki paylaşımlar hariç, sormadan hareket eder.",
   "mobile.agent.access.fullTitle": "Bu ajana tam erişim verilsin mi?",
   "mobile.agent.access.askTitle": "Bu ajan çalışma alanının dışında çalışabilsin mi?",
   "mobile.agent.access.fullBody":

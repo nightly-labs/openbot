@@ -155,7 +155,7 @@ export const messages = {
     "エージェントは、ワークスペースと共有フォルダーからコンピューターへのフルアクセスで実行されます。",
   "agentSettings.runtime.askNote":
     "OpenBot のツールを使う前、サイトを公開する前、およびプロバイダーが承認を求めたときに確認します。",
-  "agentSettings.runtime.fullNote": "あなたへの質問を除き、確認せずに操作します。",
+  "agentSettings.runtime.fullNote": "あなたへの質問とチャットアプリへの投稿を除き、確認せずに操作します。",
 
   "agentSettings.access.workspace": "ワークスペースのみ",
   "agentSettings.access.ask": "事前に確認",
