@@ -179,6 +179,8 @@ const ACP_FIRST_UPDATE_MS = 3 * 60_000;
 
 const ACP_STEER_FIRST_UPDATE_WAIT_MS = 10_000;
 
+const SESSION_MCP_REFUSAL = /\bMCP\b|\bmcpServers\b/iu;
+
 const OPENBOT_TOOLS_REFUSED_NOTE =
   "This agent refused OpenBot's MCP servers, so no openbot.* tool and no MCP server above is available in this session. Do not call them. When a request needs one, tell the user that this agent cannot do it in OpenBot.";
 
@@ -1758,6 +1760,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       this.#flavor.opensWithoutRefusedMcp === true &&
       servers.length > 0 &&
       failure.cause instanceof RequestError &&
+      failure.cause.code !== -32000 &&
+      SESSION_MCP_REFUSAL.test(failureText(failure.cause)) &&
       this.#initialization?.agentCapabilities?.mcpCapabilities?.http === false
     );
   }
@@ -2076,23 +2080,31 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
                   ).pipe(Effect.map((response) => ({ id: response.sessionId, response })));
             const sentAt = Date.now();
             let opened = yield* Effect.result(openSession(mcpServers));
+            let openedWithoutMcp = refusedBefore;
             if (Result.isFailure(opened) && this.#refusesSessionMcp(mcpServers, opened.failure)) {
               const withoutServers = yield* Effect.result(openSession([]));
+              const reason = this.#redact(failureText(opened.failure.cause));
               if (Result.isSuccess(withoutServers)) {
                 logger.warn("A custom ACP agent refused OpenBot's MCP servers. Its session opens without them.", {
                   provider: this.provider,
-                  reason: this.#redact(failureText(opened.failure.cause)),
+                  reason,
                 });
                 opened = withoutServers;
                 mcpServers = [];
+                openedWithoutMcp = true;
                 this.#sessionMcpRefusedBy = this.#initialization;
+              } else {
+                logger.warn("A custom ACP agent refused its session also without OpenBot's MCP servers.", {
+                  provider: this.provider,
+                  reason,
+                  retry: this.#redact(failureText(withoutServers.failure.cause)),
+                });
               }
             }
             const { id, response } = providerResult(opened);
             const configOptions: SessionConfigOption[] = response.configOptions ?? [];
             const currentModelId = currentModelFromSessionSetup(response);
             const listsModels = modelsFromSessionSetup(response).length > 0;
-            const openedWithoutMcp = mcpServers.length === 0 && mcp.servers.length > 0;
             if (openedWithoutMcp) {
               if (closeRelays) yield* closeRelays;
               closeRelays = null;
