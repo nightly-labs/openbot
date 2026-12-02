@@ -142,7 +142,11 @@ function ThreadMessages(props: { messages: EmailMessage[] }) {
   );
 }
 
-function ThreadFile(props: { file: EmailThreadFile; onSave: (file: EmailThreadFile) => Promise<void> }) {
+function ThreadFile(props: {
+  file: EmailThreadFile;
+  canSave: boolean;
+  onSave: (file: EmailThreadFile) => Promise<void>;
+}) {
   const { t, format } = useText();
   const [saving, setSaving] = createSignal(false);
   const save = async () => {
@@ -162,7 +166,7 @@ function ThreadFile(props: { file: EmailThreadFile; onSave: (file: EmailThreadFi
         class="email-file"
         aria-label={t("email.attachment.save", { name: props.file.name })}
         aria-busy={saving() ? "true" : undefined}
-        disabled={props.file.part === ""}
+        disabled={!props.canSave || props.file.part === ""}
         onClick={() => void save()}
       >
         <Show when={saving()} fallback={<File aria-hidden="true" />}>
@@ -175,13 +179,17 @@ function ThreadFile(props: { file: EmailThreadFile; onSave: (file: EmailThreadFi
   );
 }
 
-function Attachments(props: { files: EmailThreadFile[]; onSave: (file: EmailThreadFile) => Promise<void> }) {
+function Attachments(props: {
+  files: EmailThreadFile[];
+  canSave: boolean;
+  onSave: (file: EmailThreadFile) => Promise<void>;
+}) {
   const { t } = useText();
   return (
     <Show when={props.files.length > 0}>
       <ul class="email-files" aria-label={t("email.thread.attachments")}>
         <For each={props.files} keyed={(file) => file.key}>
-          {(file) => <ThreadFile file={file()} onSave={props.onSave} />}
+          {(file) => <ThreadFile file={file()} canSave={props.canSave} onSave={props.onSave} />}
         </For>
       </ul>
     </Show>
@@ -497,7 +505,8 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
       fresh,
     );
   };
-  const suggester = () => (props.messages.length > 0 ? suggest : undefined);
+  const suggester = () => (props.messages.length > 0 && view.model.canSuggest ? suggest : undefined);
+  const fileHost = () => (view.model.canUseFiles ? view.model : undefined);
   const replyAll = () => {
     const current = account();
     return current ? replyAllAddresses(current, props.messages, [target().to.address, from()]) : [];
@@ -508,7 +517,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
       initial={untrack(() => view.state.replies[key] ?? "")}
       initialFiles={untrack(() => view.state.replyFiles[key] ?? [])}
       replyAll={replyAll()}
-      files={view.model}
+      files={fileHost()}
       onFilesChange={(files) => view.setReplyFiles(key, files)}
       onTextChange={(text) => view.setReply(key, text)}
       voice={view.voice}
@@ -565,6 +574,7 @@ export function ReadingPane(props: { view: EmailViewState; item: EmailListItem }
             <>
               <Attachments
                 files={threadFiles(list())}
+                canSave={view.model.canUseFiles}
                 onSave={(file) => view.model.saveAttachment(props.item.accountId, file.ref, file.part)}
               />
               <For each={[props.item.key]} keyed>

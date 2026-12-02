@@ -32,7 +32,7 @@ import {
 } from "@openbot/ui/features/email/email-model";
 import { useText } from "@openbot/ui/text";
 import { createStore, flush, onCleanup, reconcile, snapshot } from "solid-js";
-import type { EmailChangeCause, EmailHost } from "./email-port";
+import type { EmailChangeCause, EmailFeatures, EmailHost } from "./email-port";
 
 const CHANGE_DELAY_MS = 200;
 const SEARCH_DELAY_MS = 300;
@@ -88,7 +88,7 @@ function plainSendInput(input: EmailSendInput): EmailSendInput {
     subject: input.subject,
     text: input.text,
     replyTo: input.replyTo && { folderPath: input.replyTo.folderPath, uid: input.replyTo.uid },
-    attachments: [...input.attachments],
+    ...(input.attachments?.length ? { attachments: [...input.attachments] } : {}),
   };
 }
 
@@ -272,7 +272,12 @@ function suggestionKey(input: EmailSuggestInput): string {
   ]);
 }
 
-export function createEmailController(host: EmailHost, canManage: () => boolean, serverId: string): EmailModel {
+export function createEmailController(
+  host: EmailHost,
+  canManage: () => boolean,
+  features: () => EmailFeatures,
+  serverId: string,
+): EmailModel {
   const { t, errorMessage } = useText();
   const memory = savedMemory(host, serverId);
   const [data, setData] = createStore<EmailData>(restoredData(memory));
@@ -1024,6 +1029,12 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
     data,
     get canManage() {
       return canManage();
+    },
+    get canSuggest() {
+      return features().suggest;
+    },
+    get canUseFiles() {
+      return features().files;
     },
     setPlace,
     setQuery(query) {

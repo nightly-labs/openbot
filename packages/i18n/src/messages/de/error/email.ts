@@ -20,6 +20,8 @@ export const messages = {
   "error.email.duplicate": "Das gibt es bereits.",
   "error.email.missing": "Das gibt es nicht mehr. Lade die E-Mails neu.",
   "error.email.tooLarge": "Die Dateien sind zu groß. Sende weniger oder kleinere Dateien.",
+  "error.email.filesGone":
+    "Die angehängten Dateien sind nicht mehr auf dem Server. Entferne sie und hänge sie erneut an.",
   "error.email.secretStorage": "OpenBot kann das Mail-Passwort auf diesem Computer nicht speichern.",
   "error.email.saveFailed": "OpenBot kann die E-Mail-Einstellungen auf diesem Computer nicht speichern.",
   "error.email.noReply": "Das Modell hat keine Antwort geschrieben. Versuche es erneut.",

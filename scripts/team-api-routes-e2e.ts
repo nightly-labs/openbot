@@ -319,7 +319,12 @@ import {
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
-import { EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
+import {
+  EMAIL_CAPABILITY,
+  EMAIL_FILES_CAPABILITY,
+  EMAIL_ROUTES,
+  EMAIL_SUGGEST_CAPABILITY,
+} from "@openbot/contracts/team-protocol/email-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -4836,6 +4841,15 @@ try {
       "the host advertises email-v1 to a protocol 10 peer only",
       list(field(compatibility.body, "capabilities")).includes(EMAIL_CAPABILITY) &&
         !list(field(older.body, "capabilities")).includes(EMAIL_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    check(
+      "the host advertises email-suggest-v1 and email-files-v1 to a protocol 10 peer only",
+      [EMAIL_SUGGEST_CAPABILITY, EMAIL_FILES_CAPABILITY].every(
+        (capability) =>
+          list(field(compatibility.body, "capabilities")).includes(capability) &&
+          !list(field(older.body, "capabilities")).includes(capability),
+      ),
       [summary(compatibility), summary(older)],
     );
     const unsupported = await call("POST", EMAIL_ROUTES.overview, {

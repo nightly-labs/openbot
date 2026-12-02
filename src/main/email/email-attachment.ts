@@ -47,7 +47,7 @@ export const downloadAttachment = Effect.fn("EmailAttachment.download")(function
       }).pipe(Effect.onInterrupt(() => Effect.sync(() => content.destroy())));
       if (bytes.byteLength === 0 && !download.meta.filename) return yield* emailError("missing");
       return {
-        name: download.meta.filename || input.part,
+        name: download.meta.filename || `attachment-${input.part}`,
         type: download.meta.contentType || FALLBACK_TYPE,
         bytes,
       } satisfies EmailFile;

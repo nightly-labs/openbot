@@ -20,6 +20,7 @@ export const messages = {
   "error.email.duplicate": "Bu zaten var.",
   "error.email.missing": "Bu artık yok. E-postaları yeniden yükleyin.",
   "error.email.tooLarge": "Dosyalar çok büyük. Daha az veya daha küçük dosya gönderin.",
+  "error.email.filesGone": "Eklenen dosyalar artık sunucuda değil. Onları kaldırıp yeniden ekleyin.",
   "error.email.secretStorage": "OpenBot posta şifresini bu bilgisayara kaydedemiyor.",
   "error.email.saveFailed": "OpenBot e-posta ayarlarını bu bilgisayara kaydedemiyor.",
   "error.email.noReply": "Model bir yanıt yazmadı. Tekrar dene.",

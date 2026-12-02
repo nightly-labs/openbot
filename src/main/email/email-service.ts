@@ -781,13 +781,13 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     const drafts = yield* Effect.forEach(ids, (id) =>
       options.drafts.read(id).pipe(
         Effect.mapError(() => emailError("server")),
-        Effect.flatMap((draft) => (draft ? Effect.succeed(draft) : Effect.fail(emailError("missing")))),
+        Effect.flatMap((draft) => (draft ? Effect.succeed(draft) : Effect.fail(emailError("files-gone")))),
       ),
     );
     const total = drafts.reduce((sum, draft) => sum + draft.size, 0);
     if (total > EMAIL_LIMITS.sendBytes) return yield* emailError("too-large");
     const files = yield* Effect.forEach(drafts, (draft) =>
-      Effect.tryPromise({ try: () => readFile(draft.path), catch: () => emailError("missing") }).pipe(
+      Effect.tryPromise({ try: () => readFile(draft.path), catch: () => emailError("files-gone") }).pipe(
         Effect.map((content) => ({ filename: draft.name, contentType: draft.mimeType, content }) satisfies MailFile),
       ),
     );
@@ -799,7 +799,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   const deliver = Effect.fn("EmailService.deliver")(function* (access: MailAccess, input: EmailSendInput) {
     const accountId = access.account.id;
     const replyTo = input.replyTo;
-    const files = yield* draftFiles(input.attachments);
+    const files = yield* draftFiles(input.attachments ?? []);
     const reply = replyTo ? yield* withSession(accountId, (session) => replyHeaders(session, replyTo)) : null;
     const message = yield* composeMessage(access.account, input, reply, files);
     yield* track(accountId, smtp.send(access, message));
@@ -828,7 +828,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       return { ok: false, error: "missing" } satisfies EmailSendResult;
     const sent = yield* Effect.result(deliver(access.success, input));
     if (Result.isFailure(sent)) return failed(sent.failure) satisfies EmailSendResult;
-    yield* options.drafts.discard(input.attachments);
+    yield* options.drafts.discard(input.attachments ?? []);
     const sentPath = rolePath(input.accountId, ["sent"]);
     yield* touched(input.accountId, sentPath === null ? [] : [sentPath], []);
     return { ok: true } satisfies EmailSendResult;

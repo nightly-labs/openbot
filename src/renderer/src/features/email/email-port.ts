@@ -27,6 +27,11 @@ import { appPort } from "../../app-port";
 
 export type EmailChangeCause = "change" | "resync";
 
+export interface EmailFeatures {
+  suggest: boolean;
+  files: boolean;
+}
+
 export interface EmailHost {
   settings(): Promise<EmailSettings>;
   setSettings(input: EmailSettings): Promise<EmailSettings>;

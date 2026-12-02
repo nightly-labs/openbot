@@ -1,7 +1,12 @@
 import { writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import type { EmailAttachmentInput } from "@openbot/contracts/ipc";
-import { EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
+import {
+  EMAIL_CAPABILITY,
+  EMAIL_FILES_CAPABILITY,
+  EMAIL_ROUTES,
+  EMAIL_SUGGEST_CAPABILITY,
+} from "@openbot/contracts/team-protocol/email-v1";
 import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import {
@@ -42,7 +47,10 @@ import {
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 
 interface EmailRemoteServers {
-  supportsCapability(serverId: string, capability: typeof EMAIL_CAPABILITY): boolean;
+  supportsCapability(
+    serverId: string,
+    capability: typeof EMAIL_CAPABILITY | typeof EMAIL_SUGGEST_CAPABILITY | typeof EMAIL_FILES_CAPABILITY,
+  ): boolean;
   request<T>(
     serverId: string,
     path: string,
@@ -68,8 +76,11 @@ export function emailIpcHandlers({
   getMainWindow,
   translate,
 }: EmailIpcDependencies): Pick<IpcGroupHandlers, "email"> {
-  function requireEmail(serverId: string) {
-    if (!remoteServers.supportsCapability(serverId, EMAIL_CAPABILITY))
+  function requireEmail(
+    serverId: string,
+    capability: Parameters<EmailRemoteServers["supportsCapability"]>[1] = EMAIL_CAPABILITY,
+  ) {
+    if (!remoteServers.supportsCapability(serverId, capability))
       throw new Error(sourceText("error.email.serverTooOld"));
   }
   function remote<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: unknown): Promise<T> {
@@ -127,7 +138,10 @@ export function emailIpcHandlers({
       }),
       send: scopedHandler(parseEmailSend, {
         local: (input) => Effect.runPromise(email.send(input)),
-        remote: (input, serverId) => remote(serverId, EMAIL_ROUTES.send, decodeRemoteEmailSendResult, input),
+        remote: (input, serverId) => {
+          if (input.attachments?.length) requireEmail(serverId, EMAIL_FILES_CAPABILITY);
+          return remote(serverId, EMAIL_ROUTES.send, decodeRemoteEmailSendResult, input);
+        },
       }),
       enhance: scopedHandler(parseEmailEnhance, {
         local: (input) => Effect.runPromise(email.enhance(input)),
@@ -135,12 +149,15 @@ export function emailIpcHandlers({
       }),
       suggest: scopedHandler(parseEmailSuggest, {
         local: (input) => Effect.runPromise(email.suggest(input)),
-        remote: (input, serverId) => remote(serverId, EMAIL_ROUTES.suggest, decodeRemoteEmailSuggestResult, input),
+        remote: (input, serverId) => {
+          requireEmail(serverId, EMAIL_SUGGEST_CAPABILITY);
+          return remote(serverId, EMAIL_ROUTES.suggest, decodeRemoteEmailSuggestResult, input);
+        },
       }),
       saveAttachment: scopedHandler(parseEmailAttachment, {
         local: async (input) => saveFile(await Effect.runPromise(email.attachment(input))),
         remote: async (input, serverId) => {
-          requireEmail(serverId);
+          requireEmail(serverId, EMAIL_FILES_CAPABILITY);
           return saveFile(await runCauseEffect(remoteServers.downloadEmailAttachment(input, serverId)));
         },
       }),

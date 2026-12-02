@@ -15,6 +15,7 @@ export const messages = {
   "error.email.duplicate": "มีรายการนี้อยู่แล้ว",
   "error.email.missing": "รายการนี้ไม่มีอยู่แล้ว โหลดอีเมลอีกครั้ง",
   "error.email.tooLarge": "ไฟล์มีขนาดใหญ่เกินไป ส่งไฟล์ให้น้อยลงหรือเล็กลง",
+  "error.email.filesGone": "ไฟล์ที่แนบไว้ไม่อยู่บนเซิร์ฟเวอร์แล้ว ลบออกแล้วแนบใหม่อีกครั้ง",
   "error.email.secretStorage": "OpenBot บันทึกรหัสผ่านอีเมลบนคอมพิวเตอร์นี้ไม่ได้",
   "error.email.saveFailed": "OpenBot บันทึกการตั้งค่าอีเมลบนคอมพิวเตอร์นี้ไม่ได้",
   "error.email.noReply": "โมเดลไม่ได้เขียนคำตอบ ลองอีกครั้ง",

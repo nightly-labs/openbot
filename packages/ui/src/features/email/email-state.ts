@@ -1,5 +1,5 @@
 import type { DraftAttachment, EmailAccount, EmailFolder, EmailTag } from "@openbot/contracts/ipc";
-import { createEffect, createMemo, createStore } from "solid-js";
+import { createEffect, createMemo, createStore, onCleanup, untrack } from "solid-js";
 import { useText } from "../../text";
 import { toast } from "../../toast";
 import type { SendShortcut } from "../conversation/send-shortcut";
@@ -262,6 +262,10 @@ export function createEmailView(
       if (files.length === 0) delete draft.replyFiles[key];
       else draft.replyFiles[key] = [...files];
     });
+  onCleanup(() => {
+    const ids = Object.values(untrack(() => state.replyFiles)).flatMap((files) => files.map((file) => file.id));
+    if (ids.length > 0) model.discardFiles(ids);
+  });
   const clearReply = (key: string) =>
     setState((draft) => {
       delete draft.replies[key];

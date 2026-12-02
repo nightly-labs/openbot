@@ -64,6 +64,8 @@ export interface EmailFlagsChange {
 export interface EmailModel {
   readonly data: EmailData;
   readonly canManage: boolean;
+  readonly canSuggest: boolean;
+  readonly canUseFiles: boolean;
   setPlace(place: EmailPlace): void;
   setQuery(query: string): void;
   loadMore(): void;
@@ -132,6 +134,7 @@ export const EMAIL_ERROR_KEYS = {
   duplicate: "error.email.duplicate",
   missing: "error.email.missing",
   "too-large": "error.email.tooLarge",
+  "files-gone": "error.email.filesGone",
 } as const satisfies Record<EmailErrorCode, AppTextKey>;
 
 export const FOLDER_ICONS = [
@@ -422,9 +425,11 @@ export function threadFiles(messages: readonly EmailMessage[]): EmailThreadFile[
   const files = new Map<string, EmailThreadFile>();
   for (const message of [...messages].reverse())
     for (const file of message.attachments) {
-      if (files.has(file.name)) continue;
-      const key = `${message.ref.folderPath}\u001f${message.ref.uid}\u001f${file.part}\u001f${file.name}`;
-      files.set(file.name, { key, ref: message.ref, part: file.part, name: file.name, size: file.size });
+      const part = file.part ?? "";
+      const key = `${message.ref.folderPath}\u001f${message.ref.uid}\u001f${part}\u001f${file.name}`;
+      const same = file.name === "" ? key : `${file.name}\u001f${file.size}`;
+      if (files.has(same)) continue;
+      files.set(same, { key, ref: message.ref, part, name: file.name, size: file.size });
     }
   return [...files.values()].reverse();
 }

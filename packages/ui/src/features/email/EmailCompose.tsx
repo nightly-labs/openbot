@@ -607,6 +607,7 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
   const saved = untrack(() => props.draft);
   const account = () => view.accounts().find((entry) => entry.id === saved.accountId) ?? view.accounts()[0];
   const [from, setFrom] = createSignal(untrack(() => saved.from || (account()?.address ?? "")));
+  const fileHost = () => (view.model.canUseFiles ? view.model : undefined);
   return (
     <div class="email-reading">
       <DictationGlow voice={view.voice} hue={account()?.hue ?? 0} />
@@ -622,7 +623,7 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
           initialCc={saved.cc}
           initialSubject={saved.subject}
           initialFiles={saved.attachments}
-          files={view.model}
+          files={fileHost()}
           fromField={
             <Show when={account()}>
               {(mailbox) => <FromMenu account={mailbox()} value={from()} onChange={setFrom} />}

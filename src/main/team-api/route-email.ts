@@ -44,6 +44,7 @@ const EMAIL_ERROR_STATUS: Record<EmailErrorCode, number> = {
   duplicate: 400,
   missing: 404,
   "too-large": 413,
+  "files-gone": 409,
 };
 
 function parse<A>(decode: (value: unknown) => A, body: unknown): A {

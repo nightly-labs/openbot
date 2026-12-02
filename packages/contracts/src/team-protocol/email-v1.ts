@@ -27,6 +27,10 @@ import { decodeTeamProtocolV2Json } from "./webrtc-framing";
 
 export const EMAIL_CAPABILITY = "email-v1";
 
+export const EMAIL_SUGGEST_CAPABILITY = "email-suggest-v1";
+
+export const EMAIL_FILES_CAPABILITY = "email-files-v1";
+
 export const EMAIL_ROUTES = {
   settings: "/v1/email/settings",
   setSettings: "/v1/email/set-settings",

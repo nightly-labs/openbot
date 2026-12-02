@@ -5,7 +5,7 @@ import { useAgents } from "../agents/agents-context";
 import { useServers } from "../servers/servers-context";
 import { useUsage } from "../usage/usage-context";
 import { EmailScreen } from "./EmailScreen";
-import { serverHasEmail, serverManagesEmail } from "./email-access";
+import { serverEmailFeatures, serverHasEmail, serverManagesEmail } from "./email-access";
 import { desktopEmailHost, type EmailHost } from "./email-port";
 
 const pageHosts = new Map<string, EmailHost>();
@@ -31,6 +31,7 @@ export function EmailPage(props: { serverId: string }) {
         <EmailScreen
           host={pageHost(serverId)}
           canManage={() => serverManagesEmail(server())}
+          features={() => serverEmailFeatures(server())}
           serverId={serverId}
           dictation={{}}
           models={modelOptions}

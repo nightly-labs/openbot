@@ -214,6 +214,16 @@ shared team inbox. `email-changed` goes to each member client that has the capab
 thread that is larger than one WebRTC frame loses its oldest part, and the list `next` cursor moves
 with it.
 
+Hosts in the support window that speak `email-v1` without the newer features stay supported. Two
+optional capabilities gate the newer features:
+
+- `email-suggest-v1`: the reply suggestions and the wand. The client hides the wand when the host
+  does not have it.
+- `email-files-v1`: attachment download and `EmailSendInput.attachments`. The client hides the
+  paperclip, the drop target and the save action when the host does not have it, and the desktop
+  refuses a send with files to such a host. `EmailAttachment.part` and
+  `EmailSendInput.attachments` are optional, so a v0.82.0 peer keeps its decoders.
+
 ## Cc and attachments
 
 - New email has a Cc button on the To row. It opens a Cc row. A reply has "Reply all": it fills the
@@ -234,7 +244,9 @@ with it.
   `EMAIL_LIMITS.sendBytes` (25 MB) together. The host reads the drafts, adds them to the MIME
   message, and discards them only after the server accepted the send, so Undo and a failed send put
   the files back. A reply keeps its files in the view state while the user opens other threads. New
-  email discards its files when its composer closes without a send.
+  email discards its files when its composer closes without a send. When the host lost the drafts,
+for example after a restart, the send fails with `files-gone` (HTTP 409), and the user removes the
+files and attaches them again.
 
 ## Dictation
 

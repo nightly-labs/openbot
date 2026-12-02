@@ -63,6 +63,7 @@ export const EMAIL_ERROR_CODES = [
   "duplicate",
   "missing",
   "too-large",
+  "files-gone",
 ] as const;
 export type EmailErrorCode = (typeof EMAIL_ERROR_CODES)[number];
 
@@ -194,7 +195,7 @@ export interface EmailAttachment {
   name: string;
   size: number;
   type: string;
-  part: string;
+  part?: string;
 }
 
 export interface EmailAttachmentInput {
@@ -291,7 +292,7 @@ export interface EmailSendInput {
   subject: string;
   text: string;
   replyTo: EmailMessageRef | null;
-  attachments: string[];
+  attachments?: string[];
 }
 
 export type EmailSendResult = { ok: true } | { ok: false; error: EmailErrorCode };
@@ -587,7 +588,7 @@ function isAttachment(value: unknown): value is EmailAttachment {
     isBoundedString(value.name, EMAIL_LIMITS.fileName) &&
     isCount(value.size) &&
     isBoundedString(value.type, EMAIL_LIMITS.mimeType) &&
-    isPart(value.part)
+    (value.part === undefined || isPart(value.part))
   );
 }
 
@@ -793,6 +794,10 @@ export function isEmailApplyResult(value: unknown): value is EmailApplyResult {
   return value.ok === true && isNullable(value.id, isIdentifier) && isRefs(value.refs);
 }
 
+function isFileIds(value: unknown): value is string[] {
+  return isListOf(value, EMAIL_LIMITS.sendFiles, isIdentifier) && new Set(value).size === value.length;
+}
+
 export function isEmailSendInput(value: unknown): value is EmailSendInput {
   return (
     isDynamicRecord(value) &&
@@ -805,8 +810,7 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
     isBoundedString(value.subject, EMAIL_LIMITS.subject) &&
     isBoundedString(value.text, EMAIL_LIMITS.text) &&
     isNullable(value.replyTo, isEmailMessageRef) &&
-    isListOf(value.attachments, EMAIL_LIMITS.sendFiles, isIdentifier) &&
-    new Set(value.attachments).size === value.attachments.length
+    (value.attachments === undefined || isFileIds(value.attachments))
   );
 }
 

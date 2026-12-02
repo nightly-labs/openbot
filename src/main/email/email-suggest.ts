@@ -31,6 +31,10 @@ function inert(text: string): string {
   return text.replace(/<\/?(?:thread|message|instruction|draft)\b/giu, (tag) => tag.replace("<", "< "));
 }
 
+function attribute(text: string): string {
+  return inert(text).replace(/\s+/gu, " ").replaceAll('"', "&quot;");
+}
+
 function withoutQuotedLines(text: string): string {
   return text
     .split("\n")
@@ -44,13 +48,13 @@ function messageBlock(message: EmailMessage): string {
   const body = withoutQuotedLines(message.text);
   const clipped = body.length > MESSAGE_CHARS ? `${body.slice(0, MESSAGE_CHARS)}\n[…]` : body;
   const attributes = [
-    `from="${inert(personText(message.from))}"`,
-    `to="${inert(message.to.map(personText).join(", "))}"`,
-    ...(message.cc.length > 0 ? [`cc="${inert(message.cc.map(personText).join(", "))}"`] : []),
+    `from="${attribute(personText(message.from))}"`,
+    `to="${attribute(message.to.map(personText).join(", "))}"`,
+    ...(message.cc.length > 0 ? [`cc="${attribute(message.cc.map(personText).join(", "))}"`] : []),
     `date="${message.at}"`,
     `from-user="${message.outgoing ? "true" : "false"}"`,
     ...(message.attachments.length > 0
-      ? [`attachments="${inert(message.attachments.map((file) => file.name).join(", "))}"`]
+      ? [`attachments="${attribute(message.attachments.map((file) => file.name).join(", "))}"`]
       : []),
   ];
   return `<message ${attributes.join(" ")}>\nSubject: ${inert(message.subject)}\n\n${inert(clipped)}\n</message>`;
