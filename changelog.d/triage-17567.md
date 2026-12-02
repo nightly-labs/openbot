@@ -1,3 +1,3 @@
 ### Fixed
 
-- With "Transparent window" on, or with a backdrop, folder names at the top of the agent list now have a solid background. Before, the chats that scrolled under a folder name showed through it and made the name hard to read.
+- With "Transparent window" on, or with a backdrop, the chats that scroll under a folder name at the top of the agent list no longer show through it. The folder name keeps its see-through background. Before, the chat text and the folder name overlapped and were hard to read.
