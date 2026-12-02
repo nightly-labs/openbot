@@ -16,6 +16,7 @@ export const messages = {
   "status.agent.modelSwitchedForNoLicense":
     "Google 表示你的帳戶無法使用 {previous}。已切換到 {model}。要再次嘗試，請選擇它。",
   "status.agent.modelReturnedAfterError": "供應商出錯後，已切回 {model}。",
+  "status.agent.appsWaitForBackgroundWork": "此助手的背景工作結束後，才能使用新應用。",
   "status.agent.modelSwitchedForRemovedModel": "{previous} 已不可用，已切換到 {model}。",
   "status.agent.marketplaceSuggested": "推薦了一個市場應用：{app}。",
   "status.agent.settingShown": "顯示了一個設定：{setting}。",

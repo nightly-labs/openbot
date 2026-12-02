@@ -9,6 +9,7 @@ import {
   CONVERSATION_PLAN_ITEM_TYPE,
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
   hostedSiteConversationEvent,
+  isAppsWaitNotice,
   isChannelChangeMarker,
   isContextResetMarker,
   isNoAnswerNotice,
@@ -436,7 +437,8 @@ function chatActionMarker(
       stopped: isPlanStoppedNotice(message),
       timestamp: message.createdAt,
     };
-  if (isNoAnswerNotice(message)) return { kind: "no-answer", text: message.text, timestamp: message.createdAt };
+  if (isNoAnswerNotice(message) || isAppsWaitNotice(message))
+    return { kind: "no-answer", text: message.text, timestamp: message.createdAt };
   const signInProvider = signInFailureProvider(message);
   if (signInProvider)
     return { kind: "sign-in-failure", provider: signInProvider, text: message.text, timestamp: message.createdAt };

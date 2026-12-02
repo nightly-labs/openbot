@@ -85,7 +85,7 @@ export const MCP_SERVER_TOOL_DEFINITIONS = [
   },
   {
     name: "save_mcp_server",
-    description: `Add an MCP server, or change one by its name, only when the user asks for it. ${MCP_SCOPE} ${MCP_APPROVAL} Then OpenBot connects to the server and saves it when it answers or needs only a sign-in or a key. The result is ready with its tools, needs_sign_in (a Sign in card is in the conversation: wait for the user), needs_key (save again with the key in headers when the user gave it; else the user enters it in Marketplace, Apps; never ask for a key in the chat), or the error. Keep a given address with its query; other keys go in headers. Environment values are not set here: a stdio server that cannot start without a key in its environment is added by the user in Marketplace, Apps. A server keeps the keys it holds only on its transport, address origin, command, arguments and folder. New tools reach the agents from their next turn.`,
+    description: `Add an MCP server, or change one by its name, only when the user asks for it. ${MCP_SCOPE} ${MCP_APPROVAL} Then OpenBot connects to the server and saves it when it answers or needs only a sign-in or a key. The result is ready with its tools, needs_sign_in (a Sign in card is in the conversation: wait for the user), needs_key (save again with the key in headers when the user gave it; else the user enters it in Marketplace, Apps; never ask for a key in the chat), or the error. Keep a given address with its query; other keys go in headers. Environment values are not set here: a stdio server that cannot start without a key in its environment is added by the user in Marketplace, Apps. A server keeps the keys it holds only on its transport, address origin, command, arguments and folder. appliesFrom says when agents get new tools.`,
     shape: saveMcpServerToolSchema.shape,
   },
   {
@@ -261,7 +261,7 @@ const runMarketplaceAppStatus = Effect.fn("McpServerTools.marketplaceAppStatus")
       server,
       toolCount: outcome.toolCount,
       tools: outcome.tools,
-      next: "The app answers. Use these tools when your tool search finds them. Otherwise they reach you from your next turn: ask the user to send the request again.",
+      next: `The app answers. Use these tools when your tool search finds them. Otherwise they reach you from ${NEW_TOOLS_REACH_YOU}: tell the user so, and ask them to send the request again then.`,
     });
   if (outcome.error !== null && outcome.needs === null && setupSteps.length > 0)
     return openBotToolResult({
@@ -390,7 +390,11 @@ const runMcpServerTool = Effect.fn("McpServerTools.handle")(function* (
       if (!(yield* call.approve(sourceText(key, { name: config.name }))))
         return openBotToolFailure(sourceText("error.agent.mcpServerDeclined"));
       yield* servers.setEnabled(config.id, enabled);
-      return openBotToolResult({ name: config.name, enabled, appliesFrom: "the next turn of each agent" });
+      return openBotToolResult({
+        name: config.name,
+        enabled,
+        appliesFrom: enabled ? NEW_TOOLS_REACH_AGENTS : "the next turn of each agent",
+      });
     }
     case "remove_mcp_server": {
       const { name } = yield* toolStep(() => namedServerSchema.parse(call.arguments));
@@ -412,6 +416,12 @@ const findServer = (servers: AgentMcpServers, name: string) => {
     : "error.agent.mcpServerUnknown";
   return Effect.fail(new ToolOperationFailed({ cause: new Error(sourceText(key, { name })) }));
 };
+
+const NEW_TOOLS_REACH_AGENTS =
+  "the next turn of each agent; an agent with background commands or subagents running gets them in its first turn after they end";
+
+const NEW_TOOLS_REACH_YOU =
+  "your next turn; while you have background commands or subagents running, from your first turn after they end";
 
 const SIGN_IN_NEXT =
   "A Sign in card is in this conversation. Only the user sees it: do not check it, and do not test again in this turn. Tell the user to press Sign in on it, end your turn, and test again when the user says it is done. Another needs_sign_in means only that the sign-in is not done; it is not an OpenBot fault. If the user sees no card, tell them to sign in from Marketplace, Apps, the server's page, and end your turn. Do not send openbot.send_feedback about the card unless the user asks for it, or says that the sign-in there failed too.";
@@ -493,7 +503,7 @@ const report = Effect.fnUntraced(function* (
       server,
       toolCount: outcome.toolCount,
       tools: outcome.tools,
-      ...(justSaved ? { appliesFrom: "the next turn of each agent" } : {}),
+      ...(justSaved ? { appliesFrom: NEW_TOOLS_REACH_AGENTS } : {}),
     });
   if (outcome.error === null || outcome.needs === "sign_in") {
     const appNeeded = yield* signInAppNeeded(servers, saved, outcome);
