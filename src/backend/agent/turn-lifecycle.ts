@@ -1518,13 +1518,17 @@ export class TurnLifecycle {
       this.#holdsQuietAnswer(agentId, threadId, publicThreadId, turnId, snapshot, message, fresh)
     )
       return;
+    if (held !== undefined) {
+      this.#conversation.emitConversation(snapshot);
+      return;
+    }
     this.#deltas.buffer({
       agentId,
       externalThreadId: threadId,
       publicThreadId,
       turnId,
       messageId: itemId,
-      text: held === undefined ? delta : message.text,
+      text: delta,
       createdAt: message.createdAt,
     });
   }
