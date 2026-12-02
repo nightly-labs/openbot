@@ -26,8 +26,6 @@ export interface MessagePinsOptions {
 
 export type AgentPinRefusal = MessagePinRefused["reason"] | "pinned-by-person" | "not-pinnable-chat";
 
-const QUOTE_MATCH_LIMIT = 20;
-
 export class MessagePins {
   readonly #store: AgentStore;
   readonly #tasks: AgentTasks;
@@ -87,15 +85,14 @@ export class MessagePins {
     if (!this.#pinnableThread(agentId, threadId)) return null;
     const database = this.#store.database;
     const provider = this.#store.list().find((candidate) => candidate.id === agentId)?.provider;
-    const matches = (message: ConversationMessage) =>
-      canPin(message) &&
-      !options.exclude.has(message.id) &&
-      (options.pinned ? shownInChat(message, provider) : database.threadMessagePinner(threadId, message.id) !== null);
-    for (let offset = 0; ; offset += QUOTE_MATCH_LIMIT) {
-      const page = database.threadMessagesContaining(threadId, quote, QUOTE_MATCH_LIMIT, offset);
-      const match = page.find(matches);
-      if (match || page.length < QUOTE_MATCH_LIMIT) return match ?? null;
-    }
+    return database.newestThreadMessageContaining(
+      threadId,
+      quote,
+      (message) =>
+        canPin(message) &&
+        !options.exclude.has(message.id) &&
+        (options.pinned ? shownInChat(message, provider) : database.threadMessagePinner(threadId, message.id) !== null),
+    );
   }
 
   readonly setByAgent = Effect.fn("MessagePins.setByAgent")(function* (

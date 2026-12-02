@@ -31,12 +31,12 @@ import {
   type MailboxProjectionState,
 } from "./database/mailbox-projection";
 import {
+  newestThreadMessageContaining,
   type PinnedThreadMessage,
   pinnedThreadMessageCount,
   pinnedThreadMessages,
   pinThreadMessage,
   threadMessagePinner,
-  threadMessagesContaining,
   unpinThreadMessage,
 } from "./database/pinned-thread-messages";
 import {
@@ -432,8 +432,12 @@ export class OpenBotDatabase {
     unpinThreadMessage(this.connection, threadId, messageId);
   }
 
-  threadMessagesContaining(threadId: string, quote: string, limit: number, offset: number): ConversationMessage[] {
-    return threadMessagesContaining(this.connection, threadId, quote, limit, offset);
+  newestThreadMessageContaining(
+    threadId: string,
+    quote: string,
+    accept: (message: ConversationMessage) => boolean,
+  ): ConversationMessage | null {
+    return newestThreadMessageContaining(this.connection, threadId, quote, accept);
   }
 
   upsertProviderHistoryMessage(input: {
