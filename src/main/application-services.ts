@@ -259,6 +259,8 @@ import {
 } from "./development-remote-bootstrap";
 import { performDynamicIslandCriticalAction } from "./dynamic-island-actions";
 import { DynamicIslandFailed, DynamicIslandWindowController, toDynamicIslandFailed } from "./dynamic-island-window";
+import type { EmailService } from "./email/email-operations";
+import { createEmailService } from "./email/email-service";
 import {
   createExternalLinkPreferenceStore,
   ExternalLinkOpener,
@@ -431,6 +433,7 @@ import { PushNotificationStore } from "./push-notification-store";
 import { DESKTOP_USE_MS } from "./push-notifications";
 import { ReferralDesktopService } from "./referral-service";
 import { RelayedMessagingInstalls } from "./relayed-messaging-installs";
+import { RelayedNearSignatures } from "./relayed-near-signatures";
 import { decodeQueuedMessageReceipt, decodeRemoteAgentTask } from "./remote-agent-decoding";
 import { RemoteChatContentPreferenceStore } from "./remote-chat-content-preference-store";
 import { RemoteConnectTrace } from "./remote-connect-trace";
@@ -502,7 +505,7 @@ import {
   UPDATE_INSTALL_RECORD_FILE,
 } from "./update-install-guard";
 import { readUpdatePreference, UPDATE_PREFERENCE_FILE, writeUpdatePreference } from "./update-preference-store";
-import { checkRestartReadiness, type RestartReadiness } from "./update-readiness";
+import { checkRestartReadiness, type RestartReadiness, withoutOpenQuestions } from "./update-readiness";
 import {
   createDisabledUpdateAdapter,
   electronUpdaterCacheDirectory,
@@ -542,6 +545,7 @@ import { WatchRelayService } from "./watch-relay-service";
 import { WatchWidgetPushFailure, WatchWidgetPushService } from "./watch-widget-push";
 import { WEBHOOK_EVENT_FILES_DIRECTORY, webhookEventFiles } from "./webhook-event-files";
 import { WebhookRelay } from "./webhook-relay";
+import { windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
 import { WindowsTopmostKeeper } from "./windows-topmost-keeper";
 import { createWorkflowFileExporter, type WorkflowFileExporter } from "./workflow-file-export";
 import { WorkflowFoldersService } from "./workflow-folders-service";
@@ -667,6 +671,7 @@ const TEARDOWN_ORDER = {
   routineFlows: 103,
   workflows: 103.5,
   crm: 103.75,
+  email: 103.8,
   routineFeed: 104,
   mcpOAuthRedirect: 105,
   onePasswordConnector: 106,
@@ -727,6 +732,7 @@ export interface ApplicationServices {
   workflowFiles: WorkflowFileExporter;
   workflowGitHub: WorkflowGitHubDirectory;
   crm: CrmHandle;
+  email: EmailService;
   routineResults: RoutineResultsHandle;
   providerRuntimes: ProviderRuntimeManager;
   providerCredentials: ProviderCredentialStore;
@@ -736,6 +742,8 @@ export interface ApplicationServices {
   signInRelayClient: SignInRelayClient;
   localSignInPages: LocalSignInPages;
   relayedMessagingInstalls: RelayedMessagingInstalls;
+  relayedNearSignatures: RelayedNearSignatures;
+  nearSigningPageOrigin: string;
   githubConnector: GitHubConnectorService;
   linkAccount: LinkAccountService;
   nearWallet: NearWalletService;
@@ -906,9 +914,7 @@ async function createMessagingServices({
   );
   const messagingCredentialLoadError = await Effect.runPromise(messagingCredentials.load());
   if (messagingCredentialLoadError)
-    logger.warn(
-      `OpenBot could not read the messaging token file (${messagingCredentialLoadError.name}). It was left unchanged.`,
-    );
+    logger.warn(`OpenBot could not read all of the messaging token file (${messagingCredentialLoadError.name}).`);
   const signalIngress = new SignalIngress({
     hostId: readHostId,
     signedIn: () => {
@@ -1945,6 +1951,9 @@ export async function createApplicationServices({
   await Effect.runPromise(linkAccount.load());
   teardown.push(TEARDOWN_ORDER.linkAccount, "the Link account", () => Effect.runPromise(linkAccount.dispose()));
   const nearHost: { serverId: () => string | null } = { serverId: () => null };
+  const nearSigningPageOrigin = app.isPackaged
+    ? NEAR_PASSKEY_WALLET_ORIGIN
+    : nearPasskeyPageOrigin(process.env.OPENBOT_DEV_NEAR_SIGNING_ORIGIN || centralAuthApiUrl());
   const nearWallet = new NearWalletService({
     gateway: createNearIntentsGateway({
       auth: centralAuth,
@@ -1953,9 +1962,7 @@ export async function createApplicationServices({
     }),
     store: new NearWalletStore(join(app.getPath("userData"), NEAR_WALLET_FILE), secretCipher),
     signing: new NearOwnerSigning({
-      pageOrigin: app.isPackaged
-        ? NEAR_PASSKEY_WALLET_ORIGIN
-        : nearPasskeyPageOrigin(process.env.OPENBOT_DEV_NEAR_SIGNING_ORIGIN || centralAuthApiUrl()),
+      pageOrigin: nearSigningPageOrigin,
       openExternal: openLink,
       loopback: !app.isPackaged,
     }),
@@ -2422,6 +2429,7 @@ export async function createApplicationServices({
     agentApiKeys,
     localSkillTools: () => localSkillTools(skills),
     browserProfiles: () => agentBrowserProfiles,
+    agentFolders: () => agentFolders,
     clientBrowser,
     crm: () => crmHandle,
     crmAgentVisibleToMembers: (agentId) => host.agentVisibleToMembers(agentId),
@@ -2665,6 +2673,13 @@ export async function createApplicationServices({
   });
   service.armRoutines();
   vault.onChanged(() => service.notifyVaultChanged());
+  let sentNearStatus = "";
+  nearWallet.onChanged((status) => {
+    const next = JSON.stringify(status);
+    if (next === sentNearStatus) return;
+    sentNearStatus = next;
+    service.notifyNearWalletChanged();
+  });
   vault.onChanged(() => void Effect.runPromise(agentApiKeys.syncVault().pipe(Effect.ignore)));
   service.messaging.setMentionHandler((mention) =>
     workflowRuntime.receiveDiscord(mention).pipe(
@@ -2746,6 +2761,19 @@ export async function createApplicationServices({
     crmHandle = null;
     return Effect.runPromise(crm.close());
   });
+  const email = createEmailService({
+    directory: app.getPath("userData"),
+    cipher: secretCipher,
+    onChanged: () => service.notifyEmailChanged(),
+    onSyncChanged: (accounts) => service.notifyEmailSyncChanged(accounts),
+    generateText: (request) =>
+      service.generateWorkflowText({ ...request, effort: null, images: [] }).pipe(
+        Effect.mapError((failure) => ({
+          message: failure.cause instanceof Error ? failure.cause.message : sourceText("error.workflow.modelFailed"),
+        })),
+      ),
+  });
+  teardown.push(TEARDOWN_ORDER.email, "the email service", () => email.dispose());
   const routineResultRuntime = await Effect.runPromise(
     createRoutineResults({
       store: new RoutineResultStore(store.database),
@@ -3511,6 +3539,7 @@ export async function createApplicationServices({
     bitwardenConnector,
     passwordManagers,
     vault,
+    nearWallet,
     providerHostSignIns,
     providerAccounts: providerAccountsHost,
     providerUsageResets: service,
@@ -3569,6 +3598,7 @@ export async function createApplicationServices({
       files: workflowFiles,
     },
     crm,
+    email,
     hiddenAgents: service,
     routineRunPlaces: service.routineRecords,
     agentNotificationLevels,
@@ -3732,6 +3762,8 @@ export async function createApplicationServices({
         }
       : {}),
     sendLiveActivityPush: (hostId, push) => centralAuth.sendLiveActivityPush(hostId, push).pipe(toRemoteWorkflowError),
+    sendAndroidLiveUpdate: (hostId, push) =>
+      centralAuth.sendAndroidLiveUpdate(hostId, push).pipe(toRemoteWorkflowError),
     sendPushNotification: (hostId, push) => centralAuth.sendPushNotification(hostId, push).pipe(toRemoteWorkflowError),
     pushNotificationStore,
     awayAfterMs,
@@ -4158,6 +4190,7 @@ export async function createApplicationServices({
     },
     presence: (presence) => remoteServers.acceptHostPresence(presence),
     presenceLost: () => remoteServers.hostPresenceLost(),
+    signInRequests: () => centralAuth.extensionSignInRequestsChanged(),
   });
   accountLive = liveConnection;
   const accountLiveAuthChanged = (state: CentralAuthState) => liveConnection.authChanged(state);
@@ -4548,7 +4581,7 @@ export async function createApplicationServices({
     uid: typeof process.getuid === "function" ? process.getuid() : 0,
     pid: process.pid,
     currentVersion,
-    describeReadiness: describeRestartReadiness,
+    describeReadiness: () => withoutOpenQuestions(describeRestartReadiness()),
     setManagedByHost: (managed) => updater.setManagedByHost(managed),
     setHostState: (state) => updater.setHostState(state),
     onDiagnostic: (message) => logger.warn(message),
@@ -4598,7 +4631,7 @@ export async function createApplicationServices({
       }
     },
     relaunch: () => {
-      if (app.isPackaged) relaunchApp(app, process.argv.slice(1));
+      if (app.isPackaged) relaunchApp(app, [...process.argv.slice(1), ...windowsGpuRelaunchArguments()]);
       app.quit();
     },
     log: (message) => logger.info(message),
@@ -4740,6 +4773,7 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.hostUpdateCoordinator, "the host update coordinator", () =>
     Effect.runPromise(hostUpdateCoordinator.stop()),
   );
+  email.start();
 
   return {
     service,
@@ -4748,6 +4782,7 @@ export async function createApplicationServices({
     workflowFiles,
     workflowGitHub,
     crm,
+    email,
     routineResults: routineResultRuntime,
     providerRuntimes,
     providerCredentials,
@@ -4757,6 +4792,8 @@ export async function createApplicationServices({
     signInRelayClient,
     localSignInPages,
     relayedMessagingInstalls: new RelayedMessagingInstalls(remoteServers),
+    relayedNearSignatures: new RelayedNearSignatures(remoteServers),
+    nearSigningPageOrigin,
     githubConnector,
     linkAccount,
     nearWallet,

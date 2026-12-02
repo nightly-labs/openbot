@@ -1647,6 +1647,22 @@ async function main(): Promise<void> {
     }
     const burstChanges = changedEventCount - changesBeforeErrorBurst;
     if (burstChanges > 20) throw new Error(`A burst of 2000 console errors sent ${burstChanges} tab updates.`);
+    const urlBeforeBurst = v2Contents.getURL();
+    const changesBeforeUrlBurst = changedEventCount;
+    let lastBurstUrl = "";
+    const stopUrlBurstWatch = browser.onChanged((tabs) => {
+      lastBurstUrl = tabs.find((candidate) => candidate.id === v2Tab.id)?.url ?? "";
+    });
+    await v2Contents.executeJavaScript(
+      "const startUrl = location.href; const startTitle = document.title; for (let index = 0; index < 100; index += 1) { history.replaceState(history.state, '', '?burst=' + index); document.title = 'smoke burst ' + index; } history.replaceState(history.state, '', startUrl); document.title = startTitle; true",
+      true,
+    );
+    await waitFor(async () => lastBurstUrl === urlBeforeBurst, "the last tab update to carry the URL after the burst");
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    stopUrlBurstWatch();
+    const urlBurstChanges = changedEventCount - changesBeforeUrlBurst;
+    if (urlBurstChanges > 20)
+      throw new Error(`A burst of 100 URL and title changes sent ${urlBurstChanges} tab updates.`);
     const oversizedEnvironment = await callBrowserTool(browser, "set_environment", {
       tabId: v2Tab.id,
       preset: "custom",
@@ -1786,7 +1802,10 @@ async function main(): Promise<void> {
       url: `${origin}/stalled-document`,
       timeoutMs: 500,
     });
-    if (stalledNavigation.success) throw new Error("V2 stalled navigation did not time out.");
+    if (!stalledNavigation.success || toolTextPayload(stalledNavigation)?.loading !== true)
+      throw new Error(
+        `V2 navigation to a committed document that still loads did not return it as loading: ${toolError(stalledNavigation)}`,
+      );
     const stalledSnapshotStartedAt = Date.now();
     const stalledSnapshot = await callBrowserTool(browser, "snapshot", { tabId: stalledTab.id });
     const stalledSnapshotMs = Date.now() - stalledSnapshotStartedAt;
@@ -1833,7 +1852,7 @@ async function main(): Promise<void> {
     }
     const timedNavigation = await callBrowserTool(browser, "navigate", {
       tabId: waitTab.id,
-      url: `${origin}/slow-document?serialized`,
+      url: `${origin}/stalled-image?uncommitted-navigation`,
       timeoutMs: 10,
     });
     if (timedNavigation.success || !toolError(timedNavigation).includes("timed out")) {
@@ -2173,7 +2192,10 @@ async function runStuckPageTakeoverScenario(browser: BrowserHost, origin: string
     contents.focus();
     await contents.executeJavaScript("document.querySelector('#code').focus()", true);
     for (const keyCode of ["4", "2"]) contents.sendInputEvent({ type: "char", keyCode });
-    return await contents.executeJavaScript("document.querySelector('#code').value", true);
+    const readCode = async (): Promise<string> =>
+      await contents.executeJavaScript("document.querySelector('#code').value", true);
+    await waitFor(async () => (await readCode()) === "42", "typed takeover code").catch(() => undefined);
+    return await readCode();
   };
   const stuck = await openTabWithContents(browser, `${origin}/takeover-stuck`, "smoke-thread", "smoke-bot");
   const healthy = await openTabWithContents(browser, `${origin}/takeover-healthy`, "smoke-thread", "smoke-bot");

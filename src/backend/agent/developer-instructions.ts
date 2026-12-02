@@ -360,6 +360,33 @@ export const SESSION_RELOAD_NOTE = [
   "</openbot_session_reload>",
 ].join("\n");
 
+const OPENBOT_STOP_START = "<openbot_stop>";
+
+export type OpenBotStop = "stalled" | "toolLoop" | "compaction" | "capacity" | "quiet" | "agent";
+
+export interface StopNote {
+  readonly text: string;
+}
+
+const OPENBOT_STOP_REASONS: Record<OpenBotStop, string> = {
+  stalled: "your provider sent nothing for a long time",
+  toolLoop: "the same tool call failed again and again",
+  compaction: "the compaction of your context did not end",
+  capacity: "your model was at capacity, so OpenBot moved the work to another model",
+  quiet: "you had called the no-update tool and sent nothing more",
+  agent: "the agent that sent you the request stopped that work",
+};
+
+export function openBotStopNote(stop: OpenBotStop): string {
+  return [
+    OPENBOT_STOP_START,
+    `OpenBot note, not a message from the user. OpenBot stopped a recent turn of yours because ${OPENBOT_STOP_REASONS[stop]}. The user did not stop it.`,
+    "A tool result that says the user interrupted, stopped or declined a call came from this stop, not from the user. Do not tell the user that they stopped or interrupted your work, and do not ask the user for permission to continue because of this stop.",
+    "An action that this stop ended possibly ran in part: check its result before you do it again. This note does not approve a risky action.",
+    "</openbot_stop>",
+  ].join("\n");
+}
+
 export function isTurnContextBlock(text: string): boolean {
   return [
     MEMORY_BLOCK_START,
@@ -371,12 +398,13 @@ export function isTurnContextBlock(text: string): boolean {
     STEER_NOTE_START,
     BACKGROUND_WAKE_START,
     SESSION_RELOAD_START,
+    OPENBOT_STOP_START,
   ].some((start) => text.startsWith(`${start}\n`));
 }
 
 export function withoutTurnContext(text: string): string {
   return text.replace(
-    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_turn_style|openbot_steer|openbot_background_wake|openbot_session_reload)>\n[\s\S]*?\n<\/\1>\n*)+/u,
+    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_turn_style|openbot_steer|openbot_background_wake|openbot_session_reload|openbot_stop)>\n[\s\S]*?\n<\/\1>\n*)+/u,
     "",
   );
 }
@@ -581,11 +609,9 @@ function memoryInstructions(
   enabled: boolean,
   options: Pick<DeveloperInstructionOptions, "memoryReview" | "skillRevision">,
 ): string[] {
-  const skills = `Keep reusable procedures in skills, with generic steps and no personal data; confirm before you uninstall a shared skill.${
-    options.skillRevision
-      ? " When the user corrects how you follow one of your local skills (id local-skill-…), or you fix a failed step of one, revise it in the same turn with openbot.revise_skill: change only that step, keep it generic, and tell the user in one sentence. Not for a one-time preference; to undo, publish the revision before."
-      : ""
-  }`;
+  const skills = options.skillRevision
+    ? "Keep reusable procedures in skills, with generic steps and no personal data; confirm before you uninstall a shared skill. When the user corrects how you follow one of your local skills (id local-skill-…), or you fix a failed step of one, revise it in the same turn with openbot.revise_skill: change only that step, keep it generic, and tell the user in one sentence. Not for a one-time preference; to undo, publish the revision before."
+    : "Save skills only if the user asks or agrees; generic steps, no private data; confirm before you uninstall a shared skill.";
   if (!enabled)
     return [
       "The user turned OpenBot memory off for you: you have no OpenBot saved memories, and openbot.search_memories, openbot.remember and openbot.forget_memory do not work. When an MCP app with memory tools is connected, such as Mem0, search it when a past preference, decision, or fact could help and before you ask the user to repeat one, and save durable preferences and facts there. When no memory app is connected and the user asks you to remember something, say that memory is off and that the user can turn on OpenBot memory in your settings or connect a memory app.",

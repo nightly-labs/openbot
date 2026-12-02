@@ -1,0 +1,148 @@
+import type {
+  EmailErrorCode,
+  EmailListPage,
+  EmailMessage,
+  EmailThread,
+  EmailThreadSummary,
+} from "@openbot/contracts/ipc";
+import { EMAIL_ADMIN_ROUTES, EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
+import { sourceText } from "@openbot/i18n/source";
+import { Effect } from "effect";
+import { EmailError } from "../email/email-operations";
+import {
+  parseEmailAccountInput,
+  parseEmailAccountPatch,
+  parseEmailAccountRef,
+  parseEmailChange,
+  parseEmailDetect,
+  parseEmailEnhance,
+  parseEmailList,
+  parseEmailSend,
+  parseEmailSettings,
+  parseEmailThread,
+} from "../ipc/email-inputs";
+import type { TeamApiEmail } from "./dependencies";
+import { HttpError } from "./http-error";
+import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
+import { readJson, requireAdmin, WEBRTC_FRAME_BODY_BUDGET } from "./request-helpers";
+
+const EMAIL_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_ROUTES));
+
+const EMAIL_ERROR_STATUS: Record<EmailErrorCode, number> = {
+  auth: 502,
+  "app-password": 502,
+  "oauth-only": 502,
+  network: 502,
+  tls: 502,
+  timeout: 502,
+  server: 502,
+  keywords: 400,
+  duplicate: 400,
+  missing: 404,
+};
+
+function parse<A>(decode: (value: unknown) => A, body: unknown): A {
+  try {
+    return decode(body);
+  } catch (error) {
+    throw new HttpError(400, error instanceof Error ? error.message : "Invalid email request.");
+  }
+}
+
+async function run<A>(operation: Effect.Effect<A, EmailError>): Promise<A> {
+  try {
+    return await Effect.runPromise(operation);
+  } catch (error) {
+    if (error instanceof EmailError) throw new HttpError(EMAIL_ERROR_STATUS[error.code], error.message);
+    throw error;
+  }
+}
+
+function bytesOf(value: unknown): number {
+  return Buffer.byteLength(JSON.stringify(value));
+}
+
+function fitted<A>(value: A): A {
+  if (bytesOf(value) > WEBRTC_FRAME_BODY_BUDGET) throw new HttpError(413, sourceText("error.email.tooLargeToSend"));
+  return value;
+}
+
+function cursorAfter(dropped: readonly EmailThreadSummary[], folderPath: string): number | null {
+  const uids = dropped.flatMap((thread) =>
+    thread.refs.filter((ref) => ref.folderPath === folderPath).map((ref) => ref.uid),
+  );
+  return uids.length === 0 ? null : Math.max(...uids) + 1;
+}
+
+function fittedList(page: EmailListPage, folderPath: string): EmailListPage {
+  let bytes = bytesOf(page);
+  if (bytes <= WEBRTC_FRAME_BODY_BUDGET) return page;
+  const threads = [...page.threads];
+  const dropped: EmailThreadSummary[] = [];
+  while (threads.length > 1 && bytes > WEBRTC_FRAME_BODY_BUDGET) {
+    const thread = threads.pop();
+    if (thread) dropped.push(thread);
+    bytes -= bytesOf(thread) + 1;
+  }
+  return fitted({ threads, next: cursorAfter(dropped, folderPath) ?? page.next });
+}
+
+function oldestIndex(messages: readonly EmailMessage[]): number {
+  return messages.reduce(
+    (oldest, message, index, all) =>
+      Date.parse(message.at) < Date.parse(all[oldest]?.at ?? message.at) ? index : oldest,
+    0,
+  );
+}
+
+function fittedThread(thread: EmailThread): EmailThread {
+  let bytes = bytesOf(thread);
+  if (bytes <= WEBRTC_FRAME_BODY_BUDGET) return thread;
+  const messages = [...thread.messages];
+  while (messages.length > 1 && bytes > WEBRTC_FRAME_BODY_BUDGET) {
+    const [dropped] = messages.splice(oldestIndex(messages), 1);
+    bytes -= bytesOf(dropped) + 1;
+  }
+  return fitted({ ...thread, messages });
+}
+
+export async function routeEmail(
+  context: TeamApiRequestContext,
+  email: TeamApiEmail | undefined,
+): Promise<RouteOutcome> {
+  const { method, url, capabilities, member, request, json } = context;
+  const path = url.pathname;
+  if (method !== "POST" || !EMAIL_PATHS.has(path)) return "unmatched";
+  if (!email || !capabilities.has(EMAIL_CAPABILITY)) throw new HttpError(400, sourceText("error.email.serverTooOld"));
+  if (EMAIL_ADMIN_ROUTES.has(path)) requireAdmin(member);
+  const body = await readJson(request);
+  switch (path) {
+    case EMAIL_ROUTES.settings:
+      return json(200, await run(email.settings()));
+    case EMAIL_ROUTES.setSettings:
+      return json(200, await run(email.setSettings(parse(parseEmailSettings, body))));
+    case EMAIL_ROUTES.overview:
+      return json(200, fitted(await run(email.overview())));
+    case EMAIL_ROUTES.detect:
+      return json(200, await run(email.detect(parse(parseEmailDetect, body))));
+    case EMAIL_ROUTES.addAccount:
+      return json(200, await run(email.addAccount(parse(parseEmailAccountInput, body))));
+    case EMAIL_ROUTES.updateAccount:
+      return json(200, await run(email.updateAccount(parse(parseEmailAccountPatch, body))));
+    case EMAIL_ROUTES.removeAccount:
+      return json(200, await run(email.removeAccount(parse(parseEmailAccountRef, body))));
+    case EMAIL_ROUTES.list: {
+      const input = parse(parseEmailList, body);
+      return json(200, fittedList(await run(email.list(input)), input.folderPath));
+    }
+    case EMAIL_ROUTES.thread:
+      return json(200, fittedThread(await run(email.thread(parse(parseEmailThread, body)))));
+    case EMAIL_ROUTES.apply:
+      return json(200, await run(email.apply(parse(parseEmailChange, body))));
+    case EMAIL_ROUTES.send:
+      return json(200, await run(email.send(parse(parseEmailSend, body))));
+    case EMAIL_ROUTES.enhance:
+      return json(200, await run(email.enhance(parse(parseEmailEnhance, body))));
+  }
+  return "unmatched";
+}

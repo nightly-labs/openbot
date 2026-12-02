@@ -25,6 +25,9 @@ export interface BillingServerLifecycleProps {
   running: boolean;
   statusLabel?: string;
   onAddStorage?: (() => void) | undefined;
+  onChangePlan?: (() => void) | undefined;
+  onMoveNow?: (() => void) | undefined;
+  onShowMove?: (() => void) | undefined;
   onWake?: (() => void) | undefined;
   cancelAtPeriodEnd: boolean;
   paidThrough: number;
@@ -112,6 +115,21 @@ export function BillingServerLifecycle(props: BillingServerLifecycleProps) {
                   });
                 }}
               >
+                <Show when={props.onChangePlan}>
+                  <DropdownMenu.Item onSelect={() => props.onChangePlan?.()}>
+                    {t("billing.action.changePlan")}
+                  </DropdownMenu.Item>
+                </Show>
+                <Show when={props.onMoveNow}>
+                  <DropdownMenu.Item onSelect={() => props.onMoveNow?.()}>
+                    {t("billing.action.moveNow")}
+                  </DropdownMenu.Item>
+                </Show>
+                <Show when={props.onShowMove}>
+                  <DropdownMenu.Item onSelect={() => props.onShowMove?.()}>
+                    {t("billing.action.showMove")}
+                  </DropdownMenu.Item>
+                </Show>
                 <Show when={props.onAddStorage}>
                   <DropdownMenu.Item onSelect={() => props.onAddStorage?.()}>
                     {t("billing.action.addStorage")}
