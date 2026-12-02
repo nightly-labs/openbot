@@ -178,7 +178,8 @@ export const messages = {
     "Agent działa z pełnym dostępem do komputera ze swojego obszaru roboczego i folderu współdzielonego.",
   "agentSettings.runtime.askNote":
     "Pyta cię, zanim użyje narzędzia OpenBot lub opublikuje witrynę, oraz gdy jego dostawca prosi o zgodę.",
-  "agentSettings.runtime.fullNote": "Działa bez pytania, z wyjątkiem pytań, które ci zadaje.",
+  "agentSettings.runtime.fullNote":
+    "Działa bez pytania, z wyjątkiem pytań, które ci zadaje, i postów w aplikacjach czatu.",
   "agentSettings.access.workspace": "Tylko obszar roboczy",
   "agentSettings.access.ask": "Najpierw pytaj",
   "agentSettings.access.full": "Pełny dostęp",

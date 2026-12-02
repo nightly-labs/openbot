@@ -332,7 +332,8 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.access.workspaceNote": "The agent works in its workspace and the shared folder on the host.",
   "mobile.agent.access.askNote":
     "The agent asks you before it uses an OpenBot tool or publishes a site, and when its provider asks for approval.",
-  "mobile.agent.access.fullNote": "The agent acts without asking, except for questions it puts to you.",
+  "mobile.agent.access.fullNote":
+    "The agent acts without asking, except for questions it puts to you and posts to chat apps.",
   "mobile.agent.access.fullTitle": "Give this agent full access?",
   "mobile.agent.access.askTitle": "Let this agent work outside its workspace?",
   "mobile.agent.access.fullBody":

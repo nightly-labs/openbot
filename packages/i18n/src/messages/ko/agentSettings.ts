@@ -151,7 +151,7 @@ export const messages = {
   "agentSettings.runtime.fullAccessNote": "에이전트가 워크스페이스와 공유 폴더에서 컴퓨터 전체 접근 권한으로 실행돼요.",
   "agentSettings.runtime.askNote":
     "OpenBot 도구를 사용하거나 사이트를 게시하기 전, 그리고 제공자가 승인을 요청할 때 먼저 물어봐요.",
-  "agentSettings.runtime.fullNote": "에이전트가 직접 묻는 질문을 제외하고는 묻지 않고 실행해요.",
+  "agentSettings.runtime.fullNote": "에이전트가 직접 묻는 질문과 채팅 앱 게시를 제외하고는 묻지 않고 실행해요.",
   "agentSettings.access.workspace": "워크스페이스만",
   "agentSettings.access.ask": "먼저 묻기",
   "agentSettings.access.full": "전체 접근",

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { basename } from "node:path";
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
 import { isNarrationItemId, showsNarration } from "@openbot/contracts/conversation-narration";
 import type {
@@ -16,8 +17,9 @@ import {
 } from "@openbot/contracts/ipc";
 import type { DiscordEmbed } from "@openbot/contracts/signal-protocol/discord-api";
 import { sourceText } from "@openbot/i18n/source";
-import { createOpenBotLogger } from "@openbot/logging";
+import { createOpenBotLogger, redactPostText } from "@openbot/logging";
 import { Deferred, Effect, Result, Schema, type Scope } from "effect";
+import type { ToolApprovalDecision } from "../agent/attention-registry";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
 import type { AttachmentOperationError } from "../attachment-effects";
 import { causeHelpers } from "../effect-boundary";
@@ -291,6 +293,7 @@ export class MessagingThreads {
   readonly #stopsBeforeStart = new Set<string>();
   readonly #finishedTurns = new Set<string>();
   readonly #progress = new Map<string, { id: string; texts: Set<string> }>();
+  readonly #placeNames = new Map<string, Map<string, string>>();
   readonly #guided = new Map<string, { sessionId: string; memories: string }>();
   readonly #prepared = new Map<
     string,
@@ -439,6 +442,7 @@ export class MessagingThreads {
     tool: string,
     args: unknown,
     openFiles: (paths: string[]) => Effect.Effect<MessagingAnswerFile[], AttachmentOperationError>,
+    approvePost?: (reason: string) => Effect.Effect<ToolApprovalDecision>,
   ): Effect.fn.Return<OpenBotToolResponse, AttachmentOperationError> {
     if (
       tool === "messaging_history" &&
@@ -477,6 +481,30 @@ export class MessagingThreads {
       if ("error" in read) return openBotToolFailure(read.error);
       return historyResult(read.history, "channel");
     }
+    if (call.tool === "messaging_post" && approvePost) {
+      const decision = yield* approvePost(
+        sourceText("status.agent.messagingPost", {
+          place: this.#placeNames.get(record.connectionId)?.get(call.place) ?? call.place,
+          workspace: `${record.workspaceName} (${PLATFORM_NAMES[record.platform]})`,
+          text: redactPostText(
+            [
+              call.text,
+              ...call.files.map((path) => basename(path)),
+              ...call.embeds.map((embed) => embed.title ?? embed.description ?? ""),
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          ),
+        }),
+      );
+      if (decision === "cancel")
+        return openBotToolResult({ status: "cancelled", next: "Nobody answered the card, so nothing was posted." });
+      if (decision !== "accept")
+        return openBotToolResult({
+          status: "declined",
+          next: "The user selected Deny, so nothing was posted. Do not post it another way, and do not ask again for this post.",
+        });
+    }
     const answer =
       call.tool === "messaging_list_places"
         ? yield* outbound.places(record.connectionId).pipe(
@@ -491,6 +519,8 @@ export class MessagingThreads {
             call.embeds,
           );
     if ("error" in answer) return openBotToolFailure(answer.error);
+    if ("places" in answer)
+      this.#placeNames.set(record.connectionId, new Map(answer.places.map((place) => [place.id, place.name])));
     if (!("posted" in answer) || !answer.ping) return openBotToolResult(answer);
     const { ping, ...result } = answer;
     const threadKey = call.tool === "messaging_post" ? (ping.threadKey ?? call.replyTo ?? result.messageId) : null;

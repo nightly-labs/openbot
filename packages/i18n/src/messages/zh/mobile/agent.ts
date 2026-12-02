@@ -325,7 +325,7 @@ export const messages = {
   "mobile.agent.access.autoApproveLocked": "该主机开启了极速模式，所有助手都会自动批准。",
   "mobile.agent.access.workspaceNote": "助手只能在主机上的工作区和共享文件夹中操作。",
   "mobile.agent.access.askNote": "助手使用 OpenBot 工具或发布站点前会先询问你，其服务商请求审批时也会询问。",
-  "mobile.agent.access.fullNote": "助手无需询问即可操作，除了它向你提出的问题。",
+  "mobile.agent.access.fullNote": "助手无需询问即可操作，除了它向你提出的问题和在聊天应用中发帖。",
   "mobile.agent.access.fullTitle": "给该助手完全访问权限？",
   "mobile.agent.access.askTitle": "允许该助手在工作区外操作？",
   "mobile.agent.access.fullBody":

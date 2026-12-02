@@ -157,7 +157,8 @@ export const messages = defineMessages("agentSettings", {
     "The agent runs with full computer access from its workspace and the shared folder.",
   "agentSettings.runtime.askNote":
     "It asks you before it uses an OpenBot tool or publishes a site, and when its provider asks for approval.",
-  "agentSettings.runtime.fullNote": "It acts without asking, except for questions it puts to you.",
+  "agentSettings.runtime.fullNote":
+    "It acts without asking, except for questions it puts to you and posts to chat apps.",
 
   "agentSettings.access.workspace": "Workspace only",
   "agentSettings.access.ask": "Ask first",
