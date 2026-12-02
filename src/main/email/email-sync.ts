@@ -399,7 +399,7 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
     start: () =>
       Effect.gen(function* () {
         if (loop) yield* Scope.close(loop, Exit.void);
-        const own = Scope.makeUnsafe();
+        const own = Scope.forkUnsafe(scope);
         loop = own;
         const tick = Effect.suspend(() => schedule(options.accountIds()));
         yield* Effect.forkIn(Effect.forever(Effect.andThen(tick, Effect.sleep(SYNC_MS))), own);
