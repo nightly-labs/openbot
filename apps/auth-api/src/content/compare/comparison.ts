@@ -36,11 +36,7 @@ export interface OpenBotPlan {
 export const OPENBOT_PLANS: readonly OpenBotPlan[] = [
   { provider: "codex", name: "ChatGPT", plan: "Your ChatGPT plan, through Codex." },
   { provider: "claude", name: "Claude", plan: "Your Claude plan, through Claude Code." },
-  {
-    provider: "antigravity",
-    name: "Gemini",
-    plan: "Google sign-in for interactive sessions. A Gemini API key for automated tasks.",
-  },
+  { provider: "antigravity", name: "Gemini", plan: "Google sign-in for interactive sessions. A Gemini API key for automated tasks." },
   { provider: "grok", name: "Grok", plan: "Your Grok account or an xAI API key." },
   { provider: "cursor", name: "Cursor", plan: "Your Cursor plan, or a Cursor API key." },
   { provider: "opencode", name: "OpenCode", plan: "Free models, or an OpenCode Go key." },
