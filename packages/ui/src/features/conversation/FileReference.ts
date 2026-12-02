@@ -31,7 +31,7 @@ const UNQUOTED_PATH_PATTERNS = [
 ];
 const QUOTED_PATH_PATTERN = /(["'`])([^"'`\r\n]+)\1/gu;
 const FILENAME_CHARACTER_PATTERN = /[\p{L}\p{N}_.-]/u;
-const FILE_NAME_PATTERN = /^(?:.*\.[\p{L}\p{N}_-]+|Dockerfile|Makefile)$/iu;
+const FILE_NAME_PATTERN = /^(?:.*\.[^.\s/\\]+|Dockerfile|Makefile)$/iu;
 const URL_PREFIX_PATTERN = /^(?:(?:https?:)?\/\/|[A-Za-z]:\/\/)/iu;
 
 export function messageFileReferences(body: string, attachments: AttachmentSummary[] = []): MessageFileReference[] {
