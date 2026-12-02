@@ -516,10 +516,12 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
       label={t("email.compose.replyTo", { name: senderName(target().to) })}
       initial={untrack(() => view.state.replies[key] ?? "")}
       initialFiles={untrack(() => view.state.replyFiles[key] ?? [])}
+      initialCc={untrack(() => view.state.replyCc[key] ?? [])}
       replyAll={replyAll()}
       files={fileHost()}
       onFilesChange={(files) => view.setReplyFiles(key, files)}
       onTextChange={(text) => view.setReply(key, text)}
+      onCcChange={(cc) => view.setReplyCc(key, cc)}
       voice={view.voice}
       suggest={suggester()}
       sendShortcut={view.sendShortcut()}
@@ -541,6 +543,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
             restore();
             view.setReply(key, draft.text);
             view.setReplyFiles(key, draft.attachments);
+            view.setReplyCc(key, draft.cc);
             if (view.data.selectedKey !== key) view.select(key);
           },
         );

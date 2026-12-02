@@ -58,6 +58,7 @@ interface EmailViewStore {
   dropTarget: string | null;
   replies: Record<string, string>;
   replyFiles: Record<string, DraftAttachment[]>;
+  replyCc: Record<string, string[]>;
 }
 
 export const INBOX_TARGET = "inbox";
@@ -100,6 +101,7 @@ export function createEmailView(
     dropTarget: null,
     replies: {},
     replyFiles: {},
+    replyCc: {},
   });
 
   const data = model.data;
@@ -262,6 +264,11 @@ export function createEmailView(
       if (files.length === 0) delete draft.replyFiles[key];
       else draft.replyFiles[key] = [...files];
     });
+  const setReplyCc = (key: string, cc: readonly string[]) =>
+    setState((draft) => {
+      if (cc.length === 0) delete draft.replyCc[key];
+      else draft.replyCc[key] = [...cc];
+    });
   onCleanup(() => {
     const ids = Object.values(untrack(() => state.replyFiles)).flatMap((files) => files.map((file) => file.id));
     if (ids.length > 0) model.discardFiles(ids);
@@ -270,6 +277,7 @@ export function createEmailView(
     setState((draft) => {
       delete draft.replies[key];
       delete draft.replyFiles[key];
+      delete draft.replyCc[key];
     });
   const toggleCollapsed = (accountId: string, path: string) => {
     const id = folderTarget(accountId, path);
@@ -474,6 +482,7 @@ export function createEmailView(
     openDraft,
     setReply,
     setReplyFiles,
+    setReplyCc,
     clearReply,
     toggleCollapsed,
     isCollapsed,

@@ -75,6 +75,7 @@ export function Composer(props: {
   onSend: (draft: EmailDraft, restore: () => void) => void;
   onDiscard?: () => void;
   onTextChange?: (text: string) => void;
+  onCcChange?: ((cc: string[]) => void) | undefined;
   voice?: EmailVoice | undefined;
   suggest?: EmailReplySuggester | undefined;
   sendShortcut?: SendShortcut | undefined;
@@ -83,8 +84,23 @@ export function Composer(props: {
   const [text, setTextSignal] = createSignal(untrack(() => props.initial));
   const [to, setTo] = createSignal(untrack(() => props.initialTo?.join(", ") ?? ""));
   const [subject, setSubject] = createSignal(untrack(() => props.initialSubject ?? ""));
-  const [cc, setCc] = createSignal(untrack(() => props.initialCc?.join(", ") ?? ""));
-  const [ccShown, setCcShown] = createSignal(untrack(() => (props.initialCc?.length ?? 0) > 0));
+  const ccLatest = {
+    text: untrack(() => props.initialCc?.join(", ") ?? ""),
+    shown: untrack(() => (props.initialCc?.length ?? 0) > 0),
+  };
+  const [cc, setCcSignal] = createSignal(ccLatest.text);
+  const [ccShown, setCcShownSignal] = createSignal(ccLatest.shown);
+  const reportCc = () => props.onCcChange?.(ccLatest.shown ? addressList(ccLatest.text) : []);
+  const setCc = (next: string) => {
+    ccLatest.text = next;
+    setCcSignal(next);
+    reportCc();
+  };
+  const setCcShown = (next: boolean) => {
+    ccLatest.shown = next;
+    setCcShownSignal(next);
+    reportCc();
+  };
   let toField: HTMLInputElement | undefined;
   let ccField: HTMLInputElement | undefined;
   let textField: HTMLTextAreaElement | undefined;
@@ -229,7 +245,11 @@ export function Composer(props: {
           setText(draft.text);
           files.restore(draft.attachments);
         });
-        if (!props.compose) setText("");
+        if (!props.compose) {
+          setText("");
+          setCc("");
+          setCcShown(false);
+        }
         setSuggestionsOpen(false);
       }}
     >
