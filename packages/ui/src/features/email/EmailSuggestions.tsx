@@ -79,6 +79,7 @@ export function SuggestionPanel(props: {
   let morph: Animation | undefined;
 
   const hasDraft = () => props.text().trim().length > 0;
+  const draftTooLong = () => props.text().length > EMAIL_LIMITS.dictation;
   const setDescribeChip = (element: HTMLButtonElement) => {
     describeChip = element;
   };
@@ -166,7 +167,7 @@ export function SuggestionPanel(props: {
   };
 
   const rewrite = async (style: EmailRewrite) => {
-    if (untrack(() => state.pending) !== null) return;
+    if (untrack(() => state.pending) !== null || untrack(draftTooLong)) return;
     const before = untrack(props.text);
     const instruction = style === "custom" ? untrack(() => state.instruction).trim() : "";
     const current = begin(style);
@@ -234,7 +235,8 @@ export function SuggestionPanel(props: {
   const loadingChoices = () => state.pending === "choices";
   const running = (style: EmailRewrite) => state.pending === style;
   const runningFlag = (style: EmailRewrite) => (running(style) ? "true" : "false");
-  const blocked = (style: EmailRewrite) => busy() && !running(style);
+  const blocked = (style: EmailRewrite) => (busy() && !running(style)) || draftTooLong();
+  const describeBlocked = () => busy() || (hasDraft() && draftTooLong());
   const groupLabel = () => (hasDraft() ? t("email.suggest.improve") : t("email.suggest.title"));
   const fieldLabel = () => (hasDraft() ? t("email.suggest.describeChange") : t("email.suggest.custom"));
   const spinnerLabel = () => (hasDraft() ? t("email.suggest.rewriting") : t("email.suggest.writingOne"));
@@ -247,7 +249,7 @@ export function SuggestionPanel(props: {
       variant="ghost"
       size="sm"
       class="email-suggest-chip"
-      disabled={busy()}
+      disabled={describeBlocked()}
       ref={setDescribeChip}
       onClick={expand}
     >
