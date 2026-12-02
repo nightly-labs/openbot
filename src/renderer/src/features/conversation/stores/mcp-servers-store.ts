@@ -32,15 +32,14 @@ export function createMcpServersStore(deps: McpServersStoreDeps) {
   const signInCardMessages = createMemo(() =>
     [...new Set(signInCardList().map((card) => card.messageId))].sort().join(","),
   );
+  const signInRefreshKey = createMemo(() => {
+    const cards = signInCardMessages();
+    const server = deps.props.server;
+    return cards ? `${cards}\0${server?.id ?? ""}\0${server?.connectionSequence ?? 0}` : "";
+  });
   createEffect(
-    () =>
-      [
-        signInCardMessages(),
-        deps.props.server?.id,
-        deps.props.server?.connectionSequence,
-        deps.props.refreshMcpSignIns,
-      ] as const,
-    ([key, , , refresh]) => {
+    () => [signInRefreshKey(), deps.props.refreshMcpSignIns] as const,
+    ([key, refresh]) => {
       if (key) refresh?.();
     },
   );
