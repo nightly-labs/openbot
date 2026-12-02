@@ -51,7 +51,12 @@ export interface LocalMcpSession {
   close(): void;
 }
 
-type TrafficKind = "connections" | "refusedWithoutHeader" | "refusedNotBearer" | "refusedWrongToken";
+type TrafficKind =
+  | "connections"
+  | "closedWithoutRequest"
+  | "refusedWithoutHeader"
+  | "refusedNotBearer"
+  | "refusedWrongToken";
 
 export type LocalMcpTrace = { [kind in TrafficKind]: number } & {
   port: number | null;
@@ -235,6 +240,7 @@ export class LocalMcpBridge {
           port: this.#port,
           connections: since("connections"),
           connectionsWithoutRequest: [...this.#silentSockets.values()].filter((at) => at >= from).length,
+          closedWithoutRequest: since("closedWithoutRequest"),
           refusedWithoutHeader: since("refusedWithoutHeader"),
           refusedNotBearer: since("refusedNotBearer"),
           refusedWrongToken: since("refusedWrongToken"),
@@ -519,7 +525,9 @@ export class LocalMcpBridge {
     server.on("connection", (socket: Socket) => {
       this.#countEvent("connections");
       silentSockets.set(socket, Date.now());
-      socket.once("close", () => silentSockets.delete(socket));
+      socket.once("close", () => {
+        if (silentSockets.delete(socket)) this.#countEvent("closedWithoutRequest");
+      });
     });
     server.on("request", (request: IncomingMessage) => silentSockets.delete(request.socket));
     return server;

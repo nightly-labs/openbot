@@ -194,6 +194,7 @@ describe("mcpSecretValues", () => {
           port: null,
           connections: 0,
           connectionsWithoutRequest: 0,
+          closedWithoutRequest: 0,
           refusedWithoutHeader: 0,
           refusedNotBearer: 0,
           refusedWrongToken: 0,
