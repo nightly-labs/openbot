@@ -182,7 +182,7 @@ export const messages = defineMessages("browser", {
     "The sign-in window is closed. Select Done to send the sign-in, or open the window again.",
   "browser.signIn.reopen": "Open the sign-in window",
   "browser.signIn.sending": "Sending to {server}…",
-  "browser.signIn.sent": "Signed in to {site} on {server}",
+  "browser.signIn.sent": "Sent the {site} sign-in to {server}",
   "browser.signIn.notFound": "OpenBot found no sign-in for {site}. Sign in in the window, then select Done.",
   "browser.signIn.failed": "OpenBot could not send the sign-in.",
   "browser.httpSignIn.title": "Sign in to {site}",
