@@ -207,18 +207,30 @@ const browser: AgentBrowserHost = {
   agentTab: () => null,
 };
 
-function memoryCredentials(): MessagingCredentials {
+interface MemoryCredentials extends MessagingCredentials {
+  hideReads(): void;
+  showReads(): void;
+}
+
+function memoryCredentials(): MemoryCredentials {
   const values = new Map<string, Record<string, string>>();
+  let readsHidden = false;
   return {
     keys: () => [...values.keys()],
-    status: (connectionId) => (values.has(connectionId) ? "saved" : "missing"),
-    get: (connectionId) => values.get(connectionId) ?? null,
+    status: (connectionId) => (readsHidden ? "unreadable" : values.has(connectionId) ? "saved" : "missing"),
+    get: (connectionId) => (readsHidden ? null : (values.get(connectionId) ?? null)),
     set: (connectionId, value) => Effect.sync(() => void values.set(connectionId, value)),
     clear: (connectionId) => Effect.sync(() => void values.delete(connectionId)),
     retain: (connectionIds) =>
       Effect.sync(() => {
         for (const key of values.keys()) if (!connectionIds.has(key)) values.delete(key);
       }),
+    hideReads: () => {
+      readsHidden = true;
+    },
+    showReads: () => {
+      readsHidden = false;
+    },
   };
 }
 
@@ -480,6 +492,19 @@ try {
       return { workspaceId: conn.workspaceId, state: conn.state };
     });
 
+    await step("8b. An inbound message leaves context in the current process", async () => {
+      const before = server.sentMessages.length;
+      server.pushUpdateRaw(
+        `{"ret":0,"get_updates_buf":"buf-before-disconnect","msgs":[{"message_id":"7533028726268610999","from_user_id":"${SENDER_ID}","message_type":${WECHAT_MESSAGE_TYPE.USER},"context_token":"ctx-before-disconnect","item_list":[{"type":1,"text_item":{"text":"context before disconnect"}}]}]}`,
+      );
+      const reply = await until(
+        () => server.sentMessages.slice(before).find((message) => message.toUserId === SENDER_ID),
+        "orchestrator reply stores context",
+      );
+      assert.equal(reply.contextToken, "ctx-before-disconnect");
+      return { contextStored: true };
+    });
+
     await step("9. Stale token (-14) marks connection invalid_token", async () => {
       server.pushUpdateRaw(JSON.stringify({ ret: 0, errcode: WECHAT_STALE_TOKEN_ERRCODE, errmsg: "expired" }));
       const invalid = await until(
@@ -491,7 +516,7 @@ try {
     });
 
     await step(
-      "10. Disconnect clears credentials, disables connection, and removes orphaned orchestrator",
+      "10. Disconnect clears credentials and context even when credential reads fail, and removes orphaned orchestrator",
       async () => {
         const beforeAgents = agents.listAgents().length;
         const orchestrator = messaging
@@ -500,12 +525,22 @@ try {
         for (const link of agents.messaging.store.links(orchestrator ?? "")) {
           await runCauseEffect(agents.messaging.stop(link.linkId, SENDER_ID));
         }
-        await runCauseEffect(messaging.disconnectWeChatAccount(BOT_ID));
+        credentials.hideReads();
+        try {
+          await runCauseEffect(messaging.disconnectWeChatAccount(BOT_ID));
+        } finally {
+          credentials.showReads();
+        }
         const conn = messaging.wechatOverview().connections.find((c) => c.workspaceId === BOT_ID);
         assert.equal(conn, undefined);
         assert.equal(credentials.keys().length, 0);
         assert.equal(agents.listAgents().length, beforeAgents - 1);
-        return { removedFromOverview: true, credentialsCleared: true, orchestratorDeleted: true };
+        return {
+          removedFromOverview: true,
+          credentialsCleared: true,
+          readFailureCleared: true,
+          orchestratorDeleted: true,
+        };
       },
     );
 

@@ -398,7 +398,7 @@ export class MessagingService {
     const values = this.#credentials.get(record.connectionId);
     yield* this.#stopConnection(record.connectionId);
     yield* messagingStep(() => this.#threads.history.forget(record.connectionId));
-    this.#drivers.get("wechat")?.forgetConnection?.(values ?? {});
+    this.#drivers.get("wechat")?.forgetConnection?.(values ?? { wechatBotId: record.workspaceId });
     yield* this.#credentials.clear(record.connectionId);
     yield* messagingStep(() =>
       this.#threads.store.updateConnection(record.connectionId, { enabled: false, lastErrorCode: null }),
