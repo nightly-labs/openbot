@@ -366,6 +366,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Показывать страницу CRM владельцам и администраторам, разрешить агентам читать CRM и синхронизировать Stripe. При выключении данные сохраняются.",
+  "server.settings.experimentalEmail": "Почта",
+  "server.settings.experimentalEmailDescription":
+    "Показывать страницу «Почта» всем участникам и проверять ящики на новые письма. При выключении учётные записи сохраняются.",
   "server.settings.agentDefaultsTitle": "Настройки агентов по умолчанию",
   "server.settings.threadsCard": "Ветки и часовой пояс",
   "server.settings.creditsCard": "Кредиты",

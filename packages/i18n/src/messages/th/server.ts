@@ -343,6 +343,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "แสดงหน้า CRM ให้เจ้าของและผู้ดูแล ให้เอเจนต์อ่าน CRM และซิงค์ Stripe เมื่อปิด ข้อมูลจะยังคงอยู่",
+  "server.settings.experimentalEmail": "อีเมล",
+  "server.settings.experimentalEmailDescription":
+    "แสดงหน้าอีเมลให้สมาชิกทุกคน และตรวจหาอีเมลใหม่ในกล่องจดหมาย เมื่อปิด บัญชีจะยังคงอยู่",
   "server.settings.agentDefaultsTitle": "ค่าเริ่มต้นของเอเจนต์",
   "server.settings.threadsCard": "เธรดและเขตเวลา",
   "server.settings.creditsCard": "เครดิต",
