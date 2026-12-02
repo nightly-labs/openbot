@@ -645,6 +645,9 @@ All notable changes to OpenBot will be documented here. The project follows
 - A Claude agent turn that stops in a tool no longer stays open for hours. When an OpenBot tool gets no answer for 60 minutes, OpenBot stops that tool call and tells Claude that it failed, so Claude can continue the task in the same turn. When Claude then sends nothing, or a tool only sends "still running" signals for 60 minutes, OpenBot ends the turn and tells the user that Claude stopped responding. Later routine runs and incoming messages then start again. A turn that waits for the user, for example for an approval or an answer, stays open as before.
 - On Windows, deleting an OpenCode or Gemini (Antigravity) agent that uses an MCP app no longer fails each time with "Another program still uses this agent's folder". Before, a stopped MCP app could keep a hidden process in the agent's folder until you restarted the computer.
 - Opening a channel question or approval from the Dynamic Island now opens the channel that has the card. Before, it opened the agent's own chat, where the card was not shown.
+- A routine run with nothing to report no longer shows the internal text `[[no-update]]` in the chat while the
+  agent writes it. Before, the text showed as a message until the run ended, most often with Gemini
+  (Antigravity) agents. When the agent runs on a joined server, the server must also be on the new version.
 
 ### Security
 
