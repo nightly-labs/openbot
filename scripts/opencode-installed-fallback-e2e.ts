@@ -48,6 +48,10 @@ interface Report {
     savedChoices: number;
     installedChosen?: { installedStarts: number; savedChoices: number };
   };
+  savedBrokenChoice?: {
+    row: RowReport;
+    copyChosen?: { row: RowReport; starts: string[] };
+  };
 }
 
 const report: Report = { passed: false };
@@ -66,7 +70,7 @@ async function waitFor(label: string, check: () => boolean | Promise<boolean>): 
 
 async function withOpenCode(
   installedVersion: string,
-  failing: { copy: boolean; installed: boolean },
+  failing: { copy: boolean; installed: boolean; chosen?: boolean },
   run: (context: {
     providers: ProviderRuntime;
     row: () => RowReport;
@@ -118,6 +122,7 @@ async function withOpenCode(
     preferredProvider: "opencode",
     clientFactory: null,
     bundledExecutables: { opencode: copyExecutable },
+    installedCliProviders: failing.chosen ? ["opencode"] : [],
     saveInstalledCliChoice: () =>
       Effect.sync(() => {
         savedChoices += 1;
@@ -209,6 +214,24 @@ try {
         savedChoices: savedChoices(),
       };
       assert.equal(savedChoices(), 1, "the user's choice is saved");
+    },
+  );
+
+  await withOpenCode(
+    INSTALLED_BROKEN_LAUNCHER,
+    { copy: false, installed: true, chosen: true },
+    async ({ providers, row, starts }) => {
+      await runCauseEffect(providers.ensureProvider("opencode").pipe(Effect.ignore));
+      await waitFor("the chosen installed CLI to fail", () => row().state === "error");
+      report.savedBrokenChoice = { row: row() };
+      assert.equal(row().cliSource, "system", "the saved choice runs the installed CLI");
+      assert.equal(row().otherCliVersion, COPY, "the row offers OpenBot's version back");
+
+      await runCauseEffect(providers.chooseInstalledCli("opencode", false));
+      await waitFor("OpenBot's copy to run", () => row().state === "available");
+      report.savedBrokenChoice.copyChosen = { row: row(), starts: await starts() };
+      assert.equal(row().cliSource, "managed");
+      assert.equal(row().version, COPY);
     },
   );
   report.passed = true;
