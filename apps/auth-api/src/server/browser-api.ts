@@ -1,5 +1,10 @@
 import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
-import { parseBillingPortalRequest, parseBillingStorageRequest } from "@openbot/contracts/billing";
+import {
+  parseBillingPlanChangeRequest,
+  parseBillingPlanMoveRequest,
+  parseBillingPortalRequest,
+  parseBillingStorageRequest,
+} from "@openbot/contracts/billing";
 import { parseBillingDetailsRequest } from "@openbot/contracts/billing-details";
 import { WEB_APP_COMPANY_SIGN_IN_ERROR_PARAM } from "@openbot/contracts/company-sign-in";
 import {
@@ -113,6 +118,9 @@ export interface BrowserApiServices {
     | "getState"
     | "createPortal"
     | "buyStorage"
+    | "previewPlanChange"
+    | "changePlan"
+    | "requestPlanMove"
     | "getBillingDetails"
     | "setBillingDetails"
     | "license"
@@ -525,6 +533,22 @@ const handleBilling = Effect.fn("BrowserApi.handleBilling")(function* (
     const input = parseBillingStorageRequest(yield* readJsonObject(request));
     if (!input) return failure(400, "invalid_billing_request", "The billing request is invalid.");
     return json(yield* billing.buyStorage(user.id, input));
+  }
+  if (path === "v1/me/billing/plan/move" && request.method === "POST") {
+    if (!billing) return failure(503, "billing_unavailable", "Billing is not available.");
+    const input = parseBillingPlanMoveRequest(yield* readJsonObject(request));
+    if (!input) return failure(400, "invalid_billing_request", "The billing request is invalid.");
+    return json(yield* billing.requestPlanMove(user.id, input));
+  }
+  if ((path === "v1/me/billing/plan" || path === "v1/me/billing/plan/preview") && request.method === "POST") {
+    if (!billing) return failure(503, "billing_unavailable", "Billing is not available.");
+    const input = parseBillingPlanChangeRequest(yield* readJsonObject(request));
+    if (!input) return failure(400, "invalid_billing_request", "The billing request is invalid.");
+    return json(
+      path === "v1/me/billing/plan"
+        ? yield* billing.changePlan(user.id, input)
+        : yield* billing.previewPlanChange(user.id, input),
+    );
   }
   if (path === "v1/me/license" && request.method === "GET")
     return json(billing ? yield* billing.license.getState(user.id) : LICENSE_UNAVAILABLE_STATE);

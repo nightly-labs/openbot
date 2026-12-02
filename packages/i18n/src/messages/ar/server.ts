@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "لم يبدأ {name} في الوقت المحدد",
   "server.connection.sleeping": "{name} في وضع السكون",
   "server.connection.waking": "جارٍ بدء {name}",
+  "server.connection.moving": "جارٍ نقل {name} إلى {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "يحدّ مزوّد الخدمة السحابية من عمليات البدء الجديدة الآن. سيعيد OpenBot المحاولة قريبًا.",
@@ -203,6 +204,8 @@ export const messages = {
   "server.hosted.detail.create.key": "جارٍ إضافة مفتاح تسجيل دخول لمرة واحدة",
   "server.hosted.detail.start.boot": "جارٍ تشغيل الجهاز",
   "server.hosted.detail.start.restore": "جارٍ استعادة البيانات",
+  "server.hosted.detail.start.moveSave": "جارٍ حفظ بياناتك",
+  "server.hosted.detail.start.moveCopy": "جارٍ نسخ البيانات إلى الجهاز الجديد",
   "server.hosted.detail.start.app": "جارٍ بدء OpenBot",
   "server.hosted.detail.start.wait": "بانتظار استجابة OpenBot",
   "server.hosted.detail.connect.signIn": "جارٍ تسجيل الدخول باسمك",

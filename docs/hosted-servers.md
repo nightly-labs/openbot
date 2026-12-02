@@ -302,7 +302,8 @@ when a server is idle or boat stops a sandbox; and `error` and `deleted`. The Wo
    report for 7 minutes (a server in use reports each 5 minutes). A server that stops for no use,
    or that was not running at the plan change, gets the new machine at its next resume. When the data does not fit a smaller machine, boat refuses it
    (`409 type_too_small`); the server then starts on its old machine, and the Worker does not try
-   again until the next plan change.
+   again until the next plan change. A server on a pool VPS whose plan needs a larger VPS moves to a
+   VPS of that plan: see [Move to the VPS of a new plan](#move-to-the-vps-of-a-new-plan).
 9. **Restart.** The owner or an admin selects Restart server in the server menu, above Leave or
    Delete. The account host list (`GET /v2/remote/hosts/`) marks each hosted server with
    `hosted: true` while its plan is active, so the clients of an admin know where to show it.
@@ -1474,7 +1475,7 @@ writes `observed_state`:
 | No use for 15 minutes | Nothing. The server runs all the time. | Nothing. |
 | A client or a connector event asks for a start | Nothing. | Nothing. |
 | The server reports its use | Stores `last_active_at` and `next_run_at`. | Nothing. |
-| The plan changes | Sets `size` at once. | Nothing: each pool server has the same size. |
+| The plan changes | Sets `size` at once. | When the plan needs a larger VPS, `sync` moves the server ([Move to the VPS of a new plan](#move-to-the-vps-of-a-new-plan)). |
 | The plan ends | Sets `desired_state = 'stopped'`, `observed_error = 'plan_ended'` and `plan_ended_at`. A start request gets `402 plan_required`. | Stop `openbot.service`, then write `observed_state = 'stopped'`. Until then the server still runs. |
 | The owner renews | Sets `desired_state = 'running'` and clears the error. `plan_ended_at` stays. | Start `openbot.service`, then write `observed_state = 'running'`. |
 | 14 days after the plan ended, with no open subscription | Reads the subscription at Stripe, then deletes the server as the owner does. | As for a delete. |
@@ -1745,11 +1746,9 @@ The VPS is not the same machine as the sandbox:
   measured. The VPS 1 (4 vCPU, 6 GB, 100 GB, EUR 4.49 a month in AMS-01) is from the order API
   (`GET /ordering/v1/products/vps?location=AMS-01`, 2026-11-13); its disk is not measured either. The
   22 GB is from the boat servers; it is not used for a VPS host with `storage-user-files-v1`.
-- Move a Pro server to a VPS 3. A plan change does not change the machine of a moved server. After a
-  change to Pro, a server on a VPS 2 shows 150 GB at once and has about 28 GB of disk above that,
-  until the operator moves it to a VPS 3. Nothing tells the operator about the plan change: look for
-  `plan = 'pro'` rows whose machine is a VPS 2. A change up from Starter on a VPS 1 is worse: a
-  Standard server shows 75 GB on a 100 GB disk. Move it to a VPS 2 soon.
+- A change up to Standard or Pro on a smaller VPS shows the plan storage at once, also before the move.
+  `sync` moves the server to a VPS of the plan when no one uses it
+  ([Move to the VPS of a new plan](#move-to-the-vps-of-a-new-plan)). A change down keeps the larger VPS.
 - Settings shows the vCPU and the memory of the row `size`, and the upgrade dialog shows the memory of the
   boat size of the plan (`HOSTED_BOAT_PLAN_SIZE`), also for a moved server. A VPS has more: the VPS 2 in FRA-01 showed 6 vCPU and 16 GiB.
 - After the owner deletes the server, OpenBot still runs on the VPS with a session that is ended. It
@@ -1911,6 +1910,117 @@ Not confirmed for Leaseweb:
 - `resetPassword`, which needs the guest agent, and a custom image for a VPS;
 - why the start after `detachIso` took 173 seconds;
 - WebRTC with a rule set that also filters incoming connections.
+
+### Move to the VPS of a new plan
+
+Leaseweb has no API to resize a VPS: `PUT /publicCloud/v1/vps/{id}` changes only the reference, and
+`POST /publicCloud/v1/vps/{id}/upgrade` answers `403` to each API key of the operator (pool-test-01,
+2026-12-01). The Customer Portal can upgrade a VPS by hand, but not down. Thus a server whose plan needs a
+larger VPS moves to a ready VPS of the pool, through the B2 archive of
+[Archive of an ended pool server](#archive-of-an-ended-pool-server). A change down keeps the larger VPS
+(developer default, 2026-12-01): its data can be larger than the smaller disk.
+
+`sync` selects a server that has `desired_state = 'running'`, no deletion date, a VPS in
+`operator_hosts` whose `product` is smaller than the product of its plan, and no use for 7 minutes
+(`MOVE_AFTER_NO_USE_MS`), or a move that it started before. It moves the server only when the pool has a
+ready VPS of the plan in the locations of its currency.
+
+The archive has `/home/user` and `/srv/openbot-hosted`: the database, the agents and their files, the
+vault and the other encrypted stores, the sign-ins of the providers, the browser profiles, and the GNOME
+keyring with its password, which hold the key of the encrypted stores. It does not have caches, provider
+runtime downloads, systemd units, Docker, or files outside these folders. The customer user has no
+`sudo` on a pool VPS, so it cannot make them. As a safety net, `sync` first runs
+`move-from-boat.sh packages` and counts the Docker containers on the old VPS. When it finds a unit of the
+customer, a folder with files of `user` outside these paths, or a container, or the check does not
+complete, the server stays on the old VPS and `sync` logs a warning to examine it by hand. Then:
+
+1. It sets `move_started_at` (migration 0094) and `observed_state = 'stopping'`, and stops OpenBot with
+   the pre-stop file set. Clients show "Moving <server> to <plan>" with the step "Saving your data".
+2. It uploads the archive as for an ended plan. The archive row has `plan_ended_at = move_started_at`, so
+   it is kept for 14 days at most. The restore sets `restored_at`, and the next `sync --apply` deletes it.
+3. It sets `operator_host = NULL` and `observed_state = 'awaiting_payment'`. The open plan makes the
+   Worker cron (after `STUCK_AFTER_MS`) restore the archive on a ready VPS of the plan, as for a renewal.
+   Clients show the step "Copying data to the new machine".
+4. It erases the old VPS and gives it back to the pool, and posts a `🚚 Moved` alert.
+5. The restore report of the new VPS sets `observed_state = 'running'` and clears `move_started_at`.
+
+When a step before 3 fails, `sync` clears `move_started_at`, starts OpenBot again on the old VPS, and
+deletes an archive that it stored. The server is offline for the save, the wait for the cron, the
+download and the start. `sync` does not start OpenBot on a server with `move_started_at`, so a move that
+stopped half way stays offline until the next `sync` continues it.
+
+The billing state of a hosted server whose VPS is smaller than its plan has `move: "pending"`. After an
+upgrade, the plan dialog offers "Move now", and the server menu has "Move to the bigger machine now".
+Both call `POST /v1/me/billing/plan/move`, which sets `move_requested_at` (migration 0096); the state is
+then `move: "requested"`. `sync` and `leaseweb-pool.ts moves` move a requested server without the wait
+for no use, and clear `move_requested_at` when they set `move_started_at`. `moves` runs only the plan
+moves, for a schedule of one to two minutes. Where that schedule runs is not decided yet.
+
+The Worker sends `movingTo` (the plan) in the server list and in the status while `move_started_at` is
+set and the server does not run. `hostedStartStep` gives `move_save` before the archive and `move_copy`
+during the restore. A client from before this change shows "Starting" and "Restoring data".
+
+`bun run test:hosted-pool-restore` checks the status of each step, the restore on a VPS of the new plan,
+and the end of the move.
+
+`scripts/hosting/pool-move-e2e.ts` moves a real server between two `pool-test-<NN>` machines of the test
+Worker, with Stripe test mode. Run each phase with `.env.dev` and the Cloudflare token of
+`.env.production`; `leaseweb-pool.ts --env=test` runs with `.env.production`:
+
+1. `leaseweb-pool.ts prepare <VPS01> <VPS02> --reinstall --env=test --apply`.
+2. `pool-move-e2e.ts start --from=<VPS01> --address=<IPv4>` orders a Starter server and pays it. The test
+   Worker has no Stripe webhook, so the script sends the Stripe events of its customer, signed with
+   `STRIPE_WEBHOOK_SECRET`. It writes a marker file and test sign-ins of Codex, Claude and Gemini, and
+   saves the hashes of the encrypted stores. It decrypts the watch key that OpenBot encrypted with the
+   keyring (`pool-move-secrets.sh` unlocks a copy of the keyring in its own D-Bus session) and saves only
+   the hash. `--resume` continues a run that stopped.
+3. `pool-move-e2e.ts upgrade` changes the plan to Standard through `/v1/me/billing/plan`.
+4. `leaseweb-pool.ts sync --env=test --apply` moves the server.
+5. `pool-move-e2e.ts verify --to=<VPS02> --address=<IPv4>` checks the steps in the server list, the
+   restore, the marker, the sign-ins, the stores, and the decrypt with the moved keyring.
+6. `pool-move-e2e.ts cleanup` cancels the subscription and deletes the server.
+
+The report is `.openbot-build/pool-move-e2e/report.json`. In test mode, `leaseweb-pool.ts` does not change
+the reference of a `pool-test-<NN>` machine and sends no alert. The first run passed on 2026-12-02: the
+upgrade charged 19.99 EUR, the archive was 139 MB, and the server was offline for about 2.5 minutes.
+
+### Self-serve plan change
+
+The owner changes the plan of a hosted server in Billing > server menu > Change plan. The dialog shows
+the plan grid of Add server in the billing interval of the subscription; it does not change the
+interval or the currency. The Worker lists the price of each plan in `planOptions` of the billing state
+for a subscription that is active, renews, and belongs to a hosted server that is not deleted. The price
+includes the storage add-on of the same tier for that plan.
+
+- `POST /v1/me/billing/plan/preview` (`BillingService.previewPlanChange`) returns `upgrade`,
+  `downgrade` or `keep`. For an upgrade it asks Stripe for `POST /v1/invoices/create_preview` with
+  `proration_behavior=always_invoice` and a `proration_date` of now. It returns the charge for the rest
+  of the period, the credit for the unused current plan, the tax, the amount due and the
+  `prorationDate`.
+- `POST /v1/me/billing/plan` (`BillingService.changePlan`) changes the plan:
+  - Upgrade: it swaps the price of the server item (and of the storage item) with
+    `proration_behavior=always_invoice`, the `prorationDate` of the preview and
+    `payment_behavior=error_if_incomplete`. The charge is the previewed amount. A quote older than
+    30 minutes gives `409 plan_change_quote_expired`; a failed payment gives `402 plan_change_payment_failed`
+    and no change. The subscription sync then sets the new plan, and the move to a VPS of that plan
+    starts as [Move to the VPS of a new plan](#move-to-the-vps-of-a-new-plan) says.
+  - Downgrade: it makes a subscription schedule from the subscription with two phases: the current items
+    until the period end, then the items of the smaller plan, with `end_behavior=release`. It stores the
+    plan in `billing_subscriptions.scheduled_plan` (migration 0095), and Billing shows "<plan> from
+    <date>". No charge and no credit. The server keeps its VPS.
+  - Keep (the current plan while a downgrade waits): it releases the schedule and clears
+    `scheduled_plan`. An upgrade also releases a schedule first.
+- The subscription sync clears `scheduled_plan` when the subscription has no schedule or its plan is the
+  scheduled plan.
+
+The desktop calls these routes through the IPC channels `billing:preview-plan-change` and
+`billing:change-plan`; the web client uses `/api/browser/v1/me/billing/plan` and `.../plan/preview`. It is
+an account action, not a host feature, so it needs no Team API route. The mobile app only reads billing
+and has no plan change.
+
+The `plan-change-self-serve` scenario of `scripts/stripe-flows-e2e.ts` checks the plan list, the preview,
+the refused old quote, the charge of the upgrade, the scheduled downgrade, keep, and the downgrade at the
+renewal.
 
 ### Storage tiers
 
