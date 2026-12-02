@@ -2719,13 +2719,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   };
   const refreshMcpSignInsFromChat = () => {
     const serverId = server()?.id;
-    if (!serverId) return;
+    if (!serverId || !remoteMcpSignIn(server())) return;
     const read = ++mcpSignInsRead;
     void marketplaceCalls.mcp
       .listMcpSignIns(serverId)
-      .then(mcpSignInRecord, () => ({}))
+      .then(mcpSignInRecord, () => null)
       .then((states) => {
-        if (read === mcpSignInsRead) setMcpSignIns({ serverId, states });
+        if (read !== mcpSignInsRead) return;
+        const known = mcpSignIns();
+        setMcpSignIns({ serverId, states: states ?? (known?.serverId === serverId ? known.states : {}) });
       });
   };
   const offlineUpsell = createHostedUpsellOffline(() => workspace.state.hostOffline);
