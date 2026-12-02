@@ -463,12 +463,6 @@ const ACCOUNT_WORDS = ["account", "subscription"];
 
 const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   {
-    title: "Switch server",
-    place: `On a computer: ${SERVER_BUTTON}. It shows the picture of the open server. Click it, then click a server in Servers. Ctrl+1 to Ctrl+9 (Command+1 to Command+9 on a Mac) open the servers in that order. In that menu, Server layout > Server rail shows all servers as a list on the left instead.`,
-    about: "Each server has its own agents, chats and settings. The desktop app shows one server at a time.",
-    words: "switch change select pick list menu rail layout joined other",
-  },
-  {
     title: "Add a server",
     place:
       "On a computer: the server button at the bottom of the narrow bar on the left, below Settings (Open server menu for <server name>) > Add a server, or Add remote server when no plans show. In the Server rail layout, use the + button at the bottom of the server list instead; with plans, it opens Add a server directly. Add a server opens Run OpenBot 24/7 on an external server, with hosted server plans. In it, Other options > New server on another computer gives one install command for a Linux computer or VPS that the user owns (Ubuntu 24.04 or 26.04). When no plans show, New server on another computer is in that menu itself. New server on another computer is only in the desktop app, not in the browser at openbot.run/app. On the phone app: Servers > Add a server, for a hosted server.",
@@ -536,6 +530,12 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
       "Only the owner or an admin changes these rows; a member asks the owner. How many threads of an agent run at the same time; the others wait. An agent's Parallel threads on Default uses the server's Parallel threads per agent, which is 4 until it is changed. Parallel threads per agent applies to each agent with no limit of its own, and Threads at the same time limits all agent threads of the server; more threads use more memory. A provider that runs one turn at a time runs one thread at a time.",
     words: "parallel concurrent concurrency simultaneous simultaneously threads task tasks",
     foundWithoutServerWord: ["parallel", "concurrent", "concurrency", "simultaneous", "simultaneously"],
+  },
+  {
+    title: "Switch server",
+    place: `On a computer: ${SERVER_BUTTON}. It shows the picture of the open server. Click it, then click a server in Servers. Ctrl+1 to Ctrl+9 (Command+1 to Command+9 on a Mac) open the servers in that order. In that menu, Server layout > Server rail shows all servers as a list on the left instead.`,
+    about: "Each server has its own agents, chats and settings. The desktop app shows one server at a time.",
+    words: "switch change select pick list menu rail layout other",
   },
 ];
 
