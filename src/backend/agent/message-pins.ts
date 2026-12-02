@@ -1,3 +1,5 @@
+import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
+import { isNarrationItemId } from "@openbot/contracts/conversation-narration";
 import {
   type ConversationMessage,
   MESSAGE_PIN_TEXT_LIMIT,
@@ -84,16 +86,16 @@ export class MessagePins {
   ): ConversationMessage | null {
     if (!this.#pinnableThread(agentId, threadId)) return null;
     const database = this.#store.database;
-    return (
-      database
-        .threadMessagesContaining(threadId, quote, QUOTE_MATCH_LIMIT)
-        .find(
-          (message) =>
-            canPin(message) &&
-            !options.exclude.has(message.id) &&
-            (options.pinned || database.threadMessagePinner(threadId, message.id) !== null),
-        ) ?? null
-    );
+    const provider = this.#store.list().find((candidate) => candidate.id === agentId)?.provider;
+    const matches = (message: ConversationMessage) =>
+      canPin(message) &&
+      !options.exclude.has(message.id) &&
+      (options.pinned ? shownInChat(message, provider) : database.threadMessagePinner(threadId, message.id) !== null);
+    for (let offset = 0; ; offset += QUOTE_MATCH_LIMIT) {
+      const page = database.threadMessagesContaining(threadId, quote, QUOTE_MATCH_LIMIT, offset);
+      const match = page.find(matches);
+      if (match || page.length < QUOTE_MATCH_LIMIT) return match ?? null;
+    }
   }
 
   readonly setByAgent = Effect.fn("MessagePins.setByAgent")(function* (
@@ -162,6 +164,10 @@ export class MessagePins {
 
 function canPin(message: ConversationMessage): boolean {
   return message.author !== "system" && message.status !== "streaming";
+}
+
+function shownInChat(message: ConversationMessage, provider: AgentProviderRef | undefined): boolean {
+  return message.itemType !== "commentary" || isNarrationItemId(message.id, provider);
 }
 
 function pinnedMessage(

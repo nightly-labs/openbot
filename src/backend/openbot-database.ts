@@ -432,8 +432,8 @@ export class OpenBotDatabase {
     unpinThreadMessage(this.connection, threadId, messageId);
   }
 
-  threadMessagesContaining(threadId: string, quote: string, limit: number): ConversationMessage[] {
-    return threadMessagesContaining(this.connection, threadId, quote, limit);
+  threadMessagesContaining(threadId: string, quote: string, limit: number, offset: number): ConversationMessage[] {
+    return threadMessagesContaining(this.connection, threadId, quote, limit, offset);
   }
 
   upsertProviderHistoryMessage(input: {
