@@ -27,14 +27,21 @@ const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
 const FAKE_CODEX = `#!/usr/bin/env node
-const { writeFileSync } = require("node:fs");
+const { readFileSync, writeFileSync } = require("node:fs");
 if (process.argv.includes("--version")) {
   process.stdout.write("codex-cli 0.172.0\\n");
   process.exit(0);
 }
 const config = { config: { mcp_servers: {} }, layers: [] };
 let buffer = "";
-const inputs = [];
+const readInputs = () => {
+  try {
+    return JSON.parse(readFileSync(process.env.FAKE_CODEX_TURN_LOG, "utf8"));
+  } catch {
+    return [];
+  }
+};
+const inputs = readInputs();
 process.stdout.on("error", (error) => {
   if (error.code === "EPIPE") process.exit(0);
   throw error;
@@ -62,8 +69,8 @@ const finish = (threadId, turnId, text) => {
 };
 async function runTurn(threadId, turnId, input) {
   const seen = (marker) => input.includes(marker);
-  const facts = { a: seen("RESULT_A"), b: seen("RESULT_B"), c: seen("RESULT_C"), framed: seen("Subagent report from OpenBot") };
-  if (inputs.length === 1) {
+  const facts = { a: seen("RESULT_A"), b: seen("RESULT_B"), c: seen("RESULT_C"), d: seen("RESULT_D"), e: seen("RESULT_E"), framed: seen("Subagent report from OpenBot") };
+  if (seen("Run two subagents.")) {
     startChild(threadId, turnId, "child-a");
     startChild(threadId, turnId, "child-b");
     await step(20);
@@ -82,6 +89,17 @@ async function runTurn(threadId, turnId, input) {
     endChild(threadId, turnId, "child-c", "RESULT_C from the stopped subagent.", "interrupted");
     writeFileSync(process.env.FAKE_CODEX_TURN_LOG + ".stopped", "1");
     return;
+  }
+  if (seen("LOST_CASE")) {
+    startChild(threadId, turnId, "child-d");
+    startChild(threadId, turnId, "child-e");
+    await step(20);
+    finish(threadId, turnId, "Two subagents run.");
+    await step(150);
+    endChild(threadId, turnId, "child-d", "RESULT_D from the subagent that finished.", "completed");
+    await step(150);
+    writeFileSync(process.env.FAKE_CODEX_TURN_LOG + ".lost", "1");
+    process.exit(1);
   }
   finish(threadId, turnId, "Facts: " + JSON.stringify(facts));
 }
@@ -137,6 +155,8 @@ interface Facts {
   a: boolean;
   b: boolean;
   c: boolean;
+  d: boolean;
+  e: boolean;
   framed: boolean;
 }
 
@@ -145,6 +165,8 @@ interface Report {
   turns?: number;
   reportTurn?: Facts;
   afterStopTurn?: Facts;
+  afterProcessLossTurn?: Facts;
+  turnsAfterProcessLoss?: number;
   reportMarkers?: number;
   plainReportMessages?: number;
   error?: string;
@@ -224,7 +246,14 @@ try {
     if (!text?.startsWith("Facts: ")) return undefined;
     const facts = JSON.parse(text.slice("Facts: ".length));
     if (!isRecord(facts)) return undefined;
-    return { a: facts.a === true, b: facts.b === true, c: facts.c === true, framed: facts.framed === true };
+    return {
+      a: facts.a === true,
+      b: facts.b === true,
+      c: facts.c === true,
+      d: facts.d === true,
+      e: facts.e === true,
+      framed: facts.framed === true,
+    };
   };
   const answers = async () =>
     (await runCauseEffect(agents.readConversation(agent.id))).messages.flatMap((message) => {
@@ -250,6 +279,19 @@ try {
   const all = await answers();
   report.afterStopTurn = all.at(-1);
   report.turns = turnInputs().length;
+  await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "LOST_CASE" }));
+  await waitFor("the lost Codex process", () => {
+    try {
+      return readFileSync(`${turnLog}.lost`, "utf8") === "1";
+    } catch {
+      return false;
+    }
+  });
+  await waitFor("the report after the process loss", () => turnInputs().some((input) => input.includes("RESULT_D")));
+  await waitFor("the report turn after the process loss to end", () => idle() && turnInputs().length >= 6);
+  const afterLoss = await answers();
+  report.afterProcessLossTurn = afterLoss.at(-1);
+  report.turnsAfterProcessLoss = turnInputs().length;
   const snapshot = await runCauseEffect(agents.readConversation(agent.id));
   const withReport = snapshot.messages.filter((message) => message.text.includes("Subagent completed:"));
   const isMarker = (message: (typeof withReport)[number]) =>
@@ -258,14 +300,20 @@ try {
   report.plainReportMessages = withReport.filter((message) => !isMarker(message)).length;
   report.passed =
     report.turns === 4 &&
-    JSON.stringify(report.reportTurn) === JSON.stringify({ a: true, b: true, c: false, framed: true }) &&
-    JSON.stringify(report.afterStopTurn) === JSON.stringify({ a: false, b: false, c: false, framed: false }) &&
+    JSON.stringify(report.reportTurn) ===
+      JSON.stringify({ a: true, b: true, c: false, d: false, e: false, framed: true }) &&
+    JSON.stringify(report.afterStopTurn) ===
+      JSON.stringify({ a: false, b: false, c: false, d: false, e: false, framed: false }) &&
     all.length === 2 &&
-    report.reportMarkers === 1 &&
+    report.turnsAfterProcessLoss === 6 &&
+    JSON.stringify(report.afterProcessLossTurn) ===
+      JSON.stringify({ a: false, b: false, c: false, d: true, e: false, framed: true }) &&
+    afterLoss.length === 3 &&
+    report.reportMarkers === 2 &&
     report.plainReportMessages === 0;
   if (!report.passed)
     report.error =
-      "Expected one report turn with both answers after the first turn, no report for the stopped subagent, four turns in all, and the report only as one incoming message marker in the chat.";
+      "Expected one report turn with both answers after the first turn, no report for the stopped subagent, four turns in all, each report only as an incoming message marker in the chat, and a report with the finished answer after the Codex process is lost.";
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
 } finally {
