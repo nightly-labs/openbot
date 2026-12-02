@@ -280,6 +280,28 @@ try {
     taggedItems.some((item) => item?.phase === "commentary" && item.text === "The task is done."),
     "The leading thinking block of a background answer is a thought.",
   );
+
+  const sixth = await startThread(client, { cwd: workspace });
+  const six = record(client, sixth);
+  assert.equal((await runTurn(client, sixth, { text: "image" })).status, "completed");
+  const image = await six.until(
+    "the turn after the background image job",
+    (event) => event.method === "turn/started" && event.unprompted,
+  );
+  await writeFile(join(release, sixth), "");
+  const imageEnded = await six.until(
+    "the end of the turn after the background image job",
+    (event) => event.method === "turn/completed" && event.turnId === image.turnId,
+  );
+  assert.equal(imageEnded.status, "completed");
+  assert.deepEqual(
+    six
+      .items(image.turnId ?? "")
+      .filter((item) => item?.type === "agentMessage" && item.phase === "final_answer")
+      .map((item) => item?.text),
+    ["The background task finished: DONE."],
+    "The answer after a background image job shows in the chat.",
+  );
   report.passed = true;
 } finally {
   await stopClients(clients);

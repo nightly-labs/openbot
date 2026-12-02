@@ -3960,7 +3960,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
       if (
         this.#flavor.unsentBackgroundTurns &&
-        ((update.status === "completed" && startsBackgroundTask(update.rawOutput)) ||
+        ((update.status === "completed" &&
+          startsBackgroundTask(update.rawOutput, this.#flavor.backgroundJobTurns === true)) ||
           this.#flavor.unsentTaskTurns?.startsTask(update.toolCallId, update.rawInput))
       )
         this.#watchBackground(thread);
@@ -5637,8 +5638,10 @@ function replayedText(updates: readonly SessionUpdate[], messageId: string): str
     .join("");
 }
 
-function startsBackgroundTask(rawOutput: unknown): boolean {
+function startsBackgroundTask(rawOutput: unknown, jobsWakeSession: boolean): boolean {
   const metadata = getRecord(rawOutput, "metadata");
+  const jobId = metadata?.jobID;
+  if (jobsWakeSession && isString(jobId) && jobId.length > 0) return true;
   return metadata?.status === "running" && (isString(metadata.sessionID) || isString(metadata.shellID));
 }
 
