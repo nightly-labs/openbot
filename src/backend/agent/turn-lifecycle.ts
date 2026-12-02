@@ -28,6 +28,7 @@ import {
   PLAN_STOPPED_ID_SUFFIX,
   type QueueDelivery,
   SIGN_IN_FAILURE_ITEM_TYPE_PREFIX,
+  TURN_FAILURE_NOTICE_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
@@ -3175,13 +3176,29 @@ export class TurnLifecycle {
         });
       }
       const provider = running?.client.provider;
-      if (
+      const signInExpired =
+        provider !== undefined &&
+        failure === sourceText("error.provider.signInExpired", { provider: agentProviderName(provider) });
+      const userTurnFailed =
         ownLane &&
         outcome === "failed" &&
         !this.#hooks.inMessagingLane(agentId, publicThreadId) &&
-        provider !== undefined &&
-        failure === sourceText("error.provider.signInExpired", { provider: agentProviderName(provider) })
-      )
+        !routineSession &&
+        !continuation &&
+        !limited &&
+        !answerText?.trim() &&
+        deliveries.length > 0 &&
+        deliveries.every(({ delivery }) => delivery.sender.kind === "user");
+      const failedProvider = provider ?? this.#store.get(agentId)?.provider;
+      if (userTurnFailed && !signInExpired && failedProvider !== undefined)
+        snapshot.messages.push(
+          turnFailureNotice(
+            turnId,
+            this.#hooks.redactMcp(failover?.message ?? compactionFailure?.message ?? failure ?? ""),
+            failedProvider,
+          ),
+        );
+      if (ownLane && outcome === "failed" && !this.#hooks.inMessagingLane(agentId, publicThreadId) && signInExpired)
         snapshot.messages.push({
           id: `${turnId}:sign-in-failure`,
           author: "system",
@@ -4244,6 +4261,21 @@ function isRepeatedWork(item: { type?: unknown; phase?: unknown; text?: unknown;
   if (item.type !== "agentMessage") return true;
   if (item.failureReport === true) return false;
   return item.phase !== "commentary" && hasText(item);
+}
+
+function turnFailureNotice(turnId: string, failure: string, provider: AgentProviderId): ConversationMessage {
+  const fallback = sourceText("error.provider.acpRefusedNoReason", {
+    provider: agentProviderDescriptor(provider).displayName,
+  });
+  return {
+    id: `${turnId}:turn-failure`,
+    author: "system",
+    source: "system",
+    status: "completed",
+    createdAt: new Date().toISOString(),
+    itemType: TURN_FAILURE_NOTICE_ITEM_TYPE,
+    text: redactText(userErrorMessage(failure, fallback)),
+  };
 }
 
 const NO_ANSWER_CHECKED_PROVIDERS: ReadonlySet<AgentProviderId> = new Set([

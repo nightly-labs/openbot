@@ -283,13 +283,15 @@ export function ConversationComposer() {
     );
     return keyError ? props.onManageProviders : undefined;
   };
+  const errorBannerHasAction = () =>
+    Boolean(updateOpenCodeKey() || currentChatErrorLink() || currentChatErrorDetails());
   const errorInChat = (error: string) => {
     for (let index = props.messages.length - 1; index >= 0; index -= 1) {
       const message = props.messages[index];
       if (message?.author === "you") return false;
       const marker = message?.actionMarker;
       if (
-        (marker?.kind === "sign-in-failure" || marker?.kind === "no-answer") &&
+        (marker?.kind === "sign-in-failure" || (marker?.kind === "no-answer" && !errorBannerHasAction())) &&
         readableAgentError(marker.text) === error
       )
         return true;

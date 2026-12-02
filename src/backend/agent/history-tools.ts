@@ -455,6 +455,7 @@ export class HistoryTools {
     const scanLimit = search ? SEARCH_SCAN_ROWS : limit;
     const selection = {
       outgoing: true,
+      notices: true,
       acrossResets: true,
       limit: read?.messageId ? 1 : scanLimit + 1,
       ...(cursor ? { before: cursor.anchorMessageId } : beforeMessageId ? { before: beforeMessageId } : {}),
@@ -603,6 +604,7 @@ export class HistoryTools {
         store.database.readAgentHistory(agentId, threadId, {
           messageId: entry.messageId,
           outgoing: true,
+          notices: true,
           acrossResets: true,
           limit: 1,
         }),
