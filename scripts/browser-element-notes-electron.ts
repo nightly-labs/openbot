@@ -34,7 +34,12 @@ const SHOP_PAGE = `<!doctype html><meta charset="utf-8"><title>shop</title>
   <button id="buy" class="buy primary" onclick="window.presses++">Buy now</button>
   <button id="later" onclick="window.presses++">Save for later</button>
 </main>
-<script>window.presses = 0;</script>`;
+<script>
+window.presses = 0;
+window.heard = [];
+for (const type of ["beforeinput", "input", "textInput", "keydown", "keyup", "keypress", "compositionupdate"])
+  document.addEventListener(type, (event) => { if (event.key !== "Escape" && !(type === "keyup" && event.key === "Enter")) window.heard.push(type); }, true);
+</script>`;
 
 const cases: string[] = [];
 let currentPhase = "entry";
@@ -125,6 +130,9 @@ async function main(): Promise<void> {
 
     assert.equal(Number(await contents.executeJavaScript("window.presses")), 0, "The page got the picker click.");
     recordCases("page-does-not-get-picker-clicks");
+
+    assert.deepEqual(await contents.executeJavaScript("window.heard"), [], "The page heard the note text.");
+    recordCases("page-does-not-hear-note-typing");
 
     await pickAndNote(contents, "#later", "Remove this button");
     await settled(tab.id, (current) => (current.elementNotes?.notes.length ?? 0) === 2);

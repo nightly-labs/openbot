@@ -123,8 +123,22 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
   let pins = initialPins;
   const pinned = new Map();
   let frame = 0;
+  const TEXT_EVENT_TYPES = [
+    "keydown",
+    "keyup",
+    "keypress",
+    "beforeinput",
+    "input",
+    "textInput",
+    "compositionstart",
+    "compositionupdate",
+    "compositionend",
+    "paste",
+    "copy",
+    "cut",
+  ];
 
-  const text = (value) => (value || "").replace(/\\s+/g, " ").trim();
+  const text =(value) => (value || "").replace(/\\s+/g, " ").trim();
   const clip = (value, limit) => (value.length > limit ? value.slice(0, limit - 1) + "…" : value);
   const isOurs = (event) => event.composedPath().includes(host);
   const targetOf = (event) => {
@@ -274,8 +288,6 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
   composer.append(field, submit);
   card.append(head, composer);
   layer.append(card);
-  for (const type of ["keydown", "keyup", "keypress", "input", "beforeinput", "paste", "copy", "cut"])
-    card.addEventListener(type, (event) => event.stopPropagation());
 
   const fit = () => {
     field.style.setProperty("height", "auto");
@@ -435,8 +447,7 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
     event.preventDefault();
     save();
   });
-  field.addEventListener("input", fit);
-  field.addEventListener("keydown", (event) => {
+  const onFieldKey = (event) => {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
       save();
@@ -444,7 +455,14 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
       event.preventDefault();
       closeCard();
     }
-  });
+  };
+  const hideTextEvent = (event) => {
+    if (!isOurs(event)) return;
+    event.stopImmediatePropagation();
+    if (root.activeElement !== field) return;
+    if (event.type === "keydown") onFieldKey(event);
+    else if (event.type === "input") fit();
+  };
   parentButton.addEventListener("click", () => {
     const parent = selected && selected.parentElement;
     if (!parent || parent === document.documentElement) return;
@@ -514,6 +532,7 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
     ["contextmenu", swallow],
     ["submit", swallow],
     ["keydown", onKey],
+    ...TEXT_EVENT_TYPES.map((type) => [type, hideTextEvent]),
     ["scroll", schedule],
     ["resize", schedule],
   ];

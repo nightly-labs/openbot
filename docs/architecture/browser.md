@@ -700,7 +700,10 @@ server. If the host cannot set the override, the request gets Block.
 The full browser view has a "Comment on elements" button in its address row. It starts the element
 picker on the active tab (`BrowserElementNotePicker`, `src/backend/browser-element-notes.ts`). The
 picker script (`src/backend/browser-element-picker.ts`) runs in its own isolated world, draws in a
-closed shadow root and sends no data to the page. A click on an element opens a note box. A saved
+closed shadow root and gives the page no saved note. A capture listener on `window` stops the key,
+input, composition and clipboard events of the note box, so page listeners on the document, on an
+element, or on `window` added after the picker do not get the typed text. A `window` capture listener
+that the page added before the picker starts still gets them. A click on an element opens a note box. A saved
 note keeps the note text, the element label, the page URL (with no fragment), a CSS selector, a short
 part of the outer HTML, the element text and, when the page has one, its source location. The host
 removes secrets from the text with the tab's `scrubText`, and the limits are in
