@@ -274,6 +274,7 @@ export const messages = {
   "chat.code.copied": "Codice copiato",
   "chat.code.copy": "Copia il codice",
   "chat.visual.loadFailed": "Impossibile caricare {title}",
+  "chat.visual.pageUnavailable": "Impossibile caricare questa pagina. Apri di nuovo la chat per riprovare.",
   "chat.visual.fullScreen": "Schermo intero",
   "chat.visual.openInSidePanel": "Apri nel pannello laterale",
   "chat.visual.exitFullScreen": "Esci da schermo intero",

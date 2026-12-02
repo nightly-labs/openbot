@@ -260,6 +260,7 @@ export const messages = {
   "chat.code.copied": "程式碼已複製",
   "chat.code.copy": "複製程式碼",
   "chat.visual.loadFailed": "無法載入 {title}",
+  "chat.visual.pageUnavailable": "無法載入此頁面，請重新開啟聊天再試一次。",
   "chat.visual.fullScreen": "全螢幕",
   "chat.visual.openInSidePanel": "在側邊面板中開啟",
   "chat.visual.exitFullScreen": "退出全螢幕",

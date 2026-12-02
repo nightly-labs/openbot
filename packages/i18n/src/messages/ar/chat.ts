@@ -399,6 +399,7 @@ export const messages = {
   "chat.code.copied": "تم نسخ التعليمات البرمجية",
   "chat.code.copy": "نسخ التعليمات البرمجية",
   "chat.visual.loadFailed": "تعذّر تحميل {title}",
+  "chat.visual.pageUnavailable": "تعذّر تحميل هذه الصفحة. افتح الدردشة مرة أخرى للمحاولة من جديد.",
   "chat.visual.fullScreen": "ملء الشاشة",
   "chat.visual.openInSidePanel": "فتح في اللوحة الجانبية",
   "chat.visual.exitFullScreen": "الخروج من ملء الشاشة",

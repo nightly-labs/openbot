@@ -61,6 +61,30 @@ export function chatVisualResponse(
   });
 }
 
+const UNAVAILABLE_PAGE_STYLE =
+  "<style>body{display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:100vh;padding:16px;color:var(--muted-foreground);text-align:center}</style>";
+
+function htmlText(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+export function chatVisualUnavailableResponse(url: URL, text: string): Response {
+  const document = chatVisualDocument(`<p>${htmlText(text)}</p>`, {
+    ...(staticChatVisualOptions(url) ?? {}),
+    head: `${CHAT_VISUAL_NO_DNS_PREFETCH}${UNAVAILABLE_PAGE_STYLE}`,
+    bootstrap: false,
+  });
+  return new Response(document, {
+    status: 404,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": STATIC_PAGE_POLICY,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
 export function attachmentCorsHeaders(
   origin: string | null,
   developmentUrl = process.env.ELECTRON_RENDERER_URL,

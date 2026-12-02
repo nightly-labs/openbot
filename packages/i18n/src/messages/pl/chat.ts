@@ -353,6 +353,7 @@ export const messages = {
   "chat.code.copied": "Skopiowano kod",
   "chat.code.copy": "Kopiuj kod",
   "chat.visual.loadFailed": "Nie można wczytać: {title}",
+  "chat.visual.pageUnavailable": "Nie można wczytać tej strony. Otwórz czat ponownie, aby spróbować jeszcze raz.",
   "chat.visual.fullScreen": "Pełny ekran",
   "chat.visual.openInSidePanel": "Otwórz w panelu bocznym",
   "chat.visual.exitFullScreen": "Zamknij pełny ekran",

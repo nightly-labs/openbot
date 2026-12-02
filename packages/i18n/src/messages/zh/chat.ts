@@ -259,6 +259,7 @@ export const messages = {
   "chat.code.copied": "代码已复制",
   "chat.code.copy": "复制代码",
   "chat.visual.loadFailed": "无法加载 {title}",
+  "chat.visual.pageUnavailable": "无法加载此页面，请重新打开聊天再试一次。",
   "chat.visual.fullScreen": "全屏",
   "chat.visual.openInSidePanel": "在侧边面板中打开",
   "chat.visual.exitFullScreen": "退出全屏",

@@ -260,6 +260,7 @@ export const messages = defineMessages("chat", {
   "chat.code.copied": "Code copied",
   "chat.code.copy": "Copy code",
   "chat.visual.loadFailed": "Cannot load {title}",
+  "chat.visual.pageUnavailable": "Cannot load this page. Open the chat again to try again.",
   "chat.visual.fullScreen": "Full screen",
   "chat.visual.openInSidePanel": "Open in side panel",
   "chat.visual.exitFullScreen": "Exit full screen",

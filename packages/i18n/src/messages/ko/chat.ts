@@ -259,6 +259,7 @@ export const messages = {
   "chat.code.copied": "코드를 복사했어요",
   "chat.code.copy": "코드 복사",
   "chat.visual.loadFailed": "{title}을(를) 불러올 수 없어요",
+  "chat.visual.pageUnavailable": "이 페이지를 불러올 수 없어요. 채팅을 다시 열어 다시 시도해 주세요.",
   "chat.visual.fullScreen": "전체 화면",
   "chat.visual.openInSidePanel": "사이드 패널에서 열기",
   "chat.visual.exitFullScreen": "전체 화면 종료",

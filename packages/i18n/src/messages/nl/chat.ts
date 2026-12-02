@@ -266,6 +266,7 @@ export const messages = {
   "chat.code.copied": "Code gekopieerd",
   "chat.code.copy": "Code kopiëren",
   "chat.visual.loadFailed": "Kan {title} niet laden",
+  "chat.visual.pageUnavailable": "Kan deze pagina niet laden. Open de chat opnieuw om het nog eens te proberen.",
   "chat.visual.fullScreen": "Volledig scherm",
   "chat.visual.openInSidePanel": "Openen in zijpaneel",
   "chat.visual.exitFullScreen": "Volledig scherm sluiten",

@@ -272,6 +272,7 @@ export const messages = {
   "chat.code.copied": "הקוד הועתק",
   "chat.code.copy": "העתקת הקוד",
   "chat.visual.loadFailed": "לא ניתן לטעון את {title}",
+  "chat.visual.pageUnavailable": "לא ניתן לטעון את הדף הזה. יש לפתוח שוב את הצ'אט כדי לנסות שוב.",
   "chat.visual.fullScreen": "מסך מלא",
   "chat.visual.openInSidePanel": "פתיחה בפאנל הצד",
   "chat.visual.exitFullScreen": "יציאה ממסך מלא",

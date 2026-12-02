@@ -267,6 +267,7 @@ export const messages = {
   "chat.code.copied": "Kod kopyalandı",
   "chat.code.copy": "Kodu kopyala",
   "chat.visual.loadFailed": "{title} yüklenemiyor",
+  "chat.visual.pageUnavailable": "Bu sayfa yüklenemiyor. Tekrar denemek için sohbeti yeniden açın.",
   "chat.visual.fullScreen": "Tam ekran",
   "chat.visual.openInSidePanel": "Yan panelde aç",
   "chat.visual.exitFullScreen": "Tam ekrandan çık",

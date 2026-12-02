@@ -348,6 +348,7 @@ export const messages = {
   "chat.code.copied": "Код скопирован",
   "chat.code.copy": "Копировать код",
   "chat.visual.loadFailed": "Не удалось загрузить: {title}",
+  "chat.visual.pageUnavailable": "Не удалось загрузить эту страницу. Откройте чат снова, чтобы повторить попытку.",
   "chat.visual.fullScreen": "Во весь экран",
   "chat.visual.openInSidePanel": "Открыть в боковой панели",
   "chat.visual.exitFullScreen": "Выйти из полноэкранного режима",

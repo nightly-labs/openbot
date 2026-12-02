@@ -2,6 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import { CHAT_VISUAL_PAGE_LIMIT, isChatVisualMimeType } from "@openbot/contracts/chat-visual";
 import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
+import type { AppTranslate } from "@openbot/i18n";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { app, session } from "electron";
 import type { AgentService } from "../backend/agent-service";
@@ -13,6 +14,7 @@ import {
   attachmentCorsHeaders,
   attachmentDocumentHeaders,
   chatVisualResponse,
+  chatVisualUnavailableResponse,
   staticChatVisualOptions,
 } from "./chat-visual-protocol";
 import { inlineContentDisposition } from "./content-disposition";
@@ -68,6 +70,7 @@ export interface AttachmentProtocolDependencies {
   agents: AgentService;
   remoteServers: RemoteServerManager;
   attachmentPreviews: AttachmentPreviews;
+  translate: AppTranslate;
 }
 
 function asksForPreview(url: URL): boolean {
@@ -83,8 +86,10 @@ export function configureAttachmentProtocol({
   agents,
   remoteServers,
   attachmentPreviews,
+  translate,
 }: AttachmentProtocolDependencies): void {
   const logger = createOpenBotLogger("attachment-protocol");
+  const unavailableVisual = (url: URL) => chatVisualUnavailableResponse(url, translate("chat.visual.pageUnavailable"));
   session.defaultSession.protocol.handle("openbot-attachment", async (request) => {
     try {
       const url = new URL(request.url);
@@ -149,31 +154,37 @@ export function configureAttachmentProtocol({
     }
   });
   session.defaultSession.protocol.handle("openbot-visual", async (request) => {
+    const url = new URL(request.url);
+    if (url.hostname === "preview") {
+      try {
+        return await filePreviewPages.response(request);
+      } catch {
+        return new Response("Not found", { status: 404 });
+      }
+    }
     try {
-      const url = new URL(request.url);
-      if (url.hostname === "preview") return await filePreviewPages.response(request);
       const id = url.hostname === "file" ? url.pathname.split("/").filter(Boolean).at(-1) : undefined;
       const attachment = id ? await runCauseEffect(mailbox.resolveAttachment(id)) : null;
-      if (!attachment || !isChatVisualMimeType(attachment.mimeType)) return new Response("Not found", { status: 404 });
-      if ((await stat(attachment.path)).size > CHAT_VISUAL_PAGE_LIMIT)
-        return new Response("Not found", { status: 404 });
+      if (!attachment || !isChatVisualMimeType(attachment.mimeType)) return unavailableVisual(url);
+      if ((await stat(attachment.path)).size > CHAT_VISUAL_PAGE_LIMIT) return unavailableVisual(url);
       return chatVisualResponse(await readFile(attachment.path), {}, staticChatVisualOptions(url));
     } catch {
-      return new Response("Not found", { status: 404 });
+      return unavailableVisual(url);
     }
   });
   session.defaultSession.protocol.handle("openbot-remote-visual", async (request) => {
+    const url = new URL(request.url);
     try {
-      const url = new URL(request.url);
       const serverId = decodeURIComponent(url.hostname);
       const attachmentId = decodeURIComponent(url.pathname.split("/").filter(Boolean)[0] ?? "");
-      if (!serverId || !attachmentId) return new Response("Not found", { status: 404 });
+      if (!serverId || !attachmentId) return unavailableVisual(url);
       const attachment = await runCauseEffect(remoteServers.downloadAttachment(attachmentId, serverId));
-      if (!isChatVisualMimeType(attachment.mimeType)) return new Response("Not found", { status: 404 });
+      if (!isChatVisualMimeType(attachment.mimeType)) return unavailableVisual(url);
+      if (attachment.bytes.byteLength > CHAT_VISUAL_PAGE_LIMIT) return unavailableVisual(url);
       return chatVisualResponse(attachment.bytes, {}, staticChatVisualOptions(url));
     } catch (error) {
       logger.warn("A remote visual reply could not be shown.", { cause: toLogValue(error) });
-      return new Response("Not found", { status: 404 });
+      return unavailableVisual(url);
     }
   });
   session.defaultSession.protocol.handle("openbot-avatar", async (request) => {

@@ -250,6 +250,7 @@ export const messages = {
   "chat.code.copied": "คัดลอกโค้ดแล้ว",
   "chat.code.copy": "คัดลอกโค้ด",
   "chat.visual.loadFailed": "โหลด {title} ไม่ได้",
+  "chat.visual.pageUnavailable": "โหลดหน้านี้ไม่ได้ เปิดแชทอีกครั้งเพื่อลองใหม่",
   "chat.visual.fullScreen": "เต็มหน้าจอ",
   "chat.visual.openInSidePanel": "เปิดในแผงด้านข้าง",
   "chat.visual.exitFullScreen": "ออกจากโหมดเต็มหน้าจอ",
