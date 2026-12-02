@@ -193,6 +193,7 @@ export function createPendingSendStore() {
       publish(key);
       return;
     }
+    stopConnectionWait(clientMessageId);
     send.state = "waiting";
     send.error = null;
     send.errorReference = null;

@@ -892,7 +892,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
         },
         online: () => {
           const current = deps.props.server;
-          return current?.id !== target.serverId || current.kind !== "remote" || current.state === "online";
+          return current?.id === target.serverId && (current.kind !== "remote" || current.state === "online");
         },
         onFailed: () => {
           playActionSound("error");
