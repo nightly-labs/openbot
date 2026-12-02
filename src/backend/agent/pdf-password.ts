@@ -22,7 +22,7 @@ export function needsPdfPassword(attachmentId: string): boolean {
 
 export function promptAttachments(
   context: { delivery: { replyToMessageId?: string | null }; managedAttachments: readonly PdfAttachment[] },
-  messages: readonly { id: string; attachments?: readonly PdfAttachment[] }[],
+  messages: readonly { id: string; attachments?: readonly PdfAttachment[] | undefined }[],
 ): PdfAttachment[] {
   const replyTo = context.delivery.replyToMessageId;
   const referenced = replyTo ? messages.find((message) => message.id === replyTo) : undefined;
