@@ -42,7 +42,7 @@ import { isFixedSourceText, matchingSourceKeys, type SourceMessages, sourceText 
 import { createOpenBotLogger } from "@openbot/logging";
 import type { CauseCode } from "@openbot/telemetry";
 import { Deferred, Effect, Exit, Fiber, Result, Schema, Scope } from "effect";
-import { isTextAnswer } from "./agent/routine-quiet-runs";
+import { isNoUpdateMarkerText, isTextAnswer } from "./agent/routine-quiet-runs";
 import { setChannelFolderSource } from "./agent/workspace-sandbox";
 import { type ChannelOperationError, channelFailure, channelResult, channelSync } from "./channel-effects";
 import {
@@ -2727,6 +2727,7 @@ export class ChannelService {
         !message.questionPrompt
       )
         continue;
+      if (!original && isNoUpdateMarkerText(message)) continue;
       if (
         !original &&
         message.author === "assistant" &&
