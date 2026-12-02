@@ -567,6 +567,7 @@ function agentCreateKey(sender: ConversationMessageSender | undefined, operation
 }
 const MAX_SECTION_TEAMMATES = 32;
 const TASK_STOP_WAIT_MS = 15_000;
+const STOP_TURN_END_WAIT_MS = 2_000;
 const PARTIAL_LIST_RECHECK_MS = 5_000;
 const CODEX_SESSION_IDLE_RELEASE_MS = 5 * 60_000;
 const CODEX_IDLE_SESSION_LIMIT = 1;
@@ -7855,23 +7856,37 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       .pipe(
         Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "interrupt turn", cause: failure.cause })),
       );
-    if (!mayStop && response.turnActive === false && this.#turnRunsOnlyInSnapshot(agentId, turnId)) {
-      logger.warn("Stop found a chat turn that its provider does not run. It ends as interrupted.", {
-        agentId,
-        turnId,
-      });
-      yield* this.#turn.settleOrphanedTurn(agentId, targetThreadId ?? null, turnId, "interrupted");
+    if (!mayStop && response.turnActive === false) {
+      yield* this.#queuedNotificationsHandled(client, session);
+      if (this.#turnOpenOnlyInOpenBot(agentId, turnId)) {
+        logger.warn("Stop found a chat turn that its provider does not run. It ends as interrupted.", {
+          agentId,
+          turnId,
+          started: this.#turn.turnStartedAt(turnId) !== null,
+        });
+        this.#attention.clearForTurn(session, turnId, false);
+        yield* this.#turn.settleOrphanedTurn(agentId, targetThreadId ?? null, turnId, "interrupted");
+      }
     }
     return true;
   }, Effect.uninterruptible);
 
-  #turnRunsOnlyInSnapshot(agentId: string, turnId: string): boolean {
+  #queuedNotificationsHandled(client: AgentClient, threadId: string): Effect.Effect<void> {
+    const queue = this.#notificationQueues.get(client)?.get(threadId);
+    if (!queue) return Effect.void;
+    return Deferred.await(queue.tail).pipe(Effect.timeoutOption(STOP_TURN_END_WAIT_MS), Effect.asVoid);
+  }
+
+  #turnOpenOnlyInOpenBot(agentId: string, turnId: string): boolean {
     return (
-      this.#turn.turnStartedAt(turnId) === null &&
       !this.#turn.isCompleting(turnId) &&
       !this.#turn.hasEnded(turnId) &&
       this.#conversation.snapshotWithTurn(agentId, turnId) !== undefined
     );
+  }
+
+  #turnRunsOnlyInSnapshot(agentId: string, turnId: string): boolean {
+    return this.#turn.turnStartedAt(turnId) === null && this.#turnOpenOnlyInOpenBot(agentId, turnId);
   }
 
   readonly #endDroppedTurns = Effect.fn("AgentService.endDroppedTurns")(function* (
