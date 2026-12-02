@@ -64,6 +64,7 @@ interface UsageLimit extends UsageLimitKey {
   resetsAt: number | null;
   resetFromUsage: boolean;
   readBlind: boolean;
+  unannounced: boolean;
   timer: ReturnType<typeof setTimeout> | null;
 }
 
@@ -298,6 +299,7 @@ export class UsageLimitGate {
       resetsAt: null,
       resetFromUsage: false,
       readBlind: false,
+      unannounced: false,
       timer: null,
     };
     const future = (value: number | null) => (value !== null && value * 1_000 > Date.now() ? value : null);
@@ -405,7 +407,7 @@ export class UsageLimitGate {
     const agent = this.#agent(agentId);
     if (!agent) return;
     const limit = this.#limits.get(limitKey(providerForAgent(agent), accountOf(agent), agent.model));
-    if (limit) this.#announce(agentId, limit);
+    if (limit?.unannounced) this.#announce(agentId, limit);
   }
 
   #agent(agentId: string) {
@@ -416,6 +418,7 @@ export class UsageLimitGate {
     if (this.#announced.has(limit.provider)) return;
     const waiting = this.#heldAgents(limit).filter((agent) => this.#hooks.waits(agent.id));
     const shown = waiting.find((agent) => agent.id === agentId) ?? waiting[0];
+    limit.unannounced = !shown;
     if (!shown) return;
     this.#announced.add(limit.provider);
     this.#hooks.emit({
