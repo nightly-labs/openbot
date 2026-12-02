@@ -3025,7 +3025,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           version: this.#initialization?.agentInfo?.version ?? null,
           listed: thread.mcpListed,
           dropped: thread.mcpDropped,
-          ...thread.mcp.trace(sentAt),
+          bridge: thread.mcp.trace(thread.mcpSentAt),
         });
       }
       const textToolCallFailure =

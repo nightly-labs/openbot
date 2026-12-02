@@ -188,6 +188,7 @@ try {
 
   const traced = await open("thread-traced", "/agents/traced");
   const tracedFrom = Date.now();
+  const before = traced.trace(tracedFrom);
   turns.set("thread-traced", "turn-traced");
   assert.equal(await whoami(traced), "thread-traced", "The traced session gets its call.");
   turns.set("thread-traced", null);
@@ -198,12 +199,18 @@ try {
     401,
     "A request with a wrong token is refused.",
   );
+  assert.equal(
+    (await fetch(url, { method: "POST", headers: { Authorization: "Basic wrong" } })).status,
+    401,
+    "A request without a Bearer token is refused.",
+  );
   const trace = traced.trace(tracedFrom);
   report.trace = trace;
   const requests = trace.servers[0]?.requests ?? [];
-  assert.ok(trace.connections > 0, "The trace counts connections.");
-  assert.ok(trace.refusedWithoutToken >= 1, "The trace counts requests without a token.");
-  assert.ok(trace.refusedWithToken >= 1, "The trace counts requests with a wrong token.");
+  assert.ok(traced.trace(0).connections > 0, "The trace counts connections.");
+  assert.equal(traced.trace(Date.now() + 1).connections, 0, "The trace counts no connection before its start.");
+  for (const kind of ["refusedWithoutHeader", "refusedWrongToken", "refusedNotBearer"] as const)
+    assert.equal(trace[kind] - before[kind], 1, `The trace counts one more ${kind} request.`);
   assert.equal(trace.servers[0]?.listed, false, "The trace shows that no tool list was asked for.");
   for (const expected of [/ POST initialize 200 in \d+ms$/, / POST tools\/call 200 in \d+ms$/])
     assert.ok(

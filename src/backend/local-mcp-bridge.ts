@@ -51,12 +51,11 @@ export interface LocalMcpSession {
   close(): void;
 }
 
-export type LocalMcpTrace = {
+type TrafficKind = "connections" | "refusedWithoutHeader" | "refusedNotBearer" | "refusedWrongToken";
+
+export type LocalMcpTrace = { [kind in TrafficKind]: number } & {
   port: number | null;
-  connections: number;
   connectionsWithoutRequest: number;
-  refusedWithToken: number;
-  refusedWithoutToken: number;
   servers: Array<{ name: string; listed: boolean; requests: string[] }>;
 };
 
@@ -82,6 +81,8 @@ const LISTED_TIMES_KEPT = 16;
 const LOCAL_MCP_KEEP_ALIVE_MS = 95_000;
 
 const EXCHANGES_KEPT = 12;
+
+const TRAFFIC_EVENTS_KEPT = 64;
 
 const RPC_METHOD_PATTERN = /^[a-z][a-z/_]{0,63}$/i;
 
@@ -142,12 +143,8 @@ export class LocalMcpBridge {
   #closing: Deferred.Deferred<void, McpOperationError> | null = null;
   readonly #routes = new Map<string, BridgeRoute>();
   readonly #shared = new Map<string, string>();
-  readonly #traffic = {
-    connections: 0,
-    silentSockets: new Set<Socket>(),
-    refusedWithToken: 0,
-    refusedWithoutToken: 0,
-  };
+  #trafficEvents: Array<{ at: number; kind: TrafficKind }> = [];
+  readonly #silentSockets = new Map<Socket, number>();
 
   readonly createSession = Effect.fn("LocalMcpBridge.createSession")(function* (
     this: LocalMcpBridge,
@@ -231,18 +228,25 @@ export class LocalMcpBridge {
         current.splice(0, current.length, ...servers());
         return current;
       },
-      trace: (from) => ({
-        port: this.#port,
-        connections: this.#traffic.connections,
-        connectionsWithoutRequest: this.#traffic.silentSockets.size,
-        refusedWithToken: this.#traffic.refusedWithToken,
-        refusedWithoutToken: this.#traffic.refusedWithoutToken,
-        servers: routes.map((route) => ({
-          name: route.namespace.name,
-          listed: route.listedAt !== null,
-          requests: route.exchanges.map((exchange) => describeExchange(exchange, from)),
-        })),
-      }),
+      trace: (from) => {
+        const since = (kind: TrafficKind) =>
+          this.#trafficEvents.filter((event) => event.kind === kind && event.at >= from).length;
+        return {
+          port: this.#port,
+          connections: since("connections"),
+          connectionsWithoutRequest: [...this.#silentSockets.values()].filter((at) => at >= from).length,
+          refusedWithoutHeader: since("refusedWithoutHeader"),
+          refusedNotBearer: since("refusedNotBearer"),
+          refusedWrongToken: since("refusedWrongToken"),
+          servers: routes.map((route) => ({
+            name: route.namespace.name,
+            listed: route.listedTimes.some((at) => at >= from),
+            requests: route.exchanges
+              .filter((exchange) => exchange.at >= from)
+              .map((exchange) => describeExchange(exchange, from)),
+          })),
+        };
+      },
       close: () => {
         for (const route of routes) {
           route.members = route.members.filter((candidate) => candidate !== member);
@@ -272,7 +276,8 @@ export class LocalMcpBridge {
     this.#closes += 1;
     this.#routes.clear();
     this.#shared.clear();
-    this.#traffic.silentSockets.clear();
+    this.#trafficEvents = [];
+    this.#silentSockets.clear();
     const closing = Deferred.makeUnsafe<void, McpOperationError>();
     this.#closing = closing;
     yield* this.#shutDown().pipe(
@@ -355,8 +360,14 @@ export class LocalMcpBridge {
   ): Effect.fn.Return<void, McpOperationError> {
     const authorized = this.#authorize(request);
     if (!authorized) {
-      if (request.headers.authorization === undefined) this.#traffic.refusedWithoutToken += 1;
-      else this.#traffic.refusedWithToken += 1;
+      const header = request.headers.authorization;
+      this.#countEvent(
+        header === undefined
+          ? "refusedWithoutHeader"
+          : header.startsWith("Bearer ")
+            ? "refusedWrongToken"
+            : "refusedNotBearer",
+      );
       response.writeHead(401, { "content-type": "application/json" });
       response.end(JSON.stringify({ error: "unauthorized" }));
       return;
@@ -499,14 +510,18 @@ export class LocalMcpBridge {
     );
   });
 
+  #countEvent(kind: TrafficKind): void {
+    this.#trafficEvents = [...this.#trafficEvents, { at: Date.now(), kind }].slice(-TRAFFIC_EVENTS_KEPT);
+  }
+
   #countTraffic(server: HttpServer): HttpServer {
-    const traffic = this.#traffic;
+    const silentSockets = this.#silentSockets;
     server.on("connection", (socket: Socket) => {
-      traffic.connections += 1;
-      traffic.silentSockets.add(socket);
-      socket.once("close", () => traffic.silentSockets.delete(socket));
+      this.#countEvent("connections");
+      silentSockets.set(socket, Date.now());
+      socket.once("close", () => silentSockets.delete(socket));
     });
-    server.on("request", (request: IncomingMessage) => traffic.silentSockets.delete(request.socket));
+    server.on("request", (request: IncomingMessage) => silentSockets.delete(request.socket));
     return server;
   }
 
