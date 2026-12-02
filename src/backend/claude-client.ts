@@ -139,6 +139,7 @@ import {
   mcpAgentParam,
   usableMcpServers,
 } from "./mcp-provider-shapes";
+import { type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
 import { MAX_RUNS, untakenRunId } from "./message-run-ids";
 import { PendingServerRequests } from "./pending-server-requests";
 import type { ProcessLaunch } from "./process-launch";
@@ -460,6 +461,7 @@ interface ThreadRuntime {
   streamMessage: { id: string | null; thinkingBlocks: Map<number, string> };
   mcpConfigFile: string | null;
   settingsFile: string | null;
+  closeMcpRelays: Effect.Effect<void>;
   stderr: ClaudeStderrTail;
   refusedTurn: { turnId: string; promptUuid: string } | null;
   verifyingDrop: boolean;
@@ -885,7 +887,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     yield* Effect.forEach(
       runtimes,
       (runtime) =>
-        Effect.all([removeClaudeQueryFile(runtime.mcpConfigFile), removeClaudeQueryFile(runtime.settingsFile)]),
+        Effect.all([
+          removeClaudeQueryFile(runtime.mcpConfigFile),
+          removeClaudeQueryFile(runtime.settingsFile),
+          runtime.closeMcpRelays,
+        ]),
       { discard: true },
     );
     yield* Effect.forEach(
@@ -1045,6 +1051,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     runtime.query.close();
     yield* removeClaudeQueryFile(runtime.mcpConfigFile);
     yield* removeClaudeQueryFile(runtime.settingsFile);
+    yield* runtime.closeMcpRelays;
     for (const change of stopSubagents(runtime.subagents, new Date().toISOString()))
       this.#emitSubagents(runtime, change);
     if (runtime.backgroundTasks > 0 || runtime.awaitsResultTurn) {
@@ -1814,17 +1821,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const launchPath = yield* cliLaunchPath(this.#cli.executable, this.#cli.source);
     const openBotServers = handoff ? this.#createOpenBotServers(threadId, config.channelTools) : {};
     const nodeOptions = this.#agentEnvironment?.().NODE_OPTIONS;
-    const mcpConfigFile =
-      handoff && stateDirectory && Object.keys(handoff.servers).length > 0
-        ? yield* writeClaudeMcpConfig(stateDirectory, threadId, handoff.servers).pipe(
-            Effect.catch((error) =>
-              Effect.sync(() => {
-                queryLogger.warn("Claude gets its MCP servers on the command line.", { error: error.cause });
-                return null;
-              }),
-            ),
-          )
-        : null;
     const nodeOptionsSettings: Settings = nodeOptions ? { env: { NODE_OPTIONS: nodeOptions } } : {};
     const settingSources = claudeSettingSources(config, userSetup);
     const cliEnvironment: NodeJS.ProcessEnv = {
@@ -1884,13 +1880,43 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             )
           : null
         : null;
-    const removeQueryFiles = Effect.all([removeClaudeQueryFile(mcpConfigFile), removeClaudeQueryFile(settingsFile)]);
+    const mcpRelays: StdioMcpRelay[] = [];
+    const closeMcpRelays = closeClaudeMcpRelays(mcpRelays);
+    const claudeServers =
+      handoff && !config.workspaceOnly
+        ? yield* relayClaudeStdioMcpServers(
+            handoff.servers,
+            {
+              ...claudeEnvironment(this.#cli),
+              ...(launchPath ? { PATH: launchPath } : {}),
+              ...this.#environment(false),
+            },
+            this.#launchProcess,
+            mcpRelays,
+          ).pipe(Effect.onError(() => closeMcpRelays))
+        : handoff?.servers;
+    const mcpConfigFile =
+      claudeServers && stateDirectory && Object.keys(claudeServers).length > 0
+        ? yield* writeClaudeMcpConfig(stateDirectory, threadId, claudeServers).pipe(
+            Effect.catch((error) =>
+              Effect.sync(() => {
+                queryLogger.warn("Claude gets its MCP servers on the command line.", { error: error.cause });
+                return null;
+              }),
+            ),
+          )
+        : null;
+    const removeQueryFiles = Effect.all([
+      removeClaudeQueryFile(mcpConfigFile),
+      removeClaudeQueryFile(settingsFile),
+      closeMcpRelays,
+    ]);
     if (!this.#running) {
       yield* removeQueryFiles;
       return yield* providerFailure(new Error("Claude Agent SDK is not running."));
     }
     if (handoff) this.#reportMcpDrops?.(this.provider, handoff.dropped);
-    const mcpServers = handoff ? { ...(mcpConfigFile ? {} : handoff.servers), ...openBotServers } : {};
+    const mcpServers = claudeServers ? { ...(mcpConfigFile ? {} : claudeServers), ...openBotServers } : {};
     const extraArgs: Record<string, string | null> = {
       ...(claudeTakesPromptSnapshotFlag(this.#cli.version) ? { "system-prompt-snapshot": "off" } : {}),
       ...(mcpConfigFile ? { "mcp-config": mcpConfigFile } : {}),
@@ -1992,6 +2018,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       streamMessage: { id: null, thinkingBlocks: new Map<number, string>() },
       mcpConfigFile,
       settingsFile,
+      closeMcpRelays,
       stderr,
       refusedTurn: null,
       verifyingDrop: drop !== null,
@@ -3632,6 +3659,49 @@ const writeClaudeMcpConfig = Effect.fn("ClaudeAgentClient.writeMcpConfig")(funct
   yield* providerCall(() => writeFile(file, JSON.stringify({ mcpServers: servers }), { mode: 0o600 }));
   return file;
 });
+
+const relayClaudeStdioMcpServers = Effect.fn("ClaudeAgentClient.relayStdioMcpServers")(function* (
+  servers: Record<string, ClaudeMcpServer>,
+  environment: NodeJS.ProcessEnv,
+  launchProcess: ProcessLaunch | undefined,
+  relays: StdioMcpRelay[],
+) {
+  const inherited = Object.fromEntries(
+    Object.entries(environment).filter((entry): entry is [string, string] => entry[1] !== undefined),
+  );
+  const relayed: Record<string, ClaudeMcpServer> = {};
+  for (const [name, server] of Object.entries(servers)) {
+    relayed[name] = server;
+    if (server.type !== "stdio" || !server.cwd) continue;
+    const relay = yield* startStdioMcpRelay({
+      command: server.command,
+      args: server.args,
+      env: { ...inherited, ...server.env },
+      cwd: server.cwd,
+      launchProcess,
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          queryLogger.warn("Claude starts an MCP server without its working directory.", { error: error.cause });
+          return null;
+        }),
+      ),
+    );
+    if (!relay) continue;
+    relays.push(relay);
+    relayed[name] = { type: "http", url: relay.url, headers: { Authorization: `Bearer ${relay.token}` } };
+  }
+  return relayed;
+});
+
+function closeClaudeMcpRelays(relays: StdioMcpRelay[]): Effect.Effect<void> {
+  return Effect.suspend(() =>
+    Effect.forEach(relays.splice(0), (relay) => relay.close().pipe(Effect.ignore), {
+      concurrency: "unbounded",
+      discard: true,
+    }),
+  );
+}
 
 const writeClaudeFlagSettings = Effect.fn("ClaudeAgentClient.writeFlagSettings")(function* (
   stateDirectory: string,
