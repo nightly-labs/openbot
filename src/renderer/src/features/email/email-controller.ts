@@ -11,6 +11,7 @@ import {
   type EmailMessageRef,
   type EmailOverview,
   type EmailSendInput,
+  type EmailSendResult,
   type EmailSyncStatus,
   type EmailTag,
   type EmailThreadSummary,
@@ -116,6 +117,7 @@ interface OverviewEdit {
 interface QueuedSend {
   input: EmailSendInput;
   draft: Promise<EmailDraftRef | null>;
+  saved: EmailDraftRef | null | undefined;
   restore: () => void;
   timer: ReturnType<typeof setTimeout> | undefined;
   toastId: string | number | undefined;
@@ -646,7 +648,26 @@ export function createEmailController(
     };
   }
 
-  function deliver(entry: QueuedSend): void {
+  function sendWithDraft(entry: QueuedSend): Promise<EmailSendResult> {
+    return entry.draft.then((draft) => {
+      if (draft === null) return host.send(entry.input);
+      if (draft.accountId === entry.input.accountId) return host.send({ ...entry.input, draft: draft.ref });
+      draftSlots.remove(draft);
+      return host.send(entry.input);
+    });
+  }
+
+  function sendNow(entry: QueuedSend): Promise<EmailSendResult> {
+    return host.send(entry.input).then((result) => {
+      if (result.ok)
+        void entry.draft.then((draft) => {
+          if (draft) draftSlots.remove(draft);
+        });
+      return result;
+    });
+  }
+
+  function deliver(entry: QueuedSend, leaving = false): void {
     if (!queuedSends.delete(entry)) return;
     clearTimeout(entry.timer);
     if (entry.toastId !== undefined) toast.dismiss(entry.toastId);
@@ -654,13 +675,7 @@ export function createEmailController(
       toast.error(t("email.compose.failed"), description === undefined ? {} : { description });
       if (!disposed) entry.restore();
     };
-    void entry.draft
-      .then((draft) => {
-        if (draft === null) return host.send(entry.input);
-        if (draft.accountId === entry.input.accountId) return host.send({ ...entry.input, draft: draft.ref });
-        draftSlots.remove(draft);
-        return host.send(entry.input);
-      })
+    void (leaving && entry.saved === undefined ? sendNow(entry) : sendWithDraft(entry))
       .then((result) => {
         if (!result.ok) undelivered(t(EMAIL_ERROR_KEYS[result.error]));
         else if (!disposed) {
@@ -672,7 +687,7 @@ export function createEmailController(
   }
 
   function deliverAll(): void {
-    for (const entry of [...queuedSends]) deliver(entry);
+    for (const entry of [...queuedSends]) deliver(entry, true);
   }
 
   function queueSend(input: EmailSendInput, restore: () => void, slot: string | undefined): void {
@@ -684,10 +699,17 @@ export function createEmailController(
     const entry: QueuedSend = {
       input: plainSendInput(input),
       draft,
+      saved: undefined,
       restore: restoreWithDraft,
       timer: undefined,
       toastId: undefined,
     };
+    draft.then(
+      (found) => {
+        entry.saved = found;
+      },
+      () => undefined,
+    );
     queuedSends.add(entry);
     entry.toastId = toast(t("email.compose.sent"), {
       duration: UNDO_SEND_MS,

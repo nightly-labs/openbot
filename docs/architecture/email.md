@@ -128,7 +128,8 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   a flag change load the cached inbox pages again and send `email-changed` when they changed. After
   a failure it waits 30 s, and doubles the wait up to 5 minutes.
 - A list without search fetches the UIDs and flags of the newest 50 messages by sequence number, not
-  `SEARCH ALL`. A search or a filter still uses `SEARCH`.
+  `SEARCH ALL`. A search or a filter still uses `SEARCH`. When the pooled connection already has the
+  folder open, a `NOOP` comes first, so the message count includes the changes of other connections.
 - Throttle: `ETHROTTLE`, the response codes `THROTTLED` and `UNAVAILABLE`, and server text
   such as "too many connections" or "rate limit" start a cooldown of the account (`email-throttle.ts`).
   The cooldown is 1 minute, or the wait that the server gives, and it doubles at each new throttle up
@@ -316,7 +317,8 @@ line.
   the unread count, archive and undo archive. It measures each reaction against a 400 ms limit and
   writes `.openbot-build/email-optimistic-smoke/report.json`.
 - `scripts/email-drafts-smoke.ts` drives the running dev app (`CDP_PORT`): new email and reply
-  autosave, the Drafts place, discard, undo send, send and a reload with a pending change. It reads
+  autosave, the Drafts place, discard, undo send, send, and a reload with a pending change or during
+  the undo window. It reads
   each stored draft over IMAP and writes `.openbot-build/email-drafts-smoke/report.json`.
 - `scripts/team-api-routes-e2e.ts` tests the host route, the overview `sync` field, and that
   `email-sync-changed` goes only to a client with `email-sync-v1`.

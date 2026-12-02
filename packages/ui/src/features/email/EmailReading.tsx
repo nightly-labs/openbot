@@ -464,8 +464,12 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
       voice={view.voice}
       sendShortcut={view.sendShortcut()}
       fromField={<ReplyFrom account={account()} value={from()} onChange={changeFrom} />}
-      onDiscard={() => view.model.discardDraft(key)}
+      onDiscard={() => {
+        lastText = "";
+        view.model.discardDraft(key);
+      }}
       onSend={(draft, restore) => {
+        lastText = "";
         const reply = untrack(target);
         view.model.send(
           {
@@ -479,6 +483,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
           },
           () => {
             restore();
+            lastText = draft.text;
             view.setReply(key, draft.text);
             if (view.data.selectedKey !== key) view.select(key);
           },

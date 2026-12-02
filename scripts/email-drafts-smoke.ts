@@ -340,6 +340,32 @@ async function main(): Promise<void> {
       await page.locator("body").waitFor();
     });
 
+    await step("reload-during-undo-delivers", async () => {
+      await openEmail();
+      await newEmail(`Leave ${marker}`);
+      const message = composer.getByRole("textbox", { name: "Message" });
+      await message.pressSequentially(`Leave ${marker}.`);
+      await composer.getByRole("status").filter({ hasText: "Draft saved" }).waitFor({ timeout: SAVE_MS });
+      await message.pressSequentially(" More.");
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      await undo.first().waitFor();
+      await page.reload();
+      await until(
+        () =>
+          withImap(target, async (client) => {
+            const lock = await client.getMailboxLock("INBOX");
+            try {
+              return (await client.search({ subject: `Leave ${marker}` }, { uid: true })) || [];
+            } finally {
+              lock.release();
+            }
+          }),
+        (found) => found.length > 0,
+        "the mail sent when the page unloads",
+      );
+      await page.locator("body").waitFor();
+    });
+
     steps.push({ name: `drafts-folder-before:${before ?? "none"}`, passed: true, ms: 0 });
   } finally {
     await withImap(target, async (client) => {
