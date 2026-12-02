@@ -4889,22 +4889,6 @@
     "tr",
     "zh"
   ],
-  "mobile.settings.billing.offers.credits": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "tr",
-    "zh"
-  ],
   "mobile.settings.billing.offers.server": [
     "ar",
     "de",
@@ -5885,38 +5869,6 @@
     "tr",
     "zh"
   ],
-  "mobile.settings.offers.buyCredits": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "tr",
-    "zh"
-  ],
-  "mobile.settings.offers.checkoutFailed": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "tr",
-    "zh"
-  ],
   "mobile.settings.offers.chooseAmount": [
     "ar",
     "de",
@@ -5934,22 +5886,6 @@
     "zh"
   ],
   "mobile.settings.offers.creditPacks": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "tr",
-    "zh"
-  ],
-  "mobile.settings.offers.creditsFooter": [
     "ar",
     "de",
     "es",
@@ -5998,23 +5934,6 @@
     "zh"
   ],
   "mobile.settings.offers.currency": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "tr",
-    "zh"
-  ],
-  "mobile.settings.offers.get": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
-  "mobile.settings.offers.opening": [
     "ar",
     "de",
     "es",
@@ -6094,7 +6013,6 @@
     "tr",
     "zh"
   ],
-  "mobile.settings.offers.pay": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "mobile.settings.offers.popular": [
     "ar",
     "de",
@@ -6128,23 +6046,6 @@
     "tr",
     "zh"
   ],
-  "mobile.settings.offers.redeem": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
-  "mobile.settings.offers.redeemHint": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "tr",
-    "zh"
-  ],
   "mobile.settings.offers.regularPrice": [
     "ar",
     "de",
@@ -6162,22 +6063,6 @@
     "zh"
   ],
   "mobile.settings.offers.save": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
-  "mobile.settings.offers.serverFooter": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "tr",
-    "zh"
-  ],
   "mobile.settings.offers.serverTitle": [
     "ar",
     "de",
