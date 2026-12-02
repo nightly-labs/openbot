@@ -4686,7 +4686,6 @@ export class ProviderRuntime implements ProviderPort {
     if (!saved || this.#clients.get(provider) !== client) return;
     const email = signedInEmail.toLowerCase();
     if (saved.email?.toLowerCase() === email || this.#checkedSignedInEmails.get(client) === email) return;
-    this.#checkedSignedInEmails.set(client, email);
     const read = yield* Effect.result(
       client.request("account/read", { refreshToken: false }, accountReadDecoder(provider), 5_000).pipe(
         Effect.tap(({ account }) =>
@@ -4697,10 +4696,10 @@ export class ProviderRuntime implements ProviderPort {
       ),
     );
     if (Result.isFailure(read)) {
-      this.#checkedSignedInEmails.delete(client);
       logger.warn("Could not read the provider account after its sign-in changed.", { provider });
       return;
     }
+    this.#checkedSignedInEmails.set(client, email);
     const account = read.success.account;
     if (account) yield* this.#adoptOwnAccount(provider, account, () => this.#clients.get(provider) === client);
   });
@@ -4715,14 +4714,11 @@ export class ProviderRuntime implements ProviderPort {
     if (!current || !isCurrent() || !accountChanged(current, account)) return;
     this.#accounts.set(provider, account);
     this.#forgetUsage(provider);
-    this.#setStatus({
-      providers: updateProviderStatus(this.#status.providers, provider, {
-        state: "available",
-        version: this.#cli.get(provider)?.version ?? null,
-        message: null,
-        email: account.email ?? null,
-      }),
-    });
+    const row = this.#status.providers?.find((candidate) => candidate.id === provider);
+    if (row)
+      this.#setStatus({
+        providers: updateProviderStatus(this.#status.providers, provider, { ...row, email: account.email ?? null }),
+      });
     if (this.#providerAccounts && provider !== "acp") yield* this.#providerAccounts.checkAll(provider);
   });
 
