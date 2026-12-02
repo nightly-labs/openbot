@@ -82,7 +82,7 @@ interface HostBindingRow {
   user_id: string;
 }
 
-const SESSION_ACTIVITY_UPDATE_INTERVAL_MS = 60 * 60_000;
+const SESSION_ACTIVITY_UPDATE_INTERVAL_MS = 6 * 60 * 60_000;
 const SESSION_ACTIVITY_WRITES_KEPT = 10_000;
 const sessionActivityWrites = new WeakMap<D1Database, Map<string, number>>();
 export const DELETE_ACCOUNT_ACTIVE_DAYS_SQL = "DELETE FROM account_active_days WHERE account_id = ?";
