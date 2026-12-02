@@ -211,6 +211,10 @@ import {
   BITWARDEN_CONNECTOR_ROUTES,
 } from "@openbot/contracts/team-protocol/bitwarden-connector-v1";
 import {
+  BROWSER_ELEMENT_NOTES_CAPABILITY,
+  BROWSER_ELEMENT_NOTES_ROUTES,
+} from "@openbot/contracts/team-protocol/browser-element-notes-v1";
+import {
   BROWSER_HTTP_SIGN_IN_CAPABILITY,
   BROWSER_HTTP_SIGN_IN_ROUTES,
 } from "@openbot/contracts/team-protocol/browser-http-sign-in-v1";
@@ -2402,6 +2406,34 @@ const browser: TeamApiBrowser = {
       return rest;
     });
     return Effect.void;
+  },
+  changeElementNotes: (change) => {
+    record("changeElementNotes", change.tabId, change.kind, "noteId" in change ? change.noteId : null);
+    browserTabs = browserTabs.map((tab) => {
+      if (tab.id !== change.tabId || !tab.elementNotes) return tab;
+      if (change.kind === "remove")
+        return {
+          ...tab,
+          elementNotes: {
+            ...tab.elementNotes,
+            notes: tab.elementNotes.notes.filter((note) => note.id !== change.noteId),
+          },
+        };
+      if (change.kind === "start" || change.kind === "stop")
+        return { ...tab, elementNotes: { ...tab.elementNotes, picking: change.kind === "start" } };
+      return tab;
+    });
+    return Effect.void;
+  },
+  takeElementNotes: (tabId) => {
+    record("takeElementNotes", tabId);
+    const notes = browserTabs.find((tab) => tab.id === tabId)?.elementNotes?.notes ?? [];
+    browserTabs = browserTabs.map((tab) => {
+      if (tab.id !== tabId) return tab;
+      const { elementNotes: _notes, ...rest } = tab;
+      return rest;
+    });
+    return Effect.succeed(notes);
   },
 };
 
@@ -8806,6 +8838,114 @@ try {
         isDeepStrictEqual(callsOf("answerHttpSignIn").at(-1), ["tab-site", "cancel"]) &&
         isDeepStrictEqual(cancelled.body, { tabs: [] }),
       summary(cancelled),
+    );
+    browserTabs = savedTabs;
+  }
+
+  {
+    const v10 = { capabilities: [BROWSER_ELEMENT_NOTES_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises browser-element-notes to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(BROWSER_ELEMENT_NOTES_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(BROWSER_ELEMENT_NOTES_CAPABILITY),
+      [summary(compatibility).status, list(field(older.body, "capabilities")).length],
+    );
+    const savedTabs = browserTabs;
+    const note = (id: string, text: string) => ({
+      id,
+      text,
+      url: "https://shop.example.com/",
+      label: "button.buy",
+      selector: "main > button.buy",
+      html: '<button class="buy">Buy</button>',
+      elementText: "Buy",
+      source: "",
+    });
+    const notesTab = (id: string, notes: ReturnType<typeof note>[]) => ({
+      id,
+      title: "Shop",
+      url: "https://shop.example.com/",
+      loading: false,
+      ownerThreadId: null,
+      ownerAgentId: null,
+      elementNotes: { picking: false, notes },
+    });
+    browserTabs = [
+      notesTab("tab-site", [note("note-1", "Make it larger"), note("note-2", "Use the brand color")]),
+      notesTab("tab-private", [note("note-3", "Hidden")]),
+    ];
+    const changesBefore = callsOf("changeElementNotes").length;
+    const unsupported = await call("POST", BROWSER_ELEMENT_NOTES_ROUTES.state, {
+      token: bobToken,
+      json: {},
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "the element notes routes without the capability get 400 browserElementNotesUnavailable",
+      errorIs(unsupported, 400, sourceText("error.backend.browserElementNotesUnavailable")),
+      summary(unsupported),
+    );
+    const memberState = await call("POST", BROWSER_ELEMENT_NOTES_ROUTES.state, { token: bobToken, json: {}, ...v10 });
+    check(
+      "a member sees the element notes of the tabs they can see only",
+      memberState.status === 200 &&
+        isDeepStrictEqual(memberState.body, {
+          tabs: [
+            {
+              tabId: "tab-site",
+              picking: false,
+              notes: [note("note-1", "Make it larger"), note("note-2", "Use the brand color")],
+            },
+          ],
+        }),
+      summary(memberState),
+    );
+    const hidden = await call("POST", BROWSER_ELEMENT_NOTES_ROUTES.take, {
+      token: bobToken,
+      json: { tabId: "tab-private" },
+      ...v10,
+    });
+    const badKind = await call("POST", BROWSER_ELEMENT_NOTES_ROUTES.change, {
+      token: bobToken,
+      json: { tabId: "tab-site", kind: "eval" },
+      ...v10,
+    });
+    check(
+      "the host refuses element notes for a hidden tab or with an unknown change",
+      errorIs(hidden, 404, sourceText("error.backend.browserTabNotFound")) &&
+        badKind.status === 400 &&
+        callsOf("changeElementNotes").length === changesBefore &&
+        callsOf("takeElementNotes").length === 0,
+      [summary(hidden), summary(badKind)],
+    );
+    const removed = await call("POST", BROWSER_ELEMENT_NOTES_ROUTES.change, {
+      token: bobToken,
+      json: { tabId: "tab-site", kind: "remove", noteId: "note-1" },
+      ...v10,
+    });
+    check(
+      "a member removes an element note; the reply has the notes that stay",
+      removed.status === 200 &&
+        isDeepStrictEqual(callsOf("changeElementNotes").slice(changesBefore), [["tab-site", "remove", "note-1"]]) &&
+        isDeepStrictEqual(removed.body, {
+          tabs: [{ tabId: "tab-site", picking: false, notes: [note("note-2", "Use the brand color")] }],
+        }),
+      summary(removed),
+    );
+    const taken = await call("POST", BROWSER_ELEMENT_NOTES_ROUTES.take, {
+      token: bobToken,
+      json: { tabId: "tab-site" },
+      ...v10,
+    });
+    const after = await call("POST", BROWSER_ELEMENT_NOTES_ROUTES.state, { token: bobToken, json: {}, ...v10 });
+    check(
+      "a member takes the element notes of a tab to send them; the tab has no notes after",
+      taken.status === 200 &&
+        isDeepStrictEqual(taken.body, { notes: [note("note-2", "Use the brand color")] }) &&
+        isDeepStrictEqual(after.body, { tabs: [] }),
+      [summary(taken), summary(after)],
     );
     browserTabs = savedTabs;
   }
