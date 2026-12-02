@@ -3,6 +3,7 @@ import { matchingSourceKeys } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { currentText } from "@openbot/ui/text";
+import { userErrorKeepsDetails } from "@openbot/user-errors";
 
 const RETRY_NOTICE_KEYS: ReadonlySet<string> = new Set([
   "error.backend.providerRetrying",
@@ -93,7 +94,7 @@ export function readableAgentError(message: string): string {
 export function agentErrorDetails(message: string, readable: string): string | null {
   const { t } = currentText();
   const raw = message.trim();
-  if (!raw || readable !== t("agent.error.continueFailed")) return null;
+  if (!raw || (readable !== t("agent.error.continueFailed") && !userErrorKeepsDetails(raw))) return null;
   return redactText(raw).slice(0, ERROR_DETAILS_LIMIT);
 }
 
