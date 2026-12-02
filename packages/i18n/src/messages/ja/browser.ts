@@ -173,8 +173,9 @@ export const messages = {
   "browser.signIn.windowClosed":
     "サインインウィンドウは閉じています。完了を選択してサインインを送信するか、ウィンドウをもう一度開いてください。",
   "browser.signIn.reopen": "サインインウィンドウを開く",
+  "browser.signIn.restart": "最初からやり直す",
   "browser.signIn.sending": "{server} に送信中…",
-  "browser.signIn.sent": "{server} で {site} にサインインしました",
+  "browser.signIn.sent": "{site} のサインインを {server} に送信しました",
   "browser.signIn.notFound":
     "OpenBot は {site} のサインインを見つけられませんでした。ウィンドウでサインインしてから、完了を選択してください。",
   "browser.signIn.failed": "OpenBot はサインインを送信できませんでした。",

@@ -67,6 +67,11 @@ const server = createServer((request, response) => {
     response.end();
     return;
   }
+  if (url.pathname === "/reject") {
+    response.setHeader("Content-Type", "application/json; charset=utf-8");
+    response.end(JSON.stringify({ error: "invalid_grant" }));
+    return;
+  }
   if (url.pathname === "/other") {
     response.setHeader("Set-Cookie", "other=fixture; Path=/; SameSite=None; Secure");
     response.end("<!doctype html><title>Other</title>");
@@ -296,6 +301,44 @@ async function main(): Promise<void> {
     assert.deepEqual(names(await runCauseEffect(signIns.collect())), ["session", "step"]);
     await runCauseEffect(signIns.discard());
     recordCases("close-ends-wait", "close-keeps-session-for-done");
+
+    phase("restart");
+    const restartTarget = { ...target, tabId: "restart-tab" };
+    const restartCreated = nextWindow();
+    let restartEnded = false;
+    const restartOpened = runCauseEffect(signIns.open(restartTarget, `${origin}/welcome`)).then(() => {
+      restartEnded = true;
+    });
+    const restartWindow = await restartCreated;
+    const restartContents = restartWindow.webContents;
+    await titled(restartContents, "welcome-ready");
+    const rejected = loaded(restartContents);
+    await restartContents.loadURL(`${origin}/reject`);
+    await rejected;
+    assert.equal(new URL(restartContents.getURL()).pathname, "/reject");
+    signIns.restart({ ...restartTarget, tabId: "other-tab" });
+    assert.equal(new URL(restartContents.getURL()).pathname, "/reject", "Another tab restarted the sign-in.");
+    recordCases("restart-other-tab-ignored");
+
+    await restartContents.session.cookies.set({ url: origin, name: "attempt", value: "1" });
+    const restarted = titled(restartContents, "welcome-ready");
+    signIns.restart(restartTarget);
+    await restarted;
+    assert.equal(new URL(restartContents.getURL()).pathname, "/welcome");
+    assert.equal(restartWindow.isDestroyed(), false, "The restart closed the window.");
+    assert.equal(restartEnded, false, "The restart ended the wait.");
+    assert.deepEqual(
+      await restartContents.session.cookies.get({ name: "attempt" }).then(names),
+      ["attempt"],
+      "The restart cleared the session.",
+    );
+    recordCases("restart-loads-first-page", "restart-keeps-window-and-session");
+
+    const restartClosed = closed(restartWindow);
+    restartWindow.close();
+    await restartClosed;
+    await restartOpened;
+    await runCauseEffect(signIns.discard());
 
     const report = {
       status: "passed",

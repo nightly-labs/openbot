@@ -52,6 +52,7 @@ export interface LocalSignInTarget {
 
 interface PendingSignIn extends LocalSignInTarget {
   host: string;
+  address: string;
   session: Session;
   window: BrowserWindow | null;
   ended: Deferred.Deferred<void, LocalSignInFailed>;
@@ -125,7 +126,7 @@ export class LocalSignInWindows {
     });
     const pending = this.#pending;
     if (pending && (pending.serverId !== target.serverId || pending.tabId !== target.tabId)) yield* this.discard();
-    const current = this.#pending ?? this.#start(target, new URL(url).hostname);
+    const current = this.#pending ?? this.#start(target, url);
     if (Deferred.isDoneUnsafe(current.ended)) current.ended = Deferred.makeUnsafe<void, LocalSignInFailed>();
     if (current.window && !current.window.isDestroyed()) {
       current.window.show();
@@ -138,6 +139,16 @@ export class LocalSignInWindows {
     }
     return yield* Deferred.await(current.ended);
   });
+
+  restart(target: LocalSignInTarget): void {
+    const pending = this.#pending;
+    const window = pending?.window;
+    if (!pending || pending.serverId !== target.serverId || pending.tabId !== target.tabId) return;
+    if (!window || window.isDestroyed()) return;
+    window.show();
+    window.focus();
+    void window.loadURL(pending.address).catch(() => undefined);
+  }
 
   readonly collect = Effect.fn("LocalSignInWindows.collect")(function* (
     this: LocalSignInWindows,
@@ -171,7 +182,8 @@ export class LocalSignInWindows {
     yield* Effect.tryPromise(() => pending.session.clearStorageData()).pipe(Effect.ignore);
   });
 
-  #start(target: LocalSignInTarget, host: string): PendingSignIn {
+  #start(target: LocalSignInTarget, address: string): PendingSignIn {
+    const host = new URL(address).hostname;
     const session = electronSession.fromPartition(`openbot-sign-in-${randomUUID()}`, { cache: false });
     session.setUserAgent(sessionBrowserUserAgent(session.getUserAgent()), preferredBrowserLanguageCodes());
     session.webRequest.onBeforeSendHeaders((details, callback) => {
@@ -185,6 +197,7 @@ export class LocalSignInWindows {
     const pending: PendingSignIn = {
       ...target,
       host,
+      address,
       session,
       window: null,
       ended: Deferred.makeUnsafe<void, LocalSignInFailed>(),

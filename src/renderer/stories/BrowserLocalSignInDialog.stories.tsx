@@ -12,6 +12,7 @@ const meta = {
     windowOpen: true,
     pending: false,
     onReopen: fn(),
+    onRestart: fn(),
     onCancel: fn(),
     onDone: fn(async () => undefined),
   },
