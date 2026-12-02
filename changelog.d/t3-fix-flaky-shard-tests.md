@@ -1,3 +1,3 @@
 ### Fixed
 
-- Undo of an agent's change to its instructions file brings back your text again. Before, when the agent changed the file right at the start of its turn, Undo could bring back the agent's text or a part of the file.
+- Undo of an agent's change to its instructions file no longer brings back only a part of the file. Before, when the file changed while OpenBot read it at the start of a turn, Undo could restore cut-off text.

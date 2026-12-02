@@ -219,7 +219,13 @@ async function steerDuringReply(
   const turnId = getString(getRecord(response, "turn"), "id");
   if (!turnId) throw new Error("turn/start answers no turn id.");
   await waitForEntry(log, (entry) => entry.event === "prompt" && entry.text === "ask");
-  if (steerAfterMethod) await methodSeen(steerAfterMethod);
+  if (steerAfterMethod)
+    await Promise.race([
+      methodSeen(steerAfterMethod),
+      done.then(() => {
+        throw new Error(`The turn ended before ${steerAfterMethod}.`);
+      }),
+    ]);
   const steerTimes: number[] = [];
   for (const [index, message] of messages.entries()) {
     await replyStarted(index + 1);

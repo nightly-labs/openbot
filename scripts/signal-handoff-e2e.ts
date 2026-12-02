@@ -578,9 +578,11 @@ function handoffRequest(port: number, path: string, token = HANDOFF_TOKEN) {
 }
 
 const LONGEST_TURN_PROBE = `
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 const file = process.env.LONGEST_TURN_FILE ?? "";
+const startFile = process.env.LONGEST_TURN_START_FILE ?? "";
 const longest = { cpuMilliseconds: 0, wallMilliseconds: 0 };
+let counting = false;
 let lastWall = performance.now();
 let lastCpu = process.threadCpuUsage();
 setInterval(() => {
@@ -589,6 +591,10 @@ setInterval(() => {
   const wall = Math.round(performance.now() - lastWall);
   lastWall = performance.now();
   lastCpu = process.threadCpuUsage();
+  if (!counting) {
+    counting = existsSync(startFile);
+    return;
+  }
   if (cpu <= longest.cpuMilliseconds && wall <= longest.wallMilliseconds) return;
   longest.cpuMilliseconds = Math.max(longest.cpuMilliseconds, cpu);
   longest.wallMilliseconds = Math.max(longest.wallMilliseconds, wall);
@@ -601,13 +607,16 @@ interface LongestTurn {
   wallMilliseconds: number;
 }
 
+const LONGEST_TURN_START_FILE = join(STATE_DIR, "longest-turn-start");
+
 function longestTurnProbe(name: string) {
   const probe = join(STATE_DIR, "longest-turn-probe.ts");
   const file = join(STATE_DIR, `longest-turn-${name}.json`);
   writeFileSync(probe, LONGEST_TURN_PROBE);
+  rmSync(LONGEST_TURN_START_FILE, { force: true });
   return {
     bunArguments: ["--preload", probe],
-    environment: { LONGEST_TURN_FILE: file },
+    environment: { LONGEST_TURN_FILE: file, LONGEST_TURN_START_FILE },
     read(): LongestTurn | null {
       if (!existsSync(file)) return null;
       const longest: LongestTurn = JSON.parse(readFileSync(file, "utf8"));
@@ -1146,6 +1155,7 @@ try {
     for (let index = 0; index < LARGE_STATE_HOSTS; index += 1)
       hosts.push(await newMember("host", `host-large-${index}`, `large-host-${index}`));
     await admitInBatches(hosts);
+    writeFileSync(LONGEST_TURN_START_FILE, "");
     const next = startSignal(
       "K",
       healthB,
