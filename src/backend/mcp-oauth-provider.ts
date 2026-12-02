@@ -814,7 +814,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     const { unansweredRedirectUrl: unanswered, firstRedirectUrl: first, redirectUrl: own } = options;
     const deepLink = unanswered ? (options.deepLinkRedirectUrl?.() ?? null) : null;
     this.#deepLinkRedirectUrl = unanswered === first || unanswered === own ? deepLink : null;
-    const afterDeepLink = unanswered !== undefined && unanswered === deepLink ? localhostRedirectUrl(first) : null;
+    const afterDeepLink = unanswered === deepLink ? localhostRedirectUrl(first) : null;
     this.#retryRedirectUrl = this.#deepLinkRedirectUrl ?? afterDeepLink ?? this.#otherRedirectName(unanswered);
   }
 
@@ -1079,10 +1079,10 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     const first = this.#options.firstRedirectUrl;
     const firstNames = [first, localhostRedirectUrl(first)];
     const ownNames = first === this.#options.redirectUrl ? [] : [this.#options.redirectUrl, localhost];
-    const unanswered = this.#options.unansweredRedirectUrl;
-    const numericUnanswered = unanswered === first || unanswered === this.#options.redirectUrl;
-    const loopbackNames = numericUnanswered ? [...firstNames].reverse() : firstNames;
-    const names = deepLink && sent === deepLink ? [...loopbackNames, ...ownNames] : [this.#otherRedirectName(sent)];
+    const names =
+      deepLink && sent === deepLink
+        ? [localhostRedirectUrl(first), first, ...ownNames]
+        : [this.#otherRedirectName(sent)];
     if (sent && firstNames.includes(sent)) names.push(...ownNames);
     return names
       .filter((name) => name !== null)
