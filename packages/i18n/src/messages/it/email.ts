@@ -21,6 +21,7 @@ export const messages = {
   "email.place.inbox": "Posta in arrivo",
   "email.place.unread": "Non lette",
   "email.place.starred": "Speciali",
+  "email.place.drafts": "Bozze",
   "email.place.sent": "Inviate",
   "email.place.archive": "Archivio",
   "email.place.folder": "Cartella",
@@ -183,6 +184,9 @@ export const messages = {
   "email.suggest.rewrite.formal": "Più formale",
   "email.compose.send": "Invia",
   "email.compose.sent": "Inviata",
+  "email.compose.saving": "Salvataggio…",
+  "email.compose.saved": "Bozza salvata",
+  "email.compose.saveFailed": "Bozza non salvata",
   "email.compose.failed": "Impossibile inviare l'email.",
 
   "email.connect.title": "Collega un account email",

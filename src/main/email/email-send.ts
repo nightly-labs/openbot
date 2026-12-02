@@ -35,8 +35,11 @@ export interface ReplyHeaders {
 
 export interface ComposedMessage {
   raw: Buffer;
+  messageId: string;
   envelope: { from: string; to: string[] };
 }
+
+export type ComposeInput = Pick<EmailSendInput, "from" | "to" | "cc" | "subject" | "text">;
 
 function smtpOptions(access: MailAccess): SMTPTransportOptions {
   const { smtp } = access.account;
@@ -83,10 +86,11 @@ export interface MailFile {
 
 export const composeMessage = Effect.fn("EmailSend.compose")(function* (
   account: StoredEmailAccount,
-  input: EmailSendInput,
+  input: ComposeInput,
   reply: ReplyHeaders | null,
   files: readonly MailFile[],
 ) {
+  const messageId = `<${randomUUID()}@${domainOf(input.from) || "localhost"}>`;
   const composer = new MailComposer({
     from: { name: account.name, address: input.from },
     to: input.to,
@@ -94,7 +98,7 @@ export const composeMessage = Effect.fn("EmailSend.compose")(function* (
     subject: input.subject,
     text: input.text,
     date: new Date(),
-    messageId: `<${randomUUID()}@${domainOf(input.from) || "localhost"}>`,
+    messageId,
     ...(reply ? { inReplyTo: reply.inReplyTo, references: reply.references } : {}),
     ...(files.length > 0 ? { attachments: [...files] } : {}),
     xMailer: false,
@@ -104,6 +108,7 @@ export const composeMessage = Effect.fn("EmailSend.compose")(function* (
   const raw = yield* Effect.tryPromise({ try: () => composer.compile().build(), catch: () => emailError("server") });
   return {
     raw,
+    messageId,
     envelope: { from: input.from, to: [...input.to, ...input.cc] },
   } satisfies ComposedMessage;
 });

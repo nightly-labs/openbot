@@ -14,6 +14,7 @@ export function EmailScreen(props: {
   canManage: () => boolean;
   canReorder: () => boolean;
   features: () => EmailFeatures;
+  drafts: () => boolean;
   serverId: string;
   dictation: { runtime?: ConversationRuntime | undefined } | null;
   models: () => readonly ClientAgentModelOption[];
@@ -31,7 +32,7 @@ export function EmailScreen(props: {
     return {
       model: createEmailController(
         host,
-        { canManage: props.canManage, canReorder: props.canReorder },
+        { canManage: props.canManage, canReorder: props.canReorder, drafts: props.drafts },
         props.features,
         props.serverId,
       ),

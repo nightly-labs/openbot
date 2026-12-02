@@ -21,6 +21,7 @@ export const messages = {
   "email.place.inbox": "Boîte de réception",
   "email.place.unread": "Non lus",
   "email.place.starred": "Suivis",
+  "email.place.drafts": "Brouillons",
   "email.place.sent": "Envoyés",
   "email.place.archive": "Archives",
   "email.place.folder": "Dossier",
@@ -183,6 +184,9 @@ export const messages = {
   "email.suggest.rewrite.formal": "Plus formel",
   "email.compose.send": "Envoyer",
   "email.compose.sent": "Envoyé",
+  "email.compose.saving": "Enregistrement…",
+  "email.compose.saved": "Brouillon enregistré",
+  "email.compose.saveFailed": "Brouillon non enregistré",
   "email.compose.failed": "Impossible d’envoyer l’e-mail.",
 
   "email.connect.title": "Connecter un compte e-mail",

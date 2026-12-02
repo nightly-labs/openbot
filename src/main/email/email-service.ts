@@ -11,6 +11,9 @@ import type {
   EmailAttachmentInput,
   EmailChange,
   EmailDetectInput,
+  EmailDraftInput,
+  EmailDraftRef,
+  EmailDraftResult,
   EmailEnhanceInput,
   EmailErrorCode,
   EmailFolder,
@@ -61,6 +64,7 @@ import { downloadAttachment } from "./email-attachment";
 import { BoundedCache, messageKey, validityKey } from "./email-cache";
 import { detectEmailSettings } from "./email-detect";
 import { enhanceDictation } from "./email-dictation";
+import { draftReplyHeaders, draftsFolder, knownDraftsFolder, removeDraft, writeDraft } from "./email-drafts";
 import { emailError } from "./email-errors";
 import { type FolderList, folderWithRole, listFolders } from "./email-folders";
 import { closeImap, connectImap, ImapPool, type ImapSession, type MailAccess } from "./email-imap";
@@ -583,7 +587,8 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
           input.refs.map((ref) => ref.folderPath),
         );
         const sent = folderWithRole(folders, "sent")?.path ?? null;
-        return yield* readThread(session, access.account, input.refs, sent, messages);
+        const drafts = input.drafts ? knownDraftsFolder(folders, input.accountId) : null;
+        return yield* readThread(session, access.account, input.refs, { sent, drafts }, messages);
       }),
     );
   });
@@ -867,23 +872,34 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     const accountId = access.account.id;
     const replyTo = input.replyTo;
     const files = yield* draftFiles(input.attachments ?? []);
-    const reply = replyTo ? yield* withSession(accountId, (session) => replyHeaders(session, replyTo)) : null;
+    const draft = input.draft ?? null;
+    const reply = replyTo
+      ? yield* withSession(accountId, (session) => replyHeaders(session, replyTo))
+      : draft
+        ? yield* withSession(accountId, (session) => draftReplyHeaders(session, draft)).pipe(
+            Effect.catch(() => Effect.succeed(null)),
+          )
+        : null;
     const message = yield* composeMessage(access.account, input, reply, files);
     yield* track(accountId, smtp.send(access, message));
-    if (access.account.savesSent && !replyTo) return;
+    if (access.account.savesSent && !replyTo && !draft) return;
     const followUp = withSession(accountId, (session) =>
       Effect.gen(function* () {
+        const folders = yield* folderList(session, accountId, false);
         if (!access.account.savesSent) {
-          const folders = yield* folderList(session, accountId, false);
           const sent = yield* sentFolder(session, folders);
           if (sent.created) yield* folderList(session, accountId, true);
           yield* appendSent(session, sent.path, message.raw);
         }
-        if (replyTo) yield* markAnswered(session, replyTo);
+        if (replyTo) yield* markAnswered(session, replyTo).pipe(Effect.ignore);
+        if (draft && draft.folderPath === knownDraftsFolder(folders, accountId)) yield* removeDraft(session, draft);
       }),
     );
     const sentPath = rolePath(accountId, ["sent"]);
-    const paths = sentPath === null ? null : [sentPath, ...(replyTo ? [replyTo.folderPath] : [])];
+    const paths =
+      sentPath === null
+        ? null
+        : [sentPath, ...(replyTo ? [replyTo.folderPath] : []), ...(draft ? [draft.folderPath] : [])];
     yield* Effect.forkIn(followUp.pipe(Effect.ignore, Effect.andThen(touched(accountId, paths, []))), background);
   });
 
@@ -920,6 +936,43 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     return yield* withSession(input.accountId, (session) => downloadAttachment(session, input));
   });
 
+  const saveDraft = Effect.fn("EmailService.saveDraft")(function* (input: EmailDraftInput) {
+    yield* load;
+    const access = yield* Effect.result(requireAccess(input.accountId));
+    if (Result.isFailure(access)) return failed(access.failure) satisfies EmailDraftResult;
+    if (!canSendFromEmailAddress(access.success.account, input.from))
+      return { ok: false, error: "missing" } satisfies EmailDraftResult;
+    const saved = yield* Effect.result(
+      withSession(input.accountId, (session) =>
+        Effect.gen(function* () {
+          const folders = yield* folderList(session, input.accountId, false);
+          const drafts = yield* draftsFolder(session, folders, input.accountId);
+          if (drafts.created) yield* folderList(session, input.accountId, true);
+          return yield* writeDraft(session, access.success.account, drafts.path, input);
+        }),
+      ),
+    );
+    if (Result.isFailure(saved)) return failed(saved.failure) satisfies EmailDraftResult;
+    yield* touched(input.accountId, [saved.success.folderPath], []);
+    return { ok: true, ref: saved.success } satisfies EmailDraftResult;
+  });
+
+  const deleteDraft = Effect.fn("EmailService.deleteDraft")(function* (input: EmailDraftRef) {
+    yield* load;
+    const removed = yield* Effect.result(
+      withSession(input.accountId, (session) =>
+        Effect.gen(function* () {
+          const folders = yield* folderList(session, input.accountId, false);
+          if (input.ref.folderPath !== knownDraftsFolder(folders, input.accountId)) return yield* emailError("missing");
+          yield* removeDraft(session, input.ref);
+        }),
+      ),
+    );
+    if (Result.isFailure(removed)) return failed(removed.failure) satisfies EmailSendResult;
+    yield* touched(input.accountId, [input.ref.folderPath], []);
+    return { ok: true } satisfies EmailSendResult;
+  });
+
   const whileEnabled = Effect.andThen(load, () =>
     preferences.get().enabled ? Effect.void : Effect.fail(emailError("missing")),
   );
@@ -942,6 +995,8 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     thread: gated(thread),
     apply: gated(apply),
     send: gated(send),
+    saveDraft: gated(saveDraft),
+    deleteDraft: gated(deleteDraft),
     enhance: gated((input: EmailEnhanceInput) => enhanceDictation(options.generateText, input)),
     suggest: gated(suggest),
     attachment: gated(attachment),

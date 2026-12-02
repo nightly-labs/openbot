@@ -5,6 +5,8 @@ import {
   type EmailAttachmentInput,
   type EmailChange,
   type EmailDetectInput,
+  type EmailDraftInput,
+  type EmailDraftRef,
   type EmailEnhanceInput,
   type EmailListInput,
   type EmailSendInput,
@@ -17,6 +19,8 @@ import {
   isEmailAttachmentInput,
   isEmailChange,
   isEmailDetectInput,
+  isEmailDraftInput,
+  isEmailDraftRef,
   isEmailEnhanceInput,
   isEmailListInput,
   isEmailSendInput,
@@ -70,6 +74,16 @@ export function parseEmailChange(value: unknown): EmailChange {
 
 export function parseEmailSend(value: unknown): EmailSendInput {
   if (!isEmailSendInput(value)) throw new Error("Invalid email message.");
+  return value;
+}
+
+export function parseEmailDraft(value: unknown): EmailDraftInput {
+  if (!isEmailDraftInput(value)) throw new Error("Invalid email draft.");
+  return value;
+}
+
+export function parseEmailDraftRef(value: unknown): EmailDraftRef {
+  if (!isEmailDraftRef(value)) throw new Error("Invalid email draft.");
   return value;
 }
 

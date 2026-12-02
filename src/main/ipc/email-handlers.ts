@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import type { EmailAttachmentInput } from "@openbot/contracts/ipc";
+import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
@@ -13,6 +14,7 @@ import {
   decodeRemoteEmailAccountResult,
   decodeRemoteEmailApplyResult,
   decodeRemoteEmailDetectResult,
+  decodeRemoteEmailDraftResult,
   decodeRemoteEmailEnhanceResult,
   decodeRemoteEmailListPage,
   decodeRemoteEmailOverview,
@@ -37,6 +39,8 @@ import {
   parseEmailAttachment,
   parseEmailChange,
   parseEmailDetect,
+  parseEmailDraft,
+  parseEmailDraftRef,
   parseEmailEnhance,
   parseEmailList,
   parseEmailSend,
@@ -49,7 +53,11 @@ import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 interface EmailRemoteServers {
   supportsCapability(
     serverId: string,
-    capability: typeof EMAIL_CAPABILITY | typeof EMAIL_SUGGEST_CAPABILITY | typeof EMAIL_FILES_CAPABILITY,
+    capability:
+      | typeof EMAIL_CAPABILITY
+      | typeof EMAIL_DRAFTS_CAPABILITY
+      | typeof EMAIL_SUGGEST_CAPABILITY
+      | typeof EMAIL_FILES_CAPABILITY,
   ): boolean;
   request<T>(
     serverId: string,
@@ -93,6 +101,9 @@ export function emailIpcHandlers({
     await writeFile(path, file.bytes, { mode: 0o600 });
     return true;
   }
+  function hasDrafts(serverId: string): boolean {
+    return remoteServers.supportsCapability(serverId, EMAIL_DRAFTS_CAPABILITY);
+  }
   return {
     email: {
       settings: scopedQueryHandler({
@@ -130,7 +141,13 @@ export function emailIpcHandlers({
       }),
       thread: scopedHandler(parseEmailThread, {
         local: (input) => Effect.runPromise(email.thread(input)),
-        remote: (input, serverId) => remote(serverId, EMAIL_ROUTES.thread, decodeRemoteEmailThread, input),
+        remote: ({ drafts, ...input }, serverId) =>
+          remote(
+            serverId,
+            EMAIL_ROUTES.thread,
+            decodeRemoteEmailThread,
+            drafts && hasDrafts(serverId) ? { ...input, drafts } : input,
+          ),
       }),
       apply: scopedHandler(parseEmailChange, {
         local: (change) => Effect.runPromise(email.apply(change)),
@@ -138,9 +155,28 @@ export function emailIpcHandlers({
       }),
       send: scopedHandler(parseEmailSend, {
         local: (input) => Effect.runPromise(email.send(input)),
-        remote: (input, serverId) => {
+        remote: ({ draft, ...input }, serverId) => {
           if (input.attachments?.length) requireEmail(serverId, EMAIL_FILES_CAPABILITY);
-          return remote(serverId, EMAIL_ROUTES.send, decodeRemoteEmailSendResult, input);
+          return remote(
+            serverId,
+            EMAIL_ROUTES.send,
+            decodeRemoteEmailSendResult,
+            draft && hasDrafts(serverId) ? { ...input, draft } : input,
+          );
+        },
+      }),
+      saveDraft: scopedHandler(parseEmailDraft, {
+        local: (input) => Effect.runPromise(email.saveDraft(input)),
+        remote: (input, serverId) => {
+          requireEmail(serverId, EMAIL_DRAFTS_CAPABILITY);
+          return remote(serverId, EMAIL_DRAFTS_ROUTES.saveDraft, decodeRemoteEmailDraftResult, input);
+        },
+      }),
+      deleteDraft: scopedHandler(parseEmailDraftRef, {
+        local: (input) => Effect.runPromise(email.deleteDraft(input)),
+        remote: (input, serverId) => {
+          requireEmail(serverId, EMAIL_DRAFTS_CAPABILITY);
+          return remote(serverId, EMAIL_DRAFTS_ROUTES.deleteDraft, decodeRemoteEmailSendResult, input);
         },
       }),
       enhance: scopedHandler(parseEmailEnhance, {

@@ -42,7 +42,14 @@ import {
 import { MenuMark } from "./EmailParts";
 import { type EmailReplySuggester, SuggestionPanel } from "./EmailSuggestions";
 import { createEmailFiles, type EmailFileHost, isFileDrag } from "./email-files";
-import { addressesOf, addressList, isAddressList } from "./email-model";
+import {
+  addressesOf,
+  addressList,
+  type EmailDraftContent,
+  type EmailDraftStatus,
+  isAddressList,
+  validAddresses,
+} from "./email-model";
 import type { EmailComposeDraft, EmailViewState } from "./email-state";
 
 export interface EmailDraft {
@@ -76,6 +83,9 @@ export function Composer(props: {
   onDiscard?: () => void;
   onTextChange?: (text: string) => void;
   onCcChange?: ((cc: string[]) => void) | undefined;
+  onDraftChange?: (draft: EmailDraft) => void;
+  draftStatus?: EmailDraftStatus | null;
+  autofocus?: boolean;
   voice?: EmailVoice | undefined;
   suggest?: EmailReplySuggester | undefined;
   sendShortcut?: SendShortcut | undefined;
@@ -90,16 +100,13 @@ export function Composer(props: {
   };
   const [cc, setCcSignal] = createSignal(ccLatest.text);
   const [ccShown, setCcShownSignal] = createSignal(ccLatest.shown);
-  const reportCc = () => props.onCcChange?.(ccLatest.shown ? addressList(ccLatest.text) : []);
-  const setCc = (next: string) => {
-    ccLatest.text = next;
-    setCcSignal(next);
-    reportCc();
-  };
-  const setCcShown = (next: boolean) => {
-    ccLatest.shown = next;
-    setCcShownSignal(next);
-    reportCc();
+  const ccList = () => (ccLatest.shown ? addressList(ccLatest.text) : []);
+  const applyCc = (text: string, shown: boolean) => {
+    ccLatest.text = text;
+    ccLatest.shown = shown;
+    setCcSignal(text);
+    setCcShownSignal(shown);
+    props.onCcChange?.(ccList());
   };
   let toField: HTMLInputElement | undefined;
   let ccField: HTMLInputElement | undefined;
@@ -111,11 +118,54 @@ export function Composer(props: {
     onChange: untrack(() => props.onFilesChange),
   });
   onSettled(() => {
-    if (props.compose) toField?.focus();
+    if (props.compose && props.autofocus !== false) toField?.focus();
   });
+  const current = (): EmailDraft => ({
+    to: addressList(untrack(to)),
+    cc: ccList(),
+    subject: untrack(subject).trim(),
+    text: untrack(text),
+    attachments: untrack(files.attached),
+  });
+  const changed = (fields: Partial<Record<"to" | "subject" | "text", string>>) =>
+    props.onDraftChange?.({
+      ...current(),
+      ...(fields.to === undefined ? {} : { to: addressList(fields.to) }),
+      ...(fields.subject === undefined ? {} : { subject: fields.subject.trim() }),
+      ...(fields.text === undefined ? {} : { text: fields.text }),
+    });
+  const setCc = (next: string) => {
+    applyCc(next, ccLatest.shown);
+    changed({});
+  };
+  const setCcShown = (next: boolean) => {
+    applyCc(ccLatest.text, next);
+    changed({});
+  };
+  const clearCc = () => applyCc("", false);
   const setText = (next: string) => {
     setTextSignal(next);
     props.onTextChange?.(next);
+    changed({ text: next });
+  };
+  const changeTo = (next: string) => {
+    setTo(next);
+    changed({ to: next });
+  };
+  const changeSubject = (next: string) => {
+    setSubject(next);
+    changed({ subject: next });
+  };
+  const clearText = () => {
+    setTextSignal("");
+    props.onTextChange?.("");
+  };
+  const discardable = () => props.compose || text().trim().length > 0;
+  const statusLabel = () => {
+    const status = props.draftStatus;
+    if (status === "saving") return t("email.compose.saving");
+    if (status === "saved") return t("email.compose.saved");
+    return status === "failed" ? t("email.compose.saveFailed") : "";
   };
   const voiceTarget: EmailVoiceTarget = {
     text: () => untrack(text),
@@ -230,13 +280,7 @@ export function Composer(props: {
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready()) return;
-        const draft = {
-          to: addressList(to()),
-          cc: ccShown() ? addressList(cc()) : [],
-          subject: subject().trim(),
-          text: text(),
-          attachments: files.take(),
-        };
+        const draft = { ...current(), attachments: files.take() };
         props.onSend(draft, () => {
           setTo(draft.to.join(", "));
           setCc(draft.cc.join(", "));
@@ -246,9 +290,8 @@ export function Composer(props: {
           files.restore(draft.attachments);
         });
         if (!props.compose) {
-          setText("");
-          setCc("");
-          setCcShown(false);
+          clearText();
+          clearCc();
         }
         setSuggestionsOpen(false);
       }}
@@ -269,7 +312,7 @@ export function Composer(props: {
                 value={to()}
                 placeholder={t("email.compose.toPlaceholder")}
                 invalid={to().trim().length > 0 && !toValid()}
-                onValueChange={setTo}
+                onValueChange={changeTo}
               />
             </label>
             <Show when={!ccShown()}>
@@ -286,7 +329,7 @@ export function Composer(props: {
               value={subject()}
               maxlength={EMAIL_LIMITS.subject}
               placeholder={t("email.compose.subject")}
-              onValueChange={setSubject}
+              onValueChange={changeSubject}
             />
           </label>
         </div>
@@ -408,10 +451,26 @@ export function Composer(props: {
             {t("conversation.voice.phase.listening")}
           </span>
         </Show>
+        <Show when={statusLabel()}>
+          {(label) => (
+            <span class="email-composer-listening" role="status">
+              {label()}
+            </span>
+          )}
+        </Show>
         <span class="email-grow" />
         <Show when={!props.compose}>{props.fromField}</Show>
-        <Show when={props.onDiscard}>
-          <Button variant="ghost" size="sm" type="button" disabled={dictating()} onClick={() => props.onDiscard?.()}>
+        <Show when={props.onDiscard && discardable()}>
+          <Button
+            variant="ghost"
+            size="sm"
+            type="button"
+            disabled={dictating()}
+            onClick={() => {
+              props.onDiscard?.();
+              if (!props.compose) clearText();
+            }}
+          >
             {t("email.compose.discard")}
           </Button>
         </Show>
@@ -603,6 +662,26 @@ export function FromMenu(props: { account: EmailAccount; value: string; onChange
   );
 }
 
+let composeSlots = 0;
+
+function composeSlot(): string {
+  composeSlots += 1;
+  return `compose:${composeSlots}`;
+}
+
+export function composeContent(base: { accountId: string; from: string }, draft: EmailDraft): EmailDraftContent | null {
+  if (draft.to.length === 0 && draft.cc.length === 0 && draft.subject === "" && draft.text.trim() === "") return null;
+  return {
+    accountId: base.accountId,
+    from: base.from,
+    to: validAddresses(draft.to),
+    cc: validAddresses(draft.cc),
+    subject: draft.subject,
+    text: draft.text,
+    replyTo: null,
+  };
+}
+
 const BLANK_DRAFT: EmailComposeDraft = {
   accountId: "",
   from: "",
@@ -628,6 +707,25 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
   const account = () => view.accounts().find((entry) => entry.id === saved.accountId) ?? view.accounts()[0];
   const [from, setFrom] = createSignal(untrack(() => saved.from || (account()?.address ?? "")));
   const fileHost = () => (view.model.canUseFiles ? view.model : undefined);
+  const slot = saved.draft ?? composeSlot();
+  let last: EmailDraft = {
+    to: saved.to,
+    cc: saved.cc,
+    subject: saved.subject,
+    text: saved.text,
+    attachments: saved.attachments,
+  };
+  const save = (draft: EmailDraft, sender = untrack(from)) => {
+    last = draft;
+    const mailbox = untrack(account);
+    if (!mailbox) return;
+    view.model.saveDraft(slot, composeContent({ accountId: mailbox.id, from: sender }, draft));
+  };
+  const changeFrom = (address: string) => {
+    setFrom(address);
+    save(last, address);
+  };
+  onCleanup(() => view.model.closeDraft(slot));
   return (
     <div class="email-reading">
       <DictationGlow voice={view.voice} hue={account()?.hue ?? 0} />
@@ -646,9 +744,11 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
           files={fileHost()}
           fromField={
             <Show when={account()}>
-              {(mailbox) => <FromMenu account={mailbox()} value={from()} onChange={setFrom} />}
+              {(mailbox) => <FromMenu account={mailbox()} value={from()} onChange={changeFrom} />}
             </Show>
           }
+          draftStatus={view.model.draftStatus(slot)}
+          onDraftChange={(draft) => save(draft)}
           onSend={(draft) => {
             const accountId = account()?.id ?? "";
             const sender = from();
@@ -663,11 +763,15 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
                 replyTo: null,
                 attachments: draft.attachments.map((file) => file.id),
               },
-              () => view.openDraft({ accountId, from: sender, ...draft }),
+              () => view.openDraft({ accountId, from: sender, ...draft, draft: slot }),
+              slot,
             );
             view.setComposing(false);
           }}
-          onDiscard={() => view.setComposing(false)}
+          onDiscard={() => {
+            view.model.discardDraft(slot);
+            view.setComposing(false);
+          }}
         />
       </div>
     </div>

@@ -21,6 +21,7 @@ export const messages = {
   "email.place.inbox": "Входящие",
   "email.place.unread": "Непрочитанные",
   "email.place.starred": "Помеченные",
+  "email.place.drafts": "Черновики",
   "email.place.sent": "Отправленные",
   "email.place.archive": "Архив",
   "email.place.folder": "Папка",
@@ -195,6 +196,9 @@ export const messages = {
   "email.suggest.rewrite.formal": "Официальнее",
   "email.compose.send": "Отправить",
   "email.compose.sent": "Отправлено",
+  "email.compose.saving": "Сохранение…",
+  "email.compose.saved": "Черновик сохранён",
+  "email.compose.saveFailed": "Черновик не сохранён",
   "email.compose.failed": "Не удалось отправить письмо.",
 
   "email.connect.title": "Подключите почтовый аккаунт",

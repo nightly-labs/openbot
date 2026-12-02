@@ -21,6 +21,7 @@ export const messages = {
   "email.place.inbox": "Inbox",
   "email.place.unread": "Ongelezen",
   "email.place.starred": "Met ster",
+  "email.place.drafts": "Concepten",
   "email.place.sent": "Verzonden",
   "email.place.archive": "Archief",
   "email.place.folder": "Map",
@@ -183,6 +184,9 @@ export const messages = {
   "email.suggest.rewrite.formal": "Formeler",
   "email.compose.send": "Versturen",
   "email.compose.sent": "Verstuurd",
+  "email.compose.saving": "Opslaan…",
+  "email.compose.saved": "Concept opgeslagen",
+  "email.compose.saveFailed": "Concept niet opgeslagen",
   "email.compose.failed": "Kan de e-mail niet versturen.",
 
   "email.connect.title": "E-mailaccount koppelen",

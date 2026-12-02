@@ -21,6 +21,7 @@ export const messages = {
   "email.place.inbox": "דואר נכנס",
   "email.place.unread": "לא נקראו",
   "email.place.starred": "מסומנים בכוכב",
+  "email.place.drafts": "טיוטות",
   "email.place.sent": "נשלחו",
   "email.place.archive": "ארכיון",
   "email.place.folder": "תיקייה",
@@ -184,6 +185,9 @@ export const messages = {
   "email.suggest.rewrite.formal": "רשמי יותר",
   "email.compose.send": "שליחה",
   "email.compose.sent": "נשלח",
+  "email.compose.saving": "שומר…",
+  "email.compose.saved": "הטיוטה נשמרה",
+  "email.compose.saveFailed": "הטיוטה לא נשמרה",
   "email.compose.failed": "לא ניתן היה לשלוח את האימייל.",
 
   "email.connect.title": "חיבור חשבון אימייל",

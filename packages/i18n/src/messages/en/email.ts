@@ -20,6 +20,7 @@ export const messages = defineMessages("email", {
   "email.place.inbox": "Inbox",
   "email.place.unread": "Unread",
   "email.place.starred": "Starred",
+  "email.place.drafts": "Drafts",
   "email.place.sent": "Sent",
   "email.place.archive": "Archive",
   "email.place.folder": "Folder",
@@ -182,6 +183,9 @@ export const messages = defineMessages("email", {
   "email.suggest.rewrite.formal": "More formal",
   "email.compose.send": "Send",
   "email.compose.sent": "Sent",
+  "email.compose.saving": "Saving…",
+  "email.compose.saved": "Draft saved",
+  "email.compose.saveFailed": "Draft not saved",
   "email.compose.failed": "The email could not be sent.",
 
   "email.connect.title": "Connect an email account",

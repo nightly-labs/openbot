@@ -19,12 +19,13 @@ import {
   type EmailSuggestInput,
   type EmailTag,
   type EmailThreadSummary,
+  emailDraftsFolder,
   isEmailAddress,
   ownsEmailAddress,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 
-export const EMAIL_SYSTEM_PLACES = ["inbox", "unread", "starred", "sent", "archive"] as const;
+export const EMAIL_SYSTEM_PLACES = ["inbox", "unread", "starred", "drafts", "sent", "archive"] as const;
 export type EmailSystemPlace = (typeof EMAIL_SYSTEM_PLACES)[number];
 
 export type EmailPlace =
@@ -54,6 +55,18 @@ export interface EmailData {
   keptUnread: string | null;
   thread: EmailOpenThread | null;
   threadLoading: boolean;
+}
+
+export type EmailDraftStatus = "saving" | "saved" | "failed";
+
+export interface EmailDraftContent {
+  accountId: string;
+  from: string;
+  to: string[];
+  cc: string[];
+  subject: string;
+  text: string;
+  replyTo: EmailMessageRef | null;
 }
 
 export interface EmailFlagsChange {
@@ -92,7 +105,13 @@ export interface EmailModel {
   removeAccount(accountId: string): void;
   renameAccount(accountId: string, name: string): Promise<boolean>;
   setAliases(accountId: string, change: { aliases: readonly string[]; catchAll: boolean }): Promise<boolean>;
-  send(input: EmailSendInput, restore: () => void): void;
+  send(input: EmailSendInput, restore: () => void, draft?: string): void;
+  readonly drafts: boolean;
+  draftStatus(draft: string): EmailDraftStatus | null;
+  saveDraft(draft: string, content: EmailDraftContent | null): void;
+  adoptDraft(draft: string, accountId: string, ref: EmailMessageRef): void;
+  discardDraft(draft: string): void;
+  closeDraft(draft: string): void;
   suggestReplies(input: EmailSuggestInput, fresh: boolean): Promise<EmailSuggestedReply[] | null>;
   saveAttachment(accountId: string, ref: EmailMessageRef, part: string): Promise<void>;
   addFiles(files: readonly File[]): Promise<DraftAttachment[] | null>;
@@ -115,6 +134,7 @@ export const EMAIL_PLACE_NAMES = {
   inbox: "email.place.inbox",
   unread: "email.place.unread",
   starred: "email.place.starred",
+  drafts: "email.place.drafts",
   sent: "email.place.sent",
   archive: "email.place.archive",
 } as const satisfies Record<EmailSystemPlace, AppTextKey>;
@@ -263,6 +283,7 @@ const PLACE_ROLES: Record<EmailSystemPlace, EmailFolderRole[]> = {
   inbox: ["inbox"],
   unread: ["inbox"],
   starred: ["flagged"],
+  drafts: ["drafts"],
   sent: ["sent"],
   archive: ["archive", "all"],
 };
@@ -290,6 +311,11 @@ export function placeSources(overview: EmailOverview, place: EmailPlace): EmailF
     return accounts.flatMap((account) => {
       const flagged = roleFolder(overview, account.id, "flagged");
       return flagged?.selectable ? [flagged] : taggedSources(overview, account.id);
+    });
+  if (place.kind === "drafts")
+    return accounts.flatMap((account) => {
+      const drafts = emailDraftsFolder(overview.folders, account.id);
+      return drafts ? [drafts] : [];
     });
   const roles = PLACE_ROLES[place.kind];
   return accounts.flatMap((account) => {
@@ -355,10 +381,11 @@ export interface EmailFolderEntry {
   depth: number;
 }
 
-export function folderTree(overview: EmailOverview | null, accountId: string): EmailFolderEntry[] {
+export function folderTree(overview: EmailOverview | null, accountId: string, withDrafts: boolean): EmailFolderEntry[] {
   const folders = (overview?.folders ?? []).filter((folder) => folder.accountId === accountId);
   const byPath = new Map(folders.map((folder) => [folder.path, folder]));
-  const custom = folders.filter((folder) => folder.role === null);
+  const drafts = withDrafts ? emailDraftsFolder(folders, accountId)?.path : undefined;
+  const custom = folders.filter((folder) => folder.role === null && folder.path !== drafts);
   const shown = new Set<string>();
   for (const folder of custom) {
     if (!folder.selectable) continue;
@@ -502,6 +529,26 @@ export function replyFrom(account: EmailOwner, messages: readonly EmailMessage[]
     replyFromWith(account, messages, canSendFromEmailAddress) ??
     account.address
   );
+}
+
+export function isDraftsFolder(overview: EmailOverview | null, accountId: string, path: string): boolean {
+  return overview !== null && emailDraftsFolder(overview.folders, accountId)?.path === path;
+}
+
+export function sentMessages(messages: readonly EmailMessage[]): EmailMessage[] {
+  return messages.filter((message) => message.draft !== true);
+}
+
+export function newestDraft(messages: readonly EmailMessage[]): EmailMessage | undefined {
+  return messages.findLast((message) => message.draft === true);
+}
+
+export function editableDraft(message: EmailMessage | undefined): EmailMessage | undefined {
+  return message && message.attachments.length === 0 && !message.truncated ? message : undefined;
+}
+
+export function validAddresses(list: readonly string[]): string[] {
+  return list.filter((part) => isEmailAddress(part));
 }
 
 export function replyTarget(item: EmailListItem, messages: readonly EmailMessage[]) {

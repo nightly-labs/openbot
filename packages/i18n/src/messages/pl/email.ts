@@ -21,6 +21,7 @@ export const messages = {
   "email.place.inbox": "Odebrane",
   "email.place.unread": "Nieprzeczytane",
   "email.place.starred": "Oznaczone gwiazdką",
+  "email.place.drafts": "Wersje robocze",
   "email.place.sent": "Wysłane",
   "email.place.archive": "Archiwum",
   "email.place.folder": "Folder",
@@ -195,6 +196,9 @@ export const messages = {
   "email.suggest.rewrite.formal": "Bardziej formalnie",
   "email.compose.send": "Wyślij",
   "email.compose.sent": "Wysłano",
+  "email.compose.saving": "Zapisywanie…",
+  "email.compose.saved": "Zapisano wersję roboczą",
+  "email.compose.saveFailed": "Nie zapisano wersji roboczej",
   "email.compose.failed": "Nie udało się wysłać e-maila.",
 
   "email.connect.title": "Połącz konto e-mail",

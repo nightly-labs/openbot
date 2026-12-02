@@ -1,4 +1,5 @@
 import type { ServerSummary } from "@openbot/contracts/ipc";
+import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
@@ -21,6 +22,10 @@ export function serverEmailFeatures(server: ServerSummary | undefined): EmailFea
     suggest: serverSupportsCapability(server, EMAIL_SUGGEST_CAPABILITY),
     files: serverSupportsCapability(server, EMAIL_FILES_CAPABILITY),
   };
+}
+
+export function serverHasEmailDrafts(server: ServerSummary | undefined): boolean {
+  return serverHasEmail(server) && serverSupportsCapability(server, EMAIL_DRAFTS_CAPABILITY);
 }
 
 export function serverOrdersEmail(server: ServerSummary | undefined): boolean {

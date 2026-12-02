@@ -1,10 +1,12 @@
 import type { AgentEvent, AttachmentDataInput, DraftAttachment, TeamRealtimeEvent } from "@openbot/contracts/ipc";
+import { EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import { EMAIL_ROUTES, emailEvent, emailSyncEvent } from "@openbot/contracts/team-protocol/email-v1";
 import { decodeTeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import {
   decodeRemoteEmailAccountResult,
   decodeRemoteEmailApplyResult,
   decodeRemoteEmailDetectResult,
+  decodeRemoteEmailDraftResult,
   decodeRemoteEmailEnhanceResult,
   decodeRemoteEmailListPage,
   decodeRemoteEmailOverview,
@@ -42,6 +44,8 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
     thread: (input) => post(EMAIL_ROUTES.thread, decodeRemoteEmailThread, input),
     apply: (change) => post(EMAIL_ROUTES.apply, decodeRemoteEmailApplyResult, change),
     send: (input) => post(EMAIL_ROUTES.send, decodeRemoteEmailSendResult, input),
+    saveDraft: (input) => post(EMAIL_DRAFTS_ROUTES.saveDraft, decodeRemoteEmailDraftResult, input),
+    deleteDraft: (input) => post(EMAIL_DRAFTS_ROUTES.deleteDraft, decodeRemoteEmailSendResult, input),
     enhance: (input) => post(EMAIL_ROUTES.enhance, decodeRemoteEmailEnhanceResult, input),
     suggest: (input) => post(EMAIL_ROUTES.suggest, decodeRemoteEmailSuggestResult, input),
     async saveAttachment(input) {
