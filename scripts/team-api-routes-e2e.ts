@@ -115,6 +115,7 @@ import {
   AGENT_ARCHIVED_THREADS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
 import {
+  AGENT_BACKUP_MODEL_EFFORT_CAPABILITY,
   AGENT_BACKUP_MODELS_CAPABILITY,
   AGENT_BACKUP_MODELS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
@@ -4521,6 +4522,58 @@ try {
         isDeepStrictEqual(readBack.body, { backupModels, usageLimitReturn: null }) &&
         isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", backupModels }]),
       [summary(adminSet), summary(readBack)],
+    );
+    const effortCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const effortOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises agent-backup-model-effort-v1 to a protocol 10 peer only",
+      list(field(effortCompatibility.body, "capabilities")).includes(AGENT_BACKUP_MODEL_EFFORT_CAPABILITY) &&
+        effortOlder.status === 200 &&
+        !list(field(effortOlder.body, "capabilities")).includes(AGENT_BACKUP_MODEL_EFFORT_CAPABILITY),
+      [summary(effortCompatibility), summary(effortOlder)],
+    );
+    const withEfforts = {
+      automatic: true,
+      order: [
+        { provider: "codex", model: "gpt-5.5", reasoningEffort: "high" },
+        { provider: "claude", model: "claude-opus-4-5", providerAccountId: "a0123456789abcdef" },
+      ],
+    };
+    const effortSet = await call("POST", AGENT_BACKUP_MODELS_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", backupModels: withEfforts },
+      capabilities: [...backupCapabilities, AGENT_BACKUP_MODEL_EFFORT_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const effortRead = await call("POST", AGENT_BACKUP_MODELS_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      capabilities: [...backupCapabilities, AGENT_BACKUP_MODEL_EFFORT_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "an admin sets an effort on a backup model and reads it back",
+      effortSet.status === 200 &&
+        isDeepStrictEqual(effortRead.body, { backupModels: withEfforts, usageLimitReturn: null }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", backupModels: withEfforts }]),
+      [summary(effortSet), summary(effortRead)],
+    );
+    const reordered = { automatic: false, order: [backupModels.order[1], backupModels.order[0]] };
+    const olderSave = await call("POST", AGENT_BACKUP_MODELS_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", backupModels: reordered },
+      capabilities: backupCapabilities,
+    });
+    const keptEfforts = {
+      automatic: false,
+      order: [withEfforts.order[1], withEfforts.order[0]],
+    };
+    check(
+      "a peer without agent-backup-model-effort-v1 reorders the backup models and the host keeps their efforts",
+      olderSave.status === 200 &&
+        isDeepStrictEqual(olderSave.body, { backupModels: keptEfforts, usageLimitReturn: null }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", backupModels: keptEfforts }]),
+      summary(olderSave),
     );
     const ada = agents.find((item) => item.id === "agent-ada");
     const usageLimitReturn = {
