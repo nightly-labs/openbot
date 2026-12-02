@@ -25,7 +25,7 @@ export interface PendingSend {
   starting: boolean;
 }
 
-export type DeliverPendingSend = (send: PendingSend) => Promise<SendMessageResult>;
+type DeliverPendingSend = (send: PendingSend) => Promise<SendMessageResult>;
 
 export interface PendingSendDelivery {
   deliver: DeliverPendingSend;
