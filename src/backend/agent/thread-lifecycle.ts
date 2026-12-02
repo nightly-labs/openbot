@@ -78,6 +78,7 @@ import {
 } from "./handoff-history";
 import { decodeCapturedSteps, readCapturedSteps } from "./handoff-tool-steps";
 import { mcpFallbackRunsServer } from "./mcp-tools";
+import type { PdfAttachment } from "./pdf-password";
 import { isProviderTimeout } from "./provider-status";
 import { sessionSettingsIdentity } from "./session-settings";
 import { isArchivedThreadError, isMissingProviderSessionError, providerLabel } from "./thread-items";
@@ -168,6 +169,7 @@ export interface ThreadLifecycleHooks {
 export interface ThreadLifecycleOptions {
   store: AgentStore;
   mailbox: MailboxStore;
+  checkPdfPasswords: (attachments: Iterable<PdfAttachment>) => Effect.Effect<void>;
   conversation: ConversationRuntime;
   memories: AgentMemories;
   compaction: ContextCompaction;
@@ -201,6 +203,7 @@ export class ThreadLifecycle {
   readonly #sessionStarts = new Map<string, number>();
   readonly #store: AgentStore;
   readonly #mailbox: MailboxStore;
+  readonly #checkPdfPasswords: (attachments: Iterable<PdfAttachment>) => Effect.Effect<void>;
   readonly #conversation: ConversationRuntime;
   readonly #memories: AgentMemories;
   readonly #compaction: ContextCompaction;
@@ -244,6 +247,7 @@ export class ThreadLifecycle {
   constructor(options: ThreadLifecycleOptions) {
     this.#store = options.store;
     this.#mailbox = options.mailbox;
+    this.#checkPdfPasswords = options.checkPdfPasswords;
     this.#conversation = options.conversation;
     this.#memories = options.memories;
     this.#compaction = options.compaction;
@@ -574,14 +578,15 @@ export class ThreadLifecycle {
   ) {
     const chatThreadId = yield* this.#store.ensureThreadId(owner.id).pipe(toThreadOperationFailed);
     const publicThreadId = routineThreadId ?? chatThreadId;
-    const handoff = yield* threadStep(() => {
-      const names = agentNamesById(this.#store.list());
-      const chat = readHandoffHistory(this.#store.database, owner.id, chatThreadId, names);
-      const earlierRuns = routineThreadId
+    const names = agentNamesById(this.#store.list());
+    const { chat, earlierRuns } = yield* threadStep(() => ({
+      chat: readHandoffHistory(this.#store.database, owner.id, chatThreadId, names),
+      earlierRuns: routineThreadId
         ? readHandoffHistory(this.#store.database, owner.id, routineThreadId, names)
-        : undefined;
-      return renderRoutineHandoff(chat, names, earlierRuns);
-    });
+        : undefined,
+    }));
+    yield* this.#checkPdfPasswords(historyAttachments([chat, earlierRuns]));
+    const handoff = yield* threadStep(() => renderRoutineHandoff(chat, names, earlierRuns));
     const { params } = yield* this.#startParams(owner, client, publicThreadId);
     const response = yield* client
       .request(
@@ -1732,6 +1737,7 @@ export class ThreadLifecycle {
     if (sessions.length < 1 && !branch && !this.#importedHistory(threadId)) return null;
     const agentNames = agentNamesById(this.#store.list());
     const history = readHandoffHistory(this.#store.database, agentId, threadId, agentNames);
+    yield* this.#checkPdfPasswords(historyAttachments([history]));
     const captures = new Map<string, Map<string, string> | null>();
     const steps = new Map<string, string>();
     const turns = new Set<string>();
@@ -1750,6 +1756,12 @@ export class ThreadLifecycle {
       earlierChat: hasEarlierChat(this.#store.database, agentId, threadId, history.resetMessageId),
     });
   }).bind(this);
+}
+
+function historyAttachments(histories: readonly (ReturnType<typeof readHandoffHistory> | undefined)[]) {
+  return histories.flatMap((history) =>
+    history ? [...history.recent, ...history.latest].flatMap((row) => row.message.attachments ?? []) : [],
+  );
 }
 
 export class ThreadOperationFailed extends Schema.TaggedError<ThreadOperationFailed>()("ThreadOperationFailed", {

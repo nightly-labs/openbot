@@ -425,6 +425,8 @@ export const messages = {
     "此聊天中的圖片太多，模型再次未接受此聊天。一個任務開啟的圖片超過此模型接受的數量，因此新會話也無法解決。請選擇「新對話」，並讓智慧體在每一步開啟更少的圖片，或者選擇一個可以接受更多圖片的模型。",
   "error.provider.imageUnreadable":
     "模型無法讀取此聊天中的一張圖片。OpenBot 已使用聊天記錄開始新的 {provider} 會話。請重試。如果你傳送了圖片，請換一張圖片。",
+  "error.provider.fileUnreadable":
+    "模型無法讀取此聊天中的一個檔案，例如圖片或 PDF。OpenBot 已使用聊天記錄開始新的 {provider} 會話。請重試。如果你傳送了損壞的檔案，請換一個檔案。如果你傳送了帶密碼的 PDF，請傳送沒有密碼的副本。",
   "error.provider.requestTooLarge":
     "此聊天太大，無法傳送給模型。這通常是聊天中的圖片導致的。OpenBot 已使用聊天記錄開始新的 {provider} 會話。請重試。",
   "error.provider.opencodeSessionRejected":

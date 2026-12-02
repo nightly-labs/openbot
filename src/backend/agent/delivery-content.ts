@@ -20,6 +20,7 @@ import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
 import type { DeliveryContext } from "../mailbox-store";
 import { QUIET_ANSWER } from "../messaging/messaging-prompt";
 import type { LiveVoiceRelayed } from "./live-voice";
+import { needsPdfPassword } from "./pdf-password";
 import { quietRoutineRun, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 import { pendingSkillSuggestionNote } from "./skill-suggestion";
 
@@ -403,6 +404,9 @@ export const TASK_REPORT_CUT_MARK = "[…]";
 const FROM_CHROME_NOTE =
   'The person sent this message from their own Chrome, through the OpenBot extension. For web work in this turn, use that Chrome, not the OpenBot browser: openbot_browser list_tabs lists its open tabs (ids start with "chrome:", the first is the tab that the person looks at), and open with browser "chrome" opens a page there.';
 
+const LOCKED_PDF_NOTE =
+  "this PDF needs a password. Do not open, read or view it: the model cannot read it, and the request fails. Ask the user for a copy without the password, or for the password so that you can unlock a copy with a tool";
+
 export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryPromptSources): DeliveryInputItem[] {
   const { delivery, managedAttachments } = context;
   const { agentNames, snapshot } = sources;
@@ -593,7 +597,9 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   );
   if (skillSuggestion) text = `${skillSuggestion}${CURRENT_MESSAGE_SEPARATOR}${text}`;
   if (managedAttachments.length) {
-    text += `${ATTACHED_FILES_HEADER}${managedAttachments.map((item) => `- ${item.name}: ${item.path}`).join("\n")}`;
+    text += `${ATTACHED_FILES_HEADER}${managedAttachments
+      .map((item) => `- ${item.name}: ${item.path}${needsPdfPassword(item.id) ? ` (${LOCKED_PDF_NOTE})` : ""}`)
+      .join("\n")}`;
   }
   if (context.resumeAfterUsageLimit) {
     const continuationState = context.resumeAfterUsageLimit;
@@ -812,14 +818,15 @@ function referencedMessageText(
   const inlineIds = attachmentReferenceIds(message.text);
   return [
     displayMessageReferences(message.text, attachments, agentNames, { fileHeadings: true, tags }),
-    ...attachments.filter(({ id }) => !inlineIds.has(id)).map(attachmentMetadataLine),
+    ...attachments.filter(({ id }) => !inlineIds.has(id) || needsPdfPassword(id)).map(attachmentMetadataLine),
   ]
     .filter(Boolean)
     .join("\n");
 }
 
 function attachmentMetadataLine(attachment: NonNullable<ConversationMessage["attachments"]>[number]): string {
-  return `[attachment: ${attachment.name}; ${attachment.mimeType}; ${attachment.size} bytes]`;
+  const locked = needsPdfPassword(attachment.id) ? `; ${LOCKED_PDF_NOTE}` : "";
+  return `[attachment: ${attachment.name}; ${attachment.mimeType}; ${attachment.size} bytes${locked}]`;
 }
 
 function homeSkillTagName(id: string, name: string): string | undefined {

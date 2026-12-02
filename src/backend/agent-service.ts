@@ -295,6 +295,7 @@ import {
   type McpServerOwnerHooks,
   OpenBotToolRouter,
 } from "./agent/openbot-tool-router";
+import { checkPdfPasswords, type PdfAttachment } from "./agent/pdf-password";
 import { PlanContinuation } from "./agent/plan-continuation";
 import { ProfileClients } from "./agent/profile-clients";
 import {
@@ -489,6 +490,7 @@ export interface AgentServiceOptions {
   prepareMcpTest?: (config: McpServerConfig) => Effect.Effect<void, unknown>;
   mcpAgentAccess?: (mcpServerId: string, agentId: string | null) => boolean;
   usageReportWorkerPath?: string | null;
+  pdfPasswordWorkerPath?: string | null;
   hiddenModels?: (provider: AgentProvider) => ReadonlySet<string> | undefined;
   marketplaceAppServer?: (appId: string) => MarketplaceAppServer | null;
   passwordManagerConnected?: (manager: PasswordManagerId) => boolean;
@@ -714,6 +716,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       busyMessageMode = () => DEFAULT_BUSY_MESSAGE_MODE,
       approvalAutomation,
     } = options;
+    const checkPdfs = (attachments: Iterable<PdfAttachment>) =>
+      checkPdfPasswords(options.pdfPasswordWorkerPath ?? null, attachments, (ids) => mailbox.attachmentPaths(ids));
     this.#developmentDefaults = developmentDefaults;
     this.#busyMessageMode = busyMessageMode;
     this.#defaultTaskLimit = () => hostTurnLimits?.agentTaskLimit() ?? AGENT_TASK_LIMIT_DEFAULT;
@@ -1482,6 +1486,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#threads = new ThreadLifecycle({
       store,
       mailbox,
+      checkPdfPasswords: checkPdfs,
       conversation: this.#conversation,
       memories: this.#memories,
       compaction: this.#compaction,
@@ -1933,6 +1938,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       messaging: this.messaging,
       store,
       mailbox,
+      checkPdfPasswords: checkPdfs,
       mailboxSync: this.#mailboxSync,
       conversation: this.#conversation,
       providers: this.#providers,
@@ -2062,6 +2068,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#queue = new QueueControls({
       store,
       mailbox,
+      checkPdfPasswords: checkPdfs,
       mailboxSync: this.#mailboxSync,
       conversation: this.#conversation,
       providers: this.#providers,
