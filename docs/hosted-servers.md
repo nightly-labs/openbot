@@ -1364,6 +1364,46 @@ $env bun scripts/hosting/leaseweb-pool.ts custom-plan <server ID> --remove --app
   operator commands at its next cron run, within one minute.
 - The paywall is in the apps only. The server itself does not stop when the plan is not paid.
 
+### Contabo VPS
+
+Contabo machines are pool machines next to the Leaseweb ones. `leaseweb-pool.ts` handles both: a
+command takes a Leaseweb VPS ID, or `contabo:<instance ID>`. `custom` and `traffic` stay Leaseweb only.
+Unlike Leaseweb, the script buys a Contabo machine through the API (`buy`).
+
+| Plan | Pool product | Contabo product | Disk |
+| --- | --- | --- | --- |
+| Starter | `VPS01` | `V153` (Cloud VPS 4) | 100 GB SSD |
+| Standard | `VPS02` | `V154` (Cloud VPS 6) | 200 GB SSD |
+| Pro | `VPS03` | `V155` (Cloud VPS 8) | 300 GB SSD |
+
+- Region `EU` only, stored as the location `CEU-01`. The Worker offers `CEU-01` to each currency, after
+  the first Leaseweb location of that currency (`poolLocations` in `hosted-server-service.ts`).
+- `buy` orders a 12-month term, the image `ubuntu-26.04` (or `ubuntu-24.04` when Contabo has no 26.04),
+  the default user `root`, and the display name `pool`. Contabo has no root password that the script can
+  read, so `buy` and each reinstall give the operator keys of at most 500 characters (the limit of a
+  Contabo secret) as SSH key secrets named `openbot-operator-<hash>`. One of them must be a key of this
+  computer. `prepare` then runs the bootstrap, which installs all the operator keys.
+- The display name of a Contabo instance is its reference, with the same scheme as
+  [Leaseweb references](#leaseweb-references). `free` also lists each Contabo instance with no display name.
+- The hostname is `ctb-<instance ID>`.
+- Contabo configures the network with no DHCP. The egress rules of the bootstrap thus use the IPv4
+  default gateway when the machine has no DHCP lease.
+- `apps/auth-api/.env.production` must have `CONTABO_CLIENT_ID`, `CONTABO_CLIENT_SECRET`,
+  `CONTABO_API_USER` and `CONTABO_API_PASSWORD`, from the API page of the Contabo customer panel. Without
+  them, the script refuses each command on a Contabo machine, and `sync` warns that no key shows it.
+
+```sh
+env="bunx @dotenvx/dotenvx@2.38.2 run --quiet -f apps/auth-api/.env.production -fk <root>/.env.keys --"
+$env bun scripts/hosting/leaseweb-pool.ts buy standard --count=2
+$env bun scripts/hosting/leaseweb-pool.ts buy standard --count=2 --apply
+$env bun scripts/hosting/leaseweb-pool.ts prepare contabo:<instance ID> --apply
+```
+
+Not confirmed (no Contabo account was used for this change): the CPU and memory of `V153` to `V155`,
+the image names, the network setup of a Contabo Ubuntu image, the time from an order to `running`,
+and the cancel terms of a 12-month order. The requests follow the Contabo OpenAPI file
+`https://api.contabo.com/api-v1.yaml` of 2026-12-02.
+
 ### A new server on a pool machine
 
 A customer who pays gets a server at once: on a machine of the pool when one is ready, and in a boat
@@ -2035,9 +2075,9 @@ Then `remove` and `add`.
 
 | Column | Value |
 | --- | --- |
-| `host_id` | `leaseweb:<VPS ID>`, as in `hosted_servers.operator_host`. |
-| `location` | The Leaseweb data center, such as `AMS-01`. |
-| `product` | `VPS01`, `VPS02` or `VPS03`, from the Leaseweb pack. |
+| `host_id` | `leaseweb:<VPS ID>` or `contabo:<instance ID>` (migration 0094), as in `hosted_servers.operator_host`. |
+| `location` | The Leaseweb data center, such as `AMS-01`, or `CEU-01` for the Contabo region `EU`. |
+| `product` | `VPS01`, `VPS02` or `VPS03`, from the Leaseweb pack or the Contabo product. |
 | `added_at` | When the operator added the machine. |
 | `removed_at` | When the machine left the pool. `NULL` while it is in the pool. |
 | `assign_token_hash` | The SHA-256 of the token with which the machine asks for a new server. `NULL` when the machine is not offered. Migration 0055. |
@@ -2056,11 +2096,12 @@ bunx dotenvx run -f apps/auth-api/.env.production -fk <root>/.env.keys -- \
 | --- | --- |
 | `status` | Read only. Free and ready machines of each location and product, each free machine that is not ready, each new server that waits for its sign-in, and the work of `sync`. |
 | `boat` | Read only. Each server on boat with a paid plan that does not end: `move` it. Also the number of servers on boat whose plan ends, is past due, or ended. A customer who takes back a cancel, or pays a past-due plan, comes back on this list. |
-| `add <VPS ID>...` | Adds bought machines. It reads the location and the product from Leaseweb, and sets the reference `pool` when the machine has none. It refuses a machine with another reference. |
-| `remove <VPS ID>...` | Takes a free machine out of the pool, for example before its contract ends. It refuses a machine that a server has. |
+| `buy <starter\|standard\|pro> [--count=<n>] [--keys=<file>]` | Contabo only. Buys 1 to 10 machines for the plan through the Contabo API (see [Contabo VPS](#contabo-vps)), each with the reference `pool`, and adds each to the pool. Run `prepare` for each when Contabo shows it `running`. |
+| `add <machine>...` | Adds bought machines. A machine is a Leaseweb VPS ID, or `contabo:<instance ID>`. It reads the location and the product from Leaseweb or Contabo, and sets the reference `pool` when the machine has none. It refuses a machine with another reference, and a Contabo machine of a region or product that the pool does not use. |
+| `remove <machine>...` | Takes a free machine out of the pool, for example before its contract ends. It refuses a machine that a server has. |
 | `sync` | Stops OpenBot where a plan ended, starts it where the owner renewed, and reinstalls each machine of a deleted server. It reinstalls only a machine of the pool. It also sets the reference of each machine on which a new server started, and `pool` on each free machine with the old `pool-free` or an owner reference. It changes no other reference. |
-| `prepare <VPS ID>... [--keys=<file>] [--reinstall]` | Installs the newest release, disabled, on free machines, runs the bootstrap with the operator keys of the core server and of `<file>`, restarts each machine, and offers it for a new server. A prepared machine with no server data and an older OpenBot gets the newest release (`move-from-boat.sh upgrade`); `move` does the same. A disabled OpenBot does not update itself, so run `prepare` again after each release. A free machine that has the data of a server (a start that failed) is skipped; `--reinstall` erases it first. |
-| `move <server ID> <VPS ID \| auto> [--keys=<file>]` | Moves one server from boat to a free machine. See [Move a server from boat](#move-a-server-from-boat). It prepares the machine when necessary. The machine takes no new server from then on. `auto` selects the machine when the move starts, and takes the next one when a new customer gets it first. |
+| `prepare <machine>... [--keys=<file>] [--reinstall]` | Installs the newest release, disabled, on free machines, runs the bootstrap with the operator keys of the core server and of `<file>`, restarts each machine, and offers it for a new server. A prepared machine with no server data and an older OpenBot gets the newest release (`move-from-boat.sh upgrade`); `move` does the same. A disabled OpenBot does not update itself, so run `prepare` again after each release. A free machine that has the data of a server (a start that failed) is skipped; `--reinstall` erases it first. |
+| `move <server ID> <machine \| auto> [--keys=<file>]` | Moves one server from boat to a free machine. See [Move a server from boat](#move-a-server-from-boat). It prepares the machine when necessary. The machine takes no new server from then on. `auto` selects the machine when the move starts, and takes the next one when a new customer gets it first. |
 
 `sync` connects as root over SSH with the key of the operator. Not confirmed: SSH from a server of the
 operator. One key of the computer that runs `prepare` or `move` must be in the operator keys: the

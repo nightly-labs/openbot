@@ -645,7 +645,8 @@ the avatar without an account session.
 
 Each account can buy hosted servers. A hosted server is a Linux
 OpenBot computer. It runs on a virtual server that OpenBot rents from
-[Leaseweb](https://www.leaseweb.com) when one is free at the purchase (see below), and otherwise in a
+[Leaseweb](https://www.leaseweb.com) or [Contabo](https://contabo.com) when one is free at the purchase
+(see below), and otherwise in a
 [boat](https://boat.dev) sandbox in the EU (Germany, Finland or
 France). The sandbox holds the server's workspaces, conversations, attachments, browser data and
 team data, the same as your own computer would. The server stops 15 to 30 minutes after its last use and
@@ -680,10 +681,12 @@ first 8 characters of the server ID, such as `openbot-starter-ada-example-com-1a
 the name with the sandbox.
 
 A new hosted server of each plan starts on a virtual server that OpenBot rents from
-[Leaseweb](https://www.leaseweb.com) when one is free at the purchase. For a purchase in euros or
-złotys, it is in Amsterdam, the Netherlands, or in Frankfurt, Germany, when none is free in
-Amsterdam. For a purchase in US dollars or Brazilian reais, it is near Washington, D.C., in the
-United States, or in Amsterdam or Frankfurt when none is free there. When no
+[Leaseweb](https://www.leaseweb.com) or [Contabo](https://contabo.com) when one is free at the purchase.
+For a purchase in euros or złotys, it is a Leaseweb server in Amsterdam, the Netherlands, or, when none
+is free in Amsterdam, a Leaseweb server in Frankfurt, Germany, or a Contabo server in its EU region
+(Germany). For a purchase in US dollars or Brazilian reais, it is a Leaseweb server near Washington,
+D.C., in the United States, or, when none is free there, a Leaseweb server in Amsterdam or Frankfurt,
+or a Contabo server in its EU region. When no
 virtual server is free, the server starts in a boat sandbox. An operator can also move a
 server from boat to such a virtual server: the operator copies the server's disk over SSH, and
 deletes the copy after the move. The virtual server holds the server's
@@ -692,8 +695,9 @@ all the time, with no stop after the last use. A server that started on the virt
 boat sandbox. For a moved server, boat keeps the old sandbox until the server is
 deleted. A free virtual server asks the account service each 10 seconds whether it has a server; the
 account service stores a hash of the token of that request and the time of the last request, and
-no customer data. The account service stores the Leaseweb server ID with the server. So that an operator can
-find the server in the Leaseweb portal, the operator gives it a reference in Leaseweb: your account
+no customer data. The account service stores the Leaseweb or Contabo server ID with the server. So that an
+operator can find the server in the Leaseweb or Contabo portal, the operator gives it a reference there (in
+Contabo, its display name): your account
 email and the first 8 characters of the server ID, such as `ada@example.com 1a2b3c4d`. When you
 delete the server, when its plan is cancelled with a refund, when a payment of a plan less than 30 days old is disputed, or 14 days after its plan ends with no renewal, the account service deletes the old
 sandbox when the server has one, and within a day an operator reinstalls the virtual server, which erases its disk, and sets

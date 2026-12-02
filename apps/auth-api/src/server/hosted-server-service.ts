@@ -86,7 +86,7 @@ const UNPAID_RETENTION_MS = 24 * 60 * 60_000;
 const SETUP_RETRY_AFTER_MS = 10 * 60_000;
 const CREATE_LOST_AFTER_MS = 10 * 60_000;
 const POOL_PRODUCT_OF_PLAN: Record<BillingPlanId, string> = { starter: "VPS01", standard: "VPS02", pro: "VPS03" };
-const POOL_HOST_PATTERN = /^leaseweb:\d{1,20}$/u;
+const POOL_HOST_PATTERN = /^(?:leaseweb|contabo):\d{1,20}$/u;
 const SERVER_ID_PATTERN = /^[0-9a-f-]{36}$/u;
 export const POOL_SEEN_WITHIN_MS = 150_000;
 const POOL_SEEN_WRITE_AFTER_MS = 60_000;
@@ -3195,7 +3195,9 @@ function hostedPoolClaim(secret: string, serverId: string, hostId: string) {
 }
 
 function poolLocations(currency: BillingCurrency): readonly [string, ...string[]] {
-  return currency === "usd" || currency === "brl" ? ["WDC-02", "AMS-01", "FRA-01"] : ["AMS-01", "FRA-01"];
+  return currency === "usd" || currency === "brl"
+    ? ["WDC-02", "AMS-01", "FRA-01", "CEU-01"]
+    : ["AMS-01", "FRA-01", "CEU-01"];
 }
 
 function sandboxName(plan: BillingPlanId, email: string, serverId: string): string {
