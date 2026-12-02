@@ -3548,8 +3548,9 @@ export class OpenBotToolRouter {
       const hue = args.avatarHue ?? null;
       const caller = this.#requireAgent(senderAgentId);
       const listed = this.#hooks.listModels();
-      const named = requestedToolModel(args, listed);
-      if (named) requireRunnableProvider(named, this.#hooks.providerStatuses());
+      const statuses = this.#hooks.providerStatuses();
+      const named = requestedToolModel(args, listed, statuses);
+      if (named) requireRunnableProvider(named, statuses);
       const inherited =
         named === null
           ? (listed.find((model) => model.provider === caller.provider && model.id === caller.model) ?? null)
@@ -3687,12 +3688,14 @@ export class OpenBotToolRouter {
       });
       const poolModel =
         !providerAccountId && model !== undefined ? this.#hooks.poolModel?.(requestedProvider, model) : undefined;
+      const statuses = this.#hooks.providerStatuses();
       const runtime = requestedRuntime(
         target,
         runtimeRequest,
         poolModel ? [...accountModels, poolModel] : accountModels,
+        statuses,
       );
-      requireRunnableChange(target, runtime, this.#hooks.providerStatuses());
+      requireRunnableChange(target, runtime, statuses);
       const ownProvider = runtime.provider ?? target.provider;
       const after: AgentModelChoice = {
         provider: ownProvider,
@@ -3713,6 +3716,7 @@ export class OpenBotToolRouter {
               (choice) => this.#hooks.agentModels(choice),
               this.#hooks.providerAccounts,
               own,
+              statuses,
             );
       const image =
         avatarPath === undefined

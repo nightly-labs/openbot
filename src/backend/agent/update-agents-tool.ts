@@ -69,7 +69,7 @@ export const handleUpdateAgentsTool = Effect.fn("UpdateAgentsTool.handle")(
       const accountOnly = AGENT_PROVIDERS.flatMap((id) =>
         (hooks.providerAccounts(id) ?? []).flatMap((account) => account.models ?? []),
       );
-      requestedToolModel(runtimeRequest, [...hooks.listModels(), ...accountOnly]);
+      requestedToolModel(runtimeRequest, [...hooks.listModels(), ...accountOnly], hooks.providerStatuses());
     }
     const failed = (agentId: string, message: string): AgentResult => ({ agentId, ok: false, error: message });
     const failure = (agentId: string, cause: unknown) =>
@@ -93,10 +93,11 @@ export const handleUpdateAgentsTool = Effect.fn("UpdateAgentsTool.handle")(
           providerAccountId: ownProvider === target.provider ? target.providerAccountId : undefined,
         });
         const poolModel = model === undefined ? undefined : hooks.poolModel?.(ownProvider, model);
+        const statuses = hooks.providerStatuses();
         const runtime = yield* toolStep(() =>
-          requestedRuntime(target, runtimeRequest, poolModel ? [...models, poolModel] : models),
+          requestedRuntime(target, runtimeRequest, poolModel ? [...models, poolModel] : models, statuses),
         );
-        yield* toolStep(() => requireRunnableChange(target, runtime, hooks.providerStatuses()));
+        yield* toolStep(() => requireRunnableChange(target, runtime, statuses));
         const updated = yield* hooks.updateAgent(
           {
             agentId,
