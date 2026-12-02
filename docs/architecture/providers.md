@@ -474,7 +474,12 @@ then run a `#!/usr/bin/env node` CLI. A CLI that exists but does not start repor
 managed copy or the user's copy failed.
 
 A native system Codex with no `codex-code-mode-host` beside it, or in `codex-resources`, is
-`incomplete`: GPT-6 and other code-mode models cannot run tools with it. It runs only when no
+`incomplete`: GPT-6 and other code-mode models cannot run tools with it. A launcher is followed to
+the program it starts, at most 4 steps, by reading files only: the npm `@openai/codex/bin/codex.js`
+(also through its Windows `.cmd` and `.ps1` shims and Bun's global `.bunx` shim) to the platform
+package's `vendor/<target>/bin/codex`, a Scoop `.shim` to its `path`, and a shell script with one
+`exec` of an absolute Codex path to that path. The check applies to the program found. A launcher
+that cannot be followed this way, such as volta, mise or aqua, counts as complete. It runs only when no
 complete Codex starts, and Settings > Providers offers the managed copy. A desktop window waits for
 the user to click Download. A server (hosted, server mode, or a local server child) runs agents in
 the background, often for routines that nobody watches, so `createSystemCliTracker` in `src/main/system-cli-tracker.ts`
