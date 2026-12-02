@@ -117,6 +117,7 @@ import {
   answeredRequestId,
   isNoUpdateAnswer,
   isNoUpdateToolCall,
+  isTextAnswer,
   quietNarration,
   quietRunStepsMessage,
   quietTeammateDelivery,
@@ -4352,10 +4353,17 @@ function earlierTurnReplies(
   provider: AgentProviderRef | undefined,
 ): string[] {
   const answer = latestTurnAnswer(messages, turnId);
+  if (!answer) return [];
+  const normalizedText = (text: string) => text.replace(/\s+/gu, " ").trim();
+  const answerText = normalizedText(answer.text);
   const narration = quietNarration(provider);
   return messages
+    .slice(0, messages.indexOf(answer))
     .filter(
-      (message) => message.turnId === turnId && message !== answer && (isAgentAnswer(message) || narration(message)),
+      (message) =>
+        message.turnId === turnId &&
+        ((isAgentAnswer(message) && isTextAnswer(message)) || narration(message)) &&
+        normalizedText(message.text) !== answerText,
     )
     .map((message) => message.text);
 }
