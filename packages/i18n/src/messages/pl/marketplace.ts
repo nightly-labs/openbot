@@ -120,6 +120,7 @@ export const messages = {
   "marketplace.app.discordTagline": "Wzmianki i wiadomości bezpośrednie na Discordzie",
   "marketplace.app.telegramTagline": "Grupy i czaty prywatne w Telegramie",
   "marketplace.app.whatsappTagline": "Własny czat i dozwolone osoby w WhatsApp",
+  "marketplace.app.wechatTagline": "Bezpośrednie czaty przez logowanie kodem QR WeChat",
   "marketplace.app.bitwardenTagline": "Loguj się do witryn danymi logowania z udostępnionego folderu",
   "marketplace.app.protonPassTagline": "Loguj się do witryn danymi logowania z udostępnionego sejfu",
   "marketplace.xApp.title": "X",
@@ -790,5 +791,4 @@ export const messages = {
   "marketplace.error.uninstallPartial": "Nie udało się usunąć części elementów wtyczki {name}. {failures}",
   "marketplace.error.actionFailed": "Nie udało się wykonać akcji w Marketplace. Spróbuj ponownie.",
   "marketplace.thisAgent": "ten agent",
-  "marketplace.app.wechatTagline": "Bezpośrednie czaty przez logowanie kodem QR WeChat",
 } as const satisfies PartialTranslation<typeof source>;

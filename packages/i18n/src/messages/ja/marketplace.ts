@@ -101,6 +101,7 @@ export const messages = {
   "marketplace.app.discordTagline": "Discord のメンションとダイレクトメッセージ",
   "marketplace.app.telegramTagline": "Telegram のグループとダイレクトチャット",
   "marketplace.app.whatsappTagline": "WhatsApp の自分のチャットと、許可した人",
+  "marketplace.app.wechatTagline": "WeChat の QR ログインによるダイレクトチャット",
   "marketplace.app.bitwardenTagline": "共有フォルダーのログイン情報でサイトにサインイン",
   "marketplace.app.protonPassTagline": "共有保管庫のログイン情報でサイトにサインイン",
   "marketplace.xApp.title": "X",
@@ -724,5 +725,4 @@ export const messages = {
   "marketplace.error.uninstallPartial": "{name} の一部を削除できませんでした。{failures}",
   "marketplace.error.actionFailed": "マーケットプレイスの操作を完了できませんでした。もう一度お試しください。",
   "marketplace.thisAgent": "このエージェント",
-  "marketplace.app.wechatTagline": "WeChat の QR ログインによるダイレクトチャット",
 } as const satisfies PartialTranslation<typeof source>;

@@ -101,6 +101,7 @@ export const messages = {
   "marketplace.app.discordTagline": "Menzioni e messaggi diretti in Discord",
   "marketplace.app.telegramTagline": "Gruppi e chat dirette in Telegram",
   "marketplace.app.whatsappTagline": "La tua chat personale e le persone che autorizzi in WhatsApp",
+  "marketplace.app.wechatTagline": "Chat dirette tramite accesso QR di WeChat",
   "marketplace.app.bitwardenTagline": "Accedi ai siti con le credenziali di una cartella condivisa",
   "marketplace.app.protonPassTagline": "Accedi ai siti con le credenziali di una cassaforte condivisa",
   "marketplace.xApp.title": "X",
@@ -736,5 +737,4 @@ export const messages = {
   "marketplace.error.uninstallPartial": "Non è stato possibile rimuovere alcune parti di {name}. {failures}",
   "marketplace.error.actionFailed": "Impossibile completare l'azione del Marketplace. Riprova.",
   "marketplace.thisAgent": "questo agente",
-  "marketplace.app.wechatTagline": "Chat dirette tramite accesso QR di WeChat",
 } as const satisfies PartialTranslation<typeof source>;

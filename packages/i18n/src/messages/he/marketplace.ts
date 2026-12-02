@@ -127,6 +127,7 @@ export const messages = {
   "marketplace.app.discordTagline": "אזכורים והודעות ישירות ב-Discord",
   "marketplace.app.telegramTagline": "קבוצות וצ'אטים ישירים ב-Telegram",
   "marketplace.app.whatsappTagline": "הצ'אט שלך והאנשים שאישרת ב-WhatsApp",
+  "marketplace.app.wechatTagline": "צ'אטים ישירים באמצעות סריקת QR ב-WeChat",
   "marketplace.app.bitwardenTagline": "התחברות לאתרים עם פרטי כניסה מתיקייה משותפת",
   "marketplace.app.protonPassTagline": "התחברות לאתרים עם פרטי כניסה מכספת משותפת",
   "marketplace.xApp.title": "X",
@@ -709,5 +710,4 @@ export const messages = {
   "marketplace.error.uninstallPartial": "לא ניתן היה להסיר חלק מ-{name}. {failures}",
   "marketplace.error.actionFailed": "לא ניתן להשלים את פעולת החנות. יש לנסות שוב.",
   "marketplace.thisAgent": "הסוכן הזה",
-  "marketplace.app.wechatTagline": "צ'אטים ישירים באמצעות סריקת QR ב-WeChat",
 } as const satisfies PartialTranslation<typeof source>;

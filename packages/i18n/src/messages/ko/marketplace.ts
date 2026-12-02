@@ -93,6 +93,7 @@ export const messages = {
   "marketplace.app.discordTagline": "Discord 멘션 및 다이렉트 메시지",
   "marketplace.app.telegramTagline": "Telegram 그룹 및 다이렉트 채팅",
   "marketplace.app.whatsappTagline": "WhatsApp의 내 채팅 및 허용한 사람",
+  "marketplace.app.wechatTagline": "WeChat QR 로그인을 통한 직접 채팅",
   "marketplace.app.bitwardenTagline": "공유 폴더의 로그인 정보로 사이트에 로그인",
   "marketplace.app.protonPassTagline": "공유 보관함의 로그인 정보로 사이트에 로그인",
   "marketplace.xApp.title": "X",
@@ -667,5 +668,4 @@ export const messages = {
   "marketplace.error.uninstallPartial": "{name}의 일부를 제거하지 못했어요. {failures}",
   "marketplace.error.actionFailed": "마켓플레이스 작업을 완료할 수 없어요. 다시 시도해 주세요.",
   "marketplace.thisAgent": "이 에이전트",
-  "marketplace.app.wechatTagline": "WeChat QR 로그인을 통한 직접 채팅",
 } as const satisfies PartialTranslation<typeof source>;
