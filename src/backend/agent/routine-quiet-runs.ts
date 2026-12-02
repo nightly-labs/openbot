@@ -17,6 +17,18 @@ export const ROUTINE_NO_UPDATE_MARKER = "[[no-update]]";
 
 const HERMES_SILENT_MARKER = "[silent]";
 
+const FILLER_ANSWERS = new Set([
+  "empty",
+  "none",
+  "no output",
+  "no reply",
+  "no_reply",
+  "no response",
+  "no text",
+  "silent",
+  "nothing to add",
+]);
+
 export const ROUTINE_NO_UPDATE_TOOL = "routine_no_update";
 
 export const ROUTINE_REPORT_FAILURE_TOOL = "routine_report_failure";
@@ -71,6 +83,14 @@ export function quietTeammateTurnDelivery(
 export function isNoUpdateAnswer(text: string): boolean {
   const answer = text.trim();
   return answer === ROUTINE_NO_UPDATE_MARKER || answer.toLowerCase() === HERMES_SILENT_MARKER;
+}
+
+export function isFillerAnswer(text: string): boolean {
+  const phrase = text
+    .replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, "")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+  return FILLER_ANSWERS.has(phrase);
 }
 
 export function settleQuietRoutineTurn(

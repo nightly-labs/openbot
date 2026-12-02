@@ -3,6 +3,7 @@ import { type AgentProviderId, type ConversationMessage, ROUTINE_QUIET_ANSWER_IT
 import { Duration, Effect } from "effect";
 import { generatedMediaKind } from "./agent/image-generation";
 import {
+  isFillerAnswer,
   isNoUpdateAnswer,
   isNoUpdateToolCall,
   isTextAnswer,
@@ -379,7 +380,7 @@ function routineTurnAnswers(
         }
         if (item.type === "agentMessage" && typeof item.text === "string" && item.text && item.phase !== "commentary") {
           if (isNoUpdateAnswer(item.text)) markers += 1;
-          else reported = true;
+          else if (!isFillerAnswer(item.text)) reported = true;
         }
         if (generatedMediaKind(item)) imageGenerated = true;
         if (isNoUpdateToolCall(item)) noUpdateCalled = true;

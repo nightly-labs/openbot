@@ -110,6 +110,7 @@ import {
 import type { ProviderRuntime } from "./provider-runtime";
 import {
   answeredRequestId,
+  isFillerAnswer,
   isNoUpdateAnswer,
   isNoUpdateToolCall,
   quietRunStepsMessage,
@@ -2367,6 +2368,14 @@ export class TurnLifecycle {
     );
   }
 
+  #repliedToEachTeammate(deliveries: readonly DeliveryContext[]): boolean {
+    return deliveries.every(
+      ({ delivery }) =>
+        delivery.sender.kind === "agent" &&
+        (delivery.expectsReply === false || (teammateRequest(delivery) && this.#mailbox.hasOwnReplyFrom(delivery.id))),
+    );
+  }
+
   #continuesQuietTurns(continues: readonly string[] | undefined, deliveries: readonly DeliveryContext[]): boolean {
     return (
       deliveries.length === 0 &&
@@ -2892,7 +2901,7 @@ export class TurnLifecycle {
       if (failingSession)
         yield* this.#dropFailingSession(agentId, threadId, running.client.provider, failedTurnImages(deliveries));
       if (deliveries.some((delivery) => delivery.delivery.sender.kind === "agent")) {
-        dropPlaceholderAnswers(snapshot, turnId);
+        dropPlaceholderAnswers(snapshot, turnId, this.#repliedToEachTeammate(deliveries));
       }
       const answerText = latestTurnAnswer(snapshot.messages, turnId)?.text;
       const resultSent = (delivery: QueueDelivery) =>
@@ -4140,7 +4149,7 @@ function answeredRequestTurn(
   );
 }
 
-function dropPlaceholderAnswers(snapshot: ConversationSnapshot, turnId: string): void {
+function dropPlaceholderAnswers(snapshot: ConversationSnapshot, turnId: string, dropsFillerWords: boolean): void {
   for (let index = snapshot.messages.length - 1; index >= 0; index -= 1) {
     const message = snapshot.messages[index];
     if (message?.author !== "assistant" || message.turnId !== turnId) continue;
@@ -4152,7 +4161,8 @@ function dropPlaceholderAnswers(snapshot: ConversationSnapshot, turnId: string):
     )
       continue;
     if (message.attachments?.length || message.imageGeneration || message.videoGeneration) continue;
-    if (!message.text.trim() || /[\p{L}\p{N}]/u.test(message.text)) continue;
+    if (!message.text.trim()) continue;
+    if (/[\p{L}\p{N}]/u.test(message.text) && !(dropsFillerWords && isFillerAnswer(message.text))) continue;
     snapshot.messages.splice(index, 1);
   }
 }
