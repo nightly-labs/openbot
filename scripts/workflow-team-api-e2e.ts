@@ -391,6 +391,8 @@ const teamBrowser: TeamApiBrowser = {
   answerViewDialog: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 
 const root = await mkdtemp(join(tmpdir(), "openbot-workflow-team-api-"));
@@ -1846,76 +1848,90 @@ try {
     return { member: mine, owner: ["agent", "prompt"], retry, stop };
   });
 
-  await step("typed answer: a run keeps the checked JSON, and a retry uses the spec of the run", async () => {
-    const typedGraph = (answer: string): WorkflowGraph => ({
-      nodes: [
-        promptNode,
-        { id: "rate", kind: "llm", at: at(300), fields: { prompt: "Rate it.", answer } },
-        { id: "gate", kind: "condition", at: at(600), fields: { check: "priority = high and count > 2" } },
-      ],
-      edges: [
-        { id: "prompt-rate", from: "prompt", to: "rate", type: "text" },
-        { id: "rate-gate", from: "rate", to: "gate", type: "text" },
-      ],
-      strokes: [],
-    });
-    const spec = "priority: high|low\ncount: number";
-    const workflow = await hostWorkflow("Typed answer", typedGraph(spec));
-    const newest = (detail: JsonObject, nodeId: string) =>
-      list(detail.steps, "steps")
-        .map((row) => record(row, "step"))
-        .filter((row) => row.nodeId === nodeId)
-        .sort((first, second) => Number(second.attempt) - Number(first.attempt))[0];
-    const readEnded = async (runId: string, nodeId: string) => {
-      for (;;) {
-        await Effect.runPromise(current().workflows.sweep());
-        const detail = await ok(WORKFLOWS_ROUTES.run, ownerToken, { runId });
-        const found = newest(detail, nodeId);
-        const runEnded = ["done", "failed", "stopped"].includes(String(record(detail.run, "run").status));
-        if (runEnded && found && found.status !== "running") return detail;
-        await new Promise((done) => setImmediate(done));
-      }
-    };
+  await step(
+    "typed answer: a run keeps the checked JSON, and a retry after a spec change starts a new run",
+    async () => {
+      const typedGraph = (answer: string): WorkflowGraph => ({
+        nodes: [
+          promptNode,
+          { id: "rate", kind: "llm", at: at(300), fields: { prompt: "Rate it.", answer } },
+          { id: "gate", kind: "condition", at: at(600), fields: { check: "priority = high and count > 2" } },
+        ],
+        edges: [
+          { id: "prompt-rate", from: "prompt", to: "rate", type: "text" },
+          { id: "rate-gate", from: "rate", to: "gate", type: "text" },
+        ],
+        strokes: [],
+      });
+      const spec = "priority: high|low\ncount: number";
+      const workflow = await hostWorkflow("Typed answer", typedGraph(spec));
+      const newest = (detail: JsonObject, nodeId: string) =>
+        list(detail.steps, "steps")
+          .map((row) => record(row, "step"))
+          .filter((row) => row.nodeId === nodeId)
+          .sort((first, second) => Number(second.attempt) - Number(first.attempt))[0];
+      const readEnded = async (runId: string, nodeId: string) => {
+        for (;;) {
+          await Effect.runPromise(current().workflows.sweep());
+          const detail = await ok(WORKFLOWS_ROUTES.run, ownerToken, { runId });
+          const found = newest(detail, nodeId);
+          const runEnded = ["done", "failed", "stopped"].includes(String(record(detail.run, "run").status));
+          if (runEnded && found && found.status !== "running") return detail;
+          await new Promise((done) => setImmediate(done));
+        }
+      };
 
-    modelReplies.push('{"priority":"high","count":"3"}');
-    const started = await ok(WORKFLOWS_ROUTES.startRun, ownerToken, {
-      workflowId: workflow.id,
-      requestId: requestId(),
-    });
-    const first = await readEnded(text(record(started.run, "run").id, "run id"), "gate");
-    const rate = newest(first, "rate");
-    const gate = newest(first, "gate");
-    assert.equal(rate?.output, '{"priority":"high","count":3}', JSON.stringify(rate));
-    assert.equal(gate?.branch, "yes", JSON.stringify(gate));
-
-    modelReplies.push("no JSON", "still no JSON");
-    const second = await ok(WORKFLOWS_ROUTES.startRun, ownerToken, { workflowId: workflow.id, requestId: requestId() });
-    const secondRunId = text(record(second.run, "run").id, "run id");
-    const failed = newest(await readEnded(secondRunId, "rate"), "rate");
-    assert.equal(failed?.status, "failed", JSON.stringify(failed));
-    const stored = await runCauseEffect(current().workflows.get(workflow.id));
-    const resaved = await runCauseEffect(
-      current().workflows.saveGraph({
+      modelReplies.push('{"priority":"high","count":"3"}');
+      const started = await ok(WORKFLOWS_ROUTES.startRun, ownerToken, {
         workflowId: workflow.id,
-        baseRevision: stored.revision,
-        graph: typedGraph(`${spec}\nreason: text`),
-      }),
-    );
-    assert.ok(resaved.ok);
-    const promptsBefore = modelPrompts.length;
-    modelReplies.push('{"priority":"high","count":4}');
-    await ok(WORKFLOWS_ROUTES.retryStep, ownerToken, { stepId: text(failed?.id, "step id"), requestId: requestId() });
-    const retried = await readEnded(secondRunId, "gate");
-    const retriedRate = newest(retried, "rate");
-    const retryPrompt = modelPrompts.at(-1) ?? "";
-    assert.equal(retriedRate?.status, "done", JSON.stringify(retriedRate));
-    assert.equal(retriedRate?.output, '{"priority":"high","count":4}');
-    assert.equal(newest(retried, "gate")?.branch, "yes");
-    assert.equal(modelPrompts.length, promptsBefore + 1);
-    assert.ok(!retryPrompt.includes("reason"), retryPrompt);
-    assert.equal(modelReplies.length, 0);
-    return { first: rate?.output, retried: retriedRate?.output };
-  });
+        requestId: requestId(),
+      });
+      const first = await readEnded(text(record(started.run, "run").id, "run id"), "gate");
+      const rate = newest(first, "rate");
+      const gate = newest(first, "gate");
+      assert.equal(rate?.output, '{"priority":"high","count":3}', JSON.stringify(rate));
+      assert.equal(gate?.branch, "yes", JSON.stringify(gate));
+
+      modelReplies.push("no JSON", "still no JSON");
+      const second = await ok(WORKFLOWS_ROUTES.startRun, ownerToken, {
+        workflowId: workflow.id,
+        requestId: requestId(),
+      });
+      const secondRunId = text(record(second.run, "run").id, "run id");
+      const failed = newest(await readEnded(secondRunId, "rate"), "rate");
+      assert.equal(failed?.status, "failed", JSON.stringify(failed));
+      const stored = await runCauseEffect(current().workflows.get(workflow.id));
+      const resaved = await runCauseEffect(
+        current().workflows.saveGraph({
+          workflowId: workflow.id,
+          baseRevision: stored.revision,
+          graph: typedGraph(`${spec}\nreason: text`),
+        }),
+      );
+      assert.ok(resaved.ok);
+      const promptsBefore = modelPrompts.length;
+      modelReplies.push('{"priority":"high","count":4,"reason":"four users"}');
+      const retry = await ok(WORKFLOWS_ROUTES.retryStep, ownerToken, {
+        stepId: text(failed?.id, "step id"),
+        requestId: requestId(),
+      });
+      const retryRunId = text(retry.runId, "retry run id");
+      assert.notEqual(retryRunId, secondRunId);
+      const retried = await readEnded(retryRunId, "gate");
+      const retriedRate = newest(retried, "rate");
+      const retryPrompt = modelPrompts.at(-1) ?? "";
+      assert.equal(retriedRate?.status, "done", JSON.stringify(retriedRate));
+      assert.equal(retriedRate?.output, '{"priority":"high","count":4,"reason":"four users"}');
+      assert.equal(newest(retried, "gate")?.branch, "yes");
+      assert.equal(modelPrompts.length, promptsBefore + 1);
+      assert.ok(retryPrompt.includes("reason"), retryPrompt);
+      assert.equal(modelReplies.length, 0);
+      const old = await ok(WORKFLOWS_ROUTES.run, ownerToken, { runId: secondRunId });
+      assert.equal(record(old.run, "run").status, "failed");
+      assert.equal(newest(old, "rate")?.id, failed?.id);
+      return { first: rate?.output, retried: retriedRate?.output, newRun: retryRunId !== secondRunId };
+    },
+  );
 
   await step("provider: a model step on a local-only provider answers as missing to a peer", async () => {
     const local = await hostWorkflow("Local model", {

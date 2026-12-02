@@ -1,5 +1,7 @@
 import { Effect } from "effect";
 import { createAccountAnalytics } from "./account-analytics";
+import { withAccountLiveCredits } from "./account-live";
+import { billingD1 } from "./billing-d1";
 import { BillingOss } from "./billing-oss";
 import { creditPurchaseAlertText, purchaseAlertText } from "./billing-purchase";
 import { BillingSales } from "./billing-sales";
@@ -20,6 +22,7 @@ import {
 } from "./hosted-server-service";
 import { parseLicenseTrialEnd } from "./license-service";
 import type { RemoteFailure } from "./remote-control-plane";
+import { sessionTruth } from "./session-truth";
 import type { SmtpFailure } from "./smtp-email-delivery";
 import type { WorkerBindings } from "./types";
 import { ViesClient } from "./vies-client";
@@ -36,6 +39,11 @@ export type HostedBillingBindings = HostedServerBindings &
       | "BILLING_COUNTRY_REQUIRED"
       | "OPENPANEL_CLIENT_ID"
       | "OPENPANEL_CLIENT_SECRET"
+      | "ACCOUNT_LIVE"
+      | "ACCOUNT_LIVE_MODE"
+      | "SESSION_TRUTH_MODE"
+      | "SESSION_TRUTH_COMPARE_SAMPLE"
+      | "SESSION_TRUTH_SWEEP_USERS"
     >
   >;
 
@@ -46,17 +54,22 @@ export function createHostedBilling(
     licenseChanged: (userId: string) => Effect.Effect<void, RemoteFailure>;
     schedule: (work: Effect.Effect<void>) => void;
     fetch?: (input: string, init: RequestInit) => Promise<Response>;
+    now?: () => number;
   },
 ): { billing: BillingService | null; hosting: HostedServerService } {
   const send = options.fetch ?? ((input, init) => fetch(input, init));
   const operatorAlert = createHostedPoolAlert(bindings.HOSTED_POOL_ALERT_WEBHOOK_URL, send);
-  const analytics = createAccountAnalytics({
-    clientId: bindings.OPENPANEL_CLIENT_ID,
-    clientSecret: bindings.OPENPANEL_CLIENT_SECRET,
-    fetch: send,
-    schedule: options.schedule,
-    database: bindings.DB,
-  });
+  const analytics = withAccountLiveCredits(
+    createAccountAnalytics({
+      clientId: bindings.OPENPANEL_CLIENT_ID,
+      clientSecret: bindings.OPENPANEL_CLIENT_SECRET,
+      fetch: send,
+      schedule: options.schedule,
+      database: bindings.DB,
+    }),
+    bindings,
+    options.schedule,
+  );
   const secretKey = bindings.STRIPE_SECRET_KEY?.trim();
   const sales =
     bindings.OPENPANEL_CLIENT_ID?.trim() && bindings.OPENPANEL_CLIENT_SECRET?.trim()
@@ -70,12 +83,14 @@ export function createHostedBilling(
   const billing = secretKey
     ? new BillingService({
         database: bindings.DB,
+        billing: billingD1(bindings),
         secretKey,
         webhookSecret: bindings.STRIPE_WEBHOOK_SECRET?.trim() || null,
         licenseTrialEnd: parseLicenseTrialEnd(bindings.LICENSE_TRIAL_END),
         countryRequired: bindings.BILLING_COUNTRY_REQUIRED?.trim() === "true",
         fetch: send,
         analytics,
+        ...(options.now ? { now: options.now } : {}),
         ...(sales ? { sales } : {}),
         onFirstPlanStarted: (start) =>
           options.schedule(
@@ -117,6 +132,7 @@ export function createHostedBilling(
     billing,
     analytics,
     schedule: options.schedule,
+    sessionTruth: sessionTruth(bindings, options.schedule),
     ...(options.fetch ? { fetch: options.fetch } : {}),
   });
   return { billing, hosting };

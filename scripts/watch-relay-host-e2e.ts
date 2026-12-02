@@ -66,6 +66,7 @@ const WATCHER = { username: "watcher", password: "watcher-password-123" };
 const EPOCH = 3;
 const MACHINE_TOKEN = "watch-e2e-machine-token-0123456789abcdef";
 const WIDGET_TOKEN = "ab".repeat(32);
+const WEAR_TOKEN = `wear-e2e:${"Fq7".repeat(20)}`;
 const PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 plugin({
@@ -126,6 +127,7 @@ const report: { passed: boolean; unverified: string[]; steps: Step[] } = {
     "The account service. The check signs watch tickets with its own ES256 key and serves that key set to CentralAuth.",
     "Provider turns. The agent service is real, but approvals, questions, sends and stops go to recorded stand-ins.",
     "Apple delivery of widget pushes. The check records the host's widget-push requests to a fake account service.",
+    "Google delivery of Wear OS pushes. The check records the host's wear-push requests to a fake account service.",
   ],
   steps: [],
 };
@@ -201,6 +203,8 @@ const teamBrowser: TeamApiBrowser = {
   importSignIn: unused,
   answerPermission: unused,
   answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
   answerViewDialog: unused,
 };
 
@@ -225,6 +229,8 @@ let widgetPush: InstanceType<typeof WatchWidgetPushService> | undefined;
 let widgetClockOffset = 0;
 let widgetAnswer = 204;
 const widgetRequests: { path: string; body: unknown }[] = [];
+let wearAnswer = 204;
+const wearRequests: { path: string; body: unknown }[] = [];
 let channels: ChannelService | null = null;
 const CHANNEL_NAME = "Launch room";
 
@@ -533,6 +539,12 @@ try {
               ? new Response(null, { status: 204 })
               : Response.json({ error: "widget_push_gone" }, { status: widgetAnswer });
           }
+          if (url.pathname.endsWith("/wear-push") && init?.method === "POST") {
+            wearRequests.push({ path: url.pathname, body: JSON.parse(String(init.body)) });
+            return wearAnswer === 204
+              ? new Response(null, { status: 204 })
+              : Response.json({ error: "wear_push_gone" }, { status: wearAnswer });
+          }
           return new Response("{}", { status: 404 });
         },
       });
@@ -580,6 +592,10 @@ try {
         send: (push) =>
           centralAuth
             .sendWatchWidgetPush(hostId, push)
+            .pipe(Effect.mapError((cause) => new WatchWidgetPushFailure({ cause }))),
+        sendWear: (push) =>
+          centralAuth
+            .sendWatchWearPush(hostId, push)
             .pipe(Effect.mapError((cause) => new WatchWidgetPushFailure({ cause }))),
         now: () => Date.now() + widgetClockOffset,
       });
@@ -965,6 +981,110 @@ try {
     await untilTrue(() => push.tokenCount(watcher.id) === 0);
     assert.equal(widgetRequests.length, 3, "The host sent more than one push for each wait.");
     return { requests: widgetRequests.length, tokens: push.tokenCount(watcher.id) };
+  });
+
+  const widgetPushPath = `/v2/remote/hosts/${encodeURIComponent(hostId)}/widget-push`;
+  const wearPushPath = `/v2/remote/hosts/${encodeURIComponent(hostId)}/wear-push`;
+
+  await step("The watch registers a Wear OS push token for the member", async () => {
+    assert.ok(widgetPush);
+    const { result, snapshot } = await send({ type: "wearPush", token: WEAR_TOKEN });
+    assert.deepEqual(result, { ok: true });
+    assert.equal(snapshot, null);
+    assert.equal(widgetPush.tokenCount(watcher.id, "wear"), 1);
+    assert.equal(widgetPush.tokenCount(watcher.id, "widget"), 0);
+    assert.equal(wearRequests.length, 0, "The registration itself sent a push.");
+    return { wear: widgetPush.tokenCount(watcher.id, "wear") };
+  });
+
+  await step("The host refuses a Wear OS push token that is not an FCM token with status 400", async () => {
+    assert.ok(relay && widgetPush);
+    const built = await delivery({ type: "wearPush", token: "too-short" });
+    const answer = await Effect.runPromise(relay.deliver(built.delivery));
+    assert.equal(answer.status, 400);
+    assert.equal(answer.sealed, undefined);
+    assert.equal(widgetPush.tokenCount(watcher.id, "wear"), 1);
+    return { status: answer.status };
+  });
+
+  await step("An agent that starts to wait sends an urgent Wear OS push and the same widget push", async () => {
+    assert.ok(widgetPush);
+    widgetAnswer = 204;
+    const widgetBefore = widgetRequests.length;
+    const registered = await send({ type: "widgetPush", token: WIDGET_TOKEN, environment: "development" });
+    assert.deepEqual(registered.result, { ok: true });
+    assert.equal(widgetPush.tokenCount(watcher.id, "widget"), 1);
+    startWait("approval-wear-1");
+    await untilTrue(() => wearRequests.length > 0 && widgetRequests.length > widgetBefore);
+    assert.deepEqual(wearRequests, [
+      { path: wearPushPath, body: { machineToken: MACHINE_TOKEN, token: WEAR_TOKEN, urgent: true } },
+    ]);
+    assert.deepEqual(widgetRequests.slice(widgetBefore), [
+      {
+        path: widgetPushPath,
+        body: { machineToken: MACHINE_TOKEN, token: WIDGET_TOKEN, environment: "development" },
+      },
+    ]);
+    return { wear: wearRequests[0], widget: widgetRequests.at(-1) };
+  });
+
+  await step("A new channel message sends one Wear OS push that is not urgent", async () => {
+    assert.ok(channels && service);
+    widgetClockOffset += 61_000;
+    const widgetBefore = widgetRequests.length;
+    await runCauseEffect(
+      channels.command(
+        {
+          type: "send",
+          operationId: randomUUID(),
+          channelId,
+          text: "The watch build is ready.",
+          recipientAgentId: null,
+          replyToMessageId: null,
+          attachmentDraftIds: [],
+        },
+        { id: ownerId, name: "Owner" },
+      ),
+    );
+    service.emit("event", { type: "channels-changed", channelId, revision: 3 });
+    await untilTrue(() => wearRequests.length > 1 && widgetRequests.length > widgetBefore);
+    assert.equal(wearRequests.length, 2, "The host did not send exactly one Wear OS push for the message.");
+    assert.deepEqual(wearRequests[1]?.body, { machineToken: MACHINE_TOKEN, token: WEAR_TOKEN, urgent: false });
+    assert.deepEqual(widgetRequests.at(-1)?.body, {
+      machineToken: MACHINE_TOKEN,
+      token: WIDGET_TOKEN,
+      environment: "development",
+    });
+    return { wear: wearRequests.length, widget: widgetRequests.length - widgetBefore };
+  });
+
+  await step("A 410 answer makes the host forget the Wear OS token and keep the widget token", async () => {
+    assert.ok(widgetPush);
+    const push = widgetPush;
+    wearAnswer = 410;
+    widgetClockOffset += 11_000;
+    startWait("approval-wear-2");
+    await untilTrue(() => wearRequests.length > 2);
+    await untilTrue(() => push.tokenCount(watcher.id, "wear") === 0);
+    assert.equal(wearRequests.length, 3, "The host sent more than one Wear OS push for the wait.");
+    assert.deepEqual(wearRequests[2]?.body, { machineToken: MACHINE_TOKEN, token: WEAR_TOKEN, urgent: true });
+    assert.equal(push.tokenCount(watcher.id, "widget"), 1, "The Wear OS answer removed the widget token.");
+    return { wear: wearRequests.length, widgetTokens: push.tokenCount(watcher.id, "widget") };
+  });
+
+  await step("Each member keeps at most 5 tokens of each kind", async () => {
+    assert.ok(widgetPush);
+    const member = { id: "token-limit-member", userId: "token-limit-user", role: "member" as const };
+    const wearTokens = Array.from({ length: 6 }, (_, index) => `limit-wear-${index}:${"Zx9".repeat(12)}`);
+    for (let index = 0; index < 5; index += 1)
+      widgetPush.register(member, { token: `${index}`.repeat(64), environment: "production" });
+    for (const token of wearTokens) widgetPush.registerWear(member, token);
+    assert.equal(widgetPush.tokenCount(member.id, "widget"), 5, "A Wear OS token removed a widget token.");
+    assert.equal(widgetPush.tokenCount(member.id, "wear"), 5);
+    widgetPush.register(member, { token: "f".repeat(64), environment: "production" });
+    assert.equal(widgetPush.tokenCount(member.id, "widget"), 5);
+    assert.equal(widgetPush.tokenCount(member.id, "wear"), 5, "A widget token removed a Wear OS token.");
+    return { widget: widgetPush.tokenCount(member.id, "widget"), wear: widgetPush.tokenCount(member.id, "wear") };
   });
 
   await step("Avatars return the named agent picture", async () => {

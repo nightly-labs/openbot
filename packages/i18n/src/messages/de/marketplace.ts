@@ -155,6 +155,7 @@ export const messages = {
     "Antworte auf X auf einen Post und erwähne @openbot_. Die Antwort wartet im X-Chat.",
   "marketplace.app.onePasswordCategory": "Verwaltung von Anmeldungen und Zugangsdaten",
   "marketplace.app.yourApps": "Deine Apps",
+  "marketplace.app.off": "Aus",
   "marketplace.app.addCustom": "Eigene hinzufügen",
   "marketplace.app.server": "Server",
   "marketplace.app.command": "Befehl",
@@ -513,7 +514,7 @@ export const messages = {
   "marketplace.plugin.composio.prompt.handoff": "Poste eine Zusammenfassung dieses Pull Requests in unseren Teamkanal.",
   "marketplace.plugin.composio.prompt.apps": "Welche Apps und Aktionen kannst du über Composio nutzen?",
   "marketplace.plugin.composio.hint.apiKey":
-    "Du findest ihn in deinem Composio-Konto unter Settings > Sessions & API Key.",
+    "Verwende den Composio-Connect-Schlüssel, der mit ck_ beginnt. Du findest ihn in deinem Composio-Konto unter Settings > Sessions & API Key. Ein Projektschlüssel, der mit ak_ beginnt, funktioniert hier nicht, weil er eine eigene Sitzungsadresse braucht.",
   "marketplace.plugin.neon.tagline": "Postgres-Projekte, Branches und Migrationen",
   "marketplace.plugin.neon.description":
     "Mit Neon listen Agenten Projekte und Branches auf, führen SQL aus, lesen Tabellenschemas, testen Schemaänderungen in einem temporären Branch, finden langsame Abfragen und durchsuchen die Neon-Dokumentation. Jeder Nutzer meldet sich im Browser bei seinem eigenen Neon-Konto an und kann bei der Autorisierung Lesezugriff wählen. Mit vollem Zugriff können Agenten SQL ausführen, das Daten ändert oder löscht, und Branches, Datenbanken und Projekte erstellen, zurücksetzen oder löschen. Neon empfiehlt seinen MCP-Server für Entwicklung und Tests, nicht für Produktionsdatenbanken.",
@@ -708,6 +709,29 @@ export const messages = {
   "marketplace.skills.dialog.full": "Fähigkeitenlimit erreicht",
   "marketplace.skills.dialog.unread": "Fähigkeiten nicht gelesen",
   "marketplace.skills.local.gone": "Kein Agent hat diese Fähigkeit mehr.",
+  "marketplace.skills.library.deleteTitle": "Aus Bibliothek löschen",
+  "marketplace.skills.library.deleteDescription":
+    "Löscht diese Fähigkeit aus der Fähigkeiten-Bibliothek. Agenten, die sie haben, verlieren sie auch.",
+  "marketplace.skills.library.confirmTitle": "„{name}“ löschen?",
+  "marketplace.skills.library.confirmDescription":
+    "Die Fähigkeit wird aus der Fähigkeiten-Bibliothek gelöscht. Das lässt sich nicht rückgängig machen.",
+  "marketplace.skills.library.confirm": "Fähigkeit löschen",
+  "marketplace.skills.library.removedFrom": {
+    one: "Von {count} Agent entfernt",
+    other: "Von {count} Agenten entfernt",
+  },
+  "marketplace.skills.library.unused": "Bei keinem Agenten",
+  "marketplace.skills.library.selectAll": "Alle auswählen",
+  "marketplace.skills.library.deleteCount": { one: "{count} löschen", other: "{count} löschen" },
+  "marketplace.skills.library.select": "{name} auswählen",
+  "marketplace.skills.library.toDelete": "Zu löschende Fähigkeiten",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "{count} Fähigkeit löschen?",
+    other: "{count} Fähigkeiten löschen?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Kein Agent hat diese Fähigkeiten. Sie werden aus der Fähigkeiten-Bibliothek gelöscht. Das lässt sich nicht rückgängig machen.",
+  "marketplace.skills.library.confirmMany": { one: "{count} Fähigkeit löschen", other: "{count} Fähigkeiten löschen" },
   "marketplace.notice.agentAdded": "{name} hinzugefügt.",
   "marketplace.notice.agentUpdated": "{name} aktualisiert.",
   "marketplace.notice.appConnected": "{name} verbunden.",

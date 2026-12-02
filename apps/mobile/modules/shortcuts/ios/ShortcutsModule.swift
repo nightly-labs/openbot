@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import UIKit
 
 private let openEvent = "onShortcutOpen"
 private let messageEvent = "onShortcutSend"
@@ -27,6 +28,18 @@ public class ShortcutsModule: Module {
 
     Function("answerSend") { (id: String, outcome: String) in
       ShortcutBridge.shared.answerSend(id, outcome: outcome)
+    }
+
+    Function("log") { (message: String) in
+      shortcutLog.notice("\(message, privacy: .public)")
+    }
+
+    AsyncFunction("protectedDataAvailable") { () -> Bool in
+      UIApplication.shared.isProtectedDataAvailable
+    }.runOnQueue(.main)
+
+    Function("releaseMicrophoneHold") {
+      NotificationCenter.default.post(name: Notification.Name("run.openbot.voice.captureWillOpen"), object: nil)
     }
 
     OnStartObserving { [weak self] in

@@ -2,7 +2,7 @@ import { ArrowLeft, ChevronDown, Globe2, SwitchField, Trash2 } from "@openbot/ui
 import { useText } from "@openbot/ui/text";
 import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { analyticsLinked, setAnalyticsLinked } from "./analytics";
-import { removeAllowedSite, siteName, useAllowedSites } from "./BrowserSharing";
+import { removeAllowedSite, setSharingEnabled, siteName, useAllowedSites, useSharingEnabled } from "./BrowserSharing";
 import { readSession } from "./extension-storage";
 
 interface SettingsScreenProps {
@@ -14,6 +14,7 @@ interface SettingsScreenProps {
 export function SettingsScreen(props: SettingsScreenProps) {
   const { t } = useText();
   const [linked, setLinked] = createSignal<boolean | null>(null);
+  const sharing = useSharingEnabled();
   onSettled(() => {
     void readSession()
       .then(analyticsLinked)
@@ -44,6 +45,14 @@ export function SettingsScreen(props: SettingsScreenProps) {
             </div>
           </Show>
           <Show when={props.canShare}>
+            <div class="ext-settings-row">
+              <SwitchField
+                checked={sharing()}
+                onChange={(enabled) => void setSharingEnabled(enabled).catch(() => undefined)}
+                label={t("extension.browser.shareTabs")}
+                description={t("extension.browser.shareTabsDescription")}
+              />
+            </div>
             <SharedTabsRow />
           </Show>
         </div>

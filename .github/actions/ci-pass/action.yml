@@ -1,0 +1,25 @@
+name: Remember a passed job
+description: >-
+  Save an empty cache entry under the given key. The `detect` job of the next
+  pull request run lists these entries and skips a job when the key of each
+  of its shards is there: the job already passed with the same inputs.
+
+inputs:
+  key:
+    description: The key that `detect` gave this job, with the shard number at the end.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Write the marker
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/ci-pass"
+        echo passed > "$RUNNER_TEMP/ci-pass/marker"
+
+    - name: Save the marker
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/ci-pass
+        key: ${{ inputs.key }}

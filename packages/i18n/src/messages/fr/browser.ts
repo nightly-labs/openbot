@@ -102,7 +102,7 @@ export const messages = {
   "browser.secret.failed": "Impossible de terminer la demande. Vérifiez la connexion et réessayez.",
   "browser.secret.ended": "Cette demande de connexion est terminée. Demandez à l’agent de réessayer.",
   "browser.secret.vaultSkip.agentScript":
-    "OpenBot n’a pas utilisé votre identifiant enregistré, car l’agent a exécuté un script sur cette page. Pour l’utiliser, demandez à l’agent de recharger la page et de réessayer.",
+    "OpenBot n’a pas utilisé votre identifiant enregistré, car un agent a exécuté un script sur ce site. Pour l’utiliser, fermez les autres onglets de ce site, puis demandez à l’agent de recharger la page et de réessayer.",
   "browser.secret.vaultSkip.fieldKind":
     "OpenBot n’a pas utilisé votre identifiant enregistré, car l’agent a choisi le mauvais champ sur la page.",
   "browser.secret.vaultSkip.loginChoice":
@@ -174,16 +174,14 @@ export const messages = {
   "browser.signIn.description":
     "Certains sites refusent une connexion depuis un serveur. Connectez-vous sur cet ordinateur, et OpenBot envoie la connexion à {site} vers {server}. Tous les agents et membres de {server} peuvent ensuite l’utiliser dans le navigateur.",
   "browser.signIn.windowOpen":
-    "Connectez-vous dans la fenêtre qui s’est ouverte. OpenBot envoie la connexion quand elle est terminée. Si la fenêtre reste ouverte, sélectionnez Terminé.",
+    "Connectez-vous dans la fenêtre qui s’est ouverte et terminez toutes les étapes, comme un code de vérification. Sélectionnez ensuite Terminé.",
   "browser.signIn.windowClosed":
     "La fenêtre de connexion est fermée. Sélectionnez Terminé pour envoyer la connexion, ou ouvrez à nouveau la fenêtre.",
   "browser.signIn.reopen": "Ouvrir la fenêtre de connexion",
   "browser.signIn.sending": "Envoi vers {server}…",
-  "browser.signIn.sent": "Connecté à {site} sur {server}",
+  "browser.signIn.sent": "Connexion à {site} envoyée à {server}",
   "browser.signIn.notFound":
     "OpenBot n’a trouvé aucune connexion pour {site}. Connectez-vous dans la fenêtre, puis sélectionnez Terminé.",
-  "browser.signIn.stillSignedOut":
-    "{server} affiche toujours une page de connexion de {site}. Terminez la connexion dans la fenêtre.",
   "browser.signIn.failed": "OpenBot n’a pas pu envoyer la connexion.",
   "browser.httpSignIn.title": "Se connecter à {site}",
   "browser.httpSignIn.description": "Ce site demande son propre nom d’utilisateur et son mot de passe.",
@@ -265,4 +263,25 @@ export const messages = {
   "browser.location.allowAlways": "Toujours autoriser",
   "browser.location.unavailable": "Impossible d’obtenir la position de cet appareil.",
   "browser.location.answerFailed": "Impossible de répondre à la demande de position.",
+  "browser.elementNotes.pick": "Commenter des éléments",
+  "browser.elementNotes.list": "Notes sur les éléments de la page",
+  "browser.elementNotes.open": "Note {number} : {text}",
+  "browser.elementNotes.remove": "Retirer la note {number}",
+  "browser.elementNotes.removeTitle": "Retirer la note",
+  "browser.elementNotes.error": "Impossible de modifier les notes de cette page.",
+  "browser.elementNotes.placeholder": "Que faut-il changer ici ?",
+  "browser.elementNotes.add": "Ajouter",
+  "browser.elementNotes.save": "Enregistrer",
+  "browser.elementNotes.close": "Fermer",
+  "browser.elementNotes.parent": "Choisir l’élément parent",
+  "browser.elementNotes.openNote": "Ouvrir la note",
+  "browser.elementNotes.message.heading": "Notes sur les éléments de la page dans l’onglet {tabId} :",
+  "browser.elementNotes.message.element": "Élément",
+  "browser.elementNotes.message.page": "Page",
+  "browser.elementNotes.message.selector": "Sélecteur",
+  "browser.elementNotes.message.html": "HTML",
+  "browser.elementNotes.message.text": "Texte",
+  "browser.elementNotes.message.source": "Source",
+  "browser.elementNotes.message.hint":
+    "Pour agir sur un élément, appelle openbot_browser sur cet onglet avec la cible css: et le sélecteur de la note.",
 } as const satisfies PartialTranslation<typeof source>;

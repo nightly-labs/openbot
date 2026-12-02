@@ -146,6 +146,121 @@ async function failedFillEndsView(browser: BrowserHost): Promise<string | null> 
   }
 }
 
+const STUCK_SUBMIT_ENDINGS = ["reload", "done", "view"] as const;
+
+function settlesWithin(work: Promise<unknown>, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), timeoutMs);
+    void work.then(
+      () => {
+        clearTimeout(timer);
+        resolve(true);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(false);
+      },
+    );
+  });
+}
+
+async function runStuckSubmitScenario(browser: BrowserHost): Promise<void> {
+  const results: Record<string, { passed: boolean; [detail: string]: boolean | number | string }> = {};
+  for (const ending of STUCK_SUBMIT_ENDINGS) {
+    const tab = await runCauseEffect(
+      browser.open("https://authentication.openbot.test/hangs-on-submit", "secret-thread", "secret-agent"),
+    );
+    try {
+      const contents = webContents.getAllWebContents().find((item) => item.getURL() === tab.url);
+      if (!contents) throw new Error("Missing stuck sign-in fixture.");
+      await waitForPresentedFrame(contents);
+      const handoff = await runCauseEffect(
+        browser.prepareSecret({
+          namespace: "openbot_browser",
+          tool: "submit_secret",
+          threadId: "secret-thread",
+          ownerAgentId: "secret-agent",
+          turnId: "secret-turn",
+          callId: `stuck-submit-${ending}`,
+          arguments: {
+            tabId: tab.id,
+            method: "password",
+            targets: [{ kind: "css", selector: "#password" }],
+            submission: "click",
+            submitTarget: { kind: "css", selector: "#sign-in" },
+          },
+        }),
+      );
+      const failure = await runCauseEffect(handoff.submit("fixture-password-902114", true)).then(
+        () => "",
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      );
+      await runCauseEffect(browser.beginTakeover(tab.id));
+      const title = () => browser.listTabs().find((item) => item.id === tab.id)?.title;
+      const protectedAtTakeover = title() === "Secure authentication";
+      const started = Date.now();
+      let frames = 0;
+      let finished = true;
+      if (ending === "reload") finished = await settlesWithin(runCauseEffect(browser.reload(tab.id)), 30_000);
+      else if (ending === "done") browser.endTakeover(tab.id, true);
+      else {
+        const view = runCauseEffect(
+          browser.startView(tab.id, () => {
+            frames += 1;
+          }),
+        );
+        finished = await settlesWithin(view, 30_000);
+        if (finished) {
+          const deadline = Date.now() + 10_000;
+          while (frames === 0 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+          await runCauseEffect((await view)());
+        }
+      }
+      const deadline = Date.now() + 30_000;
+      while (title() === "Secure authentication" && Date.now() < deadline)
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      const released = title() !== "Secure authentication";
+      const recoveryMs = Date.now() - started;
+      if (ending !== "done") browser.endTakeover(tab.id, true);
+      const snapshot = await runCauseEffect(browser.snapshot(tab.id)).then(
+        (read) => read,
+        () => null,
+      );
+      const snapshotWorks = snapshot !== null;
+      const reloadedFixture = snapshot?.url.endsWith("/hangs-on-submit") === true && title() === "Stuck sign in";
+      const timedOut = failure.includes("Authentication submission timed out");
+      results[ending] = {
+        passed:
+          timedOut &&
+          protectedAtTakeover &&
+          finished &&
+          released &&
+          snapshotWorks &&
+          reloadedFixture &&
+          (ending !== "view" || frames > 0),
+        timedOut,
+        protectedAtTakeover,
+        finished,
+        released,
+        reloadedFixture,
+        snapshotWorks,
+        frames,
+        recoveryMs,
+      };
+    } finally {
+      await runCauseEffect(browser.close(tab.id));
+    }
+  }
+  const report = {
+    status: Object.values(results).every((result) => result.passed) ? "passed" : "issues_found",
+    ...results,
+  };
+  await mkdir(".openbot-build", { recursive: true });
+  await writeFile(".openbot-build/browser-secret-stuck-submit.json", JSON.stringify(report, null, 2));
+  if (report.status !== "passed")
+    throw new Error(`A tab stayed stuck after its sign-in page stopped answering: ${JSON.stringify(report)}`);
+}
+
 async function runLiveViewScenario(browser: BrowserHost): Promise<void> {
   const tab = await runCauseEffect(
     browser.open("https://authentication.openbot.test/long-form", "secret-thread", "secret-agent"),
@@ -284,6 +399,13 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
         </body>`,
         { headers: { "Content-Type": "text/html" } },
       );
+    if (url.pathname === "/hangs-on-submit")
+      return new Response(
+        `<!doctype html><title>Stuck sign in</title><body>
+        <label>Password<input id="password" type="password"></label>
+        <button id="sign-in" type="button" onclick="while (true) {}">Sign in</button></body>`,
+        { headers: { "Content-Type": "text/html" } },
+      );
     if (url.pathname === "/stuck") stuckPageLoads += 1;
     if (url.pathname === "/lost") {
       lostPageLoads += 1;
@@ -374,6 +496,12 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       <form><input id="userid" type="number" placeholder="••••••"><label for="userid">External TOTP</label></form>
       <form><p>Open your Google Authenticator app.</p><label>Enter code<input id="answer" name="answer" type="text"></label><label>Promo code<input id="promo-code" type="text"></label></form>
       <form><script>const totpEnabled = true;</script><p hidden>Authenticator</p><label>Enter code<input id="plain-form-code" type="text"></label></form>
+      <div><h2>Enter security code</h2><p>Go to your authentication app. Enter the 6-digit code from the app.</p><input id="page-code" aria-label="Code" type="text"><button type="button">Continue</button></div>
+      <div><h1>Open your authenticator app</h1><form><label for="heading-code">Code</label><input id="heading-code" type="text"></form></div>
+      <div role="dialog"><h2>Set up authenticator app</h2><p>Enter the 6-digit code you see in the app</p><input id="dialog-code" aria-label="Enter Code" type="text"></div>
+      <section><p>Use an authenticator app</p><div role="dialog"><p>Enter the code</p><input id="plain-dialog-code" aria-label="Code" type="text"></div></section>
+      <section><p>Use an authenticator app</p><div><p>We emailed you a code.</p><input id="emailed-page-code" aria-label="Code" type="text"></div></section>
+      <div><section><h2>Two-step verification</h2><p>Enter the code.</p><input id="headed-code" aria-label="Code" type="text"></section><p>Use an authenticator app instead</p></div>
       <form method="post" action="/session"><label>Post password<input id="post-password" type="password"></label></form>
       <form method="post" action="/session"><label>Masked password<input id="masked-password" type="text" style="-webkit-text-security: disc"></label></form>
       <form action="/search" onsubmit="event.preventDefault(); location.href = '/complete'"><label>Script password<input id="script-password" name="password" type="password"></label></form>
@@ -684,6 +812,40 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       } finally {
         await runCauseEffect(browser.close(tab.id));
       }
+    }
+    const layoutTab = await runCauseEffect(
+      browser.open("https://authentication.openbot.test/login", "secret-thread", "secret-agent"),
+    );
+    try {
+      for (const [selector, fillable] of [
+        ["#page-code", true],
+        ["#heading-code", true],
+        ["#dialog-code", true],
+        ["#plain-dialog-code", false],
+        ["#emailed-page-code", false],
+        ["#headed-code", false],
+      ] as const) {
+        const handoff = await runCauseEffect(
+          browser.prepareSecret({
+            namespace: "openbot_browser",
+            tool: "submit_secret",
+            threadId: "secret-thread",
+            ownerAgentId: "secret-agent",
+            turnId: "secret-turn",
+            callId: `vault-code-layout-${selector}`,
+            arguments: {
+              tabId: layoutTab.id,
+              method: "authenticator",
+              targets: [{ kind: "css", selector }],
+              submission: "enter",
+            },
+          }),
+        );
+        handoff.cancel();
+        if (handoff.vaultFillable !== fillable) throw new Error(`${selector} was classified wrongly for a vault code.`);
+      }
+    } finally {
+      await runCauseEffect(browser.close(layoutTab.id));
     }
     for (const [selector, method, change] of [
       ["#code", "otp", "document.querySelector('#code').name = 'changed'"],
@@ -1209,6 +1371,7 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       throw new Error(`A tab stayed locked after its saved login ended: ${JSON.stringify(lostReport)}`);
     await runLiveViewScenario(browser);
     await runFrameScenario(browser);
+    await runStuckSubmitScenario(browser);
     process.stdout.write("BrowserHost: secure password, OTP and authenticator handoff passed.\n");
   } finally {
     protocol.unhandle("https");

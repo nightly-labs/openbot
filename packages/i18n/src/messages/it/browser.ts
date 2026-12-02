@@ -101,7 +101,7 @@ export const messages = {
   "browser.secret.failed": "Non è stato possibile completare la richiesta. Controlla la connessione e riprova.",
   "browser.secret.ended": "Questa richiesta di accesso è terminata. Chiedi all’agente di riprovare.",
   "browser.secret.vaultSkip.agentScript":
-    "OpenBot non ha usato le tue credenziali salvate perché l’agente ha eseguito uno script in questa pagina. Per usarle, chiedi all’agente di ricaricare la pagina e riprovare.",
+    "OpenBot non ha usato le tue credenziali salvate perché un agente ha eseguito uno script su questo sito. Per usarle, chiudi le altre schede di questo sito, poi chiedi all’agente di ricaricare la pagina e riprovare.",
   "browser.secret.vaultSkip.fieldKind":
     "OpenBot non ha usato le tue credenziali salvate perché l’agente ha scelto il campo sbagliato nella pagina.",
   "browser.secret.vaultSkip.loginChoice":
@@ -173,15 +173,13 @@ export const messages = {
   "browser.signIn.description":
     "Alcuni siti rifiutano un accesso da un server. Accedi su questo computer e OpenBot invia l’accesso a {site} a {server}. Tutti gli agenti e i membri di {server} potranno usarlo nel browser.",
   "browser.signIn.windowOpen":
-    "Accedi nella finestra che si è aperta. OpenBot invia l’accesso quando è completo. Se la finestra resta aperta, seleziona Fine.",
+    "Accedi nella finestra che si è aperta e completa tutti i passaggi, come un codice di verifica. Poi seleziona Fine.",
   "browser.signIn.windowClosed":
     "La finestra di accesso è chiusa. Seleziona Fine per inviare l’accesso, o apri di nuovo la finestra.",
   "browser.signIn.reopen": "Apri la finestra di accesso",
   "browser.signIn.sending": "Invio a {server}…",
-  "browser.signIn.sent": "Accesso a {site} su {server} eseguito",
+  "browser.signIn.sent": "Accesso a {site} inviato a {server}",
   "browser.signIn.notFound": "OpenBot non ha trovato un accesso per {site}. Accedi nella finestra, poi seleziona Fine.",
-  "browser.signIn.stillSignedOut":
-    "{server} mostra ancora una pagina di accesso di {site}. Completa l’accesso nella finestra.",
   "browser.signIn.failed": "OpenBot non è riuscito a inviare l’accesso.",
   "browser.httpSignIn.title": "Accedi a {site}",
   "browser.httpSignIn.description": "Questo sito chiede un proprio nome utente e una propria password.",
@@ -263,4 +261,25 @@ export const messages = {
   "browser.location.allowAlways": "Consenti sempre",
   "browser.location.unavailable": "Impossibile ottenere la posizione di questo dispositivo.",
   "browser.location.answerFailed": "Impossibile rispondere alla richiesta di posizione.",
+  "browser.elementNotes.pick": "Commenta elementi",
+  "browser.elementNotes.list": "Note sugli elementi della pagina",
+  "browser.elementNotes.open": "Nota {number}: {text}",
+  "browser.elementNotes.remove": "Rimuovi la nota {number}",
+  "browser.elementNotes.removeTitle": "Rimuovi nota",
+  "browser.elementNotes.error": "Impossibile modificare le note di questa pagina.",
+  "browser.elementNotes.placeholder": "Cosa deve cambiare qui?",
+  "browser.elementNotes.add": "Aggiungi nota",
+  "browser.elementNotes.save": "Salva",
+  "browser.elementNotes.close": "Chiudi",
+  "browser.elementNotes.parent": "Seleziona l’elemento padre",
+  "browser.elementNotes.openNote": "Apri nota",
+  "browser.elementNotes.message.heading": "Note sugli elementi della pagina nella scheda {tabId}:",
+  "browser.elementNotes.message.element": "Elemento",
+  "browser.elementNotes.message.page": "Pagina",
+  "browser.elementNotes.message.selector": "Selettore",
+  "browser.elementNotes.message.html": "HTML",
+  "browser.elementNotes.message.text": "Testo",
+  "browser.elementNotes.message.source": "Origine",
+  "browser.elementNotes.message.hint":
+    "Per agire su un elemento, chiama openbot_browser su questa scheda con il target css: e il selettore della nota.",
 } as const satisfies PartialTranslation<typeof source>;

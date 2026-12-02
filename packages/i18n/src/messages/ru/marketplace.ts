@@ -172,6 +172,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "Ответьте на пост в X и упомяните @openbot_. Ответ ждёт в чате X.",
   "marketplace.app.onePasswordCategory": "Управление логинами и учётными данными",
   "marketplace.app.yourApps": "Ваши приложения",
+  "marketplace.app.off": "Выключено",
   "marketplace.app.addCustom": "Добавить своё",
   "marketplace.app.server": "Сервер",
   "marketplace.app.command": "Команда",
@@ -511,7 +512,7 @@ export const messages = {
     "Опубликуйте краткое описание этого пул-реквеста в канале нашей команды.",
   "marketplace.plugin.composio.prompt.apps": "Какие приложения и действия доступны вам через Composio?",
   "marketplace.plugin.composio.hint.apiKey":
-    "Он находится в аккаунте Composio, в разделе Settings > Sessions & API Key.",
+    "Используйте ключ Composio Connect, который начинается с ck_. Он находится в аккаунте Composio, в разделе Settings > Sessions & API Key. Ключ проекта, который начинается с ak_, здесь не работает: ему нужен собственный адрес сеанса.",
   "marketplace.plugin.neon.tagline": "Проекты, ветки и миграции Postgres",
   "marketplace.plugin.neon.description":
     "Neon позволяет агентам просматривать проекты и ветки, выполнять SQL, читать схемы таблиц, проверять изменения схемы во временной ветке, находить медленные запросы и искать в документации Neon. Каждый пользователь входит в свой аккаунт Neon через браузер и при авторизации может выбрать доступ только для чтения. С полным доступом агенты могут выполнять SQL, который изменяет или удаляет данные, а также создавать, сбрасывать и удалять ветки, базы данных и проекты. Neon рекомендует свой сервер MCP для разработки и тестирования, а не для продакшен-баз данных.",
@@ -722,6 +723,42 @@ export const messages = {
   "marketplace.skills.dialog.full": "Достигнут лимит навыков",
   "marketplace.skills.dialog.unread": "Навыки не прочитаны",
   "marketplace.skills.local.gone": "Сейчас ни у одного агента нет этого навыка.",
+  "marketplace.skills.library.deleteTitle": "Удалить из библиотеки",
+  "marketplace.skills.library.deleteDescription":
+    "Удаляет этот навык из библиотеки навыков. Агенты, у которых он есть, тоже его теряют.",
+  "marketplace.skills.library.confirmTitle": "Удалить «{name}»?",
+  "marketplace.skills.library.confirmDescription": "Навык будет удалён из библиотеки навыков. Это нельзя отменить.",
+  "marketplace.skills.library.confirm": "Удалить навык",
+  "marketplace.skills.library.removedFrom": {
+    one: "Удаляется у {count} агента",
+    few: "Удаляется у {count} агентов",
+    many: "Удаляется у {count} агентов",
+    other: "Удаляется у {count} агента",
+  },
+  "marketplace.skills.library.unused": "Ни у одного агента",
+  "marketplace.skills.library.selectAll": "Выбрать все",
+  "marketplace.skills.library.deleteCount": {
+    one: "Удалить {count}",
+    few: "Удалить {count}",
+    many: "Удалить {count}",
+    other: "Удалить {count}",
+  },
+  "marketplace.skills.library.select": "Выбрать {name}",
+  "marketplace.skills.library.toDelete": "Навыки для удаления",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "Удалить {count} навык?",
+    few: "Удалить {count} навыка?",
+    many: "Удалить {count} навыков?",
+    other: "Удалить {count} навыка?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Ни у одного агента нет этих навыков. Они будут удалены из библиотеки навыков. Это нельзя отменить.",
+  "marketplace.skills.library.confirmMany": {
+    one: "Удалить {count} навык",
+    few: "Удалить {count} навыка",
+    many: "Удалить {count} навыков",
+    other: "Удалить {count} навыка",
+  },
 
   "marketplace.notice.agentAdded": "Агент «{name}» добавлен.",
   "marketplace.notice.agentUpdated": "Агент «{name}» обновлён.",

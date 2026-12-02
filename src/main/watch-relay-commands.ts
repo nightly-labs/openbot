@@ -13,6 +13,7 @@ import {
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
+import { TEAM_CLIENT_KIND_HEADER } from "@openbot/contracts/team-protocol/client-kind-v1";
 import { encodeTeamCapabilitiesV10, TEAM_CURRENT_CAPABILITIES } from "@openbot/contracts/team-protocol/current";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import {
@@ -126,13 +127,13 @@ const failure = (error: WatchErrorCode, message: string): WatchCommandReply => (
 });
 
 export interface WatchRelayCommandsOptions {
-  widgetPush?: Pick<WatchWidgetPushService, "register">;
+  widgetPush?: Pick<WatchWidgetPushService, "register" | "registerWear">;
   now?: () => number;
 }
 
 export class WatchRelayCommands {
   readonly #api: WatchRelayTeamApi;
-  readonly #widgetPush: Pick<WatchWidgetPushService, "register"> | null;
+  readonly #widgetPush: Pick<WatchWidgetPushService, "register" | "registerWear"> | null;
   readonly #now: () => number;
   readonly #fullReplies = new Map<string, string>();
 
@@ -192,6 +193,11 @@ export class WatchRelayCommands {
     if (command.type === "widgetPush") {
       if (!this.#widgetPush) return failure("failed", "");
       this.#widgetPush.register(member, { token: command.token, environment: command.environment });
+      return { result: { ok: true }, snapshot: null };
+    }
+    if (command.type === "wearPush") {
+      if (!this.#widgetPush) return failure("failed", "");
+      this.#widgetPush.registerWear(member, command.token);
       return { result: { ok: true }, snapshot: null };
     }
     if (command.type !== "avatars") yield* this.#loadFullReplies(member);
@@ -415,6 +421,7 @@ export class WatchRelayCommands {
                 "Content-Type": "application/json",
                 [TEAM_PROTOCOL_VERSION_HEADER]: String(TEAM_PROTOCOL_V10),
                 [TEAM_APP_VERSION_HEADER]: this.#api.appVersion(),
+                [TEAM_CLIENT_KIND_HEADER]: "watch",
                 [TEAM_CAPABILITIES_HEADER]: forwarded.capabilities.join(","),
                 ...(forwarded.absent.length ? { [TEAM_ABSENT_CAPABILITIES_HEADER]: forwarded.absent.join(",") } : {}),
               },

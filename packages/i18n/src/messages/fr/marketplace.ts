@@ -150,6 +150,7 @@ export const messages = {
     "Répondez à un post sur X et mentionnez @openbot_. La réponse vous attend dans la discussion X.",
   "marketplace.app.onePasswordCategory": "Gestion des identifiants et des connexions",
   "marketplace.app.yourApps": "Vos apps",
+  "marketplace.app.off": "Désactivée",
   "marketplace.app.addCustom": "Ajout personnalisé",
   "marketplace.app.server": "Serveur",
   "marketplace.app.command": "Commande",
@@ -508,7 +509,7 @@ export const messages = {
     "Publiez un résumé de cette pull request dans le canal de notre équipe.",
   "marketplace.plugin.composio.prompt.apps": "Quelles apps et actions pouvez-vous utiliser via Composio ?",
   "marketplace.plugin.composio.hint.apiKey":
-    "Vous la trouverez dans votre compte Composio, sous Settings > Sessions & API Key.",
+    "Utilisez la clé Composio Connect qui commence par ck_. Vous la trouverez dans votre compte Composio, sous Settings > Sessions & API Key. Une clé de projet qui commence par ak_ ne fonctionne pas ici, car elle a besoin de sa propre adresse de session.",
   "marketplace.plugin.neon.tagline": "Projets, branches et migrations Postgres",
   "marketplace.plugin.neon.description":
     "Neon permet aux agents de lister les projets et les branches, d’exécuter du SQL, de lire les schémas des tables, de tester des changements de schéma sur une branche temporaire, de trouver les requêtes lentes et de chercher dans la documentation Neon. Chaque utilisateur se connecte à son propre compte Neon dans le navigateur et peut choisir un accès en lecture seule lors de l’autorisation. Avec un accès complet, les agents peuvent exécuter du SQL qui modifie ou supprime des données, et créer, réinitialiser ou supprimer des branches, des bases de données et des projets. Neon recommande son serveur MCP pour le développement et les tests, pas pour les bases de données de production.",
@@ -708,6 +709,29 @@ export const messages = {
   "marketplace.skills.dialog.full": "Limite de compétences atteinte",
   "marketplace.skills.dialog.unread": "Compétences non lues",
   "marketplace.skills.local.gone": "Aucun agent n’a cette compétence maintenant.",
+  "marketplace.skills.library.deleteTitle": "Supprimer de la bibliothèque",
+  "marketplace.skills.library.deleteDescription":
+    "Supprime cette compétence de la bibliothèque de compétences. Les agents qui l’ont la perdent aussi.",
+  "marketplace.skills.library.confirmTitle": "Supprimer « {name} » ?",
+  "marketplace.skills.library.confirmDescription":
+    "La compétence est supprimée de la bibliothèque de compétences. Cette action est irréversible.",
+  "marketplace.skills.library.confirm": "Supprimer la compétence",
+  "marketplace.skills.library.removedFrom": { one: "Retirée de {count} agent", other: "Retirée de {count} agents" },
+  "marketplace.skills.library.unused": "Sur aucun agent",
+  "marketplace.skills.library.selectAll": "Tout sélectionner",
+  "marketplace.skills.library.deleteCount": { one: "Supprimer {count}", other: "Supprimer {count}" },
+  "marketplace.skills.library.select": "Sélectionner {name}",
+  "marketplace.skills.library.toDelete": "Compétences à supprimer",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "Supprimer {count} compétence ?",
+    other: "Supprimer {count} compétences ?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Aucun agent n’a ces compétences. Elles sont supprimées de la bibliothèque de compétences. Cette action est irréversible.",
+  "marketplace.skills.library.confirmMany": {
+    one: "Supprimer {count} compétence",
+    other: "Supprimer {count} compétences",
+  },
 
   "marketplace.notice.agentAdded": "{name} ajouté.",
   "marketplace.notice.agentUpdated": "{name} mis à jour.",

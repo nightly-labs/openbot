@@ -15,6 +15,9 @@ import type {
   AgentWaitsSnapshot,
   AttachmentSummary,
   AvatarImageInput,
+  BrowserElementNote,
+  BrowserElementNotes,
+  BrowserElementNotesChange,
   BrowserHttpSignIn,
   BrowserHttpSignInInput,
   BrowserLiveViewEvent,
@@ -79,6 +82,7 @@ import {
   canAdministerServer,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   decodeAgentFastModels,
+  decodeAgentModelInputs,
   decodeAgentModelListings,
   decodeAgentSteeringModels,
   decodeCreditsAskMuted,
@@ -99,6 +103,7 @@ import {
   isTeamPresenceSnapshot,
   withFastServiceTiers,
   withKeptModels,
+  withModelInputs,
   withModelListings,
   withModelSources,
   withSteeringModels,
@@ -107,6 +112,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { guardedListDecoder, optionalHistoryExtent, requiredString } from "@openbot/contracts/ipc-decoding";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "@openbot/contracts/owner-transfer";
+import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES, WORKSPACE_FILE_EXACT_PATH_QUERY } from "@openbot/contracts/team-api-routes";
 import {
@@ -120,6 +126,10 @@ import {
   AGENT_FAST_MODE_CAPABILITY,
   AGENT_FAST_MODE_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
+import {
+  AGENT_MODEL_INPUTS_CAPABILITY,
+  AGENT_MODEL_INPUTS_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-model-inputs-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import {
   AGENT_PENDING_RUNTIME_CAPABILITY,
@@ -136,6 +146,12 @@ import {
   AGENT_WAITS_ROUTES,
   decodeAgentWaitsResponse,
 } from "@openbot/contracts/team-protocol/agent-waits-v1";
+import {
+  BROWSER_ELEMENT_NOTES_CAPABILITY,
+  BROWSER_ELEMENT_NOTES_ROUTES,
+  decodeBrowserElementNotesSnapshot,
+  decodeBrowserElementNotesTake,
+} from "@openbot/contracts/team-protocol/browser-element-notes-v1";
 import {
   BROWSER_HTTP_SIGN_IN_CAPABILITY,
   BROWSER_HTTP_SIGN_IN_ROUTES,
@@ -366,6 +382,7 @@ interface WebOwnerTransfers {
   incoming(): Promise<OwnerTransfer[]>;
   accept(transferId: string): Promise<AcceptedOwnerTransfer>;
   decline(transferId: string): Promise<void>;
+  listedKey?(): string | null;
 }
 
 export interface WebWorkspaceRuntime {
@@ -379,6 +396,8 @@ export interface WebWorkspaceRuntime {
   reloadBrowserTab(tabId: string): Promise<void>;
   stopBrowserTab(tabId: string): Promise<void>;
   answerBrowserHttpSignIn(input: BrowserHttpSignInInput): Promise<void>;
+  changeBrowserElementNotes(change: BrowserElementNotesChange): Promise<void>;
+  takeBrowserElementNotes(tabId: string): Promise<BrowserElementNote[]>;
   closeBrowserTab(tabId: string): Promise<void>;
   takeBrowserControl(tabId: string): Promise<void>;
   releaseBrowserControl(tabId: string): Promise<void>;
@@ -510,6 +529,7 @@ export interface WebRuntimeEvents {
   hostSessionRevoked?(): void;
   hostTaken?(hostId: string): void;
   hostNotice?(hostId: string, event: WebHostNotice, agents: ClientAgentSummary[]): void;
+  liveTicket?(sessionId: string, clientPublicKey: string): Promise<RemoteSessionTicket | null>;
 }
 
 export class WebHostIncompatibleError extends Error {
@@ -541,6 +561,10 @@ export class WebHostConnectionError extends Error {
     );
     this.reference = reference;
   }
+}
+
+function elementNotesChangeBody(change: BrowserElementNotesChange) {
+  return change.kind === "start" ? { ...change, labels: { ...change.labels } } : { ...change };
 }
 
 function serverSafeModeText({ reason, appVersion }: ServerSafeModeReason): string {
@@ -616,6 +640,8 @@ export function createWebWorkspaceRuntime(
     fetch: accountFetch,
     inviteLinks: { allowLocalDevelopmentApiUrl: import.meta.env.DEV },
     verifyHostKeySignature: verifyEd25519Base64Url,
+    liveTicket: (sessionId, clientPublicKey) =>
+      events.liveTicket?.(sessionId, clientPublicKey) ?? Promise.resolve(null),
     hostKeys: {
       get: async (id) => localStorage.getItem(`openbot.web.host-key:${accountId}:${id}`),
       set: async (id, key) => localStorage.setItem(`openbot.web.host-key:${accountId}:${id}`, key),
@@ -721,6 +747,7 @@ export function createWebWorkspaceRuntime(
         waitForHost: true,
         hostProtocols,
         clientProtocol: TEAM_WEB_CLIENT_PROTOCOL,
+        clientKind: "web",
       }),
       actions,
     };
@@ -750,7 +777,7 @@ export function createWebWorkspaceRuntime(
         channel: hostChannel,
         actions: sessionActions,
         createPeer: dependencies.createPeer,
-        peerOptions: { hostProtocols, clientProtocol: TEAM_WEB_CLIENT_PROTOCOL },
+        peerOptions: { hostProtocols, clientProtocol: TEAM_WEB_CLIENT_PROTOCOL, clientKind: "web" },
         acquireHostLock: dependencies.acquireHostLock,
         pinHostKey: (host) => pinWebHostKey(accountId, host),
         onState: (hostId, state) => events.hostState?.(hostId, state),
@@ -1315,13 +1342,22 @@ export function createWebWorkspaceRuntime(
             ),
           )
         : new Map<string, BrowserHttpSignIn>();
+      const elementNotes = capabilities.includes(BROWSER_ELEMENT_NOTES_CAPABILITY)
+        ? new Map(
+            decodeBrowserElementNotesSnapshot(await request("POST", BROWSER_ELEMENT_NOTES_ROUTES.state, {})).tabs.map(
+              ({ tabId, ...notes }) => [tabId, notes],
+            ),
+          )
+        : new Map<string, BrowserElementNotes>();
       return value.map(decodeWebBrowserTab).map((tab) => {
         const httpSignIn = httpSignIns.get(tab.id);
+        const notes = elementNotes.get(tab.id);
         return {
           ...tab,
           ...(held.has(tab.id) ? { userControl: true as const } : {}),
           ...pageStates.get(tab.id),
           ...(httpSignIn ? { httpSignIn } : {}),
+          ...(notes ? { elementNotes: notes } : {}),
         };
       });
     },
@@ -1349,6 +1385,18 @@ export function createWebWorkspaceRuntime(
       if (!capabilities.includes(BROWSER_HTTP_SIGN_IN_CAPABILITY))
         throw new Error(currentText().t("error.backend.browserHttpSignInUnsupported"));
       decodeBrowserHttpSignInSnapshot(await request("POST", BROWSER_HTTP_SIGN_IN_ROUTES.answer, { ...input }));
+    },
+    async changeBrowserElementNotes(change) {
+      if (!capabilities.includes(BROWSER_ELEMENT_NOTES_CAPABILITY))
+        throw new Error(currentText().t("error.backend.browserElementNotesUnavailable"));
+      decodeBrowserElementNotesSnapshot(
+        await request("POST", BROWSER_ELEMENT_NOTES_ROUTES.change, elementNotesChangeBody(change)),
+      );
+    },
+    async takeBrowserElementNotes(tabId) {
+      if (!capabilities.includes(BROWSER_ELEMENT_NOTES_CAPABILITY))
+        throw new Error(currentText().t("error.backend.browserElementNotesUnavailable"));
+      return decodeBrowserElementNotesTake(await request("POST", BROWSER_ELEMENT_NOTES_ROUTES.take, { tabId }));
     },
     async closeBrowserTab(tabId) {
       await request("POST", TEAM_API_ROUTES.browser.close, { tabId });
@@ -1472,6 +1520,7 @@ export function createWebWorkspaceRuntime(
       incoming: () => runTeamEffect(directory.incomingOwnerTransfers()),
       accept: (transferId) => runTeamEffect(directory.acceptOwnerTransfer(transferId)),
       decline: (transferId) => runTeamEffect(directory.declineOwnerTransfer(transferId)),
+      listedKey: () => directory.listedOwnerTransfersKey(),
     },
     async removeOwnedHost(hostId) {
       const response = await accountFetch(`/api/browser/v2/remote/hosts/${encodeURIComponent(hostId)}`, {
@@ -1887,7 +1936,7 @@ export function createWebWorkspaceRuntime(
         isClientAgentModelOption,
         "models",
       )(await request("GET", TEAM_API_ROUTES.agents.models));
-      const [fast, listings, steering, kept] = await Promise.all([
+      const [fast, listings, steering, kept, inputs] = await Promise.all([
         capabilities.includes(AGENT_SPEED_CAPABILITY)
           ? request("POST", AGENT_SPEED_ROUTES.models, {}).then(decodeAgentFastModels, () => [])
           : capabilities.includes(AGENT_FAST_MODE_CAPABILITY)
@@ -1902,11 +1951,17 @@ export function createWebWorkspaceRuntime(
         capabilities.includes(MODEL_VISIBILITY_KEPT_CAPABILITY)
           ? request("POST", MODEL_VISIBILITY_KEPT_ROUTES.list, {}).then(decodeAgentSteeringModels, () => [])
           : [],
+        capabilities.includes(AGENT_MODEL_INPUTS_CAPABILITY)
+          ? request("POST", AGENT_MODEL_INPUTS_ROUTES.list, {}).then(decodeAgentModelInputs, () => [])
+          : [],
       ]);
       return withWorkspaceOnlyLimit(
-        withSteeringModels(
-          withKeptModels(withModelListings(withFastServiceTiers(models, fast), listings), kept),
-          steering,
+        withModelInputs(
+          withSteeringModels(
+            withKeptModels(withModelListings(withFastServiceTiers(models, fast), listings), kept),
+            steering,
+          ),
+          inputs,
         ),
         capabilities.includes(WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY),
       );
