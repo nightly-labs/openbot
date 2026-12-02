@@ -54,6 +54,24 @@ export function useNotificationTaps(
   }, [response]);
 }
 
+export function dismissChatNotifications(chat: NotificationTarget): void {
+  void Notifications.getPresentedNotificationsAsync()
+    .then((presented) =>
+      Promise.all(
+        presented
+          .filter((notification) => belongsToChat(notificationTarget(notification), chat))
+          .map((notification) => Notifications.dismissNotificationAsync(notification.request.identifier)),
+      ),
+    )
+    .catch(() => undefined);
+}
+
+function belongsToChat(target: NotificationTarget | null, chat: NotificationTarget): boolean {
+  if (target?.agentId !== chat.agentId) return false;
+  if (target.serverId !== null && target.serverId !== chat.serverId) return false;
+  return target.threadId === null || target.threadId === chat.threadId;
+}
+
 function workflowTarget(notification: Notifications.Notification): WorkflowTarget | null {
   const data = notification.request.content.data;
   const serverId = data?.serverId;

@@ -14,6 +14,9 @@ export const messages = {
   "server.connection.loading": "Wczytywanie: {name}",
   "server.connection.connecting": "Łączenie z: {name}",
   "server.connection.reconnecting": "Ponowne łączenie z: {name}",
+  "server.connection.unreachable": "Nie można połączyć się z: {name}",
+  "server.connection.unreachableHint":
+    "Sprawdź, czy jego komputer jest włączony, a OpenBot otwarty. Jeśli tak, spróbuj innej sieci.",
   "server.connection.blocked": "{name} wymaga twojej uwagi",
   "server.connection.nextRetry": "Następna próba za {seconds} s.",
   "server.connection.wakeHint": "Użyj tego obszaru roboczego lub wybierz „Ponów”, aby uruchomić serwer.",
@@ -441,6 +444,17 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Ile wątków może jednocześnie prowadzić każdy agent, który nie ma własnego limitu.",
   "server.settings.agentTaskLimitDefault": "Domyślnie ({count})",
+  "server.settings.agentLimit": "Agenci na tym serwerze",
+  "server.settings.agentLimitDescription": {
+    one: "Ile agentów może mieć ten serwer. Ma teraz {count} agenta.",
+    few: "Ile agentów może mieć ten serwer. Ma teraz {count} agentów.",
+    many: "Ile agentów może mieć ten serwer. Ma teraz {count} agentów.",
+    other: "Ile agentów może mieć ten serwer. Ma teraz {count} agenta.",
+  },
+  "server.settings.agentLimitDefault": "Domyślnie ({count})",
+  "server.settings.agentLimitOldApps":
+    "Gdy ten serwer ma więcej niż {count} agentów, nieaktualne aplikacje OpenBot nie mogą się z nim połączyć, dopóki nie zostaną zaktualizowane.",
+  "server.settings.agentLimitLoadFailed": "Nie udało się wczytać limitu agentów tego serwera.",
   "server.settings.mediaApprovalCredits": "Pytaj przed wydaniem ponad",
   "server.settings.mediaApprovalCreditsUnit": "kredytów",
   "server.settings.mediaApprovalCreditsLoadFailed": "Nie udało się wczytać progu zatwierdzania kredytów tego serwera.",

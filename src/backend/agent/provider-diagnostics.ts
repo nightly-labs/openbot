@@ -1,3 +1,5 @@
+import { sourceText } from "@openbot/i18n/source";
+
 export function isMcpSubsystemDiagnostic(message: string): boolean {
   if (/openbot/i.test(message)) return false;
   return /\b(mcp|rmcp)\b|\bworker quit with (?:fatal|join error|reason):/i.test(message);
@@ -238,6 +240,10 @@ export function isBalanceDiagnostic(message: string): boolean {
   return /\b(?:credits?|balance|quota|billing)\b/iu.test(message);
 }
 
+export function isWorkspaceCreditsDiagnostic(message: string): boolean {
+  return /\bworkspace is out of credits\b/iu.test(message);
+}
+
 export function isSpentBalanceDiagnostic(message: string): boolean {
   return isBalanceDiagnostic(message) && !isPlanLimitDiagnostic(message);
 }
@@ -268,6 +274,14 @@ export const GEMINI_UNREADABLE_HISTORY = /\bcontains invalid UTF-8\b|\bdoes not 
 
 export const GEMINI_INVALID_CREDENTIALS = /\bRequest had invalid authentication credentials\b/iu;
 
+export const GEMINI_LICENSE_REFUSED = /\b(?:do(?:es)? not|don't) have a valid license\b/iu;
+
+export function isGeminiLicenseRefusal(provider: string | undefined, message: string): boolean {
+  if (provider !== "antigravity") return false;
+  const shownRefusal = sourceText("error.provider.antigravityLicenseRefused", { detail: "" }).trimEnd();
+  return GEMINI_LICENSE_REFUSED.test(message) || message.startsWith(shownRefusal);
+}
+
 const IMAGE_COUNT_LIMIT =
   /\b(?:at most|no more than|maximum of) \d+ image(?:s|\(s\))?(?![\w-])|\bmaximum number of images\b/iu;
 
@@ -291,7 +305,7 @@ export function isCodexAccountSettingsFailure(message: string): boolean {
 }
 
 export function isUnreadableContentDiagnostic(message: string): boolean {
-  return /\[unsupported_content_type\]|\bis not a multimodal model\b|\bmultimodal processing is not enabled\b|\bcontent part type "[^"]*" is not supported\b|\binvalid part type\b|\b(?:supports?|accepts?) (?:text[- ]only|only text)\b|\bdoes not support media type\b|\bimage_url is only supported by certain models\b|\b(?:does not|doesn['’]t|that) support image input\b|\bcontent\.type is invalid, allowed values: \[\\?['"]?text\\?['"]?\]/iu.test(
+  return /\[unsupported_content_type\]|\bis not a multimodal model\b|\bmultimodal processing is not enabled\b|\bcontent part type "[^"]*" is not supported\b|\binvalid part type\b|\b(?:supports?|accepts?) (?:text[- ]only|only text)\b|\bdoes not support media type\b|\bimage_url is only supported by certain models\b|\b(?:does not|doesn['’]t|that) support image input\b|\bcontent\.type is invalid, allowed values: \[\\?['"]?text\\?['"]?\]|\bInvalid image or video input\b/iu.test(
     message,
   );
 }

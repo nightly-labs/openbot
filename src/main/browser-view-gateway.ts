@@ -36,6 +36,7 @@ import type { BrowserScreencastFrame } from "../backend/browser-cdp";
 import type { BrowserHost } from "../backend/browser-host";
 import { recordRestartActivity } from "../backend/restart-activity";
 import { RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
+import { HttpError } from "./team-api/http-error";
 import { rawDataSize, rawDataText } from "./ws-raw-data";
 
 const requireModule = createRequire(import.meta.url);
@@ -147,7 +148,7 @@ export class BrowserViewGateway {
 
   createSession(input: { memberId: string; teamSessionId: string; tabId: string }): BrowserViewSessionResponse {
     if (this.#sessions.size >= (this.#options.maxSessions ?? MAX_SESSIONS)) {
-      throw new Error(sourceText("error.backend.browserViewLimit"));
+      throw new HttpError(429, sourceText("error.backend.browserViewLimit"));
     }
     const id = randomUUID().replaceAll("-", "");
     const session: ManagedViewSession = {

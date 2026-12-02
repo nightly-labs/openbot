@@ -10,6 +10,18 @@ OpenBot Mobile uses the same ticket, authentication transcript, framing, RPC cod
 In Expo Go, an Expo DOM component owns the browser `RTCPeerConnection` inside a hidden WebView and
 passes only serializable, validated commands and events to the native React UI; no native WebRTC
 module or development build is required.
+iOS pauses that WebView while the app is in the background, also when a voice conversation keeps
+the app running. So while a voice conversation in the phone voice mode (speech recognition and a
+reply voice on the phone) is open on iPhone and the app is in the background, the server of the call
+moves to a native transport (`native-team-transport.ts`, with
+`react-native-webrtc`). The native peer uses the same remote session: the account service gives one
+session per sign-in and host, and the host replaces the WebView's connection with the new one. The
+WebView peer is inactive meanwhile, so it does not take the session back. The native peer never ends
+the session, and when the app returns, the WebView peer connects again on it. During each move the
+server shows as resuming for up to 10 s. The native transport carries requests, events and sync;
+browser views, Remote Desktop and file transfers stay on the WebView. A GPT live voice conversation
+does not move: the host closes the local session of the old connection when a new one takes it over,
+and a closed session stops the GPT live voice session of the call.
 The `events` channel also carries keyed collection sync, the optional `sync-v1` capability. See
 [Sync engine](sync.md).
 The host's network route preference (`openbot-remote-network-route-v1.json`) applies to every

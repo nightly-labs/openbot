@@ -108,9 +108,12 @@ Codex adds its own base prompt, tools, and skill listing to each Codex request.
 also when the user's `config.toml` turns them on: their `list_available_plugins_to_install` and
 `request_plugin_install` offer Codex plugins and ChatGPT apps that OpenBot cannot install, and the agent
 then tells the user about a prompt that never shows (#8515). It also turns off the skills about the Codex
-app (`CODEX_UNFIT_SKILLS`). The thread value of `skills.config` replaces the whole list, so the user's own
-entries go first and OpenBot adds only the skills that no entry names. On Codex 0.166 and GPT-6
-Luna these settings remove about 1,050 input tokens from each request: `request_plugin_install` about 430
+app (`CODEX_UNFIT_SKILLS`). This includes `visualize:visualize` of the `visualize` plugin: its chart
+reference (`visualize{"path":…}`) shows only in the Codex apps, so an OpenBot agent shows a chart in
+the ways that OpenBot draws, such as `html_render` (#17594). The thread value of `skills.config`
+replaces the whole list, so the user's own entries go first and OpenBot adds only the skills that no
+entry names. On Codex 0.166 and GPT-6 Luna these settings remove about 1,050 input tokens from each
+request: `request_plugin_install` about 430
 and the five skills about 620. Skill descriptions (about 2,950 tokens) and image generation (about 600)
 stay, as agent capabilities. `bun run bench:codex-prompt-settings` runs real turns and writes
 `.openbot-build/codex-prompt-settings-bench/report.json`. `bun run smoke:codex-agent` runs one thread
@@ -318,9 +321,12 @@ When skill learning is Automatic, an agent can also fix one of its local skills 
 a question first. This follows the skill patch of Hermes Agent: the developer instructions
 (`skillRevision`) tell the agent to revise a `local-skill-` skill when the user corrects how it
 follows that skill, or when a step fails and it finds the fix, and to change only that step. Not for
-a one-time preference. Ask first and Off leave the line out, so the agent changes a skill only when
-the user asks. The line is not in `tools/agent-context/budget.json`, because that fixture has no
-setting.
+a one-time preference. Ask first and Off leave the line out, and they also replace the general skill
+line ("Keep reusable procedures in skills") with one that tells the agent to save a skill only when
+the user asks or agrees to a skill question. So in these modes the agent does not save a skill that
+nobody asked for. The `create_skill` and `revise_skill` tools stay, so a request from the user still
+works. The line is not in `tools/agent-context/budget.json`, because that fixture has no setting; the
+fixture measures the Ask first and Off line, which has the same length as the general line of Automatic.
 
 `revise_skill` publishes the next revision and installs it for the calling agent when that agent has
 the skill (`installedRevision` is not null), so the chat shows one "Revised skill" line. Other agents
@@ -736,11 +742,13 @@ a subagent and git, and that the user's `config.toml` value wins.
 The pinned runtime is OpenCode 2 (`@opencode/cli`). Its platform tarballs carry no licence file, so
 the stage step copies `LICENSE` from the `opencode-ai` tarball that `licensePackage` in
 `native-runtime.lock.json` names. Every OpenCode install on the computer shares
-`~/.local/share/opencode/opencode.db`. When OpenCode 2 migrates a database of OpenCode 1, it adds
-`session_v2` and keeps `session`, so OpenCode 1 can still open it. A database that OpenCode 2
-creates has no `session` table, and OpenCode 1 then refuses to start with "Database is not empty and
-has no session table" (OpenCode issue #53221); `ProviderRuntime` replaces that exit text with
-`error.provider.opencodeDatabaseNewer`. OpenBot does
+`~/.local/share/opencode/opencode.db`. OpenCode 2 renames the `session` table of an OpenCode 1
+database to `session_v2` (2.4.2 has this migration), and a database that it creates has no `session`
+table. OpenCode 1 then refuses to start with "Database is not empty and has no session table"
+(OpenCode issues #53221 and #61106); `ProviderRuntime` replaces that exit text with
+`error.provider.opencodeDatabaseNewer`. When OpenBot's copy fails three starts in a row, the
+installed CLI runs in its place only when it has the same major version: an installed OpenCode 1
+does not run after OpenBot's OpenCode 2, and the user can still select it in Settings. OpenBot does
 not move OpenCode to a separate database, because the threads would lose their sessions. OpenCode 2
 differs from OpenCode 1 on the wire in three places that `acp-client.ts` handles: a missing session
 is `-32602` "session not found: <id>" instead of an `-32603` service failure; `session/resume` can
@@ -790,16 +798,28 @@ credential" or "Missing API key" (#15281, #6432). OpenCode Go has no image or vi
 Go key does not help. When `hasOpenCodeMediaSignIn` finds no sign-in that can pay for these models,
 `openCodeAgentConfig` sends `experimental.image_generate` and `experimental.video_generate` as
 `false`, which removes both tools. OpenBot's own `generate_image` and `generate_video` (OpenBot
-credits) stay, and their guidance sends an agent to them when it has no media tool of its own. The check counts a non-empty environment variable whose name ends in
-`_API_KEY` (`OPENCODE_API_KEY` after `clearedInheritedOpenCodeKeyEnv`, or a provider key such as
-`OPENAI_API_KEY`: 291 of the 326 key variables in the OpenCode 2.4.2 catalog end so), and an
-`auth.json` entry or an active `credential` row for any provider except `opencode-go`. It also counts
-a custom endpoint with a key or headers (`hasCustomProviderCredentials`), and a user OpenCode config
-(the global config files or `OPENCODE_CONFIG`) that sets a provider `apiKey` or
-`experimental.image_generate`/`video_generate`, or that OpenBot cannot decode. A key for another
-provider keeps the tools, because that provider can have its own image models: a custom endpoint
-with the id `openai` and a key gets the OpenAI image models of the catalog in OpenCode 2.4.2. Checked with the real OpenCode 2.4.0 and 2.4.2 on a free
-model; 2.2.5 and 2.3.2 have the same switch. `test:opencode-expired-key` checks the config.
+credits) stay, and their guidance sends an agent to them when it has no media tool of its own.
+
+A key keeps the tools only when its provider can pay for image or video models.
+`readOpenCodeMediaProviders` reads OpenCode's own catalog from `opencode.db` (kv
+`models-dev:v3:catalog` in 2.4, `models-dev:v2:catalog` in 2.2 and 2.3; the v3 `body` is a JSON
+string) and keeps the providers that have a model of type `image` or `video`, with their `env` key
+names. A provider entry or a model entry that does not decode is skipped. The result is cached
+until the catalog `digest` changes, and only when the catalog row has the same `digest` as its
+`:meta` row. A Zen key (`opencode`, `OPENCODE_API_KEY`) always counts. Before OpenCode stores a
+catalog (its first start, or `OPENCODE_DB=:memory:`), or when the catalog cannot be read, the check
+keeps the earlier rule: any `*_API_KEY` variable, and any key except an `opencode-go` key, keep the
+tools, so a working provider key does not lose them. With a catalog, the check counts a
+non-empty `*_API_KEY` variable that the catalog lists for such a provider, an `auth.json` entry or an
+active `credential` row for such a provider, a custom endpoint with a key or headers whose id is
+such a provider (`hasCustomProviderMediaKey`: the id `openai` gets the OpenAI image models of the
+catalog), and a user OpenCode config (the global config files or `OPENCODE_CONFIG`) that sets an
+`apiKey` for such a provider, sets `experimental.image_generate`/`video_generate`, or that OpenBot
+cannot decode. A key for a provider with no image or video model, such as a custom endpoint for a
+text model or a DeepSeek or Anthropic key, does not keep the tools: OpenCode would offer only the
+Zen image model, and the image job would fail with "Invalid credential" (#17402). Checked with the
+real OpenCode 2.4.2 and the catalogs of 2.4.2 and 2.2.5. `test:opencode-expired-key` checks the
+config with a seeded catalog and with no catalog.
 
 OpenCode first lists the models of a cached or built-in catalog and fetches the new catalog in the
 background, about 3 s later. A first start of OpenCode 2.2.5 listed 80 of 88 models. The OpenCode
@@ -993,7 +1013,10 @@ Windows no relative path reaches another drive. OpenBot passes the account's `GE
 item (`gemini`/`antigravity`) that every account would share. With `WSL_DISTRO_NAME` set it keeps the
 token in the file `antigravity-oauth-token` in the app data folder, so every Antigravity process gets
 `WSL_DISTRO_NAME=OpenBot` (`ANTIGRAVITY_ENV`). The CLI gives the variable to its tools and MCP
-servers too. On Linux the CLI still opens the sign-in page with `xdg-open` (checked in Docker with
+servers too. T3 Code testers report that CLI 1.5.16 and later use the Keychain when the system has one,
+unless `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` is set (pingdotgg/t3code#41982). `ANTIGRAVITY_ENV` does not set
+it: a sign-in that such a CLI kept in the Keychain is not in the file, so the account would have to
+sign in again. Only the usage command below gets it, and an account with no token file has no reading. On Linux the CLI still opens the sign-in page with `xdg-open` (checked in Docker with
 1.5.4). `SSH_CONNECTION` also selects the file, but then the CLI refuses a browser sign-in. A confined process also cannot write the Keychain (#2988).
 
 1.4 kept the token in `acp_token.json`, which 1.5 does not read. Before each start,
@@ -1035,10 +1058,22 @@ discovery (`session/new`), not the auth methods advertised by `initialize`. A se
 refreshes the token when its session opens. When Google refuses it, 1.5.4 answers `session/new` with
 ACP's `authRequired` error and opens no browser; the flavor's `authRequiredSignsOut` then reports the
 sign-out. Runtime installation alone does not confirm authentication.
+The CLI gives the same `authRequired` answer when it cannot reach Google, and its log then says
+`token may still be valid` (seen with 1.5.19, #18655). So the driver sets `rechecksFirstSignInFailure`:
+the first start that finds no sign-in, also at launch, runs the 5, 10 and 20 s rechecks that other
+providers get only after an idle wake. A recheck that fires while a Gemini start still runs, such as the
+shared launch start of all providers, waits for the same delay again and does not count. A start that works,
+or a sign-out from OpenBot, resets this, so
+a user who is really signed out gets one series and no more. `scripts/antigravity-launch-sign-in-recheck-e2e.ts`
+proves the recovery and the end of the series.
 On Ubuntu 24.04, install a desktop browser and `xdg-utils` before sign-in. The Google
 callback uses `127.0.0.1` on the host, so complete sign-in in a desktop session on that same
 VM. A browser on another computer cannot complete this loopback callback. A server with no
 desktop signs Gemini in with the code sign-in below.
+CLI 1.5.18 refuses the browser sign-in with "No browser is available here" when the OpenBot process
+has no `DISPLAY` and no `WAYLAND_DISPLAY`, also when a browser is installed (#17940). Thus the local
+desktop on Linux also offers "Log in with code" for Gemini (`localCodeSignIn: "paste"`), and the
+code sign-in for an added account. While a browser sign-in runs, "Paste the address" replaces it.
 
 The local Server settings > Providers screen offers Connect for both a managed runtime and an
 external runtime. Gemini has no device-code flow, so a remote host signs it in on a page in its
@@ -1099,14 +1134,47 @@ account, and a second account with the same email is refused as already added. A
 client's browser with `provider-account-relay-v2`. A host with only `provider-account-relay-v1`, which
 names Codex and Claude only, signs the account in through the live view.
 
-Antigravity 1.5 has no `/usage` command, and its ACP server reports no plan usage. The descriptor
-sets `reportsUsage: false`, and the driver has no `readRateLimits`, so Gemini shows no plan usage.
+The ACP server reports no plan usage. The CLI's headless `/usage` command does, and Antigravity's
+terms (clause 6, rewritten about 2026-11-30) permit the unmodified CLI in headless mode. So for CLI
+1.5.16 and later (`antigravityReportsUsage`; T3 Code testers confirmed the command on 1.5.16, 1.5.18
+and 1.5.20, and an older CLI may run it as a billed prompt) the driver's `readRateLimits`
+(`src/backend/antigravity-usage.ts`) runs
+`agy -p /usage --output-format json --print-timeout 20s --log-file <null device>`. The command ignores
+`GEMINI_HOME` and refuses `--gemini-dir`: it reads `$HOME/.gemini/antigravity-cli` (on Windows
+`USERPROFILE`). So each run gets a new private home, and its `antigravity-cli/antigravity-oauth-token`
+is a symbolic link (on Windows a hard link when a symbolic link is refused) to the account's own token
+file. OpenBot does not read or copy the token; the CLI reads its own file. The run gets
+`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, `AGY_CLI_DISABLE_AUTO_UPDATE=true` and `SSH_CONNECTION`, so a
+signed-out CLI prints a sign-in link and opens no browser, and none of the `AGY_*`, `GEMINI_*`,
+`GOOGLE_*` and `SSH_*` variables of the app. A sign-in prompt on stdout or stderr stops the run at
+once. A sign-in prompt, a timeout or an answer with no usage is a failed read, so the usage gate keeps
+the last reading and waits before the next read. The
+private home is deleted after the run. With no token file in the account's folder (a saved key, or a
+sign-in that the CLI kept in the OS keyring) there is no reading.
+
+The answer has groups of buckets with `id`, `window` (`5h` or `weekly`), `remaining_fraction` and
+`reset_time`. A bucket ID `gemini-*` goes to the Gemini group (model word `gemini`), `gemini-argon-*`
+and `gemini-carbon-*` to their own groups, and `3p-*` to the Claude and GPT group (`claude`, `gpt`), so
+`usageQuotaForModel` finds the pool of an agent's model. The 5-hour bucket is the primary window and
+the weekly one the secondary. A disabled bucket is left out. A reset before 2000 (Google sends
+1970-01-01 for a full pool) and the rolling reset of an untouched bucket are not shown. A reading is
+kept for 60 s for each token file, its inode and its change time, so a new sign-in reads again. If an answer has `num_turns` above 0 or a `conversation_id`, the CLI
+ran `/usage` as a billed prompt: OpenBot stops reading usage with that executable until it restarts.
+`scripts/antigravity-usage-e2e.ts` checks these cases with a fake CLI.
+
+An idle account, and an idle default provider, start no process to read their usage
+(`usageLeavesSession`): they keep the reading of their last process until a window of it resets. A Gemini account is never in an account pool
+(`poolsProviderAccounts`): Google's forum answer says that it can suspend accounts that a tool
+switches automatically. `ProviderAccounts.pool` ignores a Gemini pool that an older version saved,
+and `setPool` refuses to turn one on (`error.provider.accountPoolUnsupported`) but turns one off.
+The settings page and mobile offer the switch for Gemini only while a host reports such a pool (a host
+before this change), so the user can turn it off there.
+
 OpenBot does not call Google's internal Code Assist API (`cloudcode-pa`, `daily-cloudcode-pa`,
-`v1internal`) for the quota or for an account verification link: Antigravity supports only ACP for
-other clients, and Google can flag an account that calls its internal API. The verification link comes
-only from the answer text or the CLI's own log (`antigravityAccountLink`). The token file is read only
-for the account's email (`readAntigravityEmail`). Add plan usage again only when Antigravity reports it
-over ACP.
+`v1internal`) for the quota or for an account verification link: the terms forbid other software to
+use the Antigravity credentials directly, and Google can flag an account that calls its internal API.
+The verification link comes only from the answer text or the CLI's own log (`antigravityAccountLink`).
+The token file is read only for the account's email (`readAntigravityEmail`).
 A saved Gemini API key comes before the Google sign-in, so the provider
 status sets `apiKeyInUse`, and the API key section of the Gemini provider page says that the key,
 not the plan, serves the turns.
@@ -1870,6 +1938,16 @@ The frozen `provider-account-pool-v1` rows keep their shape, and the client merg
 into them (`withProviderAccountPoolStrategies`). An update when the pool is off does nothing. A client
 sends the strategy only after the v1 pool update, and only to a host with the capability; Settings
 hides the choice for a host without it.
+
+The pool entry of the model picker lists the shared models and the own models of each connected
+member (`ProviderAccountStatus.models`), for example the Claude models of an Antigravity account. A
+pooled turn goes only to a member that lists its model: `#readyPoolMembers` keeps a member only when
+`#modelChoiceReady` finds the model in that account's list. When a person or an agent selects a model
+that the current account does not list and gives no account, the update check
+(`AgentService.#poolAccountForModel`) puts the agent on a ready member that lists it, or, when none is
+ready, on a member that lists it, where the agent waits at that limit. The local status marks the pool
+with `accountModels`. A joined client sets it only for a host with the protocol 10 capability
+`provider-account-pool-models-v1`, because an older host refuses these models for a pooled agent.
 
 When an admin removes an account that a running turn uses, the account stays until the turn ends
 (`status.provider.accountRemovesAfterTurn`). Then OpenBot moves its agents to other accounts and

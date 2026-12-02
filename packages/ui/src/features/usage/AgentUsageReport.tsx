@@ -103,6 +103,15 @@ export function AgentUsageReport(props: {
       cost() ? (b.cost ?? -1) - (a.cost ?? -1) : b.tokens - a.tokens,
     ),
   );
+  const unreportedProviders = createMemo(() =>
+    format.list([
+      ...new Set(
+        props.result.models
+          .filter((model) => model.missingUsageTurns > 0)
+          .map((model) => usageProviderName(model.provider)),
+      ),
+    ]),
+  );
   const models = createMemo(() =>
     [...props.result.models].sort((a, b) =>
       cost() ? (b.estimatedCostUsd ?? -1) - (a.estimatedCostUsd ?? -1) : analyticsTokens(b) - analyticsTokens(a),
@@ -153,6 +162,11 @@ export function AgentUsageReport(props: {
                 {t("usage.sessions", { count: totals().sessions, sessions: usageNumber(totals().sessions, text) })} ·{" "}
                 {cost() ? t("usage.costEstimate") : t("usage.knownTokens")}
               </p>
+              <Show when={totals().missingUsageTurns > 0 && unreportedProviders()}>
+                {(providers) => (
+                  <p class="agent-usage-secondary">{t("usage.missingUsage", { providers: providers() })}</p>
+                )}
+              </Show>
             </div>
             <div class="agent-usage-providers">
               <For each={providers()}>

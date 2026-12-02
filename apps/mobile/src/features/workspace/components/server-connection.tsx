@@ -23,9 +23,11 @@ import { referencedError } from "@/features/workspace/model/referenced-error";
 import type { MobileServerSync } from "@/features/workspace/sync/server-sync";
 import { type NetworkChange, strongerChange } from "@/shared/lib/network-change";
 import { subscribeNetworkMoves } from "@/shared/lib/network-path";
+import { createNativeTeamTransport, type NativeTeamTransportHandlers } from "./native-team-transport";
 import { RemoteTeamTransport, type RemoteTeamTransportRef } from "./remote-team-transport";
 
 const QUIET_RESUME_MS = 5_000;
+const HANDOVER_RESUME_MS = 10_000;
 
 function endsQuietResume(status: RemoteRecoveryStatus): boolean {
   return (
@@ -55,7 +57,9 @@ interface Props {
   hostId: string;
   publicKey: string;
   active: boolean;
+  handover: boolean;
   background: boolean;
+  fullLoad?: boolean;
   directory: RemoteTeamDirectoryClient;
   sync: MobileServerSync;
   register(hostId: string, handle: ServerConnectionHandle | null): void;
@@ -75,7 +79,9 @@ export const ServerConnection = memo(function ServerConnection({
   hostId,
   publicKey,
   active,
+  handover,
   background,
+  fullLoad = false,
   directory,
   sync,
   register,
@@ -93,6 +99,8 @@ export const ServerConnection = memo(function ServerConnection({
   activeRef.current = active;
   const backgroundRef = useRef(background);
   backgroundRef.current = background;
+  const fullLoadRef = useRef(fullLoad);
+  fullLoadRef.current = fullLoad;
   const generation = useRef(0);
   const [analytics] = useState(() => new MobileConnectionAnalytics(mobileAnalytics, phoneVpn));
   const membershipRefreshPending = useRef(false);
@@ -123,6 +131,8 @@ export const ServerConnection = memo(function ServerConnection({
     if (last) onStatusRef.current(hostId, last.status, last.failure, true);
   }, [hostId, endResume]);
   const attach = useCallback((value: RemoteTeamTransportRef | null) => setClient(value), []);
+  const [nativeClient, setNativeClient] = useState<RemoteTeamTransportRef | null>(null);
+  const current = nativeClient ?? client;
   const onMembershipChangedRef = useRef(onMembershipChanged);
   onMembershipChangedRef.current = onMembershipChanged;
   const handleNetworkRestored = useCallback(() => {
@@ -130,16 +140,16 @@ export const ServerConnection = memo(function ServerConnection({
     controller.current?.networkRestored();
   }, [hostId]);
   const networkMoved = useRef<NetworkChange | null>(null);
-  const clientRef = useRef(client);
-  clientRef.current = client;
+  const clientRef = useRef(current);
+  clientRef.current = current;
   useEffect(() => {
-    if (!client) return;
+    if (!current) return;
     return subscribeNetworkMoves((change) => {
       supportLog.add("info", "connection", `${hostId} network ${change}${activeRef.current ? "" : " while inactive"}`);
-      if (activeRef.current) client.networkChanged(change);
+      if (activeRef.current) current.networkChanged(change);
       else networkMoved.current = strongerChange(networkMoved.current, change);
     });
-  }, [client, hostId]);
+  }, [current, hostId]);
   const handleDiagnostic = useCallback(
     (step: RemoteTeamDiagnostic["step"], detail: string | undefined) => analytics.diagnostic(step, detail),
     [analytics],
@@ -179,15 +189,75 @@ export const ServerConnection = memo(function ServerConnection({
   const handleNewPage = useCallback(() => sync.transportReset(hostId), [sync, hostId]);
   useEffect(() => sync.setActive(hostId, active), [sync, hostId, active]);
 
+  const nativeActive = useRef(false);
+  nativeActive.current = nativeClient !== null;
+  const handlers: NativeTeamTransportHandlers = {
+    onTeamEvent: (id, event) => {
+      if (nativeActive.current) onTeamEvent(id, event);
+    },
+    onSyncEvent: (id, value) => {
+      if (nativeActive.current) handleSyncEvent(id, value);
+    },
+    onConnectionUpdate: (update) => {
+      if (nativeActive.current) handleConnectionUpdate(update);
+    },
+    onDiagnostic: handleDiagnostic,
+    onMembershipChanged: async () => onMembershipChangedRef.current?.(),
+  };
+  const nativeHandlers = useRef(handlers);
+  nativeHandlers.current = handlers;
+  const webTeamEvent = useCallback(
+    (id: string, event: RemoteTeamEvent) => {
+      if (!nativeActive.current) onTeamEvent(id, event);
+    },
+    [onTeamEvent],
+  );
+  const webSyncEvent = useCallback(
+    (id: string, value: unknown) => {
+      if (!nativeActive.current) handleSyncEvent(id, value);
+    },
+    [handleSyncEvent],
+  );
+  const webConnectionUpdate = useCallback(
+    (update: RemoteTeamConnectionUpdate) => {
+      if (!nativeActive.current) handleConnectionUpdate(update);
+    },
+    [handleConnectionUpdate],
+  );
   useEffect(() => {
-    if (!client) return;
+    if (!handover) return;
+    const transport = createNativeTeamTransport(hostId, directory, nativeHandlers);
+    if (!transport) return;
+    setNativeClient(transport.client);
+    return () => {
+      setNativeClient(null);
+      transport.close();
+    };
+  }, [handover, hostId, directory]);
+
+  const shownClient = useRef(current);
+  useEffect(() => {
+    const previous = shownClient.current;
+    shownClient.current = current;
+    if (!previous || !current || previous === current) return;
+    supportLog.add("info", "connection", `${hostId} transport ${nativeClient ? "native" : "web view"}`);
+    sync.transportReset(hostId);
+    clearTimeout(resumeTimer.current);
+    resuming.current = true;
+    resumeTimer.current = setTimeout(endResume, HANDOVER_RESUME_MS);
+  }, [current, nativeClient, hostId, sync, endResume]);
+
+  useEffect(() => {
+    if (!current) return;
+    const client = current;
     let disposed = false;
     let failure: RemoteConnectionFailure | null = null;
     let loggedStatus = "";
     let context: ServerLoadContext = { stage: "connection", isCurrent: () => false, check: false };
     const recovery = createRemoteConnectionRecovery(
-      (check) => {
+      (quickCheck) => {
         const attempt = ++generation.current;
+        const check = quickCheck && !fullLoadRef.current;
         context = {
           stage: "connection",
           isCurrent: () => !disposed && activeRef.current && attempt === generation.current,
@@ -264,7 +334,7 @@ export const ServerConnection = memo(function ServerConnection({
       controller.current = null;
       register(hostId, null);
     };
-  }, [client, hostId, publicKey, register, load, onStatus, analytics, quietStart]);
+  }, [current, hostId, publicKey, register, load, onStatus, analytics, quietStart]);
 
   useEffect(() => {
     const returned = active && inactiveSince.current !== null;
@@ -312,14 +382,14 @@ export const ServerConnection = memo(function ServerConnection({
     <RemoteTeamTransport
       ref={attach}
       hostId={hostId}
-      active={active}
+      active={active && !nativeClient}
       directory={directory}
       onMembershipChanged={onMembershipChanged}
       onNetworkRestored={handleNetworkRestored}
-      onTeamEvent={onTeamEvent}
-      onConnectionUpdate={handleConnectionUpdate}
+      onTeamEvent={webTeamEvent}
+      onConnectionUpdate={webConnectionUpdate}
       onDiagnostic={handleDiagnostic}
-      onSyncEvent={handleSyncEvent}
+      onSyncEvent={webSyncEvent}
       onNewPage={handleNewPage}
     />
   );

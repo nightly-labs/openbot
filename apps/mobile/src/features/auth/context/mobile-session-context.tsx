@@ -36,6 +36,7 @@ import { startMobileAccountLive } from "@/features/auth/model/mobile-account-liv
 import { deleteComposerDrafts } from "@/features/chat/model/composer-drafts";
 import { deleteLocationAlwaysAllowed } from "@/features/chat/model/location-always-allowed";
 import { deleteSideQuestions } from "@/features/chat/model/side-questions";
+import { clearPushNotificationInbox } from "@/features/push-notifications/push-notification-inbox";
 import { deleteAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { deleteAgentAvatars } from "@/features/workspace/model/agent-avatar-cache";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
@@ -73,6 +74,7 @@ const MobileSessionContext = createContext<MobileSessionContextValue | null>(nul
 
 function deletePhoneCopy() {
   void deleteWorkspaceCaches();
+  clearPushNotificationInbox();
   deleteAgentBackdrops();
   deleteAgentAvatars();
   deleteLocationAlwaysAllowed();
@@ -124,6 +126,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       sessionScope.current += 1;
       queryClient.removeQueries({ queryKey: queryKeys.accountSessions() });
       queryClient.removeQueries({ queryKey: queryKeys.hostedServerPlans() });
+      queryClient.removeQueries({ queryKey: queryKeys.hostedServerCatalog() });
       queryClient.removeQueries({ queryKey: queryKeys.billing() });
       queryClient.removeQueries({ queryKey: queryKeys.credits() });
       queryClient.removeQueries({ queryKey: queryKeys.creditActivity() });

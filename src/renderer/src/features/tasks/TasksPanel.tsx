@@ -18,8 +18,9 @@ import { EMPTY_DRAFT } from "../conversation/composer-draft";
 import { composerDraftKey } from "../conversation/conversation-keys";
 import type { ComposerDraft } from "../conversation/conversation-types";
 import { useDesktopMediaApproval } from "../conversation/desktop-media-approval";
-import { useNearPaymentApproval } from "../conversation/near-payment-approval";
+import { nearWalletApi, useNearPaymentApproval } from "../conversation/near-payment-approval";
 import { createVoiceStore, VOICE_LEVEL_COUNT, type VoiceStoreDeps } from "../conversation/stores/voice-store";
+import { voiceStopNoticeText } from "../conversation/voice-status";
 import { createServerResponseStyle } from "../servers/server-personality";
 import { useServers } from "../servers/servers-context";
 import { TasksView, type TasksVoiceAdapter, type TasksVoiceControls } from "./TasksView";
@@ -38,11 +39,16 @@ export function TasksPanel(props: TasksPanelProps) {
   const { approvals, pendingPrompts, respondToApprovalRequest } = useTurns();
   const threads = useAgentTasks();
   const mediaApproval = useDesktopMediaApproval();
-  const { card: nearPaymentCard } = useNearPaymentApproval(() => props.serverId === LOCAL_SERVER_ID);
+  const { servers } = useServers();
+  const { card: nearPaymentCard } = useNearPaymentApproval(() =>
+    nearWalletApi(
+      servers().find((server) => server.id === props.serverId),
+      undefined,
+    ),
+  );
   const tabs = useAgentThreads();
   const { selectAgent } = useNavigation();
   const platform = usePlatform();
-  const { servers } = useServers();
   const responseStyle = createServerResponseStyle(
     () => servers().find((server) => server.id === props.serverId),
     window.openbot.hostAdmin,
@@ -173,7 +179,7 @@ function createTasksVoice(controls: TasksVoiceControls): TasksVoiceAdapter {
       appendTranscript: controls.appendTaskTranscript,
       send: controls.sendTask,
       reportError: (message) => actionToast.error(message),
-      reportLimit: () => actionToast.warning(currentText().t("composer.voice.limitReached")),
+      reportStop: (notice) => actionToast.warning(voiceStopNoticeText(notice)),
     },
   });
   createEffect(

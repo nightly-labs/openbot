@@ -49,6 +49,7 @@ const DRIVER_CURSOR_TOOLS = new Set([
   "set_agent_cursor_enabled",
   "set_agent_cursor_motion",
   "set_agent_cursor_theme",
+  "set_agent_cursor_badge",
   "get_agent_cursor_state",
 ]);
 
@@ -155,12 +156,49 @@ function stepInForeground(step: DynamicRecord): DynamicRecord {
   );
 }
 
+const WINDOW_READ_TOOL = "get_window_state";
+const SCREENSHOT_FILE = "screenshot_out_file";
+const EMPTY_SCREENSHOT_FILE = /"screenshot_out_file"\s*:\s*""/u;
+
+function withoutEmptyScreenshotFiles(line: string): string {
+  if (!EMPTY_SCREENSHOT_FILE.test(line)) return line;
+  const parsed = parseAnswerLine(line);
+  if (parsed?.method !== "call" || !isDynamicRecord(parsed.args)) return line;
+  const { args } = parsed;
+  if (parsed.name === WINDOW_READ_TOOL) return JSON.stringify({ ...parsed, args: withoutEmptyScreenshotFile(args) });
+  if (parsed.name !== RUN_STEPS_TOOL) return line;
+  const observe = isDynamicRecord(args.observe) ? { observe: withoutEmptyScreenshotFile(args.observe) } : {};
+  const steps = Array.isArray(args.steps)
+    ? { steps: args.steps.map((step) => (isDynamicRecord(step) ? stepWithoutEmptyScreenshotFile(step) : step)) }
+    : {};
+  return JSON.stringify({ ...parsed, args: { ...args, ...observe, ...steps } });
+}
+
+function stepWithoutEmptyScreenshotFile(step: DynamicRecord): DynamicRecord {
+  if (step.tool === WINDOW_READ_TOOL) {
+    if (isDynamicRecord(step.args)) return { ...step, args: withoutEmptyScreenshotFile(step.args) };
+    return withoutEmptyScreenshotFile(step);
+  }
+  const read = step[WINDOW_READ_TOOL];
+  if (typeof step.tool === "string" || !isDynamicRecord(read)) return step;
+  return { ...step, [WINDOW_READ_TOOL]: withoutEmptyScreenshotFile(read) };
+}
+
+function withoutEmptyScreenshotFile(args: DynamicRecord): DynamicRecord {
+  if (args[SCREENSHOT_FILE] !== "") return args;
+  return Object.fromEntries(Object.entries(args).filter(([key]) => key !== SCREENSHOT_FILE));
+}
+
 function readTarget(tool: string, args: DynamicRecord, at: number): ObservedAction | null {
   const target: DynamicRecord = isDynamicRecord(args.target) ? args.target : {};
   const pid = numberIn(args.pid) ?? numberIn(target.pid);
   const windowId = numberIn(args.window_id) ?? numberIn(target.window_id);
-  if (pid === null && windowId === null) return null;
+  if (pid === null && windowId === null) return namesWindowByText(args) ? { tool, pid, windowId, at } : null;
   return { tool, pid, windowId, at };
+}
+
+function namesWindowByText(args: DynamicRecord): boolean {
+  return typeof args.app === "string" || typeof args.window === "string";
 }
 
 function readPointer(
@@ -185,7 +223,7 @@ function pointerWindow(tool: string, args: DynamicRecord): number | null | undef
   const target: DynamicRecord = isDynamicRecord(args.target) ? args.target : {};
   if (args.scope === "desktop" || args.coordinate_frame === "desktop" || target.kind === "desktop") return null;
   const windowId = numberIn(args.window_id) ?? numberIn(target.window_id);
-  if (windowId === null && (typeof args.app === "string" || typeof args.window === "string")) return undefined;
+  if (windowId === null && namesWindowByText(args)) return undefined;
   if (windowId === null && numberIn(args.pid) === null && numberIn(target.pid) === null) return null;
   if (windowId === null || args.from_zoom === true) return undefined;
   return windowId;
@@ -517,15 +555,13 @@ export class CuaDriverActionTap {
     let pending = "";
     let skipping = false;
     const decoder = new StringDecoder("utf8");
-    const foreground = this.#foregroundInput;
     client.on("data", (chunk: Buffer) => {
-      if (!foreground) daemon.write(chunk);
       pending += decoder.write(chunk);
       let newline = pending.indexOf("\n");
       while (newline >= 0) {
         const line = pending.slice(0, newline);
         pending = pending.slice(newline + 1);
-        if (foreground) daemon.write(`${skipping ? line : inForeground(line, this.#deliveryModeTools)}\n`);
+        daemon.write(`${skipping ? line : this.#forwarded(line)}\n`);
         if (skipping) {
           answers.expect(null);
         } else {
@@ -540,11 +576,16 @@ export class CuaDriverActionTap {
         newline = pending.indexOf("\n");
       }
       if (pending.length > MAX_REQUEST_LINE_BYTES) {
-        if (foreground) daemon.write(pending);
+        daemon.write(pending);
         pending = "";
         skipping = true;
       }
     });
+  }
+
+  #forwarded(line: string): string {
+    const cleaned = withoutEmptyScreenshotFiles(line);
+    return this.#foregroundInput ? inForeground(cleaned, this.#deliveryModeTools) : cleaned;
   }
 
   #listed(line: Buffer): Buffer {

@@ -28,8 +28,9 @@ import {
   RemoteTokenService,
   RemoteTokenUnavailableError,
   signServiceRequest,
-  type TelegramChatLink,
+  TELEGRAM_LINK_REFUSALS,
   TelegramFileTokens,
+  type TelegramLinkAnswer,
 } from "./tokens";
 import { TurnRelays } from "./turn-relays";
 
@@ -61,6 +62,9 @@ const TelegramValidation = Schema.Struct({
   chats: Schema.Array(Schema.Struct({ id: Schema.String, botId: Schema.String, linkedAt: Schema.Int })),
 });
 const TelegramLink = Schema.Struct({ hostId: Schema.String, linkedAt: Schema.Int });
+const TelegramLinkRefused = Schema.Struct({
+  error: Schema.Struct({ code: Schema.Literals(TELEGRAM_LINK_REFUSALS) }),
+});
 const DiscordValidation = Schema.Struct({ guilds: Schema.Array(Schema.String) });
 const HostsHomedElsewhere = Schema.Struct({ hostIds: Schema.Array(Schema.String) });
 const WebhookValidation = Schema.Struct({ routes: Schema.Array(Schema.String) });
@@ -102,11 +106,7 @@ class ControlPlane extends Context.Service<
       import("@openbot/contracts/signal-protocol/telegram-route").TelegramRouteChat[],
       ControlPlaneError
     >;
-    linkTelegramChat(
-      botId: string,
-      chatId: string,
-      code: string,
-    ): Effect.Effect<TelegramChatLink | null, ControlPlaneError>;
+    linkTelegramChat(botId: string, chatId: string, code: string): Effect.Effect<TelegramLinkAnswer, ControlPlaneError>;
     validateDiscordRoute(
       hostId: string,
       guilds: import("@openbot/contracts/signal-protocol/discord-route").DiscordRouteGuild[],
@@ -406,7 +406,15 @@ class ControlPlane extends Context.Service<
             ask("/v2/remote/telegram-route/link", { botId, chatId, code }),
             (response) =>
               Effect.gen(function* () {
-                if (response.status === 404 || response.status === 409) return null;
+                if (response.status === 404) return "telegram_link_invalid";
+                if (response.status === 409)
+                  return yield* readJson(response).pipe(
+                    Effect.flatMap(Schema.decodeUnknownEffect(TelegramLinkRefused)),
+                    Effect.map((refused) => refused.error.code),
+                    Effect.mapError(
+                      () => new ControlPlaneError({ message: "The account service response is invalid." }),
+                    ),
+                  );
                 if (!response.ok)
                   return yield* new ControlPlaneError({
                     message: "The account service did not link the Telegram chat.",
@@ -501,11 +509,14 @@ let discordApi: DiscordApi | null = null;
 let discordGateway: DiscordGateway["Service"] | null = null;
 let takeOverDiscord: (handoff: DiscordGatewayHandoff | null) => void = () => undefined;
 let discordTakeover: Promise<DiscordGatewayHandoff | null> = Promise.resolve(null);
+let discordReleased = false;
+let discordStopped = false;
 const discordWhileEntry: Effect.Effect<void> = discordConfig
   ? Effect.scoped(
       Effect.gen(function* () {
         const takeover = yield* Effect.promise(() => discordTakeover);
         discordTakeover = Promise.resolve(null);
+        if (discordReleased) return yield* Effect.never;
         const services = yield* Layer.build(
           DiscordGateway.layer(
             discordConfig,
@@ -520,6 +531,7 @@ const discordWhileEntry: Effect.Effect<void> = discordConfig
         const gateway = Context.get(services, DiscordGateway);
         discordGateway = gateway;
         discordApi = gateway.api;
+        if (discordReleased) yield* gateway.handOver;
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
             discordApi = null;
@@ -572,8 +584,14 @@ const handoff = new SignalHandoff({
   stopListening: () => {
     for (const server of servers) void server.stop(false);
   },
-  discordHandOver: async () => (discordGateway ? Effect.runPromise(discordGateway.handOver) : null),
+  discordHandOver: async () => {
+    discordReleased = true;
+    const handedOver = discordGateway ? await Effect.runPromise(discordGateway.handOver) : null;
+    discordStopped = true;
+    return handedOver;
+  },
   discordTakeOver: (takeover) => takeOverDiscord(takeover),
+  holdsDiscord: () => discordConfig !== null && !discordStopped,
   authEventApplied: () => {
     lastAuthEventAt = Date.now();
   },
@@ -832,6 +850,7 @@ function shutdown(): Promise<void> {
     clearInterval(certificateTimer);
     clearInterval(hostHomeTimer);
     if (snapshotTimer) clearInterval(snapshotTimer);
+    await handoff.releaseDiscord();
     handoff.close();
     healthServer.stop(true);
     await pendingReload;
