@@ -1,4 +1,6 @@
 import type { NearOwnerAction } from "@openbot/contracts/ipc";
+import { WEB_NEAR_SIGNATURE_PATH } from "@openbot/contracts/web-near-signature";
+import { OPENBOT_SITE_URL } from "./site-metadata";
 
 export type NearJsonValue = string | number | boolean | null | NearJsonValue[] | NearJsonObject;
 export interface NearJsonObject {
@@ -13,15 +15,17 @@ export interface NearWebAuthnPayload {
   timeout: number;
 }
 
+type NearSignReturn = { kind: "app" } | { kind: "loopback"; port: number } | { kind: "web" };
+
 export type NearSignRequest =
-  | { kind: "register"; nonce: string; summary: string; challenge: string; userId: string; port: number | null }
+  | { kind: "register"; nonce: string; summary: string; challenge: string; userId: string; returnTo: NearSignReturn }
   | {
       kind: "sign";
       nonce: string;
       action: Exclude<NearOwnerAction, "register">;
       summary: string;
       payload: NearWebAuthnPayload;
-      port: number | null;
+      returnTo: NearSignReturn;
     };
 
 const OWNER_ACTIONS = {
@@ -37,7 +41,19 @@ const OWNER_ACTIONS = {
   "check-backup": true,
 } as const satisfies Record<NearOwnerAction, true>;
 
-const FRAGMENT_KEYS = new Set(["v", "nonce", "kind", "action", "summary", "challenge", "userId", "intent", "port"]);
+const FRAGMENT_KEYS = new Set([
+  "v",
+  "nonce",
+  "kind",
+  "action",
+  "summary",
+  "challenge",
+  "userId",
+  "intent",
+  "port",
+  "return",
+]);
+const PASSKEY_WALLET_HOST = "nearintents.openbot.run";
 
 const NONCE_PATTERN = /^[A-Za-z0-9_-]{16,128}$/u;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/u;
@@ -96,9 +112,12 @@ function webAuthnPayload(value: NearJsonValue | undefined): NearWebAuthnPayload 
   return { challenge: value.challenge, rpId: value.rpId, allowCredentials, userVerification: "required", timeout };
 }
 
-function returnPort(value: NearJsonValue | undefined): number | null | undefined {
-  if (value === undefined) return null;
-  return typeof value === "number" && Number.isInteger(value) && value >= 1024 && value <= 65535 ? value : undefined;
+function returnTarget(port: NearJsonValue | undefined, web: NearJsonValue | undefined): NearSignReturn | null {
+  if (web !== undefined) return web === "web" && port === undefined ? { kind: "web" } : null;
+  if (port === undefined) return { kind: "app" };
+  return typeof port === "number" && Number.isInteger(port) && port >= 1024 && port <= 65535
+    ? { kind: "loopback", port }
+    : null;
 }
 
 export function base64urlToBytes(value: string): Uint8Array<ArrayBuffer> {
@@ -130,12 +149,12 @@ export function parseNearSignFragment(fragment: string): NearSignRequest | null 
   const { v, nonce, kind, action, summary } = value;
   if (v !== 1 || typeof nonce !== "string" || !NONCE_PATTERN.test(nonce)) return null;
   if (typeof summary !== "string" || summary.length > MAX_SUMMARY_CHARS) return null;
-  const port = returnPort(value.port);
-  if (port === undefined) return null;
+  const returnTo = returnTarget(value.port, value.return);
+  if (!returnTo) return null;
   if (kind === "register") {
     if (action !== "register" || !isBase64url(value.challenge, 128) || !isBase64url(value.userId, 128)) return null;
     if (value.intent !== undefined) return null;
-    return { kind, nonce, summary, challenge: value.challenge, userId: value.userId, port };
+    return { kind, nonce, summary, challenge: value.challenge, userId: value.userId, returnTo };
   }
   if (kind !== "sign" || !isSignAction(action)) return null;
   if (value.challenge !== undefined || value.userId !== undefined || !isNearJsonObject(value.intent)) return null;
@@ -143,16 +162,22 @@ export function parseNearSignFragment(fragment: string): NearSignRequest | null 
   if (Object.keys(value.intent).some((key) => key !== "standard" && key !== "payload")) return null;
   const checked = standard === "webauthn" ? webAuthnPayload(payload) : null;
   if (!checked) return null;
-  return { kind, nonce, action, summary, payload: checked, port };
+  return { kind, nonce, action, summary, payload: checked, returnTo };
 }
 
 export function nearSignAction(request: NearSignRequest): NearOwnerAction {
   return request.kind === "register" ? "register" : request.action;
 }
 
-export function nearReturnUrl(request: NearSignRequest, data: string): string {
+function webClientOrigin(page: URL): string {
+  return page.hostname === PASSKEY_WALLET_HOST ? new URL(OPENBOT_SITE_URL).origin : page.origin;
+}
+
+export function nearReturnUrl(request: NearSignRequest, data: string, page: URL): string {
   const query = `nonce=${encodeURIComponent(request.nonce)}&data=${data}`;
-  return request.port === null
+  const target = request.returnTo;
+  if (target.kind === "web") return `${webClientOrigin(page)}${WEB_NEAR_SIGNATURE_PATH}#${query}`;
+  return target.kind === "app"
     ? `openbot://near-signature?${query}`
-    : `http://127.0.0.1:${request.port}/near-signature?${query}`;
+    : `http://127.0.0.1:${target.port}/near-signature?${query}`;
 }
