@@ -63,6 +63,7 @@
     "REMOTE_SIGNAL_HOMES": "a=wss://signal1.openbot.run/v1/signal,b=wss://signal2.openbot.run/v1/signal,us=wss://signal-us.openbot.run/v1/signal,au=wss://signal-au.openbot.run/v1/signal,sg=wss://signal-sg.openbot.run/v1/signal",
     "REMOTE_SIGNAL_HOME_LOCATIONS": "a=60.17:24.94,b=60.17:24.94,us=37.34:-121.89,au=-33.87:151.21,sg=1.35:103.82",
     "REMOTE_SIGNAL_HOME_COUNTRIES": "CN=us",
+    "SIGNAL_INGRESS_HOME_MODE": "on",
     "REMOTE_AUTH_WEBHOOK_URL": "https://signal.openbot.run/internal/auth-events",
     "REMOTE_AUTH_WEBHOOK_URLS": "https://signal1.openbot.run/internal/auth-events,https://signal2.openbot.run/internal/auth-events,https://signal-us.openbot.run/internal/auth-events,https://signal-au.openbot.run/internal/auth-events,https://signal-sg.openbot.run/internal/auth-events",
     "SIGNAL_ENTRY_ZONE_ID": "bac5e044ba951c390229f0e93673ebd3",
@@ -77,17 +78,30 @@
     "APNS_TEAM_ID": "8A47NKRZSJ",
     "APNS_TOPIC": "run.openbot.mobile",
     "HOST_STATE_MODE": "read",
-    "ACCOUNT_LIVE_MODE": "on"
+    "HOST_TRUTH_MODE": "compare",
+    "HOST_TRUTH_SAMPLE": "10",
+    "HOST_TRUTH_SWEEP": "200",
+    "ACCOUNT_LIVE_MODE": "on",
+    "ACCOUNT_LIVE_TICKETS": "on",
+    "HOST_LIVE_MODE": "on",
+    "BILLING_D1_MODE": "compare",
+    "BILLING_D1_COMPARE_SAMPLE": "1",
+    "BILLING_D1_BACKFILL_ROWS": "2000",
+    "SESSION_TRUTH_MODE": "compare",
+    "SESSION_TRUTH_COMPARE_SAMPLE": "10",
+    "SESSION_TRUTH_SWEEP_USERS": "300"
   },
   "durable_objects": {
     "bindings": [
       { "name": "HOST_STATE", "class_name": "HostState" },
-      { "name": "ACCOUNT_LIVE", "class_name": "AccountLive" }
+      { "name": "ACCOUNT_LIVE", "class_name": "AccountLive" },
+      { "name": "APNS_PROVIDER_TOKEN", "class_name": "ApnsProviderToken" }
     ]
   },
   "migrations": [
     { "tag": "host-state-v1", "new_sqlite_classes": ["HostState"] },
-    { "tag": "account-live-v1", "new_sqlite_classes": ["AccountLive"] }
+    { "tag": "account-live-v1", "new_sqlite_classes": ["AccountLive"] },
+    { "tag": "apns-provider-token-v1", "new_sqlite_classes": ["ApnsProviderToken"] }
   ],
   "services": [
     {
@@ -112,6 +126,12 @@
       "database_name": "openbot-auth",
       "database_id": "0cf7e5c1-63ad-4089-810a-e9eb67dd863d",
       "migrations_dir": "migrations"
+    },
+    {
+      "binding": "BILLING_DB",
+      "database_name": "openbot-billing",
+      "database_id": "8c184820-1d86-43e4-9a6d-72b416465d85",
+      "migrations_dir": "migrations-billing"
     }
   ],
   "r2_buckets": [
@@ -232,7 +252,10 @@
         "SIGNAL_ENTRY_ZONE_ID": "",
         "CF_ACCESS_TEAM_DOMAIN": "",
         "CF_ACCESS_ADMIN_AUD": "",
-        "HOST_STATE_MODE": "off"
+        "HOST_STATE_MODE": "off",
+        "HOST_TRUTH_MODE": "off",
+        "BILLING_D1_MODE": "off",
+        "SESSION_TRUTH_MODE": "off"
       },
       "durable_objects": { "bindings": [] },
       "migrations": [],
@@ -243,6 +266,12 @@
           "database_name": "openbot-auth-test",
           "database_id": "38f1a836-6c70-44bb-bbf3-f0bbc5b766b3",
           "migrations_dir": "migrations"
+        },
+        {
+          "binding": "BILLING_DB",
+          "database_name": "openbot-billing-test",
+          "database_id": "c65cbc47-5ffc-467f-8d35-cac7950c6b02",
+          "migrations_dir": "migrations-billing"
         }
       ],
       "r2_buckets": [
@@ -372,17 +401,23 @@
         "APNS_TEAM_ID": "8A47NKRZSJ",
         "APNS_TOPIC": "run.openbot.mobile",
         "HOST_STATE_MODE": "off",
-        "ACCOUNT_LIVE_MODE": "on"
+        "HOST_TRUTH_MODE": "off",
+        "ACCOUNT_LIVE_MODE": "on",
+        "ACCOUNT_LIVE_TICKETS": "on",
+        "BILLING_D1_MODE": "off",
+        "SESSION_TRUTH_MODE": "off"
       },
       "durable_objects": {
         "bindings": [
           { "name": "HOST_STATE", "class_name": "HostState" },
-          { "name": "ACCOUNT_LIVE", "class_name": "AccountLive" }
+          { "name": "ACCOUNT_LIVE", "class_name": "AccountLive" },
+          { "name": "APNS_PROVIDER_TOKEN", "class_name": "ApnsProviderToken" }
         ]
       },
       "migrations": [
         { "tag": "host-state-v1", "new_sqlite_classes": ["HostState"] },
-        { "tag": "account-live-v1", "new_sqlite_classes": ["AccountLive"] }
+        { "tag": "account-live-v1", "new_sqlite_classes": ["AccountLive"] },
+        { "tag": "apns-provider-token-v1", "new_sqlite_classes": ["ApnsProviderToken"] }
       ],
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
@@ -391,6 +426,12 @@
           "database_name": "openbot-auth-test",
           "database_id": "38f1a836-6c70-44bb-bbf3-f0bbc5b766b3",
           "migrations_dir": "migrations"
+        },
+        {
+          "binding": "BILLING_DB",
+          "database_name": "openbot-billing-test",
+          "database_id": "c65cbc47-5ffc-467f-8d35-cac7950c6b02",
+          "migrations_dir": "migrations-billing"
         }
       ],
       "r2_buckets": [

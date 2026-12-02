@@ -1,8 +1,13 @@
+import { waitUntil } from "cloudflare:workers";
 import startHandler from "@tanstack/solid-start/server-entry";
 import "./router";
+import { setBillingD1Defer } from "./server/billing-d1";
 import { createWorkerHandler } from "./server/worker-handler";
 
 export { AccountLive } from "./server/account-live-object";
+export { ApnsProviderToken } from "./server/apns-provider-token-object";
 export { HostState } from "./server/host-state-object";
+
+setBillingD1Defer(waitUntil);
 
 export default createWorkerHandler(startHandler.fetch);

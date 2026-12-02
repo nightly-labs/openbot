@@ -9,6 +9,7 @@ const ClaimRequest = Schema.Struct({ jti: Schema.String, exp: Schema.Number });
 const ClaimAnswer = Schema.Struct({ claimed: Schema.Boolean });
 const DeliveredAnswer = Schema.Struct({ delivered: Schema.Boolean });
 const TrustedBatch = Schema.Struct({ entries: Schema.Array(TrustedResumeToken) });
+const StatusAnswer = Schema.Struct({ discord: Schema.optional(Schema.Boolean) });
 
 const IngressRoute = Schema.Union([
   Schema.Struct({ platform: Schema.Literal("slack"), appId: Schema.String, teamId: Schema.String }),
@@ -125,6 +126,7 @@ export const decodeClaimRequest = decoder(ClaimRequest);
 export const decodeClaimAnswer = decoder(ClaimAnswer);
 export const decodeDeliveredAnswer = decoder(DeliveredAnswer);
 export const decodeTrustedBatch = decoder(TrustedBatch);
+export const decodeStatusAnswer = decoder(StatusAnswer);
 export const decodeRefusals = decoder(SignalRefusals);
 export const decodeQueueHandoff = decoder(QueueHandoff);
 export const decodeDiscordSessionHandoff = decoder(DiscordSessionHandoff);

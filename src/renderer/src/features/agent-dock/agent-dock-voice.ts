@@ -5,6 +5,7 @@ import { EMPTY_DRAFT } from "../conversation/composer-draft";
 import { composerDraftKey } from "../conversation/conversation-keys";
 import type { ComposerDraft } from "../conversation/conversation-types";
 import { createVoiceStore, VOICE_LEVEL_COUNT, type VoiceStoreDeps } from "../conversation/stores/voice-store";
+import { voiceStopNoticeText } from "../conversation/voice-status";
 
 export function createAgentDockVoice(serverId: () => string): AgentDockVoice {
   const [phase, setPhase] = createSignal<ReturnType<VoiceStoreDeps["voicePhase"]>>("idle");
@@ -65,6 +66,9 @@ export function createAgentDockVoice(serverId: () => string): AgentDockVoice {
     clearConversationError: () => {},
     setConversationError: (_target, message) => showError(message),
     viewIsMounted: () => mounted,
+    setVoiceStopNotice: (_target, notice) => {
+      if (notice === "microphone") showError(voiceStopNoticeText(notice));
+    },
     hooks: {
       saveEdit: async () => false,
       submit: async (override) => {

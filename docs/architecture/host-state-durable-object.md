@@ -39,6 +39,10 @@ refused queries (error 7429) at about 23,000 primary queries a minute.
 
 The object has 2 tables: `host_state(generation)` and `host_copy(key, value, checked_at)`.
 
+When `HOST_LIVE_MODE` is `on`, the object also keeps the host presence sockets and the table
+`host_presence(offline_at)`. It makes that table only at the first `offline`.
+[Host presence](account-live.md#host-presence) describes them.
+
 | Key | Slice | Value | Read by |
 | --- | --- | --- | --- |
 | `v1:credential` | 1 | Host row: token hash, `auth_epoch`, owner, device key, `signal_home`, name, logo | `authenticateHost`, `assertHostCredential`, host claims in validate-batch |
@@ -95,6 +99,11 @@ after 1 s. The 1 min cron (`SIGNAL_ENTRY_CRON`) calls `retryPendingHostStateInva
 retries each marker row and deletes it after a successful invalidation. The auth-event delivery
 (`deliverPendingRemoteAuthEvents`) skips the marker rows. So a failed invalidation is applied within about
 60 s, and the recheck can be 10 min. In mode `off`, or with no binding, the retry makes no query.
+
+The same 1 min cron is the only cron that delivers the auth events that wait for a retry
+(`deliverDueRemoteAuthEvents`). It reads the D1 replica first (index `remote_auth_events_pending`) and
+claims rows on the primary only when an event is due. So a revocation whose first delivery fails
+reaches Signal within about 2 min: 60 s backoff and one cron period.
 
 ## Consistency
 
@@ -250,3 +259,6 @@ Go back at any step: set `HOST_STATE_MODE` to `off` and deploy. To remove the cl
 | validate-batch calls a day (459k) | Route share (3,533 / 16,180) times 2.1M tickets; not counted |
 | Rollback across a Durable Object migration is refused | Not tested; no Cloudflare API call was made |
 | `wrangler versions upload` does not apply a Durable Object migration | Cloudflare Versions documentation as remembered; not tested. Checked in the installed Wrangler that `migrations` is inherited and `durable_objects` is not |
+
+The copy of the host truth (host credential, memberships, sessions) for step 5.3 is in
+[host-truth-shadow.md](host-truth-shadow.md).

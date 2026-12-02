@@ -61,6 +61,7 @@ interface ChatActionMarkerProps {
   instructions?: AgentInstructionsFileCalls | undefined;
   onOpenInstructions?: ((agentId: string) => void) | undefined;
   onSignInProvider?: ((provider: AgentProviderId) => void) | undefined;
+  onKeepWorking?: (() => void) | undefined;
 }
 
 export type ChangeMarkerActions = Pick<ChatActionMarkerProps, "onOpenSkill" | "instructions" | "onOpenInstructions">;
@@ -141,6 +142,7 @@ export function ChatActionMarker(props: ChatActionMarkerProps) {
                       instructions={props.instructions}
                       onOpenInstructions={props.onOpenInstructions}
                       onSignInProvider={props.onSignInProvider}
+                      onKeepWorking={props.onKeepWorking}
                     />
                   )}
                 </Show>
@@ -559,6 +561,17 @@ function SingleChatActionMarker(
                 name={t("provider.action.signIn")}
                 icon={LogIn}
                 onOpen={() => props.onSignInProvider?.(marker().provider)}
+              />
+            )}
+          </Show>
+          <Show when={props.marker.kind === "plan-continuation" && props.marker.stopped && props.onKeepWorking}>
+            {(keepWorking) => (
+              <ActionTarget
+                available
+                actionLabel={t("chat.marker.keepWorking")}
+                name={t("chat.marker.keepWorking")}
+                icon={Play}
+                onOpen={keepWorking()}
               />
             )}
           </Show>

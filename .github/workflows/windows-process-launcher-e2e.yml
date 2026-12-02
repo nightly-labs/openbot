@@ -6,7 +6,9 @@ on:
     paths:
       - src/backend/acp-connection.ts
       - src/backend/acp-sign-in.ts
+      - src/backend/app-server-client.ts
       - src/backend/cli.ts
+      - src/backend/mcp-stdio-relay.ts
       - src/backend/process-launch.ts
       - src/backend/process-launch-output.ts
       - src/backend/provider-temp.ts
@@ -22,6 +24,8 @@ on:
       - scripts/windows-launcher-acp-start-e2e-main.ts
       - scripts/windows-launcher-short-commands-e2e.ts
       - scripts/windows-launcher-short-commands-e2e-main.ts
+      - scripts/windows-launcher-codex-start-e2e.ts
+      - scripts/windows-launcher-codex-start-e2e-main.ts
       - .github/workflows/windows-process-launcher-e2e.yml
   workflow_dispatch:
 
@@ -66,6 +70,11 @@ jobs:
         shell: bash
         run: bun scripts/windows-launcher-short-commands-e2e.ts
 
+      - name: Run the Codex and MCP relay start E2E
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: bun scripts/windows-launcher-codex-start-e2e.ts
+
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -75,4 +84,5 @@ jobs:
             .openbot-build/process-launcher-e2e/report.json
             .openbot-build/windows-launcher-acp-start-e2e/report.json
             .openbot-build/windows-launcher-short-commands-e2e/report.json
+            .openbot-build/windows-launcher-codex-start-e2e/report.json
           if-no-files-found: warn

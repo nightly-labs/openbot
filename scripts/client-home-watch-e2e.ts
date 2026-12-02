@@ -485,6 +485,10 @@ try {
     const before = watch.counts.tickets;
     watch.bridge.goAway(30_000);
     await advance(31_000);
+    await until(
+      () => (watch.counts.tickets > before && watch.bridge.moves.length >= 2 ? true : null),
+      "the go-away ticket and move",
+    );
     assert.equal(watch.counts.tickets, before + 1);
     assert.equal(watch.bridge.moves.length, 2);
     assert.ok(watch.bridge.moves[1]?.token, "The move must carry the new ticket.");

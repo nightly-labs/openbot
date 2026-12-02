@@ -24,6 +24,8 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createProviderRuntimeStore } from "../src/features/provider-updates/provider-runtime-store";
 import { ServerSettingsModal } from "../src/features/servers/ServerSettingsModal";
 import type { HostProviderSettings } from "../src/features/settings/ProviderSettingsSection";
+import { LayoutProvider } from "../src/layout";
+import { PlatformProvider } from "../src/platform";
 import { STORY_HOST_STATUS, STORY_INVITES, STORY_PRESENCE, STORY_SERVERS } from "../src/preview/fixtures";
 import { createStoryDetection, STORY_DETECTED_PROVIDERS } from "./detected-providers-fixture";
 import { createMockOpenBot } from "./mock-openbot";
@@ -516,41 +518,43 @@ function ServerProvidersStory(props: {
   }
 
   return (
-    <>
-      <SettingsPageStory title="Server settings" onEscape={() => setOpen(false)}>
-        {(page) => (
-          <ServerSettingsModal
-            page={page()}
-            open={open()}
-            platform="darwin"
-            server={storyServer()}
-            hostStatus={STORY_HOST_STATUS}
-            members={STORY_PRESENCE.members}
-            invites={STORY_INVITES}
-            onRetry={fn(async () => undefined)}
-            onSaveIdentity={fn(async () => undefined)}
-            onSetPublished={fn(async () => undefined)}
-            onCreateInvite={fn(async () => {
-              throw new Error("Not used in this story.");
-            })}
-            onUpdateMember={fn(async () => undefined)}
-            onRemoveMember={fn(async () => undefined)}
-            onRevokeInvite={fn(async () => undefined)}
-            onOpenScreenRecordingSettings={fn(async () => undefined)}
-            onRecheckScreenRecording={fn(async () => undefined)}
-            initialSection="providers"
-            hostPromptCacheTtl={{}}
-            claudeUserSetup={{}}
-            claudeCompactWindow={{}}
-            providerEnvironment={{}}
-            hostModelVisibility={{}}
-            onSwitchToManageProviders={switchToManageProviders}
-            providers={providerOptions()}
-          />
-        )}
-      </SettingsPageStory>
-      <Toaster />
-    </>
+    <PlatformProvider>
+      <LayoutProvider>
+        <SettingsPageStory title="Server settings" onEscape={() => setOpen(false)}>
+          {(page) => (
+            <ServerSettingsModal
+              page={page()}
+              open={open()}
+              platform="darwin"
+              server={storyServer()}
+              hostStatus={STORY_HOST_STATUS}
+              members={STORY_PRESENCE.members}
+              invites={STORY_INVITES}
+              onRetry={fn(async () => undefined)}
+              onSaveIdentity={fn(async () => undefined)}
+              onSetPublished={fn(async () => undefined)}
+              onCreateInvite={fn(async () => {
+                throw new Error("Not used in this story.");
+              })}
+              onUpdateMember={fn(async () => undefined)}
+              onRemoveMember={fn(async () => undefined)}
+              onRevokeInvite={fn(async () => undefined)}
+              onOpenScreenRecordingSettings={fn(async () => undefined)}
+              onRecheckScreenRecording={fn(async () => undefined)}
+              initialSection="providers"
+              hostPromptCacheTtl={{}}
+              claudeUserSetup={{}}
+              claudeCompactWindow={{}}
+              providerEnvironment={{}}
+              hostModelVisibility={{}}
+              onSwitchToManageProviders={switchToManageProviders}
+              providers={providerOptions()}
+            />
+          )}
+        </SettingsPageStory>
+        <Toaster />
+      </LayoutProvider>
+    </PlatformProvider>
   );
 }
 

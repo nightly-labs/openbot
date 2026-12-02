@@ -100,7 +100,7 @@ export const messages = {
   "browser.secret.failed": "リクエストを完了できませんでした。接続を確認して、もう一度お試しください。",
   "browser.secret.ended": "このサインインのリクエストは終了しました。エージェントにもう一度試すよう依頼してください。",
   "browser.secret.vaultSkip.agentScript":
-    "エージェントがこのページでスクリプトを実行したため、OpenBot は保存したログイン情報を使いませんでした。使うには、ページを再読み込みしてもう一度試すようにエージェントに頼んでください。",
+    "エージェントがこのサイトでスクリプトを実行したため、OpenBot は保存したログイン情報を使いませんでした。使うには、このサイトのほかのタブを閉じてから、ページを再読み込みしてもう一度試すようにエージェントに頼んでください。",
   "browser.secret.vaultSkip.fieldKind":
     "エージェントがページ上の違う欄を選んだため、OpenBot は保存したログイン情報を使いませんでした。",
   "browser.secret.vaultSkip.loginChoice":
@@ -169,7 +169,7 @@ export const messages = {
   "browser.signIn.description":
     "一部のサイトはサーバーからのサインインを拒否します。このコンピュータでサインインすると、OpenBot が {site} のサインインを {server} に送信します。{server} のすべてのエージェントとメンバーがブラウザでそれを使用できます。",
   "browser.signIn.windowOpen":
-    "開いたウィンドウでサインインしてください。サインインが完了すると、OpenBot が送信します。ウィンドウが開いたままの場合は、完了を選択してください。",
+    "開いたウィンドウでサインインし、確認コードなどのすべての手順を完了してください。その後、完了を選択してください。",
   "browser.signIn.windowClosed":
     "サインインウィンドウは閉じています。完了を選択してサインインを送信するか、ウィンドウをもう一度開いてください。",
   "browser.signIn.reopen": "サインインウィンドウを開く",
@@ -177,8 +177,6 @@ export const messages = {
   "browser.signIn.sent": "{server} で {site} にサインインしました",
   "browser.signIn.notFound":
     "OpenBot は {site} のサインインを見つけられませんでした。ウィンドウでサインインしてから、完了を選択してください。",
-  "browser.signIn.stillSignedOut":
-    "{server} にはまだ {site} のサインインページが表示されています。ウィンドウでサインインを完了してください。",
   "browser.signIn.failed": "OpenBot はサインインを送信できませんでした。",
   "browser.httpSignIn.title": "{site} にサインイン",
   "browser.httpSignIn.description": "このサイトは独自のユーザー名とパスワードを求めています。",

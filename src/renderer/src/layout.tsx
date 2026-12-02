@@ -25,6 +25,7 @@ import {
   SERVER_RAIL_WIDTH,
   SERVER_VIEW_STORAGE_KEY,
   SIDEBAR_CHAT_ORDER_STORAGE_KEY,
+  USAGE_PACE_STORAGE_KEY,
 } from "./layout-constants";
 import { usePlatform } from "./platform";
 import { createSimpleContext } from "./simple-context";
@@ -74,6 +75,10 @@ function readRailHiddenChoices(): RailPinChoices {
   return readRailChoices(RAIL_HIDDEN_STORAGE_KEY);
 }
 
+function readUsagePaceChoices(): RailPinChoices {
+  return readRailChoices(USAGE_PACE_STORAGE_KEY);
+}
+
 function readSidebarChatOrder(): SidebarChatOrder {
   try {
     const saved = window.localStorage.getItem(SIDEBAR_CHAT_ORDER_STORAGE_KEY);
@@ -107,6 +112,10 @@ const Layout = createSimpleContext({
       const choices = railHiddenChoices();
       return PAGE_RAIL_HIDEABLE_ITEMS.filter((item) => choices[item] === true);
     });
+    const [usagePaceChoices, setUsagePaceChoices] = createSignal<RailPinChoices>(readUsagePaceChoices());
+    const usagePaceShown = createMemo(() =>
+      Object.entries(usagePaceChoices()).flatMap(([key, shown]) => (shown === true ? [key] : [])),
+    );
     const [leftPanelAutoCompact, setLeftPanelAutoCompact] = createSignal(false);
     const [sidebarClosed, setSidebarClosedSignal] = createSignal(
       window.localStorage.getItem(LEFT_PANEL_CLOSED_STORAGE_KEY) === "true",
@@ -136,6 +145,7 @@ const Layout = createSimpleContext({
     function readRailPinsFromStorage(event: StorageEvent): void {
       if (event.key === null || event.key === RAIL_PINS_STORAGE_KEY) setRailPinChoices(readRailPinChoices());
       if (event.key === null || event.key === RAIL_HIDDEN_STORAGE_KEY) setRailHiddenChoices(readRailHiddenChoices());
+      if (event.key === null || event.key === USAGE_PACE_STORAGE_KEY) setUsagePaceChoices(readUsagePaceChoices());
       if (event.key === null || event.key === SIDEBAR_CHAT_ORDER_STORAGE_KEY)
         setSidebarChatOrderSignal(readSidebarChatOrder());
     }
@@ -183,6 +193,16 @@ const Layout = createSimpleContext({
       } catch {}
     }
 
+    function setUsagePaceShown(key: string, shown: boolean): void {
+      const choices: RailPinChoices = { ...usagePaceChoices(), ...readUsagePaceChoices() };
+      if (shown) choices[key] = true;
+      else delete choices[key];
+      setUsagePaceChoices(choices);
+      try {
+        window.localStorage.setItem(USAGE_PACE_STORAGE_KEY, JSON.stringify(choices));
+      } catch {}
+    }
+
     function expandSidebar(): void {
       setSidebarClosed(false);
       setSidebarCollapsed(false);
@@ -207,6 +227,8 @@ const Layout = createSimpleContext({
       setRailPinned,
       railHidden,
       setRailHidden,
+      usagePaceShown,
+      setUsagePaceShown,
     };
   },
 });

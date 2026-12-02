@@ -3,8 +3,11 @@ import { join, resolve } from "node:path";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
-import { exportPKCS8, generateKeyPair } from "jose";
 import { type ApnsRelayResult, ApnsRelaySender } from "../src/server/live-activity-relay";
+
+const PROVIDER_TOKENS = {
+  read: () => Effect.succeed({ value: "provider-token", issuedAt: Math.floor(Date.now() / 1000) }),
+};
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "apns-failure-log");
@@ -82,16 +85,9 @@ interface ExpectedFailure {
 }
 
 try {
-  const { privateKey } = await generateKeyPair("ES256", { extractable: true });
-  const pem = await exportPKCS8(privateKey);
   const sender = new ApnsRelaySender(
-    {
-      privateKey: pem,
-      keyId: "APNSLOG001",
-      teamId: "TEAMLOG001",
-      topic: "run.openbot.test",
-      origin: server.url.origin,
-    },
+    { topic: "run.openbot.test", origin: server.url.origin },
+    PROVIDER_TOKENS,
     (input, init) => fetch(input, init),
   );
 
@@ -131,13 +127,8 @@ try {
   );
 
   const closed = new ApnsRelaySender(
-    {
-      privateKey: pem,
-      keyId: "APNSLOG001",
-      teamId: "TEAMLOG001",
-      topic: "run.openbot.test",
-      origin: "http://127.0.0.1:9",
-    },
+    { topic: "run.openbot.test", origin: "http://127.0.0.1:9" },
+    PROVIDER_TOKENS,
     (input, init) => fetch(input, init),
   );
   const network = await sendWith(closed, "f".repeat(64));

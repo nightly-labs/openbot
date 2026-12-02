@@ -7,8 +7,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
+import { sourceText } from "@openbot/i18n/source";
+import { runTeamEffect } from "@openbot/team-client";
+import { createRemoteBrowserView } from "@openbot/team-client/browser-view";
+import { errorReference, referenceFrom } from "@openbot/user-errors/reference";
 import { Effect } from "effect";
 import { strFromU8, unzipSync } from "fflate";
+import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -136,7 +141,13 @@ try {
   });
   try {
     gateway.createSession({ memberId: "member-1", teamSessionId: "sess-1", tabId: "tab-1" });
-    assert.throws(() => gateway.createSession({ memberId: "member-1", teamSessionId: "sess-1", tabId: "tab-2" }));
+    assert.throws(
+      () => gateway.createSession({ memberId: "member-1", teamSessionId: "sess-1", tabId: "tab-2" }),
+      (error: unknown) =>
+        error instanceof HttpError &&
+        error.status === 429 &&
+        error.message === sourceText("error.backend.browserViewLimit"),
+    );
     let created = false;
     await waitFor(() => {
       try {
@@ -167,6 +178,16 @@ try {
   await Effect.runPromise(store.initialize());
   await Effect.runPromise(store.configure("Test Host", "alice", "correct-password-123"));
   const agents = new AgentService({ store: agentStore, mailbox, browser: agentBrowser, sidebarLayout: sidebar });
+  const viewGateway = new BrowserViewGateway({
+    browser: {
+      startView: () => Effect.succeed(() => Effect.void),
+      dispatchViewInput: () => Effect.void,
+      copyViewSelection: () => Effect.succeed(""),
+      answerViewDialog: () => Effect.void,
+    },
+    authenticate: (token) => store.authenticate(token),
+    maxSessions: 1,
+  });
   const api = new TeamApiServer({
     appVersion: "1.0.0",
     rateLimitCapacity: 3,
@@ -175,6 +196,7 @@ try {
     mailbox,
     browser: teamBrowser,
     sidebarLayout: sidebar,
+    browserView: viewGateway,
   });
   const port = await Effect.runPromise(api.start());
   try {
@@ -189,6 +211,42 @@ try {
         },
         body: JSON.stringify(body),
       });
+
+    const viewer = await post(TEAM_API_ROUTES.auth.login, { username: "alice", password: "correct-password-123" });
+    assert.equal(viewer.status, 200);
+    const { sessionToken } = z.object({ sessionToken: z.string() }).parse(await viewer.json());
+    const openView = (tabId: string) =>
+      post(TEAM_API_ROUTES.browser.viewSessions, { tabId }, { Authorization: `Bearer ${sessionToken}` });
+    assert.equal((await openView("tab-1")).status, 201);
+    const refused = await openView("tab-2");
+    assert.equal(refused.status, 429);
+    const refusalText = z.object({ error: z.string() }).parse(await refused.json()).error;
+    assert.equal(refusalText, sourceText("error.backend.browserViewLimit"));
+    for (const status of [refused.status, 500]) {
+      const view = createRemoteBrowserView(
+        async () => {},
+        async () => {
+          throw Object.assign(new Error(refusalText), { reference: referenceFrom("host", status) });
+        },
+        () => false,
+        () => false,
+      );
+      const failure = await runTeamEffect(
+        view.open(
+          "tab-2",
+          () => {},
+          () => {},
+          () => {},
+        ),
+      ).then(
+        () => null,
+        (error: unknown) => error,
+      );
+      assert.ok(failure instanceof Error);
+      assert.equal(failure.message, refusalText);
+      assert.equal(errorReference(failure), `host/${status}`);
+    }
+    checks.push({ name: "Browser view limit is a 429 refusal that keeps its host reference", status: "pass" });
 
     for (let i = 0; i < 6; i += 1) {
       const ok = await post(TEAM_API_ROUTES.auth.login, { username: "alice", password: "correct-password-123" });
