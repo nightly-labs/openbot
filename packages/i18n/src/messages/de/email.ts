@@ -39,6 +39,12 @@ export const messages = {
   "email.aliases.save": "Speichern",
   "email.aliases.catchAll": "Von jeder Adresse bei {domain} senden",
   "email.aliases.saved": "Aliasse von {address} gespeichert",
+  "email.rename.menu": "Postfach umbenennen",
+  "email.rename.title": "{address} umbenennen",
+  "email.rename.description": "Empfänger sehen diesen Namen neben {address}.",
+  "email.rename.name": "Name",
+  "email.rename.save": "Speichern",
+  "email.rename.saved": "Name von {address} gespeichert",
 
   "email.search.label": "E-Mails durchsuchen",
   "email.search.close": "Suche schließen",

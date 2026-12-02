@@ -38,6 +38,12 @@ export const messages = defineMessages("email", {
   "email.aliases.save": "Save",
   "email.aliases.catchAll": "Send from any address at {domain}",
   "email.aliases.saved": "Saved the aliases of {address}",
+  "email.rename.menu": "Rename mailbox",
+  "email.rename.title": "Rename {address}",
+  "email.rename.description": "Recipients see this name next to {address}.",
+  "email.rename.name": "Name",
+  "email.rename.save": "Save",
+  "email.rename.saved": "Saved the name of {address}",
 
   "email.search.label": "Search mail",
   "email.search.close": "Close search",

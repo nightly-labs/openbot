@@ -1204,6 +1204,22 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
         })
         .catch(failed);
     },
+    async renameAccount(accountId, name) {
+      try {
+        const result = await host.updateAccount({ accountId, name });
+        if (disposed) return result.ok;
+        if (!result.ok) {
+          refused(result.error);
+          return false;
+        }
+        toast.success(t("email.rename.saved", { address: result.account.address }));
+        await loadOverview();
+        return true;
+      } catch (error) {
+        failed(error);
+        return false;
+      }
+    },
     async setAliases(accountId, change) {
       try {
         const result = await host.updateAccount({ accountId, aliases: [...change.aliases], catchAll: change.catchAll });

@@ -40,6 +40,12 @@ export const messages = {
   "email.aliases.save": "儲存",
   "email.aliases.catchAll": "從 {domain} 的任意地址傳送",
   "email.aliases.saved": "已儲存 {address} 的別名",
+  "email.rename.menu": "重新命名電子郵件",
+  "email.rename.title": "重新命名 {address}",
+  "email.rename.description": "收件人會在 {address} 旁看到這個名稱。",
+  "email.rename.name": "名稱",
+  "email.rename.save": "儲存",
+  "email.rename.saved": "已儲存 {address} 的名稱",
 
   "email.search.label": "搜尋郵件",
   "email.search.close": "關閉搜尋",

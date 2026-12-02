@@ -39,6 +39,12 @@ export const messages = {
   "email.aliases.save": "저장",
   "email.aliases.catchAll": "{domain}의 모든 주소에서 보내기",
   "email.aliases.saved": "{address}의 별칭을 저장했어요",
+  "email.rename.menu": "메일함 이름 변경",
+  "email.rename.title": "{address} 이름 변경",
+  "email.rename.description": "받는 사람에게 {address} 옆에 이 이름이 표시됩니다.",
+  "email.rename.name": "이름",
+  "email.rename.save": "저장",
+  "email.rename.saved": "{address}의 이름을 저장했습니다",
 
   "email.search.label": "메일 검색",
   "email.search.close": "검색 닫기",

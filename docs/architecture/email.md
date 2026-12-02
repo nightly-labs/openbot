@@ -40,6 +40,9 @@ A server has at most one mailbox (`EMAIL_LIMITS.accounts`). An add while a mailb
   encrypted with the operating system's secret storage and registered for redaction when it is read
   or saved. An update that changes the IMAP or SMTP server must give the password again, so that
   the saved password never goes to a new server. A damaged file makes the store read-only, so that a save cannot overwrite it.
+- Each account has a `name` (empty when it is added). Sent mail uses it as the display name of the
+  From address. An owner or an admin changes it with "Rename mailbox" in the mailbox menu, through
+  `updateAccount`, so a joined server uses the same Team API route.
 - Each account has `aliases`: up to 50 more addresses that it can send from, as Private Email,
   Fastmail and other providers allow. An entry without `aliases` reads as no aliases. The list does
   not contain the primary address, and each address is there once (case is ignored). OpenBot does

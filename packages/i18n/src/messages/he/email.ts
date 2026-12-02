@@ -39,6 +39,12 @@ export const messages = {
   "email.aliases.save": "שמירה",
   "email.aliases.catchAll": "שליחה מכל כתובת ב-{domain}",
   "email.aliases.saved": "הכינויים של {address} נשמרו",
+  "email.rename.menu": "שינוי שם תיבת הדואר",
+  "email.rename.title": "שינוי השם של {address}",
+  "email.rename.description": "הנמענים רואים את השם הזה ליד {address}.",
+  "email.rename.name": "שם",
+  "email.rename.save": "שמירה",
+  "email.rename.saved": "השם של {address} נשמר",
 
   "email.search.label": "חיפוש בדואר",
   "email.search.close": "סגירת החיפוש",

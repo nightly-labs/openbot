@@ -39,6 +39,12 @@ export const messages = {
   "email.aliases.save": "保存",
   "email.aliases.catchAll": "{domain} の任意のアドレスから送信",
   "email.aliases.saved": "{address} のエイリアスを保存しました",
+  "email.rename.menu": "メールボックス名を変更",
+  "email.rename.title": "{address} の名前を変更",
+  "email.rename.description": "受信者には {address} の横にこの名前が表示されます。",
+  "email.rename.name": "名前",
+  "email.rename.save": "保存",
+  "email.rename.saved": "{address} の名前を保存しました",
 
   "email.search.label": "メールを検索",
   "email.search.close": "検索を閉じる",

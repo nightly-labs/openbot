@@ -39,6 +39,12 @@ export const messages = {
   "email.aliases.save": "Сохранить",
   "email.aliases.catchAll": "Отправлять с любого адреса на {domain}",
   "email.aliases.saved": "Псевдонимы {address} сохранены",
+  "email.rename.menu": "Переименовать ящик",
+  "email.rename.title": "Переименовать {address}",
+  "email.rename.description": "Получатели видят это имя рядом с {address}.",
+  "email.rename.name": "Имя",
+  "email.rename.save": "Сохранить",
+  "email.rename.saved": "Имя {address} сохранено",
 
   "email.search.label": "Поиск в почте",
   "email.search.close": "Закрыть поиск",

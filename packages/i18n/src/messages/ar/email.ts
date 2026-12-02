@@ -39,6 +39,12 @@ export const messages = {
   "email.aliases.save": "حفظ",
   "email.aliases.catchAll": "الإرسال من أي عنوان في {domain}",
   "email.aliases.saved": "تم حفظ الأسماء البديلة لـ {address}",
+  "email.rename.menu": "إعادة تسمية صندوق البريد",
+  "email.rename.title": "إعادة تسمية {address}",
+  "email.rename.description": "يرى المستلمون هذا الاسم بجانب {address}.",
+  "email.rename.name": "الاسم",
+  "email.rename.save": "حفظ",
+  "email.rename.saved": "تم حفظ اسم {address}",
 
   "email.search.label": "البحث في البريد",
   "email.search.close": "إغلاق البحث",

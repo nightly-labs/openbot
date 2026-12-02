@@ -209,6 +209,7 @@
   align-items: center;
   justify-content: space-between;
   padding-inline: 8px 2px;
+  user-select: none;
 }
 
 .email-side-title {

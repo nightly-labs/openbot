@@ -39,6 +39,12 @@ export const messages = {
   "email.aliases.save": "保存",
   "email.aliases.catchAll": "从 {domain} 的任意地址发送",
   "email.aliases.saved": "已保存 {address} 的别名",
+  "email.rename.menu": "重命名邮箱",
+  "email.rename.title": "重命名 {address}",
+  "email.rename.description": "收件人会在 {address} 旁看到这个名称。",
+  "email.rename.name": "名称",
+  "email.rename.save": "保存",
+  "email.rename.saved": "已保存 {address} 的名称",
 
   "email.search.label": "搜索邮件",
   "email.search.close": "关闭搜索",

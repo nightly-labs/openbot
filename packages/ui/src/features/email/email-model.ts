@@ -80,6 +80,7 @@ export interface EmailModel {
   detect(address: string): Promise<EmailDetectResult | null>;
   addAccount(input: EmailAccountInput): Promise<EmailErrorCode | null>;
   removeAccount(accountId: string): void;
+  renameAccount(accountId: string, name: string): Promise<boolean>;
   setAliases(accountId: string, change: { aliases: readonly string[]; catchAll: boolean }): Promise<boolean>;
   send(input: EmailSendInput, restore: () => void): void;
   openUrl(url: string): void;

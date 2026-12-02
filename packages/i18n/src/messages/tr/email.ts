@@ -39,6 +39,12 @@ export const messages = {
   "email.aliases.save": "Kaydet",
   "email.aliases.catchAll": "{domain} üzerindeki herhangi bir adresten gönder",
   "email.aliases.saved": "{address} takma adları kaydedildi",
+  "email.rename.menu": "Posta kutusunu adlandır",
+  "email.rename.title": "{address} adını değiştir",
+  "email.rename.description": "Alıcılar bu adı {address} yanında görür.",
+  "email.rename.name": "Ad",
+  "email.rename.save": "Kaydet",
+  "email.rename.saved": "{address} adı kaydedildi",
 
   "email.search.label": "E-postalarda ara",
   "email.search.close": "Aramayı kapat",

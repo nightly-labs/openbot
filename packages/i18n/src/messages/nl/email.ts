@@ -39,6 +39,12 @@ export const messages = {
   "email.aliases.save": "Opslaan",
   "email.aliases.catchAll": "Verzenden vanaf elk adres op {domain}",
   "email.aliases.saved": "Aliassen van {address} opgeslagen",
+  "email.rename.menu": "Mailbox hernoemen",
+  "email.rename.title": "{address} hernoemen",
+  "email.rename.description": "Ontvangers zien deze naam naast {address}.",
+  "email.rename.name": "Naam",
+  "email.rename.save": "Opslaan",
+  "email.rename.saved": "Naam van {address} opgeslagen",
 
   "email.search.label": "E-mail zoeken",
   "email.search.close": "Zoeken sluiten",

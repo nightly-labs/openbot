@@ -38,6 +38,12 @@ export const messages = {
   "email.aliases.save": "บันทึก",
   "email.aliases.catchAll": "ส่งจากที่อยู่ใดก็ได้ที่ {domain}",
   "email.aliases.saved": "บันทึกชื่อแทนของ {address} แล้ว",
+  "email.rename.menu": "เปลี่ยนชื่อกล่องจดหมาย",
+  "email.rename.title": "เปลี่ยนชื่อ {address}",
+  "email.rename.description": "ผู้รับจะเห็นชื่อนี้ถัดจาก {address}",
+  "email.rename.name": "ชื่อ",
+  "email.rename.save": "บันทึก",
+  "email.rename.saved": "บันทึกชื่อของ {address} แล้ว",
 
   "email.search.label": "ค้นหาอีเมล",
   "email.search.close": "ปิดการค้นหา",
