@@ -5,6 +5,7 @@ import { BRAND_ROUTE } from "../../lib/brand-page";
 import { localizedPath } from "../../lib/site-paths";
 import { LandingIcon } from "../landing/LandingIcon";
 import { useSiteChrome } from "../landing/SiteText";
+import feltLogo from "./media/felt-logo.webp";
 
 type BrandFiles = typeof import("./brand-files");
 
@@ -55,7 +56,7 @@ export function SiteLogoLink() {
           aria-label={text().home}
           onKeyDown={handleKeyDown}
         >
-          <AppLogo variant="production" class="landing-brand-logo" />
+          <img class="landing-brand-logo" src={feltLogo} alt="" width="28" height="28" decoding="async" />
           <span>OpenBot</span>
         </Link>
       </ContextMenu.Trigger>
