@@ -1,4 +1,9 @@
-import { type AgentProviderId, agentProviderName, KEY_ONLY_PROVIDERS } from "@openbot/contracts/agent-providers";
+import {
+  type AgentProviderId,
+  type AgentProviderRef,
+  agentProviderName,
+  KEY_ONLY_PROVIDERS,
+} from "@openbot/contracts/agent-providers";
 import { isNarrationItemId } from "@openbot/contracts/conversation-narration";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
@@ -112,6 +117,7 @@ import {
   answeredRequestId,
   isNoUpdateAnswer,
   isNoUpdateToolCall,
+  quietNarration,
   quietRunStepsMessage,
   quietTeammateDelivery,
   quietTeammateTurnDelivery,
@@ -908,6 +914,7 @@ export class TurnLifecycle {
     earlierGaps: readonly string[],
     awaitsTeammate: boolean,
     origin: DeliveryContext | null,
+    provider: AgentProviderRef | undefined,
   ): Effect.Effect<string | null> {
     const check = this.#hooks.checkFinish;
     if (!check) return Effect.succeed(null);
@@ -948,6 +955,7 @@ export class TurnLifecycle {
       })
       .sort((first, second) => snapshot.messages.indexOf(first) - snapshot.messages.indexOf(second))
       .map((message) => redact(message.text));
+    const turnReplies = answer.trim() ? earlierTurnReplies(snapshot.messages, turnId, provider).map(redact) : [];
     const requestTurnIds = new Set([...earlierTurnIds, turnId]);
     const completedForms = snapshot.messages.flatMap((message) => {
       const line =
@@ -973,6 +981,7 @@ export class TurnLifecycle {
       plan: plan && { ...plan, steps: plan.steps.map((step) => ({ ...step, text: redact(step.text) })) },
       answer: redact(answer),
       ...(earlierAnswers.length > 0 ? { earlierAnswers } : {}),
+      ...(turnReplies.length > 0 ? { turnReplies } : {}),
       ...(earlierGaps.length > 0 ? { earlierGaps } : {}),
       ...(completedForms.length > 0 ? { completedForms } : {}),
       continuations,
@@ -3012,6 +3021,7 @@ export class TurnLifecycle {
               proposed.earlierGaps,
               awaitsEarlierRequest,
               origin,
+              running?.client.provider ?? this.#store.get(agentId)?.provider,
             )
           : null;
       const considered =
@@ -4334,6 +4344,20 @@ function hasText(item: { text?: unknown }): boolean {
 
 function replaysStartedResult({ delivery, restartedResult, restartedTurnId }: DeliveryContext): boolean {
   return restartedResult === true && restartedTurnId !== undefined && answeredRequestId(delivery) !== null;
+}
+
+function earlierTurnReplies(
+  messages: readonly ConversationMessage[],
+  turnId: string,
+  provider: AgentProviderRef | undefined,
+): string[] {
+  const answer = latestTurnAnswer(messages, turnId);
+  const narration = quietNarration(provider);
+  return messages
+    .filter(
+      (message) => message.turnId === turnId && message !== answer && (isAgentAnswer(message) || narration(message)),
+    )
+    .map((message) => message.text);
 }
 
 function showsOutput(message: ConversationMessage): boolean {
