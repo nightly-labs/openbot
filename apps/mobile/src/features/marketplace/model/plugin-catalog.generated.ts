@@ -8667,38 +8667,6 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
-    slug: "ynab",
-    name: "YNAB",
-    tagline: "Budget and spending review",
-    description:
-      "YNAB lets agents read the budgets, categories, accounts, and transactions of the signed-in account, so they can answer questions about spending and plans. Each user signs in to their own YNAB account through the browser.",
-    category: "productivity",
-    creatorName: "YNAB",
-    version: "1.0.0",
-    prompts: [
-      { id: "prompt-overspent", text: "Which categories are overspent this month?" },
-      { id: "prompt-dining", text: "How much did I spend on dining out in each of the last three months?" },
-      { id: "prompt-uncategorized", text: "List transactions from the last two weeks that have no category." },
-    ],
-    websiteUrl: "https://www.ynab.com",
-    privacyPolicyUrl: "https://www.ynab.com/privacy-policy",
-    termsUrl: "https://www.ynab.com/terms",
-    featured: false,
-    apps: [
-      {
-        id: "app-ynab-mcp",
-        name: "YNAB",
-        description: "Budget, category, and transaction lookup, over YNAB's MCP server with browser sign-in.",
-        server: {
-          name: "ynab",
-          transport: "http",
-          url: "https://api.ynab.com/mcp",
-          auth: [{ id: "ynab-oauth", kind: "link", label: "Sign in" }],
-        },
-      },
-    ],
-  },
-  {
     slug: "you",
     name: "You.com",
     tagline: "Web search and research",
