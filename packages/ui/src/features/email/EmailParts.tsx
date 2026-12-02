@@ -2,19 +2,50 @@ import type { EmailPerson, EmailTag } from "@openbot/contracts/ipc";
 import { Check, Folder, FolderOpen, LabelTooltip, LabelTooltipTrigger } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { For, Show, untrack } from "solid-js";
+import { createContext, createSignal, For, Show, untrack, useContext } from "solid-js";
 import { hueOf, initials, senderName } from "./email-model";
 import type { EmailViewState } from "./email-state";
 
+export type SenderPictures = (address: string) => readonly string[];
+
+export interface SenderPictureSource {
+  list: SenderPictures;
+  fail: (url: string) => void;
+}
+
+const NO_PICTURES: SenderPictureSource = { list: () => [], fail: () => undefined };
+
+export const SenderPicturesContext = createContext<SenderPictureSource>(NO_PICTURES);
+
 export function SenderMark(props: { person: EmailPerson; size?: "sm" | "lg" }) {
+  const pictures = useContext(SenderPicturesContext);
+  const [loaded, setLoaded] = createSignal<string | null>(null);
+  const picture = () => pictures.list(props.person.address)[0];
+  const pictureShown = () => picture() !== undefined && picture() === loaded();
   return (
     <span
       class="email-mark"
       data-size={props.size ?? "sm"}
+      data-picture={pictureShown() ? "" : undefined}
       style={{ "--email-mark-hue": String(hueOf(props.person.address.toLowerCase())) }}
       aria-hidden="true"
     >
-      {initials(senderName(props.person)) || props.person.address.slice(0, 1).toUpperCase()}
+      <Show when={!pictureShown()}>
+        {initials(senderName(props.person)) || props.person.address.slice(0, 1).toUpperCase()}
+      </Show>
+      <Show when={picture()} keyed>
+        {(url) => (
+          <img
+            src={url}
+            alt=""
+            decoding="async"
+            referrerpolicy="no-referrer"
+            hidden={loaded() !== url}
+            onLoad={() => setLoaded(url)}
+            onError={() => pictures.fail(url)}
+          />
+        )}
+      </Show>
     </span>
   );
 }
