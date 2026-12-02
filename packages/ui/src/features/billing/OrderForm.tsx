@@ -268,16 +268,39 @@ function PlanSpecs(props: { plan: HostedServerCatalogPlan; children: JSX.Element
     { label: t("billing.order.server.specs.vcpu"), value: format.number(machine().vcpu) },
     {
       label: t("billing.order.server.specs.memory"),
-      value: t("billing.order.server.specs.size", { size: machine().memoryGb }),
+      value: t("billing.order.server.specs.size", { size: format.number(machine().memoryGb) }),
     },
     {
       label: t("billing.order.server.specs.storage"),
-      value: t("billing.order.server.specs.size", { size: props.plan.diskGb }),
+      value: t("billing.order.server.specs.size", { size: format.number(props.plan.diskGb) }),
     },
   ];
+  const [open, setOpen] = createSignal(false);
+  let trigger: HTMLElement | undefined;
+  const keyboardFocusInside = () => trigger?.querySelector(":focus-visible") != null;
   return (
-    <Tooltip.Root placement="right" gutter={12} openDelay={150} closeDelay={0}>
-      <Tooltip.Trigger as="div" class="order-form-specs-trigger">
+    <Tooltip.Root
+      open={open()}
+      onOpenChange={(next: boolean) => setOpen(next || keyboardFocusInside())}
+      placement="right"
+      gutter={12}
+      openDelay={150}
+      closeDelay={0}
+    >
+      <Tooltip.Trigger
+        as="div"
+        ref={(element: HTMLElement) => {
+          trigger = element;
+        }}
+        class="order-form-specs-trigger"
+        onFocusIn={() => {
+          if (keyboardFocusInside()) setOpen(true);
+        }}
+        onFocusOut={() => setOpen(false)}
+        onKeyDown={(event: KeyboardEvent) => {
+          if (event.key === "Escape") setOpen(false);
+        }}
+      >
         {props.children}
       </Tooltip.Trigger>
       <Tooltip.Portal>
