@@ -293,7 +293,8 @@ function describeProbeFailure(
     const described = describeSignInChallenge(config.url, challenge.url, signInPlace);
     if (described) return described;
   }
-  return describeMcpError(error, config);
+  const signInFailed = signIn?.exchangeFailed() || signIn?.registrationFailed();
+  return describeMcpError(error, config, (signInFailed && signIn?.signInServerHost()) || mcpServerHost(config));
 }
 
 function refusesSignedInAccount(
@@ -645,8 +646,8 @@ function serverOutput(error: McpServerExit, config: McpServerConfig): string {
   return `…${output.slice(-MCP_STDERR_SHOWN).replace(/^[\uDC00-\uDFFF]/u, "")}`;
 }
 
-function describeMcpError(error: unknown, config: McpServerConfig): string {
-  const described = describeMcpErrorText(error, config);
+function describeMcpError(error: unknown, config: McpServerConfig, host = mcpServerHost(config)): string {
+  const described = describeMcpErrorText(error, config, host);
   const bridgeUrl = mcpRemoteBridgeUrl(config);
   if (
     bridgeUrl === null ||
@@ -656,7 +657,7 @@ function describeMcpError(error: unknown, config: McpServerConfig): string {
   return sourceText("error.backend.mcpRemoteBridge", { reason: described, url: bridgeUrl });
 }
 
-function describeMcpErrorText(error: unknown, config: McpServerConfig): string {
+function describeMcpErrorText(error: unknown, config: McpServerConfig, host: string | null): string {
   if (error instanceof McpTimeout)
     return sourceText("error.backend.mcpServerNoAnswer", { seconds: Math.round(error.timeoutMs / 1000) });
   if (error instanceof UnauthorizedError) return sourceText("error.backend.mcpSignInNotAccepted");
@@ -672,7 +673,7 @@ function describeMcpErrorText(error: unknown, config: McpServerConfig): string {
   if (config.id === GITHUB_CONNECTOR_MCP_SERVER_ID && isGitHubToolServerUnreachable(error))
     return GITHUB_TOOL_SERVER_UNREACHABLE;
   const status = httpStatus(error);
-  if (status !== null) return httpStatusMessage(status, config);
+  if (status !== null) return httpStatusMessage(status, host);
   if (config.transport === "http" && isNetworkFailure(error)) return sourceText("error.backend.mcpServerUnreachable");
   if (config.transport === "http" && error instanceof McpInitializeUnreadable)
     return hasCredentialHeader(config)
@@ -804,12 +805,15 @@ function isRegistrationRefusal(error: unknown, signIn: McpSignIn): boolean {
   return isAccessRefusal(httpStatus(error));
 }
 
-function httpStatusMessage(status: number, config: McpServerConfig): string {
+function httpStatusMessage(status: number, host: string | null): string {
   if (isAccessRefusal(status)) return sourceText("error.backend.mcpServerHttpCredentials", { status });
   if (status === 404 || status === 410) return sourceText("error.backend.mcpServerHttpUrl", { status });
-  const host = config.transport === "http" ? URL.parse(config.url)?.hostname : undefined;
   if (status >= 500 && host) return sourceText("error.backend.mcpServerTemporaryFailure", { host });
   return `The server answered ${status}.`;
+}
+
+function mcpServerHost(config: McpServerConfig): string | null {
+  return config.transport === "http" ? (URL.parse(config.url)?.hostname ?? null) : null;
 }
 
 function httpStatus(error: unknown): number | null {
