@@ -26,6 +26,12 @@ const LOAD_ERRORS: Readonly<Partial<Record<string, (sessionId: string) => AcpErr
       details: "create_acp_agent: Failed to load the resumed session's node headers: database disk image is malformed",
     },
   }),
+  "unreadable-store": () => ({
+    code: -31002,
+    message:
+      "Invalid Unified session store: 1 validation error for RuntimeStateV3\ncore_plugins.1.capabilities.skills.0.name\n  Value error, skill name must be an Agent Skill name or a Runtime-qualified namespace:name alias [type=value_error, input_value='vibe-security:code-review-changes', input_type=str]",
+  }),
+  "other-31002": () => ({ code: -31002, message: "Invalid API key. Please check your API key and try again." }),
   "invalid-id": (sessionId) => ({
     code: -32603,
     message: "Internal error",

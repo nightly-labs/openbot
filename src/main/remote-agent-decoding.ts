@@ -14,6 +14,7 @@ import type {
   DraftAttachment,
   DuplicateAgentResult,
   InstalledSkill,
+  LibrarySkill,
   ProviderUsageResetOutcome,
   ProviderUsageResets,
   QueuedMessageReceipt,
@@ -29,6 +30,7 @@ import {
   decodeHostAnalytics,
   decodeHostProviderAccounts,
   decodeInstalledSkills,
+  decodeLibrarySkillList,
   decodeProviderUsageResetOutcome,
   decodeProviderUsageResets,
   decodeUsageCredits,
@@ -260,6 +262,10 @@ export function decodeAgentSummaries(value: unknown): ClientAgentSummary[] {
 
 export function decodeInstalledSkillsFromHost(value: unknown): InstalledSkill[] {
   return decodeInstalledSkills(value);
+}
+
+export function decodeLibrarySkillsFromHost(value: unknown): LibrarySkill[] {
+  return decodeLibrarySkillList(value);
 }
 
 export function decodeGithubSkillSourceFromHost(value: unknown): GithubSkillSource {
