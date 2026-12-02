@@ -14,6 +14,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.planStopDetail": "Plan mode turns off, and the agent waits for your next message.",
   "status.agent.claudeWriteOutside":
     "Write {path}, outside the agent's workspace, the shared folder and the temporary folders.",
+  "status.agent.claudeWrite": "Change the file {path}.",
   "status.agent.contextCleared": "Context cleared. A new chat starts here.",
   "status.agent.instructionsChanged": "Updated its instructions",
   "status.agent.modelSwitchedForLimit": "Usage limit reached. Switched to {model}.",

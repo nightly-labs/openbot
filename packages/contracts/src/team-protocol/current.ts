@@ -330,6 +330,7 @@ export const MCP_ACCOUNTS_CAPABILITY = "mcp-accounts-v1";
 export const MCP_MEMBER_ACCESS_CAPABILITY = "mcp-member-access-v1";
 export const TEAM_MEMBER_LEAVE_CAPABILITY = "member-leave-v1";
 export const TEAM_QUEUE_WINDOW_CAPABILITY = "queue-window-v1";
+export const CLAUDE_ASK_FIRST_CAPABILITY = "claude-ask-first-v1";
 export {
   ACP_REGISTRY_CAPABILITY,
   AGENT_ACCESS_CAPABILITY,
@@ -930,6 +931,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY, V10],
   [EMAIL_CAPABILITY, V10],
   [NEAR_WALLET_CAPABILITY, V10],
+  [CLAUDE_ASK_FIRST_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

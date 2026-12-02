@@ -4,6 +4,7 @@ import type { messages as source } from "../../en/status/agent";
 export const messages = {
   "status.agent.claudeWriteOutside":
     "In {path} schreiben, außerhalb des Agentenarbeitsbereichs, des geteilten Ordners und der temporären Ordner.",
+  "status.agent.claudeWrite": "Die Datei {path} ändern.",
   "status.agent.contextCleared": "Kontext geleert. Hier beginnt ein neuer Chat.",
   "status.agent.instructionsChanged": "Hat seine Anweisungen aktualisiert",
   "status.agent.modelSwitchedForLimit": "Nutzungslimit erreicht. Zu {model} gewechselt.",

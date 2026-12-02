@@ -20,6 +20,7 @@ import {
   type MobileAgent,
   type MobileServer,
   useMobileWorkspaceActions,
+  useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SaveError } from "@/shared/components/save-error";
@@ -57,6 +58,7 @@ export function AgentAccessFields({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { queryKey, settings } = useAgentAdminSettings(agent, server, available);
+  const asksClaudeFirst = useMobileWorkspaceSelector((state) => state.asksClaudeFirst(agent.serverId));
   if (!settings) return null;
   const current = agentPermissionLevel(settings);
   const locked = settings.autoApproveLocked;
@@ -109,7 +111,7 @@ export function AgentAccessFields({
           trailing={
             <SettingsPicker<AgentPermissionLevel>
               value={current}
-              options={agentPermissionLevels(agent.provider, current).map((level) => ({
+              options={agentPermissionLevels(agent.provider, current, asksClaudeFirst).map((level) => ({
                 value: level,
                 label: t(PERMISSION_LABEL[level]),
               }))}

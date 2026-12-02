@@ -20,6 +20,7 @@ import {
 import { CHAT_COLORS_CAPABILITY } from "@openbot/contracts/team-protocol/chat-colors-v1";
 import { CHAT_HISTORY_CAPABILITY, CHAT_HISTORY_ROUTES } from "@openbot/contracts/team-protocol/chat-history-v1";
 import { CONTEXT_RESET_CAPABILITY, CONTEXT_RESET_ROUTES } from "@openbot/contracts/team-protocol/context-reset-v1";
+import { CLAUDE_ASK_FIRST_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import { runTeamEffect } from "@openbot/team-client";
 import { bytesToBase64 } from "@openbot/team-client/base64";
@@ -40,6 +41,8 @@ export function createAgentSettingsApi(request: TeamApiRequest, capabilities: re
   const send = (method: string, path: string, body?: TeamProtocolV2Json) => request(method, path, ignore, body);
 
   return {
+    claudeAsksFirst: has(CLAUDE_ASK_FIRST_CAPABILITY),
+
     async catalog(): Promise<{ models: ClientAgentModelOption[]; status: AgentStatus }> {
       const [models, status] = await Promise.all([
         request("GET", TEAM_API_ROUTES.agents.models, decodeModels),

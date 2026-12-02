@@ -111,8 +111,15 @@ SolidJS, provider, Cloudflare, and application code; and the account server to d
   Workspace only agent keeps its card; a Computer Use tool does not. OpenBot keeps Codex's `approvalPolicy`
   at `on-request`, because `never` denies MCP tool calls and rejects elicitations. At Ask first
   (`codexApprovalPolicy`) it sends `untrusted`: with no sandbox, `on-request` asks before almost no
-  command, and `untrusted` asks before each command and file change. Other questions, MCP
-  forms and sign-in requests, and browser takeovers remain interactive.
+  command, and `untrusted` asks before each command and file change. Claude reads the same
+  `approvalPolicy` at thread start, resume and turn start (`ThreadConfig.asksFirst`, not part of the
+  query key, so a level change does not restart the query). At `untrusted`, a `PreToolUse` hook
+  answers "ask" for `Bash`, `PowerShell`, `Write`, `Edit`, `MultiEdit` and `NotebookEdit`, so the user's own Claude
+  allow rules cannot skip the question, and `canUseTool` sends a command or file-change approval.
+  Hosts that do this advertise `claude-ask-first-v1`; a client shows Ask first for a Claude agent on
+  a joined server only with that capability, or when the agent is already at Ask first
+  (`agentPermissionLevels`). `scripts/claude-ask-first-e2e.ts` checks it with the real Claude CLI.
+  Other questions, MCP forms and sign-in requests, and browser takeovers remain interactive.
 - A Workspace only agent can change files in its workspace, the shared folder, and the folders that the
   user added (`AgentSummary.additionalFolders`, in `agent_json`, real paths, at most 32). One function,
   `workspaceWritableRoots`, gives these roots to every provider sandbox, and the agent's developer

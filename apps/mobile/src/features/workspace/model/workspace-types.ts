@@ -609,6 +609,7 @@ export interface MobileWorkspaceContextValue {
   testMcpServer: (config: McpServerConfig, serverId: string) => Promise<McpTestResult>;
   canRelayMcpSignIn: (serverId: string) => boolean;
   macAppsUnavailable: (serverId: string) => boolean;
+  asksClaudeFirst: (serverId: string) => boolean;
   hostLoadsPluginCatalog: (serverId: string) => boolean;
   canEditUiBlockPreview: (serverId: string) => boolean;
   mcpSignInRelay: (serverId: string) => McpSignInRelay;
@@ -964,6 +965,7 @@ type ServerCheckKey =
   | "canManageMcpServers"
   | "canRelayMcpSignIn"
   | "macAppsUnavailable"
+  | "asksClaudeFirst"
   | "hostLoadsPluginCatalog"
   | "canEditUiBlockPreview"
   | "canManageMcpAccess"

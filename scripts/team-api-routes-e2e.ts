@@ -291,6 +291,7 @@ import {
 import {
   AGENT_HIDDEN_WORK_CAPABILITY,
   CHANNEL_PAGE_TASKS_CAPABILITY,
+  CLAUDE_ASK_FIRST_CAPABILITY,
   decodeTeamProtocolSupportExpanded,
   TEAM_CURRENT_CAPABILITIES,
   TEAM_HISTORY_EXTENT_CAPABILITY,
@@ -4366,6 +4367,13 @@ try {
         (process.platform !== "darwin") &&
         !list(field(hiddenWorkV8.body, "capabilities")).includes(MAC_APPS_LIMIT_CAPABILITY),
       { platform: process.platform, v9: summary(hiddenWorkV9) },
+    );
+    const claudeAskFirstV10 = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    check(
+      "the host advertises claude-ask-first-v1 to a protocol 10 peer and not to a protocol 9 peer",
+      list(field(claudeAskFirstV10.body, "capabilities")).includes(CLAUDE_ASK_FIRST_CAPABILITY) &&
+        !list(field(hiddenWorkV9.body, "capabilities")).includes(CLAUDE_ASK_FIRST_CAPABILITY),
+      { v10: summary(claudeAskFirstV10) },
     );
     check(
       "the host advertises ui-block-preview-edit to a protocol 9 peer only",
