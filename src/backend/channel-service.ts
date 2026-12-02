@@ -873,7 +873,7 @@ export class ChannelService {
         const resumedParents = [
           ...new Map(
             continued
-              .flatMap((item) => resumedStoppedAncestors(allTasks, item))
+              .flatMap((item) => resumedStoppedBranch(allTasks, item))
               .filter((item) => !continued.some((entry) => entry.id === item.id))
               .map((item) => [item.id, item]),
           ).values(),
@@ -1590,7 +1590,7 @@ export class ChannelService {
                             error: "The parent request changed.",
                           }),
                         ),
-                      ...resumedStoppedAncestors(channelTasks, existing),
+                      ...resumedStoppedBranch(channelTasks, existing),
                       { ...task, state: "cancelled" },
                       {
                         ...existing,
@@ -4133,20 +4133,36 @@ function chatResumedAssignmentCount(task: ChannelTask): number {
   return task.id === task.rootTaskId && task.error === CHANNEL_ASSIGNMENT_LIMIT_ERROR ? 0 : task.assignmentCount;
 }
 
-function resumedStoppedAncestors(tasks: readonly ChannelTask[], task: ChannelTask): ChannelTask[] {
+function resumedStoppedBranch(tasks: ChannelTask[], task: ChannelTask): ChannelTask[] {
   const parentOf = (item: ChannelTask) =>
     item.parentTaskId ? tasks.find((other) => other.id === item.parentTaskId) : undefined;
-  const resumed: ChannelTask[] = [];
-  for (let above = parentOf(task); above; above = parentOf(above))
-    if (above.state === "paused" || above.state === "failed")
-      resumed.push({
-        ...above,
-        state: "queued",
-        error: null,
-        revision: above.revision + 1,
-        assignmentCount: chatResumedAssignmentCount(above),
-      });
-  return resumed;
+  const ancestors: ChannelTask[] = [];
+  for (let above = parentOf(task); above; above = parentOf(above)) ancestors.push(above);
+  const root = ancestors.at(-1);
+  const own = new Set(descendants(tasks, task.id).map((item) => item.id));
+  const stoppedByLimit =
+    root?.error === CHANNEL_ASSIGNMENT_LIMIT_ERROR
+      ? tasks.filter(
+          (item) =>
+            item.rootTaskId === root.id &&
+            item.state === "paused" &&
+            item.error === CHANNEL_ASSIGNMENT_LIMIT_ERROR &&
+            !own.has(item.id),
+        )
+      : [];
+  const stopped = [
+    ...ancestors.filter((item) => item.state === "paused" || item.state === "failed"),
+    ...stoppedByLimit,
+  ];
+  return [...new Map(stopped.map((item) => [item.id, item])).values()].map(
+    (item): ChannelTask => ({
+      ...item,
+      state: "queued",
+      error: null,
+      revision: item.revision + 1,
+      assignmentCount: chatResumedAssignmentCount(item),
+    }),
+  );
 }
 
 function lateResultId(assignment: ChannelAssignment, turnId: string): string {

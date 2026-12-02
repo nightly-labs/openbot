@@ -32,10 +32,11 @@ interface CaseReport {
 interface Report {
   continueRoot: CaseReport | null;
   replyToSubtask: CaseReport | null;
+  siblingState: string | null;
   passed: boolean;
   failure?: string;
 }
-const report: Report = { continueRoot: null, replyToSubtask: null, passed: false };
+const report: Report = { continueRoot: null, replyToSubtask: null, siblingState: null, passed: false };
 
 const agent = (id: string, name: string): AgentSummary => ({
   id,
@@ -149,6 +150,12 @@ try {
       revision: 1,
       assignmentCount: 0,
     };
+    const sibling: ChannelTask = {
+      ...subtask,
+      id: randomUUID(),
+      ownerAgentId: lead.id,
+      instruction: "Check the launch date.",
+    };
     const messageId = randomUUID();
     const subtaskMessage: ChannelMessage = {
       id: messageId,
@@ -172,15 +179,22 @@ try {
           state: "paused",
           error: CHANNEL_ASSIGNMENT_LIMIT_ERROR,
           revision: root.revision + 1,
-          dependencies: [subtask.id],
+          dependencies: [subtask.id, sibling.id],
           assignmentCount: CHANNEL_ASSIGNMENT_LIMIT,
         },
         subtask,
+        sibling,
       ],
       assignments: [{ ...leadTurn, state: "completed" }],
       messages: [subtaskMessage],
     });
-    return { channelId, rootId: root.id, subtaskId: subtask.id, subtaskMessageId: messageId };
+    return {
+      channelId,
+      rootId: root.id,
+      subtaskId: subtask.id,
+      siblingId: sibling.id,
+      subtaskMessageId: messageId,
+    };
   };
 
   const send = (channelId: string, text: string, replyToMessageId: string | null) =>
@@ -232,6 +246,9 @@ try {
   report.replyToSubtask = await outcome(second.channelId, second.rootId, second.subtaskId);
   assert.equal(report.replyToSubtask.rootState, "queued", "The root stayed stopped after a reply to its subtask.");
   assert.equal(report.replyToSubtask.rootAssignmentCount, 0, "A reply to a subtask kept the assignment count.");
+  report.siblingState =
+    service.store.tasks(second.channelId).find((task) => task.id === second.siblingId)?.state ?? null;
+  assert.notEqual(report.siblingState, "paused", "A sibling that the limit stopped stayed stopped, so the root waits.");
   report.passed = true;
 } catch (error) {
   report.failure = error instanceof Error ? error.message : String(error);
