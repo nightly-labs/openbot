@@ -107,10 +107,19 @@ function providerWithoutModelsText(provider: AgentProvider, statuses: readonly P
   const row = statuses.find((candidate) => candidate.id === provider);
   if (row && !providerCanRun(provider, statuses)) {
     if (row.off) return sourceText("error.agent.providerOff", { provider: name, settings: FIX_IN });
-    if (row.message)
-      return sourceText("error.agent.providerNotReady", { provider: name, reason: row.message, settings: FIX_IN });
+    const message = row.message?.trim();
+    if (message)
+      return sourceText("error.agent.providerNotReady", {
+        provider: name,
+        reason: asSentence(message),
+        settings: FIX_IN,
+      });
   }
   return sourceText("error.agent.providerNotListed", { provider: name });
+}
+
+function asSentence(text: string): string {
+  return /[.!?]$/u.test(text) ? text : `${text}.`;
 }
 
 export function requireRunnableChange(
