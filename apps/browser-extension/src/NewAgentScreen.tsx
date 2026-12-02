@@ -4,6 +4,7 @@ import {
   createFirstAgentDraft,
   FIRST_AGENT_SUGGESTIONS,
   type FirstAgentDraft,
+  type FirstAgentHost,
   FirstAgentSetup,
 } from "@openbot/ui/features/agents/FirstAgentSetup";
 import { useText } from "@openbot/ui/text";
@@ -12,6 +13,7 @@ import type { Workspace } from "./workspace";
 
 export function NewAgentScreen(props: {
   workspace: Workspace;
+  host?: FirstAgentHost | undefined;
   onClose: () => void;
   onCreated: (agentId: string) => void;
 }) {
@@ -88,6 +90,7 @@ export function NewAgentScreen(props: {
     <div class="ext-form-screen ext-new-agent">
       <FirstAgentSetup
         value={state.draft}
+        host={props.host}
         suggestions={FIRST_AGENT_SUGGESTIONS}
         mode="additional"
         submitting={state.busy}
