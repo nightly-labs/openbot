@@ -553,9 +553,9 @@ export const messages = {
   "error.provider.modelServiceRefusedReason":
     "Der Modelldienst hat die Anfrage abgelehnt: {reason}. Wähle ein anderes Modell oder prüfe deinen Zugriff auf dieses Modell beim Dienst.",
   "error.provider.openrouterGuardrailBlocked":
-    "Der Prompt-Injection-Schutz von OpenRouter hat die Anfrage blockiert. Dein Schlüssel funktioniert. Stelle auf openrouter.ai Prompt injection detection auf Flag oder Off. Der Chat behält den Text, klicke also auf + am Nachrichtenfeld und wähle Neuer Chat.",
+    "Der Prompt-Injection-Schutz von OpenRouter hat die Anfrage blockiert. Dein Schlüssel funktioniert. Stelle auf openrouter.ai Prompt injection detection auf Flag oder Off. Der Chat behält den Text, starte also in den Einstellungen des Agenten einen Neuer Chat.",
   "error.provider.openrouterGuardrailBlockedPatterns":
-    "Der Prompt-Injection-Schutz von OpenRouter hat die Anfrage blockiert. Dein Schlüssel funktioniert. Stelle auf openrouter.ai Prompt injection detection auf Flag oder Off. Der Chat behält den Text, klicke also auf + am Nachrichtenfeld und wähle Neuer Chat.\nMuster: {patterns}",
+    "Der Prompt-Injection-Schutz von OpenRouter hat die Anfrage blockiert. Dein Schlüssel funktioniert. Stelle auf openrouter.ai Prompt injection detection auf Flag oder Off. Der Chat behält den Text, starte also in den Einstellungen des Agenten einen Neuer Chat.\nMuster: {patterns}",
   "error.provider.messageTooLarge":
     "OpenBot hat {provider} gestoppt, da eine Nachricht mit mehr als {limit} MB gesendet wurde.",
   "error.provider.customAgentIdInvalid":

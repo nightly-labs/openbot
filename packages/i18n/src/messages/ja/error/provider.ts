@@ -552,9 +552,9 @@ export const messages = {
   "error.provider.modelServiceRefusedReason":
     "モデルサービスがリクエストを拒否しました: {reason}。別のモデルを選択するか、サービスでこのモデルへのアクセス権を確認してください。",
   "error.provider.openrouterGuardrailBlocked":
-    "OpenRouter のプロンプトインジェクション対策がこのリクエストをブロックしました。キーは有効です。openrouter.ai で Prompt injection detection を Flag または Off にしてください。このチャットにはブロックされたテキストが残るため、メッセージ欄の横の + をクリックし、新しいチャットを選んでください。",
+    "OpenRouter のプロンプトインジェクション対策がこのリクエストをブロックしました。キーは有効です。openrouter.ai で Prompt injection detection を Flag または Off にしてください。このチャットにはブロックされたテキストが残るため、エージェントの設定で新しいチャットを始めてください。",
   "error.provider.openrouterGuardrailBlockedPatterns":
-    "OpenRouter のプロンプトインジェクション対策がこのリクエストをブロックしました。キーは有効です。openrouter.ai で Prompt injection detection を Flag または Off にしてください。このチャットにはブロックされたテキストが残るため、メッセージ欄の横の + をクリックし、新しいチャットを選んでください。\nパターン: {patterns}",
+    "OpenRouter のプロンプトインジェクション対策がこのリクエストをブロックしました。キーは有効です。openrouter.ai で Prompt injection detection を Flag または Off にしてください。このチャットにはブロックされたテキストが残るため、エージェントの設定で新しいチャットを始めてください。\nパターン: {patterns}",
   "error.provider.messageTooLarge":
     "{limit} MB を超えるメッセージを送信したため、OpenBot は {provider} を停止しました。",
   "error.provider.customAgentIdInvalid":
