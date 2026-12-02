@@ -662,25 +662,52 @@ const inspectSourceEffect = Effect.fn("Attachments.inspectSource")(function* (
   return { path, size: metadata.size };
 });
 
+const NAME_UNITS = 180;
+const NAME_BYTES = 240;
+const ARCHIVE_SEGMENT_UNITS = 120;
+const INVISIBLE_FORMAT_CHARACTERS = /(?![‌‍])\p{Cf}/gu;
+const UNSAFE_NAME_CHARACTERS = /[\p{Cc}\p{Zl}\p{Zp}<>:"/\\|?*]+/gu;
+const EDGE_DOTS_AND_SPACES = /^[.\s]+|[.\s]+$/gu;
+const WINDOWS_DEVICE_NAME = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)/iu;
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
 function sanitizeName(path: string): string {
-  const value = basename(path)
-    .replace(/[^\p{L}\p{M}\p{N}._ -]+/gu, "-")
-    .replace(/^\.+/, "")
-    .trim();
-  if (!value) return "attachment";
-  const extension = extname(value);
-  if (!extension || extension.length >= 180) return value.slice(0, 180);
-  const stem = value.slice(0, -extension.length);
-  return `${stem.slice(0, 180 - extension.length)}${extension}`;
+  return safeName(path, NAME_UNITS, NAME_BYTES) || "attachment";
 }
 
 function safeArchiveSegment(value: string): string {
-  return (
-    basename(value)
-      .replace(/[^\p{L}\p{M}\p{N}._ -]+/gu, "-")
-      .replace(/^\.+/, "")
-      .slice(0, 120) || "item"
-  );
+  return safeName(value, ARCHIVE_SEGMENT_UNITS, NAME_BYTES) || "item";
+}
+
+function safeName(path: string, units: number, bytes: number): string {
+  const cleaned = basename(path)
+    .replace(INVISIBLE_FORMAT_CHARACTERS, "")
+    .replace(UNSAFE_NAME_CHARACTERS, "-")
+    .replace(EDGE_DOTS_AND_SPACES, "");
+  const value = limitName(cleaned, units, bytes).replace(EDGE_DOTS_AND_SPACES, "");
+  return WINDOWS_DEVICE_NAME.test(value) ? `_${value}` : value;
+}
+
+function limitName(value: string, units: number, bytes: number): string {
+  if (fitsName(value, units, bytes)) return value;
+  const extension = extname(value);
+  const extensionBytes = Buffer.byteLength(extension);
+  if (!extension || extension.length >= units || extensionBytes >= bytes) return cutGraphemes(value, units, bytes);
+  const stem = cutGraphemes(value.slice(0, -extension.length), units - extension.length, bytes - extensionBytes);
+  return `${stem}${extension}`;
+}
+
+function cutGraphemes(value: string, units: number, bytes: number): string {
+  let result = "";
+  for (const { segment } of graphemes.segment(value)) {
+    if (!fitsName(result + segment, units, bytes)) break;
+    result += segment;
+  }
+  return result;
+}
+
+function fitsName(value: string, units: number, bytes: number): boolean {
+  return value.length <= units && Buffer.byteLength(value) <= bytes;
 }
 
 function uniqueName(name: string, used: Set<string>): string {
