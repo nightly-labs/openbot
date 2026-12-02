@@ -104,7 +104,6 @@ export const messages = {
   "mobile.server.hosted.intro.description":
     "컴퓨터가 꺼져 있어도 클라우드 서버가 에이전트와 루틴을 실행해요. OpenBot이 설정하고 계속 실행 상태를 유지해요.",
   "mobile.server.hosted.yourServers": "내 서버",
-  "mobile.server.hosted.soldOut": "품절",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · {date} 종료",
   "mobile.server.hosted.serverDataKept": "{plan} · 데이터 보관: {date}까지",

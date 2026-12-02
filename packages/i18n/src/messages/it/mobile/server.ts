@@ -104,7 +104,6 @@ export const messages = {
   "mobile.server.hosted.intro.description":
     "Un server cloud esegue i tuoi agenti e le tue routine quando il computer è spento. OpenBot lo configura e lo mantiene in funzione.",
   "mobile.server.hosted.yourServers": "I tuoi server",
-  "mobile.server.hosted.soldOut": "Esaurito",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Termina il {date}",
   "mobile.server.hosted.serverDataKept": "{plan} · Dati conservati fino al {date}",

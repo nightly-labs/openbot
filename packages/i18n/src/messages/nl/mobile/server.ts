@@ -104,7 +104,6 @@ export const messages = {
   "mobile.server.hosted.intro.description":
     "Een cloudserver voert je agents en routines uit als je computer uit staat. OpenBot zet hem op en houdt hem draaiende.",
   "mobile.server.hosted.yourServers": "Je servers",
-  "mobile.server.hosted.soldOut": "Uitverkocht",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Eindigt op {date}",
   "mobile.server.hosted.serverDataKept": "{plan} · Gegevens bewaard tot {date}",

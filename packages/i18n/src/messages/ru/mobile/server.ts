@@ -124,7 +124,6 @@ export const messages = {
   "mobile.server.hosted.intro.description":
     "Облачный сервер выполняет ваших агентов и регулярные задачи, когда компьютер выключен. OpenBot настраивает его и поддерживает в рабочем состоянии.",
   "mobile.server.hosted.yourServers": "Ваши серверы",
-  "mobile.server.hosted.soldOut": "Распродано",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Заканчивается {date}",
   "mobile.server.hosted.serverDataKept": "{plan} · Данные хранятся до {date}",

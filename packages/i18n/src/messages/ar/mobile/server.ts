@@ -132,7 +132,6 @@ export const messages = {
   "mobile.server.hosted.intro.description":
     "يشغّل الخادم السحابي وكلاءك ومهامك الدورية عندما يكون حاسوبك مطفأً. يُعدّه OpenBot ويُبقيه قيد التشغيل.",
   "mobile.server.hosted.yourServers": "خوادمك",
-  "mobile.server.hosted.soldOut": "نفدت الكمية",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · تنتهي في {date}",
   "mobile.server.hosted.serverDataKept": "{plan} · البيانات محفوظة حتى {date}",
