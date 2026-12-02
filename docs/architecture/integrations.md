@@ -152,6 +152,7 @@ probe are not changed.
 | Refused with 403 | A `Host` that is not `127.0.0.1:<port>` or `localhost:<port>`, an unknown path, a wrong bearer. |
 | Upstream | The row's URL and its headers, with the current token. The provider's `Authorization` and cookies are not sent. Only same-origin 307 and 308 redirects are followed, at most 3. |
 | Server answers 401 | One `McpOAuth.refreshAccessToken`, then one retry with the new token. |
+| Request size | A POST body is kept in memory, so the retry after a 401 and a redirect send it again. One body can be at most 64 MB, and all bodies that the proxy holds at the same time at most 128 MB. A larger `Content-Length` is refused before the body is kept. The proxy reads a refused body to its end, then answers JSON-RPC error `-32000` (`error.backend.mcpOAuthRequestTooLarge` or `error.backend.mcpOAuthProxyBusy`) with the request id, or 413 when it cannot find the id. The server's own size refusal comes back unchanged. |
 | No sign-in | Each request gets JSON-RPC error `-32001`, notifications get 202, GET and DELETE get 405. The proxy never answers 401, so the provider does not start its own sign-in. |
 | Server not reached | 502 with JSON-RPC error `-32603`. |
 
