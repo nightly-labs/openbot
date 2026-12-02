@@ -176,6 +176,7 @@ export interface AcpFlavor {
   mcpServerName?(name: string): string;
   ownMcpServerNames?(cwd: string, argv: readonly string[]): readonly string[];
   mcpServerLimit?: number;
+  mcpToolSchemaLimitBytes?: number;
   enableMcpServers?(cwd: string, names: readonly string[]): void;
   mcpToolCallLimitMs?: number;
   mcpToolsFixedAtStart?: true;
@@ -526,6 +527,8 @@ export const CURSOR_ACP_FLAVOR: AcpFlavor = {
 
 const KIMI_CODE_TOOL_CALL_TURN = /^\d+:/u;
 
+const MOONSHOT_TOOL_SCHEMA_LIMIT_BYTES = 15_000;
+
 const KIMI_TASK_TURNS: AcpTaskTurns = {
   startsTask: (toolCallId, input) =>
     KIMI_CODE_TOOL_CALL_TURN.test(toolCallId) &&
@@ -546,6 +549,7 @@ export const KIMI_ACP_FLAVOR: AcpFlavor = {
   authRequiredSignsOut: true,
   emptyAnswerFailure: noAnswerUnlessPlanOrCompaction,
   mcpToolsFixedAtStart: true,
+  mcpToolSchemaLimitBytes: MOONSHOT_TOOL_SCHEMA_LIMIT_BYTES,
   turnStallMs: 12 * 60_000,
   staleSession: kimiStaleSession,
   unsentBackgroundTurns: true,
@@ -673,6 +677,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   kimi: {
     ...CUSTOM_ACP_FLAVOR,
     mcpToolsFixedAtStart: true,
+    mcpToolSchemaLimitBytes: MOONSHOT_TOOL_SCHEMA_LIMIT_BYTES,
     staleSession: kimiStaleSession,
     unsentBackgroundTurns: true,
     unsentTaskTurns: KIMI_TASK_TURNS,

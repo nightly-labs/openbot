@@ -501,6 +501,61 @@ const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient) {
   }
 });
 
+export interface McpToolSchemaSize {
+  name: string;
+  bytes: number;
+}
+
+const LISTED_TOOL_SCHEMAS_PAGE = z.object({
+  tools: z.array(z.object({ name: z.string(), inputSchema: z.unknown() })),
+  nextCursor: z.string().optional(),
+});
+
+export const listMcpToolSchemaSizes = Effect.fnUntraced(function* (server: ResolvedMcpServer, timeoutMs: number) {
+  return yield* Effect.acquireUseRelease(
+    Effect.try({
+      try: () => {
+        const client = new Client(PROBE_CLIENT_INFO, { capabilities: {} });
+        const handoff = { ...server, config: { ...server.config, url: server.url } };
+        const transport = createTransport(handoff, null, () => undefined);
+        return { client, transport };
+      },
+      catch: (cause) => new McpProbeFailure({ cause }),
+    }),
+    ({ client, transport }) =>
+      Effect.gen(function* () {
+        yield* probeIo((signal) => client.connect(transport, { signal }));
+        return yield* toolSchemaSizesEffect(client);
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration: timeoutMs,
+          orElse: () => Effect.fail(new McpProbeFailure({ cause: new McpTimeout(timeoutMs) })),
+        }),
+      ),
+    ({ client, transport }) => closeQuietlyEffect(client, transport),
+  );
+});
+
+const toolSchemaSizesEffect = Effect.fnUntraced(function* (client: Client) {
+  const seen = new Set<string>();
+  const sizes: McpToolSchemaSize[] = [];
+  let cursor: string | undefined;
+  for (;;) {
+    const page = yield* probeIo((signal) =>
+      client.request(
+        { method: "tools/list", params: cursor === undefined ? undefined : { cursor } },
+        LISTED_TOOL_SCHEMAS_PAGE,
+        { signal },
+      ),
+    );
+    for (const tool of page.tools)
+      sizes.push({ name: tool.name.slice(0, 128), bytes: Buffer.byteLength(JSON.stringify(tool.inputSchema ?? {})) });
+    cursor = page.nextCursor;
+    if (sizes.length >= INPUT_LIMITS.mcpToolCount || cursor === undefined || seen.has(cursor)) return sizes;
+    seen.add(cursor);
+  }
+});
+
 export function boundedError(text: string): string {
   if (text.length <= INPUT_LIMITS.mcpErrorText) return text;
   return `${text.slice(0, INPUT_LIMITS.mcpErrorText - 1)}…`;
@@ -602,7 +657,10 @@ const offersSignIn = Effect.fnUntraced(function* (url: string, remainingMs: numb
   );
 });
 
-const closeQuietlyEffect = Effect.fnUntraced(function* (client: ProbeClient, transport: Pick<Transport, "close">) {
+const closeQuietlyEffect = Effect.fnUntraced(function* (
+  client: Pick<ProbeClient, "close">,
+  transport: Pick<Transport, "close">,
+) {
   yield* probeIo(() => client.close()).pipe(Effect.catch(() => Effect.void));
   yield* probeIo(() => transport.close()).pipe(Effect.catch(() => Effect.void));
   const pid = transport instanceof StdioClientTransport ? transport.pid : null;
