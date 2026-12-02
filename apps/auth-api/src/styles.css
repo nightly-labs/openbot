@@ -242,7 +242,7 @@ a {
   justify-self: start;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 5px;
   border-radius: var(--openbot-radius-md);
   font-size: 16px;
   font-weight: 600;
@@ -264,10 +264,10 @@ a {
   --site-lockup-icon: 28px;
 
   width: auto;
-  height: calc(var(--site-lockup-icon) * 0.7545);
+  height: calc(var(--site-lockup-icon) * 0.6034);
   flex: 0 0 auto;
   align-self: flex-start;
-  margin-top: calc(var(--site-lockup-icon) * 0.207);
+  margin-top: calc(var(--site-lockup-icon) * 0.276);
 }
 
 .site-nav {
@@ -3747,7 +3747,7 @@ svg[data-icon="arrow-right"]:dir(rtl) {
 .landing-footer-lockup {
   display: inline-flex;
   align-items: center;
-  gap: 13px;
+  gap: 6.5px;
   border-radius: var(--openbot-radius-md);
   font-size: 21px;
   font-weight: 600;
@@ -3773,10 +3773,10 @@ svg[data-icon="arrow-right"]:dir(rtl) {
   --site-lockup-icon: 38px;
 
   width: auto;
-  height: calc(var(--site-lockup-icon) * 0.7545);
+  height: calc(var(--site-lockup-icon) * 0.6034);
   flex: 0 0 auto;
   align-self: flex-start;
-  margin-top: calc(var(--site-lockup-icon) * 0.207);
+  margin-top: calc(var(--site-lockup-icon) * 0.276);
 }
 
 .landing-footer-description {
@@ -4294,7 +4294,7 @@ svg[data-icon="arrow-right"]:dir(rtl) {
     height: 25px;
     flex-wrap: wrap;
     overflow: hidden;
-    gap: 8px;
+    gap: 4px;
     font-size: 15px;
   }
 
