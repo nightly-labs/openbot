@@ -617,7 +617,7 @@ class Pool {
            AND (h.move_started_at IS NOT NULL OR (h.observed_state = 'running' AND (h.move_requested_at IS NOT NULL
              OR COALESCE(h.last_active_at, 0) <= ${literal(Date.now() - MOVE_AFTER_NO_USE_MS)})))
            AND NOT EXISTS(SELECT 1 FROM hosted_server_archives a WHERE a.server_id = h.server_id
-             AND a.deleted_at IS NULL AND a.restored_at IS NULL)
+             AND a.deleted_at IS NULL AND a.restored_at IS NULL AND a.plan_ended_at IS NOT h.move_started_at)
          ORDER BY COALESCE(h.move_started_at, h.updated_at)`,
         planMoveRowSchema,
       ),
@@ -1018,19 +1018,21 @@ class Pool {
       logger.warn(`Server ${row.server_id} changed. Run sync again.`);
       return;
     }
-    let archive: UploadedArchive | null = null;
-    try {
-      this.#remote(machine, "touch /run/openbot-pre-stop && systemctl stop openbot.service");
-      archive = await this.#uploadArchive(
-        machine,
-        row.server_id,
-        host,
-        "desired_state = 'running' AND move_started_at IS NOT NULL",
-        "move_started_at",
-      );
-    } catch (error) {
-      this.#undoMove(machine, host, server);
-      throw error;
+    let archive = this.#moveArchive(server);
+    if (!archive) {
+      try {
+        this.#remote(machine, "touch /run/openbot-pre-stop && systemctl stop openbot.service");
+        archive = await this.#uploadArchive(
+          machine,
+          row.server_id,
+          host,
+          "desired_state = 'running' AND move_started_at IS NOT NULL",
+          "move_started_at",
+        );
+      } catch (error) {
+        this.#undoMove(machine, host, server);
+        throw error;
+      }
     }
     if (!archive) {
       this.#undoMove(machine, host, server);
@@ -1073,6 +1075,21 @@ class Pool {
     );
   }
 
+  #moveArchive(server: string): UploadedArchive | null {
+    const stored = this.#rows(
+      `SELECT a.object_key, a.version_id, a.size_bytes FROM hosted_server_archives a
+       JOIN hosted_servers h ON h.server_id = a.server_id
+       WHERE a.server_id = ${server} AND a.deleted_at IS NULL AND a.restored_at IS NULL
+         AND a.plan_ended_at = h.move_started_at`,
+      z.object({
+        object_key: z.string().regex(OBJECT_KEY_PATTERN),
+        version_id: z.string().regex(ARCHIVE_VALUE_PATTERN),
+        size_bytes: z.number(),
+      }),
+    )[0];
+    return stored ? { objectKey: stored.object_key, versionId: stored.version_id, bytes: stored.size_bytes } : null;
+  }
+
   #notCopied(machine: Vps): string[] {
     const output = this.#remote(machine, "bash -s", {
       input: `${hostingCopy()}
@@ -1096,7 +1113,7 @@ echo "containers=$(find /var/lib/docker/containers -mindepth 1 -maxdepth 1 -type
   #undoMove(machine: Vps, host: string, server: string) {
     this.#write(
       `UPDATE hosted_servers SET move_started_at = NULL,
-         observed_state = CASE WHEN desired_state = 'running' THEN 'running' ELSE observed_state END,
+         observed_state = CASE WHEN desired_state = 'running' THEN 'starting' ELSE observed_state END,
          updated_at = ${literal(Date.now())}
        WHERE server_id = ${server} AND operator_host = ${host} AND move_started_at IS NOT NULL`,
     );
