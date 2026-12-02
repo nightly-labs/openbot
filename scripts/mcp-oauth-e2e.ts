@@ -47,12 +47,7 @@ const DEADLINE_MS = 10_000;
 const MB = 1024 * 1024;
 const PROXY_MAX_BODY_MB = 64;
 const RESOURCE_MAX_BODY_MB = 48;
-const heldCalls: { started: number; open: () => void; gate: Promise<void>; bothStarted: () => void } = {
-  started: 0,
-  open: () => {},
-  gate: Promise.resolve(),
-  bothStarted: () => {},
-};
+const heldCalls: { open: () => void; gate: Promise<void> } = { open: () => {}, gate: Promise.resolve() };
 
 type TokenMode = "rotate" | "invalid_grant" | "invalid_client" | "unsupported_grant_type" | "server_error" | "drop";
 
@@ -522,10 +517,11 @@ function mcpServer() {
       { name: "hold", inputSchema: { type: "object", properties: { text: { type: "string" } } } },
     ],
   }));
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     if (request.params.name === "hold") {
-      heldCalls.started += 1;
-      if (heldCalls.started === 2) heldCalls.bothStarted();
+      const progressToken = request.params._meta?.progressToken;
+      if (progressToken !== undefined)
+        await extra.sendNotification({ method: "notifications/progress", params: { progressToken, progress: 1 } });
       await heldCalls.gate;
       return { content: [{ type: "text", text: String(request.params.arguments?.text ?? "").length.toString() }] };
     }
@@ -945,7 +941,7 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
       error: { code: -32000, message: tooLargeText },
     });
     assert.equal(postsUpstream(), postsBeforeTooLarge, "A request over the proxy limit reached the server.");
-    const held = [1, 2].map(() => largePost(directRoute.url, directRoute.bearer, { ...leading, fill: 60 * MB }, true));
+    const held = [largePost(directRoute.url, directRoute.bearer, { ...leading, fill: 60 * MB }, true)];
     await Promise.all(held.map((post) => post.sent));
     const crowded = largePost(directRoute.url, directRoute.bearer, { ...leading, fill: 20 * MB }, true);
     await crowded.finish();
@@ -960,20 +956,21 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
     const afterRelease = "a".repeat(20 * MB);
     const released = textOf(await client.callTool({ name: "echo", arguments: { text: afterRelease } }));
     assert.equal(released.length, afterRelease.length, "The proxy kept the space of finished requests.");
-    heldCalls.started = 0;
     heldCalls.gate = new Promise<void>((open) => {
       heldCalls.open = open;
     });
-    const bothHeld = new Promise<void>((started) => {
-      heldCalls.bothStarted = started;
+    let holding: ReturnType<Client["callTool"]> | undefined;
+    await new Promise<void>((streaming) => {
+      holding = client.callTool({ name: "hold", arguments: { text: "a".repeat(44 * MB) } }, undefined, {
+        onprogress: () => streaming(),
+      });
     });
-    const holding = [1, 2].map(() => client.callTool({ name: "hold", arguments: { text: "a".repeat(44 * MB) } }));
-    await bothHeld;
     const whileHeld = "a".repeat(44 * MB);
     const passedWhileHeld = textOf(await client.callTool({ name: "echo", arguments: { text: whileHeld } }));
     assert.equal(passedWhileHeld.length, whileHeld.length, "Open answers kept the space of bodies already sent.");
     heldCalls.open();
-    assert.deepEqual((await Promise.all(holding)).map(textOf), [String(44 * MB), String(44 * MB)]);
+    assert.ok(holding);
+    assert.equal(textOf(await holding), String(44 * MB));
     const largeRequests = {
       reportedUploadMb: 45,
       renewedAndSentAgain: true,

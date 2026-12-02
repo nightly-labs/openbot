@@ -13,6 +13,7 @@ const logger = createOpenBotLogger("mcp-oauth-proxy");
 const MAX_BODY_MB = 64;
 const MAX_BODY_BYTES = MAX_BODY_MB * 1024 * 1024;
 const MAX_BUFFERED_BYTES = 2 * MAX_BODY_BYTES;
+const BODY_COPIES_IN_MEMORY = 2;
 const REFUSED_BODY_EDGE_BYTES = 4 * 1024;
 const POST_HEADER_TIMEOUT_MS = 5 * 60_000;
 const MIN_UPLOAD_BYTES_PER_SECOND = 128 * 1024;
@@ -261,7 +262,11 @@ export class McpOAuthProxy {
     return yield* mcpCall(async (): Promise<HeldBody | BodyRefusal> => {
       const declared = Number(request.headers["content-length"]);
       const fits = (bytes: number): BodyRefusal["reason"] | null =>
-        bytes > MAX_BODY_BYTES ? "too-large" : this.#reserve(reservation, bytes) ? null : "busy";
+        bytes > MAX_BODY_BYTES
+          ? "too-large"
+          : this.#reserve(reservation, BODY_COPIES_IN_MEMORY * bytes)
+            ? null
+            : "busy";
       let refused = Number.isSafeInteger(declared) ? fits(declared) : null;
       const chunks: Buffer[] = [];
       let size = 0;
