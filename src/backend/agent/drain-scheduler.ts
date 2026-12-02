@@ -884,7 +884,11 @@ export class DrainScheduler {
           throw new Error(REMOVED_ENDPOINT_MESSAGE);
       };
       yield* drainStep(requireServedModel(null));
-      yield* this.#threads.applyPendingRuntimeRefresh(agent, new Set(batch.map((item) => item.delivery.id)));
+      yield* this.#threads.applyPendingRuntimeRefresh(
+        agent,
+        new Set(batch.map((item) => item.delivery.id)),
+        laneId === null ? delivery.id : null,
+      );
       releaseRuntimeRefresh = this.#threads.holdRuntimeRefresh(agent.id, laneId !== null && laneId !== MESSAGING_LANE);
       const providerRunning = this.#providers.agentClientRunning(agent);
       const providerStartedAt = Date.now();

@@ -146,6 +146,7 @@ import {
   AGENT_TASK_LIMIT_DEFAULT,
   type AgentDefaults,
   type AgentModelChoice,
+  APPS_WAIT_NOTICE_ITEM_TYPE,
   agentAutomationAllowed,
   agentBrowserProfile,
   agentNewChatAllowed,
@@ -1519,6 +1520,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         reportMcpDrops: (provider, drops) => this.#mcp.reportDrops(provider, drops),
         logHandoffReadFailure: (provider, error) =>
           logger.warn("Could not read the work steps of an earlier provider session.", { provider, error }),
+        noteAppsWaitForBackgroundWork: (agentId, turnId) => this.#noteAppsWaitForBackgroundWork(agentId, turnId),
       },
     });
     this.#codexIdleSessions = new CodexIdleSessions({
@@ -4966,6 +4968,27 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ),
       );
   });
+
+  #noteAppsWaitForBackgroundWork(agentId: string, turnId: string): void {
+    try {
+      this.#appendSystemMessage(
+        agentId,
+        {
+          id: `apps-wait-${randomUUID()}`,
+          turnId,
+          author: "system",
+          source: "system",
+          text: sourceText("status.agent.appsWaitForBackgroundWork"),
+          createdAt: new Date().toISOString(),
+          status: "completed",
+          itemType: APPS_WAIT_NOTICE_ITEM_TYPE,
+        },
+        "thread.apps-wait",
+      );
+    } catch (error) {
+      this.#emitError("apps_wait_notice_failed", error, agentId);
+    }
+  }
 
   #appendSystemMessage(agentId: string, message: ConversationMessage, eventType: string): void {
     const database = this.#store.database;

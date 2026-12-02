@@ -29,6 +29,7 @@ import {
   channelRoutineRequest,
   channelRoutingConversationEvent,
   isAgentAnswer,
+  isAppsWaitNotice,
   isContextResetMarker,
   isNoAnswerNotice,
   isPlanStoppedNotice,
@@ -540,7 +541,7 @@ export function projectChatMessages(
       );
       continue;
     }
-    if (isNoAnswerNotice(message)) {
+    if (isNoAnswerNotice(message) || isAppsWaitNotice(message)) {
       result.push(
         projectedMarker(projectedNoAnswers, message, () => ({ id: message.id, kind: "no-answer", text: message.text })),
       );

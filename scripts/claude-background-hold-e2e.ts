@@ -4,7 +4,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS, defaultProviderModel } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, APPS_WAIT_NOTICE_ITEM_TYPE, defaultProviderModel } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
@@ -316,6 +317,17 @@ const agents = new AgentService({
 const idle = (agentId: string) =>
   !agents.listQueue(agentId).deliveries.some((delivery) => ["queued", "starting", "running"].includes(delivery.status));
 
+async function sendAndWait(agentId: string, text: string): Promise<void> {
+  const receipt = await runCauseEffect(agents.sendMessage({ agentId, text }));
+  const deliveryId = receipt.deliveries[0]?.id;
+  assert.ok(deliveryId, "No delivery for the message.");
+  const status = await waitFor("the turn to end", () => {
+    const value = mailbox.getDelivery(deliveryId)?.delivery.status;
+    return value === "completed" || value === "failed" || value === "interrupted" ? value : null;
+  });
+  assert.equal(status, "completed", mailbox.getDelivery(deliveryId)?.delivery.error ?? status);
+}
+
 try {
   await runCauseEffect(agents.initialize());
   const agent = await runCauseEffect(
@@ -345,6 +357,43 @@ try {
   step("an added MCP server waits for the background work", () => {
     assert.deepEqual(live(), [first.pid], "An MCP addition must not close a thread with background work (#15198).");
     assert.equal(standIn.canReleaseProcess(), false, "The client must still hold the background work.");
+  });
+
+  const appsWaitNotices = async () =>
+    (await runCauseEffect(agents.readConversation(agent.id))).messages.filter(
+      (message) => message.itemType === APPS_WAIT_NOTICE_ITEM_TYPE,
+    );
+  await sendAndWait(agent.id, "Go on without background work.");
+  const unchanged = await appsWaitNotices();
+  step("a refresh with no app change shows no app notice", () => {
+    assert.equal(unchanged.length, 0, "The agent got no new app, so the chat must not say that one waits.");
+  });
+
+  await runCauseEffect(
+    agents.saveMcpServer({
+      config: {
+        id: "",
+        name: "held-app",
+        transport: "http",
+        enabled: true,
+        command: "",
+        args: [],
+        env: [],
+        envPassthrough: [],
+        workingDirectory: "",
+        url: "http://127.0.0.1:9/mcp",
+        headers: [],
+      },
+    }),
+  );
+  for (const text of ["Use the new app without background work.", "Try it again without background work."])
+    await sendAndWait(agent.id, text);
+  const notices = await appsWaitNotices();
+  step("a turn on the held process says once that the new apps wait (#19337)", () => {
+    assert.deepEqual(live(), [first.pid], "The turns must not close the thread with background work.");
+    assert.equal(starts().length, 1, "The turns must run in the held process.");
+    assert.equal(notices.length, 1, "The chat must show one notice for one waiting app change.");
+    assert.equal(notices[0]?.text, sourceText("status.agent.appsWaitForBackgroundWork"));
   });
 
   sample("ok");
