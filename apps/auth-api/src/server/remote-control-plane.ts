@@ -108,6 +108,7 @@ import type {
   HostStateCopy,
   HostStateCredential,
   HostStateFill,
+  HostStateInvalidation,
   HostStateListing,
   HostStateSession,
 } from "./host-state-object";
@@ -3123,7 +3124,7 @@ export class RemoteControlPlane {
           this.#authEventStatement(event, now),
         ]),
       );
-      yield* this.#hostChanged(session.host_id);
+      yield* this.#hostChanged(session.host_id, true, "access");
       yield* this.#flushAuthEvents([session.host_id]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -3152,7 +3153,7 @@ export class RemoteControlPlane {
       );
       const endedHosts = new Set((ended?.results ?? []).map((row) => row.host_id));
       yield* this.#hostTruthChanged([...endedHosts]);
-      yield* Effect.forEach(endedHosts, (hostId) => this.#hostChanged(hostId, false), {
+      yield* Effect.forEach(endedHosts, (hostId) => this.#hostChanged(hostId, false, "access"), {
         concurrency: "unbounded",
         discard: true,
       });
@@ -3712,7 +3713,7 @@ export class RemoteControlPlane {
             .prepare("UPDATE remote_hosts SET signal_home = NULL WHERE host_id = ?")
             .bind(hostId)
             .run(),
-        ).pipe(Effect.andThen(this.#hostChanged(hostId)));
+        ).pipe(Effect.andThen(this.#hostChanged(hostId, true, "access")));
       const home = placement.signalHome
         ? yield* this.#placeHost(host, signal, placement.failedSignalUrl, {
             location: placement.location ?? null,
@@ -5014,11 +5015,12 @@ export class RemoteControlPlane {
     this: RemoteControlPlane,
     hostId: string,
     truth = true,
+    scope: HostStateInvalidation = "all",
   ): Effect.fn.Return<void, never, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     if (truth) yield* this.#hostTruthChanged([hostId]);
     const hostState = dependencies.hostState;
-    if (!hostState || (yield* hostState.invalidate(hostId))) return;
+    if (!hostState || (yield* hostState.invalidate(hostId, scope))) return;
     const queued = yield* Effect.result(
       remoteCall(() => hostStateRetryStatement(dependencies.database, hostId, dependencies.now()).run()),
     );
@@ -5096,7 +5098,7 @@ export class RemoteControlPlane {
             .bind(chosen.id, host.host_id, host.signal_home)
       ).run(),
     );
-    yield* this.#hostChanged(host.host_id);
+    yield* this.#hostChanged(host.host_id, true, "access");
     if ((stored.meta.changes ?? 0) === 1) return chosen;
     const raced = yield* remoteCall(() =>
       dependencies.database
