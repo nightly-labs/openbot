@@ -42,7 +42,7 @@ if (process.argv[2] === "--version") {
 }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify(entry) + NL);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-flash"];
+const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-flash"];
 const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })) };
 const current = new Map();
 const setup = (sessionId) => ({ sessionId, models: { ...models, currentModelId: current.get(sessionId) ?? MODELS[0] } });
@@ -116,6 +116,17 @@ function handle(message) {
         update(params.sessionId, { sessionUpdate: "tool_call", toolCallId: "read-" + Date.now(), title: "Read notes.txt", kind: "read", status: "completed", rawInput: { path: "notes.txt" } });
       update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + "\u26A0 Agent execution error: request failed with code 429" } });
       return write({ id: message.id, result: { stopReason: "end_turn" } });
+    }
+    const gate = model === "gemini-parallel" ? /GATE-[A-Z]+/.exec(text)?.[0] : undefined;
+    if (gate) {
+      update(params.sessionId, { sessionUpdate: "tool_call", toolCallId: "read-" + gate, title: "Read notes.txt", kind: "read", status: "completed", rawInput: { path: "notes.txt" } });
+      const timer = setInterval(() => {
+        if (!fs.existsSync(process.env.FAKE_AGY_LOG + "." + gate)) return;
+        clearInterval(timer);
+        update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + "\u26A0 Usage Limit Reached" + NL + NL + "You have reached your current quota for this period. Your limit will reset in 6 days, 22 hours." } });
+        write({ id: message.id, result: { stopReason: "end_turn" } });
+      }, 25);
+      return;
     }
     if (quota) {
       if (text.includes("ACT-FIRST") && model !== "gemini-spent")
@@ -676,6 +687,89 @@ try {
   assert.equal(channelCase.status, "completed", `${channelCase.name}: the next channel task completes`);
   assert.equal(channelCase.model, BACKUP, `${channelCase.name}: the agent is on the backup model`);
   channelCase.passed = true;
+
+  const parallelCase: CaseReport = {
+    name: "quota on two chats at once, switch without asking",
+    status: "",
+    model: undefined,
+    prompts: [],
+    errors: 0,
+    passed: false,
+  };
+  report.cases.push(parallelCase);
+  const parallel = await runCauseEffect(
+    agents.createAgent({
+      name: parallelCase.name,
+      description: "Checks a spent Gemini quota in two chats at once.",
+      avatarSeed: "gemini-parallel",
+      avatarHue: null,
+      provider: "antigravity",
+      model: "gemini-parallel",
+      initialMessage: "Hello.",
+    }),
+  );
+  await waitFor(`${parallelCase.name}: the first turn`, () => idle(parallel.id));
+  await runCauseEffect(
+    agents.updateAgent({
+      agentId: parallel.id,
+      backupModels: { automatic: true, order: [{ provider: "antigravity", model: BACKUP }] },
+    }),
+  );
+  const parallelSince = events.length;
+  const parallelBefore = prompts().length;
+  const googlePrompts = () =>
+    prompts()
+      .slice(parallelBefore)
+      .filter((prompt) => prompt.model === "gemini-parallel").length;
+  const mainReceipt = await runCauseEffect(
+    agents.sendMessage({ agentId: parallel.id, text: "QUOTA-NOW GATE-MAIN main chat work" }),
+  );
+  const mainDeliveryId = mainReceipt.deliveries[0]?.id;
+  assert.ok(mainDeliveryId, `${parallelCase.name}: the main chat message has a delivery`);
+  const parallelTask = await runCauseEffect(
+    agents.startTask({ agentId: parallel.id, text: "QUOTA-NOW GATE-TASK task work" }),
+  );
+  await waitFor(`${parallelCase.name}: both chats run on Google`, () => googlePrompts() >= 2);
+  writeFileSync(`${logPath}.GATE-MAIN`, "");
+  await waitFor(
+    `${parallelCase.name}: the main chat stops while the task runs`,
+    () => mailbox.getDelivery(mainDeliveryId)?.delivery.status === "queued" || googlePrompts() > 2,
+  );
+  writeFileSync(`${logPath}.GATE-TASK`, "");
+  const mainStatus = await waitFor(`${parallelCase.name}: the main chat message to end`, () => {
+    const value = mailbox.getDelivery(mainDeliveryId)?.delivery.status;
+    return value === "completed" || value === "failed" ? value : null;
+  });
+  const taskOutcome = await waitFor(`${parallelCase.name}: the task to end`, () => {
+    const task = agents.listTasks(parallel.id).tasks.find((candidate) => candidate.id === parallelTask.id);
+    return task?.activeTurnId === null && task.outcome !== "interrupted" ? task.outcome : null;
+  });
+  parallelCase.status = `${mainStatus}, task ${taskOutcome}`;
+  parallelCase.model = store.list().find((candidate) => candidate.id === parallel.id)?.model;
+  parallelCase.errors = events
+    .slice(parallelSince)
+    .filter((event) => event.type === "error" && event.agentId === parallel.id).length;
+  parallelCase.prompts = prompts()
+    .slice(parallelBefore)
+    .map((prompt) => ({
+      model: prompt.model,
+      quota: prompt.quota,
+      rate: prompt.rate,
+      continuation: prompt.text.includes(CONTINUATION),
+      workSteps: prompt.text.includes("Read notes.txt"),
+    }));
+  assert.equal(googlePrompts(), 2, "Each chat runs once on the spent model and does not run there again.");
+  assert.equal(mainStatus, "completed", `${parallelCase.name}: the main chat message completes`);
+  assert.equal(taskOutcome, "completed", `${parallelCase.name}: the task completes`);
+  assert.equal(parallelCase.model, BACKUP, `${parallelCase.name}: the agent is on the backup model`);
+  assert.equal(parallelCase.errors, 0, `${parallelCase.name}: no error shows`);
+  assert.ok(
+    parallelCase.prompts
+      .filter((prompt) => prompt.model === BACKUP)
+      .every((prompt) => prompt.continuation && prompt.workSteps),
+    "The backup continues the work that each chat started.",
+  );
+  parallelCase.passed = true;
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
