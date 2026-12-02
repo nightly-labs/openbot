@@ -7,7 +7,7 @@ import { NewEmail } from "./EmailCompose";
 import { ConnectAccount } from "./EmailConnect";
 import type { EmailVoice } from "./EmailDictation";
 import { ListFilterMenu, ScopeMenu, SearchField, SenderStrip, ThreadList } from "./EmailList";
-import { focusIn, openReply, revealSelectedRow } from "./EmailParts";
+import { focusIn, openReply, revealSelectedRow, type SenderPictures, SenderPicturesContext } from "./EmailParts";
 import { ReadingPane, ThreadTools } from "./EmailReading";
 import { EmailSide } from "./EmailSide";
 import { EMAIL_KEYS, type EmailModel } from "./email-model";
@@ -193,6 +193,7 @@ export function EmailView(props: {
   model: EmailModel;
   voice?: EmailVoice | undefined;
   sendShortcut?: SendShortcut | undefined;
+  senderPictures?: SenderPictures | undefined;
 }) {
   const { t } = useText();
   const view = createEmailView(props.model, props.voice, () => props.sendShortcut ?? "enter");
@@ -207,41 +208,43 @@ export function EmailView(props: {
   useMailKeys(view);
 
   return (
-    <div
-      ref={(element) => pageObserver.observe(element)}
-      class="email-page"
-      style={{ "--email-side": `${sideWidth()}px`, "--email-list": `${listWidth()}px` }}
-    >
-      <Show
-        when={loaded()}
-        fallback={
-          <>
-            <PageHead title={t("email.page.title")} />
-            <LoadState failed={view.data.failed} />
-          </>
-        }
+    <SenderPicturesContext value={(address) => props.senderPictures?.(address) ?? []}>
+      <div
+        ref={(element) => pageObserver.observe(element)}
+        class="email-page"
+        style={{ "--email-side": `${sideWidth()}px`, "--email-list": `${listWidth()}px` }}
       >
         <Show
-          when={connected()}
+          when={loaded()}
           fallback={
             <>
               <PageHead title={t("email.page.title")} />
-              <NoAccount view={view} />
+              <LoadState failed={view.data.failed} />
             </>
           }
         >
-          <MailHeader view={view} />
-          <EmailSide
-            view={view}
-            width={sideWidth()}
-            defaultWidth={SIDE_WIDTH.start}
-            min={SIDE_WIDTH.min}
-            max={SIDE_WIDTH.max}
-            onResize={setSideWidth}
-          />
-          <MailColumns view={view} listWidth={listWidth()} listMax={listMax} onListResize={setListWidth} />
+          <Show
+            when={connected()}
+            fallback={
+              <>
+                <PageHead title={t("email.page.title")} />
+                <NoAccount view={view} />
+              </>
+            }
+          >
+            <MailHeader view={view} />
+            <EmailSide
+              view={view}
+              width={sideWidth()}
+              defaultWidth={SIDE_WIDTH.start}
+              min={SIDE_WIDTH.min}
+              max={SIDE_WIDTH.max}
+              onResize={setSideWidth}
+            />
+            <MailColumns view={view} listWidth={listWidth()} listMax={listMax} onListResize={setListWidth} />
+          </Show>
         </Show>
-      </Show>
-    </div>
+      </div>
+    </SenderPicturesContext>
   );
 }
