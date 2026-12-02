@@ -320,6 +320,7 @@ import {
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
@@ -5149,6 +5150,64 @@ try {
         errorIs(failedEnhance, 502, "The model is not available.") &&
         invalidEnhance.every((reply) => reply.status === 400),
       [summary(memberEnhance), summary(failedEnhance), invalidEnhance.map(summary)],
+    );
+    const drafts = { capabilities: [EMAIL_CAPABILITY, EMAIL_DRAFTS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const draftInput = {
+      accountId: "account-none",
+      from: "someone@gmail.com",
+      to: ["ada@example.com"],
+      cc: [],
+      subject: "E2E draft",
+      text: "Draft text",
+      replyTo: null,
+      replaces: null,
+    };
+    const draftRef = { accountId: "account-none", ref: { folderPath: "Drafts", uid: 7 } };
+    const draftsWithoutCapability = await Promise.all([
+      call("POST", EMAIL_DRAFTS_ROUTES.saveDraft, { token: bobToken, json: draftInput, ...email }),
+      call("POST", EMAIL_DRAFTS_ROUTES.deleteDraft, { token: bobToken, json: draftRef, ...email }),
+    ]);
+    check(
+      "the host advertises email-drafts-v1 to a protocol 10 peer only, and the draft routes without it get 400 serverTooOld",
+      list(field(compatibility.body, "capabilities")).includes(EMAIL_DRAFTS_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(EMAIL_DRAFTS_CAPABILITY) &&
+        draftsWithoutCapability.every((reply) => errorIs(reply, 400, sourceText("error.email.serverTooOld"))),
+      draftsWithoutCapability.map(summary),
+    );
+    const invalidDrafts = await Promise.all([
+      call("POST", EMAIL_DRAFTS_ROUTES.saveDraft, {
+        token: bobToken,
+        json: { ...draftInput, to: ["not an address"] },
+        ...drafts,
+      }),
+      call("POST", EMAIL_DRAFTS_ROUTES.saveDraft, {
+        token: bobToken,
+        json: { ...draftInput, replaces: { folderPath: "Drafts", uid: -1 } },
+        ...drafts,
+      }),
+      call("POST", EMAIL_DRAFTS_ROUTES.saveDraft, { token: bobToken, json: { ...draftInput, extra: true }, ...drafts }),
+      call("POST", EMAIL_DRAFTS_ROUTES.deleteDraft, {
+        token: bobToken,
+        json: { accountId: "account-none" },
+        ...drafts,
+      }),
+    ]);
+    check(
+      "the host refuses a draft request body that is not valid",
+      invalidDrafts.every((reply) => reply.status === 400),
+      invalidDrafts.map(summary),
+    );
+    const memberDrafts = await Promise.all([
+      call("POST", EMAIL_DRAFTS_ROUTES.saveDraft, { token: bobToken, json: draftInput, ...drafts }),
+      call("POST", EMAIL_DRAFTS_ROUTES.deleteDraft, { token: bobToken, json: draftRef, ...drafts }),
+    ]);
+    check(
+      "a member saves and deletes a draft, and an unknown mail account gives missing",
+      memberDrafts.every(
+        (reply) =>
+          reply.status === 200 && field(reply.body, "ok") === false && field(reply.body, "error") === "missing",
+      ),
+      memberDrafts.map(summary),
     );
   }
 
