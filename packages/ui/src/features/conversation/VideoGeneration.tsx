@@ -187,7 +187,7 @@ export function VideoGeneration(props: VideoGenerationProps) {
             <span class="media-generation-retry-text" role="alert">
               {t("chat.video.didNotLoad")}
             </span>
-            <Button type="button" variant="secondary" size="sm" loading={player.loading} onClick={retry}>
+            <Button type="button" variant="secondary" size="sm" onClick={retry}>
               <RotateCcw aria-hidden="true" />
               {t("common.retry")}
             </Button>
