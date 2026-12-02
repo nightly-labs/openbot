@@ -197,7 +197,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Mantenha no máximo {limit} anexos de rascunho.",
   "error.backend.recipientRequired": "É necessário informar pelo menos um destinatário.",
   "error.backend.recipientLimit": "Uma mensagem pode ter no máximo {limit} destinatários.",
-  "error.backend.attachmentDraftGone": "O rascunho de anexo não existe mais: {id}",
+  "error.backend.attachmentDraftGone": "Um arquivo anexado não está mais disponível. Remova-o e anexe-o novamente.",
   "error.backend.attachmentInQueueEdit": "Um anexo pertence a uma edição da fila.",
   "error.backend.messageEmpty": "A mensagem não pode estar vazia.",
   "error.backend.attachLimit": "Anexe no máximo {limit} arquivos.",

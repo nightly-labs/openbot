@@ -197,7 +197,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Tieni al massimo {limit} allegati della bozza.",
   "error.backend.recipientRequired": "Serve almeno un destinatario.",
   "error.backend.recipientLimit": "Un messaggio può avere al massimo {limit} destinatari.",
-  "error.backend.attachmentDraftGone": "La bozza dell'allegato non esiste più: {id}",
+  "error.backend.attachmentDraftGone": "Un file allegato non è più disponibile. Rimuovilo e allegalo di nuovo.",
   "error.backend.attachmentInQueueEdit": "Un allegato appartiene a una modifica in coda.",
   "error.backend.messageEmpty": "Il messaggio non può essere vuoto.",
   "error.backend.attachLimit": "Allega al massimo {limit} file.",

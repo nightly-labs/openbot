@@ -180,7 +180,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.draftAttachmentLimit": "Keep at most {limit} draft attachments.",
   "error.backend.recipientRequired": "At least one recipient is required.",
   "error.backend.recipientLimit": "A message can have at most {limit} recipients.",
-  "error.backend.attachmentDraftGone": "Attachment draft no longer exists: {id}",
+  "error.backend.attachmentDraftGone": "An attached file is no longer available. Remove it and attach it again.",
   "error.backend.attachmentInQueueEdit": "An attachment belongs to a queue edit.",
   "error.backend.messageEmpty": "Message cannot be empty.",
   "error.backend.attachLimit": "Attach at most {limit} files.",

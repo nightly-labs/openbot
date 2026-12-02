@@ -186,7 +186,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "En fazla {limit} taslak ek tutun.",
   "error.backend.recipientRequired": "En az bir alıcı gereklidir.",
   "error.backend.recipientLimit": "Bir mesaj en fazla {limit} alıcıya sahip olabilir.",
-  "error.backend.attachmentDraftGone": "Ek taslağı artık mevcut değil: {id}",
+  "error.backend.attachmentDraftGone": "Eklenen bir dosya artık kullanılamıyor. Dosyayı kaldırıp yeniden ekleyin.",
   "error.backend.attachmentInQueueEdit": "Bir ek bir kuyruk düzenlemesine ait.",
   "error.backend.messageEmpty": "Mesaj boş olamaz.",
   "error.backend.attachLimit": "En fazla {limit} dosya ekleyin.",

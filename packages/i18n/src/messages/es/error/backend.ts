@@ -197,7 +197,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Mantén un máximo de {limit} archivos adjuntos en borrador.",
   "error.backend.recipientRequired": "Se requiere al menos un destinatario.",
   "error.backend.recipientLimit": "Un mensaje puede tener un máximo de {limit} destinatarios.",
-  "error.backend.attachmentDraftGone": "El borrador del archivo adjunto ya no existe: {id}",
+  "error.backend.attachmentDraftGone": "Un archivo adjunto ya no está disponible. Quítalo y vuelve a adjuntarlo.",
   "error.backend.attachmentInQueueEdit": "Un archivo adjunto pertenece a una edición de la cola.",
   "error.backend.messageEmpty": "El mensaje no puede estar vacío.",
   "error.backend.attachLimit": "Adjunta un máximo de {limit} archivos.",

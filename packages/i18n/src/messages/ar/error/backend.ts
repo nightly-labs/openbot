@@ -173,7 +173,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "احتفظ بـ {limit} مرفقات مسودة كحد أقصى.",
   "error.backend.recipientRequired": "يلزم مستلم واحد على الأقل.",
   "error.backend.recipientLimit": "يمكن أن تحتوي الرسالة على {limit} مستلمين كحد أقصى.",
-  "error.backend.attachmentDraftGone": "مسودة المرفق لم تعد موجودة: {id}",
+  "error.backend.attachmentDraftGone": "لم يعد أحد الملفات المرفقة متاحًا. أزله ثم أرفقه مرة أخرى.",
   "error.backend.attachmentInQueueEdit": "ينتمي أحد المرفقات إلى تعديل في قائمة الانتظار.",
   "error.backend.messageEmpty": "لا يمكن أن تكون الرسالة فارغة.",
   "error.backend.attachLimit": "أرفق {limit} ملفات كحد أقصى.",

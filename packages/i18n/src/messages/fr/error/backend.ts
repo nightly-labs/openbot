@@ -199,7 +199,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Gardez au maximum {limit} pièces jointes en brouillon.",
   "error.backend.recipientRequired": "Au moins un destinataire est requis.",
   "error.backend.recipientLimit": "Un message peut avoir au maximum {limit} destinataires.",
-  "error.backend.attachmentDraftGone": "Le brouillon de pièce jointe n’existe plus : {id}",
+  "error.backend.attachmentDraftGone": "Un fichier joint n’est plus disponible. Retirez-le, puis joignez-le à nouveau.",
   "error.backend.attachmentInQueueEdit": "Une pièce jointe appartient à une modification de la file d’attente.",
   "error.backend.messageEmpty": "Le message ne peut pas être vide.",
   "error.backend.attachLimit": "Joignez au maximum {limit} fichiers.",

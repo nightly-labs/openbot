@@ -170,7 +170,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "אפשר לשמור עד {limit} קבצים מצורפים בטיוטה.",
   "error.backend.recipientRequired": "נדרש לפחות נמען אחד.",
   "error.backend.recipientLimit": "להודעה אחת יכולים להיות לכל היותר {limit} נמענים.",
-  "error.backend.attachmentDraftGone": "טיוטת הקובץ המצורף כבר אינה קיימת: {id}",
+  "error.backend.attachmentDraftGone": "קובץ מצורף כבר לא זמין. יש להסיר אותו ולצרף אותו שוב.",
   "error.backend.attachmentInQueueEdit": "קובץ מצורף שייך לעריכה בתור.",
   "error.backend.messageEmpty": "ההודעה אינה יכולה להיות ריקה.",
   "error.backend.attachLimit": "אפשר לצרף לכל היותר {limit} קבצים.",

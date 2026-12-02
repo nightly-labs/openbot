@@ -160,7 +160,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "草稿附件最多保留 {limit} 個。",
   "error.backend.recipientRequired": "至少需要一個收件人。",
   "error.backend.recipientLimit": "一條訊息最多可有 {limit} 個收件人。",
-  "error.backend.attachmentDraftGone": "附件草稿已不存在：{id}",
+  "error.backend.attachmentDraftGone": "某個附件已不可用。請將其移除後重新新增。",
   "error.backend.attachmentInQueueEdit": "有附件屬於某次佇列編輯。",
   "error.backend.messageEmpty": "訊息不能為空。",
   "error.backend.attachLimit": "最多附加 {limit} 個檔案。",

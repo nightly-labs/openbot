@@ -203,7 +203,8 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Behalte höchstens {limit} Anhangsentwürfe.",
   "error.backend.recipientRequired": "Mindestens ein Empfänger ist erforderlich.",
   "error.backend.recipientLimit": "Eine Nachricht kann höchstens {limit} Empfänger haben.",
-  "error.backend.attachmentDraftGone": "Der Anhangsentwurf existiert nicht mehr: {id}",
+  "error.backend.attachmentDraftGone":
+    "Eine angehängte Datei ist nicht mehr verfügbar. Entferne sie und hänge sie erneut an.",
   "error.backend.attachmentInQueueEdit": "Ein Anhang gehört zu einer Bearbeitung der Warteschlange.",
   "error.backend.messageEmpty": "Die Nachricht darf nicht leer sein.",
   "error.backend.attachLimit": "Hänge höchstens {limit} Dateien an.",

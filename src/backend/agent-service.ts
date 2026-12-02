@@ -379,7 +379,7 @@ import { reportOriginalFailure } from "./effect-boundary";
 import type { HostMemory } from "./host-memory";
 import type { SignInRegion } from "./kimi-region";
 import type { LinkWallet } from "./link-wallet";
-import { type MailboxStore, MESSAGING_LANE } from "./mailbox-store";
+import { KEPT_DRAFT_SWEEP_INTERVAL_MS, type MailboxStore, MESSAGING_LANE } from "./mailbox-store";
 import { toMcpOperationError } from "./mcp-effects";
 import type { McpSignInAddressOutcome, McpSignInOpener } from "./mcp-oauth-provider";
 import { McpServerStore } from "./mcp-server-store";
@@ -5646,6 +5646,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           (failure) => new AgentLifecycleFailed({ operation: "initialize mailbox", cause: failure.cause }),
         ),
       );
+    yield* this.#mailbox.sweepExpiredDrafts().pipe(
+      Effect.tapError((failure) =>
+        Effect.sync(() => logger.warn("Old attachment drafts were not deleted.", toLogValue(failure.cause))),
+      ),
+      Effect.ignore,
+      Effect.delay(KEPT_DRAFT_SWEEP_INTERVAL_MS),
+      Effect.forever,
+      Effect.forkIn(this.#scope),
+    );
     yield* lifecycleStep("restore channel links", () => {
       const ownChatLinks = new Set(
         this.#store.list().flatMap((agent) => {
@@ -6591,9 +6600,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   prepareImportedAttachments(
     paths: string[],
     data: AttachmentDataInput[],
+    options: { preserveOnRestart?: boolean } = {},
   ): Effect.Effect<DraftAttachment[], AgentLifecycleFailed> {
     return this.#mailbox
-      .prepareImportedAttachments(paths, data)
+      .prepareImportedAttachments(paths, data, options)
       .pipe(
         Effect.mapError(
           (failure) => new AgentLifecycleFailed({ operation: "prepareImportedAttachments", cause: failure.cause }),

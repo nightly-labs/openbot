@@ -200,7 +200,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "下書きの添付ファイルは {limit} 個までにしてください。",
   "error.backend.recipientRequired": "受信者が 1 人以上必要です。",
   "error.backend.recipientLimit": "1 つのメッセージの受信者は {limit} 人までです。",
-  "error.backend.attachmentDraftGone": "添付ファイルの下書きはもう存在しません: {id}",
+  "error.backend.attachmentDraftGone": "添付ファイルが利用できなくなりました。削除してから、もう一度添付してください。",
   "error.backend.attachmentInQueueEdit": "添付ファイルがキューの編集に属しています。",
   "error.backend.messageEmpty": "メッセージを空にすることはできません。",
   "error.backend.attachLimit": "添付できるファイルは {limit} 個までです。",

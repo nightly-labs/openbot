@@ -182,7 +182,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "임시 저장 첨부 파일은 최대 {limit}개까지 둘 수 있어요.",
   "error.backend.recipientRequired": "받는 사람이 한 명 이상 필요해요.",
   "error.backend.recipientLimit": "메시지 하나에는 받는 사람을 최대 {limit}명까지 지정할 수 있어요.",
-  "error.backend.attachmentDraftGone": "첨부 파일 임시 저장본이 더 이상 없어요: {id}",
+  "error.backend.attachmentDraftGone": "첨부한 파일을 더 이상 사용할 수 없어요. 파일을 제거하고 다시 첨부해 주세요.",
   "error.backend.attachmentInQueueEdit": "첨부 파일이 대기열 수정에 속해 있어요.",
   "error.backend.messageEmpty": "메시지를 비워 둘 수 없어요.",
   "error.backend.attachLimit": "파일은 최대 {limit}개까지 첨부할 수 있어요.",
