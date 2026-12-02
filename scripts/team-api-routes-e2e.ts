@@ -320,7 +320,12 @@ import {
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
-import { EMAIL_CAPABILITY, EMAIL_ROUTES, EMAIL_SYNC_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
+import {
+  EMAIL_CAPABILITY,
+  EMAIL_ORDER_CAPABILITY,
+  EMAIL_ROUTES,
+  EMAIL_SYNC_CAPABILITY,
+} from "@openbot/contracts/team-protocol/email-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -4924,11 +4929,12 @@ try {
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     check(
-      "the host advertises email-v1 and email-sync-v1 to a protocol 10 peer only",
-      list(field(compatibility.body, "capabilities")).includes(EMAIL_CAPABILITY) &&
-        list(field(compatibility.body, "capabilities")).includes(EMAIL_SYNC_CAPABILITY) &&
-        !list(field(older.body, "capabilities")).includes(EMAIL_CAPABILITY) &&
-        !list(field(older.body, "capabilities")).includes(EMAIL_SYNC_CAPABILITY),
+      "the host advertises email-v1, email-sync-v1 and email-order-v1 to a protocol 10 peer only",
+      [EMAIL_CAPABILITY, EMAIL_SYNC_CAPABILITY, EMAIL_ORDER_CAPABILITY].every(
+        (capability) =>
+          list(field(compatibility.body, "capabilities")).includes(capability) &&
+          !list(field(older.body, "capabilities")).includes(capability),
+      ),
       [summary(compatibility), summary(older)],
     );
     const unsupported = await call("POST", EMAIL_ROUTES.overview, {
@@ -5062,6 +5068,51 @@ try {
         ) &&
         reloadedOverview.tags.some((tag) => tag.id === tagId && tag.name === "E2E follow up"),
       [summary(tagCreate), summary(afterCreate), reloadedOverview.tags],
+    );
+    const secondTag = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "tag-create", name: "E2E waiting", hue: 40 },
+      ...email,
+    });
+    const secondTagId = field(secondTag.body, "id");
+    const tagOrder = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "tag-order", tagIds: [secondTagId, tagId, "tag-none"] },
+      ...email,
+    });
+    const folderOrder = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "folder-order", accountId: "account-none", paths: ["INBOX"] },
+      ...email,
+    });
+    const invalidOrder = await Promise.all([
+      call("POST", EMAIL_ROUTES.apply, { token: bobToken, json: { kind: "tag-order", tagIds: "x" }, ...email }),
+      call("POST", EMAIL_ROUTES.apply, {
+        token: bobToken,
+        json: { kind: "folder-order", accountId: "account-none", paths: ["INBOX", "INBOX"] },
+        ...email,
+      }),
+    ]);
+    const afterOrder = await call("POST", EMAIL_ROUTES.overview, { token: adaToken, json: {}, ...email });
+    const reorderedService = createEmailService({
+      directory: emailDirectory,
+      cipher: emailCipher,
+      onChanged: () => {},
+      onSyncChanged: () => {},
+      generateText: () => Effect.succeed(""),
+    });
+    const reorderedOverview = await Effect.runPromise(reorderedService.overview()).finally(() =>
+      reorderedService.dispose(),
+    );
+    check(
+      "a member orders the tags, the host drops unknown tags, keeps the order on disk, and refuses a bad order",
+      tagOrder.status === 200 &&
+        field(tagOrder.body, "ok") === true &&
+        isDeepStrictEqual(field(afterOrder.body, "order", "tags"), [secondTagId, tagId]) &&
+        isDeepStrictEqual(reorderedOverview.order?.tags, [secondTagId, tagId]) &&
+        field(folderOrder.body, "ok") === false &&
+        invalidOrder.every((reply) => reply.status === 400),
+      [summary(tagOrder), summary(folderOrder), summary(afterOrder), invalidOrder.map(summary)],
     );
     check(
       "the email overview has a sync status for each account",

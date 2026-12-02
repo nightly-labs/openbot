@@ -258,7 +258,11 @@ function restoredData(memory: EmailMemory | undefined): EmailData {
   return { ...structuredClone(memory.data), loading: false, failed: false, threadLoading: false };
 }
 
-export function createEmailController(host: EmailHost, canManage: () => boolean, serverId: string): EmailModel {
+export function createEmailController(
+  host: EmailHost,
+  access: { canManage: () => boolean; canReorder: () => boolean },
+  serverId: string,
+): EmailModel {
   const { t, format, errorMessage } = useText();
   const memory = savedMemory(host, serverId);
   const [data, setData] = createStore<EmailData>(restoredData(memory));
@@ -1078,7 +1082,10 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
   return {
     data,
     get canManage() {
-      return canManage();
+      return access.canManage();
+    },
+    get canReorder() {
+      return access.canReorder();
     },
     setPlace,
     setQuery(query) {
@@ -1189,6 +1196,20 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
       toast(t("email.toast.deleted", { name }));
       const overview = data.overview;
       leaveRemovedPlace((place) => place.kind === "folder" && overview !== null && !placeExists(overview, place));
+    },
+    reorderTags(tagIds) {
+      void changeOverview({ kind: "tag-order", tagIds }, (overview) => {
+        overview.order = { tags: [...tagIds], folders: overview.order?.folders ?? [] };
+      });
+    },
+    reorderFolders(accountId, paths) {
+      void changeOverview({ kind: "folder-order", accountId, paths }, (overview) => {
+        const others = (overview.order?.folders ?? []).filter((place) => place.accountId !== accountId);
+        overview.order = {
+          tags: overview.order?.tags ?? [],
+          folders: [...others, ...paths.map((path) => ({ accountId, path }))],
+        };
+      });
     },
     setFolderIcon(accountId, path, icon) {
       void changeOverview({ kind: "folder-icon", accountId, path, icon }, (overview) =>
