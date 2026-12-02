@@ -631,10 +631,10 @@ export class TurnLifecycle {
     if (this.#runningTurns.has(turnId)) this.#taskStartTurns.add(turnId);
   }
 
-  computerUseThreads(): { agentId: string; threadId: string }[] {
-    return [...this.#runningTurns.values()].flatMap((turn) =>
+  computerUseThreads(): { agentId: string; threadId: string; turnId: string }[] {
+    return [...this.#runningTurns].flatMap(([turnId, turn]) =>
       turn.usedComputerUse
-        ? [{ agentId: turn.agentId, threadId: this.#conversation.publicThreadId(turn.agentId, turn.threadId) }]
+        ? [{ agentId: turn.agentId, threadId: this.#conversation.publicThreadId(turn.agentId, turn.threadId), turnId }]
         : [],
     );
   }
