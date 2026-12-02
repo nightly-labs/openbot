@@ -35,7 +35,9 @@ are read only when the mode is not `off`.
 
 The trigger of a sign-out (migration 0018) ends remote sessions in SQL with no Worker path. These
 sessions reach the copy when the Worker delivers the `remote-session-ended` events. With host truth
-on and no webhook, the Worker now claims these events too.
+on and no webhook, the Worker now claims these events too. The delivery does not sync a host again
+when the write that sent the event already synced it. In production this second sync was about 200
+syncs per minute, or about 600 D1 primary reads per minute.
 
 ### Failed call: outbox repair
 
