@@ -52,6 +52,7 @@ import { insertAtSelection, insertPastedText, rowAttachments } from "../conversa
 import { latestVisibleAgentMessageId } from "../conversation/conversation-read-state";
 import { naturalThreadRows } from "../conversation/narration-rows";
 import { importPastedFiles, type PastePreview, pastePreviewTracker } from "../conversation/stores/composer-actions";
+import { createThreadQuestionCard } from "../conversation/ThreadQuestionCard";
 import { createTurnSteps } from "../conversation/turn-steps";
 import { createTurnStreamHold } from "../conversation/turn-stream-hold";
 import { useTurnTrace } from "../conversation/turn-trace";
@@ -726,6 +727,11 @@ export function TasksView(props: TasksViewProps) {
         ? naturalThreadRows(messages, (owner() ?? props.agents[0])?.provider, streamHeld)
         : messages,
     );
+    const questionCard = createThreadQuestionCard({
+      agents: () => props.agents,
+      onSelectAgent: () => undefined,
+      onOpenLink: (url) => props.onOpenLink(url),
+    });
     const turnSteps = createTurnSteps({
       messages: () => messages,
       lines: () => undefined,
@@ -847,6 +853,7 @@ export function TasksView(props: TasksViewProps) {
               activeSteps={turnSteps.activeSteps()}
               stepsOpenByDefault={showAgentSteps()}
               sendShortcut={props.sendShortcut}
+              messageCard={questionCard}
             />
           </TaskPanel>
         )}
