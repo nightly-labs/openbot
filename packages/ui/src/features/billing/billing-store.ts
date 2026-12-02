@@ -1,4 +1,11 @@
-import type { BillingPortalRequest, BillingState, BillingStorageRequest } from "@openbot/contracts/billing";
+import type {
+  BillingPlanChangePreview,
+  BillingPlanChangeRequest,
+  BillingPlanMoveRequest,
+  BillingPortalRequest,
+  BillingState,
+  BillingStorageRequest,
+} from "@openbot/contracts/billing";
 import { createEffect, createStore, untrack } from "solid-js";
 import { currentText } from "../../text";
 
@@ -6,6 +13,9 @@ export interface BillingCalls {
   getState: () => Promise<BillingState>;
   openPortal: (request: BillingPortalRequest) => Promise<void>;
   buyStorage: (request: BillingStorageRequest) => Promise<BillingState>;
+  previewPlanChange: (request: BillingPlanChangeRequest) => Promise<BillingPlanChangePreview>;
+  changePlan: (request: BillingPlanChangeRequest) => Promise<BillingState>;
+  requestPlanMove: (request: BillingPlanMoveRequest) => Promise<BillingState>;
 }
 
 interface BillingPanelState {
@@ -90,7 +100,39 @@ export function createBillingStore(calls: () => BillingCalls | undefined, isActi
     }
   }
 
-  return { state, load, openPortal, buyStorage };
+  async function previewPlanChange(request: BillingPlanChangeRequest): Promise<BillingPlanChangePreview> {
+    const api = calls();
+    if (!api) throw new TypeError("The billing calls are not available.");
+    return api.previewPlanChange(request);
+  }
+
+  async function changePlan(request: BillingPlanChangeRequest): Promise<void> {
+    const api = calls();
+    if (!api) throw new TypeError("The billing calls are not available.");
+    try {
+      const billing = await api.changePlan(request);
+      setState((draft) => {
+        draft.billing = billing;
+      });
+    } finally {
+      void load();
+    }
+  }
+
+  async function requestPlanMove(request: BillingPlanMoveRequest): Promise<void> {
+    const api = calls();
+    if (!api) throw new TypeError("The billing calls are not available.");
+    try {
+      const billing = await api.requestPlanMove(request);
+      setState((draft) => {
+        draft.billing = billing;
+      });
+    } finally {
+      void load();
+    }
+  }
+
+  return { state, load, openPortal, buyStorage, previewPlanChange, changePlan, requestPlanMove };
 }
 
 export type BillingStore = ReturnType<typeof createBillingStore>;
