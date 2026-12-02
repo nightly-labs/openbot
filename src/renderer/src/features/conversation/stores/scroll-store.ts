@@ -62,11 +62,15 @@ export interface ScrollStoreDeps {
   setMarkingRead: (reading: boolean) => void;
   setComposerError: (error: string | null, targetOverride?: ConversationTarget) => void;
   pendingMessages: () => AgentMessage[];
+  arrivalPlacedSendIds: () => ReadonlySet<string>;
+  ownSendTimes: () => ReadonlyMap<string, number>;
   handedOverRowKeys: () => ReadonlyMap<string, string>;
   elements: ScrollElements;
   sticky: ScrollStickyState;
   drawLatestFirst: () => boolean;
 }
+
+const ROW_ARRIVALS_SLACK = 200;
 
 export function createScrollStore(deps: ScrollStoreDeps) {
   const scrollFades = createScrollFades();
@@ -220,11 +224,40 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       return () => clearTimeout(timer);
     },
   );
+  const rowArrivals = new Map<string, number>();
+  let rowArrivalOwner: string | undefined;
+  let rowArrivalsLoaded = false;
   const drawnMessages = createMemo(() => {
     const { held } = promptHold();
+    const rows = placeRoutineRunTurns(
+      summarizeRoutineRunMessages(shownMessages()),
+      routineRunTurns(),
+      openRoutineRuns(),
+    );
+    const pending = deps.pendingMessages();
+    const owner = `${deps.props.server?.id ?? "local"}:${conversationOwnerId(deps.props) ?? ""}`;
+    if (owner !== rowArrivalOwner) {
+      rowArrivalOwner = owner;
+      rowArrivals.clear();
+      rowArrivalsLoaded = false;
+    }
+    const known = rows.some((row) => rowArrivals.has(row.id));
+    const lastEarlier = rows.findLastIndex((row) => rowArrivals.get(row.id) === 0);
+    const appends = rowArrivalsLoaded && pending.length > 0 && (known || rowArrivals.size === 0);
+    const now = Date.now();
+    rows.forEach((row, index) => {
+      if (!rowArrivals.has(row.id)) rowArrivals.set(row.id, appends && index > lastEarlier ? now : 0);
+    });
+    if (rowArrivals.size > rows.length + ROW_ARRIVALS_SLACK) {
+      const shown = new Set(rows.map((row) => row.id));
+      for (const id of rowArrivals.keys()) if (!shown.has(id)) rowArrivals.delete(id);
+    }
+    if (deps.props.loaded) rowArrivalsLoaded = true;
+    const placedIds = deps.arrivalPlacedSendIds();
+    const placed = pending.filter((message) => placedIds.has(message.id));
     const drawn = [
-      ...placeRoutineRunTurns(summarizeRoutineRunMessages(shownMessages()), routineRunTurns(), openRoutineRuns()),
-      ...deps.pendingMessages(),
+      ...placePendingByArrival(rows, placed, rowArrivals, deps.ownSendTimes()),
+      ...pending.filter((message) => !placedIds.has(message.id)),
     ];
     return held.size === 0 ? drawn : drawn.filter((message) => !held.has(message.id));
   });
@@ -539,4 +572,29 @@ export function withQuestionContext(
   const turnEnd = rows.findLastIndex((message) => message.turnId === waitingTurnId) + 1;
   const at = turnEnd > 0 ? turnEnd : rows.length;
   return [...rows.slice(0, at), waiting, ...rows.slice(at)];
+}
+
+function placePendingByArrival(
+  rows: AgentMessage[],
+  pending: readonly AgentMessage[],
+  arrivals: ReadonlyMap<string, number>,
+  ownSendTimes: ReadonlyMap<string, number>,
+): AgentMessage[] {
+  const firstPending = pending[0];
+  if (!firstPending) return rows;
+  const sentAt = (message: AgentMessage) => Date.parse(message.createdAt ?? "");
+  const arrivedAt = (row: AgentMessage) => ownSendTimes.get(row.id) ?? arrivals.get(row.id) ?? 0;
+  const firstSentAt = sentAt(firstPending);
+  const later = rows.findLastIndex((row) => !(arrivedAt(row) >= firstSentAt)) + 1;
+  const laterRows = rows.slice(later);
+  const slots = pending.map((message) => {
+    const slot = laterRows.findIndex((row) => arrivedAt(row) >= sentAt(message));
+    return slot < 0 ? laterRows.length : slot;
+  });
+  const pendingAt = (slot: number) => pending.filter((_, index) => slots[index] === slot);
+  return [
+    ...rows.slice(0, later),
+    ...laterRows.flatMap((row, slot) => [...pendingAt(slot), row]),
+    ...pendingAt(laterRows.length),
+  ];
 }
