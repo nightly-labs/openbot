@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
+  badgeIcon,
   CONTENT_ART_DIRECTORY,
   CONTENT_ART_MANIFEST,
   CONTENT_BACKGROUND_DIRECTORY,
@@ -86,7 +87,8 @@ async function renderInElectron(jobs: ContentImageJob[]): Promise<void> {
 
 async function withInputUrls(job: ContentImageJob): Promise<ContentImageRenderJob> {
   const backgroundUrl = job.background && (await inputDataUrl(job.background));
-  const iconUrl = job.appBadge && (await inputDataUrl(job.appBadge.icon));
+  const icon = badgeIcon(job);
+  const iconUrl = icon && (await inputDataUrl(icon));
   return { ...job, backgroundUrl, iconUrl };
 }
 

@@ -1,7 +1,9 @@
 # Marketplace app share images
 
 The page of a marketplace app (`/plugins/$slug`) has its own share image when the app is listed in
-`apps/auth-api/src/lib/plugin-share-images.ts`. All other apps use `/social/plugin.jpg`.
+`apps/auth-api/src/lib/plugin-share-images.ts`. All other apps use `/plugins/og/index.jpg`: the felt
+OpenBot icon (`content-backgrounds/brand/openbot-felt-icon.png`, an OpenBot trademark) and the word
+"Plugins" on a felt patch, with no third-party logo.
 
 ## Rules
 

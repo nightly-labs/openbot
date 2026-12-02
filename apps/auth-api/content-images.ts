@@ -18,6 +18,7 @@ import {
   type ContentImageHeadline,
 } from "./src/lib/content-collection";
 import {
+  PLUGIN_INDEX_SHARE_IMAGE_PATH,
   PLUGIN_SHARE_IMAGES,
   type PluginShareImage,
   type PluginShareTile,
@@ -55,6 +56,12 @@ export interface ContentImageJob {
   lockup?: ContentImageLockup | undefined;
   markRow?: readonly ContentImageMark[] | undefined;
   appBadge?: ContentImageAppBadge | undefined;
+  labelBadge?: ContentImageLabelBadge | undefined;
+}
+
+export interface ContentImageLabelBadge {
+  icon: string;
+  label: string;
 }
 
 export interface ContentImageAppBadge {
@@ -101,7 +108,26 @@ export function contentImages(): Plugin {
 }
 
 export function contentImageJobs(): ContentImageJob[] {
-  return [...CONTENT_COLLECTIONS.flatMap(collectionJobs), ...PLUGIN_SHARE_IMAGES.map(pluginShareJob)];
+  return [
+    ...CONTENT_COLLECTIONS.flatMap(collectionJobs),
+    ...PLUGIN_SHARE_IMAGES.map(pluginShareJob),
+    pluginIndexShareJob(),
+  ];
+}
+
+function pluginIndexShareJob(): ContentImageJob {
+  return {
+    fileName: PLUGIN_INDEX_SHARE_IMAGE_PATH.slice(1),
+    slug: "plugins",
+    title: "Plugins",
+    eyebrow: "",
+    background: "compare/best-ai-agent-apps.jpg",
+    layout: "centered",
+    width: OG_WIDTH,
+    height: OG_HEIGHT,
+    withTitle: false,
+    labelBadge: { icon: "brand/openbot-felt-icon.png", label: "Plugins" },
+  };
 }
 
 const PLUGIN_SHARE_CLOTHS: readonly { cloth: string; hue: number }[] = [
@@ -213,11 +239,20 @@ export function contentImageKey(job: ContentImageJob): string {
         job,
         gradient,
         background: job.background && backgroundDigest(job.background),
-        icon: job.appBadge && backgroundDigest(job.appBadge.icon),
+        icon: badgeIconDigest(job),
       }),
     )
     .digest("hex");
   return digest.slice(0, 32);
+}
+
+export function badgeIcon(job: ContentImageJob): string | undefined {
+  return job.appBadge?.icon ?? job.labelBadge?.icon;
+}
+
+function badgeIconDigest(job: ContentImageJob): string | undefined {
+  const icon = badgeIcon(job);
+  return icon && backgroundDigest(icon);
 }
 
 function backgroundDigest(background: string): string {
