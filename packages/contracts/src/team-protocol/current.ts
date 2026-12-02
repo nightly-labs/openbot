@@ -90,6 +90,7 @@ import { CHANNEL_PAGE_TASKS_CAPABILITY } from "./channel-page-tasks-v1";
 import { CHANNEL_PICTURE_CAPABILITY } from "./channel-picture-v1";
 import { CHANNEL_SEEN_SUBTASKS_CAPABILITY } from "./channel-seen-subtasks-v1";
 import { CHANNEL_TASK_WAITS_CAPABILITY } from "./channel-task-waits-v1";
+import { CHANNEL_TASK_WAITS_V2_CAPABILITY } from "./channel-task-waits-v2";
 import { CHAT_COLORS_CAPABILITY } from "./chat-colors-v1";
 import { CHAT_HISTORY_CAPABILITY } from "./chat-history-v1";
 import { CLAUDE_API_KEY_CAPABILITY } from "./claude-api-key-v1";
@@ -403,6 +404,7 @@ export {
   CHANNEL_SEEN_SUBTASKS_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
   CHANNEL_TASK_WAITS_CAPABILITY,
+  CHANNEL_TASK_WAITS_V2_CAPABILITY,
   CHAT_COLORS_CAPABILITY,
   CHAT_HISTORY_CAPABILITY,
   COMPUTER_ACTIVITY_CAPABILITY,
@@ -928,6 +930,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [ROUTINE_THREAD_TURN_CAPABILITY, V10],
   [ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY, V10],
   [NEAR_WALLET_CAPABILITY, V10],
+  [CHANNEL_TASK_WAITS_V2_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

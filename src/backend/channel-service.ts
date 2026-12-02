@@ -14,6 +14,7 @@ import {
   CHANNEL_ASSIGNMENT_LIMIT_ERROR,
   CHANNEL_CHANGE_ITEM_TYPE,
   CHANNEL_PARALLEL_LIMIT,
+  CHANNEL_WAIT_FOLDER_NAME_LIMIT,
   type Channel,
   type ChannelCommand,
   type ChannelDraft,
@@ -1995,6 +1996,7 @@ export class ChannelService {
 
   taskWaits(channelId: string, tasks: readonly ChannelTask[]): ChannelTaskWait[] {
     const assignments = this.store.assignments(channelId).filter(activeAssignment);
+    let scheduling: { tasks: ReadonlyMap<string, ChannelTask>; assignments: ChannelAssignment[] } | undefined;
     const byId = new Map(tasks.map((task) => [task.id, task]));
     let stored: Map<string, ChannelTask> | undefined;
     const dependencySettled = (id: string): boolean => {
@@ -2026,8 +2028,39 @@ export class ChannelService {
             channelName: busyIn.channel.name,
           },
         ];
-      return assignments.length >= CHANNEL_PARALLEL_LIMIT ? [{ taskId: task.id, agentId, reason: "channel-full" }] : [];
+      if (assignments.length >= CHANNEL_PARALLEL_LIMIT)
+        return [
+          {
+            taskId: task.id,
+            agentId,
+            reason: "channel-full",
+            workingAgentIds: [...new Set(assignments.map((assignment) => assignment.agentId))],
+          },
+        ];
+      if (!task.resources.some(reserves)) return [];
+      scheduling ??= this.#scheduling();
+      const held = this.#resourceWait(task, scheduling.tasks, scheduling.assignments);
+      return held ? [{ taskId: task.id, agentId, reason: "resource", ...held }] : [];
     });
+  }
+
+  #resourceWait(
+    task: ChannelTask,
+    tasks: ReadonlyMap<string, ChannelTask>,
+    assignments: readonly ChannelAssignment[],
+  ): { resource: "browser" | "folder"; folderName?: string; holderAgentId: string } | null {
+    const holding = assignments.find((assignment) => resourcesConflict(task.resources, assignment.resources));
+    const waiter = holding || !this.#queuePlaces.has(task.id) ? undefined : this.#olderWaiter(task, tasks, assignments);
+    const holderAgentId = holding?.agentId ?? waiter?.ownerAgentId;
+    const resource = conflictingResource(task.resources, holding?.resources ?? waiter?.resources ?? []);
+    if (!holderAgentId || !resource) return null;
+    if (resource === "browser") return { resource: "browser", holderAgentId };
+    const path = resource.slice("workspace:".length);
+    return {
+      resource: "folder",
+      folderName: (basename(path) || path).slice(0, CHANNEL_WAIT_FOLDER_NAME_LIMIT),
+      holderAgentId,
+    };
   }
 
   deliveryFailed(deliveryId: string, reason: string): Effect.Effect<void, ChannelOperationError> {
@@ -3978,7 +4011,12 @@ export class ChannelService {
         id !== channelId &&
         this.store
           .tasks(id)
-          .some((task) => task.state === "queued" && task.ownerAgentId && agents.has(task.ownerAgentId))
+          .some(
+            (task) =>
+              task.state === "queued" &&
+              task.ownerAgentId &&
+              (agents.has(task.ownerAgentId) || task.resources.some(reserves)),
+          )
       )
         this.hooks.changed(id, this.store.get(id).revision);
     }
@@ -4160,7 +4198,10 @@ function descendants(tasks: ChannelTask[], id: string): ChannelTask[] {
   return tasks.filter((task) => selected.has(task.id) && !terminal(task));
 }
 function resourcesConflict(left: string[], right: string[]): boolean {
-  return left.some(
+  return conflictingResource(left, right) !== undefined;
+}
+function conflictingResource(left: string[], right: string[]): string | undefined {
+  return left.find(
     (resource) =>
       reserves(resource) &&
       right.some(

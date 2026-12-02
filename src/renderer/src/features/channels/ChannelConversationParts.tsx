@@ -1,4 +1,4 @@
-import type { ChannelPage } from "@openbot/contracts/ipc";
+import type { ChannelPage, ChannelTaskWait } from "@openbot/contracts/ipc";
 import { Button, ErrorReference } from "@openbot/ui";
 import { SettingsPanel, SettingsPanelContent, SettingsPanelHeader } from "@openbot/ui/components/SettingsPanel";
 import { ChannelAvatar } from "@openbot/ui/features/channels/ChannelAvatar";
@@ -119,7 +119,7 @@ export function ChannelEmptyState(props: { channelId: string }) {
 
 export function ChannelAboveComposer(props: { channelId: string }) {
   const channels = useChannels();
-  const { t } = useText();
+  const { t, format } = useText();
   const page = useOpenChannel(props.channelId);
   const name = (id: string | null) =>
     channels.agents().find((agent) => agent.id === id)?.name ?? t("sidebar.section.unassigned");
@@ -140,14 +140,27 @@ export function ChannelAboveComposer(props: { channelId: string }) {
       recipientAgentId: null,
     });
   const onCancel = () => (channels.taskCancelSupported() ? cancelTask : undefined);
+  const agentName = (id: string | undefined) =>
+    id === undefined ? undefined : channels.agents().find((item) => item.id === id)?.name;
+  const waitNote = (wait: ChannelTaskWait, agent: string): string => {
+    if (wait.reason === "agent-busy") return t("queue.hold.named", { name: agent, channel: wait.channelName });
+    if (wait.reason === "resource") {
+      const holder = agentName(wait.holderAgentId);
+      if (holder && wait.resource === "browser") return t("channel.conversation.waitBrowser", { name: agent, holder });
+      if (holder && wait.folderName)
+        return t("channel.conversation.waitFolder", { name: agent, folder: wait.folderName, holder });
+      return t("channel.conversation.waitFull", { name: agent });
+    }
+    const working = (wait.workingAgentIds ?? []).flatMap((id) => agentName(id) ?? []);
+    return working.length
+      ? t("channel.conversation.waitPlace", { name: agent, working: format.list(working) })
+      : t("channel.conversation.waitFull", { name: agent });
+  };
   const waitNotes = (current: ChannelPage) => [
     ...new Set(
       (current.waits ?? []).flatMap((wait) => {
-        const agent = channels.agents().find((item) => item.id === wait.agentId)?.name;
-        if (!agent) return [];
-        return wait.reason === "agent-busy"
-          ? [t("queue.hold.named", { name: agent, channel: wait.channelName })]
-          : [t("channel.conversation.waitFull", { name: agent })];
+        const agent = agentName(wait.agentId);
+        return agent ? [waitNote(wait, agent)] : [];
       }),
     ),
   ];

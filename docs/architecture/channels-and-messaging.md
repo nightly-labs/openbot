@@ -521,6 +521,17 @@ started with until it ends, and a task with an active assignment starts no secon
 still waits for channel work on all of the host (`hasActiveWork`). These controls do not restrict
 provider process privileges.
 
+`ChannelService.taskWaits` gives the reason why each queued task waits, and the channel shows it
+above the composer (#6067, #19371). `agent-busy` names the other channel where the owner works.
+`channel-full` names the agents that hold the 2 places (`workingAgentIds`). `resource` names the
+browser, or the last part of the folder path (`folderName`, never the full path), and the agent that
+uses it first (`holderAgentId`): the agent of a running assignment in any channel, or of an older
+queued task that the scheduler lets go first. A peer with `channel-task-waits-v2` (protocol 10) gets
+these fields. A peer with only `channel-task-waits-v1` gets no `resource` wait and a `channel-full`
+wait without names, as before. The host leaves out the names of agents that the viewer cannot see.
+When the active assignments of a channel change, the other channels with a queued task that reserves
+a resource are read again, so the note stays current.
+
 A channel turn can use `ask_ui`, the plan card (`acknowledge_request`) and `html_render`. The
 question, the card and the visual reply are copied into the channel, so each member who reads the
 channel sees them and can answer. Screen capture in a channel turn always asks, also with Full
