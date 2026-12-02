@@ -12,8 +12,6 @@ const PORTUGUESE_OWN_WORDS: ReadonlySet<string> = new Set([
   "agora",
   "muito",
   "uma",
-  "com",
-  "em",
   "isso",
 ]);
 
@@ -130,7 +128,22 @@ const LATIN_LANGUAGES: readonly {
   },
   {
     language: "pt",
-    words: new Set([...PORTUGUESE_OWN_WORDS, "o", "os", "que", "não", "é", "para", "do", "da", "você", "mas", "está"]),
+    words: new Set([
+      ...PORTUGUESE_OWN_WORDS,
+      "o",
+      "os",
+      "que",
+      "não",
+      "é",
+      "com",
+      "para",
+      "do",
+      "da",
+      "em",
+      "você",
+      "mas",
+      "está",
+    ]),
     letters: /[ãõçê]|(?:^|\P{L})às(?!\p{L})/gu,
     sharedWords: new Set(["a", "e", "um"]),
     ownWords: PORTUGUESE_OWN_WORDS,
