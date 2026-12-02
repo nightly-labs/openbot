@@ -128,6 +128,10 @@ export const messages = {
     other: "메시지 {count}개를 옮겼어요. 새 메일도 그곳으로 가요.",
   },
   "email.toast.senderNew": "{address}의 새 메일도 그곳으로 가요.",
+  "email.toast.syncTitle": "{address} 메일을 불러오는 중",
+  "email.toast.syncProgress": "{loaded}/{total}",
+  "email.toast.limitedTitle": "메일 서버가 {address}을(를) 제한합니다",
+  "email.toast.limitedRetry": "OpenBot이 {time}에 다시 시도합니다",
 
   "email.compose.new": "새 이메일",
   "email.compose.from": "보낸 사람",
