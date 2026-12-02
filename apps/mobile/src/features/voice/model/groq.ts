@@ -6,7 +6,7 @@ import { File, Paths } from "expo-file-system";
 import { readGroqKey } from "./voice-settings";
 
 const GROQ_API = "https://api.groq.com/openai/v1";
-export const GROQ_TRANSCRIPTION_MODEL = "whisper-large-v3-turbo";
+const GROQ_TRANSCRIPTION_MODEL = "whisper-large-v3-turbo";
 const CAPTURE_RATE = 16_000;
 const CHECK_TIMEOUT_MS = 15_000;
 const TRANSCRIPTION_TIMEOUT_MS = 60_000;

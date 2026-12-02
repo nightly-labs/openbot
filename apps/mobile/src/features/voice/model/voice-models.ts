@@ -13,11 +13,11 @@ import {
 } from "./voice-settings";
 
 export type VoiceModelKind = "listen" | "speak";
-export type VoiceModelPlace = "builtIn" | "phone" | "cloud" | "server";
-export type LanguageGrade = "A" | "A−" | "B+" | "B" | "B−" | "C";
+type VoiceModelPlace = "builtIn" | "phone" | "cloud" | "server";
+type LanguageGrade = "A" | "A−" | "B+" | "B" | "B−" | "C";
 export type GradeValue = LanguageGrade | "unknown" | null;
-export type VoiceModelBadge = "recommended" | "fastest" | "accurate";
-export type VoiceModelSetup = "elevenlabs" | "groq" | "voice-server" | "supertonic" | "phone-recognizer";
+type VoiceModelBadge = "recommended" | "fastest" | "accurate";
+type VoiceModelSetup = "elevenlabs" | "groq" | "voice-server" | "supertonic" | "phone-recognizer";
 export type SpeakModelId = "supertonic" | ElevenLabsSpeechModelId | "voice-server";
 
 export interface VoiceModel {
