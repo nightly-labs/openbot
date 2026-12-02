@@ -18,11 +18,37 @@ export interface ComposerSendControlProps {
   onSend?: (() => void) | undefined;
 }
 
+export interface ComposerVoiceCallButtonProps {
+  voice: ComposerSendVoice;
+  class: string;
+  disabled?: boolean | undefined;
+  onVoice: () => void;
+}
+
+export function ComposerVoiceCallButton(props: ComposerVoiceCallButtonProps) {
+  const { t } = useText();
+  const label = () => (props.voice === "end" ? t("conversation.voice.end") : t("conversation.voice.start"));
+  return (
+    <Button
+      variant="ghost"
+      type="button"
+      class={props.class}
+      aria-label={label()}
+      title={label()}
+      data-cuelume-tap={props.voice === "end" ? "close" : "open"}
+      disabled={props.disabled}
+      onClick={() => props.onVoice()}
+    >
+      <Show when={props.voice === "end"} fallback={<AudioLines aria-hidden="true" />}>
+        <X aria-hidden="true" />
+      </Show>
+    </Button>
+  );
+}
+
 export function ComposerSendControl(props: ComposerSendControlProps) {
   const { t } = useText();
   const sendType = () => (props.onSend ? "button" : "submit");
-  const voiceLabel = () => (props.voice === "end" ? t("conversation.voice.end") : t("conversation.voice.start"));
-  const voiceTap = () => (props.voice === "end" ? "close" : "open");
   return (
     <Switch
       fallback={
@@ -55,20 +81,8 @@ export function ComposerSendControl(props: ComposerSendControlProps) {
           <StopIcon />
         </Button>
       </Match>
-      <Match when={props.voice && props.onVoice}>
-        <Button
-          variant="ghost"
-          type="button"
-          class="voice-button"
-          aria-label={voiceLabel()}
-          title={voiceLabel()}
-          data-cuelume-tap={voiceTap()}
-          onClick={() => props.onVoice?.()}
-        >
-          <Show when={props.voice === "end"} fallback={<AudioLines aria-hidden="true" />}>
-            <X aria-hidden="true" />
-          </Show>
-        </Button>
+      <Match when={props.voice && props.onVoice ? props.voice : undefined}>
+        {(voice) => <ComposerVoiceCallButton voice={voice()} class="voice-button" onVoice={() => props.onVoice?.()} />}
       </Match>
     </Switch>
   );
