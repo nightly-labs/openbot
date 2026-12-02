@@ -34,8 +34,10 @@ async function tracked<T>(
 
 export function createCustomProvidersStore(api: () => CustomProvidersEndpointApi | undefined) {
   const [state, setState] = createStore<CustomProvidersState>({ providers: [], loaded: false });
+  let listVersion = 0;
 
   function apply(providers: CustomProviderSummary[]): void {
+    listVersion += 1;
     setState((current) => {
       current.providers = providers;
       current.loaded = true;
@@ -53,7 +55,9 @@ export function createCustomProvidersStore(api: () => CustomProvidersEndpointApi
   async function refreshCustomProviders(): Promise<void> {
     const group = api();
     if (!group) return;
-    apply(await group.list());
+    const readVersion = ++listVersion;
+    const providers = await group.list();
+    if (listVersion === readVersion) apply(providers);
   }
 
   async function saveCustomProvider(input: SaveCustomProviderInput): Promise<CustomProviderRestart> {
