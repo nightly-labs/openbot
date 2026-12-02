@@ -3,6 +3,7 @@ import type {
   AgentEvent,
   AgentRuntimePlanStep,
   AgentRuntimeWorkItem,
+  AgentTasksSnapshot,
   DynamicIslandAction,
   DynamicIslandPresentation,
   QueueSnapshot,
@@ -108,6 +109,7 @@ export class DynamicIslandCoordinator {
     this.#servers.set(input.serverId, {
       ...input,
       activeTurns: { ...input.activeTurns },
+      threadTurns: { ...(input.threadTurns ?? previous?.threadTurns) },
       queues: { ...input.queues },
       unreadReplies: { ...input.unreadReplies },
       failedTurns: { ...input.failedTurns },
@@ -210,6 +212,9 @@ export class DynamicIslandCoordinator {
       }
       case "queue-changed":
         runtime.queues[event.snapshot.agentId] = event.snapshot;
+        return;
+      case "agent-tasks-changed":
+        runtime.threadTurns = { ...runtime.threadTurns, [event.snapshot.agentId]: runningThreadTurn(event.snapshot) };
         return;
       case "turn-started":
         runtime.completedAgents.delete(event.agentId);
@@ -339,7 +344,7 @@ export class DynamicIslandCoordinator {
     const running = runtime.queues[agentId]?.deliveries.find(
       (delivery) => delivery.status === "starting" || delivery.status === "running",
     );
-    const turnId = running?.turnId ?? runtime.activeTurns[agentId] ?? null;
+    const turnId = running?.turnId ?? runtime.activeTurns[agentId] ?? runtime.threadTurns?.[agentId] ?? null;
     return turnId ? { agentId, turnId } : null;
   }
 
@@ -553,6 +558,11 @@ function latestAgentMessage(messages: readonly DynamicIslandMessageSource[]): Dy
     if (message?.author === "agent") return message;
   }
   return undefined;
+}
+
+export function runningThreadTurn(snapshot: AgentTasksSnapshot | undefined): string | null {
+  const running = snapshot?.tasks.find((task) => task.state === "running");
+  return running ? (running.activeTurnId ?? running.id) : null;
 }
 
 function queueSnapshotsFromRuntimeWork(work: readonly AgentRuntimeWorkItem[]): Record<string, QueueSnapshot> {

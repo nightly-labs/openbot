@@ -75,6 +75,9 @@ const MAIN_WORK_TURN = "fixture-main-work-turn";
 const NEW_PHONE = "new-phone-session";
 const OLD_PHONE = "old-phone-session";
 const IPHONE = "iphone-session";
+const NEW_DESKTOP = "new-desktop-session";
+const OLD_DESKTOP = "old-desktop-session";
+const IDLE_SECONDS = 3_600;
 const logger = createOpenBotLogger("thread-notifications-e2e");
 const readOptions = {
   excludeRoutineEvents: true,
@@ -464,6 +467,26 @@ try {
     events.emit("event", routineTurn("routine-turn"));
     const said = await sendsUntilPrompt(from, OLD_PHONE, 2);
     assert.deepEqual(said, [`${NEW_PHONE} reply ${ROUTINE_THREAD}`, `${OLD_PHONE} reply ${ROUTINE_THREAD}`]);
+    return { said };
+  });
+
+  await step("input on a desktop that shows side thread turns keeps a side thread turn off the phone", async () => {
+    const from = sent.length;
+    phones.computerInput(NEW_DESKTOP, MEMBER, 0, true);
+    events.emit("event", sideTurn("side-turn-new-desktop"));
+    phones.computerInput(NEW_DESKTOP, MEMBER, IDLE_SECONDS, true);
+    const said = await sendsUntilPrompt(from, OLD_PHONE, 101);
+    assert.deepEqual(said, []);
+    return { said };
+  });
+
+  await step("input on an older desktop does not keep a side thread turn off the phone", async () => {
+    const from = sent.length;
+    phones.computerInput(OLD_DESKTOP, MEMBER, 0, false);
+    events.emit("event", sideTurn("side-turn-old-desktop"));
+    phones.computerInput(OLD_DESKTOP, MEMBER, IDLE_SECONDS, false);
+    const said = await sendsUntilPrompt(from, OLD_PHONE, 102);
+    assert.deepEqual(said, [`${NEW_PHONE} reply ${SIDE_THREAD}`]);
     return { said };
   });
 
