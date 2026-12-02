@@ -86,7 +86,7 @@ const TICK_BATCH_SIZE = 20;
 const UNPAID_RETENTION_MS = 24 * 60 * 60_000;
 const SETUP_RETRY_AFTER_MS = 10 * 60_000;
 const CREATE_LOST_AFTER_MS = 10 * 60_000;
-const POOL_HOST_PATTERN = /^leaseweb:\d{1,20}$/u;
+const POOL_HOST_PATTERN = /^(?:leaseweb|contabo):\d{1,20}$/u;
 const MOVE_STATES: ReadonlySet<HostedServerState> = new Set([
   "stopping",
   "awaiting_payment",
@@ -3222,7 +3222,9 @@ function hostedPoolClaim(secret: string, serverId: string, hostId: string) {
 }
 
 function poolLocations(currency: BillingCurrency): readonly [string, ...string[]] {
-  return currency === "usd" || currency === "brl" ? ["WDC-02", "AMS-01", "FRA-01"] : ["AMS-01", "FRA-01"];
+  return currency === "usd" || currency === "brl"
+    ? ["WDC-02", "AMS-01", "FRA-01", "CEU-01"]
+    : ["AMS-01", "FRA-01", "CEU-01"];
 }
 
 function sandboxName(plan: BillingPlanId, email: string, serverId: string): string {
