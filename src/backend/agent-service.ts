@@ -1519,7 +1519,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         reportMcpDrops: (provider, drops) => this.#mcp.reportDrops(provider, drops),
         logHandoffReadFailure: (provider, error) =>
           logger.warn("Could not read the work steps of an earlier provider session.", { provider, error }),
-        noteAppsWaitForBackgroundWork: (agentId) => this.#noteAppsWaitForBackgroundWork(agentId),
+        noteAppsWaitForBackgroundWork: (agentId, turnId) => this.#noteAppsWaitForBackgroundWork(agentId, turnId),
       },
     });
     this.#codexIdleSessions = new CodexIdleSessions({
@@ -4964,12 +4964,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   });
 
-  #noteAppsWaitForBackgroundWork(agentId: string): void {
+  #noteAppsWaitForBackgroundWork(agentId: string, turnId: string): void {
     try {
       this.#appendSystemMessage(
         agentId,
         {
           id: `apps-wait-${randomUUID()}`,
+          turnId,
           author: "system",
           source: "system",
           text: sourceText("status.agent.appsWaitForBackgroundWork"),
