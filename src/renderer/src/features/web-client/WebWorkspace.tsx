@@ -1232,9 +1232,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           agentId,
           backupModels: backupModels && {
             automatic: backupModels.automatic,
-            order: backupModels.order.map(({ provider, model, providerAccountId }) => {
+            order: backupModels.order.map(({ provider, model, providerAccountId, reasoningEffort }) => {
               const choice: Record<string, string> = { provider, model };
               if (providerAccountId !== undefined) choice.providerAccountId = providerAccountId;
+              if (reasoningEffort !== undefined) choice.reasoningEffort = reasoningEffort;
               return choice;
             }),
           },
