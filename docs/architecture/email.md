@@ -234,17 +234,28 @@ and shows a toast. Typed text never goes to the model.
 
 ## Reply suggestions
 
-The wand button in the reply composer opens a panel between the message field and the composer bar.
-The panel asks `email:suggest` (`/v1/email/suggest` in `email-v1`, every member) for 3 replies at
-once. A member can also write an instruction, such as "decline and offer Friday", and press Enter:
-the host then writes 1 reply, which goes into the message field at once. A pick replaces the text of
-the message field. Escape closes the panel. The refresh button asks for 3 new replies. Cancel, in
-the status row while the model writes, stops the wait and puts the focus back in the instruction
-field. It does not stop the model call on the host: the panel ignores its result, and the
-controller cache keeps it.
+The wand button in the reply composer opens a row of chips between the message field and the
+composer bar. The message field gets shorter by the height of the row, so the composer keeps its
+size. The row has 2 modes:
+
+- An empty message field: the panel asks `email:suggest` (`/v1/email/suggest` in `email-v1`, every
+  member) for 3 replies at once. Each reply is a chip with its label. Hover or focus shows the reply
+  in the message field, muted and read-only; a click puts it in the field and closes the row.
+- Text in the message field: the wand is "Improve draft", and the chips are rewrites: Improve,
+  Shorter, Friendlier and More formal. A rewrite replaces the text and keeps the row open. Undo
+  shows while the field holds the last rewrite, and puts back the text from before it.
+
+The "Describe…" chip grows into a full-width instruction field with a morph (`Element.animate`,
+220 ms; no motion with reduced motion). The chips stay in the layout under the field, so nothing
+moves. Enter writes 1 reply from the instruction, or, with text in the field, rewrites the text as
+the instruction says. Escape closes the field first, then the row. Cancel stops the wait: the panel
+ignores the result. It does not stop the model call on the host, and the controller cache keeps
+the result of a reply request.
 
 The request holds the refs of the newest `EMAIL_LIMITS.suggestThread` (12) messages of the thread,
-the From address, the instruction and the current text of the message field. The host reads the
+the From address, the instruction, the current text of the message field and the rewrite
+(`improve`, `shorter`, `friendlier`, `formal` or `custom`; `null` for replies). A rewrite needs a
+draft, and `custom` also needs an instruction. The host reads the
 messages from IMAP again (`email-service.ts`), so a client cannot send other mail text as the
 thread. `suggestReplies` (`src/main/email/email-suggest.ts`) runs one toolless model call through
 the same generator as dictation cleanup, with the model of the gear menu, or the host default for
@@ -256,12 +267,14 @@ Automatic. The prompt:
   newest message from another person;
 - asks for the language and tone of the thread, an answer to each question, and a placeholder in
   square brackets for each fact that it does not know;
-- uses the text in the message field as the user's notes for the reply.
+- uses the text in the message field as the user's notes for the reply;
+- for a rewrite, asks for 1 new version of the draft that keeps its meaning, facts, language and
+  placeholders, with the thread as context only.
 
 The model returns JSON. The host decodes it with Effect Schema, and accepts plain text as one reply
 when the JSON is not valid. No reply gives `error.email.noReply`. The renderer controller keeps the
-last 20 results by request, so a closed and opened panel shows the same replies at once. A new
-instruction or the refresh button asks the host again.
+last 20 results by request, so a closed and opened panel shows the same replies at once. An
+instruction or a rewrite always asks the host again.
 
 The composer sends with the app's send key setting: Enter, or ⌘/Ctrl+Enter. Shift+Enter makes a new
 line.
@@ -285,8 +298,8 @@ line.
   the unread count, archive and undo archive. It measures each reaction against a 400 ms limit and
   writes `.openbot-build/email-optimistic-smoke/report.json`.
 - `scripts/email-suggest-smoke.ts` sends a smoke mail to the smoke mailbox, opens it in the running
-  dev app (`CDP_PORT`) and drives the wand panel: 3 replies, Escape, the saved replies, a pick and an
-  instruction. It uses a real model turn of the gear menu model and writes
+  dev app (`CDP_PORT`) and drives the wand chips: 3 replies, the preview, Escape, the saved replies,
+  a pick, a rewrite, Undo, the instruction field, Cancel and an instruction. It uses a real model turn of the gear menu model and writes
   `.openbot-build/email-suggest-smoke/report.json`.
 - `scripts/team-api-routes-e2e.ts` tests the host routes, also the suggest route.
 - `src/main/email/email-account-store-redaction.test.ts` tests password redaction.

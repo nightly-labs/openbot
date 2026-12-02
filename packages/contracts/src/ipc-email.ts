@@ -293,12 +293,17 @@ export interface EmailEnhanceResult {
   text: string;
 }
 
+export const EMAIL_REWRITES = ["improve", "shorter", "friendlier", "formal", "custom"] as const;
+
+export type EmailRewrite = (typeof EMAIL_REWRITES)[number];
+
 export interface EmailSuggestInput {
   accountId: string;
   refs: EmailMessageRef[];
   from: string;
   instruction: string;
   draft: string;
+  rewrite: EmailRewrite | null;
   provider: AgentProviderRef | null;
   model: string | null;
 }
@@ -790,15 +795,27 @@ export function isEmailEnhanceResult(value: unknown): value is EmailEnhanceResul
 export function isEmailSuggestInput(value: unknown): value is EmailSuggestInput {
   return (
     isDynamicRecord(value) &&
-    hasOnly(value, ["accountId", "refs", "from", "instruction", "draft", "provider", "model"]) &&
+    hasOnly(value, ["accountId", "refs", "from", "instruction", "draft", "rewrite", "provider", "model"]) &&
     isIdentifier(value.accountId) &&
     isFilledRefs(value.refs) &&
     isEmailAddress(value.from) &&
     isBoundedString(value.instruction, EMAIL_LIMITS.instruction) &&
     isBoundedString(value.draft, EMAIL_LIMITS.dictation) &&
+    isNullable(value.rewrite, isEmailRewrite) &&
+    hasRewriteText(value.rewrite, value.draft, value.instruction) &&
     isNullable(value.provider, isAgentProviderRef) &&
     isNullable(value.model, isAgentModel)
   );
+}
+
+function isEmailRewrite(value: unknown): value is EmailRewrite {
+  return EMAIL_REWRITES.some((rewrite) => rewrite === value);
+}
+
+function hasRewriteText(rewrite: EmailRewrite | null, draft: string, instruction: string): boolean {
+  if (rewrite === null) return true;
+  if (draft.trim().length === 0) return false;
+  return rewrite !== "custom" || instruction.trim().length > 0;
 }
 
 function isSuggestedReply(value: unknown): value is EmailSuggestedReply {

@@ -18,7 +18,7 @@ import {
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { createSignal, For, onCleanup, onSettled, Show, untrack } from "solid-js";
+import { createSignal, createStore, For, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { appendVoiceTranscript } from "../../voice-recording";
 import { isSendShortcutKey, type SendShortcut } from "../conversation/send-shortcut";
 import { voiceButtonLabel } from "../conversation/VoiceRecordingMorph";
@@ -39,6 +39,12 @@ export interface EmailDraft {
   to: string[];
   subject: string;
   text: string;
+}
+
+interface SuggestionState {
+  open: boolean;
+  preview: string | null;
+  busy: boolean;
 }
 
 export function Composer(props: {
@@ -87,10 +93,15 @@ export function Composer(props: {
     const phase = voicePhase();
     return phase === "idle" ? t("email.compose.dictate") : t(voiceButtonLabel(phase, modelProgress));
   };
-  const suggestVariant = () => (suggesting() ? "secondary" : "ghost");
-  const suggestExpanded = () => (suggesting() ? "true" : "false");
+  const [suggestion, setSuggestion] = createStore<SuggestionState>({ open: false, preview: null, busy: false });
+  const held = () => suggestion.preview !== null || suggestion.busy;
+  const previewFlag = () => (held() ? "" : undefined);
+  const suggestVariant = () => (suggestion.open ? "secondary" : "ghost");
+  const suggestExpanded = () => (suggestion.open ? "true" : "false");
+  const suggestLabel = () => (text().trim().length > 0 ? t("email.suggest.improve") : t("email.suggest.open"));
   const textRows = () => (props.compose ? 8 : 5);
   const shownText = () => {
+    if (suggestion.preview !== null) return suggestion.preview;
     const live = ownVoice()?.liveText ?? "";
     return live.length > 0 ? appendVoiceTranscript(text(), live) : text();
   };
@@ -107,24 +118,35 @@ export function Composer(props: {
     if (voice.phase === "recording") voice.finish();
     else if (voice.phase !== "transcribing" || voice.enhancing) voice.cancel();
   });
-  const [suggesting, setSuggesting] = createSignal(false);
+  const setSuggestionsOpen = (open: boolean) =>
+    setSuggestion((state) => {
+      state.open = open;
+      state.preview = null;
+      state.busy = false;
+    });
+  const closeSuggestions = () => {
+    setSuggestionsOpen(false);
+    textField?.focus();
+  };
   const pickSuggestion = (next: string) => {
     setText(next);
-    setSuggesting(false);
-    textField?.focus();
+    closeSuggestions();
   };
-  const closeSuggestions = () => {
-    setSuggesting(false);
-    textField?.focus();
+  const writeSuggestion = (next: string) => {
+    setSuggestion((state) => {
+      state.preview = null;
+    });
+    setText(next);
   };
   const toValid = () => !props.compose || isAddressList(to());
-  const ready = () => text().trim().length > 0 && toValid() && !dictating();
+  const ready = () => text().trim().length > 0 && toValid() && !dictating() && !held();
 
   return (
     <form
       class={["email-composer", props.class]}
       aria-label={props.label}
       data-phase={dictationPhase(ownVoice())}
+      data-preview={previewFlag()}
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready()) return;
@@ -135,7 +157,7 @@ export function Composer(props: {
           setText(draft.text);
         });
         if (!props.compose) setText("");
-        setSuggesting(false);
+        setSuggestionsOpen(false);
       }}
     >
       <Show when={props.voice?.cleanup}>{(cleanup) => <ComposerSettings cleanup={cleanup()} />}</Show>
@@ -175,7 +197,7 @@ export function Composer(props: {
         placeholder={t("email.compose.placeholder")}
         value={shownText()}
         rows={textRows()}
-        readonly={dictating()}
+        readonly={dictating() || held()}
         onValueChange={setText}
         onKeyDown={(event) => {
           if (!sendsOnKey(event, props.sendShortcut ?? "enter")) return;
@@ -183,11 +205,22 @@ export function Composer(props: {
           event.currentTarget.form?.requestSubmit();
         }}
       />
-      <Show when={suggesting() && props.suggest}>
+      <Show when={suggestion.open && props.suggest}>
         {(suggest) => (
           <SuggestionPanel
             suggest={suggest()}
-            draft={() => untrack(text)}
+            text={text}
+            onPreview={(preview) =>
+              setSuggestion((state) => {
+                state.preview = preview;
+              })
+            }
+            onBusy={(busy) =>
+              setSuggestion((state) => {
+                state.busy = busy;
+              })
+            }
+            onWrite={writeSuggestion}
             onPick={pickSuggestion}
             onClose={closeSuggestions}
           />
@@ -202,7 +235,9 @@ export function Composer(props: {
               aria-pressed={voicePressed()}
               aria-busy={voiceBusy()}
               disabled={
-                voicePhase() === "transcribing" || ((voice().phase !== "idle" || voice().enhancing) && !ownVoice())
+                voicePhase() === "transcribing" ||
+                held() ||
+                ((voice().phase !== "idle" || voice().enhancing) && !ownVoice())
               }
               onClick={toggleVoice}
             >
@@ -215,10 +250,10 @@ export function Composer(props: {
         <Show when={props.suggest}>
           <IconButton
             variant={suggestVariant()}
-            label={t("email.suggest.open")}
+            label={suggestLabel()}
             aria-expanded={suggestExpanded()}
             disabled={dictating()}
-            onClick={() => setSuggesting((open) => !open)}
+            onClick={() => (untrack(() => suggestion.open) ? closeSuggestions() : setSuggestionsOpen(true))}
           >
             <WandSparkles aria-hidden="true" />
           </IconButton>

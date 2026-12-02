@@ -423,6 +423,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
         from: from(),
         instruction: request.instruction,
         draft: request.draft,
+        rewrite: request.rewrite,
         provider: model?.provider ?? null,
         model: model?.id ?? null,
       },

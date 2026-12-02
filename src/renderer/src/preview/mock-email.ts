@@ -12,6 +12,7 @@ import {
   type EmailMessage,
   type EmailMessageRef,
   type EmailPerson,
+  type EmailRewrite,
   type EmailRule,
   type EmailServer,
   type EmailSuggestedReply,
@@ -853,6 +854,7 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
     enhance: async (input) => ({ text: cleanedDictation(input.text) }),
     suggest: async (input) => {
       await new Promise((resolve) => setTimeout(resolve, MODEL_REPLY_MS));
+      if (input.rewrite !== null) return { replies: [rewrittenDraft(input.rewrite, input.draft.trim())] };
       return { replies: suggestedReplies(input.instruction.trim()) };
     },
   };
@@ -868,6 +870,14 @@ function suggestedReplies(instruction: string): EmailSuggestedReply[] {
     { label: "Decline politely", text: "Hi,\n\nThank you for asking, but I cannot do it this time.\n\nBest regards" },
     { label: "Ask for details", text: "Hi,\n\nCan you send me a few more details first?\n\nBest regards" },
   ];
+}
+
+function rewrittenDraft(rewrite: EmailRewrite, draft: string): EmailSuggestedReply {
+  const body = cleanedDictation(draft);
+  if (rewrite === "shorter") return { label: "", text: body.split(/(?<=[.!?])\s+/u)[0] ?? body };
+  if (rewrite === "friendlier") return { label: "", text: `Hi!\n\n${body}\n\nThanks so much!` };
+  if (rewrite === "formal") return { label: "", text: `Dear colleague,\n\n${body}\n\nKind regards` };
+  return { label: "", text: `Hi,\n\n${body}\n\nBest regards` };
 }
 
 const FILLER_WORDS = /\b(?:um+|uh+|erm|you know|like)\b,?\s*/giu;

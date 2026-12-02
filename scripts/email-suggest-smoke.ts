@@ -23,6 +23,9 @@ function required(name: string): string {
   return value;
 }
 
+const LONG_DRAFT =
+  "Thank you very much for your message. I have read it carefully, and I want to say that I am happy to help with this. I will look at the details again tomorrow morning, and then I will send you a full answer with all the information that you asked for.";
+
 async function appPage(): Promise<Page> {
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${process.env.CDP_PORT ?? "9333"}`);
   const page = browser
@@ -78,13 +81,22 @@ async function main(): Promise<void> {
   }
 
   const reply = page.locator('form[aria-label^="Reply to"]');
-  const wand = reply.getByRole("button", { name: "Suggest replies", exact: true });
-  const panel = reply.getByRole("group", { name: "Reply suggestions" });
-  const options = panel.locator(".email-suggest-option");
-  const status = panel.getByRole("status");
-  const custom = panel.getByRole("textbox", { name: "Describe the reply you want" });
+  const suggestWand = reply.getByRole("button", { name: "Suggest replies", exact: true });
+  const improveWand = reply.getByRole("button", { name: "Improve draft", exact: true });
+  const choices = reply.getByRole("group", { name: "Reply suggestions" });
+  const improve = reply.getByRole("group", { name: "Improve draft" });
+  const chips = choices.locator(".email-suggest-chip").filter({ hasNot: page.locator("svg") });
+  const status = choices.getByRole("status");
+  const describe = reply.getByRole("button", { name: "Describe…", exact: true });
+  const custom = choices.getByRole("textbox", { name: "Describe the reply you want" });
+  const change = improve.getByRole("textbox", { name: "Describe the change" });
+  const undo = improve.getByRole("button", { name: "Undo", exact: true });
   const message = reply.getByRole("textbox", { name: "Message" });
   const row = page.locator(".email-row").filter({ hasText: marker });
+  const hasFocus = (target: typeof message) => target.evaluate((element) => element === document.activeElement);
+  const isReadOnly = () => message.evaluate((field) => field instanceof HTMLTextAreaElement && field.readOnly);
+  const previewing = () => reply.evaluate((form) => form.hasAttribute("data-preview"));
+  const composerHeight = () => reply.evaluate((form) => Math.round(form.getBoundingClientRect().height));
 
   try {
     (await step("smoke-mail-arrives", async () => {
@@ -104,90 +116,169 @@ async function main(): Promise<void> {
     })) &&
       (await step("open-thread-shows-wand", async () => {
         await row.first().click();
-        await wand.waitFor();
+        await suggestWand.waitFor();
+        await message.fill("");
         return undefined;
       })) &&
-      (await step("wand-opens-panel-at-once", async () => {
+      (await step("wand-opens-chips-at-once-and-keeps-the-composer-size", async () => {
+        const before = await composerHeight();
         const ms = await timed(async () => {
-          await wand.click();
-          await panel.waitFor();
+          await suggestWand.click();
+          await choices.waitFor();
           await status.waitFor();
         });
-        if (ms > INSTANT_MS) throw new Error(`the panel took ${ms} ms`);
-        const expanded = await wand.getAttribute("aria-expanded");
-        if (expanded !== "true") throw new Error("the wand is not expanded");
-        const focused = await custom.evaluate((field) => field === document.activeElement);
-        if (!focused) throw new Error("the custom field does not have focus");
-        return { ms };
+        if (ms > INSTANT_MS) throw new Error(`the chips took ${ms} ms`);
+        if ((await suggestWand.getAttribute("aria-expanded")) !== "true") throw new Error("the wand is not expanded");
+        const after = await composerHeight();
+        if (Math.abs(after - before) > 1) throw new Error(`the composer changed from ${before} to ${after} px`);
+        return { ms, detail: `composer ${after} px` };
       })) &&
-      (await step("three-options-arrive", async () => {
+      (await step("three-chips-arrive", async () => {
         const ms = await timed(async () => {
-          await options.first().waitFor({ timeout: MODEL_MS });
+          await chips.first().waitFor({ timeout: MODEL_MS });
         });
-        const count = await options.count();
-        if (count !== 3) throw new Error(`${count} options`);
-        const labelled = await options.evaluateAll((buttons) =>
-          buttons.filter((button) => (button.querySelector(".email-suggest-label")?.textContent ?? "").length > 0),
-        );
-        return { ms, detail: `${count} options, ${labelled.length} with a label` };
+        const count = await chips.count();
+        if (count !== 3) throw new Error(`${count} chips`);
+        return { ms, detail: `${count} chips` };
       })) &&
-      (await step("escape-closes-panel", async () => {
-        await custom.press("Escape");
-        await panel.waitFor({ state: "detached" });
-        const focused = await message.evaluate((field) => field === document.activeElement);
-        if (!focused) throw new Error("the message field does not have focus");
+      (await step("hover-previews-the-reply", async () => {
+        await chips.first().hover();
+        await page.waitForFunction(() => document.querySelector("form[data-preview]") !== null);
+        const shown = await message.inputValue();
+        if (shown.trim().length === 0) throw new Error("the preview is empty");
+        if (!(await isReadOnly())) throw new Error("the message field is editable during the preview");
+        await page.mouse.move(1, 1);
+        await page.waitForFunction(() => document.querySelector("form[data-preview]") === null);
+        if ((await message.inputValue()) !== "") throw new Error("the preview stayed in the message field");
+        return { detail: `${shown.length} characters` };
+      })) &&
+      (await step("escape-closes-the-chips", async () => {
+        await chips.first().focus();
+        if (!(await previewing())) throw new Error("focus does not preview the reply");
+        await chips.first().press("Escape");
+        await choices.waitFor({ state: "detached" });
+        if (!(await hasFocus(message))) throw new Error("the message field does not have focus");
+        if ((await message.inputValue()) !== "") throw new Error("Escape kept the preview");
         if ((await reply.count()) !== 1) throw new Error("Escape closed the thread");
         return undefined;
       })) &&
-      (await step("reopen-shows-saved-options-at-once", async () => {
+      (await step("reopen-shows-saved-chips-at-once", async () => {
         const ms = await timed(async () => {
-          await wand.click();
-          await options.first().waitFor();
+          await suggestWand.click();
+          await chips.first().waitFor();
         });
-        if (ms > INSTANT_MS) throw new Error(`the saved options took ${ms} ms`);
-        return { ms, detail: `${await options.count()} options` };
+        if (ms > INSTANT_MS) throw new Error(`the saved chips took ${ms} ms`);
+        return { ms, detail: `${await chips.count()} chips` };
       })) &&
       (await step("pick-fills-the-reply", async () => {
-        const preview = (await options.first().locator(".email-suggest-preview").textContent()) ?? "";
-        await options.first().click();
-        await panel.waitFor({ state: "detached" });
+        await chips.first().hover();
+        await page.waitForFunction(() => document.querySelector("form[data-preview]") !== null);
+        const preview = await message.inputValue();
+        await chips.first().click();
+        await choices.waitFor({ state: "detached" });
         const value = await message.inputValue();
-        if (value.trim().length === 0 || value !== preview) throw new Error("the reply text is not the option text");
-        const focused = await message.evaluate((field) => field === document.activeElement);
-        if (!focused) throw new Error("the message field does not have focus");
+        if (value.trim().length === 0 || value !== preview) throw new Error("the reply text is not the chip text");
+        if (!(await hasFocus(message))) throw new Error("the message field does not have focus");
+        if (await isReadOnly()) throw new Error("the message field stayed read-only");
         return { detail: `${value.length} characters` };
       })) &&
-      (await step("custom-instruction-writes-one-reply", async () => {
-        const before = await message.inputValue();
-        await wand.click();
-        await custom.waitFor();
-        await custom.fill("Say that Thursday does not work and offer Friday afternoon instead.");
+      (await step("wand-offers-rewrites-for-a-draft", async () => {
         const ms = await timed(async () => {
-          await custom.press("Enter");
-          await panel.waitFor({ state: "detached", timeout: MODEL_MS });
+          await improveWand.click();
+          await improve.getByRole("button", { name: "Shorter", exact: true }).waitFor();
+        });
+        if (ms > INSTANT_MS) throw new Error(`the rewrite chips took ${ms} ms`);
+        if ((await undo.count()) !== 0) throw new Error("Undo shows before a rewrite");
+        return { ms };
+      })) &&
+      (await step("shorter-rewrites-the-draft", async () => {
+        await message.fill(LONG_DRAFT);
+        const before = await message.inputValue();
+        const shorter = improve.getByRole("button", { name: "Shorter", exact: true });
+        await shorter.click();
+        if (!(await isReadOnly())) throw new Error("the message field is editable during the rewrite");
+        const ms = await timed(async () => {
+          await undo.waitFor({ timeout: MODEL_MS });
         });
         const after = await message.inputValue();
-        if (after.trim().length === 0 || after === before) throw new Error("the reply did not change");
-        if (!/friday/i.test(after)) throw new Error("the reply does not follow the instruction");
-        return { ms, detail: `${after.length} characters` };
+        if (after.trim().length === 0 || after === before) throw new Error("the draft did not change");
+        if (await isReadOnly()) throw new Error("the message field stayed read-only");
+        if ((await improve.count()) !== 1) throw new Error("the rewrite closed the chips");
+        return { ms, detail: `${before.length} to ${after.length} characters` };
       })) &&
-      (await step("cancel-stops-the-wait", async () => {
+      (await step("undo-restores-the-draft", async () => {
+        const rewritten = await message.inputValue();
+        await undo.click();
+        await undo.waitFor({ state: "detached" });
+        const restored = await message.inputValue();
+        if (restored === rewritten) throw new Error("Undo did not change the draft");
+        return { detail: `${restored.length} characters` };
+      })) &&
+      (await step("describe-morphs-into-a-field-and-back", async () => {
+        const before = await composerHeight();
+        await describe.click();
+        await change.waitFor();
+        if (!(await hasFocus(change))) throw new Error("the field does not have focus");
+        const during = await composerHeight();
+        if (Math.abs(during - before) > 1) throw new Error(`the composer changed from ${before} to ${during} px`);
+        await change.press("Escape");
+        await change.waitFor({ state: "detached" });
+        if ((await improve.count()) !== 1) throw new Error("Escape closed the chips");
+        if (!(await hasFocus(describe))) throw new Error("the Describe chip does not have focus");
+        return { detail: `composer ${during} px` };
+      })) &&
+      (await step("cancel-stops-a-rewrite", async () => {
         const before = await message.inputValue();
-        await wand.click();
-        await status.waitFor();
+        await improve.getByRole("button", { name: "Improve", exact: true }).click();
         const ms = await timed(async () => {
-          await status.getByRole("button", { name: "Cancel", exact: true }).click();
-          await status.waitFor({ state: "detached" });
+          await improve.getByRole("button", { name: "Cancel", exact: true }).click();
+          await page.waitForFunction(() => document.querySelector("form[data-preview]") === null);
         });
         if (ms > INSTANT_MS) throw new Error(`Cancel took ${ms} ms`);
-        if ((await panel.count()) !== 1) throw new Error("Cancel closed the panel");
-        if ((await options.count()) !== 0) throw new Error("options show after Cancel");
-        const focused = await custom.evaluate((field) => field === document.activeElement);
-        if (!focused) throw new Error("the custom field does not have focus");
-        if ((await message.inputValue()) !== before) throw new Error("Cancel changed the reply");
-        await custom.press("Escape");
-        await panel.waitFor({ state: "detached" });
+        if ((await message.inputValue()) !== before) throw new Error("Cancel changed the draft");
+        if (await isReadOnly()) throw new Error("the message field stayed read-only");
         return { ms };
+      })) &&
+      (await step("described-change-rewrites-the-draft", async () => {
+        const before = await message.inputValue();
+        await describe.click();
+        await change.fill("Add that Friday afternoon also works.");
+        const ms = await timed(async () => {
+          await change.press("Enter");
+          await change.waitFor({ state: "detached", timeout: MODEL_MS });
+        });
+        const after = await message.inputValue();
+        if (after === before) throw new Error("the draft did not change");
+        if (!/friday/i.test(after)) throw new Error("the draft does not follow the instruction");
+        await improveWand.click();
+        await improve.waitFor({ state: "detached" });
+        return { ms, detail: `${after.length} characters` };
+      })) &&
+      (await step("cancel-stops-a-described-reply", async () => {
+        await message.fill("");
+        await suggestWand.click();
+        await chips.first().waitFor({ timeout: MODEL_MS });
+        await describe.click();
+        await custom.fill("Say that Thursday does not work and offer Friday afternoon instead.");
+        await custom.press("Enter");
+        const ms = await timed(async () => {
+          await choices.getByRole("button", { name: "Cancel", exact: true }).click();
+          await choices.getByRole("button", { name: "Back", exact: true }).waitFor();
+        });
+        if (ms > INSTANT_MS) throw new Error(`Cancel took ${ms} ms`);
+        if (!(await hasFocus(custom))) throw new Error("the field does not have focus");
+        if ((await message.inputValue()) !== "") throw new Error("Cancel changed the reply");
+        return { ms };
+      })) &&
+      (await step("described-reply-fills-the-composer", async () => {
+        const ms = await timed(async () => {
+          await custom.press("Enter");
+          await choices.waitFor({ state: "detached", timeout: MODEL_MS });
+        });
+        const after = await message.inputValue();
+        if (after.trim().length === 0) throw new Error("the reply is empty");
+        if (!/friday/i.test(after)) throw new Error("the reply does not follow the instruction");
+        return { ms, detail: `${after.length} characters` };
       }));
   } finally {
     if ((await message.count()) > 0) await message.fill("").catch(() => {});

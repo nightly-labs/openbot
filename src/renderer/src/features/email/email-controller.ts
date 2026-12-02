@@ -265,6 +265,7 @@ function suggestionKey(input: EmailSuggestInput): string {
     input.from,
     input.instruction.trim(),
     input.draft.trim(),
+    input.rewrite,
     input.provider,
     input.model,
   ]);

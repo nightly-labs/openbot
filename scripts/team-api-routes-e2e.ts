@@ -5003,6 +5003,7 @@ try {
       from: "someone@gmail.com",
       instruction: "",
       draft: "",
+      rewrite: null,
       provider: null,
       model: null,
     };
@@ -5016,13 +5017,34 @@ try {
         ...email,
       }),
       call("POST", EMAIL_ROUTES.suggest, { token: bobToken, json: { accountId: "account-none" }, ...email }),
+      call("POST", EMAIL_ROUTES.suggest, {
+        token: bobToken,
+        json: { ...suggestRequest, rewrite: "improve" },
+        ...email,
+      }),
+      call("POST", EMAIL_ROUTES.suggest, {
+        token: bobToken,
+        json: { ...suggestRequest, draft: "See you soon", rewrite: "custom" },
+        ...email,
+      }),
+      call("POST", EMAIL_ROUTES.suggest, {
+        token: bobToken,
+        json: { ...suggestRequest, draft: "See you soon", rewrite: "longer" },
+        ...email,
+      }),
     ]);
+    const memberRewrite = await call("POST", EMAIL_ROUTES.suggest, {
+      token: bobToken,
+      json: { ...suggestRequest, draft: "See you soon", rewrite: "shorter" },
+      ...email,
+    });
     check(
       "a member asks for reply suggestions; the host reads the thread first and refuses a request that is not valid",
       memberSuggest.status === 404 &&
+        memberRewrite.status === 404 &&
         !dictationPrompts.some((prompt) => prompt.includes("You write email replies")) &&
         invalidSuggest.every((reply) => reply.status === 400),
-      [summary(memberSuggest), invalidSuggest.map(summary)],
+      [summary(memberSuggest), summary(memberRewrite), invalidSuggest.map(summary)],
     );
   }
 
