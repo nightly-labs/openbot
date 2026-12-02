@@ -130,6 +130,7 @@ export const CODEX_FEATURES_CONFIG = {
   "features.goals": false,
   "features.request_permissions_tool": false,
   "features.multi_agent_v2_dynamic_tools": true,
+  "features.mcp_tool_list_changed": true,
 } as const;
 
 const CODEX_COMPUTER_USE_PLUGINS_OFF = {
