@@ -21,6 +21,7 @@ const LATIN_LANGUAGES: readonly {
   letters?: RegExp;
   sharedWords?: ReadonlySet<string>;
   ownWords?: ReadonlySet<string>;
+  ownLetters?: RegExp;
 }[] = [
   {
     language: "en",
@@ -147,6 +148,7 @@ const LATIN_LANGUAGES: readonly {
     letters: /[ãõçê]|(?:^|\P{L})às(?!\p{L})/gu,
     sharedWords: new Set(["a", "e", "um"]),
     ownWords: PORTUGUESE_OWN_WORDS,
+    ownLetters: /[ãõ]/u,
   },
   {
     language: "nl",
@@ -299,7 +301,6 @@ const LATIN_LANGUAGES: readonly {
       "mint",
       "ha",
       "még",
-      "volt",
       "vagy",
       "kell",
       "nincs",
@@ -465,10 +466,12 @@ function latinLanguage(text: string, fallback: SpeechLanguage): SpeechLanguage |
   const words = lower.match(/\p{L}+/gu) ?? [];
   let best: SpeechLanguage | null = null;
   let bestScore = 0;
-  for (const { language, words: known, letters, sharedWords, ownWords } of LATIN_LANGUAGES) {
-    const letterScore = letters ? 2 * count(lower, letters) : 0;
-    let score = words.filter((word) => known.has(word)).length + letterScore;
-    const anchored = ownWords ? letterScore > 0 || words.some((word) => ownWords.has(word)) : score > 0;
+  for (const { language, words: known, letters, sharedWords, ownWords, ownLetters } of LATIN_LANGUAGES) {
+    let score = words.filter((word) => known.has(word)).length;
+    if (letters) score += 2 * count(lower, letters);
+    const anchored = ownWords
+      ? Boolean(ownLetters?.test(lower)) || words.some((word) => ownWords.has(word))
+      : score > 0;
     if (anchored && sharedWords) score += words.filter((word) => sharedWords.has(word)).length;
     if (score > bestScore || (score > 0 && score === bestScore && language === fallback)) {
       best = language;
