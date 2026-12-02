@@ -541,6 +541,18 @@ const PLUGIN_TEXT = {
       "prompt-dataset": "marketplace.plugin.huggingface.prompt.dataset",
     },
   },
+  mrscraper: {
+    tagline: "marketplace.plugin.mrscraper.tagline",
+    description: "marketplace.plugin.mrscraper.description",
+    apps: {
+      "app-mrscraper-mcp": "marketplace.plugin.mrscraper.app",
+    },
+    prompts: {
+      "prompt-markdown": "marketplace.plugin.mrscraper.prompt.markdown",
+      "prompt-extract": "marketplace.plugin.mrscraper.prompt.extract",
+      "prompt-search": "marketplace.plugin.mrscraper.prompt.search",
+    },
+  },
 } as const satisfies Record<string, PluginTextKeys>;
 
 const AUTH_TEXT: Readonly<Record<string, AppTextKey>> = {
@@ -556,6 +568,7 @@ const AUTH_TEXT: Readonly<Record<string, AppTextKey>> = {
   "Create a key at app.honcho.dev.": "marketplace.plugin.honcho.hint.apiKey",
   "Create a key on the Connect page of Hindsight Cloud.": "marketplace.plugin.hindsight.hint.apiKey",
   "In Omnisend, open Store settings > API keys and create a key.": "marketplace.plugin.omnisend.hint.apiKey",
+  "Create a key at app.mrscraper.com/api-tokens.": "marketplace.plugin.mrscraper.hint.apiKey",
 };
 
 const english = translateFor("en");
