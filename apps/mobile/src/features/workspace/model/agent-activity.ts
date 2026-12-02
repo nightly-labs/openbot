@@ -214,6 +214,12 @@ function questionDetail(questions: readonly { question: string }[]): string | nu
   return questions[0]?.question.trim() || null;
 }
 
-function approvalDetail(approval: { command: string | null; reason: string | null }): string | null {
-  return approval.command?.trim() || approval.reason?.trim() || null;
+function approvalDetail(approval: {
+  command: string | null;
+  reason: string | null;
+  permissions: object | null;
+}): string | null {
+  const command = approval.command?.trim() || null;
+  const reason = approval.reason?.trim() || null;
+  return approval.permissions ? reason || command : command || reason;
 }

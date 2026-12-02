@@ -1,4 +1,4 @@
-import { type ChannelSummary, type QueueSnapshot, queueHoldWorker } from "@openbot/contracts/ipc";
+import { type AgentApproval, type ChannelSummary, type QueueSnapshot, queueHoldWorker } from "@openbot/contracts/ipc";
 import type { SidebarAgentState, SidebarChannelWait, SidebarRoutinePhase } from "./sidebar-types";
 
 export type SidebarAttention =
@@ -9,6 +9,7 @@ export interface SidebarApproval {
   turnId: string;
   command?: string | null;
   reason?: string | null;
+  permissions?: AgentApproval["permissions"];
 }
 
 export interface SidebarAgentStatesInput {
@@ -120,8 +121,10 @@ function questionWait(questions: readonly { question: string }[] | undefined): S
   return { kind: "waiting", reason: "question", detail: questions?.[0]?.question.trim() || null };
 }
 
-function approvalWait(approval: Pick<SidebarApproval, "command" | "reason">): SidebarChannelWait {
-  return { kind: "waiting", reason: "approval", detail: approval.command?.trim() || approval.reason?.trim() || null };
+function approvalWait(approval: Pick<SidebarApproval, "command" | "reason" | "permissions">): SidebarChannelWait {
+  const command = approval.command?.trim() || null;
+  const reason = approval.reason?.trim() || null;
+  return { kind: "waiting", reason: "approval", detail: approval.permissions ? reason || command : command || reason };
 }
 
 interface SidebarThreadRequest {
