@@ -511,6 +511,7 @@ import {
   electronUpdaterCacheDirectory,
   isNixStoreInstall,
   loadElectronUpdater,
+  recordsInstallAttempts,
   supportsInstalledUpdates,
   type UpdateAdapter,
   type UpdateInstallPreparation,
@@ -4497,6 +4498,12 @@ export async function createApplicationServices({
       updaterEnabled = false;
     }
   }
+  const installRecordPath = recordsInstallAttempts(process.platform)
+    ? join(app.getPath("userData"), UPDATE_INSTALL_RECORD_FILE)
+    : null;
+  const notInstalledVersion = installRecordPath
+    ? Effect.runSync(readNotInstalledUpdate(installRecordPath, app.getVersion()))
+    : null;
   const updater = new UpdateService(updateAdapter, {
     currentVersion,
     enabled: updaterEnabled,
@@ -4532,14 +4539,11 @@ export async function createApplicationServices({
           stageInstall: () =>
             stageSquirrelUpdate(autoUpdater).pipe(Effect.mapError((cause) => new UpdateOperationFailure({ cause }))),
           handoverPath: join(app.getPath("userData"), UPDATE_HANDOVER_FILE),
-          installRecordPath: join(app.getPath("userData"), UPDATE_INSTALL_RECORD_FILE),
-          notInstalledVersion: Effect.runSync(
-            readNotInstalledUpdate(join(app.getPath("userData"), UPDATE_INSTALL_RECORD_FILE), app.getVersion()),
-          ),
           appBundlePath: join(app.getPath("exe"), "..", "..", ".."),
           restartFromInstalledCopy: (bundlePath: string) => restartFromInstalledCopy(app, bundlePath, currentVersion),
         }
       : {}),
+    ...(installRecordPath ? { installRecordPath, notInstalledVersion } : {}),
     appImagePath,
     updaterCacheDirectory,
   });
@@ -4609,6 +4613,7 @@ export async function createApplicationServices({
     savePreference: (change) => writeUpdatePreference(updatePreferenceFile, change),
     log: (message) => logger.info(message),
     announce: (state, version) => host.announceRestart(state, version),
+    notInstalledVersion,
     clientInUse: hostedServer ? clientInUseSinceStart : undefined,
     maximumIdleWait: hostedServer
       ? { afterMs: HOSTED_UPDATE_MAXIMUM_IDLE_WAIT_MS, providerOperationPending: () => service.hasProviderOperation() }

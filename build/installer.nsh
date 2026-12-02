@@ -23,6 +23,16 @@
   Pop $0
 !macroend
 
+!macro openBotStartRestoredApp
+  ${if} ${isUpdated}
+  ${andIf} ${isForceRun}
+  ${andIf} ${FileExists} "$installationDir\${APP_EXECUTABLE_FILENAME}"
+  ${andIf} ${FileExists} "$installationDir\resources\app.asar"
+    HideWindow
+    ${StdUtils.ExecShellAsUser} $0 "$installationDir\${APP_EXECUTABLE_FILENAME}" "open" ""
+  ${endIf}
+!macroend
+
 ; This replaces the check after the earlier version is removed, so it keeps that check first.
 !macro customUnInstallCheck
   ${if} ${Errors}
@@ -31,6 +41,7 @@
     MessageBox MB_OK|MB_ICONEXCLAMATION "$(uninstallFailed): $R0"
     DetailPrint `Uninstall was not successful. Uninstaller error code: $R0.`
     SetErrorLevel 2
+    !insertmacro openBotStartRestoredApp
     Quit
   ${endIf}
   CreateDirectory "$INSTDIR"

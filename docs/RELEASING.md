@@ -157,6 +157,18 @@ validation therefore stops auto-updates for every signed install: ship a release
 in `publisherName` before the certificate changes. An unsigned install has no `publisherName` and
 accepts the first signed update.
 
+`patches/app-builder-lib@26.18.0.patch` changes the running-app check of the NSIS installer
+(`FIND_PROCESS`): it counts the processes with `@(...)`. Without it, Windows PowerShell 5.1 does not
+find one remaining OpenBot process, the installer does not stop it, and the update fails with
+"Failed to uninstall old application files"
+([electron-builder#10454](https://github.com/electron-userland/electron-builder/issues/10454)). When you upgrade
+electron-builder, keep this patch until the new version has the fix. Then delete it.
+
+When the earlier uninstaller fails during an update that OpenBot started, the installer starts the
+earlier copy again (`openBotStartRestoredApp` in `build/installer.nsh`). That copy shows "Install
+failed" with Restart, from the install record `update-install.json`. An automatic install does not
+try that version again.
+
 The signature removes the Unknown publisher warning. SmartScreen can still warn until the new
 certificate builds download reputation.
 

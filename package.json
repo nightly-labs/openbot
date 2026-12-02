@@ -792,7 +792,8 @@
     "@openpanel/react-native@1.4.4": "patches/@openpanel%2Freact-native@1.4.4.patch",
     "solid-sonner@1.0.0": "patches/solid-sonner@1.0.0.patch",
     "@expo/cli@58.1.20": "patches/@expo%2Fcli@58.1.20.patch",
-    "@bacons/apple-targets@5.0.0": "patches/@bacons%2Fapple-targets@5.0.0.patch"
+    "@bacons/apple-targets@5.0.0": "patches/@bacons%2Fapple-targets@5.0.0.patch",
+    "app-builder-lib@26.18.0": "patches/app-builder-lib@26.18.0.patch"
   },
   "trustedDependencies": [
     "electron-winstaller",
