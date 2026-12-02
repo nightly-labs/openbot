@@ -27,6 +27,7 @@ interface Report {
   canceledRecovered?: TurnResult;
   internal?: TurnResult;
   limitChunk?: CanceledTurn;
+  limitPartial?: CanceledTurn;
   limitReject?: CanceledTurn;
   limitRecovered?: TurnResult;
   limitQuote?: TurnResult;
@@ -100,6 +101,20 @@ try {
   assert.equal(report.limitChunk.status, "failed", "A Cursor model limit fails the turn.");
   assert.equal(report.limitChunk.error, modelLimited, "The error says that Cursor cannot run this model now.");
   assert.equal(report.limitChunk.causeCode, "rate_limit", "A Cursor model limit is a rate limit.");
+
+  report.limitPartial = await runWithCause("limit-partial-case");
+  assert.equal(
+    report.limitPartial.reply,
+    "Checking the webhook.",
+    "The reply keeps the answer and drops the limit error.",
+  );
+  assert.equal(report.limitPartial.status, "failed", "A Cursor model limit after some answer text fails the turn.");
+  assert.equal(report.limitPartial.error, modelLimited, "The error says that Cursor cannot run this model now.");
+  assert.equal(
+    report.limitPartial.causeCode,
+    "rate_limit",
+    "A Cursor model limit after some answer text is a rate limit.",
+  );
 
   report.limitReject = await runWithCause("limit-reject-case");
   assert.equal(report.limitReject.status, "failed", "A refused prompt with a model limit fails the turn.");
