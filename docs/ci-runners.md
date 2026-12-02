@@ -80,9 +80,9 @@ what is left after the peak memory use of the last 7 days (sysstat), with headro
 
 | SSH host | CPU, memory | Also runs | `SLOTS` | `BIG_SLOTS` | `SLICE_MEMORY_MAX` | `RUNNER_PREFIX` |
 | --- | --- | --- | --- | --- | --- | --- |
-| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 23 | 6 | `82G` | `openbot-ci-1` |
+| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 23 | 10 | `82G` | `openbot-ci-1` |
 | `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (peak 20 GB) | 8 | 3 | `29G` | `openbot-ci-2` |
-| `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 13 GB, caps 20 + 8 GB) | 6 | 0 | `26G` | `openbot-ci-3` |
+| `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 13 GB, caps 20 + 8 GB) | 8 | 0 | `26G` | `openbot-ci-3` |
 
 There are two VM sizes. Slots 1 to `BIG_SLOTS` have `BIG_MEMORY_MB` (7 GB) and only the label
 `openbot-ci-big`, so other jobs cannot take them; the other slots have `MEMORY_MB` (4 GB). Two
@@ -93,9 +93,13 @@ most 3.5 GB. The host keeps the node or validator peak plus 50 % and 4 GB, and `
 is the rest. The slots can ask for more than `SLICE_MEMORY_MAX`, because VMs seldom use all their
 memory at the same time: the highest slice use plus the full size of each added VM must stay below
 it. With 16 and 6 slots, the slice used at most 44.6 GB and 19.4 GB (60 s samples, 2026-12-01), so
-`openbot-ci` got 7 more slots (2 more big) and `openbot-ci-2` 2 more (2 more big). When
-the slice is full, the kernel stops a CI VM, not the node: the job fails and runs again. Host 3 has
-no big slots and no more slots, because the Canton database shares its SATA disks.
+`openbot-ci` got 7 more slots (2 more big) and `openbot-ci-2` 2 more (2 more big). On
+2026-12-02 the big slots were full in 90 % of the samples and the small slots in 66 %, with a slice
+peak of 63.7 GB on `openbot-ci`, so 4 of its small slots became big (+12 GB). `openbot-ci-3` was
+the busiest host (all slots full in 86 % of the samples) with low disk wait (IO pressure p95 0.8 %)
+and a slice peak of 16.5 GB, so it got 2 more small slots. When the slice is full, the kernel stops a
+CI VM, not the node: the job fails and runs again. Host 3 has no big slots, because the Canton
+database shares its SATA disks. Watch its IO pressure before you add more.
 
 All small slots take the same jobs. An earlier label `openbot-ci-fast` kept the long jobs off the
 1700X (`Check API` took 784 s there, and 542 s on the 3700X), but with the shards each part takes
