@@ -8,10 +8,10 @@ afterEach(() => {
   for (const database of databases.splice(0)) database.close();
 });
 
-const MIGRATION = "0094_operator_host_contabo.sql";
+const MIGRATION = "0097_operator_host_contabo.sql";
 
 function beforeMigration(): DatabaseSync {
-  const database = migratedDatabase("0093_billing_d1_capture.sql");
+  const database = migratedDatabase("0096_hosted_server_move_request.sql");
   databases.push(database);
   database.exec(`
     INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at)
