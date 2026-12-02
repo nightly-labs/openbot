@@ -20,6 +20,14 @@ export const NEWS_COLLECTION: ContentCollection<"news"> = {
   imageEyebrow: "OPENBOT · NEWS",
   articles: publishedFirst([
     {
+      slug: "near-intents-payments",
+      title: "NEAR Intents × OpenBot - How your agents can pay with crypto",
+      description:
+        "Set up a NEAR Intents wallet in OpenBot so your AI agents can pay with crypto. Approve payments in chat, choose which agents can pay, and set daily limits.",
+      publishedAt: "2026-12-01",
+      author: NEWS_AUTHOR,
+    },
+    {
       slug: "introducing-openbot",
       title: "Introducing OpenBot: A Shared Workspace for AI Agents",
       description:
