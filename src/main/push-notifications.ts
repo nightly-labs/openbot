@@ -113,6 +113,7 @@ interface PushNotificationOptions {
     startedAt: number | null,
   ): boolean;
   channelForThread?(threadId: string): AgentNotificationChannel | null;
+  channelMessages?(channelId: string, agentId: string, threadId: string, turnId: string): ConversationMessage[] | null;
   randomBytes(size: number): Uint8Array;
   now?: () => number;
   logger?: { warn(message: string, ...values: unknown[]): void };
@@ -342,6 +343,10 @@ export class PushNotificationService {
     const userHidden = agents.some((agent) => agent.id === subject.agentId && agent.hiddenAt !== undefined);
     const requestThread = agentEventRequestThread(event);
     const channel = requestThread ? (this.#options.channelForThread?.(requestThread) ?? null) : null;
+    const replyChannel =
+      !thread && event.type === "turn-completed" && event.threadId
+        ? (this.#options.channelForThread?.(event.threadId) ?? null)
+        : null;
     let answer: { id: string; text: string; createdAt: string } | null | undefined;
     for (const registration of targets) {
       const { stored } = registration;
@@ -369,7 +374,7 @@ export class PushNotificationService {
         if (stored.value.token === null) continue;
       }
       if (value.preview && subject.kind === "reply" && event.type === "turn-completed" && answer === undefined) {
-        answer = yield* this.#answer(event, memberId, agents, thread?.taskId ?? null);
+        answer = yield* this.#answer(event, memberId, agents, thread?.taskId ?? null, replyChannel?.id ?? null);
       }
       const notice = value.preview
         ? (notificationForAgentEvent(
@@ -394,6 +399,7 @@ export class PushNotificationService {
         body: notice.body,
         ...(preview && answer
           ? {
+              ...(replyChannel ? { channelId: replyChannel.id } : {}),
               messageId: answer.id,
               createdAt: answer.createdAt,
               previewText: preview.text,
@@ -536,9 +542,14 @@ export class PushNotificationService {
     memberId: string,
     agents: readonly AgentSummary[],
     taskId: string | null,
+    channelId: string | null,
   ) {
     let messages: ConversationMessage[] | null = null;
-    if (taskId) {
+    if (channelId) {
+      messages = yield* Effect.try(
+        () => this.#options.channelMessages?.(channelId, event.agentId, event.threadId, event.turnId) ?? null,
+      ).pipe(Effect.catch(() => Effect.succeed(null)));
+    } else if (taskId) {
       messages = yield* Effect.try(() => this.#options.agents.readTask(event.agentId, taskId).messages).pipe(
         Effect.catch(() => Effect.succeed(null)),
       );
@@ -564,6 +575,7 @@ export class PushNotificationService {
     const seal = (payload: PushNotificationContent) =>
       sealPushNotification(payload, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
     const {
+      channelId: _channelId,
       messageId: _messageId,
       createdAt: _createdAt,
       previewText: _previewText,

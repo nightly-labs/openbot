@@ -149,17 +149,17 @@ the Wear OS watch pushes (`POST /v2/remote/hosts/:hostId/wear-push`); see
 
 The Notification Service Extension of the app (`apps/mobile/plugins/with-notification-service.js`,
 `NotificationService.swift`) opens the seal with the keys that the app writes into the App Group
-file `push-notifications.json`, and shows the agent name and the text. For main-chat replies with
-previews on, the host also seals up to 1,500 characters of the redacted reply (shortened to fit
-`NOTIFICATION_SEALED_LIMIT`), its message ID, and its timestamp; the extension writes the sealed
-payload into `push-notification-inbox/` in the App Group (at most 20 files, protected until first
-unlock). It deletes the files older than 24 hours only when it stores a new one, so a file stays
-longer while no reply arrives and the app stays closed; the app skips such a file. When the app
-enters the foreground after unlock, it drains those files into an
-in-memory view in `MobileConversationStore` so the reply shows before WebRTC reconnects, and clears
-each preview once live messages arrive; sign-out, session expiry, and server removal delete the
-folder or the removed server's files. It refuses content that names another server than the one
-whose keys open it. A notification that it cannot open shows the app name and the fixed sentence
+file `push-notifications.json`, and shows the agent name and the text. For main-chat and channel
+replies with previews on, the host also seals up to 1,500 characters of the redacted reply
+(shortened to fit `NOTIFICATION_SEALED_LIMIT`), its message ID, its channel ID when in a channel,
+and its timestamp; the extension writes the sealed payload into `push-notification-inbox/` in the
+App Group (at most 20 files, protected until first unlock). It deletes the files older than 24
+hours only when it stores a new one, so a file stays longer while no reply arrives and the app
+stays closed; the app skips such a file. When the app enters the foreground after unlock, it drains
+those files into an in-memory view in `MobileConversationStore` or `MobileChannelStore` so the
+reply shows before WebRTC reconnects, and clears each preview once live messages arrive; sign-out,
+session expiry, and server removal delete the folder or the removed server's files. It refuses
+content that names another server than the one whose keys open it. A notification that it cannot open shows the app name and the fixed sentence
 `mobile.app.notification.unreadable` in the language of the app, not an empty body. The app writes
 this sentence into `push-notifications.json` with the keys. The extension keeps a copy without file
 protection in `push-notification-unreadable.txt`, because iOS does not let it read the keys file

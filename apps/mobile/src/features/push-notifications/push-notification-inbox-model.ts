@@ -14,6 +14,7 @@ export interface PushNotificationPreview {
   serverId: string;
   agentId: string;
   threadId: string | null;
+  channelId?: string;
   messageId: string;
   text: string;
   createdAt: string;
@@ -57,13 +58,14 @@ export function openPushInboxEntries(
     const opened = openPushNotification(record.sealed, record.serverId, keys);
     if (opened?.kind !== "reply" || !opened.previewText || !opened.messageId) continue;
     const { messageId } = opened;
-    const dedupeKey = `${opened.serverId}\0${opened.agentId}\0${messageId}`;
+    const dedupeKey = `${opened.serverId}\0${opened.channelId ?? ""}\0${opened.agentId}\0${messageId}`;
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
     previews.push({
       serverId: opened.serverId,
       agentId: opened.agentId,
       threadId: opened.threadId,
+      ...(opened.channelId ? { channelId: opened.channelId } : {}),
       messageId,
       text: opened.previewText,
       createdAt: opened.createdAt ?? new Date(record.receivedAt).toISOString(),
