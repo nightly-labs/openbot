@@ -8451,6 +8451,51 @@ const RAMP: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/ramp",
 };
 
+const RE_HUB: MarketplacePluginDetail = {
+  id: "plugin-re-hub",
+  slug: "re-hub",
+  name: "Re-Hub",
+  tagline: "Local research library of Markdown notes and sources",
+  description:
+    "Re-Hub is a desktop research library that keeps notes, saved chats, web sources and sketches as Markdown files in a folder on your computer. Agents can search and read the library, save sources with their key points, write findings as linked notes, pin items, and export a linked thread. Install Re-Hub, open it once and choose a library folder; the server uses that folder. On a Mac, also put the researchhub command on your PATH, as the Re-Hub README shows. Re-Hub needs no account or key, and no data leaves your computer. Write tools change files in your library: trash moves an item to the library's .trash folder, where you can restore it.",
+  category: "research",
+  creatorName: "Re-Hub",
+  iconUrl: "https://re-hub-app.github.io/img/icon-128.png",
+  version: "1.0.0",
+  prompts: [
+    {
+      id: "prompt-what-do-i-know",
+      text: "Search my Re-Hub library and summarize what I have already found about this topic.",
+    },
+    {
+      id: "prompt-research-and-save",
+      text: "Research this question, save each source you use to Re-Hub, and write your findings as a linked note.",
+    },
+    {
+      id: "prompt-open-questions",
+      text: "List the open questions in my Re-Hub notes on this topic and suggest what to read next.",
+    },
+  ],
+  apps: [
+    {
+      id: "app-re-hub-mcp",
+      name: "Re-Hub",
+      description:
+        "Searches, reads and writes the Re-Hub library on this computer, over the stdio MCP server that the researchhub command starts. Needs Re-Hub installed with a library folder chosen.",
+      iconUrl: "https://re-hub-app.github.io/img/icon-128.png",
+      server: { name: "researchhub", transport: "stdio", command: "researchhub", args: ["mcp"] },
+    },
+  ],
+  websiteUrl: "https://re-hub-app.github.io",
+  privacyPolicyUrl: null,
+  termsUrl: null,
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/re-hub",
+};
+
 const READAI: MarketplacePluginDetail = {
   id: "plugin-readai",
   slug: "readai",
@@ -11038,6 +11083,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   QUO,
   RAINDROP,
   RAMP,
+  RE_HUB,
   READAI,
   READWISE,
   REFERO,

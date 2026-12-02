@@ -1203,6 +1203,12 @@
       "detailSha256": "763342a154a08fea663fbc6839c4a8f8f161164330ebee5374f5d5cb335172e6"
     },
     {
+      "slug": "re-hub",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "d53415c3cecaa38baf079709e50b4cb601f8047d528e9b064306a0e2ab075001"
+    },
+    {
       "slug": "readai",
       "version": "1.0.0",
       "featured": false,
