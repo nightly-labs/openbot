@@ -6,7 +6,27 @@ import { Effect, Schema } from "effect";
 export function trustSystemCertificates(): void {
   const system = getCACertificates("system");
   if (system.length === 0) return;
-  setDefaultCACertificates(currentUniqueCertificates([...getCACertificates("default"), ...system]));
+  setDefaultCACertificates(anchoredCertificates([...getCACertificates("default"), ...system]));
+}
+
+function anchoredCertificates(pems: readonly string[]): string[] {
+  const entries = currentUniqueCertificates(pems).map((pem) => ({ pem, certificate: readCertificate(pem) }));
+  const anchored = new Set(
+    entries.filter(({ certificate }) => certificate === null || certificate.checkIssued(certificate)),
+  );
+  const issuedByAnchored = (certificate: X509Certificate | null) =>
+    certificate !== null &&
+    [...anchored].some(({ certificate: issuer }) => issuer !== null && certificate.checkIssued(issuer));
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const entry of entries) {
+      if (anchored.has(entry) || !issuedByAnchored(entry.certificate)) continue;
+      anchored.add(entry);
+      grew = true;
+    }
+  }
+  return entries.filter((entry) => anchored.has(entry)).map(({ pem }) => pem);
 }
 
 function currentUniqueCertificates(pems: readonly string[]): string[] {
@@ -48,7 +68,7 @@ export const agentCertificateEnvironment = Effect.fn("SystemCertificates.agentEn
       const system = currentUniqueCertificates(getCACertificates("system"));
       if (system.every((pem) => bundled.has(fingerprint(pem)))) return null;
       const unique = new Map<string, string>();
-      for (const pem of currentUniqueCertificates([...getCACertificates("default"), ...system]))
+      for (const pem of anchoredCertificates([...getCACertificates("default"), ...system]))
         unique.set(fingerprint(pem), pem.trim());
       return `${[...unique.values()].join("\n")}\n`;
     },
