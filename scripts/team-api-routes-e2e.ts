@@ -539,6 +539,7 @@ import {
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
 import { SIDEBAR_PINS_CAPABILITY, SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
+import { SKILL_LIBRARY_CAPABILITY, SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
 import { SKILL_PROBLEMS_CAPABILITY } from "@openbot/contracts/team-protocol/skill-problems-v1";
 import { SKILLS_ADMIN_CAPABILITY, SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { STORAGE_DISK_CAPABILITY, STORAGE_DISK_ROUTES } from "@openbot/contracts/team-protocol/storage-disk-v1";
@@ -680,6 +681,7 @@ import {
   INSTANCE_TRANSFER_VERSION,
 } from "../src/main/instance-transfer-manifest";
 import { LibraryFoldersService, type LibraryFoldersSources } from "../src/main/library-folders-service";
+import { LocalSkillLibrary } from "../src/main/local-skill-library";
 import { MachineAlertMonitor, MachineAlertPreferenceStore } from "../src/main/machine-alerts";
 import {
   createMediaApprovalCreditsPreferenceStore,
@@ -2854,10 +2856,29 @@ const githubReader = githubSkillSource(async (url) => {
   if (file !== undefined) return new Response(file);
   return json(404, { message: "Not Found" });
 });
+const LIBRARY_SKILL_ID = "local-skill-6445a000-0000-4000-8000-000000000001";
 const githubSkillsAdmin: Pick<
   SkillMarketplaceService,
-  "listInstalled" | "install" | "uninstall" | "setEnabled" | "readGithub"
+  | "listInstalled"
+  | "install"
+  | "uninstall"
+  | "setEnabled"
+  | "readGithub"
+  | "listLibrary"
+  | "deleteLibrarySkills"
+  | "localLibrary"
 > = {
+  localLibrary: new LocalSkillLibrary(join(root, "skill-library"), () => agents),
+  listLibrary: () =>
+    Effect.succeed([
+      {
+        id: LIBRARY_SKILL_ID,
+        name: "Invoice follow-up",
+        description: "Drafts a reminder for unpaid invoices.",
+        agentIds: ["agent-ada", "agent-pi"],
+      },
+    ]),
+  deleteLibrarySkills: (skillIds) => Effect.sync(() => record("deleteLibrarySkills", [...skillIds])),
   readGithub: (link) =>
     githubReader.read(link).pipe(Effect.mapError((error) => new SkillMarketplaceFailure({ cause: error.cause }))),
   listInstalled: () => Effect.succeed([]),
@@ -8486,6 +8507,66 @@ try {
         field(install.body, "skillId") === skillId &&
         isDeepStrictEqual(callsOf("installSkill").slice(installsBefore), [[{ agentId: "agent-ada", skillId }]]),
       { oldClient: summary(oldClient), install: summary(install) },
+    );
+  }
+
+  {
+    const v10 = { protocol: TEAM_PROTOCOL_V10, capabilities: [SKILL_LIBRARY_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises skill-library-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(SKILL_LIBRARY_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(SKILL_LIBRARY_CAPABILITY),
+    );
+
+    const listed = await call("POST", SKILL_LIBRARY_ROUTES.list, { ...v10, token: adaToken, json: {} });
+    check(
+      "an admin lists the skill library with the agents that have each skill",
+      listed.status === 200 &&
+        isDeepStrictEqual(field(listed.body, "skills"), [
+          {
+            id: LIBRARY_SKILL_ID,
+            name: "Invoice follow-up",
+            description: "Drafts a reminder for unpaid invoices.",
+            agentIds: ["agent-ada", "agent-pi"],
+          },
+        ]),
+      summary(listed),
+    );
+
+    const deletesBefore = callsOf("deleteLibrarySkills").length;
+    const noCapability = await call("POST", SKILL_LIBRARY_ROUTES.delete, {
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [],
+      token: adaToken,
+      json: { skillIds: [LIBRARY_SKILL_ID] },
+    });
+    const member = await call("POST", SKILL_LIBRARY_ROUTES.delete, {
+      ...v10,
+      token: bobToken,
+      json: { skillIds: [LIBRARY_SKILL_ID] },
+    });
+    const empty = await call("POST", SKILL_LIBRARY_ROUTES.delete, { ...v10, token: adaToken, json: { skillIds: [] } });
+    check(
+      "without the capability a delete gets 400, a member gets 403, an empty list is refused, and nothing is deleted",
+      errorIs(noCapability, 400, sourceText("error.team.skillsUnsupported")) &&
+        errorIs(member, 403, sourceText("error.team.adminRequired")) &&
+        empty.status >= 400 &&
+        callsOf("deleteLibrarySkills").length === deletesBefore,
+      { noCapability: summary(noCapability), member: summary(member), empty: summary(empty) },
+    );
+
+    const deleted = await call("POST", SKILL_LIBRARY_ROUTES.delete, {
+      ...v10,
+      token: adaToken,
+      json: { skillIds: [LIBRARY_SKILL_ID] },
+    });
+    check(
+      "an admin deletes a skill from the skill library",
+      deleted.status === 200 &&
+        isDeepStrictEqual(callsOf("deleteLibrarySkills").slice(deletesBefore), [[[LIBRARY_SKILL_ID]]]),
+      summary(deleted),
     );
   }
 

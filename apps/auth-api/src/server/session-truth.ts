@@ -54,6 +54,7 @@ class SessionTruthError extends Schema.TaggedError<SessionTruthError>()("Session
 
 const SESSION_TRUTH_CALL_LIMIT = "2 seconds";
 const SESSION_TRUTH_CRON_CALL_LIMIT = "5 seconds";
+const SESSION_TRUTH_SLOW_CALL_MS = 2_000;
 const SESSION_TRUTH_CONCURRENCY = 6;
 const SESSION_TRUTH_DIRECT_SYNC_LIMIT = 300;
 const SESSION_TRUTH_AUTH_LIMIT = 500;
@@ -391,10 +392,13 @@ const compareWith = Effect.fn("SessionTruth.compare")(function* (
   now: number,
 ) {
   const settling = yield* settlingIds(bindings.DB, userId, now);
+  const started = Date.now();
   const result = yield* objectCall(
     async (): Promise<SessionTruthCheckResult> =>
       await truthObject(namespace, userId).sessionTruthCheck({ check, now, settling }),
+    SESSION_TRUTH_CRON_CALL_LIMIT,
   );
+  if (Date.now() - started > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(bindings.DB, now, "compare.slow");
   yield* recordCheck(bindings, userId, check.kind, result, now);
 });
 
