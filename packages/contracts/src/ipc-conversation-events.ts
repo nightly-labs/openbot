@@ -353,6 +353,17 @@ export function isNoAnswerNotice(message: ConversationMessage): boolean {
   );
 }
 
+export const APPS_WAIT_NOTICE_ITEM_TYPE = "apps-wait-notice";
+
+export function isAppsWaitNotice(message: ConversationMessage): boolean {
+  return (
+    message.author === "system" &&
+    message.source === "system" &&
+    message.status === "completed" &&
+    message.itemType === APPS_WAIT_NOTICE_ITEM_TYPE
+  );
+}
+
 export const SIGN_IN_FAILURE_ITEM_TYPE_PREFIX = "sign-in-failure:";
 
 export function signInFailureProvider(message: ConversationMessage): AgentProviderId | null {

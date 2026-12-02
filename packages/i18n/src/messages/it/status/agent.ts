@@ -16,6 +16,8 @@ export const messages = {
   "status.agent.modelSwitchedForNoLicense":
     "Google dice che il tuo account non può usare {previous}. Passaggio a {model}. Per riprovare, selezionalo.",
   "status.agent.modelReturnedAfterError": "Tornato a {model} dopo l’errore del provider.",
+  "status.agent.appsWaitForBackgroundWork":
+    "Questo agente riceve le nuove app quando finisce il suo lavoro in background.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} non è più disponibile. Passato a {model}.",
   "status.agent.marketplaceSuggested": "Ha suggerito un'app del Marketplace: {app}.",
   "status.agent.settingShown": "Ha mostrato un'impostazione: {setting}.",
