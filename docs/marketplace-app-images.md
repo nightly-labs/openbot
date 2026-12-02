@@ -6,12 +6,14 @@ The page of a marketplace app (`/plugins/$slug`) has its own share image when th
 ## Rules
 
 - The image shows the app logo only if the company's brand rules permit this use. On 2026-12-01 the
-  brand pages of all 257 catalog apps were checked. 55 apps are listed here.
+  brand pages of all 257 catalog apps were checked. 55 apps are listed here, and Craft gave
+  written consent on 2026-12-02.
 - Apps that forbid logo use without permission, apps with no rules found, and apps whose conditions
   this design cannot meet (no container, solid backgrounds only, our mark more prominent) are not listed.
 - The logo file is the official file, not changed: no recolor, no effects, no felt texture. Only empty
   margin around a logo can be removed.
 - On the white tile, use the version that the brand gives for light backgrounds.
+- An app can also be listed when the company gives written consent. Record it in the table.
 - To add an app: check its brand rules, put its official icon in
   `apps/auth-api/content-backgrounds/plugins/`, add it to `plugin-share-images.ts`, add a row below,
   and run `bun run api:images`.
@@ -33,6 +35,7 @@ The page of a marketplace app (`/plugins/$slug`) has its own share image when th
 | composio | https://brand.composio.dev/guidelines | https://brand.composio.dev/logos/Logomark-Black.svg |
 | context7 | https://context7.com/brand | https://context7.com/brand/context7-icon-dark.svg |
 | convex | https://www.convex.dev/brand | https://www.convex.dev/resources/logos.zip (symbol-color.svg) |
+| craft | https://www.craft.do/brand; written consent from Craft for this use, reported by the developer on 2026-12-02 | https://www.craft.do/images/craft-logo-pack/PNG/craft_app_icon.png |
 | customerio | https://brand.customer.io/docs/logo | https://customer.io/favicon.svg |
 | dart | https://www.dartai.com/brand | https://www.dartai.com/apple-touch-icon.png |
 | elevenlabs | https://elevenlabs.io/brand | https://elevenlabs.io/icon.svg |
