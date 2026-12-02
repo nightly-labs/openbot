@@ -78,6 +78,8 @@ export const PLUGIN_SHARE_IMAGES: readonly PluginShareImage[] = [
   { slug: "workos", icon: "workos.svg", tile: WHITE },
 ];
 
+export const PLUGIN_INDEX_SHARE_IMAGE_PATH = "/plugins/og/index.jpg";
+
 const SHARE_IMAGE_SLUGS = new Set(PLUGIN_SHARE_IMAGES.map((image) => image.slug));
 
 export function pluginShareImagePath(slug: string): string | null {

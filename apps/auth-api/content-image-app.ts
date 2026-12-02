@@ -1,6 +1,6 @@
 import { drawFeltPatchAt } from "./content-image-felt";
-import { roundedRect } from "./content-image-marks";
-import type { ContentImageAppBadge, ContentImageJob } from "./content-images";
+import { FONT_FAMILY, roundedRect } from "./content-image-marks";
+import type { ContentImageAppBadge, ContentImageJob, ContentImageLabelBadge } from "./content-images";
 
 const PATCH_SIZE = 280;
 const PATCH_RADIUS = 40;
@@ -10,6 +10,11 @@ const TILE_RADIUS = 28;
 const LOGO_SIZE = 80;
 const PROBE_SIZE = 512;
 const INK_ALPHA = 16;
+const LABEL_PATCH_HEIGHT = 230;
+const LABEL_PADDING = 64;
+const LABEL_ICON_SIZE = 136;
+const LABEL_GAP = 40;
+const LABEL_FONT_SIZE = 80;
 
 interface Box {
   x: number;
@@ -79,6 +84,47 @@ export async function drawAppBadge(
       });
     }
   }
+}
+
+export async function drawLabelBadge(
+  context: CanvasRenderingContext2D,
+  job: ContentImageJob,
+  badge: ContentImageLabelBadge,
+  iconUrl: string,
+): Promise<void> {
+  const unit = job.width / 1200;
+  const font = `800 ${LABEL_FONT_SIZE * unit}px ${FONT_FAMILY}`;
+  context.save();
+  context.font = font;
+  context.letterSpacing = `${-2 * unit}px`;
+  const textWidth = context.measureText(badge.label).width;
+  context.restore();
+
+  const iconSize = LABEL_ICON_SIZE * unit;
+  const height = LABEL_PATCH_HEIGHT * unit;
+  const width = LABEL_PADDING * 2 * unit + iconSize + LABEL_GAP * unit + textWidth;
+  const patch = { x: (job.width - width) / 2, y: (job.height - height) / 2 - PATCH_LIFT * unit };
+  drawFeltPatchAt(context, job, { ...patch, width, height, radius: PATCH_RADIUS * unit });
+
+  const icon = await probedIcon(iconUrl);
+  const iconBox = {
+    x: patch.x + LABEL_PADDING * unit,
+    y: patch.y + (height - iconSize) / 2,
+    width: iconSize,
+    height: iconSize,
+  };
+  drawShadowed(context, unit, () => drawFitted(context, icon, iconBox));
+
+  context.save();
+  context.font = font;
+  context.letterSpacing = `${-2 * unit}px`;
+  context.fillStyle = "#f6f1ea";
+  context.textBaseline = "middle";
+  context.shadowColor = "rgba(0, 0, 0, 0.6)";
+  context.shadowBlur = 6 * unit;
+  context.shadowOffsetY = 2 * unit;
+  context.fillText(badge.label, iconBox.x + iconSize + LABEL_GAP * unit, patch.y + height / 2 + 3 * unit);
+  context.restore();
 }
 
 function rotateHue(context: CanvasRenderingContext2D, job: ContentImageJob, hue: number): void {

@@ -1,5 +1,5 @@
 import { getShaderColorFromString, meshGradientFragmentShader, ShaderMount } from "@paper-design/shaders";
-import { drawAppBadge } from "./content-image-app";
+import { drawAppBadge, drawLabelBadge } from "./content-image-app";
 import { drawFeltBackground, drawFeltLockup, drawFeltMarkRow } from "./content-image-felt";
 import { drawHeadline, drawIllustration } from "./content-image-headline";
 import { drawMark, FONT_FAMILY, roundedRect } from "./content-image-marks";
@@ -30,6 +30,7 @@ async function renderContentImage(job: ContentImageRenderJob): Promise<string> {
 
   await drawBackground(context, job);
   if (job.appBadge && job.iconUrl) await drawAppBadge(context, job, job.appBadge, job.iconUrl);
+  if (job.labelBadge && job.iconUrl) await drawLabelBadge(context, job, job.labelBadge, job.iconUrl);
   if (job.title && job.withTitle) drawForeground(context, job);
 
   if (job.fileName.endsWith(".webp")) return canvas.toDataURL("image/webp", WEBP_QUALITY);
