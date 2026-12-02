@@ -868,4 +868,9 @@ export const messages = {
   "settings.transfer.copy.open": "{server} 열기",
   "settings.transfer.copy.loadFailed": "에이전트를 읽지 못했어요",
   "settings.transfer.copy.failed": "복사를 완료하지 못했어요",
+  "settings.profile.extensionSignIn.title": "확장 프로그램 로그인 요청",
+  "settings.profile.extensionSignIn.snoozed": "{time}까지 숨김",
+  "settings.profile.extensionSignIn.snoozedOff": "다시 켤 때까지 숨김",
+  "settings.profile.extensionSignIn.turnOn": "다시 켜기",
+  "settings.profile.extensionSignIn.failed": "로그인 요청을 다시 켜지 못했어요.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,3 +1,8 @@
+import {
+  decodeExtensionSignInAnswer,
+  decodeExtensionSignInDenial,
+  decodeExtensionSignInRequests,
+} from "@openbot/contracts/extension-sign-in";
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentIpcRequest,
@@ -1082,8 +1087,13 @@ const openbotApi: OpenBotDesktopApi = {
     listOwnerTransfers: decodeOwnerTransferList,
     acceptOwnerTransfer: decodeAcceptedOwnerTransfer,
     declineOwnerTransfer: decodeVoid,
+    listExtensionSignInRequests: decodeExtensionSignInRequests,
+    answerExtensionSignInRequest: decodeExtensionSignInAnswer,
+    denyExtensionSignInRequest: decodeExtensionSignInDenial,
+    unsnoozeExtensionSignIn: decodeVoid,
     event: decodeCentralAuthState,
     ownerTransfersChanged: decodeVoid,
+    extensionSignInRequestsChanged: decodeVoid,
   }),
   skills: bridgeGroup(IPC_ENDPOINTS.skills, {
     localList: decodeSkillDetails,
