@@ -1018,7 +1018,17 @@ class Pool {
       logger.warn(`Server ${row.server_id} changed. Run sync again.`);
       return;
     }
-    let archive = this.#moveArchive(server);
+    const stored = this.#moveArchive(server);
+    let archive: UploadedArchive | null = stored;
+    if (stored && this.#ranSince(machine, stored.createdAt)) {
+      logger.warn(`OpenBot ran on VPS ${machine.id} after the archive of server ${row.server_id}. Make a new archive.`);
+      await this.#deleteStoredArchive({
+        object_key: stored.objectKey,
+        version_id: stored.versionId,
+        server_id: row.server_id,
+      });
+      archive = null;
+    }
     if (!archive) {
       try {
         this.#remote(machine, "touch /run/openbot-pre-stop && systemctl stop openbot.service");
@@ -1075,9 +1085,21 @@ class Pool {
     );
   }
 
-  #moveArchive(server: string): UploadedArchive | null {
+  #ranSince(machine: Vps, since: number): boolean {
+    const started = this.#remote(
+      machine,
+      `touch /run/openbot-pre-stop && systemctl stop openbot.service
+at=$(systemctl show openbot.service -p ActiveEnterTimestamp --value)
+if [ -n "$at" ]; then date -d "$at" +%s; else echo 0; fi`,
+      { capture: true },
+    ).trim();
+    if (!/^\d+$/u.test(started)) throw new Error(`VPS ${machine.id} did not give the last start of OpenBot.`);
+    return Number(started) * 1000 >= since;
+  }
+
+  #moveArchive(server: string): (UploadedArchive & { createdAt: number }) | null {
     const stored = this.#rows(
-      `SELECT a.object_key, a.version_id, a.size_bytes FROM hosted_server_archives a
+      `SELECT a.object_key, a.version_id, a.size_bytes, a.created_at FROM hosted_server_archives a
        JOIN hosted_servers h ON h.server_id = a.server_id
        WHERE a.server_id = ${server} AND a.deleted_at IS NULL AND a.restored_at IS NULL
          AND a.plan_ended_at = h.move_started_at`,
@@ -1085,9 +1107,17 @@ class Pool {
         object_key: z.string().regex(OBJECT_KEY_PATTERN),
         version_id: z.string().regex(ARCHIVE_VALUE_PATTERN),
         size_bytes: z.number(),
+        created_at: z.number(),
       }),
     )[0];
-    return stored ? { objectKey: stored.object_key, versionId: stored.version_id, bytes: stored.size_bytes } : null;
+    return stored
+      ? {
+          objectKey: stored.object_key,
+          versionId: stored.version_id,
+          bytes: stored.size_bytes,
+          createdAt: stored.created_at,
+        }
+      : null;
   }
 
   #notCopied(machine: Vps): string[] {
