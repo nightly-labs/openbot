@@ -7,9 +7,8 @@ import {
   channelHandoffSenderTaskId,
   channelResultId,
 } from "./channel-service";
-import type { MailboxStore } from "./mailbox-store";
+import { CHANNEL_RETURN_KEY_PREFIX, type MailboxStore } from "./mailbox-store";
 
-const RETURN_KEY_PREFIX = "channel-request-result:";
 const RECENT_MESSAGES = 400;
 const ERROR_CHARACTERS = 2_000;
 const ANSWER_CHARACTERS = 90_000;
@@ -168,7 +167,7 @@ function movedToOpenTask(task: ChannelTask, request: ChannelMessage): boolean {
 }
 
 function returnKey(task: ChannelTask): string {
-  return `${RETURN_KEY_PREFIX}${task.id}:${task.revision}:${task.state}`;
+  return `${CHANNEL_RETURN_KEY_PREFIX}${task.id}:${task.revision}:${task.state}`;
 }
 
 function returnText(task: ChannelTask, channelId: string, channelName: string, answer: ChannelMessage | null): string {

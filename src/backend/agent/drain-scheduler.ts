@@ -977,6 +977,10 @@ export class DrainScheduler {
           .flatMap((requestId) => this.#mailbox.unansweredRecipients(requestId))
           .filter((recipientId) => !stillWorking.has(recipientId)),
       );
+      const quietChannelReturns =
+        !this.#conversation.isExecutionThread(snapshot.threadId) &&
+        this.#conversation.channelForThread(snapshot.threadId) === null &&
+        batch.every((item) => this.#mailbox.isChannelReturn(item.delivery));
       const promptInput = (executionText: string | undefined) => {
         const continued = new Set<string>();
         const input = combinedPromptInput(
@@ -1001,6 +1005,7 @@ export class DrainScheduler {
                   : undefined,
               answeredRoutine: this.answeredRoutine(item.delivery),
               followsUpOwnAnswer: this.#mailbox.followsUpOwnAnswer(item.delivery),
+              channelReturn: quietChannelReturns,
               taskReport: this.taskReport(item),
               taskReportWaiting: this.taskReportWaiting(item),
               tags,
