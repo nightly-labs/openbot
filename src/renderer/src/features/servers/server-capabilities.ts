@@ -52,10 +52,13 @@ export function serverSupportsCapability(
       capability === "whatsapp-connector-v1" ||
       capability === "vault-v1" ||
       capability === "crm-v1" ||
+      capability === "email-v1" ||
+      capability === "email-sync-v1" ||
       capability === "mac-apps-limit-v1" ||
       capability === "ui-block-preview-edit-v1" ||
       capability === "vault-v2" ||
       capability === "vault-v3" ||
+      capability === "near-wallet-v1" ||
       capability === "browser-secret-vault-v1" ||
       capability === "vault-member-save-v1" ||
       capability === "provider-host-sign-in-v1" ||
@@ -66,6 +69,7 @@ export function serverSupportsCapability(
       capability === "agent-admin-v1" ||
       capability === "agent-host-settings-v1" ||
       capability === "agent-backup-models-v1" ||
+      capability === "agent-backup-model-effort-v1" ||
       capability === "agent-task-limit-v1" ||
       capability === "agent-plan-card-v1" ||
       capability === "agent-builtin-memory-v1" ||
@@ -93,6 +97,7 @@ export function serverSupportsCapability(
       capability === "host-timezone-v1" ||
       capability === "host-signal-home-v1" ||
       capability === "host-turn-limits-v1" ||
+      capability === "host-agent-limit-v1" ||
       capability === "host-restart-v1" ||
       capability === "host-appearance-v1" ||
       capability === "agent-memory-limit-v1" ||
@@ -162,6 +167,7 @@ export function serverSupportsCapability(
       capability === "workflow-folders-v1" ||
       capability === "workflow-presence-v1" ||
       capability === "vault-import-v1" ||
+      capability === "plugin-catalog-v1" ||
       capability === "agent-waits-v1" ||
       capability === "agent-queue-task-v1" ||
       capability === "background-processes-v1" ||

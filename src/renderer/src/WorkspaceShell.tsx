@@ -24,11 +24,13 @@ import { useDirectMessages } from "./features/conversation/direct-messages-conte
 import { WorkspaceConversation } from "./features/conversation/WorkspaceConversation";
 import { WorkspaceDirectConversation } from "./features/conversation/WorkspaceDirectConversation";
 import { useCustomAgentUsagePolling } from "./features/custom-agents/custom-agent-usage-polling";
+import { serverHasEmail } from "./features/email/email-access";
 import { serverHasStorage } from "./features/files/storage-usage";
 import { WorkspaceServerOnboarding } from "./features/onboarding/WorkspaceServerOnboarding";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
 import { createRoutineTimezonePrompt, desktopRoutineZoneTargets } from "./features/schedule/routine-timezone-prompt";
 import { createHostedUpsellOffline } from "./features/servers/hosted-server-upsell-controller";
+import { useRemoteChatContent } from "./features/servers/remote-chat-content";
 import { createRemoteSyncMarks } from "./features/servers/remote-sync-marks";
 import { renewServerPlan } from "./features/servers/server-actions";
 import { serverCanAdminister } from "./features/servers/server-capabilities";
@@ -83,6 +85,7 @@ export function WorkspaceShell(props: {
     refreshHostedServersAvailable,
     planDeletesAt,
   } = useServers();
+  const remoteChatContent = useRemoteChatContent();
   const { remoteDesktopWorkspaceVisible } = useRemoteDesktop();
   const agentDockPlacement = useAgentDockPlacement();
   const windowAgentDock = () => agentDockPlacement() === "window" && activeServer() !== undefined;
@@ -140,6 +143,17 @@ export function WorkspaceShell(props: {
       if (usage.state.serverId === null || usage.state.view !== "crm") return false;
       if (usage.crmEnabled() === false) return true;
       return !!server?.compatibility?.hostAppVersion && !serverCanAdminister(server, CRM_CAPABILITY);
+    },
+    (unsupported) => {
+      if (unsupported) usage.closeUsage();
+    },
+  );
+  createEffect(
+    () => {
+      const server = activeServer();
+      if (usage.state.serverId === null || usage.state.view !== "email") return false;
+      if (usage.emailEnabled() === false) return true;
+      return !!server?.compatibility?.hostAppVersion && !serverHasEmail(server);
     },
     (unsupported) => {
       if (unsupported) usage.closeUsage();
@@ -224,8 +238,6 @@ export function WorkspaceShell(props: {
         : null;
     });
 
-  const connectionShown = () =>
-    (!serversLoaded() || !scope.connection.synced || (remote() && !scope.loaded())) && !blockedRemoteServer();
   const connectionPhase = () =>
     serverWorkspacePhase({
       hostedSleep: activeServer()?.hostedSleep,
@@ -235,6 +247,12 @@ export function WorkspaceShell(props: {
       loading: activeServer()?.state === "online",
       hasContent: scope.connection.synced,
     });
+  const savedWorkspaceShown = () =>
+    remote() && !scope.connection.synced && scope.connection.hasContent && connectionPhase() === "loading";
+  const connectionShown = () =>
+    (!serversLoaded() || !scope.connection.synced || (remote() && !scope.loaded())) &&
+    !blockedRemoteServer() &&
+    !savedWorkspaceShown();
   const fullWindowLoading = () =>
     connectionShown() &&
     !scope.connection.synced &&
@@ -352,13 +370,13 @@ export function WorkspaceShell(props: {
 
   return (
     <ConnectorsProvider>
-      <WindowBackdrop />
+      <WindowBackdrop remoteContent={servers().every((server) => remoteChatContent.enabled(server.id))} />
       <div class="app-window">
         <WorkspacePageRail hidden={chatWindow || remoteDesktopWorkspaceVisible()} />
         <WorkspaceFrame
           class={chatWindow ? "app-frame-chat-window" : windowAgentDock() ? "app-frame-agent-dock" : undefined}
           compact={layout.leftPanelCompact()}
-          initialLoading={!serversLoaded() || !scope.connection.synced}
+          initialLoading={!serversLoaded() || (!scope.connection.synced && !savedWorkspaceShown())}
           connection={
             <>
               <Show when={connectionShown() && !fullWindowLoading()}>{connectionNotice()}</Show>

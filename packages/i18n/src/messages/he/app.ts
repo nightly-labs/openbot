@@ -59,6 +59,7 @@ export const messages = {
   "app.rail.library": "ספרייה",
   "app.rail.providers": "ספקים",
   "app.rail.crm": "CRM",
+  "app.rail.email": "דואר",
   "app.rail.marketplace": "חנות",
   "app.rail.settings": "הגדרות",
   "app.rail.hideItem": "הסתרת {name}",

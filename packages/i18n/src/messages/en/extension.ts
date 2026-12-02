@@ -2,7 +2,6 @@ import { defineMessages } from "../../message";
 
 export const messages = defineMessages("extension", {
   "extension.signIn.title": "Sign in to OpenBot",
-  "extension.signIn.description": "Sign in on openbot.run, then allow the extension to use your account.",
   "extension.signIn.withWeb": "Sign in with openbot.run",
   "extension.signIn.waiting": "Finish in the openbot.run window…",
   "extension.signIn.withCode": "Use an email code instead",
@@ -18,7 +17,13 @@ export const messages = defineMessages("extension", {
   "extension.connection.identityChanged": "{server} has a new identity. Sign out and sign in again to trust it.",
   "extension.connection.updateExtension": "Update the OpenBot extension to use {server}.",
   "extension.connection.updateServer": "{server} needs an update to work with this extension.",
-  "extension.connection.noServers": "Your account has no servers yet. Set one up in the OpenBot app.",
+  "extension.connection.noServers":
+    "Open OpenBot on your computer with this account, and turn on Publish this server in Server settings → Members. Or join a server in the OpenBot app.",
+  "extension.connection.noServersTitle": "No servers available",
+  "extension.connection.servers": "Servers",
+  "extension.connection.remote": "Remote",
+  "extension.connection.remoteStatus": "Remote · {status}",
+  "extension.connection.notConnected": "Not connected",
   "extension.home.chats": "Chats",
   "extension.home.search": "Search or type @ to start a thread",
   "extension.home.results": "Results",
@@ -83,6 +88,9 @@ export const messages = defineMessages("extension", {
   "extension.x.message.link": "Link to the post:",
   "extension.browser.unsupported": "{server} cannot use shared tabs yet. Update the server.",
   "extension.browser.title": "Shared tabs",
+  "extension.browser.shareTabs": "Share browser tabs",
+  "extension.browser.shareTabsDescription":
+    "Let agents see open tab titles and page addresses without query parameters, and ask before using a tab.",
   "extension.browser.alwaysAsk":
     "Agents always ask before they type into a password or payment field, download a file, or sign in to a site.",
   "extension.browser.sitesAllowed": { one: "{count} site allowed", other: "{count} sites allowed" },
@@ -121,4 +129,17 @@ export const messages = defineMessages("extension", {
   "extension.microphone.blocked":
     "The microphone is blocked. Allow it in the site settings of your browser, then try again.",
   "extension.microphone.retry": "Try again",
+  "extension.signIn.withApp": "Send to my OpenBot apps",
+  "extension.signIn.appDescription": "We send a sign-in request to OpenBot on your computer and your phone.",
+  "extension.signIn.email": "Email",
+  "extension.signIn.approveTitle": "Approve on your device",
+  "extension.signIn.approveBody": "Open OpenBot on one of your devices and pick this number.",
+  "extension.signIn.number": "Number {value}",
+  "extension.signIn.deniedTitle": "Request denied",
+  "extension.signIn.deniedBody": "Someone denied it in the OpenBot app. Nobody signed in.",
+  "extension.signIn.blockedTitle": "Wrong number",
+  "extension.signIn.blockedBody": "Someone picked another number in the OpenBot app. Nobody signed in.",
+  "extension.signIn.expiredTitle": "Request expired",
+  "extension.signIn.expiredBody": "Nobody answered in 5 minutes. Nobody signed in.",
+  "extension.signIn.rateLimited": "Too many sign-in requests. Try again in {minutes} min.",
 });

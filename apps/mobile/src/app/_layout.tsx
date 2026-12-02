@@ -1,4 +1,5 @@
 import "../../global.css";
+import "@/shared/lib/native-splash";
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { usePathname, useSegments } from "expo-router";
@@ -49,7 +50,13 @@ import { loadTextSize } from "@/features/settings/model/text-size";
 import { loadFullVisualPreference } from "@/features/settings/model/visual-preview";
 import { resetShareExtension } from "@/features/share/model/share-extension";
 import { resetShortcutDirectory } from "@/features/shortcuts/model/shortcut-directory";
-import { installShortcuts, resetShortcuts } from "@/features/shortcuts/shortcuts-native";
+import {
+  installShortcuts,
+  logShortcutVoice,
+  onShortcutVoiceRequest,
+  resetShortcuts,
+  shortcutDataReadable,
+} from "@/features/shortcuts/shortcuts-native";
 import { supportLog } from "@/features/support/model/support-log";
 import { installSupportLog } from "@/features/support/model/support-log-capture";
 import { checkRecognitionModels } from "@/features/voice/model/recognition-models";
@@ -221,34 +228,46 @@ export default function RootLayout() {
     void SystemUI.setBackgroundColorAsync(canvas).catch(() => undefined);
   }, [canvas]);
   useEffect(() => {
-    void untilForeground().then(() => {
-      void loadAppearance().catch(() => undefined);
+    let started = false;
+    const loadSettings = async () => {
+      if (started) return;
+      started = true;
+      const firstScreen = [
+        loadAppearance(),
+        loadTextSize(),
+        loadMessageColor(),
+        loadChatBackground(),
+        loadChatBackdrop(),
+        loadFullVisualPreference(),
+        loadRoutineCollapsePreference(),
+        loadChatDetailPreferences(),
+        loadChatOrderPreference(),
+        loadMotionPreferences(),
+      ];
+      const appLanguage = loadAppLanguage().catch(() => undefined);
+      void appLanguage.then(() => offerLayoutRestart(splashColor.current, () => undefined));
+      await Promise.allSettled([...firstScreen, appLanguage, loadOnboardingProgress()]);
       void loadHapticsPreference().catch(() => undefined);
       void loadLargeFilePreference().catch(() => undefined);
       void loadPhotoQualityPreference().catch(() => undefined);
       void loadFullScreenCameraPreference().catch(() => undefined);
-      void loadMessageColor().catch(() => undefined);
-      void loadChatBackground().catch(() => undefined);
-      void loadChatBackdrop().catch(() => undefined);
-      void loadRoutineCollapsePreference().catch(() => undefined);
-      void loadChatDetailPreferences().catch(() => undefined);
-      void loadFullVisualPreference().catch(() => undefined);
-      void loadChatOrderPreference().catch(() => undefined);
       void loadChatSwipePreference().catch(() => undefined);
       void loadChatPullPreference().catch(() => undefined);
-      void loadTextSize().catch(() => undefined);
       void loadLiveActivitiesPreference().catch(() => undefined);
       void loadPushNotificationPreference().catch(() => undefined);
-      void loadMotionPreferences().catch(() => undefined);
       void loadDictationLanguage().catch(() => undefined);
       void loadVoiceSettings().catch(() => undefined);
       void loadVoiceServer().catch(() => undefined);
       supertonicModel.check();
       checkRecognitionModels();
-      void loadAppLanguage()
-        .catch(() => undefined)
-        .then(() => offerLayoutRestart(splashColor.current, () => undefined));
-      void loadOnboardingProgress().catch(() => undefined);
+    };
+    void untilForeground().then(loadSettings);
+    return onShortcutVoiceRequest(() => {
+      if (started) return;
+      void shortcutDataReadable().then((readable) => {
+        logShortcutVoice(`Shortcut voice launch: settings ${readable ? "load now" : "wait for the foreground"}`);
+        if (readable) void loadSettings();
+      });
     });
   }, []);
 

@@ -123,19 +123,7 @@ export const messages = {
   "mobile.server.hosted.intro.title": "Ваши агенты всегда на связи",
   "mobile.server.hosted.intro.description":
     "Облачный сервер выполняет ваших агентов и регулярные задачи, когда компьютер выключен. OpenBot настраивает его и поддерживает в рабочем состоянии.",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.steps.title": "Добавьте его на компьютере",
-  "mobile.server.hosted.steps.open": "Откройте OpenBot на компьютере.",
-  "mobile.server.hosted.steps.settings": "Перейдите в «Настройки» → «Облачные серверы».",
-  "mobile.server.hosted.steps.add": "Выберите «Добавить сервер» и тариф.",
-  "mobile.server.hosted.plansToggle": "Что входит в каждый тариф",
-  "mobile.server.hosted.computer.add": "Добавить облачный сервер",
-  "mobile.server.hosted.computer.addHint":
-    "В OpenBot откройте «Настройки» → «Облачные серверы» и выберите «Добавить сервер».",
-  "mobile.server.hosted.computer.change": "Сменить тариф",
-  "mobile.server.hosted.computer.changeHint": "В OpenBot откройте «Настройки» → «Оплата».",
   "mobile.server.hosted.yourServers": "Ваши серверы",
-  "mobile.server.hosted.currentPlan": "Ваш тариф",
   "mobile.server.hosted.soldOut": "Распродано",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Заканчивается {date}",
@@ -143,6 +131,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "Ожидает оплаты",
   "mobile.server.hosted.state.setup": "Настраивается",
   "mobile.server.hosted.state.restoring": "Восстановление данных",
+  "mobile.server.hosted.state.moving": "Перенос",
   "mobile.server.hosted.state.starting": "Запускается",
   "mobile.server.hosted.state.running": "Работает",
   "mobile.server.hosted.state.stopped": "Остановлен",
@@ -597,6 +586,20 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "Сколько веток одновременно может выполнять каждый агент без собственного ограничения.",
   "mobile.server.settings.agentTaskLimitDefault": "По умолчанию ({count})",
+  "mobile.server.settings.agentLimit": "Агенты на этом сервере",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "Сколько агентов может быть на этом сервере. Сейчас на нём {count} агент.",
+    few: "Сколько агентов может быть на этом сервере. Сейчас на нём {count} агента.",
+    many: "Сколько агентов может быть на этом сервере. Сейчас на нём {count} агентов.",
+    other: "Сколько агентов может быть на этом сервере. Сейчас на нём {count} агента.",
+  },
+  "mobile.server.settings.agentLimitDefault": "По умолчанию ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "Когда на этом сервере больше {count} агентов, устаревшие приложения OpenBot не могут к нему подключиться, пока не обновятся.",
+  "mobile.server.settings.agentLimitLoadFailed": "Не удалось загрузить ограничение числа агентов этого сервера.",
+  "mobile.server.settings.agentLimitSaveFailed": "Не удалось сохранить ограничение числа агентов. Повторите попытку.",
+  "mobile.server.settings.agentLimitUnsupported":
+    "Обновите OpenBot на этом сервере, чтобы изменить здесь ограничение числа агентов.",
   "mobile.server.settings.memoryLimit": "Записей памяти на агента",
   "mobile.server.settings.memoryLimitDescription": "Сколько записей памяти может хранить каждый агент на этом сервере.",
   "mobile.server.settings.memoryLimitLoadFailed": "Не удалось загрузить лимит памяти этого сервера.",
@@ -638,6 +641,10 @@ export const messages = {
   "mobile.server.settings.browsingMemoryDescription":
     "Когда вы управляете браузером агента, агент узнаёт, как работают сайты, по страницам и кнопкам, которые вы используете. Введённый текст не сохраняется.",
   "mobile.server.settings.browsingMemoryLoadFailed": "Не удалось загрузить настройку браузинга.",
+  "mobile.server.settings.remoteChatContent": "Загружать внешний контент в чатах",
+  "mobile.server.settings.remoteChatContentDescription":
+    "Показывать в чатах изображения и значки сайтов с других веб-сайтов. Когда это выключено, они показаны как ссылки, а диаграммы и страницы загружаются только по нажатию. Это действует для всех на этом сервере.",
+  "mobile.server.settings.remoteChatContentLoadFailed": "Не удалось загрузить настройку внешнего контента.",
   "mobile.server.settings.learningSaveFailed": "Не удалось сохранить этот параметр. Повторите попытку.",
   "mobile.server.settings.learningUnsupported": "Обновите OpenBot на этом сервере, чтобы изменить здесь этот параметр.",
   "mobile.server.settings.responseStyleDescription":
@@ -1031,7 +1038,7 @@ export const messages = {
   "mobile.server.connectors.telegram.groupDescription": "Люди упоминают бота или отвечают на его сообщения.",
   "mobile.server.connectors.telegram.directDescription": "Каждое сообщение в этом чате получает Оркестратор Telegram.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "Бота OpenBot больше нет в этом чате. Отключите чат, затем снова добавьте бота.",
+    "Бота удалили, или группа стала супергруппой. Привяжите её снова через «Привязать ещё один чат».",
   "mobile.server.connectors.telegram.helpRelay":
     "OpenBot на {host} не может получать сообщения Telegram. На {host} войдите в аккаунт, задайте серверу имя в настройках сервера и не закрывайте OpenBot.",
   "mobile.server.connectors.telegram.helpError":
@@ -1519,6 +1526,7 @@ export const messages = {
   "mobile.server.planLimits.windowLeft": "{window}: осталось {percent}%",
   "mobile.server.planLimits.resetsAt": "Сброс: {time}",
   "mobile.server.planLimits.empty": "Ни один провайдер ещё не сообщил свои лимиты.",
+  "mobile.server.planLimits.notReported": "Нет данных об использовании",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Лимит",
   "mobile.server.planLimits.window.weekly": "Неделя",
@@ -1533,6 +1541,9 @@ export const messages = {
   },
   "mobile.server.planLimits.window.minutes": "{minutes} мин",
   "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "Всего",
+  "mobile.server.planLimits.window.cursorModels": "Модели Cursor",
+  "mobile.server.planLimits.window.otherModels": "Другие модели",
   "mobile.server.settings.updates": "Обновления",
   "mobile.server.settings.updateAvailable": "Доступно обновление",
   "mobile.server.route.updates": "Обновления",

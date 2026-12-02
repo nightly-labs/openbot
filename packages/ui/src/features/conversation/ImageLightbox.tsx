@@ -1,3 +1,4 @@
+import { knownImageSize } from "@openbot/contracts/image-size";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
 import { ATTACHMENT_PREVIEW_EDGE } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import { Button, ChevronLeft, ChevronRight, Dialog, Spinner, toast, X } from "@openbot/ui";
@@ -17,6 +18,7 @@ import { useText } from "../../text";
 import type { AttachmentMediaSource } from "./AttachmentCards";
 import { CheckIcon, CloseIcon, CopyIcon, DownloadIcon } from "./ConversationIcons";
 import { justifiedGalleryLayout } from "./image-gallery-layout";
+import { createImageLoadRetry } from "./image-load-retry";
 import {
   BACKDROP_IN,
   BACKDROP_OUT,
@@ -82,9 +84,11 @@ function rememberCopyRatio(attachmentId: string, ratio: number): void {
   if (!oldest.done) copyRatios.delete(oldest.value);
 }
 
-function rememberedGalleryRatio(attachmentId: string): number {
-  const size = rememberedMediaSize(attachmentId);
-  return size ? galleryRatio(size.width, size.height) : (copyRatios.get(attachmentId) ?? 1);
+function rememberedGalleryRatio(attachment: AttachmentSummary): number {
+  const size = rememberedMediaSize(attachment.id);
+  if (size) return galleryRatio(size.width, size.height);
+  const sent = knownImageSize(attachment);
+  return copyRatios.get(attachment.id) ?? (sent ? galleryRatio(sent.width, sent.height) : 1);
 }
 
 export function ImageGallery(props: {
@@ -101,7 +105,7 @@ export function ImageGallery(props: {
   let gallery: HTMLUListElement | undefined;
   const layout = createMemo(() =>
     justifiedGalleryLayout(
-      props.images.map((image, index) => ratios[index] ?? rememberedGalleryRatio(image.id)),
+      props.images.map((image, index) => ratios[index] ?? rememberedGalleryRatio(image)),
       {
         width: width(),
         rowHeight: GALLERY_ROW_HEIGHT,
@@ -134,7 +138,11 @@ export function ImageGallery(props: {
           const box = () => layout().boxes[index];
           const [loaded, setLoaded] = createSignal(false);
           const copy = () => copies()?.copyUrl(image());
-          const url = createSteadyImageUrl(() => copy() ?? image().previewUrl);
+          const url = createSteadyImageUrl(
+            () => copy() ?? image().previewUrl,
+            (address) => retry.giveUp(address),
+          );
+          const retry = createImageLoadRetry(url);
           const key = () => url() ?? image().id;
           const isMissing = () => missing[key()] === true;
           let element: HTMLImageElement | undefined;
@@ -186,21 +194,27 @@ export function ImageGallery(props: {
                       <Spinner />
                     </span>
                   </Show>
-                  <img
-                    src={url() ?? ""}
-                    alt=""
-                    decoding="async"
-                    draggable={false}
-                    ref={(node) => {
-                      element = node;
-                    }}
-                    onLoad={(event) => measure(event.currentTarget)}
-                    onError={() =>
-                      setMissing((state) => {
-                        state[key()] = true;
-                      })
-                    }
-                  />
+                  <Show when={retry.attempt() + 1} keyed>
+                    <img
+                      src={url() ?? ""}
+                      alt=""
+                      decoding="async"
+                      draggable={false}
+                      ref={(node) => {
+                        element = node;
+                      }}
+                      onLoad={(event) => measure(event.currentTarget)}
+                      onError={() => {
+                        if (retry.failed()) {
+                          setLoaded(false);
+                          return;
+                        }
+                        setMissing((state) => {
+                          state[key()] = true;
+                        });
+                      }}
+                    />
+                  </Show>
                 </Show>
               </Button>
             </li>

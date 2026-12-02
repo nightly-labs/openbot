@@ -13,6 +13,7 @@ export default function HostedServerLayout() {
   return (
     <Stack screenListeners={sheetBackHaptics} screenOptions={sheetStackOptions(background)}>
       <Stack.Screen name="index" options={{ title: t("mobile.app.route.hostedServerPlans") }} />
+      <Stack.Screen name="offers" options={{ title: t("mobile.settings.offers.serverTitle") }} />
       <Stack.Screen name="setup" options={{ title: t("mobile.app.route.hostedServerSetup") }} />
       <Stack.Screen name="local" options={{ title: t("mobile.server.local.title") }} />
       <Stack.Screen name="join" options={{ title: "" }} />

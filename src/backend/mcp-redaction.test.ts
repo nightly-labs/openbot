@@ -188,7 +188,18 @@ describe("mcpSecretValues", () => {
         reached: () => false,
         dropped: () => false,
         listedWithin: () => false,
+        calledSince: () => false,
         renew: () => [],
+        trace: () => ({
+          port: null,
+          connections: 0,
+          connectionsWithoutRequest: 0,
+          closedWithoutRequest: 0,
+          refusedWithoutHeader: 0,
+          refusedNotBearer: 0,
+          refusedWrongToken: 0,
+          servers: [],
+        }),
         close: () => {},
       };
       const extension = await Effect.runPromise(
