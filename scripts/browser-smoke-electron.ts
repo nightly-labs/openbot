@@ -243,6 +243,8 @@ const server = createServer((request, response) => {
       <div style="position:relative">${group("Plan", ["Starter", "Pro"])}<div style="position:absolute;inset:0;z-index:2;background:rgba(0,0,0,0.3)"></div></div>
       <div style="position:relative;display:grid;margin:24px;width:max-content"><input type="radio" name="Seats" id="Five" value="Five" disabled style="${hidden}"><label for="Five" style="display:inline-flex;padding:8px 14px;border-radius:9999px">Five</label></div>
       <div style="position:relative;display:grid;margin:24px;width:max-content"><input type="checkbox" id="Terms" style="${hidden}"><label for="Terms" style="display:inline-flex;padding:12px 48px;border-radius:9999px">I accept the&nbsp;<span role="link" tabindex="0" onclick="document.querySelector('output').textContent='terms opened'">terms</span></label></div>
+      <div style="margin:24px"><input type="checkbox" id="Offscreen" style="position:absolute;left:-9999px"><label for="Offscreen" style="padding:8px 14px">Offscreen</label></div>
+      <div style="margin:24px"><input type="radio" name="Size" id="Large" value="Large" style="display:none"><label for="Large" style="padding:8px 14px">Large</label></div>
       <output></output>`);
     return;
   }
@@ -4314,6 +4316,15 @@ async function runStyledRadioScenario(browser: BrowserHost, origin: string): Pro
       target: { kind: "css", selector: "#Terms" },
       checked: true,
     });
+    const offscreen = await callBrowserTool(browser, "set_checked", {
+      tabId: tab.id,
+      target: { kind: "css", selector: "#Offscreen" },
+      checked: true,
+    });
+    const unrendered = await callBrowserTool(browser, "click", {
+      tabId: tab.id,
+      target: { kind: "css", selector: "#Large" },
+    });
     const report = {
       click: { success: clicked.success, output: clickedOutput },
       textClick: { success: textClicked.success, currency: await checkedRadio("Currency") },
@@ -4322,6 +4333,14 @@ async function runStyledRadioScenario(browser: BrowserHost, origin: string): Pro
         success: covered.success,
         coveredError: !covered.success && toolError(covered).includes("Target is covered by"),
         plan: await checkedRadio("Plan"),
+      },
+      offscreen: {
+        success: offscreen.success,
+        checked: await contents.executeJavaScript("document.querySelector('#Offscreen').checked", true),
+      },
+      unrendered: {
+        success: unrendered.success,
+        checked: await contents.executeJavaScript("document.querySelector('#Large').checked", true),
       },
       disabled: {
         success: disabled.success,
@@ -4343,6 +4362,8 @@ async function runStyledRadioScenario(browser: BrowserHost, origin: string): Pro
       textClick: { success: true, currency: "EUR" },
       setChecked: { success: true, billing: "Monthly" },
       covered: { success: false, coveredError: true, plan: "Starter" },
+      offscreen: { success: true, checked: true },
+      unrendered: { success: true, checked: true },
       disabled: { success: false, checked: false },
       terms: { success: true, checked: true, output: "Monthly:true" },
     });

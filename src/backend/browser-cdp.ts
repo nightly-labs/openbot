@@ -3643,6 +3643,15 @@ export class BrowserCdpEngine {
     viaLabels = false,
     labelFor?: number,
   ): Effect.fn.Return<{ x: number; y: number; sessionId?: string | undefined }, BrowserOperationError> {
+    if (viaLabels) {
+      return yield* this.#elementPointEffect(send, backendNodeId, hitTest, sessionId, scrollIntoView).pipe(
+        Effect.catch((error) =>
+          this.#labelPointEffect(send, backendNodeId, sessionId, scrollIntoView).pipe(
+            Effect.flatMap((point) => (point ? Effect.succeed(point) : Effect.fail(error))),
+          ),
+        ),
+      );
+    }
     if (scrollIntoView) yield* send("DOM.scrollIntoViewIfNeeded", { backendNodeId }, sessionId);
     const box = yield* send("DOM.getBoxModel", { backendNodeId }, sessionId);
     const model = recordValue(box.model);
@@ -3694,23 +3703,6 @@ export class BrowserCdpEngine {
       }
       blockerId ||= hitId;
     }
-    if (viaLabels) {
-      const labelIds = yield* this.#controlLabelIdsEffect(send, backendNodeId, sessionId).pipe(
-        Effect.catch(() => Effect.succeed([])),
-      );
-      for (const labelId of labelIds) {
-        const labelPoint = yield* this.#elementPointEffect(
-          send,
-          labelId,
-          true,
-          sessionId,
-          scrollIntoView,
-          false,
-          backendNodeId,
-        ).pipe(Effect.catch(() => Effect.succeed(undefined)));
-        if (labelPoint) return labelPoint;
-      }
-    }
     if (!blockerId) return yield* browserFailure(new Error("Element has no visible clickable point."));
     const blocker = yield* send("DOM.describeNode", { backendNodeId: blockerId, depth: 0 }, sessionId);
     const node = recordValue(blocker.node);
@@ -3720,6 +3712,31 @@ export class BrowserCdpEngine {
         `Target is covered by ${name} (backendNodeId ${blockerId}). Dismiss the covering layer or choose a visible point.`,
       ),
     );
+  });
+
+  readonly #labelPointEffect = Effect.fn("BrowserCdp.labelPoint")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    backendNodeId: number,
+    sessionId?: string,
+    scrollIntoView = true,
+  ): Effect.fn.Return<{ x: number; y: number; sessionId?: string | undefined } | undefined, BrowserOperationError> {
+    const labelIds = yield* this.#controlLabelIdsEffect(send, backendNodeId, sessionId).pipe(
+      Effect.catch(() => Effect.succeed([])),
+    );
+    for (const labelId of labelIds) {
+      const labelPoint = yield* this.#elementPointEffect(
+        send,
+        labelId,
+        true,
+        sessionId,
+        scrollIntoView,
+        false,
+        backendNodeId,
+      ).pipe(Effect.catch(() => Effect.succeed(undefined)));
+      if (labelPoint) return labelPoint;
+    }
+    return undefined;
   });
 
   readonly #controlLabelIdsEffect = Effect.fn("BrowserCdp.controlLabelIds")(function* (
