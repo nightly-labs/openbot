@@ -915,6 +915,17 @@ sent to the agent as a message. The phone then reads the agent's reply aloud wit
 
 The chosen voice settings are kept on the phone. OpenBot does not store the reply audio.
 
+**Only my voice** (in **Settings → Voice**) is off until you set it up. When you press Download, the
+phone downloads the pinned CAM++ speaker model (3D-Speaker, through
+`huggingface.co/csukuangfj/speaker-embedding-models`), checks its SHA-256, and keeps it in the app's
+storage outside the device backup until you remove it. The request carries no user data. When you
+record your voice, the phone reads a short text from the microphone, turns the audio into a voice
+profile (a list of numbers that describes your voice) on the phone, and deletes the audio. The profile
+is biometric data: it is kept only in the phone's keychain (iOS) or encrypted storage (Android),
+never sent, logged or put in an analytics event. In a voice conversation, the phone compares the
+speech it hears with the profile and ignores speech that does not match. **Delete voice profile**
+deletes it.
+
 ## Company sign-in
 
 A server owner can connect the company's OpenID Connect provider, such as Microsoft Entra ID, Okta

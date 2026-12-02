@@ -693,4 +693,30 @@ export const messages = {
   "mobile.settings.invite.loading": "جارٍ تحميل رابط دعوتك…",
   "mobile.settings.invite.loadFailed": "تعذّر تحميل رابط دعوتك.",
   "mobile.settings.invite.unavailable": "روابط الدعوة غير متاحة على خادم الحسابات هذا.",
+  "mobile.settings.voice.cues.title": "أصوات البدء والانتهاء",
+  "mobile.settings.voice.cues.footer": "شغّل صوتًا قصيرًا عند بدء المحادثة الصوتية وعند انتهائها.",
+  "mobile.settings.voice.profile.title": "صوتي فقط",
+  "mobile.settings.voice.profile.on": "تشغيل",
+  "mobile.settings.voice.profile.off": "إيقاف",
+  "mobile.settings.voice.profile.footer":
+    "في المحادثة الصوتية، يستمع OpenBot إلى صوتك فقط. الأصوات الأخرى، مثل التلفاز أو الأشخاص القريبين منك، لا تُبقيه في وضع الاستماع ولا تدخل في رسالتك.",
+  "mobile.settings.voice.profile.needsProfile":
+    "سجّل صوتك أولاً. بعد ذلك، في المحادثة الصوتية، يستمع OpenBot إليك فقط وليس إلى التلفاز أو الآخرين.",
+  "mobile.settings.voice.profile.model": "نموذج الصوت",
+  "mobile.settings.voice.profile.modelFooter":
+    "يعمل نموذج الصوت ({size}) على هذا الهاتف. ينزّله OpenBot من Hugging Face.",
+  "mobile.settings.voice.profile.readTitle": "اقرأ هذا النص بصوت عالٍ",
+  "mobile.settings.voice.profile.text":
+    "غادر القطار الأول المحطة في السابعة، مليئًا بالناس والحقائب والخبز الطازج. في الخارج، تحولت السماء من الرمادي إلى الأزرق الصافي، وكان كلب صغير ينبح على الطيور فوق الجسر.",
+  "mobile.settings.voice.profile.record": "سجّل صوتي",
+  "mobile.settings.voice.profile.recordAgain": "سجّل مرة أخرى",
+  "mobile.settings.voice.profile.recording": "جارٍ التسجيل… {seconds} ث",
+  "mobile.settings.voice.profile.stopHint": "اضغط مرة أخرى عندما تنتهي من النص.",
+  "mobile.settings.voice.profile.saving": "جارٍ الحفظ…",
+  "mobile.settings.voice.profile.saved": "ملف صوتك محفوظ على هذا الهاتف فقط. لا يرسله OpenBot إلى أي مكان.",
+  "mobile.settings.voice.profile.delete": "احذف ملف الصوت",
+  "mobile.settings.voice.profile.deleteTitle": "هل تريد حذف ملف صوتك؟",
+  "mobile.settings.voice.profile.deleteBody": "يتوقف «صوتي فقط» حتى تسجّل صوتك مرة أخرى.",
+  "mobile.settings.voice.profile.tooShort": "كان التسجيل قصيرًا جدًا. اقرأ النص كله بصوت عالٍ.",
+  "mobile.settings.voice.profile.failed": "تعذّر على OpenBot حفظ صوتك. حاول مرة أخرى.",
 } as const satisfies PartialTranslation<typeof source>;

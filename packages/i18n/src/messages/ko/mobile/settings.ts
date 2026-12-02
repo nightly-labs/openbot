@@ -654,4 +654,30 @@ export const messages = {
   "mobile.settings.invite.loading": "초대 링크를 불러오는 중…",
   "mobile.settings.invite.loadFailed": "초대 링크를 불러오지 못했습니다.",
   "mobile.settings.invite.unavailable": "이 계정 서버에서는 초대 링크를 사용할 수 없습니다.",
+  "mobile.settings.voice.cues.title": "시작 및 종료 소리",
+  "mobile.settings.voice.cues.footer": "음성 대화가 시작되고 끝날 때 짧은 소리를 재생합니다.",
+  "mobile.settings.voice.profile.title": "내 목소리만",
+  "mobile.settings.voice.profile.on": "켬",
+  "mobile.settings.voice.profile.off": "끔",
+  "mobile.settings.voice.profile.footer":
+    "음성 대화에서 OpenBot은 내 목소리만 듣습니다. TV나 주변 사람 같은 다른 목소리는 듣기를 이어가지 않고 메시지에도 들어가지 않습니다.",
+  "mobile.settings.voice.profile.needsProfile":
+    "먼저 목소리를 녹음하세요. 그러면 음성 대화에서 OpenBot이 TV나 다른 사람이 아닌 나만 듣습니다.",
+  "mobile.settings.voice.profile.model": "음성 모델",
+  "mobile.settings.voice.profile.modelFooter":
+    "음성 모델({size})은 이 휴대폰에서 실행됩니다. OpenBot이 Hugging Face에서 다운로드합니다.",
+  "mobile.settings.voice.profile.readTitle": "이 글을 소리 내어 읽으세요",
+  "mobile.settings.voice.profile.text":
+    "이른 기차가 일곱 시에 역을 떠났습니다. 기차 안은 사람들과 가방과 갓 구운 빵으로 가득했습니다. 밖에서는 하늘이 회색에서 밝은 파란색으로 바뀌었고, 작은 개가 다리 위의 새들을 향해 짖었습니다.",
+  "mobile.settings.voice.profile.record": "내 목소리 녹음",
+  "mobile.settings.voice.profile.recordAgain": "다시 녹음",
+  "mobile.settings.voice.profile.recording": "녹음 중… {seconds}초",
+  "mobile.settings.voice.profile.stopHint": "글을 다 읽으면 다시 탭하세요.",
+  "mobile.settings.voice.profile.saving": "저장 중…",
+  "mobile.settings.voice.profile.saved": "음성 프로필은 이 휴대폰에만 저장됩니다. OpenBot은 어디에도 보내지 않습니다.",
+  "mobile.settings.voice.profile.delete": "음성 프로필 삭제",
+  "mobile.settings.voice.profile.deleteTitle": "음성 프로필을 삭제할까요?",
+  "mobile.settings.voice.profile.deleteBody": "목소리를 다시 녹음할 때까지 '내 목소리만'이 꺼집니다.",
+  "mobile.settings.voice.profile.tooShort": "녹음이 너무 짧습니다. 글 전체를 소리 내어 읽으세요.",
+  "mobile.settings.voice.profile.failed": "OpenBot이 목소리를 저장하지 못했습니다. 다시 시도하세요.",
 } as const satisfies PartialTranslation<typeof source>;

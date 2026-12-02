@@ -166,3 +166,199 @@ struct InterruptionWatch {
     return Array(kept[mark...])
   }
 }
+
+final class SpeakerModel {
+  private let extractor: OpaquePointer
+  private let dimension: Int
+  private let lock = NSLock()
+
+  init?(path: String, threads: Int) {
+    let strings = [strdup(path), strdup("cpu")]
+    defer { strings.forEach { free($0) } }
+    var config = SherpaOnnxSpeakerEmbeddingExtractorConfig()
+    config.model = UnsafePointer(strings[0])
+    config.num_threads = Int32(max(1, threads))
+    config.debug = 0
+    config.provider = UnsafePointer(strings[1])
+    guard let extractor = SherpaOnnxCreateSpeakerEmbeddingExtractor(&config) else { return nil }
+    let dimension = Int(SherpaOnnxSpeakerEmbeddingExtractorDim(extractor))
+    guard dimension > 0 else {
+      SherpaOnnxDestroySpeakerEmbeddingExtractor(extractor)
+      return nil
+    }
+    self.extractor = extractor
+    self.dimension = dimension
+  }
+
+  deinit {
+    SherpaOnnxDestroySpeakerEmbeddingExtractor(extractor)
+  }
+
+  func embedding(_ samples: [Float]) -> [Float]? {
+    lock.lock()
+    defer { lock.unlock() }
+    guard !samples.isEmpty, let stream = SherpaOnnxSpeakerEmbeddingExtractorCreateStream(extractor) else { return nil }
+    defer { SherpaOnnxDestroyOnlineStream(stream) }
+    samples.withUnsafeBufferPointer { buffer in
+      SherpaOnnxOnlineStreamAcceptWaveform(stream, Int32(focusSampleRate), buffer.baseAddress, Int32(buffer.count))
+    }
+    SherpaOnnxOnlineStreamInputFinished(stream)
+    guard
+      SherpaOnnxSpeakerEmbeddingExtractorIsReady(extractor, stream) != 0,
+      let vector = SherpaOnnxSpeakerEmbeddingExtractorComputeEmbedding(extractor, stream)
+    else { return nil }
+    defer { SherpaOnnxSpeakerEmbeddingExtractorDestroyEmbedding(vector) }
+    return unitVector(Array(UnsafeBufferPointer(start: vector, count: dimension)))
+  }
+}
+
+func unitVector(_ values: [Float]) -> [Float]? {
+  let length = values.reduce(0) { $0 + $1 * $1 }.squareRoot()
+  guard length > 0 else { return nil }
+  return values.map { $0 / length }
+}
+
+func similarity(_ left: [Float], _ right: [Float]) -> Float {
+  guard left.count == right.count else { return -1 }
+  return zip(left, right).reduce(0) { $0 + $1.0 * $1.1 }
+}
+
+struct SpeakerCheck {
+  private static let decisionFrames = 10
+  private static let shortestFrames = 3
+  private static let recheckFrames = 15
+  private static let runEndFrames = 4
+  private static let keptSamples = 24_000
+
+  enum State {
+    case idle
+    case pending
+    case accepted
+    case rejected
+  }
+
+  let model: SpeakerModel
+  let profile: [Float]
+  let threshold: Float
+  private(set) var state = State.idle
+  private(set) var scores: [Float] = []
+  private var held: [(frame: ArraySlice<Float>, user: Bool)] = []
+  private var speech: [Float] = []
+  private var heldSpeech = 0
+  private var quiet = 0
+  private var sinceCheck = 0
+
+  init(model: SpeakerModel, profile: [Float], threshold: Float) {
+    self.model = model
+    self.profile = profile
+    self.threshold = threshold
+  }
+
+  mutating func reset() {
+    state = .idle
+    held.removeAll()
+    speech.removeAll()
+    heldSpeech = 0
+    quiet = 0
+    sinceCheck = 0
+  }
+
+  mutating func takeScores() -> [Float] {
+    defer { scores.removeAll() }
+    return scores
+  }
+
+  mutating func pass(_ frame: ArraySlice<Float>, user: Bool) -> [(frame: ArraySlice<Float>, user: Bool)] {
+    if user {
+      quiet = 0
+      speech.append(contentsOf: frame)
+      if speech.count > Self.keptSamples { speech.removeFirst(speech.count - Self.keptSamples) }
+    } else {
+      quiet += 1
+    }
+    let runEnded = quiet >= Self.runEndFrames
+    switch state {
+    case .idle:
+      guard user else { return [(frame, false)] }
+      state = .pending
+      held = [(frame, true)]
+      heldSpeech = 1
+      return []
+    case .pending:
+      held.append((frame, user))
+      if user { heldSpeech += 1 }
+      if heldSpeech >= Self.decisionFrames || (runEnded && heldSpeech >= Self.shortestFrames) {
+        let matches = check()
+        state = matches ? (runEnded ? .idle : .accepted) : (runEnded ? .idle : .rejected)
+        sinceCheck = 0
+        return release(as: matches)
+      }
+      guard runEnded else { return [] }
+      state = .idle
+      return release(as: false)
+    case .accepted:
+      if user {
+        sinceCheck += 1
+        if sinceCheck >= Self.recheckFrames {
+          sinceCheck = 0
+          if !check() {
+            state = .rejected
+            return [(frame, false)]
+          }
+        }
+      }
+      if runEnded { endRun() }
+      return [(frame, user)]
+    case .rejected:
+      if runEnded { endRun() }
+      return [(frame, false)]
+    }
+  }
+
+  private mutating func check() -> Bool {
+    guard let embedding = model.embedding(speech) else { return true }
+    let score = similarity(embedding, profile)
+    scores.append(score)
+    return score >= threshold
+  }
+
+  private mutating func release(as matches: Bool) -> [(frame: ArraySlice<Float>, user: Bool)] {
+    defer {
+      held.removeAll()
+      heldSpeech = 0
+      if state == .idle { speech.removeAll() }
+    }
+    return held.map { ($0.frame, matches && $0.user) }
+  }
+
+  private mutating func endRun() {
+    state = .idle
+    speech.removeAll()
+    sinceCheck = 0
+  }
+}
+
+func profileEmbedding(_ model: SpeakerModel, speech: [Float], window: Int) -> [Float]? {
+  var sum: [Float]?
+  var start = 0
+  while start + window / 2 <= speech.count {
+    let end = min(start + window, speech.count)
+    if let vector = model.embedding(Array(speech[start..<end])) {
+      sum = sum.map { zip($0, vector).map { $0 + $1 } } ?? vector
+    }
+    start += window
+  }
+  return (sum ?? model.embedding(speech)).flatMap(unitVector)
+}
+
+func speechSamples(_ samples: [Float], frame: Int) -> [Float] {
+  guard let detector = SpeechDetector() else { return samples }
+  var kept: [Float] = []
+  var start = 0
+  while start + frame <= samples.count {
+    let slice = samples[start..<(start + frame)]
+    if detector.hears(slice) { kept.append(contentsOf: slice) }
+    start += frame
+  }
+  return kept.count >= frame * 5 ? kept : samples
+}

@@ -48,6 +48,12 @@ private struct SpeechPart {
   let sampleRate: Double
 }
 
+private struct ScheduledPart {
+  let token: Int
+  let part: SpeechPart
+  let isCurrent: () -> Bool
+}
+
 /// The Supertonic 3 model in sherpa-onnx. Only the synthesis queue uses it.
 private final class SupertonicVoice {
   let directory: String
@@ -341,6 +347,9 @@ private final class SpeechCapture {
   private var focus = VoiceFocus()
   private var gate = SpeechGate()
   private var watch = InterruptionWatch()
+  private var speakerModel: SpeakerModel?
+  private var voiceProfile: (embedding: [Float], threshold: Float)?
+  private var speaker: SpeakerCheck?
   private var heardFrames = (all: 0, speech: 0, user: 0, loudest: -100.0)
   private let sharedLock = NSLock()
   private var shared: AVAudioEngine?
@@ -372,6 +381,7 @@ private final class SpeechCapture {
       focus = VoiceFocus()
       gate.reset()
     }
+    buildSpeakerCheck()
     voiceAudioLog.notice("Conversation audio: active=\(active, privacy: .public) voiceProcessing=\(processing, privacy: .public)")
     guard mode == nil else { return }
     if !active {
@@ -407,6 +417,7 @@ private final class SpeechCapture {
     }
     detector?.reset()
     gate.reset()
+    speaker?.reset()
     watch = InterruptionWatch()
     accepting = true
     if conversation, mode != "monitor", !interrupted.isEmpty { replay(interrupted) }
@@ -644,11 +655,30 @@ private final class SpeechCapture {
     if !keepsEngine, !conversation { stopEngine() }
   }
 
+  func useSpeakerModel(_ model: SpeakerModel?) {
+    speakerModel = model
+    buildSpeakerCheck()
+  }
+
+  func useVoiceProfile(_ embedding: [Float]?, threshold: Float) {
+    voiceProfile = embedding.map { ($0, threshold) }
+    buildSpeakerCheck()
+  }
+
+  private func buildSpeakerCheck() {
+    guard conversation, let speakerModel, let voiceProfile else {
+      speaker = nil
+      return
+    }
+    speaker = SpeakerCheck(model: speakerModel, profile: voiceProfile.embedding, threshold: voiceProfile.threshold)
+  }
+
   private func logHeard() {
     guard conversation, heardFrames.all > 0 else { return }
     let level = focus.userLevel.map { String(format: "%.0f", $0) } ?? "none"
+    let scores = speaker?.takeScores().map { String(format: "%.2f", $0) }.joined(separator: ",") ?? "off"
     voiceAudioLog.notice(
-      "Capture heard: mode=\(self.mode ?? "none", privacy: .public) frames=\(self.heardFrames.all, privacy: .public) speech=\(self.heardFrames.speech, privacy: .public) user=\(self.heardFrames.user, privacy: .public) loudest=\(String(format: "%.0f", self.heardFrames.loudest), privacy: .public) noise=\(String(format: "%.0f", self.meter.floor), privacy: .public) userLevel=\(level, privacy: .public) voiceProcessing=\(self.engineProcessesVoice, privacy: .public)"
+      "Capture heard: mode=\(self.mode ?? "none", privacy: .public) frames=\(self.heardFrames.all, privacy: .public) speech=\(self.heardFrames.speech, privacy: .public) user=\(self.heardFrames.user, privacy: .public) loudest=\(String(format: "%.0f", self.heardFrames.loudest), privacy: .public) noise=\(String(format: "%.0f", self.meter.floor), privacy: .public) userLevel=\(level, privacy: .public) voiceScores=\(scores, privacy: .public) voiceProcessing=\(self.engineProcessesVoice, privacy: .public)"
     )
     heardFrames = (0, 0, 0, -100)
   }
@@ -678,12 +708,10 @@ private final class SpeechCapture {
     if engine.isRunning {
       voiceAudioLog.notice("Capture engine stops: voiceProcessing=\(processed, privacy: .public) mode=\(self.mode ?? "none", privacy: .public)")
     }
-    if processed {
-      share(nil)
-      release(engine)
-    }
+    if processed { share(nil) }
     if engine.isRunning { engine.stop() }
     engine.inputNode.removeTap(onBus: 0)
+    if processed { release(engine) }
     engineProcessesVoice = false
   }
 
@@ -733,15 +761,21 @@ private final class SpeechCapture {
       if speech { heardFrames.speech += 1 }
       if speaking { heardFrames.user += 1 }
       heardFrames.loudest = max(heardFrames.loudest, meter.level)
+      var passed = [(frame: frame, user: speaking)]
+      if let checked = speaker?.pass(frame, user: speaking) {
+        passed = checked
+        if speaker?.state == .rejected { speaking = false }
+      }
       if replying {
         send("onCaptureLevel", ["level": loudness * loudness, "speaking": speaking])
-        if watch.hear(frame, user: speaking) {
+        for item in passed where watch.hear(item.frame, user: item.user) {
           voiceAudioLog.notice("The user interrupted the reply")
           interrupt()
+          break
         }
         return
       }
-      frames = gate.pass(frame, user: speaking)
+      frames = passed.flatMap { gate.pass($0.frame, user: $0.user) }
       if frames.isEmpty, mode == "speech" || mode == "stream" {
         frames = [ArraySlice(repeating: 0, count: frame.count)]
       }
@@ -870,6 +904,29 @@ private enum CaptureError: Error {
   case noRecognizer
 }
 
+private final class CuePlayer {
+  private let queue = DispatchQueue(label: "run.openbot.speech.cue")
+  private var players: [AVAudioPlayer] = []
+
+  func play(_ data: Data) {
+    queue.async { [self] in
+      players.removeAll { !$0.isPlaying }
+      do {
+        try activateCallSession("cue", [.defaultToSpeaker, .allowBluetoothA2DP]) { session in
+          session.category != .playAndRecord || sessionMixingIsWrong(session)
+        }
+        let player = try AVAudioPlayer(data: data)
+        player.prepareToPlay()
+        player.play()
+        players.append(player)
+      } catch {
+        let failure = error as NSError
+        voiceAudioLog.error("Cue did not play: \(failure.domain, privacy: .public) \(failure.code, privacy: .public)")
+      }
+    }
+  }
+}
+
 private final class SpeechPlayer {
   private let ownEngine = AVAudioEngine()
   private var engine: AVAudioEngine
@@ -879,7 +936,8 @@ private final class SpeechPlayer {
   private let timePitch = AVAudioUnitTimePitch()
   private var format: AVAudioFormat?
   /// The parts that are scheduled, in order. The first one plays.
-  private var scheduled: [String] = []
+  private var scheduled: [ScheduledPart] = []
+  private var nextToken = 0
   private var paused = false
   private let onStart: (String) -> Void
   private let onDone: (String) -> Void
@@ -924,15 +982,17 @@ private final class SpeechPlayer {
     buffer.frameLength = AVAudioFrameCount(part.samples.count)
     try start(format: format)
     let idle = scheduled.isEmpty
-    scheduled.append(part.id)
+    nextToken += 1
+    let token = nextToken
+    scheduled.append(ScheduledPart(token: token, part: part, isCurrent: isCurrent))
     if idle { onStart(part.id) }
     node.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
       guard let self else { return }
       self.queue.async {
-        guard isCurrent(), self.scheduled.first == part.id else { return }
+        guard isCurrent(), self.scheduled.first?.token == token else { return }
         self.scheduled.removeFirst()
         self.onDone(part.id)
-        if let next = self.scheduled.first { self.onStart(next) }
+        if let next = self.scheduled.first { self.onStart(next.part.id) }
       }
     }
   }
@@ -946,11 +1006,22 @@ private final class SpeechPlayer {
 
   func leave(_ shared: AVAudioEngine) {
     guard engine === shared else { return }
-    let dropped = scheduled
+    let wasPaused = paused
+    let left = scheduled.filter { $0.isCurrent() }
     scheduled.removeAll()
     paused = false
     try? move(to: ownEngine)
-    dropped.forEach(onDone)
+    if wasPaused {
+      left.forEach { onDone($0.part.id) }
+      return
+    }
+    for entry in left {
+      do {
+        try play(entry.part, isCurrent: entry.isCurrent)
+      } catch {
+        onDone(entry.part.id)
+      }
+    }
   }
 
   private func move(to target: AVAudioEngine) throws {
@@ -1191,6 +1262,8 @@ public class SpeechModule: Module {
   /// Each stop makes the parts that wait or play stale.
   private var generation = 0
   private let hold = AudioHold()
+  private var speakerModel: SpeakerModel?
+  private let cuePlayer = CuePlayer()
   private lazy var player: SpeechPlayer = SpeechPlayer(
     host: { [weak self] in self?.capture.sharedEngine },
     onStart: { [weak self] id in self?.sendEvent("onSpeechStart", ["id": id]) },
@@ -1346,6 +1419,56 @@ public class SpeechModule: Module {
       }
     }
 
+    AsyncFunction("loadSpeakerModel") { (file: URL, threads: Int, promise: Promise) in
+      self.recognitionQueue.async {
+        guard let model = SpeakerModel(path: file.path, threads: threads) else {
+          promise.reject("ERR_SPEAKER_MODEL", "The speaker model did not load.")
+          return
+        }
+        self.speakerModel = model
+        let capture = self.capture
+        capture.queue.async { capture.useSpeakerModel(model) }
+        promise.resolve(nil)
+      }
+    }
+
+    AsyncFunction("unloadSpeakerModel") { (promise: Promise) in
+      self.recognitionQueue.async {
+        self.speakerModel = nil
+        let capture = self.capture
+        capture.queue.async { capture.useSpeakerModel(nil) }
+        promise.resolve(nil)
+      }
+    }
+
+    AsyncFunction("speakerEmbedding") { (pcm: Uint8Array, promise: Promise) in
+      let data = Data(bytes: pcm.rawPointer, count: pcm.byteLength)
+      self.recognitionQueue.async {
+        guard let model = self.speakerModel else {
+          promise.reject("ERR_SPEAKER_MODEL", "The speaker model is not loaded.")
+          return
+        }
+        var samples = [Float](repeating: 0, count: data.count / 2)
+        data.withUnsafeBytes { raw in
+          for index in samples.indices {
+            samples[index] = Float(Int16(littleEndian: raw.loadUnaligned(fromByteOffset: index * 2, as: Int16.self))) / 32_768
+          }
+        }
+        let speech = speechSamples(samples, frame: frameSamples)
+        guard let vector = profileEmbedding(model, speech: speech, window: Int(captureSampleRate * 1.5)) else {
+          promise.reject("ERR_SPEAKER_EMBEDDING", "The voice was too short.")
+          return
+        }
+        promise.resolve(vector.map(Double.init))
+      }
+    }
+
+    Function("setVoiceProfile") { (embedding: [Double]?, threshold: Double) in
+      let profile = embedding.flatMap { unitVector($0.map(Float.init)) }
+      let capture = self.capture
+      capture.queue.async { capture.useVoiceProfile(profile, threshold: Float(threshold)) }
+    }
+
     AsyncFunction("startCapture") { (mode: String, locale: String?, promise: Promise) in
       let capture = self.capture
       let captureMode = ["stream", "speech", "monitor"].contains(mode) ? mode : "transcribe"
@@ -1387,6 +1510,10 @@ public class SpeechModule: Module {
       }
       try? session.setCategory(.playAndRecord, mode: .voiceChat, options: options)
       allowHapticsWhileRecording()
+    }
+
+    Function("playCue") { (wav: Uint8Array) in
+      self.cuePlayer.play(Data(bytes: wav.rawPointer, count: wav.byteLength))
     }
 
     Function("setConversation") { (active: Bool, voiceProcessing: Bool) in

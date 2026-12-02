@@ -570,4 +570,31 @@ export const messages = {
   "mobile.settings.invite.loading": "Uitnodigingslink laden…",
   "mobile.settings.invite.loadFailed": "Kan je uitnodigingslink niet laden.",
   "mobile.settings.invite.unavailable": "Uitnodigingslinks zijn niet beschikbaar op deze accountserver.",
+  "mobile.settings.voice.cues.title": "Start- en eindgeluiden",
+  "mobile.settings.voice.cues.footer": "Speel een kort geluid af wanneer een spraakgesprek begint en eindigt.",
+  "mobile.settings.voice.profile.title": "Alleen mijn stem",
+  "mobile.settings.voice.profile.on": "Aan",
+  "mobile.settings.voice.profile.off": "Uit",
+  "mobile.settings.voice.profile.footer":
+    "In een spraakgesprek luistert OpenBot alleen naar je stem. Andere stemmen, zoals een tv of mensen bij je in de buurt, houden het luisteren niet open en komen niet in je bericht.",
+  "mobile.settings.voice.profile.needsProfile":
+    "Neem eerst je stem op. Dan luistert OpenBot in een spraakgesprek alleen naar jou en niet naar een tv of andere mensen.",
+  "mobile.settings.voice.profile.model": "Stemmodel",
+  "mobile.settings.voice.profile.modelFooter":
+    "Het stemmodel ({size}) draait op deze telefoon. OpenBot downloadt het van Hugging Face.",
+  "mobile.settings.voice.profile.readTitle": "Lees deze tekst hardop voor",
+  "mobile.settings.voice.profile.text":
+    "De vroege trein vertrok om zeven uur van het station, vol mensen, tassen en vers brood. Buiten veranderde de lucht van grijs in helder blauw, en een klein hondje blafte naar de vogels op de brug.",
+  "mobile.settings.voice.profile.record": "Mijn stem opnemen",
+  "mobile.settings.voice.profile.recordAgain": "Opnieuw opnemen",
+  "mobile.settings.voice.profile.recording": "Opnemen… {seconds} s",
+  "mobile.settings.voice.profile.stopHint": "Tik opnieuw als je de tekst af hebt.",
+  "mobile.settings.voice.profile.saving": "Opslaan…",
+  "mobile.settings.voice.profile.saved":
+    "Je stemprofiel staat alleen op deze telefoon. OpenBot stuurt het nergens heen.",
+  "mobile.settings.voice.profile.delete": "Stemprofiel verwijderen",
+  "mobile.settings.voice.profile.deleteTitle": "Je stemprofiel verwijderen?",
+  "mobile.settings.voice.profile.deleteBody": "‘Alleen mijn stem’ staat uit tot je je stem opnieuw opneemt.",
+  "mobile.settings.voice.profile.tooShort": "De opname was te kort. Lees de hele tekst hardop voor.",
+  "mobile.settings.voice.profile.failed": "OpenBot kon je stem niet opslaan. Probeer het opnieuw.",
 } as const satisfies PartialTranslation<typeof source>;

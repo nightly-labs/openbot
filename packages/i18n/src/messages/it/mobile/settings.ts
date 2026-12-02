@@ -675,4 +675,33 @@ export const messages = {
   "mobile.settings.invite.loading": "Caricamento del link di invito…",
   "mobile.settings.invite.loadFailed": "Impossibile caricare il link di invito.",
   "mobile.settings.invite.unavailable": "I link di invito non sono disponibili su questo server account.",
+  "mobile.settings.voice.cues.title": "Suoni di inizio e fine",
+  "mobile.settings.voice.cues.footer":
+    "Riproduce un suono breve quando una conversazione vocale inizia e quando finisce.",
+  "mobile.settings.voice.profile.title": "Solo la mia voce",
+  "mobile.settings.voice.profile.on": "Attivo",
+  "mobile.settings.voice.profile.off": "Disattivo",
+  "mobile.settings.voice.profile.footer":
+    "In una conversazione vocale, OpenBot ascolta solo la tua voce. Altre voci, come una TV o persone vicino a te, non prolungano l’ascolto e non entrano nel tuo messaggio.",
+  "mobile.settings.voice.profile.needsProfile":
+    "Prima registra la tua voce. Poi, in una conversazione vocale, OpenBot ascolta solo te e non una TV o altre persone.",
+  "mobile.settings.voice.profile.model": "Modello vocale",
+  "mobile.settings.voice.profile.modelFooter":
+    "Il modello vocale ({size}) funziona su questo telefono. OpenBot lo scarica da Hugging Face.",
+  "mobile.settings.voice.profile.readTitle": "Leggi questo testo ad alta voce",
+  "mobile.settings.voice.profile.text":
+    "Il primo treno lasciò la stazione alle sette, pieno di persone, borse e pane fresco. Fuori, il cielo passò dal grigio a un azzurro brillante, e un cagnolino abbaiava agli uccelli sul ponte.",
+  "mobile.settings.voice.profile.record": "Registra la mia voce",
+  "mobile.settings.voice.profile.recordAgain": "Registra di nuovo",
+  "mobile.settings.voice.profile.recording": "Registrazione… {seconds} s",
+  "mobile.settings.voice.profile.stopHint": "Tocca di nuovo quando hai finito il testo.",
+  "mobile.settings.voice.profile.saving": "Salvataggio…",
+  "mobile.settings.voice.profile.saved":
+    "Il tuo profilo vocale è salvato solo su questo telefono. OpenBot non lo invia da nessuna parte.",
+  "mobile.settings.voice.profile.delete": "Elimina profilo vocale",
+  "mobile.settings.voice.profile.deleteTitle": "Eliminare il profilo vocale?",
+  "mobile.settings.voice.profile.deleteBody":
+    "«Solo la mia voce» si disattiva finché non registri di nuovo la tua voce.",
+  "mobile.settings.voice.profile.tooShort": "La registrazione era troppo breve. Leggi tutto il testo ad alta voce.",
+  "mobile.settings.voice.profile.failed": "OpenBot non è riuscito a salvare la tua voce. Riprova.",
 } as const satisfies PartialTranslation<typeof source>;

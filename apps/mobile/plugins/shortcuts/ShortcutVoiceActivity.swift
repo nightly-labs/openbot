@@ -145,6 +145,25 @@ enum ShortcutVoiceActivity {
       task = .invalid
     }
   }
+
+  static var callRunning: Bool {
+    Activity<LiveActivityAttributes>.activities.contains { activity in
+      activity.attributes.url == callLink && activity.activityState == .active
+    }
+  }
+
+  static func releaseAudioWithoutCall() {
+    guard !callRunning else { return }
+    do {
+      try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+      voiceActivityLog.notice("Audio session released: no voice call runs")
+    } catch {
+      let failure = error as NSError
+      voiceActivityLog.error(
+        "Audio session release failed: \(failure.domain, privacy: .public) \(failure.code, privacy: .public)"
+      )
+    }
+  }
 }
 
 @available(iOS 26.0, *)

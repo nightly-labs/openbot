@@ -700,4 +700,32 @@ export const messages = {
   "mobile.settings.invite.loading": "Загрузка ссылки-приглашения…",
   "mobile.settings.invite.loadFailed": "Не удалось загрузить ссылку-приглашение.",
   "mobile.settings.invite.unavailable": "Ссылки-приглашения недоступны на этом сервере учётных записей.",
+  "mobile.settings.voice.cues.title": "Звуки начала и конца",
+  "mobile.settings.voice.cues.footer":
+    "Воспроизводить короткий звук, когда голосовой разговор начинается и заканчивается.",
+  "mobile.settings.voice.profile.title": "Только мой голос",
+  "mobile.settings.voice.profile.on": "Вкл.",
+  "mobile.settings.voice.profile.off": "Выкл.",
+  "mobile.settings.voice.profile.footer":
+    "В голосовом разговоре OpenBot слушает только ваш голос. Другие голоса, например телевизор или люди рядом, не продлевают прослушивание и не попадают в ваше сообщение.",
+  "mobile.settings.voice.profile.needsProfile":
+    "Сначала запишите свой голос. Тогда в голосовом разговоре OpenBot будет слушать только вас, а не телевизор или других людей.",
+  "mobile.settings.voice.profile.model": "Модель голоса",
+  "mobile.settings.voice.profile.modelFooter":
+    "Модель голоса ({size}) работает на этом телефоне. OpenBot загружает её с Hugging Face.",
+  "mobile.settings.voice.profile.readTitle": "Прочитайте этот текст вслух",
+  "mobile.settings.voice.profile.text":
+    "Ранний поезд отошёл от станции в семь, полный людей, сумок и свежего хлеба. За окном небо стало из серого ярко-голубым, а маленькая собака лаяла на птиц на мосту.",
+  "mobile.settings.voice.profile.record": "Записать мой голос",
+  "mobile.settings.voice.profile.recordAgain": "Записать снова",
+  "mobile.settings.voice.profile.recording": "Запись… {seconds} с",
+  "mobile.settings.voice.profile.stopHint": "Нажмите снова, когда дочитаете текст.",
+  "mobile.settings.voice.profile.saving": "Сохранение…",
+  "mobile.settings.voice.profile.saved":
+    "Ваш голосовой профиль хранится только на этом телефоне. OpenBot никуда его не отправляет.",
+  "mobile.settings.voice.profile.delete": "Удалить голосовой профиль",
+  "mobile.settings.voice.profile.deleteTitle": "Удалить голосовой профиль?",
+  "mobile.settings.voice.profile.deleteBody": "«Только мой голос» выключится, пока вы снова не запишете голос.",
+  "mobile.settings.voice.profile.tooShort": "Запись слишком короткая. Прочитайте вслух весь текст.",
+  "mobile.settings.voice.profile.failed": "OpenBot не смог сохранить ваш голос. Попробуйте снова.",
 } as const satisfies PartialTranslation<typeof source>;

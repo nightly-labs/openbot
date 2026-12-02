@@ -25,6 +25,8 @@ import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { supportLog } from "@/features/support/model/support-log";
 import { type ReplyReading, replyVoiceFailureText, streamReply } from "@/features/voice/model/reply-voice";
 import { conversationAudioSupported, speechNative } from "@/features/voice/model/speech-native";
+import { playVoiceCue, voiceCuesOn } from "@/features/voice/model/voice-cues";
+import { applyVoiceProfile, loadVoiceProfile, useVoiceProfile } from "@/features/voice/model/voice-profile";
 import { useVoiceSettings } from "@/features/voice/model/voice-settings";
 import { haptics } from "@/shared/lib/haptics";
 import { isIOS } from "@/shared/lib/platform";
@@ -134,6 +136,7 @@ export interface LiveConversation extends LiveConversationState {
   toggleMute: () => void;
   interrupt: () => void;
   end: () => void;
+  sendNow?: () => void;
 }
 
 export function useLiveConversation(input: LiveConversationInput): LiveConversation {
@@ -184,6 +187,14 @@ export function useLiveConversation(input: LiveConversationInput): LiveConversat
   const interruptions = useVoiceSettings((current) => current.interruptions);
   const voiceProcessing = isIOS || interruptions;
   const converses = state.open && (!state.muted || state.phase === "speaking");
+  const onlyMyVoice = useVoiceSettings((current) => current.onlyMyVoice);
+  const voiceProfile = useVoiceProfile((current) => current.embedding);
+  const profileReady = useVoiceProfile((current) => current.ready);
+  useEffect(() => {
+    if (!state.open) return;
+    if (!profileReady) void loadVoiceProfile();
+    else void applyVoiceProfile(onlyMyVoice ? voiceProfile : null);
+  }, [state.open, profileReady, onlyMyVoice, voiceProfile]);
   useEffect(() => {
     const module = speechNative;
     if (!converses || !module || !conversationAudioSupported) return;
@@ -224,6 +235,7 @@ export function useLiveConversation(input: LiveConversationInput): LiveConversat
     toggleMute: controller.toggleMute,
     interrupt: controller.interrupt,
     end: controller.end,
+    sendNow: controller.sendNow,
   };
 }
 
@@ -285,6 +297,7 @@ function createController({
   let interruption: { reply: string; timer: ReturnType<typeof setTimeout> } | null = null;
   let graceTimer: ReturnType<typeof setTimeout> | null = null;
   let sessionListened = false;
+  let cueStarted = false;
   let previousRecognizerPhase: VoiceDictation["phase"] = "idle";
   let listeningSince: number | null = null;
   let shortListens = 0;
@@ -581,6 +594,10 @@ function createController({
     if (next === "listening") {
       sessionListened = true;
       listeningSince ??= performance.now();
+      if (!cueStarted && open && !exiting && !muted && phase === "listening" && voiceCuesOn()) {
+        cueStarted = true;
+        void playVoiceCue("start", "echo-cancelled");
+      }
     }
     if (next === "idle" && phase === "speaking") watchForInterruption();
     if (next !== "idle" || before === "idle") return;
@@ -695,6 +712,7 @@ function createController({
       open = true;
       exiting = false;
       muted = false;
+      cueStarted = false;
       startedAt = performance.now();
       turns = 0;
       setState(() => ({ ...CLOSED, open: true }));
@@ -733,6 +751,13 @@ function createController({
         listen();
       }
     },
+    sendNow(): void {
+      if (!open || exiting || muted || phase !== "listening") return;
+      if (!heard.trim() && userSpokeAt === null) return;
+      void haptics.impact("light");
+      supportLog.add("info", "app", "Voice conversation: the user sent the turn by hand");
+      endTurn();
+    },
     interrupt(): void {
       if (!open || exiting || (phase !== "thinking" && phase !== "speaking")) return;
       void haptics.impact("light");
@@ -743,6 +768,7 @@ function createController({
       exiting = true;
       drop();
       dictation()?.cancel();
+      if (cueStarted && voiceCuesOn()) void playVoiceCue("end", "separate");
       update({ exit: "cancel" });
       void haptics.selection();
       mobileAnalytics.track("voice_conversation_action", {

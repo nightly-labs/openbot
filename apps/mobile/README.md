@@ -425,6 +425,20 @@ conversation settings and GPT live voice.
 - Settings > Voice shows no settings of one model. Supertonic 3 (voice and Listen) and the phone
   recognizer (its language) have a Set up link on the model page when they are ready, which opens
   `settings/voice-model-setup?model=supertonic|phone-recognizer`.
+- Only my voice (`settings/voice-profile`) downloads the CAM++ speaker model
+  (`voice-profile.ts`, pinned revision and SHA-256), records about 10 s of the user reading a text
+  (capture mode `stream` with the conversation audio on, so the voice processing is the same as in a
+  conversation), and saves the mean of the embeddings of 1.5 s windows (`speakerEmbedding`) in
+  SecureStore. In a conversation, `setVoiceProfile` gives it to the capture: `SpeakerCheck` holds the
+  first 1 s of each speech run, compares its embedding with the profile (cosine 0.35), checks again
+  each 1.5 s, and
+  passes only matching speech to the recognizer, the turn end and the interruption watch. The device
+  log line `Capture heard` shows the scores (`voiceScores`).
+- The start and end sounds (`assets/sounds/voice-start.wav`, `voice-end.wav`) play with `playCue`, an
+  `AVAudioPlayer` outside the capture and reply engines on iOS, and with `playPcm` on Android. The
+  start sound plays with `playPcm` when the microphone is open and listening for the first time, so the
+  echo canceller removes it from the capture. The end sound plays with `playCue`, so the stop of the
+  capture engine does not cut it.
 - Cloud and server models have a Set up link on the model page: ElevenLabs (`settings/elevenlabs`:
   key, voice, Listen, remove key), Groq (`settings/groq`: key, remove key) and the voice server
   (`settings/voice-server`). Groq Whisper large-v3 turbo records the turn and sends it as one WAV

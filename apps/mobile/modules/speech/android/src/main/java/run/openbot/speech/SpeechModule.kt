@@ -39,6 +39,10 @@ private class SpeechModelException : CodedException("ERR_SPEECH_MODEL", "The spe
 
 private class CapturePermissionException : CodedException("ERR_CAPTURE_PERMISSION", "Microphone access is off.", null)
 
+private class SpeakerModelException : CodedException("ERR_SPEAKER_MODEL", "The speaker model is not loaded.", null)
+
+private class SpeakerEmbeddingException : CodedException("ERR_SPEAKER_EMBEDDING", "The voice was too short.", null)
+
 private class CaptureException : CodedException("ERR_CAPTURE", "The microphone could not start.", null)
 
 /** Outputs that the user connected for a call: a call plays there and not on the loudspeaker. */
@@ -84,6 +88,7 @@ class SpeechModule : Module() {
   private var callBluetoothScoStarted = false
   /** Only the recognition executor reads and writes it. */
   private var recognizer: OfflineSpeechRecognizer? = null
+  private var speakerModel: SpeakerModel? = null
   private val recognition = Executors.newSingleThreadExecutor()
   private val captureExecutor = Executors.newSingleThreadExecutor()
   private val capture = SpeechCapture(
@@ -214,6 +219,53 @@ class SpeechModule : Module() {
         recognizer = null
         promise.resolve(null)
       }
+    }
+
+    AsyncFunction("loadSpeakerModel") { location: String, threads: Int, promise: Promise ->
+      recognition.execute {
+        val model = SpeakerModel.load(pathOf(location), threads)
+        if (model == null) {
+          promise.reject(SpeakerModelException())
+          return@execute
+        }
+        speakerModel?.release()
+        speakerModel = model
+        captureExecutor.execute { capture.useSpeakerModel(model) }
+        promise.resolve(null)
+      }
+    }
+
+    AsyncFunction("unloadSpeakerModel") { promise: Promise ->
+      recognition.execute {
+        val model = speakerModel
+        speakerModel = null
+        captureExecutor.execute {
+          capture.useSpeakerModel(null)
+          model?.release()
+        }
+        promise.resolve(null)
+      }
+    }
+
+    AsyncFunction("speakerEmbedding") { pcm: Uint8Array, promise: Promise ->
+      val bytes = ByteArray(pcm.byteLength).also { pcm.read(it, 0, pcm.byteLength) }
+      recognition.execute {
+        val model = speakerModel
+        if (model == null) {
+          promise.reject(SpeakerModelException())
+          return@execute
+        }
+        val shorts = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        val samples = FloatArray(shorts.remaining()) { shorts.get(it) / 32_768f }
+        val embedding = profileEmbedding(model, capture.speechOnlySamples(samples), CAPTURE_SAMPLE_RATE * 3 / 2)
+        if (embedding == null) promise.reject(SpeakerEmbeddingException())
+        else promise.resolve(embedding.map { it.toDouble() })
+      }
+    }
+
+    Function("setVoiceProfile") { embedding: List<Double>?, threshold: Double ->
+      val profile = embedding?.let { values -> unitVector(FloatArray(values.size) { values[it].toFloat() }) }
+      captureExecutor.execute { capture.useVoiceProfile(profile, threshold.toFloat()) }
     }
 
     AsyncFunction("startCapture") { mode: String, promise: Promise ->

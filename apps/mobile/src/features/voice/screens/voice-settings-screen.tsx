@@ -30,7 +30,9 @@ import { liveVoiceWebRtc } from "../model/live-voice-webrtc";
 import { checkRecognitionModels } from "../model/recognition-models";
 import { canChangeReplySpeed } from "../model/reply-voice";
 import { conversationAudioSupported, speechNative } from "../model/speech-native";
+import { playVoiceCue } from "../model/voice-cues";
 import { chosenModelId, usePreferredLanguages, voiceModel } from "../model/voice-models";
+import { loadVoiceProfile, speakerModelSupported, useVoiceProfile } from "../model/voice-profile";
 import { saveVoiceSettings, TURN_PAUSE_LIMITS, turnPauseMs, useVoiceSettings } from "../model/voice-settings";
 import { languageListText } from "./voice-languages-screen";
 
@@ -82,6 +84,11 @@ function ConversationSection({ onError }: { onError: (message: string) => void }
   const saved = useVoiceSettings((state) => state.turnPauseMs);
   const interruptions = useVoiceSettings((state) => state.interruptions);
   const speed = useVoiceSettings((state) => state.speed);
+  const onlyMyVoice = useVoiceSettings((state) => state.onlyMyVoice);
+  const hasProfile = useVoiceProfile((state) => state.embedding !== null);
+  useEffect(() => {
+    void loadVoiceProfile();
+  }, []);
   const [dragged, setDragged] = useState<number | null>(null);
   const shown = dragged ?? saved;
   const lastStep = useRef(shown);
@@ -134,6 +141,17 @@ function ConversationSection({ onError }: { onError: (message: string) => void }
           />
         </SettingsRow>
       ) : null}
+      {showsInterruptions && (speakerModelSupported || layoutPreview) ? (
+        <SettingsRow
+          value={t(
+            onlyMyVoice && hasProfile ? "mobile.settings.voice.profile.on" : "mobile.settings.voice.profile.off",
+          )}
+          disabled={!ready}
+          onPress={() => router.push("/settings/voice-profile")}
+        >
+          <Typography.Paragraph>{t("mobile.settings.voice.profile.title")}</Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
       {showsSpeed ? (
         <View className="gap-3 px-4 py-3">
           <Typography.Paragraph>{t("mobile.settings.voice.speed.title")}</Typography.Paragraph>
@@ -153,6 +171,29 @@ function ConversationSection({ onError }: { onError: (message: string) => void }
           />
         </View>
       ) : null}
+    </SettingsSection>
+  );
+}
+
+function CueSoundsSection({ onError }: { onError: (message: string) => void }) {
+  const { t } = useText();
+  const { theme } = useUniwind();
+  const ready = useVoiceSettings((state) => state.ready);
+  const cues = useVoiceSettings((state) => state.cues);
+  return (
+    <SettingsSection footer={t("mobile.settings.voice.cues.footer")}>
+      <SettingsRow>
+        <SettingsSwitch
+          value={cues}
+          disabled={!ready}
+          label={t("mobile.settings.voice.cues.title")}
+          dark={theme === "dark"}
+          onValueChange={(next) => {
+            if (next) void playVoiceCue("start", "separate");
+            void saveVoiceSettings({ cues: next }).catch(() => onError(t("mobile.settings.saveFailed")));
+          }}
+        />
+      </SettingsRow>
     </SettingsSection>
   );
 }
@@ -282,6 +323,7 @@ export function VoiceSettingsScreen() {
       </SettingsSection>
       {canRecognize ? null : <DictationLanguageSection />}
       <ConversationSection onError={showError} />
+      {speechNative || layoutPreview ? <CueSoundsSection onError={showError} /> : null}
       {liveVoiceWebRtc || layoutPreview ? <GptLiveSection onError={showError} /> : null}
       {error || preview.error ? (
         <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">

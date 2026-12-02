@@ -683,4 +683,33 @@ export const messages = {
   "mobile.settings.invite.loading": "Chargement de votre lien d’invitation…",
   "mobile.settings.invite.loadFailed": "Impossible de charger votre lien d’invitation.",
   "mobile.settings.invite.unavailable": "Les liens d’invitation ne sont pas disponibles sur ce serveur de comptes.",
+  "mobile.settings.voice.cues.title": "Sons de début et de fin",
+  "mobile.settings.voice.cues.footer":
+    "Joue un son court quand une conversation vocale commence et quand elle se termine.",
+  "mobile.settings.voice.profile.title": "Seulement ma voix",
+  "mobile.settings.voice.profile.on": "Activé",
+  "mobile.settings.voice.profile.off": "Désactivé",
+  "mobile.settings.voice.profile.footer":
+    "Dans une conversation vocale, OpenBot écoute seulement ta voix. Les autres voix, comme une télévision ou des personnes près de toi, ne prolongent pas l’écoute et n’entrent pas dans ton message.",
+  "mobile.settings.voice.profile.needsProfile":
+    "Enregistre d’abord ta voix. Ensuite, dans une conversation vocale, OpenBot n’écoute que toi et pas une télévision ou d’autres personnes.",
+  "mobile.settings.voice.profile.model": "Modèle de voix",
+  "mobile.settings.voice.profile.modelFooter":
+    "Le modèle de voix ({size}) fonctionne sur ce téléphone. OpenBot le télécharge depuis Hugging Face.",
+  "mobile.settings.voice.profile.readTitle": "Lis ce texte à voix haute",
+  "mobile.settings.voice.profile.text":
+    "Le premier train a quitté la gare à sept heures, plein de gens, de sacs et de pain frais. Dehors, le ciel est passé du gris à un bleu éclatant, et un petit chien aboyait après les oiseaux sur le pont.",
+  "mobile.settings.voice.profile.record": "Enregistrer ma voix",
+  "mobile.settings.voice.profile.recordAgain": "Enregistrer à nouveau",
+  "mobile.settings.voice.profile.recording": "Enregistrement… {seconds} s",
+  "mobile.settings.voice.profile.stopHint": "Touche à nouveau quand tu as fini le texte.",
+  "mobile.settings.voice.profile.saving": "Enregistrement en cours…",
+  "mobile.settings.voice.profile.saved":
+    "Ton profil de voix est enregistré uniquement sur ce téléphone. OpenBot ne l’envoie nulle part.",
+  "mobile.settings.voice.profile.delete": "Supprimer le profil de voix",
+  "mobile.settings.voice.profile.deleteTitle": "Supprimer ton profil de voix ?",
+  "mobile.settings.voice.profile.deleteBody":
+    "« Seulement ma voix » est désactivé jusqu’à ce que tu enregistres à nouveau ta voix.",
+  "mobile.settings.voice.profile.tooShort": "L’enregistrement était trop court. Lis tout le texte à voix haute.",
+  "mobile.settings.voice.profile.failed": "OpenBot n’a pas pu enregistrer ta voix. Réessaie.",
 } as const satisfies PartialTranslation<typeof source>;

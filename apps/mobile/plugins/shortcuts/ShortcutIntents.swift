@@ -176,23 +176,19 @@ protocol VoiceStartingIntent: AudioRecordingIntent, LiveActivityIntent {}
 
 @available(iOS 26.0, *)
 extension VoiceStartingIntent {
-  func voiceAgent(
-    _ agentOf: (ShortcutDirectory) -> ShortcutDirectory.Agent?
-  ) throws -> (directory: ShortcutDirectory, agent: ShortcutDirectory.Agent) {
-    guard let directory = ShortcutDirectory.read() else {
-      throw ShortcutVoiceError("mobile.settings.shortcuts.card.setUp.title", in: nil)
-    }
-    if directory.locked { throw ShortcutVoiceError("mobile.settings.shortcuts.card.locked.title", in: directory) }
-    guard let agent = agentOf(directory) else {
-      throw ShortcutVoiceError("mobile.settings.shortcuts.card.noAgent.title", in: directory)
-    }
-    return (directory, agent)
+  func openApp(_ screen: String) async throws -> IntentResultContainer<Never, Never, Never, Never> {
+    voiceIntentLog.notice("Voice shortcut opens the app: screen=\(screen, privacy: .public)")
+    try await continueInForeground(alwaysConfirm: false)
+    ShortcutBridge.shared.open(shortcutPayload(["screen": screen]))
+    ShortcutVoiceActivity.releaseAudioWithoutCall()
+    return .result()
   }
 
   func voiceResult(
     _ agentOf: (ShortcutDirectory) -> ShortcutDirectory.Agent?
   ) async throws -> IntentResultContainer<Never, Never, Never, Never> {
-    let (directory, agent) = try voiceAgent(agentOf)
+    guard let directory = ShortcutDirectory.read(), !directory.locked else { return try await openApp("home") }
+    guard let agent = agentOf(directory) else { return try await openApp("settings") }
     guard ShortcutBridge.shared.listensForSends else {
       voiceIntentLog.notice("No JavaScript listener: the app starts the call when it runs")
       let activity = ShortcutVoiceActivity.start(for: agent, in: directory)
@@ -236,7 +232,7 @@ struct TalkToAgentIntent: VoiceStartingIntent {
   static let description = IntentDescription(
     "Starts a voice conversation with the agent that you chose in OpenBot Settings > Shortcuts."
   )
-  static let supportedModes: IntentModes = .background
+  static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
 
   func perform() async throws -> some IntentResult {
     try await voiceResult { $0.agent }
@@ -247,7 +243,7 @@ struct TalkToAgentIntent: VoiceStartingIntent {
 struct TalkWithListedAgentIntent: VoiceStartingIntent {
   static let title: LocalizedStringResource = "Talk with Agent"
   static let isDiscoverable = false
-  static let supportedModes: IntentModes = .background
+  static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
 
   @Parameter(title: "Agent")
   var agentId: String?

@@ -666,4 +666,31 @@ export const messages = {
   "mobile.settings.invite.loading": "Davet bağlantın yükleniyor…",
   "mobile.settings.invite.loadFailed": "Davet bağlantın yüklenemedi.",
   "mobile.settings.invite.unavailable": "Davet bağlantıları bu hesap sunucusunda kullanılamıyor.",
+  "mobile.settings.voice.cues.title": "Başlangıç ve bitiş sesleri",
+  "mobile.settings.voice.cues.footer": "Sesli konuşma başladığında ve bittiğinde kısa bir ses çalar.",
+  "mobile.settings.voice.profile.title": "Yalnızca benim sesim",
+  "mobile.settings.voice.profile.on": "Açık",
+  "mobile.settings.voice.profile.off": "Kapalı",
+  "mobile.settings.voice.profile.footer":
+    "Sesli konuşmada OpenBot yalnızca senin sesini dinler. Televizyon veya yakındaki kişiler gibi başka sesler dinlemeyi uzatmaz ve mesajına girmez.",
+  "mobile.settings.voice.profile.needsProfile":
+    "Önce sesini kaydet. Sonra sesli konuşmada OpenBot televizyonu veya başka kişileri değil, yalnızca seni dinler.",
+  "mobile.settings.voice.profile.model": "Ses modeli",
+  "mobile.settings.voice.profile.modelFooter":
+    "Ses modeli ({size}) bu telefonda çalışır. OpenBot onu Hugging Face'ten indirir.",
+  "mobile.settings.voice.profile.readTitle": "Bu metni sesli oku",
+  "mobile.settings.voice.profile.text":
+    "Sabah treni saat yedide istasyondan ayrıldı; insanlar, çantalar ve taze ekmekle doluydu. Dışarıda gökyüzü griden parlak maviye döndü ve küçük bir köpek köprüdeki kuşlara havladı.",
+  "mobile.settings.voice.profile.record": "Sesimi kaydet",
+  "mobile.settings.voice.profile.recordAgain": "Yeniden kaydet",
+  "mobile.settings.voice.profile.recording": "Kaydediliyor… {seconds} sn",
+  "mobile.settings.voice.profile.stopHint": "Metni bitirince tekrar dokun.",
+  "mobile.settings.voice.profile.saving": "Kaydediliyor…",
+  "mobile.settings.voice.profile.saved":
+    "Ses profilin yalnızca bu telefonda kayıtlı. OpenBot onu hiçbir yere göndermez.",
+  "mobile.settings.voice.profile.delete": "Ses profilini sil",
+  "mobile.settings.voice.profile.deleteTitle": "Ses profilin silinsin mi?",
+  "mobile.settings.voice.profile.deleteBody": 'Sesini yeniden kaydedene kadar "Yalnızca benim sesim" kapalı olur.',
+  "mobile.settings.voice.profile.tooShort": "Kayıt çok kısaydı. Metnin tamamını sesli oku.",
+  "mobile.settings.voice.profile.failed": "OpenBot sesini kaydedemedi. Yeniden dene.",
 } as const satisfies PartialTranslation<typeof source>;

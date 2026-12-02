@@ -773,4 +773,31 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.invite.loading": "Loading your invite link…",
   "mobile.settings.invite.loadFailed": "Could not load your invite link.",
   "mobile.settings.invite.unavailable": "Invite links are not available on this account server.",
+  "mobile.settings.voice.cues.title": "Start and end sounds",
+  "mobile.settings.voice.cues.footer": "Play a short sound when a voice conversation starts and when it ends.",
+  "mobile.settings.voice.profile.title": "Only my voice",
+  "mobile.settings.voice.profile.on": "On",
+  "mobile.settings.voice.profile.off": "Off",
+  "mobile.settings.voice.profile.footer":
+    "In a voice conversation, OpenBot listens only to your voice. Other voices, such as a TV or people near you, do not keep it listening and do not go into your message.",
+  "mobile.settings.voice.profile.needsProfile":
+    "Record your voice first. Then, in a voice conversation, OpenBot listens only to you and not to a TV or other people.",
+  "mobile.settings.voice.profile.model": "Voice model",
+  "mobile.settings.voice.profile.modelFooter":
+    "The voice model ({size}) runs on this phone. OpenBot downloads it from Hugging Face.",
+  "mobile.settings.voice.profile.readTitle": "Read this text aloud",
+  "mobile.settings.voice.profile.text":
+    "The early train left the station at seven, full of people, bags and fresh bread. Outside, the sky turned from grey to bright blue, and a small dog barked at the birds on the bridge.",
+  "mobile.settings.voice.profile.record": "Record my voice",
+  "mobile.settings.voice.profile.recordAgain": "Record again",
+  "mobile.settings.voice.profile.recording": "Recording… {seconds} s",
+  "mobile.settings.voice.profile.stopHint": "Tap again when you finish the text.",
+  "mobile.settings.voice.profile.saving": "Saving…",
+  "mobile.settings.voice.profile.saved":
+    "Your voice profile is saved only on this phone. OpenBot does not send it anywhere.",
+  "mobile.settings.voice.profile.delete": "Delete voice profile",
+  "mobile.settings.voice.profile.deleteTitle": "Delete your voice profile?",
+  "mobile.settings.voice.profile.deleteBody": "Only my voice turns off until you record your voice again.",
+  "mobile.settings.voice.profile.tooShort": "The recording was too short. Read the whole text aloud.",
+  "mobile.settings.voice.profile.failed": "OpenBot could not save your voice. Try again.",
 });

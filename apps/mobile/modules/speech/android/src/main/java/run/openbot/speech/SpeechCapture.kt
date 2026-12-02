@@ -28,7 +28,7 @@ import kotlin.math.sqrt
 /** The sample rate of the microphone audio for Parakeet and ElevenLabs. */
 internal const val CAPTURE_SAMPLE_RATE = 16_000
 /** One frame of the level meter and of the audio sent to JavaScript: 100 ms. */
-private const val FRAME_SAMPLES = 1_600
+internal const val FRAME_SAMPLES = 1_600
 /** The loudness that counts as speech, as on desktop. */
 private const val SPEECH_LOUDNESS = 0.3
 /** Speech for this long starts a segment; silence for this long after it ends the segment. */
@@ -214,6 +214,9 @@ internal class SpeechCapture(
   private var focus = VoiceFocus()
   private val gate = SpeechGate()
   private var watch = InterruptionWatch()
+  private var speakerModel: SpeakerModel? = null
+  private var voiceProfile: Pair<FloatArray, Float>? = null
+  private var speaker: SpeakerCheck? = null
   private var echoCanceller: AcousticEchoCanceler? = null
   private var noiseSuppressor: NoiseSuppressor? = null
   @Volatile var cancelsEcho = false
@@ -244,7 +247,26 @@ internal class SpeechCapture(
       focus = VoiceFocus()
       gate.reset()
     }
+    buildSpeakerCheck()
   }
+
+  fun useSpeakerModel(model: SpeakerModel?) {
+    speakerModel = model
+    buildSpeakerCheck()
+  }
+
+  fun useVoiceProfile(embedding: FloatArray?, threshold: Float) {
+    voiceProfile = embedding?.let { it to threshold }
+    buildSpeakerCheck()
+  }
+
+  private fun buildSpeakerCheck() {
+    val model = speakerModel
+    val profile = voiceProfile
+    speaker = if (conversation && model != null && profile != null) SpeakerCheck(model, profile.first, profile.second) else null
+  }
+
+  fun speechOnlySamples(samples: FloatArray): FloatArray = speechOnly(samples, SpeechDetector.load(assets()))
 
   /** Runs on `executor`. The caller checked the microphone permission. */
   @SuppressLint("MissingPermission")
@@ -278,6 +300,7 @@ internal class SpeechCapture(
     headphones = replying && replyInHeadphones()
     detector?.reset()
     gate.reset()
+    speaker?.reset()
     watch = InterruptionWatch()
     created.startRecording()
     record = created
@@ -416,12 +439,17 @@ internal class SpeechCapture(
         margin = if (replying) VoiceFocus.REPLY_MARGIN else VoiceFocus.LISTENING_MARGIN,
         learn = !replying,
       )
+      var passed = listOf(frame to speaking)
+      speaker?.let { check ->
+        passed = check.pass(frame, speaking)
+        if (check.state == SpeakerCheck.State.REJECTED) speaking = false
+      }
       if (replying) {
         send("onCaptureLevel", mapOf("level" to loudness * loudness, "speaking" to speaking))
-        if (watch.hear(frame, speaking && (cancelsEcho || headphones))) interrupt()
+        if (passed.any { (part, user) -> watch.hear(part, user && (cancelsEcho || headphones)) }) interrupt()
         return
       }
-      frames = gate.pass(frame, speaking)
+      frames = passed.flatMap { (part, user) -> gate.pass(part, user) }
       if (frames.isEmpty() && mode == "stream") frames = listOf(FloatArray(frame.size))
     }
     send("onCaptureLevel", mapOf("level" to loudness * loudness, "speaking" to speaking))

@@ -687,4 +687,31 @@ export const messages = {
   "mobile.settings.invite.loading": "Einladungslink wird geladen…",
   "mobile.settings.invite.loadFailed": "Einladungslink konnte nicht geladen werden.",
   "mobile.settings.invite.unavailable": "Einladungslinks sind auf diesem Kontoserver nicht verfügbar.",
+  "mobile.settings.voice.cues.title": "Start- und Endtöne",
+  "mobile.settings.voice.cues.footer": "Spielt einen kurzen Ton, wenn ein Sprachgespräch beginnt und wenn es endet.",
+  "mobile.settings.voice.profile.title": "Nur meine Stimme",
+  "mobile.settings.voice.profile.on": "Ein",
+  "mobile.settings.voice.profile.off": "Aus",
+  "mobile.settings.voice.profile.footer":
+    "In einem Sprachgespräch hört OpenBot nur auf deine Stimme. Andere Stimmen, etwa ein Fernseher oder Personen in der Nähe, halten das Zuhören nicht offen und kommen nicht in deine Nachricht.",
+  "mobile.settings.voice.profile.needsProfile":
+    "Nimm zuerst deine Stimme auf. Dann hört OpenBot in einem Sprachgespräch nur auf dich und nicht auf einen Fernseher oder andere Personen.",
+  "mobile.settings.voice.profile.model": "Stimmmodell",
+  "mobile.settings.voice.profile.modelFooter":
+    "Das Stimmmodell ({size}) läuft auf diesem Telefon. OpenBot lädt es von Hugging Face.",
+  "mobile.settings.voice.profile.readTitle": "Lies diesen Text laut vor",
+  "mobile.settings.voice.profile.text":
+    "Der frühe Zug verließ den Bahnhof um sieben, voller Menschen, Taschen und frischem Brot. Draußen wurde der Himmel von grau zu strahlend blau, und ein kleiner Hund bellte die Vögel auf der Brücke an.",
+  "mobile.settings.voice.profile.record": "Meine Stimme aufnehmen",
+  "mobile.settings.voice.profile.recordAgain": "Neu aufnehmen",
+  "mobile.settings.voice.profile.recording": "Aufnahme… {seconds} s",
+  "mobile.settings.voice.profile.stopHint": "Tippe erneut, wenn du mit dem Text fertig bist.",
+  "mobile.settings.voice.profile.saving": "Wird gespeichert…",
+  "mobile.settings.voice.profile.saved":
+    "Dein Stimmprofil ist nur auf diesem Telefon gespeichert. OpenBot sendet es nirgendwohin.",
+  "mobile.settings.voice.profile.delete": "Stimmprofil löschen",
+  "mobile.settings.voice.profile.deleteTitle": "Stimmprofil löschen?",
+  "mobile.settings.voice.profile.deleteBody": "„Nur meine Stimme“ ist aus, bis du deine Stimme neu aufnimmst.",
+  "mobile.settings.voice.profile.tooShort": "Die Aufnahme war zu kurz. Lies den ganzen Text laut vor.",
+  "mobile.settings.voice.profile.failed": "OpenBot konnte deine Stimme nicht speichern. Versuche es erneut.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -668,4 +668,31 @@ export const messages = {
   "mobile.settings.invite.loading": "招待リンクを読み込み中…",
   "mobile.settings.invite.loadFailed": "招待リンクを読み込めませんでした。",
   "mobile.settings.invite.unavailable": "このアカウントサーバーでは招待リンクを使用できません。",
+  "mobile.settings.voice.cues.title": "開始音と終了音",
+  "mobile.settings.voice.cues.footer": "音声会話の開始時と終了時に短い音を鳴らします。",
+  "mobile.settings.voice.profile.title": "自分の声だけ",
+  "mobile.settings.voice.profile.on": "オン",
+  "mobile.settings.voice.profile.off": "オフ",
+  "mobile.settings.voice.profile.footer":
+    "音声会話では、OpenBot はあなたの声だけを聞きます。テレビや近くの人などほかの声では聞き取りが続かず、メッセージにも入りません。",
+  "mobile.settings.voice.profile.needsProfile":
+    "まず自分の声を録音してください。音声会話で、OpenBot はテレビやほかの人ではなく、あなただけを聞くようになります。",
+  "mobile.settings.voice.profile.model": "音声モデル",
+  "mobile.settings.voice.profile.modelFooter":
+    "音声モデル（{size}）はこの電話で動作します。OpenBot は Hugging Face からダウンロードします。",
+  "mobile.settings.voice.profile.readTitle": "この文章を声に出して読んでください",
+  "mobile.settings.voice.profile.text":
+    "朝早い列車は七時に駅を出発しました。車内は人と荷物と焼きたてのパンでいっぱいでした。外では空が灰色から明るい青に変わり、小さな犬が橋の上の鳥に向かって吠えていました。",
+  "mobile.settings.voice.profile.record": "声を録音",
+  "mobile.settings.voice.profile.recordAgain": "もう一度録音",
+  "mobile.settings.voice.profile.recording": "録音中… {seconds} 秒",
+  "mobile.settings.voice.profile.stopHint": "読み終えたらもう一度タップしてください。",
+  "mobile.settings.voice.profile.saving": "保存中…",
+  "mobile.settings.voice.profile.saved":
+    "声のプロフィールはこの電話にだけ保存されます。OpenBot はどこにも送信しません。",
+  "mobile.settings.voice.profile.delete": "声のプロフィールを削除",
+  "mobile.settings.voice.profile.deleteTitle": "声のプロフィールを削除しますか？",
+  "mobile.settings.voice.profile.deleteBody": "もう一度声を録音するまで「自分の声だけ」はオフになります。",
+  "mobile.settings.voice.profile.tooShort": "録音が短すぎます。文章全体を声に出して読んでください。",
+  "mobile.settings.voice.profile.failed": "OpenBot は声を保存できませんでした。もう一度お試しください。",
 } as const satisfies PartialTranslation<typeof source>;

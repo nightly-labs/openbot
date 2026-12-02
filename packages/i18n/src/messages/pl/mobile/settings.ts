@@ -699,4 +699,31 @@ export const messages = {
   "mobile.settings.invite.loading": "Wczytywanie linku z zaproszeniem…",
   "mobile.settings.invite.loadFailed": "Nie udało się wczytać linku z zaproszeniem.",
   "mobile.settings.invite.unavailable": "Linki z zaproszeniem nie są dostępne na tym serwerze kont.",
+  "mobile.settings.voice.cues.title": "Dźwięki rozpoczęcia i zakończenia",
+  "mobile.settings.voice.cues.footer": "Odtwarza krótki dźwięk, gdy rozmowa głosowa się zaczyna i gdy się kończy.",
+  "mobile.settings.voice.profile.title": "Tylko mój głos",
+  "mobile.settings.voice.profile.on": "Włączone",
+  "mobile.settings.voice.profile.off": "Wyłączone",
+  "mobile.settings.voice.profile.footer":
+    "W rozmowie głosowej OpenBot słucha tylko Twojego głosu. Inne głosy, na przykład telewizor lub osoby obok, nie przedłużają słuchania i nie trafiają do wiadomości.",
+  "mobile.settings.voice.profile.needsProfile":
+    "Najpierw nagraj swój głos. Wtedy w rozmowie głosowej OpenBot słucha tylko Ciebie, a nie telewizora czy innych osób.",
+  "mobile.settings.voice.profile.model": "Model głosu",
+  "mobile.settings.voice.profile.modelFooter":
+    "Model głosu ({size}) działa na tym telefonie. OpenBot pobiera go z Hugging Face.",
+  "mobile.settings.voice.profile.readTitle": "Przeczytaj ten tekst na głos",
+  "mobile.settings.voice.profile.text":
+    "Poranny pociąg odjechał ze stacji o siódmej, pełen ludzi, toreb i świeżego chleba. Za oknem niebo zmieniło się z szarego w jasnoniebieskie, a mały pies szczekał na ptaki na moście.",
+  "mobile.settings.voice.profile.record": "Nagraj mój głos",
+  "mobile.settings.voice.profile.recordAgain": "Nagraj ponownie",
+  "mobile.settings.voice.profile.recording": "Nagrywanie… {seconds} s",
+  "mobile.settings.voice.profile.stopHint": "Stuknij ponownie, gdy skończysz tekst.",
+  "mobile.settings.voice.profile.saving": "Zapisywanie…",
+  "mobile.settings.voice.profile.saved":
+    "Twój profil głosu jest zapisany tylko na tym telefonie. OpenBot nigdzie go nie wysyła.",
+  "mobile.settings.voice.profile.delete": "Usuń profil głosu",
+  "mobile.settings.voice.profile.deleteTitle": "Usunąć profil głosu?",
+  "mobile.settings.voice.profile.deleteBody": "Tryb „Tylko mój głos” wyłączy się, dopóki znów nie nagrasz głosu.",
+  "mobile.settings.voice.profile.tooShort": "Nagranie było za krótkie. Przeczytaj na głos cały tekst.",
+  "mobile.settings.voice.profile.failed": "OpenBot nie mógł zapisać Twojego głosu. Spróbuj ponownie.",
 } as const satisfies PartialTranslation<typeof source>;

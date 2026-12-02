@@ -19,6 +19,11 @@ declare class SpeechModule extends NativeModule<SpeechEvents> {
   unload(): Promise<void>;
   speak(id: string, text: string, language: string, speaker: number, steps: number): void;
   playPcm(id: string, pcm: Uint8Array, sampleRate: number): void;
+  playCue?(wav: Uint8Array): void;
+  loadSpeakerModel?(file: string, threads: number): Promise<void>;
+  unloadSpeakerModel?(): Promise<void>;
+  speakerEmbedding?(pcm: Uint8Array): Promise<number[]>;
+  setVoiceProfile?(embedding: number[] | null, threshold: number): void;
   stop(): void;
   setSpeed?(speed: number): void;
   loadRecognizer?(directory: string, threads: number): Promise<void>;

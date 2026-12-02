@@ -748,4 +748,30 @@ export const messages = {
   "mobile.settings.invite.loading": "กำลังโหลดลิงก์คำเชิญของคุณ…",
   "mobile.settings.invite.loadFailed": "โหลดลิงก์คำเชิญของคุณไม่สำเร็จ",
   "mobile.settings.invite.unavailable": "เซิร์ฟเวอร์บัญชีนี้ไม่มีลิงก์คำเชิญ",
+  "mobile.settings.voice.cues.title": "เสียงเริ่มและเสียงจบ",
+  "mobile.settings.voice.cues.footer": "เล่นเสียงสั้น ๆ เมื่อการสนทนาด้วยเสียงเริ่มและเมื่อจบ",
+  "mobile.settings.voice.profile.title": "เฉพาะเสียงของฉัน",
+  "mobile.settings.voice.profile.on": "เปิด",
+  "mobile.settings.voice.profile.off": "ปิด",
+  "mobile.settings.voice.profile.footer":
+    "ในการสนทนาด้วยเสียง OpenBot จะฟังเฉพาะเสียงของคุณ เสียงอื่น เช่น ทีวีหรือคนที่อยู่ใกล้ จะไม่ทำให้ฟังต่อและจะไม่อยู่ในข้อความของคุณ",
+  "mobile.settings.voice.profile.needsProfile":
+    "บันทึกเสียงของคุณก่อน จากนั้นในการสนทนาด้วยเสียง OpenBot จะฟังเฉพาะคุณ ไม่ใช่ทีวีหรือคนอื่น",
+  "mobile.settings.voice.profile.model": "โมเดลเสียง",
+  "mobile.settings.voice.profile.modelFooter":
+    "โมเดลเสียง ({size}) ทำงานบนโทรศัพท์เครื่องนี้ OpenBot ดาวน์โหลดจาก Hugging Face",
+  "mobile.settings.voice.profile.readTitle": "อ่านข้อความนี้ออกเสียง",
+  "mobile.settings.voice.profile.text":
+    "รถไฟเที่ยวเช้าออกจากสถานีตอนเจ็ดโมง เต็มไปด้วยผู้คน กระเป๋า และขนมปังสด ข้างนอก ท้องฟ้าเปลี่ยนจากสีเทาเป็นสีฟ้าสดใส และสุนัขตัวเล็กเห่าใส่นกบนสะพาน",
+  "mobile.settings.voice.profile.record": "บันทึกเสียงของฉัน",
+  "mobile.settings.voice.profile.recordAgain": "บันทึกอีกครั้ง",
+  "mobile.settings.voice.profile.recording": "กำลังบันทึก… {seconds} วิ",
+  "mobile.settings.voice.profile.stopHint": "แตะอีกครั้งเมื่ออ่านข้อความจบ",
+  "mobile.settings.voice.profile.saving": "กำลังบันทึก…",
+  "mobile.settings.voice.profile.saved": "โปรไฟล์เสียงของคุณบันทึกไว้บนโทรศัพท์เครื่องนี้เท่านั้น OpenBot ไม่ส่งไปที่ใด",
+  "mobile.settings.voice.profile.delete": "ลบโปรไฟล์เสียง",
+  "mobile.settings.voice.profile.deleteTitle": "ลบโปรไฟล์เสียงของคุณไหม",
+  "mobile.settings.voice.profile.deleteBody": "“เฉพาะเสียงของฉัน” จะปิดจนกว่าคุณจะบันทึกเสียงอีกครั้ง",
+  "mobile.settings.voice.profile.tooShort": "การบันทึกสั้นเกินไป อ่านข้อความทั้งหมดออกเสียง",
+  "mobile.settings.voice.profile.failed": "OpenBot บันทึกเสียงของคุณไม่สำเร็จ ลองอีกครั้ง",
 } as const satisfies PartialTranslation<typeof source>;
