@@ -1,6 +1,7 @@
 import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MessagingOperationFailed } from "../messaging-service";
 import type { InboundMessage, TransportSink } from "../messaging-types";
 import { WeChatConnect } from "./wechat-connect";
 import { weChatCredentials, weChatDriver } from "./wechat-driver";
@@ -440,6 +441,108 @@ describe("WeChatConnect QR login flow", () => {
       workspaceId: "bot-race@im.bot",
       error: null,
     });
+  });
+
+  it("returns the save result when starting again during a credential save, then links again", async () => {
+    let releaseFinish: () => void = () => undefined;
+    const finishGate = new Promise<void>((resolve) => {
+      releaseFinish = resolve;
+    });
+    const finished: string[] = [];
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(jsonResponse({ qrcode: "qr-hold", qrcode_img_content: "https://qr/hold" }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: "confirmed",
+          ilink_bot_id: "bot-hold@im.bot",
+          bot_token: "wx-hold-token-1234567890",
+          baseurl: "",
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ qrcode: "qr-next", qrcode_img_content: "https://qr/next" }));
+    const qrFetches = () => fetchSpy.mock.calls.filter(([url]) => String(url).includes("get_bot_qrcode")).length;
+
+    const connect = new WeChatConnect({
+      prepare: () => Effect.succeed("conn:hold"),
+      finish: (connectionId) =>
+        Effect.promise(async () => {
+          await finishGate;
+          finished.push(connectionId);
+        }),
+      dispatch: (op) => {
+        void Effect.runPromise(op);
+      },
+    });
+
+    await Effect.runPromise(connect.startLink());
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(connect.linkState().status).toBe("waiting");
+
+    const restarted = Effect.runPromise(connect.startLink());
+    await Promise.resolve();
+    expect(qrFetches()).toBe(1);
+    expect(connect.linkState().status).toBe("waiting");
+
+    releaseFinish();
+    await restarted;
+    expect(finished).toEqual(["conn:hold"]);
+    expect(connect.linkState()).toEqual({
+      status: "linked",
+      qr: null,
+      workspaceId: "bot-hold@im.bot",
+      error: null,
+    });
+
+    await Effect.runPromise(connect.startLink());
+    expect(qrFetches()).toBe(2);
+    expect(connect.linkState()).toEqual({
+      status: "waiting",
+      qr: "https://qr/next",
+      workspaceId: null,
+      error: null,
+    });
+    await Effect.runPromise(connect.cancelLink());
+  });
+
+  it("allows a new link after the credential save fails", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(jsonResponse({ qrcode: "qr-fail", qrcode_img_content: "https://qr/fail" }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: "confirmed",
+          ilink_bot_id: "bot-fail@im.bot",
+          bot_token: "wx-fail-token-1234567890",
+          baseurl: "",
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ qrcode: "qr-retry", qrcode_img_content: "https://qr/retry" }));
+    const qrFetches = () => fetchSpy.mock.calls.filter(([url]) => String(url).includes("get_bot_qrcode")).length;
+
+    const connect = new WeChatConnect({
+      prepare: () => Effect.succeed("conn:fail"),
+      finish: () => Effect.fail(new MessagingOperationFailed({ cause: new Error("secret store unavailable") })),
+      dispatch: (op) => {
+        void Effect.runPromise(op.pipe(Effect.catch(() => Effect.void)));
+      },
+    });
+
+    await Effect.runPromise(connect.startLink());
+    await vi.advanceTimersByTimeAsync(1_100);
+    await waitFor(() => connect.linkState().status === "failed");
+    expect(connect.linkState()).toEqual({ status: "failed", qr: null, workspaceId: null, error: "unavailable" });
+
+    await Effect.runPromise(connect.startLink());
+    expect(qrFetches()).toBe(2);
+    expect(connect.linkState()).toEqual({
+      status: "waiting",
+      qr: "https://qr/retry",
+      workspaceId: null,
+      error: null,
+    });
+    await Effect.runPromise(connect.cancelLink());
   });
 });
 
