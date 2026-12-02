@@ -1725,10 +1725,8 @@ export class OpenBotToolRouter {
   ): AgentFolderToolRequest {
     return {
       folders: this.#agentFolders(),
-      requestedByPerson: this.#requestedByPerson(senderAgentId, params.turnId, params.threadId),
-      requestersCanAdminister: this.#turnRequesters(senderAgentId, params.turnId).every((personId) =>
-        this.#personCanAdminister(personId),
-      ),
+      requestedByPerson: this.#requestedByAdministrator(senderAgentId, params.turnId, params.threadId),
+      requestersCanAdminister: this.#requestersCanAdminister(senderAgentId, params.turnId),
       approve: (reason) => this.#ownerApproval(client, request, params, senderAgentId, reason),
     };
   }
@@ -3371,11 +3369,28 @@ export class OpenBotToolRouter {
   }
 
   #requestedByPerson(agentId: string, turnId: string, threadId: string): boolean {
+    return (
+      this.#requestedInPersonChat(agentId, turnId, threadId) &&
+      this.#mailbox
+        .findDeliveriesByTurn(agentId, turnId)
+        .every(({ delivery }) => !this.#remoteMember(delivery.messageId))
+    );
+  }
+
+  #requestedByAdministrator(agentId: string, turnId: string, threadId: string): boolean {
+    return this.#requestedInPersonChat(agentId, turnId, threadId) && this.#requestersCanAdminister(agentId, turnId);
+  }
+
+  #requestersCanAdminister(agentId: string, turnId: string): boolean {
+    return this.#turnRequesters(agentId, turnId).every((personId) => this.#personCanAdminister(personId));
+  }
+
+  #requestedInPersonChat(agentId: string, turnId: string, threadId: string): boolean {
     const executionThreadId = this.#conversation.publicThreadId(agentId, threadId);
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     return (
       deliveries.length > 0 &&
-      deliveries.every(({ delivery }) => delivery.sender.kind === "user" && !this.#remoteMember(delivery.messageId)) &&
+      deliveries.every(({ delivery }) => delivery.sender.kind === "user") &&
       (!this.#conversation.isExecutionThread(executionThreadId) ||
         (this.#tasks.isPersonThread(agentId, executionThreadId) &&
           !this.#messaging.store.linkForThread(executionThreadId) &&

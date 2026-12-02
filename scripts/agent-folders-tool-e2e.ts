@@ -35,6 +35,7 @@ const { createAgentFolders } = await import("../src/main/agent-folders");
 const CALL_MARK = "FOLDERS-CALL";
 const PERSON = { id: "local", name: "Alex" };
 const MEMBER = { id: "member-remote", name: "Sam" };
+const ADMIN = { id: "admin-remote", name: "Robin" };
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
@@ -215,7 +216,7 @@ const agents = new AgentService({
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   timezone: () => "UTC",
-  channelRemotePerson: (personId) => personId === MEMBER.id,
+  channelRemotePerson: (personId) => personId === MEMBER.id || personId === ADMIN.id,
   personCanAdminister: (personId) => personId !== MEMBER.id,
   agentFolders: () => folderGrants,
   approvalAutomation: {
@@ -500,6 +501,25 @@ try {
     created.text,
   );
   await idle(createdAgent.id);
+
+  const adminNotes = join(root, "admin-notes");
+  await mkdir(adminNotes, { recursive: true });
+  const adminCall = callFromChat(
+    "add from a remote admin",
+    chief.id,
+    { __tool: "add_agent_folders", agentId: editor.id, folders: [adminNotes] },
+    ADMIN,
+  );
+  const adminCard = await waitFor("the remote admin card", () => approvals[4]);
+  await runCauseEffect(
+    agents.respondToApproval({ requestId: adminCard.requestId, decision: "accept" }, { owner: true }),
+  );
+  const fromAdmin = await adminCall;
+  pass(
+    "An admin on a joined server can give folders after the owner accepts",
+    fromAdmin.success && foldersOf(editor.id).includes(await realpath(adminNotes)),
+    fromAdmin.text,
+  );
 
   report.passed = true;
 } catch (error) {
