@@ -80,7 +80,7 @@ what is left after the peak memory use of the last 7 days (sysstat), with headro
 
 | SSH host | CPU, memory | Also runs | `SLOTS` | `BIG_SLOTS` | `SLICE_MEMORY_MAX` | `RUNNER_PREFIX` |
 | --- | --- | --- | --- | --- | --- | --- |
-| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 23 | 10 | `82G` | `openbot-ci-1` |
+| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 20 | 8 | `82G` | `openbot-ci-1` |
 | `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (peak 20 GB) | 8 | 3 | `29G` | `openbot-ci-2` |
 | `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 13 GB, caps 20 + 8 GB) | 8 | 0 | `26G` | `openbot-ci-3` |
 
@@ -95,7 +95,10 @@ memory at the same time: the highest slice use plus the full size of each added 
 it. With 16 and 6 slots, the slice used at most 44.6 GB and 19.4 GB (60 s samples, 2026-12-01), so
 `openbot-ci` got 7 more slots (2 more big) and `openbot-ci-2` 2 more (2 more big). On
 2026-12-02 the big slots were full in 90 % of the samples and the small slots in 66 %, with a slice
-peak of 63.7 GB on `openbot-ci`, so 4 of its small slots became big (+12 GB). `openbot-ci-3` was
+peak of 63.7 GB on `openbot-ci`, so 4 of its small slots became big (+12 GB). With 23 slots and
+10 big, `openbot-ci` ran at 96 % CPU (p95) with CPU pressure 26 % (p95), and its slowest jobs took
+58 % longer than at night, so it went down to 20 slots (8 big): its 23 VMs had 92 vCPUs on 32
+threads. Memory is not the limit there, CPU is. `openbot-ci-3` was
 the busiest host (all slots full in 86 % of the samples) with low disk wait (IO pressure p95 0.8 %)
 and a slice peak of 16.5 GB, so it got 2 more small slots. When the slice is full, the kernel stops a
 CI VM, not the node: the job fails and runs again. Host 3 has no big slots, because the Canton
