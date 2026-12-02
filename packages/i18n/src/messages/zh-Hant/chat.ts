@@ -429,6 +429,7 @@ export const messages = {
   "chat.selection.showMore": "展開更多操作",
   "chat.selection.send": "傳送編輯指令",
   "chat.row.label": "來自 {name} 的訊息",
+  "chat.row.pinned": "已置頂",
   "chat.row.openChat": "開啟 {name} 的對話",
   "chat.row.reactions": "回應：{emoji}",
   "chat.row.agentReaction": "{name} 用 {emoji} 做了回應",
