@@ -473,6 +473,13 @@ try {
       JSON.stringify(foldersOf(createdAgent.id)) === JSON.stringify([vault, projectsReal]),
     created.text,
   );
+  pass(
+    "The result tells the agent that the folders were approved and added",
+    JSON.stringify(createdAgent?.foldersAdded) === JSON.stringify([vault, projectsReal]) &&
+      typeof createdAgent?.foldersNext === "string" &&
+      createdAgent.foldersNotAdded === undefined,
+    created.text,
+  );
   await idle(createdAgent.id);
 
   report.passed = true;

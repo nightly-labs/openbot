@@ -3609,6 +3609,7 @@ export class OpenBotToolRouter {
             );
       if (folderPlan?.kind === "answer") return folderPlan.response;
       let folderNotes = folderPlan?.notes ?? [];
+      let foldersAdded: string[] = [];
       const requested = named ?? inherited;
       const reasoningEffort = args.reasoningEffort ?? (inherited ? caller.reasoningEffort : undefined);
       const lateEffort = requested === null ? args.reasoningEffort : undefined;
@@ -3658,6 +3659,7 @@ export class OpenBotToolRouter {
               }
               if (folderPlan && folderPlan.paths.length > 0) {
                 const granted = yield* grantAgentFolders(folderPlan.folders, agent.id, folderPlan.paths);
+                foldersAdded = granted.added;
                 folderNotes = [...folderNotes, ...granted.notes];
               }
               const configured = this.#store.get(agent.id) ?? agent;
@@ -3683,7 +3685,17 @@ export class OpenBotToolRouter {
         contentItems: [
           {
             type: "inputText",
-            text: JSON.stringify(folderNotes.length > 0 ? { ...created, foldersNotAdded: folderNotes } : created),
+            text: JSON.stringify({
+              ...created,
+              ...(foldersAdded.length > 0
+                ? {
+                    foldersAdded,
+                    foldersNext:
+                      "The user approved these folders on the card. The new agent can already change files in them.",
+                  }
+                : {}),
+              ...(folderNotes.length > 0 ? { foldersNotAdded: folderNotes } : {}),
+            }),
           },
         ],
       };
