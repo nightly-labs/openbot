@@ -32,6 +32,8 @@ export const messages = {
   "mobile.auth.signIn.helpStep1": "1. Abra o OpenBot no seu computador.",
   "mobile.auth.signIn.helpStep2": "2. Acesse Configurações → Conectar celular.",
   "mobile.auth.signIn.helpStep3": "3. Escolha Adicionar celular → Sim, entrar e leia o código aqui.",
+  "mobile.auth.signIn.helpEmail":
+    "Se você usa o OpenBot no navegador ou em um servidor, toque em Continuar com e-mail. Use o e-mail da sua conta OpenBot.",
   "mobile.auth.signIn.emailButton": "Continuar com e-mail",
   "mobile.auth.done.title": "Conectado",
   "mobile.auth.done.body": "Você entrou na sua conta.",
@@ -94,4 +96,34 @@ export const messages = {
   "mobile.auth.error.profileSaveFailed": "Não foi possível salvar seu perfil. Verifique sua conexão e tente novamente.",
   "mobile.auth.error.signOutUnconfirmed":
     "Não foi possível confirmar a saída. Verifique sua conexão e tente novamente.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Entrada na extensão",
+  "mobile.auth.extensionSignIn.pendingTitle": "Entrar na extensão do Chrome?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "O Chrome no {platform} pede para entrar como {email}. Toque no número que a extensão mostra.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "O Chrome pede para entrar como {email}. Toque no número que a extensão mostra.",
+  "mobile.auth.extensionSignIn.number": "Número {value}",
+  "mobile.auth.extensionSignIn.deny": "Negar",
+  "mobile.auth.extensionSignIn.snooze": "Pausar",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Ocultar novos pedidos de entrada",
+  "mobile.auth.extensionSignIn.snooze1h": "Por 1 hora",
+  "mobile.auth.extensionSignIn.snooze8h": "Por 8 horas",
+  "mobile.auth.extensionSignIn.snooze24h": "Por 24 horas",
+  "mobile.auth.extensionSignIn.snoozeOff": "Até eu reativar",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Pedidos de entrada pausados",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "O OpenBot negou este pedido. Novos pedidos de entrada da extensão ficam ocultos até {time}.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "O OpenBot negou este pedido. Novos pedidos de entrada da extensão ficam ocultos até você reativá-los em Ajustes > Perfil.",
+  "mobile.auth.extensionSignIn.undo": "Desfazer",
+  "mobile.auth.extensionSignIn.approvedTitle": "Extensão conectada",
+  "mobile.auth.extensionSignIn.approvedBody": "A extensão agora usa {email}.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Entrada bloqueada",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "O número não correspondeu, então ninguém entrou. Se você não pediu isso, pode ignorar.",
+  "mobile.auth.extensionSignIn.failedTitle": "Não foi possível responder",
+  "mobile.auth.extensionSignIn.failedBody":
+    "O OpenBot não alcançou o serviço de contas. A extensão ainda está esperando.",
+  "mobile.auth.extensionSignIn.expiredTitle": "Pedido expirado",
+  "mobile.auth.extensionSignIn.expiredBody": "A extensão parou de esperar. Comece de novo na extensão.",
 } as const satisfies PartialTranslation<typeof source>;

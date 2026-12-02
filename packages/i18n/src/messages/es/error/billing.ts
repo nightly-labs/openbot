@@ -12,6 +12,9 @@ export const messages = {
   "error.billing.storageUnavailable": "Este almacenamiento no está disponible para este servidor.",
   "error.billing.storagePaymentFailed":
     "El pago del almacenamiento falló. Actualiza el método de pago e inténtalo de nuevo.",
+  "error.billing.planChangeUnavailable": "Este cambio de plan no está disponible para este servidor.",
+  "error.billing.planPaymentFailed": "El pago del nuevo plan falló. Actualiza el método de pago e inténtalo de nuevo.",
+  "error.billing.planQuoteExpired": "El precio cambió. Revisa el nuevo precio e inténtalo de nuevo.",
   "error.billing.licenseExists": "Esta cuenta ya tiene una licencia. Cambia sus usuarios en su lugar.",
   "error.billing.licenseCurrency": "La licencia debe usar la moneda de tus otros planes.",
   "error.billing.planCurrency": "Un plan nuevo debe usar la moneda de tus otros planes.",
@@ -19,6 +22,8 @@ export const messages = {
   "error.billing.licensePaymentFailed":
     "El pago de los usuarios añadidos falló. Actualiza el método de pago e inténtalo de nuevo.",
   "error.billing.licenseUnavailable": "Las licencias no están disponibles ahora.",
+  "error.billing.mediaContentRefused":
+    "El control de seguridad del modelo rechazó el prompt o las imágenes. Suele rechazar personas reales, personajes famosos, marcas, violencia y contenido para adultos. Cámbialos e inténtalo de nuevo. No se usaron créditos.",
   "error.billing.licenseOneUser": "Esta licencia es para 1 usuario. Cámbiala a Team para añadir usuarios.",
   "error.billing.licensePlanChange": "Esta licencia no puede cambiar a ese plan. Cancélala y compra el plan nuevo.",
   "error.billing.noLicense": "Esta cuenta no tiene licencia.",

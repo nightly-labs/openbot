@@ -14,6 +14,7 @@ import {
   isNullableBoundedString,
   isRequestId,
 } from "./ipc-bounded-values";
+import { BROWSER_ELEMENT_NOTE_LIMITS } from "./ipc-browser";
 import { type AgentPromptQuestion, isAgentPromptQuestion } from "./ipc-conversation-messages";
 import { MCP_TRANSPORTS, type McpServerConfig } from "./ipc-mcp-servers";
 import { isQueueDelivery, isQueueHold, type QueueDelivery, type QueueHold } from "./ipc-queue";
@@ -61,6 +62,11 @@ export type BrowserDockIsland =
   | { kind: "approval"; approval: AgentApproval; attempt: number }
   | { kind: "reply"; id: string; body: string; question?: boolean; answerInChat?: boolean };
 
+export interface BrowserDockNote {
+  id: string;
+  text: string;
+}
+
 export type BrowserDockSendShortcut = "enter" | "meta-enter" | "ctrl-enter";
 
 export interface BrowserDockPresentation {
@@ -81,6 +87,7 @@ export interface BrowserDockPresentation {
   island: BrowserDockIsland | null;
   handoffPending: boolean;
   canHandoff: boolean;
+  notes: BrowserDockNote[];
 }
 
 export type BrowserDockAction =
@@ -99,7 +106,9 @@ export type BrowserDockAction =
   | { type: "respond-approval"; requestId: string | number; decision: "accept" | "decline" }
   | { type: "open-chat" }
   | { type: "select-agent"; agentId: string }
-  | { type: "open-link"; url: string };
+  | { type: "open-link"; url: string }
+  | { type: "open-note"; id: string }
+  | { type: "remove-note"; id: string };
 
 export interface BrowserDockGlass {
   left: number;
@@ -125,7 +134,7 @@ export function isBrowserDockPresentation(value: unknown): value is BrowserDockP
   return (
     isDynamicRecord(value) &&
     isBrowserDockAgent(value.agent) &&
-    isList(value.agents, INPUT_LIMITS.agents, isBrowserDockAgent) &&
+    isList(value.agents, INPUT_LIMITS.hostAgents, isBrowserDockAgent) &&
     isList(value.skills, BROWSER_DOCK_LIMITS.skills, isBrowserDockSkill) &&
     isList(value.mcpServers, INPUT_LIMITS.mcpServers, isBrowserDockMcpServer) &&
     isDraft(value.draft) &&
@@ -140,7 +149,8 @@ export function isBrowserDockPresentation(value: unknown): value is BrowserDockP
     isBoolean(value.canRunAsTask) &&
     (value.island === null || isBrowserDockIsland(value.island)) &&
     isBoolean(value.handoffPending) &&
-    isBoolean(value.canHandoff)
+    isBoolean(value.canHandoff) &&
+    isList(value.notes, BROWSER_ELEMENT_NOTE_LIMITS.notes, isBrowserDockNote)
   );
 }
 
@@ -158,6 +168,8 @@ export function isBrowserDockAction(value: unknown): value is BrowserDockAction 
     case "reorder":
       return isList(value.deliveryIds, BROWSER_DOCK_LIMITS.deliveries, isIdentifier);
     case "dismiss-reply":
+    case "open-note":
+    case "remove-note":
       return isIdentifier(value.id);
     case "answer-prompt":
       return isRequestId(value.requestId) && isPromptAnswers(value.answers);
@@ -244,6 +256,12 @@ export function isPromptAnswers(value: unknown): value is Record<string, string[
     }
   }
   return total <= INPUT_LIMITS.promptAnswersTotalText;
+}
+
+function isBrowserDockNote(value: unknown): value is BrowserDockNote {
+  return (
+    isDynamicRecord(value) && isIdentifier(value.id) && isBoundedString(value.text, BROWSER_ELEMENT_NOTE_LIMITS.text)
+  );
 }
 
 function isBrowserDockAgent(value: unknown): value is BrowserDockAgent {

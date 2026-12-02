@@ -101,7 +101,7 @@ export const messages = {
   "browser.secret.failed": "İstek tamamlanamadı. Bağlantıyı kontrol edin ve tekrar deneyin.",
   "browser.secret.ended": "Bu oturum açma isteği sona erdi. Ajandan tekrar denemesini isteyin.",
   "browser.secret.vaultSkip.agentScript":
-    "Ajan bu sayfada bir betik çalıştırdığı için OpenBot kayıtlı oturum bilgilerinizi kullanmadı. Kullanmak için ajandan sayfayı yeniden yüklemesini ve tekrar denemesini isteyin.",
+    "Bir ajan bu sitede bir betik çalıştırdığı için OpenBot kayıtlı oturum bilgilerinizi kullanmadı. Kullanmak için bu sitenin diğer sekmelerini kapatın, ardından ajandan sayfayı yeniden yüklemesini ve tekrar denemesini isteyin.",
   "browser.secret.vaultSkip.fieldKind":
     "Ajan sayfada yanlış alanı seçtiği için OpenBot kayıtlı oturum bilgilerinizi kullanmadı.",
   "browser.secret.vaultSkip.loginChoice":
@@ -173,15 +173,13 @@ export const messages = {
   "browser.signIn.description":
     "Bazı siteler bir sunucudan oturum açmayı reddeder. Bu bilgisayarda oturum açın; OpenBot {site} oturumunu {server} sunucusuna gönderir. {server} üzerindeki tüm ajanlar ve üyeler bunu tarayıcıda kullanabilir.",
   "browser.signIn.windowOpen":
-    "Açılan pencerede oturum açın. Oturum açma tamamlanınca OpenBot onu gönderir. Pencere açık kalırsa Bitti'yi seçin.",
+    "Açılan pencerede oturum açın ve doğrulama kodu gibi tüm adımları tamamlayın. Ardından Bitti'yi seçin.",
   "browser.signIn.windowClosed":
     "Oturum açma penceresi kapalı. Oturumu göndermek için Bitti'yi seçin veya pencereyi yeniden açın.",
   "browser.signIn.reopen": "Oturum açma penceresini aç",
   "browser.signIn.sending": "{server} sunucusuna gönderiliyor…",
-  "browser.signIn.sent": "{server} üzerinde {site} oturumu açıldı",
+  "browser.signIn.sent": "{site} oturumu {server} sunucusuna gönderildi",
   "browser.signIn.notFound": "OpenBot {site} için oturum bulamadı. Pencerede oturum açın, sonra Bitti'yi seçin.",
-  "browser.signIn.stillSignedOut":
-    "{server} hâlâ {site} için bir oturum açma sayfası gösteriyor. Oturum açmayı pencerede tamamlayın.",
   "browser.signIn.failed": "OpenBot oturumu gönderemedi.",
   "browser.httpSignIn.title": "{site} sitesinde oturum aç",
   "browser.httpSignIn.description": "Bu site kendi kullanıcı adını ve şifresini istiyor.",
@@ -263,4 +261,25 @@ export const messages = {
   "browser.location.allowAlways": "Her zaman izin ver",
   "browser.location.unavailable": "Bu cihazın konumu alınamadı.",
   "browser.location.answerFailed": "Konum isteği yanıtlanamadı.",
+  "browser.elementNotes.pick": "Öğelere yorum ekle",
+  "browser.elementNotes.list": "Sayfa öğesi notları",
+  "browser.elementNotes.open": "Not {number}: {text}",
+  "browser.elementNotes.remove": "{number}. notu kaldır",
+  "browser.elementNotes.removeTitle": "Notu kaldır",
+  "browser.elementNotes.error": "Bu sayfadaki notlar değiştirilemedi.",
+  "browser.elementNotes.placeholder": "Burada ne değişmeli?",
+  "browser.elementNotes.add": "Not ekle",
+  "browser.elementNotes.save": "Kaydet",
+  "browser.elementNotes.close": "Kapat",
+  "browser.elementNotes.parent": "Üst öğeyi seç",
+  "browser.elementNotes.openNote": "Notu aç",
+  "browser.elementNotes.message.heading": "{tabId} tarayıcı sekmesindeki sayfa öğesi notları:",
+  "browser.elementNotes.message.element": "Öğe",
+  "browser.elementNotes.message.page": "Sayfa",
+  "browser.elementNotes.message.selector": "Seçici",
+  "browser.elementNotes.message.html": "HTML",
+  "browser.elementNotes.message.text": "Metin",
+  "browser.elementNotes.message.source": "Kaynak",
+  "browser.elementNotes.message.hint":
+    "Bir öğe üzerinde işlem yapmak için bu sekmede css: hedefi ve notun seçicisiyle openbot_browser çağır.",
 } as const satisfies PartialTranslation<typeof source>;

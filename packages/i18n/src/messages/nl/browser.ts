@@ -108,7 +108,7 @@ export const messages = {
   "browser.secret.failed": "Het verzoek kan niet worden voltooid. Controleer de verbinding en probeer het opnieuw.",
   "browser.secret.ended": "Dit aanmeldverzoek is beëindigd. Vraag de agent het nog eens te proberen.",
   "browser.secret.vaultSkip.agentScript":
-    "OpenBot heeft je opgeslagen login niet gebruikt, omdat de agent een script op deze pagina heeft uitgevoerd. Vraag de agent de pagina opnieuw te laden en het nog eens te proberen.",
+    "OpenBot heeft je opgeslagen login niet gebruikt, omdat een agent een script op deze site heeft uitgevoerd. Sluit de andere tabbladen van deze site en vraag de agent daarna de pagina opnieuw te laden en het nog eens te proberen.",
   "browser.secret.vaultSkip.fieldKind":
     "OpenBot heeft je opgeslagen login niet gebruikt, omdat de agent het verkeerde veld op de pagina heeft gekozen.",
   "browser.secret.vaultSkip.loginChoice":
@@ -180,16 +180,14 @@ export const messages = {
   "browser.signIn.description":
     "Sommige sites weigeren inloggen vanaf een server. Log in op deze computer, en OpenBot stuurt de login voor {site} naar {server}. Alle agents en leden op {server} kunnen die daarna in de browser gebruiken.",
   "browser.signIn.windowOpen":
-    "Log in in het venster dat is geopend. OpenBot stuurt de login als die klaar is. Kies Klaar als het venster open blijft.",
+    "Log in in het venster dat is geopend en voltooi alle stappen, zoals een verificatiecode. Kies daarna Klaar.",
   "browser.signIn.windowClosed":
     "Het inlogvenster is gesloten. Kies Klaar om de login te sturen, of open het venster opnieuw.",
   "browser.signIn.reopen": "Inlogvenster openen",
   "browser.signIn.sending": "Versturen naar {server}…",
-  "browser.signIn.sent": "Ingelogd bij {site} op {server}",
+  "browser.signIn.sent": "Login voor {site} verstuurd naar {server}",
   "browser.signIn.notFound":
     "OpenBot heeft geen login voor {site} gevonden. Log in in het venster en kies daarna Klaar.",
-  "browser.signIn.stillSignedOut":
-    "{server} toont nog een inlogpagina voor {site}. Rond het inloggen af in het venster.",
   "browser.signIn.failed": "OpenBot kon de login niet versturen.",
   "browser.httpSignIn.title": "Inloggen bij {site}",
   "browser.httpSignIn.description": "Deze site vraagt om een eigen gebruikersnaam en wachtwoord.",
@@ -271,4 +269,25 @@ export const messages = {
   "browser.location.allowAlways": "Altijd toestaan",
   "browser.location.unavailable": "Kan de locatie van dit apparaat niet ophalen.",
   "browser.location.answerFailed": "Kan het locatieverzoek niet beantwoorden.",
+  "browser.elementNotes.pick": "Elementen becommentariëren",
+  "browser.elementNotes.list": "Notities bij pagina-elementen",
+  "browser.elementNotes.open": "Notitie {number}: {text}",
+  "browser.elementNotes.remove": "Notitie {number} verwijderen",
+  "browser.elementNotes.removeTitle": "Notitie verwijderen",
+  "browser.elementNotes.error": "Kan de notities op deze pagina niet wijzigen.",
+  "browser.elementNotes.placeholder": "Wat moet hier veranderen?",
+  "browser.elementNotes.add": "Notitie toevoegen",
+  "browser.elementNotes.save": "Opslaan",
+  "browser.elementNotes.close": "Sluiten",
+  "browser.elementNotes.parent": "Bovenliggend element kiezen",
+  "browser.elementNotes.openNote": "Notitie openen",
+  "browser.elementNotes.message.heading": "Notities bij pagina-elementen in browsertabblad {tabId}:",
+  "browser.elementNotes.message.element": "Element",
+  "browser.elementNotes.message.page": "Pagina",
+  "browser.elementNotes.message.selector": "Selector",
+  "browser.elementNotes.message.html": "HTML",
+  "browser.elementNotes.message.text": "Tekst",
+  "browser.elementNotes.message.source": "Bron",
+  "browser.elementNotes.message.hint":
+    "Roep openbot_browser aan op dit tabblad met het doel css: en de selector van de notitie om iets met een element te doen.",
 } as const satisfies PartialTranslation<typeof source>;

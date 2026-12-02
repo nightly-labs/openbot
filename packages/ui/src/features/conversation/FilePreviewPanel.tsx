@@ -63,6 +63,7 @@ interface FilePreviewPanelProps {
   sourceUrl?: string | null;
   pageUrl?: string | null | undefined;
   pageHtml?: string | null | undefined;
+  onOpenPageFile?: ((path: string) => void) | undefined;
   selectionQuoteId?: string | undefined;
   onPageQuote?: ((text: string) => void) | undefined;
   onPageContext?: ((text: string) => void) | undefined;
@@ -70,6 +71,7 @@ interface FilePreviewPanelProps {
   isPageAppShortcut?: ((key: ChatVisualKey) => boolean) | undefined;
   quoteShortcut?: QuoteShortcutModifier | undefined;
   macWindowControls?: boolean | undefined;
+  remoteContent?: boolean | undefined;
   onOpenExternally: () => void;
   allowExternalOpen?: boolean;
   onDownload?: () => void;
@@ -346,6 +348,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             onOpenLink={props.onOpenLink}
             onOpenSharedFile={props.onOpenSharedFile}
             onOpenWorkspaceFile={props.onOpenWorkspaceFile}
+            remoteContent={props.remoteContent}
           />
         </Show>
         <Show when={!rawSource() && hasPage()}>
@@ -355,12 +358,14 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             html={pageHtml() ?? undefined}
             title={title()}
             onOpenLink={props.onOpenLink}
+            onOpenFile={props.onOpenPageFile}
             onQuote={props.onPageQuote}
             onContext={props.onPageContext}
             onMessage={props.onPageMessage}
             isAppShortcut={props.isPageAppShortcut}
             quoteShortcut={props.quoteShortcut}
             macWindowControls={props.macWindowControls}
+            remoteContent={props.remoteContent}
           />
         </Show>
         <Show when={showsSourceText()}>

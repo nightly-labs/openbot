@@ -13,7 +13,7 @@ const VERSION_PATTERN = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/u;
 
 type Result = "succeeded" | "failed";
 type ResultOrCancelled = Result | "cancelled";
-export type SignInMethod = "web" | "email";
+export type SignInMethod = "web" | "email" | "app";
 export type SignInFailureCode = (typeof SIGN_IN_FAILURE_CODES)[number];
 type XReplyAction = (typeof X_REPLY_ACTIONS)[number];
 
@@ -40,7 +40,7 @@ interface ExtensionEvents {
   folder_action: { action: "created"; result: Result };
   agent_input_action: { kind: "prompt"; decision: "answered"; result: Result };
   x_reply_action: { action: XReplyAction; attempts?: number; reached?: boolean };
-  browser_sharing_action: { action: "site_removed" };
+  browser_sharing_action: { action: "site_removed" | "enabled" | "disabled" };
   browser_sharing_ask: { kind: AskKind; choice: AskChoice | "timeout" };
   analytics_preference_changed: { enabled: false };
 }
@@ -53,7 +53,7 @@ const EVENT_RULES: Rules = {
   extension_installed: { reason: ["install", "update"], from_version: "version" },
   extension_opened: { signed_in: "boolean" },
   account_sign_in_completed: {
-    method: ["web", "email"],
+    method: ["web", "email", "app"],
     result: RESULTS_OR_CANCELLED,
     failure_code: SIGN_IN_FAILURE_CODES,
   },
@@ -65,7 +65,7 @@ const EVENT_RULES: Rules = {
   folder_action: { action: ["created"], result: RESULTS },
   agent_input_action: { kind: ["prompt"], decision: ["answered"], result: RESULTS },
   x_reply_action: { action: X_REPLY_ACTIONS, attempts: "count", reached: "boolean" },
-  browser_sharing_action: { action: ["site_removed"] },
+  browser_sharing_action: { action: ["site_removed", "enabled", "disabled"] },
   browser_sharing_ask: { kind: ASK_KINDS, choice: [...ASK_CHOICES, "timeout"] },
   analytics_preference_changed: { enabled: "boolean" },
 };
@@ -89,13 +89,16 @@ function safeProperties<Name extends EventName>(name: Name, properties: Extensio
   );
 }
 
-function regionDefault(): boolean {
+function languageRegion(language: string): string | undefined {
   try {
-    const region = new Intl.Locale(navigator.language).region;
-    return region !== undefined && analyticsOnByDefault(region, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    return new Intl.Locale(language).region;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+function regionDefault(): boolean {
+  return analyticsOnByDefault(languageRegion(navigator.language), Intl.DateTimeFormat().resolvedOptions().timeZone);
 }
 
 export async function analyticsLinked(session: ExtensionSession | null): Promise<boolean> {

@@ -110,7 +110,7 @@ also sets the allow list from `HOSTED_SERVERS_TEST_ALLOW_LIST` and the developer
 `HOSTED_SERVERS_DEVELOPER_KEY` from `.env.dev`.
 
 `scripts/stripe-flows-e2e.ts` checks the plan flows against the sandbox and a local Worker: renewal,
-failed renewal, cancel at the period end, plan change, renew, delete, another account's server, a
+failed renewal, cancel at the period end, plan change, self-serve plan change (`plan-change-self-serve`), renew, delete, another account's server, a
 deleted customer, a refund, a dispute, the welcome email of a first plan, and the storage tiers
 (`storage-tier`, which needs the storage Prices of the bootstrap). The `license-*`
 scenarios check the license: buy, Checkout, one open Checkout page, change users, the user count,
@@ -246,6 +246,18 @@ make it an alias of the `EMAIL_SMTP_USERNAME` mailbox. An empty value uses `EMAI
 does. A reply goes to `EMAIL_LICENSE_REPLY_TO` (`licenses@openbot.run` in production), or to the
 license sender when it is empty.
 
+When the `no_reply@openbot.run` mailbox reaches its sender limit (500 messages an hour), the email goes
+again from the overflow mailbox `EMAIL_SMTP_OVERFLOW_2_USERNAME` (`signin@openbot.run` in production),
+with that address as the sender. Its password is the `EMAIL_SMTP_OVERFLOW_2_PASSWORD` secret, in the
+same places as `EMAIL_SMTP_PASSWORD`; it is optional, and without it this mailbox is off.
+When that mailbox also reaches its limit, the email goes from the overflow mailbox
+`EMAIL_SMTP_OVERFLOW_3_USERNAME` (`sign@openbot.run` in production), with the
+`EMAIL_SMTP_OVERFLOW_3_PASSWORD` secret, set in the same way. After that, the email goes from the overflow mailbox
+`EMAIL_SMTP_OVERFLOW_USERNAME` (`hello@openbot.run` in production), with the
+`EMAIL_SMTP_OVERFLOW_PASSWORD` secret, set in the same way. When all mailboxes reach their limit, Cloudflare Email Service sends the email from
+`EMAIL_FROM` (`EMAIL_FALLBACK`). Cloudflare also has a daily quota: past it, the binding refuses with
+`E_DAILY_LIMIT_EXCEEDED`.
+
 `bun run env:set:smtp` encrypts the app password into `.env.production` only.
 
 Production does not open the SMTP socket itself. From some Cloudflare locations, such as FSD, a
@@ -290,6 +302,18 @@ variables. The SMTP connection uses TLS from the start and accepts only port 465
 GitHub Actions reads the remote-control secrets, `SKILLS_ADMIN_TOKEN`, `SITE_REPORT_HASH_SECRET`, and the optional
 `SITE_OPERATIONS_ADMIN_TOKEN` and `SERVER_CLAIMS_ADMIN_TOKEN` from the `cloudflare-production` Environment. It includes
 them in Wrangler's temporary runtime secrets file.
+
+Cloudflare Access also protects the admin routes (`/v1/skills/admin/`, `/v1/marketplace/agents/admin/`,
+`/v1/sites/admin/` and `/v2/admin/`). When the Worker variables `CF_ACCESS_TEAM_DOMAIN` (for example
+`<team>.cloudflareaccess.com`) and `CF_ACCESS_ADMIN_AUD` (the AUD tag of the Access application) are
+set, an admin request needs a valid `Cf-Access-Jwt-Assertion` as well as the admin token. With only
+one of them set, every admin request is refused. They are not secrets: set them in `wrangler.jsonc`
+`vars` only after the Access application exists. Development keeps them empty. The Access policy
+allows only the operator emails, after an email code and a Cloudflare MFA step (TOTP, biometrics or a
+security key). No policy accepts a service token. Before a script calls an admin route of
+`api.openbot.run`, sign in once with `cloudflared access login https://api.openbot.run/v2/admin/`.
+The scripts then send the short-lived token of `cloudflared access token` in `cf-access-token`
+(`scripts/cloudflare-access-headers.ts`), or the value of `CF_ACCESS_TOKEN` when it is set.
 
 `COMPANY_SIGN_IN_SECRET` (at least 32 random bytes) turns on company sign-in (OpenID Connect and
 SCIM). It encrypts each company's client secret in D1, so never change or lose it: with another
@@ -469,6 +493,13 @@ ticket names `REMOTE_SIGNAL_URL`, as before.
   country. Each ID must be a home of `REMOTE_SIGNAL_HOMES`, or each ticket request fails with
   `503 remote_not_configured`, so remove a home from this list in the same deploy. Use it where the
   network routes do not follow the map. The variable has no effect when `REMOTE_SIGNAL_HOMES` is empty.
+- `SIGNAL_INGRESS_HOME_MODE`: where the desktop ingress socket connects. Absent, empty or an unknown
+  value means `off`: each ingress ticket names `REMOTE_SIGNAL_URL`, as before. `on` gives a host
+  with a home a ticket for that home with the `signal` claim, keeps the home in
+  `remote_hosts.ingress_signal_home`, and makes `/v2/remote/route-wake` answer it. A desktop that asks
+  for `entry`, and a released desktop, get the entry. `drain` gives new tickets the entry and clears
+  the stored home, but route-wake still answers a stored home. Deploy Signal on each home before `on`
+  ([Ingress socket on the host home](../../docs/remote-session-deployment.md#ingress-socket-on-the-host-home)).
 - `REMOTE_AUTH_WEBHOOK_URLS`: each Signal that gets the auth events, as `url,url`. Empty means
   `REMOTE_AUTH_WEBHOOK_URL` only. The outbox deletes an event when each URL accepted it, and sends it
   again only to the URLs that failed.
@@ -489,10 +520,32 @@ APNs payload itself, and stores and logs nothing. An update that shows an event 
 member has an `alert` with the sound of the phone and "OpenBot" as its only text (iOS shows the text
 on Apple Watch only); a host cannot give the text.
 
+`POST /v2/remote/hosts/:hostId/android-live-update` forwards a sealed Android Live Update through
+Firebase Cloud Messaging. It takes `{ machineToken, token, sessionId, event, sealed, timestamp,
+staleAt, urgent }`, checks the host credential, its own key in `LIVE_ACTIVITY_RATE_LIMITER`
+(`live-update:host:<hostId>`) and the session, and sends a data message with no readable content:
+`liveUpdate`, `timestamp`, `staleAt` and `sealed`, with priority `HIGH` when `urgent`, a 15-minute
+TTL and the collapse key `openbot-live-update`. It needs `FCM_SERVICE_ACCOUNT` and stores and logs
+nothing.
+
 `POST /v2/remote/hosts/:hostId/notification` forwards a sealed iPhone notification in the same way.
 It has its own key in `LIVE_ACTIVITY_RATE_LIMITER`, and it sends nothing for a device session that
 has ended (`RemoteControlPlane.sessionOpen`), because the host does not learn about the end. The
 alert has "OpenBot" as its only text and `mutable-content`; the app opens the sealed bytes.
+
+`POST /v2/remote/hosts/:hostId/widget-push` takes `{ machineToken, token, environment }` and sends an
+empty Apple Watch widget push: `{"aps":{"content-changed":true}}`, with `apns-push-type: widgets` and
+the topic of `watchWidgetPushTopic` (`<APNS_TOPIC>.watchkitapp.push-type.widgets`). watchOS then reloads
+the widget, and the widget gets its data from the host over the watch direct link. It has its own key
+in `LIVE_ACTIVITY_RATE_LIMITER` and stores and logs nothing. See
+[Widget push](../../docs/architecture/watch-relay.md#widget-push).
+
+`POST /v2/remote/hosts/:hostId/wear-push` takes `{ machineToken, token, urgent }` and sends a Wear OS
+watch an FCM data message with no agent data: `data: { openbot: "watch-refresh" }`, priority `HIGH`
+when `urgent` is true, else `NORMAL`, a 1-hour TTL and the collapse key `openbot-watch-refresh`. The
+watch then gets its data from the host over the direct link. It uses the Firebase sender of the
+Android notifications, has its own key in `LIVE_ACTIVITY_RATE_LIMITER` (`wear:host:<hostId>`), and
+stores and logs nothing. See [Wear OS push](../../docs/architecture/watch-relay.md#wear-os-push).
 
 `POST /v2/remote/watch/sessions` pairs an Apple Watch with the phone account session that sends it
 (`watch_sessions` in D1). The body is `{ publicKey }`, the raw P-256 key of the watch. The answer is

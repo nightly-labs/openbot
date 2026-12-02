@@ -84,6 +84,7 @@ export const messages = {
   "error.team.threadRequestsUnsupported":
     "이 연결에서는 사이드 스레드가 다른 에이전트에게 보낸 요청을 표시할 수 없어요.",
   "error.team.hostTurnLimitsUnsupported": "이 연결에서는 서버의 스레드 제한을 표시하거나 변경할 수 없습니다.",
+  "error.team.hostAgentLimitUnsupported": "이 연결에서는 서버의 에이전트 제한을 표시하거나 변경할 수 없습니다.",
   "error.team.usageLimitUnsupported": "이 연결에서는 에이전트의 사용 한도를 표시하거나 변경할 수 없어요.",
   "error.team.hermesImportUnsupported": "이 연결에서는 서버의 Hermes 프로필을 가져올 수 없어요.",
   "error.team.providerDetectionUnsupported": "이 연결에서는 서버의 모델 서버와 에이전트를 찾을 수 없어요.",
@@ -211,4 +212,7 @@ export const messages = {
   "error.team.mediaApprovalChoiceUnsupported":
     "이 서버는 미디어 승인에서 모델 선택을 지원하지 않습니다. 서버의 OpenBot을 업데이트하세요.",
   "error.team.mediaApprovalChoiceInvalid": "미디어 승인 선택이 올바르지 않습니다.",
+  "error.team.remoteChatContentUnsupported":
+    "이 연결은 원격 콘텐츠 설정을 지원하지 않습니다. 서버의 OpenBot을 업데이트하세요.",
+  "error.team.remoteChatContentRequired": "원격 콘텐츠 설정은 켜짐 또는 꺼짐이어야 합니다.",
 } as const satisfies PartialTranslation<typeof source>;

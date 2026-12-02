@@ -12,6 +12,10 @@ export const messages = {
   "error.billing.storageUnavailable": "Ta pamięć nie jest dostępna dla tego serwera.",
   "error.billing.storagePaymentFailed":
     "Płatność za pamięć nie powiodła się. Zaktualizuj metodę płatności i spróbuj ponownie.",
+  "error.billing.planChangeUnavailable": "Ta zmiana planu nie jest dostępna dla tego serwera.",
+  "error.billing.planPaymentFailed":
+    "Płatność za nowy plan nie powiodła się. Zaktualizuj metodę płatności i spróbuj ponownie.",
+  "error.billing.planQuoteExpired": "Cena się zmieniła. Sprawdź nową cenę i spróbuj ponownie.",
   "error.billing.licenseExists": "To konto ma już licencję. Zamiast tego zmień liczbę jej użytkowników.",
   "error.billing.licenseCurrency": "Licencja musi używać waluty Twoich innych planów.",
   "error.billing.planCurrency": "Nowy plan musi używać waluty Twoich innych planów.",
@@ -20,6 +24,8 @@ export const messages = {
   "error.billing.licensePaymentFailed":
     "Płatność za dodanych użytkowników nie powiodła się. Zaktualizuj metodę płatności i spróbuj ponownie.",
   "error.billing.licenseUnavailable": "Licencje są teraz niedostępne.",
+  "error.billing.mediaContentRefused":
+    "Kontrola bezpieczeństwa modelu odrzuciła prompt lub obrazy. Często odrzuca prawdziwe osoby, znane postacie, marki, przemoc i treści dla dorosłych. Zmień je i spróbuj ponownie. Nie użyto żadnych kredytów.",
   "error.billing.licenseOneUser": "Ta licencja obejmuje 1 użytkownika. Zmień ją na Team, aby dodać użytkowników.",
   "error.billing.licensePlanChange": "Tej licencji nie można zmienić na ten plan. Anuluj ją i kup nowy plan.",
   "error.billing.noLicense": "To konto nie ma licencji.",

@@ -9,6 +9,9 @@ export const messages = defineMessages("error.billing", {
   "error.billing.planSoldOut": "This plan is sold out. Choose another plan.",
   "error.billing.storageUnavailable": "This storage is not available for this server.",
   "error.billing.storagePaymentFailed": "The payment for the storage failed. Update the payment method and try again.",
+  "error.billing.planChangeUnavailable": "This plan change is not available for this server.",
+  "error.billing.planPaymentFailed": "The payment for the new plan failed. Update the payment method and try again.",
+  "error.billing.planQuoteExpired": "The price changed. Check the new price and try again.",
   "error.billing.licenseExists": "This account already has a license. Change its users instead.",
   "error.billing.licenseCurrency": "The license must use the currency of your other plans.",
   "error.billing.planCurrency": "A new plan must use the currency of your other plans.",
@@ -34,6 +37,8 @@ export const messages = defineMessages("error.billing", {
   "error.billing.mediaModelUnavailable": "This model is not available for generation with credits.",
   "error.billing.mediaRequestInvalid": "The generation settings do not match this model.",
   "error.billing.mediaRequestRefused": "The model refused this generation. No credits were used.",
+  "error.billing.mediaContentRefused":
+    "The model's safety check refused the prompt or the pictures. It often refuses real people, famous characters, brands, violence and adult content. Change them and try again. No credits were used.",
   "error.billing.mediaBusy": "Generation is busy now. Try again in a moment.",
   "error.billing.mediaJobNotFound": "This generation was not found.",
   "error.billing.mediaResultUnavailable": "The result of this generation is not available now. Try again later.",

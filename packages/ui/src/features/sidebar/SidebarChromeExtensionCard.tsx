@@ -4,6 +4,7 @@ import { For } from "solid-js";
 import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
+import { createPointerInSidebar } from "./pointer-in-sidebar";
 
 type PanelAgent = Pick<AgentProfile, "avatarSeed" | "avatarHue" | "avatarColor" | "avatarUrl">;
 
@@ -16,9 +17,13 @@ export function SidebarChromeExtensionCard(props: {
   onDismiss: () => void;
 }) {
   const { t } = useText();
+  let section: HTMLElement | undefined;
+  const pointerInSidebar = createPointerInSidebar(() => section);
   return (
     <section
+      ref={section}
       class="sidebar-mobile-app sidebar-mobile-app-crew sidebar-chrome-card"
+      data-pointer-in-sidebar={pointerInSidebar() ? "" : undefined}
       aria-labelledby="sidebar-chrome-card-title"
     >
       <IconButton
