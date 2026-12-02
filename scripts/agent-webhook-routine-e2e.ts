@@ -144,6 +144,7 @@ interface ToolLog {
 
 interface WebhookToolArgs {
   __tool?: "create_webhook_routine" | "update_webhook_routine" | "list_routines" | "delete_routine" | "test_routine";
+  agentId?: string;
   routineId?: string;
   name?: string;
   instruction?: string;
@@ -190,6 +191,12 @@ const report: {
     keyAfterDelete: boolean;
     pendingKeyGiven: boolean;
     pendingKeyAfterSchedule: boolean;
+  };
+  otherOwner?: {
+    created: { secret?: string; secretKey?: string } | null;
+    updated: { secret?: string; secretKey?: string } | null;
+    callerHasKey: boolean;
+    ownerHasKey: boolean;
   };
   checks: { name: string; passed: boolean }[];
   passed: boolean;
@@ -725,6 +732,62 @@ try {
   );
   const keyAfterDelete = (await ownKey()) !== undefined;
   pass("delete_routine removes the agent's key of the routine", !keyAfterDelete);
+
+  const owner2 = await runCauseEffect(
+    agents.createAgent({
+      name: "Deploys",
+      description: "Watches deploys.",
+      avatarSeed: "deploys",
+      avatarHue: null,
+      initialMessage: "Hello.",
+    }),
+  );
+  await waitFor("the first chat turn of the second agent to end", () =>
+    agents
+      .listQueue(owner2.id)
+      .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status)),
+  );
+  const forOther = await callTool("create for another agent", agent.id, {
+    agentId: owner2.id,
+    name: "Failed deploys",
+    instruction: "Read the failed deploy.",
+  });
+  const otherId = forOther.body?.routineId ?? "";
+  const otherKey = `WEBHOOK_SECRET_${otherId.replaceAll("-", "").toUpperCase()}`;
+  pass(
+    "A routine for another agent names that agent as the one that gets the key",
+    forOther.entry.result?.success === true &&
+      forOther.body?.secretKey?.includes(`Deploys has the API key ${otherKey}`) === true &&
+      !forOther.body.secretKey.includes("you have the API key") &&
+      forOther.body.secret?.includes("gives it to Deploys") === true,
+    forOther.text,
+  );
+  const updatedOther = await callTool("update for another agent", agent.id, {
+    __tool: "update_webhook_routine",
+    agentId: owner2.id,
+    routineId: otherId,
+    eventType: "deploy.failed",
+  });
+  pass(
+    "An update of another agent's routine keeps the secret and names that agent",
+    updatedOther.entry.result?.success === true &&
+      updatedOther.body?.secret === "The signing secret did not change." &&
+      updatedOther.body.secretKey?.includes(`Deploys has the API key ${otherKey}`) === true,
+    updatedOther.text,
+  );
+  await Effect.runPromise(events.giveSecretToAgent({ owner: { kind: "agent", id: owner2.id }, id: otherId }));
+  const hasKey = async (agentId: string) =>
+    (await Effect.runPromise(apiKeys.list(agentId))).some((key) => key.name === otherKey);
+  const callerHasKey = await hasKey(agent.id);
+  const ownerHasKey = await hasKey(owner2.id);
+  pass("The given key goes to the agent that the result names", ownerHasKey && !callerHasKey);
+  report.otherOwner = {
+    created: forOther.body ? { secret: forOther.body.secret, secretKey: forOther.body.secretKey } : null,
+    updated: updatedOther.body ? { secret: updatedOther.body.secret, secretKey: updatedOther.body.secretKey } : null,
+    callerHasKey,
+    ownerHasKey,
+  };
+
   report.agentKey = {
     name: keyName,
     answer,
