@@ -21,12 +21,14 @@ import { RoutineTimer } from "../src/backend/routine-timer";
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "routine-skipped-runs-report-e2e");
 const STEP = 5 * 60_000;
+const HOUR = 60 * 60_000;
 const NOTE_START = "OpenBot note, not from the user:";
 const RUN_OPEN_REASON = sourceText("status.agent.routineSkippedRunOpen");
 const UNKNOWN_CAUSE_REASON =
   "Skipped: OpenBot did not start the routine at the scheduled time. OpenBot does not know why.";
 
 interface Fixture {
+  database: OpenBotDatabase;
   store: AgentStore;
   mailbox: MailboxStore;
   scheduler: RoutineScheduler;
@@ -115,6 +117,7 @@ async function openFixture(): Promise<Fixture> {
     },
   });
   return {
+    database,
     store,
     mailbox,
     scheduler,
@@ -190,11 +193,26 @@ async function skippedWhileRunOpen(): Promise<CaseDetails> {
     assert.equal(firstNote, null, "A run with no skips before it gets no note.");
     const skipped = fixture.scheduler.skippedBefore(second);
     assert.ok(skipped, "The skipped runs before the second run are found.");
-    assert.deepEqual(skipped, { count: 6, complete: true, reasons: [RUN_OPEN_REASON] });
+    assert.deepEqual(skipped, {
+      count: 6,
+      complete: true,
+      groups: [
+        {
+          count: 6,
+          from: new Date(start.getTime() + STEP).toISOString(),
+          until: new Date(start.getTime() + 6 * STEP).toISOString(),
+          reason: RUN_OPEN_REASON,
+        },
+      ],
+    });
     const note = skipNote(routineTaskText(fixture, second));
     assert.ok(note, "The run after the skips gets the skip note.");
     assert.match(note, /6 scheduled runs of this routine did not happen/);
     assert.ok(note.includes(RUN_OPEN_REASON), "The note gives the stored reason.");
+    assert.ok(
+      note.includes(`from ${noteClock(start.getTime() + STEP)} to ${noteClock(start.getTime() + 6 * STEP)}`),
+      "The note gives the dates of the skipped runs.",
+    );
     assert.match(routineTaskText(fixture, second), /do not call the routine_no_update tool in this run/);
     fixture.runs.updateRunStatus(second.id, "succeeded");
     await runCauseEffect(fixture.scheduler.processDue(new Date(start.getTime() + 8 * STEP)));
@@ -220,13 +238,85 @@ async function skippedAtStartup(): Promise<CaseDetails> {
     assert.ok(run?.deliveryId, "The first occurrence after the restart starts a run.");
     const skipped = fixture.scheduler.skippedBefore(run);
     assert.ok(skipped && skipped.count >= 1, "The runs found overdue at start-up are counted.");
-    assert.deepEqual(skipped.reasons, [UNKNOWN_CAUSE_REASON]);
+    assert.deepEqual(
+      skipped.groups.map((group) => group.reason),
+      [UNKNOWN_CAUSE_REASON],
+    );
     const note = skipNote(routineTaskText(fixture, run));
     assert.ok(note, "The run after the restart gets the skip note.");
     assert.ok(
       note.includes(UNKNOWN_CAUSE_REASON) && !note.includes("was closed"),
       "The note gives no cause that OpenBot does not know.",
     );
+    assert.deepEqual(fixture.errors, []);
+    return { skipped, note };
+  } finally {
+    fixture.close();
+  }
+}
+
+async function nextMillisecond(): Promise<void> {
+  const recordedAt = Date.now();
+  while (Date.now() === recordedAt) await new Promise((resolve) => setImmediate(resolve));
+}
+
+function noteClock(at: number): string {
+  const date = new Date(at);
+  const weekday = date.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+  return `${weekday}, ${date.toISOString().slice(0, 16).replace("T", " ")}`;
+}
+
+async function caughtUpAtStartup(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    const firstMissed = Math.floor((Date.now() - 3.5 * HOUR) / 60_000) * 60_000;
+    const routine = fixture.scheduler.create(
+      {
+        agentId: fixture.agentId,
+        name: "Hourly match notes",
+        instruction: "Publish the prepared match notes. Report only when something changed.",
+        active: true,
+        timezone: "UTC",
+        schedule: { kind: "interval", amount: 1, unit: "hours", anchorAt: new Date(firstMissed).toISOString() },
+        limitPolicy: "wait",
+        missedPolicy: "run-once",
+      },
+      { recordConversationEvent: false },
+    );
+    fixture.database.connection
+      .prepare("UPDATE projection_routine_triggers SET next_run_at = ? WHERE routine_id = ?")
+      .run(new Date(firstMissed).toISOString(), routine.id);
+    const now = new Date();
+    fixture.scheduler.skipMissed(now);
+    await nextMillisecond();
+    await runCauseEffect(fixture.scheduler.processDue(now));
+    const [run] = deliveredRuns(fixture, routine);
+    assert.ok(run?.deliveryId, "The latest missed time runs once.");
+    assert.equal(run.scheduledFor, new Date(firstMissed + 3 * HOUR).toISOString());
+    const skipped = fixture.scheduler.skippedBefore(run);
+    assert.deepEqual(skipped, {
+      count: 3,
+      complete: true,
+      groups: [
+        {
+          count: 3,
+          from: new Date(firstMissed).toISOString(),
+          until: new Date(firstMissed + 2 * HOUR).toISOString(),
+          reason: UNKNOWN_CAUSE_REASON,
+        },
+      ],
+    });
+    const text = routineTaskText(fixture, run);
+    const note = skipNote(text);
+    assert.ok(note, "The late run gets the skip note.");
+    assert.ok(
+      note.includes(`3 from ${noteClock(firstMissed)} to ${noteClock(firstMissed + 2 * HOUR)}`),
+      "The note gives the dates of the skipped runs.",
+    );
+    assert.ok(note.includes("Times are in UTC."), "The note names the time zone of the dates.");
+    assert.ok(!note.includes(noteClock(firstMissed + 3 * HOUR)), "The time of this run is not a skipped run.");
+    assert.match(text, /This run started late: OpenBot started it at .+, after its scheduled time\./);
+    assert.ok(!text.includes("was closed"), "The prompt gives no cause that OpenBot does not know.");
     assert.deepEqual(fixture.errors, []);
     return { skipped, note };
   } finally {
@@ -255,9 +345,10 @@ async function runCase(name: string, work: () => Promise<CaseDetails>): Promise<
 try {
   await runCase("skipped while the last run was open", skippedWhileRunOpen);
   await runCase("skipped runs found at start-up", skippedAtStartup);
+  await runCase("run-once late run after missed times", caughtUpAtStartup);
 } finally {
   for (const root of ownedRoots) await rm(root, { recursive: true, force: true });
-  const passed = cases.length === 2 && cases.every((row) => row.passed);
+  const passed = cases.length === 3 && cases.every((row) => row.passed);
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${safe(JSON.stringify({ passed, cases }, null, 2))}\n`);
   process.stdout.write(`${passed ? "PASS" : "FAIL"}: report in ${join(OUT, "report.json")}\n`);
