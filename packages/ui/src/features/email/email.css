@@ -423,13 +423,6 @@
   min-width: 260px;
 }
 
-.ui-action-menu.email-switcher-menu [role="group"] > hr {
-  height: 1px;
-  margin: var(--ui-menu-padding) calc(var(--ui-menu-padding) * -1);
-  border: 0;
-  background: var(--openbot-border);
-}
-
 .email-switcher-name {
   min-width: 0;
   flex: 1;
