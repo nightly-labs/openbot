@@ -141,6 +141,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "备用模型只能在运行该助手的电脑上设置。",
   "error.agent.backupModelsAtLimit":
     "现在没有备用模型可以接手：每个备用模型都已达到使用上限，或刚刚失败。同一账号的模型可能共用一个上限。要现在继续，请添加来自其他服务商或其他账号的备用模型，或等待上限重置。",
+  "error.agent.backupModelNotConnected":
+    "{detail}\n\n由于 {provider} 未连接，备用模型没有接手。请在服务商中连接 {provider}，然后重新发送消息。",
   "error.agent.taskLimitLocalOnly": "任务并发数只能在运行该助手的电脑上设置。",
   "error.agent.localScriptsOff": "该助手不允许使用本地脚本。",
   "error.agent.localScriptsRateLimited":

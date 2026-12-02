@@ -178,6 +178,8 @@ export const messages = {
     "バックアップモデルは、エージェントを実行しているコンピューターでのみ設定できます。",
   "error.agent.backupModelsAtLimit":
     "今は引き継げる予備モデルがありません。どの予備モデルも利用上限に達したか、少し前に失敗しました。同じアカウントのモデルは上限を共有することがあります。今すぐ続けるには、別のプロバイダーまたは別のアカウントの予備モデルを追加するか、上限のリセットを待ってください。",
+  "error.agent.backupModelNotConnected":
+    "{detail}\n\n{provider} が接続されていないため、予備モデルに引き継がれませんでした。プロバイダーで {provider} を接続してから、メッセージをもう一度送信してください。",
   "error.agent.taskLimitLocalOnly": "タスクの上限は、エージェントを実行しているコンピューターでのみ設定できます。",
   "error.agent.localScriptsOff": "このエージェントはローカルスクリプトを許可していません。",
   "error.agent.localScriptsRateLimited":

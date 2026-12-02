@@ -150,6 +150,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "אפשר להגדיר מודלי גיבוי רק במחשב שמריץ את הסוכן.",
   "error.agent.backupModelsAtLimit":
     "אף מודל גיבוי לא יכול להמשיך עכשיו: כל אחד מהם הגיע למגבלת השימוש או נכשל לפני זמן קצר. מודלים של חשבון אחד יכולים לחלוק מגבלה אחת. כדי להמשיך עכשיו, הוסיפו מודל גיבוי מספק אחר או מחשבון אחר, או חכו לאיפוס המגבלה.",
+  "error.agent.backupModelNotConnected":
+    "{detail}\n\nמודל הגיבוי לא נכנס לפעולה כי {provider} לא מחובר. חברו את {provider} בספקים, ואז שלחו את ההודעה שוב.",
   "error.agent.taskLimitLocalOnly": "אפשר להגדיר את מגבלת המשימות רק במחשב שמריץ את הסוכן.",
   "error.agent.localScriptsOff": "הסוכן הזה אינו מאפשר סקריפטים מקומיים.",
   "error.agent.localScriptsRateLimited":

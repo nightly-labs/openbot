@@ -188,6 +188,8 @@ export const messages = {
     "Ersatzmodelle können nur auf dem Computer eingestellt werden, auf dem der Agent läuft.",
   "error.agent.backupModelsAtLimit":
     "Kein Ersatzmodell kann jetzt übernehmen: Jedes hat sein Nutzungslimit erreicht oder ist vor Kurzem fehlgeschlagen. Modelle eines Kontos können sich ein Limit teilen. Um jetzt weiterzumachen, füge ein Ersatzmodell eines anderen Anbieters oder Kontos hinzu, oder warte auf das Zurücksetzen.",
+  "error.agent.backupModelNotConnected":
+    "{detail}\n\nDas Ersatzmodell hat nicht übernommen, weil {provider} nicht verbunden ist. Verbinde {provider} unter Anbieter und sende deine Nachricht dann erneut.",
   "error.agent.taskLimitLocalOnly":
     "Das Aufgabenlimit lässt sich nur auf dem Computer festlegen, auf dem der Agent läuft.",
   "error.agent.localScriptsOff": "Dieser Agent erlaubt keine lokalen Skripte.",

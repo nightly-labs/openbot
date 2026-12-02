@@ -175,6 +175,8 @@ export const messages = {
     "I modelli di riserva si possono impostare solo sul computer che esegue l'agente.",
   "error.agent.backupModelsAtLimit":
     "Nessun modello di riserva può subentrare ora: ognuno ha raggiunto il limite di utilizzo o ha avuto un errore poco fa. I modelli di un account possono condividere un limite. Per continuare, aggiungi un modello di riserva di un altro provider o di un altro account, oppure attendi il ripristino.",
+  "error.agent.backupModelNotConnected":
+    "{detail}\n\nIl modello di riserva non è subentrato perché {provider} non è connesso. Connetti {provider} in Provider, poi invia di nuovo il messaggio.",
   "error.agent.taskLimitLocalOnly": "Il limite di attività si può impostare solo sul computer che esegue l'agente.",
   "error.agent.localScriptsOff": "Questo agente non consente gli script locali.",
   "error.agent.localScriptsRateLimited":

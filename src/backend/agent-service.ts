@@ -2110,6 +2110,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         mayFailOver: (agentId) => this.#mayFailOver(agentId),
         backupReadyAt: (agentId) => this.#backupReadyAt(agentId),
         backupsAtLimit: (agentId) => this.#backupsAtLimit(agentId),
+        unconnectedBackup: (agentId) => this.#unconnectedBackup(agentId),
         poolHasOtherAccount: (agentId) => this.#poolHasOtherAccount(agentId),
         poolMovesOffAccount: (agentId) => this.#poolMovesOffAccount(agentId),
         mayContinueOnBackup: (agentId) => this.#mayContinueStoppedWork(agentId),
@@ -4655,6 +4656,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
+  #unconnectedBackup(agentId: string): string | null {
+    const agent = this.#store.get(agentId);
+    if (!agent?.backupModels?.automatic || this.#mayFailOver(agentId)) return null;
+    const current = agentModelChoice(agent);
+    const backup = agent.backupModels.order.find(
+      (choice) =>
+        !sameAgentModelChoice(choice, current) &&
+        !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider)) &&
+        !this.#providerConnected(choice),
+    );
+    return backup ? providerLabel(backup.provider) : null;
+  }
+
   #waitsForLimit(agentId: string): boolean {
     return !this.#mayFailOver(agentId);
   }
@@ -4850,6 +4864,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #modelChoiceReady(choice: AgentModelChoice): boolean {
+    return (
+      this.#providerConnected(choice) &&
+      this.#agentModels(choice).some((model) => model.provider === choice.provider && model.id === choice.model)
+    );
+  }
+
+  #providerConnected(choice: AgentModelChoice): boolean {
     const accountId = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
     const provider = this.getStatus().providers?.find((status) => status.id === choice.provider);
     const accounts = provider?.accounts;
@@ -4859,8 +4880,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       provider.state === "available" &&
       (accounts === undefined
         ? accountId === DEFAULT_PROVIDER_ACCOUNT_ID
-        : accounts.some((account) => account.id === accountId && account.state === "connected")) &&
-      this.#agentModels(choice).some((model) => model.provider === choice.provider && model.id === choice.model)
+        : accounts.some((account) => account.id === accountId && account.state === "connected"))
     );
   }
 
