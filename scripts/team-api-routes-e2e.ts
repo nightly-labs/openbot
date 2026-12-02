@@ -4346,7 +4346,7 @@ try {
     const claudeAskFirstV10 = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     check(
       "the host advertises claude-ask-first-v1 to a protocol 10 peer and not to a protocol 9 peer",
-      JSON.stringify(claudeAskFirstV10.body).includes(CLAUDE_ASK_FIRST_CAPABILITY) &&
+      list(field(claudeAskFirstV10.body, "capabilities")).includes(CLAUDE_ASK_FIRST_CAPABILITY) &&
         !list(field(hiddenWorkV9.body, "capabilities")).includes(CLAUDE_ASK_FIRST_CAPABILITY),
       { v10: summary(claudeAskFirstV10) },
     );

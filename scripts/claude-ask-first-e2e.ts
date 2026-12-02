@@ -6,6 +6,7 @@ import { ClaudeAgentClient } from "../src/backend/claude-client";
 import { resolveClaudeCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import {
+  type AppServerNotification,
   type AppServerRequest,
   decodeRecordResponse,
   decodeThreadResponse,
@@ -141,6 +142,7 @@ async function runCase(name: string, threadPolicy: string, turnPolicy: string): 
   const started = await runCauseEffect(client.request("thread/start", threadParams, decodeThreadResponse));
   caseOfThread.set(started.thread.id, name);
   const completion = waitForTurn(client, started.thread.id);
+  completion.catch(() => undefined);
   await runCauseEffect(
     client.request(
       "turn/start",
@@ -209,13 +211,21 @@ function streamMessage(block: ReplyBlock, stopReason: string): Response {
 
 function waitForTurn(agentClient: AgentClient, threadId: string): Promise<void> {
   return new Promise((done, fail) => {
-    const timeout = setTimeout(() => fail(new Error("The Claude turn did not finish in 120 seconds.")), 120_000);
-    agentClient.on("notification", (notification) => {
+    const listener = (notification: AppServerNotification) => {
       if (notification.method !== "turn/completed" || !isRecord(notification.params)) return;
       if (notification.params.threadId !== threadId) return;
-      clearTimeout(timeout);
+      finish();
       done();
-    });
+    };
+    const timeout = setTimeout(() => {
+      finish();
+      fail(new Error("The Claude turn did not finish in 120 seconds."));
+    }, 120_000);
+    const finish = () => {
+      clearTimeout(timeout);
+      agentClient.off("notification", listener);
+    };
+    agentClient.on("notification", listener);
   });
 }
 
