@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "5da5562517bb88bde396c84cf3d2473c0c07826bc351f4df34075cc876d32841",
+  catalogSha256: "13be15052e734c5f469e172fdec0db5b885e07eca08d139c7e07b199e58e2696",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1543,12 +1543,6 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "170900b1df090e0dece37d6788d4f14838518c0f23814a40f6605ca253af9026",
-    },
-    {
-      slug: "ynab",
-      version: "1.0.0",
-      featured: false,
-      detailSha256: "124d6291f558ec0b6bec66951f2901362c8f0b389ec743c10bbe32dc36150a2b",
     },
     {
       slug: "you",
@@ -10782,41 +10776,6 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://wpvibe.ai",
     privacyPolicyUrl: "https://wpvibe.ai/privacy/",
     termsUrl: "https://wpvibe.ai/terms/",
-    skills: [],
-  },
-  ynab: {
-    slug: "ynab",
-    name: "YNAB",
-    tagline: "Budget and spending review",
-    description:
-      "YNAB lets agents read the budgets, categories, accounts, and transactions of the signed-in account, so they can answer questions about spending and plans. Each user signs in to their own YNAB account through the browser.",
-    category: "productivity",
-    creatorName: "YNAB",
-    iconUrl: "https://cdn.prod.website-files.com/640f69143ec11b21d42015c6/6732b255e4999d561f33e7bb_Frame%202%20(1).png",
-    version: "1.0.0",
-    prompts: [
-      { id: "prompt-overspent", text: "Which categories are overspent this month?" },
-      { id: "prompt-dining", text: "How much did I spend on dining out in each of the last three months?" },
-      { id: "prompt-uncategorized", text: "List transactions from the last two weeks that have no category." },
-    ],
-    apps: [
-      {
-        id: "app-ynab-mcp",
-        name: "YNAB",
-        description: "Budget, category, and transaction lookup, over YNAB's MCP server with browser sign-in.",
-        iconUrl:
-          "https://cdn.prod.website-files.com/640f69143ec11b21d42015c6/6732b255e4999d561f33e7bb_Frame%202%20(1).png",
-        server: {
-          name: "ynab",
-          transport: "http",
-          url: "https://api.ynab.com/mcp",
-          auth: [{ id: "ynab-oauth", kind: "link", label: "Sign in" }],
-        },
-      },
-    ],
-    websiteUrl: "https://www.ynab.com",
-    privacyPolicyUrl: "https://www.ynab.com/privacy-policy",
-    termsUrl: "https://www.ynab.com/terms",
     skills: [],
   },
   you: {
