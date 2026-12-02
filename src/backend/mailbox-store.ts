@@ -98,6 +98,7 @@ interface StoredMessage {
   expectsReply?: false;
   welcome?: true;
   agentSetup?: true;
+  subagentReport?: true;
   createdAt: string;
 }
 
@@ -261,6 +262,7 @@ interface EnqueueInput {
   expectsReply?: boolean | undefined;
   welcome?: boolean;
   agentSetup?: boolean;
+  subagentReport?: true;
   draftIds?: string[];
   voiceRecordingDraftId?: string;
   sourcePaths?: string[];
@@ -283,6 +285,7 @@ export interface DeliveryContext {
   planContinuation?: PlanContinuationMarker;
   channelId?: string;
   senderTaskId?: string;
+  subagentReport?: true;
   restartedResult?: true;
   restartedTurnId?: string;
 }
@@ -760,6 +763,7 @@ export class MailboxStore {
         ...(input.expectsReply === false ? { expectsReply: false as const } : {}),
         ...(input.welcome ? { welcome: true as const } : {}),
         ...(input.agentSetup ? { agentSetup: true as const } : {}),
+        ...(input.subagentReport ? { subagentReport: true as const } : {}),
         createdAt,
       };
       const deliveries = recipients.map<StoredDelivery>((recipientAgentId) => ({
@@ -4090,6 +4094,7 @@ export class MailboxStore {
       ...(delivery.planContinuation ? { planContinuation: delivery.planContinuation } : {}),
       ...(message.channelId ? { channelId: message.channelId } : {}),
       ...(message.senderTaskId ? { senderTaskId: message.senderTaskId } : {}),
+      ...(message.subagentReport ? { subagentReport: true as const } : {}),
       ...(restarted ? { restartedResult: true as const } : {}),
       ...(restartedTurnId ? { restartedTurnId } : {}),
       managedAttachments: message.attachments.map((attachment) => ({
@@ -4443,7 +4448,7 @@ function conversationEntry(
   const deliveries = deliveriesByMessage.get(message.id) ?? [];
   if (message.taskId && (!ownMessage || !deliveries.some((delivery) => delivery.recipientAgentId !== agentId)))
     return undefined;
-  if ((message.messagingReturn || message.senderTaskId) && ownMessage) return undefined;
+  if ((message.messagingReturn || message.senderTaskId || message.subagentReport) && ownMessage) return undefined;
   const counted = ownMessage ? deliveries : deliveries.filter((delivery) => delivery.recipientAgentId === agentId);
   if (!ownMessage && counted.length === 0) return undefined;
   return { message, ownMessage, counted };
@@ -4730,6 +4735,7 @@ function isStoredMessage(value: unknown): value is StoredMessage {
     (value.expectsReply === undefined || value.expectsReply === false) &&
     (value.welcome === undefined || value.welcome === true) &&
     (value.agentSetup === undefined || value.agentSetup === true) &&
+    (value.subagentReport === undefined || value.subagentReport === true) &&
     isString(value.createdAt)
   );
 }
