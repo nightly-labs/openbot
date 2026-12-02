@@ -72,7 +72,7 @@ const TLS_CODES = new Set([
 ]);
 
 const THROTTLE_CODES = new Set(["ETHROTTLE"]);
-const THROTTLE_RESPONSE_CODES = new Set(["THROTTLED", "LIMIT", "UNAVAILABLE"]);
+const THROTTLE_RESPONSE_CODES = new Set(["THROTTLED", "UNAVAILABLE"]);
 const THROTTLE_TEXT_PATTERN =
   /too many (?:simultaneous |concurrent |parallel )?(?:connections|logins?|login attempts|requests|commands)|rate[- ]limit|throttl|bandwidth limit|try again later/iu;
 

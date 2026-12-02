@@ -129,7 +129,7 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   a failure it waits 30 s, and doubles the wait up to 5 minutes.
 - A list without search fetches the UIDs and flags of the newest 50 messages by sequence number, not
   `SEARCH ALL`. A search or a filter still uses `SEARCH`.
-- Throttle: `ETHROTTLE`, the response codes `THROTTLED`, `LIMIT` and `UNAVAILABLE`, and server text
+- Throttle: `ETHROTTLE`, the response codes `THROTTLED` and `UNAVAILABLE`, and server text
   such as "too many connections" or "rate limit" start a cooldown of the account (`email-throttle.ts`).
   The cooldown is 1 minute, or the wait that the server gives, and it doubles at each new throttle up
   to 15 minutes. A success after the cooldown resets it. During a cooldown the pool opens no new
