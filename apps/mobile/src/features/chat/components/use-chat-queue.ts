@@ -172,7 +172,7 @@ export function useChatQueue(
   const lastWaiting = useRef<AwaitingReply[]>([]);
   const waiting = useMemo(() => {
     const rows = awaitingReplies(messages, replies, waits).filter(
-      (row) => !(hiddenReplyIds.has(row.id) && (row.state === "replied" || row.state === "failed")),
+      (row) => !(hiddenReplyIds.has(row.id) && row.state !== "asked" && row.state !== "working"),
     );
     lastWaiting.current = replaceEqualDeep(lastWaiting.current, rows);
     return lastWaiting.current;

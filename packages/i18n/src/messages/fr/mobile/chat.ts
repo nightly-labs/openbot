@@ -580,6 +580,7 @@ export const messages = {
   "mobile.chat.queue.replyState.working": "En cours",
   "mobile.chat.queue.replyState.replied": "A répondu",
   "mobile.chat.queue.replyState.failed": "Échec",
+  "mobile.chat.queue.replyState.interrupted": "Interrompu",
   "mobile.chat.queue.repliesReadNext": "{name} lira ensuite les réponses.",
   "mobile.chat.queue.repliesWaitForAll": "{name} lira les réponses quand chaque coéquipier aura terminé.",
   "mobile.chat.queue.repliesHide": "Masquer cette liste",

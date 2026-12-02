@@ -18,6 +18,7 @@ const STATE_KEYS = {
   working: "mobile.chat.queue.replyState.working",
   replied: "mobile.chat.queue.replyState.replied",
   failed: "mobile.chat.queue.replyState.failed",
+  interrupted: "mobile.chat.queue.replyState.interrupted",
 } as const satisfies Record<AwaitingReplyState, MobileTextKey>;
 
 export function AwaitingRepliesSection({
@@ -100,7 +101,11 @@ export function AwaitingRepliesSection({
                 ) : (
                   <Typography
                     type="body-sm"
-                    className={row.state === "failed" ? "text-danger-text" : "text-grouped-secondary"}
+                    className={
+                      row.state === "failed" || row.state === "interrupted"
+                        ? "text-danger-text"
+                        : "text-grouped-secondary"
+                    }
                   >
                     {t(STATE_KEYS[row.state])}
                   </Typography>

@@ -106,6 +106,7 @@ export const messages = {
   "chat.awaiting.state.working": "作業中",
   "chat.awaiting.state.replied": "返信済み",
   "chat.awaiting.state.failed": "失敗",
+  "chat.awaiting.state.interrupted": "中断",
   "chat.awaiting.state.stopped": "停止済み",
   "chat.awaiting.readsNext": "次に {name} が読みます",
   "chat.awaiting.working": "{name} が作業中",
