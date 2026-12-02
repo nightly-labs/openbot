@@ -17,11 +17,12 @@ const cases = [
   { source: "🏝️ Offshore notes.md", expected: "🏝️ Offshore notes.md" },
   { source: "Plain notes.md", expected: "Plain notes.md" },
   { source: "Report (final), Q&A #2.md", expected: "Report (final), Q&A #2.md" },
-  { source: "👩‍👩‍👧 family plan.md", expected: "👩‍👩‍👧 family plan.md" },
+  { source: "👩\u200D👩\u200D👧 family plan.md", expected: "👩\u200D👩\u200D👧 family plan.md" },
   { source: "Zażółć gęślą jaźń.md", expected: "Zażółć gęślą jaźń.md" },
-  { source: "invoice‮gpj.md", expected: "invoicegpj.md" },
+  { source: "invoice\u202Egpj.md", expected: "invoicegpj.md" },
   { source: 'a<b>c|d?e*f:g"h.md', expected: "a-b-c-d-e-f-g-h.md" },
-  { source: "con.md", expected: "_con.md" },
+  { source: "x$(id)`y`'z'%20.md", expected: "x-(id)-y-z-20.md" },
+  { source: "con.md", expected: process.platform === "win32" ? "_con.md" : "con.md" },
   { source: "notes.md..", expected: "notes.md" },
 ];
 
@@ -96,9 +97,29 @@ async function run() {
       assert.ok(await Effect.runPromise(files.resolveDraft(longDraft)));
     }
 
+    const longHandle = await open(longPath, "r");
+    const [longAgentFile] = await Effect.runPromise(
+      files.stageGenerated({ sources: [{ path: longPath, handle: longHandle }] }),
+    ).finally(() => longHandle.close());
+    assert.ok(longAgentFile);
+    const longExport = await Effect.runPromise(files.exportAttachment(longAgentFile));
+    assert.ok(longExport);
+    const longArchiveName = basename(longExport.relativePath);
+    assert.ok(Buffer.byteLength(longArchiveName) <= 255);
+    assert.ok(longArchiveName.endsWith(".md"));
+
+    const [surrogateDraft] = await Effect.runPromise(
+      files.prepareDrafts([], [{ name: "a\uD83D.md", mimeType: "text/markdown", bytes: Buffer.from("# a\n") }]),
+    );
+    assert.ok(surrogateDraft);
+    assert.ok(!/\p{Cs}/u.test(surrogateDraft.name));
+    assert.equal(basename(surrogateDraft.path), surrogateDraft.name);
+
     return {
       status: "pass",
       cases: results,
+      longArchiveNameBytes: Buffer.byteLength(longArchiveName),
+      surrogateName: surrogateDraft.name,
       longNames: longDrafts.map((draft) => ({
         characters: draft.name.length,
         bytes: Buffer.byteLength(draft.name),
