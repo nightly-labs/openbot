@@ -145,7 +145,13 @@ export function ExtensionSignInPrompt(props: { calls: ExtensionSignInPromptCalls
         });
         return listed;
       })
-      .catch(() => null);
+      .catch(() => {
+        const now = Date.now();
+        setState((draft) => {
+          draft.requests = draft.requests.filter((request) => request.expiresAt > now);
+        });
+        return null;
+      });
 
   createEffect(
     () => [props.reloadKey, expiries(), props.calls] as const,

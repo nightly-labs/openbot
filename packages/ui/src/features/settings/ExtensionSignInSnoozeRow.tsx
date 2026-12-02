@@ -26,6 +26,15 @@ export function ExtensionSignInSnoozeRow(props: { calls: ExtensionSignInSnoozeCa
     },
   );
 
+  createEffect(
+    () => snoozedUntil(),
+    (until) => {
+      if (until === null || isExtensionSignInSnoozedForever(until)) return;
+      const timer = setTimeout(() => setSnoozedUntil(null), Math.max(0, until - Date.now()));
+      return () => clearTimeout(timer);
+    },
+  );
+
   const description = (until: number) =>
     isExtensionSignInSnoozedForever(until)
       ? t("settings.profile.extensionSignIn.snoozedOff")

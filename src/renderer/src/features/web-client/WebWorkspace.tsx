@@ -3862,6 +3862,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         notifications={notificationSettings}
                         notificationFocusRequest={notificationFocusRequest()}
                         keyboardFocusRequest={keyboardFocusRequest()}
+                        extensionSignInReloadKey={extensionSignInReloadKey()}
                       />
                     </Loading>
                   </Show>

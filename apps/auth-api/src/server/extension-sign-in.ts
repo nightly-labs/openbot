@@ -215,6 +215,15 @@ export class ExtensionSignInService {
     }
   });
 
+  #releaseCodeClaim(id: string): Effect.Effect<unknown, ExtensionSignInStoreError> {
+    return storeCall(() =>
+      this.#database
+        .prepare("UPDATE extension_sign_in_requests SET code_issued_at = NULL WHERE id = ? AND status = 'approved'")
+        .bind(id)
+        .run(),
+    );
+  }
+
   readonly #deliverableUser = Effect.fn("ExtensionSignIn.deliverableUser")(function* (
     this: ExtensionSignInService,
     email: string,
@@ -346,7 +355,10 @@ export class ExtensionSignInService {
     const { code } = yield* this.#issueCode(row.user_id, {
       extensionId: row.extension_id,
       clientChallenge: row.client_challenge,
-    }).pipe(Effect.mapError(() => new ExtensionSignInStoreError()));
+    }).pipe(
+      Effect.mapError(() => new ExtensionSignInStoreError()),
+      Effect.tapError(() => Effect.ignore(this.#releaseCodeClaim(row.id))),
+    );
     return { status: "approved", code };
   });
 
