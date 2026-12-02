@@ -178,7 +178,7 @@ function caller(worker: Unstable_DevWorker) {
   };
 }
 
-const TRUTH_READ = "FROM remote_hosts WHERE host_id IN (SELECT value FROM json_each(?))";
+const TRUTH_READ = "WITH ids(host_id) AS (SELECT value FROM json_each(?))";
 const truthReads = (result: ProbeResult) => (result.d1Calls ?? []).filter((call) => call.sql.includes(TRUTH_READ));
 const truthWrites = (result: ProbeResult) =>
   (result.d1Calls ?? []).filter(
@@ -193,7 +193,14 @@ await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 const worker = await startProbe(await ticketKeys());
 const call = caller(worker);
-const budget: { action: string; expected: number; rows: number; truthReads: number; truthD1Writes: number }[] = [];
+const budget: {
+  action: string;
+  expected: number;
+  rows: number;
+  truthReads: number;
+  truthReadsAllTables: boolean;
+  truthD1Writes: number;
+}[] = [];
 const report: {
   outbox?: { queueD1Writes: number; retryAttemptsBeforeRepair: number | null };
   budget?: typeof budget;
@@ -217,6 +224,9 @@ async function measured(action: string, expected: number, hostId: string, mode: 
     expected,
     rows: written,
     truthReads: truthReads(result).length,
+    truthReadsAllTables: truthReads(result).every(
+      (read) => read.sql.includes("FROM remote_memberships") && read.sql.includes("FROM remote_sessions"),
+    ),
     truthD1Writes: truthWrites(result).length,
   });
   return { result, written };
@@ -349,10 +359,11 @@ try {
   );
   const syncs = (action: string) => budget.find((item) => item.action.startsWith(action))?.truthReads;
   check(
-    "one sync per write: the event delivery does not sync a host that the write synced, and syncs a host that a trigger changed",
+    "one sync per write: one D1 statement reads the host, its members and its sessions, and the event delivery does not sync a host that the write synced",
     syncs("session end") === 1 &&
       syncs("membership removed with an open session") === 1 &&
-      syncs("session ended by the sign-out trigger") === 1,
+      syncs("session ended by the sign-out trigger") === 1 &&
+      budget.every((item) => item.truthReadsAllTables),
     { budget },
   );
 
