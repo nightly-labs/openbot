@@ -316,6 +316,7 @@ const OPENBOT_CLAUDE_CLIENT = {
   CLAUDE_CODE_ARTIFACT: "0",
   CLAUDE_CODE_ENTRYPOINT: "openbot",
   CLAUDE_CODE_SILENT_TURN_REMINDER: "0",
+  CLAUDE_CODE_TODO_REMINDER_MODE: "off",
 };
 const CLAUDE_TERMINAL_CHANNEL_TOOLS: readonly string[] = [
   "mcp__openbot__channel_result",
@@ -2184,6 +2185,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const images = runtime.config.profileGeneration ? yield* readInputImages(params) : [];
     if (runtime.activeTurn) return yield* providerFailure(this.#turnActiveError(runtime.activeTurn));
     const turn = this.#beginTurn(runtime, turnId, false);
+    this.#turnContext.noteStop(threadId, params);
     const context = this.#turnContext.take(threadId, text.startsWith("/"));
     takePrompt(runtime, turnId);
     const message: SDKUserMessage = {

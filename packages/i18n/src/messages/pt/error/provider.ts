@@ -493,6 +493,8 @@ export const messages = {
     "O Claude Code não encontrou a sessão salva deste chat. O OpenBot iniciou uma nova sessão do Claude Code com o histórico do chat. Tente novamente.",
   "error.provider.opencodeSessionMissing":
     "O OpenCode não encontrou a sessão salva deste chat. O OpenBot iniciou uma nova sessão do OpenCode com o histórico do chat. Tente novamente.",
+  "error.provider.sessionTurnLimit":
+    "O serviço do modelo permite apenas um número fixo de turnos por sessão, e este chat chegou a ele. O OpenBot iniciou uma nova sessão do {provider} com o histórico do chat. Tente novamente.",
   "error.provider.grokSignIn": "Execute `grok login` ou defina XAI_API_KEY para usar o Grok.",
   "error.provider.acpSignInNoStart":
     "O provedor não iniciou, então o login não pôde começar. Tente de novo ou reinicie o OpenBot.",
@@ -574,6 +576,8 @@ export const messages = {
     "As configurações salvas do provedor não podem ser lidas. Atualize o OpenBot antes de alterá-las.",
   "error.provider.useChangeFailed": "O OpenBot não conseguiu mudar a configuração do provedor.",
   "error.provider.accountsUnsupported": "{provider} aceita apenas uma conta.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} não pode dividir agentes entre contas. Escolha a conta de cada agente.",
   "error.provider.accountNeedsConnection": "Conecte {provider} antes de adicionar outra conta.",
   "error.provider.usageResetUnsupported": "{provider} não pode redefinir limites de uso.",
   "error.provider.signOutUnsupported": "O OpenBot não pode desconectar o login do {provider}.",

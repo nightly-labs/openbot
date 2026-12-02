@@ -979,10 +979,10 @@ in its mailbox and uses your address only to answer you.
 
 Cloudflare processes account and configuration API requests. It does not carry Team API, file,
 message, command, Remote Desktop media, or Remote Desktop input traffic. It forwards sealed iPhone
-Live Activity updates and phone notifications that it cannot read, and empty watch widget pushes and
-Wear OS watch pushes; see
+Live Activity updates, Android Live Updates and phone notifications that it cannot read, and empty
+watch widget pushes and Wear OS watch pushes; see
 [iPhone Live Activity](#iphone-live-activity), [iPhone notifications](#iphone-notifications),
-[Android notifications](#android-notifications), [Watch widget updates](#watch-widget-updates) and
+[Android notifications](#android-notifications), [Android Live Updates](#android-live-updates), [Watch widget updates](#watch-widget-updates) and
 [Wear OS watch updates](#wear-os-watch-updates). For an
 agent's Slack app, it exchanges the Slack sign-in and serves the install page; see
 [Slack connections](#slack-connections). It does the same for the Discord app; see
@@ -1614,7 +1614,11 @@ Network traffic can also occur when:
   that only that owner can sign the action or read its status, and a short record for each wallet
   that is being made, which it deletes after 5 minutes. The owner signs on the OpenBot page
   `nearintents.openbot.run/near/sign` in the system browser; the request is in the address fragment, which the
-  browser does not send to the server, and the page sends the signature back to OpenBot only. The
+  browser does not send to the server, and the page sends the signature back to OpenBot only. For the
+  wallet of a joined server, the owner or an admin signs in the browser of their own computer, and
+  that OpenBot app or web client tab passes the signature to the server through the Team API. In the
+  web client the page first opens `openbot.run/near/signed`, again with the signature in the address
+  fragment only. The
   agent's reason and the domain of a payment stay on this computer. The chat card and the Crypto tab
   load the icon of the payment's domain from that domain (`/favicon.ico`), with no referrer. Nothing
   else about the user's agents, conversations or files is sent to the Agent API;
@@ -2144,8 +2148,11 @@ do not revoke the sign-in at Google; remove Antigravity's access in your Google 
 apply: <https://antigravity.google/terms>.
 Gemini agents stay on this computer: OpenBot does not show them to team members.
 
-OpenBot does not read the Gemini quota and does not call Google's internal Code Assist service. It
-reads the server's token file only for the email of the Google account. Usage shows no Gemini plan usage.
+OpenBot does not call Google's internal Code Assist service. For the Usage page it runs the
+Antigravity CLI's own `/usage` command, which asks Google for the plan limits of that account. Each run
+gets a new temporary home folder with a link to the account's token file, and the folder is deleted
+after the run; OpenBot does not read or copy the token. OpenBot reads the server's token file only for
+the email of the Google account.
 
 ### Cursor
 
@@ -2555,7 +2562,7 @@ of each server are in the same place and in the server settings.
 ## Android notifications
 
 The Android app shows a notification for the same events, and in the same conditions, as the iPhone
-app. Android has no Live Activity. For this, the phone gives each connected host, over the encrypted
+app. For this, the phone gives each connected host, over the encrypted
 host connection, the Firebase Cloud Messaging push token of the app, the 32-byte secret for that
 host, its interface language, and the choices of the user: the events of that server, a mute end,
 whether the notification shows a preview, and the sound, or none. To get the token, the Firebase
@@ -2584,6 +2591,39 @@ Notifications only inform: they have no buttons.
 
 Settings > Notifications turns this off, and sets the preview and the sound. Android also lists one
 notification channel for each sound in the system settings of the app.
+
+## Android Live Updates
+
+The Android app shows the same agent view as the iPhone Live Activity, as an ongoing notification
+that Android 16 and later also show in the status bar and on the lock screen (a Live Update). While
+the app runs, the phone makes this view itself from the data that it receives over the encrypted
+host connection. During a voice conversation, a second ongoing notification shows the agent, the
+time and the mute and end buttons; the phone makes it, and it goes to no host.
+
+When the app is in the background or closed, the active host updates the agent view through
+Firebase Cloud Messaging. For this, the phone gives that host, over the encrypted host connection,
+the Firebase Cloud Messaging push token of the app, the 32-byte secret for that host (the one of
+the notifications), its interface language, and the file names of the agent pictures that it saved
+on the phone. The host keeps these values in memory only, and forgets them as it does for an
+iPhone Live Activity, and also when Google refuses the phone.
+
+Each update contains the same text as an iPhone Live Activity update, and the host hides secrets and
+email addresses in it in the same way. The host seals it with keys made from the secret and sends it
+to the OpenBot account service with the account session of the phone. The account service checks the
+host credential, a limit and the session, as for an Android notification. Then it sends Google a
+data message that has only the sealed bytes, the time, the time when the content becomes out of date,
+and whether the view ends. The account service and Google cannot read the content. The account
+service stores nothing from these requests and does not log them. Google can keep its own delivery
+logs under its own policy.
+
+On the phone, the app opens the update with keys that it keeps in its private files folder, with the
+agent pictures and the last view. An update that the app cannot open shows that the view is out of
+date. An update does not show a view that the user closed. The buttons open the app; a button that
+changes host state has a signature, as on an iPhone, and the app shows a command again before it
+approves it.
+
+Settings > Notifications > Live updates turns this off. The phone then removes its token from the
+host. Signing out removes the view, the pictures and the keys from the phone.
 
 ## Phone background refresh
 
