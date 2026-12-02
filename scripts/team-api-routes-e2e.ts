@@ -115,6 +115,7 @@ import {
   AGENT_ARCHIVED_THREADS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
 import {
+  AGENT_BACKUP_MODEL_EFFORT_CAPABILITY,
   AGENT_BACKUP_MODELS_CAPABILITY,
   AGENT_BACKUP_MODELS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
@@ -319,7 +320,12 @@ import {
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
-import { EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
+import {
+  EMAIL_CAPABILITY,
+  EMAIL_ORDER_CAPABILITY,
+  EMAIL_ROUTES,
+  EMAIL_SYNC_CAPABILITY,
+} from "@openbot/contracts/team-protocol/email-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -538,6 +544,7 @@ import {
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
 import { SIDEBAR_PINS_CAPABILITY, SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
+import { SKILL_LIBRARY_CAPABILITY, SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
 import { SKILL_PROBLEMS_CAPABILITY } from "@openbot/contracts/team-protocol/skill-problems-v1";
 import { SKILLS_ADMIN_CAPABILITY, SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { STORAGE_DISK_CAPABILITY, STORAGE_DISK_ROUTES } from "@openbot/contracts/team-protocol/storage-disk-v1";
@@ -679,6 +686,7 @@ import {
   INSTANCE_TRANSFER_VERSION,
 } from "../src/main/instance-transfer-manifest";
 import { LibraryFoldersService, type LibraryFoldersSources } from "../src/main/library-folders-service";
+import { LocalSkillLibrary } from "../src/main/local-skill-library";
 import { MachineAlertMonitor, MachineAlertPreferenceStore } from "../src/main/machine-alerts";
 import {
   createMediaApprovalCreditsPreferenceStore,
@@ -2853,10 +2861,29 @@ const githubReader = githubSkillSource(async (url) => {
   if (file !== undefined) return new Response(file);
   return json(404, { message: "Not Found" });
 });
+const LIBRARY_SKILL_ID = "local-skill-6445a000-0000-4000-8000-000000000001";
 const githubSkillsAdmin: Pick<
   SkillMarketplaceService,
-  "listInstalled" | "install" | "uninstall" | "setEnabled" | "readGithub"
+  | "listInstalled"
+  | "install"
+  | "uninstall"
+  | "setEnabled"
+  | "readGithub"
+  | "listLibrary"
+  | "deleteLibrarySkills"
+  | "localLibrary"
 > = {
+  localLibrary: new LocalSkillLibrary(join(root, "skill-library"), () => agents),
+  listLibrary: () =>
+    Effect.succeed([
+      {
+        id: LIBRARY_SKILL_ID,
+        name: "Invoice follow-up",
+        description: "Drafts a reminder for unpaid invoices.",
+        agentIds: ["agent-ada", "agent-pi"],
+      },
+    ]),
+  deleteLibrarySkills: (skillIds) => Effect.sync(() => record("deleteLibrarySkills", [...skillIds])),
   readGithub: (link) =>
     githubReader.read(link).pipe(Effect.mapError((error) => new SkillMarketplaceFailure({ cause: error.cause }))),
   listInstalled: () => Effect.succeed([]),
@@ -2954,6 +2981,9 @@ const emailService = createEmailService({
   cipher: emailCipher,
   onChanged: () => {
     for (const listener of agentEventListeners) listener({ type: "email-changed" });
+  },
+  onSyncChanged: (accounts) => {
+    for (const listener of agentEventListeners) listener({ type: "email-sync-changed", accounts });
   },
   generateText: (request) => {
     dictationPrompts.push(request.prompt);
@@ -4522,6 +4552,58 @@ try {
         isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", backupModels }]),
       [summary(adminSet), summary(readBack)],
     );
+    const effortCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const effortOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises agent-backup-model-effort-v1 to a protocol 10 peer only",
+      list(field(effortCompatibility.body, "capabilities")).includes(AGENT_BACKUP_MODEL_EFFORT_CAPABILITY) &&
+        effortOlder.status === 200 &&
+        !list(field(effortOlder.body, "capabilities")).includes(AGENT_BACKUP_MODEL_EFFORT_CAPABILITY),
+      [summary(effortCompatibility), summary(effortOlder)],
+    );
+    const withEfforts = {
+      automatic: true,
+      order: [
+        { provider: "codex", model: "gpt-5.5", reasoningEffort: "high" },
+        { provider: "claude", model: "claude-opus-4-5", providerAccountId: "a0123456789abcdef" },
+      ],
+    };
+    const effortSet = await call("POST", AGENT_BACKUP_MODELS_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", backupModels: withEfforts },
+      capabilities: [...backupCapabilities, AGENT_BACKUP_MODEL_EFFORT_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const effortRead = await call("POST", AGENT_BACKUP_MODELS_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      capabilities: [...backupCapabilities, AGENT_BACKUP_MODEL_EFFORT_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "an admin sets an effort on a backup model and reads it back",
+      effortSet.status === 200 &&
+        isDeepStrictEqual(effortRead.body, { backupModels: withEfforts, usageLimitReturn: null }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", backupModels: withEfforts }]),
+      [summary(effortSet), summary(effortRead)],
+    );
+    const reordered = { automatic: false, order: [backupModels.order[1], backupModels.order[0]] };
+    const olderSave = await call("POST", AGENT_BACKUP_MODELS_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", backupModels: reordered },
+      capabilities: backupCapabilities,
+    });
+    const keptEfforts = {
+      automatic: false,
+      order: [withEfforts.order[1], withEfforts.order[0]],
+    };
+    check(
+      "a peer without agent-backup-model-effort-v1 reorders the backup models and the host keeps their efforts",
+      olderSave.status === 200 &&
+        isDeepStrictEqual(olderSave.body, { backupModels: keptEfforts, usageLimitReturn: null }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", backupModels: keptEfforts }]),
+      summary(olderSave),
+    );
     const ada = agents.find((item) => item.id === "agent-ada");
     const usageLimitReturn = {
       provider: "claude" as const,
@@ -4715,13 +4797,14 @@ try {
         TEAM_PROTOCOL_V1_WEBSOCKET,
         `openbot-token.${bobToken}`,
       ]);
-      const state = { declared: false, changed: 0, credits: 0, marked: false };
+      const state = { declared: false, changed: 0, credits: 0, emailSync: 0, marked: false };
       const waiters = new Set<() => void>();
       socket.addEventListener("message", (message) => {
         const value = JSON.parse(String(message.data));
         if (isDynamicRecord(value) && value.type === "chat-colors-changed") state.declared = true;
         if (isDynamicRecord(value) && value.type === "host-turn-limits-changed") state.changed++;
         if (isDynamicRecord(value) && value.type === "openbot-credits-changed") state.credits++;
+        if (isDynamicRecord(value) && value.type === "email-sync-changed") state.emailSync++;
         if (isDynamicRecord(value) && value.type === "library-folders-changed") state.marked = true;
         for (const wake of waiters) wake();
       });
@@ -4788,6 +4871,20 @@ try {
         creditsOlder.state.credits === 0,
       JSON.stringify({ listening: creditsListening.state, older: creditsOlder.state }),
     );
+    const syncListening = await openTurnLimitsSocket([EMAIL_SYNC_CAPABILITY]);
+    const syncOlder = await openTurnLimitsSocket([EMAIL_CAPABILITY]);
+    const syncStatus = { accountId: "e2e-email-account", loaded: 3, total: 20, retryAt: null };
+    for (const listener of agentEventListeners) listener({ type: "email-sync-changed", accounts: [syncStatus] });
+    const syncHeard = await syncListening.until(() => syncListening.state.emailSync === 1);
+    for (const listener of agentEventListeners) listener({ type: "library-folders-changed" });
+    const syncOlderMarked = await syncOlder.until(() => syncOlder.state.marked);
+    syncListening.socket.close();
+    syncOlder.socket.close();
+    check(
+      "email sync progress reaches a member socket that has email-sync-v1, and not a socket with only email-v1",
+      syncListening.ready && syncOlder.ready && syncHeard && syncOlderMarked && syncOlder.state.emailSync === 0,
+      JSON.stringify({ listening: syncListening.state, older: syncOlder.state }),
+    );
     const reloaded = new HostTurnLimitsPreferenceStore(hostTurnLimitsPath, () => 8);
     await runCauseEffect(reloaded.load());
     const chosen = { turnLimit: 32, automaticTurnLimit: 8, agentTaskLimit: 8, defaultAgentTaskLimit: 4 };
@@ -4832,9 +4929,12 @@ try {
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     check(
-      "the host advertises email-v1 to a protocol 10 peer only",
-      list(field(compatibility.body, "capabilities")).includes(EMAIL_CAPABILITY) &&
-        !list(field(older.body, "capabilities")).includes(EMAIL_CAPABILITY),
+      "the host advertises email-v1, email-sync-v1 and email-order-v1 to a protocol 10 peer only",
+      [EMAIL_CAPABILITY, EMAIL_SYNC_CAPABILITY, EMAIL_ORDER_CAPABILITY].every(
+        (capability) =>
+          list(field(compatibility.body, "capabilities")).includes(capability) &&
+          !list(field(older.body, "capabilities")).includes(capability),
+      ),
       [summary(compatibility), summary(older)],
     );
     const unsupported = await call("POST", EMAIL_ROUTES.overview, {
@@ -4954,6 +5054,7 @@ try {
       directory: emailDirectory,
       cipher: emailCipher,
       onChanged: () => {},
+      onSyncChanged: () => {},
       generateText: () => Effect.succeed(""),
     });
     const reloadedOverview = await Effect.runPromise(reloaded.overview()).finally(() => reloaded.dispose());
@@ -4967,6 +5068,57 @@ try {
         ) &&
         reloadedOverview.tags.some((tag) => tag.id === tagId && tag.name === "E2E follow up"),
       [summary(tagCreate), summary(afterCreate), reloadedOverview.tags],
+    );
+    const secondTag = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "tag-create", name: "E2E waiting", hue: 40 },
+      ...email,
+    });
+    const secondTagId = field(secondTag.body, "id");
+    const tagOrder = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "tag-order", tagIds: [secondTagId, tagId, "tag-none"] },
+      ...email,
+    });
+    const folderOrder = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "folder-order", accountId: "account-none", paths: ["INBOX"] },
+      ...email,
+    });
+    const invalidOrder = await Promise.all([
+      call("POST", EMAIL_ROUTES.apply, { token: bobToken, json: { kind: "tag-order", tagIds: "x" }, ...email }),
+      call("POST", EMAIL_ROUTES.apply, {
+        token: bobToken,
+        json: { kind: "folder-order", accountId: "account-none", paths: ["INBOX", "INBOX"] },
+        ...email,
+      }),
+    ]);
+    const afterOrder = await call("POST", EMAIL_ROUTES.overview, { token: adaToken, json: {}, ...email });
+    const reorderedService = createEmailService({
+      directory: emailDirectory,
+      cipher: emailCipher,
+      onChanged: () => {},
+      onSyncChanged: () => {},
+      generateText: () => Effect.succeed(""),
+    });
+    const reorderedOverview = await Effect.runPromise(reorderedService.overview()).finally(() =>
+      reorderedService.dispose(),
+    );
+    check(
+      "a member orders the tags, the host drops unknown tags, keeps the order on disk, and refuses a bad order",
+      tagOrder.status === 200 &&
+        field(tagOrder.body, "ok") === true &&
+        isDeepStrictEqual(field(afterOrder.body, "order", "tags"), [secondTagId, tagId]) &&
+        isDeepStrictEqual(reorderedOverview.order?.tags, [secondTagId, tagId]) &&
+        field(folderOrder.body, "ok") === false &&
+        invalidOrder.every((reply) => reply.status === 400),
+      [summary(tagOrder), summary(folderOrder), summary(afterOrder), invalidOrder.map(summary)],
+    );
+    check(
+      "the email overview has a sync status for each account",
+      Array.isArray(field(afterCreate.body, "sync")) &&
+        list(field(afterCreate.body, "sync")).length === list(field(afterCreate.body, "accounts")).length,
+      summary(afterCreate),
     );
     const memberEnhance = await call("POST", EMAIL_ROUTES.enhance, {
       token: bobToken,
@@ -8433,6 +8585,66 @@ try {
         field(install.body, "skillId") === skillId &&
         isDeepStrictEqual(callsOf("installSkill").slice(installsBefore), [[{ agentId: "agent-ada", skillId }]]),
       { oldClient: summary(oldClient), install: summary(install) },
+    );
+  }
+
+  {
+    const v10 = { protocol: TEAM_PROTOCOL_V10, capabilities: [SKILL_LIBRARY_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises skill-library-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(SKILL_LIBRARY_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(SKILL_LIBRARY_CAPABILITY),
+    );
+
+    const listed = await call("POST", SKILL_LIBRARY_ROUTES.list, { ...v10, token: adaToken, json: {} });
+    check(
+      "an admin lists the skill library with the agents that have each skill",
+      listed.status === 200 &&
+        isDeepStrictEqual(field(listed.body, "skills"), [
+          {
+            id: LIBRARY_SKILL_ID,
+            name: "Invoice follow-up",
+            description: "Drafts a reminder for unpaid invoices.",
+            agentIds: ["agent-ada", "agent-pi"],
+          },
+        ]),
+      summary(listed),
+    );
+
+    const deletesBefore = callsOf("deleteLibrarySkills").length;
+    const noCapability = await call("POST", SKILL_LIBRARY_ROUTES.delete, {
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [],
+      token: adaToken,
+      json: { skillIds: [LIBRARY_SKILL_ID] },
+    });
+    const member = await call("POST", SKILL_LIBRARY_ROUTES.delete, {
+      ...v10,
+      token: bobToken,
+      json: { skillIds: [LIBRARY_SKILL_ID] },
+    });
+    const empty = await call("POST", SKILL_LIBRARY_ROUTES.delete, { ...v10, token: adaToken, json: { skillIds: [] } });
+    check(
+      "without the capability a delete gets 400, a member gets 403, an empty list is refused, and nothing is deleted",
+      errorIs(noCapability, 400, sourceText("error.team.skillsUnsupported")) &&
+        errorIs(member, 403, sourceText("error.team.adminRequired")) &&
+        empty.status >= 400 &&
+        callsOf("deleteLibrarySkills").length === deletesBefore,
+      { noCapability: summary(noCapability), member: summary(member), empty: summary(empty) },
+    );
+
+    const deleted = await call("POST", SKILL_LIBRARY_ROUTES.delete, {
+      ...v10,
+      token: adaToken,
+      json: { skillIds: [LIBRARY_SKILL_ID] },
+    });
+    check(
+      "an admin deletes a skill from the skill library",
+      deleted.status === 200 &&
+        isDeepStrictEqual(callsOf("deleteLibrarySkills").slice(deletesBefore), [[[LIBRARY_SKILL_ID]]]),
+      summary(deleted),
     );
   }
 

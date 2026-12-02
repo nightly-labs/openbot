@@ -684,6 +684,25 @@ export const messages = {
   "marketplace.skills.dialog.full": "Beceri sınırına ulaşıldı",
   "marketplace.skills.dialog.unread": "Beceriler okunamadı",
   "marketplace.skills.local.gone": "Şu anda hiçbir ajanda bu beceri yok.",
+  "marketplace.skills.library.deleteTitle": "Kitaplıktan sil",
+  "marketplace.skills.library.deleteDescription":
+    "Bu beceriyi beceri kitaplığından siler. Ona sahip ajanlar da onu kaybeder.",
+  "marketplace.skills.library.confirmTitle": '"{name}" silinsin mi?',
+  "marketplace.skills.library.confirmDescription": "Bu, beceriyi beceri kitaplığından siler. Geri alınamaz.",
+  "marketplace.skills.library.confirm": "Beceriyi sil",
+  "marketplace.skills.library.removedFrom": { one: "{count} ajandan kaldırılır", other: "{count} ajandan kaldırılır" },
+  "marketplace.skills.library.unused": "Hiçbir ajanda değil",
+  "marketplace.skills.library.selectAll": "Tümünü seç",
+  "marketplace.skills.library.deleteCount": { one: "{count} sil", other: "{count} sil" },
+  "marketplace.skills.library.select": "{name} seç",
+  "marketplace.skills.library.toDelete": "Silinecek beceriler",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "{count} beceri silinsin mi?",
+    other: "{count} beceri silinsin mi?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Hiçbir ajanda bu beceriler yok. Bu, onları beceri kitaplığından siler. Geri alınamaz.",
+  "marketplace.skills.library.confirmMany": { one: "{count} beceriyi sil", other: "{count} beceriyi sil" },
 
   "marketplace.notice.agentAdded": "{name} eklendi.",
   "marketplace.notice.agentUpdated": "{name} güncellendi.",
