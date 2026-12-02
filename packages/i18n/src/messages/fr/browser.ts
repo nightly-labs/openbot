@@ -178,8 +178,9 @@ export const messages = {
   "browser.signIn.windowClosed":
     "La fenêtre de connexion est fermée. Sélectionnez Terminé pour envoyer la connexion, ou ouvrez à nouveau la fenêtre.",
   "browser.signIn.reopen": "Ouvrir la fenêtre de connexion",
+  "browser.signIn.restart": "Recommencer",
   "browser.signIn.sending": "Envoi vers {server}…",
-  "browser.signIn.sent": "Connecté à {site} sur {server}",
+  "browser.signIn.sent": "Connexion à {site} envoyée à {server}",
   "browser.signIn.notFound":
     "OpenBot n’a trouvé aucune connexion pour {site}. Connectez-vous dans la fenêtre, puis sélectionnez Terminé.",
   "browser.signIn.failed": "OpenBot n’a pas pu envoyer la connexion.",

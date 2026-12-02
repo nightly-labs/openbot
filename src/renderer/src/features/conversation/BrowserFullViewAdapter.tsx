@@ -140,6 +140,7 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
               pending={current().pending}
               error={current().error}
               onReopen={() => localSignIn.reopen(current().tabId, current().url)}
+              onRestart={() => localSignIn.restart(current().tabId)}
               onCancel={localSignIn.cancel}
               onDone={localSignIn.finish}
             />

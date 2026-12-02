@@ -10,6 +10,7 @@ export interface BrowserLocalSignInDialogProps {
   pending: boolean;
   error?: string | undefined;
   onReopen: () => void;
+  onRestart: () => void;
   onCancel: () => void;
   onDone: () => Promise<void>;
 }
@@ -30,7 +31,23 @@ export default function BrowserLocalSignInDialog(props: BrowserLocalSignInDialog
       onCancel={props.onCancel}
       onConfirm={props.onDone}
     >
-      <Show when={!props.windowOpen} fallback={<p>{t("browser.signIn.windowOpen")}</p>}>
+      <Show
+        when={!props.windowOpen}
+        fallback={
+          <>
+            <p>{t("browser.signIn.windowOpen")}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              disabled={props.pending}
+              onClick={() => props.onRestart()}
+            >
+              {t("browser.signIn.restart")}
+            </Button>
+          </>
+        }
+      >
         <p>{t("browser.signIn.windowClosed")}</p>
         <Button variant="outline" size="sm" type="button" disabled={props.pending} onClick={() => props.onReopen()}>
           {t("browser.signIn.reopen")}
