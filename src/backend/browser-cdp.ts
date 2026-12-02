@@ -115,7 +115,7 @@ const PAGE_ANSWER_WAIT_MS = 2_000;
 const PAGE_ANSWER_RETRY_MS = 100;
 const MAX_CONTROL_LABELS = 4;
 const INTERACTIVE_CONTENT_SELECTOR =
-  'a[href], area[href], button, details, embed, iframe, input:not([type="hidden"]), select, textarea, summary, audio[controls], video[controls], [contenteditable=""], [contenteditable="true" i]';
+  'a[href], area[href], button, details, embed, iframe, input:not([type="hidden"]), select, textarea, summary, audio[controls], video[controls], [contenteditable=""], [contenteditable="true" i], [tabindex]:not([tabindex^="-"]), [role="link" i], [role="button" i], [role="checkbox" i], [role="radio" i], [role="switch" i], [role="menuitem" i], [role="tab" i], [role="option" i], [role="combobox" i], [role="textbox" i]';
 const MAX_RESULT_BYTES = 64 * 1024;
 const DOCUMENT_ID_PROPERTY = "__openbot_browser_document_id__";
 const MAX_SNAPSHOT_FRAMES = 12;
@@ -3737,7 +3737,10 @@ export class BrowserCdpEngine {
         "Runtime.callFunctionOn",
         {
           objectId,
-          functionDeclaration: `function(limit) { return Array.from(this.labels ?? []).slice(0, limit); }`,
+          functionDeclaration: `function(limit) {
+            const checkable = this.localName === 'input' && (this.type === 'checkbox' || this.type === 'radio');
+            return checkable && !this.matches(':disabled') ? Array.from(this.labels ?? []).slice(0, limit) : [];
+          }`,
           arguments: [{ value: MAX_CONTROL_LABELS }],
           returnByValue: false,
         },
