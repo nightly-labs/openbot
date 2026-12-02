@@ -1648,14 +1648,13 @@ export class AttentionRegistry {
 
     const requestId = params.tool === "submit_secret" ? randomUUID() : request.id;
     const reason = getString(args, "reason");
-    const siteAsksForSignIn = this.#browser.listTabs().some((tab) => tab.id === tabId && tab.httpSignIn);
     const takeover: BrowserTakeoverRequest = {
       requestId,
       agentId,
       threadId: publicThreadId,
       turnId,
       tabId,
-      ...(params.tool === "request_takeover" && isOneOf(BROWSER_TAKEOVER_REASONS, reason) && !siteAsksForSignIn
+      ...(params.tool === "request_takeover" && isOneOf(BROWSER_TAKEOVER_REASONS, reason) && !tab.httpSignIn
         ? { reason }
         : {}),
     };

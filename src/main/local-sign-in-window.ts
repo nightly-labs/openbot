@@ -266,7 +266,13 @@ export class LocalSignInWindows {
       if (details.isMainFrame) pending.mainFrameRequestUrl = withoutFragment(details.url);
     });
     contents.on("login", (_event, details, authInfo) => {
-      if (!authInfo.isProxy && details.isRequestForNavigation && details.url === pending.mainFrameRequestUrl)
+      const scheme = authInfo.scheme.toLowerCase();
+      if (
+        !authInfo.isProxy &&
+        (scheme === "basic" || scheme === "digest") &&
+        details.isRequestForNavigation &&
+        details.url === pending.mainFrameRequestUrl
+      )
         pending.siteAsksForSignIn = true;
     });
     contents.on("did-navigate", () => this.#scheduleStorageRead(pending));
