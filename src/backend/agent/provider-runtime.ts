@@ -1235,7 +1235,10 @@ export class ProviderRuntime implements ProviderPort {
   ) {
     return yield* Effect.acquireUseRelease(
       this.#authenticateClient(provider, cli, { interruptibleStart: true }),
-      ({ client }) => this.#refreshUsage(client, model, false),
+      ({ client, account }) =>
+        this.#refreshUsage(client, model, false).pipe(
+          Effect.tap(() => this.#adoptOwnAccount(provider, account, () => !this.#clients.has(provider))),
+        ),
       ({ client }) =>
         client.stop().pipe(Effect.ignore, Effect.andThen(this.#hooks.onClientStopped(client)), Effect.ignore),
     );
@@ -4699,8 +4702,17 @@ export class ProviderRuntime implements ProviderPort {
       return;
     }
     const account = read.success.account;
+    if (account) yield* this.#adoptOwnAccount(provider, account, () => this.#clients.get(provider) === client);
+  });
+
+  readonly #adoptOwnAccount = Effect.fn("ProviderRuntime.adoptOwnAccount")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+    account: NonNullable<AccountReadResult["account"]>,
+    isCurrent: () => boolean,
+  ) {
     const current = this.#accounts.get(provider);
-    if (!account || !current || this.#clients.get(provider) !== client || !accountChanged(current, account)) return;
+    if (!current || !isCurrent() || !accountChanged(current, account)) return;
     this.#accounts.set(provider, account);
     this.#forgetUsage(provider);
     this.#setStatus({
