@@ -715,6 +715,12 @@ export function createRendererForwarders({
     sendToRenderer(window, IPC_ENDPOINTS.auth.ownerTransfersChanged);
   }
 
+  function forwardExtensionSignInRequestsChanged(): void {
+    const window = getMainWindow();
+    if (!window || window.isDestroyed()) return;
+    sendToRenderer(window, IPC_ENDPOINTS.auth.extensionSignInRequestsChanged);
+  }
+
   return {
     closeChatNotifications,
     forwardAgentEvent,
@@ -748,6 +754,7 @@ export function createRendererForwarders({
     forwardAttachmentImportProgress,
     forwardInstanceTransferUploadProgress,
     forwardOwnerTransfersChanged,
+    forwardExtensionSignInRequestsChanged,
   };
 }
 

@@ -23,6 +23,13 @@ import type {
 } from "./credits";
 import type { CustomServerCheckoutRequest, CustomServerCheckoutResult } from "./custom-server-plans";
 import type {
+  ExtensionSignInAnswer,
+  ExtensionSignInAnswerInput,
+  ExtensionSignInDenial,
+  ExtensionSignInDenyInput,
+  ExtensionSignInRequests,
+} from "./extension-sign-in";
+import type {
   CreateHostedServerInput,
   DeleteHostedServerInput,
   HostedServerCatalog,
@@ -602,10 +609,12 @@ import type { SidebarLayoutAction, SidebarLayoutSnapshot } from "./ipc-sidebar-l
 import type { SetSidebarPinsInput, SidebarPinsSnapshot } from "./ipc-sidebar-pins";
 import type {
   CreateLocalSkillInput,
+  DeleteLibrarySkillsInput,
   HostSkillLearning,
   InstalledSkill,
   InstallLocalSkillInput,
   InstallSkillInput,
+  LibrarySkill,
   LocalSkillRevisionInput,
   MarketplaceSkillDetail,
   MarketplaceSkillPage,
@@ -1591,8 +1600,17 @@ export const IPC_ENDPOINTS = {
     listOwnerTransfers: request<undefined, OwnerTransfer[]>()("auth:list-owner-transfers"),
     acceptOwnerTransfer: request<string, AcceptedOwnerTransfer>()("auth:accept-owner-transfer"),
     declineOwnerTransfer: request<string, void>()("auth:decline-owner-transfer"),
+    listExtensionSignInRequests: request<undefined, ExtensionSignInRequests>()("auth:list-extension-sign-in-requests"),
+    answerExtensionSignInRequest: request<ExtensionSignInAnswerInput, ExtensionSignInAnswer>()(
+      "auth:answer-extension-sign-in-request",
+    ),
+    denyExtensionSignInRequest: request<ExtensionSignInDenyInput, ExtensionSignInDenial>()(
+      "auth:deny-extension-sign-in-request",
+    ),
+    unsnoozeExtensionSignIn: request<undefined, void>()("auth:unsnooze-extension-sign-in"),
     event: event<CentralAuthState>()("auth:event"),
     ownerTransfersChanged: event<undefined>()("auth:owner-transfers-changed"),
+    extensionSignInRequestsChanged: event<undefined>()("auth:extension-sign-in-requests-changed"),
   },
   update: {
     getStatus: request<undefined, UpdateStatus>()("update:get-status"),
@@ -2056,6 +2074,10 @@ export const IPC_ENDPOINTS = {
       "agent:admin:set-skill-enabled",
     ),
     readGithubSkills: scopedRequest<string, GithubSkillSource, "required">()("agent:admin:read-github-skills"),
+    listLibrarySkills: scopedQuery<LibrarySkill[], "required">()("agent:admin:list-library-skills"),
+    deleteLibrarySkills: scopedRequest<DeleteLibrarySkillsInput, void, "required">()(
+      "agent:admin:delete-library-skills",
+    ),
     addMarketplaceAgent: scopedRequest<InstallMarketplaceAgentInput, AddedAgent, "required">()(
       "agent:admin:add-marketplace-agent",
     ),

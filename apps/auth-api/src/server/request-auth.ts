@@ -7,7 +7,7 @@ import { Effect } from "effect";
 import { isAccessToken } from "./access-tokens";
 import { type AccountAnalytics, createAccountAnalytics } from "./account-analytics";
 import { AccountAttribution } from "./account-attribution";
-import { withAccountLiveCredits } from "./account-live";
+import { accountLiveStore, withAccountLiveCredits } from "./account-live";
 import { adminTokenMatches } from "./admin-token";
 import { AgentMarketplace, AgentMarketplaceError } from "./agent-marketplace";
 import { AgentTemplates } from "./agent-templates";
@@ -36,6 +36,7 @@ import {
   createOwnerTransferEmailDelivery,
   createTeamInviteEmailDelivery,
 } from "./email-delivery";
+import { ExtensionSignInError, ExtensionSignInService } from "./extension-sign-in";
 import {
   COUNT_FEEDBACK,
   DELETE_EARLIER_FEEDBACK_DAYS,
@@ -145,6 +146,30 @@ export function requestCompanySignIn(): CompanySignInService {
     joinServer: (hostId, userId, options) => remote().joinByCompanySignIn(hostId, userId, options),
     sessionTruth: sessionTruth(bindings, schedule),
   });
+}
+
+export function requestExtensionSignIn(): ExtensionSignInService {
+  const bindings = requireWorkerBindings(env);
+  const allowances = sourceIpAllowances(bindings);
+  const live = accountLiveStore(bindings);
+  return new ExtensionSignInService(bindings, {
+    issueCode: (userId, input) => requestCompanySignIn().issueBrowserExtensionCode(userId, input),
+    allowStartIp: allowances.signIn,
+    allowPollIp: allowances.ticket,
+    notify: (userId) =>
+      Effect.sync(() => {
+        if (live) schedule(live.signInRequests(userId));
+      }),
+  });
+}
+
+export function extensionSignInErrorResponse(error: unknown): Response {
+  if (error instanceof ExtensionSignInError) {
+    const response = apiError(error.status, error.code, error.message);
+    if (error.retryAfterSeconds !== undefined) response.headers.set("Retry-After", String(error.retryAfterSeconds));
+    return response;
+  }
+  return authErrorResponse(error);
 }
 
 export function companySignInErrorResponse(error: unknown): Response {
