@@ -236,6 +236,13 @@ const LISTEN_TRAITS: Record<VoiceModelId, ListenTraits> = {
     speed: 4,
     grade: tiers([["A−", ["th"]]]),
   },
+  "lomasub-open": {
+    description: "settings.voice.model.lomasub.description",
+    badge: null,
+    isNew: true,
+    speed: 3,
+    grade: tiers([["A", ["th"]]]),
+  },
   "whisper-turbo": {
     description: "settings.voice.model.whisper.description",
     badge: null,

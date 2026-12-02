@@ -766,6 +766,7 @@ export const messages = {
   "settings.voice.model.bark.description": "速度快。仅支持英语。输出大多为小写，标点很少。",
   "settings.voice.model.whisper.description": "速度较慢。支持约 100 种语言，可以设置所说的语言。",
   "settings.voice.model.cohere.description": "速度较慢，支持 14 种语言，需手动指定语言。约占用 4 GB 内存。",
+  "settings.voice.model.lomasub.description": "仅支持泰语。基于泰语语音训练。比 Whisper 更小、更快。",
   "settings.voice.model.size": "需下载 {size}",
   "settings.voice.model.failed": "下载已中止。请检查网络连接后重试。",
   "settings.voice.model.progressLabel": "{name} 下载中",

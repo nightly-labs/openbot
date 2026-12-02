@@ -61,6 +61,7 @@ export const LOCAL_VOICE_MODEL_IDS = [
   "qwen3-asr-0.6b",
   "sense-voice-small",
   "zipformer-thai",
+  "lomasub-open",
 ] as const;
 export type LocalVoiceModelId = (typeof LOCAL_VOICE_MODEL_IDS)[number];
 
@@ -188,6 +189,15 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
     bytes: 160_908_963,
     supportsLanguage: false,
     livePreview: true,
+  },
+  {
+    kind: "local",
+    id: "lomasub-open",
+    name: "Lomasub Open (Thai)",
+    bytes: 298_933_530,
+    supportsLanguage: false,
+    languages: ["th"],
+    livePreview: false,
   },
   {
     kind: "cloud",
@@ -355,6 +365,7 @@ export function defaultVoiceSettings(locale: string): VoiceSettings {
   const code = locale.toLowerCase().split(/[-_]/u)[0] ?? "";
   const language = WHISPER_LANGUAGE_ALIASES[code] ?? code;
   if (!isOneOf(WHISPER_LANGUAGES, language) || isOneOf(PARAKEET_TDT_LANGUAGES, language)) return DEFAULT_VOICE_SETTINGS;
+  if (language === "th") return { modelId: "lomasub-open", language: "th", preferredLanguages: null };
   return { modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE, preferredLanguages: null };
 }
 
@@ -472,7 +483,8 @@ export function isPreferredVoiceLanguages(value: unknown): value is readonly Whi
 export function modelLanguage(model: VoiceModelInfo, language: VoiceLanguage): VoiceLanguage {
   const languages = model.languages;
   if (!languages) return language;
-  return languages.find((candidate) => candidate === language) ?? "en";
+  const fallback = languages.includes("en") ? "en" : (languages[0] ?? "en");
+  return languages.find((candidate) => candidate === language) ?? fallback;
 }
 
 export const SPEECH_MODEL_ID = "supertonic-3";
