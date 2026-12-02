@@ -24,12 +24,14 @@
 !macroend
 
 !macro openBotStartRestoredApp
+  ReadRegStr $1 SHCTX "${INSTALL_REGISTRY_KEY}" InstallLocation
   ${if} ${isUpdated}
   ${andIf} ${isForceRun}
-  ${andIf} ${FileExists} "$installationDir\${APP_EXECUTABLE_FILENAME}"
-  ${andIf} ${FileExists} "$installationDir\resources\app.asar"
+  ${andIf} $1 != ""
+  ${andIf} ${FileExists} "$1\${APP_EXECUTABLE_FILENAME}"
+  ${andIf} ${FileExists} "$1\resources\app.asar"
     HideWindow
-    ${StdUtils.ExecShellAsUser} $0 "$installationDir\${APP_EXECUTABLE_FILENAME}" "open" ""
+    ${StdUtils.ExecShellAsUser} $0 "$1\${APP_EXECUTABLE_FILENAME}" "open" ""
   ${endIf}
 !macroend
 
