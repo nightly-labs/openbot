@@ -70,6 +70,7 @@ function createSlowStep() {
 export function App() {
   const [session, setSession] = createSignal<ExtensionSession | null>(null);
   const [login, setLogin] = createSignal<CentralAuthState>({ status: "loading" });
+  const [apiAccessMissing, setApiAccessMissing] = createSignal(false);
   let emailStart: { email: string; key: string; at: number } | null = null;
   let openTracked = false;
   const sessionCheck = createSlowStep();
@@ -89,6 +90,7 @@ export function App() {
 
   async function checkSession() {
     setLogin({ status: "loading" });
+    setApiAccessMissing(false);
     sessionCheck.start();
     const saved = await readSession();
     if (!saved) {
@@ -109,10 +111,14 @@ export function App() {
       setSession(current);
       trackOpened(true);
       void identify(current);
-    } catch {
+    } catch (error) {
+      setApiAccessMissing(error instanceof SignInIssue && error.accessMissing);
       setLogin({
         status: "error",
-        issue: { code: "auth_api_unavailable", message: sourceText("error.auth.serviceUnavailable") },
+        issue:
+          error instanceof SignInIssue
+            ? error.issue
+            : { code: "auth_api_unavailable", message: sourceText("error.auth.serviceUnreachable") },
       });
     }
   }
@@ -176,6 +182,7 @@ export function App() {
           <Show when={login().status !== "loading" || sessionCheck.slow()}>
             <SignInScreen
               login={login()}
+              apiAccessMissing={apiAccessMissing()}
               onRetry={checkSession}
               onRequestEmailCode={requestCode}
               onVerifyEmailCode={verify}

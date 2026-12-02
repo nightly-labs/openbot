@@ -5,14 +5,34 @@ import { SIGN_IN_FAILURE_CODES, type SignInFailureCode } from "./analytics";
 import { decodeUser, deviceId, type ExtensionSession } from "./extension-storage";
 
 export const ACCOUNT_API_URL = import.meta.env.VITE_OPENBOT_API_URL;
+export const ACCOUNT_API_HOST = new URL(ACCOUNT_API_URL).host;
 
+const ACCOUNT_API_ACCESS = { origins: [`${new URL(ACCOUNT_API_URL).origin}/*`] };
 const REQUEST_TIMEOUT_MS = 20_000;
 const DEVICE_NAME = "Chrome extension";
 
 export class SignInIssue extends Error {
-  constructor(readonly issue: CentralAuthIssue) {
+  constructor(
+    readonly issue: CentralAuthIssue,
+    readonly accessMissing = false,
+  ) {
     super(issue.message);
   }
+}
+
+export function requestAccountApiAccess(): Promise<boolean> {
+  return chrome.permissions.request(ACCOUNT_API_ACCESS).catch(() => false);
+}
+
+async function unreachable(): Promise<SignInIssue> {
+  const accessMissing = !(await chrome.permissions.contains(ACCOUNT_API_ACCESS).catch(() => true));
+  return new SignInIssue(
+    {
+      code: "auth_api_unavailable",
+      message: currentText().t("extension.signIn.unreachable", { host: ACCOUNT_API_HOST }),
+    },
+    accessMissing,
+  );
 }
 
 export interface EmailChallenge {
@@ -36,6 +56,8 @@ export async function accountRequest(
     },
     ...(init.body ? { body: JSON.stringify(init.body) } : {}),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  }).catch(async (error: unknown) => {
+    throw error instanceof TypeError ? await unreachable() : error;
   });
   return { response, body: await readBody(response) };
 }
