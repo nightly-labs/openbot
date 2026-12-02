@@ -96,14 +96,14 @@ const applyRules = Effect.fn("EmailWatcher.applyRules")(function* (
     Effect.gen(function* () {
       const validity = String(mailbox.uidValidity);
       const afterUid = seen?.validity === validity ? seen.uid : 0;
-      if (rules.length === 0) return { validity, uid: Math.max(afterUid, mailbox.uidNext - 1) } satisfies SeenInbox;
+      if (rules.length === 0 && afterUid === 0) return { validity, uid: mailbox.uidNext - 1 } satisfies SeenInbox;
       const found = yield* session.call((client) =>
         client.search(afterUid > 0 ? { uid: `${afterUid + 1}:*` } : { all: true }, { uid: true }),
       );
       const uids = newUids(found || [], afterUid);
       const reached: SeenInbox = { validity, uid: Math.max(afterUid, uids[0] ?? 0, mailbox.uidNext - 1) };
       const destinationOf = senderMatches(rules);
-      if (uids.length === 0) return reached;
+      if (uids.length === 0 || rules.length === 0) return reached;
       for (const batch of batches(uids)) {
         const fetched = yield* session.call((client) =>
           client.fetchAll(batch, { uid: true, envelope: true }, { uid: true }),

@@ -123,7 +123,8 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   `catchAll`, the same search for an address on the domain; else the primary address.
 - A watcher keeps one more connection in IDLE on the inbox (NOOP every 2 minutes when the server has
   no IDLE). After an event it waits 1 s, so that a burst of events makes one load. New mail applies
-  the sender rules; the rules `SEARCH` runs only when the account has rules. New mail, an expunge and
+  the sender rules. The first pass of a connection without rules takes the newest UID from the
+  `SELECT` and does not search; after that, new mail searches only the UIDs after the last seen UID. New mail, an expunge and
   a flag change load the cached inbox pages again and send `email-changed` when they changed. After
   a failure it waits 30 s, and doubles the wait up to 5 minutes.
 - A list without search fetches the UIDs and flags of the newest 50 messages by sequence number, not
@@ -132,8 +133,10 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   such as "too many connections" or "rate limit" start a cooldown of the account (`email-throttle.ts`).
   The cooldown is 1 minute, or the wait that the server gives, and it doubles at each new throttle up
   to 15 minutes. A success after the cooldown resets it. During a cooldown the pool opens no new
-  connection, the sync skips the account, and the watcher waits until the cooldown ends. A throttle
-  maps to `server`, so the account does not show a sign-in error.
+  connection, the sync skips the account and the pages left in a running sync, and the watcher
+  waits until the cooldown ends. A throttle maps to `server`, so the account does not show a sign-in
+  error. The text match does not apply to a failure with the response code `AUTHENTICATIONFAILED`:
+  wrong credentials stay a sign-in error.
 - Errors map to `EmailErrorCode`. The message is a catalog key. Server text never reaches the user
   or the log.
 

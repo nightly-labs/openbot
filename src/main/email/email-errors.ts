@@ -140,7 +140,9 @@ function failureText(record: FailureRecord): string {
 
 function isThrottle(record: FailureRecord): boolean {
   if (THROTTLE_CODES.has(record.code)) return true;
-  if (THROTTLE_RESPONSE_CODES.has(record.serverResponseCode.toUpperCase())) return true;
+  const responseCode = record.serverResponseCode.toUpperCase();
+  if (THROTTLE_RESPONSE_CODES.has(responseCode)) return true;
+  if (responseCode === "AUTHENTICATIONFAILED") return false;
   return THROTTLE_TEXT_PATTERN.test([record.responseText, record.response, record.message].join(" "));
 }
 

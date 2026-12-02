@@ -263,8 +263,14 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
     );
   }
 
+  function syncPage(input: EmailPageInput): Effect.Effect<boolean> {
+    return Effect.suspend(() =>
+      options.paused(input.accountId) ? Effect.succeed(false) : revalidate(pages, pageKey(input), loadPage(input)),
+    );
+  }
+
   function revalidatePages(inputs: readonly EmailPageInput[], concurrency: number): Effect.Effect<boolean[]> {
-    return Effect.forEach(inputs, (input) => revalidate(pages, pageKey(input), loadPage(input)), { concurrency });
+    return Effect.forEach(inputs, syncPage, { concurrency });
   }
 
   function inboxPages(accountId: string): EmailPageInput[] {
@@ -293,7 +299,7 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
     let loaded = 0;
     setProgress(accountId, { loaded, total });
     const counted = (input: EmailPageInput) =>
-      Effect.tap(revalidate(pages, pageKey(input), loadPage(input)), () =>
+      Effect.tap(syncPage(input), () =>
         Effect.sync(() => {
           loaded += 1;
           if (progress.has(accountId)) setProgress(accountId, { loaded, total });
@@ -497,7 +503,9 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
         pending.clear();
         planned.clear();
         restored.clear();
+        const hadProgress = progress.size > 0;
         progress.clear();
+        if (hadProgress) options.progressed();
         readAt = 0;
         syncedAt = 0;
         savedRevision = revision();
