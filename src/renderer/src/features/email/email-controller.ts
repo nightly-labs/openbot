@@ -10,6 +10,7 @@ import {
   type EmailMessageRef,
   type EmailOverview,
   type EmailSendInput,
+  type EmailSyncStatus,
   type EmailTag,
   type EmailThreadSummary,
 } from "@openbot/contracts/ipc";
@@ -238,6 +239,8 @@ interface EmailMemory {
 }
 
 const memories = new WeakMap<EmailHost, Map<string, EmailMemory>>();
+const syncToastId = (serverId: string, accountId: string) => `email-sync-${serverId}-${accountId}`;
+const limitToastId = (serverId: string, accountId: string) => `email-limit-${serverId}-${accountId}`;
 
 function savedMemory(host: EmailHost, serverId: string): EmailMemory | undefined {
   const saved = memories.get(host);
@@ -256,7 +259,7 @@ function restoredData(memory: EmailMemory | undefined): EmailData {
 }
 
 export function createEmailController(host: EmailHost, canManage: () => boolean, serverId: string): EmailModel {
-  const { t, errorMessage } = useText();
+  const { t, format, errorMessage } = useText();
   const memory = savedMemory(host, serverId);
   const [data, setData] = createStore<EmailData>(restoredData(memory));
   const pending = new Map<PendingEdit, number | null>();
@@ -278,6 +281,9 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
   let disposed = false;
   let changeTimer: ReturnType<typeof setTimeout> | undefined;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  let syncStatus: readonly EmailSyncStatus[] = [];
+  let syncShown = new Set<string>();
+  const limitShown = new Map<string, string>();
 
   const item = (key: string) => snapshot(data.threads).find((entry) => entry.key === key);
   const folderName = (accountId: string, path: string) => folderLabel(data.overview, accountId, path) || path;
@@ -504,6 +510,7 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
       if (disposed || run !== overviewRun) return false;
       overlayOverview(overview, run);
       let placeChanged = false;
+      if (overview.sync) syncStatus = overview.sync;
       setData((draft) => {
         draft.overview = overview;
         draft.failed = false;
@@ -512,6 +519,7 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
           placeChanged = true;
         }
       });
+      showSync();
       return placeChanged;
     } catch (error) {
       if (disposed || run !== overviewRun) return false;
@@ -657,7 +665,70 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
     entry.timer = setTimeout(() => deliver(entry), UNDO_SEND_MS);
   }
 
+  function showLoading(status: EmailSyncStatus, address: string): boolean {
+    if (status.total === 0) return false;
+    toast.loading(t("email.toast.syncTitle", { address }), {
+      id: syncToastId(serverId, status.accountId),
+      description: t("email.toast.syncProgress", {
+        loaded: format.number(status.loaded),
+        total: format.number(status.total),
+      }),
+      duration: Number.POSITIVE_INFINITY,
+    });
+    return true;
+  }
+
+  function showLimit(status: EmailSyncStatus, address: string): void {
+    const id = limitToastId(serverId, status.accountId);
+    const retryAt = status.retryAt;
+    const wait = retryAt === null ? 0 : Date.parse(retryAt) - Date.now();
+    if (retryAt === null || !(wait > 0)) {
+      if (limitShown.delete(status.accountId)) toast.dismiss(id);
+      return;
+    }
+    if (limitShown.get(status.accountId) === retryAt) return;
+    limitShown.set(status.accountId, retryAt);
+    toast.warning(t("email.toast.limitedTitle", { address }), {
+      id,
+      description: t("email.toast.limitedRetry", {
+        time: format.date(new Date(retryAt), { hour: "numeric", minute: "2-digit" }),
+      }),
+      duration: wait,
+    });
+  }
+
+  function showSync(): void {
+    if (disposed) return;
+    const loading = new Set<string>();
+    const listed = new Set<string>();
+    for (const status of syncStatus) {
+      const address = accountById(data.overview, status.accountId)?.address;
+      if (address === undefined) continue;
+      listed.add(status.accountId);
+      if (showLoading(status, address)) loading.add(status.accountId);
+      showLimit(status, address);
+    }
+    for (const accountId of syncShown) if (!loading.has(accountId)) toast.dismiss(syncToastId(serverId, accountId));
+    for (const accountId of limitShown.keys())
+      if (!listed.has(accountId)) {
+        limitShown.delete(accountId);
+        toast.dismiss(limitToastId(serverId, accountId));
+      }
+    syncShown = loading;
+  }
+
+  function hideSync(): void {
+    for (const accountId of syncShown) toast.dismiss(syncToastId(serverId, accountId));
+    for (const accountId of limitShown.keys()) toast.dismiss(limitToastId(serverId, accountId));
+    syncShown = new Set();
+    limitShown.clear();
+  }
+
   const stop = host.onChanged(changed);
+  const stopSync = host.onSync((accounts) => {
+    syncStatus = accounts;
+    showSync();
+  });
   window.addEventListener("pagehide", deliverAll);
   onCleanup(() => {
     window.removeEventListener("pagehide", deliverAll);
@@ -666,6 +737,8 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
     clearTimeout(changeTimer);
     clearTimeout(searchTimer);
     stop();
+    stopSync();
+    hideSync();
     const saved = remembered();
     if (saved) saveMemory(host, serverId, saved);
   });

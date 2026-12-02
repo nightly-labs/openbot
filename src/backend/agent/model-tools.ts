@@ -1,4 +1,5 @@
 import type {
+  AgentBackupModelChoice,
   AgentBackupModels,
   AgentModelChoice,
   AgentModelOption,
@@ -338,10 +339,14 @@ export function agentAccountSetup(agent: AgentSummary) {
     model: model.model,
     providerAccountId: model.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID,
   });
+  const backup = (model: AgentBackupModelChoice) => ({
+    ...choice(model),
+    ...(model.reasoningEffort === undefined ? {} : { reasoningEffort: model.reasoningEffort }),
+  });
   return {
     providerAccountId: agent.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID,
     backupModels: agent.backupModels
-      ? { automatic: agent.backupModels.automatic, order: agent.backupModels.order.map(choice) }
+      ? { automatic: agent.backupModels.automatic, order: agent.backupModels.order.map(backup) }
       : null,
     usageLimitReturn: agent.usageLimitReturn
       ? {
@@ -370,8 +375,8 @@ export function requestedBackupModels(
   own: AgentModelChoice,
 ): AgentBackupModels | null {
   if (request === null) return null;
-  const order: AgentModelChoice[] = [];
-  for (const { provider, model, providerAccountId } of request.order) {
+  const order: AgentBackupModelChoice[] = [];
+  for (const { provider, model, providerAccountId, reasoningEffort } of request.order) {
     const rows = accounts(provider);
     const accountId = listedAccountId(provider, providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID, rows);
     if (rows ? !rows.some((account) => account.id === accountId) : accountId !== DEFAULT_PROVIDER_ACCOUNT_ID) {
@@ -380,11 +385,12 @@ export function requestedBackupModels(
       );
     }
     const account = accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: accountId };
-    const listed = requestedToolModel({ provider, model }, modelsOf({ provider, ...account }));
-    const choice: AgentModelChoice = {
+    const listed = requestedToolModel({ provider, model, reasoningEffort }, modelsOf({ provider, ...account }));
+    const choice: AgentBackupModelChoice = {
       provider,
       model: listed?.id ?? model,
       ...account,
+      ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
     };
     if (![own, ...order].some((other) => sameAgentModelChoice(other, choice))) order.push(choice);
   }
