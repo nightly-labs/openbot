@@ -630,6 +630,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "جارٍ الإنشاء",
   "settings.hostedServers.state.starting": "جارٍ البدء",
   "settings.hostedServers.state.restoring": "جارٍ استعادة البيانات",
+  "settings.hostedServers.state.moving": "جارٍ النقل إلى {plan}",
   "settings.hostedServers.state.running": "قيد التشغيل",
   "settings.hostedServers.state.stopping": "جارٍ الإيقاف",
   "settings.hostedServers.state.stopped": "متوقف",

@@ -1,8 +1,14 @@
-import { type NearWalletDesktopApi, type NearWalletStatus, NO_NEAR_WALLET } from "@openbot/contracts/ipc";
+import {
+  LOCAL_SERVER_ID,
+  type NearWalletDesktopApi,
+  type NearWalletStatus,
+  NO_NEAR_WALLET,
+} from "@openbot/contracts/ipc";
 import type { NearWalletActions } from "@openbot/ui/features/vault/VaultNearWallet";
 import { createStore } from "solid-js";
+import { serverNearWalletApi } from "../near-wallet-port";
 
-export function createNearWalletStore(api: () => NearWalletDesktopApi = () => window.openbot.nearWallet) {
+export function createNearWalletStore(api: () => NearWalletDesktopApi = () => serverNearWalletApi(LOCAL_SERVER_ID)) {
   const [state, setState] = createStore<{ status: NearWalletStatus }>({ status: structuredClone(NO_NEAR_WALLET) });
   let request = 0;
 
@@ -40,6 +46,7 @@ export function createNearWalletStore(api: () => NearWalletDesktopApi = () => wi
       if (current === request) show(status);
     },
     subscribe: () => api().onChanged(show),
+    reset: () => show(structuredClone(NO_NEAR_WALLET)),
   };
 }
 

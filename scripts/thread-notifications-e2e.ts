@@ -13,6 +13,7 @@ import type {
   ConversationSnapshot,
 } from "@openbot/contracts/ipc";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
+import { NOTIFICATION_SEALED_LIMIT } from "@openbot/contracts/notification-relay";
 import {
   TEAM_BOOTSTRAP_CAPABILITIES,
   TEAM_CURRENT_CAPABILITIES,
@@ -31,7 +32,11 @@ import {
   LIVE_ACTIVITY_SECRET_BYTES,
   liveActivityKeys,
 } from "@openbot/team-client/live-activity-seal";
-import { type PushNotificationContent, pushNotificationKeys } from "@openbot/team-client/push-notification-seal";
+import {
+  openPushNotification,
+  type PushNotificationContent,
+  pushNotificationKeys,
+} from "@openbot/team-client/push-notification-seal";
 import { Effect } from "effect";
 import {
   liveActivityRoute,
@@ -168,13 +173,15 @@ function readTask(agentId: string, taskId: string): ConversationSnapshot {
   };
 }
 
+let mainMessages: ConversationPage["messages"] = [];
+
 function mainPage(): ConversationPage {
   return {
     agentId: AGENT,
     threadId: MAIN_THREAD,
     activeTurnId: null,
     revision: 1,
-    messages: [],
+    messages: mainMessages,
     references: {},
     pageInfo: { hasOlder: false, olderCursor: null },
   };
@@ -746,6 +753,129 @@ try {
     assert.equal(await sideThreadDestination(target(null), unread, 1_000), null);
     return { loads };
   });
+
+  await step(
+    "iPhone main-chat replies carry sealed preview metadata, shorten CJK to fit, and fall back when oversized",
+    async () => {
+      liveActivity.remove(IPHONE);
+      registerAndroid(NEW_PHONE, newCapabilities);
+      const createdAt = "2026-11-29T18:00:00.000Z";
+      mainMessages = [
+        {
+          id: "main-msg-1",
+          turnId: "preview-turn-1",
+          author: "assistant",
+          text: "Hello **world** from main chat.",
+          createdAt,
+          status: "completed",
+        },
+      ];
+      const fromFirst = sent.length;
+      events.emit("event", turn(MAIN_THREAD, "preview-turn-1"));
+      await waitFor("iPhone and Android main reply pushes", () => (sent.length >= fromFirst + 2 ? true : null));
+      const firstBatch = sent.slice(fromFirst);
+      const iosFirst = firstBatch.find((request) => request.push.sessionId === IPHONE);
+      const androidFirst = firstBatch.find((request) => request.push.sessionId === NEW_PHONE);
+      assert.ok(iosFirst, "No iPhone push for main reply.");
+      assert.ok(androidFirst, "No Android push for main reply.");
+      const iosOpened = openPushNotification(iosFirst.push.sealed, SERVER, pushNotificationKeys(secretOf(IPHONE)));
+      assert.ok(iosOpened, "openPushNotification failed to open iPhone push.");
+      assert.equal(iosOpened.previewText, "Hello **world** from main chat.");
+      assert.equal(iosOpened.messageId, "main-msg-1");
+      assert.equal(iosOpened.createdAt, createdAt);
+      const androidOpened = opened(androidFirst);
+      assert.equal(androidOpened.previewText, undefined);
+      assert.equal(androidOpened.messageId, undefined);
+      assert.equal(androidOpened.createdAt, undefined);
+
+      const fromSide = sent.length;
+      events.emit("event", sideTurn("side-turn-preview"));
+      await waitFor(
+        "side thread push",
+        () => sent.slice(fromSide).find((request) => request.push.sessionId === IPHONE) ?? null,
+      );
+      const sideIos = sent.slice(fromSide).find((request) => request.push.sessionId === IPHONE);
+      assert.ok(sideIos);
+      assert.equal(opened(sideIos).previewText, undefined);
+
+      mainMessages = [
+        {
+          id: "main-msg-cjk",
+          turnId: "preview-turn-cjk",
+          author: "assistant",
+          text: "漢".repeat(1_500),
+          createdAt,
+          status: "completed",
+        },
+      ];
+      const fromCjk = sent.length;
+      events.emit("event", turn(MAIN_THREAD, "preview-turn-cjk"));
+      const cjkIos = await waitFor(
+        "CJK iPhone push",
+        () => sent.slice(fromCjk).find((request) => request.push.sessionId === IPHONE) ?? null,
+      );
+      assert.ok(cjkIos.push.sealed.length <= NOTIFICATION_SEALED_LIMIT);
+      const cjkOpened = opened(cjkIos);
+      assert.ok(cjkOpened.previewText);
+      assert.ok(cjkOpened.previewText.endsWith("…"));
+      assert.ok(cjkOpened.previewText.length > 100);
+      assert.equal(cjkOpened.previewTruncated, true);
+      assert.equal(cjkOpened.messageId, "main-msg-cjk");
+      assert.equal(cjkOpened.createdAt, createdAt);
+
+      mainMessages = [
+        {
+          id: "main-msg-ellipsis",
+          turnId: "preview-turn-ellipsis",
+          author: "assistant",
+          text: "Wait for it…",
+          createdAt,
+          status: "completed",
+        },
+      ];
+      const fromEllipsis = sent.length;
+      events.emit("event", turn(MAIN_THREAD, "preview-turn-ellipsis"));
+      const ellipsisIos = await waitFor(
+        "ellipsis iPhone push",
+        () => sent.slice(fromEllipsis).find((request) => request.push.sessionId === IPHONE) ?? null,
+      );
+      const ellipsisOpened = opened(ellipsisIos);
+      assert.equal(ellipsisOpened.previewText, "Wait for it…");
+      assert.equal(ellipsisOpened.previewTruncated, undefined);
+
+      const originalName = agent.name;
+      agent.name = "A".repeat(2_500);
+      mainMessages = [
+        {
+          id: "main-msg-drop",
+          turnId: "preview-turn-drop",
+          author: "assistant",
+          text: "Reply with oversized title.",
+          createdAt,
+          status: "completed",
+        },
+      ];
+      try {
+        const fromDrop = sent.length;
+        events.emit("event", turn(MAIN_THREAD, "preview-turn-drop"));
+        const dropIos = await waitFor(
+          "fallback iPhone push",
+          () => sent.slice(fromDrop).find((request) => request.push.sessionId === IPHONE) ?? null,
+        );
+        assert.ok(dropIos.push.sealed.length <= NOTIFICATION_SEALED_LIMIT);
+        const dropOpened = opened(dropIos);
+        assert.equal(dropOpened.previewText, undefined);
+        assert.equal(dropOpened.previewTruncated, undefined);
+        assert.equal(dropOpened.messageId, undefined);
+        assert.equal(dropOpened.createdAt, undefined);
+      } finally {
+        agent.name = originalName;
+        mainMessages = [];
+        phones.remove(NEW_PHONE);
+      }
+      return { cjkPreviewChars: cjkOpened.previewText.length, cjkSealedChars: cjkIos.push.sealed.length };
+    },
+  );
 
   passed = true;
 } catch (error) {

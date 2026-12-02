@@ -57,6 +57,8 @@ interface RelayRun {
   toolAnswer: string;
   serverPid: number;
   serverRunningAfterClose: boolean;
+  helperPid: number;
+  helperRunningAfterClose: boolean;
   closeMs: number;
 }
 
@@ -82,6 +84,7 @@ const report: Report = JSON.parse(readFileSync(REPORT, "utf8"));
 if (report.failure) throw new Error(report.failure);
 
 const treeEnds = (run: CodexRun) => report.platform !== "win32" || !run.grandchildRunningAfterStop;
+const relayTreeEnds = (run: RelayRun) => report.platform !== "win32" || !run.helperRunningAfterClose;
 const checks: Array<[string, boolean]> = [
   ["Electron exited cleanly", exitCode === 0],
   ["one launcher host started", report.hostStarts === 1],
@@ -94,8 +97,13 @@ const checks: Array<[string, boolean]> = [
   ["Codex stop with no launcher ends the process tree on Windows", treeEnds(report.codex.direct)],
   ["an MCP tool call through the launcher gets its answer", report.relay.launcher.serverPid > 0],
   ["relay close through the launcher ends the MCP server", !report.relay.launcher.serverRunningAfterClose],
+  [
+    "relay close through the launcher ends the MCP server's child processes on Windows",
+    relayTreeEnds(report.relay.launcher),
+  ],
   ["an MCP tool call with no launcher gets its answer", report.relay.direct.serverPid > 0],
   ["relay close with no launcher ends the MCP server", !report.relay.direct.serverRunningAfterClose],
+  ["relay close with no launcher ends the MCP server's child processes on Windows", relayTreeEnds(report.relay.direct)],
 ];
 
 for (const [name, passed] of checks) logger.info(`${passed ? "pass" : "FAIL"}  ${name}`);

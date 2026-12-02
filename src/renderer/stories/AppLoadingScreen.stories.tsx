@@ -81,6 +81,28 @@ export const StartRestoring: Story = {
     />
   ),
 };
+export const StartMoving: Story = {
+  render: () => (
+    <ServerConnectionNotice
+      name="My server"
+      phase="waking"
+      start={{ step: "move_copy", startedAt: Date.now() - 2 * 60_000, movingTo: "standard" }}
+      initial
+      onRetry={() => {}}
+    />
+  ),
+};
+export const MovingReconnect: Story = {
+  render: () => (
+    <ServerConnectionNotice
+      name="My server"
+      phase="waking"
+      start={{ step: "move_save", startedAt: Date.now() - 40_000, movingTo: "pro" }}
+      initial={false}
+      onRetry={() => {}}
+    />
+  ),
+};
 export const StartRateLimited: Story = {
   render: () => (
     <ServerConnectionNotice

@@ -6,7 +6,7 @@ import {
   limitedQuoteText,
   serializeChatTagReference,
 } from "@openbot/contracts/chat-tag-references";
-import { isNarrationItemId } from "@openbot/contracts/conversation-narration";
+import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
 import {
   AUTOMATIC_VOICE_LANGUAGE,
   customProviderOfModel,
@@ -139,6 +139,7 @@ const CHAT_GLIDE_OPEN_DELAY_MS = 600;
 const MEDIA_SETTLE_MS = 150;
 const MEDIA_LAYOUT_EVENTS = ["load", "error", "loadedmetadata"] as const;
 const SENT_MESSAGE_PIN_MS = 400;
+const SENT_MESSAGE_CHECK_DELAYS_MS = [3_000, 10_000] as const;
 const NEW_ROWS_LIMIT = 8;
 const ANSWER_START_GAP_PX = 16;
 const WAITING_QUESTION_CARD = '.question-prompt-bubble:not([data-state="done"])';
@@ -358,6 +359,7 @@ export function createConversationViewScope(props: ConversationProps) {
     openWorkspaceFile,
     openWorkspaceFolder,
     openWorkspaceFolderEntry,
+    openPreviewPageFile,
     previewQuoteId,
     previewFileKey,
     previewWorkspaceAgentId,
@@ -868,6 +870,48 @@ export function createConversationViewScope(props: ConversationProps) {
       if (target && sent) pendingSends.settle(target, drawnIds);
     },
   );
+  const missingSentMessageIds = createMemo(() => {
+    const drawnIds = drawnHostIds();
+    return currentPendingSends()
+      .filter((send) => send.state === "sent" && (!send.queued || send.late))
+      .flatMap((send) => {
+        const messageId = sentMessageId(send);
+        return messageId && !drawnIds.has(messageId) ? [messageId] : [];
+      })
+      .join("\n");
+  });
+  createEffect(
+    () => ({
+      missing: missingSentMessageIds(),
+      agentId: untrack(() => currentTarget()?.agentId),
+      readMissing: untrack(() => props.onSentMessageMissing),
+    }),
+    ({ missing, agentId, readMissing }) => {
+      if (!missing || !agentId || !readMissing) return;
+      const messageIds = missing.split("\n");
+      const timers = SENT_MESSAGE_CHECK_DELAYS_MS.map((delay) =>
+        window.setTimeout(() => readMissing(agentId, messageIds), delay),
+      );
+      return () => {
+        for (const timer of timers) window.clearTimeout(timer);
+      };
+    },
+  );
+  const ownSendTimes = createMemo<ReadonlyMap<string, number>>((previous = new Map()) => {
+    const sent = currentPendingSends().flatMap((send) => {
+      const messageId = sentMessageId(send);
+      return messageId && !previous.has(messageId) ? [[messageId, Date.parse(send.createdAt)] as const] : [];
+    });
+    return sent.length ? new Map([...previous, ...sent]) : previous;
+  });
+  const arrivalPlacedSendIds = createMemo(
+    () =>
+      new Set(
+        currentPendingSends()
+          .filter((send) => !send.queued && (send.state === "sending" || send.state === "sent"))
+          .map((send) => `${PENDING_SEND_ID_PREFIX}${send.clientMessageId}`),
+      ),
+  );
   const scroll = createScrollStore({
     props,
     drawLatestFirst: () => !chatSearchOpen(),
@@ -875,6 +919,8 @@ export function createConversationViewScope(props: ConversationProps) {
     setMarkingRead,
     setComposerError: setScopedComposerError,
     pendingMessages,
+    arrivalPlacedSendIds,
+    ownSendTimes,
     handedOverRowKeys,
     elements: {
       scrollElement: () => scrollElement,
@@ -2772,7 +2818,7 @@ export function createConversationViewScope(props: ConversationProps) {
       submit: (draft, target, submittedSnapshot, voice) =>
         actions.submitMessage(draft, target, submittedSnapshot, voice),
       serverOnline: () => props.server?.kind !== "remote" || props.server.state === "online",
-      progressUpdate: (message) => !channel && isNarrationItemId(message.id, props.agent?.provider),
+      progressUpdate: (message) => !channel && isProgressBubbleItemId(message.id, props.agent?.provider),
       keepsRecording: !channel,
       inChannel: Boolean(channel),
     });
@@ -2972,6 +3018,7 @@ export function createConversationViewScope(props: ConversationProps) {
     openWorkspaceFile,
     openWorkspaceFolder,
     openWorkspaceFolderEntry,
+    openPreviewPageFile,
     previewQuoteId,
     previewFileKey,
     previewWorkspaceAgentId,

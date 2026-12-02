@@ -1,4 +1,4 @@
-import { parseBillingSessionUrl, parseBillingState } from "@openbot/contracts/billing";
+import { parseBillingPlanChangePreview, parseBillingSessionUrl, parseBillingState } from "@openbot/contracts/billing";
 import { parseBillingDetails } from "@openbot/contracts/billing-details";
 import { type CreditMediaCatalog, parseCreditMediaCatalog } from "@openbot/contracts/credit-media";
 import {
@@ -60,6 +60,25 @@ export function createWebBillingCalls(
     openPortal: (portal) => openStripe("v1/me/billing/portal", JSON.stringify(portal)),
     async buyStorage(storage) {
       const state = await request("v1/me/billing/storage", parseBillingState, JSON.stringify(storage));
+      if (!state) throw new Error(currentText().sourceText("error.billing.invalidResponse"));
+      return state;
+    },
+    async previewPlanChange(change) {
+      const preview = await request(
+        "v1/me/billing/plan/preview",
+        parseBillingPlanChangePreview,
+        JSON.stringify(change),
+      );
+      if (!preview) throw new Error(currentText().sourceText("error.billing.invalidResponse"));
+      return preview;
+    },
+    async changePlan(change) {
+      const state = await request("v1/me/billing/plan", parseBillingState, JSON.stringify(change));
+      if (!state) throw new Error(currentText().sourceText("error.billing.invalidResponse"));
+      return state;
+    },
+    async requestPlanMove(move) {
+      const state = await request("v1/me/billing/plan/move", parseBillingState, JSON.stringify(move));
       if (!state) throw new Error(currentText().sourceText("error.billing.invalidResponse"));
       return state;
     },

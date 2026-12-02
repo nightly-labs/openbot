@@ -217,6 +217,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "ממתין לתשלום",
   "mobile.server.hosted.state.setup": "בהגדרה",
   "mobile.server.hosted.state.restoring": "משחזר נתונים",
+  "mobile.server.hosted.state.moving": "עובר",
   "mobile.server.hosted.state.starting": "מתחיל",
   "mobile.server.hosted.state.running": "פועל",
   "mobile.server.hosted.state.stopped": "נעצר",

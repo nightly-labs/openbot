@@ -68,6 +68,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "Girdi gerekiyor. {question}",
   "prompt.mediaApproval.imageTitle": "Görsel oluştur",
   "prompt.mediaApproval.videoTitle": "Video oluştur",
+  "prompt.mediaApproval.allowed": "İzin verildi",
+  "prompt.mediaApproval.denied": "Reddedildi",
   "prompt.mediaApproval.imageModel": "Görsel modeli",
   "prompt.mediaApproval.videoModel": "Video modeli",
   "prompt.mediaApproval.duration": "Süre",

@@ -108,7 +108,7 @@ export const messages = {
   "browser.secret.failed": "לא ניתן להשלים את הבקשה. יש לבדוק את החיבור ולנסות שוב.",
   "browser.secret.ended": "בקשת ההתחברות הזו הסתיימה. צריך לבקש מהסוכן לנסות שוב.",
   "browser.secret.vaultSkip.agentScript":
-    "OpenBot לא השתמש בפרטי ההתחברות השמורים כי הסוכן הריץ סקריפט בדף הזה. כדי להשתמש בהם, צריך לבקש מהסוכן לטעון מחדש את הדף ולנסות שוב.",
+    "OpenBot לא השתמש בפרטי ההתחברות השמורים כי סוכן הריץ סקריפט באתר הזה. כדי להשתמש בהם, צריך לסגור את הכרטיסיות האחרות של האתר הזה, ואז לבקש מהסוכן לטעון מחדש את הדף ולנסות שוב.",
   "browser.secret.vaultSkip.fieldKind": "OpenBot לא השתמש בפרטי ההתחברות השמורים כי הסוכן בחר שדה שגוי בדף.",
   "browser.secret.vaultSkip.loginChoice":
     "OpenBot לא השתמש בפרטי התחברות שמורים כי הסוכן לא בחר אף אחד מפרטי ההתחברות השמורים לאתר הזה. צריך לומר לסוכן באיזה חשבון להשתמש.",
@@ -182,7 +182,7 @@ export const messages = {
   "browser.signIn.windowClosed": "חלון ההתחברות סגור. יש לבחור ב״סיום״ כדי לשלוח את ההתחברות, או לפתוח את החלון שוב.",
   "browser.signIn.reopen": "פתיחת חלון ההתחברות",
   "browser.signIn.sending": "שולח אל {server}…",
-  "browser.signIn.sent": "התחברת אל {site} ב-{server}",
+  "browser.signIn.sent": "ההתחברות אל {site} נשלחה אל {server}",
   "browser.signIn.notFound": "OpenBot לא מצא התחברות אל {site}. יש להתחבר בחלון ואז לבחור ב״סיום״.",
   "browser.signIn.failed": "OpenBot לא הצליח לשלוח את ההתחברות.",
   "browser.httpSignIn.title": "התחברות אל {site}",

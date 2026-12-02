@@ -625,6 +625,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "Wird erstellt",
   "settings.hostedServers.state.starting": "Wird gestartet",
   "settings.hostedServers.state.restoring": "Wiederherstellung",
+  "settings.hostedServers.state.moving": "Umzug auf {plan}",
   "settings.hostedServers.state.running": "Läuft",
   "settings.hostedServers.state.stopping": "Wird gestoppt",
   "settings.hostedServers.state.stopped": "Gestoppt",

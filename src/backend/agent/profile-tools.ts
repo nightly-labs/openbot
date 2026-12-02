@@ -16,6 +16,7 @@ import {
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import { z } from "zod";
+import { agentFoldersArgument } from "./agent-folders-tool";
 
 const AVATAR_HUE_NAMES = {
   0: "red",
@@ -72,6 +73,11 @@ export const createAgentToolSchema = z
       .enum(AGENT_REASONING_EFFORTS)
       .describe(
         "An effort of the model from list_models. Omit for your own effort when the new agent gets your model, else the model's default.",
+      )
+      .optional(),
+    folders: agentFoldersArgument
+      .describe(
+        "Absolute paths of folders on the computer that runs OpenBot that the new agent can change. The owner approves them on a card.",
       )
       .optional(),
   })
@@ -208,6 +214,7 @@ export const PROFILE_TOOL_NAMES: ReadonlySet<string> = new Set([
   "update_profile",
   "update_agents",
   "set_browser_profile",
+  "add_agent_folders",
   "set_commit_co_author",
   "delete_agent",
 ]);

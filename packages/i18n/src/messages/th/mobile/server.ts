@@ -213,6 +213,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "รอการชำระเงิน",
   "mobile.server.hosted.state.setup": "กำลังตั้งค่า",
   "mobile.server.hosted.state.restoring": "กำลังกู้คืนข้อมูล",
+  "mobile.server.hosted.state.moving": "กำลังย้าย",
   "mobile.server.hosted.state.starting": "กำลังเริ่ม",
   "mobile.server.hosted.state.running": "กำลังทำงาน",
   "mobile.server.hosted.state.stopped": "หยุดแล้ว",

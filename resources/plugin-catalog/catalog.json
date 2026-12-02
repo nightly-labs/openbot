@@ -219,6 +219,12 @@
       "detailSha256": "0f046745727ede2b63de200dd5618a4b2dd0896111ade094d4136582be2aee1d"
     },
     {
+      "slug": "openpanel",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "3daf887014e6129b22f7a1a7405fd4dd2e7e0302e0b8944e7bde39072dd39e39"
+    },
+    {
       "slug": "airtable",
       "version": "1.0.1",
       "featured": false,

@@ -573,6 +573,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "创建中",
   "settings.hostedServers.state.starting": "启动中",
   "settings.hostedServers.state.restoring": "正在恢复数据",
+  "settings.hostedServers.state.moving": "正在迁移到 {plan}",
   "settings.hostedServers.state.running": "运行中",
   "settings.hostedServers.state.stopping": "停止中",
   "settings.hostedServers.state.stopped": "已停止",

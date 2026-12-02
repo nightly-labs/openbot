@@ -13,6 +13,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Cause, Context, Effect, Exit, Fiber, Layer, ManagedRuntime, Schema, Scope, Semaphore } from "effect";
 import { isNoUpdateAnswer } from "../agent/routine-quiet-runs";
 import type { MessagingPostFailure } from "../messaging/messaging-threads";
+import { WhatsAppPostNeedsConfirmation } from "../messaging/messaging-types";
 import type { RoutineResultOutgoing, RoutineResultStore } from "./routine-result-store";
 
 const logger = createOpenBotLogger("routine-results");
@@ -164,6 +165,7 @@ class RoutineResults extends Context.Service<RoutineResults, RoutineResultsShape
           const result = yield* dependencies
             .post(item.destination.connectionId, item.destination.placeId, item.text)
             .pipe(
+              Effect.provideService(WhatsAppPostNeedsConfirmation, true),
               Effect.onExit((exit) =>
                 Exit.isSuccess(exit)
                   ? Effect.void

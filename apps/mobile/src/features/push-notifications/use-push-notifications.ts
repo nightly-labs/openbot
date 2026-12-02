@@ -31,6 +31,8 @@ import type { MobileServer } from "@/features/workspace/model/workspace-types";
 import { isAndroid } from "@/shared/lib/platform";
 import { usePushEnvironment } from "@/shared/lib/push-environment";
 import { currentLocale, useText } from "@/shared/lib/text";
+import { drainPushNotificationInbox } from "./push-notification-inbox";
+import type { PushNotificationPreview } from "./push-notification-inbox-model";
 import { pushNotificationsNative as native } from "./push-notifications-native";
 
 interface PushNotificationsInput {
@@ -40,6 +42,7 @@ interface PushNotificationsInput {
   post(serverId: string, path: string, body: TeamProtocolV2Json): Promise<unknown>;
   supportsPush(serverId: string): boolean;
   supportsThreads(serverId: string): boolean;
+  onPushPreviews?(previews: readonly PushNotificationPreview[]): void;
 }
 
 const RETRY_MS = 30_000;
@@ -92,6 +95,7 @@ export function usePushNotifications({
   post,
   supportsPush,
   supportsThreads,
+  onPushPreviews,
 }: PushNotificationsInput): void {
   const preference = usePushNotificationPreference();
   const synced = useSyncedNotificationLevels((state) => state.servers);
@@ -104,6 +108,8 @@ export function usePushNotifications({
   const registered = useRef(new Map<string, { key: string; removed: boolean; threads: boolean | null }>());
   const postRef = useRef(post);
   postRef.current = post;
+  const onPushPreviewsRef = useRef(onPushPreviews);
+  onPushPreviewsRef.current = onPushPreviews;
   const queues = useRef(new Map<string, Promise<void>>());
   const enqueue = useCallback((serverId: string, run: () => Promise<void>) => {
     queues.current.set(
@@ -133,6 +139,14 @@ export function usePushNotifications({
     if (native && foreground) void loadPushNotificationPreference().catch(() => undefined);
     if (foreground) logUnopened();
   }, [foreground]);
+
+  useEffect(() => {
+    if (!native || isAndroid || !foreground || !secret) return;
+    try {
+      const previews = drainPushNotificationInbox(secret);
+      if (previews.length) onPushPreviewsRef.current?.(previews);
+    } catch {}
+  }, [foreground, secret]);
 
   useEffect(() => {
     const push = native;

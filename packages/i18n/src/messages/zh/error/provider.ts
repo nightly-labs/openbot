@@ -438,6 +438,8 @@ export const messages = {
     "Claude Code 找不到此聊天已保存的会话。OpenBot 已带着聊天记录开启新的 Claude Code 会话，请重试。",
   "error.provider.opencodeSessionMissing":
     "OpenCode 找不到此聊天已保存的会话。OpenBot 已带着聊天记录开启新的 OpenCode 会话，请重试。",
+  "error.provider.sessionTurnLimit":
+    "模型服务在一个会话中只允许固定的轮数，此聊天已达到上限。OpenBot 已带着聊天记录开启新的 {provider} 会话，请重试。",
   "error.provider.grokSignIn": "请运行 `grok login`，或设置 XAI_API_KEY 以使用 Grok。",
   "error.provider.acpSignInNoStart": "服务商没有启动，所以无法开始登录。请重试，或重新启动 OpenBot。",
   "error.provider.acpSignInTimedOut": "登录超时。",
@@ -503,6 +505,7 @@ export const messages = {
   "error.provider.useSettingsReadOnly": "无法读取已保存的服务商设置。请先更新 OpenBot 再修改。",
   "error.provider.useChangeFailed": "OpenBot 无法更改服务商设置。",
   "error.provider.accountsUnsupported": "{provider} 只能保存一个账号。",
+  "error.provider.accountPoolUnsupported": "{provider} 不能在多个账号之间分配智能体。请为每个智能体选择账号。",
   "error.provider.accountNeedsConnection": "请先连接 {provider}，再添加其他账号。",
   "error.provider.usageResetUnsupported": "{provider} 无法重置用量上限。",
   "error.provider.signOutUnsupported": "OpenBot 无法断开 {provider} 的登录。",

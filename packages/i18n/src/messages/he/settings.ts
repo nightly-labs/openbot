@@ -600,6 +600,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "נוצר",
   "settings.hostedServers.state.starting": "מתחיל",
   "settings.hostedServers.state.restoring": "משחזר נתונים",
+  "settings.hostedServers.state.moving": "עובר ל-{plan}",
   "settings.hostedServers.state.running": "פועל",
   "settings.hostedServers.state.stopping": "נעצר",
   "settings.hostedServers.state.stopped": "נעצר",

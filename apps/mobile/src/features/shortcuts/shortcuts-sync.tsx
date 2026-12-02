@@ -69,11 +69,16 @@ function ShortcutsDirectorySync({
       "mobile.settings.shortcuts.card.messagePrompt": t("mobile.settings.shortcuts.card.messagePrompt", {
         name: "{name}",
       }),
+      "mobile.settings.shortcuts.card.talk": t("mobile.settings.shortcuts.card.talk", { name: "{name}" }),
       "mobile.settings.shortcuts.send.sent": t("mobile.settings.shortcuts.send.sent"),
       "mobile.settings.shortcuts.send.failed": t("mobile.settings.shortcuts.send.failed"),
       "mobile.settings.shortcuts.send.unconfirmed": t("mobile.settings.shortcuts.send.unconfirmed"),
       "mobile.settings.shortcuts.send.inApp": t("mobile.settings.shortcuts.send.inApp"),
       "mobile.settings.shortcuts.send.openChat": t("mobile.settings.shortcuts.send.openChat"),
+      "mobile.settings.shortcuts.voice.failed": t("mobile.settings.shortcuts.voice.failed"),
+      "mobile.settings.shortcuts.voice.noVoice": t("mobile.settings.shortcuts.voice.noVoice"),
+      "mobile.chat.liveVoice.phase.starting": t("mobile.chat.liveVoice.phase.starting"),
+      "mobile.chat.liveVoice.ended": t("mobile.chat.liveVoice.ended"),
     }),
     [t],
   );

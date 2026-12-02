@@ -4,6 +4,7 @@ import { open } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { AccountLivePresence } from "@openbot/contracts/account-live";
 import { isValidAvatarImage } from "@openbot/contracts/avatar-images";
+import type { BillingPlanId } from "@openbot/contracts/billing";
 import { type InviteLinkOptions, type InviteLinkPayload, parseInviteUrl } from "@openbot/contracts/invite-links";
 import type {
   AgentEvent,
@@ -1559,11 +1560,13 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.#events.setHostStarting(serverId, true);
     this.#webrtcTransport?.setWaitForHost(serverId, true);
     const sleepChanged = this.#connections.setHostedSleep(serverId, "waking");
-    const step = (server && hostedStartStep(server)) ?? this.#connections.statusFor(serverId).hostedStart?.step;
-    if (this.#applyHostedStartStep(serverId, step ?? "machine") || sleepChanged) this.#emitChanged();
+    const known = this.#connections.statusFor(serverId).hostedStart;
+    const step = (server && hostedStartStep(server)) ?? known?.step;
+    const movingTo = server ? server.movingTo : known?.movingTo;
+    if (this.#applyHostedStartStep(serverId, step ?? "machine", movingTo) || sleepChanged) this.#emitChanged();
   }
 
-  #applyHostedStartStep(serverId: string, step: HostedServerStartStep): boolean {
+  #applyHostedStartStep(serverId: string, step: HostedServerStartStep, movingTo?: BillingPlanId): boolean {
     const startedAt = this.#hostedStartAt.get(serverId);
     if (startedAt === undefined) return false;
     if (step !== "openbot") this.#hostedRunningSince.delete(serverId);
@@ -1573,7 +1576,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this.#expireHostedStart(serverId);
       return false;
     }
-    return this.#connections.setHostedStart(serverId, { step, startedAt });
+    return this.#connections.setHostedStart(serverId, { step, startedAt, ...(movingTo ? { movingTo } : {}) });
   }
 
   #scheduleHostedStartRead(serverId: string): void {
@@ -1634,7 +1637,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     }
     if (step === "provider_limit" || status?.state === "stopped")
       yield* Effect.forkIn(hosted.wake(serverId).pipe(Effect.ignore), this.#scope);
-    if (step && this.#applyHostedStartStep(serverId, step)) this.#emitChanged();
+    if (step && this.#applyHostedStartStep(serverId, step, status?.movingTo)) this.#emitChanged();
     if (this.#hostedStartAt.has(serverId)) this.#scheduleHostedStartRead(serverId);
   });
 

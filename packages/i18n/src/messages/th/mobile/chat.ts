@@ -669,4 +669,5 @@ export const messages = {
   "mobile.chat.context.noAuto": "เอเจนต์นี้ไม่บีบอัดบริบทของตัวเอง",
   "mobile.chat.context.lastCompaction": "การบีบอัดล่าสุด: {before} → {after} โทเค็น",
   "mobile.chat.context.unavailable": "แชทนี้ไม่ได้รายงานบริบทในตอนนี้",
+  "mobile.chat.liveVoice.sendNow": "ส่งเลย",
 } as const satisfies PartialTranslation<typeof source>;

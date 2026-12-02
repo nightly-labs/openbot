@@ -602,6 +602,7 @@ export const messages = defineMessages("settings", {
   "settings.hostedServers.state.creating": "Creating",
   "settings.hostedServers.state.starting": "Starting",
   "settings.hostedServers.state.restoring": "Restoring data",
+  "settings.hostedServers.state.moving": "Moving to {plan}",
   "settings.hostedServers.state.running": "Running",
   "settings.hostedServers.state.stopping": "Stopping",
   "settings.hostedServers.state.stopped": "Stopped",

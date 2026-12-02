@@ -1,0 +1,76 @@
+import type { EmailAttachment } from "@openbot/contracts/ipc";
+import { EMAIL_LIMITS } from "@openbot/contracts/ipc";
+import type { FetchMessageObject, MessageStructureObject } from "imapflow";
+import { decodePart, htmlToText } from "./email-text";
+
+export interface TextPart {
+  key: string;
+  html: boolean;
+  encoding: string | undefined;
+  charset: string | undefined;
+}
+
+function partKey(node: MessageStructureObject): string {
+  return node.part ?? "1";
+}
+
+function fileName(node: MessageStructureObject): string {
+  return node.dispositionParameters?.filename ?? node.parameters?.name ?? "";
+}
+
+function isAttachmentNode(node: MessageStructureObject): boolean {
+  const disposition = node.disposition?.toLowerCase();
+  if (disposition === "attachment") return true;
+  const type = node.type.toLowerCase();
+  return Boolean(fileName(node)) && disposition !== "inline" && !type.startsWith("multipart/");
+}
+
+function walk(node: MessageStructureObject, visit: (node: MessageStructureObject) => void): void {
+  visit(node);
+  if (node.type.toLowerCase() === "message/rfc822") return;
+  for (const child of node.childNodes ?? []) walk(child, visit);
+}
+
+export function textPart(structure: MessageStructureObject | undefined): TextPart | null {
+  if (!structure) return null;
+  const bodies: MessageStructureObject[] = [];
+  walk(structure, (node) => {
+    if (!isAttachmentNode(node)) bodies.push(node);
+  });
+  const node =
+    bodies.find((candidate) => candidate.type.toLowerCase() === "text/plain") ??
+    bodies.find((candidate) => candidate.type.toLowerCase() === "text/html");
+  if (!node) return null;
+  return {
+    key: partKey(node),
+    html: node.type.toLowerCase() === "text/html",
+    encoding: node.encoding,
+    charset: node.parameters?.charset,
+  };
+}
+
+export function attachmentsOf(structure: MessageStructureObject | undefined): EmailAttachment[] {
+  if (!structure) return [];
+  const found: EmailAttachment[] = [];
+  walk(structure, (node) => {
+    if (found.length >= EMAIL_LIMITS.attachments || !isAttachmentNode(node)) return;
+    found.push({
+      name: fileName(node).slice(0, EMAIL_LIMITS.fileName),
+      size: Math.max(0, Math.floor(node.size ?? 0)),
+      type: node.type.toLowerCase().slice(0, EMAIL_LIMITS.mimeType),
+    });
+  });
+  return found;
+}
+
+export function hasAttachments(structure: MessageStructureObject | undefined): boolean {
+  return attachmentsOf(structure).length > 0;
+}
+
+export function partText(message: FetchMessageObject, part: TextPart): string | null {
+  const content = message.bodyParts ? [...message.bodyParts.values()][0] : undefined;
+  if (!content) return null;
+  const decoded = (message.binaryParts?.size ?? 0) > 0;
+  const text = decodePart(content, { encoding: part.encoding, charset: part.charset, decoded });
+  return part.html ? htmlToText(text) : text;
+}

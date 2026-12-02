@@ -578,6 +578,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "กำลังสร้าง",
   "settings.hostedServers.state.starting": "กำลังเริ่ม",
   "settings.hostedServers.state.restoring": "กำลังกู้คืนข้อมูล",
+  "settings.hostedServers.state.moving": "กำลังย้ายไปยัง {plan}",
   "settings.hostedServers.state.running": "กำลังทำงาน",
   "settings.hostedServers.state.stopping": "กำลังหยุด",
   "settings.hostedServers.state.stopped": "หยุดแล้ว",

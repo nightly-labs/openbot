@@ -305,6 +305,49 @@
   margin-top: 24px;
 }
 
+.order-form-specs-trigger {
+  display: block;
+}
+
+.order-form-specs {
+  z-index: var(--openbot-layer-tooltip);
+  min-width: 180px;
+  border: 1px solid color-mix(in srgb, var(--openbot-text-primary) 11%, var(--openbot-transparent));
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-surface-raised);
+  padding: var(--openbot-space-2) var(--openbot-space-3);
+  font-size: var(--openbot-text-sm);
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.order-form-specs-list {
+  display: grid;
+  margin: 0;
+}
+
+.order-form-specs-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--openbot-space-6);
+  padding: var(--openbot-space-1-5) 0;
+}
+
+.order-form-specs-row + .order-form-specs-row {
+  border-top: 1px solid color-mix(in srgb, var(--openbot-text-primary) 8%, var(--openbot-transparent));
+}
+
+.order-form-specs-label {
+  color: var(--openbot-text-muted);
+}
+
+.order-form-specs-value {
+  margin: 0;
+  color: var(--openbot-text-primary);
+  font-weight: var(--openbot-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
 .order-form-choice {
   position: relative;
   border: 1px solid var(--openbot-border);

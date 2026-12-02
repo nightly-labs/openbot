@@ -1,5 +1,47 @@
 [
   {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Atualize também para esta versão cada servidor em que você entrou. O limite de agentes, a carteira cripto NEAR, os agentes que continuam sozinhos e muitas das correções abaixo funcionam em um servidor só quando o servidor tem esta versão.",
+      "Entre de novo, uma vez, nos sites que você usa no navegador integrado. A partir de agora, esses logins continuam depois que o OpenBot reinicia ou instala uma atualização."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Use um painel Terminal no painel lateral de um agente local. É um terminal completo que começa na pasta do agente. O shell continua rodando quando você fecha o painel. Ele termina quando você apaga o agente ou fecha o OpenBot.",
+          "Arraste uma aba do painel lateral para mudar a ordem, para movê-la a outro grupo ou para dividir um grupo. Uma zona tracejada mostra onde a aba vai ficar. O painel lateral tem no máximo 3 grupos.",
+          "Defina quantos agentes um servidor pode ter. Proprietários e administradores escolhem de 1 a 500 em Configurações do servidor › Padrões dos agentes › Agentes neste servidor. O padrão continua 100. Enquanto um servidor tiver mais de 100 agentes, os apps do OpenBot de versões anteriores não podem se conectar a ele até serem atualizados.",
+          "Dite na caixa de mensagem do app web. O servidor escreve o texto com o próprio modelo de reconhecimento de voz, que descobre o idioma que você fala. O servidor precisa estar na versão 0.78.0 ou posterior.",
+          "Configure a carteira cripto NEAR de um servidor em que você entrou. Proprietários e administradores fazem isso em Configurações do servidor › Vault › Cripto, no app para computador ou no cliente web. A assinatura com a passkey abre no navegador do seu computador. Os cartões de pagamento dos chats desse servidor também funcionam.",
+          "Mude o plano de um servidor hospedado em Cobrança. Escolha “Alterar plano” no menu do servidor. Um upgrade começa agora, e você paga só pelos dias que faltam no período. Um plano menor começa na renovação. Depois de um upgrade, o servidor passa para uma máquina do novo plano quando ninguém o está usando, ou quando você escolhe “Mover agora”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "“Carregar conteúdo remoto nos chats” volta a ficar ligado por padrão. As páginas dos agentes rodam logo, e imagens, ícones de sites e diagramas nos chats carregam sem clique, como antes da 0.81.0. Se você desligou a configuração, ela continua desligada. Proprietários e administradores podem desligá-la em Configurações do servidor › Geral › Privacidade.",
+          "Um agente silenciado não mostra contagem de não lidas. As respostas não lidas dele não entram nos contadores das pastas, na aba Não lidas, no filtro Não lidas nem no dock de agentes. Perguntas e aprovações continuam aparecendo. Reative as notificações do agente para ver a contagem de novo.",
+          "Um servidor em que você entrou e que já abriu antes mostra os agentes e chats de uma vez quando você troca para ele. O OpenBot carrega os dados novos em segundo plano e não mostra tela de carregamento.",
+          "Um pool de contas não move mais agentes entre contas do Gemini. O Google pode suspender contas que uma ferramenta troca automaticamente. Cada agente do Gemini fica na conta que você escolheu para ele."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Um agente que termina o turno sem resposta agora continua sozinho quando o trabalho não está pronto. Antes, o pedido parava com um aviso e você precisava perguntar de novo.",
+          "Um agente com etapas abertas no plano continua trabalhando enquanto ainda tem etapas pendentes. Antes, ele parava depois de um turno que não marcava uma etapa como concluída, e você precisava enviar uma mensagem ou clicar em “Continuar trabalhando”.",
+          "Um agente cujo tópico espera sua resposta ou aprovação agora aparece em “Precisa de você” na barra lateral. Clique no agente para abrir esse tópico. Antes, só as perguntas do chat principal apareciam ali, e você precisava achar a pergunta na página Tópicos.",
+          "Um chat não volta mais para uma mensagem antiga quando chega uma mensagem nova. Antes, isso acontecia depois de você abrir uma mensagem antiga a partir de uma mensagem fixada, de um resultado de busca, de um link de resposta ou de uma notificação, quando o chat não conseguia mostrá-la. Agora o chat vai para esse lugar uma vez e depois fica onde você está.",
+          "No Windows, o OpenBot não fecha mais depois de algumas redefinições do driver de GPU. Agentes e rotinas continuam. Quando a GPU continua falhando, o OpenBot reinicia uma vez quando os agentes estão ociosos e desenha pela CPU até o próximo início.",
+          "No macOS, o OpenBot não puxa mais você de volta para o seu Space quando você desliza para outro Space ou troca de Space. Antes, o Dynamic Island ou o dock de agentes faziam o macOS voltar para a janela do OpenBot um pouco depois, inclusive em tela cheia.",
+          "O OpenBot não trava mais por segundos após o início quando você tem chats longos. A limpeza em segundo plano dos eventos antigos de chat agora roda em partes curtas e começa 1 minuto depois de o app abrir. O servidor precisa estar nesta versão para receber a correção."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.3",
     "date": "2026-11-30",
     "notices": [

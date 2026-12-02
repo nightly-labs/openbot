@@ -15,7 +15,8 @@ const OUT = join(ROOT, ".openbot-build", "d1-replica-reads-e2e");
 const MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
 const NOW = Date.parse("2026-11-27T13:00:00Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
-const AFTER_ACTIVITY_INTERVAL = NOW + 61 * 60_000;
+const ACTIVITY_INTERVAL_MS = 6 * 60 * 60_000;
+const AFTER_ACTIVITY_INTERVAL = NOW + ACTIVITY_INTERVAL_MS + 60_000;
 const OWN_BOOKMARK = `00000002-00000000-00000000-${"0".repeat(32)}`;
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -131,11 +132,11 @@ async function main() {
     { names: [primaryRead?.name ?? null, desktopRead?.name ?? null], counts: { ...counts } },
   );
 
-  await Effect.runPromise(repository.authenticate("old-token", NOW + 59 * 60_000));
+  await Effect.runPromise(repository.authenticate("old-token", NOW + ACTIVITY_INTERVAL_MS - 60_000));
   const untouched = primary
     .prepare("SELECT last_used_at FROM auth_sessions WHERE id = 'old-session'")
     .get()?.last_used_at;
-  check("a session lookup within one hour of the last activity does not write", untouched === NOW, { untouched });
+  check("a session lookup within 6 hours of the last activity does not write", untouched === NOW, { untouched });
 
   const replicaRead = await Effect.runPromise(repository.authenticate("old-token", AFTER_ACTIVITY_INTERVAL, "replica"));
   check(
@@ -175,7 +176,7 @@ async function main() {
     { writesBeforeBurst, writesAfterBurst: counts.activityWrites },
   );
 
-  const nextInterval = AFTER_ACTIVITY_INTERVAL + 61 * 60_000;
+  const nextInterval = AFTER_ACTIVITY_INTERVAL + ACTIVITY_INTERVAL_MS + 60_000;
   await Effect.runPromise(repository.authenticate("old-token", nextInterval, "replica"));
   const touchedAgain = primary
     .prepare("SELECT last_used_at FROM auth_sessions WHERE id = 'old-session'")

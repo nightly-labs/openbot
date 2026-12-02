@@ -97,6 +97,7 @@ import { customAgentIpcHandlers } from "./ipc/custom-agent-handlers";
 import { customProviderIpcHandlers } from "./ipc/custom-provider-handlers";
 import { registerIpcGroups } from "./ipc/define-ipc-group";
 import { dynamicIslandIpcHandlers } from "./ipc/dynamic-island-handlers";
+import { emailIpcHandlers } from "./ipc/email-handlers";
 import { eventsIpcHandlers } from "./ipc/events-handlers";
 import { githubConnectorIpcHandlers } from "./ipc/github-connector-handlers";
 import { hostAdminIpcHandlers } from "./ipc/host-admin-handlers";
@@ -737,6 +738,8 @@ function registerIpcHandlers({
   signInRelayClient,
   localSignInPages,
   relayedMessagingInstalls,
+  relayedNearSignatures,
+  nearSigningPageOrigin,
   providerRuntimes,
   providerCredentials,
   messaging,
@@ -854,6 +857,7 @@ function registerIpcHandlers({
   workflows,
   workflowGitHub,
   crm,
+  email,
   routineResults,
 }: ApplicationServices): void {
   const getDialogParent = () => windows.getChatWindows().find((window) => window.isFocused()) ?? windowHolder.current;
@@ -965,7 +969,13 @@ function registerIpcHandlers({
     }),
     ...githubConnectorIpcHandlers({ githubConnector, remoteServers, openExternal: openLink }),
     ...linkAccountIpcHandlers({ linkAccount }),
-    ...nearWalletIpcHandlers({ nearWallet }),
+    ...nearWalletIpcHandlers({
+      nearWallet,
+      remoteServers,
+      relayedSignatures: relayedNearSignatures,
+      signingPageOrigin: nearSigningPageOrigin,
+      openExternal: openLink,
+    }),
     ...onePasswordConnectorIpcHandlers({ onePasswordConnector, remoteServers }),
     ...bitwardenConnectorIpcHandlers({ bitwardenConnector, remoteServers }),
     ...passwordManagersIpcHandlers({ passwordManagers, remoteServers, openExternal: openLink }),
@@ -1050,6 +1060,7 @@ function registerIpcHandlers({
       translate: language.translate,
     }),
     ...crmIpcHandlers({ crm, remoteServers }),
+    ...emailIpcHandlers({ email, remoteServers }),
     ...routineResultIpcHandlers({ routineResults, remoteServers }),
     ...channelMemoryIpcHandlers({ service, remoteServers }),
     ...channelRoutineIpcHandlers({ service, remoteServers }),
@@ -1423,10 +1434,20 @@ function takeRendererDeepLink(link: DeepLink | null): RendererDeepLink | null {
 function receiveNearSignature(link: Extract<DeepLink, { kind: "near-signature" }>): void {
   const current = services;
   if (!current) return;
-  if (!current.nearWallet.receiveSignature(link.nonce, link.data)) {
-    logger.warn("A NEAR signature link was not accepted: no signature of this run waits for it.");
+  if (current.nearWallet.receiveSignature(link.nonce, link.data)) {
+    showMainWindowAfterSignature();
     return;
   }
+  void Effect.runPromise(current.relayedNearSignatures.forward(link.nonce, link.data)).then(
+    (accepted) => {
+      if (accepted) showMainWindowAfterSignature();
+      else logger.warn("A NEAR signature link was not accepted: no signature of this run waits for it.");
+    },
+    (error: unknown) => logger.warn("A NEAR signature could not be sent to the server.", { cause: toLogValue(error) }),
+  );
+}
+
+function showMainWindowAfterSignature(): void {
   const window = windowHolder.current;
   if (window && !window.isDestroyed()) showMainWindow(window);
 }

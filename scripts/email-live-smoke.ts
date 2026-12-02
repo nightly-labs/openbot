@@ -1,0 +1,448 @@
+import { randomBytes } from "node:crypto";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import {
+  EMAIL_SECURITY,
+  type EmailAccount,
+  type EmailApplyResult,
+  type EmailChange,
+  type EmailFolder,
+  type EmailListFlag,
+  type EmailMessageRef,
+  type EmailSecurity,
+  type EmailServer,
+  type EmailThreadSummary,
+} from "@openbot/contracts/ipc";
+import { redactText, registerSecretValue } from "@openbot/logging";
+import { Effect } from "effect";
+import { createEmailService } from "../src/main/email/email-service";
+import type { SecretStorageCipher } from "../src/main/secret-storage-cipher";
+
+const OUT = resolve(import.meta.dirname, "../.openbot-build/email-live-smoke");
+const ARRIVAL_TIMEOUT_MS = 120_000;
+const ARRIVAL_POLL_MS = 3_000;
+const CACHED_LIST_MS = 100;
+
+interface Step {
+  name: string;
+  passed: boolean;
+  ms: number;
+  details: string;
+  error?: string;
+}
+
+const cipher: SecretStorageCipher = {
+  canPersist: () => true,
+  encrypt: (value) => Buffer.from(value, "utf8").reverse(),
+  decrypt: (value) => Buffer.from(value).reverse().toString("utf8"),
+};
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not set.`);
+  return value;
+}
+
+function isSecurity(value: string): value is EmailSecurity {
+  return EMAIL_SECURITY.some((security) => security === value);
+}
+
+function serverOverride(prefix: "IMAP" | "SMTP", detected: EmailServer | null): EmailServer | null {
+  const host = process.env[`EMAIL_SMOKE_${prefix}_HOST`];
+  const port = process.env[`EMAIL_SMOKE_${prefix}_PORT`];
+  const security = process.env[`EMAIL_SMOKE_${prefix}_SECURITY`];
+  if (!host && !detected) return null;
+  return {
+    host: host ?? detected?.host ?? "",
+    port: port ? Number(port) : (detected?.port ?? (prefix === "IMAP" ? 993 : 465)),
+    security: security && isSecurity(security) ? security : (detected?.security ?? "tls"),
+  };
+}
+
+function describeError(cause: unknown): string {
+  if (cause && typeof cause === "object" && "code" in cause && typeof cause.code === "string") return cause.code;
+  return redactText(cause instanceof Error ? cause.message : String(cause));
+}
+
+function expectOk(result: EmailApplyResult): { id: string | null; refs: EmailMessageRef[] } {
+  if (!result.ok) throw new Error(`apply failed: ${result.error}`);
+  return { id: result.id, refs: result.refs };
+}
+
+async function main(): Promise<void> {
+  const address = required("EMAIL_SMOKE_ADDRESS");
+  const password = required("EMAIL_SMOKE_PASSWORD");
+  registerSecretValue(password, { allowShort: true });
+  const username = process.env.EMAIL_SMOKE_USERNAME || address;
+  const directory = await mkdtemp(join(tmpdir(), "openbot-email-smoke-"));
+  const service = createEmailService({
+    directory,
+    cipher,
+    onChanged: () => {},
+    generateText: () => Effect.succeed(""),
+  });
+  const steps: Step[] = [];
+  const marker = `OpenBot smoke ${randomBytes(4).toString("hex")}`;
+  const state: {
+    account: EmailAccount | null;
+    folders: EmailFolder[];
+    inbox: string;
+    found: EmailThreadSummary | null;
+    smokeFolder: string | null;
+    tagId: string | null;
+    keywords: boolean;
+  } = { account: null, folders: [], inbox: "INBOX", found: null, smokeFolder: null, tagId: null, keywords: false };
+
+  async function step(name: string, run: () => Promise<string>): Promise<boolean> {
+    const started = Date.now();
+    try {
+      const details = await run();
+      steps.push({ name, passed: true, ms: Date.now() - started, details: redactText(details) });
+      return true;
+    } catch (cause) {
+      steps.push({ name, passed: false, ms: Date.now() - started, details: "", error: describeError(cause) });
+      return false;
+    }
+  }
+
+  function accountId(): string {
+    if (!state.account) throw new Error("no account");
+    return state.account.id;
+  }
+
+  async function apply(change: EmailChange) {
+    return expectOk(await Effect.runPromise(service.apply(change)));
+  }
+
+  async function taggedSubjects(folderPath: string, tagId: string): Promise<string[]> {
+    const page = await Effect.runPromise(service.list({ accountId: accountId(), folderPath, tagId }));
+    return page.threads.filter((thread) => thread.tagIds.includes(tagId)).map((thread) => thread.subject);
+  }
+
+  function messageRefs() {
+    if (!state.found) throw new Error("the test message was not found");
+    return state.found.refs;
+  }
+
+  try {
+    await step("experimental-switch", async () => {
+      const initial = await Effect.runPromise(service.settings());
+      const on = await Effect.runPromise(service.setSettings({ enabled: true }));
+      const off = await Effect.runPromise(service.setSettings({ enabled: false }));
+      const final = await Effect.runPromise(service.settings());
+      if (initial.enabled || !on.enabled || off.enabled || final.enabled)
+        throw new Error("the email switch did not keep its value");
+      return JSON.stringify({ initial, on, off, final });
+    });
+    const detected = await Effect.runPromise(service.detect({ address }));
+    const imap = serverOverride("IMAP", detected.imap);
+    const smtp = serverOverride("SMTP", detected.smtp);
+    steps.push({
+      name: "detect",
+      passed: imap !== null && smtp !== null,
+      ms: 0,
+      details: JSON.stringify({ providerId: detected.providerId, auth: detected.auth, imap, smtp }),
+    });
+
+    const added =
+      imap &&
+      smtp &&
+      (await step("add-account", async () => {
+        const result = await Effect.runPromise(
+          service.addAccount({ address, name: "OpenBot Smoke", username, password, imap, smtp }),
+        );
+        if (!result.ok) throw new Error(`add failed: ${result.error}`);
+        state.account = result.account;
+        return JSON.stringify({ providerId: result.account.providerId, savesSent: result.account.savesSent });
+      }));
+
+    if (added) {
+      await step("overview", async () => {
+        const overview = await Effect.runPromise(service.overview());
+        state.folders = overview.folders;
+        state.inbox = overview.folders.find((folder) => folder.role === "inbox")?.path ?? "INBOX";
+        const roles = overview.folders.flatMap((folder) => (folder.role ? [`${folder.role}=${folder.path}`] : []));
+        if (overview.folders.length === 0) throw new Error("no folders");
+        return JSON.stringify({ folders: overview.folders.length, roles });
+      });
+
+      await step("one-mailbox-limit", async () => {
+        const second = await Effect.runPromise(
+          service.addAccount({
+            address: `second-${marker}@example.invalid`,
+            name: "OpenBot Smoke",
+            username: `second-${marker}@example.invalid`,
+            password: marker,
+            imap,
+            smtp,
+          }),
+        );
+        if (second.ok || second.error !== "duplicate") throw new Error("a second mailbox was accepted");
+        const overview = await Effect.runPromise(service.overview());
+        if (overview.accounts.length !== 1) throw new Error("the account count is wrong");
+        return JSON.stringify({ refused: second.error });
+      });
+
+      await step("cached-folders", async () => {
+        const paths = [
+          state.inbox,
+          ...state.folders.map((folder) => folder.path).filter((path) => path !== state.inbox),
+        ].slice(0, 4);
+        const timeList = async (concurrency: number) => {
+          const started = performance.now();
+          await Effect.runPromise(
+            Effect.forEach(paths, (folderPath) => service.list({ accountId: accountId(), folderPath }), {
+              concurrency,
+            }),
+          );
+          return Math.round(performance.now() - started);
+        };
+        const warmMs = await timeList(1);
+        const serialMs = await timeList(1);
+        const parallelMs = await timeList(paths.length);
+        const pooledMs = await timeList(paths.length);
+        const timings = JSON.stringify({ folders: paths.length, warmMs, serialMs, parallelMs, pooledMs });
+        if (Math.max(serialMs, parallelMs, pooledMs) > CACHED_LIST_MS)
+          throw new Error(`warm lists are not served from the cache: ${timings}`);
+        return timings;
+      });
+
+      await step("list-inbox", async () => {
+        const page = await Effect.runPromise(service.list({ accountId: accountId(), folderPath: state.inbox }));
+        return JSON.stringify({ threads: page.threads.length, next: page.next });
+      });
+
+      await step("send-to-self", async () => {
+        const result = await Effect.runPromise(
+          service.send({
+            accountId: accountId(),
+            from: address,
+            to: [address],
+            cc: [],
+            subject: marker,
+            text: `${marker}\n\nThis message tests the OpenBot email client.`,
+            replyTo: null,
+          }),
+        );
+        if (!result.ok) throw new Error(`send failed: ${result.error}`);
+        return "sent";
+      });
+
+      await step("arrival", async () => {
+        const deadline = Date.now() + ARRIVAL_TIMEOUT_MS;
+        while (Date.now() < deadline) {
+          const page = await Effect.runPromise(
+            service.list({ accountId: accountId(), folderPath: state.inbox, query: marker }),
+          );
+          const found = page.threads.find((thread) => thread.subject.includes(marker));
+          if (found) {
+            state.found = found;
+            return JSON.stringify({ count: found.count, unread: found.unread });
+          }
+          await new Promise((done) => setTimeout(done, ARRIVAL_POLL_MS));
+        }
+        throw new Error("the test message did not arrive");
+      });
+
+      await step("thread", async () => {
+        const thread = await Effect.runPromise(service.thread({ accountId: accountId(), refs: messageRefs() }));
+        const own = thread.messages.find((message) => message.subject.includes(marker));
+        if (!own?.text.includes(marker)) throw new Error("the message text is missing");
+        return JSON.stringify({ messages: thread.messages.length, outgoing: thread.messages.map((m) => m.outgoing) });
+      });
+
+      await step("reply", async () => {
+        const [first] = messageRefs();
+        if (!first) throw new Error("no message ref");
+        const result = await Effect.runPromise(
+          service.send({
+            accountId: accountId(),
+            from: address,
+            to: [address],
+            cc: [],
+            subject: `Re: ${marker}`,
+            text: "Reply from the OpenBot email smoke.",
+            replyTo: first,
+          }),
+        );
+        if (!result.ok) throw new Error(`reply failed: ${result.error}`);
+        return "replied";
+      });
+
+      await step("aliases", async () => {
+        const alias = `alias-${marker}@example.invalid`;
+        const added = await Effect.runPromise(
+          service.updateAccount({ accountId: accountId(), aliases: [alias, address.toUpperCase()], catchAll: true }),
+        );
+        if (!added.ok || added.account.aliases.join() !== alias) throw new Error("the alias list is wrong");
+        if (!added.account.catchAll) throw new Error("catch-all did not turn on");
+        const refused = await Effect.runPromise(
+          service.send({
+            accountId: accountId(),
+            from: `other-${marker}@example.invalid`,
+            to: [address],
+            cc: [],
+            subject: marker,
+            text: marker,
+            replyTo: null,
+          }),
+        );
+        if (refused.ok || refused.error !== "missing") throw new Error("an unknown From address was accepted");
+        const cleared = await Effect.runPromise(
+          service.updateAccount({ accountId: accountId(), aliases: [], catchAll: false }),
+        );
+        if (!cleared.ok || cleared.account.aliases.length > 0) throw new Error("the alias list did not clear");
+        if (cleared.account.catchAll) throw new Error("catch-all did not turn off");
+        const sameDomain = await Effect.runPromise(
+          service.send({
+            accountId: accountId(),
+            from: `other-${marker}@${address.split("@")[1]}`,
+            to: [address],
+            cc: [],
+            subject: marker,
+            text: marker,
+            replyTo: null,
+          }),
+        );
+        if (sameDomain.ok || sameDomain.error !== "missing")
+          throw new Error("a same-domain From address was accepted without catch-all");
+        return JSON.stringify({
+          added: added.account.aliases.length,
+          refused: refused.error,
+          sameDomain: sameDomain.error,
+        });
+      });
+
+      await step("flags", async () => {
+        const listed = async (flag: EmailListFlag) => {
+          const found = state.found;
+          if (!found) throw new Error("the test message was not found");
+          const page = await Effect.runPromise(
+            service.list({ accountId: accountId(), folderPath: found.folderPath, query: marker, flag }),
+          );
+          return page.threads.some((thread) => thread.id === found.id);
+        };
+        await apply({ kind: "flags", accountId: accountId(), refs: messageRefs(), seen: true, flagged: true });
+        const set = { starred: await listed("starred"), unread: await listed("unread") };
+        await apply({ kind: "flags", accountId: accountId(), refs: messageRefs(), seen: false, flagged: false });
+        const cleared = { starred: await listed("starred"), unread: await listed("unread") };
+        if (!set.starred || set.unread || cleared.starred || !cleared.unread)
+          throw new Error(`flag lists are wrong: ${JSON.stringify({ set, cleared })}`);
+        return "seen and flagged set and cleared; Starred and Unread lists follow them";
+      });
+
+      await step("tags", async () => {
+        const created = await apply({ kind: "tag-create", name: marker.slice(-12), hue: 200 });
+        const tagId = created.id;
+        state.tagId = tagId;
+        if (!tagId) throw new Error("no tag id");
+        const added = await Effect.runPromise(
+          service.apply({ kind: "tags", accountId: accountId(), refs: messageRefs(), add: [tagId], remove: [] }),
+        );
+        if (!added.ok) return JSON.stringify({ keywords: added.error });
+        state.keywords = true;
+        const tagged = await taggedSubjects(state.inbox, tagId);
+        if (!tagged.some((subject) => subject.includes(marker)))
+          throw new Error("the tag search does not find the message");
+        await apply({ kind: "tag-update", tagId, name: `${marker.slice(-12)} renamed`, hue: 25 });
+        const overview = await Effect.runPromise(service.overview());
+        const updated = overview.tags.find((tag) => tag.id === tagId);
+        if (updated?.hue !== 25 || !updated.name.endsWith("renamed"))
+          throw new Error("the tag change does not read back");
+        const thread = await Effect.runPromise(service.thread({ accountId: accountId(), refs: messageRefs() }));
+        await apply({ kind: "tags", accountId: accountId(), refs: messageRefs(), add: [], remove: [tagId] });
+        const after = await taggedSubjects(state.inbox, tagId);
+        if (after.some((subject) => subject.includes(marker))) throw new Error("the tag stays after it is removed");
+        return JSON.stringify({ keywords: "supported", found: tagged.length, threadMessages: thread.messages.length });
+      });
+
+      await step("folder-create-rename", async () => {
+        const created = await apply({
+          kind: "folder-create",
+          accountId: accountId(),
+          parentPath: null,
+          name: marker.replaceAll(" ", "-"),
+        });
+        if (!created.id) throw new Error("no folder path");
+        const renamed = await apply({
+          kind: "folder-rename",
+          accountId: accountId(),
+          path: created.id,
+          name: `${marker.replaceAll(" ", "-")}-renamed`,
+        });
+        state.smokeFolder = renamed.id;
+        return JSON.stringify({ created: created.id, renamed: renamed.id });
+      });
+
+      await step("rule", async () => {
+        if (!state.smokeFolder) throw new Error("no smoke folder");
+        await apply({
+          kind: "rule-set",
+          accountId: accountId(),
+          address: "nobody@openbot-smoke.invalid",
+          folderPath: state.smokeFolder,
+        });
+        await apply({
+          kind: "rule-set",
+          accountId: accountId(),
+          address: "nobody@openbot-smoke.invalid",
+          folderPath: null,
+        });
+        return "set and removed";
+      });
+
+      await step("move-and-archive", async () => {
+        if (!state.smokeFolder) throw new Error("no smoke folder");
+        if (state.keywords && state.tagId)
+          await apply({ kind: "tags", accountId: accountId(), refs: messageRefs(), add: [state.tagId], remove: [] });
+        const moved = await apply({ kind: "move", accountId: accountId(), refs: messageRefs(), to: state.smokeFolder });
+        if (moved.refs.length === 0) throw new Error("the move returned no refs");
+        if (state.keywords && state.tagId) {
+          const kept = await taggedSubjects(state.smokeFolder, state.tagId);
+          if (!kept.some((subject) => subject.includes(marker))) throw new Error("the tag is lost after a move");
+        }
+        await apply({ kind: "flags", accountId: accountId(), refs: moved.refs, seen: false });
+        await apply({ kind: "folder-read", accountId: accountId(), path: state.smokeFolder });
+        const read = await Effect.runPromise(service.list({ accountId: accountId(), folderPath: state.smokeFolder }));
+        const unread = read.threads.filter((thread) => thread.unread).length;
+        if (read.threads.length === 0 || unread > 0) throw new Error("mark all as read leaves unread mail");
+        const archived = await apply({ kind: "archive", accountId: accountId(), refs: moved.refs });
+        const trashed = await apply({ kind: "trash", accountId: accountId(), refs: archived.refs });
+        return JSON.stringify({
+          moved: moved.id,
+          archived: archived.id,
+          trashed: trashed.id,
+          markedRead: read.threads.length,
+        });
+      });
+
+      await step("cleanup", async () => {
+        if (state.smokeFolder) await apply({ kind: "folder-delete", accountId: accountId(), path: state.smokeFolder });
+        if (state.tagId) await apply({ kind: "tag-delete", tagId: state.tagId });
+        const removed = await Effect.runPromise(service.removeAccount({ accountId: accountId() }));
+        if (!removed.ok) throw new Error(`remove failed: ${removed.error}`);
+        return "folder, tag and account removed";
+      });
+    }
+  } finally {
+    await service.dispose();
+    await rm(directory, { recursive: true, force: true });
+  }
+
+  const passed = steps.every((item) => item.passed);
+  const report = { at: new Date().toISOString(), passed, steps };
+  await mkdir(OUT, { recursive: true });
+  const reportPath = join(OUT, "report.json");
+  await writeFile(reportPath, `${redactText(JSON.stringify(report, null, 2))}\n`);
+  for (const item of steps) {
+    process.stdout.write(`${item.passed ? "ok  " : "FAIL"} ${item.name} ${item.ms} ms ${item.error ?? ""}\n`);
+  }
+  process.stdout.write(`${reportPath}\n`);
+  if (!passed) process.exitCode = 1;
+}
+
+main().catch((cause: unknown) => {
+  process.stderr.write(`${describeError(cause)}\n`);
+  process.exitCode = 1;
+});
