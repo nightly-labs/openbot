@@ -683,4 +683,9 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "„רק הקול שלי” כבוי עד שתקליט את הקול שלך שוב.",
   "mobile.settings.voice.profile.tooShort": "ההקלטה הייתה קצרה מדי. קרא בקול את כל הטקסט.",
   "mobile.settings.voice.profile.failed": "OpenBot לא הצליח לשמור את הקול שלך. נסה שוב.",
+  "mobile.settings.profile.extensionSignIn.title": "בקשות התחברות מהתוסף",
+  "mobile.settings.profile.extensionSignIn.snoozed": "מוסתרות עד {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "מוסתרות עד שיופעלו מחדש.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "הפעלה מחדש",
+  "mobile.settings.profile.extensionSignIn.failed": "לא ניתן היה להפעיל מחדש את בקשות ההתחברות.",
 } as const satisfies PartialTranslation<typeof source>;
