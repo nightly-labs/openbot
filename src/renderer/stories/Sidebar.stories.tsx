@@ -189,7 +189,8 @@ function InteractiveSidebar(props: Parameters<typeof Sidebar>[0]) {
       activeAgentId={activeAgentId()}
       agentStates={Object.fromEntries(
         Object.entries(props.agentStates).filter(
-          ([agentId, state]) => state.kind !== "unread" || !readAgentIds().has(agentId),
+          ([agentId, state]) =>
+            state.kind !== "unread" || (!readAgentIds().has(agentId) && !mutedAgentIds().has(agentId)),
         ),
       )}
       onSelectAgent={(agentId) => {
@@ -726,6 +727,21 @@ export const SectionsCollapsed: Story = {
 
 export const HiddenAgents: Story = {
   args: { layout: sectionedLayout, pinnedItems: [], userHiddenAgents, onHideAgent: fn(), onRestoreAgent: fn() },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const AllAgentActions: Story = {
+  args: {
+    layout: sectionedLayout,
+    pinnedItems: [],
+    onNewAgentThread: fn(),
+    onOpenAgentWindow: fn(),
+    onMarkAgentRead: fn(),
+    onMarkAgentUnread: fn(),
+    onDuplicateAgent: fn(async () => undefined),
+    onHideAgent: fn(),
+    onRestoreAgent: fn(),
+  },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 

@@ -96,4 +96,33 @@ export const messages = {
   "mobile.auth.error.profileSaveFailed": "Nie udało się zapisać profilu. Sprawdź połączenie i spróbuj ponownie.",
   "mobile.auth.error.signOutUnconfirmed":
     "Nie udało się potwierdzić wylogowania. Sprawdź połączenie i spróbuj ponownie.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Logowanie rozszerzenia",
+  "mobile.auth.extensionSignIn.pendingTitle": "Zalogować się w rozszerzeniu Chrome?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "Chrome na {platform} prosi o zalogowanie jako {email}. Dotknij liczby, którą pokazuje rozszerzenie.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome prosi o zalogowanie jako {email}. Dotknij liczby, którą pokazuje rozszerzenie.",
+  "mobile.auth.extensionSignIn.number": "Liczba {value}",
+  "mobile.auth.extensionSignIn.deny": "Odrzuć",
+  "mobile.auth.extensionSignIn.snooze": "Wstrzymaj",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Ukryj nowe prośby o logowanie",
+  "mobile.auth.extensionSignIn.snooze1h": "Na 1 godzinę",
+  "mobile.auth.extensionSignIn.snooze8h": "Na 8 godzin",
+  "mobile.auth.extensionSignIn.snooze24h": "Na 24 godziny",
+  "mobile.auth.extensionSignIn.snoozeOff": "Dopóki ich nie włączę",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Prośby o logowanie wstrzymane",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot odrzucił tę prośbę. Nowe prośby o logowanie z rozszerzenia pozostaną ukryte do {time}.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot odrzucił tę prośbę. Nowe prośby o logowanie z rozszerzenia pozostaną ukryte, dopóki nie włączysz ich ponownie w Ustawienia > Profil.",
+  "mobile.auth.extensionSignIn.undo": "Cofnij",
+  "mobile.auth.extensionSignIn.approvedTitle": "Rozszerzenie zalogowane",
+  "mobile.auth.extensionSignIn.approvedBody": "Rozszerzenie używa teraz konta {email}.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Logowanie zablokowane",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "Liczba się nie zgadzała, więc nikt się nie zalogował. Jeśli to nie była Twoja prośba, możesz ją zignorować.",
+  "mobile.auth.extensionSignIn.failedTitle": "Nie udało się odpowiedzieć",
+  "mobile.auth.extensionSignIn.failedBody": "OpenBot nie może połączyć się z usługą kont. Rozszerzenie nadal czeka.",
+  "mobile.auth.extensionSignIn.expiredTitle": "Prośba wygasła",
+  "mobile.auth.extensionSignIn.expiredBody": "Rozszerzenie przestało czekać. Zacznij od nowa w rozszerzeniu.",
 } as const satisfies PartialTranslation<typeof source>;
