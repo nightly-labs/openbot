@@ -666,7 +666,8 @@ const NAME_UNITS = 180;
 const NAME_BYTES = 240;
 const ARCHIVE_SEGMENT_UNITS = 120;
 const ARCHIVE_SEGMENT_BYTES = 200;
-const INVISIBLE_FORMAT_CHARACTERS = /(?![\u200C\u200D])\p{Cf}/gu;
+const FLAG_TAG_SEQUENCE_OR_INVISIBLE_FORMAT_CHARACTER =
+  /(\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]+\u{E007F})|(?![\u200C\u200D])\p{Cf}/gu;
 const UNSAFE_NAME_CHARACTERS = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}<>:"/\\|?*$`'%]+/gu;
 const EDGE_DOTS_AND_SPACES = /^[.\s]+|[.\s]+$/gu;
 const WINDOWS_DEVICE_NAME = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])\s*(?:\.|$)/iu;
@@ -682,7 +683,7 @@ function safeArchiveSegment(value: string): string {
 
 function safeName(path: string, units: number, bytes: number, fallback: string): string {
   const cleaned = basename(path)
-    .replace(INVISIBLE_FORMAT_CHARACTERS, "")
+    .replace(FLAG_TAG_SEQUENCE_OR_INVISIBLE_FORMAT_CHARACTER, (_character, flag?: string) => flag ?? "")
     .replace(UNSAFE_NAME_CHARACTERS, "-")
     .replace(EDGE_DOTS_AND_SPACES, "");
   const value = limitName(cleaned, units, bytes, fallback).replace(EDGE_DOTS_AND_SPACES, "") || fallback;
