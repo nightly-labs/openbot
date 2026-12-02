@@ -65,13 +65,13 @@ const askWorker = (workerPath: string, path: string) =>
       return Effect.promise(async () => {
         await worker.terminate();
       });
-    }),
+    }).pipe(Effect.timeout(CHECK_TIMEOUT_MS)),
   );
 
 const isLockedPdf = (workerPath: string, path: string) =>
   Effect.tryPromise(() => hasEncryptMarker(path)).pipe(
-    Effect.flatMap((marked) => (marked ? askWorker(workerPath, path) : Effect.succeed(false))),
     Effect.timeout(CHECK_TIMEOUT_MS),
+    Effect.flatMap((marked) => (marked ? askWorker(workerPath, path) : Effect.succeed(false))),
     Effect.catch(() => Effect.succeed(null)),
   );
 
@@ -96,6 +96,6 @@ export const checkPdfPasswords = Effect.fn("PdfPasswords.check")(function* (
           }),
         ),
       ),
-    { concurrency: 2, discard: true },
+    { concurrency: 1, discard: true },
   );
 });
