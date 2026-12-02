@@ -228,6 +228,22 @@ const server = createServer((request, response) => {
       });</script>`);
     return;
   }
+  if (url.pathname === "/styled-radio") {
+    const hidden =
+      "border:0;clip:rect(0 0 0 0);clip-path:inset(50%);height:1px;margin:0 -1px -1px 0;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap";
+    const group = (name: string, options: string[]) =>
+      `<div role="radiogroup" aria-label="${name}" style="display:inline-grid;grid-template-columns:repeat(${options.length},minmax(0,1fr));padding:3px;margin:24px;border:1px solid #888;border-radius:9999px">${options
+        .map(
+          (option, index) =>
+            `<div role="group" style="position:relative;z-index:1;display:grid"><input type="radio" name="${name}" id="${option}" value="${option}"${index === 0 ? " checked" : ""} onclick="document.querySelector('output').textContent='${option}:' + event.isTrusted" style="${hidden}"><label for="${option}" style="display:inline-flex;min-height:32px;align-items:center;justify-content:center;padding:0 14px;border-radius:9999px;cursor:pointer">${option}</label></div>`,
+        )
+        .join("")}</div>`;
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(`${group("Currency", ["EUR", "BRL"])}${group("Billing", ["Yearly", "Monthly"])}
+      <div style="position:relative">${group("Plan", ["Starter", "Pro"])}<div style="position:absolute;inset:0;z-index:2;background:rgba(0,0,0,0.3)"></div></div>
+      <output></output>`);
+    return;
+  }
   if (url.pathname === "/cookie-banner") {
     const acceptOnly = url.searchParams.has("accept-only");
     const manual = url.searchParams.has("manual");
@@ -524,6 +540,7 @@ const SCENARIOS = [
   "stalled-open",
   "cookie-banner",
   "takeover-stuck-page",
+  "styled-radio",
 ];
 
 void main().catch((error) => {
@@ -615,6 +632,8 @@ async function main(): Promise<void> {
           await runStuckPageTakeoverScenario(browser, origin);
         } else if (scenario === "cookie-banner") {
           await runCookieBannerScenario(browser, origin);
+        } else if (scenario === "styled-radio") {
+          await runStyledRadioScenario(browser, origin);
         } else {
           const { tab, contents } = await openTabWithContents(browser, `${origin}/v2`, "smoke-thread", "smoke-bot");
           try {
@@ -644,6 +663,7 @@ async function main(): Promise<void> {
     }
     await runTypingFocusScenario(browser, origin);
     await runStuckPageTakeoverScenario(browser, origin);
+    await runStyledRadioScenario(browser, origin);
     const documentChangedTabs: string[] = [];
     const retainedDocumentChanges: Array<{ tabId: string; documentIds: ReadonlySet<string> }> = [];
     browser.onDocumentChanged((tabId, documentIds) => {
@@ -4257,6 +4277,55 @@ async function runPopupScenario(browser: BrowserHost, origin: string): Promise<v
     await runCauseEffect(browser.close(post.id));
   } finally {
     await runCauseEffect(browser.close(parent.id));
+  }
+}
+
+async function runStyledRadioScenario(browser: BrowserHost, origin: string): Promise<void> {
+  const { tab, contents } = await openTabWithContents(browser, `${origin}/styled-radio`, "smoke-thread", "smoke-bot");
+  try {
+    const checkedRadio = (name: string) =>
+      contents.executeJavaScript(`document.querySelector('input[name="${name}"]:checked')?.value ?? null`, true);
+    const clicked = await callBrowserTool(browser, "click", {
+      tabId: tab.id,
+      target: { kind: "role", role: "radio", name: "BRL", exact: true },
+    });
+    const clickedOutput = await contents.executeJavaScript("document.querySelector('output').textContent", true);
+    const textClicked = await callBrowserTool(browser, "click", {
+      tabId: tab.id,
+      target: { kind: "text", text: "EUR", exact: true },
+    });
+    const checked = await callBrowserTool(browser, "set_checked", {
+      tabId: tab.id,
+      target: { kind: "role", role: "radio", name: "Monthly", exact: true },
+      checked: true,
+    });
+    const covered = await callBrowserTool(browser, "click", {
+      tabId: tab.id,
+      target: { kind: "role", role: "radio", name: "Pro", exact: true },
+    });
+    const report = {
+      click: { success: clicked.success, output: clickedOutput },
+      textClick: { success: textClicked.success, currency: await checkedRadio("Currency") },
+      setChecked: { success: checked.success, billing: await checkedRadio("Billing") },
+      covered: {
+        success: covered.success,
+        coveredError: !covered.success && toolError(covered).includes("Target is covered by"),
+        plan: await checkedRadio("Plan"),
+      },
+    };
+    await mkdir(join(process.cwd(), ".openbot-build"), { recursive: true });
+    await writeFile(
+      join(process.cwd(), ".openbot-build", "browser-styled-radio.json"),
+      `${JSON.stringify(report, null, 2)}\n`,
+    );
+    assert.deepEqual(report, {
+      click: { success: true, output: "BRL:true" },
+      textClick: { success: true, currency: "EUR" },
+      setChecked: { success: true, billing: "Monthly" },
+      covered: { success: false, coveredError: true, plan: "Starter" },
+    });
+  } finally {
+    await runCauseEffect(browser.close(tab.id));
   }
 }
 
