@@ -34,16 +34,22 @@ if the protected data is readable, as it does for a voice shortcut.
   (`activeServer`) only. With two or more servers, the first row of Agents opens the server list;
   a tap there selects the server on the phone too (`selectServer`). Channels and Workflows show
   the server name as the section header.
-- **Talk**: a row of Agents starts the global voice call (`beginVoiceCall`),
-  GPT live voice when the app is in the foreground and the server and the settings allow it, else the
-  phone voice (the voice shortcut uses the same rule). When a call with that agent runs already, the
-  car shows it and does not start it again. The voice screen follows the call phase. End, Back and a
-  CarPlay disconnect end the call.
+- **Talk**: a row of Agents starts the global voice call (`beginVoiceCall`) with the phone voice.
+  The car needs "Only my voice in the car" (Settings > Voice > CarPlay, `carOnlyMyVoice`): a second
+  voice profile, recorded with the car microphone while CarPlay is connected, and the speaker model.
+  The car microphone hears the user differently from the iPhone microphone, so the iPhone profile
+  rejects the user there; without a voice check, the car microphone hears the reply from the car
+  speakers and takes it as the user's turn. Until the user turns it on, the car shows an alert and
+  starts no call. While CarPlay is connected, a voice conversation uses the car profile
+  (`useCarVoiceProfile`); without CarPlay it uses the iPhone profile, as before. GPT live voice does
+  not use this voice check, so the car does not use GPT live. When a call with that agent runs
+  already, the car shows it and does not start it again. The voice screen follows the call phase.
+  End, Back and a CarPlay disconnect end the call.
 - **Needs you**: the request is read aloud. Allow is on only after the whole request was read and
   only when the request is whole (the watch rule). A question shows its answers in an action sheet.
   A request that the car cannot do (a secret, the browser) is read as such and stays in Needs you.
 - **Channels**: the last new message is read aloud, the channel is marked read, and a phone voice
-  call in the channel takes the reply.
+  call in the channel takes the reply, with the same "Only my voice in the car" rule.
 - **Workflows**: Start runs the workflow (`startWorkflowRun`); the app checks the run every
   3 seconds and says when it is done, failed or waits for an approval.
 

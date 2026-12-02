@@ -35,6 +35,9 @@ export const messages = defineMessages("mobile.car", {
   "mobile.car.voice.reading": "Reading",
   "mobile.car.voice.sending": "Sending",
   "mobile.car.voice.unavailable": "Voice conversations are not set up in OpenBot.",
+  "mobile.car.voice.needsVoiceMatch":
+    "To talk in the car, turn on “{setting}” on your phone in Settings > {section} > {page}.",
+  "mobile.car.voice.needsVoiceMatchShort": "Turn on “{setting}” on your phone",
   "mobile.car.voice.ok": "OK",
   "mobile.car.action.mute": "Mute",
   "mobile.car.action.unmute": "Unmute",

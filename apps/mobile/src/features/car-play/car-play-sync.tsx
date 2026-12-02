@@ -6,18 +6,21 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { AppState } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { useVoiceDictationAvailable } from "@/features/chat/components/use-voice-dictation";
-import { liveVoiceWebRtc } from "@/features/voice/model/live-voice-webrtc";
 import { replyVoiceReady } from "@/features/voice/model/reply-voice";
 import { speechNative } from "@/features/voice/model/speech-native";
 import {
   beginVoiceCall,
   closeVoiceCall,
-  gptLiveMissing,
   useVoiceCall,
-  type VoiceCallMode,
   type VoiceCallRequest,
   voiceCallRunsInBackground,
 } from "@/features/voice/model/voice-call";
+import {
+  loadCarVoiceProfile,
+  speakerModelSupported,
+  useCarVoiceProfile,
+  useSpeakerModel,
+} from "@/features/voice/model/voice-profile";
 import { useVoiceSettings } from "@/features/voice/model/voice-settings";
 import { buildWatchSnapshot, questionsToLoad } from "@/features/watch/model/watch-snapshot";
 import {
@@ -101,6 +104,17 @@ function endRunningCall(request: VoiceCallRequest): void {
 function callRunsWith(target: CarTarget): boolean {
   const { request, live } = useVoiceCall.getState();
   return sameTarget(target, request) && live?.open === true && !live.exit;
+}
+
+type CarVoiceProblem = "voiceMatch" | "unavailable";
+
+function voiceMatchOn(): boolean {
+  return (
+    speakerModelSupported &&
+    useVoiceSettings.getState().carOnlyMyVoice &&
+    useCarVoiceProfile.getState().embedding !== null &&
+    useSpeakerModel.getState().phase === "ready"
+  );
 }
 
 function agentKey(agent: { serverId: string; id: string }): string {
@@ -362,25 +376,15 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
     else if (!matching && flow.started) setFlow(null);
   }, [matching, flow, setFlow]);
 
-  const callMode = useCallback(
-    (serverId: string, agentCall: boolean): VoiceCallMode | null => {
-      const foreground = AppState.currentState === "active";
-      if (!foreground && !voiceCallRunsInBackground) return null;
-      if (
-        foreground &&
-        agentCall &&
-        useVoiceSettings.getState().gptLive &&
-        readWorkspace().canUseLiveVoice(serverId) &&
-        liveVoiceWebRtc &&
-        !gptLiveMissing(serverId)
-      ) {
-        return "gpt";
-      }
-      if (speechNative && dictationRef.current && replyVoiceReady()) return "phone";
-      return null;
-    },
-    [readWorkspace],
-  );
+  useEffect(() => {
+    void loadCarVoiceProfile().catch(() => undefined);
+  }, []);
+
+  const voiceProblem = useCallback((): CarVoiceProblem | null => {
+    if (!voiceMatchOn()) return "voiceMatch";
+    if (AppState.currentState !== "active" && !voiceCallRunsInBackground) return "unavailable";
+    return speechNative && dictationRef.current && replyVoiceReady() ? null : "unavailable";
+  }, []);
 
   const endCall = useCallback((target: CarTarget | null) => {
     const { request } = useVoiceCall.getState();
@@ -411,9 +415,23 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
     [say, stillShown, setFlow],
   );
 
-  const alertVoice = useCallback(() => {
-    showCarAlert({ titles: [t("mobile.car.voice.unavailable")], button: t("mobile.car.voice.ok") });
-  }, [t]);
+  const alertVoice = useCallback(
+    (problem: CarVoiceProblem) => {
+      const titles =
+        problem === "voiceMatch"
+          ? [
+              t("mobile.car.voice.needsVoiceMatch", {
+                setting: t("mobile.settings.voice.carPlay.toggle"),
+                section: t("mobile.settings.voice.title"),
+                page: t("mobile.settings.voice.carPlay.title"),
+              }),
+              t("mobile.car.voice.needsVoiceMatchShort", { setting: t("mobile.settings.voice.carPlay.toggle") }),
+            ]
+          : [t("mobile.car.voice.unavailable")];
+      showCarAlert({ titles, button: t("mobile.car.voice.ok") });
+    },
+    [t],
+  );
 
   const startTalk = useCallback(
     (serverId: string, agentId: string) => {
@@ -421,17 +439,17 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
       if (!agent) return;
       const target: CarTarget = { kind: "agent", serverId, id: agentId };
       const running = callRunsWith(target);
-      const mode = running ? null : callMode(serverId, true);
-      if (!running && !mode) {
-        alertVoice();
+      const problem = voiceProblem();
+      if (problem === "voiceMatch" || (problem && !running)) {
+        alertVoice(problem);
         return;
       }
       if (running && sameTarget(callsTarget(flowRef.current), useVoiceCall.getState().request)) return;
       closeFlow();
       setFlow({ kind: "call", session: nextSession("call"), serverId, agentId, name: agent.name, started: false });
-      if (mode) beginVoiceCall(target, mode);
+      if (!running) beginVoiceCall(target, "phone");
     },
-    [callMode, alertVoice, closeFlow, setFlow],
+    [voiceProblem, alertVoice, closeFlow, setFlow],
   );
 
   const readWait = useCallback(
@@ -595,12 +613,16 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
         const shown = flowRef.current;
         if (!done || shown?.kind !== "channel" || shown.session !== session) return;
         void actions.channelStore.markRead(serverId, channelId, () => Crypto.randomUUID()).catch(() => undefined);
-        if (!callMode(serverId, false)) return;
+        const problem = voiceProblem();
+        if (problem) {
+          alertVoice(problem);
+          return;
+        }
         setFlow({ ...shown, stage: "call" });
         beginVoiceCall({ kind: "channel", serverId, id: channelId }, "phone");
       });
     },
-    [actions, callMode, closeFlow, endOtherCall, say, setFlow, t],
+    [actions, voiceProblem, alertVoice, closeFlow, endOtherCall, say, setFlow, t],
   );
 
   const followRun = useCallback(

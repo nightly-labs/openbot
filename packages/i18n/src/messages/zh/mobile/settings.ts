@@ -666,4 +666,12 @@ export const messages = {
   "mobile.settings.profile.extensionSignIn.snoozedOff": "隐藏，直到你重新开启。",
   "mobile.settings.profile.extensionSignIn.turnOn": "重新开启",
   "mobile.settings.profile.extensionSignIn.failed": "无法重新开启登录请求。",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.toggle": "车内仅我的声音",
+  "mobile.settings.voice.carPlay.footer":
+    "CarPlay 中的语音对话需要此设置。OpenBot 只听取车载麦克风中你的声音，因此扬声器中智能体的声音和车内其他人的声音不会进入你的消息。",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "在你用车载麦克风录制声音之前，CarPlay 中的语音对话保持关闭。车载麦克风听到的声音与手机不同，所以 OpenBot 会为车辆单独保存一份录音。",
+  "mobile.settings.voice.carPlay.connect": "将这台 iPhone 连接到 CarPlay，即可用车载麦克风录制。请在停车时进行。",
+  "mobile.settings.voice.carPlay.deleteBody": "在你重新在车内录制声音之前，CarPlay 中的语音对话保持关闭。",
 } as const satisfies PartialTranslation<typeof source>;

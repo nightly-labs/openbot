@@ -25,6 +25,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="groq" options={{ title: t("mobile.settings.voice.groq.title") }} />
       <Stack.Screen name="voice-model-setup" options={{ title: t("mobile.settings.voice.title") }} />
       <Stack.Screen name="voice-profile" options={{ title: t("mobile.settings.voice.profile.title") }} />
+      <Stack.Screen name="voice-carplay" options={{ title: t("mobile.settings.voice.carPlay.title") }} />
       <Stack.Screen name="elevenlabs-key" options={{ title: t("mobile.settings.voice.elevenLabs.key") }} />
       <Stack.Screen name="voice-server" options={{ title: t("mobile.settings.voice.server.title") }} />
       <Stack.Screen name="quick-actions" options={{ title: t("mobile.settings.quickActions.title") }} />

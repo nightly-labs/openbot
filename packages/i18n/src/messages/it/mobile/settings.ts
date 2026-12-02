@@ -709,4 +709,14 @@ export const messages = {
   "mobile.settings.profile.extensionSignIn.snoozedOff": "Nascoste finché non le riattivi.",
   "mobile.settings.profile.extensionSignIn.turnOn": "Riattiva",
   "mobile.settings.profile.extensionSignIn.failed": "Impossibile riattivare le richieste di accesso.",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.toggle": "Solo la mia voce in auto",
+  "mobile.settings.voice.carPlay.footer":
+    "Le conversazioni vocali in CarPlay ne hanno bisogno. OpenBot ascolta solo la tua voce dal microfono dell’auto, così la voce dell’agente dagli altoparlanti e le altre persone in auto non entrano nel tuo messaggio.",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "Le conversazioni vocali in CarPlay restano disattivate finché non registri la tua voce con il microfono dell’auto. Quel microfono sente la tua voce in modo diverso dal telefono, quindi OpenBot tiene una registrazione separata per l’auto.",
+  "mobile.settings.voice.carPlay.connect":
+    "Collega questo iPhone a CarPlay per registrare con il microfono dell’auto. Fallo con l’auto ferma.",
+  "mobile.settings.voice.carPlay.deleteBody":
+    "Le conversazioni vocali in CarPlay restano disattivate finché non registri di nuovo la tua voce in auto.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -733,4 +733,14 @@ export const messages = {
   "mobile.settings.profile.extensionSignIn.snoozedOff": "Скрыты, пока вы не включите их снова.",
   "mobile.settings.profile.extensionSignIn.turnOn": "Включить снова",
   "mobile.settings.profile.extensionSignIn.failed": "Не удалось снова включить запросы на вход.",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.toggle": "Только мой голос в машине",
+  "mobile.settings.voice.carPlay.footer":
+    "Это нужно для голосовых диалогов в CarPlay. OpenBot слушает только ваш голос из микрофона машины, поэтому голос агента из динамиков и другие люди в машине не попадают в ваше сообщение.",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "Голосовые диалоги в CarPlay выключены, пока вы не запишете свой голос микрофоном машины. Этот микрофон слышит ваш голос иначе, чем телефон, поэтому OpenBot хранит отдельную запись для машины.",
+  "mobile.settings.voice.carPlay.connect":
+    "Подключите этот iPhone к CarPlay, чтобы записать голос микрофоном машины. Делайте это на стоянке.",
+  "mobile.settings.voice.carPlay.deleteBody":
+    "Голосовые диалоги в CarPlay выключены, пока вы снова не запишете голос в машине.",
 } as const satisfies PartialTranslation<typeof source>;

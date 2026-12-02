@@ -118,10 +118,6 @@ export function clearGptLiveMissing(serverId: string): void {
   );
 }
 
-export function gptLiveMissing(serverId: string): boolean {
-  return useGptLiveMissingServers.getState().servers.includes(serverId);
-}
-
 export function useGptLiveMissing(serverId: string): boolean {
   return useGptLiveMissingServers((state) => state.servers.includes(serverId));
 }
