@@ -568,6 +568,7 @@ function agentCreateKey(sender: ConversationMessageSender | undefined, operation
 const MAX_SECTION_TEAMMATES = 32;
 const TASK_STOP_WAIT_MS = 15_000;
 const PARTIAL_LIST_RECHECK_MS = 5_000;
+const STOP_PENDING_EVENTS_WAIT_MS = 5_000;
 const CODEX_SESSION_IDLE_RELEASE_MS = 5 * 60_000;
 const CODEX_IDLE_SESSION_LIMIT = 1;
 
@@ -7844,6 +7845,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         turnId,
       });
       const ownerThreadId = executionThreadId ?? this.#conversation.snapshotWithTurn(agentId, turnId)?.threadId ?? null;
+      const ownerSession = this.#turn.turnSession(turnId);
+      if (ownerSession) this.#images.interrupt(agentId, ownerSession, turnId);
       yield* this.#turn.settleOrphanedTurn(agentId, ownerThreadId, turnId, "interrupted");
       return true;
     }
@@ -7856,7 +7859,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (mayStop && (!snapshot || !mayStop())) return false;
     if (!executionThreadId && !snapshot) return false;
     const targetThreadId = executionThreadId ?? snapshot?.threadId;
-    const session = this.#runningSession(agent, targetThreadId) ?? this.#turn.turnSession(turnId);
+    const session = this.#turn.turnSession(turnId) ?? this.#runningSession(agent, targetThreadId);
     if (!session) return false;
     this.#images.interrupt(agentId, session, turnId);
     const response = yield* client
@@ -7866,8 +7869,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
     if (!mayStop && response.turnActive === false) {
       const pendingEvents = this.#notificationQueues.get(client)?.get(session);
-      if (pendingEvents) yield* Deferred.await(pendingEvents.tail);
-      if ((this.#turn.turnSession(turnId) ?? session) === session && this.#stopEndsTurnLocally(agentId, turnId)) {
+      if (pendingEvents)
+        yield* Deferred.await(pendingEvents.tail).pipe(Effect.timeoutOption(STOP_PENDING_EVENTS_WAIT_MS));
+      if (this.#stopEndsTurnLocally(agentId, turnId)) {
         logger.warn("Stop found a chat turn that its provider does not run. It ends as interrupted.", {
           agentId,
           turnId,
@@ -7887,12 +7891,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #turnRunsOnlyInSnapshot(agentId: string, turnId: string): boolean {
-    return (
-      this.#turn.turnStartedAt(turnId) === null &&
-      !this.#turn.isCompleting(turnId) &&
-      !this.#turn.hasEnded(turnId) &&
-      this.#conversation.snapshotWithTurn(agentId, turnId) !== undefined
-    );
+    return this.#turn.turnStartedAt(turnId) === null && this.#stopEndsTurnLocally(agentId, turnId);
   }
 
   readonly #endDroppedTurns = Effect.fn("AgentService.endDroppedTurns")(function* (
