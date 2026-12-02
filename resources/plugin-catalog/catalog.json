@@ -1065,6 +1065,12 @@
       "detailSha256": "1d5c2b01a8dc4eb6bbeb827c326d142829864fbee83b77d927b6d65f51937d50"
     },
     {
+      "slug": "mrscraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "6aaae88f99b357b29cea47872628725958ed56bccfe4b19c1078c0a42bc8c29d"
+    },
+    {
       "slug": "mural",
       "version": "1.0.0",
       "featured": false,

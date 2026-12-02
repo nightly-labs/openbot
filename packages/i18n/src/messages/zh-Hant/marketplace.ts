@@ -523,6 +523,15 @@ export const messages = {
   "marketplace.plugin.huggingface.prompt.models": "在 Hugging Face 上找一些用於語音識別的小型開放模型。",
   "marketplace.plugin.huggingface.prompt.papers": "今天 Hugging Face 上有哪些熱門論文？",
   "marketplace.plugin.huggingface.prompt.dataset": "找一個天氣時間序列資料集，並顯示它的列。",
+  "marketplace.plugin.mrscraper.tagline": "網頁抓取與搜尋",
+  "marketplace.plugin.mrscraper.description":
+    "MrScraper 讓助手以 HTML 或 Markdown 格式讀取網頁、擷取螢幕截圖、從頁面中提取品牌資料和結構化 JSON，並搜尋網路。助手還可以讀取你的 MrScraper 帳戶狀態和個人資料資訊。在瀏覽器中登入你的 MrScraper 帳戶，或使用 API 金鑰連線。請求會消耗你自己的 MrScraper 方案中的 token 額度，MrScraper 會把頁面結果儲存到你的控制台。",
+  "marketplace.plugin.mrscraper.app":
+    "透過 MrScraper 的 MCP 伺服器，使用瀏覽器登入或 API 金鑰，提供帳戶狀態、頁面 HTML、Markdown、螢幕截圖、品牌資料、JSON 提取與網路搜尋。",
+  "marketplace.plugin.mrscraper.prompt.markdown": "以 Markdown 格式讀取該頁面，並總結要點。",
+  "marketplace.plugin.mrscraper.prompt.extract": "把該頁面上的商品名稱和價格提取為 JSON。",
+  "marketplace.plugin.mrscraper.prompt.search": "在網上搜尋該產品的近期評測，並列出來源。",
+  "marketplace.plugin.mrscraper.hint.apiKey": "在 app.mrscraper.com/api-tokens 建立金鑰。",
   "marketplace.auth.apiKey": "API 金鑰",
   "marketplace.auth.personalApiKey": "個人 API 金鑰",
   "marketplace.auth.createKey": "建立金鑰",

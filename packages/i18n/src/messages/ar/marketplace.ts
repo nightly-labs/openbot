@@ -590,6 +590,15 @@ export const messages = {
   "marketplace.plugin.huggingface.prompt.models": "ابحث عن نماذج مفتوحة صغيرة للتعرّف على الكلام على Hugging Face.",
   "marketplace.plugin.huggingface.prompt.papers": "ما الأوراق البحثية الرائجة على Hugging Face اليوم؟",
   "marketplace.plugin.huggingface.prompt.dataset": "ابحث عن مجموعة بيانات لسلاسل زمنية للطقس واعرض أعمدتها.",
+  "marketplace.plugin.mrscraper.tagline": "استخلاص بيانات الويب والبحث",
+  "marketplace.plugin.mrscraper.description":
+    "يتيح MrScraper للوكلاء قراءة صفحات الويب بتنسيق HTML أو Markdown، والتقاط لقطات الشاشة، واستخراج بيانات العلامة التجارية وJSON منظم من الصفحات، والبحث في الويب. ويمكن للوكلاء أيضًا قراءة حالة حسابك في MrScraper وتفاصيل ملفه الشخصي. سجّل الدخول إلى حسابك في MrScraper عبر المتصفح، أو اتصل باستخدام مفتاح API. تستهلك الطلبات الرموز من خطتك في MrScraper، ويحفظ MrScraper نتائج الصفحات في لوحة التحكم لديك.",
+  "marketplace.plugin.mrscraper.app":
+    "حالة الحساب وHTML الصفحات وMarkdown ولقطات الشاشة وبيانات العلامة التجارية واستخراج JSON والبحث في الويب، عبر خادم MCP الخاص بـ MrScraper مع تسجيل الدخول من المتصفح أو مفتاح API.",
+  "marketplace.plugin.mrscraper.prompt.markdown": "اقرأ هذه الصفحة بتنسيق Markdown ولخّص النقاط الرئيسية.",
+  "marketplace.plugin.mrscraper.prompt.extract": "استخرج أسماء المنتجات وأسعارها من هذه الصفحة بتنسيق JSON.",
+  "marketplace.plugin.mrscraper.prompt.search": "ابحث في الويب عن مراجعات حديثة لهذا المنتج واذكر المصادر.",
+  "marketplace.plugin.mrscraper.hint.apiKey": "أنشئ مفتاحًا في app.mrscraper.com/api-tokens.",
   "marketplace.auth.apiKey": "مفتاح API",
   "marketplace.auth.personalApiKey": "مفتاح API شخصي",
   "marketplace.auth.createKey": "إنشاء مفتاح",

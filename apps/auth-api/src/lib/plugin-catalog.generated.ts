@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "5da5562517bb88bde396c84cf3d2473c0c07826bc351f4df34075cc876d32841",
+  catalogSha256: "d62f0dbbc3040e30615aa15181fb6294452b6094c6b67825fefb1215ee5bbc5a",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1081,6 +1081,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "1d5c2b01a8dc4eb6bbeb827c326d142829864fbee83b77d927b6d65f51937d50",
+    },
+    {
+      slug: "mrscraper",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "6aaae88f99b357b29cea47872628725958ed56bccfe4b19c1078c0a42bc8c29d",
     },
     {
       slug: "mural",
@@ -8080,6 +8086,62 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.moomoo.com",
     privacyPolicyUrl: "https://www.moomoo.com/privacy",
     termsUrl: "https://www.moomoo.com/terms",
+    skills: [],
+  },
+  mrscraper: {
+    slug: "mrscraper",
+    name: "MrScraper",
+    tagline: "Web scraping and search",
+    description:
+      "MrScraper lets agents read web pages as HTML or Markdown, take screenshots, extract brand data and structured JSON from pages, and search the web. Agents can also read the status and profile details of your MrScraper account. Sign in to your MrScraper account through the browser, or connect with an API key. Requests use the tokens of your own MrScraper plan, and MrScraper saves page results in your dashboard.",
+    category: "research",
+    creatorName: "MrScraper",
+    iconUrl:
+      "https://raw.githubusercontent.com/mrscraper-com/mrscraper-claude-plugin/main/plugins/mrscraper/assets/mrscraper-plugin-logo.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-markdown", text: "Read this page as Markdown and summarize the main points." },
+      { id: "prompt-extract", text: "Extract the product names and prices from this page as JSON." },
+      { id: "prompt-search", text: "Search the web for recent reviews of this product and list the sources." },
+    ],
+    apps: [
+      {
+        id: "app-mrscraper-mcp",
+        name: "MrScraper",
+        description:
+          "Account status, page HTML, Markdown, screenshots, brand data, JSON extraction and web search, over MrScraper's MCP server with browser sign-in or an API key.",
+        iconUrl:
+          "https://raw.githubusercontent.com/mrscraper-com/mrscraper-claude-plugin/main/plugins/mrscraper/assets/mrscraper-plugin-logo.png",
+        server: {
+          name: "mrscraper",
+          transport: "http",
+          url: "https://mcp.mrscraper.com/mcp",
+          auth: [
+            { id: "mrscraper-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "mrscraper-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  placeholder: "atk_…",
+                  hint: "Create a key at app.mrscraper.com/api-tokens.",
+                },
+              ],
+              docsUrl: "https://app.mrscraper.com/api-tokens",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://mrscraper.com",
+    privacyPolicyUrl: "https://mrscraper.com/privacy-policy",
+    termsUrl: "https://mrscraper.com/terms-of-use",
     skills: [],
   },
   mural: {

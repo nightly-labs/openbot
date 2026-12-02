@@ -552,6 +552,15 @@ export const messages = {
   "marketplace.plugin.huggingface.prompt.models": "หาโมเดลแบบเปิดขนาดเล็กสำหรับการรู้จำเสียงพูดบน Hugging Face",
   "marketplace.plugin.huggingface.prompt.papers": "งานวิจัยใดบ้างที่กำลังเป็นที่นิยมบน Hugging Face วันนี้",
   "marketplace.plugin.huggingface.prompt.dataset": "หาชุดข้อมูลอนุกรมเวลาสภาพอากาศและแสดงคอลัมน์ของชุดข้อมูลนั้น",
+  "marketplace.plugin.mrscraper.tagline": "การดึงข้อมูลเว็บและการค้นหา",
+  "marketplace.plugin.mrscraper.description":
+    "MrScraper ช่วยให้เอเจนต์อ่านหน้าเว็บเป็น HTML หรือ Markdown ถ่ายภาพหน้าจอ ดึงข้อมูลแบรนด์และ JSON ที่มีโครงสร้างจากหน้าเว็บ และค้นหาเว็บ เอเจนต์ยังอ่านสถานะและรายละเอียดโปรไฟล์ของบัญชี MrScraper ของคุณได้ด้วย ลงชื่อเข้าใช้บัญชี MrScraper ของคุณผ่านเบราว์เซอร์ หรือเชื่อมต่อด้วยคีย์ API คำขอใช้โทเค็นจากแพ็กเกจ MrScraper ของคุณเอง และ MrScraper บันทึกผลลัพธ์ของหน้าเว็บไว้ในแดชบอร์ดของคุณ",
+  "marketplace.plugin.mrscraper.app":
+    "สถานะบัญชี HTML ของหน้าเว็บ Markdown ภาพหน้าจอ ข้อมูลแบรนด์ การดึง JSON และการค้นหาเว็บ ผ่านเซิร์ฟเวอร์ MCP ของ MrScraper พร้อมการลงชื่อเข้าใช้ทางเบราว์เซอร์หรือคีย์ API",
+  "marketplace.plugin.mrscraper.prompt.markdown": "อ่านหน้านี้เป็น Markdown และสรุปประเด็นหลัก",
+  "marketplace.plugin.mrscraper.prompt.extract": "ดึงชื่อสินค้าและราคาจากหน้านี้เป็น JSON",
+  "marketplace.plugin.mrscraper.prompt.search": "ค้นหารีวิวล่าสุดของสินค้านี้บนเว็บ และแสดงรายการแหล่งที่มา",
+  "marketplace.plugin.mrscraper.hint.apiKey": "สร้างคีย์ที่ app.mrscraper.com/api-tokens",
   "marketplace.auth.apiKey": "คีย์ API",
   "marketplace.auth.personalApiKey": "คีย์ API ส่วนตัว",
   "marketplace.auth.createKey": "สร้างคีย์",

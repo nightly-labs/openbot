@@ -632,6 +632,17 @@ export const messages = {
   "marketplace.plugin.huggingface.prompt.papers": "Welche Paper sind heute auf Hugging Face im Trend?",
   "marketplace.plugin.huggingface.prompt.dataset":
     "Finde einen Datensatz mit Wetter-Zeitreihen und zeig seine Spalten.",
+  "marketplace.plugin.mrscraper.tagline": "Web-Scraping und Suche",
+  "marketplace.plugin.mrscraper.description":
+    "Mit MrScraper lesen Agenten Webseiten als HTML oder Markdown, erstellen Screenshots, extrahieren Markendaten und strukturiertes JSON aus Seiten und durchsuchen das Web. Agenten können auch den Status und die Profildaten deines MrScraper-Kontos lesen. Melde dich im Browser bei deinem MrScraper-Konto an oder verbinde dich mit einem API-Schlüssel. Anfragen verbrauchen die Tokens deines eigenen MrScraper-Tarifs, und MrScraper speichert die Ergebnisse von Seiten in deinem Dashboard.",
+  "marketplace.plugin.mrscraper.app":
+    "Kontostatus, Seiten-HTML, Markdown, Screenshots, Markendaten, JSON-Extraktion und Websuche über den MCP-Server von MrScraper, mit Anmeldung im Browser oder einem API-Schlüssel.",
+  "marketplace.plugin.mrscraper.prompt.markdown":
+    "Lies diese Seite als Markdown und fasse die wichtigsten Punkte zusammen.",
+  "marketplace.plugin.mrscraper.prompt.extract": "Extrahiere die Produktnamen und Preise von dieser Seite als JSON.",
+  "marketplace.plugin.mrscraper.prompt.search":
+    "Suche im Web nach aktuellen Bewertungen dieses Produkts und liste die Quellen auf.",
+  "marketplace.plugin.mrscraper.hint.apiKey": "Erstelle einen Schlüssel auf app.mrscraper.com/api-tokens.",
   "marketplace.auth.apiKey": "API-Schlüssel",
   "marketplace.auth.personalApiKey": "Persönlicher API-Schlüssel",
   "marketplace.auth.createKey": "Schlüssel erstellen",
