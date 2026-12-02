@@ -178,8 +178,8 @@ export class AgentWaits {
           }
         : {}),
       wakes: wait.routineId
-        ? `The next run of routine ${wait.routineId} wakes this wait, or a script event that names it.`
-        : "The next run of any of your routines wakes this wait, or a script event that names it.",
+        ? `The next run of routine ${wait.routineId}, also one already in your queue, wakes this wait, or a script event that names it.`
+        : "The next run of any of your routines, also one already in your queue, wakes this wait, or a script event that names it.",
       scriptEvent: `A local script names the wait with "waitId": "${wait.id}" next to "payload" in the body of its routine run request.`,
       next: "Say in one short sentence what you wait for, then end your turn. The run that wakes the wait repeats the request and your note in the chat where you opened the wait. Close the wait with openbot.close_wait when the request is done.",
     });

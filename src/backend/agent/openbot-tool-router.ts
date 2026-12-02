@@ -93,7 +93,7 @@ import type { AgentClient, AgentProvider } from "../agent-client";
 import type { AgentTables } from "../agent-data/agent-tables";
 import type { AgentStore } from "../agent-store";
 import type { AgentTasks } from "../agent-tasks/agent-tasks";
-import type { AgentWaits } from "../agent-waits/agent-waits";
+import { type AgentWaits, AWAIT_EVENT_TOOL } from "../agent-waits/agent-waits";
 import { attachmentCall, attachmentFailure } from "../attachment-effects";
 import { repairBrowserToolInput } from "../browser-tool-input";
 import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
@@ -2552,6 +2552,8 @@ export class OpenBotToolRouter {
       inExecutionThread:
         caller.inExecutionThread && !(callerTaskId !== null && this.#tasks.isSideThread(senderAgentId, callerTaskId)),
     });
+    if (waitResult?.success && params.tool === AWAIT_EVENT_TOOL)
+      yield* this.#routines.continueNewWaitsInQueuedRuns(senderAgentId);
     if (waitResult) return waitResult;
 
     const taskResult = yield* this.#tasks.handleTool(params, caller);
