@@ -28,6 +28,8 @@ export function mockWebRuntimeFor(mock: MockOpenBotControls, events: WebRuntimeE
     reloadBrowserTab: (tabId) => mock.api.browser.reload(tabId),
     stopBrowserTab: (tabId) => mock.api.browser.stop(tabId),
     answerBrowserHttpSignIn: (input) => mock.api.browser.answerHttpSignIn(input),
+    changeBrowserElementNotes: (change) => mock.api.browser.changeElementNotes(change),
+    takeBrowserElementNotes: (tabId) => mock.api.browser.takeElementNotes(tabId),
     closeBrowserTab: (tabId) => mock.api.browser.close(tabId),
     takeBrowserControl: (tabId) => mock.api.browser.takeControl(tabId),
     releaseBrowserControl: (tabId) => mock.api.browser.releaseControl(tabId),

@@ -21,6 +21,7 @@ export const messages = {
   "email.place.inbox": "Gelen kutusu",
   "email.place.unread": "Okunmamış",
   "email.place.starred": "Yıldızlı",
+  "email.place.drafts": "Taslaklar",
   "email.place.sent": "Gönderilen",
   "email.place.archive": "Arşiv",
   "email.place.folder": "Klasör",
@@ -157,6 +158,9 @@ export const messages = {
   "email.compose.cleanFailed": "Dikte düzenlenemedi.",
   "email.compose.send": "Gönder",
   "email.compose.sent": "Gönderildi",
+  "email.compose.saving": "Kaydediliyor…",
+  "email.compose.saved": "Taslak kaydedildi",
+  "email.compose.saveFailed": "Taslak kaydedilemedi",
   "email.compose.failed": "E-posta gönderilemedi.",
 
   "email.connect.title": "E-posta hesabı bağlayın",

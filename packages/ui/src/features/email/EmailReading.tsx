@@ -1,4 +1,9 @@
-import { canSendFromEmailAddress, type EmailAccount, type EmailMessage } from "@openbot/contracts/ipc";
+import {
+  canSendFromEmailAddress,
+  type EmailAccount,
+  type EmailMessage,
+  type EmailMessageRef,
+} from "@openbot/contracts/ipc";
 import {
   Archive,
   ArrowDown,
@@ -25,20 +30,25 @@ import {
   Tag,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createSignal, For, Show, untrack } from "solid-js";
-import { Composer, FromMenu } from "./EmailCompose";
+import { createSignal, For, onCleanup, Show, untrack } from "solid-js";
+import { Composer, composeContent, type EmailDraft, FromMenu } from "./EmailCompose";
 import { DictationGlow } from "./EmailDictation";
 import { moveTo, senderHere, threadHere } from "./EmailList";
 import { FolderMark, MenuMark, openReply, revealSelectedRow, SenderMark, TagMark, useEmailTime } from "./EmailParts";
 import {
   attachmentNames,
   EMAIL_KEYS,
+  type EmailDraftContent,
   type EmailListItem,
+  editableDraft,
+  newestDraft,
   paragraphsOf,
   replyFrom,
   replyTarget,
   senderName,
+  sentMessages,
   snippetOf,
+  validAddresses,
 } from "./email-model";
 import type { EmailViewState } from "./email-state";
 
@@ -402,30 +412,68 @@ function ReplyFrom(props: { account: EmailAccount | undefined; value: string; on
 function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: EmailMessage[] }) {
   const { t } = useText();
   const view = props.view;
-  const target = () => replyTarget(props.item, props.messages);
+  const sent = () => sentMessages(props.messages);
+  const target = () => replyTarget(props.item, sent());
   const account = () => view.account(props.item.accountId);
-  const [chosen, setChosen] = createSignal<string | null>(null);
+  const key = untrack(() => props.item.key);
+  const accountId = untrack(() => props.item.accountId);
+  const existing = untrack(() => plainDraft(editableDraft(newestDraft(props.messages))));
+  const [chosen, setChosen] = createSignal<string | null>(existing?.from ?? null);
   const from = () => {
     const current = account();
     if (!current) return "";
     const picked = chosen();
     if (picked && canSendFromEmailAddress(current, picked)) return picked;
-    return replyFrom(current, props.messages);
+    return replyFrom(current, sent());
   };
-  const key = untrack(() => props.item.key);
+  const initial = untrack(() => view.state.replies[key] ?? existing?.text ?? "");
+  if (existing) view.model.adoptDraft(key, accountId, existing.ref);
+  let lastText = initial;
+  const content = (text: string, sender: string): EmailDraftContent | null => {
+    if (text.trim() === "") return null;
+    const reply = target();
+    return {
+      accountId,
+      from: sender,
+      to: [reply.to.address],
+      cc: [],
+      subject: reply.subject,
+      text,
+      replyTo: reply.replyTo,
+    };
+  };
+  const save = (text: string, sender = untrack(from)) => {
+    lastText = text;
+    view.model.saveDraft(
+      key,
+      untrack(() => content(text, sender)),
+    );
+  };
+  const changeFrom = (address: string) => {
+    setChosen(address);
+    if (lastText.trim() !== "") save(lastText, address);
+  };
+  onCleanup(() => view.model.closeDraft(key));
   return (
     <Composer
       label={t("email.compose.replyTo", { name: senderName(target().to) })}
-      initial={untrack(() => view.state.replies[key] ?? "")}
+      initial={initial}
       onTextChange={(text) => view.setReply(key, text)}
+      onDraftChange={(draft) => save(draft.text)}
+      draftStatus={view.model.draftStatus(key)}
       voice={view.voice}
       sendShortcut={view.sendShortcut()}
-      fromField={<ReplyFrom account={account()} value={from()} onChange={setChosen} />}
+      fromField={<ReplyFrom account={account()} value={from()} onChange={changeFrom} />}
+      onDiscard={() => {
+        lastText = "";
+        view.model.discardDraft(key);
+      }}
       onSend={(draft, restore) => {
+        lastText = "";
         const reply = untrack(target);
         view.model.send(
           {
-            accountId: props.item.accountId,
+            accountId,
             from: untrack(from),
             to: [reply.to.address],
             cc: [],
@@ -435,11 +483,94 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
           },
           () => {
             restore();
+            lastText = draft.text;
             view.setReply(key, draft.text);
             if (view.data.selectedKey !== key) view.select(key);
           },
+          key,
         );
         view.clearReply(key);
+      }}
+    />
+  );
+}
+
+interface PlainDraft {
+  ref: EmailMessageRef;
+  from: string;
+  to: string[];
+  cc: string[];
+  subject: string;
+  text: string;
+}
+
+function plainDraft(message: EmailMessage | undefined): PlainDraft | undefined {
+  if (!message) return undefined;
+  return {
+    ref: { folderPath: message.ref.folderPath, uid: message.ref.uid },
+    from: message.from.address,
+    to: message.to.map((person) => person.address),
+    cc: message.cc.map((person) => person.address),
+    subject: message.subject,
+    text: message.text,
+  };
+}
+
+function sendableFrom(account: EmailAccount | undefined, address: string): string {
+  if (!account) return address;
+  return canSendFromEmailAddress(account, address) ? address : account.address;
+}
+
+function DraftEditor(props: { view: EmailViewState; item: EmailListItem; messages: EmailMessage[] }) {
+  const { t } = useText();
+  const view = props.view;
+  const key = untrack(() => props.item.key);
+  const accountId = untrack(() => props.item.accountId);
+  const account = () => view.account(accountId);
+  const saved = untrack(() => plainDraft(newestDraft(props.messages) ?? props.messages.at(-1)));
+  const cc = validAddresses(saved?.cc ?? []);
+  const [from, setFrom] = createSignal(untrack(() => sendableFrom(account(), saved?.from ?? "")));
+  if (saved) view.model.adoptDraft(key, accountId, saved.ref);
+  let last: EmailDraft = { to: saved?.to ?? [], subject: saved?.subject ?? "", text: saved?.text ?? "" };
+  const save = (draft: EmailDraft, sender = untrack(from)) => {
+    last = draft;
+    view.model.saveDraft(key, composeContent({ accountId, from: sender, cc }, draft));
+  };
+  const changeFrom = (address: string) => {
+    setFrom(address);
+    save(last, address);
+  };
+  onCleanup(() => view.model.closeDraft(key));
+  return (
+    <Composer
+      compose
+      autofocus={false}
+      voice={view.voice}
+      sendShortcut={view.sendShortcut()}
+      class="email-composer-page"
+      label={t("email.place.drafts")}
+      initial={last.text}
+      initialTo={last.to}
+      initialSubject={last.subject}
+      fromField={
+        <Show when={account()}>
+          {(mailbox) => <FromMenu account={mailbox()} value={from()} onChange={changeFrom} />}
+        </Show>
+      }
+      draftStatus={view.model.draftStatus(key)}
+      onDraftChange={(draft) => save(draft)}
+      onSend={(draft) => {
+        const sender = untrack(from);
+        view.model.send(
+          { accountId, from: sender, to: draft.to, cc, subject: draft.subject, text: draft.text, replyTo: null },
+          () => view.openDraft({ accountId, from: sender, ...draft, draft: key }),
+          key,
+        );
+        view.select(null);
+      }}
+      onDiscard={() => {
+        view.model.discardDraft(key);
+        view.select(null);
       }}
     />
   );
@@ -468,12 +599,28 @@ export function ReadingPane(props: { view: EmailViewState; item: EmailListItem }
           {(list) => (
             <>
               <Attachments names={attachmentNames(list())} />
-              <For each={[props.item.key]} keyed>
-                {() => <ThreadMessages messages={list()} />}
-              </For>
-              <For each={[props.item.key]} keyed>
-                {() => <ReplyBox view={view} item={props.item} messages={list()} />}
-              </For>
+              <Show
+                when={view.isDraft(props.item)}
+                fallback={
+                  <>
+                    <For each={[props.item.key]} keyed>
+                      {() => <ThreadMessages messages={sentMessages(list())} />}
+                    </For>
+                    <For each={[props.item.key]} keyed>
+                      {() => <ReplyBox view={view} item={props.item} messages={list()} />}
+                    </For>
+                  </>
+                }
+              >
+                <Show
+                  when={editableDraft(newestDraft(list()) ?? list().at(-1))}
+                  fallback={<ThreadMessages messages={list()} />}
+                >
+                  <For each={[props.item.key]} keyed>
+                    {() => <DraftEditor view={view} item={props.item} messages={list()} />}
+                  </For>
+                </Show>
+              </Show>
             </>
           )}
         </Show>

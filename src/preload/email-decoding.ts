@@ -2,6 +2,7 @@ import {
   isEmailAccountResult,
   isEmailApplyResult,
   isEmailDetectResult,
+  isEmailDraftResult,
   isEmailEnhanceResult,
   isEmailListPage,
   isEmailOverview,
@@ -20,3 +21,4 @@ export const decodeEmailListPage = guardedDecoder(isEmailListPage, "email list r
 export const decodeEmailThread = guardedDecoder(isEmailThread, "email thread response");
 export const decodeEmailSendResult = guardedDecoder(isEmailSendResult, "email send response");
 export const decodeEmailEnhanceResult = guardedDecoder(isEmailEnhanceResult, "email dictation response");
+export const decodeEmailDraftResult = guardedDecoder(isEmailDraftResult, "email draft response");
