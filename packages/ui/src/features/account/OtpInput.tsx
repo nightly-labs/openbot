@@ -338,7 +338,7 @@ export function OtpInput(props: OtpInputProps) {
             aria-live={status() === "error" ? "assertive" : "polite"}
           >
             <Show when={status() === "success"}>
-              <svg class="otp-input-success ui-glyph-16" viewBox="0 0 24 24" aria-hidden="true">
+              <svg class="otp-input-success" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5 13l4 4L19 7" />
               </svg>
             </Show>

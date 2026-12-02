@@ -473,7 +473,7 @@
   stroke-width: var(--openbot-icon-stroke);
 }
 
-:where(svg.lucide *, svg.ui-glyph-20 *, svg.ui-glyph-16 *) {
+:where(svg.lucide > *, svg.ui-glyph-20 > *, svg.ui-glyph-16 > *) {
   vector-effect: non-scaling-stroke;
 }
 
