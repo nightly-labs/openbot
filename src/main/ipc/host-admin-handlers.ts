@@ -322,8 +322,11 @@ export function hostAdminIpcHandlers({
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostSkillLearning, { method: "POST", body }));
   }
   function remoteChatContentRequest(serverId: string, route: string, body: { enabled?: boolean }) {
-    if (!remoteServers.supportsCapability(serverId, REMOTE_CHAT_CONTENT_CAPABILITY))
-      return Promise.resolve(hostRemoteChatContent({ enabled: false }));
+    if (!remoteServers.supportsCapability(serverId, REMOTE_CHAT_CONTENT_CAPABILITY)) {
+      if (!knowsCapabilities(remoteServers.list().find((server) => server.id === serverId)))
+        throw new Error(sourceText("error.remote.hostConnectionOffline"));
+      return Promise.resolve(hostRemoteChatContent({ enabled: true }));
+    }
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeHostRemoteChatContent, { method: "POST", body }),
     );
@@ -740,6 +743,10 @@ export function hostAdminIpcHandlers({
       }),
     },
   };
+}
+
+function knowsCapabilities(server: ServerSummary | undefined): boolean {
+  return server?.state === "online" && !server.capabilitiesPending && server.compatibility?.negotiatedProtocol != null;
 }
 
 function wireIdentity(input: UpdateHostIdentityInput) {

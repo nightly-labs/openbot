@@ -1470,7 +1470,8 @@ Network traffic can also occur when:
   site can see that the visit came from OpenBot. It adds nothing else. It does not change a link that already has a `utm_source`,
   a link to a local or private address, or a link with sign-in or signature values such as `state`,
   `code`, `token` or `X-Amz-Signature`;
-- a chat shows content from another web site. "Load remote content in chats" is on by default. The
+- a chat shows content from another web site. "Load remote content in chats" is on by default, and
+  a server on a version before 0.81.0, which does not have the setting, counts as on. The
   server owner or an admin can turn it off for everyone on the server. When the setting is on, the
   device that shows the chat loads these pictures, the site icon of each link (`/favicon.ico` on
   the link's site), diagram pictures, and the content that pages load, from the addresses in the

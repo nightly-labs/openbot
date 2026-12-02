@@ -1946,7 +1946,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const remoteChatContent = createRemoteChatContent({
     getRemoteChatContent: async (serverId) => {
       if (workspace.state.capabilities.length === 0) throw new Error("The host is not connected yet.");
-      if (!workspace.state.capabilities.includes(REMOTE_CHAT_CONTENT_CAPABILITY)) return { enabled: false };
+      if (!workspace.state.capabilities.includes(REMOTE_CHAT_CONTENT_CAPABILITY)) return { enabled: true };
       return runTeamEffect(
         getHostRemoteChatContent(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause)),
       );
