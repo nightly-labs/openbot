@@ -19,6 +19,7 @@ import type {
   ChatBackgroundColor,
   ChatWindowTarget,
   DeleteHostedSiteInput,
+  DeleteLibrarySkillsInput,
   DynamicIslandAction,
   DynamicIslandPreference,
   DynamicIslandPresentation,
@@ -555,6 +556,12 @@ export function parseUninstallSkill(input: unknown): UninstallSkillInput {
     skillId: requireSkillId(input.skillId),
     ...(input.removeModified === true ? { removeModified: true } : {}),
   };
+}
+
+export function parseDeleteLibrarySkills(input: unknown): DeleteLibrarySkillsInput {
+  if (!isObject(input) || !Array.isArray(input.skillIds) || !input.skillIds.length || input.skillIds.length > 100)
+    throw new Error("Invalid skill deletion.");
+  return { skillIds: input.skillIds.map(requireSkillId) };
 }
 
 export function parseSetEnabledSkill(input: unknown): SetEnabledSkillInput {

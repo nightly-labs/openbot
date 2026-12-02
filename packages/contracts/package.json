@@ -395,6 +395,7 @@
     "./team-protocol/sidebar-folders-v1": "./src/team-protocol/sidebar-folders-v1.ts",
     "./team-protocol/library-folders-events-v1": "./src/team-protocol/library-folders-events-v1.ts",
     "./team-protocol/library-folders-v1": "./src/team-protocol/library-folders-v1.ts",
+    "./team-protocol/skill-library-v1": "./src/team-protocol/skill-library-v1.ts",
     "./team-protocol/skills-admin-v1": "./src/team-protocol/skills-admin-v1.ts",
     "./team-protocol/skills-events-v1": "./src/team-protocol/skills-events-v1.ts",
     "./team-protocol/optional-routes": "./src/team-protocol/optional-routes.ts",

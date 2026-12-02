@@ -5,6 +5,7 @@ import type {
   ClientAgentSummary,
   GithubSkillSource,
   InstalledSkill,
+  LibrarySkill,
   MacAutomationResult,
   MacAutomationTarget,
   MarketplaceAgentDetail,
@@ -130,6 +131,7 @@ export interface MarketplaceControllerProps {
   agentUpdateServerId?: string | undefined;
   xApp?: boolean | undefined;
   githubSkills?: boolean | undefined;
+  skillLibrary?: boolean | undefined;
   onRunPluginPrompt?: ((agentId: string, prompt: MarketplacePluginPrompt) => void) | undefined;
   connectors?: ConnectorRegistry | undefined;
   calls?: MarketplaceCalls | undefined;
@@ -236,6 +238,7 @@ export function createMarketplaceController(
   const agents = createMemo(() => props.agents);
   const activeAgentId = createMemo(() => props.activeAgentId);
   const hostServerId = createMemo(() => props.hostServerId);
+  const libraryAllowed = createMemo(() => props.skillLibrary === true);
   const mcpSignInRequest = createMemo(() => props.mcpSignInRequest ?? null);
 
   const [error, setErrorText] = createSignal<string | null>(null);
@@ -411,6 +414,45 @@ export function createMarketplaceController(
     }
   }
 
+  const [library, setLibrary] = createSignal<readonly LibrarySkill[] | undefined>(undefined);
+  let libraryReads = 0;
+  const libraryCalls = () => {
+    const current = skillCalls();
+    return libraryAllowed() && current.listLibrary && current.deleteLibrary
+      ? { list: current.listLibrary, remove: current.deleteLibrary }
+      : undefined;
+  };
+
+  async function readLibrary() {
+    const read = untrack(libraryCalls);
+    if (!read) return;
+    const request = ++libraryReads;
+    try {
+      const list = await read.list();
+      if (libraryReads === request) setLibrary(list);
+    } catch (cause) {
+      if (libraryReads === request) setError(marketplaceErrorMessage(cause), cause);
+    }
+  }
+
+  async function deleteLibrarySkills(skillIds: readonly string[]): Promise<boolean> {
+    const remove = untrack(libraryCalls)?.remove;
+    if (!remove) return false;
+    const holders = new Set(
+      (untrack(library) ?? []).filter((skill) => skillIds.includes(skill.id)).flatMap((skill) => skill.agentIds),
+    );
+    try {
+      await remove(skillIds);
+      return true;
+    } catch (cause) {
+      setError(marketplaceErrorMessage(cause), cause);
+      return false;
+    } finally {
+      for (const agentId of holders) void readInstalled(agentId);
+      void readLibrary();
+    }
+  }
+
   function readSkills() {
     untrack(() => {
       for (const agent of agents()) {
@@ -418,6 +460,7 @@ export function createMarketplaceController(
         if (state === "idle" || state === "failed") void readInstalled(agent.id);
       }
     });
+    void readLibrary();
   }
 
   let skillHost = untrack(() => props.hostServerId);
@@ -431,10 +474,13 @@ export function createMarketplaceController(
           draft.read = {};
           draft.installed = {};
         });
+        libraryReads += 1;
+        setLibrary(undefined);
       }
       if (!open || !current.onChanged) return;
       return current.onChanged((agentId) => {
         if ((skills.read[agentId] ?? "idle") !== "idle") void readInstalled(agentId);
+        if (untrack(library)) void readLibrary();
       });
     },
   );
@@ -1777,6 +1823,12 @@ export function createMarketplaceController(
     updateSkill,
     get readGithubSkills() {
       return props.githubSkills && skillCalls().readGithub ? readGithubSkills : undefined;
+    },
+    get librarySkills() {
+      return libraryCalls() ? library : undefined;
+    },
+    get deleteLibrarySkills() {
+      return libraryCalls() ? deleteLibrarySkills : undefined;
     },
     get createSkill() {
       return props.onCreateSkill;
