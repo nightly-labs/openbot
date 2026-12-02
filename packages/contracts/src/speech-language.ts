@@ -6,8 +6,6 @@ const PORTUGUESE_OWN_WORDS: ReadonlySet<string> = new Set([
   "foi",
   "tem",
   "seu",
-  "pela",
-  "pelo",
   "também",
   "agora",
   "muito",
