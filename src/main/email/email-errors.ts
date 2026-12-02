@@ -32,6 +32,7 @@ export function saveFailedError(): EmailError {
 export interface MailFailureContext {
   auth: EmailAuthKind;
   microsoft: boolean;
+  throttled?: (hintMs: number) => void;
 }
 
 const NETWORK_CODES = new Set([
@@ -70,6 +71,11 @@ const TLS_CODES = new Set([
   "ERR_TLS_CERT_ALTNAME_INVALID",
 ]);
 
+const THROTTLE_CODES = new Set(["ETHROTTLE"]);
+const THROTTLE_RESPONSE_CODES = new Set(["THROTTLED", "LIMIT", "UNAVAILABLE"]);
+const THROTTLE_TEXT_PATTERN =
+  /too many (?:simultaneous |concurrent |parallel )?(?:connections|logins?|login attempts|requests|commands)|rate[- ]limit|throttl|bandwidth limit|try again later/iu;
+
 const MICROSOFT_BLOCK_PATTERN = /basicauthblocked|5\.7\.139|basic authentication is disabled/iu;
 const APP_PASSWORD_PATTERN = /application[- ]specific password|app[- ]password|web login required|webloginrequired/iu;
 const AUTH_TEXT_PATTERN = /authenticat|invalid credentials|login failed|logon failure|incorrect password/iu;
@@ -84,6 +90,7 @@ interface FailureRecord {
   command: string;
   authenticationFailed: boolean;
   tlsFailed: boolean;
+  throttleReset: number;
   cause: unknown;
 }
 
@@ -102,6 +109,8 @@ function failureRecord(value: DynamicRecord): FailureRecord {
     command: fieldText(value.command),
     authenticationFailed: value.authenticationFailed === true,
     tlsFailed: value.tlsFailed === true,
+    throttleReset:
+      typeof value.throttleReset === "number" && Number.isFinite(value.throttleReset) ? value.throttleReset : 0,
     cause: value.cause,
   };
 }
@@ -129,10 +138,26 @@ function failureText(record: FailureRecord): string {
   return [record.responseText, record.response, record.message, record.serverResponseCode, record.command].join(" ");
 }
 
+function isThrottle(record: FailureRecord): boolean {
+  if (THROTTLE_CODES.has(record.code)) return true;
+  if (THROTTLE_RESPONSE_CODES.has(record.serverResponseCode.toUpperCase())) return true;
+  return THROTTLE_TEXT_PATTERN.test([record.responseText, record.response, record.message].join(" "));
+}
+
+function throttleHint(chain: readonly FailureRecord[]): number | null {
+  const throttle = chain.find(isThrottle);
+  return throttle ? throttle.throttleReset : null;
+}
+
 function classifyMailFailure(cause: unknown, context: MailFailureContext): EmailErrorCode {
   if (cause instanceof EmailError) return cause.code;
   if (Cause.isTimeoutError(cause)) return "timeout";
   const chain = causeChain(cause);
+  const hint = throttleHint(chain);
+  if (hint !== null) {
+    context.throttled?.(hint);
+    return "server";
+  }
   for (const record of chain) {
     const text = failureText(record);
     if (MICROSOFT_BLOCK_PATTERN.test(text)) return "oauth-only";
