@@ -1047,6 +1047,16 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     });
   }
 
+  #completeUnendedText(thread: PiThread, turn: PiTurn): void {
+    const unended = `${turn.id}:message:${turn.messageIndex}:`;
+    for (const [id, item] of turn.items) {
+      if (!id.startsWith(unended) || item.type !== "agentMessage" || !item.text?.trim()) continue;
+      const answer: ThreadItem = { ...item, phase: "final_answer" };
+      turn.items.set(id, answer);
+      this.#notify("item/completed", thread, { item: answer });
+    }
+  }
+
   #notify(method: string, thread: PiThread, params: DynamicRecord): void {
     const safe =
       method === "openbot/usage" ||
@@ -1123,7 +1133,11 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       const delta = getString(update, "delta") ?? "";
       const index = isRecord(update) && typeof update.contentIndex === "number" ? update.contentIndex : 0;
       const id = `${turn.id}:message:${turn.messageIndex}:${kind === "text_delta" ? "text" : "thinking"}:${index}`;
-      const item = turn.items.get(id) ?? { id, type: kind === "text_delta" ? "agentMessage" : "reasoning", text: "" };
+      const item =
+        turn.items.get(id) ??
+        (kind === "text_delta"
+          ? { id, type: "agentMessage", phase: "commentary", text: "" }
+          : { id, type: "reasoning", text: "" });
       if (!turn.items.has(id)) this.#notify("item/started", thread, { item });
       item.text = (item.text ?? "") + delta;
       turn.items.set(id, item);
@@ -1185,6 +1199,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     const turn = thread.turn;
     if (!turn || turn.finishing) return;
     turn.finishing = true;
+    this.#completeUnendedText(thread, turn);
     if (status === "failed") this.#turnContext.resend(thread.id);
     if (failure)
       this.#notify("error", thread, {
