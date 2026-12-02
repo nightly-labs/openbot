@@ -10,7 +10,7 @@ import type { JSX } from "@solidjs/web";
 import { createSignal, Match, onCleanup, Show, Switch } from "solid-js";
 import { APP_SIGN_IN_NUMBER, AppSignInFailed, type AppSignInResult, AppSignInWaiting } from "./AppSignInCard";
 import {
-  ACCOUNT_API_HOST,
+  accountApiHost,
   endSession,
   requestAccountApiAccess,
   SignInIssue,
@@ -119,8 +119,9 @@ export function SignInScreen(props: SignInScreenProps) {
 
   async function allowAccess(retry: () => Promise<void>) {
     if (!(await requestAccountApiAccess())) return;
-    setIssue(undefined);
-    setAccessRetry(undefined);
+    const next = retry === props.onRetry ? undefined : null;
+    setIssue(next);
+    setAccessRetry(next);
     await retry();
   }
 
@@ -235,7 +236,7 @@ export function SignInScreen(props: SignInScreenProps) {
                 disabled={busy() !== null}
                 onClick={() => void allowAccess(retry())}
               >
-                {t("extension.signIn.allowAccess", { host: ACCOUNT_API_HOST })}
+                {t("extension.signIn.allowAccess", { host: accountApiHost() })}
               </Button>
             )}
           </Show>

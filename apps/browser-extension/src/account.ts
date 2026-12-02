@@ -5,9 +5,6 @@ import { SIGN_IN_FAILURE_CODES, type SignInFailureCode } from "./analytics";
 import { decodeUser, deviceId, type ExtensionSession } from "./extension-storage";
 
 export const ACCOUNT_API_URL = import.meta.env.VITE_OPENBOT_API_URL;
-export const ACCOUNT_API_HOST = new URL(ACCOUNT_API_URL).host;
-
-const ACCOUNT_API_ACCESS = { origins: [`${new URL(ACCOUNT_API_URL).origin}/*`] };
 const REQUEST_TIMEOUT_MS = 20_000;
 const DEVICE_NAME = "Chrome extension";
 
@@ -20,16 +17,24 @@ export class SignInIssue extends Error {
   }
 }
 
+export function accountApiHost(): string {
+  return new URL(ACCOUNT_API_URL).host;
+}
+
+function accountApiAccess(): chrome.permissions.Permissions {
+  return { origins: [`${new URL(ACCOUNT_API_URL).origin}/*`] };
+}
+
 export function requestAccountApiAccess(): Promise<boolean> {
-  return chrome.permissions.request(ACCOUNT_API_ACCESS).catch(() => false);
+  return chrome.permissions.request(accountApiAccess()).catch(() => false);
 }
 
 async function unreachable(): Promise<SignInIssue> {
-  const accessMissing = !(await chrome.permissions.contains(ACCOUNT_API_ACCESS).catch(() => true));
+  const accessMissing = !(await chrome.permissions.contains(accountApiAccess()).catch(() => true));
   return new SignInIssue(
     {
       code: "auth_api_unavailable",
-      message: currentText().t("extension.signIn.unreachable", { host: ACCOUNT_API_HOST }),
+      message: currentText().t("extension.signIn.unreachable", { host: accountApiHost() }),
     },
     accessMissing,
   );

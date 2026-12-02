@@ -14,12 +14,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function SignIn(props: { login: CentralAuthState; apiAccessMissing?: boolean }) {
+function SignIn(props: { login: CentralAuthState }) {
   return (
     <PanelFrame>
       <SignInScreen
         login={props.login}
-        apiAccessMissing={props.apiAccessMissing ?? false}
+        apiAccessMissing={false}
         onRetry={async () => undefined}
         onRequestEmailCode={async () => undefined}
         onVerifyEmailCode={async () => undefined}
@@ -66,22 +66,6 @@ export const AccountServiceDown: Story = {
       login={{
         status: "error",
         issue: { code: "auth_api_unavailable", message: "OpenBot cannot reach its sign-in service. Try again." },
-      }}
-    />
-  ),
-};
-
-export const AccountServiceAccessMissing: Story = {
-  render: () => (
-    <SignIn
-      apiAccessMissing
-      login={{
-        status: "error",
-        issue: {
-          code: "auth_api_unavailable",
-          message:
-            "OpenBot cannot connect to api.openbot.run from this browser. Make sure that the extension can access api.openbot.run in its Site access settings, and that no firewall, VPN or company policy blocks it. Then try again.",
-        },
       }}
     />
   ),
