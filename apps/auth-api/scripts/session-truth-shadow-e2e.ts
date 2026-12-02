@@ -930,6 +930,7 @@ async function phaseShadow(worker: Worker, users: Users) {
       aRepaired.sessions.length === aBroken.sessions.length + 1 - settledRemovals &&
       repair.action.objectRowsWritten === 1 + settledRemovals &&
       (found["sync.failed"] ?? 0) === 1 &&
+      (found["sync.failed.object"] ?? 0) === 1 &&
       (found["sync.queued"] ?? 0) === 1 &&
       (found["outbox.delivered"] ?? 0) === 1,
     {
@@ -941,6 +942,30 @@ async function phaseShadow(worker: Worker, users: Users) {
       broken: rowsJson(aBroken),
       repaired: rowsJson(aRepaired),
     },
+  );
+
+  await objectState(worker, users.a.userId, { op: "break", on: true });
+  await signIn(worker, "truth-a@example.test");
+  await d1(
+    worker,
+    `UPDATE session_truth_outbox SET attempts = 7, next_attempt_at = 0 WHERE user_id = '${users.a.userId}'`,
+  );
+  await scheduled(worker, MINUTE_CRON);
+  const stuck = decodeOutbox(await d1(worker, "SELECT user_id, attempts FROM session_truth_outbox"));
+  const stuckCounters = await counters(worker);
+  await objectState(worker, users.a.userId, { op: "break", on: false });
+  await d1(worker, "UPDATE session_truth_outbox SET next_attempt_at = 0");
+  await scheduled(worker, MINUTE_CRON);
+  const unstuck = await d1(worker, "SELECT user_id FROM session_truth_outbox");
+  check(
+    "outbox: a row that failed 8 times stays in the outbox, and a later cron delivers it",
+    stuck.length === 1 &&
+      stuck[0]?.user_id === users.a.userId &&
+      unstuck.length === 0 &&
+      (stuckCounters["outbox.stuck"] ?? 0) === 1 &&
+      (stuckCounters["outbox.retry.object"] ?? 0) >= 1 &&
+      (stuckCounters["outbox.dropped"] ?? 0) === 0,
+    { stuck: stuck.map((row) => ({ ...row })), unstuck: unstuck.length, counters: stuckCounters },
   );
   return { shadowSignIn: b.action, shadowRead: ping.action, shadowLogout: logout.action };
 }
