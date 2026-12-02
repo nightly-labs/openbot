@@ -47,6 +47,7 @@ if (process.argv[2] === "--version") {
   process.stdout.write("1.5.4\\n");
   process.exit(0);
 }
+if (process.argv[2] === "-p") process.exit(0);
 const fs = require("node:fs");
 const NL = String.fromCharCode(10);
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify({ pid: process.pid, ...entry }) + NL);

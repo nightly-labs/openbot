@@ -123,7 +123,7 @@ async function main(): Promise<void> {
     phase("electron-ready");
     window = new BrowserWindow({
       show: false,
-      opacity: 0,
+      opacity: process.platform === "linux" ? 1 : 0,
       width: 1024,
       height: 768,
       focusable: false,
