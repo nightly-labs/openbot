@@ -132,6 +132,10 @@ export const messages = {
     other: "{count} mensagens movidas. Os novos e-mails também vão para lá.",
   },
   "email.toast.senderNew": "Os novos e-mails de {address} também vão para lá.",
+  "email.toast.syncTitle": "Carregando os e-mails de {address}",
+  "email.toast.syncProgress": "{loaded} de {total}",
+  "email.toast.limitedTitle": "O servidor de e-mail limita {address}",
+  "email.toast.limitedRetry": "O OpenBot tenta de novo às {time}",
 
   "email.compose.new": "Novo e-mail",
   "email.compose.from": "De",

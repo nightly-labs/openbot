@@ -1,4 +1,5 @@
 import {
+  type EmailSyncStatus,
   isEmailAccountInput,
   isEmailAccountPatch,
   isEmailAccountRef,
@@ -15,6 +16,7 @@ import {
   isEmailSendInput,
   isEmailSendResult,
   isEmailSettings,
+  isEmailSyncStatusList,
   isEmailThread,
   isEmailThreadInput,
 } from "../ipc-email";
@@ -24,6 +26,8 @@ import { decodeTeamProtocolV2Json } from "./webrtc-framing";
 
 export const EMAIL_CAPABILITY = "email-v1";
 export const EMAIL_ORDER_CAPABILITY = "email-order-v1";
+
+export const EMAIL_SYNC_CAPABILITY = "email-sync-v1";
 
 export const EMAIL_ROUTES = {
   settings: "/v1/email/settings",
@@ -53,6 +57,14 @@ export type EmailEvent = { type: "email-changed" };
 export function emailEvent(value: unknown): EmailEvent | null {
   if (!isDynamicRecord(value) || value.type !== "email-changed") return null;
   return { type: "email-changed" };
+}
+
+export type EmailSyncEvent = { type: "email-sync-changed"; accounts: EmailSyncStatus[] };
+
+export function emailSyncEvent(value: unknown): EmailSyncEvent | null {
+  if (!isDynamicRecord(value) || value.type !== "email-sync-changed" || !isEmailSyncStatusList(value.accounts))
+    return null;
+  return { type: "email-sync-changed", accounts: value.accounts };
 }
 
 function guarded(guard: (value: unknown) => boolean, label: string): AdminDecoder {

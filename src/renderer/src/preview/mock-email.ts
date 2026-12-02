@@ -15,6 +15,7 @@ import {
   type EmailPerson,
   type EmailRule,
   type EmailServer,
+  type EmailSyncStatus,
   type EmailTag,
   type EmailThreadSummary,
   type OpenBotDesktopApi,
@@ -36,6 +37,7 @@ export interface MockEmailSeed {
   tags?: EmailTag[];
   rules?: EmailRule[];
   messages?: MockEmailMessage[];
+  sync?: EmailSyncStatus[];
 }
 
 const PAGE_SIZE = 25;
@@ -530,6 +532,15 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
     tags: structuredClone(tags),
     rules: structuredClone(rules),
     order: structuredClone(order),
+    sync: accounts.map(
+      (account) =>
+        seed.sync?.find((status) => status.accountId === account.id) ?? {
+          accountId: account.id,
+          loaded: 0,
+          total: 0,
+          retryAt: null,
+        },
+    ),
   });
 
   const summary = (inFolder: MockEmailMessage[], folderPath: string): EmailThreadSummary => {

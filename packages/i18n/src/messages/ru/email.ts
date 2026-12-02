@@ -144,6 +144,10 @@ export const messages = {
     other: "Перемещено {count} письма. Новые письма тоже пойдут туда.",
   },
   "email.toast.senderNew": "Новые письма от {address} тоже пойдут туда.",
+  "email.toast.syncTitle": "Загрузка почты {address}",
+  "email.toast.syncProgress": "{loaded} из {total}",
+  "email.toast.limitedTitle": "Почтовый сервер ограничивает {address}",
+  "email.toast.limitedRetry": "OpenBot повторит попытку в {time}",
 
   "email.compose.new": "Новое письмо",
   "email.compose.from": "От",

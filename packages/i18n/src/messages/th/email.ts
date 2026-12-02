@@ -128,6 +128,10 @@ export const messages = {
   "email.toast.senderInbox": "อีเมลจาก {name} จะอยู่ในกล่องจดหมายเข้า",
   "email.toast.senderMoved": { other: "ย้าย {count} ข้อความแล้ว อีเมลใหม่จะไปที่นั่นด้วย" },
   "email.toast.senderNew": "อีเมลใหม่จาก {address} จะไปที่นั่นด้วย",
+  "email.toast.syncTitle": "กำลังโหลดอีเมลของ {address}",
+  "email.toast.syncProgress": "{loaded} จาก {total}",
+  "email.toast.limitedTitle": "เซิร์ฟเวอร์อีเมลจำกัด {address}",
+  "email.toast.limitedRetry": "OpenBot จะลองอีกครั้งเวลา {time}",
 
   "email.compose.new": "อีเมลใหม่",
   "email.compose.from": "จาก",
