@@ -615,6 +615,12 @@
       "detailSha256": "d148742dd39eece8cc08c181a46d3d1a22dd302751a24bda3809e097c0a2d0d2"
     },
     {
+      "slug": "deapi",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "0f840eb0ed41661445631ca280f39784b189f3d6e1658b15a6f993ad4fac6319"
+    },
+    {
       "slug": "deepledger",
       "version": "1.0.0",
       "featured": false,

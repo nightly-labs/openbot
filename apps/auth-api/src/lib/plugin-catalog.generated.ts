@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "5da5562517bb88bde396c84cf3d2473c0c07826bc351f4df34075cc876d32841",
+  catalogSha256: "2ab81810c1a28aed572a73df4ac9b49d55f7a6714a1b29d8904b718a6672ecea",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -631,6 +631,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "d148742dd39eece8cc08c181a46d3d1a22dd302751a24bda3809e097c0a2d0d2",
+    },
+    {
+      slug: "deapi",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "0f840eb0ed41661445631ca280f39784b189f3d6e1658b15a6f993ad4fac6319",
     },
     {
       slug: "deepledger",
@@ -5404,6 +5410,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://dealroom.co",
     privacyPolicyUrl: "https://dealroom.co/privacy-policy",
     termsUrl: "https://dealroom.co/terms-and-conditions",
+    skills: [],
+  },
+  deapi: {
+    slug: "deapi",
+    name: "deAPI",
+    tagline: "AI images, video, audio and transcription",
+    description:
+      "deAPI lets agents generate and edit images, make videos from text or an image, make speech and music, transcribe audio and video from a file or from a YouTube, X, Twitch, Kick or TikTok link, describe what happens in a video, and read text in images. Results come back as download links. Each user signs in through the browser with an API key from their own deAPI account. Each job has a price tool that tells the cost first, and a job spends the balance of that account.",
+    category: "design",
+    creatorName: "deAPI",
+    iconUrl: "https://mcp.deapi.ai/icon-128.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-image",
+        text: "Generate a square deAPI image of a lighthouse at dawn in a flat illustration style.",
+      },
+      { id: "prompt-video", text: "Make a 5-second deAPI video of a paper boat on a river. Tell me the cost first." },
+      { id: "prompt-transcribe-link", text: "Transcribe this TikTok video with deAPI and summarize the main points." },
+    ],
+    apps: [
+      {
+        id: "app-deapi-mcp",
+        name: "deAPI",
+        description:
+          "Image, video, speech and music generation, transcription and video description, over deAPI's MCP server with browser sign-in.",
+        iconUrl: "https://mcp.deapi.ai/icon-128.png",
+        server: {
+          name: "deapi",
+          transport: "http",
+          url: "https://mcp.deapi.ai/mcp?source=openbot",
+          auth: [{ id: "deapi-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://deapi.ai",
+    privacyPolicyUrl: "https://deapi.ai/privacy-policy",
+    termsUrl: "https://deapi.ai/terms-of-service",
     skills: [],
   },
   deepledger: {
