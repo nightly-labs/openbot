@@ -289,6 +289,11 @@ export const messages = {
     "登入伺服器傳送了 OpenBot 無法讀取的響應。如果該服務為你提供了 API 金鑰或令牌，請將其新增到該伺服器的設定中，然後重新測試連線。",
   "error.backend.mcpServerExited": "伺服器在響應之前就停止了。請在終端中執行該命令以檢視錯誤。",
   "error.backend.mcpServerExitedWithOutput": "伺服器在響應之前就停止了。它輸出了：{detail}",
+  "error.backend.mcpServerExitedWithCode": "伺服器以退出程式碼 {code} 在響應之前就停止了。它輸出了：{detail}",
+  "error.backend.mcpServerExitedSilently":
+    "伺服器在響應之前就停止了，並且沒有輸出錯誤文字。OpenBot 啟動它時使用的環境變數比終端少，也不在終端所在的資料夾中啟動。如果它需要某個變數（例如 API 金鑰），請在「環境變數透傳」中新增該變數名：伺服器會從執行 OpenBot 的電腦取得其值。如果它從某個資料夾讀取檔案，請將「工作目錄」設為該資料夾：這樣只有 Claude 和 Codex 智慧體能使用此伺服器。",
+  "error.backend.mcpServerExitedSilentlyWithCode":
+    "伺服器以退出程式碼 {code} 在響應之前就停止了，並且沒有輸出錯誤文字。OpenBot 啟動它時使用的環境變數比終端少，也不在終端所在的資料夾中啟動。如果它需要某個變數（例如 API 金鑰），請在「環境變數透傳」中新增該變數名：伺服器會從執行 OpenBot 的電腦取得其值。如果它從某個資料夾讀取檔案，請將「工作目錄」設為該資料夾：這樣只有 Claude 和 Codex 智慧體能使用此伺服器。",
   "error.backend.mcpServerDownloadFailed": "伺服器沒有啟動，因為下載失敗。請檢查網路連線，然後重試。",
   "error.backend.mcpServerFailedToStart": "伺服器沒有啟動：{reason}",
   "error.backend.mcpServerProgramMissing":

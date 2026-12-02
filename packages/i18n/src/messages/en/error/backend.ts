@@ -323,6 +323,12 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpServerExited":
     "The server stopped before it answered. Run the command in a terminal to see its error.",
   "error.backend.mcpServerExitedWithOutput": "The server stopped before it answered. It wrote: {detail}",
+  "error.backend.mcpServerExitedWithCode":
+    "The server stopped with exit code {code} before it answered. It wrote: {detail}",
+  "error.backend.mcpServerExitedSilently":
+    "The server stopped before it answered and wrote no error text. OpenBot starts it with fewer environment variables than a terminal, and not in the folder of the terminal. If it needs a variable, such as an API key, add the variable name under Environment variable passthrough: the server then gets the value from the computer that runs OpenBot. If it reads files from a folder, set Working directory to that folder: then only Claude and Codex agents get this server.",
+  "error.backend.mcpServerExitedSilentlyWithCode":
+    "The server stopped with exit code {code} before it answered and wrote no error text. OpenBot starts it with fewer environment variables than a terminal, and not in the folder of the terminal. If it needs a variable, such as an API key, add the variable name under Environment variable passthrough: the server then gets the value from the computer that runs OpenBot. If it reads files from a folder, set Working directory to that folder: then only Claude and Codex agents get this server.",
   "error.backend.mcpServerDownloadFailed":
     "The server did not start, because its download failed. Check the internet connection, then try again.",
   "error.backend.mcpServerFailedToStart": "The server did not start: {reason}",

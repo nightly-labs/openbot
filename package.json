@@ -691,6 +691,7 @@
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "6.0.0",
     "async-mutex": "catalog:",
+    "cross-spawn": "7.1.2",
     "effect": "catalog:",
     "electron-updater": "6.8.11",
     "fflate": "catalog:",
