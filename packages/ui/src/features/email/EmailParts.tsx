@@ -143,7 +143,7 @@ function rowHandlers(view: EmailViewState, target: string | undefined, order: ()
       const item = order();
       if (!item || !view.canReorder()) return;
       if (event.dataTransfer) {
-        event.dataTransfer.setData("text/plain", orderTarget(item));
+        event.dataTransfer.setData("application/x-openbot-email-order", orderTarget(item));
         event.dataTransfer.effectAllowed = "move";
       }
       view.startOrder(item);

@@ -760,8 +760,9 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
           setFolderIcon(current, folders, change.accountId, change.path, change.icon),
         );
       case "folder-order":
-        return yield* folderPreferenceChange(change.accountId, (current, folders) =>
-          orderFolders(current, folders, change.accountId, change.paths),
+        if (!accounts.get(change.accountId)) return { ok: false, error: "missing" } satisfies EmailApplyResult;
+        return yield* changePreferences((current) =>
+          orderFolders(current, sync.cachedFolders(change.accountId), change.accountId, change.paths),
         );
       case "tag-order":
         return yield* changePreferences((current) => orderTags(current, change.tagIds));

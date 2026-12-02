@@ -59,6 +59,7 @@ export interface EmailFlagsChange {
 export interface EmailModel {
   readonly data: EmailData;
   readonly canManage: boolean;
+  readonly canReorder: boolean;
   reorderTags(tagIds: string[]): void;
   reorderFolders(accountId: string, paths: string[]): void;
   setPlace(place: EmailPlace): void;

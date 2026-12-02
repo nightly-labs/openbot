@@ -61,7 +61,7 @@ interface EmailViewStore {
   dropTarget: string | null;
   ordering: EmailOrderItem | null;
   orderTarget: string | null;
-  orderNote: string;
+  orderNote: { text: string } | null;
   replies: Record<string, string>;
 }
 
@@ -113,7 +113,7 @@ export function createEmailView(
     dropTarget: null,
     ordering: null,
     orderTarget: null,
-    orderNote: "",
+    orderNote: null,
     replies: {},
   });
 
@@ -291,8 +291,9 @@ export function createEmailView(
     setState((draft) => {
       draft.tagNaming = null;
       draft.naming = { kind: "new", accountId, parentPath, key, sender: sender === true };
-      if (parentPath !== null)
-        draft.collapsed = draft.collapsed.filter((id) => id !== folderTarget(accountId, parentPath));
+      const opened = new Set([sectionTarget({ accountId })]);
+      if (parentPath !== null) opened.add(folderTarget(accountId, parentPath));
+      draft.collapsed = draft.collapsed.filter((id) => !opened.has(id));
     });
   const startRename = (accountId: string, path: string) =>
     setState((draft) => {
@@ -365,6 +366,7 @@ export function createEmailView(
     setState((draft) => {
       draft.naming = null;
       draft.tagNaming = { kind: "new", key };
+      draft.collapsed = draft.collapsed.filter((id) => id !== sectionTarget("tags"));
     });
   const startRenameTag = (tagId: string) =>
     setState((draft) => {
@@ -438,7 +440,7 @@ export function createEmailView(
     return true;
   };
 
-  const canReorder = () => model.canManage && overview()?.order !== undefined;
+  const canReorder = () => model.canManage && model.canReorder;
   const siblingsOf = (item: EmailOrderItem): string[] =>
     item.kind === "tag"
       ? tags().map((tag) => tag.id)
@@ -459,7 +461,9 @@ export function createEmailView(
       model.reorderFolders(item.accountId, paths);
     }
     setState((draft) => {
-      draft.orderNote = t("email.side.moved", { position: next.indexOf(orderId(item)) + 1, total: next.length });
+      draft.orderNote = {
+        text: t("email.side.moved", { position: next.indexOf(orderId(item)) + 1, total: next.length }),
+      };
     });
   };
   const canMoveBy = (item: EmailOrderItem, offset: -1 | 1) => {

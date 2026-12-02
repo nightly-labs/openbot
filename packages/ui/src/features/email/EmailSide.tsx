@@ -678,7 +678,9 @@ export function EmailSide(props: {
         </For>
         <TagSection view={view} />
         <span class="sr-only" aria-live="polite">
-          {view.state.orderNote}
+          <Show when={view.state.orderNote} keyed>
+            {(note) => <span>{note.text}</span>}
+          </Show>
         </span>
       </div>
     </nav>

@@ -255,7 +255,11 @@ function restoredData(memory: EmailMemory | undefined): EmailData {
   return { ...structuredClone(memory.data), loading: false, failed: false, threadLoading: false };
 }
 
-export function createEmailController(host: EmailHost, canManage: () => boolean, serverId: string): EmailModel {
+export function createEmailController(
+  host: EmailHost,
+  access: { canManage: () => boolean; canReorder: () => boolean },
+  serverId: string,
+): EmailModel {
   const { t, errorMessage } = useText();
   const memory = savedMemory(host, serverId);
   const [data, setData] = createStore<EmailData>(restoredData(memory));
@@ -1005,7 +1009,10 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
   return {
     data,
     get canManage() {
-      return canManage();
+      return access.canManage();
+    },
+    get canReorder() {
+      return access.canReorder();
     },
     setPlace,
     setQuery(query) {

@@ -341,22 +341,27 @@ export function deleteTag(current: EmailPreferences, tagId: string): PreferenceC
   };
 }
 
+function sentFirst(sent: readonly string[], saved: readonly string[], keep: (id: string) => boolean): string[] {
+  const placed = new Set(sent.filter(keep));
+  return [...placed, ...saved.filter((id) => keep(id) && !placed.has(id))];
+}
+
 export function orderTags(current: EmailPreferences, tagIds: readonly string[]): PreferenceChange {
   const known = new Set(current.tags.map((tag) => tag.id));
-  return {
-    ok: true,
-    preferences: { ...current, order: { ...current.order, tags: tagIds.filter((id) => known.has(id)) } },
-    id: null,
-  };
+  const tags = sentFirst(tagIds, current.order.tags, (id) => known.has(id));
+  return { ok: true, preferences: { ...current, order: { ...current.order, tags } }, id: null };
 }
 
 export function orderFolders(
   current: EmailPreferences,
-  list: FolderList,
+  list: FolderList | undefined,
   accountId: string,
   paths: readonly string[],
 ): PreferenceChange {
-  const places = paths.filter((path) => folderAt(list, path)).map((path) => ({ accountId, path }));
+  const saved = current.order.folders.filter((entry) => entry.accountId === accountId).map((entry) => entry.path);
+  const places = sentFirst(paths, saved, (path) => list === undefined || folderAt(list, path) !== undefined)
+    .slice(0, EMAIL_LIMITS.folders)
+    .map((path) => ({ accountId, path }));
   const others = current.order.folders.filter((entry) => entry.accountId !== accountId);
   return {
     ok: true,
