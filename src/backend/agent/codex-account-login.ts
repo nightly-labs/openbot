@@ -18,6 +18,12 @@ function signInEnded(): CodexLoginFailed {
   });
 }
 
+function pageFailed(): CodexLoginFailed {
+  return new CodexLoginFailed({
+    cause: new ProviderSignInError({ message: sourceText("error.provider.chatgptPageFailed") }),
+  });
+}
+
 function refused(completion: AccountLoginCompletedResult): CodexLoginFailed {
   const reason = signInReason(completion.error);
   if (!reason) return signInEnded();
@@ -31,7 +37,10 @@ export const signInCodexAccountWithAppServer = Effect.fn("signInCodexAccountWith
   openPage: (url: string) => Promise<void>,
   timeoutMs: number,
 ) {
-  const client = yield* Effect.acquireRelease(Effect.sync(createClient), (client) => client.stop().pipe(Effect.ignore));
+  const client = yield* Effect.acquireRelease(
+    Effect.try({ try: createClient, catch: (cause) => new CodexLoginFailed({ cause }) }),
+    (client) => client.stop().pipe(Effect.ignore),
+  );
   const completed = yield* Deferred.make<AccountLoginCompletedResult, CodexLoginFailed>();
   let loginId: string | null = null;
   const receive = (notification: AppServerNotification) => {
@@ -67,7 +76,7 @@ export const signInCodexAccountWithAppServer = Effect.fn("signInCodexAccountWith
       ? Effect.void
       : client.request("account/login/cancel", { loginId: login.loginId }, decodeRecordResponse).pipe(Effect.ignore),
   );
-  yield* Effect.forkScoped(Effect.promise(() => openPage(login.authUrl).catch(() => undefined)));
+  yield* Effect.tryPromise({ try: () => openPage(login.authUrl), catch: () => pageFailed() });
   const completion = yield* Deferred.await(completed).pipe(
     Effect.timeoutOrElse({ duration: timeoutMs, orElse: () => Effect.fail(signInEnded()) }),
   );
