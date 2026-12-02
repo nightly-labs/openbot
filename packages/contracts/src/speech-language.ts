@@ -1,6 +1,17 @@
 import type { SpeechLanguage } from "./ipc-voice";
 
-const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<string>; letters?: RegExp }[] = [
+const SWITCH_LEAD = 2;
+
+const SPANISH_ONLY_WORDS: ReadonlySet<string> = new Set(["el", "los", "las", "del", "y", "pero"]);
+const SPANISH_ONLY_LETTERS = /[ñ¿¡]/u;
+
+const LATIN_LANGUAGES: readonly {
+  language: SpeechLanguage;
+  words: ReadonlySet<string>;
+  letters?: RegExp;
+  sharedWords?: ReadonlySet<string>;
+  sharedWhenSpanish?: boolean;
+}[] = [
   {
     language: "en",
     words: new Set([
@@ -62,6 +73,8 @@ const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<s
       "está",
     ]),
     letters: /[ñ¿¡]/gu,
+    sharedWords: new Set(["de"]),
+    sharedWhenSpanish: true,
   },
   {
     language: "fr",
@@ -107,24 +120,10 @@ const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<s
   },
   {
     language: "pt",
-    words: new Set([
-      "o",
-      "os",
-      "que",
-      "não",
-      "é",
-      "uma",
-      "com",
-      "para",
-      "do",
-      "da",
-      "em",
-      "você",
-      "mas",
-      "isso",
-      "está",
-    ]),
+    words: new Set(["os", "que", "não", "é", "uma", "com", "para", "do", "em", "você", "mas", "isso", "está"]),
     letters: /[ãõçê]|(?:^|\P{L})às(?!\p{L})/gu,
+    sharedWords: new Set(["o", "da"]),
+    sharedWhenSpanish: false,
   },
   {
     language: "nl",
@@ -436,13 +435,18 @@ function latinLanguage(text: string, fallback: SpeechLanguage): SpeechLanguage |
   const words = lower.match(/\p{L}+/gu) ?? [];
   let best: SpeechLanguage | null = null;
   let bestScore = 0;
-  for (const { language, words: known, letters } of LATIN_LANGUAGES) {
+  let fallbackScore = 0;
+  const spanish = SPANISH_ONLY_LETTERS.test(lower) || words.some((word) => SPANISH_ONLY_WORDS.has(word));
+  for (const { language, words: known, letters, sharedWords, sharedWhenSpanish } of LATIN_LANGUAGES) {
     let score = words.filter((word) => known.has(word)).length;
     if (letters) score += 2 * count(lower, letters);
-    if (score > bestScore || (score > 0 && score === bestScore && language === fallback)) {
+    if (sharedWords && sharedWhenSpanish === spanish) score += words.filter((word) => sharedWords.has(word)).length;
+    if (language === fallback) fallbackScore = score;
+    if (score > bestScore) {
       best = language;
       bestScore = score;
     }
   }
-  return bestScore >= 2 ? best : null;
+  if (bestScore < 2) return null;
+  return bestScore >= fallbackScore + SWITCH_LEAD ? best : fallback;
 }

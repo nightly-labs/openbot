@@ -5,8 +5,10 @@ import {
   type ChannelTask,
   type ConversationMessage,
   isAgentAnswer,
+  isSpeechLanguage,
   latestTurnAnswer,
   type SpeechLanguage,
+  type VoiceLanguage,
 } from "@openbot/contracts/ipc";
 import { speechLanguageOf } from "@openbot/contracts/speech-language";
 import { speechTextFromMarkdown } from "@openbot/contracts/speech-text";
@@ -68,6 +70,7 @@ function agentKey(agent: SpeechAgent): string {
 }
 
 const dictated = new Map<string, DictatedMessage>();
+const conversationLanguages = new Map<string, SpeechLanguage>();
 const followed = new Map<string, DictatedMessage>();
 let spoken: SpeechAgent | undefined;
 const loading = new Set<SpeechAgent>();
@@ -122,13 +125,18 @@ export function noteDictatedMessage(
     always?: boolean;
     progressUpdate?: (message: ConversationMessage) => boolean;
     channel?: boolean;
+    dictationLanguage?: VoiceLanguage;
   },
 ): void {
   const key = agentKey(agent);
+  const chosen = options?.dictationLanguage;
+  const fallback = isSpeechLanguage(chosen) ? chosen : conversationLanguage(agent);
+  const language = speechLanguageOf(transcript, fallback) ?? fallback;
+  conversationLanguages.set(key, language);
   followed.delete(key);
   dictated.set(key, {
     dictatedAt: Date.now(),
-    language: speechLanguageOf(transcript, "en") ?? "en",
+    language,
     turnId: undefined,
     sending: false,
     messageId: undefined,
@@ -424,7 +432,7 @@ export function toggleReadAloud(source: SpeechSource & { messageId: string }, ma
     return;
   }
   skipWaitingReadings();
-  void speak(markdown, source, "en", "read_aloud");
+  void speak(markdown, source, conversationLanguage(source), "read_aloud");
 }
 
 function pauseOrResumeSpeech(messageId: string): boolean {
@@ -444,7 +452,7 @@ export function toggleRecording(messageId: string, url: string): void {
 export function toggleSpokenReply(source: SpeechSource & { messageId: string }, markdown: string): void {
   if (pauseOrResumeSpeech(source.messageId)) return;
   skipWaitingReadings();
-  if (!playSpokenReply(source.messageId)) void speak(markdown, source, "en", "read_aloud");
+  if (!playSpokenReply(source.messageId)) void speak(markdown, source, conversationLanguage(source), "read_aloud");
 }
 
 export function seekSpokenReply(messageId: string, seconds: number): void {
@@ -467,6 +475,13 @@ export function recordingWaveform(url: string): VoiceRecordingSummary | undefine
   const summary = recordingSummary(url);
   if (!summary) loadRecording(url).catch(() => undefined);
   return summary;
+}
+
+function conversationLanguage(agent: SpeechAgent): SpeechLanguage {
+  const remembered = conversationLanguages.get(agentKey(agent));
+  if (remembered) return remembered;
+  const locale = currentText().locale();
+  return isSpeechLanguage(locale) ? locale : "en";
 }
 
 function startRecording(messageId: string, url: string, from: number): void {
