@@ -6,7 +6,12 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "../src/backend/local-mcp-bridge";
+import {
+  type DynamicToolNamespace,
+  LocalMcpBridge,
+  type LocalMcpSession,
+  type LocalMcpTrace,
+} from "../src/backend/local-mcp-bridge";
 import { isRecord } from "../src/backend/protocol";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-mcp-shared-token-e2e");
@@ -15,6 +20,7 @@ interface Report {
   passed: boolean;
   calls?: string[];
   refusals?: string[];
+  trace?: LocalMcpTrace;
 }
 
 const namespace: DynamicToolNamespace = {
@@ -179,6 +185,34 @@ try {
   joiner.close();
   for (const token of [firstToken, secondToken, thirdToken])
     assert.ok(await refused(withToken(slow, token)), "All tokens end with the last session in the directory.");
+
+  const traced = await open("thread-traced", "/agents/traced");
+  const tracedFrom = Date.now();
+  turns.set("thread-traced", "turn-traced");
+  assert.equal(await whoami(traced), "thread-traced", "The traced session gets its call.");
+  turns.set("thread-traced", null);
+  const url = traced.servers[0]?.url ?? "";
+  assert.equal((await fetch(url, { method: "POST" })).status, 401, "A request without a token is refused.");
+  assert.equal(
+    (await fetch(url, { method: "POST", headers: { Authorization: "Bearer wrong" } })).status,
+    401,
+    "A request with a wrong token is refused.",
+  );
+  const trace = traced.trace(tracedFrom);
+  report.trace = trace;
+  const requests = trace.servers[0]?.requests ?? [];
+  assert.ok(trace.connections > 0, "The trace counts connections.");
+  assert.ok(trace.refusedWithoutToken >= 1, "The trace counts requests without a token.");
+  assert.ok(trace.refusedWithToken >= 1, "The trace counts requests with a wrong token.");
+  assert.equal(trace.servers[0]?.listed, false, "The trace shows that no tool list was asked for.");
+  for (const expected of [/ POST initialize 200 in \d+ms$/, / POST tools\/call 200 in \d+ms$/])
+    assert.ok(
+      requests.some((request) => expected.test(request)),
+      `The trace has a request like ${expected}: ${requests.join("; ")}`,
+    );
+  const serialized = JSON.stringify(trace);
+  assert.ok(!serialized.includes(authorization(traced).slice(7)), "The trace does not contain the token.");
+  traced.close();
 
   report.passed = true;
 } finally {
