@@ -5,7 +5,11 @@ import {
   pluginsForHost,
   withBundledPlugins,
 } from "@openbot/contracts/plugin-catalog";
-import { createPluginShareUrl } from "@openbot/contracts/plugin-links";
+import {
+  createPluginShareUrl,
+  OPENBOT_PLUGIN_ORIGIN,
+  OPENBOT_PLUGIN_PATH_PREFIX,
+} from "@openbot/contracts/plugin-links";
 import type { MarketplacePluginDetail } from "@openbot/ui/features/settings/marketplace-plugins";
 import { createSignal } from "solid-js";
 import { serverSupportsCapability } from "../servers/server-capabilities";
@@ -15,12 +19,14 @@ const CATALOG_LIFETIME_MS = 30 * 60 * 1000;
 
 const BUNDLED_SLUGS: ReadonlySet<string> = new Set(MARKETPLACE_PLUGINS.map((plugin) => plugin.slug));
 
+const BUNDLED_PLUGINS: readonly MarketplacePluginDetail[] = MARKETPLACE_PLUGINS.map(withAccountServiceIcons);
+
 const [loadedPlugins, setLoadedPlugins] = createSignal<readonly MarketplacePluginDetail[] | null>(null);
 let loadedAt = Number.NEGATIVE_INFINITY;
 let pending: Promise<void> | null = null;
 
 export function marketplacePlugins(): readonly MarketplacePluginDetail[] {
-  return loadedPlugins() ?? MARKETPLACE_PLUGINS;
+  return loadedPlugins() ?? BUNDLED_PLUGINS;
 }
 
 export function marketplacePluginsForServer(server: ServerSummary | undefined): MarketplacePluginDetail[] {
@@ -34,7 +40,8 @@ export function loadMarketplacePlugins(read: () => Promise<PluginCatalog | null>
   pending = read()
     .then((catalog) => {
       if (!catalog || catalog.plugins.length === 0) return;
-      setLoadedPlugins(withBundledPlugins(catalog.plugins.map(marketplacePluginDetail), MARKETPLACE_PLUGINS));
+      const remote = catalog.plugins.map((plugin) => withAccountServiceIcons(marketplacePluginDetail(plugin)));
+      setLoadedPlugins(withBundledPlugins(remote, BUNDLED_PLUGINS));
       loadedAt = Date.now();
     })
     .catch(() => undefined)
@@ -65,5 +72,20 @@ function marketplacePluginDetail(plugin: CatalogPlugin): MarketplacePluginDetail
     featured: plugin.featured,
     updatedAt: plugin.updatedAt,
     shareUrl: createPluginShareUrl(plugin.slug),
+  };
+}
+
+function accountServiceIconUrl(slug: string, iconUrl: string | null, appId?: string): string | null {
+  if (!iconUrl) return null;
+  const url = new URL(`${OPENBOT_PLUGIN_PATH_PREFIX}icon/${encodeURIComponent(slug)}`, OPENBOT_PLUGIN_ORIGIN);
+  if (appId) url.searchParams.set("app", appId);
+  return url.toString();
+}
+
+function withAccountServiceIcons(plugin: MarketplacePluginDetail): MarketplacePluginDetail {
+  return {
+    ...plugin,
+    iconUrl: accountServiceIconUrl(plugin.slug, plugin.iconUrl),
+    apps: plugin.apps.map((app) => ({ ...app, iconUrl: accountServiceIconUrl(plugin.slug, app.iconUrl, app.id) })),
   };
 }
