@@ -602,6 +602,7 @@ export const messages = defineMessages("settings", {
   "settings.hostedServers.state.creating": "Creating",
   "settings.hostedServers.state.starting": "Starting",
   "settings.hostedServers.state.restoring": "Restoring data",
+  "settings.hostedServers.state.moving": "Moving to {plan}",
   "settings.hostedServers.state.running": "Running",
   "settings.hostedServers.state.stopping": "Stopping",
   "settings.hostedServers.state.stopped": "Stopped",
@@ -922,4 +923,9 @@ export const messages = defineMessages("settings", {
   "settings.transfer.copy.open": "Open {server}",
   "settings.transfer.copy.loadFailed": "The agents could not be read",
   "settings.transfer.copy.failed": "The copy did not finish",
+  "settings.profile.extensionSignIn.title": "Extension sign-in requests",
+  "settings.profile.extensionSignIn.snoozed": "Hidden until {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Hidden until you turn them back on.",
+  "settings.profile.extensionSignIn.turnOn": "Turn back on",
+  "settings.profile.extensionSignIn.failed": "Could not turn sign-in requests back on.",
 });

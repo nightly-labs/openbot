@@ -154,6 +154,12 @@ export function encodeAccountLiveMessage(message: AccountLiveMessage): string {
   return JSON.stringify(message);
 }
 
+export const ACCOUNT_LIVE_SIGN_IN_REQUESTS = JSON.stringify({ type: "sign-in-requests" });
+
+export function isAccountLiveSignInRequests(text: unknown): boolean {
+  return parsedRecord(text)?.type === "sign-in-requests";
+}
+
 export function decodeAccountLivePresence(text: unknown): AccountLivePresence | null {
   const value = parsedRecord(text);
   if (value?.type !== "presence" || !isHostId(value.host) || !isBoolean(value.online)) return null;
