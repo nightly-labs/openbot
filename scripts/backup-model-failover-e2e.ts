@@ -1392,7 +1392,7 @@ try {
       const notes = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit"]);
       assert.deepEqual(
         notes,
-        [sourceText("status.agent.modelSwitchedForLimit", { model: modelName(moved.model) })],
+        [sourceText("status.agent.modelSwitchedForLimit", { model: `Claude · ${modelName(moved.model)}` })],
         "The note names a usage limit, not an empty balance.",
       );
       await waitFor("the agent to go back after the reset", () => agentOf(agent.id).provider === "codex", 90_000);
@@ -1400,7 +1400,7 @@ try {
         service.listModels().find((option) => option.provider === "codex" && option.id === CODEX_MODEL)?.name ??
         CODEX_MODEL;
       const ended = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]);
-      assert.deepEqual(ended, [sourceText("status.agent.modelReturnedAfterLimit", { model: own })]);
+      assert.deepEqual(ended, [sourceText("status.agent.modelReturnedAfterLimit", { model: `ChatGPT · ${own}` })]);
       assert.equal(agentOf(agent.id).usageLimitReturn, undefined, "Nothing is left to go back to.");
       return { notes, ended };
     } finally {
