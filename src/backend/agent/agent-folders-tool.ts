@@ -88,7 +88,7 @@ function refusalReason(refusal: AgentFolderRefusal): string {
   }
 }
 
-export function agentFolderNote(result: AgentFolderCheck | AgentFolderChange): AgentFolderNote | null {
+function agentFolderNote(result: AgentFolderCheck | AgentFolderChange): AgentFolderNote | null {
   if (result.outcome === "covered")
     return { path: result.path, outcome: "covered", reason: coverageReason(result.coverage) };
   if (result.outcome === "refused")
