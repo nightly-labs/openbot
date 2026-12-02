@@ -2689,25 +2689,33 @@ export class ProviderRuntime implements ProviderPort {
       yield* this.#releaseClient(provider, shared);
     }
     yield* this.ensureProvider(provider);
-    yield* this.#awaitConfinedStart(agent.id);
-    if (provider === "acp" && this.#removingCustomRuntime)
-      return yield* new ProviderOperationFailed({ cause: new Error(sourceText("error.provider.registryRemoveBusy")) });
-    yield* checkAgentFolders(agent);
-    const own = this.#ownProcessFor(agent);
-    const current = this.#confined.get(agent.id);
-    const key = own ? this.#confinedKey(provider, own) : null;
-    if (current && current.key === key && !(yield* this.#mustReplace(current.client))) {
-      current.lastUsed = Date.now();
-      return current.client;
+    for (;;) {
+      yield* this.#awaitConfinedStart(agent.id);
+      if (provider === "acp" && this.#removingCustomRuntime)
+        return yield* new ProviderOperationFailed({
+          cause: new Error(sourceText("error.provider.registryRemoveBusy")),
+        });
+      yield* checkAgentFolders(agent);
+      const own = this.#ownProcessFor(agent);
+      const current = this.#confined.get(agent.id);
+      const key = own ? this.#confinedKey(provider, own) : null;
+      if (current && current.key === key && !(yield* this.#mustReplace(current.client))) {
+        current.lastUsed = Date.now();
+        return current.client;
+      }
+      if (current) {
+        yield* this.#stopConfined(agent.id, current);
+        continue;
+      }
+      if (!own || !key) return yield* providerStep(() => this.requireReadyClient(provider));
+      if (this.#confinedStarts.has(agent.id)) continue;
+      const completion = Deferred.makeUnsafe<AgentClient, ProviderOperationFailed>();
+      this.#confinedStarts.set(agent.id, completion);
+      const exit = yield* Effect.exit(this.#startConfined(agent.id, provider, own, key));
+      yield* Deferred.done(completion, exit);
+      if (this.#confinedStarts.get(agent.id) === completion) this.#confinedStarts.delete(agent.id);
+      return yield* exit;
     }
-    if (current) yield* this.#stopConfined(agent.id, current);
-    if (!own || !key) return yield* providerStep(() => this.requireReadyClient(provider));
-    const completion = Deferred.makeUnsafe<AgentClient, ProviderOperationFailed>();
-    this.#confinedStarts.set(agent.id, completion);
-    const exit = yield* Effect.exit(this.#startConfined(agent.id, provider, own, key));
-    yield* Deferred.done(completion, exit);
-    if (this.#confinedStarts.get(agent.id) === completion) this.#confinedStarts.delete(agent.id);
-    return yield* exit;
   }, Effect.uninterruptible).bind(this);
 
   #mustReplace(client: AgentClient): Effect.Effect<boolean> {

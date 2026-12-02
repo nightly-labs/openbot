@@ -707,4 +707,10 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "«Solo mi voz» se desactiva hasta que vuelvas a grabar tu voz.",
   "mobile.settings.voice.profile.tooShort": "La grabación fue demasiado corta. Lee todo el texto en voz alta.",
   "mobile.settings.voice.profile.failed": "OpenBot no pudo guardar tu voz. Inténtalo de nuevo.",
+  "mobile.settings.profile.extensionSignIn.title": "Solicitudes de inicio de sesión de la extensión",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Ocultas hasta {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Ocultas hasta que las vuelvas a activar.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Volver a activar",
+  "mobile.settings.profile.extensionSignIn.failed":
+    "No se pudieron volver a activar las solicitudes de inicio de sesión.",
 } as const satisfies PartialTranslation<typeof source>;

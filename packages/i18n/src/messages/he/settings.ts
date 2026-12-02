@@ -895,4 +895,9 @@ export const messages = {
   "settings.transfer.copy.open": "פתיחת {server}",
   "settings.transfer.copy.loadFailed": "לא ניתן היה לקרוא את הסוכנים",
   "settings.transfer.copy.failed": "ההעתקה לא הסתיימה",
+  "settings.profile.extensionSignIn.title": "בקשות התחברות מהתוסף",
+  "settings.profile.extensionSignIn.snoozed": "מוסתרות עד {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "מוסתרות עד שיופעלו מחדש.",
+  "settings.profile.extensionSignIn.turnOn": "הפעלה מחדש",
+  "settings.profile.extensionSignIn.failed": "לא ניתן היה להפעיל מחדש את בקשות ההתחברות.",
 } as const satisfies PartialTranslation<typeof source>;
