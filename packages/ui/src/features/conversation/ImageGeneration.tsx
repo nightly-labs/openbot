@@ -58,14 +58,11 @@ export function ImageGeneration(props: ImageGenerationProps) {
   const fittedTile = () => {
     const size = imageSize();
     if (props.presentation !== "attachment" || props.status !== "completed" || !size) return null;
-    const scale = Math.min(1, TILE_WIDTH / size.width, TILE_WIDTH / size.height);
-    return {
-      width: Math.max(FITTED_TILE_MIN, size.width * scale),
-      height: Math.max(FITTED_TILE_MIN, size.height * scale),
-    };
+    return fitTile(size);
   };
   const copyIsSharp = () => {
-    const tile = fittedTile();
+    const known = props.attachment ? knownImageSize(props.attachment) : null;
+    const tile = known ? fitTile(known) : null;
     const edge = tile ? Math.max(tile.width, tile.height) : TILE_WIDTH;
     return edge * (globalThis.devicePixelRatio || 1) <= ATTACHMENT_PREVIEW_EDGE;
   };
@@ -264,6 +261,14 @@ export function ImageGeneration(props: ImageGenerationProps) {
       </Show>
     </section>
   );
+}
+
+function fitTile(size: { width: number; height: number }): { width: number; height: number } {
+  const scale = Math.min(1, TILE_WIDTH / size.width, TILE_WIDTH / size.height);
+  return {
+    width: Math.max(FITTED_TILE_MIN, size.width * scale),
+    height: Math.max(FITTED_TILE_MIN, size.height * scale),
+  };
 }
 
 function copySizeKey(attachmentId: string): string {
