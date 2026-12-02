@@ -109,7 +109,9 @@ export class DynamicIslandCoordinator {
     this.#servers.set(input.serverId, {
       ...input,
       activeTurns: { ...input.activeTurns },
-      threadTurns: { ...(input.threadTurns ?? previous?.threadTurns) },
+      threadTurns: Object.fromEntries(
+        Object.entries(input.threadTurns ?? previous?.threadTurns ?? {}).filter(([agentId]) => agentIds.has(agentId)),
+      ),
       queues: { ...input.queues },
       unreadReplies: { ...input.unreadReplies },
       failedTurns: { ...input.failedTurns },
@@ -493,6 +495,7 @@ export class DynamicIslandCoordinator {
       }),
       activeTurns: Object.fromEntries(snapshot.activeTurns.map((turn) => [turn.agentId, turn.turnId])),
       queues: queueSnapshotsFromRuntimeWork(snapshot.work),
+      threadTurns: threadTurnsWithRuntimeWork(runtime.threadTurns, snapshot.work),
       unreadReplies: { ...runtime.unreadReplies },
       unreadMessageIds: { ...runtime.unreadMessageIds },
       liveMessages,
@@ -558,6 +561,16 @@ function latestAgentMessage(messages: readonly DynamicIslandMessageSource[]): Dy
     if (message?.author === "agent") return message;
   }
   return undefined;
+}
+
+function threadTurnsWithRuntimeWork(
+  threadTurns: DynamicIslandPresentationInput["threadTurns"],
+  work: readonly AgentRuntimeWorkItem[],
+): Record<string, string | null> {
+  const working = new Set(
+    work.filter((item) => item.status === "starting" || item.status === "running").map((item) => item.agentId),
+  );
+  return Object.fromEntries(Object.entries(threadTurns ?? {}).filter(([agentId]) => working.has(agentId)));
 }
 
 export function runningThreadTurn(snapshot: AgentTasksSnapshot | undefined): string | null {
