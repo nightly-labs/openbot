@@ -2,13 +2,15 @@ import type { SpeechLanguage } from "./ipc-voice";
 
 const SWITCH_LEAD = 2;
 
+const SPANISH_ONLY_WORDS: ReadonlySet<string> = new Set(["el", "los", "las", "del", "y", "pero"]);
+const SPANISH_ONLY_LETTERS = /[ñ¿¡]/u;
+
 const LATIN_LANGUAGES: readonly {
   language: SpeechLanguage;
   words: ReadonlySet<string>;
   letters?: RegExp;
   sharedWords?: ReadonlySet<string>;
-  ownWords?: ReadonlySet<string>;
-  ownLetters?: RegExp;
+  sharedWhenSpanish?: boolean;
 }[] = [
   {
     language: "en",
@@ -69,9 +71,10 @@ const LATIN_LANGUAGES: readonly {
       "del",
       "pero",
       "está",
-      "de",
     ]),
     letters: /[ñ¿¡]/gu,
+    sharedWords: new Set(["de"]),
+    sharedWhenSpanish: true,
   },
   {
     language: "fr",
@@ -120,8 +123,7 @@ const LATIN_LANGUAGES: readonly {
     words: new Set(["os", "que", "não", "é", "uma", "com", "para", "do", "em", "você", "mas", "isso", "está"]),
     letters: /[ãõçê]|(?:^|\P{L})às(?!\p{L})/gu,
     sharedWords: new Set(["o", "da"]),
-    ownWords: new Set(["não", "é", "uma", "você", "isso"]),
-    ownLetters: /[ãõ]/u,
+    sharedWhenSpanish: false,
   },
   {
     language: "nl",
@@ -434,11 +436,11 @@ function latinLanguage(text: string, fallback: SpeechLanguage): SpeechLanguage |
   let best: SpeechLanguage | null = null;
   let bestScore = 0;
   let fallbackScore = 0;
-  for (const { language, words: known, letters, sharedWords, ownWords, ownLetters } of LATIN_LANGUAGES) {
+  const spanish = SPANISH_ONLY_LETTERS.test(lower) || words.some((word) => SPANISH_ONLY_WORDS.has(word));
+  for (const { language, words: known, letters, sharedWords, sharedWhenSpanish } of LATIN_LANGUAGES) {
     let score = words.filter((word) => known.has(word)).length;
     if (letters) score += 2 * count(lower, letters);
-    const anchored = Boolean(ownLetters?.test(lower)) || words.some((word) => ownWords?.has(word));
-    if (sharedWords && anchored) score += words.filter((word) => sharedWords.has(word)).length;
+    if (sharedWords && sharedWhenSpanish === spanish) score += words.filter((word) => sharedWords.has(word)).length;
     if (language === fallback) fallbackScore = score;
     if (score > bestScore) {
       best = language;
