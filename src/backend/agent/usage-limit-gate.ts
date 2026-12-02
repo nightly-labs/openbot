@@ -5,6 +5,7 @@ import { Effect, Exit, Schema, Scope } from "effect";
 import type { AgentProvider } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import { causeHelpers } from "../effect-boundary";
+import { isRefusedGeminiToken } from "./provider-diagnostics";
 import { agentProviderAccount as accountOf, providerForAgent } from "./thread-items";
 
 export const USAGE_LIMIT_METHOD = "openbot/usageLimit";
@@ -29,22 +30,22 @@ const SHARED_FAILURE_CAUSES: ReadonlySet<CauseCode> = new Set([
   "rate_limit",
 ]);
 
-export interface FailureFlags {
+export interface TurnFailure {
+  causeCode: CauseCode;
+  provider: string | undefined;
+  message: string;
   resetDelayMs: number | null;
   spent: boolean;
-  refused: boolean;
-  notOffered: boolean;
   unlicensed: boolean;
 }
 
-export function sharesFailure(causeCode: CauseCode, flags: FailureFlags): boolean {
+export function sharesFailure(failure: TurnFailure): boolean {
   return (
-    SHARED_FAILURE_CAUSES.has(causeCode) ||
-    flags.resetDelayMs !== null ||
-    flags.spent ||
-    flags.refused ||
-    flags.notOffered ||
-    flags.unlicensed
+    SHARED_FAILURE_CAUSES.has(failure.causeCode) ||
+    failure.resetDelayMs !== null ||
+    failure.spent ||
+    failure.unlicensed ||
+    isRefusedGeminiToken(failure.provider, failure.message)
   );
 }
 
