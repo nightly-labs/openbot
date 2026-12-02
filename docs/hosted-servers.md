@@ -1413,10 +1413,57 @@ $env bun scripts/hosting/leaseweb-pool.ts buy standard --count=2 --apply
 $env bun scripts/hosting/leaseweb-pool.ts prepare contabo:<instance ID> --apply
 ```
 
-Not confirmed (no Contabo account was used for this change): the CPU and memory of `V153` to `V155`,
-the image names, the network setup of a Contabo Ubuntu image, the time from an order to `running`,
-and the cancel terms of a 12-month order. The requests follow the Contabo OpenAPI file
-`https://api.contabo.com/api-v1.yaml` of 2026-12-02.
+Measured on 2026-12-02 with `contabo:203809804`: an order is `running` about 1 minute later, Contabo has
+`ubuntu-26.04`, the network is static (`default via … proto static`, no DHCP lease), and the API password
+of the new customer panel is the login password. Not confirmed: the CPU and memory of `V153` to `V155`,
+and the cancel terms of a 12-month order.
+
+#### Automatic refill
+
+The production Worker keeps 3 free machines of `VPS01` (Starter) and of `VPS03` (Pro) in the pool. It
+counts each free machine of the product at each provider: ready, bought, or still in its self-prepare.
+It never buys `VPS02`. Decided by the developer on 2026-12-02, with no daily limit on orders. Each run
+of the 5-minute cron (`refillContaboPool` in `apps/auth-api/src/server/contabo-pool-refill.ts`):
+
+1. Adopts each Contabo instance with the display name `pool` that D1 does not have. An order whose
+   answer was lost is thus counted, not bought again.
+2. Buys the missing machines of each product (`V153` or `V155`, region `EU`, 12 months, display name
+   `pool`, the `openbot-operator-*` SSH key secrets) and adds each one to `operator_hosts` with
+   `prepare_requested_at = 0`.
+3. Reinstalls each such machine that Contabo shows `running` with cloud-init user data
+   (`contabo-pool-user-data.ts`). The user data holds the host ID, the account service URL, a new offer
+   token (D1 keeps only its hash) and the operator keys, which the Worker reads from the Contabo
+   secrets. Contabo merges it with its own cloud-config. On the machine,
+   `/usr/local/sbin/openbot-pool-self-prepare` downloads `latest-linux.yml` and the AppImage of the
+   newest release, checks its SHA-512, takes `resources/hosting` from it, deletes the image user
+   `ubuntu`, runs `move-from-boat.sh prepare` and the bootstrap, and restarts. At the next start,
+   `openbot-pool-first-offer.service` runs `move-from-boat.sh offer`, and the machine is ready. Its log is
+   `/var/log/openbot-pool-self-prepare.log`.
+4. Reinstalls again, with a pool alert, each such machine that did not ask for a server 45 minutes
+   after its self-prepare. A machine whose server was deleted or archived by `sync` has no offer token,
+   so the Worker prepares it again too.
+
+`prepare_requested_at` is `NULL` for a machine that an operator bought and prepared (migration 0098):
+the Worker never touches it. Do not run `prepare` on a machine of the Worker. Each purchase, adoption and
+repeated self-prepare sends a pool alert; a failed run logs the error and alerts at most once an hour.
+
+The machine takes its hosting scripts from the newest release, so a release must have Contabo support
+(`contabo` in `openbot-pool-wait`, the gateway fallback of the bootstrap). With an older release the
+self-prepare stops with "cannot run a Contabo pool machine", and the Worker tries again 45 minutes later.
+
+The refill runs when the Worker has the secrets `CONTABO_CLIENT_ID`, `CONTABO_CLIENT_SECRET`,
+`CONTABO_API_USER` and `CONTABO_API_PASSWORD` and the variable `CONTABO_POOL_AUTH_API_URL` (set for
+production in `wrangler.jsonc`). Setting the four secrets turns it on; deleting one turns it off:
+
+```sh
+cd apps/auth-api
+bunx @dotenvx/dotenvx@2.38.2 run --quiet -f .env.production -fk <root>/.env.keys -- sh -c '
+  for name in CONTABO_CLIENT_ID CONTABO_CLIENT_SECRET CONTABO_API_USER CONTABO_API_PASSWORD; do
+    printenv "$name" | tr -d "\n" | bunx wrangler secret put "$name"
+  done'
+```
+
+`bun run test:hosted-pool-refill` checks the refill against a fake Contabo API and a real D1 schema.
 
 ### A new server on a pool machine
 
