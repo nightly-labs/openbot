@@ -285,7 +285,7 @@ function addOwnedServer(database: DatabaseSync, serverId: string) {
   `);
 }
 
-async function harness(welcome: WelcomeStart = "used") {
+async function harness(welcome: WelcomeStart = "used", now?: () => number) {
   const database = migratedDatabase(welcome);
   const stripe = fakeStripe();
   const work: Promise<void>[] = [];
@@ -303,6 +303,7 @@ async function harness(welcome: WelcomeStart = "used") {
       licenseChanged: () => Effect.void,
       schedule: (effect) => work.push(Effect.runPromise(effect)),
       fetch: stripe.fetch,
+      ...(now ? { now } : {}),
     },
   );
   if (!billing) throw new Error("Billing is off.");
@@ -915,7 +916,7 @@ async function walletsAndTransfers() {
       "INSERT INTO credit_audit(audit_id, created_at, event, result, code, user_id) VALUES (?, ?, 'transfer', 'failed', 'old', ?)",
     )
     .run("old-audit", now - CREDIT_AUDIT_RETENTION_MS - 1, OWNER.id);
-  const pruned = await Effect.runPromise(new CreditAudit(sqliteD1(database), () => now).prune());
+  const pruned = await Effect.runPromise(new CreditAudit(sqliteD1(database), sqliteD1(database), () => now).prune());
   check(
     "the credit audit deletes rows older than its retention and keeps the others",
     pruned === 1 && auditCount() === kept,
@@ -927,7 +928,12 @@ async function holdsAndSpending() {
   const { database, credits, deliver, session, state, analytics, creditEvents } = await harness();
   const start = Date.now();
   let clock = start;
-  const spending = new CreditSpending({ database: sqliteD1(database), now: () => clock, analytics });
+  const spending = new CreditSpending({
+    database: sqliteD1(database),
+    billing: sqliteD1(database),
+    now: () => clock,
+    analytics,
+  });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const personal = { userId: OWNER.id };
   const server = { serverId: SERVER_ID };
@@ -1342,7 +1348,7 @@ async function holdLimits() {
   const { database, deliver, session, state } = await harness();
   const start = Date.now();
   let clock = start;
-  const spending = new CreditSpending({ database: sqliteD1(database), now: () => clock });
+  const spending = new CreditSpending({ database: sqliteD1(database), billing: sqliteD1(database), now: () => clock });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const balance = async () => (await state(OWNER.id)).balance;
   const find = async (jobId: string) => run(spending.find(jobId));
@@ -1375,8 +1381,8 @@ async function holdLimits() {
   clock = start + CREDIT_HOLD_START_GRACE_MS + 60_000;
   const early = await run(spending.sweep(checker));
   check(
-    "a hold whose request went to the processor stays held when no job id came back",
-    early.abandoned === 0 && (await find("job-sent"))?.status === "held" && (await balance()) === 1_800,
+    "a hold whose request went to the processor is freed after its submit lease and the start grace when no job id came back",
+    early.abandoned === 1 && (await find("job-sent"))?.outcome === "abandoned" && (await balance()) === 1_850,
     early,
   );
 
@@ -1391,10 +1397,10 @@ async function holdLimits() {
   check(
     "at the time limit the sweep checks each started job first: a completed job is charged, a running job is freed, and a job that cannot be checked stays held",
     limit.settled === 1 &&
-      limit.expired === 2 &&
+      limit.expired === 1 &&
       done?.status === "charged" &&
       running?.outcome === "expired" &&
-      sent?.outcome === "expired" &&
+      sent?.outcome === "abandoned" &&
       down?.status === "held" &&
       (await balance()) === 1_900,
     { limit, sent, done, running, down },
@@ -1439,8 +1445,8 @@ async function freeMonthlyCredits() {
   const start = Date.now();
   let clock = start;
   const d1 = sqliteD1(database);
-  const grants = new CreditGrants({ database: d1, now: () => clock, analytics });
-  const spending = new CreditSpending({ database: d1, now: () => clock });
+  const grants = new CreditGrants({ database: d1, billing: d1, now: () => clock, analytics });
+  const spending = new CreditSpending({ database: d1, billing: d1, now: () => clock });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const teamEnd = start + 20 * DAY_MS;
   const yearEnd = start + 300 * DAY_MS;
@@ -1648,9 +1654,70 @@ async function freeMonthlyCredits() {
   );
 }
 
+async function welcomeOncePerInbox() {
+  const { database, state, creditEvents } = await harness("unissued");
+  const addUser = (id: string, email: string) =>
+    database
+      .prepare("INSERT INTO users(id, identity_key, email, created_at, updated_at) VALUES (?, ?, ?, 1, 1)")
+      .run(id, `email:${email}`, email);
+  addUser("inbox-first", "ana.lopez@gmail.com");
+  addUser("inbox-dots", "AnaLopez@GoogleMail.com");
+  addUser("inbox-tag", "a.n.a.lopez+promo@gmail.com");
+  addUser("inbox-other", "ana.lopez2@gmail.com");
+  const grants = () =>
+    database
+      .prepare("SELECT user_id FROM credit_grants WHERE source = 'welcome' ORDER BY user_id")
+      .all()
+      .map((row) => String(row.user_id));
+  const inboxRows = () => database.prepare("SELECT inbox, user_id FROM credit_welcome_inboxes ORDER BY inbox").all();
+
+  const first = await state("inbox-first");
+  const dots = await state("inbox-dots");
+  const tag = await state("inbox-tag");
+  const other = await state("inbox-other");
+  const plain = await state(OWNER.id);
+  const firstAgain = await state("inbox-first");
+  const events = await creditEvents();
+  const granted = ["inbox-first", "inbox-dots", "inbox-tag", "inbox-other", OWNER.id].map(
+    (id) => eventsOf(events, id, { action: "granted", wallet: "personal", credits: 10 }).length,
+  );
+  check(
+    "free credits go once to a Gmail inbox: dot and +tag aliases get none, other inboxes and other domains get 10",
+    first.welcome === 10 &&
+      firstAgain.welcome === 10 &&
+      dots.welcome === undefined &&
+      dots.balance === 0 &&
+      tag.welcome === undefined &&
+      tag.balance === 0 &&
+      other.welcome === 10 &&
+      plain.welcome === 10 &&
+      JSON.stringify(grants()) === JSON.stringify(["inbox-first", "inbox-other", OWNER.id].sort()) &&
+      JSON.stringify(inboxRows()) ===
+        JSON.stringify([
+          { inbox: "analopez2@gmail.com", user_id: "inbox-other" },
+          { inbox: "analopez@gmail.com", user_id: "inbox-first" },
+        ]) &&
+      JSON.stringify(granted) === JSON.stringify([1, 0, 0, 1, 1]),
+    { first, dots, tag, other, plain, grants: grants(), inboxes: inboxRows(), granted },
+  );
+
+  database.prepare("DELETE FROM users WHERE id = 'inbox-first'").run();
+  const afterDelete = await state("inbox-dots");
+  check(
+    "a deleted account frees its Gmail inbox for free credits",
+    afterDelete.welcome === 10 && grants().includes("inbox-dots"),
+    { afterDelete, grants: grants() },
+  );
+}
+
 async function welcomeCredits() {
   const { database, credits, deliver, session, state, analytics, creditEvents } = await harness("unissued");
-  const spending = new CreditSpending({ database: sqliteD1(database), now: () => Date.now(), analytics });
+  const spending = new CreditSpending({
+    database: sqliteD1(database),
+    billing: sqliteD1(database),
+    now: () => Date.now(),
+    analytics,
+  });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const hold = (jobId: string, amount: number, welcome: boolean, wallet: CreditWallet = { userId: OWNER.id }) =>
     spending.hold({ jobId, wallet, actorUserId: OWNER.id, modelId: "image-model", credits: amount, welcome });
@@ -1756,8 +1823,8 @@ async function welcomeCredits() {
 }
 
 async function creditCodes() {
-  const { database, stripe, credits, state, creditEvents } = await harness();
   const now = Date.now();
+  const { database, stripe, credits, state, creditEvents } = await harness("used", () => now);
   const made: string[] = [];
   const addresses: string[] = [];
   const addCode = async (
@@ -2114,6 +2181,7 @@ try {
   await holdLimits();
   await freeMonthlyCredits();
   await welcomeCredits();
+  await welcomeOncePerInbox();
   await creditCodes();
   passed = checks.every((item) => item.passed);
 } finally {

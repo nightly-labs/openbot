@@ -8,7 +8,7 @@ import { AGENT_ACTIVE_QUEUES_CAPABILITY } from "./agent-active-queues-v1";
 import { AGENT_ADMIN_CAPABILITY } from "./agent-admin-v1";
 import { AGENT_ARCHIVED_THREADS_CAPABILITY } from "./agent-archived-threads-v1";
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "./agent-background-work-v1";
-import { AGENT_BACKUP_MODELS_CAPABILITY } from "./agent-backup-models-v1";
+import { AGENT_BACKUP_MODEL_EFFORT_CAPABILITY, AGENT_BACKUP_MODELS_CAPABILITY } from "./agent-backup-models-v1";
 import { AGENT_BUILTIN_MEMORY_CAPABILITY } from "./agent-builtin-memory-v1";
 import { AGENT_COLORS_CAPABILITY } from "./agent-colors-v1";
 import { AGENT_CREATE_OPERATION_CAPABILITY } from "./agent-create-operation-v1";
@@ -24,10 +24,12 @@ import { AGENT_INSTALL_CAPABILITY } from "./agent-install-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "./agent-instructions-v1";
 import { AGENT_MEMORIES_CAPABILITY } from "./agent-memories-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "./agent-memory-limit-v1";
+import { AGENT_MODEL_INPUTS_CAPABILITY } from "./agent-model-inputs-v1";
 import { AGENT_NEW_CHAT_CAPABILITY } from "./agent-new-chat-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "./agent-notification-levels-v1";
 import { AGENT_PENDING_RUNTIME_CAPABILITY } from "./agent-pending-runtime-v1";
 import { AGENT_PLAN_CARD_CAPABILITY } from "./agent-plan-card-v1";
+import { AGENT_PLAN_STEPS_CAPABILITY } from "./agent-plan-steps-v1";
 import { AGENT_PUBLISH_CAPABILITY } from "./agent-publish-v1";
 import { AGENT_QUEUE_TASK_CAPABILITY } from "./agent-queue-task-v1";
 import { AGENT_SESSION_SETTINGS_CAPABILITY } from "./agent-session-settings-v1";
@@ -108,6 +110,7 @@ import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "./custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "./custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "./custom-provider-harness-v1";
 import { DISCORD_ACCESS_CAPABILITY } from "./discord-access-v1";
+import { EMAIL_CAPABILITY, EMAIL_ORDER_CAPABILITY, EMAIL_SYNC_CAPABILITY } from "./email-v1";
 import { EVENTS_CAPABILITY } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "./feedback-withdraw-v1";
 import { FOCUS_USE_CAPABILITY } from "./focus-use-v1";
@@ -115,6 +118,7 @@ import { GITHUB_SKILLS_CAPABILITY } from "./github-skills-v1";
 import { HERMES_IMPORT_CAPABILITY } from "./hermes-import-v1";
 import { TEAM_HISTORY_EXTENT_CAPABILITY } from "./history-extent-v1";
 import { HOST_ADMIN_CAPABILITY } from "./host-admin-v1";
+import { HOST_AGENT_LIMIT_CAPABILITY } from "./host-agent-limit-v1";
 import { HOST_APPEARANCE_CAPABILITY } from "./host-appearance-v1";
 import { HOST_KEY_ROTATION_CAPABILITY } from "./host-key-rotation-v1";
 import { HOST_MEMBER_UPDATE_CAPABILITY } from "./host-member-update-v1";
@@ -131,8 +135,10 @@ import { HOSTED_SITES_CAPABILITY } from "./hosted-sites-v1";
 import { INSTANCE_TRANSFER_CHUNKS_CAPABILITY } from "./instance-transfer-chunks-v1";
 import { INSTANCE_TRANSFER_FULL_COPY_CAPABILITY } from "./instance-transfer-full-copy-v1";
 import { INSTANCE_TRANSFER_CAPABILITY } from "./instance-transfer-v1";
+import { LARGE_AGENT_LISTS_CAPABILITY } from "./large-agent-lists-v1";
 import { LIBRARY_FOLDERS_EVENTS_CAPABILITY } from "./library-folders-events-v1";
 import { LIBRARY_FOLDERS_CAPABILITY } from "./library-folders-v1";
+import { ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY } from "./live-activity-push-android-v1";
 import { LIVE_ACTIVITY_PUSH_CAPABILITY } from "./live-activity-push-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "./live-voice-account-v1";
 import { LIVE_VOICE_CAPABILITY } from "./live-voice-v1";
@@ -152,9 +158,11 @@ import { MESSAGE_DELETE_CAPABILITY } from "./message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY } from "./message-pins-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "./mistral-code-sign-in-v1";
 import { MODEL_STEERING_CAPABILITY } from "./model-steering-v1";
+import { MODEL_SWITCH_ERROR_CAPABILITY } from "./model-switch-error-v1";
 import { MODEL_VISIBILITY_KEPT_CAPABILITY } from "./model-visibility-kept-v1";
 import { MODEL_VISIBILITY_CAPABILITY } from "./model-visibility-v1";
 import { TEAM_NEAR_PAYMENT_CAPABILITY } from "./near-payment-v1";
+import { NEAR_WALLET_CAPABILITY } from "./near-wallet-v1";
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "./onepassword-connector-v1";
 import { OPENBOT_CREDITS_EVENTS_CAPABILITY } from "./openbot-credits-events-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "./owner-transfer-v1";
@@ -169,6 +177,7 @@ import { TEAM_PROMPT_MULTI_SELECT_CAPABILITY } from "./prompt-multi-select-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "./provider-account-code-v1";
 import { PROVIDER_ACCOUNT_KEYS_CAPABILITY } from "./provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_MODELS_CAPABILITY } from "./provider-account-models-v1";
+import { PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY } from "./provider-account-pool-models-v1";
 import { PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY } from "./provider-account-pool-strategy-v1";
 import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "./provider-account-pool-v1";
 import { PROVIDER_ACCOUNT_RELAY_CAPABILITY } from "./provider-account-relay-v1";
@@ -179,6 +188,7 @@ import { PROVIDER_DETECTION_CAPABILITY } from "./provider-detection-v1";
 import { PROVIDER_ENVIRONMENT_CAPABILITY } from "./provider-environment-v1";
 import { PROVIDER_HOST_SIGN_IN_CAPABILITY } from "./provider-host-sign-in-v1";
 import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "./provider-many-accounts-v1";
+import { PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY } from "./provider-many-accounts-v2";
 import { PROVIDER_MODEL_SOURCE_CAPABILITY } from "./provider-model-source-v1";
 import { PROVIDER_SIGN_IN_RELAY_V2_CAPABILITY } from "./provider-sign-in-relay-v2";
 import { PROVIDER_SIGN_OUT_CAPABILITY } from "./provider-sign-out-v1";
@@ -191,6 +201,7 @@ import { PROVIDERS_V4_CAPABILITY } from "./providers-v4";
 import { PROVIDERS_V5_CAPABILITY } from "./providers-v5";
 import { PROVIDERS_V8_CAPABILITY } from "./providers-v8";
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "./push-notification-threads-v1";
+import { PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY } from "./push-notification-voice-call-v1";
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "./push-notification-workflows-v1";
 import { ANDROID_PUSH_NOTIFICATIONS_CAPABILITY } from "./push-notifications-android-v1";
 import { PUSH_NOTIFICATIONS_CAPABILITY } from "./push-notifications-v1";
@@ -208,6 +219,7 @@ import { ROUTINE_RESULTS_CAPABILITY } from "./routine-results-v1";
 import { ROUTINE_RESULTS_WHATSAPP_CAPABILITY } from "./routine-results-whatsapp-v1";
 import { ROUTINE_RUN_COMMAND_CAPABILITY } from "./routine-run-command-v1";
 import { ROUTINE_RUN_PLACE_CAPABILITY } from "./routine-run-place-v1";
+import { ROUTINE_THREAD_TURN_CAPABILITY } from "./routine-thread-turn-v1";
 import { ROUTINES_ONCE_CAPABILITY } from "./routines-once-v1";
 import { SERVER_AUDIT_CAPABILITY } from "./server-audit-v1";
 import { SERVER_SAFE_MODE_CAPABILITY } from "./server-safe-mode-v1";
@@ -219,6 +231,7 @@ import { SIDEBAR_PINS_CAPABILITY } from "./sidebar-pins-v1";
 import { SIGN_IN_RELAY_DEEP_LINK_CAPABILITY } from "./sign-in-relay-deep-link-v1";
 import { SIGN_IN_RELAY_CAPABILITY } from "./sign-in-relay-v1";
 import { SKILL_LEARNING_CAPABILITY } from "./skill-learning-v1";
+import { SKILL_LIBRARY_CAPABILITY } from "./skill-library-v1";
 import { SKILL_PROBLEMS_CAPABILITY } from "./skill-problems-v1";
 import { SKILLS_ADMIN_CAPABILITY } from "./skills-admin-v1";
 import { SKILLS_EVENTS_CAPABILITY } from "./skills-events-v1";
@@ -324,6 +337,7 @@ export {
   AGENT_ACTIVE_QUEUES_CAPABILITY,
   AGENT_ADMIN_CAPABILITY,
   AGENT_BACKGROUND_WORK_CAPABILITY,
+  AGENT_BACKUP_MODEL_EFFORT_CAPABILITY,
   AGENT_BACKUP_MODELS_CAPABILITY,
   AGENT_BUILTIN_MEMORY_CAPABILITY,
   AGENT_COLORS_CAPABILITY,
@@ -340,10 +354,12 @@ export {
   AGENT_INSTRUCTIONS_CAPABILITY,
   AGENT_MEMORIES_CAPABILITY,
   AGENT_MEMORY_LIMIT_CAPABILITY,
+  AGENT_MODEL_INPUTS_CAPABILITY,
   AGENT_NEW_CHAT_CAPABILITY,
   AGENT_NOTIFICATION_LEVELS_CAPABILITY,
   AGENT_PENDING_RUNTIME_CAPABILITY,
   AGENT_PLAN_CARD_CAPABILITY,
+  AGENT_PLAN_STEPS_CAPABILITY,
   AGENT_PUBLISH_CAPABILITY,
   AGENT_QUEUE_TASK_CAPABILITY,
   AGENT_SESSION_SETTINGS_CAPABILITY,
@@ -408,6 +424,7 @@ export {
   FEEDBACK_WITHDRAW_CAPABILITY,
   FOCUS_USE_CAPABILITY,
   HOST_ADMIN_CAPABILITY,
+  HOST_AGENT_LIMIT_CAPABILITY,
   HOST_APPEARANCE_CAPABILITY,
   HOST_KEY_ROTATION_CAPABILITY,
   HOST_MEMBER_UPDATE_CAPABILITY,
@@ -421,6 +438,7 @@ export {
   INSTANCE_TRANSFER_CAPABILITY,
   INSTANCE_TRANSFER_CHUNKS_CAPABILITY,
   INSTANCE_TRANSFER_FULL_COPY_CAPABILITY,
+  LARGE_AGENT_LISTS_CAPABILITY,
   LIBRARY_FOLDERS_CAPABILITY,
   LIBRARY_FOLDERS_EVENTS_CAPABILITY,
   LIVE_ACTIVITY_PUSH_CAPABILITY,
@@ -438,7 +456,9 @@ export {
   MESSAGE_DELETE_CAPABILITY,
   MESSAGE_PINS_CAPABILITY,
   MODEL_STEERING_CAPABILITY,
+  MODEL_SWITCH_ERROR_CAPABILITY,
   MODEL_VISIBILITY_CAPABILITY,
+  NEAR_WALLET_CAPABILITY,
   ONEPASSWORD_CONNECTOR_CAPABILITY,
   OPENBOT_CREDITS_EVENTS_CAPABILITY,
   PASSWORD_MANAGERS_CAPABILITY,
@@ -485,6 +505,7 @@ export {
   SIGN_IN_RELAY_CAPABILITY,
   SIGN_IN_RELAY_DEEP_LINK_CAPABILITY,
   SKILL_LEARNING_CAPABILITY,
+  SKILL_LIBRARY_CAPABILITY,
   SKILL_PROBLEMS_CAPABILITY,
   SKILLS_ADMIN_CAPABILITY,
   SKILLS_EVENTS_CAPABILITY,
@@ -900,6 +921,22 @@ const TEAM_CAPABILITY_REGISTRY = [
   [REMOTE_CHAT_CONTENT_CAPABILITY, V10],
   [PLUGIN_CATALOG_CAPABILITY, V10],
   [TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY, V10],
+  [PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY, V10],
+  [MODEL_SWITCH_ERROR_CAPABILITY, V10],
+  [PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY, V10],
+  [AGENT_PLAN_STEPS_CAPABILITY, V10],
+  [HOST_AGENT_LIMIT_CAPABILITY, V10],
+  [LARGE_AGENT_LISTS_CAPABILITY, V10],
+  [PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY, V10],
+  [AGENT_MODEL_INPUTS_CAPABILITY, V10],
+  [ROUTINE_THREAD_TURN_CAPABILITY, V10],
+  [ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY, V10],
+  [EMAIL_CAPABILITY, V10],
+  [NEAR_WALLET_CAPABILITY, V10],
+  [AGENT_BACKUP_MODEL_EFFORT_CAPABILITY, V10],
+  [SKILL_LIBRARY_CAPABILITY, V10],
+  [EMAIL_SYNC_CAPABILITY, V10],
+  [EMAIL_ORDER_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

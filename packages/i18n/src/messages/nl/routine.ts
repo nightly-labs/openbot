@@ -103,12 +103,12 @@ export const messages = {
   "routine.history.ignored.filter": "Genegeerd: filters kwamen niet overeen",
   "routine.history.ignored.inactive": "Genegeerd: routine gepauzeerd",
   "routine.history.skipped": {
-    one: "Overgeslagen: OpenBot was gesloten",
-    other: "{count} overgeslagen: OpenBot was gesloten",
+    one: "Overgeslagen: niet op de geplande tijd uitgevoerd",
+    other: "{count} overgeslagen: niet op de geplande tijd uitgevoerd",
   },
   "routine.history.skippedMore": {
-    one: "Meer dan {count} overgeslagen: OpenBot was gesloten",
-    other: "Meer dan {count} overgeslagen: OpenBot was gesloten",
+    one: "Meer dan {count} overgeslagen: niet op de geplande tijd uitgevoerd",
+    other: "Meer dan {count} overgeslagen: niet op de geplande tijd uitgevoerd",
   },
   "routine.history.ranLate": "Te laat uitgevoerd om {time}",
   "routine.history.range": "{from} – {until}",
@@ -315,7 +315,7 @@ export const messages = {
   "routine.webhook.secretGiven": "{name} heeft het nieuwe ondertekeningsgeheim.",
   "routine.webhook.stepDone": "Klaar",
   "routine.webhook.stepUrl": "Kopieer het endpoint naar de verzendende dienst",
-  "routine.webhook.stepUrlHint": "De afzender doet een POST-verzoek met een JSON-body van maximaal 64 KiB.",
+  "routine.webhook.stepUrlHint": "De afzender doet een POST-verzoek met een JSON-body van maximaal 512 KiB.",
   "routine.webhook.saveForUrl": "Opslaan en endpoint krijgen",
   "routine.webhook.stepSecret": "Voeg het ondertekeningsgeheim toe aan de afzender",
   "routine.webhook.stepSecretHint":

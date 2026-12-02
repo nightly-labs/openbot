@@ -15,6 +15,7 @@ import {
   EyeOff,
   GalleryVerticalEnd,
   ListChecks,
+  Mail,
   MotionTooltip,
   Pin,
   PinOff,
@@ -26,7 +27,11 @@ import {
   Waypoints,
 } from "@openbot/ui";
 import { AccountUsageDetails, AccountUsageWindowList } from "@openbot/ui/features/account/AccountUsageDetails";
-import { type AccountUsageProviderRow, accountUsageRowKey } from "@openbot/ui/features/account/account-usage-view";
+import {
+  type AccountUsagePaceChoice,
+  type AccountUsageProviderRow,
+  accountUsageRowKey,
+} from "@openbot/ui/features/account/account-usage-view";
 import { useText } from "@openbot/ui/text";
 import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
@@ -143,7 +148,7 @@ function RailButton(props: {
   );
 }
 
-function UsageCard(props: { rows: AccountUsageProviderRow[] }) {
+function UsageCard(props: { rows: AccountUsageProviderRow[]; pace: AccountUsagePaceChoice | undefined }) {
   const { t } = useText();
   return (
     <AccountUsageDetails
@@ -154,6 +159,7 @@ function UsageCard(props: { rows: AccountUsageProviderRow[] }) {
       refreshDisabled
       onRefresh={() => undefined}
       title={<h2 class="account-usage-popover-title">{t("account.usage.title")}</h2>}
+      pace={props.pace}
     />
   );
 }
@@ -174,10 +180,12 @@ function paceTick(radius: number, pacePercent: number) {
 function UsageRings(props: {
   row: AccountUsageProviderRow;
   shared: readonly AccountUsageProviderRow[];
+  accounts: readonly AccountUsageProviderRow[];
+  pace: AccountUsagePaceChoice | undefined;
   onOpen: (button: HTMLElement) => void;
 }) {
   const { t, format } = useText();
-  const rows = () => [props.row, ...props.shared];
+  const rows = () => [props.row, ...props.shared, ...props.accounts];
   const label = () =>
     unavailable()
       ? t("app.rail.usageUnavailable", { name: format.list(rows().map((row) => row.name)) })
@@ -189,12 +197,15 @@ function UsageRings(props: {
             .join(", "),
         });
   const ringRow = () => {
-    const read = rows().filter((row) => !row.readFailed);
-    return (read.length > 0 ? read : rows()).reduce((lowest, row) =>
+    const drawn = [props.row, ...props.shared];
+    const read = drawn.filter((row) => !row.readFailed);
+    return (read.length > 0 ? read : drawn).reduce((lowest, row) =>
       (row.remainingPercent ?? 100) < (lowest.remainingPercent ?? 100) ? row : lowest,
     );
   };
   const windows = () => [...ringRow().ringWindows].reverse().slice(0, 2);
+  const paceShown = () =>
+    [props.row, ...props.shared].some((row) => props.pace?.shown.includes(accountUsageRowKey(row)) === true);
   const unavailable = () => props.row.readFailed && windows().length === 0;
   const outerRadius = (RING.size - RING.stroke) / 2;
   const [now, setNow] = createSignal(Date.now());
@@ -203,7 +214,7 @@ function UsageRings(props: {
   return (
     <RailButton
       label={label()}
-      card={() => <UsageCard rows={rows()} />}
+      card={() => <UsageCard rows={rows()} pace={props.pace} />}
       class="window-rail-usage"
       onClick={props.onOpen}
     >
@@ -231,7 +242,9 @@ function UsageRings(props: {
                   stroke-dasharray={`${window().remainingPercent} 100`}
                 />
               </Show>
-              <Show when={usagePaceRemainingPercent(window().durationMins, window().resetsAt, now())}>
+              <Show
+                when={paceShown() ? usagePaceRemainingPercent(window().durationMins, window().resetsAt, now()) : null}
+              >
                 {(pace) => {
                   const tick = () => paceTick(outerRadius - index * RING.spacing, pace());
                   return (
@@ -270,29 +283,39 @@ function UsageRings(props: {
 interface UsageRing {
   row: AccountUsageProviderRow;
   shared: AccountUsageProviderRow[];
+  accounts: AccountUsageProviderRow[];
 }
 
 function ringLeft(ring: UsageRing): number {
   return Math.min(...[ring.row, ...ring.shared].map((row) => row.remainingPercent ?? 100));
 }
 
-function providerRings(rings: readonly UsageRing[]): UsageRing[] {
-  const byProvider = new Map<AccountUsageProviderRow["provider"], UsageRing>();
-  for (const ring of rings) {
-    const first = byProvider.get(ring.row.provider);
-    if (first) first.shared.push(ring.row, ...ring.shared);
-    else byProvider.set(ring.row.provider, { row: ring.row, shared: [...ring.shared] });
-  }
-  return [...byProvider.values()];
+function mostLeftRing(rings: readonly UsageRing[]): UsageRing {
+  const read = rings.filter((ring) => !ring.row.readFailed);
+  return (read.length > 0 ? read : rings).reduce((best, ring) => (ringLeft(ring) > ringLeft(best) ? ring : best));
 }
 
-function MoreUsageRings(props: { rings: readonly UsageRing[]; onOpen: (button: HTMLElement) => void }) {
+function providerRings(rings: readonly UsageRing[]): UsageRing[] {
+  const byProvider = new Map<AccountUsageProviderRow["provider"], UsageRing[]>();
+  for (const ring of rings) byProvider.set(ring.row.provider, [...(byProvider.get(ring.row.provider) ?? []), ring]);
+  return [...byProvider.values()].map((group) => {
+    const best = mostLeftRing(group);
+    const others = group.filter((ring) => ring !== best);
+    return { ...best, accounts: others.flatMap((ring) => [ring.row, ...ring.shared, ...ring.accounts]) };
+  });
+}
+
+function MoreUsageRings(props: {
+  rings: readonly UsageRing[];
+  pace: AccountUsagePaceChoice | undefined;
+  onOpen: (button: HTMLElement) => void;
+}) {
   const { t } = useText();
-  const rows = () => props.rings.flatMap((ring) => [ring.row, ...ring.shared]);
+  const rows = () => props.rings.flatMap((ring) => [ring.row, ...ring.shared, ...ring.accounts]);
   return (
     <RailButton
       label={t("app.rail.moreUsage", { count: rows().length })}
-      card={() => <UsageCard rows={rows()} />}
+      card={() => <UsageCard rows={rows()} pace={props.pace} />}
       class="window-rail-usage window-rail-usage-more"
       onClick={props.onOpen}
     >
@@ -480,6 +503,7 @@ export type PageRailPage =
   | "library"
   | "providers"
   | "crm"
+  | "email"
   | "marketplace"
   | "credits"
   | "settings";
@@ -492,6 +516,7 @@ export const PAGE_RAIL_PINNABLE_PAGES = [
   "library",
   "providers",
   "crm",
+  "email",
 ] as const satisfies readonly PageRailPage[];
 export type PageRailPinnablePage = (typeof PAGE_RAIL_PINNABLE_PAGES)[number];
 
@@ -504,6 +529,7 @@ export interface PageRailProps {
   pinned: readonly PageRailPinnablePage[];
   onPinChange: (page: PageRailPinnablePage, pinned: boolean) => void;
   usageRows: readonly AccountUsageProviderRow[];
+  usagePace?: AccountUsagePaceChoice | undefined;
   customAgentUsage?: readonly CustomAgentUsageRailRow[] | undefined;
   mediaCredits?: readonly MediaCreditsRailRow[] | undefined;
   onMediaCredits?: ((provider: MediaCreditsRailRow["provider"]) => void) | undefined;
@@ -517,6 +543,7 @@ export interface PageRailProps {
   onProviders?: ((button: HTMLElement) => void) | undefined;
   onCrm?: ((button: HTMLElement) => void) | undefined;
   onCrmConnectors?: ((button: HTMLElement) => void) | undefined;
+  onEmail?: ((button: HTMLElement) => void) | undefined;
   onMarketplace?: (() => void) | undefined;
   onCredits?: (() => void) | undefined;
   creditBalance?: number | undefined;
@@ -683,7 +710,7 @@ export function PageRail(props: PageRailProps) {
       rows.find((other) => other.accountId === null && other.provider === row.sharedQuotaWith);
     return rows
       .filter((row) => !owner(row))
-      .map((row) => ({ row, shared: rows.filter((other) => owner(other) === row) }));
+      .map((row) => ({ row, shared: rows.filter((other) => owner(other) === row), accounts: [] }));
   });
   const [ringSlots, setRingSlots] = createSignal(START_RING_PLACES);
   const ringLayout = createMemo(() => {
@@ -768,6 +795,10 @@ export function PageRail(props: PageRailProps) {
         menu: onConnectors && [{ label: t("crm.connectors.title"), icon: Plug, open: onConnectors }],
       });
     }
+    const onEmail = props.onEmail;
+    if (onEmail) {
+      list.push({ id: "email", label: t("app.rail.email"), icon: Mail, open: onEmail });
+    }
     return list;
   });
   const shown = (item: PageRailHideableItem) => !props.hiddenItems?.includes(item);
@@ -829,10 +860,18 @@ export function PageRail(props: PageRailProps) {
             }}
           >
             <For each={ringLayout().shown} keyed={(ring) => accountUsageRowKey(ring.row)}>
-              {(ring) => <UsageRings row={ring().row} shared={ring().shared} onOpen={props.onUsage} />}
+              {(ring) => (
+                <UsageRings
+                  row={ring().row}
+                  shared={ring().shared}
+                  accounts={ring().accounts}
+                  pace={props.usagePace}
+                  onOpen={props.onUsage}
+                />
+              )}
             </For>
             <Show when={ringLayout().more.length > 0}>
-              <MoreUsageRings rings={ringLayout().more} onOpen={props.onUsage} />
+              <MoreUsageRings rings={ringLayout().more} pace={props.usagePace} onOpen={props.onUsage} />
             </Show>
             <For each={props.customAgentUsage ?? []} keyed={(row) => row.id}>
               {(row) => <CustomAgentUsageButton row={row()} onOpen={props.onUsage} />}

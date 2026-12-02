@@ -23,6 +23,7 @@ import type {
   VoiceLiveEvent,
   VoiceTranscriptionResult,
 } from "@openbot/contracts/ipc";
+import type { TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import type { WatchRelaySetup } from "@openbot/contracts/team-protocol/watch-relay-v1";
 import type { WorkflowSpotEvent } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import type { Logger } from "@openbot/logging";
@@ -62,9 +63,11 @@ import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-sto
 import type { ClientBrowserHub } from "../client-browser-hub";
 import type { CustomAgentChanges } from "../custom-agent-changes";
 import type { PeerCustomProviderChanges } from "../custom-provider-changes";
+import type { EmailOperations } from "../email/email-operations";
 import type { GitHubConnectorService } from "../github-connector-service";
 import type { WorkflowGitHubDirectory } from "../github-rest";
 import type { HermesImportService } from "../hermes-import-service";
+import type { HostAgentLimitSetting } from "../host-agent-limit-preference-store";
 import type { HostEventsApi } from "../host-events-api";
 import type { HostEventsService } from "../host-events-service";
 import type { HostReleaseService } from "../host-release-service";
@@ -84,6 +87,7 @@ import type { McpServerOwnersStore } from "../mcp-server-owners-store";
 import type { CreditAsksControl, MediaApprovalCreditsControl } from "../media-approval-credits-preference-store";
 import type { MemoryReviewPreferenceStore } from "../memory-review-preference-store";
 import type { ModelVisibility } from "../model-visibility";
+import type { NearWalletService } from "../near-wallet-service";
 import type { OnePasswordConnectorService } from "../onepassword-connector-service";
 import type { PasswordManagersService } from "../password-managers/password-managers-service";
 import type { PreferenceFileFailure } from "../preference-file";
@@ -222,11 +226,16 @@ export type TeamApiMcpServers = Pick<
   "listMcpServers" | "saveMcpServer" | "removeMcpServer" | "setMcpServerEnabled" | "testMcpServer"
 >;
 
-export type TeamApiMcpServerOwners = Pick<McpServerOwnersStore, "addedBy" | "add" | "remove"> & {
+export type TeamApiMcpServerOwners = Pick<McpServerOwnersStore, "addedBy" | "add" | "remove" | "entries"> & {
   level?(mcpServerId: string, memberId: string): McpAccessLevel;
 };
 
 export type TeamApiMcpAccess = McpAccessControl;
+
+export interface TeamApiMcpNewServerScope {
+  managedAgentIds(memberId: string): string[];
+  limit(mcpServerId: string, agents: readonly string[]): Effect.Effect<void, PreferenceFileFailure>;
+}
 
 export type TeamApiMcpSignIns = Pick<
   McpHostSignIns,
@@ -429,6 +438,8 @@ export type TeamApiWorkflows = Pick<
 
 export type TeamApiCrm = CrmPeopleOperations;
 
+export type TeamApiEmail = EmailOperations;
+
 interface TeamApiDefaultProvider {
   get(): Effect.Effect<ProviderDefaultSetting, { readonly cause: unknown }>;
   set(input: SaveSetupInput): Effect.Effect<ProviderDefaultSetting, { readonly cause: unknown }>;
@@ -468,7 +479,17 @@ export interface TeamApiAdmin {
     AgentService,
     "readAgentSessionSettings" | "setAgentSessionSetting" | "resetAgentSessionSetting"
   >;
-  skills?: Pick<SkillMarketplaceService, "listInstalled" | "install" | "uninstall" | "setEnabled" | "readGithub">;
+  skills?: Pick<
+    SkillMarketplaceService,
+    | "listInstalled"
+    | "install"
+    | "uninstall"
+    | "setEnabled"
+    | "readGithub"
+    | "listLibrary"
+    | "deleteLibrarySkills"
+    | "localLibrary"
+  >;
   sharedTables?: Pick<AgentService, "listTables" | "deleteTable">;
   marketplaceAgents?: Pick<AgentMarketplaceService, "install">;
   agentTemplates?: Pick<AgentTemplateService, "install" | "preview" | "publish" | "unpublish">;
@@ -481,6 +502,7 @@ export interface TeamApiAdmin {
   voiceModel?: Pick<HostVoiceModelService, "snapshot" | "change">;
   signalHome?: Pick<HostSignalHomeService, "snapshot" | "set">;
   turnLimits?: Pick<HostTurnLimitsPreferenceStore, "get" | "set">;
+  agentLimit?: Pick<HostAgentLimitSetting, "get" | "set">;
   personality?: Pick<ServerPersonalityPreferenceStore, "get" | "set">;
   hostKey?: { rotate(): Effect.Effect<{ publicKey: string }, RemoteWorkflowError> };
   localServers?: {
@@ -626,6 +648,27 @@ export type TeamApiPasswordManagers = Pick<
 
 export type TeamApiVault = VaultService;
 
+export type TeamApiNearWallet = Pick<
+  NearWalletService,
+  | "status"
+  | "refresh"
+  | "createAndWait"
+  | "setBudget"
+  | "setAgents"
+  | "renewGrant"
+  | "freeze"
+  | "unfreeze"
+  | "deposit"
+  | "saveRule"
+  | "removeRule"
+  | "allowPayment"
+  | "cancelSigning"
+  | "checkBackup"
+  | "disconnect"
+  | "signingPage"
+  | "receiveSignature"
+>;
+
 export type TeamApiLiveVoice = Pick<AgentService, "startLiveVoice" | "stopLiveVoice"> & {
   subscribe(listener: (event: VoiceLiveEvent, memberId: string | null) => void): () => void;
 };
@@ -648,7 +691,8 @@ export type TeamApiAgentAccess = Pick<AgentAccessStore, "copyAgent" | "get" | "l
 export type TeamApiServerAudit = Pick<ServerAuditStore, "read">;
 
 export interface TeamApiOptions {
-  onMemberUse?: ((memberId: string) => void) | undefined;
+  onMemberUse?: ((memberId: string, client: TeamClientUseKind | undefined) => void) | undefined;
+  onClientMessage?: ((client: TeamClientUseKind) => void) | undefined;
   events?: HostEventsApi | undefined;
   channels?: ChannelService | undefined;
   mcpServers?: TeamApiMcpServers | undefined;
@@ -661,6 +705,7 @@ export interface TeamApiOptions {
   bitwardenConnector?: TeamApiBitwardenConnector | undefined;
   passwordManagers?: TeamApiPasswordManagers | undefined;
   vault?: TeamApiVault | undefined;
+  nearWallet?: TeamApiNearWallet | undefined;
   providerHostSignIns?: TeamApiProviderHostSignIns | undefined;
   providerAccounts?: TeamApiProviderAccounts | undefined;
   providerUsageResets?: TeamApiProviderUsageResets | undefined;
@@ -681,6 +726,7 @@ export interface TeamApiOptions {
   routineFlows?: TeamApiRoutineFlows;
   workflows?: TeamApiWorkflows;
   crm?: TeamApiCrm;
+  email?: TeamApiEmail;
   hiddenAgents?: TeamApiHiddenAgents;
   routineRunPlaces?: TeamApiRoutineRunPlaces;
   agentNotificationLevels?: TeamApiAgentNotificationLevels;
@@ -690,6 +736,7 @@ export interface TeamApiOptions {
   agentTasks?: TeamApiAgentTasks;
   browserProfiles?: TeamApiBrowserProfiles;
   admin?: TeamApiAdmin;
+  agentCount?: () => number;
   appVersion?: string;
   store: TeamStore;
   agents: TeamApiAgents;
