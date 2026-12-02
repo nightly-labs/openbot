@@ -11,6 +11,8 @@ export const messages = {
   "memory.new": "Новая запись",
   "memory.newPlaceholder": "Добавьте постоянный факт или предпочтение",
   "memory.save": "Сохранить запись",
+  "memory.tooLong":
+    "Сократите запись до {limit} символов или разделите её на несколько записей. Более длинная запись не сохраняется.",
   "memory.group.always": "Используется всегда",
   "memory.group.relevant": "Используется по необходимости",
   "memory.everyChat": "Использовать в каждом чате",

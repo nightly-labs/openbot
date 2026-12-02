@@ -13,9 +13,11 @@ export function instructionsTooLong(text: string, limit: number = INPUT_LIMITS.a
 export function InstructionsLimit({
   text,
   limit: maximum = INPUT_LIMITS.agentDescription,
+  tooLong = "mobile.agent.instructions.tooLong",
 }: {
   text: string;
   limit?: number;
+  tooLong?: "mobile.agent.instructions.tooLong" | "mobile.agent.record.memoryTooLong";
 }) {
   const { t, format } = useText();
   if (text.length < maximum * COUNTER_FROM) return null;
@@ -27,7 +29,7 @@ export function InstructionsLimit({
       </Typography.Paragraph>
       {instructionsTooLong(text, maximum) ? (
         <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="text-danger-text">
-          {t("mobile.agent.instructions.tooLong", { limit })}
+          {t(tooLong, { limit })}
         </Typography.Paragraph>
       ) : null}
     </View>

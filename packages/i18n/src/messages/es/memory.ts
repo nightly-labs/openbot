@@ -11,6 +11,8 @@ export const messages = {
   "memory.new": "Nuevo recuerdo",
   "memory.newPlaceholder": "Añade un dato o una preferencia que quieras conservar",
   "memory.save": "Guardar recuerdo",
+  "memory.tooLong":
+    "Acorta el recuerdo a {limit} caracteres o divídelo en varios recuerdos. Un recuerdo más largo no se guarda.",
   "memory.group.always": "Siempre se usan",
   "memory.group.relevant": "Se usan si hacen falta",
   "memory.everyChat": "Usar en cada chat",

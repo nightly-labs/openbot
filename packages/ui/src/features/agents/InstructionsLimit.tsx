@@ -12,7 +12,7 @@ export function instructionsTooLong(text: string, limit: number = INPUT_LIMITS.a
 export function InstructionsLimit(props: {
   text: string;
   limit?: number;
-  tooLong?: "agent.instructions.tooLong" | "agent.description.tooLong";
+  tooLong?: "agent.instructions.tooLong" | "agent.description.tooLong" | "memory.tooLong";
 }): JSX.Element {
   const { t, format } = useText();
   const max = () => props.limit ?? INPUT_LIMITS.agentDescription;

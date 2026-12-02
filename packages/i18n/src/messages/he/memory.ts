@@ -11,6 +11,7 @@ export const messages = {
   "memory.new": "זיכרון חדש",
   "memory.newPlaceholder": "אפשר להוסיף עובדה או העדפה קבועה",
   "memory.save": "שמירת הזיכרון",
+  "memory.tooLong": "קצרו את הזיכרון ל־{limit} תווים, או חלקו אותו לכמה זיכרונות. זיכרון ארוך יותר לא נשמר.",
   "memory.group.always": "בשימוש תמיד",
   "memory.group.relevant": "בשימוש כשרלוונטי",
   "memory.everyChat": "שימוש בכל צ'אט",

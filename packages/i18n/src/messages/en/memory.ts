@@ -10,6 +10,8 @@ export const messages = defineMessages("memory", {
   "memory.new": "New memory",
   "memory.newPlaceholder": "Add a durable fact or preference",
   "memory.save": "Save memory",
+  "memory.tooLong":
+    "Shorten the memory to {limit} characters, or split it into several memories. A longer memory is not saved.",
   "memory.group.always": "Always used",
   "memory.group.relevant": "Used when relevant",
   "memory.everyChat": "Use in every chat",

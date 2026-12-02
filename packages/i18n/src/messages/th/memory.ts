@@ -11,6 +11,7 @@ export const messages = {
   "memory.new": "ความจำใหม่",
   "memory.newPlaceholder": "เพิ่มข้อเท็จจริงหรือความชอบที่ใช้ได้ระยะยาว",
   "memory.save": "บันทึกความจำ",
+  "memory.tooLong": "ย่อความจำให้เหลือไม่เกิน {limit} ตัวอักษร หรือแบ่งเป็นหลายความจำ ความจำที่ยาวกว่านี้จะไม่ถูกบันทึก",
   "memory.group.always": "ใช้เสมอ",
   "memory.group.relevant": "ใช้เมื่อเกี่ยวข้อง",
   "memory.everyChat": "ใช้ในทุกแชท",

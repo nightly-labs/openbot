@@ -11,6 +11,7 @@ export const messages = {
   "memory.new": "Yeni bellek",
   "memory.newPlaceholder": "Kalıcı bir bilgi veya tercih ekleyin",
   "memory.save": "Belleği kaydet",
+  "memory.tooLong": "Belleği {limit} karaktere kısaltın veya birkaç belleğe bölün. Daha uzun bir bellek kaydedilmez.",
   "memory.group.always": "Her zaman kullanılır",
   "memory.group.relevant": "Gerektiğinde kullanılır",
   "memory.everyChat": "Her sohbette kullan",
