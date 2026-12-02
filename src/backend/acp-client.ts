@@ -657,6 +657,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #initialization: InitializeResponse | null = null;
   #startTimeoutMs: number | null = null;
   #models: AcpModel[] = [];
+  #modelListsSinceStart = 0;
   #lastTurnStartedAt = 0;
   #signedIn = false;
   readonly #subagents = newSubagentState();
@@ -1311,8 +1312,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             if (models.length === 0 && this.#flavor.keepModelsOnRefreshFailure && !this.options.allowNoModels)
               throw new Error(sourceText("error.provider.acpNoModels"));
             this.#models = models;
+            this.#modelListsSinceStart += 1;
           } catch (error) {
-            if (!this.#flavor.keepModelsOnRefreshFailure || this.#models.length === 0 || isAuthenticationError(error))
+            if (!this.#keepsModelsAfterFailedRefresh() || isAuthenticationError(error))
               return yield* providerFailure(error);
             logger.warn("An ACP agent kept its last model list after a failed refresh.", {
               provider: this.provider,
@@ -1507,6 +1509,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
   });
 
+  #keepsModelsAfterFailedRefresh(): boolean {
+    if (!this.#flavor.keepModelsOnRefreshFailure || this.#models.length === 0) return false;
+    return !this.#flavor.partialModelsAtStart || this.#modelListsSinceStart > 1;
+  }
+
   readonly #discoverModels = Effect.fn("AcpAgentClient.discoverModels")(function* (
     this: AcpAgentClient,
     timeoutMs?: number,
@@ -1544,6 +1551,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (noModelsAfterRetry && Result.isSuccess(discovered) && discovered.success.length === 0)
         discovered = yield* Effect.result(this.#discoverModels(timeoutMs));
       this.#models = providerResult(discovered);
+      this.#modelListsSinceStart = 0;
       if (this.#models.length === 0 && this.options.noModelsWhenSignedOut) {
         this.#signedIn = false;
         return;
