@@ -190,6 +190,7 @@ export interface AcpFlavor {
   signInUnusable?(error: RequestError): string | null;
   planUsedUpChunk?: RegExp;
   connectionLostChunk?: RegExp;
+  emptyReplyChunk?: RegExp;
   approvedEditSweep?: RegExp;
   mcpCallInputNamesServer?: true;
   bridgeToolsWithoutCard?: true;
@@ -472,6 +473,8 @@ function hermesSessionNotFound(error: RequestError): boolean | null {
   return error.code === -32603 && isRecord(error.data) && error.data.details === "not_found" ? true : null;
 }
 
+const HERMES_EMPTY_REPLY_NOTICE = /^\s*⚠[^\n]*`continue`[^\n]*\/model[^\n]*\s*$/u;
+
 const HERMES_MCP_SERVER_LIMIT = 16;
 
 const HERMES_SESSION_MCP_SINCE = "0.22.3";
@@ -493,6 +496,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   turnFailure: hermesFlavorTurnFailure,
   failureCause: hermesFailureCause,
   failureReport: HERMES_FAILURE_SUMMARY,
+  emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
   catalogAsMcpTools: true,
 };
 
@@ -668,6 +672,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     ) => customRefusal(error, hermesTurnFailure(error, detail, redact, answer), label),
     failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
     failureReport: HERMES_FAILURE_SUMMARY,
+    emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
     catalogAsMcpTools: true,
   },
   kimi: {
