@@ -193,7 +193,7 @@ export const messages = {
   "browser.signIn.windowClosed": "نافذة تسجيل الدخول مغلقة. اختر «تم» لإرسال تسجيل الدخول، أو افتح النافذة مرة أخرى.",
   "browser.signIn.reopen": "فتح نافذة تسجيل الدخول",
   "browser.signIn.sending": "جارٍ الإرسال إلى {server}…",
-  "browser.signIn.sent": "سُجّل الدخول إلى {site} على {server}",
+  "browser.signIn.sent": "أُرسل تسجيل الدخول في {site} إلى {server}",
   "browser.signIn.notFound": "لم يجد OpenBot تسجيل دخول إلى {site}. سجّل الدخول في النافذة، ثم اختر «تم».",
   "browser.signIn.failed": "تعذّر على OpenBot إرسال تسجيل الدخول.",
   "browser.httpSignIn.title": "تسجيل الدخول إلى {site}",
