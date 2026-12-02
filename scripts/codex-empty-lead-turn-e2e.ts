@@ -48,10 +48,12 @@ const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
-interface FakeCall {
-  tool: "send_message";
-  arguments: { recipientAgentIds: string[]; text: string; expectsReply: boolean; replyToMessageId?: string };
-}
+type FakeCall =
+  | {
+      tool: "send_message";
+      arguments: { recipientAgentIds: string[]; text: string; expectsReply: boolean; replyToMessageId?: string };
+    }
+  | { tool: "send_to_channel"; arguments: { channelId: string; text: string; recipientAgentIds: string[] } };
 
 const calls = (...items: FakeCall[]) => `<<CALLS${JSON.stringify(items)}CALLS>>`;
 
@@ -133,8 +135,8 @@ const decide = (text, model) => {
   if (result) {
     const mode = result[1];
     const run = nextRun(mode);
-    if (mode === "late-quiet" || mode === "late-user" || mode === "thread-ack-quiet") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: true, reply: "" };
-    const empty = mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || (mode === "empty-on-primary" && model === PRIMARY) || (mode === "restart-replay" && run > 1);
+    if (mode === "late-quiet" || mode === "late-user" || mode === "thread-ack-quiet" || mode === "channel-return-quiet") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: true, reply: "" };
+    const empty = mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || mode === "channel-return-empty" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || (mode === "empty-on-primary" && model === PRIMARY) || (mode === "restart-replay" && run > 1);
     return { kind: "result", mode, calls: [], empty, crash: mode === "restart-replay" && run === 1, reply: "Team done." };
   }
   const named = /<<CALLS([\\s\\S]*?)CALLS>>/.exec(text);
@@ -569,6 +571,42 @@ async function askInChannel(leadId: string, mode: string) {
   };
 }
 
+async function askChannelFromChat(leadId: string, memberId: string, mode: string) {
+  const channelId = randomUUID();
+  await runCauseEffect(
+    agents.channels.command(
+      {
+        type: "save",
+        operationId: randomUUID(),
+        channelId,
+        draft: { name: mode, title: "", instructions: "", members: [{ agentId: memberId }], leadAgentId: memberId },
+      },
+      { id: "local", name: "Alex" },
+    ),
+  );
+  const before = new Set(agents.listQueue(leadId).deliveries.map((delivery) => delivery.id));
+  const since = events.length;
+  await runCauseEffect(
+    agents.sendMessage({
+      agentId: leadId,
+      text: `Ask the channel. ${calls({
+        tool: "send_to_channel",
+        arguments: { channelId, text: `TEAM-QUESTION mode:${mode}`, recipientAgentIds: [memberId] },
+      })}`,
+    }),
+  );
+  const results = await waitFor(`the ${mode} channel result to end`, () => {
+    const found = newResults(leadId, before);
+    return found.length === 1 && found.every((delivery) => ended(delivery.status)) ? found : null;
+  });
+  await waitFor("the lead to be idle", () => agents.listQueue(leadId).deliveries.every((d) => ended(d.status)));
+  return {
+    status: results.map((delivery) => delivery.status),
+    turns: fakeTurns().filter((turn) => turn.kind === "result" && turn.mode === mode),
+    errors: errorsFor(leadId, since),
+  };
+}
+
 async function lastAnswer(agentId: string): Promise<string | undefined> {
   const snapshot = await runCauseEffect(agents.readConversation(agentId));
   return snapshot.messages.findLast((message) => message.author === "assistant" && message.itemType !== "commentary")
@@ -848,6 +886,26 @@ try {
       return outcome;
     },
   );
+
+  await check("a channel result that the agent ends with routine_no_update stays quiet", async () => {
+    const outcome = await askChannelFromChat(lead.id, alpha.id, "channel-return-quiet");
+    assert.deepEqual(
+      outcome.turns.map((turn) => turn.empty),
+      [true],
+      `The channel result does not run again: ${JSON.stringify(outcome)}`,
+    );
+    assert.deepEqual(outcome.status, ["completed"]);
+    assert.deepEqual(outcome.errors, []);
+    return outcome;
+  });
+
+  await check("a plain empty turn for a channel result still runs once more and shows the error", async () => {
+    const outcome = await askChannelFromChat(lead.id, alpha.id, "channel-return-empty");
+    assert.equal(outcome.turns.length, 2, `The channel result runs again only once: ${JSON.stringify(outcome)}`);
+    assert.deepEqual(outcome.status, ["failed"]);
+    assert.deepEqual(outcome.errors, [TEAMMATE_NO_ANSWER]);
+    return outcome;
+  });
 
   await check("in a thread, a first result after an answer to the person still runs once more and fails", async () => {
     const outcome = await resultAfterUserAnswerInThread(lead.id, beta.id, "late-user");
