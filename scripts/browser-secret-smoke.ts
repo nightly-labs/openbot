@@ -496,6 +496,11 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       <form><input id="userid" type="number" placeholder="••••••"><label for="userid">External TOTP</label></form>
       <form><p>Open your Google Authenticator app.</p><label>Enter code<input id="answer" name="answer" type="text"></label><label>Promo code<input id="promo-code" type="text"></label></form>
       <form><script>const totpEnabled = true;</script><p hidden>Authenticator</p><label>Enter code<input id="plain-form-code" type="text"></label></form>
+      <div><h2>Enter security code</h2><p>Go to your authentication app. Enter the 6-digit code from the app.</p><input id="page-code" aria-label="Code" type="text"><button type="button">Continue</button></div>
+      <div><h1>Open your authenticator app</h1><form><label for="heading-code">Code</label><input id="heading-code" type="text"></form></div>
+      <div role="dialog"><h2>Set up authenticator app</h2><p>Enter the 6-digit code you see in the app</p><input id="dialog-code" aria-label="Enter Code" type="text"></div>
+      <section><p>Use an authenticator app</p><div role="dialog"><p>Enter the code</p><input id="plain-dialog-code" aria-label="Code" type="text"></div></section>
+      <section><p>Use an authenticator app</p><div><p>We emailed you a code.</p><input id="emailed-page-code" aria-label="Code" type="text"></div></section>
       <form method="post" action="/session"><label>Post password<input id="post-password" type="password"></label></form>
       <form method="post" action="/session"><label>Masked password<input id="masked-password" type="text" style="-webkit-text-security: disc"></label></form>
       <form action="/search" onsubmit="event.preventDefault(); location.href = '/complete'"><label>Script password<input id="script-password" name="password" type="password"></label></form>
@@ -776,6 +781,11 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       ["#answer", true],
       ["#promo-code", false],
       ["#plain-form-code", false],
+      ["#page-code", true],
+      ["#heading-code", true],
+      ["#dialog-code", true],
+      ["#plain-dialog-code", false],
+      ["#emailed-page-code", false],
       ["#recovery-otp", false],
       ["#sms-otp", false],
       ["#two-factor-phone", false],
