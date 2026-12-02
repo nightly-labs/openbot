@@ -925,7 +925,7 @@ export function chooseInstalledFirst<Cli extends AgentCliInfo, E>(
     if (resolved.source !== "managed" || installed?.source !== "system") return { cli: resolved, passedOver: null };
     const asNew = installed.version === resolved.version || olderVersion(resolved.version, installed.version);
     if (preferInstalled && (installedChosen || (asNew && !installed.incomplete))) {
-      const copyOffered = installed.incomplete || olderVersion(installed.version, resolved.version);
+      const copyOffered = installedChosen || installed.incomplete || olderVersion(installed.version, resolved.version);
       return {
         cli: installed,
         passedOver: copyOffered ? { source: "managed", version: resolved.version } : null,
