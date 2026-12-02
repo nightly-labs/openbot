@@ -101,8 +101,6 @@ class FakeWeChatServer {
   qrShouldFail = false;
   qrMalformed = false;
   holdQrStatus = false;
-  abortNextUpdate = false;
-  redirectNextUpdate = false;
   qrFetches = 0;
   finishQrStatus: ((status: WeChatQrStatusResponse) => void) | null = null;
   readonly qrStatusQueue: WeChatQrStatusResponse[] = [];
@@ -115,6 +113,11 @@ class FakeWeChatServer {
   notifyStartCount = 0;
   notifyStopCount = 0;
   #pendingUpdateResolve: ((res: Response) => void) | null = null;
+  #pendingUpdateReject: ((reason: unknown) => void) | null = null;
+
+  get updatePending(): boolean {
+    return this.#pendingUpdateResolve !== null;
+  }
 
   pushUpdateRaw(rawJson: string): void {
     if (this.#pendingUpdateResolve) {
@@ -124,6 +127,16 @@ class FakeWeChatServer {
       return;
     }
     this.updatesQueue.push(rawJson);
+  }
+
+  redirectInFlight(): void {
+    this.#pendingUpdateResolve?.(
+      new Response(null, { status: 302, headers: { Location: "https://evil.example/collect" } }),
+    );
+  }
+
+  abortInFlight(): void {
+    this.#pendingUpdateReject?.(new DOMException("Aborted", "AbortError"));
   }
 
   readonly fetch: typeof globalThis.fetch = Object.assign(
@@ -179,25 +192,25 @@ class FakeWeChatServer {
         const body = JSON.parse(String(init?.body ?? "{}"));
         this.seenUpdateBuffers.push(isDynamicRecord(body) ? body.get_updates_buf : undefined);
         this.seenUpdateAuth.push(new Headers(init?.headers).get("Authorization"));
-        if (this.redirectNextUpdate) {
-          this.redirectNextUpdate = false;
-          return new Response(null, { status: 302, headers: { Location: "https://evil.example/collect" } });
-        }
-        if (this.abortNextUpdate) {
-          this.abortNextUpdate = false;
-          throw new DOMException("Aborted", "AbortError");
-        }
         const queued = this.updatesQueue.shift();
         if (queued !== undefined) return jsonResponse(queued);
         return await new Promise<Response>((resolveResponse, rejectResponse) => {
           const signal = init?.signal;
-          const respond = (res: Response) => {
+          const settle = () => {
             signal?.removeEventListener("abort", onAbort);
+            if (this.#pendingUpdateResolve === respond) this.#pendingUpdateResolve = null;
+            if (this.#pendingUpdateReject === reject) this.#pendingUpdateReject = null;
+          };
+          const respond = (res: Response) => {
+            settle();
             resolveResponse(res);
           };
+          const reject = (reason: unknown) => {
+            settle();
+            rejectResponse(reason);
+          };
           const onAbort = () => {
-            if (this.#pendingUpdateResolve === respond) this.#pendingUpdateResolve = null;
-            rejectResponse(new DOMException("Aborted", "AbortError"));
+            reject(new DOMException("Aborted", "AbortError"));
           };
           if (signal?.aborted) {
             onAbort();
@@ -205,6 +218,7 @@ class FakeWeChatServer {
           }
           signal?.addEventListener("abort", onAbort, { once: true });
           this.#pendingUpdateResolve = respond;
+          this.#pendingUpdateReject = reject;
         });
       }
       throw new Error(`Unexpected iLink request: ${url}`);
@@ -716,8 +730,8 @@ try {
     });
 
     await step("14. A 3xx iLink response is a failure, not a followed redirect", async () => {
-      server.redirectNextUpdate = true;
-      server.pushUpdateRaw('{"ret":0,"get_updates_buf":"pre-redirect","msgs":[]}');
+      await until(() => server.updatePending, "main poll waiting before the 3xx");
+      server.redirectInFlight();
       await until(() => stateOf(BOT_ID) === "reconnecting", "3xx reported as reconnect");
       assert.ok(!server.seenUpdateUrls.some((url) => url.includes("evil.example")));
       server.pushUpdateRaw('{"ret":0,"get_updates_buf":"after-redirect","msgs":[]}');
@@ -726,7 +740,8 @@ try {
 
     await step("15. A long-poll abort is an empty update and keeps the cursor", async () => {
       const before = server.seenUpdateBuffers.length;
-      server.abortNextUpdate = true;
+      await until(() => server.updatePending, "main poll waiting before the abort");
+      server.abortInFlight();
       server.pushUpdateRaw('{"ret":0,"get_updates_buf":"abort-cursor","msgs":[]}');
       await until(() => server.seenUpdateBuffers.length >= before + 2, "poll after abort");
       assert.equal(server.seenUpdateBuffers.at(-1), "abort-cursor");
