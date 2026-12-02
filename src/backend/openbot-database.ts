@@ -264,12 +264,8 @@ export class OpenBotDatabase {
     return this.#conversations.readConversationMessagesOfItemType(agentId, threadId, itemType);
   }
 
-  readConversationRecoveryMessages(
-    agentId: string,
-    threadId: string | null,
-    activeTurnId: string | null,
-  ): ConversationMessage[] {
-    return this.#conversations.readConversationRecoveryMessages(agentId, threadId, activeTurnId);
+  readConversationRecoveryMessages(agentId: string, threadId: string | null): ConversationMessage[] {
+    return this.#conversations.readConversationRecoveryMessages(agentId, threadId);
   }
 
   conversationCursorAt(threadId: string, messageId: string): string | null {

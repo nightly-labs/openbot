@@ -1470,7 +1470,14 @@ export class TurnLifecycle {
     const turnId = getString(params, "turnId");
     const itemId = getString(params, "itemId");
     const delta = notification.method === "item/reasoning/summaryPartAdded" ? "\n\n" : getString(params, "delta");
-    if (!turnId || !itemId || delta === null || this.#compaction.isCompactionTurn(threadId, turnId)) return;
+    if (
+      !turnId ||
+      !itemId ||
+      delta === null ||
+      this.#endedTurns.has(turnId) ||
+      this.#compaction.isCompactionTurn(threadId, turnId)
+    )
+      return;
     this.#capacityNotices.delete(turnId);
     this.#retryNotices.delete(turnId);
     this.#itemTurns.set(itemId, turnId);
@@ -2784,7 +2791,8 @@ export class TurnLifecycle {
       for (const [childId, parent] of this.#codexChildren)
         if (parent.turnId === turnId && !working.has(childId)) this.#codexChildren.delete(childId);
       for (const message of snapshot.messages) {
-        if (this.#itemTurns.get(message.id) !== turnId || message.status !== "streaming") continue;
+        if (message.status !== "streaming") continue;
+        if (message.turnId !== turnId && this.#itemTurns.get(message.id) !== turnId) continue;
         message.status = normalizeCompletionStatus(
           repeatable || resumed || failedOver || runsAgainHere || compactionContinuation || continuesAfterImageLimit
             ? "interrupted"
@@ -3860,6 +3868,7 @@ export class TurnLifecycle {
       return;
     }
     if (item.type !== "agentMessage" || !isString(item.id)) return;
+    if (!completed && this.#endedTurns.has(turnId)) return;
     const snapshot = this.#conversation.ensureSnapshot(agentId, threadId);
     let message = snapshot.messages.find((candidate) => candidate.id === item.id);
     if (!message) {
