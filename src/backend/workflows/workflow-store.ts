@@ -185,10 +185,8 @@ export class WorkflowStore {
         )
         .all(workflowId),
     )) {
-      const schedule = JSON.parse(optionalStringColumn(row, "schedule_json") ?? "null");
-      const nextDueAt = isRoutineSchedule(schedule)
-        ? this.#nextDueAt(schedule, optionalStringColumn(row, "timezone"), now)
-        : null;
+      const schedule = readJson(row.schedule_json, isRoutineSchedule);
+      const nextDueAt = schedule ? this.#nextDueAt(schedule, optionalStringColumn(row, "timezone"), now) : null;
       plan.run(nextDueAt, now.toISOString(), workflowId, requiredStringColumn(row, "node_id"));
     }
   }
