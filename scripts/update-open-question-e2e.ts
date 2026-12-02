@@ -72,6 +72,10 @@ interface Report {
     routinesHeldAtRelaunch?: boolean;
     relaunchesAfterAnswer?: number;
   };
+  installRequest?: {
+    relaunchesWithCardOpen?: number;
+    card?: CardState;
+  };
   error?: string;
 }
 
@@ -467,6 +471,29 @@ try {
   report.idleRestart.routinesHeldAtRelaunch = routinesHeldAtRelaunch;
   assert.equal(routinesHeldAtRelaunch, true, "Routines were not held again before the restart.");
   idleRestart.dispose();
+
+  report.installRequest = {};
+  turn = "turn-5";
+  await askUntilTheCardDetaches();
+  let installRelaunches = 0;
+  const installRestart = new IdleRestart({
+    updater: new StagedReleaseUpdater(),
+    describeReadiness: readiness,
+    holdRoutines: () => {},
+    releaseRoutines: () => {},
+    recordHold: () => {},
+    relaunch: () => {
+      installRelaunches += 1;
+    },
+    log: () => {},
+    pollMs: POLL_MS,
+  });
+  installRestart.request("relaunch", { ignoreOpenQuestions: true });
+  await until("the install request that does not wait for the card", () => installRelaunches === 1);
+  report.installRequest.relaunchesWithCardOpen = installRelaunches;
+  report.installRequest.card = card(turn);
+  assert.equal(report.installRequest.card, "pending", "The card closed before the install request restarted.");
+  installRestart.dispose();
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? error.message : String(error);
