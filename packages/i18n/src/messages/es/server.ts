@@ -362,6 +362,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Muestra la página del CRM a propietarios y administradores, permite que los agentes lean el CRM y sincroniza Stripe. Al desactivarlo, los datos se conservan.",
+  "server.settings.experimentalEmail": "Correo",
+  "server.settings.experimentalEmailDescription":
+    "Muestra la página de Correo a todos los miembros y revisa los buzones en busca de correo nuevo. Al desactivarlo, las cuentas se conservan.",
   "server.settings.agentDefaultsTitle": "Predeterminados de agentes",
   "server.settings.threadsCard": "Hilos y zona horaria",
   "server.settings.creditsCard": "Créditos",

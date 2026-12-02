@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect";
+import { type Duration, Effect, Option, Schema } from "effect";
 import type { HostState } from "./host-state-object";
 import type {
   HostTruthApplied,
@@ -18,6 +18,7 @@ const HOST_TRUTH_RETRY_CAP_MS = 60 * 60_000;
 const HOST_TRUTH_RETRY_JITTER_MS = 15_000;
 const HOST_TRUTH_CALL_LIMIT = "1 second";
 const HOST_TRUTH_CONCURRENCY = 6;
+const HOST_TRUTH_BACKGROUND_CALL_LIMIT = "5 seconds";
 const HOST_TRUTH_READ_HOSTS = 50;
 const HOST_TRUTH_RETRY_BATCH = 50;
 const DEFAULT_SAMPLE = 100;
@@ -45,21 +46,21 @@ interface HostTruthTarget {
   readonly namespace: DurableObjectNamespace<HostState>;
 }
 
-type HostRow = HostTruthHost & { host_id: string };
-type MembershipRow = HostTruthMembership & { host_id: string };
-type SessionRow = HostTruthSession & { host_id: string };
+type HostRow = HostTruthHost & { kind: "host"; host_id: string };
+type MembershipRow = HostTruthMembership & { kind: "membership"; host_id: string };
+type SessionRow = HostTruthSession & { kind: "session"; host_id: string };
 type TruthRow = HostRow | MembershipRow | SessionRow;
 
 function isHostRow(row: TruthRow): row is HostRow {
-  return "auth_epoch" in row;
+  return row.kind === "host";
 }
 
 function isMembershipRow(row: TruthRow): row is MembershipRow {
-  return "status" in row;
+  return row.kind === "membership";
 }
 
 function isSessionRow(row: TruthRow): row is SessionRow {
-  return "session_id" in row;
+  return row.kind === "session";
 }
 
 interface HostSync {
@@ -67,14 +68,18 @@ interface HostSync {
   readonly applied: HostTruthApplied | null;
 }
 
-const READ_HOSTS = `SELECT host_id, owner_user_id, auth_epoch, machine_token_hash, device_public_key, signal_home
-FROM remote_hosts WHERE host_id IN (SELECT value FROM json_each(?))`;
-
-const READ_MEMBERSHIPS = `SELECT membership_id, host_id, user_id, role, status
-FROM remote_memberships WHERE host_id IN (SELECT value FROM json_each(?))`;
-
-const READ_SESSIONS = `SELECT session_id, host_id, user_id, membership_id, auth_session_hash, expires_at
-FROM remote_sessions WHERE host_id IN (SELECT value FROM json_each(?)) AND ended_at IS NULL`;
+const READ_TRUTH = `WITH ids(host_id) AS (SELECT value FROM json_each(?))
+SELECT 'host' AS kind, host_id, owner_user_id, auth_epoch, machine_token_hash, device_public_key, signal_home,
+  NULL AS membership_id, NULL AS user_id, NULL AS role, NULL AS status,
+  NULL AS session_id, NULL AS auth_session_hash, NULL AS expires_at
+FROM remote_hosts WHERE host_id IN (SELECT host_id FROM ids)
+UNION ALL
+SELECT 'membership', host_id, NULL, NULL, NULL, NULL, NULL, membership_id, user_id, role, status, NULL, NULL, NULL
+FROM remote_memberships WHERE host_id IN (SELECT host_id FROM ids)
+UNION ALL
+SELECT 'session', host_id, NULL, NULL, NULL, NULL, NULL, membership_id, user_id, NULL, NULL,
+  session_id, auth_session_hash, expires_at
+FROM remote_sessions WHERE host_id IN (SELECT host_id FROM ids) AND ended_at IS NULL`;
 
 const QUEUE_SYNC = `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, pending_targets)
 SELECT lower(hex(randomblob(16))), json_object('type', 'host-truth-sync', 'hostId', value), ?, 0, ?, ?
@@ -165,22 +170,17 @@ function grouped<Row extends { host_id: string }, Value>(
 const readSnapshots = Effect.fn("HostTruth.readSnapshots")(function* (database: D1Database, hostIds: string[]) {
   return yield* attempt(async () => {
     const session = database.withSession("first-primary");
-    const ids = JSON.stringify(hostIds);
-    const [hosts, memberships, sessions] = await session.batch<TruthRow>([
-      session.prepare(READ_HOSTS).bind(ids),
-      session.prepare(READ_MEMBERSHIPS).bind(ids),
-      session.prepare(READ_SESSIONS).bind(ids),
-    ]);
+    const { results: rows } = await session.prepare(READ_TRUTH).bind(JSON.stringify(hostIds)).all<TruthRow>();
     const bookmark = session.getBookmark();
-    if (!bookmark || !hosts || !memberships || !sessions) return null;
-    const hostRows = new Map(hosts.results.filter(isHostRow).map((row) => [row.host_id, row]));
-    const membershipRows = grouped(memberships.results.filter(isMembershipRow), (row) => ({
+    if (!bookmark) return null;
+    const hostRows = new Map(rows.filter(isHostRow).map((row) => [row.host_id, row]));
+    const membershipRows = grouped(rows.filter(isMembershipRow), (row) => ({
       membership_id: row.membership_id,
       user_id: row.user_id,
       role: row.role,
       status: row.status,
     }));
-    const sessionRows = grouped(sessions.results.filter(isSessionRow), (row) => ({
+    const sessionRows = grouped(rows.filter(isSessionRow), (row) => ({
       session_id: row.session_id,
       user_id: row.user_id,
       membership_id: row.membership_id,
@@ -216,7 +216,11 @@ function truthStub(target: HostTruthTarget, hostId: string) {
   return target.namespace.get(target.namespace.idFromName(hostId));
 }
 
-const syncHosts = Effect.fn("HostTruth.syncHosts")(function* (target: HostTruthTarget, hostIds: readonly string[]) {
+const syncHosts = Effect.fn("HostTruth.syncHosts")(function* (
+  target: HostTruthTarget,
+  hostIds: readonly string[],
+  callLimit: Duration.Input,
+) {
   const unique = [...new Set(hostIds)];
   const results = yield* Effect.forEach(
     chunks(unique, HOST_TRUTH_READ_HOSTS),
@@ -229,7 +233,7 @@ const syncHosts = Effect.fn("HostTruth.syncHosts")(function* (target: HostTruthT
           (hostId) => {
             const snapshot = snapshots.get(hostId);
             return attempt(async () => (snapshot ? truthStub(target, hostId).syncTruth(snapshot) : null)).pipe(
-              Effect.timeout(HOST_TRUTH_CALL_LIMIT),
+              Effect.timeout(callLimit),
               Effect.catch(() => Effect.succeed(null)),
               Effect.map((applied): HostSync => ({ hostId, applied })),
             );
@@ -263,9 +267,23 @@ const syncAndQueue = Effect.fn("HostTruth.sync")(function* (
   now: number,
 ) {
   if (hostIds.length === 0) return;
-  const synced = yield* syncHosts(target, hostIds);
+  const synced = yield* syncHosts(target, hostIds, HOST_TRUTH_CALL_LIMIT);
+  const refused = synced.filter((result) => (result.applied?.refused ?? []).length > 0);
+  const again =
+    refused.length === 0
+      ? []
+      : yield* syncHosts(
+          target,
+          refused.map((result) => result.hostId),
+          HOST_TRUTH_CALL_LIMIT,
+        );
+  const counts = tally([
+    ...refused.flatMap((result) => (result.applied?.refused ?? []).map((field) => `refused.${field}`)),
+    ...again.flatMap((result) => (result.applied?.refused ?? []).map((field) => `misordered.${field}`)),
+  ]);
   const failed = synced.filter((result) => result.applied === null).map((result) => result.hostId);
-  if (failed.length > 0) yield* queueFailed(target, failed, now, {});
+  if (failed.length > 0) return yield* queueFailed(target, failed, now, counts);
+  yield* countKinds(target.database, now, counts);
 });
 
 const countKinds = Effect.fn("HostTruth.count")(function* (
@@ -296,7 +314,7 @@ const compareHost = Effect.fn("HostTruth.compare")(function* (
   );
   if (!comparison) return yield* countKinds(target.database, now, { "check.failed": 1 });
   if (comparison.filled && comparison.differences.length === 0) return;
-  const [synced] = yield* syncHosts(target, [hostId]);
+  const [synced] = yield* syncHosts(target, [hostId], HOST_TRUTH_CALL_LIMIT);
   const applied = synced?.applied ?? null;
   if (!applied) {
     const unconfirmed: Record<string, number> = comparison.filled ? { "check.unconfirmed": 1 } : {};
@@ -367,7 +385,7 @@ export const retryPendingHostTruthSyncs = Effect.fn("HostTruth.retry")(function*
     if (!retry || event.attempts > HOST_TRUTH_MAX_ATTEMPTS) dropped.push(event.event_id);
     else byHost.set(retry.hostId, [...(byHost.get(retry.hostId) ?? []), event.event_id]);
   }
-  const synced = yield* syncHosts(target, [...byHost.keys()]);
+  const synced = yield* syncHosts(target, [...byHost.keys()], HOST_TRUTH_BACKGROUND_CALL_LIMIT);
   const done = synced.flatMap((result) => (result.applied ? (byHost.get(result.hostId) ?? []) : []));
   const failed = synced.length - synced.filter((result) => result.applied).length;
   const counts: Record<string, number> = {};
@@ -403,18 +421,25 @@ export const sweepPendingHostTruth = Effect.fn("HostTruth.sweep")(function* (bin
   const hostIds = (hosts.results ?? []).map((row) => row.host_id);
   if (hostIds.length === 0 && cursor === "") return;
   const finished = hostIds.length < limit;
-  const synced = yield* syncHosts(target, hostIds);
+  const next = finished ? "" : (hostIds.at(-1) ?? "");
+  const stored = yield* attempt(() =>
+    target.database
+      .prepare(STORE_SWEEP)
+      .bind(next, finished ? 1 : 0, now)
+      .run(),
+  );
+  if (!stored) {
+    console.error("Host truth sweep could not be stored.");
+    return;
+  }
+  const synced = yield* syncHosts(target, hostIds, HOST_TRUTH_BACKGROUND_CALL_LIMIT);
   const kinds = synced.flatMap((result) => {
     if (!result.applied) return ["sweep.failed"];
     if (!result.applied.filled) return result.applied.changes.length > 0 ? ["sweep.backfill"] : [];
     return result.applied.changes.map((change) => `repair.${change}`);
   });
-  const next = finished ? "" : (hostIds.at(-1) ?? "");
-  const written = yield* attempt(() =>
-    target.database.batch([
-      target.database.prepare(STORE_SWEEP).bind(next, finished ? 1 : 0, now),
-      ...countStatement(target.database, now, tally(kinds)),
-    ]),
-  );
-  if (!written) console.error("Host truth sweep could not be stored.");
+  const counts = countStatement(target.database, now, tally(kinds));
+  if (counts.length === 0) return;
+  const written = yield* attempt(() => target.database.batch(counts));
+  if (!written) console.error("Host truth sweep counts could not be stored.");
 });

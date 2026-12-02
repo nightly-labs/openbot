@@ -330,6 +330,17 @@ import {
   decodeDynamicIslandPreference,
   decodeDynamicIslandPresentation,
 } from "./dynamic-island-decoding";
+import {
+  decodeEmailAccountResult,
+  decodeEmailApplyResult,
+  decodeEmailDetectResult,
+  decodeEmailEnhanceResult,
+  decodeEmailListPage,
+  decodeEmailOverview,
+  decodeEmailSendResult,
+  decodeEmailSettings,
+  decodeEmailThread,
+} from "./email-decoding";
 import { decodeHostReleaseStatusFromMain } from "./host-release-decoding";
 import { decodeMacAutomationResults } from "./mac-automation-decoding";
 import {
@@ -984,6 +995,20 @@ const openbotApi: OpenBotDesktopApi = {
     sourceSync: decodeCrmApplyResult,
     settings: decodeCrmSettings,
     setSettings: decodeCrmSettings,
+  }),
+  email: bridgeGroup(IPC_ENDPOINTS.email, {
+    settings: decodeEmailSettings,
+    setSettings: decodeEmailSettings,
+    overview: decodeEmailOverview,
+    detect: decodeEmailDetectResult,
+    addAccount: decodeEmailAccountResult,
+    updateAccount: decodeEmailAccountResult,
+    removeAccount: decodeEmailApplyResult,
+    list: decodeEmailListPage,
+    thread: decodeEmailThread,
+    apply: decodeEmailApplyResult,
+    send: decodeEmailSendResult,
+    enhance: decodeEmailEnhanceResult,
   }),
   routineResults: bridgeGroup(IPC_ENDPOINTS.routineResults, {
     options: decodeRoutineResultOptions,

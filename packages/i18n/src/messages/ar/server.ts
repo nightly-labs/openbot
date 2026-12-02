@@ -394,6 +394,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "اعرض صفحة CRM للمالكين والمسؤولين، واسمح للوكلاء بقراءة CRM، وزامن Stripe. عند إيقافه تبقى البيانات.",
+  "server.settings.experimentalEmail": "البريد",
+  "server.settings.experimentalEmailDescription":
+    "اعرض صفحة البريد لكل الأعضاء، وافحص صناديق البريد بحثًا عن رسائل جديدة. عند إيقافه تبقى الحسابات.",
   "server.settings.agentDefaultsTitle": "الإعدادات الافتراضية للوكلاء",
   "server.settings.threadsCard": "السلاسل والمنطقة الزمنية",
   "server.settings.creditsCard": "الأرصدة",

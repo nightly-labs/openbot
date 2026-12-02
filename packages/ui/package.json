@@ -583,6 +583,11 @@
     "./features/crm/crm-model": "./src/features/crm/crm-model.ts",
     "./features/crm/crm-state": "./src/features/crm/crm-state.ts",
     "./features/crm/crm.css": "./src/features/crm/crm.css",
+    "./features/email/EmailDictation": "./src/features/email/EmailDictation.tsx",
+    "./features/email/EmailView": "./src/features/email/EmailView.tsx",
+    "./features/email/email-model": "./src/features/email/email-model.ts",
+    "./features/email/email-state": "./src/features/email/email-state.ts",
+    "./features/email/email.css": "./src/features/email/email.css",
     "./features/conversation/ConversationHeader": "./src/features/conversation/ConversationHeader.tsx"
   },
   "dependencies": {

@@ -71,6 +71,7 @@ import { createHostedPoolAlert, type HostedPoolAlert } from "./hosted-pool-alert
 import { primaryD1, replicaD1 } from "./observed-d1";
 import type { RemoteFailure } from "./remote-control-plane";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
+import type { SessionTruth } from "./session-truth";
 import { priceHasCurrency } from "./stripe-client";
 import type { AuthUser, WorkerBindings } from "./types";
 
@@ -233,6 +234,7 @@ export interface HostedServerServiceOptions {
   analytics?: AccountAnalytics;
   developerKey?: string | null;
   schedule?: (work: Effect.Effect<void>) => void;
+  sessionTruth?: SessionTruth | null;
 }
 
 export interface CheckoutReturn {
@@ -271,6 +273,7 @@ class HostedServerDependencies extends Context.Service<
     removeHost: ((ownerUserId: string, hostId: string) => Effect.Effect<void, RemoteFailure>) | null;
     analytics: AccountAnalytics;
     schedule: (work: Effect.Effect<void>) => void;
+    sessionTruth: SessionTruth | null;
   }
 >()("auth-api/HostedServerService/Dependencies") {}
 
@@ -327,6 +330,7 @@ export class HostedServerService {
       removeHost,
       analytics: this.#analytics,
       schedule: options.schedule ?? ((work) => void Effect.runFork(work)),
+      sessionTruth: options.sessionTruth ?? null,
     });
   }
 
@@ -1155,6 +1159,7 @@ export class HostedServerService {
         ]),
       );
       if (redeemed?.meta.changes !== 1) return yield* invalidClaim();
+      dependencies.sessionTruth?.changed([row.owner_user_id]);
       if (poolStart) yield* this.#recordReady(poolStart, now);
       const user = yield* hostedCall(() =>
         dependencies.database
@@ -2984,6 +2989,7 @@ export class HostedServerService {
           .bind(now, row.auth_session_id),
       ]),
     );
+    dependencies.sessionTruth?.changed([row.owner_user_id]);
   });
 
   readonly #findLostSandbox = Effect.fn("HostedServerService.findLostSandbox")(function* (

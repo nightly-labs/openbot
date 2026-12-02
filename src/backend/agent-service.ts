@@ -1236,9 +1236,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         },
         servesModel: (modelId) => this.#endpoints.serves(modelId, "opencode"),
         codexTurnContext: new TurnContext(),
+        waitsForPerson: (threadId, turnId) => this.#attention.hasAttentionForTurn(threadId, turnId),
         mcpServers: (agentId) => this.#mcp.record(this.#mcpServersFor(credentials.mcpServers(), agentId)),
         reportMcpDrops: (provider, drops) => this.#mcp.reportDrops(provider, drops),
         mcpEndpoint: (config, agentId) => this.#mcp.endpoint(config, agentId).pipe(toMcpOperationError),
+        mcpReconnect: (mcpServerId) => this.#mcp.reconnects(mcpServerId),
       },
       mcpHandoff: this.#mcp.handoffLog(),
       redactMcp: (text) => this.#mcp.redact(text),
@@ -1320,6 +1322,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       confinedWritesAllowed: (agentId, paths) => {
         const agent = store.get(agentId);
         return agent !== undefined && confinedWritesAllowed(agent, store.sharedRoot, paths);
+      },
+      beforeFileChangeAccepted: (client, threadId, agentId, paths) => {
+        const workspace = store.get(agentId)?.workspacePath;
+        if (!workspace) return Effect.void;
+        const queue = threadId ? this.#notificationQueues.get(client)?.get(threadId) : undefined;
+        const handled = queue ? Deferred.await(queue.tail) : Effect.void;
+        return this.#instructionChanges.beforeAgentWrite(agentId, workspace, paths, handled);
       },
       messagingThread: (threadId) => this.messaging.store.linkForThread(threadId) !== null,
       messagingRequestTurn: (agentId, turnId) => this.#mailbox.answersMessagingRequest(agentId, turnId),
@@ -3052,12 +3061,20 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#emit({ type: "crm-changed" });
   }
 
+  notifyEmailChanged(): void {
+    this.#emit({ type: "email-changed" });
+  }
+
   notifyWorkflowsChanged(workflowId: string, agentId?: string): void {
     this.#emit({ type: "workflows-changed", workflowId, ...(agentId === undefined ? {} : { agentId }) });
   }
 
   notifyVaultChanged(): void {
     this.#emit({ type: "vault-changed" });
+  }
+
+  notifyNearWalletChanged(): void {
+    this.#emit({ type: "near-wallet-changed" });
   }
 
   notifyBrowserProfilesChanged(): void {

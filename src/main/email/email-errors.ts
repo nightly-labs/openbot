@@ -1,0 +1,163 @@
+import type { EmailAuthKind, EmailErrorCode } from "@openbot/contracts/ipc";
+import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { sourceText } from "@openbot/i18n/source";
+import { Cause } from "effect";
+import { EmailError } from "./email-operations";
+
+const ERROR_KEYS = {
+  auth: "error.email.auth",
+  "app-password": "error.email.appPassword",
+  "oauth-only": "error.email.oauthOnly",
+  network: "error.email.network",
+  tls: "error.email.tls",
+  timeout: "error.email.timeout",
+  server: "error.email.server",
+  keywords: "error.email.keywords",
+  duplicate: "error.email.duplicate",
+  missing: "error.email.missing",
+} as const satisfies Record<EmailErrorCode, string>;
+
+export function emailError(code: EmailErrorCode): EmailError {
+  return new EmailError({ code, message: sourceText(ERROR_KEYS[code]) });
+}
+
+export function secretStorageError(): EmailError {
+  return new EmailError({ code: "server", message: sourceText("error.email.secretStorage") });
+}
+
+export function saveFailedError(): EmailError {
+  return new EmailError({ code: "server", message: sourceText("error.email.saveFailed") });
+}
+
+export interface MailFailureContext {
+  auth: EmailAuthKind;
+  microsoft: boolean;
+}
+
+const NETWORK_CODES = new Set([
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "EPIPE",
+  "EDNS",
+  "ECONNECTION",
+  "NoConnection",
+  "EConnectionClosed",
+]);
+
+const TIMEOUT_CODES = new Set([
+  "CONNECT_TIMEOUT",
+  "GREETING_TIMEOUT",
+  "UPGRADE_TIMEOUT",
+  "ETIMEOUT",
+  "ETIMEDOUT",
+  "ESOCKETTIMEDOUT",
+  "ESOCKET_TIMEOUT",
+]);
+
+const TLS_CODES = new Set([
+  "ETLS",
+  "EPROTO",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "CERT_HAS_EXPIRED",
+  "CERT_NOT_YET_VALID",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+]);
+
+const MICROSOFT_BLOCK_PATTERN = /basicauthblocked|5\.7\.139|basic authentication is disabled/iu;
+const APP_PASSWORD_PATTERN = /application[- ]specific password|app[- ]password|web login required|webloginrequired/iu;
+const AUTH_TEXT_PATTERN = /authenticat|invalid credentials|login failed|logon failure|incorrect password/iu;
+
+interface FailureRecord {
+  code: string;
+  message: string;
+  response: string;
+  responseText: string;
+  responseCode: string;
+  serverResponseCode: string;
+  command: string;
+  authenticationFailed: boolean;
+  tlsFailed: boolean;
+  cause: unknown;
+}
+
+function fieldText(value: unknown): string {
+  return typeof value === "string" ? value : typeof value === "number" ? String(value) : "";
+}
+
+function failureRecord(value: DynamicRecord): FailureRecord {
+  return {
+    code: fieldText(value.code),
+    message: value instanceof Error ? value.message : fieldText(value.message),
+    response: fieldText(value.response),
+    responseText: fieldText(value.responseText),
+    responseCode: fieldText(value.responseCode),
+    serverResponseCode: fieldText(value.serverResponseCode),
+    command: fieldText(value.command),
+    authenticationFailed: value.authenticationFailed === true,
+    tlsFailed: value.tlsFailed === true,
+    cause: value.cause,
+  };
+}
+
+function causeChain(cause: unknown): FailureRecord[] {
+  const chain: FailureRecord[] = [];
+  let current: unknown = cause;
+  while (chain.length < 4 && isDynamicRecord(current)) {
+    const record = failureRecord(current);
+    chain.push(record);
+    current = record.cause;
+  }
+  return chain;
+}
+
+function isAuthFailure(record: FailureRecord, text: string): boolean {
+  if (record.authenticationFailed) return true;
+  if (record.code === "EAUTH") return true;
+  if (record.serverResponseCode.toUpperCase() === "AUTHENTICATIONFAILED") return true;
+  if (record.responseCode === "535" || record.responseCode === "534") return true;
+  return AUTH_TEXT_PATTERN.test(text);
+}
+
+function failureText(record: FailureRecord): string {
+  return [record.responseText, record.response, record.message, record.serverResponseCode, record.command].join(" ");
+}
+
+function classifyMailFailure(cause: unknown, context: MailFailureContext): EmailErrorCode {
+  if (cause instanceof EmailError) return cause.code;
+  if (Cause.isTimeoutError(cause)) return "timeout";
+  const chain = causeChain(cause);
+  for (const record of chain) {
+    const text = failureText(record);
+    if (MICROSOFT_BLOCK_PATTERN.test(text)) return "oauth-only";
+    if (isAuthFailure(record, text)) {
+      if (context.microsoft || context.auth === "oauth-only") return "oauth-only";
+      if (context.auth === "app-password" || APP_PASSWORD_PATTERN.test(text)) return "app-password";
+      return "auth";
+    }
+  }
+  for (const record of chain) {
+    const code = record.code;
+    if (TIMEOUT_CODES.has(code)) return "timeout";
+    if (record.tlsFailed || TLS_CODES.has(code) || code.startsWith("ERR_TLS") || code.startsWith("ERR_SSL"))
+      return "tls";
+    if (code.startsWith("CERT_")) return "tls";
+    if (NETWORK_CODES.has(code)) return "network";
+  }
+  for (const record of chain) {
+    const text = record.message;
+    if (/certificate|handshake|ssl routines|tls/iu.test(text)) return "tls";
+    if (/timed? ?out/iu.test(text)) return "timeout";
+  }
+  return "server";
+}
+
+export function mailFailure(cause: unknown, context: MailFailureContext): EmailError {
+  return emailError(classifyMailFailure(cause, context));
+}

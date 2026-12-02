@@ -27,7 +27,6 @@ import { hostedServerInSetup, HOSTED_PLAN_TEXT as PLAN_TEXT } from "@/features/s
 import { useServerPlush } from "@/features/servers/model/server-plush";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { hexColor } from "@/features/settings/model/credit-pack-look";
-import { useStoreOffers } from "@/features/settings/model/store-offers";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
@@ -111,7 +110,6 @@ function PlansReady({
 }) {
   const { t } = useText();
   const [foreground] = useThemeColor(["foreground"]);
-  const offers = useStoreOffers();
   const computers = useLocalServerComputers();
   const owned = ownedHostedServers(list);
   const showPlans = plansShown(list, plans, cloudServersOn);
@@ -132,7 +130,7 @@ function PlansReady({
         </SettingsSection>
       ) : null}
 
-      <SettingsSection footer={showPlans && !offers ? t("mobile.server.hosted.computerHint") : undefined}>
+      <SettingsSection footer={showPlans ? t("mobile.server.hosted.computerHint") : undefined}>
         {showPlans ? (
           <SettingsRow
             leading={
