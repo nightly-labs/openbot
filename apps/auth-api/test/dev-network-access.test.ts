@@ -38,6 +38,10 @@ describe("development Auth API LAN access", () => {
       "/v2/remote/owner-transfers/",
       "/v2/remote/owner-transfers/transfer-1/accept",
       "/v2/remote/owner-transfers/transfer-1/decline",
+      "/v2/remote/watch/sessions",
+      "/v2/remote/watch/sessions/",
+      "/v2/remote/watch/sessions/watch-session-1",
+      "/v2/remote/watch/ticket",
       "/v1/agent-templates/AbCdEfGhIjKlMnOpQrSt_-",
       "/v1/agent-templates/AbCdEfGhIjKlMnOpQrSt_-/avatar",
       "/v2/hosting/plans",
@@ -45,6 +49,10 @@ describe("development Auth API LAN access", () => {
       "/v2/hosting/servers/server-1/checkout",
       "/v2/hosting/servers/server-1/wake",
       "/v2/hosting/servers/server-1/restart",
+      "/v1/extension-sign-in/requests/",
+      "/v1/extension-sign-in/requests/request-1/answer",
+      "/v1/extension-sign-in/requests/request-1/deny",
+      "/v1/extension-sign-in/snooze",
     ]) {
       expect(developmentNetworkRequestAllowed("192.168.1.20", path)).toBe(true);
     }
@@ -54,6 +62,11 @@ describe("development Auth API LAN access", () => {
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/mobile-auth/ticket")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/mobile-auth/devices/session-id/other")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/me/other")).toBe(false);
+    expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/extension-sign-in/start")).toBe(false);
+    expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/extension-sign-in/poll")).toBe(false);
+    expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/extension-sign-in/requests/request-1/other")).toBe(
+      false,
+    );
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/me/chat-color/other")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/mobile/other")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/mobile/changelog/other")).toBe(false);
@@ -61,6 +74,11 @@ describe("development Auth API LAN access", () => {
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/agent-templates/mine")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/agent-templates/template-id/card")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v2/remote/hosts/register")).toBe(false);
+    expect(developmentNetworkRequestAllowed("192.168.1.20", "/v2/remote/watch/sessions/watch-session-1/other")).toBe(
+      false,
+    );
+    expect(developmentNetworkRequestAllowed("192.168.1.20", "/v2/remote/watch/ticket/other")).toBe(false);
+    expect(developmentNetworkRequestAllowed("192.168.1.20", "/v2/remote/watch/other")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v2/remote/hosts/host-1/slack-route")).toBe(false);
     for (const path of [
       "/v2/remote/hosts/host-1/telegram-link",
@@ -100,6 +118,7 @@ describe("development Auth API LAN access", () => {
       "/v1/marketplace/agents/listing-1",
       "/v1/marketplace/agents/listing-1/avatar",
       "/plugins/icon/linear?app=linear",
+      "/v1/plugins/catalog",
     ]) {
       expect(developmentNetworkRequestAllowed("192.168.1.20", path)).toBe(true);
     }
@@ -115,6 +134,8 @@ describe("development Auth API LAN access", () => {
       "/v1/marketplace",
       "/plugins/linear",
       "/plugins/icon/linear/other",
+      "/v1/plugins/catalog/extra",
+      "/v1/plugins",
     ]) {
       expect(developmentNetworkRequestAllowed("192.168.1.20", path)).toBe(false);
     }

@@ -39,7 +39,8 @@ and state which default you set aside. Do not argue by citing this file.
   Exception: an agent's chat-app post (`redactPostText`) masks known key formats and a saved secret
   only as a whole token, not inside a word, an email address or a domain, and not labeled passwords
   that are not saved. Decided by the developer on 2026-11-22. The agent's instruction file, when
-  OpenBot sends it to the model, uses the same rule. Decided by the developer on 2026-11-26.
+  OpenBot sends it to the model, uses the same rule. Decided by the developer on 2026-11-26. The reply
+  and thinking text of a Pi agent in the chat also uses it. Decided by the developer on 2026-11-26.
 - **Keep PolyForm Noncommercial 1.0.0.** Do not add incompatible dependencies or relicense files.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md#security-sensitive-changes) when a change touches the trust
@@ -56,6 +57,27 @@ adding a module or moving ownership between workspaces.
   The phone also keeps the newest backdrop page that an agent set for its user with `set_backdrop`
   (`apps/mobile/src/features/settings/model/chat-backdrop.ts`); sign-out, session expiry and server
   removal delete it too.
+  The iPhone Notification Service Extension also keeps up to 20 recent sealed main-chat reply
+  previews in `push-notification-inbox/` in the App Group
+  (`apps/mobile/plugins/notification-service/NotificationService.swift`,
+  `apps/mobile/src/features/push-notifications/push-notification-inbox.ts`) so a tapped reply shows
+  before the server connection finishes. Opening the app deletes them all and shows none that is
+  older than 24 hours. The extension deletes the previews older than 24 hours when it stores a new
+  one, so a preview stays longer only while no reply arrives and the app stays closed. Sign-out,
+  session expiry and server removal delete them.
+  The paired Apple Watch keeps a copy of the agents, their states and the requests they wait on, and
+  of the channels with the start of their last message (`apps/mobile/src/features/watch/`), also with
+  the app lock on. It gets them from the iPhone app or
+  directly from the host through Signal, end to end encrypted (`docs/architecture/watch-relay.md`).
+  It keeps a watch session token and the hosts' public watch keys in its Keychain. Sign-out deletes
+  all of it. Decided by the developer on 2026-11-25.
+  The watch also keeps the logo picture of each server (the plush or the uploaded logo, which the iPhone
+  draws into `watch-server-pictures` in the App Group), its color and its shape. Sign-out deletes them
+  with the other watch pictures. Decided by the developer on 2026-11-27.
+  A Wear OS watch (`apps/mobile/wear`) keeps the same copy as the Apple Watch, in its app storage. It
+  gets it from the Android phone app over the Wearable Data Layer, or directly from the host through
+  Signal. Its signing key and the key that encrypts its watch session token are in the Android
+  Keystore. Sign-out deletes all of it. Decided by the developer on 2026-11-30.
   A desktop or browser client also keeps a copy of the agent and channel pictures that it loaded from a
   joined server (`src/main/remote-picture-cache.ts`,
   `src/renderer/src/features/web-client/web-agent-pictures.ts`), so the saved workspace shows the agent
@@ -74,7 +96,9 @@ adding a module or moving ownership between workspaces.
   the active upstream, work in that repository and deploy its Worker as its README says.
   Exception: the crypto wallet sends its NEAR Intents Agent API calls through the account service
   (`/v1/near/*`), which adds the partner key (`NEAR_INTENTS_PARTNER_KEY`, a secret). It passes them
-  through in transit only, and keeps only the wallet ID, its owner and its creation time in D1.
+  through in transit only, and keeps only the wallet ID, its owner and its creation time in D1. It
+  also keeps the request ID of each wallet action with its owner and time for 30 days, and a
+  reservation for each wallet that is being made for 5 minutes.
 - The user's SQLite database is the source of truth, not a remote cache.
 - Agents keep their workspace, thread, and identity across provider switches and restarts.
   Do not reset an agent to simplify state.
@@ -205,7 +229,8 @@ as a routine completion or PR step.
    unverified.
 4. Do not run `bun run format`: it rewrites the whole repository. Use
    `biome check --write --max-diagnostics=none <paths>` for changed files.
-5. The pre-commit hook (`.githooks/pre-commit`) runs `check:staged`, `check:ui`, and
+5. The pre-commit hook (`.githooks/pre-commit`) runs `check:staged` (and `check:ci-shards --fix`
+   when `.github/workflows/ci.yml` is staged), `check:ui`, and
    `scripts/staged-typecheck.ts` when the commit stages code. The script runs, one at a time, only
    the `typecheck:*` projects that can see a staged file; a root `package.json`, `tsconfig*.json` or
    `bun.lock` selects all of them. `--dry-run [<path>...]` shows the selection. This is the only

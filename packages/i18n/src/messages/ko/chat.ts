@@ -157,6 +157,8 @@ export const messages = {
   "chat.marker.instructionsView": "보기",
   "chat.marker.instructionsUndo": "실행 취소",
   "chat.marker.instructionsUndone": "취소됨",
+  "chat.marker.keepWorking": "계속 작업",
+  "chat.marker.keepWorkingMessage": "멈춘 곳부터 요청 작업을 계속해 주세요.",
   "chat.usageLimit.title": "{provider} 사용 한도에 도달했어요",
   "chat.usageLimit.modelTitle": "{model} 사용 한도에 도달했어요",
   "chat.usageLimit.onHold": "메시지 보류 중",
@@ -452,6 +454,7 @@ export const messages = {
   "chat.send.unconfirmed": "확인되지 않았어요. 다시 보내기 전에 채팅을 확인해 주세요.",
   "chat.send.edit": "편집",
   "chat.send.dismiss": "닫기",
+  "chat.send.waitingForFailed": "보내지 못한 메시지를 기다리는 중",
   "chat.history.olderFailed": "이전 메시지를 불러올 수 없어요.",
   "chat.messageUnavailable": "이 메시지는 더 이상 사용할 수 없어요.",
   "chat.activity.workingIn": "{channel}에서 작업 중",
@@ -481,7 +484,7 @@ export const messages = {
   "chat.mcpSignIn.signIn": "로그인",
   "chat.mcpSignIn.signInNamed": "{name}에 로그인",
   "chat.mcpSignIn.signedIn": "로그인됨",
-  "chat.mcpSignIn.continue": "계속",
+  "chat.mcpSignIn.continue": "다시 테스트",
   "chat.mcpSignIn.continueNamed": "에이전트에게 {name}을(를) 다시 테스트하도록 요청",
   "chat.mcpSignIn.message": "MCP 서버 {name}에 로그인했어요. 다시 테스트해 줘.",
   "chat.mcpSignIn.unavailable": "내 컴퓨터의 OpenBot에서 마켓플레이스, 앱, {name}(으)로 이동해 로그인해 주세요.",
@@ -529,4 +532,12 @@ export const messages = {
   "chat.feedbackWithdrawn.title": "보고서 삭제됨",
   "chat.feedbackWithdrawn.badge": "삭제됨",
   "chat.feedbackWithdrawn.body": "보고서가 더 이상 GitHub에 없어요. 수정한 보고서를 보내려면 에이전트에게 요청하세요.",
+  "chat.remoteContent.pictureNotLoaded":
+    "{host}의 그림입니다. 이 서버에서 원격 콘텐츠가 꺼져 있어 불러오지 않았습니다.",
+  "chat.remoteContent.loadPicture": "그림 불러오기",
+  "chat.remoteContent.diagramNotDrawn":
+    "이 다이어그램은 다른 웹사이트의 그림을 불러올 수 있습니다. 이 서버에서 원격 콘텐츠가 꺼져 있어 그리지 않았습니다.",
+  "chat.remoteContent.loadDiagram": "다이어그램 불러오기",
+  "chat.remoteContent.pageStatic": "이 서버에서 원격 콘텐츠가 꺼져 있어 스크립트와 원격 콘텐츠 없이 표시합니다.",
+  "chat.remoteContent.runPage": "페이지 실행",
 } as const satisfies PartialTranslation<typeof source>;

@@ -72,6 +72,8 @@ export const messages = defineMessages("error.connector", {
   "error.connector.onePasswordUnreachable":
     "OpenBot cannot reach 1Password. Check the internet connection, then try again.",
   "error.connector.onePasswordRateLimited": "1Password received too many requests. Wait a few minutes, then try again.",
+  "error.connector.onePasswordRequestLimit":
+    "1Password received too many requests from service accounts. Try again in 1 hour. If it still fails, your 1Password account reached its daily limit: try again in 24 hours. All service accounts of your account count toward this limit.",
   "error.connector.onePasswordNoVault":
     "The service account cannot read a vault. Give it access to a vault, then try again.",
   "error.connector.onePasswordReadFailed":
@@ -94,6 +96,8 @@ export const messages = defineMessages("error.connector", {
     "Could not unlock Bitwarden on this server. Check the master password, then connect again.",
   "error.connector.bitwardenCliInstallFailed":
     "Could not install the Bitwarden CLI on this server. Check its network connection, then connect again.",
+  "error.connector.bitwardenCliCannotStart":
+    "The Bitwarden CLI did not start on this server. Connect again. If it still does not start, choose Help > Report a problem.",
   "error.connector.bitwardenFileUnreadable": "The Bitwarden connection file is unreadable.",
   "error.connector.passwordManagerUnknown": "OpenBot does not know this password manager.",
   "error.connector.passwordManagerMethod": "This password manager cannot connect this way.",

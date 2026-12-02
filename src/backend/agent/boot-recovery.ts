@@ -1,6 +1,5 @@
 import {
   agentProviderDescriptor,
-  CONVERSATION_PLAN_ITEM_TYPE,
   type ConversationMessage,
   isAgentAnswer,
   PLAN_CONTINUATION_ITEM_TYPE,
@@ -25,7 +24,8 @@ import type { ConversationRuntime } from "./conversation-runtime";
 import { conversationContentSignature } from "./delivery-content";
 import { markIncompleteMediaGeneration } from "./image-generation";
 import type { MailboxSync } from "./mailbox-sync";
-import type { PlanContinuation } from "./plan-continuation";
+import { nearPaymentText } from "./near-payment-message";
+import { earlierPlanOf, type PlanContinuation } from "./plan-continuation";
 import type { ProviderRuntime } from "./provider-runtime";
 import { answeredRequestId } from "./routine-quiet-runs";
 import { stopRunningSubagents } from "./subagent-updates";
@@ -37,6 +37,9 @@ type UnresolvedDelivery = DeliveryContext["delivery"];
 const logger = createOpenBotLogger("provider-history");
 const eventLogger = createOpenBotLogger("thread-event-compaction");
 const THREAD_EVENT_COMPACTION_INTERVAL = Duration.hours(6);
+const THREAD_EVENT_COMPACTION_START_DELAY = Duration.minutes(1);
+const SEARCH_BACKFILL_BATCH_SIZE = 100;
+const SEARCH_BACKFILL_MIN_PAUSE_MS = 25;
 
 export interface BootRecoveryHooks {
   executionThreads?(): Array<{ id: string; threadId: string; channelId?: string }>;
@@ -153,6 +156,10 @@ export class BootRecovery {
         .ensureSnapshot(agentId, threadId)
         .messages.some((message) => message.turnId === turnId && isAgentAnswer(message))
     );
+  }
+
+  isOrphanedDelivery(deliveryId: string): boolean {
+    return this.#orphanedDeliveryIds.has(deliveryId);
   }
 
   hasOrphanedOwnChatDelivery(agentId: string): boolean {
@@ -329,10 +336,7 @@ export class BootRecovery {
         taskId: null,
         deliveryIds,
         plan: messages.find((message) => message.id === `${ownChat.turnId}:plan`)?.plan ?? null,
-        earlierPlan:
-          messages.findLast(
-            (message) => message.itemType === CONVERSATION_PLAN_ITEM_TYPE && message.turnId !== ownChat.turnId,
-          )?.plan ?? null,
+        earlierPlan: earlierPlanOf(messages, ownChat.turnId),
       });
     });
     const { terminal, reason } =
@@ -442,12 +446,21 @@ export class BootRecovery {
             changed.questionPrompt.resolution = { status: "expired" };
             if (changed.uiBlock?.state.status === "pending") changed.uiBlock.state = { status: "expired" };
           }
+          const paymentLost = changed.nearPayment?.state === "sending";
+          if (changed.nearPayment && paymentLost) {
+            changed.nearPayment.state = "uncertain";
+            changed.nearPayment.detail = sourceText("error.connector.nearUncertain");
+            changed.text = nearPaymentText(changed.nearPayment);
+          }
           if (turnId && changed.turnId === turnId && changed.status === "streaming") {
             changed.status = "interrupted";
             markIncompleteMediaGeneration(changed, "interrupted");
           }
           const stopped = stopRunningSubagents(changed.subagents, new Date().toISOString(), { background: true });
-          return stopped || changed.questionPrompt?.resolution?.status === "expired" || changed.status === "interrupted"
+          return stopped ||
+            paymentLost ||
+            changed.questionPrompt?.resolution?.status === "expired" ||
+            changed.status === "interrupted"
             ? [changed]
             : [];
         });
@@ -560,9 +573,13 @@ export class BootRecovery {
     return Effect.suspend(() => {
       if (this.#threadEventsCompacted) return Effect.void;
       this.#threadEventsCompacted = true;
-      return this.#compactThreadEventsOnce().pipe(
-        Effect.andThen(Effect.sleep(THREAD_EVENT_COMPACTION_INTERVAL)),
-        Effect.forever,
+      return Effect.sleep(THREAD_EVENT_COMPACTION_START_DELAY).pipe(
+        Effect.andThen(
+          this.#compactThreadEventsOnce().pipe(
+            Effect.andThen(Effect.sleep(THREAD_EVENT_COMPACTION_INTERVAL)),
+            Effect.forever,
+          ),
+        ),
         Effect.ensuring(
           Effect.sync(() => {
             this.#threadEventsCompacted = false;
@@ -573,6 +590,37 @@ export class BootRecovery {
   }
 
   readonly #compactThreadEventsOnce = Effect.fn("BootRecovery.compactThreadEvents")(function* (this: BootRecovery) {
+    yield* Effect.sync(() => {
+      try {
+        const pruned = this.#store.database.pruneRetention();
+        if (pruned.threadActivitiesRemoved > 0 || pruned.syncTombstonesRemoved > 0) {
+          eventLogger.info("Pruned old database retention records.", toLogValue(pruned));
+        }
+      } catch (error) {
+        eventLogger.warn("Could not prune old database retention records.", {
+          name: error instanceof Error ? error.name : typeof error,
+        });
+      }
+    });
+    let totalIndexed = 0;
+    for (;;) {
+      const batchStarted = performance.now();
+      const indexed = yield* Effect.sync(() => {
+        try {
+          return this.#store.database.backfillMessageSearchBatch(SEARCH_BACKFILL_BATCH_SIZE);
+        } catch (error) {
+          eventLogger.warn("Could not backfill message search index.", {
+            name: error instanceof Error ? error.name : typeof error,
+          });
+          return 0;
+        }
+      });
+      totalIndexed += indexed;
+      if (indexed < SEARCH_BACKFILL_BATCH_SIZE) break;
+      const pauseMs = Math.max(SEARCH_BACKFILL_MIN_PAUSE_MS, Math.ceil(performance.now() - batchStarted));
+      yield* Effect.sleep(Duration.millis(pauseMs));
+    }
+    if (totalIndexed > 0) eventLogger.info("Backfilled message search index.", { totalIndexed });
     yield* compactThreadEvents(this.#store.database).pipe(
       Effect.tap((result) =>
         Effect.sync(() => {

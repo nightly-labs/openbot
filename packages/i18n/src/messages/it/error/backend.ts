@@ -138,6 +138,20 @@ export const messages = {
     "Il modello del responsabile non è disponibile. Scegli un altro modello per il responsabile o un membro.",
   "error.backend.channelLeadRefused":
     "Il modello del responsabile ha rifiutato questa richiesta. Scegli un membro o un altro modello per il responsabile.",
+  "error.backend.channelLeadNotPermitted":
+    "Il provider del responsabile ha negato l'accesso a questo account. Controlla l'account o scegli un membro.",
+  "error.backend.channelLeadBilling":
+    "L'account del responsabile non ha credito, o il suo piano non include questo modello. Controlla il piano o scegli un membro.",
+  "error.backend.channelLeadUsageLimit":
+    "Il modello del responsabile ha raggiunto il limite di utilizzo. Scegli un membro o un altro modello per il responsabile.",
+  "error.backend.channelLeadBlocked":
+    "Il provider del responsabile ha bloccato questa richiesta. Modifica la richiesta o scegli un membro.",
+  "error.backend.channelLeadNoAnswer":
+    "Il modello del responsabile non ha dato una risposta. Riprova o scegli un membro.",
+  "error.backend.channelLeadProviderError":
+    "Il provider del responsabile ha avuto un errore. Riprova tra qualche minuto o scegli un membro.",
+  "error.backend.channelLeadStopped":
+    "Il modello del responsabile si è fermato prima di rispondere. Riprova o scegli un membro.",
   "error.backend.channelRequestMemberRequired": "Scegli un membro per questa richiesta.",
   "error.backend.channelDeliveryNotCreated": "La consegna del canale non è stata creata.",
   "error.backend.channelAssignmentStopped": "Questa assegnazione del canale è stata interrotta o sostituita.",
@@ -356,19 +370,23 @@ export const messages = {
     "{provider} non è riuscito a raggiungere il server MCP {name}. Apri {name} in Marketplace, App, e verifica che l’indirizzo sia corretto e che il server sia attivo. Poi avvia una nuova chat per riprovare.",
   "error.backend.githubToolsNotStarted":
     "{provider} non è riuscito a ottenere gli strumenti di GitHub, perché GitHub non ha risposto. Apri GitHub in Marketplace, App, e collegalo di nuovo se te lo chiede. Poi avvia una nuova chat per riprovare.",
+  "error.backend.computerUseNotStarted":
+    "{provider} non è riuscito ad avviare il Controllo PC, quindi gli agenti ora non possono usare altre app. Avvia una nuova chat per riprovare. Se non funziona di nuovo, riavvia OpenBot e controlla la configurazione in Impostazioni, Controllo PC.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot non è riuscito ad avviare la connessione di accesso locale per questo server. Riavvia OpenBot e riprova.",
   "error.backend.mcpOAuthSignInNeeded":
     "L'accesso a questo server MCP è terminato. L'utente deve accedere di nuovo in OpenBot.",
-  "error.backend.mcpOAuthRenewalFailed":
-    "OpenBot non è riuscito a rinnovare ora l'accesso a questo server MCP. L'accesso resta salvato e la prossima richiesta riproverà. Se l'errore continua, l'utente può disconnettersi dal server in OpenBot e accedere di nuovo.",
   "error.backend.mcpServerUnreachable": "OpenBot non è riuscito a raggiungere il server. Controlla l'URL e la rete.",
+  "error.backend.mcpServerCertificateUntrusted":
+    "OpenBot non considera attendibile il certificato di sicurezza di questo server. Assicurati che il computer che esegue OpenBot lo consideri attendibile. Se l'hai reso attendibile dopo l'avvio di OpenBot, chiudi OpenBot su quel computer e riaprilo.",
   "error.backend.mcpLocalServerOff":
     "Nessun server risponde all'indirizzo {address} su questo computer. Avvia il server, o attivalo nell'app che lo esegue, poi riprova.",
   "error.backend.mcpServerBlocked":
     "Questo computer ha bloccato la connessione al server. Controlla il firewall o il software di sicurezza, poi riprova.",
   "error.backend.mcpServerIncompatible":
     "A questo indirizzo qualcosa ha risposto, ma non come server MCP via Streamable HTTP. Controlla l'URL e aggiorna l'app che esegue il server.",
+  "error.backend.mcpServerKeyNotAccepted":
+    "Il server non ha accettato la chiave API. Controlla la chiave, poi riprova.",
   "error.backend.mcpRemoteBridge":
     "{reason} Questo comando esegue il bridge mcp-remote. Scegli invece Streamable HTTP con l'URL {url} e OpenBot ti fa accedere.",
   "error.backend.oauthNotHttps":

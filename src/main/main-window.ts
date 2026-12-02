@@ -48,6 +48,7 @@ import { shouldShowDevelopmentWindow } from "./development-profile";
 import { dynamicIslandNotchSizeForDisplay } from "./dynamic-island-window";
 import { type InterfaceSizeService, type InterfaceSizeStep, interfaceSizeShortcut } from "./interface-size-service";
 import { withLocalHostSummary } from "./ipc/team-handlers";
+import { keepOverlayOnAllHyprlandWorkspaces } from "./linux-hyprland-overlay";
 import { desktopLayoutZoomFactor, onTilingLinuxDesktop, windowMinimumSize } from "./linux-tiling-desktop";
 import { usesX11Windows } from "./linux-wayland-output";
 import { hidePanelFromWindowSwitchers, keepPanelThroughAppHide, preventPanelActivation } from "./mac-panel-activation";
@@ -584,15 +585,11 @@ function attachAppInput(
   getTranslate: () => AppTranslate,
   { closesBrowserTabs, quitShortcut }: { closesBrowserTabs: boolean; quitShortcut: QuitShortcut | null },
 ): void {
-  let inspectElementModifierPressed = false;
   if (quitShortcut) window.on("blur", () => quitShortcut.handleBlur(window));
   window.webContents.on("before-input-event", (event, input) => {
     if (quitShortcut?.handleInput(window, input)) {
       event.preventDefault();
       return;
-    }
-    if (input.key.toLowerCase() === "shift") {
-      inspectElementModifierPressed = input.type === "keyDown";
     }
     if (isToggleDevToolsShortcut(input)) {
       event.preventDefault();
@@ -649,11 +646,6 @@ function attachAppInput(
     setImmediate(() => void Effect.runPromise(services.browser.close(tabId)).catch(() => undefined));
   });
   window.webContents.on("context-menu", (event, params) => {
-    if (inspectElementModifierPressed) {
-      event.preventDefault();
-      window.webContents.inspectElement(params.x, params.y);
-      return;
-    }
     const items = chatContextMenuItems({
       selectionText: params.selectionText,
       isEditable: params.isEditable,
@@ -702,9 +694,10 @@ function attachAppInput(
       }),
     ).popup({ window });
   });
-  window.on("blur", () => {
-    inspectElementModifierPressed = false;
-  });
+}
+
+function x11AboveAppsWindowType(): "splash" | "dock" {
+  return process.env.HYPRLAND_INSTANCE_SIGNATURE ? "splash" : "dock";
 }
 
 export function createDynamicIslandWindow(bounds: Rectangle, _display: Display): BrowserWindow {
@@ -725,7 +718,7 @@ export function createDynamicIslandWindow(bounds: Rectangle, _display: Display):
     enableLargerThanScreen: true,
     hasShadow: false,
     skipTaskbar: true,
-    type: process.platform === "darwin" ? "panel" : x11 ? "dock" : "toolbar",
+    type: process.platform === "darwin" ? "panel" : x11 ? x11AboveAppsWindowType() : "toolbar",
     backgroundColor: "#00000000",
     webPreferences: {
       preload: join(__dirname, "../preload/index.cjs"),
@@ -738,6 +731,7 @@ export function createDynamicIslandWindow(bounds: Rectangle, _display: Display):
   });
   preventPanelActivation(window);
   hidePanelFromWindowSwitchers(window);
+  keepOverlayOnAllHyprlandWorkspaces(window, process.env);
   window.webContents.setZoomMode("isolated");
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, targetUrl) => {
@@ -748,7 +742,6 @@ export function createDynamicIslandWindow(bounds: Rectangle, _display: Display):
 
 export function createAgentDockWindow(bounds: Rectangle): BrowserWindow {
   const x11 = process.platform === "linux";
-  const x11Type = process.env.HYPRLAND_INSTANCE_SIGNATURE ? "splash" : "dock";
   const window = new BrowserWindow({
     ...bounds,
     show: false,
@@ -764,7 +757,7 @@ export function createAgentDockWindow(bounds: Rectangle): BrowserWindow {
     fullscreenable: false,
     hasShadow: false,
     skipTaskbar: true,
-    type: process.platform === "darwin" ? "panel" : x11 ? x11Type : "toolbar",
+    type: process.platform === "darwin" ? "panel" : x11 ? x11AboveAppsWindowType() : "toolbar",
     backgroundColor: "#00000000",
     webPreferences: {
       preload: join(__dirname, "../preload/index.cjs"),
@@ -778,6 +771,7 @@ export function createAgentDockWindow(bounds: Rectangle): BrowserWindow {
   preventPanelActivation(window);
   hidePanelFromWindowSwitchers(window);
   keepPanelThroughAppHide(window);
+  keepOverlayOnAllHyprlandWorkspaces(window, process.env);
   window.webContents.setZoomMode("isolated");
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, targetUrl) => {
@@ -1012,12 +1006,12 @@ export function loadAgentDockRenderer(window: BrowserWindow): Promise<void> {
 }
 
 export function loadDynamicIslandRenderer(window: BrowserWindow, display: Display, variant: AppVariant): Promise<void> {
-  const notchDisplay = process.platform !== "linux";
-  const displayMode = notchDisplay && display.internal ? "notch" : "island";
+  const displayMode = process.platform === "darwin" && display.internal ? "notch" : "island";
   const developmentUrl = process.env.ELECTRON_RENDERER_URL;
   const url = helperRendererUrl(developmentUrl);
   url.searchParams.set("surface", "dynamic-island");
   url.searchParams.set("display", displayMode);
+  if (display.internal) url.searchParams.set("built-in", "true");
   url.searchParams.set("variant", variant);
   const notch = dynamicIslandNotchSizeForDisplay(display, process.platform);
   if (notch) {
@@ -1045,6 +1039,10 @@ function zoomFocusedContents(interfaceSize: InterfaceSizeService, step: Interfac
 
 function hideMenuBar(window: BrowserWindow): void {
   if (process.platform !== "darwin") window.setMenuBarVisibility(false);
+}
+
+function fullScreenMenuItems(): MenuItemConstructorOptions[] {
+  return process.platform === "darwin" ? [{ type: "separator" }, { role: "togglefullscreen" }] : [];
 }
 
 export type MenuQuitSource = "menu" | "shortcut";
@@ -1174,8 +1172,7 @@ export function configureApplicationMenu(
             accelerator: "CommandOrControl+-",
             click: () => zoomFocusedContents(interfaceSize, "smaller"),
           },
-          { type: "separator" },
-          { role: "togglefullscreen" },
+          ...fullScreenMenuItems(),
         ],
       },
       process.platform === "darwin"

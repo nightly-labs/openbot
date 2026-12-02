@@ -157,6 +157,8 @@ export const messages = {
   "chat.marker.instructionsView": "Bekijken",
   "chat.marker.instructionsUndo": "Ongedaan maken",
   "chat.marker.instructionsUndone": "Ongedaan gemaakt",
+  "chat.marker.keepWorking": "Verder werken",
+  "chat.marker.keepWorkingMessage": "Werk verder aan mijn verzoek vanaf waar je bent gestopt.",
   "chat.usageLimit.title": "Gebruikslimiet van {provider} bereikt",
   "chat.usageLimit.modelTitle": "Gebruikslimiet van {model} bereikt",
   "chat.usageLimit.onHold": "Bericht in de wacht",
@@ -462,6 +464,7 @@ export const messages = {
   "chat.send.unconfirmed": "Niet bevestigd. Controleer de chat voordat je het opnieuw verstuurt.",
   "chat.send.edit": "Bewerken",
   "chat.send.dismiss": "Sluiten",
+  "chat.send.waitingForFailed": "Wacht op het niet-verstuurde bericht",
   "chat.history.olderFailed": "Oudere berichten kunnen niet worden geladen.",
   "chat.messageUnavailable": "Dit bericht is niet meer beschikbaar.",
   "chat.activity.workingIn": "Bezig in {channel}",
@@ -491,7 +494,7 @@ export const messages = {
   "chat.mcpSignIn.signIn": "Inloggen",
   "chat.mcpSignIn.signInNamed": "Inloggen bij {name}",
   "chat.mcpSignIn.signedIn": "Ingelogd",
-  "chat.mcpSignIn.continue": "Doorgaan",
+  "chat.mcpSignIn.continue": "Opnieuw testen",
   "chat.mcpSignIn.continueNamed": "Vraag de agent {name} opnieuw te testen",
   "chat.mcpSignIn.message": "Ik heb ingelogd bij de MCP-server {name}. Test het opnieuw.",
   "chat.mcpSignIn.unavailable": "Log in bij {name} in OpenBot op je computer, via Marktplaats, Apps, {name}.",
@@ -543,4 +546,13 @@ export const messages = {
   "chat.feedbackWithdrawn.badge": "Verwijderd",
   "chat.feedbackWithdrawn.body":
     "Je melding staat niet meer op GitHub. Vraag de agent om een verbeterde melding te sturen.",
+  "chat.remoteContent.pictureNotLoaded":
+    "Afbeelding van {host}. Niet geladen, omdat externe inhoud uit staat op deze server.",
+  "chat.remoteContent.loadPicture": "Afbeelding laden",
+  "chat.remoteContent.diagramNotDrawn":
+    "Dit diagram kan een afbeelding van een andere website laden. Het is niet getekend, omdat externe inhoud uit staat op deze server.",
+  "chat.remoteContent.loadDiagram": "Diagram laden",
+  "chat.remoteContent.pageStatic":
+    "Getoond zonder scripts en externe inhoud, omdat externe inhoud uit staat op deze server.",
+  "chat.remoteContent.runPage": "Pagina starten",
 } as const satisfies PartialTranslation<typeof source>;

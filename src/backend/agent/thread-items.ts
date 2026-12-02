@@ -17,6 +17,7 @@ import {
   MissingClaudeSessionError,
   MissingPiSessionError,
   RequestTimeoutError,
+  reportsMissingClaudeSession,
 } from "../agent-client";
 import { AppServerError } from "../app-server-client";
 import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
@@ -62,9 +63,11 @@ export function isArchivedThreadError(error: unknown): boolean {
   return error instanceof AppServerError && /\bis archived\b/i.test(error.message);
 }
 
+const CODEX_MISSING_SOURCE_ROLLOUT = /^invalid paginated history lineage for \S+: missing source rollout$/;
+
 export function isCodexMissingRollout(error: unknown): boolean {
   if (!(error instanceof AppServerError)) return false;
-  if (/^invalid paginated history lineage for \S+: missing source rollout$/.test(error.message)) return true;
+  if (CODEX_MISSING_SOURCE_ROLLOUT.test(error.message)) return true;
   return error.code === -32600 && error.message.startsWith("thread not loaded:");
 }
 
@@ -82,6 +85,7 @@ function isCodexMissingThreadError(error: unknown): boolean {
     error instanceof AppServerError &&
     (/thread not found:/i.test(error.message) ||
       /\bno rollout found\b/i.test(error.message) ||
+      CODEX_MISSING_SOURCE_ROLLOUT.test(error.message) ||
       isCodexUnconfiguredThreadProvider(error))
   );
 }
@@ -187,7 +191,9 @@ function isFailedOpenCodeCompaction(provider: AgentProvider, message: string): b
 function isUnsendableOpenCodeMedia(provider: AgentProvider, message: string): boolean {
   return (
     provider === "opencode" &&
-    /\bMedia strings must be base64\b|\bLocal file references must be read with Media\.file\b/i.test(message)
+    /\bMedia strings must be base64\b|\bLocal file references must be read with Media\.file\b|\bImage could not be decoded\b/i.test(
+      message,
+    )
   );
 }
 
@@ -196,11 +202,15 @@ function isMuseMcpStartupFault(provider: AgentProvider, message: string): boolea
 }
 
 function isMissingClaudeSession(provider: AgentProvider, message: string): boolean {
-  return provider === "claude" && /\bNo conversation found with session ID\b/.test(message);
+  return provider === "claude" && reportsMissingClaudeSession(message);
 }
 
 function isMissingOpenCodeSession(provider: AgentProvider, message: string): boolean {
   return provider === "opencode" && /\bInvalid params: session not found: \S/.test(message);
+}
+
+function reachedSessionTurnLimit(message: string): boolean {
+  return /\bsession_turn_limit_exceeded\b/.test(message);
 }
 
 function isClaudeContextOverflow(provider: AgentProvider, message: string): boolean {
@@ -247,6 +257,8 @@ export function refusedSessionFailure(
     return sourceText("error.provider.requestTooLarge", { provider: providerLabel(provider) });
   if (provider === "opencode" && isUnreadableContentDiagnostic(message))
     return sourceText("error.provider.opencodeUnreadableContent");
+  if (reachedSessionTurnLimit(message))
+    return sourceText("error.provider.sessionTurnLimit", { provider: providerLabel(provider) });
   if (isRejectedOpenCodeRequest(provider, message)) return sourceText("error.provider.opencodeSessionRejected");
   if (isRefusedOpenCodeInput(provider, message)) return sourceText("error.provider.opencodeInputRefused");
   if (isRejectedAntigravityRequest(provider, message)) return sourceText("error.provider.antigravitySessionRejected");

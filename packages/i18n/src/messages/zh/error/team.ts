@@ -82,6 +82,7 @@ export const messages = {
   "error.team.threadQueueUnsupported": "当前连接无法显示支线对话的队列。",
   "error.team.threadRequestsUnsupported": "当前连接无法显示支线对话发给其他智能体的请求。",
   "error.team.hostTurnLimitsUnsupported": "此连接无法显示或更改服务器的话题数限制。",
+  "error.team.hostAgentLimitUnsupported": "此连接无法显示或更改服务器的助手数限制。",
   "error.team.usageLimitUnsupported": "当前连接无法显示或更改助手的用量限制。",
   "error.team.hermesImportUnsupported": "当前连接无法从服务器导入 Hermes 配置文件。",
   "error.team.providerDetectionUnsupported": "当前连接无法查找服务器上的模型服务器和智能体。",
@@ -205,4 +206,6 @@ export const messages = {
   "error.team.providerUseInvalid": "该服务商没有开关。",
   "error.team.mediaApprovalChoiceUnsupported": "此服务器不支持在媒体审批中选择模型。请更新服务器上的 OpenBot。",
   "error.team.mediaApprovalChoiceInvalid": "媒体审批的选择无效。",
+  "error.team.remoteChatContentUnsupported": "此连接不支持远程内容设置。请更新服务器上的 OpenBot。",
+  "error.team.remoteChatContentRequired": "远程内容设置必须为开启或关闭。",
 } as const satisfies PartialTranslation<typeof source>;

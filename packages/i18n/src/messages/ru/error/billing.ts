@@ -10,6 +10,9 @@ export const messages = {
   "error.billing.planSoldOut": "Этот тариф распродан. Выберите другой тариф.",
   "error.billing.storageUnavailable": "Это хранилище недоступно для этого сервера.",
   "error.billing.storagePaymentFailed": "Оплата хранилища не прошла. Обновите способ оплаты и попробуйте снова.",
+  "error.billing.planChangeUnavailable": "Эта смена тарифа недоступна для этого сервера.",
+  "error.billing.planPaymentFailed": "Оплата нового тарифа не прошла. Обновите способ оплаты и попробуйте снова.",
+  "error.billing.planQuoteExpired": "Цена изменилась. Проверьте новую цену и попробуйте снова.",
   "error.billing.licenseExists": "У этого аккаунта уже есть лицензия. Вместо этого измените число пользователей.",
   "error.billing.licenseCurrency": "Лицензия должна использовать валюту ваших других планов.",
   "error.billing.planCurrency": "Новый план должен использовать валюту ваших других планов.",
@@ -18,6 +21,8 @@ export const messages = {
   "error.billing.licensePaymentFailed":
     "Оплата за добавленных пользователей не прошла. Обновите способ оплаты и попробуйте снова.",
   "error.billing.licenseUnavailable": "Лицензии сейчас недоступны.",
+  "error.billing.mediaContentRefused":
+    "Проверка безопасности модели отклонила запрос или изображения. Она часто отклоняет реальных людей, известных персонажей, бренды, насилие и контент для взрослых. Измените их и попробуйте снова. Кредиты не списаны.",
   "error.billing.licenseOneUser":
     "Эта лицензия рассчитана на 1 пользователя. Перейдите на Team, чтобы добавить пользователей.",
   "error.billing.licensePlanChange": "Эту лицензию нельзя перевести на этот тариф. Отмените её и купите новый тариф.",
@@ -27,8 +32,6 @@ export const messages = {
   "error.billing.detailsInvalid": "Проверьте страну и номер НДС. Номер НДС должен относиться к выбранной стране.",
   "error.billing.vatIdInvalid":
     "Система НДС ЕС не знает этот номер НДС. Проверьте номер или продолжите без номера НДС.",
-  "error.billing.vatIdUnverified":
-    "Система НДС ЕС сейчас не может проверить номер НДС. Повторите попытку позже или продолжите без номера НДС.",
   "error.billing.vatUnavailable": "Оплата сейчас недоступна. Повторите попытку позже.",
   "error.billing.invalidRequest": "Некорректный запрос оплаты.",
   "error.billing.invalidResponse": "Некорректный ответ оплаты.",
