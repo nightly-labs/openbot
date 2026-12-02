@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} が時間内に起動しませんでした",
   "server.connection.sleeping": "{name} はスリープ中です",
   "server.connection.waking": "{name} を起動しています",
+  "server.connection.moving": "{name} を {plan} に移行中",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "クラウドプロバイダーが現在新しい起動を制限しています。OpenBot はまもなく再試行します。",
@@ -171,6 +172,8 @@ export const messages = {
   "server.hosted.detail.create.key": "一度だけ使えるサインインキーを追加しています",
   "server.hosted.detail.start.boot": "マシンの電源を入れています",
   "server.hosted.detail.start.restore": "データを復元中",
+  "server.hosted.detail.start.moveSave": "データを保存中",
+  "server.hosted.detail.start.moveCopy": "新しいマシンにデータをコピー中",
   "server.hosted.detail.start.app": "OpenBot を起動しています",
   "server.hosted.detail.start.wait": "OpenBot の応答を待っています",
   "server.hosted.detail.connect.signIn": "あなたのアカウントでサインインしています",

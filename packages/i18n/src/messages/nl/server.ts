@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} is niet op tijd gestart",
   "server.connection.sleeping": "{name} slaapt",
   "server.connection.waking": "{name} starten",
+  "server.connection.moving": "{name} wordt verhuisd naar {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "De cloudaanbieder beperkt nu nieuwe starts. OpenBot probeert het binnenkort opnieuw.",
@@ -184,6 +185,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Eenmalige inlogsleutel toevoegen",
   "server.hosted.detail.start.boot": "Machine aanzetten",
   "server.hosted.detail.start.restore": "Gegevens herstellen",
+  "server.hosted.detail.start.moveSave": "Je gegevens worden opgeslagen",
+  "server.hosted.detail.start.moveCopy": "Gegevens worden naar de nieuwe machine gekopieerd",
   "server.hosted.detail.start.app": "OpenBot starten",
   "server.hosted.detail.start.wait": "Wachten tot OpenBot antwoordt",
   "server.hosted.detail.connect.signIn": "Inloggen als jou",

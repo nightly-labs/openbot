@@ -608,6 +608,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "Oluşturuluyor",
   "settings.hostedServers.state.starting": "Başlatılıyor",
   "settings.hostedServers.state.restoring": "Geri yükleniyor",
+  "settings.hostedServers.state.moving": "{plan} planına taşınıyor",
   "settings.hostedServers.state.running": "Çalışıyor",
   "settings.hostedServers.state.stopping": "Durduruluyor",
   "settings.hostedServers.state.stopped": "Durduruldu",
