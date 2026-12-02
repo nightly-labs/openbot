@@ -1,6 +1,6 @@
 import { BILLING_PLANS, type BillingCurrency, type BillingInterval } from "@openbot/contracts/billing";
-import type { HostedServerCatalogPlan, HostedServerEntryPoint } from "@openbot/contracts/hosted-servers";
-import { Button, Skeleton, Spinner, Typography } from "heroui-native";
+import type { HostedServerCatalogPlan } from "@openbot/contracts/hosted-servers";
+import { Button, Skeleton, Typography } from "heroui-native";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { CloudServerBackdrop } from "@/features/servers/components/cloud-server-hero";
@@ -19,29 +19,22 @@ import {
 import { SettingsContent } from "@/features/settings/components/settings-content";
 import { useBillingState } from "@/features/settings/model/billing";
 import { useCreditsState } from "@/features/settings/model/credits";
+import { localCurrency } from "@/features/settings/model/local-currency";
 import {
   planPrices,
   RECOMMENDED_HOSTED_PLAN,
   useHostedServerCatalog,
-  useServerPlanCheckout,
   yearlySaving,
 } from "@/features/settings/model/server-checkout";
-import { offerCurrency, useStoreOffers } from "@/features/settings/model/store-offers";
 import { useText } from "@/shared/lib/text";
 
-export function ServerPlansScreen({ entryPoint }: { entryPoint: HostedServerEntryPoint }) {
+export function ServerPlansScreen() {
   const { t, errorMessage } = useText();
-  const offers = useStoreOffers();
   const catalog = useHostedServerCatalog();
   const credits = useCreditsState();
   const billing = useBillingState(true);
   const [interval, setBillingInterval] = useState<BillingInterval>("month");
-  const checkout = useServerPlanCheckout(entryPoint);
-  const currency = offerCurrency(
-    offers,
-    credits.data?.currencies ?? [],
-    credits.data?.currency ?? (offers ? "usd" : "eur"),
-  );
+  const currency = localCurrency(credits.data?.currencies ?? [], credits.data?.currency ?? "eur");
   const owned = new Set(billing.data?.servers.map((entry) => entry.plan));
   const monthly = t("mobile.server.hosted.monthly");
   const yearly = t("mobile.server.hosted.yearly");
@@ -67,9 +60,6 @@ export function ServerPlansScreen({ entryPoint }: { entryPoint: HostedServerEntr
       </SettingsContent>
     );
   }
-  const buy = (plan: HostedServerCatalogPlan, planCurrency: BillingCurrency) =>
-    checkout.buy(plan, interval, planCurrency);
-
   return (
     <SettingsContent androidHeaderClearAtTop>
       <CloudServerBackdrop space={0} layer="gradient" />
@@ -79,33 +69,12 @@ export function ServerPlansScreen({ entryPoint }: { entryPoint: HostedServerEntr
         value={interval}
         onChange={setBillingInterval}
       />
-      {checkout.error ? (
-        <Typography.Paragraph accessibilityRole="alert" className="px-4 text-danger-text">
-          {checkout.error}
-        </Typography.Paragraph>
-      ) : null}
       <View className="gap-4">
         {catalog.data?.plans.map((plan) => (
-          <PlanOffer
-            key={plan.id}
-            plan={plan}
-            interval={interval}
-            currency={currency}
-            current={owned.has(plan.id)}
-            offers={offers}
-            pending={checkout.pending === plan.id}
-            disabled={checkout.pending !== null}
-            onBuy={buy}
-          />
+          <PlanOffer key={plan.id} plan={plan} interval={interval} currency={currency} current={owned.has(plan.id)} />
         )) ?? <PlanOffersLoading />}
       </View>
-      {offers ? (
-        <Typography.Paragraph type="body-sm" className="px-1 text-grouped-secondary">
-          {t("mobile.settings.offers.serverFooter")}
-        </Typography.Paragraph>
-      ) : (
-        <NoStoreOffersNote />
-      )}
+      <NoStoreOffersNote />
       <CloudServerBackdrop space={0} layer="clouds" />
     </SettingsContent>
   );
@@ -142,19 +111,11 @@ function PlanOffer({
   interval,
   currency,
   current,
-  offers,
-  pending,
-  disabled,
-  onBuy,
 }: {
   plan: HostedServerCatalogPlan;
   interval: BillingInterval;
   currency: BillingCurrency;
   current: boolean;
-  offers: boolean;
-  pending: boolean;
-  disabled: boolean;
-  onBuy: (plan: HostedServerCatalogPlan, currency: BillingCurrency) => void;
 }) {
   const { t, format } = useText();
   const planPrice = usePlanPrice();
@@ -167,7 +128,13 @@ function PlanOffer({
     <OfferCard tag={current ? t("mobile.settings.offers.yourPlan") : undefined} highlighted={recommended} glass>
       <OfferTitle
         title={name}
-        trailing={recommended ? <OfferBadge label={t("mobile.settings.offers.recommended")} /> : undefined}
+        trailing={
+          plan.soldOut ? (
+            <OfferBadge label={t("mobile.server.hosted.soldOut")} />
+          ) : recommended ? (
+            <OfferBadge label={t("mobile.settings.offers.recommended")} />
+          ) : undefined
+        }
       />
       <View className="gap-0.5">
         <Typography.Paragraph weight="semibold">
@@ -191,19 +158,6 @@ function PlanOffer({
       <Typography.Paragraph type="body-sm" className="text-grouped-secondary">
         {t(HOSTED_PLAN_TEXT[plan.id].summary)}
       </Typography.Paragraph>
-      {offers ? (
-        <Button
-          variant={recommended ? "primary" : "secondary"}
-          isDisabled={disabled || plan.soldOut === true}
-          accessibilityLabel={pending ? t("mobile.settings.offers.opening") : undefined}
-          onPress={() => onBuy(plan, priceCurrency)}
-        >
-          {pending ? <Spinner size="sm" /> : null}
-          <Button.Label className="font-sans font-semibold">
-            {plan.soldOut ? t("mobile.server.hosted.soldOut") : t("mobile.settings.offers.get", { plan: name })}
-          </Button.Label>
-        </Button>
-      ) : null}
     </OfferCard>
   );
 }
