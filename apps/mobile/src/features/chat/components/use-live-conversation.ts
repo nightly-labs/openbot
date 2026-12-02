@@ -1,5 +1,5 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
-import { isNarrationItemId } from "@openbot/contracts/conversation-narration";
+import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
 import {
   type ChannelMessage,
   type ChannelTask,
@@ -421,7 +421,7 @@ function createController({
         update.text.trim() &&
         !readTexts.has(update.id) &&
         !readUpdates.ids.has(update.id) &&
-        isNarrationItemId(update.id, provider)
+        isProgressBubbleItemId(update.id, provider)
       ) {
         readUpdates.ids.add(update.id);
         readAnswer(update, false, true);
