@@ -1,4 +1,4 @@
-import { type AgentProviderId, agentProviderDescriptor } from "./agent-providers";
+import type { AgentProviderId } from "./agent-providers";
 import { INPUT_LIMITS } from "./input-limits";
 import { isAgentModel } from "./ipc-agent-identity";
 import { isAgentTaskLimit } from "./ipc-agent-tasks";
@@ -41,14 +41,9 @@ export function agentPermissionLevels(
   current: AgentPermissionLevel | undefined,
   hostAsksClaudeFirst: boolean,
 ): readonly AgentPermissionLevel[] {
-  return provider === undefined || providerAsksFirst(provider, hostAsksClaudeFirst) || current === "ask"
+  return provider !== "claude" || hostAsksClaudeFirst || current === "ask"
     ? AGENT_PERMISSION_LEVELS
     : ["workspace", "full"];
-}
-
-function providerAsksFirst(provider: AgentProviderId, hostAsksClaudeFirst: boolean): boolean {
-  if (provider === "claude" && !hostAsksClaudeFirst) return false;
-  return agentProviderDescriptor(provider).approvalsInFullAccess;
 }
 
 export function agentPermissionLevel(
