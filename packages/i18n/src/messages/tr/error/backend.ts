@@ -328,8 +328,6 @@ export const messages = {
     "Sunucu yanıt vermeden durdu. Hatasını görmek için komutu bir terminalde çalıştırın.",
   "error.backend.mcpServerExitedWithOutput": "Sunucu yanıt vermeden durdu. Yazdığı: {detail}",
   "error.backend.mcpServerExitedWithCode": "Sunucu yanıt vermeden {code} çıkış koduyla durdu. Yazdığı: {detail}",
-  "error.backend.mcpServerExitedSilently":
-    "Sunucu yanıt vermeden durdu ve hata metni yazmadı. OpenBot onu bir terminalden daha az ortam değişkeniyle başlatır ve terminalin klasöründe başlatmaz. Bir değişkene, örneğin bir API anahtarına ihtiyacı varsa adını Ortam değişkeni aktarımı altına ekleyin: sunucu değeri OpenBot'u çalıştıran bilgisayardan alır. Bir klasördeki dosyaları okuyorsa Çalışma dizini ayarını o klasör yapın: bu durumda bu sunucuyu yalnızca Claude ve Codex ajanları alır.",
   "error.backend.mcpServerExitedSilentlyWithCode":
     "Sunucu yanıt vermeden {code} çıkış koduyla durdu ve hata metni yazmadı. OpenBot onu bir terminalden daha az ortam değişkeniyle başlatır ve terminalin klasöründe başlatmaz. Bir değişkene, örneğin bir API anahtarına ihtiyacı varsa adını Ortam değişkeni aktarımı altına ekleyin: sunucu değeri OpenBot'u çalıştıran bilgisayardan alır. Bir klasördeki dosyaları okuyorsa Çalışma dizini ayarını o klasör yapın: bu durumda bu sunucuyu yalnızca Claude ve Codex ajanları alır.",
   "error.backend.mcpServerDownloadFailed":

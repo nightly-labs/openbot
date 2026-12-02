@@ -24,7 +24,11 @@ if (mode === "stdout") {
   process.stdout.write("Error: WP_URL is not set (token " + process.env.WP_TOKEN + ")\\n");
   process.exit(2);
 }
-if (mode === "banner") process.stdout.write("Adapter started\\n");
+if (mode === "banner" || mode === "late") process.stdout.write("Adapter started\\n");
+if (mode === "unended") {
+  process.stdout.write("Error: WP_URL is not set");
+  process.exit(4);
+}
 if (mode === "split") {
   process.stderr.write("site " + process.env.WP_TOKEN + "\\n" + "y".repeat(990));
   process.exit(1);
@@ -37,7 +41,7 @@ if (mode === "long") {
   process.stderr.write("first line that is cut away\\n" + "x".repeat(5000) + "\\nlast line: missing WP_URL\\n");
   process.exit(1);
 }
-process.stderr.write("log line\\n".repeat(25000));
+if (mode !== "late") process.stderr.write("log line\\n".repeat(25000));
 let buffer = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => {
@@ -47,6 +51,7 @@ process.stdin.on("data", (chunk) => {
     const message = JSON.parse(buffer.slice(0, newline));
     buffer = buffer.slice(newline + 1);
     if (message.id === undefined) continue;
+    if (mode === "late" && message.method === "tools/list") process.exit(5);
     const result =
       message.method === "initialize"
         ? { protocolVersion: message.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "fake", version: "1" } }
@@ -95,7 +100,7 @@ try {
   assert.equal(silent.error, sourceText("error.backend.mcpServerExitedSilentlyWithCode", { code: "1" }));
 
   const killed = await test("killed");
-  assert.equal(killed.error, sourceText("error.backend.mcpServerExitedSilently"));
+  assert.equal(killed.error, sourceText("error.backend.mcpServerExited"));
 
   const stdout = await test("stdout");
   assert.ok(stdout.error);
@@ -103,6 +108,13 @@ try {
   assert.match(stdout.error, /exit code 2 /u);
   assert.match(stdout.error, /Loading config\nError: WP_URL is not set/u);
   assert.ok(!stdout.error.includes(SECRET), "a configured value is masked in stdout text");
+
+  const unended = await test("unended");
+  assert.ok(unended.error);
+  assert.match(unended.error, /exit code 4 before it answered\. It wrote: Error: WP_URL is not set$/u);
+
+  const late = await test("late");
+  assert.equal(late.error, sourceText("error.backend.mcpServerExitedSilentlyWithCode", { code: "5" }));
 
   const banner = await test("banner");
   assert.deepEqual(banner, { toolCount: 1, error: null });
@@ -135,6 +147,8 @@ try {
     silent: silent.error,
     killed: killed.error,
     stdout: stdout.error,
+    unended: unended.error,
+    late: late.error,
     banner,
     long: long.error,
     split: split.error,
