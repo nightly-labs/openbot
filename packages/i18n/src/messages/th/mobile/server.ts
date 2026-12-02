@@ -206,6 +206,7 @@ export const messages = {
     "เซิร์ฟเวอร์คลาวด์รันเอเจนต์และงานประจำของคุณเมื่อคอมพิวเตอร์ปิดอยู่ OpenBot ตั้งค่าและดูแลให้ทำงานต่อเนื่อง",
   "mobile.server.hosted.computerHint": "หากต้องการเซิร์ฟเวอร์คลาวด์หรือเปลี่ยนแพ็กเกจ ให้ใช้ OpenBot บนคอมพิวเตอร์ของคุณ",
   "mobile.server.hosted.yourServers": "เซิร์ฟเวอร์ของคุณ",
+  "mobile.server.hosted.soldOut": "ขายหมดแล้ว",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · สิ้นสุดวันที่ {date}",
   "mobile.server.hosted.serverDataKept": "{plan} · เก็บข้อมูลถึง {date}",

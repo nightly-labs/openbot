@@ -128,7 +128,13 @@ function PlanOffer({
     <OfferCard tag={current ? t("mobile.settings.offers.yourPlan") : undefined} highlighted={recommended} glass>
       <OfferTitle
         title={name}
-        trailing={recommended ? <OfferBadge label={t("mobile.settings.offers.recommended")} /> : undefined}
+        trailing={
+          plan.soldOut ? (
+            <OfferBadge label={t("mobile.server.hosted.soldOut")} />
+          ) : recommended ? (
+            <OfferBadge label={t("mobile.settings.offers.recommended")} />
+          ) : undefined
+        }
       />
       <View className="gap-0.5">
         <Typography.Paragraph weight="semibold">

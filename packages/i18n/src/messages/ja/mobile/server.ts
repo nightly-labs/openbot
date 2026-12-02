@@ -105,6 +105,7 @@ export const messages = {
   "mobile.server.hosted.intro.description":
     "クラウドサーバーは、コンピューターの電源が切れていてもエージェントとルーティンを実行します。セットアップと運用は OpenBot が行います。",
   "mobile.server.hosted.yourServers": "あなたのサーバー",
+  "mobile.server.hosted.soldOut": "売り切れ",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · {date} に終了",
   "mobile.server.hosted.serverDataKept": "{plan} · データは{date}まで保持",

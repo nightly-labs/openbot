@@ -211,6 +211,7 @@ export const messages = defineMessages("mobile.server", {
     "A cloud server runs your agents and routines when your computer is off. OpenBot sets it up and keeps it running.",
   "mobile.server.hosted.computerHint": "To get a cloud server or change a plan, use OpenBot on your computer.",
   "mobile.server.hosted.yourServers": "Your servers",
+  "mobile.server.hosted.soldOut": "Sold out",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Ends on {date}",
   "mobile.server.hosted.serverDataKept": "{plan} · Data kept until {date}",

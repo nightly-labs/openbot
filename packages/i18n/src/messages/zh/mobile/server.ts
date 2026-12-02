@@ -102,6 +102,7 @@ export const messages = {
   "mobile.server.hosted.intro.description":
     "即使你的电脑关机，云服务器也会运行你的助手和自动化任务。OpenBot 负责配置并保持它运行。",
   "mobile.server.hosted.yourServers": "你的服务器",
+  "mobile.server.hosted.soldOut": "已售罄",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · {date} 到期",
   "mobile.server.hosted.serverDataKept": "{plan} · 数据保留至{date}",

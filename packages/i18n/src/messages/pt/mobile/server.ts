@@ -104,6 +104,7 @@ export const messages = {
   "mobile.server.hosted.intro.description":
     "Um servidor na nuvem executa seus agentes e rotinas quando o computador está desligado. O OpenBot configura e mantém o servidor funcionando.",
   "mobile.server.hosted.yourServers": "Seus servidores",
+  "mobile.server.hosted.soldOut": "Esgotado",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Termina em {date}",
   "mobile.server.hosted.serverDataKept": "{plan} · Dados mantidos até {date}",

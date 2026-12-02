@@ -125,6 +125,7 @@ export const messages = {
   "mobile.server.hosted.intro.description":
     "Serwer w chmurze uruchamia agentów i rutyny, gdy komputer jest wyłączony. OpenBot go konfiguruje i utrzymuje.",
   "mobile.server.hosted.yourServers": "Twoje serwery",
+  "mobile.server.hosted.soldOut": "Wyprzedany",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Kończy się {date}",
   "mobile.server.hosted.serverDataKept": "{plan} · Dane zostają do {date}",

@@ -210,6 +210,7 @@ export const messages = {
   "mobile.server.hosted.intro.description":
     "שרת ענן מריץ את הסוכנים והשגרות שלך גם כשהמחשב כבוי. OpenBot מגדיר אותו ומשאיר אותו פעיל.",
   "mobile.server.hosted.yourServers": "השרתים שלך",
+  "mobile.server.hosted.soldOut": "אזל",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · מסתיים ב-{date}",
   "mobile.server.hosted.serverDataKept": "{plan} · הנתונים נשמרים עד {date}",
