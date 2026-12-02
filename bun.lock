@@ -161,7 +161,7 @@
     },
     "apps/mobile": {
       "name": "@openbot/mobile",
-      "version": "1.4.15",
+      "version": "1.4.16",
       "dependencies": {
         "@bacons/apple-targets": "5.0.0",
         "@config-plugins/react-native-webrtc": "15.0.2",
