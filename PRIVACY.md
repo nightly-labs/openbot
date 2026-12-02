@@ -2081,9 +2081,10 @@ as a shared team inbox.
   goes; typed text and the mail in the thread do not. It is off by default.
 - **Sender pictures.** When a sender's address is the email of a server member, the mail list shows
   that member's OpenBot avatar. While "Load remote content in chats" is on, the device that shows the
-  list also asks the site of a sender's domain for its icon (`/apple-touch-icon.png`, then
+  list also asks the main site of a sender's domain for its icon (`/apple-touch-icon.png`, then
   `/favicon.ico`), with no referrer, so that site can learn that someone on that network shows mail
-  from it. The request carries no address and no message. Shared mail domains such as `gmail.com`
+  from it. For `news.example.com` it asks `example.com` only, so a sender cannot give each recipient
+  a different host. The request carries no address and no message. Shared mail domains such as `gmail.com`
   and `outlook.com`, IP addresses and local network names are not asked. While the setting is off,
   the list shows initials only.
 - **Not sent elsewhere.** Apart from dictation cleanup, OpenBot sends no mail content to its account

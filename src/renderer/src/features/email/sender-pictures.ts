@@ -80,10 +80,8 @@ function siteIcons(address: string): string[] {
   const labels = publicLabels(address.slice(address.lastIndexOf("@") + 1));
   const site = labels ? siteLabels(labels) : null;
   if (!labels || !site || SHARED_MAIL_NAMES.has(site[0] ?? "")) return [];
-  return [...new Set([site.join("."), labels.join(".")])].flatMap((host) => [
-    `https://${host}/apple-touch-icon.png`,
-    `https://${host}/favicon.ico`,
-  ]);
+  const host = site.join(".");
+  return [`https://${host}/apple-touch-icon.png`, `https://${host}/favicon.ico`];
 }
 
 export function senderPictures(input: {
