@@ -52,6 +52,7 @@ export function createWeChatConnector(port: () => WeChatPort, options: Messaging
 
   let links = 0;
   let linkStarted = false;
+  let resumeScannedLink = false;
   let linkTimer: ReturnType<typeof setInterval> | undefined;
   const stopLinkReads = () => {
     if (linkTimer !== undefined) clearInterval(linkTimer);
@@ -73,27 +74,44 @@ export function createWeChatConnector(port: () => WeChatPort, options: Messaging
     stopLinkReads();
     setLink(WECHAT_LINK_IDLE);
     linkStarted = true;
-    actions.run(() => port().startWeChatLink(), {
-      track: "connect_started",
-      done: (state) => {
-        follow(state, current);
-        if ((state.status !== "waiting" && state.status !== "scanned") || current !== links) return;
-        linkTimer = setInterval(() => {
-          void port()
+    const resumeScanned = resumeScannedLink;
+    resumeScannedLink = false;
+    actions.run(
+      async () => {
+        // A save may have finished while the dialog was closed. Read the
+        // current state first, so reopening shows that result instead of
+        // cancelling it and starting another QR flow.
+        if (resumeScanned) {
+          const state = await port()
             .getWeChatLinkState()
-            .then(
-              (next) => follow(next, current),
-              () => undefined,
-            );
-        }, LINK_POLL_MS);
+            .catch(() => null);
+          if (state?.status === "linked" || state?.status === "failed") return state;
+        }
+        return port().startWeChatLink();
       },
-    });
+      {
+        track: "connect_started",
+        done: (state) => {
+          follow(state, current);
+          if ((state.status !== "waiting" && state.status !== "scanned") || current !== links) return;
+          linkTimer = setInterval(() => {
+            void port()
+              .getWeChatLinkState()
+              .then(
+                (next) => follow(next, current),
+                () => undefined,
+              );
+          }, LINK_POLL_MS);
+        },
+      },
+    );
   };
 
   const endLink = () => {
     links += 1;
     stopLinkReads();
     const status = untrack(link).status;
+    resumeScannedLink = status === "scanned";
     setLink(WECHAT_LINK_IDLE);
     if (!linkStarted) return;
     linkStarted = false;
