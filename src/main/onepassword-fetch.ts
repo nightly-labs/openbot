@@ -7,7 +7,7 @@ function requestUrl(input: string | URL | Request): string {
   return input instanceof URL ? input.href : input.url;
 }
 
-export function isOnePasswordHost(url: string): boolean {
+function isOnePasswordHost(url: string): boolean {
   const hostname = URL.parse(url)?.hostname;
   if (!hostname) return false;
   return ONEPASSWORD_DOMAINS.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`));
