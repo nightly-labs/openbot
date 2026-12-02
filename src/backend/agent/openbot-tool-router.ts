@@ -2553,7 +2553,7 @@ export class OpenBotToolRouter {
         caller.inExecutionThread && !(callerTaskId !== null && this.#tasks.isSideThread(senderAgentId, callerTaskId)),
     });
     if (waitResult?.success && params.tool === AWAIT_EVENT_TOOL)
-      yield* this.#routines.continueNewWaitsInQueuedRuns(senderAgentId);
+      yield* this.#routines.continueNewWaitsInQueuedRuns(senderAgentId, params.turnId);
     if (waitResult) return waitResult;
 
     const taskResult = yield* this.#tasks.handleTool(params, caller);

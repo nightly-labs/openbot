@@ -1209,8 +1209,11 @@ export class RoutineScheduler implements RoutineDueSource {
         replyToMessageId: null,
         idempotencyKey: waitWakeKey(runDeliveryId, taskId),
       });
-      return receipt.deliveries[0]?.id ?? runDeliveryId;
+      const deliveryId = receipt.deliveries[0]?.id;
+      if (!deliveryId) return runDeliveryId;
+      return this.#mailbox.getDelivery(deliveryId)?.delivery.status === "queued" ? deliveryId : null;
     }).pipe(Effect.catch(keepInRun));
+    if (wokenIn === null) return;
     yield* routineStep(() => {
       this.#waits.markWoken(agentId, waitIds, wokenIn);
       if (wokenIn === runDeliveryId) return;
@@ -1227,11 +1230,19 @@ export class RoutineScheduler implements RoutineDueSource {
   readonly continueNewWaitsInQueuedRuns = Effect.fn("RoutineScheduler.continueNewWaitsInQueuedRuns")(function* (
     this: RoutineScheduler,
     agentId: string,
+    turnId: string,
   ) {
     yield* Effect.gen({ self: this }, function* () {
       const agent = this.#hooks.listAgents().find((candidate) => candidate.id === agentId);
       if (!agent) return;
-      const newWaits = yield* routineStep(() => this.#waits.list(agentId).waits.filter((wait) => !wait.wokenAt));
+      const newWaits = yield* routineStep(() => {
+        const turnDeliveryIds = new Set(
+          this.#mailbox.findDeliveriesByTurn(agentId, turnId).map((context) => context.delivery.id),
+        );
+        return this.#waits
+          .list(agentId)
+          .waits.filter((wait) => !wait.wokenAt && turnDeliveryIds.has(wait.requestMessageId));
+      });
       for (const wait of newWaits) {
         const run = yield* routineStep(() => this.#firstUnstartedRun(agentId, wait.routineId));
         if (!run?.deliveryId) continue;
@@ -1258,6 +1269,7 @@ export class RoutineScheduler implements RoutineDueSource {
       .filter(
         (run) =>
           run.status === "queued" &&
+          run.source !== "script" &&
           run.deliveryId !== null &&
           this.#mailbox.getDelivery(run.deliveryId)?.delivery.status === "queued",
       );
