@@ -32,7 +32,7 @@ import { useThreadMarketplaceSuggestionCard } from "./MarketplaceSuggestionChatC
 import { useThreadMcpSignInCard } from "./McpSignInChatCard";
 import { useMessageBackdropAction } from "./message-backdrop";
 import { useThreadNearPaymentCard } from "./NearPaymentThreadCard";
-import { narrationRows, naturalThreadRows } from "./narration-rows";
+import { naturalThreadRows, questionContextRows } from "./narration-rows";
 import { nearWalletApi, useNearPaymentApproval } from "./near-payment-approval";
 import { useThreadSettingLinkCard } from "./SettingLinkChatCard";
 import { withQuestionContext } from "./stores/scroll-store";
@@ -111,7 +111,7 @@ export function ConversationThread() {
       props.responseStyle === "natural" ? naturalThreadRows(messages, props.agent?.provider, streamHeld) : messages,
       messages,
       props.prompt?.turnId,
-      (thinking) => narrationRows(thinking, props.agent?.provider),
+      (thinking) => questionContextRows(thinking, props.agent?.provider),
     ),
   );
   const turnSteps = createTurnSteps({
