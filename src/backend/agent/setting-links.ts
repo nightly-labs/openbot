@@ -438,8 +438,11 @@ export function searchSettingLinks(query: string, limit = 5): SettingLinkSummary
   return rank(SETTING_LINK_IDS, (id) => SETTING_LINKS[id], terms(query), limit, true).map(settingLinkSummary);
 }
 
-const SERVER_LIST = "On a computer: in the server list on the left, right-click the server";
-const SERVER_SETTINGS = "Server settings (right-click the server in the server list on the left, then Server settings)";
+const SERVER_BUTTON =
+  "the server button at the bottom of the narrow bar on the left, below Settings (Open server menu for <server name>)";
+const SERVER_LIST = `On a computer: ${SERVER_BUTTON}, then point to the server in Servers (in the Server rail layout: right-click the server in the server list on the left)`;
+const SERVER_SETTINGS =
+  "Server settings (the server button at the bottom of the narrow bar on the left > point to the server > Server settings; in the Server rail layout: right-click the server, then Server settings)";
 const PHONE_SERVERS = "On the phone app: in Servers, touch and hold the server";
 
 export type ServerPlace = Omit<SettingLinkEntry, "words">;
@@ -459,6 +462,12 @@ const PROVIDER_WORDS: readonly string[] = [
 const ACCOUNT_WORDS = ["account", "subscription"];
 
 const SERVER_PLACES: readonly ServerPlaceEntry[] = [
+  {
+    title: "Switch server",
+    place: `On a computer: ${SERVER_BUTTON}. It shows the picture of the open server. Click it, then click a server in Servers. Ctrl+1 to Ctrl+9 (Command+1 to Command+9 on a Mac) open the servers in that order. In that menu, Server layout > Server rail shows all servers as a list on the left instead.`,
+    about: "Each server has its own agents, chats and settings. The desktop app shows one server at a time.",
+    words: "switch change select pick list menu rail layout joined other",
+  },
   {
     title: "Add a server",
     place:
