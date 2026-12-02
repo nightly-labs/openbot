@@ -66,6 +66,8 @@ export const messages = {
     "{agents} ajanlarını paylaşılan tarayıcı profiline taşı. Onun oturum açma bilgilerini ve çerezlerini alırlar. Açık sekmeleri kapanır.",
   "status.agent.browserProfileOwn":
     "{agents} ajanlarının her birine kendi tarayıcı profilini ver. Açık sekmeleri kapanır.",
+  "status.agent.addFolders": "{agent} için {folders} içindeki dosyaları değiştirme izni ver.",
+  "status.agent.newAgentFolders": "{agent} ajanını oluştur ve {folders} içindeki dosyaları değiştirmesine izin ver.",
   "status.agent.feedbackSending": "Geri bildiriminiz OpenBot ekibine gönderiliyor…",
   "status.agent.workflowDelete":
     "{title} iş akışını çalıştırmaları ve sürümleriyle birlikte silin. Açık adımları durur.",

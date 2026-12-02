@@ -1,3 +1,4 @@
+import type { BillingPlanId } from "@openbot/contracts/billing";
 import type {
   HostedServerIssue,
   HostedServerSleep,
@@ -67,14 +68,14 @@ export function createWebHostLifecycle(options: {
     options.setHostedSleep(null);
     options.setIssue("start_timeout");
   }
-  function setStep(startedAt: number, step: HostedServerStartStep): boolean {
+  function setStep(startedAt: number, step: HostedServerStartStep, movingTo?: BillingPlanId): boolean {
     if (step !== "openbot") runningSince = null;
     else runningSince ??= Date.now();
     if (runningSince !== null && Date.now() - runningSince >= HOSTED_HOST_READY_LIMIT_MS) {
       expire();
       return false;
     }
-    start = { step, startedAt };
+    start = { step, startedAt, ...(movingTo ? { movingTo } : {}) };
     options.setStart(start);
     return true;
   }
@@ -105,7 +106,7 @@ export function createWebHostLifecycle(options: {
         expire();
         return;
       }
-      if (step && !setStep(start.startedAt, step)) return;
+      if (step && !setStep(start.startedAt, step, status?.movingTo)) return;
       readStart(id);
     }, HOSTED_START_POLL_MS);
   }
