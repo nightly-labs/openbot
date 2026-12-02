@@ -86,6 +86,18 @@ export interface AgentSettingReveal {
 
 const LABELS = ".settings-link-text, .settings-link-section-title, .agent-settings-runtime-label, strong";
 const ROWS = ".settings-link, .agent-settings-notifications, .agent-settings-runtime-row, .settings-link-section";
+const REVEAL_FLASH = "agent-settings-reveal-flash";
+
+function flashRevealedRow(target: HTMLElement): void {
+  void target.offsetWidth;
+  target.setAttribute("data-search-match", "");
+  const done = (event: AnimationEvent) => {
+    if (event.target !== target || event.animationName !== REVEAL_FLASH) return;
+    target.removeEventListener("animationend", done);
+    target.removeAttribute("data-search-match");
+  };
+  target.addEventListener("animationend", done);
+}
 
 export function revealSettingRow(root: HTMLElement, label: string): boolean {
   for (const marked of root.querySelectorAll("[data-search-match]")) marked.removeAttribute("data-search-match");
@@ -97,7 +109,7 @@ export function revealSettingRow(root: HTMLElement, label: string): boolean {
   const target = row.matches(".settings-link-section")
     ? (row.querySelector<HTMLElement>(".settings-link-group") ?? row)
     : row;
-  target.setAttribute("data-search-match", "");
+  flashRevealedRow(target);
   target.scrollIntoView({ block: "center" });
   const control = target.matches("button")
     ? target
