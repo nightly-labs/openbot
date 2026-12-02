@@ -2709,6 +2709,7 @@ export class MailboxStore {
   }
 
   isChannelReturn(delivery: QueueDelivery): boolean {
+    if (delivery.sender.kind !== "agent" || delivery.expectsReply !== false || !delivery.replyToMessageId) return false;
     return Object.entries(this.#state.idempotency).some(
       ([key, messageId]) => messageId === delivery.messageId && key.startsWith(CHANNEL_RETURN_KEY_PREFIX),
     );
