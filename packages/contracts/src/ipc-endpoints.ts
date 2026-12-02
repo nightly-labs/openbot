@@ -387,6 +387,9 @@ import type {
   EmailChange,
   EmailDetectInput,
   EmailDetectResult,
+  EmailDraftInput,
+  EmailDraftRef,
+  EmailDraftResult,
   EmailEnhanceInput,
   EmailEnhanceResult,
   EmailListInput,
@@ -1872,6 +1875,8 @@ export const IPC_ENDPOINTS = {
     thread: scopedRequest<EmailThreadInput, EmailThread>()("email:thread"),
     apply: scopedRequest<EmailChange, EmailApplyResult>()("email:apply"),
     send: scopedRequest<EmailSendInput, EmailSendResult>()("email:send"),
+    saveDraft: scopedRequest<EmailDraftInput, EmailDraftResult>()("email:save-draft"),
+    deleteDraft: scopedRequest<EmailDraftRef, EmailSendResult>()("email:delete-draft"),
     enhance: scopedRequest<EmailEnhanceInput, EmailEnhanceResult>()("email:enhance"),
   },
   routineResults: {
