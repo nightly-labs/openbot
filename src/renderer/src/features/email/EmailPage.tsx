@@ -6,7 +6,7 @@ import { useServers } from "../servers/servers-context";
 import { usePresence } from "../team/team-context";
 import { useUsage } from "../usage/usage-context";
 import { EmailScreen } from "./EmailScreen";
-import { serverHasEmail, serverManagesEmail } from "./email-access";
+import { serverHasEmail, serverManagesEmail, serverOrdersEmail } from "./email-access";
 import { desktopEmailHost, type EmailHost } from "./email-port";
 
 const pageHosts = new Map<string, EmailHost>();
@@ -34,6 +34,7 @@ export function EmailPage(props: { serverId: string }) {
         <EmailScreen
           host={pageHost(serverId)}
           canManage={() => serverManagesEmail(server())}
+          canReorder={() => serverOrdersEmail(server())}
           serverId={serverId}
           dictation={{}}
           models={modelOptions}
