@@ -642,7 +642,7 @@ function linkFallback(url: string): string {
   return `<p class="ob-faint" style="margin:0;font-size:12px;line-height:18px;color:${COLOR.faint};">Button not working? Paste this link into your browser:<br><a href="${escapeHtml(url)}" style="color:${COLOR.faint};word-break:break-all;">${escapeHtml(url)}</a></p>`;
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
