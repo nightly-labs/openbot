@@ -182,7 +182,7 @@ export const messages = {
     "Das Anmeldefenster ist geschlossen. Wähle Fertig, um die Anmeldung zu senden, oder öffne das Fenster erneut.",
   "browser.signIn.reopen": "Anmeldefenster öffnen",
   "browser.signIn.sending": "Wird an {server} gesendet…",
-  "browser.signIn.sent": "Bei {site} auf {server} angemeldet",
+  "browser.signIn.sent": "{site}-Anmeldung an {server} gesendet",
   "browser.signIn.notFound":
     "OpenBot hat keine Anmeldung für {site} gefunden. Melde dich im Fenster an und wähle dann Fertig.",
   "browser.signIn.failed": "OpenBot konnte die Anmeldung nicht senden.",
