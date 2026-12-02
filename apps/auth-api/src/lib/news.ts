@@ -84,5 +84,13 @@ export const NEWS_COLLECTION: ContentCollection<"news"> = {
       publishedAt: "2026-06-30",
       author: NEWS_AUTHOR,
     },
+    {
+      slug: "openbot-referral-program",
+      title: "OpenBot Referral Program: Invite Friends and Earn Credit",
+      description:
+        "Learn how to share your OpenBot referral link, give a friend 10% off their first eligible payment, and earn credit toward your own invoices.",
+      publishedAt: "2026-12-02",
+      author: NEWS_AUTHOR,
+    },
   ]),
 };
