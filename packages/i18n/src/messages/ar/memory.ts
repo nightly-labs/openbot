@@ -11,6 +11,7 @@ export const messages = {
   "memory.new": "ذكرى جديدة",
   "memory.newPlaceholder": "أضف حقيقة أو تفضيلًا دائمًا",
   "memory.save": "حفظ الذكرى",
+  "memory.tooLong": "اختصر الذكرى إلى {limit} حرف، أو قسّمها إلى عدة ذكريات. لا تُحفظ الذكرى الأطول.",
   "memory.group.always": "مستخدمة دائمًا",
   "memory.group.relevant": "مستخدمة عند الحاجة",
   "memory.everyChat": "الاستخدام في كل دردشة",
