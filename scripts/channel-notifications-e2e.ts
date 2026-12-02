@@ -1105,6 +1105,19 @@ try {
     });
     channels.store.update(channels.store.get(channel.id), { tasks: [{ ...busyTask, state: "cancelled" }] });
 
+    const hereTask = queued(agent.id);
+    const hereWorkTask: ChannelTask = { ...queued(agent.id), state: "running", assignmentCount: 1 };
+    const hereWork = running(hereWorkTask);
+    channels.store.update(channels.store.get(channel.id), { tasks: [hereTask, hereWorkTask], assignments: [hereWork] });
+    const here = waitsOf(await read(V9_PEER_CAPABILITIES));
+    channels.store.update(channels.store.get(channel.id), {
+      tasks: [
+        { ...hereTask, state: "cancelled" },
+        { ...hereWorkTask, state: "completed" },
+      ],
+      assignments: [{ ...hereWork, state: "completed" }],
+    });
+
     const fullTask = queued(helper.id);
     const runningTasks = [1, 2].map((): ChannelTask => ({ ...queued(agent.id), state: "running", assignmentCount: 1 }));
     const work = runningTasks.map(running);
@@ -1127,16 +1140,25 @@ try {
       channelName: "Release check",
     };
     assert.deepEqual(
-      { ...busy, local, full, after },
+      { ...busy, local, here, full, after },
       {
         released: null,
         current: [busyWait],
         local: [busyWait],
+        here: [
+          {
+            taskId: hereTask.id,
+            agentId: agent.id,
+            reason: "agent-busy",
+            channelId: channel.id,
+            channelName: "Launch room",
+          },
+        ],
         full: [{ taskId: fullTask.id, agentId: helper.id, reason: "channel-full" }],
         after: null,
       },
     );
-    return { ...busy, full, after };
+    return { ...busy, here, full, after };
   });
 
   const withoutChannelFiles = V9_PEER_CAPABILITIES.filter((capability) => capability !== STORAGE_CHANNEL_CAPABILITY);

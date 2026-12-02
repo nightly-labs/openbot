@@ -2010,8 +2010,12 @@ export class ChannelService {
       if (task.state !== "queued" || !agentId || this.hooks.usageLimited?.(agentId)) return [];
       const root = byId.get(task.rootTaskId);
       if (root && (root.state === "paused" || root.state === "failed" || root.state === "cancelled")) return [];
-      if (assignments.some((assignment) => assignment.agentId === agentId || assignment.taskId === task.id)) return [];
+      if (assignments.some((assignment) => assignment.taskId === task.id)) return [];
       if (task.dependencies.some((id) => !dependencySettled(id))) return [];
+      if (assignments.some((assignment) => assignment.agentId === agentId)) {
+        const here = this.store.get(channelId);
+        return [{ taskId: task.id, agentId, reason: "agent-busy", channelId: here.id, channelName: here.name }];
+      }
       const elsewhere = this.store
         .agentWork(agentId, ACTIVE_ASSIGNMENT_STATES)
         .filter((item) => item.channel.id !== channelId);
