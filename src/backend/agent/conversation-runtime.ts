@@ -103,6 +103,7 @@ interface CachedSnapshot {
   messageSignatures: Map<string, string>;
   omittedMessageIds: Set<string>;
   outsideWindowMessageIds: Set<string>;
+  windowedFrom: WeakRef<ConversationSnapshot> | undefined;
 }
 
 const NO_MESSAGE_IDS: ReadonlySet<string> = new Set();
@@ -184,14 +185,15 @@ export class ConversationRuntime {
     if (snapshot.threadId && this.#forgottenExecutionThreads.has(snapshot.threadId)) return;
     const current = this.#snapshots.get(agentId);
     if (current?.activeTurnId && current.activeTurnId === snapshot.activeTurnId) {
+      const source = this.#windowSource(snapshot);
       const bounded = boundedConversationSnapshot(
         snapshot,
         digests,
         undefined,
-        this.#outsideWindowIds(snapshot),
+        source?.outsideWindowMessageIds,
       ).snapshot;
       copySnapshotContents(current, bounded);
-      this.#keepSnapshot(agentId, current, digests);
+      this.#keepSnapshot(agentId, current, digests, undefined, { snapshot, source });
       this.#rememberRead(agentId);
       return;
     }
@@ -203,11 +205,20 @@ export class ConversationRuntime {
     }
   }
 
-  #keepSnapshot(agentId: string, snapshot: ConversationSnapshot, digests = messageDigests(), signature?: string): void {
+  #keepSnapshot(
+    agentId: string,
+    snapshot: ConversationSnapshot,
+    digests = messageDigests(),
+    signature?: string,
+    windowed: { snapshot: ConversationSnapshot; source: CachedSnapshot | undefined } = {
+      snapshot,
+      source: this.#windowSource(snapshot),
+    },
+  ): void {
     this.#evictedSnapshots.delete(agentId);
-    const outsideWindow = this.#outsideWindowIds(snapshot);
     this.#dropCachedSnapshot(agentId);
-    const cached = boundedConversationSnapshot(snapshot, digests, signature, outsideWindow);
+    const cached = boundedConversationSnapshot(snapshot, digests, signature, windowed.source?.outsideWindowMessageIds);
+    if (windowed.source) cached.windowedFrom = new WeakRef(windowed.snapshot);
     const current = this.#snapshots.get(agentId);
     const retained = current === snapshot ? copySnapshotContents(snapshot, cached.snapshot) : cached.snapshot;
     this.#snapshots.set(agentId, retained);
@@ -685,16 +696,18 @@ export class ConversationRuntime {
     return signature;
   }
 
-  #outsideWindowIds(snapshot: ConversationSnapshot): ReadonlySet<string> {
+  #windowSource(snapshot: ConversationSnapshot): CachedSnapshot | undefined {
     const cached = this.#cachedSnapshots.get(snapshot.agentId);
-    if (!cached || cached.outsideWindowMessageIds.size === 0 || cached.snapshot.threadId !== snapshot.threadId)
-      return NO_MESSAGE_IDS;
-    if (snapshot.messages.some((message) => cached.omittedMessageIds.has(message.id))) return NO_MESSAGE_IDS;
-    return cached.outsideWindowMessageIds;
+    if (!cached || cached.snapshot.threadId !== snapshot.threadId) return undefined;
+    return snapshot.messages.some((message) => cached.omittedMessageIds.has(message.id)) ? undefined : cached;
   }
 
   #publishedWindow(snapshot: ConversationSnapshot): ConversationSnapshot {
-    const outsideWindow = this.#outsideWindowIds(snapshot);
+    const cached = this.#cachedSnapshots.get(snapshot.agentId);
+    const outsideWindow =
+      cached?.windowedFrom?.deref() === snapshot
+        ? cached.outsideWindowMessageIds
+        : (this.#windowSource(snapshot)?.outsideWindowMessageIds ?? NO_MESSAGE_IDS);
     if (outsideWindow.size === 0) return snapshot;
     const messages = snapshot.messages.filter(
       (message) => !outsideWindow.has(message.id) || isActiveMessage(message, snapshot.activeTurnId),
@@ -1021,6 +1034,7 @@ function boundedConversationSnapshot(
       snapshot.messages.flatMap((message) => (retainedIds.has(message.id) ? [] : [message.id])),
     ),
     outsideWindowMessageIds: new Set(completedMessages.flatMap((message) => (recent.has(message) ? [] : [message.id]))),
+    windowedFrom: undefined,
   };
 }
 

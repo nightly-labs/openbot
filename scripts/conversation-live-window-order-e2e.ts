@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import {
   type AgentEvent,
   CONVERSATION_SNAPSHOT_MESSAGE_LIMIT,
@@ -20,7 +21,7 @@ const SENDS = 6;
 const OLD_TURN = "turn-old";
 const OLD_STEER = "turn-old-steer";
 
-type CaseName = "sends-after-old-steer" | "full-history-snapshot" | "old-turn-active-again";
+type CaseName = "sends-after-old-steer" | "transaction-appends" | "full-history-snapshot" | "old-turn-active-again";
 
 interface Round {
   send: string;
@@ -131,6 +132,20 @@ async function runCase(name: CaseName, result: CaseReport): Promise<void> {
         const full = database.readConversation(agent.id, threadId);
         full.messages.push(message({ id: sendId, turnId, author: "user", createdAt: minute(300 + send) }));
         conversation.emitConversation(full, "e2e.full-history", {});
+      } else if (name === "transaction-appends") {
+        const appended = message({ id: sendId, turnId, author: "user", createdAt: minute(300 + send) });
+        conversation.withConversationTransaction(agent.id, ({ threadId: transactionThreadId, snapshot }) => {
+          snapshot.messages.push(appended);
+          sortConversationMessages(snapshot.messages);
+          snapshot.revision = database.appendConversationMessage({
+            agentId: agent.id,
+            threadId: transactionThreadId,
+            activeTurnId: snapshot.activeTurnId,
+            message: appended,
+            eventType: "e2e.appended",
+          });
+          return { result: undefined, snapshot };
+        });
       } else {
         const next = structuredClone(conversation.ensureSnapshot(agent.id, threadId));
         if (name === "old-turn-active-again" && send === SENDS - 1) {
@@ -175,7 +190,12 @@ async function runCase(name: CaseName, result: CaseReport): Promise<void> {
   }
 }
 
-for (const name of ["sends-after-old-steer", "full-history-snapshot", "old-turn-active-again"] as const) {
+for (const name of [
+  "sends-after-old-steer",
+  "transaction-appends",
+  "full-history-snapshot",
+  "old-turn-active-again",
+] as const) {
   const result: CaseReport = { name, rounds: [], passed: false };
   report.cases.push(result);
   try {
