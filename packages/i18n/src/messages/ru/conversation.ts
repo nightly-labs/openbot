@@ -174,6 +174,7 @@ export const messages = {
   "conversation.voice.end": "Завершить голосовой разговор",
   "conversation.voice.error": "Не удалось начать голосовой разговор.",
   "conversation.voice.notSent": "Сообщение не отправлено. Скажите ещё раз.",
+  "conversation.voice.replyFailed": "Агент не смог ответить. Причина указана в чате.",
   "conversation.voice.offline": "Сервер не подключён. Разговор продолжится, когда он снова подключится.",
   "conversation.speech.label": "{name} читает ответ вслух",
   "conversation.speech.stop": "Остановить чтение",

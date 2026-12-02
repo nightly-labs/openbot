@@ -207,11 +207,15 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     });
   });
 
-  const stopReplyEnd = onDictatedReplyEnd((agent) => {
+  const stopReplyEnd = onDictatedReplyEnd((agent, end) => {
     if (agent.serverId !== deps.serverId || agent.agentId !== deps.agentId) return;
     if (followingReplies > 0) followingReplies -= 1;
     else if (held) heldReplyEnded = true;
     else if (step === "waiting") resumeListening();
+    if (end === "failed" && online)
+      setState((draft) => {
+        draft.error = currentText().t("conversation.voice.replyFailed");
+      });
   });
 
   createEffect(deps.serverOnline, (next) => {

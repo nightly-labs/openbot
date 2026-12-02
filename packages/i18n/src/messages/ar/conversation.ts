@@ -175,6 +175,7 @@ export const messages = {
   "conversation.voice.end": "إنهاء المحادثة الصوتية",
   "conversation.voice.error": "تعذّر بدء المحادثة الصوتية.",
   "conversation.voice.notSent": "لم تُرسَل الرسالة. تحدّث مرة أخرى.",
+  "conversation.voice.replyFailed": "تعذّر على الوكيل الرد. تعرض الدردشة السبب.",
   "conversation.voice.offline": "الخادم غير متصل. تستمر المحادثة عند عودة الاتصال.",
   "conversation.speech.label": "{name} يقرأ الرد بصوت عالٍ",
   "conversation.speech.stop": "إيقاف القراءة",
