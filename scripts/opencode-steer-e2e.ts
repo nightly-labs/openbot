@@ -31,8 +31,19 @@ interface CatalogSteering {
   unlistedModel: boolean;
 }
 
+interface ShownReply {
+  id: string;
+  text: string;
+  phase: string | null;
+  steersBefore: number;
+}
+
 interface Report {
   passed: boolean;
+  answerAfterSteer?: { status: string | null; replies: ShownReply[] };
+  workAfterSteer?: { status: string | null; replies: ShownReply[] };
+  twoSteers?: { status: string | null; replies: ShownReply[] };
+  heldReplyAtSteer?: { status: string | null; replies: ShownReply[] };
   catalog?: { withMethod: CatalogSteering; withoutMethod: CatalogSteering };
   steered?: { turnId: string; reply: string; status: string | null; steering: LogEntry };
   wrongTurn?: { refused: string; requests: number };
@@ -152,6 +163,83 @@ async function catalogSteering(client: AgentClient): Promise<CatalogSteering> {
 const requests = async (log: string) =>
   (await readJsonl<LogEntry>(log)).filter((entry) => entry.event === "steering").length;
 
+async function steerDuringReply(
+  client: AgentClient,
+  thread: string,
+  log: string,
+  messages: readonly string[],
+  steerAfterMethod?: string,
+) {
+  const started = new Map<string, number>();
+  const completed: { id: string; text: string; phase: string | null }[] = [];
+  const methods = new Set<string>();
+  let events = 0;
+  let listener: ((notification: AppServerNotification) => void) | undefined;
+  const waiting: (() => void)[] = [];
+  const replyStarted = (count: number) =>
+    new Promise<void>((resolve) => {
+      if (started.size >= count) resolve();
+      else waiting.push(() => started.size >= count && resolve());
+    });
+  const methodSeen = (method: string) =>
+    new Promise<void>((resolve) => {
+      if (methods.has(method)) resolve();
+      else waiting.push(() => methods.has(method) && resolve());
+    });
+  const done = new Promise<string | null>((finish, fail) => {
+    const timer = setTimeout(() => fail(new Error("The turn did not complete.")), TURN_TIMEOUT_MS);
+    listener = (notification) => {
+      if (getString(notification.params, "threadId") !== thread) return;
+      events += 1;
+      methods.add(notification.method);
+      const item = getRecord(notification.params, "item");
+      const id = getString(item, "id");
+      if (id && getString(item, "type") === "agentMessage") {
+        if (notification.method === "item/started" && !started.has(id)) started.set(id, events);
+        if (notification.method === "item/completed")
+          completed.push({ id, text: getString(item, "text") ?? "", phase: getString(item, "phase") });
+      }
+      for (const check of waiting) check();
+      if (notification.method === "turn/completed") {
+        clearTimeout(timer);
+        if (listener) client.off("notification", listener);
+        finish(getString(getRecord(notification.params, "turn"), "status"));
+      }
+    };
+    client.on("notification", listener);
+  });
+  done.catch(() => undefined);
+  const response = await runCauseEffect(
+    client.request(
+      "turn/start",
+      { threadId: thread, input: [{ type: "text", text: "ask", text_elements: [] }] },
+      (value) => value,
+    ),
+  );
+  const turnId = getString(getRecord(response, "turn"), "id");
+  if (!turnId) throw new Error("turn/start answers no turn id.");
+  await waitForEntry(log, (entry) => entry.event === "prompt" && entry.text === "ask");
+  if (steerAfterMethod)
+    await Promise.race([
+      methodSeen(steerAfterMethod),
+      done.then(() => {
+        throw new Error(`The turn ended before ${steerAfterMethod}.`);
+      }),
+    ]);
+  const steerTimes: number[] = [];
+  for (const [index, message] of messages.entries()) {
+    await replyStarted(index + 1);
+    steerTimes.push(events);
+    await steer(client, thread, turnId, [{ type: "text", text: message, text_elements: [] }]);
+  }
+  const status = await done;
+  const replies = completed.map((reply) => {
+    const at = started.get(reply.id) ?? Number.POSITIVE_INFINITY;
+    return { ...reply, steersBefore: steerTimes.filter((time) => time < at).length };
+  });
+  return { status, replies };
+}
+
 async function stop(client: AgentClient, thread: string, turn: RunningTurn): Promise<void> {
   await runCauseEffect(client.request("turn/interrupt", { threadId: thread, turnId: turn.id }, (value) => value));
   await turn.done;
@@ -198,6 +286,73 @@ try {
   const afterTurn = await refusal(steer(client, thread, second.id, [{ type: "text", text: "too late" }]));
   assert.equal(await requests(log), ended);
   report.afterTurn = { refused: afterTurn, requests: (await requests(log)) - ended };
+
+  const ids = await open("reply-ids", { FAKE_REPLY_IDS: "1" });
+  const idsThread = await startThread(ids.client, { cwd: root });
+  const answerAfterSteer = await steerDuringReply(ids.client, idsThread, ids.log, ["what is the answer"]);
+  assert.equal(answerAfterSteer.status, "completed");
+  assert.deepEqual(
+    answerAfterSteer.replies.map(({ text, phase, steersBefore }) => ({ text, phase, steersBefore })),
+    [
+      { text: "Ready.", phase: "final_answer", steersBefore: 0 },
+      { text: "answer: what is the answer", phase: "final_answer", steersBefore: 1 },
+    ],
+    "The reply open at the steer stays whole, and the answer to the steer is a new reply that starts after it.",
+  );
+  assert.notEqual(answerAfterSteer.replies[0]?.id, answerAfterSteer.replies[1]?.id);
+  report.answerAfterSteer = answerAfterSteer;
+
+  const work = await open("work-after-steer", { FAKE_REPLY_IDS: "1", FAKE_WORK_AFTER_STEER: "1" });
+  const workThread = await startThread(work.client, { cwd: root });
+  const workAfterSteer = await steerDuringReply(work.client, workThread, work.log, ["switch the branch"]);
+  assert.equal(workAfterSteer.status, "completed");
+  assert.deepEqual(
+    workAfterSteer.replies.map(({ text, phase, steersBefore }) => ({ text, phase, steersBefore })),
+    [
+      { text: "Ready.", phase: "commentary", steersBefore: 0 },
+      { text: "answer: switch the branch", phase: "commentary", steersBefore: 1 },
+      { text: "done", phase: "final_answer", steersBefore: 1 },
+    ],
+    "When work follows the steer, the reply before it stays a step note and is not the answer of the turn.",
+  );
+  report.workAfterSteer = workAfterSteer;
+
+  const twice = await open("two-steers", { FAKE_REPLY_IDS: "1", FAKE_STEERS_PER_TURN: "2" });
+  const twiceThread = await startThread(twice.client, { cwd: root });
+  const twoSteers = await steerDuringReply(twice.client, twiceThread, twice.log, ["first question", "second question"]);
+  assert.equal(twoSteers.status, "completed");
+  assert.deepEqual(
+    twoSteers.replies.map(({ text, phase, steersBefore }) => ({ text, phase, steersBefore })),
+    [
+      { text: "Ready.", phase: "final_answer", steersBefore: 0 },
+      { text: "answer: first question", phase: "final_answer", steersBefore: 1 },
+      { text: "answer: second question", phase: "final_answer", steersBefore: 2 },
+    ],
+    "Each steer in one turn gets its own reply below it, and each earlier reply completes.",
+  );
+  report.twoSteers = twoSteers;
+
+  const held = await open("held-reply-at-steer", { FAKE_REPLY_IDS: "1", FAKE_HELD_REPLY: "1" });
+  const heldThread = await startThread(held.client, { cwd: root });
+  const heldReplyAtSteer = await steerDuringReply(
+    held.client,
+    heldThread,
+    held.log,
+    ["what is the answer"],
+    "thread/tokenUsage/updated",
+  );
+  assert.equal(heldReplyAtSteer.status, "completed");
+  assert.deepEqual(
+    heldReplyAtSteer.replies
+      .filter(({ id }) => !id.includes(":thought"))
+      .map(({ text, phase, steersBefore }) => ({ text, phase, steersBefore })),
+    [
+      { text: "Before.\n\nReady.", phase: "final_answer", steersBefore: 0 },
+      { text: "answer: what is the answer", phase: "final_answer", steersBefore: 1 },
+    ],
+    "A reply whose thinking block is still open at the steer stays above the steer.",
+  );
+  report.heldReplyAtSteer = heldReplyAtSteer;
 
   const idle = await open("prompt-required", { FAKE_NEVER_RUNNING: "1" });
   const idleThread = await startThread(idle.client, { cwd: root });
