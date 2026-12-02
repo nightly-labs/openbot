@@ -57,7 +57,7 @@ import {
 import { BoundedCache } from "./email-cache";
 import { detectEmailSettings } from "./email-detect";
 import { enhanceDictation } from "./email-dictation";
-import { draftHeaders, draftsFolder, knownDraftsFolder, removeDraft, writeDraft } from "./email-drafts";
+import { draftReplyHeaders, draftsFolder, knownDraftsFolder, removeDraft, writeDraft } from "./email-drafts";
 import { emailError } from "./email-errors";
 import { type FolderList, folderWithRole, listFolders } from "./email-folders";
 import { closeImap, connectImap, ImapPool, type ImapSession, type MailAccess } from "./email-imap";
@@ -775,8 +775,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     const reply = replyTo
       ? yield* withSession(accountId, (session) => replyHeaders(session, replyTo))
       : draft
-        ? yield* withSession(accountId, (session) => draftHeaders(session, draft)).pipe(
-            Effect.map((headers) => headers.reply),
+        ? yield* withSession(accountId, (session) => draftReplyHeaders(session, draft)).pipe(
             Effect.catch(() => Effect.succeed(null)),
           )
         : null;

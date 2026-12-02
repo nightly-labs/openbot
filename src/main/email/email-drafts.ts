@@ -26,26 +26,19 @@ export const draftsFolder = Effect.fn("EmailDrafts.folder")(function* (
   return { path: created.path, created: true };
 });
 
-interface DraftHeaders {
-  messageId: string | null;
-  reply: ReplyHeaders | null;
-}
-
-const NO_HEADERS: DraftHeaders = { messageId: null, reply: null };
-
-export const draftHeaders = Effect.fn("EmailDrafts.headers")(function* (session: ImapSession, ref: EmailMessageRef) {
+export const draftReplyHeaders = Effect.fn("EmailDrafts.replyHeaders")(function* (
+  session: ImapSession,
+  ref: EmailMessageRef,
+) {
   const fetched = yield* session.withMailbox(ref.folderPath, () =>
     session.call((client) =>
       client.fetchOne(String(ref.uid), { uid: true, envelope: true, headers: ["references"] }, { uid: true }),
     ),
   );
-  if (!fetched) return NO_HEADERS;
-  const messageId = messageIds(fetched.envelope?.messageId)[0] ?? null;
-  const inReplyTo = messageIds(fetched.envelope?.inReplyTo)[0];
-  if (!inReplyTo) return { messageId, reply: null } satisfies DraftHeaders;
+  const inReplyTo = fetched ? messageIds(fetched.envelope?.inReplyTo)[0] : undefined;
+  if (!fetched || !inReplyTo) return null;
   const references = messageIds(parseHeaderBlock(fetched.headers).get("references"));
-  const reply = { inReplyTo, references: references.length > 0 ? references : [inReplyTo] };
-  return { messageId, reply } satisfies DraftHeaders;
+  return { inReplyTo, references: references.length > 0 ? references : [inReplyTo] } satisfies ReplyHeaders;
 });
 
 const savedUid = Effect.fn("EmailDrafts.savedUid")(function* (session: ImapSession, messageId: string) {
@@ -60,12 +53,11 @@ export const removeDraft = Effect.fn("EmailDrafts.remove")(function* (session: I
 });
 
 const headersFor = Effect.fn("EmailDrafts.headersFor")(function* (session: ImapSession, input: EmailDraftInput) {
-  const known = input.replaces ? yield* draftHeaders(session, input.replaces) : NO_HEADERS;
+  const known = input.replaces ? yield* draftReplyHeaders(session, input.replaces) : null;
   if (!input.replyTo) return known;
-  const reply = yield* replyHeaders(session, input.replyTo).pipe(
-    Effect.catch((error) => (error.code === "missing" ? Effect.succeed(known.reply) : Effect.fail(error))),
+  return yield* replyHeaders(session, input.replyTo).pipe(
+    Effect.catch((error) => (error.code === "missing" ? Effect.succeed(known) : Effect.fail(error))),
   );
-  return { messageId: known.messageId, reply } satisfies DraftHeaders;
 });
 
 export const writeDraft = Effect.fn("EmailDrafts.write")(function* (
@@ -76,8 +68,8 @@ export const writeDraft = Effect.fn("EmailDrafts.write")(function* (
 ) {
   const replaced = input.replaces;
   if (replaced && replaced.folderPath !== path) return yield* emailError("missing");
-  const headers = yield* headersFor(session, input);
-  const message = yield* composeMessage(account, input, headers.reply, headers.messageId);
+  const reply = yield* headersFor(session, input);
+  const message = yield* composeMessage(account, input, reply);
   const uid = yield* session.withMailbox(path, () =>
     Effect.gen(function* () {
       const appended = yield* session.call((client) => client.append(path, message.raw, DRAFT_FLAGS, new Date()));
@@ -85,7 +77,7 @@ export const writeDraft = Effect.fn("EmailDrafts.write")(function* (
       return known ?? (yield* savedUid(session, message.messageId));
     }),
   );
-  if (replaced && replaced.uid !== uid) yield* removeDraft(session, replaced).pipe(Effect.ignore);
   if (uid === null) return yield* emailError("server");
+  if (replaced && replaced.uid !== uid) yield* removeDraft(session, replaced).pipe(Effect.ignore);
   return { folderPath: path, uid } satisfies EmailMessageRef;
 });

@@ -40,6 +40,7 @@ import {
   EMAIL_KEYS,
   type EmailDraftContent,
   type EmailListItem,
+  editableDraft,
   newestDraft,
   paragraphsOf,
   replyFrom,
@@ -416,7 +417,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
   const account = () => view.account(props.item.accountId);
   const key = untrack(() => props.item.key);
   const accountId = untrack(() => props.item.accountId);
-  const existing = untrack(() => plainDraft(newestDraft(props.messages)));
+  const existing = untrack(() => plainDraft(editableDraft(newestDraft(props.messages))));
   const [chosen, setChosen] = createSignal<string | null>(existing?.from ?? null);
   const from = () => {
     const current = account();
@@ -606,9 +607,14 @@ export function ReadingPane(props: { view: EmailViewState; item: EmailListItem }
                   </>
                 }
               >
-                <For each={[props.item.key]} keyed>
-                  {() => <DraftEditor view={view} item={props.item} messages={list()} />}
-                </For>
+                <Show
+                  when={editableDraft(newestDraft(list()) ?? list().at(-1))}
+                  fallback={<ThreadMessages messages={list()} />}
+                >
+                  <For each={[props.item.key]} keyed>
+                    {() => <DraftEditor view={view} item={props.item} messages={list()} />}
+                  </For>
+                </Show>
               </Show>
             </>
           )}

@@ -461,6 +461,10 @@ export function newestDraft(messages: readonly EmailMessage[]): EmailMessage | u
   return messages.findLast((message) => message.draft === true);
 }
 
+export function editableDraft(message: EmailMessage | undefined): EmailMessage | undefined {
+  return message && message.attachments.length === 0 && !message.truncated ? message : undefined;
+}
+
 export function validAddresses(list: readonly string[]): string[] {
   return list.filter((part) => isEmailAddress(part));
 }

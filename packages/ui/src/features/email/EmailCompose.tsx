@@ -450,12 +450,11 @@ export function composeContent(
   base: { accountId: string; from: string; cc: readonly string[] },
   draft: EmailDraft,
 ): EmailDraftContent | null {
-  const to = validAddresses(draft.to);
-  if (to.length === 0 && base.cc.length === 0 && draft.subject === "" && draft.text.trim() === "") return null;
+  if (draft.to.length === 0 && base.cc.length === 0 && draft.subject === "" && draft.text.trim() === "") return null;
   return {
     accountId: base.accountId,
     from: base.from,
-    to,
+    to: validAddresses(draft.to),
     cc: [...base.cc],
     subject: draft.subject,
     text: draft.text,

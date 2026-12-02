@@ -82,9 +82,8 @@ export const composeMessage = Effect.fn("EmailSend.compose")(function* (
   account: StoredEmailAccount,
   input: ComposeInput,
   reply: ReplyHeaders | null,
-  knownId: string | null = null,
 ) {
-  const messageId = knownId ?? `<${randomUUID()}@${domainOf(input.from) || "localhost"}>`;
+  const messageId = `<${randomUUID()}@${domainOf(input.from) || "localhost"}>`;
   const composer = new MailComposer({
     from: { name: account.name, address: input.from },
     to: input.to,
