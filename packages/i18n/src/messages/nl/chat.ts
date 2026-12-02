@@ -106,6 +106,7 @@ export const messages = {
   "chat.awaiting.state.working": "Bezig",
   "chat.awaiting.state.replied": "Geantwoord",
   "chat.awaiting.state.failed": "Mislukt",
+  "chat.awaiting.state.interrupted": "Onderbroken",
   "chat.awaiting.state.stopped": "Gestopt",
   "chat.awaiting.readsNext": "{name} leest het hierna",
   "chat.awaiting.working": "{name} is bezig",

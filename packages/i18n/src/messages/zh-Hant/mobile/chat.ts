@@ -542,6 +542,7 @@ export const messages = {
   "mobile.chat.queue.replyState.working": "處理中",
   "mobile.chat.queue.replyState.replied": "已回覆",
   "mobile.chat.queue.replyState.failed": "失敗",
+  "mobile.chat.queue.replyState.interrupted": "已中斷",
   "mobile.chat.queue.repliesReadNext": "{name} 接下來會讀取這些回覆。",
   "mobile.chat.queue.repliesWaitForAll": "所有協作助手都完成後，{name} 才會讀取這些回覆。",
   "mobile.chat.queue.repliesHide": "隱藏該清單",

@@ -566,6 +566,7 @@ export const messages = {
   "mobile.chat.queue.replyState.working": "עובד",
   "mobile.chat.queue.replyState.replied": "השיב",
   "mobile.chat.queue.replyState.failed": "נכשל",
+  "mobile.chat.queue.replyState.interrupted": "נקטע",
   "mobile.chat.queue.repliesReadNext": "{name} קורא את התשובות בהמשך.",
   "mobile.chat.queue.repliesWaitForAll": "{name} קורא את התשובות כשכל חברי הצוות יסיימו.",
   "mobile.chat.queue.repliesHide": "הסתרת הרשימה הזו",

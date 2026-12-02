@@ -64,6 +64,7 @@ const delivery = fields(
     editing: boolean,
     expectsReply: boolean,
     steerFallback: oneOf("provider-unsupported", "steer-failed"),
+    requestOutcome: oneOf("failed", "interrupted"),
   },
 );
 const welcome: AdminDecoder = (value) => {

@@ -106,6 +106,7 @@ export const messages = {
   "chat.awaiting.state.working": "กำลังทำงาน",
   "chat.awaiting.state.replied": "ตอบแล้ว",
   "chat.awaiting.state.failed": "ล้มเหลว",
+  "chat.awaiting.state.interrupted": "ถูกขัดจังหวะ",
   "chat.awaiting.state.stopped": "หยุดแล้ว",
   "chat.awaiting.readsNext": "{name} จะอ่านเป็นลำดับถัดไป",
   "chat.awaiting.working": "{name} กำลังทำงาน",
