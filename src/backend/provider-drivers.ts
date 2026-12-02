@@ -92,7 +92,11 @@ import type {
   McpToolRuntimeSource,
 } from "./mcp-provider-shapes";
 import { MuseAgentClient } from "./muse-client";
-import { openCodeAgentDefaultsEnv, openCodeUserConfigHasMediaSetup } from "./opencode-agent-defaults";
+import {
+  openCodeAgentDefaultsEnv,
+  openCodeUserConfigHasMediaSetup,
+  openCodeUserExperimental,
+} from "./opencode-agent-defaults";
 import {
   CUSTOM_ENDPOINT_SILENCE_MS,
   type CustomProviderSource,
@@ -925,7 +929,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
               confinement ? "confined" : "provider-asks",
             ),
             ...openCodeConfigEnv(
-              openCodeAgentConfig(mediaSignIn),
+              openCodeAgentConfig(mediaSignIn, openCodeUserExperimental(processEnv)),
               openCodeEndpoints(context),
               context.apiKey("opencode"),
             ),

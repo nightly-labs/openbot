@@ -48,6 +48,11 @@ export function acpPlanSteps(entries: unknown): PlanUpdateStep[] {
   );
 }
 
+export function acpToolPlanSteps(rawOutput: unknown): PlanUpdateStep[] | null {
+  if (!isRecord(rawOutput) || !isRecord(rawOutput.metadata) || !Array.isArray(rawOutput.metadata.todos)) return null;
+  return acpPlanSteps(rawOutput.metadata.todos.filter((todo) => !isRecord(todo) || todo.status !== "cancelled"));
+}
+
 export interface ClaudePlanState {
   steps: Map<string, PlanUpdateStep>;
   creates: Set<string>;

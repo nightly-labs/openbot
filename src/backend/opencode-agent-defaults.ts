@@ -201,20 +201,35 @@ function configHasMediaSetup(text: string, paysForMedia: (provider: string) => b
   );
 }
 
+function userConfigFiles(env: NodeJS.ProcessEnv, home: string): string[] {
+  const userFile = env.OPENCODE_CONFIG?.trim();
+  return [
+    ...globalConfigFolders(env, home).flatMap((folder) => GLOBAL_CONFIG_FILES.map((name) => join(folder, name))),
+    ...(userFile ? [userFile] : []),
+  ];
+}
+
 export function openCodeUserConfigHasMediaSetup(
   env: NodeJS.ProcessEnv,
   paysForMedia: (provider: string) => boolean,
   home = homedir(),
 ): boolean {
-  const userFile = env.OPENCODE_CONFIG?.trim();
-  const files = [
-    ...globalConfigFolders(env, home).flatMap((folder) => GLOBAL_CONFIG_FILES.map((name) => join(folder, name))),
-    ...(userFile ? [userFile] : []),
-  ];
-  return files.some((file) => {
+  return userConfigFiles(env, home).some((file) => {
     const text = readTextOrNull(file);
     return text !== null && configHasMediaSetup(text, paysForMedia);
   });
+}
+
+const UserExperimental = Schema.Struct({ experimental: Schema.optional(Schema.JsonObject) });
+
+const decodeUserExperimental = Schema.decodeUnknownOption(Schema.fromJsonString(UserExperimental));
+
+export function openCodeUserExperimental(env: NodeJS.ProcessEnv, home = homedir()): Schema.JsonObject {
+  return userConfigFiles(env, home).reduce<Schema.JsonObject>((latest, file) => {
+    const text = readTextOrNull(file);
+    const config = text === null ? Option.none() : decodeUserExperimental(stripJsonc(text));
+    return Option.isSome(config) && config.value.experimental ? config.value.experimental : latest;
+  }, {});
 }
 
 function readTextOrNull(file: string): string | null {

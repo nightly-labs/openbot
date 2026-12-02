@@ -259,6 +259,7 @@ function openCodeFailureCause(error: unknown): CauseCode | null {
 }
 
 export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
+  planTool: "todowrite",
   sessionNotFound: (error, sessionId) =>
     error.code === -32602
       ? isRecord(error.data) &&
