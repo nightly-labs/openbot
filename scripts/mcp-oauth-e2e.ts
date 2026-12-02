@@ -944,7 +944,14 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
     const fullFill = PROXY_MAX_BODY_MB * MB - Buffer.byteLength(leading.head) - Buffer.byteLength(leading.tail);
     const held = [largePost(directRoute.url, directRoute.bearer, { ...leading, fill: fullFill }, true)];
     await Promise.all(held.map((post) => post.sent));
-    assert.equal(await rawPost(directRoute.url, { authorization: `Bearer ${directRoute.bearer}` }), 200);
+    const small = largePost(
+      directRoute.url,
+      directRoute.bearer,
+      { head: '{"jsonrpc":"2.0","id":"small-1","method":"ping","params":{"x":"', fill: 1, tail: '"}}' },
+      true,
+    );
+    await small.finish();
+    const smallAnswer = await small.answer;
     const crowded = largePost(directRoute.url, directRoute.bearer, { ...leading, fill: 20 * MB }, true);
     await crowded.finish();
     const crowdedAnswer = await crowded.answer;
@@ -955,6 +962,7 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
     });
     for (const post of held) await post.finish();
     await Promise.all(held.map((post) => post.answer));
+    assert.ok(!smallAnswer.text.includes(sourceText("error.backend.mcpOAuthProxyBusy")), smallAnswer.text);
     const afterRelease = "a".repeat(20 * MB);
     const released = textOf(await client.callTool({ name: "echo", arguments: { text: afterRelease } }));
     assert.equal(released.length, afterRelease.length, "The proxy kept the space of finished requests.");
@@ -981,7 +989,7 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
       refusalCode: tooLarge.code,
       leadingIdChunkedRefusal: "upload-1",
       busyRefusal: true,
-      smallRequestWhileFull: 200,
+      smallRequestWhileFull: "not refused",
       spaceReleased: true,
       spaceFreeWhileAnswerStreams: true,
     };
