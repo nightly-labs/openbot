@@ -92,8 +92,17 @@ function codexRoutesToAzure(config: unknown): boolean {
   return baseUrl !== undefined && baseUrl !== null && AZURE_ROUTE_MARKERS.some((marker) => baseUrl.includes(marker));
 }
 
+const WEB_SEARCH_FEATURES = ["web_search_request", "web_search_cached"] as const;
+
+function codexWebSearchChosen(config: unknown): boolean {
+  const features = getRecord(config, "features");
+  return (
+    getString(config, "web_search") !== null || WEB_SEARCH_FEATURES.some((feature) => features?.[feature] === true)
+  );
+}
+
 function codexKeepsHostedWebSearch(config: unknown): boolean {
-  return getString(config, "web_search") !== null || codexRoutesToOpenai(config) || codexRoutesToAzure(config);
+  return codexWebSearchChosen(config) || codexRoutesToOpenai(config) || codexRoutesToAzure(config);
 }
 
 export const readCodexKeepsHostedWebSearch = Effect.fn("Agent.readCodexKeepsHostedWebSearch")(function* (
