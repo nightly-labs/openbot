@@ -897,6 +897,13 @@ export function createConversationViewScope(props: ConversationProps) {
       };
     },
   );
+  const ownSendTimes = createMemo<ReadonlyMap<string, number>>((previous = new Map()) => {
+    const sent = currentPendingSends().flatMap((send) => {
+      const messageId = sentMessageId(send);
+      return messageId && !previous.has(messageId) ? [[messageId, Date.parse(send.createdAt)] as const] : [];
+    });
+    return sent.length ? new Map([...previous, ...sent]) : previous;
+  });
   const arrivalPlacedSendIds = createMemo(
     () =>
       new Set(
@@ -913,6 +920,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setComposerError: setScopedComposerError,
     pendingMessages,
     arrivalPlacedSendIds,
+    ownSendTimes,
     handedOverRowKeys,
     elements: {
       scrollElement: () => scrollElement,

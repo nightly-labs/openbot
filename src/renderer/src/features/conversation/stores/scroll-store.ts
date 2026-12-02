@@ -63,6 +63,7 @@ export interface ScrollStoreDeps {
   setComposerError: (error: string | null, targetOverride?: ConversationTarget) => void;
   pendingMessages: () => AgentMessage[];
   arrivalPlacedSendIds: () => ReadonlySet<string>;
+  ownSendTimes: () => ReadonlyMap<string, number>;
   handedOverRowKeys: () => ReadonlyMap<string, string>;
   elements: ScrollElements;
   sticky: ScrollStickyState;
@@ -255,7 +256,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     const placedIds = deps.arrivalPlacedSendIds();
     const placed = pending.filter((message) => placedIds.has(message.id));
     const drawn = [
-      ...placePendingByArrival(rows, placed, rowArrivals),
+      ...placePendingByArrival(rows, placed, rowArrivals, deps.ownSendTimes()),
       ...pending.filter((message) => !placedIds.has(message.id)),
     ];
     return held.size === 0 ? drawn : drawn.filter((message) => !held.has(message.id));
@@ -577,11 +578,13 @@ function placePendingByArrival(
   rows: AgentMessage[],
   pending: readonly AgentMessage[],
   arrivals: ReadonlyMap<string, number>,
+  ownSendTimes: ReadonlyMap<string, number>,
 ): AgentMessage[] {
   const firstPending = pending[0];
   if (!firstPending) return rows;
   const sentAt = (message: AgentMessage) => Date.parse(message.createdAt ?? "");
-  const arrivedAt = (row: AgentMessage) => (row.author === "you" ? 0 : (arrivals.get(row.id) ?? 0));
+  const arrivedAt = (row: AgentMessage) =>
+    row.author === "you" ? (ownSendTimes.get(row.id) ?? 0) : (arrivals.get(row.id) ?? 0);
   const firstSentAt = sentAt(firstPending);
   const later = rows.findLastIndex((row) => !(arrivedAt(row) >= firstSentAt)) + 1;
   const laterRows = rows.slice(later);
