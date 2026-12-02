@@ -253,6 +253,13 @@ export class QueueControls {
     busyModeSteer = false,
   ) {
     const agent = yield* this.#store.existing(input.agentId).pipe(toQueueOperationFailed);
+    const queued = this.#mailbox.getDelivery(input.deliveryId);
+    if (queued) {
+      const threadId = this.#hooks.taskThreadId(input.deliveryId) ?? agent.threadId;
+      yield* this.#checkPdfPasswords(
+        promptAttachments(queued, this.#conversation.ensureSnapshot(agent.id, threadId).messages),
+      );
+    }
     const { client, session, snapshot, context, turnId, routineTurn, publicThreadId, turnModel } = yield* queueStep(
       () => {
         const client = this.#providers.requireReadyClientForAgent(agent);
@@ -299,7 +306,6 @@ export class QueueControls {
     yield* this.#mailbox.markSteering(input.deliveryId, turnId).pipe(toQueueOperationFailed);
     this.#mailboxSync.emitQueue(agent.id);
     const note = steerNoteFor(providerForAgent(agent), context.delivery.sender, context.delivery.text);
-    yield* this.#checkPdfPasswords(promptAttachments(context, snapshot.messages));
     const routineRun =
       context.delivery.sender.kind === "routine" ? this.#routines.runForDelivery(input.deliveryId) : null;
     const turnDeliveries = this.#mailbox
