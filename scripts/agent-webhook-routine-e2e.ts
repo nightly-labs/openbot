@@ -182,6 +182,10 @@ const report: {
     statuses: Record<string, number>;
     activity: EventActivity[];
   };
+  agentMail?: {
+    statuses: Record<string, number>;
+    activity: EventActivity[];
+  };
   agentKey?: {
     name: string;
     answer: unknown;
@@ -638,6 +642,47 @@ try {
   pass(
     "The sender's secret is not in the chat",
     !JSON.stringify((await runCauseEffect(agents.readConversation(agent.id))).messages).includes(rawSecret),
+  );
+
+  const agentMailSecret = randomBytes(24).toString("hex");
+  await Effect.runPromise(events.setSecret({ owner, id: result.routineId, secret: agentMailSecret }));
+  const agentMailBody = new TextEncoder().encode(
+    JSON.stringify({
+      type: "event",
+      event_type: "message.received",
+      event_id: "evt_e2e",
+      message: { subject: "Invoice" },
+      thread: { message_count: 1 },
+    }),
+  );
+  const agentMailStatuses: Record<string, number> = {};
+  for (const eventType of ["message.received", "event", "message.sent"]) {
+    await callTool(`agentmail ${eventType}`, agent.id, {
+      __tool: "update_webhook_routine",
+      routineId: result.routineId,
+      eventType,
+      filters: [],
+    });
+    agentMailStatuses[eventType] = (await deliverStandard(agentMailSecret, agentMailBody)).status;
+  }
+  const agentMailActivity = await Effect.runPromise(events.listActivity({ owner, routineId: result.routineId }));
+  report.agentMail = { statuses: agentMailStatuses, activity: agentMailActivity };
+  const [otherNameReceipt, typeReceipt, eventTypeReceipt] = agentMailActivity;
+  pass(
+    "A routine for message.received starts on an AgentMail body with type event",
+    agentMailStatuses["message.received"] === 202 &&
+      eventTypeReceipt?.status === "started" &&
+      eventTypeReceipt.eventType === "event",
+  );
+  pass(
+    "A routine that matches the body's type still starts",
+    agentMailStatuses.event === 202 && typeReceipt?.status === "started",
+  );
+  pass(
+    "A routine for another event name ignores the AgentMail body",
+    agentMailStatuses["message.sent"] === 202 &&
+      otherNameReceipt?.status === "ignored" &&
+      otherNameReceipt.reason === "event-type",
   );
 
   const ownKey = async () =>
