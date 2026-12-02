@@ -60,6 +60,6 @@ function receiveGrant(
           ? { status: 200, message: "error.mcp.redirectSignedIn" }
           : { status: 400, message: "error.mcp.redirectNotSaved" },
     );
-  if (!delivered) return { status: 400, message: "error.mcp.redirectNoSignIn" };
+  if (!delivered) return { status: 400, message: "error.mcp.redirectNotWaiting" };
   return { status: 200, message: delivered === "relayed" ? "error.mcp.redirectRelayed" : "error.mcp.redirectSignedIn" };
 }

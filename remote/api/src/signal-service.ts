@@ -1173,6 +1173,10 @@ export class SignalService {
     );
   }
 
+  retryIngressHomeSoon(route: IngressRoute): void {
+    this.#queue.retryLocateSoon(queueRouteKey(route.platform, ingressRouteKey(route)));
+  }
+
   readonly locateIngressHome = Effect.fn("Signal.locateIngressHome")(function* (
     this: SignalService,
     route: IngressRoute,

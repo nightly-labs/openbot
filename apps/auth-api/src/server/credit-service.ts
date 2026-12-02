@@ -76,6 +76,7 @@ type CreditReturnTarget = "desktop" | "web";
 
 export interface CreditServiceOptions {
   database: D1Database;
+  billing: D1Database;
   stripe: StripeClient;
   secretKey: string;
   countryRequired: boolean;
@@ -96,9 +97,19 @@ interface ServerRow {
   server_id: string;
   name: string;
   role: string;
+}
+
+interface ServerBalanceRow {
+  server_id: string;
   balance_tenths: number;
   expiring_tenths: number;
   expiring_at: number | null;
+}
+
+interface FulfilAccountRow {
+  known: number;
+  live: number;
+  email: string | null;
 }
 
 interface LockedCurrencyRow {
@@ -178,24 +189,34 @@ function returnUrl(origin: string, target: CreditReturnTarget): string {
   return `${origin}/billing/return?kind=credits`;
 }
 
-type CreditStateRow = LockedCurrencyRow | WalletRow | ServerRow;
+type CreditStateRow = LockedCurrencyRow | ServerRow;
 
-function serverWalletsStatement(database: D1Database, userId: string, now: number) {
+function serverWalletsStatement(database: D1Database, userId: string) {
   return database
     .prepare(
       `SELECT h.host_id AS server_id, h.name AS name,
-              CASE WHEN h.owner_user_id = ?1 THEN 'owner' ELSE m.role END AS role,
-              ${availableTenthsSql("server_id", "h.host_id")} AS balance_tenths,
-              ${expiringGrantsSql("server_id", "h.host_id", "?2")}
+              CASE WHEN h.owner_user_id = ?1 THEN 'owner' ELSE m.role END AS role
          FROM remote_hosts h
          JOIN remote_memberships m ON m.host_id = h.host_id AND m.user_id = ?1 AND m.status = 'active'
         ORDER BY h.owner_user_id = ?1 DESC, h.name COLLATE NOCASE, h.host_id`,
     )
-    .bind(userId, now);
+    .bind(userId);
+}
+
+function serverBalancesStatement(billing: D1Database, serverIds: readonly string[], now: number) {
+  return billing
+    .prepare(
+      `SELECT value AS server_id,
+              ${availableTenthsSql("server_id", "value")} AS balance_tenths,
+              ${expiringGrantsSql("server_id", "value", "?2")}
+         FROM json_each(?1)`,
+    )
+    .bind(JSON.stringify(serverIds), now);
 }
 
 export class CreditService {
   readonly #database: D1Database;
+  readonly #billing: D1Database;
   readonly #stripe: StripeClient;
   readonly #secretKey: string;
   readonly #countryRequired: boolean;
@@ -207,13 +228,14 @@ export class CreditService {
 
   constructor(options: CreditServiceOptions) {
     this.#database = options.database;
+    this.#billing = options.billing;
     this.#stripe = options.stripe;
     this.#secretKey = options.secretKey;
     this.#countryRequired = options.countryRequired;
     this.#now = options.now;
     this.#ensureCustomer = options.ensureCustomer;
     this.#analytics = options.analytics ?? NO_ACCOUNT_ANALYTICS;
-    this.#audit = new CreditAudit(options.database, options.now);
+    this.#audit = new CreditAudit(options.database, options.billing, options.now);
     this.#onPurchase = options.onPurchase ?? null;
   }
 
@@ -224,22 +246,33 @@ export class CreditService {
   ): Effect.fn.Return<CreditsState, Failure> {
     const now = this.#now();
     const replicaServers = serverReads === "replica";
-    const [[lockedRows, personalRows, batchedRows], replicaRows] = yield* Effect.all(
+    const [[lockedRows, batchedRows], replicaRows, personalRow] = yield* Effect.all(
       [
         billingCall(() =>
           this.#database.batch<CreditStateRow>([
             lockedCurrencyStatement(this.#database, userId),
-            personalWalletStatement(this.#database, userId, now),
-            ...(replicaServers ? [] : [serverWalletsStatement(this.#database, userId, now)]),
+            ...(replicaServers ? [] : [serverWalletsStatement(this.#database, userId)]),
           ]),
         ),
         replicaServers
-          ? billingCall(() => serverWalletsStatement(replicaD1(this.#database), userId, now).all<CreditStateRow>())
+          ? billingCall(() => serverWalletsStatement(replicaD1(this.#database), userId).all<CreditStateRow>())
           : Effect.succeed(null),
+        billingCall(() => personalWalletStatement(this.#billing, userId, now).first<WalletRow>()),
       ],
       { concurrency: "unbounded" },
     );
-    const rows = replicaRows ?? batchedRows;
+    const hosts = (replicaRows ?? batchedRows)?.results.flatMap((row) => ("server_id" in row ? [row] : [])) ?? [];
+    const balances =
+      hosts.length === 0
+        ? []
+        : (yield* billingCall(() =>
+            serverBalancesStatement(
+              replicaServers ? replicaD1(this.#billing) : this.#billing,
+              hosts.map((host) => host.server_id),
+              now,
+            ).all<ServerBalanceRow>(),
+          )).results;
+    const balanceOf = new Map(balances.map((row) => [row.server_id, row]));
     const lockedRow = lockedRows?.results[0];
     const locked = lockedRow && "currency" in lockedRow ? lockedCurrencyOf(lockedRow) : null;
     const prices = yield* this.#prices().pipe(Effect.orElseSucceed(() => new Map<string, StripePrice>()));
@@ -252,23 +285,19 @@ export class CreditService {
         }),
     );
     const currency = locked ?? (currencies.includes("eur") ? "eur" : (currencies[0] ?? "eur"));
-    const batchedPersonal = personalRows?.results[0];
-    const personal =
-      batchedPersonal && "welcome_issued" in batchedPersonal && batchedPersonal.welcome_issued === 1
-        ? batchedPersonal
-        : yield* this.#personalAfterWelcome(userId);
+    const personal = personalRow?.welcome_issued === 1 ? personalRow : yield* this.#personalAfterWelcome(userId);
     const balanceTenths = Math.max(0, personal?.balance_tenths ?? 0);
-    const servers: CreditServerWallet[] = (rows?.results ?? []).flatMap((row) => {
-      if (!("server_id" in row)) return [];
+    const servers: CreditServerWallet[] = hosts.flatMap((row) => {
       if (!isOneOf(SERVER_ROLES, row.role)) return [];
-      const walletTenths = Math.max(0, row.balance_tenths);
+      const balance = balanceOf.get(row.server_id) ?? { balance_tenths: 0, expiring_tenths: 0, expiring_at: null };
+      const walletTenths = Math.max(0, balance.balance_tenths);
       const wallet: CreditServerWallet = {
         serverId: row.server_id,
         name: row.name,
         role: row.role,
         balance: creditsFromTenths(walletTenths),
       };
-      const expiring = creditExpiring(row, walletTenths);
+      const expiring = creditExpiring(balance, walletTenths);
       if (expiring) wallet.expiring = expiring;
       return [wallet];
     });
@@ -287,7 +316,7 @@ export class CreditService {
   }).bind(this);
 
   activity(userId: string): Effect.Effect<CreditActivity, Failure> {
-    return creditActivity(this.#database, userId);
+    return creditActivity(this.#database, this.#billing, userId);
   }
 
   createCheckout(input: CreditCheckoutInput): Effect.Effect<{ url: string }, Failure> {
@@ -345,7 +374,7 @@ export class CreditService {
       }),
     );
     yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare(
           `INSERT OR IGNORE INTO credit_purchases(
              checkout_session_id, user_id, server_id, credits, currency, status, created_at, updated_at
@@ -403,35 +432,23 @@ export class CreditService {
     const sourceId = toServer ? userId : request.serverId;
     const tenths = creditTenths(request.credits);
     yield* billingCall(() =>
-      this.#database.batch([
-        this.#database
+      this.#billing.batch([
+        this.#billing
           .prepare(
             `INSERT INTO credit_ledger(
                entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
              )
              SELECT ?1, ?2, ?3, ?4, 'transfer', ?5, ?6, ?7
-              WHERE ${paidTenthsSql(sourceColumn, "?8")} - ${overdueGrantTenthsSql(sourceColumn, "?8", "?7")} >= ?9
-                AND ${ownedServerSql("?10", "?5")}`,
+              WHERE ${paidTenthsSql(sourceColumn, "?8")} - ${overdueGrantTenthsSql(sourceColumn, "?8", "?7")} >= ?9`,
           )
-          .bind(
-            debitId,
-            source.user,
-            source.server,
-            -tenths,
-            userId,
-            transferId,
-            now,
-            sourceId,
-            tenths,
-            request.serverId,
-          ),
-        this.#database
+          .bind(debitId, source.user, source.server, -tenths, userId, transferId, now, sourceId, tenths),
+        this.#billing
           .prepare(moveGrantsSql(movedGrantsSql("?8"), { user: "?5", server: "?6", transfer: "?7", now: "?8" }))
           .bind(source.user, source.server, tenths, debitId, target.user, target.server, transferId, now),
-        this.#database
+        this.#billing
           .prepare(consumeGrantsSql(movedGrantsSql("?5")))
           .bind(source.user, source.server, tenths, debitId, now),
-        this.#database
+        this.#billing
           .prepare(
             `INSERT INTO credit_ledger(
                entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
@@ -443,7 +460,7 @@ export class CreditService {
       ]),
     );
     const moved = yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare("SELECT 1 AS moved FROM credit_ledger WHERE entry_id = ?")
         .bind(debitId)
         .first<{ moved: number }>(),
@@ -499,7 +516,12 @@ export class CreditService {
         ...(attempt.multiUse === undefined ? {} : { multiUse: attempt.multiUse }),
       });
     };
-    const redeemed = yield* redeemCreditCode(this.#database, this.#now(), { userId, sourceIp, request, report });
+    const redeemed = yield* redeemCreditCode(this.#database, this.#billing, this.#now(), {
+      userId,
+      sourceIp,
+      request,
+      report,
+    });
     return { credits: redeemed.credits, state: yield* this.getState(userId) };
   }).bind(this);
 
@@ -522,7 +544,7 @@ export class CreditService {
     const reversal = paymentReversal(event);
     if (!reversal || (reversal.type !== "payment_refunded" && reversal.type !== "dispute_lost")) return;
     const purchase = yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare(
           `SELECT l.user_id, l.server_id, p.user_id AS buyer_id, p.credits, p.currency, p.amount
              FROM credit_purchases p
@@ -541,8 +563,9 @@ export class CreditService {
         : purchased;
     const column = walletColumn(purchase.server_id);
     const now = this.#now();
+    const holderKnown = purchase.user_id === null || (yield* this.#userExists(purchase.user_id));
     const reversed = yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare(
           `INSERT OR IGNORE INTO credit_ledger(
              entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
@@ -550,7 +573,7 @@ export class CreditService {
            SELECT ?1, ?2, ?3, -MIN(?4, balance), 'reversal', NULL, ?5, ?6
              FROM (SELECT ${paidTenthsSql(column, "?7")} AS balance)
             WHERE balance > 0 AND ?4 > 0
-              AND (?2 IS NULL OR EXISTS (SELECT 1 FROM users WHERE id = ?2))
+              AND ?8 = 1
            RETURNING amount_tenths`,
         )
         .bind(
@@ -561,6 +584,7 @@ export class CreditService {
           reversal.objectId,
           now,
           walletId,
+          holderKnown ? 1 : 0,
         )
         .all<{ amount_tenths: number }>(),
     );
@@ -609,34 +633,52 @@ export class CreditService {
         : null;
     const currency = session.currency?.toLowerCase() ?? "eur";
     const now = this.#now();
+    const account = yield* billingCall(() =>
+      this.#database
+        .prepare(
+          `SELECT EXISTS (SELECT 1 FROM users WHERE id = ?1) AS known,
+                  EXISTS (SELECT 1 FROM remote_memberships WHERE host_id = ?2 AND status = 'active') AS live,
+                  (SELECT email FROM users WHERE id = ?1) AS email`,
+        )
+        .bind(target.userId, target.serverId)
+        .first<FulfilAccountRow>(),
+    );
+    const known = account?.known === 1 ? 1 : 0;
+    const live = account?.live === 1 ? 1 : 0;
     const [, credited] = yield* billingCall(() =>
-      this.#database.batch([
-        this.#database
+      this.#billing.batch([
+        this.#billing
           .prepare(
             `INSERT INTO credit_purchases(
                checkout_session_id, user_id, server_id, credits, currency, amount, payment_intent_id, status,
                created_at, updated_at
              )
              SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'paid', ?8, ?8
-              WHERE EXISTS (SELECT 1 FROM users WHERE id = ?2)
+              WHERE ?9 = 1
              ON CONFLICT(checkout_session_id) DO UPDATE SET
                status = 'paid', amount = excluded.amount, payment_intent_id = excluded.payment_intent_id,
                updated_at = excluded.updated_at`,
           )
-          .bind(sessionId, target.userId, target.serverId, target.credits, currency, amount, paymentIntent, now),
-        this.#database
+          .bind(sessionId, target.userId, target.serverId, target.credits, currency, amount, paymentIntent, now, known),
+        this.#billing
           .prepare(
             `INSERT OR IGNORE INTO credit_ledger(
                entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
              )
-             SELECT ?1, CASE WHEN live THEN NULL ELSE ?2 END, CASE WHEN live THEN ?3 END, ?4, 'purchase', ?2, ?5, ?6
-               FROM (SELECT EXISTS (
-                      SELECT 1 FROM remote_memberships WHERE host_id = ?3 AND status = 'active'
-                    ) AS live)
-              WHERE EXISTS (SELECT 1 FROM users WHERE id = ?2)
+             SELECT ?1, CASE WHEN ?7 = 1 THEN NULL ELSE ?2 END, CASE WHEN ?7 = 1 THEN ?3 END, ?4, 'purchase', ?2, ?5, ?6
+              WHERE ?8 = 1
              RETURNING server_id`,
           )
-          .bind(`purchase:${sessionId}`, target.userId, target.serverId, creditTenths(target.credits), sessionId, now),
+          .bind(
+            `purchase:${sessionId}`,
+            target.userId,
+            target.serverId,
+            creditTenths(target.credits),
+            sessionId,
+            now,
+            live,
+            known,
+          ),
       ]),
     );
     const entry = credited?.results[0];
@@ -661,13 +703,10 @@ export class CreditService {
       ...(isBillingCurrency(currency) ? { currency, amount } : {}),
     });
     const onPurchase = this.#onPurchase;
-    if (!onPurchase || !isBillingCurrency(currency)) return;
-    const account = yield* billingCall(() =>
-      this.#database.prepare("SELECT email FROM users WHERE id = ?").bind(target.userId).first<{ email: string }>(),
-    ).pipe(Effect.catch(() => Effect.succeed(null)));
-    if (!account) return;
+    const email = account?.email ?? null;
+    if (!onPurchase || !isBillingCurrency(currency) || email === null) return;
     onPurchase({
-      email: account.email,
+      email,
       credits: target.credits,
       currency,
       amount,
@@ -681,7 +720,7 @@ export class CreditService {
     sessionId: string,
   ): Effect.fn.Return<void, Failure> {
     const expired = yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare(
           `UPDATE credit_purchases SET status = 'expired', updated_at = ?
             WHERE checkout_session_id = ? AND status = 'open'
@@ -706,10 +745,20 @@ export class CreditService {
     entryId: string,
   ): Effect.fn.Return<boolean, Failure> {
     const row = yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare("SELECT 1 AS present FROM credit_ledger WHERE entry_id = ?")
         .bind(entryId)
         .first<{ present: number }>(),
+    );
+    return row !== null;
+  });
+
+  readonly #userExists = Effect.fn("CreditService.userExists")(function* (
+    this: CreditService,
+    userId: string,
+  ): Effect.fn.Return<boolean, Failure> {
+    const row = yield* billingCall(() =>
+      this.#database.prepare("SELECT 1 AS present FROM users WHERE id = ?").bind(userId).first<{ present: number }>(),
     );
     return row !== null;
   });
@@ -743,10 +792,15 @@ export class CreditService {
     this: CreditService,
     userId: string,
   ): Effect.fn.Return<WalletRow | null, Failure> {
-    yield* new CreditGrants({ database: this.#database, now: this.#now, analytics: this.#analytics })
+    yield* new CreditGrants({
+      database: this.#database,
+      billing: this.#billing,
+      now: this.#now,
+      analytics: this.#analytics,
+    })
       .issueWelcome(userId)
       .pipe(Effect.orElseSucceed(() => false));
-    return yield* billingCall(() => personalWalletStatement(this.#database, userId, this.#now()).first<WalletRow>());
+    return yield* billingCall(() => personalWalletStatement(this.#billing, userId, this.#now()).first<WalletRow>());
   });
 
   readonly #prices = Effect.fn("CreditService.prices")(function* (
@@ -782,8 +836,8 @@ function lockedCurrencyOf(row: LockedCurrencyRow): BillingCurrency | null {
   return isBillingCurrency(row.currency) ? row.currency : null;
 }
 
-function personalWalletStatement(database: D1Database, userId: string, now: number): D1PreparedStatement {
-  return database
+function personalWalletStatement(billing: D1Database, userId: string, now: number): D1PreparedStatement {
+  return billing
     .prepare(
       `SELECT ${availableTenthsSql("user_id", "?1")} AS balance_tenths,
               ${welcomeTenthsSql("user_id", "?1")} AS welcome_tenths,

@@ -300,6 +300,8 @@ export const messages = {
     "تلقى {provider} النتائج من زملائه، ثم أنهى الدور بدون إجابة. اطلب من الوكيل أن يتابع.",
   "error.provider.noAnswerAfterSteps":
     "نفّذ {provider} بعض الخطوات، ثم أنهى الدور بدون إجابة. اسأل الوكيل عمّا فعله قبل أن ترسل الطلب نفسه مرة أخرى.",
+  "error.provider.stepsWithoutAnswer":
+    "نفّذ {provider} بعض الخطوات لكنه لم يُجب. اسأل الوكيل عمّا فعله قبل أن تحاول مرة أخرى.",
   "error.provider.acpRefusedNoReason": "توقف {provider} بدون إجابة. أرسل الرسالة مرة أخرى.",
   "error.provider.channelNoAnswer":
     "أنهى {provider} الدور بدون إجابة. في القناة، انقر على «متابعة» لتشغيل المهمة مرة أخرى، أو على «إعادة الإسناد» لإعطائها لعضو آخر.",
@@ -367,6 +369,8 @@ export const messages = {
     "تعذّر على Cursor الاتصال بخادمه باستخدام تسجيل دخولك. تحقّق من اتصالك بالإنترنت، ثم سجّل الدخول إلى Cursor مرة أخرى.",
   "error.provider.cursorNoModels":
     "لم يرسل Cursor قائمة النماذج. اختر «اتصال» لتسجيل الدخول إلى Cursor مرة أخرى. إذا بقيت هذه الرسالة، فتحقق من أن خطة Cursor تتضمن نماذج.",
+  "error.provider.geminiNoModels":
+    "لم يرسل Gemini قائمة النماذج. اختر «اتصال» لتسجيل الدخول باستخدام Google مرة أخرى. إذا بقيت هذه الرسالة، فتحقق من أن حسابك في Google يمكنه استخدام Gemini.",
   "error.provider.clineArchivePath": "يحتوي أرشيف Cline على مسار غير متوقع.",
   "error.provider.clinePackageMismatch": "لا تطابق حزمة Cline كتالوج بيئات التشغيل.",
   "error.provider.clineChecksum": "عدم تطابق المجموع الاختباري لبيئة تشغيل Cline.",
@@ -394,6 +398,8 @@ export const messages = {
     "سجّل الدخول باستخدام Nous Portal، أو شغّل `hermes setup` في نافذة طرفية، لاستخدام Hermes.",
   "error.provider.hermesTurnFailed":
     "لم يتمكن Hermes من إنهاء هذا الدور. إذا ذكر ردّه سببًا، فاتبع ما يقوله. وإلا فقد يكون أحد خوادم MCP لهذا الوكيل غير متاح: تحقق منه في المتجر، التطبيقات، ثم أرسل رسالتك مرة أخرى.",
+  "error.provider.hermesProviderFailed":
+    "لم يتمكن Hermes من إنهاء هذا الدور لأن مزوّد النموذج أعاد خطأً. اتبع ما تقوله رسالة المزوّد أدناه، أو اختر نموذجًا آخر لهذا الوكيل، ثم أرسل رسالتك مرة أخرى.\n{detail}",
   "error.provider.hermesRefused":
     "رفض Hermes هذه الرسالة قبل أن تبدأ. أرسلها مرة أخرى. إذا رفض Hermes كل رسالة، فأعد تشغيل OpenBot على الكمبيوتر الذي يشغّل هذا الوكيل.",
   "error.provider.hermesConnectionLost":
@@ -457,6 +463,8 @@ export const messages = {
     "لم يعثر Claude Code على الجلسة المحفوظة لهذه الدردشة. بدأ OpenBot جلسة Claude Code جديدة بسجل الدردشة. أعد المحاولة.",
   "error.provider.opencodeSessionMissing":
     "لم يعثر OpenCode على الجلسة المحفوظة لهذه الدردشة. بدأ OpenBot جلسة OpenCode جديدة بسجل الدردشة. أعد المحاولة.",
+  "error.provider.sessionTurnLimit":
+    "تسمح خدمة النموذج بعدد محدد فقط من الأدوار في الجلسة الواحدة، وقد وصلت هذه الدردشة إليه. بدأ OpenBot جلسة {provider} جديدة بسجل الدردشة. أعد المحاولة.",
   "error.provider.grokSignIn": "شغّل `grok login` أو عيّن XAI_API_KEY لاستخدام Grok.",
   "error.provider.acpSignInNoStart": "لم يبدأ المزوّد، لذلك لم يبدأ تسجيل الدخول. حاول مرة أخرى، أو أعد تشغيل OpenBot.",
   "error.provider.acpSignInTimedOut": "انتهت مهلة تسجيل الدخول.",
@@ -533,6 +541,7 @@ export const messages = {
   "error.provider.useSettingsReadOnly": "تتعذّر قراءة إعدادات المزوّد المحفوظة. حدّث OpenBot قبل تغييرها.",
   "error.provider.useChangeFailed": "تعذّر على OpenBot تغيير إعداد المزوّد.",
   "error.provider.accountsUnsupported": "لا يقبل {provider} إلا حسابًا واحدًا.",
+  "error.provider.accountPoolUnsupported": "لا يمكن لـ {provider} توزيع الوكلاء على عدة حسابات. اختر حساب كل وكيل.",
   "error.provider.accountNeedsConnection": "اربط {provider} قبل إضافة حساب آخر.",
   "error.provider.usageResetUnsupported": "لا يستطيع {provider} إعادة تعيين حدود الاستخدام.",
   "error.provider.signOutUnsupported": "لا يستطيع OpenBot فصل تسجيل الدخول إلى {provider}.",
@@ -570,6 +579,7 @@ export const messages = {
   "error.provider.acpModelNotOffered":
     "لا يوفّر {provider} النموذج {model} الآن. اختر نموذجًا آخر لهذا الوكيل، ثم حاول مرة أخرى.",
   "error.provider.piStopped": "Pi لا يعمل. اربط Pi وأعد المحاولة.",
+  "error.provider.piStartTimeout": "استغرق {provider} وقتًا طويلًا جدًا للبدء. أعد تشغيل {provider} لإعادة المحاولة.",
   "error.provider.piSessionMissing": "ملف جلسة Pi غير متاح على هذا الحاسوب.",
   "error.provider.piResumeCancelled": "ألغى Pi استئناف الجلسة. أعد المحاولة.",
   "error.provider.piSessionIdentity": "أرجع Pi جلسة مختلفة. لم تُستبدل الجلسة المحفوظة.",
