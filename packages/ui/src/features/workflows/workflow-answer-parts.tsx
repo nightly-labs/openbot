@@ -84,9 +84,16 @@ export function CheckOffer(props: { id: string; locked: boolean }) {
   const offered = () =>
     board.catalogs().answers === true &&
     !props.locked &&
-    board.answerNames(props.id).length > 0 &&
-    (open() || check().trim() === "");
+    (open() || check().trim() === "") &&
+    board.answerNames(props.id).length > 0;
   let trigger: HTMLButtonElement | undefined;
+  let node: HTMLElement | null = null;
+  const keepFocus = () => {
+    const active = document.activeElement;
+    const kept = active !== null && active !== document.body && active.isConnected;
+    if (kept && active.closest(".wfn-answer-popover") === null) return;
+    (trigger?.isConnected ? trigger : node)?.focus({ preventScroll: true });
+  };
   return (
     <Show when={offered()}>
       <Button
@@ -98,7 +105,10 @@ export function CheckOffer(props: { id: string; locked: boolean }) {
         ref={(element: HTMLButtonElement) => {
           trigger = element;
         }}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          node = trigger?.closest<HTMLElement>("[data-node-id]") ?? null;
+          setOpen((current) => !current);
+        }}
       >
         <ListChecks aria-hidden="true" />
         {t("workflow.check.offer")}
@@ -108,8 +118,12 @@ export function CheckOffer(props: { id: string; locked: boolean }) {
         field={WORKFLOW_CHECK_FIELD}
         locked={props.locked}
         open={open()}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) requestAnimationFrame(keepFocus);
+        }}
         anchor={() => trigger}
+        focusField
       />
     </Show>
   );
@@ -122,6 +136,7 @@ function AnswerPopover(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   anchor: () => HTMLElement | undefined;
+  focusField?: boolean;
 }) {
   const board = useBoard();
   const { t } = useText();
@@ -140,6 +155,9 @@ function AnswerPopover(props: {
         <Popover.Content
           class="ui-popover-menu-surface wfn-popover wfn-answer-popover"
           data-wfn-portal=""
+          ref={(element: HTMLElement) => {
+            if (props.focusField) requestAnimationFrame(() => element.querySelector("textarea")?.focus());
+          }}
           onInteractOutside={(event) => {
             if (event.target instanceof Node && props.anchor()?.contains(event.target)) event.preventDefault();
           }}
