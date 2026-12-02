@@ -789,7 +789,7 @@ export class TurnLifecycle {
         ),
       );
     }
-    for (const threadId of endedChildren) this.#endCodexChild(threadId, "interrupted");
+    for (const threadId of endedChildren) this.#endCodexChild(threadId, "interrupted", true);
   }).bind(this);
 
   hasEnded(turnId: string): boolean {
@@ -4102,13 +4102,13 @@ export class TurnLifecycle {
       });
   }
 
-  #endCodexChild(childThreadId: string, turnStatus: string | null): void {
+  #endCodexChild(childThreadId: string, turnStatus: string | null, processEnded = false): void {
     const parent = this.#codexChildren.get(childThreadId);
     const answer = this.#codexChildAnswers.get(childThreadId);
     this.#codexChildAnswers.delete(childThreadId);
     if (!parent || this.#runningTurns.has(parent.turnId)) return;
     this.#codexChildren.delete(childThreadId);
-    this.#reportCodexChild(parent, childThreadId, turnStatus, answer);
+    this.#reportCodexChild(parent, childThreadId, turnStatus, answer, processEnded);
     const snapshot = this.#conversation.ensureSnapshot(parent.agentId, parent.threadId);
     const id = `${parent.turnId}:subagents`;
     const current =
@@ -4132,24 +4132,27 @@ export class TurnLifecycle {
     childThreadId: string,
     turnStatus: string | null,
     answer: string | undefined,
+    processEnded: boolean,
   ): void {
     const key = `${parent.agentId}\u0000${parent.threadId}`;
     const reports = this.#codexChildReports.get(key) ?? [];
     this.#codexChildReports.delete(key);
-    if (turnStatus !== "completed" && turnStatus !== "failed") return;
-    const text = answer?.trim() || "It gave no answer.";
-    reports.push(
-      `Subagent ${turnStatus}:\n${text.length > SUBAGENT_REPORT_ANSWER_LIMIT ? `${text.slice(0, SUBAGENT_REPORT_ANSWER_LIMIT)}\n${TASK_REPORT_CUT_MARK}` : text}`,
-    );
+    if (turnStatus === "completed" || turnStatus === "failed") {
+      const text = answer?.trim() || "It gave no answer.";
+      reports.push(
+        `Subagent ${turnStatus}:\n${text.length > SUBAGENT_REPORT_ANSWER_LIMIT ? `${text.slice(0, SUBAGENT_REPORT_ANSWER_LIMIT)}\n${TASK_REPORT_CUT_MARK}` : text}`,
+      );
+    } else if (!processEnded) return;
     const siblingsWork = [...this.#codexChildren.values()].some(
       (other) =>
         other.agentId === parent.agentId && other.threadId === parent.threadId && !this.#runningTurns.has(other.turnId),
     );
     if (siblingsWork) {
-      this.#codexChildReports.set(key, reports);
+      if (reports.length > 0) this.#codexChildReports.set(key, reports);
       return;
     }
     if (
+      reports.length === 0 ||
       this.#conversation.publicThreadId(parent.agentId, parent.threadId) !== this.#store.get(parent.agentId)?.threadId
     )
       return;
