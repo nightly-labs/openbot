@@ -1,5 +1,12 @@
 import { isKnownAgentProvider } from "@openbot/contracts/agent-providers";
-import type { AgentModelId, AgentProviderId, AgentReasoningEffort, UpdateAgentInput } from "@openbot/contracts/ipc";
+import {
+  type AgentModelId,
+  type AgentProviderId,
+  type AgentReasoningEffort,
+  configurableReasoningEfforts,
+  modelReasoningEffort,
+  type UpdateAgentInput,
+} from "@openbot/contracts/ipc";
 import { findModelOption } from "@openbot/ui/components/provider-accounts";
 import type {
   AgentRuntimeSettings,
@@ -15,7 +22,7 @@ export function runtimeSettingsEqual(left: AgentRuntimeSettings, right: AgentRun
   );
 }
 
-function isCompleteRuntimeSettingsPatch(updates: AgentRuntimeSettingsPatch): updates is AgentRuntimeSettings {
+function isCompleteRuntimeSettingsPatch(updates: AgentRuntimeSettingsPatch): boolean {
   return "provider" in updates && "model" in updates;
 }
 
@@ -153,19 +160,29 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
   ): Promise<boolean> {
     const option = findModelOption(deps.props.modelOptions, deps.props.agentStatus.providers, provider, model);
     if (!option) return false;
-    const preferred = preferredEffort ?? deps.settingsReasoning();
-    const reasoningEffort = option.supportedReasoningEfforts.includes(preferred)
-      ? preferred
-      : option.defaultReasoningEffort;
+    const previous = findModelOption(
+      deps.props.modelOptions,
+      deps.props.agentStatus.providers,
+      deps.settingsProvider(),
+      deps.settingsModel(),
+    );
+    const savedEffort = deps.settingsReasoning();
+    const preferred = previous ? modelReasoningEffort(previous, savedEffort) : savedEffort;
+    const selectedEffort = modelReasoningEffort(option, preferredEffort ?? preferred);
+    const reasoningEffort = selectedEffort ?? option.defaultReasoningEffort;
     deps.setSettingsProvider(provider);
     deps.setSettingsModel(model);
     deps.setSettingsReasoning(reasoningEffort);
     if (!persist) return true;
+    const updates = {
+      provider,
+      model,
+      ...(selectedEffort === undefined ? {} : { reasoningEffort: selectedEffort }),
+      ...(accountId === undefined ? {} : { providerAccountId: accountId }),
+    };
     const result = await saveRuntimeSettings(
       { provider, model, reasoningEffort },
-      accountId === undefined
-        ? { provider, model, reasoningEffort }
-        : { provider, model, reasoningEffort, providerAccountId: accountId },
+      updates,
       reportComposerError ? currentText().t("composer.error.changeModel") : null,
     );
     return result.saved;
@@ -187,7 +204,7 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
       deps.settingsProvider(),
       deps.settingsModel(),
     );
-    if (!option?.supportedReasoningEfforts.includes(effort)) return;
+    if (!configurableReasoningEfforts(option).includes(effort)) return;
     const settings = {
       provider: deps.settingsProvider(),
       model: deps.settingsModel(),

@@ -39,7 +39,7 @@ export interface AcpModel {
   id: string;
   name: string;
   description: string;
-  defaultReasoningEffort: string;
+  defaultReasoningEffort: string | undefined;
   supportedReasoningEfforts: string[];
   reasoningEffortConfigurable: boolean;
   reasoningEffortWireValues: Map<string, string>;
@@ -273,9 +273,7 @@ export class AcpConfiguration {
         ? reasoningFromConfig(response.configOptions, this.#effortCategories)
         : answeredEfforts.get(model.id);
       if (response && efforts) answeredEfforts.set(model.id, efforts);
-      probed.push(
-        efforts ? { ...model, ...efforts } : withoutEfforts ? model : { ...model, reasoningEffortConfigurable: true },
-      );
+      probed.push(efforts ? { ...model, ...efforts } : model);
     }
     if (selected !== opening) {
       yield* this.#requestBeforeEffect(
@@ -706,18 +704,17 @@ export function modelsFromSessionSetup(
     const defaultReasoningEffort =
       model.defaultReasoningEffort && supportedReasoningEfforts.includes(model.defaultReasoningEffort)
         ? model.defaultReasoningEffort
-        : supportedReasoningEfforts.includes(configReasoning.defaultReasoningEffort)
+        : configReasoning.defaultReasoningEffort &&
+            supportedReasoningEfforts.includes(configReasoning.defaultReasoningEffort)
           ? configReasoning.defaultReasoningEffort
-          : (supportedReasoningEfforts[0] ?? "medium");
+          : supportedReasoningEfforts[0];
     return {
       id: model.id,
       name: model.name,
       description: model.description ?? "Model discovered from ACP CLI through ACP.",
       defaultReasoningEffort,
       supportedReasoningEfforts,
-      reasoningEffortConfigurable:
-        model.usesModelReasoningEffort ??
-        (model.supportedReasoningEfforts ? true : configReasoning.reasoningEffortConfigurable),
+      reasoningEffortConfigurable: model.usesModelReasoningEffort ?? supportedReasoningEfforts.length > 0,
       reasoningEffortWireValues:
         reasoningEffortWireValues && reasoningEffortWireValues.size > 0
           ? reasoningEffortWireValues
@@ -752,16 +749,15 @@ function reasoningFromConfig(
 > {
   const thought = options.find((option) => isEffortOption(option, effortCategories));
   const wireValues = reasoningEffortWireValues(
-    thought && thought.type === "select" ? selectValues(thought).map((option) => option.value) : ["medium"],
+    thought?.type === "select" ? selectValues(thought).map((option) => option.value) : [],
   );
   const supported = [...wireValues.keys()];
-  const currentEffort =
-    thought && thought.type === "select" ? (normalizeEffort(thought.currentValue) ?? "medium") : "medium";
+  const currentEffort = thought?.type === "select" ? normalizeEffort(thought.currentValue) : null;
   return {
-    defaultReasoningEffort: supported.includes(currentEffort) ? currentEffort : (supported[0] ?? "medium"),
-    supportedReasoningEfforts: supported.length > 0 ? supported : ["medium"],
-    reasoningEffortConfigurable: thought?.type === "select" && supported.length > 0,
-    reasoningEffortWireValues: wireValues.size > 0 ? wireValues : new Map([["medium", "medium"]]),
+    defaultReasoningEffort: currentEffort && supported.includes(currentEffort) ? currentEffort : supported[0],
+    supportedReasoningEfforts: supported,
+    reasoningEffortConfigurable: supported.length > 0,
+    reasoningEffortWireValues: wireValues,
   };
 }
 
@@ -824,13 +820,14 @@ function availableModels(response: SessionSetupResponse): Array<{
     if (seen.has(id)) return [];
     seen.add(id);
     const metadata = isRecord(value._meta) ? value._meta : null;
-    const reasoningEffortValues = Array.isArray(metadata?.reasoningEfforts)
-      ? metadata.reasoningEfforts.filter(isRecord).flatMap((effort) => (isString(effort.value) ? [effort.value] : []))
+    const reasoningEffortValues = Array.isArray(metadata?.reasoningEfforts) ? metadata.reasoningEfforts : null;
+    const values = reasoningEffortValues
+      ? reasoningEffortValues.filter(isRecord).flatMap((effort) => (isString(effort.value) ? [effort.value] : []))
       : null;
-    const wireValues = reasoningEffortValues ? reasoningEffortWireValues(reasoningEffortValues) : null;
+    const wireValues = values ? reasoningEffortWireValues(values) : null;
     const supportedReasoningEfforts = wireValues ? [...wireValues.keys()] : null;
     const usesModelReasoningEffort =
-      metadata?.supportsReasoningEffort === false
+      metadata?.supportsReasoningEffort === false || reasoningEffortValues?.length === 0
         ? false
         : metadata?.supportsReasoningEffort === true || (supportedReasoningEfforts?.length ?? 0) > 0
           ? true
@@ -843,9 +840,9 @@ function availableModels(response: SessionSetupResponse): Array<{
         defaultReasoningEffort:
           metadata && isString(metadata.reasoningEffort) ? normalizeEffort(metadata.reasoningEffort) : null,
         supportedReasoningEfforts:
-          metadata?.supportsReasoningEffort === false
-            ? ["medium"]
-            : supportedReasoningEfforts && supportedReasoningEfforts.length > 0
+          usesModelReasoningEffort === false
+            ? []
+            : supportedReasoningEfforts?.length
               ? supportedReasoningEfforts
               : null,
         reasoningEffortWireValues: wireValues,

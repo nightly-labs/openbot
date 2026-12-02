@@ -3,6 +3,7 @@ import {
   type AgentModelChoice,
   type AgentStatus,
   type ClientAgentModelOption,
+  modelReasoningEffort,
   sameAgentModelChoice,
   type UpdateAgentInput,
 } from "@openbot/contracts/ipc";
@@ -59,7 +60,6 @@ export function usageLimitAskFrom(source: UsageLimitAskSource) {
     )
       return undefined;
     const agentId = agent.id;
-    const reasoningEffort = agent.reasoningEffort;
     const modelOf = (choiceProvider: string, model: string, accountId: string | null | undefined) =>
       source.modelOptions().find((option) => option.provider === choiceProvider && option.id === model) ??
       source
@@ -76,14 +76,14 @@ export function usageLimitAskFrom(source: UsageLimitAskSource) {
       rememberable: source.rememberable(),
       onSend: async (option, remember) => {
         const model = modelOf(option.choice.provider, option.choice.model, option.choice.providerAccountId);
+        const current = modelOf(provider, agent.model, agent.providerAccountId);
+        const previousEffort = current ? modelReasoningEffort(current, agent.reasoningEffort) : agent.reasoningEffort;
+        const reasoningEffort = modelReasoningEffort(model, previousEffort);
         await source.update(agentId, {
           provider: option.choice.provider,
           model: option.choice.model,
           providerAccountId: option.choice.providerAccountId ?? null,
-          reasoningEffort:
-            model && !model.supportedReasoningEfforts.includes(reasoningEffort)
-              ? model.defaultReasoningEffort
-              : reasoningEffort,
+          reasoningEffort: reasoningEffort ?? model?.defaultReasoningEffort ?? agent.reasoningEffort,
           leaveUsageLimit: true,
           ...(remember ? { backupModels: rememberedBackupModels(option.choice, backupModels) } : {}),
         });

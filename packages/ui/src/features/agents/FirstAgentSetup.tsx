@@ -14,6 +14,7 @@ import type {
   CustomProviderSummary,
   ProviderRuntimeStatus,
 } from "@openbot/contracts/ipc";
+import { modelReasoningEffort } from "@openbot/contracts/ipc";
 import type { AppTextKey, AppTranslate } from "@openbot/i18n";
 import { Button, Field, Input, Textarea } from "@openbot/ui";
 import { createSignal, For, onSettled, Show } from "solid-js";
@@ -25,6 +26,7 @@ import {
   type SupportedAvatarSilhouetteId,
 } from "../../bloub-avatar";
 import { ProviderModelPicker } from "../../components/ProviderModelPicker";
+import { findModelOption } from "../../components/provider-accounts";
 import { currentText, useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
 import { AgentAvatar } from "./AgentAvatar";
@@ -351,9 +353,9 @@ export function FirstAgentSetup(props: FirstAgentSetupProps) {
   }
 
   const modelOption = (provider: AgentProviderId, model: AgentModelId) =>
-    props.modelOptions?.find((option) => option.provider === provider && option.id === model);
+    findModelOption(props.modelOptions ?? [], props.agentStatus?.providers, provider, model);
   const reasoningEffort = () =>
-    props.value.reasoningEffort ?? modelOption(props.value.provider, props.value.model)?.defaultReasoningEffort;
+    modelReasoningEffort(modelOption(props.value.provider, props.value.model), props.value.reasoningEffort);
 
   function selectModel(
     model: AgentModelId,
@@ -361,13 +363,11 @@ export function FirstAgentSetup(props: FirstAgentSetupProps) {
     accountId?: string | null,
     effort?: AgentReasoningEffort,
   ): void {
-    const kept = effort ?? props.value.reasoningEffort;
     updateDraft({
       model,
       provider,
       providerAccountId: props.accountChoice ? (accountId ?? undefined) : undefined,
-      reasoningEffort:
-        kept && modelOption(provider, model)?.supportedReasoningEfforts.includes(kept) ? kept : undefined,
+      reasoningEffort: modelReasoningEffort(modelOption(provider, model), effort ?? reasoningEffort()),
     });
   }
 

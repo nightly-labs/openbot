@@ -923,6 +923,10 @@ text do not change. A released peer that saves an agent with the changed level r
 level. The WebRTC host peer sends the local request and the events socket with the peer's
 capabilities, so a relayed peer gets the same levels.
 
+A model with no configurable effort has an empty `supportedReasoningEfforts` list. The model
+response still requires a `defaultReasoningEffort` field, so the host sends `medium` in that field.
+Clients use the empty list to hide the setting.
+
 ### Context usage
 
 `context-usage-v1` carries how full the context window of each agent is, so a desktop joined to a

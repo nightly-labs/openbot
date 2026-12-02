@@ -235,10 +235,10 @@ try {
     [
       { id: "gemini-3.8-flash", efforts: ["low", "medium", "high"], configurable: true },
       { id: "gemini-3.1-pro", efforts: ["low", "high"], configurable: true },
-      { id: "gemini-2.5-flash-lite", efforts: ["medium"], configurable: false },
-      { id: "claude-sonnet-4-6", efforts: ["medium"], configurable: false },
-      { id: "claude-opus-4-6-thinking", efforts: ["medium"], configurable: false },
-      { id: "gpt-oss-120b-medium", efforts: ["medium"], configurable: false },
+      { id: "gemini-2.5-flash-lite", efforts: [], configurable: false },
+      { id: "claude-sonnet-4-6", efforts: [], configurable: false },
+      { id: "claude-opus-4-6-thinking", efforts: [], configurable: false },
+      { id: "gpt-oss-120b-medium", efforts: [], configurable: false },
     ],
     "The picker lists each family once, with its own efforts, and the Claude and GPT models.",
   );

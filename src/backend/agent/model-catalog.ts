@@ -130,9 +130,13 @@ export class ModelCatalog {
       const fallback = MODEL_METADATA_FALLBACKS.find(
         (candidate) => candidate.provider === client.provider && candidate.id === server.model,
       );
-      const efforts = (server?.supportedReasoningEfforts ?? [])
-        .map((item) => item.reasoningEffort)
-        .filter(isReasoningEffort);
+      const efforts =
+        server.reasoningEffortConfigurable === false
+          ? []
+          : (server.supportedReasoningEfforts?.map((item) => item.reasoningEffort).filter(isReasoningEffort) ??
+            fallback?.supportedReasoningEfforts ??
+            []);
+      const reportedDefault = server.defaultReasoningEffort ?? fallback?.defaultReasoningEffort;
       const name = modelDisplayName(
         catalog.modelName?.(server.model) || server.displayName?.trim() || fallback?.name || server.model,
       );
@@ -141,11 +145,12 @@ export class ModelCatalog {
         id: server.model,
         name,
         description: fallback?.description ?? `${providerLabel(client.provider)} model discovered from the local CLI.`,
-        defaultReasoningEffort: isReasoningEffort(server?.defaultReasoningEffort)
-          ? server.defaultReasoningEffort
-          : (fallback?.defaultReasoningEffort ?? "medium"),
-        supportedReasoningEfforts: efforts.length ? efforts : (fallback?.supportedReasoningEfforts ?? ["medium"]),
-        ...(server.reasoningEffortConfigurable === false ? { reasoningEffortConfigurable: false } : {}),
+        defaultReasoningEffort:
+          isReasoningEffort(reportedDefault) && efforts.includes(reportedDefault)
+            ? reportedDefault
+            : (efforts[0] ?? "medium"),
+        supportedReasoningEfforts: efforts,
+        ...(efforts.length === 0 ? { reasoningEffortConfigurable: false } : {}),
         ...(isOlderListing(server, serverModels) ? { listing: "older" as const } : {}),
         ...catalog.modelFields?.(server),
       });

@@ -18,12 +18,14 @@ import type {
 import {
   agentProviderCliName,
   agentProviderName,
+  configurableReasoningEfforts,
   customAgentIdOfModel,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   defaultProviderModel,
   isCustomProviderHarness,
   isReasoningEffort,
+  modelReasoningEffort,
   PICKER_PROVIDERS,
   providerDisplayName,
 } from "@openbot/contracts/ipc";
@@ -504,7 +506,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
       props.onChange(variant?.id ?? option.id, option.provider, account);
       return;
     }
-    const effort = modelOption(option.provider, option.id)?.supportedReasoningEfforts.includes(queued.effort)
+    const effort = configurableReasoningEfforts(modelOption(option.provider, option.id)).includes(queued.effort)
       ? queued.effort
       : undefined;
     props.onChange(option.id, option.provider, account, effort);
@@ -529,7 +531,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
   const triggerModelName = () =>
     displayModelName(props.foreignProvider === undefined ? selectedModel()?.name : foreignModelName(), props.value);
   const field = () => props.variant === "field";
-  const showsReasoningEffort = () => props.reasoningEffort !== undefined && props.onReasoningEffortChange !== undefined;
+  const showsReasoningEffort = () => props.onReasoningEffortChange !== undefined;
   const selectedHasVariants = createMemo(
     () =>
       props.provider === "opencode" &&
@@ -540,14 +542,12 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
       ),
   );
   const triggerEffort = () => {
-    const effort = props.reasoningEffort;
     if (props.foreignProvider !== undefined || selectedHasVariants()) return;
     const fixed = selectedFixed();
     if (fixed?.effort) return reasoningLabel(fixed.effort, t);
-    if (fixed || !showsReasoningEffort() || !effort) return;
-    const model = selectedModel();
-    if (!model?.supportedReasoningEfforts.includes(effort) || model.reasoningEffortConfigurable === false) return;
-    return reasoningLabel(effort, t);
+    if (fixed || !showsReasoningEffort()) return;
+    const effort = modelReasoningEffort(selectedModel(), props.reasoningEffort);
+    return effort ? reasoningLabel(effort, t) : undefined;
   };
   const triggerAccount = () => {
     if (props.foreignProvider !== undefined) return null;
@@ -928,10 +928,11 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                   return list.find((model) => model.id === railDefaultModel(provider)) ?? list[0];
                 });
                 const effortOption = () => (ownsSelection() ? selectedModel() : pickerModelOption(effortModel()));
+                const supportedEfforts = () => configurableReasoningEfforts(effortOption());
                 const effortLimit = () => {
                   const option = effortOption();
                   if (option?.provider !== "claude" || effortModel()?.variants.length) return;
-                  const efforts = option.supportedReasoningEfforts;
+                  const efforts = supportedEfforts();
                   return efforts.includes("low") && !efforts.includes("high") ? efforts.at(-1) : undefined;
                 };
                 const effortOptions = createMemo<EffortChoice[]>(
@@ -939,17 +940,11 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                     const variants = effortModel()?.variants ?? [];
                     if (variants.length) return variants;
                     const option = effortOption();
-                    if (
-                      !showsReasoningEffort() ||
-                      !option ||
-                      option.reasoningEffortConfigurable === false ||
-                      fixedModelSettings(option)
-                    )
-                      return [];
+                    if (!showsReasoningEffort() || fixedModelSettings(option)) return [];
                     const limit = effortLimit();
                     const locked = limit ? CLAUDE_EFFORT_LEVELS.slice(CLAUDE_EFFORT_LEVELS.indexOf(limit) + 1) : [];
                     return [
-                      ...option.supportedReasoningEfforts.map((effort) => ({
+                      ...supportedEfforts().map((effort) => ({
                         id: effort,
                         name: reasoningLabel(effort, t),
                       })),
@@ -975,23 +970,30 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                     if (queued?.key !== key || !("variant" in queued)) return model.id;
                     return queued.variant ? `${model.id}/${queued.variant}` : model.id;
                   }
-                  if (ownsSelection()) return props.reasoningEffort;
-                  if (queued?.key === key && "effort" in queued) return queued.effort;
-                  const option = effortOption();
-                  const current = props.reasoningEffort;
-                  return current && option?.supportedReasoningEfforts.includes(current)
-                    ? current
-                    : option?.defaultReasoningEffort;
+                  const current = selectedModel();
+                  const currentEffort = current
+                    ? modelReasoningEffort(current, props.reasoningEffort)
+                    : props.reasoningEffort;
+                  const preferred = queued?.key === key && "effort" in queued ? queued.effort : currentEffort;
+                  return modelReasoningEffort(effortOption(), preferred);
+                };
+                const visibleEffort = () =>
+                  effortOptions().find((option) => !option.locked && option.id === effortValue());
+                const selectedEffort = () => {
+                  if (!ownsSelection() || effortModel()?.variants.length) return visibleEffort();
+                  return effortOptions().find((option) => !option.locked && option.id === props.reasoningEffort);
                 };
                 function chooseEffort(id: string): void {
-                  if (props.disabled || effortLocked() || id === effortValue()) return;
+                  if (props.disabled || effortLocked()) return;
                   const model = effortModel();
                   if (model?.variants.length) {
+                    if (id === effortValue()) return;
                     if (ownsSelection()) props.onChange(id, model.provider, chosenAccount(model.provider, accountId()));
                     else setQueuedEffort({ key, variant: id === model.id ? "" : id.slice(model.id.length + 1) });
                     return;
                   }
-                  const effort = effortOption()?.supportedReasoningEfforts.find((effort) => effort === id);
+                  if (id === (ownsSelection() ? props.reasoningEffort : effortValue())) return;
+                  const effort = supportedEfforts().find((effort) => effort === id);
                   if (!effort) return;
                   if (ownsSelection()) props.onReasoningEffortChange?.(effort);
                   else setQueuedEffort({ key, effort });
@@ -1250,7 +1252,8 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                           optionDisabled={(option) => option.locked === true}
                           sameWidth={!effortLimit()}
                           placement={effortLimit() ? "bottom-end" : undefined}
-                          value={effortOptions().find((option) => !option.locked && option.id === effortValue())}
+                          value={selectedEffort()}
+                          placeholder={visibleEffort()?.name ?? t("provider.picker.selectEffort")}
                           onChange={(option) => option && chooseEffort(option.id)}
                           itemComponent={(item) => (
                             <SelectItem item={item.item}>

@@ -1,4 +1,11 @@
-import { type AgentReasoningEffort, canAdministerServer, type WorkflowNode } from "@openbot/contracts/ipc";
+import {
+  type AgentReasoningEffort,
+  canAdministerServer,
+  configurableReasoningEfforts,
+  isReasoningEffort,
+  modelReasoningEffort,
+  type WorkflowNode,
+} from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQuery } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -141,8 +148,9 @@ function ModelChoice({ node, serverId }: { node: WorkflowNode; serverId: string 
   const value = provider && model ? `${provider}:${model}` : "";
   const options = models.data ?? [];
   const current = options.find((option) => option.provider === provider && option.id === model);
-  const efforts = current && current.reasoningEffortConfigurable !== false ? current.supportedReasoningEfforts : [];
-  const effort = fieldText(node, "effort") || current?.defaultReasoningEffort || "";
+  const efforts = configurableReasoningEfforts(current);
+  const savedEffort = fieldText(node, "effort");
+  const effort = modelReasoningEffort(current, isReasoningEffort(savedEffort) ? savedEffort : undefined);
   return (
     <SettingsSection
       title={t("mobile.workflow.step.model")}
@@ -165,7 +173,7 @@ function ModelChoice({ node, serverId }: { node: WorkflowNode; serverId: string 
               setFields(
                 node.id,
                 chosen
-                  ? { provider: chosen.provider, model: chosen.id, effort: chosen.defaultReasoningEffort }
+                  ? { provider: chosen.provider, model: chosen.id, effort: modelReasoningEffort(chosen, effort) }
                   : { provider: undefined, model: undefined, effort: undefined },
               );
             }}
@@ -178,7 +186,7 @@ function ModelChoice({ node, serverId }: { node: WorkflowNode; serverId: string 
         <SettingsRow
           trailing={
             <SettingsPicker<string>
-              value={effort}
+              value={effort ?? ""}
               enabled
               dark={theme === "dark"}
               label={t("mobile.workflow.step.effort")}

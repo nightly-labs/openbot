@@ -5,6 +5,7 @@ import {
   type AgentReasoningEffort,
   agentNextProviderAccountId,
   DEFAULT_PROVIDER_ACCOUNT_ID,
+  modelReasoningEffort,
   providerDisplayName,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
@@ -95,14 +96,16 @@ export function ConversationHeader() {
       props.agentStatus?.providers?.find((status) => status.id === runtime.provider)?.accounts ?? [],
       accountId(runtime),
     );
+  const runtimeModel = (runtime: BadgeRuntime) =>
+    findModelOption(props.modelOptions, props.agentStatus?.providers, runtime.provider, runtime.model);
+  const runtimeEffort = (runtime: BadgeRuntime) => modelReasoningEffort(runtimeModel(runtime), runtime.reasoningEffort);
   const runtimeLabel = (runtime: BadgeRuntime, other: BadgeRuntime) => {
-    const parts = [
-      findModelOption(props.modelOptions, props.agentStatus?.providers, runtime.provider, runtime.model)?.name ??
-        runtime.model,
-    ];
+    const model = runtimeModel(runtime);
+    const parts = [model?.name ?? runtime.model];
     if (runtime.provider !== other.provider) parts.unshift(providerName(runtime.provider));
     else if (accountId(runtime) !== accountId(other)) parts.unshift(accountName(runtime));
-    if (runtime.reasoningEffort !== other.reasoningEffort) parts.push(reasoningLabel(runtime.reasoningEffort, t));
+    const effort = runtimeEffort(runtime);
+    if (effort !== undefined && effort !== runtimeEffort(other)) parts.push(reasoningLabel(effort, t));
     return parts.join(" · ");
   };
   const pendingModel = () => {
@@ -118,7 +121,7 @@ export function ConversationHeader() {
     if (
       running.provider === next.provider &&
       running.model === next.model &&
-      running.reasoningEffort === next.reasoningEffort &&
+      runtimeEffort(running) === runtimeEffort(next) &&
       accountId(running) === accountId(next)
     )
       return undefined;

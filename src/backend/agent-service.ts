@@ -167,6 +167,7 @@ import {
   type MediaApprovalOffer,
   MODEL_SWITCH_ITEM_TYPES,
   type ModelSwitchReason,
+  modelReasoningEffort,
   type QueueSteerFallback,
   type RespondToCreditsHoldInput,
   type RespondToMediaApprovalInput,
@@ -1283,7 +1284,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         emitError: (code, error, agentId) => this.#emitError(code, error, agentId),
         removedModelBackup: (agent) => {
           const backup = this.#readyBackup(agent);
-          return backup ? this.#moveInput(agent.id, backup, agent.reasoningEffort) : null;
+          return backup ? this.#moveInput(agent, backup) : null;
         },
         noteModelRemoved: (agent, removed) => this.#appendModelSwitchMarker(agent, "model-removed", removed, null),
         providerAvailable: (provider) => this.#providerAvailable(provider),
@@ -3272,7 +3273,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       if (this.#stopping)
         return yield* new ProfileGenerationFailed({ cause: new Error(sourceText("error.backend.shuttingDown")) });
       const { provider, model } = yield* this.#workflowModel(input);
-      return { provider, model: model.id, effort: input.effort ?? model.defaultReasoningEffort };
+      return {
+        provider,
+        model: model.id,
+        effort: modelReasoningEffort(model, input.effort ?? undefined) ?? model.defaultReasoningEffort,
+      };
     },
     Effect.mapError(
       (failure) => new AgentLifecycleFailed({ operation: "choose workflow model", cause: failure.cause }),
@@ -3297,7 +3302,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       return yield* this.#warmGenerations
         .generate(
           provider,
-          { ...model, defaultReasoningEffort: input.effort ?? model.defaultReasoningEffort },
+          {
+            ...model,
+            defaultReasoningEffort:
+              modelReasoningEffort(model, input.effort ?? undefined) ?? model.defaultReasoningEffort,
+          },
           input.prompt,
           workflowUsageObserver(this.#store.database.usage, provider, model.id),
           input.images,
@@ -4079,17 +4088,18 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     choice: AgentModelChoice & { reasoningEffort: AgentReasoningEffort },
     accountId: string | undefined,
   ): { model: AgentModelId; reasoningEffort: AgentReasoningEffort } | null {
-    const lists = (models: AgentModelOption[]) =>
-      models.some((model) => model.provider === choice.provider && model.id === choice.model);
+    const matchingModel = (models: AgentModelOption[]) =>
+      models.find((model) => model.provider === choice.provider && model.id === choice.model);
     const models = this.#agentModels({ provider: choice.provider, providerAccountId: accountId });
-    if (lists(models) || !lists(this.#providers.accountModels(choice.provider, choice.providerAccountId))) return null;
+    const current = matchingModel(this.#providers.accountModels(choice.provider, choice.providerAccountId));
+    if (matchingModel(models) || !current) return null;
     const model = startingModel(choice.provider, models, this.#preference());
     if (!model) return null;
     return {
       model: model.id,
-      reasoningEffort: model.supportedReasoningEfforts.includes(choice.reasoningEffort)
-        ? choice.reasoningEffort
-        : model.defaultReasoningEffort,
+      reasoningEffort:
+        modelReasoningEffort(model, modelReasoningEffort(current, choice.reasoningEffort)) ??
+        model.defaultReasoningEffort,
     };
   }
 
@@ -4345,8 +4355,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           }),
         ),
       );
-    const queuedEffort = (effort: AgentReasoningEffort, model = requestedModel) =>
-      model && !model.supportedReasoningEfforts.includes(effort) ? model.defaultReasoningEffort : effort;
+    const effortForUpdate = (
+      source: AgentModelChoice & { reasoningEffort: AgentReasoningEffort },
+      model = requestedModel,
+    ) => {
+      const preferred = input.reasoningEffort ?? this.#effectiveModelEffort(source);
+      return model
+        ? (modelReasoningEffort(model, preferred) ?? model.defaultReasoningEffort)
+        : (preferred ?? source.reasoningEffort);
+    };
     if (
       queueable &&
       !providerBound &&
@@ -4363,8 +4380,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       return yield* queue({
         provider: requestedProvider,
         model: requestedModel?.id ?? previous.model,
-        reasoningEffort: queuedEffort(
-          input.reasoningEffort ?? previous.pendingRuntime?.reasoningEffort ?? previous.reasoningEffort,
+        reasoningEffort: effortForUpdate(
+          previous.pendingRuntime ?? { ...previous, provider: providerForAgent(previous) },
         ),
         ...(requestedAccount ? { providerAccountId: requestedAccount } : {}),
       });
@@ -4385,7 +4402,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       return yield* queue({
         ...queued,
         ...(requestedModel ? { model: requestedModel.id } : {}),
-        reasoningEffort: queuedEffort(input.reasoningEffort ?? queued.reasoningEffort, queuedModel),
+        reasoningEffort: effortForUpdate(queued, queuedModel),
       });
     }
     const wasHeld = !this.#usageLimits.mayDrain(input.agentId);
@@ -4438,11 +4455,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ? null
         : returnTo !== undefined || moved || input.leaveUsageLimit
           ? returnTo
-          : this.#returnWithChosenEffort(previous, input.reasoningEffort);
+          : this.#returnWithChosenEffort(
+              previous,
+              requestedModel && input.reasoningEffort !== undefined
+                ? modelReasoningEffort(requestedModel, input.reasoningEffort)
+                : input.reasoningEffort,
+            );
     const agent = yield* this.#store.updateAgent(
       {
         ...input,
         ...(requestedModel && !input.provider ? { provider: requestedModel.provider } : {}),
+        ...(requestedModel && previous
+          ? { reasoningEffort: effortForUpdate({ ...previous, provider: providerForAgent(previous) }) }
+          : {}),
         ...(previous && (accountChanged || input.providerAccountId !== undefined)
           ? { providerAccountId: requestedAccount }
           : {}),
@@ -4543,8 +4568,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       };
     if (!agent.usageLimitReturn && !agent.backupModels) return null;
     if (this.#runsTurn(agentId) || this.#mailbox.hasStartedDelivery(agentId)) return null;
-    const move = (choice: AgentModelChoice, reasoningEffort = agent.reasoningEffort) =>
-      this.#moveInput(agentId, choice, reasoningEffort);
+    const move = (choice: AgentModelChoice, reasoningEffort?: AgentReasoningEffort) =>
+      this.#moveInput(agent, choice, reasoningEffort);
     const returnTo = agent.usageLimitReturn && this.#returnTarget(agent.usageLimitReturn);
     if (returnTo && this.#usageLimitReady(returnTo) && this.#usageLimits.returnConfirmed(usageLimitOf(returnTo)))
       return {
@@ -4573,7 +4598,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const model = this.#agentModels(returnTo).find(
       (option) => option.provider === returnTo.provider && option.id === returnTo.model,
     );
-    if (model && !model.supportedReasoningEfforts.includes(effort)) return undefined;
+    if (model && modelReasoningEffort(model, effort) !== effort) return undefined;
     return { ...returnTo, reasoningEffort: effort };
   }
 
@@ -4785,19 +4810,27 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return !this.#usageLimits.mayDrain(agentId) && !this.#usageLimits.mayTry(agentId);
   }
 
-  #moveInput(agentId: string, choice: AgentModelChoice, reasoningEffort: AgentReasoningEffort): UpdateAgentInput {
+  #effectiveModelEffort(
+    choice: AgentModelChoice & { reasoningEffort: AgentReasoningEffort },
+  ): AgentReasoningEffort | undefined {
     const model = this.#agentModels(choice).find(
       (option) => option.provider === choice.provider && option.id === choice.model,
     );
+    return model ? modelReasoningEffort(model, choice.reasoningEffort) : choice.reasoningEffort;
+  }
+
+  #moveInput(agent: AgentSummary, choice: AgentModelChoice, explicitEffort?: AgentReasoningEffort): UpdateAgentInput {
+    const model = this.#agentModels(choice).find(
+      (option) => option.provider === choice.provider && option.id === choice.model,
+    );
+    const previous = this.#effectiveModelEffort({ ...agent, provider: providerForAgent(agent) });
+    const effort = modelReasoningEffort(model, explicitEffort ?? previous);
     return {
-      agentId,
+      agentId: agent.id,
       provider: choice.provider,
       model: choice.model,
       providerAccountId: choice.providerAccountId ?? null,
-      reasoningEffort:
-        model && !model.supportedReasoningEfforts.includes(reasoningEffort)
-          ? model.defaultReasoningEffort
-          : reasoningEffort,
+      ...(effort === undefined ? {} : { reasoningEffort: effort }),
     };
   }
 

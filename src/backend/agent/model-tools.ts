@@ -13,8 +13,10 @@ import type {
 import {
   AGENT_PROVIDERS,
   composedCustomModelId,
+  configurableReasoningEfforts,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   defaultProviderModel,
+  modelReasoningEffort,
   sameAgentModelChoice,
 } from "@openbot/contracts/ipc";
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
@@ -57,7 +59,7 @@ function toolModel(model: AgentModelOption): ToolModel {
   return {
     id: model.id,
     name: model.name,
-    ...(model.reasoningEffortConfigurable === false
+    ...(configurableReasoningEfforts(model).length === 0
       ? {}
       : {
           defaultReasoningEffort: model.defaultReasoningEffort,
@@ -447,14 +449,15 @@ export function requestedToolModel(request: ModelRequest, models: AgentModelOpti
 }
 
 export function requireReasoningEffort(model: AgentModelOption, effort: AgentReasoningEffort): void {
-  if (model.supportedReasoningEfforts.includes(effort)) return;
+  const efforts = configurableReasoningEfforts(model);
+  if (efforts.includes(effort)) return;
   throw new AgentSettingsRefused(
-    model.reasoningEffortConfigurable === false
+    efforts.length === 0
       ? sourceText("error.agent.reasoningEffortNotConfigurable", { model: model.id })
       : sourceText("error.agent.reasoningEffortUnsupported", {
           model: model.id,
           effort,
-          efforts: model.supportedReasoningEfforts.join(", "),
+          efforts: efforts.join(", "),
         }),
   );
 }
@@ -464,7 +467,7 @@ export function agentReasoningEffort(
   models: AgentModelOption[],
 ): { reasoningEffort?: AgentReasoningEffort } {
   const model = models.find((candidate) => candidate.provider === agent.provider && candidate.id === agent.model);
-  return model?.reasoningEffortConfigurable === false ? {} : { reasoningEffort: agent.reasoningEffort };
+  return model && configurableReasoningEfforts(model).length === 0 ? {} : { reasoningEffort: agent.reasoningEffort };
 }
 
 function ownProviderFirst(models: AgentModelOption[], provider: AgentProvider): AgentModelOption[] {
@@ -487,13 +490,13 @@ export function requestedRuntime(
     request.provider === undefined ? ownProviderFirst(models, target.provider) : models,
   );
   if (requested) {
-    const keptEffort = requested.supportedReasoningEfforts.includes(target.reasoningEffort)
-      ? target.reasoningEffort
-      : requested.defaultReasoningEffort;
+    const current = models.find((model) => model.provider === target.provider && model.id === target.model);
+    const previousEffort = current ? modelReasoningEffort(current, target.reasoningEffort) : target.reasoningEffort;
+    const effort = modelReasoningEffort(requested, request.reasoningEffort ?? previousEffort);
     return {
       provider: requested.provider,
       model: requested.id,
-      reasoningEffort: request.reasoningEffort ?? keptEffort,
+      ...(effort === undefined ? {} : { reasoningEffort: effort }),
     };
   }
   if (request.reasoningEffort === undefined) return {};
