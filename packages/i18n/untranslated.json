@@ -2463,7 +2463,6 @@
     "tr",
     "zh"
   ],
-  "extension.signIn.description": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "extension.signIn.failed": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "extension.signIn.sessionFailed": [
     "ar",

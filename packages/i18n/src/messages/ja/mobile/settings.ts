@@ -695,4 +695,9 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "もう一度声を録音するまで「自分の声だけ」はオフになります。",
   "mobile.settings.voice.profile.tooShort": "録音が短すぎます。文章全体を声に出して読んでください。",
   "mobile.settings.voice.profile.failed": "OpenBot は声を保存できませんでした。もう一度お試しください。",
+  "mobile.settings.profile.extensionSignIn.title": "拡張機能のサインインリクエスト",
+  "mobile.settings.profile.extensionSignIn.snoozed": "{time} まで非表示です。",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "再びオンにするまで非表示です。",
+  "mobile.settings.profile.extensionSignIn.turnOn": "再びオンにする",
+  "mobile.settings.profile.extensionSignIn.failed": "サインインリクエストを再びオンにできませんでした。",
 } as const satisfies PartialTranslation<typeof source>;
