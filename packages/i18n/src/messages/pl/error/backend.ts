@@ -334,6 +334,12 @@ export const messages = {
   "error.backend.mcpServerExited":
     "Serwer zatrzymał się przed odpowiedzią. Uruchom polecenie w terminalu, aby zobaczyć błąd.",
   "error.backend.mcpServerExitedWithOutput": "Serwer zatrzymał się przed odpowiedzią. Napisał: {detail}",
+  "error.backend.mcpServerExitedWithCode":
+    "Serwer zatrzymał się z kodem wyjścia {code} przed odpowiedzią. Napisał: {detail}",
+  "error.backend.mcpServerExitedSilently":
+    "Serwer zatrzymał się przed odpowiedzią i nie napisał żadnego tekstu błędu. OpenBot uruchamia go z mniejszą liczbą zmiennych środowiskowych niż terminal i nie w folderze terminala. Jeśli potrzebuje zmiennej, na przykład klucza API, dodaj jej nazwę w sekcji Przekazywanie zmiennych środowiskowych: serwer dostanie wtedy wartość z komputera, na którym działa OpenBot. Jeśli czyta pliki z folderu, ustaw Katalog roboczy na ten folder: wtedy ten serwer dostaną tylko agenci Claude i Codex.",
+  "error.backend.mcpServerExitedSilentlyWithCode":
+    "Serwer zatrzymał się z kodem wyjścia {code} przed odpowiedzią i nie napisał żadnego tekstu błędu. OpenBot uruchamia go z mniejszą liczbą zmiennych środowiskowych niż terminal i nie w folderze terminala. Jeśli potrzebuje zmiennej, na przykład klucza API, dodaj jej nazwę w sekcji Przekazywanie zmiennych środowiskowych: serwer dostanie wtedy wartość z komputera, na którym działa OpenBot. Jeśli czyta pliki z folderu, ustaw Katalog roboczy na ten folder: wtedy ten serwer dostaną tylko agenci Claude i Codex.",
   "error.backend.mcpServerDownloadFailed":
     "Serwer się nie uruchomił, bo jego pobieranie się nie powiodło. Sprawdź połączenie z internetem, a potem spróbuj ponownie.",
   "error.backend.mcpServerFailedToStart": "Serwer się nie uruchomił: {reason}",

@@ -346,6 +346,12 @@ export const messages = {
   "error.backend.mcpServerExited":
     "El servidor se detuvo antes de responder. Ejecuta el comando en una terminal para ver su error.",
   "error.backend.mcpServerExitedWithOutput": "El servidor se detuvo antes de responder. Escribió: {detail}",
+  "error.backend.mcpServerExitedWithCode":
+    "El servidor se detuvo con el código de salida {code} antes de responder. Escribió: {detail}",
+  "error.backend.mcpServerExitedSilently":
+    "El servidor se detuvo antes de responder y no escribió ningún texto de error. OpenBot lo inicia con menos variables de entorno que una terminal, y no en la carpeta de la terminal. Si necesita una variable, como una clave de API, añade su nombre en Transferencia de variables de entorno: el servidor obtiene entonces el valor del equipo que ejecuta OpenBot. Si lee archivos de una carpeta, establece Directorio de trabajo en esa carpeta: entonces solo los agentes de Claude y Codex reciben este servidor.",
+  "error.backend.mcpServerExitedSilentlyWithCode":
+    "El servidor se detuvo con el código de salida {code} antes de responder y no escribió ningún texto de error. OpenBot lo inicia con menos variables de entorno que una terminal, y no en la carpeta de la terminal. Si necesita una variable, como una clave de API, añade su nombre en Transferencia de variables de entorno: el servidor obtiene entonces el valor del equipo que ejecuta OpenBot. Si lee archivos de una carpeta, establece Directorio de trabajo en esa carpeta: entonces solo los agentes de Claude y Codex reciben este servidor.",
   "error.backend.mcpServerDownloadFailed":
     "El servidor no se inició porque su descarga falló. Comprueba la conexión a internet y vuelve a intentarlo.",
   "error.backend.mcpServerFailedToStart": "El servidor no se inició: {reason}",

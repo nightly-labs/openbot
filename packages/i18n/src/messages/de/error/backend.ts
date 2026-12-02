@@ -360,6 +360,12 @@ export const messages = {
   "error.backend.mcpServerExited":
     "Der Server wurde beendet, bevor er geantwortet hat. Führe den Befehl in einem Terminal aus, um seinen Fehler zu sehen.",
   "error.backend.mcpServerExitedWithOutput": "Der Server wurde beendet, bevor er geantwortet hat. Er schrieb: {detail}",
+  "error.backend.mcpServerExitedWithCode":
+    "Der Server wurde mit Exitcode {code} beendet, bevor er geantwortet hat. Er schrieb: {detail}",
+  "error.backend.mcpServerExitedSilently":
+    "Der Server wurde beendet, bevor er geantwortet hat, und schrieb keinen Fehlertext. OpenBot startet ihn mit weniger Umgebungsvariablen als ein Terminal und nicht im Ordner des Terminals. Wenn er eine Variable braucht, etwa einen API-Schlüssel, füge ihren Namen unter Weitergabe von Umgebungsvariablen hinzu: Der Server erhält den Wert dann von dem Computer, auf dem OpenBot läuft. Wenn er Dateien aus einem Ordner liest, setze Arbeitsverzeichnis auf diesen Ordner: Dann erhalten nur Claude- und Codex-Agenten diesen Server.",
+  "error.backend.mcpServerExitedSilentlyWithCode":
+    "Der Server wurde mit Exitcode {code} beendet, bevor er geantwortet hat, und schrieb keinen Fehlertext. OpenBot startet ihn mit weniger Umgebungsvariablen als ein Terminal und nicht im Ordner des Terminals. Wenn er eine Variable braucht, etwa einen API-Schlüssel, füge ihren Namen unter Weitergabe von Umgebungsvariablen hinzu: Der Server erhält den Wert dann von dem Computer, auf dem OpenBot läuft. Wenn er Dateien aus einem Ordner liest, setze Arbeitsverzeichnis auf diesen Ordner: Dann erhalten nur Claude- und Codex-Agenten diesen Server.",
   "error.backend.mcpServerDownloadFailed":
     "Der Server ist nicht gestartet, weil sein Download fehlgeschlagen ist. Prüfe die Internetverbindung und versuche es dann erneut.",
   "error.backend.mcpServerFailedToStart": "Der Server ist nicht gestartet: {reason}",

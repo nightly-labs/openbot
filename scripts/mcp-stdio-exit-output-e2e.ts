@@ -18,6 +18,13 @@ if (mode === "reason") {
   process.exit(1);
 }
 if (mode === "silent") process.exit(1);
+if (mode === "killed") process.kill(process.pid, "SIGKILL");
+if (mode === "stdout") {
+  process.stdout.write("Loading config\\n");
+  process.stdout.write("Error: WP_URL is not set (token " + process.env.WP_TOKEN + ")\\n");
+  process.exit(2);
+}
+if (mode === "banner") process.stdout.write("Adapter started\\n");
 if (mode === "split") {
   process.stderr.write("site " + process.env.WP_TOKEN + "\\n" + "y".repeat(990));
   process.exit(1);
@@ -79,12 +86,26 @@ try {
   const reason = await test("reason");
   assert.equal(reason.toolCount, 0);
   assert.ok(reason.error, "a stopped server fails");
-  assert.deepEqual(matchingSourceKeys(reason.error), ["error.backend.mcpServerExitedWithOutput"]);
+  assert.deepEqual(matchingSourceKeys(reason.error), ["error.backend.mcpServerExitedWithCode"]);
+  assert.match(reason.error, /exit code 1 /u);
   assert.match(reason.error, /WP_URL is not set/u);
   assert.ok(!reason.error.includes(SECRET), "a configured value is masked");
 
   const silent = await test("silent");
-  assert.equal(silent.error, sourceText("error.backend.mcpServerExited"));
+  assert.equal(silent.error, sourceText("error.backend.mcpServerExitedSilentlyWithCode", { code: "1" }));
+
+  const killed = await test("killed");
+  assert.equal(killed.error, sourceText("error.backend.mcpServerExitedSilently"));
+
+  const stdout = await test("stdout");
+  assert.ok(stdout.error);
+  assert.deepEqual(matchingSourceKeys(stdout.error), ["error.backend.mcpServerExitedWithCode"]);
+  assert.match(stdout.error, /exit code 2 /u);
+  assert.match(stdout.error, /Loading config\nError: WP_URL is not set/u);
+  assert.ok(!stdout.error.includes(SECRET), "a configured value is masked in stdout text");
+
+  const banner = await test("banner");
+  assert.deepEqual(banner, { toolCount: 1, error: null });
 
   const long = await test("long");
   assert.ok(long.error);
@@ -95,7 +116,7 @@ try {
 
   const split = await test("split");
   assert.ok(split.error);
-  assert.deepEqual(matchingSourceKeys(split.error), ["error.backend.mcpServerExitedWithOutput"]);
+  assert.deepEqual(matchingSourceKeys(split.error), ["error.backend.mcpServerExitedWithCode"]);
   for (let start = 1; start < SECRET.length - 4; start++)
     assert.ok(!split.error.includes(SECRET.slice(start)), "no end of the secret value is shown");
 
@@ -112,6 +133,9 @@ try {
   const report = {
     reason: reason.error,
     silent: silent.error,
+    killed: killed.error,
+    stdout: stdout.error,
+    banner,
     long: long.error,
     split: split.error,
     color: color.error,
