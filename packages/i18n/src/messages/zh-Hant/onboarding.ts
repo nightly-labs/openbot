@@ -48,6 +48,7 @@ export const messages = {
   "onboarding.provider.inceptionKey": "使用 Inception API 金鑰的 Mercury 模型",
   "onboarding.provider.deepseekKey": "使用 DeepSeek API 金鑰的 DeepSeek 模型",
   "onboarding.provider.openrouterKey": "使用 OpenRouter API 金鑰的眾多模型",
+  "onboarding.provider.openllmKey": "透過 OpenLLM 使用你的 AI 訂閱、API 金鑰和本機模型",
   "onboarding.provider.tryFree": "免費試用",
   "onboarding.provider.noSignIn": "無需登入",
   "onboarding.provider.more": "更多供應商",
