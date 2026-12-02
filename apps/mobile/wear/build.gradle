@@ -16,7 +16,10 @@ apply plugin: "org.jetbrains.kotlin.plugin.compose"
 evaluationDependsOn(":app")
 
 def phoneApp = project(":app").android
-def wearVersionCodeBase = 1_000_000_000
+def wearVersionCodeBase = 100_000_000
+if (phoneApp.defaultConfig.versionCode >= wearVersionCodeBase) {
+  throw new GradleException("The phone versionCode ${phoneApp.defaultConfig.versionCode} reached the Wear OS range, which starts at ${wearVersionCodeBase}.")
+}
 
 def appVersion = new JsonSlurper().parse(file("../app.json")).expo.version
 def firebaseFile = file("../google-services.json")

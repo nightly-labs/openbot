@@ -56,7 +56,7 @@ const readThemePalette = Effect.fn("ThemePaletteFiles.readOne")(function* (direc
     return readFile(path, "utf8");
   }).pipe(Effect.orElseSucceed(() => null));
   if (text === null) return null;
-  const file = decodeThemePaletteFile(text);
+  const file = decodeThemePaletteFile(text.replace(/^\uFEFF/u, ""));
   if (Option.isNone(file)) {
     logger.warn("Skipped a theme palette file that is not valid.", { id });
     return null;

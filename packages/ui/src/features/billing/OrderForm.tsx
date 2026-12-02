@@ -4,7 +4,11 @@ import {
   type BillingInterval,
   type BillingPlanId,
 } from "@openbot/contracts/billing";
-import { catalogCurrencies, type HostedServerCatalogPlan } from "@openbot/contracts/hosted-servers";
+import {
+  catalogCurrencies,
+  HOSTED_PLAN_MACHINE,
+  type HostedServerCatalogPlan,
+} from "@openbot/contracts/hosted-servers";
 import {
   LICENSE_BUNDLE_DISCOUNT_PERCENT,
   LICENSE_INCLUDED_USERS,
@@ -20,7 +24,7 @@ import {
 } from "@openbot/contracts/license";
 import type { AppTextKey } from "@openbot/i18n";
 import { Button } from "@openbot/ui/button";
-import { RadioGroup } from "@openbot/ui/complex";
+import { RadioGroup, Tooltip } from "@openbot/ui/complex";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@openbot/ui/select";
 import { type JSX, Portal } from "@solidjs/web";
 import { type Accessor, createEffect, createMemo, createSignal, createUniqueId, For, Show, untrack } from "solid-js";
@@ -67,10 +71,6 @@ const PLAN_NAME = {
   standard: "settings.hostedServers.plan.standard.name",
   pro: "settings.hostedServers.plan.pro.name",
 } as const satisfies Record<BillingPlanId, AppTextKey>;
-
-function noBreak(text: string): string {
-  return text.replaceAll(" ", " ");
-}
 
 export function planMonthlyPrice(
   plan: HostedServerCatalogPlan,
@@ -261,6 +261,66 @@ function ChoiceRow(props: {
   );
 }
 
+function PlanSpecs(props: { plan: HostedServerCatalogPlan; children: JSX.Element }) {
+  const { t, format } = useText();
+  const machine = () => HOSTED_PLAN_MACHINE[props.plan.id];
+  const specs = () => [
+    { label: t("billing.order.server.specs.vcpu"), value: format.number(machine().vcpu) },
+    {
+      label: t("billing.order.server.specs.memory"),
+      value: t("billing.order.server.specs.size", { size: format.number(machine().memoryGb) }),
+    },
+    {
+      label: t("billing.order.server.specs.storage"),
+      value: t("billing.order.server.specs.size", { size: format.number(props.plan.diskGb) }),
+    },
+  ];
+  const [open, setOpen] = createSignal(false);
+  let trigger: HTMLElement | undefined;
+  const keyboardFocusInside = () => trigger?.querySelector(":focus-visible") != null;
+  return (
+    <Tooltip.Root
+      open={open()}
+      onOpenChange={(next: boolean) => setOpen(next || keyboardFocusInside())}
+      placement="right"
+      gutter={12}
+      openDelay={150}
+      closeDelay={0}
+    >
+      <Tooltip.Trigger
+        as="div"
+        ref={(element: HTMLElement) => {
+          trigger = element;
+        }}
+        class="order-form-specs-trigger"
+        onFocusIn={() => {
+          if (keyboardFocusInside()) setOpen(true);
+        }}
+        onFocusOut={() => setOpen(false)}
+        onKeyDown={(event: KeyboardEvent) => {
+          if (event.key === "Escape") setOpen(false);
+        }}
+      >
+        {props.children}
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content class="order-form-specs">
+          <dl class="order-form-specs-list">
+            <For each={specs()}>
+              {(spec) => (
+                <div class="order-form-specs-row">
+                  <dt class="order-form-specs-label">{spec.label}</dt>
+                  <dd class="order-form-specs-value">{spec.value}</dd>
+                </div>
+              )}
+            </For>
+          </dl>
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
+
 function MemberStepper(props: MemberStepperProps) {
   const { t } = useText();
   return (
@@ -417,11 +477,7 @@ export function OrderForm(props: OrderFormProps) {
       ? t("billing.order.summary.starterLicense")
       : t("billing.order.summary.license", { count: members() });
   const serverName = (plan: HostedServerCatalogPlan) => t(PLAN_NAME[plan.id]);
-  const serverDetail = (plan: HostedServerCatalogPlan) => {
-    const detail = [t(BEST_FOR[plan.id]), noBreak(t("billing.order.server.storage", { size: plan.diskGb }))];
-    if (plan.relativeSpeed > 1) detail.push(noBreak(t("billing.order.server.speed", { speed: plan.relativeSpeed })));
-    return detail.join(" · ");
-  };
+  const serverDetail = (plan: HostedServerCatalogPlan) => t(BEST_FOR[plan.id]);
   const serverLine = () => {
     const plan = server();
     return plan ? t("billing.order.summary.server", { plan: serverName(plan), count: plan.memberLimit }) : "";
@@ -540,17 +596,19 @@ export function OrderForm(props: OrderFormProps) {
               />
               <For each={plans()}>
                 {(plan) => (
-                  <ChoiceRow
-                    value={plan.id}
-                    title={serverName(plan)}
-                    badge={planBadge(plan)}
-                    detail={serverDetail(plan)}
-                    disabled={plan.soldOut === true}
-                    price={planMonthlyPrice(plan, interval(), currency())}
-                    fullPrice={planMonthlyPrice(plan, "month", currency())}
-                    currency={currency()}
-                    unit={unit()}
-                  />
+                  <PlanSpecs plan={plan}>
+                    <ChoiceRow
+                      value={plan.id}
+                      title={serverName(plan)}
+                      badge={planBadge(plan)}
+                      detail={serverDetail(plan)}
+                      disabled={plan.soldOut === true}
+                      price={planMonthlyPrice(plan, interval(), currency())}
+                      fullPrice={planMonthlyPrice(plan, "month", currency())}
+                      currency={currency()}
+                      unit={unit()}
+                    />
+                  </PlanSpecs>
                 )}
               </For>
             </RadioGroup.Root>

@@ -979,6 +979,13 @@ async function scenario(app: string) {
       const compareReads = steps.slice(compareStart);
       const sampled = await one(worker, "billing", "SELECT count(*) AS pending FROM billing_d1_compare_pending");
       check("compare: sampled reads are queued in BILLING_DB", Number(sampled.pending) > 0, sampled);
+      await sql(worker, "billing", [
+        `INSERT INTO billing_d1_compare_pending (query_key, sql, params, tables, created_at)
+          SELECT p.query_key || ':' || n.value, p.sql, p.params, p.tables, p.created_at
+            FROM billing_d1_compare_pending p, json_each('[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]') n`,
+      ]);
+      const batches = await one(worker, "billing", "SELECT count(*) AS pending FROM billing_d1_compare_pending");
+      check("compare: more than one batch of reads is queued", Number(batches.pending) > 50, batches);
       await tick("cron */1 (compare)");
       const sameCounts = (
         await sql(worker, "billing", [
@@ -990,8 +997,9 @@ async function scenario(app: string) {
         "compare: the sampled reads give the same rows in both databases",
         (sameCounts?.length ?? 0) > 0 &&
           sameCounts?.every((row) => Number(row.same) > 0 && row.different === 0 && row.failed === 0) === true &&
+          sameCounts.reduce((total, row) => total + Number(row.same), 0) >= Number(batches.pending) &&
           pendingAfter.pending === 0,
-        { counts: sameCounts ?? [], pending: pendingAfter.pending ?? null },
+        { counts: sameCounts ?? [], queued: batches.pending ?? null, pending: pendingAfter.pending ?? null },
       );
       await sql(worker, "billing", [
         `UPDATE credit_ledger SET amount_tenths = amount_tenths + 1

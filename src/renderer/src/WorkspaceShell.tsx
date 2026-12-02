@@ -24,6 +24,7 @@ import { useDirectMessages } from "./features/conversation/direct-messages-conte
 import { WorkspaceConversation } from "./features/conversation/WorkspaceConversation";
 import { WorkspaceDirectConversation } from "./features/conversation/WorkspaceDirectConversation";
 import { useCustomAgentUsagePolling } from "./features/custom-agents/custom-agent-usage-polling";
+import { serverHasEmail } from "./features/email/email-access";
 import { serverHasStorage } from "./features/files/storage-usage";
 import { WorkspaceServerOnboarding } from "./features/onboarding/WorkspaceServerOnboarding";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
@@ -142,6 +143,17 @@ export function WorkspaceShell(props: {
       if (usage.state.serverId === null || usage.state.view !== "crm") return false;
       if (usage.crmEnabled() === false) return true;
       return !!server?.compatibility?.hostAppVersion && !serverCanAdminister(server, CRM_CAPABILITY);
+    },
+    (unsupported) => {
+      if (unsupported) usage.closeUsage();
+    },
+  );
+  createEffect(
+    () => {
+      const server = activeServer();
+      if (usage.state.serverId === null || usage.state.view !== "email") return false;
+      if (usage.emailEnabled() === false) return true;
+      return !!server?.compatibility?.hostAppVersion && !serverHasEmail(server);
     },
     (unsupported) => {
       if (unsupported) usage.closeUsage();

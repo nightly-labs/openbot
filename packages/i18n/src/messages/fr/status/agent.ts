@@ -67,6 +67,8 @@ export const messages = {
     "Déplacer {agents} vers le profil de navigateur partagé. Ils reçoivent ses connexions et ses cookies. Leurs onglets ouverts se ferment.",
   "status.agent.browserProfileOwn":
     "Donner à {agents} un profil de navigateur propre à chacun. Leurs onglets ouverts se ferment.",
+  "status.agent.addFolders": "Autoriser {agent} à modifier les fichiers dans {folders}.",
+  "status.agent.newAgentFolders": "Créer l’agent {agent} et l’autoriser à modifier les fichiers dans {folders}.",
   "status.agent.feedbackSending": "Envoi de vos commentaires à l’équipe OpenBot…",
   "status.agent.workflowDelete":
     "Supprimer le workflow {title} avec ses exécutions et ses versions. Ses étapes en cours s'arrêtent.",

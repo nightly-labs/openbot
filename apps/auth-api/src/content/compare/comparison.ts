@@ -59,7 +59,7 @@ const OPENBOT_PLANS_TEXT =
 
 const OPENBOT_MONTHLY_HOSTING = "Hosted servers start at €30 or $36 with monthly billing.";
 const OPENBOT_HOSTING_REGIONS =
-  "Hosted servers can start on Leaseweb in Amsterdam or near Washington, D.C. The U.S. location is available for purchases in US dollars or Brazilian reais, with Amsterdam as the fallback. If no Leaseweb server is available, the server starts in a boat sandbox.";
+  "Hosted servers can start on Leaseweb in Amsterdam or near Washington, D.C., or on Contabo in Germany. The U.S. location is available for purchases in US dollars or Brazilian reais, with Amsterdam and Germany as the fallback. If no such server is available, the server starts in a boat sandbox.";
 const OPENBOT_STORAGE =
   "The computer or server running OpenBot stores conversations and app data. Agents save their files in workspace folders.";
 const OPENBOT_PROVIDER_DATA = "External AI providers receive the messages, files and context they need for a task.";

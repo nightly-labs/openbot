@@ -1574,7 +1574,7 @@ export function createRemoteTeamPeer(
         connectionId: state.connectionId,
         channel: "team",
         candidate: event.candidate.candidate,
-        sdpMid: event.candidate.sdpMid,
+        sdpMid: event.candidate.sdpMid || null,
         sdpMLineIndex: event.candidate.sdpMLineIndex,
       });
     };

@@ -325,6 +325,11 @@ body[data-browser-full-view] .app-frame {
   height: var(--openbot-icon-sm);
 }
 
+.browser-full-address-row .browser-element-notes-toggle[aria-pressed="true"] {
+  background: var(--openbot-accent-soft);
+  color: var(--openbot-accent-text);
+}
+
 .browser-full-capsule-anchor {
   position: relative;
   display: flex;
