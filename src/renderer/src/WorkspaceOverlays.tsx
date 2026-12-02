@@ -43,6 +43,7 @@ import { useCustomProviders } from "./features/custom-providers/custom-providers
 import { desktopProviderDetectionCalls } from "./features/custom-providers/custom-providers-port";
 import { useProviderDetection } from "./features/custom-providers/provider-detection-context";
 import { createProviderDetectionStore } from "./features/custom-providers/stores/provider-detection-store";
+import { desktopEmailHost } from "./features/email/email-port";
 import type { ServerStorageOptions } from "./features/files/ServerStoragePanel";
 import { useSetup } from "./features/onboarding/onboarding-context";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
@@ -981,6 +982,7 @@ function ServerSettings() {
           }
           vault={vault()}
           crm={desktopCrmHost(server().id)}
+          email={desktopEmailHost(server().id)}
         />
       )}
     </Show>

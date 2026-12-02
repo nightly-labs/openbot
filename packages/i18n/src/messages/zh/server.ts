@@ -350,6 +350,8 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "向所有者和管理员显示 CRM 页面，允许智能体读取 CRM，并同步 Stripe。关闭后数据仍会保留。",
+  "server.settings.experimentalEmail": "邮件",
+  "server.settings.experimentalEmailDescription": "向所有成员显示邮件页面，并检查邮箱中的新邮件。关闭后账户仍会保留。",
   "server.settings.agentDefaultsTitle": "助手默认值",
   "server.settings.threadsCard": "话题与时区",
   "server.settings.creditsCard": "积分",
