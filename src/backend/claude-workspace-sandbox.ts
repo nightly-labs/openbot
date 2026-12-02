@@ -134,7 +134,9 @@ export function claudeWorkspaceHooks(
   return { PreToolUse: [matcher] };
 }
 
-export const CLAUDE_ASK_FIRST_TOOLS: ReadonlySet<string> = new Set(["Bash", ...WRITE_TOOLS]);
+export const CLAUDE_COMMAND_TOOLS: ReadonlySet<string> = new Set(["Bash", "PowerShell"]);
+
+export const CLAUDE_ASK_FIRST_TOOLS: ReadonlySet<string> = new Set([...CLAUDE_COMMAND_TOOLS, ...WRITE_TOOLS]);
 
 export function claudeAskFirstHooks(
   tools: ReadonlySet<string>,

@@ -114,7 +114,7 @@ SolidJS, provider, Cloudflare, and application code; and the account server to d
   command, and `untrusted` asks before each command and file change. Claude reads the same
   `approvalPolicy` at thread start, resume and turn start (`ThreadConfig.asksFirst`, not part of the
   query key, so a level change does not restart the query). At `untrusted`, a `PreToolUse` hook
-  answers "ask" for `Bash`, `Write`, `Edit`, `MultiEdit` and `NotebookEdit`, so the user's own Claude
+  answers "ask" for `Bash`, `PowerShell`, `Write`, `Edit`, `MultiEdit` and `NotebookEdit`, so the user's own Claude
   allow rules cannot skip the question, and `canUseTool` sends a command or file-change approval.
   Hosts that do this advertise `claude-ask-first-v1`; a client shows Ask first for a Claude agent on
   a joined server only with that capability, or when the agent is already at Ask first
