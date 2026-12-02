@@ -602,6 +602,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "생성 중",
   "settings.hostedServers.state.starting": "시작 중",
   "settings.hostedServers.state.restoring": "데이터 복원 중",
+  "settings.hostedServers.state.moving": "{plan}(으)로 옮기는 중",
   "settings.hostedServers.state.running": "실행 중",
   "settings.hostedServers.state.stopping": "중지 중",
   "settings.hostedServers.state.stopped": "중지됨",

@@ -79,7 +79,9 @@ export type AgentEvent =
   | { type: "workflows-changed"; workflowId: string; agentId?: string }
   | WorkflowSpotEvent
   | { type: "crm-changed" }
+  | { type: "email-changed" }
   | { type: "vault-changed" }
+  | { type: "near-wallet-changed" }
   | { type: "browser-profiles-changed" }
   | { type: "host-turn-limits-changed" }
   | { type: "library-folders-changed" }
@@ -234,7 +236,9 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
     case "workflow-spot-changed":
       return isWorkflowSpotEvent(value);
     case "crm-changed":
+    case "email-changed":
     case "vault-changed":
+    case "near-wallet-changed":
     case "browser-profiles-changed":
     case "host-turn-limits-changed":
     case "library-folders-changed":

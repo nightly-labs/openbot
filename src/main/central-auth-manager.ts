@@ -27,7 +27,7 @@ import {
   type TestCompanySignInResult,
 } from "@openbot/contracts/ipc";
 import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
-import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
+import type { AndroidLiveUpdateRelayPush, LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import {
   createMobileConnectUrl,
   isMobileConnectHostBinding,
@@ -1097,6 +1097,33 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
             if (error instanceof AuthApiError && error.status === 410) return "gone";
             return yield* new CentralAuthOperationError({ cause: error });
           }),
+        ),
+      );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly sendAndroidLiveUpdate = Effect.fn("CentralAuth.sendAndroidLiveUpdate")(
+    function* (
+      this: CentralAuthManager,
+      hostId: string,
+      push: AndroidLiveUpdateRelayPush,
+    ): Effect.fn.Return<"sent" | "gone", CentralAuthOperationError, CentralAuthTransport> {
+      const machineToken = yield* this.#hostMachineToken(hostId);
+      return yield* this.#requestEffect(
+        `/v2/remote/hosts/${encodeURIComponent(hostId)}/android-live-update`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ machineToken, ...push }),
+        },
+        () => undefined,
+      ).pipe(
+        Effect.as("sent" as const),
+        Effect.catch(({ cause: error }) =>
+          error instanceof AuthApiError && error.status === 410
+            ? Effect.succeed("gone" as const)
+            : Effect.fail(new CentralAuthOperationError({ cause: error })),
         ),
       );
     },

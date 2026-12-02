@@ -847,4 +847,5 @@ export const messages = {
   "mobile.chat.context.noAuto": "لا يضغط هذا الوكيل سياقه.",
   "mobile.chat.context.lastCompaction": "آخر ضغط: {before} ← {after} رمز",
   "mobile.chat.context.unavailable": "لا تُبلغ هذه الدردشة عن سياقها الآن.",
+  "mobile.chat.liveVoice.sendNow": "أرسل الآن",
 } as const satisfies PartialTranslation<typeof source>;

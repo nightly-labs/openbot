@@ -113,6 +113,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "Wartet auf Zahlung",
   "mobile.server.hosted.state.setup": "Wird eingerichtet",
   "mobile.server.hosted.state.restoring": "Wiederherstellung",
+  "mobile.server.hosted.state.moving": "Umzug",
   "mobile.server.hosted.state.starting": "Wird gestartet",
   "mobile.server.hosted.state.running": "Läuft",
   "mobile.server.hosted.state.stopped": "Gestoppt",
