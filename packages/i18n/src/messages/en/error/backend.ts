@@ -84,6 +84,10 @@ export const messages = defineMessages("error.backend", {
     "The provider failed this request {attempts} times and tries again. If the agent does not continue, stop the turn.",
   "error.backend.providerRetryingLargeContext":
     "The provider failed this request {attempts} times and tries again. This chat uses {percent}% of the model's context window. If the agent does not continue, stop the turn: OpenBot then compacts the chat before the next message.",
+  "error.backend.providerRetryingOnce":
+    "The provider failed this request and tries again. If the agent does not continue, stop the turn.",
+  "error.backend.providerRetryingOnceLargeContext":
+    "The provider failed this request and tries again. This chat uses {percent}% of the model's context window. If the agent does not continue, stop the turn: OpenBot then compacts the chat before the next message.",
   "error.backend.sharedDataUnavailable": "Shared data is unavailable.",
   "error.backend.shuttingDown": "OpenBot is shutting down.",
   "error.backend.channelUnconfirmedStart":

@@ -80,6 +80,9 @@ export const messages = {
     "提供方已 {attempts} 次未能完成這個請求，正在重試。如果智慧體沒有繼續，請停止本輪。",
   "error.backend.providerRetryingLargeContext":
     "提供方已 {attempts} 次未能完成這個請求，正在重試。這個聊天佔用模型上下文視窗的 {percent}%。如果智慧體沒有繼續，請停止本輪：OpenBot 會在下一條訊息前壓縮聊天。",
+  "error.backend.providerRetryingOnce": "提供方未能完成這個請求，正在重試。如果智慧體沒有繼續，請停止本輪。",
+  "error.backend.providerRetryingOnceLargeContext":
+    "提供方未能完成這個請求，正在重試。這個聊天佔用模型上下文視窗的 {percent}%。如果智慧體沒有繼續，請停止本輪：OpenBot 會在下一條訊息前壓縮聊天。",
   "error.backend.sharedDataUnavailable": "共享資料不可用。",
   "error.backend.shuttingDown": "OpenBot 正在關閉。",
   "error.backend.channelUnconfirmedStart": "該頻道有一項未確認的派活啟動，請在刪除前確認其結果。",

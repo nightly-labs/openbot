@@ -93,6 +93,10 @@ export const messages = {
     "O provedor falhou nesta solicitação {attempts} vezes e tenta novamente. Se o agente não continuar, pare o turno.",
   "error.backend.providerRetryingLargeContext":
     "O provedor falhou nesta solicitação {attempts} vezes e tenta novamente. Este chat usa {percent}% da janela de contexto do modelo. Se o agente não continuar, pare o turno: o OpenBot compacta o chat antes da próxima mensagem.",
+  "error.backend.providerRetryingOnce":
+    "O provedor falhou nesta solicitação e tenta novamente. Se o agente não continuar, pare o turno.",
+  "error.backend.providerRetryingOnceLargeContext":
+    "O provedor falhou nesta solicitação e tenta novamente. Este chat usa {percent}% da janela de contexto do modelo. Se o agente não continuar, pare o turno: o OpenBot compacta o chat antes da próxima mensagem.",
   "error.backend.sharedDataUnavailable": "Os dados compartilhados estão indisponíveis.",
   "error.backend.shuttingDown": "O OpenBot está encerrando.",
   "error.backend.channelUnconfirmedStart":
