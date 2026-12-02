@@ -2048,18 +2048,19 @@ export class ChannelService {
     task: ChannelTask,
     tasks: ReadonlyMap<string, ChannelTask>,
     assignments: readonly ChannelAssignment[],
-  ): { resource: "browser" | "folder"; folderName?: string; holderAgentId: string } | null {
+  ): { resource: "browser" | "folder"; folderName?: string; holderAgentId?: string } | null {
     const holding = assignments.find((assignment) => resourcesConflict(task.resources, assignment.resources));
     const waiter = holding || !this.#queuePlaces.has(task.id) ? undefined : this.#olderWaiter(task, tasks, assignments);
     const holderAgentId = holding?.agentId ?? waiter?.ownerAgentId;
     const resource = conflictingResource(task.resources, holding?.resources ?? waiter?.resources ?? []);
     if (!holderAgentId || !resource) return null;
-    if (resource === "browser") return { resource: "browser", holderAgentId };
+    const holder = holderAgentId === task.ownerAgentId ? {} : { holderAgentId };
+    if (resource === "browser") return { resource: "browser", ...holder };
     const path = resource.slice("workspace:".length);
     return {
       resource: "folder",
       folderName: (basename(path) || path).slice(0, CHANNEL_WAIT_FOLDER_NAME_LIMIT),
-      holderAgentId,
+      ...holder,
     };
   }
 
@@ -4006,6 +4007,13 @@ export class ChannelService {
         value ? value.split(",").map((entry) => entry.slice(entry.indexOf(":") + 1)) : [],
       ),
     );
+    const assignmentIds = (value: string) =>
+      new Set(value ? value.split(",").map((entry) => entry.slice(0, entry.indexOf(":"))) : []);
+    const [previousIds, activeIds] = [assignmentIds(previous), assignmentIds(active)];
+    const changedResources = this.store
+      .assignments(channelId)
+      .filter((assignment) => previousIds.has(assignment.id) !== activeIds.has(assignment.id))
+      .flatMap((assignment) => assignment.resources);
     for (const id of this.store.ids()) {
       if (
         id !== channelId &&
@@ -4015,7 +4023,7 @@ export class ChannelService {
             (task) =>
               task.state === "queued" &&
               task.ownerAgentId &&
-              (agents.has(task.ownerAgentId) || task.resources.some(reserves)),
+              (agents.has(task.ownerAgentId) || resourcesConflict(task.resources, changedResources)),
           )
       )
         this.hooks.changed(id, this.store.get(id).revision);
