@@ -163,9 +163,9 @@ interface Facts {
 interface Report {
   passed: boolean;
   turns?: number;
-  reportTurn?: Facts;
-  afterStopTurn?: Facts;
-  afterProcessLossTurn?: Facts;
+  reportTurn?: Facts | null;
+  afterStopTurn?: Facts | null;
+  afterProcessLossTurn?: Facts | null;
   turnsAfterProcessLoss?: number;
   reportMarkers?: number;
   plainReportMessages?: number;
@@ -263,7 +263,7 @@ try {
 
   await waitFor("the report turn", () => turnInputs().length >= 2);
   await waitFor("the report turn to end", idle);
-  report.reportTurn = (await answers())[0];
+  report.reportTurn = (await answers())[0] ?? null;
 
   await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "STOP_CASE" }));
   await waitFor("the stopped subagent", () => {
@@ -277,7 +277,7 @@ try {
   await waitFor("the turn after the stop", () => turnInputs().some((input) => input.includes("AFTER")));
   await waitFor("the answer after the stop", () => idle() && turnInputs().length >= 4);
   const all = await answers();
-  report.afterStopTurn = all.at(-1);
+  report.afterStopTurn = all.at(-1) ?? null;
   report.turns = turnInputs().length;
   await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "LOST_CASE" }));
   await waitFor("the lost Codex process", () => {
@@ -290,7 +290,7 @@ try {
   await waitFor("the report after the process loss", () => turnInputs().some((input) => input.includes("RESULT_D")));
   await waitFor("the report turn after the process loss to end", () => idle() && turnInputs().length >= 6);
   const afterLoss = await answers();
-  report.afterProcessLossTurn = afterLoss.at(-1);
+  report.afterProcessLossTurn = afterLoss.at(-1) ?? null;
   report.turnsAfterProcessLoss = turnInputs().length;
   const snapshot = await runCauseEffect(agents.readConversation(agent.id));
   const withReport = snapshot.messages.filter((message) => message.text.includes("Subagent completed:"));
