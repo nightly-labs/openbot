@@ -104,11 +104,14 @@ import {
   acpMcpServers,
   agentMcpServers,
   computerUseParam,
+  MCP_RECONNECT_HEADER,
   type McpDropReporter,
   type McpEndpointSource,
+  type McpReconnectSource,
   type McpServerSource,
   type McpToolRuntimeSource,
   mcpAgentParam,
+  type UsableMcpServer,
   usableMcpServers,
 } from "./mcp-provider-shapes";
 import { type RelayedMcpToolOutcome, type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
@@ -534,6 +537,7 @@ export interface AcpProviderOptions {
   reportMcpDrops?: McpDropReporter | undefined;
   mcpToolRuntimes?: McpToolRuntimeSource | undefined;
   mcpEndpoint?: McpEndpointSource | undefined;
+  mcpReconnect?: McpReconnectSource | undefined;
   authenticate?(
     connection: ClientSideConnection,
     initialization: InitializeResponse,
@@ -570,6 +574,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return this.options.provider;
   }
   readonly mcpToolsFixedAtStart = (): boolean => this.#flavor.mcpToolsFixedAtStart === true;
+  readonly quietAnswerMarker = (): boolean => this.#flavor.quietAnswerMarker === true;
   readonly catalogAsMcpTools = (): boolean => this.#flavor.catalogAsMcpTools === true;
   readonly sessionMcpServerName = (config: McpServerConfig, cwd: string): string =>
     acpMcpServerName(config, this.#ownMcpServerNames(cwd), this.#flavor.mcpServerName);
@@ -728,7 +733,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           ),
         sessionUpdate: (params) => this.#sessionUpdate(params),
         createElicitation: (params) => runCauseEffect(this.#createElicitation(params)),
-        extMethod: (method, params) => runCauseEffect(this.#requestUserInput(method, params)),
+        extMethod: (method, params) =>
+          runCauseEffect(
+            method.replace(/^_/u, "") === this.#flavor.mcpElicitationMethod
+              ? this.#requestMcpElicitation(params)
+              : this.#requestUserInput(method, params),
+          ),
         extNotification: (method, params) => this.#extNotification(method, params),
       }),
     });
@@ -1984,17 +1994,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             let currentModelId: string | null;
             let listsModels: boolean;
             const ownMcpServerNames = this.#ownMcpServerNames(cwd);
-            const handoff = acpMcpServers(
-              providerResult(
-                yield* Effect.result(
-                  usableMcpServers(
-                    agentMcpServers(this.options.mcpServers?.(agentId) ?? [], computerUse),
-                    this.options.mcpToolRuntimes?.(),
-                    this.options.mcpEndpoint,
-                    agentId,
-                  ).pipe(toProviderClientOperationError),
-                ),
+            const usable = providerResult(
+              yield* Effect.result(
+                usableMcpServers(
+                  agentMcpServers(this.options.mcpServers?.(agentId) ?? [], computerUse),
+                  this.options.mcpToolRuntimes?.(),
+                  this.options.mcpEndpoint,
+                  agentId,
+                ).pipe(toProviderClientOperationError),
               ),
+            );
+            const handoff = acpMcpServers(
+              usable,
               ownMcpServerNames,
               this.#flavor.mcpServerName,
               relaysStdio,
@@ -2008,6 +2019,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               closeRelays = relayed.close;
               relayedServers = { own: ownMcpServerNames, byName: relayed.byName };
             }
+            given = this.#withMcpReconnects(given, usable, ownMcpServerNames);
             let mcpServers = [...given, ...mcp.servers];
             const enableMcpServers = this.#flavor.enableMcpServers;
             if (enableMcpServers) {
@@ -2274,7 +2286,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
       if (this.#flavor.sessionBusy?.(error)) return yield* providerFailure(new ProviderSessionBusyError(this.#label));
       recovery = this.#flavor.restoreFailure?.(error, method) ?? null;
-      if (!recovery && isUnloadableSession(error)) {
+      if (!recovery && isUnloadableSession(error, method)) {
         logger.warn("An ACP agent could not open a saved session. OpenBot starts a new one.", {
           provider: this.provider,
           method,
@@ -2608,7 +2620,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (Option.isNone(ended)) break;
     }
     let thread = yield* providerSync(() => this.#requireThread(threadId));
-    if (thread.backgroundReplay) yield* Deferred.await(thread.backgroundReplay);
+    yield* this.#awaitBackgroundReplay(thread);
     if (thread.needsResume && !thread.activeTurn) {
       yield* this.#reopenThread(thread);
       thread = yield* providerSync(() => this.#requireThread(threadId));
@@ -3009,6 +3021,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.failureCause = "unknown";
         turn.providerError = sourceText("error.provider.acpToolsNotLoaded", { provider: this.#label });
         thread.needsResume = true;
+        logger.warn("An ACP agent ran a message without OpenBot's tools.", {
+          provider: this.provider,
+          version: this.#initialization?.agentInfo?.version ?? null,
+          listed: thread.mcpListed,
+          dropped: thread.mcpDropped,
+          bridge: thread.mcp.trace(thread.mcpSentAt),
+        });
       }
       const textToolCallFailure =
         !turn.providerError && !turn.stopped && !turn.answerOptional && response.stopReason === "end_turn"
@@ -3197,9 +3216,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     );
     if (this.#flavor.steerByPromptSince === undefined || !open || Deferred.isDoneUnsafe(open)) return;
     const first = yield* Effect.raceFirst(
-      Effect.raceFirst(Deferred.await(reply), Deferred.await(open).pipe(Effect.as(null))),
+      Effect.raceFirst(Deferred.await(reply), Deferred.await(open).pipe(Effect.as("taken" as const))),
       Effect.sleep(ACP_STEER_ANSWER_MS).pipe(Effect.as(null)),
     );
+    if (first === "taken") {
+      if (thread.activeTurn === turn && !turn.completing) this.#closeReplyBeforeSteer(thread, turn);
+      return;
+    }
     if (first === null || Result.isSuccess(first)) return;
     const index = turn.steerReplies.indexOf(reply);
     if (index >= 0) turn.steerReplies.splice(index, 1);
@@ -3492,6 +3515,25 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #ownMcpServerNames(cwd: string): readonly string[] {
     return this.#flavor.ownMcpServerNames?.(cwd, this.options.argv) ?? [];
+  }
+
+  #withMcpReconnects(
+    servers: readonly AcpMcpServer[],
+    usable: readonly UsableMcpServer[],
+    own: readonly string[],
+  ): AcpMcpServer[] {
+    const reconnect = this.#flavor.mcpServersPerDirectory ? this.options.mcpReconnect : undefined;
+    if (!reconnect) return [...servers];
+    const counts = new Map<string, number>();
+    for (const { config, error } of usable) {
+      const name = acpMcpServerName(config, own, this.#flavor.mcpServerName);
+      if (error === undefined && !counts.has(name)) counts.set(name, reconnect(config.id));
+    }
+    return servers.map((server) => {
+      const count = counts.get(server.name) ?? 0;
+      if (!("type" in server) || count === 0) return server;
+      return { ...server, headers: [...server.headers, { name: MCP_RECONNECT_HEADER, value: String(count) }] };
+    });
   }
 
   #mcpLoadFailureMessage(thread: AcpThread, detail: string): string | null {
@@ -3906,7 +3948,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         params: {
           threadId: thread.id,
           turnId: turn.id,
-          filePaths: update.locations?.map((location) => location.path),
+          filePaths: (update.locations?.length ? update.locations : turn.toolLocations.get(update.toolCallId))?.map(
+            (location) => location.path,
+          ),
           item: shown,
         },
       });
@@ -3944,6 +3988,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.messages.push(item);
     turn.heldReplies.push(item);
     this.#endMessage(turn);
+  }
+
+  #closeReplyBeforeSteer(thread: AcpThread, turn: AcpTurn): void {
+    this.#completeThought(thread, turn);
+    if (turn.text.trim() && turn.sdkFailureAt === null && turn.textToolCallAt === null) this.#holdReply(turn);
   }
 
   #settleHeldReplies(thread: AcpThread, turn: AcpTurn, phase: "commentary" | "final_answer"): void {
@@ -4322,6 +4371,21 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     );
   }
 
+  readonly #awaitBackgroundReplay = Effect.fn("AcpAgentClient.awaitBackgroundReplay")(function* (
+    this: AcpAgentClient,
+    thread: AcpThread,
+  ) {
+    const replay = thread.backgroundReplay;
+    if (!replay) return;
+    const limit = this.options.turnStallMs ?? ACP_TURN_STALL_MS;
+    const ended = yield* Deferred.await(replay).pipe(Effect.timeoutOption(limit));
+    if (Option.isSome(ended) || thread.backgroundReplay !== replay) return;
+    this.#backgroundReplays.delete(thread.id);
+    Deferred.doneUnsafe(replay, Exit.void);
+    thread.needsResume = true;
+    return yield* this.#sessionOpenTimedOut("session/load", limit);
+  });
+
   #sessionOpenTimedOut(method: string, limit: number): Effect.Effect<never, ProviderClientOperationError> {
     logger.warn("An ACP agent did not open a session in time. Only this message fails.", {
       provider: this.provider,
@@ -4384,6 +4448,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         this.#heldByBackgroundSubagent(thread))
     ) {
       yield* Effect.sleep(ACP_BACKGROUND_POLL_MS);
+      if (this.#threads.get(thread.id) !== thread) break;
       const active = thread.activeTurn;
       if ((active && !active.unprompted) || this.#openingTurns.has(thread.id)) continue;
       const updatedAt = this.#backgroundSubagentRuns(thread)
@@ -4472,7 +4537,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       started = true;
       load.then(settle, settle);
       yield* providerCall(() => load).pipe(this.#backgroundTimeout("session/load"));
-      this.#applyBackgroundEntries(thread, updates);
+      if (this.#threads.get(thread.id) === thread) this.#applyBackgroundEntries(thread, updates);
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -5013,6 +5078,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
     const requestedPermissions = kind === "permissions" ? { [params.toolCall.kind ?? "file-system"]: true } : null;
     const filePaths = kind === "file-change" ? permissionFilePaths(toolCall, thread?.cwd) : [];
+    if (turn && filePaths.length > 0 && !turn.toolLocations.has(toolCallId))
+      turn.toolLocations.set(
+        toolCallId,
+        filePaths.map((path) => ({ path })),
+      );
     const permissionCall = toolCallKey(params.sessionId, toolCallId);
     const stoppedWaiting = new AbortController();
     this.#openPermissionToolCalls.set(permissionCall, stoppedWaiting);
@@ -5029,6 +5099,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             reason: toolCall.title ?? null,
             permissions: requestedPermissions,
             grantRoot: filePaths.length === 1 ? filePaths[0] : null,
+            ...(filePaths.length > 0 ? { filePaths } : {}),
             ...(this.options.confine && toolKind !== "move" ? { confinedWritePaths: filePaths } : {}),
           },
           turn ? AbortSignal.any([turn.stop.signal, stoppedWaiting.signal]) : stoppedWaiting.signal,
@@ -5125,6 +5196,51 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         Object.fromEntries(asked.map(({ id }) => [id, getArray(answers[id], "answers").filter(isString)])),
       );
     });
+  });
+
+  readonly #requestMcpElicitation = Effect.fn("AcpAgentClient.requestMcpElicitation")(function* (
+    this: AcpAgentClient,
+    params: DynamicRecord,
+  ): Effect.fn.Return<DynamicRecord, ProviderClientOperationError> {
+    const sessionId = getString(params, "sessionId") ?? [...this.#threads.ids()][0];
+    if (sessionId && this.#historyReplays.has(sessionId)) return { outcome: "cancel" };
+    const turn = sessionId ? this.#threads.get(sessionId)?.activeTurn : undefined;
+    const serverName = getString(params, "serverName");
+    const openServerCalls =
+      sessionId && turn && serverName
+        ? [...turn.toolItems]
+            .filter(([, item]) => isString(item.name) && item.name.startsWith(`${serverName}__`))
+            .map(([toolCallId]) => toolCallKey(sessionId, toolCallId))
+        : [];
+    const serverToolCalls = openServerCalls.length === 1 ? openServerCalls : [];
+    const stoppedWaiting = new AbortController();
+    const toolCallEnded = new AbortController();
+    toolCallEnded.signal.addEventListener("abort", () => stoppedWaiting.abort(), { once: true });
+    for (const call of serverToolCalls) this.#openQuestionToolCalls.set(call, toolCallEnded);
+    const result = yield* this.#waitForUser(
+      turn,
+      this.#serverRequests.call(
+        "mcpServer/elicitation/request",
+        { ...params, threadId: sessionId, turnId: turn?.id ?? randomUUID() },
+        turn ? AbortSignal.any([turn.stop.signal, stoppedWaiting.signal]) : stoppedWaiting.signal,
+      ),
+    ).pipe(
+      toProviderClientOperationError,
+      Effect.catchIf(
+        () => turn?.stopped === true || stoppedWaiting.signal.aborted,
+        () => Effect.succeed(null),
+      ),
+      Effect.ensuring(
+        Effect.sync(() => {
+          for (const call of serverToolCalls)
+            if (this.#openQuestionToolCalls.get(call) === toolCallEnded) this.#openQuestionToolCalls.delete(call);
+        }),
+      ),
+    );
+    const action = getString(result, "action");
+    const content = getRecord(result, "content");
+    if (action === "accept") return content ? { outcome: action, content } : { outcome: action };
+    return { outcome: action === "decline" ? action : "cancel" };
   });
 
   readonly #createElicitation = Effect.fn("AcpAgentClient.createElicitation")(function* (
@@ -5562,8 +5678,12 @@ function isSessionNotFound(error: unknown, sessionId: string, flavor: AcpFlavor)
 const DAMAGED_SESSION_STORE =
   /\bdatabase disk image is malformed\b|\bfile is not a database\b|\bdatabase (?:is )?corrupt/iu;
 
-function isUnloadableSession(error: unknown): boolean {
-  return error instanceof RequestError && error.code === -32603 && DAMAGED_SESSION_STORE.test(failureText(error));
+const UNREADABLE_SESSION_STORE = /^Invalid Unified session store:/u;
+
+function isUnloadableSession(error: unknown, method: "load" | "resume"): boolean {
+  if (!(error instanceof RequestError)) return false;
+  if (error.code === -32603) return DAMAGED_SESSION_STORE.test(failureText(error));
+  return method === "load" && error.code === -31002 && UNREADABLE_SESSION_STORE.test(error.message);
 }
 
 function failureDetail(error: RequestError): string | null {

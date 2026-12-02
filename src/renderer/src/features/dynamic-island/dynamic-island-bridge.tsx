@@ -9,6 +9,7 @@ import { usePlatform } from "../../platform";
 import { useTurns } from "../../turns";
 import { attentionByAgent, attentionEventKey, attentionOfAgent } from "../agents/agent-runtime-snapshot";
 import { useAgents } from "../agents/agents-context";
+import { useChannels } from "../channels/channels-context";
 import { useConversation } from "../conversation/conversation-context";
 import { useConversationController } from "../conversation/conversation-controller-context";
 import { promptRequestKey } from "../conversation/conversation-keys";
@@ -43,6 +44,7 @@ export function DynamicIslandBridge() {
   const { unreadReplies, conversations } = useConversation();
   const { selectAgent, openAgentMessage } = useNavigation();
   const { setBrowserTakeoverPageRequest } = useConversationController();
+  const channels = useChannels();
   let publishedAction: DynamicIslandAction | null = null;
 
   createEffect(
@@ -144,11 +146,16 @@ export function DynamicIslandBridge() {
       setPendingIslandAction(action);
       return;
     }
-    const opened = selectAgent(action.agentId);
-    if (action.type === "review-attention" && opened) {
-      const threadId = requestThreadId(action.agentId, action.requestId);
-      if (threadId) setPendingThreadSelection({ agentId: action.agentId, threadId });
+    const requestThread =
+      action.type === "review-attention" ? requestThreadId(action.agentId, action.requestId) : undefined;
+    const requestChannelId = requestThread ? await channelOfThread(action.agentId, requestThread) : undefined;
+    if (activeServerId() !== action.serverId) return;
+    if (requestChannelId) {
+      void channels.open(requestChannelId);
+      return;
     }
+    const opened = selectAgent(action.agentId);
+    if (requestThread && opened) setPendingThreadSelection({ agentId: action.agentId, threadId: requestThread });
     if (action.type === "open-browser-takeover" && opened)
       setBrowserTakeoverPageRequest({ agentId: action.agentId, tabId: action.tabId });
     if (action.type === "open-message") await openAgentMessage(action.agentId, action.messageId);
@@ -165,6 +172,21 @@ export function DynamicIslandBridge() {
       dynamicIslandCoordinator.resolveAction(action);
       publishDynamicIslandPresentation();
     }
+  }
+
+  async function channelOfThread(agentId: string, threadId: string): Promise<string | undefined> {
+    if (!channels.supported()) return undefined;
+    const listed = channels.state.listed
+      ? channels.state.channels
+      : await channels
+          .port()
+          .agent.listChannels()
+          .catch(() => []);
+    return listed.find(
+      (channel) =>
+        !channel.archived &&
+        channel.threads?.some((thread) => thread.agentId === agentId && thread.threadId === threadId),
+    )?.id;
   }
 
   function requestThreadId(agentId: string, requestId: string | number): string | undefined {
