@@ -140,6 +140,13 @@
   transition: transform var(--openbot-duration-overlay) var(--openbot-ease-out);
 }
 
+/* While a turn streams, the list follows the growing text on every update. Animating that follow
+   would restart the transition on each update, so the block never settles and the newest step
+   drifts. Keep the follow instant until the turn ends. */
+.agent-steps-viewport[data-live] .agent-steps-list {
+  transition: none;
+}
+
 .agent-step {
   display: flex;
   align-items: flex-start;

@@ -7,7 +7,6 @@ import { Button } from "../../button";
 import { Brain, ChevronRight, Puzzle, Sparkles } from "../../icons";
 import { type TextValue, useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
-import { ActivityShine } from "./ActivityShine";
 import { useDuration } from "./Subagents";
 import { type TraceKeyboard, type TraceSpan, TraceWaterfallDialog } from "./TraceWaterfall";
 
@@ -59,6 +58,7 @@ export function AgentStepList(props: {
       class="agent-steps-viewport"
       aria-label={t("chat.steps.list")}
       data-capped={capped() ? "" : undefined}
+      data-live={props.live ? "" : undefined}
       data-scrolls={scrolls() ? "" : undefined}
       tabindex={scrolls() ? 0 : undefined}
     >
@@ -112,17 +112,11 @@ function stepBody(step: AgentStep, newest: boolean, text: TextValue): JSX.Elemen
     return (
       <span class={["agent-step-text", { "agent-activity-label": newest }]} dir="auto">
         {step.text}
-        {newest && <ActivityShine text={step.text} />}
       </span>
     );
   }
   const label = text.sourceText(step.text);
-  return (
-    <span class={["agent-step-text", { "agent-activity-label": newest }]}>
-      {label}
-      {newest && <ActivityShine text={label} />}
-    </span>
-  );
+  return <span class={["agent-step-text", { "agent-activity-label": newest }]}>{label}</span>;
 }
 
 function FailedStep(props: { text: string; error: string | undefined; newest: boolean }) {
@@ -134,12 +128,7 @@ function FailedStep(props: { text: string; error: string | undefined; newest: bo
   const label = () => t(open() ? "chat.steps.hideError" : "chat.steps.showError");
   return (
     <div class="agent-step-failed">
-      <span class={["agent-step-text", { "agent-activity-label": props.newest }]}>
-        {props.text}
-        <Show when={props.newest}>
-          <ActivityShine text={props.text} />
-        </Show>
-      </span>
+      <span class={["agent-step-text", { "agent-activity-label": props.newest }]}>{props.text}</span>
       <Button
         type="button"
         variant="ghost"
