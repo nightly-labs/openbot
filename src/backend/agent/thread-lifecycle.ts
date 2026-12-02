@@ -1313,7 +1313,8 @@ export class ThreadLifecycle {
     agent: AgentSummary,
     client: AgentClient,
   ) {
-    if (client.provider !== "codex") return [];
+    const named = client.provider === "codex" || agentProviderDescriptor(client.provider).homeSkills === "instructions";
+    if (!named) return [];
     return yield* userSkillFolderNames(join(agent.workspacePath, ".agents", "skills"));
   });
 
