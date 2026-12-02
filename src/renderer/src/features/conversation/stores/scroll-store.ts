@@ -24,7 +24,7 @@ import { createEffect, createMemo, createSignal, onCleanup, untrack } from "soli
 import { groupAgentMessageMarkers, markOpenAgentMessages, teammateTurnAnswers } from "../agent-message-timeline";
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 import { summarizeHostedSiteMessages } from "../hosted-site-timeline";
-import { narrationRows, placeTurnRowsByTime, placeUpdatesAfterSteers } from "../narration-rows";
+import { narrationRows, placeTurnRowsByTime, placeUpdatesAfterSteers, questionContextRows } from "../narration-rows";
 import {
   expandRoutineRunGroups,
   groupRoutineRunMarkers,
@@ -116,11 +116,11 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     const answeredAt = thinking.turnId ? channelAnswerTimes().get(thinking.turnId) : undefined;
     return turnNarration(thinking).filter((row) => !answeredAt || !row.createdAt || row.createdAt <= answeredAt);
   };
-  const turnNarration = (thinking: AgentMessage): AgentMessage[] =>
-    narrationRows(
-      thinking,
-      deps.props.channel ? deps.props.channel.author(thinking).agent?.provider : deps.props.agent?.provider,
-    );
+  const turnProvider = (thinking: AgentMessage) =>
+    deps.props.channel ? deps.props.channel.author(thinking).agent?.provider : deps.props.agent?.provider;
+  const turnNarration = (thinking: AgentMessage): AgentMessage[] => narrationRows(thinking, turnProvider(thinking));
+  const turnQuestionContext = (thinking: AgentMessage): AgentMessage[] =>
+    questionContextRows(thinking, turnProvider(thinking));
   const channelWriters = createMemo(() => new Set(deps.props.channel?.workers().map((worker) => worker.id) ?? []));
   const turnHeld = createTurnStreamHold(() => deps.props.activeTurnId);
   const held = (message: AgentMessage): boolean =>
@@ -153,7 +153,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       : placeUpdatesAfterSteers(listed, turnRowsList);
     const complete = progressUpdates ? shown.filter((message) => !held(message)) : shown;
     return summarizeHostedSiteMessages(
-      withQuestionContext(complete, deps.props.messages, deps.props.prompt?.turnId, turnNarration),
+      withQuestionContext(complete, deps.props.messages, deps.props.prompt?.turnId, turnQuestionContext),
     );
   });
   const routineRunTurns = createMemo(() => routineRunTurnMessages(deps.props.messages, shownMessages()));

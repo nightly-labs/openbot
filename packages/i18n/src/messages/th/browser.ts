@@ -174,7 +174,7 @@ export const messages = {
   "browser.signIn.windowClosed": "หน้าต่างลงชื่อเข้าใช้ปิดแล้ว เลือก “เสร็จสิ้น” เพื่อส่งการลงชื่อเข้าใช้ หรือเปิดหน้าต่างอีกครั้ง",
   "browser.signIn.reopen": "เปิดหน้าต่างลงชื่อเข้าใช้",
   "browser.signIn.sending": "กำลังส่งไปยัง {server}…",
-  "browser.signIn.sent": "ลงชื่อเข้าใช้ {site} บน {server} แล้ว",
+  "browser.signIn.sent": "ส่งการลงชื่อเข้าใช้ {site} ไปยัง {server} แล้ว",
   "browser.signIn.notFound": "OpenBot ไม่พบการลงชื่อเข้าใช้ของ {site} ลงชื่อเข้าใช้ในหน้าต่าง แล้วเลือก “เสร็จสิ้น”",
   "browser.signIn.failed": "OpenBot ส่งการลงชื่อเข้าใช้ไม่ได้",
   "browser.httpSignIn.title": "ลงชื่อเข้าใช้ {site}",

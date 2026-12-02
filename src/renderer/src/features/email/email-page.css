@@ -12,6 +12,15 @@
 }
 
 @media (min-width: 721px) {
+  .app-window > .app-frame-edge .email-page > :is(.email-side, .email-full) {
+    border-end-start-radius: calc(var(--openbot-radius-card) - 1px);
+  }
+
+  .app-window > .app-frame-edge .email-page > :is(.email-main, .email-full),
+  .app-window > .app-frame-edge .email-page > .email-main > .email-full {
+    border-end-end-radius: calc(var(--openbot-radius-card) - 1px);
+  }
+
   .app-frame-edge[data-window-page-kind="titled"] > .window-page > .email-window-page .email-head {
     margin-inline-start: max(0px, calc(var(--top-row-tabs-start, var(--left-panel-width)) - var(--email-side)));
     -webkit-app-region: drag;

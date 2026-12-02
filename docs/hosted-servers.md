@@ -1397,6 +1397,9 @@ Unlike Leaseweb, the script buys a Contabo machine through the API (`buy`).
 - The display name of a Contabo instance is its reference, with the same scheme as
   [Leaseweb references](#leaseweb-references). `free` also lists each Contabo instance with no display name.
 - The hostname is `ctb-<instance ID>`.
+- The Contabo Ubuntu image has the cloud-init user `ubuntu` with the ID 1000, passwordless sudo and the
+  SSH keys of the order. The service user needs the ID 1000, so `prepare` deletes `ubuntu` (with its
+  home and its sudo rule) when OpenBot is not installed and no process of `ubuntu` runs.
 - Contabo configures the network with no DHCP. The egress rules of the bootstrap thus use the IPv4
   default gateway when the machine has no DHCP lease and no saved router.
 - `apps/auth-api/.env.production` must have `CONTABO_CLIENT_ID`, `CONTABO_CLIENT_SECRET`,
@@ -1410,10 +1413,71 @@ $env bun scripts/hosting/leaseweb-pool.ts buy standard --count=2 --apply
 $env bun scripts/hosting/leaseweb-pool.ts prepare contabo:<instance ID> --apply
 ```
 
-Not confirmed (no Contabo account was used for this change): the CPU and memory of `V153` to `V155`,
-the image names, the network setup of a Contabo Ubuntu image, the time from an order to `running`,
-and the cancel terms of a 12-month order. The requests follow the Contabo OpenAPI file
-`https://api.contabo.com/api-v1.yaml` of 2026-12-02.
+Measured on 2026-12-02 with `contabo:203809804`: an order is `running` about 1 minute later, Contabo has
+`ubuntu-26.04`, the network is static (`default via … proto static`, no DHCP lease), and the API password
+of the new customer panel is the login password. Not confirmed: the CPU and memory of `V153` to `V155`,
+and the cancel terms of a 12-month order.
+
+#### Automatic refill
+
+The production Worker keeps 3 free machines of `VPS01` (Starter) and of `VPS03` (Pro) in the pool. It
+counts each free machine of the product that is ready at any provider (it asked for a server in the
+last 150 seconds) in a location of a euro purchase (`poolLocations("eur")`), and each of its own Contabo
+machines that Contabo shows alive and that has not asked for a server since its self-prepare. A free machine that is neither, such as a Leaseweb VPS that waits for `prepare` or
+a Contabo machine that is `stopped` or in `error`, does not count, and a dead Contabo machine of the
+Worker is named in a pool alert once an hour. It never buys `VPS02`. Decided by the developer on
+2026-12-02, with no daily limit on orders. Each run of the 5-minute cron (`refillContaboPool` in
+`apps/auth-api/src/server/contabo-pool-refill.ts`) holds a 10-minute lease in
+`hosted_pool_refill_lease`, so two runs never buy at the same time, and:
+
+1. Adopts each Contabo instance with the display name `pool` that D1 does not have. An order whose
+   answer was lost is thus counted, not bought again.
+2. Buys the missing machines of each product (`V153` or `V155`, region `EU`, 12 months, display name
+   `pool`, the `openbot-operator-*` SSH key secrets) and adds each one to `operator_hosts` with
+   `prepare_requested_at = 0`.
+3. Reinstalls each such machine that Contabo shows `running` with cloud-init user data
+   (`contabo-pool-user-data.ts`). The user data holds the host ID, the account service URL, a new offer
+   token (D1 keeps only its hash) and the operator keys, which the Worker reads from the Contabo
+   secrets. Contabo merges it with its own cloud-config (measured: its files, `runcmd` and our root keys
+   all apply). On the machine,
+   `/usr/local/sbin/openbot-pool-self-prepare` downloads `latest-linux.yml` and the AppImage of the
+   newest release, checks its SHA-512, takes `resources/hosting` from it, deletes the image user
+   `ubuntu`, runs `move-from-boat.sh prepare` and the bootstrap, and restarts. At the next start,
+   `openbot-pool-first-offer.service` runs `move-from-boat.sh offer`, and the machine is ready. Its log is
+   `/var/log/openbot-pool-self-prepare.log`.
+4. Reinstalls again, with a pool alert, each such machine that did not ask for a server 45 minutes
+   after its self-prepare, or that asked and then stopped asking for 45 minutes. A failed reinstall request puts the machine back as it was, and the run
+   continues with the next machine.
+
+`prepare_requested_at` (migration 0098) tells who prepares a machine. `NULL`: an operator; the Worker
+never touches it. `0`: the Worker, at its next run. A time: the Worker requested the self-prepare then.
+`add`, `prepare`, `move` and each `sync` step that takes a machine set `NULL`, so an operator command
+always takes over. When `sync` has erased a Contabo machine after a deleted, archived or moved server,
+it sets `0`, and the Worker prepares the machine again. A lost restore or a lost first start sets `NULL`:
+the machine can have data, so an operator looks at it first. Each purchase, adoption and repeated
+self-prepare sends a pool alert; a failed run logs the error and alerts at most once an hour.
+
+Measured on 2026-12-02 with `contabo:203809804` and this user data: Contabo's package upgrade took about
+2.5 minutes, the self-prepare 1.5 minutes, and the machine asked for a server 4 minutes after the
+reinstall request.
+
+The machine takes its hosting scripts from the newest release, so a release must have Contabo support
+(`contabo` in `openbot-pool-wait`, the gateway fallback of the bootstrap). With an older release the
+self-prepare stops with "cannot run a Contabo pool machine", and the Worker tries again 45 minutes later.
+
+The refill runs when the Worker has the secrets `CONTABO_CLIENT_ID`, `CONTABO_CLIENT_SECRET`,
+`CONTABO_API_USER` and `CONTABO_API_PASSWORD` and the variable `CONTABO_POOL_AUTH_API_URL` (set for
+production in `wrangler.jsonc`). Setting the four secrets turns it on; deleting one turns it off:
+
+```sh
+cd apps/auth-api
+bunx @dotenvx/dotenvx@2.38.2 run --quiet -f .env.production -fk <root>/.env.keys -- sh -c '
+  for name in CONTABO_CLIENT_ID CONTABO_CLIENT_SECRET CONTABO_API_USER CONTABO_API_PASSWORD; do
+    printenv "$name" | tr -d "\n" | bunx wrangler secret put "$name"
+  done'
+```
+
+`bun run test:hosted-pool-refill` checks the refill against a fake Contabo API and a real D1 schema.
 
 ### A new server on a pool machine
 
