@@ -3441,7 +3441,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     }
     const readSessionMessages = this.#readSessionMessages;
     if (!readSessionMessages) return { thread: { id: threadId, turns: [] } };
-    const messages = yield* providerCall(() => readSessionMessages(threadId, cwd ? { dir: cwd } : undefined));
+    const sessions = [threadId, ...[...(yield* this.#readSessions(threadId))].reverse()];
+    const messages = (yield* Effect.forEach(sessions, (sessionId) =>
+      providerCall(() => readSessionMessages(sessionId, cwd ? { dir: cwd } : undefined)),
+    )).flat();
     const turns: NonNullable<ThreadResponse["thread"]["turns"]> = [];
     let current: (typeof turns)[number] | null = null;
     let currentThinking: ThreadItem | null = null;
