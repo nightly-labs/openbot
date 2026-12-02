@@ -277,6 +277,7 @@ import { MessagePins } from "./agent/message-pins";
 import {
   creationModel,
   developmentDefaultsApply,
+  lightModel,
   type ModelChoice,
   modelUnavailableError,
   type ProviderPreference,
@@ -582,6 +583,7 @@ interface WorkflowModelInput {
   provider: AgentProvider | null;
   model: string | null;
   effort: AgentReasoningEffort | null;
+  light?: boolean;
 }
 
 export class AgentService extends EventEmitter<AgentServiceEvents> {
@@ -3258,6 +3260,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       (input.model === null
         ? undefined
         : models.find((candidate) => candidate.provider === provider && candidate.id === input.model)) ??
+      (input.light === true && input.model === null ? lightModel(provider, models) : null) ??
       startingModel(provider, models, this.#preference());
     if (!model) return yield* new ProfileGenerationFailed({ cause: new Error(sourceText("error.provider.noModel")) });
     return { provider, model };

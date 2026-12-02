@@ -224,11 +224,14 @@ On desktop it uses the local voice port. The web client shows the button only wi
 the host capability `voice-transcription-v1`.
 
 The gear at the top right of the composer turns on "Clean up dictation" and sets its model. The
-setting is per viewer, in `localStorage` (`openbot:email-dictation-cleanup`). When it is on, the voice
+setting is per viewer, in `localStorage` (`openbot:email-dictation-cleanup:v2`), and is off by
+default. When it is on, the voice
 store puts the raw transcript in the composer first, then sends only the dictated part to
 `email:enhance` (`/v1/email/enhance`, every member). The host runs one toolless model call through
-`generateWorkflowText` (`src/main/email/email-dictation.ts`) with the chosen provider and model, or
-with the host default for Automatic. The prompt marks the transcript as data. The clean text replaces
+`generateWorkflowText` (`src/main/email/email-dictation.ts`) with the chosen provider and model.
+Automatic uses the provider of the host default and asks for a light model (`light: true`):
+`lightModel` in `src/backend/agent/model-choice.ts` picks Claude Haiku 5.5 for Claude and GPT-6
+Luna for ChatGPT. A provider with no light model in the list uses its starting model. The prompt marks the transcript as data. The clean text replaces
 the dictated part only when the composer still holds the raw transcript. A failure keeps the raw text
 and shows a toast. Typed text never goes to the model.
 
@@ -258,7 +261,7 @@ the From address, the instruction, the current text of the message field and the
 draft, and `custom` also needs an instruction. The host reads the
 messages from IMAP again (`email-service.ts`), so a client cannot send other mail text as the
 thread. `suggestReplies` (`src/main/email/email-suggest.ts`) runs one toolless model call through
-the same generator as dictation cleanup, with the model of the gear menu, or the host default for
+the same generator as dictation cleanup, with the model of the gear menu, or the light model for
 Automatic. The prompt:
 
 - marks the thread as data from other people, in a `<thread>` block, and tells the model to ignore

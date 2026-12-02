@@ -2767,7 +2767,7 @@ export async function createApplicationServices({
     cipher: secretCipher,
     onChanged: () => service.notifyEmailChanged(),
     generateText: (request) =>
-      service.generateWorkflowText({ ...request, effort: null, images: [] }).pipe(
+      service.generateWorkflowText({ ...request, effort: null, images: [], light: true }).pipe(
         Effect.mapError((failure) => ({
           message: failure.cause instanceof Error ? failure.cause.message : sourceText("error.workflow.modelFailed"),
         })),
