@@ -328,7 +328,7 @@ export class MailboxStore {
   readonly #files: AttachmentFiles;
   readonly #database: OpenBotDatabase;
   readonly #queueUpdates = new Set<string>();
-  readonly #draftsInUse = new Set<string>();
+  readonly #draftsInUse = new Map<string, number>();
   readonly #holdEnqueueDrafts = <A, E>(effect: Effect.Effect<A, E>, input: EnqueueInput) =>
     this.#holdingDrafts(
       input.voiceRecordingDraftId === undefined
@@ -534,24 +534,25 @@ export class MailboxStore {
     this: MailboxStore,
   ): Effect.fn.Return<void, StoredStateFailure> {
     const now = Date.now();
-    const expired = this.#state.drafts.filter(
-      (draft) =>
-        draft.preserveOnRestart &&
-        !draft.ownerEditId &&
-        !this.#draftsInUse.has(draft.id) &&
-        keptDraftExpired(draft, now),
-    );
-    for (const draft of expired) yield* this.discardDraft(draft.id);
+    const expired = this.#state.drafts.filter((draft) => draft.preserveOnRestart && keptDraftExpired(draft, now));
+    for (const draft of expired) {
+      if (draft.ownerEditId || this.#draftsInUse.has(draft.id)) continue;
+      yield* this.discardDraft(draft.id);
+    }
   }).bind(this);
 
   #holdingDrafts<A, E>(draftIds: readonly string[], effect: Effect.Effect<A, E>): Effect.Effect<A, E> {
     return Effect.uninterruptible(
       Effect.suspend(() => {
-        for (const id of draftIds) this.#draftsInUse.add(id);
+        for (const id of draftIds) this.#draftsInUse.set(id, (this.#draftsInUse.get(id) ?? 0) + 1);
         return effect.pipe(
           Effect.ensuring(
             Effect.sync(() => {
-              for (const id of draftIds) this.#draftsInUse.delete(id);
+              for (const id of draftIds) {
+                const holds = (this.#draftsInUse.get(id) ?? 1) - 1;
+                if (holds > 0) this.#draftsInUse.set(id, holds);
+                else this.#draftsInUse.delete(id);
+              }
             }),
           ),
         );
