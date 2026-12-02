@@ -200,6 +200,10 @@
   grid-row: 3;
 }
 
+.message-entry-agent .message-action-row > .message-pinned {
+  order: -1;
+}
+
 .message-entry-user .message-action-row > .message-time {
   order: -1;
 }
