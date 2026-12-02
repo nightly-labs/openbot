@@ -71,6 +71,7 @@ const REGISTRATION_REFUSALS = {
     error: "invalid_client_metadata",
     error_description: "No dynamic client registration template matched this request.",
   },
+  uxPilot: { error: "invalid_request", error_description: "Invalid redirect URI." },
 } as const;
 type RegistrationRefusal = keyof typeof REGISTRATION_REFUSALS;
 
@@ -155,7 +156,10 @@ async function fakeServer(
           });
         }
         const method = asked.token_endpoint_auth_method ?? "client_secret_basic";
-        if (registrationRefused) return json(response, 400, REGISTRATION_REFUSALS[registrationRefused]);
+        const refusesOnlyLink = registrationRefused === "uxPilot";
+        const asksLink = asked.redirect_uris.some((uri) => uri.startsWith("openbot:"));
+        if (registrationRefused && (!refusesOnlyLink || asksLink))
+          return json(response, 400, REGISTRATION_REFUSALS[registrationRefused]);
         if (!authMethods.includes(method))
           return json(response, 400, {
             code: "SC400",
@@ -693,17 +697,43 @@ async function main(): Promise<void> {
     const deepLink = "openbot://mcp-auth";
     const pages = (entry: Case) =>
       entry.redirects.filter((line) => line.startsWith("page ")).map((line) => line.slice("page ".length));
-    const relayed = await runCase("relay-with-deep-link", ["none"], 3, { relayDeepLink: deepLink });
+    const relayed = await runCase("relay-with-deep-link", ["none"], 2, { relayDeepLink: deepLink });
     check(
       relayed,
-      pages(relayed).join(" ") === [loopback, localhost, deepLink].join(" "),
+      pages(relayed).join(" ") === [loopback, deepLink].join(" "),
       `the pages returned to ${pages(relayed).join(", ")}`,
     );
     check(relayed, relayed.redirects.includes(`register ${deepLink}`), "the deep link was not registered");
     check(relayed, relayed.redirects.at(-1) === `token ${deepLink}`, "the token request did not name the link");
-    check(relayed, relayed.attempts[2]?.error === null, `the third sign-in failed: ${relayed.attempts[2]?.error}`);
+    check(relayed, relayed.attempts[1]?.error === null, `the second sign-in failed: ${relayed.attempts[1]?.error}`);
     check(relayed, relayed.signedIn, "no token is stored after the sign-in");
     report.cases.push(relayed);
+    const afterLink = await runCase("relay-after-unanswered-deep-link", ["none"], 3, { relayDeepLink: deepLink });
+    check(
+      afterLink,
+      pages(afterLink).join(" ") === [loopback, deepLink, localhost].join(" "),
+      `the pages returned to ${pages(afterLink).join(", ")}`,
+    );
+    check(afterLink, afterLink.redirects.at(-1) === `token ${localhost}`, "the token request did not name localhost");
+    check(afterLink, afterLink.signedIn, "no token is stored after the sign-in");
+    report.cases.push(afterLink);
+    const linkRefused = await runCase("relay-deep-link-refused", ["none"], 2, {
+      relayDeepLink: deepLink,
+      registrationRefused: "uxPilot",
+    });
+    const registered = linkRefused.redirects.filter((line) => line.startsWith("register "));
+    check(
+      linkRefused,
+      registered.join(" | ") === [`register ${loopback}`, `register ${deepLink}`, `register ${localhost}`].join(" | "),
+      `the registrations asked for ${registered.join(", ")}`,
+    );
+    check(
+      linkRefused,
+      pages(linkRefused).join(" ") === [loopback, localhost].join(" "),
+      `the pages returned to ${pages(linkRefused).join(", ")}`,
+    );
+    check(linkRefused, linkRefused.signedIn, "no token is stored after the sign-in");
+    report.cases.push(linkRefused);
     const relayedLoopback = await runCase("relay-without-deep-link", ["none"], 3, { relayDeepLink: null });
     check(
       relayedLoopback,

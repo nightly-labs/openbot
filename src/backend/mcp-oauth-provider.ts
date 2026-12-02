@@ -811,11 +811,12 @@ class McpOAuthClientProvider implements OAuthClientProvider {
   constructor(options: ClientProviderOptions) {
     this.#options = options;
     this.#localhostRedirectUrl = localhostRedirectUrl(options.redirectUrl);
-    const { unansweredRedirectUrl: unanswered } = options;
-    const localhostNames = [this.#localhostRedirectUrl, localhostRedirectUrl(options.firstRedirectUrl)];
-    this.#deepLinkRedirectUrl =
-      unanswered && localhostNames.includes(unanswered) ? (options.deepLinkRedirectUrl?.() ?? null) : null;
-    this.#retryRedirectUrl = this.#deepLinkRedirectUrl ?? this.#otherRedirectName(unanswered);
+    const { unansweredRedirectUrl: unanswered, firstRedirectUrl: first, redirectUrl: own } = options;
+    const loopbackNames = [first, localhostRedirectUrl(first), own, this.#localhostRedirectUrl];
+    const deepLink = options.deepLinkRedirectUrl?.() ?? null;
+    this.#deepLinkRedirectUrl = unanswered && loopbackNames.includes(unanswered) ? deepLink : null;
+    const afterDeepLink = unanswered !== undefined && unanswered === deepLink ? localhostRedirectUrl(first) : null;
+    this.#retryRedirectUrl = this.#deepLinkRedirectUrl ?? afterDeepLink ?? this.#otherRedirectName(unanswered);
   }
 
   readonly #localhostRedirectUrl: string | null;
@@ -1079,7 +1080,8 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     const first = this.#options.firstRedirectUrl;
     const firstNames = [first, localhostRedirectUrl(first)];
     const ownNames = first === this.#options.redirectUrl ? [] : [this.#options.redirectUrl, localhost];
-    const names = deepLink && sent === deepLink ? [...firstNames, ...ownNames] : [this.#otherRedirectName(sent)];
+    const loopbackNames = this.#options.unansweredRedirectUrl === first ? [...firstNames].reverse() : firstNames;
+    const names = deepLink && sent === deepLink ? [...loopbackNames, ...ownNames] : [this.#otherRedirectName(sent)];
     if (sent && firstNames.includes(sent)) names.push(...ownNames);
     return names
       .filter((name) => name !== null)
