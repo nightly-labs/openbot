@@ -198,6 +198,7 @@ export interface EmailListPage {
 export interface EmailThreadInput {
   accountId: string;
   refs: EmailMessageRef[];
+  drafts?: boolean;
 }
 
 export interface EmailAttachment {
@@ -219,6 +220,7 @@ export interface EmailMessage {
   starred: boolean;
   outgoing: boolean;
   attachments: EmailAttachment[];
+  draft?: boolean;
 }
 
 export interface EmailThread {
@@ -296,9 +298,42 @@ export interface EmailSendInput {
   subject: string;
   text: string;
   replyTo: EmailMessageRef | null;
+  draft?: EmailMessageRef;
 }
 
 export type EmailSendResult = { ok: true } | { ok: false; error: EmailErrorCode };
+
+const EMAIL_DRAFT_FOLDER_NAMES: readonly string[] = ["drafts", "draft"];
+
+function isTopLevelFolder(folder: EmailFolder): boolean {
+  return folder.parentPath === null || folder.parentPath.toUpperCase() === "INBOX";
+}
+
+export function emailDraftsFolder(folders: readonly EmailFolder[], accountId: string): EmailFolder | undefined {
+  const own = folders.filter((folder) => folder.accountId === accountId && folder.selectable);
+  return (
+    own.find((folder) => folder.role === "drafts") ??
+    own.find((folder) => isTopLevelFolder(folder) && EMAIL_DRAFT_FOLDER_NAMES.includes(folder.name.toLowerCase()))
+  );
+}
+
+export interface EmailDraftInput {
+  accountId: string;
+  from: string;
+  to: string[];
+  cc: string[];
+  subject: string;
+  text: string;
+  replyTo: EmailMessageRef | null;
+  replaces: EmailMessageRef | null;
+}
+
+export type EmailDraftResult = { ok: true; ref: EmailMessageRef } | { ok: false; error: EmailErrorCode };
+
+export interface EmailDraftRef {
+  accountId: string;
+  ref: EmailMessageRef;
+}
 
 export interface EmailEnhanceInput {
   text: string;
@@ -589,9 +624,10 @@ export function isEmailListPage(value: unknown): value is EmailListPage {
 export function isEmailThreadInput(value: unknown): value is EmailThreadInput {
   return (
     isDynamicRecord(value) &&
-    hasOnly(value, ["accountId", "refs"]) &&
+    hasOnly(value, ["accountId", "refs", "drafts"]) &&
     isIdentifier(value.accountId) &&
-    isFilledRefs(value.refs)
+    isFilledRefs(value.refs) &&
+    isOptional(value.drafts, isBoolean)
   );
 }
 
@@ -618,7 +654,8 @@ function isMessage(value: unknown): value is EmailMessage {
     isBoolean(value.unread) &&
     isBoolean(value.starred) &&
     isBoolean(value.outgoing) &&
-    isListOf(value.attachments, EMAIL_LIMITS.attachments, isAttachment)
+    isListOf(value.attachments, EMAIL_LIMITS.attachments, isAttachment) &&
+    isOptional(value.draft, isBoolean)
   );
 }
 
@@ -806,7 +843,7 @@ export function isEmailApplyResult(value: unknown): value is EmailApplyResult {
 export function isEmailSendInput(value: unknown): value is EmailSendInput {
   return (
     isDynamicRecord(value) &&
-    hasOnly(value, ["accountId", "from", "to", "cc", "subject", "text", "replyTo"]) &&
+    hasOnly(value, ["accountId", "from", "to", "cc", "subject", "text", "replyTo", "draft"]) &&
     isIdentifier(value.accountId) &&
     isEmailAddress(value.from) &&
     isListOf(value.to, EMAIL_LIMITS.recipients, isEmailAddress) &&
@@ -814,7 +851,38 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
     isListOf(value.cc, EMAIL_LIMITS.recipients, isEmailAddress) &&
     isBoundedString(value.subject, EMAIL_LIMITS.subject) &&
     isBoundedString(value.text, EMAIL_LIMITS.text) &&
-    isNullable(value.replyTo, isEmailMessageRef)
+    isNullable(value.replyTo, isEmailMessageRef) &&
+    isOptional(value.draft, isEmailMessageRef)
+  );
+}
+
+export function isEmailDraftInput(value: unknown): value is EmailDraftInput {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "from", "to", "cc", "subject", "text", "replyTo", "replaces"]) &&
+    isIdentifier(value.accountId) &&
+    isEmailAddress(value.from) &&
+    isListOf(value.to, EMAIL_LIMITS.recipients, isEmailAddress) &&
+    isListOf(value.cc, EMAIL_LIMITS.recipients, isEmailAddress) &&
+    isBoundedString(value.subject, EMAIL_LIMITS.subject) &&
+    isBoundedString(value.text, EMAIL_LIMITS.text) &&
+    isNullable(value.replyTo, isEmailMessageRef) &&
+    isNullable(value.replaces, isEmailMessageRef)
+  );
+}
+
+export function isEmailDraftResult(value: unknown): value is EmailDraftResult {
+  if (!isDynamicRecord(value)) return false;
+  if (value.ok === false) return isErrorCode(value.error);
+  return value.ok === true && isEmailMessageRef(value.ref);
+}
+
+export function isEmailDraftRef(value: unknown): value is EmailDraftRef {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "ref"]) &&
+    isIdentifier(value.accountId) &&
+    isEmailMessageRef(value.ref)
   );
 }
 
