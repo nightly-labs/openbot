@@ -881,8 +881,8 @@ export function createConversationViewScope(props: ConversationProps) {
       .join("\n");
   });
   createEffect(missingSentMessageIds, (missing) => {
-    const agentId = currentTarget()?.agentId;
-    const readMissing = props.onSentMessageMissing;
+    const agentId = untrack(() => currentTarget()?.agentId);
+    const readMissing = untrack(() => props.onSentMessageMissing);
     if (!missing || !agentId || !readMissing) return;
     const timers = SENT_MESSAGE_CHECK_DELAYS_MS.map((delay) =>
       window.setTimeout(() => {
