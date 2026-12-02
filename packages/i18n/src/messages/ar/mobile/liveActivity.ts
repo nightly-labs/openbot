@@ -67,4 +67,8 @@ export const messages = {
   "mobile.liveActivity.island.approvalCommand": "أمر يحتاج إلى مراجعة",
   "mobile.liveActivity.island.approvalFileChange": "تغييرات ملفات تحتاج إلى مراجعة",
   "mobile.liveActivity.island.approvalPermissions": "أذونات تحتاج إلى مراجعة",
+  "mobile.liveActivity.androidChannel": "التحديثات المباشرة",
+  "mobile.liveActivity.voiceCall.mute": "كتم",
+  "mobile.liveActivity.voiceCall.unmute": "إلغاء الكتم",
+  "mobile.liveActivity.voiceCall.end": "إنهاء",
 } as const satisfies PartialTranslation<typeof source>;

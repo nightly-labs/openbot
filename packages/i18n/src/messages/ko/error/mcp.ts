@@ -6,6 +6,8 @@ export const messages = {
   "error.mcp.redirectNotSignIn": "이 주소는 로그인 과정에 속하지 않아요.",
   "error.mcp.redirectRefused": "로그인이 거부되었어요. OpenBot으로 돌아가 다시 시도해 주세요.",
   "error.mcp.redirectNoSignIn": "이 로그인은 더 이상 유효하지 않아요. OpenBot으로 돌아가서 로그인을 다시 시작하세요.",
+  "error.mcp.redirectNotWaiting":
+    "이 컴퓨터의 OpenBot은 이 로그인을 기다리고 있지 않아요. OpenBot 웹 앱, 휴대폰 앱 또는 다른 컴퓨터에서 시작했다면 주소 표시줄에서 이 페이지의 전체 주소를 복사해 그곳의 로그인 창에 붙여 넣으세요. 이 컴퓨터에서 시작했다면 OpenBot으로 돌아가서 로그인을 다시 시작하세요.",
   "error.mcp.redirectSignedIn": "OpenBot에 로그인했어요. 이 창을 닫아도 돼요.",
   "error.mcp.redirectNotSaved": "로그인이 완료되지 않았어요. OpenBot으로 돌아가 이유를 확인하세요.",
   "error.mcp.signInFileUnreadable": "MCP 로그인 파일을 읽을 수 없어요.",

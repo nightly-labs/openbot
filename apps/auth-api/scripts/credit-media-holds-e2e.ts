@@ -90,8 +90,8 @@ function rig(credits: number): Rig {
   const now = () => clock.now;
   return {
     sqlite,
-    service: new CreditMediaService({ database, gateway, now }),
-    spending: new CreditSpending({ database, now }),
+    service: new CreditMediaService({ database, billing: database, gateway, now }),
+    spending: new CreditSpending({ database, billing: database, now }),
     processor,
     clock,
   };

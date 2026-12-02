@@ -141,6 +141,13 @@ import {
   WORKFLOW_TOOL_NAMES,
   type WorkflowTools,
 } from "../workflows/workflow-tools";
+import {
+  type AgentFolderGrants,
+  type AgentFolderToolRequest,
+  grantAgentFolders,
+  handleAddAgentFoldersTool,
+  planAgentFolderGrant,
+} from "./agent-folders-tool";
 import { AgentInterruptTool } from "./agent-interrupt-tool";
 import type { AgentMemories } from "./agent-memories";
 import { AgentSettingsRefused } from "./agent-settings-refused";
@@ -531,6 +538,7 @@ export interface OpenBotToolRouterOptions {
   feedbackWithdrawal?: FeedbackWithdrawal | undefined;
   serverClaims?: AgentServerClaims | null | undefined;
   browserProfiles?: (() => AgentBrowserProfiles | null) | undefined;
+  agentFolders?: (() => AgentFolderGrants | null) | undefined;
   crm?: (() => CrmHandle | null) | undefined;
   crmAgentVisibleToMembers?: ((agentId: string) => boolean) | undefined;
   personCanAdminister?: ((personId: string) => boolean) | undefined;
@@ -593,6 +601,7 @@ export class OpenBotToolRouter {
   readonly #routineRunTurns = new Map<string, RoutineRunTurn>();
   readonly #serverClaims: AgentServerClaims | null;
   readonly #browserProfiles: () => AgentBrowserProfiles | null;
+  readonly #agentFolders: () => AgentFolderGrants | null;
   readonly #crm: () => CrmHandle | null;
   readonly #crmAgentVisibleToMembers: (agentId: string) => boolean;
   readonly #personCanAdminister: (personId: string) => boolean;
@@ -663,6 +672,7 @@ export class OpenBotToolRouter {
     this.#feedbackWithdrawal = options.feedbackWithdrawal ?? null;
     this.#serverClaims = options.serverClaims ?? null;
     this.#browserProfiles = options.browserProfiles ?? (() => null);
+    this.#agentFolders = options.agentFolders ?? (() => null);
     this.#crm = options.crm ?? (() => null);
     this.#crmAgentVisibleToMembers = options.crmAgentVisibleToMembers ?? (() => true);
     this.#personCanAdminister = options.personCanAdminister ?? (() => true);
@@ -1707,6 +1717,20 @@ export class OpenBotToolRouter {
     return lines.slice(-FEEDBACK_ERRORS).join("\n").slice(0, FEEDBACK_LIMITS.errors);
   }
 
+  #folderToolRequest(
+    client: AgentClient,
+    request: AppServerRequest,
+    params: DynamicToolCallParams,
+    senderAgentId: string,
+  ): AgentFolderToolRequest {
+    return {
+      folders: this.#agentFolders(),
+      requestedByPerson: this.#requestedByAdministrator(senderAgentId, params.turnId, params.threadId),
+      requestersCanAdminister: this.#requestersCanAdminister(senderAgentId, params.turnId),
+      approve: (reason) => this.#ownerApproval(client, request, params, senderAgentId, reason),
+    };
+  }
+
   #ownerApproval(
     client: AgentClient,
     request: AppServerRequest,
@@ -2246,7 +2270,10 @@ export class OpenBotToolRouter {
       return { success: true, contentItems: [{ type: "inputText", text: redactText(JSON.stringify(payload)) }] };
     }
 
-    if (params.tool === "create_agent") return yield* this.#createAgent(params, senderAgentId);
+    if (params.tool === "create_agent")
+      return yield* this.#createAgent(params, senderAgentId, () =>
+        this.#folderToolRequest(client, request, params, senderAgentId),
+      );
 
     if (params.tool === "update_profile") return yield* this.#updateProfile(params, senderAgentId);
 
@@ -2296,7 +2323,7 @@ export class OpenBotToolRouter {
         : this.#hooks.requestNoUpdate(senderAgentId, executionThreadId, params.turnId, channelRun?.part === "owner");
       if (outcome === null)
         return openBotToolFailure(
-          "Use this tool only in a routine run, for a teammate's message (an update that wants no answer, or a request after your reply to it), or when your background work wakes you again after your report. Give your answer as usual.",
+          "Use this tool only in a routine run, for a teammate's message (an update that wants no answer, a request after your reply to it, or a result that comes after you answered in this chat), or when your background work wakes you again after your report. Give your answer as usual.",
         );
       if (outcome === "unanswered")
         return openBotToolFailure(
@@ -2721,6 +2748,12 @@ export class OpenBotToolRouter {
         ),
         approve: (reason) => this.#ownerApproval(client, request, params, senderAgentId, reason),
         redactMcp: (text) => this.#hooks.redactMcp(text),
+      });
+
+    if (params.tool === "add_agent_folders")
+      return yield* handleAddAgentFoldersTool(params, senderAgentId, {
+        listAgents: () => this.#hooks.listAgents(),
+        ...this.#folderToolRequest(client, request, params, senderAgentId),
       });
 
     if (params.tool === "set_commit_co_author") {
@@ -3336,11 +3369,28 @@ export class OpenBotToolRouter {
   }
 
   #requestedByPerson(agentId: string, turnId: string, threadId: string): boolean {
+    return (
+      this.#requestedInPersonChat(agentId, turnId, threadId) &&
+      this.#mailbox
+        .findDeliveriesByTurn(agentId, turnId)
+        .every(({ delivery }) => !this.#remoteMember(delivery.messageId))
+    );
+  }
+
+  #requestedByAdministrator(agentId: string, turnId: string, threadId: string): boolean {
+    return this.#requestedInPersonChat(agentId, turnId, threadId) && this.#requestersCanAdminister(agentId, turnId);
+  }
+
+  #requestersCanAdminister(agentId: string, turnId: string): boolean {
+    return this.#turnRequesters(agentId, turnId).every((personId) => this.#personCanAdminister(personId));
+  }
+
+  #requestedInPersonChat(agentId: string, turnId: string, threadId: string): boolean {
     const executionThreadId = this.#conversation.publicThreadId(agentId, threadId);
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     return (
       deliveries.length > 0 &&
-      deliveries.every(({ delivery }) => delivery.sender.kind === "user" && !this.#remoteMember(delivery.messageId)) &&
+      deliveries.every(({ delivery }) => delivery.sender.kind === "user") &&
       (!this.#conversation.isExecutionThread(executionThreadId) ||
         (this.#tasks.isPersonThread(agentId, executionThreadId) &&
           !this.#messaging.store.linkForThread(executionThreadId) &&
@@ -3543,6 +3593,7 @@ export class OpenBotToolRouter {
       this: OpenBotToolRouter,
       params: DynamicToolCallParams,
       senderAgentId: string,
+      folderRequest: () => AgentFolderToolRequest,
     ): Effect.fn.Return<OpenBotToolResponse, ToolOperationFailed> {
       const args = createAgentToolSchema.parse(params.arguments, { reportInput: true });
       const hue = args.avatarHue ?? null;
@@ -3562,6 +3613,20 @@ export class OpenBotToolRouter {
         throw new AgentSettingsRefused(sourceText("error.agent.creatorModelNotListed", { model: caller.model }));
       }
       if (inherited && args.reasoningEffort !== undefined) requireReasoningEffort(inherited, args.reasoningEffort);
+      const folderPlan =
+        args.folders === undefined
+          ? null
+          : yield* Effect.interruptible(
+              planAgentFolderGrant(
+                null,
+                args.folders,
+                (folders) => sourceText("status.agent.newAgentFolders", { agent: args.name, folders }),
+                folderRequest(),
+              ),
+            );
+      if (folderPlan?.kind === "answer") return folderPlan.response;
+      let folderNotes = folderPlan?.notes ?? [];
+      let foldersAdded: string[] = [];
       const requested = named ?? inherited;
       const reasoningEffort = args.reasoningEffort ?? (inherited ? caller.reasoningEffort : undefined);
       const lateEffort = requested === null ? args.reasoningEffort : undefined;
@@ -3609,8 +3674,14 @@ export class OpenBotToolRouter {
                 }
                 requireReasoningEffort(model, lateEffort);
               }
+              if (folderPlan && folderPlan.paths.length > 0) {
+                const granted = yield* grantAgentFolders(folderPlan.folders, agent.id, folderPlan.paths);
+                foldersAdded = granted.added;
+                folderNotes = [...folderNotes, ...granted.notes];
+              }
+              const configured = this.#store.get(agent.id) ?? agent;
               if (args.title === undefined && lateEffort === undefined && Object.keys(limits).length === 0)
-                return agent;
+                return configured;
               return yield* this.#store
                 .updateAgent({
                   agentId: agent.id,
@@ -3626,7 +3697,25 @@ export class OpenBotToolRouter {
         sidebar && sectionId !== null
           ? yield* sidebar.withProfileAssignment(sectionId, create).pipe(toToolOperationFailed)
           : yield* create().pipe(toToolOperationFailed);
-      return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(created) }] };
+      return {
+        success: true,
+        contentItems: [
+          {
+            type: "inputText",
+            text: JSON.stringify({
+              ...created,
+              ...(foldersAdded.length > 0
+                ? {
+                    foldersAdded,
+                    foldersNext:
+                      "The user approved these folders on the card. The new agent can already change files in them.",
+                  }
+                : {}),
+              ...(folderNotes.length > 0 ? { foldersNotAdded: folderNotes } : {}),
+            }),
+          },
+        ],
+      };
     },
     Effect.catchDefect((cause) => Effect.fail(new ToolOperationFailed({ cause }))),
     Effect.uninterruptible,

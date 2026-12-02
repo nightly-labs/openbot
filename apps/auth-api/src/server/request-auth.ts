@@ -7,7 +7,7 @@ import { Effect } from "effect";
 import { isAccessToken } from "./access-tokens";
 import { type AccountAnalytics, createAccountAnalytics } from "./account-analytics";
 import { AccountAttribution } from "./account-attribution";
-import { withAccountLiveCredits } from "./account-live";
+import { accountLiveStore, withAccountLiveCredits } from "./account-live";
 import { adminTokenMatches } from "./admin-token";
 import { AgentMarketplace, AgentMarketplaceError } from "./agent-marketplace";
 import { AgentTemplates } from "./agent-templates";
@@ -20,6 +20,7 @@ import {
   isStrictAccountWrite,
   readStoreReviewSignIn,
 } from "./auth-service";
+import { billingD1 } from "./billing-d1";
 import { BillingError, type BillingService } from "./billing-service";
 import { cloudflareAccessAllows } from "./cloudflare-access";
 import { CompanySignInError, CompanySignInService } from "./company-sign-in";
@@ -35,6 +36,7 @@ import {
   createOwnerTransferEmailDelivery,
   createTeamInviteEmailDelivery,
 } from "./email-delivery";
+import { ExtensionSignInError, ExtensionSignInService } from "./extension-sign-in";
 import {
   COUNT_FEEDBACK,
   DELETE_EARLIER_FEEDBACK_DAYS,
@@ -74,6 +76,7 @@ import {
   verifyRemoteServiceSignature,
 } from "./remote-control-plane";
 import { SessionCache } from "./session-cache";
+import { sessionTruth } from "./session-truth";
 import { SkillMarketplace, SkillMarketplaceError } from "./skill-marketplace";
 import { SlackAppError, SlackAppService } from "./slack-app";
 import { SOURCE_IP_RETRY_AFTER_SECONDS, sourceIpAllowances } from "./source-ip-rate-limit";
@@ -111,7 +114,10 @@ export function requestAuthService(): AuthService {
   const exposeDevelopmentCode = bindings.AUTH_EXPOSE_DEVELOPMENT_CODE === "true";
   const analytics = accountAnalytics(bindings);
   return new AuthService({
-    repository: new D1AuthRepository(bindings.DB, { sessionCache: new SessionCache(bindings.DB) }),
+    repository: new D1AuthRepository(bindings.DB, {
+      sessionCache: new SessionCache(bindings.DB),
+      sessionTruth: sessionTruth(bindings, schedule),
+    }),
     accessTokenSecret: bindings.SITE_REPORT_HASH_SECRET,
     delivery: exposeDevelopmentCode ? null : createEmailCodeDelivery(bindings, analytics),
     exposeDevelopmentCode,
@@ -138,7 +144,32 @@ export function requestCompanySignIn(): CompanySignInService {
     revokeMembership: (actorUserId, hostId, membershipId) =>
       remote().changeMembership(actorUserId, { hostId, membershipId, revoke: true }).pipe(Effect.asVoid),
     joinServer: (hostId, userId, options) => remote().joinByCompanySignIn(hostId, userId, options),
+    sessionTruth: sessionTruth(bindings, schedule),
   });
+}
+
+export function requestExtensionSignIn(): ExtensionSignInService {
+  const bindings = requireWorkerBindings(env);
+  const allowances = sourceIpAllowances(bindings);
+  const live = accountLiveStore(bindings);
+  return new ExtensionSignInService(bindings, {
+    issueCode: (userId, input) => requestCompanySignIn().issueBrowserExtensionCode(userId, input),
+    allowStartIp: allowances.signIn,
+    allowPollIp: allowances.ticket,
+    notify: (userId) =>
+      Effect.sync(() => {
+        if (live) schedule(live.signInRequests(userId));
+      }),
+  });
+}
+
+export function extensionSignInErrorResponse(error: unknown): Response {
+  if (error instanceof ExtensionSignInError) {
+    const response = apiError(error.status, error.code, error.message);
+    if (error.retryAfterSeconds !== undefined) response.headers.set("Retry-After", String(error.retryAfterSeconds));
+    return response;
+  }
+  return authErrorResponse(error);
 }
 
 export function companySignInErrorResponse(error: unknown): Response {
@@ -191,6 +222,7 @@ export function requestCreditMedia(): CreditMediaService {
   const bindings = requireWorkerBindings(env);
   return new CreditMediaService({
     database: bindings.DB,
+    billing: billingD1(bindings),
     gateway: mediaGatewayFromBinding(bindings.MEDIA_GATEWAY),
     now: () => Date.now(),
     analytics: accountAnalytics(bindings),
@@ -481,6 +513,7 @@ export function requestFcmRelay(): {
   sender: FcmRelaySender;
   allowNotification(hostId: string): Effect.Effect<boolean, AuthOperationError>;
   allowWearPush(hostId: string): Effect.Effect<boolean, AuthOperationError>;
+  allowLiveUpdate(hostId: string): Effect.Effect<boolean, AuthOperationError>;
 } | null {
   const { FCM_SERVICE_ACCOUNT, LIVE_ACTIVITY_RATE_LIMITER } = requireWorkerBindings(env);
   if (!FCM_SERVICE_ACCOUNT || !LIVE_ACTIVITY_RATE_LIMITER) return null;
@@ -491,6 +524,7 @@ export function requestFcmRelay(): {
     sender,
     allowNotification: (hostId) => limit(`notification:host:${hostId}`),
     allowWearPush: (hostId) => limit(`wear:host:${hostId}`),
+    allowLiveUpdate: (hostId) => limit(`live-update:host:${hostId}`),
   };
 }
 
@@ -611,6 +645,7 @@ export function requestWatchSessions(): WatchSessions {
   return new WatchSessions({
     database: bindings.DB,
     now: () => Date.now(),
+    sessionTruth: sessionTruth(bindings, schedule),
     issueTicket: (input) => Effect.suspend(() => requestRemoteControlPlane().issueWatchTicket(input)),
     allowTicket: limiter
       ? (watchSessionId) =>
