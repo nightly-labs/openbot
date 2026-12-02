@@ -160,7 +160,7 @@ function CustomProviderPresets({
             supportingText={t(row.description)}
             leading={
               <View className="py-1.5 pr-1">
-                <row.icon size={22} color={muted} strokeWidth={1.5} />
+                <row.icon size={22} color={muted} />
               </View>
             }
             onPress={() =>
@@ -186,7 +186,7 @@ function CustomProviderPresets({
             supportingText={t("mobile.server.acpRegistry.rowDescription")}
             leading={
               <View className="py-1.5 pr-1">
-                <PackageSearch size={22} color={muted} strokeWidth={1.5} />
+                <PackageSearch size={22} color={muted} />
               </View>
             }
             onPress={() => router.push({ pathname: "/server-settings/acp-registry", params: { serverId } })}
@@ -198,7 +198,7 @@ function CustomProviderPresets({
           supportingText={t("mobile.server.customProviders.preset.acpDescription")}
           leading={
             <View className="py-1.5 pr-1">
-              <Bot size={22} color={muted} strokeWidth={1.5} />
+              <Bot size={22} color={muted} />
             </View>
           }
           trailing={

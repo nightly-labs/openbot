@@ -209,7 +209,6 @@
   .web-mobile-navigation-button > svg {
     width: var(--openbot-icon-md);
     height: var(--openbot-icon-md);
-    stroke-width: var(--openbot-icon-stroke);
   }
 
   .web-mobile-navigation-button[data-active="true"] {
@@ -436,7 +435,6 @@
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .web-connect-refresh.ui-button svg {

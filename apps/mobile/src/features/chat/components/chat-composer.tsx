@@ -843,7 +843,7 @@ export const ChatComposer = memo(function ChatComposer({
                       }}
                     >
                       <View className="size-7 items-center justify-center rounded-lg bg-control">
-                        <Icon color={String(foreground)} size={16} strokeWidth={1.9} />
+                        <Icon color={String(foreground)} size={16} />
                       </View>
                       <Typography.Paragraph numberOfLines={1} className="flex-1">
                         {tag.name}
@@ -1200,11 +1200,11 @@ export const ChatComposer = memo(function ChatComposer({
                     {control.spinner ? (
                       <Spinner size="sm" color={accentGlyph} />
                     ) : control.mode === "stop" ? (
-                      <Square color={accentGlyph} fill={accentGlyph} size={14} strokeWidth={2} />
+                      <Square color={accentGlyph} fill={accentGlyph} size={14} />
                     ) : control.mode === "dictate" ? (
-                      <AudioLines color={accentGlyph} size={20} strokeWidth={2} />
+                      <AudioLines color={accentGlyph} size={20} />
                     ) : (
-                      <ArrowUp color={control.primed ? accentGlyph : String(muted)} size={21} strokeWidth={2.2} />
+                      <ArrowUp color={control.primed ? accentGlyph : String(muted)} size={21} />
                     )}
                   </Pressable>
                 </Animated.View>
@@ -1249,7 +1249,7 @@ export const ChatComposer = memo(function ChatComposer({
               }}
             >
               <Animated.View style={plusGlyphStyle}>
-                <Plus color={String(foreground)} size={24} strokeWidth={1.8} />
+                <Plus color={String(foreground)} size={24} />
               </Animated.View>
               {contextAlert ? (
                 <View

@@ -17,7 +17,7 @@ export function TrailingValue({ value, tone }: { value: string; tone?: keyof typ
       <Typography.Paragraph numberOfLines={1} className={tone ? TONE_CLASS[tone] : "shrink text-grouped-secondary"}>
         {value}
       </Typography.Paragraph>
-      <ChevronRight size={18} color={muted} strokeWidth={1.5} style={MIRROR_IN_RTL} />
+      <ChevronRight size={18} color={muted} style={MIRROR_IN_RTL} />
     </View>
   );
 }

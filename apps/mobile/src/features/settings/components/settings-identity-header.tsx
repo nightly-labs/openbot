@@ -85,7 +85,7 @@ export function SettingsIdentityHeader({
             />
             {editing ? null : (
               <Pressable accessible={false} hitSlop={12} disabled={disabled} onPress={() => nameInput.current?.focus()}>
-                <Pencil color={muted} size={16} strokeWidth={1.75} />
+                <Pencil color={muted} size={16} />
               </Pressable>
             )}
           </View>

@@ -93,7 +93,7 @@ export function PinPad({
         <View className="size-20 items-center justify-center">
           {canDelete ? (
             <PadKey label={t("mobile.appLock.lock.delete")} disabled={disabled} onPress={onDelete}>
-              <Delete size={26} color={foreground} strokeWidth={1.75} />
+              <Delete size={26} color={foreground} />
             </PadKey>
           ) : null}
         </View>

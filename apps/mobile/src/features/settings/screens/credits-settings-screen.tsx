@@ -124,7 +124,7 @@ function BalanceHero({ state, highlight, onHighlightDone }: { state: CreditsStat
           className="mt-1 flex-row items-center gap-1.5 rounded-full px-3 py-1.5"
           style={{ backgroundColor: String(warningSoft) }}
         >
-          <Hourglass color={String(warning)} size={13} strokeWidth={2} />
+          <Hourglass color={String(warning)} size={13} />
           <Typography.Paragraph type="body-xs" className="font-medium text-warning-text">
             <CreditExpiringText expiring={state.expiring} />
           </Typography.Paragraph>
@@ -138,7 +138,7 @@ function ActionIcon({ icon: Icon }: { icon: LucideIcon }) {
   const [foreground] = useThemeColor(["foreground"]);
   return (
     <View className="mr-1">
-      <Icon color={foreground} size={22} strokeWidth={1.8} />
+      <Icon color={foreground} size={22} />
     </View>
   );
 }

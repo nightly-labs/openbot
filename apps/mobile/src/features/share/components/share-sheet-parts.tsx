@@ -66,7 +66,7 @@ export function AgentChoice({
           animateIdle={false}
         />
       }
-      trailing={checked ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+      trailing={checked ? <Check size={18} color={accent} /> : null}
       onPress={() => onSelect(agent)}
     >
       <Typography.Paragraph numberOfLines={1}>{agent.name}</Typography.Paragraph>

@@ -269,13 +269,13 @@ function SetupStep({ state, label, detail }: { state: StepState; label: string; 
     >
       <View className="size-6 items-center justify-center">
         {state === "done" ? (
-          <CircleCheck size={22} strokeWidth={2} color={success} />
+          <CircleCheck size={22} color={success} />
         ) : state === "active" ? (
           <Spinner size="sm" color={String(accent)} />
         ) : state === "failed" ? (
-          <CircleX size={22} strokeWidth={2} color={danger} />
+          <CircleX size={22} color={danger} />
         ) : (
-          <Circle size={22} strokeWidth={1.5} color={muted} />
+          <Circle size={22} color={muted} />
         )}
       </View>
       <View className="min-w-0 flex-1 gap-0.5">

@@ -205,7 +205,7 @@ function MessageColorSection({ dark }: { dark: boolean }) {
                     className="size-8 items-center justify-center rounded-full"
                     style={{ backgroundColor: color, opacity: pressed && !checked ? 0.6 : 1 }}
                   >
-                    {checked ? <Check size={18} strokeWidth={2.5} color={readableOn(color)} /> : null}
+                    {checked ? <Check size={18} color={readableOn(color)} /> : null}
                   </View>
                 )}
               </Pressable>
@@ -310,7 +310,7 @@ function ChatBackgroundSection({ dark }: { dark: boolean }) {
                   className="size-8 items-center justify-center rounded-full border border-border"
                   style={{ backgroundColor: choice.swatch, opacity: pressed && !checked ? 0.6 : 1 }}
                 >
-                  {checked ? <Check size={18} strokeWidth={2.5} color={readableOn(choice.swatch)} /> : null}
+                  {checked ? <Check size={18} color={readableOn(choice.swatch)} /> : null}
                 </View>
               )}
             </Pressable>

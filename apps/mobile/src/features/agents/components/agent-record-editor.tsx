@@ -234,7 +234,7 @@ export function MemoryEditor({
                     ? !selected.userControlled
                     : selected.userControlled && selected.inclusion === choice
                 ) ? (
-                  <Check size={18} color={accent} strokeWidth={2} />
+                  <Check size={18} color={accent} />
                 ) : null
               }
               disabled={disabled || !selectionAvailable}
@@ -650,7 +650,7 @@ export function RoutineEditor({
               checked={missedPolicy === choice}
               disclosure={false}
               disabled={disabled}
-              trailing={missedPolicy === choice ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={missedPolicy === choice ? <Check size={18} color={accent} /> : null}
               onPress={() => {
                 if (choice === missedPolicy) return;
                 void haptics.selection();

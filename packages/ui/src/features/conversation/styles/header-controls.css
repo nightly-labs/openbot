@@ -244,7 +244,6 @@
   width: 12px;
   height: 12px;
   margin-inline-end: var(--openbot-space-0-5);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .provider-model-trigger-account {
@@ -558,9 +557,8 @@
 }
 
 .provider-model-rail-account svg {
-  width: 11px;
-  height: 11px;
-  stroke-width: 2.75;
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
 }
 
 .provider-model-panel {
@@ -609,7 +607,6 @@
 .provider-model-heading .ui-button svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .provider-model-heading strong,
@@ -892,7 +889,6 @@
   stroke: var(--ui-menu-bg);
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 2.5;
   translate: 0 -50%;
 }
 

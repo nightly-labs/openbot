@@ -259,7 +259,7 @@ function ServerHeader({
       trailing={
         <View className="flex-row items-center gap-2">
           <Typography.Paragraph className="text-grouped-secondary">{format.number(count)}</Typography.Paragraph>
-          <Chevron size={18} color={muted} strokeWidth={1.5} style={open ? undefined : MIRROR_IN_RTL} />
+          <Chevron size={18} color={muted} style={open ? undefined : MIRROR_IN_RTL} />
         </View>
       }
       onPress={() => onToggle(server, open)}

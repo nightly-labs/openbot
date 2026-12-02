@@ -50,7 +50,7 @@ export function LibraryPathCapsule({
               onOpen();
             }}
           >
-            <FolderIcon color={String(foreground)} size={18} strokeWidth={2} />
+            <FolderIcon color={String(foreground)} size={18} />
             <Typography.Paragraph
               numberOfLines={1}
               ellipsizeMode="head"
@@ -59,7 +59,7 @@ export function LibraryPathCapsule({
             >
               {path}
             </Typography.Paragraph>
-            <ChevronsUpDown color={String(muted)} size={16} strokeWidth={2} />
+            <ChevronsUpDown color={String(muted)} size={16} />
           </Pressable>
         </GlassCapsule>
       </View>
@@ -76,7 +76,7 @@ export function LibraryPathCapsule({
               onAdd();
             }}
           >
-            <FolderPlus color={String(foreground)} size={21} strokeWidth={2} />
+            <FolderPlus color={String(foreground)} size={21} />
           </Pressable>
         </GlassCapsule>
       ) : null}

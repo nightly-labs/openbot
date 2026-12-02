@@ -48,7 +48,7 @@ function PinnedMessageItem({
       className="items-center justify-center gap-1"
       style={({ pressed }) => ({ width: UNPIN_WIDTH, backgroundColor: danger, opacity: pressed ? 0.72 : 1 })}
     >
-      <PinOff color={String(dangerForeground)} size={20} strokeWidth={2} />
+      <PinOff color={String(dangerForeground)} size={20} />
       <Typography.Paragraph type="body-xs" weight="semibold" style={{ color: dangerForeground }}>
         {t("mobile.chat.pins.unpin")}
       </Typography.Paragraph>
@@ -164,7 +164,7 @@ export function PinnedMessagesScreen() {
       ) : (
         <View className="items-center gap-1 px-8 py-12">
           <View className="mb-2 size-12 items-center justify-center rounded-full bg-grouped">
-            <Pin color={muted} size={22} strokeWidth={2} />
+            <Pin color={muted} size={22} />
           </View>
           <Typography.Paragraph align="center" weight="semibold">
             {t("mobile.chat.pins.emptyTitle")}

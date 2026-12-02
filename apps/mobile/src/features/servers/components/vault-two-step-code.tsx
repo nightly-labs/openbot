@@ -140,7 +140,7 @@ export function TwoStepRowCode({ code, now, site }: { code: LiveTwoStepCode; now
     >
       <TwoStepDigits code={code} now={now} />
       <View className="size-[18px] items-center justify-center">
-        {copied ? <Check size={16} strokeWidth={2.4} color={success} /> : <TwoStepTimer code={code} now={now} />}
+        {copied ? <Check size={16} color={success} /> : <TwoStepTimer code={code} now={now} />}
       </View>
     </Pressable>
   );
@@ -186,11 +186,7 @@ export function TwoStepCodePanel({
           <TwoStepTimer code={code} now={now} size={18} stroke={2.5} />
           <View className="h-4 w-px bg-border" />
           <View className="flex-row items-center gap-1.5">
-            {copied ? (
-              <Check size={15} strokeWidth={2.4} color={success} />
-            ) : (
-              <Copy size={15} strokeWidth={2} color={muted} />
-            )}
+            {copied ? <Check size={15} color={success} /> : <Copy size={15} color={muted} />}
             <Typography.Paragraph type="body-sm" className={copied ? "text-success-text" : "text-grouped-secondary"}>
               {copied ? t("mobile.server.vault.twoStep.copied") : t("mobile.server.vault.twoStep.copy")}
             </Typography.Paragraph>
@@ -241,11 +237,7 @@ export function TwoStepCodeRow({
     >
       <TwoStepDigits code={code} now={now} size="title" />
       <View className="flex-row items-center gap-1">
-        {copied ? (
-          <Check size={13} strokeWidth={2.4} color={success} />
-        ) : (
-          <Copy size={13} strokeWidth={2} color={muted} />
-        )}
+        {copied ? <Check size={13} color={success} /> : <Copy size={13} color={muted} />}
         <Typography.Paragraph type="body-xs" className={copied ? "text-success-text" : "text-grouped-secondary"}>
           {copied ? t("mobile.server.vault.twoStep.copied") : t("mobile.server.vault.twoStep.copy")}
         </Typography.Paragraph>

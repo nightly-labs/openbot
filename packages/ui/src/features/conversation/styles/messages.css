@@ -470,8 +470,8 @@
 }
 
 .message-action-button svg {
-  width: 17px;
-  height: 17px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -556,8 +556,8 @@
 }
 
 .reaction-more-button svg {
-  width: 15px;
-  height: 15px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
 }
 
 .message-reaction-pill {
@@ -1498,7 +1498,6 @@ button.chat-action-target:active,
   width: 28px;
   height: 28px;
   color: var(--openbot-danger);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .image-generation-glow {

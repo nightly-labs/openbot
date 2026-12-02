@@ -134,7 +134,7 @@ export function MarketplaceSkillAgentsScreen() {
                       {t("mobile.marketplace.skill.hasIt")}
                     </Typography.Paragraph>
                   ) : selected ? (
-                    <Check color={accent} size={20} strokeWidth={2.4} />
+                    <Check color={accent} size={20} />
                   ) : undefined
                 }
                 onPress={has ? undefined : () => toggle(agent.id)}

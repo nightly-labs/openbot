@@ -70,7 +70,7 @@ export function ChatBackdropUndo({
             className="size-8 items-center justify-center rounded-full"
             onPress={dismissAgentBackdropUndo}
           >
-            <X size={16} color={foreground} strokeWidth={2.2} />
+            <X size={16} color={foreground} />
           </Pressable>
         </View>
       </GlassCapsule>

@@ -176,7 +176,7 @@ function Badge({
             : null,
         ]}
       >
-        <Icon size={18} color={muted} strokeWidth={1.9} />
+        <Icon size={18} color={muted} />
       </Animated.View>
     </Animated.View>
   );

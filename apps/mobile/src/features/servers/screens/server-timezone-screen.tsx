@@ -68,7 +68,7 @@ export function ServerTimezoneScreen() {
         disabled={pending !== null}
         disclosure={false}
         supportingText={supportingText}
-        trailing={selected ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+        trailing={selected ? <Check size={18} color={accent} /> : null}
         onPress={() => choose(zone)}
       >
         <Typography.Paragraph numberOfLines={1}>{label}</Typography.Paragraph>

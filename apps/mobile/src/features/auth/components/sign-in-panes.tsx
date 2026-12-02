@@ -110,11 +110,7 @@ function SignInButton({
         exiting={reduced ? undefined : LABEL_OUT}
         className="flex-row items-center gap-2"
       >
-        {busy ? (
-          <Spinner size="sm" color={textColor} />
-        ) : Icon ? (
-          <Icon size={20} color={textColor} strokeWidth={2} />
-        ) : null}
+        {busy ? <Spinner size="sm" color={textColor} /> : Icon ? <Icon size={20} color={textColor} /> : null}
         <Button.Label className="font-sans font-semibold" style={{ color: textColor, opacity: waiting ? 0.5 : 1 }}>
           {label}
         </Button.Label>
@@ -238,7 +234,7 @@ function HelpToggle({
           {t("mobile.auth.signIn.helpTitle")}
         </Typography.Paragraph>
         <Animated.View style={chevronStyle}>
-          <ChevronDown size={14} color={colors.muted} strokeWidth={2} />
+          <ChevronDown size={14} color={colors.muted} />
         </Animated.View>
       </Pressable>
       <Animated.View

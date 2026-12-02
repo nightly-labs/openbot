@@ -131,9 +131,8 @@
 }
 
 .billing-license-icon svg {
-  width: 18px;
-  height: 18px;
-  stroke-width: var(--openbot-icon-stroke-lg);
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
 }
 
 .billing-license-row .ui-item-actions {

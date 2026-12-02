@@ -29,7 +29,7 @@ export function StageBackButton({ icon, label, disabled = false, onPress }: Stag
         onPress();
       }}
     >
-      <Icon size={20} color={foreground} strokeWidth={2.4} style={icon === "close" ? undefined : MIRROR_IN_RTL} />
+      <Icon size={20} color={foreground} style={icon === "close" ? undefined : MIRROR_IN_RTL} />
     </Button>
   );
 }

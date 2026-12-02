@@ -19,7 +19,6 @@
 .integration-logo-tile > svg {
   width: 55%;
   height: 55%;
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .integration-logo-tile > img {

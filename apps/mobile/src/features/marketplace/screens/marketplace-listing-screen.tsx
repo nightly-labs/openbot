@@ -270,7 +270,7 @@ function AgentPage({
             {detail.routines.map((routine) => (
               <SettingsRow
                 key={routine.name}
-                leading={<CalendarClock color={String(muted)} size={20} strokeWidth={1.8} />}
+                leading={<CalendarClock color={String(muted)} size={20} />}
                 supportingText={routine.instruction}
                 trailing={
                   <Typography.Paragraph type="body-xs" className="text-grouped-secondary">
@@ -496,9 +496,7 @@ function AppPage({
                   style={{ borderCurve: "continuous" }}
                 >
                   <Typography.Paragraph className="min-w-0 flex-1">{prompt.text}</Typography.Paragraph>
-                  {connected ? (
-                    <ArrowRight color={String(muted)} size={18} strokeWidth={2} style={MIRROR_IN_RTL} />
-                  ) : null}
+                  {connected ? <ArrowRight color={String(muted)} size={18} style={MIRROR_IN_RTL} /> : null}
                 </View>
               </TryPressable>
             ))}

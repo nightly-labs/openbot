@@ -518,7 +518,7 @@ export function RemoteDesktopScreen() {
       )}
     </ChatGlassButton>
   );
-  const arrowIcon = (Icon: typeof ArrowLeft) => <Icon color={iconColor} size={18} strokeWidth={2} />;
+  const arrowIcon = (Icon: typeof ArrowLeft) => <Icon color={iconColor} size={18} />;
 
   return (
     <View className="flex-1 bg-background">
@@ -600,7 +600,7 @@ export function RemoteDesktopScreen() {
                   contentContainerStyle={{ gap: 8, paddingLeft: insets.left + 12, paddingRight: insets.right + 12 }}
                 >
                   {keyButton(t("mobile.server.remoteDesktop.keyboardHide"), toggleKeyboard, {
-                    icon: <KeyboardOff color={iconColor} size={18} strokeWidth={2} />,
+                    icon: <KeyboardOff color={iconColor} size={18} />,
                   })}
                   {keyButton(t("mobile.server.remoteDesktop.keyEscape"), () => pressKey("Escape", "Escape"))}
                   {keyButton(t("mobile.server.remoteDesktop.keyTab"), () => pressKey("Tab", "Tab"))}
@@ -661,7 +661,7 @@ export function RemoteDesktopScreen() {
                         accessibilityLabel={t("mobile.server.remoteDesktop.clipboard")}
                         className="flex-1 items-center justify-center"
                       >
-                        <ClipboardList color={iconColor} size={22} strokeWidth={2} />
+                        <ClipboardList color={iconColor} size={22} />
                       </View>
                     </GlassCircle>
                   </MenuView>
@@ -672,7 +672,7 @@ export function RemoteDesktopScreen() {
                     disabled={!ready}
                     onPress={toggleKeyboard}
                   >
-                    <Keyboard color={iconColor} size={22} strokeWidth={2} />
+                    <Keyboard color={iconColor} size={22} />
                   </ChatGlassIconButton>
                 </View>
               )}
@@ -714,7 +714,7 @@ export function RemoteDesktopScreen() {
             liquidGlassAvailable={liquidGlass}
             onPress={goBack}
           >
-            <ArrowLeft color={iconColor} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+            <ArrowLeft color={iconColor} size={24} style={MIRROR_IN_RTL} />
           </ChatGlassIconButton>
           {titleView}
           <View className="flex-1" />
@@ -724,7 +724,7 @@ export function RemoteDesktopScreen() {
             liquidGlassAvailable={liquidGlass}
             onPress={openHelp}
           >
-            <CircleQuestionMark color={iconColor} size={24} strokeWidth={2} />
+            <CircleQuestionMark color={iconColor} size={24} />
           </ChatGlassIconButton>
           <MenuView
             actions={options}
@@ -738,7 +738,7 @@ export function RemoteDesktopScreen() {
                 accessibilityLabel={t("mobile.server.remoteDesktop.options")}
                 className="flex-1 items-center justify-center"
               >
-                <Ellipsis color={iconColor} size={24} strokeWidth={2} />
+                <Ellipsis color={iconColor} size={24} />
               </View>
             </GlassCircle>
           </MenuView>

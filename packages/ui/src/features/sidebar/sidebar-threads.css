@@ -243,8 +243,8 @@
 }
 
 .sidebar-threads-card-icon svg {
-  width: 15px;
-  height: 15px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
 }
 
 .sidebar-threads-card-new .sidebar-threads-card-icon {

@@ -358,7 +358,7 @@ export function AgentStep({
                       borderColor: muted,
                     }}
                   >
-                    <Sparkles size={28} color={muted} strokeWidth={1.75} />
+                    <Sparkles size={28} color={muted} />
                   </View>
                 </View>
               </StageItem>

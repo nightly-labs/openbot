@@ -23,7 +23,7 @@ export function PasteButton({ disabled, onPaste }: { disabled: boolean; onPaste:
         )
       }
     >
-      <ClipboardPaste size={18} strokeWidth={1.8} color={muted} />
+      <ClipboardPaste size={18} color={muted} />
     </Pressable>
   );
 }

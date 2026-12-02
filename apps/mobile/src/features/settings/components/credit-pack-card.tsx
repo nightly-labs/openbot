@@ -361,7 +361,7 @@ function PackEstimate({
   const Icon = model.kind === "image" ? ImageIcon : Film;
   return (
     <View accessible accessibilityLabel={label} className="flex-row items-center gap-1.5">
-      <Icon size={ESTIMATE_ICON} color={withAlpha(palette.light, 0.8)} strokeWidth={2.2} />
+      <Icon size={ESTIMATE_ICON} color={withAlpha(palette.light, 0.8)} />
       <Typography type="body-xs" weight="bold" style={{ color: palette.light, fontVariant: ["tabular-nums"] }}>
         {params.amount}
       </Typography>

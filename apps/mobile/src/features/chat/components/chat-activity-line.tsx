@@ -153,7 +153,7 @@ export function ExpandChevron({ open }: { open: boolean }) {
         transitionTimingFunction: PRESS_EASING,
       }}
     >
-      <ChevronDown size={CHEVRON_SIZE} color={colors.dim} strokeWidth={2} />
+      <ChevronDown size={CHEVRON_SIZE} color={colors.dim} />
     </Animated.View>
   );
 }

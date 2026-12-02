@@ -135,7 +135,7 @@ export function RoutineResultDestinationSection({
         <SettingsRow
           checked={selected}
           disclosure={false}
-          trailing={selected ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+          trailing={selected ? <Check size={18} color={accent} /> : null}
           onPress={() => choose(choice)}
         >
           <Typography.Paragraph numberOfLines={1}>{title}</Typography.Paragraph>
@@ -152,7 +152,7 @@ export function RoutineResultDestinationSection({
             disabled={disabled || pending}
             expanded={shown}
             supportingText={saved ? savedConnection?.connectionName : undefined}
-            trailing={<Toggle size={18} color={muted} strokeWidth={1.5} />}
+            trailing={<Toggle size={18} color={muted} />}
             onPress={() => setOpen((current) => !current)}
           >
             <Typography.Paragraph numberOfLines={1}>{savedTitle}</Typography.Paragraph>

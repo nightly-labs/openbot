@@ -253,7 +253,7 @@ export const ChatHeader = memo(function ChatHeader({
           opacity: moreHidden ? 0 : 1,
         }}
       >
-        <Ellipsis color={iconColor} size={24} strokeWidth={2} />
+        <Ellipsis color={iconColor} size={24} />
         {attention ? (
           <View className="absolute top-2 right-2 size-2 rounded-full" style={{ backgroundColor: String(warning) }} />
         ) : null}
@@ -336,7 +336,7 @@ export const ChatHeader = memo(function ChatHeader({
       liquidGlassAvailable={liquidGlassAvailable}
       onPress={deleteAction.onPress}
     >
-      <Trash color={iconColor} size={22} strokeWidth={2} />
+      <Trash color={iconColor} size={22} />
     </ChatGlassIconButton>
   ) : null;
   const trailingButtons =
@@ -361,7 +361,7 @@ export const ChatHeader = memo(function ChatHeader({
             backgroundColor: liquidGlassAvailable ? "transparent" : fallbackBackground,
           }}
         >
-          <Ellipsis color={iconColor} size={24} strokeWidth={2} />
+          <Ellipsis color={iconColor} size={24} />
         </GlassView>
       </MenuView>
     ) : (
@@ -456,7 +456,7 @@ export const ChatHeader = memo(function ChatHeader({
             liquidGlassAvailable={liquidGlassAvailable}
             onPress={goBack}
           >
-            <ArrowLeft color={iconColor} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+            <ArrowLeft color={iconColor} size={24} style={MIRROR_IN_RTL} />
           </ChatGlassIconButton>
         )}
         <View

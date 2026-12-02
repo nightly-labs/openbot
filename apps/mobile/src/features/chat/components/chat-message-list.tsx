@@ -1376,7 +1376,7 @@ function TurnFailure({ reason }: { reason: string | undefined }) {
       accessibilityLabel={`${t("mobile.chat.failure.title")}. ${text}`}
       className="flex-row items-start gap-1.5 self-end px-1"
     >
-      <CircleX size={14} color={String(danger)} strokeWidth={2} style={{ marginTop: 2 }} />
+      <CircleX size={14} color={String(danger)} style={{ marginTop: 2 }} />
       <Typography.Paragraph type="body-xs" numberOfLines={6} className="shrink text-danger-text">
         {text}
       </Typography.Paragraph>
@@ -1414,7 +1414,7 @@ function NoAnswerNotice({ text }: { text: string }) {
   const notice = sourceText(text);
   return (
     <View accessible accessibilityLabel={notice} className="flex-row items-start gap-1.5 self-start px-1">
-      <TriangleAlert size={14} color={String(warning)} strokeWidth={2} style={{ marginTop: 2 }} />
+      <TriangleAlert size={14} color={String(warning)} style={{ marginTop: 2 }} />
       <Typography.Paragraph type="body-xs" numberOfLines={6} className="shrink text-warning-text">
         {notice}
       </Typography.Paragraph>

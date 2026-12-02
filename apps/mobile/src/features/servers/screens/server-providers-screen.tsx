@@ -217,7 +217,7 @@ function CustomProvidersSection({ serverId, admin }: { serverId: string; admin: 
           supportingText={provider.baseUrl}
           leading={
             <View className="py-1.5 pr-1">
-              <Server size={22} color={String(muted)} strokeWidth={1.5} />
+              <Server size={22} color={String(muted)} />
             </View>
           }
           trailing={
@@ -242,7 +242,7 @@ function CustomProvidersSection({ serverId, admin }: { serverId: string; admin: 
           disclosure={false}
           leading={
             <View className="py-1.5 pr-1">
-              <Plus size={22} color={String(accent)} strokeWidth={1.5} />
+              <Plus size={22} color={String(accent)} />
             </View>
           }
           onPress={() => open()}
@@ -312,7 +312,7 @@ function AgentsSection({ serverId, admin }: { serverId: string; admin: ProviderA
           disclosure={false}
           leading={
             <View className="py-1.5 pr-1">
-              <Plus size={22} color={String(accent)} strokeWidth={1.5} />
+              <Plus size={22} color={String(accent)} />
             </View>
           }
           onPress={() => router.push({ pathname: "/server-settings/custom-agent", params: { serverId } })}

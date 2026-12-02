@@ -65,7 +65,7 @@ export function OnboardingIconButton({
       accessibilityLabel={label}
       onPress={onPress}
     >
-      <Icon size={Math.round(size * 0.42)} color={foreground} strokeWidth={2} style={MIRROR_IN_RTL} />
+      <Icon size={Math.round(size * 0.42)} color={foreground} style={MIRROR_IN_RTL} />
     </Button>
   );
 }
@@ -93,7 +93,7 @@ export function OnboardingPillButton({
       accessibilityState={{ selected }}
       onPress={onPress}
     >
-      {Icon ? <Icon size={16} color={text} strokeWidth={2} /> : null}
+      {Icon ? <Icon size={16} color={text} /> : null}
       <Button.Label className="font-medium" style={{ color: text }}>
         {label}
       </Button.Label>

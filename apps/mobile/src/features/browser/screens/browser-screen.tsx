@@ -534,7 +534,7 @@ function BrowserView({
             <Typography.Paragraph className="min-w-0 shrink" weight="semibold" numberOfLines={1}>
               {agent.name}
             </Typography.Paragraph>
-            <ChevronsUpDown color={iconColor} size={16} strokeWidth={2} />
+            <ChevronsUpDown color={iconColor} size={16} />
           </View>
         </GlassCapsule>
       </MenuView>
@@ -669,7 +669,7 @@ function BrowserView({
                 hidden={!showControls}
                 onPress={() => navigate("back")}
               >
-                <ChevronLeft color={iconColor} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+                <ChevronLeft color={iconColor} size={24} style={MIRROR_IN_RTL} />
               </ChatGlassIconButton>
               <ChatGlassIconButton
                 accessibilityLabel={t("mobile.browser.nextPage")}
@@ -679,7 +679,7 @@ function BrowserView({
                 hidden={!showControls}
                 onPress={() => navigate("forward")}
               >
-                <ChevronRight color={iconColor} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+                <ChevronRight color={iconColor} size={24} style={MIRROR_IN_RTL} />
               </ChatGlassIconButton>
               <HideableMenu hidden={!showControls}>
                 <MenuView
@@ -698,7 +698,7 @@ function BrowserView({
                       accessibilityLabel={t("mobile.browser.clipboard")}
                       className="flex-1 items-center justify-center"
                     >
-                      <ClipboardList color={iconColor} size={22} strokeWidth={2} />
+                      <ClipboardList color={iconColor} size={22} />
                     </View>
                   </GlassCircle>
                 </MenuView>
@@ -713,7 +713,7 @@ function BrowserView({
                 hidden={!showControls}
                 onPress={toggleKeyboard}
               >
-                <Keyboard color={iconColor} size={22} strokeWidth={2} />
+                <Keyboard color={iconColor} size={22} />
               </ChatGlassIconButton>
               <View>
                 <ChatGlassIconButton
@@ -757,7 +757,7 @@ function BrowserView({
                 }}
               >
                 <View className="flex-row items-center gap-2">
-                  <Plus color={iconColor} size={20} strokeWidth={2} />
+                  <Plus color={iconColor} size={20} />
                   <Typography.Paragraph weight="semibold">{t("mobile.browser.tabs.new")}</Typography.Paragraph>
                 </View>
               </ChatGlassButton>
@@ -799,7 +799,7 @@ function BrowserView({
             liquidGlassAvailable={liquidGlass}
             onPress={goBack}
           >
-            <ArrowLeft color={iconColor} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+            <ArrowLeft color={iconColor} size={24} style={MIRROR_IN_RTL} />
           </ChatGlassIconButton>
           {titleView}
           <View className="flex-1" />
@@ -809,7 +809,7 @@ function BrowserView({
             liquidGlassAvailable={liquidGlass}
             onPress={openHelp}
           >
-            <CircleQuestionMark color={iconColor} size={24} strokeWidth={2} />
+            <CircleQuestionMark color={iconColor} size={24} />
           </ChatGlassIconButton>
           <MenuView
             actions={options}
@@ -823,7 +823,7 @@ function BrowserView({
                 accessibilityLabel={t("mobile.browser.options")}
                 className="flex-1 items-center justify-center"
               >
-                <Ellipsis color={iconColor} size={24} strokeWidth={2} />
+                <Ellipsis color={iconColor} size={24} />
               </View>
             </GlassCircle>
           </MenuView>

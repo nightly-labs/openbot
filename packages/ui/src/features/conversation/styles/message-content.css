@@ -832,7 +832,6 @@
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .message-code-scroll {
@@ -1239,7 +1238,6 @@
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .message-citation-ref:hover,
@@ -1405,8 +1403,8 @@
 }
 
 .message-reply-unavailable-icon {
-  width: 13px;
-  height: 13px;
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
   flex: none;
 }
 
@@ -1628,7 +1626,6 @@
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: calc(var(--openbot-icon-stroke) * 20 / 24);
 }
 
 [data-slot="bubble"][data-author="user"] .message-file-reference {
@@ -1677,13 +1674,13 @@
 }
 
 .attachment-file-visual svg {
-  width: 22px;
-  height: 22px;
+  width: var(--openbot-icon-lg);
+  height: var(--openbot-icon-lg);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: var(--openbot-icon-stroke-lg);
+  stroke-width: 1.5;
 }
 
 .reference-chip.message-reference-chip .reference-chip-icon,

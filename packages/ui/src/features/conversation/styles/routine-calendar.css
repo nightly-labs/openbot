@@ -139,7 +139,6 @@
 .routine-planner-status > svg {
   width: var(--openbot-space-3);
   height: var(--openbot-space-3);
-  stroke-width: 2;
 }
 
 .routine-planner-status-dot {

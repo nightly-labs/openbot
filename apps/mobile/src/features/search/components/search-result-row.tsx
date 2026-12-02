@@ -112,7 +112,7 @@ function RowIcon({ icon: Icon }: { icon: LucideIcon }) {
   const muted = useThemeColor("muted");
   return (
     <View className="size-11 items-center justify-center">
-      <Icon color={String(muted)} size={24} strokeWidth={1.8} />
+      <Icon color={String(muted)} size={24} />
     </View>
   );
 }

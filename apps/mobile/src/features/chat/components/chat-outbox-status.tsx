@@ -83,9 +83,9 @@ export function ChatOutboxStatus({ status }: { status: OutboxRowStatus }) {
       className="flex-row items-start gap-1 self-end px-1"
     >
       {failed ? (
-        <CircleX size={12} color={String(danger)} strokeWidth={2} style={{ marginTop: 2 }} />
+        <CircleX size={12} color={String(danger)} style={{ marginTop: 2 }} />
       ) : (
-        <Clock size={12} color={String(muted)} strokeWidth={2} style={{ marginTop: 2 }} />
+        <Clock size={12} color={String(muted)} style={{ marginTop: 2 }} />
       )}
       <Typography.Paragraph
         type="body-xs"

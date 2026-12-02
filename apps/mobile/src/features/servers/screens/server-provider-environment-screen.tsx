@@ -183,7 +183,7 @@ function EnvironmentForm({
           disabled={saving || rows.length >= PROVIDER_ENVIRONMENT_LIMITS.variables}
           leading={
             <View className="py-1.5 pr-1">
-              <Plus size={22} color={String(accent)} strokeWidth={1.5} />
+              <Plus size={22} color={String(accent)} />
             </View>
           }
           onPress={() =>

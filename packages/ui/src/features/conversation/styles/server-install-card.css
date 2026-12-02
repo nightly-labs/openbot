@@ -103,8 +103,8 @@
 }
 
 .server-install-card-badge > svg {
-  width: 10px;
-  height: 10px;
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
 }
 
 .server-install-card-check * {

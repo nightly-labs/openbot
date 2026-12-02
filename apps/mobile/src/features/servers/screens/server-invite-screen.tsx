@@ -160,7 +160,7 @@ export function ServerInviteScreen() {
               checked={choice === method}
               disabled={action.isPending}
               disclosure={false}
-              leading={<Icon size={20} color={muted} strokeWidth={1.75} />}
+              leading={<Icon size={20} color={muted} />}
               supportingText={
                 choice === "email"
                   ? t("mobile.server.members.emailHint")
@@ -168,7 +168,7 @@ export function ServerInviteScreen() {
                     ? t("mobile.server.members.permanentHint", { limit: INPUT_LIMITS.maxPermanentInvites })
                     : t("mobile.server.members.linkHint")
               }
-              trailing={choice === method ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={choice === method ? <Check size={18} color={accent} /> : null}
               onPress={() => choose(choice)}
             >
               <Typography.Paragraph>{t(METHOD_TEXT[choice].title)}</Typography.Paragraph>
@@ -276,13 +276,7 @@ export function ServerInviteScreen() {
               key={link.inviteId}
               disabled={action.isPending}
               disclosure={false}
-              leading={
-                link.permanent ? (
-                  <Repeat size={20} color={muted} strokeWidth={1.75} />
-                ) : (
-                  <Link size={20} color={muted} strokeWidth={1.75} />
-                )
-              }
+              leading={link.permanent ? <Repeat size={20} color={muted} /> : <Link size={20} color={muted} />}
               supportingText={
                 link.permanent
                   ? t("mobile.server.members.permanentInviteRow", {

@@ -75,7 +75,7 @@ function ScannerStatus({
           {scanState.status === "connecting" ? (
             <Spinner size="sm" color={accent} />
           ) : (
-            <ScanLine size={22} color={foreground} strokeWidth={1.75} />
+            <ScanLine size={22} color={foreground} />
           )}
         </Surface>
         <View className="min-w-0 flex-1 gap-0.5">
@@ -320,7 +320,7 @@ export function QrScanner({
             <Card variant="secondary" className="gap-6 rounded-3xl p-5">
               <Card.Header>
                 <Surface variant="tertiary" className="size-14 items-center justify-center rounded-2xl p-0">
-                  <Camera size={27} color={foregroundColor} strokeWidth={1.75} />
+                  <Camera size={27} color={foregroundColor} />
                 </Surface>
               </Card.Header>
 
@@ -360,7 +360,7 @@ export function QrScanner({
                       : () => void Linking.openSettings()
                   }
                 >
-                  <Camera size={19} color={actionForeground} strokeWidth={2} />
+                  <Camera size={19} color={actionForeground} />
                   <Button.Label className="font-sans font-semibold">
                     {canRequestPermission ? t("mobile.auth.camera.allow") : t("mobile.auth.camera.openSettings")}
                   </Button.Label>

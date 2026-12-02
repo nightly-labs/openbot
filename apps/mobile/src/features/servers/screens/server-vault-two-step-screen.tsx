@@ -33,7 +33,7 @@ function SetupIntro({ text }: { text: string }) {
         className="size-14 items-center justify-center rounded-2xl bg-grouped"
         style={{ borderCurve: "continuous" }}
       >
-        <ShieldCheck size={28} strokeWidth={1.75} color={accent} />
+        <ShieldCheck size={28} color={accent} />
       </View>
       <Typography.Paragraph align="center" className="text-text-secondary">
         {text}
@@ -123,7 +123,7 @@ export function ServerVaultTwoStepScreen() {
       <SetupIntro text={t("mobile.server.vault.twoStep.setupIntro", { site })} />
       <SettingsSection>
         <SettingsRow
-          leading={<ScanQrCode size={20} strokeWidth={1.8} color={muted} />}
+          leading={<ScanQrCode size={20} color={muted} />}
           onPress={() => {
             setError(null);
             router.push({ pathname: "/server-settings/vault-two-step-scan", params: { serverId } });
@@ -133,7 +133,7 @@ export function ServerVaultTwoStepScreen() {
         </SettingsRow>
         <SettingsRow
           disabled={reading}
-          leading={<ImageIcon size={20} strokeWidth={1.8} color={muted} />}
+          leading={<ImageIcon size={20} color={muted} />}
           supportingText={t("mobile.server.vault.twoStep.chooseImageHint")}
           onPress={() => void chooseImage()}
         >
