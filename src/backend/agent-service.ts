@@ -338,7 +338,13 @@ import {
 import { type RuntimeRefreshTiming, ThreadLifecycle } from "./agent/thread-lifecycle";
 import { ToolOperationFailed, toToolOperationFailed } from "./agent/tool-operation";
 import { TurnContext } from "./agent/turn-context";
-import { type AgentBrowserHost, FAILOVER_CAUSES, isStreamingDelta, TurnLifecycle } from "./agent/turn-lifecycle";
+import {
+  type AgentBrowserHost,
+  FAILOVER_CAUSES,
+  isRefusedGeminiToken,
+  isStreamingDelta,
+  TurnLifecycle,
+} from "./agent/turn-lifecycle";
 import { sideSessionUsageObserver, workflowUsageObserver } from "./agent/usage-collection";
 import { sharesFailure, toUsageReadFailed, UsageLimitGate, type UsageLimitKey } from "./agent/usage-limit-gate";
 import type { VideoReaderHost } from "./agent/video-reader";
@@ -1647,13 +1653,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                   const spent = resetDelayMs === null && isBalanceDiagnostic(failed.message);
                   const refused = failed.causeCode === "authentication";
                   const unlicensed = isGeminiLicenseRefusal(lead.provider, failed.message);
-                  const shared = sharesFailure(failed.causeCode, {
-                    resetDelayMs,
-                    spent,
-                    refused,
-                    notOffered: false,
-                    unlicensed,
-                  });
+                  const shared =
+                    isRefusedGeminiToken(lead.provider, failed.message) ||
+                    sharesFailure(failed.causeCode, { resetDelayMs, spent, refused, notOffered: false, unlicensed });
                   return (
                     spent && !refused ? this.#usageLimits.spentWindowReset(lead.id, lead.model) : Effect.succeed(null)
                   ).pipe(
@@ -4657,6 +4659,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider)),
         )
         .map(usageLimitOf),
+      agentId,
     );
   }
 
@@ -4669,7 +4672,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       backups.length > 0 &&
       backups.every((choice) => {
         const limit = usageLimitOf(choice);
-        return this.#usageLimits.isLimited(limit) || this.#usageLimits.isFailed(limit);
+        return (
+          this.#usageLimits.isLimited(limit) ||
+          this.#usageLimits.isFailed(limit) ||
+          this.#usageLimits.failedFor(agentId, limit)
+        );
       })
     );
   }
@@ -4695,7 +4702,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const choice = agentModelChoice(agent);
     return (
       agent.pinnedAccountId === (choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) &&
-      this.#usageLimitReady(choice)
+      this.#readyFor(agent.id, choice)
     );
   }
 
@@ -4711,7 +4718,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     openOnly = false,
     movingAgentId: string | null = null,
   ): string | null {
-    const members = this.#readyPoolMembers(provider, model);
+    const members = this.#readyPoolMembers(provider, model, movingAgentId);
     const nowSeconds = Date.now() / 1000;
     if (this.#providers.poolStrategy(provider) === "fillFirst")
       return pickPoolAccount(members, current, nowSeconds, openOnly);
@@ -4741,16 +4748,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ?.accountId;
   }
 
-  #readyPoolMembers(provider: AgentProvider, model: string | null) {
-    return this.#providers.poolMembers(provider, model ?? "").filter(
-      (member) =>
-        model === null ||
-        this.#usageLimitReady({
-          provider,
-          model,
-          ...(member.accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: member.accountId }),
-        }),
-    );
+  #readyPoolMembers(provider: AgentProvider, model: string | null, agentId: string | null = null) {
+    return this.#providers.poolMembers(provider, model ?? "").filter((member) => {
+      if (model === null) return true;
+      const choice = {
+        provider,
+        model,
+        ...(member.accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: member.accountId }),
+      };
+      return agentId === null ? this.#usageLimitReady(choice) : this.#readyFor(agentId, choice);
+    });
   }
 
   #poolHasOtherAccount(agentId: string): boolean {
@@ -5052,7 +5059,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const failureReason = failure ? redactText(this.#mcp.redact(failure)).trim() : "";
     const noAnswer =
       reason === "provider-error" &&
+      held === null &&
       left !== undefined &&
+      !this.#usageLimits.isFailed(usageLimitOf(left)) &&
       this.#usageLimits.endedWithoutAnswer(usageLimitOf(left), agent.id);
     const note = (email: boolean) => {
       const model = name(joined, email);
