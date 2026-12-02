@@ -8,7 +8,7 @@ import { AGENT_ACTIVE_QUEUES_CAPABILITY } from "./agent-active-queues-v1";
 import { AGENT_ADMIN_CAPABILITY } from "./agent-admin-v1";
 import { AGENT_ARCHIVED_THREADS_CAPABILITY } from "./agent-archived-threads-v1";
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "./agent-background-work-v1";
-import { AGENT_BACKUP_MODELS_CAPABILITY } from "./agent-backup-models-v1";
+import { AGENT_BACKUP_MODEL_EFFORT_CAPABILITY, AGENT_BACKUP_MODELS_CAPABILITY } from "./agent-backup-models-v1";
 import { AGENT_BUILTIN_MEMORY_CAPABILITY } from "./agent-builtin-memory-v1";
 import { AGENT_COLORS_CAPABILITY } from "./agent-colors-v1";
 import { AGENT_CREATE_OPERATION_CAPABILITY } from "./agent-create-operation-v1";
@@ -110,6 +110,7 @@ import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "./custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "./custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "./custom-provider-harness-v1";
 import { DISCORD_ACCESS_CAPABILITY } from "./discord-access-v1";
+import { EMAIL_CAPABILITY, EMAIL_SYNC_CAPABILITY } from "./email-v1";
 import { EVENTS_CAPABILITY } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "./feedback-withdraw-v1";
 import { FOCUS_USE_CAPABILITY } from "./focus-use-v1";
@@ -230,6 +231,7 @@ import { SIDEBAR_PINS_CAPABILITY } from "./sidebar-pins-v1";
 import { SIGN_IN_RELAY_DEEP_LINK_CAPABILITY } from "./sign-in-relay-deep-link-v1";
 import { SIGN_IN_RELAY_CAPABILITY } from "./sign-in-relay-v1";
 import { SKILL_LEARNING_CAPABILITY } from "./skill-learning-v1";
+import { SKILL_LIBRARY_CAPABILITY } from "./skill-library-v1";
 import { SKILL_PROBLEMS_CAPABILITY } from "./skill-problems-v1";
 import { SKILLS_ADMIN_CAPABILITY } from "./skills-admin-v1";
 import { SKILLS_EVENTS_CAPABILITY } from "./skills-events-v1";
@@ -335,6 +337,7 @@ export {
   AGENT_ACTIVE_QUEUES_CAPABILITY,
   AGENT_ADMIN_CAPABILITY,
   AGENT_BACKGROUND_WORK_CAPABILITY,
+  AGENT_BACKUP_MODEL_EFFORT_CAPABILITY,
   AGENT_BACKUP_MODELS_CAPABILITY,
   AGENT_BUILTIN_MEMORY_CAPABILITY,
   AGENT_COLORS_CAPABILITY,
@@ -502,6 +505,7 @@ export {
   SIGN_IN_RELAY_CAPABILITY,
   SIGN_IN_RELAY_DEEP_LINK_CAPABILITY,
   SKILL_LEARNING_CAPABILITY,
+  SKILL_LIBRARY_CAPABILITY,
   SKILL_PROBLEMS_CAPABILITY,
   SKILLS_ADMIN_CAPABILITY,
   SKILLS_EVENTS_CAPABILITY,
@@ -927,7 +931,11 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_MODEL_INPUTS_CAPABILITY, V10],
   [ROUTINE_THREAD_TURN_CAPABILITY, V10],
   [ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY, V10],
+  [EMAIL_CAPABILITY, V10],
   [NEAR_WALLET_CAPABILITY, V10],
+  [AGENT_BACKUP_MODEL_EFFORT_CAPABILITY, V10],
+  [SKILL_LIBRARY_CAPABILITY, V10],
+  [EMAIL_SYNC_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

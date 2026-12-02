@@ -30,6 +30,7 @@ import { actionToast } from "./action-toast";
 import { desktopAnalytics } from "./analytics";
 import { appPort } from "./app-port";
 import { useAuth } from "./features/account/account-context";
+import { ExtensionSignInPrompt } from "./features/account/ExtensionSignInPrompt";
 import { useAgents } from "./features/agents/agents-context";
 import { desktopBrowserProfileCalls } from "./features/browser/browser-profiles-port";
 import { createBrowserProfilesStore } from "./features/browser/stores/browser-profiles-store";
@@ -43,6 +44,7 @@ import { useCustomProviders } from "./features/custom-providers/custom-providers
 import { desktopProviderDetectionCalls } from "./features/custom-providers/custom-providers-port";
 import { useProviderDetection } from "./features/custom-providers/provider-detection-context";
 import { createProviderDetectionStore } from "./features/custom-providers/stores/provider-detection-store";
+import { desktopEmailHost } from "./features/email/email-port";
 import type { ServerStorageOptions } from "./features/files/ServerStoragePanel";
 import { useSetup } from "./features/onboarding/onboarding-context";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
@@ -98,6 +100,15 @@ import {
   SharedAgentInstallOverlay,
 } from "./WorkspaceOverlayViews";
 
+const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 5_000;
+const EXTENSION_SIGN_IN_SNOOZE_CALLS = {
+  snoozedUntil: () =>
+    appPort()
+      .auth.listExtensionSignInRequests()
+      .then((listed) => listed.snoozedUntil),
+  unsnooze: () => appPort().auth.unsnoozeExtensionSignIn(),
+};
+
 interface AccountProps {
   account: () => CentralAuthUser;
 }
@@ -126,7 +137,41 @@ export function WorkspaceOverlays(props: AccountProps) {
       <RemoteDesktop />
       <ChannelCreateOverlay />
       <OwnerTransfers />
+      <ExtensionSignIns account={props.account} />
     </>
+  );
+}
+
+function ExtensionSignIns(props: AccountProps) {
+  const platform = usePlatform();
+  const [reloadRequest, setReloadRequest] = createSignal(0);
+  let reloadedAt = Date.now();
+  const reload = () => {
+    reloadedAt = Date.now();
+    setReloadRequest((request) => request + 1);
+  };
+  const unsubscribe = appPort().auth.onExtensionSignInRequestsChanged(reload);
+  const focus = () => {
+    if (Date.now() - reloadedAt >= EXTENSION_SIGN_IN_FOCUS_RELOAD_MS) reload();
+  };
+  window.addEventListener("focus", focus);
+  onCleanup(() => {
+    unsubscribe();
+    window.removeEventListener("focus", focus);
+  });
+  return (
+    <Show when={platform.chatWindow === null}>
+      <ExtensionSignInPrompt
+        calls={{
+          list: () => appPort().auth.listExtensionSignInRequests(),
+          answer: (id, number) => appPort().auth.answerExtensionSignInRequest({ id, number }),
+          deny: (id, snooze) => appPort().auth.denyExtensionSignInRequest({ id, snooze }),
+          unsnooze: () => appPort().auth.unsnoozeExtensionSignIn(),
+        }}
+        email={props.account().email}
+        reloadKey={reloadRequest()}
+      />
+    </Show>
   );
 }
 
@@ -981,6 +1026,7 @@ function ServerSettings() {
           }
           vault={vault()}
           crm={desktopCrmHost(server().id)}
+          email={desktopEmailHost(server().id)}
         />
       )}
     </Show>
@@ -1008,6 +1054,8 @@ function AppSettings(props: AccountProps) {
   const { agentStatus, agentList, userHiddenAgentIds } = useAgents();
   const { sidebarLayout, pinnedSidebarItems } = useSidebar();
   const { openServerSettings } = useServerSettings();
+  const [extensionSignInChanges, setExtensionSignInChanges] = createSignal(0);
+  onCleanup(appPort().auth.onExtensionSignInRequestsChanged(() => setExtensionSignInChanges((count) => count + 1)));
   const agentDockSettings = createMemo(() => {
     const server = activeServer();
     return {
@@ -1095,6 +1143,8 @@ function AppSettings(props: AccountProps) {
         onListAccountSessions={auth.listAccountSessions}
         onRevokeAccountSession={auth.revokeAccountSession}
         onSignOut={platform.landingPreview ? undefined : auth.logoutCentralAccount}
+        extensionSignIn={EXTENSION_SIGN_IN_SNOOZE_CALLS}
+        extensionSignInReloadKey={extensionSignInChanges()}
         billingApi={appPort().billing}
         referralApi={appPort().referral}
         licenseApi={appPort().license}

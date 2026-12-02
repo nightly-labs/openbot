@@ -6,6 +6,7 @@ import {
   ACCOUNT_LIVE_PRESENCE_CAP,
   ACCOUNT_LIVE_REPLACED_CLOSE_CODE,
   ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE,
+  ACCOUNT_LIVE_SIGN_IN_REQUESTS,
   ACCOUNT_LIVE_SOCKETS_PER_USER,
   type AccountLiveTicketReply,
   type AccountLiveTicketRequest,
@@ -224,6 +225,17 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       if (!socketInfo(socket).presence) continue;
       try {
         socket.send(message);
+        sent += 1;
+      } catch {}
+    }
+    return sent;
+  }
+
+  signInRequests(): number {
+    let sent = 0;
+    for (const socket of this.ctx.getWebSockets()) {
+      try {
+        socket.send(ACCOUNT_LIVE_SIGN_IN_REQUESTS);
         sent += 1;
       } catch {}
     }
