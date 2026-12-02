@@ -1723,6 +1723,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   get #promptMedia(): PromptMedia {
     return {
       acceptsAudio: this.#acceptsAudio,
+      acceptsImages: this.imageInput(),
       fitImage: this.options.fitImage,
       base64Bytes: this.#flavor.promptMediaBase64Bytes ?? ACP_PROMPT_MEDIA_BASE64_BYTES,
     };
@@ -5340,6 +5341,7 @@ export function isDynamicToolNamespace(value: unknown): value is DynamicToolName
 
 interface PromptMedia {
   acceptsAudio: boolean;
+  acceptsImages: boolean;
   fitImage: ImageFitter | null | undefined;
   base64Bytes: number;
 }
@@ -5368,7 +5370,10 @@ const promptBlocksEffect = Effect.fn("AcpAgentClient.promptBlocks")(function* (p
     }
     if (item.type === "localImage" && isString(item.path)) {
       const path = item.path;
-      const image = imagesFull ? null : promptImage(yield* providerCall(() => readFile(path)), path, media.fitImage);
+      const image =
+        imagesFull || !media.acceptsImages
+          ? null
+          : promptImage(yield* providerCall(() => readFile(path)), path, media.fitImage);
       if (!image || mediaBase64Bytes + image.data.length > media.base64Bytes) {
         imagesFull = true;
         blocks.push({ type: "text", text: `Attached local file: ${path}` });
