@@ -100,6 +100,11 @@ retries each marker row and deletes it after a successful invalidation. The auth
 (`deliverPendingRemoteAuthEvents`) skips the marker rows. So a failed invalidation is applied within about
 60 s, and the recheck can be 10 min. In mode `off`, or with no binding, the retry makes no query.
 
+The same 1 min cron is the only cron that delivers the auth events that wait for a retry
+(`deliverDueRemoteAuthEvents`). It reads the D1 replica first (index `remote_auth_events_pending`) and
+claims rows on the primary only when an event is due. So a revocation whose first delivery fails
+reaches Signal within about 2 min: 60 s backoff and one cron period.
+
 ## Consistency
 
 | Change | Seen by the next request | Worst case |
@@ -254,3 +259,6 @@ Go back at any step: set `HOST_STATE_MODE` to `off` and deploy. To remove the cl
 | validate-batch calls a day (459k) | Route share (3,533 / 16,180) times 2.1M tickets; not counted |
 | Rollback across a Durable Object migration is refused | Not tested; no Cloudflare API call was made |
 | `wrangler versions upload` does not apply a Durable Object migration | Cloudflare Versions documentation as remembered; not tested. Checked in the installed Wrangler that `migrations` is inherited and `durable_objects` is not |
+
+The copy of the host truth (host credential, memberships, sessions) for step 5.3 is in
+[host-truth-shadow.md](host-truth-shadow.md).

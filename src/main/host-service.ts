@@ -53,7 +53,7 @@ import {
   SIGNED_OUT_CHANNEL_MEMBER_ID,
   type WorkflowGraph,
 } from "@openbot/contracts/ipc";
-import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
+import type { AndroidLiveUpdateRelayPush, LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { HostRestartState } from "@openbot/contracts/team-protocol/host-update-v1";
 import type { WorkflowSpotEvent, WorkflowSpotInput } from "@openbot/contracts/team-protocol/workflow-presence-v1";
@@ -151,6 +151,7 @@ interface HostServiceOptions {
   bitwardenConnector?: ForwardedApiOptions["bitwardenConnector"];
   passwordManagers?: ForwardedApiOptions["passwordManagers"];
   vault?: ForwardedApiOptions["vault"];
+  nearWallet?: ForwardedApiOptions["nearWallet"];
   providerHostSignIns?: ForwardedApiOptions["providerHostSignIns"];
   providerAccounts?: ForwardedApiOptions["providerAccounts"];
   providerUsageResets?: ForwardedApiOptions["providerUsageResets"];
@@ -258,6 +259,10 @@ interface HostServiceOptions {
   sendLiveActivityPush?: (
     hostId: string,
     push: LiveActivityRelayPush,
+  ) => Effect.Effect<"sent" | "gone", RemoteWorkflowError>;
+  sendAndroidLiveUpdate?: (
+    hostId: string,
+    push: AndroidLiveUpdateRelayPush,
   ) => Effect.Effect<"sent" | "gone", RemoteWorkflowError>;
   sendPushNotification?: (
     hostId: string,
@@ -415,19 +420,25 @@ export class HostService extends EventEmitter<HostEvents> {
       },
     });
     const sendLiveActivityPush = options.sendLiveActivityPush;
+    const sendAndroidLiveUpdate = options.sendAndroidLiveUpdate;
+    const relayToHost = <Push>(
+      send: (hostId: string, push: Push) => Effect.Effect<"sent" | "gone", RemoteWorkflowError>,
+      push: Push,
+    ) => {
+      const hostId = options.store.getIdentity()?.serverId;
+      if (!hostId)
+        return Effect.fail(
+          new LiveActivitySendFailure({ cause: new Error(sourceText("error.auth.hostCredentialUnavailable")) }),
+        );
+      return send(hostId, push).pipe(Effect.mapError(({ cause }) => new LiveActivitySendFailure({ cause })));
+    };
     this.#liveActivityPush = sendLiveActivityPush
       ? new LiveActivityPushService({
           agents: options.agents,
-          send: (push) => {
-            const hostId = options.store.getIdentity()?.serverId;
-            if (!hostId)
-              return Effect.fail(
-                new LiveActivitySendFailure({ cause: new Error(sourceText("error.auth.hostCredentialUnavailable")) }),
-              );
-            return sendLiveActivityPush(hostId, push).pipe(
-              Effect.mapError(({ cause }) => new LiveActivitySendFailure({ cause })),
-            );
-          },
+          send: (push) => relayToHost(sendLiveActivityPush, push),
+          ...(sendAndroidLiveUpdate
+            ? { sendAndroid: (push: AndroidLiveUpdateRelayPush) => relayToHost(sendAndroidLiveUpdate, push) }
+            : {}),
           randomBytes: (size) => new Uint8Array(randomBytes(size)),
           memberActive: (memberId) => {
             const member = options.store.getMember(memberId);
@@ -503,6 +514,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(options.bitwardenConnector === undefined ? {} : { bitwardenConnector: options.bitwardenConnector }),
       ...(options.passwordManagers === undefined ? {} : { passwordManagers: options.passwordManagers }),
       ...(options.vault === undefined ? {} : { vault: options.vault }),
+      ...(options.nearWallet === undefined ? {} : { nearWallet: options.nearWallet }),
       ...(options.providerHostSignIns === undefined ? {} : { providerHostSignIns: options.providerHostSignIns }),
       ...(options.providerAccounts === undefined ? {} : { providerAccounts: options.providerAccounts }),
       ...(options.providerUsageResets === undefined ? {} : { providerUsageResets: options.providerUsageResets }),

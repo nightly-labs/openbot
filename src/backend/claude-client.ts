@@ -316,6 +316,7 @@ const OPENBOT_CLAUDE_CLIENT = {
   CLAUDE_CODE_ARTIFACT: "0",
   CLAUDE_CODE_ENTRYPOINT: "openbot",
   CLAUDE_CODE_SILENT_TURN_REMINDER: "0",
+  CLAUDE_CODE_TODO_REMINDER_MODE: "off",
 };
 const CLAUDE_TERMINAL_CHANNEL_TOOLS: readonly string[] = [
   "mcp__openbot__channel_result",
@@ -1429,7 +1430,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       );
       if (isDynamicRecord(usage) && usage.rate_limits_available === true && !isDynamicRecord(usage.rate_limits))
         return yield* providerFailure(new Error("Claude could not read the plan usage."));
-      return yield* providerSync(() => claudeRateLimits(usage, model));
+      const rateLimits = yield* providerSync(() => claudeRateLimits(usage, model));
+      const signedInEmail = yield* providerCall(() => claudeQuery.initializationResult?.()).pipe(
+        Effect.map(claudeSignedInEmail),
+        Effect.orElseSucceed(() => undefined),
+      );
+      return signedInEmail ? { ...rateLimits, signedInEmail } : rateLimits;
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -2184,6 +2190,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const images = runtime.config.profileGeneration ? yield* readInputImages(params) : [];
     if (runtime.activeTurn) return yield* providerFailure(this.#turnActiveError(runtime.activeTurn));
     const turn = this.#beginTurn(runtime, turnId, false);
+    this.#turnContext.noteStop(threadId, params);
     const context = this.#turnContext.take(threadId, text.startsWith("/"));
     takePrompt(runtime, turnId);
     const message: SDKUserMessage = {
@@ -3870,6 +3877,12 @@ function claudeEnvironment(cli: ClaudeCliInfo): NodeJS.ProcessEnv {
     ...cliPathEnvironment(cli),
     ...(cli.source === "managed" ? { DISABLE_AUTOUPDATER: "1" } : {}),
   };
+}
+
+function claudeSignedInEmail(initialization: unknown): string | undefined {
+  if (!isDynamicRecord(initialization) || !isDynamicRecord(initialization.account)) return undefined;
+  const { email } = initialization.account;
+  return isString(email) && email.length > 0 ? email : undefined;
 }
 
 function claudeRateLimits(value: unknown, model: string | null): AccountRateLimitsReadResult {
