@@ -102,6 +102,7 @@ interface ProviderSettingsSectionProps {
   customProviders?: readonly CustomProviderSummary[] | undefined;
   onDeleteCustomProvider?: ((id: string) => Promise<CustomProviderRestart>) | undefined;
   onUpdateCustomProvider?: ((input: UpdateCustomProviderInput) => Promise<CustomProviderRestart>) | undefined;
+  refreshCustomProviders?: (() => void) | undefined;
   localEndpoints?: boolean | undefined;
   customProviderHarnessChoice?: boolean | undefined;
   onSignInProvider?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
@@ -238,6 +239,11 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
       }
     },
   });
+  function openAddCustomProvider(): void {
+    props.refreshCustomProviders?.();
+    if (props.detectedProviderApi) setChoosing(true);
+    else host.openForm();
+  }
   const editing = () => host.state.editing;
   const editDraft = () => {
     const provider = editing();
@@ -280,9 +286,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         connection={props.connection}
         onCancelProviderSignIn={props.onCancelProviderSignIn}
         onInstallProvider={props.onInstallProvider}
-        onAddCustomProvider={
-          props.onAddCustomProvider ? (props.detectedProviderApi ? () => setChoosing(true) : host.openForm) : undefined
-        }
+        onAddCustomProvider={props.onAddCustomProvider ? openAddCustomProvider : undefined}
         onEditCustomProvider={props.onUpdateCustomProvider ? host.openEdit : undefined}
         onRemoveCustomProvider={props.onDeleteCustomProvider ? (provider) => void host.remove(provider) : undefined}
         removingCustomProvider={host.state.removing}
@@ -523,6 +527,7 @@ export interface HostProviderSettings {
   onDetectionSettingsChange?: ((value: ProviderDetectionSettingsValue) => void) | undefined;
   detectionSettingsError?: string | null | undefined;
   onShown?: (() => void) | undefined;
+  refreshCustomProviders?: (() => void) | undefined;
   usage?: readonly AccountUsageProviderRow[] | undefined;
 }
 
@@ -617,6 +622,7 @@ export function HostProviderSettingsPanel(
         customProviders={props.customProviders}
         onDeleteCustomProvider={props.onDeleteCustomProvider}
         onUpdateCustomProvider={props.onUpdateCustomProvider}
+        refreshCustomProviders={props.refreshCustomProviders}
         localEndpoints={props.hostName === undefined}
         customProviderHarnessChoice={props.customProviderHarnessChoice}
         accountActions={props.accountActions}

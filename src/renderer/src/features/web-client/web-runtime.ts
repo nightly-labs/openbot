@@ -15,6 +15,9 @@ import type {
   AgentWaitsSnapshot,
   AttachmentSummary,
   AvatarImageInput,
+  BrowserElementNote,
+  BrowserElementNotes,
+  BrowserElementNotesChange,
   BrowserHttpSignIn,
   BrowserHttpSignInInput,
   BrowserLiveViewEvent,
@@ -143,6 +146,12 @@ import {
   AGENT_WAITS_ROUTES,
   decodeAgentWaitsResponse,
 } from "@openbot/contracts/team-protocol/agent-waits-v1";
+import {
+  BROWSER_ELEMENT_NOTES_CAPABILITY,
+  BROWSER_ELEMENT_NOTES_ROUTES,
+  decodeBrowserElementNotesSnapshot,
+  decodeBrowserElementNotesTake,
+} from "@openbot/contracts/team-protocol/browser-element-notes-v1";
 import {
   BROWSER_HTTP_SIGN_IN_CAPABILITY,
   BROWSER_HTTP_SIGN_IN_ROUTES,
@@ -387,6 +396,8 @@ export interface WebWorkspaceRuntime {
   reloadBrowserTab(tabId: string): Promise<void>;
   stopBrowserTab(tabId: string): Promise<void>;
   answerBrowserHttpSignIn(input: BrowserHttpSignInInput): Promise<void>;
+  changeBrowserElementNotes(change: BrowserElementNotesChange): Promise<void>;
+  takeBrowserElementNotes(tabId: string): Promise<BrowserElementNote[]>;
   closeBrowserTab(tabId: string): Promise<void>;
   takeBrowserControl(tabId: string): Promise<void>;
   releaseBrowserControl(tabId: string): Promise<void>;
@@ -550,6 +561,10 @@ export class WebHostConnectionError extends Error {
     );
     this.reference = reference;
   }
+}
+
+function elementNotesChangeBody(change: BrowserElementNotesChange) {
+  return change.kind === "start" ? { ...change, labels: { ...change.labels } } : { ...change };
 }
 
 function serverSafeModeText({ reason, appVersion }: ServerSafeModeReason): string {
@@ -1327,13 +1342,22 @@ export function createWebWorkspaceRuntime(
             ),
           )
         : new Map<string, BrowserHttpSignIn>();
+      const elementNotes = capabilities.includes(BROWSER_ELEMENT_NOTES_CAPABILITY)
+        ? new Map(
+            decodeBrowserElementNotesSnapshot(await request("POST", BROWSER_ELEMENT_NOTES_ROUTES.state, {})).tabs.map(
+              ({ tabId, ...notes }) => [tabId, notes],
+            ),
+          )
+        : new Map<string, BrowserElementNotes>();
       return value.map(decodeWebBrowserTab).map((tab) => {
         const httpSignIn = httpSignIns.get(tab.id);
+        const notes = elementNotes.get(tab.id);
         return {
           ...tab,
           ...(held.has(tab.id) ? { userControl: true as const } : {}),
           ...pageStates.get(tab.id),
           ...(httpSignIn ? { httpSignIn } : {}),
+          ...(notes ? { elementNotes: notes } : {}),
         };
       });
     },
@@ -1361,6 +1385,18 @@ export function createWebWorkspaceRuntime(
       if (!capabilities.includes(BROWSER_HTTP_SIGN_IN_CAPABILITY))
         throw new Error(currentText().t("error.backend.browserHttpSignInUnsupported"));
       decodeBrowserHttpSignInSnapshot(await request("POST", BROWSER_HTTP_SIGN_IN_ROUTES.answer, { ...input }));
+    },
+    async changeBrowserElementNotes(change) {
+      if (!capabilities.includes(BROWSER_ELEMENT_NOTES_CAPABILITY))
+        throw new Error(currentText().t("error.backend.browserElementNotesUnavailable"));
+      decodeBrowserElementNotesSnapshot(
+        await request("POST", BROWSER_ELEMENT_NOTES_ROUTES.change, elementNotesChangeBody(change)),
+      );
+    },
+    async takeBrowserElementNotes(tabId) {
+      if (!capabilities.includes(BROWSER_ELEMENT_NOTES_CAPABILITY))
+        throw new Error(currentText().t("error.backend.browserElementNotesUnavailable"));
+      return decodeBrowserElementNotesTake(await request("POST", BROWSER_ELEMENT_NOTES_ROUTES.take, { tabId }));
     },
     async closeBrowserTab(tabId) {
       await request("POST", TEAM_API_ROUTES.browser.close, { tabId });

@@ -132,6 +132,7 @@ import {
 } from "./subagent-updates";
 import { shellReadPaths, shellWorkFolders, ThreadFileHistory } from "./thread-file-history";
 import {
+  isCodexLiveSearchFallback,
   isNonActionableCodexWarning,
   isToolItem,
   openBotTool,
@@ -2004,7 +2005,10 @@ export class TurnLifecycle {
         const message = getString(params, "message") ?? getString(error, "message") ?? "";
         const reportedCause = isRecord(params) && isCauseCode(params.causeCode) ? params.causeCode : null;
         const causeCode = reportedCause ?? classifyFailure(error ?? message);
-        if (notification.method === "warning" && isNonActionableCodexWarning(message)) {
+        if (
+          notification.method === "warning" &&
+          (isNonActionableCodexWarning(message) || (source.provider === "codex" && isCodexLiveSearchFallback(message)))
+        ) {
           logger.info("A provider warning needs no action.", {
             provider: source.provider,
             message: this.#hooks.redactMcp(message),

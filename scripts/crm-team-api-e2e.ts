@@ -186,6 +186,8 @@ const teamBrowser: TeamApiBrowser = {
   answerViewDialog: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 
 const root = await mkdtemp(join(tmpdir(), "openbot-crm-team-api-"));

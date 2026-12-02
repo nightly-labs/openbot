@@ -167,7 +167,7 @@ const answer = (message) => {
       const turnId = "turn-" + process.pid + "-" + (++turns);
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
       const turn = { threadId: params.threadId, turnId, ...decide(text, params.model) };
-      appendFileSync(LOG, JSON.stringify({ turnId, model: params.model, kind: turn.kind, mode: turn.mode ?? null, empty: turn.empty }) + "\\n");
+      appendFileSync(LOG, JSON.stringify({ turnId, model: params.model, kind: turn.kind, mode: turn.mode ?? null, empty: turn.empty, repeatFraming: text.includes("already sent you a result for it") }) + "\\n");
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       if (turn.crash) {
@@ -211,6 +211,7 @@ interface FakeTurn {
   kind: "result" | "calls" | "question" | "empty" | "step-empty" | "chat" | "narration";
   mode: string | null;
   empty: boolean;
+  repeatFraming?: boolean;
 }
 
 const report: {
@@ -690,6 +691,11 @@ try {
       turns.map((turn) => turn.empty),
       [false, true],
       `The repeated result does not run again: ${JSON.stringify(turns)}`,
+    );
+    assert.deepEqual(
+      turns.map((turn) => turn.repeatFraming === true),
+      [false, true],
+      `Only the repeated result tells the lead that it already has this result: ${JSON.stringify(turns)}`,
     );
     assert.equal(outcome.status, "completed");
     assert.deepEqual(outcome.errors, [], "No error shows for a result that the lead already took.");
