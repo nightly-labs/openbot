@@ -881,8 +881,7 @@ The unit (`openbot.service`):
   before main. The processes of the Electron binary do not change: Chromium sets the values of its
   renderers and GPU process, and its zygotes keep -500, because a new renderer starts from them.
 - `OOMPolicy=continue`: one killed agent process does not stop the unit.
-- `Delegate=yes` and `MemoryLow=15%`: the unit gets its own cgroup tree, and the kernel protects
-  15% of the memory from reclaim outside the unit. At the start, `openbot-hosted-server` moves every
+- `Delegate=yes`: the unit gets its own cgroup tree. At the start, `openbot-hosted-server` moves every
   process of the unit into the child cgroup `main` and makes an empty child cgroup `agents`. Then it
   enables the `cpu`, `io` and `memory` controllers for the two children:
 
@@ -898,9 +897,9 @@ The unit (`openbot.service`):
   the kernel only slows a job, so a job with no swap left would stay frozen with no end. When the
   unit reaches `MemoryMax` first, its OOM killer acts as before and picks an agent process first
   (OOM value 500). The
-  `memory.low` of `main` is complete when the unit is full. When the whole machine is short of
-  memory, the kernel gives `main` at most the `MemoryLow=15%` of the unit, which is less than 1 GiB
-  on a small server. Main, Xvfb, D-Bus, the keyring and the Electron processes
+  `memory.low` of `main` acts when the unit is full. When the whole machine is short of memory, it
+  does not act: the kernel limits the protection of a cgroup to that of its parents, and
+  `system.slice` has none. Main, Xvfb, D-Bus, the keyring and the Electron processes
   stay in `main`. So jobs of agents that fill the CPU, the disk or the swap slow down, and main
   keeps answering. Without cgroup v2, without delegation, or in a unit with another name, the
   launcher changes nothing, and the unit works as before. The launcher sets each controller on its
