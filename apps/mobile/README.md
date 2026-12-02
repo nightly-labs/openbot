@@ -789,6 +789,13 @@ upload that artifact in Play Console to avoid rebuilding.
 A successful workflow means Google Play accepted the bundle on the selected track. Fastlane does not
 upload store metadata, screenshots or release notes. Write the release notes in Play Console.
 
+With `wear` selected, the workflow also builds the Wear OS app (`wear-production` profile, versionCode
+`1000000000` plus the phone versionCode) and uploads it to the Wear OS track of the same testing track:
+`wear:qa` for `internal` and `wear:alpha` for `alpha`. The Wear OS form factor and that track must
+exist in Play Console first; else Google Play answers `Track not found`. A failed Wear OS upload does
+not stop the build record or the APK of the phone bundle. Upload the `android-wear-*` artifact in Play
+Console, on the Wear OS track, to avoid a new build.
+
 To build a signed `.aab` on your computer, run `bun run mobile:android:build:local`. It needs JDK 17
 and the Android SDK, and writes `/private/tmp/openbot-play.aab`.
 See [Fastlane Google Play upload](https://docs.fastlane.tools/actions/upload_to_play_store/).
