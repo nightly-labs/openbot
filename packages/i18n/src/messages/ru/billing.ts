@@ -148,6 +148,13 @@ export const messages = {
     other: "Первые {count} пользователя",
   },
   "billing.license.line.extra": "Ещё {extra} × {price}",
+  "billing.license.credits.month": {
+    one: "{amount} кредит в месяц",
+    few: "{amount} кредита в месяц",
+    many: "{amount} кредитов в месяц",
+    other: "{amount} кредита в месяц",
+  },
+  "billing.license.credits.included": "Включено",
   "billing.license.total.month": "/ мес., {currency}",
   "billing.license.total.year": "/ год, {currency}",
   "billing.license.contact.action": "Связаться с нами",
@@ -222,6 +229,7 @@ export const messages = {
   "billing.order.license.team": "Лицензия Team",
   "billing.order.license.bundleSaving": "−{percent}% вместе с сервером",
   "billing.order.license.teamDetail": "{included} в цене, +{price} за каждого следующего",
+  "billing.order.license.withCredits": "{detail} · {credits}",
   "billing.order.license.serverMembers": {
     one: "На вашем сервере {count} участник",
     few: "На вашем сервере {count} участника",
@@ -301,6 +309,7 @@ export const messages = {
   "billing.credits.explainer.freeEnd": "У ежемесячных бесплатных кредитов есть срок действия",
   "billing.credits.explainer.welcome":
     "Новые аккаунты получают бесплатные кредиты ({amount}), чтобы попробовать некоторые модели",
+  "billing.credits.explainer.license": "Лицензия добавляет не менее {amount} кредитов каждый месяц",
   "billing.credits.welcomeIncluded": "Бесплатные кредиты: {amount}",
   "billing.credits.explainer.allPrices": "Все модели ({count})",
   "billing.credits.explainer.next": "Далее",

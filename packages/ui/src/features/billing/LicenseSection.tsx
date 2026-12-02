@@ -17,6 +17,7 @@ import {
   type LicenseUser,
   licenseIncludedUsers,
   licenseListMonthly,
+  licenseMonthlyCredits,
   licenseOrderFor,
   licenseOrderMonthly,
   licensePeriodAmount,
@@ -300,6 +301,17 @@ function LicenseAlerts(props: {
   );
 }
 
+function LicenseCreditsLine(props: { tier: LicenseTier; users: number }): JSX.Element {
+  const { t, format } = useText();
+  const credits = () => licenseMonthlyCredits(props.tier, props.users);
+  return (
+    <div>
+      <dt>{t("billing.license.credits.month", { count: credits(), amount: format.number(credits()) })}</dt>
+      <dd>{t("billing.license.credits.included")}</dd>
+    </div>
+  );
+}
+
 function LicenseIcon(props: { offer?: boolean }): JSX.Element {
   return (
     <ItemMedia>
@@ -326,6 +338,7 @@ function ActiveLicenseRow(props: {
   const { t, format } = useText();
   const badge = () => STATUS_BADGE[props.license.status];
   const plan = () => licensePlanOf(props.license);
+  const credits = () => licenseMonthlyCredits(plan().tier, props.license.users);
   const price = () => {
     if (plan().interval === "month") {
       return t("billing.server.price.month", {
@@ -358,6 +371,11 @@ function ActiveLicenseRow(props: {
               users: format.number(props.license.users),
             })}
           </ItemDescription>
+          <Show when={props.license.status === "active"}>
+            <ItemDescription>
+              {t("billing.license.credits.month", { count: credits(), amount: format.number(credits()) })}
+            </ItemDescription>
+          </Show>
           <Show when={periodEnd()}>{(line) => <ItemDescription>{line()}</ItemDescription>}</Show>
         </ItemContent>
         <ItemActions>
@@ -645,6 +663,7 @@ function BuyLicenseDialog(props: {
                   </Show>
                 </dd>
               </div>
+              <LicenseCreditsLine tier={order().tier} users={order().users} />
               <Show when={trialEnd()}>
                 {(end) => (
                   <div>
@@ -688,6 +707,7 @@ function Quote(props: { plan: LicensePlan; users: number; currency: BillingCurre
             <dd>{money(extra() * price().extraUser)}</dd>
           </div>
         </Show>
+        <LicenseCreditsLine tier={props.plan.tier} users={props.users} />
       </dl>
       <p class="billing-license-total">
         <span class="billing-license-total-amount">

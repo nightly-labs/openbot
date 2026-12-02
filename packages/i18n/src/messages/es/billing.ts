@@ -143,6 +143,8 @@ export const messages = {
   "billing.license.users.label": "Usuarios",
   "billing.license.line.base": { one: "Primer usuario", other: "Primeros {count} usuarios" },
   "billing.license.line.extra": "{extra} más × {price}",
+  "billing.license.credits.month": { one: "{amount} crédito al mes", other: "{amount} créditos al mes" },
+  "billing.license.credits.included": "Incluido",
   "billing.license.total.month": "/ mes, {currency}",
   "billing.license.total.year": "/ año, {currency}",
   "billing.license.contact.action": "Contáctanos",
@@ -214,6 +216,7 @@ export const messages = {
   "billing.order.license.team": "Licencia Team",
   "billing.order.license.bundleSaving": "−{percent}% con tu servidor",
   "billing.order.license.teamDetail": "{included} incluidos, +{price} por cada miembro más",
+  "billing.order.license.withCredits": "{detail} · {credits}",
   "billing.order.license.serverMembers": {
     one: "Tu servidor tiene {count} miembro",
     other: "Tu servidor tiene {count} miembros",
@@ -279,6 +282,7 @@ export const messages = {
   "billing.credits.explainer.freeEnd": "Los créditos gratis mensuales tienen fecha de caducidad",
   "billing.credits.explainer.welcome":
     "Las cuentas nuevas reciben {amount} créditos gratis para probar algunos modelos",
+  "billing.credits.explainer.license": "Una licencia añade al menos {amount} créditos cada mes",
   "billing.credits.welcomeIncluded": "Créditos gratis: {amount}",
   "billing.credits.explainer.allPrices": "Los {count} modelos",
   "billing.credits.explainer.next": "Siguiente",

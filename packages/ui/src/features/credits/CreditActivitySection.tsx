@@ -131,9 +131,11 @@ function ActivityRow(props: { entry: CreditActivityEntry; credits: CreditsState;
       case "purchase":
         return t("billing.credits.activity.bought");
       case "free":
-        return t("billing.credits.activity.free");
+        return entry.source === "license" ? t("billing.credits.activity.license") : t("billing.credits.activity.free");
       case "expired":
-        return t("billing.credits.activity.expired");
+        return entry.source === "license"
+          ? t("billing.credits.activity.licenseExpired")
+          : t("billing.credits.activity.expired");
       case "refund":
         return t("billing.credits.activity.refund");
       case "move":

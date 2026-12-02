@@ -142,6 +142,12 @@ export const messages = {
     other: "{count} המשתמשים הראשונים",
   },
   "billing.license.line.extra": "{extra} נוספים × {price}",
+  "billing.license.credits.month": {
+    one: "קרדיט אחד בחודש",
+    two: "{amount} קרדיטים בחודש",
+    other: "{amount} קרדיטים בחודש",
+  },
+  "billing.license.credits.included": "כלול",
   "billing.license.total.month": "/ חודש, {currency}",
   "billing.license.total.year": "/ שנה, {currency}",
   "billing.license.contact.action": "יצירת קשר",
@@ -210,6 +216,7 @@ export const messages = {
   "billing.order.license.team": "רישיון Team",
   "billing.order.license.bundleSaving": "הנחה של {percent}% עם השרת שלך",
   "billing.order.license.teamDetail": "{included} כלולים, +{price} לכל נוסף",
+  "billing.order.license.withCredits": "{detail} · {credits}",
   "billing.order.license.serverMembers": {
     one: "בשרת שלך יש חבר אחד",
     two: "בשרת שלך יש שני חברים",
@@ -280,6 +287,7 @@ export const messages = {
     "אפשר לקנות חבילה כשצריך עוד. חבילות גדולות יותר נותנות מחיר טוב יותר לכל קרדיט.",
   "billing.credits.explainer.freeEnd": "לקרדיטים החינמיים החודשיים יש תאריך סיום",
   "billing.credits.explainer.welcome": "חשבונות חדשים מקבלים {amount} קרדיטים חינמיים לניסיון של חלק מהמודלים",
+  "billing.credits.explainer.license": "רישיון מוסיף לפחות {amount} קרדיטים בכל חודש",
   "billing.credits.welcomeIncluded": "קרדיטים חינמיים: {amount}",
   "billing.credits.explainer.allPrices": "כל {count} המודלים",
   "billing.credits.explainer.next": "הבא",

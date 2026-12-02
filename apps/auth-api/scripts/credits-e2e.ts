@@ -18,6 +18,7 @@ import {
 import { Effect } from "effect";
 import { createAccountAnalytics } from "../src/server/account-analytics";
 import { BillingError, type BillingOperationError } from "../src/server/billing-errors";
+import { creditActivity as readCreditActivity } from "../src/server/credit-activity";
 import { CREDIT_AUDIT_RETENTION_MS, CreditAudit } from "../src/server/credit-audit";
 import {
   CREDIT_CODE_LIMIT_WINDOW_MS,
@@ -1492,6 +1493,12 @@ async function freeMonthlyCredits() {
     team?.credits === 200 && team.expires_at === teamEnd && team.expires_at - team.starts_at >= 28 * DAY_MS,
     team,
   );
+  const teamActivity = await run(readCreditActivity(d1, d1, OWNER.id));
+  check(
+    "the activity marks the credits of a license as license credits",
+    teamActivity.entries.some((item) => item.kind === "free" && item.credits === 200 && item.source === "license"),
+    teamActivity.entries,
+  );
   check(
     "a yearly Starter license gives 50 credits for the current month of the year, not the whole year",
     year?.credits === 50 &&
@@ -2086,7 +2093,9 @@ async function creditCodes() {
   const activity = await Effect.runPromise(credits.activity(OWNER.id));
   check(
     "the activity shows the redeemed credits as free credits from the account",
-    activity.entries.some((item) => item.kind === "free" && item.credits === 500 && item.actor === "you"),
+    activity.entries.some(
+      (item) => item.kind === "free" && item.credits === 500 && item.actor === "you" && item.source === undefined,
+    ),
     activity.entries.filter((item) => item.kind === "free"),
   );
   const ownerState = await state(OWNER.id);
