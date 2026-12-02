@@ -148,9 +148,10 @@ export function DynamicIslandBridge() {
     }
     const requestThread =
       action.type === "review-attention" ? requestThreadId(action.agentId, action.requestId) : undefined;
-    const requestChannel = requestThread ? channelOfThread(action.agentId, requestThread) : undefined;
-    if (requestChannel) {
-      void channels.open(requestChannel.id);
+    const requestChannelId = requestThread ? await channelOfThread(action.agentId, requestThread) : undefined;
+    if (activeServerId() !== action.serverId) return;
+    if (requestChannelId) {
+      void channels.open(requestChannelId);
       return;
     }
     const opened = selectAgent(action.agentId);
@@ -173,13 +174,19 @@ export function DynamicIslandBridge() {
     }
   }
 
-  function channelOfThread(agentId: string, threadId: string) {
+  async function channelOfThread(agentId: string, threadId: string): Promise<string | undefined> {
     if (!channels.supported()) return undefined;
-    return channels.state.channels.find(
+    const listed = channels.state.listed
+      ? channels.state.channels
+      : await channels
+          .port()
+          .agent.listChannels()
+          .catch(() => []);
+    return listed.find(
       (channel) =>
         !channel.archived &&
         channel.threads?.some((thread) => thread.agentId === agentId && thread.threadId === threadId),
-    );
+    )?.id;
   }
 
   function requestThreadId(agentId: string, requestId: string | number): string | undefined {
