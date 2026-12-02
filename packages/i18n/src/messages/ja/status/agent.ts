@@ -142,6 +142,7 @@ export const messages = {
   "status.agent.memoryChangesWithConflicts":
     "メモリー: {saved} 件保存、{updated} 件更新、{forgotten} 件忘却、{notChanged} 件は別のスレッドが先に変更したため未変更。",
   "status.agent.mcpToolCall": "MCP サーバー {name} のツール {tool} を実行します。",
+  "status.agent.messagingPost": "{workspace} の {place} に投稿します:\n{text}",
   "status.agent.uiBlockClosedByMessage": "新しいメッセージで閉じられました",
   "status.agent.location.field": "現在地",
   "status.agent.location.placeholder": "市区町村、住所、場所",

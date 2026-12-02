@@ -159,7 +159,8 @@ export const messages = {
     "De agent draait met volledige computertoegang vanuit zijn werkruimte en de gedeelde map.",
   "agentSettings.runtime.askNote":
     "Hij vraagt het je voordat hij een OpenBot-tool gebruikt of een site publiceert, en als de aanbieder om goedkeuring vraagt.",
-  "agentSettings.runtime.fullNote": "Hij handelt zonder te vragen, behalve bij vragen die hij aan jou stelt.",
+  "agentSettings.runtime.fullNote":
+    "Hij handelt zonder te vragen, behalve bij vragen die hij aan jou stelt en berichten in chat-apps.",
   "agentSettings.access.workspace": "Alleen werkruimte",
   "agentSettings.access.ask": "Eerst vragen",
   "agentSettings.access.full": "Volledige toegang",

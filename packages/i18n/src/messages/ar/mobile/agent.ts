@@ -365,7 +365,7 @@ export const messages = {
   "mobile.agent.access.autoApproveLocked": "وضع Turbo مفعّل لهذا المضيف، لذا يوافق كل وكيل تلقائيًا.",
   "mobile.agent.access.workspaceNote": "يعمل الوكيل في مساحة عمله والمجلد المشترك على المضيف.",
   "mobile.agent.access.askNote": "يسألك الوكيل قبل أن يستخدم أداة OpenBot أو ينشر موقعًا، وعندما يطلب مزوّده موافقة.",
-  "mobile.agent.access.fullNote": "يتصرف الوكيل دون سؤال، إلا في الأسئلة التي يطرحها عليك.",
+  "mobile.agent.access.fullNote": "يتصرف الوكيل دون سؤال، إلا في الأسئلة التي يطرحها عليك والنشر في تطبيقات الدردشة.",
   "mobile.agent.access.fullTitle": "هل تريد منح هذا الوكيل وصولًا كاملًا؟",
   "mobile.agent.access.askTitle": "هل تريد السماح لهذا الوكيل بالعمل خارج مساحة عمله؟",
   "mobile.agent.access.fullBody":

@@ -160,7 +160,8 @@ export const messages = {
     "L'agente gira con accesso completo al computer dal suo workspace e dalla cartella condivisa.",
   "agentSettings.runtime.askNote":
     "Ti chiede prima di usare un tool di OpenBot o pubblicare un sito, e quando il suo provider chiede un'approvazione.",
-  "agentSettings.runtime.fullNote": "Agisce senza chiedere, tranne per le domande che ti pone.",
+  "agentSettings.runtime.fullNote":
+    "Agisce senza chiedere, tranne per le domande che ti pone e i post nelle app di chat.",
 
   "agentSettings.access.workspace": "Solo workspace",
   "agentSettings.access.ask": "Chiedi prima",

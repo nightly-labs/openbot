@@ -349,7 +349,8 @@ export const messages = {
   "mobile.agent.access.workspaceNote": "L’agent travaille dans son espace de travail et le dossier partagé de l’hôte.",
   "mobile.agent.access.askNote":
     "L’agent vous demande avant d’utiliser un outil OpenBot ou de publier un site, et quand son fournisseur demande une approbation.",
-  "mobile.agent.access.fullNote": "L’agent agit sans demander, sauf pour les questions qu’il vous pose.",
+  "mobile.agent.access.fullNote":
+    "L’agent agit sans demander, sauf pour les questions qu’il vous pose et les publications dans les apps de discussion.",
   "mobile.agent.access.fullTitle": "Donner un accès complet à cet agent ?",
   "mobile.agent.access.askTitle": "Laisser cet agent travailler hors de son espace de travail ?",
   "mobile.agent.access.fullBody":

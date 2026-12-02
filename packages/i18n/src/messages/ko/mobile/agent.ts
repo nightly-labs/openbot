@@ -335,7 +335,7 @@ export const messages = {
   "mobile.agent.access.workspaceNote": "에이전트는 호스트의 워크스페이스와 공유 폴더에서 작업해요.",
   "mobile.agent.access.askNote":
     "에이전트가 OpenBot 도구를 사용하거나 사이트를 게시하기 전, 그리고 제공자가 승인을 요청할 때 먼저 물어봐요.",
-  "mobile.agent.access.fullNote": "에이전트가 사용자에게 하는 질문을 제외하고는 묻지 않고 작업해요.",
+  "mobile.agent.access.fullNote": "에이전트가 사용자에게 하는 질문과 채팅 앱 게시를 제외하고는 묻지 않고 작업해요.",
   "mobile.agent.access.fullTitle": "이 에이전트에게 전체 접근 권한을 줄까요?",
   "mobile.agent.access.askTitle": "이 에이전트가 워크스페이스 밖에서 작업하도록 허용할까요?",
   "mobile.agent.access.fullBody":

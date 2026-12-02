@@ -165,7 +165,7 @@ export const messages = {
   "agentSettings.runtime.fullAccessNote": "הסוכן פועל עם גישה מלאה למחשב מתוך סביבת העבודה שלו והתיקייה המשותפת.",
   "agentSettings.runtime.askNote":
     "הוא שואל אותך לפני שהוא משתמש בכלי של OpenBot או מפרסם אתר, וכשהספק שלו מבקש אישור.",
-  "agentSettings.runtime.fullNote": "הוא פועל בלי לשאול, מלבד שאלות שהוא מפנה אליך.",
+  "agentSettings.runtime.fullNote": "הוא פועל בלי לשאול, מלבד שאלות שהוא מפנה אליך ופרסומים באפליקציות צ'אט.",
 
   "agentSettings.access.workspace": "סביבת עבודה בלבד",
   "agentSettings.access.ask": "לשאול קודם",

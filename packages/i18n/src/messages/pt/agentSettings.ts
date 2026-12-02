@@ -158,7 +158,8 @@ export const messages = {
     "O agente tem acesso completo ao computador a partir do seu espaço de trabalho e da pasta compartilhada.",
   "agentSettings.runtime.askNote":
     "Ele pergunta antes de usar uma ferramenta do OpenBot ou publicar um site, e quando o provedor pede aprovação.",
-  "agentSettings.runtime.fullNote": "Ele age sem perguntar, exceto pelas perguntas que faz a você.",
+  "agentSettings.runtime.fullNote":
+    "Ele age sem perguntar, exceto pelas perguntas que faz a você e pelas publicações em apps de chat.",
   "agentSettings.access.workspace": "Espaço de trabalho",
   "agentSettings.access.ask": "Perguntar antes",
   "agentSettings.access.full": "Acesso completo",

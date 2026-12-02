@@ -2448,6 +2448,14 @@ export class MailboxStore {
   }
 
   turnServesExternalChat(agentId: string, turnId: string): boolean {
+    return this.#turnStartedBy(agentId, turnId, (message) => Boolean(message.messaging || message.messagingReturn));
+  }
+
+  turnServesRoutine(agentId: string, turnId: string): boolean {
+    return this.#turnStartedBy(agentId, turnId, (message) => message.sender.kind === "routine");
+  }
+
+  #turnStartedBy(agentId: string, turnId: string, origin: (message: StoredMessage) => boolean): boolean {
     const sourceTurnIds = this.#sourceTurnIds();
     const messages = this.#messagesById();
     const seen = new Set<string>();
@@ -2468,7 +2476,7 @@ export class MailboxStore {
           return false;
         const message = messages.get(delivery.messageId);
         if (!message) return false;
-        if (message.messaging || message.messagingReturn) return true;
+        if (origin(message)) return true;
         const sourceTurn = sourceTurnIds.get(message.id);
         return (
           message.sender.kind === "agent" &&

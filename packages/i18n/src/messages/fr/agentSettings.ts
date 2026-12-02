@@ -163,7 +163,8 @@ export const messages = {
     "L’agent s’exécute avec un accès complet à l’ordinateur depuis son espace de travail et le dossier partagé.",
   "agentSettings.runtime.askNote":
     "Il vous demande avant d’utiliser un outil OpenBot ou de publier un site, et quand son fournisseur demande une approbation.",
-  "agentSettings.runtime.fullNote": "Il agit sans demander, sauf pour les questions qu’il vous pose.",
+  "agentSettings.runtime.fullNote":
+    "Il agit sans demander, sauf pour les questions qu’il vous pose et les publications dans les apps de discussion.",
 
   "agentSettings.access.workspace": "Espace de travail seul",
   "agentSettings.access.ask": "Demander d’abord",

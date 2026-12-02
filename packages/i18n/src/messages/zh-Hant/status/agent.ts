@@ -139,6 +139,7 @@ export const messages = {
   "status.agent.mcpServerDisable": "為該伺服器上的每個助手關閉 MCP 伺服器 {name}。",
   "status.agent.mcpServerRemove": "從該伺服器上的每個助手移除 MCP 伺服器 {name} 及其登入。",
   "status.agent.mcpToolCall": "執行 MCP 伺服器 {name} 的工具 {tool}。",
+  "status.agent.messagingPost": "發布到 {workspace} 的 {place}：\n{text}",
   "status.agent.mcpSignInRequested": "MCP 伺服器 {name} 需要登入。請在 市場、應用、{name} 中登入。",
   "status.agent.uiBlockClosedByMessage": "因新訊息而關閉",
   "status.agent.vaultAdded": "已儲存到保險庫：{name}",
