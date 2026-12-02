@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { basename } from "node:path";
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
 import { isNarrationItemId, showsNarration } from "@openbot/contracts/conversation-narration";
 import type {
@@ -269,6 +268,17 @@ function stoppedConnectionText(platform: MessagingPlatform, reason: MessagingSto
     return `This Telegram group became a supergroup and got a new id, so this link does not run. The bot is still in the group. Tell the user to link the group again in ${apps} > Link a chat.`;
   return `This Telegram chat link does not run: the bot was removed from the chat, or the group became a supergroup and got a new id. Tell the user to check that the bot is in the chat, then link the chat again in ${apps} > Link a chat.`;
 }
+function embedTexts(embed: DiscordEmbed): (string | undefined)[] {
+  return [
+    embed.author?.name,
+    embed.title,
+    embed.description,
+    embed.url,
+    ...(embed.fields ?? []).flatMap((field) => [field.name, field.value]),
+    embed.footer?.text,
+  ];
+}
+
 export const PLATFORM_NAMES: Record<MessagingPlatform, string> = {
   slack: "Slack",
   discord: "Discord",
@@ -481,18 +491,15 @@ export class MessagingThreads {
       if ("error" in read) return openBotToolFailure(read.error);
       return historyResult(read.history, "channel");
     }
+    const files = call.tool === "messaging_post" && call.files.length ? yield* openFiles(call.files) : [];
     if (call.tool === "messaging_post" && approvePost) {
       const decision = yield* approvePost(
         sourceText("status.agent.messagingPost", {
-          place: this.#placeNames.get(record.connectionId)?.get(call.place) ?? call.place,
+          place: yield* this.#placeName(outbound, record.connectionId, call.place),
           workspace: `${record.workspaceName} (${PLATFORM_NAMES[record.platform]})`,
           text: redactPostText(
-            [
-              call.text,
-              ...call.files.map((path) => basename(path)),
-              ...call.embeds.map((embed) => embed.title ?? embed.description ?? ""),
-            ]
-              .filter(Boolean)
+            [call.text, ...files.map((file) => file.name), ...call.embeds.flatMap(embedTexts)]
+              .filter((part): part is string => Boolean(part))
               .join("\n"),
           ),
         }),
@@ -515,12 +522,11 @@ export class MessagingThreads {
             record.connectionId,
             { platformChannelId: call.place, replyThreadId: call.replyTo },
             call.text,
-            call.files.length ? yield* openFiles(call.files) : [],
+            files,
             call.embeds,
           );
     if ("error" in answer) return openBotToolFailure(answer.error);
-    if ("places" in answer)
-      this.#placeNames.set(record.connectionId, new Map(answer.places.map((place) => [place.id, place.name])));
+    if ("places" in answer) this.#rememberPlaces(record.connectionId, answer.places);
     if (!("posted" in answer) || !answer.ping) return openBotToolResult(answer);
     const { ping, ...result } = answer;
     const threadKey = call.tool === "messaging_post" ? (ping.threadKey ?? call.replyTo ?? result.messageId) : null;
@@ -535,6 +541,26 @@ export class MessagingThreads {
       });
     return openBotToolResult(result);
   });
+
+  readonly #placeName = Effect.fn("MessagingThreads.placeName")(function* (
+    this: MessagingThreads,
+    outbound: MessagingOutbound,
+    connectionId: string,
+    placeId: string,
+  ) {
+    const known = this.#placeNames.get(connectionId)?.get(placeId);
+    if (known) return known;
+    const listed = yield* outbound.places(connectionId).pipe(
+      Effect.timeout(CONTEXT_TIMEOUT_MS),
+      Effect.catch(() => Effect.succeed({ error: "" })),
+    );
+    if ("places" in listed) this.#rememberPlaces(connectionId, listed.places);
+    return this.#placeNames.get(connectionId)?.get(placeId) ?? placeId;
+  });
+
+  #rememberPlaces(connectionId: string, places: readonly MessagingPlace[]): void {
+    this.#placeNames.set(connectionId, new Map(places.map((place) => [place.id, place.name])));
+  }
 
   readonly recordPings = Effect.fn("MessagingThreads.recordPings")(function* (
     this: MessagingThreads,
