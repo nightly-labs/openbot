@@ -219,6 +219,12 @@
       "detailSha256": "0f046745727ede2b63de200dd5618a4b2dd0896111ade094d4136582be2aee1d"
     },
     {
+      "slug": "openpanel",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "3daf887014e6129b22f7a1a7405fd4dd2e7e0302e0b8944e7bde39072dd39e39"
+    },
+    {
       "slug": "airtable",
       "version": "1.0.1",
       "featured": false,
@@ -262,9 +268,9 @@
     },
     {
       "slug": "composio",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "featured": false,
-      "detailSha256": "26cdd485b5cf08c7ccc54d1bb110e27990cbb02544209c1816151a89c8f4c7b3"
+      "detailSha256": "b761fa5bef187d0d50ec71116357e87ab4285b013d307daac723290e24cd6fff"
     },
     {
       "slug": "clickup",
@@ -547,6 +553,12 @@
       "version": "1.0.0",
       "featured": false,
       "detailSha256": "8e560e0e2fb19409ff956ac7978867530dcf75a97629956d2e090f77aa2c27a9"
+    },
+    {
+      "slug": "coinmarketcap",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ada077098e78b447a73bd7c8433f25b83e55762dbdebc9417df06206cd55a382"
     },
     {
       "slug": "convex",

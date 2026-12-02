@@ -1,3 +1,4 @@
+import { BILLING_PLAN_IDS } from "@openbot/contracts/billing";
 import { parseCustomServerPlan } from "@openbot/contracts/custom-server-plans";
 import {
   type DirectConversationPage,
@@ -5,6 +6,7 @@ import {
   type DirectConversationSnapshot,
   type DirectMessage,
   type DirectThreadSummary,
+  HOSTED_SERVER_START_STEPS,
   type HostedServerIssue,
   type HostedServerStart,
   type HostStatus,
@@ -291,6 +293,7 @@ function server(summary: DynamicRecord): ServerSummary {
     thisComputer,
     hidden,
     appearance,
+    username,
   } = summary;
   if (!isOneOf(SERVER_NOTIFICATION_LEVELS, notificationLevel)) throw new Error("Invalid notificationLevel.");
   if (!isOneOf(SERVER_KINDS, kind)) throw new Error("Invalid kind.");
@@ -315,6 +318,7 @@ function server(summary: DynamicRecord): ServerSummary {
   }
   if (thisComputer !== undefined && thisComputer !== true) throw new Error("Invalid thisComputer.");
   if (hidden !== undefined && !isBoolean(hidden)) throw new Error("Invalid hidden.");
+  if (username !== undefined && !isString(username)) throw new Error("Invalid username.");
   if (paymentRequired !== undefined && paymentRequired !== true) throw new Error("Invalid paymentRequired.");
   const plan = customPlan === undefined ? undefined : parseCustomServerPlan(customPlan);
   if (plan === null) throw new Error("Invalid customPlan.");
@@ -334,6 +338,7 @@ function server(summary: DynamicRecord): ServerSummary {
     logoUrl: nullableString(summary, "logoUrl"),
     ...(appearance === undefined ? {} : { appearance: serverAppearance(appearance) }),
     role: role === null ? null : teamRole(role),
+    ...(username === undefined ? {} : { username }),
     active: requiredBoolean(summary, "active"),
     ...(compatibility === undefined
       ? {}
@@ -506,8 +511,12 @@ function decodeHostedIssue(value: unknown): HostedServerIssue | null {
 function decodeHostedStart(value: unknown): HostedServerStart | null {
   if (value === null) return null;
   const start = decodeRecord(value, "hosted start");
-  const { step } = start;
-  if (step !== "machine" && step !== "restore" && step !== "openbot" && step !== "provider_limit")
-    throw new Error("Invalid hostedStart.");
-  return { step, startedAt: requiredNumber(start, "startedAt") };
+  const { step, movingTo } = start;
+  if (!isOneOf(HOSTED_SERVER_START_STEPS, step)) throw new Error("Invalid hostedStart.");
+  if (movingTo !== undefined && !isOneOf(BILLING_PLAN_IDS, movingTo)) throw new Error("Invalid hostedStart.");
+  return {
+    step,
+    startedAt: requiredNumber(start, "startedAt"),
+    ...(movingTo === undefined ? {} : { movingTo }),
+  };
 }

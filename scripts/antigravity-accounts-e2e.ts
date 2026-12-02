@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ProviderAccountStatus } from "@openbot/contracts/ipc";
@@ -19,7 +18,6 @@ const SAVED_KEY = "fake-gemini-key-for-the-first-account";
 const GOOGLE_PAGE = "https://accounts.google.com/o/oauth2/auth?client_id=fake&state=fake&prompt=consent";
 const GOOGLE_PAGE_WITH_CHOOSER =
   "https://accounts.google.com/o/oauth2/auth?client_id=fake&state=fake&prompt=consent+select_account";
-const PROJECT = "fake-account-project";
 const TOKEN_FILE = "antigravity-oauth-token";
 const LEGACY_TOKEN_FILE = "acp_token.json";
 const MARKER = "openbot-token-imported";
@@ -28,6 +26,24 @@ const SAME_EMAIL = "same.person@example.com";
 const fakeAntigravity = (version: string) => `#!/usr/bin/env node
 if (process.argv[2] === "--version") {
   process.stdout.write("${version}\\n");
+  process.exit(0);
+}
+if (process.argv[2] === "-p") {
+  const fs = require("node:fs");
+  const link = require("node:path").join(process.env.HOME, ".gemini", "antigravity-cli", "${TOKEN_FILE}");
+  let target = null;
+  try {
+    target = fs.realpathSync(link);
+  } catch {}
+  fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify({
+    pid: process.pid, home: null, key: process.env.GEMINI_API_KEY ?? null, event: "usage", target,
+  }) + String.fromCharCode(10));
+  process.stdout.write(JSON.stringify({
+    status: "SUCCESS", num_turns: 0, conversation_id: "",
+    command: { name: "usage", data: { groups: [{ name: "Gemini Models", buckets: [
+      { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.5, reset_time: "2099-01-01T00:00:00Z" },
+    ] }] } },
+  }) + String.fromCharCode(10));
   process.exit(0);
 }
 const fs = require("node:fs");
@@ -140,11 +156,7 @@ interface LogEntry {
   argv?: string[];
   wsl?: string | null;
   tokenAtStart?: boolean;
-}
-
-interface QuotaCall {
-  path: string | undefined;
-  authorization: string | undefined;
+  target?: string | null;
 }
 
 interface Report {
@@ -168,12 +180,13 @@ interface Report {
     argv: string[][];
     wsl: (string | null | undefined)[];
   };
-  accountUsage?: { quotaCalls: QuotaCall[]; usedPercent: number | undefined };
+  accountUsage?: { googleRequests: string[]; reading: boolean; tokenLinks: (string | null | undefined)[] };
+  pool?: { error: string; savedPoolIgnored: boolean; turnedOff: boolean };
   idleUsage?: { processesStarted: number };
   busyReconnect?: { error: string; loggedOut: boolean; agentProcessKept: boolean };
   reconnect?: { logoutFirst: boolean; agentProcessStopped: boolean; accountState: string | undefined };
   remove?: { folderLeft: boolean; rows: number };
-  failedUsage?: { quotaCalls: number; stored: number; accountState: string | undefined };
+  signInAgain?: { googleRequests: string[]; stored: number; accountState: string | undefined };
   firstAccountTokens?: { legacyUnchanged: boolean; importedUnchanged: boolean };
   noSecondImport?: { tokenAtStart: boolean | undefined; tokenFile: boolean; legacyUnchanged: boolean };
   otherSignIn?: { tokenFile: boolean; marker: boolean; legacyUnchanged: boolean; started: boolean };
@@ -186,53 +199,24 @@ const approve = join(root, "approve");
 const defaultHome = join(root, "default-gemini");
 const defaultData = join(defaultHome, "antigravity-acp");
 const report: Report = { passed: false };
-const savedEnvironment = {
-  GEMINI_HOME: process.env.GEMINI_HOME,
-  OPENBOT_DEV_ANTIGRAVITY_CODE_ASSIST_URL: process.env.OPENBOT_DEV_ANTIGRAVITY_CODE_ASSIST_URL,
-};
+const savedEnvironment = { GEMINI_HOME: process.env.GEMINI_HOME };
 process.env.FAKE_AGY_LOG = log;
 process.env.FAKE_AGY_APPROVE = approve;
 process.env.FAKE_AGY_FREE_HOME = defaultHome;
 process.env.GEMINI_HOME = defaultHome;
 delete process.env.OPENBOT_ANTIGRAVITY_PATH;
 
-const quotaCalls: QuotaCall[] = [];
-let usageFails = false;
-const quotaServer = createServer((request, response) => {
-  request.resume();
-  request.on("end", () => {
-    quotaCalls.push({ path: request.url, authorization: request.headers.authorization });
-    response.setHeader("Content-Type", "application/json");
-    if (usageFails) {
-      response.statusCode = 500;
-      return response.end(JSON.stringify({ error: { code: 500, message: "Quota service unavailable" } }));
-    }
-    if (request.url === "/v1internal:loadCodeAssist")
-      return response.end(JSON.stringify({ cloudaicompanionProject: PROJECT }));
-    response.end(
-      JSON.stringify({
-        groups: [
-          {
-            displayName: "Gemini Models",
-            description: "Models within this group: Gemini Flash, Gemini Pro",
-            buckets: [
-              {
-                displayName: "Weekly Limit Remaining",
-                window: "weekly",
-                resetTime: "2026-11-17T11:59:31Z",
-                remainingFraction: 0.5,
-              },
-            ],
-          },
-        ],
-      }),
-    );
-  });
-});
-await new Promise<void>((done) => quotaServer.listen(0, "127.0.0.1", done));
-const quotaAddress = quotaServer.address();
-assert.ok(quotaAddress !== null && typeof quotaAddress === "object");
-process.env.OPENBOT_DEV_ANTIGRAVITY_CODE_ASSIST_URL = `http://127.0.0.1:${quotaAddress.port}/v1internal`;
+const googleRequests: string[] = [];
+const sendRequest = globalThis.fetch;
+globalThis.fetch = Object.assign(
+  (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (!url.hostname.endsWith("googleapis.com")) return sendRequest(input, init);
+    googleRequests.push(url.origin + url.pathname);
+    return Promise.reject(new Error("This check sends nothing to Google."));
+  },
+  { preconnect: sendRequest.preconnect },
+);
 
 async function entries(): Promise<LogEntry[]> {
   const text = await readFile(log, "utf8").catch(() => "");
@@ -385,7 +369,7 @@ try {
   await rm(log, { force: true });
   const store = new ProviderAccountStore(join(root, "accounts.json"), join(root, "accounts"));
   await runCauseEffect(store.load());
-  runtime = createRuntime(await cli("1.5.4"), store);
+  runtime = createRuntime(await cli("1.5.20"), store);
   await runCauseEffect(runtime.ensureProvider("antigravity"));
   assert.equal(accountRows(runtime)?.length, 1, "the first account only");
   await runCauseEffect(runtime.signInProviderAccountOnHost("antigravity", null, openPage));
@@ -443,18 +427,32 @@ try {
 
   const usage = await runCauseEffect(runtime.accountUsage());
   report.accountUsage = {
-    quotaCalls: [...quotaCalls],
-    usedPercent: usage.limits.find((limit) => limit.accountId === account.id)?.secondary?.usedPercent,
+    googleRequests: [...googleRequests],
+    reading: usage.limits.some((limit) => limit.accountId === account.id && (limit.primary || limit.secondary)),
+    tokenLinks: (await entries()).filter((entry) => entry.event === "usage").map((entry) => entry.target),
   };
+  assert.deepEqual(report.accountUsage.googleRequests, [], "the usage read sends nothing to Google");
+  assert.equal(report.accountUsage.reading, true, "the account shows its Gemini plan usage");
+  const accountToken = await realpath(join(accountHome, "antigravity-acp", TOKEN_FILE));
+  assert.ok(report.accountUsage.tokenLinks.length > 0, "the Antigravity CLI read the usage");
   assert.ok(
-    quotaCalls.some((call) => call.path === "/v1internal:retrieveUserQuotaSummary"),
-    "the check read the account's quota",
+    report.accountUsage.tokenLinks.every((target) => target === accountToken),
+    "the usage command reads only the account's own token",
   );
-  assert.ok(
-    quotaCalls.every((call) => call.authorization === `Bearer access:${accountHome}`),
-    "only the account's own token is sent",
-  );
-  assert.equal(report.accountUsage.usedPercent, 50, "the account's reading is its own quota");
+
+  const poolExit = await Effect.runPromiseExit(runtime.setProviderAccountPool("antigravity", true, []));
+  const poolError = Exit.isFailure(poolExit) ? Cause.squash(poolExit.cause) : null;
+  await runCauseEffect(store.setPool("antigravity", { leftOut: [] }));
+  const savedPoolIgnored = runtime.accountPool("antigravity") === null;
+  await runCauseEffect(runtime.setProviderAccountPool("antigravity", false, []));
+  report.pool = {
+    error: poolError instanceof Error && poolError.cause instanceof Error ? poolError.cause.message : "",
+    savedPoolIgnored,
+    turnedOff: store.pool("antigravity") === null,
+  };
+  assert.equal(report.pool.error, sourceText("error.provider.accountPoolUnsupported", { provider: "Gemini" }));
+  assert.ok(report.pool.savedPoolIgnored, "a Gemini pool from an older version does not move agents");
+  assert.ok(report.pool.turnedOff, "the user can still turn the old pool off");
 
   await runCauseEffect(agents.initialize());
   const created = await runCauseEffect(
@@ -506,23 +504,15 @@ try {
   assert.equal(report.remove.rows, 1);
 
   await rm(log, { force: true });
-  quotaCalls.length = 0;
-  usageFails = true;
   await runCauseEffect(runtime.signInProviderAccountOnHost("antigravity", null, openPage));
-  const [failed] = store.list("antigravity");
-  report.failedUsage = {
-    quotaCalls: quotaCalls.length,
+  report.signInAgain = {
+    googleRequests: [...googleRequests],
     stored: store.list("antigravity").length,
     accountState: accountRows(runtime)?.[1]?.state,
   };
-  assert.ok(failed);
-  assert.ok(
-    quotaCalls.some((call) => call.authorization === `Bearer access:${store.home(failed)}`),
-    "the check asked for the usage",
-  );
-  assert.equal(report.failedUsage.stored, 1);
-  assert.equal(report.failedUsage.accountState, "connected");
-  usageFails = false;
+  assert.deepEqual(report.signInAgain.googleRequests, [], "the sign-in check sends nothing to Google");
+  assert.equal(report.signInAgain.stored, 1);
+  assert.equal(report.signInAgain.accountState, "connected");
 
   report.firstAccountTokens = {
     legacyUnchanged: (await readFile(join(defaultData, LEGACY_TOKEN_FILE), "utf8")) === defaultLegacy,
@@ -609,7 +599,6 @@ try {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
   }
-  await new Promise<void>((done) => quotaServer.close(() => done()));
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { recursive: true, force: true });

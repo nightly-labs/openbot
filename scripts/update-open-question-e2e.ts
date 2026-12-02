@@ -109,6 +109,8 @@ class StagedReleaseUpdater extends EventEmitter {
   getStatus = () => this.status;
   checkForUpdates = () => Effect.sync(() => this.status);
   downloadUpdate = () => Effect.sync(() => this.status);
+  stageUpdate = () => Effect.void;
+  installHandedOff = () => false;
   installUpdate = () =>
     Effect.sync(() => {
       this.installs += 1;
@@ -147,7 +149,12 @@ const registry = new AttentionRegistry({
       snapshot.revision += 1;
     },
   },
-  browser: { listTabs: () => [], toolCanUseTab: () => false, beginTakeover: () => Effect.void, endTakeover: () => {} },
+  browser: {
+    listTabs: () => [],
+    toolCanUseTab: () => false,
+    beginTakeover: () => Effect.succeed(false),
+    endTakeover: () => {},
+  },
   hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
   routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
   emit: () => {},
@@ -278,6 +285,7 @@ async function teamApiWaitingFor(update: RequestedUpdate): Promise<string[]> {
     sessionId: "session-a",
     sessionExpiresAt: "2026-12-01T00:00:00.000Z",
     fromChrome: false,
+    sentMessage: () => undefined,
     json: (_status, value) => {
       body = value;
       return "handled";

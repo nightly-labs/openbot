@@ -7,7 +7,9 @@ import type { UpdateService } from "./update-service";
 
 interface IdleRestartUpdater {
   getStatus(): UpdateStatus;
+  installHandedOff(): boolean;
   installUpdate: UpdateService["installUpdate"];
+  stageUpdate: UpdateService["stageUpdate"];
   setIdleRestart(restart: IdleRestartStatus | null): void;
 }
 
@@ -102,20 +104,31 @@ export class IdleRestart {
 
   readonly #attempt = Effect.fn("IdleRestart.attempt")(function* (this: IdleRestart) {
     const status = this.#status;
-    if (!status || status.error) return;
-    const { safeToRestart, reasons } = this.#describeReadiness();
-    if (!safeToRestart) {
-      if (reasons.every((reason) => reason === "open-question")) this.#release();
-      else this.#hold();
-      const waitingFor = [...new Set(reasons)];
-      if (waitingFor.join() !== status.waitingFor.join()) this.#publish({ ...status, waitingFor });
-      this.#schedule(this.#pollMs);
-      return;
+    if (!status || status.error || this.#waitsForWork(status)) return;
+    if (status.target === "update" && this.#updater.getStatus().phase === "ready") {
+      const staged = yield* Effect.result(this.#updater.stageUpdate());
+      if (this.#status !== status || this.#restarting) return;
+      if (Result.isFailure(staged)) {
+        this.#failRestart(status, staged.failure.cause);
+        return;
+      }
+      if (this.#waitsForWork(status)) return;
     }
     this.#log("No work runs.");
     this.#startRestart(status);
     yield* this.#restart(status);
   });
+
+  #waitsForWork(status: IdleRestartStatus): boolean {
+    const { safeToRestart, reasons } = this.#describeReadiness();
+    if (safeToRestart) return false;
+    if (reasons.every((reason) => reason === "open-question")) this.#release();
+    else this.#hold();
+    const waitingFor = [...new Set(reasons)];
+    if (waitingFor.join() !== status.waitingFor.join()) this.#publish({ ...status, waitingFor });
+    this.#schedule(this.#pollMs);
+    return true;
+  }
 
   #startRestart(status: IdleRestartStatus): void {
     this.#hold();
@@ -137,14 +150,17 @@ export class IdleRestart {
       this.#handedOff = true;
       this.#publish(null);
     } else {
-      const error = installed.failure.cause;
-      const message = error instanceof Error ? error.message : String(error);
-      this.#log(`The restart when idle failed: ${message}`);
       this.#restarting = false;
-      if (this.#updater.getStatus().errorCode === "install_failed") this.#handedOff = true;
-      this.#end({ ...status, waitingFor: [], error: message });
+      if (this.#updater.installHandedOff()) this.#handedOff = true;
+      this.#failRestart(status, installed.failure.cause);
     }
   });
+
+  #failRestart(status: IdleRestartStatus, error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    this.#log(`The restart when idle failed: ${message}`);
+    this.#end({ ...status, waitingFor: [], error: message });
+  }
 
   #end(status: IdleRestartStatus | null): void {
     this.#clearTimer();

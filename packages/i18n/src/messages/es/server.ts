@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} no se inició a tiempo",
   "server.connection.sleeping": "{name} está en reposo",
   "server.connection.waking": "Iniciando {name}",
+  "server.connection.moving": "Moviendo {name} a {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "El proveedor de la nube limita ahora los nuevos inicios. OpenBot lo intentará de nuevo pronto.",
@@ -14,6 +15,9 @@ export const messages = {
   "server.connection.loading": "Cargando {name}",
   "server.connection.connecting": "Conectando con {name}",
   "server.connection.reconnecting": "Reconectando con {name}",
+  "server.connection.unreachable": "No se puede conectar con {name}",
+  "server.connection.unreachableHint":
+    "Comprueba que su equipo esté encendido y que OpenBot esté abierto. Si es así, prueba otra red.",
   "server.connection.blocked": "{name} necesita tu atención",
   "server.connection.nextRetry": "Próximo intento en {seconds} segundos.",
   "server.connection.wakeHint": "Usa este espacio de trabajo o selecciona Reintentar para iniciar el servidor.",
@@ -171,6 +175,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Añadiendo una clave de inicio de sesión de un solo uso",
   "server.hosted.detail.start.boot": "Encendiendo la máquina",
   "server.hosted.detail.start.restore": "Restaurando datos",
+  "server.hosted.detail.start.moveSave": "Guardando tus datos",
+  "server.hosted.detail.start.moveCopy": "Copiando los datos a la nueva máquina",
   "server.hosted.detail.start.app": "Iniciando OpenBot",
   "server.hosted.detail.start.wait": "Esperando la respuesta de OpenBot",
   "server.hosted.detail.connect.signIn": "Iniciando sesión como tú",
@@ -356,6 +362,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Muestra la página del CRM a propietarios y administradores, permite que los agentes lean el CRM y sincroniza Stripe. Al desactivarlo, los datos se conservan.",
+  "server.settings.experimentalEmail": "Correo",
+  "server.settings.experimentalEmailDescription":
+    "Muestra la página de Correo a todos los miembros y revisa los buzones en busca de correo nuevo. Al desactivarlo, las cuentas se conservan.",
   "server.settings.agentDefaultsTitle": "Predeterminados de agentes",
   "server.settings.threadsCard": "Hilos y zona horaria",
   "server.settings.creditsCard": "Créditos",
@@ -434,6 +443,15 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Cuántos hilos puede ejecutar a la vez cada agente que no tiene un límite propio.",
   "server.settings.agentTaskLimitDefault": "Predeterminado ({count})",
+  "server.settings.agentLimit": "Agentes en este servidor",
+  "server.settings.agentLimitDescription": {
+    one: "Cuántos agentes puede tener este servidor. Ahora tiene {count} agente.",
+    other: "Cuántos agentes puede tener este servidor. Ahora tiene {count} agentes.",
+  },
+  "server.settings.agentLimitDefault": "Predeterminado ({count})",
+  "server.settings.agentLimitOldApps":
+    "Cuando este servidor tiene más de {count} agentes, las apps de OpenBot que no están actualizadas no pueden conectarse a él hasta que se actualicen.",
+  "server.settings.agentLimitLoadFailed": "No se pudo cargar el límite de agentes de este servidor.",
   "server.settings.mediaApprovalCredits": "Preguntar antes de gastar más de",
   "server.settings.mediaApprovalCreditsUnit": "créditos",
   "server.settings.mediaApprovalCreditsLoadFailed":
@@ -787,4 +805,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "Ahora eres propietario de {server}",
   "server.ownerTransfer.acceptFailed": "No se pudo aceptar la transferencia.",
   "server.ownerTransfer.declineFailed": "No se pudo rechazar la transferencia.",
+  "server.settings.privacyTitle": "Privacidad",
+  "server.settings.remoteChatContent": "Cargar contenido remoto en los chats",
+  "server.settings.remoteChatContentDescription":
+    "Muestra en los chats imágenes, iconos de sitios, diagramas y páginas que cargan contenido de otros sitios web. Si está desactivado, este contenido solo se carga tras un clic, así otros sitios web no saben cuándo se abre un chat. Se aplica a todos en este servidor.",
 } as const satisfies PartialTranslation<typeof source>;

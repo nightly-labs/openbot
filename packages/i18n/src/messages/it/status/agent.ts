@@ -13,6 +13,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "Errore del provider. Passato a {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} non ha più crediti. Passaggio a {model}. Per usarlo di nuovo, aggiungi crediti e poi selezionalo.",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google dice che il tuo account non può usare {previous}. Passaggio a {model}. Per riprovare, selezionalo.",
   "status.agent.modelReturnedAfterError": "Tornato a {model} dopo l’errore del provider.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} non è più disponibile. Passato a {model}.",
   "status.agent.marketplaceSuggested": "Ha suggerito un'app del Marketplace: {app}.",
@@ -69,6 +71,8 @@ export const messages = {
     "Sposta {agents} nel profilo del browser condiviso. Ricevono i suoi accessi e cookie. Le loro schede aperte si chiudono.",
   "status.agent.browserProfileOwn":
     "Dai a {agents} un profilo del browser proprio per ciascuno. Le loro schede aperte si chiudono.",
+  "status.agent.addFolders": "Consenti a {agent} di modificare i file in {folders}.",
+  "status.agent.newAgentFolders": "Crea l’agente {agent} e consentigli di modificare i file in {folders}.",
   "status.agent.feedbackSending": "Invio del tuo feedback al team di OpenBot…",
   "status.agent.workflowDelete":
     "Elimina il flusso di lavoro {title} con le sue esecuzioni e versioni. I suoi passaggi aperti si fermano.",
@@ -76,6 +80,10 @@ export const messages = {
   "status.agent.nearSignatureReceived": "OpenBot ha ricevuto la firma. Puoi chiudere questa scheda.",
   "status.agent.nearSignatureUnknown": "OpenBot non sta aspettando questa firma. Avviala di nuovo in OpenBot.",
   "status.agent.nearPayment": "Pagamento di {amount} {symbol} a {recipient} dal wallet crypto, per {domain}: {reason}",
+  "status.agent.nearPaymentSending": "Pagamento di {amount} per {domain}: {reason}",
+  "status.agent.nearPaymentPaid": "Pagato {amount} per {domain}: {reason}",
+  "status.agent.nearPaymentNotPaid": "Non pagato: {amount} per {domain}: {reason}",
+  "status.agent.nearPaymentUncertain": "Non confermato: {amount} per {domain}: {reason}",
   "status.agent.nearSummaryCreate":
     "Tutti gli agenti possono pagare fino a {amount} USD al giorno. Puoi cambiarlo in seguito in OpenBot.",
   "status.agent.nearSummaryGrant":
@@ -83,6 +91,8 @@ export const messages = {
   "status.agent.nearSummaryBudget": "Imposta il budget giornaliero del wallet a {amount} USD.",
   "status.agent.nearSummaryAutoPay":
     "Consenti a OpenBot di pagare senza la tua firma quando una regola di pagamento lo permette. Per gli altri pagamenti ti viene comunque chiesto in chat.",
+  "status.agent.nearSummaryManualPay":
+    "Non resta nessuna regola di pagamento. OpenBot chiederà di nuovo la tua firma per ogni pagamento.",
   "status.agent.nearSummaryPayment": "Approva il pagamento di {amount} a {recipient}.",
   "status.agent.nearSummaryFreeze": "Gli agenti non possono pagare da questo wallet finché non riprendi i pagamenti.",
   "status.agent.nearSummaryUnfreeze": "Gli agenti possono di nuovo pagare da questo wallet, entro le tue regole.",

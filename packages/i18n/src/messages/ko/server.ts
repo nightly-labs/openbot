@@ -7,12 +7,16 @@ export const messages = {
   "server.connection.startTimeout": "{name}이(가) 제때 시작되지 않았어요",
   "server.connection.sleeping": "{name}이(가) 잠들어 있어요",
   "server.connection.waking": "{name} 시작하는 중",
+  "server.connection.moving": "{name}을(를) {plan}(으)로 옮기는 중",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit": "클라우드 제공자가 지금 새 시작을 제한하고 있어요. OpenBot이 곧 다시 시도해요.",
   "server.connection.updating": "{name} 업데이트 중",
   "server.connection.loading": "{name} 불러오는 중",
   "server.connection.connecting": "{name}에 연결하는 중",
   "server.connection.reconnecting": "{name}에 다시 연결하는 중",
+  "server.connection.unreachable": "{name}에 연결할 수 없어요",
+  "server.connection.unreachableHint":
+    "그 컴퓨터가 켜져 있고 OpenBot이 열려 있는지 확인하세요. 그렇다면 다른 네트워크를 사용해 보세요.",
   "server.connection.blocked": "{name}에 확인이 필요해요",
   "server.connection.nextRetry": "{seconds}초 후에 다시 시도해요.",
   "server.connection.wakeHint": "이 워크스페이스를 사용하거나 다시 시도를 선택하면 서버가 시작돼요.",
@@ -179,6 +183,8 @@ export const messages = {
   "server.hosted.detail.create.key": "일회용 로그인 키를 추가하는 중",
   "server.hosted.detail.start.boot": "머신을 켜는 중",
   "server.hosted.detail.start.restore": "데이터 복원 중",
+  "server.hosted.detail.start.moveSave": "데이터 저장 중",
+  "server.hosted.detail.start.moveCopy": "새 머신으로 데이터 복사 중",
   "server.hosted.detail.start.app": "OpenBot을 시작하는 중",
   "server.hosted.detail.start.wait": "OpenBot의 응답을 기다리는 중",
   "server.hosted.detail.connect.signIn": "내 계정으로 로그인하는 중",
@@ -354,6 +360,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "소유자와 관리자에게 CRM 페이지를 보여 주고, 에이전트가 CRM을 읽게 하며, Stripe를 동기화합니다. 끄더라도 데이터는 남습니다.",
+  "server.settings.experimentalEmail": "이메일",
+  "server.settings.experimentalEmailDescription":
+    "모든 멤버에게 이메일 페이지를 보여 주고, 메일함에서 새 메일을 확인합니다. 끄더라도 계정은 남습니다.",
   "server.settings.agentDefaultsTitle": "에이전트 기본값",
   "server.settings.threadsCard": "스레드 및 시간대",
   "server.settings.creditsCard": "크레딧",
@@ -428,6 +437,14 @@ export const messages = {
   "server.settings.agentTaskLimit": "에이전트별 병렬 스레드",
   "server.settings.agentTaskLimitDescription": "자체 제한이 없는 각 에이전트가 동시에 실행할 수 있는 스레드 수입니다.",
   "server.settings.agentTaskLimitDefault": "기본값({count})",
+  "server.settings.agentLimit": "이 서버의 에이전트",
+  "server.settings.agentLimitDescription": {
+    other: "이 서버에 둘 수 있는 에이전트 수입니다. 지금 에이전트가 {count}개 있습니다.",
+  },
+  "server.settings.agentLimitDefault": "기본값({count})",
+  "server.settings.agentLimitOldApps":
+    "이 서버의 에이전트가 {count}개를 넘으면 최신 버전이 아닌 OpenBot 앱은 업데이트할 때까지 이 서버에 연결할 수 없습니다.",
+  "server.settings.agentLimitLoadFailed": "이 서버의 에이전트 제한을 불러올 수 없습니다.",
   "server.settings.mediaApprovalCredits": "다음 값을 넘으면 확인",
   "server.settings.mediaApprovalCreditsUnit": "크레딧",
   "server.settings.mediaApprovalCreditsLoadFailed": "이 서버의 크레딧 승인 한도를 불러오지 못했어요.",
@@ -816,4 +833,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "이제 {server}의 소유자예요",
   "server.ownerTransfer.acceptFailed": "소유권 이전을 수락하지 못했어요.",
   "server.ownerTransfer.declineFailed": "소유권 이전을 거절하지 못했어요.",
+  "server.settings.privacyTitle": "개인정보",
+  "server.settings.remoteChatContent": "채팅에서 원격 콘텐츠 불러오기",
+  "server.settings.remoteChatContentDescription":
+    "채팅에서 다른 웹사이트의 콘텐츠를 불러오는 그림, 사이트 아이콘, 다이어그램, 페이지를 표시합니다. 끄면 이 콘텐츠는 클릭한 후에만 불러오므로 다른 웹사이트는 채팅이 열린 것을 알 수 없습니다. 이 서버의 모든 사람에게 적용됩니다.",
 } as const satisfies PartialTranslation<typeof source>;

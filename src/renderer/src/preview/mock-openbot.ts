@@ -108,6 +108,7 @@ import {
   DEFAULT_PROMPT_CACHE_TTL,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   DEFAULT_PROVIDER_DETECTION_SETTINGS,
+  DEFAULT_REMOTE_CHAT_CONTENT_PREFERENCE,
   DEFAULT_REMOTE_NETWORK_ROUTE,
   DEFAULT_REMOTE_SESSION_REUSE_PREFERENCE,
   DEFAULT_SKILL_LEARNING_MODE,
@@ -128,6 +129,7 @@ import {
   hostAgentMemoryLimit,
   hostBrowsingMemory,
   hostMemoryReview,
+  hostRemoteChatContent,
   hostSkillLearning,
   isAgentMemoryLimit,
   isAgentSummary,
@@ -173,6 +175,8 @@ import {
   type QueuedMessageReceipt,
   type QueueHold,
   type QueueSnapshot,
+  type RemoteChatContentChange,
+  type RemoteChatContentPreference,
   type RemoteDesktopSession,
   type RemoteNetworkRouteState,
   type RemoteSessionReusePreference,
@@ -195,6 +199,7 @@ import {
   sameCustomProviderOrigin,
   savedCustomModelId,
   type TeamPresenceSnapshot,
+  type TerminalOutput,
   type UpdateAgentInput,
   type UpdatePreference,
   type UpdateQueuedMessageInput,
@@ -248,8 +253,10 @@ import { createMockBrowser, type MockBrowserOptions } from "./mock-browser";
 import { createMockChannels, type MockChannelSeed } from "./mock-channels";
 import { createMockCredits } from "./mock-credits";
 import { type MockCrmSeed, mockCrm } from "./mock-crm";
+import { type MockEmailSeed, mockEmail, mockEmailDemo } from "./mock-email";
 import { createMockEvents } from "./mock-events";
 import { createMockGitHubConnector } from "./mock-github-connector";
+import { createMockHostAgentLimit } from "./mock-host-agent-limit";
 import { createMockHostPersonality } from "./mock-host-personality";
 import { createMockHostSignalHome } from "./mock-host-signal-home";
 import { createMockHostTimezone } from "./mock-host-timezone";
@@ -308,6 +315,7 @@ export interface MockOpenBotOptions
   routineRuns?: Record<string, RoutineRun[]>;
   workflows?: MockWorkflowSeed[];
   crm?: MockCrmSeed;
+  email?: MockEmailSeed;
   customProviders?: CustomProviderSummary[];
   conversationReads?: Record<string, ConversationReadState>;
   runtimeSnapshot?: AgentRuntimeSnapshot;
@@ -476,6 +484,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     options.setupState ?? { completed: true, preferredProvider: "codex", preferredModel: null },
   );
   const grantedComputerUsePermissions = new Set<MacPermissionId>();
+  let terminalSeq = 1;
+  const terminalOutputListeners = new Set<(output: TerminalOutput) => void>();
   let backgroundProcesses: BackgroundProcess[] = [
     {
       id: "48210:1",
@@ -514,6 +524,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let memoryReview: MemoryReviewPreference = { interval: DEFAULT_MEMORY_REVIEW_INTERVAL };
   let skillLearning: SkillLearningPreference = { mode: DEFAULT_SKILL_LEARNING_MODE };
   let browsingMemory: BrowsingMemoryPreference = { ...DEFAULT_BROWSING_MEMORY_PREFERENCE };
+  let remoteChatContent: RemoteChatContentPreference = { ...DEFAULT_REMOTE_CHAT_CONTENT_PREFERENCE };
+  const remoteChatContentListeners = new Set<(change: RemoteChatContentChange) => void>();
   let machineAlerts: MachineAlertSettings = { ...DEFAULT_MACHINE_ALERT_SETTINGS, diskPercent: 80 };
   let promptCacheTtl: PromptCacheTtlSetting = { ...DEFAULT_PROMPT_CACHE_TTL };
   let claudeUserSetup: ClaudeUserSetupSetting = { ...DEFAULT_CLAUDE_USER_SETUP };
@@ -1487,6 +1499,26 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         backgroundProcesses = backgroundProcesses.filter((process) => process.id !== id);
       },
     },
+    terminal: {
+      open: async ({ agentId }) => ({
+        agentId,
+        cwd: "~/OpenBot/Agents/preview",
+        data: "$ ",
+        seq: terminalSeq,
+        running: true,
+      }),
+      write: async ({ agentId, data }) => {
+        terminalSeq += 1;
+        const output = { agentId, data: data.replaceAll("\r", "\r\n$ "), seq: terminalSeq };
+        for (const listener of terminalOutputListeners) listener(output);
+      },
+      resize: async () => undefined,
+      onOutput: (listener) => {
+        terminalOutputListeners.add(listener);
+        return () => terminalOutputListeners.delete(listener);
+      },
+      onExit: () => () => undefined,
+    },
     computerUse: {
       getState: async () => computerUseState(),
       openPermissionPane: async (permission) => {
@@ -1639,15 +1671,19 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         changeProviderAccounts(provider, (accounts) => accounts.filter((account) => account.id !== accountId)),
       );
     },
-    setProviderAccountPool: async ({ provider, enabled, leftOut }) => {
+    setProviderAccountPool: async ({ provider, enabled, leftOut, strategy }) => {
       agentStatus = {
         ...agentStatus,
         providers: agentStatus.providers?.map((row) => {
           if (row.id !== provider) return row;
-          const { accountPool: _old, ...rest } = row;
+          const { accountPool: old, ...rest } = row;
           if (!enabled) return rest;
           const inUse = row.accounts?.find((account) => !leftOut.includes(account.id))?.id ?? null;
-          return { ...rest, accountPool: { leftOut: [...leftOut], inUse } };
+          const kept = strategy ?? old?.strategy;
+          return {
+            ...rest,
+            accountPool: { leftOut: [...leftOut], inUse, ...(kept ? { strategy: kept } : {}), accountModels: true },
+          };
         }),
       };
       return clone(agentStatus);
@@ -1708,6 +1744,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       () => emitAgentEvent({ type: "workflow-folders-changed" }),
     ),
     crm: mockCrm(options.crm ?? {}, () => emitAgentEvent({ type: "crm-changed" })),
+    email: mockEmail(options.email ?? mockEmailDemo(), () => emitAgentEvent({ type: "email-changed" })),
     routineResults: mockRoutineResults(routines, options, (agentId) =>
       emitAgentEvent({ type: "routines-changed", agentId }),
     ),
@@ -3592,6 +3629,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         agentListeners.add(scopedListener);
         return () => agentListeners.delete(scopedListener);
       },
+      onSyncChanged: () => () => undefined,
     },
     browser: mockBrowser.browser,
     update: {
@@ -3706,6 +3744,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       ...createMockHostSignalHome(),
       ...createMockHostVoiceModel(),
       ...hostTurnLimits,
+      ...createMockHostAgentLimit(() => agents.length),
       ...createMockHostPersonality(),
       getAgentMemoryLimit: async () => hostAgentMemoryLimit(agentMemoryLimit),
       setAgentMemoryLimit: async (limit) => {
@@ -3730,6 +3769,16 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setBrowsingMemory: async (enabled) => {
         browsingMemory = { enabled };
         return hostBrowsingMemory(browsingMemory);
+      },
+      getRemoteChatContent: async () => hostRemoteChatContent(remoteChatContent),
+      setRemoteChatContent: async (enabled, serverId) => {
+        remoteChatContent = { enabled };
+        for (const listener of remoteChatContentListeners) listener({ serverId: serverId ?? LOCAL_SERVER_ID, enabled });
+        return hostRemoteChatContent(remoteChatContent);
+      },
+      onRemoteChatContent: (listener) => {
+        remoteChatContentListeners.add(listener);
+        return () => remoteChatContentListeners.delete(listener);
       },
       getMachineAlerts: async () => clone(machineAlerts),
       setMachineAlerts: async (settings) => {

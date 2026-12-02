@@ -11,6 +11,7 @@ import {
   type CustomProviderSummary,
   isManagedRuntimeProvider,
   LOCAL_SERVER_ID,
+  type ProviderAccountPoolStrategy,
   type ProviderRuntimeDownload,
   type ProviderRuntimeStatus,
 } from "@openbot/contracts/ipc";
@@ -20,17 +21,14 @@ import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "@openbot/contracts/team-protoco
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-account-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-code-v1";
 import { PROVIDER_ACCOUNT_KEYS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
+import { PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
 import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
 import {
   type ProviderAccountRelay,
   providerAccountRelay,
 } from "@openbot/contracts/team-protocol/provider-account-relays";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
-import {
-  PROVIDER_FROZEN_ACCOUNTS_LIMIT,
-  PROVIDER_MANY_ACCOUNTS_CAPABILITY,
-  PROVIDER_MANY_ACCOUNTS_LIMIT,
-} from "@openbot/contracts/team-protocol/provider-many-accounts-v1";
+import { peerProviderAccountLimit } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { PROVIDER_SIGN_OUT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-sign-out-v1";
 import { PROVIDER_USAGE_RESET_CAPABILITY } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
 import { PROVIDER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-use-v1";
@@ -316,6 +314,9 @@ const Providers = createSimpleContext({
     const accountPoolServerId = createMemo(
       () => remoteAdminServer(activeServer(), PROVIDER_ACCOUNT_POOL_CAPABILITY)?.id,
     );
+    const accountPoolStrategyServerId = createMemo(
+      () => remoteAdminServer(activeServer(), PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY)?.id,
+    );
     const accountCodeServerId = createMemo(
       () => remoteAdminServer(activeServer(), PROVIDER_ACCOUNT_CODE_CAPABILITY)?.id,
     );
@@ -343,9 +344,7 @@ const Providers = createSimpleContext({
             changed(providerAdmin().renameAccount({ provider, accountId, label }, hostServerId)),
           remove: (provider, accountId) =>
             changed(providerAdmin().removeAccount({ provider, accountId }, hostServerId)),
-          maxAccounts: serverSupportsCapability(activeServer(), PROVIDER_MANY_ACCOUNTS_CAPABILITY)
-            ? PROVIDER_MANY_ACCOUNTS_LIMIT
-            : PROVIDER_FROZEN_ACCOUNTS_LIMIT,
+          maxAccounts: peerProviderAccountLimit((capability) => serverSupportsCapability(activeServer(), capability)),
           ...(usageResetServerId() === hostServerId
             ? {
                 usageResets: (provider: AgentProviderId) => providerAdmin().usageResets(provider, hostServerId),
@@ -361,8 +360,19 @@ const Providers = createSimpleContext({
             : {}),
           ...(accountPoolServerId() === hostServerId
             ? {
-                setPool: (provider: AgentProviderId, enabled: boolean, leftOut: readonly string[]) =>
-                  changed(providerAdmin().setAccountPool({ provider, enabled, leftOut: [...leftOut] }, hostServerId)),
+                setPool: (
+                  provider: AgentProviderId,
+                  enabled: boolean,
+                  leftOut: readonly string[],
+                  strategy?: ProviderAccountPoolStrategy,
+                ) =>
+                  changed(
+                    providerAdmin().setAccountPool(
+                      { provider, enabled, leftOut: [...leftOut], ...(strategy ? { strategy } : {}) },
+                      hostServerId,
+                    ),
+                  ),
+                poolStrategy: accountPoolStrategyServerId() === hostServerId,
               }
             : {}),
           ...(liveVoiceAccountServerId() === hostServerId
@@ -410,8 +420,16 @@ const Providers = createSimpleContext({
         usageResets: (provider) => providersPort().providerUsageResets(provider),
         resetUsage: (provider, accountId) => providersPort().resetProviderUsage({ provider, accountId }),
         signOut: (provider) => apply(providersPort().signOutProvider(provider)),
-        setPool: (provider, enabled, leftOut) =>
-          apply(providersPort().setProviderAccountPool({ provider, enabled, leftOut: [...leftOut] })),
+        setPool: (provider, enabled, leftOut, strategy) =>
+          apply(
+            providersPort().setProviderAccountPool({
+              provider,
+              enabled,
+              leftOut: [...leftOut],
+              ...(strategy ? { strategy } : {}),
+            }),
+          ),
+        poolStrategy: true,
         setLiveVoiceAccount: (accountId) => apply(providersPort().setLiveVoiceAccount({ accountId })),
         local: true,
       };
@@ -517,6 +535,15 @@ const Providers = createSimpleContext({
       };
     }
 
+    function runtimeDownload(serverId: string | undefined) {
+      if (!runtimes.providerRuntimeDownloadsAvailable()) return {};
+      return {
+        download: async (provider: AgentProviderId) => {
+          if (providerAdminServerId() === serverId) await runtimes.downloadProviderRuntime(provider);
+        },
+      };
+    }
+
     const connection = createProviderConnection({
       agentStatus,
       applyStatus: applyAgentStatus,
@@ -542,6 +569,7 @@ const Providers = createSimpleContext({
               ...(accountsAdminServerId() === serverId ? { accountSignIn: accountSignIn(serverId) } : {}),
               ...(relayed ? { accountRelay: accountRelay(serverId, relayed) } : {}),
               ...(accountCodeServerId() === serverId ? { accountCode: accountCode(serverId) } : {}),
+              ...runtimeDownload(serverId),
               relay: {
                 hostName: activeServer()?.name ?? "",
                 start: (provider) => providerAdmin().startRelaySignIn(provider, serverId),
@@ -558,6 +586,7 @@ const Providers = createSimpleContext({
               pasteAddress: (provider, address) =>
                 providerAdmin().pasteRelaySignIn({ provider, address }, LOCAL_SERVER_ID),
               accountCode: accountCode(LOCAL_SERVER_ID),
+              ...runtimeDownload(undefined),
             };
       },
       place: () =>

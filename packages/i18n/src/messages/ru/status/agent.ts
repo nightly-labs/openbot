@@ -13,6 +13,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "Ошибка провайдера. Переключено на {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "У {previous} закончились кредиты. Выполнено переключение на {model}. Чтобы снова использовать эту модель, пополните кредиты и выберите её.",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google сообщает, что ваш аккаунт не может использовать {previous}. Выполнено переключение на {model}. Чтобы попробовать снова, выберите эту модель.",
   "status.agent.modelReturnedAfterError": "После ошибки провайдера снова используется {model}.",
   "status.agent.modelSwitchedForRemovedModel": "Модель {previous} больше недоступна. Переключено на {model}.",
   "status.agent.marketplaceSuggested": "Предложено приложение из каталога: {app}.",
@@ -64,6 +66,8 @@ export const messages = {
     "Перенести {agents} в общий профиль браузера. Они получат его входы в аккаунты и файлы cookie. Их открытые вкладки закроются.",
   "status.agent.browserProfileOwn":
     "Дать каждому из {agents} собственный профиль браузера. Их открытые вкладки закроются.",
+  "status.agent.addFolders": "Разрешить {agent} изменять файлы в {folders}.",
+  "status.agent.newAgentFolders": "Создать агента {agent} и разрешить ему изменять файлы в {folders}.",
   "status.agent.feedbackSending": "Отправка отзыва команде OpenBot…",
   "status.agent.workflowDelete":
     "Удалить рабочий процесс {title} вместе с его запусками и версиями. Его открытые шаги остановятся.",
@@ -72,6 +76,10 @@ export const messages = {
   "status.agent.nearSignatureUnknown": "OpenBot не ждёт эту подпись. Начните её заново в OpenBot.",
   "status.agent.nearPayment":
     "Заплатить {amount} {symbol} получателю {recipient} из криптокошелька, для {domain}: {reason}",
+  "status.agent.nearPaymentSending": "Оплата {amount} для {domain}: {reason}",
+  "status.agent.nearPaymentPaid": "Оплачено {amount} для {domain}: {reason}",
+  "status.agent.nearPaymentNotPaid": "Не оплачено: {amount} для {domain}: {reason}",
+  "status.agent.nearPaymentUncertain": "Не подтверждено: {amount} для {domain}: {reason}",
   "status.agent.nearSummaryCreate":
     "Все агенты могут платить до {amount} USD в день. Это можно изменить позже в OpenBot.",
   "status.agent.nearSummaryGrant":
@@ -79,6 +87,8 @@ export const messages = {
   "status.agent.nearSummaryBudget": "Изменить дневной бюджет кошелька на {amount} USD.",
   "status.agent.nearSummaryAutoPay":
     "Разрешить OpenBot платить без вашей подписи, когда это позволяет правило платежей. О других платежах вас по-прежнему спросят в чате.",
+  "status.agent.nearSummaryManualPay":
+    "Правил платежей больше нет. OpenBot снова будет запрашивать вашу подпись для каждого платежа.",
   "status.agent.nearSummaryPayment": "Одобрить платёж {amount} получателю {recipient}.",
   "status.agent.nearSummaryFreeze": "Агенты не смогут платить из этого кошелька, пока вы не возобновите платежи.",
   "status.agent.nearSummaryUnfreeze": "Агенты снова смогут платить из этого кошелька в рамках ваших правил.",

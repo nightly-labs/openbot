@@ -19,6 +19,7 @@ export const messages = {
   "mobile.liveActivity.moreChats": {
     other: "+{count} weitere",
   },
+  "mobile.liveActivity.planStep": "Schritt {current} von {total}",
   "mobile.liveActivity.question.fallback": "{name} braucht eine Antwort.",
   "mobile.liveActivity.approval.fallback": "Prüfe die angeforderte Aktion, bevor sie ausgeführt wird.",
   "mobile.liveActivity.takeover.fallback": "Schließe den Schritt im Browser ab, damit der Agent fortfahren kann.",
@@ -53,4 +54,8 @@ export const messages = {
   "mobile.liveActivity.island.approvalCommand": "Befehl muss geprüft werden",
   "mobile.liveActivity.island.approvalFileChange": "Dateiänderungen müssen geprüft werden",
   "mobile.liveActivity.island.approvalPermissions": "Berechtigungen müssen geprüft werden",
+  "mobile.liveActivity.androidChannel": "Live-Updates",
+  "mobile.liveActivity.voiceCall.mute": "Stumm",
+  "mobile.liveActivity.voiceCall.unmute": "Ton an",
+  "mobile.liveActivity.voiceCall.end": "Beenden",
 } as const satisfies PartialTranslation<typeof source>;

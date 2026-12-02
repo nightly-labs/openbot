@@ -7,12 +7,14 @@ import {
   type ServerSummary,
 } from "@openbot/contracts/ipc";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
+import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
 import { PROVIDER_DETECTION_CAPABILITY } from "@openbot/contracts/team-protocol/provider-detection-v1";
 import { VAULT_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/vault-import-v1";
 import { VAULT_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v1";
 import { VAULT_V2_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v3";
+import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import { classifyFailure } from "@openbot/telemetry";
 import { isAgentAccount } from "@openbot/ui/components/provider-accounts";
 import type { AcpRegistrySettingsApi } from "@openbot/ui/features/custom-providers/AcpRegistrySettings";
@@ -41,6 +43,7 @@ import { useCustomProviders } from "./features/custom-providers/custom-providers
 import { desktopProviderDetectionCalls } from "./features/custom-providers/custom-providers-port";
 import { useProviderDetection } from "./features/custom-providers/provider-detection-context";
 import { createProviderDetectionStore } from "./features/custom-providers/stores/provider-detection-store";
+import { desktopEmailHost } from "./features/email/email-port";
 import type { ServerStorageOptions } from "./features/files/ServerStoragePanel";
 import { useSetup } from "./features/onboarding/onboarding-context";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
@@ -75,6 +78,7 @@ import { codexLiveAccess as codexLiveAccessOf } from "./features/speech/codex-li
 import { useUpdates } from "./features/updates/updates-context";
 import { useWhatsNew } from "./features/updates/whats-new-context";
 import { usePlanLimitRows } from "./features/usage/plan-limit-rows";
+import { serverNearWalletApi } from "./features/vault/near-wallet-port";
 import { createLinkAccountStore } from "./features/vault/stores/link-account-store";
 import { createNearWalletStore } from "./features/vault/stores/near-wallet-store";
 import { createVaultStore } from "./features/vault/stores/vault-store";
@@ -127,8 +131,6 @@ export function WorkspaceOverlays(props: AccountProps) {
   );
 }
 
-const OWNER_TRANSFER_FOCUS_RELOAD_MS = 60_000;
-
 function OwnerTransfers() {
   const platform = usePlatform();
   const { refreshServers } = useServers();
@@ -140,7 +142,7 @@ function OwnerTransfers() {
   };
   const unsubscribe = appPort().auth.onOwnerTransfersChanged(reload);
   const focus = () => {
-    if (Date.now() - reloadedAt >= OWNER_TRANSFER_FOCUS_RELOAD_MS) reload();
+    if (Date.now() - reloadedAt >= REMOTE_ACCOUNT_CHECK_INTERVAL_MS) reload();
   };
   window.addEventListener("focus", focus);
   onCleanup(() => {
@@ -612,6 +614,7 @@ function ServerSettings() {
   const vaultTwoStep = createMemo(() => serverCanAdminister(serverSettingsTarget(), VAULT_V3_CAPABILITY));
   const nearAgents = () => (activeServer()?.kind === "local" ? agentList() : undefined);
   const vaultImport = createMemo(() => serverCanAdminister(serverSettingsTarget(), VAULT_IMPORT_CAPABILITY));
+  const vaultNear = createMemo(() => serverCanAdminister(serverSettingsTarget(), NEAR_WALLET_CAPABILITY));
   const vault = createMemo(() => {
     const serverId = vaultServerId();
     if (serverId === undefined) return undefined;
@@ -621,7 +624,11 @@ function ServerSettings() {
       apiKeys: vaultApiKeys(),
       twoStep: vaultTwoStep(),
       link: local ? createLinkAccountStore() : undefined,
-      near: local ? createNearWalletStore() : undefined,
+      near: local
+        ? createNearWalletStore()
+        : vaultNear()
+          ? createNearWalletStore(() => serverNearWalletApi(serverId))
+          : undefined,
       nearAgents,
       listAgents: () => appPort().agent.listAgents(serverId),
     };
@@ -917,6 +924,7 @@ function ServerSettings() {
           hostVoiceModel={{}}
           hostSignalHome={{}}
           hostTurnLimits={{}}
+          hostAgentLimit={{}}
           mediaApprovalCredits={{}}
           hostPersonality={{}}
           hostMemoryLimit={{}}
@@ -974,6 +982,7 @@ function ServerSettings() {
           }
           vault={vault()}
           crm={desktopCrmHost(server().id)}
+          email={desktopEmailHost(server().id)}
         />
       )}
     </Show>
@@ -1093,6 +1102,7 @@ function AppSettings(props: AccountProps) {
         licenseApi={appPort().license}
         creditsApi={appPort().credits}
         onCreditsChange={windowPage.adoptCredits}
+        creditsChanges={windowPage.creditsChanges()}
         onBuyCredits={(serverId) => windowPage.openCredits(serverId)}
         onContactUs={() => void appPort().openExternal("hosted-server-contact")}
         hostedServersApi={appPort().hostedServers}

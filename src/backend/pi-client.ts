@@ -39,7 +39,7 @@ import {
   mcpAgentParam,
   usableMcpServers,
 } from "./mcp-provider-shapes";
-import { mcpSecretValues, redactMcpRecord, redactMcpValues } from "./mcp-redaction";
+import { mcpSecretValues, redactMcpModelText, redactMcpRecord, redactMcpValues } from "./mcp-redaction";
 import type { CustomProviderSource } from "./opencode-config";
 import { PendingServerRequests } from "./pending-server-requests";
 import { createPiCustomEndpointExtension, piCustomEndpointSecrets } from "./pi-custom-endpoints";
@@ -63,7 +63,7 @@ import {
   type ThreadItem,
 } from "./protocol";
 import {
-  type ProviderClientOperationError,
+  ProviderClientOperationError,
   providerCall,
   providerFailure,
   providerSync,
@@ -97,6 +97,8 @@ const PI_LONG_CACHE_TTL_MS = 60 * 60_000;
 
 const PI_START_TIMEOUT_MS = 120_000;
 
+const PI_START_TIMEOUT_FACTOR = PI_START_TIMEOUT_MS / PI_REQUEST_TIMEOUT_MS;
+
 const PI_IDLE_THREAD_LIMIT = 1;
 
 const PI_CATALOG_REFRESH_TIMEOUT_MS = 4_000;
@@ -108,6 +110,15 @@ const PI_CATALOG_KEY_VARIABLES: Record<KeyOnlyProviderId, string | null> = {
 };
 
 const PI_THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+
+function toPiStartTimeout(provider: string) {
+  return (failure: ProviderClientOperationError): ProviderClientOperationError =>
+    failure.cause instanceof RequestTimeoutError
+      ? providerFailure(
+          new RequestTimeoutError("Pi", "get_state", sourceText("error.provider.piStartTimeout", { provider })),
+        )
+      : failure;
+}
 
 function piThinkingLevels(model: unknown): string[] {
   if (!isRecord(model) || model.reasoning !== true) return [];
@@ -419,15 +430,17 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         response = { marketplaces: [] };
         break;
       case "account/read": {
-        const startMs = Math.max(timeoutMs ?? 0, this.options.requestTimeoutMs ?? PI_REQUEST_TIMEOUT_MS);
-        const models = yield* this.#models(timeoutMs, startMs);
+        const models = yield* this.#models(timeoutMs, Math.max(timeoutMs ?? 0, this.#startTimeoutMs()));
         response = { account: models.length ? { type: this.provider, email: null } : null, requiresOpenaiAuth: false };
         break;
       }
-      case "model/list":
+      case "model/list": {
         yield* this.#refreshCatalog();
-        response = { data: yield* this.#models(timeoutMs) };
+        const fullRead = (timeoutMs ?? PI_REQUEST_TIMEOUT_MS) >= this.#requestTimeoutMs();
+        const startMs = fullRead ? Math.max(timeoutMs ?? 0, this.#startTimeoutMs()) : timeoutMs;
+        response = { data: yield* this.#models(timeoutMs, startMs) };
         break;
+      }
       case "thread/start":
       case "thread/resume": {
         const thread = yield* this.#opening.withPermit(this.#open(params, method === "thread/resume", true));
@@ -501,6 +514,14 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     return yield* providerSync(() => decoder(response));
   });
 
+  #requestTimeoutMs(): number {
+    return this.options.requestTimeoutMs ?? PI_REQUEST_TIMEOUT_MS;
+  }
+
+  #startTimeoutMs(): number {
+    return PI_START_TIMEOUT_FACTOR * this.#requestTimeoutMs();
+  }
+
   readonly #models = Effect.fn("PiAgentClient.models")(function* (
     this: PiAgentClient,
     timeoutMs?: number,
@@ -533,7 +554,9 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       }),
       ({ connection }) =>
         Effect.gen({ self: this }, function* () {
-          const state = yield* connection.request({ type: "get_state" }, startMs);
+          const state = yield* connection
+            .request({ type: "get_state" }, startMs)
+            .pipe(Effect.mapError(toPiStartTimeout(agentProviderName(this.provider))));
           const listed = yield* connection.request({ type: "get_available_models" }, timeoutMs);
           const models = [];
           for (const model of getArray(listed, "models")) {
@@ -842,6 +865,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     if (this.options.profileGeneration && prompt.images && !(yield* this.#modelReadsImages(thread)))
       return yield* providerFailure(new Error(sourceText("error.workflow.modelImageUnsupported")));
     if (thread.turn) return yield* providerFailure(this.#turnActiveError(thread.turn));
+    this.#turnContext.noteStop(thread.id, params);
     const context = this.#turnContext.take(thread.id, prompt.message.startsWith("/"));
     const message = context.length > 0 ? [...context, prompt.message].join("\n\n") : prompt.message;
     const turn = this.#openTurn(
@@ -1030,7 +1054,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       method === "turn/started" ||
       method === "turn/completed"
         ? params
-        : withOwnIds(redactMcpRecord(params, this.#secretValues()), params);
+        : this.#safeParams(method, params);
     this.emit("notification", {
       method,
       params: {
@@ -1114,11 +1138,13 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       this.#observeCacheWrite(thread.id, getRecord(message, "usage"));
       const id = `${turn.id}:message:${turn.messageIndex++}`;
       for (const key of turn.items.keys()) if (key.startsWith(`${id}:`)) turn.items.delete(key);
+      const stop = getString(message, "stopReason");
+      const toolsWillRun = stop !== "error" && stop !== "aborted";
       for (const item of piMessageItems(message, id)) {
         if (item.id) turn.items.set(item.id, item);
+        if (toolsWillRun && item.type === "dynamicToolCall") continue;
         this.#notify("item/completed", thread, { item });
       }
-      const stop = getString(message, "stopReason");
       turn.failure = stop === "error" ? this.#failureText(getString(message, "errorMessage")) : null;
       turn.failureCause = stop === "error" ? piFailureCause(getString(message, "errorMessage")) : null;
       if (stop === "aborted") turn.stopped = true;
@@ -1200,7 +1226,14 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
           complete: true,
         }),
       );
-      if (Exit.isFailure(saved)) status = "failed";
+      if (Exit.isFailure(saved)) {
+        const failure = Cause.squash(saved.cause);
+        logger.warn("Pi could not save a finished turn to its history.", {
+          provider: this.provider,
+          status,
+          error: this.#redact(String(failure instanceof ProviderClientOperationError ? failure.cause : failure)),
+        });
+      }
     }
     if (thread.turn === turn) thread.turn = null;
     this.#notify("turn/completed", thread, {
@@ -1364,13 +1397,39 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     );
   });
 
+  #safeParams(method: string, params: DynamicRecord): LogValue {
+    const values = this.#secretValues();
+    const safe = withOwnIds(redactMcpRecord(params, values), params);
+    if (!isRecord(safe)) return safe;
+    const delta = MODEL_TEXT_DELTAS.has(method) && isString(params.delta) ? params.delta : null;
+    return {
+      ...safe,
+      ...(delta === null ? {} : { delta: redactMcpModelText(delta, values) }),
+      ...(isRecord(safe.item) ? { item: withSafeModelText(safe.item, params.item, values) } : {}),
+    };
+  }
+
   #safeItems(items: ThreadItem[]): ThreadItem[] {
     const values = this.#secretValues();
     return items.flatMap((item) => {
-      const value = withOwnIds(redactMcpRecord(item, values), item);
+      const value = withSafeModelText(withOwnIds(redactMcpRecord(item, values), item), item, values);
       return isRecord(value) && isString(value.type) ? [{ ...value, type: value.type }] : [];
     });
   }
+}
+
+const MODEL_TEXT_ITEMS = new Set(["agentMessage", "reasoning"]);
+const MODEL_TEXT_DELTAS = new Set(["item/agentMessage/delta", "item/reasoning/summaryTextDelta"]);
+
+function withSafeModelText(safe: LogValue, original: unknown, values: readonly string[]): LogValue {
+  if (!isRecord(safe) || !isRecord(original) || !isString(original.type) || !MODEL_TEXT_ITEMS.has(original.type))
+    return safe;
+  const text = isString(original.text) ? { text: redactMcpModelText(original.text, values) } : {};
+  const summary =
+    Array.isArray(original.summary) && original.summary.every(isString)
+      ? { summary: original.summary.map((part) => redactMcpModelText(part, values)) }
+      : {};
+  return { ...safe, ...text, ...summary };
 }
 
 function withOwnIds(safe: LogValue, original: DynamicRecord | ThreadItem): LogValue {

@@ -11,7 +11,9 @@ import { appPort } from "../../app-port";
 import { useLayout } from "../../layout";
 import { WorkflowsPage } from "../../lazy-views";
 import { usePlatform } from "../../platform";
+import { useCreditModels } from "../credits/credits-context";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
+import { serverHasEmail } from "../email/email-access";
 import { serverHasStorage } from "../files/storage-usage";
 import { createCreditAgentsRail } from "../servers/credit-agents-rail";
 import { openCreditPrices } from "../servers/credit-prices";
@@ -38,6 +40,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
   const windowPage = useWindowPage();
   const { openAppSettings, setSkillsMarketplaceOpen, setPendingPluginSlug, setPendingPluginConnect } = useSettings();
   const usage = useUsage();
+  const creditModels = useCreditModels();
   const updates = useUpdates();
   const layout = useLayout();
   const whatsNew = useWhatsNew();
@@ -73,6 +76,9 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
   const crmShown = () => serverCanAdminister(activeServer(), CRM_CAPABILITY) && usage.crmEnabled() === true;
   function crmRailAction(): ((button: HTMLElement) => void) | undefined {
     return crmShown() ? windowPage.openCrm : undefined;
+  }
+  function emailRailAction(): ((button: HTMLElement) => void) | undefined {
+    return serverHasEmail(activeServer()) && usage.emailEnabled() === true ? windowPage.openEmail : undefined;
   }
   const creditWallet = () => {
     const menu = windowPage.creditsMenu();
@@ -115,8 +121,10 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       pinned={layout.railPinned()}
       onPinChange={layout.setRailPinned}
       usageRows={usageRows()}
+      usagePace={{ shown: layout.usagePaceShown(), onChange: layout.setUsagePaceShown }}
       customAgentUsage={localAgentUsage()}
       mediaCredits={mediaCredits()}
+      creditModels={creditModels()}
       onMediaCredits={(provider) => {
         windowPage.leavePricing();
         setPendingPluginConnect(false);
@@ -133,6 +141,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       onProviders={openProviders()}
       onCrm={crmRailAction()}
       onCrmConnectors={crmConnectorsAction()}
+      onEmail={emailRailAction()}
       onCredits={creditsRailAction()}
       creditBalance={creditWallet()?.balance}
       creditWelcome={creditWallet()?.welcome}

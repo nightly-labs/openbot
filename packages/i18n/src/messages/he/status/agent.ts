@@ -12,6 +12,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "שגיאת ספק. עבר אל {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "ל-{previous} לא נשארו קרדיטים. עבר ל-{model}. כדי להשתמש בו שוב, הוסף קרדיטים ואז בחר בו.",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google מציינת שהחשבון שלך לא יכול להשתמש ב-{previous}. עבר ל-{model}. כדי לנסות שוב, בחר בו.",
   "status.agent.modelReturnedAfterError": "חזר אל {model} אחרי שגיאת הספק.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} כבר לא זמין. עבר אל {model}.",
   "status.agent.marketplaceSuggested": "הציע אפליקציה מהחנות: {app}.",
@@ -61,6 +63,8 @@ export const messages = {
   "status.agent.browserProfileShared":
     "העבר את {agents} לפרופיל הדפדפן המשותף. הם יקבלו את ההתחברויות והעוגיות שלו. הכרטיסיות הפתוחות שלהם ייסגרו.",
   "status.agent.browserProfileOwn": "תן לכל אחד מ-{agents} פרופיל דפדפן משלו. הכרטיסיות הפתוחות שלהם ייסגרו.",
+  "status.agent.addFolders": "לאפשר ל-{agent} לשנות קבצים ב-{folders}.",
+  "status.agent.newAgentFolders": "ליצור את הסוכן {agent} ולאפשר לו לשנות קבצים ב-{folders}.",
   "status.agent.feedbackSending": "שולח את המשוב שלך לצוות OpenBot…",
   "status.agent.workflowDelete": "מחיקת תהליך העבודה {title} יחד עם ההרצות והגרסאות שלו. השלבים הפתוחים שלו ייעצרו.",
   "status.agent.deleteAgents": "מחיקת {agents} יחד עם הצ'אטים והקבצים שלהם. לא ניתן לבטל פעולה זו.",
@@ -69,11 +73,16 @@ export const messages = {
   "status.agent.nearSignatureReceived": "OpenBot קיבל את החתימה. אפשר לסגור את הכרטיסייה הזו.",
   "status.agent.nearSignatureUnknown": "OpenBot לא ממתין לחתימה הזו. יש להתחיל אותה מחדש ב-OpenBot.",
   "status.agent.nearPayment": "תשלום של {amount} {symbol} ל-{recipient} מארנק הקריפטו, עבור {domain}: {reason}",
+  "status.agent.nearPaymentSending": "משלם {amount} עבור {domain}: {reason}",
+  "status.agent.nearPaymentPaid": "שולם {amount} עבור {domain}: {reason}",
+  "status.agent.nearPaymentNotPaid": "לא שולם: {amount} עבור {domain}: {reason}",
+  "status.agent.nearPaymentUncertain": "לא אושר: {amount} עבור {domain}: {reason}",
   "status.agent.nearSummaryCreate": "כל הסוכנים יכולים לשלם עד {amount} USD ביום. אפשר לשנות זאת אחר כך ב-OpenBot.",
   "status.agent.nearSummaryGrant": "מתן הרשאה לאפליקציית OpenBot הזו לשלם מהארנק במשך {days} ימים, במסגרת הכללים שלך.",
   "status.agent.nearSummaryBudget": "שינוי התקציב היומי של הארנק ל-{amount} USD.",
   "status.agent.nearSummaryAutoPay":
     "מתן הרשאה ל-OpenBot לשלם בלי החתימה שלך כשכלל תשלום מאפשר זאת. תשלומים אחרים עדיין ממתינים לאישור שלך בצ'אט.",
+  "status.agent.nearSummaryManualPay": "לא נשאר כלל תשלום. OpenBot יבקש שוב את החתימה שלך לכל תשלום.",
   "status.agent.nearSummaryPayment": "אישור התשלום של {amount} ל-{recipient}.",
   "status.agent.nearSummaryFreeze": "הסוכנים לא יוכלו לשלם מהארנק הזה עד שהתשלומים יחודשו.",
   "status.agent.nearSummaryUnfreeze": "הסוכנים יכולים שוב לשלם מהארנק הזה, במסגרת הכללים שלך.",

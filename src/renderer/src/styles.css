@@ -23,6 +23,8 @@
 @import "@openbot/ui/features/agents/first-agent-setup.css";
 @import "@openbot/ui/features/agents/avatar-editor.css";
 @import "./styles/app-shell.css";
+@import "@xterm/xterm/css/xterm.css";
+@import "./features/terminal/terminal.css";
 @import "@openbot/ui/features/sidebar/sidebar-working-badge.css";
 @import "@openbot/ui/features/sidebar/sidebar-felt-badges.css";
 @import "@openbot/ui/features/sidebar/sidebar-filter.css";
@@ -39,6 +41,7 @@
 @import "@openbot/ui/features/servers/install-server-dialog.css";
 @import "@openbot/ui/features/servers/hosted-server-upsell.css";
 @import "@openbot/ui/features/billing/storage-tier-dialog.css";
+@import "@openbot/ui/features/billing/plan-change-dialog.css";
 @import "@openbot/ui/features/servers/restart-server-dialog.css";
 @import "@openbot/ui/features/servers/server-roles.css";
 @import "@openbot/ui/features/servers/server-audit-log.css";
@@ -72,6 +75,7 @@
 @import "./features/window/window.css";
 @import "./features/files/library.css";
 @import "./features/crm/crm-page.css";
+@import "./features/email/email-page.css";
 @import "@openbot/ui/features/settings/opencode-key-dialog.css";
 @import "./features/settings/settings-mobile-connect.css";
 @import "@openbot/ui/features/settings/settings-hosted-sites.css";
@@ -108,6 +112,7 @@
 @import "@openbot/ui/features/billing/billing.css";
 @import "@openbot/ui/features/referral/referral.css";
 @import "@openbot/ui/features/crm/crm.css";
+@import "@openbot/ui/features/email/email.css";
 @import "@openbot/ui/styles/reference-chip.css";
 @import "@openbot/ui/skill-preview.css";
 @import "./styles/window-glass.css";

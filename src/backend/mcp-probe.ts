@@ -21,13 +21,14 @@ import {
 import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { type CallToolRequest, ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { McpServerConfig } from "@openbot/contracts/ipc";
+import { GITHUB_CONNECTOR_MCP_SERVER_ID, type McpServerConfig } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Schema } from "effect";
 import { z } from "zod";
 import { causeHelpers } from "./effect-boundary";
 import {
+  type AuthorizationServerLookup,
   isLoopback,
   MCP_TOKEN_TIMEOUT_MS,
   type McpOAuthAuthority,
@@ -36,6 +37,7 @@ import {
   normalizeResource,
   secureOAuthFetch,
 } from "./mcp-oauth-provider";
+import { insufficientScopeChallenge } from "./mcp-oauth-proxy";
 import {
   clearMcpCommandCache,
   type McpShapeFailed,
@@ -48,6 +50,7 @@ import {
   usableMcpServer,
 } from "./mcp-provider-shapes";
 import { redactMcpSecrets, redactMcpValues } from "./mcp-redaction";
+import { UNTRUSTED_CERTIFICATE_CODES } from "./tls-certificate-errors";
 
 const MCP_PROBE_TIMEOUT_MS = 30_000;
 
@@ -129,7 +132,7 @@ export const callMcpServerTool = Effect.fnUntraced(function* (
   args: McpToolArguments,
   tools: McpToolRuntimes,
   oauth?: Pick<McpOAuthAuthority, "accessToken">,
-): Effect.fn.Return<{ result: McpToolCallResult } | { error: string }, McpShapeFailed> {
+): Effect.fn.Return<{ result: McpToolCallResult } | { error: string; refusedScope?: string | null }, McpShapeFailed> {
   const server = yield* usableMcpServer(
     config,
     tools,
@@ -142,12 +145,15 @@ export const callMcpServerTool = Effect.fnUntraced(function* (
   );
   if (server.error !== undefined) return { error: boundedError(server.error) };
   const timeoutMs = probeTimeoutMs(config);
+  const seen: { challenge: McpChallenge | null } = { challenge: null };
   const called = yield* Effect.result(
     Effect.acquireUseRelease(
       Effect.try({
         try: () => ({
           client: new Client({ name: "openbot", version: "1" }, { capabilities: {} }),
-          transport: createTransport(server, null, () => undefined),
+          transport: createTransport(server, null, (challenge) => {
+            seen.challenge = challenge;
+          }),
         }),
         catch: (cause) => new McpProbeFailure({ cause }),
       }),
@@ -168,7 +174,9 @@ export const callMcpServerTool = Effect.fnUntraced(function* (
   );
   if (Result.isSuccess(called)) return { result: called.success };
   const described = describeMcpError(called.failure.cause, config);
-  return { error: boundedError(redactMcpValues(described, probeSecrets(server, null))) };
+  const error = boundedError(redactMcpValues(described, probeSecrets(server, null)));
+  const scope = seen.challenge?.scope;
+  return scope === undefined ? { error } : { error, refusedScope: scope };
 });
 
 interface McpChallenge {
@@ -177,6 +185,7 @@ interface McpChallenge {
   resourceMetadata: boolean;
   keyOnly?: boolean;
   insufficientScope?: boolean;
+  scope?: string | null;
   url: string;
 }
 
@@ -239,7 +248,10 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
         keyOnly: (yield* advertisesOAuth(config.url, lookupMs, signInMetadata(config.url))) === false,
       };
     else if (unexplained.status === 403 && !server.authorization)
-      seen.challenge = { ...unexplained, bearer: yield* offersSignIn(config.url, lookupMs) };
+      seen.challenge = {
+        ...unexplained,
+        bearer: yield* offersSignIn(config.url, lookupMs, lookupAfterRefusal(unexplained)),
+      };
   }
   const remainingMs = timeoutMs - (Date.now() - startedAt);
   if (!signIn && config.transport === "http" && httpStatus(first.failure.cause) === 400 && remainingMs > 0) {
@@ -249,7 +261,7 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
   if (!signIn) return failure(first.failure.cause);
   if (first.failure.cause instanceof UnauthorizedError) return yield* afterSignIn(signIn);
   if (httpStatus(first.failure.cause) !== 403 || hasCredentialHeader(config)) return failure(first.failure.cause);
-  const begun = yield* Effect.result(signIn.begin());
+  const begun = yield* Effect.result(signIn.begin("this-server"));
   if (Result.isFailure(begun)) return failure(begun.failure.cause);
   return begun.success ? yield* afterSignIn(signIn) : failure(first.failure.cause);
 });
@@ -393,7 +405,7 @@ const countOverEffect = Effect.fnUntraced(function* (timeoutMs: number, open: ()
     Effect.try({ try: open, catch: (cause) => new McpProbeFailure({ cause }) }),
     ({ client, transport, connect }) =>
       Effect.gen(function* () {
-        yield* probeIo(connect);
+        yield* probeIo(connect).pipe(Effect.mapError((failure) => unreadableInitialize(failure, transport)));
         return yield* countToolsEffect(client);
       }).pipe(
         Effect.timeoutOrElse({
@@ -530,12 +542,13 @@ function challengeRecordingFetch(onChallenge: (challenge: McpChallenge) => void)
     if (response.status === 401 || response.status === 403) {
       const challenge = response.headers.get("www-authenticate") ?? "";
       const bearer = /(?:^|,)\s*bearer\b/iu.test(challenge);
-      const insufficientScope =
-        response.status === 403 && bearer && /\berror\s*=\s*"?insufficient_scope\b/iu.test(challenge);
+      const scope = response.status === 403 ? insufficientScopeChallenge(challenge) : undefined;
+      const insufficientScope = scope !== undefined;
       onChallenge({
         status: response.status,
         bearer: (response.status === 401 && bearer) || insufficientScope,
         insufficientScope,
+        ...(scope !== undefined ? { scope } : {}),
         resourceMetadata: /\bresource_metadata\s*=/iu.test(challenge),
         url: response.url || input.toString(),
       });
@@ -573,11 +586,15 @@ const advertisesOAuth = Effect.fnUntraced(function* (url: string, remainingMs: n
   return found.includes(null) ? null : false;
 });
 
-const offersSignIn = Effect.fnUntraced(function* (url: string, remainingMs: number) {
+function lookupAfterRefusal(challenge: McpChallenge | null): AuthorizationServerLookup {
+  return challenge?.insufficientScope ? "this-server-or-origin" : "this-server";
+}
+
+const offersSignIn = Effect.fnUntraced(function* (url: string, remainingMs: number, lookup: AuthorizationServerLookup) {
   if (remainingMs <= 0) return false;
   const controller = new AbortController();
   const fetchFn: FetchLike = (input, init) => fetch(input, { ...init, signal: controller.signal });
-  return yield* namesAuthorizationServer(normalizeResource(url) ?? url, fetchFn).pipe(
+  return yield* namesAuthorizationServer(normalizeResource(url) ?? url, fetchFn, lookup).pipe(
     Effect.map((issuer) => issuer !== null),
     Effect.timeoutOrElse({ duration: remainingMs, orElse: () => Effect.succeed(false) }),
     Effect.catch(() => Effect.succeed(false)),
@@ -599,6 +616,18 @@ class McpTimeout extends Error {
   constructor(readonly timeoutMs: number) {
     super(`Timed out after ${timeoutMs}ms.`);
   }
+}
+
+class McpInitializeUnreadable extends Error {
+  constructor() {
+    super("The server answered initialize with a result that is not an MCP initialize result.");
+  }
+}
+
+function unreadableInitialize(failure: McpProbeFailure, transport: Pick<Transport, "close">): McpProbeFailure {
+  return !(transport instanceof TailedStdioTransport) && failure.cause instanceof z.core.$ZodError
+    ? new McpProbeFailure({ cause: new McpInitializeUnreadable() })
+    : failure;
 }
 
 class McpServerExit extends Error {
@@ -640,9 +669,15 @@ function describeMcpErrorText(error: unknown, config: McpServerConfig): string {
     const described = describeConnectionFailure(error, config.url);
     if (described) return described;
   }
+  if (config.id === GITHUB_CONNECTOR_MCP_SERVER_ID && isGitHubToolServerUnreachable(error))
+    return GITHUB_TOOL_SERVER_UNREACHABLE;
   const status = httpStatus(error);
   if (status !== null) return httpStatusMessage(status);
   if (config.transport === "http" && isNetworkFailure(error)) return sourceText("error.backend.mcpServerUnreachable");
+  if (config.transport === "http" && error instanceof McpInitializeUnreadable)
+    return hasCredentialHeader(config)
+      ? sourceText("error.backend.mcpServerKeyNotAccepted")
+      : sourceText("error.backend.mcpServerIncompatible");
   const message = error instanceof Error ? error.message : String(error);
   if (message.includes("ENOENT")) return sourceText("error.backend.mcpCommandNotFound", { command: config.command });
   return redactMcpSecrets(message, config);
@@ -693,12 +728,35 @@ function systemCode(error: Error): string | null {
   return typeof code === "string" ? code : null;
 }
 
-function isNetworkFailure(error: unknown): boolean {
+export function isNetworkFailure(error: unknown): boolean {
   return causeChain(error).some((current) => {
     const code = systemCode(current);
     if (code !== null && NETWORK_ERROR_CODES.has(code)) return true;
     return current instanceof TypeError && current.message === "fetch failed";
   });
+}
+
+export function networkFailureCode(error: unknown): string | null {
+  return (
+    causeChain(error)
+      .map(systemCode)
+      .find((code) => code !== null) ?? null
+  );
+}
+
+export const GITHUB_TOOL_SERVER_NETWORK_FAILURE = "github_network_unreachable";
+
+export const GITHUB_TOOL_SERVER_UNREACHABLE =
+  "The computer that runs OpenBot cannot reach the GitHub tool server (api.githubcopilot.com), so the GitHub " +
+  "tools cannot run now. This is a different address from github.com and api.github.com, so those can still " +
+  "work. Tell the user to check the internet connection of that computer, and to make sure that a VPN, a proxy, " +
+  "a firewall or a DNS filter there does not block api.githubcopilot.com. Then try again. Do not try another " +
+  "credential.";
+
+function isGitHubToolServerUnreachable(error: unknown): boolean {
+  return causeChain(error).some(
+    (current) => current instanceof StreamableHTTPError && current.message.includes(GITHUB_TOOL_SERVER_NETWORK_FAILURE),
+  );
 }
 
 function describeConnectionFailure(error: unknown, url: string): string | null {
@@ -710,6 +768,8 @@ function describeConnectionFailure(error: unknown, url: string): string | null {
         return sourceText("error.backend.mcpLocalServerOff", { address: address.origin });
     }
     if (code === "EACCES" || code === "EPERM") return sourceText("error.backend.mcpServerBlocked");
+    if (code !== null && UNTRUSTED_CERTIFICATE_CODES.has(code))
+      return sourceText("error.backend.mcpServerCertificateUntrusted");
     if (isProtocolMismatch(current, code)) return sourceText("error.backend.mcpServerIncompatible");
   }
   return null;

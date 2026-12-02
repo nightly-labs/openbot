@@ -12,6 +12,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "服务商出错，已切换到 {model}。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} 的额度已用完。已切换到 {model}。要再次使用它，请添加额度，然后选择它。",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google 表示你的账户无法使用 {previous}。已切换到 {model}。要再次尝试，请选择它。",
   "status.agent.modelReturnedAfterError": "服务商出错后，已切回 {model}。",
   "status.agent.modelSwitchedForRemovedModel": "{previous} 已不可用，已切换到 {model}。",
   "status.agent.marketplaceSuggested": "推荐了一个市场应用：{app}。",
@@ -60,6 +62,8 @@ export const messages = {
   "status.agent.browserProfileShared":
     "将 {agents} 移到共享浏览器配置文件。它们会使用其中的登录信息和 Cookie。它们打开的标签页会关闭。",
   "status.agent.browserProfileOwn": "为 {agents} 各自提供专用的浏览器配置文件。它们打开的标签页会关闭。",
+  "status.agent.addFolders": "允许 {agent} 更改 {folders} 中的文件。",
+  "status.agent.newAgentFolders": "创建代理 {agent}，并允许它更改 {folders} 中的文件。",
   "status.agent.feedbackSending": "正在将你的反馈发送给 OpenBot 团队…",
   "status.agent.workflowDelete": "删除工作流 {title} 及其运行记录和版本。其未完成的步骤会停止。",
   "status.agent.deleteAgents": "删除 {agents} 及其聊天和文件。此操作无法撤销。",
@@ -67,10 +71,15 @@ export const messages = {
   "status.agent.nearSignatureReceived": "OpenBot 已收到签名。你可以关闭此标签页。",
   "status.agent.nearSignatureUnknown": "OpenBot 没有在等待此签名。请在 OpenBot 中重新开始。",
   "status.agent.nearPayment": "为 {domain} 从加密钱包向 {recipient} 支付 {amount} {symbol}：{reason}",
+  "status.agent.nearPaymentSending": "正在为 {domain} 支付 {amount}：{reason}",
+  "status.agent.nearPaymentPaid": "已为 {domain} 支付 {amount}：{reason}",
+  "status.agent.nearPaymentNotPaid": "未支付：为 {domain} 支付 {amount}：{reason}",
+  "status.agent.nearPaymentUncertain": "未确认：为 {domain} 支付 {amount}：{reason}",
   "status.agent.nearSummaryCreate": "所有助手每天最多可支付 {amount} USD。你之后可以在 OpenBot 中更改。",
   "status.agent.nearSummaryGrant": "允许此 OpenBot 应用在 {days} 天内按你的规则从钱包付款。",
   "status.agent.nearSummaryBudget": "将钱包的每日预算改为 {amount} USD。",
   "status.agent.nearSummaryAutoPay": "当付款规则允许时，让 OpenBot 无需你的签名即可付款。其他付款仍会在聊天中询问你。",
+  "status.agent.nearSummaryManualPay": "已没有付款规则。OpenBot 将再次为每笔付款请求你的签名。",
   "status.agent.nearSummaryPayment": "批准向 {recipient} 支付 {amount}。",
   "status.agent.nearSummaryFreeze": "在你恢复付款之前，助手无法从此钱包付款。",
   "status.agent.nearSummaryUnfreeze": "助手可以再次按你的规则从此钱包付款。",

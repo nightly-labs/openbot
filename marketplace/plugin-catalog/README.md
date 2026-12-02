@@ -17,6 +17,14 @@ bun run marketplace:build:plugins
 bun run marketplace:build:plugins -- --check
 ```
 
+The Worker also serves the catalog at `/v1/plugins/catalog`. A merge to `main` deploys
+the Worker, and the desktop app, the web client, the phone and the hosts read the new
+list within 30 minutes, with no app release. Keep a new entry inside the format that
+released clients read: a new sign-in kind or a new field needs a release, and older
+clients do not show that entry. A new `stdio` app shows only on hosts that announce
+`plugin-catalog-v1`. Details are in
+[Skills and plugins](../../docs/architecture/skills-and-plugins.md).
+
 Rules for a new entry:
 
 - One app per plugin. Skills stay `[]` until pinned skill versions exist.
@@ -453,3 +461,27 @@ Troubleshooting:
 
 - Connect shows "The server answered 401": the token is wrong or was deleted. Create a
   new token and connect again.
+
+## OpenPanel
+
+The listing connects to OpenPanel's hosted MCP server at `https://api.openpanel.dev/mcp`
+(<https://openpanel.dev/docs/mcp>) with an MCP token in `Authorization: Bearer …`. The token
+is `base64(clientId:clientSecret)` of an API client. OpenPanel shows it as "MCP Token" when
+the user creates a client in Settings → API Clients. The server has no browser sign-in: it
+answers 401 "Missing authentication token" and has no protected-resource metadata.
+
+Only `read` and `root` clients can sign in; OpenPanel refuses `write` clients. A `read` client
+sees its one project. A `root` client sees all projects of the organization and can also
+create, change and delete dashboards and reports. The server allows 60 requests per minute
+for each client.
+
+A self-hosted OpenPanel: add the MCP address of the instance with the same header in the
+server's MCP servers settings. OpenBot's own instance answers at
+`https://analytics.openbot.run/api/mcp`.
+
+Troubleshooting:
+
+- Connect shows "The server answered 401": the token is wrong, the client was deleted, or it
+  is a `write` client. Copy the MCP token of a `read` or `root` client and connect again.
+- The agent sees only one project: the token is from a `read` client. Use a `root` client to
+  see all projects.
