@@ -220,6 +220,8 @@ interface StopCase {
   turnId: string;
   droppedEvents: string[];
   queuedBeforeStop: string | undefined;
+  queuedRanInTime: boolean;
+  turnEnds: number;
   afterStop: { activeTurnId: string | null; stopped: string | undefined; queued: string | undefined };
 }
 
@@ -243,6 +245,10 @@ const agents = new AgentService({
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "claude"),
   busyMessageMode: () => "queue",
   clientFactory: (_provider, cli) => new ClaudeStandIn(cli),
+});
+const turnEnds: string[] = [];
+agents.on("event", (event) => {
+  if (event.type === "turn-completed") turnEnds.push(event.turnId);
 });
 const deliveryStatus = (agentId: string, deliveryId: string) =>
   agents.listQueue(agentId).deliveries.find((delivery) => delivery.id === deliveryId)?.status;
@@ -279,16 +285,18 @@ try {
     const queuedBeforeStop = deliveryStatus(agent.id, queuedId);
     assert.equal(queuedBeforeStop, "queued", `The new message waits behind the ${label} turn.`);
     await Promise.all(Array.from({ length: stops }, () => runCauseEffect(agents.interrupt(agent.id, turnId))));
-    await waitFor(
+    const queuedRanInTime = await waitFor(
       "the queued message to run after Stop",
       () => deliveryStatus(agent.id, queuedId) === "completed",
       10_000,
-    ).catch(() => null);
+    ).catch(() => false);
     const after = await runCauseEffect(agents.readConversation(agent.id));
     return {
       turnId,
       droppedEvents,
       queuedBeforeStop,
+      queuedRanInTime,
+      turnEnds: turnEnds.filter((ended) => ended === turnId).length,
       afterStop: {
         activeTurnId: after.activeTurnId,
         stopped: deliveryStatus(agent.id, stoppedId),
@@ -305,6 +313,7 @@ try {
     report.noStartRecord.turnId,
     "Stop ends the stale turn.",
   );
+  assert.equal(report.noStartRecord.afterStop.stopped, "interrupted", "The stopped turn ends as interrupted.");
   assert.equal(report.noStartRecord.afterStop.queued, "completed", "The queued message runs after Stop.");
 
   lostTurnEvents.drop = ["turn/completed"];
@@ -324,6 +333,7 @@ try {
     "Stop ends a started turn that Claude no longer runs.",
   );
   assert.equal(report.startRecorded.afterStop.stopped, "interrupted", "The stopped turn ends as interrupted.");
+  assert.equal(report.startRecorded.turnEnds, 1, "Two Stops end the turn one time.");
   assert.equal(report.startRecorded.afterStop.queued, "completed", "The queued message runs after Stop.");
 
   lostTurnEvents.hold = true;

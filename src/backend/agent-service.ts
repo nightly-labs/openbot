@@ -206,7 +206,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@openbot/team-client/workflow-decoding";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
-import { Cause, Deferred, Effect, Exit, Fiber, Result, Schedule, Schema, Scope, Semaphore } from "effect";
+import { Cause, Deferred, Effect, Exit, Fiber, Option, Result, Schedule, Schema, Scope, Semaphore } from "effect";
 import { AgentMemories } from "./agent/agent-memories";
 import { AgentRemoval, AgentRemovalFailed } from "./agent/agent-removal";
 import { AgentSettingsRefused } from "./agent/agent-settings-refused";
@@ -7856,25 +7856,37 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       .pipe(
         Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "interrupt turn", cause: failure.cause })),
       );
-    if (!mayStop && response.turnActive === false) {
-      yield* this.#queuedNotificationsHandled(client, session);
-      if (this.#turnOpenOnlyInOpenBot(agentId, turnId)) {
+    if (!mayStop && response.turnActive === false && (yield* this.#queuedNotificationsHandled(client, session))) {
+      if (this.#turnRunsOnlyInSnapshot(agentId, turnId)) {
         logger.warn("Stop found a chat turn that its provider does not run. It ends as interrupted.", {
           agentId,
           turnId,
-          started: this.#turn.turnStartedAt(turnId) !== null,
         });
-        this.#attention.clearForTurn(session, turnId, false);
         yield* this.#turn.settleOrphanedTurn(agentId, targetThreadId ?? null, turnId, "interrupted");
+      } else if (this.#turnOpenOnlyInOpenBot(agentId, turnId)) {
+        logger.warn("Stop found a started turn that its provider no longer runs. It ends as interrupted.", {
+          agentId,
+          turnId,
+        });
+        yield* this.#turn
+          .handleNotification(
+            { method: "turn/completed", params: { threadId: session, turn: { id: turnId, status: "interrupted" } } },
+            client,
+          )
+          .pipe(
+            Effect.mapError(
+              (failure) => new AgentLifecycleFailed({ operation: "end stopped turn", cause: failure.cause }),
+            ),
+          );
       }
     }
     return true;
   }, Effect.uninterruptible);
 
-  #queuedNotificationsHandled(client: AgentClient, threadId: string): Effect.Effect<void> {
+  #queuedNotificationsHandled(client: AgentClient, threadId: string): Effect.Effect<boolean> {
     const queue = this.#notificationQueues.get(client)?.get(threadId);
-    if (!queue) return Effect.void;
-    return Deferred.await(queue.tail).pipe(Effect.timeoutOption(STOP_TURN_END_WAIT_MS), Effect.asVoid);
+    if (!queue) return Effect.succeed(true);
+    return Deferred.await(queue.tail).pipe(Effect.timeoutOption(STOP_TURN_END_WAIT_MS), Effect.map(Option.isSome));
   }
 
   #turnOpenOnlyInOpenBot(agentId: string, turnId: string): boolean {
