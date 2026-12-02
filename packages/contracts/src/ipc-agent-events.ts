@@ -31,6 +31,7 @@ import { isSidebarLayoutSnapshot, type SidebarLayoutSnapshot } from "./ipc-sideb
 import { isSidebarPinsSnapshot, type SidebarPin } from "./ipc-sidebar-pins";
 import type { ServerNotificationLevel } from "./ipc-team-host";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "./runtime-values";
+import { isModelSwitchErrorEvent, type ModelSwitchErrorEvent } from "./team-protocol/model-switch-error-v1";
 import { isWorkflowSpotEvent, type WorkflowSpotEvent } from "./team-protocol/workflow-presence-v1";
 
 export type AgentTurnOrigin = "user" | "routine" | "agent" | "unknown";
@@ -79,6 +80,7 @@ export type AgentEvent =
   | WorkflowSpotEvent
   | { type: "crm-changed" }
   | { type: "vault-changed" }
+  | { type: "near-wallet-changed" }
   | { type: "browser-profiles-changed" }
   | { type: "host-turn-limits-changed" }
   | { type: "library-folders-changed" }
@@ -196,7 +198,8 @@ export type AgentEvent =
       turnId: string;
       subagentId: string;
       title: string;
-    };
+    }
+  | ModelSwitchErrorEvent;
 
 export function isAgentEvent(value: unknown): value is AgentEvent {
   if (!isDynamicRecord(value) || !isString(value.type)) return false;
@@ -215,7 +218,7 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
     case "agents-changed":
       return (
         Array.isArray(value.agents) &&
-        value.agents.length <= INPUT_LIMITS.agents &&
+        value.agents.length <= INPUT_LIMITS.hostAgents &&
         value.agents.every(isClientAgentSummary)
       );
     case "memories-changed":
@@ -233,6 +236,7 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isWorkflowSpotEvent(value);
     case "crm-changed":
     case "vault-changed":
+    case "near-wallet-changed":
     case "browser-profiles-changed":
     case "host-turn-limits-changed":
     case "library-folders-changed":
@@ -418,6 +422,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
         isIdentifier(value.subagentId) &&
         isBoundedString(value.title, CONVERSATION_SUBAGENT_TITLE_LIMIT)
       );
+    case "model-switch-error":
+      return isModelSwitchErrorEvent(value);
     case "usage-limit-reached":
       return (
         isIdentifier(value.agentId) &&
@@ -436,6 +442,11 @@ export interface ScopedAgentEvent {
   serverId: string;
   event: AgentEvent;
   bufferedLive?: boolean;
+}
+
+export interface AgentSyncChangedEvent {
+  serverId: string;
+  name: string;
 }
 
 export interface AgentIpcRequest<T = unknown> {

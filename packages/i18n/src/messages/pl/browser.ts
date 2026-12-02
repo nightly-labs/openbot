@@ -103,7 +103,7 @@ export const messages = {
   "browser.secret.failed": "Nie udało się wykonać żądania. Sprawdź połączenie i spróbuj ponownie.",
   "browser.secret.ended": "To żądanie logowania zostało zakończone. Poproś agenta o ponowną próbę.",
   "browser.secret.vaultSkip.agentScript":
-    "OpenBot nie użył Twoich zapisanych danych logowania, ponieważ agent uruchomił skrypt na tej stronie. Aby ich użyć, poproś agenta o ponowne załadowanie strony i ponowną próbę.",
+    "OpenBot nie użył Twoich zapisanych danych logowania, ponieważ agent uruchomił skrypt w tej witrynie. Aby ich użyć, zamknij inne karty tej witryny, a potem poproś agenta o ponowne załadowanie strony i ponowną próbę.",
   "browser.secret.vaultSkip.fieldKind":
     "OpenBot nie użył Twoich zapisanych danych logowania, ponieważ agent wybrał niewłaściwe pole na stronie.",
   "browser.secret.vaultSkip.loginChoice":
@@ -179,7 +179,7 @@ export const messages = {
   "browser.signIn.description":
     "Niektóre witryny odrzucają logowanie z serwera. Zaloguj się na tym komputerze, a OpenBot wyśle logowanie do {site} na {server}. Wszyscy agenci i członkowie na {server} mogą go potem używać w przeglądarce.",
   "browser.signIn.windowOpen":
-    "Zaloguj się w oknie, które się otworzyło. OpenBot wyśle logowanie, gdy będzie gotowe. Jeśli okno pozostanie otwarte, wybierz Gotowe.",
+    "Zaloguj się w oknie, które się otworzyło, i wykonaj wszystkie kroki, na przykład kod weryfikacyjny. Potem wybierz Gotowe.",
   "browser.signIn.windowClosed":
     "Okno logowania jest zamknięte. Wybierz Gotowe, aby wysłać logowanie, albo otwórz okno ponownie.",
   "browser.signIn.reopen": "Otwórz okno logowania",
@@ -187,7 +187,6 @@ export const messages = {
   "browser.signIn.sent": "Zalogowano do {site} na {server}",
   "browser.signIn.notFound":
     "OpenBot nie znalazł logowania do {site}. Zaloguj się w oknie, a następnie wybierz Gotowe.",
-  "browser.signIn.stillSignedOut": "{server} nadal pokazuje stronę logowania do {site}. Dokończ logowanie w oknie.",
   "browser.signIn.failed": "OpenBot nie mógł wysłać logowania.",
   "browser.httpSignIn.title": "Zaloguj się do {site}",
   "browser.httpSignIn.description": "Ta strona prosi o własną nazwę użytkownika i hasło.",

@@ -116,6 +116,8 @@ export const messages = {
   "marketplace.app.attention": "דורש תשומת לב",
   "marketplace.app.partialTitle": "{name} אינו שלם",
   "marketplace.app.partialDescription": "חלק מהאפליקציות או המיומנויות שלו לא הותקנו. חיבור מחדש יתקין אותן.",
+  "marketplace.app.pausedTitle": "{name} כבוי",
+  "marketplace.app.pausedDescription": "הסוכנים לא מקבלים את הכלים של {name}. חיבור מחדש יפעיל אותו.",
   "marketplace.app.notConnected": "לא מחובר",
   "marketplace.app.paused": "מושהה",
   "marketplace.app.custom": "שרת MCP",
@@ -168,6 +170,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "אפשר להגיב לפוסט ב-X ולתייג את @openbot_. התשובה ממתינה בצ'אט של X.",
   "marketplace.app.onePasswordCategory": "ניהול כניסות ופרטי גישה",
   "marketplace.app.yourApps": "האפליקציות שלך",
+  "marketplace.app.off": "כבויה",
   "marketplace.app.addCustom": "הוספה מותאמת אישית",
   "marketplace.app.server": "שרת",
   "marketplace.app.command": "פקודה",
@@ -464,7 +467,8 @@ export const messages = {
   "marketplace.plugin.composio.prompt.inbox": "סכם את האימיילים שלא נקראו וצור טיוטות תשובה לדחופים.",
   "marketplace.plugin.composio.prompt.handoff": "פרסם סיכום של בקשת המשיכה הזו בערוץ הצוות שלנו.",
   "marketplace.plugin.composio.prompt.apps": "באילו אפליקציות ופעולות אתה יכול להשתמש דרך Composio?",
-  "marketplace.plugin.composio.hint.apiKey": "אפשר למצוא אותו בחשבון Composio שלך, ב-Settings > Sessions & API Key.",
+  "marketplace.plugin.composio.hint.apiKey":
+    "השתמשו במפתח Composio Connect שמתחיל ב-ck_. אפשר למצוא אותו בחשבון Composio שלך, ב-Settings > Sessions & API Key. מפתח פרויקט שמתחיל ב-ak_ לא עובד כאן, כי הוא צריך כתובת סשן משלו.",
   "marketplace.plugin.neon.tagline": "פרויקטי Postgres, ענפים ומיגרציות",
   "marketplace.plugin.neon.description":
     "Neon מאפשר לסוכנים להציג פרויקטים וענפים, להריץ SQL, לקרוא סכימות טבלאות, לבדוק שינויי סכימה בענף זמני, למצוא שאילתות איטיות ולחפש בתיעוד של Neon. כל משתמש מתחבר לחשבון Neon שלו דרך הדפדפן ויכול לבחור גישה לקריאה בלבד בעת האישור. עם גישה מלאה סוכנים יכולים להריץ SQL ששונה או מוחק נתונים וליצור, לאפס או למחוק ענפים, מסדי נתונים ופרויקטים. Neon ממליצה על שרת ה-MCP שלה לפיתוח ובדיקות, לא למסדי נתונים בייצור.",

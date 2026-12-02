@@ -102,6 +102,8 @@ export const messages = {
   "marketplace.app.attention": "Dikkat gerekiyor",
   "marketplace.app.partialTitle": "{name} tamamlanmadı",
   "marketplace.app.partialDescription": "Bazı uygulamaları veya becerileri yüklü değil. Yeniden bağlan bunları yükler.",
+  "marketplace.app.pausedTitle": "{name} kapalı",
+  "marketplace.app.pausedDescription": "Ajanlar {name} araçlarını almıyor. Yeniden bağlan onu açar.",
   "marketplace.app.notConnected": "Bağlı değil",
   "marketplace.app.paused": "Duraklatıldı",
   "marketplace.app.custom": "MCP sunucusu",
@@ -157,6 +159,7 @@ export const messages = {
     "X'te bir gönderiyi yanıtlayın ve @openbot_ hesabını etiketleyin. Yanıt X sohbetinde bekler.",
   "marketplace.app.onePasswordCategory": "Oturum açma ve kimlik bilgisi yönetimi",
   "marketplace.app.yourApps": "Uygulamalarınız",
+  "marketplace.app.off": "Kapalı",
   "marketplace.app.addCustom": "Özel ekle",
   "marketplace.app.server": "Sunucu",
   "marketplace.app.command": "Komut",
@@ -493,7 +496,7 @@ export const messages = {
   "marketplace.plugin.composio.prompt.handoff": "Bu çekme isteğinin özetini ekip kanalımıza gönder.",
   "marketplace.plugin.composio.prompt.apps": "Composio üzerinden hangi uygulamaları ve eylemleri kullanabilirsin?",
   "marketplace.plugin.composio.hint.apiKey":
-    "Composio hesabınızda, Settings > Sessions & API Key altında bulabilirsiniz.",
+    "ck_ ile başlayan Composio Connect anahtarını kullanın. Composio hesabınızda, Settings > Sessions & API Key altında bulabilirsiniz. ak_ ile başlayan bir proje anahtarı burada çalışmaz, çünkü kendi oturum adresine ihtiyaç duyar.",
   "marketplace.plugin.neon.tagline": "Postgres projeleri, dalları ve geçişleri",
   "marketplace.plugin.neon.description":
     "Neon, ajanların projeleri ve dalları listelemesine, SQL çalıştırmasına, tablo şemalarını okumasına, şema değişikliklerini geçici bir dalda test etmesine, yavaş sorguları bulmasına ve Neon belgelerinde arama yapmasına olanak tanır. Her kullanıcı tarayıcı üzerinden kendi Neon hesabında oturum açar ve yetki verirken salt okunur erişimi seçebilir. Tam erişimle ajanlar verileri değiştiren veya silen SQL çalıştırabilir; dalları, veritabanlarını ve projeleri oluşturabilir, sıfırlayabilir veya silebilir. Neon, MCP sunucusunu üretim veritabanları için değil, geliştirme ve test için önerir.",

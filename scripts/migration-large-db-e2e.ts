@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
 import { constants, copyFileSync, existsSync, mkdirSync, rmSync, statfsSync, statSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
+import { Effect } from "effect";
 import {
   buildDatabaseAtVersion,
   HARNESS_APPLIED_AT,
@@ -12,6 +13,7 @@ import {
   quote,
   seedEveryTable,
 } from "../src/backend/migration-harness";
+import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { migrateOpenBotDatabase } from "../src/backend/openbot-database-schema";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/migration-large-db");
@@ -89,6 +91,42 @@ if (childDatabase) {
     bigTables: bigTableWork(before, schemaObjects(db)),
   };
   db.close();
+  process.stdout.write(JSON.stringify(result));
+  process.exit(0);
+}
+
+const backfillDatabase = flag("backfill-search");
+if (backfillDatabase) {
+  const startRssBytes = process.memoryUsage().rss;
+  const db = new OpenBotDatabase(dirname(backfillDatabase));
+  await Effect.runPromise(db.initialize());
+  const started = performance.now();
+  let rowsIndexed = 0;
+  let batches = 0;
+  for (;;) {
+    const indexed = db.backfillMessageSearchBatch(500);
+    batches += 1;
+    rowsIndexed += indexed;
+    if (indexed < 500) break;
+  }
+  const seconds = (performance.now() - started) / 1000;
+  db.connection.exec("INSERT INTO thread_message_search(thread_message_search) VALUES ('integrity-check')");
+  const secondRunIndexed = db.backfillMessageSearchBatch(500);
+  const pruneStarted = performance.now();
+  const pruned = db.pruneRetention();
+  const retentionPruneSeconds = (performance.now() - pruneStarted) / 1000;
+  db.close();
+  const result = {
+    seconds,
+    rowsIndexed,
+    batches,
+    secondRunIndexed,
+    retentionPruneSeconds,
+    threadActivitiesRemoved: pruned.threadActivitiesRemoved,
+    syncTombstonesRemoved: pruned.syncTombstonesRemoved,
+    maxRssBytes: process.resourceUsage().maxRSS * 1024,
+    startRssBytes,
+  };
   process.stdout.write(JSON.stringify(result));
   process.exit(0);
 }
@@ -386,9 +424,38 @@ function parseChecks(value: unknown): { foreignKeyCheckSeconds: number; quickChe
   };
 }
 
+interface SearchBackfillResult {
+  seconds: number;
+  rowsIndexed: number;
+  batches: number;
+  secondRunIndexed: number;
+  retentionPruneSeconds: number;
+  threadActivitiesRemoved: number;
+  syncTombstonesRemoved: number;
+  maxRssBytes: number;
+  startRssBytes: number;
+}
+
+function parseSearchBackfill(value: unknown): SearchBackfillResult {
+  if (!isDynamicRecord(value)) throw new Error("Search backfill printed no result.");
+  return {
+    seconds: Number(value.seconds),
+    rowsIndexed: Number(value.rowsIndexed),
+    batches: Number(value.batches),
+    secondRunIndexed: Number(value.secondRunIndexed),
+    retentionPruneSeconds: Number(value.retentionPruneSeconds),
+    threadActivitiesRemoved: Number(value.threadActivitiesRemoved),
+    syncTombstonesRemoved: Number(value.syncTombstonesRemoved),
+    maxRssBytes: Number(value.maxRssBytes),
+    startRssBytes: Number(value.startRssBytes),
+  };
+}
+
 const base = join(OUT, "base.db");
 const stepped = join(OUT, "stepped.db");
-const oneStart = join(OUT, "one-start.db");
+const oneStartDir = join(OUT, "one-start");
+mkdirSync(oneStartDir, { recursive: true });
+const oneStart = join(oneStartDir, "openbot.db");
 const copy = (from: string, to: string) => copyFileSync(from, to, constants.COPYFILE_FICLONE);
 
 process.stderr.write(`Generating ${sizeGb} GB at schema ${fromVersion}...\n`);
@@ -443,6 +510,20 @@ const rowsAfter = (() => {
   db.close();
   return counts;
 })();
+const searchBackfill =
+  fromVersion < 73 && full.result.version >= 73
+    ? await runChild([`--backfill-search=${oneStart}`], oneStart, parseSearchBackfill)
+    : null;
+if (searchBackfill) {
+  process.stderr.write(
+    `search-backfill: ${searchBackfill.result.seconds.toFixed(1)} s, rows ${searchBackfill.result.rowsIndexed}, ` +
+      `retention-prune: ${(searchBackfill.result.retentionPruneSeconds * 1000).toFixed(1)} ms, ` +
+      `disk +${(searchBackfill.peakExtraDiskBytes / GIB).toFixed(2)} GB, ` +
+      `file +${((searchBackfill.fileBytesAfter - full.fileBytesAfter) / GIB).toFixed(2)} GB, ` +
+      `WAL ${(searchBackfill.peakWalBytes / GIB).toFixed(2)} GB, ` +
+      `RSS ${(searchBackfill.result.maxRssBytes / 1024 ** 2).toFixed(0)} MB\n`,
+  );
+}
 
 const deletesRepeats = fromVersion < 39 && full.result.version >= 39;
 const repeats = deletesRepeats ? generated.repeatedMailboxEvents : 0;
@@ -484,6 +565,24 @@ const report = {
     rowsAfter,
     largestObjectsGbAfter: Object.fromEntries(Object.entries(tablesAfter).map(([name, bytes]) => [name, gb(bytes)])),
   },
+  ...(searchBackfill
+    ? {
+        searchBackfill: {
+          seconds: searchBackfill.result.seconds,
+          rowsIndexed: searchBackfill.result.rowsIndexed,
+          batches: searchBackfill.result.batches,
+          secondRunIndexed: searchBackfill.result.secondRunIndexed,
+          retentionPruneSeconds: searchBackfill.result.retentionPruneSeconds,
+          threadActivitiesRemoved: searchBackfill.result.threadActivitiesRemoved,
+          syncTombstonesRemoved: searchBackfill.result.syncTombstonesRemoved,
+          peakExtraDiskGb: gb(searchBackfill.peakExtraDiskBytes),
+          peakWalGb: gb(searchBackfill.peakWalBytes),
+          fileGrowthGb: gb(searchBackfill.fileBytesAfter - full.fileBytesAfter),
+          fileGbAfter: gb(searchBackfill.fileBytesAfter),
+          maxRssMb: mb(searchBackfill.result.maxRssBytes),
+        },
+      }
+    : {}),
   steps,
   notes: [
     "peakExtraDisk is the drop in free space of the volume while the migration runs. Other programs that write to the same volume add noise.",
@@ -493,7 +592,7 @@ const report = {
 };
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 rmSync(base, { force: true });
-rmSync(oneStart, { force: true });
+rmSync(oneStartDir, { recursive: true, force: true });
 rmSync(temp, { recursive: true, force: true });
 process.stderr.write(`Wrote ${join(OUT, "report.json")}\n`);
 if (failures.length > 0) {
