@@ -135,6 +135,7 @@ interface Report {
   usedComputerUse?: DriverRun & { tracked: boolean };
   noComputerUse?: DriverRun & { tracked: boolean };
   idleAgent?: DriverRun;
+  noticesAfterSecondRestart?: number;
   noticesAfterNextTurn?: number;
   error?: string;
 }
@@ -247,7 +248,7 @@ async function restartDriver(
   unsubscribe();
   let noticesWhileStopped = 0;
   for (const agentId of agentIds) noticesWhileStopped += (await notices(agentId)).length;
-  await waitFor("the driver to be ready again", () => driver.mcpServerForProviders());
+  await waitFor("the driver to be ready again", () => driver.mcpServerForProviders(), 90_000);
   await new Promise((done) => setTimeout(done, 250));
   const texts: string[] = [];
   for (const agentId of agentIds) texts.push(...(await notices(agentId)).map((message) => message.text));
@@ -285,6 +286,7 @@ try {
     noticeText: first.texts[0] ?? null,
     driverStatus: first.driverStatus,
   };
+  report.noticesAfterSecondRestart = (await restartDriver([user.id])).noticesAfterReady;
   writeFileSync(join(releaseDir, "HOLD_FIRST"), "");
   await waitFor("the first turn to end", () => idle(user.id));
 
@@ -319,6 +321,7 @@ try {
     report.usedComputerUse.noticesAfterReady === 1 &&
     report.usedComputerUse.noticeText === expectedText &&
     report.usedComputerUse.driverStatus === "ready" &&
+    report.noticesAfterSecondRestart === 1 &&
     report.noticesAfterNextTurn === 1 &&
     !report.noComputerUse.tracked &&
     report.noComputerUse.noticesAfterReady === 0 &&

@@ -53,10 +53,13 @@ A refresh waits while a turn runs (`ThreadLifecycle.applyPendingRuntimeRefresh`)
 using Computer Use when the daemon died keeps a closed proxy until it ends: Codex answers "Transport
 closed", and a Settings toggle does not help. The new proxy arrives with the next message. Two parts
 tell this to the agent and the user. The Computer Use rule in `developer-instructions.ts` tells the
-agent to stop calling `computer_use` in that turn after a closed transport or connection error.
+agent to stop calling `computer_use` in that turn after "Transport closed" (Codex) or "Connection
+closed" (other MCP clients).
 `noteComputerUseRestarts` (`computer-use-restart-notice.ts`) takes the turns that used Computer Use
 (`TurnLifecycle.computerUseThreads()`) when the state goes from ready to error, and when the daemon is
-ready again it adds one notice to each of those chats (`AgentService.noteComputerUseRestarted`). The
+ready again it adds one notice to each of those chats (`AgentService.noteComputerUseRestarted`): the
+main chat, or the side or messaging thread where the turn runs. A turn gets one notice, also when
+the daemon dies again during it. The
 notice is a `no-answer-notice` system message, which every released desktop, web and mobile client
 shows as a chat line, so a joined server needs no new capability. A turn that did not use Computer
 Use, an idle agent, and a restart that does not come back get no notice. `bun run

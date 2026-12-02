@@ -3025,7 +3025,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
-  computerUseThreads(): { agentId: string; threadId: string }[] {
+  computerUseThreads(): { agentId: string; threadId: string; turnId: string }[] {
     return this.#turn.computerUseThreads();
   }
 
@@ -3041,9 +3041,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         text: sourceText("status.computerUse.restartedSendMessage"),
       };
       try {
-        if (this.#conversation.isSideThread(threadId))
-          this.#appendSideThreadSystemMessage(agentId, threadId, message, "thread.computer-use-restarted");
-        else this.#appendSystemMessage(agentId, message, "thread.computer-use-restarted");
+        if (this.#store.ownsThread(threadId))
+          this.#appendSystemMessage(agentId, message, "thread.computer-use-restarted");
+        else this.#appendSideThreadSystemMessage(agentId, threadId, message, "thread.computer-use-restarted");
       } catch (error) {
         this.#emitError("computer_use_restart_notice_failed", error, agentId);
       }
