@@ -611,6 +611,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "作成中",
   "settings.hostedServers.state.starting": "起動中",
   "settings.hostedServers.state.restoring": "データを復元中",
+  "settings.hostedServers.state.moving": "{plan} に移行中",
   "settings.hostedServers.state.running": "実行中",
   "settings.hostedServers.state.stopping": "停止中",
   "settings.hostedServers.state.stopped": "停止済み",
@@ -879,4 +880,9 @@ export const messages = {
   "settings.transfer.copy.open": "{server} を開く",
   "settings.transfer.copy.loadFailed": "エージェントを読み込めませんでした",
   "settings.transfer.copy.failed": "コピーが完了しませんでした",
+  "settings.profile.extensionSignIn.title": "拡張機能のサインインリクエスト",
+  "settings.profile.extensionSignIn.snoozed": "{time} まで非表示です。",
+  "settings.profile.extensionSignIn.snoozedOff": "再びオンにするまで非表示です。",
+  "settings.profile.extensionSignIn.turnOn": "再びオンにする",
+  "settings.profile.extensionSignIn.failed": "サインインリクエストを再びオンにできませんでした。",
 } as const satisfies PartialTranslation<typeof source>;

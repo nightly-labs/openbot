@@ -102,6 +102,8 @@ export const messages = {
     "助手壓縮上下文時連線中斷，因此任務已停止。請檢查網路連線，並確認 {provider} 設定中「變數」下的 {variable} 是模型服務的 API 地址（通常以 /v1 結尾）。然後傳送一條訊息。",
   "error.agent.compactionLoopStopped":
     "{provider} 反覆壓縮上下文，但每次壓縮後仍然太滿，無法繼續，因此 OpenBot 停止了這一輪。請關閉此智慧體不需要的 MCP 伺服器或電腦操控，然後傳送一條訊息。如果你或智慧體更改過 {provider} 的壓縮時機，請撤銷該更改。",
+  "error.agent.compactionRepeatStopped":
+    "由於某個檔案或工具結果放不進模型的上下文視窗，{provider} 在一個回合中不得不反覆縮短此聊天。OpenBot 已停止此回合。請讓智慧體讀取檔案中較小的一部分，或選擇上下文視窗更大的模型。",
   "error.agent.selectedGone": "所選的助手已不存在。",
   "error.agent.profileEndpointsChanged": "生成期間自定義端點發生了變更，請重試。",
   "error.agent.profileInvalid": "供應商返回了無效的資料，請試著修改提示詞。",
@@ -119,6 +121,8 @@ export const messages = {
     "另一個助手的工作仍在使用此助手的資料夾。請在該工作結束後，或重新啟動 OpenBot 後，再次刪除此助手。",
   "error.agent.deleteFolderLocked":
     "另一個程式（例如助手啟動的程式）仍在使用此助手的資料夾。請關閉該程式或重新啟動執行此助手的電腦，然後再次刪除此助手。",
+  "error.agent.deleteFolderNoPermission":
+    "OpenBot 沒有權限刪除此助手資料夾中的部分檔案。請讓執行此助手的電腦的管理員刪除這些檔案，然後再次刪除此助手。",
   "error.agent.deleteWhenFolderFree": "另一個助手的工作仍在使用此助手的資料夾。該工作結束後，OpenBot 會刪除此助手。",
   "error.agent.duplicationBusy": "該助手正在被複制。",
   "error.agent.waitBeforeDuplicate": "請等該助手結束並清空佇列後再複製。",

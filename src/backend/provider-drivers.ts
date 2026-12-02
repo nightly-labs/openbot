@@ -43,6 +43,7 @@ import { claudeModelName, modelsAfterOpenCodeDiscoveryFailure, serviceTierFields
 import type { TurnContext } from "./agent/turn-context";
 import type { AgentClient } from "./agent-client";
 import { ANTIGRAVITY_TOKEN_FILE, importAntigravityToken, readAntigravityEmail } from "./antigravity-token-import";
+import { readAntigravityUsage } from "./antigravity-usage";
 import { CodexAppServerClient } from "./app-server-client";
 import { ClaudeAgentClient } from "./claude-client";
 import {
@@ -183,6 +184,7 @@ export interface ProviderHomeAccountSupport {
   readonly codeSignIn?: { readonly flow: "device" | "paste" | "link"; readonly command: ProviderAccountCodeCommand };
   readonly signOut?: ProviderCliCommand;
   supports?(cli: AgentCliInfo): boolean;
+  readonly usageLeavesSession?: boolean;
   readonly readOwnEmail?: () => Effect.Effect<string | null>;
 }
 
@@ -475,6 +477,7 @@ export interface ProviderClientContext {
   readonly promptCacheTtl?: () => PromptCacheTtl;
   readonly claudeUserSetup?: () => boolean;
   readonly launchProcess?: ProcessLaunch;
+  readonly waitsForPerson?: (threadId: string, turnId: string) => boolean;
   readonly claudeCompactWindow?: () => number | null;
   readonly codexTurnContext?: TurnContext;
   readonly providerEnvironment?: (provider: ProviderEnvironmentProvider) => Readonly<Record<string, string>>;
@@ -766,6 +769,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         overrides,
         overrides.length > 0 ? CODEX_ADDRESS_VARIABLE : undefined,
         context.launchProcess,
+        cli.version,
       );
     },
     authState: (account) => ({ kind: "chatgpt", email: account?.email ?? null }),
@@ -803,6 +807,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         claudeFallbackApiKey(context),
         context.claudeUserSetup,
         context.launchProcess,
+        context.waitsForPerson,
       ),
     authState: (account) => ({ kind: "claude", email: account?.email ?? null }),
     validateAccount: () => undefined,
@@ -1004,6 +1009,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       signIn: ANTIGRAVITY_SIGN_IN,
       codeSignIn: { flow: "paste", command: ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN },
       supports: (cli) => antigravityTakesStateFolders(cli.version),
+      usageLeavesSession: true,
       readOwnEmail: () => readAntigravityEmail(join(antigravityAppDataDir(process.env), ANTIGRAVITY_TOKEN_FILE)),
     },
     signOut: {
@@ -1039,6 +1045,15 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           antigravityUsesSavedKey(context)
             ? Effect.succeed({ email: null })
             : readAntigravityEmail(antigravityTokenFile(context)).pipe(Effect.map((email) => ({ email }))),
+        readRateLimits: (_connection, model) =>
+          antigravityUsesSavedKey(context)
+            ? Effect.succeed({ rateLimits: null, rateLimitsByLimitId: null })
+            : readAntigravityUsage({
+                executable: cli.executable,
+                version: cli.version,
+                appDataDir: antigravityAppDataDir({ ...process.env, ...context.accountEnvironment }),
+                model,
+              }).pipe(Effect.mapError((failure) => providerFailure(failure.cause))),
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {
