@@ -941,8 +941,10 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
       error: { code: -32000, message: tooLargeText },
     });
     assert.equal(postsUpstream(), postsBeforeTooLarge, "A request over the proxy limit reached the server.");
-    const held = [largePost(directRoute.url, directRoute.bearer, { ...leading, fill: 60 * MB }, true)];
+    const fullFill = PROXY_MAX_BODY_MB * MB - Buffer.byteLength(leading.head) - Buffer.byteLength(leading.tail);
+    const held = [largePost(directRoute.url, directRoute.bearer, { ...leading, fill: fullFill }, true)];
     await Promise.all(held.map((post) => post.sent));
+    assert.equal(await rawPost(directRoute.url, { authorization: `Bearer ${directRoute.bearer}` }), 200);
     const crowded = largePost(directRoute.url, directRoute.bearer, { ...leading, fill: 20 * MB }, true);
     await crowded.finish();
     const crowdedAnswer = await crowded.answer;
@@ -979,6 +981,7 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
       refusalCode: tooLarge.code,
       leadingIdChunkedRefusal: "upload-1",
       busyRefusal: true,
+      smallRequestWhileFull: 200,
       spaceReleased: true,
       spaceFreeWhileAnswerStreams: true,
     };
