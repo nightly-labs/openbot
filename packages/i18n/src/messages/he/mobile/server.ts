@@ -217,6 +217,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "ממתין לתשלום",
   "mobile.server.hosted.state.setup": "בהגדרה",
   "mobile.server.hosted.state.restoring": "משחזר נתונים",
+  "mobile.server.hosted.state.moving": "עובר",
   "mobile.server.hosted.state.starting": "מתחיל",
   "mobile.server.hosted.state.running": "פועל",
   "mobile.server.hosted.state.stopped": "נעצר",
@@ -1195,7 +1196,7 @@ export const messages = {
   "mobile.server.connectors.telegram.groupDescription": "אנשים מזכירים את הבוט או משיבים להודעות שלו.",
   "mobile.server.connectors.telegram.directDescription": "כל הודעה בצ'אט הזה מועברת ל-Telegram Orchestrator.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "הבוט של OpenBot כבר לא נמצא בצ'אט הזה. יש לנתק את הצ'אט ולהוסיף את הבוט שוב.",
+    "הבוט הוסר, או שהקבוצה הפכה לקבוצת־על. יש לקשר אותה שוב דרך “קישור צ'אט נוסף”.",
   "mobile.server.connectors.telegram.helpRelay":
     "OpenBot ב-{host} לא יכול לקבל הודעות מ-Telegram. ב-{host} יש להתחבר, לתת לשרת שם בהגדרות השרת, ולהשאיר את OpenBot פתוח.",
   "mobile.server.connectors.telegram.helpError": "OpenBot לא מצליח להגיע לצ'אט הזה. אפשר לחבר מחדש, או לנתק את הצ'אט.",

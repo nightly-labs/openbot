@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { agentProviderName } from "@openbot/contracts/agent-providers";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
 import { ModelCatalog } from "../src/backend/agent/model-catalog";
@@ -32,6 +34,7 @@ interface Report {
   passed: boolean;
   account?: { email: string | null; type: string | null } | null;
   slowCatalog?: CatalogCase;
+  coldCatalog?: CatalogCase;
   brokenCatalog?: CatalogCase;
   overlap?: {
     errorAfterSecondPass: string | null;
@@ -205,13 +208,28 @@ try {
   assert.deepEqual(report.slowCatalog.recordedAfterRelist, []);
   assert.deepEqual(report.slowCatalog.models, ["fake/slow-start"], "The catalog must have the model of the slow Pi.");
 
+  const cold = await openRouterClient("cold", { FAKE_START_DELAY_MS: "9000" }, 6_000);
+  report.coldCatalog = await readCatalog(cold, 6_000);
+  assert.equal(report.coldCatalog.timedOut, true);
+  assert.equal(
+    report.coldCatalog.relisted,
+    true,
+    "The full read must wait for a Pi start that is slower than a request.",
+  );
+  assert.deepEqual(report.coldCatalog.recordedAfterRelist, []);
+  assert.deepEqual(report.coldCatalog.models, ["fake/slow-start"]);
+
   const broken = await openRouterClient("broken", { FAKE_HANG: "1" }, 6_000);
   report.brokenCatalog = await readCatalog(broken, 6_000);
   assert.equal(report.brokenCatalog.timedOut, true);
   assert.deepEqual(report.brokenCatalog.recordedAfterPass, []);
   assert.equal(report.brokenCatalog.relisted, false);
   assert.equal(report.brokenCatalog.recordedAfterRelist.length, 1, "A list that fails again must show its error.");
-  assert.match(report.brokenCatalog.recordedAfterRelist[0] ?? "", /timed out/u);
+  assert.equal(
+    report.brokenCatalog.recordedAfterRelist[0],
+    sourceText("error.provider.piStartTimeout", { provider: agentProviderName("openrouter") }),
+    "A Pi that does not start must show the plain start text.",
+  );
 
   report.overlap = await readOverlappingPasses(20_000);
   assert.equal(report.overlap.errorAfterSecondPass, null, "A pass that a running read holds shows no error.");

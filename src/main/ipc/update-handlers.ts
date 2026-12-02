@@ -16,7 +16,7 @@ export interface UpdateIpcDependencies {
 }
 
 function restartWouldStopWork({ reasons }: RestartReadiness): boolean {
-  return reasons.some((reason) => reason !== "initialization");
+  return reasons.some((reason) => reason !== "initialization" && reason !== "open-question");
 }
 
 export function updateIpcHandlers({
@@ -32,7 +32,8 @@ export function updateIpcHandlers({
       check: handler(() => runCauseEffect(updater.checkForUpdates())),
       download: handler(() => runCauseEffect(updater.downloadUpdate())),
       install: handler(async () => {
-        if (restartWouldStopWork(describeReadiness())) return idleRestart.request("update");
+        if (restartWouldStopWork(describeReadiness()))
+          return idleRestart.request("update", { ignoreOpenQuestions: true });
         await runCauseEffect(updater.installUpdate());
         return updater.getStatus();
       }),

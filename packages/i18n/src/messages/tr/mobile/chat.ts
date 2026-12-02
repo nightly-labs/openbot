@@ -684,6 +684,8 @@ export const messages = {
   "mobile.chat.context.label": "Bağlam {percent} dolu",
   "mobile.chat.context.labelEstimated": "Bağlam yaklaşık {percent} dolu",
   "mobile.chat.context.labelCompacting": "Bağlam sıkıştırılıyor",
+  "mobile.chat.context.labelUnknown": "Bağlam boyutu henüz bilinmiyor",
+  "mobile.chat.context.unknown": "Bağlam boyutu bir sonraki yanıttan sonra görünür.",
   "mobile.chat.context.title": "Bağlam",
   "mobile.chat.context.percent": "{percent} dolu",
   "mobile.chat.context.tokens": "{used} / {total} token",
@@ -702,4 +704,5 @@ export const messages = {
   "mobile.chat.context.noAuto": "Bu ajan bağlamını sıkıştırmaz.",
   "mobile.chat.context.lastCompaction": "Son sıkıştırma: {before} → {after} token",
   "mobile.chat.context.unavailable": "Bu sohbet şu anda bağlamını bildirmiyor.",
+  "mobile.chat.liveVoice.sendNow": "Şimdi gönder",
 } as const satisfies PartialTranslation<typeof source>;

@@ -115,12 +115,12 @@ export const messages = {
   "routine.history.ignored.filter": "Ignorée : les filtres ne correspondent pas",
   "routine.history.ignored.inactive": "Ignorée : routine en pause",
   "routine.history.skipped": {
-    one: "Non exécutée : OpenBot était fermé",
-    other: "{count} non exécutées : OpenBot était fermé",
+    one: "Non exécutée à l'heure prévue",
+    other: "{count} non exécutées à l'heure prévue",
   },
   "routine.history.skippedMore": {
-    one: "Plus de {count} non exécutée : OpenBot était fermé",
-    other: "Plus de {count} non exécutées : OpenBot était fermé",
+    one: "Plus de {count} non exécutée à l'heure prévue",
+    other: "Plus de {count} non exécutées à l'heure prévue",
   },
   "routine.history.ranLate": "Exécutée en retard à {time}",
   "routine.history.range": "{from} – {until}",

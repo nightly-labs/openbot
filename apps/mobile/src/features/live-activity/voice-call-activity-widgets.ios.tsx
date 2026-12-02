@@ -26,7 +26,7 @@ import {
 } from "expo-widgets";
 import { renderPlushPicture } from "@/features/agents/model/plush/plush-picture";
 import { VOICE_CALL_LINK } from "@/features/voice/model/voice-call-link";
-import { fittedAvatar } from "./agent-live-activity-widgets.ios";
+import { fittedAvatar } from "./model/fitted-avatar";
 import type {
   VoiceCallActivityCommand,
   VoiceCallActivityLoader,
@@ -176,6 +176,12 @@ function readCommand(target: string): VoiceCallActivityCommand | null {
 }
 
 let native: VoiceCallActivityNative | undefined;
+const endedIds = new Set<string>();
+
+function endActivity(activity: { getId(): string; end(policy: "immediate"): Promise<void> }): Promise<void> {
+  endedIds.add(activity.getId());
+  return activity.end("immediate").catch(() => undefined);
+}
 
 export const voiceCallActivity: VoiceCallActivityLoader = () => {
   if (native) return native;
@@ -183,14 +189,17 @@ export const voiceCallActivity: VoiceCallActivityLoader = () => {
   const factory = createLiveActivity<VoiceCallLayoutProps>(ACTIVITY_NAME, voiceCallLayout);
   native = {
     start(props, staleDate) {
-      const activity = factory.start({ ...props, dir }, VOICE_CALL_LINK, staleDate);
+      const [existing, ...others] = factory.getInstances().filter((instance) => !endedIds.has(instance.getId()));
+      for (const other of others) void endActivity(other);
+      if (existing) void existing.update({ ...props, dir }, staleDate).catch(() => undefined);
+      const activity = existing ?? factory.start({ ...props, dir }, VOICE_CALL_LINK, staleDate);
       return {
         update: (next, nextStale) => activity.update({ ...next, dir }, nextStale),
-        end: () => activity.end("immediate"),
+        end: () => endActivity(activity),
       };
     },
     endAll() {
-      for (const activity of factory.getInstances()) void activity.end("immediate").catch(() => undefined);
+      for (const activity of factory.getInstances()) void endActivity(activity);
     },
     async saveAvatar({ key, seed, hue, color, photo }) {
       if (!widgetsDirectory) return null;

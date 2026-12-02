@@ -616,6 +616,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "Criando",
   "settings.hostedServers.state.starting": "Iniciando",
   "settings.hostedServers.state.restoring": "Restaurando dados",
+  "settings.hostedServers.state.moving": "Movendo para {plan}",
   "settings.hostedServers.state.running": "Em execução",
   "settings.hostedServers.state.stopping": "Parando",
   "settings.hostedServers.state.stopped": "Parado",
@@ -887,4 +888,9 @@ export const messages = {
   "settings.transfer.copy.open": "Abrir {server}",
   "settings.transfer.copy.loadFailed": "Não foi possível ler os agentes",
   "settings.transfer.copy.failed": "A cópia não terminou",
+  "settings.profile.extensionSignIn.title": "Pedidos de entrada da extensão",
+  "settings.profile.extensionSignIn.snoozed": "Ocultos até {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Ocultos até você reativá-los.",
+  "settings.profile.extensionSignIn.turnOn": "Reativar",
+  "settings.profile.extensionSignIn.failed": "Não foi possível reativar os pedidos de entrada.",
 } as const satisfies PartialTranslation<typeof source>;

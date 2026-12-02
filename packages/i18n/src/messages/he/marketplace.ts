@@ -467,7 +467,8 @@ export const messages = {
   "marketplace.plugin.composio.prompt.inbox": "סכם את האימיילים שלא נקראו וצור טיוטות תשובה לדחופים.",
   "marketplace.plugin.composio.prompt.handoff": "פרסם סיכום של בקשת המשיכה הזו בערוץ הצוות שלנו.",
   "marketplace.plugin.composio.prompt.apps": "באילו אפליקציות ופעולות אתה יכול להשתמש דרך Composio?",
-  "marketplace.plugin.composio.hint.apiKey": "אפשר למצוא אותו בחשבון Composio שלך, ב-Settings > Sessions & API Key.",
+  "marketplace.plugin.composio.hint.apiKey":
+    "השתמשו במפתח Composio Connect שמתחיל ב-ck_. אפשר למצוא אותו בחשבון Composio שלך, ב-Settings > Sessions & API Key. מפתח פרויקט שמתחיל ב-ak_ לא עובד כאן, כי הוא צריך כתובת סשן משלו.",
   "marketplace.plugin.neon.tagline": "פרויקטי Postgres, ענפים ומיגרציות",
   "marketplace.plugin.neon.description":
     "Neon מאפשר לסוכנים להציג פרויקטים וענפים, להריץ SQL, לקרוא סכימות טבלאות, לבדוק שינויי סכימה בענף זמני, למצוא שאילתות איטיות ולחפש בתיעוד של Neon. כל משתמש מתחבר לחשבון Neon שלו דרך הדפדפן ויכול לבחור גישה לקריאה בלבד בעת האישור. עם גישה מלאה סוכנים יכולים להריץ SQL ששונה או מוחק נתונים וליצור, לאפס או למחוק ענפים, מסדי נתונים ופרויקטים. Neon ממליצה על שרת ה-MCP שלה לפיתוח ובדיקות, לא למסדי נתונים בייצור.",
@@ -647,6 +648,34 @@ export const messages = {
   "marketplace.skills.dialog.full": "הגעת למגבלת המיומנויות",
   "marketplace.skills.dialog.unread": "המיומנויות לא נקראו",
   "marketplace.skills.local.gone": "לאף סוכן אין עכשיו את המיומנות הזו.",
+  "marketplace.skills.library.deleteTitle": "מחיקה מהספרייה",
+  "marketplace.skills.library.deleteDescription":
+    "מוחק את המיומנות הזו מספריית המיומנויות. סוכנים שיש להם אותה יאבדו אותה גם כן.",
+  "marketplace.skills.library.confirmTitle": "למחוק את ״{name}״?",
+  "marketplace.skills.library.confirmDescription": "פעולה זו מוחקת את המיומנות מספריית המיומנויות. אי אפשר לבטל אותה.",
+  "marketplace.skills.library.confirm": "מחיקת מיומנות",
+  "marketplace.skills.library.removedFrom": {
+    one: "תוסר מסוכן {count}",
+    two: "תוסר מ־{count} סוכנים",
+    other: "תוסר מ־{count} סוכנים",
+  },
+  "marketplace.skills.library.unused": "לא אצל אף סוכן",
+  "marketplace.skills.library.selectAll": "בחירת הכול",
+  "marketplace.skills.library.deleteCount": { one: "מחיקת {count}", two: "מחיקת {count}", other: "מחיקת {count}" },
+  "marketplace.skills.library.select": "בחירת {name}",
+  "marketplace.skills.library.toDelete": "מיומנויות למחיקה",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "למחוק מיומנות {count}?",
+    two: "למחוק {count} מיומנויות?",
+    other: "למחוק {count} מיומנויות?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "לאף סוכן אין את המיומנויות האלה. פעולה זו מוחקת אותן מספריית המיומנויות. אי אפשר לבטל אותה.",
+  "marketplace.skills.library.confirmMany": {
+    one: "מחיקת מיומנות {count}",
+    two: "מחיקת {count} מיומנויות",
+    other: "מחיקת {count} מיומנויות",
+  },
 
   "marketplace.notice.agentAdded": "{name} נוסף.",
   "marketplace.notice.agentUpdated": "{name} עודכן.",

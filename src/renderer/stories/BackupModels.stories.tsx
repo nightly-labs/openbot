@@ -1,5 +1,6 @@
 import type { AgentBackupModels, AgentModelChoice } from "@openbot/contracts/ipc";
 import {
+  type BackupModelPicker,
   type BackupModelSource,
   BackupModelsPage,
   UsageLimitAskCard,
@@ -29,7 +30,7 @@ const SOURCE: BackupModelSource = {
 const ORDER: AgentBackupModels = {
   automatic: false,
   order: [
-    { provider: "codex", model: "gpt-6-luna" },
+    { provider: "codex", model: "gpt-6-luna", reasoningEffort: "high" },
     { provider: "claude", model: "claude-sonnet-5" },
     { provider: "claude", model: "claude-opus-5-5" },
   ],
@@ -37,7 +38,13 @@ const ORDER: AgentBackupModels = {
 
 const RESETS_AT = Date.UTC(2026, 8, 21, 9, 0) / 1_000;
 
-function Page(props: { value: AgentBackupModels | null }) {
+const PICKER: BackupModelPicker = {
+  agentStatus: STORY_AGENT_STATUS,
+  modelOptions: STORY_MODELS,
+  followedEffort: "medium",
+};
+
+function Page(props: { value: AgentBackupModels | null; picker?: BackupModelPicker }) {
   const [value, setValue] = createSignal(props.value);
   return (
     <div class="agent-settings-page" style={{ width: "420px" }}>
@@ -47,6 +54,7 @@ function Page(props: { value: AgentBackupModels | null }) {
         own={{ provider: "claude", model: "claude-sonnet-5" }}
         value={value()}
         source={SOURCE}
+        picker={props.picker}
         onChange={setValue}
       />
     </div>
@@ -56,6 +64,8 @@ function Page(props: { value: AgentBackupModels | null }) {
 export const AskFirst: Story = { render: () => <Page value={null} /> };
 
 export const SavedOrder: Story = { render: () => <Page value={ORDER} /> };
+
+export const SavedOrderWithEffort: Story = { render: () => <Page value={ORDER} picker={PICKER} /> };
 
 export const AskCard: Story = {
   render: () => (

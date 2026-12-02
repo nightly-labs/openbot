@@ -67,6 +67,8 @@ export const messages = {
     "Mover {agents} para o perfil do navegador compartilhado. Eles recebem os logins e cookies dele. As abas abertas deles fecham.",
   "status.agent.browserProfileOwn":
     "Dar a cada um de {agents} um perfil do navegador próprio. As abas abertas deles fecham.",
+  "status.agent.addFolders": "Permitir que {agent} altere arquivos em {folders}.",
+  "status.agent.newAgentFolders": "Criar o agente {agent} e permitir que ele altere arquivos em {folders}.",
   "status.agent.feedbackSending": "Enviando seu feedback para a equipe do OpenBot…",
   "status.agent.workflowDelete":
     "Excluir o fluxo de trabalho {title} com suas execuções e versões. Suas etapas abertas param.",

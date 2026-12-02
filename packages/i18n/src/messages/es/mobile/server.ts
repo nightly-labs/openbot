@@ -111,6 +111,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "Pago pendiente",
   "mobile.server.hosted.state.setup": "Configurando",
   "mobile.server.hosted.state.restoring": "Restaurando datos",
+  "mobile.server.hosted.state.moving": "Moviendo",
   "mobile.server.hosted.state.starting": "Iniciando",
   "mobile.server.hosted.state.running": "En ejecución",
   "mobile.server.hosted.state.stopped": "Detenido",
@@ -952,7 +953,7 @@ export const messages = {
   "mobile.server.connectors.telegram.groupDescription": "Las personas mencionan al bot o responden a sus mensajes.",
   "mobile.server.connectors.telegram.directDescription": "Cada mensaje de este chat va al Orquestador de Telegram.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "El bot de OpenBot ya no está en este chat. Desconecta el chat y vuelve a añadir el bot.",
+    "Se quitó el bot, o el grupo pasó a ser un supergrupo. Vincúlalo de nuevo con “Vincular otro chat”.",
   "mobile.server.connectors.telegram.helpRelay":
     "OpenBot en {host} no puede recibir mensajes de Telegram. En {host}, inicia sesión, ponle un nombre al servidor en Ajustes del servidor y mantén OpenBot abierto.",
   "mobile.server.connectors.telegram.helpError":

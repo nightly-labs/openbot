@@ -1,3 +1,8 @@
+:root[data-surface="agent-dock"] {
+  --ui-popover-frost: 100%;
+  --ui-popover-frost-filter: none;
+}
+
 .agent-dock-strip {
   --agent-dock-strip-near: 0;
 

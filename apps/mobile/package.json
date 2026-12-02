@@ -1,7 +1,7 @@
 {
   "name": "@openbot/mobile",
   "main": "expo-router/entry",
-  "version": "1.4.15",
+  "version": "1.4.16",
   "expo": {
     "install": {
       "exclude": [
@@ -56,6 +56,7 @@
     "effect": "catalog:",
     "expo": "~58.0.25",
     "expo-application": "~58.1.2",
+    "expo-asset": "~58.0.21",
     "expo-background-task": "~58.0.13",
     "expo-blur": "~58.0.6",
     "expo-build-properties": "~58.0.12",

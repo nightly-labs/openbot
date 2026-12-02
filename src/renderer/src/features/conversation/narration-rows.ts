@@ -1,15 +1,21 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
-import { isNarrationItemId, showsNarration } from "@openbot/contracts/conversation-narration";
+import { isNarrationItemId, isProgressBubbleItemId, showsNarration } from "@openbot/contracts/conversation-narration";
 import type { AgentMessage } from "@openbot/ui/data";
 import { formatMessageTime } from "../../app-message-projection";
 
-export function narrationRows(thinking: AgentMessage, provider: AgentProviderRef | undefined): AgentMessage[] {
+type NarrationItemFilter = (id: string, provider: AgentProviderRef | undefined) => boolean;
+
+export function narrationRows(
+  thinking: AgentMessage,
+  provider: AgentProviderRef | undefined,
+  shownItem: NarrationItemFilter = isProgressBubbleItemId,
+): AgentMessage[] {
   const items = thinking.items ?? [];
   const rows: AgentMessage[] = [];
   const shown = new Set<string>();
   for (const [index, body] of items.entries()) {
     const id = thinking.itemIds?.[index];
-    if (!id || !isNarrationItemId(id, provider) || !showsNarration(body, shown)) continue;
+    if (!id || !shownItem(id, provider) || !showsNarration(body, shown)) continue;
     const createdAt = thinking.itemCreatedAt?.[index];
     rows.push({
       id,
@@ -26,6 +32,10 @@ export function narrationRows(thinking: AgentMessage, provider: AgentProviderRef
     });
   }
   return rows;
+}
+
+export function questionContextRows(thinking: AgentMessage, provider: AgentProviderRef | undefined): AgentMessage[] {
+  return narrationRows(thinking, provider, isNarrationItemId);
 }
 
 export function naturalThreadRows(

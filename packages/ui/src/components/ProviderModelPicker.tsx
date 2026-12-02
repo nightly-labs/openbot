@@ -742,7 +742,10 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                             <Show when={account()}>
                               {(entry) => (
                                 <span class="provider-model-rail-account" aria-hidden="true">
-                                  <Show when={isApiKeyAccount(entry().account.id)} fallback={entry().number}>
+                                  <Show
+                                    when={entry().account.usesApiKey || isApiKeyAccount(entry().account.id)}
+                                    fallback={entry().number}
+                                  >
                                     <KeyRound />
                                   </Show>
                                 </span>

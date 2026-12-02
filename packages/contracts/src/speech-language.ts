@@ -412,7 +412,7 @@ export function speechLanguageOf(text: string, fallback: SpeechLanguage): Speech
   if (share(/[぀-ヿ]/gu) > 0.05) return "ja";
   if (share(/[가-힯ᄀ-ᇿ㄰-㆏]/gu) > 0.2) return "ko";
   if (share(/\p{Script=Han}/gu) > 0.2) return null;
-  if (share(/\p{Script=Arabic}/gu) > 0.2) return "ar";
+  if (share(/\p{Script=Arabic}/gu) > 0.2) return writtenInPersian(text, letters) ? null : "ar";
   if (share(/\p{Script=Greek}/gu) > 0.2) return "el";
   if (share(/\p{Script=Devanagari}/gu) > 0.2) return "hi";
   if (share(/\p{Script=Cyrillic}/gu) > 0.2) {
@@ -423,6 +423,12 @@ export function speechLanguageOf(text: string, fallback: SpeechLanguage): Speech
   }
   if (share(/\p{Script=Latin}/gu) < 0.5) return null;
   return latinLanguage(text, fallback) ?? fallback;
+}
+
+function writtenInPersian(text: string, letters: number): boolean {
+  const persianOnly = count(text, /[پچژگکی]/gu);
+  const arabicOnly = count(text, /[يكة]/gu);
+  return persianOnly > arabicOnly && persianOnly / letters > 0.02;
 }
 
 function latinLanguage(text: string, fallback: SpeechLanguage): SpeechLanguage | null {

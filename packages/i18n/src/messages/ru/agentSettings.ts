@@ -111,6 +111,7 @@ export const messages = {
   "agentSettings.backupModels.ask": "Спрашивать перед переключением",
   "agentSettings.backupModels.order": "Порядок",
   "agentSettings.backupModels.listLabel": "Резервные модели по порядку",
+  "agentSettings.backupModels.position": "Резервная модель {position}",
   "agentSettings.backupModels.empty": "Порядок не задан. {name} предлагает каждую доступную модель.",
   "agentSettings.backupModels.add": "Добавить резервную модель",
   "agentSettings.backupModels.moveUp": "Переместить {model} вверх",

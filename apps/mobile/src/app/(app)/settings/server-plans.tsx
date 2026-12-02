@@ -1,5 +1,1 @@
-import { ServerPlansScreen } from "@/features/settings/screens/server-plans-screen";
-
-export default function SettingsServerPlansRoute() {
-  return <ServerPlansScreen entryPoint="settings_billing" />;
-}
+export { ServerPlansScreen as default } from "@/features/settings/screens/server-plans-screen";

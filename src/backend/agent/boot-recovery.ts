@@ -37,6 +37,7 @@ type UnresolvedDelivery = DeliveryContext["delivery"];
 const logger = createOpenBotLogger("provider-history");
 const eventLogger = createOpenBotLogger("thread-event-compaction");
 const THREAD_EVENT_COMPACTION_INTERVAL = Duration.hours(6);
+const THREAD_EVENT_COMPACTION_START_DELAY = Duration.minutes(1);
 const SEARCH_BACKFILL_BATCH_SIZE = 100;
 const SEARCH_BACKFILL_MIN_PAUSE_MS = 25;
 
@@ -572,9 +573,13 @@ export class BootRecovery {
     return Effect.suspend(() => {
       if (this.#threadEventsCompacted) return Effect.void;
       this.#threadEventsCompacted = true;
-      return this.#compactThreadEventsOnce().pipe(
-        Effect.andThen(Effect.sleep(THREAD_EVENT_COMPACTION_INTERVAL)),
-        Effect.forever,
+      return Effect.sleep(THREAD_EVENT_COMPACTION_START_DELAY).pipe(
+        Effect.andThen(
+          this.#compactThreadEventsOnce().pipe(
+            Effect.andThen(Effect.sleep(THREAD_EVENT_COMPACTION_INTERVAL)),
+            Effect.forever,
+          ),
+        ),
         Effect.ensuring(
           Effect.sync(() => {
             this.#threadEventsCompacted = false;
@@ -585,22 +590,6 @@ export class BootRecovery {
   }
 
   readonly #compactThreadEventsOnce = Effect.fn("BootRecovery.compactThreadEvents")(function* (this: BootRecovery) {
-    yield* compactThreadEvents(this.#store.database).pipe(
-      Effect.tap((result) =>
-        Effect.sync(() => {
-          if (result.rewritten > 0 || result.deleted > 0 || Object.keys(result.failedThreads).length > 0)
-            eventLogger.info("Compacted old thread events.", toLogValue(result));
-        }),
-      ),
-      Effect.catch((failure) =>
-        Effect.sync(() => {
-          const cause = failure.cause;
-          eventLogger.warn("Could not compact old thread events.", {
-            name: cause instanceof Error ? cause.name : typeof cause,
-          });
-        }),
-      ),
-    );
     yield* Effect.sync(() => {
       try {
         const pruned = this.#store.database.pruneRetention();
@@ -632,6 +621,22 @@ export class BootRecovery {
       yield* Effect.sleep(Duration.millis(pauseMs));
     }
     if (totalIndexed > 0) eventLogger.info("Backfilled message search index.", { totalIndexed });
+    yield* compactThreadEvents(this.#store.database).pipe(
+      Effect.tap((result) =>
+        Effect.sync(() => {
+          if (result.rewritten > 0 || result.deleted > 0 || Object.keys(result.failedThreads).length > 0)
+            eventLogger.info("Compacted old thread events.", toLogValue(result));
+        }),
+      ),
+      Effect.catch((failure) =>
+        Effect.sync(() => {
+          const cause = failure.cause;
+          eventLogger.warn("Could not compact old thread events.", {
+            name: cause instanceof Error ? cause.name : typeof cause,
+          });
+        }),
+      ),
+    );
   });
 
   #refreshBackfilledConversation(agentId: string, threadId: string): void {

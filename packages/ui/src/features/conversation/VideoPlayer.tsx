@@ -13,6 +13,7 @@ import {
 import type { JSX } from "@solidjs/web";
 import { createStore, onCleanup, Show } from "solid-js";
 import { useText } from "../../text";
+import { mediaCrossOrigin } from "./media-origin";
 
 const SEEK_STEP_SECONDS = 0.5;
 
@@ -122,6 +123,7 @@ export function VideoPlayer(props: VideoPlayerProps) {
               video = element;
               props.ref?.(element);
             }}
+            crossorigin={mediaCrossOrigin(url())}
             src={url()}
             playsinline
             preload={props.preload ?? "metadata"}

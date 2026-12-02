@@ -115,10 +115,10 @@ export const messages = {
   "routine.history.ignored.eventType": "已忽略：事件类型不符",
   "routine.history.ignored.filter": "已忽略：筛选条件不匹配",
   "routine.history.ignored.inactive": "已忽略：自动化任务已暂停",
-  "routine.history.skipped": { one: "已跳过：OpenBot 当时已关闭", other: "跳过 {count} 次：OpenBot 当时已关闭" },
+  "routine.history.skipped": { one: "已跳过：未在计划时间运行", other: "跳过 {count} 次：未在计划时间运行" },
   "routine.history.skippedMore": {
-    one: "超过 {count} 次被跳过：OpenBot 当时已关闭",
-    other: "超过 {count} 次被跳过：OpenBot 当时已关闭",
+    one: "超过 {count} 次被跳过：未在计划时间运行",
+    other: "超过 {count} 次被跳过：未在计划时间运行",
   },
   "routine.history.ranLate": "延迟到 {time} 运行",
   "routine.history.range": "{from} – {until}",

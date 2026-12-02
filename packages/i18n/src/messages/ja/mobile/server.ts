@@ -112,6 +112,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "支払い待ち",
   "mobile.server.hosted.state.setup": "セットアップ中",
   "mobile.server.hosted.state.restoring": "データを復元中",
+  "mobile.server.hosted.state.moving": "移行中",
   "mobile.server.hosted.state.starting": "起動中",
   "mobile.server.hosted.state.running": "稼働中",
   "mobile.server.hosted.state.stopped": "停止中",
@@ -914,7 +915,7 @@ export const messages = {
   "mobile.server.connectors.telegram.directDescription":
     "このチャットのすべてのメッセージが Telegram Orchestrator に届きます。",
   "mobile.server.connectors.telegram.helpRemoved":
-    "OpenBot ボットはこのチャットにいません。チャットを切断してから、ボットをもう一度追加してください。",
+    "ボットが削除されたか、グループがスーパーグループになりました。「別のチャットをリンク」でもう一度リンクしてください。",
   "mobile.server.connectors.telegram.helpRelay":
     "{host} の OpenBot は Telegram のメッセージを受信できません。{host} でサインインし、サーバー設定でサーバーに名前を付けて、OpenBot を開いたままにしてください。",
   "mobile.server.connectors.telegram.helpError":

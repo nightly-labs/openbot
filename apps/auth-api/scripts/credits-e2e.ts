@@ -285,7 +285,7 @@ function addOwnedServer(database: DatabaseSync, serverId: string) {
   `);
 }
 
-async function harness(welcome: WelcomeStart = "used") {
+async function harness(welcome: WelcomeStart = "used", now?: () => number) {
   const database = migratedDatabase(welcome);
   const stripe = fakeStripe();
   const work: Promise<void>[] = [];
@@ -303,6 +303,7 @@ async function harness(welcome: WelcomeStart = "used") {
       licenseChanged: () => Effect.void,
       schedule: (effect) => work.push(Effect.runPromise(effect)),
       fetch: stripe.fetch,
+      ...(now ? { now } : {}),
     },
   );
   if (!billing) throw new Error("Billing is off.");
@@ -915,7 +916,7 @@ async function walletsAndTransfers() {
       "INSERT INTO credit_audit(audit_id, created_at, event, result, code, user_id) VALUES (?, ?, 'transfer', 'failed', 'old', ?)",
     )
     .run("old-audit", now - CREDIT_AUDIT_RETENTION_MS - 1, OWNER.id);
-  const pruned = await Effect.runPromise(new CreditAudit(sqliteD1(database), () => now).prune());
+  const pruned = await Effect.runPromise(new CreditAudit(sqliteD1(database), sqliteD1(database), () => now).prune());
   check(
     "the credit audit deletes rows older than its retention and keeps the others",
     pruned === 1 && auditCount() === kept,
@@ -927,7 +928,12 @@ async function holdsAndSpending() {
   const { database, credits, deliver, session, state, analytics, creditEvents } = await harness();
   const start = Date.now();
   let clock = start;
-  const spending = new CreditSpending({ database: sqliteD1(database), now: () => clock, analytics });
+  const spending = new CreditSpending({
+    database: sqliteD1(database),
+    billing: sqliteD1(database),
+    now: () => clock,
+    analytics,
+  });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const personal = { userId: OWNER.id };
   const server = { serverId: SERVER_ID };
@@ -1342,7 +1348,7 @@ async function holdLimits() {
   const { database, deliver, session, state } = await harness();
   const start = Date.now();
   let clock = start;
-  const spending = new CreditSpending({ database: sqliteD1(database), now: () => clock });
+  const spending = new CreditSpending({ database: sqliteD1(database), billing: sqliteD1(database), now: () => clock });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const balance = async () => (await state(OWNER.id)).balance;
   const find = async (jobId: string) => run(spending.find(jobId));
@@ -1439,8 +1445,8 @@ async function freeMonthlyCredits() {
   const start = Date.now();
   let clock = start;
   const d1 = sqliteD1(database);
-  const grants = new CreditGrants({ database: d1, now: () => clock, analytics });
-  const spending = new CreditSpending({ database: d1, now: () => clock });
+  const grants = new CreditGrants({ database: d1, billing: d1, now: () => clock, analytics });
+  const spending = new CreditSpending({ database: d1, billing: d1, now: () => clock });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const teamEnd = start + 20 * DAY_MS;
   const yearEnd = start + 300 * DAY_MS;
@@ -1706,7 +1712,12 @@ async function welcomeOncePerInbox() {
 
 async function welcomeCredits() {
   const { database, credits, deliver, session, state, analytics, creditEvents } = await harness("unissued");
-  const spending = new CreditSpending({ database: sqliteD1(database), now: () => Date.now(), analytics });
+  const spending = new CreditSpending({
+    database: sqliteD1(database),
+    billing: sqliteD1(database),
+    now: () => Date.now(),
+    analytics,
+  });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const hold = (jobId: string, amount: number, welcome: boolean, wallet: CreditWallet = { userId: OWNER.id }) =>
     spending.hold({ jobId, wallet, actorUserId: OWNER.id, modelId: "image-model", credits: amount, welcome });
@@ -1812,8 +1823,8 @@ async function welcomeCredits() {
 }
 
 async function creditCodes() {
-  const { database, stripe, credits, state, creditEvents } = await harness();
   const now = Date.now();
+  const { database, stripe, credits, state, creditEvents } = await harness("used", () => now);
   const made: string[] = [];
   const addresses: string[] = [];
   const addCode = async (

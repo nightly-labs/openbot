@@ -114,10 +114,13 @@ export const messages = defineMessages("routine", {
   "routine.history.ignored.eventType": "Ignored: other event type",
   "routine.history.ignored.filter": "Ignored: filters did not match",
   "routine.history.ignored.inactive": "Ignored: routine paused",
-  "routine.history.skipped": { one: "Skipped: OpenBot was closed", other: "{count} skipped: OpenBot was closed" },
+  "routine.history.skipped": {
+    one: "Skipped: did not run at the scheduled time",
+    other: "{count} skipped: did not run at the scheduled time",
+  },
   "routine.history.skippedMore": {
-    one: "More than {count} skipped: OpenBot was closed",
-    other: "More than {count} skipped: OpenBot was closed",
+    one: "More than {count} skipped: did not run at the scheduled time",
+    other: "More than {count} skipped: did not run at the scheduled time",
   },
   "routine.history.ranLate": "Ran late at {time}",
   "routine.history.range": "{from} – {until}",

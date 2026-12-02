@@ -389,6 +389,8 @@ export const messages = {
     "Cursor не смог подключиться к своему серверу с вашим входом. Проверьте подключение к интернету, затем снова войдите в Cursor.",
   "error.provider.cursorNoModels":
     "Cursor не прислал список моделей. Выберите «Подключить», чтобы снова войти в Cursor. Если это сообщение не исчезает, проверьте, что ваш тариф Cursor включает модели.",
+  "error.provider.geminiNoModels":
+    "Gemini не прислал список моделей. Выберите «Подключить», чтобы снова войти через Google. Если это сообщение не исчезает, проверьте, что ваш аккаунт Google может использовать Gemini.",
   "error.provider.clineArchivePath": "В архиве Cline неожиданный путь.",
   "error.provider.clinePackageMismatch": "Пакет Cline не соответствует каталогу сред выполнения.",
   "error.provider.clineChecksum": "Контрольная сумма среды выполнения Cline не совпадает.",
@@ -417,6 +419,8 @@ export const messages = {
     "Войдите через Nous Portal или выполните `hermes setup` в терминале, чтобы использовать Hermes.",
   "error.provider.hermesTurnFailed":
     "Hermes не смог завершить этот ход. Если в его ответе указана причина, следуйте ему. Если нет, возможно, MCP-сервер этого агента недоступен: проверьте его в разделе Каталог, Приложения и отправьте сообщение ещё раз.",
+  "error.provider.hermesProviderFailed":
+    "Hermes не смог завершить этот ход, потому что провайдер модели вернул ошибку. Следуйте сообщению провайдера ниже или выберите другую модель для этого агента и отправьте сообщение ещё раз.\n{detail}",
   "error.provider.hermesRefused":
     "Hermes отклонил это сообщение до начала работы. Отправьте его ещё раз. Если Hermes отклоняет каждое сообщение, перезапустите OpenBot на компьютере, где работает этот агент.",
   "error.provider.hermesConnectionLost":
@@ -480,6 +484,8 @@ export const messages = {
     "Claude Code не нашёл сохранённую сессию этого чата. OpenBot начал новую сессию Claude Code с историей чата. Повторите попытку.",
   "error.provider.opencodeSessionMissing":
     "OpenCode не нашёл сохранённую сессию этого чата. OpenBot начал новую сессию OpenCode с историей чата. Повторите попытку.",
+  "error.provider.sessionTurnLimit":
+    "Сервис модели допускает только определённое число ходов в одной сессии, и этот чат его достиг. OpenBot начал новую сессию {provider} с историей чата. Повторите попытку.",
   "error.provider.grokSignIn": "Выполните `grok login` или задайте XAI_API_KEY, чтобы использовать Grok.",
   "error.provider.acpSignInNoStart":
     "Провайдер не запустился, поэтому вход не смог начаться. Повторите попытку или перезапустите OpenBot.",
@@ -561,6 +567,8 @@ export const messages = {
     "Не удаётся прочитать сохранённые настройки провайдеров. Обновите OpenBot, прежде чем их менять.",
   "error.provider.useChangeFailed": "OpenBot не удалось изменить настройку провайдера.",
   "error.provider.accountsUnsupported": "{provider} поддерживает только один аккаунт.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} не может распределять агентов между аккаунтами. Выберите аккаунт для каждого агента.",
   "error.provider.accountNeedsConnection": "Подключите {provider}, прежде чем добавлять ещё один аккаунт.",
   "error.provider.usageResetUnsupported": "{provider} не может сбрасывать лимиты использования.",
   "error.provider.signOutUnsupported": "OpenBot не может отключить вход в {provider}.",
@@ -605,6 +613,8 @@ export const messages = {
   "error.provider.acpModelNotOffered":
     "{provider} сейчас не предлагает {model}. Выберите другую модель для этого агента и попробуйте снова.",
   "error.provider.piStopped": "Pi не запущен. Подключите Pi и повторите попытку.",
+  "error.provider.piStartTimeout":
+    "Запуск {provider} занял слишком много времени. Перезапустите {provider}, чтобы повторить попытку.",
   "error.provider.piSessionMissing": "Файл сессии Pi недоступен на этом компьютере.",
   "error.provider.piResumeCancelled": "Pi отменил возобновление сессии. Повторите попытку.",
   "error.provider.piSessionIdentity": "Pi вернул другую сессию. Сохранённая сессия не заменена.",

@@ -141,7 +141,7 @@ function skippedRunsCount({ count, complete }: SkippedRoutineRuns): string {
 function skippedRoutineRunsNote(skipped: SkippedRoutineRuns): string {
   const { reasons } = skipped;
   const runs = skippedRunsCount(skipped);
-  return `OpenBot note, not from the user: ${runs} of this routine did not happen before this run. Reason: ${reasons.map((reason) => reason.replace(/\.$/u, "")).join("; ")}. Start your answer with this, in plain words: how many runs did not happen, why, what the user missed, and what to change if it can happen again. Then report this run.`;
+  return `OpenBot note, not from the user: ${runs} of this routine did not happen before this run. Reason: ${reasons.map((reason) => reason.replace(/\.$/u, "")).join("; ")}. Start your answer with this, in plain words: how many runs did not happen, the reason as OpenBot gives it (do not guess another cause), what the user missed, and what to change if it can happen again. Then report this run.`;
 }
 
 export interface TaskReportState {

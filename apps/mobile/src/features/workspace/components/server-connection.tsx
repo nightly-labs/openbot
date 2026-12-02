@@ -59,6 +59,7 @@ interface Props {
   active: boolean;
   handover: boolean;
   background: boolean;
+  fullLoad?: boolean;
   directory: RemoteTeamDirectoryClient;
   sync: MobileServerSync;
   register(hostId: string, handle: ServerConnectionHandle | null): void;
@@ -80,6 +81,7 @@ export const ServerConnection = memo(function ServerConnection({
   active,
   handover,
   background,
+  fullLoad = false,
   directory,
   sync,
   register,
@@ -97,6 +99,8 @@ export const ServerConnection = memo(function ServerConnection({
   activeRef.current = active;
   const backgroundRef = useRef(background);
   backgroundRef.current = background;
+  const fullLoadRef = useRef(fullLoad);
+  fullLoadRef.current = fullLoad;
   const generation = useRef(0);
   const [analytics] = useState(() => new MobileConnectionAnalytics(mobileAnalytics, phoneVpn));
   const membershipRefreshPending = useRef(false);
@@ -251,8 +255,9 @@ export const ServerConnection = memo(function ServerConnection({
     let loggedStatus = "";
     let context: ServerLoadContext = { stage: "connection", isCurrent: () => false, check: false };
     const recovery = createRemoteConnectionRecovery(
-      (check) => {
+      (quickCheck) => {
         const attempt = ++generation.current;
+        const check = quickCheck && !fullLoadRef.current;
         context = {
           stage: "connection",
           isCurrent: () => !disposed && activeRef.current && attempt === generation.current,

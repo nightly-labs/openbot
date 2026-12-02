@@ -111,4 +111,29 @@ export const messages = {
   "account.language.next": "Sonraki dil",
   "account.language.continue": "Devam et",
   "account.language.change": "Dili değiştir",
+  "account.extensionSignIn.pendingTitle": "Uzantıda oturum açılsın mı?",
+  "account.extensionSignIn.pendingBody":
+    "{platform} üzerindeki Chrome, {email} olarak oturum açmak istiyor. Uzantının gösterdiği sayıyı seçin.",
+  "account.extensionSignIn.pendingBodyUnknown":
+    "Chrome, {email} olarak oturum açmak istiyor. Uzantının gösterdiği sayıyı seçin.",
+  "account.extensionSignIn.numbers": "Sayılar",
+  "account.extensionSignIn.deny": "Reddet",
+  "account.extensionSignIn.snooze": "Ertele",
+  "account.extensionSignIn.snooze1h": "1 saat boyunca",
+  "account.extensionSignIn.snooze8h": "8 saat boyunca",
+  "account.extensionSignIn.snooze24h": "24 saat boyunca",
+  "account.extensionSignIn.snoozeOff": "Tekrar açana kadar",
+  "account.extensionSignIn.approvedTitle": "Uzantıda oturum açıldı",
+  "account.extensionSignIn.approvedBody": "Uzantı artık {email} hesabını kullanıyor.",
+  "account.extensionSignIn.blockedTitle": "Oturum açma engellendi",
+  "account.extensionSignIn.blockedBody": "Sayı eşleşmedi, bu yüzden kimse oturum açmadı.",
+  "account.extensionSignIn.snoozedTitle": "Oturum açma istekleri ertelendi",
+  "account.extensionSignIn.snoozedBody":
+    "OpenBot bu isteği reddetti. Uzantıdan gelen yeni oturum açma istekleri şu zamana kadar gizli kalır: {time}.",
+  "account.extensionSignIn.snoozedBodyOff":
+    "OpenBot bu isteği reddetti. Uzantıdan gelen yeni oturum açma istekleri, siz Ayarlar > Profil bölümünden tekrar açana kadar gizli kalır.",
+  "account.extensionSignIn.expiredTitle": "İsteğin süresi doldu",
+  "account.extensionSignIn.expiredBody": "Uzantı beklemeyi bıraktı. Uzantıda yeniden başlayın.",
+  "account.extensionSignIn.failed": "Oturum açma isteği yanıtlanamadı.",
+  "account.extensionSignIn.undo": "Geri al",
 } as const satisfies PartialTranslation<typeof source>;

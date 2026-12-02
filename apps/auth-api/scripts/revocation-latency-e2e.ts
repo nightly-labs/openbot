@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer as createNetServer } from "node:net";
 import { join, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { plugin } from "bun";
 import { sqliteD1 } from "./sqlite-d1";
@@ -14,7 +14,12 @@ const OUT = join(ROOT, ".openbot-build", "revocation-latency-e2e");
 const MIGRATIONS = join(SOURCE, "migrations");
 const GATE_MS = 2_000;
 const WAIT_MS = 10_000;
-const CRON_PERIOD_MS = 300_000;
+const AUTH_EVENT_CRON = "*/1 * * * *";
+const FIVE_MINUTE_CRON = "*/5 * * * *";
+const AUTH_RETENTION_MINUTE = 35;
+const CRON_PERIOD_MS = 60_000;
+const WORST_CASE_LIMIT_MS = 120_000;
+const AUTH_EVENT_TABLE = "remote_auth_events";
 const HOST_ID = "host-latency";
 const OTHER_HOST_ID = "host-unrelated";
 const OWNER = "owner";
@@ -146,11 +151,68 @@ const signalBase = `http://127.0.0.1:${signalPort}`;
 const signalUrl = `ws://127.0.0.1:${signalPort}/v1/signal`;
 const webhookUrl = `http://127.0.0.1:${proxyPort}/internal/auth-events`;
 
+interface Query {
+  sql: string;
+  values: unknown[];
+}
+
+const queryLog: Query[] = [];
+const sourceStatements = new WeakMap<D1PreparedStatement, D1PreparedStatement>();
+function countedStatement(statement: D1PreparedStatement, sql: string, values: unknown[]): D1PreparedStatement {
+  const record = () => queryLog.push({ sql, values });
+  const counted: D1PreparedStatement = {
+    bind: (...input: unknown[]) => countedStatement(statement.bind(...input), sql, input),
+    async first<T>(column?: string): Promise<T | null> {
+      record();
+      return column === undefined ? statement.first<T>() : statement.first<T>(column);
+    },
+    async all<T>(): Promise<D1Result<T>> {
+      record();
+      return statement.all<T>();
+    },
+    async run<T>(): Promise<D1Result<T>> {
+      record();
+      return statement.run<T>();
+    },
+    raw: () => {
+      throw new Error("Unused raw");
+    },
+  };
+  sourceStatements.set(counted, statement);
+  return counted;
+}
+
+function countedD1(source: D1Database): D1Database {
+  const prepare = (sql: string) => countedStatement(source.prepare(sql), sql, []);
+  const batch = <T>(statements: D1PreparedStatement[]) => {
+    for (let index = 0; index < statements.length; index += 1) queryLog.push({ sql: "batch", values: [] });
+    return source.batch<T>(statements.map((statement) => sourceStatements.get(statement) ?? statement));
+  };
+  return {
+    prepare,
+    batch,
+    exec: (query: string) => source.exec(query),
+    dump: () => source.dump(),
+    withSession: () => ({ prepare, batch, getBookmark: () => null }),
+  };
+}
+
+async function countQueries(run: () => Promise<unknown>) {
+  const start = queryLog.length;
+  await run();
+  await settleBackground();
+  const queries = queryLog.slice(start);
+  return {
+    total: queries.length,
+    authEvents: queries.filter((query) => query.sql.includes(AUTH_EVENT_TABLE)),
+  };
+}
+
 const database = await migratedDatabase();
 const limiter = { limit: async () => ({ success: true }) };
 const bucket = { get: async () => null, put: async () => null, delete: async () => undefined };
 const env = {
-  DB: sqliteD1(database),
+  DB: countedD1(sqliteD1(database)),
   AVATARS: bucket,
   SKILLS: bucket,
   SITES: bucket,
@@ -332,7 +394,7 @@ function seedAccountSession(userId: string, label: string) {
   tokens.set(label, { token, authSessionId });
   return { token, authSessionId };
 }
-const MEMBERS = ["ender", "removed", "leaver", "device", "retry"] as const;
+const MEMBERS = ["ender", "removed", "leaver", "device", "retry", "overlap"] as const;
 for (const userId of [OWNER, ...MEMBERS, "bystander"])
   insertUser.run(userId, `identity:${userId}`, `${userId}@openbot.test`, userId);
 const insertHost = database.prepare(
@@ -571,25 +633,91 @@ function eventRow(sessionId: string): EventRow | null {
   };
 }
 
+interface RetryTick {
+  scheduledTime: string;
+  afterFailureMs: number;
+  crons: string[];
+  delivered: boolean;
+}
+
 interface RetryResult {
   status: number;
   firstDeliveryStatus: number | null;
   pendingAfterFailure: EventRow | null;
   backoffMs: number | null;
-  cronBeforeDueDelivered: boolean;
   socketOpenAfterFailedDelivery: boolean;
   ticketAfterFailure: Awaited<ReturnType<typeof ticketRefused>>;
-  cronDeliveredMsAfterCron: number | null;
+  ticks: RetryTick[];
+  deliveredAfterFailureMs: number | null;
   socketClosedMsAfterCron: number | null;
   closeCode: number | null;
   deliveredRow: EventRow | null;
+  ownerCronPeriodMs: number | null;
   worstCaseMs: number | null;
   worstCase: string;
 }
 
-const runCron = (scheduledTime: number) => app.scheduled({ scheduledTime, cron: "*/5 * * * *" }, env);
+interface OverlapResult {
+  scheduledTime: string;
+  crons: string[];
+  successfulDeliveries: number;
+  socketClosed: boolean;
+  deliveredRow: EventRow | null;
+}
 
+interface CronCost {
+  cron: string;
+  queries: number;
+  outboxQueries: number;
+  outboxStatements: string[];
+  queryPlans: string[][];
+}
+
+const CRON_PERIODS = new Map([
+  [AUTH_EVENT_CRON, CRON_PERIOD_MS],
+  [FIVE_MINUTE_CRON, 300_000],
+]);
+
+const runCron = (cron: string, scheduledTime: number) => app.scheduled({ scheduledTime, cron }, env);
+
+function sqlValue(value: unknown): SQLInputValue {
+  if (value === null || typeof value === "string" || typeof value === "number") return value;
+  throw new Error("The query has a value that SQLite cannot bind.");
+}
+
+function queryPlan(query: Query): string[] {
+  return database
+    .prepare(`EXPLAIN QUERY PLAN ${query.sql}`)
+    .all(...query.values.map(sqlValue))
+    .map((row) => String(row.detail));
+}
+
+function successfulDeliveries(sessionId: string) {
+  return deliveries.filter(
+    (delivery) =>
+      !delivery.refused &&
+      delivery.status === 204 &&
+      delivery.events.some((event) => event.type === "remote-session-ended" && event.sessionId === sessionId),
+  ).length;
+}
+
+async function failFirstDelivery(label: string) {
+  const client = await openClient(label);
+  proxyFailures.remaining = 1;
+  const answer = await send(`/v2/remote/sessions/${encodeURIComponent(client.sessionId)}/end`, {
+    method: "POST",
+    token: tokens.get(label)?.token ?? "",
+  });
+  await settleBackground();
+  const failedDelivery = deliveries.find(
+    (delivery) => delivery.refused && delivery.events.some((event) => event.sessionId === client.sessionId),
+  );
+  return { client, answer, failedDelivery, pending: eventRow(client.sessionId) };
+}
+
+const idleCosts: CronCost[] = [];
 let retry: RetryResult | null = null;
+let overlap: OverlapResult | null = null;
 try {
   await waitForReady(`http://127.0.0.1:${healthPort}/health/ready`, child);
 
@@ -638,66 +766,156 @@ try {
     true,
   );
 
-  const retried = await openClient("retry");
-  proxyFailures.remaining = 1;
-  const answer = await send(`/v2/remote/sessions/${encodeURIComponent(retried.sessionId)}/end`, {
-    method: "POST",
-    token: tokens.get("retry")?.token ?? "",
-  });
-  await settleBackground();
-  const failedDelivery = deliveries.find(
-    (delivery) => delivery.refused && delivery.events.some((event) => event.sessionId === retried.sessionId),
+  const idleNow = Date.now();
+  const idleAt = new Date(idleNow).getUTCMinutes() === AUTH_RETENTION_MINUTE ? idleNow - 60_000 : idleNow;
+  for (const cron of [AUTH_EVENT_CRON, FIVE_MINUTE_CRON]) {
+    const cost = await countQueries(() => runCron(cron, idleAt));
+    idleCosts.push({
+      cron,
+      queries: cost.total,
+      outboxQueries: cost.authEvents.length,
+      outboxStatements: cost.authEvents.map((query) => query.sql.replace(/\s+/gu, " ").trim()),
+      queryPlans: cost.authEvents.map(queryPlan),
+    });
+  }
+  const minuteIdle = idleCosts.find((cost) => cost.cron === AUTH_EVENT_CRON);
+  const fiveMinuteIdle = idleCosts.find((cost) => cost.cron === FIVE_MINUTE_CRON);
+  check(
+    `idle: the ${AUTH_EVENT_CRON} cron reads the outbox with one query when no event waits`,
+    minuteIdle?.outboxQueries === 1,
+    minuteIdle,
   );
-  const pending = eventRow(retried.sessionId);
+  check(
+    "idle: the outbox query searches the index remote_auth_events_pending",
+    minuteIdle?.queryPlans.length === 1 &&
+      minuteIdle.queryPlans.every((plan) =>
+        plan.some((detail) => detail.startsWith("SEARCH remote_auth_events USING INDEX remote_auth_events_pending")),
+      ),
+    minuteIdle?.queryPlans,
+  );
+  check(
+    `idle: the ${FIVE_MINUTE_CRON} cron does not read the outbox`,
+    fiveMinuteIdle?.outboxQueries === 0,
+    fiveMinuteIdle,
+  );
+  const wranglerConfig = await readFile(join(SOURCE, "wrangler.jsonc"), "utf8");
+  check(`wrangler.jsonc schedules the ${AUTH_EVENT_CRON} cron`, wranglerConfig.includes(`"${AUTH_EVENT_CRON}"`));
+  const ownerPeriods = idleCosts
+    .filter((cost) => cost.outboxQueries > 0)
+    .map((cost) => CRON_PERIODS.get(cost.cron) ?? Number.POSITIVE_INFINITY);
+  const ownerCronPeriodMs = ownerPeriods.length > 0 ? Math.max(...ownerPeriods) : null;
+
+  const failed = await failFirstDelivery("retry");
+  const retried = failed.client;
   const ticketAfterFailure = await ticketRefused(retried, "retry");
-  const earlyCronAt = Date.now();
-  await runCron(earlyCronAt);
-  await settleBackground();
-  const deliveredEarly = arrivalFor(retried.sessionId, answer.startedAt) !== undefined;
   const openAfterFailure = retried.peer.closedAt === null;
-  const dueAt = pending?.nextAttemptAt ?? Date.now();
-  const cronAt = Date.now();
-  await runCron(Math.max(dueAt, cronAt));
-  const arrival = await waitForArrival(retried.sessionId, answer.startedAt);
+  const failedAt = failed.failedDelivery?.at ?? failed.answer.respondedAt;
+  const ticks: RetryTick[] = [];
+  let deliveredAt: number | null = null;
+  let cronStartedAt = 0;
+  for (
+    let tick = (Math.floor(failedAt / CRON_PERIOD_MS) + 1) * CRON_PERIOD_MS;
+    deliveredAt === null && tick <= failedAt + 7 * CRON_PERIOD_MS;
+    tick += CRON_PERIOD_MS
+  ) {
+    const minute = new Date(tick).getUTCMinutes();
+    const crons = minute % 5 === 0 ? [AUTH_EVENT_CRON, FIVE_MINUTE_CRON] : [AUTH_EVENT_CRON];
+    cronStartedAt = Date.now();
+    await Promise.all(crons.map((cron) => runCron(cron, tick)));
+    await settleBackground();
+    const delivered = arrivalFor(retried.sessionId, failed.answer.startedAt) !== undefined;
+    ticks.push({ scheduledTime: new Date(tick).toISOString(), afterFailureMs: tick - failedAt, crons, delivered });
+    if (delivered) deliveredAt = tick;
+  }
   await deadline(retried.peer.closed, WAIT_MS, -1);
   const delivered = eventRow(retried.sessionId);
-  const backoffMs = pending ? pending.nextAttemptAt - (failedDelivery?.at ?? answer.respondedAt) : null;
+  const backoffMs = failed.pending ? failed.pending.nextAttemptAt - failedAt : null;
   retry = {
-    status: answer.status,
-    firstDeliveryStatus: failedDelivery?.status ?? null,
-    pendingAfterFailure: pending,
+    status: failed.answer.status,
+    firstDeliveryStatus: failed.failedDelivery?.status ?? null,
+    pendingAfterFailure: failed.pending,
     backoffMs,
-    cronBeforeDueDelivered: deliveredEarly,
     socketOpenAfterFailedDelivery: openAfterFailure,
     ticketAfterFailure,
-    cronDeliveredMsAfterCron: arrival ? arrival.at - cronAt : null,
-    socketClosedMsAfterCron: retried.peer.closedAt === null ? null : retried.peer.closedAt - cronAt,
+    ticks,
+    deliveredAfterFailureMs: deliveredAt === null ? null : deliveredAt - failedAt,
+    socketClosedMsAfterCron: retried.peer.closedAt === null ? null : retried.peer.closedAt - cronStartedAt,
     closeCode: retried.peer.closeCode,
     deliveredRow: delivered,
-    worstCaseMs: backoffMs === null ? null : backoffMs + CRON_PERIOD_MS,
+    ownerCronPeriodMs,
+    worstCaseMs: backoffMs === null || ownerCronPeriodMs === null ? null : backoffMs + ownerCronPeriodMs,
     worstCase:
-      "A failed first delivery leaves the revoked socket open until the first cron tick at or after next_attempt_at: up to the backoff plus one cron period.",
+      "A failed first delivery leaves the revoked socket open until the first tick of the cron that owns the outbox at or after next_attempt_at: up to the backoff plus one period of that cron.",
   };
-  check("retry: the first delivery fails with 503", failedDelivery?.status === 503, retry.firstDeliveryStatus);
+  const dueAt = failed.pending?.nextAttemptAt ?? failedAt;
+  check("retry: the first delivery fails with 503", failed.failedDelivery?.status === 503, retry.firstDeliveryStatus);
   check(
     "retry: the event stays pending with one attempt and the failed target",
-    pending?.attempts === 1 && pending.pendingTargets?.includes(webhookUrl) === true,
-    pending,
+    failed.pending?.attempts === 1 && failed.pending.pendingTargets?.includes(webhookUrl) === true,
+    failed.pending,
   );
   check("retry: the Worker refuses a new ticket before Signal knows", ticketAfterFailure.refused, ticketAfterFailure);
-  check("retry: a cron run before next_attempt_at does not send the event", !deliveredEarly);
-  check("retry: the cron drain at next_attempt_at delivers the event to Signal", arrival !== null, {
-    cronDeliveredMsAfterCron: retry.cronDeliveredMsAfterCron,
-  });
+  check(
+    "retry: a cron tick before next_attempt_at does not send the event",
+    ticks.every((tick) => !tick.delivered || Date.parse(tick.scheduledTime) >= dueAt),
+    ticks,
+  );
+  check(
+    `retry: the first ${AUTH_EVENT_CRON} tick at or after next_attempt_at delivers the event to Signal`,
+    deliveredAt !== null && deliveredAt >= dueAt && deliveredAt < dueAt + CRON_PERIOD_MS,
+    ticks,
+  );
   check(
     `retry: the revoked socket closes within ${GATE_MS} ms of the cron drain`,
-    retried.peer.closedAt !== null && retried.peer.closedAt - cronAt <= GATE_MS,
+    retried.peer.closedAt !== null && retried.peer.closedAt - cronStartedAt <= GATE_MS,
     { socketClosedMsAfterCron: retry.socketClosedMsAfterCron, closeCode: retried.peer.closeCode },
   );
   check(
     "retry: the delivered event is marked delivered",
     delivered !== null && delivered.nextAttemptAt === REMOTE_AUTH_EVENT_DELIVERED && delivered.pendingTargets === null,
     delivered,
+  );
+  check(
+    `retry: the worst case is at most ${WORST_CASE_LIMIT_MS} ms (backoff plus one cron period)`,
+    retry.worstCaseMs !== null && retry.worstCaseMs <= WORST_CASE_LIMIT_MS,
+    { backoffMs, ownerCronPeriodMs, worstCaseMs: retry.worstCaseMs },
+  );
+  check(
+    "retry: the delivery comes no later than the worst case",
+    retry.deliveredAfterFailureMs !== null &&
+      retry.worstCaseMs !== null &&
+      retry.deliveredAfterFailureMs <= retry.worstCaseMs,
+    { deliveredAfterFailureMs: retry.deliveredAfterFailureMs, worstCaseMs: retry.worstCaseMs },
+  );
+  check("retry: Signal gets the event one time", successfulDeliveries(retried.sessionId) === 1, {
+    deliveries: successfulDeliveries(retried.sessionId),
+  });
+
+  const both = await failFirstDelivery("overlap");
+  const overlapAt = Math.max(both.pending?.nextAttemptAt ?? Date.now(), Date.now());
+  const overlapCrons = [AUTH_EVENT_CRON, FIVE_MINUTE_CRON];
+  await Promise.all(overlapCrons.map((cron) => runCron(cron, overlapAt)));
+  await settleBackground();
+  await deadline(both.client.peer.closed, WAIT_MS, -1);
+  const overlapRow = eventRow(both.client.sessionId);
+  overlap = {
+    scheduledTime: new Date(overlapAt).toISOString(),
+    crons: overlapCrons,
+    successfulDeliveries: successfulDeliveries(both.client.sessionId),
+    socketClosed: both.client.peer.closedAt !== null,
+    deliveredRow: overlapRow,
+  };
+  check("overlap: the first delivery fails with 503", both.failedDelivery?.status === 503, both.failedDelivery);
+  check(
+    "overlap: both crons in the same minute send the event to Signal one time",
+    overlap.successfulDeliveries === 1,
+    overlap,
+  );
+  check("overlap: the revoked socket closes", overlap.socketClosed, overlap);
+  check(
+    "overlap: the event is marked delivered after one failed attempt",
+    overlapRow !== null && overlapRow.nextAttemptAt === REMOTE_AUTH_EVENT_DELIVERED && overlapRow.attempts === 1,
+    overlapRow,
   );
   check(
     "the unrelated sessions stay connected to the end",
@@ -721,7 +939,9 @@ const report = {
   gateMs: GATE_MS,
   kinds: results,
   sameHostReconnects,
+  idleCosts,
   retry,
+  overlap,
   checks,
   ...(passed ? {} : { signalOutput: serviceOutput.join("").slice(-4_000) }),
 };
@@ -735,6 +955,11 @@ for (const result of results)
   console.log(
     `${result.kind}: event ${result.eventAfterResponseMs} ms, socket closed ${result.socketClosedAfterResponseMs} ms after the response`,
   );
-console.log(`Retry worst case: ${retry?.worstCaseMs ?? "not measured"} ms.`);
+for (const cost of idleCosts)
+  console.log(`Idle ${cost.cron}: ${cost.queries} D1 queries, ${cost.outboxQueries} on the auth event outbox.`);
+console.log(
+  `Retry: delivered ${retry?.deliveredAfterFailureMs ?? "never"} ms after the failure, worst case ${retry?.worstCaseMs ?? "not measured"} ms.`,
+);
+console.log(`Overlap: ${overlap?.successfulDeliveries ?? "not measured"} delivery when both crons run.`);
 console.log(`Report: ${join(OUT, "report.json")}`);
 if (!passed) process.exitCode = 1;

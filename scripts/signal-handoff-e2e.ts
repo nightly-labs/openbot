@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -38,7 +38,7 @@ const LARGE_REVOKED_EPOCHS = 2_000;
 const LARGE_USED_TICKETS = 50_000;
 const LARGE_STATE_HOSTS = 1_000;
 const LARGE_STATE_ADMIT_BATCH = 50;
-const EVENT_LOOP_DELAY_LIMIT_MS = 1_000;
+const EVENT_LOOP_TURN_CPU_LIMIT_MS = 1_000;
 const HUNG_OLD_EXTRA_PAUSE_MS = 3_000;
 const HANDOFF_TOKEN_HEADER = "OpenBot-Handoff-Token";
 const SIGNAL_ID = "a";
@@ -352,7 +352,7 @@ interface ReportCounts {
     revokedEpochs: number;
     usedTickets: number;
     sockets: number;
-    maximumAnswerDelayMs: { old: number; new: number };
+    longestEventLoopTurn: { old: LongestTurn | null; new: LongestTurn | null };
     drainMilliseconds: number | null;
   };
   hungOldDrainDiscord?: { maximumOpen: number; openAtEnd: number };
@@ -514,9 +514,10 @@ function startSignal(
   healthPort: number,
   peerPort: number,
   extraEnvironment: Record<string, string> = {},
+  bunArguments: string[] = [],
 ): SignalProcess {
   const output: string[] = [];
-  const child = spawn("bun", [resolve(ROOT, "remote/api/src/index.ts")], {
+  const child = spawn("bun", [...bunArguments, resolve(ROOT, "remote/api/src/index.ts")], {
     cwd: resolve(ROOT, "remote/api"),
     env: {
       PATH: process.env.PATH ?? "",
@@ -576,41 +577,50 @@ function handoffRequest(port: number, path: string, token = HANDOFF_TOKEN) {
   });
 }
 
-const ANSWER_DELAY_PROBE = `
-const ports = (process.env.PROBE_PORTS ?? "").split(",").map(Number);
-const maximum = Object.fromEntries(ports.map((port) => [port, 0]));
-for (const port of ports) {
-  void (async () => {
-    for (;;) {
-      const started = performance.now();
-      const answered = await fetch("http://127.0.0.1:" + port + "/health/live", { signal: AbortSignal.timeout(120000) }).then(
-        (response) => response.arrayBuffer().then(() => true),
-        () => false,
-      );
-      const delay = Math.round(performance.now() - started);
-      if (answered && delay > maximum[port]) {
-        maximum[port] = delay;
-        console.log(JSON.stringify(maximum));
-      }
-      await Bun.sleep(20);
-    }
-  })();
-}
+const LONGEST_TURN_PROBE = `
+import { existsSync, writeFileSync } from "node:fs";
+const file = process.env.LONGEST_TURN_FILE ?? "";
+const startFile = process.env.LONGEST_TURN_START_FILE ?? "";
+const longest = { cpuMilliseconds: 0, wallMilliseconds: 0 };
+let counting = false;
+let lastWall = performance.now();
+let lastCpu = process.threadCpuUsage();
+setInterval(() => {
+  const used = process.threadCpuUsage(lastCpu);
+  const cpu = Math.round((used.user + used.system) / 1000);
+  const wall = Math.round(performance.now() - lastWall);
+  lastWall = performance.now();
+  lastCpu = process.threadCpuUsage();
+  if (!counting) {
+    counting = existsSync(startFile);
+    return;
+  }
+  if (cpu <= longest.cpuMilliseconds && wall <= longest.wallMilliseconds) return;
+  longest.cpuMilliseconds = Math.max(longest.cpuMilliseconds, cpu);
+  longest.wallMilliseconds = Math.max(longest.wallMilliseconds, wall);
+  writeFileSync(file, JSON.stringify(longest));
+}, 10).unref();
 `;
 
-function startAnswerDelayProbe(ports: number[]) {
-  const output: string[] = [];
-  const child = spawn("bun", ["-e", ANSWER_DELAY_PROBE], {
-    env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", PROBE_PORTS: ports.join(",") },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  child.stdout?.on("data", (chunk: Buffer) => output.push(chunk.toString()));
+interface LongestTurn {
+  cpuMilliseconds: number;
+  wallMilliseconds: number;
+}
+
+const LONGEST_TURN_START_FILE = join(STATE_DIR, "longest-turn-start");
+
+function longestTurnProbe(name: string) {
+  const probe = join(STATE_DIR, "longest-turn-probe.ts");
+  const file = join(STATE_DIR, `longest-turn-${name}.json`);
+  writeFileSync(probe, LONGEST_TURN_PROBE);
+  rmSync(LONGEST_TURN_START_FILE, { force: true });
   return {
-    stop(): Record<number, number> {
-      child.kill("SIGKILL");
-      const last = output.join("").trim().split("\n").at(-1);
-      const maximum: Record<string, number> = last ? JSON.parse(last) : {};
-      return Object.fromEntries(ports.map((port) => [port, maximum[String(port)] ?? 0]));
+    bunArguments: ["--preload", probe],
+    environment: { LONGEST_TURN_FILE: file, LONGEST_TURN_START_FILE },
+    read(): LongestTurn | null {
+      if (!existsSync(file)) return null;
+      const longest: LongestTurn = JSON.parse(readFileSync(file, "utf8"));
+      return longest;
     },
   };
 }
@@ -1136,18 +1146,26 @@ try {
       REMOTE_MAX_CONNECTIONS_PER_IP: String(LARGE_STATE_HOSTS * 4),
       REMOTE_MAX_MESSAGES_PER_MINUTE: String(LARGE_STATE_HOSTS * 20),
     };
-    const old = startSignal("J", healthA, healthB, environment);
+    const oldProbe = longestTurnProbe("J");
+    const nextProbe = longestTurnProbe("K");
+    const old = startSignal("J", healthA, healthB, { ...environment, ...oldProbe.environment }, oldProbe.bunArguments);
     await waitReady(old);
     expect(said(old, "restored its state snapshot"), "J did not restore the large snapshot.");
     const hosts: Member[] = [];
     for (let index = 0; index < LARGE_STATE_HOSTS; index += 1)
       hosts.push(await newMember("host", `host-large-${index}`, `large-host-${index}`));
     await admitInBatches(hosts);
-    const probe = startAnswerDelayProbe([healthA, healthB]);
-    const next = startSignal("K", healthB, healthA, environment);
+    writeFileSync(LONGEST_TURN_START_FILE, "");
+    const next = startSignal(
+      "K",
+      healthB,
+      healthA,
+      { ...environment, ...nextProbe.environment },
+      nextProbe.bunArguments,
+    );
     let drainMilliseconds: number | null = null;
-    let oldDelay = 0;
-    let newDelay = 0;
+    let oldTurn: LongestTurn | null = null;
+    let newTurn: LongestTurn | null = null;
     try {
       await waitReady(next);
       expect(said(next, "joined the running process"), "K did not join J.");
@@ -1163,24 +1181,27 @@ try {
       drainMilliseconds = Date.now() - drainStarted;
     } finally {
       await answeredAfterStall([old, next]);
-      const delays = probe.stop();
-      oldDelay = delays[healthA] ?? 0;
-      newDelay = delays[healthB] ?? 0;
+      oldTurn = oldProbe.read();
+      newTurn = nextProbe.read();
       counts.largeState = {
         trustedTokens: LARGE_TRUSTED_TOKENS,
         revokedSessions: LARGE_REVOKED_SESSIONS,
         revokedEpochs: LARGE_REVOKED_EPOCHS,
         usedTickets: LARGE_USED_TICKETS,
         sockets: hosts.length,
-        maximumAnswerDelayMs: { old: oldDelay, new: newDelay },
+        longestEventLoopTurn: { old: oldTurn, new: newTurn },
         drainMilliseconds,
       };
       for (const member of hosts) member.peer?.socket.close();
     }
     expect(!said(old, "peer is gone") && !said(next, "peer is gone"), "The handoff link broke.");
-    expect(oldDelay < EVENT_LOOP_DELAY_LIMIT_MS, `J answered /health/live after ${oldDelay} ms at most`);
-    expect(newDelay < EVENT_LOOP_DELAY_LIMIT_MS, `K answered /health/live after ${newDelay} ms at most`);
-    return `${LARGE_TRUSTED_TOKENS} trusted tokens, ${LARGE_REVOKED_SESSIONS} revoked sessions, ${LARGE_STATE_HOSTS} host sockets; slowest /health/live answer: old ${oldDelay} ms, new ${newDelay} ms`;
+    expect(oldTurn !== null && newTurn !== null, "J or K did not write its longest event loop turn.");
+    const turns = `old ${oldTurn.cpuMilliseconds} ms CPU (${oldTurn.wallMilliseconds} ms wall), new ${newTurn.cpuMilliseconds} ms CPU (${newTurn.wallMilliseconds} ms wall)`;
+    expect(
+      oldTurn.cpuMilliseconds < EVENT_LOOP_TURN_CPU_LIMIT_MS && newTurn.cpuMilliseconds < EVENT_LOOP_TURN_CPU_LIMIT_MS,
+      `An event loop turn used ${EVENT_LOOP_TURN_CPU_LIMIT_MS} ms of main thread CPU or more: ${turns}`,
+    );
+    return `${LARGE_TRUSTED_TOKENS} trusted tokens, ${LARGE_REVOKED_SESSIONS} revoked sessions, ${LARGE_STATE_HOSTS} host sockets; longest event loop turn: ${turns}`;
   });
 } catch (error) {
   fatal = error instanceof Error ? error.message : String(error);

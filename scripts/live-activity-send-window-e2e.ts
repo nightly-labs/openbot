@@ -14,6 +14,13 @@ import {
 } from "@openbot/team-client/live-activity-seal";
 import { Effect } from "effect";
 import { openSealedLiveActivity } from "../apps/mobile/src/features/live-activity/model/live-activity-open";
+import {
+  decodeLiveActivityRegistrations,
+  HOST_REGISTRATION_LIFETIME_MS,
+  type LiveActivityHostView,
+  type LiveActivityRegistrationState,
+  LiveActivityRemovals,
+} from "../apps/mobile/src/features/live-activity/model/live-activity-removals";
 import { LiveActivityPushService, LiveActivitySendFailure } from "../src/main/live-activity-push";
 
 const HARNESS = resolve(import.meta.dirname, "../apps/auth-api/scripts/live-activity-relay-harness.ts");
@@ -41,11 +48,12 @@ interface ApnsRequest {
   pushType: string;
   event: string;
   props: ShownProps | null;
+  host: string | null;
 }
 
 const requests: ApnsRequest[] = [];
 const failNext = new Map<string, number>();
-const openKeys = new Map<string, LiveActivityKeys[]>();
+const openKeys = new Map<string, { serverId: string; keys: LiveActivityKeys }[]>();
 const waiters = new Set<() => void>();
 
 function shownProps(props: unknown): ShownProps | null {
@@ -57,21 +65,22 @@ function shownProps(props: unknown): ShownProps | null {
   };
 }
 
-function openProps(token: string, contentState: unknown): ShownProps | null {
-  if (!isDynamicRecord(contentState) || typeof contentState.props !== "string") return null;
+function openProps(token: string, contentState: unknown): { props: ShownProps | null; host: string | null } {
+  const unopened = { props: null, host: null };
+  if (!isDynamicRecord(contentState) || typeof contentState.props !== "string") return unopened;
   const outer = JSON.parse(contentState.props);
-  if (!isDynamicRecord(outer) || typeof outer.sealed !== "string" || !outer.sealed) return null;
+  if (!isDynamicRecord(outer) || typeof outer.sealed !== "string" || !outer.sealed) return unopened;
   const sealed = outer.sealed;
-  for (const keys of openKeys.get(token) ?? []) {
+  for (const { serverId, keys } of openKeys.get(token) ?? []) {
     const opened = openSealedLiveActivity(
       sealed,
       encodeLiveActivityBytes(keys.seal),
       encodeLiveActivityBytes(keys.tag),
     );
     if (!opened) continue;
-    return shownProps(JSON.parse(opened));
+    return { props: shownProps(JSON.parse(opened)), host: serverId };
   }
-  return null;
+  return unopened;
 }
 
 const apns = Bun.serve({
@@ -90,7 +99,7 @@ const apns = Bun.serve({
       priority: Number(request.headers.get("apns-priority")),
       pushType: request.headers.get("apns-push-type") ?? "",
       event: String(aps.event),
-      props: openProps(token, aps["content-state"]),
+      ...openProps(token, aps["content-state"]),
     });
     wake();
     if (status === 200) return new Response(null, { status });
@@ -265,7 +274,7 @@ class FixtureHost {
 
   register(sessionId: string, token: string): void {
     const secret = randomBytes(LIVE_ACTIVITY_SECRET_BYTES);
-    openKeys.set(token, [...(openKeys.get(token) ?? []), liveActivityKeys(secret)]);
+    openKeys.set(token, [...(openKeys.get(token) ?? []), { serverId: this.serverId, keys: liveActivityKeys(secret) }]);
     this.service.register(
       sessionId,
       {
@@ -290,14 +299,14 @@ class FixtureHost {
     );
   }
 
-  async burst(changes: number): Promise<string> {
+  async burst(changes: number, label = "Step"): Promise<string> {
     const ids = [...this.working.keys()];
     let last = "";
     for (let index = 1; index <= changes; index += 1) {
       const agentId = ids[index % ids.length] ?? "";
       const agent = this.working.get(agentId);
       if (!agent) continue;
-      agent.task = `Step ${index}`;
+      agent.task = `${label} ${index}`;
       last = agent.task;
       this.changed(agentId);
       await Bun.sleep(BURST_GAP_MS);
@@ -314,8 +323,10 @@ function shownTexts(request: ApnsRequest | undefined): string[] {
   return request?.props?.texts ?? [];
 }
 
-function mostSendsInOneWindow(token: string): number {
-  const sent = sentTo(token).filter((request) => request.status === 200 && request.priority === 5);
+function mostSendsInOneWindow(token: string, since = 0): number {
+  const sent = sentTo(token).filter(
+    (request) => request.status === 200 && request.priority === 5 && request.at >= since,
+  );
   return Math.max(
     0,
     ...sent.map(
@@ -338,6 +349,19 @@ interface BurstMeasure {
   trailingShows: string[];
 }
 
+interface PhoneRetryRules {
+  offline: { pending: number; calls: number };
+  returnedOnline: { gone: number; timerFirst: string | null };
+  timerRetryAfterMs: number;
+  timerRetryResult: string;
+  expiredBefore: number;
+  expiredCalls: number;
+  offlineAfterExpiry: number;
+  pendingAfterAll: readonly string[];
+  removedServerCalls: number;
+  signedOut: LiveActivityRegistrationState;
+}
+
 interface SentRequest {
   status: number;
   event: string;
@@ -349,11 +373,19 @@ const measurements: {
   oneHostTwoThreads?: BurstMeasure;
   signedInAgain?: { changes: number; sends: number; sendsBetweenRegistrationAndWindowEnd: number };
   twoHostsOnePhone?: {
-    note: string;
     changesPerHost: number;
-    mostSendsInOneWindow: number;
-    sendsAfterBurstStart: number;
+    failedRemoveSaved: LiveActivityRegistrationState;
+    beforeRetry: { mostSendsInOneWindow: number; sendsFromOldHost: number };
+    afterRetry: {
+      retryAfterRestartMs: number;
+      savedAfterRetry: LiveActivityRegistrationState;
+      mostSendsInOneWindow: number;
+      sendsFromOldHost: number;
+      sendsFromNewHost: number;
+    };
+    removeCalls: { serverId: string; atMs: number; result: string }[];
   };
+  phoneRetryRules?: PhoneRetryRules;
   endWith503?: {
     first: SentRequest;
     retry: SentRequest;
@@ -425,32 +457,252 @@ async function signedInAgain() {
   );
 }
 
+class PhoneStorage {
+  saved = "{}";
+  load(): LiveActivityRegistrationState {
+    return decodeLiveActivityRegistrations(JSON.parse(this.saved));
+  }
+  save(state: LiveActivityRegistrationState): void {
+    this.saved = JSON.stringify(state);
+    wake();
+  }
+}
+
+interface RemoveCall {
+  serverId: string;
+  at: number;
+  result: "removed" | "connection dropped" | "http/404";
+}
+
+class FakeHostLink {
+  readonly calls: RemoveCall[] = [];
+  readonly refuse = new Map<string, number>();
+  readonly gone = new Set<string>();
+
+  constructor(readonly removeOnHost: (serverId: string) => void) {}
+
+  remove = (serverId: string): Promise<void> => {
+    const refusals = this.refuse.get(serverId) ?? 0;
+    const at = Date.now();
+    if (refusals > 0) {
+      this.refuse.set(serverId, refusals - 1);
+      this.calls.push({ serverId, at, result: "connection dropped" });
+      wake();
+      return Promise.reject(new Error("The connection to the server dropped."));
+    }
+    if (this.gone.has(serverId)) {
+      this.calls.push({ serverId, at, result: "http/404" });
+      wake();
+      return Promise.reject(Object.assign(new Error("The server request failed."), { reference: "http/404" }));
+    }
+    this.removeOnHost(serverId);
+    this.calls.push({ serverId, at, result: "removed" });
+    wake();
+    return Promise.resolve();
+  };
+
+  to(serverId: string): RemoveCall[] {
+    return this.calls.filter((call) => call.serverId === serverId);
+  }
+}
+
+function sentBy(token: string, host: FixtureHost, since: number): ApnsRequest[] {
+  return sentTo(token).filter((request) => request.host === host.serverId && request.at >= since);
+}
+
 async function twoHostsOnePhone() {
+  const sessions = new Map([
+    [staleHost.serverId, { host: staleHost, sessionId: "session-stale" }],
+    [activeHost.serverId, { host: activeHost, sessionId: "session-active" }],
+  ]);
+  const link = new FakeHostLink((serverId) => {
+    const session = sessions.get(serverId);
+    session?.host.service.remove(session.sessionId);
+  });
+  const storage = new PhoneStorage();
+  const servers = new Set(sessions.keys());
+  const view: LiveActivityHostView = { known: servers, online: servers, retryNow: true };
+  let phone = new LiveActivityRemovals({ storage, remove: link.remove });
+  await phone.observe(view);
+
+  phone.register(staleHost.serverId);
   staleHost.register("session-stale", SHARED);
+  await requestNumber(SHARED, 1, STEP_DEADLINE_MS);
+
+  link.refuse.set(staleHost.serverId, 1);
+  phone.register(activeHost.serverId);
   activeHost.register("session-active", SHARED);
+  await until(() => link.to(staleHost.serverId)[0], "The first remove request to the old host", STEP_DEADLINE_MS);
+  const failedRemoveSaved = await until(
+    () => {
+      const saved = storage.load();
+      return saved.hosts.some((host) => host.serverId === staleHost.serverId && host.attempts === 1)
+        ? saved
+        : undefined;
+    },
+    "The saved failed removal",
+    STEP_DEADLINE_MS,
+  );
+  await phone.observe({ known: servers, online: new Set([activeHost.serverId]), retryNow: false });
+  check(
+    "a failed remove is saved on the phone with the old host as pending",
+    failedRemoveSaved.hosts.some(
+      (host) => host.serverId === staleHost.serverId && host.removing && host.retryAt > Date.now(),
+    ) && failedRemoveSaved.hosts.some((host) => host.serverId === activeHost.serverId && !host.removing),
+    failedRemoveSaved,
+  );
+
   await requestNumber(SHARED, 2, STEP_DEADLINE_MS);
   const started = Date.now();
   await Promise.all([staleHost.burst(BURST_CHANGES), activeHost.burst(BURST_CHANGES)]);
-  await requestNumber(SHARED, 4, STEP_DEADLINE_MS);
-  const most = mostSendsInOneWindow(SHARED);
-  measurements.twoHostsOnePhone = {
-    note: "A host keeps the registration of a phone that moved to another server until the phone removes it or 12 h pass.",
-    changesPerHost: BURST_CHANGES,
-    mostSendsInOneWindow: most,
-    sendsAfterBurstStart: sentTo(SHARED).filter((request) => request.at >= started).length,
+  await until(
+    () => (sentBy(SHARED, staleHost, started)[0] && sentBy(SHARED, activeHost, started)[0] ? true : undefined),
+    "The trailing sends of both hosts before the retry",
+    STEP_DEADLINE_MS,
+  );
+  const beforeRetry = {
+    mostSendsInOneWindow: mostSendsInOneWindow(SHARED),
+    sendsFromOldHost: sentBy(SHARED, staleHost, started).length,
   };
-  check("two hosts with one phone token send at most one update each per window", most <= 2, { most });
+  check(
+    "before the retry the old host still sends to the phone (the case that the retry fixes)",
+    beforeRetry.sendsFromOldHost > 0,
+    beforeRetry,
+  );
+
+  phone.dispose();
+  const restartedAt = Date.now();
+  phone = new LiveActivityRemovals({ storage, remove: link.remove });
+  await phone.observe(view);
+  const retry = link.to(staleHost.serverId)[1];
+  const savedAfterRetry = storage.load();
+  check(
+    "after an app restart the phone retries the saved removal at once and the old host confirms it",
+    retry?.result === "removed" &&
+      retry.at - restartedAt < 5_000 &&
+      phone.pending().length === 0 &&
+      savedAfterRetry.hosts.every((host) => host.serverId === activeHost.serverId && !host.removing),
+    { retry, pending: phone.pending(), savedAfterRetry },
+  );
+
+  const retriedAt = Date.now();
+  const lastActive = sentBy(SHARED, activeHost, 0).length;
+  await Promise.all([staleHost.burst(BURST_CHANGES, "Again"), activeHost.burst(BURST_CHANGES, "Again")]);
+  await until(
+    () => sentBy(SHARED, activeHost, 0)[lastActive],
+    "The next send of the active host after the retry",
+    STEP_DEADLINE_MS,
+  );
+  const afterRetry = {
+    retryAfterRestartMs: (retry?.at ?? restartedAt) - restartedAt,
+    savedAfterRetry,
+    mostSendsInOneWindow: mostSendsInOneWindow(SHARED, retriedAt),
+    sendsFromOldHost: sentBy(SHARED, staleHost, retriedAt).length,
+    sendsFromNewHost: sentBy(SHARED, activeHost, retriedAt).length,
+  };
+  measurements.twoHostsOnePhone = {
+    changesPerHost: BURST_CHANGES,
+    failedRemoveSaved,
+    beforeRetry,
+    afterRetry,
+    removeCalls: link.calls.map((call) => ({
+      serverId: call.serverId,
+      atMs: call.at - started,
+      result: call.result,
+    })),
+  };
+  check(
+    "after the retry the old host sends nothing and the phone gets at most one send per window",
+    afterRetry.sendsFromOldHost === 0 && afterRetry.sendsFromNewHost > 0 && afterRetry.mostSendsInOneWindow <= 1,
+    afterRetry,
+  );
+  phone.dispose();
 }
 
-let passed = false;
-try {
-  await Promise.all([
-    streamedTurn(oneThread, ONE_THREAD, "oneHostOneThread"),
-    streamedTurn(twoThreads, TWO_THREADS, "oneHostTwoThreads"),
-    signedInAgain(),
-    twoHostsOnePhone(),
+async function phoneRetryRules() {
+  const removed: string[] = [];
+  const link = new FakeHostLink((serverId) => removed.push(serverId));
+  const storage = new PhoneStorage();
+  let offset = 0;
+  const phone = new LiveActivityRemovals({ storage, remove: link.remove, now: () => Date.now() + offset });
+  const all = new Set([
+    "server-offline",
+    "server-gone",
+    "server-removed",
+    "server-expired",
+    "server-timer",
+    "server-new",
   ]);
+  await phone.observe({ known: all, online: new Set(), retryNow: true });
+  for (const serverId of all) phone.register(serverId);
+  link.gone.add("server-gone");
+  link.refuse.set("server-timer", 1);
+  link.refuse.set("server-expired", Number.POSITIVE_INFINITY);
+  phone.register("server-new");
+  const offlinePending = phone.pending().length;
+  const offlineCalls = link.calls.length;
 
+  const online = new Set(["server-gone", "server-timer", "server-expired", "server-new"]);
+  await phone.observe({ known: all, online, retryNow: false });
+  const timerFailed = link.to("server-timer")[0];
+  const goneCalls = link.to("server-gone").length;
+
+  const known = new Set([...all].filter((serverId) => serverId !== "server-removed"));
+  await phone.observe({ known, online, retryNow: false });
+
+  const timerRetry = await until(
+    () => link.to("server-timer")[1],
+    "The timer retry of a failed remove",
+    RETRY_DEADLINE_MS,
+  );
+
+  const expiredBefore = link.to("server-expired").length;
+  offset += HOST_REGISTRATION_LIFETIME_MS;
+  await phone.observe({ known, online: new Set([...online, "server-offline"]), retryNow: true });
+  const expiredCalls = link.to("server-expired").length;
+  const offlineAfterReturn = link.to("server-offline");
+  const pending = phone.pending();
+  phone.clear();
+  const signedOut = storage.load();
+
+  const rules: PhoneRetryRules = {
+    offline: { pending: offlinePending, calls: offlineCalls },
+    returnedOnline: { gone: goneCalls, timerFirst: timerFailed?.result ?? null },
+    timerRetryAfterMs: timerRetry.at - (timerFailed?.at ?? timerRetry.at),
+    timerRetryResult: timerRetry.result,
+    expiredBefore,
+    expiredCalls,
+    offlineAfterExpiry: offlineAfterReturn.length,
+    pendingAfterAll: pending,
+    removedServerCalls: link.to("server-removed").length,
+    signedOut,
+  };
+  measurements.phoneRetryRules = rules;
+  check(
+    "the phone does not send a remove while the host is offline, and sends it at once when the host is online",
+    offlinePending === 5 && offlineCalls === 0 && timerFailed?.result === "connection dropped",
+    rules,
+  );
+  check("a 404 answer stops the retries for that host", goneCalls === 1 && !pending.includes("server-gone"), rules);
+  check(
+    "a server that is no longer in the list of the phone is dropped without a request",
+    rules.removedServerCalls === 0 && !pending.includes("server-removed"),
+    rules,
+  );
+  check(
+    "a failed remove is retried by the backoff timer while the app stays open",
+    rules.timerRetryAfterMs >= 14_000 && timerRetry.result === "removed",
+    rules,
+  );
+  check(
+    "a removal stops when the host registration has expired (12 h after the last register)",
+    expiredBefore >= 1 && expiredCalls === expiredBefore && rules.offlineAfterExpiry === 0 && pending.length === 0,
+    rules,
+  );
+  check("sign-out deletes the saved removals", signedOut.hosts.length === 0, signedOut);
+}
+
+async function urgentThenEnd() {
   const beforeApproval = sentTo(ONE_THREAD).length;
   const windowStart = sentTo(ONE_THREAD).at(-1)?.at ?? Date.now();
   oneThread.approvals.push("agent-a");
@@ -514,6 +766,17 @@ try {
     measurements.endWith503.routeStatuses.join() === "503,204" && measurements.endWith503.workerFailureLogs === 1,
     measurements.endWith503,
   );
+}
+
+let passed = false;
+try {
+  await Promise.all([
+    streamedTurn(oneThread, ONE_THREAD, "oneHostOneThread").then(urgentThenEnd),
+    streamedTurn(twoThreads, TWO_THREADS, "oneHostTwoThreads"),
+    signedInAgain(),
+    twoHostsOnePhone(),
+    phoneRetryRules(),
+  ]);
 
   const pushTypes = new Set(requests.map((request) => request.pushType));
   check("every APNs request is a liveactivity push", pushTypes.size === 1 && pushTypes.has("liveactivity"), [

@@ -19,9 +19,10 @@ export function OpenBotHostedServers() {
         server, and you can connect to your team from another device.
       </p>
       <p>
-        A new hosted server can start on a virtual server that OpenBot rents from Leaseweb. The privacy notice names two
-        locations: Amsterdam, and near Washington, D.C. for a purchase in US dollars or Brazilian reais, with Amsterdam
-        as the fallback. When no Leaseweb server is free, the server starts in a boat sandbox, as before.
+        A new hosted server can start on a virtual server that OpenBot rents from Leaseweb or Contabo. The privacy
+        notice names the locations: Amsterdam and Germany, and near Washington, D.C. for a purchase in US dollars or
+        Brazilian reais, with Amsterdam and Germany as the fallback. When no such server is free, the server starts in a
+        boat sandbox, as before.
       </p>
       <p>
         The server provides a place for OpenBot to run; it doesn’t include AI model access. You connect a provider
@@ -77,10 +78,10 @@ export function OpenBotHostedServers() {
 
       <h2>What Happens When You’re Not Using the Server?</h2>
       <p>
-        A Leaseweb server runs all the time: it does not stop after the last use. When no Leaseweb machine is free, the
-        server starts in a boat sandbox, as before. That sandbox does not need to stay active when nobody is using it.
-        After a period of inactivity, it stops but keeps its data. It starts again when someone connects, and it can
-        wake shortly before a scheduled routine so the routine runs at the right time.
+        A Leaseweb or Contabo server runs all the time: it does not stop after the last use. When no such machine is
+        free, the server starts in a boat sandbox, as before. That sandbox does not need to stay active when nobody is
+        using it. After a period of inactivity, it stops but keeps its data. It starts again when someone connects, and
+        it can wake shortly before a scheduled routine so the routine runs at the right time.
       </p>
       <p>
         Messages and webhooks wake the sandbox too. When someone mentions OpenBot or messages it in Slack, Discord or

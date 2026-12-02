@@ -670,6 +670,8 @@ export const messages = {
   "mobile.chat.context.label": "컨텍스트 {percent} 사용",
   "mobile.chat.context.labelEstimated": "컨텍스트 약 {percent} 사용",
   "mobile.chat.context.labelCompacting": "컨텍스트 압축 중",
+  "mobile.chat.context.labelUnknown": "컨텍스트 크기를 아직 알 수 없음",
+  "mobile.chat.context.unknown": "컨텍스트 크기는 다음 답장 후에 표시됩니다.",
   "mobile.chat.context.title": "컨텍스트",
   "mobile.chat.context.percent": "{percent} 사용",
   "mobile.chat.context.tokens": "토큰 {used} / {total}",
@@ -688,4 +690,5 @@ export const messages = {
   "mobile.chat.context.noAuto": "이 에이전트는 컨텍스트를 압축하지 않아요.",
   "mobile.chat.context.lastCompaction": "마지막 압축: 토큰 {before} → {after}",
   "mobile.chat.context.unavailable": "이 채팅은 지금 컨텍스트를 보고하지 않습니다.",
+  "mobile.chat.liveVoice.sendNow": "지금 보내기",
 } as const satisfies PartialTranslation<typeof source>;

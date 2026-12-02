@@ -103,8 +103,9 @@ export class RequestTimeoutError extends Error {
   constructor(
     readonly providerName: string,
     readonly method: string,
+    message = `${providerName} request timed out: ${method}`,
   ) {
-    super(`${providerName} request timed out: ${method}`);
+    super(message);
   }
 }
 

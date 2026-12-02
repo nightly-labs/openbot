@@ -131,6 +131,7 @@ export interface ProviderAccountStatus {
   email: string | null;
   state: ProviderAccountState;
   message: string | null;
+  usesApiKey?: boolean;
   models?: AgentModelOption[];
 }
 
@@ -144,6 +145,7 @@ export function isProviderAccountStatus(value: unknown): value is ProviderAccoun
     isNullableBoundedString(value.email, INPUT_LIMITS.email) &&
     isBoundedString(value.state, INPUT_LIMITS.identifier) &&
     isNullableBoundedString(value.message, INPUT_LIMITS.messageText) &&
+    (value.usesApiKey === undefined || typeof value.usesApiKey === "boolean") &&
     (value.models === undefined || (Array.isArray(value.models) && value.models.every(isAgentModelOption)))
   );
 }

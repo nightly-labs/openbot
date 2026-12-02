@@ -111,6 +111,37 @@ a PR that is behind `main` can merge when it has no merge conflict.
    with the checks in "While you wait", not only after CI fails.
 6. Answer each open human review thread. Do not resolve a thread that
    another person opened before you answer it.
+7. `OSV-Scanner` (workflow `Vulnerability scan`) runs on a PR only when a
+   `bun.lock`, a `package.json`, `osv-scanner.toml` or the workflow changes.
+   It fails only on an advisory with CVSS 7.0 or more that the PR adds. An
+   advisory that is already on `main` does not fail the PR: the daily scan
+   tracks it in an issue. When the job fails, fix it in this PR.
+   1. Fix only the advisories in the job summary table: the PR adds them. Do
+      not fix the advisories that are already on `main` in this PR. Run the
+      scanner version of `.github/workflows/vulnerability-scan.yml` locally
+      with `scan source --recursive --config osv-scanner.toml` to see the
+      installed and fixed versions, and scan again after each fix.
+   2. Update to a fixed version in the same major version. Change a direct
+      dependency in its `package.json`. For a package that pins the version
+      exactly, add a nested override in the root `package.json`
+      (`"<parent>": { "<package>": "<version>" }`). Do not add a global
+      override that moves a consumer to another major version. The new
+      version must be older than `minimumReleaseAge` in `bunfig.toml`.
+   3. Do not edit `bun.lock` by hand: Bun can drop the entries instead of
+      resolving them again. Run `bun install`. When it refuses a version that
+      the lockfile already has because the version is younger than
+      `minimumReleaseAge`, add that package to `minimumReleaseAgeExcludes` for
+      that one install only, then restore `bunfig.toml`.
+   4. Run `rm -rf node_modules && bun install --frozen-lockfile`, and check
+      the installed version in each place.
+   5. When the fix is only in a major version that the consumers do not
+      allow, read how they call the package. When no consumer uses the
+      vulnerable path, add `[[IgnoredVulns]]` to `osv-scanner.toml` with the
+      advisory `id`, `ignoreUntil` (at most 3 months), and a `reason` that
+      names the consumers and the path that they use. When a consumer uses
+      the vulnerable path, stop and ask the user.
+   6. When the package ships in the app, add a `### Security` item to
+      `changelog.d/<branch>.md`.
 
 Never weaken or skip a test to make CI green.
 
@@ -121,7 +152,8 @@ Merge only when all of these are true on the same head SHA:
 - `gh pr view <pr> --json mergeStateStatus,reviewDecision,statusCheckRollup`
   shows `mergeStateStatus` `CLEAN`. `DIRTY` means a merge conflict: go back
   to Gate 4, step 5.
-- `Check` and `NorbiAI review` are success.
+- `Check` and `NorbiAI review` are success. `OSV-Scanner` is success, or it
+  did not run because the PR does not change dependencies.
 - No `P0` or `P1` finding remains, and no conversation is open.
 
 Then merge:

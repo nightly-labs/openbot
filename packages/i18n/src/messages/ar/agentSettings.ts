@@ -120,6 +120,7 @@ export const messages = {
   "agentSettings.backupModels.ask": "السؤال قبل التبديل",
   "agentSettings.backupModels.order": "الترتيب",
   "agentSettings.backupModels.listLabel": "النماذج الاحتياطية بالترتيب",
+  "agentSettings.backupModels.position": "النموذج الاحتياطي {position}",
   "agentSettings.backupModels.empty": "لم يُضبط ترتيب. يعرض {name} كل نموذج متاح.",
   "agentSettings.backupModels.add": "إضافة نموذج احتياطي",
   "agentSettings.backupModels.moveUp": "نقل {model} لأعلى",

@@ -121,12 +121,12 @@ async function purchaseStartsOnThePoolOrOnBoat() {
   const tokens = new Map<string, string>();
   let added = 0;
   const machine = async (
-    id: number,
+    id: number | `contabo:${number}`,
     product: string,
     location: string,
     state: { ready?: boolean; seenAt?: number | null; removed?: boolean } = { ready: true },
   ) => {
-    const hostId = `leaseweb:${id}`;
+    const hostId = typeof id === "number" ? `leaseweb:${id}` : id;
     const token = randomToken();
     tokens.set(hostId, token);
     added += 1;
@@ -273,7 +273,7 @@ async function purchaseStartsOnThePoolOrOnBoat() {
     "a start on boat alerts the operator once, with the plan, the currency, the server and the reason",
     alertsAbout("eur-2").length === 1 &&
       alertsAbout("eur-2")[0] ===
-        "⛵ **Boat start** · standard server · eur · eur-2 · no ready VPS02 in AMS-01, FRA-01",
+        "⛵ **Boat start** · standard server · eur · eur-2 · no ready VPS02 in AMS-01, FRA-01, CEU-01",
     alerts,
   );
   check(
@@ -323,6 +323,18 @@ async function purchaseStartsOnThePoolOrOnBoat() {
     "a euro purchase uses a ready machine in FRA-01 when AMS-01 has none",
     row("eur-pro-fra")?.operator_host === fraPro && sandboxOf("eur-pro-fra").length === 0,
     row("eur-pro-fra"),
+  );
+
+  const contaboPro = await machine("contabo:202512345", "VPS03", "CEU-01");
+  await purchase("contabo-eur", "pro", "eur");
+  const contaboAssignment = await poll(contaboPro);
+  check(
+    "a euro purchase uses a ready Contabo machine in CEU-01 when AMS-01 and FRA-01 have none, and the machine gets its server",
+    row("contabo-eur")?.operator_host === contaboPro &&
+      sandboxOf("contabo-eur").length === 0 &&
+      contaboAssignment.state === "assigned" &&
+      contaboAssignment.serverId === "contabo-eur",
+    { row: row("contabo-eur"), state: contaboAssignment.state },
   );
 
   const starter = await machine(1009, "VPS01", "AMS-01");
@@ -470,7 +482,9 @@ async function purchaseStartsOnThePoolOrOnBoat() {
     alerts,
   );
 
-  const unsigned = ["eur-1", "usd-2", "usd-pro", "eur-pro-fra", serversOn(starter)[0]?.server_id].map(String);
+  const unsigned = ["eur-1", "usd-2", "usd-pro", "eur-pro-fra", "contabo-eur", serversOn(starter)[0]?.server_id].map(
+    String,
+  );
   const boatBefore = events("provisioned", "boat").length;
   const alertsBefore = alerts.length;
   const before = await tick(t0 + 3 * MINUTE);

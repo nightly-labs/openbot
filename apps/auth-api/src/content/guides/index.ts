@@ -15,10 +15,12 @@ import { IsOpenBotOpenSource } from "./is-openbot-open-source";
 import { OpenBot101 } from "./openbot-101";
 import { OpenBotHostedServers } from "./openbot-hosted-servers";
 import { OpenBotMarketplace } from "./openbot-marketplace";
+import { UpgradeOpenBotHostedServer } from "./upgrade-openbot-hosted-server";
 import { WhatAreAIAgents } from "./what-are-ai-agents";
 import { WtfIsOpenBot } from "./wtf-is-openbot";
 
 export const GUIDE_BODIES: Readonly<Record<string, ArticleBody>> = {
+  "upgrade-openbot-hosted-server": UpgradeOpenBotHostedServer,
   "is-openbot-open-source": IsOpenBotOpenSource,
   "fix-agent-errors": FixAgentErrors,
   "ai-agent-workflows": AIAgentWorkflows,

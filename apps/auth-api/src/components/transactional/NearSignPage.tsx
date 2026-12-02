@@ -35,7 +35,7 @@ export function NearSignPage(props: { lang: string; text: NearSignText }) {
     setState({ step: "working", request });
     runNearSignature(request, props.text.passkeyName).then(
       (data) => {
-        const returnUrl = nearReturnUrl(request, data);
+        const returnUrl = nearReturnUrl(request, data, new URL(window.location.href));
         setState({ step: "done", request, returnUrl });
         window.location.assign(returnUrl);
       },

@@ -148,6 +148,20 @@ export function nearSignText(t: AppTranslate) {
 
 export type NearSignText = ReturnType<typeof nearSignText>;
 
+export function nearSignedText(t: AppTranslate) {
+  return {
+    pageTitle: t("sitePage.nearSign.pageTitle"),
+    eyebrow: t("sitePage.nearSign.eyebrow"),
+    sending: t("sitePage.nearSign.loading"),
+    receivedTitle: t("sitePage.nearSign.doneTitle"),
+    receivedBody: t("status.agent.nearSignatureReceived"),
+    unknownTitle: t("sitePage.nearSign.invalidTitle"),
+    unknownBody: t("status.agent.nearSignatureUnknown"),
+  };
+}
+
+export type NearSignedText = ReturnType<typeof nearSignedText>;
+
 const EMAIL_MARKER = "";
 
 export function reportSiteText(t: AppTranslate) {

@@ -18,7 +18,7 @@ import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settin
 import { type CreditMoveHighlight, useCreditMoveHighlight } from "@/features/settings/model/credit-move-highlight";
 import { formatMinorMoney } from "@/features/settings/model/credit-pack-look";
 import { useCreditsState } from "@/features/settings/model/credits";
-import { offerCurrency, useStoreOffers } from "@/features/settings/model/store-offers";
+import { localCurrency } from "@/features/settings/model/local-currency";
 import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
 import { useText } from "@/shared/lib/text";
 
@@ -30,7 +30,6 @@ export function CreditsSettingsScreen() {
   const { t, errorMessage } = useText();
   const signedIn = useMobileSession().session !== null;
   const credits = useCreditsState();
-  const offers = useStoreOffers();
   const storedHighlight = useCreditMoveHighlight((state) => state.highlight);
   const clearHighlight = useCreditMoveHighlight((state) => state.clear);
   const highlight = storedHighlight && Date.now() - storedHighlight.at < HIGHLIGHT_MAX_AGE_MS ? storedHighlight : null;
@@ -86,7 +85,7 @@ export function CreditsSettingsScreen() {
   return (
     <SettingsContent>
       <BalanceHero state={state} highlight={highlight} onHighlightDone={clearHighlight} />
-      <CreditActions state={state} offers={offers} />
+      <CreditActions state={state} />
     </SettingsContent>
   );
 }
@@ -144,9 +143,9 @@ function ActionIcon({ icon: Icon }: { icon: LucideIcon }) {
   );
 }
 
-function CreditActions({ state, offers }: { state: CreditsState; offers: boolean }) {
+function CreditActions({ state }: { state: CreditsState }) {
   const { t, format } = useText();
-  const currency = offerCurrency(offers, state.currencies, state.currency);
+  const currency = localCurrency(state.currencies, state.currency);
   const first = creditStopAt(CREDIT_PACK_INDEXES[0] ?? 0, currency);
   const best = Math.max(...CREDIT_PACK_INDEXES.map((index) => creditStopAt(index, currency).discount));
   const billing = useRefreshedMobileFeature(useMobileSession().session?.apiUrl ?? "", "billing");
@@ -163,9 +162,7 @@ function CreditActions({ state, offers }: { state: CreditsState; offers: boolean
           })}
           onPress={() => router.push("/settings/credits-buy")}
         >
-          <Typography.Paragraph>
-            {offers ? t("mobile.settings.billing.offers.credits") : t("mobile.settings.offers.creditPacks")}
-          </Typography.Paragraph>
+          <Typography.Paragraph>{t("mobile.settings.offers.creditPacks")}</Typography.Paragraph>
         </SettingsRow>
       ) : null}
       {owned.length > 0 ? (

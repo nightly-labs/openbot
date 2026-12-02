@@ -33,9 +33,10 @@ import {
   type NearWalletState,
   type NearWalletStatus,
 } from "@openbot/contracts/ipc";
+import type { NearWalletSigningPage, NearWalletSigningReturn } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, registerSecretValue, toLogValue } from "@openbot/logging";
-import { Duration, Effect, Exit, Fiber, Result, Scope, Semaphore } from "effect";
+import { Context, Duration, Effect, Exit, Fiber, Result, Scope, Semaphore } from "effect";
 import {
   type NearPaymentPlan,
   type NearPaymentRequest,
@@ -56,6 +57,14 @@ import {
 import type { NearOwner, NearStoredPayment, NearWalletRecord, NearWalletStore } from "./near-wallet-store";
 
 const logger = createOpenBotLogger("near-wallet");
+
+export interface NearMemberSigning {
+  opened: () => void;
+}
+
+export const NearMemberSigning = Context.Reference<NearMemberSigning | null>("openbot/NearMemberSigning", {
+  defaultValue: () => null,
+});
 
 const GRANT_DAYS = 30;
 const DAY_MS = 24 * 60 * 60_000;
@@ -206,22 +215,38 @@ export class NearWalletService implements NearWallet {
   }).bind(this);
 
   readonly create = Effect.fn("NearWallet.create")(function* (this: NearWalletService, input: NearWalletCreateInput) {
-    if (this.#disposed) return this.status();
+    yield* this.#startCreate(input);
+    return this.status();
+  }).bind(this);
+
+  readonly createAndWait = Effect.fn("NearWallet.createAndWait")(function* (
+    this: NearWalletService,
+    input: NearWalletCreateInput,
+  ) {
+    const steps = yield* this.#startCreate(input);
+    if (steps) yield* Fiber.await(steps);
+    return this.status();
+  }).bind(this);
+
+  readonly #startCreate = Effect.fn("NearWallet.startCreate")(function* (
+    this: NearWalletService,
+    input: NearWalletCreateInput,
+  ) {
+    if (this.#disposed) return null;
     const record = this.#store.read();
     if (!this.#gatewayOwner(record)) {
       this.#error = sourceText("error.connector.nearSignIn");
       this.#emitStatus();
-      return this.status();
+      return null;
     }
     if (record.wallet?.grant?.active) {
       this.#error = sourceText("error.connector.nearWalletExists");
       this.#emitStatus();
-      return this.status();
+      return null;
     }
     this.#error = null;
-    yield* Effect.forkIn(this.#ownerStep(this.#create(input)), this.#scope);
-    return this.status();
-  }).bind(this);
+    return yield* Effect.forkIn(this.#ownerStep(this.#create(input)), this.#scope);
+  });
 
   readonly setBudget = Effect.fn("NearWallet.setBudget")(function* (this: NearWalletService, dailyBudgetUsd: string) {
     return yield* this.#ownerStep(
@@ -270,8 +295,10 @@ export class NearWalletService implements NearWallet {
     this.#emitStatus();
     return yield* this.#ownerStep(
       Effect.gen({ self: this }, function* () {
-        const intent = yield* this.#generate({ type: "agent_freeze", agent_id: wallet.agentId });
-        yield* this.#signAndSubmit("freeze", intent, sourceText("status.agent.nearSummaryFreeze"), null);
+        const intent = yield* this.#generate({ type: "agent_freeze", agent_id: wallet.agentId }).pipe(
+          Effect.catchIf(refusedWithCode("wallet_already_frozen"), () => Effect.succeed(null)),
+        );
+        if (intent) yield* this.#signAndSubmit("freeze", intent, sourceText("status.agent.nearSummaryFreeze"), null);
       }),
     );
   }).bind(this);
@@ -281,8 +308,11 @@ export class NearWalletService implements NearWallet {
       Effect.gen({ self: this }, function* () {
         const wallet = this.#store.read().wallet;
         if (!wallet) return yield* nearFailure(sourceText("error.connector.nearNoWallet"));
-        const intent = yield* this.#generate({ type: "agent_unfreeze", agent_id: wallet.agentId });
-        yield* this.#signAndSubmit("unfreeze", intent, sourceText("status.agent.nearSummaryUnfreeze"), null);
+        const intent = yield* this.#generate({ type: "agent_unfreeze", agent_id: wallet.agentId }).pipe(
+          Effect.catchIf(refusedWithCode("wallet_already_unfrozen"), () => Effect.succeed(null)),
+        );
+        if (intent)
+          yield* this.#signAndSubmit("unfreeze", intent, sourceText("status.agent.nearSummaryUnfreeze"), null);
         yield* this.#store.update((record) =>
           record.wallet ? { ...record, wallet: { ...record.wallet, frozen: false } } : record,
         );
@@ -399,6 +429,10 @@ export class NearWalletService implements NearWallet {
 
   receiveSignature(nonce: string, data: string): boolean {
     return this.#signing.receive(nonce, data);
+  }
+
+  signingPage(returnTo: NearWalletSigningReturn): NearWalletSigningPage | null {
+    return this.#signing.page(returnTo);
   }
 
   readonly disconnect = Effect.fn("NearWallet.disconnect")(function* (this: NearWalletService) {
@@ -821,9 +855,14 @@ export class NearWalletService implements NearWallet {
     owner: NearOwner | null,
     requestId: string | null,
   ) {
+    const member = yield* NearMemberSigning;
     this.#signingState = { action: request.action, requestId };
     this.#emitStatus();
-    return yield* nearCall(() => this.#signing.sign(request, owner)).pipe(
+    const opened = () => {
+      this.#emitStatus();
+      member?.opened();
+    };
+    return yield* nearCall(() => this.#signing.sign(request, owner, member === null, opened)).pipe(
       Effect.ensuring(
         Effect.sync(() => {
           this.#signingState = null;
@@ -1334,6 +1373,10 @@ function depositAssets(tokens: TokenView[]): NearDepositAsset[] {
 
 function grantFingerprint(token: string): string {
   return createHash("sha256").update(token).digest("hex").slice(0, 32);
+}
+
+function refusedWithCode(code: string): (error: NearOperationError) => boolean {
+  return (error) => error.cause instanceof AgentApiError && error.cause.code === code;
 }
 
 function isRefusal(error: AgentApiError): boolean {

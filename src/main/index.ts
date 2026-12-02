@@ -97,6 +97,7 @@ import { customAgentIpcHandlers } from "./ipc/custom-agent-handlers";
 import { customProviderIpcHandlers } from "./ipc/custom-provider-handlers";
 import { registerIpcGroups } from "./ipc/define-ipc-group";
 import { dynamicIslandIpcHandlers } from "./ipc/dynamic-island-handlers";
+import { emailIpcHandlers } from "./ipc/email-handlers";
 import { eventsIpcHandlers } from "./ipc/events-handlers";
 import { githubConnectorIpcHandlers } from "./ipc/github-connector-handlers";
 import { hostAdminIpcHandlers } from "./ipc/host-admin-handlers";
@@ -205,6 +206,7 @@ import { macShipItDirectory, shipItInstallInProgress } from "./update-install-gu
 import { UPDATE_INSTALL_TIMEOUT_MS } from "./update-service";
 import { setInitialWindowGlass, setWindowAppearance } from "./window-appearance";
 import { placeWindowButtons } from "./window-buttons";
+import { configureWindowsGpu, windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
 import { clearEarlierWindowsNotifications } from "./windows-notification-history";
 import { restartOutsideWindowsPackage } from "./windows-package-restart";
 
@@ -436,6 +438,7 @@ configureLinuxGpu({
   ownsInstance: hasSingleInstanceLock,
   server: hostedServer !== null || serverMode !== null,
 });
+const windowsGpu = configureWindowsGpu({ ownsInstance: hasSingleInstanceLock });
 const appVariant = readAppVariant(process.env.OPENBOT_APP_VARIANT, app.isPackaged);
 const appIconPath = resolveAppIconPath({
   variant: appVariant,
@@ -568,6 +571,7 @@ const {
   forwardAttachmentImportProgress,
   forwardInstanceTransferUploadProgress,
   forwardOwnerTransfersChanged,
+  forwardExtensionSignInRequestsChanged,
 } = createRendererForwarders({
   getMainWindow: () => windowHolder.current,
   getChatWindows: () => windows.getChatWindows(),
@@ -688,6 +692,7 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
   if (process.platform !== "win32") return;
   window.on("query-session-end", () => {
     systemSessionEnding = true;
+    windowsGpu.setSessionEnding(true);
     isQuitting = true;
     if (systemSessionEndFlushStarted) return;
     systemSessionEndFlushStarted = true;
@@ -703,6 +708,7 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
   window.hookWindowMessage(WM_ENDSESSION, (wParam) => {
     if (quitStarted || !systemSessionEnding || wParam.some((byte) => byte !== 0)) return;
     systemSessionEnding = false;
+    windowsGpu.setSessionEnding(false);
     systemSessionEndFlushStarted = false;
     isQuitting = false;
     services?.updater.resume();
@@ -710,6 +716,7 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
   window.on("session-end", () => {
     recordExit("session_end");
     systemSessionEnding = true;
+    windowsGpu.setSessionEnding(true);
     isQuitting = true;
     quitStarted = true;
     hideExceptionErrorBox();
@@ -732,6 +739,8 @@ function registerIpcHandlers({
   signInRelayClient,
   localSignInPages,
   relayedMessagingInstalls,
+  relayedNearSignatures,
+  nearSigningPageOrigin,
   providerRuntimes,
   providerCredentials,
   messaging,
@@ -849,6 +858,7 @@ function registerIpcHandlers({
   workflows,
   workflowGitHub,
   crm,
+  email,
   routineResults,
 }: ApplicationServices): void {
   const getDialogParent = () => windows.getChatWindows().find((window) => window.isFocused()) ?? windowHolder.current;
@@ -960,7 +970,13 @@ function registerIpcHandlers({
     }),
     ...githubConnectorIpcHandlers({ githubConnector, remoteServers, openExternal: openLink }),
     ...linkAccountIpcHandlers({ linkAccount }),
-    ...nearWalletIpcHandlers({ nearWallet }),
+    ...nearWalletIpcHandlers({
+      nearWallet,
+      remoteServers,
+      relayedSignatures: relayedNearSignatures,
+      signingPageOrigin: nearSigningPageOrigin,
+      openExternal: openLink,
+    }),
     ...onePasswordConnectorIpcHandlers({ onePasswordConnector, remoteServers }),
     ...bitwardenConnectorIpcHandlers({ bitwardenConnector, remoteServers }),
     ...passwordManagersIpcHandlers({ passwordManagers, remoteServers, openExternal: openLink }),
@@ -1045,6 +1061,7 @@ function registerIpcHandlers({
       translate: language.translate,
     }),
     ...crmIpcHandlers({ crm, remoteServers }),
+    ...emailIpcHandlers({ email, remoteServers }),
     ...routineResultIpcHandlers({ routineResults, remoteServers }),
     ...channelMemoryIpcHandlers({ service, remoteServers }),
     ...channelRoutineIpcHandlers({ service, remoteServers }),
@@ -1418,10 +1435,20 @@ function takeRendererDeepLink(link: DeepLink | null): RendererDeepLink | null {
 function receiveNearSignature(link: Extract<DeepLink, { kind: "near-signature" }>): void {
   const current = services;
   if (!current) return;
-  if (!current.nearWallet.receiveSignature(link.nonce, link.data)) {
-    logger.warn("A NEAR signature link was not accepted: no signature of this run waits for it.");
+  if (current.nearWallet.receiveSignature(link.nonce, link.data)) {
+    showMainWindowAfterSignature();
     return;
   }
+  void Effect.runPromise(current.relayedNearSignatures.forward(link.nonce, link.data)).then(
+    (accepted) => {
+      if (accepted) showMainWindowAfterSignature();
+      else logger.warn("A NEAR signature link was not accepted: no signature of this run waits for it.");
+    },
+    (error: unknown) => logger.warn("A NEAR signature could not be sent to the server.", { cause: toLogValue(error) }),
+  );
+}
+
+function showMainWindowAfterSignature(): void {
   const window = windowHolder.current;
   if (window && !window.isDestroyed()) showMainWindow(window);
 }
@@ -1590,6 +1617,21 @@ if (!hasSingleInstanceLock) {
         quitting: () => quitStarted,
       });
       services = built;
+      windowsGpu.onSoftwareRestart({
+        whenIdle: () => {
+          const pending = built.updater.getStatus().idleRestart;
+          if (pending && !pending.error) return;
+          try {
+            built.idleRestart.request("relaunch");
+          } catch (error) {
+            logger.warn("The restart on the CPU could not be scheduled.", toLogValue(error));
+          }
+        },
+        now: () => {
+          if (app.isPackaged) relaunchApp(app, [...process.argv.slice(1), ...windowsGpuRelaunchArguments()]);
+          app.quit();
+        },
+      });
       performance.mark("openbot:services-built");
       placeWindowButtons(BrowserWindow.getAllWindows());
       if (app.isPackaged && !serverMode && !hostedServer && !localServerChild) {
@@ -1723,6 +1765,7 @@ if (!hasSingleInstanceLock) {
       built.vault.onChanged(forwardVaultState);
       remoteServers.on("changed", forwardServers);
       forwardOwnerTransferReloads(remoteServers, built.centralAuth, forwardOwnerTransfersChanged);
+      built.centralAuth.on("extensionSignInRequestsChanged", forwardExtensionSignInRequestsChanged);
       remoteServers.on("agent", (serverId, event, bufferedLive) => {
         forwardAgentEvent(serverId, event, bufferedLive);
       });

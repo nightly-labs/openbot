@@ -33,6 +33,7 @@ interface AccountLiveChange {
 
 export interface AccountLiveStore {
   changed(changes: readonly AccountLiveChange[], bookmark: string | null): Effect.Effect<ReadonlySet<string>>;
+  signInRequests(userId: string): Effect.Effect<void>;
 }
 
 export function accountLiveNamespace(bindings: AccountLiveBindings): DurableObjectNamespace<AccountLive> | null {
@@ -67,6 +68,14 @@ function changedUser(
   );
 }
 
+function signInRequestsChanged(namespace: DurableObjectNamespace<AccountLive>, userId: string): Effect.Effect<void> {
+  return Effect.tryPromise(() => namespace.get(namespace.idFromName(userId)).signInRequests()).pipe(
+    Effect.timeout(ACCOUNT_LIVE_CHANGE_LIMIT),
+    Effect.asVoid,
+    Effect.catch(() => Effect.sync(() => console.error("Account live sign-in notice failed."))),
+  );
+}
+
 export function accountLiveStore(bindings: AccountLiveBindings): AccountLiveStore | null {
   const namespace = accountLiveNamespace(bindings);
   if (!namespace) return null;
@@ -77,6 +86,7 @@ export function accountLiveStore(bindings: AccountLiveBindings): AccountLiveStor
         ([userId, topics]) => changedUser(namespace, userId, [...topics], bookmark),
         { concurrency: ACCOUNT_LIVE_CHANGE_CONCURRENCY },
       ).pipe(Effect.map((delivered) => new Set(delivered.filter((userId) => userId !== null)))),
+    signInRequests: (userId) => signInRequestsChanged(namespace, userId),
   };
 }
 

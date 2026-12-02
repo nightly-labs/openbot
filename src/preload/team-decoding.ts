@@ -1,3 +1,4 @@
+import { BILLING_PLAN_IDS } from "@openbot/contracts/billing";
 import { parseCustomServerPlan } from "@openbot/contracts/custom-server-plans";
 import {
   type DirectConversationPage,
@@ -5,6 +6,7 @@ import {
   type DirectConversationSnapshot,
   type DirectMessage,
   type DirectThreadSummary,
+  HOSTED_SERVER_START_STEPS,
   type HostedServerIssue,
   type HostedServerStart,
   type HostStatus,
@@ -509,8 +511,12 @@ function decodeHostedIssue(value: unknown): HostedServerIssue | null {
 function decodeHostedStart(value: unknown): HostedServerStart | null {
   if (value === null) return null;
   const start = decodeRecord(value, "hosted start");
-  const { step } = start;
-  if (step !== "machine" && step !== "restore" && step !== "openbot" && step !== "provider_limit")
-    throw new Error("Invalid hostedStart.");
-  return { step, startedAt: requiredNumber(start, "startedAt") };
+  const { step, movingTo } = start;
+  if (!isOneOf(HOSTED_SERVER_START_STEPS, step)) throw new Error("Invalid hostedStart.");
+  if (movingTo !== undefined && !isOneOf(BILLING_PLAN_IDS, movingTo)) throw new Error("Invalid hostedStart.");
+  return {
+    step,
+    startedAt: requiredNumber(start, "startedAt"),
+    ...(movingTo === undefined ? {} : { movingTo }),
+  };
 }

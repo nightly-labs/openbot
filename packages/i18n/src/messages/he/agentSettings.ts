@@ -94,6 +94,7 @@ export const messages = {
   "agentSettings.backupModels.ask": "לשאול לפני המעבר",
   "agentSettings.backupModels.order": "סדר",
   "agentSettings.backupModels.listLabel": "מודלי גיבוי, לפי הסדר",
+  "agentSettings.backupModels.position": "מודל גיבוי {position}",
   "agentSettings.backupModels.empty": "לא נקבע סדר. {name} מציע כל מודל זמין.",
   "agentSettings.backupModels.add": "הוספת מודל גיבוי",
   "agentSettings.backupModels.moveUp": "הזזת {model} למעלה",

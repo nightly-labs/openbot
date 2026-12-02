@@ -690,6 +690,8 @@ export const messages = {
   "mobile.chat.context.label": "Contexto lleno al {percent}",
   "mobile.chat.context.labelEstimated": "Contexto lleno aproximadamente al {percent}",
   "mobile.chat.context.labelCompacting": "Compactando el contexto",
+  "mobile.chat.context.labelUnknown": "Tamaño del contexto aún desconocido",
+  "mobile.chat.context.unknown": "El tamaño del contexto aparece después de la próxima respuesta.",
   "mobile.chat.context.title": "Contexto",
   "mobile.chat.context.percent": "Lleno al {percent}",
   "mobile.chat.context.tokens": "{used} de {total} tokens",
@@ -708,4 +710,5 @@ export const messages = {
   "mobile.chat.context.noAuto": "Este agente no compacta su contexto.",
   "mobile.chat.context.lastCompaction": "Última compactación: {before} → {after} tokens",
   "mobile.chat.context.unavailable": "Este chat no informa de su contexto ahora.",
+  "mobile.chat.liveVoice.sendNow": "Enviar ahora",
 } as const satisfies PartialTranslation<typeof source>;

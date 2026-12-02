@@ -313,6 +313,7 @@ export function createWebWorkspace(
     reads: {},
   });
   const [stepLines, setStepLines] = createSignal<TurnStepLines>({});
+  const [extensionSignInNotices, setExtensionSignInNotices] = createSignal(0);
   let generation = 0;
   let restartCapable = false;
   let selectedId: string | null = null;
@@ -2299,6 +2300,7 @@ export function createWebWorkspace(
           if (!live) hostPresence.lost();
         },
         presence: hostPresence.accept,
+        signInRequests: () => setExtensionSignInNotices((count) => count + 1),
       }) ?? null;
     const pageFocus = () => setPageFocused(!document.hidden && document.hasFocus());
     const focus = () => {
@@ -2353,6 +2355,7 @@ export function createWebWorkspace(
   return {
     state,
     stepLines,
+    extensionSignInNotices,
     hostViews,
     shownAgents,
     profiles,

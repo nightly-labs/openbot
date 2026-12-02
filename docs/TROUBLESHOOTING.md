@@ -106,6 +106,21 @@ agent dock above other apps can still move OpenBot to XWayland (see below).
 - If OpenBot stops at each start, start it with `OPENBOT_DISABLE_GPU=1` to always render on the CPU.
   This value also turns off WebGL.
 
+## OpenBot stops after a GPU driver reset on Windows
+
+On Windows, a GPU driver reset (for example a LiveKernelEvent 141 in Reliability Monitor) stops the
+OpenBot GPU process. OpenBot starts it again, and the agents and routines continue. The window can be
+empty or flicker for a moment. Earlier versions closed all of OpenBot after a few of these stops
+("GPU process isn't usable. Goodbye." in the log).
+
+When the GPU process stops 6 times in 30 minutes, or 10 times in 60 seconds, OpenBot shows "OpenBot
+restarts when the agents are idle". When no work runs, it restarts and renders on the CPU until the
+next start. OpenBot saves no file for this: the next start uses the GPU again. Click "Restart now" to
+restart at once, or "Cancel restart" to stay on the GPU. If the GPU process still stops 10 times in 60
+seconds after that, OpenBot restarts on the CPU at once. If it also stops 10 times in 60 seconds on the
+CPU, OpenBot quits. A GPU process that stops while OpenBot quits or Windows shuts down
+does not count.
+
 ## OpenBot does not start on Linux when the monitor is off
 
 On Wayland, Chromium waits until a monitor is on before it opens a window. When OpenBot starts and

@@ -298,7 +298,16 @@ export function HostedCurrencySelect(props: HostedCurrencySelectProps) {
   );
 }
 
+export interface HostedPlanAction {
+  label: string;
+  primary: boolean;
+  disabled: boolean;
+  badge?: string | undefined;
+  loadingLabel?: string | undefined;
+}
+
 interface HostedServerPlansProps {
+  action?: ((plan: HostedServerPlanId) => HostedPlanAction) | undefined;
   plans: readonly HostedServerPlan[];
   billing: HostedServerBilling;
   currency: HostedCurrency;
@@ -393,22 +402,35 @@ export function HostedServerPlans(props: HostedServerPlansProps) {
               <div class="hosted-plan-head">
                 <h3 class="hosted-plan-name">{t(PLAN_TEXT[plan.id].name)}</h3>
                 <Show
-                  when={!plan.soldOut}
-                  fallback={<Badge variant="outline">{t("settings.hostedServers.plan.soldOut")}</Badge>}
+                  when={!props.action}
+                  fallback={
+                    <Show when={props.action?.(plan.id).badge}>
+                      {(badge) => (
+                        <Badge class="hosted-plan-badge" variant="outline">
+                          {badge()}
+                        </Badge>
+                      )}
+                    </Show>
+                  }
                 >
                   <Show
-                    when={work()}
-                    fallback={
-                      <Show when={recommended()}>
-                        <Badge class="hosted-plan-badge" variant="outline">
-                          {t("settings.hostedServers.plan.recommended")}
-                        </Badge>
-                      </Show>
-                    }
+                    when={!plan.soldOut}
+                    fallback={<Badge variant="outline">{t("settings.hostedServers.plan.soldOut")}</Badge>}
                   >
-                    <span class="hosted-plan-bundle">
-                      {t("server.add.license.bundle", { percent: LICENSE_BUNDLE_DISCOUNT_PERCENT })}
-                    </span>
+                    <Show
+                      when={work()}
+                      fallback={
+                        <Show when={recommended()}>
+                          <Badge class="hosted-plan-badge" variant="outline">
+                            {t("settings.hostedServers.plan.recommended")}
+                          </Badge>
+                        </Show>
+                      }
+                    >
+                      <span class="hosted-plan-bundle">
+                        {t("server.add.license.bundle", { percent: LICENSE_BUNDLE_DISCOUNT_PERCENT })}
+                      </span>
+                    </Show>
                   </Show>
                 </Show>
               </div>
@@ -438,9 +460,11 @@ export function HostedServerPlans(props: HostedServerPlansProps) {
                       <span class="hosted-plan-billed-total">
                         {t("server.add.billedYearly", { price: price(monthly() * 12) })}
                       </span>
-                      <span class="hosted-plan-saving">
-                        {t("server.add.yearlySaving", { amount: price((regular() - monthly()) * 12) })}
-                      </span>
+                      <Show when={regular() > monthly()}>
+                        <span class="hosted-plan-saving">
+                          {t("server.add.yearlySaving", { amount: price((regular() - monthly()) * 12) })}
+                        </span>
+                      </Show>
                     </Show>
                   </p>
                 )}
@@ -451,17 +475,36 @@ export function HostedServerPlans(props: HostedServerPlansProps) {
                   {licenseIncluded()}
                 </Show>
               </p>
-              <Button
-                class="hosted-plan-choose"
-                variant={recommended() ? "default" : "secondary"}
-                fullWidth
-                loading={props.pendingPlan === plan.id}
-                loadingLabel={t("settings.hostedServers.creating")}
-                disabled={props.disabled || plan.soldOut || props.pendingPlan != null || !fits()}
-                onClick={() => props.onChoose(plan.id)}
+              <Show
+                when={props.action?.(plan.id)}
+                fallback={
+                  <Button
+                    class="hosted-plan-choose"
+                    variant={recommended() ? "default" : "secondary"}
+                    fullWidth
+                    loading={props.pendingPlan === plan.id}
+                    loadingLabel={t("settings.hostedServers.creating")}
+                    disabled={props.disabled || plan.soldOut || props.pendingPlan != null || !fits()}
+                    onClick={() => props.onChoose(plan.id)}
+                  >
+                    {t("server.add.choosePlan", { plan: t(PLAN_TEXT[plan.id].name) })}
+                  </Button>
+                }
               >
-                {t("server.add.choosePlan", { plan: t(PLAN_TEXT[plan.id].name) })}
-              </Button>
+                {(action) => (
+                  <Button
+                    class="hosted-plan-choose"
+                    variant={action().primary ? "default" : "secondary"}
+                    fullWidth
+                    loading={props.pendingPlan === plan.id}
+                    loadingLabel={action().loadingLabel}
+                    disabled={props.disabled || action().disabled || props.pendingPlan != null}
+                    onClick={() => props.onChoose(plan.id)}
+                  >
+                    {action().label}
+                  </Button>
+                )}
+              </Show>
               <ul class="hosted-plan-facts">
                 <li>
                   <Server aria-hidden="true" />

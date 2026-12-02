@@ -12,6 +12,10 @@ export const messages = {
   "error.billing.storageUnavailable": "Ta pamięć nie jest dostępna dla tego serwera.",
   "error.billing.storagePaymentFailed":
     "Płatność za pamięć nie powiodła się. Zaktualizuj metodę płatności i spróbuj ponownie.",
+  "error.billing.planChangeUnavailable": "Ta zmiana planu nie jest dostępna dla tego serwera.",
+  "error.billing.planPaymentFailed":
+    "Płatność za nowy plan nie powiodła się. Zaktualizuj metodę płatności i spróbuj ponownie.",
+  "error.billing.planQuoteExpired": "Cena się zmieniła. Sprawdź nową cenę i spróbuj ponownie.",
   "error.billing.licenseExists": "To konto ma już licencję. Zamiast tego zmień liczbę jej użytkowników.",
   "error.billing.licenseCurrency": "Licencja musi używać waluty Twoich innych planów.",
   "error.billing.planCurrency": "Nowy plan musi używać waluty Twoich innych planów.",

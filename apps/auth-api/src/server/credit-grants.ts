@@ -4,6 +4,7 @@ import { isOneOf } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import { type AccountAnalytics, NO_ACCOUNT_ANALYTICS } from "./account-analytics";
 import { type BillingError, type BillingOperationError, billingCall } from "./billing-errors";
+import { ledgerTenthsSql } from "./credit-balance-snapshots";
 
 export function welcomeGrantId(userId: string): string {
   return `${WELCOME_SOURCE}:${userId}`;
@@ -31,17 +32,15 @@ function gmailInboxSql(email: string): string {
     THEN replace(substr(${email}, 1, ${plus} - 1), '.', '') || '@gmail.com' END`;
 }
 
-function welcomeInboxTakenSql(userParam: string): string {
+function welcomeInboxTakenSql(userParam: string, emailParam: string): string {
   return `EXISTS (
-    SELECT 1 FROM credit_welcome_inboxes w
-      JOIN (SELECT ${gmailInboxSql("e")} AS inbox FROM (SELECT lower(email) AS e FROM users WHERE id = ${userParam})) u
-        ON w.inbox = u.inbox
-     WHERE w.user_id <> ${userParam}
+    SELECT 1 FROM credit_welcome_inboxes WHERE inbox = ${gmailInboxSql(emailParam)} AND user_id <> ${userParam}
   )`;
 }
 
 export interface CreditGrantsOptions {
   database: D1Database;
+  billing: D1Database;
   now: () => number;
   analytics?: AccountAnalytics;
 }
@@ -73,6 +72,11 @@ interface LicenseRow {
 
 interface DueGrantRow {
   grant_id: string;
+}
+
+interface WelcomeUser {
+  userId: string;
+  email: string;
 }
 
 function addUtcMonths(at: number, months: number): number {
@@ -171,11 +175,13 @@ export function creditExpiring(
 
 export class CreditGrants {
   readonly #database: D1Database;
+  readonly #billing: D1Database;
   readonly #now: () => number;
   readonly #analytics: AccountAnalytics;
 
   constructor(options: CreditGrantsOptions) {
     this.#database = options.database;
+    this.#billing = options.billing;
     this.#now = options.now;
     this.#analytics = options.analytics ?? NO_ACCOUNT_ANALYTICS;
   }
@@ -192,37 +198,46 @@ export class CreditGrants {
              FROM licenses l
             WHERE l.status = 'active' AND l.current_period_end > ?1
               AND (?2 IS NULL OR l.stripe_subscription_id = ?2)
-              AND NOT EXISTS (
-                SELECT 1 FROM credit_grants g
-                 WHERE g.source = 'license:' || l.stripe_subscription_id AND g.expires_at > ?1
-              )
-            ORDER BY l.current_period_end
-            LIMIT ?3`,
+              AND EXISTS (SELECT 1 FROM users WHERE id = l.user_id)
+            ORDER BY l.current_period_end`,
         )
-        .bind(now, subscriptionId, ISSUE_BATCH)
+        .bind(now, subscriptionId)
         .all<LicenseRow>(),
     );
+    if (licenses.results.length === 0) return 0;
+    const granted = yield* billingCall(() =>
+      this.#billing
+        .prepare(
+          `SELECT DISTINCT source FROM credit_grants
+            WHERE source IN (SELECT 'license:' || value FROM json_each(?1)) AND expires_at > ?2`,
+        )
+        .bind(JSON.stringify(licenses.results.map((license) => license.stripe_subscription_id)), now)
+        .all<{ source: string }>(),
+    );
+    const grantedSources = new Set(granted.results.map((row) => row.source));
+    const due = licenses.results
+      .filter((license) => !grantedSources.has(licenseSource(license.stripe_subscription_id)))
+      .slice(0, ISSUE_BATCH);
     let issued = 0;
-    for (const license of licenses.results) {
+    for (const license of due) {
       const slot = licenseCreditSlot(license.current_period_end, license.billing_interval, now);
       if (!slot) continue;
       const source = licenseSource(license.stripe_subscription_id);
       const grantId = `${source}:${slot.startsAt}`;
       const [inserted] = yield* billingCall(() =>
-        this.#database.batch([
-          this.#database
+        this.#billing.batch([
+          this.#billing
             .prepare(
               `INSERT INTO credit_grants(
                  grant_id, user_id, server_id, credits_tenths, remaining_tenths, source, starts_at, expires_at,
                  created_at
                )
                SELECT ?1, ?2, NULL, ?3, ?3, ?4, ?5, ?6, ?7
-                WHERE EXISTS (SELECT 1 FROM users WHERE id = ?2)
-                  AND NOT EXISTS (SELECT 1 FROM credit_grants WHERE source = ?4 AND expires_at > ?7)
+                WHERE NOT EXISTS (SELECT 1 FROM credit_grants WHERE source = ?4 AND expires_at > ?7)
                ON CONFLICT(grant_id) DO NOTHING`,
             )
             .bind(grantId, license.user_id, licenseGrantTenths(license), source, slot.startsAt, slot.expiresAt, now),
-          this.#database
+          this.#billing
             .prepare(
               `INSERT INTO credit_ledger(
                  entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
@@ -250,42 +265,68 @@ export class CreditGrants {
     this: CreditGrants,
     userId: string,
   ): Effect.fn.Return<boolean, Failure> {
-    const grantId = welcomeGrantId(userId);
+    const user = yield* this.#welcomeUser(userId);
+    if (!user) return false;
     const known = yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare(
           `SELECT CASE WHEN EXISTS (SELECT 1 FROM credit_grants WHERE grant_id = ?1) THEN 1
-                       WHEN ${welcomeInboxTakenSql("?2")} THEN 1
+                       WHEN ${welcomeInboxTakenSql("?2", "?3")} THEN 1
                        ELSE 0 END AS closed`,
         )
-        .bind(grantId, userId)
+        .bind(welcomeGrantId(userId), userId, user.email)
         .first<{ closed: number }>(),
     );
     if (known?.closed) return false;
-    return yield* this.issueWelcome(userId);
+    return yield* this.#issueWelcome(user);
   }).bind(this);
+
+  #welcomeUser(userId: string): Effect.Effect<WelcomeUser | null, Failure> {
+    return billingCall(() =>
+      this.#database
+        .prepare("SELECT lower(email) AS email FROM users WHERE id = ?1")
+        .bind(userId)
+        .first<{ email: string }>(),
+    ).pipe(Effect.map((row) => (row ? { userId, email: row.email } : null)));
+  }
 
   readonly issueWelcome = Effect.fn("CreditGrants.issueWelcome")(function* (
     this: CreditGrants,
     userId: string,
   ): Effect.fn.Return<boolean, Failure> {
+    const user = yield* this.#welcomeUser(userId);
+    return user ? yield* this.#issueWelcome(user) : false;
+  }).bind(this);
+
+  readonly #issueWelcome = Effect.fn("CreditGrants.issueWelcomeTo")(function* (
+    this: CreditGrants,
+    { userId, email }: WelcomeUser,
+  ): Effect.fn.Return<boolean, Failure> {
     const grantId = welcomeGrantId(userId);
     const now = this.#now();
     const [inserted] = yield* billingCall(() =>
-      this.#database.batch([
-        this.#database
+      this.#billing.batch([
+        this.#billing
           .prepare(
             `INSERT INTO credit_grants(
                grant_id, user_id, server_id, credits_tenths, remaining_tenths, source, scope, starts_at, expires_at,
                created_at
              )
              SELECT ?1, ?2, NULL, ?3, ?3, ?4, 'welcome', ?5, ?6, ?5
-              WHERE EXISTS (SELECT 1 FROM users WHERE id = ?2) AND NOT ${welcomeInboxTakenSql("?2")}
+              WHERE NOT ${welcomeInboxTakenSql("?2", "?7")}
              ON CONFLICT(grant_id) DO NOTHING
              RETURNING grant_id`,
           )
-          .bind(grantId, userId, WELCOME_TENTHS, WELCOME_SOURCE, now, WELCOME_ENDS_AT),
-        this.#database
+          .bind(grantId, userId, WELCOME_TENTHS, WELCOME_SOURCE, now, WELCOME_ENDS_AT, email),
+        this.#billing
+          .prepare(
+            `INSERT OR IGNORE INTO credit_welcome_inboxes(inbox, user_id, created_at)
+             SELECT inbox, ?2, ?3 FROM (SELECT ${gmailInboxSql("?4")} AS inbox)
+              WHERE inbox IS NOT NULL
+                AND EXISTS (SELECT 1 FROM credit_grants WHERE grant_id = ?1 AND source = 'welcome' AND created_at = ?3)`,
+          )
+          .bind(grantId, userId, now, email),
+        this.#billing
           .prepare(
             `INSERT INTO credit_ledger(
                entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
@@ -310,7 +351,7 @@ export class CreditGrants {
   readonly expire = Effect.fn("CreditGrants.expire")(function* (this: CreditGrants): Effect.fn.Return<number, Failure> {
     const now = this.#now();
     const due = yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare(
           `SELECT g.grant_id FROM credit_grants g
             WHERE g.status = 'active' AND g.expires_at <= ?1
@@ -330,13 +371,12 @@ export class CreditGrants {
     let expired = 0;
     for (const row of due.results) {
       const [lost, closed] = yield* billingCall(() =>
-        this.#database.batch<ExpiredGrantRow>([
-          this.#database
+        this.#billing.batch<ExpiredGrantRow>([
+          this.#billing
             .prepare(
               `WITH wallet AS (
                  SELECT g.grant_id, g.user_id, g.server_id, g.remaining_tenths AS remaining,
-                        COALESCE((SELECT SUM(amount_tenths) FROM credit_ledger WHERE user_id = g.user_id), 0)
-                          + COALESCE((SELECT SUM(amount_tenths) FROM credit_ledger WHERE server_id = g.server_id), 0)
+                        ${ledgerTenthsSql("user_id", "g.user_id")} + ${ledgerTenthsSql("server_id", "g.server_id")}
                           AS ledger,
                         COALESCE((
                           SELECT SUM(credits_tenths) FROM credit_holds WHERE status = 'held' AND user_id = g.user_id
@@ -360,22 +400,35 @@ export class CreditGrants {
                SELECT 'expiry:' || grant_id, user_id, server_id, -tenths, 'expiry', NULL, grant_id, ?2
                  FROM lost WHERE tenths > 0
                ON CONFLICT(entry_id) DO NOTHING
-               RETURNING server_id, -amount_tenths AS tenths, COALESCE(
-                 user_id, (SELECT owner_user_id FROM remote_hosts WHERE host_id = credit_ledger.server_id)
-               ) AS account_id`,
+               RETURNING server_id, -amount_tenths AS tenths, user_id AS account_id`,
             )
             .bind(row.grant_id, now),
-          this.#database
+          this.#billing
             .prepare("UPDATE credit_grants SET status = 'expired' WHERE grant_id = ?1 AND status = 'active'")
             .bind(row.grant_id),
         ]),
       );
       if (closed?.meta.changes !== 1) continue;
       expired += 1;
-      for (const entry of lost?.results ?? []) this.#trackExpired(entry);
+      for (const entry of lost?.results ?? []) this.#trackExpired(yield* this.#withAccount(entry));
     }
     return expired;
   }).bind(this);
+
+  #withAccount(entry: ExpiredGrantRow): Effect.Effect<ExpiredGrantRow> {
+    const serverId = entry.server_id;
+    if (entry.account_id !== null || serverId === null || this.#analytics === NO_ACCOUNT_ANALYTICS)
+      return Effect.succeed(entry);
+    return billingCall(() =>
+      this.#database
+        .prepare("SELECT owner_user_id FROM remote_hosts WHERE host_id = ?1")
+        .bind(serverId)
+        .first<{ owner_user_id: string }>(),
+    ).pipe(
+      Effect.map((owner) => ({ ...entry, account_id: owner?.owner_user_id ?? null })),
+      Effect.orElseSucceed(() => entry),
+    );
+  }
 
   #trackExpired(entry: ExpiredGrantRow): void {
     this.#analytics.track(entry.account_id, {

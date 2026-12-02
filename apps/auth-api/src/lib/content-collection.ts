@@ -10,6 +10,12 @@ export interface CollectionArticle {
   publishedAt: string;
   updatedAt?: string;
   author: string;
+  imageHeadline?: ContentImageHeadline;
+}
+
+export interface ContentImageHeadline {
+  topic: string;
+  lines: readonly [string, string];
 }
 
 export interface ContentCollection<Id extends CollectionId = CollectionId> {
@@ -24,6 +30,8 @@ export interface ContentCollection<Id extends CollectionId = CollectionId> {
   backLabel: string;
   moreTitle: string;
   imageEyebrow: string;
+  imageBackgrounds?: true;
+  imageLayout?: "centered" | "headline";
   articles: readonly CollectionArticle[];
 }
 

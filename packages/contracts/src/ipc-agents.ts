@@ -134,9 +134,13 @@ export interface AgentModelChoice {
 
 export const AGENT_BACKUP_MODEL_LIMIT = 8;
 
+export interface AgentBackupModelChoice extends AgentModelChoice {
+  reasoningEffort?: AgentReasoningEffort | undefined;
+}
+
 export interface AgentBackupModels {
   automatic: boolean;
-  order: AgentModelChoice[];
+  order: AgentBackupModelChoice[];
 }
 
 export function isAgentModelChoice(value: unknown): value is AgentModelChoice {
@@ -187,7 +191,15 @@ export function isAgentBackupModels(value: unknown): value is AgentBackupModels 
     isBoolean(value.automatic) &&
     Array.isArray(value.order) &&
     value.order.length <= AGENT_BACKUP_MODEL_LIMIT &&
-    value.order.every(isAgentModelChoice)
+    value.order.every(isAgentBackupModelChoice)
+  );
+}
+
+export function isAgentBackupModelChoice(value: unknown): value is AgentBackupModelChoice {
+  return (
+    isAgentModelChoice(value) &&
+    isDynamicRecord(value) &&
+    (value.reasoningEffort === undefined || isReasoningEffort(value.reasoningEffort))
   );
 }
 

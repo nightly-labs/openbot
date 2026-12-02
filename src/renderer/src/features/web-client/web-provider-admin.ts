@@ -530,6 +530,13 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
         ...(accountsServerId() ? { accountSignIn: accountSignIn(accountsServerId() ?? "") } : {}),
         ...(relayed ? { accountRelay: accountRelay(accountsServerId() ?? "", relayed) } : {}),
         ...(accountCodeServerId() ? { accountCode: accountCode(accountCodeServerId() ?? "") } : {}),
+        ...(id && runtimes.providerRuntimeDownloadsAvailable()
+          ? {
+              download: async (provider: AgentProviderId) => {
+                if (serverId() === id) await runtimes.downloadProviderRuntime(provider);
+              },
+            }
+          : {}),
         relay: {
           hostName: options.server()?.name ?? "",
           start: (provider: AgentProviderId) => admin.startRelaySignIn(provider, id ?? ""),
