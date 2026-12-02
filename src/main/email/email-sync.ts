@@ -117,7 +117,7 @@ export interface EmailSyncOptions<P> {
   progressed: () => void;
 }
 
-export interface EmailSyncProgress {
+interface EmailSyncProgress {
   loaded: number;
   total: number;
 }
