@@ -738,6 +738,8 @@ function registerIpcHandlers({
   signInRelayClient,
   localSignInPages,
   relayedMessagingInstalls,
+  relayedNearSignatures,
+  nearSigningPageOrigin,
   providerRuntimes,
   providerCredentials,
   messaging,
@@ -967,7 +969,13 @@ function registerIpcHandlers({
     }),
     ...githubConnectorIpcHandlers({ githubConnector, remoteServers, openExternal: openLink }),
     ...linkAccountIpcHandlers({ linkAccount }),
-    ...nearWalletIpcHandlers({ nearWallet }),
+    ...nearWalletIpcHandlers({
+      nearWallet,
+      remoteServers,
+      relayedSignatures: relayedNearSignatures,
+      signingPageOrigin: nearSigningPageOrigin,
+      openExternal: openLink,
+    }),
     ...onePasswordConnectorIpcHandlers({ onePasswordConnector, remoteServers }),
     ...bitwardenConnectorIpcHandlers({ bitwardenConnector, remoteServers }),
     ...passwordManagersIpcHandlers({ passwordManagers, remoteServers, openExternal: openLink }),
@@ -1426,10 +1434,20 @@ function takeRendererDeepLink(link: DeepLink | null): RendererDeepLink | null {
 function receiveNearSignature(link: Extract<DeepLink, { kind: "near-signature" }>): void {
   const current = services;
   if (!current) return;
-  if (!current.nearWallet.receiveSignature(link.nonce, link.data)) {
-    logger.warn("A NEAR signature link was not accepted: no signature of this run waits for it.");
+  if (current.nearWallet.receiveSignature(link.nonce, link.data)) {
+    showMainWindowAfterSignature();
     return;
   }
+  void Effect.runPromise(current.relayedNearSignatures.forward(link.nonce, link.data)).then(
+    (accepted) => {
+      if (accepted) showMainWindowAfterSignature();
+      else logger.warn("A NEAR signature link was not accepted: no signature of this run waits for it.");
+    },
+    (error: unknown) => logger.warn("A NEAR signature could not be sent to the server.", { cause: toLogValue(error) }),
+  );
+}
+
+function showMainWindowAfterSignature(): void {
   const window = windowHolder.current;
   if (window && !window.isDestroyed()) showMainWindow(window);
 }

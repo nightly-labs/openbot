@@ -91,6 +91,7 @@ import { INSTANCE_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/i
 import { MCP_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-sign-in-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/message-pins-v1";
+import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
@@ -374,6 +375,7 @@ import { createSidebarAlertCards, SidebarAlertCards } from "../sidebar/SidebarAl
 import { ServerUpgradeOffer } from "../sidebar/server-upgrade-offer";
 import { isReaderAuthor } from "../team/reader-identity";
 import type { ServerVaultOptions } from "../vault/ServerVaultPanel";
+import { createNearWalletStore } from "../vault/stores/near-wallet-store";
 import { createVaultStore } from "../vault/stores/vault-store";
 import { RailHelpMenu } from "../window/RailHelpMenu";
 import {
@@ -423,6 +425,7 @@ import { createWebInstanceTransferCalls } from "./web-instance-transfer";
 import { webMachineCalls } from "./web-machine-calls";
 import { createWebAgentTemplateCalls, createWebMarketplaceCalls } from "./web-marketplace";
 import { webHostMessaging } from "./web-messaging-connector";
+import { webNearWalletApi } from "./web-near-wallet";
 import { createWebServerNotifications } from "./web-notification-preferences";
 import { createWebNotificationRouting } from "./web-notification-routing";
 import { createWebNotificationSettings } from "./web-notification-settings";
@@ -2423,11 +2426,17 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return serverCanAdminister(current, VAULT_V2_CAPABILITY) ? 2 : 1;
   });
   const vaultImport = createMemo(() => serverCanAdminister(server(), VAULT_IMPORT_CAPABILITY));
+  const vaultNear = createMemo(() => serverCanAdminister(server(), NEAR_WALLET_CAPABILITY));
+  const webNearWalletStoreApi = () => {
+    const api = webNearWalletApi(() => hostRequest(), workspace.onHostEvent);
+    return () => api;
+  };
   const vaultSettings = createMemo((): ServerVaultOptions | undefined => {
     if (vaultHostId() === undefined) return undefined;
     const version = vaultVersion();
     return {
       store: createVaultStore(webVaultCalls(() => hostRequest(), workspace.onHostEvent, version, vaultImport())),
+      near: vaultNear() ? createNearWalletStore(webNearWalletStoreApi()) : undefined,
       apiKeys: version > 1,
       twoStep: version >= 3,
       listAgents: async () => workspace.profiles(),

@@ -877,6 +877,16 @@ recognizer chosen under **Speech recognition** in **Settings → Voice**:
   `huggingface.co`, checks the SHA-256 of each file, and keeps it in the app's storage outside the
   device backup until you remove it. The request carries no user data. The audio and the recognized
   text stay on the phone.
+- Parakeet Ultra, Whisper large-v3 turbo, Zipformer Thai and SenseVoice Small. When you press
+  Download, the phone downloads the pinned files of that model from `huggingface.co` (Parakeet Ultra
+  from a community conversion of Moondream's model, Whisper with the same files as desktop), checks
+  the SHA-256 of each file, and keeps them in the app's storage outside the device backup until you
+  remove them. The request carries no user data. The audio and the recognized text stay on the phone.
+- Groq Whisper large-v3 turbo, only with your own Groq API key, which the phone tests by listing
+  your Groq models. After each dictation, the phone sends the recorded audio, and the dictation
+  language when you chose one, to `api.groq.com` with the key, and receives the text. Groq handles
+  the audio and the text under its own policy and your Groq plan. The key stays in the phone's
+  keychain (iOS) or encrypted storage (Android) until you remove it. Nothing else is sent.
 - ElevenLabs Scribe, only with your own ElevenLabs API key. For each dictation, the phone asks
   `api.elevenlabs.io` for a single-use token with the key, then streams the microphone audio to
   ElevenLabs with that token, and receives the text. ElevenLabs handles the audio and the text under
@@ -904,6 +914,17 @@ sent to the agent as a message. The phone then reads the agent's reply aloud wit
   or an analytics event. Remove key in **Settings → Voice** deletes it.
 
 The chosen voice settings are kept on the phone. OpenBot does not store the reply audio.
+
+**Only my voice** (in **Settings → Voice**) is off until you set it up. When you press Download, the
+phone downloads the pinned CAM++ speaker model (3D-Speaker, through
+`huggingface.co/csukuangfj/speaker-embedding-models`), checks its SHA-256, and keeps it in the app's
+storage outside the device backup until you remove it. The request carries no user data. When you
+record your voice, the phone reads a short text from the microphone, turns the audio into a voice
+profile (a list of numbers that describes your voice) on the phone, and deletes the audio. The profile
+is biometric data: it is kept only in the phone's keychain (iOS) or encrypted storage (Android),
+never sent, logged or put in an analytics event. In a voice conversation, the phone compares the
+speech it hears with the profile and ignores speech that does not match. **Delete voice profile**
+deletes it.
 
 ## Company sign-in
 
@@ -1636,7 +1657,11 @@ Network traffic can also occur when:
   that only that owner can sign the action or read its status, and a short record for each wallet
   that is being made, which it deletes after 5 minutes. The owner signs on the OpenBot page
   `nearintents.openbot.run/near/sign` in the system browser; the request is in the address fragment, which the
-  browser does not send to the server, and the page sends the signature back to OpenBot only. The
+  browser does not send to the server, and the page sends the signature back to OpenBot only. For the
+  wallet of a joined server, the owner or an admin signs in the browser of their own computer, and
+  that OpenBot app or web client tab passes the signature to the server through the Team API. In the
+  web client the page first opens `openbot.run/near/signed`, again with the signature in the address
+  fragment only. The
   agent's reason and the domain of a payment stay on this computer. The chat card and the Crypto tab
   load the icon of the payment's domain from that domain (`/favicon.ico`), with no referrer. Nothing
   else about the user's agents, conversations or files is sent to the Agent API;
@@ -2187,8 +2212,11 @@ do not revoke the sign-in at Google; remove Antigravity's access in your Google 
 apply: <https://antigravity.google/terms>.
 Gemini agents stay on this computer: OpenBot does not show them to team members.
 
-OpenBot does not read the Gemini quota and does not call Google's internal Code Assist service. It
-reads the server's token file only for the email of the Google account. Usage shows no Gemini plan usage.
+OpenBot does not call Google's internal Code Assist service. For the Usage page it runs the
+Antigravity CLI's own `/usage` command, which asks Google for the plan limits of that account. Each run
+gets a new temporary home folder with a link to the account's token file, and the folder is deleted
+after the run; OpenBot does not read or copy the token. OpenBot reads the server's token file only for
+the email of the Google account.
 
 ### Cursor
 
@@ -2575,18 +2603,27 @@ session ID. They cannot read the agent name or the text. The account service sto
 keep its own delivery logs under its own policy.
 
 On the phone, the notification extension of the app opens the notification with keys that the app
-keeps in its App Group, and iOS shows the agent name and the text. A notification that the extension
-cannot open shows the app name and a fixed sentence that the app wrote, such as "You have a new
-notification. Open OpenBot to see it.", so the account service, Apple, or a host that does not have
-the keys of the phone cannot make it show its own text. The extension keeps a copy of that sentence
-without file protection, so it can show it before the first unlock after a restart. The copy holds
-only that sentence, and signing out deletes it. When the phone cannot open a notification, it keeps
-the time and the reason (for example "the keys file was locked") in a small file, and the app moves
-them into the support log of the phone. That file has no keys, names or text, and it does not leave
-the phone unless the user sends the support log. A host that has the keys can show text only in the name
-of its own server. Signing out removes the keys from the phone, asks each connected host to remove
-the registration, and makes a new phone secret. A host that does not get the request sends nothing
-more, because the account service refuses the ended session.
+keeps in its App Group, and iOS shows the agent name and the text. For main-chat replies with
+previews on, the sealed notification can also carry up to 1,500 characters of the redacted reply
+(shortened as needed to fit the sealed payload limit), its message ID, and its timestamp. The
+notification extension stores the sealed payload in the `push-notification-inbox/` folder of the
+App Group (protected until first unlock, at most 20 files) so the app can show the reply as soon as
+it opens before the host connection finishes. Opening the app deletes these files, and the app does
+not show a file that is older than 24 hours. The extension deletes the files older than 24 hours
+when it stores a new one, so a file stays longer only while no new reply notification arrives and
+the app is not opened. Sign-out, session expiry, and server removal delete them as well. A
+notification that the extension cannot open shows the app name and a fixed sentence that the app
+wrote, such as "You have a new notification. Open OpenBot to see it.", so the account service,
+Apple, or a host that does not have the keys of the phone cannot make it show its own text. The
+extension keeps a copy of that sentence without file protection, so it can show it before the first
+unlock after a restart. The copy holds only that sentence, and signing out deletes it. When the
+phone cannot open a notification, it keeps the time and the reason (for example "the keys file was
+locked") in a small file, and the app moves them into the support log of the phone. That file has no
+keys, names or text, and it does not leave the phone unless the user sends the support log. A host
+that has the keys can show text only in the name of its own server. Signing out removes the keys
+from the phone, asks each connected host to remove the registration, and makes a new phone secret.
+A host that does not get the request sends nothing more, because the account service refuses the
+ended session.
 
 Notifications only inform: they have no buttons, also on a paired Apple Watch. The app keeps its
 sign-in, the keys of the hosts and the server list choices in the iOS keychain with access after the

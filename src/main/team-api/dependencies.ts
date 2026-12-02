@@ -87,6 +87,7 @@ import type { McpServerOwnersStore } from "../mcp-server-owners-store";
 import type { CreditAsksControl, MediaApprovalCreditsControl } from "../media-approval-credits-preference-store";
 import type { MemoryReviewPreferenceStore } from "../memory-review-preference-store";
 import type { ModelVisibility } from "../model-visibility";
+import type { NearWalletService } from "../near-wallet-service";
 import type { OnePasswordConnectorService } from "../onepassword-connector-service";
 import type { PasswordManagersService } from "../password-managers/password-managers-service";
 import type { PreferenceFileFailure } from "../preference-file";
@@ -637,6 +638,27 @@ export type TeamApiPasswordManagers = Pick<
 
 export type TeamApiVault = VaultService;
 
+export type TeamApiNearWallet = Pick<
+  NearWalletService,
+  | "status"
+  | "refresh"
+  | "createAndWait"
+  | "setBudget"
+  | "setAgents"
+  | "renewGrant"
+  | "freeze"
+  | "unfreeze"
+  | "deposit"
+  | "saveRule"
+  | "removeRule"
+  | "allowPayment"
+  | "cancelSigning"
+  | "checkBackup"
+  | "disconnect"
+  | "signingPage"
+  | "receiveSignature"
+>;
+
 export type TeamApiLiveVoice = Pick<AgentService, "startLiveVoice" | "stopLiveVoice"> & {
   subscribe(listener: (event: VoiceLiveEvent, memberId: string | null) => void): () => void;
 };
@@ -673,6 +695,7 @@ export interface TeamApiOptions {
   bitwardenConnector?: TeamApiBitwardenConnector | undefined;
   passwordManagers?: TeamApiPasswordManagers | undefined;
   vault?: TeamApiVault | undefined;
+  nearWallet?: TeamApiNearWallet | undefined;
   providerHostSignIns?: TeamApiProviderHostSignIns | undefined;
   providerAccounts?: TeamApiProviderAccounts | undefined;
   providerUsageResets?: TeamApiProviderUsageResets | undefined;

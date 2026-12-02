@@ -11,8 +11,8 @@ Code: `apps/auth-api/src/server/host-truth.ts` (Worker side) and
 
 ## Modes
 
-`HOST_TRUTH_MODE` in `apps/auth-api/wrangler.jsonc`. The value is `"off"` in production, preview
-and test.
+`HOST_TRUTH_MODE` in `apps/auth-api/wrangler.jsonc`. The value is `"shadow"` in production and `"off"` in
+preview and test.
 
 | Mode | Behavior |
 | --- | --- |
@@ -20,7 +20,7 @@ and test.
 | `shadow` | After each committed D1 write of host truth rows, the Worker reads the new rows of that host and sends them to its object. The cron sweep backfills old hosts. |
 | `compare` | `shadow`, plus 1 in `HOST_TRUTH_SAMPLE` calls of `startSession`, `issueSessionTicket`, `issueHostTicket` and `routeHost` compare the D1 answer with the object copy. |
 
-`HOST_TRUTH_SAMPLE` (production `"100"`) and `HOST_TRUTH_SWEEP` (production `"50"`, at most 200)
+`HOST_TRUTH_SAMPLE` (production `"1"`) and `HOST_TRUTH_SWEEP` (production `"200"`, at most 200)
 are read only when the mode is not `off`.
 
 ## Sync after a write
@@ -35,7 +35,9 @@ are read only when the mode is not `off`.
 
 The trigger of a sign-out (migration 0018) ends remote sessions in SQL with no Worker path. These
 sessions reach the copy when the Worker delivers the `remote-session-ended` events. With host truth
-on and no webhook, the Worker now claims these events too.
+on and no webhook, the Worker now claims these events too. The delivery does not sync a host again
+when the write that sent the event already synced it. In production this second sync was about 200
+syncs per minute, or about 600 D1 primary reads per minute.
 
 ### Failed call: outbox repair
 
@@ -74,6 +76,8 @@ SELECT cursor, passes, updated_at FROM host_truth_sweep;
 | `place.<place>` | Where a confirmed difference was found. |
 | `repair.<change>` | The sweep changed a filled copy. A race with a write can count here; this is for information only. |
 | `sweep.backfill`, `sweep.failed` | The sweep filled an empty copy, or the object call failed. |
+| `refused.<field>` | A sync after a write was refused because the copy has a newer bookmark, and the copy has a different value. The Worker reads the host again and syncs once more. |
+| `misordered.<field>` | The second sync was also refused with a different value. The copy keeps a value that D1 no longer has, so the bookmark order is wrong. |
 | `sync.failed`, `check.failed`, `check.unconfirmed` | An object call failed during a sync or a compare. |
 | `outbox.failed`, `outbox.repaired`, `outbox.dropped` | Result of the outbox retry. |
 

@@ -23,6 +23,7 @@ import { type LiveVoiceEvent, liveVoiceEvent } from "./live-voice-v1";
 import { type MachineAlertEvent, machineAlertEvent } from "./machine-resources-v1";
 import { type MessagePinsEvent, messagePinsEvent } from "./message-pins-v1";
 import { type ModelSwitchErrorEvent, modelSwitchErrorEvent } from "./model-switch-error-v1";
+import { type NearWalletEvent, nearWalletEvent } from "./near-wallet-v1";
 import { type OpenBotCreditsEvent, openBotCreditsEvent } from "./openbot-credits-events-v1";
 import { type QuietTurnCompletedEvent, quietTurnEvent } from "./quiet-turn-v1";
 import { type RemoteChatContentEvent, remoteChatContentEvent } from "./remote-chat-content-v1";
@@ -74,6 +75,7 @@ export type OptionalTeamEvent =
   | RoutineFlowsEvent
   | UsageCreditsEvent
   | VaultEvent
+  | NearWalletEvent
   | WorkflowsEvent
   | WorkflowFoldersEvent
   | WorkflowSpotEvent
@@ -118,6 +120,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     routineFlowsEvent(value) ??
     usageCreditsEvent(value) ??
     vaultEvent(value) ??
+    nearWalletEvent(value) ??
     workflowsEvent(value) ??
     workflowFoldersEvent(value) ??
     workflowSpotEvent(value) ??

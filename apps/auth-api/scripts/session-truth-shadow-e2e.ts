@@ -706,6 +706,11 @@ async function sessionIdOf(worker: Worker, token: string): Promise<string> {
 }
 
 async function phaseLazy(worker: Worker, users: Users) {
+  const paused = Date.now();
+  await d1(
+    worker,
+    `INSERT OR REPLACE INTO session_truth_progress(name, cursor, started_at, completed_at, updated_at) VALUES ('sweep', '', ${paused}, ${paused}, ${paused})`,
+  );
   const before = await objectState(worker, users.p.userId);
   const read = await measure(worker, "first read of an old user (lazy backfill)", [users.p.userId], () =>
     request(worker, "/v1/me", { token: users.p.token }),
@@ -728,9 +733,10 @@ async function phaseLazy(worker: Worker, users: Users) {
 async function phaseShadow(worker: Worker, users: Users) {
   await scheduled(worker, MINUTE_CRON);
   const oBefore = await objectState(worker, users.o.userId);
+  await d1(worker, "DELETE FROM session_truth_progress WHERE name = 'sweep'");
   const sweepRuns: number[] = [];
   for (let run = 0; run < 6; run += 1) {
-    await scheduled(worker, FIVE_MINUTE_CRON);
+    await scheduled(worker, MINUTE_CRON);
     const [progress] = await d1(worker, "SELECT cursor, completed_at FROM session_truth_progress WHERE name = 'sweep'");
     sweepRuns.push(run);
     if (progress?.completed_at !== null && progress?.completed_at !== undefined) break;
@@ -911,6 +917,9 @@ async function phaseShadow(worker: Worker, users: Users) {
   const aRepaired = await objectState(worker, users.a.userId);
   const outboxAfter = await d1(worker, "SELECT user_id FROM session_truth_outbox");
   const found = await counters(worker);
+  const settledRemovals = aBroken.sessions.filter(
+    (row) => row.revoked_at !== null && truthRow(aRepaired, row.kind, row.id) === undefined,
+  ).length;
   check(
     "outbox: a failed object call writes 1 outbox row, and the */1 cron repairs the object",
     truthRow(aBroken, "auth", newestA) === undefined &&
@@ -918,7 +927,8 @@ async function phaseShadow(worker: Worker, users: Users) {
       outbox[0]?.user_id === users.a.userId &&
       truthRow(aRepaired, "auth", newestA) !== undefined &&
       outboxAfter.length === 0 &&
-      repair.action.objectRowsWritten === 1 &&
+      aRepaired.sessions.length === aBroken.sessions.length + 1 - settledRemovals &&
+      repair.action.objectRowsWritten === 1 + settledRemovals &&
       (found["sync.failed"] ?? 0) === 1 &&
       (found["sync.queued"] ?? 0) === 1 &&
       (found["outbox.delivered"] ?? 0) === 1,
@@ -927,6 +937,9 @@ async function phaseShadow(worker: Worker, users: Users) {
       repair: { ...repair.action },
       outbox: outbox.map((row) => ({ ...row })),
       counters: found,
+      settledRemovals,
+      broken: rowsJson(aBroken),
+      repaired: rowsJson(aRepaired),
     },
   );
   return { shadowSignIn: b.action, shadowRead: ping.action, shadowLogout: logout.action };
