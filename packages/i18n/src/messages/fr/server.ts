@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} n’a pas démarré à temps",
   "server.connection.sleeping": "{name} est en veille",
   "server.connection.waking": "Démarrage de {name}",
+  "server.connection.moving": "Déplacement de {name} vers {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "Le fournisseur cloud limite les nouveaux démarrages pour le moment. OpenBot réessaiera bientôt.",
@@ -175,6 +176,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Ajout d’une clé de connexion à usage unique",
   "server.hosted.detail.start.boot": "Mise sous tension de la machine",
   "server.hosted.detail.start.restore": "Restauration des données",
+  "server.hosted.detail.start.moveSave": "Enregistrement de vos données",
+  "server.hosted.detail.start.moveCopy": "Copie des données vers la nouvelle machine",
   "server.hosted.detail.start.app": "Démarrage d’OpenBot",
   "server.hosted.detail.start.wait": "Attente de la réponse d’OpenBot",
   "server.hosted.detail.connect.signIn": "Connexion en votre nom",

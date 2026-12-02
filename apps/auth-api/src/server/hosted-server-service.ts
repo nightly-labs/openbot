@@ -47,6 +47,7 @@ import {
   type BillingReturnTarget,
   type BillingService,
   type CheckoutOrder,
+  POOL_PRODUCT_OF_PLAN,
   type ServerRefund,
   type SubscriptionSync,
 } from "./billing-service";
@@ -84,7 +85,6 @@ const TICK_BATCH_SIZE = 20;
 const UNPAID_RETENTION_MS = 24 * 60 * 60_000;
 const SETUP_RETRY_AFTER_MS = 10 * 60_000;
 const CREATE_LOST_AFTER_MS = 10 * 60_000;
-const POOL_PRODUCT_OF_PLAN: Record<BillingPlanId, string> = { starter: "VPS01", standard: "VPS02", pro: "VPS03" };
 const POOL_HOST_PATTERN = /^leaseweb:\d{1,20}$/u;
 const SERVER_ID_PATTERN = /^[0-9a-f-]{36}$/u;
 export const POOL_SEEN_WITHIN_MS = 150_000;
@@ -203,13 +203,14 @@ interface HostedServerRow {
   deletion_subscription_id: string | null;
   storage_tier: number;
   plan_ended_at: number | null;
+  move_started_at: number | null;
   archived: number;
 }
 
 const ROW_COLUMNS = `server_id, owner_user_id, name, provider_sandbox_id, provider_template, operator_host, retired_sandbox_id, size, pending_size, plan, billing_interval, currency,
   checkout_session_id, idempotency_key, desired_state, observed_state, observed_error, provider_event_at, auth_session_id,
   last_active_at, lease_until, next_run_at, last_wake_reason, start_requested_at, created_at, updated_at, deletion_scheduled_at,
-  deletion_subscription_id, storage_tier, plan_ended_at, ${ARCHIVED_SQL} AS archived`;
+  deletion_subscription_id, storage_tier, plan_ended_at, move_started_at, ${ARCHIVED_SQL} AS archived`;
 
 export type HostedServerBilling = Pick<
   BillingService,
@@ -892,6 +893,7 @@ export class HostedServerService {
         error: row.observed_error,
         sleeping: row.desired_state === "idle",
         ...(isRestoring(row) ? { state: "starting" as const, restoring: true } : {}),
+        ...movingFields(row),
       };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1299,7 +1301,8 @@ export class HostedServerService {
           .bind(now, serverId, serverId, hostId),
         dependencies.database
           .prepare(
-            `UPDATE hosted_servers SET observed_state = 'running', provider_event_at = ?, updated_at = ?
+            `UPDATE hosted_servers SET observed_state = 'running', move_started_at = NULL, provider_event_at = ?,
+             updated_at = ?
            WHERE server_id = ? AND operator_host = ? AND observed_state = 'starting' AND desired_state = 'running'
              AND NOT ${ARCHIVED_SQL}`,
           )
@@ -3121,6 +3124,11 @@ function elapsedText(milliseconds: number): string {
   return seconds < 120 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
 }
 
+function movingFields(row: HostedServerRow): { state: "starting"; movingTo: BillingPlanId } | Record<string, never> {
+  if (row.move_started_at === null || row.desired_state !== "running" || row.observed_state === "running") return {};
+  return { state: "starting", movingTo: row.plan };
+}
+
 function isRestoring(row: HostedServerRow): boolean {
   return (
     row.archived === 1 &&
@@ -3151,6 +3159,7 @@ function summary(row: HostedServerRow): HostedServerSummary {
     updatedAt: new Date(row.updated_at).toISOString(),
     storageGb: storageTierGb(row.plan, storageTierOf(row.storage_tier)),
     ...(restoring ? { restoring: true } : {}),
+    ...movingFields(row),
     ...(keptUntil === null ? {} : { dataKeptUntil: keptUntil }),
   };
 }

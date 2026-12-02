@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} не запустился вовремя",
   "server.connection.sleeping": "{name} в спящем режиме",
   "server.connection.waking": "Запуск {name}",
+  "server.connection.moving": "Перенос {name} на {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "Облачный провайдер сейчас ограничивает новые запуски. OpenBot скоро повторит попытку.",
@@ -179,6 +180,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Добавление одноразового ключа входа",
   "server.hosted.detail.start.boot": "Включение машины",
   "server.hosted.detail.start.restore": "Восстановление данных",
+  "server.hosted.detail.start.moveSave": "Сохранение данных",
+  "server.hosted.detail.start.moveCopy": "Копирование данных на новую машину",
   "server.hosted.detail.start.app": "Запуск OpenBot",
   "server.hosted.detail.start.wait": "Ожидание ответа OpenBot",
   "server.hosted.detail.connect.signIn": "Вход от вашего имени",

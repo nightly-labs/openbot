@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} zamanında başlamadı",
   "server.connection.sleeping": "{name} uyku modunda",
   "server.connection.waking": "{name} başlatılıyor",
+  "server.connection.moving": "{name}, {plan} planına taşınıyor",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "Bulut sağlayıcısı şu anda yeni başlatmaları sınırlıyor. OpenBot kısa süre içinde yeniden deneyecek.",
@@ -175,6 +176,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Tek seferlik oturum açma anahtarı ekleniyor",
   "server.hosted.detail.start.boot": "Makine açılıyor",
   "server.hosted.detail.start.restore": "Veriler geri yükleniyor",
+  "server.hosted.detail.start.moveSave": "Verileriniz kaydediliyor",
+  "server.hosted.detail.start.moveCopy": "Veriler yeni makineye kopyalanıyor",
   "server.hosted.detail.start.app": "OpenBot başlatılıyor",
   "server.hosted.detail.start.wait": "OpenBot'un yanıt vermesi bekleniyor",
   "server.hosted.detail.connect.signIn": "Sizin adınıza oturum açılıyor",

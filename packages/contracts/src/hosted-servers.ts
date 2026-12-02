@@ -126,6 +126,7 @@ export interface HostedServerSummary {
   updatedAt: string;
   storageGb?: number;
   restoring?: boolean;
+  movingTo?: BillingPlanId;
   dataKeptUntil?: number | null;
 }
 
@@ -135,6 +136,7 @@ export interface HostedServerStatus {
   error: HostedServerError | null;
   sleeping: boolean;
   restoring?: boolean;
+  movingTo?: BillingPlanId;
 }
 
 export interface HostedServerList {
@@ -197,6 +199,7 @@ export function parseHostedServerSummary(value: unknown): HostedServerSummary | 
     updatedAt: value.updatedAt,
     ...(isStorageGb(value.storageGb) ? { storageGb: value.storageGb } : {}),
     ...(value.restoring === true ? { restoring: true } : {}),
+    ...(isOneOf(BILLING_PLAN_IDS, value.movingTo) ? { movingTo: value.movingTo } : {}),
     ...(isTimestamp(value.dataKeptUntil) ? { dataKeptUntil: value.dataKeptUntil } : {}),
   };
 }
@@ -224,6 +227,7 @@ export function parseHostedServerStatus(value: unknown): HostedServerStatus | nu
     error,
     sleeping: value.sleeping,
     ...(value.restoring === true ? { restoring: true } : {}),
+    ...(isOneOf(BILLING_PLAN_IDS, value.movingTo) ? { movingTo: value.movingTo } : {}),
   };
 }
 
