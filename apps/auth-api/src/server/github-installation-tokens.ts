@@ -56,13 +56,12 @@ const APP_JWT_LIFETIME_SECONDS = 9 * 60;
 const APP_JWT_RENEW_MARGIN_MS = 60_000;
 
 const appSchema = Schema.Struct({ id: Schema.Number });
-const viewerSchema = Schema.Struct({ id: Schema.Number });
 const installationsSchema = Schema.Struct({
   installations: Schema.Array(
     Schema.Struct({
       id: Schema.Number,
       app_id: Schema.Number,
-      account: Schema.Struct({ id: Schema.Number, login: Schema.String }),
+      account: Schema.Struct({ login: Schema.String }),
       events: Schema.optional(Schema.Array(Schema.String)),
       permissions: Schema.optional(Schema.Record(Schema.String, Schema.String)),
     }),
@@ -224,7 +223,6 @@ export class GitHubInstallationTokens {
       .slice(0, MAX_INSTALLATIONS)
       .map((installation) => ({
         id: installation.id,
-        account: installation.account,
         events: installation.events ? GITHUB_ROUTE_EVENTS.every((event) => installation.events?.includes(event)) : true,
       }));
     const reached = new Set<number>();
@@ -484,22 +482,16 @@ export class GitHubInstallationTokens {
 
   readonly #relatedInstallations = Effect.fn("GitHubInstallationTokens.relatedInstallations")(function* (
     this: GitHubInstallationTokens,
-    installations: readonly { id: number; account: { id: number } }[],
+    installations: readonly { id: number }[],
     user: Credential,
   ): Effect.fn.Return<Set<number>, GitHubInstallationTokensError> {
-    const viewerId = yield* this.#get("/user", user, viewerSchema).pipe(
-      Effect.map((viewer): number | null => viewer.id),
-      Effect.orElseSucceed(() => null),
-    );
     const related = yield* Effect.forEach(
       installations,
       (installation) =>
-        installation.account.id === viewerId
-          ? Effect.succeed(true)
-          : this.#get(`/user/installations/${installation.id}/repositories?per_page=1`, user, repositoriesSchema).pipe(
-              Effect.map((answer) => answer.total_count > 0),
-              Effect.orElseSucceed(() => false),
-            ),
+        this.#get(`/user/installations/${installation.id}/repositories?per_page=1`, user, repositoriesSchema).pipe(
+          Effect.map((answer) => answer.total_count > 0),
+          Effect.orElseSucceed(() => false),
+        ),
       { concurrency: PUBLIC_LISTING_CONCURRENCY },
     );
     return new Set(installations.filter((_, index) => related[index]).map((installation) => installation.id));
