@@ -23,7 +23,15 @@ import { useServers } from "../servers/servers-context";
 
 type UsageLimitAgent = Pick<
   AgentProfile,
-  "id" | "name" | "provider" | "model" | "providerAccountId" | "reasoningEffort" | "backupModels" | "access"
+  | "id"
+  | "name"
+  | "provider"
+  | "model"
+  | "providerAccountId"
+  | "reasoningEffort"
+  | "backupModels"
+  | "usageLimitReturn"
+  | "access"
 >;
 
 export interface UsageLimitAskSource {
@@ -63,7 +71,7 @@ export function usageLimitAskFrom(source: UsageLimitAskSource) {
     )
       return undefined;
     const agentId = agent.id;
-    const reasoningEffort = agent.reasoningEffort;
+    const agentEffort = agent.usageLimitReturn?.reasoningEffort ?? agent.reasoningEffort;
     const modelOf = (choiceProvider: string, model: string, accountId: string | null | undefined) =>
       source.modelOptions().find((option) => option.provider === choiceProvider && option.id === model) ??
       source
@@ -81,6 +89,7 @@ export function usageLimitAskFrom(source: UsageLimitAskSource) {
       ...(workspaceOnlyNote ? { workspaceOnlyNote } : {}),
       onSend: async (option, remember) => {
         const model = modelOf(option.choice.provider, option.choice.model, option.choice.providerAccountId);
+        const reasoningEffort = option.choice.reasoningEffort ?? agentEffort;
         await source.update(agentId, {
           provider: option.choice.provider,
           model: option.choice.model,

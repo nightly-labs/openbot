@@ -101,7 +101,7 @@ export const messages = {
   "browser.secret.failed": "Non è stato possibile completare la richiesta. Controlla la connessione e riprova.",
   "browser.secret.ended": "Questa richiesta di accesso è terminata. Chiedi all’agente di riprovare.",
   "browser.secret.vaultSkip.agentScript":
-    "OpenBot non ha usato le tue credenziali salvate perché l’agente ha eseguito uno script in questa pagina. Per usarle, chiedi all’agente di ricaricare la pagina e riprovare.",
+    "OpenBot non ha usato le tue credenziali salvate perché un agente ha eseguito uno script su questo sito. Per usarle, chiudi le altre schede di questo sito, poi chiedi all’agente di ricaricare la pagina e riprovare.",
   "browser.secret.vaultSkip.fieldKind":
     "OpenBot non ha usato le tue credenziali salvate perché l’agente ha scelto il campo sbagliato nella pagina.",
   "browser.secret.vaultSkip.loginChoice":
@@ -178,7 +178,7 @@ export const messages = {
     "La finestra di accesso è chiusa. Seleziona Fine per inviare l’accesso, o apri di nuovo la finestra.",
   "browser.signIn.reopen": "Apri la finestra di accesso",
   "browser.signIn.sending": "Invio a {server}…",
-  "browser.signIn.sent": "Accesso a {site} su {server} eseguito",
+  "browser.signIn.sent": "Accesso a {site} inviato a {server}",
   "browser.signIn.notFound": "OpenBot non ha trovato un accesso per {site}. Accedi nella finestra, poi seleziona Fine.",
   "browser.signIn.failed": "OpenBot non è riuscito a inviare l’accesso.",
   "browser.httpSignIn.title": "Accedi a {site}",

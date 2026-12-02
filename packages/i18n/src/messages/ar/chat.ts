@@ -646,7 +646,7 @@ export const messages = {
   "chat.mcpSignIn.signIn": "تسجيل الدخول",
   "chat.mcpSignIn.signInNamed": "تسجيل الدخول إلى {name}",
   "chat.mcpSignIn.signedIn": "تم تسجيل الدخول",
-  "chat.mcpSignIn.continue": "متابعة",
+  "chat.mcpSignIn.continue": "اختبار مرة أخرى",
   "chat.mcpSignIn.continueNamed": "اطلب من الوكيل اختبار {name} مرة أخرى",
   "chat.mcpSignIn.message": "سجّلت الدخول إلى خادم MCP {name}. اختبره مرة أخرى.",
   "chat.mcpSignIn.unavailable": "سجّل الدخول إلى {name} في OpenBot على حاسوبك، في المتجر، التطبيقات، {name}.",

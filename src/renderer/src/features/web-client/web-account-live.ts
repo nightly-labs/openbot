@@ -21,6 +21,7 @@ interface WebAccountLiveOptions {
   readonly changed: (topics: ReadonlySet<AccountLiveTopic>) => void;
   readonly liveChanged: (live: boolean) => void;
   readonly presence: (presence: AccountLivePresence) => void;
+  readonly signInRequests: () => void;
 }
 
 export type WebAccountLiveFactory = (options: WebAccountLiveOptions) => WebAccountLive;
@@ -70,4 +71,5 @@ export const startWebAccountLive: WebAccountLiveFactory = (options) =>
     },
     liveChanged: options.liveChanged,
     presence: options.presence,
+    signInRequests: options.signInRequests,
   });

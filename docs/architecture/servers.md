@@ -1198,6 +1198,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `agent-admin-v1` | Agent access and auto-approve | `agentAdmin` |
 | `agent-host-settings-v1` | Agent Computer Use, local scripts, and messages while it works; reads the host default | `agentAdmin` |
 | `agent-backup-models-v1` | Agent backup models: the order and whether to switch without asking. Unknown providers are refused | `agentAdmin` |
+| `agent-backup-model-effort-v1` | A reasoning effort on each backup model (`order[].reasoningEffort`) in the `agent-backup-models-v1` routes. A client of a host without it hides the effort. When a peer without it saves the list, the host keeps the saved effort of each model that stays in the list. Protocol 10 only | `agentAdmin` |
 | `agent-task-limit-v1` | Agent task limit: how many tasks run at the same time, 1 to 4, or the host default | `agentAdmin` |
 | `agent-new-chat-v1` | Whether the agent starts a new chat itself when its chat gets long. The read gives the agent's choice or the host default; a change saves the agent's choice. Protocol 9 only | `agentAdmin` |
 | `agent-plan-card-v1` | Whether the agent shows its plan before a long task; reads the value that applies on the host. Protocol 9 only | `agentAdmin` |

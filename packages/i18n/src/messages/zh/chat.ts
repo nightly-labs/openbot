@@ -485,7 +485,7 @@ export const messages = {
   "chat.mcpSignIn.signIn": "登录",
   "chat.mcpSignIn.signInNamed": "登录 {name}",
   "chat.mcpSignIn.signedIn": "已登录",
-  "chat.mcpSignIn.continue": "继续",
+  "chat.mcpSignIn.continue": "再次测试",
   "chat.mcpSignIn.continueNamed": "让助手再次测试 {name}",
   "chat.mcpSignIn.message": "我已登录 MCP 服务器 {name}，请再测试一次。",
   "chat.mcpSignIn.unavailable": "请在你电脑上的 OpenBot 中登录 {name}：市场，应用，{name}。",

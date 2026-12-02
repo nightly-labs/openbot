@@ -742,11 +742,13 @@ a subagent and git, and that the user's `config.toml` value wins.
 The pinned runtime is OpenCode 2 (`@opencode/cli`). Its platform tarballs carry no licence file, so
 the stage step copies `LICENSE` from the `opencode-ai` tarball that `licensePackage` in
 `native-runtime.lock.json` names. Every OpenCode install on the computer shares
-`~/.local/share/opencode/opencode.db`. When OpenCode 2 migrates a database of OpenCode 1, it adds
-`session_v2` and keeps `session`, so OpenCode 1 can still open it. A database that OpenCode 2
-creates has no `session` table, and OpenCode 1 then refuses to start with "Database is not empty and
-has no session table" (OpenCode issue #53221); `ProviderRuntime` replaces that exit text with
-`error.provider.opencodeDatabaseNewer`. OpenBot does
+`~/.local/share/opencode/opencode.db`. OpenCode 2 renames the `session` table of an OpenCode 1
+database to `session_v2` (2.4.2 has this migration), and a database that it creates has no `session`
+table. OpenCode 1 then refuses to start with "Database is not empty and has no session table"
+(OpenCode issues #53221 and #61106); `ProviderRuntime` replaces that exit text with
+`error.provider.opencodeDatabaseNewer`. When OpenBot's copy fails three starts in a row, the
+installed CLI runs in its place only when it has the same major version: an installed OpenCode 1
+does not run after OpenBot's OpenCode 2, and the user can still select it in Settings. OpenBot does
 not move OpenCode to a separate database, because the threads would lose their sessions. OpenCode 2
 differs from OpenCode 1 on the wire in three places that `acp-client.ts` handles: a missing session
 is `-32602` "session not found: <id>" instead of an `-32603` service failure; `session/resume` can
@@ -1011,7 +1013,10 @@ Windows no relative path reaches another drive. OpenBot passes the account's `GE
 item (`gemini`/`antigravity`) that every account would share. With `WSL_DISTRO_NAME` set it keeps the
 token in the file `antigravity-oauth-token` in the app data folder, so every Antigravity process gets
 `WSL_DISTRO_NAME=OpenBot` (`ANTIGRAVITY_ENV`). The CLI gives the variable to its tools and MCP
-servers too. On Linux the CLI still opens the sign-in page with `xdg-open` (checked in Docker with
+servers too. T3 Code testers report that CLI 1.5.16 and later use the Keychain when the system has one,
+unless `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` is set (pingdotgg/t3code#41982). `ANTIGRAVITY_ENV` does not set
+it: a sign-in that such a CLI kept in the Keychain is not in the file, so the account would have to
+sign in again. Only the usage command below gets it, and an account with no token file has no reading. On Linux the CLI still opens the sign-in page with `xdg-open` (checked in Docker with
 1.5.4). `SSH_CONNECTION` also selects the file, but then the CLI refuses a browser sign-in. A confined process also cannot write the Keychain (#2988).
 
 1.4 kept the token in `acp_token.json`, which 1.5 does not read. Before each start,
@@ -1129,14 +1134,47 @@ account, and a second account with the same email is refused as already added. A
 client's browser with `provider-account-relay-v2`. A host with only `provider-account-relay-v1`, which
 names Codex and Claude only, signs the account in through the live view.
 
-Antigravity 1.5 has no `/usage` command, and its ACP server reports no plan usage. The descriptor
-sets `reportsUsage: false`, and the driver has no `readRateLimits`, so Gemini shows no plan usage.
+The ACP server reports no plan usage. The CLI's headless `/usage` command does, and Antigravity's
+terms (clause 6, rewritten about 2026-11-30) permit the unmodified CLI in headless mode. So for CLI
+1.5.16 and later (`antigravityReportsUsage`; T3 Code testers confirmed the command on 1.5.16, 1.5.18
+and 1.5.20, and an older CLI may run it as a billed prompt) the driver's `readRateLimits`
+(`src/backend/antigravity-usage.ts`) runs
+`agy -p /usage --output-format json --print-timeout 20s --log-file <null device>`. The command ignores
+`GEMINI_HOME` and refuses `--gemini-dir`: it reads `$HOME/.gemini/antigravity-cli` (on Windows
+`USERPROFILE`). So each run gets a new private home, and its `antigravity-cli/antigravity-oauth-token`
+is a symbolic link (on Windows a hard link when a symbolic link is refused) to the account's own token
+file. OpenBot does not read or copy the token; the CLI reads its own file. The run gets
+`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, `AGY_CLI_DISABLE_AUTO_UPDATE=true` and `SSH_CONNECTION`, so a
+signed-out CLI prints a sign-in link and opens no browser, and none of the `AGY_*`, `GEMINI_*`,
+`GOOGLE_*` and `SSH_*` variables of the app. A sign-in prompt on stdout or stderr stops the run at
+once. A sign-in prompt, a timeout or an answer with no usage is a failed read, so the usage gate keeps
+the last reading and waits before the next read. The
+private home is deleted after the run. With no token file in the account's folder (a saved key, or a
+sign-in that the CLI kept in the OS keyring) there is no reading.
+
+The answer has groups of buckets with `id`, `window` (`5h` or `weekly`), `remaining_fraction` and
+`reset_time`. A bucket ID `gemini-*` goes to the Gemini group (model word `gemini`), `gemini-argon-*`
+and `gemini-carbon-*` to their own groups, and `3p-*` to the Claude and GPT group (`claude`, `gpt`), so
+`usageQuotaForModel` finds the pool of an agent's model. The 5-hour bucket is the primary window and
+the weekly one the secondary. A disabled bucket is left out. A reset before 2000 (Google sends
+1970-01-01 for a full pool) and the rolling reset of an untouched bucket are not shown. A reading is
+kept for 60 s for each token file, its inode and its change time, so a new sign-in reads again. If an answer has `num_turns` above 0 or a `conversation_id`, the CLI
+ran `/usage` as a billed prompt: OpenBot stops reading usage with that executable until it restarts.
+`scripts/antigravity-usage-e2e.ts` checks these cases with a fake CLI.
+
+An idle account, and an idle default provider, start no process to read their usage
+(`usageLeavesSession`): they keep the reading of their last process until a window of it resets. A Gemini account is never in an account pool
+(`poolsProviderAccounts`): Google's forum answer says that it can suspend accounts that a tool
+switches automatically. `ProviderAccounts.pool` ignores a Gemini pool that an older version saved,
+and `setPool` refuses to turn one on (`error.provider.accountPoolUnsupported`) but turns one off.
+The settings page and mobile offer the switch for Gemini only while a host reports such a pool (a host
+before this change), so the user can turn it off there.
+
 OpenBot does not call Google's internal Code Assist API (`cloudcode-pa`, `daily-cloudcode-pa`,
-`v1internal`) for the quota or for an account verification link: Antigravity supports only ACP for
-other clients, and Google can flag an account that calls its internal API. The verification link comes
-only from the answer text or the CLI's own log (`antigravityAccountLink`). The token file is read only
-for the account's email (`readAntigravityEmail`). Add plan usage again only when Antigravity reports it
-over ACP.
+`v1internal`) for the quota or for an account verification link: the terms forbid other software to
+use the Antigravity credentials directly, and Google can flag an account that calls its internal API.
+The verification link comes only from the answer text or the CLI's own log (`antigravityAccountLink`).
+The token file is read only for the account's email (`readAntigravityEmail`).
 A saved Gemini API key comes before the Google sign-in, so the provider
 status sets `apiKeyInUse`, and the API key section of the Gemini provider page says that the key,
 not the plan, serves the turns.
@@ -1760,6 +1798,12 @@ left, and the agent goes back to it when its hold ends. A model the user picks d
 An effort that the user or an agent picks on the backup model is also the effort that the agent goes
 back with, when its own model takes that effort (#16007). Otherwise the agent goes back with the effort
 that it had before the move.
+
+Each backup model can have its own effort (`AgentBackupModelChoice.reasoningEffort`). With no effort
+saved, the backup follows the effort of the agent's own model. The move uses the backup's effort, else
+the `usageLimitReturn` effort, else the agent's effort, and then the effort that the model takes. The
+settings page shows each backup model in the model picker with its effort when the host advertises
+`agent-backup-model-effort-v1`, and the usage-limit card uses the same effort.
 
 Two holds move an agent:
 
