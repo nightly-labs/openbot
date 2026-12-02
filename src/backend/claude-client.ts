@@ -892,7 +892,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           removeClaudeQueryFile(runtime.settingsFile),
           runtime.closeMcpRelays,
         ]),
-      { discard: true },
+      { concurrency: "unbounded", discard: true },
     );
     yield* Effect.forEach(
       runtimes,
@@ -1800,7 +1800,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const configDirectory = this.#configDirectory();
     yield* clearClaudeNeedsAuthMarks(
       configDirectory,
-      usable?.flatMap((server) => (server.url ? [server.config.name] : [])) ?? [],
+      usable?.flatMap((server) =>
+        server.url || (server.workingDirectory && !config.workspaceOnly) ? [server.config.name] : [],
+      ) ?? [],
     );
     const userSettingsFile = yield* readClaudeSettingsFile(join(configDirectory, "settings.json"));
     const signInSettings: Settings = userSetup
@@ -3680,6 +3682,7 @@ const relayClaudeStdioMcpServers = Effect.fn("ClaudeAgentClient.relayStdioMcpSer
       cwd: server.cwd,
       launchProcess,
     }).pipe(
+      Effect.uninterruptible,
       Effect.catch((error) =>
         Effect.sync(() => {
           queryLogger.warn("Claude starts an MCP server without its working directory.", { error: error.cause });
