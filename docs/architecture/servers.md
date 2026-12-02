@@ -1040,7 +1040,11 @@ before.
 and answers with `{ cookies }`, the count that the host set. Some sites refuse a sign-in from a
 data-center address, but accept the session that the member's own computer made. The desktop opens a
 window on this computer (`src/main/local-sign-in-window.ts`) with its own session in memory, the
-sandbox of the embedded browser, and no downloads or permissions other than a clipboard write. When
+sandbox of the embedded browser, and no downloads or permissions other than a clipboard write. The
+window has no address bar or back button, so while it is open the sign-in card offers "Start again",
+which loads the first sign-in address again in the same window and session
+(`browser:local-sign-in-restart`). OpenBot cannot tell whether the site accepted the sign-in, so the
+result message says only that the sign-in was sent. When
 the member selects Done, it sends only the cookies of the tab's site: the tab's host, a parent domain
 that is not a top-level one, or a subdomain (`browserSignInCookieFitsHost`, which both sides apply).
 It leaves out Cloudflare's address-bound `__cf*` and `cf_*` cookies. The host sets the cookies in the
