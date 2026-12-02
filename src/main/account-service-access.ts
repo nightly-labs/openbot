@@ -42,6 +42,11 @@ async function accountServiceFetch(input: string | URL | Request, init?: Request
   }
 }
 
+/** True when the account server came from the environment, not from a built-in default. */
+export function centralAuthApiUrlConfigured(): boolean {
+  return (process.env.OPENBOT_AUTH_API_URL ?? "").trim() !== "";
+}
+
 export function centralAuthApiUrl(): string {
   return readCentralAuthApiUrl(
     process.env.OPENBOT_AUTH_API_URL,
@@ -63,5 +68,6 @@ export function createCentralAuthManager(options: {
     keyringChanged: () => secretStorage().madeKeyFile(),
     ...(options.companySignInBrowser ? { companySignInBrowser: options.companySignInBrowser } : {}),
     confirmSessionAtStart: options.confirmSessionAtStart,
+    accountServerConfigured: centralAuthApiUrlConfigured(),
   });
 }
