@@ -394,7 +394,8 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     !deps.props.runtime &&
     deps.props.server?.kind === "remote" &&
     serverSupportsCapability(deps.props.server, "browser-sign-in") &&
-    webHost(tab?.url) !== null;
+    webHost(tab?.url) !== null &&
+    !tab?.httpSignIn;
 
   const canSignInLocally = (tab: BrowserTab | undefined) =>
     canSendLocalSignIn(tab) && !isLoopbackOAuthPage(tab?.url ?? "");
@@ -406,7 +407,9 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
   };
 
   const takeoverNeedsDesktopSignIn = () =>
-    deps.props.runtime !== undefined && deps.props.browserTakeover?.reason === "sign-in-blocked";
+    deps.props.runtime !== undefined &&
+    deps.props.browserTakeover?.reason === "sign-in-blocked" &&
+    !browserTakeoverTab()?.httpSignIn;
 
   function blockedTakeoverSignIn() {
     const tab = browserTakeoverTab();

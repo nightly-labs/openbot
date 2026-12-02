@@ -124,3 +124,8 @@ export function diagnosticUrl(value: string): string | undefined {
     return undefined;
   }
 }
+
+export function withoutFragment(url: string): string {
+  const fragment = url.indexOf("#");
+  return fragment === -1 ? url : url.slice(0, fragment);
+}
