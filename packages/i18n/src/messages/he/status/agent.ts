@@ -12,6 +12,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "שגיאת ספק. עבר אל {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "ל-{previous} לא נשארו קרדיטים. עבר ל-{model}. כדי להשתמש בו שוב, הוסף קרדיטים ואז בחר בו.",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google מציינת שהחשבון שלך לא יכול להשתמש ב-{previous}. עבר ל-{model}. כדי לנסות שוב, בחר בו.",
   "status.agent.modelReturnedAfterError": "חזר אל {model} אחרי שגיאת הספק.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} כבר לא זמין. עבר אל {model}.",
   "status.agent.marketplaceSuggested": "הציע אפליקציה מהחנות: {app}.",
@@ -61,6 +63,8 @@ export const messages = {
   "status.agent.browserProfileShared":
     "העבר את {agents} לפרופיל הדפדפן המשותף. הם יקבלו את ההתחברויות והעוגיות שלו. הכרטיסיות הפתוחות שלהם ייסגרו.",
   "status.agent.browserProfileOwn": "תן לכל אחד מ-{agents} פרופיל דפדפן משלו. הכרטיסיות הפתוחות שלהם ייסגרו.",
+  "status.agent.addFolders": "לאפשר ל-{agent} לשנות קבצים ב-{folders}.",
+  "status.agent.newAgentFolders": "ליצור את הסוכן {agent} ולאפשר לו לשנות קבצים ב-{folders}.",
   "status.agent.feedbackSending": "שולח את המשוב שלך לצוות OpenBot…",
   "status.agent.workflowDelete": "מחיקת תהליך העבודה {title} יחד עם ההרצות והגרסאות שלו. השלבים הפתוחים שלו ייעצרו.",
   "status.agent.deleteAgents": "מחיקת {agents} יחד עם הצ'אטים והקבצים שלהם. לא ניתן לבטל פעולה זו.",

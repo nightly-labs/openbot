@@ -266,6 +266,20 @@ describe("team decoders", () => {
       decodeServer,
       { ...remoteServer, hostedSleep: "waking", hostedStart: { step: "restore", startedAt: 1 } },
     ],
+    [
+      "server that saves its data for a move",
+      decodeServer,
+      { ...remoteServer, hostedSleep: "waking", hostedStart: { step: "move_save", startedAt: 1, movingTo: "pro" } },
+    ],
+    [
+      "server that copies its data for a move",
+      decodeServer,
+      {
+        ...remoteServer,
+        hostedSleep: "waking",
+        hostedStart: { step: "move_copy", startedAt: 1, movingTo: "standard" },
+      },
+    ],
     ["server with no hosted start", decodeServer, { ...remoteServer, hostedStart: null }],
     ["server on this computer", decodeServer, { ...remoteServer, thisComputer: true }],
     ["joined server with its username", decodeServer, { ...remoteServer, username: "member@example.com" }],
@@ -358,6 +372,16 @@ describe("team decoders", () => {
       { ...remoteServer, hostedStart: { step: "<script>", startedAt: 1 } },
     ],
     ["server with a hosted start without a time", decodeServer, { ...remoteServer, hostedStart: { step: "machine" } }],
+    [
+      "server that moves to an unknown plan",
+      decodeServer,
+      { ...remoteServer, hostedStart: { step: "move_save", startedAt: 1, movingTo: "<script>" } },
+    ],
+    [
+      "server that moves to a plan given as a number",
+      decodeServer,
+      { ...remoteServer, hostedStart: { step: "move_copy", startedAt: 1, movingTo: 2 } },
+    ],
     ["server on this computer marked false", decodeServer, { ...remoteServer, thisComputer: false }],
     ["server with a numeric username", decodeServer, { ...remoteServer, username: 7 }],
     ["server with a fractional plan storage", decodeServer, { ...remoteServer, storageGb: 1.5 }],

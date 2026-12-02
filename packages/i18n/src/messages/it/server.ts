@@ -7,12 +7,16 @@ export const messages = {
   "server.connection.startTimeout": "{name} non si è avviato in tempo",
   "server.connection.sleeping": "{name} è in pausa",
   "server.connection.waking": "Avvio di {name}",
+  "server.connection.moving": "Spostamento di {name} su {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit": "Il provider cloud limita ora i nuovi avvii. OpenBot riproverà a breve.",
   "server.connection.updating": "Aggiornamento di {name}",
   "server.connection.loading": "Caricamento di {name}",
   "server.connection.connecting": "Connessione a {name}",
   "server.connection.reconnecting": "Riconnessione a {name}",
+  "server.connection.unreachable": "Impossibile raggiungere {name}",
+  "server.connection.unreachableHint":
+    "Verifica che il suo computer sia acceso e che OpenBot sia aperto. Se lo sono, prova un'altra rete.",
   "server.connection.blocked": "{name} richiede la tua attenzione",
   "server.connection.nextRetry": "Prossimo tentativo tra {seconds} secondi.",
   "server.connection.wakeHint": "Usa questo workspace o seleziona «Riprova» per avviare il server.",
@@ -169,6 +173,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Aggiungo una chiave di accesso monouso",
   "server.hosted.detail.start.boot": "Accendo la macchina",
   "server.hosted.detail.start.restore": "Ripristino dei dati",
+  "server.hosted.detail.start.moveSave": "Salvataggio dei dati",
+  "server.hosted.detail.start.moveCopy": "Copia dei dati sulla nuova macchina",
   "server.hosted.detail.start.app": "Avvio OpenBot",
   "server.hosted.detail.start.wait": "Attendo la risposta di OpenBot",
   "server.hosted.detail.connect.signIn": "Accedo a tuo nome",
@@ -352,6 +358,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Mostra la pagina CRM a proprietari e amministratori, consente agli agenti di leggere il CRM e sincronizza Stripe. Se lo disattivi, i dati restano.",
+  "server.settings.experimentalEmail": "Email",
+  "server.settings.experimentalEmailDescription":
+    "Mostra la pagina Email a tutti i membri e controlla le caselle per nuova posta. Se lo disattivi, gli account restano.",
   "server.settings.agentDefaultsTitle": "Predefiniti degli agenti",
   "server.settings.threadsCard": "Thread e fuso orario",
   "server.settings.creditsCard": "Crediti",
@@ -429,6 +438,15 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Quanti thread può eseguire contemporaneamente ogni agente senza un limite proprio.",
   "server.settings.agentTaskLimitDefault": "Predefinito ({count})",
+  "server.settings.agentLimit": "Agenti su questo server",
+  "server.settings.agentLimitDescription": {
+    one: "Quanti agenti può avere questo server. Ora ha {count} agente.",
+    other: "Quanti agenti può avere questo server. Ora ha {count} agenti.",
+  },
+  "server.settings.agentLimitDefault": "Predefinito ({count})",
+  "server.settings.agentLimitOldApps":
+    "Quando questo server ha più di {count} agenti, le app OpenBot non aggiornate non possono connettersi finché non vengono aggiornate.",
+  "server.settings.agentLimitLoadFailed": "Impossibile caricare il limite di agenti di questo server.",
   "server.settings.mediaApprovalCredits": "Chiedi prima di spendere più di",
   "server.settings.mediaApprovalCreditsUnit": "crediti",
   "server.settings.mediaApprovalCreditsLoadFailed":
@@ -724,6 +742,7 @@ export const messages = {
   "server.update.reason.browserControl": "il controllo del browser da parte di un agente",
   "server.update.reason.updateOperation": "un altro passaggio dell'aggiornamento",
   "server.update.reason.initialization": "l'avvio di OpenBot",
+  "server.update.reason.openQuestion": "una risposta alla domanda di un agente",
   "server.update.reason.other": "altro lavoro",
   "server.restartNotice.waitingTitle": "{name} si riavvia per installare un aggiornamento",
   "server.restartNotice.waitingVersionTitle": "{name} si riavvia per installare OpenBot {version}",

@@ -13,6 +13,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "Ошибка провайдера. Переключено на {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "У {previous} закончились кредиты. Выполнено переключение на {model}. Чтобы снова использовать эту модель, пополните кредиты и выберите её.",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google сообщает, что ваш аккаунт не может использовать {previous}. Выполнено переключение на {model}. Чтобы попробовать снова, выберите эту модель.",
   "status.agent.modelReturnedAfterError": "После ошибки провайдера снова используется {model}.",
   "status.agent.modelSwitchedForRemovedModel": "Модель {previous} больше недоступна. Переключено на {model}.",
   "status.agent.marketplaceSuggested": "Предложено приложение из каталога: {app}.",
@@ -64,6 +66,8 @@ export const messages = {
     "Перенести {agents} в общий профиль браузера. Они получат его входы в аккаунты и файлы cookie. Их открытые вкладки закроются.",
   "status.agent.browserProfileOwn":
     "Дать каждому из {agents} собственный профиль браузера. Их открытые вкладки закроются.",
+  "status.agent.addFolders": "Разрешить {agent} изменять файлы в {folders}.",
+  "status.agent.newAgentFolders": "Создать агента {agent} и разрешить ему изменять файлы в {folders}.",
   "status.agent.feedbackSending": "Отправка отзыва команде OpenBot…",
   "status.agent.workflowDelete":
     "Удалить рабочий процесс {title} вместе с его запусками и версиями. Его открытые шаги остановятся.",

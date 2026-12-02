@@ -147,6 +147,7 @@ export const messages = {
     "Rispondi a un post su X e menziona @openbot_. La risposta ti aspetta nella chat di X.",
   "marketplace.app.onePasswordCategory": "Gestione di accessi e credenziali",
   "marketplace.app.yourApps": "Le tue app",
+  "marketplace.app.off": "Disattivata",
   "marketplace.app.addCustom": "Aggiungi personalizzata",
   "marketplace.app.server": "Server",
   "marketplace.app.command": "Comando",
@@ -494,7 +495,8 @@ export const messages = {
   "marketplace.plugin.composio.prompt.handoff":
     "Pubblica nel canale del nostro team un riassunto di questa pull request.",
   "marketplace.plugin.composio.prompt.apps": "Quali app e azioni puoi usare tramite Composio?",
-  "marketplace.plugin.composio.hint.apiKey": "La trovi nel tuo account Composio, in Settings > Sessions & API Key.",
+  "marketplace.plugin.composio.hint.apiKey":
+    "Usa la chiave Composio Connect che inizia con ck_. La trovi nel tuo account Composio, in Settings > Sessions & API Key. Una chiave di progetto che inizia con ak_ non funziona qui, perché richiede un proprio indirizzo di sessione.",
   "marketplace.plugin.neon.tagline": "Progetti, branch e migrazioni Postgres",
   "marketplace.plugin.neon.description":
     "Neon consente agli agenti di elencare progetti e branch, eseguire SQL, leggere gli schemi delle tabelle, provare modifiche allo schema in un branch temporaneo, trovare le query lente e cercare nella documentazione di Neon. Ogni utente accede al proprio account Neon dal browser e può scegliere l'accesso in sola lettura durante l'autorizzazione. Con l'accesso completo, gli agenti possono eseguire SQL che modifica o elimina dati e creare, reimpostare o eliminare branch, database e progetti. Neon consiglia il suo server MCP per sviluppo e test, non per i database di produzione.",
@@ -686,6 +688,23 @@ export const messages = {
   "marketplace.skills.dialog.full": "Limite di skill raggiunto",
   "marketplace.skills.dialog.unread": "Skill non lette",
   "marketplace.skills.local.gone": "Nessun agente ha più questa skill.",
+  "marketplace.skills.library.deleteTitle": "Elimina dalla libreria",
+  "marketplace.skills.library.deleteDescription":
+    "Elimina questa skill dalla libreria delle skill. Anche gli agenti che la hanno la perdono.",
+  "marketplace.skills.library.confirmTitle": 'Eliminare "{name}"?',
+  "marketplace.skills.library.confirmDescription":
+    "La skill viene eliminata dalla libreria delle skill. Non si può annullare.",
+  "marketplace.skills.library.confirm": "Elimina skill",
+  "marketplace.skills.library.removedFrom": { one: "Rimossa da {count} agente", other: "Rimossa da {count} agenti" },
+  "marketplace.skills.library.unused": "Su nessun agente",
+  "marketplace.skills.library.selectAll": "Seleziona tutto",
+  "marketplace.skills.library.deleteCount": { one: "Elimina {count}", other: "Elimina {count}" },
+  "marketplace.skills.library.select": "Seleziona {name}",
+  "marketplace.skills.library.toDelete": "Skill da eliminare",
+  "marketplace.skills.library.confirmManyTitle": { one: "Eliminare {count} skill?", other: "Eliminare {count} skill?" },
+  "marketplace.skills.library.confirmManyDescription":
+    "Nessun agente ha queste skill. Vengono eliminate dalla libreria delle skill. Non si può annullare.",
+  "marketplace.skills.library.confirmMany": { one: "Elimina {count} skill", other: "Elimina {count} skill" },
 
   "marketplace.notice.agentAdded": "{name} aggiunto.",
   "marketplace.notice.agentUpdated": "{name} aggiornato.",

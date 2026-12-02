@@ -142,6 +142,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "Reageer op een post op X en noem @openbot_. Het antwoord wacht in de X-chat.",
   "marketplace.app.onePasswordCategory": "Beheer van logins en inloggegevens",
   "marketplace.app.yourApps": "Jouw apps",
+  "marketplace.app.off": "Uit",
   "marketplace.app.addCustom": "Eigen toevoegen",
   "marketplace.app.server": "Server",
   "marketplace.app.command": "Opdracht",
@@ -485,7 +486,7 @@ export const messages = {
   "marketplace.plugin.composio.prompt.handoff": "Plaats een samenvatting van deze pull request in ons teamkanaal.",
   "marketplace.plugin.composio.prompt.apps": "Welke apps en acties kun je via Composio gebruiken?",
   "marketplace.plugin.composio.hint.apiKey":
-    "Je vindt deze in je Composio-account, onder Settings > Sessions & API Key.",
+    "Gebruik de Composio Connect-sleutel die met ck_ begint. Je vindt deze in je Composio-account, onder Settings > Sessions & API Key. Een projectsleutel die met ak_ begint, werkt hier niet, omdat die een eigen sessieadres nodig heeft.",
   "marketplace.plugin.neon.tagline": "Postgres-projecten, branches en migraties",
   "marketplace.plugin.neon.description":
     "Met Neon kunnen agents projecten en branches tonen, SQL uitvoeren, tabelschema’s lezen, schemawijzigingen testen op een tijdelijke branch, trage query’s vinden en de Neon-documentatie doorzoeken. Elke gebruiker logt via de browser in met een eigen Neon-account en kan bij het autoriseren alleen-lezentoegang kiezen. Met volledige toegang kunnen agents SQL uitvoeren die data wijzigt of verwijdert, en branches, databases en projecten maken, resetten of verwijderen. Neon raadt de MCP-server aan voor ontwikkeling en testen, niet voor productiedatabases.",
@@ -674,6 +675,32 @@ export const messages = {
   "marketplace.skills.dialog.full": "Limiet voor vaardigheden bereikt",
   "marketplace.skills.dialog.unread": "Vaardigheden niet gelezen",
   "marketplace.skills.local.gone": "Geen agent heeft deze vaardigheid nu.",
+  "marketplace.skills.library.deleteTitle": "Uit bibliotheek verwijderen",
+  "marketplace.skills.library.deleteDescription":
+    "Verwijdert deze vaardigheid uit de vaardighedenbibliotheek. Agents die haar hebben, verliezen haar ook.",
+  "marketplace.skills.library.confirmTitle": '"{name}" verwijderen?',
+  "marketplace.skills.library.confirmDescription":
+    "De vaardigheid wordt uit de vaardighedenbibliotheek verwijderd. Dit kun je niet ongedaan maken.",
+  "marketplace.skills.library.confirm": "Vaardigheid verwijderen",
+  "marketplace.skills.library.removedFrom": {
+    one: "Verwijderd bij {count} agent",
+    other: "Verwijderd bij {count} agents",
+  },
+  "marketplace.skills.library.unused": "Bij geen enkele agent",
+  "marketplace.skills.library.selectAll": "Alles selecteren",
+  "marketplace.skills.library.deleteCount": { one: "{count} verwijderen", other: "{count} verwijderen" },
+  "marketplace.skills.library.select": "{name} selecteren",
+  "marketplace.skills.library.toDelete": "Te verwijderen vaardigheden",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "{count} vaardigheid verwijderen?",
+    other: "{count} vaardigheden verwijderen?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Geen agent heeft deze vaardigheden. Ze worden uit de vaardighedenbibliotheek verwijderd. Dit kun je niet ongedaan maken.",
+  "marketplace.skills.library.confirmMany": {
+    one: "{count} vaardigheid verwijderen",
+    other: "{count} vaardigheden verwijderen",
+  },
   "marketplace.notice.agentAdded": "{name} toegevoegd.",
   "marketplace.notice.agentUpdated": "{name} bijgewerkt.",
   "marketplace.notice.appConnected": "{name} gekoppeld.",

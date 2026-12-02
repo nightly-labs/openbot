@@ -30,7 +30,7 @@ import { useThreadMcpSignInCard } from "./McpSignInChatCard";
 import { useMessageBackdropAction } from "./message-backdrop";
 import { useThreadNearPaymentCard } from "./NearPaymentThreadCard";
 import { naturalThreadRows } from "./narration-rows";
-import { useNearPaymentApproval } from "./near-payment-approval";
+import { nearWalletApi, useNearPaymentApproval } from "./near-payment-approval";
 import { useThreadSettingLinkCard } from "./SettingLinkChatCard";
 import { createTurnSteps } from "./turn-steps";
 import { createTurnStreamHold } from "./turn-stream-hold";
@@ -71,7 +71,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
   const threadBackgroundWorkSince = (taskId: string | undefined) =>
     taskId === undefined ? undefined : view.backgroundWorkSince?.(taskId);
   const { t, errorMessage } = useText();
-  const { card: nearPaymentCard } = useNearPaymentApproval(() => view.server?.kind === "local" && !view.runtime);
+  const { card: nearPaymentCard } = useNearPaymentApproval(() => nearWalletApi(view.server, view.runtime));
   const failureToast = (fallback: AppTextKey) => ({
     onError: (error: unknown) => {
       actionToast.error(errorMessage(error, t(fallback)), {

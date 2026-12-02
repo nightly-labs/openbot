@@ -93,6 +93,8 @@ export const messages = {
     "Questa connessione non può mostrare le richieste di un thread secondario ad altri agenti.",
   "error.team.hostTurnLimitsUnsupported":
     "Questa connessione non può mostrare né modificare i limiti dei thread del server.",
+  "error.team.hostAgentLimitUnsupported":
+    "Questa connessione non può mostrare né modificare il limite di agenti del server.",
   "error.team.usageLimitUnsupported":
     "Questa connessione non può mostrare né modificare i limiti di utilizzo degli agenti.",
   "error.team.hermesImportUnsupported": "Questa connessione non può importare profili Hermes dal server.",

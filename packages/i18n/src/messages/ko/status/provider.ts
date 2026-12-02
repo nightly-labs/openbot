@@ -16,6 +16,7 @@ export const messages = {
   "status.provider.modelRetryOutOfMemory":
     "모델 서버의 메모리가 이 채팅에 부족합니다. {provider}이(가) 다시 시도하는 중: {attempt}번째. 새 채팅은 메모리가 덜 필요합니다.",
   "status.provider.modelRetryRecovered": "모델 제공자가 다시 응답합니다.",
+  "status.provider.modelAttemptRetried": "모델이 끝나기 전에 멈췄습니다. {provider}이(가) 다시 시도했습니다.",
   "status.provider.retryRecovered": "{provider}이(가) 서버에서 다시 응답을 받고 있습니다.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude가 표준 속도로 답했어요. Claude 구독에서 빠른 모드는 사용 크레딧을 써요. Claude 계정에서 켜 주세요.",

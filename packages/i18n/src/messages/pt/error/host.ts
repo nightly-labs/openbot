@@ -25,6 +25,7 @@ export const messages = {
   "error.host.timezoneInvalid": "Este fuso horário não é conhecido.",
   "error.host.signalHomeUnknown": "Este servidor do Signal não está disponível.",
   "error.host.turnLimitInvalid": "Este limite de threads não é válido.",
+  "error.host.agentLimitInvalid": "Este limite de agentes não é válido.",
   "error.host.maintenanceInterrupted":
     "A manutenção do computador anfitrião foi interrompida. Verifique o aplicativo e redefina o estado do computador anfitrião antes de tentar novamente.",
   "error.host.updateFailed":

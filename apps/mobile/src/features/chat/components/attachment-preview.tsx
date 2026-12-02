@@ -1,4 +1,5 @@
 import { attachmentFileExtension } from "@openbot/contracts/attachment-files";
+import { knownImageSize } from "@openbot/contracts/image-size";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { MOBILE_ATTACHMENT_BYTES, type RemoteFileUpload } from "@openbot/team-client/remote-peer";
@@ -14,9 +15,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Platform, View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
+import { isConnectionStop, stoppedInBackground } from "@/features/workspace/model/connection-waits";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
+import { untilActive } from "@/shared/lib/until-foreground";
 import { createImageDimensionCache } from "../model/image-dimension-cache";
 import { type ImageDimensions, imageDimensions } from "../model/image-dimensions";
 import {
@@ -44,6 +47,10 @@ export function rememberImageDimensions(id: string, dimensions: ImageDimensions)
 
 export function knownImageDimensions(id: string): ImageDimensions | null {
   return dimensionCache.get(id);
+}
+
+function knownDimensions(attachment: AttachmentSummary): ImageDimensions | null {
+  return dimensionCache.get(attachment.id) ?? knownImageSize(attachment);
 }
 
 export function showsAsImage(attachment: Pick<AttachmentSummary, "kind" | "previewKind">): boolean {
@@ -117,7 +124,7 @@ function mediaTarget(serverId: string, attachment: AttachmentSummary): string | 
 
 function keptFile(serverId: string, attachment: AttachmentSummary): (RemoteFileUpload & { fileUri: string }) | null {
   const large = attachment.size > MOBILE_ATTACHMENT_BYTES;
-  if (!large && (!attachment.mimeType.startsWith("image/") || !dimensionCache.get(attachment.id))) return null;
+  if (!large && (!attachment.mimeType.startsWith("image/") || !knownDimensions(attachment))) return null;
   try {
     const file = mediaFile(serverId, attachment);
     if (!file.exists || file.size !== attachment.size) return null;
@@ -231,6 +238,36 @@ async function copyImageData(data: RemoteFileUpload & { fileUri?: string }) {
 
 type DownloadAttachment = ReturnType<typeof useMobileWorkspaceActions>["downloadAttachment"];
 
+async function loadAfterBackgroundStop<T>(
+  load: () => Promise<T>,
+  serverBack: (stop: Error) => Promise<void>,
+): Promise<T> {
+  let stop: Error;
+  try {
+    return await load();
+  } catch (error) {
+    if (!stoppedInBackground(error)) throw error;
+    stop = error;
+  }
+  for (;;) {
+    await serverBack(stop);
+    try {
+      return await load();
+    } catch (error) {
+      if (!(error instanceof Error) || !isConnectionStop(error)) throw error;
+      stop = error;
+    }
+  }
+}
+
+let shareSheetTurn: Promise<void> = Promise.resolve();
+
+function inShareSheetTurn(open: () => Promise<void>): Promise<void> {
+  const turn = shareSheetTurn.then(open);
+  shareSheetTurn = turn.catch(() => undefined);
+  return turn;
+}
+
 function attachmentFileQuery(
   serverId: string,
   attachment: AttachmentSummary,
@@ -280,7 +317,7 @@ export function useAttachmentFile(
   preview: boolean,
   tapped = !preview,
 ) {
-  const { downloadAttachment, prioritizeAttachmentDownload } = useMobileWorkspaceActions();
+  const { downloadAttachment, prioritizeAttachmentDownload, whenServerBack } = useMobileWorkspaceActions();
   const queryClient = useQueryClient();
   const text = useText();
   const { t } = text;
@@ -308,13 +345,14 @@ export function useAttachmentFile(
     if (waitingForTap) prioritizeAttachmentDownload(serverId, attachment.id);
   }, [waitingForTap, prioritizeAttachmentDownload, serverId, attachment.id]);
   const data = query.data;
+  const { id, width, height } = attachment;
   const dimensions = useMemo(() => {
-    const known = dimensionCache.get(attachment.id);
-    if (known || !data?.mimeType.startsWith("image/")) return known ?? null;
-    const read = imageDimensions(data.base64);
-    if (read) rememberImageDimensions(attachment.id, read);
+    const known = dimensionCache.get(id);
+    if (known || !data?.mimeType.startsWith("image/")) return known ?? knownImageSize({ width, height });
+    const read = imageDimensions(data.base64) ?? knownImageSize({ width, height });
+    if (read) rememberImageDimensions(id, read);
     return read;
-  }, [attachment.id, data]);
+  }, [id, width, height, data]);
   const localUri = local ?? query.data?.localUri;
   const uri =
     localUri ?? query.data?.fileUri ?? (query.data ? `data:${query.data.mimeType};base64,${query.data.base64}` : null);
@@ -322,7 +360,10 @@ export function useAttachmentFile(
     if (query.data) return query.data;
     prioritizeAttachmentDownload(serverId, attachment.id);
     return requestFile(queryKeys.chatAttachment(serverId, attachment.id), () =>
-      queryClient.fetchQuery(fileQuery(true)),
+      loadAfterBackgroundStop(
+        () => queryClient.fetchQuery(fileQuery(true)),
+        (stop) => whenServerBack(serverId, stop),
+      ),
     );
   };
   async function share() {
@@ -335,9 +376,12 @@ export function useAttachmentFile(
       folder = newShareFolder();
       const file = shareCopy(folder, attachment.name);
       await writeFileData(file, data);
-      await Sharing.shareAsync(file.uri, {
-        ...shareTypeOptions(file.uri, data.mimeType),
-        dialogTitle: attachment.name,
+      await inShareSheetTurn(async () => {
+        await untilActive();
+        await Sharing.shareAsync(file.uri, {
+          ...shareTypeOptions(file.uri, data.mimeType),
+          dialogTitle: attachment.name,
+        });
       });
     } catch (error) {
       showFileFailure(error, t("mobile.chat.attachment.openFailed"), text);

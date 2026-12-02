@@ -12,6 +12,7 @@ export const messages = {
   "mobile.liveActivity.unread": { other: "{count} ongelezen" },
   "mobile.liveActivity.moreRequests": { one: "+{count} ander verzoek", other: "+{count} andere verzoeken" },
   "mobile.liveActivity.moreChats": { other: "+{count} meer" },
+  "mobile.liveActivity.planStep": "Stap {current} van {total}",
   "mobile.liveActivity.question.fallback": "{name} heeft een antwoord nodig.",
   "mobile.liveActivity.approval.fallback": "Bekijk de gevraagde actie voordat deze wordt uitgevoerd.",
   "mobile.liveActivity.takeover.fallback": "Voltooi de browserstap zodat de agent verder kan.",
@@ -46,4 +47,8 @@ export const messages = {
   "mobile.liveActivity.island.approvalCommand": "Opdracht moet worden bekeken",
   "mobile.liveActivity.island.approvalFileChange": "Bestandswijzigingen moeten worden bekeken",
   "mobile.liveActivity.island.approvalPermissions": "Machtigingen controleren",
+  "mobile.liveActivity.androidChannel": "Live-updates",
+  "mobile.liveActivity.voiceCall.mute": "Dempen",
+  "mobile.liveActivity.voiceCall.unmute": "Dempen opheffen",
+  "mobile.liveActivity.voiceCall.end": "Beëindigen",
 } as const satisfies PartialTranslation<typeof source>;

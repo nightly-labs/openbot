@@ -1,6 +1,7 @@
 import { isBoolean, isDynamicRecord, isNumber } from "@openbot/contracts/runtime-values";
-import { currentAnalyticsInstallId, newAnalyticsInstallId } from "@openbot/telemetry";
+import { analyticsOnByDefault, currentAnalyticsInstallId, newAnalyticsInstallId } from "@openbot/telemetry";
 import { randomUUID } from "expo-crypto";
+import { getCalendars, getLocales } from "expo-localization";
 import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
 import { mobileAnalytics } from "./mobile-analytics";
@@ -16,6 +17,26 @@ export const useAnalyticsPreference = create<{ enabled: boolean; ready: boolean;
   saving: false,
 }));
 let loading: Promise<void> | null = null;
+
+function deviceRegion(): string | undefined {
+  try {
+    return getLocales()[0]?.regionCode ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function deviceTimeZone(): string | undefined {
+  try {
+    return getCalendars()[0]?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  }
+}
+
+function regionDefault(): boolean {
+  return analyticsOnByDefault(deviceRegion(), deviceTimeZone());
+}
 
 async function readInstallId(): Promise<string | null> {
   const now = Date.now();
@@ -43,7 +64,7 @@ export function loadAnalyticsPreference(): Promise<void> {
     .then((installId) => mobileAnalytics.setInstallId(installId))
     .then(() => SecureStore.getItemAsync(key))
     .then((stored) => {
-      const enabled = stored === null || stored === "true";
+      const enabled = stored === null ? regionDefault() : stored === "true";
       mobileAnalytics.setEnabled(enabled);
       useAnalyticsPreference.setState({ enabled, ready: true });
     })

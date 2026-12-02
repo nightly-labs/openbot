@@ -15,7 +15,6 @@ interface ChatVirtualizerOptions<TScrollElement extends Element, TItemElement ex
   getScrollElement: () => TScrollElement | null;
   estimateSize: (index: number) => number;
   getItemKey: (index: number) => string | number;
-  keyVersion: () => unknown;
   scrollMargin: () => number;
   keptIndexes?: () => readonly number[];
   stickToLatest?: () => boolean;
@@ -68,11 +67,13 @@ export function createChatVirtualizer<TScrollElement extends Element, TItemEleme
   const syncScrollEndThreshold = (instance: Virtualizer<TScrollElement, TItemElement>): void => {
     instance.options.scrollEndThreshold = options.stickToLatest?.() === false ? -1 : SCROLL_END_THRESHOLD;
   };
+  let itemKeys = "";
+  let itemKey = options.getItemKey;
   const virtualizer = new Virtualizer<TScrollElement, TItemElement>({
     count: 0,
     getScrollElement: options.getScrollElement,
     estimateSize: options.estimateSize,
-    getItemKey: options.getItemKey,
+    getItemKey: itemKey,
     observeElementRect,
     observeElementOffset,
     measureElement: (element, entry, instance) => {
@@ -281,15 +282,19 @@ export function createChatVirtualizer<TScrollElement extends Element, TItemEleme
       const count = options.count();
       return {
         count,
-        keyVersion: options.keyVersion(),
+        keys: Array.from({ length: count }, (_, index) => String(options.getItemKey(index))).join("\n"),
         scrollMargin: options.scrollMargin(),
         kept: options.keptIndexes?.() ?? [],
       };
     },
-    ({ count, keyVersion, scrollMargin, kept }) => {
+    ({ count, keys, scrollMargin, kept }) => {
       untrack(() => {
         keptPageIndexes = kept;
-        const rowsVersion = `${count}:${String(keyVersion)}`;
+        if (keys !== itemKeys) {
+          itemKeys = keys;
+          itemKey = (index) => options.getItemKey(index);
+        }
+        const rowsVersion = `${count}:${keys}`;
         if (rowsVersion !== drawnRowsVersion && opensOtherRows(count)) drawLatestRowsFirst(count);
         drawnRowsVersion = rowsVersion;
         if (keptKeys) keepRows(rowsWithKeys(keptKeys, count));
@@ -300,7 +305,7 @@ export function createChatVirtualizer<TScrollElement extends Element, TItemEleme
           count,
           getScrollElement: options.getScrollElement,
           estimateSize: options.estimateSize,
-          getItemKey: options.getItemKey,
+          getItemKey: itemKey,
           scrollMargin,
           rangeExtractor: (range) => drawnIndexes(range),
           onChange: (instance) => {

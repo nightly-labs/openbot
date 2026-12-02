@@ -138,7 +138,13 @@ export function SettingsHostedServersTab(props: SettingsHostedServersTabProps) {
                       when={planEnded(server)}
                       fallback={
                         <Badge variant={STATE_VARIANTS[server.state]}>
-                          {t(server.restoring ? "settings.hostedServers.state.restoring" : STATE_LABELS[server.state])}
+                          {server.movingTo
+                            ? t("settings.hostedServers.state.moving", { plan: t(PLAN_NAMES[server.movingTo]) })
+                            : t(
+                                server.restoring
+                                  ? "settings.hostedServers.state.restoring"
+                                  : STATE_LABELS[server.state],
+                              )}
                         </Badge>
                       }
                     >

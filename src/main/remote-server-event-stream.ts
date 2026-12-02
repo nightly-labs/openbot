@@ -9,6 +9,7 @@ import type {
 import { decodeRecord } from "@openbot/contracts/ipc-decoding";
 import { isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
+import { addAttachmentDimensions } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
 import {
   supportsTeamCapability,
   type TeamCurrentCapability,
@@ -24,6 +25,12 @@ import {
   TEAM_PROMPT_DETAIL_CAPABILITY,
 } from "@openbot/contracts/team-protocol/prompt-detail-v1";
 import { addSkillSuggestionNames, SKILL_LEARNING_CAPABILITY } from "@openbot/contracts/team-protocol/skill-learning-v1";
+import {
+  decodeSyncServerMessage,
+  SYNC_CAPABILITY,
+  type SyncClientMessage,
+  type SyncServerMessage,
+} from "@openbot/contracts/team-protocol/sync-v1";
 import { TEAM_PROTOCOL_V1_WEBSOCKET } from "@openbot/contracts/team-protocol/v1";
 import {
   encodeTeamProtocolV1CurrentClientEvent,
@@ -40,7 +47,8 @@ import type { RemoteServerDirectory, StoredRemoteServerView } from "./remote-ser
 import { RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
 
 const REMOTE_EVENT_RECONNECT_BASE_MS = 1_000;
-const REMOTE_EVENT_RECONNECT_MAX_MS = 60_000;
+const REMOTE_EVENT_RECONNECT_MAX_MS = 5 * 60_000;
+const REMOTE_HOST_OFFLINE_FOCUS_RETRY_MS = 60_000;
 const REMOTE_EVENT_RECONNECT_JITTER = 0.2;
 const REMOTE_HOST_OFFLINE_RETRY_MS = 5 * 60_000;
 const REMOTE_HOST_OFFLINE_UNFOCUSED_RETRY_MS = 15 * 60_000;
@@ -82,6 +90,8 @@ export interface RemoteEventAgentState {
 export interface RemoteEventLiveTransport {
   connect(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
   retry(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
+  isConnected(hostId: string): boolean;
+  isWaitingForHost(hostId: string): boolean;
   requestRuntimeSnapshot(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
 }
 
@@ -103,6 +113,9 @@ export interface RemoteEventStreamOptions {
   onLiveVoice: (serverId: string, event: LiveVoiceEvent) => void;
   onOffline: (serverId: string) => void;
   onChanged: () => void;
+  onEventsOpen: (serverId: string) => void;
+  onEventsClosed: (serverId: string) => void;
+  onSync: (serverId: string, message: SyncServerMessage) => void;
 }
 
 export class RemoteEventStream {
@@ -125,6 +138,9 @@ export class RemoteEventStream {
   readonly #onLiveVoice: RemoteEventStreamOptions["onLiveVoice"];
   readonly #onOffline: RemoteEventStreamOptions["onOffline"];
   readonly #onChanged: RemoteEventStreamOptions["onChanged"];
+  readonly #onEventsOpen: RemoteEventStreamOptions["onEventsOpen"];
+  readonly #onEventsClosed: RemoteEventStreamOptions["onEventsClosed"];
+  readonly #onSync: RemoteEventStreamOptions["onSync"];
   readonly #controllers = new Map<string, AbortController>();
   readonly #sockets = new Map<string, WebSocket>();
   readonly #reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -132,6 +148,7 @@ export class RemoteEventStream {
   readonly #transportAttempts = new Set<string>();
   readonly #authenticationPaused = new Set<string>();
   readonly #offlineHosts = new Map<string, number>();
+  readonly #presenceOfflineHosts = new Map<string, number>();
   readonly #seenOnlineAt = new Map<string, number>();
   readonly #transportConnectedAt = new Map<string, number>();
   readonly #transportDrops = new Map<string, number>();
@@ -157,6 +174,9 @@ export class RemoteEventStream {
     this.#onLiveVoice = options.onLiveVoice;
     this.#onOffline = options.onOffline;
     this.#onChanged = options.onChanged;
+    this.#onEventsOpen = options.onEventsOpen;
+    this.#onEventsClosed = options.onEventsClosed;
+    this.#onSync = options.onSync;
   }
 
   get enabled(): boolean {
@@ -176,6 +196,7 @@ export class RemoteEventStream {
     this.#reconnectTimers.clear();
     this.#reconnectAttempts.clear();
     this.#offlineHosts.clear();
+    this.#presenceOfflineHosts.clear();
     this.#seenOnlineAt.clear();
     this.#transportConnectedAt.clear();
     this.#transportDrops.clear();
@@ -227,6 +248,22 @@ export class RemoteEventStream {
     socket.send(JSON.stringify(control));
   }
 
+  sendSync(serverId: string, message: SyncClientMessage): boolean {
+    const socket = this.#sockets.get(serverId);
+    if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+    socket.send(JSON.stringify(message));
+    return true;
+  }
+
+  declaresSync(serverId: string): boolean {
+    const socket = this.#sockets.get(serverId);
+    return (
+      socket?.readyState === WebSocket.OPEN &&
+      socket.protocol === TEAM_PROTOCOL_V1_WEBSOCKET &&
+      this.#advertises(serverId, SYNC_CAPABILITY)
+    );
+  }
+
   syncScopes(): void {
     for (const [serverId, socket] of this.#sockets) this.#sendEventScope(serverId, socket);
   }
@@ -244,18 +281,16 @@ export class RemoteEventStream {
     this.#transportConnectedAt.set(serverId, Date.now());
   }
 
-  transportDisconnected(serverId: string): boolean {
+  transportDisconnected(serverId: string): void {
     const connectedAt = this.#transportConnectedAt.get(serverId);
     this.#transportConnectedAt.delete(serverId);
-    if (connectedAt === undefined) return !this.#transportDrops.has(serverId);
+    if (connectedAt === undefined) return;
     if (Date.now() - connectedAt >= REMOTE_EVENT_HEALTHY_MS) {
       this.#transportDrops.delete(serverId);
       this.#reconnectAttempts.delete(serverId);
-      return true;
+      return;
     }
-    const drops = (this.#transportDrops.get(serverId) ?? 0) + 1;
-    this.#transportDrops.set(serverId, drops);
-    return drops === 1;
+    this.#transportDrops.set(serverId, (this.#transportDrops.get(serverId) ?? 0) + 1);
   }
 
   clearReconnectBackoff(serverId: string): void {
@@ -269,6 +304,7 @@ export class RemoteEventStream {
     if (reconnectTimer) clearTimeout(reconnectTimer);
     this.#reconnectTimers.delete(serverId);
     this.#offlineHosts.delete(serverId);
+    this.#presenceOfflineHosts.delete(serverId);
     this.#startingHosts.delete(serverId);
   }
 
@@ -279,6 +315,7 @@ export class RemoteEventStream {
     }
     this.#startingHosts.add(serverId);
     this.#offlineHosts.delete(serverId);
+    this.#presenceOfflineHosts.delete(serverId);
     const reconnectTimer = this.#reconnectTimers.get(serverId);
     if (reconnectTimer) clearTimeout(reconnectTimer);
     this.#reconnectTimers.delete(serverId);
@@ -293,14 +330,49 @@ export class RemoteEventStream {
     this.#seenOnlineAt.set(serverId, Date.now());
   }
 
-  markHostOffline(serverId: string): void {
-    this.#offlineHosts.set(serverId, Date.now());
+  markHostOffline(serverId: string, markedAt = Date.now()): void {
+    this.#offlineHosts.set(serverId, markedAt);
     const reconnectTimer = this.#reconnectTimers.get(serverId);
     if (!reconnectTimer) return;
     clearTimeout(reconnectTimer);
     this.#reconnectTimers.delete(serverId);
     this.scheduleReconnect(serverId);
   }
+
+  presenceOffline(serverId: string): void {
+    const markedAt = Date.now();
+    this.#presenceOfflineHosts.set(serverId, markedAt);
+    this.markHostOffline(serverId, markedAt);
+  }
+
+  presenceCleared(serverId: string): void {
+    const markedAt = this.#presenceOfflineHosts.get(serverId);
+    if (markedAt === undefined) return;
+    this.#presenceOfflineHosts.delete(serverId);
+    if (this.#offlineHosts.get(serverId) === markedAt) this.#offlineHosts.delete(serverId);
+    const reconnectTimer = this.#reconnectTimers.get(serverId);
+    if (!reconnectTimer) return;
+    clearTimeout(reconnectTimer);
+    this.#reconnectTimers.delete(serverId);
+    this.scheduleReconnect(serverId);
+  }
+
+  readonly presenceOnline = Effect.fn("RemoteEventStream.presenceOnline")(function* (
+    this: RemoteEventStream,
+    serverId: string,
+  ) {
+    this.#presenceOfflineHosts.delete(serverId);
+    const transport = this.#transport;
+    if (
+      !this.#enabled ||
+      this.#authenticationPaused.has(serverId) ||
+      transport?.isConnected(serverId) ||
+      transport?.isWaitingForHost(serverId)
+    )
+      return;
+    this.clearReconnectBackoff(serverId);
+    yield* this.ensure(serverId);
+  }).bind(this);
 
   readonly setAppFocused = Effect.fn("RemoteEventStream.setAppFocused")(function* (
     this: RemoteEventStream,
@@ -326,14 +398,17 @@ export class RemoteEventStream {
     clearTimeout(reconnectTimer);
     this.#reconnectTimers.delete(serverId);
     this.#offlineHosts.delete(serverId);
+    this.#presenceOfflineHosts.delete(serverId);
+    this.#reconnectAttempts.delete(serverId);
     yield* this.ensure(serverId);
   }).bind(this);
 
   readonly retryOfflineHosts = Effect.fn("RemoteEventStream.retryOfflineHosts")(function* (this: RemoteEventStream) {
     const now = Date.now();
     for (const [serverId, markedAt] of this.#offlineHosts) {
-      if (now - markedAt < REMOTE_EVENT_RECONNECT_MAX_MS) continue;
+      if (now - markedAt < REMOTE_HOST_OFFLINE_FOCUS_RETRY_MS || this.#transport?.isWaitingForHost(serverId)) continue;
       this.#offlineHosts.delete(serverId);
+      this.#presenceOfflineHosts.delete(serverId);
       const reconnectTimer = this.#reconnectTimers.get(serverId);
       if (reconnectTimer) clearTimeout(reconnectTimer);
       this.#reconnectTimers.delete(serverId);
@@ -365,6 +440,7 @@ export class RemoteEventStream {
     this.#reconnectTimers.delete(serverId);
     this.#reconnectAttempts.delete(serverId);
     this.#offlineHosts.delete(serverId);
+    this.#presenceOfflineHosts.delete(serverId);
     this.#seenOnlineAt.delete(serverId);
     this.#transportConnectedAt.delete(serverId);
     this.#transportDrops.delete(serverId);
@@ -392,7 +468,11 @@ export class RemoteEventStream {
       if (transport)
         yield* Effect.forkIn(
           (checkLiveConnection ? transport.retry(serverId) : transport.connect(serverId)).pipe(
-            Effect.catch(() => Effect.sync(() => this.scheduleReconnect(serverId))),
+            Effect.catch(() =>
+              Effect.sync(() => {
+                if (!transport.isWaitingForHost(serverId)) this.scheduleReconnect(serverId);
+              }),
+            ),
             Effect.ensuring(
               Effect.sync(() => {
                 this.#transportAttempts.delete(serverId);
@@ -438,7 +518,8 @@ export class RemoteEventStream {
     this.#reconnectAttempts.set(serverId, attempt);
     const seenOnlineAt = this.#seenOnlineAt.get(serverId);
     const recentlyOnline = seenOnlineAt !== undefined && Date.now() - seenOnlineAt < REMOTE_HOST_RECENTLY_ONLINE_MS;
-    const hostOffline = this.#offlineHosts.has(serverId) && !recentlyOnline;
+    const hostOffline =
+      this.#presenceOfflineHosts.has(serverId) || (this.#offlineHosts.has(serverId) && !recentlyOnline);
     const offlineDelay = this.#appFocused ? REMOTE_HOST_OFFLINE_RETRY_MS : REMOTE_HOST_OFFLINE_UNFOCUSED_RETRY_MS;
     const maximumDelay = hostOffline ? offlineDelay : REMOTE_EVENT_RECONNECT_MAX_MS;
     const exponentialDelay = hostOffline
@@ -502,6 +583,7 @@ export class RemoteEventStream {
             this.#connections.setCompatibility(serverId, compatibility);
             this.#authenticationPaused.delete(serverId);
             this.#onChanged();
+            this.#onEventsOpen(serverId);
             if (this.#supportsRuntimeSnapshots(serverId, socket)) {
               agentEventsReady = true;
             } else {
@@ -544,6 +626,11 @@ export class RemoteEventStream {
           }
           try {
             const value = JSON.parse(message.data);
+            const sync = decodeSyncServerMessage(value);
+            if (sync) {
+              this.#onSync(serverId, sync);
+              return;
+            }
             const optional = optionalTeamEvent(value, { agentTaskUiBlocks: true });
             const decoded = optional
               ? { kind: "known" as const, event: optionalTeamEventToCurrent(optional) }
@@ -561,6 +648,7 @@ export class RemoteEventStream {
             const event = decoded.event;
             if (this.#advertises(serverId, SKILL_LEARNING_CAPABILITY)) addSkillSuggestionNames(event, value);
             if (this.#advertises(serverId, TEAM_PROMPT_DETAIL_CAPABILITY)) addPromptQuestionDetails(event, value);
+            addAttachmentDimensions(event, value);
             if (event.type === "team-identity") {
               this.#onServerIdentity(serverId, { serverName: event.serverName, logoVersion: event.logoVersion });
             } else if (event.type === "team-presence") {
@@ -617,6 +705,7 @@ export class RemoteEventStream {
             if (this.#sockets.get(serverId) === socket) {
               this.#sockets.delete(serverId);
             }
+            if (opened && !this.#sockets.has(serverId)) this.#onEventsClosed(serverId);
             resolve();
           },
           { once: true },

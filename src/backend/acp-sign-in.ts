@@ -8,12 +8,14 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue } from "@openbot/logging";
 import { Effect, Fiber } from "effect";
 import { cliSpawnTarget } from "./cli";
+import { type ProcessLaunch, type StreamedProcess, stopUnspawned } from "./process-launch";
 import {
   type ProviderClientOperationError,
   ProviderSignInError,
   providerFailure,
   signInReason,
 } from "./provider-client-effects";
+import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP } from "./provider-process-group";
 import { type ProviderTempOptions, spawnWithProviderTemp } from "./provider-temp";
 import { stopProcessTree } from "./windows-process-tree";
 
@@ -59,6 +61,7 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
   signOutMethod?: AcpExtensionMethod | undefined;
   openSignInPage?: { site: SignInPageSite; open: (url: string) => Promise<void> };
   privateTemp?: ProviderTempOptions | undefined;
+  launchProcess?: ProcessLaunch | undefined;
   onSignInUrl?: (url: string) => void;
 }) {
   if (options.openSignInPage?.site === "google" && process.platform === "win32")
@@ -75,24 +78,37 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
   const target = cliSpawnTarget(options.executable, acpArgv(options.argv, env));
   const child = yield* Effect.acquireRelease(
     Effect.try({
-      try: () =>
-        spawnWithProviderTemp(options.privateTemp, (tempEnv) =>
-          spawn(target.command, target.args, {
+      try: () => {
+        return spawnWithProviderTemp(options.privateTemp, (tempEnv): StreamedProcess => {
+          const childEnv = {
+            ...env,
+            ...(opener ? { PATH: [opener, env.PATH].filter(Boolean).join(delimiter) } : {}),
+            ...tempEnv,
+          };
+          if (options.launchProcess)
+            return options.launchProcess({
+              command: target.command,
+              args: target.args,
+              cwd: process.cwd(),
+              env: childEnv,
+              windowsVerbatimArguments: target.windowsVerbatimArguments,
+            });
+          const spawned = spawn(target.command, target.args, {
             cwd: process.cwd(),
-            env: {
-              ...env,
-              ...(opener ? { PATH: [opener, env.PATH].filter(Boolean).join(delimiter) } : {}),
-              ...tempEnv,
-            },
+            env: childEnv,
             windowsVerbatimArguments: target.windowsVerbatimArguments,
             stdio: ["pipe", "pipe", "pipe"],
             shell: false,
             windowsHide: process.platform === "win32",
-          }),
-        ),
+            detached: PROVIDER_PROCESS_GROUP,
+          });
+          endProcessGroupOnExit(spawned);
+          return spawned;
+        });
+      },
       catch: providerFailure,
     }),
-    (child) => stopProcessTree(child).pipe(Effect.orDie),
+    (child) => stopSignInProcess(child).pipe(Effect.orDie),
   );
   child.stderr.resume();
   const done = yield* Effect.forkScoped(
@@ -253,11 +269,15 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
         child.removeListener("exit", exited);
         child.stdin.end();
       });
-    }).pipe(Effect.ensuring(stopProcessTree(child).pipe(Effect.orDie))),
+    }).pipe(Effect.ensuring(stopSignInProcess(child).pipe(Effect.orDie))),
     { startImmediately: true },
   );
   return { child, done: Fiber.join(done) };
 });
+
+function stopSignInProcess(child: StreamedProcess) {
+  return Effect.suspend(() => (stopUnspawned(child) ? Effect.void : stopProcessTree(child)));
+}
 
 function delegatedResult(result: unknown, methodId: string): DynamicRecord | undefined {
   const meta = isDynamicRecord(result) && isDynamicRecord(result._meta) ? result._meta[methodId] : undefined;

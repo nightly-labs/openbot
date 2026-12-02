@@ -1,5 +1,151 @@
 [
   {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Die Einstellung „Agenten auf diesem Server“, die NEAR-Krypto-Wallet, die Agenten, die von selbst weiterarbeiten, und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat.",
+      "Melde dich einmal neu bei den Websites an, die du im eingebauten Browser nutzt. Ab jetzt bleiben diese Anmeldungen nach einem Neustart von OpenBot oder nach einem Update erhalten."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Nutze einen Terminal-Bereich in der Seitenleiste eines lokalen Agenten. Er ist ein vollständiges Terminal, das im Ordner des Agenten startet. Die Shell läuft weiter, wenn du den Bereich schließt. Sie endet, wenn du den Agenten löschst oder OpenBot beendest.",
+          "Ziehe einen Tab der Seitenleiste, um seine Reihenfolge zu ändern, ihn in eine andere Gruppe zu verschieben oder eine Gruppe zu teilen. Eine gestrichelte Zone zeigt, wohin der Tab kommt. Die Seitenleiste hat höchstens 3 Gruppen.",
+          "Lege fest, wie viele Agenten ein Server haben kann. Eigentümer und Admins wählen 1 bis 500 unter Servereinstellungen › Standardwerte für Agenten › Agenten auf diesem Server. Der Standardwert bleibt 100. Solange ein Server mehr als 100 Agenten hat, können sich OpenBot-Apps einer älteren Version nicht mit ihm verbinden, bis sie aktualisiert sind.",
+          "Diktiere im Nachrichtenfeld der Web-App. Der Server schreibt den Text mit seinem eigenen Spracherkennungsmodell, das die Sprache erkennt, die du sprichst. Der Server muss Version 0.78.0 oder neuer haben.",
+          "Richte die NEAR-Krypto-Wallet eines verbundenen Servers ein. Eigentümer und Admins tun das unter Servereinstellungen › Vault › Krypto, in der Desktop-App oder im Web-Client. Die Passkey-Signatur öffnet sich im Browser deines Computers. Chat-Zahlungskarten für diesen Server funktionieren ebenfalls.",
+          "Ändere den Tarif eines gehosteten Servers unter Abrechnung. Wähle „Tarif ändern“ im Menü des Servers. Ein Upgrade startet sofort, und du zahlst nur für die restlichen Tage des Zeitraums. Ein kleinerer Tarif startet bei der Verlängerung. Nach einem Upgrade zieht der Server auf eine Maschine des neuen Tarifs um, wenn niemand ihn nutzt, oder wenn du „Jetzt umziehen“ wählst."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "„Externe Inhalte in Chats laden“ ist wieder standardmäßig an. Agentenseiten laufen sofort, und Bilder, Website-Symbole und Diagramme in Chats laden ohne Klick, wie vor 0.81.0. Wenn du die Einstellung ausgeschaltet hast, bleibt sie aus. Eigentümer und Admins können sie unter Servereinstellungen › Allgemein › Datenschutz ausschalten.",
+          "Ein stummgeschalteter Agent zeigt keine Anzahl ungelesener Nachrichten. Seine ungelesenen Antworten zählen nicht zu den Zählern der Ordner, zum Tab „Ungelesen“, zum Filter „Ungelesen“ oder zum Agenten-Dock. Eine Frage oder eine Genehmigung wird weiterhin angezeigt. Hebe die Stummschaltung auf, um die Anzahl wieder zu sehen.",
+          "Ein verbundener Server, den du vorher geöffnet hast, zeigt seine Agenten und Chats sofort, wenn du zu ihm wechselst. OpenBot lädt die neuen Daten im Hintergrund und zeigt keinen Ladebildschirm.",
+          "Ein Kontenpool verschiebt Agenten nicht mehr zwischen Gemini-Konten. Google kann Konten sperren, die ein Tool automatisch wechselt. Jeder Gemini-Agent bleibt bei dem Konto, das du für ihn wählst."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Agent, der seine Runde ohne Antwort beendet, arbeitet jetzt von selbst weiter, wenn die Arbeit nicht fertig ist. Vorher stoppte die Anfrage mit einem Hinweis, und du musstest erneut fragen.",
+          "Ein Agent mit offenen Schritten in seinem Plan arbeitet weiter, solange er daran arbeitet. Vorher hielt er nach einer Runde an, die keinen Schritt als erledigt markierte, und du musstest eine Nachricht senden oder auf „Weiterarbeiten“ klicken.",
+          "Ein Agent, dessen Thread auf deine Antwort oder Genehmigung wartet, erscheint jetzt unter „Braucht dich“ in der Seitenleiste. Klicke auf den Agenten, um diesen Thread zu öffnen. Vorher zeigten nur Fragen im Hauptchat dort etwas, und du musstest die Frage auf der Seite „Threads“ suchen.",
+          "Ein Chat springt bei einer neuen Nachricht nicht mehr zu einer alten Nachricht zurück. Vorher geschah das, nachdem du eine alte Nachricht aus einer angehefteten Nachricht, einem Suchergebnis, einem Antwortlink oder einer Benachrichtigung geöffnet hattest und der Chat sie nicht zeigen konnte. Jetzt springt der Chat einmal dorthin und bleibt dann an der Stelle, an der du bist.",
+          "Unter Windows schließt sich OpenBot nach einigen GPU-Treiber-Zurücksetzungen nicht mehr. Agenten und Routinen laufen weiter. Wenn die GPU weiter ausfällt, startet OpenBot einmal neu, wenn die Agenten untätig sind, und zeichnet mit der CPU bis zum nächsten Start.",
+          "Unter macOS holt OpenBot dich nicht mehr auf seinen Space zurück, wenn du zu einem anderen Space wischst oder wechselst. Vorher holte macOS einen Moment später das OpenBot-Fenster zurück, ausgelöst durch die Dynamic Island oder das Agenten-Dock, auch aus dem Vollbildmodus.",
+          "OpenBot friert nach einem Start bei langen Chats nicht mehr für Sekunden ein. Die Bereinigung alter Chat-Ereignisse im Hintergrund läuft jetzt in kurzen Schritten und startet 1 Minute nach dem Öffnen der App. Ein Server muss diese Version haben, um die Korrektur zu erhalten."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.3",
+    "date": "2026-11-30",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Die Schaltfläche „Weiterarbeiten“, die längere Arbeit der Agenten und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Auf der Zeile, die sagt, dass ein Agent vor dem Ende einer Anfrage angehalten hat, erscheint die Schaltfläche „Weiterarbeiten“. Sie sagt dem Agenten, dass er dort weitermachen soll, wo er angehalten hat."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenten arbeiten an langen Anfragen weiter, solange jede Runde Fortschritte macht. Ein Agent hört auf, wenn 3 Runden hintereinander keinen Fortschritt machen, oder nach 30 automatischen Fortsetzungen.",
+          "Agenten wählen kleine Details, etwa einen Namen oder ein Dateiformat, selbst aus und sagen dir, was sie gewählt haben. Sie fragen dich nur, wenn deine Antwort das Ergebnis ändert.",
+          "Die Serverliste, dein Profil und deine Credits aktualisieren sich auf deinen anderen Geräten in etwa 1 Sekunde."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Claude-Code-Agent erholt sich, wenn Claude Code die gespeicherte Sitzung eines Chats nicht finden kann. Vorher scheiterte jede Nachricht mit „No conversation found with session ID“.",
+          "Auf einem verbundenen Server hört ein Agent-Chat nach einigen Nachrichten nicht mehr auf, sich zu aktualisieren.",
+          "Unter Windows friert OpenBot seltener ein, wenn Agentenprogramme starten, stoppen oder geprüft werden, und in den ersten Minuten nach einem Update.",
+          "Wenn Google die Gemini-Modelle deines Tarifs bis zu einer Zurücksetzungszeit sperrt, wartet ein Antigravity-Agent bis zu dieser Zeit oder wechselt zu seinem Ersatzmodell.",
+          "Ein gehosteter Server startet sich einmal selbst neu, wenn seine Agenten 15 Minuten nach dem Start des Servers nicht gestartet sind.",
+          "Die Chat-Suche ist schneller, und Chat-Antworten werden schneller gestreamt."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Das höhere Kontolimit, die Änderungen beim MCP-Zugriff und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Die Chrome-Erweiterung hat in ihren Einstellungen den Schalter „Browser-Tabs teilen“. Das Teilen von Tabs bleibt an, bis du den Schalter ausschaltest."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ein Anbieter kann jetzt bis zu 100 Konten behalten. Vorher lag das Limit bei 20.",
+          "Deine Verbindungen zu Servern bleiben offen, während ein OpenBot-Signal-Server neu startet oder für Wartungsarbeiten stoppt.",
+          "Auf einem verbundenen Server läuft ein MCP-Server, den ein Mitglied hinzufügt, nur in den Agenten, die dieses Mitglied verwalten kann. Mitglieder sehen die geheimen Werte von MCP-Servern nicht mehr, die sie nicht verwalten können."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Codex-Agent antwortet jetzt auf eine Nachricht, die du sendest, während er arbeitet. Vorher konnte die Nachricht ohne Antwort bleiben.",
+          "Ein Agent kann in einem geteilten Chrome-Tab, der nicht vorne ist, klicken, tippen und scrollen. Vorher stoppte jede Aktion nach 20 Sekunden.",
+          "Wenn du den Server wechselst, erscheint der Arbeitsbereich des anderen Servers, sobald er bereit ist.",
+          "Menüs, Popover und Tooltips sind auf einem Computer, der mit der CPU zeichnet, etwa einer virtuellen Maschine, wieder deckend.",
+          "In einem langen Chat erscheint jede Antwort unter der Nachricht, auf die sie antwortet."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.0",
+    "date": "2026-11-27",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Die Einstellung für externe Inhalte, die schnelleren Chats und Kanäle, Canvas-Videos und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Lege Videos und Audiodateien auf einem Canvas ab. Ziehe sie hinein, füge sie ein oder lade sie hoch, wie bei Bildern. Ein Datei-Schritt spielt den Clip ab und kann ihn an einen Agenten oder an einen Videoschritt senden.",
+          "Eine neue Servereinstellung, „Externe Inhalte in Chats laden“, findest du unter Servereinstellungen › Allgemein › Datenschutz. Solange sie aus ist, was der Standard ist, laden Chats nichts von anderen Websites, bis du klickst.",
+          "Füge Bilder in den Chat der Chrome-Erweiterung ein: in Agenten-Chats, in Threads und in Kanälen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Auf einem verbundenen Server halten die Desktop-App und der Webclient Agenten, Kanäle, Routinen, Workflows und die neuesten Nachrichten von selbst aktuell. Der Server sendet nur, was sich geändert hat.",
+          "Auf einem verbundenen Server erscheinen Reaktionen, Lesemarken, Routinenschalter, Kanalbefehle und Änderungen an wartenden Nachrichten sofort. Chats und Kanäle öffnen sich früher.",
+          "Ein Server mit vielen Agenten oder einer langen Nachrichtenhistorie braucht viel weniger CPU. Bei 70.000 Nachrichten sind das Senden einer Nachricht und das Öffnen einer Unterhaltung 5- bis 30-mal schneller.",
+          "Die meisten OpenBot-Credit-Preise für Bilder und Videos sind um bis zu 80 % niedriger.",
+          "Menüs, Auswahllisten, Tooltips und die Karten für Nutzung und Credits haben jetzt Milchglas. Wenn du Unschärfe-Effekte ausschaltest, sind sie einfarbig."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein MCP-Server, den du unter der Adresse eines anderen MCP-Servers hinzufügst, meldet sich jetzt bei seinem eigenen Konto an. Vorher nutzten beide Server eine Anmeldung.",
+          "Wenn die Kanalleitung eine Nachricht nicht weiterleiten kann, sagt der Kanal jetzt, warum, und was als Nächstes zu tun ist.",
+          "Bilder in einem Chat auf einem verbundenen Server haben ihre richtige Größe, bevor sie laden, damit der Chat nicht springt.",
+          "Unter Windows hält die App nicht mehr etwa alle 5 Minuten für einige Sekunden an, während sie die Plan-Nutzung von Claude liest.",
+          "Wenn die Sicherheitsprüfung des Modells ein Bild oder Video für OpenBot-Credits ablehnt, sagen der Workflow und der Agent jetzt, warum. Es werden keine Credits verbraucht."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.80.0",
     "date": "2026-11-26",
     "notices": [
