@@ -100,6 +100,8 @@ export const messages = {
   "mcp.panel.notTested": "아직 테스트하지 않았어요.",
   "mcp.panel.signIn": "로그인",
   "mcp.panel.signOut": "로그아웃",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot이 이미 {name}에 로그인되어 있습니다. 다시 로그인하려면 “로그아웃”을 선택한 다음 “로그인”을 선택하세요.",
   "mcp.panel.cancelSignIn": "로그인 취소",
   "mcp.panel.useAddress": "이 주소 사용",
   "mcp.panel.signInTo": "{name}에 로그인",

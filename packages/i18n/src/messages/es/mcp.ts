@@ -104,6 +104,8 @@ export const messages = {
   "mcp.panel.notTested": "Aún sin probar.",
   "mcp.panel.signIn": "Iniciar sesión",
   "mcp.panel.signOut": "Cerrar sesión",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot ya ha iniciado sesión en {name}. Para volver a iniciar sesión, elige «Cerrar sesión» y luego «Iniciar sesión».",
   "mcp.panel.cancelSignIn": "Cancelar",
   "mcp.panel.useAddress": "Usar esta dirección",
   "mcp.panel.signInTo": "Iniciar sesión en {name}",

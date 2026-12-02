@@ -2061,6 +2061,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     serverId: string;
     states: Readonly<Record<string, McpSignInState>>;
   } | null>(null);
+  let mcpSignInsRead = 0;
   async function openServerSettings(
     serverId: string,
     trigger: HTMLElement | null,
@@ -2713,16 +2714,18 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   };
   const mcpSignedIn = (mcpServerId: string) => {
     const known = mcpSignIns();
-    return known?.serverId === server()?.id && known?.states[mcpServerId]?.signedIn === true;
+    if (!known || known.serverId !== server()?.id) return undefined;
+    return known.states[mcpServerId]?.signedIn === true;
   };
   const refreshMcpSignInsFromChat = () => {
-    const serverId = mcpSignIns()?.serverId;
-    if (!serverId || serverId !== server()?.id) return;
+    const serverId = server()?.id;
+    if (!serverId) return;
+    const read = ++mcpSignInsRead;
     void marketplaceCalls.mcp
       .listMcpSignIns(serverId)
-      .then(mcpSignInRecord, () => null)
+      .then(mcpSignInRecord, () => ({}))
       .then((states) => {
-        if (states && mcpSignIns()?.serverId === serverId) setMcpSignIns({ serverId, states });
+        if (read === mcpSignInsRead) setMcpSignIns({ serverId, states });
       });
   };
   const offlineUpsell = createHostedUpsellOffline(() => workspace.state.hostOffline);
@@ -3348,7 +3351,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               onMarketplaceListingConsumed={props.onMarketplaceListingConsumed}
                               mcpSignInRequest={mcpSignInRequest()}
                               onMcpSignInRequestHandled={() => setMcpSignInRequest(null)}
-                              onMcpSignIns={(serverId, states) => setMcpSignIns({ serverId, states })}
+                              onMcpSignIns={(serverId, states) => {
+                                mcpSignInsRead += 1;
+                                setMcpSignIns({ serverId, states });
+                              }}
                             />
                           }
                         >

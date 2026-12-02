@@ -100,6 +100,8 @@ export const messages = defineMessages("mcp", {
   "mcp.panel.notTested": "Not tested yet.",
   "mcp.panel.signIn": "Sign in",
   "mcp.panel.signOut": "Sign out",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot is already signed in to {name}. To sign in again, choose Sign out, then Sign in.",
   "mcp.panel.cancelSignIn": "Cancel sign-in",
   "mcp.panel.useAddress": "Use this address",
   "mcp.panel.signInTo": "Sign in to {name}",

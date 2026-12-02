@@ -116,7 +116,7 @@ export interface ConversationProps {
   appSettingOpener?: ((settingId: AppSettingLinkId) => (() => void) | undefined) | undefined;
   connectors?: ConnectorRegistry | undefined;
   onOpenMcpSignIn?: ((mcpServerId: string, trigger: HTMLElement | null) => void) | undefined;
-  mcpSignedIn?: ((mcpServerId: string) => boolean) | undefined;
+  mcpSignedIn?: ((mcpServerId: string) => boolean | undefined) | undefined;
   refreshMcpSignIns?: (() => void) | undefined;
   serverInstall?: ServerInstallWatch | undefined;
   platform?: import("@openbot/contracts/ipc").AppInfo["platform"] | undefined;
