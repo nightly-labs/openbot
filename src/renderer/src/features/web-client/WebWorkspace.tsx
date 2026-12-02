@@ -264,6 +264,7 @@ import {
   ServerSettingsOverlay,
   SharedAgentInstallOverlay,
 } from "../../WorkspaceOverlayViews";
+import { ExtensionSignInPrompt } from "../account/ExtensionSignInPrompt";
 import { createUsageRefreshPoll } from "../account/usage-refresh-poll";
 import { conversationThreads } from "../agent-threads/conversation-threads";
 import { sidebarAgentThreads } from "../agent-threads/sidebar-agent-threads";
@@ -456,6 +457,7 @@ const PHONE_QUERY = "(max-width: 720px)";
 const QUEUE_EDIT_ACCOUNT_KEY = "openbot.web.queue-edit-account";
 const SEARCH_ROUTINE_REQUESTS = 4;
 const SIDEBAR_WAIT_MS = 5000;
+const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 5_000;
 
 function newAgentAvatar(): Pick<FirstAgentDraft, "avatarSeed" | "avatarHue" | "avatarColor"> {
   const { avatarSeed, avatarHue } = createFirstAgentDraft();
@@ -640,6 +642,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   };
   window.addEventListener("focus", reloadOwnerTransfersOnFocus);
   onCleanup(() => window.removeEventListener("focus", reloadOwnerTransfersOnFocus));
+  const [extensionSignInFocusReloads, setExtensionSignInFocusReloads] = createSignal(0);
+  let extensionSignInsLoadedAt = Date.now();
+  const reloadExtensionSignInsOnFocus = () => {
+    if (Date.now() - extensionSignInsLoadedAt >= EXTENSION_SIGN_IN_FOCUS_RELOAD_MS)
+      setExtensionSignInFocusReloads((count) => count + 1);
+  };
+  const extensionSignInEmail = () => props.accountEmail ?? "";
+  const extensionSignInReloadKey = () => `${workspace.extensionSignInNotices()}:${extensionSignInFocusReloads()}`;
+  window.addEventListener("focus", reloadExtensionSignInsOnFocus);
+  onCleanup(() => window.removeEventListener("focus", reloadExtensionSignInsOnFocus));
   let unlistedHostLoads = 0;
   const ownerTransfersReloadKey = createMemo<string | undefined>((previous) => {
     if (workspace.state.hostsLoading) return previous;
@@ -3808,6 +3820,19 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       />
                     )}
                   </Show>
+                  <ExtensionSignInPrompt
+                    calls={{
+                      list: () => {
+                        extensionSignInsLoadedAt = Date.now();
+                        return accountCalls.listExtensionSignIns();
+                      },
+                      answer: (id, number) => accountCalls.answerExtensionSignIn(id, number),
+                      deny: (id, snooze) => accountCalls.denyExtensionSignIn(id, snooze),
+                      unsnooze: () => accountCalls.unsnoozeExtensionSignIn(),
+                    }}
+                    email={extensionSignInEmail()}
+                    reloadKey={extensionSignInReloadKey()}
+                  />
                   <JoinServerOverlay
                     open={joinOpen()}
                     inviteUrl={props.inviteUrl ?? ""}
@@ -3838,6 +3863,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         notifications={notificationSettings}
                         notificationFocusRequest={notificationFocusRequest()}
                         keyboardFocusRequest={keyboardFocusRequest()}
+                        extensionSignInReloadKey={extensionSignInReloadKey()}
                       />
                     </Loading>
                   </Show>
@@ -4417,6 +4443,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onLoadOlder={() => void workspace.older()}
                   discontinuous={workspace.conversation()?.around === true}
                   onLoadLatest={workspace.loadLatest}
+                  onSentMessageMissing={(agentId) => {
+                    if (
+                      workspace.state.status === "online" &&
+                      agentId === workspace.state.selectedId &&
+                      workspace.conversation()?.around !== true
+                    )
+                      void workspace.refresh();
+                  }}
                   onSearchMessages={async (query) => {
                     const id = workspace.state.selectedId;
                     if (!id) return { messageIds: [], total: 0 };
