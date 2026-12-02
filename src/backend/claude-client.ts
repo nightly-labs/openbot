@@ -744,7 +744,10 @@ const readClaudeHomeSetup = Effect.fn("readClaudeHomeSetup")(function* (director
     Effect.tryPromise(() => stat(path)).pipe(Effect.option, Effect.map(Option.isSome)),
   );
   const setup: ClaudeHomeSetup = {
-    hooks: isDynamicRecord(settings.hooks) && Object.keys(settings.hooks).length > 0 ? settings.hooks : null,
+    hooks:
+      settings.disableAllHooks !== true && isDynamicRecord(settings.hooks) && Object.keys(settings.hooks).length > 0
+        ? settings.hooks
+        : null,
     plugins: paths.filter((_, index) => present[index]).map((path) => ({ type: "local", path })),
   };
   return setup;
