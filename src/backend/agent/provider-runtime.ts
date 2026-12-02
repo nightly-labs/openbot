@@ -410,6 +410,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #usageUnreported = new Set<AgentProvider>();
   readonly #usageReadFailed = new Set<AgentProvider>();
   readonly #usageForgets = new Map<AgentProvider, number>();
+  readonly #checkedSignedInEmails = new WeakMap<AgentClient, string>();
   readonly #usageGates = new Map<AgentProvider, UsageReadGate>();
   readonly #releasedUsage = new Map<string, { gate: UsageReadGate; usage: AccountUsage }>();
   readonly #customAgentUsage = new Map<string, { prompt: string; text: string | null; readAt: number }>();
@@ -1089,6 +1090,8 @@ export class ProviderRuntime implements ProviderPort {
               const kept = released ? this.#lastUsage.get(provider) : undefined;
               if (kept && !usageWindowHasReset(kept)) return kept;
               if (released && this.#usageUnreported.has(provider)) return null;
+              const accounts = ProviderAccounts.support(provider);
+              if (released && accounts && !isKeyAccountSupport(accounts) && accounts.usageLeavesSession) return null;
               if (this.#startPaused(provider)) return keptReading(provider);
               if (!this.#clients.has(provider)) yield* this.ensureProvider(provider);
               const client = this.#clients.get(provider);
@@ -1198,7 +1201,8 @@ export class ProviderRuntime implements ProviderPort {
       codexType !== "apiKey" &&
       codexType !== CODEX_MODEL_PROVIDER_ACCOUNT_TYPE &&
       accounts &&
-      !isKeyAccountSupport(accounts)
+      !isKeyAccountSupport(accounts) &&
+      !accounts.usageLeavesSession
       ? cli
       : undefined;
   }
@@ -1231,7 +1235,10 @@ export class ProviderRuntime implements ProviderPort {
   ) {
     return yield* Effect.acquireUseRelease(
       this.#authenticateClient(provider, cli, { interruptibleStart: true }),
-      ({ client }) => this.#refreshUsage(client, model, false),
+      ({ client, account }) =>
+        this.#refreshUsage(client, model, false).pipe(
+          Effect.tap(() => this.#adoptOwnAccount(provider, account, () => !this.#clients.has(provider))),
+        ),
       ({ client }) =>
         client.stop().pipe(Effect.ignore, Effect.andThen(this.#hooks.onClientStopped(client)), Effect.ignore),
     );
@@ -1464,7 +1471,10 @@ export class ProviderRuntime implements ProviderPort {
     const providers = BUILT_IN_PROVIDER_DRIVERS.map((driver) => driver.id);
     const canStart = providers.filter((provider) => !this.#off.has(provider) && !this.#startStopped(provider));
     const first = canStart.includes(this.#preferredProvider) ? this.#preferredProvider : canStart[0];
-    const others = providers.filter((provider) => provider !== first);
+    const startsPi = (provider: AgentProvider) => (requireProviderDriver(provider).cliProvider ?? provider) === "pi";
+    const others = providers
+      .filter((provider) => provider !== first)
+      .sort((left, right) => Number(startsPi(left)) - Number(startsPi(right)));
     const othersFollow = others.some((provider) => canStart.includes(provider));
     this.#launchStartsPending = othersFollow;
     const completion = Deferred.makeUnsafe<void, ProviderOperationFailed>();
@@ -2679,25 +2689,33 @@ export class ProviderRuntime implements ProviderPort {
       yield* this.#releaseClient(provider, shared);
     }
     yield* this.ensureProvider(provider);
-    yield* this.#awaitConfinedStart(agent.id);
-    if (provider === "acp" && this.#removingCustomRuntime)
-      return yield* new ProviderOperationFailed({ cause: new Error(sourceText("error.provider.registryRemoveBusy")) });
-    yield* checkAgentFolders(agent);
-    const own = this.#ownProcessFor(agent);
-    const current = this.#confined.get(agent.id);
-    const key = own ? this.#confinedKey(provider, own) : null;
-    if (current && current.key === key && !(yield* this.#mustReplace(current.client))) {
-      current.lastUsed = Date.now();
-      return current.client;
+    for (;;) {
+      yield* this.#awaitConfinedStart(agent.id);
+      if (provider === "acp" && this.#removingCustomRuntime)
+        return yield* new ProviderOperationFailed({
+          cause: new Error(sourceText("error.provider.registryRemoveBusy")),
+        });
+      yield* checkAgentFolders(agent);
+      const own = this.#ownProcessFor(agent);
+      const current = this.#confined.get(agent.id);
+      const key = own ? this.#confinedKey(provider, own) : null;
+      if (current && current.key === key && !(yield* this.#mustReplace(current.client))) {
+        current.lastUsed = Date.now();
+        return current.client;
+      }
+      if (current) {
+        yield* this.#stopConfined(agent.id, current);
+        continue;
+      }
+      if (!own || !key) return yield* providerStep(() => this.requireReadyClient(provider));
+      if (this.#confinedStarts.has(agent.id)) continue;
+      const completion = Deferred.makeUnsafe<AgentClient, ProviderOperationFailed>();
+      this.#confinedStarts.set(agent.id, completion);
+      const exit = yield* Effect.exit(this.#startConfined(agent.id, provider, own, key));
+      yield* Deferred.done(completion, exit);
+      if (this.#confinedStarts.get(agent.id) === completion) this.#confinedStarts.delete(agent.id);
+      return yield* exit;
     }
-    if (current) yield* this.#stopConfined(agent.id, current);
-    if (!own || !key) return yield* providerStep(() => this.requireReadyClient(provider));
-    const completion = Deferred.makeUnsafe<AgentClient, ProviderOperationFailed>();
-    this.#confinedStarts.set(agent.id, completion);
-    const exit = yield* Effect.exit(this.#startConfined(agent.id, provider, own, key));
-    yield* Deferred.done(completion, exit);
-    if (this.#confinedStarts.get(agent.id) === completion) this.#confinedStarts.delete(agent.id);
-    return yield* exit;
   }, Effect.uninterruptible).bind(this);
 
   #mustReplace(client: AgentClient): Effect.Effect<boolean> {
@@ -3364,14 +3382,7 @@ export class ProviderRuntime implements ProviderPort {
         if (previousClient !== client) this.#activatedAt.set(provider, Date.now());
         this.#cli.set(provider, cli);
         this.#accounts.set(provider, account);
-        if (
-          previousAccount &&
-          (previousAccount.type !== account.type ||
-            previousAccount.email !== account.email ||
-            previousAccount.organization !== account.organization ||
-            previousAccount.planType !== account.planType)
-        )
-          this.#forgetUsage(provider);
+        if (previousAccount && accountChanged(previousAccount, account)) this.#forgetUsage(provider);
         const restorePrevious = Effect.gen({ self: this }, function* () {
           if (previousClient) this.#clients.set(provider, previousClient);
           else this.#clients.delete(provider);
@@ -4654,6 +4665,7 @@ export class ProviderRuntime implements ProviderPort {
         decodeAccountRateLimitsReadResult,
       )
       .pipe(toProviderOperationFailed);
+    if (rateLimits.signedInEmail) yield* this.#followSignedInAccount(client, rateLimits.signedInEmail);
     if (rateLimits.rateLimitResetCredits !== undefined) {
       const available = rateLimits.rateLimitResetCredits?.availableCount ?? null;
       this.#resetCredits.set(client, available);
@@ -4670,6 +4682,52 @@ export class ProviderRuntime implements ProviderPort {
     }
     if (emit) this.#emit({ type: "usage-changed", usage: structuredClone(usage) });
     return structuredClone(usage);
+  });
+
+  readonly #followSignedInAccount = Effect.fn("ProviderRuntime.followSignedInAccount")(function* (
+    this: ProviderRuntime,
+    client: AgentClient,
+    signedInEmail: string,
+  ) {
+    const { provider } = client;
+    const saved = this.#accounts.get(provider);
+    if (!saved || this.#clients.get(provider) !== client) return;
+    const email = signedInEmail.toLowerCase();
+    if (saved.email?.toLowerCase() === email || this.#checkedSignedInEmails.get(client) === email) return;
+    const read = yield* Effect.result(
+      client.request("account/read", { refreshToken: false }, accountReadDecoder(provider), 5_000).pipe(
+        Effect.tap(({ account }) =>
+          providerStep(() => {
+            if (account) requireProviderDriver(provider).validateAccount(account);
+          }),
+        ),
+      ),
+    );
+    if (Result.isFailure(read)) {
+      logger.warn("Could not read the provider account after its sign-in changed.", { provider });
+      return;
+    }
+    this.#checkedSignedInEmails.set(client, email);
+    const account = read.success.account;
+    if (account) yield* this.#adoptOwnAccount(provider, account, () => this.#clients.get(provider) === client);
+  });
+
+  readonly #adoptOwnAccount = Effect.fn("ProviderRuntime.adoptOwnAccount")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+    account: NonNullable<AccountReadResult["account"]>,
+    isCurrent: () => boolean,
+  ) {
+    const current = this.#accounts.get(provider);
+    if (!current || !isCurrent() || !accountChanged(current, account)) return;
+    this.#accounts.set(provider, account);
+    this.#forgetUsage(provider);
+    const row = this.#status.providers?.find((candidate) => candidate.id === provider);
+    if (row)
+      this.#setStatus({
+        providers: updateProviderStatus(this.#status.providers, provider, { ...row, email: account.email ?? null }),
+      });
+    if (this.#providerAccounts && provider !== "acp") yield* this.#providerAccounts.checkAll(provider);
   });
 
   #readCodexRoute(client: AgentClient) {
@@ -4723,7 +4781,7 @@ const spawnCliSignIn = Effect.fnUntraced(function* (
 ) {
   const { argv, savedSignIn } = command;
   const target = cliSpawnTarget(cli.executable, typeof argv === "function" ? yield* argv(cli, region) : argv);
-  const env = { ...process.env, ...command.env(cli, region), ...browser };
+  const env = { ...process.env, ...cliPathEnvironment(cli), ...command.env(cli, region), ...browser };
   const watch = yield* watchSavedSignIn(savedSignIn?.(cli, env));
   const child = yield* Effect.acquireRelease(
     Effect.try({
@@ -4781,6 +4839,18 @@ function linkSignIn(
       throw new Error(sourceText("error.provider.codeLoginNotWaiting"));
     },
   };
+}
+
+function accountChanged(
+  previous: NonNullable<AccountReadResult["account"]>,
+  next: NonNullable<AccountReadResult["account"]>,
+): boolean {
+  return (
+    previous.type !== next.type ||
+    previous.email !== next.email ||
+    previous.organization !== next.organization ||
+    previous.planType !== next.planType
+  );
 }
 
 function readFailedLimit(provider: AgentProvider): AccountUsageLimit {

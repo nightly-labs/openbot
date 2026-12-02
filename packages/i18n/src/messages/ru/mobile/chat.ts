@@ -803,4 +803,5 @@ export const messages = {
   "mobile.chat.context.noAuto": "Этот агент не сжимает свой контекст.",
   "mobile.chat.context.lastCompaction": "Последнее сжатие: {before} → {after} токенов",
   "mobile.chat.context.unavailable": "Этот чат сейчас не сообщает о своём контексте.",
+  "mobile.chat.liveVoice.sendNow": "Отправить сейчас",
 } as const satisfies PartialTranslation<typeof source>;

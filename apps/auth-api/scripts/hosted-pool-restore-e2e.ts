@@ -180,6 +180,7 @@ function world(options: { archiveKeys?: boolean } = {}) {
   stripeCallsOfAllWorlds.push(stripeCalls);
   const billing = new BillingService({
     database: sqliteD1(database),
+    billing: sqliteD1(database),
     secretKey: "sk_test_none",
     webhookSecret: null,
     fetch: async (input) => {
@@ -470,7 +471,7 @@ async function restoreWaitsAndOldMachinesStepAside() {
       w.sandboxes.length === 0 &&
       waitAlerts().length === 1 &&
       waitAlerts()[0] ===
-        `🛠️ **Restore waits** · standard server · eur · ${waiting.serverId.slice(0, 8)} · no ready VPS02 in AMS-01, FRA-01`,
+        `🛠️ **Restore waits** · standard server · eur · ${waiting.serverId.slice(0, 8)} · no ready VPS02 in AMS-01, FRA-01, CEU-01`,
     { row: waited, alerts: w.alerts },
   );
   const waitingStatus = await w.status(waiting.serverId);
@@ -607,6 +608,118 @@ async function restoreWaitEndsWithThePlan() {
   );
 }
 
+async function planMoveRestoresOnTheNewPlan() {
+  const w = world();
+  const old = "leaseweb:3001";
+  w.database
+    .prepare(
+      `INSERT INTO operator_hosts(host_id, location, product, added_at, assign_token_hash, seen_at)
+       VALUES (?, 'AMS-01', 'VPS01', 0, NULL, NULL)`,
+    )
+    .run(old);
+  const serverId = randomUUID();
+  const moveStartedAt = w.t0 - 10 * MINUTE;
+  w.database
+    .prepare(
+      `INSERT INTO hosted_servers(
+         server_id, owner_user_id, name, provider_template, operator_host, size, plan, billing_interval, currency,
+         desired_state, observed_state, idempotency_key, move_started_at, created_at, updated_at
+       ) VALUES (?, ?, 'Moving', NULL, ?, 'default', 'standard', 'month', 'eur', 'running', 'stopping', ?, ?, 1, ?)`,
+    )
+    .run(serverId, OWNER.id, old, `key-${serverId}`, moveStartedAt, moveStartedAt);
+  w.database
+    .prepare(
+      `INSERT INTO billing_subscriptions(
+         stripe_subscription_id, user_id, stripe_customer_id, server_id, plan, interval, currency, amount, status,
+         current_period_end, cancel_at_period_end, updated_at
+       ) VALUES (?, ?, 'cus_1', ?, 'standard', 'month', 'eur', 5000, 'active', ?, 0, ?)`,
+    )
+    .run(`sub_${serverId}`, OWNER.id, serverId, w.t0 + 20 * DAY, w.t0);
+  const saving = await w.listed(serverId);
+  const savingStatus = await w.status(serverId);
+  check(
+    "while sync saves the data of a plan move, the list and the status show `starting` and the new plan, with no restore",
+    saving?.state === "starting" &&
+      saving.movingTo === "standard" &&
+      saving.restoring === undefined &&
+      savingStatus.state === "starting" &&
+      savingStatus.movingTo === "standard" &&
+      savingStatus.restoring === undefined &&
+      savingStatus.sleeping === false,
+    { saving, savingStatus },
+  );
+
+  const { identity, archive } = storedArchive(serverId, moveStartedAt + 5 * MINUTE);
+  w.database
+    .prepare(
+      `INSERT INTO hosted_server_archives(object_key, server_id, region, bucket, version_id, size_bytes, sha256,
+         wrapped_key, plan_ended_at, delete_after, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      archive.object_key,
+      serverId,
+      archive.region,
+      archive.bucket,
+      archive.version_id,
+      archive.size_bytes,
+      archive.sha256,
+      archive.wrapped_key,
+      moveStartedAt,
+      moveStartedAt + OPERATOR_HOST_DATA_KEPT_MS,
+      moveStartedAt + 5 * MINUTE,
+    );
+  w.database
+    .prepare(
+      `UPDATE hosted_servers SET operator_host = NULL, observed_state = 'awaiting_payment', updated_at = ?
+       WHERE server_id = ?`,
+    )
+    .run(w.t0, serverId);
+  const released = await w.status(serverId);
+  check(
+    "after sync releases the old machine, the status shows the copy step of the move",
+    released.state === "starting" && released.movingTo === "standard" && released.restoring === true,
+    released,
+  );
+
+  w.clock.now = w.t0 + 3 * MINUTE;
+  const machine = await w.machine(3002);
+  await w.tick(w.clock.now);
+  const assigned = w.row(serverId);
+  check(
+    "the cron restores a released plan move on a ready machine of the new plan, with no boat sandbox",
+    assigned?.desired_state === "running" &&
+      assigned.observed_state === "starting" &&
+      assigned.operator_host === machine &&
+      w.sandboxes.length === 0,
+    { row: assigned, sandboxes: w.sandboxes },
+  );
+  const answer = await w.poll(machine, POOL_RESTORE_VERSION);
+  check(
+    "the new machine gets the archive of the move",
+    answer.state === "assigned" && answer.serverId === serverId && answer.restore?.key === identity,
+    { state: answer.state },
+  );
+
+  w.clock.now += 15 * MINUTE;
+  await w.poll(machine, POOL_RESTORE_VERSION, serverId);
+  await w.settle();
+  const done = await w.listed(serverId);
+  const doneRow = w.database
+    .prepare("SELECT observed_state, move_started_at, operator_host FROM hosted_servers WHERE server_id = ?")
+    .get(serverId);
+  check(
+    "the restore report ends the move: the server runs on the new machine and shows no plan move",
+    done?.state === "running" &&
+      done.movingTo === undefined &&
+      doneRow?.observed_state === "running" &&
+      doneRow.move_started_at === null &&
+      doneRow.operator_host === machine &&
+      w.archiveRow(serverId)?.restored_at === w.clock.now,
+    { done, doneRow },
+  );
+}
+
 function noStripeCalls() {
   check(
     "the restore makes no Stripe call",
@@ -621,6 +734,7 @@ try {
   await renewRestoresFromThePool();
   await restoreWaitsAndOldMachinesStepAside();
   await restoreWaitEndsWithThePlan();
+  await planMoveRestoresOnTheNewPlan();
   noStripeCalls();
   passed = checks.every((item) => item.passed);
 } finally {
