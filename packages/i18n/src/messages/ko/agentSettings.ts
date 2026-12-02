@@ -84,6 +84,7 @@ export const messages = {
   "agentSettings.backupModels.ask": "전환 전에 묻기",
   "agentSettings.backupModels.order": "순서",
   "agentSettings.backupModels.listLabel": "백업 모델 (순서대로)",
+  "agentSettings.backupModels.position": "백업 모델 {position}",
   "agentSettings.backupModels.empty": "설정된 순서가 없어요. {name}이(가) 사용 가능한 모든 모델을 제안해요.",
   "agentSettings.backupModels.add": "백업 모델 추가",
   "agentSettings.backupModels.moveUp": "{model} 위로 이동",
