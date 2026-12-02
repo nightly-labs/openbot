@@ -161,6 +161,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.backupModelsLocalOnly": "Backup models can only be set on the computer that runs the agent.",
   "error.agent.backupModelsAtLimit":
     "No backup model can take over now: each one reached its usage limit or failed a short time ago. Models of one account can share one limit. To continue now, add a backup model from another provider or another account, or wait for the reset.",
+  "error.agent.backupModelNotConnected":
+    "{detail}\n\nThe backup model did not take over because {provider} is not connected. Connect {provider} in Providers, then send your message again.",
   "error.agent.taskLimitLocalOnly": "The task limit can only be set on the computer that runs the agent.",
   "error.agent.localScriptsOff": "This agent does not allow local scripts.",
   "error.agent.localScriptsRateLimited":

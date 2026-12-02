@@ -32,6 +32,7 @@ const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { providerResetDelayMs } = await import("../src/backend/agent/provider-diagnostics");
+const { providerLabel } = await import("../src/backend/agent/thread-items");
 
 const FAKE_AGY = `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -42,7 +43,7 @@ if (process.argv[2] === "--version") {
 }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify(entry) + NL);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-flash"];
+const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-internal", "gemini-internal-b", "gemini-internal-c", "gemini-flash"];
 const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })) };
 const current = new Map();
 const setup = (sessionId) => ({ sessionId, models: { ...models, currentModelId: current.get(sessionId) ?? MODELS[0] } });
@@ -72,7 +73,8 @@ function handle(message) {
     const lost = model === "gemini-lost" && text.includes("LOST-NOW");
     const reset = model === "gemini-reset" && text.includes("RESET-NOW");
     const locked = model.startsWith("gemini-locked-") && text.includes("LOCK-NOW");
-    log({ model, quota: quota || credits || reset || locked, rate: rate || net || gone || license || licenseLong || lost, text });
+    const internal = model.startsWith("gemini-internal") && text.includes("INTERNAL-NOW");
+    log({ model, quota: quota || credits || reset || locked, rate: rate || net || gone || license || licenseLong || lost || internal, text });
     if (licenseLong)
       return write({ id: message.id, error: { code: -32603, message: "Internal error: " + JSON.stringify({ request: "x".repeat(260), error: { code: 403, message: "You do not have a valid license of this product.", status: "PERMISSION_DENIED" } }) } });
     if (lost || reset) {
@@ -82,6 +84,12 @@ function handle(message) {
         ? "\u26A0 Agent execution error: agent executor error: Error 404, Message: Requested entity was not found., Status: NOT_FOUND, Details: []"
         : "\u26A0 Agent execution error: agent executor error: Error 429, Message: Quota exhausted for this model., Status: RESOURCE_EXHAUSTED, Details: [map[@type:type.googleapis.com/google.rpc.RetryInfo retryDelay:42s] map[@type:type.googleapis.com/google.rpc.ErrorInfo domain:cloudcode-pa.googleapis.com metadata:map[model:gemini-reset quotaResetDelay:1h0m0s] reason:QUOTA_EXHAUSTED]]";
       update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + failure } });
+      return write({ id: message.id, result: { stopReason: "end_turn" } });
+    }
+    if (internal) {
+      if (text.includes("ACT-FIRST"))
+        update(params.sessionId, { sessionUpdate: "tool_call", toolCallId: "read-" + Date.now(), title: "Read notes.txt", kind: "read", status: "completed", rawInput: { path: "notes.txt" } });
+      update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + "\u26A0 Agent execution error: agent executor error: Error 500, Message: Internal error encountered., Status: INTERNAL, Details: []" } });
       return write({ id: message.id, result: { stopReason: "end_turn" } });
     }
     if (locked) {
@@ -492,6 +500,84 @@ try {
       `${name}: the message runs again on the backup.`,
     );
     moved.passed = true;
+  }
+
+  const internalBefore = await runCase("Google 500 before work", "gemini-internal", true, "INTERNAL-NOW");
+  assert.deepEqual(
+    internalBefore.prompts.map((prompt) => [prompt.model, prompt.continuation]),
+    [
+      ["gemini-internal", false],
+      [BACKUP, false],
+    ],
+    "Google 500 before work: the message runs again on the backup.",
+  );
+  internalBefore.passed = true;
+
+  const internalAfter = await runCase("Google 500 after work", "gemini-internal-b", true, "ACT-FIRST INTERNAL-NOW");
+  assert.deepEqual(
+    internalAfter.prompts.map((prompt) => [prompt.model, prompt.continuation, prompt.workSteps]),
+    [
+      ["gemini-internal-b", false, false],
+      [BACKUP, true, true],
+    ],
+    "Google 500 after work: the backup continues the started work.",
+  );
+  internalAfter.passed = true;
+
+  {
+    const name = "Google 500, backup provider not connected";
+    const agent = await runCauseEffect(
+      agents.createAgent({
+        name,
+        description: "Checks a backup that is not connected.",
+        avatarSeed: "gemini-internal-c",
+        avatarHue: null,
+        provider: "antigravity",
+        model: "gemini-internal-c",
+        initialMessage: "Hello.",
+      }),
+    );
+    await waitFor(`${name}: the first turn`, () => idle(agent.id));
+    await runCauseEffect(
+      agents.updateAgent({
+        agentId: agent.id,
+        backupModels: { automatic: true, order: [{ provider: "codex", model: "gpt-6.2-sol" }] },
+      }),
+    );
+    const since = events.length;
+    const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "INTERNAL-NOW" }));
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId, `${name}: the message has a delivery`);
+    const status = await waitFor(`${name}: the message to end`, () => {
+      const value = mailbox.getDelivery(deliveryId)?.delivery.status;
+      return value === "completed" || value === "failed" || value === "interrupted" ? value : null;
+    });
+    const shown = await waitFor(`${name}: the error`, () =>
+      events
+        .slice(since)
+        .flatMap((event) => (event.type === "error" && event.agentId === agent.id ? [event.message] : []))
+        .at(-1),
+    );
+    const note = sourceText("error.agent.backupModelNotConnected", {
+      detail: "",
+      provider: providerLabel("codex"),
+    }).trim();
+    const result: CaseReport = {
+      name,
+      status,
+      model: store.list().find((candidate) => candidate.id === agent.id)?.model,
+      prompts: [],
+      errors: 1,
+      passed: false,
+    };
+    report.cases.push(result);
+    assert.equal(status, "failed", `${name}: the message fails`);
+    assert.equal(result.model, "gemini-internal-c", `${name}: the agent stays on its model`);
+    assert.ok(
+      shown.endsWith(note) && shown.length > note.length,
+      `${name}: the error keeps Google's text and says that the backup provider is not connected: ${shown}`,
+    );
+    result.passed = true;
   }
 
   const license = await runCase("license refusal before work", "gemini-license", true, "LICENSE-NOW");

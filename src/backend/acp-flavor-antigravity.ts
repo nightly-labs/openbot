@@ -94,7 +94,10 @@ const GEMINI_REQUEST_FAILURES = [
     "error.provider.antigravityModelUnavailable",
     /\bmodel\b.{0,60}\b(?:not found|not supported|does not exist|is unavailable|retired|is no longer (?:available|supported))\b|\bunknown model\b|\bmodels\/\S+ is not found\b|\b(?:status|code|HTTP(?:\/[\d.]+)?)\W{0,4}410\b/iu,
   ],
-  ["error.provider.antigravityServiceFailure", /\b(?:UNAVAILABLE|DEADLINE_EXCEEDED)\b/u],
+  [
+    "error.provider.antigravityServiceFailure",
+    /\b(?:UNAVAILABLE|DEADLINE_EXCEEDED)\b|\bError 50[0-4], Message: |\bStatus: INTERNAL\b/u,
+  ],
   [
     "error.provider.antigravityServiceFailure",
     /\b(?:status|code|HTTP(?:\/[\d.]+)?)\W{0,4}50[0-4]\b|\bservice unavailable\b|\boverloaded\b|\bdeadline exceeded\b|\binternal server error\b/iu,
@@ -115,6 +118,7 @@ const GEMINI_FAILURE_CAUSES: Partial<Record<GeminiRequestFailureKey, CauseCode>>
   "error.provider.antigravityQuotaReached": "usage_limit",
   "error.provider.antigravityLicenseRefused": "billing",
   "error.provider.antigravityRateLimited": "rate_limit",
+  "error.provider.antigravityServiceFailure": "provider_unavailable",
   "error.provider.antigravityModelUnavailable": "model_not_found",
   "error.provider.antigravityNetwork": "network",
 };
