@@ -2692,6 +2692,21 @@ export class ProviderRuntime implements ProviderPort {
     yield* this.#awaitConfinedStart(agent.id);
     if (provider === "acp" && this.#removingCustomRuntime)
       return yield* new ProviderOperationFailed({ cause: new Error(sourceText("error.provider.registryRemoveBusy")) });
+    if (!this.#confined.has(agent.id) && !this.#ownProcessFor(agent))
+      return yield* this.#reuseOrStartAgentClient(agent, provider);
+    const completion = Deferred.makeUnsafe<AgentClient, ProviderOperationFailed>();
+    this.#confinedStarts.set(agent.id, completion);
+    const exit = yield* Effect.exit(this.#reuseOrStartAgentClient(agent, provider));
+    yield* Deferred.done(completion, exit);
+    if (this.#confinedStarts.get(agent.id) === completion) this.#confinedStarts.delete(agent.id);
+    return yield* exit;
+  }, Effect.uninterruptible).bind(this);
+
+  readonly #reuseOrStartAgentClient = Effect.fn("ProviderRuntime.reuseOrStartAgentClient")(function* (
+    this: ProviderRuntime,
+    agent: AgentSummary,
+    provider: AgentProvider,
+  ) {
     yield* checkAgentFolders(agent);
     const own = this.#ownProcessFor(agent);
     const current = this.#confined.get(agent.id);
@@ -2702,13 +2717,8 @@ export class ProviderRuntime implements ProviderPort {
     }
     if (current) yield* this.#stopConfined(agent.id, current);
     if (!own || !key) return yield* providerStep(() => this.requireReadyClient(provider));
-    const completion = Deferred.makeUnsafe<AgentClient, ProviderOperationFailed>();
-    this.#confinedStarts.set(agent.id, completion);
-    const exit = yield* Effect.exit(this.#startConfined(agent.id, provider, own, key));
-    yield* Deferred.done(completion, exit);
-    if (this.#confinedStarts.get(agent.id) === completion) this.#confinedStarts.delete(agent.id);
-    return yield* exit;
-  }, Effect.uninterruptible).bind(this);
+    return yield* this.#startConfined(agent.id, provider, own, key);
+  });
 
   #mustReplace(client: AgentClient): Effect.Effect<boolean> {
     return client.replaceForNextTurn?.(this.#conversation.clientThreads(client)) ?? Effect.succeed(false);
