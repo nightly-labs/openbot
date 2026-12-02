@@ -59,6 +59,12 @@ export function isNonActionableCodexWarning(message: string): boolean {
   );
 }
 
+export function isCodexLiveSearchFallback(message: string): boolean {
+  return message.startsWith(
+    "Configured value for `web_search_mode` is disallowed by requirements; falling back to required value Live.",
+  );
+}
+
 export function isArchivedThreadError(error: unknown): boolean {
   return error instanceof AppServerError && /\bis archived\b/i.test(error.message);
 }

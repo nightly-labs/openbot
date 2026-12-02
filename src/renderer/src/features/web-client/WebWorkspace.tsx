@@ -76,6 +76,7 @@ import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "@openbot/contracts/team-pro
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { DISCORD_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/discord-access-v1";
+import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import { EMAIL_CAPABILITY, EMAIL_ORDER_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
 import { HOST_AGENT_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
@@ -3542,6 +3543,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               host={emailHost}
                               canManage={() => canAdministerServer(workspace.state.host?.role)}
                               canReorder={() => workspace.state.capabilities.includes(EMAIL_ORDER_CAPABILITY)}
+                              drafts={() => workspace.state.capabilities.includes(EMAIL_DRAFTS_CAPABILITY)}
                               serverId={target().id}
                               dictation={
                                 workspace.runtime.admin &&

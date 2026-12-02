@@ -128,7 +128,8 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   a flag change load the cached inbox pages again and send `email-changed` when they changed. After
   a failure it waits 30 s, and doubles the wait up to 5 minutes.
 - A list without search fetches the UIDs and flags of the newest 50 messages by sequence number, not
-  `SEARCH ALL`. A search or a filter still uses `SEARCH`.
+  `SEARCH ALL`. A search or a filter still uses `SEARCH`. When the pooled connection already has the
+  folder open, a `NOOP` comes first, so the message count includes the changes of other connections.
 - Throttle: `ETHROTTLE`, the response codes `THROTTLED` and `UNAVAILABLE`, and server text
   such as "too many connections" or "rate limit" start a cooldown of the account (`email-throttle.ts`).
   The cooldown is 1 minute, or the wait that the server gives, and it doubles at each new throttle up
@@ -229,6 +230,29 @@ before the host answers.
   mail goes at once. A failure shows an error toast and puts the draft back when the page is still
   open.
 
+## Drafts
+
+Drafts stay in the IMAP Drafts folder of the account. OpenBot keeps no copy in SQLite.
+
+- The Drafts folder is the folder with the `\Drafts` role. Else it is a top-level or `INBOX` child
+  folder named `Drafts` or `Draft` (`emailDraftsFolder` in `packages/contracts`). When there is none,
+  the first save makes `Drafts`.
+- `email:save-draft` APPENDs the draft with `\Draft` and `\Seen`. With `replaces`, it APPENDs the new
+  copy first, then deletes the old one. Each copy gets a new Message-ID. The new copy keeps the reply
+  headers of the old one when `replyTo` is `null` or the original message is gone. It returns the new
+  ref. When the old draft is gone, or its delete fails, the save still succeeds. A `replaces` ref
+  outside the Drafts folder returns `missing`.
+- `email:delete-draft` deletes a draft. A send with `draft` deletes that draft after the server
+  accepts the mail.
+- The composer and the reply box save 1.5 s after the last change, and at once when they close or the
+  page unloads (`src/renderer/src/features/email/email-draft-slots.ts`). Each composer has one slot.
+  A save waits for the previous save of its slot, so only the newest content stays. A composer with
+  no recipient, subject or text deletes its draft. The composer shows "Saving…", "Draft saved" or
+  "Draft not saved". Discard deletes the draft.
+- Undo send puts the draft back in its slot, and the next change saves it again.
+- A thread view hides its own reply draft and puts its text in the reply box. The Drafts place opens a
+  draft in the composer, where the user can change and send it.
+
 ## Provider differences
 
 | Topic | Rule |
@@ -247,6 +271,10 @@ with it.
 
 Capability `email-sync-v1`. The host sends `email-sync-changed` only to a client that has it. A host
 without it sends no event and no `sync` field, and the client shows no sync toast.
+
+Drafts need the capability `email-drafts-v1` (`/v1/email/save-draft` and `/v1/email/delete-draft`, every
+member). Without it the client shows no Drafts place and does not save drafts, and the Drafts folder
+shows as a plain folder.
 
 ## Dictation
 
@@ -288,6 +316,9 @@ line.
 - `scripts/email-optimistic-smoke.ts` drives the running dev app (`CDP_PORT`): send, undo send,
   the unread count, archive and undo archive. It measures each reaction against a 400 ms limit and
   writes `.openbot-build/email-optimistic-smoke/report.json`.
+- `scripts/email-drafts-smoke.ts` drives the running dev app (`CDP_PORT`): new email and reply
+  autosave, the Drafts place, an open draft that keeps the cursor after a save, discard, undo send,
+  send, and a reload with a pending change or during the undo window. It reads each stored draft over IMAP and writes `.openbot-build/email-drafts-smoke/report.json`.
 - `scripts/team-api-routes-e2e.ts` tests the host route, the overview `sync` field, and that
   `email-sync-changed` goes only to a client with `email-sync-v1`.
 - `src/main/email/email-account-store-redaction.test.ts` tests password redaction.
