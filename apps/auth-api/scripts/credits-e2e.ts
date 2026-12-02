@@ -285,7 +285,7 @@ function addOwnedServer(database: DatabaseSync, serverId: string) {
   `);
 }
 
-async function harness(welcome: WelcomeStart = "used") {
+async function harness(welcome: WelcomeStart = "used", now?: () => number) {
   const database = migratedDatabase(welcome);
   const stripe = fakeStripe();
   const work: Promise<void>[] = [];
@@ -303,6 +303,7 @@ async function harness(welcome: WelcomeStart = "used") {
       licenseChanged: () => Effect.void,
       schedule: (effect) => work.push(Effect.runPromise(effect)),
       fetch: stripe.fetch,
+      ...(now ? { now } : {}),
     },
   );
   if (!billing) throw new Error("Billing is off.");
@@ -1822,8 +1823,8 @@ async function welcomeCredits() {
 }
 
 async function creditCodes() {
-  const { database, stripe, credits, state, creditEvents } = await harness();
   const now = Date.now();
+  const { database, stripe, credits, state, creditEvents } = await harness("used", () => now);
   const made: string[] = [];
   const addresses: string[] = [];
   const addCode = async (

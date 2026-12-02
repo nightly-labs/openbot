@@ -73,6 +73,7 @@ import type {
   DeleteSharedTableInput,
   DraftAttachment,
   DuplicateAgentResult,
+  EmailSyncStatus,
   GenerateAgentProfileInput,
   HiddenAgentsSnapshot,
   HostAnalyticsInput,
@@ -144,6 +145,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import {
   AGENT_TASK_LIMIT_DEFAULT,
+  type AgentBackupModelChoice,
   type AgentDefaults,
   type AgentModelChoice,
   agentAutomationAllowed,
@@ -151,6 +153,7 @@ import {
   agentNewChatAllowed,
   agentTaskLimit,
   type BusyMessageMode,
+  browserElementNotes,
   browserHttpSignInPrompts,
   COMPUTER_USE_MCP_SERVER_NAME,
   CONTEXT_RESET_ITEM_TYPE,
@@ -206,7 +209,8 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@openbot/team-client/workflow-decoding";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
-import { Cause, Deferred, Effect, Exit, Fiber, Result, Schedule, Schema, Scope, Semaphore } from "effect";
+import { Cause, Deferred, Effect, Exit, Fiber, Option, Result, Schedule, Schema, Scope, Semaphore } from "effect";
+import type { AgentFolderGrants } from "./agent/agent-folders-tool";
 import { AgentMemories } from "./agent/agent-memories";
 import { AgentRemoval, AgentRemovalFailed } from "./agent/agent-removal";
 import { AgentSettingsRefused } from "./agent/agent-settings-refused";
@@ -493,6 +497,7 @@ export interface AgentServiceOptions {
   feedback?: AgentFeedback | null;
   serverClaims?: AgentServerClaims | null;
   browserProfiles?: (() => AgentBrowserProfiles | null) | undefined;
+  agentFolders?: (() => AgentFolderGrants | null) | undefined;
   clientBrowser?: ClientBrowser | null;
   crm?: (() => CrmHandle | null) | undefined;
   crmAgentVisibleToMembers?: ((agentId: string) => boolean) | undefined;
@@ -567,6 +572,7 @@ function agentCreateKey(sender: ConversationMessageSender | undefined, operation
 }
 const MAX_SECTION_TEAMMATES = 32;
 const TASK_STOP_WAIT_MS = 15_000;
+const STOP_TURN_END_WAIT_MS = 2_000;
 const PARTIAL_LIST_RECHECK_MS = 5_000;
 const CODEX_SESSION_IDLE_RELEASE_MS = 5 * 60_000;
 const CODEX_IDLE_SESSION_LIMIT = 1;
@@ -1236,9 +1242,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         },
         servesModel: (modelId) => this.#endpoints.serves(modelId, "opencode"),
         codexTurnContext: new TurnContext(),
+        waitsForPerson: (threadId, turnId) => this.#attention.hasAttentionForTurn(threadId, turnId),
         mcpServers: (agentId) => this.#mcp.record(this.#mcpServersFor(credentials.mcpServers(), agentId)),
         reportMcpDrops: (provider, drops) => this.#mcp.reportDrops(provider, drops),
         mcpEndpoint: (config, agentId) => this.#mcp.endpoint(config, agentId).pipe(toMcpOperationError),
+        mcpReconnect: (mcpServerId) => this.#mcp.reconnects(mcpServerId),
       },
       mcpHandoff: this.#mcp.handoffLog(),
       redactMcp: (text) => this.#mcp.redact(text),
@@ -1278,7 +1286,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         emitError: (code, error, agentId) => this.#emitError(code, error, agentId),
         removedModelBackup: (agent) => {
           const backup = this.#readyBackup(agent);
-          return backup ? this.#moveInput(agent.id, backup, agent.reasoningEffort) : null;
+          return backup ? this.#moveInput(agent.id, backup, backupEffort(agent, backup)) : null;
         },
         noteModelRemoved: (agent, removed) => this.#appendModelSwitchMarker(agent, "model-removed", removed, null),
         providerAvailable: (provider) => this.#providerAvailable(provider),
@@ -1320,6 +1328,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       confinedWritesAllowed: (agentId, paths) => {
         const agent = store.get(agentId);
         return agent !== undefined && confinedWritesAllowed(agent, store.sharedRoot, paths);
+      },
+      beforeFileChangeAccepted: (client, threadId, agentId, paths) => {
+        const workspace = store.get(agentId)?.workspacePath;
+        if (!workspace) return Effect.void;
+        const queue = threadId ? this.#notificationQueues.get(client)?.get(threadId) : undefined;
+        const handled = queue ? Deferred.await(queue.tail) : Effect.void;
+        return this.#instructionChanges.beforeAgentWrite(agentId, workspace, paths, handled);
       },
       messagingThread: (threadId) => this.messaging.store.linkForThread(threadId) !== null,
       messagingRequestTurn: (agentId, turnId) => this.#mailbox.answersMessagingRequest(agentId, turnId),
@@ -1376,6 +1391,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     let browserPageStates = "";
     let browserPermissions = "[]";
     let browserHttpSignIns = "";
+    let browserElementNoteTabs = "[]";
     this.#browser.onChanged((tabs, activeTabId) => {
       this.#attention.cancelTakeoversForMissingTabs(tabs);
       Effect.runFork(this.#browserUploads.retainTabs(tabs).pipe(Effect.forkIn(this.#scope)));
@@ -1401,6 +1417,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       if (httpSignInKey !== browserHttpSignIns) {
         browserHttpSignIns = httpSignInKey;
         this.#emit({ type: "browser-http-sign-in-changed", tabs: httpSignIns });
+      }
+      const elementNoteTabs = browserElementNotes(tabs);
+      const elementNotesKey = JSON.stringify(elementNoteTabs);
+      if (elementNotesKey !== browserElementNoteTabs) {
+        browserElementNoteTabs = elementNotesKey;
+        this.#emit({ type: "browser-element-notes-changed", tabs: elementNoteTabs });
       }
       const held = tabs.filter((tab) => tab.userControl).map((tab) => tab.id);
       if (held.join("\n") === userControlTabIds) return;
@@ -2295,6 +2317,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       feedbackWithdrawal: this.#feedbackWithdrawal,
       serverClaims: options.serverClaims ?? null,
       ...(options.browserProfiles === undefined ? {} : { browserProfiles: options.browserProfiles }),
+      ...(options.agentFolders === undefined ? {} : { agentFolders: options.agentFolders }),
       ...(options.clientBrowser === undefined ? {} : { clientBrowser: options.clientBrowser }),
       fromChrome: (deliveryId) => this.#fromChrome.has(deliveryId),
       ...(options.crm === undefined ? {} : { crm: options.crm }),
@@ -2577,7 +2600,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   workBeforeRestart(): string[] {
-    return this.#activeWork((agentId) => this.#queueWaitsForLimitReset(agentId));
+    const work = this.#activeWork((agentId) => this.#queueWaitsForLimitReset(agentId));
+    return this.#attention.hasDetachedQuestionHoldingRestart() ? [...work, "open-question"] : work;
   }
 
   #queueWaitsForLimitReset(agentId: string): boolean {
@@ -3052,12 +3076,24 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#emit({ type: "crm-changed" });
   }
 
+  notifyEmailChanged(): void {
+    this.#emit({ type: "email-changed" });
+  }
+
+  notifyEmailSyncChanged(accounts: EmailSyncStatus[]): void {
+    this.#emit({ type: "email-sync-changed", accounts });
+  }
+
   notifyWorkflowsChanged(workflowId: string, agentId?: string): void {
     this.#emit({ type: "workflows-changed", workflowId, ...(agentId === undefined ? {} : { agentId }) });
   }
 
   notifyVaultChanged(): void {
     this.#emit({ type: "vault-changed" });
+  }
+
+  notifyNearWalletChanged(): void {
+    this.#emit({ type: "near-wallet-changed" });
   }
 
   notifyBrowserProfilesChanged(): void {
@@ -4540,7 +4576,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (!limited && !failed) return null;
     if (!this.#hasWaitingWork(agentId)) return null;
     const next = this.#usageLimitBackup(agentId, this.#queuedContinuation(agentId));
-    return next ? { input: { ...move(next), leaveUsageLimit: true }, move: failed ? "provider-error" : null } : null;
+    return next
+      ? {
+          input: { ...move(next, backupEffort(agent, next)), leaveUsageLimit: true },
+          move: failed ? "provider-error" : null,
+        }
+      : null;
   }
 
   #returnWithChosenEffort(
@@ -4780,13 +4821,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     };
   }
 
-  #usageLimitBackup(agentId: string, startedWork = false): AgentModelChoice | undefined {
+  #usageLimitBackup(agentId: string, startedWork = false): AgentBackupModelChoice | undefined {
     const agent = this.#store.get(agentId);
     if (!agent?.backupModels || (!agent.backupModels.automatic && !startedWork)) return undefined;
     return this.#readyBackup(agent);
   }
 
-  #readyBackup(agent: AgentSummary): AgentModelChoice | undefined {
+  #readyBackup(agent: AgentSummary): AgentBackupModelChoice | undefined {
     const current = agentModelChoice(agent);
     return agent.backupModels?.order.find(
       (choice) =>
@@ -4995,10 +5036,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   ): void {
     const joined = agentModelChoice(agent);
     const accountOnly = left !== undefined && left.provider === joined.provider && left.model === joined.model;
+    const providerChanged = left !== undefined && left.provider !== joined.provider;
     const name = (choice: AgentModelChoice, email: boolean) => {
       const model =
         this.#agentModels(choice).find((option) => option.provider === choice.provider && option.id === choice.model)
           ?.name ?? choice.model;
+      if (providerChanged) return `${providerLabel(choice.provider)} · ${model}`;
       if (!accountOnly) return model;
       const id = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
       const account = this.getStatus()
@@ -7843,23 +7886,49 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       .pipe(
         Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "interrupt turn", cause: failure.cause })),
       );
-    if (!mayStop && response.turnActive === false && this.#turnRunsOnlyInSnapshot(agentId, turnId)) {
-      logger.warn("Stop found a chat turn that its provider does not run. It ends as interrupted.", {
-        agentId,
-        turnId,
-      });
-      yield* this.#turn.settleOrphanedTurn(agentId, targetThreadId ?? null, turnId, "interrupted");
+    if (!mayStop && response.turnActive === false && (yield* this.#queuedNotificationsHandled(client, session))) {
+      if (this.#turnRunsOnlyInSnapshot(agentId, turnId)) {
+        logger.warn("Stop found a chat turn that its provider does not run. It ends as interrupted.", {
+          agentId,
+          turnId,
+        });
+        yield* this.#turn.settleOrphanedTurn(agentId, targetThreadId ?? null, turnId, "interrupted");
+      } else if (this.#turnOpenOnlyInOpenBot(agentId, turnId)) {
+        logger.warn("Stop found a started turn that its provider no longer runs. It ends as interrupted.", {
+          agentId,
+          turnId,
+        });
+        yield* this.#turn
+          .handleNotification(
+            { method: "turn/completed", params: { threadId: session, turn: { id: turnId, status: "interrupted" } } },
+            client,
+          )
+          .pipe(
+            Effect.mapError(
+              (failure) => new AgentLifecycleFailed({ operation: "end stopped turn", cause: failure.cause }),
+            ),
+          );
+      }
     }
     return true;
   }, Effect.uninterruptible);
 
-  #turnRunsOnlyInSnapshot(agentId: string, turnId: string): boolean {
+  #queuedNotificationsHandled(client: AgentClient, threadId: string): Effect.Effect<boolean> {
+    const queue = this.#notificationQueues.get(client)?.get(threadId);
+    if (!queue) return Effect.succeed(true);
+    return Deferred.await(queue.tail).pipe(Effect.timeoutOption(STOP_TURN_END_WAIT_MS), Effect.map(Option.isSome));
+  }
+
+  #turnOpenOnlyInOpenBot(agentId: string, turnId: string): boolean {
     return (
-      this.#turn.turnStartedAt(turnId) === null &&
       !this.#turn.isCompleting(turnId) &&
       !this.#turn.hasEnded(turnId) &&
       this.#conversation.snapshotWithTurn(agentId, turnId) !== undefined
     );
+  }
+
+  #turnRunsOnlyInSnapshot(agentId: string, turnId: string): boolean {
+    return this.#turn.turnStartedAt(turnId) === null && this.#turnOpenOnlyInOpenBot(agentId, turnId);
   }
 
   readonly #endDroppedTurns = Effect.fn("AgentService.endDroppedTurns")(function* (
@@ -8174,6 +8243,10 @@ function logUnlistedEndpoints(
     provider: harness,
     endpointIds: unlisted,
   });
+}
+
+function backupEffort(agent: AgentSummary, choice: AgentBackupModelChoice): AgentReasoningEffort {
+  return choice.reasoningEffort ?? agent.usageLimitReturn?.reasoningEffort ?? agent.reasoningEffort;
 }
 
 function workspaceOnlyUnavailable(provider: AgentProvider): boolean {

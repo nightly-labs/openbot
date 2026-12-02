@@ -108,6 +108,7 @@ import type {
   HostStateCopy,
   HostStateCredential,
   HostStateFill,
+  HostStateInvalidation,
   HostStateListing,
   HostStateSession,
 } from "./host-state-object";
@@ -121,6 +122,7 @@ import {
 import type { HostTruthExpected } from "./host-truth-object";
 import { clientReplicaD1, observedD1Session, primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
+import { type SessionTruth, sessionTruth } from "./session-truth";
 import { CHECKOUT_LIFETIME_SECONDS } from "./stripe-client";
 import type { AuthUser, WorkerBindings } from "./types";
 
@@ -1313,6 +1315,7 @@ class RemoteDependencies extends Context.Service<
     webhookSecret: string | null;
     hostState: HostStateStore | null;
     accountLive: AccountLiveStore | null;
+    sessionTruth: SessionTruth | null;
     hostTruth: HostTruthStore | null;
   }
 >()("auth-api/RemoteControlPlane/Dependencies") {}
@@ -1354,6 +1357,9 @@ export class RemoteControlPlane {
       | "ACCOUNT_LIVE"
       | "ACCOUNT_LIVE_MODE"
       | "SIGNAL_INGRESS_HOME_MODE"
+      | "SESSION_TRUTH_MODE"
+      | "SESSION_TRUTH_COMPARE_SAMPLE"
+      | "SESSION_TRUTH_SWEEP_USERS"
     >,
     options: {
       fetch?: RemoteFetch;
@@ -1406,6 +1412,7 @@ export class RemoteControlPlane {
           ? hostStateStore(bindings.HOST_STATE, bindings.HOST_STATE_MODE)
           : options.hostState,
       accountLive: accountLiveStore(bindings),
+      sessionTruth: schedule ? sessionTruth(bindings, schedule) : null,
       hostTruth: options.hostTruth === undefined ? hostTruthStore(bindings) : options.hostTruth,
     });
   }
@@ -1624,7 +1631,7 @@ export class RemoteControlPlane {
       );
       this.#hostCredentials.forget(hostId);
       yield* this.#hostChanged(hostId);
-      yield* this.#flushAuthEvents();
+      yield* this.#flushAuthEvents([hostId]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -2549,7 +2556,7 @@ export class RemoteControlPlane {
         ]),
       );
       yield* this.#hostChanged(input.hostId);
-      yield* this.#flushAuthEvents();
+      yield* this.#flushAuthEvents([input.hostId]);
       if ((changed[0]?.meta.changes ?? 0) === 1) return;
       const current = yield* remoteCall(() =>
         dependencies.database
@@ -2827,7 +2834,7 @@ export class RemoteControlPlane {
       );
       yield* this.#hostChanged(hostId);
       if ((accepted?.meta.changes ?? 0) !== 1) return yield* ownerTransferInvalid();
-      yield* this.#flushAuthEvents();
+      yield* this.#flushAuthEvents([hostId]);
       return { hostId, hostName: transfer.host_name };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -2915,6 +2922,7 @@ export class RemoteControlPlane {
           "Another request applied this ownership change. Try again.",
         );
       }
+      dependencies.sessionTruth?.changed([host.owner_user_id, transfer.from_user_id]);
       const owner = yield* remoteCall(() =>
         dependencies.database
           .prepare("SELECT id, email, name, avatar_url FROM users WHERE id = ?")
@@ -3116,8 +3124,8 @@ export class RemoteControlPlane {
           this.#authEventStatement(event, now),
         ]),
       );
-      yield* this.#hostChanged(session.host_id);
-      yield* this.#flushAuthEvents();
+      yield* this.#hostChanged(session.host_id, true, "access");
+      yield* this.#flushAuthEvents([session.host_id]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -3145,11 +3153,11 @@ export class RemoteControlPlane {
       );
       const endedHosts = new Set((ended?.results ?? []).map((row) => row.host_id));
       yield* this.#hostTruthChanged([...endedHosts]);
-      yield* Effect.forEach(endedHosts, (hostId) => this.#hostChanged(hostId, false), {
+      yield* Effect.forEach(endedHosts, (hostId) => this.#hostChanged(hostId, false, "access"), {
         concurrency: "unbounded",
         discard: true,
       });
-      yield* this.#flushAuthEvents();
+      yield* this.#flushAuthEvents([...endedHosts]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -3173,6 +3181,7 @@ export class RemoteControlPlane {
       if (!revoked) {
         return yield* new RemoteControlPlaneError(401, "auth_session_revoked", "The account session has ended.");
       }
+      dependencies.sessionTruth?.changed([userId]);
       yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -3665,7 +3674,7 @@ export class RemoteControlPlane {
       );
       this.#hostCredentials.forget(hostId);
       yield* this.#hostChanged(hostId);
-      yield* this.#flushAuthEvents();
+      yield* this.#flushAuthEvents([hostId]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -3704,7 +3713,7 @@ export class RemoteControlPlane {
             .prepare("UPDATE remote_hosts SET signal_home = NULL WHERE host_id = ?")
             .bind(hostId)
             .run(),
-        ).pipe(Effect.andThen(this.#hostChanged(hostId)));
+        ).pipe(Effect.andThen(this.#hostChanged(hostId, true, "access")));
       const home = placement.signalHome
         ? yield* this.#placeHost(host, signal, placement.failedSignalUrl, {
             location: placement.location ?? null,
@@ -5006,11 +5015,12 @@ export class RemoteControlPlane {
     this: RemoteControlPlane,
     hostId: string,
     truth = true,
+    scope: HostStateInvalidation = "all",
   ): Effect.fn.Return<void, never, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     if (truth) yield* this.#hostTruthChanged([hostId]);
     const hostState = dependencies.hostState;
-    if (!hostState || (yield* hostState.invalidate(hostId))) return;
+    if (!hostState || (yield* hostState.invalidate(hostId, scope))) return;
     const queued = yield* Effect.result(
       remoteCall(() => hostStateRetryStatement(dependencies.database, hostId, dependencies.now()).run()),
     );
@@ -5088,7 +5098,7 @@ export class RemoteControlPlane {
             .bind(chosen.id, host.host_id, host.signal_home)
       ).run(),
     );
-    yield* this.#hostChanged(host.host_id);
+    yield* this.#hostChanged(host.host_id, true, "access");
     if ((stored.meta.changes ?? 0) === 1) return chosen;
     const raced = yield* remoteCall(() =>
       dependencies.database
@@ -5196,6 +5206,7 @@ export class RemoteControlPlane {
 
   readonly #flushAuthEvents = Effect.fn("RemoteControlPlane.flushAuthEvents")(function* (
     this: RemoteControlPlane,
+    truthSynced: readonly string[] = [],
   ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const leasedEventIds = this.#leasedAuthEventIds.splice(0);
@@ -5209,6 +5220,7 @@ export class RemoteControlPlane {
         fetch: dependencies.fetch,
         now: dependencies.now(),
         leasedEventIds,
+        truthSynced,
       }),
     );
     if (!dependencies.schedule) return yield* delivery;
@@ -5596,6 +5608,7 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
   fetch: RemoteFetch;
   now: number;
   leasedEventIds?: readonly string[];
+  truthSynced?: readonly string[];
   claimOnlyWhenReplicaShowsDue?: boolean;
 }) {
   const { webhookSecret, accountLive } = input;
@@ -5727,7 +5740,9 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
       hostTruth
         ? Effect.suspend(() =>
             hostTruth.sync(
-              hostTruthSessionEndedHosts(events.filter((event) => event.attempts === 0).map((event) => event.payload)),
+              hostTruthSessionEndedHosts(
+                events.filter((event) => event.attempts === 0).map((event) => event.payload),
+              ).filter((hostId) => !input.truthSynced?.includes(hostId)),
               input.now,
             ),
           )

@@ -82,6 +82,7 @@ import { HOST_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/host-up
 import { HOST_VOICE_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/host-voice-model-v1";
 import { HOSTED_SITES_CAPABILITY } from "@openbot/contracts/team-protocol/hosted-sites-v1";
 import { INSTANCE_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-v1";
+import { ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY } from "@openbot/contracts/team-protocol/live-activity-push-android-v1";
 import { LIVE_ACTIVITY_PUSH_CAPABILITY } from "@openbot/contracts/team-protocol/live-activity-push-v1";
 import { LIVE_VOICE_EVENT } from "@openbot/contracts/team-protocol/live-voice-v1";
 import { LOCAL_SERVERS_CAPABILITY } from "@openbot/contracts/team-protocol/local-servers-v1";
@@ -212,12 +213,18 @@ import {
 import { deleteServerSideQuestions } from "@/features/chat/model/side-questions";
 import { useLiveActivity } from "@/features/live-activity/use-live-activity";
 import { NotificationAvatarSync } from "@/features/push-notifications/notification-avatar-sync";
+import {
+  removePushNotificationInboxForServer,
+  retainPushNotificationInboxServers,
+} from "@/features/push-notifications/push-notification-inbox";
+import type { PushNotificationPreview } from "@/features/push-notifications/push-notification-inbox-model";
 import { usePushNotifications } from "@/features/push-notifications/use-push-notifications";
 import { useSyncedNotificationLevelsLoader } from "@/features/push-notifications/use-synced-notification-levels";
 import { QuickActionsSync } from "@/features/quick-actions/quick-actions-sync";
 import { forgetAgentBackdrops, retainAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { setSyncedNotificationLevels } from "@/features/settings/model/notification-levels";
 import { ShareExtensionSync } from "@/features/share/share-extension-sync";
+import { useShortcutVoiceServerId } from "@/features/shortcuts/model/shortcut-voice-request";
 import { ShortcutsSync } from "@/features/shortcuts/shortcuts-sync";
 import { supportLog } from "@/features/support/model/support-log";
 import { forgetPhoneFeedback, shownPhoneFeedback } from "@/features/support/model/support-log-capture";
@@ -527,6 +534,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   const voiceCallServerId = useVoiceCall((state) =>
     voiceCallRunsInBackground && state.live?.open ? (state.request?.target.serverId ?? null) : null,
   );
+  const shortcutVoiceServerId = useShortcutVoiceServerId();
   const voiceCallHandoverServerId = useVoiceCall((state) =>
     voiceCallRunsInBackground && state.live?.open && state.request?.mode === "phone"
       ? state.request.target.serverId
@@ -731,6 +739,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         cachedSummaries.current.delete(serverId);
         keptCapabilities.current.delete(serverId);
         void workspaceCache?.remove(serverId).catch(() => undefined);
+        removePushNotificationInboxForServer(serverId);
         persistedInputs.current.delete(serverId);
         presenceSignatures.current.delete(serverId);
         for (const queryKey of [
@@ -781,6 +790,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       if (confirmed) {
         dropServerState(new Set(serversRef.current.filter((server) => !available.has(server.id)).map(({ id }) => id)));
         void workspaceCache?.retain([...available]).catch(() => undefined);
+        retainPushNotificationInboxServers([...available]);
         retainAgentBackdrops([...available]);
         retainLocationAlwaysAllowed([...available]);
         for (const host of hosts) removedServers.current.delete(host.hostId);
@@ -935,7 +945,12 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     [request],
   );
   const supportsLiveActivityPush = useCallback(
-    (serverId: string) => hasCapability(serverCapabilities.current, serverId, LIVE_ACTIVITY_PUSH_CAPABILITY),
+    (serverId: string) =>
+      hasCapability(
+        serverCapabilities.current,
+        serverId,
+        isAndroid ? ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY : LIVE_ACTIVITY_PUSH_CAPABILITY,
+      ),
     [],
   );
   const sideThreadOfTurn = useCallback(
@@ -968,6 +983,15 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     (serverId: string) => hasCapability(serverCapabilities.current, serverId, PUSH_NOTIFICATION_THREADS_CAPABILITY),
     [],
   );
+  const applyPushPreviews = useCallback(
+    (previews: readonly PushNotificationPreview[]) => {
+      for (const preview of previews) {
+        if (removedServers.current.has(preview.serverId)) continue;
+        conversationStore.applyPushPreview(preview);
+      }
+    },
+    [conversationStore],
+  );
   usePushNotifications({
     servers,
     serversReady: serverDirectoryState === "ready",
@@ -975,6 +999,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     post: postLiveActivityAction,
     supportsPush: supportsPushNotifications,
     supportsThreads: supportsThreadNotifications,
+    onPushPreviews: applyPushPreviews,
   });
   const teamApi = useCallback(
     (serverId?: string, onUploadProgress?: (fraction: number) => void): TeamApiRequest =>
@@ -1492,11 +1517,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           }
         }
         const agentsToWarm = agentIds
-          .filter((agentId) => !conversationStore.get(agentId) && !conversationStore.isObserved(agentId))
+          .filter((agentId) => !conversationStore.has(agentId) && !conversationStore.isObserved(agentId))
           .slice(0, 6);
         for (const agentId of agentsToWarm) {
           if (!context.isCurrent() || !foregroundRef.current || serverId !== activeServerIdRef.current) return;
-          if (conversationStore.get(agentId) || conversationStore.isObserved(agentId)) continue;
+          if (conversationStore.has(agentId) || conversationStore.isObserved(agentId)) continue;
           const page = await conversationStore
             .loadLatest(
               agentId,
@@ -3400,7 +3425,8 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
                 (foreground && (!othersHeld || server.id === activeServerId)) ||
                 backgroundRefreshing ||
                 watchAwake ||
-                server.id === voiceCallServerId
+                server.id === voiceCallServerId ||
+                server.id === shortcutVoiceServerId
               }
               handover={!foreground && nativeTeamTransportAvailable && server.id === voiceCallHandoverServerId}
               background={!foreground}

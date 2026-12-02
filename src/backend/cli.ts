@@ -683,8 +683,16 @@ export function claudeTakesPromptSnapshotFlag(version: string): boolean {
   return isMinimumVersion(version, [2, 1, 263]);
 }
 
+export function codexTakesDynamicSubagentTools(version: string): boolean {
+  return isMinimumVersion(version, [0, 162, 0]);
+}
+
 export function antigravityTakesStateFolders(version: string): boolean {
   return isMinimumVersion(version, [1, 5, 3]);
+}
+
+export function antigravityReportsUsage(version: string): boolean {
+  return isMinimumVersion(version, [1, 5, 16]);
 }
 
 function isMinimumVersion(version: string, minimum: readonly number[]): boolean {

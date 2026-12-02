@@ -207,6 +207,17 @@ export interface BillingServerPlan {
   cancelAtPeriodEnd: boolean;
   storageGb?: number;
   storageUpgrades?: BillingStorageUpgrade[];
+  planOptions?: BillingPlanOption[];
+  scheduledPlan?: BillingPlanId;
+  move?: BillingPlanMove;
+}
+
+export const BILLING_PLAN_MOVES = ["pending", "requested"] as const;
+export type BillingPlanMove = (typeof BILLING_PLAN_MOVES)[number];
+
+export interface BillingPlanOption {
+  plan: BillingPlanId;
+  amount: number | null;
 }
 
 export interface BillingStorageUpgrade {
@@ -250,6 +261,105 @@ export function parseBillingStorageRequest(value: unknown): BillingStorageReques
     return null;
   }
   return { subscriptionId: value.subscriptionId, tier: value.tier };
+}
+
+export interface BillingPlanMoveRequest {
+  subscriptionId: string;
+}
+
+export function parseBillingPlanMoveRequest(value: unknown): BillingPlanMoveRequest | null {
+  if (!isDynamicRecord(value) || !isString(value.subscriptionId) || !SUBSCRIPTION_ID_PATTERN.test(value.subscriptionId))
+    return null;
+  return { subscriptionId: value.subscriptionId };
+}
+
+export interface BillingPlanChangeRequest {
+  subscriptionId: string;
+  plan: BillingPlanId;
+  prorationDate?: number;
+}
+
+export function parseBillingPlanChangeRequest(value: unknown): BillingPlanChangeRequest | null {
+  if (
+    !isDynamicRecord(value) ||
+    !isString(value.subscriptionId) ||
+    !SUBSCRIPTION_ID_PATTERN.test(value.subscriptionId) ||
+    !isOneOf(BILLING_PLAN_IDS, value.plan) ||
+    !(value.prorationDate === undefined || isProrationDate(value.prorationDate))
+  ) {
+    return null;
+  }
+  return {
+    subscriptionId: value.subscriptionId,
+    plan: value.plan,
+    ...(value.prorationDate === undefined ? {} : { prorationDate: value.prorationDate }),
+  };
+}
+
+export type BillingPlanChangePreview =
+  | {
+      kind: "upgrade";
+      plan: BillingPlanId;
+      charge: number;
+      credit: number;
+      tax: number;
+      amountDue: number;
+      nextAmount: number | null;
+      periodEnd: number | null;
+      prorationDate: number;
+    }
+  | { kind: "downgrade" | "keep"; plan: BillingPlanId; nextAmount: number | null; periodEnd: number | null };
+
+export const BILLING_PLAN_CHANGE_KINDS = ["upgrade", "downgrade", "keep"] as const;
+
+function isProrationDate(value: unknown): value is number {
+  return isNumber(value) && Number.isSafeInteger(value) && value > 0;
+}
+
+export function parseBillingPlanChangePreview(value: unknown): BillingPlanChangePreview | null {
+  if (
+    !isDynamicRecord(value) ||
+    !isOneOf(BILLING_PLAN_CHANGE_KINDS, value.kind) ||
+    !isOneOf(BILLING_PLAN_IDS, value.plan) ||
+    !(value.nextAmount === null || isBillingAmount(value.nextAmount)) ||
+    !(value.periodEnd === null || (isNumber(value.periodEnd) && Number.isSafeInteger(value.periodEnd)))
+  ) {
+    return null;
+  }
+  const base = { plan: value.plan, nextAmount: value.nextAmount, periodEnd: value.periodEnd };
+  if (value.kind !== "upgrade") return { kind: value.kind, ...base };
+  if (
+    !isBillingAmount(value.charge) ||
+    !isBillingAmount(value.credit) ||
+    !isBillingAmount(value.tax) ||
+    !isBillingAmount(value.amountDue) ||
+    !isProrationDate(value.prorationDate)
+  ) {
+    return null;
+  }
+  return {
+    kind: "upgrade",
+    ...base,
+    charge: value.charge,
+    credit: value.credit,
+    tax: value.tax,
+    amountDue: value.amountDue,
+    prorationDate: value.prorationDate,
+  };
+}
+
+function parsePlanOptions(value: readonly unknown[]): BillingPlanOption[] {
+  const options: BillingPlanOption[] = [];
+  for (const item of value) {
+    if (
+      isDynamicRecord(item) &&
+      isOneOf(BILLING_PLAN_IDS, item.plan) &&
+      (item.amount === null || isBillingAmount(item.amount))
+    ) {
+      options.push({ plan: item.plan, amount: item.amount });
+    }
+  }
+  return options;
 }
 
 function parseStorageUpgrades(value: readonly unknown[]): BillingStorageUpgrade[] {
@@ -296,6 +406,9 @@ function parseBillingServerPlan(value: unknown): BillingServerPlan | null {
     cancelAtPeriodEnd: value.cancelAtPeriodEnd,
     ...(isStorageGb(value.storageGb) ? { storageGb: value.storageGb } : {}),
     ...(Array.isArray(value.storageUpgrades) ? { storageUpgrades: parseStorageUpgrades(value.storageUpgrades) } : {}),
+    ...(Array.isArray(value.planOptions) ? { planOptions: parsePlanOptions(value.planOptions) } : {}),
+    ...(isOneOf(BILLING_PLAN_IDS, value.scheduledPlan) ? { scheduledPlan: value.scheduledPlan } : {}),
+    ...(isOneOf(BILLING_PLAN_MOVES, value.move) ? { move: value.move } : {}),
   };
 }
 
