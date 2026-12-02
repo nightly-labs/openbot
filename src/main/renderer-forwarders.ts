@@ -58,6 +58,7 @@ import type { HostAnalytics } from "./analytics";
 import {
   closeRetainedNotification,
   desktopAgentEventLevel,
+  forgetRetainedNotifications,
   type NotificationChat,
   RETAINED_NOTIFICATION_LIMIT,
   releaseWhenNotificationGone,
@@ -191,6 +192,14 @@ export function createRendererForwarders({
     if (!shown) return;
     chatNotifications.delete(key);
     for (const notification of shown) closeRetainedNotification(notification);
+  }
+
+  function clearShownNotifications(clearNotificationHistory: () => void): void {
+    if (!forgetRetainedNotifications()) return;
+    chatNotifications.clear();
+    channelNotifications.clear();
+    for (const [key, notification] of requestNotifications) if (notification) requestNotifications.delete(key);
+    clearNotificationHistory();
   }
 
   function replyLevel(serverId: string) {
@@ -718,6 +727,7 @@ export function createRendererForwarders({
 
   return {
     closeChatNotifications,
+    clearShownNotifications,
     forwardAgentEvent,
     withdrawSettledNotifications,
     forwardWorkflowNotice,
