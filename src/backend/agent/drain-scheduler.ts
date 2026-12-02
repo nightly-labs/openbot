@@ -47,6 +47,7 @@ import { handoffHasHistory } from "./handoff-history";
 import type { LiveVoiceRelayed } from "./live-voice";
 import type { MailboxSync } from "./mailbox-sync";
 import type { MemoryHold } from "./memory-hold";
+import { type PdfAttachment, promptAttachments } from "./pdf-password";
 import type { PlanContinuation } from "./plan-continuation";
 import type { ProfileSave } from "./profile-save";
 import { isPlanLimitDiagnostic, providerResetDelayMs } from "./provider-diagnostics";
@@ -174,6 +175,7 @@ const messagingLane = (agentId: string): Lane => ({ agentId, taskId: MESSAGING_L
 export interface DrainSchedulerOptions {
   store: AgentStore;
   mailbox: MailboxStore;
+  checkPdfPasswords: (attachments: Iterable<PdfAttachment>) => Effect.Effect<void>;
   mailboxSync: MailboxSync;
   conversation: ConversationRuntime;
   providers: ProviderRuntime;
@@ -194,6 +196,7 @@ export interface DrainSchedulerOptions {
 export class DrainScheduler {
   readonly #store: AgentStore;
   readonly #mailbox: MailboxStore;
+  readonly #checkPdfPasswords: (attachments: Iterable<PdfAttachment>) => Effect.Effect<void>;
   readonly #mailboxSync: MailboxSync;
   readonly #conversation: ConversationRuntime;
   readonly #providers: ProviderRuntime;
@@ -233,6 +236,7 @@ export class DrainScheduler {
   constructor(options: DrainSchedulerOptions) {
     this.#store = options.store;
     this.#mailbox = options.mailbox;
+    this.#checkPdfPasswords = options.checkPdfPasswords;
     this.#mailboxSync = options.mailboxSync;
     this.#conversation = options.conversation;
     this.#providers = options.providers;
@@ -977,6 +981,7 @@ export class DrainScheduler {
           .flatMap((requestId) => this.#mailbox.unansweredRecipients(requestId))
           .filter((recipientId) => !stillWorking.has(recipientId)),
       );
+      yield* this.#checkPdfPasswords(batch.flatMap((item) => promptAttachments(item, snapshot.messages)));
       const promptInput = (executionText: string | undefined) => {
         const continued = new Set<string>();
         const input = combinedPromptInput(

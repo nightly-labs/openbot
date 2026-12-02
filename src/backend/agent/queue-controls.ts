@@ -24,6 +24,7 @@ import { steerNote } from "./developer-instructions";
 import { type DrainScheduler, REMOVED_ENDPOINT_MESSAGE } from "./drain-scheduler";
 import type { LiveVoiceRelayed } from "./live-voice";
 import type { MailboxSync } from "./mailbox-sync";
+import { type PdfAttachment, promptAttachments } from "./pdf-password";
 import type { ProviderRuntime } from "./provider-runtime";
 import { quietTeammateTurnDelivery } from "./routine-quiet-runs";
 import type { RoutineScheduler } from "./routine-scheduler";
@@ -41,6 +42,7 @@ export interface QueueControlsHooks {
 export interface QueueControlsOptions {
   store: AgentStore;
   mailbox: MailboxStore;
+  checkPdfPasswords: (attachments: Iterable<PdfAttachment>) => Effect.Effect<void>;
   mailboxSync: MailboxSync;
   conversation: ConversationRuntime;
   providers: ProviderRuntime;
@@ -53,6 +55,7 @@ export interface QueueControlsOptions {
 export class QueueControls {
   readonly #store: AgentStore;
   readonly #mailbox: MailboxStore;
+  readonly #checkPdfPasswords: (attachments: Iterable<PdfAttachment>) => Effect.Effect<void>;
   readonly #mailboxSync: MailboxSync;
   readonly #conversation: ConversationRuntime;
   readonly #providers: ProviderRuntime;
@@ -65,6 +68,7 @@ export class QueueControls {
   constructor(options: QueueControlsOptions) {
     this.#store = options.store;
     this.#mailbox = options.mailbox;
+    this.#checkPdfPasswords = options.checkPdfPasswords;
     this.#mailboxSync = options.mailboxSync;
     this.#conversation = options.conversation;
     this.#providers = options.providers;
@@ -295,6 +299,7 @@ export class QueueControls {
     yield* this.#mailbox.markSteering(input.deliveryId, turnId).pipe(toQueueOperationFailed);
     this.#mailboxSync.emitQueue(agent.id);
     const note = steerNoteFor(providerForAgent(agent), context.delivery.sender, context.delivery.text);
+    yield* this.#checkPdfPasswords(promptAttachments(context, snapshot.messages));
     const routineRun =
       context.delivery.sender.kind === "routine" ? this.#routines.runForDelivery(input.deliveryId) : null;
     const turnDeliveries = this.#mailbox
