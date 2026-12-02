@@ -1,0 +1,314 @@
+import { Effect } from "effect";
+import { decodeJwt } from "jose";
+import { HostCredentialCache } from "../src/server/host-credential-cache";
+import { HostState } from "../src/server/host-state-object";
+import { HOST_TRUTH_RETRY_TARGETS, retryPendingHostTruthSyncs, sweepPendingHostTruth } from "../src/server/host-truth";
+import type {
+  HostTruthApplied,
+  HostTruthCopy,
+  HostTruthHost,
+  HostTruthMembership,
+  HostTruthSession,
+} from "../src/server/host-truth-object";
+import { deliverDueRemoteAuthEvents, RemoteControlPlane, type RemoteFailure } from "../src/server/remote-control-plane";
+import type { AuthUser } from "../src/server/types";
+import { countedDatabase, type D1Call, type D1Count, MeasuredHostState } from "./host-state-object-worker";
+
+export { HostState, MeasuredHostState };
+
+export class BrokenTruthHostState extends MeasuredHostState {
+  override syncTruth(): HostTruthApplied {
+    throw new Error("host truth unavailable");
+  }
+}
+
+interface ProbeEnv {
+  DB: D1Database;
+  HOST_STATE: DurableObjectNamespace<MeasuredHostState>;
+  BROKEN_HOST_STATE: DurableObjectNamespace<BrokenTruthHostState>;
+  REMOTE_TICKET_PRIVATE_JWK: string;
+  REMOTE_TICKET_PUBLIC_JWKS: string;
+  REMOTE_TICKET_KEY_ID: string;
+}
+
+export type ProbeRequest =
+  | { op: "rotate"; hostId: string; token: string; user: AuthUser; ownerMembershipId: string }
+  | { op: "invite"; hostId: string; user: AuthUser }
+  | { op: "accept"; user: AuthUser; token: string }
+  | { op: "revoke-member"; hostId: string; actorUserId: string; membershipId: string }
+  | { op: "session-start"; userId: string; hostId: string; authSessionHash: string }
+  | { op: "end-session"; userId: string; sessionId: string }
+  | { op: "session-ticket"; sessionId: string; signedInTokenHash: string }
+  | { op: "revoke-sign-in"; tokenHash: string }
+  | { op: "deliver" }
+  | { op: "delete-host"; ownerUserId: string; hostId: string }
+  | { op: "delete-user"; userId: string }
+  | { op: "ticket"; hostId: string; token: string }
+  | { op: "route"; guildId: string }
+  | { op: "retry" }
+  | { op: "sweep" }
+  | { op: "inject"; sql: string; binds: (string | number | null)[] }
+  | { op: "truth"; hostId: string }
+  | { op: "old-sync"; hostId: string; signalHome: string }
+  | { op: "writes"; hostIds: string[] }
+  | { op: "counters" };
+
+export interface ProbeOptions {
+  mode: string;
+  object: "healthy" | "broken";
+  clock: number;
+  sweep?: string;
+}
+
+interface TruthState {
+  host: HostTruthHost | null;
+  memberships: HostTruthMembership[];
+  sessions: HostTruthSession[];
+}
+
+async function outcome<A>(operation: Effect.Effect<A, RemoteFailure>) {
+  const result = await Effect.runPromise(Effect.result(operation));
+  if (result._tag === "Success") return { ok: true as const, value: result.success };
+  const failure = result.failure;
+  return { ok: false as const, code: "code" in failure ? String(failure.code) : failure.constructor.name };
+}
+
+function ticketEpoch(ticket: string): number | null {
+  const epoch = decodeJwt(ticket).authEpoch;
+  return typeof epoch === "number" ? epoch : null;
+}
+
+function byKey<Row>(key: keyof Row) {
+  return (left: Row, right: Row) => String(left[key]).localeCompare(String(right[key]));
+}
+
+async function d1State(env: ProbeEnv, hostId: string): Promise<TruthState> {
+  const host = await env.DB.prepare(
+    "SELECT owner_user_id, auth_epoch, machine_token_hash, device_public_key, signal_home FROM remote_hosts WHERE host_id = ?",
+  )
+    .bind(hostId)
+    .first<HostTruthHost>();
+  const memberships = await env.DB.prepare(
+    "SELECT membership_id, user_id, role, status FROM remote_memberships WHERE host_id = ?",
+  )
+    .bind(hostId)
+    .all<HostTruthMembership>();
+  const sessions = await env.DB.prepare(
+    "SELECT session_id, user_id, membership_id, auth_session_hash, expires_at FROM remote_sessions WHERE host_id = ? AND ended_at IS NULL",
+  )
+    .bind(hostId)
+    .all<HostTruthSession>();
+  return {
+    host: host ?? null,
+    memberships: host ? memberships.results.sort(byKey<HostTruthMembership>("membership_id")) : [],
+    sessions: host ? sessions.results.sort(byKey<HostTruthSession>("session_id")) : [],
+  };
+}
+
+function copyState(copy: HostTruthCopy): TruthState {
+  const stored = copy.host?.deleted === 0 ? copy.host : null;
+  if (!stored) return { host: null, memberships: [], sessions: [] };
+  const { deleted: _deleted, ...host } = stored;
+  return {
+    host,
+    memberships: [...copy.memberships].sort(byKey<HostTruthMembership>("membership_id")),
+    sessions: [...copy.sessions].sort(byKey<HostTruthSession>("session_id")),
+  };
+}
+
+async function pendingSyncs(env: ProbeEnv) {
+  const rows = await env.DB.prepare(
+    "SELECT json_extract(payload, '$.hostId') AS host_id, attempts FROM remote_auth_events WHERE pending_targets = ? ORDER BY created_at",
+  )
+    .bind(HOST_TRUTH_RETRY_TARGETS)
+    .all<{ host_id: string; attempts: number }>();
+  return rows.results;
+}
+
+async function run(
+  plane: RemoteControlPlane,
+  request: ProbeRequest,
+  env: ProbeEnv,
+  options: ProbeOptions,
+  bindings: ConstructorParameters<typeof RemoteControlPlane>[0],
+) {
+  switch (request.op) {
+    case "rotate": {
+      const result = await outcome(
+        plane.registerHost(request.user, {
+          hostId: request.hostId,
+          name: "Probe host",
+          ownerMembershipId: request.ownerMembershipId,
+          rotateCredential: true,
+          machineToken: request.token,
+        }),
+      );
+      return result.ok ? { ok: true, machineToken: result.value.machineToken } : result;
+    }
+    case "invite": {
+      const result = await outcome(plane.createInvite(request.user, { hostId: request.hostId, role: "member" }));
+      return result.ok ? { ok: true, token: result.value.token } : result;
+    }
+    case "accept": {
+      const result = await outcome(plane.acceptInvite(request.user, request.token));
+      return result.ok ? { ok: true } : result;
+    }
+    case "revoke-member": {
+      const result = await outcome(
+        plane.changeMembership(request.actorUserId, {
+          hostId: request.hostId,
+          membershipId: request.membershipId,
+          revoke: true,
+        }),
+      );
+      return result.ok ? { ok: true } : result;
+    }
+    case "session-start": {
+      const result = await outcome(plane.startSession(request.userId, request.hostId, request.authSessionHash));
+      return result.ok ? { ok: true, sessionId: result.value.sessionId } : result;
+    }
+    case "end-session": {
+      const result = await outcome(plane.endSession(request.userId, request.sessionId));
+      return result.ok ? { ok: true } : result;
+    }
+    case "session-ticket": {
+      const signedIn = await outcome(
+        plane.findSignedInSession({
+          authSessionHash: request.signedInTokenHash,
+          sessionId: request.sessionId,
+          boundToAuthSession: false,
+        }),
+      );
+      if (!signedIn.ok) return signedIn;
+      if (!signedIn.value) return { ok: false, code: "unauthorized" };
+      const result = await outcome(plane.issueSignedInSessionTicket(signedIn.value, "probe-client-public-key"));
+      return result.ok ? { ok: true, authEpoch: ticketEpoch(result.value.ticket) } : result;
+    }
+    case "revoke-sign-in": {
+      await env.DB.prepare("UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ?")
+        .bind(options.clock, request.tokenHash)
+        .run();
+      return { ok: true };
+    }
+    case "deliver": {
+      const result = await outcome(deliverDueRemoteAuthEvents(bindings, options.clock));
+      return result.ok ? { ok: true } : result;
+    }
+    case "delete-host": {
+      const result = await outcome(plane.deleteHost(request.ownerUserId, request.hostId));
+      return result.ok ? { ok: true } : result;
+    }
+    case "delete-user": {
+      await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(request.userId).run();
+      return { ok: true };
+    }
+    case "ticket": {
+      const result = await outcome(
+        plane.issueHostTicket(request.hostId, request.token, { signalHome: false, failedSignalUrl: null }),
+      );
+      return result.ok ? { ok: true, authEpoch: ticketEpoch(result.value.ticket) } : result;
+    }
+    case "route": {
+      const result = await outcome(plane.routeHost({ platform: "discord", guildId: request.guildId }));
+      return result.ok ? { ok: true, hostId: result.value } : result;
+    }
+    case "retry": {
+      await Effect.runPromise(retryPendingHostTruthSyncs(bindings, options.clock));
+      return { ok: true, pending: await pendingSyncs(env) };
+    }
+    case "sweep": {
+      await Effect.runPromise(sweepPendingHostTruth(bindings, options.clock));
+      return { ok: true };
+    }
+    case "inject": {
+      const result = await env.DB.prepare(request.sql)
+        .bind(...request.binds)
+        .run();
+      return { ok: true, changes: result.meta.changes };
+    }
+    case "truth": {
+      const copy = await env.HOST_STATE.get(env.HOST_STATE.idFromName(request.hostId)).truthCopy();
+      const d1 = await d1State(env, request.hostId);
+      const copied = copyState(copy);
+      return { ok: true, source: d1, copy: copied, raw: copy, equal: JSON.stringify(d1) === JSON.stringify(copied) };
+    }
+    case "old-sync": {
+      const stub = env.HOST_STATE.get(env.HOST_STATE.idFromName(request.hostId));
+      const copy = await stub.truthCopy();
+      if (!copy.host) return { ok: false, code: "no_copy" };
+      const { deleted: _deleted, ...host } = copy.host;
+      const applied = await stub.syncTruth({
+        bookmark: "00000000-00000000",
+        host: { ...host, signal_home: request.signalHome },
+        memberships: copy.memberships,
+        sessions: copy.sessions,
+      });
+      return { ok: true, applied };
+    }
+    case "writes": {
+      const rows: Record<string, number> = {};
+      for (const hostId of request.hostIds) {
+        rows[hostId] = await env.HOST_STATE.get(env.HOST_STATE.idFromName(hostId)).rowsWritten();
+      }
+      return { ok: true, rows };
+    }
+    case "counters": {
+      const differences = await env.DB.prepare(
+        "SELECT day, kind, count FROM host_truth_differences ORDER BY kind",
+      ).all<{
+        day: string;
+        kind: string;
+        count: number;
+      }>();
+      const sweep = await env.DB.prepare("SELECT cursor, passes FROM host_truth_sweep WHERE slot = 1").first<{
+        cursor: string;
+        passes: number;
+      }>();
+      return {
+        ok: true,
+        counts: Object.fromEntries(differences.results.map((row) => [row.kind, row.count])),
+        days: [...new Set(differences.results.map((row) => row.day))],
+        sweep: sweep ?? null,
+        pending: await pendingSyncs(env),
+      };
+    }
+  }
+}
+
+export default {
+  async fetch(request: Request, env: ProbeEnv): Promise<Response> {
+    const body = await request.json<{ options: ProbeOptions; request: ProbeRequest }>();
+    const calls: D1Call[] = [];
+    const count: D1Count = { rowsRead: 0 };
+    const database = countedDatabase(env.DB, calls, count, false);
+    const scheduled: Effect.Effect<void, RemoteFailure>[] = [];
+    const bindings = {
+      DB: database,
+      REMOTE_TICKET_PRIVATE_JWK: env.REMOTE_TICKET_PRIVATE_JWK,
+      REMOTE_TICKET_PUBLIC_JWKS: env.REMOTE_TICKET_PUBLIC_JWKS,
+      REMOTE_TICKET_KEY_ID: env.REMOTE_TICKET_KEY_ID,
+      REMOTE_SIGNAL_URL: "wss://signal.probe.test",
+      HOST_STATE: body.options.object === "broken" ? env.BROKEN_HOST_STATE : env.HOST_STATE,
+      HOST_STATE_MODE: "off",
+      HOST_TRUTH_MODE: body.options.mode,
+      HOST_TRUTH_SAMPLE: "1",
+      HOST_TRUTH_SWEEP: body.options.sweep ?? "50",
+    };
+    const plane = new RemoteControlPlane(bindings, {
+      now: () => body.options.clock,
+      schedule: (effect) => {
+        scheduled.push(effect);
+      },
+      fetch: async () => new Response(null, { status: 200 }),
+      hostState: null,
+      hostCredentials: new HostCredentialCache(),
+    });
+    const result = await run(plane, body.request, env, body.options, bindings);
+    let background = 0;
+    for (let effect = scheduled.shift(); effect; effect = scheduled.shift()) {
+      background += 1;
+      await Effect.runPromise(Effect.exit(effect));
+    }
+    return Response.json({ ...result, background, d1: calls });
+  },
+};

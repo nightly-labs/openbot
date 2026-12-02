@@ -49,9 +49,12 @@
 }
 
 .tasks-page-composer .composer[data-compact] {
+  --tasks-page-composer-inset: 7px;
+  --tasks-page-agent-radius: calc(var(--composer-pill-radius) - 1px - var(--tasks-page-composer-inset));
+
   grid-template-columns: auto minmax(0, 1fr) auto;
-  padding-block: 7px;
-  padding-inline-start: var(--openbot-space-3);
+  padding-block: var(--tasks-page-composer-inset);
+  padding-inline-start: var(--tasks-page-composer-inset);
 }
 
 .tasks-page-composer .composer[data-compact] .tasks-page-composer-agent {
@@ -65,8 +68,12 @@
   color: var(--openbot-text-secondary);
 }
 
-.tasks-page-composer-agent .tasks-page-agent.ui-button {
+.tasks-page-composer .composer:not([data-compact]) .tasks-page-agent.ui-button {
   margin-inline-start: calc(-1 * var(--openbot-space-1));
+}
+
+.tasks-page-composer .composer[data-compact] .tasks-page-agent.ui-button {
+  border-radius: var(--tasks-page-agent-radius);
 }
 
 .tasks-page-agent-face {

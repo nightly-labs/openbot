@@ -24,6 +24,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Result, Schema, Semaphore } from "effect";
 import { type AgentClient, type AgentProvider, ProviderStoppedError } from "../agent-client";
 import type { AgentStore } from "../agent-store";
+import { codexTakesDynamicSubagentTools } from "../cli";
 import type { ProviderSession } from "../database/provider-sessions";
 import { causeHelpers } from "../effect-boundary";
 import { type HomeSkill, listHomeSkills, skillFolderNames, userSkillFolderNames } from "../home-skills";
@@ -131,6 +132,12 @@ export const CODEX_FEATURES_CONFIG = {
   "features.request_permissions_tool": false,
   "features.multi_agent_v2_dynamic_tools": true,
 } as const;
+
+function codexFeaturesConfig(cliVersion: string | undefined) {
+  if (cliVersion === undefined || codexTakesDynamicSubagentTools(cliVersion)) return CODEX_FEATURES_CONFIG;
+  const { "features.multi_agent_v2_dynamic_tools": _unknownBeforeCodex162, ...knownFeatures } = CODEX_FEATURES_CONFIG;
+  return knownFeatures;
+}
 
 const CODEX_COMPUTER_USE_PLUGINS_OFF = {
   "plugins.computer-use@openai-bundled.enabled": false,
@@ -884,7 +891,7 @@ export class ThreadLifecycle {
         mcp_optional_startup_grace_ms: number;
         "features.code_mode.direct_only_tool_namespaces": string[];
         [variable: `shell_environment_policy.set.${string}`]: string;
-      } & typeof CODEX_FEATURES_CONFIG &
+      } & ReturnType<typeof codexFeaturesConfig> &
         CodexPromptSettings &
         typeof CODEX_BROWSER_PLUGINS_OFF &
         Partial<typeof CODEX_COMPUTER_USE_PLUGINS_OFF> &
@@ -904,7 +911,7 @@ export class ThreadLifecycle {
         ...(Object.keys(mcpServers).length > 0 ? { mcp_servers: mcpServers } : {}),
         tools: CODEX_TOOLS_CONFIG,
         model_reasoning_effort: agent.reasoningEffort,
-        ...CODEX_FEATURES_CONFIG,
+        ...codexFeaturesConfig(client.cliVersion),
         ...codexPromptSettings(own.read),
         ...CODEX_BROWSER_PLUGINS_OFF,
         ...(agentComputerUseEnabled(agent) ? {} : CODEX_COMPUTER_USE_PLUGINS_OFF),

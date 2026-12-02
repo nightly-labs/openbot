@@ -106,7 +106,7 @@ export const messages = defineMessages("browser", {
   "browser.secret.failed": "The request could not be completed. Check the connection and try again.",
   "browser.secret.ended": "This sign-in request has ended. Ask the agent to try again.",
   "browser.secret.vaultSkip.agentScript":
-    "OpenBot did not use your saved login because the agent ran a script on this page. To use it, ask the agent to reload the page and try again.",
+    "OpenBot did not use your saved login because an agent ran a script on this site. To use it, close the other tabs of this site, then ask the agent to reload the page and try again.",
   "browser.secret.vaultSkip.fieldKind":
     "OpenBot did not use your saved login because the agent selected the wrong field on the page.",
   "browser.secret.vaultSkip.loginChoice":
@@ -182,7 +182,7 @@ export const messages = defineMessages("browser", {
     "The sign-in window is closed. Select Done to send the sign-in, or open the window again.",
   "browser.signIn.reopen": "Open the sign-in window",
   "browser.signIn.sending": "Sending to {server}…",
-  "browser.signIn.sent": "Signed in to {site} on {server}",
+  "browser.signIn.sent": "Sent the {site} sign-in to {server}",
   "browser.signIn.notFound": "OpenBot found no sign-in for {site}. Sign in in the window, then select Done.",
   "browser.signIn.failed": "OpenBot could not send the sign-in.",
   "browser.httpSignIn.title": "Sign in to {site}",
@@ -265,4 +265,25 @@ export const messages = defineMessages("browser", {
   "browser.location.allowAlways": "Allow always",
   "browser.location.unavailable": "Could not get the location of this device.",
   "browser.location.answerFailed": "Could not answer the location request.",
+  "browser.elementNotes.pick": "Comment on elements",
+  "browser.elementNotes.list": "Notes on page elements",
+  "browser.elementNotes.open": "Note {number}: {text}",
+  "browser.elementNotes.remove": "Remove note {number}",
+  "browser.elementNotes.removeTitle": "Remove note",
+  "browser.elementNotes.error": "Could not change the notes on this page.",
+  "browser.elementNotes.placeholder": "What should change here?",
+  "browser.elementNotes.add": "Add note",
+  "browser.elementNotes.save": "Save",
+  "browser.elementNotes.close": "Close",
+  "browser.elementNotes.parent": "Select the parent element",
+  "browser.elementNotes.openNote": "Open note",
+  "browser.elementNotes.message.heading": "Notes on page elements in browser tab {tabId}:",
+  "browser.elementNotes.message.element": "Element",
+  "browser.elementNotes.message.page": "Page",
+  "browser.elementNotes.message.selector": "Selector",
+  "browser.elementNotes.message.html": "HTML",
+  "browser.elementNotes.message.text": "Text",
+  "browser.elementNotes.message.source": "Source",
+  "browser.elementNotes.message.hint":
+    "To act on an element, call openbot_browser on this tab with the target css: and the selector of the note.",
 });

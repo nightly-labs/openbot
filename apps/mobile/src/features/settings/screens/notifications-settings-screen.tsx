@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Linking } from "react-native";
 import { useUniwind } from "uniwind";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
+import { agentLiveActivity } from "@/features/live-activity/agent-live-activity";
 import { NotificationMatrix } from "@/features/push-notifications/components/notification-matrix";
 import { pushNotificationsNative } from "@/features/push-notifications/push-notifications-native";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
@@ -111,10 +112,13 @@ export function NotificationsSettingsScreen() {
           />
         </SettingsRow>
       </SettingsSection>
-      {isAndroid ? null : (
+      {isAndroid && !agentLiveActivity() ? null : (
         <SettingsSection
-          title={t("mobile.settings.liveActivities.title")}
-          footer={liveActivitiesError ?? t("mobile.settings.liveActivities.footer")}
+          title={t(isAndroid ? "mobile.settings.liveUpdates.title" : "mobile.settings.liveActivities.title")}
+          footer={
+            liveActivitiesError ??
+            t(isAndroid ? "mobile.settings.liveUpdates.footer" : "mobile.settings.liveActivities.footer")
+          }
         >
           <SettingsRow>
             <SettingsSwitch
@@ -134,7 +138,9 @@ export function NotificationsSettingsScreen() {
               disclosure={false}
               onPress={() => saveLiveActivities(liveActivities.enabled)}
             >
-              <Typography.Paragraph>{t("mobile.settings.liveActivities.retry")}</Typography.Paragraph>
+              <Typography.Paragraph>
+                {t(isAndroid ? "mobile.settings.liveUpdates.retry" : "mobile.settings.liveActivities.retry")}
+              </Typography.Paragraph>
             </SettingsRow>
           ) : null}
         </SettingsSection>
