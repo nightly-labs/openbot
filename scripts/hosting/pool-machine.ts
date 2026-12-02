@@ -24,7 +24,8 @@ OPENBOT_HOSTING
 }
 
 const REMOVE_IMAGE_USER = `if [ ! -e /opt/OpenBot ] && [ "$(id -u ubuntu 2>/dev/null)" = 1000 ] && ! pgrep -u ubuntu >/dev/null; then
-  userdel -r ubuntu
+  userdel -r ubuntu 2>/dev/null || userdel ubuntu
+  if getent group ubuntu >/dev/null; then groupdel ubuntu; fi
   sed -i '/^ubuntu /d' /etc/sudoers.d/90-cloud-init-users 2>/dev/null || true
 fi`;
 

@@ -37,6 +37,23 @@ describe("operator host self-prepare migration", () => {
     expect(database.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
   });
 
+  it("adds a lease table that holds one refill run at a time", () => {
+    const database = beforeMigration();
+    database.exec(migration(MIGRATION));
+    const take = database.prepare(
+      `INSERT INTO hosted_pool_refill_lease(id, holder, expires_at) VALUES (1, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET holder = excluded.holder, expires_at = excluded.expires_at
+       WHERE hosted_pool_refill_lease.expires_at <= ?`,
+    );
+    expect(take.run("first", 100, 10).changes).toBe(1);
+    expect(take.run("second", 200, 50).changes).toBe(0);
+    expect(take.run("third", 300, 100).changes).toBe(1);
+    expect(() =>
+      database.exec("INSERT INTO hosted_pool_refill_lease(id, holder, expires_at) VALUES (2, 'x', 1)"),
+    ).toThrow(/CHECK constraint failed/u);
+    expect(database.prepare("SELECT holder FROM hosted_pool_refill_lease").all()).toEqual([{ holder: "third" }]);
+  });
+
   it("accepts the writes of the old pool script and Worker that run before the deploy", () => {
     const database = beforeMigration();
     database.exec(migration(MIGRATION));

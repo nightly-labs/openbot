@@ -485,7 +485,9 @@ const tickContaboPool = Effect.fn("ContaboPool.tick")(function* (bindings: Conta
       }),
     ),
   );
-  if (result && Object.values(result).some(Boolean)) console.info("Contabo pool refill completed.", result);
+  if (result && (result.adopted || result.ordered || result.prepared || result.failed || result.dead.length > 0)) {
+    console.info("Contabo pool refill completed.", result);
+  }
 });
 
 const checkoutReturnResponse = Effect.fn("BillingSales.returnResponse")(function* (

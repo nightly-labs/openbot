@@ -55,6 +55,7 @@ function fakeContabo() {
   const signIns: string[] = [];
   let nextId = 202600001;
   let failNextOrder: "refuse" | "lost" | null = null;
+  const failReinstall = new Set<number>();
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const page = (data: unknown[]) =>
@@ -114,6 +115,7 @@ function fakeContabo() {
     const reinstall = /^\/compute\/instances\/(\d+)$/u.exec(path);
     if (method === "PUT" && reinstall) {
       const instanceId = Number(reinstall[1]);
+      if (failReinstall.has(instanceId)) return json({ message: "conflict" }, 409);
       reinstalls.push({ instanceId, body });
       const instance = instances.get(instanceId);
       if (instance) instance.status = "installing";
@@ -124,6 +126,7 @@ function fakeContabo() {
   return {
     instances,
     orders,
+    failReinstall,
     reinstalls,
     signIns,
     fetch,
@@ -162,7 +165,7 @@ async function run() {
     `INSERT INTO operator_hosts(host_id, location, product, added_at, removed_at, assign_token_hash, seen_at, prepare_requested_at)
      VALUES (?, ?, ?, 1, ?, ?, ?, ?)`,
   );
-  machine.run("leaseweb:101", "AMS-01", "VPS01", null, "hash-101", 1, null);
+  machine.run("leaseweb:101", "AMS-01", "VPS01", null, "hash-101", null, null);
   machine.run("leaseweb:102", "AMS-01", "VPS03", 5, null, null, null);
   machine.run("leaseweb:103", "AMS-01", "VPS02", null, null, null, null);
   machine.run("contabo:202500001", "CEU-01", "VPS01", null, null, null, null);
@@ -170,10 +173,18 @@ async function run() {
   const contabo = fakeContabo();
   const orphan = contabo.add({ displayName: "pool", region: "EU", productId: "V155", status: "running" });
   const foreign = contabo.add({ displayName: "custom-01 acme", region: "EU", productId: "V155", status: "running" });
+  contabo.instances.set(202500001, {
+    instanceId: 202500001,
+    displayName: "pool",
+    region: "EU",
+    productId: "V153",
+    status: "running",
+  });
   const alerts: string[] = [];
   const t0 = Date.UTC(2026, 11, 2, 12);
-  const refill = (now: number) =>
-    Effect.runPromiseExit(
+  const refill = (now: number) => {
+    database.prepare("UPDATE operator_hosts SET seen_at = ? WHERE host_id = 'leaseweb:101'").run(now - 10_000);
+    return Effect.runPromiseExit(
       refillContaboPool({
         database: sqliteD1(database),
         contabo: new ContaboClient(
@@ -185,6 +196,7 @@ async function run() {
         now,
       }),
     );
+  };
   const rows = () =>
     decodeRows(
       database
@@ -207,9 +219,9 @@ async function run() {
     { first, orphan: row(`contabo:${orphan}`) },
   );
   check(
-    "it buys up to 3 free machines of VPS01 and VPS03, counting every free machine of the product at every provider",
-    first?.ordered === 3 &&
-      contabo.orders.filter((order) => order.productId === "V153").length === 1 &&
+    "it buys up to 3 machines of VPS01 and VPS03, counting ready machines at every provider and its own machines in progress",
+    first?.ordered === 4 &&
+      contabo.orders.filter((order) => order.productId === "V153").length === 2 &&
       contabo.orders.filter((order) => order.productId === "V155").length === 2 &&
       !contabo.orders.some((order) => order.productId === "V154"),
     { first, orders: contabo.orders.map((order) => order.productId) },
@@ -229,7 +241,7 @@ async function run() {
   );
   check(
     "each bought or adopted machine waits for its first self-prepare, and the machines of the operator do not",
-    managed.length === 4 &&
+    managed.length === 5 &&
       managed.every((item) =>
         item.host_id === `contabo:${orphan}`
           ? item.prepare_requested_at === t0 && item.assign_token_hash !== null
@@ -247,7 +259,7 @@ async function run() {
   const second = value(await refill(t0 + 5 * MINUTE));
   check(
     "a machine that is not running yet waits, and a full buffer buys nothing",
-    second?.ordered === 0 && second.prepared === 0 && contabo.orders.length === 3,
+    second?.ordered === 0 && second.prepared === 0 && contabo.orders.length === 4,
     second,
   );
 
@@ -262,8 +274,8 @@ async function run() {
     : "";
   check(
     "each bought machine that runs gets one reinstall with the self-prepare user data",
-    third?.prepared === 3 &&
-      new Set(contabo.reinstalls.map((item) => item.instanceId)).size === 4 &&
+    third?.prepared === 4 &&
+      new Set(contabo.reinstalls.map((item) => item.instanceId)).size === 5 &&
       reinstalled.every(
         (item) => item.body.imageId === "image-2604" && JSON.stringify(item.body.sshKeys) === "[11,12]",
       ),
@@ -298,13 +310,13 @@ async function run() {
   const alertsBefore = alerts.length;
   const late = t0 + 10 * MINUTE + CONTABO_SELF_PREPARE_STALE_MS + MINUTE;
   const fifth = value(await refill(late));
-  const again = contabo.reinstalls.slice(4).map((item) => `contabo:${item.instanceId}`);
+  const again = contabo.reinstalls.slice(5).map((item) => `contabo:${item.instanceId}`);
   check(
     "after 45 minutes each machine that never asked for a server is reinstalled again, with an alert, and a ready one is not",
-    fifth?.prepared === 3 &&
+    fifth?.prepared === 4 &&
       !again.includes(readyHost) &&
       again.includes(lateHost) &&
-      alerts.slice(alertsBefore).filter((text) => text.includes("was not ready")).length === 3,
+      alerts.slice(alertsBefore).filter((text) => text.includes("was not ready")).length === 4,
     { fifth, again, alerts: alerts.slice(alertsBefore) },
   );
 
@@ -355,6 +367,51 @@ async function run() {
     "a refused order fails the run, and no instance and no row is added",
     Exit.isFailure(refused) && contabo.instances.size === instancesBeforeRefused && rows().length === rowsBeforeRefused,
     { failed: Exit.isFailure(refused), instances: contabo.instances.size - instancesBeforeRefused },
+  );
+
+  database
+    .prepare("INSERT INTO hosted_pool_refill_lease(id, holder, expires_at) VALUES (1, 'other', ?)")
+    .run(late + 60 * MINUTE);
+  const ordersBeforeLease = contabo.orders.length;
+  const leased = await refill(late + 25 * MINUTE);
+  check(
+    "a run that finds the lease of another run does nothing",
+    Exit.isSuccess(leased) && leased.value === null && contabo.orders.length === ordersBeforeLease,
+    Exit.isSuccess(leased) ? leased.value : "failed",
+  );
+  database.prepare("DELETE FROM hosted_pool_refill_lease").run();
+
+  const orphanInstance = contabo.instances.get(orphan);
+  if (orphanInstance) orphanInstance.status = "stopped";
+  const hourly = Date.UTC(2026, 11, 2, 14);
+  const alertsBeforeDead = alerts.length;
+  const deadRun = value(await refill(hourly));
+  check(
+    "a machine of the Worker that Contabo stopped is not counted: it is replaced and named in an alert",
+    deadRun?.dead.includes(`contabo:${orphan} (stopped)`) === true &&
+      contabo.orders.at(-1)?.productId === "V155" &&
+      alerts.slice(alertsBeforeDead).some((text) => text.includes("not alive") && text.includes(`contabo:${orphan}`)),
+    { deadRun, alerts: alerts.slice(alertsBeforeDead) },
+  );
+  check(
+    "the lease is released after a run",
+    database.prepare("SELECT COUNT(*) AS n FROM hosted_pool_refill_lease").get()?.n === 0,
+  );
+
+  for (const instance of contabo.instances.values())
+    if (instance.status === "provisioning") instance.status = "running";
+  const failing = deadRun ? [...contabo.instances.values()].at(-1)?.instanceId : undefined;
+  if (failing !== undefined) contabo.failReinstall.add(failing);
+  const failingRun = value(await refill(hourly + 5 * MINUTE));
+  check(
+    "a refused reinstall rolls its machine back and does not stop the other self-prepares",
+    failingRun?.failed === 1 && (failingRun.prepared ?? 0) > 0 && row(`contabo:${failing}`)?.prepare_requested_at === 0,
+    { failingRun, failing: row(`contabo:${failing}`) },
+  );
+  check(
+    "a running machine of the operator is never reinstalled by the Worker",
+    !contabo.reinstalls.some((item) => item.instanceId === 202500001) &&
+      row("contabo:202500001")?.prepare_requested_at === null,
   );
 }
 

@@ -2226,7 +2226,7 @@ export class HostedServerService {
           .bind(now, row.server_id, hostId),
         dependencies.database
           .prepare(
-            `UPDATE operator_hosts SET assign_token_hash = NULL WHERE host_id = ?
+            `UPDATE operator_hosts SET assign_token_hash = NULL, prepare_requested_at = NULL WHERE host_id = ?
              AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = ?)`,
           )
           .bind(hostId, hostId),
@@ -2305,7 +2305,7 @@ export class HostedServerService {
           .bind(now, row.server_id, hostId),
         dependencies.database
           .prepare(
-            `UPDATE operator_hosts SET assign_token_hash = NULL WHERE host_id = ?
+            `UPDATE operator_hosts SET assign_token_hash = NULL, prepare_requested_at = NULL WHERE host_id = ?
              AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = ?)`,
           )
           .bind(hostId, hostId),

@@ -1421,9 +1421,14 @@ and the cancel terms of a 12-month order.
 #### Automatic refill
 
 The production Worker keeps 3 free machines of `VPS01` (Starter) and of `VPS03` (Pro) in the pool. It
-counts each free machine of the product at each provider: ready, bought, or still in its self-prepare.
-It never buys `VPS02`. Decided by the developer on 2026-12-02, with no daily limit on orders. Each run
-of the 5-minute cron (`refillContaboPool` in `apps/auth-api/src/server/contabo-pool-refill.ts`):
+counts each free machine of the product that is ready at any provider (it asked for a server in the
+last 150 seconds), and each of its own Contabo machines that Contabo shows alive (bought, installing or
+in its self-prepare). A free machine that is neither, such as a Leaseweb VPS that waits for `prepare` or
+a Contabo machine that is `stopped` or in `error`, does not count, and a dead Contabo machine of the
+Worker is named in a pool alert once an hour. It never buys `VPS02`. Decided by the developer on
+2026-12-02, with no daily limit on orders. Each run of the 5-minute cron (`refillContaboPool` in
+`apps/auth-api/src/server/contabo-pool-refill.ts`) holds a 10-minute lease in
+`hosted_pool_refill_lease`, so two runs never buy at the same time, and:
 
 1. Adopts each Contabo instance with the display name `pool` that D1 does not have. An order whose
    answer was lost is thus counted, not bought again.
@@ -1433,19 +1438,28 @@ of the 5-minute cron (`refillContaboPool` in `apps/auth-api/src/server/contabo-p
 3. Reinstalls each such machine that Contabo shows `running` with cloud-init user data
    (`contabo-pool-user-data.ts`). The user data holds the host ID, the account service URL, a new offer
    token (D1 keeps only its hash) and the operator keys, which the Worker reads from the Contabo
-   secrets. Contabo merges it with its own cloud-config. On the machine,
+   secrets. Contabo merges it with its own cloud-config (measured: its files, `runcmd` and our root keys
+   all apply). On the machine,
    `/usr/local/sbin/openbot-pool-self-prepare` downloads `latest-linux.yml` and the AppImage of the
    newest release, checks its SHA-512, takes `resources/hosting` from it, deletes the image user
    `ubuntu`, runs `move-from-boat.sh prepare` and the bootstrap, and restarts. At the next start,
    `openbot-pool-first-offer.service` runs `move-from-boat.sh offer`, and the machine is ready. Its log is
    `/var/log/openbot-pool-self-prepare.log`.
 4. Reinstalls again, with a pool alert, each such machine that did not ask for a server 45 minutes
-   after its self-prepare. A machine whose server was deleted or archived by `sync` has no offer token,
-   so the Worker prepares it again too.
+   after its self-prepare. A failed reinstall request puts the machine back as it was, and the run
+   continues with the next machine.
 
-`prepare_requested_at` is `NULL` for a machine that an operator bought and prepared (migration 0098):
-the Worker never touches it. Do not run `prepare` on a machine of the Worker. Each purchase, adoption and
-repeated self-prepare sends a pool alert; a failed run logs the error and alerts at most once an hour.
+`prepare_requested_at` (migration 0098) tells who prepares a machine. `NULL`: an operator; the Worker
+never touches it. `0`: the Worker, at its next run. A time: the Worker requested the self-prepare then.
+`add`, `prepare`, `move` and each `sync` step that takes a machine set `NULL`, so an operator command
+always takes over. When `sync` has erased a Contabo machine after a deleted, archived or moved server,
+it sets `0`, and the Worker prepares the machine again. A lost restore or a lost first start sets `NULL`:
+the machine can have data, so an operator looks at it first. Each purchase, adoption and repeated
+self-prepare sends a pool alert; a failed run logs the error and alerts at most once an hour.
+
+Measured on 2026-12-02 with `contabo:203809804` and this user data: Contabo's package upgrade took about
+2.5 minutes, the self-prepare 1.5 minutes, and the machine asked for a server 4 minutes after the
+reinstall request.
 
 The machine takes its hosting scripts from the newest release, so a release must have Contabo support
 (`contabo` in `openbot-pool-wait`, the gateway fallback of the bootstrap). With an older release the
