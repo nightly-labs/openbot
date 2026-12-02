@@ -115,6 +115,7 @@ import {
   AGENT_ARCHIVED_THREADS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
 import {
+  AGENT_BACKUP_MODEL_EFFORT_CAPABILITY,
   AGENT_BACKUP_MODELS_CAPABILITY,
   AGENT_BACKUP_MODELS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
@@ -319,7 +320,12 @@ import {
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
-import { EMAIL_CAPABILITY, EMAIL_ROUTES, EMAIL_SYNC_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
+import {
+  EMAIL_CAPABILITY,
+  EMAIL_ORDER_CAPABILITY,
+  EMAIL_ROUTES,
+  EMAIL_SYNC_CAPABILITY,
+} from "@openbot/contracts/team-protocol/email-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -4555,6 +4561,58 @@ try {
         isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", backupModels }]),
       [summary(adminSet), summary(readBack)],
     );
+    const effortCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const effortOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises agent-backup-model-effort-v1 to a protocol 10 peer only",
+      list(field(effortCompatibility.body, "capabilities")).includes(AGENT_BACKUP_MODEL_EFFORT_CAPABILITY) &&
+        effortOlder.status === 200 &&
+        !list(field(effortOlder.body, "capabilities")).includes(AGENT_BACKUP_MODEL_EFFORT_CAPABILITY),
+      [summary(effortCompatibility), summary(effortOlder)],
+    );
+    const withEfforts = {
+      automatic: true,
+      order: [
+        { provider: "codex", model: "gpt-5.5", reasoningEffort: "high" },
+        { provider: "claude", model: "claude-opus-4-5", providerAccountId: "a0123456789abcdef" },
+      ],
+    };
+    const effortSet = await call("POST", AGENT_BACKUP_MODELS_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", backupModels: withEfforts },
+      capabilities: [...backupCapabilities, AGENT_BACKUP_MODEL_EFFORT_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const effortRead = await call("POST", AGENT_BACKUP_MODELS_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      capabilities: [...backupCapabilities, AGENT_BACKUP_MODEL_EFFORT_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "an admin sets an effort on a backup model and reads it back",
+      effortSet.status === 200 &&
+        isDeepStrictEqual(effortRead.body, { backupModels: withEfforts, usageLimitReturn: null }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", backupModels: withEfforts }]),
+      [summary(effortSet), summary(effortRead)],
+    );
+    const reordered = { automatic: false, order: [backupModels.order[1], backupModels.order[0]] };
+    const olderSave = await call("POST", AGENT_BACKUP_MODELS_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", backupModels: reordered },
+      capabilities: backupCapabilities,
+    });
+    const keptEfforts = {
+      automatic: false,
+      order: [withEfforts.order[1], withEfforts.order[0]],
+    };
+    check(
+      "a peer without agent-backup-model-effort-v1 reorders the backup models and the host keeps their efforts",
+      olderSave.status === 200 &&
+        isDeepStrictEqual(olderSave.body, { backupModels: keptEfforts, usageLimitReturn: null }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", backupModels: keptEfforts }]),
+      summary(olderSave),
+    );
     const ada = agents.find((item) => item.id === "agent-ada");
     const usageLimitReturn = {
       provider: "claude" as const,
@@ -4880,11 +4938,12 @@ try {
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     check(
-      "the host advertises email-v1 and email-sync-v1 to a protocol 10 peer only",
-      list(field(compatibility.body, "capabilities")).includes(EMAIL_CAPABILITY) &&
-        list(field(compatibility.body, "capabilities")).includes(EMAIL_SYNC_CAPABILITY) &&
-        !list(field(older.body, "capabilities")).includes(EMAIL_CAPABILITY) &&
-        !list(field(older.body, "capabilities")).includes(EMAIL_SYNC_CAPABILITY),
+      "the host advertises email-v1, email-sync-v1 and email-order-v1 to a protocol 10 peer only",
+      [EMAIL_CAPABILITY, EMAIL_SYNC_CAPABILITY, EMAIL_ORDER_CAPABILITY].every(
+        (capability) =>
+          list(field(compatibility.body, "capabilities")).includes(capability) &&
+          !list(field(older.body, "capabilities")).includes(capability),
+      ),
       [summary(compatibility), summary(older)],
     );
     const unsupported = await call("POST", EMAIL_ROUTES.overview, {
@@ -5018,6 +5077,51 @@ try {
         ) &&
         reloadedOverview.tags.some((tag) => tag.id === tagId && tag.name === "E2E follow up"),
       [summary(tagCreate), summary(afterCreate), reloadedOverview.tags],
+    );
+    const secondTag = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "tag-create", name: "E2E waiting", hue: 40 },
+      ...email,
+    });
+    const secondTagId = field(secondTag.body, "id");
+    const tagOrder = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "tag-order", tagIds: [secondTagId, tagId, "tag-none"] },
+      ...email,
+    });
+    const folderOrder = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "folder-order", accountId: "account-none", paths: ["INBOX"] },
+      ...email,
+    });
+    const invalidOrder = await Promise.all([
+      call("POST", EMAIL_ROUTES.apply, { token: bobToken, json: { kind: "tag-order", tagIds: "x" }, ...email }),
+      call("POST", EMAIL_ROUTES.apply, {
+        token: bobToken,
+        json: { kind: "folder-order", accountId: "account-none", paths: ["INBOX", "INBOX"] },
+        ...email,
+      }),
+    ]);
+    const afterOrder = await call("POST", EMAIL_ROUTES.overview, { token: adaToken, json: {}, ...email });
+    const reorderedService = createEmailService({
+      directory: emailDirectory,
+      cipher: emailCipher,
+      onChanged: () => {},
+      onSyncChanged: () => {},
+      generateText: () => Effect.succeed(""),
+    });
+    const reorderedOverview = await Effect.runPromise(reorderedService.overview()).finally(() =>
+      reorderedService.dispose(),
+    );
+    check(
+      "a member orders the tags, the host drops unknown tags, keeps the order on disk, and refuses a bad order",
+      tagOrder.status === 200 &&
+        field(tagOrder.body, "ok") === true &&
+        isDeepStrictEqual(field(afterOrder.body, "order", "tags"), [secondTagId, tagId]) &&
+        isDeepStrictEqual(reorderedOverview.order?.tags, [secondTagId, tagId]) &&
+        field(folderOrder.body, "ok") === false &&
+        invalidOrder.every((reply) => reply.status === 400),
+      [summary(tagOrder), summary(folderOrder), summary(afterOrder), invalidOrder.map(summary)],
     );
     check(
       "the email overview has a sync status for each account",

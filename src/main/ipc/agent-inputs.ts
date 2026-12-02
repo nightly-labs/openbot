@@ -852,10 +852,11 @@ export function parseUpdateAgent(value: unknown): UpdateAgentInput {
       throw new Error("Invalid backup models.");
     result.backupModels = value.backupModels && {
       automatic: value.backupModels.automatic,
-      order: value.backupModels.order.map(({ provider, model, providerAccountId }) => ({
+      order: value.backupModels.order.map(({ provider, model, providerAccountId, reasoningEffort }) => ({
         provider,
         model,
         ...(providerAccountId === undefined ? {} : { providerAccountId }),
+        ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
       })),
     };
   }
