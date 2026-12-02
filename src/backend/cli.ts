@@ -284,7 +284,7 @@ async function launcherTarget(program: string): Promise<string | null | undefine
 const hasCodeModeHost = Effect.fn("Cli.hasCodeModeHost")((executable: string) =>
   providerCall(async () => {
     let program = await realpath(executable);
-    for (let hop = 0; hop < LAUNCHER_HOPS; hop++) {
+    for (let hop = 0; hop <= LAUNCHER_HOPS; hop++) {
       const target = await launcherTarget(program);
       if (target === null) return true;
       if (target === undefined) {

@@ -57,13 +57,20 @@ mkdirSync(wrapperBin, { recursive: true });
 writeFileSync(join(wrapperBin, "codex"), `#!/bin/sh\nexec "${systemCodex}" "$@"\n`);
 await chmod(join(wrapperBin, "codex"), 0o755);
 
-const npmTarget = process.arch === "arm64" ? "aarch64-unknown-linux-musl" : "x86_64-unknown-linux-musl";
+const npmTargets: Record<string, string> = {
+  "linux-x64": "x86_64-unknown-linux-musl",
+  "linux-arm64": "aarch64-unknown-linux-musl",
+  "darwin-x64": "x86_64-apple-darwin",
+  "darwin-arm64": "aarch64-apple-darwin",
+};
+const npmPlatform = `${process.platform}-${process.arch}`;
+const npmTarget = npmTargets[npmPlatform] ?? "x86_64-unknown-linux-musl";
 function npmInstall(name: string, withHost: boolean): string {
   const modules = join(root, name, "lib", "node_modules", "@openai");
   const entry = join(modules, "codex", "bin", "codex.js");
   mkdirSync(dirname(entry), { recursive: true });
   writeFileSync(entry, `#!/bin/sh\nexec "${systemCodex}" "$@"\n`, { mode: 0o755 });
-  const platformPackage = join(modules, `codex-linux-${process.arch}`);
+  const platformPackage = join(modules, `codex-${npmPlatform}`);
   const vendorBin = join(platformPackage, "vendor", npmTarget, "bin");
   mkdirSync(vendorBin, { recursive: true });
   writeFileSync(join(platformPackage, "package.json"), "{}");

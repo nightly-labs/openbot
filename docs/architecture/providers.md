@@ -475,7 +475,7 @@ managed copy or the user's copy failed.
 
 A native system Codex with no `codex-code-mode-host` beside it, or in `codex-resources`, is
 `incomplete`: GPT-6 and other code-mode models cannot run tools with it. A launcher is followed to
-the program it starts, at most 4 steps, by reading files only: the npm `@openai/codex/bin/codex.js`
+the program it starts, at most 4 steps, and the program found after them is checked too, by reading files only: the npm `@openai/codex/bin/codex.js`
 (also through its Windows `.cmd` and `.ps1` shims and Bun's global `.bunx` shim) to the platform
 package's `vendor/<target>/bin/codex`, a Scoop `.shim` to its `path`, and a shell script with one
 `exec` of an absolute Codex path to that path. The check applies to the program found. A launcher
