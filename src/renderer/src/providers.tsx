@@ -535,6 +535,15 @@ const Providers = createSimpleContext({
       };
     }
 
+    function runtimeDownload(serverId: string | undefined) {
+      if (!runtimes.providerRuntimeDownloadsAvailable()) return {};
+      return {
+        download: async (provider: AgentProviderId) => {
+          if (providerAdminServerId() === serverId) await runtimes.downloadProviderRuntime(provider);
+        },
+      };
+    }
+
     const connection = createProviderConnection({
       agentStatus,
       applyStatus: applyAgentStatus,
@@ -560,6 +569,7 @@ const Providers = createSimpleContext({
               ...(accountsAdminServerId() === serverId ? { accountSignIn: accountSignIn(serverId) } : {}),
               ...(relayed ? { accountRelay: accountRelay(serverId, relayed) } : {}),
               ...(accountCodeServerId() === serverId ? { accountCode: accountCode(serverId) } : {}),
+              ...runtimeDownload(serverId),
               relay: {
                 hostName: activeServer()?.name ?? "",
                 start: (provider) => providerAdmin().startRelaySignIn(provider, serverId),
@@ -576,6 +586,7 @@ const Providers = createSimpleContext({
               pasteAddress: (provider, address) =>
                 providerAdmin().pasteRelaySignIn({ provider, address }, LOCAL_SERVER_ID),
               accountCode: accountCode(LOCAL_SERVER_ID),
+              ...runtimeDownload(undefined),
             };
       },
       place: () =>

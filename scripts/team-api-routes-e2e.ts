@@ -50,6 +50,7 @@ import {
   decodeHostPasswordManagerStatus,
   decodeHostProviderAccountModels,
   decodeHostProviderAccountPools,
+  decodeHostProviderAccounts,
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
@@ -67,6 +68,8 @@ import {
   LOCAL_VOICE_MODEL_IDS,
   type LocalVoiceModelId,
   type MediaApprovalOffer,
+  type NearWalletStatus,
+  NO_NEAR_WALLET,
   type PasswordManagerConnectMethod,
   type PasswordManagerStatus,
   type PinnedMessagesSnapshot,
@@ -316,6 +319,7 @@ import {
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -417,6 +421,7 @@ import {
   MODEL_VISIBILITY_CAPABILITY,
   MODEL_VISIBILITY_ROUTES,
 } from "@openbot/contracts/team-protocol/model-visibility-v1";
+import { NEAR_WALLET_CAPABILITY, NEAR_WALLET_ROUTES } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { OPENBOT_CREDITS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/openbot-credits-events-v1";
 import { optionalRouteCodec } from "@openbot/contracts/team-protocol/optional-routes";
 import {
@@ -463,6 +468,11 @@ import {
   PROVIDER_ACCOUNT_POOL_CAPABILITY,
   PROVIDER_ACCOUNT_POOL_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
+import {
+  PROVIDER_ACCOUNTS_CAPABILITY,
+  PROVIDER_ACCOUNTS_CODECS,
+  PROVIDER_ACCOUNTS_ROUTES,
+} from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import {
   PROVIDER_DEFAULT_CAPABILITY,
   PROVIDER_DEFAULT_ROUTES,
@@ -656,6 +666,7 @@ import {
 import { ClientBrowserHub } from "../src/main/client-browser-hub";
 import { createCustomProviderChanges } from "../src/main/custom-provider-changes";
 import { CustomProviderStore } from "../src/main/custom-provider-store";
+import { createEmailService } from "../src/main/email/email-service";
 import { githubSkillSource } from "../src/main/github-skill-source";
 import { HostAgentLimitPreferenceStore, hostAgentLimitSetting } from "../src/main/host-agent-limit-preference-store";
 import type { HostEventsApi } from "../src/main/host-events-api";
@@ -675,6 +686,8 @@ import {
 } from "../src/main/media-approval-credits-preference-store";
 import { MemoryReviewPreferenceStore } from "../src/main/memory-review-preference-store";
 import { ModelReleaseCatalog, ModelVisibility } from "../src/main/model-visibility";
+import { NearOperationError } from "../src/main/near-wallet-effects";
+import { NearMemberSigning } from "../src/main/near-wallet-service";
 import type { PasswordManagerDriver } from "../src/main/password-managers/driver";
 import { PasswordManagersService } from "../src/main/password-managers/password-managers-service";
 import { ProviderAccountsHost } from "../src/main/provider-accounts-host";
@@ -700,6 +713,7 @@ import type {
   TeamApiConnectors,
   TeamApiLiveVoice,
   TeamApiMailbox,
+  TeamApiNearWallet,
   TeamApiRoutineRunPlaces,
   TeamApiVoiceTranscription,
 } from "../src/main/team-api/dependencies";
@@ -1220,7 +1234,11 @@ function accountModelsStatus(): AgentStatus {
         state: "available",
         version: null,
         message: null,
-        accounts: [account("default"), account(ULTRA_ACCOUNT, [ARGON_MODEL]), account(FREE_ACCOUNT, [])],
+        accounts: [
+          { ...account("default"), usesApiKey: true },
+          account(ULTRA_ACCOUNT, [ARGON_MODEL]),
+          account(FREE_ACCOUNT, []),
+        ],
         ...(antigravityPool ? { accountPool: antigravityPool } : {}),
       },
     ],
@@ -2658,6 +2676,72 @@ const connectors: TeamApiConnectors = {
 };
 const vaultFile = join(root, "openbot-vault-v1.json");
 const vault = new VaultService({ store: new VaultStore(vaultFile, fakeCipher), canPersist: () => true });
+
+const NEAR_E2E_NONCE = "near-e2e-nonce-0123456789";
+const nearListeners = new Set<(status: NearWalletStatus) => void>();
+const nearCalls: string[] = [];
+let nearStatus: NearWalletStatus = { ...structuredClone(NO_NEAR_WALLET), state: "ready" };
+let nearSession: (() => void) | null = null;
+const nearShow = (change: Partial<NearWalletStatus>) => {
+  nearStatus = { ...nearStatus, ...change };
+  for (const listener of [...nearListeners]) listener(structuredClone(nearStatus));
+};
+const nearOwnerStep = (action: "freeze" | "unfreeze") =>
+  Effect.gen(function* () {
+    const member = yield* NearMemberSigning;
+    nearCalls.push(`${action}:${member ? "member" : "host"}`);
+    nearShow({ signing: { action, requestId: null }, error: null });
+    yield* Effect.promise(
+      () =>
+        new Promise<void>((resolve) => {
+          nearSession = resolve;
+          nearShow({});
+          member?.opened();
+        }),
+    );
+    nearShow({ signing: null, state: action === "freeze" ? "frozen" : "ready" });
+    return nearStatus;
+  });
+const nearOnChanged = (listener: (status: NearWalletStatus) => void) => {
+  nearListeners.add(listener);
+  return () => nearListeners.delete(listener);
+};
+const nearWallet: TeamApiNearWallet = {
+  status: () => nearStatus,
+  refresh: () => Effect.succeed(nearStatus),
+  createAndWait: () =>
+    Effect.sync(() => {
+      nearCalls.push("create");
+      nearShow({ ownerBackup: { state: "deviceOnly", checkedAt: "2026-12-01T00:00:00.000Z" } });
+      return nearStatus;
+    }),
+  setBudget: unused("nearWallet.setBudget"),
+  setAgents: (input) =>
+    Effect.sync(() => {
+      nearShow({ allAgents: input.allAgents, agentIds: input.agentIds });
+      return nearStatus;
+    }),
+  renewGrant: unused("nearWallet.renewGrant"),
+  freeze: () => nearOwnerStep("freeze"),
+  unfreeze: () => nearOwnerStep("unfreeze"),
+  deposit: () =>
+    Effect.fail(new NearOperationError({ cause: new Error(sourceText("error.connector.nearProviderBusy")) })),
+  saveRule: unused("nearWallet.saveRule"),
+  removeRule: unused("nearWallet.removeRule"),
+  allowPayment: unused("nearWallet.allowPayment"),
+  cancelSigning: unused("nearWallet.cancelSigning"),
+  checkBackup: unused("nearWallet.checkBackup"),
+  disconnect: unused("nearWallet.disconnect"),
+  signingPage: (returnTo) =>
+    nearSession ? { url: `https://nearintents.openbot.run/near/sign#${returnTo}`, nonce: NEAR_E2E_NONCE } : null,
+  receiveSignature: (nonce) => {
+    const resolve = nearSession;
+    if (!resolve || nonce !== NEAR_E2E_NONCE) return false;
+    nearSession = null;
+    resolve();
+    return true;
+  },
+};
 await Effect.runPromise(vault.load());
 const providerCredentials = new ProviderCredentialStore(join(root, "provider-credentials.json"), fakeCipher);
 await Effect.runPromise(providerCredentials.load());
@@ -2697,9 +2781,11 @@ const machineAlertStore = new MachineAlertPreferenceStore(join(root, "machine-al
 const voiceTranscription: TeamApiVoiceTranscription = {
   transcribe: (audio) => {
     record("transcribe", audio.byteLength);
-    return audio.byteLength === 44
-      ? Effect.fail(new VoiceOperationError({ cause: new Error(sourceText("error.voice.host.preparing")) }))
-      : Effect.succeed({ text: `heard ${audio.byteLength - 44} bytes` });
+    if (audio.byteLength === 44)
+      return Effect.fail(new VoiceOperationError({ cause: new Error(sourceText("error.voice.host.preparing")) }));
+    if (audio.byteLength === 46)
+      return Effect.fail(new VoiceOperationError({ cause: new Error(sourceText("error.voice.host.notSetUp")) }));
+    return Effect.succeed({ text: `heard ${audio.byteLength - 44} bytes` });
   },
 };
 
@@ -2855,6 +2941,27 @@ const machine = new MachineAlertMonitor({
   members: () => store.listMembers(),
   onError: (message) => logged.push(message),
 });
+const emailDirectory = join(root, "email-user-data");
+mkdirSync(emailDirectory, { recursive: true });
+const emailCipher = {
+  canPersist: () => true,
+  encrypt: (value: string) => Buffer.from(value, "utf8"),
+  decrypt: (value: Buffer) => value.toString("utf8"),
+};
+const dictationPrompts: string[] = [];
+const emailService = createEmailService({
+  directory: emailDirectory,
+  cipher: emailCipher,
+  onChanged: () => {
+    for (const listener of agentEventListeners) listener({ type: "email-changed" });
+  },
+  generateText: (request) => {
+    dictationPrompts.push(request.prompt);
+    return request.prompt.includes("model down")
+      ? Effect.fail({ message: "The model is not available." })
+      : Effect.succeed("```\nHi Ada, the report is ready.\n```");
+  },
+});
 const database = new OpenBotDatabase(join(root, "user-data"));
 let server: TeamApiServer | null = null;
 let channelHost: TeamApiServer | null = null;
@@ -2982,8 +3089,10 @@ try {
     userDataPath: join(root, "user-data"),
     browse: (path) => agentFolders.browse(path),
   });
+  emailService.start();
   server = new TeamApiServer({
     appVersion: APP_VERSION,
+    email: emailService,
     agentCount: () => hostAgentCount,
     onMemberUse: (memberId, client) => reportMemberUse(memberId, client),
     onClientMessage: (client) => reportClientMessage(client),
@@ -3352,6 +3461,7 @@ try {
     passwordManagers,
     connectors,
     vault,
+    nearWallet,
     instanceTransfer: emptyInstanceTransferService(transferUploads, [transferAgent], () => store.getOwnerMemberId()),
     browserProfiles,
     machine,
@@ -4718,6 +4828,178 @@ try {
   }
 
   {
+    const email = { capabilities: [EMAIL_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises email-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(EMAIL_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(EMAIL_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const unsupported = await call("POST", EMAIL_ROUTES.overview, {
+      token: bobToken,
+      json: {},
+      capabilities: [],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "the email routes without email-v1 get 400 serverTooOld",
+      errorIs(unsupported, 400, sourceText("error.email.serverTooOld")),
+      summary(unsupported),
+    );
+    const memberSettings = await call("POST", EMAIL_ROUTES.settings, { token: bobToken, json: {}, ...email });
+    check(
+      "a member reads the email switch, and it is off by default",
+      memberSettings.status === 200 && field(memberSettings.body, "enabled") === false,
+      summary(memberSettings),
+    );
+    const memberTurnOn = await call("POST", EMAIL_ROUTES.setSettings, {
+      token: bobToken,
+      json: { enabled: true },
+      ...email,
+    });
+    check(
+      "a member cannot turn on email",
+      errorIs(memberTurnOn, 403, sourceText("error.team.adminRequired")),
+      summary(memberTurnOn),
+    );
+    const adminTurnOn = await call("POST", EMAIL_ROUTES.setSettings, {
+      token: adaToken,
+      json: { enabled: true },
+      ...email,
+    });
+    const memberSettingsOn = await call("POST", EMAIL_ROUTES.settings, { token: bobToken, json: {}, ...email });
+    const invalidSettings = await call("POST", EMAIL_ROUTES.setSettings, {
+      token: adaToken,
+      json: { enabled: "yes" },
+      ...email,
+    });
+    check(
+      "an admin turns on email, members read it, and a switch that is not a boolean gets 400",
+      adminTurnOn.status === 200 &&
+        field(adminTurnOn.body, "enabled") === true &&
+        field(memberSettingsOn.body, "enabled") === true &&
+        invalidSettings.status === 400,
+      [summary(adminTurnOn), summary(memberSettingsOn), summary(invalidSettings)],
+    );
+    const memberOverview = await call("POST", EMAIL_ROUTES.overview, { token: bobToken, json: {}, ...email });
+    check(
+      "a member reads the overview, and the host has no mail account yet",
+      memberOverview.status === 200 && list(field(memberOverview.body, "accounts")).length === 0,
+      summary(memberOverview),
+    );
+    const memberDetect = await call("POST", EMAIL_ROUTES.detect, {
+      token: bobToken,
+      json: { address: "someone@gmail.com" },
+      ...email,
+    });
+    const memberAdd = await call("POST", EMAIL_ROUTES.addAccount, {
+      token: bobToken,
+      json: {
+        address: "someone@gmail.com",
+        name: "Someone",
+        username: "someone@gmail.com",
+        password: "app-password-e2e",
+        imap: { host: "imap.gmail.com", port: 993, security: "tls" },
+        smtp: { host: "smtp.gmail.com", port: 465, security: "tls" },
+      },
+      ...email,
+    });
+    check(
+      "a member cannot detect the mail settings or add a mail account",
+      errorIs(memberDetect, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberAdd, 403, sourceText("error.team.adminRequired")),
+      [summary(memberDetect), summary(memberAdd)],
+    );
+    const adminDetect = await call("POST", EMAIL_ROUTES.detect, {
+      token: adaToken,
+      json: { address: "someone@gmail.com" },
+      ...email,
+    });
+    check(
+      "an admin detects the Gmail settings",
+      adminDetect.status === 200 && field(adminDetect.body, "imap", "host") === "imap.gmail.com",
+      summary(adminDetect),
+    );
+    const invalid = await Promise.all([
+      call("POST", EMAIL_ROUTES.detect, { token: adaToken, json: { address: "not an address" }, ...email }),
+      call("POST", EMAIL_ROUTES.list, { token: bobToken, json: {}, ...email }),
+      call("POST", EMAIL_ROUTES.apply, { token: bobToken, json: { kind: "unknown" }, ...email }),
+      call("POST", EMAIL_ROUTES.apply, {
+        token: bobToken,
+        json: { kind: "tag-create", name: "Later", hue: 999 },
+        ...email,
+      }),
+    ]);
+    check(
+      "the host refuses an email request body that is not valid",
+      invalid.every((reply) => reply.status === 400),
+      invalid.map(summary),
+    );
+    const unknownAccount = await call("POST", EMAIL_ROUTES.list, {
+      token: bobToken,
+      json: { accountId: "account-none", folderPath: "INBOX" },
+      ...email,
+    });
+    check("a list for an unknown mail account gets 404", unknownAccount.status === 404, summary(unknownAccount));
+    const tagCreate = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "tag-create", name: "E2E follow up", hue: 200 },
+      ...email,
+    });
+    const tagId = field(tagCreate.body, "id");
+    const afterCreate = await call("POST", EMAIL_ROUTES.overview, { token: adaToken, json: {}, ...email });
+    const reloaded = createEmailService({
+      directory: emailDirectory,
+      cipher: emailCipher,
+      onChanged: () => {},
+      generateText: () => Effect.succeed(""),
+    });
+    const reloadedOverview = await Effect.runPromise(reloaded.overview()).finally(() => reloaded.dispose());
+    check(
+      "a member makes a tag, the overview shows it, and a new email service reads it from disk",
+      tagCreate.status === 200 &&
+        field(tagCreate.body, "ok") === true &&
+        typeof tagId === "string" &&
+        list(field(afterCreate.body, "tags")).some(
+          (tag) => field(tag, "id") === tagId && field(tag, "name") === "E2E follow up",
+        ) &&
+        reloadedOverview.tags.some((tag) => tag.id === tagId && tag.name === "E2E follow up"),
+      [summary(tagCreate), summary(afterCreate), reloadedOverview.tags],
+    );
+    const memberEnhance = await call("POST", EMAIL_ROUTES.enhance, {
+      token: bobToken,
+      json: { text: "um hi ada uh the report is is ready", provider: null, model: null },
+      ...email,
+    });
+    const failedEnhance = await call("POST", EMAIL_ROUTES.enhance, {
+      token: bobToken,
+      json: { text: "the model down test", provider: "codex", model: "gpt-5" },
+      ...email,
+    });
+    const invalidEnhance = await Promise.all([
+      call("POST", EMAIL_ROUTES.enhance, {
+        token: bobToken,
+        json: { text: "   ", provider: null, model: null },
+        ...email,
+      }),
+      call("POST", EMAIL_ROUTES.enhance, { token: bobToken, json: { text: "hello" }, ...email }),
+    ]);
+    check(
+      "a member cleans up dictation through the host model, and the host refuses an empty dictation",
+      memberEnhance.status === 200 &&
+        field(memberEnhance.body, "text") === "Hi Ada, the report is ready." &&
+        dictationPrompts.some((prompt) =>
+          prompt.includes("<dictation>\num hi ada uh the report is is ready\n</dictation>"),
+        ) &&
+        errorIs(failedEnhance, 502, "The model is not available.") &&
+        invalidEnhance.every((reply) => reply.status === 400),
+      [summary(memberEnhance), summary(failedEnhance), invalidEnhance.map(summary)],
+    );
+  }
+
+  {
     const v10 = {
       capabilities: [HOST_AGENT_LIMIT_CAPABILITY, LARGE_AGENT_LISTS_CAPABILITY],
       protocol: TEAM_PROTOCOL_V10,
@@ -5489,6 +5771,27 @@ try {
         ],
       ),
       merged,
+    );
+  }
+
+  {
+    const v9 = { capabilities: [PROVIDER_ACCOUNTS_CAPABILITY], protocol: TEAM_PROTOCOL_V9 };
+    const listed = await call("POST", PROVIDER_ACCOUNTS_ROUTES.list, { token: adaToken, json: {}, ...v9 });
+    const onClient = decodeHostProviderAccounts(
+      PROVIDER_ACCOUNTS_CODECS.get(PROVIDER_ACCOUNTS_ROUTES.list)?.response(listed.status, listed.body),
+    );
+    check(
+      "the account list marks the account that runs on the saved API key, and the client keeps the mark",
+      listed.status === 200 &&
+        isDeepStrictEqual(
+          onClient.providers[0]?.accounts.map((account) => [account.id, account.usesApiKey ?? false]),
+          [
+            ["default", true],
+            [ULTRA_ACCOUNT, false],
+            [FREE_ACCOUNT, false],
+          ],
+        ),
+      summary(listed),
     );
   }
 
@@ -13416,6 +13719,98 @@ try {
   }
 
   {
+    const nearCall = (token: string, path: string, json: unknown = {}) =>
+      call("POST", path, { token, json, capabilities: [NEAR_WALLET_CAPABILITY] });
+    const unsupported = await call("POST", NEAR_WALLET_ROUTES.status, { token: adaToken, json: {} });
+    const memberStatus = await nearCall(bobToken, NEAR_WALLET_ROUTES.status);
+    const adminStatus = await nearCall(adaToken, NEAR_WALLET_ROUTES.status);
+    check(
+      "the near-wallet-v1 routes need the capability and an owner or admin",
+      errorIs(unsupported, 400, sourceText("error.team.vaultUnsupported")) &&
+        errorIs(memberStatus, 403, sourceText("error.team.adminRequired")) &&
+        adminStatus.status === 200 &&
+        field(adminStatus.body, "state") === "ready",
+      [summary(unsupported), summary(memberStatus), summary(adminStatus)],
+    );
+    const freeze = await nearCall(adaToken, NEAR_WALLET_ROUTES.freeze);
+    const pageOpen = nearSession !== null;
+    check(
+      "an admin's freeze runs with member signing and answers when the signing page is ready",
+      freeze.status === 200 &&
+        field(freeze.body, "signing", "action") === "freeze" &&
+        pageOpen &&
+        isDeepStrictEqual(nearCalls, ["freeze:member"]),
+      [summary(freeze), { pageOpen, nearCalls }],
+    );
+    const busy = await nearCall(adaToken, NEAR_WALLET_ROUTES.unfreeze);
+    const webPage = await nearCall(adaToken, NEAR_WALLET_ROUTES.signingPage, { returnTo: "web" });
+    const badReturn = await nearCall(adaToken, NEAR_WALLET_ROUTES.signingPage, { returnTo: "mail" });
+    const memberSignature = await nearCall(bobToken, NEAR_WALLET_ROUTES.signature, {
+      nonce: NEAR_E2E_NONCE,
+      data: "e30",
+    });
+    const wrongNonce = await nearCall(adaToken, NEAR_WALLET_ROUTES.signature, {
+      nonce: "near-e2e-wrong-nonce-000",
+      data: "e30",
+    });
+    check(
+      "a second owner action is refused while a signature waits, the page has a web return, and only the right nonce counts",
+      errorIs(busy, 409, sourceText("error.connector.nearSigningBusy")) &&
+        isDeepStrictEqual(webPage.body, {
+          page: { url: "https://nearintents.openbot.run/near/sign#web", nonce: NEAR_E2E_NONCE },
+        }) &&
+        badReturn.status === 400 &&
+        errorIs(memberSignature, 403, sourceText("error.team.adminRequired")) &&
+        isDeepStrictEqual(wrongNonce.body, { accepted: false }) &&
+        nearSession !== null,
+      [summary(busy), summary(webPage), summary(badReturn), summary(memberSignature), summary(wrongNonce)],
+    );
+    const frozen = new Promise<NearWalletStatus>((resolve) => {
+      const stop = nearOnChanged((status) => {
+        if (status.state !== "frozen") return;
+        stop();
+        resolve(status);
+      });
+    });
+    const signed = await nearCall(adaToken, NEAR_WALLET_ROUTES.signature, { nonce: NEAR_E2E_NONCE, data: "e30" });
+    const done = await frozen;
+    const after = await nearCall(adaToken, NEAR_WALLET_ROUTES.status);
+    check(
+      "the signature from the member's browser finishes the freeze on the host",
+      isDeepStrictEqual(signed.body, { accepted: true }) &&
+        done.signing === null &&
+        field(after.body, "state") === "frozen" &&
+        field(after.body, "signing") === null,
+      [summary(signed), summary(after)],
+    );
+    const deposit = await nearCall(adaToken, NEAR_WALLET_ROUTES.deposit, { assetId: "nep141:usdc.e2e" });
+    const agentsSet = await nearCall(adaToken, NEAR_WALLET_ROUTES.setAgents, {
+      allAgents: false,
+      agentIds: ["agent-a"],
+    });
+    check(
+      "a refused deposit carries the wallet's message, and the agent list saves with no signature",
+      errorIs(deposit, 400, sourceText("error.connector.nearProviderBusy")) &&
+        agentsSet.status === 200 &&
+        isDeepStrictEqual(field(agentsSet.body, "agentIds"), ["agent-a"]) &&
+        nearSession === null,
+      [summary(deposit), summary(agentsSet)],
+    );
+    const createStarted = performance.now();
+    const created = await nearCall(adaToken, NEAR_WALLET_ROUTES.create, { dailyBudgetUsd: "25" });
+    const createMs = Math.round(performance.now() - createStarted);
+    check(
+      "a setup that ends with no signature, such as a device-only passkey, answers at once",
+      created.status === 200 &&
+        field(created.body, "ownerBackup", "state") === "deviceOnly" &&
+        field(created.body, "signing") === null &&
+        nearCalls.at(-1) === "create" &&
+        createMs < 10_000,
+      [summary(created), { createMs }],
+    );
+  }
+
+  {
     const capabilities = [INSTANCE_TRANSFER_CAPABILITY, INSTANCE_TRANSFER_CHUNKS_CAPABILITY];
     const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
     const partsCall = (token: string, path: string, json: unknown = {}) =>
@@ -17020,16 +17415,18 @@ try {
     );
     const heard = await call("POST", route, { ...options, bytes: wav(1_600) });
     const preparing = await call("POST", route, { ...options, bytes: wav(0) });
+    const notSetUp = await call("POST", route, { ...options, bytes: wav(1) });
     check(
-      "a member's recording comes back as text, and a host with no model ready answers 409 with the sentence",
+      "a member's recording comes back as text, and a host with no model ready or set up answers 409 with the sentence",
       heard.status === 200 &&
         isDeepStrictEqual(heard.body, { text: "heard 3200 bytes" }) &&
         errorIs(preparing, 409, sourceText("error.voice.host.preparing")) &&
+        errorIs(notSetUp, 409, sourceText("error.voice.host.notSetUp")) &&
         isDeepStrictEqual(
           callsOf("transcribe").map((args) => args[0]),
-          [3_244, 44],
+          [3_244, 44, 46],
         ),
-      [summary(heard), summary(preparing), callsOf("transcribe")],
+      [summary(heard), summary(preparing), summary(notSetUp), callsOf("transcribe")],
     );
   }
 
@@ -18101,6 +18498,7 @@ try {
   if (channelHost) await Effect.runPromise(channelHost.stop());
   if (channelService) await Effect.runPromise(channelService.stop());
   if (server) await Effect.runPromise(server.stop());
+  await emailService.dispose();
   database.close();
   rmSync(root, { recursive: true, force: true });
 }

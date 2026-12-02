@@ -251,6 +251,7 @@ export interface WorkflowCanvasProps {
   versionPreview?: { versionId: string; graph: WorkflowGraph } | undefined;
   library: readonly WorkflowSummary[];
   opening?: boolean | undefined;
+  updating?: boolean | undefined;
   readOnly?: boolean | undefined;
   presence?: WorkflowPresence | undefined;
   onSpot?: ((spot: WorkflowOwnSpot) => void) | undefined;
@@ -1656,7 +1657,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     glidePlaces(goals);
   };
 
-  const canRun = () => !props.readOnly && live().some((node) => isWorkflowStepKind(node.kind));
+  const canRun = () => !props.readOnly && !props.opening && live().some((node) => isWorkflowStepKind(node.kind));
   const pastRuns = (): readonly HudRun[] =>
     props.runs.runs.flatMap(({ run }) =>
       run.endedAt === null
@@ -3412,6 +3413,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       if (!inCanvas(root, active) && (!pointer || isEditable(active))) return;
       if (isEditable(active) && data?.types.includes("text/plain")) return;
       event.preventDefault();
+      event.stopPropagation();
       const start = pointer ? toWorld(pointer) : undefined;
       insertFiles(pictures, start);
     };
@@ -4192,6 +4194,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           onRun={() => props.onRun({})}
           onStop={stopRun}
           paused={paused()}
+          updating={props.updating === true && !previewing()}
           onResume={resumeAction()}
           people={
             <Show when={peers().length > 0}>

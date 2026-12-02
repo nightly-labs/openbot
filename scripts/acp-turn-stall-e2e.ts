@@ -364,8 +364,8 @@ try {
   assert.equal(openTool.value.status, "failed", "A tool call that never ends fails the turn.");
   assert.equal(
     openTool.value.error,
-    sourceText("error.agent.turnStalled", { provider: "OpenCode" }),
-    "A tool call that never ends names the stall.",
+    sourceText("error.agent.stepStalled", { detail: sourceText("status.agent.informationGathering") }),
+    "A tool call that never ends names the open step, not the model.",
   );
   assert.ok(openTool.elapsedMs >= TOOL_MS * 2, "The open tool call was ended at the open tool limit, not before.");
   assert.ok(openTool.elapsedMs < TOOL_MS * 6, "The open tool call did not hold the turn much past its limit.");
@@ -441,8 +441,8 @@ try {
   assert.equal(hungStep.value.status, "failed", "An Antigravity step that never ends fails the turn.");
   assert.equal(
     hungStep.value.error,
-    sourceText("error.agent.turnStalled", { provider: "Gemini" }),
-    "An Antigravity step that never ends names the stall.",
+    sourceText("error.agent.stepStalled", { detail: sourceText("status.agent.informationGathering") }),
+    "An Antigravity step that never ends names the open step, not the model.",
   );
   assert.ok(
     hungStep.elapsedMs >= TOOL_MS * 2,

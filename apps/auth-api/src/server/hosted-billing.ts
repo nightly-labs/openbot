@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { createAccountAnalytics } from "./account-analytics";
 import { withAccountLiveCredits } from "./account-live";
+import { billingD1 } from "./billing-d1";
 import { BillingOss } from "./billing-oss";
 import { creditPurchaseAlertText, purchaseAlertText } from "./billing-purchase";
 import { BillingSales } from "./billing-sales";
@@ -21,6 +22,7 @@ import {
 } from "./hosted-server-service";
 import { parseLicenseTrialEnd } from "./license-service";
 import type { RemoteFailure } from "./remote-control-plane";
+import { sessionTruth } from "./session-truth";
 import type { SmtpFailure } from "./smtp-email-delivery";
 import type { WorkerBindings } from "./types";
 import { ViesClient } from "./vies-client";
@@ -39,6 +41,9 @@ export type HostedBillingBindings = HostedServerBindings &
       | "OPENPANEL_CLIENT_SECRET"
       | "ACCOUNT_LIVE"
       | "ACCOUNT_LIVE_MODE"
+      | "SESSION_TRUTH_MODE"
+      | "SESSION_TRUTH_COMPARE_SAMPLE"
+      | "SESSION_TRUTH_SWEEP_USERS"
     >
   >;
 
@@ -77,6 +82,7 @@ export function createHostedBilling(
   const billing = secretKey
     ? new BillingService({
         database: bindings.DB,
+        billing: billingD1(bindings),
         secretKey,
         webhookSecret: bindings.STRIPE_WEBHOOK_SECRET?.trim() || null,
         licenseTrialEnd: parseLicenseTrialEnd(bindings.LICENSE_TRIAL_END),
@@ -124,6 +130,7 @@ export function createHostedBilling(
     billing,
     analytics,
     schedule: options.schedule,
+    sessionTruth: sessionTruth(bindings, options.schedule),
     ...(options.fetch ? { fetch: options.fetch } : {}),
   });
   return { billing, hosting };

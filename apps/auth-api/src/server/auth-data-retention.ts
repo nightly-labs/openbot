@@ -84,6 +84,10 @@ function authRetentionDelete(operation: AuthRetentionOperation): string {
   return `DELETE FROM ${operation.table} WHERE rowid IN (${authRetentionSelect(operation)})`;
 }
 
+const SESSION_USER_TABLES: ReadonlySet<string> = new Set(["auth_sessions", "watch_sessions"]);
+
+export type SessionUsersPruned = (userIds: readonly string[]) => Effect.Effect<void>;
+
 class AuthRetentionDatabase extends Context.Service<AuthRetentionDatabase, D1Database>()(
   "@openbot/auth-api/AuthRetentionDatabase",
 ) {}
@@ -92,15 +96,23 @@ class AuthRetentionError extends Schema.TaggedError<AuthRetentionError>()("AuthR
   message: Schema.String,
 }) {}
 
-const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (operation: AuthRetentionOperation) {
+const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (
+  operation: AuthRetentionOperation,
+  sessionUsers: Set<string> | null,
+) {
   const database = yield* AuthRetentionDatabase;
-  const statement = database.prepare(authRetentionDelete(operation));
+  const returnsUsers = sessionUsers !== null && SESSION_USER_TABLES.has(operation.table);
+  const statement = database.prepare(
+    returnsUsers ? `${authRetentionDelete(operation)} RETURNING user_id` : authRetentionDelete(operation),
+  );
   let deleted = 0;
   for (let chunk = 0; chunk < AUTH_RETENTION_CHUNKS_PER_OPERATION; chunk += 1) {
+    const bound = statement.bind(...operation.parameters, AUTH_RETENTION_CHUNK);
     const result = yield* Effect.tryPromise({
-      try: () => statement.bind(...operation.parameters, AUTH_RETENTION_CHUNK).run(),
+      try: () => (returnsUsers ? bound.all<{ user_id: string }>() : bound.run<{ user_id: string }>()),
       catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
     });
+    if (returnsUsers) for (const row of result.results) sessionUsers.add(row.user_id);
     const changes = result.meta.changes ?? 0;
     deleted += changes;
     if (changes < AUTH_RETENTION_CHUNK) break;
@@ -108,7 +120,7 @@ const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (oper
   return deleted;
 });
 
-const prune = Effect.fn("AuthRetention.prune")(function* (now: number) {
+const prune = Effect.fn("AuthRetention.prune")(function* (now: number, sessionUsersPruned: SessionUsersPruned | null) {
   const deleted: AuthRetentionResult = {
     challenges: 0,
     sessions: 0,
@@ -123,14 +135,20 @@ const prune = Effect.fn("AuthRetention.prune")(function* (now: number) {
     sessionChanges: 0,
     remoteAuthEvents: 0,
   };
+  const sessionUsers = sessionUsersPruned ? new Set<string>() : null;
   for (const operation of authRetentionOperations(now)) {
-    deleted[operation.name] += yield* pruneOperation(operation);
+    deleted[operation.name] += yield* pruneOperation(operation, sessionUsers);
   }
+  if (sessionUsersPruned && sessionUsers && sessionUsers.size > 0) yield* sessionUsersPruned([...sessionUsers]);
   return deleted;
 });
 
-export function pruneExpiredAuthData(database: D1Database, now: number) {
-  return prune(now).pipe(Effect.provide(Layer.succeed(AuthRetentionDatabase)(database)));
+export function pruneExpiredAuthData(
+  database: D1Database,
+  now: number,
+  sessionUsersPruned: SessionUsersPruned | null = null,
+) {
+  return prune(now, sessionUsersPruned).pipe(Effect.provide(Layer.succeed(AuthRetentionDatabase)(database)));
 }
 
 const pruneRateLimits = Effect.fn("AuthRetention.pruneRateLimits")(function* (now: number) {

@@ -1,0 +1,165 @@
+import type { EmailPerson, EmailTag } from "@openbot/contracts/ipc";
+import { Check, Folder, FolderOpen, LabelTooltip, LabelTooltipTrigger } from "@openbot/ui";
+import { useText } from "@openbot/ui/text";
+import type { JSX } from "@solidjs/web";
+import { For, Show, untrack } from "solid-js";
+import { hueOf, initials, senderName } from "./email-model";
+import type { EmailViewState } from "./email-state";
+
+export function SenderMark(props: { person: EmailPerson; size?: "sm" | "lg" }) {
+  return (
+    <span
+      class="email-mark"
+      data-size={props.size ?? "sm"}
+      style={{ "--email-mark-hue": String(hueOf(props.person.address.toLowerCase())) }}
+      aria-hidden="true"
+    >
+      {initials(senderName(props.person)) || props.person.address.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+export function FolderMark(props: { icon: string | null; open?: boolean }) {
+  return (
+    <Show
+      when={props.icon}
+      fallback={
+        <Show when={props.open} fallback={<Folder aria-hidden="true" />}>
+          <FolderOpen aria-hidden="true" />
+        </Show>
+      }
+    >
+      {(icon) => (
+        <span class="email-folder-emoji" aria-hidden="true">
+          {icon()}
+        </span>
+      )}
+    </Show>
+  );
+}
+
+export function TagMark(props: { hue: number }) {
+  return <span class="email-tag-mark" style={{ "--email-tag-hue": String(props.hue) }} aria-hidden="true" />;
+}
+
+const ROW_TAG_LIMIT = 2;
+
+export function RowTags(props: { tags: EmailTag[] }) {
+  const hidden = () => props.tags.length - ROW_TAG_LIMIT;
+  return (
+    <Show when={props.tags.length > 0}>
+      <span class="email-row-tags">
+        <For each={props.tags.slice(0, ROW_TAG_LIMIT)}>
+          {(tag) => (
+            <span class="email-tag-pill" style={{ "--email-tag-hue": String(tag.hue) }}>
+              {tag.name}
+            </span>
+          )}
+        </For>
+        <Show when={hidden() > 0}>
+          <span class="email-tag-more">{`+${hidden()}`}</span>
+        </Show>
+      </span>
+    </Show>
+  );
+}
+
+export function MenuMark(props: { on: boolean }) {
+  return (
+    <span class="ui-menu-check" data-checked={props.on ? "" : undefined} aria-hidden="true">
+      <Show when={props.on}>
+        <Check />
+      </Show>
+    </span>
+  );
+}
+
+function dropHandlers(view: EmailViewState, target: string) {
+  return {
+    onDragOver(event: DragEvent) {
+      if (!view.canDrop(target)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      view.setDropTarget(target);
+    },
+    onDragLeave(event: DragEvent) {
+      const area = event.currentTarget;
+      if (area instanceof Node && event.relatedTarget instanceof Node && area.contains(event.relatedTarget)) return;
+      if (view.state.dropTarget === target) view.setDropTarget(null);
+    },
+    onDrop(event: DragEvent) {
+      if (view.canDrop(target)) event.preventDefault();
+      view.drop(target);
+    },
+  };
+}
+
+function dropMark(view: EmailViewState, target: string | undefined) {
+  return target !== undefined && view.state.dropTarget === target ? "" : undefined;
+}
+
+export function SideRow(props: {
+  view: EmailViewState;
+  icon: JSX.Element;
+  name: string;
+  count?: number | undefined;
+  current: boolean;
+  dropTarget?: string | undefined;
+  tooltip?: string | undefined;
+  onClick: () => void;
+}) {
+  const dropTarget = untrack(() => props.dropTarget);
+  const handlers = dropTarget === undefined ? {} : dropHandlers(props.view, dropTarget);
+  const currentPage = () => (props.current ? "page" : undefined);
+  return (
+    <LabelTooltip content={props.tooltip ?? props.name} placement="right" disabled={props.tooltip === undefined}>
+      <LabelTooltipTrigger
+        as="button"
+        type="button"
+        class="email-side-row"
+        aria-current={currentPage()}
+        data-drop={dropMark(props.view, dropTarget)}
+        onClick={() => props.onClick()}
+        {...handlers}
+      >
+        <span class="email-side-icon">{props.icon}</span>
+        <span class="email-side-name">{props.name}</span>
+        <Show when={props.count}>
+          <span class="email-side-count">{props.count}</span>
+        </Show>
+      </LabelTooltipTrigger>
+    </LabelTooltip>
+  );
+}
+
+export function useEmailTime() {
+  const { format } = useText();
+  return {
+    row(at: string) {
+      const date = new Date(at);
+      const now = new Date();
+      if (date.toDateString() === now.toDateString()) return format.date(date, { hour: "numeric", minute: "2-digit" });
+      if (date.getFullYear() === now.getFullYear()) return format.date(date, { month: "short", day: "numeric" });
+      return format.date(date, { year: "numeric", month: "short", day: "numeric" });
+    },
+    full(at: string) {
+      return format.date(new Date(at), { dateStyle: "medium", timeStyle: "short" });
+    },
+  };
+}
+
+export function revealSelectedRow() {
+  requestAnimationFrame(() =>
+    document.querySelector<HTMLElement>(".email-row[aria-current]")?.scrollIntoView({ block: "nearest" }),
+  );
+}
+
+export function focusIn(selector: string) {
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus());
+}
+
+export function openReply() {
+  const reply = document.querySelector<HTMLElement>(".email-reading .email-composer");
+  reply?.scrollIntoView({ block: "end", behavior: "smooth" });
+  reply?.querySelector("textarea")?.focus({ preventScroll: true });
+}
