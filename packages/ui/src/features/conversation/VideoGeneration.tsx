@@ -35,6 +35,20 @@ interface VideoPlayerState {
   loading: boolean;
   playOnLoad: boolean;
   failed: boolean;
+  attempt: number;
+}
+
+const IN_PAGE_URL = /^(?:blob|data):/;
+
+function attemptUrl(url: string | undefined, attempt: number): string | undefined {
+  if (!url || attempt === 0 || IN_PAGE_URL.test(url)) return url;
+  try {
+    const parsed = new URL(url);
+    parsed.searchParams.set("attempt", String(attempt));
+    return parsed.toString();
+  } catch {
+    return url;
+  }
 }
 
 export function VideoGeneration(props: VideoGenerationProps) {
@@ -47,6 +61,7 @@ export function VideoGeneration(props: VideoGenerationProps) {
     loading: false,
     playOnLoad: false,
     failed: false,
+    attempt: 0,
   });
   let video: HTMLVideoElement | undefined;
 
@@ -144,6 +159,7 @@ export function VideoGeneration(props: VideoGenerationProps) {
     setPlayer((state) => {
       state.failed = false;
       state.playOnLoad = true;
+      state.attempt += 1;
     });
     if (!sourceUrl()) void load();
   };
@@ -179,7 +195,7 @@ export function VideoGeneration(props: VideoGenerationProps) {
         </Show>
         <Show when={ready()}>
           <VideoPlayer
-            src={sourceUrl()}
+            src={attemptUrl(sourceUrl(), player.attempt)}
             label={props.prompt ?? t("chat.video.generated")}
             durationSeconds={props.durationSeconds}
             preload={REMOTE_PREVIEW_URL.test(sourceUrl() ?? "") ? "none" : "metadata"}
