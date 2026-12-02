@@ -391,6 +391,8 @@ export const messages = {
     "Cursor nie mógł połączyć się ze swoim serwerem przy użyciu Twojego logowania. Sprawdź połączenie z internetem, a potem zaloguj się ponownie do Cursor.",
   "error.provider.cursorNoModels":
     "Cursor nie wysłał listy modeli. Wybierz „Połącz”, aby ponownie zalogować się do Cursor. Jeśli ten komunikat nie znika, sprawdź, czy Twój plan Cursor obejmuje modele.",
+  "error.provider.geminiNoModels":
+    "Gemini nie wysłał listy modeli. Wybierz „Połącz”, aby ponownie zalogować się przez Google. Jeśli ten komunikat nie znika, sprawdź, czy Twoje konto Google może korzystać z Gemini.",
   "error.provider.clineArchivePath": "Archiwum Cline ma nieoczekiwaną ścieżkę.",
   "error.provider.clinePackageMismatch": "Pakiet Cline nie pasuje do katalogu środowisk uruchomieniowych.",
   "error.provider.clineChecksum": "Niezgodna suma kontrolna środowiska uruchomieniowego Cline.",
@@ -418,6 +420,8 @@ export const messages = {
     "Zaloguj się przez Nous Portal lub uruchom `hermes setup` w terminalu, aby używać Hermes.",
   "error.provider.hermesTurnFailed":
     "Hermes nie mógł dokończyć tej tury. Jeśli odpowiedź podaje powód, postępuj zgodnie z nią. Jeśli nie, serwer MCP tego agenta może być niedostępny: sprawdź go w Marketplace, Aplikacje, a potem wyślij wiadomość ponownie.",
+  "error.provider.hermesProviderFailed":
+    "Hermes nie mógł dokończyć tej tury, bo dostawca modelu zwrócił błąd. Postępuj zgodnie z komunikatem dostawcy poniżej albo wybierz inny model dla tego agenta, a potem wyślij wiadomość ponownie.\n{detail}",
   "error.provider.hermesRefused":
     "Hermes odrzucił tę wiadomość, zanim się zaczęła. Wyślij ją ponownie. Jeśli Hermes odrzuca każdą wiadomość, uruchom ponownie OpenBot na komputerze, na którym działa ten agent.",
   "error.provider.hermesConnectionLost":
@@ -481,6 +485,8 @@ export const messages = {
     "Claude Code nie znalazł zapisanej sesji tego czatu. OpenBot rozpoczął nową sesję Claude Code z historią czatu. Spróbuj ponownie.",
   "error.provider.opencodeSessionMissing":
     "OpenCode nie znalazł zapisanej sesji tego czatu. OpenBot rozpoczął nową sesję OpenCode z historią czatu. Spróbuj ponownie.",
+  "error.provider.sessionTurnLimit":
+    "Usługa modelu pozwala tylko na stałą liczbę tur w jednej sesji, a ten czat ją osiągnął. OpenBot rozpoczął nową sesję {provider} z historią czatu. Spróbuj ponownie.",
   "error.provider.grokSignIn": "Uruchom `grok login` lub ustaw XAI_API_KEY, aby używać Grok.",
   "error.provider.acpSignInNoStart":
     "Dostawca się nie uruchomił, więc logowanie nie mogło się zacząć. Spróbuj ponownie lub uruchom ponownie OpenBot.",
@@ -563,6 +569,8 @@ export const messages = {
     "Nie można odczytać zapisanych ustawień dostawców. Zaktualizuj OpenBot, zanim je zmienisz.",
   "error.provider.useChangeFailed": "Nie udało się zmienić ustawienia dostawcy.",
   "error.provider.accountsUnsupported": "{provider} obsługuje tylko jedno konto.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} nie może rozdzielać agentów między konta. Wybierz konto każdego agenta.",
   "error.provider.accountNeedsConnection": "Połącz {provider}, zanim dodasz kolejne konto.",
   "error.provider.usageResetUnsupported": "{provider} nie może resetować limitów użycia.",
   "error.provider.signOutUnsupported": "OpenBot nie może odłączyć logowania {provider}.",
@@ -606,6 +614,8 @@ export const messages = {
   "error.provider.acpModelNotOffered":
     "{provider} nie oferuje teraz modelu {model}. Wybierz inny model dla tego agenta i spróbuj ponownie.",
   "error.provider.piStopped": "Pi nie działa. Połącz Pi i spróbuj ponownie.",
+  "error.provider.piStartTimeout":
+    "Uruchamianie {provider} trwało zbyt długo. Uruchom ponownie {provider}, aby spróbować jeszcze raz.",
   "error.provider.piSessionMissing": "Plik sesji Pi nie jest dostępny na tym komputerze.",
   "error.provider.piResumeCancelled": "Pi anulował wznowienie sesji. Spróbuj ponownie.",
   "error.provider.piSessionIdentity": "Pi zwrócił inną sesję. Zapisana sesja nie została zastąpiona.",

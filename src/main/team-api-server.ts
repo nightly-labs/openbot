@@ -159,6 +159,7 @@ import {
   MCP_SIGN_IN_CAPABILITY,
   MEMORY_REVIEW_CAPABILITY,
   MODEL_VISIBILITY_CAPABILITY,
+  NEAR_WALLET_CAPABILITY,
   ONEPASSWORD_CONNECTOR_CAPABILITY,
   OPENBOT_CREDITS_EVENTS_CAPABILITY,
   PASSWORD_MANAGERS_CAPABILITY,
@@ -267,6 +268,7 @@ import {
 } from "@openbot/contracts/team-protocol/large-agent-lists-v1";
 import { LIBRARY_FOLDERS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/library-folders-events-v1";
 import { LIBRARY_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/library-folders-v1";
+import { ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY } from "@openbot/contracts/team-protocol/live-activity-push-android-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-account-v1";
 import { LIVE_VOICE_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-v1";
 import { MAC_APPS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/mac-apps-limit-v1";
@@ -552,6 +554,7 @@ import { routeMemoryReview } from "./team-api/route-memory-review";
 import { routeMessageDelete } from "./team-api/route-message-delete";
 import { routeMessagePins } from "./team-api/route-message-pins";
 import { routeModelVisibility } from "./team-api/route-model-visibility";
+import { routeNearWallet } from "./team-api/route-near-wallet";
 import { routeOnePasswordConnector } from "./team-api/route-onepassword-connector";
 import { routePasswordManagers } from "./team-api/route-password-managers";
 import { routePendingApproval } from "./team-api/route-pending-approval";
@@ -617,6 +620,10 @@ import { TeamStoreError } from "./team-store";
 import type { WatchRelayTeamApi } from "./watch-relay-commands";
 
 const EVENT_PAYLOAD_LIMIT = 256 * 1_024;
+const LATEST_STATE_EVENT_TYPES: ReadonlySet<AgentEvent["type"]> = new Set([
+  "browser-changed",
+  "browser-control-changed",
+]);
 const TYPING_TIMEOUT_MS = 5_000;
 const SESSION_USE_LIMIT = 200;
 const SESSION_USE_MAX_AGE_MS = 60 * 60 * 1000;
@@ -657,6 +664,8 @@ interface EventClientState {
   snapshotRequestQueued: boolean;
   nextSnapshotRequestAt: number;
   chatColorsSent: string | null;
+  heldStates: Map<AgentEvent["type"], string>;
+  drainPending: boolean;
 }
 
 type ConversationEventAudience = "all" | "modern" | "legacy";
@@ -1473,6 +1482,7 @@ export class TeamApiServer {
       if ((await routePasswordManagers(context, this.#options.passwordManagers)) === "handled") return;
       if ((await routeVault(context, this.#options.vault)) === "handled") return;
       if ((await routeVaultImport(context, this.#options.vault)) === "handled") return;
+      if ((await routeNearWallet(context, this.#options.nearWallet)) === "handled") return;
       if ((await routeProviderHostSignIn(context, this.#options.providerHostSignIns)) === "handled") return;
       if ((await routeProviderAccounts(context, this.#options.providerAccounts)) === "handled") return;
       if ((await routeProviderAccountModels(context, this.#options.providerAccounts)) === "handled") return;
@@ -2290,6 +2300,14 @@ export class TeamApiServer {
       const limit = event.type === "runtime-snapshot" ? AGENT_RUNTIME_SNAPSHOT_BYTES_LIMIT : JSON_LIMIT;
       if (outgoingBytes > limit) continue;
       if (client.readyState !== webSockets.WebSocket.OPEN) continue;
+      if (LATEST_STATE_EVENT_TYPES.has(event.type)) {
+        if (client.bufferedAmount > EVENT_PAYLOAD_LIMIT) {
+          this.#holdLatestState(client, connection, event.type, outgoing);
+          continue;
+        }
+        connection.heldStates.delete(event.type);
+      }
+      this.#sendHeldStates(client, connection);
       client.send(outgoing);
       perfCount(`teamapi.send ${event.type}`);
       perfCount("teamapi.sendBytes", outgoing.length);
@@ -2308,6 +2326,47 @@ export class TeamApiServer {
       if (completionSnapshot.bytes > AGENT_RUNTIME_SNAPSHOT_BYTES_LIMIT) continue;
       client.send(completionSnapshot.value);
       perfCount("teamapi.completionSnapshot");
+    }
+  }
+
+  #holdLatestState(
+    client: Ws.WebSocket,
+    connection: EventClientState,
+    type: AgentEvent["type"],
+    payload: string,
+  ): void {
+    connection.heldStates.delete(type);
+    connection.heldStates.set(type, payload);
+    perfCount(`teamapi.held ${type}`);
+    this.#sendHeldStatesAfterDrain(client, connection);
+  }
+
+  #sendHeldStatesAfterDrain(client: Ws.WebSocket, connection: EventClientState): void {
+    if (connection.drainPending) return;
+    connection.drainPending = true;
+    client.ping(undefined, undefined, (error) => {
+      connection.drainPending = false;
+      if (error || client.readyState !== webSockets.WebSocket.OPEN) {
+        connection.heldStates.clear();
+        return;
+      }
+      if (connection.heldStates.size === 0) return;
+      if (client.bufferedAmount > EVENT_PAYLOAD_LIMIT) {
+        this.#sendHeldStatesAfterDrain(client, connection);
+        return;
+      }
+      this.#sendHeldStates(client, connection);
+    });
+  }
+
+  #sendHeldStates(client: Ws.WebSocket, connection: EventClientState): void {
+    if (connection.heldStates.size === 0) return;
+    const held = [...connection.heldStates];
+    connection.heldStates.clear();
+    for (const [type, payload] of held) {
+      client.send(payload);
+      perfCount(`teamapi.send ${type}`);
+      perfCount("teamapi.sendBytes", payload.length);
     }
   }
 
@@ -2475,6 +2534,8 @@ export class TeamApiServer {
       snapshotRequestQueued: false,
       nextSnapshotRequestAt: 0,
       chatColorsSent: null,
+      heldStates: new Map(),
+      drainPending: false,
     };
     if (connection.capabilitiesDeclared && this.#refusesLargeAgentLists(connection.capabilities)) {
       client.close(1008, LARGE_AGENT_LISTS_CLOSE_REASON);
@@ -3280,6 +3341,7 @@ export class TeamApiServer {
         if (capability === VAULT_V2_CAPABILITY) return this.#options.vault !== undefined;
         if (capability === VAULT_V3_CAPABILITY) return this.#options.vault !== undefined;
         if (capability === VAULT_V4_CAPABILITY) return this.#options.vault !== undefined;
+        if (capability === NEAR_WALLET_CAPABILITY) return this.#options.nearWallet !== undefined;
         if (capability === VAULT_MEMBER_SAVE_CAPABILITY) return this.#options.vault !== undefined;
         if (capability === PROVIDER_HOST_SIGN_IN_CAPABILITY) return this.#options.providerHostSignIns !== undefined;
         if (capability === PROVIDER_ACCOUNTS_CAPABILITY) return this.#options.providerAccounts !== undefined;
@@ -3438,6 +3500,8 @@ export class TeamApiServer {
         if (capability === INSTANCE_TRANSFER_CHUNKS_CAPABILITY) return this.#options.instanceTransfer !== undefined;
         if (capability === INSTANCE_TRANSFER_FULL_COPY_CAPABILITY) return this.#options.instanceTransfer !== undefined;
         if (capability === LIVE_ACTIVITY_PUSH_CAPABILITY) return this.#options.liveActivityPush !== undefined;
+        if (capability === ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY)
+          return this.#options.liveActivityPush?.supportsAndroid === true;
         if (capability === ROUTINE_FLOWS_CAPABILITY) return this.#options.routineFlows !== undefined;
         if (capability === ROUTINE_FLOW_STOP_CAPABILITY) return this.#options.routineFlows !== undefined;
         if (capability === WORKFLOWS_CAPABILITY) return this.#options.workflows !== undefined;
@@ -3809,6 +3873,7 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "workflow-folders-changed") return WORKFLOW_FOLDERS_CAPABILITY;
   if (event.type === "crm-changed") return CRM_CAPABILITY;
   if (event.type === "vault-changed") return VAULT_CAPABILITY;
+  if (event.type === "near-wallet-changed") return NEAR_WALLET_CAPABILITY;
   if (event.type === "browser-profiles-changed") return BROWSER_PROFILES_EVENTS_CAPABILITY;
   if (event.type === "host-turn-limits-changed") return HOST_TURN_LIMITS_EVENTS_CAPABILITY;
   if (event.type === "library-folders-changed") return LIBRARY_FOLDERS_EVENTS_CAPABILITY;

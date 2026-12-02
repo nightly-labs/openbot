@@ -34,6 +34,7 @@ export const messages = {
   },
   "usage.costEstimate": "Оценка по API · USD",
   "usage.knownTokens": "Известные токены без чтения из кэша",
+  "usage.missingUsage": "Для некоторых ходов с {providers} нет данных о токенах. Эти итоги их не учитывают.",
   "usage.provider.shareOfCost": "{share} известной стоимости",
   "usage.provider.shareOfTokens": "{share} известных токенов",
   "usage.dailyCost": "Стоимость по дням",
