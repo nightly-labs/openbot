@@ -395,8 +395,10 @@ export class MessagingService {
   ) {
     const record = yield* messagingStep(() => this.#requireConnection("wechat", workspaceId));
     const orphan = yield* this.#orphanedOrchestrator(record);
+    const values = this.#credentials.get(record.connectionId);
     yield* this.#stopConnection(record.connectionId);
     yield* messagingStep(() => this.#threads.history.forget(record.connectionId));
+    this.#drivers.get("wechat")?.forgetConnection?.(values ?? {});
     yield* this.#credentials.clear(record.connectionId);
     yield* messagingStep(() =>
       this.#threads.store.updateConnection(record.connectionId, { enabled: false, lastErrorCode: null }),

@@ -176,17 +176,29 @@ function ensureTrailingSlash(url: string): string {
   return url.endsWith("/") ? url : `${url}/`;
 }
 
-export function safeWeChatBaseUrl(raw: string | undefined): string {
-  if (!raw) return WECHAT_ILINK_BASE_URL;
+const WECHAT_ILINK_TRUSTED_SUFFIX = ".weixin.qq.com";
+
+function trustedIlinkOrigin(raw: string | undefined): string | null {
+  if (!raw) return null;
   const parsed = URL.parse(raw);
-  if (parsed?.protocol !== "https:") return WECHAT_ILINK_BASE_URL;
-  return parsed.origin;
+  if (parsed?.protocol !== "https:") return null;
+  if (parsed.username || parsed.password) return null;
+  if (parsed.port && parsed.port !== "443") return null;
+  const host = parsed.hostname.toLowerCase();
+  return host.endsWith(WECHAT_ILINK_TRUSTED_SUFFIX) ? parsed.origin : null;
+}
+
+export function isTrustedWeChatBaseUrl(raw: string | undefined): boolean {
+  return trustedIlinkOrigin(raw) !== null;
+}
+
+export function safeWeChatBaseUrl(raw: string | undefined, fallback: string = WECHAT_ILINK_BASE_URL): string {
+  return trustedIlinkOrigin(raw) ?? trustedIlinkOrigin(fallback) ?? WECHAT_ILINK_BASE_URL;
 }
 
 export function safeWeChatRedirectBaseUrl(host: string | undefined): string | null {
-  if (!host || !/^[a-z0-9.-]+$/iu.test(host)) return null;
-  const parsed = URL.parse(`https://${host}`);
-  return parsed?.protocol === "https:" ? parsed.origin : null;
+  if (!host || host.includes(":") || host.includes("/")) return null;
+  return trustedIlinkOrigin(`https://${host}`);
 }
 
 function randomWechatUin(): string {
@@ -255,13 +267,14 @@ async function ilinkGet<T>(
   decode: (raw: unknown) => T,
   external?: AbortSignal,
 ): Promise<T> {
-  const url = new URL(endpoint, ensureTrailingSlash(baseUrl));
+  const url = new URL(endpoint, ensureTrailingSlash(safeWeChatBaseUrl(baseUrl)));
   const { signal, cleanup } = combineSignals(timeoutMs, external);
   try {
     const response = await fetch(url.toString(), {
       method: "GET",
       headers: commonHeaders(),
       signal,
+      redirect: "error",
     });
     const text = await response.text();
     if (!response.ok) throw new Error(`WeChat iLink GET ${response.status}`);
@@ -280,7 +293,7 @@ async function ilinkPost<T>(
   decode: (raw: unknown) => T,
   external?: AbortSignal,
 ): Promise<T> {
-  const url = new URL(endpoint, ensureTrailingSlash(baseUrl));
+  const url = new URL(endpoint, ensureTrailingSlash(safeWeChatBaseUrl(baseUrl)));
   const { signal, cleanup } = combineSignals(timeoutMs, external);
   try {
     const response = await fetch(url.toString(), {
@@ -288,6 +301,7 @@ async function ilinkPost<T>(
       headers: postHeaders(token),
       body: bodyJson,
       signal,
+      redirect: "error",
     });
     const text = await response.text();
     if (!response.ok) throw new Error(`WeChat iLink POST ${response.status}`);

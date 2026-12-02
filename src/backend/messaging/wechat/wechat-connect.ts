@@ -29,6 +29,7 @@ export class WeChatConnect {
   #link: RunningLink | null = null;
   #state: WeChatLinkState = IDLE;
   #generation = 0;
+  #commit: Promise<void> | null = null;
 
   constructor(hooks: WeChatConnectHooks) {
     this.#hooks = hooks;
@@ -72,6 +73,7 @@ export class WeChatConnect {
 
   cancelLink(): Effect.Effect<void> {
     return Effect.sync(() => {
+      if (this.#commit) return;
       this.#generation += 1;
       if (this.#link) {
         this.#stop(this.#link.controller);
@@ -118,9 +120,14 @@ export class WeChatConnect {
             return;
           }
           registerSecretValue(botToken);
-          const finalBaseUrl = safeWeChatBaseUrl(resp.baseurl?.trim() || baseUrl);
+          const finalBaseUrl = safeWeChatBaseUrl(resp.baseurl?.trim(), baseUrl);
           const userId = resp.ilink_user_id?.trim() ?? "";
           this.#stop(running.controller);
+          let settleCommit: () => void = () => undefined;
+          const commit = new Promise<void>((resolve) => {
+            settleCommit = resolve;
+          });
+          this.#commit = commit;
           this.#hooks.dispatch(
             Effect.gen({ self: this }, function* () {
               const connectionId = yield* this.#hooks.prepare(botId, botId);
@@ -139,6 +146,12 @@ export class WeChatConnect {
                   if (this.#generation === generation) {
                     this.#state = { ...IDLE, status: "failed", error: "unavailable" };
                   }
+                }),
+              ),
+              Effect.ensuring(
+                Effect.sync(() => {
+                  if (this.#commit === commit) this.#commit = null;
+                  settleCommit();
                 }),
               ),
             ),
