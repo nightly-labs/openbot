@@ -38,7 +38,7 @@ export const messages = {
   "sitePage.connect.failure.exchange": "{name} n’a pas confirmé la connexion. Réessayez.",
   "sitePage.connect.failure.enterprise": "Connectez un espace de travail Slack, pas une organisation entière.",
   "sitePage.connect.failure.takenSlack":
-    "Un autre serveur OpenBot répond déjà dans cet espace de travail Slack. Déconnectez-le sur ce serveur, puis réessayez.",
+    "Un autre serveur OpenBot répond déjà dans cet espace de travail Slack. Déconnectez-le sur ce serveur, ou demandez à un administrateur Slack de retirer l'app OpenBot de l'espace de travail. Puis réessayez.",
   "sitePage.connect.failure.takenDiscord":
     "Un autre serveur OpenBot répond déjà sur ce serveur Discord. Déconnectez-le sur ce serveur, puis réessayez.",
   "sitePage.connect.failure.unavailable":

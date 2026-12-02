@@ -36,7 +36,7 @@ export const messages = {
   "sitePage.connect.failure.exchange": "{name} bağlantıyı onaylamadı. Tekrar deneyin.",
   "sitePage.connect.failure.enterprise": "Tüm kuruluşu değil, tek bir Slack çalışma alanını bağlayın.",
   "sitePage.connect.failure.takenSlack":
-    "Başka bir OpenBot sunucusu bu Slack çalışma alanında zaten yanıt veriyor. O sunucuda bağlantısını kesin, sonra tekrar deneyin.",
+    "Başka bir OpenBot sunucusu bu Slack çalışma alanında zaten yanıt veriyor. O sunucuda bağlantısını kesin veya bir Slack yöneticisinden OpenBot uygulamasını çalışma alanından kaldırmasını isteyin. Sonra tekrar deneyin.",
   "sitePage.connect.failure.takenDiscord":
     "Başka bir OpenBot sunucusu bu Discord sunucusunda zaten yanıt veriyor. O sunucuda bağlantısını kesin, sonra tekrar deneyin.",
   "sitePage.connect.failure.unavailable": "OpenBot şu anda {name} ile bağlantı kuramıyor. Daha sonra tekrar deneyin.",
