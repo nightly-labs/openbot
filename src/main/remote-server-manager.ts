@@ -2748,6 +2748,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
       });
+      yield* this.#rejectHostError(response, url);
       return {
         bytes: yield* remoteCall(() => fileResponseBytes(response, EMAIL_LIMITS.fileBytes)),
         name: contentDispositionFileName(response.headers.get("content-disposition"), input.part),
