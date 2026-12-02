@@ -87,6 +87,7 @@ export function launchedProcessOutput(
     const stop = () => {
       stoppedByHelper = true;
       child.kill("SIGTERM");
+      finish();
     };
     const finish = () => {
       if (exit === null || (openStreams > 0 && !stoppedByHelper)) return;
