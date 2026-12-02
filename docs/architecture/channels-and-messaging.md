@@ -1081,7 +1081,7 @@ is one linked number (`workspace_id` is the number in digits).
   each hour, also those of a number that is off; a disconnect deletes all of them for the connection.
   `messaging_history` gives each WhatsApp message a `direction` from the saved `author_id`: `outgoing`
   when it is the linked number (the owner's messages from any device and OpenBot's posts), else
-  `incoming`. The number's own chat and a row with no `author_id` get none.
+  `incoming`. The number's own chat and a row with an empty `author_id` get none.
 - **Joined servers.** `connectors-v1` and `routine-results-v1` stay as released: a host leaves
   WhatsApp out of both, and the desktop IPC endpoints `messaging:*-whatsapp-*` are local only. A client
   that sends `routine-results-whatsapp-v1` also gets the WhatsApp numbers in the routine-results
