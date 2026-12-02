@@ -1,5 +1,5 @@
 import type { AgentEvent, TeamRealtimeEvent } from "@openbot/contracts/ipc";
-import { EMAIL_ROUTES, emailEvent } from "@openbot/contracts/team-protocol/email-v1";
+import { EMAIL_ROUTES, emailEvent, emailSyncEvent } from "@openbot/contracts/team-protocol/email-v1";
 import { decodeTeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import {
   decodeRemoteEmailAccountResult,
@@ -41,6 +41,11 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
       options.onHostEvent((event) => {
         if (event.type === "runtime-snapshot") listener("resync");
         else if (emailEvent(event)) listener("change");
+      }),
+    onSync: (listener) =>
+      options.onHostEvent((event) => {
+        const sync = emailSyncEvent(event);
+        if (sync) listener(sync.accounts);
       }),
   };
 }
