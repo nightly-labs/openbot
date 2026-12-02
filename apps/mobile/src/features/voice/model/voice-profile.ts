@@ -94,7 +94,7 @@ export async function saveVoiceProfile(embedding: number[]): Promise<void> {
 export async function deleteVoiceProfile(): Promise<void> {
   await SecureStore.deleteItemAsync(PROFILE_KEY);
   useVoiceProfile.setState({ embedding: null });
-  speechNative?.setVoiceProfile?.(null, 0);
+  await applyVoiceProfile(null);
 }
 
 export async function voiceEmbedding(pcm: Uint8Array): Promise<number[]> {
@@ -103,12 +103,15 @@ export async function voiceEmbedding(pcm: Uint8Array): Promise<number[]> {
   return embed(pcm);
 }
 
+let profileRequest = 0;
+
 export async function applyVoiceProfile(embedding: number[] | null): Promise<void> {
   const setProfile = speechNative?.setVoiceProfile;
   if (!setProfile) return;
-  if (!embedding || !(await loadSpeakerModel())) {
-    setProfile(null, 0);
-    return;
-  }
-  setProfile(embedding, VOICE_MATCH_THRESHOLD);
+  profileRequest += 1;
+  const own = profileRequest;
+  const ready = embedding !== null && (await loadSpeakerModel());
+  if (own !== profileRequest) return;
+  if (embedding && ready) setProfile(embedding, VOICE_MATCH_THRESHOLD);
+  else setProfile(null, 0);
 }

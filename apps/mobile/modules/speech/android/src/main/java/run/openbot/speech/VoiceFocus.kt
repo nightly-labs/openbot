@@ -19,6 +19,8 @@ internal class SpeechDetector private constructor(private val vad: Vad) {
 
   fun reset() = vad.reset()
 
+  fun release() = vad.release()
+
   companion object {
     fun load(assets: AssetManager?): SpeechDetector? {
       if (assets == null) return null
@@ -221,7 +223,6 @@ internal class SpeakerCheck(
 
   var state = State.IDLE
     private set
-  private val scores = mutableListOf<Float>()
   private val held = mutableListOf<Pair<FloatArray, Boolean>>()
   private val speech = ArrayDeque<FloatArray>()
   private var speechSamples = 0
@@ -238,8 +239,6 @@ internal class SpeakerCheck(
     quiet = 0
     sinceCheck = 0
   }
-
-  fun takeScores(): List<Float> = scores.toList().also { scores.clear() }
 
   fun pass(frame: FloatArray, user: Boolean): List<Pair<FloatArray, Boolean>> {
     if (user) {
@@ -273,7 +272,7 @@ internal class SpeakerCheck(
           release(matches)
         } else if (runEnded) {
           state = State.IDLE
-          release(false)
+          release(true)
         } else {
           emptyList()
         }
@@ -293,6 +292,16 @@ internal class SpeakerCheck(
         listOf(frame to user)
       }
       State.REJECTED -> {
+        if (user) {
+          sinceCheck += 1
+          if (sinceCheck >= RECHECK_FRAMES) {
+            sinceCheck = 0
+            if (check()) {
+              state = State.ACCEPTED
+              return listOf(frame to true)
+            }
+          }
+        }
         if (runEnded) endRun()
         listOf(frame to false)
       }
@@ -307,9 +316,7 @@ internal class SpeakerCheck(
       offset += part.size
     }
     val embedding = model.embedding(joined) ?: return true
-    val score = similarity(embedding, profile)
-    scores.add(score)
-    return score >= threshold
+    return similarity(embedding, profile) >= threshold
   }
 
   private fun release(matches: Boolean): List<Pair<FloatArray, Boolean>> {
@@ -355,6 +362,14 @@ internal fun profileEmbedding(model: SpeakerModel, speech: FloatArray, window: I
 
 internal fun speechOnly(samples: FloatArray, detector: SpeechDetector?): FloatArray {
   if (detector == null) return samples
+  try {
+    return speechFrames(samples, detector)
+  } finally {
+    detector.release()
+  }
+}
+
+private fun speechFrames(samples: FloatArray, detector: SpeechDetector): FloatArray {
   val kept = ArrayList<FloatArray>()
   var start = 0
   while (start + FRAME_SAMPLES <= samples.size) {

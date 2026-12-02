@@ -47,6 +47,7 @@ export type LiveVoiceSource = Pick<
   | "sendNow"
   | "error"
   | "caption"
+  | "spoke"
 >;
 
 export function liveVoicePhase(
@@ -94,7 +95,7 @@ export function liveVoice(live: LiveVoiceSource, name: string, t: MobileTranslat
       : {
           label: t("mobile.chat.liveVoice.sendNow"),
           icon: "send",
-          enabled: hearing && live.sendNow !== undefined && live.caption.trim() !== "",
+          enabled: hearing && live.sendNow !== undefined && (live.spoke || live.caption.trim() !== ""),
           onPress: live.sendNow ?? noAction,
         },
     bar: {

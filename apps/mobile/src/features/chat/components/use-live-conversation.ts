@@ -115,6 +115,7 @@ interface LiveConversationState {
   error: string | null;
   exit: "cancel" | null;
   speakerId: string | null;
+  spoke: boolean;
 }
 
 const CLOSED: LiveConversationState = {
@@ -125,6 +126,7 @@ const CLOSED: LiveConversationState = {
   error: null,
   exit: null,
   speakerId: null,
+  spoke: false,
 };
 
 export interface LiveConversation extends LiveConversationState {
@@ -369,6 +371,7 @@ function createController({
     heard = text;
     heardAt = performance.now();
     userSpokeAt = heardAt;
+    update({ spoke: true });
     update({ caption: text, error: null });
   }
 
@@ -413,6 +416,7 @@ function createController({
     heard = "";
     heardAt = null;
     userSpokeAt = null;
+    update({ spoke: false });
     setPhase("listening");
     setCaption("");
     setSpeaker(null);
@@ -687,7 +691,10 @@ function createController({
     voice(speaking: boolean): void {
       if (!open || exiting || muted || phase !== "listening" || interruption) return;
       const now = performance.now();
-      if (speaking) userSpokeAt = now;
+      if (speaking) {
+        if (userSpokeAt === null) update({ spoke: true });
+        userSpokeAt = now;
+      }
       checkTurnEnd(now);
     },
     interrupted(): void {

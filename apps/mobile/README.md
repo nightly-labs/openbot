@@ -432,8 +432,9 @@ conversation settings and GPT live voice.
   SecureStore. In a conversation, `setVoiceProfile` gives it to the capture: `SpeakerCheck` holds the
   first 1 s of each speech run, compares its embedding with the profile (cosine 0.35), checks again
   each 1.5 s, and
-  passes only matching speech to the recognizer, the turn end and the interruption watch. The device
-  log line `Capture heard` shows the scores (`voiceScores`).
+  passes only matching speech to the recognizer, the turn end and the interruption watch. A run too short to
+  check (under 0.3 s) keeps the near-voice decision, and a rejected run is checked again each 1.5 s.
+  On iOS, the device log line `Capture heard` shows the scores (`voiceScores`).
 - The start and end sounds (`assets/sounds/voice-start.wav`, `voice-end.wav`) play with `playCue`, an
   `AVAudioPlayer` outside the capture and reply engines on iOS, and with `playPcm` on Android. The
   start sound plays with `playPcm` when the microphone is open and listening for the first time, so the

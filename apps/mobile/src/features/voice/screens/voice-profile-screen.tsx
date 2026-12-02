@@ -52,6 +52,7 @@ function useVoiceRecording(onError: (message: string | null) => void) {
   const [recording, setRecording] = useState<Recording>({ phase: "idle" });
   const chunks = useRef<Uint8Array[]>([]);
   const stopper = useRef<((keep: boolean) => void) | null>(null);
+  const busy = useRef(false);
 
   useEffect(
     () => () => {
@@ -65,6 +66,7 @@ function useVoiceRecording(onError: (message: string | null) => void) {
     if ((pcm.byteLength / SAMPLE_BYTES_PER_SECOND) * 1_000 < SHORTEST_RECORDING_MS) {
       onError(t("mobile.settings.voice.profile.tooShort"));
       setRecording({ phase: "idle" });
+      busy.current = false;
       return;
     }
     setRecording({ phase: "saving" });
@@ -77,6 +79,7 @@ function useVoiceRecording(onError: (message: string | null) => void) {
       void haptics.notification("error");
     }
     setRecording({ phase: "idle" });
+    busy.current = false;
   };
 
   const stop = () => {
@@ -88,11 +91,13 @@ function useVoiceRecording(onError: (message: string | null) => void) {
   const start = async () => {
     const native = speechNative;
     const startCapture = native?.startCapture;
-    if (!native || !startCapture || recording.phase !== "idle") return;
+    if (!native || !startCapture || busy.current) return;
+    busy.current = true;
     onError(null);
     const { t } = currentText();
     const permission = await speechRecognition?.requestMicrophonePermissionsAsync();
     if (!permission?.granted) {
+      busy.current = false;
       onError(t("mobile.chat.dictation.microphoneOffTitle"));
       return;
     }
@@ -113,6 +118,7 @@ function useVoiceRecording(onError: (message: string | null) => void) {
     stopper.current = (keep) => {
       close();
       if (keep) void save(joinChunks(chunks.current));
+      else busy.current = false;
     };
     setRecording({ phase: "recording", seconds: 0 });
     void haptics.impact("light");
@@ -123,6 +129,7 @@ function useVoiceRecording(onError: (message: string | null) => void) {
     } catch {
       stopper.current = null;
       close();
+      busy.current = false;
       setRecording({ phase: "idle" });
       onError(t("mobile.settings.voice.profile.failed"));
     }

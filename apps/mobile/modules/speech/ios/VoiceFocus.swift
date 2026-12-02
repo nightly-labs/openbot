@@ -295,7 +295,7 @@ struct SpeakerCheck {
       }
       guard runEnded else { return [] }
       state = .idle
-      return release(as: false)
+      return release(as: true)
     case .accepted:
       if user {
         sinceCheck += 1
@@ -310,6 +310,16 @@ struct SpeakerCheck {
       if runEnded { endRun() }
       return [(frame, user)]
     case .rejected:
+      if user {
+        sinceCheck += 1
+        if sinceCheck >= Self.recheckFrames {
+          sinceCheck = 0
+          if check() {
+            state = .accepted
+            return [(frame, true)]
+          }
+        }
+      }
       if runEnded { endRun() }
       return [(frame, false)]
     }

@@ -228,9 +228,12 @@ class SpeechModule : Module() {
           promise.reject(SpeakerModelException())
           return@execute
         }
-        speakerModel?.release()
+        val previous = speakerModel
         speakerModel = model
-        captureExecutor.execute { capture.useSpeakerModel(model) }
+        captureExecutor.execute {
+          capture.useSpeakerModel(model)
+          previous?.release()
+        }
         promise.resolve(null)
       }
     }
