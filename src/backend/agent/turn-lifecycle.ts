@@ -1346,6 +1346,15 @@ export class TurnLifecycle {
     });
   }
 
+  #backupWouldTakeOver(turnId: string | null, causeCode: CauseCode): boolean {
+    const running = turnId === null ? undefined : this.#runningTurns.get(turnId);
+    return (
+      running !== undefined &&
+      FAILOVER_CAUSES.has(causeCode) &&
+      (!running.acted || CONTINUE_CAUSES.has(causeCode) || causeCode === "usage_limit")
+    );
+  }
+
   #carriesWork(agentId: string, turnId: string, running: { acted: boolean } | undefined): boolean {
     return (
       running !== undefined &&
@@ -2184,8 +2193,10 @@ export class TurnLifecycle {
         const unconnectedBackup =
           notification.method === "error" &&
           !backupsAtLimit &&
+          taskId === null &&
           agentId !== undefined &&
-          FAILOVER_CAUSES.has(context.causeCode)
+          shownMessage.trim() !== "" &&
+          this.#backupWouldTakeOver(errorTurnId, context.causeCode)
             ? this.#hooks.unconnectedBackup(agentId)
             : null;
         if (unconnectedBackup !== null)

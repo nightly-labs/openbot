@@ -96,7 +96,7 @@ const GEMINI_REQUEST_FAILURES = [
   ],
   [
     "error.provider.antigravityServiceFailure",
-    /\b(?:UNAVAILABLE|DEADLINE_EXCEEDED)\b|\bError 50[0-4], Message: |\bStatus: INTERNAL\b/u,
+    /\b(?:UNAVAILABLE|DEADLINE_EXCEEDED)\b|\bError 50[0234], Message: |\bStatus: INTERNAL\b/u,
   ],
   [
     "error.provider.antigravityServiceFailure",

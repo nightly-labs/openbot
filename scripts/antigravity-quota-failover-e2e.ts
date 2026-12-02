@@ -24,6 +24,9 @@ process.env.HOME = home;
 process.env.GEMINI_HOME = join(home, ".gemini");
 process.env.OPENBOT_ANTIGRAVITY_PATH = fakeAgy;
 process.env.FAKE_AGY_LOG = logPath;
+const fakePi = join(root, "pi", "bin", "pi");
+process.env.OPENBOT_PI_PATH = fakePi;
+process.env.PI_CODING_AGENT_DIR = join(root, "pi", "agent");
 mkdirSync(home, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
@@ -150,6 +153,22 @@ process.stdin.on("data", (chunk) => {
 setInterval(() => {}, 1000);
 `;
 
+const FAKE_PI = `#!/usr/bin/env node
+const readline = require("node:readline");
+if (process.argv.includes("--version")) {
+  process.stdout.write("1.2.0\\n");
+  process.exit(0);
+}
+const lines = readline.createInterface({ input: process.stdin });
+lines.on("close", () => process.exit(0));
+lines.on("line", (line) => {
+  const message = JSON.parse(line);
+  if (message.id === undefined) return;
+  const data = message.type === "get_available_models" ? { models: [] } : {};
+  process.stdout.write(JSON.stringify({ type: "response", id: message.id, command: message.type, success: true, data }) + "\\n");
+});
+`;
+
 interface Prompt {
   model: string;
   quota: boolean;
@@ -215,6 +234,9 @@ function prompts(): Prompt[] {
 
 await mkdir(join(install, "1.5.4", "bin"), { recursive: true });
 await writeFile(fakeAgy, FAKE_AGY, { mode: 0o755 });
+await mkdir(join(root, "pi", "bin"), { recursive: true });
+await mkdir(join(root, "pi", "agent"), { recursive: true });
+await writeFile(fakePi, FAKE_PI, { mode: 0o755 });
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
@@ -223,7 +245,7 @@ const agents = new AgentService({
   mailbox,
   browser,
   preferredProvider: "antigravity",
-  offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "antigravity"),
+  offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "antigravity" && provider !== "pi"),
 });
 const events: AgentEvent[] = [];
 agents.on("event", (event) => events.push(event));
@@ -525,7 +547,7 @@ try {
   internalAfter.passed = true;
 
   {
-    const name = "Google 500, backup provider not connected";
+    const name = "Google 500, backup provider not signed in";
     const agent = await runCauseEffect(
       agents.createAgent({
         name,
@@ -541,8 +563,13 @@ try {
     await runCauseEffect(
       agents.updateAgent({
         agentId: agent.id,
-        backupModels: { automatic: true, order: [{ provider: "codex", model: "gpt-6.2-sol" }] },
+        backupModels: { automatic: true, order: [{ provider: "pi", model: "lab/lab-model" }] },
       }),
+    );
+    await waitFor(
+      `${name}: Pi to need a sign-in`,
+      () => agents.getStatus().providers?.find((provider) => provider.id === "pi")?.state === "sign-in-required",
+      60_000,
     );
     const since = events.length;
     const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "INTERNAL-NOW" }));
@@ -560,7 +587,7 @@ try {
     );
     const note = sourceText("error.agent.backupModelNotConnected", {
       detail: "",
-      provider: providerLabel("codex"),
+      provider: providerLabel("pi"),
     }).trim();
     const result: CaseReport = {
       name,
