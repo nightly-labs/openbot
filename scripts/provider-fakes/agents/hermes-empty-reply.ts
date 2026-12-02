@@ -8,6 +8,7 @@ const NOTICES: Readonly<Record<string, string>> = {
     "⚠️ Keine Antwort: scripted hat diesmal auch nach mehreren Versuchen keine Antwort erzeugt. Senden Sie `continue`, um es erneut zu versuchen, oder wechseln Sie das Modell mit /model.",
   PREFIXLESS: `⚠️ ${EMPTY_REPLY}`,
 };
+const PARTIAL_ANSWER = "The release notes";
 
 let sessions = 0;
 serveFakeAcpAgent(
@@ -42,6 +43,10 @@ serveFakeAcpAgent(
           status: "in_progress",
         });
         peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "completed" });
+      }
+      if (words.includes("PARTIAL")) {
+        peer.say(sessionId, PARTIAL_ANSWER);
+        peer.say(sessionId, `\n\n${NOTICES.NOTICE}`);
       }
       const notice = words.map((word) => NOTICES[word]).find(Boolean);
       if (notice) peer.say(sessionId, notice);

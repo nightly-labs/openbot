@@ -45,6 +45,8 @@ const HERMES_FLAVORS: readonly { name: string; provider: "hermes" | "acp"; flavo
 ];
 const HERMES_LABEL = "Hermes";
 const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: HERMES_LABEL });
+const PARTIAL_WITH_NOTICE =
+  "The release notes\n\n⚠️ No reply: scripted didn't produce a reply this time, even after retries. Send `continue` to try again, or switch models with /model.";
 const HERMES_TURNS = [
   { prompt: "NOTICE", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
   { prompt: "GERMAN", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
@@ -52,6 +54,7 @@ const HERMES_TURNS = [
   { prompt: "TOOL NOTICE", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
   { prompt: "TOOL NOTICE", answerOptional: true, status: "completed", reply: "", error: null },
   { prompt: "TOOL ANSWER", answerOptional: false, status: "completed", reply: "Done.", error: null },
+  { prompt: "PARTIAL", answerOptional: false, status: "completed", reply: PARTIAL_WITH_NOTICE, error: null },
 ] as const;
 
 interface HermesCase {
