@@ -44,6 +44,7 @@ interface FakeTurn {
   holdUntil?: string;
   background?: string;
   later?: string;
+  notes?: string[];
   commands?: string[];
   calls?: { tool: string; arguments: Record<string, string | string[] | boolean> }[];
 }
@@ -83,6 +84,10 @@ const finish = (turn) => {
   timers.delete(turn.turnId);
   const plan = (turn.script.steps || []).map(([step, status]) => ({ step, status }));
   if (plan.length > 0) write({ method: "turn/plan/updated", params: { threadId: turn.threadId, turnId: turn.turnId, plan } });
+  (turn.script.notes || []).forEach((text, index) => {
+    const note = { type: "agentMessage", id: "msg_" + Buffer.from(turn.turnId + "-" + index).toString("hex"), text, phase: "commentary" };
+    write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item: note } });
+  });
   (turn.script.commands || []).forEach((command, index) => {
     const step = { type: "commandExecution", id: "command-" + turn.turnId + "-" + index, command, cwd: "/tmp", status: "completed", aggregatedOutput: "", exitCode: 0 };
     write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item: step } });
@@ -1469,6 +1474,36 @@ try {
       "The check does not show in the chat.",
     );
     return { turns: turns.length, checks: ran.length };
+  });
+
+  await check("the finish check reads an earlier reply of the same turn as an answer", async () => {
+    const agent = await createAgent("Replied");
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const id = await send(
+      agent.id,
+      `What is the capital of Peru? Also rename notes.txt to peru.txt. ${verdicts({ verdict: "done" })} ${plan({
+        steps: [],
+        notes: ["The capital of Peru is Lima."],
+        commands: ["mv notes.txt peru.txt"],
+        answer: "I renamed notes.txt to peru.txt.",
+      })}`,
+    );
+    assert.equal(await settled(id), "completed");
+    assert.equal(turnsSince(mark).length, 1, "No continuation turn runs.");
+    const ran = loggedChecks().slice(checks);
+    assert.equal(ran.length, 1, "The turn gets one check.");
+    const text = ran[0]?.text ?? "";
+    assert.ok(
+      text.includes("<earlier-answers>\n--- answer 1 ---\nThe capital of Peru is Lima.\n</earlier-answers>"),
+      "The check reads the earlier reply of the turn.",
+    );
+    assert.ok(
+      text.includes("<answer>\nI renamed notes.txt to peru.txt.\n</answer>"),
+      "The check reads the last answer.",
+    );
+    assert.ok(!text.includes("OpenBot already continued this request"), "A first turn is not called a continuation.");
+    return { checks: ran.length };
   });
 
   await check("the finish check keeps a long list request going while each turn makes progress", async () => {

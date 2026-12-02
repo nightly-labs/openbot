@@ -18,6 +18,7 @@ const RESULT_CHARACTERS = 240;
 const MISSING_CHARACTERS = 600;
 const EARLIER_ANSWERS = 3;
 const EARLIER_ANSWER_CHARACTERS = 2_000;
+const TURN_REPLIES = 4;
 const COMPLETED_FORMS = 10;
 
 export const FinishCheckResult = Schema.Struct({
@@ -40,6 +41,7 @@ export interface FinishCheckInput {
   plan: ConversationPlan | null;
   answer: string;
   earlierAnswers?: readonly string[];
+  turnReplies?: readonly string[];
   earlierGaps?: readonly string[];
   completedForms?: readonly string[];
   continuations: number;
@@ -67,21 +69,31 @@ function resultPart(result: string): string {
   return text.startsWith("…") ? clipEnd(text, RESULT_CHARACTERS) : clip(text, RESULT_CHARACTERS);
 }
 
-function earlierTurnLines(answers: readonly string[], gaps: readonly string[]): string[] {
-  if (answers.length === 0 && gaps.length === 0) return [];
+function shownTurnReplies(replies: readonly string[]): readonly string[] {
+  return replies.length <= TURN_REPLIES ? replies : [...replies.slice(0, 1), ...replies.slice(1 - TURN_REPLIES)];
+}
+
+function earlierTurnLines(
+  answers: readonly string[],
+  turnReplies: readonly string[],
+  gaps: readonly string[],
+): string[] {
+  const continued = answers.length > 0 || gaps.length > 0;
+  const shown = [...answers.slice(-EARLIER_ANSWERS), ...shownTurnReplies(turnReplies)];
+  if (!continued && shown.length === 0) return [];
   return [
     "",
-    "OpenBot already continued this request automatically. The work of the earlier turns counts for the request.",
-    ...(answers.length > 0
+    ...(continued
+      ? ["OpenBot already continued this request automatically. The work of the earlier turns counts for the request."]
+      : []),
+    ...(shown.length > 0
       ? [
           "The agent's earlier answers to the user in this request, oldest first. The user already sees them:",
           "<earlier-answers>",
-          ...answers
-            .slice(-EARLIER_ANSWERS)
-            .flatMap((answer, index) => [
-              `--- answer ${index + 1} ---`,
-              answerPart(answer.trim(), EARLIER_ANSWER_CHARACTERS),
-            ]),
+          ...shown.flatMap((answer, index) => [
+            `--- answer ${index + 1} ---`,
+            answerPart(answer.trim(), EARLIER_ANSWER_CHARACTERS),
+          ]),
           "</earlier-answers>",
         ]
       : []),
@@ -148,7 +160,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const tools = input.steps.filter((step) => step.kind === "tool");
   const shownTools = tools.slice(-STEP_LINES);
   const plan = input.plan?.steps.map((step) => `- [${step.status}] ${oneLine(step.text)}`) ?? [];
-  const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? []);
+  const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.turnReplies ?? [], input.earlierGaps ?? []);
   const forms = completedFormLines(input.completedForms ?? []);
   const answer = answerPart(input.answer.trim(), ANSWER_CHARACTERS);
   const partShown = answer.includes(MIDDLE_LEFT_OUT) || earlier.some((line) => line.includes(MIDDLE_LEFT_OUT));
