@@ -1527,12 +1527,6 @@
       "detailSha256": "170900b1df090e0dece37d6788d4f14838518c0f23814a40f6605ca253af9026"
     },
     {
-      "slug": "ynab",
-      "version": "1.0.0",
-      "featured": false,
-      "detailSha256": "124d6291f558ec0b6bec66951f2901362c8f0b389ec743c10bbe32dc36150a2b"
-    },
-    {
       "slug": "you",
       "version": "1.0.0",
       "featured": false,
