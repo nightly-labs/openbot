@@ -726,4 +726,9 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "Tryb „Tylko mój głos” wyłączy się, dopóki znów nie nagrasz głosu.",
   "mobile.settings.voice.profile.tooShort": "Nagranie było za krótkie. Przeczytaj na głos cały tekst.",
   "mobile.settings.voice.profile.failed": "OpenBot nie mógł zapisać Twojego głosu. Spróbuj ponownie.",
+  "mobile.settings.profile.extensionSignIn.title": "Prośby o logowanie z rozszerzenia",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Ukryte do {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Ukryte, dopóki nie włączysz ich ponownie.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Włącz ponownie",
+  "mobile.settings.profile.extensionSignIn.failed": "Nie udało się ponownie włączyć próśb o logowanie.",
 } as const satisfies PartialTranslation<typeof source>;
