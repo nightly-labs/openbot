@@ -78,6 +78,8 @@ export const messages = {
   "marketplace.app.reconnect": "다시 연결",
   "marketplace.app.connectNamed": "{name} 연결",
   "marketplace.app.reconnectNamed": "{name} 다시 연결",
+  "marketplace.app.addAgent": "에이전트 추가",
+  "marketplace.app.addAgentNamed": "{name} 에이전트 추가",
   "marketplace.app.connected": "연결됨",
   "marketplace.app.attention": "확인 필요",
   "marketplace.app.partialTitle": "{name}이(가) 완료되지 않았어요",

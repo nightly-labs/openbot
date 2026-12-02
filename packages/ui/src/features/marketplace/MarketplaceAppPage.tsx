@@ -808,6 +808,7 @@ export function MarketplaceAppPage(props: { scope: MarketplaceScope; id: string;
             <Show when={current().controller.ready()}>
               <ConnectorDetailPanel
                 detail={current().controller.detail}
+                addAgentOnOpen={props.setup === true}
                 tagline={current().app.tagline}
                 details={
                   <ConnectorInformation scope={props.scope} app={current().app} detail={current().controller.detail} />
