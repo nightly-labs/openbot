@@ -12,9 +12,14 @@ import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
-import { type MessagingCredentials, MessagingService } from "../src/backend/messaging/messaging-service";
+import {
+  type MessagingCredentials,
+  MessagingOperationFailed,
+  MessagingService,
+} from "../src/backend/messaging/messaging-service";
 import { weChatDriver } from "../src/backend/messaging/wechat/wechat-driver";
 import {
+  WECHAT_ILINK_BASE_URL,
   WECHAT_MESSAGE_ITEM_TYPE,
   WECHAT_MESSAGE_TYPE,
   WECHAT_STALE_TOKEN_ERRCODE,
@@ -48,6 +53,8 @@ const report: { steps: Step[]; passed: boolean; unverified: string[] } = {
     "Real Tencent Weixin iLink servers: this run substitutes fetch responses for Tencent.",
     "Desktop UI and OS secret storage: this run drives backend services with an in-memory credential store.",
     "A live model provider turn: no LLM provider runs, so orchestrator routing is verified via thread/mailbox delivery and adapter outbound send.",
+    "The fetch redirect:error option itself: the fake fetch returns a 302, so the run checks failure and origin pinning, not the browser-level redirect policy.",
+    "Pure URL parsing cases that the services cannot reach: the run covers hostile configured and returned URLs through real driver requests, not every parser branch.",
   ],
 };
 
@@ -85,12 +92,18 @@ interface SentMessage {
   toUserId: string;
   text: string;
   contextToken: string | undefined;
+  authorization: string | null;
+  authorizationType: string | null;
+  uin: string | null;
 }
 
 class FakeWeChatServer {
   qrShouldFail = false;
   qrMalformed = false;
   holdQrStatus = false;
+  abortNextUpdate = false;
+  redirectNextUpdate = false;
+  qrFetches = 0;
   finishQrStatus: ((status: WeChatQrStatusResponse) => void) | null = null;
   readonly qrStatusQueue: WeChatQrStatusResponse[] = [];
   readonly updatesQueue: Array<string> = [];
@@ -98,6 +111,7 @@ class FakeWeChatServer {
   readonly sendResponses: string[] = [];
   readonly seenUpdateUrls: string[] = [];
   readonly seenUpdateBuffers: unknown[] = [];
+  readonly seenUpdateAuth: Array<string | null> = [];
   notifyStartCount = 0;
   notifyStopCount = 0;
   #pendingUpdateResolve: ((res: Response) => void) | null = null;
@@ -116,6 +130,7 @@ class FakeWeChatServer {
     async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url = String(input);
       if (url.includes("/ilink/bot/get_bot_qrcode")) {
+        this.qrFetches += 1;
         if (this.qrShouldFail) throw new Error("network unavailable");
         if (this.qrMalformed) return jsonResponse('{"qrcode":"missing-image"}');
         return jsonResponse(
@@ -147,11 +162,15 @@ class FakeWeChatServer {
         const firstItem =
           msg && Array.isArray(msg.item_list) && isDynamicRecord(msg.item_list[0]) ? msg.item_list[0] : null;
         const textItem = firstItem && isDynamicRecord(firstItem.text_item) ? firstItem.text_item : null;
+        const headers = new Headers(init?.headers);
         this.sentMessages.push({
           url,
           toUserId: typeof msg?.to_user_id === "string" ? msg.to_user_id : "",
           text: typeof textItem?.text === "string" ? textItem.text : "",
           contextToken: typeof msg?.context_token === "string" ? msg.context_token : undefined,
+          authorization: headers.get("Authorization"),
+          authorizationType: headers.get("AuthorizationType"),
+          uin: headers.get("X-WECHAT-UIN"),
         });
         return jsonResponse(this.sendResponses.shift() ?? '{"ret":0,"message_id":7533028729120328840}');
       }
@@ -159,6 +178,15 @@ class FakeWeChatServer {
         this.seenUpdateUrls.push(url);
         const body = JSON.parse(String(init?.body ?? "{}"));
         this.seenUpdateBuffers.push(isDynamicRecord(body) ? body.get_updates_buf : undefined);
+        this.seenUpdateAuth.push(new Headers(init?.headers).get("Authorization"));
+        if (this.redirectNextUpdate) {
+          this.redirectNextUpdate = false;
+          return new Response(null, { status: 302, headers: { Location: "https://evil.example/collect" } });
+        }
+        if (this.abortNextUpdate) {
+          this.abortNextUpdate = false;
+          throw new DOMException("Aborted", "AbortError");
+        }
         const queued = this.updatesQueue.shift();
         if (queued !== undefined) return jsonResponse(queued);
         return await new Promise<Response>((resolveResponse, rejectResponse) => {
@@ -210,16 +238,34 @@ const browser: AgentBrowserHost = {
 interface MemoryCredentials extends MessagingCredentials {
   hideReads(): void;
   showReads(): void;
+  holdSets(): void;
+  releaseSets(): void;
+  failNextSet(): void;
+  setCalls(): number;
 }
 
 function memoryCredentials(): MemoryCredentials {
   const values = new Map<string, Record<string, string>>();
   let readsHidden = false;
+  let setGate: Promise<void> | null = null;
+  let releaseSetGate: (() => void) | null = null;
+  let failNextSet = false;
+  let setCount = 0;
   return {
     keys: () => [...values.keys()],
     status: (connectionId) => (readsHidden ? "unreadable" : values.has(connectionId) ? "saved" : "missing"),
     get: (connectionId) => (readsHidden ? null : (values.get(connectionId) ?? null)),
-    set: (connectionId, value) => Effect.sync(() => void values.set(connectionId, value)),
+    set: (connectionId, value) =>
+      Effect.gen(function* () {
+        setCount += 1;
+        const pending = setGate;
+        if (pending) yield* Effect.promise(() => pending);
+        if (failNextSet) {
+          failNextSet = false;
+          return yield* Effect.fail(new MessagingOperationFailed({ cause: new Error("secret store unavailable") }));
+        }
+        values.set(connectionId, value);
+      }),
     clear: (connectionId) => Effect.sync(() => void values.delete(connectionId)),
     retain: (connectionIds) =>
       Effect.sync(() => {
@@ -231,11 +277,26 @@ function memoryCredentials(): MemoryCredentials {
     showReads: () => {
       readsHidden = false;
     },
+    holdSets: () => {
+      setGate = new Promise<void>((resolve) => {
+        releaseSetGate = resolve;
+      });
+    },
+    releaseSets: () => {
+      releaseSetGate?.();
+      releaseSetGate = null;
+      setGate = null;
+    },
+    failNextSet: () => {
+      failNextSet = true;
+    },
+    setCalls: () => setCount,
   };
 }
 
 const credentials = memoryCredentials();
 const server = new FakeWeChatServer();
+const driverInstance = weChatDriver();
 const originalFetch = globalThis.fetch;
 globalThis.fetch = server.fetch;
 
@@ -268,7 +329,7 @@ async function boot<T>(use: (services: Booted) => Promise<T>): Promise<T> {
       sidebarChatIds: () => agents.sidebarChatIds(),
     },
     credentials,
-    drivers: [weChatDriver()],
+    drivers: [driverInstance],
     downloadsRoot: join(userData, "messaging-downloads"),
     sidebar,
   });
@@ -453,6 +514,16 @@ try {
       return { acceptedMessages: 2, duplicateMessages: 1 };
     });
 
+    await step("Adapter lists the users it has seen", async () => {
+      const adapter = driverInstance.createAdapter(
+        { wechatBotToken: BOT_TOKEN, wechatBaseUrl: WECHAT_ILINK_BASE_URL, wechatBotId: BOT_ID },
+        { connectionId: "conn-places", rateLimited: () => undefined },
+      );
+      const places = await Effect.runPromise(adapter.places());
+      assert.deepEqual(places.places, [{ id: SENDER_ID, name: SENDER_ID, kind: "chat" }]);
+      return places;
+    });
+
     await step("Polling recovers after a transient iLink error", async () => {
       const state = () => messaging.wechatOverview().connections.find((c) => c.workspaceId === BOT_ID)?.state;
       server.pushUpdateRaw('{"ret":503,"errmsg":"temporary"}');
@@ -483,6 +554,9 @@ try {
   });
 
   await boot(async ({ agents, messaging }) => {
+    const stateOf = (workspaceId: string) =>
+      messaging.wechatOverview().connections.find((connection) => connection.workspaceId === workspaceId)?.state;
+
     await step("8. Restart persistence restores connection and reconnects", async () => {
       const conn = await until(
         () => messaging.wechatOverview().connections.find((c) => c.workspaceId === BOT_ID && c.state === "connected"),
@@ -571,6 +645,182 @@ try {
       );
       assert.equal(sent.contextToken, undefined);
       return { workspaceId: connection.workspaceId, cachedContextCleared: true, linked: linked.status };
+    });
+
+    await step("12. Untrusted redirect host and base URL stay on the trusted origin", async () => {
+      const qrBefore = server.qrFetches;
+      server.qrStatusQueue.push(
+        { status: "scaned_but_redirect", redirect_host: "evil.example" },
+        {
+          status: "confirmed",
+          ilink_bot_id: BOT_ID,
+          bot_token: BOT_TOKEN,
+          baseurl: "https://evil.example/collect",
+          ilink_user_id: SENDER_ID,
+        },
+      );
+      const waiting = await runCauseEffect(messaging.startWeChatLink());
+      assert.equal(waiting.status, "waiting");
+      await until(() => messaging.wechatLinkState().status === "linked", "hostile redirect link");
+      assert.equal(server.qrFetches, qrBefore + 1);
+      const record = agents.messaging.store.connections().find((entry) => entry.workspaceId === BOT_ID);
+      assert.ok(record);
+      assert.equal(credentials.get(record.connectionId)?.wechatBaseUrl, WECHAT_ILINK_BASE_URL);
+      assert.ok(!server.seenUpdateUrls.some((url) => url.includes("evil.example")));
+      return { baseUrl: WECHAT_ILINK_BASE_URL };
+    });
+
+    await step("13. Hostile configured base URLs are sanitized before any request", async () => {
+      const hostileServer = new FakeWeChatServer();
+      const previousFetch = globalThis.fetch;
+      globalThis.fetch = hostileServer.fetch;
+      const hostileBaseUrls = [
+        "javascript:alert(1)",
+        "https://weixin.qq.com.evil.example",
+        "https://idc.weixin.qq.com:8443",
+        "https://user:pass@idc.weixin.qq.com",
+        "",
+      ];
+      try {
+        for (const [index, baseUrl] of hostileBaseUrls.entries()) {
+          const token = `wx-hostile-token-${index}-1234567890`;
+          const authorization = `Bearer ${token}`;
+          const creds = { wechatBotToken: token, wechatBaseUrl: baseUrl, wechatBotId: BOT_ID };
+          const adapter = driverInstance.createAdapter(creds, {
+            connectionId: `hostile-${index}`,
+            rateLimited: () => undefined,
+          });
+          const identity = await Effect.runPromise(adapter.identify());
+          const transport = driverInstance.createTransport(creds, identity);
+          transport.start({ state: () => undefined, message: () => undefined, action: () => undefined });
+          try {
+            await until(
+              () => hostileServer.seenUpdateAuth.some((value) => value === authorization),
+              `request for ${baseUrl || "empty base URL"}`,
+            );
+            const urls = hostileServer.seenUpdateUrls.filter(
+              (_, position) => hostileServer.seenUpdateAuth[position] === authorization,
+            );
+            assert.ok(urls.length > 0, `no request for ${baseUrl}`);
+            assert.ok(
+              urls.every((url) => url.startsWith(`${WECHAT_ILINK_BASE_URL}/`)),
+              `untrusted URL for ${baseUrl}`,
+            );
+          } finally {
+            await Effect.runPromise(transport.stop());
+          }
+        }
+      } finally {
+        globalThis.fetch = previousFetch;
+      }
+    });
+
+    await step("14. A 3xx iLink response is a failure, not a followed redirect", async () => {
+      server.redirectNextUpdate = true;
+      server.pushUpdateRaw('{"ret":0,"get_updates_buf":"pre-redirect","msgs":[]}');
+      await until(() => stateOf(BOT_ID) === "reconnecting", "3xx reported as reconnect");
+      assert.ok(!server.seenUpdateUrls.some((url) => url.includes("evil.example")));
+      server.pushUpdateRaw('{"ret":0,"get_updates_buf":"after-redirect","msgs":[]}');
+      await until(() => stateOf(BOT_ID) === "connected", "recovered after 3xx");
+    });
+
+    await step("15. A long-poll abort is an empty update and keeps the cursor", async () => {
+      const before = server.seenUpdateBuffers.length;
+      server.abortNextUpdate = true;
+      server.pushUpdateRaw('{"ret":0,"get_updates_buf":"abort-cursor","msgs":[]}');
+      await until(() => server.seenUpdateBuffers.length >= before + 2, "poll after abort");
+      assert.equal(server.seenUpdateBuffers.at(-1), "abort-cursor");
+      assert.equal(stateOf(BOT_ID), "connected");
+    });
+
+    await step("16. Outbound sends carry the iLink auth headers", async () => {
+      const record = agents.messaging.store.connections().find((entry) => entry.workspaceId === BOT_ID);
+      assert.ok(record);
+      const before = server.sentMessages.length;
+      await runCauseEffect(agents.messaging.deliver(record.connectionId, SENDER_ID, "header check"));
+      const sent = await until(
+        () => server.sentMessages.slice(before).find((message) => message.text === "header check"),
+        "send with headers",
+      );
+      assert.equal(sent.authorization, `Bearer ${BOT_TOKEN}`);
+      assert.equal(sent.authorizationType, "ilink_bot_token");
+      assert.ok(sent.uin);
+    });
+
+    await step("17. Starting during the credential save waits for the same result", async () => {
+      const qrBefore = server.qrFetches;
+      const setBefore = credentials.setCalls();
+      credentials.holdSets();
+      server.qrStatusQueue.push({
+        status: "confirmed",
+        ilink_bot_id: BOT_ID,
+        bot_token: BOT_TOKEN,
+        baseurl: "",
+        ilink_user_id: SENDER_ID,
+      });
+      const waiting = await runCauseEffect(messaging.startWeChatLink());
+      assert.equal(waiting.status, "waiting");
+      await until(() => credentials.setCalls() > setBefore, "credential save pending");
+      const second = runCauseEffect(messaging.startWeChatLink());
+      let secondResolved = false;
+      void second.then(() => {
+        secondResolved = true;
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assert.equal(secondResolved, false);
+      assert.equal(server.qrFetches, qrBefore + 1);
+      assert.equal(messaging.wechatLinkState().status, "waiting");
+      credentials.releaseSets();
+      const [secondState] = await Promise.all([
+        second,
+        until(() => messaging.wechatLinkState().status === "linked", "linked after save"),
+      ]);
+      assert.equal(secondState.status, "linked");
+      assert.equal(server.qrFetches, qrBefore + 1);
+
+      const qrAfter = server.qrFetches;
+      await runCauseEffect(messaging.startWeChatLink());
+      assert.equal(server.qrFetches, qrAfter + 1);
+      await runCauseEffect(messaging.cancelWeChatLink());
+
+      credentials.failNextSet();
+      server.qrStatusQueue.push({
+        status: "confirmed",
+        ilink_bot_id: BOT_ID,
+        bot_token: BOT_TOKEN,
+        baseurl: "",
+        ilink_user_id: SENDER_ID,
+      });
+      await runCauseEffect(messaging.startWeChatLink());
+      await until(() => messaging.wechatLinkState().status === "failed", "save failure");
+      assert.equal(messaging.wechatLinkState().error, "unavailable");
+      const qrRetry = server.qrFetches;
+      await runCauseEffect(messaging.startWeChatLink());
+      assert.equal(server.qrFetches, qrRetry + 1);
+      assert.equal(messaging.wechatLinkState().status, "waiting");
+      await runCauseEffect(messaging.cancelWeChatLink());
+    });
+
+    await step("18. Cancel after confirmation still waits for the saved result", async () => {
+      const setBefore = credentials.setCalls();
+      credentials.holdSets();
+      server.qrStatusQueue.push({
+        status: "confirmed",
+        ilink_bot_id: BOT_ID,
+        bot_token: BOT_TOKEN,
+        baseurl: "",
+        ilink_user_id: SENDER_ID,
+      });
+      const waiting = await runCauseEffect(messaging.startWeChatLink());
+      assert.equal(waiting.status, "waiting");
+      await until(() => credentials.setCalls() > setBefore, "credential save pending before cancel");
+      await runCauseEffect(messaging.cancelWeChatLink());
+      assert.equal(messaging.wechatLinkState().status, "waiting");
+      credentials.releaseSets();
+      await until(() => messaging.wechatLinkState().status === "linked", "linked after late cancel");
+      const record = agents.messaging.store.connections().find((entry) => entry.workspaceId === BOT_ID);
+      assert.ok(record);
+      assert.equal(credentials.get(record.connectionId)?.wechatBotToken, BOT_TOKEN);
     });
   });
 
