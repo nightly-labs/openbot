@@ -7838,6 +7838,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         }
       }
     }
+    if (!mayStop && this.#turn.turnClient(turnId)?.running === false && this.#stopEndsTurnLocally(agentId, turnId)) {
+      logger.warn("Stop found a chat turn whose provider process has exited. It ends as interrupted.", {
+        agentId,
+        turnId,
+      });
+      const ownerThreadId = executionThreadId ?? this.#conversation.snapshotWithTurn(agentId, turnId)?.threadId ?? null;
+      yield* this.#turn.settleOrphanedTurn(agentId, ownerThreadId, turnId, "interrupted");
+      return true;
+    }
     const client = yield* lifecycleStep("find interrupt provider", () =>
       this.#providers.requireReadyClientForAgent(agent),
     );
@@ -7847,7 +7856,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (mayStop && (!snapshot || !mayStop())) return false;
     if (!executionThreadId && !snapshot) return false;
     const targetThreadId = executionThreadId ?? snapshot?.threadId;
-    const session = this.#runningSession(agent, targetThreadId);
+    const session = this.#runningSession(agent, targetThreadId) ?? this.#turn.turnSession(turnId);
     if (!session) return false;
     this.#images.interrupt(agentId, session, turnId);
     const response = yield* client
@@ -7855,15 +7864,27 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       .pipe(
         Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "interrupt turn", cause: failure.cause })),
       );
-    if (!mayStop && response.turnActive === false && this.#turnRunsOnlyInSnapshot(agentId, turnId)) {
-      logger.warn("Stop found a chat turn that its provider does not run. It ends as interrupted.", {
-        agentId,
-        turnId,
-      });
-      yield* this.#turn.settleOrphanedTurn(agentId, targetThreadId ?? null, turnId, "interrupted");
+    if (!mayStop && response.turnActive === false) {
+      const pendingEvents = this.#notificationQueues.get(client)?.get(session);
+      if (pendingEvents) yield* Deferred.await(pendingEvents.tail);
+      if ((this.#turn.turnSession(turnId) ?? session) === session && this.#stopEndsTurnLocally(agentId, turnId)) {
+        logger.warn("Stop found a chat turn that its provider does not run. It ends as interrupted.", {
+          agentId,
+          turnId,
+        });
+        yield* this.#turn.settleOrphanedTurn(agentId, targetThreadId ?? null, turnId, "interrupted");
+      }
     }
     return true;
   }, Effect.uninterruptible);
+
+  #stopEndsTurnLocally(agentId: string, turnId: string): boolean {
+    return (
+      !this.#turn.isCompleting(turnId) &&
+      !this.#turn.hasEnded(turnId) &&
+      (this.#turn.turnStartedAt(turnId) !== null || this.#conversation.snapshotWithTurn(agentId, turnId) !== undefined)
+    );
+  }
 
   #turnRunsOnlyInSnapshot(agentId: string, turnId: string): boolean {
     return (

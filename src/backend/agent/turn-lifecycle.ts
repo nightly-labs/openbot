@@ -617,6 +617,10 @@ export class TurnLifecycle {
     return this.#runningTurns.get(turnId)?.threadId;
   }
 
+  turnClient(turnId: string): AgentClient | undefined {
+    return this.#runningTurns.get(turnId)?.client;
+  }
+
   startedTask(turnId: string): void {
     if (this.#runningTurns.has(turnId)) this.#taskStartTurns.add(turnId);
   }
