@@ -158,9 +158,13 @@ function CreditActivityRow({
       case "purchase":
         return t("mobile.settings.credits.activity.bought");
       case "free":
-        return t("mobile.settings.credits.activity.free");
+        return item.source === "license"
+          ? t("mobile.settings.credits.activity.license")
+          : t("mobile.settings.credits.activity.free");
       case "expired":
-        return t("mobile.settings.credits.activity.expired");
+        return item.source === "license"
+          ? t("mobile.settings.credits.activity.licenseExpired")
+          : t("mobile.settings.credits.activity.expired");
       case "refund":
         return t("mobile.settings.credits.activity.refund");
       case "move":

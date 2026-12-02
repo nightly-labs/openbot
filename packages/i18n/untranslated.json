@@ -5096,6 +5096,38 @@
     "tr",
     "zh"
   ],
+  "mobile.settings.credits.activity.license": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "tr",
+    "zh"
+  ],
+  "mobile.settings.credits.activity.licenseExpired": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "tr",
+    "zh"
+  ],
   "mobile.settings.credits.activity.line": [
     "ar",
     "de",

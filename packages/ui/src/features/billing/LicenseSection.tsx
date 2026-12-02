@@ -663,7 +663,9 @@ function BuyLicenseDialog(props: {
                   </Show>
                 </dd>
               </div>
-              <LicenseCreditsLine tier={order().tier} users={order().users} />
+              <Show when={!trialEnd()}>
+                <LicenseCreditsLine tier={order().tier} users={order().users} />
+              </Show>
               <Show when={trialEnd()}>
                 {(end) => (
                   <div>
@@ -686,7 +688,12 @@ function BuyLicenseDialog(props: {
   );
 }
 
-function Quote(props: { plan: LicensePlan; users: number; currency: BillingCurrency }): JSX.Element {
+function Quote(props: {
+  plan: LicensePlan;
+  users: number;
+  currency: BillingCurrency;
+  withCredits: boolean;
+}): JSX.Element {
   const { t, format } = useText();
   const included = () => licenseIncludedUsers(props.plan.tier);
   const extra = () => props.users - included();
@@ -707,7 +714,9 @@ function Quote(props: { plan: LicensePlan; users: number; currency: BillingCurre
             <dd>{money(extra() * price().extraUser)}</dd>
           </div>
         </Show>
-        <LicenseCreditsLine tier={props.plan.tier} users={props.users} />
+        <Show when={props.withCredits}>
+          <LicenseCreditsLine tier={props.plan.tier} users={props.users} />
+        </Show>
       </dl>
       <p class="billing-license-total">
         <span class="billing-license-total-amount">
@@ -795,7 +804,12 @@ function ChangeUsersDialog(props: {
             </div>
           }
         >
-          <Quote plan={licensePlanOf(props.license)} users={users()} currency={props.license.currency} />
+          <Quote
+            plan={licensePlanOf(props.license)}
+            users={users()}
+            currency={props.license.currency}
+            withCredits={props.license.status === "active"}
+          />
           <Show when={users() !== props.license.users}>
             <Text variant="caption" tone="muted">
               <Switch>
@@ -867,7 +881,12 @@ function ChangePlanDialog(props: {
           formatValue={(value) => format.number(value)}
           onChange={setUsers}
         />
-        <Quote plan={plan()} users={users()} currency={props.license.currency} />
+        <Quote
+          plan={plan()}
+          users={users()}
+          currency={props.license.currency}
+          withCredits={props.license.status === "active"}
+        />
         <Text variant="caption" tone="muted">
           {t("billing.license.plan.charge")}
         </Text>
