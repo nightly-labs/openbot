@@ -242,6 +242,10 @@ const turn = (message) => {
     result({ is_error: true, result: ${JSON.stringify(REFUSED_REQUEST)} });
     return;
   }
+  if (input.includes("silent-answer") && model === ${JSON.stringify(PRIMARY)}) {
+    result({ is_error: false, result: "" });
+    return;
+  }
   if (fails) {
     if (acts) assistant("Partial answer.");
     result({ is_error: true, result: drops ? ${JSON.stringify(CONNECTION_ERROR)} : ${JSON.stringify(PROVIDER_ERROR)} });
@@ -1116,13 +1120,14 @@ try {
     return { ran: ran.map((turn) => turn.model) };
   });
 
-  await check("an agent that moves because another agent failed gets no error of that agent", async () => {
+  await check("an agent stays on its own model after another agent's per-turn error", async () => {
     const failer = await withBackup("Failer");
     const follower = await withBackup("Follower");
     const since = events.length;
     failing([PRIMARY]);
     const moved = await send(failer.id, "work");
     assert.equal(moved.status, "completed", `The message completes: ${moved.error}`);
+    assert.equal(agentOf(failer.id).model, BACKUP, "The failed message moves its agent to the backup.");
     failing([]);
     const before = turns().length;
     const followed = await send(follower.id, "work");
@@ -1131,14 +1136,92 @@ try {
       turns()
         .slice(before)
         .map((turn) => turn.model),
-      [BACKUP],
-      "The other agent runs on its backup during the hold.",
+      [PRIMARY],
+      "The other agent runs on its own model.",
     );
-    assert.equal(agentOf(follower.id).model, BACKUP, "The other agent is on its backup model.");
+    assert.equal(agentOf(follower.id).model, PRIMARY, "The other agent stays on its own model.");
+    assert.deepEqual(
+      await markers(follower.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]),
+      [],
+      "The other agent shows no switch note.",
+    );
+    const next = turns().length;
+    const returned = await send(failer.id, "work");
+    assert.equal(returned.status, "completed", `The message completes: ${returned.error}`);
+    assert.deepEqual(
+      turns()
+        .slice(next)
+        .map((turn) => turn.model),
+      [PRIMARY],
+      "The next message of the failed agent runs on its own model.",
+    );
     assert.equal(switchErrorsFor(failer.id, since).length, 1, "The failed agent sends its error for the toast.");
     assert.deepEqual(switchErrorsFor(follower.id, since), [], "The other agent gets no error of the failed agent.");
     await restart();
     return { failer: switchErrorsFor(failer.id, since), follower: switchErrorsFor(follower.id, since) };
+  });
+
+  await check("an account error moves the other agents too", async () => {
+    const refuser = await withBackup("Refuser");
+    const sharer = await withBackup("Sharer");
+    const moved = await send(refuser.id, "refused-key");
+    assert.equal(moved.status, "completed", `The message completes: ${moved.error}`);
+    const before = turns().length;
+    const followed = await send(sharer.id, "work");
+    assert.equal(followed.status, "completed", `The message completes: ${followed.error}`);
+    assert.deepEqual(
+      turns()
+        .slice(before)
+        .map((turn) => turn.model),
+      [BACKUP],
+      "The other agent runs on its backup during the hold.",
+    );
+    await restart();
+    return { model: agentOf(sharer.id).model };
+  });
+
+  await check("a second per-turn error keeps the agent on its backup", async () => {
+    const repeater = await withBackup("Repeater");
+    failing([PRIMARY]);
+    await send(repeater.id, "work");
+    const before = turns().length;
+    await send(repeater.id, "work");
+    const second = await send(repeater.id, "work");
+    assert.equal(second.status, "completed", `The message completes: ${second.error}`);
+    const ran = turns()
+      .slice(before)
+      .map((turn) => turn.model);
+    assert.deepEqual(ran, [PRIMARY, BACKUP, BACKUP], "After a second error, the agent stays on its backup.");
+    assert.equal(agentOf(repeater.id).model, BACKUP, "The agent is on its backup model.");
+    failing([]);
+    await restart();
+    return { ran };
+  });
+
+  await check("a turn with no answer moves the agent with its own note", async () => {
+    const silent = await withBackup("Silent");
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(silent.id, "silent-answer");
+    assert.equal(outcome.status, "completed", `The message completes: ${outcome.error}`);
+    const ran = turns()
+      .slice(before)
+      .map((turn) => turn.model);
+    assert.deepEqual(ran, [PRIMARY, BACKUP], "The message ran on the own model, then on the backup.");
+    const notes = await markers(silent.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
+    assert.deepEqual(
+      notes,
+      [
+        sourceText("status.agent.modelSwitchedForNoAnswer", {
+          previous: modelName(PRIMARY),
+          model: modelName(BACKUP),
+        }),
+      ],
+      "The note says that the model gave no answer.",
+    );
+    assert.equal(switchErrorsFor(silent.id, since).length, 1, "The agent sends the reason for the toast.");
+    await restart();
+    return { ran, notes };
   });
 
   await check("a thread turn moves to the backup model", async () => {
