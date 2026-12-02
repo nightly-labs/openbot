@@ -19,7 +19,7 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createStore, Show } from "solid-js";
 import { McpRelaySignIn } from "./McpRelaySignIn";
 import { McpSignInAppSection } from "./McpSignInAppSection";
-import { asksForSignIn, type McpServerTools, type SettledTest, useMcpRuns } from "./mcp-server-tools";
+import { asksForSignIn, type McpServerTools, type SettledTest, takesKeyOnly, useMcpRuns } from "./mcp-server-tools";
 import {
   type McpServerConfig,
   type McpTestState,
@@ -251,7 +251,11 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
                 </Show>
               </ItemContent>
               <ItemActions>
-                <Show when={runs.canSignIn(server()) && !waiting() && !noSignInNeeded()}>
+                <Show
+                  when={
+                    runs.canSignIn(server()) && !waiting() && !noSignInNeeded() && (signedIn() || !takesKeyOnly(test()))
+                  }
+                >
                   <Show
                     when={signedIn() && !asksForSignIn(test() ?? { status: "testing" })}
                     fallback={

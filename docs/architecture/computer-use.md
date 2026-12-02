@@ -99,7 +99,7 @@ session is live. When the agent has named no window yet, no rim shows. OpenBot n
 front window as a guess: on a shared desktop that is often the user's own window, also on another
 display (#17288).
 
-On macOS, driver 0.52.9 keeps no screenshot frame after a read that ends in
+On macOS, drivers 0.52.9 and 0.69.1 keep no screenshot frame after a read that ends in
 `ax_window_unresolved`: the window exists, but no accessibility window claims it, as with Premiere
 Pro. Every pixel action on that window is then refused as `window_never_read`, also in the
 foreground, and a new full read does the same again (#14480, upstream trycua/cua#6755). A
@@ -107,7 +107,7 @@ screenshot-only read (`include_accessibility_tree: false`, `include_screenshot: 
 accessibility result to fail, so the driver keeps its frame. The agent instructions name that read
 on macOS. When a driver release with trycua/cua#8117 is pinned, the rule can go.
 
-Driver 0.52.9 reads an empty `screenshot_out_file` as a file path: `get_window_state` then takes a
+Drivers 0.52.9 and 0.69.1 read an empty `screenshot_out_file` as a file path: `get_window_state` then takes a
 screenshot also with `include_screenshot: false`, fails to write the PNG to `""`, and fails the
 whole read, accessibility tree included (#18369). Some models send `""` for each optional string. So
 the tap reads every request line on every platform and removes `screenshot_out_file` when it is
@@ -118,7 +118,7 @@ is. When a driver release reads an empty path as no path, the rewrite can go.
 On a Linux desktop where the driver uses its X11 routes (an X11 session, or XWayland without
 `CUA_DRIVER_RS_ENABLE_WAYLAND`) and no separate agent display is set, the tap sends every input
 call in the foreground. Background input on X11 adds an XInput2 master pointer and keyboard that
-driver 0.52.9 keeps until the X server exits, and while it exists Chromium and Electron windows,
+drivers 0.52.9 and 0.69.1 keep until the X server exits, and while it exists Chromium and Electron windows,
 OpenBot included, get no keys from the user's keyboard (#15359, upstream trycua/cua#7930). The tap
 reads which tools take `delivery_mode` from the tool list, sets `delivery_mode: "foreground"` on
 calls to those tools and on each `run_steps` step that names a mode, and leaves a request line that
@@ -129,7 +129,7 @@ runs the real driver behind the tap on Xvfb and checks that typed text reaches a
 and that no extra master device appears. When a driver release fixes trycua/cua#7930, the rewrite
 can go.
 
-iPhone Mirroring (`com.apple.ScreenContinuity`) drops the window routes of driver 0.52.9 on macOS 26,
+iPhone Mirroring (`com.apple.ScreenContinuity`) drops the window routes of drivers 0.52.9 and 0.69.1 on macOS 26,
 and the driver answers `unverifiable` (#14837). A background click stamps the screen point, which
 the mirror does not map to the phone (upstream trycua/cua#4920; #5492 changes this only on macOS 27).
 A foreground window click is posted to the pid, and the mirror takes no pid-posted tap. Only the

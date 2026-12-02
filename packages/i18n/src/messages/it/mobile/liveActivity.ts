@@ -47,4 +47,8 @@ export const messages = {
   "mobile.liveActivity.island.approvalCommand": "Comando da controllare",
   "mobile.liveActivity.island.approvalFileChange": "Modifiche ai file da controllare",
   "mobile.liveActivity.island.approvalPermissions": "Permessi da controllare",
+  "mobile.liveActivity.androidChannel": "Aggiornamenti live",
+  "mobile.liveActivity.voiceCall.mute": "Silenzia",
+  "mobile.liveActivity.voiceCall.unmute": "Riattiva",
+  "mobile.liveActivity.voiceCall.end": "Termina",
 } as const satisfies PartialTranslation<typeof source>;
