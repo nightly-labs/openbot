@@ -719,6 +719,7 @@ function ServerSettings() {
     const local = server.kind === "local";
     if (!server.active || (!local && server.id !== providerAdminServerId())) return undefined;
     const endpoints = local ? localEndpoints : hostCustomProviders;
+    const refreshEndpoints = () => void endpoints.refreshCustomProviders().catch(() => undefined);
     const detectionOf = () => (local ? detection : hostDetection());
     return {
       get defaultProvider() {
@@ -840,12 +841,13 @@ function ServerSettings() {
       get onShown() {
         const store = detectionOf();
         const readsUse = !local && server.id === providerUseServerId();
-        if (!store && !readsUse) return undefined;
         return () => {
+          refreshEndpoints();
           if (store) void store.scan();
           if (readsUse) refreshHostProviderUse();
         };
       },
+      refreshCustomProviders: refreshEndpoints,
     };
   };
 

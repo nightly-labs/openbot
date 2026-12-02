@@ -21,6 +21,7 @@ export const messages = {
   "email.place.inbox": "Recibidos",
   "email.place.unread": "No leídos",
   "email.place.starred": "Destacados",
+  "email.place.drafts": "Borradores",
   "email.place.sent": "Enviados",
   "email.place.archive": "Archivo",
   "email.place.folder": "Carpeta",
@@ -157,6 +158,9 @@ export const messages = {
   "email.compose.cleanFailed": "No se pudo pulir el dictado.",
   "email.compose.send": "Enviar",
   "email.compose.sent": "Enviado",
+  "email.compose.saving": "Guardando…",
+  "email.compose.saved": "Borrador guardado",
+  "email.compose.saveFailed": "Borrador no guardado",
   "email.compose.failed": "No se pudo enviar el correo.",
 
   "email.connect.title": "Conectar una cuenta de correo",

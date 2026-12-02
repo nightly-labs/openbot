@@ -233,6 +233,7 @@ import {
 import {
   templateAvailable,
   templateClip,
+  templateStartsByItself,
   WORKFLOW_TEMPLATES,
   WorkflowStart,
   type WorkflowTemplate,
@@ -273,7 +274,7 @@ export interface WorkflowCanvasProps {
   onSelect: (workflowId: string) => void;
   onCreate: (input: { title: string; graph?: WorkflowGraph; paused?: true }) => Promise<boolean>;
   onRename: (workflowId: string, title: string) => void;
-  onSetPaused?: ((workflowId: string, paused: boolean) => void) | undefined;
+  onSetPaused?: ((workflowId: string, paused: boolean) => Promise<boolean>) | undefined;
   onExport?: ((workflowId: string) => Promise<WorkflowFileSaveResult>) | undefined;
   onDelete: (workflowId: string) => Promise<unknown>;
   tabs?: WorkflowCanvasTabs | undefined;
@@ -1233,7 +1234,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         graph: liveCanvas ? graphFromSnapshot(liveCanvas) : graph(),
         ...(props.onSetPaused ? { paused: true } : {}),
       });
-    else if (action === "pause" || action === "resume") props.onSetPaused?.(openId(), action === "pause");
+    else if (action === "pause" || action === "resume") void props.onSetPaused?.(openId(), action === "pause");
     else if (action === "export") exportWorkflow();
     else if (action === "import") importInput?.click();
     else if (action === "delete") deleteWorkflow();
@@ -1363,7 +1364,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   const switcherPaused = () => (props.onSetPaused ? paused() : undefined);
   const resumeAction = () => {
     const setPaused = props.readOnly ? undefined : props.onSetPaused;
-    return setPaused && (() => setPaused(openId(), false));
+    return setPaused && (() => void setPaused(openId(), false));
   };
   const switcherFolders = () =>
     props.folders && props.onFolderAction
@@ -1906,8 +1907,26 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   const starting = () =>
     live().length === 0 && strokes().length === 0 && !frozen() && !props.opening && blankFor() !== openId();
   const templateHost = () => ({ t, features: props.features, catalogs: props.catalogs });
-  const templates = createMemo(() => WORKFLOW_TEMPLATES.filter((choice) => templateAvailable(choice, templateHost())));
-  const startFromTemplate = (choice: WorkflowTemplate) => {
+  const templates = createMemo(() =>
+    WORKFLOW_TEMPLATES.filter(
+      (choice) =>
+        templateAvailable(choice, templateHost()) &&
+        (props.onSetPaused !== undefined || !templateStartsByItself(choice)),
+    ),
+  );
+  const [placingTemplate, setPlacingTemplate] = createSignal(false);
+  const pausedForTemplate = async (choice: WorkflowTemplate) => {
+    if (!templateStartsByItself(choice) || paused()) return true;
+    return (await props.onSetPaused?.(openId(), true)) ?? false;
+  };
+  const startFromTemplate = async (choice: WorkflowTemplate) => {
+    if (placingTemplate()) return;
+    const workflowId = openId();
+    setPlacingTemplate(true);
+    const ready = await pausedForTemplate(choice).finally(() => setPlacingTemplate(false));
+    if (ready && workflowId === openId() && starting()) placeTemplate(choice);
+  };
+  const placeTemplate = (choice: WorkflowTemplate) => {
     const template = templateClip(choice, templateHost());
     place(
       {
@@ -4122,7 +4141,11 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           </div>
         </Show>
         <Show when={starting()}>
-          <WorkflowStart templates={templates()} onTemplate={startFromTemplate} onBlank={() => setBlankFor(openId())} />
+          <WorkflowStart
+            templates={templates()}
+            onTemplate={(choice) => void startFromTemplate(choice)}
+            onBlank={() => setBlankFor(openId())}
+          />
         </Show>
         <Show when={props.frame === "window"}>{corner()}</Show>
         <Show when={props.onExport && !props.readOnly}>
