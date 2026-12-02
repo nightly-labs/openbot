@@ -841,7 +841,12 @@ export function createComposerActions(deps: ComposerActionsDeps) {
 
   function welcomeRuns(target: ConversationTarget): boolean {
     const queue = deps.props.queue;
-    return targetShown(target) && queue?.welcome === true && queue.agentId === target.agentId;
+    return (
+      targetShown(target) &&
+      Boolean(deps.props.activeTurnId) &&
+      queue?.welcome === true &&
+      queue.agentId === target.agentId
+    );
   }
 
   function sendWaits(target: ConversationTarget): boolean {
