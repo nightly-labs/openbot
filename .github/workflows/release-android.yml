@@ -21,6 +21,10 @@ on:
         description: Upload to Google Play. Clear it to only build the signed AAB.
         type: boolean
         default: true
+      wear:
+        description: Also build the Wear OS app and upload it to the Wear OS track. Add the Wear OS form factor in Play Console first.
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -144,6 +148,26 @@ jobs:
             --platform android --profile production --local --non-interactive \
             --output "$AAB_PATH"
 
+      - name: Build production Wear OS on this runner
+        if: inputs.wear
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          echo "WEAR_AAB_PATH=$RUNNER_TEMP/openbot-wear.aab" >> "$GITHUB_ENV"
+          bunx eas-cli@24.1.2 build \
+            --platform android --profile wear-production --local --non-interactive \
+            --output "$RUNNER_TEMP/openbot-wear.aab"
+
+      - name: Save signed Wear OS AAB
+        if: inputs.wear
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: android-wear-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.WEAR_AAB_PATH }}
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Save signed AAB
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -168,6 +192,16 @@ jobs:
           PLAY_TRACK: ${{ inputs.track }}
           PLAY_RELEASE_STATUS: ${{ inputs.release_status }}
         run: fastlane android play
+
+      - name: Upload Wear OS to Google Play
+        if: inputs.upload && inputs.wear
+        working-directory: apps/mobile
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY }}
+          AAB_PATH: ${{ env.WEAR_AAB_PATH }}
+          PLAY_TRACK: ${{ inputs.track }}
+          PLAY_RELEASE_STATUS: ${{ inputs.release_status }}
+        run: fastlane android wear
 
       - name: Summarize release
         shell: bash

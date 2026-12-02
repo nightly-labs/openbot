@@ -24,6 +24,7 @@ import {
   Rows2,
   Settings,
   SquareArrowOutUpRight,
+  SquareTerminal,
   Tabs,
   Trash2,
   Ungroup,
@@ -38,10 +39,19 @@ import { ComputerIcon } from "@openbot/ui/features/conversation/ConversationIcon
 import { TabShape } from "@openbot/ui/features/conversation/TabShape";
 import { type ThreadItem, threadBusy } from "@openbot/ui/features/conversation/threads/thread-types";
 import { type TextValue, useText } from "@openbot/ui/text";
-import type { JSX } from "@solidjs/web";
+import { type JSX, Portal } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, flush, onSettled, Show, untrack } from "solid-js";
 import { createTabRow } from "../../components/createTabRow";
 import { useBrowserPageCover } from "../browser/browser-page-cover";
+import {
+  carriedPaneTab,
+  type PaneTabArea,
+  type PaneTabBox,
+  type PaneTabDrop,
+  type PaneTabZone,
+  type SidePanelPaneDrag,
+  setCarriedPaneTab,
+} from "./pane-tab-drag";
 import { ThreadStatusText, ThreadTabIcon, threadAttention } from "./threads/ThreadStatusMark";
 import { ThreadTabGhost } from "./threads/ThreadTabGhost";
 import { carriedThreadTab, setCarriedThreadTab, swallowNextClick } from "./threads/thread-tab-drag";
@@ -76,6 +86,7 @@ const SIDE_PANEL_PANES = {
   browser: { label: "conversation.sidePanel.pane.browser", icon: () => <ComputerIcon /> },
   files: { label: "conversation.sidePanel.pane.files", icon: () => <Folder aria-hidden="true" /> },
   threads: { label: "conversation.sidePanel.pane.threads", icon: () => <MessagesSquare aria-hidden="true" /> },
+  terminal: { label: "conversation.sidePanel.pane.terminal", icon: () => <SquareTerminal aria-hidden="true" /> },
   settings: { label: "conversation.sidePanel.pane.settings", icon: () => <Settings aria-hidden="true" /> },
   question: {
     label: "conversation.sidePanel.pane.question",
@@ -98,6 +109,56 @@ export function isSidePanelPane(value: string): value is SidePanelPane {
   return Object.hasOwn(SIDE_PANEL_PANES, value);
 }
 
+export type { PaneTabArea, PaneTabDrop, SidePanelPaneDrag };
+
+function tabPane(tab: HTMLElement): SidePanelPane | null {
+  if (tab.dataset.pageId !== undefined) return "browser";
+  const value = tab.dataset.value;
+  return value && isSidePanelPane(value) ? value : null;
+}
+
+function paneBefore(strip: Element, pane: SidePanelPane, x: number): SidePanelPane | null {
+  const rightToLeft = getComputedStyle(strip).direction === "rtl";
+  const tabs = [...strip.querySelectorAll<HTMLElement>(".side-panel-pane-tab, .side-panel-page-tab")];
+  for (const tab of tabs) {
+    const other = tabPane(tab);
+    if (!other || other === pane) continue;
+    const box = tab.getBoundingClientRect();
+    const middle = box.left + box.width / 2;
+    if (rightToLeft ? x > middle : x < middle) return other;
+  }
+  return null;
+}
+
+function paneTabDropAt(drag: SidePanelPaneDrag, pane: SidePanelPane, x: number, y: number): PaneTabDrop | null {
+  const canSplit = drag.canSplit(pane);
+  for (const area of drag.areas()) {
+    const strip = area.strip.getBoundingClientRect();
+    if (x < strip.left || x > strip.right || y < strip.top || y > area.bottom) continue;
+    const own = area.group === drag.group;
+    if (y <= strip.bottom) {
+      const box = own
+        ? null
+        : { left: strip.left, top: strip.bottom, width: strip.width, height: area.bottom - strip.bottom };
+      return { group: area.group, zone: "into", before: paneBefore(area.strip, pane, x), box };
+    }
+    const height = area.bottom - strip.bottom;
+    const half = { left: strip.left, width: strip.width, height: height / 2 };
+    if (canSplit && area.canSplitAbove && y < strip.bottom + height / 3)
+      return { group: area.group, zone: "above", before: null, box: { ...half, top: strip.bottom } };
+    if (canSplit && y > area.bottom - height / 3)
+      return { group: area.group, zone: "below", before: null, box: { ...half, top: strip.bottom + height / 2 } };
+    if (own) return null;
+    return {
+      group: area.group,
+      zone: "into",
+      before: null,
+      box: { left: strip.left, top: strip.bottom, width: strip.width, height },
+    };
+  }
+  return null;
+}
+
 function inPaneOrder(available: readonly SidePanelPane[]): SidePanelPane[] {
   return Object.keys(SIDE_PANEL_PANES)
     .filter(isSidePanelPane)
@@ -106,6 +167,53 @@ function inPaneOrder(available: readonly SidePanelPane[]): SidePanelPane[] {
 
 function PaneIcon(props: { pane: SidePanelPane }): JSX.Element {
   return SIDE_PANEL_PANES[props.pane].icon();
+}
+
+const PANE_DROP_TEXT = {
+  above: "conversation.sidePanel.splitUp",
+  below: "conversation.sidePanel.splitDown",
+  into: "conversation.sidePanel.moveHere",
+} as const satisfies Record<PaneTabZone, AppTextKey>;
+
+function boxStyle(box: PaneTabBox): string {
+  return `--pane-drop-left: ${box.left}px; --pane-drop-top: ${box.top}px; --pane-drop-width: ${box.width}px; --pane-drop-height: ${box.height}px;`;
+}
+
+function PaneTabCarry(props: { group: number; label: (pane: SidePanelPane) => string }): JSX.Element {
+  const { t } = useText();
+  const carried = () => {
+    const carry = carriedPaneTab();
+    return carry?.from === props.group ? carry : undefined;
+  };
+  return (
+    <Show when={carried()}>
+      {(carry) => (
+        <Portal>
+          <Show when={carry().drop}>
+            {(drop) => (
+              <Show when={drop().box}>
+                {(box) => (
+                  <div class="side-panel-pane-drop" style={boxStyle(box())} aria-hidden="true">
+                    {t(PANE_DROP_TEXT[drop().zone])}
+                  </div>
+                )}
+              </Show>
+            )}
+          </Show>
+          <div
+            class="side-panel-tab thread-tab-ghost"
+            style={`left: ${carry().x}px; top: ${carry().y}px;`}
+            aria-hidden="true"
+          >
+            <span class="side-panel-tab-icon">
+              <PaneIcon pane={carry().pane} />
+            </span>
+            <span class="side-panel-tab-label">{props.label(carry().pane)}</span>
+          </div>
+        </Portal>
+      )}
+    </Show>
+  );
 }
 
 function PaneBadge(props: { badge: SidePanelPaneBadge | undefined }) {
@@ -213,6 +321,7 @@ export interface SidePanelHeaderProps {
   onMove?: ((pane: SidePanelPane, move: SidePanelMove) => void) | undefined;
   windows?: Partial<Record<SidePanelPane, () => void>> | undefined;
   onCloseGroup?: (() => void) | undefined;
+  paneDrag?: SidePanelPaneDrag | undefined;
 }
 
 export interface SidePanelFileTab {
@@ -276,6 +385,8 @@ interface TabHold {
   group: TabGroup;
   id: string;
   thread: ThreadItem | null;
+  pane: SidePanelPane | null;
+  drop: PaneTabDrop | null;
   pointerId: number;
   startX: number;
   startY: number;
@@ -292,6 +403,7 @@ const TAB_GROUPS = {
   thread: { selector: ":scope > .side-panel-thread-tab", id: (tab: HTMLElement) => tab.dataset.threadId },
   file: { selector: ":scope > .side-panel-file-tab", id: (tab: HTMLElement) => tab.dataset.fileKey },
   page: { selector: ":scope > .side-panel-page-tab", id: (tab: HTMLElement) => tab.dataset.pageId },
+  pane: { selector: ":scope > .side-panel-pane-tab", id: (tab: HTMLElement) => tab.dataset.value },
 } as const;
 type TabGroup = keyof typeof TAB_GROUPS;
 
@@ -760,6 +872,25 @@ function SidePanelTabRow(
         item.tab.style.transform = shift === 0 ? "" : `translateX(${shift}px)`;
       });
     };
+    const movePaneInRow = (current: TabHold, index: number) => {
+      const drag = props.paneDrag;
+      if (!drag || !current.pane) return;
+      const others = groupTabs("pane")
+        .map((tab) => tab.dataset.value)
+        .filter(
+          (value): value is SidePanelPane => value !== current.pane && value !== undefined && isSidePanelPane(value),
+        );
+      drag.onDrop(current.pane, { group: drag.group, zone: "into", before: others[index] ?? null, box: null });
+    };
+    const carryPane = (current: TabHold, x: number, y: number) => {
+      const drag = props.paneDrag;
+      if (!drag || !current.pane) return false;
+      current.drop = paneTabDropAt(drag, current.pane, x, y);
+      const inRow = current.drop?.group === drag.group && current.drop.box === null;
+      current.away = !inRow;
+      setCarriedPaneTab(inRow ? null : { pane: current.pane, from: drag.group, x, y, drop: current.drop });
+      return true;
+    };
     const reorder = (current: TabHold, index: number) => {
       const focused = element.contains(document.activeElement) ? document.activeElement : null;
       const before = new Map(groupTabs(current.group).map((tab) => [tab, tab.getBoundingClientRect().left]));
@@ -769,6 +900,7 @@ function SidePanelTabRow(
       }
       if (current.group === "thread") props.threads?.onMove(current.id, index);
       else if (current.group === "page") props.browsers?.onMove(current.id, index);
+      else if (current.group === "pane") movePaneInRow(current, index);
       else props.files?.onMove(current.id, index);
       flush();
       if (focused instanceof HTMLElement && focused !== document.activeElement) focused.focus({ preventScroll: true });
@@ -801,7 +933,8 @@ function SidePanelTabRow(
         element.setAttribute("data-dragging", "");
         current.frame = requestAnimationFrame(edgeScroll);
       }
-      current.away = overChat(event.clientX, current.rightToLeft);
+      if (!carryPane(current, event.clientX, event.clientY))
+        current.away = overChat(event.clientX, current.rightToLeft);
       tabOf(current)?.setAttribute("data-dragged", current.away ? "away" : "");
       if (current.away) {
         clearShifts(current.group);
@@ -828,12 +961,14 @@ function SidePanelTabRow(
       element.removeAttribute("data-dragging");
       tabOf(current)?.removeAttribute("data-dragged");
       if (current.thread) setCarriedThreadTab(null);
+      if (current.pane) setCarriedPaneTab(null);
       swallowNextClick();
       if (event.type === "pointercancel") {
         clearShifts(current.group);
       } else if (current.away) {
         clearShifts(current.group);
         if (current.thread) props.threads?.onToChat(current.id);
+        if (current.pane && current.drop) props.paneDrag?.onDrop(current.pane, current.drop);
       } else {
         reorder(current, current.target);
       }
@@ -844,19 +979,25 @@ function SidePanelTabRow(
       const threadId = event.target.closest<HTMLElement>(".side-panel-thread-tab")?.dataset.threadId;
       const fileKey = event.target.closest<HTMLElement>(".side-panel-file-tab")?.dataset.fileKey;
       const pageId = event.target.closest<HTMLElement>(".side-panel-page-tab")?.dataset.pageId;
+      const paneValue = event.target.closest<HTMLElement>(".side-panel-pane-tab")?.dataset.value;
       const thread = threads().find((item) => item.id === threadId);
       const file = files().find((item) => item.key === fileKey);
       const page = pages().find((item) => item.id === pageId);
+      const pane =
+        props.paneDrag && paneValue && isSidePanelPane(paneValue) && props.panes.includes(paneValue) ? paneValue : null;
       const held = thread
-        ? { group: "thread" as const, id: thread.id, thread }
+        ? { group: "thread" as const, id: thread.id, thread, pane: null }
         : file
-          ? { group: "file" as const, id: file.key, thread: null }
+          ? { group: "file" as const, id: file.key, thread: null, pane: null }
           : page
-            ? { group: "page" as const, id: page.id, thread: null }
-            : null;
+            ? { group: "page" as const, id: page.id, thread: null, pane: null }
+            : pane
+              ? { group: "pane" as const, id: pane, thread: null, pane }
+              : null;
       if (!held) return;
       hold = {
         ...held,
+        drop: null,
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
@@ -880,6 +1021,7 @@ function SidePanelTabRow(
       stop();
       if (hold) cancelAnimationFrame(hold.frame);
       if (hold?.moving && hold.thread) setCarriedThreadTab(null);
+      if (hold?.moving && hold.pane) setCarriedPaneTab(null);
     };
   });
 
@@ -968,7 +1110,7 @@ function SidePanelTabRow(
                 >
                   <div
                     role="presentation"
-                    class="side-panel-tab no-drag"
+                    class="side-panel-tab side-panel-pane-tab no-drag"
                     data-value={pane}
                     data-selected={selected() ? "true" : undefined}
                   >
@@ -1260,6 +1402,7 @@ function SidePanelTabRow(
         </div>
       </Show>
       <ThreadTabGhost from="side" />
+      <Show when={props.paneDrag}>{(drag) => <PaneTabCarry group={drag().group} label={labelOf} />}</Show>
     </>
   );
 }

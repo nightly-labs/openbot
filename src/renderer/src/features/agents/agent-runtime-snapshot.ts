@@ -1,13 +1,10 @@
 import type { AgentApproval, AgentEvent, AgentRuntimePrompt, AgentRuntimeSnapshot } from "@openbot/contracts/ipc";
-import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import {
   isSamePromptRequest,
   keepWholeApprovals,
   reconcilePendingRequests,
   withWholePromptText,
 } from "@openbot/team-client/runtime-attention";
-import type { AgentMessage } from "@openbot/ui/data";
-import { createStoredMessage } from "../../app-stored-values";
 import { promptRequestKey } from "../conversation/conversation-keys";
 
 type PromptEvent = Extract<AgentEvent, { type: "prompt" }>;
@@ -186,28 +183,4 @@ export function reconcileAttentionApprovals(
     keepWholeApprovals(current, snapshot.pendingApprovals),
     snapshot.attentionComplete,
   );
-}
-
-export function appendLatestRuntimeMessages(
-  current: Record<string, AgentMessage[]>,
-  latestMessages: AgentRuntimeSnapshot["latestMessages"],
-): Record<string, AgentMessage[]> {
-  const next = { ...current };
-  for (const message of latestMessages) {
-    const messages = next[message.agentId] ?? [];
-    if (messages.some((candidate) => candidate.id === message.id)) continue;
-    const oldestLoaded = messages.find((candidate) => candidate.createdAt)?.createdAt ?? "";
-    if (Date.parse(message.createdAt) < Date.parse(oldestLoaded)) continue;
-    next[message.agentId] = [
-      ...messages,
-      createStoredMessage({
-        id: message.id,
-        author: "agent",
-        body: cleanAgentMessageText(message.text),
-        time: message.createdAt,
-        createdAt: message.createdAt,
-      }),
-    ];
-  }
-  return next;
 }

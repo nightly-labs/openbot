@@ -1,4 +1,5 @@
 import { Effect, Schema } from "effect";
+import { UPLOADED_CONTENT_SECURITY_POLICY } from "./uploaded-content-headers";
 
 class HostLogoError extends Schema.TaggedError<HostLogoError>()("HostLogoError", {}) {}
 
@@ -21,6 +22,7 @@ export const readHostLogo = Effect.fn("HostLogo.read")(function* (bucket: R2Buck
       "Cache-Control": "private, max-age=31536000, immutable",
       ETag: object.httpEtag,
       "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": UPLOADED_CONTENT_SECURITY_POLICY,
     },
   });
 });

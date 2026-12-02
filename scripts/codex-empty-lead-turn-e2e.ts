@@ -30,7 +30,7 @@ const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: agentProv
 const CHANNEL_NO_ANSWER = sourceText("error.provider.channelNoAnswer", {
   provider: agentProviderDescriptor("codex").displayName,
 });
-const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.noAnswerAfterSteps", {
+const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.stepsWithoutAnswer", {
   provider: agentProviderDescriptor("codex").displayName,
 });
 const TEAMMATE_NO_ANSWER = sourceText("error.provider.teammateResultsNoAnswer", {
@@ -90,7 +90,7 @@ const narrate = (threadId, turnId, id, text) => {
 };
 const finish = (turn) => {
   const { threadId, turnId } = turn;
-  if (turn.hold && !existsSync(RELEASE)) return setTimeout(() => finish(turn), 25);
+  if (turn.hold && !existsSync(turn.hold)) return setTimeout(() => finish(turn), 25);
   if (turn.kind === "narration") {
     const hex = Buffer.from(turnId).toString("hex");
     if (!turn.after) narrate(threadId, turnId, "msg_" + hex + "01", "Let me check the folder.");
@@ -133,13 +133,14 @@ const decide = (text, model) => {
   if (result) {
     const mode = result[1];
     const run = nextRun(mode);
+    if (mode === "late-quiet" || mode === "late-user" || mode === "thread-ack-quiet") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: true, reply: "" };
     const empty = mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || (mode === "empty-on-primary" && model === PRIMARY) || (mode === "restart-replay" && run > 1);
     return { kind: "result", mode, calls: [], empty, crash: mode === "restart-replay" && run === 1, reply: "Team done." };
   }
   const named = /<<CALLS([\\s\\S]*?)CALLS>>/.exec(text);
   if (named) return { kind: "calls", calls: JSON.parse(named[1]), empty: false, reply: "Asked." };
   const question = /TEAM-QUESTION mode:([a-z-]+)/.exec(text);
-  if (question) return { kind: "question", mode: question[1], calls: [], empty: false, hold: question[1] === "pending-hold", reply: "TEAM-RESULT mode:" + question[1] };
+  if (question) return { kind: "question", mode: question[1], calls: [], empty: false, hold: question[1] === "pending-hold" ? RELEASE : ["late-quiet", "late-user"].includes(question[1]) ? RELEASE + "-" + question[1] : null, reply: "TEAM-RESULT mode:" + question[1] };
   const narration = /NARRATION-(AFTER|BEFORE)-STEP/.exec(text);
   if (narration) return { kind: "narration", after: narration[1] === "AFTER", calls: [], empty: false, reply: "" };
   if (text.includes("STEP-THEN-EMPTY")) return { kind: "step-empty", calls: [], empty: true, step: true, reply: "" };
@@ -377,6 +378,104 @@ async function askTeammateInThread(leadId: string, teammateId: string, mode: str
     .readTask(leadId, task.id)
     .messages.findLast((message) => message.author === "assistant" && message.itemType !== "commentary")?.text;
   return { turns: turns(), outcome: ended.outcome, error: ended.error, answer, errors: errorsFor(leadId, since) };
+}
+
+async function lateResultInThread(leadId: string, firstId: string, lateId: string, mode: string) {
+  const since = events.length;
+  const task = await runCauseEffect(
+    agents.startTask({
+      agentId: leadId,
+      text: `Ask the team. ${calls(
+        {
+          tool: "send_message",
+          arguments: { recipientAgentIds: [firstId], text: `TEAM-QUESTION mode:${mode}-first`, expectsReply: true },
+        },
+        {
+          tool: "send_message",
+          arguments: { recipientAgentIds: [lateId], text: `TEAM-QUESTION mode:${mode}`, expectsReply: true },
+        },
+      )}`,
+    }),
+  );
+  const firstTurn = await waitFor("the first result turn", () =>
+    fakeTurns().find((turn) => turn.kind === "result" && turn.mode === `${mode}-first`),
+  );
+  await waitFor("the first result to be answered in the thread", () =>
+    events
+      .slice(since)
+      .some(
+        (event) =>
+          event.type === "thread-turn-completed" &&
+          event.taskId === task.id &&
+          event.turn.turnId === firstTurn.turnId &&
+          event.turn.status === "completed",
+      ),
+  );
+  writeFileSync(`${releaseFile}-${mode}`, "");
+  const lateTurns = () => fakeTurns().filter((turn) => turn.kind === "result" && turn.mode === mode);
+  const late = await waitFor("the late result to complete", () => {
+    const last = lateTurns().at(-1);
+    const deliveries = last ? mailbox.completedDeliveriesOfTurn(leadId, last.turnId) : [];
+    return deliveries.length > 0 ? deliveries : null;
+  });
+  const idle = await waitFor("the thread to be idle", () =>
+    agents.listTasks(leadId).tasks.find((entry) => entry.id === task.id && entry.state === "idle"),
+  );
+  const answer = agents
+    .readTask(leadId, task.id)
+    .messages.findLast((message) => message.author === "assistant" && message.itemType !== "commentary")?.text;
+  return {
+    status: late.map(({ delivery }) => delivery.status),
+    turns: lateTurns(),
+    outcome: idle.outcome,
+    error: idle.error,
+    answer,
+    errors: errorsFor(leadId, since),
+  };
+}
+
+async function resultAfterUserAnswerInThread(leadId: string, lateId: string, mode: string) {
+  const since = events.length;
+  const task = await runCauseEffect(
+    agents.startTask({
+      agentId: leadId,
+      text: `Ask the team. ${calls({
+        tool: "send_message",
+        arguments: { recipientAgentIds: [lateId], text: `TEAM-QUESTION mode:${mode}`, expectsReply: true },
+      })}`,
+    }),
+  );
+  const completedThreadTurns = () =>
+    events
+      .slice(since)
+      .filter(
+        (event) =>
+          event.type === "thread-turn-completed" && event.taskId === task.id && event.turn.status === "completed",
+      ).length;
+  await waitFor("the request turn to end", () => completedThreadTurns() === 1);
+  await runCauseEffect(agents.sendMessage({ agentId: leadId, taskId: task.id, text: "Any news?" }));
+  await waitFor("the answer to the person to end", () => completedThreadTurns() === 2);
+  writeFileSync(`${releaseFile}-${mode}`, "");
+  const turns = () => fakeTurns().filter((turn) => turn.kind === "result" && turn.mode === mode);
+  await waitFor("the result to run again and end", () => {
+    const last = turns().at(-1);
+    return (
+      turns().length === 2 &&
+      events
+        .slice(since)
+        .some(
+          (event) =>
+            event.type === "thread-turn-completed" &&
+            event.taskId === task.id &&
+            event.turn.turnId === last?.turnId &&
+            event.turn.status === "failed",
+        )
+    );
+  });
+  const idle = await waitFor("the thread to be idle", () =>
+    agents.listTasks(leadId).tasks.find((entry) => entry.id === task.id && entry.state === "idle"),
+  );
+  return { turns: turns(), outcome: idle.outcome, error: idle.error };
 }
 
 async function askTeammateFromWhatsApp(leadId: string, teammateId: string, mode: string) {
@@ -715,6 +814,43 @@ try {
 
   await check("in a thread, a second empty run of the same result shows the error", async () => {
     const outcome = await askTeammateInThread(lead.id, alpha.id, "thread-empty-always");
+    assert.equal(outcome.turns.length, 2, `The result runs again only once: ${JSON.stringify(outcome)}`);
+    assert.equal(outcome.outcome, "failed");
+    assert.equal(outcome.error, TEAMMATE_NO_ANSWER);
+    return outcome;
+  });
+
+  await check(
+    "in a thread, a late result that the agent ends with routine_no_update after its answer stays quiet",
+    async () => {
+      const outcome = await lateResultInThread(lead.id, alpha.id, beta.id, "late-quiet");
+      assert.deepEqual(
+        outcome.turns.map((turn) => turn.empty),
+        [true],
+        `The late result does not run again: ${JSON.stringify(outcome)}`,
+      );
+      assert.deepEqual(outcome.status, ["completed"]);
+      assert.equal(outcome.outcome, "completed", "The thread does not fail.");
+      assert.equal(outcome.error, null);
+      assert.equal(outcome.answer, "Team done.", "The earlier answer stays the thread's answer.");
+      assert.deepEqual(outcome.errors, []);
+      return outcome;
+    },
+  );
+
+  await check(
+    "in a thread, routine_no_update after only an acknowledgment still runs once more and fails",
+    async () => {
+      const outcome = await askTeammateInThread(lead.id, alpha.id, "thread-ack-quiet");
+      assert.equal(outcome.turns.length, 2, `The result runs again only once: ${JSON.stringify(outcome)}`);
+      assert.equal(outcome.outcome, "failed");
+      assert.equal(outcome.error, TEAMMATE_NO_ANSWER);
+      return outcome;
+    },
+  );
+
+  await check("in a thread, a first result after an answer to the person still runs once more and fails", async () => {
+    const outcome = await resultAfterUserAnswerInThread(lead.id, beta.id, "late-user");
     assert.equal(outcome.turns.length, 2, `The result runs again only once: ${JSON.stringify(outcome)}`);
     assert.equal(outcome.outcome, "failed");
     assert.equal(outcome.error, TEAMMATE_NO_ANSWER);
