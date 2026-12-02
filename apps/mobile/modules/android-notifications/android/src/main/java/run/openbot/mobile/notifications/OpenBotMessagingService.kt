@@ -25,6 +25,10 @@ import java.util.UUID
  */
 class OpenBotMessagingService : ExpoFirebaseMessagingService() {
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
+    if (remoteMessage.data["liveUpdate"] != null) {
+      LiveUpdates.applyPush(this, remoteMessage.data)
+      return
+    }
     val sealed = remoteMessage.data["sealed"]
     if (sealed == null) {
       super.onMessageReceived(remoteMessage)

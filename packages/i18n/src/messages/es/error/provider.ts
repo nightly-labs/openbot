@@ -331,6 +331,8 @@ export const messages = {
     "{provider} recibió los resultados de sus compañeros y luego terminó el turno sin respuesta. Pide al agente que continúe.",
   "error.provider.noAnswerAfterSteps":
     "{provider} hizo algunos pasos y terminó el turno sin respuesta. Pregunta al agente qué hizo antes de enviar la misma solicitud otra vez.",
+  "error.provider.stepsWithoutAnswer":
+    "{provider} hizo algunos pasos, pero no respondió. Pregunta al agente qué hizo antes de volver a intentarlo.",
   "error.provider.acpRefusedNoReason": "{provider} se detuvo sin respuesta. Envía el mensaje de nuevo.",
   "error.provider.channelNoAnswer":
     "{provider} terminó el turno sin respuesta. En el canal, haz clic en Continuar para ejecutar la tarea de nuevo, o en Reasignar para dársela a otro miembro.",
@@ -402,6 +404,8 @@ export const messages = {
     "Cursor no pudo conectarse a su servidor con tu inicio de sesión. Revisa tu conexión a internet y vuelve a iniciar sesión en Cursor.",
   "error.provider.cursorNoModels":
     "Cursor no envió su lista de modelos. Elige «Conectar» para volver a iniciar sesión en Cursor. Si este mensaje sigue apareciendo, comprueba que tu plan de Cursor incluye modelos.",
+  "error.provider.geminiNoModels":
+    "Gemini no envió su lista de modelos. Elige «Conectar» para volver a iniciar sesión con Google. Si este mensaje sigue apareciendo, comprueba que tu cuenta de Google puede usar Gemini.",
   "error.provider.clineArchivePath": "El archivo de Cline tiene una ruta inesperada.",
   "error.provider.clinePackageMismatch": "El paquete de Cline no coincide con el catálogo de entornos de ejecución.",
   "error.provider.clineChecksum": "La suma de comprobación del entorno de ejecución de Cline no coincide.",
@@ -429,6 +433,8 @@ export const messages = {
     "Inicia sesión con Nous Portal o ejecuta `hermes setup` en una terminal para usar Hermes.",
   "error.provider.hermesTurnFailed":
     "Hermes no pudo terminar este turno. Si su respuesta da un motivo, haz lo que indica. Si no, puede que un servidor MCP de este agente no esté disponible: revísalo en Marketplace, Apps, y vuelve a enviar tu mensaje.",
+  "error.provider.hermesProviderFailed":
+    "Hermes no pudo terminar este turno porque su proveedor del modelo devolvió un error. Haz lo que indica el mensaje del proveedor de abajo, o elige otro modelo para este agente, y vuelve a enviar tu mensaje.\n{detail}",
   "error.provider.hermesRefused":
     "Hermes rechazó este mensaje antes de empezar. Envíalo de nuevo. Si Hermes rechaza cada mensaje, reinicia OpenBot en el ordenador que ejecuta este agente.",
   "error.provider.hermesConnectionLost":
@@ -492,6 +498,8 @@ export const messages = {
     "Claude Code no encontró la sesión guardada de este chat. OpenBot inició una nueva sesión de Claude Code con el historial del chat. Inténtalo de nuevo.",
   "error.provider.opencodeSessionMissing":
     "OpenCode no encontró la sesión guardada de este chat. OpenBot inició una nueva sesión de OpenCode con el historial del chat. Inténtalo de nuevo.",
+  "error.provider.sessionTurnLimit":
+    "El servicio del modelo solo permite un número fijo de turnos por sesión, y este chat lo alcanzó. OpenBot inició una nueva sesión de {provider} con el historial del chat. Inténtalo de nuevo.",
   "error.provider.grokSignIn": "Ejecuta `grok login` o define XAI_API_KEY para usar Grok.",
   "error.provider.acpSignInNoStart":
     "El proveedor no se inició, así que el inicio de sesión no pudo empezar. Vuelve a intentarlo o reinicia OpenBot.",
@@ -575,6 +583,8 @@ export const messages = {
     "No se pueden leer los ajustes guardados del proveedor. Actualiza OpenBot antes de cambiarlos.",
   "error.provider.useChangeFailed": "OpenBot no pudo cambiar el ajuste del proveedor.",
   "error.provider.accountsUnsupported": "{provider} solo admite una cuenta.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} no puede repartir agentes entre cuentas. Elige la cuenta de cada agente.",
   "error.provider.accountNeedsConnection": "Conecta {provider} antes de añadir otra cuenta.",
   "error.provider.usageResetUnsupported": "{provider} no puede restablecer los límites de uso.",
   "error.provider.signOutUnsupported": "OpenBot no puede desconectar la sesión de {provider}.",
@@ -619,6 +629,8 @@ export const messages = {
   "error.provider.acpModelNotOffered":
     "{provider} no ofrece {model} ahora. Elige otro modelo para este agente y vuelve a intentarlo.",
   "error.provider.piStopped": "Pi no se está ejecutando. Conecta Pi e inténtalo de nuevo.",
+  "error.provider.piStartTimeout":
+    "{provider} tardó demasiado en iniciarse. Reinicia {provider} para intentarlo de nuevo.",
   "error.provider.piSessionMissing": "El archivo de sesión de Pi no está disponible en este equipo.",
   "error.provider.piResumeCancelled": "Pi canceló la reanudación de la sesión. Inténtalo de nuevo.",
   "error.provider.piSessionIdentity": "Pi devolvió una sesión diferente. La sesión guardada no se reemplazó.",

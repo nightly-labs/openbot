@@ -142,7 +142,7 @@ export function planLimitName(row: PlanLimitRow, accounts: PlanLimits["accounts"
   const name =
     account?.label ||
     account?.email ||
-    (account?.id === CLAUDE_API_KEY_ACCOUNT_ID
+    (account?.usesApiKey || account?.id === CLAUDE_API_KEY_ACCOUNT_ID
       ? t("mobile.agent.runtime.accountApiKey")
       : t("mobile.agent.runtime.accountNumbered", { number: index + 1 }));
   return `${provider} · ${name}`;

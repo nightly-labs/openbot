@@ -1,0 +1,42 @@
+import { Show } from "solid-js";
+import { usePlatform } from "../../platform";
+import { deviceSendShortcut } from "../../send-shortcut-preference";
+import { useAgents } from "../agents/agents-context";
+import { useServers } from "../servers/servers-context";
+import { useUsage } from "../usage/usage-context";
+import { EmailScreen } from "./EmailScreen";
+import { serverHasEmail, serverManagesEmail } from "./email-access";
+import { desktopEmailHost, type EmailHost } from "./email-port";
+
+const pageHosts = new Map<string, EmailHost>();
+
+function pageHost(serverId: string): EmailHost {
+  const known = pageHosts.get(serverId);
+  if (known) return known;
+  const created = desktopEmailHost(serverId);
+  pageHosts.set(serverId, created);
+  return created;
+}
+
+export function EmailPage(props: { serverId: string }) {
+  const { servers } = useServers();
+  const usage = useUsage();
+  const platform = usePlatform();
+  const { modelOptions } = useAgents();
+  const server = () => servers().find((entry) => entry.id === props.serverId);
+  const allowed = () => usage.emailEnabled() === true && serverHasEmail(server());
+  return (
+    <Show when={allowed() ? props.serverId : null} keyed>
+      {(serverId) => (
+        <EmailScreen
+          host={pageHost(serverId)}
+          canManage={() => serverManagesEmail(server())}
+          serverId={serverId}
+          dictation={{}}
+          models={modelOptions}
+          sendShortcut={deviceSendShortcut(platform.appInfo()?.platform)}
+        />
+      )}
+    </Show>
+  );
+}

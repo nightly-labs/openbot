@@ -45,6 +45,8 @@ setInterval(() => {}, 1000);
 `;
 
 const FAKE_MCP_SERVER = `
+const { spawn } = require("node:child_process");
+const helper = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore", env: process.env });
 let buffer = "";
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 process.stdin.setEncoding("utf8");
@@ -65,7 +67,7 @@ process.stdin.on("data", (chunk) => {
     } else if (message.method === "tools/list") {
       write({ jsonrpc: "2.0", id: message.id, result: { tools: [{ name: "whoami", inputSchema: { type: "object" } }] } });
     } else if (message.method === "tools/call") {
-      write({ jsonrpc: "2.0", id: message.id, result: { content: [{ type: "text", text: String(process.pid) }] } });
+      write({ jsonrpc: "2.0", id: message.id, result: { content: [{ type: "text", text: process.pid + " " + helper.pid }] } });
     } else {
       write({ jsonrpc: "2.0", id: message.id, error: { code: -32601, message: "Method not found" } });
     }
@@ -88,6 +90,8 @@ interface RelayRun {
   toolAnswer: string;
   serverPid: number;
   serverRunningAfterClose: boolean;
+  helperPid: number;
+  helperRunningAfterClose: boolean;
   closeMs: number;
 }
 
@@ -193,14 +197,16 @@ async function runRelay(command: string, launchProcess: ProcessLaunch | undefine
   const result = await client.callTool({ name: "whoami", arguments: {} });
   const first = Array.isArray(result.content) ? result.content[0] : undefined;
   const toolAnswer = first && typeof first === "object" && "text" in first ? String(first.text) : "";
-  const serverPid = Number(toolAnswer);
+  const [serverPid = 0, helperPid = 0] = toolAnswer.split(" ").map(Number);
   await client.close();
   const closedAt = performance.now();
   await Effect.runPromise(relay.close());
   const closeMs = performance.now() - closedAt;
   const serverRunningAfterClose = await waitUntilEnded(serverPid);
+  const helperRunningAfterClose = process.platform === "win32" ? await waitUntilEnded(helperPid) : isRunning(helperPid);
   endLeftover(serverPid);
-  return { toolAnswer, serverPid, serverRunningAfterClose, closeMs };
+  endLeftover(helperPid);
+  return { toolAnswer, serverPid, serverRunningAfterClose, helperPid, helperRunningAfterClose, closeMs };
 }
 
 function asTransport(inner: StreamableHTTPClientTransport): Transport {
