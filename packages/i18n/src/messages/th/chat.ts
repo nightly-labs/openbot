@@ -171,6 +171,8 @@ export const messages = {
   "chat.usageLimit.wait": "รอการรีเซ็ต",
   "chat.usageLimit.send": "ส่งไปยัง {model}",
   "chat.usageLimit.failed": "เปลี่ยนโมเดลไม่สำเร็จ ลองอีกครั้ง",
+  "chat.usageLimit.workspaceOnly":
+    'บน Windows และ Linux โมเดลสำรองของเอเจนต์นี้ใช้กับ "เฉพาะเวิร์กสเปซ" ไม่ได้ หากต้องการใช้ ให้เปลี่ยนสิทธิ์เป็น "เข้าถึงเต็มรูปแบบ" ในการตั้งค่าเอเจนต์ หรือเพิ่มโมเดลสำรองจาก Claude หรือ ChatGPT',
   "chat.marker.marketplaceSuggestion": "แนะนำแอปในมาร์เก็ตเพลส",
   "chat.marker.settingLink": "แสดงการตั้งค่า",
   "chat.settingLink.desktopOnly": "เปิดในแอป OpenBot บนคอมพิวเตอร์ของคุณ",

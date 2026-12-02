@@ -172,6 +172,8 @@ export const messages = {
   "chat.usageLimit.wait": "等待重置",
   "chat.usageLimit.send": "傳送到 {model}",
   "chat.usageLimit.failed": "無法切換模型，請重試。",
+  "chat.usageLimit.workspaceOnly":
+    "在 Windows 和 Linux 上，此智慧體的備用模型不支援「僅工作區」。要使用它們，請在智慧體設定中將權限改為「完全訪問」，或新增來自 Claude 或 ChatGPT 的備用模型。",
   "chat.marker.marketplaceSuggestion": "推薦了一個市場應用",
   "chat.marker.settingLink": "顯示了一個設定",
   "chat.settingLink.desktopOnly": "請在你電腦上的 OpenBot 應用中開啟。",
