@@ -41,6 +41,11 @@ export class WeChatConnect {
 
   readonly startLink = Effect.fn("WeChatConnect.startLink")(function* (this: WeChatConnect) {
     yield* this.cancelLink();
+    const pendingCommit = this.#commit;
+    if (pendingCommit) {
+      yield* Effect.promise(() => pendingCommit);
+      return this.#state;
+    }
     const generation = ++this.#generation;
     const controller = new AbortController();
     const qrResult = yield* Effect.tryPromise({
