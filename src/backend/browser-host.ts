@@ -26,6 +26,7 @@ import type {
   BrowserViewTarget,
   BrowserVisibilityInput,
 } from "@openbot/contracts/ipc";
+import { isGoogleSignInRefusal } from "@openbot/contracts/ipc";
 import { isNumber, isString } from "@openbot/contracts/runtime-values";
 import type { BrowserSignInStorage } from "@openbot/contracts/team-protocol/browser-sign-in-storage-v1";
 import {
@@ -127,6 +128,7 @@ import {
   BROWSER_SCRIPT_USER_CONTROL_ERROR,
   type BrowserScriptResult,
   type BrowserStepOutcome,
+  GOOGLE_SIGN_IN_REFUSED,
   runBrowserScript,
 } from "./browser-script";
 import { headersKeepingSessionCookies, keptSessionCookieExpiration } from "./browser-session-cookies";
@@ -4241,6 +4243,7 @@ export class BrowserHost {
       if (this.#tabs.get(tab.id) !== tab) return;
       if (isPersistableBrowserUrl(url)) tab.requestedUrl = persistentBrowserUrl(url);
       this.#noteSiteVisit(tab, url);
+      noteGoogleSignInRefusal(tab, url);
       tab.revision += 1;
       changed();
       this.#schedulePersist();
@@ -4248,6 +4251,7 @@ export class BrowserHost {
     contents.on("did-navigate-in-page", (_event, url, isMainFrame) => {
       if (this.#tabs.get(tab.id) !== tab) return;
       if (isMainFrame && isPersistableBrowserUrl(url)) tab.requestedUrl = persistentBrowserUrl(url);
+      if (isMainFrame) noteGoogleSignInRefusal(tab, url);
       tab.revision += 1;
       this.#emitPageChange();
       this.#schedulePersist();
@@ -5312,4 +5316,9 @@ function uniqueDownloadPath(root: string, name: string, reserved: Set<string>): 
 function withoutFragment(url: string): string {
   const fragment = url.indexOf("#");
   return fragment === -1 ? url : url.slice(0, fragment);
+}
+
+function noteGoogleSignInRefusal(tab: BrowserHostTab, url: string): void {
+  if (isGoogleSignInRefusal(url))
+    tab.diagnostics.add({ kind: "load", level: "error", message: GOOGLE_SIGN_IN_REFUSED });
 }
