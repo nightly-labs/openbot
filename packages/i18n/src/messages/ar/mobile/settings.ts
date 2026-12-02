@@ -719,4 +719,9 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "يتوقف «صوتي فقط» حتى تسجّل صوتك مرة أخرى.",
   "mobile.settings.voice.profile.tooShort": "كان التسجيل قصيرًا جدًا. اقرأ النص كله بصوت عالٍ.",
   "mobile.settings.voice.profile.failed": "تعذّر على OpenBot حفظ صوتك. حاول مرة أخرى.",
+  "mobile.settings.profile.extensionSignIn.title": "طلبات تسجيل الدخول من الإضافة",
+  "mobile.settings.profile.extensionSignIn.snoozed": "مخفية حتى {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "مخفية حتى تعيد تفعيلها.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "تفعيل مجددًا",
+  "mobile.settings.profile.extensionSignIn.failed": "تعذّر إعادة تفعيل طلبات تسجيل الدخول.",
 } as const satisfies PartialTranslation<typeof source>;

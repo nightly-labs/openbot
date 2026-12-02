@@ -20,6 +20,7 @@ export interface AuthRetentionResult {
   mobileConnectLinks: number;
   serverClaims: number;
   companySignIn: number;
+  extensionSignIn: number;
   sessionChanges: number;
   remoteAuthEvents: number;
 }
@@ -66,6 +67,8 @@ export function authRetentionOperations(now: number): AuthRetentionOperation[] {
     expiredBefore("companySignIn", "company_sign_in_flows", "expires_at", now),
     expiredBefore("companySignIn", "company_sign_in_codes", "expires_at", now),
     marked("companySignIn", "company_sign_in_codes", "redeemed_at"),
+    expiredBefore("extensionSignIn", "extension_sign_in_requests", "expires_at", linkCutoff),
+    expiredBefore("extensionSignIn", "extension_sign_in_snoozes", "snoozed_until", now),
     expiredBefore("sessionChanges", "auth_session_changes", "changed_at", now - SESSION_CHANGES_RETENTION_MS),
     {
       name: "remoteAuthEvents",
@@ -132,6 +135,7 @@ const prune = Effect.fn("AuthRetention.prune")(function* (now: number, sessionUs
     mobileConnectLinks: 0,
     serverClaims: 0,
     companySignIn: 0,
+    extensionSignIn: 0,
     sessionChanges: 0,
     remoteAuthEvents: 0,
   };

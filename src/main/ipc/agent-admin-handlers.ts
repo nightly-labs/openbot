@@ -83,6 +83,7 @@ import {
 } from "@openbot/contracts/team-protocol/browser-proxies-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { GITHUB_SKILLS_CAPABILITY, GITHUB_SKILLS_ROUTES } from "@openbot/contracts/team-protocol/github-skills-v1";
+import { SKILL_LIBRARY_CAPABILITY, SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
 import { SKILLS_ADMIN_CAPABILITY, SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
@@ -96,6 +97,7 @@ import type { BrowserProfileService } from "../browser-profile-service";
 import {
   decodeAgentHostSettingsFromHost,
   decodeGithubSkillSourceFromHost,
+  decodeLibrarySkillsFromHost,
   decodeRemoteAgentFastModeSettings,
   decodeRemoteAgentNewChatSettings,
 } from "../remote-agent-decoding";
@@ -105,6 +107,7 @@ import type { RemoteWorkflowError } from "../remote-service-effects";
 import type { SkillMarketplaceService } from "../skill-marketplace-service";
 import { parseInstallAgentTemplate, parsePublishAgentTemplate } from "./agent-template-handlers";
 import {
+  parseDeleteLibrarySkills,
   parseInstallMarketplaceAgent,
   parseInstallSkill,
   parseSetEnabledSkill,
@@ -131,7 +134,10 @@ interface AgentAdminIpcDependencies {
   hostSettings: AgentHostSettingsService;
   defaultsSettings: AgentDefaultsSettingsService;
   browserProfiles: BrowserProfileService;
-  skills: Pick<SkillMarketplaceService, "listInstalled" | "install" | "uninstall" | "setEnabled" | "readGithub">;
+  skills: Pick<
+    SkillMarketplaceService,
+    "listInstalled" | "install" | "uninstall" | "setEnabled" | "readGithub" | "listLibrary" | "deleteLibrarySkills"
+  >;
   marketplaceAgents: Pick<AgentMarketplaceService, "install">;
   agentTemplates: Pick<AgentTemplateService, "install" | "preview" | "publish" | "unpublish">;
   remoteServers: AgentAdminRemoteServers;
@@ -161,6 +167,12 @@ export function agentAdminIpcHandlers({
 
   function remoteSkills<T>(serverId: string, path: string, body: unknown, decoder: ResponseDecoder<T>): Promise<T> {
     if (!remoteServers.supportsCapability(serverId, SKILLS_ADMIN_CAPABILITY))
+      throw new Error(sourceText("error.agent.skillsLocalOnly"));
+    return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
+  }
+
+  function remoteLibrary<T>(serverId: string, path: string, body: unknown, decoder: ResponseDecoder<T>): Promise<T> {
+    if (!remoteServers.supportsCapability(serverId, SKILL_LIBRARY_CAPABILITY))
       throw new Error(sourceText("error.agent.skillsLocalOnly"));
     return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
   }
@@ -341,6 +353,14 @@ export function agentAdminIpcHandlers({
         local: (input) => runCauseEffect(skills.setEnabled(input)),
         remote: (input, serverId) =>
           remoteSkills(serverId, SKILLS_ADMIN_ROUTES.setEnabled, input, decodeRemoteInstalledSkill),
+      }),
+      listLibrarySkills: scopedQueryHandler({
+        local: () => runCauseEffect(skills.listLibrary()),
+        remote: (serverId) => remoteLibrary(serverId, SKILL_LIBRARY_ROUTES.list, {}, decodeLibrarySkillsFromHost),
+      }),
+      deleteLibrarySkills: scopedHandler(parseDeleteLibrarySkills, {
+        local: (input) => runCauseEffect(skills.deleteLibrarySkills(input.skillIds)),
+        remote: (input, serverId) => remoteLibrary(serverId, SKILL_LIBRARY_ROUTES.delete, input, acceptEmpty),
       }),
       readGithubSkills: scopedHandler((value) => requireString(value, "link", 2048), {
         local: (link) => runCauseEffect(skills.readGithub(link)),

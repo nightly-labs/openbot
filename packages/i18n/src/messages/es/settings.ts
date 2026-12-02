@@ -897,4 +897,9 @@ export const messages = {
   "settings.transfer.copy.open": "Abrir {server}",
   "settings.transfer.copy.loadFailed": "No se pudieron leer los agentes",
   "settings.transfer.copy.failed": "La copia no terminó",
+  "settings.profile.extensionSignIn.title": "Solicitudes de inicio de sesión de la extensión",
+  "settings.profile.extensionSignIn.snoozed": "Ocultas hasta {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Ocultas hasta que las vuelvas a activar.",
+  "settings.profile.extensionSignIn.turnOn": "Volver a activar",
+  "settings.profile.extensionSignIn.failed": "No se pudieron volver a activar las solicitudes de inicio de sesión.",
 } as const satisfies PartialTranslation<typeof source>;

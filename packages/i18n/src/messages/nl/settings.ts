@@ -885,4 +885,9 @@ export const messages = {
   "settings.transfer.copy.open": "Open {server}",
   "settings.transfer.copy.loadFailed": "De agents konden niet worden gelezen",
   "settings.transfer.copy.failed": "Het kopiëren is niet voltooid",
+  "settings.profile.extensionSignIn.title": "Inlogverzoeken van extensie",
+  "settings.profile.extensionSignIn.snoozed": "Verborgen tot {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Verborgen tot je ze weer aanzet.",
+  "settings.profile.extensionSignIn.turnOn": "Weer aanzetten",
+  "settings.profile.extensionSignIn.failed": "Kan inlogverzoeken niet weer aanzetten.",
 } as const satisfies PartialTranslation<typeof source>;

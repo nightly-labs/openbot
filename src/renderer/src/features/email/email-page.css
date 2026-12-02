@@ -13,11 +13,13 @@
 
 @media (min-width: 721px) {
   .app-window > .app-frame-edge .email-page > :is(.email-side, .email-full) {
+    border-start-start-radius: calc(var(--openbot-radius-card) - 1px);
     border-end-start-radius: calc(var(--openbot-radius-card) - 1px);
   }
 
   .app-window > .app-frame-edge .email-page > :is(.email-main, .email-full),
-  .app-window > .app-frame-edge .email-page > .email-main > .email-full {
+  .app-window > .app-frame-edge .email-page > .email-main > .email-reading {
+    border-start-end-radius: calc(var(--openbot-radius-card) - 1px);
     border-end-end-radius: calc(var(--openbot-radius-card) - 1px);
   }
 

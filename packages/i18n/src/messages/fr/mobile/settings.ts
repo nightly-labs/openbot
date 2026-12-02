@@ -712,4 +712,9 @@ export const messages = {
     "« Seulement ma voix » est désactivé jusqu’à ce que tu enregistres à nouveau ta voix.",
   "mobile.settings.voice.profile.tooShort": "L’enregistrement était trop court. Lis tout le texte à voix haute.",
   "mobile.settings.voice.profile.failed": "OpenBot n’a pas pu enregistrer ta voix. Réessaie.",
+  "mobile.settings.profile.extensionSignIn.title": "Demandes de connexion de l’extension",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Masquées jusqu’à {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Masquées jusqu’à ce que vous les réactiviez.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Réactiver",
+  "mobile.settings.profile.extensionSignIn.failed": "Impossible de réactiver les demandes de connexion.",
 } as const satisfies PartialTranslation<typeof source>;

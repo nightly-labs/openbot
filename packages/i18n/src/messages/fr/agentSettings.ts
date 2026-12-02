@@ -90,6 +90,7 @@ export const messages = {
   "agentSettings.backupModels.ask": "Demander avant de changer",
   "agentSettings.backupModels.order": "Ordre",
   "agentSettings.backupModels.listLabel": "Modèles de secours, dans l’ordre",
+  "agentSettings.backupModels.position": "Modèle de secours {position}",
   "agentSettings.backupModels.empty": "Aucun ordre défini. {name} propose chaque modèle disponible.",
   "agentSettings.backupModels.add": "Ajouter un modèle de secours",
   "agentSettings.backupModels.moveUp": "Monter {model}",

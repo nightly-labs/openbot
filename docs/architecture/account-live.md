@@ -109,6 +109,12 @@ reconnect is different, the client reloads all topics.
 - Outbox rows written before the deploy cause no message.
 - The `credits` message is a notification, not state: the Worker sends it after the response, with
   no outbox. When it fails, D1 still has the balance, and the next check shows it.
+- The `{type: "sign-in-requests"}` message is a notification, not state: a Chrome extension sign-in
+  request waits for an answer ([extension-sign-in.md](extension-sign-in.md)). The Worker sends it
+  after the response, with no outbox and no retry, and the object writes 0 rows for it. When it
+  fails, D1 still has the request: the clients read the list again at each `state` message, at a
+  window focus and when the mobile app returns to the foreground. A client that does not know the
+  message ignores it.
 - A member of a server gets no `credits` message when the server wallet changes. Only the user who
   made the credit action gets one.
 - Without `REMOTE_AUTH_WEBHOOK_SECRET`, the dispatch sends no webhook. When the mode is `on`, it

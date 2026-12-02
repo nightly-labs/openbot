@@ -901,4 +901,9 @@ export const messages = {
   "settings.transfer.copy.open": "Ouvrir {server}",
   "settings.transfer.copy.loadFailed": "Les agents n’ont pas pu être lus",
   "settings.transfer.copy.failed": "La copie n’a pas abouti",
+  "settings.profile.extensionSignIn.title": "Demandes de connexion de l’extension",
+  "settings.profile.extensionSignIn.snoozed": "Masquées jusqu’à {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Masquées jusqu’à ce que vous les réactiviez.",
+  "settings.profile.extensionSignIn.turnOn": "Réactiver",
+  "settings.profile.extensionSignIn.failed": "Impossible de réactiver les demandes de connexion.",
 } as const satisfies PartialTranslation<typeof source>;

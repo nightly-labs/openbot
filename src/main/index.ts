@@ -571,6 +571,7 @@ const {
   forwardAttachmentImportProgress,
   forwardInstanceTransferUploadProgress,
   forwardOwnerTransfersChanged,
+  forwardExtensionSignInRequestsChanged,
 } = createRendererForwarders({
   getMainWindow: () => windowHolder.current,
   getChatWindows: () => windows.getChatWindows(),
@@ -730,7 +731,17 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
       void Effect.runPromise(services.providerRuntimes.stop()).catch((error) =>
         logger.warn("Provider runtimes did not stop.", toLogValue(error)),
       );
+    closeDatabaseBeforeSessionEnds();
   });
+}
+
+function closeDatabaseBeforeSessionEnds(): void {
+  if (!services) return;
+  try {
+    services.closeDatabase();
+  } catch (error) {
+    logger.warn("The database did not close before Windows ended the session.", toLogValue(error));
+  }
 }
 
 function registerIpcHandlers({
@@ -1764,6 +1775,7 @@ if (!hasSingleInstanceLock) {
       built.vault.onChanged(forwardVaultState);
       remoteServers.on("changed", forwardServers);
       forwardOwnerTransferReloads(remoteServers, built.centralAuth, forwardOwnerTransfersChanged);
+      built.centralAuth.on("extensionSignInRequestsChanged", forwardExtensionSignInRequestsChanged);
       remoteServers.on("agent", (serverId, event, bufferedLive) => {
         forwardAgentEvent(serverId, event, bufferedLive);
       });

@@ -1008,7 +1008,8 @@ async function phaseCompare(worker: Worker, users: Users) {
       compared("compare.list") >= 2 &&
       compared("compare.watch") >= 1 &&
       oObject.differences.length === 0 &&
-      (normal["compare.failed"] ?? 0) === 0,
+      (normal["compare.failed"] ?? 0) === 0 &&
+      (normal["compare.slow"] ?? 0) === 0,
     { statuses: reads.value, counters: normal, action: { ...reads.action } },
   );
   const phoneId = await sessionIdOf(worker, users.oMobile);

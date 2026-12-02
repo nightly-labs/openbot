@@ -48,6 +48,7 @@ function EmailStory(props: { seed: MockEmailSeed; canManage?: boolean }) {
           <EmailScreen
             host={desktopEmailHost("local")}
             canManage={() => canManage}
+            canReorder={() => true}
             serverId="local"
             dictation={{}}
             models={() => STORY_MODELS}
@@ -94,5 +95,13 @@ type Story = StoryObj<typeof meta>;
 
 export const Inbox: Story = { render: () => <EmailStory seed={mockEmailDemo()} /> };
 export const LongInbox: Story = { render: () => <EmailStory seed={longInboxSeed()} /> };
+function syncSeed(): MockEmailSeed {
+  const demo = mockEmailDemo();
+  const retryAt = new Date(Date.now() + 4 * 60_000).toISOString();
+  const sync = (demo.accounts ?? []).map((account) => ({ accountId: account.id, loaded: 7, total: 20, retryAt }));
+  return { ...demo, sync };
+}
+
+export const SyncStatus: Story = { render: () => <EmailStory seed={syncSeed()} /> };
 export const Connect: Story = { render: () => <EmailStory seed={{}} /> };
 export const MemberWithoutAccount: Story = { render: () => <EmailStory seed={{}} canManage={false} /> };

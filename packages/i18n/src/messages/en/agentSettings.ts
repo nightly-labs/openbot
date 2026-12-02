@@ -86,6 +86,7 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.backupModels.ask": "Ask before switching",
   "agentSettings.backupModels.order": "Order",
   "agentSettings.backupModels.listLabel": "Backup models, in order",
+  "agentSettings.backupModels.position": "Backup model {position}",
   "agentSettings.backupModels.empty": "No order set. {name} offers each available model.",
   "agentSettings.backupModels.add": "Add backup model",
   "agentSettings.backupModels.moveUp": "Move {model} up",

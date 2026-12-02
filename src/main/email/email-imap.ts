@@ -7,6 +7,7 @@ import type { StoredEmailAccount } from "./email-account-store";
 import { emailError, type MailFailureContext, mailFailure } from "./email-errors";
 import type { EmailError } from "./email-operations";
 import { isLoopbackHost, isMicrosoftHost, presetById, presetForHost } from "./email-presets";
+import type { EmailThrottle } from "./email-throttle";
 
 export const CONNECT_TIMEOUT_MS = 20_000;
 export const OPERATION_TIMEOUT_MS = 60_000;
@@ -17,11 +18,12 @@ export interface MailAccess {
   password: string;
 }
 
-export function failureContext(account: StoredEmailAccount): MailFailureContext {
+export function failureContext(account: StoredEmailAccount, throttle?: EmailThrottle): MailFailureContext {
   const preset = presetById(account.providerId) ?? presetForHost(account.imap.host);
   return {
     auth: preset?.auth ?? "password",
     microsoft: account.providerId === "outlook" || isMicrosoftHost(account.imap.host),
+    ...(throttle ? { throttled: (hintMs: number) => throttle.hit(account.id, hintMs) } : {}),
   };
 }
 
@@ -51,8 +53,12 @@ function imapOptions(access: MailAccess, watcher: boolean): ImapFlowOptions {
   };
 }
 
-export const connectImap = Effect.fn("EmailImap.connect")(function* (access: MailAccess, watcher: boolean) {
-  const context = failureContext(access.account);
+export const connectImap = Effect.fn("EmailImap.connect")(function* (
+  access: MailAccess,
+  watcher: boolean,
+  throttle?: EmailThrottle,
+) {
+  const context = failureContext(access.account, throttle);
   const client = yield* Effect.try({
     try: () => new ImapFlow(imapOptions(access, watcher)),
     catch: (cause) => mailFailure(cause, context),
@@ -126,9 +132,14 @@ interface AccountClients {
 
 export class ImapPool {
   readonly #accounts = new Map<string, AccountClients>();
+  readonly #throttle: EmailThrottle;
+
+  constructor(throttle: EmailThrottle) {
+    this.#throttle = throttle;
+  }
 
   use<A>(access: MailAccess, operation: (session: ImapSession) => Effect.Effect<A, EmailError>) {
-    const context = failureContext(access.account);
+    const context = failureContext(access.account, this.#throttle);
     return Effect.suspend(() => {
       const clients = this.#clients(access);
       return Effect.acquireUseRelease(
@@ -140,6 +151,7 @@ export class ImapPool {
             Effect.andThen(Effect.fail(emailError("timeout"))),
           );
           return Effect.raceFirst(operation(imapSession(client, context)), expire).pipe(
+            Effect.tap(() => Effect.sync(() => this.#throttle.passed(access.account.id))),
             Effect.tapError((error) =>
               error.code === "network" || error.code === "timeout" || !client.usable
                 ? Effect.sync(() => this.#drop(clients, pooled))
@@ -206,9 +218,14 @@ export class ImapPool {
     const size = clients.pooled.length + clients.connecting;
     if (size >= CLIENTS_PER_ACCOUNT || clients.waiters.length <= clients.connecting) return;
     if (clients.pooled.length > 0 && Date.now() < clients.growthPausedUntil) return;
+    if (this.#throttle.cooling(clients.access.account.id)) {
+      if (clients.pooled.length === 0 && clients.connecting === 0)
+        for (const waiter of clients.waiters.splice(0)) waiter(Effect.fail(emailError("server")));
+      return;
+    }
     clients.connecting += 1;
     Effect.runFork(
-      connectImap(clients.access, false).pipe(
+      connectImap(clients.access, false, this.#throttle).pipe(
         Effect.exit,
         Effect.flatMap((exit) => {
           clients.connecting -= 1;

@@ -549,6 +549,25 @@ try {
     { counts: injected.counts, days: injected.days, objectCounts: injectedCopy.raw?.differences },
   );
 
+  await call("compare", {
+    op: "inject",
+    sql: "UPDATE remote_hosts SET auth_epoch = auth_epoch + 1, updated_at = ? WHERE host_id = ?",
+    binds: [clock.now - 1_000, "h-compare"],
+  });
+  const freshTicket = await call("compare", { op: "ticket", hostId: "h-compare", token: hostToken("h-compare") });
+  const fresh = await call("compare", { op: "counters" });
+  const freshCopy = await truth("h-compare");
+  check(
+    "flag compare: a difference from a host change of the last minute counts as lag, not as a difference",
+    freshTicket.ok &&
+      fresh.counts?.["lag.host.auth_epoch"] === 1 &&
+      fresh.counts?.["compare.host.auth_epoch"] === 1 &&
+      fresh.counts?.["place.host-ticket"] === 1 &&
+      differenceKinds(fresh.counts).length === 2 &&
+      freshCopy.equal === true,
+    { counts: fresh.counts },
+  );
+
   await call("shadow", {
     op: "session-start",
     userId: "member",

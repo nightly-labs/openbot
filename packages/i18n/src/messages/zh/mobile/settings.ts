@@ -661,4 +661,9 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "在你重新录制声音之前，“仅我的声音”将保持关闭。",
   "mobile.settings.voice.profile.tooShort": "录音太短。请大声读完整段文字。",
   "mobile.settings.voice.profile.failed": "OpenBot 无法保存你的声音。请重试。",
+  "mobile.settings.profile.extensionSignIn.title": "扩展程序登录请求",
+  "mobile.settings.profile.extensionSignIn.snoozed": "隐藏至 {time}。",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "隐藏，直到你重新开启。",
+  "mobile.settings.profile.extensionSignIn.turnOn": "重新开启",
+  "mobile.settings.profile.extensionSignIn.failed": "无法重新开启登录请求。",
 } as const satisfies PartialTranslation<typeof source>;

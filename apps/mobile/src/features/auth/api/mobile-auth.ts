@@ -44,6 +44,15 @@ export class MobileSessionExpiredError extends Error {
   }
 }
 
+export class MobileAccountRequestError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export interface MobileSession {
   apiUrl: string;
   sessionToken: string;
@@ -629,7 +638,7 @@ function serialQueue() {
 export async function requestMobileAccount<T>(
   session: MobileSession,
   path: string,
-  init: { method?: "GET" | "POST"; body?: string; headers?: Record<string, string> },
+  init: { method?: "GET" | "POST" | "DELETE"; body?: string; headers?: Record<string, string> },
   decode: (value: unknown) => T | null,
   failure: string,
   timeoutMs?: number,
@@ -652,7 +661,7 @@ export async function requestMobileAccount<T>(
       }
       await checkMobileAuthorization(response, session);
       const body = await readResponseBody(response, signal).catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessage(body) ?? failure);
+      if (!response.ok) throw new MobileAccountRequestError(apiErrorMessage(body) ?? failure, response.status);
       const value = decode(body);
       if (value === null) throw new Error(failure);
       return value;

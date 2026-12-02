@@ -728,4 +728,9 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "«Только мой голос» выключится, пока вы снова не запишете голос.",
   "mobile.settings.voice.profile.tooShort": "Запись слишком короткая. Прочитайте вслух весь текст.",
   "mobile.settings.voice.profile.failed": "OpenBot не смог сохранить ваш голос. Попробуйте снова.",
+  "mobile.settings.profile.extensionSignIn.title": "Запросы на вход от расширения",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Скрыты до {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Скрыты, пока вы не включите их снова.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Включить снова",
+  "mobile.settings.profile.extensionSignIn.failed": "Не удалось снова включить запросы на вход.",
 } as const satisfies PartialTranslation<typeof source>;

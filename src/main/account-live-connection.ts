@@ -23,6 +23,7 @@ export interface AccountLiveConnectionOptions {
   readonly changed: (topics: ReadonlySet<AccountLiveTopic>) => void;
   readonly presence: (presence: AccountLivePresence) => void;
   readonly presenceLost: () => void;
+  readonly signInRequests: () => void;
 }
 
 export interface AccountLiveConnection {
@@ -136,6 +137,7 @@ export function createAccountLiveConnection(options: AccountLiveConnectionOption
         options.changed(topics);
       },
       presence: options.presence,
+      signInRequests: options.signInRequests,
       liveChanged: (live) => {
         if (!live) options.presenceLost();
       },

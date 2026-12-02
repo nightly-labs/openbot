@@ -1799,6 +1799,12 @@ An effort that the user or an agent picks on the backup model is also the effort
 back with, when its own model takes that effort (#16007). Otherwise the agent goes back with the effort
 that it had before the move.
 
+Each backup model can have its own effort (`AgentBackupModelChoice.reasoningEffort`). With no effort
+saved, the backup follows the effort of the agent's own model. The move uses the backup's effort, else
+the `usageLimitReturn` effort, else the agent's effort, and then the effort that the model takes. The
+settings page shows each backup model in the model picker with its effort when the host advertises
+`agent-backup-model-effort-v1`, and the usage-limit card uses the same effort.
+
 Two holds move an agent:
 
 - A plan usage limit holds the queue of every agent on that provider account and model until the

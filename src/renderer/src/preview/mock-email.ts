@@ -11,9 +11,11 @@ import {
   type EmailFolderRole,
   type EmailMessage,
   type EmailMessageRef,
+  type EmailOrder,
   type EmailPerson,
   type EmailRule,
   type EmailServer,
+  type EmailSyncStatus,
   type EmailTag,
   type EmailThreadSummary,
   type OpenBotDesktopApi,
@@ -35,6 +37,7 @@ export interface MockEmailSeed {
   tags?: EmailTag[];
   rules?: EmailRule[];
   messages?: MockEmailMessage[];
+  sync?: EmailSyncStatus[];
 }
 
 const PAGE_SIZE = 25;
@@ -481,6 +484,7 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
   let folders: MockEmailFolder[] = structuredClone(seed.folders ?? []);
   let tags: EmailTag[] = structuredClone(seed.tags ?? []);
   let rules: EmailRule[] = structuredClone(seed.rules ?? []);
+  const order: EmailOrder = { tags: [], folders: [] };
   let messages: MockEmailMessage[] = structuredClone(seed.messages ?? []);
 
   const failure = (error: EmailErrorCode): { ok: false; error: EmailErrorCode } => ({ ok: false, error });
@@ -527,6 +531,16 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
     }),
     tags: structuredClone(tags),
     rules: structuredClone(rules),
+    order: structuredClone(order),
+    sync: accounts.map(
+      (account) =>
+        seed.sync?.find((status) => status.accountId === account.id) ?? {
+          accountId: account.id,
+          loaded: 0,
+          total: 0,
+          retryAt: null,
+        },
+    ),
   });
 
   const summary = (inFolder: MockEmailMessage[], folderPath: string): EmailThreadSummary => {
@@ -643,6 +657,9 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
         rules = rules.map((rule) =>
           rule.accountId === change.accountId ? { ...rule, folderPath: renamed(rule.folderPath) } : rule,
         );
+        order.folders = order.folders.map((place) =>
+          place.accountId === change.accountId ? { ...place, path: renamed(place.path) } : place,
+        );
         return done(path);
       }
       case "folder-icon": {
@@ -666,6 +683,7 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
           (message) => message.accountId !== change.accountId || !removed(message.ref.folderPath),
         );
         rules = rules.filter((rule) => rule.accountId !== change.accountId || !removed(rule.folderPath));
+        order.folders = order.folders.filter((place) => place.accountId !== change.accountId || !removed(place.path));
         return done(null);
       }
       case "tag-create": {
@@ -691,9 +709,21 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       case "tag-delete": {
         if (!tags.some((tag) => tag.id === change.tagId)) return failure("missing");
         tags = tags.filter((tag) => tag.id !== change.tagId);
+        order.tags = order.tags.filter((id) => id !== change.tagId);
         for (const message of messages) message.tagIds = message.tagIds.filter((id) => id !== change.tagId);
         return done(null);
       }
+      case "tag-order":
+        order.tags = change.tagIds.filter((id) => tags.some((tag) => tag.id === id));
+        return done(null);
+      case "folder-order":
+        order.folders = [
+          ...order.folders.filter((place) => place.accountId !== change.accountId),
+          ...change.paths
+            .filter((path) => findFolder(change.accountId, path))
+            .map((path) => ({ accountId: change.accountId, path })),
+        ];
+        return done(null);
       case "rule-set": {
         if (!findAccount(change.accountId)) return failure("missing");
         const address = change.address.toLowerCase();

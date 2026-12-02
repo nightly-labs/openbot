@@ -82,6 +82,7 @@ export const messages = {
   "agentSettings.backupModels.ask": "切換前詢問",
   "agentSettings.backupModels.order": "順序",
   "agentSettings.backupModels.listLabel": "備用模型（按順序）",
+  "agentSettings.backupModels.position": "備用模型 {position}",
   "agentSettings.backupModels.empty": "未設定順序。{name} 會列出每個可用模型供你選擇。",
   "agentSettings.backupModels.add": "新增備用模型",
   "agentSettings.backupModels.moveUp": "上移 {model}",

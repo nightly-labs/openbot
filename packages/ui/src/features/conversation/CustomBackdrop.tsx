@@ -61,7 +61,10 @@ export function CustomBackdrop(props: {
   const theme = () => chatVisualAppTheme(documentColorScheme());
   const staticPage = () => props.remoteContent !== true;
   return (
-    <div class="chat-backdrop chat-backdrop-custom" aria-hidden="true">
+    <div
+      class={["chat-backdrop chat-backdrop-custom", { "chat-backdrop-page": props.source.kind === "page" }]}
+      aria-hidden="true"
+    >
       <Switch>
         <Match when={props.source.kind === "image" ? props.source.url : undefined}>
           {(url) => <img class="chat-backdrop-media" src={url()} alt="" draggable={false} />}

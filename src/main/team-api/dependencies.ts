@@ -479,7 +479,17 @@ export interface TeamApiAdmin {
     AgentService,
     "readAgentSessionSettings" | "setAgentSessionSetting" | "resetAgentSessionSetting"
   >;
-  skills?: Pick<SkillMarketplaceService, "listInstalled" | "install" | "uninstall" | "setEnabled" | "readGithub">;
+  skills?: Pick<
+    SkillMarketplaceService,
+    | "listInstalled"
+    | "install"
+    | "uninstall"
+    | "setEnabled"
+    | "readGithub"
+    | "listLibrary"
+    | "deleteLibrarySkills"
+    | "localLibrary"
+  >;
   sharedTables?: Pick<AgentService, "listTables" | "deleteTable">;
   marketplaceAgents?: Pick<AgentMarketplaceService, "install">;
   agentTemplates?: Pick<AgentTemplateService, "install" | "preview" | "publish" | "unpublish">;

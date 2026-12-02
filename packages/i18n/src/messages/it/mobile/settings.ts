@@ -704,4 +704,9 @@ export const messages = {
     "«Solo la mia voce» si disattiva finché non registri di nuovo la tua voce.",
   "mobile.settings.voice.profile.tooShort": "La registrazione era troppo breve. Leggi tutto il testo ad alta voce.",
   "mobile.settings.voice.profile.failed": "OpenBot non è riuscito a salvare la tua voce. Riprova.",
+  "mobile.settings.profile.extensionSignIn.title": "Richieste di accesso dell’estensione",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Nascoste fino a {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Nascoste finché non le riattivi.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Riattiva",
+  "mobile.settings.profile.extensionSignIn.failed": "Impossibile riattivare le richieste di accesso.",
 } as const satisfies PartialTranslation<typeof source>;
