@@ -1,6 +1,11 @@
 import type { SpeechLanguage } from "./ipc-voice";
 
-const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<string>; letters?: RegExp }[] = [
+const LATIN_LANGUAGES: readonly {
+  language: SpeechLanguage;
+  words: ReadonlySet<string>;
+  letters?: RegExp;
+  sharedWords?: ReadonlySet<string>;
+}[] = [
   {
     language: "en",
     words: new Set([
@@ -108,6 +113,20 @@ const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<s
   {
     language: "pt",
     words: new Set([
+      "a",
+      "e",
+      "um",
+      "ao",
+      "vou",
+      "foi",
+      "tem",
+      "seu",
+      "já",
+      "pela",
+      "pelo",
+      "também",
+      "agora",
+      "muito",
       "o",
       "os",
       "que",
@@ -262,24 +281,9 @@ const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<s
   },
   {
     language: "hu",
-    words: new Set([
-      "a",
-      "az",
-      "és",
-      "hogy",
-      "nem",
-      "egy",
-      "is",
-      "van",
-      "meg",
-      "de",
-      "ez",
-      "csak",
-      "már",
-      "mint",
-      "ha",
-    ]),
+    words: new Set(["az", "és", "hogy", "nem", "egy", "is", "van", "meg", "ez", "csak", "már", "mint", "ha"]),
     letters: /[őű]/gu,
+    sharedWords: new Set(["a", "de"]),
   },
   {
     language: "ro",
@@ -436,9 +440,10 @@ function latinLanguage(text: string, fallback: SpeechLanguage): SpeechLanguage |
   const words = lower.match(/\p{L}+/gu) ?? [];
   let best: SpeechLanguage | null = null;
   let bestScore = 0;
-  for (const { language, words: known, letters } of LATIN_LANGUAGES) {
+  for (const { language, words: known, letters, sharedWords } of LATIN_LANGUAGES) {
     let score = words.filter((word) => known.has(word)).length;
     if (letters) score += 2 * count(lower, letters);
+    if (score > 0 && sharedWords) score += words.filter((word) => sharedWords.has(word)).length;
     if (score > bestScore || (score > 0 && score === bestScore && language === fallback)) {
       best = language;
       bestScore = score;
