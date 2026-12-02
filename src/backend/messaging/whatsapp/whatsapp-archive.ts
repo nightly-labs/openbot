@@ -4,7 +4,7 @@ import { join, resolve, sep } from "node:path";
 import { ATTACHMENT_LIMITS } from "@openbot/contracts/input-limits";
 import { createOpenBotLogger } from "@openbot/logging";
 import type { WAMessage } from "@openbot/whatsapp/baileys";
-import type { MessagingHistoryStore } from "../messaging-history-store";
+import type { AuthoredEntry, MessagingHistoryStore } from "../messaging-history-store";
 import type { ContextEntry, HistoryFilter, InboundFile } from "../messaging-types";
 import { downloadWhatsAppMedia } from "./whatsapp-media";
 import type { WhatsAppSession } from "./whatsapp-session";
@@ -63,7 +63,7 @@ export class WhatsAppArchive {
     return this.#store.between(this.connectionId, chatJid, threadKey, afterId, beforeId);
   }
 
-  recent(chatJid: string, threadKey: string | null, limit: number, filter: HistoryFilter): ContextEntry[] {
+  recent(chatJid: string, threadKey: string | null, limit: number, filter: HistoryFilter): AuthoredEntry[] {
     return this.#store.recent(this.connectionId, chatJid, threadKey, limit, filter);
   }
 

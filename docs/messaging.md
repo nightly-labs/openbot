@@ -288,7 +288,10 @@ OpenBot user. Slack can limit it to one read a minute; it
 then fails at once, and the agent can try again. Discord gives the text only of messages that
 mention OpenBot, and of bot posts. Discord messages name their files. Telegram gives what this
 computer saw since it started. WhatsApp keeps the messages of the allowed chats for 90 days, also
-after a restart and also those that do not mention the number. It downloads their files when they
+after a restart and also those that do not mention the number. It also keeps the messages that the
+user sends to an allowed chat from the phone or another linked device. Each WhatsApp message has a
+`direction`: `outgoing` when it is from the linked number (the user or OpenBot), `incoming` when it is
+from another person. The number's own "Message yourself" chat has none. It downloads their files when they
 arrive, and the agent gets the path of each copy. The copies of one number use at most 2 GB: the
 oldest go first, and their messages keep only the file names. A message that its author deletes for
 everyone goes, and a changed message keeps the new text. `query` keeps the messages whose text or author has

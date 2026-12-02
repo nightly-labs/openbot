@@ -1,5 +1,5 @@
 import type { WAMessage } from "@openbot/whatsapp/baileys";
-import { matchesHistoryFilter } from "../messaging-history-store";
+import { type AuthoredEntry, matchesHistoryFilter } from "../messaging-history-store";
 import type { ContextEntry, HistoryFilter, InboundFile, MessageBody } from "../messaging-types";
 import type { WhatsAppArchive } from "./whatsapp-archive";
 
@@ -85,7 +85,7 @@ export class WhatsAppChatState {
     return conversation.slice(start + 1, end === -1 ? undefined : end).map(contextEntry);
   }
 
-  recent(chatJid: string, threadKey: string | null, limit: number, filter: HistoryFilter = {}): ContextEntry[] {
+  recent(chatJid: string, threadKey: string | null, limit: number, filter: HistoryFilter = {}): AuthoredEntry[] {
     if (this.#archive) return this.#archive.recent(chatJid, threadKey, limit, filter);
     return this.#recent
       .filter(
@@ -95,7 +95,7 @@ export class WhatsAppChatState {
           matchesHistoryFilter(entry, filter),
       )
       .slice(-limit)
-      .map(contextEntry);
+      .map(authoredEntry);
   }
 
   rememberKey(messageId: string, facts: MessageKeyFacts): void {
@@ -174,5 +174,9 @@ function contextEntry({
   authorId: _author,
   ...entry
 }: RecentMessage): ContextEntry {
+  return entry;
+}
+
+function authoredEntry({ chatJid: _chat, threadKey: _thread, ...entry }: RecentMessage): AuthoredEntry {
   return entry;
 }
