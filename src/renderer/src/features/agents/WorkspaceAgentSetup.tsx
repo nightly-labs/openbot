@@ -42,9 +42,10 @@ export function WorkspaceAgentSetup() {
   const platform = usePlatform();
   const host = createMemo((): FirstAgentHost | undefined => {
     const server = activeServer();
-    if (!server || servers().length < 2) return undefined;
-    if (server.kind === "remote") return { kind: "server", name: server.name };
-    return platform.appInfo()?.platform === "darwin" ? { kind: "thisMac" } : { kind: "thisComputer" };
+    const appInfo = platform.appInfo();
+    if (servers().length < 2 || !appInfo) return undefined;
+    if (server?.kind === "remote" && server.thisComputer !== true) return { kind: "server", name: server.name };
+    return appInfo.platform === "darwin" ? { kind: "thisMac" } : { kind: "thisComputer" };
   });
   const {
     providerRuntimeStatuses,
