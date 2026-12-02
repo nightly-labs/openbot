@@ -13,7 +13,9 @@ import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineQwen3AsrModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -40,7 +42,7 @@ private const val LEADING_SILENCE_SAMPLES = 4_800
 private const val INTERIM_FRAMES = 10
 
 /** The speech models of the phone in sherpa-onnx. */
-internal enum class RecognizerModel { PARAKEET, QWEN3_ASR }
+internal enum class RecognizerModel { PARAKEET, QWEN3_ASR, WHISPER, ZIPFORMER, SENSE_VOICE }
 
 /**
  * A speech model of the phone in sherpa-onnx. Parakeet TDT 0.6B v3 is the speech recognizer of
@@ -80,6 +82,45 @@ internal class OfflineSpeechRecognizer(val directory: String, val model: Recogni
         debug = false,
         provider = "cpu",
       )
+      // The language is empty, so Whisper finds the language itself, as on the desktop.
+      RecognizerModel.WHISPER -> OfflineModelConfig(
+        whisper = OfflineWhisperModelConfig(
+          encoder = file("turbo-encoder.int8.onnx"),
+          decoder = file("turbo-decoder.onnx"),
+          language = "",
+          task = "transcribe",
+          tailPaddings = -1,
+        ),
+        tokens = file("turbo-tokens.txt"),
+        numThreads = threads,
+        debug = false,
+        provider = "cpu",
+      )
+      // An icefall Zipformer transducer, such as the Thai model: sherpa-onnx finds its type itself.
+      RecognizerModel.ZIPFORMER -> OfflineModelConfig(
+        transducer = OfflineTransducerModelConfig(
+          encoder = file("encoder.int8.onnx"),
+          decoder = file("decoder.onnx"),
+          joiner = file("joiner.int8.onnx"),
+        ),
+        tokens = file("tokens.txt"),
+        numThreads = threads,
+        debug = false,
+        provider = "cpu",
+      )
+      // The language is empty, so SenseVoice finds it itself; inverse text normalization writes
+      // numbers as digits.
+      RecognizerModel.SENSE_VOICE -> OfflineModelConfig(
+        senseVoice = OfflineSenseVoiceModelConfig(
+          model = file("model.int8.onnx"),
+          language = "",
+          useInverseTextNormalization = true,
+        ),
+        tokens = file("tokens.txt"),
+        numThreads = threads,
+        debug = false,
+        provider = "cpu",
+      )
     }
     recognizer = OfflineRecognizer(
       config = OfflineRecognizerConfig(
@@ -93,6 +134,8 @@ internal class OfflineSpeechRecognizer(val directory: String, val model: Recogni
   fun decode(samples: FloatArray): String {
     if (samples.isEmpty()) return ""
     val stream = recognizer.createStream()
+    // Whisper can repeat words without end on noise; the desktop limits it the same way.
+    if (model == RecognizerModel.WHISPER) stream.setOption("max_tokens_per_second", "15")
     return try {
       stream.acceptWaveform(samples, CAPTURE_SAMPLE_RATE)
       recognizer.decode(stream)

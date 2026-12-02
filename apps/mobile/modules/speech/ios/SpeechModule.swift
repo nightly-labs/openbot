@@ -117,6 +117,13 @@ private let parakeetFiles = (
   tokens: "tokens.txt"
 )
 
+/// The files of the Whisper large-v3 turbo export, as `@openbot/contracts/speech-models` downloads them.
+private let whisperTurboFiles = (
+  encoder: "turbo-encoder.int8.onnx",
+  decoder: "turbo-decoder.onnx",
+  tokens: "turbo-tokens.txt"
+)
+
 /// The files of the Qwen3-ASR 0.6B export, as `@openbot/contracts/speech-models` downloads them. The
 /// tokenizer files are in the model directory itself.
 private let qwen3AsrFiles = (
@@ -132,6 +139,9 @@ private final class OfflineSpeechRecognizer {
   enum Model {
     case parakeet
     case qwen3Asr
+    case whisper
+    case zipformer
+    case senseVoice
   }
 
   let directory: String
@@ -179,6 +189,45 @@ private final class OfflineSpeechRecognizer {
       config.model_config.qwen3_asr.hotwords = UnsafePointer(strings[5])
       config.model_config.provider = UnsafePointer(strings[4])
       config.decoding_method = UnsafePointer(strings[6])
+    case .whisper:
+      // The language is empty, so Whisper finds the language itself. The tail padding is the
+      // default of sherpa-onnx, as on the desktop.
+      strings = [
+        file(whisperTurboFiles.encoder), file(whisperTurboFiles.decoder), file(whisperTurboFiles.tokens),
+        strdup("cpu"), strdup(""), strdup("transcribe"), strdup("greedy_search"),
+      ]
+      config.model_config.whisper.encoder = UnsafePointer(strings[0])
+      config.model_config.whisper.decoder = UnsafePointer(strings[1])
+      config.model_config.tokens = UnsafePointer(strings[2])
+      config.model_config.provider = UnsafePointer(strings[3])
+      config.model_config.whisper.language = UnsafePointer(strings[4])
+      config.model_config.whisper.task = UnsafePointer(strings[5])
+      config.model_config.whisper.tail_paddings = -1
+      config.decoding_method = UnsafePointer(strings[6])
+    case .zipformer:
+      // An icefall Zipformer transducer, such as the Thai model: sherpa-onnx finds its type itself.
+      strings = [
+        file("encoder.int8.onnx"), file("decoder.onnx"), file("joiner.int8.onnx"), file("tokens.txt"),
+        strdup("cpu"), strdup("greedy_search"),
+      ]
+      config.model_config.transducer.encoder = UnsafePointer(strings[0])
+      config.model_config.transducer.decoder = UnsafePointer(strings[1])
+      config.model_config.transducer.joiner = UnsafePointer(strings[2])
+      config.model_config.tokens = UnsafePointer(strings[3])
+      config.model_config.provider = UnsafePointer(strings[4])
+      config.decoding_method = UnsafePointer(strings[5])
+    case .senseVoice:
+      // The language is empty, so SenseVoice finds it itself; inverse text normalization writes
+      // numbers as digits.
+      strings = [
+        file("model.int8.onnx"), file("tokens.txt"), strdup("cpu"), strdup(""), strdup("greedy_search"),
+      ]
+      config.model_config.sense_voice.model = UnsafePointer(strings[0])
+      config.model_config.tokens = UnsafePointer(strings[1])
+      config.model_config.provider = UnsafePointer(strings[2])
+      config.model_config.sense_voice.language = UnsafePointer(strings[3])
+      config.model_config.sense_voice.use_itn = 1
+      config.decoding_method = UnsafePointer(strings[4])
     }
     defer { strings.forEach { free($0) } }
     guard let recognizer = SherpaOnnxCreateOfflineRecognizer(&config) else { throw SpeechError.modelLoadFailed }
@@ -194,6 +243,8 @@ private final class OfflineSpeechRecognizer {
   func decode(_ samples: [Float]) -> String {
     guard !samples.isEmpty, let stream = SherpaOnnxCreateOfflineStream(recognizer) else { return "" }
     defer { SherpaOnnxDestroyOfflineStream(stream) }
+    // Whisper can repeat words without end on noise; the desktop limits it the same way.
+    if model == .whisper { SherpaOnnxOfflineStreamSetOption(stream, "max_tokens_per_second", "15") }
     samples.withUnsafeBufferPointer { buffer in
       SherpaOnnxAcceptWaveformOffline(stream, Int32(captureSampleRate), buffer.baseAddress, Int32(buffer.count))
     }
@@ -1315,6 +1366,22 @@ public class SpeechModule: Module {
     /// the loaded model.
     AsyncFunction("loadQwenRecognizer") { (directory: URL, threads: Int, promise: Promise) in
       self.loadRecognizer(directory, model: .qwen3Asr, threads: threads, promise: promise)
+    }
+
+    /// Loads Whisper large-v3 turbo from a downloaded model directory. A second call with the same
+    /// directory keeps the loaded model.
+    AsyncFunction("loadWhisperRecognizer") { (directory: URL, threads: Int, promise: Promise) in
+      self.loadRecognizer(directory, model: .whisper, threads: threads, promise: promise)
+    }
+
+    /// Loads a Zipformer transducer, such as the Thai model, from a downloaded model directory.
+    AsyncFunction("loadZipformerRecognizer") { (directory: URL, threads: Int, promise: Promise) in
+      self.loadRecognizer(directory, model: .zipformer, threads: threads, promise: promise)
+    }
+
+    /// Loads SenseVoice Small from a downloaded model directory.
+    AsyncFunction("loadSenseVoiceRecognizer") { (directory: URL, threads: Int, promise: Promise) in
+      self.loadRecognizer(directory, model: .senseVoice, threads: threads, promise: promise)
     }
 
     /// Frees the recognizer, such as before its files are deleted.

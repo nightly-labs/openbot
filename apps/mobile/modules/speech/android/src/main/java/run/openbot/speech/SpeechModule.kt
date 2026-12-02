@@ -198,6 +198,21 @@ class SpeechModule : Module() {
       loadRecognizer(location, RecognizerModel.QWEN3_ASR, threads, promise)
     }
 
+    /** Loads Whisper large-v3 turbo from a downloaded model directory. The same directory keeps the loaded model. */
+    AsyncFunction("loadWhisperRecognizer") { location: String, threads: Int, promise: Promise ->
+      loadRecognizer(location, RecognizerModel.WHISPER, threads, promise)
+    }
+
+    /** Loads a Zipformer transducer, such as the Thai model, from a downloaded model directory. */
+    AsyncFunction("loadZipformerRecognizer") { location: String, threads: Int, promise: Promise ->
+      loadRecognizer(location, RecognizerModel.ZIPFORMER, threads, promise)
+    }
+
+    /** Loads SenseVoice Small from a downloaded model directory. */
+    AsyncFunction("loadSenseVoiceRecognizer") { location: String, threads: Int, promise: Promise ->
+      loadRecognizer(location, RecognizerModel.SENSE_VOICE, threads, promise)
+    }
+
     /** Frees the recognizer, such as before its files are deleted. */
     AsyncFunction("unloadRecognizer") { promise: Promise ->
       recognition.execute {

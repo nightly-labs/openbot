@@ -402,6 +402,42 @@ start, and iOS suspends the app soon after the intent returns.
 
 Check the shortcuts on an iPhone, also with the app removed from the app switcher.
 
+## Voice settings
+
+Settings > Voice (`src/features/voice/screens/voice-settings-screen.tsx`) is one page: Preferred
+languages, Speech recognition and Reply voice, then the settings of the chosen models, the
+conversation settings and GPT live voice.
+
+- The model pages (`voice-models-screen.tsx`, route `settings/voice-models?kind=listen|speak`) list
+  the models of `src/features/voice/model/voice-models.ts`. A header menu filters them (all, on the
+  phone, cloud), and a native search bar searches them. The first table holds the models with a
+  grade of B or better for each preferred language; the second holds the rest. A row shows the
+  description, the grades (one grade for each language, or the weakest one for 3 or more
+  languages), and the speed. Tapping a row shows the size and where the model runs, with Use,
+  Download, Stop, Remove (not for the model in use) or Set up (a cloud model with no key, or a
+  voice server that is not set up).
+- The models on the phone come from `@openbot/contracts/speech-models` with pinned revisions and
+  SHA-256: Parakeet v3, Parakeet Ultra (the sherpa-onnx int8 conversion
+  `tpmaerk/parakeet-ultra-sherpa-onnx-int8` of `moondream/parakeet-ultra`, loaded like Parakeet v3),
+  Parakeet Unified, Qwen3-ASR, Whisper large-v3 turbo, Zipformer Thai (the int8 icefall GigaSpeech2
+  files, `loadZipformerRecognizer`) and SenseVoice Small (`loadSenseVoiceRecognizer`, automatic
+  language, digits for numbers).
+- Settings > Voice shows no settings of one model. Supertonic 3 (voice and Listen) and the phone
+  recognizer (its language) have a Set up link on the model page when they are ready, which opens
+  `settings/voice-model-setup?model=supertonic|phone-recognizer`.
+- Cloud and server models have a Set up link on the model page: ElevenLabs (`settings/elevenlabs`:
+  key, voice, Listen, remove key), Groq (`settings/groq`: key, remove key) and the voice server
+  (`settings/voice-server`). Groq Whisper large-v3 turbo records the turn and sends it as one WAV
+  file to `api.groq.com`, as the voice server path does (`src/features/voice/model/groq.ts`).
+- Whisper large-v3 turbo uses the files of the desktop (`WHISPER_TURBO_MODEL_FILES` in
+  `@openbot/contracts/speech-models`) through sherpa-onnx (`loadWhisperRecognizer` in `modules/speech`).
+  The language is automatic, and each decode allows 15 tokens per second, as on the desktop, so noise
+  does not make it repeat words. It needs 6 GB of memory or more.
+- The grades and speeds in `voice-models.ts` are OpenBot's estimates from the published language
+  lists of each model, not measurements. Change them there.
+- Preferred languages (`voice-languages-screen.tsx`) are saved in the voice settings
+  (`preferredLanguages`). Until the user chooses, they are the phone's languages.
+
 ## Voice conversation audio
 
 In a phone voice conversation (`src/features/chat/components/use-live-conversation.ts`), JavaScript
