@@ -880,19 +880,31 @@ export function createConversationViewScope(props: ConversationProps) {
       })
       .join("\n");
   });
-  createEffect(missingSentMessageIds, (missing) => {
-    const agentId = untrack(() => currentTarget()?.agentId);
-    const readMissing = untrack(() => props.onSentMessageMissing);
-    if (!missing || !agentId || !readMissing) return;
-    const timers = SENT_MESSAGE_CHECK_DELAYS_MS.map((delay) =>
-      window.setTimeout(() => {
-        for (const messageId of missing.split("\n")) readMissing(agentId, messageId);
-      }, delay),
-    );
-    return () => {
-      for (const timer of timers) window.clearTimeout(timer);
-    };
-  });
+  createEffect(
+    () => ({
+      missing: missingSentMessageIds(),
+      agentId: currentTarget()?.agentId,
+      readMissing: props.onSentMessageMissing,
+    }),
+    ({ missing, agentId, readMissing }) => {
+      if (!missing || !agentId || !readMissing) return;
+      const messageIds = missing.split("\n");
+      const timers = SENT_MESSAGE_CHECK_DELAYS_MS.map((delay) =>
+        window.setTimeout(() => readMissing(agentId, messageIds), delay),
+      );
+      return () => {
+        for (const timer of timers) window.clearTimeout(timer);
+      };
+    },
+  );
+  const arrivalPlacedSendIds = createMemo(
+    () =>
+      new Set(
+        currentPendingSends()
+          .filter((send) => !send.queued && (send.state === "sending" || send.state === "sent"))
+          .map((send) => `${PENDING_SEND_ID_PREFIX}${send.clientMessageId}`),
+      ),
+  );
   const scroll = createScrollStore({
     props,
     drawLatestFirst: () => !chatSearchOpen(),
@@ -900,6 +912,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setMarkingRead,
     setComposerError: setScopedComposerError,
     pendingMessages,
+    arrivalPlacedSendIds,
     handedOverRowKeys,
     elements: {
       scrollElement: () => scrollElement,

@@ -62,11 +62,14 @@ export interface ScrollStoreDeps {
   setMarkingRead: (reading: boolean) => void;
   setComposerError: (error: string | null, targetOverride?: ConversationTarget) => void;
   pendingMessages: () => AgentMessage[];
+  arrivalPlacedSendIds: () => ReadonlySet<string>;
   handedOverRowKeys: () => ReadonlyMap<string, string>;
   elements: ScrollElements;
   sticky: ScrollStickyState;
   drawLatestFirst: () => boolean;
 }
+
+const ROW_ARRIVALS_SLACK = 200;
 
 export function createScrollStore(deps: ScrollStoreDeps) {
   const scrollFades = createScrollFades();
@@ -237,10 +240,24 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       rowArrivals.clear();
       rowArrivalsLoaded = false;
     }
-    const arrivedAt = pending.length > 0 && rowArrivalsLoaded ? Date.now() : 0;
-    for (const row of rows) if (!rowArrivals.has(row.id)) rowArrivals.set(row.id, arrivedAt);
+    const known = rows.some((row) => rowArrivals.has(row.id));
+    const lastEarlier = rows.findLastIndex((row) => rowArrivals.get(row.id) === 0);
+    const appends = rowArrivalsLoaded && pending.length > 0 && (known || rowArrivals.size === 0);
+    const now = Date.now();
+    rows.forEach((row, index) => {
+      if (!rowArrivals.has(row.id)) rowArrivals.set(row.id, appends && index > lastEarlier ? now : 0);
+    });
+    if (rowArrivals.size > rows.length + ROW_ARRIVALS_SLACK) {
+      const shown = new Set(rows.map((row) => row.id));
+      for (const id of rowArrivals.keys()) if (!shown.has(id)) rowArrivals.delete(id);
+    }
     if (deps.props.loaded) rowArrivalsLoaded = true;
-    const drawn = placePendingByArrival(rows, pending, rowArrivals);
+    const placedIds = deps.arrivalPlacedSendIds();
+    const placed = pending.filter((message) => placedIds.has(message.id));
+    const drawn = [
+      ...placePendingByArrival(rows, placed, rowArrivals),
+      ...pending.filter((message) => !placedIds.has(message.id)),
+    ];
     return held.size === 0 ? drawn : drawn.filter((message) => !held.has(message.id));
   });
   function toggleRoutineRun(marker: RoutineRunToggleMarkerModel): void {
@@ -564,7 +581,7 @@ function placePendingByArrival(
   const firstPending = pending[0];
   if (!firstPending) return rows;
   const sentAt = (message: AgentMessage) => Date.parse(message.createdAt ?? "");
-  const arrivedAt = (row: AgentMessage) => arrivals.get(row.id) ?? 0;
+  const arrivedAt = (row: AgentMessage) => (row.author === "you" ? 0 : (arrivals.get(row.id) ?? 0));
   const firstSentAt = sentAt(firstPending);
   const later = rows.findLastIndex((row) => !(arrivedAt(row) >= firstSentAt)) + 1;
   const laterRows = rows.slice(later);

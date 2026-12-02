@@ -444,24 +444,33 @@ const Conversation = createSimpleContext({
       applyPendingConversations();
       const replies = runtimeRepliesToCheck;
       runtimeRepliesToCheck = [];
-      for (const reply of replies) readMissingMessage(reply.agentId, reply.id, runtimeReplyReads);
+      for (const reply of replies) readMissingMessages(reply.agentId, [reply.id], runtimeReplyReads);
     }
 
-    function readMissingSentMessage(agentId: string, messageId: string): void {
-      readMissingMessage(agentId, messageId, sentMessageReads);
+    function readMissingSentMessages(agentId: string, messageIds: readonly string[]): void {
+      readMissingMessages(agentId, messageIds, sentMessageReads);
     }
 
-    function readMissingMessage(agentId: string, messageId: string, reads: MissingMessageReads): void {
+    function readMissingMessages(agentId: string, messageIds: readonly string[], reads: MissingMessageReads): void {
       const conversation = conversations[agentId];
       if (conversation?.loaded !== true || conversation.windowMode === "around") return;
-      if (conversation.messages.some((message) => message.id === messageId)) return;
+      const loadedIds = new Set(conversation.messages.map((message) => message.id));
+      const missing = messageIds.filter((messageId) => !loadedIds.has(messageId));
+      if (missing.length === 0) return;
+      const key = missing.join("\n");
       const tried = reads.get(agentId);
-      const attempts = tried?.messageId === messageId ? tried.attempts : 0;
+      const attempts = tried?.messageId === key ? tried.attempts : 0;
       if (tried?.reading || attempts >= RUNTIME_REPLY_READ_ATTEMPTS) return;
-      readLatestPageFor(agentId, messageId, attempts, reads);
+      readLatestPageFor(agentId, missing, attempts, reads);
     }
 
-    function readLatestPageFor(agentId: string, messageId: string, attempts: number, reads: MissingMessageReads): void {
+    function readLatestPageFor(
+      agentId: string,
+      messageIds: readonly string[],
+      attempts: number,
+      reads: MissingMessageReads,
+    ): void {
+      const messageId = messageIds.join("\n");
       const server = activeServer();
       if (server?.kind === "remote" && server.state !== "online") return;
       const serverId = activeServerId();
@@ -482,7 +491,7 @@ const Conversation = createSimpleContext({
             return;
           }
           const applied =
-            page.messages.some((message) => message.id === messageId) &&
+            page.messages.some((message) => messageIds.includes(message.id)) &&
             applyConversationPage(page, "latest", "latest");
           if (applied && agentId !== activeAgentId()) pruneInactiveAgentHistory(agentId);
           finish(!applied);
@@ -1466,7 +1475,7 @@ const Conversation = createSimpleContext({
       initializeConversation,
       removeConversation,
       applyRuntimeMessages,
-      readMissingSentMessage,
+      readMissingSentMessages,
       requestConversationRead,
       clearRecentReplies,
       applyConversationReads,
