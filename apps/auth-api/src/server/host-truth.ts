@@ -269,8 +269,22 @@ const syncAndQueue = Effect.fn("HostTruth.sync")(function* (
 ) {
   if (hostIds.length === 0) return;
   const synced = yield* syncHosts(target, hostIds, HOST_TRUTH_CALL_LIMIT);
+  const refused = synced.filter((result) => (result.applied?.refused ?? []).length > 0);
+  const again =
+    refused.length === 0
+      ? []
+      : yield* syncHosts(
+          target,
+          refused.map((result) => result.hostId),
+          HOST_TRUTH_CALL_LIMIT,
+        );
+  const counts = tally([
+    ...refused.flatMap((result) => (result.applied?.refused ?? []).map((field) => `refused.${field}`)),
+    ...again.flatMap((result) => (result.applied?.refused ?? []).map((field) => `misordered.${field}`)),
+  ]);
   const failed = synced.filter((result) => result.applied === null).map((result) => result.hostId);
-  if (failed.length > 0) yield* queueFailed(target, failed, now, {});
+  if (failed.length > 0) return yield* queueFailed(target, failed, now, counts);
+  yield* countKinds(target.database, now, counts);
 });
 
 const countKinds = Effect.fn("HostTruth.count")(function* (

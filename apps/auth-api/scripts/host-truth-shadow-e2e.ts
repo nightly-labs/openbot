@@ -33,6 +33,7 @@ interface ProbeResult {
   equal?: boolean;
   source?: { memberships: { membership_id: string; user_id: string }[] };
   copy?: unknown;
+  applied?: { applied: boolean; refused?: string[] };
   raw?: { host: { deleted: number } | null; differences: Record<string, number> };
   rows?: Record<string, number>;
   counts?: Record<string, number>;
@@ -581,6 +582,17 @@ try {
       swept.counts?.["sweep.backfill"] === 1 &&
       swept.counts?.["repair.membership.removed"] === 1,
     { sweeps, counts: swept.counts, oldCopy, offCopy },
+  );
+
+  const beforeOld = await truth("h-shadow");
+  const oldSync = await call("shadow", { op: "old-sync", hostId: "h-shadow", signalHome: "old-home" });
+  const afterOld = await truth("h-shadow");
+  check(
+    "old snapshot: the copy refuses it and names each field that differs",
+    oldSync.applied?.applied === false &&
+      JSON.stringify(oldSync.applied?.refused) === JSON.stringify(["host.signal_home"]) &&
+      JSON.stringify(afterOld.copy) === JSON.stringify(beforeOld.copy),
+    { applied: oldSync.applied },
   );
 
   check(
