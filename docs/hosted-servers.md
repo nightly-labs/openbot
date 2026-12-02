@@ -1379,8 +1379,8 @@ Unlike Leaseweb, the script buys a Contabo machine through the API (`buy`).
 - The DPA (`apps/auth-api/src/content/dpa.tsx`) names Contabo GmbH as a sub-processor, and a new
   sub-processor needs a notice to each customer before it takes effect. A prepared Contabo machine can
   take the data of a new or a restored server, and `move auto` can select it. Decided by the developer
-  on 2026-12-02: the developer sends that notice outside this repository and confirmed it before the
-  first Contabo machine was prepared.
+  on 2026-12-02: the developer sends that notice outside this repository. Prepare the first Contabo
+  machine only after the developer confirms that the notice period ended.
 - Region `EU` only, stored as the location `CEU-01`. The Worker offers `CEU-01` to each currency, after
   the first Leaseweb location of that currency (`poolLocations` in `hosted-server-service.ts`).
 - `buy` orders a 12-month term, the image `ubuntu-26.04` (or `ubuntu-24.04` when Contabo has no 26.04),
