@@ -129,7 +129,7 @@ export function createDynamicIslandPresentation(
     .map((agent) => ({
       agent: agentIdentity(agent),
       task: currentTask(agent.id, input.queues, text),
-      turnId: input.activeTurns[agent.id] ?? input.threadTurns?.[agent.id] ?? null,
+      turnId: input.activeTurns[agent.id] ?? null,
     }));
   if (working.length > 0) return { serverId: input.serverId, mode: "working", working };
 
