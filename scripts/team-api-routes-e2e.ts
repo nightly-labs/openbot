@@ -319,7 +319,7 @@ import {
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
-import { EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
+import { EMAIL_CAPABILITY, EMAIL_ROUTES, EMAIL_SYNC_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -2976,6 +2976,9 @@ const emailService = createEmailService({
   onChanged: () => {
     for (const listener of agentEventListeners) listener({ type: "email-changed" });
   },
+  onSyncChanged: (accounts) => {
+    for (const listener of agentEventListeners) listener({ type: "email-sync-changed", accounts });
+  },
   generateText: (request) => {
     dictationPrompts.push(request.prompt);
     return request.prompt.includes("model down")
@@ -4736,13 +4739,14 @@ try {
         TEAM_PROTOCOL_V1_WEBSOCKET,
         `openbot-token.${bobToken}`,
       ]);
-      const state = { declared: false, changed: 0, credits: 0, marked: false };
+      const state = { declared: false, changed: 0, credits: 0, emailSync: 0, marked: false };
       const waiters = new Set<() => void>();
       socket.addEventListener("message", (message) => {
         const value = JSON.parse(String(message.data));
         if (isDynamicRecord(value) && value.type === "chat-colors-changed") state.declared = true;
         if (isDynamicRecord(value) && value.type === "host-turn-limits-changed") state.changed++;
         if (isDynamicRecord(value) && value.type === "openbot-credits-changed") state.credits++;
+        if (isDynamicRecord(value) && value.type === "email-sync-changed") state.emailSync++;
         if (isDynamicRecord(value) && value.type === "library-folders-changed") state.marked = true;
         for (const wake of waiters) wake();
       });
@@ -4809,6 +4813,20 @@ try {
         creditsOlder.state.credits === 0,
       JSON.stringify({ listening: creditsListening.state, older: creditsOlder.state }),
     );
+    const syncListening = await openTurnLimitsSocket([EMAIL_SYNC_CAPABILITY]);
+    const syncOlder = await openTurnLimitsSocket([EMAIL_CAPABILITY]);
+    const syncStatus = { accountId: "e2e-email-account", loaded: 3, total: 20, retryAt: null };
+    for (const listener of agentEventListeners) listener({ type: "email-sync-changed", accounts: [syncStatus] });
+    const syncHeard = await syncListening.until(() => syncListening.state.emailSync === 1);
+    for (const listener of agentEventListeners) listener({ type: "library-folders-changed" });
+    const syncOlderMarked = await syncOlder.until(() => syncOlder.state.marked);
+    syncListening.socket.close();
+    syncOlder.socket.close();
+    check(
+      "email sync progress reaches a member socket that has email-sync-v1, and not a socket with only email-v1",
+      syncListening.ready && syncOlder.ready && syncHeard && syncOlderMarked && syncOlder.state.emailSync === 0,
+      JSON.stringify({ listening: syncListening.state, older: syncOlder.state }),
+    );
     const reloaded = new HostTurnLimitsPreferenceStore(hostTurnLimitsPath, () => 8);
     await runCauseEffect(reloaded.load());
     const chosen = { turnLimit: 32, automaticTurnLimit: 8, agentTaskLimit: 8, defaultAgentTaskLimit: 4 };
@@ -4853,9 +4871,11 @@ try {
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     check(
-      "the host advertises email-v1 to a protocol 10 peer only",
+      "the host advertises email-v1 and email-sync-v1 to a protocol 10 peer only",
       list(field(compatibility.body, "capabilities")).includes(EMAIL_CAPABILITY) &&
-        !list(field(older.body, "capabilities")).includes(EMAIL_CAPABILITY),
+        list(field(compatibility.body, "capabilities")).includes(EMAIL_SYNC_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(EMAIL_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(EMAIL_SYNC_CAPABILITY),
       [summary(compatibility), summary(older)],
     );
     const unsupported = await call("POST", EMAIL_ROUTES.overview, {
@@ -4975,6 +4995,7 @@ try {
       directory: emailDirectory,
       cipher: emailCipher,
       onChanged: () => {},
+      onSyncChanged: () => {},
       generateText: () => Effect.succeed(""),
     });
     const reloadedOverview = await Effect.runPromise(reloaded.overview()).finally(() => reloaded.dispose());
@@ -4988,6 +5009,12 @@ try {
         ) &&
         reloadedOverview.tags.some((tag) => tag.id === tagId && tag.name === "E2E follow up"),
       [summary(tagCreate), summary(afterCreate), reloadedOverview.tags],
+    );
+    check(
+      "the email overview has a sync status for each account",
+      Array.isArray(field(afterCreate.body, "sync")) &&
+        list(field(afterCreate.body, "sync")).length === list(field(afterCreate.body, "accounts")).length,
+      summary(afterCreate),
     );
     const memberEnhance = await call("POST", EMAIL_ROUTES.enhance, {
       token: bobToken,
