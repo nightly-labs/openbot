@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "건너뛰기",
   "prompt.question.chooseAll": "해당하는 항목을 모두 선택하세요.",
   "prompt.question.somethingElse": "기타",
+  "prompt.question.typeAnswer": "답변을 입력하세요",
   "prompt.question.emptyTitle": "대기 중인 질문이 없어요.",
   "prompt.question.emptyBody": "에이전트가 다른 결정이 필요하면 이어서 진행해요.",
   "prompt.approval.answerFailed": "이 승인에 응답할 수 없어요. 다시 시도해 주세요.",

@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "تخطٍّ",
   "prompt.question.chooseAll": "اختر كل ما ينطبق.",
   "prompt.question.somethingElse": "شيء آخر",
+  "prompt.question.typeAnswer": "اكتب إجابتك",
   "prompt.question.emptyTitle": "لا أسئلة في الانتظار.",
   "prompt.question.emptyBody": "سيتابع الوكيل عندما يحتاج إلى قرار آخر.",
   "prompt.approval.answerFailed": "تعذّرت الإجابة عن طلب الموافقة هذا. حاول مرة أخرى.",

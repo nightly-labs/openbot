@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "スキップ",
   "prompt.question.chooseAll": "当てはまるものをすべて選んでください。",
   "prompt.question.somethingElse": "その他",
+  "prompt.question.typeAnswer": "回答を入力",
   "prompt.question.emptyTitle": "待機中の質問はありません。",
   "prompt.question.emptyBody": "別の判断が必要になると、エージェントが続行します。",
   "prompt.approval.answerFailed": "この承認に応答できませんでした。もう一度お試しください。",

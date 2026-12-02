@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "Atla",
   "prompt.question.chooseAll": "Uygun olanların hepsini seçin.",
   "prompt.question.somethingElse": "Başka bir şey",
+  "prompt.question.typeAnswer": "Yanıtınızı yazın",
   "prompt.question.emptyTitle": "Bekleyen soru yok.",
   "prompt.question.emptyBody": "Ajan başka bir karara ihtiyaç duyduğunda devam edecektir.",
   "prompt.approval.answerFailed": "Bu onay yanıtlanamadı. Tekrar deneyin.",

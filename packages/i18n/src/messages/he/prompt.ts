@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "דילוג",
   "prompt.question.chooseAll": "יש לבחור את כל האפשרויות המתאימות.",
   "prompt.question.somethingElse": "משהו אחר",
+  "prompt.question.typeAnswer": "הקלדת התשובה",
   "prompt.question.emptyTitle": "אין שאלות שממתינות.",
   "prompt.question.emptyBody": "הסוכן ימשיך כשיצטרך החלטה נוספת.",
   "prompt.approval.answerFailed": "לא ניתן להשיב לאישור הזה. יש לנסות שוב.",
