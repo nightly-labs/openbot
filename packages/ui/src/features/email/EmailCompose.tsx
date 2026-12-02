@@ -30,7 +30,14 @@ import {
   type EmailVoiceTarget,
 } from "./EmailDictation";
 import { MenuMark } from "./EmailParts";
-import { addressesOf, addressList, isAddressList } from "./email-model";
+import {
+  addressesOf,
+  addressList,
+  type EmailDraftContent,
+  type EmailDraftStatus,
+  isAddressList,
+  validAddresses,
+} from "./email-model";
 import type { EmailComposeDraft, EmailViewState } from "./email-state";
 
 export interface EmailDraft {
@@ -50,6 +57,9 @@ export function Composer(props: {
   onSend: (draft: EmailDraft, restore: () => void) => void;
   onDiscard?: () => void;
   onTextChange?: (text: string) => void;
+  onDraftChange?: (draft: EmailDraft) => void;
+  draftStatus?: EmailDraftStatus | null;
+  autofocus?: boolean;
   voice?: EmailVoice | undefined;
   sendShortcut?: SendShortcut | undefined;
 }) {
@@ -60,11 +70,38 @@ export function Composer(props: {
   let toField: HTMLInputElement | undefined;
   let textField: HTMLTextAreaElement | undefined;
   onSettled(() => {
-    if (props.compose) toField?.focus();
+    if (props.compose && props.autofocus !== false) toField?.focus();
   });
+  const current = (): EmailDraft => ({ to: addressList(to()), subject: subject().trim(), text: text() });
+  const changed = (fields: Partial<Record<"to" | "subject" | "text", string>>) =>
+    props.onDraftChange?.({
+      to: addressList(fields.to ?? untrack(to)),
+      subject: (fields.subject ?? untrack(subject)).trim(),
+      text: fields.text ?? untrack(text),
+    });
   const setText = (next: string) => {
     setTextSignal(next);
     props.onTextChange?.(next);
+    changed({ text: next });
+  };
+  const changeTo = (next: string) => {
+    setTo(next);
+    changed({ to: next });
+  };
+  const changeSubject = (next: string) => {
+    setSubject(next);
+    changed({ subject: next });
+  };
+  const clearText = () => {
+    setTextSignal("");
+    props.onTextChange?.("");
+  };
+  const discardable = () => props.compose || text().trim().length > 0;
+  const statusLabel = () => {
+    const status = props.draftStatus;
+    if (status === "saving") return t("email.compose.saving");
+    if (status === "saved") return t("email.compose.saved");
+    return status === "failed" ? t("email.compose.saveFailed") : "";
   };
   const voiceTarget: EmailVoiceTarget = {
     text: () => untrack(text),
@@ -113,13 +150,13 @@ export function Composer(props: {
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready()) return;
-        const draft = { to: addressList(to()), subject: subject().trim(), text: text() };
+        const draft = current();
         props.onSend(draft, () => {
           setTo(draft.to.join(", "));
           setSubject(draft.subject);
           setText(draft.text);
         });
-        if (!props.compose) setText("");
+        if (!props.compose) clearText();
       }}
     >
       <Show when={props.voice?.cleanup}>{(cleanup) => <ComposerSettings cleanup={cleanup()} />}</Show>
@@ -137,7 +174,7 @@ export function Composer(props: {
               value={to()}
               placeholder={t("email.compose.toPlaceholder")}
               invalid={to().trim().length > 0 && !toValid()}
-              onValueChange={setTo}
+              onValueChange={changeTo}
             />
           </label>
           <label class="email-composer-field">
@@ -147,7 +184,7 @@ export function Composer(props: {
               value={subject()}
               maxlength={EMAIL_LIMITS.subject}
               placeholder={t("email.compose.subject")}
-              onValueChange={setSubject}
+              onValueChange={changeSubject}
             />
           </label>
         </div>
@@ -191,10 +228,26 @@ export function Composer(props: {
             {t("conversation.voice.phase.listening")}
           </span>
         </Show>
+        <Show when={statusLabel()}>
+          {(label) => (
+            <span class="email-composer-listening" role="status">
+              {label()}
+            </span>
+          )}
+        </Show>
         <span class="email-grow" />
         <Show when={!props.compose}>{props.fromField}</Show>
-        <Show when={props.onDiscard}>
-          <Button variant="ghost" size="sm" type="button" disabled={dictating()} onClick={() => props.onDiscard?.()}>
+        <Show when={props.onDiscard && discardable()}>
+          <Button
+            variant="ghost"
+            size="sm"
+            type="button"
+            disabled={dictating()}
+            onClick={() => {
+              props.onDiscard?.();
+              if (!props.compose) clearText();
+            }}
+          >
             {t("email.compose.discard")}
           </Button>
         </Show>
@@ -386,6 +439,29 @@ export function FromMenu(props: { account: EmailAccount; value: string; onChange
   );
 }
 
+let composeSlots = 0;
+
+function composeSlot(): string {
+  composeSlots += 1;
+  return `compose:${composeSlots}`;
+}
+
+export function composeContent(
+  base: { accountId: string; from: string; cc: readonly string[] },
+  draft: EmailDraft,
+): EmailDraftContent | null {
+  if (draft.to.length === 0 && base.cc.length === 0 && draft.subject === "" && draft.text.trim() === "") return null;
+  return {
+    accountId: base.accountId,
+    from: base.from,
+    to: validAddresses(draft.to),
+    cc: [...base.cc],
+    subject: draft.subject,
+    text: draft.text,
+    replyTo: null,
+  };
+}
+
 const BLANK_DRAFT: EmailComposeDraft = { accountId: "", from: "", to: [], subject: "", text: "" };
 
 export function NewEmail(props: { view: EmailViewState }) {
@@ -402,6 +478,19 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
   const saved = untrack(() => props.draft);
   const account = () => view.accounts().find((entry) => entry.id === saved.accountId) ?? view.accounts()[0];
   const [from, setFrom] = createSignal(untrack(() => saved.from || (account()?.address ?? "")));
+  const slot = saved.draft ?? composeSlot();
+  let last: EmailDraft = { to: saved.to, subject: saved.subject, text: saved.text };
+  const save = (draft: EmailDraft, sender = untrack(from)) => {
+    last = draft;
+    const mailbox = untrack(account);
+    if (!mailbox) return;
+    view.model.saveDraft(slot, composeContent({ accountId: mailbox.id, from: sender, cc: [] }, draft));
+  };
+  const changeFrom = (address: string) => {
+    setFrom(address);
+    save(last, address);
+  };
+  onCleanup(() => view.model.closeDraft(slot));
   return (
     <div class="email-reading">
       <DictationGlow voice={view.voice} hue={account()?.hue ?? 0} />
@@ -417,9 +506,11 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
           initialSubject={saved.subject}
           fromField={
             <Show when={account()}>
-              {(mailbox) => <FromMenu account={mailbox()} value={from()} onChange={setFrom} />}
+              {(mailbox) => <FromMenu account={mailbox()} value={from()} onChange={changeFrom} />}
             </Show>
           }
+          draftStatus={view.model.draftStatus(slot)}
+          onDraftChange={(draft) => save(draft)}
           onSend={(draft) => {
             const accountId = account()?.id ?? "";
             const sender = from();
@@ -433,11 +524,15 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
                 text: draft.text,
                 replyTo: null,
               },
-              () => view.openDraft({ accountId, from: sender, ...draft }),
+              () => view.openDraft({ accountId, from: sender, ...draft, draft: slot }),
+              slot,
             );
             view.setComposing(false);
           }}
-          onDiscard={() => view.setComposing(false)}
+          onDiscard={() => {
+            view.model.discardDraft(slot);
+            view.setComposing(false);
+          }}
         />
       </div>
     </div>
