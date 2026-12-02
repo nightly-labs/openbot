@@ -18,6 +18,7 @@ const WAIT_MS = 60_000;
 const COPY = "2.3.0";
 const INSTALLED_SAME_MAJOR = "2.2.5";
 const INSTALLED_OPENCODE_1 = "1.19.5";
+const INSTALLED_BROKEN_LAUNCHER = "2.3.1";
 const COPY_FAILURE = "Internal error: Internal service failure";
 
 interface RowReport {
@@ -41,6 +42,12 @@ interface Report {
     row: RowReport;
     starts: string[];
   };
+  brokenLauncher?: {
+    row: RowReport;
+    starts: string[];
+    savedChoices: number;
+    installedChosen?: { installedStarts: number; savedChoices: number };
+  };
 }
 
 const report: Report = { passed: false };
@@ -59,6 +66,7 @@ async function waitFor(label: string, check: () => boolean | Promise<boolean>): 
 
 async function withOpenCode(
   installedVersion: string,
+  failing: { copy: boolean; installed: boolean },
   run: (context: {
     providers: ProviderRuntime;
     row: () => RowReport;
@@ -73,10 +81,11 @@ async function withOpenCode(
   const copyExecutable = join(root, "runtime", "opencode", "bin", "opencode");
   await installFakeAgent(copyExecutable, "opencode-start-failure", {
     FAKE_OPENCODE_VERSION: COPY,
-    FAKE_OPENCODE_FAIL: "1",
+    ...(failing.copy ? { FAKE_OPENCODE_FAIL: "1" } : {}),
   });
   await installFakeAgent(join(userBin, "opencode"), "opencode-start-failure", {
     FAKE_OPENCODE_VERSION: installedVersion,
+    ...(failing.installed ? { FAKE_OPENCODE_EXIT: "1" } : {}),
   });
 
   let savedChoices = 0;
@@ -138,27 +147,31 @@ async function withOpenCode(
 }
 
 try {
-  await withOpenCode(INSTALLED_SAME_MAJOR, async ({ providers, row, starts, savedChoices }) => {
-    await runCauseEffect(providers.ensureProvider("opencode").pipe(Effect.ignore));
-    await waitFor("the installed CLI to run", () => row().state === "available");
-    report.fallback = { row: row(), starts: await starts(), savedChoices: savedChoices() };
-    assert.equal(row().version, INSTALLED_SAME_MAJOR, "the user's CLI runs");
-    assert.equal(row().cliSource, "system");
-    assert.equal(row().otherCliVersion, COPY, "the row offers OpenBot's version back");
-    assert.deepEqual(
-      report.fallback.starts,
-      [COPY, COPY, COPY, INSTALLED_SAME_MAJOR],
-      "the copy gets its 3 starts first",
-    );
-    assert.equal(savedChoices(), 0, "the fallback is not saved as the user's choice");
+  await withOpenCode(
+    INSTALLED_SAME_MAJOR,
+    { copy: true, installed: false },
+    async ({ providers, row, starts, savedChoices }) => {
+      await runCauseEffect(providers.ensureProvider("opencode").pipe(Effect.ignore));
+      await waitFor("the installed CLI to run", () => row().state === "available");
+      report.fallback = { row: row(), starts: await starts(), savedChoices: savedChoices() };
+      assert.equal(row().version, INSTALLED_SAME_MAJOR, "the user's CLI runs");
+      assert.equal(row().cliSource, "system");
+      assert.equal(row().otherCliVersion, COPY, "the row offers OpenBot's version back");
+      assert.deepEqual(
+        report.fallback.starts,
+        [COPY, COPY, COPY, INSTALLED_SAME_MAJOR],
+        "the copy gets its 3 starts first",
+      );
+      assert.equal(savedChoices(), 0, "the fallback is not saved as the user's choice");
 
-    await runCauseEffect(providers.chooseInstalledCli("opencode", false));
-    const copyStarts = async () => (await starts()).filter((version) => version === COPY).length;
-    await waitFor("the copy to start again", async () => (await copyStarts()) === 4);
-    report.fallback.copyChosen = { copyStarts: await copyStarts() };
-  });
+      await runCauseEffect(providers.chooseInstalledCli("opencode", false));
+      const copyStarts = async () => (await starts()).filter((version) => version === COPY).length;
+      await waitFor("the copy to start again", async () => (await copyStarts()) === 4);
+      report.fallback.copyChosen = { copyStarts: await copyStarts() };
+    },
+  );
 
-  await withOpenCode(INSTALLED_OPENCODE_1, async ({ providers, row, starts }) => {
+  await withOpenCode(INSTALLED_OPENCODE_1, { copy: true, installed: false }, async ({ providers, row, starts }) => {
     await runCauseEffect(providers.ensureProvider("opencode").pipe(Effect.ignore));
     const stopped = sourceText("error.provider.startPaused", { provider: providerLabel("opencode") });
     await waitFor("OpenBot to stop starting OpenCode", () => row().message === stopped);
@@ -168,6 +181,36 @@ try {
     assert.equal(row().version, COPY);
     assert.equal(row().lastError, COPY_FAILURE, "Diagnostics keeps the start failure of OpenBot's copy");
   });
+
+  await withOpenCode(
+    INSTALLED_BROKEN_LAUNCHER,
+    { copy: false, installed: true },
+    async ({ providers, row, starts, savedChoices }) => {
+      await runCauseEffect(providers.ensureProvider("opencode").pipe(Effect.ignore));
+      await waitFor("OpenBot's copy to run", () => row().state === "available");
+      report.brokenLauncher = { row: row(), starts: await starts(), savedChoices: savedChoices() };
+      assert.deepEqual(
+        report.brokenLauncher.starts,
+        [INSTALLED_BROKEN_LAUNCHER, INSTALLED_BROKEN_LAUNCHER, INSTALLED_BROKEN_LAUNCHER, COPY],
+        "the installed launcher gets its 3 starts by itself, then OpenBot's copy runs",
+      );
+      assert.equal(row().version, COPY);
+      assert.equal(row().cliSource, "managed");
+      assert.equal(row().otherCliVersion, INSTALLED_BROKEN_LAUNCHER, "the row offers the installed version back");
+      assert.equal(savedChoices(), 0, "the fallback is not saved as the user's choice");
+
+      await runCauseEffect(providers.chooseInstalledCli("opencode", true));
+      const installedStarts = async () =>
+        (await starts()).filter((version) => version === INSTALLED_BROKEN_LAUNCHER).length;
+      await waitFor("the chosen installed CLI to start again", async () => (await installedStarts()) === 4);
+      await waitFor("the chosen installed CLI to fail", () => typeof row().message === "string");
+      report.brokenLauncher.installedChosen = {
+        installedStarts: await installedStarts(),
+        savedChoices: savedChoices(),
+      };
+      assert.equal(savedChoices(), 1, "the user's choice is saved");
+    },
+  );
   report.passed = true;
 } finally {
   process.env.PATH = originalPath;
