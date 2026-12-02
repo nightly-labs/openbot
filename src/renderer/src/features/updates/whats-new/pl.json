@@ -1,5 +1,47 @@
 [
   {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Zaktualizuj także do tej wersji każdy dołączony serwer. Ustawienie limitu agentów, portfel kryptowalut NEAR, agenci kontynuujący pracę sami i wiele poprawek poniżej działają na serwerze tylko wtedy, gdy serwer ma tę wersję.",
+      "Zaloguj się jeszcze raz do stron, z których korzystasz we wbudowanej przeglądarce. Od teraz te logowania zostają po ponownym uruchomieniu OpenBot lub instalacji aktualizacji."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Użyj panelu Terminal w panelu bocznym lokalnego agenta. To pełny terminal, który uruchamia się w folderze agenta. Powłoka działa dalej, gdy zamkniesz panel. Kończy się, gdy usuniesz agenta lub zamkniesz OpenBot.",
+          "Przeciągnij kartę panelu bocznego, aby zmienić jej kolejność, przenieść ją do innej grupy albo podzielić grupę. Przerywana strefa pokazuje, gdzie trafi karta. Panel boczny ma najwyżej 3 grupy.",
+          "Ustaw, ilu agentów może mieć serwer. Właściciele i administratorzy wybierają od 1 do 500 w Ustawienia serwera › Ustawienia domyślne agentów › Agenci na tym serwerze. Domyślnie jest 100. Dopóki serwer ma ponad 100 agentów, aplikacje OpenBot w starszej wersji nie połączą się z nim przed aktualizacją.",
+          "Dyktuj w polu wiadomości aplikacji webowej. Serwer zapisuje tekst własnym modelem rozpoznawania mowy, który sam rozpoznaje język, którym mówisz. Serwer musi mieć wersję 0.78.0 lub nowszą.",
+          "Skonfiguruj portfel kryptowalut NEAR dołączonego serwera. Właściciele i administratorzy robią to w Ustawienia serwera › Sejf › Krypto, w aplikacji desktopowej lub w kliencie webowym. Podpis kluczem dostępu otwiera się w przeglądarce twojego komputera. Karty płatnicze w czatach dla tego serwera też działają.",
+          "Zmień plan hostowanego serwera w Rozliczeniach. Wybierz „Zmień plan” w menu serwera. Ulepszenie zaczyna się od razu, a płacisz tylko za dni pozostałe w okresie. Mniejszy plan zaczyna się przy odnowieniu. Po ulepszeniu serwer przechodzi na maszynę nowego planu, gdy nikt z niego nie korzysta, albo gdy wybierzesz „Przenieś teraz”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "„Wczytuj treści zdalne w czatach” znów jest domyślnie włączone. Strony agentów działają od razu, a obrazy, ikony stron i diagramy w czatach wczytują się bez kliknięcia, tak jak przed 0.81.0. Jeśli wyłączyłeś to ustawienie, pozostaje wyłączone. Właściciele i administratorzy mogą je wyłączyć w Ustawienia serwera › Ogólne › Prywatność.",
+          "Wyciszony agent nie pokazuje licznika nieprzeczytanych. Jego nieprzeczytane odpowiedzi nie dodają się do liczników folderów, karty Nieprzeczytane, filtra Nieprzeczytane ani doku agentów. Pytanie lub prośba o zatwierdzenie nadal się pokazuje. Wyłącz wyciszenie agenta, aby znów zobaczyć jego licznik.",
+          "Dołączony serwer, który otwierałeś wcześniej, pokazuje od razu swoich agentów i czaty po przełączeniu się na niego. OpenBot wczytuje nowe dane w tle i nie pokazuje ekranu ładowania.",
+          "Pula kont nie przenosi już agentów między kontami Gemini. Google może zawiesić konta, które narzędzie przełącza automatycznie. Każdy agent Gemini zostaje na koncie, które dla niego wybrałeś."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Agent, który kończy turę bez odpowiedzi, teraz kontynuuje sam, gdy praca nie jest skończona. Wcześniej żądanie zatrzymywało się z komunikatem i musiałeś pytać ponownie.",
+          "Agent z otwartymi krokami w planie kontynuuje, dopóki nad nimi pracuje. Wcześniej zatrzymywał się po turze, która nie oznaczyła kroku jako zrobionego, i trzeba było wysłać wiadomość albo kliknąć „Pracuj dalej”.",
+          "Agent, którego wątek czeka na twoją odpowiedź lub zatwierdzenie, teraz pokazuje się w „Potrzebują cię” w pasku bocznym. Kliknij agenta, aby otworzyć ten wątek. Wcześniej pojawiały się tam tylko pytania z czatu głównego, a pytanie trzeba było szukać na stronie Wątki.",
+          "Czat nie przeskakuje już do starej wiadomości, gdy przychodzi nowa. Wcześniej działo się tak po otwarciu starej wiadomości z przypiętej wiadomości, wyniku wyszukiwania, linku do odpowiedzi lub powiadomienia, gdy czat nie mógł jej pokazać. Teraz czat przechodzi do tego miejsca raz, a potem zostaje tam, gdzie jesteś.",
+          "W Windows OpenBot nie zamyka się już po kilku resetach sterownika GPU. Agenci i rutyny działają dalej. Gdy GPU ciągle zawodzi, OpenBot uruchamia się ponownie raz, gdy agenci są bezczynni, i rysuje przez CPU do następnego startu.",
+          "Na macOS OpenBot nie przenosi cię już do swojego pulpitu, gdy przesuwasz palcem lub przechodzisz na inny pulpit. Wcześniej Dynamic Island albo dok agentów chwilę później przenosiły macOS z powrotem do okna OpenBot, także z pełnego ekranu.",
+          "OpenBot nie zamiera już na kilka sekund po starcie, gdy masz długie czaty. Czyszczenie w tle starych zdarzeń czatu działa teraz małymi krokami i zaczyna się 1 minutę po otwarciu aplikacji. Serwer musi mieć tę wersję, aby dostać poprawkę."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.3",
     "date": "2026-11-30",
     "notices": [
