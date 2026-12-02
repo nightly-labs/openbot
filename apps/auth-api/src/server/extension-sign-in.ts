@@ -127,7 +127,7 @@ function numberChoices(): { match: number; choices: number[] } {
   return { match, choices };
 }
 
-export function extensionSignInPlatform(userAgent: string | null): ExtensionSignInPlatform {
+function extensionSignInPlatform(userAgent: string | null): ExtensionSignInPlatform {
   const agent = userAgent ?? "";
   if (/CrOS/u.test(agent)) return "chromeos";
   if (/Windows/u.test(agent)) return "windows";
