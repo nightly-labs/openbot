@@ -17,6 +17,11 @@ const FAKE_MCP_SERVER = `
 const readline = require("node:readline");
 const { appendFileSync } = require("node:fs");
 const [log, label, bytes] = process.argv.slice(2);
+if (label === "silent") {
+  appendFileSync(log, JSON.stringify({ label }) + String.fromCharCode(10));
+  setInterval(() => undefined, 60_000);
+  return;
+}
 const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + String.fromCharCode(10));
 const schema = { type: "object", properties: { text: { type: "string", description: "x".repeat(Number(bytes)) } } };
 readline.createInterface({ input: process.stdin }).on("line", (line) => {
@@ -89,7 +94,7 @@ try {
   const servers = [
     stdioServer("big", "Big", process.execPath, [serverScript, listLog, "big", "20000"]),
     stdioServer("small", "Small", process.execPath, [serverScript, listLog, "small", "2000"]),
-    stdioServer("silent", "Silent", "/bin/sh", ["-c", "sleep 120"]),
+    stdioServer("silent", "Silent", process.execPath, [serverScript, listLog, "silent", "0"]),
   ];
   const drops: McpServerDrop[] = [];
   const driver = requireProviderDriver("acp");
@@ -136,7 +141,11 @@ try {
     [leftOut, leftOut],
     "Each Kimi session reports the left-out app with the name of its tool.",
   );
-  assert.deepEqual(toolLists.sort(), ["big", "small"], "OpenBot reads each tool list once and keeps the result.");
+  assert.deepEqual(
+    toolLists.sort(),
+    ["big", "silent", "small"],
+    "OpenBot reads each tool list once and keeps the result, also when the app does not answer.",
+  );
 
   report.passed = true;
 } finally {
