@@ -440,15 +440,17 @@ const Conversation = createSimpleContext({
       applyPendingConversations();
       const replies = runtimeRepliesToCheck;
       runtimeRepliesToCheck = [];
-      for (const reply of replies) {
-        const conversation = conversations[reply.agentId];
-        if (conversation?.loaded !== true || conversation.windowMode === "around") continue;
-        if (conversation.messages.some((message) => message.id === reply.id)) continue;
-        const tried = runtimeReplyReads.get(reply.agentId);
-        const attempts = tried?.messageId === reply.id ? tried.attempts : 0;
-        if ((tried?.messageId === reply.id && tried.reading) || attempts >= RUNTIME_REPLY_READ_ATTEMPTS) continue;
-        readRuntimeReply(reply.agentId, reply.id, attempts);
-      }
+      for (const reply of replies) readMissingMessage(reply.agentId, reply.id);
+    }
+
+    function readMissingMessage(agentId: string, messageId: string): void {
+      const conversation = conversations[agentId];
+      if (conversation?.loaded !== true || conversation.windowMode === "around") return;
+      if (conversation.messages.some((message) => message.id === messageId)) return;
+      const tried = runtimeReplyReads.get(agentId);
+      const attempts = tried?.messageId === messageId ? tried.attempts : 0;
+      if ((tried?.messageId === messageId && tried.reading) || attempts >= RUNTIME_REPLY_READ_ATTEMPTS) return;
+      readRuntimeReply(agentId, messageId, attempts);
     }
 
     function readRuntimeReply(agentId: string, messageId: string, attempts: number): void {
@@ -1456,6 +1458,7 @@ const Conversation = createSimpleContext({
       initializeConversation,
       removeConversation,
       applyRuntimeMessages,
+      readMissingMessage,
       requestConversationRead,
       clearRecentReplies,
       applyConversationReads,
