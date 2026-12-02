@@ -782,12 +782,6 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       ["#answer", true],
       ["#promo-code", false],
       ["#plain-form-code", false],
-      ["#page-code", true],
-      ["#heading-code", true],
-      ["#dialog-code", true],
-      ["#plain-dialog-code", false],
-      ["#emailed-page-code", false],
-      ["#headed-code", false],
       ["#recovery-otp", false],
       ["#sms-otp", false],
       ["#two-factor-phone", false],
@@ -818,6 +812,40 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       } finally {
         await runCauseEffect(browser.close(tab.id));
       }
+    }
+    const layoutTab = await runCauseEffect(
+      browser.open("https://authentication.openbot.test/login", "secret-thread", "secret-agent"),
+    );
+    try {
+      for (const [selector, fillable] of [
+        ["#page-code", true],
+        ["#heading-code", true],
+        ["#dialog-code", true],
+        ["#plain-dialog-code", false],
+        ["#emailed-page-code", false],
+        ["#headed-code", false],
+      ] as const) {
+        const handoff = await runCauseEffect(
+          browser.prepareSecret({
+            namespace: "openbot_browser",
+            tool: "submit_secret",
+            threadId: "secret-thread",
+            ownerAgentId: "secret-agent",
+            turnId: "secret-turn",
+            callId: `vault-code-layout-${selector}`,
+            arguments: {
+              tabId: layoutTab.id,
+              method: "authenticator",
+              targets: [{ kind: "css", selector }],
+              submission: "enter",
+            },
+          }),
+        );
+        handoff.cancel();
+        if (handoff.vaultFillable !== fillable) throw new Error(`${selector} was classified wrongly for a vault code.`);
+      }
+    } finally {
+      await runCauseEffect(browser.close(layoutTab.id));
     }
     for (const [selector, method, change] of [
       ["#code", "otp", "document.querySelector('#code').name = 'changed'"],
