@@ -4997,6 +4997,33 @@ try {
         invalidEnhance.every((reply) => reply.status === 400),
       [summary(memberEnhance), summary(failedEnhance), invalidEnhance.map(summary)],
     );
+    const suggestRequest = {
+      accountId: "account-none",
+      refs: [{ folderPath: "INBOX", uid: 7 }],
+      from: "someone@gmail.com",
+      instruction: "",
+      draft: "",
+      provider: null,
+      model: null,
+    };
+    const memberSuggest = await call("POST", EMAIL_ROUTES.suggest, { token: bobToken, json: suggestRequest, ...email });
+    const invalidSuggest = await Promise.all([
+      call("POST", EMAIL_ROUTES.suggest, { token: bobToken, json: { ...suggestRequest, refs: [] }, ...email }),
+      call("POST", EMAIL_ROUTES.suggest, { token: bobToken, json: { ...suggestRequest, from: "nobody" }, ...email }),
+      call("POST", EMAIL_ROUTES.suggest, {
+        token: bobToken,
+        json: { ...suggestRequest, instruction: "x".repeat(2_001) },
+        ...email,
+      }),
+      call("POST", EMAIL_ROUTES.suggest, { token: bobToken, json: { accountId: "account-none" }, ...email }),
+    ]);
+    check(
+      "a member asks for reply suggestions; the host reads the thread first and refuses a request that is not valid",
+      memberSuggest.status === 404 &&
+        !dictationPrompts.some((prompt) => prompt.includes("You write email replies")) &&
+        invalidSuggest.every((reply) => reply.status === 400),
+      [summary(memberSuggest), invalidSuggest.map(summary)],
+    );
   }
 
   {

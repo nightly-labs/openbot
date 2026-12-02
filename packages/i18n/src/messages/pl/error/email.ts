@@ -20,4 +20,5 @@ export const messages = {
   "error.email.missing": "To już nie istnieje. Wczytaj pocztę ponownie.",
   "error.email.secretStorage": "OpenBot nie może zapisać hasła poczty na tym komputerze.",
   "error.email.saveFailed": "OpenBot nie może zapisać ustawień poczty na tym komputerze.",
+  "error.email.noReply": "Model nie napisał odpowiedzi. Spróbuj ponownie.",
 } as const satisfies PartialTranslation<typeof source>;

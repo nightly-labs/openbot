@@ -21,4 +21,5 @@ export const messages = {
   "error.email.missing": "Cet élément n’existe plus. Rechargez les e-mails.",
   "error.email.secretStorage": "OpenBot ne peut pas enregistrer le mot de passe de messagerie sur cet ordinateur.",
   "error.email.saveFailed": "OpenBot ne peut pas enregistrer les réglages e-mail sur cet ordinateur.",
+  "error.email.noReply": "Le modèle n’a pas rédigé de réponse. Réessayez.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -21,6 +21,7 @@ import type {
   EmailSendResult,
   EmailServer,
   EmailSettings,
+  EmailSuggestInput,
   EmailThreadInput,
 } from "@openbot/contracts/ipc";
 import { canSendFromEmailAddress, EMAIL_LIMITS } from "@openbot/contracts/ipc";
@@ -65,6 +66,7 @@ import { domainOf, presetForDomain, presetForHost } from "./email-presets";
 import { type ReadMessage, readThread } from "./email-read";
 import { appendSent, composeMessage, markAnswered, replyHeaders, SmtpPool, sentFolder, verifySmtp } from "./email-send";
 import { EmailSnapshotFile } from "./email-snapshot";
+import { suggestReplies } from "./email-suggest";
 import { createEmailSync, type EmailPageInput, type EmailSync } from "./email-sync";
 import { summarizeThreads } from "./email-threads";
 import { EmailWatcher } from "./email-watcher";
@@ -799,6 +801,20 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     return { ok: true } satisfies EmailSendResult;
   });
 
+  const suggest = Effect.fn("EmailService.suggest")(function* (input: EmailSuggestInput) {
+    yield* load;
+    const access = yield* requireAccess(input.accountId);
+    const loaded = yield* thread({ accountId: input.accountId, refs: input.refs.slice(-EMAIL_LIMITS.suggestThread) });
+    const account = access.account;
+    const address = canSendFromEmailAddress(account, input.from) ? input.from : account.address;
+    return yield* suggestReplies(options.generateText, {
+      input,
+      sender: { name: account.name, address },
+      messages: loaded.messages,
+      now: new Date(),
+    });
+  });
+
   const whileEnabled = Effect.andThen(load, () =>
     preferences.get().enabled ? Effect.void : Effect.fail(emailError("missing")),
   );
@@ -822,6 +838,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     apply: gated(apply),
     send: gated(send),
     enhance: gated((input: EmailEnhanceInput) => enhanceDictation(options.generateText, input)),
+    suggest: gated(suggest),
     start: () => {
       const unscanned = Effect.suspend(() =>
         detectAliasesLater(

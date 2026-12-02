@@ -15,6 +15,8 @@ import type {
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSuggestInput,
+  EmailSuggestResult,
   EmailThread,
   EmailThreadInput,
 } from "@openbot/contracts/ipc";
@@ -35,6 +37,7 @@ export interface EmailHost {
   apply(change: EmailChange): Promise<EmailApplyResult>;
   send(input: EmailSendInput): Promise<EmailSendResult>;
   enhance(input: EmailEnhanceInput): Promise<EmailEnhanceResult>;
+  suggest(input: EmailSuggestInput): Promise<EmailSuggestResult>;
   openUrl(url: string): void;
   onChanged(listener: (cause: EmailChangeCause) => void): () => void;
 }
@@ -54,6 +57,7 @@ export function desktopEmailHost(serverId: string): EmailHost {
     apply: (change) => api().apply(change, serverId),
     send: (input) => api().send(input, serverId),
     enhance: (input) => api().enhance(input, serverId),
+    suggest: (input) => api().suggest(input, serverId),
     openUrl: (url) => void appPort().openUrl(url),
     onChanged(listener) {
       const events = window.openbot.agent.onScopedEvent((scoped) => {

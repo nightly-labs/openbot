@@ -14,6 +14,7 @@ import {
   Settings,
   Spinner,
   Textarea,
+  WandSparkles,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
@@ -30,6 +31,7 @@ import {
   type EmailVoiceTarget,
 } from "./EmailDictation";
 import { MenuMark } from "./EmailParts";
+import { type EmailReplySuggester, SuggestionPanel } from "./EmailSuggestions";
 import { addressesOf, addressList, isAddressList } from "./email-model";
 import type { EmailComposeDraft, EmailViewState } from "./email-state";
 
@@ -51,6 +53,7 @@ export function Composer(props: {
   onDiscard?: () => void;
   onTextChange?: (text: string) => void;
   voice?: EmailVoice | undefined;
+  suggest?: EmailReplySuggester | undefined;
   sendShortcut?: SendShortcut | undefined;
 }) {
   const { t } = useText();
@@ -84,6 +87,8 @@ export function Composer(props: {
     const phase = voicePhase();
     return phase === "idle" ? t("email.compose.dictate") : t(voiceButtonLabel(phase, modelProgress));
   };
+  const suggestVariant = () => (suggesting() ? "secondary" : "ghost");
+  const suggestExpanded = () => (suggesting() ? "true" : "false");
   const textRows = () => (props.compose ? 8 : 5);
   const shownText = () => {
     const live = ownVoice()?.liveText ?? "";
@@ -102,6 +107,16 @@ export function Composer(props: {
     if (voice.phase === "recording") voice.finish();
     else if (voice.phase !== "transcribing" || voice.enhancing) voice.cancel();
   });
+  const [suggesting, setSuggesting] = createSignal(false);
+  const pickSuggestion = (next: string) => {
+    setText(next);
+    setSuggesting(false);
+    textField?.focus();
+  };
+  const closeSuggestions = () => {
+    setSuggesting(false);
+    textField?.focus();
+  };
   const toValid = () => !props.compose || isAddressList(to());
   const ready = () => text().trim().length > 0 && toValid() && !dictating();
 
@@ -120,6 +135,7 @@ export function Composer(props: {
           setText(draft.text);
         });
         if (!props.compose) setText("");
+        setSuggesting(false);
       }}
     >
       <Show when={props.voice?.cleanup}>{(cleanup) => <ComposerSettings cleanup={cleanup()} />}</Show>
@@ -167,6 +183,16 @@ export function Composer(props: {
           event.currentTarget.form?.requestSubmit();
         }}
       />
+      <Show when={suggesting() && props.suggest}>
+        {(suggest) => (
+          <SuggestionPanel
+            suggest={suggest()}
+            draft={() => untrack(text)}
+            onPick={pickSuggestion}
+            onClose={closeSuggestions}
+          />
+        )}
+      </Show>
       <div class="email-composer-bar">
         <Show when={props.voice}>
           {(voice) => (
@@ -185,6 +211,17 @@ export function Composer(props: {
               </Show>
             </IconButton>
           )}
+        </Show>
+        <Show when={props.suggest}>
+          <IconButton
+            variant={suggestVariant()}
+            label={t("email.suggest.open")}
+            aria-expanded={suggestExpanded()}
+            disabled={dictating()}
+            onClick={() => setSuggesting((open) => !open)}
+          >
+            <WandSparkles aria-hidden="true" />
+          </IconButton>
         </Show>
         <Show when={voicePhase() === "recording"}>
           <span class="email-composer-listening" role="status">
@@ -228,7 +265,7 @@ function CleanupModelMenu(props: { cleanup: EmailDictationCleanup }) {
     );
   return (
     <DropdownMenu.Sub overlap gutter={4}>
-      <DropdownMenu.SubTrigger disabled={!props.cleanup.enabled}>
+      <DropdownMenu.SubTrigger>
         <span>{t("email.compose.cleanModel")}</span>
         <span class="ui-menu-trailing">{chosen()?.name ?? t("email.compose.cleanModelAuto")}</span>
         <ChevronRight class="ui-menu-trailing" aria-hidden="true" />

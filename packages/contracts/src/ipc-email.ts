@@ -18,6 +18,10 @@ export const EMAIL_LIMITS = {
   preview: 300,
   text: 200_000,
   dictation: 20_000,
+  instruction: 2_000,
+  suggestions: 3,
+  suggestThread: 12,
+  suggestionLabel: 80,
   page: 100,
   threadMessages: 100,
   recipients: 100,
@@ -287,6 +291,25 @@ export interface EmailEnhanceInput {
 
 export interface EmailEnhanceResult {
   text: string;
+}
+
+export interface EmailSuggestInput {
+  accountId: string;
+  refs: EmailMessageRef[];
+  from: string;
+  instruction: string;
+  draft: string;
+  provider: AgentProviderRef | null;
+  model: string | null;
+}
+
+export interface EmailSuggestedReply {
+  label: string;
+  text: string;
+}
+
+export interface EmailSuggestResult {
+  replies: EmailSuggestedReply[];
 }
 
 export const EMAIL_EMPTY_OVERVIEW: EmailOverview = { accounts: [], folders: [], tags: [], rules: [] };
@@ -762,6 +785,37 @@ export function isEmailEnhanceInput(value: unknown): value is EmailEnhanceInput 
 
 export function isEmailEnhanceResult(value: unknown): value is EmailEnhanceResult {
   return isDynamicRecord(value) && hasOnly(value, ["text"]) && isBoundedString(value.text, EMAIL_LIMITS.dictation);
+}
+
+export function isEmailSuggestInput(value: unknown): value is EmailSuggestInput {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "refs", "from", "instruction", "draft", "provider", "model"]) &&
+    isIdentifier(value.accountId) &&
+    isFilledRefs(value.refs) &&
+    isEmailAddress(value.from) &&
+    isBoundedString(value.instruction, EMAIL_LIMITS.instruction) &&
+    isBoundedString(value.draft, EMAIL_LIMITS.dictation) &&
+    isNullable(value.provider, isAgentProviderRef) &&
+    isNullable(value.model, isAgentModel)
+  );
+}
+
+function isSuggestedReply(value: unknown): value is EmailSuggestedReply {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["label", "text"]) &&
+    isBoundedString(value.label, EMAIL_LIMITS.suggestionLabel) &&
+    isFilledText(value.text, EMAIL_LIMITS.dictation)
+  );
+}
+
+export function isEmailSuggestResult(value: unknown): value is EmailSuggestResult {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["replies"]) &&
+    isListOf(value.replies, EMAIL_LIMITS.suggestions, isSuggestedReply)
+  );
 }
 
 export function isEmailSendResult(value: unknown): value is EmailSendResult {

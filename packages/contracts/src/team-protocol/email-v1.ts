@@ -15,6 +15,8 @@ import {
   isEmailSendInput,
   isEmailSendResult,
   isEmailSettings,
+  isEmailSuggestInput,
+  isEmailSuggestResult,
   isEmailThread,
   isEmailThreadInput,
 } from "../ipc-email";
@@ -37,6 +39,7 @@ export const EMAIL_ROUTES = {
   apply: "/v1/email/apply",
   send: "/v1/email/send",
   enhance: "/v1/email/enhance",
+  suggest: "/v1/email/suggest",
 } as const;
 
 export const EMAIL_ADMIN_ROUTES: ReadonlySet<string> = new Set([
@@ -88,5 +91,9 @@ export const EMAIL_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [
     EMAIL_ROUTES.enhance,
     adminRoute(guarded(isEmailEnhanceInput, "dictation"), guarded(isEmailEnhanceResult, "dictation result")),
+  ],
+  [
+    EMAIL_ROUTES.suggest,
+    adminRoute(guarded(isEmailSuggestInput, "reply request"), guarded(isEmailSuggestResult, "reply suggestions")),
   ],
 ]);

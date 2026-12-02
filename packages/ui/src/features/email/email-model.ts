@@ -12,6 +12,8 @@ import {
   type EmailPerson,
   type EmailRule,
   type EmailSendInput,
+  type EmailSuggestedReply,
+  type EmailSuggestInput,
   type EmailTag,
   type EmailThreadSummary,
   isEmailAddress,
@@ -83,6 +85,7 @@ export interface EmailModel {
   renameAccount(accountId: string, name: string): Promise<boolean>;
   setAliases(accountId: string, change: { aliases: readonly string[]; catchAll: boolean }): Promise<boolean>;
   send(input: EmailSendInput, restore: () => void): void;
+  suggestReplies(input: EmailSuggestInput, fresh: boolean): Promise<EmailSuggestedReply[] | null>;
   openUrl(url: string): void;
 }
 

@@ -2079,7 +2079,12 @@ as a shared team inbox.
   goes, after the recording stops, to the model provider that you chose there (or to the default
   provider of the computer that runs OpenBot) with a request to clean it up. Only the dictated part
   goes; typed text and the mail in the thread do not. It is off by default.
-- **Not sent elsewhere.** Apart from dictation cleanup, OpenBot sends no mail content to its account
+- **Reply suggestions.** Only when you press the wand button in a reply, or ask it for a new reply,
+  the newest 12 messages of that thread, your name and address, the text in the reply field and the
+  instruction that you write go to the model provider that you chose in the composer gear menu (or to
+  the default provider of the computer that runs OpenBot), with a request to write replies. Nothing
+  goes before you press the button.
+- **Not sent elsewhere.** Apart from dictation cleanup and reply suggestions, OpenBot sends no mail content to its account
   service, to Signal, to a provider or to analytics. On a joined server, the mail goes from the server to the member's app over
   the encrypted Team API connection. Agents cannot read or send mail through the Email page.
 

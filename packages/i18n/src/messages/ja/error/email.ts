@@ -21,4 +21,5 @@ export const messages = {
   "error.email.missing": "これはもう存在しません。メールを再読み込みしてください。",
   "error.email.secretStorage": "OpenBot はこのコンピューターにメールのパスワードを保存できません。",
   "error.email.saveFailed": "OpenBot はこのコンピューターにメールの設定を保存できません。",
+  "error.email.noReply": "モデルが返信を作成しませんでした。もう一度お試しください。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -7,6 +7,7 @@ import {
   isEmailOverview,
   isEmailSendResult,
   isEmailSettings,
+  isEmailSuggestResult,
   isEmailThread,
 } from "@openbot/contracts/ipc";
 import { guardedDecoder } from "@openbot/contracts/ipc-decoding";
@@ -20,3 +21,4 @@ export const decodeRemoteEmailListPage = guardedDecoder(isEmailListPage, "remote
 export const decodeRemoteEmailThread = guardedDecoder(isEmailThread, "remote email thread");
 export const decodeRemoteEmailSendResult = guardedDecoder(isEmailSendResult, "remote email send result");
 export const decodeRemoteEmailEnhanceResult = guardedDecoder(isEmailEnhanceResult, "remote email dictation result");
+export const decodeRemoteEmailSuggestResult = guardedDecoder(isEmailSuggestResult, "remote email reply suggestions");

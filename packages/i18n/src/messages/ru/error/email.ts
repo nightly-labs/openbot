@@ -20,4 +20,5 @@ export const messages = {
   "error.email.missing": "Этого больше нет. Загрузите почту заново.",
   "error.email.secretStorage": "OpenBot не может сохранить пароль почты на этом компьютере.",
   "error.email.saveFailed": "OpenBot не может сохранить настройки почты на этом компьютере.",
+  "error.email.noReply": "Модель не написала ответ. Попробуйте ещё раз.",
 } as const satisfies PartialTranslation<typeof source>;

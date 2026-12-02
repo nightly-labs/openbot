@@ -1,4 +1,4 @@
-import { canSendFromEmailAddress, type EmailAccount, type EmailMessage } from "@openbot/contracts/ipc";
+import { canSendFromEmailAddress, EMAIL_LIMITS, type EmailAccount, type EmailMessage } from "@openbot/contracts/ipc";
 import {
   Archive,
   ArrowDown,
@@ -30,6 +30,7 @@ import { Composer, FromMenu } from "./EmailCompose";
 import { DictationGlow } from "./EmailDictation";
 import { moveTo, senderHere, threadHere } from "./EmailList";
 import { FolderMark, MenuMark, openReply, revealSelectedRow, SenderMark, TagMark, useEmailTime } from "./EmailParts";
+import type { EmailReplySuggester } from "./EmailSuggestions";
 import {
   attachmentNames,
   EMAIL_KEYS,
@@ -413,12 +414,28 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
     return replyFrom(current, props.messages);
   };
   const key = untrack(() => props.item.key);
+  const suggest: EmailReplySuggester = (request, fresh) => {
+    const model = view.voice?.cleanup?.model ?? null;
+    return view.model.suggestReplies(
+      {
+        accountId: props.item.accountId,
+        refs: props.messages.slice(-EMAIL_LIMITS.suggestThread).map((message) => message.ref),
+        from: from(),
+        instruction: request.instruction,
+        draft: request.draft,
+        provider: model?.provider ?? null,
+        model: model?.id ?? null,
+      },
+      fresh,
+    );
+  };
   return (
     <Composer
       label={t("email.compose.replyTo", { name: senderName(target().to) })}
       initial={untrack(() => view.state.replies[key] ?? "")}
       onTextChange={(text) => view.setReply(key, text)}
       voice={view.voice}
+      suggest={suggest}
       sendShortcut={view.sendShortcut()}
       fromField={<ReplyFrom account={account()} value={from()} onChange={setChosen} />}
       onSend={(draft, restore) => {

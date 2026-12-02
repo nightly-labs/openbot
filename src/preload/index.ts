@@ -339,6 +339,7 @@ import {
   decodeEmailOverview,
   decodeEmailSendResult,
   decodeEmailSettings,
+  decodeEmailSuggestResult,
   decodeEmailThread,
 } from "./email-decoding";
 import { decodeHostReleaseStatusFromMain } from "./host-release-decoding";
@@ -1009,6 +1010,7 @@ const openbotApi: OpenBotDesktopApi = {
     apply: decodeEmailApplyResult,
     send: decodeEmailSendResult,
     enhance: decodeEmailEnhanceResult,
+    suggest: decodeEmailSuggestResult,
   }),
   routineResults: bridgeGroup(IPC_ENDPOINTS.routineResults, {
     options: decodeRoutineResultOptions,

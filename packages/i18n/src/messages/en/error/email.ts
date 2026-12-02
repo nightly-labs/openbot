@@ -19,4 +19,5 @@ export const messages = defineMessages("error.email", {
   "error.email.missing": "This no longer exists. Load the mail again.",
   "error.email.secretStorage": "OpenBot cannot save the mail password on this computer.",
   "error.email.saveFailed": "OpenBot cannot save the email settings on this computer.",
+  "error.email.noReply": "The model did not write a reply. Try again.",
 });

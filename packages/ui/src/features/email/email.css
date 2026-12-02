@@ -1173,6 +1173,87 @@
   font-size: var(--openbot-text-sm);
 }
 
+.email-suggest {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--openbot-space-1);
+  padding: 0;
+  border: 0;
+  margin: 0 calc(var(--openbot-space-2) * -1);
+}
+
+.email-suggest-status {
+  display: flex;
+  min-height: var(--openbot-control-sm);
+  align-items: center;
+  gap: var(--openbot-space-2);
+  padding-inline: var(--openbot-space-2);
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+}
+
+.email-suggest-options {
+  display: flex;
+  flex-direction: column;
+}
+
+.ui-button.email-suggest-option {
+  display: flex;
+  height: auto;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: var(--openbot-space-0-5);
+  padding: var(--openbot-space-1-5) var(--openbot-space-2);
+  border: 0;
+  color: var(--openbot-text-primary);
+  font: inherit;
+  line-height: inherit;
+  text-align: start;
+  white-space: normal;
+}
+
+.ui-button.email-suggest-option:hover:not(:disabled),
+.ui-button.email-suggest-option:focus-visible {
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-primary);
+}
+
+.email-suggest-label {
+  font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-medium);
+}
+
+.email-suggest-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+  line-height: 1.45;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.email-suggest-custom {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-1);
+  padding-inline: var(--openbot-space-2) 0;
+}
+
+.email-suggest-custom .ui-input {
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--openbot-text-sm);
+}
+
 .email-composer[data-phase="listening"] .email-composer-text {
   color: var(--openbot-text-muted);
 }
@@ -1522,7 +1603,7 @@
 
 .email-alias-list {
   display: grid;
-  gap: 2px;
+  gap: var(--openbot-space-0-5);
   padding-block: var(--openbot-space-1);
   padding-inline: var(--openbot-space-3) var(--openbot-space-1);
   margin: 0 0 var(--openbot-space-2);

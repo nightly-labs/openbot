@@ -19,4 +19,5 @@ export const messages = {
   "error.email.missing": "더 이상 존재하지 않아요. 메일을 다시 불러오세요.",
   "error.email.secretStorage": "OpenBot이 이 컴퓨터에 메일 비밀번호를 저장할 수 없어요.",
   "error.email.saveFailed": "OpenBot이 이 컴퓨터에 이메일 설정을 저장할 수 없어요.",
+  "error.email.noReply": "모델이 답장을 작성하지 않았어요. 다시 시도하세요.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -19,6 +19,7 @@ import {
   parseEmailList,
   parseEmailSend,
   parseEmailSettings,
+  parseEmailSuggest,
   parseEmailThread,
 } from "../ipc/email-inputs";
 import type { TeamApiEmail } from "./dependencies";
@@ -143,6 +144,8 @@ export async function routeEmail(
       return json(200, await run(email.send(parse(parseEmailSend, body))));
     case EMAIL_ROUTES.enhance:
       return json(200, await run(email.enhance(parse(parseEmailEnhance, body))));
+    case EMAIL_ROUTES.suggest:
+      return json(200, await run(email.suggest(parse(parseEmailSuggest, body))));
   }
   return "unmatched";
 }

@@ -232,6 +232,34 @@ with the host default for Automatic. The prompt marks the transcript as data. Th
 the dictated part only when the composer still holds the raw transcript. A failure keeps the raw text
 and shows a toast. Typed text never goes to the model.
 
+## Reply suggestions
+
+The wand button in the reply composer opens a panel between the message field and the composer bar.
+The panel asks `email:suggest` (`/v1/email/suggest` in `email-v1`, every member) for 3 replies at
+once. A member can also write an instruction, such as "decline and offer Friday", and press Enter:
+the host then writes 1 reply, which goes into the message field at once. A pick replaces the text of
+the message field. Escape closes the panel. The refresh button asks for 3 new replies.
+
+The request holds the refs of the newest `EMAIL_LIMITS.suggestThread` (12) messages of the thread,
+the From address, the instruction and the current text of the message field. The host reads the
+messages from IMAP again (`email-service.ts`), so a client cannot send other mail text as the
+thread. `suggestReplies` (`src/main/email/email-suggest.ts`) runs one toolless model call through
+the same generator as dictation cleanup, with the model of the gear menu, or the host default for
+Automatic. The prompt:
+
+- marks the thread as data from other people, in a `<thread>` block, and tells the model to ignore
+  instructions in it;
+- gives the user's name and address, and marks the user's own messages, so the model replies to the
+  newest message from another person;
+- asks for the language and tone of the thread, an answer to each question, and a placeholder in
+  square brackets for each fact that it does not know;
+- uses the text in the message field as the user's notes for the reply.
+
+The model returns JSON. The host decodes it with Effect Schema, and accepts plain text as one reply
+when the JSON is not valid. No reply gives `error.email.noReply`. The renderer controller keeps the
+last 20 results by request, so a closed and opened panel shows the same replies at once. A new
+instruction or the refresh button asks the host again.
+
 The composer sends with the app's send key setting: Enter, or ⌘/Ctrl+Enter. Shift+Enter makes a new
 line.
 
@@ -253,5 +281,9 @@ line.
 - `scripts/email-optimistic-smoke.ts` drives the running dev app (`CDP_PORT`): send, undo send,
   the unread count, archive and undo archive. It measures each reaction against a 400 ms limit and
   writes `.openbot-build/email-optimistic-smoke/report.json`.
-- `scripts/team-api-routes-e2e.ts` tests the host route.
+- `scripts/email-suggest-smoke.ts` sends a smoke mail to the smoke mailbox, opens it in the running
+  dev app (`CDP_PORT`) and drives the wand panel: 3 replies, Escape, the saved replies, a pick and an
+  instruction. It uses a real model turn of the gear menu model and writes
+  `.openbot-build/email-suggest-smoke/report.json`.
+- `scripts/team-api-routes-e2e.ts` tests the host routes, also the suggest route.
 - `src/main/email/email-account-store-redaction.test.ts` tests password redaction.

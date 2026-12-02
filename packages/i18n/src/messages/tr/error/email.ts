@@ -21,4 +21,5 @@ export const messages = {
   "error.email.missing": "Bu artık yok. E-postaları yeniden yükleyin.",
   "error.email.secretStorage": "OpenBot posta şifresini bu bilgisayara kaydedemiyor.",
   "error.email.saveFailed": "OpenBot e-posta ayarlarını bu bilgisayara kaydedemiyor.",
+  "error.email.noReply": "Model bir yanıt yazmadı. Tekrar dene.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -16,4 +16,5 @@ export const messages = {
   "error.email.missing": "รายการนี้ไม่มีอยู่แล้ว โหลดอีเมลอีกครั้ง",
   "error.email.secretStorage": "OpenBot บันทึกรหัสผ่านอีเมลบนคอมพิวเตอร์นี้ไม่ได้",
   "error.email.saveFailed": "OpenBot บันทึกการตั้งค่าอีเมลบนคอมพิวเตอร์นี้ไม่ได้",
+  "error.email.noReply": "โมเดลไม่ได้เขียนคำตอบ ลองอีกครั้ง",
 } as const satisfies PartialTranslation<typeof source>;

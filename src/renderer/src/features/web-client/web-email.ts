@@ -10,6 +10,7 @@ import {
   decodeRemoteEmailOverview,
   decodeRemoteEmailSendResult,
   decodeRemoteEmailSettings,
+  decodeRemoteEmailSuggestResult,
   decodeRemoteEmailThread,
 } from "@openbot/team-client/email-decoding";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
@@ -36,6 +37,7 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
     apply: (change) => post(EMAIL_ROUTES.apply, decodeRemoteEmailApplyResult, change),
     send: (input) => post(EMAIL_ROUTES.send, decodeRemoteEmailSendResult, input),
     enhance: (input) => post(EMAIL_ROUTES.enhance, decodeRemoteEmailEnhanceResult, input),
+    suggest: (input) => post(EMAIL_ROUTES.suggest, decodeRemoteEmailSuggestResult, input),
     openUrl: (url) => void window.open(url, "_blank", "noopener,noreferrer"),
     onChanged: (listener) =>
       options.onHostEvent((event) => {

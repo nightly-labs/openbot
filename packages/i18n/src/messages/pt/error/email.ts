@@ -21,4 +21,5 @@ export const messages = {
   "error.email.missing": "Isto não existe mais. Carregue os e-mails novamente.",
   "error.email.secretStorage": "O OpenBot não consegue salvar a senha do e-mail neste computador.",
   "error.email.saveFailed": "O OpenBot não consegue salvar as configurações de e-mail neste computador.",
+  "error.email.noReply": "O modelo não escreveu uma resposta. Tente novamente.",
 } as const satisfies PartialTranslation<typeof source>;

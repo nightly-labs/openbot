@@ -10,6 +10,8 @@ import {
   type EmailMessageRef,
   type EmailOverview,
   type EmailSendInput,
+  type EmailSuggestedReply,
+  type EmailSuggestInput,
   type EmailTag,
   type EmailThreadSummary,
 } from "@openbot/contracts/ipc";
@@ -38,6 +40,7 @@ const UNDO_SEND_MS = 5_000;
 const INBOX: EmailPlace = { kind: "inbox" };
 const PLACE_CACHE_SIZE = 30;
 const THREAD_CACHE_SIZE = 40;
+const SUGGESTION_CACHE_SIZE = 20;
 const THREAD_FRESH_MS = 30_000;
 const MEMORY_SIZE = 4;
 const PLACE_FRESH_MS = 15_000;
@@ -255,6 +258,18 @@ function restoredData(memory: EmailMemory | undefined): EmailData {
   return { ...structuredClone(memory.data), loading: false, failed: false, threadLoading: false };
 }
 
+function suggestionKey(input: EmailSuggestInput): string {
+  return JSON.stringify([
+    input.accountId,
+    input.refs.map((ref) => [ref.folderPath, ref.uid]),
+    input.from,
+    input.instruction.trim(),
+    input.draft.trim(),
+    input.provider,
+    input.model,
+  ]);
+}
+
 export function createEmailController(host: EmailHost, canManage: () => boolean, serverId: string): EmailModel {
   const { t, errorMessage } = useText();
   const memory = savedMemory(host, serverId);
@@ -267,6 +282,7 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
   const places = memory?.places ?? new Map<string, CachedPlace>();
   const threads = memory?.threads ?? new Map<string, CachedThread>();
   const inflight = new Map<string, Promise<EmailMessage[]>>();
+  const suggestions = new Map<string, EmailSuggestedReply[]>();
   let prefetching = false;
   let warming = false;
   const warmRuns = new Map<string, Promise<void>>();
@@ -1239,6 +1255,28 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
     },
     send(input, restore) {
       queueSend(input, restore);
+    },
+    async suggestReplies(input, fresh) {
+      const key = suggestionKey(input);
+      const saved = suggestions.get(key);
+      if (saved && !fresh) return saved;
+      try {
+        const result = await host.suggest({
+          ...input,
+          refs: input.refs.map((ref) => ({ folderPath: ref.folderPath, uid: ref.uid })),
+        });
+        if (disposed) return null;
+        suggestions.delete(key);
+        suggestions.set(key, result.replies);
+        for (const old of suggestions.keys()) {
+          if (suggestions.size <= SUGGESTION_CACHE_SIZE) break;
+          suggestions.delete(old);
+        }
+        return result.replies;
+      } catch (error) {
+        failed(error);
+        return null;
+      }
     },
     openUrl(url) {
       host.openUrl(url);

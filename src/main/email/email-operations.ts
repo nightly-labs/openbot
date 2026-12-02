@@ -15,6 +15,8 @@ import type {
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSuggestInput,
+  EmailSuggestResult,
   EmailThread,
   EmailThreadInput,
 } from "@openbot/contracts/ipc";
@@ -41,6 +43,7 @@ export interface EmailOperations {
   apply(change: EmailChange): Effect.Effect<EmailApplyResult, EmailError>;
   send(input: EmailSendInput): Effect.Effect<EmailSendResult, EmailError>;
   enhance(input: EmailEnhanceInput): Effect.Effect<EmailEnhanceResult, EmailError>;
+  suggest(input: EmailSuggestInput): Effect.Effect<EmailSuggestResult, EmailError>;
 }
 
 export interface EmailServiceOptions {

@@ -18,4 +18,5 @@ export const messages = {
   "error.email.missing": "此項已不存在。請重新載入郵件。",
   "error.email.secretStorage": "OpenBot 無法在此電腦上儲存郵件密碼。",
   "error.email.saveFailed": "OpenBot 無法在此電腦上儲存郵件設定。",
+  "error.email.noReply": "模型沒有寫出回覆。請重試。",
 } as const satisfies PartialTranslation<typeof source>;

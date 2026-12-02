@@ -14,6 +14,7 @@ import {
   type EmailPerson,
   type EmailRule,
   type EmailServer,
+  type EmailSuggestedReply,
   type EmailTag,
   type EmailThreadSummary,
   type OpenBotDesktopApi,
@@ -850,7 +851,18 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       return changed({ ok: true });
     },
     enhance: async (input) => ({ text: cleanedDictation(input.text) }),
+    suggest: async (input) => ({ replies: suggestedReplies(input.instruction.trim()) }),
   };
+}
+
+function suggestedReplies(instruction: string): EmailSuggestedReply[] {
+  if (instruction.length > 0)
+    return [{ label: instruction.slice(0, 40), text: `Hi,\n\n${instruction}\n\nBest regards` }];
+  return [
+    { label: "Accept", text: "Hi,\n\nThat works for me. Thank you!\n\nBest regards" },
+    { label: "Decline politely", text: "Hi,\n\nThank you for asking, but I cannot do it this time.\n\nBest regards" },
+    { label: "Ask for details", text: "Hi,\n\nCan you send me a few more details first?\n\nBest regards" },
+  ];
 }
 
 const FILLER_WORDS = /\b(?:um+|uh+|erm|you know|like)\b,?\s*/giu;

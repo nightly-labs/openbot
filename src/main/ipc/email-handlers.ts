@@ -9,6 +9,7 @@ import {
   decodeRemoteEmailOverview,
   decodeRemoteEmailSendResult,
   decodeRemoteEmailSettings,
+  decodeRemoteEmailSuggestResult,
   decodeRemoteEmailThread,
 } from "@openbot/team-client/email-decoding";
 import { Effect } from "effect";
@@ -28,6 +29,7 @@ import {
   parseEmailList,
   parseEmailSend,
   parseEmailSettings,
+  parseEmailSuggest,
   parseEmailThread,
 } from "./email-inputs";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
@@ -103,6 +105,10 @@ export function emailIpcHandlers({ email, remoteServers }: EmailIpcDependencies)
       enhance: scopedHandler(parseEmailEnhance, {
         local: (input) => Effect.runPromise(email.enhance(input)),
         remote: (input, serverId) => remote(serverId, EMAIL_ROUTES.enhance, decodeRemoteEmailEnhanceResult, input),
+      }),
+      suggest: scopedHandler(parseEmailSuggest, {
+        local: (input) => Effect.runPromise(email.suggest(input)),
+        remote: (input, serverId) => remote(serverId, EMAIL_ROUTES.suggest, decodeRemoteEmailSuggestResult, input),
       }),
     },
   };
