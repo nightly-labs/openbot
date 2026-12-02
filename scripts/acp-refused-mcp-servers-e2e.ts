@@ -66,10 +66,14 @@ const clients: AgentClient[] = [];
 const drops: McpServerDrop[] = [];
 const workspace = join(root, "workspace");
 
-async function agentClient(name: string, http: "false" | "omit"): Promise<{ client: AgentClient; log: string }> {
+async function agentClient(
+  name: string,
+  http: "false" | "omit",
+  error: "refusal" | "other" = "refusal",
+): Promise<{ client: AgentClient; log: string }> {
   const executable = join(root, name, "fake-acp-agent");
   const log = join(root, name, "requests.jsonl");
-  await installFakeAgent(executable, "refused-mcp", { FAKE_HTTP: http, FAKE_LOG: log });
+  await installFakeAgent(executable, "refused-mcp", { FAKE_HTTP: http, FAKE_ERROR: error, FAKE_LOG: log });
   const store = new CustomAgentStore({ path: join(root, name, "custom-agents.json"), cipher: xorCipher });
   await runCauseEffect(store.load());
   await runCauseEffect(store.save({ id: name, name, command: executable, args: [], env: [], usagePrompt: null }));
@@ -200,6 +204,22 @@ try {
     fromFirstRefusal(control.opens).map((line) => [line.method, line.servers !== 0]),
     [["session/new", true]],
     "OpenBot does not open the session again for an agent that does not report http: false.",
+  );
+
+  const otherError = await agentClient("other", "false", "other");
+  const [other] = await phase(otherError.log, 0, async () => {
+    const failed = await openThread(otherError.client, "thread/start", { model: "other/default" }).then(
+      () => null,
+      (error: unknown) => String(error),
+    );
+    assert.ok(failed, "An error that does not name MCP servers stays an error.");
+    return { startError: failed };
+  });
+  report.phases.other = other;
+  assert.deepEqual(
+    fromFirstRefusal(other.opens).map((line) => [line.method, line.servers !== 0]),
+    [["session/new", true]],
+    "OpenBot does not open the session again for an error that is not a refusal of MCP servers.",
   );
 
   report.drops = drops;
