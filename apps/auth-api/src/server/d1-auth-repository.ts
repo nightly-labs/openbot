@@ -528,7 +528,7 @@ export class D1AuthRepository implements AuthRepository {
       now: number,
     ): Effect.fn.Return<CachedSession | null, AuthStoreError, AuthDatabase> {
       const tokenHash = yield* storeHash(sessionToken);
-      return yield* this.#readSession({ tokenHash }, now, "primary");
+      return yield* this.#readSession({ tokenHash }, now, "replica");
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
