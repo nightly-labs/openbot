@@ -110,7 +110,7 @@ import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "./custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "./custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "./custom-provider-harness-v1";
 import { DISCORD_ACCESS_CAPABILITY } from "./discord-access-v1";
-import { EMAIL_CAPABILITY } from "./email-v1";
+import { EMAIL_CAPABILITY, EMAIL_SYNC_CAPABILITY } from "./email-v1";
 import { EVENTS_CAPABILITY } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "./feedback-withdraw-v1";
 import { FOCUS_USE_CAPABILITY } from "./focus-use-v1";
@@ -933,6 +933,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [EMAIL_CAPABILITY, V10],
   [NEAR_WALLET_CAPABILITY, V10],
   [SKILL_LIBRARY_CAPABILITY, V10],
+  [EMAIL_SYNC_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

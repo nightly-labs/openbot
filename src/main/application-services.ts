@@ -2765,6 +2765,7 @@ export async function createApplicationServices({
     directory: app.getPath("userData"),
     cipher: secretCipher,
     onChanged: () => service.notifyEmailChanged(),
+    onSyncChanged: (accounts) => service.notifyEmailSyncChanged(accounts),
     generateText: (request) =>
       service.generateWorkflowText({ ...request, effort: null, images: [] }).pipe(
         Effect.mapError((failure) => ({
