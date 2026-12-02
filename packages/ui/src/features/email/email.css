@@ -830,9 +830,10 @@
   align-items: center;
   gap: var(--openbot-space-1);
   padding-inline: calc(
-    clamp(var(--openbot-space-4), (100cqw - var(--email-list, 380px)) * 0.05, 48px) -
-    var(--openbot-space-2)
-  );
+      clamp(var(--openbot-space-4), (100cqw - var(--email-list, 380px)) * 0.05, 48px) -
+      var(--openbot-space-2)
+    )
+    var(--openbot-space-2);
 }
 .email-tools svg[data-on] {
   fill: currentColor;
