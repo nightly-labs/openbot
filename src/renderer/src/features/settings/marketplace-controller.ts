@@ -424,7 +424,25 @@ export function createMarketplaceController(
       : undefined;
   };
 
-  async function readLibrary() {
+  let libraryRead: Promise<void> | undefined;
+  let libraryReadAgain = false;
+  let libraryDeletes = 0;
+
+  function readLibrary(): Promise<void> {
+    if (libraryRead) {
+      libraryReadAgain = true;
+      return libraryRead;
+    }
+    libraryRead = readLibraryOnce().finally(() => {
+      libraryRead = undefined;
+      if (!libraryReadAgain) return;
+      libraryReadAgain = false;
+      void readLibrary();
+    });
+    return libraryRead;
+  }
+
+  async function readLibraryOnce() {
     const read = untrack(libraryCalls);
     if (!read) return;
     const request = ++libraryReads;
@@ -442,6 +460,7 @@ export function createMarketplaceController(
     const holders = new Set(
       (untrack(library) ?? []).filter((skill) => skillIds.includes(skill.id)).flatMap((skill) => skill.agentIds),
     );
+    libraryDeletes += 1;
     try {
       for (let start = 0; start < skillIds.length; start += LIBRARY_SKILL_DELETE_LIMIT)
         await remove(skillIds.slice(start, start + LIBRARY_SKILL_DELETE_LIMIT));
@@ -450,6 +469,7 @@ export function createMarketplaceController(
       setError(marketplaceErrorMessage(cause), cause);
       return false;
     } finally {
+      libraryDeletes -= 1;
       for (const agentId of holders) void readInstalled(agentId);
       void readLibrary();
     }
@@ -482,7 +502,7 @@ export function createMarketplaceController(
       if (!open || !current.onChanged) return;
       return current.onChanged((agentId) => {
         if ((skills.read[agentId] ?? "idle") !== "idle") void readInstalled(agentId);
-        if (untrack(library)) void readLibrary();
+        if (libraryDeletes === 0 && untrack(library)) void readLibrary();
       });
     },
   );
