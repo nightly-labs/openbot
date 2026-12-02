@@ -154,7 +154,8 @@ export function configureAttachmentProtocol({
     }
   });
   session.defaultSession.protocol.handle("openbot-visual", async (request) => {
-    const url = new URL(request.url);
+    const url = URL.parse(request.url);
+    if (!url) return new Response("Not found", { status: 404 });
     if (url.hostname === "preview") {
       try {
         return await filePreviewPages.response(request);
@@ -173,7 +174,8 @@ export function configureAttachmentProtocol({
     }
   });
   session.defaultSession.protocol.handle("openbot-remote-visual", async (request) => {
-    const url = new URL(request.url);
+    const url = URL.parse(request.url);
+    if (!url) return new Response("Not found", { status: 404 });
     try {
       const serverId = decodeURIComponent(url.hostname);
       const attachmentId = decodeURIComponent(url.pathname.split("/").filter(Boolean)[0] ?? "");
