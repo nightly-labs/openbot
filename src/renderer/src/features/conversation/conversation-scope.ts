@@ -883,8 +883,8 @@ export function createConversationViewScope(props: ConversationProps) {
   createEffect(
     () => ({
       missing: missingSentMessageIds(),
-      agentId: currentTarget()?.agentId,
-      readMissing: props.onSentMessageMissing,
+      agentId: untrack(() => currentTarget()?.agentId),
+      readMissing: untrack(() => props.onSentMessageMissing),
     }),
     ({ missing, agentId, readMissing }) => {
       if (!missing || !agentId || !readMissing) return;

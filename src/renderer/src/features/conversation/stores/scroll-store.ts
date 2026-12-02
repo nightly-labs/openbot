@@ -583,8 +583,7 @@ function placePendingByArrival(
   const firstPending = pending[0];
   if (!firstPending) return rows;
   const sentAt = (message: AgentMessage) => Date.parse(message.createdAt ?? "");
-  const arrivedAt = (row: AgentMessage) =>
-    row.author === "you" ? (ownSendTimes.get(row.id) ?? 0) : (arrivals.get(row.id) ?? 0);
+  const arrivedAt = (row: AgentMessage) => ownSendTimes.get(row.id) ?? arrivals.get(row.id) ?? 0;
   const firstSentAt = sentAt(firstPending);
   const later = rows.findLastIndex((row) => !(arrivedAt(row) >= firstSentAt)) + 1;
   const laterRows = rows.slice(later);
