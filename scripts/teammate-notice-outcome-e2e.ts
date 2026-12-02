@@ -106,6 +106,13 @@ try {
     realReply !== undefined && realReply.requestOutcome === undefined,
     shape(realReply),
   );
+  await runCauseEffect(mailbox.deleteAgentData("agent-failed"));
+  const orphaned = replyFrom(mailbox, "agent-failed");
+  check(
+    "the failed notice stays failed after the teammate is removed with its requests",
+    orphaned?.requestOutcome === "failed",
+    shape(orphaned),
+  );
   first.database.close();
 
   const second = await openMailbox();
@@ -129,7 +136,7 @@ try {
   await rm(root, { recursive: true, force: true });
 }
 
-const passed = error === undefined && checks.length === 5 && checks.every((item) => item.passed);
+const passed = error === undefined && checks.length === 6 && checks.every((item) => item.passed);
 mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify({ passed, checks, error }, null, 2)}\n`);
 for (const item of checks) process.stdout.write(`${item.passed ? "PASS" : "FAIL"} ${item.name}\n`);

@@ -1,5 +1,5 @@
-import { isQueueDelivery, isQueueSnapshot, type QueueSnapshot } from "../ipc-queue";
-import { isDynamicRecord, isString } from "../runtime-values";
+import { isQueueDelivery, isQueueSnapshot, QUEUE_REQUEST_OUTCOMES, type QueueSnapshot } from "../ipc-queue";
+import { isDynamicRecord, isOneOf, isString } from "../runtime-values";
 import {
   type AdminDecoder,
   adminRoute,
@@ -45,7 +45,7 @@ const sender = variant({
     scheduledFor: time,
   }),
 });
-const delivery = fields(
+const deliveryFields = fields(
   {
     id: identifier,
     messageId: identifier,
@@ -64,9 +64,17 @@ const delivery = fields(
     editing: boolean,
     expectsReply: boolean,
     steerFallback: oneOf("provider-unsupported", "steer-failed"),
-    requestOutcome: oneOf("failed", "interrupted"),
+    requestOutcome: oneOf(...QUEUE_REQUEST_OUTCOMES),
   },
 );
+const delivery: AdminDecoder = (value) =>
+  deliveryFields(
+    isDynamicRecord(value) &&
+      value.requestOutcome !== undefined &&
+      !isOneOf(QUEUE_REQUEST_OUTCOMES, value.requestOutcome)
+      ? { ...value, requestOutcome: undefined }
+      : value,
+  );
 const welcome: AdminDecoder = (value) => {
   if (value !== true) throw new Error("Invalid agent welcome flag.");
   return value;

@@ -2787,7 +2787,7 @@ export class MailboxStore {
     for (const [key, messageId] of Object.entries(this.#state.idempotency)) {
       if (messageId !== message.id || !key.startsWith(FAILED_REQUEST_KEY_PREFIX)) continue;
       const request = this.#deliveryById(key.slice(FAILED_REQUEST_KEY_PREFIX.length));
-      return request?.status === "failed" ? "failed" : "interrupted";
+      return request?.status === "interrupted" ? "interrupted" : "failed";
     }
     return undefined;
   }
