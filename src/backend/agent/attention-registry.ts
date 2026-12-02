@@ -2960,6 +2960,11 @@ export class AttentionRegistry {
       pending.memberCompleted === true &&
       pending.request.reason === "sign-in-blocked" &&
       this.#browser.takeoverSignInArrived?.(pending.request.tabId) === false;
+    const signInUnchecked =
+      decision === "complete" &&
+      pending.memberCompleted === true &&
+      pending.request.reason === "sign-in-blocked" &&
+      !signInMissing;
     if (![...this.#takeovers.values()].some((candidate) => candidate.request.tabId === pending.request.tabId)) {
       this.#browser.endTakeover(pending.request.tabId, pending.personCompleted === true);
     }
@@ -2981,6 +2986,7 @@ export class AttentionRegistry {
         signInMissing,
         pending.secureInputFailed,
         pending.pageReloaded === true,
+        signInUnchecked,
       );
       this.#sendLateAnswer(
         pending.request.agentId,
@@ -2998,6 +3004,7 @@ export class AttentionRegistry {
         pending.personCancelled === true,
         pending.secureInputFailed,
         pending.pageReloaded === true,
+        signInUnchecked,
       ),
     );
   }
