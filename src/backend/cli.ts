@@ -845,6 +845,7 @@ export interface InstalledFirstChoice<Cli> {
     readonly version: string;
     readonly incomplete?: boolean;
   } | null;
+  readonly unusedCopyVersion?: string;
 }
 
 const OPTIONAL_INSTALLED_CLI_WAIT_MS = 20_000;
@@ -925,7 +926,11 @@ export function chooseInstalledFirst<Cli extends AgentCliInfo, E>(
     const asNew = installed.version === resolved.version || olderVersion(resolved.version, installed.version);
     if (preferInstalled && (installedChosen || (asNew && !installed.incomplete))) {
       const copyOffered = installed.incomplete || olderVersion(installed.version, resolved.version);
-      return { cli: installed, passedOver: copyOffered ? { source: "managed", version: resolved.version } : null };
+      return {
+        cli: installed,
+        passedOver: copyOffered ? { source: "managed", version: resolved.version } : null,
+        unusedCopyVersion: resolved.version,
+      };
     }
     return {
       cli: resolved,

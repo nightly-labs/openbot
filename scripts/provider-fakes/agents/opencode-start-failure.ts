@@ -8,6 +8,10 @@ if (process.argv.includes("--version")) {
   process.exit(0);
 }
 logEntry({ event: "start", version });
+if (process.env.FAKE_OPENCODE_EXIT === "1") {
+  process.stderr.write("opencode CLI binary not found\n");
+  process.exit(1);
+}
 
 let count = 0;
 serveFakeAcpAgent({
