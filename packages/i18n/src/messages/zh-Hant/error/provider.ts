@@ -439,6 +439,8 @@ export const messages = {
     "Claude Code 找不到此聊天已儲存的會話。OpenBot 已帶著聊天記錄開啟新的 Claude Code 會話，請重試。",
   "error.provider.opencodeSessionMissing":
     "OpenCode 找不到此聊天已儲存的會話。OpenBot 已帶著聊天記錄開啟新的 OpenCode 會話，請重試。",
+  "error.provider.sessionTurnLimit":
+    "模型服務在一個會話中只允許固定的輪數，此聊天已達到上限。OpenBot 已帶著聊天記錄開啟新的 {provider} 會話，請重試。",
   "error.provider.grokSignIn": "請執行 `grok login`，或設定 XAI_API_KEY 以使用 Grok。",
   "error.provider.acpSignInNoStart": "供應商沒有啟動，所以無法開始登入。請重試，或重新啟動 OpenBot。",
   "error.provider.acpSignInTimedOut": "登入超時。",

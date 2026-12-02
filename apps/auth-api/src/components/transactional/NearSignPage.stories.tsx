@@ -38,7 +38,7 @@ const REGISTER: NearSignRequest = {
   summary: "",
   challenge: "story-challenge",
   userId: "story-user",
-  port: null,
+  returnTo: { kind: "app" },
 };
 
 const CHECK_BACKUP: NearSignRequest = {
@@ -53,7 +53,7 @@ const CHECK_BACKUP: NearSignRequest = {
     userVerification: "required",
     timeout: 120_000,
   },
-  port: null,
+  returnTo: { kind: "app" },
 };
 
 const meta = {

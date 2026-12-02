@@ -645,7 +645,8 @@ the avatar without an account session.
 
 Each account can buy hosted servers. A hosted server is a Linux
 OpenBot computer. It runs on a virtual server that OpenBot rents from
-[Leaseweb](https://www.leaseweb.com) when one is free at the purchase (see below), and otherwise in a
+[Leaseweb](https://www.leaseweb.com) or [Contabo](https://contabo.com) when one is free at the purchase
+(see below), and otherwise in a
 [boat](https://boat.dev) sandbox in the EU (Germany, Finland or
 France). The sandbox holds the server's workspaces, conversations, attachments, browser data and
 team data, the same as your own computer would. The server stops 15 to 30 minutes after its last use and
@@ -680,10 +681,12 @@ first 8 characters of the server ID, such as `openbot-starter-ada-example-com-1a
 the name with the sandbox.
 
 A new hosted server of each plan starts on a virtual server that OpenBot rents from
-[Leaseweb](https://www.leaseweb.com) when one is free at the purchase. For a purchase in euros or
-złotys, it is in Amsterdam, the Netherlands, or in Frankfurt, Germany, when none is free in
-Amsterdam. For a purchase in US dollars or Brazilian reais, it is near Washington, D.C., in the
-United States, or in Amsterdam or Frankfurt when none is free there. When no
+[Leaseweb](https://www.leaseweb.com) or [Contabo](https://contabo.com) when one is free at the purchase.
+For a purchase in euros or złotys, it is a Leaseweb server in Amsterdam, the Netherlands, or, when none
+is free in Amsterdam, a Leaseweb server in Frankfurt, Germany, or a Contabo server in its EU region
+(Germany). For a purchase in US dollars or Brazilian reais, it is a Leaseweb server near Washington,
+D.C., in the United States, or, when none is free there, a Leaseweb server in Amsterdam or Frankfurt,
+or a Contabo server in its EU region. When no
 virtual server is free, the server starts in a boat sandbox. An operator can also move a
 server from boat to such a virtual server: the operator copies the server's disk over SSH, and
 deletes the copy after the move. The virtual server holds the server's
@@ -692,8 +695,9 @@ all the time, with no stop after the last use. A server that started on the virt
 boat sandbox. For a moved server, boat keeps the old sandbox until the server is
 deleted. A free virtual server asks the account service each 10 seconds whether it has a server; the
 account service stores a hash of the token of that request and the time of the last request, and
-no customer data. The account service stores the Leaseweb server ID with the server. So that an operator can
-find the server in the Leaseweb portal, the operator gives it a reference in Leaseweb: your account
+no customer data. The account service stores the Leaseweb or Contabo server ID with the server. So that an
+operator can find the server in the Leaseweb or Contabo portal, the operator gives it a reference there (in
+Contabo, its display name): your account
 email and the first 8 characters of the server ID, such as `ada@example.com 1a2b3c4d`. When you
 delete the server, when its plan is cancelled with a refund, when a payment of a plan less than 30 days old is disputed, or 14 days after its plan ends with no renewal, the account service deletes the old
 sandbox when the server has one, and within a day an operator reinstalls the virtual server, which erases its disk, and sets
@@ -713,6 +717,14 @@ after 14 days from the end of the plan, after you delete the server or your acco
 plan is cancelled with a refund. Backblaze deletes each archive by itself 16 days after it was
 made. The account service keeps the other values of the archive with the server record.
 
+When the plan of a server on a virtual server changes to a plan that needs a larger virtual server,
+OpenBot moves the server through the same kind of archive, when no one uses it or when you
+select "Move now". The old virtual server stops OpenBot,
+encrypts and sends the archive to Backblaze B2 in the same way, and is then erased. A virtual server of
+the new plan gets the data back from the archive, and the archive is deleted within a day after that.
+The account service keeps the time when you asked for the move and the time when the move started,
+until the move starts and ends.
+
 ## Central data retention
 
 Cloudflare runs a maintenance task once each day. The task removes:
@@ -723,6 +735,8 @@ Cloudflare runs a maintenance task once each day. The task removes:
 - rate-limit records after their 15-minute window ends.
 - company sign-in flows after their 10-minute life ends, and company sign-in codes after they
   expire or are used.
+- extension sign-in requests one day after they expire, and an extension sign-in snooze when its
+  time ends.
 
 These technical records are normally removed within 24 hours after they become inactive. A failed
 maintenance run can keep them until a later successful run. The task logs only aggregate deletion
@@ -877,6 +891,16 @@ recognizer chosen under **Speech recognition** in **Settings → Voice**:
   `huggingface.co`, checks the SHA-256 of each file, and keeps it in the app's storage outside the
   device backup until you remove it. The request carries no user data. The audio and the recognized
   text stay on the phone.
+- Parakeet Ultra, Whisper large-v3 turbo, Zipformer Thai and SenseVoice Small. When you press
+  Download, the phone downloads the pinned files of that model from `huggingface.co` (Parakeet Ultra
+  from a community conversion of Moondream's model, Whisper with the same files as desktop), checks
+  the SHA-256 of each file, and keeps them in the app's storage outside the device backup until you
+  remove them. The request carries no user data. The audio and the recognized text stay on the phone.
+- Groq Whisper large-v3 turbo, only with your own Groq API key, which the phone tests by listing
+  your Groq models. After each dictation, the phone sends the recorded audio, and the dictation
+  language when you chose one, to `api.groq.com` with the key, and receives the text. Groq handles
+  the audio and the text under its own policy and your Groq plan. The key stays in the phone's
+  keychain (iOS) or encrypted storage (Android) until you remove it. Nothing else is sent.
 - ElevenLabs Scribe, only with your own ElevenLabs API key. For each dictation, the phone asks
   `api.elevenlabs.io` for a single-use token with the key, then streams the microphone audio to
   ElevenLabs with that token, and receives the text. ElevenLabs handles the audio and the text under
@@ -904,6 +928,17 @@ sent to the agent as a message. The phone then reads the agent's reply aloud wit
   or an analytics event. Remove key in **Settings → Voice** deletes it.
 
 The chosen voice settings are kept on the phone. OpenBot does not store the reply audio.
+
+**Only my voice** (in **Settings → Voice**) is off until you set it up. When you press Download, the
+phone downloads the pinned CAM++ speaker model (3D-Speaker, through
+`huggingface.co/csukuangfj/speaker-embedding-models`), checks its SHA-256, and keeps it in the app's
+storage outside the device backup until you remove it. The request carries no user data. When you
+record your voice, the phone reads a short text from the microphone, turns the audio into a voice
+profile (a list of numbers that describes your voice) on the phone, and deletes the audio. The profile
+is biometric data: it is kept only in the phone's keychain (iOS) or encrypted storage (Android),
+never sent, logged or put in an analytics event. In a voice conversation, the phone compares the
+speech it hears with the profile and ignores speech that does not match. **Delete voice profile**
+deletes it.
 
 ## Company sign-in
 
@@ -1028,6 +1063,9 @@ server ID. Discord keeps the message under its own policy.
 When your hosted server plan ends and the OpenBot team stores the data of the server in its archive,
 the same channel gets one message with your account email, the plan, the first 8 characters of the
 server ID, the size of the archive and the ID of the machine.
+When your hosted server moves to a virtual server of a new plan, the same channel gets one message
+with your account email, the plan, the first 8 characters of the server ID, the size of the archive,
+the old and the new machine type, and the ID of the old machine.
 
 ## Data stored on the OpenBot computer
 
@@ -1114,6 +1152,18 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   Stripe go in the CRM tables of `openbot.db`, as rows that a person adds. Disconnect on the CRM page
   deletes the key file; the copied rows stay until a person deletes them. The key is redacted from
   logs, exports and diagnostics.
+- The email accounts of the Email page are kept in
+  `~/Library/Application Support/OpenBot/email-accounts.json` on the computer that runs OpenBot (on a
+  joined server, on that server): the address, the name, the user name, the IMAP and SMTP server
+  settings, and the password, encrypted by the operating system's secret storage. The app window
+  never receives the password back. Tags and sender rules are kept in `email-preferences.json` in the
+  same folder. The mail itself stays on the mail server. So that the page opens at once, OpenBot keeps
+  the folder list and the first page of up to 160 mail lists (subject, sender, recipients, date, flags
+  and a short preview, no bodies or attachments) in `email-cache.bin` in the same folder, encrypted
+  with the key of the operating system's secret storage. Without secret storage it keeps no such file.
+  Remove mailbox deletes the account and its rules from these files and its mail from
+  `email-cache.bin`; turning Email off deletes `email-cache.bin`. The password is redacted from logs,
+  exports and diagnostics.
 - The xAI API key for spoken replies is kept in
   `~/Library/Application Support/OpenBot/xai-api-key.json`, encrypted by the operating system's
   secret storage. The app window never receives the key back. Remove key in **Settings → Voice**
@@ -1351,7 +1401,17 @@ web app in the browser's sign-in window; when you are signed in there and press 
 app asks the account service for a one-time code and sends it only to the extension's own address,
 which the browser gives to that extension alone. The code lasts two minutes, works once, and works
 only with a secret that the extension kept, so a page that sees the code cannot use it. The extension
-can also sign in with an email code, as the phone app does. Either way, the session shows in your account's device list as "Chrome
+can also sign in with an email code, as the phone app does, or with the OpenBot app: you type your
+email, the extension shows a number, and the desktop app, the web app or the phone app of that account
+asks you to tap the same number. For this request the account service keeps the account it is for,
+the extension's id, the browser's operating system (from its user agent), the number, the three
+numbers it shows, the state of the request (waiting, approved, denied or blocked by a wrong number)
+and its times. It keeps a hash of the extension's poll token, never the token. The request ends after
+five minutes, and the account service deletes it a day after that. When you snooze requests, it keeps
+the time until which it shows no requests to your account, and deletes it when that time ends or when
+you turn requests back on in Settings → Profile. An email with no account, a snoozed account and an
+account that has had 10 requests in the last hour get a request that no app shows, so the extension
+cannot find out which emails have an account. Either way, the session shows in your account's device list as "Chrome
 extension", and you can end it there or with **Sign out** in the extension. The extension keeps the
 session, a random id for this browser, the server you chose, the Team protocol of each server and
 the servers' public keys in the browser's extension storage, which only the extension can read.
@@ -1447,6 +1507,16 @@ Network traffic can also occur when:
   subscriptions, invoices and products of that Stripe account, when the key is connected,
   every 5 minutes, and on Sync now. OpenBot only reads: it sends no CRM data to Stripe, and the
   requests carry no other user data. Disconnect stops the requests;
+- an owner or admin adds a mailbox on the Email page. To find the server settings of an address that
+  OpenBot does not know, the computer that runs OpenBot, or the joined server, asks the domain of the
+  address for its settings file (`autoconfig.<domain>` and `<domain>/.well-known/autoconfig`, with
+  the address, as mail apps do), asks Mozilla's settings list at `autoconfig.thunderbird.net` with the
+  domain only, and reads the MX and SRV records of the domain through the system's DNS. Then it
+  connects to the IMAP and SMTP servers of the account over TLS, signs in with the password, reads
+  folders and messages, sends the messages that a user writes, and keeps one connection open to the
+  inbox, so new mail shows at once and sender rules move it. While Email is on, it also checks the
+  folders every 30 seconds and loads the mail lists that changed, also when the page is closed. These
+  connections go only to the mail servers of the account. Remove mailbox stops them;
 - the user presses Install on the 1Password page. OpenBot downloads the 1Password CLI release that it
   pins from `cache.agilebits.com`, checks its SHA-256, and keeps it in
   `~/Library/Application Support/OpenBot/provider-state/1password-cli`. The request carries no user
@@ -1560,8 +1630,9 @@ Network traffic can also occur when:
   repository list. The service uses it
   only to ask GitHub which repositories you can push to, and gets back short-lived installation
   tokens for those repositories. When you open the repository list, the service also gives the names
-  of the public repositories where the OpenBot GitHub App is installed, so the list shows public
-  repositories that you can read but have no own access to. It does not store or log either token, and it gets no chats, files
+  of the public repositories where the OpenBot GitHub App is installed on your own account or on an
+  account where you can already reach a repository, so the list shows public repositories that you
+  can read but have no own access to. It does not store or log either token, and it gets no chats, files
   or commands. Agents reach the GitHub MCP server through a local server on `127.0.0.1`, which adds
   the right token to each call;
 - the user approves a bug report or a feature idea that an agent wrote. Before the card, OpenBot
@@ -1614,7 +1685,11 @@ Network traffic can also occur when:
   that only that owner can sign the action or read its status, and a short record for each wallet
   that is being made, which it deletes after 5 minutes. The owner signs on the OpenBot page
   `nearintents.openbot.run/near/sign` in the system browser; the request is in the address fragment, which the
-  browser does not send to the server, and the page sends the signature back to OpenBot only. The
+  browser does not send to the server, and the page sends the signature back to OpenBot only. For the
+  wallet of a joined server, the owner or an admin signs in the browser of their own computer, and
+  that OpenBot app or web client tab passes the signature to the server through the Team API. In the
+  web client the page first opens `openbot.run/near/signed`, again with the signature in the address
+  fragment only. The
   agent's reason and the domain of a payment stay on this computer. The chat card and the Crypto tab
   load the icon of the payment's domain from that domain (`/favicon.ico`), with no referrer. Nothing
   else about the user's agents, conversations or files is sent to the Agent API;
@@ -2003,6 +2078,35 @@ restrict or block a number that it sees as automated.
 Anyone whom the owner allowed can give the agents work. The agents run on the host with the access
 the user gave them. A hosted server that sleeps does not start for a WhatsApp message; WhatsApp keeps
 the message until the server connects again.
+
+## Email accounts
+
+The Email page connects to standard IMAP and SMTP mail accounts, such as Private Email, Gmail with an
+app password, iCloud, Yahoo, Fastmail and the mail server of a company domain. An owner or admin adds
+the mailbox; on a joined server every member of the server reads and sends the mail of its mailboxes,
+as a shared team inbox.
+
+- **Stored on the host.** The account settings and the encrypted password, as "Data stored on the
+  OpenBot computer" says, and the names and colors of tags and the sender rules. No message is stored
+  by OpenBot.
+- **Stored on the mail server.** Tags are IMAP keywords on the messages, sent mail is saved in the Sent
+  folder when the server does not do it itself, and moves, archive, trash, read and star changes are
+  changes of the messages on the server.
+- **Clean up dictation.** When you turn it on in the composer gear menu, the text that you dictate
+  goes, after the recording stops, to the model provider that you chose there (or to the default
+  provider of the computer that runs OpenBot) with a request to clean it up. Only the dictated part
+  goes; typed text and the mail in the thread do not. It is off by default.
+- **Sender pictures.** When a sender's address is the email of a server member, the mail list shows
+  that member's OpenBot avatar. While "Load remote content in chats" is on, the device that shows the
+  list also asks the main site of a sender's domain for its icon (`/apple-touch-icon.png`, then
+  `/favicon.ico`), with no referrer, so that site can learn that someone on that network shows mail
+  from it. For `news.example.com` it asks `example.com` only, so a sender cannot give each recipient
+  a different host. The request carries no address and no message. Shared mail domains such as `gmail.com`
+  and `outlook.com`, IP addresses and local network names are not asked. While the setting is off,
+  the list shows initials only.
+- **Not sent elsewhere.** Apart from dictation cleanup, OpenBot sends no mail content to its account
+  service, to Signal, to a provider or to analytics. On a joined server, the mail goes from the server to the member's app over
+  the encrypted Team API connection. Agents cannot read or send mail through the Email page.
 
 ## Agent access
 
@@ -2535,18 +2639,27 @@ session ID. They cannot read the agent name or the text. The account service sto
 keep its own delivery logs under its own policy.
 
 On the phone, the notification extension of the app opens the notification with keys that the app
-keeps in its App Group, and iOS shows the agent name and the text. A notification that the extension
-cannot open shows the app name and a fixed sentence that the app wrote, such as "You have a new
-notification. Open OpenBot to see it.", so the account service, Apple, or a host that does not have
-the keys of the phone cannot make it show its own text. The extension keeps a copy of that sentence
-without file protection, so it can show it before the first unlock after a restart. The copy holds
-only that sentence, and signing out deletes it. When the phone cannot open a notification, it keeps
-the time and the reason (for example "the keys file was locked") in a small file, and the app moves
-them into the support log of the phone. That file has no keys, names or text, and it does not leave
-the phone unless the user sends the support log. A host that has the keys can show text only in the name
-of its own server. Signing out removes the keys from the phone, asks each connected host to remove
-the registration, and makes a new phone secret. A host that does not get the request sends nothing
-more, because the account service refuses the ended session.
+keeps in its App Group, and iOS shows the agent name and the text. For main-chat replies with
+previews on, the sealed notification can also carry up to 1,500 characters of the redacted reply
+(shortened as needed to fit the sealed payload limit), its message ID, and its timestamp. The
+notification extension stores the sealed payload in the `push-notification-inbox/` folder of the
+App Group (protected until first unlock, at most 20 files) so the app can show the reply as soon as
+it opens before the host connection finishes. Opening the app deletes these files, and the app does
+not show a file that is older than 24 hours. The extension deletes the files older than 24 hours
+when it stores a new one, so a file stays longer only while no new reply notification arrives and
+the app is not opened. Sign-out, session expiry, and server removal delete them as well. A
+notification that the extension cannot open shows the app name and a fixed sentence that the app
+wrote, such as "You have a new notification. Open OpenBot to see it.", so the account service,
+Apple, or a host that does not have the keys of the phone cannot make it show its own text. The
+extension keeps a copy of that sentence without file protection, so it can show it before the first
+unlock after a restart. The copy holds only that sentence, and signing out deletes it. When the
+phone cannot open a notification, it keeps the time and the reason (for example "the keys file was
+locked") in a small file, and the app moves them into the support log of the phone. That file has no
+keys, names or text, and it does not leave the phone unless the user sends the support log. A host
+that has the keys can show text only in the name of its own server. Signing out removes the keys
+from the phone, asks each connected host to remove the registration, and makes a new phone secret.
+A host that does not get the request sends nothing more, because the account service refuses the
+ended session.
 
 Notifications only inform: they have no buttons, also on a paired Apple Watch. The app keeps its
 sign-in, the keys of the hosts and the server list choices in the iOS keychain with access after the

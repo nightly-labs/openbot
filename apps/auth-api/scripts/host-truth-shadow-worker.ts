@@ -49,6 +49,7 @@ export type ProbeRequest =
   | { op: "sweep" }
   | { op: "inject"; sql: string; binds: (string | number | null)[] }
   | { op: "truth"; hostId: string }
+  | { op: "old-sync"; hostId: string; signalHome: string }
   | { op: "writes"; hostIds: string[] }
   | { op: "counters" };
 
@@ -230,6 +231,19 @@ async function run(
       const d1 = await d1State(env, request.hostId);
       const copied = copyState(copy);
       return { ok: true, source: d1, copy: copied, raw: copy, equal: JSON.stringify(d1) === JSON.stringify(copied) };
+    }
+    case "old-sync": {
+      const stub = env.HOST_STATE.get(env.HOST_STATE.idFromName(request.hostId));
+      const copy = await stub.truthCopy();
+      if (!copy.host) return { ok: false, code: "no_copy" };
+      const { deleted: _deleted, ...host } = copy.host;
+      const applied = await stub.syncTruth({
+        bookmark: "00000000-00000000",
+        host: { ...host, signal_home: request.signalHome },
+        memberships: copy.memberships,
+        sessions: copy.sessions,
+      });
+      return { ok: true, applied };
     }
     case "writes": {
       const rows: Record<string, number> = {};

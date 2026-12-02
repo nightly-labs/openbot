@@ -379,7 +379,7 @@ withdraw() {
 offer() {
   [ "$#" -eq 1 ] || fail "usage: $0 offer <machine ID> (the token on standard input)"
   local host=$1 source token
-  [[ $host =~ ^leaseweb:[0-9]{1,20}$ ]] || fail "The machine ID is not valid."
+  [[ $host =~ ^(leaseweb|contabo):[0-9]{1,20}$ ]] || fail "The machine ID is not valid."
   source=$(cd "$(dirname "$0")" && pwd)
   [ -f "$source/openbot-pool-wait" ] && [ -f "$source/openbot-pool-wait.service" ] ||
     fail "Run this file from a copy of scripts/hosting."

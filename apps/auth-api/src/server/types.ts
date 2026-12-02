@@ -12,6 +12,10 @@ import type { SmtpContactMessage, SmtpFailure, SmtpLicenseMessage, SmtpWelcomeMe
 
 export interface WorkerBindings {
   DB: D1Database;
+  BILLING_DB?: D1Database;
+  BILLING_D1_MODE?: string;
+  BILLING_D1_COMPARE_SAMPLE?: string;
+  BILLING_D1_BACKFILL_ROWS?: string;
   CF_VERSION_METADATA?: WorkerVersionMetadata;
   AVATARS: R2Bucket;
   SKILLS: R2Bucket;
@@ -119,6 +123,11 @@ export interface WorkerBindings {
   BOAT_API_KEY?: string;
   BOAT_WEBHOOK_SECRET?: string;
   HOSTED_POOL_ALERT_WEBHOOK_URL?: string;
+  CONTABO_CLIENT_ID?: string;
+  CONTABO_CLIENT_SECRET?: string;
+  CONTABO_API_USER?: string;
+  CONTABO_API_PASSWORD?: string;
+  CONTABO_POOL_AUTH_API_URL?: string;
   OPENPANEL_CLIENT_ID?: string;
   OPENPANEL_CLIENT_SECRET?: string;
   GITHUB_APP_CLIENT_ID?: string;
