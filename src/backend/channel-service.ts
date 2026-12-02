@@ -866,9 +866,18 @@ export class ChannelService {
             revision: item.revision + 1,
             state: "queued",
             error: null,
+            assignmentCount: chatResumedAssignmentCount(item),
             ownerAgentId: (index === 0 ? recipients[0] : undefined) ?? item.ownerAgentId,
           }),
         );
+        const resumedParents = [
+          ...new Map(
+            continued
+              .flatMap((item) => resumedStoppedAncestors(allTasks, item))
+              .filter((item) => !continued.some((entry) => entry.id === item.id))
+              .map((item) => [item.id, item]),
+          ).values(),
+        ];
         const task = resumed[0] ?? this.newTask(current.id, id, text, recipients[0] ?? repliedMember ?? null);
         const others = [
           ...resumed.slice(1),
@@ -879,7 +888,10 @@ export class ChannelService {
         if (committed) message.message.attachments = committed.attachments;
         const affected = continued.flatMap((item) => descendants(allTasks, item.id));
         const stopped = affected
-          .filter((item) => !continued.some((entry) => entry.id === item.id))
+          .filter(
+            (item) =>
+              !continued.some((entry) => entry.id === item.id) && !resumedParents.some((entry) => entry.id === item.id),
+          )
           .map(
             (item): ChannelTask => ({
               ...item,
@@ -900,7 +912,7 @@ export class ChannelService {
                   .map((entry) => ({ ...entry, superseded: true })),
                 message,
               ],
-              tasks: [...stopped, task, ...others],
+              tasks: [...stopped, ...resumedParents, task, ...others],
             },
             operationId,
           ),
@@ -1561,10 +1573,8 @@ export class ChannelService {
                   yield* Effect.result(channelSync(() => this.store.message(channelId, task.requestMessageId))),
                 )
               : null;
-            const affected = descendants(
-              channelResult(yield* Effect.result(channelSync(() => this.store.tasks(channelId)))),
-              existing.id,
-            );
+            const channelTasks = channelResult(yield* Effect.result(channelSync(() => this.store.tasks(channelId))));
+            const affected = descendants(channelTasks, existing.id);
             channelResult(
               yield* Effect.result(
                 channelSync(() =>
@@ -1580,6 +1590,7 @@ export class ChannelService {
                             error: "The parent request changed.",
                           }),
                         ),
+                      ...resumedStoppedAncestors(channelTasks, existing),
                       { ...task, state: "cancelled" },
                       {
                         ...existing,
@@ -1590,6 +1601,7 @@ export class ChannelService {
                         state: "queued",
                         revision: existing.revision + 1,
                         error: null,
+                        assignmentCount: chatResumedAssignmentCount(existing),
                       },
                     ],
                     messages: [
@@ -4115,6 +4127,26 @@ function releasedParent(tasks: readonly ChannelTask[], task: ChannelTask, state:
   )
     return [];
   return [{ ...parent, state: "queued", revision: parent.revision + 1 }];
+}
+
+function chatResumedAssignmentCount(task: ChannelTask): number {
+  return task.id === task.rootTaskId && task.error === CHANNEL_ASSIGNMENT_LIMIT_ERROR ? 0 : task.assignmentCount;
+}
+
+function resumedStoppedAncestors(tasks: readonly ChannelTask[], task: ChannelTask): ChannelTask[] {
+  const parentOf = (item: ChannelTask) =>
+    item.parentTaskId ? tasks.find((other) => other.id === item.parentTaskId) : undefined;
+  const resumed: ChannelTask[] = [];
+  for (let above = parentOf(task); above; above = parentOf(above))
+    if (above.state === "paused" || above.state === "failed")
+      resumed.push({
+        ...above,
+        state: "queued",
+        error: null,
+        revision: above.revision + 1,
+        assignmentCount: chatResumedAssignmentCount(above),
+      });
+  return resumed;
 }
 
 function lateResultId(assignment: ChannelAssignment, turnId: string): string {
