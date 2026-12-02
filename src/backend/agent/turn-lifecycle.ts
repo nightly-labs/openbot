@@ -2368,12 +2368,8 @@ export class TurnLifecycle {
     );
   }
 
-  #repliedToEachTeammate(deliveries: readonly DeliveryContext[]): boolean {
-    return deliveries.every(
-      ({ delivery }) =>
-        delivery.sender.kind === "agent" &&
-        (delivery.expectsReply === false || (teammateRequest(delivery) && this.#mailbox.hasOwnReplyFrom(delivery.id))),
-    );
+  #answeredEachTeammateRequest(deliveries: readonly DeliveryContext[]): boolean {
+    return deliveries.every(({ delivery }) => teammateRequest(delivery) && this.#mailbox.hasOwnReplyFrom(delivery.id));
   }
 
   #continuesQuietTurns(continues: readonly string[] | undefined, deliveries: readonly DeliveryContext[]): boolean {
@@ -2901,7 +2897,7 @@ export class TurnLifecycle {
       if (failingSession)
         yield* this.#dropFailingSession(agentId, threadId, running.client.provider, failedTurnImages(deliveries));
       if (deliveries.some((delivery) => delivery.delivery.sender.kind === "agent")) {
-        dropPlaceholderAnswers(snapshot, turnId, this.#repliedToEachTeammate(deliveries));
+        dropPlaceholderAnswers(snapshot, turnId, this.#answeredEachTeammateRequest(deliveries));
       }
       const answerText = latestTurnAnswer(snapshot.messages, turnId)?.text;
       const resultSent = (delivery: QueueDelivery) =>

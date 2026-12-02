@@ -348,6 +348,7 @@ function routineTurnAnswers(
     let requestsOnly = true;
     let markers = 0;
     let reported = false;
+    let filler = false;
     let noUpdateCalled = false;
     let failureReported = false;
     let imageGenerated = false;
@@ -380,7 +381,8 @@ function routineTurnAnswers(
         }
         if (item.type === "agentMessage" && typeof item.text === "string" && item.text && item.phase !== "commentary") {
           if (isNoUpdateAnswer(item.text)) markers += 1;
-          else if (!isFillerAnswer(item.text)) reported = true;
+          else if (isFillerAnswer(item.text)) filler = true;
+          else reported = true;
         }
         if (generatedMediaKind(item)) imageGenerated = true;
         if (isNoUpdateToolCall(item)) noUpdateCalled = true;
@@ -394,7 +396,7 @@ function routineTurnAnswers(
     if (failureReported) return "answered";
     if (noUpdateCalled) return imageGenerated ? "image" : "quiet";
     if (requestsOnly) return imageGenerated || reported || storedTurnReport(input, turnId) ? "answered" : "quiet";
-    return markers > 0 && !reported && !imageGenerated ? "quiet" : "answered";
+    return markers > 0 && !reported && !filler && !imageGenerated ? "quiet" : "answered";
   });
 }
 

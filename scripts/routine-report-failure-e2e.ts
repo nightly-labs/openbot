@@ -153,7 +153,7 @@ const answer = (message) => {
       const request = !named && task.includes("TEAMMATE-REQUEST") ? /Message from OpenBot teammate .*? \\(([^()\\s]+)\\)\\.\\nMessage ID: (\\S+)/.exec(task) : null;
       const requestReply = request && { tool: "send_message", arguments: { recipientAgentIds: [request[1]], replyToMessageId: request[2], text: "Status: done\\nResult: The build passed.\\nEvidence: none", expectsReply: false } };
       const textOnly = task.includes("TEAMMATE-REQUEST-TEXT") || task.includes("TEAMMATE-REQUEST-FILLER");
-      const filler = task.includes("FILLER") ? (textOnly ? "(empty)" : "(none)") : null;
+      const filler = task.includes("FILLER") ? "(empty)" : null;
       const turnCalls = named ? JSON.parse(named[1]) : task.includes("TEAMMATE-REQUEST-NOREPLY") ? [] : textOnly ? [requestReply] : requestReply ? [{ tool: "routine_no_update", arguments: {} }, requestReply, { tool: "routine_no_update", arguments: {} }] : task.includes("TEAMMATE-QUIET") ? [{ tool: "routine_no_update", arguments: {} }] : [];
       if (task.includes("NOTICE")) {
         const hex = (0xa000 + turns).toString(16);
@@ -602,10 +602,10 @@ try {
   );
   const fillerResult = await requestTurnOf("Check the app build. TEAMMATE-REQUEST-NOREPLY FILLER");
   pass(
-    "A teammate request with no reply keeps a filler-like answer because it is the only result",
+    "A teammate request with no reply keeps a filler answer because it is the only result",
     fillerResult.event.type === "turn-completed" &&
       fillerResult.event.quiet !== true &&
-      latestTurnAnswer(fillerResult.answers, fillerResult.turn.turnId)?.text === "(none)",
+      latestTurnAnswer(fillerResult.answers, fillerResult.turn.turnId)?.text === "(empty)",
     fillerResult,
   );
   const unanswered = await requestTurnOf("Check the site build. TEAMMATE-REQUEST-NOREPLY");

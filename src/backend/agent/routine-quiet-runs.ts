@@ -17,17 +17,7 @@ export const ROUTINE_NO_UPDATE_MARKER = "[[no-update]]";
 
 const HERMES_SILENT_MARKER = "[silent]";
 
-const FILLER_ANSWERS = new Set([
-  "empty",
-  "none",
-  "no output",
-  "no reply",
-  "no_reply",
-  "no response",
-  "no text",
-  "silent",
-  "nothing to add",
-]);
+const FILLER_ANSWERS = new Set(["empty", "no output", "no reply", "no_reply", "no response", "no text"]);
 
 export const ROUTINE_NO_UPDATE_TOOL = "routine_no_update";
 
