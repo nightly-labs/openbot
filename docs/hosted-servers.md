@@ -1397,6 +1397,9 @@ Unlike Leaseweb, the script buys a Contabo machine through the API (`buy`).
 - The display name of a Contabo instance is its reference, with the same scheme as
   [Leaseweb references](#leaseweb-references). `free` also lists each Contabo instance with no display name.
 - The hostname is `ctb-<instance ID>`.
+- The Contabo Ubuntu image has the cloud-init user `ubuntu` with the ID 1000, passwordless sudo and the
+  SSH keys of the order. The service user needs the ID 1000, so `prepare` deletes `ubuntu` (with its
+  home and its sudo rule) when OpenBot is not installed and no process of `ubuntu` runs.
 - Contabo configures the network with no DHCP. The egress rules of the bootstrap thus use the IPv4
   default gateway when the machine has no DHCP lease and no saved router.
 - `apps/auth-api/.env.production` must have `CONTABO_CLIENT_ID`, `CONTABO_CLIENT_SECRET`,
