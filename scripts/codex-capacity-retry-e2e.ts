@@ -95,7 +95,8 @@ const answer = (message) => {
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId, turn: { id: turnId } } });
       const sendSteps = async () => {
-        for (const [index, retry] of retries.entries()) {
+        let reconnects = 0;
+        for (const retry of retries) {
           if (retry === "output") {
             write({ method: "item/agentMessage/delta", params: { threadId, turnId, itemId: "message-" + turnId, delta: "Done." } });
             continue;
@@ -105,7 +106,7 @@ const answer = (message) => {
             continue;
           }
           const error = {
-            message: "Reconnecting... " + (index + 2) + "/5",
+            message: "Reconnecting... " + (++reconnects) + "/5",
             codexErrorInfo:
               retry.info === "overloaded" ? "serverOverloaded" : { responseStreamDisconnected: { httpStatusCode: null } },
             additionalDetails: retry.details,
