@@ -28,17 +28,25 @@ export class RoutineWake {
   suspend(): void {
     this.dispose();
     this.#routines.suspendRoutines();
-    this.#lostResume = setTimeout(() => this.resume(), LOST_RESUME_MS);
+    this.#lostResume = setTimeout(() => this.#resumeWhenOnline(this.#lostResumeWaitMs()), LOST_RESUME_MS);
     this.#lostResume.unref?.();
   }
 
   resume(): void {
+    this.#resumeWhenOnline(this.#maxWaitMs);
+  }
+
+  #lostResumeWaitMs(): number {
+    return process.platform === "darwin" ? Number.POSITIVE_INFINITY : this.#maxWaitMs;
+  }
+
+  #resumeWhenOnline(maxWaitMs: number): void {
     this.dispose();
-    const deadline = Date.now() + this.#maxWaitMs;
+    const deadline = performance.now() + maxWaitMs;
     let reads = 0;
     const check = () => {
       reads = this.#isOnline() ? reads + 1 : 0;
-      if (reads >= this.#onlineReads || Date.now() >= deadline) {
+      if (reads >= this.#onlineReads || performance.now() >= deadline) {
         this.#poll = null;
         this.#routines.resumeRoutines();
         return;

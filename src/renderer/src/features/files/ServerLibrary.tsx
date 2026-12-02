@@ -1,5 +1,6 @@
 import { agentAccessRank, canPreviewAttachment, type FilePreview, type ServerSummary } from "@openbot/contracts/ipc";
 import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
+import { LIBRARY_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/library-folders-v1";
 import { classifyFailure } from "@openbot/telemetry";
 import type { AgentProfile } from "@openbot/ui/data";
 import type { AttachmentMediaSource } from "@openbot/ui/features/conversation/AttachmentCards";
@@ -15,6 +16,7 @@ import {
   remoteAttachmentUrlWith,
 } from "../conversation/attachment-preview";
 import { type AgentLevelsSource, createAgentLevels } from "../conversation/message-delete-access";
+import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
 import type { FilesPort } from "./files-port";
 import { createLibraryFolders } from "./library-folders";
@@ -58,6 +60,7 @@ export function ServerLibrary(props: ServerLibraryProps) {
   const platform = usePlatform();
   const storage = createStorageUsage(() => ({ serverId: props.serverId, input: { scope: "host" } }), props.calls);
   const agents = createServerAgents(() => props.serverId, props.calls);
+  const remoteChatContent = useRemoteChatContent();
   const [viewing, setViewing] = createSignal<Viewing | null>(null);
   const agentIds = createMemo(() => new Set((agents() ?? []).map((agent) => agent.id)));
   const fileAgents = createMemo(
@@ -88,7 +91,8 @@ export function ServerLibrary(props: ServerLibraryProps) {
       if (was === true && !loading) folders.reload();
     },
   );
-  const hasFolders = () => (folders.snapshot() ? "" : undefined);
+  const foldersLoading = () => !folders.ready() && serverSupportsCapability(props.server, LIBRARY_FOLDERS_CAPABILITY);
+  const hasFolders = () => (folders.snapshot() || foldersLoading() ? "" : undefined);
   const canDelete = () => {
     const current = props.server;
     return current ? canManageStorage(current) : false;
@@ -142,30 +146,33 @@ export function ServerLibrary(props: ServerLibraryProps) {
   return (
     <div class="library-panel">
       <div class="library-panel-content" data-folders={hasFolders()} inert={viewing() !== null}>
-        <Show when={folders.ready()}>
-          <LibraryPage
-            files={storage.state.usage?.files ?? []}
-            agents={agents()}
-            loading={storage.scanState() === "scanning" && !storage.state.usage}
-            error={storage.error()}
-            onRetry={() => void storage.refresh(true)}
-            canDelete={canDelete()}
-            macWindowControls={macWindowControls()}
-            onOpen={(file, origin) => void open(file, origin)}
-            onAction={act}
-            onDeleteFiles={storage.deleteFiles}
-            onSaveFiles={storage.saveFiles}
-            folders={folders.snapshot()}
-            onFolderAction={folders.change}
-            canOrganize={canOrganize}
-            initialCollapsed={readLibraryCollapsedRows(props.serverId)}
-            onCollapsedChange={saveCollapsedRows}
-            initialFavorites={readLibraryFavorites(props.serverId)}
-            onFavoritesChange={saveFavorites}
-            mediaSource={props.mediaSource}
-            pictureUrl={thumbnailUrl}
-            opensFiles={props.opensFiles}
-          />
+        <Show when={props.serverId} keyed>
+          {(serverId) => (
+            <LibraryPage
+              files={storage.state.usage?.files ?? []}
+              agents={agents()}
+              loading={storage.scanState() === "scanning" && !storage.state.usage}
+              error={storage.error()}
+              onRetry={() => void storage.refresh(true)}
+              canDelete={canDelete()}
+              macWindowControls={macWindowControls()}
+              onOpen={(file, origin) => void open(file, origin)}
+              onAction={act}
+              onDeleteFiles={storage.deleteFiles}
+              onSaveFiles={storage.saveFiles}
+              folders={folders.snapshot()}
+              foldersLoading={foldersLoading()}
+              onFolderAction={folders.change}
+              canOrganize={canOrganize}
+              initialCollapsed={readLibraryCollapsedRows(serverId)}
+              onCollapsedChange={saveCollapsedRows}
+              initialFavorites={readLibraryFavorites(serverId)}
+              onFavoritesChange={saveFavorites}
+              mediaSource={props.mediaSource}
+              pictureUrl={thumbnailUrl}
+              opensFiles={props.opensFiles}
+            />
+          )}
         </Show>
       </div>
       <Show when={viewing()} keyed>
@@ -174,6 +181,7 @@ export function ServerLibrary(props: ServerLibraryProps) {
             viewing={shown}
             agents={agents() ?? []}
             opensFiles={props.opensFiles !== false}
+            remoteContent={remoteChatContent.enabled(props.serverId)}
             onAction={act}
             onOpenUrl={props.onOpenUrl}
             onClose={closeViewer}
@@ -188,6 +196,7 @@ function LibraryViewer(props: {
   viewing: Viewing;
   agents: AgentProfile[];
   opensFiles: boolean;
+  remoteContent: boolean;
   onAction: (file: StoredFileRow, action: StoredFileAction) => Promise<void>;
   onOpenUrl: (url: string) => void;
   onClose: () => void;
@@ -211,6 +220,7 @@ function LibraryViewer(props: {
       <Loading>
         <FilePreviewPanel
           macWindowControls={platform.appInfo()?.platform === "darwin"}
+          remoteContent={props.remoteContent}
           preview={props.viewing.preview}
           agents={props.agents}
           sourceUrl={openedAttachmentUrl(file().previewUrl)}

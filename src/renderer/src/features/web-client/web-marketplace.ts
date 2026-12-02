@@ -5,12 +5,14 @@ import { runTeamEffect } from "@openbot/team-client";
 import { createMarketplaceCatalog } from "@openbot/team-client/marketplace-catalog";
 import {
   cancelMcpSignIn,
+  deleteLibrarySkills,
   getHostAgentAccess,
   getHostMcpAccess,
   installAgentSkill,
   installAgentTemplate,
   installMarketplaceAgent,
   listAgentSkills,
+  listLibrarySkills,
   listMcpServers,
   listMcpSignIns,
   mcpSignInApp,
@@ -81,6 +83,7 @@ export function createWebMarketplaceCalls(
       get: (id) => runTeamEffect(catalog.skills.get(id)),
       getBySlug: (slug) => runTeamEffect(catalog.skills.getBySlug(slug)),
     },
+    pluginCatalog: () => runTeamEffect(catalog.plugins.catalog()),
     agents: {
       list: (query) => runTeamEffect(catalog.agents.list(query)),
       get: (id) => runTeamEffect(catalog.agents.get(id)),
@@ -98,6 +101,14 @@ export function createWebMarketplaceCalls(
         runTeamEffect(setAgentSkillEnabled(request(serverId), input).pipe(Effect.mapError((error) => error.cause))),
       readGithub: async (link) =>
         runTeamEffect(readGithubSkills(request(serverId), link).pipe(Effect.mapError((error) => error.cause))),
+      listLibrary: async () =>
+        runTeamEffect(listLibrarySkills(request(serverId)).pipe(Effect.mapError((error) => error.cause))),
+      deleteLibrary: async (skillIds) =>
+        runTeamEffect(
+          deleteLibrarySkills(request(serverId), { skillIds: [...skillIds] }).pipe(
+            Effect.mapError((error) => error.cause),
+          ),
+        ),
     }),
     mcp: {
       listMcpServers: async (serverId) =>

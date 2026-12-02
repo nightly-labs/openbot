@@ -78,6 +78,7 @@ export interface PromptAnswerOptions {
 
 export interface ConversationChannelSource {
   id: string;
+  loading?: () => boolean;
   name: () => string;
   readOnly: () => boolean;
   author: (message: AgentMessage) => ChatMessageAuthor;
@@ -217,6 +218,7 @@ export interface ConversationProps {
     | undefined;
   onLoadOlder?: (() => void) | undefined;
   onLoadLatest?: (() => Promise<void>) | undefined;
+  onSentMessageMissing?: ((agentId: string, messageIds: readonly string[]) => void) | undefined;
   onSearchMessages?: ((query: string) => Promise<{ messageIds: string[]; total: number }>) | undefined;
   onSearchThreads?: ((query: string) => Promise<ComposerThreadMessageMatch[]>) | undefined;
   onOpenSearchMessage?: ((messageId: string) => Promise<void>) | undefined;
@@ -260,7 +262,9 @@ export interface ConversationProps {
   onStop: () => void;
 }
 
-export type SendMessageResult = { messageId: string } | { error: string; reference?: string | null };
+export type AgentSendMessageResult = { messageId: string } | { error: string; reference?: string | null };
+
+export type SendMessageResult = AgentSendMessageResult | { unconfirmed: true };
 
 export interface ComposerDraft {
   text: string;

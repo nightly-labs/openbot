@@ -101,7 +101,7 @@ export const messages = {
   "browser.secret.failed": "No se pudo completar la solicitud. Comprueba la conexión e inténtalo de nuevo.",
   "browser.secret.ended": "Esta solicitud de inicio de sesión terminó. Pide al agente que lo intente de nuevo.",
   "browser.secret.vaultSkip.agentScript":
-    "OpenBot no usó tu inicio de sesión guardado porque el agente ejecutó un script en esta página. Para usarlo, pide al agente que recargue la página y lo intente de nuevo.",
+    "OpenBot no usó tu inicio de sesión guardado porque un agente ejecutó un script en este sitio. Para usarlo, cierra las otras pestañas de este sitio y luego pide al agente que recargue la página y lo intente de nuevo.",
   "browser.secret.vaultSkip.fieldKind":
     "OpenBot no usó tu inicio de sesión guardado porque el agente eligió un campo incorrecto en la página.",
   "browser.secret.vaultSkip.loginChoice":
@@ -173,16 +173,14 @@ export const messages = {
   "browser.signIn.description":
     "Algunos sitios rechazan un inicio de sesión desde un servidor. Inicia sesión en este ordenador y OpenBot enviará el inicio de sesión de {site} a {server}. Todos los agentes y miembros de {server} podrán usarlo en el navegador.",
   "browser.signIn.windowOpen":
-    "Inicia sesión en la ventana que se abrió. OpenBot envía el inicio de sesión cuando está completo. Si la ventana sigue abierta, selecciona Listo.",
+    "Inicia sesión en la ventana que se abrió y completa todos los pasos, como un código de verificación. Después, selecciona Listo.",
   "browser.signIn.windowClosed":
     "La ventana de inicio de sesión está cerrada. Selecciona Listo para enviar el inicio de sesión o abre la ventana de nuevo.",
   "browser.signIn.reopen": "Abrir la ventana de inicio de sesión",
   "browser.signIn.sending": "Enviando a {server}…",
-  "browser.signIn.sent": "Sesión iniciada en {site} en {server}",
+  "browser.signIn.sent": "Inicio de sesión de {site} enviado a {server}",
   "browser.signIn.notFound":
     "OpenBot no encontró un inicio de sesión para {site}. Inicia sesión en la ventana y selecciona Listo.",
-  "browser.signIn.stillSignedOut":
-    "{server} todavía muestra una página de inicio de sesión de {site}. Termina el inicio de sesión en la ventana.",
   "browser.signIn.failed": "OpenBot no pudo enviar el inicio de sesión.",
   "browser.httpSignIn.title": "Iniciar sesión en {site}",
   "browser.httpSignIn.description": "Este sitio pide su propio nombre de usuario y contraseña.",
@@ -264,4 +262,25 @@ export const messages = {
   "browser.location.allowAlways": "Permitir siempre",
   "browser.location.unavailable": "No se pudo obtener la ubicación de este dispositivo.",
   "browser.location.answerFailed": "No se pudo responder a la solicitud de ubicación.",
+  "browser.elementNotes.pick": "Comentar elementos",
+  "browser.elementNotes.list": "Notas sobre elementos de la página",
+  "browser.elementNotes.open": "Nota {number}: {text}",
+  "browser.elementNotes.remove": "Quitar la nota {number}",
+  "browser.elementNotes.removeTitle": "Quitar nota",
+  "browser.elementNotes.error": "No se pudieron cambiar las notas de esta página.",
+  "browser.elementNotes.placeholder": "¿Qué debería cambiar aquí?",
+  "browser.elementNotes.add": "Añadir nota",
+  "browser.elementNotes.save": "Guardar",
+  "browser.elementNotes.close": "Cerrar",
+  "browser.elementNotes.parent": "Seleccionar el elemento padre",
+  "browser.elementNotes.openNote": "Abrir nota",
+  "browser.elementNotes.message.heading": "Notas sobre elementos de la página en la pestaña {tabId}:",
+  "browser.elementNotes.message.element": "Elemento",
+  "browser.elementNotes.message.page": "Página",
+  "browser.elementNotes.message.selector": "Selector",
+  "browser.elementNotes.message.html": "HTML",
+  "browser.elementNotes.message.text": "Texto",
+  "browser.elementNotes.message.source": "Origen",
+  "browser.elementNotes.message.hint":
+    "Para actuar sobre un elemento, llama a openbot_browser en esta pestaña con el destino css: y el selector de la nota.",
 } as const satisfies PartialTranslation<typeof source>;

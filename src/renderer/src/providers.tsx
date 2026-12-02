@@ -28,11 +28,7 @@ import {
   providerAccountRelay,
 } from "@openbot/contracts/team-protocol/provider-account-relays";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
-import {
-  PROVIDER_FROZEN_ACCOUNTS_LIMIT,
-  PROVIDER_MANY_ACCOUNTS_CAPABILITY,
-  PROVIDER_MANY_ACCOUNTS_LIMIT,
-} from "@openbot/contracts/team-protocol/provider-many-accounts-v1";
+import { peerProviderAccountLimit } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { PROVIDER_SIGN_OUT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-sign-out-v1";
 import { PROVIDER_USAGE_RESET_CAPABILITY } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
 import { PROVIDER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-use-v1";
@@ -348,9 +344,7 @@ const Providers = createSimpleContext({
             changed(providerAdmin().renameAccount({ provider, accountId, label }, hostServerId)),
           remove: (provider, accountId) =>
             changed(providerAdmin().removeAccount({ provider, accountId }, hostServerId)),
-          maxAccounts: serverSupportsCapability(activeServer(), PROVIDER_MANY_ACCOUNTS_CAPABILITY)
-            ? PROVIDER_MANY_ACCOUNTS_LIMIT
-            : PROVIDER_FROZEN_ACCOUNTS_LIMIT,
+          maxAccounts: peerProviderAccountLimit((capability) => serverSupportsCapability(activeServer(), capability)),
           ...(usageResetServerId() === hostServerId
             ? {
                 usageResets: (provider: AgentProviderId) => providerAdmin().usageResets(provider, hostServerId),
@@ -541,6 +535,15 @@ const Providers = createSimpleContext({
       };
     }
 
+    function runtimeDownload(serverId: string | undefined) {
+      if (!runtimes.providerRuntimeDownloadsAvailable()) return {};
+      return {
+        download: async (provider: AgentProviderId) => {
+          if (providerAdminServerId() === serverId) await runtimes.downloadProviderRuntime(provider);
+        },
+      };
+    }
+
     const connection = createProviderConnection({
       agentStatus,
       applyStatus: applyAgentStatus,
@@ -566,6 +569,7 @@ const Providers = createSimpleContext({
               ...(accountsAdminServerId() === serverId ? { accountSignIn: accountSignIn(serverId) } : {}),
               ...(relayed ? { accountRelay: accountRelay(serverId, relayed) } : {}),
               ...(accountCodeServerId() === serverId ? { accountCode: accountCode(serverId) } : {}),
+              ...runtimeDownload(serverId),
               relay: {
                 hostName: activeServer()?.name ?? "",
                 start: (provider) => providerAdmin().startRelaySignIn(provider, serverId),
@@ -582,6 +586,7 @@ const Providers = createSimpleContext({
               pasteAddress: (provider, address) =>
                 providerAdmin().pasteRelaySignIn({ provider, address }, LOCAL_SERVER_ID),
               accountCode: accountCode(LOCAL_SERVER_ID),
+              ...runtimeDownload(undefined),
             };
       },
       place: () =>

@@ -4,6 +4,7 @@ import { appPort } from "./app-port";
 import type { AppProps } from "./app-providers";
 import { setDrawsOnCpu } from "./motion-preference";
 import { createSimpleContext } from "./simple-context";
+import { markSoftwareRendering } from "./software-rendering";
 
 const Platform = createSimpleContext({
   name: "Platform",
@@ -24,6 +25,7 @@ const Platform = createSimpleContext({
           .then((info) => {
             infoFromHost = true;
             if (info.softwareRendering) setDrawsOnCpu(true);
+            else markSoftwareRendering();
             setAppInfo(info);
           })
           .catch(() =>

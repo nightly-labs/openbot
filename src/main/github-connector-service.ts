@@ -106,6 +106,7 @@ export class GitHubConnectorService {
   readonly #botTokens: GitHubBotTokens;
   #renewingBotTokens: Deferred.Deferred<void, GitHubOperationError> | null = null;
   #repositoriesWritten: string | null = null;
+  #listedRepositories: string | null = null;
   #mcpProxy: GitHubMcpProxy | null = null;
   #mcpProxySecret = randomBytes(32).toString("base64url");
   #publicRepositoriesCache: {
@@ -290,9 +291,12 @@ export class GitHubConnectorService {
     ): Effect.fn.Return<GitHubConnectorRepositories, GitHubOperationError, GitHubPlatform> {
       const token = yield* this.accessToken();
       if (!token) return { repositories: [], total: 0 };
-      this.#botTokens.invalidate();
       yield* this.#checkRefresh();
       const { repositories, total } = yield* this.#installationRepositories(token);
+      if (this.#listedRepositoriesChanged(repositories)) {
+        this.#botTokens.invalidate();
+        yield* this.#checkRefresh();
+      }
       return {
         repositories: repositories.map((repository) => ({
           fullName: repository.fullName,
@@ -327,6 +331,16 @@ export class GitHubConnectorService {
     },
     (operation) => this.#owned(operation),
   ).bind(this);
+
+  #listedRepositoriesChanged(repositories: readonly GitHubConnectorRepository[]): boolean {
+    const listed = repositories
+      .map((repository) => repository.fullName.toLowerCase())
+      .sort()
+      .join("\n");
+    const changed = this.#listedRepositories !== listed;
+    this.#listedRepositories = listed;
+    return changed;
+  }
 
   pages(): { installUrl: string | null; revokeUrl: string | null } {
     const app = this.#app;

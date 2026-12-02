@@ -169,6 +169,19 @@ export interface UninstallSkillInput {
   removeModified?: boolean;
 }
 
+export interface LibrarySkill {
+  id: string;
+  name: string;
+  description: string;
+  agentIds: string[];
+}
+
+export const LIBRARY_SKILL_DELETE_LIMIT = 100;
+
+export interface DeleteLibrarySkillsInput {
+  skillIds: string[];
+}
+
 export interface SetEnabledSkillInput {
   agentId: string;
   skillId: string;
@@ -206,6 +219,25 @@ export function decodeInstalledSkills(value: unknown): InstalledSkill[] {
       ...(isSkillNote(skill.problem) ? { problem: skill.problem } : {}),
     };
   });
+}
+
+export function decodeLibrarySkills(value: unknown): LibrarySkill[] {
+  if (!Array.isArray(value)) throw new Error("Invalid library skill list.");
+  return value.map((item) => {
+    const skill = decodeRecord(item, "library skill");
+    if (!Array.isArray(skill.agentIds) || !skill.agentIds.every(isString))
+      throw new Error("Invalid library skill agents.");
+    return {
+      id: requiredString(skill, "id"),
+      name: requiredString(skill, "name"),
+      description: isString(skill.description) ? skill.description : "",
+      agentIds: [...skill.agentIds],
+    };
+  });
+}
+
+export function decodeLibrarySkillList(value: unknown): LibrarySkill[] {
+  return decodeLibrarySkills(decodeRecord(value, "library skill list").skills);
 }
 
 function optionalSkillDescription(value: unknown): string | undefined {

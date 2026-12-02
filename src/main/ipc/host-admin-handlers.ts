@@ -3,10 +3,12 @@ import {
   type AgentAccessSnapshot,
   type AgentProviderRef,
   decodeAgentAccessSnapshot,
+  decodeHostAgentLimit,
   decodeHostAgentMemoryLimit,
   decodeHostBrowsingMemory,
   decodeHostMemoryReview,
   decodeHostPersonality,
+  decodeHostRemoteChatContent,
   decodeHostSignalHomeSettings,
   decodeHostSkillLearning,
   decodeHostTimezoneSettings,
@@ -17,6 +19,7 @@ import {
   decodePromptCacheTtlSetting,
   decodeProviderModelVisibility,
   decodeServerAuditLog,
+  type HostAgentLimitInput,
   type HostPersonality,
   type HostTurnLimitsInput,
   type HostUpdateSettingsChange,
@@ -25,6 +28,7 @@ import {
   hostAgentMemoryLimit,
   hostBrowsingMemory,
   hostMemoryReview,
+  hostRemoteChatContent,
   hostSkillLearning,
   isClaudeCompactWindowTokens,
   isPromptCacheTtl,
@@ -41,6 +45,7 @@ import {
   type ProviderEnvironmentVariableInput,
   type ProviderModelVisibilityChange,
   parseAgentAccessChange,
+  parseHostAgentLimitInput,
   parseHostTurnLimitsInput,
   parseHostVoiceModelChange,
   parseMediaApprovalCreditsUpdate,
@@ -81,6 +86,10 @@ import {
 } from "@openbot/contracts/team-protocol/claude-user-setup-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { HOST_ADMIN_CAPABILITY, HOST_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/host-admin-v1";
+import {
+  HOST_AGENT_LIMIT_CAPABILITY,
+  HOST_AGENT_LIMIT_ROUTES,
+} from "@openbot/contracts/team-protocol/host-agent-limit-v1";
 import {
   HOST_APPEARANCE_CAPABILITY,
   HOST_APPEARANCE_ROUTES,
@@ -137,6 +146,10 @@ import {
   PROVIDER_ENVIRONMENT_CAPABILITY,
   PROVIDER_ENVIRONMENT_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-environment-v1";
+import {
+  REMOTE_CHAT_CONTENT_CAPABILITY,
+  REMOTE_CHAT_CONTENT_ROUTES,
+} from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import { SERVER_AUDIT_CAPABILITY, SERVER_AUDIT_ROUTES } from "@openbot/contracts/team-protocol/server-audit-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { sourceText } from "@openbot/i18n/source";
@@ -148,6 +161,7 @@ import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preferenc
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
+import type { HostAgentLimitSetting } from "../host-agent-limit-preference-store";
 import type { HostService } from "../host-service";
 import type { HostSignalHomeService } from "../host-signal-home";
 import type { HostTurnLimitsPreferenceStore } from "../host-turn-limits-preference-store";
@@ -158,6 +172,7 @@ import type { MemoryReviewPreferenceStore } from "../memory-review-preference-st
 import type { ModelVisibility } from "../model-visibility";
 import type { PromptCacheTtlPreferenceStore } from "../prompt-cache-ttl-preference-store";
 import type { ProviderEnvironmentControl } from "../provider-environment-store";
+import type { RemoteChatContentPreferenceStore } from "../remote-chat-content-preference-store";
 import { acceptEmpty, decodeHostReleaseStatusFromHost, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
@@ -195,11 +210,13 @@ interface HostAdminIpcDependencies {
   voiceModel: Pick<HostVoiceModelService, "snapshot" | "change">;
   signalHome: Pick<HostSignalHomeService, "snapshot" | "set">;
   hostTurnLimits: Pick<HostTurnLimitsPreferenceStore, "get" | "set">;
+  hostAgentLimit: Pick<HostAgentLimitSetting, "get" | "set">;
   serverPersonality: Pick<ServerPersonalityPreferenceStore, "get" | "set">;
   agentMemoryLimit: AgentMemoryLimitSetting;
   memoryReview: MemoryReviewPreferenceStore;
   skillLearning: SkillLearningPreferenceStore;
   browsingMemory: BrowsingMemoryPreferenceStore;
+  remoteChatContent: RemoteChatContentPreferenceStore;
   machineAlerts: Pick<MachineAlertMonitor, "alerts" | "setAlerts" | "canBeResponsible">;
   promptCacheTtl: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup: ClaudeUserSetupControl;
@@ -226,11 +243,13 @@ export function hostAdminIpcHandlers({
   voiceModel,
   signalHome,
   hostTurnLimits,
+  hostAgentLimit,
   serverPersonality,
   agentMemoryLimit,
   memoryReview,
   skillLearning,
   browsingMemory,
+  remoteChatContent,
   machineAlerts,
   promptCacheTtl,
   claudeUserSetup,
@@ -279,6 +298,11 @@ export function hostAdminIpcHandlers({
       throw new Error(sourceText("error.team.hostTurnLimitsUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostTurnLimits, { method: "POST", body }));
   }
+  function remoteAgentLimit(serverId: string, route: string, body: Record<string, never> | HostAgentLimitInput) {
+    if (!remoteServers.supportsCapability(serverId, HOST_AGENT_LIMIT_CAPABILITY))
+      throw new Error(sourceText("error.team.hostAgentLimitUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeHostAgentLimit, { method: "POST", body }));
+  }
   function remotePersonality(serverId: string, route: string, body: Record<string, never> | HostPersonality) {
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostPersonality, { method: "POST", body }));
   }
@@ -297,6 +321,14 @@ export function hostAdminIpcHandlers({
       throw new Error(sourceText("error.team.skillLearningUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostSkillLearning, { method: "POST", body }));
   }
+  function remoteChatContentRequest(serverId: string, route: string, body: { enabled?: boolean }) {
+    if (!remoteServers.supportsCapability(serverId, REMOTE_CHAT_CONTENT_CAPABILITY))
+      return Promise.resolve(hostRemoteChatContent({ enabled: false }));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeHostRemoteChatContent, { method: "POST", body }),
+    );
+  }
+
   function remoteBrowsingMemory(serverId: string, route: string, body: { enabled?: boolean }) {
     if (!remoteServers.supportsCapability(serverId, BROWSING_MEMORY_CAPABILITY))
       throw new Error(sourceText("error.team.browsingMemoryUnsupported"));
@@ -524,6 +556,14 @@ export function hostAdminIpcHandlers({
         local: (input) => runCauseEffect(hostTurnLimits.set(input)),
         remote: (input, serverId) => remoteTurnLimits(serverId, HOST_TURN_LIMITS_ROUTES.update, input),
       }),
+      getAgentLimit: scopedQueryHandler({
+        local: () => hostAgentLimit.get(),
+        remote: (serverId) => remoteAgentLimit(serverId, HOST_AGENT_LIMIT_ROUTES.settings, {}),
+      }),
+      setAgentLimit: scopedHandler(parseHostAgentLimitInput, {
+        local: (input) => runCauseEffect(hostAgentLimit.set(input)),
+        remote: (input, serverId) => remoteAgentLimit(serverId, HOST_AGENT_LIMIT_ROUTES.update, input),
+      }),
       getPersonality: scopedQueryHandler({
         local: () => serverPersonality.get(),
         remote: async (serverId) =>
@@ -575,6 +615,18 @@ export function hostAdminIpcHandlers({
       setBrowsingMemory: scopedHandler(parseBrowsingMemoryEnabled, {
         local: async (enabled) => hostBrowsingMemory(await runCauseEffect(browsingMemory.set({ enabled }))),
         remote: (enabled, serverId) => remoteBrowsingMemory(serverId, BROWSING_MEMORY_ROUTES.update, { enabled }),
+      }),
+      getRemoteChatContent: scopedQueryHandler({
+        local: () => hostRemoteChatContent(remoteChatContent.get()),
+        remote: (serverId) => remoteChatContentRequest(serverId, REMOTE_CHAT_CONTENT_ROUTES.settings, {}),
+      }),
+      setRemoteChatContent: scopedHandler(parseRemoteChatContentEnabled, {
+        local: async (enabled) => hostRemoteChatContent(await runCauseEffect(remoteChatContent.set({ enabled }))),
+        remote: (enabled, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, REMOTE_CHAT_CONTENT_CAPABILITY))
+            throw new Error(sourceText("error.team.remoteChatContentUnsupported"));
+          return remoteChatContentRequest(serverId, REMOTE_CHAT_CONTENT_ROUTES.update, { enabled });
+        },
       }),
       getMachineAlerts: scopedQueryHandler({
         local: () => machineAlerts.alerts(),
@@ -764,6 +816,11 @@ function parseMemoryReviewCount(value: unknown): number {
 
 function parseSkillLearningText(value: unknown): string {
   if (typeof value !== "string" || !value || value.length > 32) throw new Error("Skill learning mode is required.");
+  return value;
+}
+
+function parseRemoteChatContentEnabled(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error(sourceText("error.team.remoteChatContentRequired"));
   return value;
 }
 

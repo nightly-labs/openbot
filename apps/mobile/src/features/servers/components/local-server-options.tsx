@@ -9,27 +9,44 @@ import { useText } from "@/shared/lib/text";
 
 export type LocalServerPathname = "/add-server/local" | "/hosted-server/local";
 
-export function LocalServerOptions({ pathname }: { pathname: LocalServerPathname }) {
+export function useLocalServerComputers() {
+  const { servers, canCreateLocalServers } = useMobileWorkspace();
+  return servers.filter((server) => canCreateLocalServers(server.id));
+}
+
+export function LocalServerRow({
+  serverId,
+  serverName,
+  pathname,
+}: {
+  serverId: string;
+  serverName: string;
+  pathname: LocalServerPathname;
+}) {
   const { t } = useText();
   const [foreground] = useThemeColor(["foreground"]);
-  const { servers, canCreateLocalServers } = useMobileWorkspace();
-  const computers = servers.filter((server) => canCreateLocalServers(server.id));
+  return (
+    <SettingsRow
+      leading={
+        <View className="mr-1">
+          <Monitor color={foreground} size={22} strokeWidth={1.8} />
+        </View>
+      }
+      supportingText={t("mobile.server.local.optionHint", { name: serverName })}
+      onPress={() => router.push({ pathname, params: { serverId } })}
+    >
+      <Typography.Paragraph numberOfLines={1}>{t("mobile.server.local.option")}</Typography.Paragraph>
+    </SettingsRow>
+  );
+}
+
+export function LocalServerOptions({ pathname }: { pathname: LocalServerPathname }) {
+  const computers = useLocalServerComputers();
   if (!computers.length) return null;
   return (
     <SettingsSection>
       {computers.map((server) => (
-        <SettingsRow
-          key={server.id}
-          leading={
-            <View className="mr-1">
-              <Monitor color={foreground} size={22} strokeWidth={1.8} />
-            </View>
-          }
-          supportingText={t("mobile.server.local.optionHint", { name: server.name })}
-          onPress={() => router.push({ pathname, params: { serverId: server.id } })}
-        >
-          <Typography.Paragraph numberOfLines={1}>{t("mobile.server.local.option")}</Typography.Paragraph>
-        </SettingsRow>
+        <LocalServerRow key={server.id} serverId={server.id} serverName={server.name} pathname={pathname} />
       ))}
     </SettingsSection>
   );

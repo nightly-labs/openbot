@@ -8,7 +8,7 @@ import {
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { track } from "./analytics";
 import { startClientBrowser } from "./client-browser-worker";
-import { openXChat } from "./extension-storage";
+import { openXChat, readSession, readSharingEnabled } from "./extension-storage";
 import {
   decodeStorageRequest,
   decodeXLabels,
@@ -106,13 +106,34 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
-const clientBrowser = startClientBrowser({ panelOpen: () => panels.size > 0, ensureOffscreen });
+let activeOffscreenRequests = 0;
+
+async function closeOffscreenIfIdle(): Promise<void> {
+  if (panels.size > 0 || activeOffscreenRequests > 0) return;
+  const [sharing, session, outbox] = await Promise.all([readSharingEnabled(), readSession(), readOutbox()]);
+  if (panels.size > 0 || activeOffscreenRequests > 0 || (sharing && session !== null) || outbox.length > 0) return;
+  if (await chrome.offscreen.hasDocument()) {
+    await chrome.offscreen.closeDocument().catch(() => undefined);
+  }
+}
+
+const clientBrowser = startClientBrowser({
+  panelOpen: () => panels.size > 0,
+  ensureOffscreen,
+  closeOffscreenIfIdle,
+});
 
 async function ask<T>(request: XRequest, decode: (value: unknown) => T): Promise<T> {
   const panel = await chrome.runtime.sendMessage({ ...request, kind: X_PANEL_MESSAGE }).catch(() => undefined);
   if (isDynamicRecord(panel)) return decode(panel);
-  await ensureOffscreen();
-  return decode(await chrome.runtime.sendMessage({ ...request, kind: X_OFFSCREEN_MESSAGE }));
+  activeOffscreenRequests += 1;
+  try {
+    await ensureOffscreen();
+    return decode(await chrome.runtime.sendMessage({ ...request, kind: X_OFFSCREEN_MESSAGE }));
+  } finally {
+    activeOffscreenRequests -= 1;
+    if (activeOffscreenRequests === 0 && !flushing) void closeOffscreenIfIdle().catch(() => undefined);
+  }
 }
 
 let flushing: Promise<void> | null = null;
@@ -203,7 +224,10 @@ function flushOutbox(force = false): Promise<void> {
       });
       const due = Math.min(...next.map((post) => post.nextAt));
       if (Number.isFinite(due)) await chrome.alarms.create(OUTBOX_ALARM, { when: Math.max(due, Date.now() + 1_000) });
-      else await chrome.alarms.clear(OUTBOX_ALARM);
+      else {
+        await chrome.alarms.clear(OUTBOX_ALARM);
+        await closeOffscreenIfIdle();
+      }
     } finally {
       flushing = null;
     }

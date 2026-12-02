@@ -12,6 +12,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "服务商出错，已切换到 {model}。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} 的额度已用完。已切换到 {model}。要再次使用它，请添加额度，然后选择它。",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google 表示你的账户无法使用 {previous}。已切换到 {model}。要再次尝试，请选择它。",
   "status.agent.modelReturnedAfterError": "服务商出错后，已切回 {model}。",
   "status.agent.modelSwitchedForRemovedModel": "{previous} 已不可用，已切换到 {model}。",
   "status.agent.marketplaceSuggested": "推荐了一个市场应用：{app}。",
@@ -60,6 +62,8 @@ export const messages = {
   "status.agent.browserProfileShared":
     "将 {agents} 移到共享浏览器配置文件。它们会使用其中的登录信息和 Cookie。它们打开的标签页会关闭。",
   "status.agent.browserProfileOwn": "为 {agents} 各自提供专用的浏览器配置文件。它们打开的标签页会关闭。",
+  "status.agent.addFolders": "允许 {agent} 更改 {folders} 中的文件。",
+  "status.agent.newAgentFolders": "创建代理 {agent}，并允许它更改 {folders} 中的文件。",
   "status.agent.feedbackSending": "正在将你的反馈发送给 OpenBot 团队…",
   "status.agent.workflowDelete": "删除工作流 {title} 及其运行记录和版本。其未完成的步骤会停止。",
   "status.agent.deleteAgents": "删除 {agents} 及其聊天和文件。此操作无法撤销。",

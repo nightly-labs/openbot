@@ -2,12 +2,18 @@ import { ProviderLogo } from "@openbot/brand";
 import { agentProviderName, isKnownAgentProvider } from "@openbot/contracts/agent-providers";
 import {
   AGENT_BACKUP_MODEL_LIMIT,
+  type AgentBackupModelChoice,
   type AgentBackupModels,
   type AgentModelChoice,
+  type AgentModelId,
   type AgentProviderId,
+  type AgentReasoningEffort,
   type AgentStatus,
   type ClientAgentModelOption,
+  type CustomAgentSummary,
+  type CustomProviderSummary,
   DEFAULT_PROVIDER_ACCOUNT_ID,
+  type ProviderRuntimeStatus,
   sameAgentModelChoice,
 } from "@openbot/contracts/ipc";
 import {
@@ -32,7 +38,8 @@ import {
 import { SettingsLinkGroup } from "@openbot/ui/components/SettingsPanel";
 import { errorReference } from "@openbot/user-errors";
 import { createSignal, createUniqueId, For, Show } from "solid-js";
-import { providerAccountName } from "../../components/provider-accounts";
+import { ProviderModelPicker } from "../../components/ProviderModelPicker";
+import { findModelOption, providerAccountName } from "../../components/provider-accounts";
 import { currentText, useText } from "../../text";
 import { formatUsageReset } from "./ComposerNotice";
 import { UiBlockCard } from "./ui-blocks/UiBlockCard";
@@ -41,7 +48,7 @@ export type BackupModelState = "ready" | "limit" | "unavailable";
 
 export interface BackupModelOption {
   key: string;
-  choice: AgentModelChoice;
+  choice: AgentBackupModelChoice;
   model: string;
   account: string | null;
   state: BackupModelState;
@@ -54,7 +61,7 @@ export interface BackupModelSource {
   failed?: ((choice: AgentModelChoice) => boolean) | undefined;
 }
 
-export function backupModelOption(choice: AgentModelChoice, source: BackupModelSource): BackupModelOption {
+export function backupModelOption(choice: AgentBackupModelChoice, source: BackupModelSource): BackupModelOption {
   const accountId = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
   const provider = source.providers?.find((status) => status.id === choice.provider);
   const accounts = provider?.accounts;
@@ -151,13 +158,64 @@ function move<T>(list: readonly T[], index: number, by: -1 | 1): T[] {
   return [...rest.slice(0, other), item, ...rest.slice(other)];
 }
 
+export interface BackupModelPicker {
+  agentStatus: AgentStatus;
+  modelOptions: ClientAgentModelOption[];
+  followedEffort: AgentReasoningEffort;
+  runtimeStatuses?: Partial<Record<AgentProviderId, ProviderRuntimeStatus>> | undefined;
+  customProviders?: readonly CustomProviderSummary[] | undefined;
+  customAgents?: readonly CustomAgentSummary[] | undefined;
+  workspaceOnly?: boolean | undefined;
+}
+
 export interface BackupModelsPageProps {
   agentName: string;
   ownModel: string;
   own: AgentModelChoice;
   value: AgentBackupModels | null;
   source: BackupModelSource;
+  picker?: BackupModelPicker | undefined;
   onChange: (next: AgentBackupModels | null) => void;
+}
+
+function modelOption(choice: AgentModelChoice, picker: BackupModelPicker): ClientAgentModelOption | undefined {
+  return findModelOption(picker.modelOptions, picker.agentStatus.providers, choice.provider, choice.model);
+}
+
+function followedEffort(choice: AgentModelChoice, picker: BackupModelPicker): AgentReasoningEffort {
+  const model = modelOption(choice, picker);
+  if (!model || model.supportedReasoningEfforts.includes(picker.followedEffort)) return picker.followedEffort;
+  return model.defaultReasoningEffort;
+}
+
+function withEffort(
+  choice: AgentModelChoice,
+  effort: AgentReasoningEffort | undefined,
+  picker: BackupModelPicker,
+): AgentBackupModelChoice {
+  const { provider, model, providerAccountId } = choice;
+  const base = { provider, model, ...(providerAccountId === undefined ? {} : { providerAccountId }) };
+  const supported = modelOption(base, picker)?.supportedReasoningEfforts.includes(effort ?? picker.followedEffort);
+  return effort === undefined || supported === false || effort === followedEffort(base, picker)
+    ? base
+    : { ...base, reasoningEffort: effort };
+}
+
+function pickedChoice(
+  current: AgentModelChoice,
+  model: AgentModelId,
+  provider: AgentProviderId,
+  accountId: string | null | undefined,
+): AgentModelChoice {
+  const account =
+    accountId === undefined ? (provider === current.provider ? current.providerAccountId : undefined) : accountId;
+  return {
+    provider,
+    model,
+    ...(account === null || account === undefined || account === DEFAULT_PROVIDER_ACCOUNT_ID
+      ? {}
+      : { providerAccountId: account }),
+  };
 }
 
 export function BackupModelsPage(props: BackupModelsPageProps) {
@@ -180,6 +238,16 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
         ? { automatic: next.automatic, order: next.order.map((choice) => ({ ...choice })) }
         : null,
     );
+  const replace = (index: number, next: AgentBackupModelChoice) => {
+    if (sameAgentModelChoice(next, props.own)) return;
+    const order = props.value?.order ?? [];
+    save({
+      automatic: automatic(),
+      order: order.flatMap((choice, position) =>
+        position === index ? [next] : sameAgentModelChoice(choice, next) ? [] : [choice],
+      ),
+    });
+  };
   return (
     <div class="backup-models-page">
       <Text as="p" variant="body-sm" tone="secondary" class="backup-models-intro">
@@ -214,19 +282,52 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
           }
         >
           <ol class="backup-models-list" aria-label={t("agentSettings.backupModels.listLabel")}>
-            <For each={entries()}>
+            <For each={entries()} keyed={false}>
               {(entry, index) => (
-                <li class="backup-models-row" data-state={entry.state}>
+                <li class="backup-models-row" data-state={entry().state} data-picker={props.picker ? "" : undefined}>
                   <span class="backup-models-number" aria-hidden="true">
-                    {index() + 1}
+                    {index + 1}
                   </span>
-                  <OptionLogo provider={entry.choice.provider} />
+                  <Show when={!props.picker}>
+                    <OptionLogo provider={entry().choice.provider} />
+                  </Show>
                   <span class="backup-models-text">
-                    <span class="backup-models-name">{label(entry)}</span>
-                    <Show when={entry.state !== "ready"}>
+                    <Show when={props.picker} fallback={<span class="backup-models-name">{label(entry())}</span>}>
+                      {(picker) => (
+                        <ProviderModelPicker
+                          variant="field"
+                          ariaLabel={t("agentSettings.backupModels.position", { position: index + 1 })}
+                          provider={entry().choice.provider}
+                          value={entry().choice.model}
+                          agentStatus={picker().agentStatus}
+                          modelOptions={picker().modelOptions}
+                          runtimeStatuses={picker().runtimeStatuses}
+                          customProviders={picker().customProviders}
+                          customAgents={picker().customAgents}
+                          workspaceOnly={picker().workspaceOnly}
+                          accountChoice
+                          providerAccountId={entry().choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID}
+                          reasoningEffort={entry().choice.reasoningEffort ?? followedEffort(entry().choice, picker())}
+                          onReasoningEffortChange={(effort) =>
+                            replace(index, withEffort(entry().choice, effort, picker()))
+                          }
+                          onChange={(model, provider, accountId, effort) =>
+                            replace(
+                              index,
+                              withEffort(
+                                pickedChoice(entry().choice, model, provider, accountId),
+                                effort ?? entry().choice.reasoningEffort,
+                                picker(),
+                              ),
+                            )
+                          }
+                        />
+                      )}
+                    </Show>
+                    <Show when={entry().state !== "ready"}>
                       <span class="backup-models-state">
                         {t(
-                          entry.state === "limit"
+                          entry().state === "limit"
                             ? "agentSettings.backupModels.limited"
                             : "agentSettings.backupModels.unavailable",
                         )}
@@ -237,29 +338,29 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
                     <IconButton
                       variant="ghost"
                       size="icon-xs"
-                      label={t("agentSettings.backupModels.moveUp", { model: label(entry) })}
-                      disabled={index() === 0}
-                      onClick={() => save({ automatic: automatic(), order: move(order(), index(), -1) })}
+                      label={t("agentSettings.backupModels.moveUp", { model: label(entry()) })}
+                      disabled={index === 0}
+                      onClick={() => save({ automatic: automatic(), order: move(order(), index, -1) })}
                     >
                       <ChevronUp />
                     </IconButton>
                     <IconButton
                       variant="ghost"
                       size="icon-xs"
-                      label={t("agentSettings.backupModels.moveDown", { model: label(entry) })}
-                      disabled={index() === entries().length - 1}
-                      onClick={() => save({ automatic: automatic(), order: move(order(), index(), 1) })}
+                      label={t("agentSettings.backupModels.moveDown", { model: label(entry()) })}
+                      disabled={index === entries().length - 1}
+                      onClick={() => save({ automatic: automatic(), order: move(order(), index, 1) })}
                     >
                       <ChevronDown />
                     </IconButton>
                     <IconButton
                       variant="ghost"
                       size="icon-xs"
-                      label={t("agentSettings.backupModels.remove", { model: label(entry) })}
+                      label={t("agentSettings.backupModels.remove", { model: label(entry()) })}
                       onClick={() =>
                         save({
                           automatic: automatic(),
-                          order: order().filter((_, position) => position !== index()),
+                          order: order().filter((_, position) => position !== index),
                         })
                       }
                     >

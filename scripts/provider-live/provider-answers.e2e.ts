@@ -1,6 +1,6 @@
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { readyProvider } from "./live-agent";
+import { readyProvider, waitFor } from "./live-agent";
 
 const ANSWER_MS = 180_000;
 const PROMPT = "Join these letters into one word and reply with only that word: P, O, N, G. Do not use tools.";
@@ -27,6 +27,21 @@ test("the agent answers a message", async ({ app, screen, browser }) => {
     { name, provider, model },
   );
   try {
+    await waitFor(
+      "the answer to the first message",
+      ANSWER_MS,
+      () =>
+        browser.evaluate(async (id) => {
+          const conversation = await window.openbot.agent.readConversation(id);
+          return {
+            activeTurnId: conversation.activeTurnId,
+            answered: conversation.messages.some(
+              (message) => message.author === "assistant" && message.status === "completed",
+            ),
+          };
+        }, agentId),
+      (state) => state.activeTurnId === null && state.answered,
+    );
     await app.open("/");
     const composer = screen.getByRole("textbox", `Message ${name}`);
     await composer.fill(PROMPT);

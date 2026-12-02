@@ -1600,6 +1600,67 @@ const POSTHOG: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/posthog",
 };
 
+const OPENPANEL: MarketplacePluginDetail = {
+  id: "plugin-openpanel",
+  slug: "openpanel",
+  name: "OpenPanel",
+  tagline: "Open-source web and product analytics",
+  description:
+    "OpenPanel lets agents query events, sessions, profiles, funnels, retention, top pages and referrers, and read dashboards and reports in OpenPanel. A read client can see one project. A root client can see all projects of the organization and can also change dashboards and reports. The MCP token from Settings → API Clients goes into one Authorization header.",
+  category: "data-analytics",
+  creatorName: "OpenPanel",
+  iconUrl: "https://openpanel.dev/apple-touch-icon.png",
+  version: "1.0.0",
+  prompts: [
+    {
+      id: "prompt-overview",
+      text: "How many visitors and sessions did we have in the last 7 days, compared with the week before?",
+    },
+    { id: "prompt-funnel", text: "Show the signup funnel for the last 30 days and the step with the largest drop." },
+    { id: "prompt-retention", text: "What is the weekly retention of users who signed up this month?" },
+  ],
+  apps: [
+    {
+      id: "app-openpanel-mcp",
+      name: "OpenPanel",
+      description:
+        "Events, sessions, profiles, funnels, retention and dashboards, over OpenPanel's MCP server with an MCP token.",
+      iconUrl: "https://openpanel.dev/apple-touch-icon.png",
+      server: {
+        name: "openpanel",
+        transport: "http",
+        url: "https://api.openpanel.dev/mcp",
+        auth: [
+          {
+            id: "openpanel-key",
+            kind: "key",
+            label: "MCP token",
+            fields: [
+              {
+                id: "token",
+                label: "MCP token",
+                header: "Authorization",
+                prefix: "Bearer ",
+                hint: "OpenPanel Settings → API Clients: create a read or root client and copy its MCP token.",
+              },
+            ],
+            docsUrl: "https://openpanel.dev/docs/mcp",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://openpanel.dev",
+  privacyPolicyUrl: "https://openpanel.dev/privacy",
+  termsUrl: "https://openpanel.dev/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/openpanel",
+};
+
 const AIRTABLE: MarketplacePluginDetail = {
   id: "plugin-airtable",
   slug: "airtable",
@@ -1980,7 +2041,7 @@ const COMPOSIO: MarketplacePluginDetail = {
   category: "automation",
   creatorName: "Composio",
   iconUrl: "https://composio.dev/favicon.ico",
-  version: "1.2.0",
+  version: "1.2.1",
   prompts: [
     { id: "prompt-inbox", text: "Summarize my unread email and draft replies to the urgent ones." },
     { id: "prompt-handoff", text: "Post a summary of this pull request to our team channel." },
@@ -2010,7 +2071,7 @@ const COMPOSIO: MarketplacePluginDetail = {
                 label: "API key",
                 header: "x-consumer-api-key",
                 placeholder: "ck_…",
-                hint: "Find it in your Composio account, in Settings > Sessions & API Key.",
+                hint: "Use the Composio Connect key that starts with ck_. Find it in your Composio account, in Settings > Sessions & API Key. A project key that starts with ak_ does not work here, because it needs its own session address.",
               },
             ],
           },
@@ -10813,6 +10874,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   STRIPE,
   REVENUECAT,
   POSTHOG,
+  OPENPANEL,
   AIRTABLE,
   FIRECRAWL,
   BRAVE_SEARCH,

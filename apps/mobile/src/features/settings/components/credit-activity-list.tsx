@@ -94,7 +94,7 @@ export function CreditActivityDays({
   ));
 }
 
-export function CreditActivityRow({
+function CreditActivityRow({
   entry,
   state,
   withDay = false,

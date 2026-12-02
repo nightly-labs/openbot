@@ -22,13 +22,13 @@ export function ImportHermesAgents() {
       <h2>Before you start</h2>
 
       <p>
-        Update OpenBot and decide where your imported agents should live. For the folder method below, use the OpenBot
-        desktop app on the same computer as Hermes and select that computer as your destination.
+        Update OpenBot and select the computer or server where the imported agents should live. You can read the Hermes
+        folder directly when Hermes runs on that same computer or server.
       </p>
 
       <p>
-        If Hermes is on another computer, or you use OpenBot in the browser or on a joined server, use the ZIP export
-        method later in this guide.
+        If Hermes runs on a different machine from the destination, export a ZIP. You can import that ZIP from the
+        desktop app, the browser app or the mobile app.
       </p>
 
       <h2>1. Open Import in OpenBot</h2>
@@ -58,9 +58,9 @@ export function ImportHermesAgents() {
         <tbody>
           <tr>
             <td>
-              <strong>Read this computer</strong>
+              <strong>Read this computer</strong> or <strong>Read the server</strong>
             </td>
-            <td>Hermes is on the same computer as the OpenBot desktop app. No ZIP is needed.</td>
+            <td>Hermes and the destination OpenBot run on the same machine. No ZIP is needed.</td>
           </tr>
           <tr>
             <td>
@@ -79,14 +79,15 @@ export function ImportHermesAgents() {
 
       <p>
         For the two ZIP options, prepare the export on the computer where Hermes runs. You can then import it through
-        the OpenBot desktop app, the browser or a joined server.
+        the OpenBot desktop app, browser app or mobile app. Select the destination server before choosing the file.
       </p>
 
       <h3>Option 1: Read this computer</h3>
 
       <p>
-        Select <strong>Read the Hermes folder</strong>. OpenBot reads the profiles it finds without changing the Hermes
-        folder.
+        For the computer running the desktop app, select <strong>Read this computer</strong>. For a joined server
+        running OpenBot 0.67.0 or later, its owner or an admin can select <strong>Read the server</strong> in the
+        desktop or browser app. OpenBot reads the folder on the selected machine.
       </p>
       <ArticleImage
         src={readFolder}
@@ -97,7 +98,8 @@ export function ImportHermesAgents() {
       />
 
       <p>
-        The usual folder is <code>~/.hermes</code>. If OpenBot cannot find your profiles, use{" "}
+        Select <strong>Read the Hermes folder</strong> to preview the profiles. On the local desktop, the usual folder
+        is <code>~/.hermes</code>. If OpenBot cannot find your local profiles, use{" "}
         <strong>Choose the Hermes folder</strong> and select the folder your installation uses. On the profile preview,{" "}
         <strong>Choose another folder</strong> lets you change it.
       </p>
@@ -109,8 +111,8 @@ export function ImportHermesAgents() {
       <h3>Option 2: Install with a command</h3>
 
       <p>
-        This option adds the OpenBot export skill to Hermes. It is useful when Hermes runs on another computer, or when
-        you want to import through the browser or into a joined OpenBot server.
+        This option adds the OpenBot export skill to Hermes. Use it to move profiles between machines or to start the
+        import from the mobile app.
       </p>
 
       <p>

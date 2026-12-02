@@ -156,12 +156,16 @@
 }
 
 .sidebar-threads-card.ui-action-menu {
+  display: flex;
   width: 304px;
   max-width: 304px;
+  max-height: min(480px, calc(100dvh - 16px), var(--kb-popper-content-available-height, 480px));
+  flex-direction: column;
 }
 
 .sidebar-threads-card-new {
   position: relative;
+  flex: none;
   margin-bottom: calc(var(--ui-menu-padding) * 2 + 1px);
 }
 
@@ -174,9 +178,38 @@
 }
 
 .sidebar-threads-card-list {
+  --sidebar-threads-card-fade-top: 0px;
+  --sidebar-threads-card-fade-bottom: 0px;
+  min-height: 0;
+  flex: 1 1 auto;
   margin: 0;
   list-style: none;
   padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.sidebar-threads-card-list::-webkit-scrollbar {
+  display: none;
+}
+
+.sidebar-threads-card-list:is(.scroll-fade-top, .scroll-fade-bottom) {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    var(--openbot-text-primary) var(--sidebar-threads-card-fade-top),
+    var(--openbot-text-primary) calc(100% - var(--sidebar-threads-card-fade-bottom)),
+    transparent
+  );
+}
+
+.sidebar-threads-card-list.scroll-fade-top {
+  --sidebar-threads-card-fade-top: 24px;
+}
+
+.sidebar-threads-card-list.scroll-fade-bottom {
+  --sidebar-threads-card-fade-bottom: 24px;
 }
 
 .sidebar-threads-card-row {

@@ -14,7 +14,12 @@ import {
   isBrowserTakeoverRequest,
 } from "./ipc-approvals";
 import { isBoundedString, isIdentifier } from "./ipc-bounded-values";
-import type { BrowserControlState, BrowserTab } from "./ipc-browser";
+import {
+  type BrowserControlState,
+  type BrowserElementNote,
+  type BrowserTab,
+  isBrowserElementNote,
+} from "./ipc-browser";
 import { type AgentChatColorEntry, isChatColors, type MemberChatColorEntry } from "./ipc-chat-colors";
 import { type AgentPromptQuestion, isAgentPromptQuestion, isConversationMessage } from "./ipc-conversation-messages";
 import { CONVERSATION_SUBAGENT_TITLE_LIMIT } from "./ipc-conversation-subagents";
@@ -25,12 +30,14 @@ import {
   isConversationReadState,
   isConversationSnapshot,
 } from "./ipc-conversations";
+import { type EmailSyncStatus, isEmailSyncStatusList } from "./ipc-email";
 import { type HiddenAgent, isHiddenAgentsSnapshot } from "./ipc-hidden-agents";
 import { isQueueSnapshot, type QueueSnapshot } from "./ipc-queue";
 import { isSidebarLayoutSnapshot, type SidebarLayoutSnapshot } from "./ipc-sidebar-layout";
 import { isSidebarPinsSnapshot, type SidebarPin } from "./ipc-sidebar-pins";
 import type { ServerNotificationLevel } from "./ipc-team-host";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "./runtime-values";
+import { isModelSwitchErrorEvent, type ModelSwitchErrorEvent } from "./team-protocol/model-switch-error-v1";
 import { isWorkflowSpotEvent, type WorkflowSpotEvent } from "./team-protocol/workflow-presence-v1";
 
 export type AgentTurnOrigin = "user" | "routine" | "agent" | "unknown";
@@ -78,7 +85,10 @@ export type AgentEvent =
   | { type: "workflows-changed"; workflowId: string; agentId?: string }
   | WorkflowSpotEvent
   | { type: "crm-changed" }
+  | { type: "email-changed" }
+  | { type: "email-sync-changed"; accounts: EmailSyncStatus[] }
   | { type: "vault-changed" }
+  | { type: "near-wallet-changed" }
   | { type: "browser-profiles-changed" }
   | { type: "host-turn-limits-changed" }
   | { type: "library-folders-changed" }
@@ -169,6 +179,7 @@ export type AgentEvent =
       tabs: { tabId: string; canGoBack: boolean; canGoForward: boolean }[];
     }
   | { type: "browser-http-sign-in-changed"; tabs: { tabId: string; origin: string; refused: boolean }[] }
+  | { type: "browser-element-notes-changed"; tabs: { tabId: string; picking: boolean; notes: BrowserElementNote[] }[] }
   | {
       type: "browser-permissions-changed";
       requests: { tabId: string; id: string; origin: string; permission: "geolocation" }[];
@@ -196,7 +207,8 @@ export type AgentEvent =
       turnId: string;
       subagentId: string;
       title: string;
-    };
+    }
+  | ModelSwitchErrorEvent;
 
 export function isAgentEvent(value: unknown): value is AgentEvent {
   if (!isDynamicRecord(value) || !isString(value.type)) return false;
@@ -215,7 +227,7 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
     case "agents-changed":
       return (
         Array.isArray(value.agents) &&
-        value.agents.length <= INPUT_LIMITS.agents &&
+        value.agents.length <= INPUT_LIMITS.hostAgents &&
         value.agents.every(isClientAgentSummary)
       );
     case "memories-changed":
@@ -231,8 +243,12 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isIdentifier(value.workflowId) && (value.agentId === undefined || isIdentifier(value.agentId));
     case "workflow-spot-changed":
       return isWorkflowSpotEvent(value);
+    case "email-sync-changed":
+      return isEmailSyncStatusList(value.accounts);
     case "crm-changed":
+    case "email-changed":
     case "vault-changed":
+    case "near-wallet-changed":
     case "browser-profiles-changed":
     case "host-turn-limits-changed":
     case "library-folders-changed":
@@ -402,6 +418,18 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
           (tab) => isDynamicRecord(tab) && isString(tab.tabId) && isString(tab.origin) && isBoolean(tab.refused),
         )
       );
+    case "browser-element-notes-changed":
+      return (
+        Array.isArray(value.tabs) &&
+        value.tabs.every(
+          (tab) =>
+            isDynamicRecord(tab) &&
+            isString(tab.tabId) &&
+            isBoolean(tab.picking) &&
+            Array.isArray(tab.notes) &&
+            tab.notes.every(isBrowserElementNote),
+        )
+      );
     case "error":
       return (
         isString(value.code) &&
@@ -418,6 +446,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
         isIdentifier(value.subagentId) &&
         isBoundedString(value.title, CONVERSATION_SUBAGENT_TITLE_LIMIT)
       );
+    case "model-switch-error":
+      return isModelSwitchErrorEvent(value);
     case "usage-limit-reached":
       return (
         isIdentifier(value.agentId) &&
@@ -436,6 +466,11 @@ export interface ScopedAgentEvent {
   serverId: string;
   event: AgentEvent;
   bufferedLive?: boolean;
+}
+
+export interface AgentSyncChangedEvent {
+  serverId: string;
+  name: string;
 }
 
 export interface AgentIpcRequest<T = unknown> {

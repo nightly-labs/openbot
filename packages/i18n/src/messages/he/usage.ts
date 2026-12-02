@@ -28,6 +28,7 @@ export const messages = {
   "usage.sessions": { one: "סשן אחד", two: "שני סשנים", other: "{sessions} סשנים" },
   "usage.costEstimate": "הערכת API · USD",
   "usage.knownTokens": "אסימונים ידועים ללא קריאות מטמון",
+  "usage.missingUsage": "לחלק מהתורות עם {providers} אין נתוני אסימונים. הסכומים האלה לא כוללים אותן.",
   "usage.provider.shareOfCost": "{share} מהעלות הידועה",
   "usage.provider.shareOfTokens": "{share} מהאסימונים הידועים",
   "usage.dailyCost": "עלות יומית",

@@ -14,7 +14,7 @@ export const HERMES_AGENT_COMPARISON: Comparison = {
     "Coworkers must join your agents on one team host, with shared channels and files.",
   ],
   rivalPlans:
-    "Hermes Agent uses API keys from many providers, and signs in with ChatGPT, SuperGrok or GitHub Copilot. As its model, a Claude plan works only on Max with extra usage credits, and a consumer Gemini plan does not work.",
+    "Hermes Agent uses API keys from many providers, and supports sign-in with ChatGPT or SuperGrok. GitHub Copilot requires the Labs plugin. As its model, a Claude plan works only on Max with extra usage credits, and a consumer Gemini plan does not work.",
   chooseRival: [
     "You want an agent that makes its own skills and searches its past conversations.",
     "You want to talk to it in WhatsApp, Signal or email.",
@@ -27,7 +27,7 @@ export const HERMES_AGENT_COMPARISON: Comparison = {
       topic: "Models and plans",
       openbot: OPENBOT_TEXT.models,
       rival:
-        "API keys from many providers, OpenRouter, and local models. Sign in with ChatGPT, SuperGrok or GitHub Copilot. As its model, a Claude plan works only on Max with extra usage credits; a consumer Gemini plan does not work.",
+        "API keys from many providers, OpenRouter, and local models. Sign in with ChatGPT or SuperGrok. GitHub Copilot requires the Labs plugin. As its model, a Claude plan works only on Max with extra usage credits; a consumer Gemini plan does not work.",
       better: "openbot",
     },
     {
@@ -35,7 +35,7 @@ export const HERMES_AGENT_COMPARISON: Comparison = {
       topic: "Where agents work",
       openbot: "On the computer that runs OpenBot.",
       rival:
-        "On your computer, a server, or in Docker. Hermes Cloud, which Nous Research hosts, costs a daily price plus the models you use.",
+        "On your computer, a server, or in Docker. On Hermes Cloud, Nous Research bills daily for uptime and storage, with separate charges for model and tool use.",
     },
     {
       icon: "cloud",
@@ -49,7 +49,7 @@ export const HERMES_AGENT_COMPARISON: Comparison = {
       topic: "Remote access",
       openbot: OPENBOT_TEXT.remote,
       rival:
-        "Messaging apps such as Telegram, WhatsApp, Signal and Slack, which carry your messages. No native iPhone or Android app is stated.",
+        "Use messaging apps such as Telegram, WhatsApp, Signal and Slack. Hermes also has a waitlist for its iPhone and Android beta.",
       better: "openbot",
     },
     {
@@ -71,7 +71,7 @@ export const HERMES_AGENT_COMPARISON: Comparison = {
       topic: "Voice",
       openbot: OPENBOT_TEXT.voice,
       rival:
-        "Push-to-talk in the terminal, and spoken replies in Telegram and Discord. Speech recognition can run on your computer with no API key.",
+        "Push-to-talk in the terminal, spoken replies in supported messaging apps and optional GPT Live in the dashboard. Speech recognition can run on your computer with no API key.",
     },
     {
       icon: "contact",
@@ -91,10 +91,9 @@ export const HERMES_AGENT_COMPARISON: Comparison = {
     {
       icon: "lock",
       topic: "Your data",
-      openbot:
-        "Workspaces, chats and files stay in a database on your computer. The provider you choose gets the requests you send.",
+      openbot: OPENBOT_TEXT.privacy,
       rival:
-        "Conversations, memory and skills stay in ~/.hermes on your computer, with no telemetry. The provider you choose gets the requests you send.",
+        "Conversations, memory and skills stay in ~/.hermes on your computer, with no telemetry. External model providers receive the messages, files and context they need for the task.",
     },
     {
       icon: "tag",
@@ -133,20 +132,20 @@ export const HERMES_AGENT_COMPARISON: Comparison = {
       title: "Models and the plans you pay for",
       openbot: OPENBOT_TEXT.plansSection,
       rival:
-        "Hermes Agent calls a model through an API. It works with many providers, OpenRouter and Nous Portal, and with local models on any OpenAI-compatible server, such as Ollama or vLLM. It can sign in with a ChatGPT account, a SuperGrok or X Premium+ subscription, or GitHub Copilot. As its own model, a Claude plan works only on Max, and then it uses only the extra usage credits that you buy; with Claude Pro, you need an API key. There is no way to use a consumer Gemini plan: Gemini needs a Google API key.",
+        "Hermes Agent calls a model through an API. It works with many providers, OpenRouter and Nous Portal, and with local models on any OpenAI-compatible server, such as Ollama or vLLM. It can sign in with a ChatGPT account or a SuperGrok or X Premium+ subscription. GitHub Copilot requires the Labs plugin. As its own model, a Claude plan works only on Max, and then it uses only the extra usage credits that you buy; with Claude Pro, you need an API key. There is no way to use a consumer Gemini plan: Gemini needs a Google API key.",
       better: "openbot",
     },
     {
       title: "Where the work happens",
       openbot: OPENBOT_TEXT.workSection,
       rival:
-        "Hermes Agent runs on your computer, on a server, or in Docker. Its commands can run on that computer, in Docker, over SSH, or in cloud sandboxes such as Modal and Daytona. Hermes Cloud runs it on a computer that Nous Research hosts, for a daily price, and the models and tools it uses cost extra. On a laptop, tasks stop while Hermes is stopped.",
+        "Hermes Agent runs on your computer, on a server, or in Docker. Its commands can run on that computer, in Docker, over SSH, or in cloud sandboxes such as Modal and Daytona. Hermes Cloud runs it on a computer that Nous Research hosts. Billing for uptime and storage is daily, and model and tool use are billed separately. On a laptop, tasks stop while Hermes is stopped.",
     },
     {
       title: "Phones and remote access",
       openbot: OPENBOT_TEXT.phonesSection,
       rival:
-        "Hermes Agent reaches your phone through messaging apps: Telegram, WhatsApp, Signal, Slack, SMS, email, iMessage through BlueBubbles, and many more. Your messages then go through the messaging service that you choose. Hermes Desktop can also connect to a Hermes backend on another computer. The documentation states no native iPhone or Android app.",
+        "Hermes Agent reaches your phone through messaging apps: Telegram, WhatsApp, Signal, Slack, SMS, email, iMessage through BlueBubbles, and many more. Your messages then go through the messaging service that you choose. Hermes Desktop can also connect to a Hermes backend on another computer. Hermes also has a waitlist for its iPhone and Android beta.",
       better: "openbot",
     },
     {
@@ -158,8 +157,7 @@ export const HERMES_AGENT_COMPARISON: Comparison = {
     },
     {
       title: "Data and privacy",
-      openbot:
-        "OpenBot keeps workspaces, conversations, attachments and browser data in a SQLite database on the computer that runs it. OpenBot keeps no other copy. On a hosted OpenBot server, the database is on that server in the EU. An account holds only your profile, team memberships, invitations, sign-in sessions and the settings that let devices find each other.",
+      openbot: OPENBOT_TEXT.privacySection,
       rival:
         "Hermes Agent keeps conversations, memory and skills in ~/.hermes on the computer that runs it, with its sessions in SQLite. Nous Research says Hermes Agent collects no telemetry, usage data or analytics, and API calls go only to the provider that you set up.",
     },
@@ -197,7 +195,7 @@ export const HERMES_AGENT_COMPARISON: Comparison = {
     {
       question: "Does Hermes Agent have a mobile app?",
       answer:
-        "The documentation states no native iPhone or Android app. You reach Hermes Agent from your phone through messaging apps such as Telegram, WhatsApp or Signal. OpenBot has apps for iPhone and Android that connect to your own computer over an encrypted connection.",
+        "Hermes has a waitlist for its iPhone and Android beta. You can already reach Hermes Agent from your phone through messaging apps such as Telegram, WhatsApp or Signal. OpenBot has apps for iPhone and Android that connect to your own computer over an encrypted connection.",
     },
     {
       question: "Do my chats leave my computer?",
@@ -207,15 +205,16 @@ export const HERMES_AGENT_COMPARISON: Comparison = {
     {
       question: "Do agents keep working when my laptop is closed?",
       answer:
-        "Yes, with both, when they run on a computer that stays on. With OpenBot, run it on a desktop, a server or a hosted OpenBot server, and connect from your laptop or phone. Hermes Agent can run on a server, or in Hermes Cloud for a daily price.",
+        "Yes, with both, when they run on a computer that stays on. With OpenBot, run it on a desktop, a server or a hosted OpenBot server, and connect from your laptop or phone. Hermes Agent can run on a server or in Hermes Cloud, which bills daily for uptime and storage.",
     },
     {
       question: "How much do OpenBot and Hermes Agent cost?",
       answer:
-        "Both apps are free. OpenBot is free for noncommercial use, and commercial use needs a separate license. Hermes Agent is free under the MIT License. With both, you pay your model provider. Hermes Cloud costs from $0.56 a day for a running Medium instance, plus the models and tools it uses.",
+        "Both apps are free. OpenBot is free for noncommercial use, and commercial use needs a separate license. Hermes Agent is free under the MIT License. With both, you pay your model provider. Hermes Cloud bills daily for uptime and storage. Model and tool use are billed separately.",
     },
   ],
   sources: [
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Hermes Agent on GitHub", url: "https://github.com/NousResearch/hermes-agent" },
     { label: "Hermes Agent AI providers", url: `${HERMES_DOCS}/integrations/providers` },
     { label: "Hermes Agent FAQ", url: `${HERMES_DOCS}/reference/faq` },
@@ -245,8 +244,13 @@ export const HERMES_AGENT_COMPARISON: Comparison = {
       label: "Hermes Agent voice mode",
       url: "https://hermes-agent.nousresearch.com/docs/user-guide/features/voice-mode",
     },
+    { label: "Hermes Agent mobile beta", url: "https://hermes-agent.nousresearch.com/mobile" },
+    {
+      label: "Hermes Agent supported providers and Labs integrations",
+      url: "https://hermes-agent.nousresearch.com/docs/user-guide/supported-providers",
+    },
     { label: "OpenBot privacy notes", url: OPENBOT_LINKS.privacy },
     { label: "OpenBot source code", url: OPENBOT_LINKS.repository },
   ],
-  checkedAt: "2026-10-02",
+  checkedAt: "2026-11-29",
 };
