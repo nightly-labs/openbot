@@ -560,6 +560,7 @@ export const messages = {
   "chat.errorStatus.deleteMessage": "Nie udało się usunąć wiadomości",
   "chat.errorStatus.send": "Nie udało się wysłać wiadomości",
   "chat.send.failed": "Nie wysłano",
+  "chat.send.connectionLost": "Połączenie z serwerem zostało przerwane. Wybierz „Ponów”, aby wysłać ją ponownie.",
   "chat.send.unconfirmed": "Niepotwierdzone. Sprawdź czat, zanim wyślesz ponownie.",
   "chat.send.edit": "Edytuj",
   "chat.send.dismiss": "Odrzuć",

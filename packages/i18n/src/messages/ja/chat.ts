@@ -445,6 +445,7 @@ export const messages = {
   "chat.errorStatus.deleteMessage": "メッセージを削除できませんでした",
   "chat.errorStatus.send": "メッセージを送信できませんでした",
   "chat.send.failed": "未送信",
+  "chat.send.connectionLost": "サーバーとの接続が切れました。「再試行」を選ぶと、もう一度送信します。",
   "chat.send.unconfirmed": "未確認です。もう一度送信する前にチャットを確認してください。",
   "chat.send.edit": "編集",
   "chat.send.dismiss": "閉じる",

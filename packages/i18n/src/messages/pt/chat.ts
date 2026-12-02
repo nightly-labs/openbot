@@ -458,6 +458,7 @@ export const messages = {
   "chat.errorStatus.deleteMessage": "Não foi possível excluir a mensagem",
   "chat.errorStatus.send": "Não foi possível enviar a mensagem",
   "chat.send.failed": "Não enviada",
+  "chat.send.connectionLost": "A conexão com o servidor caiu. Selecione “Repetir” para enviá-la de novo.",
   "chat.send.unconfirmed": "Não confirmada. Verifique o chat antes de enviar de novo.",
   "chat.send.edit": "Editar",
   "chat.send.dismiss": "Dispensar",

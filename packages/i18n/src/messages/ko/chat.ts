@@ -451,6 +451,7 @@ export const messages = {
   "chat.errorStatus.deleteMessage": "메시지를 삭제할 수 없어요",
   "chat.errorStatus.send": "메시지를 보낼 수 없어요",
   "chat.send.failed": "보내지 못함",
+  "chat.send.connectionLost": "서버 연결이 끊겼습니다. 다시 보내려면 '다시 시도'를 선택하세요.",
   "chat.send.unconfirmed": "확인되지 않았어요. 다시 보내기 전에 채팅을 확인해 주세요.",
   "chat.send.edit": "편집",
   "chat.send.dismiss": "닫기",

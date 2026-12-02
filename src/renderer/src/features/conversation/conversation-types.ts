@@ -262,7 +262,9 @@ export interface ConversationProps {
   onStop: () => void;
 }
 
-export type AgentSendMessageResult = { messageId: string } | { error: string; reference?: string | null };
+export type AgentSendMessageResult =
+  | { messageId: string }
+  | { error: string; reference?: string | null; connectionDrop?: true };
 
 export type SendMessageResult = AgentSendMessageResult | { unconfirmed: true };
 
