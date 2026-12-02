@@ -578,6 +578,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "กำลังสร้าง",
   "settings.hostedServers.state.starting": "กำลังเริ่ม",
   "settings.hostedServers.state.restoring": "กำลังกู้คืนข้อมูล",
+  "settings.hostedServers.state.moving": "กำลังย้ายไปยัง {plan}",
   "settings.hostedServers.state.running": "กำลังทำงาน",
   "settings.hostedServers.state.stopping": "กำลังหยุด",
   "settings.hostedServers.state.stopped": "หยุดแล้ว",
@@ -885,4 +886,9 @@ export const messages = {
   "settings.transfer.copy.open": "เปิด {server}",
   "settings.transfer.copy.loadFailed": "ไม่สามารถอ่านข้อมูลเอเจนต์",
   "settings.transfer.copy.failed": "การคัดลอกไม่เสร็จสมบูรณ์",
+  "settings.profile.extensionSignIn.title": "คำขอลงชื่อเข้าใช้จากส่วนขยาย",
+  "settings.profile.extensionSignIn.snoozed": "ซ่อนจนถึง {time}",
+  "settings.profile.extensionSignIn.snoozedOff": "ซ่อนจนกว่าคุณจะเปิดอีกครั้ง",
+  "settings.profile.extensionSignIn.turnOn": "เปิดอีกครั้ง",
+  "settings.profile.extensionSignIn.failed": "ไม่สามารถเปิดคำขอลงชื่อเข้าใช้อีกครั้ง",
 } as const satisfies PartialTranslation<typeof source>;
