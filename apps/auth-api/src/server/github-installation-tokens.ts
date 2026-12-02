@@ -227,10 +227,12 @@ export class GitHubInstallationTokens {
         account: installation.account,
         events: installation.events ? GITHUB_ROUTE_EVENTS.every((event) => installation.events?.includes(event)) : true,
       }));
+    const reached = new Set<number>();
     for (const installation of ours) {
       if (wanted.size === 0) break;
       const result = yield* Effect.result(
         this.#eachRepository(installation.id, user, (repository) => {
+          reached.add(installation.id);
           const name = repository.full_name.toLowerCase();
           if (!wanted.delete(name)) return wanted.size > 0;
           routes.push({
@@ -244,10 +246,11 @@ export class GitHubInstallationTokens {
       );
       if (Result.isFailure(result) && result.failure.code !== "github_failed") return yield* result.failure;
     }
-    const related = wanted.size === 0 ? new Set<number>() : yield* this.#relatedInstallations(ours, user);
+    const unreached = wanted.size === 0 ? [] : ours.filter((installation) => !reached.has(installation.id));
+    const related = unreached.length === 0 ? new Set<number>() : yield* this.#relatedInstallations(unreached, user);
     for (const installation of ours) {
       if (wanted.size === 0) break;
-      if (!related.has(installation.id)) continue;
+      if (!reached.has(installation.id) && !related.has(installation.id)) continue;
       const listed = yield* this.#publicInstallationRepositories(installation.id).pipe(Effect.orElseSucceed(() => []));
       for (const repository of listed) {
         if (!wanted.delete(repository.full_name.toLowerCase())) continue;
