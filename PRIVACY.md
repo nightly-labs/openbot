@@ -735,6 +735,8 @@ Cloudflare runs a maintenance task once each day. The task removes:
 - rate-limit records after their 15-minute window ends.
 - company sign-in flows after their 10-minute life ends, and company sign-in codes after they
   expire or are used.
+- extension sign-in requests one day after they expire, and an extension sign-in snooze when its
+  time ends.
 
 These technical records are normally removed within 24 hours after they become inactive. A failed
 maintenance run can keep them until a later successful run. The task logs only aggregate deletion
@@ -1399,7 +1401,17 @@ web app in the browser's sign-in window; when you are signed in there and press 
 app asks the account service for a one-time code and sends it only to the extension's own address,
 which the browser gives to that extension alone. The code lasts two minutes, works once, and works
 only with a secret that the extension kept, so a page that sees the code cannot use it. The extension
-can also sign in with an email code, as the phone app does. Either way, the session shows in your account's device list as "Chrome
+can also sign in with an email code, as the phone app does, or with the OpenBot app: you type your
+email, the extension shows a number, and the desktop app, the web app or the phone app of that account
+asks you to tap the same number. For this request the account service keeps the account it is for,
+the extension's id, the browser's operating system (from its user agent), the number, the three
+numbers it shows, the state of the request (waiting, approved, denied or blocked by a wrong number)
+and its times. It keeps a hash of the extension's poll token, never the token. The request ends after
+five minutes, and the account service deletes it a day after that. When you snooze requests, it keeps
+the time until which it shows no requests to your account, and deletes it when that time ends or when
+you turn requests back on in Settings → Profile. An email with no account, a snoozed account and an
+account that has had 10 requests in the last hour get a request that no app shows, so the extension
+cannot find out which emails have an account. Either way, the session shows in your account's device list as "Chrome
 extension", and you can end it there or with **Sign out** in the extension. The extension keeps the
 session, a random id for this browser, the server you chose, the Team protocol of each server and
 the servers' public keys in the browser's extension storage, which only the extension can read.
