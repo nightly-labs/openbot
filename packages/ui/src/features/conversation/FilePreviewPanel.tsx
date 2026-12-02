@@ -117,16 +117,21 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
     return previewKind() === "markdown" ? !rawSource() : previewKind() === "text" && showsSourceText();
   };
   const fades = createScrollFades();
+  let contentResize: ResizeObserver | undefined;
   let contentChildren: MutationObserver | undefined;
   const bindContent = (element: HTMLDivElement) => {
     fades.bind(element);
-    const watchChildren = () => {
-      for (const child of element.children) fades.watch(child);
+    const resize = new ResizeObserver(() => fades.measure());
+    for (const child of element.children) resize.observe(child);
+    contentChildren = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.removedNodes) if (node instanceof Element) resize.unobserve(node);
+        for (const node of record.addedNodes) if (node instanceof Element) resize.observe(node);
+      }
       fades.remeasure();
-    };
-    contentChildren = new MutationObserver(watchChildren);
+    });
     contentChildren.observe(element, { childList: true });
-    watchChildren();
+    contentResize = resize;
   };
   const contentFades = () => ({
     ...fades.classes(),
@@ -134,6 +139,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   });
   onSettled(() => () => {
     contentChildren?.disconnect();
+    contentResize?.disconnect();
     fades.stop();
   });
   const openEntry = (entry: WorkspaceDirectoryEntry) => {
