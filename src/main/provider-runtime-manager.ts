@@ -1276,7 +1276,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           schedule: Schedule.exponential("1 second"),
           while: ({ cause }) => !this.#stopping && isTransientRequestError(cause),
         }),
-        Effect.mapError((failure) => (isTransientRequestError(failure.cause) ? unreachableFailure(failure) : failure)),
+        Effect.mapError(unreachableWhenTransient),
       );
       if (expectedSha256 !== null && createHash("sha256").update(value).digest("hex") !== expectedSha256) {
         return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.metadataIntegrity")) });
@@ -1329,7 +1329,11 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           },
         }),
       ).pipe(
-        Effect.mapError(({ cause }) => requestFailure(spec.url, cause)),
+        Effect.mapError(({ cause }) =>
+          isTransientRequestError(cause)
+            ? unreachableFailure(requestFailure(spec.url, cause))
+            : requestFailure(spec.url, cause),
+        ),
         failWhenStalled,
       );
     });
@@ -1939,7 +1943,10 @@ const streamResponse = Effect.fn("ProviderRuntime.streamResponse")(function* (
         let received = offset;
         while (true) {
           if (signal.aborted) return yield* new ProviderRuntimeFailure({ cause: abortError() });
-          const chunk = yield* runtimeIO(() => reader.read()).pipe(failWhenStalled);
+          const chunk = yield* runtimeIO(() => reader.read()).pipe(
+            Effect.mapError(unreachableWhenTransient),
+            failWhenStalled,
+          );
           if (chunk.done) break;
           yield* Effect.callback<void, ProviderRuntimeFailure>((resume) => {
             writer.write(chunk.value, (error) =>
@@ -2086,6 +2093,10 @@ function isTransientRequestError(error: unknown): boolean {
 
 function smallFileTimeout(): DOMException {
   return new DOMException("The operation was aborted due to timeout", "TimeoutError");
+}
+
+function unreachableWhenTransient(failure: ProviderRuntimeFailure): ProviderRuntimeFailure {
+  return isTransientRequestError(failure.cause) ? unreachableFailure(failure) : failure;
 }
 
 function unreachableFailure(failure: ProviderRuntimeFailure): ProviderRuntimeFailure {
