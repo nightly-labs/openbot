@@ -13,6 +13,7 @@ import * as TooltipPrimitive from "@kobalte/core/tooltip";
 import type { ValidComponent } from "@solidjs/web";
 import { createContext, createEffect, createSignal, merge, onCleanup, onSettled, untrack, useContext } from "solid-js";
 import { useMenuMotion } from "./menu-motion";
+import { useTypeAheadSpaceGuard } from "./menu-type-ahead";
 import { createPressedPopupCue } from "./utils";
 
 type OpenChangeHandler = (open: boolean) => void;
@@ -298,6 +299,7 @@ export const DropdownMenu: DropdownMenuApi = {
   },
   Content: (props) => {
     const motion = useMenuMotion();
+    const typeAheadSpace = useTypeAheadSpaceGuard();
     const focus = useContext(MenuFocusContext);
     let content: HTMLElement | undefined;
     onCleanup(() => focus?.releaseContent(content));
@@ -307,6 +309,7 @@ export const DropdownMenu: DropdownMenuApi = {
         ref={[
           props.ref,
           motion,
+          typeAheadSpace,
           (element) => {
             content = element;
             focus?.setContent(element);
@@ -328,7 +331,8 @@ export const DropdownMenu: DropdownMenuApi = {
   SubTrigger: DropdownMenuPrimitive.SubTrigger,
   SubContent: (props) => {
     const motion = useMenuMotion();
-    return <DropdownMenuPrimitive.SubContent {...props} ref={[props.ref, motion]} />;
+    const typeAheadSpace = useTypeAheadSpaceGuard();
+    return <DropdownMenuPrimitive.SubContent {...props} ref={[props.ref, motion, typeAheadSpace]} />;
   },
   Item: MenuItemAfterClose,
   CheckboxItem: (props) => <DropdownMenuPrimitive.CheckboxItem data-cuelume-toggle="" {...props} />,
@@ -364,6 +368,7 @@ export const ContextMenu: ContextMenuApi = {
   Trigger: (props) => <ContextMenuPrimitive.Trigger {...props} />,
   Content: (props) => {
     const motion = useMenuMotion();
+    const typeAheadSpace = useTypeAheadSpaceGuard();
     const focus = useContext(MenuFocusContext);
     let content: HTMLElement | undefined;
     onCleanup(() => focus?.releaseContent(content));
@@ -373,6 +378,7 @@ export const ContextMenu: ContextMenuApi = {
         ref={[
           props.ref,
           motion,
+          typeAheadSpace,
           (element) => {
             content = element;
             focus?.setContent(element);
@@ -394,7 +400,8 @@ export const ContextMenu: ContextMenuApi = {
   SubTrigger: ContextMenuPrimitive.SubTrigger,
   SubContent: (props) => {
     const motion = useMenuMotion();
-    return <ContextMenuPrimitive.SubContent {...props} ref={[props.ref, motion]} />;
+    const typeAheadSpace = useTypeAheadSpaceGuard();
+    return <ContextMenuPrimitive.SubContent {...props} ref={[props.ref, motion, typeAheadSpace]} />;
   },
   Item: MenuItemAfterClose,
   RadioGroup: (props) => <ContextMenuPrimitive.RadioGroup {...props} />,
