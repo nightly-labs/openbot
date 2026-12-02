@@ -6,10 +6,6 @@ import { For, Show, untrack } from "solid-js";
 import { hueOf, initials, senderName } from "./email-model";
 import type { EmailViewState } from "./email-state";
 
-export interface EmailViewProps {
-  view: EmailViewState;
-}
-
 export function SenderMark(props: { person: EmailPerson; size?: "sm" | "lg" }) {
   return (
     <span
@@ -78,7 +74,7 @@ export function MenuMark(props: { on: boolean }) {
   );
 }
 
-export function dropHandlers(view: EmailViewState, target: string) {
+function dropHandlers(view: EmailViewState, target: string) {
   return {
     onDragOver(event: DragEvent) {
       if (!view.canDrop(target)) return;

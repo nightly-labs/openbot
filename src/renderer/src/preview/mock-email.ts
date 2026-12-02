@@ -26,7 +26,7 @@ export interface MockEmailMessage extends EmailMessage {
   tagIds: string[];
 }
 
-export type MockEmailFolder = Omit<EmailFolder, "unread" | "total" | "icon"> & { icon?: string | null };
+type MockEmailFolder = Omit<EmailFolder, "unread" | "total" | "icon"> & { icon?: string | null };
 
 export interface MockEmailSeed {
   enabled?: boolean;

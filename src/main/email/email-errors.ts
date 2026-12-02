@@ -129,7 +129,7 @@ function failureText(record: FailureRecord): string {
   return [record.responseText, record.response, record.message, record.serverResponseCode, record.command].join(" ");
 }
 
-export function classifyMailFailure(cause: unknown, context: MailFailureContext): EmailErrorCode {
+function classifyMailFailure(cause: unknown, context: MailFailureContext): EmailErrorCode {
   if (cause instanceof EmailError) return cause.code;
   if (Cause.isTimeoutError(cause)) return "timeout";
   const chain = causeChain(cause);

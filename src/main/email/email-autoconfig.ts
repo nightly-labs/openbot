@@ -52,7 +52,7 @@ function firstServer(xml: string, element: string, type: string, address: string
   return null;
 }
 
-export function parseAutoconfig(xml: string, address: string): DetectedServers | null {
+function parseAutoconfig(xml: string, address: string): DetectedServers | null {
   const imap = firstServer(xml, "incomingServer", "imap", address);
   const smtp = firstServer(xml, "outgoingServer", "smtp", address);
   return imap && smtp ? { imap, smtp } : null;

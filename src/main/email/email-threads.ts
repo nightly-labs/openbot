@@ -51,11 +51,11 @@ function counterpart(message: ListedMessage, own: EmailOwner): string {
   return message.to[0]?.address.toLowerCase() ?? from;
 }
 
-export function threadId(accountId: string, rootKey: string): string {
+function threadId(accountId: string, rootKey: string): string {
   return createHash("sha256").update(`${accountId}\n${rootKey}`).digest("base64url").slice(0, 43);
 }
 
-export function groupMessages(messages: readonly ListedMessage[], own: EmailOwner): ListedMessage[][] {
+function groupMessages(messages: readonly ListedMessage[], own: EmailOwner): ListedMessage[][] {
   const groups = new UnionFind(messages.length);
   const byMessageId = new Map<string, number>();
   messages.forEach((message, index) => {
@@ -87,7 +87,7 @@ export function groupMessages(messages: readonly ListedMessage[], own: EmailOwne
   return [...grouped.values()];
 }
 
-export function summarizeThread(
+function summarizeThread(
   accountId: string,
   folderPath: string,
   group: readonly ListedMessage[],

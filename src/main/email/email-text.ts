@@ -93,7 +93,7 @@ export function hasReplyPrefix(subject: string): boolean {
   return REPLY_PREFIX.test(subject);
 }
 
-export function decodeCharset(buffer: Uint8Array, charset: string | undefined): string {
+function decodeCharset(buffer: Uint8Array, charset: string | undefined): string {
   try {
     return new TextDecoder(charset?.trim() || "utf-8").decode(buffer);
   } catch {

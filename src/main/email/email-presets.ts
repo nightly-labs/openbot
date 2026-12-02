@@ -40,7 +40,7 @@ export const YAHOO: EmailPreset = {
   helpUrl: "https://login.yahoo.com/account/security",
 };
 
-export const AOL: EmailPreset = {
+const AOL: EmailPreset = {
   providerId: "aol",
   auth: "app-password",
   imap: tls("imap.aol.com", 993),

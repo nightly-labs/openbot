@@ -19,7 +19,7 @@ export interface MessageChangeResult {
   refs: EmailMessageRef[];
 }
 
-export interface FolderRenameResult extends MessageChangeResult {
+interface FolderRenameResult extends MessageChangeResult {
   from: string;
   to: string;
 }
@@ -47,7 +47,7 @@ function pathId(path: string): string | null {
   return path.length <= IDENTIFIER_LIMIT ? path : null;
 }
 
-export function isGmailSession(session: ImapSession): boolean {
+function isGmailSession(session: ImapSession): boolean {
   return session.client.capabilities.has(GMAIL_EXTENSION);
 }
 

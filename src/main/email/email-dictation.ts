@@ -8,7 +8,7 @@ import {
 import { Effect } from "effect";
 import { EmailError } from "./email-operations";
 
-export interface DictationModelRequest {
+interface DictationModelRequest {
   provider: AgentProviderId | null;
   model: string | null;
   prompt: string;

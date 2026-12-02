@@ -66,7 +66,7 @@ function hostMatches(host: string, suffix: string): boolean {
   return host === suffix || host.endsWith(`.${suffix}`);
 }
 
-export function baseDomain(host: string): string {
+function baseDomain(host: string): string {
   const labels = host.toLowerCase().replace(/\.$/u, "").split(".");
   const country = labels.at(-1)?.length === 2;
   const short = (labels.at(-2)?.length ?? 0) <= 3;

@@ -8,7 +8,7 @@ import { hasAttachments, partText, type TextPart, textPart } from "./email-struc
 import { messageIds, parseHeaderBlock, previewText } from "./email-text";
 import type { ListedMessage } from "./email-threads";
 
-export const LIST_PAGE_SIZE = 50;
+const LIST_PAGE_SIZE = 50;
 const PREVIEW_BYTES = 4_096;
 const HTML_PREVIEW_BYTES = 16_384;
 
