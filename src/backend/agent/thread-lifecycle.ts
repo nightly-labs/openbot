@@ -26,7 +26,13 @@ import { type AgentClient, type AgentProvider, ProviderStoppedError } from "../a
 import type { AgentStore } from "../agent-store";
 import type { ProviderSession } from "../database/provider-sessions";
 import { causeHelpers } from "../effect-boundary";
-import { type HomeSkill, listHomeSkills, skillFolderNames, userSkillFolderNames } from "../home-skills";
+import {
+  type HomeSkill,
+  listHomeSkills,
+  listWorkspaceSkills,
+  skillFolderNames,
+  userSkillFolderNames,
+} from "../home-skills";
 import type { MailboxStore } from "../mailbox-store";
 import type { McpOperationError } from "../mcp-effects";
 import {
@@ -707,6 +713,7 @@ export class ThreadLifecycle {
         mcpServers,
         instructionsFile,
         yield* this.#workspaceSkills(agent, client),
+        yield* this.#unreadWorkspaceSkills(agent, client),
         sharedRoot,
         workspace.runtimeWorkspaceRoots.slice(2),
       ),
@@ -1227,6 +1234,7 @@ export class ThreadLifecycle {
     mcpServers: readonly McpServerConfig[],
     instructionsFile: InstructionsFileInPrompt,
     workspaceSkills: readonly string[] = [],
+    unreadWorkspaceSkills: readonly HomeSkill[] = [],
     sharedRoot = this.#store.sharedRoot,
     folders?: readonly string[],
   ): DynamicRecord {
@@ -1258,6 +1266,7 @@ export class ThreadLifecycle {
       sectionTeammates: section,
       homeSkills,
       workspaceSkills,
+      unreadWorkspaceSkills,
       httpMcpServers: mcpServers.some((config) => config.transport === "http"),
       mcpApps: mcpServers.some((config) => config.id !== COMPUTER_USE_MCP_SERVER_ID),
       deferredMcpServers:
@@ -1315,6 +1324,24 @@ export class ThreadLifecycle {
   ) {
     if (client.provider !== "codex") return [];
     return yield* userSkillFolderNames(join(agent.workspacePath, ".agents", "skills"));
+  });
+
+  /**
+   * The user's skills in the workspace's `.agents/skills`, for a CLI that does not read that folder, and
+   * that reads skills from a folder of its own. A skill of the same name in a folder that it reads wins.
+   */
+  readonly #unreadWorkspaceSkills = Effect.fn("ThreadLifecycle.unreadWorkspaceSkills")(function* (
+    agent: AgentSummary,
+    client: AgentClient,
+  ) {
+    const descriptor = agentProviderDescriptor(client.provider);
+    if (descriptor.homeSkills !== "instructions" || descriptor.skillFolders.includes(".agents/skills")) return [];
+    const read = new Set<string>();
+    for (const folder of descriptor.skillFolders)
+      for (const name of yield* skillFolderNames(join(agent.workspacePath, folder))) read.add(name);
+    return (yield* listWorkspaceSkills(join(agent.workspacePath, ".agents", "skills"))).filter(
+      (skill) => !read.has(skill.slug),
+    );
   });
 
   readonly #instructionsFile = Effect.fn("ThreadLifecycle.instructionsFile")(function* (
@@ -1392,6 +1419,7 @@ export class ThreadLifecycle {
         configs,
         instructionsFile,
         yield* this.#workspaceSkills(agent, client),
+        yield* this.#unreadWorkspaceSkills(agent, client),
         sharedRoot,
         workspace.runtimeWorkspaceRoots.slice(2),
       ),
