@@ -55,6 +55,7 @@ import { ATTACHMENT_PREVIEW_CAPABILITY } from "./attachment-preview-v1";
 import { BACKGROUND_PROCESSES_CAPABILITY } from "./background-processes-v1";
 import { BITWARDEN_CONNECTOR_CAPABILITY } from "./bitwarden-connector-v1";
 import { BROWSER_EGRESS_CAPABILITY } from "./browser-egress-v1";
+import { BROWSER_ELEMENT_NOTES_CAPABILITY } from "./browser-element-notes-v1";
 import { BROWSER_HTTP_SIGN_IN_CAPABILITY } from "./browser-http-sign-in-v1";
 import { TEAM_BROWSER_NAVIGATION_CAPABILITY } from "./browser-navigation-v1";
 import { BROWSER_PAGE_STATE_CAPABILITY } from "./browser-page-state-v1";
@@ -110,6 +111,7 @@ import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "./custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "./custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "./custom-provider-harness-v1";
 import { DISCORD_ACCESS_CAPABILITY } from "./discord-access-v1";
+import { EMAIL_DRAFTS_CAPABILITY } from "./email-drafts-v1";
 import { EMAIL_CAPABILITY, EMAIL_ORDER_CAPABILITY, EMAIL_SYNC_CAPABILITY } from "./email-v1";
 import { EVENTS_CAPABILITY } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "./feedback-withdraw-v1";
@@ -383,6 +385,7 @@ export {
   BACKGROUND_PROCESSES_CAPABILITY,
   BITWARDEN_CONNECTOR_CAPABILITY,
   BROWSER_EGRESS_CAPABILITY,
+  BROWSER_ELEMENT_NOTES_CAPABILITY,
   BROWSER_HTTP_SIGN_IN_CAPABILITY,
   BROWSER_PAGE_STATE_CAPABILITY,
   BROWSER_PERMISSIONS_CAPABILITY,
@@ -937,7 +940,9 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_BACKUP_MODEL_EFFORT_CAPABILITY, V10],
   [SKILL_LIBRARY_CAPABILITY, V10],
   [EMAIL_SYNC_CAPABILITY, V10],
+  [EMAIL_DRAFTS_CAPABILITY, V10],
   [EMAIL_ORDER_CAPABILITY, V10],
+  [BROWSER_ELEMENT_NOTES_CAPABILITY, V10],
   [SIDE_THREAD_TURN_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
