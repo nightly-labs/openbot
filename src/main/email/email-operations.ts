@@ -15,6 +15,7 @@ import type {
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSyncStatus,
   EmailThread,
   EmailThreadInput,
 } from "@openbot/contracts/ipc";
@@ -47,6 +48,7 @@ export interface EmailServiceOptions {
   directory: string;
   cipher: SecretStorageCipher;
   onChanged: () => void;
+  onSyncChanged: (accounts: EmailSyncStatus[]) => void;
   generateText: DictationGenerator;
 }
 
