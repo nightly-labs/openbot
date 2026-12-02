@@ -332,10 +332,27 @@ export function createEmailController(
     return items.filter((candidate) => !hidden.has(candidate.key));
   }
 
+  function holdsDraft(item: EmailListItem, saved: EmailDraftRef): boolean {
+    return (
+      item.accountId === saved.accountId &&
+      item.refs.some((ref) => ref.folderPath === saved.ref.folderPath && ref.uid === saved.ref.uid)
+    );
+  }
+
+  function keepOpenDraft(items: EmailListItem[]): EmailListItem[] {
+    const key = data.selectedKey;
+    if (key === null || items.some((item) => item.key === key)) return items;
+    const saved = draftSlots.saved(key);
+    if (!saved) return items;
+    return items.map((item) => (holdsDraft(item, saved) ? { ...item, key } : item));
+  }
+
   function showThreads(items: EmailListItem[], run: number): EmailListItem[] {
     const place = data.place;
     const kept = data.keptUnread;
-    const shown = overlay(newestFirst(items), run).filter((candidate) => placeMatches(place, candidate, kept));
+    const shown = overlay(newestFirst(keepOpenDraft(items)), run).filter((candidate) =>
+      placeMatches(place, candidate, kept),
+    );
     setData((draft) => {
       reconcile(shown, "key")(draft.threads);
       draft.more = sources.some((source) => source.next !== null);

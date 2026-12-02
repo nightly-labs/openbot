@@ -15,6 +15,7 @@ interface DraftSlot {
 
 export interface DraftSlots {
   status(id: string): EmailDraftStatus | null;
+  saved(id: string): EmailDraftRef | null;
   save(id: string, content: EmailDraftContent | null): void;
   adopt(id: string, saved: EmailDraftRef): void;
   discard(id: string): void;
@@ -115,6 +116,10 @@ export function createDraftSlots(host: EmailHost, onSaved: (id: string) => void)
 
   return {
     status: (id) => statuses[id] ?? null,
+    saved(id) {
+      const slot = slots.get(id);
+      return slot ? latest(slot.saved) : null;
+    },
     save(id, content) {
       const slot = slotOf(id);
       slot.pending = content;

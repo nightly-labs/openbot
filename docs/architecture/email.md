@@ -317,9 +317,8 @@ line.
   the unread count, archive and undo archive. It measures each reaction against a 400 ms limit and
   writes `.openbot-build/email-optimistic-smoke/report.json`.
 - `scripts/email-drafts-smoke.ts` drives the running dev app (`CDP_PORT`): new email and reply
-  autosave, the Drafts place, discard, undo send, send, and a reload with a pending change or during
-  the undo window. It reads
-  each stored draft over IMAP and writes `.openbot-build/email-drafts-smoke/report.json`.
+  autosave, the Drafts place, an open draft that keeps the cursor after a save, discard, undo send,
+  send, and a reload with a pending change or during the undo window. It reads each stored draft over IMAP and writes `.openbot-build/email-drafts-smoke/report.json`.
 - `scripts/team-api-routes-e2e.ts` tests the host route, the overview `sync` field, and that
   `email-sync-changed` goes only to a client with `email-sync-v1`.
 - `src/main/email/email-account-store-redaction.test.ts` tests password redaction.

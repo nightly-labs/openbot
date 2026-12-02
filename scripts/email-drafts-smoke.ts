@@ -251,6 +251,16 @@ async function main(): Promise<void> {
         await message.pressSequentially(" Third.");
         await until(drafts, onlyDraft("Second. Third."), "one draft with the editor change");
       })) &&
+      (await step("editor-keeps-cursor-after-list-refresh", async () => {
+        await until(
+          () => row(`New ${marker}`).allInnerTexts(),
+          (texts) => texts.length === 1 && texts[0]?.includes("Third.") === true,
+          "only the saved draft row in the list",
+        );
+        const message = page.getByRole("textbox", { name: "Message", exact: true });
+        if (!(await message.evaluate((field) => field === document.activeElement)))
+          throw new Error("the draft editor opened again and lost the cursor after the save");
+      })) &&
       (await step("discard-deletes-draft", async () => {
         await page.getByRole("button", { name: "Discard", exact: true }).click();
         await until(drafts, (found) => found.length === 0, "no draft after discard");
