@@ -692,7 +692,7 @@ export class ConversationRuntime {
       signature = conversationContentSignature(snapshot);
     this.#conversationSignatures.set(snapshot.threadId ?? snapshot.agentId, signature);
     this.#publishes += 1;
-    this.#emit({ type: "conversation", snapshot: structuredClone(this.#publishedWindow(snapshot)) });
+    this.#emit({ type: "conversation", snapshot: structuredClone(this.publishedWindow(snapshot)) });
     return signature;
   }
 
@@ -702,7 +702,7 @@ export class ConversationRuntime {
     return snapshot.messages.some((message) => cached.omittedMessageIds.has(message.id)) ? undefined : cached;
   }
 
-  #publishedWindow(snapshot: ConversationSnapshot): ConversationSnapshot {
+  publishedWindow(snapshot: ConversationSnapshot): ConversationSnapshot {
     const cached = this.#cachedSnapshots.get(snapshot.agentId);
     const outsideWindow =
       cached?.windowedFrom?.deref() === snapshot
@@ -985,10 +985,12 @@ function boundedConversationSnapshot(
     : [];
   const active = new Set(activeMessages);
   const allCompletedMessages = snapshot.messages.filter((message) => !active.has(message));
-  const windowCandidates =
+  const insideWindow =
     outsideWindow.size === 0
       ? allCompletedMessages
       : allCompletedMessages.filter((message) => !outsideWindow.has(message.id));
+  const windowCandidates =
+    insideWindow.length >= CONVERSATION_SNAPSHOT_MESSAGE_LIMIT ? insideWindow : allCompletedMessages;
   const recentMessages = windowCandidates.slice(-CONVERSATION_SNAPSHOT_MESSAGE_LIMIT);
   const recent = new Set(recentMessages);
   let completedMessages = withMailboxMessages(
