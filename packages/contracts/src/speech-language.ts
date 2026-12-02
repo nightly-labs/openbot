@@ -1,10 +1,29 @@
 import type { SpeechLanguage } from "./ipc-voice";
 
+const PORTUGUESE_OWN_WORDS: ReadonlySet<string> = new Set([
+  "ao",
+  "vou",
+  "foi",
+  "tem",
+  "seu",
+  "já",
+  "pela",
+  "pelo",
+  "também",
+  "agora",
+  "muito",
+  "uma",
+  "com",
+  "em",
+  "isso",
+]);
+
 const LATIN_LANGUAGES: readonly {
   language: SpeechLanguage;
   words: ReadonlySet<string>;
   letters?: RegExp;
   sharedWords?: ReadonlySet<string>;
+  ownWords?: ReadonlySet<string>;
 }[] = [
   {
     language: "en",
@@ -112,36 +131,10 @@ const LATIN_LANGUAGES: readonly {
   },
   {
     language: "pt",
-    words: new Set([
-      "ao",
-      "vou",
-      "foi",
-      "tem",
-      "seu",
-      "já",
-      "pela",
-      "pelo",
-      "também",
-      "agora",
-      "muito",
-      "o",
-      "os",
-      "que",
-      "não",
-      "é",
-      "uma",
-      "com",
-      "para",
-      "do",
-      "da",
-      "em",
-      "você",
-      "mas",
-      "isso",
-      "está",
-    ]),
+    words: new Set([...PORTUGUESE_OWN_WORDS, "o", "os", "que", "não", "é", "para", "do", "da", "você", "mas", "está"]),
     letters: /[ãõçê]|(?:^|\P{L})às(?!\p{L})/gu,
     sharedWords: new Set(["a", "e", "um"]),
+    ownWords: PORTUGUESE_OWN_WORDS,
   },
   {
     language: "nl",
@@ -460,10 +453,11 @@ function latinLanguage(text: string, fallback: SpeechLanguage): SpeechLanguage |
   const words = lower.match(/\p{L}+/gu) ?? [];
   let best: SpeechLanguage | null = null;
   let bestScore = 0;
-  for (const { language, words: known, letters, sharedWords } of LATIN_LANGUAGES) {
-    let score = words.filter((word) => known.has(word)).length;
-    if (letters) score += 2 * count(lower, letters);
-    if (score > 0 && sharedWords) score += words.filter((word) => sharedWords.has(word)).length;
+  for (const { language, words: known, letters, sharedWords, ownWords } of LATIN_LANGUAGES) {
+    const letterScore = letters ? 2 * count(lower, letters) : 0;
+    let score = words.filter((word) => known.has(word)).length + letterScore;
+    const anchored = ownWords ? letterScore > 0 || words.some((word) => ownWords.has(word)) : score > 0;
+    if (anchored && sharedWords) score += words.filter((word) => sharedWords.has(word)).length;
     if (score > bestScore || (score > 0 && score === bestScore && language === fallback)) {
       best = language;
       bestScore = score;
