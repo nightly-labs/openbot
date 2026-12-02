@@ -153,6 +153,8 @@ All notable changes to OpenBot will be documented here. The project follows
   NVMe storage. The plan row shows only what the plan is best for.
 - The OpenBot website explains how to set up a NEAR Intents wallet, approve agent payments and set spending limits.
 - The OpenBot website explains how to share an invite link and earn referral credit toward future invoices.
+- A new hosted server can also start on a Contabo server in Germany when no Leaseweb server is free
+  for its plan.
 
 ### Fixed
 
@@ -642,6 +644,7 @@ All notable changes to OpenBot will be documented here. The project follows
   Codex sandbox when one of its commands fails with a bubblewrap error.
 - A Claude agent turn that stops in a tool no longer stays open for hours. When an OpenBot tool gets no answer for 60 minutes, OpenBot stops that tool call and tells Claude that it failed, so Claude can continue the task in the same turn. When Claude then sends nothing, or a tool only sends "still running" signals for 60 minutes, OpenBot ends the turn and tells the user that Claude stopped responding. Later routine runs and incoming messages then start again. A turn that waits for the user, for example for an approval or an answer, stays open as before.
 - On Windows, deleting an OpenCode or Gemini (Antigravity) agent that uses an MCP app no longer fails each time with "Another program still uses this agent's folder". Before, a stopped MCP app could keep a hidden process in the agent's folder until you restarted the computer.
+- Opening a channel question or approval from the Dynamic Island now opens the channel that has the card. Before, it opened the agent's own chat, where the card was not shown.
 
 ### Security
 
