@@ -114,6 +114,10 @@ const STICK_DISTANCE = 48;
 
 const READER_INPUT_WINDOW_MS = 250;
 
+const UP_SCROLL_KEYS: ReadonlySet<string> = new Set(["ArrowUp", "PageUp", "Home"]);
+
+const DOWN_SCROLL_KEYS: ReadonlySet<string> = new Set(["ArrowDown", "PageDown", "End"]);
+
 const MARKER_ROW_KINDS: ReadonlySet<ChatActionMarkerModel["kind"]> = new Set([
   "skill-lifecycle",
   "instructions-change",
@@ -363,11 +367,12 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     atEnd = true;
     newer.onLoad();
   }
+  let leaveRequestAt = Number.NEGATIVE_INFINITY;
   const shownLeaveRequest = untrack(() => props.leaveLatestRequest);
   createEffect(
     () => props.leaveLatestRequest,
     (request) => {
-      if (request !== undefined && request !== shownLeaveRequest) atEnd = false;
+      if (request !== undefined && request !== shownLeaveRequest) leaveRequestAt = performance.now();
     },
   );
   let shownTaskId = untrack(() => props.task?.id);
@@ -402,9 +407,16 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       readerDragging ||
       performance.now() - readerUpAt < READER_INPUT_WINDOW_MS ||
       performance.now() - userActionAt < READER_INPUT_WINDOW_MS ||
+      performance.now() - leaveRequestAt < READER_INPUT_WINDOW_MS ||
       element.querySelector("iframe:hover") !== null;
     const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.deltaY === 0 || innerScrollTakesWheel(event.target, element, event.deltaY)) return;
+      if (
+        event.ctrlKey ||
+        event.deltaY === 0 ||
+        Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
+        innerScrollTakesWheel(event.target, element, event.deltaY)
+      )
+        return;
       noteReader(event.deltaY < 0);
     };
     const onTouchMove = (event: TouchEvent) => {
@@ -422,7 +434,10 @@ export function AgentThreadView(props: AgentThreadViewProps) {
         userActionAt = performance.now();
     };
     const onUserKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Tab" || !editableTarget(event.target)) userActionAt = performance.now();
+      if (event.key === "Tab") userActionAt = performance.now();
+      else if (editableTarget(event.target)) return;
+      else if (UP_SCROLL_KEYS.has(event.key) || (event.key === " " && event.shiftKey)) noteReader(true);
+      else if (DOWN_SCROLL_KEYS.has(event.key) || event.key === " ") noteReader(false);
     };
     const onFocusIn = () => {
       userActionAt = performance.now();
