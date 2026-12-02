@@ -139,6 +139,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly #interruptedTurns = new Set<string>();
   readonly #openTurns = new Set<string>();
   readonly #liveTurns = new Set<string>();
+  readonly #unsandboxedTurns = new Set<string>();
   readonly #stopWatches = new Map<string, { timer: ReturnType<typeof setTimeout>; requests: RequestId[] }>();
   readonly #abandonedTurns = new Map<string, { threadId: string; at: number }>();
   readonly #subagentParents = new Map<string, string>();
@@ -590,7 +591,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       this.#openTurns.add(params.threadId);
       const turn = isRecord(result) ? result.turn : undefined;
       if (!isRecord(turn) || !isString(turn.id)) return;
-      this.#liveTurns.add(JSON.stringify([params.threadId, turn.id]));
+      const turnKey = JSON.stringify([params.threadId, turn.id]);
+      this.#liveTurns.add(turnKey);
+      if (isRecord(params.sandboxPolicy) && params.sandboxPolicy.type === "dangerFullAccess")
+        this.#unsandboxedTurns.add(turnKey);
       if (
         process.platform === "linux" &&
         isString(params.cwd) &&
@@ -630,7 +634,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       item.status !== "failed" ||
       !isString(item.aggregatedOutput) ||
       !(WINDOWS_SANDBOX_FAILURE.test(item.aggregatedOutput) || LINUX_SANDBOX_FAILURE.test(item.aggregatedOutput)) ||
-      this.#sandboxWarnings.get(threadId) === params.turnId
+      this.#sandboxWarnings.get(threadId) === params.turnId ||
+      this.#unsandboxedTurns.has(JSON.stringify([threadId, params.turnId]))
     )
       return;
     this.#warnSandboxUnavailable(threadId, params.turnId);
@@ -783,6 +788,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
   #endStopWatch(key: string): void {
     this.#liveTurns.delete(key);
+    this.#unsandboxedTurns.delete(key);
     const watch = this.#stopWatches.get(key);
     if (watch) clearTimeout(watch.timer);
     this.#stopWatches.delete(key);
@@ -963,6 +969,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     for (const watch of this.#stopWatches.values()) clearTimeout(watch.timer);
     this.#stopWatches.clear();
     this.#liveTurns.clear();
+    this.#unsandboxedTurns.clear();
     this.#abandonedTurns.clear();
     this.#subagentParents.clear();
     this.#stoppedParents.clear();
