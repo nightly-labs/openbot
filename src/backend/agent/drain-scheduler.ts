@@ -9,6 +9,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
+import { classifyFailure } from "@openbot/telemetry";
 import { classifyUserError } from "@openbot/user-errors";
 import { Deferred, Effect, Result, Schema } from "effect";
 import {
@@ -1295,6 +1296,8 @@ export class DrainScheduler {
                 false,
                 false,
                 error.message,
+                false,
+                classifyFailure(error.message) === "usage_limit",
               );
             } else {
               logger.warn("A session does not offer the agent's model. The agent moves to its backup model.", {
