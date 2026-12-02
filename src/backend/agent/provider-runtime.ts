@@ -410,6 +410,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #usageUnreported = new Set<AgentProvider>();
   readonly #usageReadFailed = new Set<AgentProvider>();
   readonly #usageForgets = new Map<AgentProvider, number>();
+  readonly #checkedSignedInEmails = new WeakMap<AgentClient, string>();
   readonly #usageGates = new Map<AgentProvider, UsageReadGate>();
   readonly #releasedUsage = new Map<string, { gate: UsageReadGate; usage: AccountUsage }>();
   readonly #customAgentUsage = new Map<string, { prompt: string; text: string | null; readAt: number }>();
@@ -3370,14 +3371,7 @@ export class ProviderRuntime implements ProviderPort {
         if (previousClient !== client) this.#activatedAt.set(provider, Date.now());
         this.#cli.set(provider, cli);
         this.#accounts.set(provider, account);
-        if (
-          previousAccount &&
-          (previousAccount.type !== account.type ||
-            previousAccount.email !== account.email ||
-            previousAccount.organization !== account.organization ||
-            previousAccount.planType !== account.planType)
-        )
-          this.#forgetUsage(provider);
+        if (previousAccount && accountChanged(previousAccount, account)) this.#forgetUsage(provider);
         const restorePrevious = Effect.gen({ self: this }, function* () {
           if (previousClient) this.#clients.set(provider, previousClient);
           else this.#clients.delete(provider);
@@ -4660,6 +4654,7 @@ export class ProviderRuntime implements ProviderPort {
         decodeAccountRateLimitsReadResult,
       )
       .pipe(toProviderOperationFailed);
+    if (rateLimits.signedInEmail) yield* this.#followSignedInAccount(client, rateLimits.signedInEmail);
     if (rateLimits.rateLimitResetCredits !== undefined) {
       const available = rateLimits.rateLimitResetCredits?.availableCount ?? null;
       this.#resetCredits.set(client, available);
@@ -4676,6 +4671,47 @@ export class ProviderRuntime implements ProviderPort {
     }
     if (emit) this.#emit({ type: "usage-changed", usage: structuredClone(usage) });
     return structuredClone(usage);
+  });
+
+  readonly #followSignedInAccount = Effect.fn("ProviderRuntime.followSignedInAccount")(function* (
+    this: ProviderRuntime,
+    client: AgentClient,
+    signedInEmail: string,
+  ) {
+    const { provider } = client;
+    const saved = this.#accounts.get(provider);
+    if (!saved || this.#clients.get(provider) !== client) return;
+    const email = signedInEmail.toLowerCase();
+    if (saved.email?.toLowerCase() === email || this.#checkedSignedInEmails.get(client) === email) return;
+    this.#checkedSignedInEmails.set(client, email);
+    const read = yield* Effect.result(
+      client.request("account/read", { refreshToken: false }, accountReadDecoder(provider), 5_000).pipe(
+        Effect.tap(({ account }) =>
+          providerStep(() => {
+            if (account) requireProviderDriver(provider).validateAccount(account);
+          }),
+        ),
+      ),
+    );
+    if (Result.isFailure(read)) {
+      this.#checkedSignedInEmails.delete(client);
+      logger.warn("Could not read the provider account after its sign-in changed.", { provider });
+      return;
+    }
+    const account = read.success.account;
+    const current = this.#accounts.get(provider);
+    if (!account || !current || this.#clients.get(provider) !== client || !accountChanged(current, account)) return;
+    this.#accounts.set(provider, account);
+    this.#forgetUsage(provider);
+    this.#setStatus({
+      providers: updateProviderStatus(this.#status.providers, provider, {
+        state: "available",
+        version: this.#cli.get(provider)?.version ?? null,
+        message: null,
+        email: account.email ?? null,
+      }),
+    });
+    if (this.#providerAccounts && provider !== "acp") yield* this.#providerAccounts.checkAll(provider);
   });
 
   #readCodexRoute(client: AgentClient) {
@@ -4787,6 +4823,18 @@ function linkSignIn(
       throw new Error(sourceText("error.provider.codeLoginNotWaiting"));
     },
   };
+}
+
+function accountChanged(
+  previous: NonNullable<AccountReadResult["account"]>,
+  next: NonNullable<AccountReadResult["account"]>,
+): boolean {
+  return (
+    previous.type !== next.type ||
+    previous.email !== next.email ||
+    previous.organization !== next.organization ||
+    previous.planType !== next.planType
+  );
 }
 
 function readFailedLimit(provider: AgentProvider): AccountUsageLimit {
