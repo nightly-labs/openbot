@@ -259,6 +259,8 @@ import {
 } from "./development-remote-bootstrap";
 import { performDynamicIslandCriticalAction } from "./dynamic-island-actions";
 import { DynamicIslandFailed, DynamicIslandWindowController, toDynamicIslandFailed } from "./dynamic-island-window";
+import type { EmailService } from "./email/email-operations";
+import { createEmailService } from "./email/email-service";
 import {
   createExternalLinkPreferenceStore,
   ExternalLinkOpener,
@@ -669,6 +671,7 @@ const TEARDOWN_ORDER = {
   routineFlows: 103,
   workflows: 103.5,
   crm: 103.75,
+  email: 103.8,
   routineFeed: 104,
   mcpOAuthRedirect: 105,
   onePasswordConnector: 106,
@@ -729,6 +732,7 @@ export interface ApplicationServices {
   workflowFiles: WorkflowFileExporter;
   workflowGitHub: WorkflowGitHubDirectory;
   crm: CrmHandle;
+  email: EmailService;
   routineResults: RoutineResultsHandle;
   providerRuntimes: ProviderRuntimeManager;
   providerCredentials: ProviderCredentialStore;
@@ -2427,6 +2431,7 @@ export async function createApplicationServices({
     agentApiKeys,
     localSkillTools: () => localSkillTools(skills),
     browserProfiles: () => agentBrowserProfiles,
+    agentFolders: () => agentFolders,
     clientBrowser,
     crm: () => crmHandle,
     crmAgentVisibleToMembers: (agentId) => host.agentVisibleToMembers(agentId),
@@ -2758,6 +2763,18 @@ export async function createApplicationServices({
     crmHandle = null;
     return Effect.runPromise(crm.close());
   });
+  const email = createEmailService({
+    directory: app.getPath("userData"),
+    cipher: secretCipher,
+    onChanged: () => service.notifyEmailChanged(),
+    generateText: (request) =>
+      service.generateWorkflowText({ ...request, effort: null, images: [] }).pipe(
+        Effect.mapError((failure) => ({
+          message: failure.cause instanceof Error ? failure.cause.message : sourceText("error.workflow.modelFailed"),
+        })),
+      ),
+  });
+  teardown.push(TEARDOWN_ORDER.email, "the email service", () => email.dispose());
   const routineResultRuntime = await Effect.runPromise(
     createRoutineResults({
       store: new RoutineResultStore(store.database),
@@ -3582,6 +3599,7 @@ export async function createApplicationServices({
       files: workflowFiles,
     },
     crm,
+    email,
     hiddenAgents: service,
     routineRunPlaces: service.routineRecords,
     agentNotificationLevels,
@@ -4173,6 +4191,7 @@ export async function createApplicationServices({
     },
     presence: (presence) => remoteServers.acceptHostPresence(presence),
     presenceLost: () => remoteServers.hostPresenceLost(),
+    signInRequests: () => centralAuth.extensionSignInRequestsChanged(),
   });
   accountLive = liveConnection;
   const accountLiveAuthChanged = (state: CentralAuthState) => liveConnection.authChanged(state);
@@ -4755,6 +4774,7 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.hostUpdateCoordinator, "the host update coordinator", () =>
     Effect.runPromise(hostUpdateCoordinator.stop()),
   );
+  email.start();
 
   return {
     service,
@@ -4763,6 +4783,7 @@ export async function createApplicationServices({
     workflowFiles,
     workflowGitHub,
     crm,
+    email,
     routineResults: routineResultRuntime,
     providerRuntimes,
     providerCredentials,

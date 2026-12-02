@@ -1,6 +1,7 @@
 import type { AvatarColor, AvatarHue } from "@openbot/contracts/ipc";
 import { Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
+import ArrowUp from "lucide-react-native/icons/arrow-up";
 import Mic from "lucide-react-native/icons/mic";
 import MicOff from "lucide-react-native/icons/mic-off";
 import Square from "lucide-react-native/icons/square";
@@ -115,7 +116,7 @@ export function VoiceCallBar({
     const shown = interpolate(presence.get(), [0.5, 1], [0, 1], Extrapolation.CLAMP);
     return { opacity: shown, transform: [{ translateY: (1 - shown) * CONTENT_RISE }] };
   });
-  const replying = voice.trailing.enabled;
+  const trailing = voice.trailing;
   return (
     <View
       style={StyleSheet.absoluteFill}
@@ -152,9 +153,13 @@ export function VoiceCallBar({
             {bar.caption}
           </Typography.Paragraph>
         </View>
-        {replying ? (
-          <BarButton label={voice.trailing.label} tint={null} background={text} onPress={voice.trailing.onPress}>
-            <Square color={text} fill={text} size={13} strokeWidth={2} />
+        {trailing.enabled ? (
+          <BarButton label={trailing.label} tint={null} background={text} onPress={trailing.onPress}>
+            {trailing.icon === "send" ? (
+              <ArrowUp color={text} size={18} strokeWidth={2.4} />
+            ) : (
+              <Square color={text} fill={text} size={13} strokeWidth={2} />
+            )}
           </BarButton>
         ) : null}
         <BarButton

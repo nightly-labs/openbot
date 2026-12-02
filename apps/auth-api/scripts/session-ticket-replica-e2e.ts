@@ -381,8 +381,8 @@ interface TicketCase {
 const TICKET_CASES: TicketCase[] = [
   { name: "valid session" },
   {
-    name: "valid session with an hourly activity write",
-    seed: { lastUsedAt: NOW - 2 * HOUR_MS },
+    name: "valid session with a 6 hour activity write",
+    seed: { lastUsedAt: NOW - 7 * HOUR_MS },
     accountSessionPerClient: true,
   },
   { name: "no token", token: null },
@@ -439,7 +439,7 @@ const LAG_CASES = new Set([
 
 const EXPECTED: Record<string, Record<Client, [number, string | null]>> = {
   "valid session": { v2: [200, null], browser: [200, null] },
-  "valid session with an hourly activity write": { v2: [200, null], browser: [200, null] },
+  "valid session with a 6 hour activity write": { v2: [200, null], browser: [200, null] },
   "no token": { v2: [401, "unauthorized"], browser: [401, "sign_in_required"] },
   "unknown token": { v2: [401, "unauthorized"], browser: [401, "sign_in_required"] },
   "missing client public key": { v2: [400, "invalid_remote_request"], browser: [400, "invalid_browser_request"] },
@@ -505,9 +505,9 @@ async function ticketCases() {
       valid?.queries.replicaReads === 1 && valid.queries.primaryReads === 0 && valid.queries.primaryWrites === 0,
       valid?.queries,
     );
-    const activity = results[`${client} ticket: valid session with an hourly activity write`];
+    const activity = results[`${client} ticket: valid session with a 6 hour activity write`];
     check(
-      `${client} ticket: the hourly activity write still goes to the primary`,
+      `${client} ticket: the 6 hour activity write still goes to the primary`,
       activity?.queries.primaryWrites === 1,
       activity?.queries,
     );
@@ -536,7 +536,7 @@ async function accessTokenCases() {
     [
       { name: "valid access token", token: own, expected: [200, null] },
       {
-        name: "access token with an hourly activity write",
+        name: "access token with a 6 hour activity write",
         token: own,
         setup: (current) => current.both("UPDATE auth_sessions SET last_used_at = ? WHERE id = 'auth-1'", NOW - DAY_MS),
         expected: [200, null],
@@ -595,9 +595,9 @@ async function accessTokenCases() {
     valid?.queries.replicaReads === 1 && valid.queries.primaryReads === 0 && valid.queries.primaryWrites === 0,
     valid?.queries,
   );
-  const activity = results["v2 ticket: access token with an hourly activity write"];
+  const activity = results["v2 ticket: access token with a 6 hour activity write"];
   check(
-    "v2 ticket: an access token keeps the hourly activity write of its account session",
+    "v2 ticket: an access token keeps the 6 hour activity write of its account session",
     activity?.queries.primaryWrites === 1,
     activity?.queries,
   );

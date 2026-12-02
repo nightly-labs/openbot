@@ -36,6 +36,7 @@ import { startMobileAccountLive } from "@/features/auth/model/mobile-account-liv
 import { deleteComposerDrafts } from "@/features/chat/model/composer-drafts";
 import { deleteLocationAlwaysAllowed } from "@/features/chat/model/location-always-allowed";
 import { deleteSideQuestions } from "@/features/chat/model/side-questions";
+import { clearPushNotificationInbox } from "@/features/push-notifications/push-notification-inbox";
 import { deleteAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { deleteAgentAvatars } from "@/features/workspace/model/agent-avatar-cache";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
@@ -73,6 +74,7 @@ const MobileSessionContext = createContext<MobileSessionContextValue | null>(nul
 
 function deletePhoneCopy() {
   void deleteWorkspaceCaches();
+  clearPushNotificationInbox();
   deleteAgentBackdrops();
   deleteAgentAvatars();
   deleteLocationAlwaysAllowed();
@@ -129,6 +131,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       queryClient.removeQueries({ queryKey: queryKeys.credits() });
       queryClient.removeQueries({ queryKey: queryKeys.creditActivity() });
       queryClient.removeQueries({ queryKey: queryKeys.referrals() });
+      queryClient.removeQueries({ queryKey: queryKeys.extensionSignIn() });
       deleteComposerDrafts();
       deleteSideQuestions();
     }
@@ -218,6 +221,9 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
           if (!active) return;
           for (const listener of hostPresenceListeners.current) listener.accept(presence);
         },
+        signInRequests: () => {
+          if (active) void queryClient.invalidateQueries({ queryKey: queryKeys.extensionSignIn() });
+        },
       },
     );
     if (!foregroundRef.current) live.suspend();
@@ -239,6 +245,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
     if (foreground) accountLive.current?.resume();
     else accountLive.current?.suspend();
     if (foreground) void retryMobileSessionRevocations();
+    if (foreground) void queryClient.invalidateQueries({ queryKey: queryKeys.extensionSignIn() });
   }, [foreground]);
 
   const signOut = useCallback(async () => {

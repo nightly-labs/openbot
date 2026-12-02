@@ -21,8 +21,27 @@ repositories {
   }
 }
 
+def sileroVadUrl = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx'
+def sileroVadSha256 = '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6'
+def vadAssets = layout.buildDirectory.dir('generated/openbot-vad/assets').get().asFile
+
+def sha256Of = { File file ->
+  def digest = MessageDigest.getInstance('SHA-256')
+  file.withInputStream { stream ->
+    byte[] buffer = new byte[1 << 20]
+    int read
+    while ((read = stream.read(buffer)) > 0) digest.update(buffer, 0, read)
+  }
+  digest.digest().encodeHex().toString()
+}
+
 android {
   namespace "run.openbot.speech"
+  sourceSets {
+    main {
+      assets.srcDirs += [vadAssets]
+    }
+  }
   defaultConfig {
     versionCode 1
     versionName '1.0.0'
@@ -40,13 +59,7 @@ def verifySherpaOnnx = tasks.register('verifySherpaOnnx') {
   inputs.files(artifact)
   doLast {
     def file = artifact.singleFile
-    def digest = MessageDigest.getInstance('SHA-256')
-    file.withInputStream { stream ->
-      byte[] buffer = new byte[1 << 20]
-      int read
-      while ((read = stream.read(buffer)) > 0) digest.update(buffer, 0, read)
-    }
-    def actual = digest.digest().encodeHex().toString()
+    def actual = sha256Of(file)
     if (actual != sherpaOnnxSha256) {
       throw new GradleException("OpenBotSpeech: ${file.name} has SHA-256 ${actual}, expected ${sherpaOnnxSha256}")
     }
@@ -54,3 +67,23 @@ def verifySherpaOnnx = tasks.register('verifySherpaOnnx') {
 }
 
 tasks.named('preBuild').configure { dependsOn verifySherpaOnnx }
+
+def downloadSileroVad = tasks.register('downloadSileroVad') {
+  def model = new File(vadAssets, 'silero_vad.onnx')
+  inputs.property('sha256', sileroVadSha256)
+  outputs.file(model)
+  onlyIf { !model.exists() || sha256Of(model) != sileroVadSha256 }
+  doLast {
+    model.parentFile.mkdirs()
+    def download = new File(vadAssets, 'silero_vad.onnx.download')
+    new URL(sileroVadUrl).withInputStream { input -> download.withOutputStream { output -> output << input } }
+    def actual = sha256Of(download)
+    if (actual != sileroVadSha256) {
+      download.delete()
+      throw new GradleException("OpenBotSpeech: silero_vad.onnx has SHA-256 ${actual}, expected ${sileroVadSha256}")
+    }
+    download.renameTo(model)
+  }
+}
+
+tasks.named('preBuild').configure { dependsOn downloadSileroVad }
