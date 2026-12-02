@@ -53,7 +53,9 @@ export interface CopyAgentsDialogProps {
   progress?: TransferUploadState | null | undefined;
   result: InstanceTransferResult | null;
   error: string | null;
-  onCopy: (agentIds: string[], includeFiles: boolean) => void;
+  includeFiles: boolean;
+  onIncludeFilesChange: (includeFiles: boolean) => void;
+  onCopy: (agentIds: string[]) => void;
   onOpenServer?: (() => void) | undefined;
   onClose: () => void;
 }
@@ -66,7 +68,6 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
   const [mount, setMount] = createSignal<Element>();
   const [excluded, setExcluded] = createSignal<ReadonlySet<string>>(new Set());
   const [query, setQuery] = createSignal("");
-  const [includeFiles, setIncludeFiles] = createSignal(true);
   createEffect(
     () => props.fromId,
     () => {
@@ -83,11 +84,7 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
   const takenNames = createMemo(() => new Set((props.toAgents ?? []).map((agent) => agent.name.toLowerCase())));
   const duplicates = createMemo(() => selected().filter((agent) => takenNames().has(agent.name.toLowerCase())));
   const [confirmingDuplicates, setConfirmingDuplicates] = createSignal(false);
-  const startCopy = () =>
-    props.onCopy(
-      selected().map((agent) => agent.id),
-      includeFiles(),
-    );
+  const startCopy = () => props.onCopy(selected().map((agent) => agent.id));
   const readingDestination = () => props.toAgents === null && !props.loadError;
   const busy = () => props.phase === "copying";
   const uploading = () => (busy() ? props.progress : null);
@@ -246,9 +243,9 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                 <ItemGroup class="settings-modal-card">
                   <SwitchField
                     class="settings-modal-row"
-                    checked={includeFiles()}
+                    checked={props.includeFiles}
                     disabled={busy()}
-                    onChange={(on: boolean) => setIncludeFiles(on)}
+                    onChange={(on: boolean) => props.onIncludeFilesChange(on)}
                     label={t("settings.transfer.part.files")}
                     description={t("settings.transfer.part.filesDescription")}
                   />
@@ -266,7 +263,9 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                 fallback={
                   <NotMoved
                     text={
-                      includeFiles() ? "settings.transfer.copy.notCopied" : "settings.transfer.copy.notCopiedNoFiles"
+                      props.includeFiles
+                        ? "settings.transfer.copy.notCopied"
+                        : "settings.transfer.copy.notCopiedNoFiles"
                     }
                   />
                 }

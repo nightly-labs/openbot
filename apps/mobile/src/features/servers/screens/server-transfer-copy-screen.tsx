@@ -211,7 +211,7 @@ export function ServerTransferCopyScreen() {
         footer={
           destination.isError
             ? errorMessage(destination.error, t("mobile.server.transfer.loadFailed"))
-            : t("mobile.server.transfer.copyNotMoved")
+            : t(files ? "mobile.server.transfer.copyNotMoved" : "mobile.server.transfer.copyNotMovedNoFiles")
         }
       >
         {data.agents.length === 0 ? (
@@ -225,7 +225,7 @@ export function ServerTransferCopyScreen() {
             label={agent.name}
             supportingText={[
               agentContents(t, agent),
-              ...(agent.fileBytes > 0 ? [format.fileSize(agent.fileBytes)] : []),
+              ...(files && agent.fileBytes > 0 ? [format.fileSize(agent.fileBytes)] : []),
               ...(usedNames.has(agent.name.toLowerCase()) ? [t("mobile.server.transfer.nameExists")] : []),
             ].join(" · ")}
             value={!excluded.has(agent.id)}
