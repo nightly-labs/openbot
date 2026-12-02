@@ -19,6 +19,7 @@ export const messages = {
   "email.place.inbox": "收件箱",
   "email.place.unread": "未讀",
   "email.place.starred": "已加星標",
+  "email.place.drafts": "草稿",
   "email.place.sent": "已傳送",
   "email.place.archive": "歸檔",
   "email.place.folder": "資料夾",
@@ -150,6 +151,9 @@ export const messages = {
   "email.compose.cleanFailed": "無法整理聽寫內容。",
   "email.compose.send": "傳送",
   "email.compose.sent": "已傳送",
+  "email.compose.saving": "正在儲存…",
+  "email.compose.saved": "草稿已儲存",
+  "email.compose.saveFailed": "草稿未儲存",
   "email.compose.failed": "無法傳送郵件。",
 
   "email.connect.title": "連線電子郵件帳戶",

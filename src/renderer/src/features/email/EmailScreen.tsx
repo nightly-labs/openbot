@@ -12,6 +12,7 @@ import { senderPictures } from "./sender-pictures";
 export function EmailScreen(props: {
   host: EmailHost;
   canManage: () => boolean;
+  drafts: () => boolean;
   serverId: string;
   dictation: { runtime?: ConversationRuntime | undefined } | null;
   models: () => readonly ClientAgentModelOption[];
@@ -27,7 +28,7 @@ export function EmailScreen(props: {
     const dictation = props.dictation;
     const host = props.host;
     return {
-      model: createEmailController(host, props.canManage, props.serverId),
+      model: createEmailController(host, props.canManage, props.serverId, props.drafts),
       voice: dictation
         ? createEmailVoice(() => props.serverId, dictation.runtime, {
             enhance: (input) => host.enhance(input),

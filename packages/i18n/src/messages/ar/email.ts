@@ -18,6 +18,7 @@ export const messages = {
   "email.place.inbox": "الوارد",
   "email.place.unread": "غير المقروءة",
   "email.place.starred": "المميّزة بنجمة",
+  "email.place.drafts": "المسودات",
   "email.place.sent": "المرسلة",
   "email.place.archive": "الأرشيف",
   "email.place.folder": "مجلد",
@@ -168,6 +169,9 @@ export const messages = {
   "email.compose.cleanFailed": "تعذّر تنقيح الإملاء.",
   "email.compose.send": "إرسال",
   "email.compose.sent": "تم الإرسال",
+  "email.compose.saving": "جارٍ الحفظ…",
+  "email.compose.saved": "تم حفظ المسودة",
+  "email.compose.saveFailed": "لم تُحفظ المسودة",
   "email.compose.failed": "تعذّر إرسال الرسالة.",
 
   "email.connect.title": "ربط حساب بريد إلكتروني",

@@ -18,6 +18,7 @@ export const messages = {
   "email.place.inbox": "กล่องจดหมายเข้า",
   "email.place.unread": "ยังไม่ได้อ่าน",
   "email.place.starred": "ติดดาว",
+  "email.place.drafts": "ฉบับร่าง",
   "email.place.sent": "ส่งแล้ว",
   "email.place.archive": "เก็บถาวร",
   "email.place.folder": "โฟลเดอร์",
@@ -146,6 +147,9 @@ export const messages = {
   "email.compose.cleanFailed": "ไม่สามารถเกลาข้อความที่พูดได้",
   "email.compose.send": "ส่ง",
   "email.compose.sent": "ส่งแล้ว",
+  "email.compose.saving": "กำลังบันทึก…",
+  "email.compose.saved": "บันทึกฉบับร่างแล้ว",
+  "email.compose.saveFailed": "บันทึกฉบับร่างไม่สำเร็จ",
   "email.compose.failed": "ส่งอีเมลไม่สำเร็จ",
 
   "email.connect.title": "เชื่อมต่อบัญชีอีเมล",

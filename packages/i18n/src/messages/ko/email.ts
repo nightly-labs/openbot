@@ -18,6 +18,7 @@ export const messages = {
   "email.place.inbox": "받은편지함",
   "email.place.unread": "읽지 않음",
   "email.place.starred": "별표",
+  "email.place.drafts": "임시보관함",
   "email.place.sent": "보낸편지함",
   "email.place.archive": "보관함",
   "email.place.folder": "폴더",
@@ -149,6 +150,9 @@ export const messages = {
   "email.compose.cleanFailed": "음성 입력을 다듬지 못했습니다.",
   "email.compose.send": "보내기",
   "email.compose.sent": "보냈어요",
+  "email.compose.saving": "저장 중…",
+  "email.compose.saved": "임시저장됨",
+  "email.compose.saveFailed": "임시저장 실패",
   "email.compose.failed": "이메일을 보낼 수 없어요.",
 
   "email.connect.title": "이메일 계정 연결",

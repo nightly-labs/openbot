@@ -7,6 +7,9 @@ import type {
   EmailChange,
   EmailDetectInput,
   EmailDetectResult,
+  EmailDraftInput,
+  EmailDraftRef,
+  EmailDraftResult,
   EmailEnhanceInput,
   EmailEnhanceResult,
   EmailListInput,
@@ -34,6 +37,8 @@ export interface EmailHost {
   thread(input: EmailThreadInput): Promise<EmailThread>;
   apply(change: EmailChange): Promise<EmailApplyResult>;
   send(input: EmailSendInput): Promise<EmailSendResult>;
+  saveDraft(input: EmailDraftInput): Promise<EmailDraftResult>;
+  deleteDraft(input: EmailDraftRef): Promise<EmailSendResult>;
   enhance(input: EmailEnhanceInput): Promise<EmailEnhanceResult>;
   openUrl(url: string): void;
   onChanged(listener: (cause: EmailChangeCause) => void): () => void;
@@ -53,6 +58,8 @@ export function desktopEmailHost(serverId: string): EmailHost {
     thread: (input) => api().thread(input, serverId),
     apply: (change) => api().apply(change, serverId),
     send: (input) => api().send(input, serverId),
+    saveDraft: (input) => api().saveDraft(input, serverId),
+    deleteDraft: (input) => api().deleteDraft(input, serverId),
     enhance: (input) => api().enhance(input, serverId),
     openUrl: (url) => void appPort().openUrl(url),
     onChanged(listener) {

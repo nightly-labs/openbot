@@ -7,6 +7,9 @@ import type {
   EmailChange,
   EmailDetectInput,
   EmailDetectResult,
+  EmailDraftInput,
+  EmailDraftRef,
+  EmailDraftResult,
   EmailEnhanceInput,
   EmailEnhanceResult,
   EmailListInput,
@@ -40,6 +43,8 @@ export interface EmailOperations {
   thread(input: EmailThreadInput): Effect.Effect<EmailThread, EmailError>;
   apply(change: EmailChange): Effect.Effect<EmailApplyResult, EmailError>;
   send(input: EmailSendInput): Effect.Effect<EmailSendResult, EmailError>;
+  saveDraft(input: EmailDraftInput): Effect.Effect<EmailDraftResult, EmailError>;
+  deleteDraft(input: EmailDraftRef): Effect.Effect<EmailSendResult, EmailError>;
   enhance(input: EmailEnhanceInput): Effect.Effect<EmailEnhanceResult, EmailError>;
 }
 

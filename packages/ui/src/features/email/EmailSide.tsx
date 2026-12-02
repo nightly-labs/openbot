@@ -9,6 +9,7 @@ import {
   ContextMenu,
   DropdownMenu,
   Ellipsis,
+  FilePen,
   Folder,
   FolderPlus,
   IconButton,
@@ -509,11 +510,12 @@ const PLACE_ICONS: Record<EmailSystemPlace, () => JSX.Element> = {
   inbox: () => <Inbox aria-hidden="true" />,
   unread: () => <Mail aria-hidden="true" />,
   starred: () => <Star aria-hidden="true" />,
+  drafts: () => <FilePen aria-hidden="true" />,
   sent: () => <Send aria-hidden="true" />,
   archive: () => <Archive aria-hidden="true" />,
 };
 
-const SIDE_PLACES: EmailSystemPlace[] = ["inbox", "unread", "starred", "sent", "archive"];
+const SIDE_PLACES: EmailSystemPlace[] = ["inbox", "unread", "starred", "drafts", "sent", "archive"];
 
 const READABLE_PLACES: ReadonlySet<EmailSystemPlace> = new Set(["inbox", "unread"]);
 
@@ -553,8 +555,11 @@ export function EmailSide(props: {
 }) {
   const { t } = useText();
   const view = props.view;
-  const countOf = (place: EmailSystemPlace) =>
-    place === "inbox" || place === "unread" ? view.inboxUnread() : undefined;
+  const countOf = (place: EmailSystemPlace) => {
+    if (place === "drafts") return view.draftCount();
+    return place === "inbox" || place === "unread" ? view.inboxUnread() : undefined;
+  };
+  const sidePlaces = () => SIDE_PLACES.filter((place) => place !== "drafts" || view.model.drafts);
   return (
     <nav id="email-side" class="email-side" aria-label={t("email.side.label")}>
       <PanelResizer
@@ -583,7 +588,7 @@ export function EmailSide(props: {
           </li>
         </ul>
         <ul class="email-side-list">
-          <For each={SIDE_PLACES}>
+          <For each={sidePlaces()}>
             {(place) => (
               <li>
                 <PlaceRow view={view} place={place} count={countOf(place)} />

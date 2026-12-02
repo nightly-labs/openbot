@@ -2,6 +2,7 @@ import {
   EMAIL_LIMITS,
   type EmailApplyResult,
   type EmailChange,
+  type EmailDraftRef,
   type EmailErrorCode,
   type EmailFolder,
   type EmailListInput,
@@ -30,6 +31,7 @@ import {
 } from "@openbot/ui/features/email/email-model";
 import { useText } from "@openbot/ui/text";
 import { createStore, flush, onCleanup, reconcile, snapshot } from "solid-js";
+import { createDraftSlots } from "./email-draft-slots";
 import type { EmailChangeCause, EmailHost } from "./email-port";
 
 const CHANGE_DELAY_MS = 200;
@@ -112,6 +114,7 @@ interface OverviewEdit {
 
 interface QueuedSend {
   input: EmailSendInput;
+  draft: Promise<EmailDraftRef | null>;
   restore: () => void;
   timer: ReturnType<typeof setTimeout> | undefined;
   toastId: string | number | undefined;
@@ -255,7 +258,12 @@ function restoredData(memory: EmailMemory | undefined): EmailData {
   return { ...structuredClone(memory.data), loading: false, failed: false, threadLoading: false };
 }
 
-export function createEmailController(host: EmailHost, canManage: () => boolean, serverId: string): EmailModel {
+export function createEmailController(
+  host: EmailHost,
+  canManage: () => boolean,
+  serverId: string,
+  drafts: () => boolean,
+): EmailModel {
   const { t, errorMessage } = useText();
   const memory = savedMemory(host, serverId);
   const [data, setData] = createStore<EmailData>(restoredData(memory));
@@ -278,6 +286,12 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
   let disposed = false;
   let changeTimer: ReturnType<typeof setTimeout> | undefined;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  const draftSlots = createDraftSlots(host, forgetDraftThreads);
+
+  function forgetDraftThreads(key: string): void {
+    threads.delete(key);
+    for (const [cached, entry] of threads) if (entry.messages.some((message) => message.draft)) threads.delete(cached);
+  }
 
   const item = (key: string) => snapshot(data.threads).find((entry) => entry.key === key);
   const folderName = (accountId: string, path: string) => folderLabel(data.overview, accountId, path) || path;
@@ -627,8 +641,13 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
       toast.error(t("email.compose.failed"), description === undefined ? {} : { description });
       if (!disposed) entry.restore();
     };
-    void host
-      .send(entry.input)
+    void entry.draft
+      .then((draft) => {
+        if (draft === null) return host.send(entry.input);
+        if (draft.accountId === entry.input.accountId) return host.send({ ...entry.input, draft: draft.ref });
+        draftSlots.remove(draft);
+        return host.send(entry.input);
+      })
       .then((result) => {
         if (!result.ok) undelivered(t(EMAIL_ERROR_KEYS[result.error]));
         else if (!disposed) scheduleRefresh();
@@ -640,8 +659,19 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
     for (const entry of [...queuedSends]) deliver(entry);
   }
 
-  function queueSend(input: EmailSendInput, restore: () => void): void {
-    const entry: QueuedSend = { input: plainSendInput(input), restore, timer: undefined, toastId: undefined };
+  function queueSend(input: EmailSendInput, restore: () => void, slot: string | undefined): void {
+    const draft = slot === undefined ? Promise.resolve(null) : draftSlots.detach(slot);
+    const restoreWithDraft = () => {
+      if (slot !== undefined) draftSlots.reattach(slot, draft);
+      restore();
+    };
+    const entry: QueuedSend = {
+      input: plainSendInput(input),
+      draft,
+      restore: restoreWithDraft,
+      timer: undefined,
+      toastId: undefined,
+    };
     queuedSends.add(entry);
     entry.toastId = toast(t("email.compose.sent"), {
       duration: UNDO_SEND_MS,
@@ -650,18 +680,22 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
         onClick: () => {
           if (!queuedSends.delete(entry)) return;
           clearTimeout(entry.timer);
-          restore();
+          entry.restore();
         },
       },
     });
     entry.timer = setTimeout(() => deliver(entry), UNDO_SEND_MS);
   }
 
-  const stop = host.onChanged(changed);
-  window.addEventListener("pagehide", deliverAll);
-  onCleanup(() => {
-    window.removeEventListener("pagehide", deliverAll);
+  const leavePage = () => {
+    draftSlots.flushAll();
     deliverAll();
+  };
+  const stop = host.onChanged(changed);
+  window.addEventListener("pagehide", leavePage);
+  onCleanup(() => {
+    window.removeEventListener("pagehide", leavePage);
+    leavePage();
     disposed = true;
     clearTimeout(changeTimer);
     clearTimeout(searchTimer);
@@ -867,7 +901,7 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
     if (running && !fresh) return running;
     const refs = snapshot(target.refs);
     const request = host
-      .thread({ accountId: target.accountId, refs })
+      .thread(drafts() ? { accountId: target.accountId, refs, drafts: true } : { accountId: target.accountId, refs })
       .then((thread) => {
         remember(threads, key, { refs: refsId(refs), at: Date.now(), messages: thread.messages }, THREAD_CACHE_SIZE);
         return thread.messages;
@@ -1221,9 +1255,21 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
         return false;
       }
     },
-    send(input, restore) {
-      queueSend(input, restore);
+    send(input, restore, draft) {
+      queueSend(input, restore, draft);
     },
+    get drafts() {
+      return drafts();
+    },
+    draftStatus: (draft) => draftSlots.status(draft),
+    saveDraft(draft, content) {
+      if (drafts()) draftSlots.save(draft, content);
+    },
+    adoptDraft(draft, accountId, ref) {
+      draftSlots.adopt(draft, { accountId, ref: { folderPath: ref.folderPath, uid: ref.uid } });
+    },
+    discardDraft: (draft) => draftSlots.discard(draft),
+    closeDraft: (draft) => draftSlots.close(draft),
     openUrl(url) {
       host.openUrl(url);
     },

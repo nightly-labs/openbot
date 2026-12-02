@@ -195,6 +195,28 @@ before the host answers.
   mail goes at once. A failure shows an error toast and puts the draft back when the page is still
   open.
 
+## Drafts
+
+Drafts stay in the IMAP Drafts folder of the account. OpenBot keeps no copy in SQLite.
+
+- The Drafts folder is the folder with the `\Drafts` role. Else it is a top-level or `INBOX` child
+  folder named `Drafts` or `Draft` (`emailDraftsFolder` in `packages/contracts`). When there is none,
+  the first save makes `Drafts`.
+- `email:save-draft` APPENDs the draft with `\Draft` and `\Seen`. With `replaces`, it APPENDs the new
+  copy first, then deletes the old one. The new copy keeps the Message-ID of the old one, and the
+  reply headers of the old one when `replyTo` is `null`. It returns the new ref. When the old draft is
+  gone, it returns `missing`, and the next save makes a new draft.
+- `email:delete-draft` deletes a draft. A send with `draft` deletes that draft after the server
+  accepts the mail.
+- The composer and the reply box save 1.5 s after the last change, and at once when they close or the
+  page unloads (`src/renderer/src/features/email/email-draft-slots.ts`). Each composer has one slot.
+  A save waits for the previous save of its slot, so only the newest content stays. A composer with
+  no recipient, subject or text deletes its draft. The composer shows "Saving…", "Draft saved" or
+  "Draft not saved". Discard deletes the draft.
+- Undo send puts the draft back in its slot, and the next change saves it again.
+- A thread view hides its own reply draft and puts its text in the reply box. The Drafts place opens a
+  draft in the composer, where the user can change and send it.
+
 ## Provider differences
 
 | Topic | Rule |
@@ -210,6 +232,10 @@ Capability `email-v1`. An owner or admin detects, adds, changes and removes the 
 shared team inbox. `email-changed` goes to each member client that has the capability. A list or a
 thread that is larger than one WebRTC frame loses its oldest part, and the list `next` cursor moves
 with it.
+
+Drafts need the capability `email-drafts-v1` (`/v1/email/save-draft` and `/v1/email/delete-draft`, every
+member). Without it the client shows no Drafts place and does not save drafts, and the Drafts folder
+shows as a plain folder.
 
 ## Dictation
 
@@ -250,5 +276,8 @@ line.
 - `scripts/email-optimistic-smoke.ts` drives the running dev app (`CDP_PORT`): send, undo send,
   the unread count, archive and undo archive. It measures each reaction against a 400 ms limit and
   writes `.openbot-build/email-optimistic-smoke/report.json`.
+- `scripts/email-drafts-smoke.ts` drives the running dev app (`CDP_PORT`): new email and reply
+  autosave, the Drafts place, discard, undo send, send and a reload with a pending change. It reads
+  each stored draft over IMAP and writes `.openbot-build/email-drafts-smoke/report.json`.
 - `scripts/team-api-routes-e2e.ts` tests the host route.
 - `src/main/email/email-account-store-redaction.test.ts` tests password redaction.
