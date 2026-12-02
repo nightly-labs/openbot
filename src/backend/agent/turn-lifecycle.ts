@@ -3831,6 +3831,7 @@ export class TurnLifecycle {
     item: ThreadItem,
     completed: boolean,
   ) {
+    if (!completed && this.#endedTurns.has(turnId)) return;
     const usage = completed ? toolUsage(item) : null;
     if (usage) this.#hooks.emitToolUsage({ ...usage, agentId, turnId });
     if (yield* this.#images.handleItem(agentId, threadId, turnId, item, completed)) return;
@@ -3868,7 +3869,6 @@ export class TurnLifecycle {
       return;
     }
     if (item.type !== "agentMessage" || !isString(item.id)) return;
-    if (!completed && this.#endedTurns.has(turnId)) return;
     const snapshot = this.#conversation.ensureSnapshot(agentId, threadId);
     let message = snapshot.messages.find((candidate) => candidate.id === item.id);
     if (!message) {

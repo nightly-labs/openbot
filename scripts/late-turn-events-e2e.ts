@@ -51,6 +51,8 @@ const runTurn = (threadId, turnId) => {
     const late = { type: "agentMessage", id: "late-" + turnId, text: "", phase: "final_answer" };
     write({ method: "item/started", params: { threadId, turnId, item: late } });
     write({ method: "item/agentMessage/delta", params: { threadId, turnId, itemId: late.id, delta: "Half a late" } });
+    const image = { type: "imageGeneration", id: "image-" + turnId, status: "inProgress", prompt: "A cat" };
+    write({ method: "item/started", params: { threadId, turnId, item: image } });
     const final = { type: "agentMessage", id: "final-" + turnId, text: "Late final.", phase: "final_answer" };
     write({ method: "item/completed", params: { threadId, turnId, item: final } });
   }, 200);
