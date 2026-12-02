@@ -451,6 +451,7 @@ export const messages = {
   "chat.errorStatus.deleteMessage": "無法刪除訊息",
   "chat.errorStatus.send": "無法傳送訊息",
   "chat.send.failed": "未傳送",
+  "chat.send.connectionLost": "與伺服器的連線已斷開。選擇「重試」再次傳送。",
   "chat.send.unconfirmed": "未確認成功。請先檢查對話，再決定是否重發。",
   "chat.send.edit": "編輯",
   "chat.send.dismiss": "關閉",

@@ -51,6 +51,7 @@ import { HOST_APPEARANCE_CAPABILITY, type ServerAppearance } from "@openbot/cont
 import { HOST_RESTART_CAPABILITY } from "@openbot/contracts/team-protocol/host-restart-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import { sourceText } from "@openbot/i18n/source";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
 import { createHostPresenceRouter } from "@openbot/team-client/account-live-presence";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
@@ -2108,7 +2109,7 @@ export function createWebWorkspace(
     attachmentDraftIds: string[],
     replyToMessageId: string | null = null,
     clientMessageId?: string,
-  ): Promise<{ messageId: string } | { error: string }> {
+  ): Promise<{ messageId: string } | { error: string; connectionDrop?: true }> {
     const { t, errorMessage } = currentText();
     if (state.status !== "online") return { error: t("chat.errorStatus.send") };
     if (text.length > INPUT_LIMITS.messageText) return { error: t("webClient.error.messageTooLong") };
@@ -2117,7 +2118,10 @@ export function createWebWorkspace(
     try {
       messageId = await runtime.send(id, text, attachmentDraftIds, replyToMessageId, clientMessageId);
     } catch (error) {
-      return { error: errorMessage(error, t("webClient.error.deliveryUnconfirmed")) };
+      const message = errorMessage(error, t("webClient.error.deliveryUnconfirmed"));
+      return error instanceof Error && error.message === sourceText("error.remote.serverDisconnected")
+        ? { error: message, connectionDrop: true }
+        : { error: message };
     }
     if (current === generation && !disposed)
       refresh().catch((error: unknown) => {

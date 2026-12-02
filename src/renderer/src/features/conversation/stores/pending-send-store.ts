@@ -27,11 +27,27 @@ export interface PendingSend {
 
 export type DeliverPendingSend = (send: PendingSend) => Promise<SendMessageResult>;
 
+export interface PendingSendDelivery {
+  deliver: DeliverPendingSend;
+  online: () => boolean;
+  onFailed: () => void;
+}
+
 const RETRY_WINDOW_MS = 12 * 60 * 60 * 1000;
 
 const START_GRACE_MS = 3000;
 
 const QUEUED_REVEAL_MS = 400;
+
+const CONNECTION_RETRY_FIRST_MS = 1_000;
+
+const CONNECTION_RETRY_MAX_MS = 16_000;
+
+const CONNECTION_RETRY_LIMIT = 6;
+
+function connectionRetryDelay(attempt: number): number {
+  return Math.min(CONNECTION_RETRY_FIRST_MS * 2 ** attempt, CONNECTION_RETRY_MAX_MS);
+}
 
 export function pendingSendRetrySafe(send: PendingSend, now = Date.now()): boolean {
   return send.retrySafe && now - Date.parse(send.createdAt) < RETRY_WINDOW_MS;
@@ -40,7 +56,9 @@ export function pendingSendRetrySafe(send: PendingSend, now = Date.now()): boole
 export function createPendingSendStore() {
   const queues = new Map<string, PendingSend[]>();
   const [sends, setSends] = createStore<Record<string, PendingSend[]>>({});
-  const deliverers = new Map<string, DeliverPendingSend>();
+  const deliverers = new Map<string, PendingSendDelivery>();
+  const connectionRetries = new Map<string, number>();
+  const connectionTimers = new Map<string, number>();
 
   function publish(key: string): void {
     const queue = (queues.get(key) ?? []).map((send) => ({ ...send }));
@@ -56,13 +74,14 @@ export function createPendingSendStore() {
     const queue = queues.get(key) ?? [];
     if (queue.some((send) => send.state === "sending")) return;
     const next = queue.find((send) => send.state !== "sent");
-    const deliver = next ? deliverers.get(next.clientMessageId) : undefined;
-    if (next?.state !== "waiting" || !deliver) return;
+    const delivery = next ? deliverers.get(next.clientMessageId) : undefined;
+    if (next?.state !== "waiting" || !delivery || connectionTimers.has(next.clientMessageId)) return;
     next.state = "sending";
     next.error = null;
     next.errorReference = null;
     publish(key);
-    void deliver({ ...next })
+    void delivery
+      .deliver({ ...next })
       .catch((error: unknown) => {
         const { t, errorDetails } = currentText();
         const fallback = t("chat.send.failed");
@@ -73,6 +92,7 @@ export function createPendingSendStore() {
         if (find(key, next.clientMessageId) !== next) return;
         if ("messageId" in result) {
           deliverers.delete(next.clientMessageId);
+          connectionRetries.delete(next.clientMessageId);
           next.state = "sent";
           next.messageId = result.messageId;
           next.starting = !next.queued;
@@ -85,21 +105,58 @@ export function createPendingSendStore() {
         } else if ("unconfirmed" in result) {
           next.state = "failed";
           next.retrySafe = false;
+          delivery.onFailed();
+        } else if ("connectionDrop" in result && result.connectionDrop && pendingSendRetrySafe(next)) {
+          if (!waitForConnection(key, next)) failAfterConnectionDrop(next);
         } else {
           next.state = "failed";
           next.error = result.error;
           next.errorReference = result.reference ?? null;
+          delivery.onFailed();
         }
         publish(key);
         pump(key);
       });
   }
 
+  function waitForConnection(key: string, send: PendingSend): boolean {
+    const id = send.clientMessageId;
+    const attempt = connectionRetries.get(id) ?? 0;
+    if (attempt >= CONNECTION_RETRY_LIMIT) return false;
+    connectionRetries.set(id, attempt + 1);
+    send.state = "waiting";
+    connectionTimers.set(
+      id,
+      window.setTimeout(() => {
+        connectionTimers.delete(id);
+        if (find(key, id) !== send || send.state !== "waiting") return;
+        if (!deliverers.get(id)?.online() && !waitForConnection(key, send)) failAfterConnectionDrop(send);
+        publish(key);
+        pump(key);
+      }, connectionRetryDelay(attempt)),
+    );
+    return true;
+  }
+
+  function failAfterConnectionDrop(send: PendingSend): void {
+    connectionRetries.delete(send.clientMessageId);
+    send.state = "failed";
+    send.error = currentText().t("chat.send.connectionLost");
+    send.errorReference = null;
+    deliverers.get(send.clientMessageId)?.onFailed();
+  }
+
+  function stopConnectionWait(clientMessageId: string): void {
+    window.clearTimeout(connectionTimers.get(clientMessageId));
+    connectionTimers.delete(clientMessageId);
+    connectionRetries.delete(clientMessageId);
+  }
+
   function add(
     target: ConversationTarget,
     input: Pick<PendingSend, "draft" | "text" | "retrySafe"> &
       Partial<Pick<PendingSend, "voiceRecordingDraftId" | "queued">>,
-    deliver: DeliverPendingSend,
+    delivery: PendingSendDelivery,
   ): void {
     const key = composerDraftKey(target);
     const send: PendingSend = {
@@ -115,7 +172,7 @@ export function createPendingSendStore() {
       error: null,
       errorReference: null,
     };
-    deliverers.set(send.clientMessageId, deliver);
+    deliverers.set(send.clientMessageId, delivery);
     queues.set(key, [...(queues.get(key) ?? []), send]);
     if (send.queued)
       window.setTimeout(() => {
@@ -148,6 +205,7 @@ export function createPendingSendStore() {
     const send = find(key, clientMessageId);
     if (send?.state !== "failed") return undefined;
     deliverers.delete(clientMessageId);
+    stopConnectionWait(clientMessageId);
     queues.set(
       key,
       (queues.get(key) ?? []).filter((item) => item !== send),

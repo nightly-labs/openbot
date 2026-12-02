@@ -451,6 +451,7 @@ export const messages = defineMessages("chat", {
   "chat.errorStatus.deleteMessage": "Could not delete the message",
   "chat.errorStatus.send": "Could not send the message",
   "chat.send.failed": "Not sent",
+  "chat.send.connectionLost": "The connection to the server stopped. Select Retry to send it again.",
   "chat.send.unconfirmed": "Not confirmed. Check the chat before you send it again.",
   "chat.send.edit": "Edit",
   "chat.send.dismiss": "Dismiss",
