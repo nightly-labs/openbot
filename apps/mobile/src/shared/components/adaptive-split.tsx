@@ -1,11 +1,13 @@
 import { isRunningInExpoGo } from "expo";
-import { createContext, type ReactNode, use, useEffect, useMemo, useRef } from "react";
+import { useThemeColor } from "heroui-native/hooks";
+import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import { type AccessibilityActionEvent, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   Easing,
   Extrapolation,
   interpolate,
+  LayoutAnimationConfig,
   ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
@@ -15,6 +17,7 @@ import Animated, {
 import { ReservedRegionsProvider, useReservedRegions } from "react-native-reserved-regions";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
+import { isAndroid } from "@/shared/lib/platform";
 import { type SplitPaneMode, setSplitPanePreference, useSplitPanePreference } from "@/shared/lib/split-pane-preference";
 import { END_X } from "@/shared/lib/text-direction";
 
@@ -88,6 +91,7 @@ function modeAt(paneWidth: number, railWidth: number): SplitPaneMode {
 
 interface SplitColumnsProps {
   enabled: boolean;
+  compactKey: string | null;
   pane: ReactNode;
   resizeLabel: string;
   children: ReactNode;
@@ -101,12 +105,22 @@ function FoldSplitColumns(props: SplitColumnsProps) {
   return <SplitColumns {...props} fold={fold} />;
 }
 
-function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColumnsProps & { fold: Fold | null }) {
+function SplitColumns({
+  enabled,
+  compactKey,
+  pane,
+  resizeLabel,
+  children,
+  fold,
+}: SplitColumnsProps & { fold: Fold | null }) {
   const { width } = useWindowDimensions();
   const windowInsets = useSafeAreaInsets();
   const preference = useSplitPanePreference();
+  const [releasedKey, setReleasedKey] = useState<string | null>(null);
+  const compactHeld = compactKey !== null && compactKey !== releasedKey;
+  const shownMode = compactHeld ? "rail" : preference.mode;
   const railWidth = PANE_RAIL_WIDTH + windowInsets.left;
-  const split = enabled ? splitFor(width, fold, preference.mode, preference.width, windowInsets.left) : null;
+  const split = enabled ? splitFor(width, fold, shownMode, preference.width, windowInsets.left) : null;
   const splitShown = split !== null;
   const paneWidth = split?.paneWidth ?? 0;
   const listWidth = split?.listWidth ?? 0;
@@ -118,10 +132,13 @@ function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColum
   const dragStart = useSharedValue(0);
   const dragging = useSharedValue(false);
   const lastPreference = useRef(preference);
+  const lastCompactHeld = useRef(compactHeld);
   const settledOnUI = useRef<number | null>(null);
   useEffect(() => {
-    const chosen = lastPreference.current !== preference;
+    if (!splitShown) return;
+    const chosen = lastPreference.current !== preference || lastCompactHeld.current !== compactHeld;
     lastPreference.current = preference;
+    lastCompactHeld.current = compactHeld;
     const animating = settledOnUI.current === paneWidth;
     settledOnUI.current = null;
     if (chosen && animating) return;
@@ -130,12 +147,17 @@ function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColum
         ? withTiming(paneWidth, { duration: 280, easing: PANE_EASE, reduceMotion: ReduceMotion.System })
         : paneWidth,
     );
-  }, [paneWidth, preference, shownWidth]);
+  }, [splitShown, paneWidth, preference, compactHeld, shownWidth]);
+
+  const choose = (change: { mode?: SplitPaneMode; width?: number | null }) => {
+    if (compactHeld && change.mode === "list") setReleasedKey(compactKey);
+    setSplitPanePreference(change);
+  };
 
   const commit = (next: SplitPaneMode, nextWidth: number | null, target: number) => {
     const changed = next !== mode || nextWidth !== preference.width;
     settledOnUI.current = changed ? target : null;
-    if (changed) setSplitPanePreference({ mode: next, width: nextWidth });
+    if (changed) choose({ mode: next, width: nextWidth });
   };
 
   const foldX = fold ? fold.x : null;
@@ -168,7 +190,7 @@ function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColum
   const onResizeAction = (event: AccessibilityActionEvent) => {
     const wider = event.nativeEvent.actionName === "increment";
     if (mode === "rail") {
-      if (wider) setSplitPanePreference({ mode: "list" });
+      if (wider) choose({ mode: "list" });
       return;
     }
     if (fold) {
@@ -190,13 +212,16 @@ function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColum
     () => (splitShown ? { mode, paneWidth, listWidth, foldWidth, detailWidth: width - paneWidth - foldWidth } : null),
     [splitShown, mode, paneWidth, listWidth, foldWidth, width],
   );
+  const detailBounds = heldDetailBounds(splitValue, width);
 
   return (
     <SplitLayoutContext value={splitValue}>
       {splitShown ? (
         <Animated.View key="pane" style={[styles.clip, paneStyle]}>
           <SplitPaneMotionContext value={motion}>
-            <SafeAreaProvider style={styles.column}>{pane}</SafeAreaProvider>
+            <SafeAreaProvider style={styles.column}>
+              <LayoutAnimationConfig skipEntering>{pane}</LayoutAnimationConfig>
+            </SafeAreaProvider>
           </SplitPaneMotionContext>
         </Animated.View>
       ) : null}
@@ -207,7 +232,7 @@ function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColum
           style={{ width: foldWidth > 0 ? foldWidth : StyleSheet.hairlineWidth }}
         />
       ) : null}
-      <View key="detail" style={styles.column}>
+      <View key="detail" style={[styles.column, detailBounds]}>
         <ColumnWidthContext value={splitValue?.detailWidth ?? null}>
           <SafeAreaProvider style={styles.column}>{children}</SafeAreaProvider>
         </ColumnWidthContext>
@@ -228,6 +253,13 @@ function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColum
       ) : null}
     </SplitLayoutContext>
   );
+}
+
+function heldDetailBounds(split: SplitLayout | null, windowWidth: number) {
+  if (!isAndroid) return null;
+  if (!split) return { maxWidth: windowWidth };
+  const divider = Math.max(split.foldWidth, StyleSheet.hairlineWidth);
+  return { minWidth: Math.min(DETAIL_MIN_WIDTH, split.detailWidth) - divider };
 }
 
 export function SplitPaneLayers({ list, rail }: { list: ReactNode; rail: ReactNode }) {
@@ -276,27 +308,31 @@ export function SplitPaneLayers({ list, rail }: { list: ReactNode; rail: ReactNo
 
 export function AdaptiveSplit({
   enabled,
+  compactKey,
   pane,
   resizeLabel,
   children,
 }: {
   enabled: boolean;
+  compactKey: string | null;
   pane: ReactNode;
   resizeLabel: string;
   children: ReactNode;
 }) {
+  const background = useThemeColor("background");
+  const rowStyle = isAndroid ? [styles.row, styles.heldRow, { backgroundColor: background }] : styles.row;
   if (isRunningInExpoGo()) {
     return (
-      <View style={styles.row}>
-        <SplitColumns enabled={enabled} pane={pane} resizeLabel={resizeLabel} fold={null}>
+      <View style={rowStyle}>
+        <SplitColumns enabled={enabled} compactKey={compactKey} pane={pane} resizeLabel={resizeLabel} fold={null}>
           {children}
         </SplitColumns>
       </View>
     );
   }
   return (
-    <ReservedRegionsProvider style={styles.row}>
-      <FoldSplitColumns enabled={enabled} pane={pane} resizeLabel={resizeLabel}>
+    <ReservedRegionsProvider style={rowStyle}>
+      <FoldSplitColumns enabled={enabled} compactKey={compactKey} pane={pane} resizeLabel={resizeLabel}>
         {children}
       </FoldSplitColumns>
     </ReservedRegionsProvider>
@@ -316,5 +352,6 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   layer: { bottom: 0, left: 0, position: "absolute", top: 0 },
+  heldRow: { justifyContent: "flex-end" },
   row: { flex: 1, flexDirection: "row" },
 });

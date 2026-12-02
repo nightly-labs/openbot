@@ -13,7 +13,7 @@ import type { TeamApiInstanceTransfer } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readBinary, readJson, requireAdmin, stringField } from "./request-helpers";
-import { answer } from "./route-agent-import";
+import { answer, previewForClient } from "./route-agent-import";
 import { sendFile } from "./route-files";
 
 const ROUTES: ReadonlySet<string> = new Set([
@@ -72,7 +72,11 @@ export async function routeInstanceTransferChunks(
     }
     case INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadFinish: {
       const uploadId = stringField(await readJson(request), "uploadId");
-      return json(200, await answer(() => runCauseEffect(chunks.finishUpload(uploadId, member.id)), 400));
+      const preview = await answer(() => runCauseEffect(chunks.finishUpload(uploadId, member.id)), 400);
+      return json(
+        200,
+        await previewForClient(preview, capabilities, (token) => instanceTransfer.discard(token, member.id)),
+      );
     }
     case INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadAbort:
       await runCauseEffect(chunks.abortUpload(stringField(await readJson(request), "uploadId"), member.id));

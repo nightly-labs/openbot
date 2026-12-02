@@ -478,7 +478,7 @@ export const messages = {
   "sitePage.site.plugins.summary": "Apps und Fähigkeiten, die ein Agent nutzen kann.",
   "sitePage.site.plugins.index": "Plugins ansehen",
   "sitePage.site.resources": "Ressourcen",
-  "sitePage.site.resources.summary": "Der Quellcode von OpenBot ist offen.",
+  "sitePage.site.resources.summary": "Der Quellcode von OpenBot ist auf GitHub verfügbar.",
   "sitePage.site.sourceCode": "Quellcode",
   "sitePage.site.download.description": "macOS, Windows und Linux",
   "sitePage.site.changelog": "Changelog",

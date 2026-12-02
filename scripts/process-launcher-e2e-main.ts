@@ -4,6 +4,7 @@ import { performance } from "node:perf_hooks";
 import { app } from "electron";
 import type { LaunchedProcess, ProcessLaunchOptions } from "../src/backend/process-launch";
 import { forkProcessLauncherHost, ProcessLauncher, type ProcessLauncherHost } from "../src/main/process-launcher";
+import { runOutputCases } from "./process-launcher-e2e-output";
 
 const reportPath = process.env.PROCESS_LAUNCHER_E2E_REPORT ?? "";
 const hostPath = process.env.PROCESS_LAUNCHER_E2E_HOST ?? "";
@@ -142,6 +143,8 @@ async function run() {
   fallbackChild.stdin.end("fallback");
   const fallback = await fallbackDone;
 
+  const output = await runOutputCases(launcher.launch, failingLauncher.launch);
+
   const launcherTiming = await measureSpawns(launcher.launch);
   const directTiming = await measureSpawns(directSpawn);
 
@@ -163,6 +166,7 @@ async function run() {
         hostLoss,
         afterHostLoss,
         fallback,
+        output,
         timing: { launcher: launcherTiming, direct: directTiming },
       },
       null,

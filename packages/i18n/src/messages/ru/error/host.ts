@@ -26,6 +26,7 @@ export const messages = {
   "error.host.timezoneInvalid": "Этот часовой пояс неизвестен.",
   "error.host.signalHomeUnknown": "Этот сервер Signal недоступен.",
   "error.host.turnLimitInvalid": "Это ограничение потоков недопустимо.",
+  "error.host.agentLimitInvalid": "Это ограничение числа агентов недопустимо.",
   "error.host.maintenanceInterrupted":
     "Обслуживание хоста прервано. Проверьте приложение и сбросьте состояние хоста, прежде чем повторять.",
   "error.host.updateFailed":

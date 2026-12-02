@@ -104,19 +104,7 @@ export const messages = {
   "mobile.server.hosted.intro.title": "Vos agents, toujours actifs",
   "mobile.server.hosted.intro.description":
     "Un serveur cloud exécute vos agents et vos routines lorsque votre ordinateur est éteint. OpenBot le configure et le maintient en marche.",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.steps.title": "Ajoutez-le sur votre ordinateur",
-  "mobile.server.hosted.steps.open": "Ouvrez OpenBot sur votre ordinateur.",
-  "mobile.server.hosted.steps.settings": "Allez dans Réglages → Serveurs hébergés.",
-  "mobile.server.hosted.steps.add": "Sélectionnez « Ajouter un serveur » et choisissez une offre.",
-  "mobile.server.hosted.plansToggle": "Ce que comprend chaque offre",
-  "mobile.server.hosted.computer.add": "Ajouter un serveur cloud",
-  "mobile.server.hosted.computer.addHint":
-    "Dans OpenBot, ouvrez Réglages → Serveurs hébergés et sélectionnez « Ajouter un serveur ».",
-  "mobile.server.hosted.computer.change": "Changer d’offre",
-  "mobile.server.hosted.computer.changeHint": "Dans OpenBot, ouvrez Réglages → Facturation.",
   "mobile.server.hosted.yourServers": "Vos serveurs",
-  "mobile.server.hosted.currentPlan": "Votre offre",
   "mobile.server.hosted.soldOut": "Épuisé",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Se termine le {date}",
@@ -124,6 +112,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "Paiement en attente",
   "mobile.server.hosted.state.setup": "Configuration en cours",
   "mobile.server.hosted.state.restoring": "Restauration des données",
+  "mobile.server.hosted.state.moving": "Déplacement",
   "mobile.server.hosted.state.starting": "Démarrage",
   "mobile.server.hosted.state.running": "En cours d’exécution",
   "mobile.server.hosted.state.stopped": "Arrêté",
@@ -549,6 +538,18 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "Le nombre de fils que chaque agent sans limite propre peut exécuter en même temps.",
   "mobile.server.settings.agentTaskLimitDefault": "Par défaut ({count})",
+  "mobile.server.settings.agentLimit": "Agents sur ce serveur",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "Le nombre d’agents que ce serveur peut avoir. Il en a {count} maintenant.",
+    other: "Le nombre d’agents que ce serveur peut avoir. Il en a {count} maintenant.",
+  },
+  "mobile.server.settings.agentLimitDefault": "Par défaut ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "Quand ce serveur a plus de {count} agents, les apps OpenBot qui ne sont pas à jour ne peuvent pas s’y connecter avant leur mise à jour.",
+  "mobile.server.settings.agentLimitLoadFailed": "Impossible de charger la limite d’agents de ce serveur.",
+  "mobile.server.settings.agentLimitSaveFailed": "Impossible d’enregistrer la limite d’agents. Réessayez.",
+  "mobile.server.settings.agentLimitUnsupported":
+    "Mettez à jour OpenBot sur ce serveur pour changer sa limite d’agents ici.",
   "mobile.server.settings.memoryLimit": "Souvenirs par agent",
   "mobile.server.settings.memoryLimitDescription": "Nombre de souvenirs que chaque agent de ce serveur peut conserver.",
   "mobile.server.settings.memoryLimitLoadFailed": "Impossible de charger la limite de souvenirs de ce serveur.",
@@ -948,7 +949,7 @@ export const messages = {
   "mobile.server.connectors.telegram.directDescription":
     "Chaque message de cette discussion va au Telegram Orchestrator.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "Le bot OpenBot n’est plus dans cette discussion. Déconnectez la discussion, puis ajoutez à nouveau le bot.",
+    "Le bot a été retiré, ou le groupe est devenu un supergroupe. Associez-le à nouveau avec « Associer une autre discussion ».",
   "mobile.server.connectors.telegram.helpRelay":
     "OpenBot sur {host} ne peut pas recevoir de messages Telegram. Sur {host}, connectez-vous, donnez un nom au serveur dans les Réglages du serveur et gardez OpenBot ouvert.",
   "mobile.server.connectors.telegram.helpError":
@@ -1431,6 +1432,9 @@ export const messages = {
   "mobile.server.planLimits.window.hours": { one: "{count} heure", other: "{count} heures" },
   "mobile.server.planLimits.window.minutes": "{minutes} min",
   "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "Total",
+  "mobile.server.planLimits.window.cursorModels": "Modèles Cursor",
+  "mobile.server.planLimits.window.otherModels": "Autres modèles",
   "mobile.server.settings.updates": "Mises à jour",
   "mobile.server.settings.updateAvailable": "Mise à jour disponible",
   "mobile.server.route.updates": "Mises à jour",

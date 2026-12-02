@@ -8,7 +8,8 @@ export const useShortcutAgent = create<{
   account: string | null;
   target: ShortcutTarget | null;
   saving: boolean;
-}>(() => ({ account: null, target: null, saving: false }));
+  failed: boolean;
+}>(() => ({ account: null, target: null, saving: false, failed: false }));
 
 function accountKey(apiUrl: string, userId: string): string {
   return `openbot.shortcut-agent.v1.${accountScope(apiUrl, userId)}`;
@@ -23,16 +24,24 @@ export async function loadShortcutAgent(apiUrl: string, userId: string): Promise
     if (isDynamicRecord(value) && isString(value.serverId) && isString(value.agentId))
       target = { serverId: value.serverId, agentId: value.agentId };
   } catch {}
-  if (useShortcutAgent.getState().account !== account) useShortcutAgent.setState({ account, target });
+  if (useShortcutAgent.getState().account !== account) useShortcutAgent.setState({ account, target, failed: false });
 }
 
 export async function saveShortcutAgent(apiUrl: string, userId: string, target: ShortcutTarget | null): Promise<void> {
   const account = accountKey(apiUrl, userId);
-  useShortcutAgent.setState({ account, target, saving: true });
+  const previous = useShortcutAgent.getState();
+  const before = previous.account === account ? previous.target : null;
+  useShortcutAgent.setState({ account, target, saving: true, failed: false });
   try {
     if (target) await SecureStore.setItemAsync(account, JSON.stringify(target));
     else await SecureStore.deleteItemAsync(account);
-  } finally {
     useShortcutAgent.setState({ saving: false });
+  } catch (error) {
+    if (useShortcutAgent.getState().account === account) {
+      useShortcutAgent.setState({ target: before, saving: false, failed: true });
+    } else {
+      useShortcutAgent.setState({ saving: false });
+    }
+    throw error;
   }
 }

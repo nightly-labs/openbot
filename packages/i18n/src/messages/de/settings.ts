@@ -625,6 +625,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "Wird erstellt",
   "settings.hostedServers.state.starting": "Wird gestartet",
   "settings.hostedServers.state.restoring": "Wiederherstellung",
+  "settings.hostedServers.state.moving": "Umzug auf {plan}",
   "settings.hostedServers.state.running": "Läuft",
   "settings.hostedServers.state.stopping": "Wird gestoppt",
   "settings.hostedServers.state.stopped": "Gestoppt",
@@ -910,4 +911,9 @@ export const messages = {
   "settings.transfer.copy.open": "{server} öffnen",
   "settings.transfer.copy.loadFailed": "Die Agenten konnten nicht gelesen werden",
   "settings.transfer.copy.failed": "Das Kopieren wurde nicht abgeschlossen",
+  "settings.profile.extensionSignIn.title": "Anmeldeanfragen der Erweiterung",
+  "settings.profile.extensionSignIn.snoozed": "Ausgeblendet bis {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Ausgeblendet, bis du sie wieder einschaltest.",
+  "settings.profile.extensionSignIn.turnOn": "Wieder einschalten",
+  "settings.profile.extensionSignIn.failed": "Anmeldeanfragen konnten nicht wieder eingeschaltet werden.",
 } as const satisfies PartialTranslation<typeof source>;

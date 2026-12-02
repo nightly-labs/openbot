@@ -73,6 +73,8 @@ export interface MailboxProjectionChanges {
   draftIds: ReadonlySet<string>;
   generatedAttachmentIds: ReadonlySet<string>;
   reactionKeys: ReadonlySet<string>;
+  idempotencyUpserts: ReadonlyMap<string, string>;
+  idempotencyDeletes: ReadonlySet<string>;
   rowLookup?: MailboxRowLookup;
 }
 
@@ -102,7 +104,7 @@ export class MailboxProjection {
     fileDeletions: string[] = [],
     _rebaseHistory = false,
   ): boolean {
-    return this.#write(commandId, state, eventType, fileDeletions, true, (db, statements, sequence) => {
+    return this.#write(commandId, state, eventType, fileDeletions, (db, statements, sequence) => {
       const attachments = mailboxAttachmentRows(state);
       deleteRowsNotIn(
         db,
@@ -133,6 +135,7 @@ export class MailboxProjection {
       for (const delivery of state.deliveries) writeDelivery(statements, delivery, sequence);
       for (const reaction of state.reactions) writeReaction(statements, reaction, sequence);
       for (const attachment of attachments) statements.attachmentUpsert.run(...attachment, sequence);
+      syncIdempotencyTable(db, statements, state);
     });
   }
 
@@ -142,9 +145,8 @@ export class MailboxProjection {
     changes: MailboxProjectionChanges,
     eventType: string,
     fileDeletions: string[] = [],
-    writeIdempotency = true,
   ): boolean {
-    return this.#write(commandId, state, eventType, fileDeletions, writeIdempotency, (_db, statements, sequence) => {
+    return this.#write(commandId, state, eventType, fileDeletions, (_db, statements, sequence) => {
       const messages = changedRows(
         state.messages,
         changes.messageIds,
@@ -189,6 +191,10 @@ export class MailboxProjection {
         ...[...generated.values()].map(generatedAttachmentRow),
       ];
       for (const attachment of attachments) statements.attachmentUpsert.run(...attachment, sequence);
+      for (const key of changes.idempotencyDeletes) statements.idempotencyDelete.run(key);
+      for (const [key, messageId] of changes.idempotencyUpserts) {
+        statements.idempotencyUpsert.run(key, messageId);
+      }
     });
   }
 
@@ -197,7 +203,6 @@ export class MailboxProjection {
     state: MailboxProjectionState,
     eventType: string,
     fileDeletions: string[],
-    writeIdempotency: boolean,
     writeRows: (db: DatabaseSync, statements: MailboxStatements, sequence: number) => void,
   ): boolean {
     let wrote = false;
@@ -220,13 +225,7 @@ export class MailboxProjection {
         deleteReceiptsOf(db, olderCommandIds);
         writeRows(db, statements, sequence);
         statements.queueStateDelete.run(JSON.stringify([MAILBOX_METADATA_ROW, ...state.pausedAgentIds]));
-        if (writeIdempotency)
-          statements.queueUpsert.run(
-            MAILBOX_METADATA_ROW,
-            0,
-            JSON.stringify({ idempotency: state.idempotency }),
-            sequence,
-          );
+        statements.queueUpsert.run(MAILBOX_METADATA_ROW, 0, "{}", sequence);
         for (const agentId of state.pausedAgentIds) statements.queueUpsert.run(agentId, 1, "{}", sequence);
         for (const path of fileDeletions) {
           statements.outboxInsert.run(randomUUID(), path, eventType, new Date().toISOString());
@@ -268,10 +267,15 @@ export class MailboxProjection {
   readMailboxState(): unknown | null {
     const db = this.#core.connection;
     const marker = databaseRow(
-      db.prepare("SELECT metadata_json FROM projection_queue_state WHERE agent_id = ?").get(MAILBOX_METADATA_ROW),
+      db.prepare("SELECT 1 FROM projection_queue_state WHERE agent_id = ?").get(MAILBOX_METADATA_ROW),
     );
     if (!marker) return null;
-    const metadata = parseMailboxMetadata(requiredStringColumn(marker, "metadata_json"));
+    const idempotency: Record<string, string> = {};
+    for (const row of databaseRows(
+      db.prepare("SELECT idempotency_key, message_id FROM projection_mailbox_idempotency").all(),
+    )) {
+      idempotency[requiredStringColumn(row, "idempotency_key")] = requiredStringColumn(row, "message_id");
+    }
     const messages = databaseRows(
       db.prepare("SELECT message_json FROM projection_mailbox_messages ORDER BY created_at, rowid").all(),
     ).map((row) => JSON.parse(requiredStringColumn(row, "message_json")));
@@ -308,7 +312,7 @@ export class MailboxProjection {
       drafts,
       generatedAttachments,
       pausedAgentIds,
-      idempotency: metadata.idempotency ?? {},
+      idempotency,
       reactions,
     };
   }
@@ -382,6 +386,8 @@ interface MailboxStatements {
   reactionDelete: StatementSync;
   attachmentUpsert: StatementSync;
   attachmentDelete: StatementSync;
+  idempotencyUpsert: StatementSync;
+  idempotencyDelete: StatementSync;
   outboxInsert: StatementSync;
 }
 
@@ -474,6 +480,14 @@ function prepareMailboxStatements(db: DatabaseSync): MailboxStatements {
     attachmentDelete: db.prepare(
       "DELETE FROM projection_attachments WHERE attachment_id = ? AND owner_kind = ? AND owner_id = ?",
     ),
+    idempotencyUpsert: db.prepare(`
+      INSERT INTO projection_mailbox_idempotency (idempotency_key, message_id)
+      VALUES (?, ?)
+      ON CONFLICT(idempotency_key) DO UPDATE SET
+        message_id = excluded.message_id
+      WHERE projection_mailbox_idempotency.message_id IS NOT excluded.message_id
+    `),
+    idempotencyDelete: db.prepare("DELETE FROM projection_mailbox_idempotency WHERE idempotency_key = ?"),
     outboxInsert: db.prepare(`
       INSERT OR IGNORE INTO file_deletion_outbox
         (id, path, reason, created_at, attempts, last_error)
@@ -512,6 +526,20 @@ function writeDelivery(statements: MailboxStatements, delivery: MailboxProjectio
 
 function writeReaction(statements: MailboxStatements, reaction: MailboxProjectionReaction, sequence: number): void {
   statements.reactionUpsert.run(...reactionKey(reaction), String(reaction.emoji), String(reaction.updatedAt), sequence);
+}
+
+function syncIdempotencyTable(db: DatabaseSync, statements: MailboxStatements, state: MailboxProjectionState): void {
+  const entries = Object.entries(state.idempotency);
+  deleteRowsNotIn(
+    db,
+    "projection_mailbox_idempotency",
+    ["idempotency_key"],
+    new Set(entries.map(([key]) => rowKey([key]))),
+  );
+  if (entries.length === 0) return;
+  for (const [key, messageId] of entries) {
+    statements.idempotencyUpsert.run(key, String(messageId));
+  }
 }
 
 function storedAttachmentIds(statements: MailboxStatements, messageId: string): string[] {
@@ -598,19 +626,4 @@ function deleteRowsNotIn(
     const key = keyColumns.map((column) => requiredStringColumn(row, column));
     if (!kept.has(rowKey(key))) remove.run(...key);
   }
-}
-
-function parseMailboxMetadata(value: string): { idempotency?: Record<string, string> } {
-  const parsed = JSON.parse(value);
-  if (!isDynamicRecord(parsed)) throw new Error("Invalid mailbox metadata.");
-  const idempotency = parsed.idempotency;
-  if (idempotency === undefined) return {};
-  if (!isDynamicRecord(idempotency)) throw new Error("Invalid mailbox idempotency metadata.");
-  const entries = Object.entries(idempotency);
-  const values: Record<string, string> = {};
-  for (const [key, entry] of entries) {
-    if (!isString(entry)) throw new Error("Invalid mailbox idempotency entry.");
-    values[key] = entry;
-  }
-  return { idempotency: values };
 }

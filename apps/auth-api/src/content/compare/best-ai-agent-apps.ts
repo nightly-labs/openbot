@@ -1,3 +1,4 @@
+import { OPENBOT_LINKS } from "../../lib/landing-links";
 import { BENCHMARK_SOURCES, type RoundupComparison } from "./comparison";
 
 const OPENBOT = "https://github.com/nightly-labs/openbot";
@@ -14,12 +15,12 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
       mark: "openbot",
       comparisons: [],
       bestFor: "A team of agents on your own computer, with the AI plans you already pay for.",
-      runsOn: "Your computer. Apps for macOS, Windows, Linux, iPhone and Android, and a web app.",
+      runsOn: "Your computer, a server you manage, or a hosted OpenBot server. Connect from desktop, mobile or web.",
       models:
         "Your ChatGPT, Claude, Gemini, Grok, Cursor, Cline or Muse Code plan, free models, Inception's Mercury models, your own model, or any ACP agent.",
-      price: "Free for noncommercial use. Hosted EU server from €30 or $36 a month.",
+      price: "Free for noncommercial use. Hosted servers start at €30 or $36 with monthly billing.",
       summary:
-        "OpenBot runs Codex, Claude Code, Antigravity, Grok CLI, Cursor CLI, Cline, OpenCode, Pi, Muse Code and custom ACP agents as one team on your computer. Each agent gets a job, and they pass work to each other in shared channels. When a plan hits its limit, an agent can move to a backup model on another provider. You follow along from the iPhone and Android apps or the web app, no VPN needed, and agents answer in Slack, Discord and Telegram too. Workspaces, chats and files stay in a database on your computer.",
+        "OpenBot runs Codex, Claude Code, Antigravity, Grok CLI, Cursor CLI, Cline, OpenCode, Pi, Muse Code and custom ACP agents as one team on your computer. Each agent gets a job, and they pass work to each other in shared channels. When a plan hits its limit, an agent can move to a backup model on another provider. You follow along from the iPhone and Android apps or the web app, no VPN needed, and agents can answer in Slack, Discord, Telegram and WhatsApp. The OpenBot host stores conversations, and the agent files live in workspace folders.",
     },
     {
       name: "Claude Code",
@@ -41,7 +42,7 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
       models: "OpenAI models.",
       price: "ChatGPT Plus $20 a month. Pro $100, $200 or $500.",
       summary:
-        "OpenAI's coding agent works in a command line, the ChatGPT desktop app, and VS Code, Cursor and Windsurf. The sandbox is on from the first run, and the command line is open source under Apache-2.0. Cloud tasks run in VMs that OpenAI manages. It's the cheap one on the benchmark: 50 for $0.90 a task with GPT-6.2 Sol, its default model, and 53 with GPT-6.2 Astra.",
+        "OpenAI's coding agent works in a command line, the ChatGPT desktop app, and VS Code, Cursor and Windsurf. The sandbox is on from the first run, and the command line is open source under Apache-2.0. Cloud tasks run in VMs that OpenAI manages. In the benchmark snapshot below, GPT-6.2 Sol scored 50 at an average API cost of $0.90 per task, and GPT-6.2 Astra scored 53.",
     },
     {
       name: "Cursor",
@@ -59,11 +60,11 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
       mark: "antigravity",
       comparisons: ["claude-code-vs-antigravity"],
       bestFor: "Gemini models, with a free plan to start.",
-      runsOn: "Your computer. Remote Control connects a browser to it.",
-      models: "Gemini models, with Claude Sonnet 5.5 and Opus 5.5 on Pro and Ultra.",
+      runsOn: "Your computer, or Google-managed Remote Agents on eligible personal plans.",
+      models: "Gemini models, plus Claude models on eligible plans.",
       price: "Free with weekly limits. Google AI Pro $19.99 a month.",
       summary:
-        "Google's agent platform has a desktop app, a command line and an IDE for macOS, Windows and Linux, plus extensions for other editors. Its command line replaced Gemini CLI for personal plans, and it has the top score on the Artificial Analysis index, 59, with Gemini 4 Neon. A browser agent drives Chrome for you.",
+        "Google's agent platform has a desktop app, a command line and an IDE for macOS, Windows and Linux, plus extensions for other editors. Its command line replaced Gemini CLI for personal plans, and its Gemini 4 Neon run scored 59 in the benchmark snapshot below. A browser agent drives Chrome for you.",
     },
     {
       name: "Devin",
@@ -72,20 +73,20 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
       bestFor: "An autonomous software engineer in the cloud.",
       runsOn: "Virtual machines in Cognition's cloud, or your computer.",
       models: "Models from Anthropic, OpenAI, Google, Cognition and open-source labs.",
-      price: "Free with a light quota. Pro $20 a month, Max $200.",
+      price: "Free with a light quota. Pro $20 a month, Max $200 and Teams $80 in shared usage credit.",
       summary:
-        "Cognition's agent works in cloud VMs that keep going while your laptop is closed. You start it from Slack, Microsoft Teams, GitHub, Linear or Jira, and Devin Desktop and the Devin CLI run it on your computer. It doesn't take your own API keys, but on Pro, Max and Teams a personal ChatGPT plan can pay for its GPT models.",
+        "Cognition's agent works in cloud VMs that keep going while your laptop is closed. You start it from Slack, GitHub or Linear, or from Microsoft Teams and Jira on Enterprise, and Devin Desktop and the Devin CLI run it on your computer. It doesn't take your own API keys, but on Pro, Max and Teams a personal ChatGPT plan can pay for its GPT models. Eligible plans also offer persistent Devin Bots.",
     },
     {
       name: "OpenClaw",
       mark: "openclaw",
       comparisons: ["openclaw"],
-      bestFor: "An open-source personal assistant in your messaging apps.",
+      bestFor: "An open-source assistant that supports separate agents in messaging apps.",
       runsOn: "Your computer, a home server or a VPS that you rent.",
       models: "Your ChatGPT, Claude Code, SuperGrok or Copilot login, API keys, or local models.",
       price: "Free under the MIT License.",
       summary:
-        "OpenClaw is an open-source assistant that talks to you in WhatsApp, Telegram, Slack, Signal, iMessage or Discord. It runs on a computer you choose, with apps for desktop, iPhone and Android, and a big community writes plugins and skills for it.",
+        "OpenClaw is an open-source assistant that talks to you in WhatsApp, Telegram, Slack, Signal, iMessage or Discord. It runs on a computer you choose, with apps for desktop, iPhone and Android. You can set up several isolated agents with their own workspaces and route chats to each one.",
     },
     {
       name: "Hermes Agent",
@@ -93,21 +94,21 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
       comparisons: ["hermes-agent"],
       bestFor: "An open-source agent that learns skills over time.",
       runsOn: "Your computer, a server, Docker, or Hermes Cloud.",
-      models: "API keys from many providers, local models, or a ChatGPT, SuperGrok or Copilot login.",
+      models: "API keys from many providers, local models and supported sign-ins such as ChatGPT and SuperGrok.",
       price: "Free under the MIT License. Hermes Cloud costs extra.",
       summary:
-        "Nous Research's agent writes its own skills and searches its past conversations. You talk to it in Telegram, WhatsApp, Signal, Slack or email, or in its desktop app, terminal UI or web dashboard.",
+        "Nous Research's agent writes its own skills and searches its past conversations. You talk to it in Telegram, WhatsApp, Signal, Slack or email, or in its desktop app, terminal UI or web dashboard. Nous offers a mobile beta waitlist.",
     },
     {
       name: "Claude Cowork",
       mark: "claude-cowork",
       comparisons: ["claude-cowork"],
       bestFor: "Claude as an agent for knowledge work, in Anthropic's cloud.",
-      runsOn: "Anthropic's cloud.",
+      runsOn: "Anthropic's cloud or supported local desktop setups.",
       models: "Claude models only.",
-      price: "A paid Claude plan: Pro from $17 a month, Max from $100.",
+      price: "A paid Claude plan: Pro from about $17 a month billed yearly, Max $100 or Ultra $200 a month.",
       summary:
-        "Anthropic's agent keeps working in the cloud while your computer is off, and it runs scheduled tasks. You start and follow tasks in the Claude desktop app, on the web, or in the Claude apps for iPhone and Android.",
+        "Anthropic integrates Cowork into Claude on eligible plans. Cloud tasks can keep working while your computer is off. You can start and follow tasks in Claude on desktop, web and mobile, subject to plan and workspace settings.",
     },
     {
       name: "Manus",
@@ -115,10 +116,10 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
       comparisons: ["manus"],
       bestFor: "Research, websites and slides from one prompt.",
       runsOn: "A cloud sandbox that Manus runs, or folders on your computer that you allow.",
-      models: "Manus chooses the model for each task.",
-      price: "Free with 300 credits a day. Pro from $20 a month.",
+      models: "Manus-selected models, or supported models through Manus Flex with your own API key.",
+      price: "Free Lite with daily credits, up to 1,500 credits a month. Pro from $20 a month.",
       summary:
-        "Manus is a general agent that works on its own cloud computer and runs many agents in parallel. You hand it tasks in its apps, on the web, or through Telegram, WhatsApp Business, LINE, Slack or email. It doesn't take your own AI plan or API key.",
+        "Manus is a general agent that works on its own cloud computer and runs many agents in parallel. You hand it tasks in its apps, on the web, or through Telegram, WhatsApp Business, LINE, Slack or email. Manus Flex lets you use your own API key. Your provider bills model use, and Manus credits still cover workspace services.",
     },
     {
       name: "ChatGPT dots",
@@ -126,11 +127,11 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
       comparisons: ["chatgpt-dots"],
       bestFor: "One always-on agent for ChatGPT Pro, Business and Enterprise users.",
       runsOn: "A cloud computer that OpenAI runs, or your computer if you allow it.",
-      models: "GPT-6 Astra.",
+      models: "OpenAI models including GPT-6 Astra and GPT-6.1 Terra.",
       price:
-        "Included with ChatGPT Pro, from $100 a month, and with Business and Enterprise. Coming to some Plus users.",
+        "Available on eligible ChatGPT Pro, Business Standard and Premium, Enterprise, Edu and Healthcare accounts, with a gradual rollout to some Plus users.",
       summary:
-        "A dot is an OpenAI agent with its own cloud computer running Linux and Chrome. You set it up in the ChatGPT phone or desktop app, or on the web, and talk to it in ChatGPT, Slack or Microsoft Teams. It isn't available in the European Economic Area, Switzerland or the UK.",
+        "A dot is an OpenAI agent with its own cloud computer running Linux and Chrome. You set it up in the ChatGPT phone or desktop app, or on the web, and talk to it in ChatGPT, Slack or Microsoft Teams. Availability depends on the plan, workspace and region.",
     },
     {
       name: "Grok Bot",
@@ -149,7 +150,7 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
       comparisons: ["muse"],
       bestFor: "A personal assistant for email and purchases.",
       runsOn: "A cloud computer that Meta hosts.",
-      models: "Muse Spark, Meta's own model.",
+      models: "Meta models, including Muse Spark and specialized models trained using Muse Wonder.",
       price: "Free with a weekly limit. $20 or $100 a month.",
       summary:
         "Meta's personal agent keeps working after you close the app. You reach it in its iPhone, Android and Mac apps, on the web, or in WhatsApp. It's only for adults (18+) in the US, Canada, the UK, Australia and Singapore. OpenBot runs Muse Code, Meta's coding agent, not this app.",
@@ -197,12 +198,12 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
     {
       question: "What is the best AI agent app?",
       answer:
-        "Depends where you want the agent to work and which AI plan you pay for. For coding with one model family, it's Claude Code, Codex, Cursor or Antigravity. On the Artificial Analysis index, Antigravity, Claude Code and Devin score highest, and Codex costs least per task. For an agent that works while your computer is off, Devin, Manus, Claude Cowork and ChatGPT dots run in the cloud. OpenBot runs several coding agents as one team on your own computer.",
+        "Depends where you want the agent to work and which AI plan you pay for. For coding with one model family, it's Claude Code, Codex, Cursor or Antigravity. In the benchmark snapshot below, the listed Antigravity, Claude Code and Devin runs scored within one point. The listed Codex Sol run had the lowest average API cost per task. For an agent that works while your computer is off, Devin, Manus, Claude Cowork and ChatGPT dots run in the cloud. OpenBot runs several coding agents as one team on your own computer.",
     },
     {
       question: "Which AI agent apps are free?",
       answer:
-        "OpenBot is free for noncommercial use, and OpenClaw and Hermes Agent are free under the MIT License. With all three, you still pay your model provider. Cursor, Antigravity, Devin, Manus and Muse have free plans. Codex comes with ChatGPT Free and Go, but only with GPT-6 Luna in the desktop app and no cloud tasks. Claude Code, Claude Cowork and ChatGPT dots need a paid plan.",
+        "OpenBot is free for noncommercial use, and OpenClaw and Hermes Agent are free under the MIT License. Model usage may cost extra. Some providers also offer free or local models. Cursor, Antigravity, Devin, Manus and Muse have free plans. Codex comes with ChatGPT Free and Go, but only with GPT-6 Luna in the desktop app and no cloud tasks. Claude Code and Claude Cowork require paid access. Dots availability depends on the plan and region.",
     },
     {
       question: "Which AI agents run on my own computer?",
@@ -221,6 +222,7 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
     },
   ],
   sources: [
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Claude Code overview", url: "https://code.claude.com/docs/en/overview" },
     { label: "Claude pricing", url: "https://claude.com/pricing" },
     { label: "Codex documentation", url: "https://learn.chatgpt.com/docs" },
@@ -230,14 +232,27 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
     { label: "Cursor joins SpaceX", url: "https://cursor.com/blog/joining-spacex" },
     { label: "Antigravity", url: "https://antigravity.google/" },
     { label: "Antigravity pricing", url: "https://antigravity.google/pricing" },
+    { label: "Antigravity Remote Agents", url: "https://antigravity.google/docs/remote-agents" },
     { label: "Devin pricing", url: "https://devin.ai/pricing" },
+    { label: "Devin release notes", url: "https://docs.devin.ai/release-notes/overview#november-19-2026" },
     { label: "Devin with your ChatGPT plan", url: "https://docs.devin.ai/admin/billing/chatgpt" },
     { label: "OpenClaw on GitHub", url: "https://github.com/openclaw/openclaw" },
+    { label: "OpenClaw multi-agent routing", url: "https://docs.openclaw.ai/multi-agent" },
     { label: "Hermes Agent on GitHub", url: "https://github.com/NousResearch/hermes-agent" },
+    { label: "Hermes mobile beta", url: "https://hermes-agent.nousresearch.com/mobile" },
     { label: "Claude Cowork", url: "https://claude.com/product/cowork" },
+    {
+      label: "Cowork on Team and Enterprise",
+      url: "https://support.claude.com/en/articles/13455879-use-claude-cowork-on-team-and-enterprise-plans",
+    },
     { label: "Manus pricing", url: "https://manus.im/pricing" },
-    { label: "Manus plans and credits", url: "https://help.manus.im/en/articles/11711111" },
+    {
+      label: "Manus daily credits",
+      url: "https://help.manus.im/en/articles/11985189-what-should-i-do-if-my-daily-refresh-credits-have-not-refreshed",
+    },
+    { label: "Manus Flex", url: "https://manus.im/blog/introducing-manus-flex" },
     { label: "Dots in ChatGPT", url: "https://chatgpt.com/features/dots/" },
+    { label: "Models that power dots", url: "https://openai.com/index/introducing-dots/" },
     {
       label: "Getting started with your dot",
       url: "https://help.openai.com/en/articles/20001530-getting-started-with-your-dot",
@@ -255,10 +270,11 @@ export const BEST_AI_AGENT_APPS: RoundupComparison = {
       label: "Meta: Muse in the UK",
       url: "https://about.fb.com/news/2026/11/muse-now-available-in-the-uk-muse-does-the-work-you-stay-in-control/",
     },
+    { label: "Specialized Muse models", url: "https://research.meta.ai/blog/specialized-models-for-muse-and-metaai" },
     { label: "Muse subscription plans", url: "https://www.meta.com/help/subscriptions/1021145227643680/" },
     { label: "OpenBot privacy notes", url: `${OPENBOT}/blob/main/PRIVACY.md` },
     { label: "OpenBot source code", url: OPENBOT },
     ...BENCHMARK_SOURCES,
   ],
-  checkedAt: "2026-11-27",
+  checkedAt: "2026-11-29",
 };

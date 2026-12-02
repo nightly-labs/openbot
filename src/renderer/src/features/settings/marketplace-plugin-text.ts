@@ -548,7 +548,8 @@ const AUTH_TEXT: Readonly<Record<string, AppTextKey>> = {
   "Personal API key": "marketplace.auth.personalApiKey",
   "Get a key": "mcp.connect.getKey",
   "Create a key": "marketplace.auth.createKey",
-  "Find it in your Composio account, in Settings > Sessions & API Key.": "marketplace.plugin.composio.hint.apiKey",
+  "Use the Composio Connect key that starts with ck_. Find it in your Composio account, in Settings > Sessions & API Key. A project key that starts with ak_ does not work here, because it needs its own session address.":
+    "marketplace.plugin.composio.hint.apiKey",
   "In the RevenueCat dashboard, open API keys in your project and create a secret API key. A read-only key is enough to view data.":
     "marketplace.plugin.revenuecat.hint.apiKey",
   "In Obsidian, open Settings > Local REST API and copy the API key.": "marketplace.plugin.obsidian.hint.apiKey",

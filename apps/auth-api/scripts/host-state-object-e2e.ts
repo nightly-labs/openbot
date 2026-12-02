@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { isAccountBookmark } from "@openbot/contracts/account-bookmark";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
 import type { ProbeRequest } from "./host-state-object-worker";
 
@@ -256,11 +257,10 @@ try {
   const expired = await callCurrent("read", { op: "ticket", hostId: "h-read", token: hostToken("h-read") });
   const refreshed = await callCurrent("read", { op: "ticket", hostId: "h-read", token: hostToken("h-read") });
   check(
-    "flag read: an entry older than 10 min is checked again on the D1 primary",
+    "flag read: an entry older than 10 min is checked again on a replica at the stored bookmark",
     expired.ok &&
-      hostReads(expired)
-        .map((call) => call.session)
-        .join() === "primary" &&
+      hostReads(expired).length === 1 &&
+      hostReads(expired).every((call) => isAccountBookmark(call.session)) &&
       refreshed.d1.length === 0,
     { expired: summary(expired), refreshed: summary(refreshed) },
   );

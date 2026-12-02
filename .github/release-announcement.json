@@ -1,10 +1,10 @@
 {
-  "version": "0.81.2",
+  "version": "0.82.0",
   "highlights": [
-    "Stay connected to your servers while an OpenBot Signal server restarts.",
-    "Keep up to 100 accounts for one provider.",
-    "Get an answer from a Codex agent to a message that you send while it works.",
-    "On a joined server, an MCP server that a member adds runs only in that member's agents, and its secret values stay hidden from other members.",
-    "Let agents click and type in a shared Chrome tab that is not in front."
+    "Update each joined server to this version too, and sign in again once to the websites that you use in the built-in browser.",
+    "Open a Terminal in the side panel of a local agent.",
+    "Dictate in the message box of the web app.",
+    "Set up the NEAR crypto wallet of a joined server.",
+    "Change the plan of a hosted server in Billing."
   ]
 }

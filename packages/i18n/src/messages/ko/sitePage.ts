@@ -461,7 +461,7 @@ export const messages = {
   "sitePage.site.plugins.summary": "에이전트가 쓸 수 있는 앱과 스킬.",
   "sitePage.site.plugins.index": "플러그인 둘러보기",
   "sitePage.site.resources": "리소스",
-  "sitePage.site.resources.summary": "OpenBot의 소스 코드는 공개되어 있어요.",
+  "sitePage.site.resources.summary": "OpenBot의 소스 코드는 GitHub에서 확인할 수 있어요.",
   "sitePage.site.sourceCode": "소스 코드",
   "sitePage.site.download.description": "macOS, Windows, Linux",
   "sitePage.site.changelog": "변경 내역",

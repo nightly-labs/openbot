@@ -17,6 +17,7 @@ export const messages = {
   "status.provider.modelRetryOutOfMemory":
     "モデルサーバーのメモリーがこのチャットには足りません。{provider} が再試行しています: {attempt} 回目。新しいチャットなら必要なメモリーが少なくなります。",
   "status.provider.modelRetryRecovered": "モデルプロバイダーが再び応答しています。",
+  "status.provider.modelAttemptRetried": "モデルが途中で停止しました。{provider} がもう一度試しました。",
   "status.provider.retryRecovered": "{provider} がサーバーから再び応答を受け取っています。",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude は標準の速度で応答しました。Claude サブスクリプションでは、高速モードは使用クレジットを使います。Claude アカウントでオンにしてください。",

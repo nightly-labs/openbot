@@ -132,7 +132,9 @@ instructions say when a wake needs no answer. The model decides: in tests, Sonne
 a wake with nothing new, and Haiku often wrote a status line instead. The client starts the CLI with
 `CLAUDE_CODE_SILENT_TURN_REMINDER=0`: that CLI reminder tells the model, after some turns with no
 text, to say what it is doing, so the model wrote a status line on wakes that had nothing new, and
-each line notified the user (#14730). The lifecycle
+each line notified the user (#14730). It also starts the CLI with
+`CLAUDE_CODE_TODO_REMINDER_MODE=off`: after 10 turns with no task tool call, that CLI reminder told the
+model to use its task tools, and the model sometimes copied the reminder into the chat (#19252). The lifecycle
 keeps the newest quiet turns and the newest such turns in memory only, so after a restart such a turn
 shows.
 
@@ -1278,8 +1280,8 @@ error names the same short list. A provider
 that can hold more than one account also lists its accounts, with the provider's own sign-in
 (`default`) first: the id, the name the user gave it (or null), and the state. It never lists the
 account email, credentials or account folders. `update_profile` takes the
-agent's `providerAccountId` and its `backupModels` (`automatic` and an `order` of provider, model
-and account), the same choices that the settings page offers. OpenBot checks each backup model and
+agent's `providerAccountId` and its `backupModels` (`automatic` and an `order` of provider, model,
+account and an optional reasoning effort), the same choices that the settings page offers. OpenBot checks each backup model and
 account against the lists before it writes, and the agent service checks the primary account; an
 account change, like a provider change, waits until the agent is idle. These changes apply at once,
 as the other profile fields do. `read_agent` and the `update_profile` result return the account,

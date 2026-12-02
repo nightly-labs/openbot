@@ -40,7 +40,8 @@ export interface WhatsNewEntry {
   detail: string;
 }
 
-const FIRST_SENTENCE = /^(.+?(?:[.!?؟]["“”»]?(?=\s+["“„«¿¡]?[\p{Lu}\p{Lo}])|[。！？][”」』]?(?=\s*\S)))\s*(.+)$/su;
+const FIRST_SENTENCE =
+  /^(.+?(?:[.!?؟]["“”»]?(?=\s+["“„«¿¡]?[\p{Lu}\p{Lo}])|[。！？][”」』]?(?=\s*\S)|(?=\n\s*\S)))\s*(.+)$/su;
 
 export function whatsNewEntry(text: string): WhatsNewEntry {
   const match = FIRST_SENTENCE.exec(text.trim());

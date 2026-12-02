@@ -1,5 +1,4 @@
 import { verify } from "node:crypto";
-import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client";
 import {
   followHostKeyHandovers,
   type HostKeySignatureCheck,
@@ -19,6 +18,7 @@ export function jitteredPollDelay(intervalMs: number): number {
 
 export function watchRemoteHostDirectory(options: {
   isActive(): boolean;
+  intervalMs(): number;
   refresh(): Effect.Effect<void, RemoteWorkflowError>;
 }): () => void {
   let stopped = false;
@@ -30,7 +30,7 @@ export function watchRemoteHostDirectory(options: {
       if (stopped) return;
       if (options.isActive()) void Effect.runPromise(options.refresh().pipe(Effect.catch(() => Effect.void)));
       schedule();
-    }, jitteredPollDelay(REMOTE_ACCOUNT_CHECK_INTERVAL_MS));
+    }, jitteredPollDelay(options.intervalMs()));
     timer.unref();
   };
   schedule();

@@ -16,6 +16,7 @@ export const messages = {
   "status.provider.modelRetryOutOfMemory":
     "نفدت ذاكرة خادم النموذج لهذه المحادثة. يحاول {provider} مرة أخرى: المحاولة {attempt}. المحادثة الجديدة تحتاج إلى ذاكرة أقل.",
   "status.provider.modelRetryRecovered": "يجيب مزود النموذج مجددًا.",
+  "status.provider.modelAttemptRetried": "توقف النموذج قبل أن ينتهي. أعاد {provider} المحاولة.",
   "status.provider.retryRecovered": "يتلقى {provider} الإجابات من خادمه مجددًا.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "أجاب Claude بالسرعة العادية. مع اشتراك Claude، يستخدم الوضع السريع أرصدة الاستخدام. شغّلها في حسابك على Claude.",

@@ -335,7 +335,7 @@ function isTeamProtocolProviderAwareKnownEvent(
     case "bots-changed":
       return (
         Array.isArray(value.bots) &&
-        value.bots.length <= 100 &&
+        value.bots.length <= 500 &&
         value.bots.every((bot) => isProviderAwareBotSummary(profile, bot))
       );
     case "memories-changed":
@@ -792,16 +792,16 @@ function isProviderAwareRuntimeSnapshot(value: unknown): value is TeamProtocolPr
   return (
     isTeamProtocolProviderAwareJsonObject(value) &&
     Array.isArray(value.bots) &&
-    value.bots.length <= 100 &&
+    value.bots.length <= 500 &&
     value.bots.every(isProviderAwareRuntimeBot) &&
     Array.isArray(value.activeTurns) &&
-    value.activeTurns.length <= 100 &&
+    value.activeTurns.length <= 500 &&
     value.activeTurns.every(isProviderAwareRuntimeTurn) &&
     Array.isArray(value.work) &&
     value.work.length <= 7 &&
     value.work.every(isProviderAwareRuntimeWork) &&
     Array.isArray(value.latestMessages) &&
-    value.latestMessages.length <= 100 &&
+    value.latestMessages.length <= 500 &&
     value.latestMessages.every(isProviderAwareRuntimeMessage) &&
     isBoolean(value.attentionComplete) &&
     Array.isArray(value.pendingPrompts) &&
@@ -815,7 +815,7 @@ function isProviderAwareRuntimeSnapshot(value: unknown): value is TeamProtocolPr
     value.pendingBrowserTakeovers.every(isProviderAwareBrowserTakeover) &&
     value.pendingPrompts.length + value.pendingApprovals.length + value.pendingBrowserTakeovers.length <= 4 &&
     Array.isArray(value.failedTurns) &&
-    value.failedTurns.length <= 100 &&
+    value.failedTurns.length <= 500 &&
     value.failedTurns.every(isProviderAwareFailedTurn)
   );
 }

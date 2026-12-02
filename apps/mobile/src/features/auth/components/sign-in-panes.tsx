@@ -258,6 +258,9 @@ function HelpToggle({
         <Typography.Paragraph type="body-sm" color="muted">
           {t("mobile.auth.signIn.helpStep3")}
         </Typography.Paragraph>
+        <Typography.Paragraph type="body-sm" color="muted" className="pt-1.5">
+          {t("mobile.auth.signIn.helpEmail")}
+        </Typography.Paragraph>
       </Animated.View>
     </View>
   );

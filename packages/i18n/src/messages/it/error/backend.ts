@@ -370,13 +370,15 @@ export const messages = {
     "{provider} non è riuscito a raggiungere il server MCP {name}. Apri {name} in Marketplace, App, e verifica che l’indirizzo sia corretto e che il server sia attivo. Poi avvia una nuova chat per riprovare.",
   "error.backend.githubToolsNotStarted":
     "{provider} non è riuscito a ottenere gli strumenti di GitHub, perché GitHub non ha risposto. Apri GitHub in Marketplace, App, e collegalo di nuovo se te lo chiede. Poi avvia una nuova chat per riprovare.",
+  "error.backend.computerUseNotStarted":
+    "{provider} non è riuscito ad avviare il Controllo PC, quindi gli agenti ora non possono usare altre app. Avvia una nuova chat per riprovare. Se non funziona di nuovo, riavvia OpenBot e controlla la configurazione in Impostazioni, Controllo PC.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot non è riuscito ad avviare la connessione di accesso locale per questo server. Riavvia OpenBot e riprova.",
   "error.backend.mcpOAuthSignInNeeded":
     "L'accesso a questo server MCP è terminato. L'utente deve accedere di nuovo in OpenBot.",
-  "error.backend.mcpOAuthRenewalFailed":
-    "OpenBot non è riuscito a rinnovare ora l'accesso a questo server MCP. L'accesso resta salvato e la prossima richiesta riproverà. Se l'errore continua, l'utente può disconnettersi dal server in OpenBot e accedere di nuovo.",
   "error.backend.mcpServerUnreachable": "OpenBot non è riuscito a raggiungere il server. Controlla l'URL e la rete.",
+  "error.backend.mcpServerCertificateUntrusted":
+    "OpenBot non considera attendibile il certificato di sicurezza di questo server. Assicurati che il computer che esegue OpenBot lo consideri attendibile. Se l'hai reso attendibile dopo l'avvio di OpenBot, chiudi OpenBot su quel computer e riaprilo.",
   "error.backend.mcpLocalServerOff":
     "Nessun server risponde all'indirizzo {address} su questo computer. Avvia il server, o attivalo nell'app che lo esegue, poi riprova.",
   "error.backend.mcpServerBlocked":

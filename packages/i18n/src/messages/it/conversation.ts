@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "Azioni della scheda",
   "conversation.sidePanel.more": "Altre azioni",
   "conversation.sidePanel.splitDown": "Dividi in basso",
+  "conversation.sidePanel.splitUp": "Dividi in alto",
+  "conversation.sidePanel.moveHere": "Sposta qui",
   "conversation.sidePanel.moveUp": "Sposta nel gruppo sopra",
   "conversation.sidePanel.moveDown": "Sposta nel gruppo sotto",
   "conversation.sidePanel.group": "Gruppo di pannelli {number}",
@@ -237,4 +239,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "In attesa della tua approvazione",
   "conversation.tasks.state.waitingAnswer": "Ti aspetta",
   "conversation.tasks.title": "Thread",
+  "conversation.sidePanel.pane.terminal": "Terminale",
+  "conversation.terminal.exited": "La shell si è chiusa con il codice {code}.",
+  "conversation.terminal.restart": "Riavvia",
 } as const satisfies PartialTranslation<typeof source>;

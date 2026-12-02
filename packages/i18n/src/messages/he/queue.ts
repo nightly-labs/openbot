@@ -20,7 +20,6 @@ export const messages = {
   "queue.item.sendNowTooltip": "עצור את הסוכן ושלח את ההודעה הזו עכשיו",
   "queue.item.sendNow": "שלח עכשיו",
   "queue.item.notSteered": "לא הוכוונה",
-  "queue.item.steerFallback.providerUnsupported": "הספק הזה לא יכול להכווין פעולה שרצה כרגע, ולכן ההודעה ממתינה בתור.",
   "queue.item.steerFallback.steerFailed": "ההכוונה לא הצליחה, ולכן ההודעה ממתינה בתור.",
   "queue.item.steerFallback.routineRun": "שגרה רצה כעת, ולכן ההודעה ממתינה בתור.",
   "queue.item.runAsTask": "הרצה בשרשור חדש",

@@ -347,13 +347,15 @@ export const messages = {
     "{provider}이(가) MCP 서버 {name}에 연결할 수 없었어요. 마켓플레이스, 앱에서 {name}을(를) 열고 주소가 올바른지, 서버가 실행 중인지 확인하세요. 그런 다음 새 채팅을 시작해 다시 시도하세요.",
   "error.backend.githubToolsNotStarted":
     "GitHub가 응답하지 않아 {provider}이(가) GitHub 도구를 가져올 수 없었어요. 마켓플레이스, 앱에서 GitHub를 열고, 요청하면 다시 연결하세요. 그런 다음 새 채팅을 시작해 다시 시도하세요.",
+  "error.backend.computerUseNotStarted":
+    "{provider}이(가) 컴퓨터 제어를 시작하지 못해서 지금은 에이전트가 다른 앱을 사용할 수 없어요. 새 채팅을 시작해서 다시 시도하세요. 다시 실패하면 OpenBot을 다시 시작하고 설정, 컴퓨터 제어에서 설정 상태를 확인하세요.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot이 이 서버용 로컬 로그인 연결을 시작할 수 없었어요. OpenBot을 다시 시작한 후 시도해 주세요.",
   "error.backend.mcpOAuthSignInNeeded":
     "이 MCP 서버의 로그인이 종료되었어요. 사용자가 OpenBot에서 다시 로그인해야 해요.",
-  "error.backend.mcpOAuthRenewalFailed":
-    "OpenBot이 지금 이 MCP 서버의 로그인을 갱신하지 못했어요. 로그인은 유지되며 다음 요청에서 다시 시도해요. 이 오류가 계속되면 사용자는 OpenBot에서 이 서버에서 로그아웃한 다음 다시 로그인할 수 있어요.",
   "error.backend.mcpServerUnreachable": "OpenBot이 서버에 연결할 수 없었어요. URL과 네트워크를 확인하세요.",
+  "error.backend.mcpServerCertificateUntrusted":
+    "OpenBot이 이 서버의 보안 인증서를 신뢰하지 않아요. OpenBot을 실행하는 컴퓨터가 이 인증서를 신뢰하는지 확인하세요. OpenBot을 시작한 후에 신뢰하도록 설정했다면, 그 컴퓨터에서 OpenBot을 종료하고 다시 여세요.",
   "error.backend.mcpLocalServerOff":
     "이 컴퓨터의 {address}에서 응답하는 서버가 없어요. 서버를 시작하거나 서버를 실행하는 앱에서 켠 후 다시 시도해 주세요.",
   "error.backend.mcpServerBlocked":

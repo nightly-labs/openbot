@@ -1,11 +1,12 @@
 import { Effect } from "effect";
 import { sha256 } from "./crypto";
-import { primaryD1 } from "./observed-d1";
+import { observedD1Session } from "./observed-d1";
 import type { AuthUser } from "./types";
 
 const SESSION_CACHE_TTL_MS = 10 * 60_000;
 const SESSION_CHANGES_POLL_MS = 30_000;
 const SESSION_CHANGES_WINDOW_MS = 15 * 60_000;
+const SESSION_CHANGES_STALE_MS = 60_000;
 export const SESSION_CHANGES_RETENTION_MS = 60 * 60_000;
 
 const CACHE_NAME = "auth-sessions";
@@ -37,14 +38,25 @@ interface SubjectChange {
 
 interface ChangeList {
   loadedAt: number;
+  primaryAt: number;
+  bookmark: D1SessionBookmark | null;
   mark: number;
   changes: Map<string, SubjectChange>;
 }
 
 interface StoredChangeList {
   loadedAt: number;
+  primaryAt?: number;
+  bookmark?: D1SessionBookmark | null;
   mark: number;
   changes: [string, number, number][];
+}
+
+interface FeedRead {
+  rows: readonly ChangeRow[];
+  mark: number;
+  primaryAt: number;
+  bookmark: D1SessionBookmark | null;
 }
 
 interface ChangeRow {
@@ -92,7 +104,9 @@ function readJson<T>(response: Response | undefined) {
 }
 
 function changeListFresh(list: ChangeList | null, now: number): list is ChangeList {
-  return list !== null && now - list.loadedAt < SESSION_CHANGES_POLL_MS;
+  return (
+    list !== null && now - list.loadedAt < SESSION_CHANGES_POLL_MS && now - list.primaryAt < SESSION_CHANGES_STALE_MS
+  );
 }
 
 function storedChange(entry: unknown): entry is [string, number, number] {
@@ -114,12 +128,20 @@ function storedList(value: StoredChangeList | null): ChangeList | null {
     if (!storedChange(entry)) return null;
     changes.set(entry[0], { id: entry[1], changedAt: entry[2] });
   }
-  return { loadedAt: value.loadedAt, mark: value.mark, changes };
+  return {
+    loadedAt: value.loadedAt,
+    primaryAt: Number.isFinite(value.primaryAt) ? (value.primaryAt ?? 0) : 0,
+    bookmark: typeof value.bookmark === "string" ? value.bookmark : null,
+    mark: value.mark,
+    changes,
+  };
 }
 
 function stored(list: ChangeList): StoredChangeList {
   return {
     loadedAt: list.loadedAt,
+    primaryAt: list.primaryAt,
+    bookmark: list.bookmark,
     mark: list.mark,
     changes: [...list.changes].map(([subject, change]) => [subject, change.id, change.changedAt]),
   };
@@ -135,30 +157,40 @@ function newerList(first: ChangeList | null, second: ChangeList | null): ChangeL
   return second.loadedAt > first.loadedAt ? second : first;
 }
 
-function mergedList(base: ChangeList | null, rows: readonly ChangeRow[], mark: number, now: number): ChangeList | null {
+function mergedList(base: ChangeList | null, read: FeedRead, now: number): ChangeList | null {
   const changes = new Map<string, SubjectChange>();
   const windowStart = now - SESSION_CHANGES_WINDOW_MS;
   for (const [subject, change] of base?.changes ?? []) {
     if (change.changedAt > windowStart) changes.set(subject, change);
   }
-  for (const row of rows) changes.set(`${row.kind}:${row.subject_id}`, { id: row.id, changedAt: row.changed_at });
+  for (const row of read.rows) changes.set(`${row.kind}:${row.subject_id}`, { id: row.id, changedAt: row.changed_at });
   if (changes.size > CHANGES_LIMIT) return null;
-  return { loadedAt: now, mark, changes };
+  return { loadedAt: now, primaryAt: read.primaryAt, bookmark: read.bookmark, mark: read.mark, changes };
+}
+
+interface FeedReplica {
+  bookmark: D1SessionBookmark;
+  primaryAt: number;
+}
+
+function feedReplica(base: ChangeList | null, now: number): FeedReplica | null {
+  if (!base?.bookmark || now - base.primaryAt >= SESSION_CHANGES_STALE_MS) return null;
+  return { bookmark: base.bookmark, primaryAt: base.primaryAt };
 }
 
 const queryChangeRows = Effect.fn("SessionCache.queryChangeRows")(function* (
-  database: D1Database,
+  session: D1DatabaseSession,
   base: ChangeList | null,
   now: number,
 ) {
   const statement = base
-    ? primaryD1(database)
+    ? session
         .prepare(
           `SELECT id, kind, subject_id, changed_at FROM auth_session_changes
            WHERE id > ? ORDER BY id LIMIT ?`,
         )
         .bind(base.mark, CHANGES_LIMIT + 1)
-    : primaryD1(database)
+    : session
         .prepare(
           `SELECT id, kind, subject_id, changed_at FROM auth_session_changes
            WHERE changed_at > ? ORDER BY id LIMIT ?`,
@@ -169,13 +201,31 @@ const queryChangeRows = Effect.fn("SessionCache.queryChangeRows")(function* (
   return result.results;
 });
 
-const lastChangeId = Effect.fn("SessionCache.lastChangeId")(function* (database: D1Database) {
+const lastChangeId = Effect.fn("SessionCache.lastChangeId")(function* (session: D1DatabaseSession) {
   const last = yield* Effect.tryPromise(() =>
-    primaryD1(database)
-      .prepare("SELECT COALESCE(MAX(id), 0) AS mark FROM auth_session_changes")
-      .first<{ mark: number }>(),
+    session.prepare("SELECT COALESCE(MAX(id), 0) AS mark FROM auth_session_changes").first<{ mark: number }>(),
   ).pipe(Effect.orElseSucceed(() => null));
   return last?.mark ?? null;
+});
+
+const readFeed = Effect.fn("SessionCache.readFeed")(function* (
+  database: D1Database,
+  base: ChangeList | null,
+  replica: FeedReplica | null,
+  now: number,
+) {
+  const session = observedD1Session(database, replica?.bookmark ?? "first-primary");
+  const rows = yield* queryChangeRows(session, base, now);
+  if (!rows) return null;
+  const highest = rows.reduce((mark, row) => Math.max(mark, row.id), base?.mark ?? 0);
+  const mark = base || highest > 0 ? highest : yield* lastChangeId(session);
+  if (mark === null) return null;
+  return {
+    rows,
+    mark,
+    primaryAt: replica?.primaryAt ?? now,
+    bookmark: session.getBookmark() ?? replica?.bookmark ?? null,
+  } satisfies FeedRead;
 });
 
 const queryChanges = Effect.fn("SessionCache.queryChanges")(function* (
@@ -184,12 +234,11 @@ const queryChanges = Effect.fn("SessionCache.queryChanges")(function* (
   now: number,
 ) {
   const base = canExtend(known, now) ? known : null;
-  const rows = yield* queryChangeRows(database, base, now);
-  if (!rows) return null;
-  const highest = rows.reduce((mark, row) => Math.max(mark, row.id), base?.mark ?? 0);
-  const mark = base || highest > 0 ? highest : yield* lastChangeId(database);
-  if (mark === null) return null;
-  return mergedList(base, rows, mark, now);
+  const replica = feedReplica(base, now);
+  const read =
+    (replica ? yield* readFeed(database, base, replica, now) : null) ?? (yield* readFeed(database, base, null, now));
+  if (!read) return null;
+  return mergedList(base, read, now);
 });
 
 function subjects(sessionId: string, userId: string): SessionCacheSubject[] {

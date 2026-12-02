@@ -8,6 +8,7 @@ import {
   type ClientBrowserTarget,
   type ClientTab,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
+import { redactText } from "@openbot/logging";
 import { Effect, Schema } from "effect";
 import { type BrowserToolArguments, parseBrowserToolCall } from "../browser-tools";
 import { type DynamicToolResult, isRecord } from "../protocol";
@@ -88,7 +89,7 @@ const EXTENSION_LATE = "The command took too long, and the agent was told that i
 
 function failureText(error: ClientBrowserFailed): string {
   if (!error.message) return FAILURES[error.code];
-  if (error.code === "failed") return `${FAILURES.failed} ${error.message}`;
+  if (error.code === "failed") return `${FAILURES.failed} ${redactText(error.message)}`;
   return error.code === "timeout" && error.message !== EXTENSION_LATE ? error.message : FAILURES[error.code];
 }
 

@@ -18,6 +18,7 @@ export const messages = {
   "status.provider.modelRetryOutOfMemory":
     "Серверу модели не хватило памяти для этого чата. {provider} пробует снова: попытка {attempt}. Новому чату нужно меньше памяти.",
   "status.provider.modelRetryRecovered": "Поставщик модели снова отвечает.",
+  "status.provider.modelAttemptRetried": "Модель остановилась, не закончив ответ. {provider} попробовал снова.",
   "status.provider.retryRecovered": "{provider} снова получает ответы от своего сервера.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude ответил на стандартной скорости. С подпиской Claude быстрый режим расходует кредиты использования. Включите их в аккаунте Claude.",

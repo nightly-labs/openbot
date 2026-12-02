@@ -32,7 +32,7 @@ import { Effect, Result } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { TeamApiAgentTasks } from "./dependencies";
 import { HttpError } from "./http-error";
-import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
+import { countSentMessage, type RouteOutcome, type TeamApiRequestContext } from "./request-context";
 import {
   conversationSnapshotForCapabilities,
   markerExclusionsForCapabilities,
@@ -123,18 +123,26 @@ export async function routeAgentThreadFiles(
     return json(
       200,
       agentTaskWire(
-        await runCauseEffect(tasks.startTask(message, memberSender(member), undefined, context.fromChrome)),
+        countSentMessage(
+          context,
+          body,
+          await runCauseEffect(tasks.startTask(message, memberSender(member), undefined, context.fromChrome)),
+        ),
         capabilities,
       ),
     );
   return json(
     202,
-    await runCauseEffect(
-      tasks.sendMessage(
-        { ...message, taskId: stringField(body, "taskId") },
-        memberSender(member),
-        undefined,
-        context.fromChrome,
+    countSentMessage(
+      context,
+      body,
+      await runCauseEffect(
+        tasks.sendMessage(
+          { ...message, taskId: stringField(body, "taskId") },
+          memberSender(member),
+          undefined,
+          context.fromChrome,
+        ),
       ),
     ),
   );
@@ -164,7 +172,11 @@ export async function routeAgentThreadReplies(
   };
   return json(
     202,
-    await runCauseEffect(tasks.sendMessage(message, memberSender(member), undefined, context.fromChrome)),
+    countSentMessage(
+      context,
+      body,
+      await runCauseEffect(tasks.sendMessage(message, memberSender(member), undefined, context.fromChrome)),
+    ),
   );
 }
 

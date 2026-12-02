@@ -1,3 +1,4 @@
+import { poolsProviderAccounts } from "@openbot/contracts/agent-providers";
 import {
   type AgentProviderId,
   type AgentProviderStatus,
@@ -752,7 +753,8 @@ function ProviderAccountsSection({
   const planAccounts = accounts.filter(
     (account) => account.id !== CLAUDE_API_KEY_ACCOUNT_ID && !isProviderKeyAccount(provider, account.id),
   );
-  const poolOffered = onPoolChange !== null && (planAccounts.length > 1 || Boolean(pool));
+  const poolOffered =
+    onPoolChange !== null && (Boolean(pool) || (poolsProviderAccounts(provider) && planAccounts.length > 1));
   const poolStrategy = pool?.strategy ?? "fillFirst";
   return (
     <SettingsSection

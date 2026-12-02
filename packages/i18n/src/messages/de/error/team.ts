@@ -90,6 +90,8 @@ export const messages = {
     "Diese Verbindung kann die Anfragen eines Nebenthreads an andere Agenten nicht anzeigen.",
   "error.team.hostTurnLimitsUnsupported":
     "Diese Verbindung kann die Thread-Limits des Servers nicht anzeigen oder ändern.",
+  "error.team.hostAgentLimitUnsupported":
+    "Diese Verbindung kann das Agentenlimit des Servers nicht anzeigen oder ändern.",
   "error.team.usageLimitUnsupported":
     "Diese Verbindung kann die Nutzungslimits von Agenten nicht anzeigen oder ändern.",
   "error.team.hermesImportUnsupported": "Diese Verbindung kann keine Hermes-Profile vom Server importieren.",

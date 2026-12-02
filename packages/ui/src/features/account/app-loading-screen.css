@@ -64,6 +64,25 @@
   display: block;
 }
 
+.app-loading-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--openbot-space-1-5);
+}
+
+.app-loading-status[data-detailed] {
+  color: var(--openbot-text-primary);
+  font-weight: var(--openbot-weight-medium);
+}
+
+.app-loading-detail {
+  margin: 0;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
 .app-loading:not([data-phase="loading"]) {
   pointer-events: none;
   -webkit-app-region: no-drag;
@@ -109,7 +128,7 @@
     animation-delay: 300ms;
   }
 
-  .app-loading:not([data-phase="loading"]) .app-loading-status {
+  .app-loading:not([data-phase="loading"]) .app-loading-copy {
     animation: app-loading-fade 200ms var(--openbot-ease-out) forwards;
   }
 }

@@ -50,7 +50,7 @@ export function presentProviderUpdate(
   else if (updatable) title = t("update.provider.available", { name });
   else if (waiting) title = t("update.provider.waiting", { name });
   else if (busy) title = t(update.install ? "update.provider.downloading" : "update.provider.updating", { name });
-  else if (failed) title = t(update.install ? "update.provider.downloadFailed" : "update.provider.failed", { name });
+  else if (failed) title = t(update.install ? "update.provider.setupFailed" : "update.provider.failed", { name });
   else if (update.install) title = t("update.provider.downloaded", { name });
 
   return {

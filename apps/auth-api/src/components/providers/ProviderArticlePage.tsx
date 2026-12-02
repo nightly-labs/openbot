@@ -28,7 +28,10 @@ export function ProviderArticlePage(props: ProviderArticlePageProps) {
     ...OPENBOT_PLANS.filter(isThisProvider),
     ...OPENBOT_PLANS.filter((plan) => !isThisProvider(plan)),
   ];
-  const adds = () => [...props.page.adds, ...OPENBOT_ADDS];
+  const adds = () => [
+    ...props.page.adds,
+    ...OPENBOT_ADDS.map((add) => ({ ...add, ...props.page.sharedAddOverrides?.[add.icon] })),
+  ];
   const comparisons = () =>
     props.page.comparisons.flatMap((slug) => {
       const article = findArticle(COMPARE_COLLECTION, slug);

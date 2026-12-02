@@ -87,7 +87,7 @@ export type Report = typeof Report.Type;
 export type ReportContext = Pick<Report, "surface" | "app_version" | "platform" | "event_schema_version">;
 
 export const ANALYTICS_GENERATIONS = {
-  desktop_host: 22,
+  desktop_host: 23,
   desktop: 14,
   web: 2,
   mobile: 5,

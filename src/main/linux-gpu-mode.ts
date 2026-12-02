@@ -114,7 +114,7 @@ export function configureLinuxGpu(options: ConfigureLinuxGpuOptions): LinuxGpuMo
   if (options.ownsInstance && mode.reason === "unfinished-start-retry") {
     logger.warn("The previous start stopped before it was confirmed, with no crash dump. The GPU gets one more start.");
   }
-  if (mode.reason === "server") app.commandLine.appendSwitch("disable-gpu-compositing");
+  if (mode.reason === "server") startGpuProcessOnSwiftShader(options.ownsInstance);
   if (!options.ownsInstance) return mode;
   if (mode.reason !== "server") {
     writeGpuFailure(startPath, chromiumMajor, mode.reason === "unfinished-start-retry");
@@ -141,6 +141,14 @@ function runsWebGlOnCpu(mode: LinuxGpuMode, server: boolean): boolean {
   return server ? mode.reason === "server" : mode.reason !== "environment-off";
 }
 
+function startGpuProcessOnSwiftShader(ownsInstance: boolean): void {
+  app.commandLine.appendSwitch("disable-gpu-compositing");
+  app.commandLine.appendSwitch("use-gl", "angle");
+  app.commandLine.appendSwitch("use-angle", "swiftshader-webgl");
+  app.commandLine.appendSwitch("disable-gpu-process-crash-limit");
+  if (ownsInstance) quitOnGpuRestartLoop();
+}
+
 function quitOnGpuRestartLoop(): void {
   const exits: number[] = [];
   let quitting = false;
@@ -149,6 +157,7 @@ function quitOnGpuRestartLoop(): void {
   });
   app.on("child-process-gone", (_event, details) => {
     if (quitting || details.type !== "GPU" || details.reason === "clean-exit") return;
+    if (details.reason === "abnormal-exit" && details.exitCode === GPU_EXIT_ON_CONTEXT_LOST) return;
     const now = performance.now();
     while (exits.length > 0 && now - (exits[0] ?? now) >= GPU_RESTART_LOOP_WINDOW_MS) exits.shift();
     exits.push(now);

@@ -53,7 +53,7 @@ import {
   SIGNED_OUT_CHANNEL_MEMBER_ID,
   type WorkflowGraph,
 } from "@openbot/contracts/ipc";
-import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
+import type { AndroidLiveUpdateRelayPush, LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { HostRestartState } from "@openbot/contracts/team-protocol/host-update-v1";
 import type { WorkflowSpotEvent, WorkflowSpotInput } from "@openbot/contracts/team-protocol/workflow-presence-v1";
@@ -139,6 +139,7 @@ type ForwardedApiOptions = ConstructorParameters<typeof TeamApiServer>[0];
 
 interface HostServiceOptions {
   onMemberUse?: ForwardedApiOptions["onMemberUse"];
+  onClientMessage?: ForwardedApiOptions["onClientMessage"];
   channels?: ChannelService;
   mcpServers?: ForwardedApiOptions["mcpServers"];
   mcpServerOwners?: ForwardedApiOptions["mcpServerOwners"];
@@ -150,6 +151,7 @@ interface HostServiceOptions {
   bitwardenConnector?: ForwardedApiOptions["bitwardenConnector"];
   passwordManagers?: ForwardedApiOptions["passwordManagers"];
   vault?: ForwardedApiOptions["vault"];
+  nearWallet?: ForwardedApiOptions["nearWallet"];
   providerHostSignIns?: ForwardedApiOptions["providerHostSignIns"];
   providerAccounts?: ForwardedApiOptions["providerAccounts"];
   providerUsageResets?: ForwardedApiOptions["providerUsageResets"];
@@ -171,6 +173,7 @@ interface HostServiceOptions {
   workflows?: ForwardedApiOptions["workflows"];
   workflowFolders?: ForwardedApiOptions["workflowFolders"];
   crm?: ForwardedApiOptions["crm"];
+  email?: ForwardedApiOptions["email"];
   hiddenAgents?: ForwardedApiOptions["hiddenAgents"];
   routineRunPlaces?: ForwardedApiOptions["routineRunPlaces"];
   agentNotificationLevels?: AgentNotificationLevelStore;
@@ -181,6 +184,7 @@ interface HostServiceOptions {
   browserProfiles?: ForwardedApiOptions["browserProfiles"];
   admin?: ForwardedApiOptions["admin"];
   focusUse?: ForwardedApiOptions["focusUse"];
+  agentCount?: ForwardedApiOptions["agentCount"];
   watchRelay?: ForwardedApiOptions["watchRelay"];
   pluginCatalogLoaded?: ForwardedApiOptions["pluginCatalogLoaded"];
   appVersion: string;
@@ -256,6 +260,10 @@ interface HostServiceOptions {
   sendLiveActivityPush?: (
     hostId: string,
     push: LiveActivityRelayPush,
+  ) => Effect.Effect<"sent" | "gone", RemoteWorkflowError>;
+  sendAndroidLiveUpdate?: (
+    hostId: string,
+    push: AndroidLiveUpdateRelayPush,
   ) => Effect.Effect<"sent" | "gone", RemoteWorkflowError>;
   sendPushNotification?: (
     hostId: string,
@@ -413,19 +421,25 @@ export class HostService extends EventEmitter<HostEvents> {
       },
     });
     const sendLiveActivityPush = options.sendLiveActivityPush;
+    const sendAndroidLiveUpdate = options.sendAndroidLiveUpdate;
+    const relayToHost = <Push>(
+      send: (hostId: string, push: Push) => Effect.Effect<"sent" | "gone", RemoteWorkflowError>,
+      push: Push,
+    ) => {
+      const hostId = options.store.getIdentity()?.serverId;
+      if (!hostId)
+        return Effect.fail(
+          new LiveActivitySendFailure({ cause: new Error(sourceText("error.auth.hostCredentialUnavailable")) }),
+        );
+      return send(hostId, push).pipe(Effect.mapError(({ cause }) => new LiveActivitySendFailure({ cause })));
+    };
     this.#liveActivityPush = sendLiveActivityPush
       ? new LiveActivityPushService({
           agents: options.agents,
-          send: (push) => {
-            const hostId = options.store.getIdentity()?.serverId;
-            if (!hostId)
-              return Effect.fail(
-                new LiveActivitySendFailure({ cause: new Error(sourceText("error.auth.hostCredentialUnavailable")) }),
-              );
-            return sendLiveActivityPush(hostId, push).pipe(
-              Effect.mapError(({ cause }) => new LiveActivitySendFailure({ cause })),
-            );
-          },
+          send: (push) => relayToHost(sendLiveActivityPush, push),
+          ...(sendAndroidLiveUpdate
+            ? { sendAndroid: (push: AndroidLiveUpdateRelayPush) => relayToHost(sendAndroidLiveUpdate, push) }
+            : {}),
           randomBytes: (size) => new Uint8Array(randomBytes(size)),
           memberActive: (memberId) => {
             const member = options.store.getMember(memberId);
@@ -485,6 +499,7 @@ export class HostService extends EventEmitter<HostEvents> {
         : undefined;
     this.#api = new TeamApiServer({
       ...(options.onMemberUse === undefined ? {} : { onMemberUse: options.onMemberUse }),
+      ...(options.onClientMessage === undefined ? {} : { onClientMessage: options.onClientMessage }),
       appVersion: options.appVersion,
       store: options.store,
       agents: options.agents,
@@ -500,6 +515,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(options.bitwardenConnector === undefined ? {} : { bitwardenConnector: options.bitwardenConnector }),
       ...(options.passwordManagers === undefined ? {} : { passwordManagers: options.passwordManagers }),
       ...(options.vault === undefined ? {} : { vault: options.vault }),
+      ...(options.nearWallet === undefined ? {} : { nearWallet: options.nearWallet }),
       ...(options.providerHostSignIns === undefined ? {} : { providerHostSignIns: options.providerHostSignIns }),
       ...(options.providerAccounts === undefined ? {} : { providerAccounts: options.providerAccounts }),
       ...(options.providerUsageResets === undefined ? {} : { providerUsageResets: options.providerUsageResets }),
@@ -523,6 +539,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(options.workflows === undefined ? {} : { workflows: options.workflows }),
       ...(options.workflowFolders === undefined ? {} : { workflowFolders: options.workflowFolders }),
       ...(options.crm === undefined ? {} : { crm: options.crm }),
+      ...(options.email === undefined ? {} : { email: options.email }),
       ...(options.hiddenAgents === undefined ? {} : { hiddenAgents: options.hiddenAgents }),
       ...(options.routineRunPlaces === undefined ? {} : { routineRunPlaces: options.routineRunPlaces }),
       ...(options.agentNotificationLevels === undefined
@@ -561,6 +578,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(this.#liveActivityPush === undefined ? {} : { liveActivityPush: this.#liveActivityPush }),
       ...(this.#pushNotifications === undefined ? {} : { pushNotifications: this.#pushNotifications }),
       ...(options.focusUse === undefined ? {} : { focusUse: options.focusUse }),
+      ...(options.agentCount === undefined ? {} : { agentCount: options.agentCount }),
       ...(options.watchRelay === undefined ? {} : { watchRelay: options.watchRelay }),
       ...(options.pluginCatalogLoaded === undefined ? {} : { pluginCatalogLoaded: options.pluginCatalogLoaded }),
     });

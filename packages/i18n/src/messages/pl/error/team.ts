@@ -84,6 +84,7 @@ export const messages = {
   "error.team.threadQueueUnsupported": "To połączenie nie może pokazać kolejki wątku pobocznego.",
   "error.team.threadRequestsUnsupported": "To połączenie nie może pokazać próśb wątku pobocznego do innych agentów.",
   "error.team.hostTurnLimitsUnsupported": "To połączenie nie może pokazać ani zmienić limitów wątków serwera.",
+  "error.team.hostAgentLimitUnsupported": "To połączenie nie może pokazać ani zmienić limitu agentów serwera.",
   "error.team.usageLimitUnsupported": "To połączenie nie może pokazać ani zmienić limitów użycia agentów.",
   "error.team.hermesImportUnsupported": "To połączenie nie może zaimportować profili Hermes z serwera.",
   "error.team.providerDetectionUnsupported": "To połączenie nie może znaleźć serwerów modeli i agentów serwera.",

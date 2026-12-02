@@ -4,15 +4,15 @@ import { type Comparison, OPENBOT_TEXT } from "./comparison";
 export const INSTINCT_COMPARISON: Comparison = {
   rival: { name: "Instinct", mark: "instinct" },
   answer:
-    "Choose OpenBot if you want a team of AI agents on your own computer, with your data in a database that you hold, the AI plans you already pay for, and agents that show you a draft before they send a message for you: the app is free. Choose Instinct if you have an invite, and you want one assistant that you text or call, with no app to set up.",
+    "Choose OpenBot if you want a team of AI agents on your own computer, with conversations and working files stored on your own computer, the AI plans you already pay for, and agents that show you a draft before they send a message for you. The app is free for noncommercial use. Choose Instinct if you have an invite, and you want one assistant that you text or call, with no app to set up.",
   chooseOpenBot: [
     "Your mail, files and chats must stay on your own computer, not on a service's servers in the US.",
     "You want to approve a message or a payment before an agent makes it.",
     "You want ChatGPT, Claude, Gemini, Grok, Cursor, Cline, Muse Code and Pi agents in one team, or your own model.",
-    "You want a free app that you can download today, with source code that you can read.",
+    "You want a free download for noncommercial use and access to the source code.",
   ],
   rivalPlans:
-    "Instinct names no model. It is in private access, by invite, and it publishes no price; its terms say that it can charge fees and change its prices at any time.",
+    "Instinct does not name the model it uses. Access is by invitation, and the service is currently free under its terms.",
   chooseRival: [
     "You have an invite, and you want an assistant with no app: you text it or call it.",
     "You want it to use a phone and a computer for you, as a person does.",
@@ -45,7 +45,7 @@ export const INSTINCT_COMPARISON: Comparison = {
       icon: "phone",
       topic: "How you talk to it",
       openbot:
-        "Apps for iPhone and Android connect from anywhere, over an encrypted connection between your devices, and no cloud stores your chats or files. Agents can also answer in Slack, Discord and Telegram.",
+        "Apps for iPhone and Android connect from anywhere, over an encrypted connection between your devices, and the host stores your chats and files. Agents can also answer in Slack, Discord, Telegram and WhatsApp.",
       rival: "By text message, WhatsApp or a phone call. Instinct has no app of its own to talk to it.",
     },
     {
@@ -60,16 +60,15 @@ export const INSTINCT_COMPARISON: Comparison = {
       topic: "Logins and payments",
       openbot: OPENBOT_TEXT.logins,
       rival:
-        "You can give Instinct your passwords for other accounts and your payment details, so that it signs in and books for you. Its privacy policy names no encryption and says that it cannot guarantee perfect security.",
+        "Instinct's Vault holds information you give it for tasks such as signing in and paying. Its privacy policy excludes Vault data from model training.",
       better: "openbot",
     },
     {
       icon: "lock",
       topic: "Your data",
-      openbot:
-        "Workspaces, chats and files stay in a database on your computer. The provider you choose gets the requests you send. Product analytics, with no chat content, are on by default and linked to your account when you sign in; you can turn them off.",
+      openbot: OPENBOT_TEXT.privacy,
       rival:
-        "Instinct can use your data to train its AI models, unless you opt out. A disconnected app does not delete the data that Instinct collected from it, and when you delete your account, Instinct does not have to delete your materials.",
+        "Instinct lets you opt out of future model training. Disconnecting an app leaves previously collected data in place. After you delete your account, deleting personal information can take up to 90 days, with exceptions.",
       better: "openbot",
     },
     {
@@ -94,8 +93,7 @@ export const INSTINCT_COMPARISON: Comparison = {
       openbot:
         "Free for noncommercial use; commercial use needs a license. Your agents use the plans you already pay for.",
       rival:
-        "No published price. The terms say that you pay the fees that apply, and that Instinct can change its prices at any time. You sign in with a phone number.",
-      better: "openbot",
+        "Currently free by invitation. The terms say Instinct will notify users before any new fees become payable. You sign in with a phone number.",
     },
     {
       icon: "globe",
@@ -120,13 +118,13 @@ export const INSTINCT_COMPARISON: Comparison = {
     },
   ],
   intro:
-    "Instinct is a personal assistant that you text or call. It connects to your email, messaging apps and calendar, and to the screen, audio and location of your devices, and it acts for you: it books tables, cleans up an inbox and shops. It is in private access, by invite. OpenBot also gives you agents that do work for you. The difference is where they run, who holds your data, and who approves what they do. Instinct runs on its own service in the US, can train its models on your data, and its terms make the transactions it enters bind you. OpenBot runs a team of agents on your own computer, keeps your data there, and asks you before it sends a message or pays.",
+    "Instinct is a personal assistant that you text or call. It connects to your email, messaging apps and calendar, and to the screen, audio and location of your devices, and it acts for you: it books tables, cleans up an inbox and shops. It is in private access, by invite. OpenBot also gives you agents that do work for you. The difference is where they run, who holds your data, and who approves what they do. Instinct runs on its own service in the US, can train its models on your data, and its terms make the transactions it enters bind you. OpenBot runs a team of agents on your own computer, keeps your data there, and can show a draft for review or ask you to confirm a payment.",
   sections: [
     {
       title: "Models and the plans you pay for",
       openbot: OPENBOT_TEXT.plansSection,
       rival:
-        "Instinct does not say which models it uses, and you cannot choose one. Its privacy policy names third-party AI model providers among the parties that get your data. Instinct publishes no price: it is in private access, and its terms say that you pay the fees that apply and that it can change its prices at any time.",
+        "Instinct does not say which models it uses, and you cannot choose one. Its privacy policy names third-party AI model providers among the parties that get your data. Access is by invitation and is currently free. Its terms say that Instinct will notify users before any new fees become payable.",
       better: "openbot",
     },
     {
@@ -139,7 +137,7 @@ export const INSTINCT_COMPARISON: Comparison = {
     {
       title: "Who approves what the agent does",
       openbot:
-        "OpenBot agents show a draft before they send a message for you. They send it after you approve it, or when you or a routine that you set up tells them to send. Before a payment, an agent reads back the item, price and total and asks you to confirm. A new agent has Full access: it does not ask before it runs a command. Set an agent to Ask first, and that agent asks you first; you answer in the chat or from a notification on your phone.",
+        "OpenBot agents show a draft before they send a message for you. They send it after you approve it, or when you or a routine that you set up tells them to send. Before a payment, an agent reads back the item, price and total and asks you to confirm. In agent settings, choose Workspace only, Ask first or Full access. The level and provider determine which actions require approval.",
       rival:
         "Instinct's terms authorize it to take the actions that it decides answer your request, and appoint it as your agent to enter into agreements, commitments or transactions for you. Those bind you as if you had entered into them yourself. Testers told TechCrunch that Instinct sent an email for one of them without checking first, and found a sign-up code in another's inbox to complete a booking.",
       better: "openbot",
@@ -159,10 +157,9 @@ export const INSTINCT_COMPARISON: Comparison = {
     },
     {
       title: "Data and privacy",
-      openbot:
-        "OpenBot keeps workspaces, conversations, attachments and browser data in a SQLite database on the computer that runs it. OpenBot keeps no other copy. On a hosted OpenBot server, the database is on that server in the EU. An account holds your profile, team memberships, invitations, sign-in sessions, the settings that let devices find each other, and any agent templates that you publish. Product analytics, which never include chat content, are on by default and linked to your account when you sign in; you can turn them off in Settings.",
+      openbot: OPENBOT_TEXT.privacySection,
       rival:
-        "Instinct's privacy policy says that it can use your information to train the AI models behind its products. You can opt out, but models already trained on your data stay, and data flagged for safety review can still be used. It does not use data from Google Workspace to train models. Disconnecting an app does not delete the data that Instinct collected from it; you delete that data on the web. When you delete your account, Instinct may delete your materials, but it does not have to. A tester told TechCrunch that Instinct still summarized her inbox after she disconnected it, and that it said it kept the emails in plain text.",
+        "Instinct's privacy policy says that it can use your information to train the AI models behind its products. You can opt out of future training. The policy excludes Vault and Google Workspace data from model training, and allows the use of data flagged for safety review. To delete data that Instinct already collected from an app, use the controls on the web. After account deletion, Instinct can take up to 90 days to delete personal information and may retain deidentified or legally permitted records.",
       better: "openbot",
     },
   ],
@@ -170,12 +167,12 @@ export const INSTINCT_COMPARISON: Comparison = {
     {
       question: "Is OpenBot an alternative to Instinct?",
       answer:
-        "Yes, if you want your agents and your data on your own computer. Both give you AI agents that do work for you. OpenBot runs a team of agents on your computer, with the AI plans you choose, and asks you before it sends a message or pays. Instinct is one assistant that you text or call, on its own service in the US.",
+        "Yes, if you want your agents and your data on your own computer. Both give you AI agents that do work for you. OpenBot runs a team of agents on your computer, with the AI plans you choose, and can show a draft for review or ask you to confirm a payment. Instinct is one assistant that you text or call, on its own service in the US.",
     },
     {
       question: "Is Instinct private?",
       answer:
-        "Instinct connects to your email, messages and calendar, and to the screen, audio and location of your devices. Its privacy policy says that it can train its AI models on your information unless you opt out, that it shares data with third-party AI model providers, and that disconnecting an app does not delete the data it collected. OpenBot keeps your workspaces, chats and files in a database on your own computer.",
+        "Instinct connects to your email, messages and calendar, and to the screen, audio and location of your devices. Its privacy policy says that it can train its AI models on your information unless you opt out, that it shares data with third-party AI model providers, and that disconnecting an app does not delete the data it collected. OpenBot stores conversations and workspace files on the computer or server running it.",
     },
     {
       question: "Can Instinct act for me without asking?",
@@ -185,12 +182,12 @@ export const INSTINCT_COMPARISON: Comparison = {
     {
       question: "How much does Instinct cost?",
       answer:
-        "Instinct publishes no price. It is in private access, by invite, and its terms say that you pay the fees that apply and that it can change its prices at any time. OpenBot is free for noncommercial use, and it uses the AI plans you already pay for.",
+        "Instinct is currently free by invitation. Its terms say Instinct will notify users before any new fees become payable. OpenBot is free for noncommercial use, and it uses the AI plans you already pay for.",
     },
     {
       question: "Does Instinct run on my computer?",
       answer:
-        "No. Instinct runs on its own service, which it operates in the United States, and you reach it by text message, WhatsApp or a phone call. OpenBot agents work on your computer, or on a hosted OpenBot server in the EU that you choose.",
+        "No. Instinct runs on its own service, which it operates in the United States, and you reach it by text message, WhatsApp or a phone call. OpenBot agents work on your computer, or on a hosted OpenBot server.",
     },
     {
       question: "Do agents keep working when my laptop is closed?",
@@ -204,6 +201,7 @@ export const INSTINCT_COMPARISON: Comparison = {
     },
   ],
   sources: [
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Instinct", url: "https://instinct.com/" },
     { label: "Instinct terms of service", url: "https://instinct.com/terms" },
     { label: "Instinct privacy policy", url: "https://instinct.com/privacy-policy" },
@@ -215,5 +213,5 @@ export const INSTINCT_COMPARISON: Comparison = {
     { label: "OpenBot privacy notes", url: OPENBOT_LINKS.privacy },
     { label: "OpenBot source code", url: OPENBOT_LINKS.repository },
   ],
-  checkedAt: "2026-10-15",
+  checkedAt: "2026-11-29",
 };

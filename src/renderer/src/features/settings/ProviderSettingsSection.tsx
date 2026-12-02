@@ -66,6 +66,7 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createStore, Show, untrack } from "solid-js";
 import { ProviderSignInDialogs } from "../../components/ProviderSignInDialogs";
 import type { ProviderConnectionApi } from "../../components/provider-connection-api";
+import { useLayout } from "../../layout";
 import { createCustomProviderHostState } from "../custom-providers/custom-provider-host-state";
 import {
   createProviderClaudeCompactWindow,
@@ -123,6 +124,7 @@ interface ProviderSettingsSectionProps {
 
 function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
   const i18n = useText();
+  const layout = useLayout();
   const customProviders = () => props.customProviders ?? [];
   const [saving, setSaving] = createStore<{
     pending: { provider: AgentProviderId; custom: boolean } | null;
@@ -263,6 +265,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         }
         disabled={Boolean(saving.pending)}
         usage={props.usage}
+        usagePace={{ shown: layout.usagePaceShown(), onChange: layout.setUsagePaceShown }}
         customProviders={customProviders()}
         customProviderHarnesses={Boolean(harnesses())}
         onDownloadProvider={props.onDownloadProvider ? downloadProvider : undefined}

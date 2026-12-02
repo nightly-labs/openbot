@@ -18,7 +18,7 @@ export const messages = {
   "update.provider.updating": "מעדכן את {name}",
   "update.provider.downloading": "מוריד את {name}",
   "update.provider.downloaded": "{name} הורד",
-  "update.provider.downloadFailed": "ההורדה של {name} נכשלה",
+  "update.provider.setupFailed": "ההגדרה של {name} נכשלה",
   "update.provider.downloadFailedRetry": "ההורדה נכשלה. אפשר לנסות שוב.",
   "update.provider.waiting": "ממתין לעדכון של {name}",
   "update.provider.failed": "העדכון של {name} נכשל",

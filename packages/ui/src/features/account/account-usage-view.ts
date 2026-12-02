@@ -95,6 +95,11 @@ export function accountUsageRowKey(row: AccountUsageProviderRow): string {
   return usageRowKey(row.provider, row.accountId);
 }
 
+export interface AccountUsagePaceChoice {
+  shown: readonly string[];
+  onChange: (key: string, shown: boolean) => void;
+}
+
 function usageRow(
   provider: AgentProviderId,
   accountId: string | null,

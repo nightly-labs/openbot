@@ -48,13 +48,17 @@ export const Route = createFileRoute("/v2/remote/route-wake")({
               return apiError(400, "invalid_route", "The route is invalid.");
             }
             if (!parsed.success) return apiError(400, "invalid_route", "The route is invalid.");
-            const hostId = yield* requestRemoteControlPlane().routeHost(parsed.data.route);
-            if (!hostId) return json({ hostId: null, state: "not_hosted" });
+            const remote = requestRemoteControlPlane();
+            const hostId = yield* remote.routeHost(parsed.data.route);
+            const home = yield* remote.ingressHome(hostId);
+            const located = home ? { home } : {};
+            if (!hostId) return json({ hostId: null, state: "not_hosted", ...located });
             const hosting = requestHostedServerService();
             const state = yield* hosting.routeState(hostId);
-            if (!parsed.data.wake || (state !== "sleeping" && state !== "starting")) return json({ hostId, state });
+            if (!parsed.data.wake || (state !== "sleeping" && state !== "starting"))
+              return json({ hostId, state, ...located });
             schedule(hosting.startForRoute(hostId));
-            return json({ hostId, state: "starting" });
+            return json({ hostId, state: "starting", ...located });
           }),
           hostedServerErrorResponse,
         ),

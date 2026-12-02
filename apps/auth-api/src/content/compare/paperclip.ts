@@ -7,7 +7,7 @@ const PAPERCLIP_DOCS = "https://docs.paperclip.ing";
 export const PAPERCLIP_COMPARISON: Comparison = {
   rival: { name: "Paperclip", mark: "paperclip" },
   answer:
-    "Choose OpenBot if you want an app that you download and open, agents that you chat with as a team, and iPhone and Android apps that reach them from anywhere with no VPN: the app is free. Choose Paperclip if you want to run agents as a company, with an org chart, goals, budgets and approval stages, on a Node.js server that you set up, under the MIT license.",
+    "Choose OpenBot if you want an app that you download and open, agents that you chat with as a team, and iPhone and Android apps that reach them from anywhere with no VPN. The app is free for noncommercial use. Choose Paperclip if you want to run agents as a company, with an org chart, goals, budgets and approval stages, under the MIT license. You can host it yourself or request Paperclip Cloud beta access.",
   chooseOpenBot: [
     "You want a desktop app for macOS, Windows or Linux, with no server, Node.js or database to set up.",
     "You want iPhone and Android apps that reach your agents from anywhere, with no Tailscale, VPN or public address.",
@@ -43,7 +43,7 @@ export const PAPERCLIP_COMPARISON: Comparison = {
       openbot:
         "You chat with them. Agents give work to each other in shared channels, and you step in when a decision needs you. They can also answer in Slack, Discord and Telegram.",
       rival:
-        "Through tickets on a dashboard. Agents wake on a schedule or when a task comes to them. Agent Chat and chat connectors are experimental, and you turn them on in the instance settings.",
+        "Paperclip puts chat, tasks and decisions in the Coordinator workspace. Use Agent Chat to talk to an agent, and use tickets to assign and track work.",
       better: "openbot",
     },
     {
@@ -51,7 +51,7 @@ export const PAPERCLIP_COMPARISON: Comparison = {
       topic: "When your computer is off",
       openbot: OPENBOT_TEXT.offline,
       rival:
-        "The Paperclip server must stay on to start its agents. Paperclip Cloud has a waitlist only, with no date or price; until it opens, you set up and run your own server.",
+        "A self-hosted Paperclip server must stay on to start its agents. Paperclip offers managed Cloud instances through beta invites.",
       better: "openbot",
     },
     {
@@ -59,7 +59,7 @@ export const PAPERCLIP_COMPARISON: Comparison = {
       topic: "Phones and remote access",
       openbot: OPENBOT_TEXT.remote,
       rival:
-        "No app for iPhone or Android: you open the web UI in a browser. By default it listens only on the computer itself; to reach it from your phone, you set up Tailscale, a VPN, your local network or a public address.",
+        "On iPhone and Android, open Paperclip in a browser or add the web app to your home screen. A self-hosted server listens only on its own computer by default. To reach it from your phone, set up Tailscale, a VPN, your local network or a public address.",
       better: "openbot",
     },
     {
@@ -96,8 +96,7 @@ export const PAPERCLIP_COMPARISON: Comparison = {
     {
       icon: "lock",
       topic: "Your data",
-      openbot:
-        "Workspaces, chats and files stay in a database on your computer. The provider you choose gets the requests you send. Product analytics, with no chat content, are on by default and linked to your account when you sign in; you can turn them off.",
+      openbot: OPENBOT_TEXT.privacy,
       rival:
         "By default, tasks, agents and files stay in a Postgres database and in files on the computer that runs Paperclip. Usage telemetry, with no prompts or model output, is on by default; you can turn it off.",
     },
@@ -126,7 +125,7 @@ export const PAPERCLIP_COMPARISON: Comparison = {
     },
   ],
   intro:
-    'Paperclip says: "If OpenClaw is an employee, Paperclip is the company." It is a Node.js server with a web UI that runs agent tools such as Claude Code and Codex as a company: an org chart, goals, tickets, budgets and approval stages. OpenBot also runs a team of agents, on a computer that you choose, with the AI plans you already pay for. The difference is how you set it up and how you work with the agents. Paperclip is a server that you start from a terminal and reach in a browser, and you manage tickets. OpenBot is an app that you download. You chat with your agents, and your phone reaches them from anywhere.',
+    'Paperclip says: "If OpenClaw is an employee, Paperclip is the company." It is a Node.js server with a web UI that runs agent tools such as Claude Code and Codex as a company: an org chart, goals, tickets, budgets and approval stages. OpenBot also runs a team of agents, on a computer that you choose, with the AI plans you already pay for. The difference is how you set it up and how you work with the agents. Self-hosted Paperclip starts from a terminal and opens in a browser. You manage tickets and can talk to agents in Agent Chat. OpenBot is an app that you download. You chat with your agents, and your phone reaches them from anywhere.',
   sections: [
     {
       title: "Models and the plans you pay for",
@@ -138,13 +137,13 @@ export const PAPERCLIP_COMPARISON: Comparison = {
       title: "Where the work happens",
       openbot: OPENBOT_TEXT.workSection,
       rival:
-        "Paperclip runs as one Node.js process on the computer that you choose, with an embedded Postgres database and files on that computer. You can also use your own Postgres, run it in Docker, or deploy it to a server or a cloud host. Agents can also work in remote sandboxes, such as Daytona or e2b, but the server must stay on to start them. Agents wake on a schedule or when a task comes to them. Paperclip Cloud has a waitlist, with no published date or price.",
+        "Paperclip runs as one Node.js process on the computer that you choose, with an embedded Postgres database and files on that computer. You can also use your own Postgres, run it in Docker, or deploy it to a server or a cloud host. Agents can also work in remote sandboxes, such as Daytona or e2b, but the server must stay on to start them. Agents wake on a schedule or when a task comes to them. Paperclip Cloud runs managed instances and has a waitlist for beta invites.",
       better: "openbot",
     },
     {
       title: "Setup",
       openbot:
-        "Download OpenBot for macOS, Windows or Linux, open it, and sign in to the provider tools that you want to use. OpenBot downloads and pins its own copy of each provider tool, or uses the one you installed. You set up no server, runtime or database: the app keeps its data in a SQLite database on your computer.",
+        "Download OpenBot for macOS, Windows or Linux, open it, and sign in to the provider tools that you want to use. OpenBot manages supported provider tools and checks for updates. It can also use a compatible tool you installed. You can run the desktop app without setting up a server or database.",
       rival:
         "You install Node.js 24.11 or later and run npx paperclipai onboard in a terminal. Paperclip then runs as a local server, and you open its web UI in a browser. By default it is in local trusted mode: no sign-in, and it listens only on the computer itself. For other people or devices, you change the deployment mode on the server and claim ownership with a one-time link from the server log.",
       better: "openbot",
@@ -153,7 +152,7 @@ export const PAPERCLIP_COMPARISON: Comparison = {
       title: "Phones and remote access",
       openbot: OPENBOT_TEXT.phonesSection,
       rival:
-        "Paperclip says that you can manage your agents from your phone, in its web UI; it lists no app for iPhone or Android. To reach the server from another device, you switch it to authenticated mode and then use Tailscale, a VPN or your local network, or a public deployment with its own public URL.",
+        "Use Paperclip in a phone browser or add the web app to your home screen. To reach a self-hosted server from another device, switch it to authenticated mode and use Tailscale, a VPN, your local network or a public URL.",
       better: "openbot",
     },
     {
@@ -161,12 +160,11 @@ export const PAPERCLIP_COMPARISON: Comparison = {
       openbot:
         "In OpenBot, each agent is a full coding agent: Codex, Claude Code, Gemini, Grok CLI, Cursor CLI, Cline, OpenCode, Pi, Muse Code or an agent of your own, each with its own job and workspace. A lead agent can give parts of a task to other agents in a shared channel. You chat with them, follow their work and step in when a decision needs you. For a team of people, one computer runs the host and the others join it; the chats and files stay on the host. Roles set which agents each member can view, chat with or manage.",
       rival:
-        "Paperclip organises agents as a company. Each agent has a boss, a title and a job in an org chart, and work is in tickets that trace back to the company goals. Agents wake on a schedule or when a task comes to them, and give work up and down the org chart. You approve new agents and set a budget for each one; at the limit, Paperclip pauses the agent. One deployment can run several companies, each with its own agents and data. Agent Chat is experimental.",
+        "Paperclip organises agents as a company. Each agent has a boss, a title and a job in an org chart, and work is in tickets that trace back to the company goals. Agents wake on a schedule or when a task comes to them, and give work up and down the org chart. You approve new agents and set a budget for each one; at the limit, Paperclip pauses the agent. One deployment can run several companies, each with its own agents and data. Agent Chat comes with the default Coordinator workspace.",
     },
     {
       title: "Data and privacy",
-      openbot:
-        "OpenBot keeps workspaces, conversations, attachments and browser data in a SQLite database on the computer that runs it. OpenBot keeps no other copy. On a hosted OpenBot server, the database is on that server in the EU. An account holds your profile, team memberships, invitations, sign-in sessions, the settings that let devices find each other, and any agent templates that you publish. Product analytics, which never include chat content, are on by default and linked to your account when you sign in; you can turn them off in Settings.",
+      openbot: OPENBOT_TEXT.privacySection,
       rival:
         "Paperclip keeps tasks, agents, comments and files in a Postgres database and in files on the computer that runs it, and needs no Paperclip account. Usage telemetry is on by default; its rules exclude prompts, model output, secrets and private paths. You turn it off with PAPERCLIP_TELEMETRY_DISABLED=1, DO_NOT_TRACK=1, or its config file.",
     },
@@ -175,27 +173,27 @@ export const PAPERCLIP_COMPARISON: Comparison = {
     {
       question: "Is OpenBot an alternative to Paperclip?",
       answer:
-        "Yes. Both run a team of AI agents on a computer that you choose, with agent tools such as Codex and Claude Code. OpenBot is an app that you download. You chat with your agents, and your phone reaches them from anywhere. Paperclip is a server with a web UI, and you manage your agents through tickets, an org chart and budgets.",
+        "Yes. Both run a team of AI agents on a computer that you choose, with agent tools such as Codex and Claude Code. OpenBot is an app that you download. You chat with your agents, and your phone reaches them from anywhere. Paperclip uses a web interface with Agent Chat, tickets, an org chart and budgets.",
     },
     {
       question: "What is the main difference between OpenBot and Paperclip?",
       answer:
-        "How you work with the agents. In OpenBot, you chat with a team of agents, and they give work to each other in shared channels. In Paperclip, you run the agents as a company: you set goals, approve new agents and budgets, and follow their work in tickets.",
+        "How you work with the agents. In OpenBot, you chat with a team of agents, and they give work to each other in shared channels. In Paperclip, you run the agents as a company: you set goals, approve new agents and budgets, and follow their work in tickets. You can also talk to agents in Agent Chat.",
     },
     {
       question: "Does Paperclip have an app for iPhone or Android?",
       answer:
-        "Paperclip lists no app for iPhone or Android. Its web UI works in a phone's browser, when your phone can reach the server. OpenBot has apps for iPhone and Android that connect from anywhere.",
+        "Paperclip's mobile option is a web app. Open it in your phone's browser or add it to your home screen. OpenBot has apps for iPhone and Android that connect from anywhere.",
     },
     {
       question: "Do I need Tailscale or a VPN to reach my agents from my phone?",
       answer:
-        "With OpenBot, no: the apps connect over an encrypted connection between your devices, with no VPN or tunnel. With Paperclip, the server listens only on its own computer by default; you switch it to authenticated mode, and reach it through Tailscale, a VPN, your local network or a public deployment.",
+        "With OpenBot, no: the apps connect over an encrypted connection between your devices, with no VPN or tunnel. With self-hosted Paperclip, the server listens only on its own computer by default; you switch it to authenticated mode, and reach it through Tailscale, a VPN, your local network or a public deployment.",
     },
     {
       question: "Is there a Paperclip cloud?",
       answer:
-        "Paperclip Cloud has a waitlist, with no published date or price. Until then, you run Paperclip on your own computer or server. If you do not want to keep a computer on for OpenBot, a hosted OpenBot server in the EU is available today, from €30 or $36 a month.",
+        "Paperclip Cloud runs managed instances. You can join the waitlist for a beta invite or host Paperclip yourself. If you do not want to keep a computer on for OpenBot, a hosted OpenBot server starts at €30 or $36 with monthly billing.",
     },
     {
       question: "Do agents keep working when my laptop is closed?",
@@ -214,6 +212,7 @@ export const PAPERCLIP_COMPARISON: Comparison = {
     },
   ],
   sources: [
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Paperclip", url: "https://paperclip.ing/" },
     { label: "Paperclip on GitHub", url: PAPERCLIP_REPO },
     { label: "Paperclip license", url: `${PAPERCLIP_REPO}/blob/master/LICENSE` },
@@ -236,8 +235,17 @@ export const PAPERCLIP_COMPARISON: Comparison = {
     { label: "Paperclip Cloud waitlist", url: "https://paperclip.ing/waitlist/" },
     { label: "Paperclip Claude adapter", url: "https://docs.paperclip.ing/adapters/claude-local" },
     { label: "Paperclip secrets", url: "https://docs.paperclip.ing/deploy/secrets" },
+    {
+      label: "Paperclip Coordinator workspace and Agent Chat",
+      url: "https://docs.paperclip.ing/experimental/coordinator-workspace/",
+    },
+    {
+      label: "Paperclip Cloud managed instances",
+      url: "https://docs.paperclip.ing/reference/api/instance-admin/#cloud-lifecycle",
+    },
+    { label: "Paperclip mobile web app", url: "https://github.com/paperclipai/paperclip/discussions/750" },
     { label: "OpenBot privacy notes", url: OPENBOT_LINKS.privacy },
     { label: "OpenBot source code", url: OPENBOT_LINKS.repository },
   ],
-  checkedAt: "2026-10-23",
+  checkedAt: "2026-11-29",
 };

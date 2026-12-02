@@ -148,6 +148,7 @@ declare namespace chrome {
   namespace _debugger {
     interface Debuggee {
       tabId: number;
+      sessionId?: string;
     }
     function attach(target: Debuggee, version: string): Promise<void>;
     function detach(target: Debuggee): Promise<void>;
@@ -156,7 +157,7 @@ declare namespace chrome {
     function sendCommand(target: Debuggee, method: string, params?: Params): Promise<unknown>;
     const onDetach: { addListener(listener: (source: { tabId?: number }, reason: string) => void): void };
     const onEvent: {
-      addListener(listener: (source: { tabId?: number }, method: string, params?: unknown) => void): void;
+      addListener(listener: (source: Partial<Debuggee>, method: string, params?: unknown) => void): void;
     };
   }
 

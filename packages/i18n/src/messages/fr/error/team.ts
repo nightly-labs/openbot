@@ -93,6 +93,8 @@ export const messages = {
     "Cette connexion ne peut pas afficher les demandes d’un fil annexe aux autres agents.",
   "error.team.hostTurnLimitsUnsupported":
     "Cette connexion ne peut pas afficher ni modifier les limites de fils du serveur.",
+  "error.team.hostAgentLimitUnsupported":
+    "Cette connexion ne peut pas afficher ni modifier la limite d’agents du serveur.",
   "error.team.usageLimitUnsupported":
     "Cette connexion ne peut pas afficher ni modifier les limites d’utilisation des agents.",
   "error.team.hermesImportUnsupported": "Cette connexion ne peut pas importer de profils Hermes depuis le serveur.",

@@ -86,7 +86,20 @@ window only by `app` or `window` title removes the cursor, because only the driv
 The driver skips the reads between the steps of a batch and does one read at the end. The tap keeps
 the `screenshot_width` of that end read (`observation.state` in the answer) as of a direct read.
 
-On macOS, driver 0.52.9 keeps no screenshot frame after a read that ends in
+The rim (`chooseTarget` in `computer-use-target-window.ts`) marks only a window that the agent
+named in the past 60 s: the `window_id` of its last call, or the top window under its last desktop
+point (a desktop-scope click or `move_cursor`), which is the window that the driver clicks. When
+that window is too small to mark, such as a menu, or the call named only a `pid`, the rim marks the
+only window of that app, or the window that it marked before when the app has more windows. A
+desktop point over no window, or over an OpenBot window, takes the rim down, as does a call that
+names its window only by `app` or `window` title, because only the driver resolves it. When the agent names
+nothing, as with the driver's `browser_*`
+tools, which name only a tab, the rim stays on the window that it marked before, while the driver
+session is live. When the agent has named no window yet, no rim shows. OpenBot never marks the
+front window as a guess: on a shared desktop that is often the user's own window, also on another
+display (#17288).
+
+On macOS, drivers 0.52.9 and 0.69.1 keep no screenshot frame after a read that ends in
 `ax_window_unresolved`: the window exists, but no accessibility window claims it, as with Premiere
 Pro. Every pixel action on that window is then refused as `window_never_read`, also in the
 foreground, and a new full read does the same again (#14480, upstream trycua/cua#6755). A
@@ -94,10 +107,18 @@ screenshot-only read (`include_accessibility_tree: false`, `include_screenshot: 
 accessibility result to fail, so the driver keeps its frame. The agent instructions name that read
 on macOS. When a driver release with trycua/cua#8117 is pinned, the rule can go.
 
+Drivers 0.52.9 and 0.69.1 read an empty `screenshot_out_file` as a file path: `get_window_state` then takes a
+screenshot also with `include_screenshot: false`, fails to write the PNG to `""`, and fails the
+whole read, accessibility tree included (#18369). Some models send `""` for each optional string. So
+the tap reads every request line on every platform and removes `screenshot_out_file` when it is
+exactly `""`, from a direct `get_window_state` call, from each `get_window_state` step of a
+`run_steps` call, and from its `observe`. A line without that empty field goes to the driver as it
+is. When a driver release reads an empty path as no path, the rewrite can go.
+
 On a Linux desktop where the driver uses its X11 routes (an X11 session, or XWayland without
 `CUA_DRIVER_RS_ENABLE_WAYLAND`) and no separate agent display is set, the tap sends every input
 call in the foreground. Background input on X11 adds an XInput2 master pointer and keyboard that
-driver 0.52.9 keeps until the X server exits, and while it exists Chromium and Electron windows,
+drivers 0.52.9 and 0.69.1 keep until the X server exits, and while it exists Chromium and Electron windows,
 OpenBot included, get no keys from the user's keyboard (#15359, upstream trycua/cua#7930). The tap
 reads which tools take `delivery_mode` from the tool list, sets `delivery_mode: "foreground"` on
 calls to those tools and on each `run_steps` step that names a mode, and leaves a request line that
@@ -108,7 +129,7 @@ runs the real driver behind the tap on Xvfb and checks that typed text reaches a
 and that no extra master device appears. When a driver release fixes trycua/cua#7930, the rewrite
 can go.
 
-iPhone Mirroring (`com.apple.ScreenContinuity`) drops the window routes of driver 0.52.9 on macOS 26,
+iPhone Mirroring (`com.apple.ScreenContinuity`) drops the window routes of drivers 0.52.9 and 0.69.1 on macOS 26,
 and the driver answers `unverifiable` (#14837). A background click stamps the screen point, which
 the mirror does not map to the phone (upstream trycua/cua#4920; #5492 changes this only on macOS 27).
 A foreground window click is posted to the pid, and the mirror takes no pid-posted tap. Only the
@@ -292,8 +313,9 @@ localized message and no code: every released protocol rejects an error code it 
 
 The gateway's audit events show the sign: a notification at the first stream of a remote session,
 and the tray item with the member's name and **Stop all remote control** while the session exists.
-A session that a client leaves without a close stays until it is closed, revoked, or its team
-session ends. A local test session does not count.
+A session with no viewer stream for 60 s ends, so a client that leaves without a close does not
+keep its slot. The 60 s start again at each viewer request, so a slow first load, a display switch
+or a short reconnect keeps the session. A local test session does not count.
 
 An extra server on the same computer (`local-server-child.ts`) runs its own gateway with its own
 policy file and no question, tray or notification. Its members are not covered by the desktop's

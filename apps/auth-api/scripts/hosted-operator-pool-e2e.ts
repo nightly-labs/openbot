@@ -149,6 +149,7 @@ async function run() {
   const checkout = { closes: false };
   const billing = new BillingService({
     database: sqliteD1(database),
+    billing: sqliteD1(database),
     secretKey: "sk_test_none",
     webhookSecret: null,
     fetch: async (input, init) => {

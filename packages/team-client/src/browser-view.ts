@@ -28,14 +28,22 @@ import {
   encodeRemoteDesktopSignalControl,
 } from "@openbot/contracts/team-protocol/remote-stream-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { errorReference } from "@openbot/user-errors/reference";
 import { Effect, Result, Schema } from "effect";
 import { runTeamEffect } from "./effect-boundary";
 import { createTeamRequestId } from "./request-id";
 
-class BrowserViewError extends Schema.TaggedError<BrowserViewError>()("BrowserViewError", { message: Schema.String }) {}
+class BrowserViewError extends Schema.TaggedError<BrowserViewError>()("BrowserViewError", {
+  message: Schema.String,
+  reference: Schema.optional(Schema.String),
+}) {}
 
 function viewFailure(error: unknown): BrowserViewError {
-  return new BrowserViewError({ message: error instanceof Error ? error.message : String(error) });
+  const reference = errorReference(error);
+  return new BrowserViewError({
+    message: error instanceof Error ? error.message : String(error),
+    ...(reference ? { reference } : {}),
+  });
 }
 
 export interface RemoteBrowserView {

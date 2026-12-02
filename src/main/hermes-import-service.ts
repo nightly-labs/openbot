@@ -41,6 +41,7 @@ export interface HermesImportAgents
   extends Pick<
     AgentImportAgents,
     | "listAgents"
+    | "agentLimit"
     | "createAgentProfile"
     | "createRoutine"
     | "createMemory"
@@ -126,10 +127,9 @@ export class HermesImportService {
     const links = yield* this.#readLinks();
     const existing = new Map(this.agents.listAgents().map((agent) => [agent.id, agent]));
     const creates = selected.filter(({ profile }) => !existing.has(links[profile.directory] ?? "")).length;
-    if (existing.size + creates > INPUT_LIMITS.agents)
-      return yield* archiveFailure(
-        new Error(sourceText("error.import.serverAgentLimit", { limit: INPUT_LIMITS.agents })),
-      );
+    const agentLimit = this.agents.agentLimit();
+    if (existing.size + creates > agentLimit)
+      return yield* archiveFailure(new Error(sourceText("error.import.serverAgentLimit", { limit: agentLimit })));
     this.#staged = null;
 
     const agents: AgentSummary[] = [];

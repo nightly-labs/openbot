@@ -344,10 +344,16 @@ async function main() {
     const token = await runCauseEffect(oauth.refreshAccessToken(mcpUrl, "access-on-file"));
     assert.equal(token, null);
     assert.equal(records.get(mcpUrl)?.tokens?.refresh_token, "refresh-on-file");
+    assert.equal(typeof records.get(mcpUrl)?.renewalFailedAt, "number");
     assert.equal(oauth.signedIn(mcpUrl), true);
-    assert.equal(oauth.needsSignIn(mcpUrl), false);
+    assert.equal(oauth.needsSignIn(mcpUrl), true);
     assert.ok(auth.hits.some((hit) => hit.path === "/token"));
-    return { token, tokensKept: true, needsSignIn: false };
+    assert.equal(await runCauseEffect(oauth.accessToken(mcpUrl)), null);
+    auth.setTokenMode("rotate");
+    assert.equal(await runCauseEffect(oauth.accessToken(mcpUrl)), "access-rotated");
+    assert.equal(records.get(mcpUrl)?.renewalFailedAt, undefined);
+    assert.equal(oauth.needsSignIn(mcpUrl), false);
+    return { token, tokensKept: true, needsSignIn: true, recoveredAfterRenewal: true };
   });
 
   auth.setRevokeStatus(200);
@@ -835,11 +841,21 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
     auth.setTokenMode("rotate");
     resource.setRefusing(false);
     assert.ok(unrenewed instanceof McpError, "The unrenewed call did not fail with a JSON-RPC error.");
-    assert.ok(unrenewed.message.includes(sourceText("error.backend.mcpOAuthRenewalFailed")), unrenewed.message);
+    assert.ok(unrenewed.message.includes(sourceText("error.backend.mcpOAuthSignInNeeded")), unrenewed.message);
     assert.equal(records.get(direct.url)?.tokens?.access_token, "access-stale", "A failed renewal ended the sign-in.");
+    assert.equal(typeof records.get(direct.url)?.renewalFailedAt, "number");
     assert.equal(oauth.signedIn(direct.url), true);
+    assert.equal(oauth.needsSignIn(direct.url), true);
     assert.equal(textOf(await client.callTool({ name: "echo", arguments: { text: "again" } })), "again");
-    const refusedWithSignIn = { code: refusal.code, signInKept: true, unrenewedKeepsSignIn: true };
+    assert.equal(records.get(direct.url)?.renewalFailedAt, undefined);
+    assert.equal(oauth.needsSignIn(direct.url), false);
+    const refusedWithSignIn = {
+      code: refusal.code,
+      signInKept: true,
+      unrenewedKeepsRefreshToken: true,
+      unrenewedNeedsSignIn: true,
+      recoveredAfterRenewal: true,
+    };
 
     const beforeUnusable = records.get(direct.url);
     assert.ok(beforeUnusable?.tokens);

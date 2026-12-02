@@ -35,6 +35,12 @@ export const messages = {
   "composer.imageInput.label": "Bilder für {model} einschalten",
   "composer.imageInput.pending": "Wird eingeschaltet…",
   "composer.imageInput.action": "Bilder einschalten",
+  "composer.imageModel.body":
+    "{model} erhält nur Text und sieht die angehängten Bilder nicht. {target} kann Bilder lesen.",
+  "composer.imageModel.bodyNoTarget":
+    "{model} erhält nur Text und sieht die angehängten Bilder nicht. Wähle ein Modell, das Bilder lesen kann.",
+  "composer.imageModel.pending": "Wird gewechselt…",
+  "composer.imageModel.action": "{target} nutzen",
   "composer.usageLimit.credits":
     "Du hast das Planlimit von {provider} erreicht. Deine Agenten nutzen jetzt dein Guthaben.",
   "composer.usageLimit.creditsResets":
@@ -114,6 +120,7 @@ export const messages = {
   "composer.voice.limitSoon": "Die Aufnahme endet in {seconds} Sekunden.",
   "composer.voice.limitReached":
     "Die Aufnahme wurde beim Limit von 10 Minuten beendet. Das Gesagte steht in der Nachricht.",
+  "composer.voice.microphoneStopped": "Das Mikrofon hat aufgehört. Das bis dahin Gesagte steht in der Nachricht.",
   "composer.voice.languageNotice":
     "Das Diktat kennt 25 europäische Sprachen, zum Beispiel Englisch. Andere Sprachen brauchen ein größeres Modell ({size}), und der Text erscheint erst nach dem Stoppen.",
   "composer.voice.languageNotice.action": "Ich spreche eine andere Sprache",
@@ -162,9 +169,16 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "Claude antwortet schneller, aber jeder Token kostet mehr. Mit einem Claude-Abo nutzt der Schnellmodus immer Nutzungsguthaben, auch wenn dein Plan noch Nutzung übrig hat.",
   "composer.fastMode.confirm": "Einschalten",
+  "composer.unsavedKey.title": "Schlüssel zuerst speichern?",
+  "composer.unsavedKey.description":
+    "Du hast einen Schlüssel in das Formular eingegeben, ihn aber nicht gespeichert. Wenn du deine Nachricht jetzt sendest, schließt sich das Formular und der Schlüssel geht verloren.",
+  "composer.unsavedKey.save": "Speichern und senden",
+  "composer.unsavedKey.send": "Ohne Schlüssel senden",
   "composer.context.label": "Kontext zu {percent} voll",
   "composer.context.labelEstimated": "Kontext zu etwa {percent} voll",
   "composer.context.labelCompacting": "Kontext wird komprimiert",
+  "composer.context.labelUnknown": "Kontextgröße noch unbekannt",
+  "composer.context.unknown": "Die Kontextgröße erscheint nach der nächsten Antwort.",
   "composer.context.title": "Kontext",
   "composer.context.percent": "{percent} voll",
   "composer.context.tokens": "{used} von {total} Tokens",

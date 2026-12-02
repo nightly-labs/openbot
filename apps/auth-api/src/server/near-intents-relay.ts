@@ -115,22 +115,61 @@ interface JsonFacts {
   type: string | null;
   agentId: string | null;
   correlationId: string | null;
+  ambiguous: boolean;
 }
 
 function readFacts(text: string | null): JsonFacts {
-  const none: JsonFacts = { type: null, agentId: null, correlationId: null };
+  const none: JsonFacts = { type: null, agentId: null, correlationId: null, ambiguous: false };
   if (!text) return none;
   try {
     const value = JSON.parse(text);
     if (!isDynamicRecord(value)) return none;
+    const agentId = stringField(value, "agent_id");
+    const detailsAgentId = stringField(value.details, "agent_id");
     return {
       type: stringField(value, "type"),
-      agentId: stringField(value, "agent_id") ?? stringField(value.details, "agent_id"),
+      agentId: agentId ?? detailsAgentId,
       correlationId: stringField(value, "correlation_id"),
+      ambiguous: (agentId !== null && detailsAgentId !== null && agentId !== detailsAgentId) || hasDuplicateKeys(text),
     };
   } catch {
     return none;
   }
+}
+
+function hasDuplicateKeys(text: string): boolean {
+  const objects: (Set<string> | null)[] = [];
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (character === "{") objects.push(new Set());
+    else if (character === "[") objects.push(null);
+    else if (character === "}" || character === "]") objects.pop();
+    else if (character === '"') {
+      let end = index + 1;
+      while (end < text.length && text[end] !== '"') end += text[end] === "\\" ? 2 : 1;
+      const token = text.slice(index, end + 1);
+      index = end;
+      let next = end + 1;
+      while (next < text.length && /\s/u.test(text[next] ?? "")) next += 1;
+      const keys = objects.at(-1);
+      if (text[next] !== ":" || !keys) continue;
+      const key = String(JSON.parse(token));
+      if (keys.has(key)) return true;
+      keys.add(key);
+    }
+  }
+  return false;
+}
+
+function selectsMoreThanOneRecord(sent: JsonFacts, query: URLSearchParams, pathAgentId: string | null): boolean {
+  const queryCorrelationIds = query.getAll("correlation_id");
+  const queryCorrelationId = queryCorrelationIds[0];
+  return (
+    sent.ambiguous ||
+    queryCorrelationIds.length > 1 ||
+    (sent.correlationId !== null && queryCorrelationId !== undefined && queryCorrelationId !== sent.correlationId) ||
+    (pathAgentId !== null && sent.agentId !== null && sent.agentId !== pathAgentId)
+  );
 }
 
 function refusesPartnerKey(status: number, text: string): boolean {
@@ -196,6 +235,7 @@ export class NearIntentsRelay {
     yield* limit(this.#config.ownerLimiter, `owner:${key}`);
     const body = request.method === "POST" ? yield* this.#readBody(request) : null;
     const sent = readFacts(body);
+    if (selectsMoreThanOneRecord(sent, url.searchParams, matched.agentId)) return yield* invalidRequest();
     const scope = matched.route.scope;
     const creates = scope === "intent" && sent.type === "agent_create";
 

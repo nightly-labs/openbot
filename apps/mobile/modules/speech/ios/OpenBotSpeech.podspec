@@ -28,6 +28,25 @@ unless File.exist?(marker) && File.directory?(framework)
   File.write(marker, SHERPA_ONNX_SHA256)
 end
 
+SILERO_VAD_URL = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx'
+SILERO_VAD_SHA256 = '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6'
+
+vad_directory = File.join(vendor, 'vad')
+vad_model = File.join(vad_directory, 'silero_vad.onnx')
+unless File.exist?(vad_model) && Digest::SHA256.file(vad_model).hexdigest == SILERO_VAD_SHA256
+  FileUtils.rm_rf(vad_directory)
+  FileUtils.mkdir_p(vad_directory)
+  download = "#{vad_model}.download"
+  system('curl', '--fail', '--location', '--silent', '--show-error', '--retry', '3', '--output', download, SILERO_VAD_URL) ||
+    raise("OpenBotSpeech: could not download #{SILERO_VAD_URL}")
+  actual = Digest::SHA256.file(download).hexdigest
+  unless actual == SILERO_VAD_SHA256
+    FileUtils.rm_rf(vad_directory)
+    raise("OpenBotSpeech: silero_vad.onnx has SHA-256 #{actual}, expected #{SILERO_VAD_SHA256}")
+  end
+  FileUtils.mv(download, vad_model)
+end
+
 Pod::Spec.new do |s|
   s.name           = 'OpenBotSpeech'
   s.version        = '1.0.0'
@@ -45,7 +64,8 @@ Pod::Spec.new do |s|
 
   s.source_files = "*.swift"
   s.vendored_frameworks = 'vendor/SherpaOnnxC.xcframework'
-  s.frameworks = 'AVFoundation'
+  s.resource_bundles = { 'OpenBotSpeechVad' => ['vendor/vad/silero_vad.onnx'] }
+  s.frameworks = 'AVFoundation', 'Speech'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     'SWIFT_COMPILATION_MODE' => 'wholemodule'

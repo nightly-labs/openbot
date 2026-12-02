@@ -1,15 +1,19 @@
 import {
+  HOST_AGENT_LIMIT_MAX,
   HOST_AGENT_TASK_LIMIT_MAX,
   HOST_TURN_LIMIT_MAX,
+  type HostAgentLimit,
   type HostTurnLimit,
   type HostTurnLimits,
   type HostTurnLimitsInput,
 } from "@openbot/contracts/ipc";
+import { AGENT_LIST_LIMIT_WITHOUT_LARGE_LISTS } from "@openbot/contracts/team-protocol/large-agent-lists-v1";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Typography } from "heroui-native";
 import type { LucideIcon } from "lucide-react-native";
 import Gauge from "lucide-react-native/icons/gauge";
 import Layers from "lucide-react-native/icons/layers";
+import UsersRound from "lucide-react-native/icons/users-round";
 import { useState } from "react";
 import { useUniwind } from "uniwind";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -23,6 +27,7 @@ import { useText } from "@/shared/lib/text";
 
 type TurnLimitChoice = "default" | HostTurnLimit;
 type AgentTaskLimitChoice = "default" | number;
+type AgentLimitChoice = "default" | number;
 
 const TURN_LIMIT_CHOICES: readonly TurnLimitChoice[] = [
   "default",
@@ -47,6 +52,8 @@ const AGENT_TASK_LIMIT_CHOICES: readonly AgentTaskLimitChoice[] = [
   32,
   HOST_AGENT_TASK_LIMIT_MAX,
 ];
+
+const AGENT_LIMIT_CHOICES: readonly AgentLimitChoice[] = ["default", 25, 50, 150, 200, 300, 400, HOST_AGENT_LIMIT_MAX];
 
 function choicesWith<Choice extends string | number>(choices: readonly Choice[], saved: Choice): readonly Choice[] {
   if (choices.includes(saved)) return choices;
@@ -179,5 +186,66 @@ export function ServerTurnLimitsRows({ serverId }: { serverId: string }) {
         }}
       />
     </>
+  );
+}
+
+export function ServerAgentLimitRow({ serverId }: { serverId: string }) {
+  const { t, errorMessage, format } = useText();
+  const { loadServerAgentLimit, setServerAgentLimit } = useMobileWorkspaceActions();
+  const queryClient = useQueryClient();
+  const queryKey = queryKeys.serverAgentLimit(useQueryScope(), serverId);
+  const query = useQuery({
+    queryKey,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: () => loadServerAgentLimit(serverId),
+  });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const current = query.data;
+
+  function save(settings: HostAgentLimit, limit: number | null) {
+    if (saving || settings.limit === limit) return;
+    void haptics.selection();
+    setSaving(true);
+    setSaveError(null);
+    setServerAgentLimit({ limit }, serverId)
+      .then(async (saved) => {
+        await queryClient.cancelQueries({ queryKey, exact: true });
+        queryClient.setQueryData(queryKey, saved);
+        void haptics.notification("success");
+      })
+      .catch((cause: unknown) => {
+        void haptics.notification("error");
+        setSaveError(errorMessage(cause, t("mobile.server.settings.agentLimitSaveFailed")));
+      })
+      .finally(() => setSaving(false));
+  }
+
+  const loadError = query.isError ? errorMessage(query.error, t("mobile.server.settings.agentLimitLoadFailed")) : null;
+  const label = (choice: AgentLimitChoice) =>
+    choice === "default"
+      ? t("mobile.server.settings.agentLimitDefault", { count: current?.defaultLimit ?? 0 })
+      : format.number(choice);
+  const description = () => {
+    const count = t("mobile.server.settings.agentLimitDescription", { count: current?.agentCount ?? 0 });
+    if (!current || (current.limit ?? current.defaultLimit) <= AGENT_LIST_LIMIT_WITHOUT_LARGE_LISTS) return count;
+    return `${count}\n${t("mobile.server.settings.agentLimitOldApps", { count: AGENT_LIST_LIMIT_WITHOUT_LARGE_LISTS })}`;
+  };
+  return (
+    <LimitRow<AgentLimitChoice>
+      icon={UsersRound}
+      title={t("mobile.server.settings.agentLimit")}
+      description={description()}
+      error={saveError ?? loadError}
+      value={current ? (current.limit ?? "default") : undefined}
+      choices={AGENT_LIMIT_CHOICES}
+      label={label}
+      enabled={!saving}
+      onChange={(choice) => {
+        if (current) save(current, choice === "default" ? null : choice);
+      }}
+    />
   );
 }

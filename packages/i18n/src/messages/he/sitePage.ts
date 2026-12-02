@@ -460,7 +460,7 @@ export const messages = {
   "sitePage.site.plugins.summary": "אפליקציות ומיומנויות שסוכן יכול להשתמש בהן.",
   "sitePage.site.plugins.index": "עיון בתוספים",
   "sitePage.site.resources": "משאבים",
-  "sitePage.site.resources.summary": "קוד המקור של OpenBot פתוח.",
+  "sitePage.site.resources.summary": "קוד המקור של OpenBot זמין ב-GitHub.",
   "sitePage.site.sourceCode": "קוד מקור",
   "sitePage.site.download.description": "macOS, Windows ו-Linux",
   "sitePage.site.changelog": "יומן שינויים",

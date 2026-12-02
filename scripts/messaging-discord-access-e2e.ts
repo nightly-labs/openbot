@@ -284,6 +284,7 @@ async function boot<T>(use: (services: Booted) => Promise<T>): Promise<T> {
     schedule: () => {},
     queueChanged: () => {},
     busy: () => false,
+    laneBusy: () => false,
     interrupt: unused,
     forgetThread: () => Effect.void,
     ownChat: () => false,

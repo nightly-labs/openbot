@@ -31,6 +31,8 @@ export const messages = defineMessages("mobile.auth", {
   "mobile.auth.signIn.helpStep1": "1. Open OpenBot on your computer.",
   "mobile.auth.signIn.helpStep2": "2. Go to Settings → Mobile Connect.",
   "mobile.auth.signIn.helpStep3": "3. Choose Add phone → Yes, sign in, then scan the code here.",
+  "mobile.auth.signIn.helpEmail":
+    "If you use OpenBot in a browser or on a server, tap Continue with email. Use the email of your OpenBot account.",
   "mobile.auth.signIn.emailButton": "Continue with email",
   "mobile.auth.done.title": "Connected",
   "mobile.auth.done.body": "You are signed in.",
@@ -94,4 +96,33 @@ export const messages = defineMessages("mobile.auth", {
   "mobile.auth.error.photoConflict": "Your photo changed on another device. Try again.",
   "mobile.auth.error.profileSaveFailed": "Could not save your profile. Check your connection and try again.",
   "mobile.auth.error.signOutUnconfirmed": "Could not confirm sign-out. Check your connection and try again.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Extension sign-in",
+  "mobile.auth.extensionSignIn.pendingTitle": "Sign in to the Chrome extension?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "Chrome on {platform} asks to sign in as {email}. Tap the number that the extension shows.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome asks to sign in as {email}. Tap the number that the extension shows.",
+  "mobile.auth.extensionSignIn.number": "Number {value}",
+  "mobile.auth.extensionSignIn.deny": "Deny",
+  "mobile.auth.extensionSignIn.snooze": "Snooze",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Hide new sign-in requests",
+  "mobile.auth.extensionSignIn.snooze1h": "For 1 hour",
+  "mobile.auth.extensionSignIn.snooze8h": "For 8 hours",
+  "mobile.auth.extensionSignIn.snooze24h": "For 24 hours",
+  "mobile.auth.extensionSignIn.snoozeOff": "Until I turn it back on",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Sign-in requests snoozed",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot denied this request. New extension sign-in requests stay hidden until {time}.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot denied this request. New extension sign-in requests stay hidden until you turn them back on in Settings > Profile.",
+  "mobile.auth.extensionSignIn.undo": "Undo",
+  "mobile.auth.extensionSignIn.approvedTitle": "Extension signed in",
+  "mobile.auth.extensionSignIn.approvedBody": "The extension uses {email} now.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Sign-in blocked",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "The number did not match, so nobody signed in. If you did not ask for this, you can ignore it.",
+  "mobile.auth.extensionSignIn.failedTitle": "Could not answer",
+  "mobile.auth.extensionSignIn.failedBody": "OpenBot could not reach the account service. The extension still waits.",
+  "mobile.auth.extensionSignIn.expiredTitle": "Request expired",
+  "mobile.auth.extensionSignIn.expiredBody": "The extension stopped waiting. Start again in the extension.",
 });

@@ -19,6 +19,7 @@ export interface ProviderPage {
   answer: string;
   connect: string;
   adds: readonly ProviderAdd[];
+  sharedAddOverrides?: Partial<Record<ProviderAdd["icon"], Pick<ProviderAdd, "title" | "text">>>;
   vendor: string;
   officialApps: readonly ProviderOfficialApp[];
   comparisons: readonly string[];

@@ -24,7 +24,7 @@ const PROVIDER = "openrouter";
 const MODEL = "fake/empty";
 const DISPLAY_NAME = agentProviderDescriptor(PROVIDER).displayName;
 const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: DISPLAY_NAME });
-const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.noAnswerAfterSteps", { provider: DISPLAY_NAME });
+const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.stepsWithoutAnswer", { provider: DISPLAY_NAME });
 
 process.env.HOME = home;
 process.env.OPENBOT_PI_PATH = executable;

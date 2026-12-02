@@ -13,6 +13,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "プロバイダーのエラーが発生しました。{model} に切り替えました。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} のクレジットがなくなりました。{model} に切り替えました。再び使うには、クレジットを追加してから選択してください。",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google によると、このアカウントでは {previous} を使えません。{model} に切り替えました。もう一度試すには、選択してください。",
   "status.agent.modelReturnedAfterError": "プロバイダーのエラーの後、{model} に戻しました。",
   "status.agent.modelSwitchedForRemovedModel": "{previous} は利用できなくなりました。{model} に切り替えました。",
   "status.agent.marketplaceSuggested": "マーケットプレイスのアプリを提案しました: {app}。",
@@ -66,6 +68,8 @@ export const messages = {
     "{agents} を共有のブラウザープロファイルに移動します。そのログイン情報と Cookie を使えるようになります。開いているタブは閉じます。",
   "status.agent.browserProfileOwn":
     "{agents} にそれぞれ専用のブラウザープロファイルを与えます。開いているタブは閉じます。",
+  "status.agent.addFolders": "{agent} が {folders} 内のファイルを変更できるようにします。",
+  "status.agent.newAgentFolders": "エージェント {agent} を作成し、{folders} 内のファイルを変更できるようにします。",
   "status.agent.feedbackSending": "フィードバックを OpenBot チームに送信しています…",
   "status.agent.workflowDelete":
     "ワークフロー {title} を実行履歴とバージョンごと削除します。実行中のステップは停止します。",

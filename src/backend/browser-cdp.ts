@@ -1139,7 +1139,7 @@ export class BrowserCdpEngine {
   ): Effect.fn.Return<void, BrowserOperationError> {
     yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
-        const resolved = yield* this.#resolveTargetEffect(send, target, deadline);
+        const resolved = yield* this.#resolveTargetEffect(send, target, deadline, false, true, true);
         const element = resolved.backendNodeId;
         const button = options.button ?? "left";
         const totalClicks = options.clickCount ?? 1;
@@ -3243,6 +3243,7 @@ export class BrowserCdpEngine {
     deadline?: number,
     allowNonActionableRole = false,
     describeAmbiguity = true,
+    plainTextFallback = false,
   ): Effect.fn.Return<
     { backendNodeId?: number; sessionId?: string | undefined; x: number; y: number },
     BrowserOperationError
@@ -3400,6 +3401,40 @@ export class BrowserCdpEngine {
     const navigationGeneration = this.#navigationGeneration;
     const candidates: SemanticMatch[] = [];
     const seen = new Set<string>();
+    const collectTextMatches = (
+      capture: SnapshotTarget,
+      textTarget: Extract<BrowserTarget, { kind: "text" }>,
+      plainText: boolean,
+    ) =>
+      Effect.gen(function* () {
+        const objectIds = yield* visibleTextObjectMatches(send, capture, textTarget, deadline, limit, plainText).pipe(
+          skipGoneFrame(capture.sessionId, []),
+        );
+        yield* Effect.gen(function* () {
+          for (const objectId of objectIds) {
+            const candidate = yield* describedMatch(send, objectId, capture, textTarget.text).pipe(
+              skipGoneFrame(capture.sessionId, undefined),
+            );
+            if (!candidate) continue;
+            const key = `${capture.targetId ?? "main"}:${candidate.backendNodeId}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            candidates.push(candidate);
+            if (candidates.length >= limit) break;
+          }
+        }).pipe(
+          Effect.ensuring(
+            Effect.gen(function* () {
+              yield* Effect.all(
+                objectIds
+                  .map((objectId) => send("Runtime.releaseObject", { objectId }, capture.sessionId).pipe(Effect.ignore))
+                  .map((operation) => Effect.exit(operation)),
+                { concurrency: "unbounded" },
+              );
+            }).pipe(Effect.orDie),
+          ),
+        );
+      });
     for (const capture of this.#snapshotTargets(Number.POSITIVE_INFINITY)) {
       for (const candidate of yield* semanticAxMatches(
         send,
@@ -3416,36 +3451,15 @@ export class BrowserCdpEngine {
         if (candidates.length >= limit) break;
       }
       if (candidates.length >= limit) break;
-      if (target.kind === "text") {
-        const objectIds = yield* visibleTextObjectMatches(send, capture, target, deadline, limit).pipe(
-          skipGoneFrame(capture.sessionId, []),
-        );
-        yield* Effect.gen({ self: this }, function* () {
-          for (const objectId of objectIds) {
-            const candidate = yield* describedMatch(send, objectId, capture, target.text).pipe(
-              skipGoneFrame(capture.sessionId, undefined),
-            );
-            if (!candidate) continue;
-            const key = `${capture.targetId ?? "main"}:${candidate.backendNodeId}`;
-            if (seen.has(key)) continue;
-            seen.add(key);
-            candidates.push(candidate);
-            if (candidates.length >= limit) break;
-          }
-        }).pipe(
-          Effect.ensuring(
-            Effect.gen({ self: this }, function* () {
-              yield* Effect.all(
-                objectIds
-                  .map((objectId) => send("Runtime.releaseObject", { objectId }, capture.sessionId).pipe(Effect.ignore))
-                  .map((operation) => Effect.exit(operation)),
-                { concurrency: "unbounded" },
-              );
-            }).pipe(Effect.orDie),
-          ),
-        );
-      }
+      if (target.kind === "text") yield* collectTextMatches(capture, target, false);
       if (candidates.length >= limit) break;
+    }
+    const plainTextMatched = plainTextFallback && target.kind === "text" && candidates.length === 0;
+    if (plainTextMatched) {
+      for (const capture of this.#snapshotTargets(Number.POSITIVE_INFINITY)) {
+        yield* collectTextMatches(capture, target, true);
+        if (candidates.length >= limit) break;
+      }
     }
     if (navigationGeneration !== this.#navigationGeneration) {
       return yield* browserFailure(
@@ -3470,7 +3484,7 @@ export class BrowserCdpEngine {
     if (candidates.length > 1) {
       const summary = `Target is ambiguous (at least ${candidates.length} matches): ${describeBrowserTarget(target)}`;
       if (!describeAmbiguity) return yield* browserFailure(new Error(summary));
-      return yield* this.#ambiguousTarget(send, summary, candidates, deadline);
+      return yield* this.#ambiguousTarget(send, summary, candidates, deadline, undefined, !plainTextMatched);
     }
     return {
       backendNodeId: found.backendNodeId,
@@ -3487,6 +3501,7 @@ export class BrowserCdpEngine {
     candidates: readonly SemanticMatch[],
     deadline?: number,
     positions?: readonly number[],
+    refHint = true,
   ): Effect.fn.Return<never, BrowserOperationError> {
     const key = (candidate: SemanticMatch) => `${candidate.targetId ?? "main"}:${candidate.backendNodeId}`;
     const texts = new Map<string, TargetCandidateText>();
@@ -3523,8 +3538,10 @@ export class BrowserCdpEngine {
     const message = [
       `${summary}. No input was sent. Candidates:`,
       ...lines,
-      "Act on the ref of the intended item, add nth (0 for candidate 1) to the target, or use a target that matches only that item." +
-        (missingRef ? " Take a fresh snapshot to get a ref for a candidate that has none." : "") +
+      (refHint
+        ? "Act on the ref of the intended item, add nth (0 for candidate 1) to the target, or use a target that matches only that item."
+        : "Add nth (0 for candidate 1) to the target, or use a target that matches only that item.") +
+        (missingRef && refHint ? " Take a fresh snapshot to get a ref for a candidate that has none." : "") +
         " If the task does not say which item, ask the user.",
     ].join("\n");
     return yield* browserFailure(new Error(this.#cardScrub.text(message)));

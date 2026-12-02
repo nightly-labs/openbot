@@ -329,6 +329,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     let cursor: string | null = null;
     let olderCursor: string | null = null;
     let complete = false;
+    let awaitingReset = false;
     let loading: Promise<void> | null = null;
     let snapshot: readonly SyncLogEntry<Entity>[] | null = null;
     let referenceSnapshot: ReadonlyMap<string, Entity> | null = null;
@@ -442,6 +443,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       subscribe() {
         if (broken) return;
         status = "syncing";
+        awaitingReset = cursor === null;
         dropPages();
         sendQuietly({ type: "sync-log-subscribe", log: name, after: cursor, limit });
         changed();
@@ -471,6 +473,8 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
           return;
         }
         if (message.type !== "sync-log-changes") return;
+        if (awaitingReset && !message.reset) return;
+        awaitingReset = false;
         let decoded: SyncLogEntry<Entity>[];
         let decodedReferences: (readonly [string, Entity])[];
         try {

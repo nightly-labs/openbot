@@ -137,6 +137,7 @@ async function run() {
   const stripeCalls: string[] = [];
   const billing = new BillingService({
     database: sqliteD1(database),
+    billing: sqliteD1(database),
     secretKey: "sk_test_none",
     webhookSecret: null,
     fetch: async (input, init) => {

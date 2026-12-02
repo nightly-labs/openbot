@@ -305,6 +305,9 @@ function ApplicationBillingStory(props: { failNext?: boolean }) {
         );
         return structuredClone({ available: true, hasCustomer: true, servers: plans });
       },
+      previewPlanChange: async (request) => ({ kind: "keep", plan: request.plan, nextAmount: null, periodEnd: null }),
+      changePlan: async () => structuredClone({ available: true, hasCustomer: true, servers: plans }),
+      requestPlanMove: async () => structuredClone({ available: true, hasCustomer: true, servers: plans }),
     }),
     () => state.open,
   );

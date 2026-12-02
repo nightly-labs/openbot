@@ -33,7 +33,8 @@ export interface AcpPeer {
   fail(request: AcpRequest, error: AcpError): void;
   say(sessionId: string | undefined, text: string): void;
   update(sessionId: string | undefined, update: SessionUpdate): void;
-  ask(method: string, params: unknown): Promise<unknown>;
+  ask(method: string, params: unknown, id?: string): Promise<unknown>;
+  notify(method: string, params: unknown): void;
 }
 
 export type AcpHandler = (request: AcpRequest, peer: AcpPeer) => void;
@@ -76,12 +77,13 @@ export function serveFakeAcpAgent(
     say: (sessionId, text) =>
       peer.update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text } }),
     update: (sessionId, update) => write({ method: "session/update", params: { sessionId, update } }),
-    ask: (method, params) =>
+    ask: (method, params, chosenId) =>
       new Promise((answered) => {
-        const id = `agent-${asked.size + 1}-${Date.now()}`;
+        const id = chosenId ?? `agent-${asked.size + 1}-${Date.now()}`;
         asked.set(id, answered);
         write({ id, method, params });
       }),
+    notify: (method, params) => write({ method, params }),
   };
   const handle = (message: IncomingMessage) => {
     if (typeof message.method !== "string") {

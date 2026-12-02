@@ -147,6 +147,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "X でポストに返信し、@openbot_ をメンションします。回答は X チャットに届きます。",
   "marketplace.app.onePasswordCategory": "ログインと認証情報の管理",
   "marketplace.app.yourApps": "あなたのアプリ",
+  "marketplace.app.off": "オフ",
   "marketplace.app.addCustom": "カスタムを追加",
   "marketplace.app.server": "サーバー",
   "marketplace.app.command": "コマンド",
@@ -491,7 +492,8 @@ export const messages = {
   "marketplace.plugin.composio.prompt.inbox": "未読メールをまとめて、急ぎのものに返信の下書きを作成してください。",
   "marketplace.plugin.composio.prompt.handoff": "このプルリクエストの概要をチームのチャンネルに投稿してください。",
   "marketplace.plugin.composio.prompt.apps": "Composio で使えるアプリと操作はどれですか？",
-  "marketplace.plugin.composio.hint.apiKey": "Composio アカウントの Settings > Sessions & API Key で確認できます。",
+  "marketplace.plugin.composio.hint.apiKey":
+    "ck_ で始まる Composio Connect のキーを使ってください。Composio アカウントの Settings > Sessions & API Key で確認できます。ak_ で始まるプロジェクトキーは専用のセッションアドレスが必要なため、ここでは使えません。",
   "marketplace.plugin.neon.tagline": "Postgres のプロジェクト、ブランチ、マイグレーション",
   "marketplace.plugin.neon.description":
     "Neon を使うと、エージェントはプロジェクトとブランチを一覧表示し、SQL を実行し、テーブルスキーマを読み、一時ブランチでスキーマ変更をテストし、遅いクエリを見つけ、Neon のドキュメントを検索できます。各ユーザーはブラウザーで自分の Neon アカウントにサインインし、認可時に読み取り専用アクセスを選べます。フルアクセスの場合、エージェントはデータを変更または削除する SQL を実行でき、ブランチ、データベース、プロジェクトの作成、リセット、削除もできます。Neon は MCP サーバーを開発とテスト向けに推奨しており、本番データベースでの使用は推奨していません。",
@@ -681,6 +683,22 @@ export const messages = {
   "marketplace.skills.dialog.full": "スキルの上限に達しました",
   "marketplace.skills.dialog.unread": "スキルを読み込めていません",
   "marketplace.skills.local.gone": "このスキルを持つエージェントは現在いません。",
+  "marketplace.skills.library.deleteTitle": "ライブラリから削除",
+  "marketplace.skills.library.deleteDescription":
+    "このスキルをスキルライブラリから削除します。このスキルを持つエージェントからもなくなります。",
+  "marketplace.skills.library.confirmTitle": "「{name}」を削除しますか？",
+  "marketplace.skills.library.confirmDescription": "スキルをスキルライブラリから削除します。元に戻せません。",
+  "marketplace.skills.library.confirm": "スキルを削除",
+  "marketplace.skills.library.removedFrom": { other: "エージェント {count} 件から削除" },
+  "marketplace.skills.library.unused": "どのエージェントにもない",
+  "marketplace.skills.library.selectAll": "すべて選択",
+  "marketplace.skills.library.deleteCount": { other: "{count} 件を削除" },
+  "marketplace.skills.library.select": "{name} を選択",
+  "marketplace.skills.library.toDelete": "削除するスキル",
+  "marketplace.skills.library.confirmManyTitle": { other: "{count} 件のスキルを削除しますか？" },
+  "marketplace.skills.library.confirmManyDescription":
+    "これらのスキルを持つエージェントはありません。スキルライブラリから削除します。元に戻せません。",
+  "marketplace.skills.library.confirmMany": { other: "{count} 件のスキルを削除" },
 
   "marketplace.notice.agentAdded": "{name} を追加しました。",
   "marketplace.notice.agentUpdated": "{name} をアップデートしました。",

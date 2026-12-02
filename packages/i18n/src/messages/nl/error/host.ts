@@ -26,6 +26,7 @@ export const messages = {
   "error.host.timezoneInvalid": "Deze tijdzone is onbekend.",
   "error.host.signalHomeUnknown": "Deze Signal-server is niet beschikbaar.",
   "error.host.turnLimitInvalid": "Deze threadlimiet is ongeldig.",
+  "error.host.agentLimitInvalid": "Deze agentlimiet is ongeldig.",
   "error.host.maintenanceInterrupted":
     "Onderhoud van de host is onderbroken. Controleer de app en zet de status van de host terug voordat je het opnieuw probeert.",
   "error.host.updateFailed":

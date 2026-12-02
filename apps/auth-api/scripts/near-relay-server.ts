@@ -62,7 +62,7 @@ async function control(request: Request): Promise<Response> {
 
 function tables(): Response {
   return Response.json({
-    agents: database.prepare("SELECT owner, created_at FROM near_wallet_agents ORDER BY created_at").all(),
+    agents: database.prepare("SELECT agent_id, owner, created_at FROM near_wallet_agents ORDER BY created_at").all(),
     intents: database.prepare("SELECT correlation_id, owner FROM near_wallet_intents ORDER BY created_at").all(),
     reservations: database.prepare("SELECT owner FROM near_wallet_reservations").all(),
   });

@@ -1,0 +1,432 @@
+import {
+  canSendFromEmailAddress,
+  type EmailAccount,
+  type EmailAccountInput,
+  type EmailDetectResult,
+  type EmailErrorCode,
+  type EmailFolder,
+  type EmailFolderRole,
+  type EmailMessage,
+  type EmailOverview,
+  type EmailOwner,
+  type EmailPerson,
+  type EmailRule,
+  type EmailSendInput,
+  type EmailTag,
+  type EmailThreadSummary,
+  isEmailAddress,
+  ownsEmailAddress,
+} from "@openbot/contracts/ipc";
+import type { AppTextKey } from "@openbot/i18n";
+
+export const EMAIL_SYSTEM_PLACES = ["inbox", "unread", "starred", "sent", "archive"] as const;
+export type EmailSystemPlace = (typeof EMAIL_SYSTEM_PLACES)[number];
+
+export type EmailPlace =
+  | { kind: EmailSystemPlace }
+  | { kind: "folder"; accountId: string; path: string }
+  | { kind: "tag"; tagId: string };
+
+export const EMAIL_FILTERS = ["all", "unread", "attachments"] as const;
+export type EmailFilter = (typeof EMAIL_FILTERS)[number];
+
+export type EmailListItem = EmailThreadSummary & { key: string };
+
+export interface EmailOpenThread {
+  key: string;
+  messages: EmailMessage[];
+}
+
+export interface EmailData {
+  overview: EmailOverview | null;
+  failed: boolean;
+  place: EmailPlace;
+  query: string;
+  threads: EmailListItem[];
+  loading: boolean;
+  more: boolean;
+  selectedKey: string | null;
+  keptUnread: string | null;
+  thread: EmailOpenThread | null;
+  threadLoading: boolean;
+}
+
+export interface EmailFlagsChange {
+  seen?: boolean;
+  flagged?: boolean;
+}
+
+export interface EmailModel {
+  readonly data: EmailData;
+  readonly canManage: boolean;
+  setPlace(place: EmailPlace): void;
+  setQuery(query: string): void;
+  loadMore(): void;
+  select(key: string | null): void;
+  prefetch(key: string): void;
+  setFlags(key: string, change: EmailFlagsChange): void;
+  setTag(key: string, tagId: string, on: boolean): void;
+  move(key: string, folderPath: string): void;
+  archive(key: string): void;
+  fileSender(accountId: string, address: string, folderPath: string | null): void;
+  createFolder(accountId: string, parentPath: string | null, name: string): Promise<string | null>;
+  renameFolder(accountId: string, path: string, name: string): void;
+  deleteFolder(accountId: string, path: string): void;
+  setFolderIcon(accountId: string, path: string, icon: string | null): void;
+  markRead(accountId: string, path: string): void;
+  createTag(name: string, hue: number): Promise<string | null>;
+  updateTag(tagId: string, change: { name?: string; hue?: number }): void;
+  deleteTag(tagId: string): void;
+  detect(address: string): Promise<EmailDetectResult | null>;
+  addAccount(input: EmailAccountInput): Promise<EmailErrorCode | null>;
+  removeAccount(accountId: string): void;
+  setAliases(accountId: string, change: { aliases: readonly string[]; catchAll: boolean }): Promise<boolean>;
+  send(input: EmailSendInput, restore: () => void): void;
+  openUrl(url: string): void;
+}
+
+export const EMAIL_KEYS = {
+  compose: "C",
+  search: "/",
+  next: "J",
+  previous: "K",
+  archive: "E",
+  reply: "R",
+  star: "S",
+  unread: "U",
+} as const;
+
+export const EMAIL_PLACE_NAMES = {
+  inbox: "email.place.inbox",
+  unread: "email.place.unread",
+  starred: "email.place.starred",
+  sent: "email.place.sent",
+  archive: "email.place.archive",
+} as const satisfies Record<EmailSystemPlace, AppTextKey>;
+
+export const EMAIL_FILTER_NAMES = {
+  all: "email.filter.all",
+  unread: "email.filter.unread",
+  attachments: "email.filter.attachments",
+} as const satisfies Record<EmailFilter, AppTextKey>;
+
+export const EMAIL_ERROR_KEYS = {
+  auth: "error.email.auth",
+  "app-password": "error.email.appPassword",
+  "oauth-only": "error.email.oauthOnly",
+  network: "error.email.network",
+  tls: "error.email.tls",
+  timeout: "error.email.timeout",
+  server: "error.email.server",
+  keywords: "error.email.keywords",
+  duplicate: "error.email.duplicate",
+  missing: "error.email.missing",
+} as const satisfies Record<EmailErrorCode, AppTextKey>;
+
+export const FOLDER_ICONS = [
+  "📁",
+  "📥",
+  "📤",
+  "🗂️",
+  "📌",
+  "⭐",
+  "❤️",
+  "🔥",
+  "💼",
+  "🧾",
+  "💰",
+  "🏦",
+  "📈",
+  "🛒",
+  "📦",
+  "🚚",
+  "✈️",
+  "🏠",
+  "🎓",
+  "🩺",
+  "🎉",
+  "🎯",
+  "🔒",
+  "🌱",
+] as const;
+
+export const TAG_COLORS = [
+  { name: "email.color.red", hue: 25 },
+  { name: "email.color.orange", hue: 60 },
+  { name: "email.color.yellow", hue: 95 },
+  { name: "email.color.green", hue: 150 },
+  { name: "email.color.teal", hue: 195 },
+  { name: "email.color.blue", hue: 240 },
+  { name: "email.color.purple", hue: 300 },
+  { name: "email.color.pink", hue: 345 },
+] as const satisfies ReadonlyArray<{ name: AppTextKey; hue: number }>;
+
+export function freeTagHue(used: readonly number[]): number {
+  return (
+    TAG_COLORS.find((color) => !used.includes(color.hue))?.hue ?? TAG_COLORS[used.length % TAG_COLORS.length]?.hue ?? 0
+  );
+}
+
+export function emailKey(accountId: string, id: string): string {
+  return `${accountId}\u001f${id}`;
+}
+
+export function hueOf(text: string): number {
+  let hash = 0;
+  for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) % 360;
+  return hash;
+}
+
+export function initials(name: string): string {
+  return name
+    .split(/\s+/u)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+export function senderName(person: { name: string; address: string }): string {
+  return person.name.trim() || person.address;
+}
+
+const GREETING = /^(hi|hello|hey|dear)\b[^.!?]*,$/iu;
+
+export function paragraphsOf(text: string): string[] {
+  return text
+    .split(/\n\s*\n/u)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+}
+
+export function snippetOf(text: string): string {
+  return paragraphsOf(text)
+    .filter((paragraph, index) => index > 0 || !GREETING.test(paragraph))
+    .join(" ")
+    .replace(/\s+/gu, " ");
+}
+
+export function addressList(text: string): string[] {
+  return text
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+export function isAddressList(text: string): boolean {
+  const parts = addressList(text);
+  return parts.length > 0 && parts.every((part) => isEmailAddress(part));
+}
+
+export function sameName(left: string, right: string): boolean {
+  return left.trim().toLowerCase() === right.trim().toLowerCase();
+}
+
+export function samePlace(left: EmailPlace, right: EmailPlace): boolean {
+  if (left.kind === "folder" && right.kind === "folder")
+    return left.accountId === right.accountId && left.path === right.path;
+  if (left.kind === "tag" && right.kind === "tag") return left.tagId === right.tagId;
+  return left.kind === right.kind;
+}
+
+export function roleFolder(
+  overview: EmailOverview,
+  accountId: string,
+  ...roles: EmailFolderRole[]
+): EmailFolder | undefined {
+  for (const role of roles) {
+    const found = overview.folders.find((folder) => folder.accountId === accountId && folder.role === role);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+const PLACE_ROLES: Record<EmailSystemPlace, EmailFolderRole[]> = {
+  inbox: ["inbox"],
+  unread: ["inbox"],
+  starred: ["flagged"],
+  sent: ["sent"],
+  archive: ["archive", "all"],
+};
+
+const TAGGED_ROLES: ReadonlySet<EmailFolderRole | null> = new Set([null, "inbox", "archive"]);
+
+function taggedSources(overview: EmailOverview, accountId: string): EmailFolder[] {
+  const all = roleFolder(overview, accountId, "all");
+  if (all?.selectable) return [all];
+  return overview.folders.filter(
+    (folder) => folder.accountId === accountId && folder.selectable && TAGGED_ROLES.has(folder.role),
+  );
+}
+
+export function placeSources(overview: EmailOverview, place: EmailPlace): EmailFolder[] {
+  if (place.kind === "folder") {
+    const folder = overview.folders.find(
+      (entry) => entry.accountId === place.accountId && entry.path === place.path && entry.selectable,
+    );
+    return folder ? [folder] : [];
+  }
+  const accounts = overview.accounts;
+  if (place.kind === "tag") return accounts.flatMap((account) => taggedSources(overview, account.id));
+  if (place.kind === "starred")
+    return accounts.flatMap((account) => {
+      const flagged = roleFolder(overview, account.id, "flagged");
+      return flagged?.selectable ? [flagged] : taggedSources(overview, account.id);
+    });
+  const roles = PLACE_ROLES[place.kind];
+  return accounts.flatMap((account) => {
+    const found = roleFolder(overview, account.id, ...roles);
+    return found?.selectable ? [found] : [];
+  });
+}
+
+export function placeMatches(place: EmailPlace, item: EmailListItem, kept: string | null): boolean {
+  if (place.kind === "unread") return item.unread || item.key === kept;
+  if (place.kind === "starred") return item.starred;
+  if (place.kind === "tag") return item.tagIds.includes(place.tagId);
+  return true;
+}
+
+export function filterMatches(filter: EmailFilter, item: EmailListItem, kept: string | null): boolean {
+  if (filter === "unread") return item.unread || item.key === kept;
+  if (filter === "attachments") return item.attachments;
+  return true;
+}
+
+export function accountById(overview: EmailOverview | null, accountId: string): EmailAccount | undefined {
+  return overview?.accounts.find((account) => account.id === accountId);
+}
+
+export function ruleOf(overview: EmailOverview | null, accountId: string, address: string): EmailRule | undefined {
+  const lower = address.toLowerCase();
+  return overview?.rules.find((rule) => rule.accountId === accountId && rule.address.toLowerCase() === lower);
+}
+
+export function sortedTags(overview: EmailOverview | null): EmailTag[] {
+  return [...(overview?.tags ?? [])].sort((left, right) => left.name.localeCompare(right.name));
+}
+
+export interface EmailFolderEntry {
+  folder: EmailFolder;
+  parent: string | null;
+  depth: number;
+}
+
+export function folderTree(overview: EmailOverview | null, accountId: string): EmailFolderEntry[] {
+  const folders = (overview?.folders ?? []).filter((folder) => folder.accountId === accountId);
+  const byPath = new Map(folders.map((folder) => [folder.path, folder]));
+  const custom = folders.filter((folder) => folder.role === null);
+  const shown = new Set<string>();
+  for (const folder of custom) {
+    if (!folder.selectable) continue;
+    let current: EmailFolder | undefined = folder;
+    while (current && current.role === null && !shown.has(current.path)) {
+      shown.add(current.path);
+      current = current.parentPath === null ? undefined : byPath.get(current.parentPath);
+    }
+  }
+  const parentOf = (folder: EmailFolder): string | null => {
+    let path = folder.parentPath;
+    while (path !== null) {
+      if (shown.has(path)) return path;
+      path = byPath.get(path)?.parentPath ?? null;
+    }
+    return null;
+  };
+  const entries = custom.filter((folder) => shown.has(folder.path));
+  const list: EmailFolderEntry[] = [];
+  const walk = (parent: string | null, depth: number) => {
+    const children = entries
+      .filter((folder) => parentOf(folder) === parent)
+      .sort((left, right) => left.name.localeCompare(right.name));
+    for (const folder of children) {
+      list.push({ folder, parent, depth });
+      walk(folder.path, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return list;
+}
+
+export function folderLabel(overview: EmailOverview | null, accountId: string, path: string): string {
+  const folders = overview?.folders ?? [];
+  const names: string[] = [];
+  let current = folders.find((folder) => folder.accountId === accountId && folder.path === path);
+  while (current) {
+    if (current.role === null || current.role === "inbox") names.unshift(current.name);
+    const parent: string | null = current.parentPath;
+    current =
+      parent === null ? undefined : folders.find((folder) => folder.accountId === accountId && folder.path === parent);
+  }
+  return names.join(" / ");
+}
+
+export const EMAIL_PROVIDER_NAMES: Readonly<Record<string, string>> = {
+  gmail: "Gmail",
+  icloud: "iCloud",
+  yahoo: "Yahoo",
+  aol: "AOL",
+  fastmail: "Fastmail",
+  zoho: "Zoho",
+  gmx: "GMX",
+  outlook: "Outlook",
+  proton: "Proton",
+  privateemail: "Private Email",
+};
+
+const REPLY_PREFIX = /^re:\s/iu;
+
+export function replySubject(subject: string): string {
+  return REPLY_PREFIX.test(subject) ? subject : `Re: ${subject}`;
+}
+
+export function attachmentNames(messages: readonly EmailMessage[]): string[] {
+  return [...new Set(messages.flatMap((message) => message.attachments.map((file) => file.name)))];
+}
+
+export function addressesOf(account: { address: string; aliases: readonly string[] }): string[] {
+  return [account.address, ...account.aliases];
+}
+
+function ownAddressIn(
+  account: EmailOwner,
+  people: readonly EmailPerson[],
+  owns: (owner: EmailOwner, address: string) => boolean,
+): string | undefined {
+  const person = people.find((candidate) => owns(account, candidate.address));
+  if (!person) return undefined;
+  const key = person.address.toLowerCase();
+  return addressesOf(account).find((address) => address.toLowerCase() === key) ?? person.address;
+}
+
+function replyFromWith(
+  account: EmailOwner,
+  messages: readonly EmailMessage[],
+  owns: (owner: EmailOwner, address: string) => boolean,
+): string | undefined {
+  for (const message of [...messages].reverse()) {
+    const people = message.outgoing ? [message.from] : [...message.to, ...message.cc];
+    const match = ownAddressIn(account, people, owns);
+    if (match) return match;
+  }
+  return undefined;
+}
+
+export function replyFrom(account: EmailOwner, messages: readonly EmailMessage[]): string {
+  return (
+    replyFromWith(account, messages, ownsEmailAddress) ??
+    replyFromWith(account, messages, canSendFromEmailAddress) ??
+    account.address
+  );
+}
+
+export function replyTarget(item: EmailListItem, messages: readonly EmailMessage[]) {
+  const incoming = [...messages].reverse().find((message) => !message.outgoing);
+  const last = messages.at(-1);
+  return {
+    to: incoming?.from ?? item.from,
+    subject: replySubject(last?.subject ?? item.subject),
+    replyTo: last?.ref ?? item.refs.at(-1) ?? null,
+  };
+}

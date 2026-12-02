@@ -1,4 +1,4 @@
-import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { agentProviderName } from "@openbot/contracts/ipc";
@@ -18,6 +18,8 @@ import {
 } from "./agent-client";
 import { cliSpawnTarget } from "./cli";
 import { JsonLineDecoder, LineTooLongError } from "./jsonl";
+import type { SpawnTarget } from "./process-confinement";
+import { type ProcessLaunch, type StreamedProcess, stopUnspawned } from "./process-launch";
 import {
   type AppServerNotification,
   type AppServerRequest,
@@ -137,6 +139,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly #interruptedTurns = new Set<string>();
   readonly #openTurns = new Set<string>();
   readonly #liveTurns = new Set<string>();
+  readonly #unsandboxedTurns = new Set<string>();
   readonly #stopWatches = new Map<string, { timer: ReturnType<typeof setTimeout>; requests: RequestId[] }>();
   readonly #abandonedTurns = new Map<string, { threadId: string; at: number }>();
   readonly #subagentParents = new Map<string, string>();
@@ -149,7 +152,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   #threadWork = 0;
   readonly #sandboxWarnings = new Map<string, string>();
   #linuxSandboxFailure: Fiber.Fiber<string | null | undefined> | null = null;
-  #process: ChildProcessWithoutNullStreams | null = null;
+  #process: StreamedProcess | null = null;
   #ending: Fiber.Fiber<void> | null = null;
   #nextId = 1;
   #stopping = false;
@@ -157,6 +160,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
   readonly #extraEnv: Readonly<Record<string, string>> | undefined;
   readonly #configOverrides: readonly string[];
+  readonly #launchProcess: ProcessLaunch | undefined;
 
   constructor(
     executable: string,
@@ -165,8 +169,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     turnContext = new TurnContext(),
     configOverrides: readonly string[] = [],
     modelAddressVariable?: string,
+    launchProcess?: ProcessLaunch,
   ) {
     super();
+    this.#launchProcess = launchProcess;
     this.#turnContext = turnContext;
     this.#executable = executable;
     this.#requestTimeoutMs = requestTimeoutMs;
@@ -192,16 +198,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       "--listen",
       "stdio://",
     ]);
-    const child = spawn(target.command, target.args, {
-      stdio: ["pipe", "pipe", "pipe"],
-      env: codexEnvironment(this.#extraEnv),
-      windowsVerbatimArguments: target.windowsVerbatimArguments,
-      windowsHide: true,
-      detached: PROVIDER_PROCESS_GROUP,
-    });
+    const child = startCodexProcess(target, codexEnvironment(this.#extraEnv), this.#launchProcess);
     this.#process = child;
-    registerProviderProcess(child, "codex");
-    endProcessGroupOnExit(child);
 
     child.stdin.on("error", (error) => this.#fail(error, child));
     child.stdout.on("data", (chunk: Buffer) => {
@@ -227,7 +225,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     });
     child.stderr.on("data", (chunk: Buffer) => diagnostics.push(chunk.toString("utf8")));
     child.stderr.once("end", () => diagnostics.flush());
-    child.once("close", () => diagnostics.flush());
+    child.stderr.once("close", () => diagnostics.flush());
 
     child.once("error", (error) => this.#fail(error, child));
     child.once("exit", (code, signal) => {
@@ -263,7 +261,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     for (const pending of this.#pending.values()) pending.reject(new Error("Codex App Server stopped."));
     this.#pending.clear();
     child.stdin.end();
-    yield* endProcessTree(child).pipe(Effect.orDie);
+    yield* endCodexProcess(child);
   }, Effect.uninterruptible);
 
   readonly releaseThread = Effect.fn("CodexAppServer.releaseThread")(function* (
@@ -575,6 +573,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     if (method === "thread/resume") return { ...withoutTurnContextParams(params), excludeTurns: true };
     if (method !== "turn/start" || !isRecord(params) || !isString(params.threadId) || !Array.isArray(params.input))
       return params;
+    this.#turnContext.noteStop(params.threadId, params);
     const blocks = this.#turnContext.take(params.threadId);
     if (blocks.length === 0) return params;
     return { ...params, input: [...blocks.map((text) => ({ type: "text", text })), ...params.input] };
@@ -592,7 +591,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       this.#openTurns.add(params.threadId);
       const turn = isRecord(result) ? result.turn : undefined;
       if (!isRecord(turn) || !isString(turn.id)) return;
-      this.#liveTurns.add(JSON.stringify([params.threadId, turn.id]));
+      const turnKey = JSON.stringify([params.threadId, turn.id]);
+      this.#liveTurns.add(turnKey);
+      if (isRecord(params.sandboxPolicy) && params.sandboxPolicy.type === "dangerFullAccess")
+        this.#unsandboxedTurns.add(turnKey);
       if (
         process.platform === "linux" &&
         isString(params.cwd) &&
@@ -632,7 +634,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       item.status !== "failed" ||
       !isString(item.aggregatedOutput) ||
       !(WINDOWS_SANDBOX_FAILURE.test(item.aggregatedOutput) || LINUX_SANDBOX_FAILURE.test(item.aggregatedOutput)) ||
-      this.#sandboxWarnings.get(threadId) === params.turnId
+      this.#sandboxWarnings.get(threadId) === params.turnId ||
+      this.#unsandboxedTurns.has(JSON.stringify([threadId, params.turnId]))
     )
       return;
     this.#warnSandboxUnavailable(threadId, params.turnId);
@@ -771,7 +774,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     pending.resolve(message.result);
   }
 
-  #watchStop(threadId: string, turnId: string, requestId: RequestId, child: ChildProcessWithoutNullStreams | null) {
+  #watchStop(threadId: string, turnId: string, requestId: RequestId, child: StreamedProcess | null) {
     const key = JSON.stringify([threadId, turnId]);
     const watch = this.#stopWatches.get(key);
     if (watch) {
@@ -785,6 +788,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
   #endStopWatch(key: string): void {
     this.#liveTurns.delete(key);
+    this.#unsandboxedTurns.delete(key);
     const watch = this.#stopWatches.get(key);
     if (watch) clearTimeout(watch.timer);
     this.#stopWatches.delete(key);
@@ -793,7 +797,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   #abandonStoppedTurn(
     threadId: string,
     turnId: string,
-    child: ChildProcessWithoutNullStreams | null,
+    child: StreamedProcess | null,
     status: "interrupted" | "failed" = "interrupted",
   ): void {
     const key = JSON.stringify([threadId, turnId]);
@@ -965,6 +969,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     for (const watch of this.#stopWatches.values()) clearTimeout(watch.timer);
     this.#stopWatches.clear();
     this.#liveTurns.clear();
+    this.#unsandboxedTurns.clear();
     this.#abandonedTurns.clear();
     this.#subagentParents.clear();
     this.#stoppedParents.clear();
@@ -985,7 +990,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     }
   }
 
-  #checkAnswering(child: ChildProcessWithoutNullStreams | null, timeoutMs: number): void {
+  #checkAnswering(child: StreamedProcess | null, timeoutMs: number): void {
     if (this.#probing || !child || this.#process !== child || timeoutMs < this.#requestTimeoutMs) return;
     this.#probing = true;
     Effect.runFork(
@@ -1005,7 +1010,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     );
   }
 
-  #fail(error: Error, child: ChildProcessWithoutNullStreams): void {
+  #fail(error: Error, child: StreamedProcess): void {
     if (this.#process !== child) return;
     this.#cancelToolRequests();
     this.#process = null;
@@ -1017,7 +1022,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     }
     this.#pending.clear();
 
-    this.#ending = Effect.runFork(endProcessTree(child).pipe(Effect.orDie));
+    this.#ending = Effect.runFork(endCodexProcess(child));
     if (!this.#stopping) this.emit("exit", error);
   }
 }
@@ -1036,6 +1041,37 @@ interface HistoryTurnPage {
 interface HistoryItemPage {
   data: Array<{ turnId: string; item: ThreadItem }>;
   nextCursor: string | null;
+}
+
+function startCodexProcess(
+  target: SpawnTarget,
+  env: NodeJS.ProcessEnv,
+  launchProcess: ProcessLaunch | undefined,
+): StreamedProcess {
+  if (launchProcess) {
+    const child = launchProcess({
+      command: target.command,
+      args: target.args,
+      env,
+      windowsVerbatimArguments: target.windowsVerbatimArguments,
+    });
+    child.once("spawn", () => registerProviderProcess(child, "codex"));
+    return child;
+  }
+  const child = spawn(target.command, target.args, {
+    stdio: ["pipe", "pipe", "pipe"],
+    env,
+    windowsVerbatimArguments: target.windowsVerbatimArguments,
+    windowsHide: true,
+    detached: PROVIDER_PROCESS_GROUP,
+  });
+  registerProviderProcess(child, "codex");
+  endProcessGroupOnExit(child);
+  return child;
+}
+
+function endCodexProcess(child: StreamedProcess): Effect.Effect<void> {
+  return Effect.suspend(() => (stopUnspawned(child) ? Effect.void : endProcessTree(child).pipe(Effect.orDie)));
 }
 
 function codexEnvironment(extraEnv: Readonly<Record<string, string>> | undefined): NodeJS.ProcessEnv {

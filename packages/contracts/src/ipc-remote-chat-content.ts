@@ -4,7 +4,7 @@ export interface RemoteChatContentPreference {
   enabled: boolean;
 }
 
-export const DEFAULT_REMOTE_CHAT_CONTENT_PREFERENCE: RemoteChatContentPreference = { enabled: false };
+export const DEFAULT_REMOTE_CHAT_CONTENT_PREFERENCE: RemoteChatContentPreference = { enabled: true };
 
 export interface HostRemoteChatContent {
   enabled: boolean;

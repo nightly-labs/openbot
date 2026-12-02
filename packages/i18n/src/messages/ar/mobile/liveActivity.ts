@@ -33,6 +33,7 @@ export const messages = {
     many: "+{count} أخرى",
     other: "+{count} أخرى",
   },
+  "mobile.liveActivity.planStep": "الخطوة {current} من {total}",
   "mobile.liveActivity.question.fallback": "يحتاج {name} إلى إجابة.",
   "mobile.liveActivity.approval.fallback": "راجع الإجراء المطلوب قبل تنفيذه.",
   "mobile.liveActivity.takeover.fallback": "أكمل خطوة المتصفح ليتمكن الوكيل من المتابعة.",
@@ -66,4 +67,8 @@ export const messages = {
   "mobile.liveActivity.island.approvalCommand": "أمر يحتاج إلى مراجعة",
   "mobile.liveActivity.island.approvalFileChange": "تغييرات ملفات تحتاج إلى مراجعة",
   "mobile.liveActivity.island.approvalPermissions": "أذونات تحتاج إلى مراجعة",
+  "mobile.liveActivity.androidChannel": "التحديثات المباشرة",
+  "mobile.liveActivity.voiceCall.mute": "كتم",
+  "mobile.liveActivity.voiceCall.unmute": "إلغاء الكتم",
+  "mobile.liveActivity.voiceCall.end": "إنهاء",
 } as const satisfies PartialTranslation<typeof source>;

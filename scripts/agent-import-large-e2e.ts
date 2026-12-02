@@ -65,6 +65,7 @@ function agentSummary(id: string, name: string): AgentSummary {
 
 const agentBoundary: AgentImportAgents = {
   listAgents: () => agents,
+  agentLimit: () => 100,
   createAgentProfile: (input) =>
     Effect.promise(async () => {
       const created = agentSummary(`agent-${agents.length + 1}`, input.name);

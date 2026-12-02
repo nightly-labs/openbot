@@ -1,6 +1,6 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
-import { isNarrationItemId, showsNarration } from "@openbot/contracts/conversation-narration";
+import { isNarrationItemId, isProgressBubbleItemId, showsNarration } from "@openbot/contracts/conversation-narration";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
@@ -31,6 +31,7 @@ import {
   isAgentAnswer,
   isContextResetMarker,
   isNoAnswerNotice,
+  isPlanStoppedNotice,
   marketplaceSuggestionEvent,
   mcpSignInEvent,
   parseConversationPlanText,
@@ -75,6 +76,7 @@ export type ChatMessage =
     }
   | { id: string; kind: "context-reset" }
   | { id: string; kind: "no-answer"; text: string }
+  | { id: string; kind: "plan-stopped"; text: string }
   | { id: string; kind: "app-suggestion"; appId: string }
   | { id: string; kind: "mcp-sign-in"; mcpServerId: string }
   | {
@@ -237,6 +239,7 @@ const projectedRoutines = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedQuietRoutines = new WeakMap<ConversationMessage, { key: string; item: ChatMessage }>();
 const projectedResets = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedNoAnswers = new WeakMap<ConversationMessage, ChatMessage>();
+const projectedPlanStops = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedUpdates = new WeakMap<ConversationMessage, ChatMessage>();
 
 export interface ProgressUpdates {
@@ -249,7 +252,9 @@ function shownProgressUpdate(
   shown: Set<string>,
 ): boolean {
   return (
-    message.status !== "streaming" && isNarrationItemId(message.id, provider) && showsNarration(message.text, shown)
+    message.status !== "streaming" &&
+    isProgressBubbleItemId(message.id, provider) &&
+    showsNarration(message.text, shown)
   );
 }
 
@@ -540,6 +545,16 @@ export function projectChatMessages(
     if (isNoAnswerNotice(message)) {
       result.push(
         projectedMarker(projectedNoAnswers, message, () => ({ id: message.id, kind: "no-answer", text: message.text })),
+      );
+      continue;
+    }
+    if (isPlanStoppedNotice(message)) {
+      result.push(
+        projectedMarker(projectedPlanStops, message, () => ({
+          id: message.id,
+          kind: "plan-stopped",
+          text: message.text,
+        })),
       );
       continue;
     }

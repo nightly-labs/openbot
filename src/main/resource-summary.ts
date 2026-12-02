@@ -79,6 +79,10 @@ export const RESOURCE_PROPERTY_NAMES = [
   "db_request_ms_max",
   "db_request_count",
   "db_slow_request_count",
+  "main_db_commit_ms_p95",
+  "main_db_commit_ms_max",
+  "main_db_commit_count",
+  "main_db_slow_commit_count",
   "renderer_long_task_count",
   "renderer_input_delay_ms_p95",
   "renderer_gone_count",
@@ -287,6 +291,13 @@ export function addCount(day: ResourceDay, counter: string, amount = 1): void {
   day.counters[counter] = (day.counters[counter] ?? 0) + amount;
 }
 
+export function recordCommitDurations(day: ResourceDay, durations: readonly number[]): void {
+  if (durations.length === 0) return;
+  for (const duration of durations) recordValue(day, METRIC.databaseCommit, duration);
+  addCount(day, COUNTER.databaseCommits, durations.length);
+  addCount(day, COUNTER.databaseSlowCommits, durations.filter((ms) => ms > SLOW_DATABASE_STATEMENT_MS).length);
+}
+
 function percentile(day: ResourceDay, metric: string, fraction: number): number | undefined {
   const histogram = day.histograms[metric];
   if (!histogram) return undefined;
@@ -312,6 +323,7 @@ export const METRIC = {
   providerCpu: (provider: ResourceProvider) => `cpu_pct.provider.${provider}`,
   mainLoop: "loop_ms.main",
   database: "db_ms",
+  databaseCommit: "db_commit_ms.main",
   rendererInput: "renderer_input_ms",
   windowJsHeap: "js_heap_mb.window",
   windowJsHeapTotal: "js_heap_total_mb.window",
@@ -332,6 +344,8 @@ export const COUNTER = {
   goneReason: (reason: GoneReason) => `gone.reason.${reason}`,
   databaseRequests: "db.requests",
   databaseSlow: "db.slow",
+  databaseCommits: "db.commits.main",
+  databaseSlowCommits: "db.slow_commits.main",
   rendererLongTasks: "renderer.long_tasks",
 } as const;
 
@@ -355,6 +369,10 @@ export function resourceEventProperties(day: ResourceDay, device: DeviceClass): 
     db_request_ms_max: roundWhole(day.peaks[METRIC.database]),
     db_request_count: day.counters[COUNTER.databaseRequests] ?? 0,
     db_slow_request_count: day.counters[COUNTER.databaseSlow] ?? 0,
+    main_db_commit_ms_p95: roundWhole(percentile(day, METRIC.databaseCommit, 0.95)),
+    main_db_commit_ms_max: roundWhole(day.peaks[METRIC.databaseCommit]),
+    main_db_commit_count: day.counters[COUNTER.databaseCommits] ?? 0,
+    main_db_slow_commit_count: day.counters[COUNTER.databaseSlowCommits] ?? 0,
     renderer_long_task_count: day.counters[COUNTER.rendererLongTasks] ?? 0,
     renderer_input_delay_ms_p95: roundWhole(percentile(day, METRIC.rendererInput, 0.95)),
     window_js_heap_mb_p95: roundMb(percentile(day, METRIC.windowJsHeap, 0.95)),

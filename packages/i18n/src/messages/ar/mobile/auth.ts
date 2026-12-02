@@ -32,6 +32,8 @@ export const messages = {
   "mobile.auth.signIn.helpStep1": "1. افتح OpenBot على حاسوبك.",
   "mobile.auth.signIn.helpStep2": "2. انتقل إلى الإعدادات ← Mobile Connect.",
   "mobile.auth.signIn.helpStep3": "3. اختر «إضافة هاتف» ← «نعم، تسجيل الدخول»، ثم امسح الرمز هنا.",
+  "mobile.auth.signIn.helpEmail":
+    "إذا كنت تستخدم OpenBot في متصفح أو على خادم، فاضغط على المتابعة بالبريد الإلكتروني. استخدم البريد الإلكتروني لحسابك في OpenBot.",
   "mobile.auth.signIn.emailButton": "المتابعة بالبريد الإلكتروني",
   "mobile.auth.done.title": "تم الاتصال",
   "mobile.auth.done.body": "سجّلت الدخول.",
@@ -92,4 +94,32 @@ export const messages = {
   "mobile.auth.error.photoConflict": "تغيّرت صورتك على جهاز آخر. أعد المحاولة.",
   "mobile.auth.error.profileSaveFailed": "تعذّر حفظ ملفك الشخصي. تحقق من اتصالك وأعد المحاولة.",
   "mobile.auth.error.signOutUnconfirmed": "تعذّر تأكيد تسجيل الخروج. تحقق من اتصالك وأعد المحاولة.",
+  "mobile.auth.extensionSignIn.sheetTitle": "تسجيل دخول الإضافة",
+  "mobile.auth.extensionSignIn.pendingTitle": "تسجيل الدخول إلى إضافة Chrome؟",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "يطلب Chrome على {platform} تسجيل الدخول باسم {email}. اضغط على الرقم الذي تعرضه الإضافة.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "يطلب Chrome تسجيل الدخول باسم {email}. اضغط على الرقم الذي تعرضه الإضافة.",
+  "mobile.auth.extensionSignIn.number": "الرقم {value}",
+  "mobile.auth.extensionSignIn.deny": "رفض",
+  "mobile.auth.extensionSignIn.snooze": "تأجيل",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "إخفاء طلبات تسجيل الدخول الجديدة",
+  "mobile.auth.extensionSignIn.snooze1h": "لمدة ساعة واحدة",
+  "mobile.auth.extensionSignIn.snooze8h": "لمدة 8 ساعات",
+  "mobile.auth.extensionSignIn.snooze24h": "لمدة 24 ساعة",
+  "mobile.auth.extensionSignIn.snoozeOff": "حتى أعيد تفعيلها",
+  "mobile.auth.extensionSignIn.snoozedTitle": "تم تأجيل طلبات تسجيل الدخول",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "رفض OpenBot هذا الطلب. ستبقى طلبات تسجيل الدخول الجديدة من الإضافة مخفية حتى {time}.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "رفض OpenBot هذا الطلب. ستبقى طلبات تسجيل الدخول الجديدة من الإضافة مخفية حتى تعيد تفعيلها من الإعدادات > الملف الشخصي.",
+  "mobile.auth.extensionSignIn.undo": "تراجع",
+  "mobile.auth.extensionSignIn.approvedTitle": "تم تسجيل دخول الإضافة",
+  "mobile.auth.extensionSignIn.approvedBody": "تستخدم الإضافة الآن {email}.",
+  "mobile.auth.extensionSignIn.blockedTitle": "تم حظر تسجيل الدخول",
+  "mobile.auth.extensionSignIn.blockedBody": "لم يتطابق الرقم، لذلك لم يسجّل أحد الدخول. إذا لم تطلب ذلك، يمكنك تجاهله.",
+  "mobile.auth.extensionSignIn.failedTitle": "تعذّر الرد",
+  "mobile.auth.extensionSignIn.failedBody": "تعذّر على OpenBot الوصول إلى خدمة الحساب. لا تزال الإضافة تنتظر.",
+  "mobile.auth.extensionSignIn.expiredTitle": "انتهت صلاحية الطلب",
+  "mobile.auth.extensionSignIn.expiredBody": "توقفت الإضافة عن الانتظار. ابدأ من جديد في الإضافة.",
 } as const satisfies PartialTranslation<typeof source>;

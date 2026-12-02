@@ -3,6 +3,8 @@ import type { JSX } from "@solidjs/web";
 import { Match, Show, Switch } from "solid-js";
 import { useText } from "../../text";
 import { PluginIcon } from "../marketplace/PluginIcon";
+import { ResultWave } from "./ResultWave";
+import { signInTransition } from "./result-waves";
 import { UiBlockCard } from "./ui-blocks/UiBlockCard";
 
 export type McpSignInCardState =
@@ -25,6 +27,16 @@ export interface McpSignInCardProps {
 }
 
 export function McpSignInCard(props: McpSignInCardProps) {
+  return (
+    <ResultWave
+      step={props.state}
+      transition={signInTransition}
+      render={(state) => <SignInCard {...props} state={state()} />}
+    />
+  );
+}
+
+function SignInCard(props: McpSignInCardProps) {
   const { t } = useText();
   const sent = () => props.state === "sent" || props.state === "not-needed-sent";
   const notNeeded = () => props.state === "not-needed" || props.state === "not-needed-sent";

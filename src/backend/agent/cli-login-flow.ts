@@ -1,10 +1,10 @@
-import type { ChildProcess } from "node:child_process";
 import type { ProviderCodeLoginStart } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Exit, Fiber, Schema, Scope } from "effect";
 import type { AgentClient, AgentProvider } from "./../agent-client";
 import type { AgentCliInfo } from "./../cli";
 import { causeHelpers } from "../effect-boundary";
+import type { RunningProcess } from "../process-launch";
 import type { AccountReadResult } from "./../protocol";
 import type { ProviderClientOperationError } from "../provider-client-effects";
 import { recordRestartActivity } from "../restart-activity";
@@ -13,7 +13,7 @@ import type { CliCodeLogin, CliCodeLoginFailed } from "./cli-code-login";
 import type { ProviderProcessFailed } from "./provider-status";
 
 interface PendingCliLogin {
-  child?: ChildProcess;
+  child?: RunningProcess;
   cli: AgentCliInfo;
   task: Fiber.Fiber<boolean, CliLoginFailed> | null;
   scope: Scope.Closeable;
@@ -21,7 +21,7 @@ interface PendingCliLogin {
 }
 
 export type CliLoginProcess = {
-  child?: ChildProcess;
+  child?: RunningProcess;
   done: Effect.Effect<void, ProviderClientOperationError | CliCodeLoginFailed | ProviderProcessFailed>;
 } & Partial<Pick<CliCodeLogin, "prompt" | "submit">>;
 

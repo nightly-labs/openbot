@@ -28,12 +28,16 @@ function start(request: Extract<ProcessLauncherRequest, { kind: "spawn" }>, send
       env: request.env,
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
+      windowsVerbatimArguments: request.windowsVerbatimArguments,
     });
   } catch (error) {
     send({ kind: "error", id, message: errorMessage(error), code: errorCode(error), spawnFailed: true });
     return;
   }
   children.set(id, child);
+  child.once("spawn", () => {
+    if (child.pid !== undefined) send({ kind: "spawned", id, pid: child.pid });
+  });
   child.stdout?.on("data", (data: Buffer) => send({ kind: "stdout", id, data: new Uint8Array(data) }));
   child.stderr?.on("data", (data: Buffer) => send({ kind: "stderr", id, data: new Uint8Array(data) }));
   child.stdin?.on("error", () => {});

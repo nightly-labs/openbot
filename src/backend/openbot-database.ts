@@ -51,6 +51,7 @@ import {
   type ProviderHistoryTurnCursor,
 } from "./database/provider-history-store";
 import { type ProviderSession, ProviderSessions } from "./database/provider-sessions";
+import { pruneDatabaseRetention, type RetentionPruneResult } from "./database/retention-pruner";
 import { withTransaction } from "./database/sqlite-transaction";
 import { ThreadEventCompaction, type ThreadEventCompactionBatch } from "./database/thread-event-compaction";
 import { ThreadReplay } from "./database/thread-replay";
@@ -71,6 +72,8 @@ export type {
   ProviderHistoryStageResult,
   ProviderHistoryTurnCursor,
 } from "./database/provider-history-store";
+
+import { keepNewMessagesAfterStored } from "./database/thread-message-order";
 
 import { perfTimed } from "./perf-probe-hooks";
 
@@ -339,6 +342,10 @@ export class OpenBotDatabase {
     return perfTimed("db.persistConversation", () =>
       this.#conversationWrites.persistConversation(snapshot, eventType, payload, commandId),
     );
+  }
+
+  keepNewMessagesAfterStored(threadId: string, messages: readonly ConversationMessage[]): void {
+    keepNewMessagesAfterStored(this.connection, threadId, messages);
   }
 
   persistStreamingMessage(input: StreamingMessageWrite): number {
@@ -681,9 +688,8 @@ export class OpenBotDatabase {
     changes: MailboxProjectionChanges,
     eventType: string,
     fileDeletions: string[] = [],
-    writeIdempotency = true,
   ): boolean {
-    return this.#mailbox.applyMailboxChanges(commandId, state, changes, eventType, fileDeletions, writeIdempotency);
+    return this.#mailbox.applyMailboxChanges(commandId, state, changes, eventType, fileDeletions);
   }
 
   pendingFileDeletions(): Array<{ id: string; path: string }> {
@@ -700,6 +706,14 @@ export class OpenBotDatabase {
 
   readMailboxState(): unknown | null {
     return this.#mailbox.readMailboxState();
+  }
+
+  pruneRetention(): RetentionPruneResult {
+    return pruneDatabaseRetention(this.#core);
+  }
+
+  backfillMessageSearchBatch(batchSize?: number): number {
+    return this.#conversations.backfillMessageSearchBatch(batchSize);
   }
 }
 

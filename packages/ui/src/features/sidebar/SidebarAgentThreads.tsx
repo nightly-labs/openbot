@@ -1,6 +1,7 @@
 import { Archive, Button, ChevronDown, ContextMenu, MessageCirclePlus, Popover, Trash2 } from "@openbot/ui";
+import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import { useText } from "../../text";
 import { ThreadStatusText, ThreadTabIcon } from "../conversation/threads/ThreadStatusMark";
 import { ThreadTitle } from "../conversation/threads/ThreadTitle";
@@ -188,6 +189,8 @@ function ThreadCard(props: {
 }) {
   const { format, t } = useText();
   const [rowMenuOpen, setRowMenuOpen] = createSignal(false);
+  const fades = createScrollFades();
+  onSettled(() => fades.stop);
   let content: HTMLElement | undefined;
   const pick = (action: () => void) => {
     props.onClose();
@@ -246,7 +249,7 @@ function ThreadCard(props: {
               </Button>
             )}
           </Show>
-          <ul class="sidebar-threads-card-list">
+          <ul class={["sidebar-threads-card-list", fades.classes()]} ref={fades.bind} onScroll={fades.measure}>
             <For each={props.threads} keyed={(thread) => thread.id}>
               {(thread) => (
                 <ThreadRowItem

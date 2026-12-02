@@ -107,6 +107,7 @@ export async function createHostConnection(
       },
     },
     clientProtocol: TEAM_WEB_CLIENT_PROTOCOL,
+    clientKind: "extension",
   });
   let connectedHostId: string | null = null;
   let generation = 0;

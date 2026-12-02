@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { constants, existsSync } from "node:fs";
 import { access, lstat, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -51,11 +51,14 @@ const cuaDriverPath = resolve(resourcesPath, "cua-driver/darwin", architecture);
 const databaseHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/agent-database-host.js");
 const voiceHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/voice-transcription-host.js");
 const speechHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/voice-speech-host.js");
+const nodePtyPath = resolve(resourcesPath, `app.asar.unpacked/node_modules/@lydell/node-pty-darwin-${architecture}`);
 
 await Promise.all([
   access(executablePath),
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/package.json")),
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/dist/index.js")),
+  access(resolve(nodePtyPath, "pty.node")),
+  access(resolve(nodePtyPath, "spawn-helper"), constants.X_OK),
   access(
     resolve(
       resourcesPath,
@@ -183,6 +186,9 @@ if (
   throw new Error("The on-demand voice models must not be in the application.");
 }
 
+for (const name of ["pty.node", "spawn-helper"]) {
+  run("codesign", ["--verify", "--strict", "--verbose=2", resolve(nodePtyPath, name)]);
+}
 for (const name of ["Sunshine.app", "web-server", "streamer"]) {
   run("codesign", ["--verify", "--strict", "--verbose=2", resolve(remoteRuntimePath, name)]);
 }

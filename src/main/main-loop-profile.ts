@@ -94,8 +94,8 @@ function filePath(url: string): string | null {
   }
 }
 
-function frameLabel(node: CpuProfileNode, appRoot: string): string {
-  const { functionName, url, lineNumber } = node.callFrame;
+export function profileFrameLabel(callFrame: CpuProfileNode["callFrame"], appRoot: string): string {
+  const { functionName, url, lineNumber } = callFrame;
   if (ENGINE_NAMES.has(functionName)) return functionName;
   const place = framePlace(url, lineNumber, appRoot);
   if (place === null) return EXTERNAL;
@@ -138,7 +138,7 @@ export function summarizeCpuProfile(profile: CpuProfile, appRoot: string): MainL
     let value = labels.get(id);
     if (value === undefined) {
       const node = byId.get(id);
-      value = node ? frameLabel(node, appRoot) : EXTERNAL;
+      value = node ? profileFrameLabel(node.callFrame, appRoot) : EXTERNAL;
       labels.set(id, value);
     }
     return value;

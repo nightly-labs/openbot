@@ -13,7 +13,7 @@ const VERSION_PATTERN = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/u;
 
 type Result = "succeeded" | "failed";
 type ResultOrCancelled = Result | "cancelled";
-export type SignInMethod = "web" | "email";
+export type SignInMethod = "web" | "email" | "app";
 export type SignInFailureCode = (typeof SIGN_IN_FAILURE_CODES)[number];
 type XReplyAction = (typeof X_REPLY_ACTIONS)[number];
 
@@ -53,7 +53,7 @@ const EVENT_RULES: Rules = {
   extension_installed: { reason: ["install", "update"], from_version: "version" },
   extension_opened: { signed_in: "boolean" },
   account_sign_in_completed: {
-    method: ["web", "email"],
+    method: ["web", "email", "app"],
     result: RESULTS_OR_CANCELLED,
     failure_code: SIGN_IN_FAILURE_CODES,
   },
@@ -89,13 +89,16 @@ function safeProperties<Name extends EventName>(name: Name, properties: Extensio
   );
 }
 
-function regionDefault(): boolean {
+function languageRegion(language: string): string | undefined {
   try {
-    const region = new Intl.Locale(navigator.language).region;
-    return region !== undefined && analyticsOnByDefault(region, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    return new Intl.Locale(language).region;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+function regionDefault(): boolean {
+  return analyticsOnByDefault(languageRegion(navigator.language), Intl.DateTimeFormat().resolvedOptions().timeZone);
 }
 
 export async function analyticsLinked(session: ExtensionSession | null): Promise<boolean> {

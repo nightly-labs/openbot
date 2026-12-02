@@ -328,7 +328,7 @@ async function runWorkspaceOnlySmoke(provider: AgentProvider): Promise<void> {
           cwd: workspaceRoot,
           runtimeWorkspaceRoots: [workspaceRoot, sharedRoot],
           approvalPolicy: "on-request",
-          sandboxPolicy: await runCauseEffect(codexSandboxPolicy(agent, sharedRoot, [])),
+          sandboxPolicy: await runCauseEffect(codexSandboxPolicy(agent, "codex", sharedRoot, [])),
           input: [
             {
               type: "text",

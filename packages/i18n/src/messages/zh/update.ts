@@ -19,7 +19,7 @@ export const messages = {
   "update.provider.updating": "正在更新 {name}",
   "update.provider.downloading": "正在下载 {name}",
   "update.provider.downloaded": "{name} 已下载",
-  "update.provider.downloadFailed": "{name} 下载失败",
+  "update.provider.setupFailed": "{name} 设置失败",
   "update.provider.downloadFailedRetry": "下载失败，请重试。",
   "update.provider.waiting": "正在等待更新 {name}",
   "update.provider.failed": "{name} 更新失败",

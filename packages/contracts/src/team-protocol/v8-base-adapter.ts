@@ -6,6 +6,7 @@ import { isBoolean, isDynamicRecord, isNumber, isString } from "../runtime-value
 import { withRuntimeSnapshotBackgroundWork } from "./agent-background-work-v1";
 import { withAgentErrorLink } from "./agent-error-link-v1";
 import { withEventAgentPendingRuntimes } from "./agent-pending-runtime-v1";
+import { withRuntimeSnapshotPlanSteps } from "./agent-plan-steps-v1";
 import { restoreBrowserSecretMetadata } from "./browser-secret-v1";
 import { restoreBrowserTakeoverReason } from "./browser-sign-in-v1";
 import { restoreBrowserVaultSkip } from "./browser-vault-skip-v1";
@@ -63,8 +64,11 @@ export function decodeTeamProtocolV8BaseCurrentEvent(value: unknown): TeamProtoc
                     withUsageEventReadFailed(
                       withUsageEventGroups(
                         withUsageEventTertiary(
-                          withRuntimeSnapshotBackgroundWork(
-                            withRuntimeSnapshotContextUsage(withAgentErrorLink(decodedValue, value), value),
+                          withRuntimeSnapshotPlanSteps(
+                            withRuntimeSnapshotBackgroundWork(
+                              withRuntimeSnapshotContextUsage(withAgentErrorLink(decodedValue, value), value),
+                              value,
+                            ),
                             value,
                           ),
                           value,
@@ -113,6 +117,7 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
     videoGeneration?: boolean;
     contextUsage?: boolean;
     backgroundWork?: boolean;
+    planSteps?: boolean;
     usageTertiary?: boolean;
     usageGroups?: boolean;
     usageReadFailed?: boolean;
@@ -137,6 +142,7 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
   const promptMultiSelect = options.promptMultiSelect === true && eventHasPromptQuestions(event.type);
   const contextUsage = options.contextUsage === true && event.type === "runtime-snapshot";
   const backgroundWork = options.backgroundWork === true && event.type === "runtime-snapshot";
+  const planSteps = options.planSteps === true && event.type === "runtime-snapshot";
   const usageTertiary = options.usageTertiary === true && event.type === "usage-changed";
   const usageGroups = options.usageGroups === true && event.type === "usage-changed";
   const usageReadFailed = options.usageReadFailed === true && event.type === "usage-changed";
@@ -152,6 +158,7 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
       !promptMultiSelect &&
       !contextUsage &&
       !backgroundWork &&
+      !planSteps &&
       !usageTertiary &&
       !usageGroups &&
       !usageReadFailed &&
@@ -173,7 +180,8 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
     ? withRuntimeSnapshotContextUsage(withMultiSelect, wireValue, true)
     : withMultiSelect;
   const withWork = backgroundWork ? withRuntimeSnapshotBackgroundWork(withContext, wireValue, true) : withContext;
-  const withUsage = usageTertiary ? withUsageEventTertiary(withWork, wireValue, true) : withWork;
+  const withSteps = planSteps ? withRuntimeSnapshotPlanSteps(withWork, wireValue, true) : withWork;
+  const withUsage = usageTertiary ? withUsageEventTertiary(withSteps, wireValue, true) : withSteps;
   const withGroups = usageGroups ? withUsageEventGroups(withUsage, wireValue, true) : withUsage;
   const withReadFailed = usageReadFailed ? withUsageEventReadFailed(withGroups, wireValue, true) : withGroups;
   const withPending = pendingRuntime ? withEventAgentPendingRuntimes(withReadFailed, wireValue, true) : withReadFailed;

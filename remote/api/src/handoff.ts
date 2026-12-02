@@ -23,6 +23,7 @@ import {
   decodeJoinAnswer,
   decodeQueueHandoff,
   decodeRefusals,
+  decodeStatusAnswer,
   decodeTrustedBatch,
 } from "./handoff-bodies";
 import type { RemoteTicketClaims } from "./protocol";
@@ -39,15 +40,16 @@ const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const CLAIM_TIMEOUT_MILLISECONDS = 2_000;
 const FORWARD_TIMEOUT_MILLISECONDS = 15_000;
 const SYNC_TIMEOUT_MILLISECONDS = 5_000;
-const PING_TIMEOUT_MILLISECONDS = 1_000;
+const PING_TIMEOUT_MILLISECONDS = 3_000;
 const PING_INTERVAL_MILLISECONDS = 1_000;
 const PEER_GONE_PINGS = 2;
-const PEER_HUNG_PINGS = 5;
+const PEER_HUNG_MILLISECONDS = 30_000;
 const TRUST_FLUSH_MILLISECONDS = 250;
 const TRUST_BATCH_LIMIT = 5_000;
 const HANDOFF_BODY_BYTES_LIMIT = 64 * 1024 * 1024;
 const INGRESS_GONE_WAIT_MILLISECONDS = 5_000;
 const DRAIN_EXIT_GRACE_MILLISECONDS = 10_000;
+const DISCORD_RELEASE_MILLISECONDS_LIMIT = 5_000;
 const ALONE_CLOSE_WAIT_MILLISECONDS = 2_000;
 const WAVE_MILLISECONDS = 1_000;
 const INGRESS_DRAIN_MILLISECONDS_LIMIT = 900_000;
@@ -80,6 +82,7 @@ export interface HandoffDependencies {
   readonly stopListening: () => void;
   readonly discordHandOver: () => Promise<DiscordGatewayHandoff | null>;
   readonly discordTakeOver: (handoff: DiscordGatewayHandoff | null) => void;
+  readonly holdsDiscord: () => boolean;
   readonly authEventApplied: () => void;
   readonly exit: () => Promise<void>;
 }
@@ -118,13 +121,15 @@ export class SignalHandoff {
   #state: HandoffState = "starting";
   #role: SiblingRole | null = null;
   #missedPings = 0;
-  #unansweredPings = 0;
+  #lastAnswerAt = 0;
   #pinging = false;
   #pingTimer: ReturnType<typeof setInterval> | null = null;
   #trustTimer: ReturnType<typeof setInterval> | null = null;
   #pendingTrust: TrustedResumeTokenEntry[] = [];
   #drain: Promise<DrainReport> | null = null;
   #lastDrain: DrainReport | null = null;
+  #discordStop: Promise<DiscordGatewayHandoff | null> | null = null;
+  #closed = false;
 
   constructor(dependencies: HandoffDependencies) {
     this.#dependencies = dependencies;
@@ -184,7 +189,7 @@ export class SignalHandoff {
   link(role: SiblingRole): void {
     this.#role = role;
     this.#missedPings = 0;
-    this.#unansweredPings = 0;
+    this.#lastAnswerAt = Date.now();
     this.#dependencies.signal.setSibling(this.#sibling(role));
     this.#dependencies.tokens.onTrustedResumeToken((entry) => {
       if (this.#pendingTrust.length < TRUST_BATCH_LIMIT) this.#pendingTrust.push(entry);
@@ -204,7 +209,12 @@ export class SignalHandoff {
     if (this.#pingTimer) clearInterval(this.#pingTimer);
     this.#trustTimer = null;
     this.#pingTimer = null;
-    if (role === "old") this.#dependencies.discordTakeOver(null);
+    if (role === "old" && reason === "left") this.#dependencies.discordTakeOver(null);
+    if (role === "old" && reason === "gone") void this.#takeOverDiscordWhenOldReleasesIt();
+    if (role === "new" && this.#state === "draining" && this.#discordStop === null) {
+      console.log("OpenBot Signal stops its Discord gateway: the new process stopped answering during the drain.");
+      void this.#stopDiscord();
+    }
     console.log(
       reason === "left"
         ? "OpenBot Signal handoff is complete. The other process left."
@@ -325,11 +335,35 @@ export class SignalHandoff {
     if (typeof answer !== "string") await answer.body?.cancel();
   }
 
+  async #takeOverDiscordWhenOldReleasesIt(): Promise<void> {
+    console.log("OpenBot Signal waits until the old process stops its Discord gateway.");
+    while (!this.#closed && !(await this.#oldReleasedDiscord())) await wait(PING_INTERVAL_MILLISECONDS);
+    if (this.#closed) return;
+    console.log("OpenBot Signal takes the Discord gateway: the old process does not hold it.");
+    this.#dependencies.discordTakeOver(null);
+  }
+
+  async #oldReleasedDiscord(): Promise<boolean> {
+    const answer = await this.#request("/handoff/status", "{}", PING_TIMEOUT_MILLISECONDS);
+    if (answer === "refused") return true;
+    if (answer === "failed") return false;
+    if (answer.status === 404) {
+      await answer.body?.cancel();
+      return true;
+    }
+    if (!answer.ok) {
+      await answer.body?.cancel();
+      return false;
+    }
+    return decodeStatusAnswer(await answer.text().catch(() => ""))?.discord === false;
+  }
+
   async #ping(): Promise<void> {
     if (this.#role === null || this.#pinging) return;
     this.#pinging = true;
+    const sentAt = Date.now();
     try {
-      this.#countPing(await this.#pingAnswer());
+      this.#countPing(await this.#pingAnswer(), sentAt);
     } finally {
       this.#pinging = false;
     }
@@ -344,16 +378,16 @@ export class SignalHandoff {
     return answer.ok ? "answered" : "unanswered";
   }
 
-  #countPing(result: "answered" | "gone" | "unanswered"): void {
+  #countPing(result: "answered" | "gone" | "unanswered", sentAt: number): void {
     if (this.#role === null) return;
     if (result === "answered") {
       this.#missedPings = 0;
-      this.#unansweredPings = 0;
+      this.#lastAnswerAt = Date.now();
       return;
     }
     if (result === "gone") this.#missedPings += 1;
-    this.#unansweredPings += 1;
-    if (this.#missedPings >= PEER_GONE_PINGS || this.#unansweredPings >= PEER_HUNG_PINGS) this.#unlink("gone");
+    const hung = sentAt - this.#lastAnswerAt >= PEER_HUNG_MILLISECONDS;
+    if (this.#missedPings >= PEER_GONE_PINGS || hung) this.#unlink("gone");
   }
 
   routes(): Record<string, (request: Request, server: Server<unknown>) => Response | Promise<Response>> {
@@ -444,6 +478,7 @@ export class SignalHandoff {
           linked: this.#role !== null,
           sockets: this.#dependencies.signal.socketCounts(),
           drain: this.#lastDrain,
+          discord: this.#dependencies.holdsDiscord(),
         }),
       ),
     };
@@ -571,8 +606,17 @@ export class SignalHandoff {
     if (typeof answer !== "string") await answer.body?.cancel();
   }
 
+  async releaseDiscord(): Promise<void> {
+    await Promise.race([this.#stopDiscord(), wait(DISCORD_RELEASE_MILLISECONDS_LIMIT)]);
+  }
+
+  #stopDiscord(): Promise<DiscordGatewayHandoff | null> {
+    this.#discordStop ??= this.#dependencies.discordHandOver().catch(() => null);
+    return this.#discordStop;
+  }
+
   async #handOverDiscord(): Promise<boolean> {
-    const handoff = await this.#dependencies.discordHandOver();
+    const handoff = await this.#stopDiscord();
     if (!handoff) return false;
     const answer = await this.#post("/handoff/discord-session", JSON.stringify(handoff), SYNC_TIMEOUT_MILLISECONDS);
     if (typeof answer === "string") return false;
@@ -593,6 +637,7 @@ export class SignalHandoff {
   }
 
   close(): void {
+    this.#closed = true;
     if (this.#trustTimer) clearInterval(this.#trustTimer);
     if (this.#pingTimer) clearInterval(this.#pingTimer);
     this.#trustTimer = null;

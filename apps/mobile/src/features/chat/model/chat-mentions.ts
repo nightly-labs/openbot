@@ -46,12 +46,13 @@ export function editMentionDraft(source: string, next: string): string {
 export function mentionQuery(source: string, cursor: number) {
   if (cursor < 0) return null;
   const draft = mentionDraft(source);
-  const match = /(?:^|\s)@([^@\n]*)$/u.exec(draft.text.slice(0, cursor));
-  const query = match?.[1];
+  const match = /(?:^|\s)([@$])([^@$\n]*)$/u.exec(draft.text.slice(0, cursor));
+  const query = match?.[2];
   if (query === undefined) return null;
   const start = cursor - query.length - 1;
   if (draft.mentions.some((mention) => start >= mention.start && start < mention.end)) return null;
-  return { start, end: cursor, query: query.toLocaleLowerCase() };
+  const trigger: "@" | "$" = match?.[1] === "$" ? "$" : "@";
+  return { start, end: cursor, query: query.toLocaleLowerCase(), trigger };
 }
 
 export function insertMention(

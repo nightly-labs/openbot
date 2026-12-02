@@ -176,6 +176,7 @@ async function boot<T>(use: (threads: MessagingThreads) => Promise<T>): Promise<
     schedule: () => {},
     queueChanged: () => {},
     busy: () => false,
+    laneBusy: () => false,
     interrupt: unused,
     forgetThread: () => Effect.void,
     ownChat: () => false,

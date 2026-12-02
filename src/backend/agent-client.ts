@@ -44,6 +44,7 @@ export interface AgentClient {
   readonly deferredMcpTools?: (externalThreadId: string) => boolean;
   readonly mcpToolsFixedAtStart?: (externalThreadId: string) => boolean;
   readonly catalogAsMcpTools?: (model: string) => boolean;
+  readonly openCodeExecute?: (model: string) => boolean;
   readonly sessionMcpServerName?: (config: McpServerConfig, cwd: string) => string;
   readonly imageInput?: (externalThreadId: string) => boolean;
   readonly structuredOutput?: boolean;
@@ -102,8 +103,9 @@ export class RequestTimeoutError extends Error {
   constructor(
     readonly providerName: string,
     readonly method: string,
+    message = `${providerName} request timed out: ${method}`,
   ) {
-    super(`${providerName} request timed out: ${method}`);
+    super(message);
   }
 }
 

@@ -2,6 +2,8 @@ import type { AvatarColor } from "@openbot/contracts/ipc";
 import type { AccountSession } from "@openbot/contracts/mobile-connect";
 import { isDynamicRecord, isFunction } from "@openbot/contracts/runtime-values";
 import type { Effect } from "effect";
+import type { AccountLive } from "./account-live-object";
+import type { ApnsProviderToken } from "./apns-provider-token-object";
 import type { AuthStoreError } from "./d1-auth-repository";
 import type { EmailDeliveryError } from "./email-delivery";
 import type { HostState } from "./host-state-object";
@@ -10,6 +12,10 @@ import type { SmtpContactMessage, SmtpFailure, SmtpLicenseMessage, SmtpWelcomeMe
 
 export interface WorkerBindings {
   DB: D1Database;
+  BILLING_DB?: D1Database;
+  BILLING_D1_MODE?: string;
+  BILLING_D1_COMPARE_SAMPLE?: string;
+  BILLING_D1_BACKFILL_ROWS?: string;
   CF_VERSION_METADATA?: WorkerVersionMetadata;
   AVATARS: R2Bucket;
   SKILLS: R2Bucket;
@@ -77,6 +83,18 @@ export interface WorkerBindings {
   REMOTE_AUTH_WEBHOOK_SECRET?: string;
   HOST_STATE?: DurableObjectNamespace<HostState>;
   HOST_STATE_MODE?: string;
+  HOST_TRUTH_MODE?: string;
+  HOST_TRUTH_SAMPLE?: string;
+  HOST_TRUTH_SWEEP?: string;
+  HOST_LIVE_MODE?: string;
+  ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
+  ACCOUNT_LIVE_MODE?: string;
+  ACCOUNT_LIVE_TICKETS?: string;
+  SESSION_TRUTH_MODE?: string;
+  SESSION_TRUTH_COMPARE_SAMPLE?: string;
+  SESSION_TRUTH_SWEEP_USERS?: string;
+  APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
+  SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
   SIGNAL_ENTRY_DNS_TOKEN?: string;
   SLACK_ROUTE_PRIVATE_JWK?: string;
@@ -105,6 +123,11 @@ export interface WorkerBindings {
   BOAT_API_KEY?: string;
   BOAT_WEBHOOK_SECRET?: string;
   HOSTED_POOL_ALERT_WEBHOOK_URL?: string;
+  CONTABO_CLIENT_ID?: string;
+  CONTABO_CLIENT_SECRET?: string;
+  CONTABO_API_USER?: string;
+  CONTABO_API_PASSWORD?: string;
+  CONTABO_POOL_AUTH_API_URL?: string;
   OPENPANEL_CLIENT_ID?: string;
   OPENPANEL_CLIENT_SECRET?: string;
   GITHUB_APP_CLIENT_ID?: string;

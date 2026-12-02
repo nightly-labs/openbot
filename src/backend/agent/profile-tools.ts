@@ -16,6 +16,7 @@ import {
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import { z } from "zod";
+import { agentFoldersArgument } from "./agent-folders-tool";
 
 const AVATAR_HUE_NAMES = {
   0: "red",
@@ -74,6 +75,11 @@ export const createAgentToolSchema = z
         "An effort of the model from list_models. Omit for your own effort when the new agent gets your model, else the model's default.",
       )
       .optional(),
+    folders: agentFoldersArgument
+      .describe(
+        "Absolute paths of folders on the computer that runs OpenBot that the new agent can change. The owner approves them on a card.",
+      )
+      .optional(),
   })
   .strict();
 
@@ -99,6 +105,7 @@ const backupModelToolSchema = z
     providerAccountId: providerAccountId
       .describe("Account id from list_models. Omit it for the provider's own sign-in.")
       .optional(),
+    reasoningEffort: z.enum(AGENT_REASONING_EFFORTS).describe("Omit for the agent's effort.").optional(),
   })
   .strict();
 
@@ -107,12 +114,12 @@ const backupModelsToolSchema = z
     automatic: z
       .boolean()
       .describe(
-        "true: when a usage limit holds a message, or a provider error fails a turn before it did work, the agent moves at once to the first ready model in order. false: it asks in the chat first.",
+        "true: on a usage limit or an early provider error, move at once to the first ready model. false: ask in the chat first.",
       ),
     order: z
       .array(backupModelToolSchema)
       .max(AGENT_BACKUP_MODEL_LIMIT)
-      .describe("The backup models to try, first to last. They use the agent's reasoning effort where they can."),
+      .describe("The backup models to try, first to last."),
   })
   .strict();
 
@@ -152,9 +159,7 @@ export const updateProfileToolSchema = z
       .optional(),
     backupModels: backupModelsToolSchema
       .nullable()
-      .describe(
-        "Replaces the agent's backup models. null removes them: the agent asks in the chat, with no saved order.",
-      )
+      .describe("Replaces the backup models. null removes them: the agent asks in the chat.")
       .optional(),
     access: z
       .enum(AGENT_ACCESS_MODES)
@@ -208,6 +213,7 @@ export const PROFILE_TOOL_NAMES: ReadonlySet<string> = new Set([
   "update_profile",
   "update_agents",
   "set_browser_profile",
+  "add_agent_folders",
   "set_commit_co_author",
   "delete_agent",
 ]);

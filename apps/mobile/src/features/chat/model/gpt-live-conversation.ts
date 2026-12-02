@@ -1,7 +1,7 @@
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 
 export interface GptLiveTurn {
-  step: "user-started" | "user-done" | "reply-started" | "reply-done";
+  step: "user-started" | "user-done" | "request-started" | "reply-started" | "reply-done";
   id: string;
 }
 
@@ -13,7 +13,12 @@ export function gptLiveTurn(data: unknown): GptLiveTurn | null {
   } catch {
     return null;
   }
-  if (!isDynamicRecord(event) || !isDynamicRecord(event.turn)) return null;
+  if (!isDynamicRecord(event)) return null;
+  if (event.type === "delegation.created")
+    return isDynamicRecord(event.item) && isString(event.item.id)
+      ? { step: "request-started", id: event.item.id }
+      : null;
+  if (!isDynamicRecord(event.turn)) return null;
   const { id, role } = event.turn;
   if (!isString(id)) return null;
   const done = event.type === "turn.done";

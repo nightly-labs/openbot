@@ -24,7 +24,12 @@ import {
   type WAVersion,
 } from "@openbot/whatsapp/baileys";
 import { Effect } from "effect";
-import { MessagingAdapterError, WhatsAppRefusedError } from "../messaging-types";
+import {
+  MessagingAdapterError,
+  WhatsAppPostNeedsConfirmation,
+  WhatsAppPostUnconfirmed,
+  WhatsAppRefusedError,
+} from "../messaging-types";
 import type { WhatsAppUpsertWindow } from "./whatsapp-events";
 
 const logger = createOpenBotLogger("whatsapp");
@@ -292,7 +297,11 @@ export class WhatsAppSession {
 
   isOwnPost(messageId: string): boolean {
     const at = this.#echoes.get(messageId);
-    return (at !== undefined && this.#now() - at < ECHO_TTL_MS) || this.#store.hasOutbound(messageId);
+    return (
+      (at !== undefined && this.#now() - at < ECHO_TTL_MS) ||
+      this.#store.hasOutbound(messageId) ||
+      this.#store.getPost(messageId)?.own === true
+    );
   }
 
   send(
@@ -300,9 +309,12 @@ export class WhatsAppSession {
     content: AnyMessageContent,
     options?: MiscMessageGenerationOptions,
   ): Effect.Effect<WAMessage, MessagingAdapterError> {
-    return Effect.tryPromise({
-      try: () => this.#queue(jid, () => this.#sendNow(jid, content, options)),
-      catch: (cause) => new MessagingAdapterError({ cause }),
+    return Effect.gen({ self: this }, function* () {
+      const needsConfirmation = yield* WhatsAppPostNeedsConfirmation;
+      return yield* Effect.tryPromise({
+        try: () => this.#queue(jid, () => this.#sendNow(jid, content, needsConfirmation, options)),
+        catch: (cause) => new MessagingAdapterError({ cause }),
+      });
     });
   }
 
@@ -534,7 +546,12 @@ export class WhatsAppSession {
     return next;
   }
 
-  async #sendNow(jid: string, content: AnyMessageContent, options?: MiscMessageGenerationOptions): Promise<WAMessage> {
+  async #sendNow(
+    jid: string,
+    content: AnyMessageContent,
+    needsConfirmation: boolean,
+    options?: MiscMessageGenerationOptions,
+  ): Promise<WAMessage> {
     let messageId = options?.messageId;
     const deadline = this.#now() + SEND_DEADLINE_MS;
     for (let attempt = 1; ; attempt += 1) {
@@ -570,6 +587,7 @@ export class WhatsAppSession {
           throw attempt > 1 ? new Error("not_confirmed") : new WhatsAppRefusedError(result.error);
         if (sent.message) this.#store.putOutbound(sent.key.id, sent.message);
         if (isPnUser(jid)) remember(this.#postChats, messageId, address);
+        if (result === "timeout" && needsConfirmation) throw new WhatsAppPostUnconfirmed(sent.key.id);
         return sent;
       } finally {
         ack.cancel();
@@ -710,5 +728,13 @@ const baileysLogger: SocketConfig["logger"] = {
 
 function fixedText(object: unknown, message?: string): string {
   const text = typeof message === "string" ? message : typeof object === "string" ? object : "event";
-  return text.replace(/[0-9]{5,}/gu, "…").slice(0, 200);
+  const reason = LINES_WITH_REASON.has(text) ? errorReason(object) : undefined;
+  return (reason ? `${text}: ${reason}` : text).replace(/[0-9]{5,}/gu, "…").slice(0, 200);
+}
+
+const LINES_WITH_REASON = new Set(["failed to decrypt message"]);
+
+function errorReason(object: unknown): string | undefined {
+  if (typeof object !== "object" || object === null || !("err" in object)) return undefined;
+  return object.err instanceof Error ? object.err.message : undefined;
 }

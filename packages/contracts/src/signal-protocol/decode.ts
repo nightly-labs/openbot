@@ -143,6 +143,8 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
       return { type: kind, version };
     case "ingress-routes-result":
       return { type: kind, version, requestId: identifier(value.requestId), status: ingressRoutesStatus(value.status) };
+    case "ingress-resume":
+      return { type: kind, version, token: identifier(value.token), expiresAt: timestamp(value.expiresAt) };
     case "github-delivery":
       return {
         type: kind,

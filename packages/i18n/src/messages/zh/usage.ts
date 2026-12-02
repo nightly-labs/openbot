@@ -27,6 +27,7 @@ export const messages = {
   "usage.sessions": { one: "{sessions} 个会话", other: "{sessions} 个会话" },
   "usage.costEstimate": "API 估算 · USD",
   "usage.knownTokens": "已知 token（不含缓存读取）",
+  "usage.missingUsage": "{providers} 的部分轮对话没有 token 数据，这些总计不包含它们。",
   "usage.provider.shareOfCost": "占已知费用的 {share}",
   "usage.provider.shareOfTokens": "占已知 token 的 {share}",
   "usage.dailyCost": "每日费用",

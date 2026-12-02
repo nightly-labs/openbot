@@ -473,7 +473,7 @@ export const messages = {
   "sitePage.site.plugins.summary": "Apps y habilidades que un agente puede usar.",
   "sitePage.site.plugins.index": "Explorar plugins",
   "sitePage.site.resources": "Recursos",
-  "sitePage.site.resources.summary": "El código fuente de OpenBot es abierto.",
+  "sitePage.site.resources.summary": "El código fuente de OpenBot está disponible en GitHub.",
   "sitePage.site.sourceCode": "Código fuente",
   "sitePage.site.download.description": "macOS, Windows y Linux",
   "sitePage.site.changelog": "Registro de cambios",

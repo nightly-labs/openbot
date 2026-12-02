@@ -18,6 +18,7 @@ const TEMPLATE_FILES = [
   "openbot",
   "openbot-boat-pre-stop",
   "openbot-hosted.apparmor",
+  "openbot-oomd.conf",
   "openbot.service",
   "openbot-update.service",
   "openbot-update.timer",

@@ -18,6 +18,7 @@ export const messages = {
   "status.provider.modelRetryOutOfMemory":
     "Dem Modellserver ist für diesen Chat der Speicher ausgegangen. {provider} versucht es erneut: Versuch {attempt}. Ein neuer Chat braucht weniger Speicher.",
   "status.provider.modelRetryRecovered": "Der Modellanbieter antwortet wieder.",
+  "status.provider.modelAttemptRetried": "Das Modell hat vor dem Ende angehalten. {provider} hat es erneut versucht.",
   "status.provider.retryRecovered": "{provider} erhält wieder Antworten von seinem Server.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude hat mit normaler Geschwindigkeit geantwortet. Der Schnellmodus nutzt mit einem Claude-Abo Nutzungsguthaben. Schalte es in deinem Claude-Konto ein.",

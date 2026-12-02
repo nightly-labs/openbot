@@ -9,6 +9,7 @@ import { usePlatform } from "../../platform";
 import { useTurns } from "../../turns";
 import { attentionByAgent, attentionEventKey, attentionOfAgent } from "../agents/agent-runtime-snapshot";
 import { useAgents } from "../agents/agents-context";
+import { useChannels } from "../channels/channels-context";
 import { useConversation } from "../conversation/conversation-context";
 import { useConversationController } from "../conversation/conversation-controller-context";
 import { promptRequestKey } from "../conversation/conversation-keys";
@@ -26,7 +27,7 @@ export function DynamicIslandBridge() {
   const { dynamicIslandCoordinator, publishDynamicIslandPresentation } = useDynamicIsland();
   const { selectServer } = useServerSelection();
   const { loaded } = useServerScope();
-  const { pendingIslandAction, setPendingIslandAction } = useServerSwitch();
+  const { pendingIslandAction, setPendingIslandAction, setPendingThreadSelection } = useServerSwitch();
   const { agentList, appendUiError } = useAgents();
   const {
     activeTurns,
@@ -34,6 +35,7 @@ export function DynamicIslandBridge() {
     pendingPrompts,
     setPendingPrompts,
     setSubmittedPromptRequests,
+    approvals,
     pendingApprovals,
     forgetApproval,
     failedTurns,
@@ -42,6 +44,7 @@ export function DynamicIslandBridge() {
   const { unreadReplies, conversations } = useConversation();
   const { selectAgent, openAgentMessage } = useNavigation();
   const { setBrowserTakeoverPageRequest } = useConversationController();
+  const channels = useChannels();
   let publishedAction: DynamicIslandAction | null = null;
 
   createEffect(
@@ -143,7 +146,16 @@ export function DynamicIslandBridge() {
       setPendingIslandAction(action);
       return;
     }
+    const requestThread =
+      action.type === "review-attention" ? requestThreadId(action.agentId, action.requestId) : undefined;
+    const requestChannelId = requestThread ? await channelOfThread(action.agentId, requestThread) : undefined;
+    if (activeServerId() !== action.serverId) return;
+    if (requestChannelId) {
+      void channels.open(requestChannelId);
+      return;
+    }
     const opened = selectAgent(action.agentId);
+    if (requestThread && opened) setPendingThreadSelection({ agentId: action.agentId, threadId: requestThread });
     if (action.type === "open-browser-takeover" && opened)
       setBrowserTakeoverPageRequest({ agentId: action.agentId, tabId: action.tabId });
     if (action.type === "open-message") await openAgentMessage(action.agentId, action.messageId);
@@ -160,6 +172,32 @@ export function DynamicIslandBridge() {
       dynamicIslandCoordinator.resolveAction(action);
       publishDynamicIslandPresentation();
     }
+  }
+
+  async function channelOfThread(agentId: string, threadId: string): Promise<string | undefined> {
+    if (!channels.supported()) return undefined;
+    const listed = channels.state.listed
+      ? channels.state.channels
+      : await channels
+          .port()
+          .agent.listChannels()
+          .catch(() => []);
+    return listed.find(
+      (channel) =>
+        !channel.archived &&
+        channel.threads?.some((thread) => thread.agentId === agentId && thread.threadId === threadId),
+    )?.id;
+  }
+
+  function requestThreadId(agentId: string, requestId: string | number): string | undefined {
+    const same = (other: string | number) => String(other) === String(requestId);
+    const approval = approvals().find((item) => item.agentId === agentId && same(item.requestId));
+    if (approval) return approval.threadId;
+    for (const event of attentionOfAgent(pendingPrompts(), agentId)) {
+      if (event.type === "prompt" && same(event.requestId)) return event.threadId;
+      if (event.type === "browser-takeover-requested" && same(event.request.requestId)) return event.request.threadId;
+    }
+    return undefined;
   }
 
   return null;

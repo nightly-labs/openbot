@@ -173,7 +173,6 @@ export function createSidebarDataStore(deps: {
     const state = props.agentStates[chatId];
     return (state?.kind === "unread" && state.count > 0) || (channelById().get(chatId)?.unreadCount ?? 0) > 0;
   };
-  const chatMovesWhenUnread = (chatId: string) => !(props.mutedAgentIds?.has(chatId) ?? false);
   let heldUnreadKey = "";
   const unreadKey = createMemo(() => {
     if (chatOrder() === "manual" || chatOrder() === "recent") {
@@ -183,11 +182,7 @@ export function createSidebarDataStore(deps: {
     const previous = new Set(heldUnreadKey ? heldUnreadKey.split("\n") : []);
     const active = activeChatId();
     const next = [...props.agents.map((agent) => agent.id), ...channels().map((channel) => channel.id)]
-      .filter(
-        (chatId) =>
-          chatMovesWhenUnread(chatId) &&
-          (chatIsUnread(chatId) || (chatId === active && previous.has(chatId) && deps.pointerInList())),
-      )
+      .filter((chatId) => chatIsUnread(chatId) || (chatId === active && previous.has(chatId) && deps.pointerInList()))
       .sort()
       .join("\n");
     if (!deps.dragActive()) heldUnreadKey = next;

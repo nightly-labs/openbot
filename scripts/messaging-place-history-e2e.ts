@@ -211,6 +211,7 @@ async function boot<T>(use: (threads: MessagingThreads, mailbox: MailboxStore) =
     schedule: () => {},
     queueChanged: () => {},
     busy: () => false,
+    laneBusy: () => false,
     interrupt: unused,
     forgetThread: () => Effect.void,
     ownChat: () => false,

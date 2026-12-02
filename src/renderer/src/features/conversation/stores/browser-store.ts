@@ -82,6 +82,7 @@ interface BrowserPanels {
   setActiveRightPanel: (mode: RightPanelMode, agentId?: string) => void;
   reattachBrowserWindow: () => void;
   closeBrowserPane: () => void;
+  dropBrowserPane: () => void;
 }
 
 export interface BrowserStoreDeps {
@@ -176,36 +177,67 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     preview: null,
   });
   let browserTakeoverPreviewKey: string | null = null;
+  let browserTakeoverPreviewPage: string | null = null;
   let browserTakeoverPreviewGeneration = 0;
+  let browserTakeoverPreviewCapture: { generation: number; again: boolean } | null = null;
+  function captureBrowserTakeoverPreview(tabId: string, generation: number) {
+    const running = browserTakeoverPreviewCapture;
+    if (running?.generation === generation) {
+      running.again = true;
+      return;
+    }
+    const capture = { generation, again: false };
+    browserTakeoverPreviewCapture = capture;
+    void Promise.resolve()
+      .then(() => conversationRuntime(deps.props).browser.capturePreview(tabId))
+      .then(
+        (preview) => {
+          if (browserTakeoverPreviewGeneration === generation) setBrowserTakeoverPreview({ status: "ready", preview });
+        },
+        () => {
+          if (browserTakeoverPreviewGeneration !== generation) return;
+          setBrowserTakeoverPreview((current) => (current.preview ? current : { status: "failed", preview: null }));
+        },
+      )
+      .finally(() => {
+        if (browserTakeoverPreviewCapture !== capture) return;
+        browserTakeoverPreviewCapture = null;
+        if (capture.again && browserTakeoverPreviewGeneration === generation)
+          captureBrowserTakeoverPreview(tabId, generation);
+      });
+  }
   createEffect(
-    () => ({
-      request: deps.props.browserTakeover,
-      suspended: deps.props.browserVisibilitySuspended,
-    }),
-    ({ request, suspended }) => {
+    () => {
+      const tab = browserTakeoverTab();
+      return {
+        request: deps.props.browserTakeover,
+        suspended: deps.props.browserVisibilitySuspended,
+        page: tab && !tab.loading ? JSON.stringify([tab.url, tab.title]) : null,
+      };
+    },
+    ({ request, suspended, page }) => {
       if (!request || request.secret || suspended) {
         browserTakeoverPreviewKey = null;
+        browserTakeoverPreviewPage = null;
+        browserTakeoverPreviewCapture = null;
         browserTakeoverPreviewGeneration += 1;
         setBrowserTakeoverPreview({ status: "idle", preview: null });
         return;
       }
 
       const requestKey = String(request.requestId);
-      if (browserTakeoverPreviewKey === requestKey) return;
+      if (browserTakeoverPreviewKey === requestKey) {
+        if (page === null || page === browserTakeoverPreviewPage) return;
+        browserTakeoverPreviewPage = page;
+        captureBrowserTakeoverPreview(request.tabId, browserTakeoverPreviewGeneration);
+        return;
+      }
 
       browserTakeoverPreviewKey = requestKey;
+      browserTakeoverPreviewPage = page;
       const generation = ++browserTakeoverPreviewGeneration;
       setBrowserTakeoverPreview({ status: "loading", preview: null });
-      void conversationRuntime(deps.props)
-        .browser.capturePreview(request.tabId)
-        .then((preview) => {
-          if (browserTakeoverPreviewGeneration !== generation) return;
-          setBrowserTakeoverPreview({ status: "ready", preview });
-        })
-        .catch(() => {
-          if (browserTakeoverPreviewGeneration !== generation) return;
-          setBrowserTakeoverPreview({ status: "failed", preview: null });
-        });
+      captureBrowserTakeoverPreview(request.tabId, generation);
     },
   );
   const latestMessageMarker = createMemo(() => {
@@ -286,6 +318,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
       const mode = untrack(deps.panels.activeRightPanel);
       if (untrack(() => deps.panels.paneShown("browser")) || mode === "browser-expanded" || mode === "browser-pip")
         untrack(deps.panels.closeBrowserPane);
+      else untrack(deps.panels.dropBrowserPane);
     },
   );
 
@@ -415,10 +448,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     conversationPort()
       .browser.openLocalSignIn({ tabId, url })
       .then(
-        ({ signedIn }) => {
-          if (!signedIn) updateLocalSignIn(tabId, { windowOpen: false });
-          else if (localSignIn()?.tabId === tabId) void finishLocalSignIn(true);
-        },
+        () => updateLocalSignIn(tabId, { windowOpen: false }),
         (error: unknown) =>
           updateLocalSignIn(tabId, {
             windowOpen: false,
@@ -442,24 +472,20 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     startLocalSignIn(tab.id);
   }
 
-  async function finishLocalSignIn(check = false) {
+  async function finishLocalSignIn() {
     const current = localSignIn();
     if (!current || current.pending) return;
     const { t, errorMessage } = currentText();
     const server = deps.props.server?.name ?? "";
     updateLocalSignIn(current.tabId, { pending: true, error: undefined });
     try {
-      const result = await conversationPort().browser.finishLocalSignIn({ send: true, check });
+      const result = await conversationPort().browser.finishLocalSignIn({ send: true });
       if (!result?.signedIn) {
         updateLocalSignIn(current.tabId, {
           pending: false,
-          windowOpen: result !== null && (check || current.windowOpen),
-          error:
-            result && result.cookies > 0
-              ? t("browser.signIn.stillSignedOut", { site: current.site, server })
-              : t("browser.signIn.notFound", { site: current.site }),
+          windowOpen: result !== null && current.windowOpen,
+          error: t("browser.signIn.notFound", { site: current.site }),
         });
-        if (result && check) waitForLocalSignIn(current.tabId, current.url);
         return;
       }
       setLocalSignIn(null);
@@ -899,7 +925,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
       blockedTakeover: blockedTakeoverSignIn,
       needsDesktopForTakeover: takeoverNeedsDesktopSignIn,
       reopen: openLocalSignInWindow,
-      finish: () => finishLocalSignIn(),
+      finish: finishLocalSignIn,
       cancel: cancelLocalSignIn,
     },
     activeBrowserControl,

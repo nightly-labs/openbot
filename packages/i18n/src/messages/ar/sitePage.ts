@@ -459,7 +459,7 @@ export const messages = {
   "sitePage.site.plugins.summary": "تطبيقات ومهارات يمكن للوكيل استخدامها.",
   "sitePage.site.plugins.index": "تصفّح الإضافات",
   "sitePage.site.resources": "الموارد",
-  "sitePage.site.resources.summary": "الشيفرة المصدرية لـ OpenBot مفتوحة.",
+  "sitePage.site.resources.summary": "الشيفرة المصدرية لـ OpenBot متاحة على GitHub.",
   "sitePage.site.sourceCode": "الشيفرة المصدرية",
   "sitePage.site.download.description": "macOS وWindows وLinux",
   "sitePage.site.changelog": "سجل التغييرات",

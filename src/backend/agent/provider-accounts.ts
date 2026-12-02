@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import type { AgentProviderId } from "@openbot/contracts/agent-providers";
+import { type AgentProviderId, poolsProviderAccounts } from "@openbot/contracts/agent-providers";
 import {
   type AccountUsage,
   type AccountUsageLimit,
@@ -23,6 +23,7 @@ import { Cause, Deferred, Effect, Exit, Fiber, Schema, type Scope, Semaphore } f
 import { googleSignInByOpenBot, startAcpAuthentication } from "./../acp-sign-in";
 import type { AgentClient } from "./../agent-client";
 import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "./../cli";
+import type { ProcessLaunch } from "../process-launch";
 import { type AccountReadResult, CLAUDE_CLI_API_KEY_ACCOUNT_TYPE } from "./../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
 import {
@@ -86,6 +87,7 @@ export interface ProviderAccountsHost {
   defaultUsesApiKey(provider: AgentProviderId): boolean;
   signInTemp(provider: AgentProviderId): ProviderTempOptions | undefined;
   signInVariables(provider: AgentProviderId): Readonly<Record<string, string>>;
+  readonly launchProcess?: ProcessLaunch | undefined;
   authenticate(
     provider: AgentProviderId,
     cli: AgentCliInfo,
@@ -174,6 +176,7 @@ export class ProviderAccounts {
         email: defaultEmail,
         state: "connected",
         message: defaultMessage,
+        ...(this.#host.defaultUsesApiKey(provider) ? { usesApiKey: true } : {}),
       },
       ...this.#store
         .list(provider)
@@ -309,6 +312,7 @@ export class ProviderAccounts {
             timeoutMs: command.timeoutMs,
             ...(added ? {} : { logout: true }),
             privateTemp: this.#host.signInTemp(provider),
+            launchProcess: this.#host.launchProcess,
             ...(googleSignInByOpenBot(onHost) ? { openSignInPage: { site: "google", open: openExternal } } : {}),
           });
           return yield* login.done;
@@ -543,7 +547,7 @@ export class ProviderAccounts {
   }
 
   pool(provider: AgentProviderId): StoredProviderAccountPool | null {
-    return this.#support(provider) ? this.#store.pool(provider) : null;
+    return this.#support(provider) && poolsProviderAccounts(provider) ? this.#store.pool(provider) : null;
   }
 
   readonly setPool = Effect.fn("ProviderAccounts.setPool")(function* (
@@ -556,6 +560,8 @@ export class ProviderAccounts {
     const name = providerLabel(provider);
     if (provider === "acp" || !this.#support(provider))
       return yield* accountFailure(sourceText("error.provider.accountsUnsupported", { provider: name }));
+    if (enabled && !poolsProviderAccounts(provider))
+      return yield* accountFailure(sourceText("error.provider.accountPoolUnsupported", { provider: name }));
     const known = new Set([DEFAULT_PROVIDER_ACCOUNT_ID, ...this.#store.list(provider).map((account) => account.id)]);
     yield* this.#store
       .setPool(
@@ -903,6 +909,10 @@ export class ProviderAccounts {
   ) {
     const running = this.#host.agentClient(account.provider, account.id);
     if (running) return yield* this.#storeUsage(account, running, yield* this.#host.readUsage(running, model));
+    if (homeSupport(account.provider)?.usageLeavesSession) {
+      const reading = this.#usage.get(account.id)?.limit ?? null;
+      return reading && !usageWindowResetSince(reading, 0) ? reading : null;
+    }
     const cli = this.#host.cli(account.provider);
     if (!cli) return null;
     return yield* Effect.acquireUseRelease(
@@ -972,6 +982,7 @@ export class ProviderAccounts {
   ): Effect.Effect<void, ProviderProcessFailed | ProviderSignInError> {
     const privateTemp = this.#host.signInTemp(provider);
     const variables = this.#host.signInVariables(provider);
+    const launchProcess = this.#host.launchProcess;
     return Effect.scoped(
       Effect.gen(function* () {
         const env = { ...cliPathEnvironment(cli), ...command.env(cli), ...environment, ...variables };
@@ -985,6 +996,7 @@ export class ProviderAccounts {
             logoutOnly: true,
             signOutMethod: command.acpLogout === true ? undefined : command.acpLogout,
             privateTemp,
+            launchProcess,
           });
           return yield* logout.done.pipe(
             Effect.mapError((error) => (error.cause instanceof ProviderSignInError ? error.cause : error)),

@@ -1,10 +1,11 @@
 import { type MobilePlatformLogoVariant, PlatformLogo } from "@openbot/brand";
 import type { AvatarHue } from "@openbot/contracts/ipc";
 import { Button, IconButton, X } from "@openbot/ui";
-import { createSignal, For, onSettled } from "solid-js";
+import { For } from "solid-js";
 import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
+import { createPointerInSidebar } from "./pointer-in-sidebar";
 
 type CrewAgent = Pick<AgentProfile, "avatarSeed" | "avatarHue" | "avatarColor" | "avatarUrl">;
 
@@ -44,21 +45,8 @@ export function SidebarMobileAppCard(props: {
   onDismiss: () => void;
 }) {
   const { t } = useText();
-  const [pointerInSidebar, setPointerInSidebar] = createSignal(false);
   let section: HTMLElement | undefined;
-  onSettled(() => {
-    const track = (event: PointerEvent) => {
-      const area = section?.closest(".sidebar") ?? section;
-      setPointerInSidebar(event.target instanceof Node && area?.contains(event.target) === true);
-    };
-    const leave = () => setPointerInSidebar(false);
-    document.addEventListener("pointerover", track);
-    document.addEventListener("pointerleave", leave);
-    return () => {
-      document.removeEventListener("pointerover", track);
-      document.removeEventListener("pointerleave", leave);
-    };
-  });
+  const pointerInSidebar = createPointerInSidebar(() => section);
   return (
     <section
       ref={section}

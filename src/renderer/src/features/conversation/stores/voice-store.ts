@@ -23,7 +23,7 @@ import { EMPTY_DRAFT } from "../composer-draft";
 import { composerDraftKey } from "../conversation-keys";
 import { conversationRuntime } from "../conversation-runtime";
 import type { ComposerDraft, ConversationProps, ConversationTarget, VoiceLiveTranscript } from "../conversation-types";
-import { voiceCaptureError, voiceTranscriptionError } from "../voice-status";
+import { type VoiceStopNotice, voiceCaptureError, voiceTranscriptionError } from "../voice-status";
 import { conversationOwnerId } from "./composer-store";
 
 const LIVE_TRANSCRIPT_INTERVAL_MS = 1_000;
@@ -99,7 +99,7 @@ export interface VoiceStoreDeps {
   clearConversationError: (target: ConversationTarget) => void;
   setConversationError: (target: ConversationTarget, message: string) => void;
   viewIsMounted: () => boolean;
-  setVoiceLimitReached?: (target: ConversationTarget, reached: boolean) => void;
+  setVoiceStopNotice?: (target: ConversationTarget, notice: VoiceStopNotice | null) => void;
   offerVoiceLanguageChoice?: (target: ConversationTarget) => void;
   hooks: VoiceSubmitHooks;
   thread?: VoiceThreadHooks;
@@ -111,13 +111,13 @@ interface VoiceThreadHooks {
   appendTranscript: (key: string, text: string) => void;
   send: (key: string) => Promise<void>;
   reportError: (message: string) => void;
-  reportLimit: () => void;
+  reportStop: (notice: VoiceStopNotice) => void;
 }
 
 export function createVoiceStore(deps: VoiceStoreDeps) {
   const { resources } = deps;
   let preparingModelId: VoiceModelId | null = null;
-  let stoppedAtLimit = false;
+  let stopNotice: VoiceStopNotice | null = null;
   let usesDefaultParakeet = false;
 
   async function startVoiceRecording(threadKey?: string): Promise<void> {
@@ -136,7 +136,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       (deps.thread?.openDraftKey() === threadKey ||
         (threadKey !== undefined && deps.thread?.besideDraftKey?.() === threadKey));
     if (threadKey === undefined) {
-      deps.setVoiceLimitReached?.(target, false);
+      deps.setVoiceStopNotice?.(target, null);
       deps.clearConversationError(target);
       deps.setComposerError(null);
     }
@@ -205,7 +205,12 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         }
       });
       recorder.addEventListener("stop", () => {
-        if (resources.voiceRecorder === recorder) void finishVoiceRecording(recorder.mimeType);
+        if (resources.voiceRecorder !== recorder) return;
+        if (deps.voicePhase() === "recording" && !resources.voiceDisposed) {
+          stopNotice = "microphone";
+          deps.setVoicePhase("transcribing");
+        }
+        void finishVoiceRecording(recorder.mimeType);
       });
       recorder.start(cloud ? STREAM_INTERVAL_MS : LIVE_TRANSCRIPT_INTERVAL_MS);
       startVoiceMeter(stream);
@@ -316,7 +321,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
   function stopVoiceRecordingAtLimit(): void {
     if (deps.voicePhase() !== "recording" || !resources.voiceRecorder) return;
     playVoiceLimitStop();
-    stoppedAtLimit = true;
+    stopNotice = "limit";
     stopVoiceRecording();
   }
 
@@ -368,8 +373,8 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     const sendThread = resources.voiceThreadSend;
     const chunks = resources.voiceChunks;
     const submitRequest = resources.voiceSubmitRequest;
-    const atLimit = stoppedAtLimit;
-    stoppedAtLimit = false;
+    const notice = stopNotice;
+    stopNotice = null;
     const offerLanguageChoice = usesDefaultParakeet;
     usesDefaultParakeet = false;
     const cloud = resources.voiceCloudStream;
@@ -423,7 +428,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       if (resources.voiceDisposed) return;
       if (threadKey !== undefined) {
         deps.thread?.appendTranscript(threadKey, result.text);
-        if (atLimit) deps.thread?.reportLimit();
+        if (notice) deps.thread?.reportStop(notice);
         if (sendThread) await deps.thread?.send(threadKey);
         return;
       }
@@ -457,7 +462,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         if (spokenReply) noteDictatedMessage(recordingTarget, result.text, inChannel(targetAgentId));
         const key = composerDraftKey(recordingTarget);
         deps.setDrafts((current) => ({ ...current, [key]: transcribedDraft }));
-        if (atLimit) deps.setVoiceLimitReached?.(recordingTarget, true);
+        if (notice) deps.setVoiceStopNotice?.(recordingTarget, notice);
         if (
           conversationOwnerId(deps.props) === targetAgentId &&
           (deps.props.server?.id ?? "local") === targetServerId

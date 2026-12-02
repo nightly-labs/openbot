@@ -29,6 +29,14 @@ export function parseIngressTicketRoutes(value: unknown): ReadonlySet<IngressTic
   return wanted;
 }
 
+export const INGRESS_HOME_REQUESTS = ["place", "entry", "keep"] as const;
+
+export type IngressHomeRequest = (typeof INGRESS_HOME_REQUESTS)[number];
+
+export function parseIngressHomeRequest(value: unknown): IngressHomeRequest | null {
+  return INGRESS_HOME_REQUESTS.find((known) => known === value) ?? null;
+}
+
 export interface IngressRouteTicket {
   ticket: string;
   ids: readonly string[] | null;

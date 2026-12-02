@@ -49,6 +49,10 @@ describe("development Auth API LAN access", () => {
       "/v2/hosting/servers/server-1/checkout",
       "/v2/hosting/servers/server-1/wake",
       "/v2/hosting/servers/server-1/restart",
+      "/v1/extension-sign-in/requests/",
+      "/v1/extension-sign-in/requests/request-1/answer",
+      "/v1/extension-sign-in/requests/request-1/deny",
+      "/v1/extension-sign-in/snooze",
     ]) {
       expect(developmentNetworkRequestAllowed("192.168.1.20", path)).toBe(true);
     }
@@ -58,6 +62,11 @@ describe("development Auth API LAN access", () => {
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/mobile-auth/ticket")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/mobile-auth/devices/session-id/other")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/me/other")).toBe(false);
+    expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/extension-sign-in/start")).toBe(false);
+    expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/extension-sign-in/poll")).toBe(false);
+    expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/extension-sign-in/requests/request-1/other")).toBe(
+      false,
+    );
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/me/chat-color/other")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/mobile/other")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/mobile/changelog/other")).toBe(false);

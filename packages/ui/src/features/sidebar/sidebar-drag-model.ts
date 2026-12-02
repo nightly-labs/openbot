@@ -319,7 +319,8 @@ export function sidebarDropTargetAt(world: SidebarDragWorld, point: SidebarDragP
 
   if (!world.sectionAcceptsChat(section.sectionId)) return null;
   const chat = chatAtPoint(world, point, section.sectionId);
-  if (chat && chat.chatId !== session.source.id) {
+  if (chat?.chatId === session.source.id) return null;
+  if (chat) {
     const target = targetChatAt(world, session.source.id, chat.chatId, point.clientY);
     if (target) return { kind: "chat", target };
   }

@@ -20,6 +20,7 @@ Options:
 const REPOSITORY = "nightly-labs/openbot";
 const MAX_WINDOW_HOURS = 72;
 const MIN_STARTS = 200;
+const MIN_COMPUTERS = 200;
 const MIN_INSTALLS = 50;
 const ARRIVAL_MARGIN_MINUTES = 15;
 const BRICK_SHARE = 0.5;
@@ -60,28 +61,28 @@ const METRICS = {
     minN: MIN_STARTS,
   },
   crashes: {
-    metric: "crashes",
-    unit: "per100",
+    metric: "computers with a crash",
+    unit: "share",
     lowerIsWorse: false,
-    worse: { floor: 1, ratio: 1.5, z: WORSE_Z },
-    watch: { floor: 0.5, ratio: 1.2, z: WATCH_Z },
-    minN: MIN_STARTS,
+    worse: { floor: 0.01, ratio: 1.5, z: WORSE_Z },
+    watch: { floor: 0.005, ratio: 1.2, z: WATCH_Z },
+    minN: MIN_COMPUTERS,
   },
   startupCrashes: {
-    metric: "startup crashes (< 1 min)",
-    unit: "per100",
+    metric: "computers with a startup crash (< 1 min)",
+    unit: "share",
     lowerIsWorse: false,
-    worse: { floor: 0.5, ratio: 1.5, z: WORSE_Z },
-    watch: { floor: 0.25, ratio: 1.2, z: WATCH_Z },
-    minN: MIN_STARTS,
+    worse: { floor: 0.005, ratio: 1.5, z: WORSE_Z },
+    watch: { floor: 0.0025, ratio: 1.2, z: WATCH_Z },
+    minN: MIN_COMPUTERS,
   },
   quitHangs: {
-    metric: "quit hangs",
-    unit: "per100",
+    metric: "computers with a quit hang",
+    unit: "share",
     lowerIsWorse: false,
-    worse: { floor: 3, ratio: 1.25, z: WORSE_Z },
-    watch: { floor: 1.5, ratio: 1.1, z: WATCH_Z },
-    minN: MIN_STARTS,
+    worse: { floor: 0.03, ratio: 1.25, z: WORSE_Z },
+    watch: { floor: 0.015, ratio: 1.1, z: WATCH_Z },
+    minN: MIN_COMPUTERS,
   },
   arrivals: {
     metric: "update arrivals",
@@ -219,13 +220,15 @@ function inWindow(window: Window, versionColumn: string, end = window.to): strin
   return `(${versionColumn} = '${window.version}' AND created_at >= ${at(window.from)} AND created_at < ${at(end)})`;
 }
 
+const knownDesktopStart = "properties['host_kind'] != 'server' AND properties['start_kind'] != 'unknown'";
+
 const startsSql = (windows: readonly Window[]) => `SELECT
   properties['app_version'] AS version,
   ${group} AS grp,
   count() AS starts,
   uniqExact(profile_id) AS computers,
-  countIf(properties['host_kind'] != 'server') AS desktop_starts,
-  countIf(properties['host_kind'] != 'server' AND isNotNull(${number("workspace_ready_ms")})) AS finished,
+  countIf(${knownDesktopStart}) AS known_desktop_starts,
+  countIf(${knownDesktopStart} AND isNotNull(${number("workspace_ready_ms")})) AS finished,
   uniqExactIf(profile_id, properties['start_kind'] = 'updated') AS updated_computers,
   quantileExactIf(0.5)(${number("workspace_ready_ms")}, properties['host_kind'] != 'server') AS ready_p50
 FROM events
@@ -236,14 +239,22 @@ GROUP BY version, grp WITH ROLLUP`;
 const crash =
   "properties['phase'] = 'running' AND properties['os_restarted'] != 'true' AND properties['ended_asleep'] != 'true'";
 
+const startupCrash = `${crash} AND properties['uptime_class'] = 'lt1m'`;
+const quitHang = "properties['phase'] IN ('quitting', 'quit_timeout')";
+const sameVersion = "properties['app_version'] = properties['previous_app_version']";
+
 const exitsSql = (windows: readonly Window[]) => `SELECT
   properties['previous_app_version'] AS version,
   ${group} AS grp,
   countIf(${crash}) AS crashes,
-  countIf(${crash} AND properties['uptime_class'] = 'lt1m') AS startup_crashes,
-  countIf(properties['phase'] IN ('quitting', 'quit_timeout')) AS quit_hangs
+  countIf(${startupCrash}) AS startup_crashes,
+  countIf(${quitHang}) AS quit_hangs,
+  uniqExactIf(profile_id, ${crash}) AS crashed_computers,
+  uniqExactIf(profile_id, ${startupCrash}) AS startup_crashed_computers,
+  uniqExactIf(profile_id, ${quitHang}) AS quit_hung_computers
 FROM events
 WHERE name = 'system_unclean_exit' AND ${environment}
+  AND ${sameVersion}
   AND (${windows.map((window) => inWindow(window, "properties['previous_app_version']")).join(" OR ")})
 GROUP BY version, grp WITH ROLLUP`;
 
@@ -323,12 +334,6 @@ function shareDropZ(previous: number, previousN: number, next: number, nextN: nu
   return (previous - next) / error;
 }
 
-function rateRiseZ(previousCount: number, previousStarts: number, nextCount: number, nextStarts: number): number {
-  const error = Math.sqrt(previousCount / previousStarts ** 2 + nextCount / nextStarts ** 2);
-  if (error === 0) return 0;
-  return (nextCount / nextStarts - previousCount / previousStarts) / error;
-}
-
 function judge(spec: MetricSpec, previous: number, next: number, z: number): Status {
   const meets = (limit: Limit) => {
     if (z < limit.z) return false;
@@ -345,8 +350,8 @@ function shareRow(
   counts: { previous: number; previousN: number; next: number; nextN: number },
   brick = false,
 ): Row {
-  const previous = counts.previousN > 0 ? counts.previous / counts.previousN : null;
-  const next = counts.nextN > 0 ? counts.next / counts.nextN : null;
+  const previous = counts.previousN > 0 ? Math.min(1, counts.previous / counts.previousN) : null;
+  const next = counts.nextN > 0 ? Math.min(1, counts.next / counts.nextN) : null;
   const base = { group: groupName, metric: spec.metric, unit: spec.unit, previous, next };
   const sizes = { previousN: counts.previousN, nextN: counts.nextN };
   if (brick && next !== null && counts.nextN >= BRICK_MIN_INSTALLS && next < BRICK_SHARE) {
@@ -355,28 +360,29 @@ function shareRow(
   if (previous === null || next === null || counts.previousN < spec.minN || counts.nextN < spec.minN) {
     return { ...base, ...sizes, z: null, status: "waiting" };
   }
-  const z = shareDropZ(previous, counts.previousN, next, counts.nextN);
+  const drop = shareDropZ(previous, counts.previousN, next, counts.nextN);
+  const z = spec.lowerIsWorse ? drop : -drop;
   return { ...base, ...sizes, z, status: judge(spec, previous, next, z) };
 }
 
-function rateRow(
-  groupName: string,
-  spec: MetricSpec,
-  counts: { previous: number; previousN: number; next: number; nextN: number },
-): Row {
-  const previous = counts.previousN > 0 ? (counts.previous / counts.previousN) * 100 : null;
-  const next = counts.nextN > 0 ? (counts.next / counts.nextN) * 100 : null;
-  const base = { group: groupName, metric: spec.metric, unit: spec.unit, previous, next };
-  const sizes = { previousN: counts.previousN, nextN: counts.nextN };
-  if (previous === null || next === null || counts.previousN < spec.minN || counts.nextN < spec.minN) {
-    return { ...base, ...sizes, z: null, status: "waiting" };
-  }
-  const z = rateRiseZ(counts.previous, counts.previousN, counts.next, counts.nextN);
-  return { ...base, ...sizes, z, status: judge(spec, previous, next, z) };
+function perStartRow(groupName: string, metric: string, events: Counts, starts: Counts): Row {
+  const per100 = (count: number, total: number) => (total > 0 ? (count / total) * 100 : 0);
+  return infoRow(
+    groupName,
+    metric,
+    "per100",
+    per100(events.previous, starts.previous),
+    per100(events.next, starts.next),
+  );
 }
 
 function infoRow(groupName: string, metric: string, unit: Unit, previous: number, next: number): Row {
   return { group: groupName, metric, unit, previous, next, previousN: 0, nextN: 0, z: null, status: "info" };
+}
+
+interface Counts {
+  readonly previous: number;
+  readonly next: number;
 }
 
 function compare(
@@ -391,14 +397,20 @@ function compare(
       next: value(find(result, versions.next, groupName), column),
     });
     const startCount = pick(starts, "starts");
-    const desktopStarts = pick(starts, "desktop_starts");
-    const per = (column: string, total: { previous: number; next: number }) => {
-      const events = pick(exits, column);
-      return { previous: events.previous, previousN: total.previous, next: events.next, nextN: total.next };
+    const computerCount = pick(starts, "computers");
+    const desktopStarts = pick(starts, "known_desktop_starts");
+    const ofComputers = (column: string) => {
+      const affected = pick(exits, column);
+      return {
+        previous: affected.previous,
+        previousN: computerCount.previous,
+        next: affected.next,
+        nextN: computerCount.next,
+      };
     };
     const rows: Row[] = [
       infoRow(groupName, "starts", "count", startCount.previous, startCount.next),
-      infoRow(groupName, "computers", "count", pick(starts, "computers").previous, pick(starts, "computers").next),
+      infoRow(groupName, "computers", "count", computerCount.previous, computerCount.next),
       infoRow(
         groupName,
         "update installs",
@@ -421,9 +433,12 @@ function compare(
       );
     }
     rows.push(
-      rateRow(groupName, METRICS.crashes, per("crashes", startCount)),
-      rateRow(groupName, METRICS.startupCrashes, per("startup_crashes", startCount)),
-      rateRow(groupName, METRICS.quitHangs, per("quit_hangs", startCount)),
+      shareRow(groupName, METRICS.crashes, ofComputers("crashed_computers")),
+      perStartRow(groupName, "crashes per 100 starts", pick(exits, "crashes"), startCount),
+      shareRow(groupName, METRICS.startupCrashes, ofComputers("startup_crashed_computers")),
+      perStartRow(groupName, "startup crashes per 100 starts", pick(exits, "startup_crashes"), startCount),
+      shareRow(groupName, METRICS.quitHangs, ofComputers("quit_hung_computers")),
+      perStartRow(groupName, "quit hangs per 100 starts", pick(exits, "quit_hangs"), startCount),
     );
     if (DESKTOP_GROUPS.has(groupName)) {
       const installs = pick(arrivals, "installs");
@@ -499,9 +514,13 @@ async function buildReport(releases: Pair, requestedHours: number | undefined, n
   };
 }
 
+function shareDigits(amount: number): 1 | 2 {
+  return amount < 0.1 ? 2 : 1;
+}
+
 function format(unit: Unit, amount: number | null): string {
   if (amount === null) return "-";
-  if (unit === "share") return `${(amount * 100).toFixed(1)}%`;
+  if (unit === "share") return `${(amount * 100).toFixed(shareDigits(amount))}%`;
   if (unit === "per100") return amount.toFixed(2);
   if (unit === "ms") return amount === 0 ? "-" : `${(amount / 1000).toFixed(1)} s`;
   return String(Math.round(amount));
@@ -511,7 +530,8 @@ function change(row: Row): string {
   if (row.previous === null || row.next === null) return "-";
   if (row.unit === "share") {
     const points = (row.next - row.previous) * 100;
-    return `${points > 0 ? "+" : ""}${points.toFixed(1)} pp`;
+    const digits = shareDigits(Math.max(row.previous, row.next));
+    return `${points > 0 ? "+" : ""}${points.toFixed(digits)} pp`;
   }
   if (row.unit === "per100") {
     const difference = row.next - row.previous;
@@ -553,7 +573,7 @@ function verdict(report: Report): string {
 function summary(report: Report): string {
   return `Release health: ${report.next.version} against ${report.previous.version}, the first ${report.hours.toFixed(1)} h after each release (production)
 ${verdict(report)}
-"!" worse, "?" to watch, "~" not enough data. Rates are per 100 starts; n is starts, or installs for arrivals.`;
+"!" worse, "?" to watch, "~" not enough data. n is starts that are not the first start after an install (start kind not unknown) for finished starts, computers that started the release for crash and hang shares, and installs for arrivals. Rows per 100 starts are for information only.`;
 }
 
 function buildDirectory(): string {

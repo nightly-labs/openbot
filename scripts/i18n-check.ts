@@ -5,6 +5,7 @@ import type { Message, PluralMessage } from "@openbot/i18n";
 import { TRANSLATED_LOCALES } from "@openbot/i18n";
 import { matchingSourceKeys } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
+import { HANT_LOCALE, HANT_SOURCE_LOCALE, staleHantFiles, writeHantCatalog } from "./i18n-hant";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const MESSAGES = resolve(ROOT, "packages/i18n/src/messages");
@@ -41,7 +42,10 @@ const RELEASED_SOURCE_KEYS = new Set([
   "error.backend.channelRequestMemberRequired",
   "error.backend.recipientHidden",
   "error.provider.customEndpointKeyRefused",
+  "error.provider.noAnswerAfterSteps",
   "error.connector.protonPassPlan",
+  "error.remote.fileSetTooLarge",
+  "error.connector.onePasswordRateLimited",
 ]);
 
 const logger = createOpenBotLogger("i18n-check");
@@ -194,6 +198,14 @@ const untranslated: Record<string, string[]> = {};
 const outOfOrder: string[] = [];
 const fix = process.argv.includes("--fix");
 
+if (fix) {
+  writeHantCatalog();
+} else {
+  for (const path of staleHantFiles()) {
+    failures.push(`${path} is not made from ${HANT_SOURCE_LOCALE}. Run \`bun run i18n:check --fix\`.`);
+  }
+}
+
 for (const locale of TRANSLATED_LOCALES.filter((locale) => locale !== "en")) {
   const paths = modulePaths(locale);
   coverage[locale] = {};
@@ -267,6 +279,7 @@ for (const key of [...owner.keys()].sort()) {
   const locales: string[] = [];
   for (const [locale, keys] of missing) {
     if (!keys.has(key)) continue;
+    if (locale === HANT_LOCALE && listed.get(key)?.includes(HANT_SOURCE_LOCALE)) continue;
     if (listed.get(key)?.includes(locale) || locale === accept) locales.push(locale);
     else failures.push(`${locale}/${owner.get(key)}.ts: ${key} is not translated. Translate it; see docs/i18n.md.`);
   }

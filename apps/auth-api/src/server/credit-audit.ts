@@ -79,26 +79,49 @@ export function upstreamDetail(trace: CreditAuditTrace): Record<string, CreditAu
   return { operation: upstream.operation, upstream_status: upstream.status, upstream_code: upstream.code };
 }
 
+interface KnownUsers {
+  user_id: string | null;
+  actor_user_id: string | null;
+}
+
+const KNOWN_USERS_SQL = `SELECT (SELECT id FROM users WHERE id = ?1) AS user_id,
+  (SELECT id FROM users WHERE id = ?2) AS actor_user_id`;
+
 export class CreditAudit {
   readonly #database: D1Database;
+  readonly #billing: D1Database;
   readonly #now: () => number;
 
-  constructor(database: D1Database, now: () => number) {
+  constructor(database: D1Database, billing: D1Database, now: () => number) {
     this.#database = database;
+    this.#billing = billing;
     this.#now = now;
   }
 
-  failed(entry: CreditAuditFailure): Effect.Effect<void> {
+  #knownUsers(userId: string | null, actorUserId: string | null): Effect.Effect<KnownUsers, unknown> {
+    if (userId === null && actorUserId === null) return Effect.succeed({ user_id: null, actor_user_id: null });
     return Effect.tryPromise(() =>
-      this.#database
+      this.#database.prepare(KNOWN_USERS_SQL).bind(userId, actorUserId).first<KnownUsers>(),
+    ).pipe(Effect.map((row) => row ?? { user_id: null, actor_user_id: null }));
+  }
+
+  failed(entry: CreditAuditFailure): Effect.Effect<void> {
+    return this.#knownUsers(entry.wallet?.userId ?? null, entry.actorUserId ?? null).pipe(
+      Effect.flatMap((known) => this.#insertFailure(entry, known)),
+      reported(entry.event),
+    );
+  }
+
+  #insertFailure(entry: CreditAuditFailure, known: KnownUsers): Effect.Effect<void, unknown> {
+    return Effect.tryPromise(() =>
+      this.#billing
         .prepare(
           `INSERT INTO credit_audit(
              audit_id, created_at, event, result, code, user_id, server_id, actor_user_id, credits_tenths, model_id,
              reference, detail
            )
            VALUES (
-             ?1, ?2, ?3, 'failed', ?4, (SELECT id FROM users WHERE id = ?5), ?6, (SELECT id FROM users WHERE id = ?7),
-             ?8, ?9, ?10, ?11
+             ?1, ?2, ?3, 'failed', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
            )`,
         )
         .bind(
@@ -106,21 +129,21 @@ export class CreditAudit {
           this.#now(),
           entry.event,
           clipped(entry.code, CODE_LIMIT),
-          entry.wallet?.userId ?? null,
+          known.user_id,
           entry.wallet?.serverId ?? null,
-          entry.actorUserId ?? null,
+          known.actor_user_id,
           entry.credits === undefined ? null : creditTenths(entry.credits),
           entry.modelId === undefined ? null : clipped(entry.modelId),
           entry.reference === undefined ? null : clipped(entry.reference),
           detailJson(entry.detail),
         )
         .run(),
-    ).pipe(Effect.asVoid, reported(entry.event));
+    ).pipe(Effect.asVoid);
   }
 
   failedHold(event: CreditAuditEvent, jobId: string, code: string, trace: CreditAuditTrace): Effect.Effect<void> {
     return Effect.tryPromise(() =>
-      this.#database
+      this.#billing
         .prepare(
           `INSERT INTO credit_audit(
              audit_id, created_at, event, result, code, user_id, server_id, actor_user_id, credits_tenths, model_id,
@@ -143,7 +166,7 @@ export class CreditAudit {
 
   prune(): Effect.Effect<number, BillingError | BillingOperationError> {
     return billingCall(() =>
-      this.#database
+      this.#billing
         .prepare(
           `DELETE FROM credit_audit WHERE audit_id IN (
              SELECT audit_id FROM credit_audit WHERE created_at < ?1 ORDER BY created_at LIMIT ?2

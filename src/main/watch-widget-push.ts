@@ -16,6 +16,15 @@ export interface WatchWidgetPush {
   environment: WatchPushEnvironment;
 }
 
+export interface WatchWearPush {
+  token: string;
+  urgent: boolean;
+}
+
+type WatchPushTarget = { kind: "widget"; push: WatchWidgetPush } | { kind: "wear"; token: string };
+
+export type WatchPushKind = WatchPushTarget["kind"];
+
 type WatchWidgetPushAgents = Pick<
   TeamApiAgents,
   "on" | "off" | "listAgents" | "getRuntimeSnapshot" | "pendingPrompts" | "listConversationReads"
@@ -27,6 +36,7 @@ export interface WatchWidgetPushOptions {
   channels(member: { id: string; role: TeamRole }): readonly ChannelSummary[];
   member(memberId: string): TeamMemberSummary | null;
   send(push: WatchWidgetPush): Effect.Effect<"sent" | "gone", WatchWidgetPushFailure>;
+  sendWear(push: WatchWearPush): Effect.Effect<"sent" | "gone", WatchWidgetPushFailure>;
   now?: () => number;
   logger?: { warn(message: string, ...values: unknown[]): void };
 }
@@ -40,7 +50,8 @@ interface AgentView {
 }
 
 interface WidgetToken {
-  push: WatchWidgetPush;
+  key: string;
+  target: WatchPushTarget;
   registeredAt: number;
   sentAt: number | null;
   timer: { handle: ReturnType<typeof setTimeout>; at: number } | null;
@@ -73,6 +84,14 @@ export class WatchWidgetPushService {
   }
 
   register(relayMember: WatchRelayMember, push: WatchWidgetPush): void {
+    this.#register(relayMember, { kind: "widget", push });
+  }
+
+  registerWear(relayMember: WatchRelayMember, token: string): void {
+    this.#register(relayMember, { kind: "wear", token });
+  }
+
+  #register(relayMember: WatchRelayMember, target: WatchPushTarget): void {
     const now = this.#now();
     const existing = this.#members.get(relayMember.id);
     const member: WatchMember = existing ?? {
@@ -87,8 +106,10 @@ export class WatchWidgetPushService {
       member.view = this.#view(member);
       this.#members.set(member.id, member);
     }
-    const token = member.tokens.get(push.token) ?? {
-      push,
+    const key = targetKey(target);
+    const token = member.tokens.get(key) ?? {
+      key,
+      target,
       registeredAt: now,
       sentAt: null,
       timer: null,
@@ -96,21 +117,25 @@ export class WatchWidgetPushService {
       sending: false,
       again: false,
     };
-    token.push = push;
+    token.target = target;
     token.registeredAt = now;
-    member.tokens.delete(push.token);
-    member.tokens.set(push.token, token);
-    for (const [token, entry] of member.tokens) {
-      if (member.tokens.size <= TOKENS_PER_MEMBER) break;
+    member.tokens.delete(key);
+    member.tokens.set(key, token);
+    let sameKind = [...member.tokens.values()].filter((entry) => entry.target.kind === target.kind).length;
+    for (const [entryKey, entry] of member.tokens) {
+      if (sameKind <= TOKENS_PER_MEMBER) break;
+      if (entry.target.kind !== target.kind) continue;
       this.#clearTimer(entry);
-      member.tokens.delete(token);
+      member.tokens.delete(entryKey);
+      sameKind -= 1;
     }
     this.#listen();
     this.#scheduleExpiry();
   }
 
-  tokenCount(memberId: string): number {
-    return this.#members.get(memberId)?.tokens.size ?? 0;
+  tokenCount(memberId: string, kind?: WatchPushKind): number {
+    const tokens = [...(this.#members.get(memberId)?.tokens.values() ?? [])];
+    return kind ? tokens.filter((token) => token.target.kind === kind).length : tokens.length;
   }
 
   readonly dispose = Effect.fn("WatchWidgetPush.dispose")(function* (this: WatchWidgetPushService) {
@@ -215,24 +240,34 @@ export class WatchWidgetPushService {
     member: WatchMember,
     token: WidgetToken,
   ) {
-    if (this.#members.get(member.id) !== member || member.tokens.get(token.push.token) !== token) return;
+    if (this.#members.get(member.id) !== member || member.tokens.get(token.key) !== token) return;
+    const { target, urgent } = token;
     token.sending = true;
     token.urgent = false;
     token.again = false;
     token.sentAt = this.#now();
-    yield* this.#options.send(token.push).pipe(
+    const sent =
+      target.kind === "widget"
+        ? this.#options.send(target.push)
+        : this.#options.sendWear({ token: target.token, urgent });
+    yield* sent.pipe(
       Effect.tap((result) =>
         Effect.sync(() => {
           if (result === "gone") this.#forgetToken(member, token);
         }),
       ),
       Effect.catch((error) =>
-        Effect.sync(() => this.#options.logger?.warn("Watch widget push was not sent:", toLogValue(error.cause))),
+        Effect.sync(() =>
+          this.#options.logger?.warn(
+            target.kind === "widget" ? "Watch widget push was not sent:" : "Wear OS watch push was not sent:",
+            toLogValue(error.cause),
+          ),
+        ),
       ),
       Effect.ensuring(
         Effect.sync(() => {
           token.sending = false;
-          if (token.again && member.tokens.get(token.push.token) === token) this.#request(member, token, false);
+          if (token.again && member.tokens.get(token.key) === token) this.#request(member, token, false);
         }),
       ),
     );
@@ -273,7 +308,7 @@ export class WatchWidgetPushService {
 
   #forgetToken(member: WatchMember, token: WidgetToken): void {
     this.#clearTimer(token);
-    if (member.tokens.get(token.push.token) === token) member.tokens.delete(token.push.token);
+    if (member.tokens.get(token.key) === token) member.tokens.delete(token.key);
     if (member.tokens.size === 0) this.#forgetMember(member);
   }
 
@@ -300,6 +335,10 @@ export class WatchWidgetPushService {
     this.#options.agents.on("event", this.#listener);
     this.#listening = true;
   }
+}
+
+function targetKey(target: WatchPushTarget): string {
+  return target.kind === "widget" ? `widget:${target.push.token}` : `wear:${target.token}`;
 }
 
 function viewChange(before: Map<string, AgentView>, after: Map<string, AgentView>): "none" | "change" | "wait" {

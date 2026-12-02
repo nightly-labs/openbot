@@ -103,19 +103,7 @@ export const messages = {
   "mobile.server.hosted.intro.title": "Seus agentes sempre ativos",
   "mobile.server.hosted.intro.description":
     "Um servidor na nuvem executa seus agentes e rotinas quando o computador está desligado. O OpenBot configura e mantém o servidor funcionando.",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.steps.title": "Adicione no seu computador",
-  "mobile.server.hosted.steps.open": "Abra o OpenBot no seu computador.",
-  "mobile.server.hosted.steps.settings": "Vá em Configurações → Servidores hospedados.",
-  "mobile.server.hosted.steps.add": "Selecione Adicionar servidor e escolha um plano.",
-  "mobile.server.hosted.plansToggle": "O que cada plano inclui",
-  "mobile.server.hosted.computer.add": "Adicionar um servidor na nuvem",
-  "mobile.server.hosted.computer.addHint":
-    "No OpenBot, abra Configurações → Servidores hospedados e selecione Adicionar servidor.",
-  "mobile.server.hosted.computer.change": "Mudar de plano",
-  "mobile.server.hosted.computer.changeHint": "No OpenBot, abra Configurações → Cobrança.",
   "mobile.server.hosted.yourServers": "Seus servidores",
-  "mobile.server.hosted.currentPlan": "Seu plano",
   "mobile.server.hosted.soldOut": "Esgotado",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Termina em {date}",
@@ -123,6 +111,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "Pagamento pendente",
   "mobile.server.hosted.state.setup": "Configurando",
   "mobile.server.hosted.state.restoring": "Restaurando dados",
+  "mobile.server.hosted.state.moving": "Movendo",
   "mobile.server.hosted.state.starting": "Iniciando",
   "mobile.server.hosted.state.running": "Em execução",
   "mobile.server.hosted.state.stopped": "Parado",
@@ -548,6 +537,18 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "Quantos tópicos cada agente sem limite próprio pode executar ao mesmo tempo.",
   "mobile.server.settings.agentTaskLimitDefault": "Padrão ({count})",
+  "mobile.server.settings.agentLimit": "Agentes neste servidor",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "Quantos agentes este servidor pode ter. Agora ele tem {count} agente.",
+    other: "Quantos agentes este servidor pode ter. Agora ele tem {count} agentes.",
+  },
+  "mobile.server.settings.agentLimitDefault": "Padrão ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "Quando este servidor tem mais de {count} agentes, os apps do OpenBot que não estão atualizados não conseguem se conectar a ele até serem atualizados.",
+  "mobile.server.settings.agentLimitLoadFailed": "Não foi possível carregar o limite de agentes deste servidor.",
+  "mobile.server.settings.agentLimitSaveFailed": "Não foi possível salvar o limite de agentes. Tente de novo.",
+  "mobile.server.settings.agentLimitUnsupported":
+    "Atualize o OpenBot neste servidor para alterar o limite de agentes aqui.",
   "mobile.server.settings.memoryLimit": "Memórias por agente",
   "mobile.server.settings.memoryLimitDescription": "Quantas memórias cada agente neste servidor pode manter.",
   "mobile.server.settings.memoryLimitLoadFailed": "Não foi possível carregar o limite de memórias deste servidor.",
@@ -949,7 +950,7 @@ export const messages = {
   "mobile.server.connectors.telegram.directDescription":
     "Todas as mensagens deste chat vão para o Orquestrador do Telegram.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "O bot do OpenBot não está mais neste chat. Desconecte o chat e adicione o bot novamente.",
+    "O bot foi removido, ou o grupo virou um supergrupo. Vincule de novo com “Vincular outro chat”.",
   "mobile.server.connectors.telegram.helpRelay":
     "O OpenBot em {host} não consegue receber mensagens do Telegram. Em {host}, entre na sua conta, dê um nome ao servidor nas Configurações do servidor e mantenha o OpenBot aberto.",
   "mobile.server.connectors.telegram.helpError":
@@ -1431,6 +1432,9 @@ export const messages = {
   "mobile.server.planLimits.window.hours": { one: "{count} hora", other: "{count} horas" },
   "mobile.server.planLimits.window.minutes": "{minutes} min",
   "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "Total",
+  "mobile.server.planLimits.window.cursorModels": "Modelos do Cursor",
+  "mobile.server.planLimits.window.otherModels": "Outros modelos",
   "mobile.server.settings.updates": "Atualizações",
   "mobile.server.settings.updateAvailable": "Atualização disponível",
   "mobile.server.route.updates": "Atualizações",

@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import type { RunningProcess } from "./process-launch";
 
 export const PROVIDER_PROCESS_GROUP = process.platform !== "win32";
 
@@ -13,12 +14,26 @@ function signalProcessGroup(leader: number, signal: NodeJS.Signals): boolean {
   }
 }
 
+const processGroupLeaders = new WeakSet<RunningProcess>();
+
+export function isProcessGroupLeader(child: RunningProcess): boolean {
+  return processGroupLeaders.has(child);
+}
+
 export function endProcessGroupOnExit(child: ChildProcess): void {
   const leader = child.pid;
   if (!PROVIDER_PROCESS_GROUP || leader === undefined) return;
+  processGroupLeaders.add(child);
+  const forget = endGroupOnQuit(leader);
   child.once("exit", () => {
-    if (!signalProcessGroup(leader, "SIGTERM")) return;
-    setTimeout(() => signalProcessGroup(leader, "SIGKILL"), GROUP_KILL_GRACE_MS).unref();
+    if (!signalProcessGroup(leader, "SIGTERM")) {
+      forget();
+      return;
+    }
+    setTimeout(() => {
+      signalProcessGroup(leader, "SIGKILL");
+      forget();
+    }, GROUP_KILL_GRACE_MS).unref();
   });
 }
 

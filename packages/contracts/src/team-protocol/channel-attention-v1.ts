@@ -5,7 +5,7 @@ import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const TEAM_CHANNEL_ATTENTION_CAPABILITY = "channel-attention-v1";
 
-const THREAD_LIMIT = 100;
+const THREAD_LIMIT = 500;
 const AUTHOR_KINDS: readonly string[] = ["member", "agent", "coordinator"];
 const MESSAGE_STATUSES: readonly string[] = ["streaming", "completed", "failed", "interrupted"];
 

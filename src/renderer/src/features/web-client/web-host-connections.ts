@@ -83,13 +83,18 @@ export type WebHostNotice = Extract<
   }
 >;
 
-export function isWebHostNotice(event: AgentEvent | TeamRealtimeEvent): event is WebHostNotice {
+function isWebHostNotice(event: AgentEvent | TeamRealtimeEvent): event is WebHostNotice {
   return (
     agentEventCanNotify(event) ||
     event.type === "agent-input-resolved" ||
     event.type === "browser-takeover-resolved" ||
     event.type === "runtime-snapshot"
   );
+}
+
+export function webHostNotice(event: AgentEvent | TeamRealtimeEvent): WebHostNotice | null {
+  if (event.type === "thread-turn-completed") return event.routine ? event.turn : null;
+  return isWebHostNotice(event) ? event : null;
 }
 
 export interface WebHostConnections {
@@ -99,6 +104,8 @@ export interface WebHostConnections {
   holdSelected(hostId: string, held: boolean): void;
   reportSelected(hostId: string, state: WebHostState): void;
   refresh(): void;
+  hostPresence(hostId: string, online: boolean): void;
+  hostPresenceCleared(hostId: string): void;
   agentNotificationLevels(hostId: string): Promise<AgentNotificationLevelsSnapshot>;
   notificationSettings(hostId: string): Promise<WebHostNotificationSettings>;
   setAgentNotificationLevel(
@@ -122,7 +129,10 @@ export function createWebHostConnections(options: {
   channel: BroadcastChannel;
   actions: Pick<RemoteTeamPeerActions, "getBootstrap" | "endSession">;
   createPeer: typeof createRemoteTeamPeer;
-  peerOptions?: Pick<NonNullable<Parameters<typeof createRemoteTeamPeer>[1]>, "hostProtocols" | "clientProtocol">;
+  peerOptions?: Pick<
+    NonNullable<Parameters<typeof createRemoteTeamPeer>[1]>,
+    "hostProtocols" | "clientProtocol" | "clientKind"
+  >;
   acquireHostLock: typeof acquireWebHostLock;
   pinHostKey(host: RemoteTeamHost): void;
   onState(hostId: string, state: WebHostState): void;
@@ -213,7 +223,10 @@ export function createWebHostConnections(options: {
           if (event.type === "agents-changed") {
             entry.agents = event.agents;
             entry.agentsRevision += 1;
-          } else if (isWebHostNotice(event)) options.onNotice?.(host.hostId, event, entry.agents);
+          } else {
+            const notice = webHostNotice(event);
+            if (notice) options.onNotice?.(host.hostId, notice, entry.agents);
+          }
         },
       },
     };
@@ -421,6 +434,15 @@ export function createWebHostConnections(options: {
     },
     refresh() {
       for (const entry of entries.values()) entry.recovery?.refresh();
+    },
+    hostPresence(hostId, online) {
+      const recovery = entries.get(hostId)?.recovery;
+      if (!recovery) return;
+      if (online) recovery.hostOnline();
+      else if (recovery.hostOffline()) setState(hostId, "offline");
+    },
+    hostPresenceCleared(hostId) {
+      entries.get(hostId)?.recovery?.hostPresenceCleared();
     },
     async agentNotificationLevels(hostId) {
       const { entry, request } = hostRequest(hostId);

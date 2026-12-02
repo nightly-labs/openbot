@@ -21,7 +21,7 @@ import {
 import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { type CallToolRequest, ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { McpServerConfig } from "@openbot/contracts/ipc";
+import { GITHUB_CONNECTOR_MCP_SERVER_ID, type McpServerConfig } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Schema } from "effect";
@@ -50,6 +50,7 @@ import {
   usableMcpServer,
 } from "./mcp-provider-shapes";
 import { redactMcpSecrets, redactMcpValues } from "./mcp-redaction";
+import { UNTRUSTED_CERTIFICATE_CODES } from "./tls-certificate-errors";
 
 const MCP_PROBE_TIMEOUT_MS = 30_000;
 
@@ -668,6 +669,8 @@ function describeMcpErrorText(error: unknown, config: McpServerConfig): string {
     const described = describeConnectionFailure(error, config.url);
     if (described) return described;
   }
+  if (config.id === GITHUB_CONNECTOR_MCP_SERVER_ID && isGitHubToolServerUnreachable(error))
+    return GITHUB_TOOL_SERVER_UNREACHABLE;
   const status = httpStatus(error);
   if (status !== null) return httpStatusMessage(status);
   if (config.transport === "http" && isNetworkFailure(error)) return sourceText("error.backend.mcpServerUnreachable");
@@ -725,12 +728,35 @@ function systemCode(error: Error): string | null {
   return typeof code === "string" ? code : null;
 }
 
-function isNetworkFailure(error: unknown): boolean {
+export function isNetworkFailure(error: unknown): boolean {
   return causeChain(error).some((current) => {
     const code = systemCode(current);
     if (code !== null && NETWORK_ERROR_CODES.has(code)) return true;
     return current instanceof TypeError && current.message === "fetch failed";
   });
+}
+
+export function networkFailureCode(error: unknown): string | null {
+  return (
+    causeChain(error)
+      .map(systemCode)
+      .find((code) => code !== null) ?? null
+  );
+}
+
+export const GITHUB_TOOL_SERVER_NETWORK_FAILURE = "github_network_unreachable";
+
+export const GITHUB_TOOL_SERVER_UNREACHABLE =
+  "The computer that runs OpenBot cannot reach the GitHub tool server (api.githubcopilot.com), so the GitHub " +
+  "tools cannot run now. This is a different address from github.com and api.github.com, so those can still " +
+  "work. Tell the user to check the internet connection of that computer, and to make sure that a VPN, a proxy, " +
+  "a firewall or a DNS filter there does not block api.githubcopilot.com. Then try again. Do not try another " +
+  "credential.";
+
+function isGitHubToolServerUnreachable(error: unknown): boolean {
+  return causeChain(error).some(
+    (current) => current instanceof StreamableHTTPError && current.message.includes(GITHUB_TOOL_SERVER_NETWORK_FAILURE),
+  );
 }
 
 function describeConnectionFailure(error: unknown, url: string): string | null {
@@ -742,6 +768,8 @@ function describeConnectionFailure(error: unknown, url: string): string | null {
         return sourceText("error.backend.mcpLocalServerOff", { address: address.origin });
     }
     if (code === "EACCES" || code === "EPERM") return sourceText("error.backend.mcpServerBlocked");
+    if (code !== null && UNTRUSTED_CERTIFICATE_CODES.has(code))
+      return sourceText("error.backend.mcpServerCertificateUntrusted");
     if (isProtocolMismatch(current, code)) return sourceText("error.backend.mcpServerIncompatible");
   }
   return null;

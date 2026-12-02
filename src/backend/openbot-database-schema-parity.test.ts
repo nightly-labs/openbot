@@ -68,6 +68,11 @@ const MEASURED_LARGE_TABLE_CHANGES: Record<string, readonly string[]> = {
     "trigger sync_thread_message_insert",
     "trigger sync_thread_message_update",
   ],
+  "73": [
+    "trigger thread_message_search_delete",
+    "trigger thread_message_search_insert",
+    "trigger thread_message_search_update",
+  ],
 };
 
 describe("OpenBot database migrations of large tables", () => {

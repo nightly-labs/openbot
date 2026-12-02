@@ -26,6 +26,7 @@ export const messages = {
   "error.host.timezoneInvalid": "このタイムゾーンは不明です。",
   "error.host.signalHomeUnknown": "この Signal サーバーは利用できません。",
   "error.host.turnLimitInvalid": "このスレッド数の上限は無効です。",
+  "error.host.agentLimitInvalid": "このエージェント数の上限は無効です。",
   "error.host.maintenanceInterrupted":
     "ホストのメンテナンスが中断されました。再試行する前に、アプリケーションを確認し、ホストの状態をリセットしてください。",
   "error.host.updateFailed":

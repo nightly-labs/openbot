@@ -23,10 +23,10 @@ import { useTurns } from "../../turns";
 import { useAuth } from "../account/account-context";
 import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useAgentThreads } from "../agent-threads/agent-threads-context";
-import type { ThreadWaits } from "../agent-threads/conversation-threads";
 import { sidebarAgentThreads } from "../agent-threads/sidebar-agent-threads";
 import { useAgentActions } from "../agents/agent-actions";
 import { createAgentActivity } from "../agents/agent-activity";
+import { createSideThreadWaitLoading, threadWaitsOf, waitingSideThread } from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { useChannels } from "../channels/channels-context";
 import { useConversation } from "../conversation/conversation-context";
@@ -213,14 +213,8 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
 
   const { agentStates: sidebarAgentStates, agentMoods } = createAgentActivity();
 
-  const waits = createMemo((): ThreadWaits => {
-    const prompts = Object.values(pendingPrompts());
-    return {
-      prompts: prompts.flatMap((event) => (event?.type === "prompt" ? [event] : [])),
-      takeovers: prompts.flatMap((event) => (event?.type === "browser-takeover-requested" ? [event.request] : [])),
-      approvals: approvals(),
-    };
-  });
+  const waits = createMemo(() => threadWaitsOf(pendingPrompts(), approvals()));
+  createSideThreadWaitLoading({ tasks: () => agentTasks, agents: agentList, waits });
   const channelWaits = createMemo(() => sidebarChannelWaits({ channels: visibleChannels(), ...waits() }));
   const activeAgentId = () => (activeDirectMember() || channels.state.selectedId ? "" : (activeAgent()?.id ?? ""));
   const agentChatShown = (agentId: string) => agentId === activeAgentId() && !windowPage.conversationCovered();
@@ -325,7 +319,18 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         onUnpin={unpinSidebarItem}
         onReorderPinned={reorderPinnedSidebarItems}
         onReorderPeople={reorderSidebarPeople}
-        onSelectAgent={(agentId) => selectAgent(agentId, agentChatShown(agentId) ? MAIN_THREAD_ID : undefined)}
+        onSelectAgent={(agentId) =>
+          selectAgent(
+            agentId,
+            agentChatShown(agentId)
+              ? MAIN_THREAD_ID
+              : waitingSideThread(
+                  agentTasks,
+                  agentList().find((agent) => agent.id === agentId),
+                  waits(),
+                )?.id,
+          )
+        }
         onSelectPerson={(memberId) => void selectDirectMember(memberId)}
         onPreloadDirectConversation={props.peopleEnabled ? () => void DirectConversation.preload() : undefined}
         onCreateAgent={() => {

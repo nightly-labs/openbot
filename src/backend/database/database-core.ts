@@ -10,7 +10,7 @@ import {
   openBotDatabaseNeedsMigration,
 } from "../openbot-database-schema";
 import { storedIO, storedSync } from "../stored-state-effects";
-import { databaseRow, errorCode, requiredNumberColumn, requiredStringColumn } from "./database-rows";
+import { databaseRow, databaseRows, errorCode, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 import { withTransaction } from "./sqlite-transaction";
 import { cachedStatement, forgetStatements } from "./statement-cache";
 
@@ -218,19 +218,48 @@ export function deleteReceiptsOf(db: DatabaseSync, commandIds: readonly string[]
   for (const commandId of commandIds) deleteReceipt.run(commandId, commandId);
 }
 
+const SQLITE_IN_CHUNK_SIZE = 500;
+
+export function chunkValues<T>(values: readonly T[], size = SQLITE_IN_CHUNK_SIZE): T[][] {
+  const chunks: T[][] = [];
+  for (let offset = 0; offset < values.length; offset += size) {
+    chunks.push(values.slice(offset, offset + size));
+  }
+  return chunks;
+}
+
+export function supersedeAggregateEvents(
+  db: DatabaseSync,
+  aggregateType: string,
+  aggregateId: string,
+  keepSequence: number,
+): void {
+  const olderCommandIds = databaseRows(
+    cachedStatement(
+      db,
+      `DELETE FROM orchestration_events
+       WHERE aggregate_type = ? AND aggregate_id = ? AND sequence < ?
+       RETURNING command_id`,
+    ).all(aggregateType, aggregateId, keepSequence),
+  ).map((row) => requiredStringColumn(row, "command_id"));
+  deleteReceiptsOf(db, olderCommandIds);
+}
+
 export function deleteAggregateHistory(db: DatabaseSync, aggregateType: string, aggregateIds: readonly string[]): void {
   if (!aggregateIds.length) return;
-  const placeholders = aggregateIds.map(() => "?").join(", ");
-  db.prepare(
-    `DELETE FROM orchestration_command_receipts WHERE command_id IN (
-       SELECT DISTINCT command_id FROM orchestration_events
-       WHERE aggregate_type = ? AND aggregate_id IN (${placeholders})
-     )`,
-  ).run(aggregateType, ...aggregateIds);
-  db.prepare(`DELETE FROM orchestration_events WHERE aggregate_type = ? AND aggregate_id IN (${placeholders})`).run(
-    aggregateType,
-    ...aggregateIds,
-  );
+  for (const batch of chunkValues(aggregateIds)) {
+    const placeholders = batch.map(() => "?").join(", ");
+    db.prepare(
+      `DELETE FROM orchestration_command_receipts WHERE command_id IN (
+         SELECT DISTINCT command_id FROM orchestration_events
+         WHERE aggregate_type = ? AND aggregate_id IN (${placeholders})
+       )`,
+    ).run(aggregateType, ...batch);
+    db.prepare(`DELETE FROM orchestration_events WHERE aggregate_type = ? AND aggregate_id IN (${placeholders})`).run(
+      aggregateType,
+      ...batch,
+    );
+  }
 }
 
 export function deleteThreadAttachments(db: DatabaseSync, threadId: string): void {

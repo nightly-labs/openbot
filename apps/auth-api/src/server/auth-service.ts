@@ -1107,9 +1107,16 @@ export function readStoreReviewSignIn(email: string | undefined, code: string | 
 
 function generateOneTimeCode(): string {
   const bytes = new Uint8Array(ONE_TIME_CODE_LENGTH);
-  crypto.getRandomValues(bytes);
-  const raw = [...bytes].map((byte) => ONE_TIME_CODE_ALPHABET[byte & 31]).join("");
+  let raw = "";
+  while (!hasLetterAndDigit(raw)) {
+    crypto.getRandomValues(bytes);
+    raw = [...bytes].map((byte) => ONE_TIME_CODE_ALPHABET[byte & 31]).join("");
+  }
   return `${raw.slice(0, 4)}-${raw.slice(4)}`;
+}
+
+function hasLetterAndDigit(code: string): boolean {
+  return /[0-9]/u.test(code) && /[A-Z]/u.test(code);
 }
 
 const developmentOneTimeCode = Effect.fn("Auth.developmentCode")(function* (challengeId: string) {

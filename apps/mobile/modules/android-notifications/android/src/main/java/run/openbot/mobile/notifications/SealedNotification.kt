@@ -1,16 +1,11 @@
 package run.openbot.mobile.notifications
 
 import android.content.Context
-import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.nio.ByteBuffer
-import java.security.MessageDigest
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
 internal data class OpenedNotification(
   val serverId: String,
@@ -40,47 +35,34 @@ internal data class OpenedNotification(
  * the nonce and the ciphertext, as base64url. `NotificationService.swift` opens it on iOS.
  */
 internal object SealedNotification {
-  private const val NONCE_BYTES = 16
-  private const val TAG_BYTES = 16
-  private const val BLOCK_BYTES = 32
   private const val KEYS_FILE = "push-notifications.json"
 
-  private class ServerKeys(val serverId: String, val name: String, val seal: ByteArray, val tag: ByteArray)
+  class ServerKeys(val serverId: String, val name: String, val seal: ByteArray, val tag: ByteArray)
 
-  fun open(context: Context, sealed: String): OpenedNotification? {
-    val servers = loadServers(context)
-    val bytes = decodeBase64Url(sealed) ?: return null
-    if (bytes.size <= NONCE_BYTES + TAG_BYTES) return null
-    val body = bytes.copyOfRange(0, bytes.size - TAG_BYTES)
-    val tag = bytes.copyOfRange(bytes.size - TAG_BYTES, bytes.size)
-    val nonce = body.copyOfRange(0, NONCE_BYTES)
-    val cipher = body.copyOfRange(NONCE_BYTES, body.size)
+  class Keys(val servers: List<ServerKeys>, val unreadable: String?, val failure: UnopenedReason?)
+
+  class Opening(val notification: OpenedNotification?, val failure: UnopenedReason?)
+
+  private fun failed(reason: UnopenedReason) = Opening(null, reason)
+
+  fun open(sealed: String, keys: Keys): Opening {
+    keys.failure?.let { return failed(it) }
+    val servers = keys.servers
+    val bytes = Seal.read(sealed) ?: return failed(UnopenedReason.PAYLOAD_BROKEN)
     for (server in servers) {
-      val expected = hmac(server.tag, body).copyOf(TAG_BYTES)
-      if (!MessageDigest.isEqual(expected, tag)) continue
-      val plain = ByteArray(cipher.size)
-      var offset = 0
-      var counter = 0
-      while (offset < cipher.size) {
-        val stream = hmac(server.seal, nonce + ByteBuffer.allocate(4).putInt(counter).array())
-        for (index in 0 until minOf(BLOCK_BYTES, cipher.size - offset)) {
-          plain[offset + index] = (cipher[offset + index].toInt() xor stream[index].toInt()).toByte()
-        }
-        offset += BLOCK_BYTES
-        counter += 1
-      }
+      val plain = Seal.open(bytes, server.seal, server.tag) ?: continue
       val json = try {
-        JSONObject(String(plain, Charsets.UTF_8))
+        JSONObject(plain)
       } catch (error: JSONException) {
-        return null
+        return failed(UnopenedReason.CONTENT_BROKEN)
       }
       // A host seals with the keys of its own server only, so it cannot speak for another one.
-      if (json.opt("serverId") != server.serverId) return null
-      val agentId = json.opt("agentId") as? String ?: return null
-      val kind = json.opt("kind") as? String ?: return null
-      val title = json.opt("title") as? String ?: return null
-      val text = json.opt("body") as? String ?: return null
-      return OpenedNotification(
+      if (json.opt("serverId") != server.serverId) return failed(UnopenedReason.CONTENT_BROKEN)
+      val agentId = json.opt("agentId") as? String ?: return failed(UnopenedReason.CONTENT_BROKEN)
+      val kind = json.opt("kind") as? String ?: return failed(UnopenedReason.CONTENT_BROKEN)
+      val title = json.opt("title") as? String ?: return failed(UnopenedReason.CONTENT_BROKEN)
+      val text = json.opt("body") as? String ?: return failed(UnopenedReason.CONTENT_BROKEN)
+      val opened = OpenedNotification(
         serverId = server.serverId,
         agentId = agentId,
         threadId = json.opt("threadId") as? String,
@@ -89,40 +71,38 @@ internal object SealedNotification {
         body = text,
         serverName = if (servers.size > 1) server.name else null,
       )
+      return Opening(opened, null)
     }
-    return null
+    return failed(UnopenedReason.NO_KEY)
   }
 
-  private fun loadServers(context: Context): List<ServerKeys> {
-    val json = try {
-      JSONObject(File(context.filesDir, KEYS_FILE).readText(Charsets.UTF_8))
+  fun loadKeys(context: Context): Keys {
+    val file = File(context.filesDir, KEYS_FILE)
+    if (!file.exists()) return Keys(emptyList(), null, UnopenedReason.KEYS_MISSING)
+    val text = try {
+      file.readText(Charsets.UTF_8)
     } catch (error: IOException) {
-      return emptyList()
-    } catch (error: JSONException) {
-      return emptyList()
+      return Keys(emptyList(), null, UnopenedReason.KEYS_LOCKED)
     }
-    if ((json.opt("version") as? Number)?.toInt() != 1) return emptyList()
-    val servers = json.opt("servers") as? JSONArray ?: return emptyList()
-    return (0 until servers.length()).mapNotNull { index ->
+    val json = try {
+      JSONObject(text)
+    } catch (error: JSONException) {
+      return Keys(emptyList(), null, UnopenedReason.KEYS_BROKEN)
+    }
+    if ((json.opt("version") as? Number)?.toInt() != 1) return Keys(emptyList(), null, UnopenedReason.KEYS_BROKEN)
+    val unreadable = (json.opt("unreadable") as? String)?.takeIf { it.isNotEmpty() }
+    val servers = json.opt("servers") as? JSONArray ?: return Keys(emptyList(), unreadable, null)
+    return Keys(serverKeys(servers), unreadable, null)
+  }
+
+  private fun serverKeys(servers: JSONArray): List<ServerKeys> =
+    (0 until servers.length()).mapNotNull { index ->
       val server = servers.opt(index) as? JSONObject ?: return@mapNotNull null
       val serverId = server.opt("serverId") as? String ?: return@mapNotNull null
       val name = server.opt("name") as? String ?: return@mapNotNull null
-      val seal = (server.opt("seal") as? String)?.let { decodeBase64Url(it) } ?: return@mapNotNull null
-      val tag = (server.opt("tag") as? String)?.let { decodeBase64Url(it) } ?: return@mapNotNull null
+      val seal = (server.opt("seal") as? String)?.let { Seal.decodeBase64Url(it) } ?: return@mapNotNull null
+      val tag = (server.opt("tag") as? String)?.let { Seal.decodeBase64Url(it) } ?: return@mapNotNull null
       if (seal.isEmpty() || tag.isEmpty()) return@mapNotNull null
       ServerKeys(serverId, name, seal, tag)
     }
-  }
-
-  private fun hmac(key: ByteArray, data: ByteArray): ByteArray {
-    val mac = Mac.getInstance("HmacSHA256")
-    mac.init(SecretKeySpec(key, "HmacSHA256"))
-    return mac.doFinal(data)
-  }
-
-  private fun decodeBase64Url(value: String): ByteArray? = try {
-    Base64.decode(value, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
-  } catch (error: IllegalArgumentException) {
-    null
-  }
 }
