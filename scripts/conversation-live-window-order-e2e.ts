@@ -20,8 +20,14 @@ const UPDATES = 150;
 const SENDS = 6;
 const OLD_TURN = "turn-old";
 const OLD_STEER = "turn-old-steer";
+const IDLE_LATER_MS = 24 * 60 * 60 * 1000;
 
-type CaseName = "sends-after-old-steer" | "transaction-appends" | "full-history-snapshot" | "old-turn-active-again";
+type CaseName =
+  | "sends-after-old-steer"
+  | "transaction-appends"
+  | "idle-eviction"
+  | "full-history-snapshot"
+  | "old-turn-active-again";
 
 interface Round {
   send: string;
@@ -127,6 +133,10 @@ async function runCase(name: CaseName, result: CaseReport): Promise<void> {
     for (let send = 0; send < SENDS; send += 1) {
       const sendId = `send-${send}`;
       const turnId = `turn-send-${send}`;
+      if (name === "idle-eviction" && send === 2) {
+        conversation.evictIdleSnapshots(Date.now() + IDLE_LATER_MS);
+        conversation.snapshotToUpdate(agent.id);
+      }
       const before = events.length;
       if (name === "full-history-snapshot" && send === SENDS - 1) {
         const full = database.readConversation(agent.id, threadId);
@@ -193,6 +203,7 @@ async function runCase(name: CaseName, result: CaseReport): Promise<void> {
 for (const name of [
   "sends-after-old-steer",
   "transaction-appends",
+  "idle-eviction",
   "full-history-snapshot",
   "old-turn-active-again",
 ] as const) {

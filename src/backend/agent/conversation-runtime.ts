@@ -90,7 +90,7 @@ const CONVERSATION_SNAPSHOT_IDLE_MS = 10 * 60_000;
 
 interface EvictedSnapshot {
   threadId: string;
-  snapshot: WeakRef<ConversationSnapshot>;
+  snapshot: WeakRef<ConversationSnapshot> | undefined;
 }
 
 interface CachedSnapshot {
@@ -160,7 +160,7 @@ export class ConversationRuntime {
     }
     const evicted = this.#evictedSnapshots.get(agentId);
     if (!evicted) return undefined;
-    const retained = evicted.snapshot.deref();
+    const retained = evicted.snapshot?.deref();
     const snapshot =
       retained ??
       pageSnapshot(this.#store.database.readConversationPage(agentId, evicted.threadId, { type: "latest" }, 100));
@@ -315,10 +315,7 @@ export class ConversationRuntime {
         else if (cached?.snapshot.messages.some(hasActiveDelivery)) untrimmable.add(cached);
         else {
           if (cached?.snapshot.threadId) {
-            this.#evictedSnapshots.set(oldest.id, {
-              threadId: cached.snapshot.threadId,
-              snapshot: new WeakRef(cached.snapshot),
-            });
+            this.#evictedSnapshots.set(oldest.id, evictedSnapshot(cached.snapshot.threadId, cached.snapshot, cached));
           }
           this.#dropCachedSnapshot(oldest.id);
           this.#snapshots.delete(oldest.id);
@@ -386,10 +383,7 @@ export class ConversationRuntime {
       this.#dropCachedSnapshot(agentId);
       this.#snapshots.delete(agentId);
       this.#snapshotUsedAt.delete(agentId);
-      this.#evictedSnapshots.set(agentId, {
-        threadId: snapshot.threadId,
-        snapshot: new WeakRef(snapshot),
-      });
+      this.#evictedSnapshots.set(agentId, evictedSnapshot(snapshot.threadId, snapshot, cached));
     }
     if (this.#snapshots.size === 0) this.dispose();
   }
@@ -862,7 +856,7 @@ export class ConversationRuntime {
       return this.loadedExecutionSnapshot(threadId) ?? execution;
     }
     const evicted = this.#evictedSnapshots.get(agentId);
-    const retained = evicted?.threadId === threadId ? evicted.snapshot.deref() : undefined;
+    const retained = evicted?.threadId === threadId ? evicted.snapshot?.deref() : undefined;
     if (retained) remove(retained);
     const live = this.#snapshots.get(agentId);
     if (live?.threadId !== threadId) return undefined;
@@ -972,6 +966,14 @@ export class ConversationRuntime {
     if (!agent) throw new Error(sourceText("error.agent.unknown", { id: agentId }));
     return agent;
   }
+}
+
+function evictedSnapshot(
+  threadId: string,
+  snapshot: ConversationSnapshot,
+  cached: CachedSnapshot | undefined,
+): EvictedSnapshot {
+  return { threadId, snapshot: cached?.outsideWindowMessageIds.size ? undefined : new WeakRef(snapshot) };
 }
 
 function boundedConversationSnapshot(
