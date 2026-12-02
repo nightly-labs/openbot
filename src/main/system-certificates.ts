@@ -11,22 +11,25 @@ export function trustSystemCertificates(): void {
 
 function anchoredCertificates(pems: readonly string[]): string[] {
   const entries = currentUniqueCertificates(pems).map((pem) => ({ pem, certificate: readCertificate(pem) }));
-  const anchored = new Set(
-    entries.filter(({ certificate }) => certificate === null || certificate.checkIssued(certificate)),
-  );
-  const issuedByAnchored = (certificate: X509Certificate | null) =>
-    certificate !== null &&
-    [...anchored].some(({ certificate: issuer }) => issuer !== null && certificate.checkIssued(issuer));
+  const anchored = new Set(entries.filter(({ certificate }) => certificate === null || isSelfIssued(certificate)));
+  const issuers = [...anchored].flatMap(({ certificate }) => (certificate === null ? [] : [certificate]));
   let grew = true;
   while (grew) {
     grew = false;
     for (const entry of entries) {
-      if (anchored.has(entry) || !issuedByAnchored(entry.certificate)) continue;
+      const { certificate } = entry;
+      if (anchored.has(entry) || certificate === null || !issuers.some((issuer) => certificate.checkIssued(issuer)))
+        continue;
       anchored.add(entry);
+      issuers.push(certificate);
       grew = true;
     }
   }
   return entries.filter((entry) => anchored.has(entry)).map(({ pem }) => pem);
+}
+
+function isSelfIssued(certificate: X509Certificate): boolean {
+  return certificate.subject === certificate.issuer || certificate.checkIssued(certificate);
 }
 
 function currentUniqueCertificates(pems: readonly string[]): string[] {
@@ -68,7 +71,7 @@ export const agentCertificateEnvironment = Effect.fn("SystemCertificates.agentEn
       const system = currentUniqueCertificates(getCACertificates("system"));
       if (system.every((pem) => bundled.has(fingerprint(pem)))) return null;
       const unique = new Map<string, string>();
-      for (const pem of anchoredCertificates([...getCACertificates("default"), ...system]))
+      for (const pem of currentUniqueCertificates([...getCACertificates("default"), ...system]))
         unique.set(fingerprint(pem), pem.trim());
       return `${[...unique.values()].join("\n")}\n`;
     },
