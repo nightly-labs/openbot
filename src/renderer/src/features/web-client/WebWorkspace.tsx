@@ -4368,7 +4368,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   discontinuous={workspace.conversation()?.around === true}
                   onLoadLatest={workspace.loadLatest}
                   onSentMessageMissing={(agentId) => {
-                    if (agentId === workspace.state.selectedId && workspace.conversation()?.around !== true)
+                    if (
+                      workspace.state.status === "online" &&
+                      agentId === workspace.state.selectedId &&
+                      workspace.conversation()?.around !== true
+                    )
                       void workspace.refresh();
                   }}
                   onSearchMessages={async (query) => {

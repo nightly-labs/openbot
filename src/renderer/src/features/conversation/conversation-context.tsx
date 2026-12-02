@@ -74,6 +74,8 @@ const REMOTE_LATEST_PAGE_SIZE = 24;
 const INACTIVE_SNAPSHOT_TAIL = LATEST_PAGE_SIZE * 4;
 const RUNTIME_REPLY_READ_ATTEMPTS = 2;
 
+type MissingMessageReads = Map<string, { messageId: string; attempts: number; reading: boolean }>;
+
 function trimToLatestPage(conversation: ConversationState): void {
   if (conversation.messages.length <= LATEST_PAGE_SIZE) return;
   const kept = conversation.messages.slice(-LATEST_PAGE_SIZE);
@@ -211,7 +213,8 @@ const Conversation = createSimpleContext({
     const conversationReadOperations = new Map<string, Promise<void>>();
     const heldUnreadAgentChats = new Set<string>();
 
-    const runtimeReplyReads = new Map<string, { messageId: string; attempts: number; reading: boolean }>();
+    const runtimeReplyReads: MissingMessageReads = new Map();
+    const sentMessageReads: MissingMessageReads = new Map();
     let runtimeRepliesToCheck: AgentRuntimeSnapshot["latestMessages"] = [];
     let cancelConversationFrame: (() => void) | undefined;
     let cancelRuntimeReplyFrame: (() => void) | undefined;
@@ -428,6 +431,7 @@ const Conversation = createSimpleContext({
       prefetchedConversationPages.delete(agentId);
       agentChatsRetriedOnOpen.delete(agentId);
       runtimeReplyReads.delete(agentId);
+      sentMessageReads.delete(agentId);
     }
 
     function applyRuntimeMessages(messages: AgentRuntimeSnapshot["latestMessages"]): void {
@@ -440,28 +444,32 @@ const Conversation = createSimpleContext({
       applyPendingConversations();
       const replies = runtimeRepliesToCheck;
       runtimeRepliesToCheck = [];
-      for (const reply of replies) readMissingMessage(reply.agentId, reply.id);
+      for (const reply of replies) readMissingMessage(reply.agentId, reply.id, runtimeReplyReads);
     }
 
-    function readMissingMessage(agentId: string, messageId: string): void {
+    function readMissingSentMessage(agentId: string, messageId: string): void {
+      readMissingMessage(agentId, messageId, sentMessageReads);
+    }
+
+    function readMissingMessage(agentId: string, messageId: string, reads: MissingMessageReads): void {
       const conversation = conversations[agentId];
       if (conversation?.loaded !== true || conversation.windowMode === "around") return;
       if (conversation.messages.some((message) => message.id === messageId)) return;
-      const tried = runtimeReplyReads.get(agentId);
+      const tried = reads.get(agentId);
       const attempts = tried?.messageId === messageId ? tried.attempts : 0;
       if ((tried?.messageId === messageId && tried.reading) || attempts >= RUNTIME_REPLY_READ_ATTEMPTS) return;
-      readRuntimeReply(agentId, messageId, attempts);
+      readLatestPageFor(agentId, messageId, attempts, reads);
     }
 
-    function readRuntimeReply(agentId: string, messageId: string, attempts: number): void {
+    function readLatestPageFor(agentId: string, messageId: string, attempts: number, reads: MissingMessageReads): void {
       const server = activeServer();
       if (server?.kind === "remote" && server.state !== "online") return;
       const serverId = activeServerId();
       const request = conversationPageRequests.get(agentId) ?? 0;
-      runtimeReplyReads.set(agentId, { messageId, attempts, reading: true });
+      reads.set(agentId, { messageId, attempts, reading: true });
       const finish = (failed: boolean) => {
-        if (runtimeReplyReads.get(agentId)?.messageId !== messageId) return;
-        runtimeReplyReads.set(agentId, { messageId, attempts: failed ? attempts + 1 : attempts, reading: false });
+        if (reads.get(agentId)?.messageId !== messageId) return;
+        reads.set(agentId, { messageId, attempts: failed ? attempts + 1 : attempts, reading: false });
       };
       void conversationPort()
         .agent.readConversationPage(
@@ -1458,7 +1466,7 @@ const Conversation = createSimpleContext({
       initializeConversation,
       removeConversation,
       applyRuntimeMessages,
-      readMissingMessage,
+      readMissingSentMessage,
       requestConversationRead,
       clearRecentReplies,
       applyConversationReads,

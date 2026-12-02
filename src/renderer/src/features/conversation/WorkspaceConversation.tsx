@@ -174,7 +174,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     messagePins,
     loadOlderAgentMessages,
     loadLatestAgentMessages,
-    readMissingMessage,
+    readMissingSentMessage,
     searchAgentMessages,
     searchAgentThreadMessages,
     setTeamTyping,
@@ -635,7 +635,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         sendToChannel={sendToChannel()}
         onLoadOlder={() => void loadOlderAgentMessages()}
         onLoadLatest={() => (activeAgent() ? loadLatestAgentMessages(activeAgent()?.id ?? "") : Promise.resolve())}
-        onSentMessageMissing={(agentId, messageId) => readMissingMessage(agentId, messageId)}
+        onSentMessageMissing={readMissingSentMessage}
         onSearchMessages={(query) =>
           activeAgent()
             ? searchAgentMessages(activeAgent()?.id ?? "", query)
