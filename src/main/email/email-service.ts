@@ -8,6 +8,8 @@ import type {
   EmailAccountResult,
   EmailApplyResult,
   EmailChange,
+  EmailDetectInput,
+  EmailEnhanceInput,
   EmailErrorCode,
   EmailFolder,
   EmailFolderRole,
@@ -431,6 +433,8 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       aliasesFound: current.aliasesFound || patch.aliases !== undefined || patch.catchAll !== undefined,
       catchAll: patch.catchAll ?? current.catchAll,
     };
+    const serverMoved = !sameServer(imap, current.imap) || !sameServer(smtp, current.smtp);
+    if (serverMoved && patch.password === undefined) return { ok: false, error: "auth" } satisfies EmailAccountResult;
     if (reconnect) {
       const password = patch.password ?? entry.password;
       if (password === null) return { ok: false, error: "auth" } satisfies EmailAccountResult;
@@ -795,19 +799,29 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     return { ok: true } satisfies EmailSendResult;
   });
 
+  const whileEnabled = Effect.andThen(load, () =>
+    preferences.get().enabled ? Effect.void : Effect.fail(emailError("missing")),
+  );
+
+  function gated<I extends unknown[], A>(
+    operation: (...input: I) => Effect.Effect<A, EmailError>,
+  ): (...input: I) => Effect.Effect<A, EmailError> {
+    return (...input) => Effect.andThen(whileEnabled, operation(...input));
+  }
+
   return {
     settings,
     setSettings,
-    overview,
-    detect: (input) => detectEmailSettings(input),
-    addAccount,
-    updateAccount,
-    removeAccount,
-    list,
-    thread,
-    apply,
-    send,
-    enhance: (input) => enhanceDictation(options.generateText, input),
+    overview: gated(overview),
+    detect: gated((input: EmailDetectInput) => detectEmailSettings(input)),
+    addAccount: gated(addAccount),
+    updateAccount: gated(updateAccount),
+    removeAccount: gated(removeAccount),
+    list: gated(list),
+    thread: gated(thread),
+    apply: gated(apply),
+    send: gated(send),
+    enhance: gated((input: EmailEnhanceInput) => enhanceDictation(options.generateText, input)),
     start: () => {
       const unscanned = Effect.suspend(() =>
         detectAliasesLater(

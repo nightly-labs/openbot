@@ -26,8 +26,10 @@ The page is experimental. An owner or admin turns it on in Server Settings > Exp
 `email.settings` and `email.setSettings`, and on a joined server through `EMAIL_ROUTES.settings`
 (every member) and `EMAIL_ROUTES.setSettings` (owner or admin). While it is off, the page rail does
 not show Email, an open Email page closes, and the host stops the inbox watcher and closes its IMAP
-and SMTP connections. The accounts, the tags and the rules stay. A change sends `email-changed`, so
-each client reads the switch again.
+and SMTP connections. The accounts, the tags and the rules stay. The service refuses every other
+operation with `missing` while the switch is off, so that no request fills the sync caches or
+writes `email-cache.bin` again. A change sends `email-changed`, so each client reads the switch
+again.
 
 ## Data
 
@@ -36,7 +38,8 @@ A server has at most one mailbox (`EMAIL_LIMITS.accounts`). An add while a mailb
 
 - `email-accounts.json` in the user data folder: a versioned file with the accounts. The password is
   encrypted with the operating system's secret storage and registered for redaction when it is read
-  or saved. A damaged file makes the store read-only, so that a save cannot overwrite it.
+  or saved. An update that changes the IMAP or SMTP server must give the password again, so that
+  the saved password never goes to a new server. A damaged file makes the store read-only, so that a save cannot overwrite it.
 - Each account has `aliases`: up to 50 more addresses that it can send from, as Private Email,
   Fastmail and other providers allow. An entry without `aliases` reads as no aliases. The list does
   not contain the primary address, and each address is there once (case is ignored). OpenBot does
