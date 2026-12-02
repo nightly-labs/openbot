@@ -193,8 +193,8 @@ const report: {
     pendingKeyAfterSchedule: boolean;
   };
   otherOwner?: {
-    created: { secret?: string; secretKey?: string } | null;
-    updated: { secret?: string; secretKey?: string } | null;
+    created: { secret: string | undefined; secretKey: string | undefined } | null;
+    updated: { secret: string | undefined; secretKey: string | undefined } | null;
     callerHasKey: boolean;
     ownerHasKey: boolean;
   };
