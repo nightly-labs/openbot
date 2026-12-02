@@ -492,6 +492,7 @@ export interface AgentServiceOptions {
   usageReportWorkerPath?: string | null;
   hiddenModels?: (provider: AgentProvider) => ReadonlySet<string> | undefined;
   marketplaceAppServer?: (appId: string) => MarketplaceAppServer | null;
+  marketplaceAppNeedsMac?: (appId: string) => boolean;
   passwordManagerConnected?: (manager: PasswordManagerId) => boolean;
   feedbackFacts?: FeedbackFacts | null;
   feedback?: AgentFeedback | null;
@@ -2308,6 +2309,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         (mcpServerId, agentId) => this.#mcpAgentAccess?.(mcpServerId, agentId) ?? true,
       ),
       ...(options.marketplaceAppServer === undefined ? {} : { marketplaceAppServer: options.marketplaceAppServer }),
+      ...(options.marketplaceAppNeedsMac === undefined
+        ? {}
+        : { marketplaceAppNeedsMac: options.marketplaceAppNeedsMac }),
       githubConnected: () => Boolean(githubConnector?.mcpServer()),
       ...(options.passwordManagerConnected === undefined
         ? {}

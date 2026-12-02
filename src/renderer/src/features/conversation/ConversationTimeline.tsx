@@ -92,7 +92,11 @@ import { conversationPort } from "./conversation-port";
 import { isIncomingAgentMessage } from "./conversation-read-state";
 import { conversationRuntime } from "./conversation-runtime";
 import { useConversationViewScope } from "./conversation-scope";
-import { MarketplaceSuggestionChatCard, marketplaceSuggestionKnown } from "./MarketplaceSuggestionChatCard";
+import {
+  conversationMacAppsUnavailable,
+  MarketplaceSuggestionChatCard,
+  marketplaceSuggestionKnown,
+} from "./MarketplaceSuggestionChatCard";
 import { McpSignInChatCard } from "./McpSignInChatCard";
 import { useMessageBackdropAction, watchAgentBackdrops } from "./message-backdrop";
 import { createMessageImageFiles, decodedPath } from "./message-image-files";
@@ -1218,6 +1222,7 @@ export function ConversationTimeline() {
                                             appId={suggestion().appId}
                                             connectors={props.connectors}
                                             mcpServers={mcpServers()}
+                                            macAppsUnavailable={conversationMacAppsUnavailable(props)}
                                             onOpenMarketplaceApp={props.onOpenMarketplaceApp}
                                           />
                                         )}

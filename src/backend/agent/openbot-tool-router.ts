@@ -530,6 +530,7 @@ export interface OpenBotToolRouterOptions {
   avatarDecoder?: AvatarImageDecoder | null | undefined;
   mcpServers?: AgentMcpServers | null | undefined;
   marketplaceAppServer?: ((appId: string) => MarketplaceAppServer | null) | undefined;
+  marketplaceAppNeedsMac?: ((appId: string) => boolean) | undefined;
   githubConnected?: (() => boolean) | undefined;
   remoteChatContent?: (() => boolean) | undefined;
   passwordManagerConnected?: ((manager: PasswordManagerId) => boolean) | undefined;
@@ -590,6 +591,7 @@ export class OpenBotToolRouter {
   readonly #avatarDecoder: AvatarImageDecoder | null;
   readonly #mcpServers: AgentMcpServers | null;
   readonly #marketplaceAppServer: (appId: string) => MarketplaceAppServer | null;
+  readonly #marketplaceAppNeedsMac: (appId: string) => boolean;
   readonly #githubConnected: () => boolean;
   readonly #remoteChatContent: () => boolean;
   readonly #passwordManagerConnected: (manager: PasswordManagerId) => boolean;
@@ -664,6 +666,7 @@ export class OpenBotToolRouter {
     this.#avatarDecoder = options.avatarDecoder ?? null;
     this.#mcpServers = options.mcpServers ?? null;
     this.#marketplaceAppServer = options.marketplaceAppServer ?? (() => null);
+    this.#marketplaceAppNeedsMac = options.marketplaceAppNeedsMac ?? (() => false);
     this.#githubConnected = options.githubConnected ?? (() => false);
     this.#remoteChatContent = options.remoteChatContent ?? (() => true);
     this.#passwordManagerConnected = options.passwordManagerConnected ?? (() => false);
@@ -2568,10 +2571,16 @@ export class OpenBotToolRouter {
         return openBotToolResult({
           status: "not_found",
           app: args.app,
-          apps: MARKETPLACE_APP_IDS,
+          apps: MARKETPLACE_APP_IDS.filter((appId) => !this.#marketplaceAppNeedsMac(appId)),
           next: "Marketplace has no app with this name. Call this again only with a listed name for the same service, such as brave-search for Brave. Otherwise say that Marketplace has no app for it, and do not mention a card or an install.",
         });
       }
+      if (this.#marketplaceAppNeedsMac(args.app))
+        return openBotToolResult({
+          status: "needs_mac",
+          app: args.app,
+          next: "This app works only on a Mac that runs OpenBot, and this server is not a Mac, so no card shows and nobody can connect it here. Do not mention a card or an install. When you can do the task now another way, such as with the browser or the shell, do it. Otherwise tell the user in plain words that this app works only on a Mac that runs OpenBot.",
+        });
       if (args.app === "github" && this.#githubConnected())
         return openBotToolResult({
           status: "connected",
