@@ -197,6 +197,15 @@
   margin-top: var(--openbot-space-1);
 }
 
+.first-agent-host {
+  margin: 0;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .first-agent-error {
   margin: 0;
   color: var(--openbot-danger);
