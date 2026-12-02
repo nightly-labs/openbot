@@ -2918,8 +2918,18 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       else if (!turn.seenText && fallback && fallback !== CLAUDE_NO_RESPONSE_TEXT && !apiError)
         this.#bufferText(runtime, fallback);
     }
-    const status = interrupted ? "interrupted" : message.subtype === "success" && !apiError ? "completed" : "failed";
-    yield* this.#completeTurn(runtime, status, errors.length > 0 ? errors.join("\n") : apiError ? fallback : null);
+    const endedOnAdvisor = !interrupted && endedOnAdvisorResult(message);
+    if (endedOnAdvisor) queryLogger.info("Claude ended a turn on an advisor result.", { threadId: runtime.id });
+    const status = interrupted
+      ? "interrupted"
+      : (message.subtype === "success" && !apiError) || endedOnAdvisor
+        ? "completed"
+        : "failed";
+    yield* this.#completeTurn(
+      runtime,
+      status,
+      endedOnAdvisor ? null : errors.length > 0 ? errors.join("\n") : apiError ? fallback : null,
+    );
     const contextRequest = ++runtime.contextRequest;
     if (runtime.query.getContextUsage)
       yield* Effect.forkIn(
@@ -4202,6 +4212,18 @@ function claudeReplyMessageId(message: ClaudeStreamMessage): string | null {
   if (message.type === "stream_event" && isRecord(message.event) && message.event.type === "message_start")
     return getString(message.event.message, "id");
   return null;
+}
+
+const CLAUDE_ADVISOR_END_DIAGNOSTIC =
+  "[ede_diagnostic] result_type=assistant last_content_type=advisor_tool_result stop_reason=end_turn";
+
+function endedOnAdvisorResult(message: ClaudeStreamMessage): boolean {
+  const errors = message.errors ?? [];
+  return (
+    message.subtype !== "success" &&
+    errors.length > 0 &&
+    errors.every((error) => error.trim() === CLAUDE_ADVISOR_END_DIAGNOSTIC)
+  );
 }
 
 function takenMessageIds(message: ClaudeStreamMessage): string[] {
