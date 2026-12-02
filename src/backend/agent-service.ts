@@ -3061,6 +3061,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#emit({ type: "crm-changed" });
   }
 
+  notifyEmailChanged(): void {
+    this.#emit({ type: "email-changed" });
+  }
+
   notifyWorkflowsChanged(workflowId: string, agentId?: string): void {
     this.#emit({ type: "workflows-changed", workflowId, ...(agentId === undefined ? {} : { agentId }) });
   }

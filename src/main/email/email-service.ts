@@ -1,0 +1,853 @@
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import type {
+  EmailAccount,
+  EmailAccountInput,
+  EmailAccountPatch,
+  EmailAccountRef,
+  EmailAccountResult,
+  EmailApplyResult,
+  EmailChange,
+  EmailDetectInput,
+  EmailEnhanceInput,
+  EmailErrorCode,
+  EmailFolder,
+  EmailFolderRole,
+  EmailListInput,
+  EmailListPage,
+  EmailMessageRef,
+  EmailOwner,
+  EmailSendInput,
+  EmailSendResult,
+  EmailServer,
+  EmailSettings,
+  EmailThreadInput,
+} from "@openbot/contracts/ipc";
+import { canSendFromEmailAddress, EMAIL_LIMITS } from "@openbot/contracts/ipc";
+import { registerSecretValue } from "@openbot/logging";
+import { Effect, Exit, Result, Scope, Semaphore } from "effect";
+import type { EmailAccountEntry, StoredEmailAccount } from "./email-account-store";
+import { EmailAccountStore } from "./email-account-store";
+import { findAliases } from "./email-aliases";
+import {
+  archiveFolder,
+  createFolder,
+  createTag,
+  deleteFolder,
+  deleteTag,
+  folderIcon,
+  iconsAfterDelete,
+  iconsAfterRename,
+  type MessageChangeResult,
+  markFolderRead,
+  moveMessages,
+  type PreferenceChange,
+  renameFolder,
+  rulesAfterDelete,
+  rulesAfterRename,
+  setFlags,
+  setFolderIcon,
+  setKeywords,
+  setRule,
+  updateTag,
+} from "./email-apply";
+import { BoundedCache } from "./email-cache";
+import { detectEmailSettings } from "./email-detect";
+import { enhanceDictation } from "./email-dictation";
+import { emailError } from "./email-errors";
+import { type FolderList, folderWithRole, listFolders } from "./email-folders";
+import { closeImap, connectImap, ImapPool, type ImapSession, type MailAccess } from "./email-imap";
+import { type CachedListing, type ListedPage, listMessages } from "./email-list";
+import type { EmailError, EmailService, EmailServiceOptions } from "./email-operations";
+import type { EmailPreferences } from "./email-preferences";
+import { EmailPreferenceStore } from "./email-preferences";
+import { domainOf, presetForDomain, presetForHost } from "./email-presets";
+import { type ReadMessage, readThread } from "./email-read";
+import { appendSent, composeMessage, markAnswered, replyHeaders, SmtpPool, sentFolder, verifySmtp } from "./email-send";
+import { EmailSnapshotFile } from "./email-snapshot";
+import { createEmailSync, type EmailPageInput, type EmailSync } from "./email-sync";
+import { summarizeThreads } from "./email-threads";
+import { EmailWatcher } from "./email-watcher";
+
+const HUES = [155, 75, 300, 25, 240, 95, 200, 340] as const;
+const GMAIL_EXTENSION = "X-GM-EXT-1";
+const LISTING_CACHE_SIZE = 5_000;
+const MESSAGE_CACHE_SIZE = 120;
+const CONNECTION_CODES: ReadonlySet<EmailErrorCode> = new Set([
+  "auth",
+  "app-password",
+  "oauth-only",
+  "network",
+  "tls",
+  "timeout",
+]);
+
+function nextHue(accounts: readonly StoredEmailAccount[]): number {
+  const used = new Set(accounts.map((account) => account.hue));
+  return HUES.find((hue) => !used.has(hue)) ?? HUES[accounts.length % HUES.length] ?? HUES[0];
+}
+
+function providerIdFor(address: string, imap: EmailServer): string | null {
+  return presetForHost(imap.host)?.providerId ?? presetForDomain(domainOf(address))?.providerId ?? null;
+}
+
+function sameServer(left: EmailServer, right: EmailServer): boolean {
+  return left.host === right.host && left.port === right.port && left.security === right.security;
+}
+
+function aliasesOf(address: string, aliases: readonly string[]): string[] {
+  const own = new Set([address.toLowerCase()]);
+  return aliases.flatMap((alias) => {
+    const trimmed = alias.trim();
+    const key = trimmed.toLowerCase();
+    if (own.has(key)) return [];
+    own.add(key);
+    return [trimmed];
+  });
+}
+
+function sameOwner(left: EmailOwner, right: EmailOwner): boolean {
+  return (
+    left.catchAll === right.catchAll &&
+    left.aliases.length === right.aliases.length &&
+    left.aliases.every((alias, index) => alias === right.aliases[index])
+  );
+}
+
+function failed(error: EmailError): { ok: false; error: EmailErrorCode } {
+  return { ok: false, error: error.code };
+}
+
+const testAccount = Effect.fn("EmailService.testAccount")(function* (access: MailAccess) {
+  const savesSent = yield* Effect.acquireUseRelease(
+    connectImap(access, false),
+    (client) => Effect.succeed(client.capabilities.has(GMAIL_EXTENSION)),
+    (client) => closeImap(client),
+  );
+  yield* verifySmtp(access);
+  return savesSent;
+});
+
+export function createEmailService(options: EmailServiceOptions): EmailService {
+  const accounts = new EmailAccountStore({
+    path: join(options.directory, "email-accounts.json"),
+    cipher: options.cipher,
+  });
+  const preferences = new EmailPreferenceStore(join(options.directory, "email-preferences.json"));
+  const snapshotFile = new EmailSnapshotFile({
+    path: join(options.directory, "email-cache.bin"),
+    cipher: options.cipher,
+  });
+  const pool = new ImapPool();
+  const smtp = new SmtpPool();
+  const listings = new BoundedCache<CachedListing>(LISTING_CACHE_SIZE);
+  const messages = new BoundedCache<ReadMessage>(MESSAGE_CACHE_SIZE);
+  const background = Scope.makeUnsafe();
+  const states = new Map<string, EmailErrorCode | null>();
+  const loading = Semaphore.makeUnsafe(1);
+  let loaded = false;
+  let disposed = false;
+
+  const sync: EmailSync<ListedPage> = createEmailSync<ListedPage>(
+    {
+      accountIds: () => accounts.list().flatMap((entry) => (entry.password === null ? [] : [entry.account.id])),
+      listFolders: (accountId) => withSession(accountId, (session) => listFolders(session, accountId)),
+      listPage: (input) => withSession(input.accountId, (session) => firstPage(session, input)),
+      notify: () => options.onChanged(),
+      save: (snapshot) => snapshotFile.write(snapshot),
+    },
+    background,
+  );
+
+  const watcher = new EmailWatcher({
+    rules: (accountId) => preferences.get().rules.filter((rule) => rule.accountId === accountId),
+    onMail: (accountId) => sync.kick(accountId),
+    onState: (accountId, error) => {
+      if (states.get(accountId) === error) return;
+      states.set(accountId, error);
+      options.onChanged();
+    },
+  });
+
+  const load = loading.withPermit(
+    Effect.suspend(() => {
+      if (loaded) return Effect.void;
+      return Effect.all([accounts.load(), preferences.load()], { concurrency: "unbounded", discard: true }).pipe(
+        Effect.andThen(restoreSnapshot),
+        Effect.tap(() =>
+          Effect.sync(() => {
+            loaded = true;
+          }),
+        ),
+      );
+    }),
+  );
+
+  const restoreSnapshot = Effect.suspend(() => {
+    if (!preferences.get().enabled) return Effect.void;
+    return Effect.flatMap(snapshotFile.read(), (saved) =>
+      Effect.sync(() => {
+        if (saved) sync.restore(saved);
+      }),
+    );
+  });
+
+  function accessOf(entry: EmailAccountEntry): MailAccess | null {
+    return entry.password === null ? null : { account: entry.account, password: entry.password };
+  }
+
+  function requireAccess(accountId: string): Effect.Effect<MailAccess, EmailError> {
+    return Effect.suspend(() => {
+      const entry = accounts.get(accountId);
+      if (!entry) return Effect.fail(emailError("missing"));
+      const access = accessOf(entry);
+      return access ? Effect.succeed(access) : Effect.fail(emailError("auth"));
+    });
+  }
+
+  function view({ aliasesFound: _found, ...account }: StoredEmailAccount): EmailAccount {
+    const errorCode = states.get(account.id) ?? null;
+    return { ...account, state: errorCode ? "error" : "ok", errorCode };
+  }
+
+  function track<A>(accountId: string, effect: Effect.Effect<A, EmailError>): Effect.Effect<A, EmailError> {
+    return effect.pipe(
+      Effect.tap(() => Effect.sync(() => states.set(accountId, null))),
+      Effect.tapError((error) =>
+        Effect.sync(() => {
+          if (CONNECTION_CODES.has(error.code)) states.set(accountId, error.code);
+        }),
+      ),
+    );
+  }
+
+  function withSession<A>(
+    accountId: string,
+    operation: (session: ImapSession, access: MailAccess) => Effect.Effect<A, EmailError>,
+  ): Effect.Effect<A, EmailError> {
+    return Effect.flatMap(requireAccess(accountId), (access) =>
+      track(
+        accountId,
+        pool.use(access, (session) => operation(session, access)),
+      ),
+    );
+  }
+
+  const folderList = Effect.fn("EmailService.folderList")(function* (
+    session: ImapSession,
+    accountId: string,
+    refresh: boolean,
+  ) {
+    const cached = sync.cachedFolders(accountId);
+    if (cached && !refresh) return cached;
+    const list = yield* listFolders(session, accountId);
+    sync.putFolders(accountId, list);
+    return list;
+  });
+
+  const firstPage = Effect.fn("EmailService.firstPage")(function* (session: ImapSession, input: EmailPageInput) {
+    yield* knownFolders(session, input.accountId, [input.folderPath]);
+    return yield* listMessages(
+      session,
+      { accountId: input.accountId, folderPath: input.folderPath },
+      { query: undefined, before: undefined, tagId: input.tagId, flag: input.flag },
+      listings,
+    );
+  });
+
+  const knownFolders = Effect.fn("EmailService.knownFolders")(function* (
+    session: ImapSession,
+    accountId: string,
+    paths: readonly string[],
+  ) {
+    const has = (list: FolderList) =>
+      paths.every((path) => list.folders.some((folder) => folder.path === path && folder.selectable));
+    const cached = yield* folderList(session, accountId, false);
+    if (has(cached)) return cached;
+    const fresh = yield* folderList(session, accountId, true);
+    if (!has(fresh)) return yield* emailError("missing");
+    return fresh;
+  });
+
+  function restartWatcher(): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      if (disposed) return Effect.void;
+      if (!preferences.get().enabled) return Effect.andThen(watcher.stop(), sync.stop());
+      const accesses = accounts.list().flatMap((entry) => {
+        const access = accessOf(entry);
+        return access ? [access] : [];
+      });
+      return Effect.andThen(watcher.restart(accesses), sync.start());
+    });
+  }
+
+  function forget(accountId: string): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      sync.forget(accountId);
+      states.delete(accountId);
+      listings.dropAccount(accountId);
+      messages.dropAccount(accountId);
+      return Effect.all([pool.close(accountId), smtp.close(accountId), sync.flush()], {
+        concurrency: "unbounded",
+        discard: true,
+      });
+    });
+  }
+
+  const changed = Effect.sync(() => options.onChanged());
+
+  const detectAliases = Effect.fn("EmailService.detectAliases")(function* (accountId: string) {
+    const entry = accounts.get(accountId);
+    if (!entry || entry.account.aliasesFound || entry.password === null) return;
+    const address = entry.account.address;
+    const found = yield* withSession(accountId, (session) =>
+      Effect.flatMap(folderList(session, accountId, false), (list) => findAliases(session, list, address)),
+    );
+    const saved = yield* accounts.update(accountId, (latest) =>
+      latest.account.aliasesFound
+        ? { account: latest.account }
+        : {
+            account: {
+              ...latest.account,
+              aliases: aliasesOf(address, [...latest.account.aliases, ...found.aliases]).slice(0, EMAIL_LIMITS.aliases),
+              aliasesFound: true,
+              catchAll: latest.account.catchAll || found.catchAll,
+            },
+          },
+    );
+    if (!saved || sameOwner(entry.account, saved.account)) return;
+    messages.dropAccount(accountId);
+    yield* changed;
+  });
+
+  function detectAliasesLater(accountIds: readonly string[]): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      if (disposed || !preferences.get().enabled || accountIds.length === 0) return Effect.void;
+      const detection = Effect.forEach(accountIds, (accountId) => detectAliases(accountId).pipe(Effect.ignore), {
+        discard: true,
+      });
+      return Effect.asVoid(Effect.forkIn(detection, background));
+    });
+  }
+
+  const accountFolders = Effect.fn("EmailService.accountFolders")(function* (entry: EmailAccountEntry) {
+    const accountId = entry.account.id;
+    const none: EmailFolder[] = [];
+    if (entry.password === null) {
+      states.set(accountId, "auth");
+      return none;
+    }
+    const listed = yield* Effect.result(sync.folders(accountId));
+    if (Result.isSuccess(listed)) return listed.success.folders;
+    return sync.cachedFolders(accountId)?.folders ?? [];
+  });
+
+  const settings = Effect.fn("EmailService.settings")(function* () {
+    yield* load;
+    return { enabled: preferences.get().enabled } satisfies EmailSettings;
+  });
+
+  const setSettings = Effect.fn("EmailService.setSettings")(function* (input: EmailSettings) {
+    yield* load;
+    if (preferences.get().enabled === input.enabled) return input;
+    yield* preferences.update((current) => ({ ...current, enabled: input.enabled }));
+    yield* restartWatcher();
+    if (!input.enabled)
+      yield* Effect.all([pool.closeAll(), smtp.closeAll()], { concurrency: "unbounded", discard: true });
+    yield* changed;
+    return input;
+  });
+
+  const overview = Effect.fn("EmailService.overview")(function* () {
+    yield* load;
+    const entries = accounts.list();
+    const folders = yield* Effect.forEach(entries, accountFolders, { concurrency: "unbounded" });
+    const prefs = preferences.get();
+    return {
+      accounts: entries.map((entry) => view(entry.account)),
+      folders: folders.flat().map((folder) => ({ ...folder, icon: folderIcon(prefs.icons, folder) })),
+      tags: prefs.tags,
+      rules: prefs.rules,
+    };
+  });
+
+  const addAccount = Effect.fn("EmailService.addAccount")(function* (input: EmailAccountInput) {
+    yield* load;
+    const address = input.address.trim();
+    const existing = accounts.list().map((entry) => entry.account);
+    if (existing.some((account) => account.address.toLowerCase() === address.toLowerCase()))
+      return { ok: false, error: "duplicate" } satisfies EmailAccountResult;
+    if (existing.length >= EMAIL_LIMITS.accounts) return { ok: false, error: "duplicate" } satisfies EmailAccountResult;
+    registerSecretValue(input.password, { allowShort: true });
+    const candidate: StoredEmailAccount = {
+      id: randomUUID(),
+      address,
+      name: input.name.trim(),
+      hue: nextHue(existing),
+      username: input.username.trim(),
+      imap: input.imap,
+      smtp: input.smtp,
+      providerId: providerIdFor(address, input.imap),
+      savesSent: false,
+      aliases: [],
+      aliasesFound: false,
+      catchAll: false,
+    };
+    const tested = yield* Effect.result(testAccount({ account: candidate, password: input.password }));
+    if (Result.isFailure(tested)) return failed(tested.failure) satisfies EmailAccountResult;
+    const entry = yield* accounts.add(
+      { ...candidate, savesSent: tested.success },
+      input.password,
+      EMAIL_LIMITS.accounts,
+    );
+    if (!entry) return { ok: false, error: "duplicate" } satisfies EmailAccountResult;
+    states.set(entry.account.id, null);
+    yield* restartWatcher();
+    yield* detectAliasesLater([entry.account.id]);
+    yield* changed;
+    return { ok: true, account: view(entry.account) } satisfies EmailAccountResult;
+  });
+
+  const updateAccount = Effect.fn("EmailService.updateAccount")(function* (patch: EmailAccountPatch) {
+    yield* load;
+    const entry = accounts.get(patch.accountId);
+    if (!entry) return { ok: false, error: "missing" } satisfies EmailAccountResult;
+    const current = entry.account;
+    const imap = patch.imap ?? current.imap;
+    const smtp = patch.smtp ?? current.smtp;
+    const username = patch.username?.trim() ?? current.username;
+    const reconnect =
+      patch.password !== undefined ||
+      username !== current.username ||
+      !sameServer(imap, current.imap) ||
+      !sameServer(smtp, current.smtp);
+    const next: StoredEmailAccount = {
+      ...current,
+      name: patch.name?.trim() ?? current.name,
+      hue: patch.hue ?? current.hue,
+      username,
+      imap,
+      smtp,
+      providerId: sameServer(imap, current.imap) ? current.providerId : providerIdFor(current.address, imap),
+      aliases: patch.aliases ? aliasesOf(current.address, patch.aliases) : current.aliases,
+      aliasesFound: current.aliasesFound || patch.aliases !== undefined || patch.catchAll !== undefined,
+      catchAll: patch.catchAll ?? current.catchAll,
+    };
+    const serverMoved = !sameServer(imap, current.imap) || !sameServer(smtp, current.smtp);
+    if (serverMoved && patch.password === undefined) return { ok: false, error: "auth" } satisfies EmailAccountResult;
+    if (reconnect) {
+      const password = patch.password ?? entry.password;
+      if (password === null) return { ok: false, error: "auth" } satisfies EmailAccountResult;
+      registerSecretValue(password, { allowShort: true });
+      const tested = yield* Effect.result(testAccount({ account: next, password }));
+      if (Result.isFailure(tested)) return failed(tested.failure) satisfies EmailAccountResult;
+      next.savesSent = tested.success;
+    }
+    const saved = yield* accounts.update(patch.accountId, (latest) => {
+      const account: StoredEmailAccount = {
+        ...next,
+        aliases: patch.aliases ? next.aliases : latest.account.aliases,
+        aliasesFound: next.aliasesFound || latest.account.aliasesFound,
+        catchAll: patch.catchAll ?? latest.account.catchAll,
+      };
+      return patch.password === undefined ? { account } : { account, password: patch.password };
+    });
+    if (!saved) return { ok: false, error: "missing" } satisfies EmailAccountResult;
+    if (!sameOwner(current, saved.account)) messages.dropAccount(patch.accountId);
+    if (reconnect) {
+      yield* forget(patch.accountId);
+      states.set(patch.accountId, null);
+      yield* restartWatcher();
+    }
+    yield* changed;
+    return { ok: true, account: view(saved.account) } satisfies EmailAccountResult;
+  });
+
+  const removeAccount = Effect.fn("EmailService.removeAccount")(function* (ref: EmailAccountRef) {
+    yield* load;
+    const removed = yield* accounts.remove(ref.accountId);
+    if (!removed) return { ok: false, error: "missing" } satisfies EmailApplyResult;
+    yield* forget(ref.accountId);
+    yield* preferences.update((current) => ({
+      ...current,
+      rules: current.rules.filter((rule) => rule.accountId !== ref.accountId),
+      icons: current.icons.filter((entry) => entry.accountId !== ref.accountId),
+    }));
+    yield* restartWatcher();
+    yield* changed;
+    return { ok: true, id: null, refs: [] } satisfies EmailApplyResult;
+  });
+
+  const list = Effect.fn("EmailService.list")(function* (input: EmailListInput) {
+    yield* load;
+    const tagId = input.tagId;
+    if (tagId !== undefined && !preferences.get().tags.some((tag) => tag.id === tagId))
+      return { threads: [], next: null } satisfies EmailListPage;
+    const access = yield* requireAccess(input.accountId);
+    const first = input.query === undefined && input.before === undefined;
+    const page = first
+      ? yield* sync.page({
+          accountId: input.accountId,
+          folderPath: input.folderPath,
+          ...(input.tagId === undefined ? {} : { tagId: input.tagId }),
+          ...(input.flag === undefined ? {} : { flag: input.flag }),
+        })
+      : yield* withSession(input.accountId, (session) =>
+          Effect.andThen(
+            knownFolders(session, input.accountId, [input.folderPath]),
+            listMessages(
+              session,
+              { accountId: input.accountId, folderPath: input.folderPath },
+              { query: input.query, before: input.before, tagId: input.tagId, flag: input.flag },
+              listings,
+            ),
+          ),
+        );
+    const threads = summarizeThreads(
+      input.accountId,
+      input.folderPath,
+      access.account,
+      page.messages,
+      preferences.get().tags,
+    );
+    return { threads: threads.slice(0, EMAIL_LIMITS.page), next: page.next } satisfies EmailListPage;
+  });
+
+  const thread = Effect.fn("EmailService.thread")(function* (input: EmailThreadInput) {
+    yield* load;
+    return yield* withSession(input.accountId, (session, access) =>
+      Effect.gen(function* () {
+        const folders = yield* knownFolders(
+          session,
+          input.accountId,
+          input.refs.map((ref) => ref.folderPath),
+        );
+        const sent = folderWithRole(folders, "sent")?.path ?? null;
+        return yield* readThread(session, access.account, input.refs, sent, messages);
+      }),
+    );
+  });
+
+  function changePreferences(
+    run: (current: EmailPreferences) => PreferenceChange,
+  ): Effect.Effect<EmailApplyResult, EmailError> {
+    return Effect.gen(function* () {
+      const holder: { outcome: PreferenceChange | null } = { outcome: null };
+      yield* preferences.update((current) => {
+        const outcome = run(current);
+        holder.outcome = outcome;
+        return outcome.ok ? outcome.preferences : current;
+      });
+      const result = holder.outcome;
+      if (!result) return { ok: false, error: "server" } satisfies EmailApplyResult;
+      if (!result.ok) return failed(result.error) satisfies EmailApplyResult;
+      yield* changed;
+      return { ok: true, id: result.id, refs: [] } satisfies EmailApplyResult;
+    });
+  }
+
+  function touched(
+    accountId: string,
+    paths: readonly string[] | null,
+    refs: readonly EmailMessageRef[],
+  ): Effect.Effect<void> {
+    return Effect.sync(() => {
+      sync.edited(accountId, paths === null ? null : [...new Set([...paths, ...refs.map((ref) => ref.folderPath)])]);
+      options.onChanged();
+    });
+  }
+
+  function refPaths(refs: readonly EmailMessageRef[]): string[] {
+    return refs.map((ref) => ref.folderPath);
+  }
+
+  function rolePath(accountId: string, roles: readonly EmailFolderRole[]): string | null {
+    const list = sync.cachedFolders(accountId);
+    if (!list) return null;
+    for (const role of roles) {
+      const found = folderWithRole(list, role);
+      if (found) return found.path;
+    }
+    return null;
+  }
+
+  function mailChange(
+    accountId: string,
+    paths: readonly string[] | null,
+    operation: (session: ImapSession) => Effect.Effect<MessageChangeResult, EmailError>,
+  ): Effect.Effect<EmailApplyResult, EmailError> {
+    return Effect.gen(function* () {
+      const outcome = yield* Effect.result(withSession(accountId, operation));
+      if (Result.isFailure(outcome)) {
+        yield* touched(accountId, paths, []);
+        return failed(outcome.failure) satisfies EmailApplyResult;
+      }
+      yield* touched(accountId, paths, outcome.success.refs);
+      return { ok: true, id: outcome.success.id, refs: outcome.success.refs } satisfies EmailApplyResult;
+    });
+  }
+
+  const moveToRole = Effect.fn("EmailService.moveToRole")(function* (
+    session: ImapSession,
+    accountId: string,
+    refs: readonly EmailMessageRef[],
+    role: "archive" | "trash",
+  ) {
+    const folders = yield* knownFolders(
+      session,
+      accountId,
+      refs.map((ref) => ref.folderPath),
+    );
+    if (role === "trash") {
+      const trash = folderWithRole(folders, "trash");
+      if (!trash) return yield* emailError("missing");
+      return yield* moveMessages(session, folders, refs, trash.path);
+    }
+    const target = yield* archiveFolder(session, folders);
+    const current = target.created ? yield* folderList(session, accountId, true) : folders;
+    return yield* moveMessages(session, current, refs, target.path);
+  });
+
+  const ruleChange = Effect.fn("EmailService.ruleChange")(function* (
+    accountId: string,
+    address: string,
+    folderPath: string | null,
+  ) {
+    if (!accounts.get(accountId)) return { ok: false, error: "missing" } satisfies EmailApplyResult;
+    const folders =
+      folderPath === null
+        ? Result.succeed<FolderList | null>(null)
+        : yield* Effect.result(withSession(accountId, (session) => knownFolders(session, accountId, [folderPath])));
+    if (Result.isFailure(folders)) return failed(folders.failure) satisfies EmailApplyResult;
+    return yield* changePreferences((current) => setRule(current, folders.success, accountId, address, folderPath));
+  });
+
+  const iconChange = Effect.fn("EmailService.iconChange")(function* (
+    accountId: string,
+    path: string,
+    icon: string | null,
+  ) {
+    if (!accounts.get(accountId)) return { ok: false, error: "missing" } satisfies EmailApplyResult;
+    const folders = yield* Effect.result(withSession(accountId, (session) => folderList(session, accountId, true)));
+    if (Result.isFailure(folders)) return failed(folders.failure) satisfies EmailApplyResult;
+    return yield* changePreferences((current) => setFolderIcon(current, folders.success, accountId, path, icon));
+  });
+
+  const folderChange = Effect.fn("EmailService.folderChange")(function* (
+    accountId: string,
+    operation: (session: ImapSession, folders: FolderList) => Effect.Effect<MessageChangeResult, EmailError>,
+    rules: ((current: EmailPreferences, folders: FolderList) => EmailPreferences) | null,
+  ) {
+    let folders: FolderList | null = null;
+    const result = yield* mailChange(accountId, null, (session) =>
+      Effect.gen(function* () {
+        const listed = yield* folderList(session, accountId, true);
+        folders = listed;
+        const outcome = yield* operation(session, listed);
+        yield* folderList(session, accountId, true).pipe(Effect.ignore);
+        return outcome;
+      }),
+    );
+    const known: FolderList | null = folders;
+    if (result.ok && rules && known) {
+      const list = known;
+      yield* preferences.update((current) => rules(current, list));
+    }
+    return result;
+  });
+
+  const apply = Effect.fn("EmailService.apply")(function* (change: EmailChange) {
+    yield* load;
+    switch (change.kind) {
+      case "flags":
+        return yield* mailChange(change.accountId, refPaths(change.refs), (session) =>
+          Effect.gen(function* () {
+            yield* knownFolders(
+              session,
+              change.accountId,
+              change.refs.map((ref) => ref.folderPath),
+            );
+            return yield* setFlags(session, change.refs, change);
+          }),
+        );
+      case "tags":
+        return yield* mailChange(change.accountId, refPaths(change.refs), (session) =>
+          Effect.gen(function* () {
+            yield* knownFolders(
+              session,
+              change.accountId,
+              change.refs.map((ref) => ref.folderPath),
+            );
+            return yield* setKeywords(session, change.refs, preferences.get().tags, change.add, change.remove);
+          }),
+        );
+      case "move":
+        return yield* mailChange(change.accountId, [...refPaths(change.refs), change.to], (session) =>
+          Effect.gen(function* () {
+            const folders = yield* knownFolders(session, change.accountId, [
+              ...change.refs.map((ref) => ref.folderPath),
+              change.to,
+            ]);
+            return yield* moveMessages(session, folders, change.refs, change.to);
+          }),
+        );
+      case "archive":
+      case "trash": {
+        const target = rolePath(change.accountId, change.kind === "trash" ? ["trash"] : ["archive", "all"]);
+        return yield* mailChange(
+          change.accountId,
+          target === null ? null : [...refPaths(change.refs), target],
+          (session) => moveToRole(session, change.accountId, change.refs, change.kind),
+        );
+      }
+      case "folder-create":
+        return yield* folderChange(
+          change.accountId,
+          (session, folders) => createFolder(session, folders, change.parentPath, change.name),
+          null,
+        );
+      case "folder-rename": {
+        let renamed: { from: string; to: string } | null = null;
+        return yield* folderChange(
+          change.accountId,
+          (session, folders) =>
+            Effect.tap(renameFolder(session, folders, change.path, change.name), (result) =>
+              Effect.sync(() => {
+                renamed = { from: result.from, to: result.to };
+              }),
+            ),
+          (current, folders) => {
+            const moved: { from: string; to: string } | null = renamed;
+            return moved
+              ? {
+                  ...current,
+                  rules: rulesAfterRename(current.rules, change.accountId, moved.from, moved.to, folders.delimiter),
+                  icons: iconsAfterRename(current.icons, change.accountId, moved.from, moved.to, folders.delimiter),
+                }
+              : current;
+          },
+        );
+      }
+      case "folder-delete":
+        return yield* folderChange(
+          change.accountId,
+          (session, folders) => deleteFolder(session, folders, change.path),
+          (current, folders) => ({
+            ...current,
+            rules: rulesAfterDelete(current.rules, change.accountId, change.path, folders.delimiter),
+            icons: iconsAfterDelete(current.icons, change.accountId, change.path, folders.delimiter),
+          }),
+        );
+      case "folder-icon":
+        return yield* iconChange(change.accountId, change.path, change.icon);
+      case "folder-read":
+        return yield* mailChange(change.accountId, [change.path], (session) =>
+          Effect.gen(function* () {
+            yield* knownFolders(session, change.accountId, [change.path]);
+            return yield* markFolderRead(session, change.path);
+          }),
+        );
+      case "tag-create":
+        return yield* changePreferences((current) => createTag(current, change.name, change.hue));
+      case "tag-update":
+        return yield* changePreferences((current) =>
+          updateTag(current, change.tagId, {
+            ...(change.name === undefined ? {} : { name: change.name }),
+            ...(change.hue === undefined ? {} : { hue: change.hue }),
+          }),
+        );
+      case "tag-delete":
+        return yield* changePreferences((current) => deleteTag(current, change.tagId));
+      case "rule-set":
+        return yield* ruleChange(change.accountId, change.address, change.folderPath);
+    }
+  });
+
+  const deliver = Effect.fn("EmailService.deliver")(function* (access: MailAccess, input: EmailSendInput) {
+    const accountId = access.account.id;
+    const replyTo = input.replyTo;
+    const reply = replyTo ? yield* withSession(accountId, (session) => replyHeaders(session, replyTo)) : null;
+    const message = yield* composeMessage(access.account, input, reply);
+    yield* track(accountId, smtp.send(access, message));
+    if (access.account.savesSent && !replyTo) return;
+    const followUp = withSession(accountId, (session) =>
+      Effect.gen(function* () {
+        if (!access.account.savesSent) {
+          const folders = yield* folderList(session, accountId, false);
+          const sent = yield* sentFolder(session, folders);
+          if (sent.created) yield* folderList(session, accountId, true);
+          yield* appendSent(session, sent.path, message.raw);
+        }
+        if (replyTo) yield* markAnswered(session, replyTo);
+      }),
+    );
+    const sentPath = rolePath(accountId, ["sent"]);
+    const paths = sentPath === null ? null : [sentPath, ...(replyTo ? [replyTo.folderPath] : [])];
+    yield* Effect.forkIn(followUp.pipe(Effect.ignore, Effect.andThen(touched(accountId, paths, []))), background);
+  });
+
+  const send = Effect.fn("EmailService.send")(function* (input: EmailSendInput) {
+    yield* load;
+    const access = yield* Effect.result(requireAccess(input.accountId));
+    if (Result.isFailure(access)) return failed(access.failure) satisfies EmailSendResult;
+    if (!canSendFromEmailAddress(access.success.account, input.from))
+      return { ok: false, error: "missing" } satisfies EmailSendResult;
+    const sent = yield* Effect.result(deliver(access.success, input));
+    if (Result.isFailure(sent)) return failed(sent.failure) satisfies EmailSendResult;
+    const sentPath = rolePath(input.accountId, ["sent"]);
+    yield* touched(input.accountId, sentPath === null ? [] : [sentPath], []);
+    return { ok: true } satisfies EmailSendResult;
+  });
+
+  const whileEnabled = Effect.andThen(load, () =>
+    preferences.get().enabled ? Effect.void : Effect.fail(emailError("missing")),
+  );
+
+  function gated<I extends unknown[], A>(
+    operation: (...input: I) => Effect.Effect<A, EmailError>,
+  ): (...input: I) => Effect.Effect<A, EmailError> {
+    return (...input) => Effect.andThen(whileEnabled, operation(...input));
+  }
+
+  return {
+    settings,
+    setSettings,
+    overview: gated(overview),
+    detect: gated((input: EmailDetectInput) => detectEmailSettings(input)),
+    addAccount: gated(addAccount),
+    updateAccount: gated(updateAccount),
+    removeAccount: gated(removeAccount),
+    list: gated(list),
+    thread: gated(thread),
+    apply: gated(apply),
+    send: gated(send),
+    enhance: gated((input: EmailEnhanceInput) => enhanceDictation(options.generateText, input)),
+    start: () => {
+      const unscanned = Effect.suspend(() =>
+        detectAliasesLater(
+          accounts
+            .list()
+            .filter((entry) => !entry.account.aliasesFound)
+            .map((entry) => entry.account.id),
+        ),
+      );
+      Effect.runFork(load.pipe(Effect.andThen(restartWatcher()), Effect.andThen(unscanned), Effect.ignore));
+    },
+    dispose: () =>
+      Effect.runPromise(
+        Effect.suspend(() => {
+          disposed = true;
+          listings.clear();
+          messages.clear();
+          return Effect.andThen(sync.flush(), Scope.close(background, Exit.void)).pipe(
+            Effect.andThen(
+              Effect.all([watcher.stop(), pool.closeAll(), smtp.closeAll()], {
+                concurrency: "unbounded",
+                discard: true,
+              }),
+            ),
+          );
+        }),
+      ),
+  };
+}

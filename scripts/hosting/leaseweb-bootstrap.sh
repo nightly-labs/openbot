@@ -77,6 +77,7 @@ user=$(</opt/OpenBot/hosted/service-user)
 uid=$(id -u "$user")
 # The DHCP servers of the current leases of systemd-networkd. None before the network starts.
 routers=$(sed -n 's/^SERVER_ADDRESS=//p' /run/systemd/netif/leases/* 2>/dev/null | sort -u | paste -sd, - || true)
+[ -n "$routers" ] || [ -s "$STATE" ] || routers=$(ip -4 route show default 2>/dev/null | awk '{ print $3 }' | sort -u | paste -sd, - || true)
 valid='^([0-9]{1,3}\.){3}[0-9]{1,3}(,([0-9]{1,3}\.){3}[0-9]{1,3})*$'
 if [[ $routers =~ $valid ]]; then
   if [ "$routers" != "$(cat "$STATE" 2>/dev/null || true)" ]; then

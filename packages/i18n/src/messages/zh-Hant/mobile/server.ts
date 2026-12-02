@@ -110,6 +110,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "等待付款",
   "mobile.server.hosted.state.setup": "正在配置",
   "mobile.server.hosted.state.restoring": "正在恢復資料",
+  "mobile.server.hosted.state.moving": "正在遷移",
   "mobile.server.hosted.state.starting": "正在啟動",
   "mobile.server.hosted.state.running": "執行中",
   "mobile.server.hosted.state.stopped": "已停止",
