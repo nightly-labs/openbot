@@ -732,7 +732,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           ),
         sessionUpdate: (params) => this.#sessionUpdate(params),
         createElicitation: (params) => runCauseEffect(this.#createElicitation(params)),
-        extMethod: (method, params) => runCauseEffect(this.#requestUserInput(method, params)),
+        extMethod: (method, params) =>
+          runCauseEffect(
+            method.replace(/^_/u, "") === this.#flavor.mcpElicitationMethod
+              ? this.#requestMcpElicitation(params)
+              : this.#requestUserInput(method, params),
+          ),
         extNotification: (method, params) => this.#extNotification(method, params),
       }),
     });
@@ -3015,6 +3020,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.failureCause = "unknown";
         turn.providerError = sourceText("error.provider.acpToolsNotLoaded", { provider: this.#label });
         thread.needsResume = true;
+        logger.warn("An ACP agent ran a message without OpenBot's tools.", {
+          provider: this.provider,
+          version: this.#initialization?.agentInfo?.version ?? null,
+          listed: thread.mcpListed,
+          dropped: thread.mcpDropped,
+          bridge: thread.mcp.trace(thread.mcpSentAt),
+        });
       }
       const textToolCallFailure =
         !turn.providerError && !turn.stopped && !turn.answerOptional && response.stopReason === "end_turn"
@@ -5167,6 +5179,51 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         Object.fromEntries(asked.map(({ id }) => [id, getArray(answers[id], "answers").filter(isString)])),
       );
     });
+  });
+
+  readonly #requestMcpElicitation = Effect.fn("AcpAgentClient.requestMcpElicitation")(function* (
+    this: AcpAgentClient,
+    params: DynamicRecord,
+  ): Effect.fn.Return<DynamicRecord, ProviderClientOperationError> {
+    const sessionId = getString(params, "sessionId") ?? [...this.#threads.ids()][0];
+    if (sessionId && this.#historyReplays.has(sessionId)) return { outcome: "cancel" };
+    const turn = sessionId ? this.#threads.get(sessionId)?.activeTurn : undefined;
+    const serverName = getString(params, "serverName");
+    const openServerCalls =
+      sessionId && turn && serverName
+        ? [...turn.toolItems]
+            .filter(([, item]) => isString(item.name) && item.name.startsWith(`${serverName}__`))
+            .map(([toolCallId]) => toolCallKey(sessionId, toolCallId))
+        : [];
+    const serverToolCalls = openServerCalls.length === 1 ? openServerCalls : [];
+    const stoppedWaiting = new AbortController();
+    const toolCallEnded = new AbortController();
+    toolCallEnded.signal.addEventListener("abort", () => stoppedWaiting.abort(), { once: true });
+    for (const call of serverToolCalls) this.#openQuestionToolCalls.set(call, toolCallEnded);
+    const result = yield* this.#waitForUser(
+      turn,
+      this.#serverRequests.call(
+        "mcpServer/elicitation/request",
+        { ...params, threadId: sessionId, turnId: turn?.id ?? randomUUID() },
+        turn ? AbortSignal.any([turn.stop.signal, stoppedWaiting.signal]) : stoppedWaiting.signal,
+      ),
+    ).pipe(
+      toProviderClientOperationError,
+      Effect.catchIf(
+        () => turn?.stopped === true || stoppedWaiting.signal.aborted,
+        () => Effect.succeed(null),
+      ),
+      Effect.ensuring(
+        Effect.sync(() => {
+          for (const call of serverToolCalls)
+            if (this.#openQuestionToolCalls.get(call) === toolCallEnded) this.#openQuestionToolCalls.delete(call);
+        }),
+      ),
+    );
+    const action = getString(result, "action");
+    const content = getRecord(result, "content");
+    if (action === "accept") return content ? { outcome: action, content } : { outcome: action };
+    return { outcome: action === "decline" ? action : "cancel" };
   });
 
   readonly #createElicitation = Effect.fn("AcpAgentClient.createElicitation")(function* (

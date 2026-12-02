@@ -90,6 +90,7 @@ export const messages = {
   "agentSettings.backupModels.ask": "Vragen voor overschakelen",
   "agentSettings.backupModels.order": "Volgorde",
   "agentSettings.backupModels.listLabel": "Reservemodellen, op volgorde",
+  "agentSettings.backupModels.position": "Reservemodel {position}",
   "agentSettings.backupModels.empty": "Geen volgorde ingesteld. {name} biedt elk beschikbaar model aan.",
   "agentSettings.backupModels.add": "Reservemodel toevoegen",
   "agentSettings.backupModels.moveUp": "{model} omhoog",

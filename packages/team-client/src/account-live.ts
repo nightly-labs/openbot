@@ -13,6 +13,7 @@ import {
   decodeAccountLivePresence,
   decodeAccountLiveTicketReply,
   encodeAccountLiveTicketRequest,
+  isAccountLiveSignInRequests,
 } from "@openbot/contracts/account-live";
 import { decodeRemoteSessionTicket, type RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 
@@ -42,6 +43,7 @@ export interface AccountLiveClientOptions {
   readonly changed: (topics: ReadonlySet<AccountLiveTopic>, bookmark: string | null) => void;
   readonly liveChanged?: (live: boolean) => void;
   readonly presence?: (presence: AccountLivePresence) => void;
+  readonly signInRequests?: () => void;
 }
 
 export interface AccountLiveClient {
@@ -221,6 +223,10 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
       receivedPresence(presence);
       return;
     }
+    if (isAccountLiveSignInRequests(data)) {
+      options.signInRequests?.();
+      return;
+    }
     const message = decodeAccountLiveMessage(data);
     if (!message) return;
     if (message.type === "state") {
@@ -229,6 +235,7 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
       features = new Set(message.features);
       failures = 0;
       setLive(true);
+      options.signInRequests?.();
       if (previous !== null && previous !== message.version) options.changed(ALL_TOPICS, null);
       return;
     }
