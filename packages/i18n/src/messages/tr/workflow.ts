@@ -285,6 +285,8 @@ export const messages = {
   "workflow.check.title": "Kontrol",
   "workflow.check.placeholder": "priority = high and count > 2",
   "workflow.check.fields": "Alanlar: {names}",
+  "workflow.check.noFields": "Önceki adıma yanıt alanları ekleyin. Sonra değerlerini burada kontrol edin.",
+  "workflow.check.offer": "Tam değerleri kontrol et",
   "workflow.names.title": "Önceki adımlardaki alanlar",
   "workflow.names.insert": "Alan ekle",
   "workflow.names.source": "{step} · {detail}",

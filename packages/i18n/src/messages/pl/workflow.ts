@@ -311,6 +311,8 @@ export const messages = {
   "workflow.check.title": "Sprawdzenie",
   "workflow.check.placeholder": "priority = high and count > 2",
   "workflow.check.fields": "Pola: {names}",
+  "workflow.check.noFields": "Dodaj pola odpowiedzi do poprzedniego kroku. Potem sprawdź tutaj ich wartości.",
+  "workflow.check.offer": "Sprawdź dokładne wartości",
   "workflow.names.title": "Pola z wcześniejszych kroków",
   "workflow.names.insert": "Wstaw pole",
   "workflow.names.source": "{step} · {detail}",

@@ -275,6 +275,8 @@ export const messages = {
   "workflow.check.title": "Controle",
   "workflow.check.placeholder": "priority = high and count > 2",
   "workflow.check.fields": "Velden: {names}",
+  "workflow.check.noFields": "Voeg antwoordvelden toe aan de stap hiervoor. Controleer daarna hier hun waarden.",
+  "workflow.check.offer": "Exacte waarden controleren",
   "workflow.names.title": "Velden uit eerdere stappen",
   "workflow.names.insert": "Veld invoegen",
   "workflow.names.source": "{step} · {detail}",

@@ -282,6 +282,8 @@ export const messages = {
   "workflow.check.title": "检查",
   "workflow.check.placeholder": "priority = high and count > 2",
   "workflow.check.fields": "字段：{names}",
+  "workflow.check.noFields": "请先在上一步添加回答字段，然后在这里检查它们的值。",
+  "workflow.check.offer": "检查确切值",
   "workflow.names.title": "前面步骤的字段",
   "workflow.names.insert": "插入字段",
   "workflow.names.source": "{step} · {detail}",

@@ -285,6 +285,8 @@ export const messages = {
   "workflow.check.title": "Comprobación",
   "workflow.check.placeholder": "priority = high and count > 2",
   "workflow.check.fields": "Campos: {names}",
+  "workflow.check.noFields": "Añade campos de respuesta al paso anterior. Luego comprueba sus valores aquí.",
+  "workflow.check.offer": "Comprobar valores exactos",
   "workflow.names.title": "Campos de pasos anteriores",
   "workflow.names.insert": "Insertar campo",
   "workflow.names.source": "{step} · {detail}",

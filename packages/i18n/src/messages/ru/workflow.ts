@@ -312,6 +312,8 @@ export const messages = {
   "workflow.check.title": "Проверка",
   "workflow.check.placeholder": "priority = high and count > 2",
   "workflow.check.fields": "Поля: {names}",
+  "workflow.check.noFields": "Добавьте поля ответа к предыдущему шагу. Затем проверьте здесь их значения.",
+  "workflow.check.offer": "Проверить точные значения",
   "workflow.names.title": "Поля из предыдущих шагов",
   "workflow.names.insert": "Вставить поле",
   "workflow.names.source": "{step} · {detail}",

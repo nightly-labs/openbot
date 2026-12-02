@@ -280,6 +280,8 @@ export const messages = {
   "workflow.check.title": "ตรวจสอบ",
   "workflow.check.placeholder": "priority = high and count > 2",
   "workflow.check.fields": "ฟิลด์: {names}",
+  "workflow.check.noFields": "เพิ่มฟิลด์คำตอบให้ขั้นตอนก่อนหน้านี้ แล้วตรวจค่าของฟิลด์ที่นี่",
+  "workflow.check.offer": "ตรวจค่าที่ตรงกัน",
   "workflow.names.title": "ฟิลด์จากขั้นตอนก่อนหน้า",
   "workflow.names.insert": "แทรกฟิลด์",
   "workflow.names.source": "{step} · {detail}",
