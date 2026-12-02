@@ -1,6 +1,7 @@
 import { AGENT_INSTRUCTION_FILE_NAMES } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import {
+  COMPACTION_LANGUAGE_REMINDER,
   type InstructionsFileText,
   instructionsFileUpdate,
   MEMORY_OFF_UPDATE,
@@ -26,6 +27,7 @@ export class TurnContext {
   readonly #styleReminders = new Set<string>();
   readonly #memoryOff = new Set<string>();
   readonly #stopNotes = new Map<string, string>();
+  readonly #compacted = new Set<string>();
 
   set(threadId: string, params: unknown, resume: boolean): void {
     if (isDynamicRecord(params) && params.turnStyleReminder === true) this.#styleReminders.add(threadId);
@@ -81,9 +83,13 @@ export class TurnContext {
           file ? instructionsFileUpdate(file.delivered, file.current) : null,
           logins ? savedLoginsUpdate(logins.delivered, logins.current) : null,
           this.#styleReminders.has(threadId) ? NATURAL_TURN_REMINDER : null,
+          this.#compacted.has(threadId) ? COMPACTION_LANGUAGE_REMINDER : null,
         ].filter((block): block is string => block !== null);
     if (memory) memory.delivered = command ? null : memory.current;
-    if (!command) this.#memoryOff.delete(threadId);
+    if (!command) {
+      this.#memoryOff.delete(threadId);
+      this.#compacted.delete(threadId);
+    }
     if (teammates) teammates.delivered = command ? undefined : teammates.current;
     if (file) file.delivered = command ? undefined : file.current;
     if (logins) logins.delivered = command ? undefined : logins.current;
@@ -101,6 +107,11 @@ export class TurnContext {
     if (logins) logins.delivered = undefined;
   }
 
+  noteCompaction(threadId: string): void {
+    this.resend(threadId);
+    this.#compacted.add(threadId);
+  }
+
   forget(threadId: string): void {
     this.#memories.delete(threadId);
     this.#teammates.delete(threadId);
@@ -109,6 +120,7 @@ export class TurnContext {
     this.#styleReminders.delete(threadId);
     this.#memoryOff.delete(threadId);
     this.#stopNotes.delete(threadId);
+    this.#compacted.delete(threadId);
   }
 }
 
