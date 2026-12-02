@@ -1,7 +1,11 @@
 import {
+  type BillingPlanChangePreview,
+  type BillingPlanChangeRequest,
+  type BillingPlanMoveRequest,
   type BillingPortalRequest,
   type BillingState,
   type BillingStorageRequest,
+  parseBillingPlanChangePreview,
   parseBillingSessionUrl,
   parseBillingState,
 } from "@openbot/contracts/billing";
@@ -39,6 +43,18 @@ export class BillingDesktopService {
     return buyBillingStorage(request).pipe(Effect.provide(this.#platform));
   }
 
+  previewPlanChange(request: BillingPlanChangeRequest): Effect.Effect<BillingPlanChangePreview, AccountServiceFailure> {
+    return previewBillingPlanChange(request).pipe(Effect.provide(this.#platform));
+  }
+
+  changePlan(request: BillingPlanChangeRequest): Effect.Effect<BillingState, AccountServiceFailure> {
+    return changeBillingPlan(request).pipe(Effect.provide(this.#platform));
+  }
+
+  requestPlanMove(request: BillingPlanMoveRequest): Effect.Effect<BillingState, AccountServiceFailure> {
+    return requestBillingPlanMove(request).pipe(Effect.provide(this.#platform));
+  }
+
   getDetails(): Effect.Effect<BillingDetails, AccountServiceFailure> {
     return readBillingDetails().pipe(Effect.provide(this.#platform));
   }
@@ -72,6 +88,35 @@ const buyBillingStorage = Effect.fn("BillingDesktop.buyStorage")(function* (requ
   );
 });
 
+const previewBillingPlanChange = Effect.fn("BillingDesktop.previewPlanChange")(function* (
+  request: BillingPlanChangeRequest,
+) {
+  const platform = yield* AccountServicePlatform;
+  return yield* platform.request(
+    "/v1/me/billing/plan/preview",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) },
+    decodePlanChangePreview,
+  );
+});
+
+const changeBillingPlan = Effect.fn("BillingDesktop.changePlan")(function* (request: BillingPlanChangeRequest) {
+  const platform = yield* AccountServicePlatform;
+  return yield* platform.request(
+    "/v1/me/billing/plan/",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) },
+    decodeBillingState,
+  );
+});
+
+const requestBillingPlanMove = Effect.fn("BillingDesktop.requestPlanMove")(function* (request: BillingPlanMoveRequest) {
+  const platform = yield* AccountServicePlatform;
+  return yield* platform.request(
+    "/v1/me/billing/plan/move",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) },
+    decodeBillingState,
+  );
+});
+
 const BILLING_DETAILS_SAVE_TIMEOUT_MS = 30_000;
 
 const readBillingDetails = Effect.fn("BillingDesktop.getDetails")(function* () {
@@ -99,6 +144,12 @@ function decodeBillingState(value: unknown): BillingState {
   const state = parseBillingState(value);
   if (!state) throw new Error(sourceText("error.billing.invalidResponse"));
   return state;
+}
+
+function decodePlanChangePreview(value: unknown): BillingPlanChangePreview {
+  const preview = parseBillingPlanChangePreview(value);
+  if (!preview) throw new Error(sourceText("error.billing.invalidResponse"));
+  return preview;
 }
 
 function decodeSessionUrl(value: unknown): string {

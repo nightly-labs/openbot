@@ -254,6 +254,9 @@ import { Route as V1MarketplaceAgentsAgentIdCardRouteImport } from './routes/v1/
 import { Route as V1MarketplaceAgentsAgentIdInstallRouteImport } from './routes/v1/marketplace/agents/$agentId/install'
 import { Route as V1MarketplaceAgentsAgentIdListingRouteImport } from './routes/v1/marketplace/agents/$agentId/listing'
 import { Route as V1MarketplaceAgentsAdminSubmissionsRouteImport } from './routes/v1/marketplace/agents/admin/submissions'
+import { Route as V1MeBillingPlanIndexRouteImport } from './routes/v1/me/billing/plan/index'
+import { Route as V1MeBillingPlanMoveRouteImport } from './routes/v1/me/billing/plan/move'
+import { Route as V1MeBillingPlanPreviewRouteImport } from './routes/v1/me/billing/plan/preview'
 import { Route as V1MediaJobsJobIdIndexRouteImport } from './routes/v1/media/jobs/$jobId/index'
 import { Route as V1SitesAdminSiteIdBlockRouteImport } from './routes/v1/sites/admin/$siteId/block'
 import { Route as V1SitesUploadsUploadIdActivateRouteImport } from './routes/v1/sites/uploads/$uploadId/activate'
@@ -1567,6 +1570,21 @@ const V1MarketplaceAgentsAdminSubmissionsRoute =
     path: '/v1/marketplace/agents/admin/submissions',
     getParentRoute: () => rootRouteImport,
   } as any)
+const V1MeBillingPlanIndexRoute = V1MeBillingPlanIndexRouteImport.update({
+  id: '/billing/plan/',
+  path: '/billing/plan/',
+  getParentRoute: () => V1MeRoute,
+} as any)
+const V1MeBillingPlanMoveRoute = V1MeBillingPlanMoveRouteImport.update({
+  id: '/billing/plan/move',
+  path: '/billing/plan/move',
+  getParentRoute: () => V1MeRoute,
+} as any)
+const V1MeBillingPlanPreviewRoute = V1MeBillingPlanPreviewRouteImport.update({
+  id: '/billing/plan/preview',
+  path: '/billing/plan/preview',
+  getParentRoute: () => V1MeRoute,
+} as any)
 const V1MediaJobsJobIdIndexRoute = V1MediaJobsJobIdIndexRouteImport.update({
   id: '/v1/media/jobs/$jobId/',
   path: '/v1/media/jobs/$jobId/',
@@ -2179,6 +2197,8 @@ export interface FileRoutesByFullPath {
   '/v1/marketplace/agents/$agentId/install': typeof V1MarketplaceAgentsAgentIdInstallRoute
   '/v1/marketplace/agents/$agentId/listing': typeof V1MarketplaceAgentsAgentIdListingRoute
   '/v1/marketplace/agents/admin/submissions': typeof V1MarketplaceAgentsAdminSubmissionsRouteWithChildren
+  '/v1/me/billing/plan/move': typeof V1MeBillingPlanMoveRoute
+  '/v1/me/billing/plan/preview': typeof V1MeBillingPlanPreviewRoute
   '/v1/sites/admin/$siteId/block': typeof V1SitesAdminSiteIdBlockRoute
   '/v1/sites/uploads/$uploadId/activate': typeof V1SitesUploadsUploadIdActivateRoute
   '/v1/sites/uploads/$uploadId/file': typeof V1SitesUploadsUploadIdFileRoute
@@ -2226,6 +2246,7 @@ export interface FileRoutesByFullPath {
   '/v2/remote/sessions/$sessionId/end': typeof V2RemoteSessionsSessionIdEndRoute
   '/v2/remote/sessions/$sessionId/ticket': typeof V2RemoteSessionsSessionIdTicketRoute
   '/v2/remote/watch/sessions/$watchSessionId': typeof V2RemoteWatchSessionsWatchSessionIdRoute
+  '/v1/me/billing/plan/': typeof V1MeBillingPlanIndexRoute
   '/v1/media/jobs/$jobId/': typeof V1MediaJobsJobIdIndexRoute
   '/v2/hosting/servers/$serverId/': typeof V2HostingServersServerIdIndexRoute
   '/v2/remote/hosts/$hostId/': typeof V2RemoteHostsHostIdIndexRoute
@@ -2484,6 +2505,8 @@ export interface FileRoutesByTo {
   '/v1/marketplace/agents/$agentId/install': typeof V1MarketplaceAgentsAgentIdInstallRoute
   '/v1/marketplace/agents/$agentId/listing': typeof V1MarketplaceAgentsAgentIdListingRoute
   '/v1/marketplace/agents/admin/submissions': typeof V1MarketplaceAgentsAdminSubmissionsRouteWithChildren
+  '/v1/me/billing/plan/move': typeof V1MeBillingPlanMoveRoute
+  '/v1/me/billing/plan/preview': typeof V1MeBillingPlanPreviewRoute
   '/v1/sites/admin/$siteId/block': typeof V1SitesAdminSiteIdBlockRoute
   '/v1/sites/uploads/$uploadId/activate': typeof V1SitesUploadsUploadIdActivateRoute
   '/v1/sites/uploads/$uploadId/file': typeof V1SitesUploadsUploadIdFileRoute
@@ -2531,6 +2554,7 @@ export interface FileRoutesByTo {
   '/v2/remote/sessions/$sessionId/end': typeof V2RemoteSessionsSessionIdEndRoute
   '/v2/remote/sessions/$sessionId/ticket': typeof V2RemoteSessionsSessionIdTicketRoute
   '/v2/remote/watch/sessions/$watchSessionId': typeof V2RemoteWatchSessionsWatchSessionIdRoute
+  '/v1/me/billing/plan': typeof V1MeBillingPlanIndexRoute
   '/v1/media/jobs/$jobId': typeof V1MediaJobsJobIdIndexRoute
   '/v2/hosting/servers/$serverId': typeof V2HostingServersServerIdIndexRoute
   '/v2/remote/hosts/$hostId': typeof V2RemoteHostsHostIdIndexRoute
@@ -2794,6 +2818,8 @@ export interface FileRoutesById {
   '/v1/marketplace/agents/$agentId/install': typeof V1MarketplaceAgentsAgentIdInstallRoute
   '/v1/marketplace/agents/$agentId/listing': typeof V1MarketplaceAgentsAgentIdListingRoute
   '/v1/marketplace/agents/admin/submissions': typeof V1MarketplaceAgentsAdminSubmissionsRouteWithChildren
+  '/v1/me/billing/plan/move': typeof V1MeBillingPlanMoveRoute
+  '/v1/me/billing/plan/preview': typeof V1MeBillingPlanPreviewRoute
   '/v1/sites/admin/$siteId/block': typeof V1SitesAdminSiteIdBlockRoute
   '/v1/sites/uploads/$uploadId/activate': typeof V1SitesUploadsUploadIdActivateRoute
   '/v1/sites/uploads/$uploadId/file': typeof V1SitesUploadsUploadIdFileRoute
@@ -2841,6 +2867,7 @@ export interface FileRoutesById {
   '/v2/remote/sessions/$sessionId/end': typeof V2RemoteSessionsSessionIdEndRoute
   '/v2/remote/sessions/$sessionId/ticket': typeof V2RemoteSessionsSessionIdTicketRoute
   '/v2/remote/watch/sessions/$watchSessionId': typeof V2RemoteWatchSessionsWatchSessionIdRoute
+  '/v1/me/billing/plan/': typeof V1MeBillingPlanIndexRoute
   '/v1/media/jobs/$jobId/': typeof V1MediaJobsJobIdIndexRoute
   '/v2/hosting/servers/$serverId/': typeof V2HostingServersServerIdIndexRoute
   '/v2/remote/hosts/$hostId/': typeof V2RemoteHostsHostIdIndexRoute
@@ -3101,6 +3128,8 @@ export interface FileRouteTypes {
     | '/v1/marketplace/agents/$agentId/install'
     | '/v1/marketplace/agents/$agentId/listing'
     | '/v1/marketplace/agents/admin/submissions'
+    | '/v1/me/billing/plan/move'
+    | '/v1/me/billing/plan/preview'
     | '/v1/sites/admin/$siteId/block'
     | '/v1/sites/uploads/$uploadId/activate'
     | '/v1/sites/uploads/$uploadId/file'
@@ -3148,6 +3177,7 @@ export interface FileRouteTypes {
     | '/v2/remote/sessions/$sessionId/end'
     | '/v2/remote/sessions/$sessionId/ticket'
     | '/v2/remote/watch/sessions/$watchSessionId'
+    | '/v1/me/billing/plan/'
     | '/v1/media/jobs/$jobId/'
     | '/v2/hosting/servers/$serverId/'
     | '/v2/remote/hosts/$hostId/'
@@ -3406,6 +3436,8 @@ export interface FileRouteTypes {
     | '/v1/marketplace/agents/$agentId/install'
     | '/v1/marketplace/agents/$agentId/listing'
     | '/v1/marketplace/agents/admin/submissions'
+    | '/v1/me/billing/plan/move'
+    | '/v1/me/billing/plan/preview'
     | '/v1/sites/admin/$siteId/block'
     | '/v1/sites/uploads/$uploadId/activate'
     | '/v1/sites/uploads/$uploadId/file'
@@ -3453,6 +3485,7 @@ export interface FileRouteTypes {
     | '/v2/remote/sessions/$sessionId/end'
     | '/v2/remote/sessions/$sessionId/ticket'
     | '/v2/remote/watch/sessions/$watchSessionId'
+    | '/v1/me/billing/plan'
     | '/v1/media/jobs/$jobId'
     | '/v2/hosting/servers/$serverId'
     | '/v2/remote/hosts/$hostId'
@@ -3715,6 +3748,8 @@ export interface FileRouteTypes {
     | '/v1/marketplace/agents/$agentId/install'
     | '/v1/marketplace/agents/$agentId/listing'
     | '/v1/marketplace/agents/admin/submissions'
+    | '/v1/me/billing/plan/move'
+    | '/v1/me/billing/plan/preview'
     | '/v1/sites/admin/$siteId/block'
     | '/v1/sites/uploads/$uploadId/activate'
     | '/v1/sites/uploads/$uploadId/file'
@@ -3762,6 +3797,7 @@ export interface FileRouteTypes {
     | '/v2/remote/sessions/$sessionId/end'
     | '/v2/remote/sessions/$sessionId/ticket'
     | '/v2/remote/watch/sessions/$watchSessionId'
+    | '/v1/me/billing/plan/'
     | '/v1/media/jobs/$jobId/'
     | '/v2/hosting/servers/$serverId/'
     | '/v2/remote/hosts/$hostId/'
@@ -5704,6 +5740,27 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V1MarketplaceAgentsAdminSubmissionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v1/me/billing/plan/': {
+      id: '/v1/me/billing/plan/'
+      path: '/billing/plan'
+      fullPath: '/v1/me/billing/plan/'
+      preLoaderRoute: typeof V1MeBillingPlanIndexRouteImport
+      parentRoute: typeof V1MeRoute
+    }
+    '/v1/me/billing/plan/move': {
+      id: '/v1/me/billing/plan/move'
+      path: '/billing/plan/move'
+      fullPath: '/v1/me/billing/plan/move'
+      preLoaderRoute: typeof V1MeBillingPlanMoveRouteImport
+      parentRoute: typeof V1MeRoute
+    }
+    '/v1/me/billing/plan/preview': {
+      id: '/v1/me/billing/plan/preview'
+      path: '/billing/plan/preview'
+      fullPath: '/v1/me/billing/plan/preview'
+      preLoaderRoute: typeof V1MeBillingPlanPreviewRouteImport
+      parentRoute: typeof V1MeRoute
+    }
     '/v1/media/jobs/$jobId/': {
       id: '/v1/media/jobs/$jobId/'
       path: '/v1/media/jobs/$jobId'
@@ -6339,6 +6396,9 @@ interface V1MeRouteChildren {
   V1MeBillingIndexRoute: typeof V1MeBillingIndexRoute
   V1MeCreditsIndexRoute: typeof V1MeCreditsIndexRoute
   V1MeLicenseIndexRoute: typeof V1MeLicenseIndexRoute
+  V1MeBillingPlanMoveRoute: typeof V1MeBillingPlanMoveRoute
+  V1MeBillingPlanPreviewRoute: typeof V1MeBillingPlanPreviewRoute
+  V1MeBillingPlanIndexRoute: typeof V1MeBillingPlanIndexRoute
 }
 
 const V1MeRouteChildren: V1MeRouteChildren = {
@@ -6363,6 +6423,9 @@ const V1MeRouteChildren: V1MeRouteChildren = {
   V1MeBillingIndexRoute: V1MeBillingIndexRoute,
   V1MeCreditsIndexRoute: V1MeCreditsIndexRoute,
   V1MeLicenseIndexRoute: V1MeLicenseIndexRoute,
+  V1MeBillingPlanMoveRoute: V1MeBillingPlanMoveRoute,
+  V1MeBillingPlanPreviewRoute: V1MeBillingPlanPreviewRoute,
+  V1MeBillingPlanIndexRoute: V1MeBillingPlanIndexRoute,
 }
 
 const V1MeRouteWithChildren = V1MeRoute._addFileChildren(V1MeRouteChildren)
