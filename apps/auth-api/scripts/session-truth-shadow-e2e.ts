@@ -272,17 +272,22 @@ const decodeOutbox = Schema.decodeUnknownSync(
 );
 type Json = Schema.Json;
 
-async function freePort(): Promise<number> {
-  return await new Promise((resolvePort, reject) => {
+const PORTS_BELOW_EPHEMERAL = { first: 20_000, count: 10_000, tries: 50 };
+
+async function canListen(port: number): Promise<boolean> {
+  return await new Promise((resolveFree) => {
     const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() =>
-        typeof address === "object" && address ? resolvePort(address.port) : reject(new Error("No port.")),
-      );
-    });
+    server.once("error", () => resolveFree(false));
+    server.listen(port, "127.0.0.1", () => server.close(() => resolveFree(true)));
   });
+}
+
+async function freePort(taken: readonly number[] = []): Promise<number> {
+  for (let attempt = 0; attempt < PORTS_BELOW_EPHEMERAL.tries; attempt += 1) {
+    const port = PORTS_BELOW_EPHEMERAL.first + Math.floor(Math.random() * PORTS_BELOW_EPHEMERAL.count);
+    if (!taken.includes(port) && (await canListen(port))) return port;
+  }
+  throw new Error("No free port below the ephemeral port range.");
 }
 
 async function run(command: string, args: readonly string[], cwd: string): Promise<string> {
@@ -361,7 +366,7 @@ async function prepareConfig(app: string, directory: string, mode: Mode, vars: R
 
 async function startWorker(app: string, config: string, state: string, mode: Mode): Promise<Worker> {
   const port = await freePort();
-  const inspectorPort = await freePort();
+  const inspectorPort = await freePort([port]);
   const child = spawn(
     "bunx",
     [

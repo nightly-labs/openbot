@@ -61,7 +61,7 @@ const readStart = (file: FoundFile, limit: number) =>
   fileIo("read", async () => {
     const handle = await open(file.path, "r");
     try {
-      const length = Math.min(file.size, limit);
+      const length = Math.min((await handle.stat()).size, limit);
       const buffer = Buffer.alloc(length);
       const { bytesRead } = await handle.read(buffer, 0, length, 0);
       return buffer.subarray(0, bytesRead).toString("utf8");
