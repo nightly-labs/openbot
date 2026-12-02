@@ -62,7 +62,7 @@ function seededMessages(): ConversationMessage[] {
       turnId: OLD_TURN,
       author: "user",
       steered: true,
-      delivery: { id: "delivery-old", status: "completed", position: 0 },
+      delivery: { id: "delivery-old", status: "completed", position: null },
       createdAt: minute(UPDATES + 1),
     }),
     message({ id: "turn-old-reply", turnId: OLD_TURN, createdAt: minute(UPDATES + 2) }),
