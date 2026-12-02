@@ -30,6 +30,7 @@ import {
   isOtherGithubCommit,
   isRemovableSkill,
   isSkillEnabled,
+  LIBRARY_SKILL_DELETE_LIMIT,
   mcpConfigErrors,
 } from "@openbot/contracts/ipc";
 import { createMarketplaceShareUrl, type MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
@@ -442,7 +443,8 @@ export function createMarketplaceController(
       (untrack(library) ?? []).filter((skill) => skillIds.includes(skill.id)).flatMap((skill) => skill.agentIds),
     );
     try {
-      await remove(skillIds);
+      for (let start = 0; start < skillIds.length; start += LIBRARY_SKILL_DELETE_LIMIT)
+        await remove(skillIds.slice(start, start + LIBRARY_SKILL_DELETE_LIMIT));
       return true;
     } catch (cause) {
       setError(marketplaceErrorMessage(cause), cause);

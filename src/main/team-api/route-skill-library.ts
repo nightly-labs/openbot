@@ -22,16 +22,14 @@ export async function routeSkillLibrary(
   requireAdmin(member);
   const body = await readJson(request);
   try {
-    if (list) {
-      const library = await runCauseEffect(skills.listLibrary());
-      return json(200, {
-        skills: library.map((skill) => ({
-          ...skill,
-          agentIds: skill.agentIds.filter((agentId) => !hiddenAgentIds.has(agentId)),
-        })),
-      });
-    }
-    await runCauseEffect(skills.deleteLibrarySkills(parseDeleteLibrarySkills(body).skillIds));
+    const library = await runCauseEffect(skills.listLibrary());
+    const visible = library.filter((skill) => !skill.agentIds.some((agentId) => hiddenAgentIds.has(agentId)));
+    if (list) return json(200, { skills: visible });
+    const { skillIds } = parseDeleteLibrarySkills(body);
+    const visibleIds = new Set(visible.map((skill) => skill.id));
+    if (!skillIds.every((skillId) => visibleIds.has(skillId)))
+      throw new HttpError(404, sourceText("error.skill.localNotFound"));
+    await runCauseEffect(skills.deleteLibrarySkills(skillIds));
     return json(200, {});
   } catch (error) {
     if (error instanceof Error && !(error instanceof HttpError)) throw new HttpError(409, error.message);

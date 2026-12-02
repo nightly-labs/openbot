@@ -444,8 +444,10 @@ export function MarketplaceLocalSkillPage(props: { scope: MarketplaceScope; skil
               title={t("marketplace.tab.agents")}
               description={skill().source}
             />
-            <Show when={library()} keyed>
-              {(entry) => <LibraryDangerZone model={model()} skill={entry} onDeleted={() => props.scope.nav.back()} />}
+            <Show when={library()}>
+              {(entry) => (
+                <LibraryDangerZone model={model()} skill={entry()} onDeleted={() => props.scope.nav.back()} />
+              )}
             </Show>
           </IntegrationPage>
         )}

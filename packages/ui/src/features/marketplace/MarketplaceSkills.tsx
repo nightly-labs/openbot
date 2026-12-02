@@ -545,7 +545,9 @@ function SkillCatalog(props: { scope: MarketplaceScope; rows: SkillRows; noMatch
           </Show>
         </section>
       </Show>
-      <UnusedLibrarySkills model={model()} query={nav().state.query} />
+      <Show when={nav().state.skillSource === null}>
+        <UnusedLibrarySkills model={model()} query={nav().state.query} />
+      </Show>
       <ListingPanel
         listing={props.scope.skills}
         loadingLabel={t("marketplace.loading.skills")}

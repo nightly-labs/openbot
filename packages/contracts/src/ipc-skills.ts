@@ -176,6 +176,8 @@ export interface LibrarySkill {
   agentIds: string[];
 }
 
+export const LIBRARY_SKILL_DELETE_LIMIT = 100;
+
 export interface DeleteLibrarySkillsInput {
   skillIds: string[];
 }
