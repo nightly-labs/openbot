@@ -48,20 +48,20 @@ async function hasEncryptMarker(path: string): Promise<boolean> {
 
 const askWorker = (workerPath: string, path: string) =>
   workerPermits.withPermits(1)(
-    Effect.callback<boolean>((resume) => {
+    Effect.callback<boolean | null>((resume) => {
       let worker: Worker;
       try {
         worker = new Worker(workerPath, { workerData: path });
       } catch {
-        resume(Effect.succeed(false));
+        resume(Effect.succeed(null));
         return;
       }
       worker.once("message", (locked: unknown) => {
-        resume(Effect.succeed(locked === true));
+        resume(Effect.succeed(typeof locked === "boolean" ? locked : null));
         void worker.terminate();
       });
-      worker.once("error", () => resume(Effect.succeed(false)));
-      worker.once("exit", () => resume(Effect.succeed(false)));
+      worker.once("error", () => resume(Effect.succeed(null)));
+      worker.once("exit", () => resume(Effect.succeed(null)));
       return Effect.promise(async () => {
         await worker.terminate();
       });
@@ -72,7 +72,7 @@ const isLockedPdf = (workerPath: string, path: string) =>
   Effect.tryPromise(() => hasEncryptMarker(path)).pipe(
     Effect.flatMap((marked) => (marked ? askWorker(workerPath, path) : Effect.succeed(false))),
     Effect.timeout(CHECK_TIMEOUT_MS),
-    Effect.catch(() => Effect.succeed(false)),
+    Effect.catch(() => Effect.succeed(null)),
   );
 
 export const checkPdfPasswords = Effect.fn("PdfPasswords.check")(function* (
@@ -92,7 +92,7 @@ export const checkPdfPasswords = Effect.fn("PdfPasswords.check")(function* (
       isLockedPdf(workerPath, path).pipe(
         Effect.tap((locked) =>
           Effect.sync(() => {
-            checked.set(id, locked);
+            if (locked !== null) checked.set(id, locked);
           }),
         ),
       ),

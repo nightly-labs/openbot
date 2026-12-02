@@ -14,8 +14,9 @@ function asksForPassword(error: unknown): boolean {
 
 async function needsPassword(path: unknown): Promise<boolean> {
   if (typeof path !== "string") return false;
+  const file = await readFile(path);
   const task = getDocument({
-    data: new Uint8Array(await readFile(path)),
+    data: new Uint8Array(file.buffer, file.byteOffset, file.byteLength),
     disableFontFace: true,
     verbosity: 0,
   });
@@ -31,5 +32,5 @@ async function needsPassword(path: unknown): Promise<boolean> {
 
 needsPassword(workerData).then(
   (locked) => parentPort?.postMessage(locked),
-  () => parentPort?.postMessage(false),
+  () => parentPort?.postMessage(null),
 );
