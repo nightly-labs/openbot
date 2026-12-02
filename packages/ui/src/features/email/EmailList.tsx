@@ -521,7 +521,13 @@ function ThreadRow(props: { view: EmailViewState; item: EmailListItem }) {
                   <span class="sr-only">{t("email.row.count", { count: props.item.count })}</span>
                 </Show>
               </span>
-              <span class="email-row-time">{time.row(props.item.at)}</span>
+              <span class="email-row-when">
+                <Show when={props.item.starred}>
+                  <Star class="email-row-star" aria-hidden="true" />
+                  <span class="sr-only">{t("email.place.starred")}</span>
+                </Show>
+                <span class="email-row-time">{time.row(props.item.at)}</span>
+              </span>
             </span>
             <span class="email-row-line">
               <span class="email-row-subject">{props.item.subject}</span>

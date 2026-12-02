@@ -79,6 +79,7 @@ import { DISCORD_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/disc
 import {
   EMAIL_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
+  EMAIL_ORDER_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
@@ -1236,9 +1237,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           agentId,
           backupModels: backupModels && {
             automatic: backupModels.automatic,
-            order: backupModels.order.map(({ provider, model, providerAccountId }) => {
+            order: backupModels.order.map(({ provider, model, providerAccountId, reasoningEffort }) => {
               const choice: Record<string, string> = { provider, model };
               if (providerAccountId !== undefined) choice.providerAccountId = providerAccountId;
+              if (reasoningEffort !== undefined) choice.reasoningEffort = reasoningEffort;
               return choice;
             }),
           },
@@ -3549,6 +3551,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                             <EmailScreen
                               host={emailHost}
                               canManage={() => canAdministerServer(workspace.state.host?.role)}
+                              canReorder={() => workspace.state.capabilities.includes(EMAIL_ORDER_CAPABILITY)}
                               features={() => ({
                                 suggest: workspace.state.capabilities.includes(EMAIL_SUGGEST_CAPABILITY),
                                 files: workspace.state.capabilities.includes(EMAIL_FILES_CAPABILITY),

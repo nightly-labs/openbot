@@ -48,6 +48,7 @@ function EmailStory(props: { seed: MockEmailSeed; canManage?: boolean }) {
           <EmailScreen
             host={desktopEmailHost("local")}
             canManage={() => canManage}
+            canReorder={() => true}
             features={() => ({ suggest: true, files: true })}
             serverId="local"
             dictation={{}}

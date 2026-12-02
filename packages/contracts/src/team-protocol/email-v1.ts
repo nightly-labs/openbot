@@ -28,6 +28,7 @@ import { type AdminDecoder, adminRoute, empty, type OptionalRouteCodec } from ".
 import { decodeTeamProtocolV2Json } from "./webrtc-framing";
 
 export const EMAIL_CAPABILITY = "email-v1";
+export const EMAIL_ORDER_CAPABILITY = "email-order-v1";
 
 export const EMAIL_SUGGEST_CAPABILITY = "email-suggest-v1";
 

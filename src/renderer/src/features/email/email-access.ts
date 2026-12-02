@@ -2,6 +2,7 @@ import type { ServerSummary } from "@openbot/contracts/ipc";
 import {
   EMAIL_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
+  EMAIL_ORDER_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
 import { serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
@@ -20,4 +21,8 @@ export function serverEmailFeatures(server: ServerSummary | undefined): EmailFea
     suggest: serverSupportsCapability(server, EMAIL_SUGGEST_CAPABILITY),
     files: serverSupportsCapability(server, EMAIL_FILES_CAPABILITY),
   };
+}
+
+export function serverOrdersEmail(server: ServerSummary | undefined): boolean {
+  return serverSupportsCapability(server, EMAIL_ORDER_CAPABILITY);
 }
